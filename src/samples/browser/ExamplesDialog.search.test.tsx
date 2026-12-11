@@ -52,8 +52,8 @@ describe('the search of the examples dialog', () => {
     expect(field()?.value).toBe('phases')
     expect(document.activeElement).toBe(field())
     expect(tabs()).toEqual([])
-    expect(found()).toBe('4 examples match')
-    expect(shown()).toEqual(['ticket-in-three-phases', 'release-in-steps', 'abstract-one-station', 'threats-and-fixes'])
+    expect(found()).toBe('5 examples match')
+    expect(shown()).toEqual(['ticket-in-three-phases', 'release-in-steps', 'abstract-one-station', 'threats-and-fixes', 'threats-in-layers'])
     expect(facts('ticket-in-three-phases')).toMatch(/^AI factories\. 3 phases, /)
     expect(facts('release-in-steps')).toMatch(/^Operations\. 4 phases, /)
   })
@@ -90,14 +90,14 @@ describe('the search of the examples dialog', () => {
     expect(cards()).toEqual([])
   })
 
-  it('finds the threats to a rider’s app first by “security”, a word of its sentence, before the six examples that hold a shape of that name; alone by “threat”, a word of its name, and by “boundary”, a word of the names of its two zones', () => {
+  it('finds the threats to a rider’s app first by “security”, a word of its sentence, before the same drawing in layers and the six examples that hold a shape of that name; the two alone by “threat”, a word of both names, and by “boundary”, a word of the names of their two zones', () => {
     open()
     type('security')
-    expect([found(), shown()[0]]).toEqual(['7 examples match', 'threats-and-fixes'])
+    expect([found(), shown()[0]]).toEqual(['8 examples match', 'threats-and-fixes'])
     for (const word of ['threat', 'boundary']) {
       press('Escape')
       type(word)
-      expect([word, found(), shown()]).toEqual([word, '1 example matches', ['threats-and-fixes']])
+      expect([word, found(), shown()]).toEqual([word, '2 examples match', ['threats-and-fixes', 'threats-in-layers']])
     }
   })
 

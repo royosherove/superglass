@@ -11,7 +11,7 @@ import { c4Deployment } from './bikeShare/c4Deployment'
 import { c4InLayers } from './bikeShare/c4InLayers'
 import { c4Model } from './bikeShare/c4Model'
 import { releaseInSteps } from './bikeShare/release'
-import { threatsAndFixes } from './bikeShare/threats'
+import { threatsAndFixes, threatsInLayers } from './bikeShare/threats'
 import { eventPipeline, whenAnEventFails } from './eventPipeline'
 import { agentPlatform } from './factory/agentPlatform'
 import { alarmAtNight } from './factory/alarmAtNight'
@@ -276,6 +276,15 @@ const REGISTRY: Sample[] = [
     // One sheet whose warnings and fixes come and go by phase: every name can be read in the flat view, so it opens there.
     opens: { mode: '2d' },
     build: threatsAndFixes,
+  },
+  {
+    id: 'threats-in-layers',
+    name: "Threats to a rider's app, in layers",
+    description: 'The same threat model on two layers, the bike share below and what was found above: in 3D each warning points down at what it strikes.',
+    category: 'security',
+    // What was found stands on a sheet over the system: that is seen where the sheets stand apart, so it opens in 3D.
+    opens: { mode: '3d', view: 'Overview' },
+    build: threatsInLayers,
   },
   {
     id: 'c4-three-levels',

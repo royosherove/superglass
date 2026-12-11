@@ -226,6 +226,7 @@ describe('sample registry', () => {
       'when-an-event-fails',
       'release-in-steps',
       'threats-and-fixes',
+      'threats-in-layers',
       'c4-three-levels',
       'c4-deployment',
       'c4-in-layers',
@@ -269,10 +270,10 @@ describe('sample registry', () => {
     expect(loadSample(FIRST_RUN_SAMPLE)).not.toBeNull()
   })
 
-  it('says how an example opens where the stage it finds would say little: the reference, the delivery workflow in layers, the one station, the failed event and the bike share in layers in 3D, each on its saved view of the whole, and the four flat bike share drawings in the flat view; the flat delivery workflow opens in the flat view too', () => {
-    for (const id of [FIRST_RUN_SAMPLE, 'workflow-3d', 'abstract-one-station', 'when-an-event-fails', 'c4-in-layers']) expect(SAMPLES.find((s) => s.id === id)?.opens, id).toEqual({ mode: '3d', view: 'Overview' })
+  it('says how an example opens where the stage it finds would say little: the reference, the delivery workflow in layers, the one station, the failed event, the threats in layers and the bike share in layers in 3D, each on its saved view of the whole, and the four flat bike share drawings in the flat view; the flat delivery workflow opens in the flat view too', () => {
+    for (const id of [FIRST_RUN_SAMPLE, 'workflow-3d', 'abstract-one-station', 'when-an-event-fails', 'threats-in-layers', 'c4-in-layers']) expect(SAMPLES.find((s) => s.id === id)?.opens, id).toEqual({ mode: '3d', view: 'Overview' })
     for (const id of ['dev-workflow', 'release-in-steps', 'threats-and-fixes', 'c4-three-levels', 'c4-deployment']) expect(SAMPLES.find((s) => s.id === id)?.opens, id).toEqual({ mode: '2d' })
-    expect(SAMPLES.filter((s) => s.opens).map((s) => s.id)).toEqual(['agent-platform-2027', 'workflow-3d', 'dev-workflow', 'abstract-one-station', 'when-an-event-fails', 'release-in-steps', 'threats-and-fixes', 'c4-three-levels', 'c4-deployment', 'c4-in-layers'])
+    expect(SAMPLES.filter((s) => s.opens).map((s) => s.id)).toEqual(['agent-platform-2027', 'workflow-3d', 'dev-workflow', 'abstract-one-station', 'when-an-event-fails', 'release-in-steps', 'threats-and-fixes', 'threats-in-layers', 'c4-three-levels', 'c4-deployment', 'c4-in-layers'])
     // A view an example opens on is one its document has, by that name.
     for (const sample of SAMPLES) {
       if (sample.opens?.view === undefined) continue

@@ -6,9 +6,11 @@ import { footprintBounds } from '../../model/geometry'
 import { notMeantToRun } from '../../model/notMeantToRun'
 import { phasesOf, thereIn } from '../../model/phases'
 import type { ArchDocument, NodeItem } from '../../model/types'
-import { flowShape } from '../quality'
+import { CORNER_INSET, cornerLabelWidth } from '../../scene/nodes/labelLayout'
+import { fontVariant, layoutText } from '../../scene/nodes/textFit'
+import { flowShape, plannedRoute } from '../quality'
 import { registerTestThemes } from '../testThemes'
-import { threatsAndFixes } from './threats'
+import { threatsAndFixes, threatsInLayers } from './threats'
 
 /**
  * The shape themes every example is checked in, as samples.test.ts lists them: the classic shapes, the two
@@ -155,6 +157,162 @@ describe.each(THEMES)("threats to a rider's app, and the fixes, in the %s theme,
       if (reached !== sink) expect(flow.outgoing.get(reached)?.length ?? 0, `${reached} passes packets on`).toBeGreaterThan(0)
     }
     // The rider, the app and the four things take part; a warning and a fix only point.
+    expect(flow.reachable.size).toBe(OUTSIDE.length + FINDINGS.length)
+  })
+})
+
+const twin = (theme: string = CLASSIC_THEME): ArchDocument => threatsInLayers(theme)
+const one = (label: string): string => label.replace('\n', ' ')
+/** The ids of the warnings and the fixes. */
+const marksOf = (drawing: ArchDocument): string[] => FINDINGS.flatMap(({ threat, fix }) => [named(drawing, threat).id, named(drawing, fix).id])
+
+/** Every shape and every line of a drawing, one sentence each: what it is, where it stands and how it looks. */
+function said(drawing: ArchDocument): string[] {
+  return [
+    ...Object.values(drawing.nodes).map((node) => `${node.id}: ${node.concept} "${node.label.replace('\n', ' / ')}" at ${node.position.x}, ${node.position.z}, ${node.size.width} by ${node.size.depth}, ${node.style.fill}, from ${node.phase ?? 'the start'} until ${node.until ?? 'the end'}`),
+    ...Object.values(drawing.edges).map((edge) => `${edge.id}: ${edge.source.side} to ${edge.target.side} by ${(edge.waypoints ?? []).map((bend) => `${bend.x}, ${bend.z}`).join('; ') || 'no bend'}, ${edge.style.dash}, ${edge.style.color}`),
+  ]
+}
+
+/** The flat drawing as it was before it had a twin. */
+const FLAT_AS_IT_WAS = [
+  'n_street: boundary "Trust boundary: the street docks" at -1020, 0, 520 by 480, #8a94a6, from the start until the end',
+  "n_services: boundary \"Trust boundary: the bike share's services\" at 560, 0, 1440 by 480, #8a94a6, from the start until the end",
+  'n_rider: user "Rider" at -620, -120, 56 by 56, #ff9a3d, from the start until the end',
+  "n_app: client \"Rider's app\" at -340, -120, 160 by 80, #45b6ff, from the start until the end",
+  'n_dock: computer "Dock" at -1020, 80, 150 by 90, #9aa6c0, from the start until the end',
+  'n_dock_threat: alarm "Fake dock says / a bike is back" at -1140, -120, 130 by 80, #ff6b63, from the start until p_fixed',
+  'n_dock_fix: credential-vault "A key for / each dock" at -900, -120, 110 by 110, #2fc55e, from p_fixed until the end',
+  'n_gateway: gateway "Gateway" at 100, 80, 150 by 100, #1fc8b8, from the start until the end',
+  "n_gateway_threat: alarm \"Anyone sees / anyone's rides\" at -20, -120, 130 by 80, #ff6b63, from the start until p_fixed",
+  'n_gateway_fix: access-policy "Only my rides" at 220, -120, 150 by 100, #2fc55e, from p_fixed until the end',
+  'n_rentals: service "Rentals" at 560, 80, 160 by 80, #3d6dff, from the start until the end',
+  'n_rentals_threat: alarm "Stolen code / works again" at 440, -120, 130 by 80, #ff6b63, from the start until p_fixed',
+  'n_rentals_fix: guardrail "A code / works once" at 680, -120, 150 by 100, #2fc55e, from p_fixed until the end',
+  'n_database: database "Rentals database" at 1020, 80, 120 by 120, #3d6dff, from the start until the end',
+  'n_database_threat: alarm "Payment cards / kept for ever" at 900, -120, 130 by 80, #ff6b63, from the start until p_fixed',
+  'n_database_fix: schedule "Old cards / deleted nightly" at 1140, -120, 130 by 80, #2fc55e, from p_fixed until the end',
+  'e_dock_threat_to_dock: e to n by -1020, -120, dotted, #e5383b',
+  'e_dock_fix_to_dock: w to n by -1020, -120, dotted, auto',
+  'e_gateway_threat_to_gateway: e to n by 100, -120, dotted, #e5383b',
+  'e_gateway_fix_to_gateway: w to n by 100, -120, dotted, auto',
+  'e_rentals_threat_to_rentals: e to n by 560, -120, dotted, #e5383b',
+  'e_rentals_fix_to_rentals: w to n by 560, -120, dotted, auto',
+  'e_database_threat_to_database: e to n by 1020, -120, dotted, #e5383b',
+  'e_database_fix_to_database: w to n by 1020, -120, dotted, auto',
+  'e_rider_to_app: e to w by no bend, solid, auto',
+  'e_app_to_gateway: e to w by -200, -120; -200, 80, solid, auto',
+  'e_dock_to_gateway: e to w by no bend, solid, auto',
+  'e_gateway_to_rentals: e to w by no bend, solid, auto',
+  'e_rentals_to_database: e to w by no bend, solid, auto',
+]
+
+describe("threats to a rider's app, in layers", () => {
+  it('leaves the flat drawing what it was, to the shape and to the line: one layer, no saved view, every shape at its place with its size, its words and its phases, every line with its sides, its bends and its look', () => {
+    const flat = doc()
+    expect(said(flat)).toEqual(FLAT_AS_IT_WAS)
+    expect([flat.layers.map((layer) => layer.name), flat.views]).toEqual([['Bike share'], []])
+  })
+
+  it('is the flat drawing but for where eight shapes stand: the same shapes and lines by their ids, the same phases and settings; the bike share’s eight are equal but for the depth of the two boundaries and the line break in their names; a warning or a fix is equal but for its layer and its row, and its line but for the bend that goes with it', () => {
+    const [flat, layered] = [doc(), twin()]
+    const marks = marksOf(layered)
+    expect([layered.name, notMeantToRun(layered)]).toEqual(["Threats to a rider's app, in layers", true])
+    expect([Object.keys(layered.nodes), Object.keys(layered.edges)]).toEqual([Object.keys(flat.nodes), Object.keys(flat.edges)])
+    expect([layered.phases, layered.settings, layered.factory]).toEqual([flat.phases, flat.settings, flat.factory])
+    for (const [id, node] of Object.entries(layered.nodes)) {
+      const was = flat.nodes[id]
+      if (node.kind === 'zone') expect({ ...node, label: one(node.label), position: was.position, size: was.size }, id).toEqual(was)
+      else if (marks.includes(id)) expect({ ...node, layerId: was.layerId, position: { ...node.position, z: was.position.z } }, id).toEqual(was)
+      else expect(node, id).toEqual(was)
+    }
+    for (const [id, edge] of Object.entries(layered.edges)) {
+      const was = flat.edges[id]
+      if (!marks.includes(edge.source.nodeId)) expect(edge, id).toEqual(was)
+      else {
+        expect({ ...edge, waypoints: was.waypoints }, id).toEqual(was)
+        expect(edge.waypoints, id).toEqual([{ x: layered.nodes[edge.target.nodeId].position.x, z: layered.nodes[edge.source.nodeId].position.z }])
+      }
+    }
+  })
+
+  it('has two layers, each named for the one question it answers: the bike share at the bottom, with the two boundaries, the rider, the app and the four things; over it the threats and the fixes', () => {
+    const drawing = twin()
+    const on = (layer: string): string[] => {
+      const id = drawing.layers.find((one) => one.name === layer)?.id
+      return Object.values(drawing.nodes).filter((node) => node.layerId === id).map((node) => one(node.label)).sort()
+    }
+    expect(drawing.layers.map((layer) => layer.name)).toEqual(['Bike share', 'Threats and fixes'])
+    expect(drawing.groundLayerId).toBe(drawing.layers[0].id)
+    expect(on('Bike share')).toEqual([STREET, SERVICES, ...OUTSIDE, ...FINDINGS.map(({ thing }) => thing)].sort())
+    expect(on('Threats and fixes')).toEqual(FINDINGS.flatMap(({ threat, fix }) => [threat, fix]).sort())
+  })
+
+  it('stands the warnings and the fixes on one row north of the two boundaries, since a boundary holds only shapes of its own layer: the street holds the dock alone, the services the gateway, the rentals service and its database, and the rider and the app are inside neither', () => {
+    const drawing = twin()
+    const zones = Object.values(drawing.nodes).filter((node) => node.kind === 'zone')
+    const inside = (label: string): string[] => zones.filter((zone) => holds(zone, named(drawing, label))).map((zone) => one(zone.label))
+    for (const { thing, boundary, threat, fix } of FINDINGS) {
+      expect([inside(thing), inside(threat), inside(fix)], thing).toEqual([[boundary], [], []])
+      expect(named(drawing, fix).position.z, fix).toBe(named(drawing, threat).position.z)
+      for (const zone of zones) expect(named(drawing, threat).position.z, threat).toBeLessThan(footprintBounds(zone).minZ)
+    }
+    expect(new Set(marksOf(drawing).map((id) => drawing.nodes[id].position.z)).size).toBe(1)
+    for (const label of OUTSIDE) expect(inside(label), label).toEqual([])
+  })
+
+  it('writes a boundary’s name on two lines: on one, the name of the services would reach the line that comes down to the gateway, and no line runs through a boundary’s name', () => {
+    const drawing = twin()
+    for (const zone of Object.values(drawing.nodes).filter((node) => node.kind === 'zone')) {
+      const { fontSize, bold, italic, font } = zone.style
+      const block = layoutText(zone.label, fontSize, cornerLabelWidth(zone.size, fontSize), fontVariant(bold, italic), font)
+      const corner = footprintBounds(zone)
+      const name = { minX: corner.minX + CORNER_INSET, maxX: corner.minX + CORNER_INSET + block.width, minZ: corner.minZ + CORNER_INSET, maxZ: corner.minZ + CORNER_INSET + block.height }
+      for (const edge of Object.values(drawing.edges)) {
+        const route = plannedRoute(drawing, edge) ?? []
+        const through = route.slice(1).some((to, at) => {
+          const from = route[at]
+          return Math.max(from.x, to.x) >= name.minX && Math.min(from.x, to.x) <= name.maxX && Math.max(from.z, to.z) >= name.minZ && Math.min(from.z, to.z) <= name.maxZ
+        })
+        expect(through, `${edge.id} through “${one(zone.label)}”`).toBe(false)
+      }
+      expect(block.lines, zone.label).toBe(2)
+    }
+  })
+
+  it('joins the two layers by eight lines, four in each phase: each comes down from a warning or a fix, dotted, with nothing travelling along it; the five requests stay on the bike share', () => {
+    const drawing = twin()
+    const between = Object.values(drawing.edges).filter((edge) => drawing.nodes[edge.source.nodeId].layerId !== drawing.nodes[edge.target.nodeId].layerId)
+    expect(between.map((edge) => edge.source.nodeId).sort()).toEqual(marksOf(drawing).sort())
+    for (const edge of between) expect([edge.style.dash, resolveEdgeFlow(edge).enabled], edge.id).toEqual(['dotted', false])
+    for (const phase of phasesOf(drawing)) {
+      const there = thereIn(drawing, phase.id, null).connectors
+      expect(between.filter((edge) => there.includes(edge.id)), phase.name).toHaveLength(4)
+      expect(there, phase.name).toHaveLength(9)
+    }
+  })
+
+  it('keeps one saved view, “Overview”, where the flat drawing has none: it looks straight from the south, since the drawing is wide and low and any turn would lay it across the stage', () => {
+    const views = twin().views
+    expect(views.map((view) => view.name)).toEqual(['Overview'])
+    const { position, target, projection } = views[0].pose
+    expect([projection, position[0] - target[0]]).toEqual(['perspective', 0])
+    expect(position[2]).toBeGreaterThan(target[2])
+  })
+
+  it('is the same drawing every time it is built, apart from the document id', () => {
+    expect({ ...twin(), id: '' }).toEqual({ ...twin(), id: '' })
+  })
+})
+
+describe.each(THEMES)("threats to a rider's app, in layers, in the %s theme, with both phases at once", (theme) => {
+  it('leaves the check of a drawing nothing to say: no shape of one layer stands over a shape of the other, no two connectors read as one, and no label is hidden', () => {
+    expect(checkDocument(twin(theme)).map((finding) => finding.message)).toEqual([])
+  })
+
+  it('has the flat drawing’s data flow: it starts at the rider and at the dock, ends in the database, and no warning and no fix takes part', () => {
+    const flow = flowShape(twin(theme))
+    expect([flow.sources.map((node) => node.label), flow.sinks.map((node) => node.label)]).toEqual([['Rider', 'Dock'], ['Rentals database']])
     expect(flow.reachable.size).toBe(OUTSIDE.length + FINDINGS.length)
   })
 })

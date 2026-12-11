@@ -100,11 +100,15 @@ describe('ExamplesDialog', () => {
     expect(release.querySelector('.ex-card__meta')?.textContent).toBe('4 phases, 1 layer, 12 shapes')
   })
 
-  it('shows the threats to a rider’s app under “Security” and not on “Start here”, its two phases said first of its facts', () => {
+  it('shows the threats to a rider’s app under “Security”, with the same drawing in layers after it, and not on “Start here”, its two phases said first of its facts', () => {
     open()
     expect(shown()).not.toContain('threats-and-fixes')
     show('Security')
-    expect(shown()).toEqual(['threats-and-fixes'])
+    expect(shown()).toEqual(['threats-and-fixes', 'threats-in-layers'])
+    const layered = card('threats-in-layers')
+    expect(layered.querySelector('.ex-card__name')?.textContent).toBe("Threats to a rider's app, in layers")
+    expect(layered.querySelector('.ex-card__desc')?.textContent).toBe('The same threat model on two layers, the bike share below and what was found above: in 3D each warning points down at what it strikes.')
+    expect(layered.querySelector('.ex-card__meta')?.textContent).toBe('2 phases, 2 layers, 16 shapes')
     const threats = card('threats-and-fixes')
     expect(threats.querySelector('.ex-card__name')?.textContent).toBe("Threats to a rider's app, and the fixes")
     expect(threats.querySelector('.ex-card__desc')?.textContent).toBe("A threat model of a bike share: two trust boundaries, four security threats as they were found, and the same drawing once they are fixed.")
@@ -276,14 +280,14 @@ describe('ExamplesDialog', () => {
     expect(focused()).toBe('agent-platform-2027')
   })
 
-  it('has twenty-six cards in all, and the arrow keys walk the cards of the tab in front from end to end and leave it by neither', () => {
+  it('has twenty-seven cards in all, and the arrow keys walk the cards of the tab in front from end to end and leave it by neither', () => {
     open()
     const all = new Set<string | null>()
     for (const tab of exampleTabs()) {
       show(tab.name)
       for (const id of shown()) all.add(id)
     }
-    expect(all.size).toBe(26)
+    expect(all.size).toBe(27)
 
     show('AI factories')
     act(() => card('agent-platform-2027').focus())

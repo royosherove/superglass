@@ -1,5 +1,5 @@
 import type { ArchDocument } from '../../model/types'
-import { linkSpec, startDiagram } from '../builder'
+import { linkSpec, orbitPose, startDiagram } from '../builder'
 import type { LinkSpec, Point, ShapeSpec } from '../builder'
 import { background, fill, layerTint, lineColor } from '../palette'
 
@@ -26,6 +26,11 @@ import { background, fill, layerTint, lineColor } from '../palette'
  * travels along it.
  *
  * The drawing is marked as a picture: it shows what was found and what answers it, and is no factory to run.
+ *
+ * "Threats to a rider's app, in layers" is the same drawing on two layers: the bike share below, and on the layer
+ * above it the warnings and the fixes, each pointing down at its thing. Nothing stands over anything on the plan,
+ * so the drawing also reads in the flat view: the upper row stands north of the boundaries, which hold only the
+ * things.
  */
 
 /** From one service to the next: room for the fix of the one and for the warning of the other, each with its name under it. */
@@ -37,15 +42,21 @@ const BESIDE = 120
 /** Rows (z), north to south: the warnings and the fixes, with the rider and the app; and the things inside the boundaries. */
 const Z = { marks: -120, things: 80 } as const
 
+/**
+ * The row of the warnings and the fixes where they have a layer of their own: north of the boundaries. A boundary
+ * holds only shapes of its own layer, and nothing stands over anything on the plan.
+ */
+const Z_FOUND = -200
+
 /** West to east (x): the dock in the street; the rider, the app and the lane where its request turns south; and the three services. */
 const X = { dock: -1020, rider: -620, app: -340, lane: -200, gateway: 100, rentals: 100 + PITCH, database: 100 + 2 * PITCH } as const
 
 /**
- * A trust boundary round the things from `west` to `east` (x), their warnings and their fixes, with room north of
- * them for its own name and south of them for theirs.
+ * A trust boundary round what stands from `west` to `east` (x) and from the row `north` down to the things, with
+ * room north of them for its own name and south of them for theirs.
  */
-function boundary(west: number, east: number): Pick<ShapeSpec, 'concept' | 'at' | 'size'> {
-  return { concept: 'boundary', at: [(west + east) / 2, (Z.marks + Z.things) / 2 + 20], size: { width: east - west + 520, depth: Z.things - Z.marks + 280 } }
+function boundary(west: number, east: number, north: number): Pick<ShapeSpec, 'concept' | 'at' | 'size'> {
+  return { concept: 'boundary', at: [(west + east) / 2, (north + Z.things) / 2 + 20], size: { width: east - west + 520, depth: Z.things - north + 280 } }
 }
 
 /** A request on its way to the database. */
@@ -78,11 +89,16 @@ const FINDINGS: readonly Finding[] = [
   { key: 'database', concept: 'database', label: 'Rentals database', x: X.database, threat: 'Payment cards\nkept for ever', fix: { concept: 'schedule', label: 'Old cards\ndeleted nightly' } },
 ]
 
-/** The corner above a thing, where the lines from its warning and from its fix turn down to it. */
-const above = (x: number): Point[] => [[x, Z.marks]]
-
-export function threatsAndFixes(theme?: string): ArchDocument {
-  const d = startDiagram("Threats to a rider's app, and the fixes", { background: background('blueprint'), shapeTheme: theme, picture: true })
+/**
+ * The drawing on one layer, or `layered` on two: the bike share below, and above it the warnings and the fixes,
+ * a row further north. The same shapes, lines and phases either way.
+ */
+function buildThreats(layered: boolean, theme: string | undefined): ArchDocument {
+  const d = startDiagram(layered ? "Threats to a rider's app, in layers" : "Threats to a rider's app, and the fixes", {
+    background: background('blueprint'),
+    shapeTheme: theme,
+    picture: true,
+  })
 
   d.phases([
     { key: 'found', name: 'Found', about: 'Four threats, each a red warning beside the thing it strikes.' },
@@ -90,17 +106,26 @@ export function threatsAndFixes(theme?: string): ArchDocument {
   ])
 
   d.layer('bike_share', { name: 'Bike share', color: layerTint('blue') })
+  if (layered) d.layer('found', { name: 'Threats and fixes', color: layerTint('orange') })
+  /** The layer and the row (z) of the warnings and the fixes. */
+  const found = layered ? { layer: 'found', z: Z_FOUND } : { layer: 'bike_share', z: Z.marks }
+  /** The corner above a thing, where the lines from its warning and from its fix turn down to it. */
+  const above = (x: number): Point[] => [[x, found.z]]
+  // A boundary holds the warnings and the fixes only where they stand on its layer. Where they point down from
+  // the layer above, its name is on two lines: on one, the name of the services would reach the gateway's line.
+  const north = layered ? Z.things : Z.marks
+  const named = (what: string): string => `Trust boundary:${layered ? '\n' : ' '}${what}`
 
-  d.shape('bike_share', 'street', { ...boundary(X.dock, X.dock), label: 'Trust boundary: the street docks' })
-  d.shape('bike_share', 'services', { ...boundary(X.gateway, X.database), label: "Trust boundary: the bike share's services" })
+  d.shape('bike_share', 'street', { ...boundary(X.dock, X.dock, north), label: named('the street docks') })
+  d.shape('bike_share', 'services', { ...boundary(X.gateway, X.database, north), label: named("the bike share's services") })
 
   d.shape('bike_share', 'rider', { concept: 'user', label: 'Rider', at: [X.rider, Z.marks] })
   d.shape('bike_share', 'app', { concept: 'client', label: "Rider's app", at: [X.app, Z.marks] })
 
   for (const { key, concept, label, x, threat, fix } of FINDINGS) {
     d.shape('bike_share', key, { concept, label, at: [x, Z.things] })
-    d.shape('bike_share', `${key}_threat`, { concept: 'alarm', label: threat, ...onlyPoints, at: [x - BESIDE, Z.marks], until: 'fixed' })
-    d.shape('bike_share', `${key}_fix`, { ...fix, ...onlyPoints, ...answers, at: [x + BESIDE, Z.marks], phase: 'fixed' })
+    d.shape(found.layer, `${key}_threat`, { concept: 'alarm', label: threat, ...onlyPoints, at: [x - BESIDE, found.z], until: 'fixed' })
+    d.shape(found.layer, `${key}_fix`, { ...fix, ...onlyPoints, ...answers, at: [x + BESIDE, found.z], phase: 'fixed' })
     d.link(`${key}_threat`, key, linkSpec(strikes, { from: 'e', to: 'n', via: above(x) }))
     d.link(`${key}_fix`, key, linkSpec(pointsAt, { from: 'w', to: 'n', via: above(x) }))
   }
@@ -112,5 +137,22 @@ export function threatsAndFixes(theme?: string): ArchDocument {
   d.link('gateway', 'rentals', linkSpec(request, { from: 'e', to: 'w' }))
   d.link('rentals', 'database', linkSpec(request, { from: 'e', to: 'w' }))
 
+  // A viewpoint only makes sense where there are layers to look between. The example opens on this one, under
+  // the phases' window, where the stage is wide and low: straight from the south, since any turn lays the wide
+  // sheets across it, and high enough that the south edge of the upper sheet lies south of every name of a
+  // thing. The distance is for the stage once the roadmap has opened under it: every shape then stands between
+  // the phases' window and the bars at its foot in a window 1,280 by 800.
+  if (layered) d.view('overview', 'Overview', orbitPose([0, 120, 20], 0, 57, 3620))
+
   return d.build()
+}
+
+/** The threats and the fixes beside the things of the bike share, on a single layer. */
+export function threatsAndFixes(theme?: string): ArchDocument {
+  return buildThreats(false, theme)
+}
+
+/** The same drawing on two layers: the bike share below, the threats and the fixes above it. */
+export function threatsInLayers(theme?: string): ArchDocument {
+  return buildThreats(true, theme)
 }

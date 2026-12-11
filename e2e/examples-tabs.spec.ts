@@ -4,6 +4,7 @@ import { CATEGORIES } from '../src/samples/categories.ts'
 import { TEXT_STEPS } from '../src/ui/settings/textSizeChoice.ts'
 import { exampleCard } from './exampleCard.ts'
 import { openApp, shapeOnPage, viewAtRest } from './helpers.ts'
+import { win } from './phasesWindow.ts'
 
 /**
  * The browser of examples in tabs, as a person on the keyboard meets it, its search by typing, and its strip of
@@ -333,6 +334,68 @@ test('on the tab “Data” the card “When an event fails” comes after “Ev
     }
   })
   expect(seen).toEqual({ shown: ['Failed events', 'The path of an event'], onOverview: true })
+})
+
+test('on the tab “Security” the card “Threats to a rider’s app, in layers” comes right after the flat drawing’s and opens in 3D by itself, in the view “Phases” on “Found”: two layers, the four warnings on the upper one, and every shape on the stage under no window and no bar; “Next phase” shows the four fixes there instead', async ({ page }) => {
+  const FLAT = "Threats to a rider's app, and the fixes"
+  const IN_LAYERS = "Threats to a rider's app, in layers"
+  await page.setViewportSize({ width: 1280, height: 800 })
+  const errors = await openApp(page, 'sample=tiny&mode=2d')
+  await page.keyboard.press('ControlOrMeta+Alt+o')
+  await tabs(page).filter({ hasText: /^Security$/ }).click()
+  const names = await cardNames(page)
+  expect(names).toContain(FLAT)
+  expect(names[names.indexOf(FLAT) + 1]).toBe(IN_LAYERS)
+
+  await (await exampleCard(page, IN_LAYERS)).click()
+  await expect(page.locator(DIALOG)).toHaveCount(0)
+  await expect.poll(() => drawingName(page)).toBe(IN_LAYERS)
+  // What was said of the opening lies over the stage for a few seconds: what stands under it is asked once it is gone.
+  await expect(page.locator('.chrome-toast')).toHaveCount(0, { timeout: 15_000 })
+  await viewAtRest(page)
+
+  /** The view mode, the view, the phase in hand, the layers from the top down, the shapes of the upper layer that are there, and the shapes that something of the page lies over. */
+  const stage = () =>
+    page.evaluate(() => {
+      const { useDoc, useUI, bridge } = window.__app
+      const { doc } = useDoc.getState()
+      const ui = useUI.getState()
+      const { camera, scene, gl } = bridge.root!
+      camera.updateMatrixWorld()
+      scene.updateMatrixWorld()
+      const box = gl.domElement.getBoundingClientRect()
+      const there = (ui.phaseHolds?.shapes ?? []) as string[]
+      const name = (id: string) => (doc.nodes[id].label as string).replace('\n', ' ')
+      return {
+        mode: ui.viewMode as string,
+        view: ui.factoryView as string,
+        phase: ((doc.phases ?? []).find((phase: { id: string }) => phase.id === ui.phaseAt)?.name ?? null) as string | null,
+        layers: [...doc.layers].reverse().map((layer) => layer.name as string),
+        above: there.filter((id) => doc.nodes[id].layerId === doc.layers.at(-1).id).map(name).sort(),
+        hidden: there
+          .filter((id) => {
+            const [x, y, z] = scene.getObjectByName(`node:${id}`)!.matrixWorld.elements.slice(12, 15)
+            const at = camera.position.clone().set(x, y, z).project(camera)
+            // A shape is in sight where the stage itself is the topmost thing at its place on the page.
+            return document.elementFromPoint(box.left + ((at.x + 1) / 2) * box.width, box.top + ((1 - at.y) / 2) * box.height) !== gl.domElement
+          })
+          .map(name),
+      }
+    })
+  expect(await stage()).toEqual({
+    mode: '3d',
+    view: 'phases',
+    phase: 'Found',
+    layers: ['Threats and fixes', 'Bike share'],
+    above: ["Anyone sees anyone's rides", 'Fake dock says a bike is back', 'Payment cards kept for ever', 'Stolen code works again'],
+    hidden: [],
+  })
+
+  await win(page).getByRole('button', { name: 'Next phase', exact: true }).click()
+  await expect.poll(async () => (await stage()).phase).toBe('Fixed')
+  await viewAtRest(page)
+  expect(await stage()).toMatchObject({ mode: '3d', above: ['A code works once', 'A key for each dock', 'Old cards deleted nightly', 'Only my rides'], hidden: [] })
+  expect(errors).toEqual([])
 })
 
 test('the card “Delivery workflow in layers” opens its drawing in 3D by itself from a stage in 2D, from “Start here” and from “Process”: on its saved view “Overview”, with its three layers one over the other', async ({ page }) => {

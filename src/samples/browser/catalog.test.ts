@@ -105,7 +105,7 @@ describe('the tabs of the examples, as they are today', () => {
       ['Architecture', ['layered-system']],
       ['C4', ['c4-three-levels', 'c4-deployment', 'c4-in-layers']],
       ['Data', ['event-pipeline', 'when-an-event-fails']],
-      ['Security', ['threats-and-fixes']],
+      ['Security', ['threats-and-fixes', 'threats-in-layers']],
       ['Process', ['workflow-3d', 'dev-workflow', 'whiteboard-workflow']],
       ['Operations', ['release-in-steps']],
     ])

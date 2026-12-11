@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- A new example on the tab "Security": "Threats to a rider's app, in layers". It opens in 3D on two layers:
+  the bike share below, and above it the four threats, each pointing down at what it strikes. "Next phase"
+  shows the four fixes instead.
 - The example "Delivery workflow in layers" now opens in 3D, with its three layers one above the other:
   the people, the workflow and the AI agents. Its flat twin, "Delivery workflow", opens in the flat 2D view.
   Find both in "Browse examples" under "Process".
