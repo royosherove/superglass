@@ -1,4 +1,4 @@
-import { useLayoutEffect } from 'react'
+import { useLayoutEffect, useState } from 'react'
 
 /** A box of the window, px. */
 export interface Box {
@@ -53,9 +53,12 @@ export function placeOn(stage: Box, under: readonly Box[], panel: Box | null): P
 /**
  * Keeps the sign where `placeOn` says, measured when the stage, the things under the sign or the side panel
  * change their size, come, go or are moved: no frame loop. It writes `--agent-sign-foot`, `--agent-sign-right`,
- * `data-narrow` and `data-no-room` on the sign, which its sheet reads.
+ * `data-narrow` and `data-no-room` on the sign, which its sheet reads, and says whether the stage is too narrow
+ * for more than the sign's short form. Until the stage is measured it says narrow: nothing unfolds, and no
+ * stream is opened, for the one draw before the stage's width is known.
  */
-export function usePlace(sign: HTMLElement | null): void {
+export function usePlace(sign: HTMLElement | null): boolean {
+  const [narrow, setNarrow] = useState(true)
   useLayoutEffect(() => {
     const stage = sign?.parentElement
     if (!sign || !stage) return
@@ -70,6 +73,7 @@ export function usePlace(sign: HTMLElement | null): void {
       sign.style.setProperty('--agent-sign-right', `${place.right}px`)
       sign.toggleAttribute('data-narrow', place.narrow)
       sign.toggleAttribute('data-no-room', !place.room)
+      setNarrow(place.narrow)
     }
     const sizes = new ResizeObserver(measure)
     const moves = new MutationObserver(measure)
@@ -89,4 +93,5 @@ export function usePlace(sign: HTMLElement | null): void {
       comings.disconnect()
     }
   }, [sign])
+  return narrow
 }

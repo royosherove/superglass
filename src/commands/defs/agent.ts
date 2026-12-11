@@ -1,6 +1,7 @@
 import { useUI } from '../../store/uiStore'
 import { agentIsWorking, chooseAgentSetting, goToAgentFolder, newAgentChat, stopAgent, toggleAgentChat } from '../../ui/agent/actions'
 import { openChatHistory } from '../../ui/agent/history/open'
+import { showWork, workCanBeShown } from '../../ui/agentSign/tail'
 import type { CommandDef } from '../meta'
 
 /**
@@ -77,6 +78,16 @@ export function agentCommands(): CommandDef[] {
       keywords: 'earlier previous old past chats conversations resume continue back delete list',
       run: openChatHistory,
       meta: { hint: 'Your earlier chats with the agent: read one, continue it, delete it' },
+    },
+    {
+      // Unfolds the card of the sign over the diagram (src/ui/agentSign): greyed where no such sign is on the page.
+      id: 'agent.showWork',
+      title: 'Show what the agent is doing',
+      group: 'Agent',
+      keywords: 'steps doing did progress activity lines sign working',
+      run: showWork,
+      enabled: workCanBeShown,
+      meta: { unavailable: 'No “Agent at work” sign to open on this diagram' },
     },
     // What answers (docs/agent.md, "Choosing the agent, the model and the effort"): each opens the Agent tab
     // on one of the three selects of the chat's header, its list showing. Found by their titles and by what a

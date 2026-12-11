@@ -157,8 +157,13 @@ It needs the local server: run `npx superglass start` in the Superglass folder. 
 - **A sign over the diagram while the agent works.** At the bottom right of the diagram a small sign says
   “Agent at work” and counts the time, even when the Agent tab is hidden or the side panel is closed. When
   the agent is done, the sign says “Agent is done” for four seconds, then goes away. If the agent fails,
-  “Agent did not finish” stays until you press it to dismiss it or open the chat to see what happened. In a
-  narrow window the sign is a dot and the time. It is not shown while you present or in an exported picture.
+  “Agent did not finish” stays: press it to see why, press it again to dismiss it. It also goes away when
+  you open the chat. In a narrow window the sign is a dot and the time and does not open: pressing “Agent
+  did not finish” dismisses it. It is not shown while you present or in an exported picture.
+  Press the sign, or run the command “Show what the agent is doing”, to see the last three things the agent
+  did, one line each, updated as it works. Press it again to hide them. For an agent started by
+  `superglass describe` they are shown without a press. Hide them once and they stay hidden, for later
+  agents too, until you press the sign again. Long lines are cut in the middle.
   In the simple UI the line above the diagram says “Agent at work” instead.
   The sign shows for any agent working on the open diagram, not only one you started in this tab: also one
   started by `superglass describe` or in another tab. After you reload the page it is back, with the time

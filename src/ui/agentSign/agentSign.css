@@ -1,42 +1,90 @@
 /*
- * The sign of an agent at work (./AgentSign.tsx): one row at the bottom right of the stage, above the view bars
- * (./foot.ts says how far up and how far in). It lets the pointer through; only the sign of a failure is a
- * button, pressed to let it go.
+ * The sign of an agent at work (./AgentSign.tsx): a card at the bottom right of the stage, above the view bars
+ * (./foot.ts says how far up and how far in). Folded it is one row: a dot, the words, a clock, and a small
+ * chevron where a press unfolds it. Unfolded, the last things that the agent did stand above the row, which
+ * stays where it was. The card lets the pointer
+ * through; only its row is pressed, where it is a button.
  */
 .app__overlay > .agent-sign {
   position: absolute;
   right: var(--agent-sign-right, var(--sp-3));
   bottom: var(--agent-sign-foot, var(--sp-3));
-  display: inline-flex;
-  align-items: center;
-  gap: var(--sp-2);
+  display: flex;
+  flex-direction: column;
   box-sizing: border-box;
-  height: var(--control-h);
   max-width: min(258px, 100% - 2 * var(--sp-3));
-  padding: 0 var(--sp-2);
-  border: 0;
   border-radius: var(--radius-md);
   background: var(--bg-raised);
   box-shadow: var(--shadow-pop);
   color: var(--text);
-  font: inherit;
   font-size: var(--text-sm);
   white-space: nowrap;
   pointer-events: none;
 }
 
-.app__overlay > .agent-sign[data-state='failed'] {
+.app__overlay > .agent-sign[data-unfolded] {
+  width: min(258px, 100% - 2 * var(--sp-3));
+}
+
+.agent-sign__row {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  box-sizing: border-box;
+  min-width: 0;
+  height: var(--control-h);
+  padding: 0 var(--sp-2);
+  border: 0;
+  border-radius: var(--radius-md);
+  background: none;
+  color: inherit;
+  font: inherit;
+}
+
+button.agent-sign__row {
   cursor: pointer;
   pointer-events: auto;
 }
 
-.app__overlay > .agent-sign[data-state='failed']:hover {
+/* A row that holds the keyboard after a press stopped doing anything: it is pressed no more than the sign that is no button. */
+button.agent-sign__row[aria-disabled='true'] {
+  cursor: default;
+  pointer-events: none;
+}
+
+button.agent-sign__row:hover {
   background: var(--bg-hover);
 }
 
-.app__overlay > .agent-sign[data-state='failed']:focus-visible {
+button.agent-sign__row:focus-visible {
   outline: none;
   box-shadow: var(--focus-ring);
+}
+
+/* What the agent did: one line each, cut by the card to its room (./tail.ts); the newest, the last, in the colour of the words. */
+.agent-sign__lines {
+  margin: 0;
+  padding: var(--sp-2) var(--sp-2) 0;
+  list-style: none;
+  color: var(--text-muted);
+}
+
+.agent-sign__lines > li {
+  overflow: hidden;
+  height: 18px;
+  line-height: 18px;
+}
+
+/* Why the run did not finish is the line that a person pressed for: it may take two lines. */
+.agent-sign__lines > .agent-sign__why {
+  height: auto;
+  max-height: 36px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.agent-sign__lines > li:last-child {
+  color: var(--text);
 }
 
 /* A side panel that floats over the stage leaves too little of the diagram to stand on. */
@@ -74,6 +122,30 @@
 .agent-sign__clock {
   color: var(--text-muted);
   font-variant-numeric: tabular-nums;
+}
+
+/*
+ * The mark of a sign that a press unfolds or folds: a chevron of two borders, no picture. It points up, where
+ * the card will stand, and down once the card is unfolded.
+ */
+.agent-sign__mark {
+  flex: none;
+  box-sizing: border-box;
+  width: 7px;
+  height: 7px;
+  border-style: solid;
+  border-width: 1.5px 0 0 1.5px;
+  border-color: var(--text-muted);
+  transform: translateY(2px) rotate(45deg);
+}
+
+.agent-sign[data-unfolded] .agent-sign__mark {
+  transform: translateY(-2px) rotate(225deg);
+}
+
+/* In the unfolded card the clock and the mark stand at the right edge, where the folded sign's stood. */
+.agent-sign[data-unfolded] .agent-sign__clock {
+  margin-left: auto;
 }
 
 /* The one motion: the dot breathes while the agent works, and only where a person has not asked for less motion. */

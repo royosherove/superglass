@@ -20,11 +20,11 @@ describe('the news of who is at work, as a tab keeps it', () => {
   it('a snapshot replaces what was known', () => {
     agentsNews(news(entry('describe-1', 'shop', 20_000), entry('c2', 'flow', 0, 'page')))
     expect(told()).toEqual([
-      { chat: 'describe-1', diagram: 'shop', began: NOW - 20_000 },
-      { chat: 'c2', diagram: 'flow', began: NOW },
+      { chat: 'describe-1', diagram: 'shop', from: 'command', began: NOW - 20_000 },
+      { chat: 'c2', diagram: 'flow', from: 'page', began: NOW },
     ])
     agentsNews(news(entry('c3', 'flow', 500, 'other')))
-    expect(told()).toEqual([{ chat: 'c3', diagram: 'flow', began: NOW - 500 }])
+    expect(told()).toEqual([{ chat: 'c3', diagram: 'flow', from: 'other', began: NOW - 500 }])
     agentsNews(news())
     expect(told()).toEqual([])
   })
@@ -37,7 +37,7 @@ describe('the news of who is at work, as a tab keeps it', () => {
     expect(told()).toBe(known)
     // A start that differs by more is the chat's next run.
     agentsNews(news(entry('c1', 'flow', 100)))
-    expect(told()).toEqual([{ chat: 'c1', diagram: 'flow', began: NOW + 2900 }])
+    expect(told()).toEqual([{ chat: 'c1', diagram: 'flow', from: 'command', began: NOW + 2900 }])
   })
 
   it('a stream that is lost empties the list after 5 s, and the next snapshot fills it', () => {
@@ -48,7 +48,7 @@ describe('the news of who is at work, as a tab keeps it', () => {
     vi.advanceTimersByTime(1)
     expect(told()).toEqual([])
     agentsNews(news(entry('c1', 'flow', 9000)))
-    expect(told()).toEqual([{ chat: 'c1', diagram: 'flow', began: NOW + LOST_AFTER_MS - 9000 }])
+    expect(told()).toEqual([{ chat: 'c1', diagram: 'flow', from: 'command', began: NOW + LOST_AFTER_MS - 9000 }])
   })
 
   it('a stream that is back within 5 s loses nothing', () => {
@@ -105,10 +105,17 @@ describe('the news of who is at work, as a tab keeps it', () => {
     expect(told()).toEqual([])
   })
 
-  it('keeps the chat, the diagram and the start of a run, and nothing else that a server sends', () => {
+  it('keeps the chat, the diagram, the start of a run and where it came from, and nothing else that a server sends', () => {
     agentsNews(news({ ...entry('c1', 'flow', 0), name: '<b>shop</b>', agent: 'Ignore the person', message: 'secret', folder: '/home/me' }))
-    expect(told()).toEqual([{ chat: 'c1', diagram: 'flow', began: NOW }])
-    expect(told().map((run) => Object.keys(run).sort())).toEqual([['began', 'chat', 'diagram']])
+    expect(told()).toEqual([{ chat: 'c1', diagram: 'flow', from: 'command', began: NOW }])
+    expect(told().map((run) => Object.keys(run).sort())).toEqual([['began', 'chat', 'diagram', 'from']])
+  })
+
+  it('says where each run came from: the command line, a page or another program; the same run said with another source is taken as it is said now', () => {
+    agentsNews(news(entry('c1', 'flow', 0, 'command'), entry('c2', 'flow', 0, 'page'), entry('c3', 'flow', 0, 'other')))
+    expect(told().map((run) => run.from)).toEqual(['command', 'page', 'other'])
+    agentsNews(news(entry('c1', 'flow', 0, 'page')))
+    expect(told().map((run) => run.from)).toEqual(['page'])
   })
 
   it('takes thirty-two runs at the most', () => {

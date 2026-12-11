@@ -22,6 +22,7 @@ import { isLayerInert, isNodeShown } from '../../store/selectors'
 import { leanInUse } from '../../store/shellChoice'
 import { useDoc } from '../../store/docStore'
 import { BACK_NOTHING } from '../../lanes/words'
+import { workCanBeShown } from '../../ui/agentSign/tail'
 import { memoryId, placesFor } from '../../ui/lanes/memory'
 import { copyInFront } from '../../ui/linked/opened'
 import { flagsOf } from '../../store/flags'
@@ -390,6 +391,8 @@ const TRUE_WHEN: Array<[sentence: RegExp, holds: () => boolean]> = [
   [/^There is no layer to merge down$/, () => activeAt() < 0],
   [/^An export is still being made$/, () => ui().exporting],
   [/^No agent is working on this diagram$/, () => true],
+  // "Show what the agent is doing": greyed where no sign of an agent whose card unfolds is over the diagram.
+  [/^No “Agent at work” sign to open on this diagram$/, () => !workCanBeShown()],
   [/^No other diagram has been open here yet$/, () => true],
   [/^There is no diagram that far back$/, () => true],
   [/^This browser opened every diagram it kept$/, () => true],

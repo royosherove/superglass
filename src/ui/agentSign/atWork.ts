@@ -18,6 +18,10 @@ export interface Run {
   ended?: number
   /** This tab knows the run by the server's word alone: its own chat does not hold it, and no line of the simple interface says it. */
   told?: true
+  /** Where the server says the run came from: only on a run that this tab knows by the server's word. */
+  from?: Told['from']
+  /** The chat whose stream says what the run does: only on a run of a chat that is not this tab's own, whose turn this tab holds itself. */
+  hears?: string
 }
 
 /** The run that a turn of the chat is; null for no turn. It takes the turn's key, its start, its end and how it stands: nothing that the agent wrote. */
@@ -48,7 +52,9 @@ export function runHere(own: Run | null, chat: string | undefined, told: readonl
     return same === undefined || same.began >= own.began ? own : { ...own, began: same.began }
   }
   const other = told.find((run) => run.chat !== chat || own === null)
-  return other === undefined ? own : { key: `${other.chat}@${other.began}`, began: other.began, state: 'working', told: true }
+  if (other === undefined) return own
+  const run: Run = { key: `${other.chat}@${other.began}`, began: other.began, state: 'working', told: true, from: other.from }
+  return other.chat === chat ? run : { ...run, hears: other.chat }
 }
 
 /**

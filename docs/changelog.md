@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Press the "Agent at work" sign over the diagram to see the last three things the agent did, updated as
+  it works; press again to hide them. For an agent started by `superglass describe` they are shown without
+  a press, until you hide them. Press "Agent did not finish" to see why. New command: "Show what the agent
+  is doing".
 - A new example on the tab "Security": "Threats to a rider's app, in layers". It opens in 3D on two layers:
   the bike share below, and above it the four threats, each pointing down at what it strikes. "Next phase"
   shows the four fixes instead.

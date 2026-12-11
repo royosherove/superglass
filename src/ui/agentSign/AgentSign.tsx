@@ -6,9 +6,11 @@ import { usePartsShown } from '../modes/parts'
 import { chatOnScreen } from '../voice/where'
 import { atWork, useRunHere } from './atWork'
 import { usePlace } from './foot'
+import type { Run } from './atWork'
 import { letGo, nextLookAt, saidNow, standsNow } from './says'
 import type { Said, Stands } from './says'
-import { DISMISS, HEARD_AT_END, HEARD_AT_WORK, SIGN_SAYS } from './words'
+import { hear, offer, setUnfolded, unfoldedNow, usePageSeen, useTail, useTailStore } from './tail'
+import { DISMISS, HEARD_AT_END, HEARD_AT_WORK, HIDE_WORK, SHOW_WHY, SHOW_WORK, SIGN_SAYS } from './words'
 import './agentSign.css'
 
 const LONGEST_WAIT_MS = 60_000
@@ -18,7 +20,7 @@ const LONGEST_WAIT_MS = 60_000
  * the Agent tab is hidden, for this tab's own agent and for any other that the server says is at work on this
  * diagram. It comes and goes with the run and is never there while someone presents or a picture is taken.
  * Where the simple interface's line says "Agent at work" for the same run, that line is the one sign and this
- * one is not drawn.
+ * one is not drawn. A press on the sign unfolds a card above it with the last things that the agent did.
  */
 export function AgentSign() {
   const run = useRunHere()
@@ -61,14 +63,56 @@ export function AgentSign() {
       <div className="chrome-sr-only" role="status" aria-live="polite" aria-atomic="true" data-testid="agent-sign-heard">
         {heard}
       </div>
-      {said && <Sign said={said} onDismiss={dismiss} />}
+      {said && run && <Sign said={said} run={run} onDismiss={dismiss} />}
     </>
   )
 }
 
-function Sign({ said, onDismiss }: { said: Said; onDismiss: () => void }) {
+/**
+ * The sign as a card: its row at the foot, where the sign stands, and above it, once unfolded, the last things
+ * that the agent did and why it did not finish. Every line is a text that `tailLine` wrote, never markup. The
+ * row is a button where a press does something: at work it unfolds and folds the card; after a failure it shows
+ * why, then lets the sign go. A row that holds the keyboard when a press stops doing anything stays a button,
+ * one that does nothing, until the keyboard leaves it.
+ */
+function Sign({ said, run, onDismiss }: { said: Said; run: Run; onDismiss: () => void }) {
   const [sign, setSign] = useState<HTMLElement | null>(null)
-  usePlace(sign)
+  const narrow = usePlace(sign)
+  const seen = usePageSeen()
+  const [held, setHeld] = useState(false)
+  const tail = useTail(run)
+  const chosen = useTailStore((state) => state.chosen)
+  const quiet = useTailStore((state) => state.quiet)
+  const failed = said.state === 'failed'
+  const works = said.state === 'working' || said.state === 'stopping'
+  const unfolds = tail.known && !narrow
+  const unfolded = unfolds && unfoldedNow(run, { chosen, quiet })
+  const pressed = failed || (works && unfolds)
+  // The mark of a row whose press unfolds or folds the card: not where the press lets the sign go.
+  const marked = pressed && unfolds && (works || !unfolded)
+
+  // The command that unfolds the card is there for a sign that a press unfolds.
+  useEffect(() => {
+    offer(pressed && unfolds ? run.key : null)
+    return () => offer(null)
+  }, [pressed, unfolds, run.key])
+  // A run of another chat is listened to only while its card shows its lines on a page that is seen.
+  const hears = unfolded && works && seen ? run.hears : undefined
+  useEffect(() => {
+    hear(hears === undefined ? null : { key: run.key, hears })
+    return () => hear(null)
+  }, [hears, run.key])
+
+  const press = failed && (unfolded || !unfolds) ? onDismiss : () => setUnfolded(run, !unfolded)
+  const does = failed ? (unfolded || !unfolds ? DISMISS : SHOW_WHY) : unfolded ? HIDE_WORK : SHOW_WORK
+  const onKeyDown = (event: KeyboardEvent): void => {
+    if (event.key !== 'Escape' || !(failed || unfolded)) return
+    // Esc here means "this sign", not the stage's "cancel what you are doing".
+    event.preventDefault()
+    event.stopPropagation()
+    if (failed) onDismiss()
+    else setUnfolded(run, false)
+  }
   const inside = (
     <>
       <span className="agent-sign__dot" aria-hidden="true" />
@@ -78,37 +122,42 @@ function Sign({ said, onDismiss }: { said: Said; onDismiss: () => void }) {
       <span className="agent-sign__clock" aria-hidden="true">
         {said.clock}
       </span>
+      {marked && <span className="agent-sign__mark" aria-hidden="true" />}
     </>
   )
-  if (said.state !== 'failed') {
-    return (
-      <div ref={setSign} className="agent-sign" data-testid="agent-sign" data-state={said.state}>
-        {inside}
-      </div>
-    )
-  }
-  const onKeyDown = (event: KeyboardEvent): void => {
-    if (event.key !== 'Escape') return
-    // Esc here means "this sign", not the stage's "cancel what you are doing".
-    event.preventDefault()
-    event.stopPropagation()
-    onDismiss()
-  }
+  const lines = unfolded ? tail.lines : []
+  const why = unfolded && failed ? tail.why : null
   return (
-    <button
-      ref={setSign}
-      type="button"
-      className="agent-sign"
-      data-testid="agent-sign"
-      data-state="failed"
-      title={DISMISS}
-      aria-label={`${SIGN_SAYS.failed}. ${DISMISS}`}
-      // Letting the sign go must not pull focus out of whatever the person is typing in.
-      onMouseDown={(event) => event.preventDefault()}
-      onClick={onDismiss}
-      onKeyDown={onKeyDown}
-    >
-      {inside}
-    </button>
+    <div ref={setSign} className="agent-sign" data-testid="agent-sign" data-state={said.state} data-unfolded={unfolded ? '' : undefined}>
+      {(lines.length > 0 || why !== null) && (
+        <ol className="agent-sign__lines">
+          {lines.map((line, at) => (
+            // The lines move up as new ones come: a line is its place in the list.
+            <li key={at}>{line}</li>
+          ))}
+          {why !== null && <li className="agent-sign__why">{why}</li>}
+        </ol>
+      )}
+      {pressed || held ? (
+        <button
+          type="button"
+          className="agent-sign__row"
+          title={pressed ? does : undefined}
+          aria-label={pressed ? `${SIGN_SAYS[said.state]}. ${does}` : SIGN_SAYS[said.state]}
+          aria-disabled={pressed ? undefined : true}
+          aria-expanded={unfolds ? unfolded : undefined}
+          // A press on the sign must not pull focus out of whatever the person is typing in.
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={pressed ? press : undefined}
+          onKeyDown={pressed ? onKeyDown : undefined}
+          onFocus={() => setHeld(true)}
+          onBlur={() => setHeld(false)}
+        >
+          {inside}
+        </button>
+      ) : (
+        <div className="agent-sign__row">{inside}</div>
+      )}
+    </div>
   )
 }

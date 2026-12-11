@@ -64,11 +64,12 @@ describe('the run of an agent that the sign over the diagram reads', () => {
 
 describe('the one run about the diagram on the stage that the sign stands for', () => {
   const own = (state: Run['state'], began = 5000): Run => ({ key: 'k1', began, state })
-  const told = (chat: string, began: number) => ({ chat, diagram: 'flow', began })
-  const news = (chat: string, began: number): Run => ({ key: `${chat}@${began}`, began, state: 'working', told: true })
+  const told = (chat: string, began: number, from: Run['from'] & string = 'command') => ({ chat, diagram: 'flow', from, began })
+  const news = (chat: string, began: number): Run => ({ key: `${chat}@${began}`, began, state: 'working', told: true, from: 'command' })
+  const heard = (chat: string, began: number): Run => ({ ...news(chat, began), hears: chat })
 
   it('is the run that the server says is at work on a tab that sent nothing, with the start that the server gave', () => {
-    expect(runHere(null, undefined, [told('describe-1', 1000)])).toEqual(news('describe-1', 1000))
+    expect(runHere(null, undefined, [told('describe-1', 1000)])).toEqual(heard('describe-1', 1000))
     expect(runHere(null, undefined, [])).toBeNull()
   })
 
@@ -87,8 +88,20 @@ describe('the one run about the diagram on the stage that the sign stands for', 
     expect(runHere(null, 'c1', [told('c1', 5040)])).toEqual(news('c1', 5040))
   })
 
+  it('names the chat to hear what the run does only where that chat is not this tab’s own, which the tab hears already', () => {
+    expect(runHere(null, 'c1', [told('c2', 7000)])?.hears).toBe('c2')
+    expect(runHere(null, 'c1', [told('c1', 5040)])?.hears).toBeUndefined()
+    expect(runHere(own('working'), 'c1', [told('c1', 5040)])?.hears).toBeUndefined()
+  })
+
+  it('a run of the news carries where it came from; this tab’s own run carries none', () => {
+    expect(runHere(null, undefined, [told('c2', 7000, 'page')])?.from).toBe('page')
+    expect(runHere(null, 'c1', [told('c2', 7000, 'other')])?.from).toBe('other')
+    expect(runHere(own('working'), 'c1', [told('c1', 5040)])?.from).toBeUndefined()
+  })
+
   it('is another chat’s run on this diagram where this tab’s own has ended, and this tab’s own while both work', () => {
-    expect(runHere(own('done'), 'c1', [told('c2', 7000)])).toEqual(news('c2', 7000))
+    expect(runHere(own('done'), 'c1', [told('c2', 7000)])).toEqual(heard('c2', 7000))
     expect(runHere(own('working'), 'c1', [told('c2', 7000)])).toEqual(own('working'))
   })
 })
