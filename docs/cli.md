@@ -121,9 +121,14 @@ on standard error, with the folder: an agent whose shell moves between calls sho
 | `superglass open <diagram> [--print] [--view 2d\|3d]` | print the address of the app showing it and open the default browser; `--print` (or `SUPERGLASS_NO_BROWSER=1`) only prints |
 
 `superglass describe` prints where to watch the drawing, waits for the agent (this can take minutes), then
-prints the diagram's name and counts, the agent's answer, the diagram's file and its address. `--agent <id>`
-picks another agent; of the built-in agents only Claude Code works in a folder. Ctrl+C stops the agent: what
-it drew is kept, and a diagram with no shape is deleted. Not tried with a real agent.
+prints the diagram's name and counts, the agent's answer, the diagram's file and its address. In a terminal
+it also prints a line for each step the agent takes, with the time since the start
+(`  0:07  Read package.json`), and `Still working` after every 30 seconds without one. The list stops
+after 300 steps. A line can name a file, a search or an address that the agent used. `2> /dev/null` hides the
+list, and with it the command's notes, its warnings and the reason of a failure; the result stays. A pipe or a
+file gets no list. `--agent <id>` picks another agent; of the built-in agents only Claude Code works in a
+folder. Ctrl+C stops the agent: what it drew is kept, and a diagram with no shape is deleted. Not tried with a
+real agent.
 
 With `--out <file>` the command also writes the new diagram to the file you name, once the agent has drawn.
 If the file exists, the command first asks whether to overwrite it; `--yes` skips the question and still

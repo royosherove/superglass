@@ -99,8 +99,8 @@ interface Ran {
   err: string
 }
 
-/** Runs one command line from the folder `root`, with `stdin` as what the person types; `said` hears each line of standard error as it is written. */
-async function typed(argv: readonly string[], said: (line: string) => void = () => undefined, stdin = ''): Promise<Ran> {
+/** Runs one command line from the folder `root`, with `stdin` as what the person types; `said` hears each line of standard error as it is written; `streams` says what the person's streams are. */
+async function typed(argv: readonly string[], said: (line: string) => void = () => undefined, stdin = '', streams: Pick<Io, 'errIsTerminal' | 'errColumns' | 'errOnOneRow' | 'errRowsOver'> = {}): Promise<Ran> {
   const out: string[] = []
   const err: string[] = []
   const io: Io = {
@@ -114,6 +114,7 @@ async function typed(argv: readonly string[], said: (line: string) => void = () 
     env: {},
     cwd: root,
     home: path.join(root, 'home'),
+    ...streams,
   }
   const code = await run(argv, io)
   return { code, out: out.join('\n'), err: err.join('\n') }
@@ -121,6 +122,9 @@ async function typed(argv: readonly string[], said: (line: string) => void = () 
 
 /** `superglass describe …` at this file's server, or at another address. */
 const describeRepo = (args: readonly string[], said?: (line: string) => void, at: string = server.url): Promise<Ran> => typed(['describe', ...args, '--server', at], said)
+
+/** `superglass describe …` at this file's server, by a person who reads standard error at a terminal. */
+const describeAtTerminal = (args: readonly string[], said?: (line: string) => void): Promise<Ran> => typed(['describe', ...args, '--server', server.url], said, '', { errIsTerminal: true })
 
 /** `superglass describe …` at this file's server, by a person who types `answer` where the command asks. */
 const describeAnswering = (answer: string, args: readonly string[]): Promise<Ran> => typed(['describe', ...args, '--server', server.url], undefined, answer)
@@ -238,6 +242,89 @@ describe('a drawing', () => {
       summary: expect.objectContaining({ layers: 1, shapes: 1, connectors: 0 }),
       answer: 'Added a queue called Fake queue.',
     })
+  })
+})
+
+describe('at a terminal', () => {
+  /** A line of the list: two blanks, the time since the agent was asked, two blanks, what it did. */
+  const LISTED = /^ {2}\d+:\d\d {2}(.+)$/
+  const twoLines = (folder: string, agent: { name: string }, id: string): string[] => [
+    `${agent.name} reads ${folder} and draws its architecture. What it reads is sent to its provider.`,
+    `Watch it draw at ${addressOf(id)}. This can take some minutes. Ctrl+C stops it.`,
+  ]
+
+  it('on a terminal, lists what the agent does between the two lines and the result', async () => {
+    const tailed = await repo('tailed')
+    const ran = await describeAtTerminal([tailed, '--agent', DRAWS.id])
+    expect(ran.code).toBe(EXIT.ok)
+    const said = ran.err.split('\n')
+    expect(said.slice(0, 2)).toEqual(twoLines(tailed, DRAWS, 'tailed-architecture'))
+    expect(said.slice(2).map((line) => LISTED.exec(line)?.[1])).toEqual(['Read the diagram', 'Added 1 shape'])
+    expect(ran.out.split('\n')).toEqual(['Drew "tailed architecture": 1 layer, 1 shape, 0 connectors.', 'Added a queue called Fake queue.', `File: ${fileOf('tailed-architecture')}`, `Open it at ${addressOf('tailed-architecture')}`])
+  })
+
+  it('on a terminal with --json, standard output is the one object and nothing else', async () => {
+    const listed = await repo('listed')
+    const ran = await describeAtTerminal([listed, '--agent', DRAWS.id, '--json'])
+    expect(ran.code).toBe(EXIT.ok)
+    expect(JSON.parse(ran.out)).toMatchObject({ id: 'listed-architecture', folder: listed, answer: 'Added a queue called Fake queue.' })
+    expect(ran.err.split('\n').slice(2).map((line) => LISTED.exec(line)?.[1])).toEqual(['Read the diagram', 'Added 1 shape'])
+  })
+
+  it('on a terminal, asks how wide standard error is at each line of the list', async () => {
+    const sized = await repo('sized')
+    let asked = 0
+    const errColumns = (): number => {
+      asked += 1
+      return 80
+    }
+    const ran = await typed(['describe', sized, '--agent', DRAWS.id, '--server', server.url], undefined, '', { errIsTerminal: true, errColumns })
+    expect(ran.code).toBe(EXIT.ok)
+    expect(asked).toBe(2)
+  })
+
+  it('on a terminal, writes each line of the list as a line that takes one row, and no other line so', async () => {
+    const rowed = await repo('rowed')
+    const onOneRow: string[] = []
+    const ran = await typed(['describe', rowed, '--agent', DRAWS.id, '--server', server.url], undefined, '', { errIsTerminal: true, errOnOneRow: (line) => onOneRow.push(line) })
+    expect(ran.code).toBe(EXIT.ok)
+    expect(onOneRow.map((line) => LISTED.exec(line)?.[1])).toEqual(['Read the diagram', 'Added 1 shape'])
+    expect(ran.err.split('\n')).toEqual(twoLines(rowed, DRAWS, 'rowed-architecture'))
+  })
+
+  it('on a terminal, switches the wrap on once more when the list ends, and before the line of an interrupt; where standard error is no terminal, never', async () => {
+    const order: string[] = []
+    const streams = { errIsTerminal: true, errOnOneRow: () => undefined, errRowsOver: () => void order.push('wrap on') }
+    const ended = await repo('ended')
+    expect((await typed(['describe', ended, '--agent', DRAWS.id, '--server', server.url], undefined, '', streams)).code).toBe(EXIT.ok)
+    expect(order).toEqual(['wrap on'])
+
+    order.length = 0
+    const stopped = await repo('stopped')
+    const heard = (line: string): void => {
+      if (line.startsWith('Interrupted')) order.push('Interrupted')
+      if (line.startsWith('Watch it draw')) void agentAtWork(server).then(() => process.emit('SIGINT', 'SIGINT'))
+    }
+    expect((await typed(['describe', stopped, '--agent', HANGS.id, '--server', server.url], heard, '', streams)).code).toBe(EXIT.failed)
+    expect(order).toEqual(['wrap on', 'Interrupted', 'wrap on'])
+
+    order.length = 0
+    const piped = await repo('piped')
+    expect((await typed(['describe', piped, '--agent', DRAWS.id, '--server', server.url], undefined, '', { errRowsOver: streams.errRowsOver })).code).toBe(EXIT.ok)
+    expect(order).toEqual([])
+  })
+
+  it('interrupted on a terminal: no line follows the failure', async () => {
+    const cut = await repo('cut')
+    const ran = await describeAtTerminal([cut, '--agent', HANGS.id], (line) => {
+      if (line.startsWith('Watch it draw')) void agentAtWork(server).then(() => process.emit('SIGINT', 'SIGINT'))
+    })
+    expect(ran.code).toBe(EXIT.failed)
+    expect(ran.err.split('\n')).toEqual([
+      ...twoLines(cut, HANGS, 'cut-architecture'),
+      `Interrupted: stopping ${HANGS.name}. Interrupt once more to end at once.`,
+      `superglass: ${HANGS.name} did not finish: The turn was stopped. Nothing was drawn.`,
+    ])
   })
 })
 

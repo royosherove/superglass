@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { stat } from 'node:fs/promises'
 import path from 'node:path'
+import { performance } from 'node:perf_hooks'
 import { diagramFile, refuseSecondFile } from '../../server/workspace'
 import { summarize } from '../../src/api'
 import { COMMAND_REQUEST } from '../../src/api/describeRepo'
@@ -23,6 +24,7 @@ import { serverLookedAt } from '../host/found'
 import { commandName } from '../host/installed'
 import type { Io } from '../io'
 import { failureSaid, pathSaid } from '../pathSaid'
+import { terminalTail } from '../tail'
 import { expandHome, shown } from '../where'
 import { onInterrupt } from './agentBench'
 
@@ -122,16 +124,27 @@ const sentences = (...parts: (string | null)[]): string => parts.filter((part) =
 /** Why a turn did not end well, as a sentence that ends: the server closes some with what the agent's program said, which may end anyhow. */
 const ended = (why: string): string => (/[.!?]$/.test(why) ? why : `${why}.`)
 
-/** Says what leaves this computer and where to watch, then asks the agent once and waits for the turn's end. Ctrl+C stops the turn; a second one ends the command at once. */
+/**
+ * Says what leaves this computer and where to watch, then asks the agent once and waits for the turn's end. A
+ * person at a terminal reads each thing that the agent does as it is done; a program that reads standard error
+ * gets the two lines alone. Ctrl+C stops the turn and the list; a second one ends the command at once.
+ */
 async function askedOnce(io: Io, client: ArchClient, agent: Agent, chat: string, diagram: string, folder: string): Promise<Answered> {
   io.err(`${agent.name} reads ${pathSaid(folder)} and draws its architecture. What it reads is sent to its provider.`)
   io.err(`Watch it draw at ${client.urlOf(diagram)}. This can take some minutes. Ctrl+C stops it.`)
+  const tail = io.errIsTerminal === true ? terminalTail({ write: io.errOnOneRow ?? io.err, now: () => performance.now(), columns: () => io.errColumns?.() }) : undefined
   const stop = new AbortController()
   const unheard = onInterrupt(() => {
+    tail?.end()
+    if (tail !== undefined) io.errRowsOver?.()
     io.err(`Interrupted: stopping ${agent.name}. Interrupt once more to end at once.`)
     stop.abort()
   })
-  return ask(client, chat, { diagram, message: COMMAND_REQUEST, folder, harness: agent.id }, stop.signal).finally(unheard)
+  return ask(client, chat, { diagram, message: COMMAND_REQUEST, folder, harness: agent.id }, stop.signal, tail?.heard).finally(() => {
+    tail?.end()
+    if (tail !== undefined) io.errRowsOver?.()
+    unheard()
+  })
 }
 
 /** Why no whole drawing came of the turn, and the exit code that says so. `gone`: the diagram held no shape and was taken away. */
@@ -191,8 +204,9 @@ export const describeCommand: Command = {
 product in it, as a new diagram named "<the folder's name> architecture". The agent gets the same instructions
 as in the Agent tab with that folder set. Start the app first: ${PRODUCT_NAME.command} start.
 
-The command says where to watch the drawing grow, waits for the agent, then prints the diagram's name and
-counts, the agent's answer, the diagram's file and its address. What the agent reads in the folder is sent to
+The command says where to watch the drawing grow, waits for the agent (in a terminal it lists each step
+the agent takes), then prints the diagram's name and counts, the agent's answer, the diagram's file and
+its address. What the agent reads in the folder is sent to
 its provider: docs/agent.md says what it can read and what leaves this computer. Ctrl+C stops the agent. A
 diagram that got no shape is deleted again; one that got some is kept.
 

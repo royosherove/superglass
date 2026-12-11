@@ -21,6 +21,17 @@ export interface Io {
   home: string
   /** Both output streams are a terminal: a person reads them as they come. Unset, a program may read either. */
   terminal?: boolean
+  /** Standard error is a terminal: a person reads there what a command says while it works. Unset, a program may read it. */
+  errIsTerminal?: boolean
+  /** How many columns standard error has at this moment, where it is a terminal that says so: a person may resize it while a command works. */
+  errColumns?: () => number | undefined
+  /** Writes one line to standard error that takes one row of a terminal, however wide the terminal draws its letters. Unset, `err` writes it. */
+  errOnOneRow?: (line: string) => void
+  /**
+   * Switches the wrap of a terminal on again where `errOnOneRow` switches it. For the end of a list: Ctrl+C makes
+   * the system drop what the terminal has not read yet, and the second switch of a line may be among it.
+   */
+  errRowsOver?: () => void
 }
 
 /**
@@ -31,6 +42,20 @@ export interface Io {
  */
 export function inLettersAlone(io: Io): Io {
   return { ...io, out: (text) => io.out(showLines(text)), err: (text) => io.err(showLines(text)) }
+}
+
+/** Tells a terminal to draw a line on one row and drop what is wider than itself (ESC [ ? 7 l), and to wrap its lines again (ESC [ ? 7 h). */
+const [WRAP_OFF, WRAP_ON] = ['\u001b[?7l', '\u001b[?7h']
+
+/**
+ * One line for standard error that takes one row of a terminal, with its line break. With `wrapOff` it stands
+ * between the two switches, to be written in one write: the terminal then keeps it on one row whatever it draws
+ * wide. The line is in letters alone (`showLines`) and a tab or a line break in it is a blank, so no text
+ * switches the wrap or sends a mark of its own.
+ */
+export function onOneRow(line: string, wrapOff: boolean): string {
+  const shown = showLines(line).replace(/[\t\n]/g, ' ')
+  return wrapOff ? `${WRAP_OFF}${shown}${WRAP_ON}\n` : `${shown}\n`
 }
 
 /** More bytes came than whoever reads takes. */
@@ -100,5 +125,13 @@ export function processIo(): Io {
     cwd: startedIn(),
     home: homedir(),
     terminal: process.stdout.isTTY === true && process.stderr.isTTY === true,
+    errIsTerminal: process.stderr.isTTY === true,
+    errColumns: () => process.stderr.columns,
+    errOnOneRow: (line) => {
+      process.stderr.write(onOneRow(line, process.stderr.isTTY === true && process.env.TERM !== 'dumb'))
+    },
+    errRowsOver: () => {
+      if (process.stderr.isTTY === true && process.env.TERM !== 'dumb') process.stderr.write(WRAP_ON)
+    },
   }
 }

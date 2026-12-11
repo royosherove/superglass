@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- `superglass describe` now shows what the agent is doing while you wait. In a terminal it prints a line
+  for each step the agent takes, with the time since the start (`  0:07  Read package.json`), and
+  `Still working` after every 30 seconds without one. The list stops after 300 steps. A script or a pipe
+  sees no change: the lines go to standard error, and only when that is a terminal.
 - While the agent works on the open diagram, a small sign at the bottom right of the diagram says "Agent at
   work" and counts the time, even when the Agent tab is hidden. It goes away four seconds after the agent is
   done; if the agent fails, "Agent did not finish" stays until you press it or open the chat.

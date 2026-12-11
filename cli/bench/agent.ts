@@ -80,8 +80,31 @@ export interface Answered {
   turn: Record<string, unknown> | null
 }
 
-/** The names of a chat's events as they arrive (`GET /api/agent/chats/<id>/events`), until whoever listens stops or the stream is over. */
-export async function* eventNames(url: string, signal: AbortSignal): AsyncGenerator<string> {
+/** One event of a chat's stream (`GET /api/agent/chats/<id>/events`). */
+export interface ChatEvent {
+  name: string
+  /** What a line of a thing done (`activity`) carries; null for every other event, and where it is too long or is no JSON. */
+  data: unknown
+}
+
+/** The longest block of the stream whose data is read, in UTF-16 units: the server holds a line of a thing done far under it. */
+const LONGEST_READ = 4096
+
+/** What a block carries, read only where whoever listens shows it: the answer as it is written and the rest are not read. */
+function dataOf(name: string, block: string): unknown {
+  if (name !== 'activity' || block.length > LONGEST_READ) return null
+  // Split at the line break alone: JSON leaves a separator of lines (U+2028) as it is, and it ends no line of the stream.
+  const written = block.split('\n').find((line) => line.startsWith('data: '))
+  if (written === undefined) return null
+  try {
+    return JSON.parse(written.slice('data: '.length))
+  } catch {
+    return null
+  }
+}
+
+/** A chat's events as they arrive, until whoever listens stops or the stream is over. */
+export async function* chatEvents(url: string, signal: AbortSignal): AsyncGenerator<ChatEvent> {
   const answer = await fetch(url, { headers: { Accept: 'text/event-stream' }, signal })
   if (!answer.ok || answer.body === null) throw new CliError(`${url} answered ${answer.status}: the chat cannot be listened to.`, EXIT.unavailable)
   const decoder = new TextDecoder()
@@ -92,13 +115,18 @@ export async function* eventNames(url: string, signal: AbortSignal): AsyncGenera
       held = blocks.pop() ?? ''
       for (const block of blocks) {
         const name = /^event: (.+)$/m.exec(block)?.[1]
-        if (name !== undefined) yield name
+        if (name !== undefined) yield { name, data: dataOf(name, block) }
       }
     }
   } catch {
-    // A server that is gone breaks the stream where one that closes ends it. The names are over either way, and
+    // A server that is gone breaks the stream where one that closes ends it. The events are over either way, and
     // whoever listened asks the server what became of the turn: the client then says in words that nobody answers.
   }
+}
+
+/** The names of a chat's events as they arrive. */
+export async function* eventNames(url: string, signal: AbortSignal): AsyncGenerator<string> {
+  for await (const { name } of chatEvents(url, signal)) yield name
 }
 
 /** Stops the turn a chat is at, as the chat's Stop button does. Nothing running, or nobody answering: stopped either way. */
@@ -106,13 +134,13 @@ async function stopTurn(client: ArchClient, chatId: string): Promise<void> {
   await client.request('DELETE', `/api/agent/chats/${chatId}/turn`).catch(() => undefined)
 }
 
-/** Sends one message to a chat and waits for the turn's end, listening to the chat as a page does. Whoever aborts `stop` has the turn stopped. */
-export async function ask(client: ArchClient, chatId: string, request: TurnRequest, stop: AbortSignal): Promise<Answered> {
+/** Sends one message to a chat and waits for the turn's end, listening to the chat as a page does. Whoever aborts `stop` has the turn stopped; `heard` is handed each event of the turn as it arrives. */
+export async function ask(client: ArchClient, chatId: string, request: TurnRequest, stop: AbortSignal, heard?: (event: ChatEvent) => void): Promise<Answered> {
   const chat = `/api/agent/chats/${chatId}`
   const listening = new AbortController()
   const stopping = (): void => void stopTurn(client, chatId)
   try {
-    const events = eventNames(`${client.url}${chat}/events`, listening.signal)
+    const events = chatEvents(`${client.url}${chat}/events`, listening.signal)
     // The stream's first event says where the chat stands: from then on nothing of the turn can be missed.
     await events.next()
     const sent = performance.now()
@@ -126,9 +154,10 @@ export async function ask(client: ArchClient, chatId: string, request: TurnReque
     if (stop.aborted) stopping()
     else stop.addEventListener('abort', stopping, { once: true })
     let firstAct: number | null = null
-    for await (const name of events) {
-      if (name === 'activity') firstAct ??= since(sent)
-      if (name === 'done') break
+    for await (const event of events) {
+      heard?.(event)
+      if (event.name === 'activity') firstAct ??= since(sent)
+      if (event.name === 'done') break
     }
     const seconds = since(sent)
     const record = await client.request('GET', chat)
