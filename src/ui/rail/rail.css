@@ -381,6 +381,42 @@
   overflow-y: auto;
 }
 
+/*
+ * By pack the index has more names than room. Where it goes on past an edge, the edge is soft, as on the rail's
+ * own list: a wash of the flyout's colour that stays at the edge while the names roll under it. It is only paint
+ * and lets the pointer through, it takes no room (its height and the gap beside it are taken back), and a name
+ * that the keys bring into sight stops clear of it.
+ */
+.k-toolbar.rail-library__index[data-more-above] {
+  scroll-padding-top: 18px;
+}
+
+.k-toolbar.rail-library__index[data-more-below] {
+  scroll-padding-bottom: 18px;
+}
+
+.k-toolbar.rail-library__index[data-more-above]::before,
+.k-toolbar.rail-library__index[data-more-below]::after {
+  content: '';
+  position: sticky;
+  z-index: 1;
+  flex: none;
+  height: 18px;
+  pointer-events: none;
+}
+
+.k-toolbar.rail-library__index[data-more-above]::before {
+  top: 0;
+  margin-bottom: -19px;
+  background: linear-gradient(to bottom, var(--bg-raised), transparent);
+}
+
+.k-toolbar.rail-library__index[data-more-below]::after {
+  bottom: 0;
+  margin-top: -19px;
+  background: linear-gradient(to top, var(--bg-raised), transparent);
+}
+
 /* A section in the index: a quiet line of text until it is the one in view. */
 .k-btn.rail-library__section {
   flex: none;

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- The left bar has one icon for each pack of shapes except "Flow" and "Architecture": find those two in the
+  Library. "Kiro" and "Strands" come after "Harnesses"; "C4 model" and "Abstract bindings" come last.
+  Choosing "By category" in the Library groups the bar by category too. In the Library the packs are listed
+  from A to Z.
 - Every pack of shapes has a page: `builtin/<pack>/README.md` says what the pack is and, shape by shape, what
   it means, its id, its outline and the other words it is found by. `builtin/README.md`, "The packs", lists
   them.

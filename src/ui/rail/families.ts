@@ -2,7 +2,7 @@ import { CLASSIC_THEME } from '../../art'
 import { BASIC_KINDS, CONCEPT_GROUPS, CONCEPTS, KINDS } from '../../model/defaults'
 import type { ConceptSpec } from '../../model/defaults'
 import type { ShapeKind } from '../../model/types'
-import { hasArtwork, libraryEntries } from './library'
+import { groupedEntries, hasArtwork, libraryEntries } from './library'
 import type { LibraryEntry } from './library'
 import type { PickLayout } from './pick'
 
@@ -51,9 +51,13 @@ export function familyTooltip(family: Family, shown: ConceptSpec): string {
   return `${family.group}. Click to add ${shown.name}. Hold, right-click or press Right for all ${family.concepts.length}`
 }
 
-/** A family's concepts as the flyout shows them, drawn the way the shape theme `themeId` draws them. */
+/**
+ * A family's concepts as the flyout shows them, drawn the way the shape theme `themeId` draws them. A pack whose
+ * shapes say other categories than its name (Kiro, "C4 model") is one list all the same, under its own name.
+ */
 export function familyEntries(family: Family, themeId: string = CLASSIC_THEME): LibraryEntry[] {
-  return libraryEntries(family.concepts, [family.group], themeId)
+  const ofItsName = family.concepts.every((concept) => concept.group === family.group)
+  return ofItsName ? libraryEntries(family.concepts, [family.group], themeId) : groupedEntries([family], themeId)
 }
 
 /**

@@ -1,5 +1,5 @@
 import { ChevronDown, ChevronUp } from 'lucide-react'
-import { useCallback, useLayoutEffect, useRef, useState } from 'react'
+import { Children, useCallback, useLayoutEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { IconButton, ToolbarGroup } from '../kit'
 import { familiesFit, pageStep } from './families'
@@ -39,7 +39,9 @@ export function FamilyStrip({ children }: FamilyStripProps) {
     setFit((was) => (was.cut === next.cut && was.above === next.above && was.below === next.below ? was : next))
   }, [])
 
-  // Before the first paint, so a short window never shows a cut-off list without its arrows.
+  // Before the first paint, so a short window never shows a cut-off list without its arrows; and again when
+  // buttons come or go, which changes the length of the list and not its box.
+  const count = Children.count(children)
   useLayoutEffect(() => {
     measure()
     const el = list.current
@@ -49,7 +51,7 @@ export function FamilyStrip({ children }: FamilyStripProps) {
     observer.observe(el)
     observer.observe(frame)
     return () => observer.disconnect()
-  }, [measure])
+  }, [measure, count])
 
   const page = (direction: 1 | -1) => {
     const el = list.current

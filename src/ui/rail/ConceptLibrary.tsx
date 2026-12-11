@@ -1,6 +1,6 @@
 import { History, Library, Search } from 'lucide-react'
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import type { KeyboardEvent } from 'react'
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import type { KeyboardEvent, RefObject } from 'react'
 import { shapeThemes } from '../../art'
 import { CONCEPT_GROUPS, CONCEPTS } from '../../model/defaults'
 import { chooseShapeGrouping, useShapeGrouping } from '../../store/shapeGrouping'
@@ -9,7 +9,7 @@ import { Button, cx, IconButton, isImeKey, Popover, Segmented, TextField, Toolba
 import { armConcept } from './arm'
 import { AWS_SECTION, awsAbout, awsForLibrary, awsListed, awsPick, awsTypesFound, isAwsEntry, isAwsOnly, moreTypesLine, searchWithAws, withTypes } from './aws'
 import { openAwsDoor } from './awsDoorOpen'
-import { familyOfConcept } from './families'
+import { familiesFit, familyOfConcept } from './families'
 import { FlyoutSurface } from './FlyoutSurface'
 import {
   gridColumn,
@@ -104,6 +104,32 @@ function toPick(entry: LibraryEntry): PickEntry {
  */
 function searchEverything(all: readonly LibraryEntry[], themeId: string, query: string) {
   return withTypes(searchWithAws(all, awsForLibrary(themeId), query), awsTypesFound(query, themeId, AWS_SECTION))
+}
+
+const NO_EDGE = { above: false, below: false }
+
+/**
+ * Which edges of a list that rolls cut rows off, for as long as it is `watched`: measured before the first paint
+ * and again when the list rolls (its `onScroll` is the answer's `measure`), changes its size or its count of rows.
+ */
+function useCutEdges(listRef: RefObject<HTMLElement | null>, watched: boolean, rows: number) {
+  const [edges, setEdges] = useState(NO_EDGE)
+  const measure = useCallback(() => {
+    const el = listRef.current
+    if (!el) return
+    const { above, below } = familiesFit({ content: el.scrollHeight, shown: el.clientHeight, under: 0, scrolled: el.scrollTop })
+    setEdges((was) => (was.above === above && was.below === below ? was : { above, below }))
+  }, [listRef])
+  useLayoutEffect(() => {
+    const el = listRef.current
+    if (!watched || !el) return
+    measure()
+    if (typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(measure)
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [listRef, measure, watched, rows])
+  return watched ? { ...edges, measure } : { ...NO_EDGE, measure: undefined }
 }
 
 function LibraryPanel({ armed, close }: { armed: string | null; close: () => void }) {
@@ -217,6 +243,8 @@ function LibraryPanel({ armed, close }: { armed: string | null; close: () => voi
   useEffect(() => {
     if (grouping === 'pack') indexBar.current?.querySelector('[aria-current="true"]')?.scrollIntoView({ block: 'nearest' })
   }, [current, grouping])
+  /** By pack the index also says where it goes on: a soft edge where names follow under its fold or stand above its head. */
+  const indexGoesOn = useCutEdges(indexBar, grouping === 'pack', index.length)
 
   /** The shape that was lit when the two words changed, and the first row it may be found at again. */
   const litBefore = useRef<{ id: string; from: number } | null>(null)
@@ -315,7 +343,16 @@ function LibraryPanel({ armed, close }: { armed: string | null; close: () => voi
       {/* Nothing to choose between while the basic shapes are the only theme there is. */}
       {shapeThemes().length > 1 && <ThemeSwitcher themeId={themeId} onDone={() => field.current?.focus()} />}
       <div className={cx('rail-library', grid && 'rail-library--grid')}>
-        <Toolbar ref={indexBar} orientation="vertical" flat className="rail-library__index" aria-label="Sections">
+        <Toolbar
+          ref={indexBar}
+          orientation="vertical"
+          flat
+          className="rail-library__index"
+          aria-label="Sections"
+          data-more-above={indexGoesOn.above || undefined}
+          data-more-below={indexGoesOn.below || undefined}
+          onScroll={indexGoesOn.measure}
+        >
           {index.map((entry) => (
             <Button
               key={entry.group}

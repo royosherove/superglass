@@ -1905,17 +1905,26 @@ A person, by a command or through the agent, shows only the shapes they want to 
 ### 4.18 The tool rail: factory families first
 
 The rail, the bar at the window's left, gives a person the tools and the shapes of an AI factory, one button
-for each family.
+for each pack of shapes or, by category, one for each family.
 The simple UI (UI-v2) does not mount the rail (`railAway` of `src/ui/chrome/leanStands.ts`): the list of shapes
 of its tool line shows the same families (4.28), and "Classic bars here" brings the rail back for one place.
 
-- The rail leads with the tools (Select, Hand, Connect), then **one button per factory family** in catalogue
-  order (Agents, Agent processes, People, Channels, Triggers, Workflows, Harnesses, Models, Decisions, Context,
+- The rail leads with the tools (Select, Hand, Connect), then, by category, **one button per factory family** in
+  catalogue order (Agents, Agent processes, People, Channels, Triggers, Workflows, Harnesses, Models, Decisions, Context,
   Extensions, Tools, Work and code, CI/CD, Tests, Environments, Access and safety: seventeen). A family's button
   shows a signature picture of that family in the diagram's shape theme (its first concept, or the one last used
   from it), and opens a **flyout** beside the rail with the family's concepts as picture tiles with their names:
   click a tile to arm it (Shift keeps it armed), drag a tile out to drop it, arrows and Enter from the keyboard,
   type to narrow the list, Esc closes. Clicking the button's picture itself arms the concept it shows.
+- **By pack or by category.** The rail follows the Library's two words (`src/store/shapeGrouping.ts`), "By pack"
+  unless a person chose "By category". By pack it has one button for each pack that ships shapes except
+  the two general ones, Flow and Architecture: a pack named as a category where that family's button stands, any
+  other right after the pack named as its first shape's category (`barPacks` in `packGroups.ts`). A pack's flyout
+  lists its shapes under the pack's name (`familyEntries`). A pack's button shows the shape last used from the
+  pack, which is kept in a memory of its own beside the families' (`lastUsed.ts`), and before any use its first
+  shape. A pack that is not named as a category shows its first shape that no other button draws
+  (`shownBeforeUse`), so that its button repeats no other. A shape in hand lights the button of its pack, or the
+  library's where its pack has no button.
 - **Staying armed**: `PlacingSpec.keep` says so in the store; the stage also keeps armed whatever a press with
   Shift held on a tile or button arms. `staysArmed(spec)`, exported from `src/scene/interaction`, is the one
   rule to ask. Such a shape is dropped by every click and by every Enter (`edit.drop`) without opening for
@@ -2002,12 +2011,12 @@ of its tool line shows the same families (4.28), and "Classic bars here" brings 
   Of the entries that fit what was typed equally well the first in the catalogue is highlighted, except that
   a region (a zone) gives way to a shape when both are named for it (`REGION_GIVES_WAY` in `library.ts`):
   "agent" and Enter is Agent loop, not the zone Agent runtime.
-  Its sections are the packs that ship shapes, each under its name (`packGroups.ts`: a pack named as a category
-  stands where the category stands, any other right after the pack named as its first shape's category), or the
-  categories: "By pack" and "By category" beside the search field choose, and the browser keeps the choice
-  (`src/store/shapeGrouping.ts`). By pack a pack's name is a search word too, the weakest one. Where the list by
-  category finds a shape, both lists highlight the same row; a shape found only by its pack's name is
-  highlighted only where no shape is found without one (`rank` and `closer` in `library.ts`).
+  Its sections are the packs that ship shapes, each under its name (`packGroups.ts`: from A to Z by their names,
+  capitals and marks not counted), or the categories: "By pack" and "By category" beside the search field
+  choose, and the browser keeps the choice (`src/store/shapeGrouping.ts`). By pack a pack's name is a search
+  word too, the weakest one. Where the list by category finds a shape, both lists highlight the same row; a
+  shape found only by its pack's name is highlighted only where no shape is found without one (`rank` and
+  `closer` in `library.ts`).
 - **AWS's services as concepts** (`src/model/aws.ts`): one table (`AWS_ROWS`: an id, AWS's whole name, the label
   under a new shape, the short word people say and type, AWS's category, the concept of the catalogue it runs
   as in a factory, a hint) from which the catalogue's AWS part is made (`AWS_CONCEPTS` in `model/defaults.ts`).
@@ -2041,7 +2050,8 @@ of its tool line shows the same families (4.28), and "Classic bars here" brings 
   door, its search, the palette and a run with AWS shapes in it; `src/api/aws.test.ts`, `cli/aws.test.ts`
   and `mcp/aws.test.ts` the catalogue, the search and the operations for a program.
 - Where the window is too short for every family the families' list scrolls, and a pair of arrows under it
-  says which way there is more (`FamilyStrip.tsx`; `familiesFit` in `families.ts`).
+  says which way there is more (`FamilyStrip.tsx`; `familiesFit` in `families.ts`). It measures again when its
+  buttons come or go.
 - Everything follows the shape theme (a theme switch redraws the rail) and both app themes.
 
 ### 4.19 Debug handle

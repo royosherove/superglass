@@ -1,5 +1,7 @@
 import { Command, Hand, Keyboard, MousePointer2, MoveUpRight } from 'lucide-react'
 import { useMemo, useRef } from 'react'
+import { useOfficialArt } from '../art/official/useOfficialArt'
+import { useShapeGrouping } from '../store/shapeGrouping'
 import { useUI } from '../store/uiStore'
 import { IconButton, Toolbar, ToolbarGroup } from './kit'
 import { armedConcept } from './rail/arm'
@@ -8,9 +10,11 @@ import { AwsDoor } from './rail/AwsDoor'
 import { BasicShapesButton } from './rail/BasicShapesButton'
 import { ConceptLibrary } from './rail/ConceptLibrary'
 import { BASIC_SHAPES, factoryFamilies, familyLayout } from './rail/families'
+import type { Family } from './rail/families'
 import { FamilyButton } from './rail/FamilyButton'
 import { FamilyStrip } from './rail/FamilyStrip'
-import { useLastUsed } from './rail/lastUsed'
+import { lastUsedOf, useLastUsed, useLastUsedByPack } from './rail/lastUsed'
+import { barPacks, shownBeforeUse } from './rail/packGroups'
 import { RailFrame } from './rail/railFrame'
 import { chooseTool, openPalette, openShortcuts } from './rail/railOps'
 import { chordOf, useRegistryVersion } from './rail/run'
@@ -18,9 +22,11 @@ import { useShapeTheme } from './rail/themes'
 import './rail/rail.css'
 
 /**
- * The tool rail: the tools, then the software factory, family by family, then the basic shapes and the
- * library of everything, with help at the foot. It is the same in the AI factory interface, in each of its
- * views, and in Basic.
+ * The tool rail: the tools, then the software factory, then the basic shapes and the library of everything,
+ * with help at the foot. It is the same in the AI factory interface, in each of its views, and in Basic.
+ *
+ * The factory's shapes stand as the Library's two words group them: one button a pack ("By pack"), or one a
+ * family of the catalogue ("By category"). Below, "family" is either.
  *
  * A family's button shows one of its concepts in the diagram's shape theme. Clicking it arms that concept;
  * the rest of the family is in the flyout beside it (the mark in its corner, a held press, a right-click,
@@ -37,7 +43,19 @@ export function ToolRail() {
   // The pictures are the diagram's: a theme switch (from the library, a hotkey, undo) redraws the rail.
   const themeId = useShapeTheme()
   const used = useLastUsed()
-  const families = useMemo(() => factoryFamilies(), [])
+  const usedByPack = useLastUsedByPack()
+  const byPack = useShapeGrouping() === 'pack'
+  const families = useMemo(() => (byPack ? barPacks() : factoryFamilies()), [byPack])
+  // A set that comes or goes while the app runs: what each button shows before any use is asked again.
+  useOfficialArt()
+  const unused = byPack ? shownBeforeUse(families, themeId) : null
+  /**
+   * The concept a button shows. By pack: the one last used from the pack (until one is, what the family of its
+   * name remembers), else the one that sets its icon apart from the others. By category: as it always was.
+   */
+  const shows = (family: Family) => (unused ? (lastUsedOf(family, usedByPack, used) ?? unused.get(family.group)) : used[family.group])
+  /** Whether a concept stands on a button of the rail, which then lights for it; the library answers for the rest. */
+  const onBar = (conceptId: string) => families.some((family) => family.concepts.some((one) => one.id === conceptId))
   // Tiles in a theme that has pictures, lines of basic shapes in one that has none: every family alike.
   const layout = useMemo(() => familyLayout(themeId), [themeId])
   /** The rail itself: its flyouts ask it where the stage starts (see RailFrame). */
@@ -91,7 +109,7 @@ export function ToolRail() {
               family={family}
               themeId={themeId}
               layout={layout}
-              lastUsedId={used[family.group]}
+              lastUsedId={shows(family)}
               armedId={concept}
             />
           ))}
@@ -99,7 +117,7 @@ export function ToolRail() {
 
         <ToolbarGroup className="rail__shapes" aria-label="Basic shapes and the library">
           <BasicShapesButton lastUsedKind={used[BASIC_SHAPES]} armedKind={armedKind} placingImage={placingImage} />
-          <ConceptLibrary armed={concept} />
+          <ConceptLibrary armed={concept} onBar={onBar} />
           <AwsDoor armed={concept} lastUsedId={used[AWS_SECTION]} />
         </ToolbarGroup>
 

@@ -21,7 +21,8 @@ import {
   signatureConcept,
   signatureKind,
 } from './families'
-import { hasArtwork, searchLibrary } from './library'
+import { hasArtwork, libraryEntries, searchLibrary, sections } from './library'
+import { packGroups } from './packGroups'
 
 const concept = (id: string, group: string): ConceptSpec =>
   ({ id, name: id.toUpperCase(), group, kind: 'roundedBox', label: id, hint: `what ${id} is for` }) as ConceptSpec
@@ -105,6 +106,17 @@ describe('factory families', () => {
       }
       expect(entries.some((entry) => entry.art !== undefined)).toBe(true)
     }
+  })
+
+  it('lists a pack whose shapes say other categories than its name as one section under its name, in the pack’s order: Kiro, Strands and C4 model', () => {
+    for (const name of ['Kiro', 'Strands', 'C4 model']) {
+      const pack = packGroups().find((one) => one.group === name)!
+      const entries = familyEntries(pack)
+      expect(sections(entries).map((section) => section.group), name).toEqual([name])
+      expect(entries.map((entry) => entry.id), name).toEqual(pack.concepts.map((one) => one.id))
+    }
+    // A family of the catalogue is listed as it always was.
+    for (const family of factoryFamilies()) expect(familyEntries(family), family.group).toEqual(libraryEntries(family.concepts, [family.group]))
   })
 })
 

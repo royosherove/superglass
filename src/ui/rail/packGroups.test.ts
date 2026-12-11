@@ -1,35 +1,36 @@
 import { describe, expect, it } from 'vitest'
+import { CLASSIC_THEME, shapeThemes } from '../../art'
 import { CONCEPTS } from '../../model/defaults'
 import { AWS_SECTION } from './aws'
-import { BASIC_SHAPES } from './families'
+import { BASIC_SHAPES, factoryFamilies } from './families'
 import { RECENT_SECTION } from './library'
-import { isGeneralPack, packGroups, packOfConcept } from './packGroups'
+import { barPacks, isGeneralPack, packGroups, packOfConcept, shownBeforeUse } from './packGroups'
 
-/** The packs that ship shapes, as the Library lists them: each under its name, beside the family it belongs with. */
+/** The packs that ship shapes, as the Library lists them: each under its name, from A to Z. */
 const NAMES = [
-  'Agents',
-  'Agent processes',
-  'People',
-  'Channels',
-  'Triggers',
-  'Workflows',
-  'Harnesses',
-  'Kiro',
-  'Strands',
-  'Models',
-  'Decisions',
-  'Context',
-  'Extensions',
-  'Tools',
-  'Work and code',
-  'CI/CD',
-  'Tests',
-  'Environments',
+  'Abstract bindings',
   'Access and safety',
-  'Flow',
+  'Agent processes',
+  'Agents',
   'Architecture',
   'C4 model',
-  'Abstract bindings',
+  'Channels',
+  'CI/CD',
+  'Context',
+  'Decisions',
+  'Environments',
+  'Extensions',
+  'Flow',
+  'Harnesses',
+  'Kiro',
+  'Models',
+  'People',
+  'Strands',
+  'Tests',
+  'Tools',
+  'Triggers',
+  'Work and code',
+  'Workflows',
 ]
 
 const letters = (text: string) => text.toLowerCase().replace(/[^a-z0-9]/g, '')
@@ -37,14 +38,14 @@ const letters = (text: string) => text.toLowerCase().replace(/[^a-z0-9]/g, '')
 describe('the packs as the Library groups them', () => {
   const packs = packGroups()
 
-  it('are the packs that ship shapes, by their names: a pack named as a category stands where the category stands, any other right after the pack of its first shape’s category', () => {
+  it('are the packs that ship shapes, from A to Z by their names, capitals and marks not counted: “C4 model” before “Channels”, “CI/CD” after it', () => {
     expect(packs.map((pack) => pack.group)).toEqual(NAMES)
   })
 
   it('say the folder of each pack and its own sentence', () => {
     expect(packs.map((pack) => pack.pack)).toEqual([
-      'agents', 'agent-processes', 'people', 'channels', 'triggers', 'workflows', 'harnesses', 'kiro', 'strands', 'models', 'decisions', 'context',
-      'extensions', 'tools', 'work-and-code', 'ci-cd', 'tests', 'environments', 'access-and-safety', 'flow', 'architecture', 'c4', 'abstract',
+      'abstract', 'access-and-safety', 'agent-processes', 'agents', 'architecture', 'c4', 'channels', 'ci-cd', 'context', 'decisions', 'environments',
+      'extensions', 'flow', 'harnesses', 'kiro', 'models', 'people', 'strands', 'tests', 'tools', 'triggers', 'work-and-code', 'workflows',
     ])
     for (const pack of packs) expect(pack.about.trim(), pack.group).not.toBe('')
     expect(packs.find((pack) => pack.pack === 'c4')?.about).toBe('The C4 model as shapes, from a person and a software system down to a component, with a boundary and deployment nodes.')
@@ -57,7 +58,7 @@ describe('the packs as the Library groups them', () => {
       const own = new Set(pack.concepts.map((concept) => concept.id))
       expect(pack.concepts, pack.group).toEqual(CONCEPTS.filter((concept) => own.has(concept.id)))
     }
-    expect(packs.map((pack) => pack.concepts.length)).toEqual([11, 13, 9, 15, 18, 6, 13, 9, 9, 7, 6, 10, 9, 4, 13, 18, 12, 8, 7, 8, 12, 10, 14])
+    expect(packs.map((pack) => pack.concepts.length)).toEqual([14, 7, 13, 11, 12, 10, 15, 18, 10, 6, 8, 9, 8, 13, 9, 7, 9, 9, 12, 4, 18, 13, 6])
   })
 
   it('have names that begin with the letters of their folders, and none that another section of the Library has', () => {
@@ -83,6 +84,60 @@ describe('the packs as the Library groups them', () => {
   })
 
   it('count as general the pack named Flow and the pack named Architecture, and no other', () => {
-    expect(NAMES.filter(isGeneralPack)).toEqual(['Flow', 'Architecture'])
+    expect(NAMES.filter(isGeneralPack)).toEqual(['Architecture', 'Flow'])
+  })
+})
+
+describe('the packs on the left bar', () => {
+  const bar = barPacks()
+  const NO_CATEGORY = ['Kiro', 'Strands', 'C4 model', 'Abstract bindings']
+  const concept = (id: string) => CONCEPTS.find((one) => one.id === id)!
+
+  it('are every pack but the two general ones, 21: a pack named as a category where the category’s button stands, Kiro and Strands after Harnesses, “C4 model” and “Abstract bindings” last', () => {
+    expect(bar.map((pack) => pack.group)).toEqual([
+      'Agents', 'Agent processes', 'People', 'Channels', 'Triggers', 'Workflows', 'Harnesses', 'Kiro', 'Strands', 'Models', 'Decisions',
+      'Context', 'Extensions', 'Tools', 'Work and code', 'CI/CD', 'Tests', 'Environments', 'Access and safety', 'C4 model', 'Abstract bindings',
+    ])
+    // The buttons of the categories keep the places they have by category.
+    expect(bar.map((pack) => pack.group).filter((name) => !NO_CATEGORY.includes(name))).toEqual(factoryFamilies().map((family) => family.group))
+    expect(bar.map((pack) => pack.group).sort()).toEqual(NAMES.filter((name) => !isGeneralPack(name)).sort())
+  })
+
+  it('show, before any use, the first shape of a pack named as a category, in every icon set: what its family shows by category, but for Harnesses, whose family leads with a shape of Kiro', () => {
+    const families = factoryFamilies()
+    expect(families.map((family) => family.group).sort()).toEqual(bar.map((pack) => pack.group).filter((name) => !NO_CATEGORY.includes(name)).sort())
+    for (const theme of shapeThemes()) {
+      const shown = shownBeforeUse(bar, theme.id)
+      for (const pack of bar.filter((one) => !NO_CATEGORY.includes(one.group))) expect(shown.get(pack.group), `${theme.id}: ${pack.group}`).toBe(pack.concepts[0].id)
+    }
+    const ofFamilies = Object.fromEntries(families.map((family) => [family.group, family.concepts[0].id]))
+    const ofPacks = Object.fromEntries(bar.filter((pack) => !NO_CATEGORY.includes(pack.group)).map((pack) => [pack.group, pack.concepts[0].id]))
+    expect(ofPacks).toEqual({ ...ofFamilies, Harnesses: 'claude-code' })
+    expect([ofFamilies.Harnesses, packOfConcept(ofFamilies.Harnesses)]).toEqual(['kiro-ide', 'Kiro'])
+  })
+
+  it('show for a pack that is no category its first shape that draws like no other icon: in Classic shapes the C4 software system, because the C4 person draws as the developer of People does', () => {
+    const shown = (themeId: string) => NO_CATEGORY.map((name) => shownBeforeUse(bar, themeId).get(name))
+    expect(shown(CLASSIC_THEME)).toEqual(['kiro-ide', 'strands-factory', 'c4-software-system', 'abstract-definition'])
+    for (const theme of shapeThemes().filter((one) => one.id !== CLASSIC_THEME)) {
+      expect(shown(theme.id), theme.id).toEqual(['kiro-ide', 'strands-factory', 'c4-person', 'abstract-definition'])
+    }
+  })
+
+  it('give way to a category that stands after a pack as to one before it, and to a pack before it; a pack with no other shape keeps its first', () => {
+    // In Classic shapes the developer and the C4 person are both a person in one blue.
+    const alike = [concept('c4-person'), concept('kiro-ide'), concept('strands-factory')]
+    const packs = [
+      { group: 'One', concepts: alike },
+      { group: 'Two', concepts: alike },
+      { group: 'People', concepts: [concept('developer')] },
+      { group: 'Three', concepts: [concept('c4-person')] },
+    ]
+    expect([...shownBeforeUse(packs, CLASSIC_THEME)]).toEqual([
+      ['One', 'kiro-ide'],
+      ['Two', 'strands-factory'],
+      ['People', 'developer'],
+      ['Three', 'c4-person'],
+    ])
   })
 })

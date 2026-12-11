@@ -4,7 +4,7 @@ import { lastNodeIds, nodeCount, openApp, stageCentre } from './helpers.ts'
 
 /**
  * The interfaces of Kiro and the products of Strands, as their own sites name them, are shapes of the catalogue:
- * found by name in the list of commands, offered in the Library under their group, in both interfaces, and drawn
+ * found by name in the list of commands, offered on the left bar under their pack, in both interfaces, and drawn
  * by every icon set.
  */
 
@@ -13,16 +13,12 @@ const INTERFACES = [
   { name: 'Basic', query: 'app=basic&sample=tiny&mode=2d' },
 ]
 const SETS = ['tiles', 'notation', 'schematic', 'slate', 'pictograms', 'factory-floor', 'silhouettes']
-/** The new shapes by their group in the Library. Strands Box is a region: no set draws a picture for it. */
-const BY_GROUP: Record<string, string[]> = {
-  Harnesses: ['kiro-mobile', 'kiro-crew', 'kiro-vscode', 'kiro-acp', 'kiro-headless', 'strands-factory', 'strands-harness', 'strands-harness-sdk'],
-  Decisions: ['strands-decider'],
-  Context: ['strands-stash'],
-  Extensions: ['strands-labs', 'strands-shell'],
-  Tests: ['strands-evals'],
-  Tools: ['strands-box'],
+/** The new shapes by their pack on the left bar. Strands Box is a region: no set draws a picture for it. */
+const BY_PACK: Record<string, string[]> = {
+  Kiro: ['kiro-mobile', 'kiro-crew', 'kiro-vscode', 'kiro-acp', 'kiro-headless'],
+  Strands: ['strands-factory', 'strands-harness', 'strands-harness-sdk', 'strands-decider', 'strands-stash', 'strands-labs', 'strands-shell', 'strands-evals', 'strands-box'],
 }
-const WITH_A_PICTURE = Object.values(BY_GROUP).flat().filter((id) => id !== 'strands-box')
+const WITH_A_PICTURE = Object.values(BY_PACK).flat().filter((id) => id !== 'strands-box')
 /** The shapes that came as files of a pack, each with a word of its own that finds it and where on the stage it is laid, from the middle. */
 const FROM_FILES = [
   { typed: 'labs', concept: 'strands-labs', label: 'Strands Labs', dx: 260, dy: 220 },
@@ -102,18 +98,20 @@ for (const { name, query } of INTERFACES) {
     const errors = await openApp(page, query)
     await page.evaluate(() => window.__app.useDoc.getState().setShapeTheme('tiles'))
 
-    for (const [group, ids] of Object.entries(BY_GROUP)) {
-      const button = groupButton(page, group)
+    for (const [pack, ids] of Object.entries(BY_PACK)) {
+      const button = groupButton(page, pack)
       await button.scrollIntoViewIfNeeded()
       await button.click({ button: 'right' })
-      for (const id of ids) await expect(page.locator(`.rail-flyout [data-pick="${id}"]`), `${group}: ${id}`).toBeVisible()
+      // One list under one title, the pack's name.
+      expect(await page.locator('.rail-flyout [data-section]').evaluateAll((titles) => titles.map((title) => title.getAttribute('data-section')))).toEqual([pack])
+      for (const id of ids) await expect(page.locator(`.rail-flyout [data-pick="${id}"]`), `${pack}: ${id}`).toBeVisible()
       await page.keyboard.press('Escape')
       await expect(page.locator('.rail-flyout')).toHaveCount(0)
     }
 
-    const harnesses = groupButton(page, 'Harnesses')
-    await harnesses.scrollIntoViewIfNeeded()
-    await harnesses.click({ button: 'right' })
+    const strands = groupButton(page, 'Strands')
+    await strands.scrollIntoViewIfNeeded()
+    await strands.click({ button: 'right' })
     await page.locator('.rail-flyout [data-pick="strands-harness"]').click()
     await expect.poll(() => inHand(page)).toBe('strands-harness')
     expect(await layAt(page, 260, 220)).toEqual({ concept: 'strands-harness', label: 'Strands Harness', kind: 'art', art: 'tiles/strands-harness' })

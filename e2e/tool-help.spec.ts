@@ -4,7 +4,7 @@ import { openApp } from './helpers.ts'
 
 /**
  * The small card of a button that adds a shape (a little help for each shape of the toolbar, shown while
- * the pointer hovers on it): a pointer at rest on one of the 18 shape buttons of the toolbar down the
+ * the pointer hovers on it): a pointer at rest on one of the 22 shape buttons of the toolbar down the
  * left edge is told what the shape is, what it usually goes with and how it is added. With a real pointer and
  * real keys at 1280 x 720, every test in a browser whose storage is empty (the shape a button shows follows use).
  */
@@ -167,16 +167,17 @@ for (const { name, query } of INTERFACES) {
   })
 }
 
-test('all 18 shape buttons say a name and a sentence, and at no moment do two labels stand at once', async ({ page }) => {
+test('all 22 shape buttons say a name and a sentence, and at no moment do two labels stand at once', async ({ page }) => {
   await openApp(page, SAMPLE)
   const most = await watchBubbles(page)
+  // The 21 packs of the rail and the basic shapes.
   const buttons = page.locator('button.rail__group')
-  await expect(buttons).toHaveCount(18)
+  await expect(buttons).toHaveCount(22)
 
   const said: string[] = []
-  for (let at = 0; at < 18; at++) {
+  for (let at = 0; at < 22; at++) {
     const button = buttons.nth(at)
-    // Eleven of the groups are under the fold of the rail: the list is scrolled to them, as a wheel would.
+    // Sixteen of the packs are under the fold of the rail: the list is scrolled to them, as a wheel would.
     await button.scrollIntoViewIfNeeded()
     await rest(page, button)
     await expect(card(page)).toBeVisible()
@@ -188,8 +189,8 @@ test('all 18 shape buttons say a name and a sentence, and at no moment do two la
     if (lines.some((one) => one.startsWith('with: '))) said.push((await button.getAttribute('data-family')) ?? 'Basic shapes')
   }
 
-  // Only the groups whose first shape runs as an agent say what it goes with.
-  expect(said).toEqual(['Agents', 'Workflows', 'Harnesses'])
+  // Only the packs whose first shape runs as an agent say what it goes with.
+  expect(said).toEqual(['Agents', 'Workflows', 'Harnesses', 'Kiro', 'Strands'])
   expect(await most()).toBe(1)
   // Nothing of the rail says anything through the browser's own tooltip.
   await expect(page.locator('.app__rail [title]')).toHaveCount(0)

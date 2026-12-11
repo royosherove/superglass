@@ -2,7 +2,7 @@
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import type { Root } from 'react-dom/client'
-import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { CONCEPT_GROUPS, createDocument } from '../../model/defaults'
 import { useDoc } from '../../store/docStore'
 import { chooseShapeGrouping } from '../../store/shapeGrouping'
@@ -51,6 +51,7 @@ beforeEach(() => {
 afterEach(() => {
   act(() => root.unmount())
   host.remove()
+  vi.restoreAllMocks()
 })
 
 const button = () => document.querySelector<HTMLButtonElement>('[data-rail="library"]')!
@@ -64,6 +65,31 @@ const words = () => [...(pair()?.querySelectorAll<HTMLButtonElement>('[role="rad
 const chosen = () => words().find((word) => word.getAttribute('aria-checked') === 'true')?.textContent ?? null
 const field = () => document.querySelector<HTMLInputElement>('input[aria-label="Search concepts"]')!
 const lit = () => library()?.querySelector('[data-pick][data-active]')?.getAttribute('data-pick') ?? null
+
+const indexBar = () => library()?.querySelector<HTMLElement>('.rail-library__index') ?? null
+/** Which edges of the index say that it goes on: [its head, its foot]. */
+const goesOn = () => [indexBar()?.hasAttribute('data-more-above'), indexBar()?.hasAttribute('data-more-below')]
+
+/** No layout here: the index is given its length, its room and how far it has rolled by hand. */
+function indexMeasures(content: number, shown: number): { rollTo: (scrolled: number) => void } {
+  let rolled = 0
+  const ofIndex = (el: Element, size: number) => (el.matches('.rail-library__index') ? size : 0)
+  vi.spyOn(Element.prototype, 'scrollHeight', 'get').mockImplementation(function (this: Element) {
+    return ofIndex(this, content)
+  })
+  vi.spyOn(Element.prototype, 'clientHeight', 'get').mockImplementation(function (this: Element) {
+    return ofIndex(this, shown)
+  })
+  vi.spyOn(Element.prototype, 'scrollTop', 'get').mockImplementation(function (this: Element) {
+    return ofIndex(this, rolled)
+  })
+  return {
+    rollTo(scrolled) {
+      rolled = scrolled
+      act(() => void indexBar()?.dispatchEvent(new Event('scroll')))
+    },
+  }
+}
 
 function click(element: Element | null | undefined): void {
   if (!element) throw new Error('nothing to click')
@@ -156,9 +182,9 @@ describe('the Library by pack and by category', () => {
   it('keeps the lit name of the index in sight by pack; by category the index rolls only by a person’s hand', () => {
     open()
     broughtIntoSight.length = 0
-    click(indexRows().find((row) => row.getAttribute('data-section-jump') === 'Abstract bindings'))
+    click(indexRows().find((row) => row.getAttribute('data-section-jump') === 'Workflows'))
     const name = indexRows().find((row) => row.getAttribute('aria-current') === 'true')
-    expect(name?.getAttribute('data-section-jump')).toBe('Abstract bindings')
+    expect(name?.getAttribute('data-section-jump')).toBe('Workflows')
     expect(broughtIntoSight).toContain(name)
 
     choose('By category')
@@ -166,6 +192,33 @@ describe('the Library by pack and by category', () => {
     click(indexRows().find((row) => row.getAttribute('data-section-jump') === 'Flow'))
     expect(indexRows().find((row) => row.getAttribute('aria-current') === 'true')?.getAttribute('data-section-jump')).toBe('Flow')
     expect(broughtIntoSight.filter((element) => element.matches('[data-section-jump]'))).toEqual([])
+  })
+
+  it('shows by pack where the index goes on: at its foot while names follow under its fold, at its head while names stand above it', () => {
+    const index = indexMeasures(607, 480)
+    open()
+    expect(goesOn()).toEqual([false, true])
+    index.rollTo(60)
+    expect(goesOn()).toEqual([true, true])
+    index.rollTo(127)
+    expect(goesOn()).toEqual([true, false])
+  })
+
+  it('shows nothing at the edges of an index that is whole in sight, and nothing by category however many names its fold cuts off', () => {
+    indexMeasures(607, 607)
+    open()
+    expect(goesOn()).toEqual([false, false])
+    act(() => root.unmount())
+    root = createRoot(host)
+    const index = indexMeasures(507, 480)
+    open()
+    expect(goesOn()).toEqual([false, true])
+    choose('By category')
+    expect(goesOn()).toEqual([false, false])
+    index.rollTo(27)
+    expect(goesOn()).toEqual([false, false])
+    choose('By pack')
+    expect(goesOn()).toEqual([true, false])
   })
 
   it('finds and lights the same shape for a typed word either way', () => {

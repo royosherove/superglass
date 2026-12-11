@@ -1,10 +1,12 @@
-import { CONCEPT_GROUPS, CONCEPTS, SHIPPED_PACKS } from '../../model/defaults'
+import { packArtwork, serializeArtwork } from '../../art'
+import { CONCEPT_GROUPS, conceptLook, CONCEPTS, SHIPPED_PACKS } from '../../model/defaults'
+import type { ConceptSpec } from '../../model/defaults'
 import { GENERAL_GROUPS } from './families'
 import type { Family } from './families'
 
 /**
  * The groups of shapes by pack: one for every pack that ships shapes (a folder of builtin/), under the pack's own
- * name. Pure, so the Library only has to draw them.
+ * name. Pure, so the Library and the rail only have to draw them.
  */
 
 export interface PackGroup extends Family {
@@ -16,6 +18,17 @@ export interface PackGroup extends Family {
 
 type ShippedPack = (typeof SHIPPED_PACKS)[number]
 
+/** The letters and the digits of a name, small: what the packs are put in order by. */
+const lettersOf = (name: string): string => name.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '')
+
+/** The Library's order: from A to Z by their names, capitals and marks not counted: "C4 model" before "Channels", "CI/CD" after it. */
+function fromAToZ(packs: readonly ShippedPack[]): ShippedPack[] {
+  return packs
+    .map((pack) => ({ pack, letters: lettersOf(pack.name) }))
+    .sort((a, b) => (a.letters < b.letters ? -1 : a.letters > b.letters ? 1 : 0))
+    .map(({ pack }) => pack)
+}
+
 /** The category a pack stands beside: the one its first shape says. */
 const besideCategory = (pack: ShippedPack): string => pack.shapes[0].group
 
@@ -23,24 +36,26 @@ const besideCategory = (pack: ShippedPack): string => pack.shapes[0].group
 const firstPlace = (pack: ShippedPack): number => CONCEPTS.findIndex((concept) => concept.id === pack.shapes[0].id)
 
 /**
- * A pack named as a category stands where the category stands; any other right after the pack of its first
- * shape's category, two such in the catalogue's order of their first shapes; one whose category has no pack, last.
+ * The rail's order: a pack named as a category stands where the category stands; any other right after the pack
+ * of its first shape's category, two such in the catalogue's order of their first shapes; one whose category has
+ * no pack, last. So the categories' buttons keep their places, and a new pack stands beside its relatives.
  */
-function inOrder(packs: readonly ShippedPack[]): ShippedPack[] {
+function besideRelatives(packs: readonly ShippedPack[]): ShippedPack[] {
   const named = CONCEPT_GROUPS.flatMap((category) => packs.filter((pack) => pack.name === category))
   const others = packs.filter((pack) => !named.includes(pack)).sort((a, b) => firstPlace(a) - firstPlace(b))
   const homeless = others.filter((pack) => !named.some((home) => home.name === besideCategory(pack)))
   return [...named.flatMap((home) => [home, ...others.filter((pack) => besideCategory(pack) === home.name)]), ...homeless]
 }
 
+/** The packs that ship shapes. */
+const shipped = (): ShippedPack[] => SHIPPED_PACKS.filter((pack) => pack.shapes.length > 0)
+
+/** A pack as a group of shapes, its shapes in the catalogue's order. */
+const asGroup = (pack: ShippedPack): PackGroup => ({ group: pack.name, pack: pack.id, about: pack.about, concepts: pack.shapes })
+
 /** Every pack that ships shapes, in the Library's order, with its shapes in the catalogue's order. */
 export function packGroups(): PackGroup[] {
-  return inOrder(SHIPPED_PACKS.filter((pack) => pack.shapes.length > 0)).map((pack) => ({
-    group: pack.name,
-    pack: pack.id,
-    about: pack.about,
-    concepts: pack.shapes,
-  }))
+  return fromAToZ(shipped()).map(asGroup)
 }
 
 /** The name of the pack a shape ships in, or null when no pack has it (or it is not a shape at all). */
@@ -51,4 +66,41 @@ export function packOfConcept(conceptId: string | null | undefined): string | nu
 /** Whether a pack is one of the general-purpose vocabularies: the pack named as the family Flow or as Architecture. */
 export function isGeneralPack(group: string): boolean {
   return GENERAL_GROUPS.includes(group)
+}
+
+/** The packs that stand on the left bar: every pack but the general ones, in the rail's order. */
+export function barPacks(): PackGroup[] {
+  return besideRelatives(shipped())
+    .map(asGroup)
+    .filter((pack) => !isGeneralPack(pack.group))
+}
+
+const CATEGORIES: readonly string[] = CONCEPT_GROUPS
+
+/** Whether a pack is named as a category of the catalogue, as Agents and Harnesses are; Kiro and "C4 model" are not. */
+const isNamedAsCategory = (pack: Family): boolean => CATEGORIES.includes(pack.group)
+
+/** What an icon draws for a shape in the icon set `themeId`: the set's picture of it, or its outline in its colour where the set has none. */
+function drawnAs(concept: ConceptSpec, themeId: string): string {
+  const look = conceptLook(concept, themeId)
+  const picture = packArtwork(look.art)
+  return picture ? serializeArtwork(picture) : `${look.kind} ${look.style.fill}`
+}
+
+/**
+ * The shape that the icon of each of `packs` shows before anything was used from its pack, by the pack's name.
+ * A pack named as a category shows its first shape, as the category's icon always did. Any other pack shows its
+ * first shape that draws like the icon of no pack named as a category and of no pack before it, so that its
+ * icon repeats no other; where it has no such shape, its first.
+ */
+export function shownBeforeUse(packs: readonly Family[], themeId: string): ReadonlyMap<string, string> {
+  const drawn = new Set(packs.filter(isNamedAsCategory).map((pack) => drawnAs(pack.concepts[0], themeId)))
+  const shown = new Map<string, string>()
+  for (const pack of packs) {
+    const [first] = pack.concepts
+    const shape = isNamedAsCategory(pack) ? first : (pack.concepts.find((concept) => !drawn.has(drawnAs(concept, themeId))) ?? first)
+    drawn.add(drawnAs(shape, themeId))
+    shown.set(pack.group, shape.id)
+  }
+  return shown
 }

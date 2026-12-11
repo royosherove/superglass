@@ -4,7 +4,8 @@ import { byCategory, openApp } from './helpers.ts'
 
 /**
  * The Library lists its shapes by pack, and by category once "By category" is chosen beside its search field. The
- * choice is kept in the browser, and a typed word lights the same shape either way.
+ * choice is kept in the browser, and a typed word lights the same shape either way. The left bar follows the
+ * choice: one icon a pack, or one a category.
  */
 
 const INTERFACES = [
@@ -16,11 +17,21 @@ const CATEGORIES = [
   'Work and code', 'CI/CD', 'Tests', 'Environments', 'Access and safety', 'Flow', 'Architecture',
 ]
 const PACKS = [
-  'Agents', 'Agent processes', 'People', 'Channels', 'Triggers', 'Workflows', 'Harnesses', 'Kiro', 'Strands', 'Models', 'Decisions', 'Context', 'Extensions',
-  'Tools', 'Work and code', 'CI/CD', 'Tests', 'Environments', 'Access and safety', 'Flow', 'Architecture', 'C4 model', 'Abstract bindings',
+  'Abstract bindings', 'Access and safety', 'Agent processes', 'Agents', 'Architecture', 'C4 model', 'Channels', 'CI/CD', 'Context', 'Decisions', 'Environments',
+  'Extensions', 'Flow', 'Harnesses', 'Kiro', 'Models', 'People', 'Strands', 'Tests', 'Tools', 'Triggers', 'Work and code', 'Workflows',
 ]
 
+/** The left bar's icons by category: every category but the two general ones. */
+const BAR_CATEGORIES = CATEGORIES.filter((name) => name !== 'Architecture' && name !== 'Flow')
+/** By pack: the same in their places, Kiro and Strands after Harnesses, C4 model and Abstract bindings last. */
+const BAR_PACKS = [...BAR_CATEGORIES.slice(0, 7), 'Kiro', 'Strands', ...BAR_CATEGORIES.slice(7), 'C4 model', 'Abstract bindings']
+/** By category, a shape of Kiro or of Strands in each of the six categories that their shapes say. */
+const IN_CATEGORY = { Harnesses: 'kiro-crew', Decisions: 'strands-decider', Context: 'strands-stash', Extensions: 'strands-labs', Tests: 'strands-evals', Tools: 'strands-box' }
+
 const library = (page: Page) => page.locator('.rail-library')
+const icon = (page: Page, name: string) => page.locator(`[data-rail="family"][data-family="${name}"]`)
+const icons = (page: Page) => page.locator('[data-rail="family"]').evaluateAll((all) => all.map((one) => one.getAttribute('data-family')))
+const titles = (page: Page) => page.locator('.rail-flyout [data-section]').evaluateAll((all) => all.map((one) => one.getAttribute('data-section')))
 const field = (page: Page) => page.getByRole('combobox', { name: 'Search concepts' })
 const words = (page: Page) => page.getByRole('radiogroup', { name: 'Group shapes' })
 const word = (page: Page, name: 'By pack' | 'By category') => words(page).getByRole('radio', { name, exact: true })
@@ -95,6 +106,102 @@ for (const { name, query } of INTERFACES) {
   })
 }
 
+test.describe('at 1280 by 720, where the index by pack has more names than room', () => {
+  test.use({ viewport: { width: 1280, height: 720 } })
+  const indexBar = (page: Page) => library(page).locator('.rail-library__index')
+  /** The index's edges that say it goes on, each by its mark and by its paint: [head, foot]. */
+  const goesOn = (page: Page) =>
+    indexBar(page).evaluate((el) => [
+      [el.hasAttribute('data-more-above'), getComputedStyle(el, '::before').content !== 'none'],
+      [el.hasAttribute('data-more-below'), getComputedStyle(el, '::after').content !== 'none'],
+    ])
+
+  for (const { name, query } of INTERFACES) {
+    test(`${name}: by pack the index shows that it goes on, at its foot while names follow under its fold and at its head once it has rolled; by category it shows nothing`, async ({ page }) => {
+      const errors = await openApp(page, query)
+      await openLibrary(page)
+      expect(await indexBar(page).evaluate((el) => el.scrollHeight > el.clientHeight), 'names follow under the fold').toBe(true)
+      expect(await goesOn(page)).toEqual([[false, false], [true, true]])
+      const rows = await indexBar(page).evaluate((el) => [el.scrollHeight, el.querySelectorAll('[data-section-jump]').length])
+
+      await indexBar(page).hover()
+      await page.mouse.wheel(0, 2000)
+      await expect.poll(() => goesOn(page)).toEqual([[true, true], [false, false]])
+      // The soft edge is paint: it takes no room and adds no row.
+      expect(await indexBar(page).evaluate((el) => [el.scrollHeight, el.querySelectorAll('[data-section-jump]').length])).toEqual(rows)
+
+      await word(page, 'By category').click()
+      expect(await index(page)).toEqual([...CATEGORIES, 'AWS'])
+      expect(await goesOn(page)).toEqual([[false, false], [false, false]])
+      expect(errors).toEqual([])
+    })
+  }
+})
+
+test.describe('in a window 1200 px high, with room for the icons of the 17 categories and not of the 21 packs', () => {
+  test.use({ viewport: { width: 1280, height: 1200 } })
+
+  for (const { name, query } of INTERFACES) {
+    test(`${name}: the left bar shows one icon a pack, 21 with each new pack beside its relatives, and rolls to the last; the Library's two words change the bar with the Library at once, and the bar's arrows go when every icon is in sight`, async ({ page }) => {
+      const errors = await openApp(page, query)
+      expect(await icons(page)).toEqual(BAR_PACKS)
+      expect(BAR_PACKS).toHaveLength(21)
+      await expect(icon(page, 'Abstract bindings')).not.toBeInViewport()
+      await page.locator('[data-rail="more-below"]').click()
+      await expect(icon(page, 'Abstract bindings')).toBeInViewport({ ratio: 1 })
+
+      await openLibrary(page)
+      await word(page, 'By category').click()
+      expect(await icons(page)).toEqual(BAR_CATEGORIES)
+      expect(await index(page)).toEqual([...CATEGORIES, 'AWS'])
+      await expect(page.locator('.rail__pager')).toHaveCount(0)
+      await word(page, 'By pack').click()
+      expect(await icons(page)).toEqual(BAR_PACKS)
+      await expect(page.locator('.rail__pager')).toHaveCount(1)
+      expect(errors).toEqual([])
+    })
+  }
+})
+
+test('an icon of the left bar opens its pack under one title, the pack’s name; a shape taken from C4 model lights that icon, a shape of Architecture the Library’s', async ({ page }) => {
+  const errors = await openApp(page, INTERFACES[0].query)
+  await page.evaluate(() => window.__app.useDoc.getState().setShapeTheme('tiles'))
+  const c4 = icon(page, 'C4 model')
+  await expect(c4).toHaveAttribute('aria-label', 'C4 model. Click to add C4 person. Hold, right-click or press Right for all 10')
+  await c4.click({ button: 'right' })
+  expect(await titles(page)).toEqual(['C4 model'])
+  await expect(page.locator('.rail-flyout [data-pick]')).toHaveCount(10)
+  await page.locator('.rail-flyout [data-pick="c4-container"]').click()
+  await expect(c4).toHaveAttribute('aria-pressed', 'true')
+  await expect(c4).toHaveAttribute('data-shows', 'c4-container')
+  await expect(page.locator('[data-rail="library"]')).not.toHaveAttribute('aria-pressed', 'true')
+
+  // Architecture has no icon by pack: the Library answers for its shapes.
+  await openLibrary(page)
+  await field(page).fill('database')
+  await expect(lit(page)).toHaveAttribute('data-pick', 'database')
+  await field(page).press('Enter')
+  await expect(page.locator('[data-rail="library"]')).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.locator('[data-rail="family"][aria-pressed="true"]')).toHaveCount(0)
+  expect(errors).toEqual([])
+})
+
+test('a browser that chose "By category" has the left bar of the 17 categories, with the shapes of Kiro and of Strands in the six categories that they say', async ({ page }) => {
+  await byCategory(page)
+  const errors = await openApp(page, INTERFACES[0].query)
+  expect(await icons(page)).toEqual(BAR_CATEGORIES)
+  for (const [category, shape] of Object.entries(IN_CATEGORY)) {
+    const button = icon(page, category)
+    await button.scrollIntoViewIfNeeded()
+    await button.click({ button: 'right' })
+    expect(await titles(page), category).toEqual([category])
+    await expect(page.locator(`.rail-flyout [data-pick="${shape}"]`), category).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(page.locator('.rail-flyout')).toHaveCount(0)
+  }
+  expect(errors).toEqual([])
+})
+
 test('by keys alone: Tab goes from the search field to the two words, an arrow chooses the other one, and the field has the keys again', async ({ page }) => {
   const errors = await openApp(page, INTERFACES[0].query)
   await openLibrary(page)
@@ -115,11 +222,11 @@ test('a browser that chose "By category" opens the Library by category, and its 
   expect(await sections(page)).toEqual(CATEGORIES)
 
   await word(page, 'By pack').click()
-  await library(page).locator('[data-section-jump="Agents"]').click()
+  await library(page).locator('[data-section-jump="Abstract bindings"]').click()
   // Up from the first row is the last one: its name is under the fold of the index until it is lit.
   await field(page).press('ArrowUp')
   const current = library(page).locator('[data-section-jump][aria-current="true"]')
-  await expect(current).toHaveAttribute('data-section-jump', 'Abstract bindings')
+  await expect(current).toHaveAttribute('data-section-jump', 'Workflows')
   await expect(current).toBeInViewport({ ratio: 1 })
   expect(errors).toEqual([])
 })
