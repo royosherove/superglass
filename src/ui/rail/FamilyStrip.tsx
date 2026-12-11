@@ -6,6 +6,8 @@ import { familiesFit, pageStep } from './families'
 import type { FamiliesFit } from './families'
 
 export interface FamilyStripProps {
+  /** What a screen reader calls the strip. */
+  label: string
   /** The family buttons. */
   children: ReactNode
 }
@@ -20,7 +22,7 @@ const FITS: FamiliesFit = { cut: false, above: false, below: false }
  * The arrows have a strip of their own under the list and never lie over a button: whatever part of a button
  * shows takes the pointer. The strip is there for as long as the list is cut, so nothing moves while it scrolls.
  */
-export function FamilyStrip({ children }: FamilyStripProps) {
+export function FamilyStrip({ label, children }: FamilyStripProps) {
   const group = useRef<HTMLDivElement>(null)
   const list = useRef<HTMLDivElement>(null)
   const [fit, setFit] = useState(FITS)
@@ -62,7 +64,7 @@ export function FamilyStrip({ children }: FamilyStripProps) {
   }
 
   return (
-    <ToolbarGroup ref={group} className="rail__families" aria-label="Factory shapes">
+    <ToolbarGroup ref={group} className="rail__families" aria-label={label}>
       <div className="rail__family-window" data-more-above={fit.above || undefined} data-more-below={fit.below || undefined}>
         <div ref={list} className="rail__family-list" onScroll={measure}>
           {children}

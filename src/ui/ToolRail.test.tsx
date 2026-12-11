@@ -11,9 +11,10 @@ import { useKeeping } from '../persistence/status'
 import { useDoc } from '../store/docStore'
 import { chooseShapeGrouping } from '../store/shapeGrouping'
 import { useUI } from '../store/uiStore'
+import { setOnBar } from './rail/barChoice'
 import { factoryFamilies } from './rail/families'
 import { forgetLastUsed, rememberUse } from './rail/lastUsed'
-import { barPacks } from './rail/packGroups'
+import { barPacks, packGroups } from './rail/packGroups'
 import { ToolRail } from './ToolRail'
 
 /**
@@ -120,5 +121,88 @@ describe('the shapes of the rail by pack and by category', () => {
     localStorage.setItem('superglass.railLastUsedByPack', '{"Kiro":"kiro-web"}')
     act(() => useKeeping.setState({ browserCopy: 'practice' }))
     expect(shows('Kiro')).toBe('kiro-web')
+  })
+
+  describe('with the packs that a person ticked for the bar', () => {
+    const FOLDERS = packGroups().map((pack) => pack.pack)
+    const tick = (folders: readonly string[], on: boolean) => act(() => setOnBar(folders, on))
+    /** What asked to be brought into sight, in the order it asked. */
+    const broughtIntoSight: Element[] = []
+
+    beforeAll(() => {
+      // No layout here: an icon that is "rolled into sight" only asks for it.
+      Element.prototype.scrollIntoView = function (this: Element) {
+        broughtIntoSight.push(this)
+      }
+    })
+
+    beforeEach(() => {
+      broughtIntoSight.length = 0
+    })
+
+    // The ticks stay in use until they are read anew over a browser that keeps none, as a practice session reads them.
+    afterEach(() => {
+      localStorage.clear()
+      act(() => useKeeping.setState({ browserCopy: 'practice' }))
+    })
+
+    it('takes the icon of an unticked pack off the bar and no other, and a shape of that pack in hand lights the Library’s', () => {
+      tick(['agents'], false)
+      expect(names()).toEqual(barPacks().map((pack) => pack.group).filter((name) => name !== 'Agents'))
+      inHand('orchestrator')
+      expect(lit()).toEqual(['Library'])
+      tick(['agents'], true)
+      expect(lit()).toEqual(['Agents'])
+    })
+
+    it('puts the icon of a ticked pack in its place and rolls it into sight: Flow and Architecture after Access and safety, before C4 model', () => {
+      tick(['architecture'], true)
+      expect(names().slice(-4)).toEqual(['Access and safety', 'Architecture', 'C4 model', 'Abstract bindings'])
+      expect(broughtIntoSight).toEqual([icons().find((icon) => icon.dataset.family === 'Architecture')])
+      tick(['flow'], true)
+      expect(names().slice(-5)).toEqual(['Access and safety', 'Flow', 'Architecture', 'C4 model', 'Abstract bindings'])
+      expect(broughtIntoSight.map((icon) => icon.getAttribute('data-family'))).toEqual(['Architecture', 'Flow'])
+      // Taking a tick off rolls nothing, and neither does a change of the Library's two words.
+      tick(['kiro'], false)
+      group('category')
+      group('pack')
+      expect(broughtIntoSight).toHaveLength(2)
+      inHand('database')
+      expect(lit()).toEqual(['Architecture'])
+    })
+
+    it('shows no icon of a pack, no strip, no arrows and no empty group where every tick is off: the tools, then Basic shapes, the Library and AWS', () => {
+      tick(FOLDERS, false)
+      expect(names()).toEqual([])
+      expect(host.querySelectorAll('.rail__families, .rail__pager, [data-rail="more-above"], [data-rail="more-below"]')).toHaveLength(0)
+      expect([...host.querySelectorAll('.rail > [role="group"]')].map((part) => part.getAttribute('aria-label'))).toEqual(['Tools', 'Basic shapes and the library', 'Help'])
+      expect([...host.querySelectorAll('.rail__shapes > [data-rail]')].map((door) => door.getAttribute('data-rail'))).toEqual(['basic', 'library', 'aws'])
+      inHand('orchestrator')
+      expect(lit()).toEqual(['Library'])
+      // One tick, and the strip is back with that pack alone.
+      tick(['c4'], true)
+      expect(names()).toEqual(['C4 model'])
+    })
+
+    it('names the strip “Packs of shapes” for a screen reader by pack and “Factory shapes” by category, where every family stands whatever was ticked', () => {
+      const strip = () => host.querySelector('.rail__families')?.getAttribute('aria-label')
+      expect(strip()).toBe('Packs of shapes')
+      tick(['agents', 'kiro'], false)
+      group('category')
+      expect(strip()).toBe('Factory shapes')
+      expect(names()).toEqual(factoryFamilies().map((family) => family.group))
+      tick(FOLDERS, false)
+      expect(names()).toEqual(factoryFamilies().map((family) => family.group))
+      group('pack')
+      expect(names()).toEqual([])
+    })
+
+    it('reads the ticks anew as a practice session begins: a tutorial starts with the bar of before a choice', () => {
+      tick(['agents', 'kiro', 'c4'], false)
+      expect(names()).toEqual(barPacks().map((pack) => pack.group).filter((name) => !['Agents', 'Kiro', 'C4 model'].includes(name)))
+      localStorage.removeItem('superglass.railPacks')
+      act(() => useKeeping.setState({ browserCopy: 'practice' }))
+      expect(names()).toEqual(barPacks().map((pack) => pack.group))
+    })
   })
 })

@@ -1917,14 +1917,19 @@ of its tool line shows the same families (4.28), and "Classic bars here" brings 
   click a tile to arm it (Shift keeps it armed), drag a tile out to drop it, arrows and Enter from the keyboard,
   type to narrow the list, Esc closes. Clicking the button's picture itself arms the concept it shows.
 - **By pack or by category.** The rail follows the Library's two words (`src/store/shapeGrouping.ts`), "By pack"
-  unless a person chose "By category". By pack it has one button for each pack that ships shapes except
-  the two general ones, Flow and Architecture: a pack named as a category where that family's button stands, any
-  other right after the pack named as its first shape's category (`barPacks` in `packGroups.ts`). A pack's flyout
-  lists its shapes under the pack's name (`familyEntries`). A pack's button shows the shape last used from the
-  pack, which is kept in a memory of its own beside the families' (`lastUsed.ts`), and before any use its first
-  shape. A pack that is not named as a category shows its first shape that no other button draws
-  (`shownBeforeUse`), so that its button repeats no other. A shape in hand lights the button of its pack, or the
-  library's where its pack has no button.
+  unless a person chose "By category". By pack it has one button for each pack that ships shapes except the two
+  general ones, Flow and Architecture: a pack named as a category where that family's button stands, any other
+  right after the pack named as its first shape's category (`barPacks` in `packGroups.ts`). A person changes
+  which packs stand there in the Library's list "On the left bar": the browser keeps one object under one key,
+  true or false for a pack's folder (`barChoice.ts`). A pack that the object does not name is on the rail unless
+  it is Flow or Architecture, so a pack that ships later is on the rail from its first day. A pack without a
+  tick loses its button and nothing else: its shapes stay in the Library, in the list of commands and in every
+  diagram. With no pack ticked the rail has no strip of packs at all. A tick that puts one pack on the rail
+  scrolls its button into view. A pack's flyout lists its shapes under the pack's name (`familyEntries`). A
+  pack's button shows the shape last used from the pack, which is kept in a memory of its own beside the
+  families' (`lastUsed.ts`), and before any use its first shape. A pack that is not named as a category shows
+  its first shape that no other button draws (`shownBeforeUse`), so that its button repeats no other. A shape in
+  hand lights the button of its pack, or the library's where its pack has no button.
 - **Staying armed**: `PlacingSpec.keep` says so in the store; the stage also keeps armed whatever a press with
   Shift held on a tile or button arms. `staysArmed(spec)`, exported from `src/scene/interaction`, is the one
   rule to ask. Such a shape is dropped by every click and by every Enter (`edit.drop`) without opening for
@@ -2016,7 +2021,10 @@ of its tool line shows the same families (4.28), and "Classic bars here" brings 
   choose, and the browser keeps the choice (`src/store/shapeGrouping.ts`). By pack a pack's name is a search
   word too, the weakest one. Where the list by category finds a shape, both lists highlight the same row; a
   shape found only by its pack's name is highlighted only where no shape is found without one (`rank` and
-  `closer` in `library.ts`).
+  `closer` in `library.ts`). By pack the index ends with the row "Show on left bar…", which stays in sight at
+  its foot while the names scroll: it puts the list "On the left bar" in place of the shapes (`BarChooser.tsx`),
+  a tick for each pack and one button that takes every tick off or puts every tick on. Esc, "Back to all
+  shapes", a name in the index or a typed character bring the shapes back.
 - **AWS's services as concepts** (`src/model/aws.ts`): one table (`AWS_ROWS`: an id, AWS's whole name, the label
   under a new shape, the short word people say and type, AWS's category, the concept of the catalogue it runs
   as in a factory, a hint) from which the catalogue's AWS part is made (`AWS_CONCEPTS` in `model/defaults.ts`).

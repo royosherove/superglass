@@ -23,6 +23,11 @@
   width: 100%;
 }
 
+/* One or two packs on the rail have no rest to reach: the strip is as tall as its buttons, with no room kept under them. */
+.k-toolbar.rail > .rail__families:not(:has(.rail__family-list > :nth-child(3))) {
+  min-height: 0;
+}
+
 /* What shows of the list. It is the list's own size, so a button is either in it or cut by its edge. */
 .rail__family-window {
   position: relative;
@@ -462,6 +467,37 @@
   color: inherit;
 }
 
+/*
+ * By pack the index ends with a row that is no section, "Show on left bar…". It keeps the foot of the index's
+ * room while the names roll under it, on the flyout's own colour with a line over it. It takes the index's
+ * padding to itself (a sticky inset counts from inside that padding), so no name shows beside or under it and
+ * it stands in the same place once the names have rolled to their end.
+ */
+.rail-library__foot {
+  position: sticky;
+  bottom: calc(-1 * var(--sp-1));
+  z-index: 2;
+  flex: none;
+  margin: auto calc(-1 * var(--sp-1)) calc(-1 * var(--sp-1));
+  padding: var(--sp-1);
+  border-top: 1px solid var(--line);
+  background: var(--bg-raised);
+}
+
+/* A name that the keys bring into sight stops clear of that row, and the soft edge stands over the names above it. */
+.k-toolbar.rail-library__index:has(> .rail-library__foot) {
+  --index-foot: calc(var(--control-h-sm) + 2 * var(--sp-1) + 1px);
+  scroll-padding-bottom: var(--index-foot);
+}
+
+.k-toolbar.rail-library__index:has(> .rail-library__foot)[data-more-below] {
+  scroll-padding-bottom: calc(var(--index-foot) + 18px);
+}
+
+.k-toolbar.rail-library__index:has(> .rail-library__foot)[data-more-below]::after {
+  bottom: calc(var(--index-foot) - var(--sp-1));
+}
+
 .rail-library > .rail-flyout__list,
 .rail-library > .rail-flyout__none {
   flex: 1 1 0;
@@ -517,6 +553,72 @@
 .rail-library--grid > .rail-flyout__list {
   padding-bottom: 48px;
   scroll-padding-bottom: 48px;
+}
+
+/* ------------------------------------------------- the packs for the left bar */
+
+/* "On the left bar", in place of the shapes: its title, the packs with their ticks, and the way back at its foot. */
+.rail-bar-packs {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.rail-bar-packs__head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  padding: var(--sp-1) var(--sp-2) var(--sp-1) var(--sp-3);
+}
+
+/* The title reads as the title over a section of shapes does. */
+.rail-bar-packs__title {
+  margin: 0;
+  color: var(--text-faint);
+  font-family: var(--font-label);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+/* The packs roll where the window is too short for them. */
+.rail-bar-packs__rows {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 0 var(--sp-3) var(--sp-1);
+  overflow-y: auto;
+}
+
+/* Down one column, then down a second where the list is wide enough for two: every pack in sight at once. */
+.rail-bar-packs__columns {
+  columns: 160px 2;
+  column-gap: var(--sp-5);
+}
+
+/* A pack: its tick and its name, and the count of its shapes at the far end, as the index says a count. */
+.k-check.rail-bar-packs__row {
+  display: flex;
+  min-height: 26px;
+  break-inside: avoid;
+}
+
+.rail-bar-packs__row > .k-check__label {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+
+.rail-bar-packs__foot {
+  display: flex;
+  flex: none;
+  padding: var(--sp-2) var(--sp-3);
+  border-top: 1px solid var(--line);
 }
 
 /* --------------------------------------------------------------- pick list */

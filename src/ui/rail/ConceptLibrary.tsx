@@ -7,6 +7,7 @@ import { chooseShapeGrouping, useShapeGrouping } from '../../store/shapeGrouping
 import type { ShapeGrouping } from '../../store/shapeGrouping'
 import { Button, cx, IconButton, isImeKey, Popover, Segmented, TextField, Toolbar, Tooltip } from '../kit'
 import { armConcept } from './arm'
+import { BarChooser } from './BarChooser'
 import { AWS_SECTION, awsAbout, awsForLibrary, awsListed, awsPick, awsTypesFound, isAwsEntry, isAwsOnly, moreTypesLine, searchWithAws, withTypes } from './aws'
 import { openAwsDoor } from './awsDoorOpen'
 import { familiesFit, familyOfConcept } from './families'
@@ -62,6 +63,7 @@ const GROUPINGS: Array<{ value: ShapeGrouping; label: string; title: string }> =
  * itself is chosen at the top. Type to search every section, arrows to move, Enter to pick.
  */
 export function ConceptLibrary({ armed, onBar = onFamilyIcon }: ConceptLibraryProps) {
+  const byPack = useShapeGrouping() === 'pack'
   return (
     <Popover
       side="right"
@@ -72,7 +74,8 @@ export function ConceptLibrary({ armed, onBar = onFamilyIcon }: ConceptLibraryPr
         <IconButton
           size="lg"
           icon={<Library />}
-          label="Library. Search every shape, with the flow and architecture sets"
+          // By pack a person chooses what the bar leaves to the Library; by category it is always those two sets.
+          label={byPack ? 'Library. Search every shape' : 'Library. Search every shape, with the flow and architecture sets'}
           // A factory concept that is armed lights its family's button and a service of AWS the door "AWS";
           // the library answers for the rest.
           active={open || (armed !== null && !onBar(armed) && !isAwsOnly(armed))}
@@ -200,13 +203,26 @@ function LibraryPanel({ armed, close }: { armed: string | null; close: () => voi
   /** The section at the top of the list, kept up to date while the pointer scrolls it. */
   const [inView, setInView] = useState<string | null>(null)
   const { onPress, pick, carry, surface } = useFlyoutPick((entry, keep) => armConcept(entry.id, keep), close)
+  /**
+   * Whether the packs for the left bar stand in place of the shapes ("Show on left bar…", by pack alone), and
+   * what opened them: after a key the keys go on in that list, after the pointer they stay in the search field.
+   */
+  const [barPacksBy, setBarPacksBy] = useState<'keys' | 'pointer' | null>(null)
+  const backToShapes = () => {
+    setBarPacksBy(null)
+    field.current?.focus()
+  }
+  // By category there is no such list: it gives way to the shapes in the same drawing.
+  if (barPacksBy && grouping !== 'pack') setBarPacksBy(null)
+  /** A section that was asked for while the shapes were not drawn: jumped to once they are. */
+  const jumpNext = useRef<string | null>(null)
 
   /**
    * The section the index marks: the one the highlighted row is in while the keyboard drives, the one at
    * the top of the list once the pointer scrolls. (After a jump it is the section jumped to, even when the
-   * list is too near its end to bring that section all the way up.)
+   * list is too near its end to bring that section all the way up.) None while the shapes are not drawn.
    */
-  const current = keyboard ? sectionAt(shown, active) : inView
+  const current = barPacksBy ? null : keyboard ? sectionAt(shown, active) : inView
 
   const highlight = (next: number, keepColumn: number | null = null) => {
     column.current = keepColumn
@@ -225,6 +241,7 @@ function LibraryPanel({ armed, close }: { armed: string | null; close: () => voi
   }
 
   const search = (text: string) => {
+    setBarPacksBy(null)
     setQuery(text)
     // The closest match while searching; back at the top once the field is empty again.
     highlight(text.trim() === '' ? (all.length > 0 ? 0 : -1) : searchEverything(all, themeId, text).best)
@@ -232,6 +249,11 @@ function LibraryPanel({ armed, close }: { armed: string | null; close: () => voi
 
   /** Brings a section to the top of the list and highlights its first row, ready for Enter. */
   const jump = (group: string) => {
+    if (barPacksBy) {
+      jumpNext.current = group
+      setBarPacksBy(null)
+      return
+    }
     const start = sectionStart(shown, group)
     const el = list.current
     if (start < 0 || !el) return
@@ -241,6 +263,14 @@ function LibraryPanel({ armed, close }: { armed: string | null; close: () => voi
     }
     highlight(start)
   }
+
+  // The shapes stand again: the section that was asked for meanwhile is jumped to.
+  useLayoutEffect(() => {
+    const group = jumpNext.current
+    if (group === null || barPacksBy) return
+    jumpNext.current = null
+    jump(group)
+  })
 
   /** By pack the index has more names than room: it rolls so that the lit one stays in sight. By category a person alone rolls it. */
   const indexBar = useRef<HTMLDivElement>(null)
@@ -282,6 +312,14 @@ function LibraryPanel({ armed, close }: { armed: string | null; close: () => voi
     // A key that an input method takes to compose a word (Enter picks its candidate) is not ours.
     if (isImeKey(e.nativeEvent)) return
     if (e.metaKey || e.ctrlKey || e.altKey) return
+    if (barPacksBy) {
+      // The shapes are not in sight: Esc brings them back, and no other key moves among them or takes one.
+      if (e.key !== 'Escape') return
+      backToShapes()
+      e.preventDefault()
+      e.stopPropagation()
+      return
+    }
     const count = rows.length
     const vertical = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0
     const paging = e.key === 'PageDown' ? 1 : e.key === 'PageUp' ? -1 : 0
@@ -385,8 +423,32 @@ function LibraryPanel({ armed, close }: { armed: string | null; close: () => voi
               </Button>
             </Tooltip>
           ))}
+          {grouping === 'pack' && (
+            <div className="rail-library__foot">
+              <Button
+                variant="ghost"
+                size="sm"
+                className={cx('rail-library__section', barPacksBy && 'is-current')}
+                aria-expanded={barPacksBy !== null}
+                data-bar-row=""
+                // A click that no pointer made is a key's.
+                onClick={(e) => setBarPacksBy(e.detail === 0 ? 'keys' : 'pointer')}
+              >
+                Show on left bar…
+              </Button>
+            </div>
+          )}
         </Toolbar>
-        {rows.length > 0 ? (
+        {barPacksBy ? (
+          <BarChooser
+            takesKeys={barPacksBy === 'keys'}
+            onBack={backToShapes}
+            onType={(character) => {
+              field.current?.focus()
+              search(query + character)
+            }}
+          />
+        ) : rows.length > 0 ? (
           <PickList
             ref={list}
             id={listId}
@@ -419,7 +481,7 @@ function LibraryPanel({ armed, close }: { armed: string | null; close: () => voi
           </div>
         )}
         {/* A tile says what it is for in its tooltip, which the keyboard never raises: say it here instead. */}
-        {grid && keyboard && rows[active] && (
+        {grid && keyboard && rows[active] && !barPacksBy && (
           <div className="rail-library__detail" aria-hidden="true" data-library-detail="">
             <p className="rail-about">
               <span className="rail-library__detail-name">{isAwsEntry(rows[active]) ? rows[active].full : rows[active].name}</span>

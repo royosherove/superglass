@@ -103,6 +103,13 @@ describe('the packs on the left bar', () => {
     expect(bar.map((pack) => pack.group).sort()).toEqual(NAMES.filter((name) => !isGeneralPack(name)).sort())
   })
 
+  it('take a pack’s tick only from the object’s own entries: a folder that only its prototype names changes nothing', () => {
+    const inherited: Record<string, boolean> = Object.create({ agents: false, flow: true })
+    expect(barPacks(inherited)).toEqual(bar)
+    inherited.flow = true
+    expect(barPacks(inherited).map((pack) => pack.group)).toContain('Flow')
+  })
+
   it('show, before any use, the first shape of a pack named as a category, in every icon set: what its family shows by category, but for Harnesses, whose family leads with a shape of Kiro', () => {
     const families = factoryFamilies()
     expect(families.map((family) => family.group).sort()).toEqual(bar.map((pack) => pack.group).filter((name) => !NO_CATEGORY.includes(name)).sort())

@@ -68,11 +68,14 @@ export function isGeneralPack(group: string): boolean {
   return GENERAL_GROUPS.includes(group)
 }
 
-/** The packs that stand on the left bar: every pack but the general ones, in the rail's order. */
-export function barPacks(): PackGroup[] {
+/**
+ * The packs that stand on the left bar, in the rail's order. A pack whose folder `chosen` holds stands if it holds
+ * true for it; any other pack stands unless it is a general one, Flow or Architecture.
+ */
+export function barPacks(chosen: Readonly<Record<string, boolean>> = {}): PackGroup[] {
   return besideRelatives(shipped())
     .map(asGroup)
-    .filter((pack) => !isGeneralPack(pack.group))
+    .filter((pack) => (Object.hasOwn(chosen, pack.pack) ? chosen[pack.pack] : !isGeneralPack(pack.group)))
 }
 
 const CATEGORIES: readonly string[] = CONCEPT_GROUPS

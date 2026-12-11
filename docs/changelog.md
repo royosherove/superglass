@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- You can choose which packs of shapes the left bar shows. In the Library, with "By pack" chosen,
+  "Show on left bar…" under the names of the packs opens a list with a tick for each pack. Tick "Flow" or
+  "Architecture" to put it on the bar too. A pack without a tick only leaves the bar: its shapes stay in the
+  Library, in every search and in every diagram. A pack that ships later starts on the bar. Your browser
+  keeps the choice.
 - With "By pack" chosen, hover over a pack's name to read what the pack is and how many shapes it has: in
   the Library, and in the list that its icon on the left bar opens. Hovering over the icon itself says what
   the pack is too. "By pack" and "By category" say on hover that they group the shapes in the Library and

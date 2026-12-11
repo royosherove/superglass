@@ -1,5 +1,5 @@
 import { Command, Hand, Keyboard, MousePointer2, MoveUpRight } from 'lucide-react'
-import { useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import { useOfficialArt } from '../art/official/useOfficialArt'
 import { useShapeGrouping } from '../store/shapeGrouping'
 import { useUI } from '../store/uiStore'
@@ -7,6 +7,7 @@ import { IconButton, Toolbar, ToolbarGroup } from './kit'
 import { armedConcept } from './rail/arm'
 import { AWS_SECTION } from './rail/aws'
 import { AwsDoor } from './rail/AwsDoor'
+import { useBarChoices } from './rail/barChoice'
 import { BasicShapesButton } from './rail/BasicShapesButton'
 import { ConceptLibrary } from './rail/ConceptLibrary'
 import { BASIC_SHAPES, factoryFamilies, familyLayout } from './rail/families'
@@ -26,7 +27,8 @@ import './rail/rail.css'
  * with help at the foot. It is the same in the AI factory interface, in each of its views, and in Basic.
  *
  * The factory's shapes stand as the Library's two words group them: one button a pack ("By pack"), or one a
- * family of the catalogue ("By category"). Below, "family" is either.
+ * family of the catalogue ("By category"). Below, "family" is either. By pack a person chooses in the Library
+ * which packs stand here ("Show on left bar…"); with none, the strip of families is not drawn at all.
  *
  * A family's button shows one of its concepts in the diagram's shape theme. Clicking it arms that concept;
  * the rest of the family is in the flyout beside it (the mark in its corner, a held press, a right-click,
@@ -45,7 +47,8 @@ export function ToolRail() {
   const used = useLastUsed()
   const usedByPack = useLastUsedByPack()
   const byPack = useShapeGrouping() === 'pack'
-  const families = useMemo(() => (byPack ? barPacks() : factoryFamilies()), [byPack])
+  const chosen = useBarChoices()
+  const families = useMemo(() => (byPack ? barPacks(chosen) : factoryFamilies()), [byPack, chosen])
   // A set that comes or goes while the app runs: what each button shows before any use is asked again.
   useOfficialArt()
   const unused = byPack ? shownBeforeUse(families, themeId) : null
@@ -60,6 +63,19 @@ export function ToolRail() {
   const layout = useMemo(() => familyLayout(themeId), [themeId])
   /** The rail itself: its flyouts ask it where the stage starts (see RailFrame). */
   const rail = useRef<HTMLDivElement>(null)
+
+  /** The packs that stood on the rail at the last drawing; null while it lists by category. */
+  const stoodBefore = useRef<readonly Family[] | null>(null)
+  // A tick in the Library has put one more pack on the rail: its button is rolled into sight.
+  useEffect(() => {
+    const before = stoodBefore.current
+    stoodBefore.current = byPack ? families : null
+    if (!byPack || before === null) return
+    const came = families.filter((pack) => !before.some((stood) => stood.group === pack.group))
+    if (came.length !== 1) return
+    const button = [...(rail.current?.querySelectorAll<HTMLElement>('[data-rail="family"]') ?? [])].find((one) => one.dataset.family === came[0].group)
+    button?.scrollIntoView({ block: 'nearest' })
+  }, [byPack, families])
 
   const concept = armedConcept(tool, placing)
   const placingImage = tool === 'place' && !!placing?.imageSrc
@@ -102,18 +118,20 @@ export function ToolRail() {
           />
         </ToolbarGroup>
 
-        <FamilyStrip>
-          {families.map((family) => (
-            <FamilyButton
-              key={family.group}
-              family={family}
-              themeId={themeId}
-              layout={layout}
-              lastUsedId={shows(family)}
-              armedId={concept}
-            />
-          ))}
-        </FamilyStrip>
+        {families.length > 0 && (
+          <FamilyStrip label={byPack ? 'Packs of shapes' : 'Factory shapes'}>
+            {families.map((family) => (
+              <FamilyButton
+                key={family.group}
+                family={family}
+                themeId={themeId}
+                layout={layout}
+                lastUsedId={shows(family)}
+                armedId={concept}
+              />
+            ))}
+          </FamilyStrip>
+        )}
 
         <ToolbarGroup className="rail__shapes" aria-label="Basic shapes and the library">
           <BasicShapesButton lastUsedKind={used[BASIC_SHAPES]} armedKind={armedKind} placingImage={placingImage} />

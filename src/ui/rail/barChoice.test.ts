@@ -1,0 +1,145 @@
+// @vitest-environment jsdom
+import { act, createElement } from 'react'
+import { createRoot } from 'react-dom/client'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { barPacks, packGroups } from './packGroups'
+
+/*
+ * Which packs of shapes stand on the left bar: a person's own ticks, kept in this browser under one key as one
+ * object, true or false for a pack's folder. The file reads the key as it loads, so each case loads it anew over what
+ * the browser keeps.
+ */
+
+;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+
+const KEY = 'superglass.railPacks'
+/** The bar before a choice: every pack but Flow and Architecture, in the bar's order. */
+const BEFORE_A_CHOICE = barPacks().map((pack) => pack.group)
+const FOLDERS = packGroups().map((pack) => pack.pack)
+
+/** The ticks loaded over what the browser keeps, with a reader that names the packs on the bar each time it is drawn. */
+async function loaded(kept?: string) {
+  if (kept !== undefined) localStorage.setItem(KEY, kept)
+  vi.resetModules()
+  const { setOnBar, useBarChoices } = await import('./barChoice')
+  const drawn: string[][] = []
+  const Reader = () => {
+    drawn.push(barPacks(useBarChoices()).map((pack) => pack.group))
+    return null
+  }
+  const root = createRoot(document.body.appendChild(document.createElement('div')))
+  act(() => root.render(createElement(Reader)))
+  return {
+    tick: (folders: readonly string[], on: boolean) => act(() => setOnBar(folders, on)),
+    onBar: () => drawn[drawn.length - 1],
+    drawings: () => drawn.length,
+  }
+}
+
+beforeEach(() => {
+  localStorage.clear()
+})
+
+afterEach(() => {
+  window.history.replaceState(null, '', '/')
+  document.body.replaceChildren()
+})
+
+describe('the packs that a person ticked for the left bar', () => {
+  it('are, before a choice, every pack but Flow and Architecture, in the bar’s order', async () => {
+    const { onBar } = await loaded()
+    expect(onBar()).toEqual(BEFORE_A_CHOICE)
+    expect(onBar()).toHaveLength(FOLDERS.length - 2)
+    expect(onBar().filter((name) => name === 'Flow' || name === 'Architecture')).toEqual([])
+  })
+
+  it('keeps each tick under one key of this browser, true or false for a pack’s folder, and draws again whoever shows the bar', async () => {
+    const { tick, onBar, drawings } = await loaded()
+    tick(['agents'], false)
+    expect(localStorage.getItem(KEY)).toBe('{"agents":false}')
+    expect(onBar()).toEqual(BEFORE_A_CHOICE.filter((name) => name !== 'Agents'))
+    tick(['flow'], true)
+    expect(localStorage.getItem(KEY)).toBe('{"agents":false,"flow":true}')
+    // A general pack that is ticked stands where its category stands: after Access and safety, before C4 model.
+    expect(onBar().slice(-4)).toEqual(['Access and safety', 'Flow', 'C4 model', 'Abstract bindings'])
+    tick(['agents'], true)
+    expect(onBar()[0]).toBe('Agents')
+    expect(drawings()).toBe(4)
+    // A page that loads after the ticks begins with them.
+    expect((await loaded()).onBar()).toEqual([...BEFORE_A_CHOICE.slice(0, -2), 'Flow', 'C4 model', 'Abstract bindings'])
+  })
+
+  it('takes every tick off in one go, and puts every tick on: every pack stands, Flow and Architecture in their places', async () => {
+    const { tick, onBar } = await loaded()
+    tick(FOLDERS, false)
+    expect(onBar()).toEqual([])
+    expect(Object.values(JSON.parse(localStorage.getItem(KEY) ?? '{}') as Record<string, boolean>)).toEqual(FOLDERS.map(() => false))
+    tick(FOLDERS, true)
+    expect(onBar()).toEqual([...BEFORE_A_CHOICE.slice(0, -2), 'Flow', 'Architecture', 'C4 model', 'Abstract bindings'])
+    expect(onBar()).toHaveLength(FOLDERS.length)
+  })
+
+  it('puts a pack that the ticks do not name on the bar unless it is Flow or Architecture, as a pack that ships later; a folder that no pack has and a value that is neither true nor false change nothing', async () => {
+    const { onBar } = await loaded('{"agents":false,"no-such-pack":true,"kiro":"off","c4":0,"architecture":null}')
+    expect(onBar()).toEqual(BEFORE_A_CHOICE.filter((name) => name !== 'Agents'))
+  })
+
+  it('is the bar of before a choice where what the browser keeps cannot be read as such an object', async () => {
+    for (const kept of ['', 'not json', 'null', '7', '"agents"', '[false,false]']) {
+      expect((await loaded(kept)).onBar(), kept).toEqual(BEFORE_A_CHOICE)
+    }
+  })
+
+  it('keeps only the folders of packs that ship: a folder that no pack has is in no tick that is written back', async () => {
+    const { tick, onBar } = await loaded('{"agents":false,"no-such-pack":true,"a-pack-that-shipped-once":false}')
+    expect(onBar()).toEqual(BEFORE_A_CHOICE.filter((name) => name !== 'Agents'))
+    tick(['tools'], false)
+    expect(localStorage.getItem(KEY)).toBe('{"agents":false,"tools":false}')
+  })
+
+  it('passes over a list, and takes an object of more than 500 folders as no choice', async () => {
+    const list = await loaded('[false,true]')
+    expect(list.onBar()).toEqual(BEFORE_A_CHOICE)
+    list.tick(['agents'], false)
+    expect(localStorage.getItem(KEY)).toBe('{"agents":false}')
+    /** Agents without its tick, among `count` folders in all. */
+    const folders = (count: number) => JSON.stringify({ agents: false, ...Object.fromEntries(Array.from({ length: count - 1 }, (_, at) => [`folder-${at}`, true])) })
+    expect((await loaded(folders(500))).onBar(), '500 folders').toEqual(BEFORE_A_CHOICE.filter((name) => name !== 'Agents'))
+    expect((await loaded(folders(501))).onBar(), '501 folders').toEqual(BEFORE_A_CHOICE)
+  })
+
+  it('follows a tick made in another tab of this browser, and lays its own next tick over it', async () => {
+    const { tick, onBar, drawings } = await loaded()
+    /** The browser tells this tab that another one wrote under `key`, or cleared all that it kept (no key). */
+    const told = (key: string | null) => act(() => void window.dispatchEvent(new StorageEvent('storage', { key })))
+    localStorage.setItem(KEY, '{"agents":false}')
+    told(KEY)
+    expect(onBar()).toEqual(BEFORE_A_CHOICE.filter((name) => name !== 'Agents'))
+    tick(['flow'], true)
+    expect(localStorage.getItem(KEY)).toBe('{"agents":false,"flow":true}')
+    // What another key keeps is not the bar's: nothing is drawn again.
+    const drawn = drawings()
+    told('superglass.card')
+    expect(drawings()).toBe(drawn)
+    localStorage.clear()
+    told(null)
+    expect(onBar()).toEqual(BEFORE_A_CHOICE)
+  })
+
+  it('begins with the bar of before a choice in a practice session of a tutorial, whatever the browser keeps, and writes nothing', async () => {
+    const kept = '{"agents":false,"flow":true}'
+    const { onBar } = await loaded(kept)
+    const { beginPractice, leavePracticePage, runPractice } = await import('../../persistence/practice')
+    expect(onBar()).not.toEqual(BEFORE_A_CHOICE)
+    window.history.replaceState(null, '', '/?tutorial=first-steps')
+    expect(beginPractice()).not.toBeNull()
+    let end = () => {}
+    act(() => {
+      end = runPractice()
+    })
+    expect(onBar()).toEqual(BEFORE_A_CHOICE)
+    act(() => end())
+    leavePracticePage()
+    expect(localStorage.getItem(KEY)).toBe(kept)
+  })
+})
