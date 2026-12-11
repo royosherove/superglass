@@ -131,6 +131,8 @@ export const READ_AS_FIXED = [
   { id: 'flag-count', rank: 6, name: 'the count of flags', read: { selector: '.flag-count' }, pressable: true, fit: 'over', names: 'pass', bar: 'pass', moves: 'hops', shownBy: brought('a flag on the drawing') },
   { id: 'offers', rank: 6, name: 'what goes with a new shape', read: { selector: '.offers' }, pressable: true, fit: 'over', names: 'pass', bar: 'pass', moves: 'comesAndGoes', shownBy: brought('a shape just made') },
   { id: 'from-file-plate', rank: 6, name: 'the plate "from a file"', read: { selector: '.ff-plate' }, pressable: true, fit: 'over', names: 'pass', moves: 'comesAndGoes', shownBy: brought('a file held over the page') },
+  // The sign of an agent at work never moves by itself: its own sheet stands it at the bottom right, above the view bars (src/ui/agentSign).
+  { id: 'agent-sign', rank: 6, name: 'the sign of an agent at work', read: { selector: '.agent-sign' }, pressable: true, fit: 'over', names: 'pass', moves: 'comesAndGoes', shownBy: brought('an agent at work') },
   // The icons on a line are the drawing's words: the scene names each `line-sign:<connector>:<when|carries|only>` (src/scene/factory/ConnectorTags.tsx) and the table of tries reads them there; the page hands the function no box of them.
   { id: 'line-sign', rank: 7, name: 'the icons on a line', read: { scene: 'line-sign:' }, pressable: false, fit: 'over', names: 'pass', bar: 'pass', moves: 'hops', shownBy: build },
   { id: 'hover-card', rank: 8, name: 'the card at a resting pointer', read: { selector: '.whatis:not([data-pressable])' }, pressable: false, fit: 'over', names: 'pass', bar: 'pass', moves: 'comesAndGoes', shownBy: brought('a pointer resting on a shape') },
@@ -174,6 +176,7 @@ export const MESSAGES_NEVER_UNDER: readonly RoomId[] = [
   'flag-count',
   'phase-plate',
   'voice-sign-room',
+  'agent-sign',
 ]
 
 const BAR_PASSES: ReadonlySet<string> = new Set(READ_AS_FIXED.filter((row: ReadRow) => row.bar === 'pass').map((row) => row.id))

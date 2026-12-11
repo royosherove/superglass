@@ -28,6 +28,7 @@ import { Welcome } from './ui/factory/Welcome'
 import { FlowBar } from './ui/FlowBar'
 import { LayerSign } from './ui/layerSign/LayerSign'
 import { FlagCount } from './ui/flags/FlagCount'
+import { AgentSign } from './ui/agentSign/AgentSign'
 import { Offers } from './ui/suggest/Offers'
 import { VoiceOnStage } from './ui/voice/VoiceOnStage'
 import { HearingDialog } from './ui/voice/hearing/HearingDialog'
@@ -330,6 +331,7 @@ export default function App() {
           <ModesOnStage />
           {!lean && <LayerSign />}
           <FlagCount />
+          <AgentSign />
           <Offers />
           <VoiceOnStage />
           <ShowSideButton />

@@ -28,6 +28,8 @@ type Level = keyof typeof LEVELS
 
 const level = (drawing: ArchDocument, which: Level): DiagramContent => (LEVELS[which] === null ? drawing : (drawing.diagrams?.[LEVELS[which]] as DiagramContent))
 const shapes = (drawing: ArchDocument, which: Level): NodeItem[] => Object.values(level(drawing, which).nodes)
+/** The diagram that holds a shape: the main one, or one inside a shape. */
+const sheetOf = (drawing: ArchDocument, id: string): DiagramContent => [drawing, ...(Object.values(drawing.diagrams ?? {}) as DiagramContent[])].find((sheet) => id in sheet.nodes) as DiagramContent
 /** The first line of a shape's name: what the thing is called. */
 const called = (node: NodeItem): string => node.label.split('\n')[0]
 /** A level's shapes as a row says them: each name with the C4 shape it is drawn with. */
@@ -50,7 +52,7 @@ const SECOND_LINE: Readonly<Record<string, RegExp>> = {
   'c4-container': /^\[Container: [^\]]+\]$/,
   'c4-database': /^\[Container: [^\]]+\]$/,
   'c4-queue': /^\[Container: [^\]]+\]$/,
-  'c4-component': /^\[Component\]$/,
+  'c4-component': /^\[Component: [^\]]+\]$/,
 }
 
 describe('a bike share in three levels', () => {
@@ -98,7 +100,7 @@ describe('a bike share in three levels', () => {
     expect(lines(drawing, 'containers')).toEqual([
       ["Rider's app", 'Gateway', 'Asks for a bike [JSON/HTTPS]'],
       ['Workshop page', 'Gateway', 'Gets broken bikes [JSON/HTTPS]'],
-      ['Dock', 'Gateway', 'Reports and takes orders [JSON/HTTPS]'],
+      ['Dock', 'Gateway', 'Sends each report [JSON/HTTPS]'],
       ['Gateway', 'Rentals', 'Passes on each request [JSON/HTTPS]'],
       ['Gateway', 'Dock events', 'Queues each report [AMQP]'],
       ['Dock events', 'Rentals', 'Delivers each report [AMQP]'],
@@ -155,43 +157,44 @@ describe('a bike share in three levels', () => {
     expect(opening.sort()).toEqual(INSIDES.flatMap((row) => row.opens.map((shape) => [shape, `g_${row.key}`])).sort())
   })
 
-  it('ends each line of the context at its container one level down, and each line of the rentals container at its component', () => {
+  it('ends each line of the context at its container one level down, and each line between two containers that says a component at that component', () => {
     const drawing = doc()
     /** Each end that says a shape one level down: the two shapes of its line, and the shape inside that it goes in at or comes out of. */
-    const ways = (which: Level, inside: Level): string[][] => {
+    const ways = (which: Level): string[][] => {
       const { nodes, edges } = level(drawing, which)
-      const within = level(drawing, inside).nodes
       return Object.values(edges).flatMap((edge) =>
-        [edge.source, edge.target].flatMap((end) => (end.inside ? [[called(nodes[edge.source.nodeId]), called(nodes[edge.target.nodeId]), end === edge.target ? 'goes in at' : 'comes out of', called(within[end.inside])]] : [])),
+        [edge.source, edge.target].flatMap((end) => (end.inside ? [[called(nodes[edge.source.nodeId]), called(nodes[edge.target.nodeId]), end === edge.target ? 'goes in at' : 'comes out of', called(sheetOf(drawing, end.inside).nodes[end.inside])]] : [])),
       )
     }
-    expect(ways('context', 'containers')).toEqual([
+    expect(ways('context')).toEqual([
       ['Rider', 'Bike share', 'goes in at', "Rider's app"],
       ['Mechanic', 'Bike share', 'goes in at', 'Workshop page'],
       ['Bike share', 'Payment provider', 'comes out of', 'Payments'],
       ['Bike share', 'Map service', 'comes out of', "Rider's app"],
     ])
-    expect(ways('containers', 'components')).toEqual([
+    expect(ways('containers')).toEqual([
       ['Gateway', 'Rentals', 'goes in at', 'Unlocking'],
       ['Dock events', 'Rentals', 'goes in at', 'Dock reports'],
       ['Rentals', 'Rentals database', 'comes out of', 'Rides'],
+      ['Rentals', 'Payments', 'goes in at', 'Charges'],
     ])
   })
 
-  it('leaves each of those shapes free on the side its line comes by, north or south, as the line has it one level up: no other shape of its level stands there', () => {
+  it('leaves each of those shapes free on the side its line comes by, as the line has it one level up: no other shape of its diagram stands there', () => {
     const drawing = doc()
     const blocked: string[] = []
-    for (const [which, inside] of [['context', 'containers'], ['containers', 'components']] as const) {
-      const within = level(drawing, inside).nodes
+    for (const which of ['context', 'containers'] as const) {
       for (const edge of Object.values(level(drawing, which).edges)) {
         for (const end of [edge.source, edge.target]) {
           if (!end.inside) continue
-          expect(['n', 's'], edge.id).toContain(end.side)
+          expect(['n', 's', 'e', 'w'], edge.id).toContain(end.side)
+          const within = sheetOf(drawing, end.inside).nodes
           const [at, mine] = [within[end.inside], footprintBounds(within[end.inside])]
+          const across = end.side === 'n' || end.side === 's'
           for (const other of Object.values(within)) {
             const theirs = footprintBounds(other)
-            const beside = theirs.minX < mine.maxX && theirs.maxX > mine.minX
-            const beyond = end.side === 'n' ? other.position.z < at.position.z : other.position.z > at.position.z
+            const beside = across ? theirs.minX < mine.maxX && theirs.maxX > mine.minX : theirs.minZ < mine.maxZ && theirs.maxZ > mine.minZ
+            const beyond = { n: other.position.z < at.position.z, s: other.position.z > at.position.z, w: other.position.x < at.position.x, e: other.position.x > at.position.x }[end.side as 'n' | 's' | 'e' | 'w']
             if (beside && beyond) blocked.push(`${called(other)} stands ${end.side} of ${called(at)}`)
           }
         }

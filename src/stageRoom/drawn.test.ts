@@ -57,7 +57,7 @@ describe("where a link's plate stands: at its home, or the nearest clear place",
 
   it('gives way to nothing else: a read thing ranked after it, or one before it that the drawing passes under, lies on its home and it stands', () => {
     const passedUnder = READ_AS_FIXED.filter((row) => !givesWayOnDrawing('rim-plate', row.id) && row.id !== 'rim-plate').map((row) => row.id)
-    expect(passedUnder).toEqual(['phase-plate', 'presenting-bar', 'mode-note', 'watch-window', 'picture-viewer', 'voice-sign-room', 'layer-sign', 'flag-count', 'offers', 'from-file-plate', 'line-sign', 'hover-card', 'hover-card-held', 'watch-hover'])
+    expect(passedUnder).toEqual(['phase-plate', 'presenting-bar', 'mode-note', 'watch-window', 'picture-viewer', 'voice-sign-room', 'layer-sign', 'flag-count', 'offers', 'from-file-plate', 'agent-sign', 'line-sign', 'hover-card', 'hover-card-held', 'watch-hover'])
     for (const id of passedUnder) expect(plate(HOME, [over(id)]), id).toMatchObject({ box: HOME, gave: '' })
   })
 

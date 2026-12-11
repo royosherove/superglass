@@ -6,7 +6,7 @@ import { contentBounds, footprintBounds, footprintCorners, nodeBaseY, nodeTopY }
 import { endShapes } from '../../model/insideEnds'
 import { isLayerVisible } from '../../model/layers'
 import type { ArchDocument, DiagramFrame, EdgeItem, ID, NodeItem, Vec3 } from '../../model/types'
-import { nameOf, readEnd, stationId, wayName } from '../../ui/inside/ends'
+import { nameBy, nameOf, readEnd, stationId, wayName } from '../../ui/inside/ends'
 import type { EndName, EndReading } from '../../ui/inside/ends'
 import { goHintWords, otherEnd, OUTSIDE_GONE } from '../../ui/inside/words'
 
@@ -46,8 +46,11 @@ export interface RimArrow {
   side: RimSide
   /** An arriving connector points in, a leaving one out. */
   points: 'in' | 'out'
-  /** The plate's words. */
+  /** The plate's words, whole and on one line: what is said of it, to whoever does not read the plate itself. */
   words: string
+  /** What the plate draws (`plateWords`), and within it the name of the shape outside, which is underlined; null where that shape is gone. */
+  drawn: string
+  link: string | null
   /** The shape inside it is tied to, when its end says one that is there. */
   said: ID | null
   /**
@@ -146,6 +149,30 @@ function plainChoice(doc: ArchDocument, reading: EndReading, at: { x: number; z:
   return nearestTo(endShapes(doc, reading.end === 'target' ? 'in' : 'out', shapes), at)
 }
 
+/**
+ * The words of a plate, made here and nowhere else. `words` is the whole of them on one line, as every list
+ * says them. `drawn` is what the plate shows: the first line of the other shape's text and of the connector's,
+ * so that a plate is no wider than a name and the open diagram keeps the stage (the fit takes the plates in).
+ * `link` is the other shape's name within `drawn`.
+ */
+export function plateWords(frame: DiagramFrame, edge: EdgeItem, end: EndName): Pick<RimArrow, 'words' | 'drawn' | 'link'> {
+  const other = frame.nodes[edge[otherEnd(end)].nodeId]
+  return { words: wayName(frame, edge, end), drawn: wayName(frame, edge, end, 'first'), link: other ? nameBy(other, 'first') : null }
+}
+
+/**
+ * Each plate says all that it leaves out. Two that would draw the same words for different whole words each
+ * draw the whole, so that they are told apart at sight; any other that draws less than the whole says the
+ * whole first where the pointer rests on its words, on a line of its own.
+ */
+function nothingLost(arrows: readonly RimArrow[]): RimArrow[] {
+  return arrows.map((arrow) => {
+    if (arrow.drawn === arrow.words) return arrow
+    const alike = arrows.some((other) => other !== arrow && other.drawn === arrow.drawn && other.words !== arrow.words)
+    return alike ? { ...arrow, drawn: arrow.words, link: arrow.outside?.name ?? null } : { ...arrow, hint: `${arrow.words}\n${arrow.hint}` }
+  })
+}
+
 /** The rim arrows of the open diagram, for the shape the person came through, one for each of its connectors. None at the root. */
 export function rimArrows(doc: ArchDocument, options: RimOptions): RimArrow[] {
   const trail = trailOf(doc)
@@ -214,7 +241,7 @@ export function rimArrows(doc: ArchDocument, options: RimOptions): RimArrow[] {
         end: one.end,
         side,
         points: one.end === 'target' ? 'in' : 'out',
-        words: wayName(frame, one.edge, one.end),
+        ...plateWords(frame, one.edge, one.end),
         said,
         chosen: chosenNode?.id ?? null,
         outside: other ? { id: other.id, name: nameOf(other) } : null,
@@ -228,7 +255,7 @@ export function rimArrows(doc: ArchDocument, options: RimOptions): RimArrow[] {
       })
     })
   }
-  return arrows
+  return nothingLost(arrows)
 }
 
 /** How far along its line from its shape the name of an arrow a person said begins, in the diagram's units: clear of the shape's outline. */

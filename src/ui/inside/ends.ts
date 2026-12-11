@@ -76,14 +76,25 @@ export interface ReadOptions {
   graph?: FactoryGraph
 }
 
-/** What to call a shape in a sentence: the first line of its text, or its kind when it has none. */
-export function nameOf(node: NodeItem): string {
-  const line = (typeof node.label === 'string' ? node.label : '')
+/** How much of a text a person typed is read: every line of it, on one line, or its first line alone. Lines that hold no words count for nothing. */
+export type Lines = 'all' | 'first'
+
+function readText(text: unknown, lines: Lines): string {
+  const held = (typeof text === 'string' ? text : '')
     .split('\n')
     .map((part) => part.trim())
     .filter((part) => part.length > 0)
-    .join(' ')
-  return line || KINDS[node.kind]?.name || 'Shape'
+  return lines === 'first' ? (held[0] ?? '') : held.join(' ')
+}
+
+/** What to call a shape by so much of its text; by its kind when it has none. */
+export function nameBy(node: NodeItem, lines: Lines): string {
+  return readText(node.label, lines) || KINDS[node.kind]?.name || 'Shape'
+}
+
+/** What to call a shape in a sentence: its text, or its kind when it has none. */
+export function nameOf(node: NodeItem): string {
+  return nameBy(node, 'all')
 }
 
 /** Whether a connector can be led to this shape at all: every shape but a zone, a text, a note and a picture. */
@@ -216,23 +227,19 @@ export interface Way {
 }
 
 /** The connector's own text, else the outcome a hand-off waits for; '' when it has neither. */
-export function sayOf(content: DiagramContent, edge: EdgeItem): string {
-  const text = (typeof edge.label === 'string' ? edge.label : '')
-    .split('\n')
-    .map((part) => part.trim())
-    .filter((part) => part.length > 0)
-    .join(' ')
+export function sayOf(content: DiagramContent, edge: EdgeItem, lines: Lines = 'all'): string {
+  const text = readText(edge.label, lines)
   if (text) return text
   const run = resolveEdgeFactory(content, edge)
   return run.role === 'flow' && run.on ? outcomeWords(run.on) : ''
 }
 
 /** What a connector of a shape is called from that shape: the other shape's name, then its text or outcome. */
-export function wayName(content: DiagramContent, edge: EdgeItem, end: EndName): string {
+export function wayName(content: DiagramContent, edge: EdgeItem, end: EndName, lines: Lines = 'all'): string {
   const other = content.nodes[edge[otherEnd(end)].nodeId]
   const role = resolveEdgeFactory(content, edge).role
-  const words = wayWords(end, role, other ? nameOf(other) : 'a shape that is gone')
-  const say = sayOf(content, edge)
+  const words = wayWords(end, role, other ? nameBy(other, lines) : 'a shape that is gone')
+  const say = sayOf(content, edge, lines)
   return say ? `${words} · ${say}` : words
 }
 

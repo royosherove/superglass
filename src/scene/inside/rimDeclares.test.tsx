@@ -34,7 +34,7 @@ vi.mock('../stageRoom/room', () => ({
 }))
 
 /** An arrow of a connector the open diagram does not hold: the rim stands, and draws nothing for it. */
-const ARROW = { key: 'e1.target', edgeId: 'e1', end: 'target', side: 'w', points: 'in', words: 'from Source control', said: null, chosen: null, outside: null, hint: '', listHint: '', goHint: '', inner: { x: 0, z: 0 }, outer: { x: -80, z: 0 }, layerId: null, tie: null } satisfies RimArrow
+const ARROW = { key: 'e1.target', edgeId: 'e1', end: 'target', side: 'w', points: 'in', words: 'from Source control', drawn: 'from Source control', link: null, said: null, chosen: null, outside: null, hint: '', listHint: '', goHint: '', inner: { x: 0, z: 0 }, outer: { x: -80, z: 0 }, layerId: null, tie: null } satisfies RimArrow
 
 let root: Root
 

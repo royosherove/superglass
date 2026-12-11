@@ -78,7 +78,7 @@ import { useRim } from './rimState'
  * (`rimHit.ts`): it answers the scene's ray test itself, on the stage as it is seen.
  *
  * In the scene: the group `inside-rim`; for each arrow a group `inside-rim-arrow:<connector>.<end>` (empty
- * where the connector itself is drawn; else the rim's own line, head and tie) and a mesh `inside-rim-plate:<connector>.<end>` whose `userData` says `words`, `said` and
+ * where the connector itself is drawn; else the rim's own line, head and tie) and a mesh `inside-rim-plate:<connector>.<end>` whose `userData` says `words` (the whole of them), `drawn` (what the plate shows), `said` and
  * `box` (pixels of the stage, y down), and `gave` where the stage's room stood it.
  *
  * WHERE A PLATE STANDS IS THE STAGE'S ROOM'S TO SAY: the rim says each plate's home by
@@ -319,7 +319,7 @@ export function RimArrows() {
       mine.plate.show()
       // Where it stands, for whoever looks at the scene: pixels of the stage, y down.
       mine.plate.mesh.name = `inside-rim-plate:${arrow.key}`
-      mine.plate.mesh.userData = { words: arrow.words, said: arrow.said, box, ...(stood ? { gave: stood.gave } : {}) }
+      mine.plate.mesh.userData = { words: arrow.words, drawn: arrow.drawn, said: arrow.said, box, ...(stood ? { gave: stood.gave } : {}) }
       plates.push({ key: arrow.key, ...box, name: mine.name ?? undefined })
       // The arrow itself is the link: the connector drawn fading at its shape, or the rim's own shaft with its head and its line to a shape.
       const says = arrowHint(arrow)
@@ -640,11 +640,10 @@ function RimArrowView({ arrow, edge, y, background, hot, live, factory, fading, 
     plate.forget()
   }, [plate, epoch])
   useEffect(() => {
-    const link = arrow.outside?.name ?? null
-    const entry: Worn = { plate, width: paintRimPlate(plate, { words: arrow.words, link, tone, background, hot, said: arrow.said !== null, resolution, fonts }), name: nameSpan(arrow.words, link) }
+    const entry: Worn = { plate, width: paintRimPlate(plate, { words: arrow.drawn, link: arrow.link, tone, background, hot, said: arrow.said !== null, resolution, fonts }), name: nameSpan(arrow.drawn, arrow.link) }
     worn.set(arrow.key, entry)
     invalidate()
-  }, [plate, worn, arrow.key, arrow.words, arrow.outside?.name, arrow.said, tone, background, hot, resolution, fonts, epoch])
+  }, [plate, worn, arrow.key, arrow.drawn, arrow.link, arrow.said, tone, background, hot, resolution, fonts, epoch])
   useEffect(
     () => () => {
       worn.delete(arrow.key)

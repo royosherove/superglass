@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- While the agent works on the open diagram, a small sign at the bottom right of the diagram says "Agent at
+  work" and counts the time, even when the Agent tab is hidden. It goes away four seconds after the agent is
+  done; if the agent fails, "Agent did not finish" stays until you press it or open the chat.
+- A diagram inside a box opens larger. The small labels beside it, which say where each line comes from and
+  goes to, now show the first line of the other shape's text and of the line's text. Rest the pointer on a
+  label to read all of it.
+- Every container in the example "A bike share in three levels" (File, "Browse examples", the tab "C4") now
+  opens, not just Rentals. Select one and press Ctrl+Enter (Cmd+Enter on a Mac), or click the small mark in
+  its corner. The apps and services show their components, the queue its messages and the database its
+  tables. Each component also says what kind it is, like "[Component: widget]".
 - A new example under "AI factories": "A factory before its products". It is a whole software factory with no
   tool chosen yet, drawn with the pack "Abstract bindings": on one layer the stations that a piece of work
   passes, from Intake to Learn, and four gates where a person or a rule decides; on the layer under it the ten

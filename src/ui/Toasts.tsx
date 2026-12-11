@@ -280,8 +280,8 @@ function inSight(element: Element): boolean {
   return Number.parseFloat(getComputedStyle(element).opacity) !== 0 || element.getAnimations().some((change) => change.playState === 'running')
 }
 
-/** An open dialog of the kit, the bar over a selection (ui/SelectionToolbar.tsx), the card that steps a piece of work (ui/runDebug) and the open card that says what a shape is (ui/whatIs/OpenCard.tsx), the card that comes to a resting pointer where its parts are pressed (ui/whatIs/WhatIsCard.tsx: a card that is only read stays out), the offers beside a new shape (ui/suggest/Offers.tsx) and, while someone presents, the presenting bar (ui/modes/ModeNote.tsx), the chip that counts what others changed (ui/flags/FlagCount.tsx: it comes with the message of an agent's change, at the top middle), the plate that names a phase (ui/phases/Plate.tsx) and the sign of what the app hears (ui/voice). */
-const NEVER_UNDER = '[role="dialog"][aria-modal="true"], .seltool, .run-debug__card, .whatis-open, .whatis[data-pressable], .offers, .modes-note, .flag-count, .ph-plate, .voice-sign[data-voice-room]'
+/** An open dialog of the kit, the bar over a selection (ui/SelectionToolbar.tsx), the card that steps a piece of work (ui/runDebug) and the open card that says what a shape is (ui/whatIs/OpenCard.tsx), the card that comes to a resting pointer where its parts are pressed (ui/whatIs/WhatIsCard.tsx: a card that is only read stays out), the offers beside a new shape (ui/suggest/Offers.tsx) and, while someone presents, the presenting bar (ui/modes/ModeNote.tsx), the chip that counts what others changed (ui/flags/FlagCount.tsx: it comes with the message of an agent's change, at the top middle), the plate that names a phase (ui/phases/Plate.tsx), the sign of what the app hears (ui/voice) and the sign of an agent at work (ui/agentSign). */
+const NEVER_UNDER = '[role="dialog"][aria-modal="true"], .seltool, .run-debug__card, .whatis-open, .whatis[data-pressable], .offers, .modes-note, .flag-count, .ph-plate, .voice-sign[data-voice-room], .agent-sign'
 
 /**
  * What is never under a message, as it lies in the window now:

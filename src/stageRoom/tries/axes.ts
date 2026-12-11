@@ -36,6 +36,7 @@ export const AXES = {
     'a flag on the drawing',
     'a shape just made',
     'a file held over the page',
+    'an agent at work',
   ],
 } as const
 

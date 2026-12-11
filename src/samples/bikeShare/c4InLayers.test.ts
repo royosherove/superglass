@@ -151,12 +151,12 @@ describe('a bike share in layers', () => {
     for (const edge of here) expect([edge.style.dash, joinsLayers(drawing, edge)], edge.id).toEqual(['solid', true])
   })
 
-  it('draws the eight calls of the cast between the containers, solid: what goes over each in a few words that begin with a verb, and how on a second line in square brackets; the dock “Reports and takes orders”', () => {
+  it('draws the eight calls of the cast between the containers, solid: what goes over each in a few words that begin with a verb, and how on a second line in square brackets; the dock “Sends each report”', () => {
     const drawing = doc()
     const containers = new Set(on(drawing, 'What it is made of').map((node) => node.id))
     const calls = Object.values(drawing.edges).filter((edge) => containers.has(edge.source.nodeId) && containers.has(edge.target.nodeId))
     expect(calls.map((edge) => [edge.source.nodeId, edge.target.nodeId, edge.label, edge.style.dash])).toEqual(CALLS.map((call) => [`n_${call.from}`, `n_${call.to}`, `${call.what}\n[${call.how}]`, 'solid']))
-    expect(CALLS.find((call) => call.from === 'dock')?.what).toBe('Reports and takes orders')
+    expect(CALLS.find((call) => call.from === 'dock')?.what).toBe('Sends each report')
     for (const call of CALLS) {
       expect(call.what).toMatch(/^[A-Z][a-z]+s( [a-z]+){1,3}$/)
       expect(`[${call.how}]`).toMatch(/^\[[A-Z/]+\]$/)
@@ -191,7 +191,7 @@ describe('a bike share in layers', () => {
     for (const edge of wordless) expect(said(edge), edge.id).toBe(said(drawing.nodes[edge.target.nodeId]))
     const says = (id: string): string => said(drawing.nodes[id])
     expect(['n_dock', 'n_rentals', 'n_riders_app', 'n_street', 'n_cluster', 'n_balancer'].map(says)).toEqual([
-      'The program in each dock: it asks which bike to free, frees it and reports when one is taken or back.',
+      'The program in each dock: it checks the code that a rider types, frees the bike and reports when one is taken or back.',
       'Follows every ride, from the bike taken to the bike back, and works out what it costs.',
       'Shows where the bikes are, asks for one to be freed and reports a broken one.',
       'The computer of one dock, the stand in the street that holds the bikes.',

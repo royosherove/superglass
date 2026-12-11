@@ -3,6 +3,13 @@ import type { Explained } from '../explain'
 import { layerTint } from '../palette'
 import { boxed, CALLS, CAST } from './cast'
 import type { ContainerKey } from './cast'
+import { addGatewayComponents } from './inside/gateway'
+import { addPaymentsComponents } from './inside/payments'
+import { addMessages } from './inside/messages'
+import { addTables } from './inside/tables'
+import { addRidersAppComponents } from './inside/ridersApp'
+import { addWorkshopPageComponents } from './inside/workshopPage'
+import { addDockComponents } from './inside/dock'
 
 /**
  * The diagrams inside the boxes of the bike share, one row a diagram. A row names the shapes that open its
@@ -54,10 +61,11 @@ const stepsAside = (z: number): Pick<LinkSpec, 'via'> => ({ via: [[X.gateway - 1
 
 /**
  * How each call between two containers is drawn, by the key of its line: the sides it leaves and arrives by,
- * its bends, and the component of the rentals service that it ends at one level down. No line meets the south
+ * its bends, and the component that it ends at one level down. No line meets the south
  * side of a shape: where the drawing is seen small the app writes a shape's name large under it. Every line of
  * the rentals service that says a component meets the service by its north side: one level down each ends
- * north of its component. The call to the payments service runs straight east and says no component.
+ * north of its component. The call to the payments service runs straight east
+ * and goes in at the component that takes a charge: the payments service has two that could take work first.
  */
 const ROUTES: Readonly<Record<string, LinkSpec>> = {
   riders_app_to_gateway: { from: 'e', to: 'w', toOffset: -0.7, ...stepsAside(Z.north) },
@@ -67,7 +75,7 @@ const ROUTES: Readonly<Record<string, LinkSpec>> = {
   gateway_to_dock_events: { from: 'n', to: 'w', via: [[X.gateway, Z.north]] },
   dock_events_to_rentals: { from: 'e', to: 'n', via: [[X.rentals, Z.north]], toInside: 'dock_reports' },
   rentals_to_database: { from: 'n', fromOffset: 0.6, to: 'w', fromInside: 'rides' },
-  rentals_to_payments: { from: 'e', to: 'w' },
+  rentals_to_payments: { from: 'e', to: 'w', toInside: 'charges' },
 }
 
 /**
@@ -89,15 +97,18 @@ function addContainers(d: ContentBuilder): void {
  */
 function addComponents(d: ContentBuilder): void {
   d.layer('components', { name: 'Components', color: layerTint('blue') })
-  d.shape('components', 'unlocking', { concept: 'c4-component', label: boxed('Unlocking', 'Component'), at: [-540, 0] })
-  d.shape('components', 'dock_reports', { concept: 'c4-component', label: boxed('Dock reports', 'Component'), at: [-180, 0] })
-  d.shape('components', 'rides', { concept: 'c4-component', label: boxed('Rides', 'Component'), at: [180, 0] })
-  d.shape('components', 'fares', { concept: 'c4-component', label: boxed('Fares', 'Component'), at: [540, 0] })
+  d.shape('components', 'unlocking', { concept: 'c4-component', label: boxed('Unlocking', 'Component', 'controller'), at: [-540, 0] })
+  d.shape('components', 'dock_reports', { concept: 'c4-component', label: boxed('Dock reports', 'Component', 'listener'), at: [-180, 0] })
+  d.shape('components', 'rides', { concept: 'c4-component', label: boxed('Rides', 'Component', 'service'), at: [180, 0] })
+  d.shape('components', 'fares', { concept: 'c4-component', label: boxed('Fares', 'Component', 'service'), at: [540, 0] })
 
   d.link('unlocking', 'rides', { ...uses, label: 'Starts a ride', from: 's', to: 's', via: [[-540, 150], [180, 150]] })
   d.link('dock_reports', 'rides', { ...uses, label: 'Ends a ride', from: 'e', to: 'w' })
   d.link('rides', 'fares', { ...uses, label: 'Asks for the fare', from: 'e', to: 'w' })
 }
+
+/** The sentence that ends the explanation of an app that opens: what a person sees inside it. */
+const ITS_COMPONENTS = 'Open it to see its components.'
 
 /** The diagrams inside, each after the diagram that draws the shapes which open it. */
 export const INSIDES: readonly Inside[] = [
@@ -121,5 +132,88 @@ export const INSIDES: readonly Inside[] = [
       { shapes: ['fares'], says: ['Works out what a ride costs.'] },
     ],
     opensWith: 'Open it to see its components.',
+  },
+  {
+    key: 'c_gateway',
+    name: 'Components of the gateway',
+    opens: ['gateway'],
+    add: addGatewayComponents,
+    explained: [
+      { shapes: ['sign_in_check'], says: ['Checks who is asking: a rider, a mechanic or a dock with its key.'] },
+      { shapes: ['request_limit'], says: ['Turns away a caller that asks too often.'] },
+      { shapes: ['router'], says: ['Sends each request on to the rentals service and each report of a dock to the report writer.'] },
+      { shapes: ['report_writer'], says: ['Puts each report of a dock on the queue.'] },
+    ],
+    opensWith: 'Open it to see its components.',
+  },
+  {
+    key: 'c_payments',
+    name: 'Components of Payments',
+    opens: ['payments'],
+    add: addPaymentsComponents,
+    explained: [
+      { shapes: ['charges'], says: ['Takes each request to charge a ride that has ended.'] },
+      { shapes: ['refunds'], says: ['Gives the money back for a ride that was charged by mistake.'] },
+      { shapes: ['provider_client'], says: ['Speaks to the payment provider and reads its answers.'] },
+      { shapes: ['receipts'], says: ['Hands the receipt of each charge back to the rentals service, which keeps it with the ride.'] },
+    ],
+    opensWith: 'Open it to see its components.',
+  },
+  {
+    key: 'm_dock_events',
+    name: 'Messages on Dock events',
+    opens: ['dock_events'],
+    add: addMessages,
+    explained: [],
+    opensWith: 'Open it to see its messages.',
+  },
+  {
+    key: 't_database',
+    name: 'Tables of the rentals database',
+    opens: ['database'],
+    add: addTables,
+    explained: [],
+    opensWith: 'Open it to see its tables.',
+  },
+  // The components of the three apps: what a rider, a mechanic and a dock work with.
+  {
+    key: 'c_riders_app',
+    name: "Components of the rider's app",
+    opens: ['riders_app'],
+    add: addRidersAppComponents,
+    explained: [
+      { shapes: ['map_screen'], says: ['Shows the docks near a rider on the street map and how many bikes each has.'] },
+      { shapes: ['ride_screen'], says: ['Asks for a bike, shows the code that frees it and the time and price of the ride, and reports a broken bike.'] },
+      { shapes: ['gateway_client'], says: ['Sends every request of the app to the gateway.'] },
+      { shapes: ['wallet'], says: ['Shows the card that a rider pays with and each receipt.'] },
+    ],
+    opensWith: ITS_COMPONENTS,
+  },
+  {
+    key: 'c_workshop_page',
+    name: 'Components of the workshop page',
+    opens: ['workshop_page'],
+    add: addWorkshopPageComponents,
+    explained: [
+      { shapes: ['repair_list'], says: ['Lists the bikes that riders report as broken.'] },
+      { shapes: ['bike_history'], says: ['Shows every ride and every repair of one bike.'] },
+      { shapes: ['repair_form'], says: ['Takes what the mechanic did to a bike and marks it as repaired.'] },
+      { shapes: ['gateway_client'], says: ['Sends every request of the page to the gateway.'] },
+    ],
+    opensWith: ITS_COMPONENTS,
+  },
+  {
+    key: 'c_dock',
+    name: 'Components of the dock',
+    opens: ['dock'],
+    add: addDockComponents,
+    explained: [
+      { shapes: ['code_check'], says: ['Checks the code that a rider types, with a key that only this dock and the rentals service have.'] },
+      { shapes: ['bike_reader'], says: ['Reads the tag of a bike that is pushed into a slot.'] },
+      { shapes: ['lock_control'], says: ['Opens and closes the lock of each slot.'] },
+      { shapes: ['report_sender'], says: ['Sends each report to the gateway, and again later when the network was down.'] },
+      { shapes: ['offline_store'], says: ['Keeps the reports that could not be sent yet.'] },
+    ],
+    opensWith: ITS_COMPONENTS,
   },
 ]

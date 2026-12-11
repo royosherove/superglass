@@ -45,7 +45,7 @@ vi.mock('../stageRoom/room', () => ({
 }))
 
 /** An arrow of a connector the open diagram does not hold, whose line the pure file says fades: the rim stands, and draws nothing for it. */
-const ARROW = { key: 'e1.target', edgeId: 'e1', end: 'target', side: 'w', points: 'in', words: 'from Source control', said: null, chosen: 'pr', outside: null, hint: '', listHint: '', goHint: '', inner: { x: 0, z: 0 }, outer: { x: -80, z: 0 }, layerId: null, tie: { x: 50, z: 0 } } satisfies RimArrow
+const ARROW = { key: 'e1.target', edgeId: 'e1', end: 'target', side: 'w', points: 'in', words: 'from Source control', drawn: 'from Source control', link: null, said: null, chosen: 'pr', outside: null, hint: '', listHint: '', goHint: '', inner: { x: 0, z: 0 }, outer: { x: -80, z: 0 }, layerId: null, tie: { x: 50, z: 0 } } satisfies RimArrow
 
 let root: Root
 

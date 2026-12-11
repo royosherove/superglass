@@ -154,6 +154,12 @@ It needs the local server: run `npx superglass start` in the Superglass folder. 
   only when you say “send it”. While the page is hidden the microphone pauses. Before a room the sign's
   words are as large as a slide's. “Sent a second and a half later” is the way “When I stop talking” of the
   row “Send”.
+- **A sign over the diagram while the agent works.** At the bottom right of the diagram a small sign says
+  “Agent at work” and counts the time, even when the Agent tab is hidden or the side panel is closed. When
+  the agent is done, the sign says “Agent is done” for four seconds, then goes away. If the agent fails,
+  “Agent did not finish” stays until you press it to dismiss it or open the chat to see what happened. In a
+  narrow window the sign is a dot and the time. It is not shown while you present or in an exported picture.
+  In the simple UI the line above the diagram says “Agent at work” instead.
 
 ## Before you use it
 

@@ -1,0 +1,91 @@
+/*
+ * The sign of an agent at work (./AgentSign.tsx): one row at the bottom right of the stage, above the view bars
+ * (./foot.ts says how far up and how far in). It lets the pointer through; only the sign of a failure is a
+ * button, pressed to let it go.
+ */
+.app__overlay > .agent-sign {
+  position: absolute;
+  right: var(--agent-sign-right, var(--sp-3));
+  bottom: var(--agent-sign-foot, var(--sp-3));
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  box-sizing: border-box;
+  height: var(--control-h);
+  max-width: min(258px, 100% - 2 * var(--sp-3));
+  padding: 0 var(--sp-2);
+  border: 0;
+  border-radius: var(--radius-md);
+  background: var(--bg-raised);
+  box-shadow: var(--shadow-pop);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--text-sm);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.app__overlay > .agent-sign[data-state='failed'] {
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.app__overlay > .agent-sign[data-state='failed']:hover {
+  background: var(--bg-hover);
+}
+
+.app__overlay > .agent-sign[data-state='failed']:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+/* A side panel that floats over the stage leaves too little of the diagram to stand on. */
+.app__overlay > .agent-sign[data-no-room] {
+  display: none;
+}
+
+.agent-sign__dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.agent-sign[data-state='done'] .agent-sign__dot {
+  background: var(--ok);
+}
+
+.agent-sign[data-state='failed'] .agent-sign__dot,
+.agent-sign[data-state='stopped'] .agent-sign__dot {
+  background: var(--danger);
+}
+
+.agent-sign__words {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* On a stage under 600 px wide: the dot and the clock alone. */
+.agent-sign[data-narrow] .agent-sign__words {
+  display: none;
+}
+
+.agent-sign__clock {
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* The one motion: the dot breathes while the agent works, and only where a person has not asked for less motion. */
+@keyframes agent-sign-breathes {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .agent-sign[data-state='working'] .agent-sign__dot,
+  .agent-sign[data-state='stopping'] .agent-sign__dot {
+    animation: agent-sign-breathes 1.6s ease-in-out infinite;
+  }
+}

@@ -10,7 +10,7 @@ const TABLE: ReadonlyArray<{ rank: number; how: string; ids: readonly string[] }
   { rank: 4, how: 'read', ids: ['rim-plate', 'layer-eyes'] },
   { rank: 5, how: 'placed', ids: ['selection-bar'] },
   { rank: 6, how: 'placed', ids: ['voice-sign'] },
-  { rank: 6, how: 'read', ids: ['voice-sign-room', 'layer-sign', 'flag-count', 'offers', 'from-file-plate'] },
+  { rank: 6, how: 'read', ids: ['voice-sign-room', 'layer-sign', 'flag-count', 'offers', 'from-file-plate', 'agent-sign'] },
   { rank: 7, how: 'notPlaced', ids: ['shape-names', 'shape-lines', 'run-plates', 'caption', 'carry-words', 'drop-into-plate', 'lane-names', 'aws-sign', 'decision-marks'] },
   { rank: 7, how: 'read', ids: ['line-sign'] },
   { rank: 8, how: 'read', ids: ['hover-card', 'hover-card-held', 'watch-hover'] },
@@ -93,7 +93,7 @@ describe("what a link's plate gives way to (rule 3)", () => {
 
   it('is no thing ranked after it, each by name', () => {
     const after = READ_AS_FIXED.filter((row) => row.rank > rankOf('rim-plate')).map((row) => row.id)
-    expect(after).toEqual(['voice-sign-room', 'layer-sign', 'flag-count', 'offers', 'from-file-plate', 'line-sign', 'hover-card', 'hover-card-held', 'watch-hover'])
+    expect(after).toEqual(['voice-sign-room', 'layer-sign', 'flag-count', 'offers', 'from-file-plate', 'agent-sign', 'line-sign', 'hover-card', 'hover-card-held', 'watch-hover'])
     for (const id of after) expect(givesWayOnDrawing('rim-plate', id), id).toBe(false)
   })
 })

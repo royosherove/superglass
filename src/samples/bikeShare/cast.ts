@@ -18,7 +18,7 @@ interface Container extends Required<Pick<ShapeSpec, 'concept' | 'label'>> {
 export const CAST = {
   riders_app: { concept: 'c4-container', label: boxed("Rider's app", 'Container', 'Flutter'), says: 'Shows where the bikes are, asks for one to be freed and reports a broken one.' },
   workshop_page: { concept: 'c4-container', label: boxed('Workshop page', 'Container', 'React'), says: 'Lists the broken bikes for the mechanic, who marks each as repaired.' },
-  dock: { concept: 'c4-container', label: boxed('Dock', 'Container', 'C'), says: 'The program in each dock: it asks which bike to free, frees it and reports when one is taken or back.' },
+  dock: { concept: 'c4-container', label: boxed('Dock', 'Container', 'C'), says: 'The program in each dock: it checks the code that a rider types, frees the bike and reports when one is taken or back.' },
   gateway: { concept: 'c4-container', label: boxed('Gateway', 'Container', 'Go'), says: 'The one way in for the app, the workshop page and the docks, where each caller is checked.' },
   dock_events: { concept: 'c4-queue', label: boxed('Dock events', 'Container', 'RabbitMQ'), says: 'Holds what the docks report until the rentals service has read it.' },
   rentals: { concept: 'c4-container', label: boxed('Rentals', 'Container', 'Java'), says: 'Follows every ride, from the bike taken to the bike back, and works out what it costs.' },
@@ -40,7 +40,7 @@ interface Call {
 export const CALLS: readonly Call[] = [
   { from: 'riders_app', to: 'gateway', what: 'Asks for a bike', how: 'JSON/HTTPS' },
   { from: 'workshop_page', to: 'gateway', what: 'Gets broken bikes', how: 'JSON/HTTPS' },
-  { from: 'dock', to: 'gateway', what: 'Reports and takes orders', how: 'JSON/HTTPS' },
+  { from: 'dock', to: 'gateway', what: 'Sends each report', how: 'JSON/HTTPS' },
   { from: 'gateway', to: 'rentals', what: 'Passes on each request', how: 'JSON/HTTPS' },
   { from: 'gateway', to: 'dock_events', what: 'Queues each report', how: 'AMQP' },
   { from: 'dock_events', to: 'rentals', what: 'Delivers each report', how: 'AMQP' },

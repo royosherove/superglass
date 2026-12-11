@@ -46,7 +46,7 @@ export function boxOfRim(doc: ArchDocument, arrows: readonly RimArrow[], units =
     const y = layerElevation(doc, arrow.layerId ?? doc.groundLayerId)
     take(arrow.inner.x, y, arrow.inner.z)
     take(arrow.outer.x, y, arrow.outer.z)
-    const wide = widthOf(arrow.words) * units
+    const wide = widthOf(arrow.drawn) * units
     const high = (PLATE.height + onSide[arrow.side] * PLATE_STEP) * units
     onSide[arrow.side] += 1
     const out = arrow.side === 'w' || arrow.side === 'n' ? -1 : 1
@@ -88,7 +88,7 @@ export function unitsAPixel(box: Box3, arrows: readonly RimArrow[], stage?: { wi
       maxZ = Math.max(maxZ, end.z)
     }
     // At the north and the south each plate more on a side may step further out.
-    room[arrow.side] = across ? Math.max(room[arrow.side], widthOf(arrow.words)) : (room[arrow.side] === 0 ? PLATE.height + PLATE.off : room[arrow.side] + PLATE_STEP)
+    room[arrow.side] = across ? Math.max(room[arrow.side], widthOf(arrow.drawn)) : (room[arrow.side] === 0 ? PLATE.height + PLATE.off : room[arrow.side] + PLATE_STEP)
   }
   // As the fit reckons (`frameCorners`): the content grown by its padding fills the stage across, and keeps
   // clear of the bars' strips up and down.
