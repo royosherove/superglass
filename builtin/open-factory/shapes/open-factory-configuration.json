@@ -1,0 +1,10 @@
+{
+  "name": "Factory configuration",
+  "label": "Factory",
+  "hint": "The factory's name, its repositories and what every worker starts with",
+  "group": "Architecture",
+  "kind": "note",
+  "style": { "fill": "#cfe8ff" },
+  "words": "open factory spec repositories definition",
+  "order": 2300
+}

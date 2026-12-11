@@ -1,0 +1,9 @@
+{
+  "name": "Foreman",
+  "hint": "The one worker that takes tasks in by default and hands work to the others",
+  "group": "Architecture",
+  "kind": "cloud",
+  "style": { "fill": "#1fc8b8" },
+  "words": "open factory spec",
+  "order": 2350
+}

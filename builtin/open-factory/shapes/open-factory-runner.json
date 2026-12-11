@@ -1,0 +1,10 @@
+{
+  "name": "Factory runner",
+  "label": "Runner",
+  "hint": "The sandbox a worker runs in: its operating system, image and size",
+  "group": "Architecture",
+  "kind": "box",
+  "style": { "fill": "#9aa6c0" },
+  "words": "open factory spec sandbox",
+  "order": 2390
+}

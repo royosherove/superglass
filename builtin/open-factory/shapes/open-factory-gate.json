@@ -1,0 +1,9 @@
+{
+  "name": "Human gate",
+  "hint": "Where a stage waits for a person's answer before the task moves on",
+  "group": "Architecture",
+  "kind": "hexagon",
+  "style": { "fill": "#ff9a3d" },
+  "words": "open factory spec blueprint approval",
+  "order": 2320
+}

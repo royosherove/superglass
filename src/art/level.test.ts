@@ -44,6 +44,7 @@ const READS_WHOLE: readonly Stands[] = [
   { why: 'a tab on top of a folder', x: 0, y: 5, names: 'github' },
   { why: 'a tab on top of a folder', x: 0, y: 3.5, names: 'repo' },
   { why: 'two small items in line before it', x: 18, y: 0, names: 'work-queue' },
+  { why: 'a lobe over a wider foot', x: 1, y: 7, names: 'open-factory-foreman open-factory-worker' },
 ]
 
 /** Where each picture of the default set has its body, by the picture's name. */

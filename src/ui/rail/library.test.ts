@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { CLASSIC_THEME, packArtwork, registerShapeTheme } from '../../art'
 import ROBOT from '../../art/testing/robot.svg?raw'
-import { CONCEPT_GROUPS, conceptById, CONCEPTS, KINDS } from '../../model/defaults'
+import { CONCEPT_GROUPS, conceptById, CONCEPTS, KINDS, layCopiedConcepts } from '../../model/defaults'
 import type { ConceptSpec } from '../../model/defaults'
 import {
   everydayWords,
@@ -756,8 +756,8 @@ describe('the parts of an AI factory (the core, section 6)', () => {
 
   it('leave them leading while such a word is still being typed, letter by letter', () => {
     const wordsOf = (text: string) => text.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean)
-    // The shapes of the pack of abstract bindings came after these: they are new here too, and their everyday words take no lead either.
-    const added = new Set([...Object.values(NEW).flat(), ...CONCEPTS.filter((c) => c.id.startsWith('abstract-')).map((c) => c.id)])
+    // The shapes of the packs of abstract bindings and of the Open Factory Spec came after these: they are new here too, and their everyday words take no lead either.
+    const added = new Set([...Object.values(NEW).flat(), ...CONCEPTS.filter((c) => c.id.startsWith('abstract-') || c.id.startsWith('open-factory-')).map((c) => c.id)])
     const conceptOf = (id: string) => {
       const concept = CONCEPTS.find((c) => c.id === id)
       if (!concept) throw new Error(`no concept ${id}`)
@@ -797,6 +797,24 @@ describe('the parts of an AI factory (the core, section 6)', () => {
     expect(best('durable')).toBe('durable-workflow')
     expect(best('warm')).toBe('warm-pool')
     expect(best('tenant')).toBe('tenant')
+  })
+
+  it('do not give way where what was typed is the region’s own whole label: "stage" is Factory stage, though the shape "Blueprint stage" holds the word too', () => {
+    expect(found('stage')).toEqual(expect.arrayContaining(['factory-stage', 'open-factory-stage']))
+    expect(best('stage')).toBe('factory-stage')
+    // The shape's own whole name still finds the shape.
+    expect(best('blueprint stage')).toBe('open-factory-stage')
+  })
+
+  it('give way as ever where the region is of a pack that a person copied in: such a zone labelled "Stage" takes no row from Factory stage', () => {
+    const copied = { id: 'x-acme.stage', name: 'Area stage', label: 'Stage', group: CONCEPT_GROUPS[0], kind: 'zone', hint: 'A zone of a copied pack' } as ConceptSpec
+    layCopiedConcepts([copied])
+    try {
+      const result = searchLibrary([...libraryEntries([copied], CONCEPT_GROUPS), ...entries], 'stage')
+      expect(result.entries[result.best]?.id).toBe('factory-stage')
+    } finally {
+      layCopiedConcepts([])
+    }
   })
 
   it('show as their basic shapes in the classic theme, and in a theme that is not there', () => {

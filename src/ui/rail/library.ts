@@ -2,6 +2,7 @@ import { CLASSIC_THEME } from '../../art'
 import { CONCEPT_GROUPS, conceptById, CONCEPTS, conceptLook, KINDS } from '../../model/defaults'
 import type { ConceptSpec } from '../../model/defaults'
 import type { Color, ShapeKind } from '../../model/types'
+import { isCopiedShapeId } from '../../packs/id'
 
 /**
  * The concept library's contents, its search and the way the arrow keys walk it. Pure, so the flyout only
@@ -155,6 +156,9 @@ function closer(a: Fit, b: Fit): boolean {
   return a.score !== b.score ? a.score < b.score : a.place < b.place
 }
 
+/** True where what was typed is the whole label that the entry's shape starts with, for a shape that comes with the app: a copied pack's zone gives way as ever. */
+const isItsLabel = (entry: LibraryEntry, typed: string): boolean => !isCopiedShapeId(entry.id) && conceptById(entry.id)?.label.toLowerCase() === typed
+
 export interface LibrarySearch {
   /** Matching entries, still in catalogue order so rows only ever disappear as the query grows. */
   entries: LibraryEntry[]
@@ -168,7 +172,8 @@ export interface LibrarySearch {
  * Of the entries that fit equally well the first in the list is the closest match, with one exception: when
  * what was typed is in the names of a shape and of a region alike ("agent": Agent runtime, a zone, and Agent
  * loop), the shape is. A shape is what is added far more often, and Enter on a region drops a boundary
- * several shapes wide. A region found by any other word of its own keeps its place.
+ * several shapes wide. A region found by any other word of its own keeps its place, and so does one whose own
+ * whole label is what was typed: "stage" is Factory stage, which a drawing shows as "Stage".
  *
  * In a list by pack a row found only by its pack's name stands behind every row found without it, and rows
  * that fit alike go by their place by category: so the closest match is the row that the list by category
@@ -194,7 +199,7 @@ export function searchLibrary(entries: readonly LibraryEntry[], query: string): 
     if (score === NO_MATCH) continue
     // The name typed out in full beats every other match, wherever it stands in the list.
     if (entry.name.toLowerCase() === typed) score = -1
-    else if (named && entry.kind === 'zone') score += REGION_GIVES_WAY
+    else if (named && entry.kind === 'zone' && !isItsLabel(entry, typed)) score += REGION_GIVES_WAY
     const fit: Fit = { byTitle, score, place: entry.rank ?? matches.length }
     if (closest === null || closer(fit, closest)) {
       closest = fit

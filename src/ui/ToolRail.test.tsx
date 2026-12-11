@@ -72,15 +72,15 @@ describe('the shapes of the rail by pack and by category', () => {
 
   afterEach(() => act(() => useKeeping.setState({ browserCopy: 'kept' })))
 
-  it('shows one icon a pack by pack: 21, Agents first, Kiro and Strands after Harnesses, C4 model and Abstract bindings last; by category the 17 families; the choice of the Library’s two words changes it at once', () => {
+  it('shows one icon a pack by pack: 22, Agents first, Kiro and Strands after Harnesses, C4 model, Open Factory Spec and Abstract bindings last; by category the 17 families; the choice of the Library’s two words changes it at once', () => {
     expect(names()).toEqual(barPacks().map((pack) => pack.group))
-    expect(names()).toHaveLength(21)
-    expect([names()[0], names().slice(6, 9), names().slice(-2)]).toEqual(['Agents', ['Harnesses', 'Kiro', 'Strands'], ['C4 model', 'Abstract bindings']])
+    expect(names()).toHaveLength(22)
+    expect([names()[0], names().slice(6, 9), names().slice(-3)]).toEqual(['Agents', ['Harnesses', 'Kiro', 'Strands'], ['C4 model', 'Open Factory Spec', 'Abstract bindings']])
     group('category')
     expect(names()).toEqual(factoryFamilies().map((family) => family.group))
     expect(names()).toHaveLength(17)
     group('pack')
-    expect(names()).toHaveLength(21)
+    expect(names()).toHaveLength(22)
   })
 
   it('draws no two icons alike before any use, in any icon set', () => {
@@ -88,7 +88,7 @@ describe('the shapes of the rail by pack and by category', () => {
       act(() => useDoc.getState().setShapeTheme(theme.id))
       const drawn = icons().map((icon) => icon.querySelector('.art-icon, .shape-icon')?.outerHTML)
       expect(drawn.every((picture) => picture !== undefined), theme.id).toBe(true)
-      expect(new Set(drawn).size, theme.id).toBe(21)
+      expect(new Set(drawn).size, theme.id).toBe(22)
     }
   })
 
@@ -165,10 +165,10 @@ describe('the shapes of the rail by pack and by category', () => {
 
     it('puts the icon of a ticked pack in its place and rolls it into sight: Flow and Architecture after Access and safety, before C4 model', () => {
       tick(['architecture'], true)
-      expect(names().slice(-4)).toEqual(['Access and safety', 'Architecture', 'C4 model', 'Abstract bindings'])
+      expect(names().slice(-5)).toEqual(['Access and safety', 'Architecture', 'C4 model', 'Open Factory Spec', 'Abstract bindings'])
       expect(broughtIntoSight).toEqual([icons().find((icon) => icon.dataset.family === 'Architecture')])
       tick(['flow'], true)
-      expect(names().slice(-5)).toEqual(['Access and safety', 'Flow', 'Architecture', 'C4 model', 'Abstract bindings'])
+      expect(names().slice(-6)).toEqual(['Access and safety', 'Flow', 'Architecture', 'C4 model', 'Open Factory Spec', 'Abstract bindings'])
       expect(broughtIntoSight.map((icon) => icon.getAttribute('data-family'))).toEqual(['Architecture', 'Flow'])
       // Taking a tick off rolls nothing, and neither does a change of the Library's two words.
       tick(['kiro'], false)

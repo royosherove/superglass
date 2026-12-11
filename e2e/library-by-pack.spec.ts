@@ -18,13 +18,13 @@ const CATEGORIES = [
 ]
 const PACKS = [
   'Abstract bindings', 'Access and safety', 'Agent processes', 'Agents', 'Architecture', 'C4 model', 'Channels', 'CI/CD', 'Context', 'Decisions', 'Environments',
-  'Extensions', 'Flow', 'Harnesses', 'Kiro', 'Models', 'People', 'Strands', 'Tests', 'Tools', 'Triggers', 'Work and code', 'Workflows',
+  'Extensions', 'Flow', 'Harnesses', 'Kiro', 'Models', 'Open Factory Spec', 'People', 'Strands', 'Tests', 'Tools', 'Triggers', 'Work and code', 'Workflows',
 ]
 
 /** The left bar's icons by category: every category but the two general ones. */
 const BAR_CATEGORIES = CATEGORIES.filter((name) => name !== 'Architecture' && name !== 'Flow')
-/** By pack: the same in their places, Kiro and Strands after Harnesses, C4 model and Abstract bindings last. */
-const BAR_PACKS = [...BAR_CATEGORIES.slice(0, 7), 'Kiro', 'Strands', ...BAR_CATEGORIES.slice(7), 'C4 model', 'Abstract bindings']
+/** By pack: the same in their places, Kiro and Strands after Harnesses, C4 model, Open Factory Spec and Abstract bindings last. */
+const BAR_PACKS = [...BAR_CATEGORIES.slice(0, 7), 'Kiro', 'Strands', ...BAR_CATEGORIES.slice(7), 'C4 model', 'Open Factory Spec', 'Abstract bindings']
 /** By category, a shape of Kiro or of Strands in each of the six categories that their shapes say. */
 const IN_CATEGORY = { Harnesses: 'kiro-crew', Decisions: 'strands-decider', Context: 'strands-stash', Extensions: 'strands-labs', Tests: 'strands-evals', Tools: 'strands-box' }
 
@@ -52,14 +52,14 @@ async function reloaded(page: Page): Promise<void> {
 }
 
 for (const { name, query } of INTERFACES) {
-  test(`${name}: the Library lists by pack, with Kiro, Strands, C4 model and Abstract bindings under their own names; "By category" lists as before, and the choice is kept over a reload`, async ({ page }) => {
+  test(`${name}: the Library lists by pack, with Kiro, Strands, C4 model, Open Factory Spec and Abstract bindings under their own names; "By category" lists as before, and the choice is kept over a reload`, async ({ page }) => {
     const errors = await openApp(page, query)
     await expect(words(page), 'the two words are no part of the window while the Library is closed').toHaveCount(0)
     await openLibrary(page)
     await expect(word(page, 'By pack')).toBeChecked()
     expect(await sections(page)).toEqual(PACKS)
     expect(await index(page)).toEqual([...PACKS, 'AWS'])
-    for (const pack of ['Kiro', 'Strands', 'C4 model', 'Abstract bindings']) expect(CATEGORIES, pack).not.toContain(pack)
+    for (const pack of ['Kiro', 'Strands', 'C4 model', 'Open Factory Spec', 'Abstract bindings']) expect(CATEGORIES, pack).not.toContain(pack)
 
     await word(page, 'By category').click()
     await expect(word(page, 'By category')).toBeChecked()
@@ -138,14 +138,14 @@ test.describe('at 1280 by 720, where the index by pack has more names than room'
   }
 })
 
-test.describe('in a window 1200 px high, with room for the icons of the 17 categories and not of the 21 packs', () => {
+test.describe('in a window 1200 px high, with room for the icons of the 17 categories and not of the 22 packs', () => {
   test.use({ viewport: { width: 1280, height: 1200 } })
 
   for (const { name, query } of INTERFACES) {
-    test(`${name}: the left bar shows one icon a pack, 21 with each new pack beside its relatives, and rolls to the last; the Library's two words change the bar with the Library at once, and the bar's arrows go when every icon is in sight`, async ({ page }) => {
+    test(`${name}: the left bar shows one icon a pack, 22 with each new pack beside its relatives, and rolls to the last; the Library's two words change the bar with the Library at once, and the bar's arrows go when every icon is in sight`, async ({ page }) => {
       const errors = await openApp(page, query)
       expect(await icons(page)).toEqual(BAR_PACKS)
-      expect(BAR_PACKS).toHaveLength(21)
+      expect(BAR_PACKS).toHaveLength(22)
       await expect(icon(page, 'Abstract bindings')).not.toBeInViewport()
       await page.locator('[data-rail="more-below"]').click()
       await expect(icon(page, 'Abstract bindings')).toBeInViewport({ ratio: 1 })

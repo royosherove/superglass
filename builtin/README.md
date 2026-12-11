@@ -13,8 +13,8 @@ own shapes, each kept in a drawing as `x-<folder>.<file>`); an icon set is not r
 A pack here brings one of two kinds:
 
 - **Shapes**: every shape of the Library, one small file a shape. A family of the Library is a pack (`agents/`,
-  `ci-cd/`, …), and so are the shapes of one product (`kiro/`, `strands/`), of the C4 model (`c4/`) and of a
-  software factory with no product named (`abstract/`).
+  `ci-cd/`, …), and so are the shapes of one product (`kiro/`, `strands/`), of the C4 model (`c4/`), of the
+  Open Factory Spec (`open-factory/`) and of a software factory with no product named (`abstract/`).
   [The packs](#the-packs) lists them, and [A pack of shapes](#a-pack-of-shapes) says what a file holds.
 - **An icon set** (the other seven folders): [An icon set](#an-icon-set), [What a set does](#what-a-set-does),
   [A picture](#a-picture), [The sets that a script writes](#the-sets-that-a-script-writes) and
@@ -63,6 +63,8 @@ How a shape is added, how two are joined, how one is put inside a zone and what 
   Power.
 - [Models](models/README.md) (`models`, 7 shapes): Where model calls go: hosted inference, a gateway in front of it, an endpoint you host yourself and an
   embedding model.
+- [Open Factory Spec](open-factory/README.md) (`open-factory`, 12 shapes): The parts of a software factory in the words of the Open Factory Spec: stages, gates,
+  workers, automations and runners.
 - [People](people/README.md) (`people`, 9 shapes): The people of a software factory by role: developer, product person, user, reviewer, on-call engineer, domain
   owner.
 - [Strands](strands/README.md) (`strands`, 9 shapes): Strands' products as shapes: the harness and its SDK, a box, a shell, evals, a decider, a stash, Labs and
@@ -197,11 +199,11 @@ at run time (`src/art/tile.ts`). The shape still names its picture in its own th
 the day the theme gets the file, the shape is drawn with it (`src/art/registry.ts`).
 
 A second one: a concept that not every theme has drawn (the table in `src/art/wears.ts`: today Kiro's newer
-interfaces, the products of Strands, the shapes of `abstract/` and the Diagram shape) wears, in a theme with
-artwork that has no file for it, the picture that theme has for the concept it is most like, under its own
-id. A theme that has drawn it shows its own: `tiles/iconSet/` holds a file for each shape of Kiro and of Strands,
-in the family's colour and with the shape's own sign, and a tile for each shape of `abstract/`. When the seven
-sets hold its files, its row leaves the table.
+interfaces, the products of Strands, the shapes of `abstract/` and of `open-factory/`, and the Diagram shape)
+wears, in a theme with artwork that has no file for it, the picture that theme has for the concept it is most
+like, under its own id. A theme that has drawn it shows its own: `tiles/iconSet/` holds a file for each shape of
+Kiro and of Strands, in the family's colour and with the shape's own sign, and a tile for each shape of
+`abstract/` and of `open-factory/`. When the seven sets hold its files, its row leaves the table.
 
 A shape whose file says `plain` (the shapes of `c4/`) keeps its basic shape in every set: no set draws a picture
 of it, and it wears none.
@@ -243,7 +245,7 @@ by hand.
 1. Make `builtin/<id>/` (lower-case letters, digits and hyphens) with a small file, `superglass-pack.json`, like the
    one above, and give `order` the place the set takes in the list.
 2. Draw `builtin/<id>/iconSet/<concept id>.svg`. The sets here each hold the same 193 files: `slate/iconSet/`
-   shows which (`tiles/iconSet/` holds twenty-seven more, of shapes that wear another's picture in the other sets).
+   shows which (`tiles/iconSet/` holds thirty-nine more, of shapes that wear another's picture in the other sets).
 3. `node scripts/art-check.mjs builtin/<id>/iconSet` holds the files to the artwork format, and
    `node scripts/art-sheet.mjs builtin/<id>/iconSet --out tmp/<id>.png` draws them all on one sheet, as the app
    draws them.

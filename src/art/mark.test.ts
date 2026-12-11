@@ -20,9 +20,9 @@ const tile = (artwork: Artwork) => markOf({ kind: 'art', art: 'tiles/a-picture-o
 const named = (name: string) => filesOf('tiles').find((file) => file.name === name)?.artwork as Artwork
 
 describe('which pictures have a mark', () => {
-  it('"Icon tiles": 218 of the 220 files, each in one colour; Person and Traces draw none', () => {
+  it('"Icon tiles": 230 of the 232 files, each in one colour; Person and Traces draw none', () => {
     const files = filesOf('tiles')
-    expect(files).toHaveLength(220)
+    expect(files).toHaveLength(232)
     const without = files.filter((file) => tile(file.artwork) === null).map((file) => file.name)
     expect(without).toEqual(['person', 'traces'])
   })
@@ -34,8 +34,8 @@ describe('which pictures have a mark', () => {
       return mark && apart.length > 0 ? [`${file.name}: ${apart.length}`] : []
     })
     // A tile that the tile maker wrote says its mark, the glyph: its inner line stays the tile's, as in a tile made at run time (below).
-    const made = CONCEPTS.filter((concept) => concept.id.startsWith('abstract-')).map((concept) => `${concept.id}: 1`).sort()
-    expect(linesApart).toEqual([...made, 'ephemeral-agent: 2', 'preview-environment: 2', 'service-twin: 1'])
+    const made = CONCEPTS.filter((concept) => concept.id.startsWith('abstract-') || concept.id.startsWith('open-factory-')).map((concept) => `${concept.id}: 1`)
+    expect(linesApart).toEqual([...made, 'ephemeral-agent: 2', 'preview-environment: 2', 'service-twin: 1'].sort())
   })
 
   it('the Ephemeral agent, first on the rail of AI factory: its hourglass is the mark, on the dark plate', () => {

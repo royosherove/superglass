@@ -1,0 +1,10 @@
+{
+  "name": "Factory worker",
+  "label": "Worker",
+  "hint": "An agent of a factory with its own prompt, model and skills",
+  "group": "Architecture",
+  "kind": "cloud",
+  "style": { "fill": "#a8ecc0" },
+  "words": "open factory spec agent",
+  "order": 2360
+}

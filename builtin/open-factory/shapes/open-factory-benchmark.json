@@ -1,0 +1,10 @@
+{
+  "name": "Factory benchmark",
+  "label": "Benchmark",
+  "hint": "A suite of tasks that are run again to compare models and setups",
+  "group": "Architecture",
+  "kind": "box",
+  "style": { "fill": "#c7b3ff" },
+  "words": "open factory spec suite",
+  "order": 2410
+}

@@ -40,6 +40,9 @@ through the examples, a Library grouped by pack, and four fixes for a computer t
 - Fourteen shapes for a software factory, in the pack "Abstract bindings": seven stations, five gates, a card
   "Factory definition" and a "Slot". Press `/` and type `abstract`. A slot has a new part, "What it needs":
   add a need by its name, say how many products may fill the slot and, at a gate, who decides.
+- Twelve shapes that draw a software factory in the words of the Open Factory Spec, in the pack "Open Factory
+  Spec": among them "Blueprint stage", "Human gate", "Foreman", "Factory worker" and "Scorer". Find them in
+  the Library under the pack's name, on the left bar, or after `/` by name.
 - "Browse examples" has a search. Just type: it looks through every example's name, description, kind and
   the names of its shapes. Enter opens the first match; Esc clears the search.
 - Four new examples: "A release, rolled out in steps" under "Operations", "Threats to a rider's app, and the

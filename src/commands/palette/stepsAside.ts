@@ -934,6 +934,27 @@ export interface StandsBehind {
   why: string
 }
 
+/**
+ * The twelve shapes of the pack "Open Factory Spec" (builtin/open-factory), each with the word that is its own: the last word of its name, where
+ * that word typed whole must lead with the shape before a row that led for the name's first letters. The other six have none: their whole names
+ * find nothing else. IN THE PACK'S OWN ORDER: after “/” the first of them whose name was begun takes the row (`firstOfItsTable` of ./order.ts), so
+ * “blueprint” lays a Blueprint stage.
+ */
+const OPEN_FACTORY_SHAPES: ReadonlyArray<readonly [shape: string, ownWords: readonly string[]]> = [
+  ['configuration', []],
+  ['stage', ['stage']],
+  ['gate', []],
+  ['start', ['start']],
+  ['end', []],
+  ['foreman', []],
+  ['worker', ['worker']],
+  ['automation', []],
+  ['webhook', []],
+  ['runner', ['runner']],
+  ['scorer', ['scorer']],
+  ['benchmark', ['benchmark']],
+]
+
 export const STANDS_BEHIND: readonly StandsBehind[] = [
   {
     commands: ['look.font.mono', 'look.font.usual'],
@@ -1047,4 +1068,11 @@ export const STANDS_BEHIND: readonly StandsBehind[] = [
     words: ['c4'],
     why: 'The names of the two nodes of the C4 model hold "deployment", "infrastructure" and "node", and each of those words led with other rows before the shapes came: "node" with the commands that add a connected shape and, where those are greyed, with the Rounded box; "deployment" with Smoke tests; "infrastructure" with a service of AWS. The two stand behind for every typing but "c4": each of those words leads with what it led with, and the two nodes follow. "deployment node" and "infrastructure node" find nothing else: there the shape leads.',
   },
+  ...OPEN_FACTORY_SHAPES.map(
+    ([shape, words]): StandsBehind => ({
+      commands: [`insert.concept.open-factory-${shape}`],
+      words,
+      why: 'The names of the shapes of the pack "Open Factory Spec" begin with letters and hold words that led with other rows before the pack came: "blueprint" with the canvas colour of that name, "factory" with the switch to the AI factory interface, "gate" with the Approval gate, "score" with Evals, "configuration" and "fore" each with a service of AWS. Each shape stands behind while its name is being typed, so such a typing lists what it listed, row for row, and the shape follows. A whole name finds its shape first: nothing else is found for it, or its last word is the shape\'s own ("stage", "start", "worker", "runner", "scorer", "benchmark") and the shape then stands where its name puts it.',
+    }),
+  ),
 ]

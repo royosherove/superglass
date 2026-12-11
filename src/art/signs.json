@@ -237,5 +237,17 @@
   "abstract-gate-merge": { "glyph": "git-merge", "why": "a branch joins the main line" },
   "abstract-gate-deploy": { "glyph": "package-check", "why": "a release cleared to ship" },
   "abstract-gate-binding-change": { "glyph": "replace", "why": "one part swapped for another" },
-  "abstract-gate-production-action": { "glyph": "wrench", "why": "a repair on a running system" }
+  "abstract-gate-production-action": { "glyph": "wrench", "why": "a repair on a running system" },
+  "open-factory-configuration": { "glyph": "factory", "why": "the factory as a whole" },
+  "open-factory-stage": { "glyph": "milestone", "why": "one step on the way through a blueprint" },
+  "open-factory-gate": { "glyph": "hand", "why": "a person's answer is needed to go on" },
+  "open-factory-start": { "glyph": "circle-play", "why": "where a task begins" },
+  "open-factory-end": { "glyph": "flag-triangle-right", "why": "where a task finishes" },
+  "open-factory-foreman": { "glyph": "megaphone", "why": "the one who hands out the work" },
+  "open-factory-worker": { "glyph": "pickaxe", "why": "the one who does the work" },
+  "open-factory-automation": { "glyph": "zap", "why": "an event that starts work" },
+  "open-factory-webhook": { "glyph": "plug-zap", "why": "an outside system plugged in to send events" },
+  "open-factory-runner": { "glyph": "container", "why": "the sandbox that work runs in" },
+  "open-factory-scorer": { "glyph": "award", "why": "a grade given to finished work" },
+  "open-factory-benchmark": { "glyph": "chart-bar", "why": "results compared side by side" }
 }
