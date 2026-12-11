@@ -85,6 +85,8 @@ export interface Station extends NodeFactory {
   outer?: { flows: readonly LinkId[]; calls: readonly LinkId[]; uses: readonly LinkId[] }
   /** The zone it stands in, if any. */
   zone: StationId | null
+  /** Set for a shape that is ready the moment a visit takes a unit of it (the model's `readyWhenUsed`); any other used shape takes its `takes` to get a unit ready. */
+  readyWhenUsed?: true
 }
 
 export interface Link extends EdgeFactory {

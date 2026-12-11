@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- A blueprint drawn with the pack "Open Factory Spec" runs as a factory: a stage is a step that an agent does,
+  the foreman and workers are agents, a human gate is a person's step, and automations and webhook sources
+  start work. A line from a stage to its worker says who does the stage: the worker is busy while the stage
+  works, and the stage's own time and price count. Beside a new foreman, worker or stage the app offers what
+  goes with it: a runner and an automation, or a worker and a human gate.
 - The name of a file that you save or export no longer holds invisible characters: a zero-width space, a blank
   filler, a variation selector, a character that turns the direction of a line (that one became a space
   before). A drawing whose name shows nothing, such as blank fillers alone or a lone accent, is saved and

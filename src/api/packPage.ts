@@ -113,8 +113,15 @@ function drawnAlike(shapes: readonly ShapeFacts[]): string[] {
   return [`These ${shapes.length} look the same in every ${ICON_SET}: ${plain} are plain outlines with their names, and no set has a picture of ${zones === 1 ? 'the zone' : `the ${zones} zones`}.`]
 }
 
-/** What usually stands beside an agent of the pack, each with the id it is added as: nothing for a pack with no shape that runs as an agent. */
-const besideAnAgent = (pack: PackFacts): string[] => (pack.goesWith.length > 0 ? [`An agent here usually goes with: ${pack.goesWith.map(withItsId).join(', ')}.`] : [])
+/**
+ * What usually stands beside a shape of the pack, each with the id it is added as: a sentence for each kind of
+ * shape that something goes with, all on one line. Nothing for a pack where the app offers nothing beside a shape.
+ */
+function besideAShape(pack: PackFacts): string[] {
+  const hosts = [...new Set(pack.goesWith.map((fact) => fact.host))]
+  const sentences = hosts.map((host) => `${host} here usually goes with: ${pack.goesWith.filter((fact) => fact.host === host).map(withItsId).join(', ')}.`)
+  return sentences.length > 0 ? [sentences.join(' ')] : []
+}
 
 /** The item of a pack's page that names the command which prints the page. */
 const printsThisPage = (folder: string): string => `From a terminal: \`${NAME.command} catalogue --pack ${folder}\` prints this page.`
@@ -129,7 +136,7 @@ function bullets(pack: PackFacts): string[] {
     `What can be set on one: \`${NAME.command} add-shape --help\` (label, layer, place, zone, size, colour).`,
     `To join two shapes or put one inside a zone: [Drawing](${DOCS}cli.md#drawing) for the command line, [connect](${DOCS}api.md#connect) and [addShape](${DOCS}api.md#addshape) for an operation.`,
     ...(pack.shapes.some((shape) => IN_A_RUN.some((factOf) => factOf(shape) !== undefined)) ? [`To run a diagram, which sends simulated work through its shapes: \`${NAME.command} run <diagram>\` ([Factories and scenarios](${DOCS}cli.md#factories-and-scenarios)).`] : []),
-    ...besideAnAgent(pack),
+    ...besideAShape(pack),
     ...(pack.alike.length > 0 ? [`Packs with shapes of the same ${pack.groups.length === 1 ? 'category' : 'categories'}: ${pack.alike.map((other) => linkTo(other, '../')).join(', ')}.`] : []),
     ...drawnAlike(pack.shapes),
     `All packs: ${THE_PACKS}.`,
@@ -154,14 +161,20 @@ const outlineOf: FactOf = (shape) => {
 
 const categoryOf: FactOf = (shape) => ({ own: `Category: ${shape.group}.`, ofEvery: `is in the category ${shape.group}` })
 
-/** What a new shape does when a diagram runs, in the order a shape's line says them: that it starts work, how work ends at it. */
+/** What a new shape does when a diagram runs, in the order a shape's line says them: that it starts work, how work ends at it. A page that says one of them says how a diagram is run. */
 const IN_A_RUN: readonly FactOf[] = [
   (shape) => (shape.starts ? whenRun('starts work') : undefined),
   (shape) => (shape.outcomes.length > 0 ? whenRun(`ends as ${inWords(shape.outcomes, 'or')}`) : undefined),
 ]
 
+/** That a new shape takes no part when a diagram runs: said of a shape that is no zone, since nobody expects a zone to work. */
+const takesNoPart: FactOf = (shape) => (shape.takesNoPart && !shape.zone ? whenRun('takes no part') : undefined)
+
+/** Everything a shape's line says of a run, in its order. */
+const OF_A_RUN: readonly FactOf[] = [...IN_A_RUN, takesNoPart]
+
 /** What the shapes of a pack may share, in the order a shape's line says them: the outline, the category in a pack of several, what it does in a run. */
-const shared = (severalCategories: boolean): FactOf[] => [outlineOf, ...(severalCategories ? [categoryOf] : []), ...IN_A_RUN]
+const shared = (severalCategories: boolean): FactOf[] => [outlineOf, ...(severalCategories ? [categoryOf] : []), ...OF_A_RUN]
 
 /** A sentence over the shapes with what it says in place of each shape that shares it. */
 interface SaidOnce {
@@ -196,7 +209,7 @@ function shapeLines(shape: ShapeFacts, severalCategories: boolean, once: readonl
     ...own(outlineOf),
     ...(severalCategories ? own(categoryOf) : []),
     ...(shape.label === undefined ? [] : [`Label: ${shape.label}.`]),
-    ...IN_A_RUN.flatMap(own),
+    ...OF_A_RUN.flatMap(own),
     ...(shape.words.length > 0 ? [`Also found in the app by: ${shape.words.join(' ')}.`] : []),
   ]
   return [...wrapped(`**${shape.name}** (\`${shape.id}\`): ${asSentence(shape.hint)}`, '- ', '  '), ...wrapped(more.join(' '), '  - ', '    ')]
@@ -331,7 +344,7 @@ export interface ToolsSay {
  */
 export function packForTools(pack: PackFacts, add: string): string {
   const alike = drawnAlike(pack.shapes).map((line) => line.replace(ICON_SET, 'icon set'))
-  return plain(asPage([...aboutPack(pack), besideAnAgent(pack), alike, [add], ...shapesOf(pack)]), pack.id).join('\n\n')
+  return plain(asPage([...aboutPack(pack), besideAShape(pack), alike, [add], ...shapesOf(pack)]), pack.id).join('\n\n')
 }
 
 /**

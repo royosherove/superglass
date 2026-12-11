@@ -6,5 +6,6 @@
   "kind": "box",
   "style": { "fill": "#c7b3ff" },
   "words": "open factory spec suite",
+  "run": { "role": "none" },
   "order": 2410
 }

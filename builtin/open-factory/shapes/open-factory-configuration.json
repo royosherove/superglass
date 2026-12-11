@@ -6,5 +6,6 @@
   "kind": "note",
   "style": { "fill": "#cfe8ff" },
   "words": "open factory spec repositories definition",
+  "run": { "role": "none" },
   "order": 2300
 }

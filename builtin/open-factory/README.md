@@ -5,8 +5,8 @@ The parts of a software factory in the words of the Open Factory Spec: stages, g
 **When to use it.** When a software factory is written down as Open Factory Spec files, by your team or by others. For a skill, see Extensions; for a
 repository, Work and code.
 
-**How the shapes go together.** Automations start work. A blueprint runs from Start through stages to End, and a stage may wait at a human gate. Each stage
-names its worker; workers run on runners. Scorers grade finished work; benchmarks replay tasks to compare models.
+**How the shapes go together.** Automations start work. A blueprint runs from Start through stages to End. Draw a line from a stage to its worker and to a human
+gate it waits at, and from a worker to its runner. Scorers grade finished work; benchmarks replay tasks.
 
 - Pack `open-factory`: 12 shapes, all in the category Architecture (`superglass catalogue --group Architecture`).
 - In the app: the Library, under Open Factory Spec.
@@ -16,6 +16,10 @@ names its worker; workers run on runners. Scorers grade finished work; benchmark
 - What can be set on one: `superglass add-shape --help` (label, layer, place, zone, size, colour).
 - To join two shapes or put one inside a zone: [Drawing](../../docs/cli.md#drawing) for the command line, [connect](../../docs/api.md#connect) and
   [addShape](../../docs/api.md#addshape) for an operation.
+- To run a diagram, which sends simulated work through its shapes: `superglass run <diagram>`
+  ([Factories and scenarios](../../docs/cli.md#factories-and-scenarios)).
+- A Foreman or a Factory worker here usually goes with: Runner (`open-factory-runner`), Automation (`open-factory-automation`). A Blueprint stage here usually
+  goes with: Worker (`open-factory-worker`), Human gate (`open-factory-gate`).
 - Packs with shapes of the same category: [Abstract bindings](../abstract/README.md), [Architecture](../architecture/README.md), [C4 model](../c4/README.md),
   [Cloud](../cloud/README.md).
 - All packs: [The packs](../README.md#the-packs).
@@ -23,7 +27,7 @@ names its worker; workers run on runners. Scorers grade finished work; benchmark
 ## Shapes
 
 - **Factory configuration** (`open-factory-configuration`): The factory's name, its repositories and what every worker starts with.
-  - Outline: sticky note. Label: Factory. Also found in the app by: repositories definition.
+  - Outline: sticky note. Label: Factory. Takes no part when a diagram runs. Also found in the app by: repositories definition.
 - **Blueprint stage** (`open-factory-stage`): One step of a blueprint: the work a worker does before the task moves on.
   - Outline: rounded box. Label: Stage. Also found in the app by: step.
 - **Human gate** (`open-factory-gate`): Where a stage waits for a person's answer before the task moves on.
@@ -37,14 +41,14 @@ names its worker; workers run on runners. Scorers grade finished work; benchmark
 - **Factory worker** (`open-factory-worker`): An agent of a factory with its own prompt, model and skills.
   - Outline: cloud. Label: Worker. Also found in the app by: agent.
 - **Factory automation** (`open-factory-automation`): Sends work to the foreman, a worker or a stage when its trigger fires.
-  - Outline: ellipse. Label: Automation. Also found in the app by: trigger event cron.
+  - Outline: ellipse. Label: Automation. Starts work when a diagram runs. Also found in the app by: trigger event cron.
 - **Webhook source** (`open-factory-webhook`): An outside system that sends events to automations, checked against a secret.
-  - Outline: pipe. Label: Webhook.
+  - Outline: pipe. Label: Webhook. Starts work when a diagram runs.
 - **Factory runner** (`open-factory-runner`): The sandbox a worker runs in: its operating system, image and size.
   - Outline: box. Label: Runner. Also found in the app by: sandbox.
 - **Scorer** (`open-factory-scorer`): A judge that grades finished work against a rubric.
-  - Outline: rounded box. Also found in the app by: rubric.
+  - Outline: rounded box. Takes no part when a diagram runs. Also found in the app by: rubric.
 - **Factory benchmark** (`open-factory-benchmark`): A suite of tasks that are run again to compare models and setups.
-  - Outline: box. Label: Benchmark. Also found in the app by: suite.
+  - Outline: box. Label: Benchmark. Takes no part when a diagram runs. Also found in the app by: suite.
 
 <!-- Made from this pack's files (superglass-pack.json, shapes/): change those, then `npx vitest run src/api/packPages.test.ts -u` writes this page. -->

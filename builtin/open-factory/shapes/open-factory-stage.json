@@ -6,5 +6,6 @@
   "kind": "roundedBox",
   "style": { "fill": "#8fc7ff" },
   "words": "open factory spec step",
+  "run": { "by": "agent", "workers": 1, "takes": 120, "varies": 0.6, "tokens": 20000, "cost": 0.3, "flaws": 0.1 },
   "order": 2310
 }

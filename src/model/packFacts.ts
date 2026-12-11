@@ -32,6 +32,8 @@ export interface ShapeFacts {
   label?: string
   /** True where a new shape of it starts work in a run. */
   starts: boolean
+  /** True where a new shape of it takes no part in a run. */
+  takesNoPart: boolean
   /** How work ends at a new shape of it, where it ends in two ways or more. */
   outcomes: string[]
   /** The everyday words it is also found by, without the words of its pack's name, of its own name and of its label. */
@@ -40,8 +42,10 @@ export interface ShapeFacts {
   plain: boolean
 }
 
-/** Something that usually goes with an agent. */
+/** Something that usually goes with a kind of shape. */
 export interface GoesWithFact {
+  /** What a page calls the kind of shape it goes with, where its sentence begins: "An agent". */
+  host: string
   /** The word the app offers it by. */
   says: string
   /** The id of the shape it is added as; for one of several, of the shape that stands for them all. */
@@ -65,7 +69,7 @@ export interface PackFacts {
   shapes: ShapeFacts[]
   /** The categories its shapes are of, in the Library's order. */
   groups: ConceptGroup[]
-  /** What usually goes with an agent of it, in the order the app offers them; empty where none of its shapes runs as an agent. */
+  /** What usually goes with a shape of it, in the order the app offers them: with an agent, and in the pack Open Factory Spec with a worker and with a stage; empty where the app offers nothing beside any of its shapes. */
   goesWith: GoesWithFact[]
   /** The other packs that have shapes of its categories, in the order of their folders' names. */
   alike: { id: string; name: string }[]
@@ -112,6 +116,7 @@ function shapeFacts(shape: ConceptSpec, packWords: readonly string[], doc: ArchD
     group: shape.group,
     ...(shape.label !== shape.name && { label: shape.label }),
     starts: run.role === 'source',
+    takesNoPart: run.role === 'none',
     outcomes: outcomes.length > 1 ? outcomes : [],
     words: (shape.words ?? '').split(' ').filter((word) => word !== '' && !said.includes(word.toLowerCase())),
     plain: shape.plain === true,
@@ -119,7 +124,8 @@ function shapeFacts(shape: ConceptSpec, packWords: readonly string[], doc: ArchD
 }
 
 function goesWithFact(row: Row): GoesWithFact {
-  return 'opens' in row ? { says: row.says, concept: row.picture, oneOfSeveral: true } : { says: row.says, concept: row.concept, oneOfSeveral: false }
+  const host = row.host.called
+  return 'opens' in row ? { host, says: row.says, concept: row.picture, oneOfSeveral: true } : { host, says: row.says, concept: row.concept, oneOfSeveral: false }
 }
 
 function factsOf(pack: Shipped, packs: readonly Shipped[], doc: ArchDocument): PackFacts {

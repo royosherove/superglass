@@ -5,5 +5,6 @@
   "kind": "roundedBox",
   "style": { "fill": "#d9c7ff" },
   "words": "open factory spec rubric",
+  "run": { "role": "none" },
   "order": 2400
 }

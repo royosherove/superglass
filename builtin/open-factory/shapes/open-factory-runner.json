@@ -6,5 +6,6 @@
   "kind": "box",
   "style": { "fill": "#9aa6c0" },
   "words": "open factory spec sandbox",
+  "run": { "as": "Environments", "workers": 10, "takes": 10, "costPerHour": 0.5 },
   "order": 2390
 }

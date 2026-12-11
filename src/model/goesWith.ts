@@ -24,9 +24,14 @@ export interface RunsAs {
   apart: readonly string[]
 }
 
+/** The shapes a row is offered to, and what a page calls one of them where its sentence begins: "An agent". */
+export interface Host extends RunsAs {
+  called: string
+}
+
 interface RowBase {
   /** What the shape in hand must run as for the row to be its own; a zone is never a host. */
-  host: RunsAs
+  host: Host
   /** The row's own name in the table. */
   id: string
   /** The offer's word. */
@@ -81,15 +86,32 @@ export const COMMON_TRIGGERS: readonly string[] = [
 const NOTHING_MORE: RunsAs = { families: [], concepts: [], apart: [] }
 
 /**
+ * The Foreman and the Factory worker of the pack Open Factory Spec. They run as agents and are offered the
+ * pack's own: there a worker's model and its tools are settings of the worker, its sandbox is the runner it
+ * runs on, and what starts it is an automation.
+ */
+const FACTORY_WORKERS: readonly string[] = ['open-factory-foreman', 'open-factory-worker']
+const FACTORY_WORKER: Host = { ...NOTHING_MORE, called: 'A Foreman or a Factory worker', concepts: FACTORY_WORKERS }
+
+/** The stage of a blueprint of that pack. */
+const BLUEPRINT_STAGE: Host = { ...NOTHING_MORE, called: 'A Blueprint stage', concepts: ['open-factory-stage'] }
+
+/**
  * "AI agent", every harness, AWS's agents through what each runs as, and a workflow's agent step. "Custom agent"
  * apart: it is drawn with the Extensions, and the model's rules read a connector INTO an extension as a call, so
- * a trigger in front of it would start nothing.
+ * a trigger in front of it would start nothing. The two workers of the pack Open Factory Spec apart: they have
+ * rows of their own.
  */
-const AGENT: RunsAs = { families: ['Agents', 'Harnesses'], concepts: ['agent-step'], apart: ['custom-agent'] }
+const AGENT: Host = { called: 'An agent', families: ['Agents', 'Harnesses'], concepts: ['agent-step'], apart: ['custom-agent', ...FACTORY_WORKERS] }
+
+/** A row that makes one item. */
+function item(host: Host, id: string, says: string, concept: string, way: Way, reads: RowBase['reads'], first: boolean, countsToo: Partial<RunsAs> = {}): ItemRow {
+  return { host, id, says, concept, way, reads, first, countsToo: { ...NOTHING_MORE, ...countsToo } }
+}
 
 /** A row of an agent that makes one item. In the examples 27 shapes run as agents: the counts are of those. */
 function forAgent(id: string, says: string, concept: string, way: Way, reads: RowBase['reads'], first: boolean, countsToo: Partial<RunsAs> = {}): ItemRow {
-  return { host: AGENT, id, says, concept, way, reads, first, countsToo: { ...NOTHING_MORE, ...countsToo } }
+  return item(AGENT, id, says, concept, way, reads, first, countsToo)
 }
 
 /** Every row, in the order the offers and the menu show them. */
@@ -108,6 +130,12 @@ export const GOES_WITH: readonly Row[] = [
   forAgent('traces', 'Traces', 'traces', 'out', 'call', false),
   // 8 of 27 agents ask a person or a channel.
   forAgent('person', 'Person to ask', 'inbox', 'out', 'call', false),
+  // The pack Open Factory Spec: the runner a worker runs on and the automation that starts it; who does a stage and who approves it.
+  item(FACTORY_WORKER, 'runner', 'Runner', 'open-factory-runner', 'out', 'uses', true),
+  item(FACTORY_WORKER, 'automation', 'Automation', 'open-factory-automation', 'in', 'flow', true),
+  item(FACTORY_WORKER, 'worker-skill', 'Skill', 'skill', 'out', 'call', false),
+  item(BLUEPRINT_STAGE, 'stage-worker', 'Worker', 'open-factory-worker', 'out', 'uses', true, { concepts: ['open-factory-foreman'] }),
+  item(BLUEPRINT_STAGE, 'gate', 'Human gate', 'open-factory-gate', 'out', 'call', true),
 ]
 
 /** The concept a shape runs like; undefined for a shape that was made from none. */

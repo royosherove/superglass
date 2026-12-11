@@ -393,7 +393,10 @@ const EDGE_CHOICES: Partial<Record<keyof EdgeFactory, readonly string[]>> = { ro
 /* The rules of a connector are numbered as docs/design/ai-factory-spec.md 3.2 has them (see `defaultLinkRole`). */
 
 /** Rule 2: what is used, a unit at a time. */
-const LENT: readonly string[] = ['computer', 'local-computer']
+const LENT: readonly string[] = ['computer', 'local-computer', 'open-factory-runner']
+/** Rule 2, in a blueprint of the Open Factory Spec: a connector from a stage to one of these says who does the stage. The stage holds its worker while it works, and no work is handed over. */
+const STAGE = 'open-factory-stage'
+const DOES_A_STAGE: readonly string[] = ['open-factory-foreman', 'open-factory-worker']
 /** Rule 5: what an agent does by asking: it asks a person, posts a message, calls a tool. */
 const AGENT_ASKS: readonly string[] = ['ask-person', 'post-message', 'tool-call']
 /** Rule 5: a person or a channel, which an agent asks or posts to. */
@@ -413,6 +416,9 @@ interface Standing {
   facts: readonly FactSpec[]
   /** How a connector that ends here reads (rules 2, 5 and 6). */
   lent: boolean
+  /** A blueprint's stage, and a shape that does one: a connector from the first to the second is a use (rule 2). */
+  stage: boolean
+  doesAStage: boolean
   inbox: boolean
   agentAsks: boolean
   asked: boolean
@@ -467,6 +473,8 @@ function standing(concept: string, listed: string | undefined, runsAs: string | 
     call,
     facts: factsOf !== undefined && Object.hasOwn(FAMILY_FACTS, factsOf) ? FAMILY_FACTS[factsOf as ConceptGroup] : EVERY_FAMILY,
     lent: LENT.includes(like),
+    stage: like === STAGE,
+    doesAStage: DOES_A_STAGE.includes(like),
     inbox: like === 'inbox',
     agentAsks: AGENT_ASKS.includes(like),
     asked: oneOf(ASKED),
@@ -713,6 +721,14 @@ function readingOf(content: DiagramContent, anew = false): Reading {
   return reading
 }
 
+/**
+ * True for a shape that does a blueprint's stage (`DOES_A_STAGE`): where a stage uses it, it is ready the moment
+ * the stage takes it. Its `takes` is the time of work that is handed to it, not a time to get ready.
+ */
+export function readyWhenUsed(node: NodeItem): boolean {
+  return standingOf(node).doesAStage
+}
+
 function isOf<Item extends { id: ID }>(items: Record<ID, Item>, item: Item): boolean {
   return Object.hasOwn(items, item.id) && items[item.id] === item
 }
@@ -741,7 +757,8 @@ function baseAt(view: Reading, node: NodeItem): NodeFactory {
  *
  * Rule 2: a computer is read before "data flow off": a use made in AI factory has its data flow turned off for
  * Basic's sake (`connectDefaults`) and stays a use. A connector to a computer where either end takes no part in a
- * run stays a relation, by rule 4.
+ * run stays a relation, by rule 4. A connector from a blueprint's stage to its foreman or worker is a use too:
+ * whatever else leads into a worker (an automation, another worker) hands work to it.
  *
  * Rule 5: "it ends at an inbox" is a call whatever the inbox hands on (it passes the call on to whoever serves
  * it). What an agent does by asking (it asks a person, posts a message, calls a tool) and "it starts at a shape
@@ -761,7 +778,7 @@ function byItsEnds(view: Reading, edge: EdgeItem): LinkRole | null {
   const starts = baseAt(view, from)
   const takePart = starts.role !== 'none' && baseAt(view, to).role !== 'none'
   const end = standingOf(to)
-  if (takePart && end.lent) return 'uses'
+  if (takePart && (end.lent || (end.doesAStage && standingOf(from).stage))) return 'uses'
   if (edge.flow?.enabled === false || !takePart) return 'link'
   if (end.inbox) return 'call'
   return (starts.by === 'agent' && (end.agentAsks || end.asked)) || end.called ? null : 'flow'

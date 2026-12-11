@@ -6,5 +6,6 @@
   "kind": "ellipse",
   "style": { "fill": "#ffd23f" },
   "words": "open factory spec trigger event cron",
+  "run": { "as": "Triggers", "makes": "task" },
   "order": 2370
 }

@@ -1521,7 +1521,7 @@ function build(graph: FactoryGraph, asked: Scenario, opts: SimulateOptions): Eng
         const pool = st.get(lender) as St
         const machine = openLazy(live, 'hold', id, { reason: 'machine', lap })
         yield { w: 1, ids: [lender], ask: { patience: 0, front: false, fromWait: false } }
-        const boot = sample(pool, live, lap, `${live.name}@${lap}>${link.id}`)
+        const boot = pool.station.readyWhenUsed ? 0 : sample(pool, live, lap, `${live.name}@${lap}>${link.id}`)
         if (boot > 0) yield { w: 0, s: boot }
         closeLazy(machine)
         const span = addSpan(live, 'work', lender, now, { via: link.id })

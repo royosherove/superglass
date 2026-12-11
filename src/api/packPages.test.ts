@@ -100,8 +100,8 @@ describe('the pages of the packs of shapes', () => {
     expect(carried.filter((text) => /[<>[\]`*_|#\\]/.test(text))).toEqual([])
   })
 
-  it('says "An agent here" of what goes with a shape: every row that stands beside a new shape is a row of what runs as an agent', () => {
-    expect(GOES_WITH.filter((row) => row.first && !row.host.families.includes('Agents')).map((row) => row.id)).toEqual([])
+  it('says of each row beside a new shape what kind of shape it goes with: an agent, or the workers or the stage of the pack Open Factory Spec', () => {
+    expect([...new Set(GOES_WITH.filter((row) => row.first).map((row) => row.host.called))]).toEqual(['An agent', 'A Foreman or a Factory worker', 'A Blueprint stage'])
   })
 })
 
@@ -141,15 +141,24 @@ describe('what a page says of a pack, from the files that ship', () => {
 
   it('says what goes with an agent in a pack that has a shape that runs as one, and in no other', () => {
     const five = [
-      { says: 'Memory', concept: 'long-term-memory', oneOfSeveral: false },
-      { says: 'Sandbox', concept: 'sandbox', oneOfSeveral: false },
-      { says: 'Trigger', concept: 'trigger', oneOfSeveral: true },
-      { says: 'Model', concept: 'model', oneOfSeveral: false },
-      { says: 'Tools', concept: 'mcp-server', oneOfSeveral: false },
+      { host: 'An agent', says: 'Memory', concept: 'long-term-memory', oneOfSeveral: false },
+      { host: 'An agent', says: 'Sandbox', concept: 'sandbox', oneOfSeveral: false },
+      { host: 'An agent', says: 'Trigger', concept: 'trigger', oneOfSeveral: true },
+      { host: 'An agent', says: 'Model', concept: 'model', oneOfSeveral: false },
+      { host: 'An agent', says: 'Tools', concept: 'mcp-server', oneOfSeveral: false },
     ]
     expect(pack('flow').goesWith).toEqual(five)
     expect(pack('harnesses').goesWith).toEqual(five)
     expect(pack('c4').goesWith).toEqual([])
+  })
+
+  it('says what goes with a worker and with a stage of the pack Open Factory Spec, and nothing that goes with another agent', () => {
+    expect(pack('open-factory').goesWith).toEqual([
+      { host: 'A Foreman or a Factory worker', says: 'Runner', concept: 'open-factory-runner', oneOfSeveral: false },
+      { host: 'A Foreman or a Factory worker', says: 'Automation', concept: 'open-factory-automation', oneOfSeveral: false },
+      { host: 'A Blueprint stage', says: 'Worker', concept: 'open-factory-worker', oneOfSeveral: false },
+      { host: 'A Blueprint stage', says: 'Human gate', concept: 'open-factory-gate', oneOfSeveral: false },
+    ])
   })
 
   it('says of the C4 model that its shapes look the same in every icon set: the plain ones are outlines, and no set has a picture of the zones', () => {
@@ -174,6 +183,17 @@ describe('what a page says of a pack, from the files that ship', () => {
     const page = packPage(pack('kiro'))
     expect(page).toContain('Every shape here but Kiro Power is in the category Harnesses.')
     expect(page.match(/Category: [^.]+\./g)).toEqual(['Category: Extensions.'])
+  })
+
+  it('says that a shape takes no part in a run where its file says so: on the page of one that is no zone, and with no line on how a diagram is run where the page had none', () => {
+    expect(['open-factory-configuration', 'open-factory-scorer', 'open-factory-benchmark', 'sandbox', 'budget'].map((id) => shape(id).takesNoPart)).toEqual([true, true, true, true, true])
+    expect(['open-factory-stage', 'open-factory-runner', 'agent', 'queue'].map((id) => shape(id).takesNoPart)).toEqual([false, false, false, false])
+    const saying = (one: PackFacts): string[] => packPage(one).split('\n').filter((line) => line.includes('Takes no part when a diagram runs.'))
+    expect(PACKS.filter((one) => saying(one).length > 0).map((one) => [one.id, saying(one).length])).toEqual([['access-and-safety', 2], ['open-factory', 3]])
+    expect(packPage(pack('open-factory'))).toContain('\n  - Outline: rounded box. Takes no part when a diagram runs. Also found in the app by: rubric.\n')
+    const room: ShapeFacts = { ...shape('sandbox'), takesNoPart: true }
+    expect(room.zone).toBe(true)
+    expect(packPage({ ...pack('c4'), shapes: [room, { ...shape('open-factory-scorer'), group: room.group }] })).not.toContain('To run a diagram')
   })
 
   it('says how a diagram is run on the page of each pack that has a shape that starts work or ends in several ways, and on no other', () => {
@@ -273,8 +293,8 @@ describe('what a page says of an icon set, from the files that ship', () => {
 })
 
 describe('a page, whatever pack it is of', () => {
-  const planner: ShapeFacts = { id: 'planner', name: 'Planner', hint: 'Breaks a goal into steps', outline: 'cloud', zone: false, group: 'Agents', starts: true, outcomes: [], words: ['plan'], plain: false }
-  const room: ShapeFacts = { id: 'hello-room', name: 'Hello room', hint: 'Where the planners work.', outline: 'zone', zone: true, group: 'Tools', label: 'Room', starts: false, outcomes: ['kept', 'dropped', 'parked'], words: [], plain: false }
+  const planner: ShapeFacts = { id: 'planner', name: 'Planner', hint: 'Breaks a goal into steps', outline: 'cloud', zone: false, group: 'Agents', starts: true, takesNoPart: false, outcomes: [], words: ['plan'], plain: false }
+  const room: ShapeFacts = { id: 'hello-room', name: 'Hello room', hint: 'Where the planners work.', outline: 'zone', zone: true, group: 'Tools', label: 'Room', starts: false, takesNoPart: false, outcomes: ['kept', 'dropped', 'parked'], words: [], plain: false }
   const hello: PackFacts = { id: 'hello', name: 'Hello pack', about: 'Two shapes to try a pack with.', shapes: [planner, room], groups: ['Agents', 'Tools'], goesWith: [], alike: [] }
   /** Planners that differ in their names alone, the first `count` of five. */
   const planners = (count: number): ShapeFacts[] => ['One', 'Two', 'Three', 'Four', 'Five'].slice(0, count).map((name) => ({ ...planner, id: name.toLowerCase(), name }))
@@ -323,12 +343,24 @@ Two shapes to try a pack with.
     const page = packPage({
       ...hello,
       goesWith: [
-        { says: 'Memory', concept: 'long-term-memory', oneOfSeveral: false },
-        { says: 'Trigger', concept: 'trigger', oneOfSeveral: true },
+        { host: 'An agent', says: 'Memory', concept: 'long-term-memory', oneOfSeveral: false },
+        { host: 'An agent', says: 'Trigger', concept: 'trigger', oneOfSeveral: true },
       ],
       alike: [{ id: 'agents', name: 'Agents' }],
     })
     expect(page).toContain('- An agent here usually goes with: Memory (`long-term-memory`), a trigger (`trigger`).\n- Packs with shapes of the same categories: [Agents](../agents/README.md).\n')
+  })
+
+  it('says what goes with each kind of shape of a pack in one line, a sentence for each kind', () => {
+    const page = packPage({
+      ...hello,
+      goesWith: [
+        { host: 'A worker', says: 'Runner', concept: 'open-factory-runner', oneOfSeveral: false },
+        { host: 'A worker', says: 'Trigger', concept: 'trigger', oneOfSeveral: true },
+        { host: 'A stage', says: 'Worker', concept: 'open-factory-worker', oneOfSeveral: false },
+      ],
+    })
+    expect(page).toContain('\n- A worker here usually goes with: Runner (`open-factory-runner`), a trigger (`trigger`). A stage here usually goes with: Worker (`open-factory-worker`).\n')
   })
 
   it('says of a pack of plain shapes with no zone that they are outlines in every icon set', () => {
@@ -469,7 +501,7 @@ What a shape means is on the page of its pack: [The packs](../README.md#the-pack
 })
 
 describe('a page as a terminal prints it', () => {
-  const planner: ShapeFacts = { id: 'planner', name: 'Planner', hint: 'Breaks a goal into steps', outline: 'cloud', zone: false, group: 'Agents', starts: true, outcomes: [], words: ['plan'], plain: false }
+  const planner: ShapeFacts = { id: 'planner', name: 'Planner', hint: 'Breaks a goal into steps', outline: 'cloud', zone: false, group: 'Agents', starts: true, takesNoPart: false, outcomes: [], words: ['plan'], plain: false }
   const hello: PackFacts = { id: 'hello', name: 'Hello pack', about: 'One shape to try a pack with.', use: 'When a drawing needs a plan.', shapes: [planner], groups: ['Agents'], goesWith: [], alike: [{ id: 'agents', name: 'Agents' }] }
   const chalk: SetFacts = { id: 'chalk', name: 'Chalk', about: 'White lines on a dark board.', usual: { id: 'tiles', name: 'Icon tiles' }, pictures: 3, shown: [{ id: 'planner', name: 'Planner' }], notShown: 1, wearing: [], grammar: true }
   const WHOSE_FILES = 'Files in square brackets, and paths that begin builtin/, are in the Superglass folder, which is not always the folder you are in.'
@@ -538,7 +570,7 @@ Files in square brackets, and paths that begin builtin/, are in the Superglass f
 })
 
 describe('a page as the tools answer it', () => {
-  const planner: ShapeFacts = { id: 'planner', name: 'Planner', hint: 'Breaks a goal into steps', outline: 'cloud', zone: false, group: 'Agents', starts: true, outcomes: [], words: ['plan'], plain: false }
+  const planner: ShapeFacts = { id: 'planner', name: 'Planner', hint: 'Breaks a goal into steps', outline: 'cloud', zone: false, group: 'Agents', starts: true, takesNoPart: false, outcomes: [], words: ['plan'], plain: false }
   const hello: PackFacts = { id: 'hello', name: 'Hello pack', about: 'One shape to try a pack with.', use: 'When a drawing needs a plan.', together: 'A planner stands first.', shapes: [planner], groups: ['Agents'], goesWith: [], alike: [{ id: 'agents', name: 'Agents' }] }
   const chalk: SetFacts = { id: 'chalk', name: 'Chalk', about: 'White lines on a dark board.', usual: { id: 'tiles', name: 'Icon tiles' }, pictures: 3, shown: [{ id: 'planner', name: 'Planner' }], notShown: 4, wearing: [{ pack: 'Hello pack', shapes: 2 }], grammar: true }
   const SAYS = { check: 'look at it again', switchTo: 'the tool that changes a setting', packs: 'ask for the list' }
@@ -561,7 +593,7 @@ Shapes
   })
 
   it('says what usually goes with an agent of the pack, each by the id it is added as, between how the shapes go together and the line on adding a shape', () => {
-    const withAgents: PackFacts = { ...hello, goesWith: [{ says: 'Memory', concept: 'long-term-memory', oneOfSeveral: false }, { says: 'Trigger', concept: 'trigger', oneOfSeveral: true }] }
+    const withAgents: PackFacts = { ...hello, goesWith: [{ host: 'An agent', says: 'Memory', concept: 'long-term-memory', oneOfSeveral: false }, { host: 'An agent', says: 'Trigger', concept: 'trigger', oneOfSeveral: true }] }
     expect(packForTools(withAgents, 'Add one.').split('\n\n').slice(3, 6)).toEqual(['How the shapes go together. A planner stands first.', 'An agent here usually goes with: Memory (`long-term-memory`), a trigger (`trigger`).', 'Add one.'])
   })
 

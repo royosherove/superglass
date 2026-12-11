@@ -6,5 +6,6 @@
   "kind": "cloud",
   "style": { "fill": "#a8ecc0" },
   "words": "open factory spec agent",
+  "run": { "as": "Agents" },
   "order": 2360
 }

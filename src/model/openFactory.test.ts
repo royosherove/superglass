@@ -1,15 +1,21 @@
 import { describe, expect, it } from 'vitest'
 import { findConcepts } from '../api/catalogue'
+import { runScenario } from '../api/factory'
+import { describeFactory } from '../api/factoryText'
 import { applyOps } from '../api/ops'
+import type { Op } from '../api/ops'
 import { parseArtwork } from '../art/parse'
 import { packArtwork, shapeThemes } from '../art/registry'
 import signs from '../art/signs.json'
 import { fallbackTile } from '../art/tile'
 import { wearsPictureOf } from '../art/wears'
+import { adviseFactory } from '../factory/advice/advice'
+import { readFactory } from '../factory/engine/graph'
 import { shippedPacks } from '../packs/shipped'
 import { libraryEntries, searchLibrary } from '../ui/rail/library'
-import { conceptById, conceptLook, CONCEPTS, createDocument, SHIPPED_PACKS } from './defaults'
+import { conceptById, conceptLook, CONCEPTS, createDocument, createNode, SHIPPED_PACKS } from './defaults'
 import type { ConceptSpec } from './defaults'
+import { resolveNodeFactory } from './factory'
 import { parseDocument, serializeDocument } from './validate'
 
 /**
@@ -50,7 +56,7 @@ describe('the shapes of the pack "Open Factory Spec"', () => {
     const pack = SHIPPED_PACKS.find((taken) => taken.id === 'open-factory')
     expect(pack?.about).toBe('The parts of a software factory in the words of the Open Factory Spec: stages, gates, workers, automations and runners.')
     expect(pack?.use).toBe('When a software factory is written down as Open Factory Spec files, by your team or by others. For a skill, see Extensions; for a repository, Work and code.')
-    expect(pack?.together).toBe('Automations start work. A blueprint runs from Start through stages to End, and a stage may wait at a human gate. Each stage names its worker; workers run on runners. Scorers grade finished work; benchmarks replay tasks to compare models.')
+    expect(pack?.together).toBe('Automations start work. A blueprint runs from Start through stages to End. Draw a line from a stage to its worker and to a human gate it waits at, and from a worker to its runner. Scorers grade finished work; benchmarks replay tasks.')
   })
 
   it('stand in Architecture between the shapes of the C4 model and the zones of the pack "Cloud", each under its name and its label, with its outline and its colour', () => {
@@ -71,12 +77,12 @@ describe('the shapes of the pack "Open Factory Spec"', () => {
     }
   })
 
-  it('say in their files neither how they run nor what they are like, and name no sign and no plain outline', () => {
+  it('say in their files what they are in a run by the key "run" alone: none says what it is like, and none names a sign or a plain outline', () => {
     const files = shippedPacks().find((pack) => pack.id === 'open-factory')?.shapes ?? []
     expect(files.map((file) => file.id).sort()).toEqual([...IDS].sort())
     for (const file of files) {
       const said = Object.keys(JSON.parse(file.text) as Record<string, unknown>)
-      expect(said.filter((key) => ['like', 'run', 'glyph', 'plain'].includes(key)), file.id).toEqual([])
+      expect(said.filter((key) => ['like', 'glyph', 'plain'].includes(key)), file.id).toEqual([])
     }
   })
 })
@@ -182,6 +188,120 @@ describe('finding the shapes of the Open Factory Spec', () => {
     ['suite', 'open-factory-benchmark'],
   ])('"%s", a word that people type for a shape of the pack and that found nothing before, leads to it in the Library', (typed, id) => {
     expect(leads(typed)).toBe(id)
+  })
+})
+
+describe('what a shape of the Open Factory Spec is when a drawing runs', () => {
+  const doc = createDocument()
+  const runOf = (id: string) => resolveNodeFactory(doc, createNode({ concept: id, layerId: 'layer' }))
+
+  it.each([
+    ['open-factory-stage', 'agent-step'],
+    ['open-factory-gate', 'human-step'],
+    ['open-factory-foreman', 'orchestrator'],
+    ['open-factory-worker', 'custom-agent'],
+    ['open-factory-webhook', 'webhook'],
+    ['open-factory-runner', 'computer'],
+  ])('%s runs as the older shape it is most like: %s', (id, older) => {
+    expect(runOf(id)).toEqual(runOf(older))
+  })
+
+  it('an automation starts work as a trigger does, and what it makes is a task', () => {
+    expect(runOf('open-factory-automation')).toEqual({ ...runOf('trigger'), makes: 'task' })
+  })
+
+  it.each(['open-factory-configuration', 'open-factory-scorer', 'open-factory-benchmark'])('%s takes no part: it stands beside the line', (id) => {
+    expect(runOf(id).role).toBe('none')
+  })
+
+  it.each(['open-factory-start', 'open-factory-end'])('%s says nothing of a run: a plain step in code, as a shape of Architecture is', (id) => {
+    expect(runOf(id)).toEqual(runOf('c4-container'))
+  })
+})
+
+describe('a small blueprint as a factory', () => {
+  // An automation feeds Start; three stages run to End, the second asks a human gate; the foreman and two workers do the stages on a runner; a scorer grades the last.
+  const shapes: ReadonlyArray<[id: string, part: string]> = [
+    ['automation', 'automation'],
+    ['start', 'start'],
+    ['spec', 'stage'],
+    ['build', 'stage'],
+    ['review', 'stage'],
+    ['end', 'end'],
+    ['gate', 'gate'],
+    ['foreman', 'foreman'],
+    ['coder', 'worker'],
+    ['reviewer', 'worker'],
+    ['runner', 'runner'],
+    ['scorer', 'scorer'],
+  ]
+  const lines: ReadonlyArray<[from: string, to: string]> = [
+    ['automation', 'start'],
+    ['start', 'spec'],
+    ['spec', 'build'],
+    ['build', 'review'],
+    ['review', 'end'],
+    ['build', 'gate'],
+    ['spec', 'foreman'],
+    ['build', 'coder'],
+    ['review', 'reviewer'],
+    ['coder', 'runner'],
+    ['reviewer', 'runner'],
+    ['scorer', 'review'],
+  ]
+  const ops: Op[] = [...shapes.map(([id, part]): Op => ({ op: 'addShape', id, concept: `open-factory-${part}` })), ...lines.map(([from, to]): Op => ({ op: 'connect', from, to }))]
+  const drawn = applyOps(createDocument('A blueprint'), ops).doc
+  const factory = readFactory(drawn)
+  const roleOf = (from: string, to: string) => [...factory.links.values()].find((link) => link.from === from && link.to === to)?.role
+
+  it('has eleven shapes that take part: six by agents, one by a person, two in code and two systems; the scorer stands beside', () => {
+    const doers: Record<string, number> = {}
+    for (const station of factory.stations.values()) if (station.role !== 'none') doers[station.by] = (doers[station.by] ?? 0) + 1
+    expect(doers).toEqual({ agent: 6, person: 1, code: 2, system: 2 })
+    expect(factory.stations.get('scorer')?.role).toBe('none')
+  })
+
+  it('starts work at the automation, hands it along the line, asks the gate and only relates the scorer', () => {
+    expect(factory.entries).toEqual(['automation'])
+    expect([['automation', 'start'], ['start', 'spec'], ['spec', 'build'], ['build', 'review'], ['review', 'end']].map(([from, to]) => roleOf(from, to))).toEqual(['flow', 'flow', 'flow', 'flow', 'flow'])
+    expect(roleOf('build', 'gate')).toBe('call')
+    expect(roleOf('scorer', 'review')).toBe('link')
+  })
+
+  it('lends the runner to the workers that run on it: a line from a worker to a Factory runner is a use', () => {
+    expect([roleOf('coder', 'runner'), roleOf('reviewer', 'runner')]).toEqual(['uses', 'uses'])
+  })
+
+  it('reads a line from a stage to its foreman or worker as a use: it says who does the stage, and no work is handed to the worker', () => {
+    expect([roleOf('spec', 'foreman'), roleOf('build', 'coder'), roleOf('review', 'reviewer')]).toEqual(['uses', 'uses', 'uses'])
+  })
+
+  it('ends work at End alone', () => {
+    const said = describeFactory(drawn)
+    expect(said).toContain('This drawing runs as 11 shapes that take part, 5 hand-offs, 1 call, 5 uses and 1 relation.')
+    expect(said).toContain('Work starts at Automation and ends at End.')
+  })
+
+  it('has a worker ready the moment its stage takes it: no work waits for a machine, and a step is paid for once, at its stage', () => {
+    const run = runScenario(drawn, {}, '2026-01-01T00:00:00.000Z')
+    expect(['foreman', 'coder', 'reviewer', 'runner'].map((id) => factory.stations.get(id)?.readyWhenUsed)).toEqual([true, true, true, undefined])
+    expect(run.totals.time.forMachines).toBe(0)
+    expect(['foreman', 'coder', 'reviewer'].map((id) => run.stations[id].cost)).toEqual([0, 0, 0])
+    expect(['spec', 'build', 'review'].every((id) => run.stations[id].cost > 0)).toBe(true)
+  })
+
+  it.each([
+    ['an automation', 'automation'],
+    ['Blueprint start', 'start'],
+    ['the foreman', 'foreman'],
+    ['another worker', 'worker'],
+  ])('keeps a line from %s to a worker a hand-off', (_from, part) => {
+    const two: Op[] = [{ op: 'addShape', id: 'from', concept: `open-factory-${part}` }, { op: 'addShape', id: 'to', concept: 'open-factory-worker' }, { op: 'connect', from: 'from', to: 'to' }]
+    expect([...readFactory(applyOps(createDocument('Two'), two).doc).links.values()].map((link) => link.role)).toEqual(['flow'])
+  })
+
+  it('has nothing to fix', () => {
+    expect(adviseFactory(drawn, factory).map((finding) => finding.say)).toEqual([])
   })
 })
 

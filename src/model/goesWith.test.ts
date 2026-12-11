@@ -35,6 +35,15 @@ const triggerOf = (offers: readonly Offer[]): ListOffer => offers.find(opensList
 /** One concept for each way a shape can run as an agent: "AI agent", a harness, an agent of the family, an AWS agent, a workflow's agent step. */
 const AWS_AGENT = AWS_CONCEPTS.find((concept) => concept.aws?.like === 'always-on-agent')!.id
 const AGENTS = ['agent', 'claude-code', 'ephemeral-agent', AWS_AGENT, 'agent-step']
+/** The two of the pack Open Factory Spec that run as agents, and the stage that one of them does. */
+const FACTORY_WORKERS = ['open-factory-foreman', 'open-factory-worker']
+const STAGE = 'open-factory-stage'
+
+/** The rows of a lone shape of a concept, in the table's order. */
+function rowsOf(concept: string): Row[] {
+  const { doc, shapes } = drawingOf(concept)
+  return offersFor(doc, shapes[0]).map((offer) => offer.row)
+}
 
 describe('the table of what goes with a shape', () => {
   it('names concepts of the library alone, and each row once', () => {
@@ -52,8 +61,10 @@ describe('the table of what goes with a shape', () => {
     }
   })
 
-  it.each(AGENTS)('is read by a run as each row says, with nothing stored on the connector: %s', (host) => {
-    for (const row of GOES_WITH) {
+  it.each([...AGENTS, ...FACTORY_WORKERS, STAGE])('is read by a run as each row says, with nothing stored on the connector: %s', (host) => {
+    const rows = rowsOf(host)
+    expect(rows.length).toBeGreaterThan(0)
+    for (const row of rows) {
       if (row.way === 'round') continue
       const concepts = 'opens' in row ? row.opens : [row.concept]
       for (const concept of concepts) expect(readsAs(host, concept, row.way), `${row.id}: ${concept}`).toBe(row.reads)
@@ -92,9 +103,51 @@ describe('the table of what goes with a shape', () => {
   })
 
   it('says the rows of a kind of shape before any drawing holds one: the table\'s ten for an agent, none for a zone or for an outline made from no concept', () => {
-    expect(goesWithKind({ concept: 'ephemeral-agent', kind: 'art' })).toEqual(GOES_WITH)
+    expect(goesWithKind({ concept: 'ephemeral-agent', kind: 'art' })).toEqual(GOES_WITH.slice(0, 10))
     expect(goesWithKind({ concept: 'agent-runtime', kind: 'zone' })).toEqual([])
     expect(goesWithKind({ kind: 'box' })).toEqual([])
+  })
+})
+
+describe('what goes with a shape of the pack Open Factory Spec', () => {
+  const how = (rows: readonly Row[]): unknown[] => rows.map((row) => ('opens' in row ? row.opens : [row.says, row.concept, row.way, row.reads, row.first]))
+
+  it.each(FACTORY_WORKERS)('offers %s the runner it runs on and the automation that starts it beside it, and a skill in the menu: nothing that goes with another agent', (worker) => {
+    expect(how(rowsOf(worker))).toEqual([
+      ['Runner', 'open-factory-runner', 'out', 'uses', true],
+      ['Automation', 'open-factory-automation', 'in', 'flow', true],
+      ['Skill', 'skill', 'out', 'call', false],
+    ])
+  })
+
+  it('offers a stage the worker that does it and a human gate, both beside it', () => {
+    expect(how(rowsOf(STAGE))).toEqual([
+      ['Worker', 'open-factory-worker', 'out', 'uses', true],
+      ['Human gate', 'open-factory-gate', 'out', 'call', true],
+    ])
+  })
+
+  it('offers no runner to a worker that is joined to one or has one beside it, and no worker to a stage that the foreman does', () => {
+    const { doc, shapes } = drawingOf('open-factory-worker', 'open-factory-runner', 'open-factory-stage', 'open-factory-foreman')
+    const [worker, runner, stage, foreman] = shapes
+    const lone = createNode({ concept: 'open-factory-worker', layerId: doc.layers[0].id, x: 400, z: 150 })
+    doc.nodes[lone.id] = lone
+    join(doc, worker, runner)
+    join(doc, stage, foreman)
+
+    expect(itemOf(offersFor(doc, worker), 'runner').has).toEqual({ shape: runner, by: 'joined' })
+    expect(itemOf(offersFor(doc, lone), 'runner').has).toEqual({ shape: runner, by: 'near' })
+    expect(itemOf(offersFor(doc, stage), 'stage-worker').has).toEqual({ shape: foreman, by: 'joined' })
+    expect(itemOf(offersFor(doc, stage), 'gate').has).toBeNull()
+  })
+
+  it('offers every other shape of the catalogue what goes with an agent, all ten, or nothing', () => {
+    const ten = said(rowsOf('agent').map((row) => ({ row }) as Offer))
+    const others = CONCEPTS.filter((concept) => concept.kind !== 'zone' && ![...FACTORY_WORKERS, STAGE].includes(concept.id))
+    const offered = others.map((concept) => said(rowsOf(concept.id).map((row) => ({ row }) as Offer)))
+    expect(ten).toHaveLength(10)
+    expect(offered.filter((rows) => rows.length > 0 && rows.join() !== ten.join())).toEqual([])
+    expect(offered.filter((rows) => rows.length > 0).length).toBeGreaterThan(20)
   })
 })
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { conceptLook, KINDS } from '../../model/defaults'
-import { GOES_WITH, goesWithKind } from '../../model/goesWith'
+import { goesWithKind } from '../../model/goesWith'
 import { asSentence, kindSentence } from '../../model/shapeWords'
 import type { Made } from '../../model/shapeWords'
 import { BASIC_SHAPES, basicEntries, factoryFamilies, familyEntries } from '../rail/families'
@@ -95,7 +95,9 @@ describe('what a shape usually goes with', () => {
   })
 
   it('names the five that are offered beside a new shape, in the table\'s order', () => {
-    const offered = GOES_WITH.filter((row) => row.first).map((row) => row.says)
+    const offered = goesWithKind({ concept: 'ephemeral-agent', kind: 'art' })
+      .filter((row) => row.first)
+      .map((row) => row.says)
 
     expect(offered).toHaveLength(5)
     expect(helpWords({ concept: 'ephemeral-agent', kind: 'art' }).with).toBe(`Usually goes with: ${offered.join(', ')}.`)

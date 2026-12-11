@@ -283,6 +283,38 @@ test('T5, what starts an agent: "Trigger" opens one list of fifteen; the chosen 
   }
 })
 
+test('the pack Open Factory Spec: a new Foreman is offered its runner and its automation; one press adds each, the runner used and the automation in front', async ({ page }) => {
+  await newDrawing(page)
+  await put(page, 'foreman')
+  await expect.poll(() => offered(page)).toEqual(['runner', 'automation', 'more'])
+  await expect(offer(page, 'runner')).toHaveText('+Runner')
+  await expect(offer(page, 'automation')).toHaveText('+Automation')
+
+  await offer(page, 'runner').click()
+  await expect.poll(() => labels(page)).toEqual(['Foreman', 'Runner'])
+  await expect(page.getByText('Added “Runner”: “Foreman” uses it.')).toBeVisible()
+  await offer(page, 'automation').click()
+  await expect.poll(() => labels(page)).toEqual(['Foreman', 'Runner', 'Automation'])
+  expect((await drawing(page)).connectors).toEqual(['Foreman > Runner', 'Automation > Foreman'])
+  await expect(page.getByText('Added “Automation” in front of “Foreman”: work starts there now.')).toBeVisible()
+})
+
+test('the pack Open Factory Spec: a new stage is offered the worker that does it and a human gate; one press adds each', async ({ page }) => {
+  await newDrawing(page)
+  await put(page, 'blueprint stage')
+  await expect.poll(() => offered(page)).toEqual(['stage-worker', 'gate', 'more'])
+  await expect(offer(page, 'stage-worker')).toHaveText('+Worker')
+  await expect(offer(page, 'gate')).toHaveText('+Human gate')
+
+  await offer(page, 'stage-worker').click()
+  await expect.poll(() => labels(page)).toEqual(['Stage', 'Worker'])
+  await expect(page.getByText('Added “Worker”: “Stage” uses it.')).toBeVisible()
+  await offer(page, 'gate').click()
+  await expect.poll(() => labels(page)).toEqual(['Stage', 'Worker', 'Human gate'])
+  expect((await drawing(page)).connectors).toEqual(['Stage > Worker', 'Stage > Human gate'])
+  await expect(page.getByText('Added “Human gate”: “Stage” calls it.')).toBeVisible()
+})
+
 test('a shape of a drawing that was opened is offered nothing by itself: the key opens the menu; Basic has neither', async ({ page }) => {
   await openApp(page, 'app=factory&view=build&sample=ticket-to-pull-request&mode=2d')
   const agent = await page.evaluate(() => {

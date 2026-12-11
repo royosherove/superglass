@@ -33,8 +33,8 @@ gateway, and the credential vault adds its secrets to them on the way out. For a
 - **Audit log** (`audit-log`): The record of who did what, and on whose authority.
   - Outline: box. Also found in the app by: trail history compliance.
 - **Budget** (`budget`): A limit on what everything in its zone may spend.
-  - Outline: box. Also found in the app by: cost tokens money.
+  - Outline: box. Takes no part when a diagram runs. Also found in the app by: cost tokens money.
 - **Kill switch** (`kill-switch`): A way for a person to stop an agent, a branch or the whole line at once.
-  - Outline: hexagon. Also found in the app by: halt abort emergency pause off.
+  - Outline: hexagon. Takes no part when a diagram runs. Also found in the app by: halt abort emergency pause off.
 
 <!-- Made from this pack's files (superglass-pack.json, shapes/): change those, then `npx vitest run src/api/packPages.test.ts -u` writes this page. -->

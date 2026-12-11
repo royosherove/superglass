@@ -6,5 +6,6 @@
   "kind": "pipe",
   "style": { "fill": "#ffe58a" },
   "words": "open factory spec",
+  "run": { "as": "Triggers", "makes": "event" },
   "order": 2380
 }

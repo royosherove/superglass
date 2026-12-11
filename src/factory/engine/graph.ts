@@ -1,6 +1,6 @@
 import { conceptById, KINDS } from '../../model/defaults'
 import { flattenToRoot, subDiagramsOf } from '../../model/diagrams'
-import { AUTO_SOURCE, callKind, factoryOf, kindsOf, resolveEdgeFactory, resolveNodeFactory, zoneOfNode } from '../../model/factory'
+import { AUTO_SOURCE, callKind, factoryOf, kindsOf, readyWhenUsed, resolveEdgeFactory, resolveNodeFactory, zoneOfNode } from '../../model/factory'
 import type { ArchDocument, DiagramContent, ID, LinkId, NodeItem, Scenario, ScenarioChange, ScenarioStep, StationId, WorkKind, WorkKindId } from '../../model/types'
 import { graphProblems, nameOf, outOf, problemList, saysNo, scenarioRef, stepName } from './problems'
 import type { InsideFault } from './problems'
@@ -246,6 +246,7 @@ export function readFactory(doc: ArchDocument, opts?: { root?: ID | null }): Fac
       }
       if (node.concept) station.concept = node.concept
       if (concept) station.family = concept.group
+      if (readyWhenUsed(node)) station.readyWhenUsed = true
       stations.set(station.id, station)
     }
     if (hasZones) {

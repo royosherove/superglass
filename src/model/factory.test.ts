@@ -118,7 +118,7 @@ const CONCEPT_ROWS: Array<[ids: string, differs: Differs, more?: { call?: string
   ['ci-fixer-agent', { takes: min(5), tokens: 30_000, cost: 0.45, laps: 3 }],
   ['verifier-agent', { takes: min(5), tokens: 40_000, cost: 0.6, outcomes: { passed: 0.85, failed: 0.15 }, flaws: 0, catches: 0.6 }],
   ['watchdog', { takes: 30, tokens: 2_000, cost: 0.03, flaws: 0 }],
-  ['agent-runtime app-container durable-workflow shared-filesystem warm-pool sandbox factory-stage boundary tenant kill-switch c4-boundary c4-deployment-node cloud-account cloud-region cloud-availability-zone cloud-virtual-network cloud-public-subnet cloud-private-subnet cloud-security-group', { role: 'none' }],
+  ['agent-runtime app-container durable-workflow shared-filesystem warm-pool sandbox factory-stage boundary tenant kill-switch c4-boundary c4-deployment-node cloud-account cloud-region cloud-availability-zone cloud-virtual-network cloud-public-subnet cloud-private-subnet cloud-security-group open-factory-configuration open-factory-scorer open-factory-benchmark', { role: 'none' }],
   ['spawn-sub-agents', { sends: 'all' }],
   ['agent-session', { by: 'system', tokens: 0, cost: 0, takes: 0 }],
   ['tool-call', { by: 'system', tokens: 0, cost: 0, takes: 2 }],
@@ -145,7 +145,7 @@ const CONCEPT_ROWS: Array<[ids: string, differs: Differs, more?: { call?: string
   ['schedule', { makes: 'signal', every: days(1), varies: 0 }],
   ['monitor', { makes: 'signal', every: days(1) }],
   ['listener', { role: 'work', by: 'code', takes: 0.1, makes: 'signal' }],
-  ['agent-step', { by: 'agent', workers: 1, takes: min(2), varies: 0.6, tokens: 20_000, cost: 0.3, flaws: 0.1 }],
+  ['agent-step open-factory-stage', { by: 'agent', workers: 1, takes: min(2), varies: 0.6, tokens: 20_000, cost: 0.3, flaws: 0.1 }],
   ['wait', { role: 'wait', takes: days(1), varies: 0.5 }],
   ['batch', { ...WAITING, gathers: 20, patience: hours(1) }],
   ['join', { ...WAITING, joins: true }],
@@ -160,7 +160,7 @@ const CONCEPT_ROWS: Array<[ids: string, differs: Differs, more?: { call?: string
   ['egress-gateway', { by: 'code', outcomes: { allowed: 0.99, denied: 0.01 } }],
   ['folder', { takes: 0.05 }],
   ['skill plugin kiro-power hook steering saved-command', { takes: 0.1 }],
-  ['custom-agent agent', {}, { as: 'Agents' }],
+  ['custom-agent agent open-factory-worker', {}, { as: 'Agents' }],
   ['model', {}, { as: 'Models' }],
   ['task-item', { makes: 'task' }],
   ['pull-request', { makes: 'pull-request' }],
@@ -182,6 +182,12 @@ const CONCEPT_ROWS: Array<[ids: string, differs: Differs, more?: { call?: string
   ['automation', { workers: 4, takes: min(5) }],
   ['client', { role: 'source', by: 'system', every: min(10), makes: 'request' }],
   ['database cache storage c4-database', { by: 'system', takes: 0.02 }],
+  // The pack "Open Factory Spec" (builtin/open-factory): listed in Architecture, each runs as the older shape it is most like.
+  ['open-factory-foreman', { takes: min(1), tokens: 8_000, cost: 0.12, flaws: 0 }, { as: 'Agents' }],
+  ['open-factory-gate', {}, { as: 'People' }],
+  ['open-factory-automation', { makes: 'task' }, { as: 'Triggers' }],
+  ['open-factory-webhook', { makes: 'event' }, { as: 'Triggers' }],
+  ['open-factory-runner', { workers: 10, takes: 10, costPerHour: 0.5 }, { as: 'Environments' }],
 ]
 const NAMED = CONCEPT_ROWS.flatMap(([ids, differs, more]) => ids.split(' ').map((id) => ({ id, differs, more })))
 
@@ -472,8 +478,10 @@ describe('the usual flaws and catches (ai-factory-spec.md 3.2, the table)', () =
    * for agent-step. 0 for orchestrator, chief-of-staff, triage-agent, reviewer-agent, verifier-agent, watchdog,
    * and for everything else", and the six values of `catches` with the concepts each names.
    */
-  const MAKERS = { value: 0.1, families: ['Agents', 'Harnesses'], concepts: ['agent-step'] }
-  const NOT_MAKERS = ['orchestrator', 'chief-of-staff', 'triage-agent', 'reviewer-agent', 'verifier-agent', 'watchdog']
+  // Beside the specification's words: three shapes of the pack "Open Factory Spec". A Blueprint stage makes work as an agent step does, a Factory worker
+  // runs as an agent, and the Foreman, as the orchestrator, makes none.
+  const MAKERS = { value: 0.1, families: ['Agents', 'Harnesses'], concepts: ['agent-step', 'open-factory-stage'] }
+  const NOT_MAKERS = ['orchestrator', 'chief-of-staff', 'triage-agent', 'reviewer-agent', 'verifier-agent', 'watchdog', 'open-factory-foreman']
   const CHECKS: Array<[value: number, concepts: string, family?: string]> = [
     [0.7, 'reviewer code-review domain-owner approval-gate human-in-the-loop holdout-scenarios'],
     [0.6, 'verifier-agent'],
@@ -483,7 +491,7 @@ describe('the usual flaws and catches (ai-factory-spec.md 3.2, the table)', () =
     [0.1, 'merge-queue'],
   ]
   /** The two concepts that run as agents though they are listed elsewhere ("As Agents"): they take the family's row, `flaws` with it. */
-  const RUN_AS_AGENTS = ['agent', 'custom-agent']
+  const RUN_AS_AGENTS = ['agent', 'custom-agent', 'open-factory-worker']
 
   const usualFlaws = (id: string): number => {
     if (NOT_MAKERS.includes(id)) return 0
@@ -530,7 +538,7 @@ describe('the usual flaws and catches (ai-factory-spec.md 3.2, the table)', () =
       [
         'ephemeral-agent', 'always-on-agent', 'agent-runtime', 'swarm', 'ci-fixer-agent',
         ...CONCEPTS.filter((concept) => concept.group === 'Harnesses').map((concept) => concept.id),
-        'agent-step', 'agent', 'custom-agent',
+        'agent-step', 'agent', 'custom-agent', 'open-factory-stage', 'open-factory-worker',
       ].sort(),
     )
     expect(CONCEPTS.filter((concept) => concept.group === 'Harnesses')).toHaveLength(24)
