@@ -160,6 +160,12 @@ It needs the local server: run `npx superglass start` in the Superglass folder. 
   “Agent did not finish” stays until you press it to dismiss it or open the chat to see what happened. In a
   narrow window the sign is a dot and the time. It is not shown while you present or in an exported picture.
   In the simple UI the line above the diagram says “Agent at work” instead.
+  The sign shows for any agent working on the open diagram, not only one you started in this tab: also one
+  started by `superglass describe` or in another tab. After you reload the page it is back, with the time
+  the agent has worked so far. For an agent this tab did not start, and for your own after a reload until
+  you open the Agent tab, the sign goes away as soon as the agent stops: it does not say whether the agent
+  finished or failed. The line of the simple UI knows only this tab's own agent, so for any other the sign
+  shows there too.
 
 ## Before you use it
 
@@ -1302,6 +1308,15 @@ know the option the server starts it with and ends at once ("Unknown option '--c
 none of the Superglass tools, and where it says how its tools started, as Claude Code does, the chat has a line
 that begins "The Superglass tools did not start for the agent". Build again (`npm run build`) and start the
 server again.
+
+### Who is at work
+
+The diagram's and the workspace's event streams (`GET /api/diagrams/:id/events` and `GET /api/events`) send
+an `agents` event that lists the chats whose agent is working now: each time an agent starts or stops
+working, and right after `hello` if one is working then. The app shows its “Agent at work” sign from it.
+These two streams are not under `/api/agent`, so the stricter rule above does not hold for them: any page
+served from localhost can read the list (two ids for each chat, no text). [api.md](api.md#events) has the
+fields.
 
 ### `GET /api/agent/chats`
 

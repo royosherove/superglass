@@ -75,6 +75,16 @@ describe('when the sign of an agent at work comes and leaves', () => {
     expect(standsNow(AT_WORK, run('failed'), around(9000, { chatShown: true }))?.leavesAt).toBe(BEGAN + 9000 + END_STAYS_MS)
   })
 
+  it('dates the end by the run where it looks late: the clock is the run’s, a good end older than 4 s is not shown, a failure still stands', () => {
+    const late = around(600_000)
+    const done: Run = { ...run('done'), ended: BEGAN + 6000 }
+    const ended = standsNow(AT_WORK, done, late)
+    expect(ended).toEqual({ ...AT_WORK, endedAt: BEGAN + 6000, leavesAt: BEGAN + 6000 + END_STAYS_MS })
+    expect(saidNow(ended, done, late.now)).toBeNull()
+    const failed: Run = { ...run('failed'), ended: BEGAN + 6000 }
+    expect(saidNow(standsNow(AT_WORK, failed, late), failed, late.now)).toEqual({ state: 'failed', clock: '0:06' })
+  })
+
   it('goes on with a run that works again after it was taken for ended', () => {
     const ended = standsNow(AT_WORK, run('failed'), around(9000))
     expect(standsNow(ended, run('working'), around(12_000))).toEqual(AT_WORK)

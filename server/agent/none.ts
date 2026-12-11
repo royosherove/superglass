@@ -9,6 +9,7 @@ import type { AgentContext, AgentService } from './index'
 export function noAgents(fail: AgentContext['fail']): AgentService {
   return {
     handle: async () => fail(501, 'This server was started with no agents: it has no agent chat.'),
+    atWork: () => [],
     close: async () => undefined,
   }
 }

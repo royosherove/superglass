@@ -11,18 +11,21 @@ import type { Said, Stands } from './says'
 import { DISMISS, HEARD_AT_END, HEARD_AT_WORK, SIGN_SAYS } from './words'
 import './agentSign.css'
 
+const LONGEST_WAIT_MS = 60_000
+
 /**
  * The sign of an agent at work, over the diagram at the bottom right: its own fixed words and a clock, also where
- * the Agent tab is hidden. It comes and goes with the run and is never there while someone presents or a
- * picture is taken. Where the simple interface's line says "Agent at work" for the same run, that line is the
- * one sign and this one is not drawn.
+ * the Agent tab is hidden, for this tab's own agent and for any other that the server says is at work on this
+ * diagram. It comes and goes with the run and is never there while someone presents or a picture is taken.
+ * Where the simple interface's line says "Agent at work" for the same run, that line is the one sign and this
+ * one is not drawn.
  */
 export function AgentSign() {
   const run = useRunHere()
   const bare = useUI((ui) => ui.presenting || ui.exporting)
   const chatShown = useUI(chatOnScreen)
   const lean = useLeanInUse()
-  const lineSaysIt = usePartsShown()('strip') && lean && atWork(run)
+  const lineSaysIt = usePartsShown()('strip') && lean && atWork(run) && run?.told !== true
   const drawn = !bare && !lineSaysIt
   const [stands, setStands] = useState<Stands | null>(null)
   const [now, setNow] = useState(() => Date.now())
@@ -40,7 +43,8 @@ export function AgentSign() {
   useEffect(() => {
     const next = nextLookAt(stands, run, now)
     if (next === null) return
-    const timer = setTimeout(look, Math.max(0, next - Date.now()))
+    // Never longer than a minute: a timer holds no delay of weeks, which a clock that was put back would ask for.
+    const timer = setTimeout(look, Math.min(Math.max(0, next - Date.now()), LONGEST_WAIT_MS))
     return () => clearTimeout(timer)
   }, [stands, run, now, look])
 

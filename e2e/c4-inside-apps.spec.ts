@@ -85,7 +85,7 @@ test('the rider’s app of the bike share wears the mark of a shape that opens; 
   await press(page, mark!)
   await expect(path(page)).toContainText("Components of the rider's app")
   await viewAtRest(page)
-  expect(Object.keys(await shapesByName(page))).toEqual(['Map screen', 'Ride screen', 'Gateway client', 'Wallet'])
+  expect(Object.keys(await shapesByName(page))).toEqual(['Wallet', 'Map screen', 'Ride screen', 'Gateway client'])
   await expect(path(page)).toHaveText(new RegExp(`^${MODEL}.*Components of the rider's app$`))
   expect(errors).toEqual([])
 })

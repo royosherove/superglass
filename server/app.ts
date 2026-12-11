@@ -277,6 +277,10 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
     readJson,
     thisComputerOnly: LOCAL_HOST.test(boundName),
     fail,
+    clientOf,
+    tell: (at) => {
+      for (const stream of streams) stream.write(`event: agents\ndata: ${JSON.stringify({ at })}\n\n`)
+    },
   })
 
   // Speech (everything under /api/voice) lives in ./voice: the page hands over what was said, and it is passed to Whisper.
@@ -321,6 +325,9 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
     }
     res.write('retry: 2000\n\n')
     write('hello', id === null ? { api: API_VERSION } : { id, revision })
+    // Who is at work, for a stream that opens while an agent runs: the news of that start came before it.
+    const at = agent.atWork()
+    if (at.length > 0) write('agents', { at })
     const stop = workspace.onChange((change: ChangeEvent) => {
       if (id === null || change.id === id) write('change', change)
     })

@@ -139,11 +139,11 @@ describe('a bike share in layers', () => {
     const outside = on(drawing, 'What is around it')
     // The payment provider is a service here, as the map service is: the model still calls it a company.
     const asHere = (row: ReturnType<typeof outline>) => (row[0] === PROVIDER.label ? [row[0], row[1], PROVIDER.says] : row)
-    expect(outside.map((node) => outline(drawing, node)).sort()).toEqual(Object.values(model.nodes).filter((node) => !node.explodesTo).map((node) => asHere(outline(model, node))).sort())
+    expect(outside.map((node) => outline(drawing, node)).sort()).toEqual(Object.values(model.nodes).filter((node) => node.concept !== 'c4-software-system').map((node) => asHere(outline(model, node))).map(([label, concept, says]) => [label, concept, says?.replace(/ Open it to see [^.]+\.$/, '')]).sort())
 
     /** A line of the context as it is told where the system is drawn open: the system's end is the container that the line names inside it. */
     const inModel = Object.values(model.edges).map((edge) => {
-      const end = (which: EdgeItem['source']): string => called(which.inside ? inside[which.inside] : model.nodes[which.nodeId])
+      const end = (which: EdgeItem['source']): string => called(inside[which.inside ?? ''] ?? model.nodes[which.nodeId])
       return [end(edge.source), end(edge.target), edge.label]
     })
     const here = Object.values(drawing.edges).filter((edge) => outside.some((node) => node.id === edge.source.nodeId || node.id === edge.target.nodeId))
@@ -191,7 +191,7 @@ describe('a bike share in layers', () => {
     for (const edge of wordless) expect(said(edge), edge.id).toBe(said(drawing.nodes[edge.target.nodeId]))
     const says = (id: string): string => said(drawing.nodes[id])
     expect(['n_dock', 'n_rentals', 'n_riders_app', 'n_street', 'n_cluster', 'n_balancer'].map(says)).toEqual([
-      'The program in each dock: it checks the code that a rider types, frees the bike and reports when one is taken or back.',
+      'The program in each dock: it checks the code that a rider types, frees the bike and reports when one is taken or back, or when a lock fails.',
       'Follows every ride, from the bike taken to the bike back, and works out what it costs.',
       'Shows where the bikes are, asks for one to be freed and reports a broken one.',
       'The computer of one dock, the stand in the street that holds the bikes.',

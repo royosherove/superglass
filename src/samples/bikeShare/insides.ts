@@ -10,6 +10,10 @@ import { addTables } from './inside/tables'
 import { addRidersAppComponents } from './inside/ridersApp'
 import { addWorkshopPageComponents } from './inside/workshopPage'
 import { addDockComponents } from './inside/dock'
+import { addRiderTakesBike } from './inside/rider'
+import { addMechanicRepairsBike } from './inside/mechanic'
+import { addMapService } from './inside/mapService'
+import { addPaymentProvider } from './inside/paymentProvider'
 
 /**
  * The diagrams inside the boxes of the bike share, one row a diagram. A row names the shapes that open its
@@ -61,21 +65,21 @@ const stepsAside = (z: number): Pick<LinkSpec, 'via'> => ({ via: [[X.gateway - 1
 
 /**
  * How each call between two containers is drawn, by the key of its line: the sides it leaves and arrives by,
- * its bends, and the component that it ends at one level down. No line meets the south
+ * its bends, and the component that it ends at or comes out of one level down. No line meets the south
  * side of a shape: where the drawing is seen small the app writes a shape's name large under it. Every line of
  * the rentals service that says a component meets the service by its north side: one level down each ends
- * north of its component. The call to the payments service runs straight east
- * and goes in at the component that takes a charge: the payments service has two that could take work first.
+ * north of its component. The call to the payments service runs straight east: it comes out of the component
+ * that keeps the rides, which has nothing east of it, and goes in at the component that takes a charge.
  */
 const ROUTES: Readonly<Record<string, LinkSpec>> = {
   riders_app_to_gateway: { from: 'e', to: 'w', toOffset: -0.7, ...stepsAside(Z.north) },
   workshop_page_to_gateway: { from: 'e', to: 'w', toOffset: 0.7, ...stepsAside(Z.south) },
-  dock_to_gateway: { from: 'e', to: 'w' },
+  dock_to_gateway: { from: 'e', to: 'w', fromInside: 'report_sender' },
   gateway_to_rentals: { from: 'e', to: 'n', toOffset: -0.8, toInside: 'unlocking' },
   gateway_to_dock_events: { from: 'n', to: 'w', via: [[X.gateway, Z.north]] },
   dock_events_to_rentals: { from: 'e', to: 'n', via: [[X.rentals, Z.north]], toInside: 'dock_reports' },
-  rentals_to_database: { from: 'n', fromOffset: 0.6, to: 'w', fromInside: 'rides' },
-  rentals_to_payments: { from: 'e', to: 'w', toInside: 'charges' },
+  rentals_to_database: { from: 'n', fromOffset: 0.6, to: 'w', fromInside: 'rides', toInside: 'rides' },
+  rentals_to_payments: { from: 'e', to: 'w', fromInside: 'rides', toInside: 'charges' },
 }
 
 /**
@@ -90,25 +94,36 @@ function addContainers(d: ContentBuilder): void {
   for (const { from, to, what, how } of CALLS) d.link(from, to, { ...uses, label: `${what}\n[${how}]`, ...ROUTES[`${from}_to_${to}`] })
 }
 
+/** Where the components of the rentals service stand: two rows, and the columns from west to east. */
+const PART = { north: -140, row: 120, fleet: -720, reports: -360, unlocking: 0, rides: 360, fares: 720 } as const
+
 /**
- * The components of the rentals service in one row, so that each has nothing north of it: the two that take
- * what comes in, the one that keeps the rides, and the one that prices them. The line from the first goes round
- * the second by the south.
+ * The components of the rentals service on two rows, each with nothing north of it. On the south row the one
+ * that knows the bikes, the docks and the repairs, the one that reads what the docks report, and at the east
+ * end the one that keeps the rides: nothing stands east of it, where the call to the payments service comes
+ * out. On the north row, over the gaps of the south row, the one that lets a rider take a bike and the one that
+ * prices a ride. A line between the rows turns one corner and meets the north side of the rides beside the call
+ * to the database; no line meets a south side.
  */
 function addComponents(d: ContentBuilder): void {
   d.layer('components', { name: 'Components', color: layerTint('blue') })
-  d.shape('components', 'unlocking', { concept: 'c4-component', label: boxed('Unlocking', 'Component', 'controller'), at: [-540, 0] })
-  d.shape('components', 'dock_reports', { concept: 'c4-component', label: boxed('Dock reports', 'Component', 'listener'), at: [-180, 0] })
-  d.shape('components', 'rides', { concept: 'c4-component', label: boxed('Rides', 'Component', 'service'), at: [180, 0] })
-  d.shape('components', 'fares', { concept: 'c4-component', label: boxed('Fares', 'Component', 'service'), at: [540, 0] })
+  d.shape('components', 'unlocking', { concept: 'c4-component', label: boxed('Unlocking', 'Component', 'controller'), at: [PART.unlocking, PART.north] })
+  d.shape('components', 'dock_reports', { concept: 'c4-component', label: boxed('Dock reports', 'Component', 'listener'), at: [PART.reports, PART.row] })
+  d.shape('components', 'rides', { concept: 'c4-component', label: boxed('Rides', 'Component', 'service'), at: [PART.rides, PART.row] })
+  d.shape('components', 'fares', { concept: 'c4-component', label: boxed('Fares', 'Component', 'service'), at: [PART.fares, PART.north] })
+  d.shape('components', 'fleet', { concept: 'c4-component', label: boxed('Fleet', 'Component', 'service'), at: [PART.fleet, PART.row] })
 
-  d.link('unlocking', 'rides', { ...uses, label: 'Starts a ride', from: 's', to: 's', via: [[-540, 150], [180, 150]] })
+  d.link('unlocking', 'rides', { ...uses, label: 'Starts a ride', from: 'e', to: 'n', toOffset: -0.6 })
   d.link('dock_reports', 'rides', { ...uses, label: 'Ends a ride', from: 'e', to: 'w' })
-  d.link('rides', 'fares', { ...uses, label: 'Asks for the fare', from: 'e', to: 'w' })
+  d.link('rides', 'fares', { ...uses, label: 'Asks for the fare', from: 'n', fromOffset: 0.6, to: 'w' })
+  d.link('dock_reports', 'fleet', { ...uses, label: 'Updates bikes and docks', from: 'w', to: 'e' })
 }
 
 /** The sentence that ends the explanation of an app that opens: what a person sees inside it. */
 const ITS_COMPONENTS = 'Open it to see its components.'
+
+/** The sentence that ends the explanation of a system that others build: what a person sees inside it. */
+const WHAT_WE_USE = 'Open it to see the parts that the bike share uses.'
 
 /** The diagrams inside, each after the diagram that draws the shapes which open it. */
 export const INSIDES: readonly Inside[] = [
@@ -128,8 +143,9 @@ export const INSIDES: readonly Inside[] = [
     explained: [
       { shapes: ['unlocking'], says: ['Checks that a rider may take a bike before the dock frees it.'] },
       { shapes: ['dock_reports'], says: ['Reads each report of a dock from the queue.'] },
-      { shapes: ['rides'], says: ['Starts a ride when a bike is freed and ends it when the bike is back. It keeps every ride in the database.'] },
+      { shapes: ['rides'], says: ['Starts a ride when a bike is freed and ends it when the bike is back. It keeps every ride and its receipt in the database.'] },
       { shapes: ['fares'], says: ['Works out what a ride costs.'] },
+      { shapes: ['fleet'], says: ["Answers what the rider's app and the workshop page ask about bikes, docks and repairs."] },
     ],
     opensWith: 'Open it to see its components.',
   },
@@ -154,7 +170,7 @@ export const INSIDES: readonly Inside[] = [
     explained: [
       { shapes: ['charges'], says: ['Takes each request to charge a ride that has ended.'] },
       { shapes: ['refunds'], says: ['Gives the money back for a ride that was charged by mistake.'] },
-      { shapes: ['provider_client'], says: ['Speaks to the payment provider and reads its answers.'] },
+      { shapes: ['provider_client'], says: ['Speaks to the payment provider and takes what it reports back, at once or later by a callback.'] },
       { shapes: ['receipts'], says: ['Hands the receipt of each charge back to the rentals service, which keeps it with the ride.'] },
     ],
     opensWith: 'Open it to see its components.',
@@ -182,10 +198,10 @@ export const INSIDES: readonly Inside[] = [
     opens: ['riders_app'],
     add: addRidersAppComponents,
     explained: [
-      { shapes: ['map_screen'], says: ['Shows the docks near a rider on the street map and how many bikes each has.'] },
+      { shapes: ['map_screen'], says: ['Shows the docks near a rider on the street map and how many bikes each has, looks up a street and shows the walk to a dock.'] },
       { shapes: ['ride_screen'], says: ['Asks for a bike, shows the code that frees it and the time and price of the ride, and reports a broken bike.'] },
       { shapes: ['gateway_client'], says: ['Sends every request of the app to the gateway.'] },
-      { shapes: ['wallet'], says: ['Shows the card that a rider pays with and each receipt.'] },
+      { shapes: ['wallet'], says: ["Shows the card that a rider pays with and each receipt, and opens the payment provider's card form for a new card."] },
     ],
     opensWith: ITS_COMPONENTS,
   },
@@ -212,8 +228,42 @@ export const INSIDES: readonly Inside[] = [
       { shapes: ['bike_reader'], says: ['Reads the tag of a bike that is pushed into a slot.'] },
       { shapes: ['lock_control'], says: ['Opens and closes the lock of each slot.'] },
       { shapes: ['report_sender'], says: ['Sends each report to the gateway, and again later when the network was down.'] },
-      { shapes: ['offline_store'], says: ['Keeps the reports that could not be sent yet.'] },
+      { shapes: ['offline_store'], says: ['Keeps each report until it is sent, so that none is lost while the network is down.'] },
     ],
     opensWith: ITS_COMPONENTS,
+  },
+  // One task of each person of the system context, step by step through the containers.
+  {
+    key: 'p_rider',
+    name: 'A rider takes a bike',
+    opens: ['rider'],
+    add: addRiderTakesBike,
+    explained: [],
+    opensWith: 'Open it to see how a rider takes a bike.',
+  },
+  {
+    key: 'p_mechanic',
+    name: 'A mechanic finds broken bikes',
+    opens: ['mechanic'],
+    add: addMechanicRepairsBike,
+    explained: [],
+    opensWith: 'Open it to see how a mechanic finds broken bikes.',
+  },
+  // The two systems that others build: what the bike share uses of each.
+  {
+    key: 'x_payments',
+    name: 'The payment provider, seen from outside',
+    opens: ['payment_provider'],
+    add: addPaymentProvider,
+    explained: [],
+    opensWith: WHAT_WE_USE,
+  },
+  {
+    key: 'x_maps',
+    name: 'The map service, seen from outside',
+    opens: ['maps'],
+    add: addMapService,
+    explained: [],
+    opensWith: WHAT_WE_USE,
   },
 ]

@@ -12,10 +12,15 @@ export interface ComponentRow {
   beside: (from: string, to: string, label: string) => void
   /** A line that leaves and arrives by the north side, round the components that stand between its two ends. */
   round: (from: string, to: string, label: string) => void
+  /** A second such line to a component that one reaches already: it turns further north and arrives beside the first. */
+  roundOutside: (from: string, to: string, label: string) => void
 }
 
 /** How far north of the row a line turns that goes round a component: clear of the words of the row's own lines. */
 const NORTH_OF_ROW = 150
+
+/** A second line round to the same component: how far north of the row it turns, and how far along the north side of that component it arrives, on the half away from where it came. */
+const OUTSIDE = { north: 230, along: 0.6 } as const
 
 /**
  * The components of one container on a sheet of their own, in one row from west to east, `pitch` apart and
@@ -32,5 +37,7 @@ export function componentRow(d: ContentBuilder, pitch: number, parts: readonly C
   return {
     beside: (from, to, label) => d.link(from, to, { ...uses, label, ...(x(from) < x(to) ? { from: 'e', to: 'w' } : { from: 'w', to: 'e' }) }),
     round: (from, to, label) => d.link(from, to, { ...uses, label, from: 'n', to: 'n', via: [[x(from), -NORTH_OF_ROW], [x(to), -NORTH_OF_ROW]] }),
+    // One written bend: the router puts the second corner over the place where the line arrives.
+    roundOutside: (from, to, label) => d.link(from, to, { ...uses, label, from: 'n', to: 'n', toOffset: Math.sign(x(to) - x(from)) * OUTSIDE.along, via: [[x(from), -OUTSIDE.north]] }),
   }
 }

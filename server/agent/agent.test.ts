@@ -11,6 +11,7 @@ import { variableNames } from '../../src/api/variables.mjs'
 import { createDocument } from '../../src/model/defaults'
 import { explanationOf } from '../../src/model/explanation'
 import { TECH } from '../../src/name.mjs'
+import { headersSaying } from '../../src/api/wire.mjs'
 import { startServer } from '../app'
 import type { RunningServer } from '../app'
 import { describeOps, describeToolCall, lookOf, makesDiagram } from './activity'
@@ -107,9 +108,12 @@ interface Sent {
 }
 
 /** A chat's event stream, read one event at a time. */
-async function listen(chatId: string, at: string = base) {
+const listen = (chatId: string, at: string = base) => listenTo(`/api/agent/chats/${chatId}/events`, at)
+
+/** An event stream of the server, read one event at a time. */
+async function listenTo(pathname: string, at: string = base) {
   const stop = new AbortController()
-  const response = await fetch(`${at}/api/agent/chats/${chatId}/events`, { signal: stop.signal })
+  const response = await fetch(at + pathname, { signal: stop.signal })
   expect(response.headers.get('content-type')).toContain('text/event-stream')
   const reader = (response.body as ReadableStream<Uint8Array>).getReader()
   const decoder = new TextDecoder()
@@ -455,6 +459,92 @@ describe('a turn', () => {
     const events = await turn('c-text', { message: 'fake:hello there', harness: 'fake-text' })
     expect(textOf(events)).toBe('Plain answer to: fake:hello there\n')
     expect(events.at(-1)?.data).toMatchObject({ ok: true })
+  })
+})
+
+describe('who is at work', () => {
+  type Stream = Awaited<ReturnType<typeof listenTo>>
+  /** What a stream says next of who is at work. */
+  const said = async (stream: Stream): Promise<unknown> => (await stream.until('agents')).at(-1)?.data
+  /** A message sent under a label, as the command line and a tab of the app send theirs. */
+  const sendAs = (label: string, chatId: string, message: string) =>
+    raw('POST', `/api/agent/chats/${chatId}/turns`, { 'Content-Type': 'application/json', ...headersSaying({ client: label }) }, JSON.stringify({ diagram: 'flow', message }))
+
+  it('tells every open stream who is at work when a turn starts and when it ends, with no word of the message, the folder or what the agent did', async () => {
+    const streams = [await listenTo('/api/diagrams/flow/events'), await listenTo('/api/events')]
+    expect((await call('POST', '/api/agent/chats/w1/turns', { diagram: 'flow', message: 'fake:add a queue please', folder: root })).status).toBe(202)
+    for (const stream of streams) {
+      const started = await said(stream)
+      expect(started).toEqual({ at: [{ chat: 'w1', diagram: 'flow', from: 'other', for: expect.any(Number) }] })
+      expect(JSON.stringify(started)).not.toMatch(/queue|Added|Read|Fake|arch3d-agent/)
+      expect(await said(stream)).toEqual({ at: [] })
+      stream.close()
+    }
+    await settled('w1')
+  })
+
+  it('tells a stream that opens while a turn runs, right after its hello', async () => {
+    const chat = await listen('w2')
+    expect((await call('POST', '/api/agent/chats/w2/turns', { diagram: 'flow', message: 'fake:slow' })).status).toBe(202)
+    await chat.until('text')
+    for (const pathname of ['/api/diagrams/flow/events', '/api/events']) {
+      const late = await listenTo(pathname)
+      expect((await late.next()).event).toBe('hello')
+      expect(await late.next()).toEqual({ event: 'agents', data: { at: [{ chat: 'w2', diagram: 'flow', from: 'other', for: expect.any(Number) }] } })
+      late.close()
+    }
+    await chat.until('done')
+    chat.close()
+  })
+
+  it('says that a turn came from the command line by the label of its request', async () => {
+    const stream = await listenTo('/api/events')
+    for (const [label, from] of [
+      ['cli', 'command'],
+      ['browser-1a2b', 'page'],
+      ['a script of mine', 'other'],
+    ]) {
+      expect((await sendAs(label, 'w3', 'fake:hello')).status).toBe(202)
+      expect(await said(stream)).toMatchObject({ at: [{ chat: 'w3', from }] })
+      expect(await said(stream)).toEqual({ at: [] })
+      await settled('w3')
+    }
+    stream.close()
+  })
+
+  it('leaves a chat about a tutorial out: its start and its end are no news, and a stream that opens while it runs hears nothing of it', async () => {
+    const early = await listenTo('/api/events')
+    const chat = await listen('w4')
+    expect((await call('POST', '/api/agent/chats/w4/turns', { tutorial: { lines: ['The tutorial "First steps".'] }, message: 'fake:slow' })).status).toBe(202)
+    await chat.until('text')
+    expect((await call('GET', '/api/agent/chats/w4')).body.running).toBe(1)
+    const late = await listenTo('/api/events')
+    await chat.until('done')
+    // The first news that either stream hears is of the next chat about a diagram.
+    expect((await call('POST', '/api/agent/chats/w4b/turns', { diagram: 'flow', message: 'fake:hello' })).status).toBe(202)
+    for (const stream of [early, late]) {
+      expect(await said(stream)).toMatchObject({ at: [{ chat: 'w4b' }] })
+      stream.close()
+    }
+    chat.close()
+    await settled('w4b')
+  })
+
+  it('says how long the turn has run, not when it began', async () => {
+    const early = await listenTo('/api/events')
+    const chat = await listen('w5')
+    expect((await call('POST', '/api/agent/chats/w5/turns', { diagram: 'flow', message: 'fake:slow' })).status).toBe(202)
+    const atStart = (await said(early)) as { at: Array<{ for: number }> }
+    // The fake agent says "one ", waits 0.7 s and says "two ".
+    await chat.until('text')
+    await chat.until('text')
+    const late = await listenTo('/api/events')
+    const later = (await said(late)) as { at: Array<{ for: number }> }
+    expect(atStart.at[0].for).toBeGreaterThanOrEqual(0)
+    expect(later.at[0].for).toBeGreaterThanOrEqual(atStart.at[0].for + 600)
+    expect(later.at[0].for).toBeLessThan(600_000)
+    await chat.until('done')
+    for (const stream of [early, late, chat]) stream.close()
   })
 })
 

@@ -53,7 +53,7 @@ function addContext(d: ContentBuilder): void {
 
   d.link('rider', 'bike_share', { ...uses, label: 'Rents and returns bikes', from: 'e', to: 'n', toOffset: -0.5, toInside: 'riders_app' })
   d.link('mechanic', 'bike_share', { ...uses, label: 'Finds bikes to repair', from: 'e', to: 's', toOffset: -0.5, toInside: 'workshop_page' })
-  d.link('bike_share', 'payment_provider', { ...uses, label: 'Charges each ride', from: 's', fromOffset: 0.5, to: 'w', fromInside: 'payments' })
+  d.link('bike_share', 'payment_provider', { ...uses, label: 'Charges each ride', from: 's', fromOffset: 0.5, to: 'w', fromInside: 'payments', toInside: 'payments' })
   d.link('bike_share', 'maps', { ...uses, label: 'Gets the street map', from: 'n', fromOffset: 0.5, to: 'w', fromInside: 'riders_app' })
 }
 
@@ -62,7 +62,7 @@ const CONTEXT: readonly Explained[] = [
   { shapes: ['rider'], says: ['Rents a bike with the app, rides it and leaves it at a dock.'] },
   { shapes: ['mechanic'], says: ['Repairs the bikes that riders report as broken.'] },
   { shapes: ['bike_share'], says: ["Rents out the city's bikes, which stand in docks in the street."] },
-  { shapes: ['payment_provider'], says: ["A company outside the bike share that charges a rider's card."] },
+  { shapes: ['payment_provider'], says: ["A company outside the bike share that takes a rider's card on its own form and charges it for each ride."] },
   { shapes: ['maps'], says: ['A service outside the bike share that draws the street map in the app.'] },
 ]
 

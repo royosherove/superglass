@@ -156,6 +156,32 @@ describe('the sign of an agent at work over the diagram', () => {
     expect(sign()).toBeNull()
   })
 
+  it('is drawn in the simple interface for a run that this tab did not start: no line says that one', () => {
+    chat.lean = true
+    chatSays({ key: 'describe-1@1', began: Date.now() - 20_000, state: 'working', told: true })
+    expect(sign()?.textContent).toBe('Agent at work0:20')
+    chatSays(null)
+    expect(sign()).toBeNull()
+  })
+
+  it('stands at once, with the time it has run, for a run that began before this tab heard of it', () => {
+    chatSays({ key: 'describe-1@1', began: Date.now() - 62_000, state: 'working', told: true })
+    expect(sign()?.textContent).toBe('Agent at work1:02')
+    wait(1000)
+    expect(sign()?.textContent).toBe('Agent at work1:03')
+  })
+
+  it('waits a minute at the most for its next look, also where the computer’s clock was put back by a month', () => {
+    begins()
+    wait(1000)
+    vi.setSystemTime(Date.now() - 30 * 86_400_000)
+    const timers = vi.spyOn(globalThis, 'setTimeout')
+    wait(2000)
+    expect(timers.mock.calls.filter(([, delay]) => (delay ?? 0) > 60_000)).toEqual([])
+    expect(timers.mock.calls.length).toBeLessThan(50)
+    timers.mockRestore()
+  })
+
   it('is not on the page while someone presents or a picture is taken, and is back after', () => {
     begins()
     wait(1000)

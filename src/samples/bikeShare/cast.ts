@@ -18,12 +18,12 @@ interface Container extends Required<Pick<ShapeSpec, 'concept' | 'label'>> {
 export const CAST = {
   riders_app: { concept: 'c4-container', label: boxed("Rider's app", 'Container', 'Flutter'), says: 'Shows where the bikes are, asks for one to be freed and reports a broken one.' },
   workshop_page: { concept: 'c4-container', label: boxed('Workshop page', 'Container', 'React'), says: 'Lists the broken bikes for the mechanic, who marks each as repaired.' },
-  dock: { concept: 'c4-container', label: boxed('Dock', 'Container', 'C'), says: 'The program in each dock: it checks the code that a rider types, frees the bike and reports when one is taken or back.' },
+  dock: { concept: 'c4-container', label: boxed('Dock', 'Container', 'C'), says: 'The program in each dock: it checks the code that a rider types, frees the bike and reports when one is taken or back, or when a lock fails.' },
   gateway: { concept: 'c4-container', label: boxed('Gateway', 'Container', 'Go'), says: 'The one way in for the app, the workshop page and the docks, where each caller is checked.' },
   dock_events: { concept: 'c4-queue', label: boxed('Dock events', 'Container', 'RabbitMQ'), says: 'Holds what the docks report until the rentals service has read it.' },
   rentals: { concept: 'c4-container', label: boxed('Rentals', 'Container', 'Java'), says: 'Follows every ride, from the bike taken to the bike back, and works out what it costs.' },
   payments: { concept: 'c4-container', label: boxed('Payments', 'Container', 'Java'), says: 'Asks the payment provider to charge each ride, with keys that no other service holds.' },
-  database: { concept: 'c4-database', label: boxed('Rentals database', 'Container', 'MySQL'), says: 'Keeps the riders, the bikes and every ride.' },
+  database: { concept: 'c4-database', label: boxed('Rentals database', 'Container', 'MySQL'), says: 'Keeps the riders, the bikes, the docks, every ride and every repair.' },
 } as const satisfies Record<string, Container>
 
 export type ContainerKey = keyof typeof CAST

@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- The "Agent at work" sign over the diagram now also shows for an agent that this tab did not start: one
+  started by `superglass describe`, or one you started in another tab. It is still there after you reload
+  the page, with the right time. For programs: the diagram and workspace event streams send a new `agents`
+  event that lists the chats whose agent is working now (see "Events" in docs/api.md).
+- In the example "A bike share in three levels" (File, "Browse examples", the tab "C4"), the Rider, the
+  Mechanic, the payment provider and the map service now open too (Ctrl+Enter or Cmd+Enter, or click the
+  small mark). A person shows one task, step by step. An outside system shows the parts of it that the
+  bike share calls. Rentals also has a new component, Fleet, and the database a new table, Repairs.
 - `superglass describe` now shows what the agent is doing while you wait. In a terminal it prints a line
   for each step the agent takes, with the time since the start (`  0:07  Read package.json`), and
   `Still working` after every 30 seconds without one. The list stops after 300 steps. A script or a pipe

@@ -92,11 +92,37 @@ export interface AgentContext {
    * start the agent in a folder its request names: a server other computers can reach refuses every folder.
    */
   thisComputerOnly?: boolean
+  /** Who is asking: the request's label, or `api`. */
+  clientOf: (req: IncomingMessage) => string
+  /** Sends who is at work to every open event stream, a diagram's and the workspace's alike: called when a turn about a diagram starts and when it ends. */
+  tell: (at: AtWork[]) => void
 }
+
+/**
+ * A chat about a diagram whose agent is at work: the chat's id, the diagram's id, where the message came from
+ * (`command`: the command line, `page`: a tab of the app, `other`: any other program) and how many milliseconds
+ * the agent has worked. It holds no name and no word of the message, of the folder or of what the agent did.
+ */
+export interface AtWork {
+  chat: string
+  diagram: string
+  from: TurnFrom
+  for: number
+}
+
+type TurnFrom = 'command' | 'page' | 'other'
+
+/** The most chats that the news of who is at work names: a reader takes no longer list. */
+const MOST_AT_WORK = 16
+
+/** Where a message came from, by the label of its request. */
+const fromOf = (label: string): TurnFrom => (label === 'cli' ? 'command' : label.startsWith('browser') ? 'page' : 'other')
 
 export interface AgentService {
   /** One request under `/api/agent`; `parts` is the path after `agent`, already decoded. */
   handle: (req: IncomingMessage, res: ServerResponse, parts: string[], query: URLSearchParams) => Promise<void>
+  /** Every chat about a diagram whose agent is at work now. A chat about a tutorial is left out. */
+  atWork: () => AtWork[]
   /** Stops every agent that is running. Called when the server closes. */
   close: () => Promise<void>
 }
@@ -154,6 +180,8 @@ interface Turn {
   harness: string
   /** What answers, as a person reads it: the harness's name, kept so that a later change of the recipes does not rename it. */
   harnessName: string
+  /** Where the message came from, by the label of its request. Never kept: only a turn at work says it. */
+  from: TurnFrom
   /** The model and the effort the turn was asked with: the recipe's own options, or null for "as it is set up". */
   chosen: Chosen
   /** The folder of the person's that the agent is started in for this turn (./folder.ts), or null: the chat's own working folder. Never kept. */
@@ -382,6 +410,7 @@ function turnFrom(said: SaidTurn): Turn {
     message: said.message,
     harness: said.harness,
     harnessName: said.harnessName,
+    from: 'other',
     chosen: { model: chosen(said.model, said.modelName), effort: chosen(said.effort, said.effortName) },
     folder: null,
     web: NO_WEB,
@@ -719,6 +748,13 @@ export function createAgentService(context: AgentContext): AgentService {
     return places.reduce((said, place) => saidFrom(said, path.dirname(place), SCRATCH_SAID), own)
   }
 
+  const atWork = (): AtWork[] => {
+    const now = Date.now()
+    return [...chats.values()]
+      .flatMap((chat) => (chat.running === null || chat.diagram === null ? [] : [{ chat: chat.chatId, diagram: chat.diagram, from: chat.running.from, for: Math.max(0, now - Date.parse(chat.running.startedAt)) }]))
+      .slice(0, MOST_AT_WORK)
+  }
+
   /** Ends a turn for everyone watching. Only the first call counts. */
   const end = (chat: Chat, turn: Turn, outcome: { ok: boolean; stopped?: boolean; error?: string; cause?: SetupCause }): void => {
     if (turn.done) return
@@ -740,6 +776,7 @@ export function createAgentService(context: AgentContext): AgentService {
     turn.suggested = []
     if (chat.running === turn) chat.running = null
     running.delete(turn)
+    if (chat.diagram !== null) context.tell(atWork())
     // The turn has shown whether its agent answers: the look anew that the page asks for right after it looks.
     for (const [key, known] of detected) if (key.startsWith(`${turn.harness}\n`)) known.turnSince = true
     chat.editedMeanwhile = chat.editedNow
@@ -1149,6 +1186,7 @@ export function createAgentService(context: AgentContext): AgentService {
       message,
       harness: recipe.id,
       harnessName: recipe.name,
+      from: fromOf(context.clientOf(req)),
       chosen: { model: model.option, effort: effort.option },
       folder: folder.folder === null ? null : { real: folder.folder, written: folder.written, is: folder.is },
       web: webGiven(web.stand, message),
@@ -1180,6 +1218,7 @@ export function createAgentService(context: AgentContext): AgentService {
     chat.harness = recipe.id
     chat.editedNow = false
     running.add(turn)
+    if (subject.sort === 'diagram') context.tell(atWork())
     void run(chat, turn, recipe, status.file, subject, readUi(body.ui), settings.limits)
     context.send(res, 202, { chatId, turn: turn.turn })
   }
@@ -1298,6 +1337,7 @@ export function createAgentService(context: AgentContext): AgentService {
   }
 
   return {
+    atWork,
     async handle(req, res, parts, query) {
       const method = req.method ?? 'GET'
       const allow = (...methods: string[]): void => {

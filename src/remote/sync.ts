@@ -18,6 +18,7 @@ import { playbackIsAnimating } from '../factory/stage'
 import { HISTORY_LIMIT, historyStep, useDoc } from '../store/docStore'
 import { noteOutsideChange } from '../store/flags'
 import { useUI } from '../store/uiStore'
+import { agentsNews, agentsNewsLost } from '../ui/agentSign/news'
 import { listed } from '../ui/wrap/words'
 import { GLIDE_MAX_SHAPES, GLIDE_MS, glideFrame, movedShapes, openAlong, settled } from './glide'
 import { FREE_HAND, shapeInHand, stageInHand, waitsForHand, whenHandFree } from './hand'
@@ -884,7 +885,9 @@ class Session {
       void this.reload(own ? null : change.by)
     })
     events.addEventListener('extensions', (event) => workspaceNews((event as MessageEvent<string>).data))
+    events.addEventListener('agents', (event) => agentsNews((event as MessageEvent<string>).data))
     events.addEventListener('error', () => {
+      agentsNewsLost()
       useRemote.setState({ connected: false })
       // The browser reconnects by itself after a dropped connection, but gives up when it gets an answer that
       // is not a stream (a proxy saying the server is away). Then it is up to us.
@@ -1129,6 +1132,7 @@ class Session {
     this.retry = null
     this.events?.close()
     this.events = null
+    agentsNewsLost()
     for (const stop of this.stops.splice(0)) stop()
   }
 }

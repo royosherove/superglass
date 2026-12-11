@@ -128,7 +128,7 @@ describe('a bike share in three levels', () => {
     expect(shapes(drawing, 'containers').map((node) => [node.concept, node.label, does(node)])).toEqual(Object.values(CAST).map((container) => [container.concept, container.label, container.says]))
   })
 
-  it('opens the rentals container into its four components, in the diagram inside it', () => {
+  it('opens the rentals container into its five components, in the diagram inside it', () => {
     const drawing = doc()
     const rentals = shapes(drawing, 'containers').find((node) => called(node) === 'Rentals')
     expect(rentals?.explodesTo).toBe(LEVELS.components)
@@ -139,12 +139,15 @@ describe('a bike share in three levels', () => {
       ['Dock reports', 'c4-component'],
       ['Rides', 'c4-component'],
       ['Fares', 'c4-component'],
+      ['Fleet', 'c4-component'],
     ])
     expect(lines(drawing, 'components')).toEqual([
       ['Unlocking', 'Rides', 'Starts a ride'],
       ['Dock reports', 'Rides', 'Ends a ride'],
       ['Rides', 'Fares', 'Asks for the fare'],
+      ['Dock reports', 'Fleet', 'Updates bikes and docks'],
     ])
+    expect(Object.values(level(drawing, 'components').edges).flatMap((edge) => [edge.source.side, edge.target.side])).not.toContain('s')
   })
 
   it('opens each diagram of the list by the shapes that its row names, under the name of its row, and no other shape opens', () => {
@@ -170,12 +173,16 @@ describe('a bike share in three levels', () => {
       ['Rider', 'Bike share', 'goes in at', "Rider's app"],
       ['Mechanic', 'Bike share', 'goes in at', 'Workshop page'],
       ['Bike share', 'Payment provider', 'comes out of', 'Payments'],
+      ['Bike share', 'Payment provider', 'goes in at', 'Payments'],
       ['Bike share', 'Map service', 'comes out of', "Rider's app"],
     ])
     expect(ways('containers')).toEqual([
+      ['Dock', 'Gateway', 'comes out of', 'Report sender'],
       ['Gateway', 'Rentals', 'goes in at', 'Unlocking'],
       ['Dock events', 'Rentals', 'goes in at', 'Dock reports'],
       ['Rentals', 'Rentals database', 'comes out of', 'Rides'],
+      ['Rentals', 'Rentals database', 'goes in at', 'Rides'],
+      ['Rentals', 'Payments', 'comes out of', 'Rides'],
       ['Rentals', 'Payments', 'goes in at', 'Charges'],
     ])
   })
@@ -274,7 +281,7 @@ describe.each(THEMES)('a bike share in three levels, in the %s theme', (theme) =
   it.each([
     { which: 'context', sources: ['Rider', 'Mechanic'], sinks: ['Payment provider', 'Map service'] },
     { which: 'containers', sources: ["Rider's app", 'Workshop page', 'Dock'], sinks: ['Payments', 'Rentals database'] },
-    { which: 'components', sources: ['Unlocking', 'Dock reports'], sinks: ['Fares'] },
+    { which: 'components', sources: ['Unlocking', 'Dock reports'], sinks: ['Fares', 'Fleet'] },
   ] as const)('has a data flow on the level of the $which that starts at $sources, ends at $sinks and strands nothing on the way', ({ which, sources, sinks }) => {
     const drawing = doc(theme)
     const flow = flowShape(alone(drawing, which))

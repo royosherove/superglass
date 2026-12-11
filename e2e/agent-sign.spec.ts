@@ -2,12 +2,14 @@ import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { DISMISS, SIGN_SAYS } from '../src/ui/agentSign/words.ts'
 import { openApp, sideTab, viewAtRest } from './helpers.ts'
-import { madeMicrophone, noRealRecogniser, standInServer } from './voice/standIn.ts'
+import { madeMicrophone, noRealRecogniser, openOnWorkspaceDiagram, standInServer } from './voice/standIn.ts'
 
 /*
  * The sign of an agent at work over the diagram, on a person's road: a message sent in the Agent tab, the side
  * panel hidden, the sign at the bottom right until the answer is there. NO REAL AGENT: the server is the voice
- * cases' stand-in (routes), and one route more leaves the chat's turn open until a case lets it end.
+ * cases' stand-in (routes), and one route more leaves the chat's turn open until a case lets it end. For an
+ * agent that this tab did not start (the command line's), the stand-in's stream of the diagram says who is at
+ * work, as the server's does.
  */
 
 const SIGN = '[data-testid="agent-sign"]'
@@ -198,5 +200,97 @@ test('in the simple interface the line above the diagram says â€œAgent at workâ€
   await expect(page.locator(SIGN)).toHaveCount(0)
   held.end(true)
   await expect(page.locator(CHIP)).toHaveCount(0, { timeout: 20_000 })
+  expect(errors).toEqual([])
+})
+
+interface Told {
+  /** The server says that an agent has worked on the diagram for so long, in a chat that is not this tab's. */
+  begins: (agoMs: number) => void
+  /** The server says that nobody is at work. */
+  ends: () => void
+}
+
+/**
+ * The stand-in server, whose stream of the diagram says who is at work as the server's does: after `hello`
+ * while an agent works, and once when it has ended. The stream ends after it and the page asks again 0.3 s
+ * later, so a change is heard within that time.
+ */
+async function serverSaysWhoIsAtWork(page: Page): Promise<Told> {
+  await standInServer(page)
+  let began: number | null = null
+  let endToSay = false
+  let revision = 0
+  await page.route(
+    (url) => url.pathname.startsWith('/api/diagrams'),
+    (route) => {
+      const { pathname } = new URL(route.request().url())
+      const method = route.request().method()
+      const stream = /^\/api\/diagrams\/([^/]+)\/events$/.exec(pathname)
+      if (!stream) {
+        // The stand-in's count of the diagram's revisions, kept beside it: `hello` says the true one.
+        if (method === 'POST' && pathname === '/api/diagrams') revision = 1
+        else if (method === 'PUT' && /^\/api\/diagrams\/[^/]+$/.test(pathname)) revision += 1
+        return route.fallback()
+      }
+      const id = decodeURIComponent(stream[1])
+      const at = began === null ? [] : [{ chat: 'describe-1a2b', diagram: id, from: 'command', for: Date.now() - began }]
+      const events = ['retry: 300\n\n', `event: hello\ndata: ${JSON.stringify({ id, revision })}\n\n`]
+      if (began !== null || endToSay) events.push(`event: agents\ndata: ${JSON.stringify({ at })}\n\n`)
+      endToSay = false
+      return route.fulfill({ contentType: 'text/event-stream', body: events.join('') })
+    },
+  )
+  return {
+    begins: (agoMs) => void (began = Date.now() - agoMs),
+    ends: () => {
+      began = null
+      endToSay = true
+    },
+  }
+}
+
+/** The sign's clock, in seconds. */
+const secondsSaid = async (page: Page): Promise<number> => {
+  const [minutes, seconds] = ((await page.locator(`${SIGN} .agent-sign__clock`).textContent()) ?? '').split(':').map(Number)
+  return minutes * 60 + seconds
+}
+
+test('a person opens the address the command printed while the agent draws: the sign stands, and leaves when the agent is done (the classic interface, then the simple one, AI factory, 1280 x 720)', async ({ page }) => {
+  const told = await serverSaysWhoIsAtWork(page)
+  const errors = await openOnWorkspaceDiagram(page, WIDE)
+  // This tab sends nothing, and its Agent tab is not in front.
+  await sideTab(page, 'Design').click()
+  const sign = page.locator(SIGN)
+  await expect(sign).toHaveCount(0)
+
+  told.begins(20_000)
+  await expect(sign).toHaveAttribute('data-state', 'working', { timeout: 20_000 })
+  await expect(sign.locator('.agent-sign__words')).toHaveText(SIGN_SAYS.working)
+  expect(await secondsSaid(page)).toBeGreaterThanOrEqual(20)
+  // In the simple interface no line says a run that this tab did not start: the sign says it there too.
+  await page.locator('button.chrome-status__shell').click()
+  await expect(page.locator('.app')).toHaveClass(/(^| )app--lean( |$)/)
+  await expect(sign).toHaveAttribute('data-state', 'working')
+  await expect(page.locator(CHIP)).toHaveCount(0)
+
+  told.ends()
+  await expect(sign).toHaveCount(0, { timeout: 20_000 })
+  expect(errors).toEqual([])
+})
+
+test('a person reloads the page while an agent works on the diagram: the sign stands again and says how long the agent has worked, with the Agent tab not opened (the classic interface, AI factory, 1280 x 720)', async ({ page }) => {
+  const told = await serverSaysWhoIsAtWork(page)
+  const errors = await openOnWorkspaceDiagram(page, WIDE)
+  told.begins(20_000)
+  const sign = page.locator(SIGN)
+  await expect(sign).toHaveAttribute('data-state', 'working', { timeout: 20_000 })
+
+  await page.reload()
+  await expect(sign).toHaveAttribute('data-state', 'working', { timeout: 60_000 })
+  await expect(page.locator('[data-agent-message]')).toHaveCount(0)
+  expect(await secondsSaid(page)).toBeGreaterThanOrEqual(20)
+
+  told.ends()
+  await expect(sign).toHaveCount(0, { timeout: 20_000 })
   expect(errors).toEqual([])
 })

@@ -50,7 +50,11 @@ export function standsNow(stands: Stands | null, run: Run | null, { now, mayCome
     return mayCome && now >= run.began + COMES_AFTER_MS ? { key: run.key, began: run.began, endedAt: null, leavesAt: null } : stands
   }
   if (!same) return stands
-  if (stands.endedAt === null) return { ...stands, endedAt: now, leavesAt: run.state === 'failed' && !chatShown ? null : now + END_STAYS_MS }
+  if (stands.endedAt === null) {
+    // Dated by the run, not by this look: the look may come long after, when the diagram is on the stage again.
+    const endedAt = run.ended ?? now
+    return { ...stands, endedAt, leavesAt: run.state === 'failed' && !chatShown ? null : endedAt + END_STAYS_MS }
+  }
   return stands.leavesAt === null && chatShown ? { ...stands, leavesAt: now } : stands
 }
 

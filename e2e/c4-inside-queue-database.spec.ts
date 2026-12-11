@@ -86,7 +86,7 @@ test('in “A bike share in three levels” the queue and the database each wear
   await expect.poll(() => openDiagram(page)).toBe('g_t_database')
   await viewAtRest(page)
   expect(await path(page)).toEqual(['A bike share in three levels', 'Containers of the bike share', 'Tables of the rentals database'])
-  expect(Object.keys(await onStage(page))).toEqual(['Rides', 'Riders', 'Bikes', 'Docks'])
+  expect(Object.keys(await onStage(page))).toEqual(['Rides', 'Riders', 'Bikes', 'Docks', 'Repairs'])
   expect(await signsDrawn(page)).toBe(0)
   expect(errors).toEqual([])
 })

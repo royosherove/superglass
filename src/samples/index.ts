@@ -276,7 +276,7 @@ const REGISTRY: Sample[] = [
   {
     id: 'c4-three-levels',
     name: 'A bike share in three levels',
-    description: "A C4 model of a city's bike share: its system context, the containers inside the system and the components inside one container.",
+    description: "A C4 model of a city's bike share: its system context, the containers inside the system and what is inside each container.",
     category: 'c4',
     // Each level is one sheet: every name can be read in the flat view, so it opens there.
     opens: { mode: '2d' },
