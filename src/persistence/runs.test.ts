@@ -526,7 +526,8 @@ describe('a run as a file', () => {
     // Each sort of file takes off its own extension only: a diagram's name is not a run's, nor the other way.
     expect(runFileNameFor('Payments.superglass.json')).toBe('Payments.superglass.superglass-run.json')
     expect(fileNameFor('draft.superglass-run.json')).toBe('draft.superglass-run.superglass.json')
-    expect(fileNameFor('NUL.superglass-run.json')).toBe('NUL.superglass-run.superglass.json')
+    // Windows reads everything before the first dot as a device's name: Save tells it as an export does.
+    expect(fileNameFor('NUL.superglass-run.json')).toBe('Diagram NUL.superglass-run.superglass.json')
     expect(fileNameFor('Draft.SUPERGLASS-RUN.JSON')).toBe('Draft.SUPERGLASS-RUN.superglass.json')
   })
 

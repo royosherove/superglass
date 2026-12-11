@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- The name of a file that you save or export no longer holds invisible characters: a zero-width space, a blank
+  filler, a variation selector, a character that turns the direction of a line (that one became a space
+  before). A drawing whose name shows nothing, such as blank fillers alone or a lone accent, is saved and
+  exported as "Untitled diagram".
 - In "What it needs", a need that is yes or no is picked as "Yes" or "No", a count is a number field, and a need
   that takes one word of a list is picked from that list. "Add a need" lists the slot's own needs first; the
   others are under "More needs", from A to Z.

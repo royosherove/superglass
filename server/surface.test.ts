@@ -298,7 +298,7 @@ describe('POST /api/diagrams/:id/export: what to export, and Markdown', () => {
     expect(refused.body.error).toBe('The design document tells the whole drawing as text, every layer and every diagram inside it, and takes no option: leave "options.diagram" out.')
   })
 
-  it('names the file in the answer\'s header for a drawing whose name holds half a pair of a letter: the export is answered', async () => {
+  it('names the file in the answer\'s header for a drawing whose name holds half a pair of a letter: the export is answered, and the half is left out of the name', async () => {
     const half = String.fromCharCode(0xd83d)
     const made = await call('POST', '/api/diagrams', { name: `Half${half} a pair`, ops: [{ op: 'addShape', concept: 'agent', label: 'A' }] })
     expect(made.status).toBe(201)
@@ -306,8 +306,8 @@ describe('POST /api/diagrams/:id/export: what to export, and Markdown', () => {
       const written = await call('POST', `/api/diagrams/${made.body.id}/export`, { format: 'md', options: { what } })
       expect(written.status).toBe(200)
       const header = written.headers.get('content-disposition') ?? ''
-      expect(header).toContain('filename="Half_ a pair')
-      expect(header).toContain(`filename*=UTF-8''Half%EF%BF%BD%20a%20pair`)
+      expect(header).toContain('filename="Half a pair')
+      expect(header).toContain(`filename*=UTF-8''Half%20a%20pair`)
     }
   })
 

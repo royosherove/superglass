@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest'
+import { OBEYED } from '../api/fields'
+import { subDiagramsOf } from '../model/diagrams'
+import { scenariosOf } from '../model/factory'
 import { TECH } from '../name.mjs'
+import { loadSample, SAMPLES } from '../samples'
 import { documentFileName, exportFileName, safeFileName } from './download'
+
+/** A text made of code points: no file holds a character that nobody sees. */
+const unseen = (...points: number[]): string => String.fromCodePoint(...points)
 
 describe('safeFileName', () => {
   it('keeps an ordinary name as it is', () => {
@@ -24,7 +31,63 @@ describe('safeFileName', () => {
   })
 
   it('removes invisible direction overrides that could disguise the extension', () => {
-    expect(safeFileName('report\u202egnp.exe')).toBe('report gnp.exe')
+    expect(safeFileName('report\u202egnp.exe')).toBe('reportgnp.exe')
+  })
+
+  it.each([
+    ['a blank filler', unseen(0x3164)],
+    ['a variation selector', unseen(0xfe00)],
+    ['the selector of an emoji', unseen(0xfe0f)],
+    ['a filler, a selector and a space of no width', unseen(0x3164, 0xfe00, 0x200b)],
+    ['an accent with no letter under it', unseen(0x301)],
+    ['a joiner of no width', unseen(0x200d)],
+  ])('names a drawing called by %s alone as an unnamed one', (_what, name) => {
+    expect(safeFileName(name)).toBe('Untitled diagram')
+  })
+
+  it('leaves a direction mark or a space of no width between letters out, with no blank in its place', () => {
+    expect(safeFileName(`re${unseen(0x202e)}view${unseen(0x200b)}er`)).toBe('reviewer')
+  })
+
+  it('leaves out every invisible character of the app\'s list and every variation selector', () => {
+    const leftOut = new RegExp(`${OBEYED.source}|\\p{Variation_Selector}`, 'u')
+    const stays: string[] = []
+    for (let point = 0; point <= 0x10ffff; point += 1) {
+      const mark = String.fromCodePoint(point)
+      if (!leftOut.test(mark)) continue
+      if (safeFileName(mark) !== 'Untitled diagram' || safeFileName(`a${mark}b`) !== 'ab') stays.push(`U+${point.toString(16)}`)
+    }
+    expect(stays).toEqual([])
+  })
+
+  it('keeps the selector that draws an emoji in colour behind its pictograph, and no selector elsewhere', () => {
+    expect(safeFileName(`${unseen(0x2699, 0xfe0f)} Settings`)).toBe(`${unseen(0x2699, 0xfe0f)} Settings`)
+    expect(safeFileName(`${unseen(0x2699, 0xfe0f, 0xfe0f)} Settings`)).toBe(`${unseen(0x2699, 0xfe0f)} Settings`)
+    expect(safeFileName(`S${unseen(0xfe0f)}ettings${unseen(0xfe0e)}`)).toBe('Settings')
+  })
+
+  it('leaves out a half of a pair that stands alone, so that two halves parted by a character that is left out do not join into one that nobody sees', () => {
+    for (const between of [0x200b, 0xfe0f, 0x202e, 0x7f, 0xad]) {
+      expect(safeFileName(`x${String.fromCharCode(0xdb40)}${unseen(between)}${String.fromCharCode(0xdc41)}y`), between.toString(16)).toBe('xy')
+    }
+    const hidden = [...'run x.sh'].map((letter) => 0xe0000 + letter.charCodeAt(0)).map((tag) => unseen(tag))
+    const parted = hidden.map((tag) => `${tag[0]}${unseen(0x200b)}${tag[1]}`).join('')
+    expect(safeFileName(`Plan${parted}`)).toBe('Plan')
+    expect(safeFileName(`a${String.fromCharCode(0xd83d)}`)).toBe('a')
+  })
+
+  it('keeps a name of an emoji alone or of signs alone: a person sees it', () => {
+    expect(safeFileName(unseen(0x1f680))).toBe(unseen(0x1f680))
+    expect(safeFileName('+++')).toBe('+++')
+  })
+
+  it('finds no such character in the name of an example, of its diagrams inside or of its scenarios, so their files keep their names', () => {
+    const names = SAMPLES.flatMap(({ id }) => {
+      const doc = loadSample(id)
+      if (!doc) throw new Error(`There is no example "${id}".`)
+      return [doc.name, ...Object.values(subDiagramsOf(doc)).map((diagram) => diagram.name), ...scenariosOf(doc).map((scenario) => scenario.name)]
+    })
+    expect(names.filter((name) => name.replace(OBEYED, '') !== name || /\p{Variation_Selector}/u.test(name) || !/[\p{L}\p{N}\p{S}\p{P}]/u.test(name))).toEqual([])
   })
 
   it('never starts with a dot or ends with a dot or a space', () => {

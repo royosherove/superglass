@@ -1,3 +1,4 @@
+import { showsNothing, withoutUnseen } from '../api/unseen'
 import { fileNameParts } from '../model/fileEnds'
 
 /**
@@ -5,11 +6,11 @@ import { fileNameParts } from '../model/fileEnds'
  */
 
 /**
- * Characters that cannot be part of a file name on Windows, macOS or Linux; control characters; and the
- * invisible direction overrides that can make a name read as something it is not.
+ * Characters that cannot be part of a file name on Windows, macOS or Linux, and the control characters. The
+ * invisible ones, a direction override among them, are gone by then (`withoutUnseen`).
  */
 // oxlint-disable-next-line no-control-regex -- control characters are part of what a file name must not contain
-const FORBIDDEN = /[<>:"/\\|?*\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g
+const FORBIDDEN = /[<>:"/\\|?*\u0000-\u001f]/g
 /** Names Windows keeps for devices, with or without an extension. */
 const RESERVED = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/i
 /** Longest name before the extension, in characters: comfortably inside every file system's limit. */
@@ -21,11 +22,12 @@ const DOCUMENT_ENDING = ' - design document'
 
 /**
  * A diagram's name made safe to use as a file name on any system, keeping it readable: spaces, capitals and
- * non-Latin letters survive; path separators and other illegal characters become spaces.
+ * non-Latin letters survive; path separators and other illegal characters become spaces; invisible characters
+ * are left out, so a name in which nothing is seen is the fallback.
  * The rules are the ones the app saves diagrams under, so "Save" and "Export" give a diagram the same name.
  */
 export function safeFileName(name: string, fallback = 'Untitled diagram'): string {
-  const whole = name.normalize('NFC')
+  const whole = withoutUnseen(name).normalize('NFC')
   // A diagram named after the file it was opened from must not carry that file's extension into another one.
   let base = (fileNameParts('drawing', whole, 'in any capitals')?.stem ?? whole.replace(/\.json$/i, ''))
     .replace(FORBIDDEN, ' ')
@@ -34,7 +36,7 @@ export function safeFileName(name: string, fallback = 'Untitled diagram'): strin
   base = Array.from(base).slice(0, MAX_BASE_LENGTH).join('')
   // Windows drops trailing dots and spaces; a leading dot hides the file on macOS and Linux.
   base = base.replace(/^[. ]+|[. ]+$/g, '')
-  if (base === '') return fallback
+  if (showsNothing(base)) return fallback
   if (RESERVED.test(base)) return `${base} diagram`
   // Windows reads everything before the first dot as the device name, so `con.backup` is refused as well.
   if (RESERVED.test(base.split('.')[0].trim())) return `Diagram ${base}`

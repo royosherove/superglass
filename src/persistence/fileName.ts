@@ -1,3 +1,4 @@
+import { showsNothing, withoutUnseen } from '../api/unseen.ts'
 import { lastOf } from '../drop/words.ts'
 import { fileEndsRead, fileEndWritten } from '../model/fileEnds.ts'
 
@@ -44,22 +45,23 @@ export const namedAsDiagram = (name: string): boolean => diagramEnding(name) !==
 const MAX_BASE_LENGTH = 80
 
 /**
- * Characters that cannot be part of a file name on Windows, macOS or Linux; control characters; and the
- * invisible direction overrides that can make a name read as something it is not.
+ * Characters that cannot be part of a file name on Windows, macOS or Linux, and the control characters. The
+ * invisible ones, a direction override among them, are gone by then (`withoutUnseen`).
  */
 // oxlint-disable-next-line no-control-regex -- control characters are part of what a file name must not contain
-const FORBIDDEN = /[<>:"/\\|?*\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g
+const FORBIDDEN = /[<>:"/\\|?*\u0000-\u001f]/g
 
 /** Names Windows keeps for devices, with or without an extension. */
 const RESERVED = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/i
 
 /**
- * A name made safe for any file system, without an extension; `fallback` when nothing of it is left.
+ * A name made safe for any file system, without an extension and without its invisible characters; `fallback`
+ * when nothing that a person sees is left of it.
  * `extension` is what is taken off the end first: the extension the name will be given, in the forms it may
  * already end with.
  */
 function baseName(name: string, fallback: string, extension: RegExp): string {
-  let base = name
+  let base = withoutUnseen(name)
     .normalize('NFC')
     // Something named after the file it was opened from must not grow a second extension.
     .replace(extension, '')
@@ -69,8 +71,11 @@ function baseName(name: string, fallback: string, extension: RegExp): string {
   base = Array.from(base).slice(0, MAX_BASE_LENGTH).join('')
   // Windows drops trailing dots and spaces; a leading dot hides the file on macOS and Linux.
   base = base.replace(/^[. ]+|[. ]+$/g, '')
-  if (base === '') base = fallback
-  if (RESERVED.test(base)) base = `${base} ${fallback.split(' ').pop()}`
+  if (showsNothing(base)) base = fallback
+  const kind = fallback.split(' ').pop() ?? ''
+  if (RESERVED.test(base)) return `${base} ${kind}`
+  // Windows reads everything before the first dot as the device name, so `con.backup` is refused as well.
+  if (RESERVED.test(base.split('.')[0].trim())) return `${kind.charAt(0).toUpperCase()}${kind.slice(1)} ${base}`
   return base
 }
 

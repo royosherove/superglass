@@ -1,6 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { exportFileName } from '../export/download'
+import { subDiagramsOf } from '../model/diagrams'
 import { TECH } from '../name.mjs'
-import { diagramEnding, fileNameFor, namedAsDiagram } from './fileName'
+import { loadSample, SAMPLES } from '../samples'
+import { diagramEnding, FILE_EXTENSION, fileNameFor, namedAsDiagram } from './fileName'
 
 type FileNames = typeof import('./fileName')
 
@@ -50,9 +53,29 @@ describe('fileNameFor', () => {
     ['ארכיטקטורת תשלומים', 'ארכיטקטורת תשלומים.superglass.json'],
     ['支付 🚀', '支付 🚀.superglass.json'],
     // An override that would make the name read backwards is not
-    ['invoice\u202egnp.exe', 'invoice gnp.exe.superglass.json'],
+    ['invoice\u202egnp.exe', 'invoicegnp.exe.superglass.json'],
+    // Invisible characters are left out, and a name in which nothing is seen is an untitled diagram's
+    [`re${String.fromCodePoint(0x200b)}view`, 'review.superglass.json'],
+    [String.fromCodePoint(0x3164, 0xfe00), 'Untitled diagram.superglass.json'],
+    [String.fromCodePoint(0x301), 'Untitled diagram.superglass.json'],
+    // Windows reads everything before the first dot as a device's name
+    ['nul.txt', 'Diagram nul.txt.superglass.json'],
+    [`nul${String.fromCodePoint(0x200b)}.txt`, 'Diagram nul.txt.superglass.json'],
   ])('%j → %j', (name, expected) => {
     expect(fileNameFor(name)).toBe(expected)
+  })
+
+  it('names a saved drawing as an export of it is named, for every example and for names of invisible characters', () => {
+    const made = (...points: number[]): string => String.fromCodePoint(...points)
+    const tries = [made(0x3164), made(0xfe0f), made(0x301), made(0x200d), `re${made(0x202e)}view${made(0x200b)}er`, `${made(0x2699, 0xfe0f)} Settings`, made(0x1f680), '+++']
+    // A device's name of Windows before a dot: with and without a character that is left out between them.
+    tries.push('nul.txt', 'con.backup', 'aux .h', `nul${made(0x200b)}.txt`, `x${String.fromCharCode(0xdb40)}${made(0x200b)}${String.fromCharCode(0xdc41)}y`)
+    const examples = SAMPLES.flatMap(({ id }) => {
+      const doc = loadSample(id)
+      if (!doc) throw new Error(`There is no example "${id}".`)
+      return [doc.name, ...Object.values(subDiagramsOf(doc)).map((diagram) => diagram.name)]
+    })
+    for (const name of [...tries, ...examples]) expect(fileNameFor(name)).toBe(exportFileName(name, FILE_EXTENSION))
   })
 
   it('shortens very long names without cutting a character in half', () => {
