@@ -10,6 +10,7 @@ sends risky ones to an approval gate. There the work waits for a yes: the person
 
 - Pack `decisions`: 6 shapes, all in the category Decisions (`superglass catalogue --group Decisions`).
 - In the app: the Library, under Decisions.
+- From a terminal: `superglass catalogue --pack decisions` prints this page.
 - By id: `superglass add-shape <diagram> --concept decision-model`, or [the operation](../../docs/api.md#operations)
   `{ "op": "addShape", "concept": "decision-model" }`.
 - What can be set on one: `superglass add-shape --help` (label, layer, place, zone, size, colour).

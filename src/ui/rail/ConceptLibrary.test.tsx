@@ -4,14 +4,17 @@ import { createRoot } from 'react-dom/client'
 import type { Root } from 'react-dom/client'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { CONCEPT_GROUPS, createDocument } from '../../model/defaults'
+import { packFacts } from '../../model/packFacts'
 import { useDoc } from '../../store/docStore'
 import { chooseShapeGrouping } from '../../store/shapeGrouping'
 import { useUI } from '../../store/uiStore'
+import { armedConcept } from './arm'
 import { AWS_SECTION } from './aws'
 import { ConceptLibrary } from './ConceptLibrary'
 import type { ConceptLibraryProps } from './ConceptLibrary'
+import { RECENT_SECTION } from './library'
 import { packGroups } from './packGroups'
-import { forgetRecentConcepts } from './recent'
+import { forgetRecentConcepts, rememberConcept } from './recent'
 
 /**
  * The Library as it opens from its button: its sections by pack or by category, the two words that choose between
@@ -68,6 +71,9 @@ const field = () => document.querySelector<HTMLInputElement>('input[aria-label="
 const lit = () => library()?.querySelector('[data-pick][data-active]')?.getAttribute('data-pick') ?? null
 
 const indexBar = () => library()?.querySelector<HTMLElement>('.rail-library__index') ?? null
+const litName = () => indexRows().find((row) => row.getAttribute('aria-current') === 'true')?.getAttribute('data-section-jump') ?? null
+const barRow = () => indexBar()?.querySelector<HTMLButtonElement>('[data-bar-row]') ?? null
+const packsForBar = () => library()?.querySelector<HTMLElement>('[data-bar-chooser]') ?? null
 /** Which edges of the index say that it goes on: [its head, its foot]. */
 const goesOn = () => [indexBar()?.hasAttribute('data-more-above'), indexBar()?.hasAttribute('data-more-below')]
 
@@ -96,6 +102,9 @@ function click(element: Element | null | undefined): void {
   if (!element) throw new Error('nothing to click')
   act(() => (element as HTMLElement).click())
 }
+
+/** A press of the pointer: a click that says so, where `click` above is a press of a key. */
+const press = (element: Element | null) => act(() => void element?.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 })))
 
 /** What a tooltip tells a mouse that rests on `element` for longer than the kit's pause: its words, or null where none comes. */
 function saidAtRest(element: Element | undefined): string | null {
@@ -294,13 +303,8 @@ describe('the Library by pack and by category', () => {
 })
 
 describe('the row “Show on left bar…” at the foot of the index, and the list that it opens', () => {
-  const barRow = () => indexBar()?.querySelector<HTMLButtonElement>('[data-bar-row]') ?? null
-  const packsForBar = () => library()?.querySelector<HTMLElement>('[data-bar-chooser]') ?? null
   const firstTick = () => packsForBar()?.querySelector<HTMLInputElement>('input[type="checkbox"]') ?? null
   const shapes = () => library()?.querySelectorAll('[data-pick]').length ?? 0
-  const litName = () => indexRows().find((row) => row.getAttribute('aria-current') === 'true')?.getAttribute('data-section-jump') ?? null
-  /** A press of the pointer: a click that says so, where `click` above is a press of a key. */
-  const press = (element: Element | null) => act(() => void element?.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 })))
 
   it('ends the index by pack, under “AWS”, and is no name of a section; by category it is not there', () => {
     open()
@@ -383,5 +387,146 @@ describe('the row “Show on left bar…” at the foot of the index, and the li
     expect(button().getAttribute('aria-label')).toBe('Library. Search every shape')
     act(() => chooseShapeGrouping('category'))
     expect(button().getAttribute('aria-label')).toBe('Library. Search every shape, with the flow and architecture sets')
+  })
+})
+
+describe('a pack’s page, in place of the shapes', () => {
+  const page = () => library()?.querySelector<HTMLElement>('[data-pack-page]') ?? null
+  const pageName = () => page()?.querySelector('h3')?.textContent ?? null
+  const pageRows = () => page()?.querySelector<HTMLElement>('[role="listbox"]') ?? null
+  const pageShapes = () => [...(page()?.querySelectorAll('[data-pick]') ?? [])].map((row) => row.getAttribute('data-pick'))
+  const back = () => [...(page()?.querySelectorAll('button') ?? [])].find((one) => one.textContent?.startsWith('Back to all shapes')) ?? null
+  /** The list of shapes, which the page stands in place of. */
+  const list = () => library()?.querySelector<HTMLElement>('.rail-flyout__list') ?? null
+  const listed = () => [...(list()?.querySelectorAll('[data-pick]') ?? [])].map((row) => row.getAttribute('data-pick'))
+  const about = (pack: string) => library()?.querySelector<HTMLButtonElement>(`.picks__title button[aria-label="About ${pack}"]`) ?? null
+  const nameOf = (section: string) => indexRows().find((row) => row.getAttribute('data-section-jump') === section) ?? null
+  const firstOf = (pack: string) => packGroups().find((group) => group.group === pack)?.concepts[0].id
+  const keyOn = (element: Element | null, name: string) => act(() => void element?.dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true })))
+  /** What a mouse does on a row of the page: `type` is the event's name. */
+  function mouse(on: Element | null | undefined, type: string): void {
+    const event = new MouseEvent(type, { bubbles: true, cancelable: true, button: 0 })
+    Object.defineProperty(event, 'pointerType', { value: 'mouse' })
+    act(() => void on?.dispatchEvent(event))
+  }
+
+  it('makes the title of every pack a button named “About <pack>” by pack, and no other title: “Recently used” and every title by category are as they were', () => {
+    rememberConcept('merge-queue')
+    open()
+    expect(titles().map((title) => title.querySelector('button')?.getAttribute('aria-label') ?? title.textContent)).toEqual([RECENT_SECTION, ...PACKS.map((pack) => `About ${pack}`)])
+    choose('By category')
+    expect(titles().filter((title) => title.querySelector('button') !== null)).toEqual([])
+  })
+
+  it('shows the page of whichever pack’s title is pressed, in place of the shapes: the pack’s name and a row for each of its shapes in the catalogue’s order, with the pack’s name lit in the index and the keys in the search field', () => {
+    open()
+    expect(packFacts().map((pack) => pack.name).sort()).toEqual([...PACKS].sort())
+    for (const pack of packFacts()) {
+      press(about(pack.name))
+      expect([pageName(), pageShapes(), list(), litName()], pack.id).toEqual([pack.name, pack.shapes.map((shape) => shape.id), null, pack.name])
+      expect(document.activeElement, pack.id).toBe(field())
+      press(back())
+      expect([page(), listed().length > 0], pack.id).toEqual([null, true])
+    }
+  })
+
+  it('loads no file for a pack’s page: nothing is fetched when one opens', () => {
+    open()
+    const fetched = vi.spyOn(globalThis, 'fetch')
+    press(about('C4 model'))
+    expect([pageName(), fetched.mock.calls.length]).toEqual(['C4 model', 0])
+  })
+
+  it('comes back by “Back to all shapes” and by Esc to the list where it stood: rolled as it was, with the same shape lit, the same name lit in the index and the field’s text; Esc leaves the Library open and the typed word in the field', () => {
+    open()
+    type('gate')
+    key('ArrowDown')
+    const stood = { listed: listed(), lit: lit(), name: litName() }
+    expect(stood.listed.length).toBeGreaterThan(1)
+    for (const comeBack of [() => press(back()), () => key('Escape')]) {
+      const rolled = list()
+      if (rolled) rolled.scrollTop = 40
+      press(about('Abstract bindings'))
+      expect([pageName(), field().value]).toEqual(['Abstract bindings', 'gate'])
+      comeBack()
+      expect([page(), library() !== null, field().value, document.activeElement === field()]).toEqual([null, true, 'gate', true])
+      expect({ listed: listed(), lit: lit(), name: litName() }).toEqual(stood)
+      expect([list() !== rolled, list()?.scrollTop]).toEqual([true, 40])
+    }
+  })
+
+  it('opens the page of a pack by the Right arrow on its name in the index, with the keys on the page’s rows and the first row lit; Esc there brings the shapes back with the keys in the search field; the Right arrow opens nothing on “Recently used”, on “AWS” and on “Show on left bar…”', () => {
+    rememberConcept('merge-queue')
+    open()
+    for (const row of [nameOf(RECENT_SECTION), nameOf(AWS_SECTION), barRow()]) {
+      expect(row).not.toBeNull()
+      keyOn(row, 'ArrowRight')
+      expect(page(), row?.textContent ?? '').toBeNull()
+    }
+    keyOn(nameOf('Kiro'), 'ArrowRight')
+    expect([pageName(), document.activeElement === pageRows()]).toEqual(['Kiro', true])
+    expect(page()?.querySelector('[data-pick][data-active]')?.getAttribute('data-pick')).toBe(firstOf('Kiro'))
+    keyOn(pageRows(), 'Escape')
+    expect([page(), library() !== null, document.activeElement === field()]).toEqual([null, true, true])
+  })
+
+  it('still jumps on a press of a name of the index and opens no page; while a page stands, the press brings the shapes back at that pack', () => {
+    open()
+    press(nameOf('Kiro'))
+    expect([page(), litName(), lit()]).toEqual([null, 'Kiro', firstOf('Kiro')])
+    press(about('C4 model'))
+    expect(pageName()).toBe('C4 model')
+    press(nameOf('Strands'))
+    expect([page(), litName(), lit()]).toEqual([null, 'Strands', firstOf('Strands')])
+  })
+
+  it('gives way to a typed word, which is searched; a letter typed with the keys on the page goes on in the search field', () => {
+    open()
+    press(about('C4 model'))
+    type('merge')
+    expect([page(), lit()]).toEqual([null, 'merge-queue'])
+    type('')
+    keyOn(nameOf('Kiro'), 'ArrowRight')
+    keyOn(pageRows(), 'q')
+    expect([page(), field().value, document.activeElement === field()]).toEqual([null, 'q', true])
+  })
+
+  it('stands in place of the shapes alone: “Show on left bar…” pressed while it stands shows the ticks, the Right arrow on a pack’s name while the ticks stand shows that pack’s page, and “Back to all shapes” of either brings the shapes back', () => {
+    open()
+    press(about('C4 model'))
+    press(barRow())
+    expect([page(), packsForBar() !== null, barRow()?.classList.contains('is-current'), litName()]).toEqual([null, true, true, null])
+    keyOn(nameOf('Kiro'), 'ArrowRight')
+    expect([pageName(), packsForBar(), barRow()?.classList.contains('is-current'), barRow()?.getAttribute('aria-expanded'), litName()]).toEqual(['Kiro', null, false, 'false', 'Kiro'])
+    press(back())
+    expect([page(), packsForBar(), listed().length > 0]).toEqual([null, null, true])
+    press(about('C4 model'))
+    press(barRow())
+    click([...(packsForBar()?.querySelectorAll('button') ?? [])].find((one) => one.textContent?.startsWith('Back to all shapes')))
+    expect([page(), packsForBar(), listed().length > 0]).toEqual([null, null, true])
+  })
+
+  it('takes a shape in hand from a row of the page as from the list: the press arms it, and the Library closes when the press ends', () => {
+    act(() => useUI.getState().setTool('select'))
+    open()
+    press(about('C4 model'))
+    const row = page()?.querySelector('[data-pick="c4-container"]')
+    mouse(row, 'pointerdown')
+    expect(armedConcept(useUI.getState().tool, useUI.getState().placing)).toBe('c4-container')
+    expect(library()).not.toBeNull()
+    mouse(row, 'pointerup')
+    expect(library()).toBeNull()
+    act(() => useUI.getState().setTool('select'))
+  })
+
+  it('takes no shape by an arrow or by Enter of the search field while it stands, and gives way to the shapes when “By category” is chosen', () => {
+    act(() => useUI.getState().setTool('select'))
+    open()
+    press(about('C4 model'))
+    key('ArrowDown')
+    key('Enter')
+    expect([pageName(), useUI.getState().tool]).toEqual(['C4 model', 'select'])
+    choose('By category')
+    expect([page(), listed().length > 0]).toEqual([null, true])
   })
 })

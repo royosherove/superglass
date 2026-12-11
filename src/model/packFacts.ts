@@ -1,7 +1,7 @@
-import { defaultShapeTheme, packArtIds } from '../art/registry'
+import { defaultShapeTheme, isOfficialArt, packArtIds, themeArtId } from '../art/registry'
 import { SHIPPED_SETS } from '../art/shippedSets'
 import { wearsPictureOf } from '../art/wears'
-import { CONCEPT_GROUPS, createDocument, createNode, KINDS, SHIPPED_PACKS } from './defaults'
+import { CONCEPT_GROUPS, CONCEPTS, createDocument, createNode, KINDS, SHIPPED_PACKS } from './defaults'
 import type { ConceptGroup, ConceptSpec } from './defaults'
 import { resolveNodeFactory } from './factory'
 import { GOES_WITH, goesWithKind } from './goesWith'
@@ -82,6 +82,10 @@ export interface SetFacts {
   usual?: { id: string; name: string }
   /** How many shapes it draws with a picture of its own. */
   pictures: number
+  /** The shapes whose pictures its page shows: the same in every set. */
+  shown: { id: string; name: string }[]
+  /** How many files its folder holds for shapes that are drawn with AWS's own icon: no diagram shows them. */
+  notShown: number
   /** The shapes that it has no picture of and that wear its picture of the shape most like them, counted by pack: the most first. */
   wearing: { pack: string; shapes: number }[]
   /** True where its folder holds GRAMMAR.md: what its outlines, colours and signs mean. */
@@ -147,11 +151,24 @@ export function packFacts(): PackFacts[] {
 /** The sets whose folder holds GRAMMAR.md beside the set's page: a script writes their pictures by rules, and the rules are said there. */
 const WITH_GRAMMAR: ReadonlySet<string> = new Set(['notation', 'schematic', 'slate'])
 
+/** The most pictures that a set's page shows: one row of them. */
+const PICTURES_SHOWN = 8
+
+/**
+ * The shapes whose pictures a set's page shows: of each category its first shape that every set draws with a
+ * picture of its own, in the Library's order, until the row is full. A shape that is added behind the first
+ * of its category moves none of them.
+ */
+export function shapesShown(shapes: readonly ConceptSpec[], everySetDraws: (id: string) => boolean): ConceptSpec[] {
+  return CONCEPT_GROUPS.flatMap((group) => shapes.find((shape) => shape.group === group && everySetDraws(shape.id)) ?? []).slice(0, PICTURES_SHOWN)
+}
+
 /** Every icon set that comes with the app, in the order the app offers them. */
 export function setFacts(): SetFacts[] {
   const drawn = packArtIds()
   const packs = packsOfShapes()
   const usual = SHIPPED_SETS.find((set) => set.id === defaultShapeTheme())
+  const shown = shapesShown(CONCEPTS, (id) => SHIPPED_SETS.every((set) => drawn.includes(`${set.id}/${id}`))).map(({ id, name }) => ({ id, name }))
   return SHIPPED_SETS.map((set) => {
     const own = new Set(drawn.filter((id) => id.startsWith(`${set.id}/`)))
     const wears = (shape: { id: string }): boolean => !own.has(`${set.id}/${shape.id}`) && wearsPictureOf(shape.id) !== undefined
@@ -161,6 +178,8 @@ export function setFacts(): SetFacts[] {
       about: set.description,
       ...(usual !== undefined && usual !== set && { usual: { id: usual.id, name: usual.name } }),
       pictures: own.size,
+      shown,
+      notShown: CONCEPTS.filter((shape) => isOfficialArt(themeArtId(set.id, shape.id))).length,
       wearing: packs.map((pack) => ({ pack: pack.name, shapes: pack.shapes.filter(wears).length })).filter(({ shapes }) => shapes > 0).sort((one, other) => other.shapes - one.shapes),
       grammar: WITH_GRAMMAR.has(set.id),
     }

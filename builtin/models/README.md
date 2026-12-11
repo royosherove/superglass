@@ -10,6 +10,7 @@ it) or to an inference endpoint that you run yourself (the SageMaker endpoint is
 
 - Pack `models`: 7 shapes, all in the category Models (`superglass catalogue --group Models`).
 - In the app: the Library, under Models.
+- From a terminal: `superglass catalogue --pack models` prints this page.
 - By id: `superglass add-shape <diagram> --concept llm-inference`, or [the operation](../../docs/api.md#operations)
   `{ "op": "addShape", "concept": "llm-inference" }`.
 - What can be set on one: `superglass add-shape --help` (label, layer, place, zone, size, colour).

@@ -1,3 +1,4 @@
+import { ChevronRight } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import type { CSSProperties, HTMLAttributes, Ref } from 'react'
 import { packArtwork } from '../../art'
@@ -41,6 +42,11 @@ export interface PickListProps extends Omit<HTMLAttributes<HTMLDivElement>, 'id'
   onCarry: (entry: PickEntry) => void
   /** A row was chosen with a click; `keep` as for a press. */
   onPick: (entry: PickEntry, keep: boolean) => void
+  /**
+   * The title of a section that says what it is was pressed, to ask for more of it; `byKey`: no pointer made the
+   * press. Leave out for a list whose titles are only read.
+   */
+  onTitle?: (title: string, byKey: boolean) => void
   ref?: Ref<HTMLDivElement>
 }
 
@@ -68,6 +74,7 @@ export function PickList({
   onPress,
   onCarry,
   onPick,
+  onTitle,
   className,
   style,
   ...rest
@@ -96,18 +103,7 @@ export function PickList({
           className="picks__group"
           data-section={section.title}
         >
-          {section.title && (
-            <div className="picks__title" aria-hidden="true">
-              {section.about ? (
-                // Beside the heading's words: over them it would hide the search field, under them the first rows.
-                <Tooltip content={section.about} side="right">
-                  <span>{section.title}</span>
-                </Tooltip>
-              ) : (
-                section.title
-              )}
-            </div>
-          )}
+          {section.title && <SectionTitle title={section.title} about={section.about} onTitle={onTitle} />}
           <div className="picks__rows">
             {section.rows.map(({ entry, index }) => (
               <Pick
@@ -133,6 +129,42 @@ export function PickList({
           )}
         </div>
       ))}
+    </div>
+  )
+}
+
+interface SectionTitleProps extends Pick<PickListProps, 'onTitle'> {
+  title: string
+  about?: string
+}
+
+/**
+ * The heading over a section's rows. The group says it to a screen reader, so the words are hidden from one.
+ * A section that says what it is tells it to a pointer at rest on the heading's words; where the list hands
+ * `onTitle` too, those words are a button that asks for more, with a chevron after them.
+ */
+function SectionTitle({ title, about, onTitle }: SectionTitleProps) {
+  if (!about) {
+    return (
+      <div className="picks__title" aria-hidden="true">
+        {title}
+      </div>
+    )
+  }
+  return (
+    <div className="picks__title" aria-hidden={onTitle ? undefined : 'true'}>
+      {/* Beside the heading's words: over them it would hide the search field, under them the first rows. */}
+      <Tooltip content={about} side="right">
+        {onTitle ? (
+          // No stop of the Tab key: whoever owns the keyboard drives the list, and gives the button's way by keys.
+          <button type="button" tabIndex={-1} className="picks__about" aria-label={`About ${title}`} onClick={(e) => onTitle(title, e.detail === 0)}>
+            <span>{title}</span>
+            <ChevronRight aria-hidden="true" />
+          </button>
+        ) : (
+          <span>{title}</span>
+        )}
+      </Tooltip>
     </div>
   )
 }

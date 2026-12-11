@@ -31,11 +31,24 @@ const THE_PACKS = '[The packs](../README.md#the-packs)'
 /** The file beside a set's page that says what the set's outlines, colours and signs mean, where a set has one. */
 const GRAMMAR = 'GRAMMAR.md'
 
-/** What an icon set is and does, on every set's page. */
-const A_SET = `An icon set changes how the shapes of a diagram look. A diagram has one set at a time. Switching it redraws every shape and keeps every name, line and place. A shape's size can change with its picture: run \`${NAME.command} check <diagram>\` afterwards.`
+/** The folder of a set's own pictures, from the set's folder. */
+const PICTURES = 'iconSet/'
+
+/** What an icon set is and does, with what a reader does once a diagram's set has changed. */
+const aSet = (check: string): string =>
+  `An icon set changes how the shapes of a diagram look. A diagram has one set at a time. Switching it redraws every shape and keeps every name, line and place. A shape's size can change with its picture: ${check} afterwards.`
 
 /** How every set draws the shapes that no set has a picture of. */
-const IN_EVERY_SET = "No set has a picture of a zone: a zone looks the same in every set. A shape that its pack's page calls a plain outline is drawn as that outline, with its name. A shape that stands for an AWS service, or for a part of one, is drawn with AWS's own icon of that service: the file that the folder holds for it is not shown."
+const IN_EVERY_SET = `No set has a picture of a zone: a zone looks the same in every set. A shape that its pack's page calls a plain outline is drawn as that outline, with its name. A shape that stands for an AWS service, or for a part of one, is drawn with AWS's own icon of that service`
+
+/** The files of a set's folder that are never shown, one for each shape that is drawn with AWS's icon: nothing where the folder holds none. */
+const neverShown = (files: number): string => (files === 0 ? '' : `: the ${counted(files, 'file')} that \`${PICTURES}\` holds for such shapes ${files === 1 ? 'is' : 'are'} never shown`)
+
+/** How tall a picture stands on a set's page, in pixels. */
+const PICTURE_HEIGHT = 48
+
+/** A picture of a set's page: the set's own file of a shape, with the shape's name for who cannot see it and for a pointer that rests on it. */
+const picture = ({ id, name }: SetFacts['shown'][number]): string => `<img src="${PICTURES}${id}.svg" alt="${name}" title="${name}" height="${PICTURE_HEIGHT}">`
 
 /** The most shapes that may differ from what is said once of all the others: the sentence names each. */
 const MOST_APART = 2
@@ -43,8 +56,8 @@ const MOST_APART = 2
 /** How many shapes share what is said once of them for each one that differs, and at the least. */
 const SHARING_FOR_ONE_APART = 3
 
-/** What a line is never broken inside: a span of code, a link, or a run of other characters. */
-const UNBROKEN = /(?:`[^`]*`|\[[^\]]*\]\([^)]*\)|\S)+/g
+/** What a line is never broken inside: a span of code, a link, a picture, or a run of other characters. */
+const UNBROKEN = /(?:`[^`]*`|\[[^\]]*\]\([^)]*\)|<[^>]*>|\S)+/g
 
 /** A text as lines of `WIDTH` characters at the most, the first behind `lead` and each later one behind `indent`; no line for no text. */
 function wrapped(text: string, lead = '', indent = lead): string[] {
@@ -85,6 +98,9 @@ const linkTo = ({ id, name }: Pick<PackFacts, 'id' | 'name'>, from: string): str
 /** A page's last line, which GitHub does not show: where its words live and the command that writes it. */
 const madeFrom = (whose: string, files: string): string => `<!-- Made from this ${whose}'s files (${TECH.packFile.written}, ${files}): change those, then \`${WRITES_THE_PAGES}\` writes this page. -->`
 
+/** The items of a list, each behind its dash. */
+const items = (list: readonly string[]): string[] => list.flatMap((item) => wrapped(item, '- ', '  '))
+
 /** The parts of a page, a blank line between two: a part with no line is left out. */
 const asPage = (parts: readonly string[][]): string => `${parts.filter((lines) => lines.length > 0).map((lines) => lines.join('\n')).join('\n\n')}\n`
 
@@ -97,16 +113,23 @@ function drawnAlike(shapes: readonly ShapeFacts[]): string[] {
   return [`These ${shapes.length} look the same in every ${ICON_SET}: ${plain} are plain outlines with their names, and no set has a picture of ${zones === 1 ? 'the zone' : `the ${zones} zones`}.`]
 }
 
+/** What usually stands beside an agent of the pack, each with the id it is added as: nothing for a pack with no shape that runs as an agent. */
+const besideAnAgent = (pack: PackFacts): string[] => (pack.goesWith.length > 0 ? [`An agent here usually goes with: ${pack.goesWith.map(withItsId).join(', ')}.`] : [])
+
+/** The item of a pack's page that names the command which prints the page. */
+const printsThisPage = (folder: string): string => `From a terminal: \`${NAME.command} catalogue --pack ${folder}\` prints this page.`
+
 function bullets(pack: PackFacts): string[] {
   const first = pack.shapes[0].id
   return [
     `Pack \`${pack.id}\`: ${counted(pack.shapes.length, 'shape')}, ${categories(pack)}.`,
     `In the app: the ${PAGE_SAYS.library}, under ${pack.name}.`,
+    printsThisPage(pack.id),
     `By id: \`${NAME.command} add-shape <diagram> --concept ${first}\`, or [the operation](${DOCS}api.md#operations) \`{ "op": "addShape", "concept": "${first}" }\`.`,
     `What can be set on one: \`${NAME.command} add-shape --help\` (label, layer, place, zone, size, colour).`,
     `To join two shapes or put one inside a zone: [Drawing](${DOCS}cli.md#drawing) for the command line, [connect](${DOCS}api.md#connect) and [addShape](${DOCS}api.md#addshape) for an operation.`,
     ...(pack.shapes.some((shape) => IN_A_RUN.some((factOf) => factOf(shape) !== undefined)) ? [`To run a diagram, which sends simulated work through its shapes: \`${NAME.command} run <diagram>\` ([Factories and scenarios](${DOCS}cli.md#factories-and-scenarios)).`] : []),
-    ...(pack.goesWith.length > 0 ? [`An agent here usually goes with: ${pack.goesWith.map(withItsId).join(', ')}.`] : []),
+    ...besideAnAgent(pack),
     ...(pack.alike.length > 0 ? [`Packs with shapes of the same ${pack.groups.length === 1 ? 'category' : 'categories'}: ${pack.alike.map((other) => linkTo(other, '../')).join(', ')}.`] : []),
     ...drawnAlike(pack.shapes),
     `All packs: ${THE_PACKS}.`,
@@ -179,47 +202,152 @@ function shapeLines(shape: ShapeFacts, severalCategories: boolean, once: readonl
   return [...wrapped(`**${shape.name}** (\`${shape.id}\`): ${asSentence(shape.hint)}`, '- ', '  '), ...wrapped(more.join(' '), '  - ', '    ')]
 }
 
-/** The page of one pack of shapes. */
-export function packPage(pack: PackFacts): string {
+/** How a page begins: the name, then the sentence. */
+const opening = ({ name, about }: Pick<PackFacts, 'name' | 'about'>): string[][] => [[`# ${name}`], wrapped(about)]
+
+/** What a pack is, when it is used and how its shapes go together: the last two where its small file says them. */
+const aboutPack = (pack: PackFacts): string[][] => [
+  ...opening(pack),
+  wrapped(pack.use === undefined ? '' : `**When to use it.** ${pack.use}`),
+  wrapped(pack.together === undefined ? '' : `**How the shapes go together.** ${pack.together}`),
+]
+
+/** The shapes of a pack under their heading: what is said once over them, then each shape. */
+function shapesOf(pack: PackFacts): string[][] {
   const severalCategories = pack.groups.length > 1
   const once = saidOnce(pack.shapes, severalCategories)
-  return asPage([
-    [`# ${pack.name}`],
-    wrapped(pack.about),
-    wrapped(pack.use === undefined ? '' : `**When to use it.** ${pack.use}`),
-    wrapped(pack.together === undefined ? '' : `**How the shapes go together.** ${pack.together}`),
-    bullets(pack).flatMap((bullet) => wrapped(bullet, '- ', '  ')),
-    ['## Shapes'],
-    wrapped(once.map((said) => said.sentence).join(' ')),
-    pack.shapes.flatMap((shape) => shapeLines(shape, severalCategories, once)),
-    [madeFrom('pack', 'shapes/')],
-  ])
+  return [['## Shapes'], wrapped(once.map((said) => said.sentence).join(' ')), pack.shapes.flatMap((shape) => shapeLines(shape, severalCategories, once))]
 }
+
+/** The page of one pack of shapes. */
+export function packPage(pack: PackFacts): string {
+  return asPage([...aboutPack(pack), items(bullets(pack)), ...shapesOf(pack), [madeFrom('pack', 'shapes/')]])
+}
+
+/** A set's id, and the set that a new diagram starts with. */
+const idOf = (set: SetFacts): string => `Its id is \`${set.id}\`. ${set.usual === undefined ? 'A new diagram starts with this set.' : `A new diagram starts with another set, ${linkTo(set.usual, '../')}.`}`
+
+const toSwitch = (how: string): string => `To switch a diagram to it: ${how}.`
+
+/** The heading over what a set draws. */
+const DRAWS = '## What it draws'
+
+const ownPictures = (set: SetFacts): string => `It has a picture of its own for ${counted(set.pictures, 'shape')}`
+
+/** The shapes that wear the set's picture of another shape, by pack: nothing where none does. */
+function worn(set: SetFacts): string[] {
+  const wearing = set.wearing.map(({ pack, shapes }) => `${shapes} of ${pack}`).join(', ')
+  return wearing === '' ? [] : [`Every other shape is drawn with the set's picture of the shape most like it. By pack: ${wearing}.`]
+}
+
+const onItsPack = (listed: string): string => `What a shape means is on the page of its pack: ${listed}.`
 
 /** The page of one icon set. */
 export function setPage(set: SetFacts): string {
-  const starts = set.usual === undefined ? 'A new diagram starts with this set.' : `A new diagram starts with another set, ${linkTo(set.usual, '../')}.`
-  const wearing = set.wearing.map(({ pack, shapes }) => `${shapes} of ${pack}`).join(', ')
   return asPage([
-    [`# ${set.name}`],
-    wrapped(set.about),
-    wrapped(A_SET),
-    [
+    ...opening(set),
+    wrapped(set.shown.map(picture).join(' ')),
+    wrapped(aSet(`run \`${NAME.command} check <diagram>\``)),
+    items([
       ...(set.grammar ? [`How to read its pictures: [${GRAMMAR}](${GRAMMAR}).`] : []),
-      `Its id is \`${set.id}\`. ${starts}`,
+      idOf(set),
       `In the app: the ${PAGE_SAYS.library}, "${PAGE_SAYS.iconSet}".`,
       `From a terminal: \`${NAME.command} catalogue --theme ${set.id}\` lists every shape at the size this set draws it.`,
-      `To switch a diagram to it: \`echo '[{"op":"setSettings","shapeTheme":"${set.id}"}]' | ${NAME.command} apply <diagram> -\` ([setSettings](${DOCS}api.md#setsettings)).`,
-    ].flatMap((bullet) => wrapped(bullet, '- ', '  ')),
-    ['## What it draws'],
-    [
-      `It has a picture of its own for ${counted(set.pictures, 'shape')}, one file a shape: \`iconSet/<shape id>.svg\`.`,
-      IN_EVERY_SET,
-      ...(wearing === '' ? [] : [`Every other shape is drawn with the set's picture of the shape most like it. By pack: ${wearing}.`]),
-    ].flatMap((bullet) => wrapped(bullet, '- ', '  ')),
-    wrapped(`What a shape means is on the page of its pack: ${THE_PACKS}.`),
-    [madeFrom('set', 'iconSet/')],
+      toSwitch(`\`echo '[{"op":"setSettings","shapeTheme":"${set.id}"}]' | ${NAME.command} apply <diagram> -\` ([setSettings](${DOCS}api.md#setsettings))`),
+    ]),
+    [DRAWS],
+    items([`${ownPictures(set)}, one file a shape: \`${PICTURES}<shape id>.svg\`.`, `${IN_EVERY_SET}${neverShown(set.notShown)}.`, ...worn(set)]),
+    wrapped(onItsPack(THE_PACKS)),
+    [madeFrom('set', PICTURES)],
   ])
+}
+
+/** A link of a made page: its words, and where it leads from the page's folder. */
+const LINK = /\[([^\]]*)\]\(([^)]*)\)/g
+
+/** Where a path of the page of builtin/<folder>/ leads, from the repository's root. */
+const fromRoot = (folder: string, to: string): string =>
+  to.split('/').reduce<string[]>((path, part) => (part === '..' ? path.slice(0, -1) : [...path, part]), ['builtin', folder]).join('/')
+
+/**
+ * The parts of a made page as plain text: each paragraph and each item on one line, without the marks of a
+ * heading and of bold, without the pictures and without the line that GitHub does not show. A link to the page
+ * of another pack is that pack's name and its folder, and any other link is its words and, in square brackets,
+ * the file it leads to from the repository's root.
+ */
+function plain(page: string, folder: string): string[] {
+  const said = (words: string, to: string): string => {
+    const file = fromRoot(folder, to)
+    const pack = file.match(/^builtin\/([^/]+)\/README\.md$/)?.[1]
+    return pack !== undefined ? `${words} (\`${pack}\`)` : words === to ? file : `${words} [${file}]`
+  }
+  const onOneLine = (part: string): string => part.replace(/\n *(?! |- )/g, ' ').replace(/^#+ /, '').replaceAll('**', '')
+  return page
+    .trimEnd()
+    .split('\n\n')
+    .filter((part) => !part.startsWith('<'))
+    .map((part) => onOneLine(part).replace(LINK, (_, words: string, to: string) => said(words, to)))
+}
+
+/** The command's own word where a made page writes a command: at the beginning of a span of code, and behind a pipe in one. */
+const COMMAND = new RegExp(`(?<=\`|\\| )${NAME.command}(?= )`, 'g')
+
+/** Whose folder the files are in that a printed page names. */
+const WHOSE_FILES = `Files in square brackets, and paths that begin builtin/, are in the ${NAME.display} folder, which is not always the folder you are in.`
+
+/**
+ * A made page as a terminal prints it: its plain text, with the list of the packs as the command that prints
+ * it, each command as `typed` writes it in the folder the person stands in, the folder of a set's pictures from
+ * the repository's root, and without the item that names the command which printed the page. Its last line
+ * says whose folder the files are in that it names.
+ */
+export function asText(page: string, folder: string, typed: string): string {
+  const printed = (part: string): string =>
+    part
+      .split('\n')
+      .filter((line) => line !== `- ${printsThisPage(folder)}`)
+      .join('\n')
+      .replace(COMMAND, () => typed)
+      .replaceAll(`\`${PICTURES}`, `\`${fromRoot(folder, PICTURES)}`)
+  return [...plain(page.replaceAll(THE_PACKS, `\`${NAME.command} catalogue --packs\``), folder).map(printed), WHOSE_FILES].join('\n\n')
+}
+
+/** What a set's answer says in the tools' own words, to a reader who has the tools and neither a terminal nor a file of the repository. */
+export interface ToolsSay {
+  /** What the reader does once a diagram's set has changed. */
+  check: string
+  /** How a diagram is switched to the set. */
+  switchTo: string
+  /** How the list of the packs is asked for. */
+  packs: string
+}
+
+/**
+ * One pack of shapes as the tools answer it, in plain text: what it is, when to use it, how its shapes go
+ * together, what usually stands beside an agent of it, that its shapes are plain outlines in every icon set
+ * where they are (a set's answer sends a reader to that sentence; here it has no link), `add` (how a shape of
+ * it is added with the tools), and each shape. None of the page's other items: they are commands of a terminal
+ * and files of the repository.
+ */
+export function packForTools(pack: PackFacts, add: string): string {
+  const alike = drawnAlike(pack.shapes).map((line) => line.replace(ICON_SET, 'icon set'))
+  return plain(asPage([...aboutPack(pack), besideAnAgent(pack), alike, [add], ...shapesOf(pack)]), pack.id).join('\n\n')
+}
+
+/**
+ * One icon set as the tools answer it, in plain text: what it looks like, what a switch does, its id, how a
+ * diagram is switched to it and what it draws. No picture and no file of the set's folder.
+ */
+export function setForTools(set: SetFacts, say: ToolsSay): string {
+  const page = asPage([
+    ...opening(set),
+    [aSet(say.check)],
+    items([idOf(set), toSwitch(say.switchTo)]),
+    [DRAWS],
+    items([`${ownPictures(set)}.`, `${IN_EVERY_SET}.`, ...worn(set)]),
+    [onItsPack(say.packs)],
+  ])
+  return plain(page, set.id).join('\n\n')
 }
 
 /** The packs of shapes, then the icon sets, as the list of builtin/README.md, "The packs": a line a folder, with the link to its page. */

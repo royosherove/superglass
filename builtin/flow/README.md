@@ -10,6 +10,7 @@ the work one way or another, and a result ends it. The diagram shape opens anoth
 
 - Pack `flow`: 8 shapes, all in the category Flow (`superglass catalogue --group Flow`).
 - In the app: the Library, under Flow.
+- From a terminal: `superglass catalogue --pack flow` prints this page.
 - By id: `superglass add-shape <diagram> --concept step`, or [the operation](../../docs/api.md#operations) `{ "op": "addShape", "concept": "step" }`.
 - What can be set on one: `superglass add-shape --help` (label, layer, place, zone, size, colour).
 - To join two shapes or put one inside a zone: [Drawing](../../docs/cli.md#drawing) for the command line, [connect](../../docs/api.md#connect) and

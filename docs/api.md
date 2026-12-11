@@ -204,7 +204,7 @@ curl http://127.0.0.1:4317/api/catalogue
 
 A **kind** is a bare shape (`roundedBox`, `box`, `diamond`, `ellipse`, `hexagon`, `parallelogram`, `cloud`,
 `cylinder`, `pipe`, `person`, `actor`, `note`, `text`, `zone`, `art`, `image`: sixteen). A **concept** is a ready-made shape
-with a colour, a size, a label and data-flow behaviour: about 200 of them in 19 sections (`groups`), for software
+with a colour, a size, a label and data-flow behaviour: they come by section (`groups`), for software
 factories (agents, harnesses such as `claude-code` and `kiro-cli`, triggers, models, CI/CD, tests…) and for
 architecture (`service`, `database`, `queue`, `gateway`…). Prefer concepts: they make a diagram read well with no
 styling.

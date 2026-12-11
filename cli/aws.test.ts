@@ -148,11 +148,11 @@ describe('superglass catalogue', () => {
     expect((await arch3d(['catalogue', '--group', 'AWS', '--kinds'])).code).toBe(EXIT.usage)
   })
 
-  it('--help says about 200, lists the 19 sections and says how AWS\'s set is asked for', async () => {
+  it('--help counts no concepts by hand, lists the 19 sections and says how AWS\'s set is asked for', async () => {
     const help = (await arch3d(['catalogue', '--help'])).out
-    expect(help).toContain('about 200 of them')
-    // The number and the count of sections that were written by hand before are nowhere.
-    expect(help).not.toMatch(/about 1[0-9]{2}\b/)
+    expect(help).toContain('they come by section, for AI software')
+    // No count of the concepts is written by hand: every new shape made one less true.
+    expect(help).not.toMatch(/about \d+/)
     const flat = help.replace(/\s+/g, ' ')
     expect(FULL.groups).toHaveLength(19)
     const quoted = FULL.groups.map((group) => (group.includes(' ') ? `"${group}"` : group))

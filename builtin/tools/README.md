@@ -9,6 +9,7 @@ agent that runs code in it. A work queue comes before an agent, and traces and e
 
 - Pack `tools`: 4 shapes, all in the category Tools (`superglass catalogue --group Tools`).
 - In the app: the Library, under Tools.
+- From a terminal: `superglass catalogue --pack tools` prints this page.
 - By id: `superglass add-shape <diagram> --concept work-queue`, or [the operation](../../docs/api.md#operations)
   `{ "op": "addShape", "concept": "work-queue" }`.
 - What can be set on one: `superglass add-shape --help` (label, layer, place, zone, size, colour).

@@ -10,6 +10,7 @@ they run. A wait parks the work, a batch passes items on together, and a join wa
 
 - Pack `workflows`: 6 shapes, all in the category Workflows (`superglass catalogue --group Workflows`).
 - In the app: the Library, under Workflows.
+- From a terminal: `superglass catalogue --pack workflows` prints this page.
 - By id: `superglass add-shape <diagram> --concept agent-step`, or [the operation](../../docs/api.md#operations)
   `{ "op": "addShape", "concept": "agent-step" }`.
 - What can be set on one: `superglass add-shape --help` (label, layer, place, zone, size, colour).

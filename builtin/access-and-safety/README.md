@@ -10,6 +10,7 @@ gateway, and the credential vault adds its secrets to them on the way out. For a
 
 - Pack `access-and-safety`: 7 shapes, all in the category Access and safety (`superglass catalogue --group "Access and safety"`).
 - In the app: the Library, under Access and safety.
+- From a terminal: `superglass catalogue --pack access-and-safety` prints this page.
 - By id: `superglass add-shape <diagram> --concept access-policy`, or [the operation](../../docs/api.md#operations)
   `{ "op": "addShape", "concept": "access-policy" }`.
 - What can be set on one: `superglass add-shape --help` (label, layer, place, zone, size, colour).

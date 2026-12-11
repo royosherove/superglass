@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+- With "By pack" chosen, click a pack's title over its shapes in the Library to read the pack's page: what
+  the pack is, when to use it, how its shapes go together and what each shape means. Click a shape on the
+  page to pick it up. Esc or "Back to all shapes" returns to the list where you left it. From the keyboard,
+  the Right arrow on a pack's name at the left of the Library opens the page.
+- `superglass catalogue --packs` lists the packs of shapes that come with Superglass and its icon sets, and
+  `superglass catalogue --pack c4` prints one pack's page: what it is, when to use it and what each of its
+  shapes means. The MCP tool `get_catalogue` lists the same with `packs`; with `pack` it tells an agent
+  when to use a pack, how its shapes go together and how to add one with `add_shapes`. An icon set's page,
+  `builtin/<set>/README.md`, now shows eight of the set's pictures, each with its shape's name on hover.
+
 ## 0.2.0
 
 New shapes for the C4 model and for a software factory, a command that draws a project's folder, a search

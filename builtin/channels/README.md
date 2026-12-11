@@ -10,6 +10,7 @@ waits for a person collects in the inbox, and an agent console shows every runni
 
 - Pack `channels`: 15 shapes, all in the category Channels (`superglass catalogue --group Channels`).
 - In the app: the Library, under Channels.
+- From a terminal: `superglass catalogue --pack channels` prints this page.
 - By id: `superglass add-shape <diagram> --concept slack`, or [the operation](../../docs/api.md#operations) `{ "op": "addShape", "concept": "slack" }`.
 - What can be set on one: `superglass add-shape --help` (label, layer, place, zone, size, colour).
 - To join two shapes or put one inside a zone: [Drawing](../../docs/cli.md#drawing) for the command line, [connect](../../docs/api.md#connect) and

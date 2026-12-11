@@ -1,5 +1,5 @@
 import type { AppliedOps } from '../cli/client'
-import type { AwsSet } from '../cli/commands/catalogue'
+import type { AwsSet, PackFound, PacksListed } from '../cli/commands/catalogue'
 import { isNone } from '../cli/commands/view'
 import { counts, plural, resultLine } from '../cli/format'
 import type { DiagramInfo } from '../server'
@@ -7,6 +7,7 @@ import { conceptAbout, isAwsConcept, moreAwsResources, moreCfnTypes, searchedSay
 import type { Catalogue, ConceptInfo } from '../src/api'
 import type { DiagramChecked } from '../src/api/check'
 import { idToCopy, show, showId } from '../src/api/fields'
+import { packForTools, setForTools } from '../src/api/packPage'
 
 /**
  * What the tools answer, as text for a language model: short, exact, and with the ids it will need next.
@@ -161,6 +162,27 @@ export function catalogueText(view: CatalogueView): string {
   if (view.moreTypes !== undefined) blocks.push(moreCfnTypes(view.moreTypes))
   if (view.moreResources !== undefined) blocks.push(moreAwsResources(view.moreResources))
   return blocks.join('\n\n')
+}
+
+/** The packs that come with the app, for a model: a line a folder, the packs of shapes and then the icon sets. */
+export function packsText({ packs, sets }: PacksListed): string {
+  return [
+    'Packs of shapes, each by its folder. Ask again with a folder as "pack" to see what the pack is, when to use it and what each of its shapes means:',
+    ...packs.map((pack) => `- ${pack.id}: ${pack.name}, ${plural(pack.shapes, 'shape')}. ${pack.about}`),
+    '',
+    'Icon sets, each by its folder, which is also its "shapeTheme". Ask again with a folder as "pack" to see what the set looks like and what it draws:',
+    ...sets.map((set) => `- ${set.id}: ${set.name}. ${set.about}`),
+  ].join('\n')
+}
+
+/** One pack that comes with the app, for a model: what the tools take, by their own names, and no command of a terminal or file of the repository. */
+export function packText(found: PackFound): string {
+  if ('pack' in found) return packForTools(found.pack, 'To add one of these shapes, give its id (the word in backticks) as the "concept" of a shape in add_shapes.')
+  return setForTools(found.set, {
+    check: 'call check_diagram',
+    switchTo: `apply_ops with the operation { "op": "setSettings", "shapeTheme": "${found.set.id}" }`,
+    packs: 'ask again with "packs" for the list',
+  })
 }
 
 export function colourText(catalogue: Catalogue): string {

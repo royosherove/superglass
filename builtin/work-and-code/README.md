@@ -10,6 +10,7 @@ passes code review and waits in the merge queue. An artifact is what ships. Sour
 
 - Pack `work-and-code`: 13 shapes, all in the category Work and code (`superglass catalogue --group "Work and code"`).
 - In the app: the Library, under Work and code.
+- From a terminal: `superglass catalogue --pack work-and-code` prints this page.
 - By id: `superglass add-shape <diagram> --concept production-issue`, or [the operation](../../docs/api.md#operations)
   `{ "op": "addShape", "concept": "production-issue" }`.
 - What can be set on one: `superglass add-shape --help` (label, layer, place, zone, size, colour).

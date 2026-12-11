@@ -10,6 +10,7 @@ components inside it. An external system stands outside the system you describe.
 
 - Pack `c4`: 10 shapes, all in the category Architecture (`superglass catalogue --group Architecture`).
 - In the app: the Library, under C4 model.
+- From a terminal: `superglass catalogue --pack c4` prints this page.
 - By id: `superglass add-shape <diagram> --concept c4-person`, or [the operation](../../docs/api.md#operations) `{ "op": "addShape", "concept": "c4-person" }`.
 - What can be set on one: `superglass add-shape --help` (label, layer, place, zone, size, colour).
 - To join two shapes or put one inside a zone: [Drawing](../../docs/cli.md#drawing) for the command line, [connect](../../docs/api.md#connect) and

@@ -9,6 +9,7 @@ gate before accept and the deploy gate before release. Add a slot wherever a pro
 
 - Pack `abstract`: 14 shapes, all in the category Architecture (`superglass catalogue --group Architecture`).
 - In the app: the Library, under Abstract bindings.
+- From a terminal: `superglass catalogue --pack abstract` prints this page.
 - By id: `superglass add-shape <diagram> --concept abstract-definition`, or [the operation](../../docs/api.md#operations)
   `{ "op": "addShape", "concept": "abstract-definition" }`.
 - What can be set on one: `superglass add-shape --help` (label, layer, place, zone, size, colour).

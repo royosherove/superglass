@@ -10,6 +10,7 @@ result in the artifact registry. A deploy pipeline goes on to deploy and release
 
 - Pack `ci-cd`: 18 shapes, all in the category CI/CD (`superglass catalogue --group CI/CD`).
 - In the app: the Library, under CI/CD.
+- From a terminal: `superglass catalogue --pack ci-cd` prints this page.
 - By id: `superglass add-shape <diagram> --concept cicd-system`, or [the operation](../../docs/api.md#operations)
   `{ "op": "addShape", "concept": "cicd-system" }`.
 - What can be set on one: `superglass add-shape --help` (label, layer, place, zone, size, colour).

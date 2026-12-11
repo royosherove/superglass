@@ -1,12 +1,15 @@
 import { existsSync } from 'node:fs'
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { startServer } from '../server'
 import type { RunningServer } from '../server'
+import { asText, packPage, setPage } from '../src/api/packPage'
 import { variableNames } from '../src/api/variables.mjs'
 import { LOOP_LOGIC_KINDS, LOOP_LOGICS } from '../src/model/loopLogic'
+import { packFacts, setFacts } from '../src/model/packFacts'
+import type { PackFacts, SetFacts } from '../src/model/packFacts'
 import { parseDocument } from '../src/model/validate'
 import { NAME, TECH } from '../src/name.mjs'
 import { resolveGroup, selectCatalogue } from './commands/catalogue'
@@ -518,6 +521,9 @@ describe('against a running server', () => {
 })
 
 describe('catalogue', () => {
+  const PACKS = packFacts()
+  const SETS = setFacts()
+
   it('lists kinds and concepts with no server', async () => {
     const all = await arch3d(['catalogue'])
     expect(all.code).toBe(EXIT.ok)
@@ -541,6 +547,91 @@ describe('catalogue', () => {
     const unknown = await arch3d(['catalogue', '--group', 'Wizards'])
     expect(unknown.code).toBe(EXIT.usage)
     expect(unknown.err).toContain('There is no concept section called "Wizards". Sections: Agents')
+  })
+
+  it('--packs lists every folder of builtin/: a pack of shapes with its name, its count of shapes and its sentence, then each icon set', async () => {
+    const listed = await arch3d(['catalogue', '--packs'])
+    expect(listed.code).toBe(EXIT.ok)
+    const lines = listed.out.split('\n')
+    expect(lines.slice(0, 3)).toEqual(['Packs (--pack)', '', 'FOLDER             NAME               SHAPES    WHAT IT IS'])
+    expect(lines).toContain('c4                 C4 model           10        The C4 model as shapes, from a person and a software system down to a component, with a boundary and deployment nodes.')
+    expect(lines).toContain('tiles              Icon tiles         icon set  Coloured tiles with a bold symbol, in the manner of cloud architecture icons.')
+    const folders = (await readdir(path.resolve(import.meta.dirname, '../builtin'), { withFileTypes: true })).filter((entry) => entry.isDirectory()).map((entry) => entry.name)
+    expect(lines.slice(3, -2).map((line) => line.split(' ')[0]).sort()).toEqual(folders.sort())
+    expect(lines.at(-1)).toBe(`${PACKS.length} packs of shapes and ${SETS.length} icon sets. What one is and what each of its shapes means: npx superglass catalogue --pack <folder>`)
+    const { packs, sets } = (await arch3d(['catalogue', '--packs', '--json'])).json()
+    expect(packs).toContainEqual({ id: 'c4', name: 'C4 model', shapes: 10, about: 'The C4 model as shapes, from a person and a software system down to a component, with a boundary and deployment nodes.' })
+    expect(sets.map((set: { id: string }) => set.id)).toEqual(SETS.map((set) => set.id))
+  })
+
+  it('--pack prints the page of one pack as text, by its folder or by its name with capitals not counted, and the page of an icon set', async () => {
+    const c4 = await arch3d(['catalogue', '--pack', 'c4'])
+    expect(c4.code).toBe(EXIT.ok)
+    expect(c4.out).toBe(asText(packPage(PACKS.find((pack) => pack.id === 'c4') as PackFacts), 'c4', 'npx superglass'))
+    expect(c4.out.split('\n').slice(0, 3)).toEqual(['C4 model', '', 'The C4 model as shapes, from a person and a software system down to a component, with a boundary and deployment nodes.'])
+    expect(c4.out).toContain('\n- In the app: the Library, under C4 model.\n')
+    expect(c4.out).toMatch(/\n- Packs with shapes of the same category: Abstract bindings \(`abstract`\), Architecture \(`architecture`\)[,.]/)
+    expect(c4.out).toContain('\n- C4 person (`c4-person`): Someone using the system you describe.\n  - Outline: person. Label: Person. Starts work when a diagram runs. Also found in the app by: user actor role persona customer.\n')
+    for (const written of ['C4 model', 'c4 MODEL', ' C4 ']) expect((await arch3d(['catalogue', '--pack', written])).out, written).toBe(c4.out)
+    const tiles = await arch3d(['catalogue', '--pack', 'tiles'])
+    expect(tiles.out).toBe(asText(setPage(SETS.find((set) => set.id === 'tiles') as SetFacts), 'tiles', 'npx superglass'))
+    expect(tiles.out).toContain('\n- Its id is `tiles`. A new diagram starts with this set.\n')
+    expect(tiles.out).not.toContain('<img')
+    expect((await arch3d(['catalogue', '--pack', 'icon TILES'])).out).toBe(tiles.out)
+    expect((await arch3d(['catalogue', '--pack', 'c4', '--json'])).json().pack).toMatchObject({ id: 'c4', name: 'C4 model', shapes: expect.arrayContaining([expect.objectContaining({ id: 'c4-person', label: 'Person', starts: true })]) })
+    expect((await arch3d(['catalogue', '--pack', 'tiles', '--json'])).json().set).toMatchObject({ id: 'tiles', name: 'Icon tiles' })
+  })
+
+  it('the page that --pack prints writes each command as it is typed in the folder the person stands in, leaves out the item that names --pack itself, and ends by saying whose folder its files are in', async () => {
+    const c4 = (await arch3d(['catalogue', '--pack', 'c4'])).out
+    expect(c4).toMatch(/\n- Pack `c4`: \d+ shapes, all in the category Architecture \(`npx superglass catalogue --group Architecture`\)\.\n- In the app: the Library, under C4 model\.\n- By id: `npx superglass add-shape <diagram> --concept c4-person`, or the operation \[docs\/api\.md#operations\] /)
+    expect(c4).toContain('\n- All packs: `npx superglass catalogue --packs`.\n')
+    expect(c4).not.toMatch(/`superglass |From a terminal/)
+    expect(c4.endsWith('\n\nFiles in square brackets, and paths that begin builtin/, are in the Superglass folder, which is not always the folder you are in.')).toBe(true)
+    const notation = (await arch3d(['catalogue', '--pack', 'notation'])).out
+    expect(notation).toContain(`- To switch a diagram to it: \`echo '[{"op":"setSettings","shapeTheme":"notation"}]' | npx superglass apply <diagram> -\` (setSettings [docs/api.md#setsettings]).\n`)
+    expect(notation).toContain('- How to read its pictures: builtin/notation/GRAMMAR.md.\n')
+    expect(notation).toMatch(/, one file a shape: `builtin\/notation\/iconSet\/<shape id>\.svg`\.\n/)
+    expect(notation).not.toMatch(/`superglass |\| superglass |`iconSet\//)
+    expect(notation.endsWith('folder, which is not always the folder you are in.')).toBe(true)
+  })
+
+  it('--no-packs asks for no list of the packs, and --no-kinds beside --pack or --packs is not refused', async () => {
+    expect((await arch3d(['catalogue', '--no-packs'])).out).toBe((await arch3d(['catalogue'])).out)
+    expect((await arch3d(['catalogue', '--no-packs', '--group', 'Architecture'])).out).toBe((await arch3d(['catalogue', '--group', 'Architecture'])).out)
+    expect((await arch3d(['catalogue', '--no-packs', '--json'])).json()).not.toHaveProperty('packs')
+    expect((await arch3d(['catalogue', '--pack', 'c4', '--no-kinds'])).out).toBe((await arch3d(['catalogue', '--pack', 'c4'])).out)
+    expect((await arch3d(['catalogue', '--packs', '--no-kinds'])).out).toBe((await arch3d(['catalogue', '--packs'])).out)
+  })
+
+  it('--pack with a word that names no pack is told the folders, the word said back; beside another option of the catalogue it is refused, and so is --packs', async () => {
+    const unknown = await arch3d(['catalogue', '--pack', 'Wizards'])
+    expect(unknown.code).toBe(EXIT.usage)
+    expect(unknown.out).toBe('')
+    expect(unknown.err).toContain(`No pack that comes with the app is called "Wizards". Packs of shapes: ${PACKS.map((pack) => pack.id).join(', ')}. Icon sets: ${SETS.map((set) => set.id).join(', ')}.`)
+    expect((await arch3d(['catalogue', '--pack', `c4${'x'.repeat(5000)}`])).err).toMatch(/^superglass: No pack that comes with the app is called "c4x{20,80}…"\. Packs of shapes: abstract, /)
+    for (const [beside, ...value] of [['--group', 'Architecture'], ['--search', 'person'], ['--kinds'], ['--theme', 'notation'], ['--packs']]) {
+      const refused = await arch3d(['catalogue', '--pack', 'c4', beside, ...value])
+      expect(refused.code, beside).toBe(EXIT.usage)
+      expect(refused.err, beside).toContain(`--pack prints one pack's page and --packs lists the packs: ${beside === '--packs' ? 'give one of the two' : `leave ${beside} out`}.`)
+    }
+    expect((await arch3d(['catalogue', '--packs', '--group', 'Architecture'])).err).toContain("--pack prints one pack's page and --packs lists the packs: leave --group out.")
+  })
+
+  it('--pack and --packs answer builtin/ alone: a pack of the workspace’s own folder is not answered, and no text of it is printed', async () => {
+    const dir = await folder('own-packs')
+    await mkdir(path.join(dir, 'packs', 'mine'), { recursive: true })
+    await writeFile(path.join(dir, 'packs', 'mine', `${TECH.packFile.written}`), JSON.stringify({ name: 'Mine alone', about: 'A sentence that only this pack says.', brings: ['shapes'] }))
+    await writeFile(path.join(dir, 'packs', 'mine', 'README.md'), '# Mine alone\n\nA page that only this pack holds.\n')
+    for (const written of ['mine', 'Mine alone']) {
+      const refused = await arch3d(['catalogue', '--pack', written, '--dir', dir], { cwd: dir })
+      expect(refused.code, written).toBe(EXIT.usage)
+      expect(refused.err, written).toContain(`No pack that comes with the app is called "${written}". Packs of shapes: abstract, `)
+      expect(`${refused.out}${refused.err}`, written).not.toMatch(/only this pack/)
+    }
+    const listed = await arch3d(['catalogue', '--packs', '--dir', dir], { cwd: dir })
+    expect(listed.out).toBe((await arch3d(['catalogue', '--packs'])).out)
+    expect(listed.out).not.toMatch(/mine|only this pack/i)
   })
 
   it('selectCatalogue and resolveGroup', () => {

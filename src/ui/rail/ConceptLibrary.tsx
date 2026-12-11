@@ -1,8 +1,9 @@
 import { History, Library, Search } from 'lucide-react'
-import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import type { KeyboardEvent, RefObject } from 'react'
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import type { KeyboardEvent } from 'react'
 import { shapeThemes } from '../../art'
 import { CONCEPT_GROUPS, CONCEPTS } from '../../model/defaults'
+import { packFacts } from '../../model/packFacts'
 import { chooseShapeGrouping, useShapeGrouping } from '../../store/shapeGrouping'
 import type { ShapeGrouping } from '../../store/shapeGrouping'
 import { Button, cx, IconButton, isImeKey, Popover, Segmented, TextField, Toolbar, Tooltip } from '../kit'
@@ -10,7 +11,7 @@ import { armConcept } from './arm'
 import { BarChooser } from './BarChooser'
 import { AWS_SECTION, awsAbout, awsForLibrary, awsListed, awsPick, awsTypesFound, isAwsEntry, isAwsOnly, moreTypesLine, searchWithAws, withTypes } from './aws'
 import { openAwsDoor } from './awsDoorOpen'
-import { familiesFit, familyOfConcept } from './families'
+import { familyOfConcept } from './families'
 import { FlyoutSurface } from './FlyoutSurface'
 import {
   gridColumn,
@@ -31,6 +32,7 @@ import {
 } from './library'
 import type { LibraryEntry } from './library'
 import { packGroups } from './packGroups'
+import { PackPage } from './PackPage'
 import { packSentenceWithCount } from './packSays'
 import { BREAK, pickRowId } from './pick'
 import type { PickEntry } from './pick'
@@ -38,6 +40,7 @@ import { PickList } from './PickList'
 import { recentConcepts } from './recent'
 import { useShapeTheme } from './themes'
 import { ThemeSwitcher } from './ThemeSwitcher'
+import { useCutEdges } from './useCutEdges'
 import { useFlyoutPick } from './useFlyoutPick'
 
 export interface ConceptLibraryProps {
@@ -60,7 +63,8 @@ const GROUPINGS: Array<{ value: ShapeGrouping; label: string; title: string }> =
  * data-flow role, shown the way the diagram's shape theme draws them. One list holds them all, section
  * after section, with what was picked lately repeated at the top; the index beside it jumps to a section
  * and shows which one is in view. A section is a pack or, by the choice beside the search field, a category. In a theme with artwork the list is a grid of pictures, and the theme
- * itself is chosen at the top. Type to search every section, arrows to move, Enter to pick.
+ * itself is chosen at the top. Type to search every section, arrows to move, Enter to pick. By pack a press on a
+ * section's title puts the pack's page in place of the list: what the pack is and what each of its shapes means.
  */
 export function ConceptLibrary({ armed, onBar = onFamilyIcon }: ConceptLibraryProps) {
   const byPack = useShapeGrouping() === 'pack'
@@ -108,32 +112,6 @@ function toPick(entry: LibraryEntry): PickEntry {
  */
 function searchEverything(all: readonly LibraryEntry[], themeId: string, query: string) {
   return withTypes(searchWithAws(all, awsForLibrary(themeId), query), awsTypesFound(query, themeId, AWS_SECTION))
-}
-
-const NO_EDGE = { above: false, below: false }
-
-/**
- * Which edges of a list that rolls cut rows off, for as long as it is `watched`: measured before the first paint
- * and again when the list rolls (its `onScroll` is the answer's `measure`), changes its size or its count of rows.
- */
-function useCutEdges(listRef: RefObject<HTMLElement | null>, watched: boolean, rows: number) {
-  const [edges, setEdges] = useState(NO_EDGE)
-  const measure = useCallback(() => {
-    const el = listRef.current
-    if (!el) return
-    const { above, below } = familiesFit({ content: el.scrollHeight, shown: el.clientHeight, under: 0, scrolled: el.scrollTop })
-    setEdges((was) => (was.above === above && was.below === below ? was : { above, below }))
-  }, [listRef])
-  useLayoutEffect(() => {
-    const el = listRef.current
-    if (!watched || !el) return
-    measure()
-    if (typeof ResizeObserver === 'undefined') return
-    const observer = new ResizeObserver(measure)
-    observer.observe(el)
-    return () => observer.disconnect()
-  }, [listRef, measure, watched, rows])
-  return watched ? { ...edges, measure } : { ...NO_EDGE, measure: undefined }
 }
 
 function LibraryPanel({ armed, close }: { armed: string | null; close: () => void }) {
@@ -204,25 +182,38 @@ function LibraryPanel({ armed, close }: { armed: string | null; close: () => voi
   const [inView, setInView] = useState<string | null>(null)
   const { onPress, pick, carry, surface } = useFlyoutPick((entry, keep) => armConcept(entry.id, keep), close)
   /**
-   * Whether the packs for the left bar stand in place of the shapes ("Show on left bar…", by pack alone), and
-   * what opened them: after a key the keys go on in that list, after the pointer they stay in the search field.
+   * What stands in place of the shapes, by pack alone: the page of the pack `page` (a press on its title, the
+   * Right arrow on its name in the index) or, with no pack named, the packs for the left bar ("Show on left
+   * bar…"). Only one stands, the one asked for last. After a key the keys go on in it, after the pointer they
+   * stay in the search field. `rolled`: how far the list of shapes was rolled when a page took its place.
    */
-  const [barPacksBy, setBarPacksBy] = useState<'keys' | 'pointer' | null>(null)
+  const [instead, setInstead] = useState<{ byKeys: boolean; page?: string; rolled?: number } | null>(null)
+  /** How far the list rolls as it stands again: where it stood when a pack's page took its place. */
+  const rollTo = useRef<number | undefined>(undefined)
   const backToShapes = () => {
-    setBarPacksBy(null)
+    rollTo.current = instead?.rolled
+    setInstead(null)
     field.current?.focus()
   }
-  // By category there is no such list: it gives way to the shapes in the same drawing.
-  if (barPacksBy && grouping !== 'pack') setBarPacksBy(null)
+  const openPage = (pack: string, byKeys: boolean) => setInstead({ byKeys, page: pack, rolled: list.current?.scrollTop ?? instead?.rolled })
+  // By category there is neither: it gives way to the shapes in the same drawing.
+  if (instead && grouping !== 'pack') setInstead(null)
+  /** The pack whose page stands, as its own files say it, with its shapes as the Library draws them. */
+  const pageOf = instead?.page
+  const page = useMemo(() => {
+    const facts = pageOf === undefined ? undefined : packFacts().find((pack) => pack.name === pageOf)
+    return facts && { facts, shapes: (sections(all).find((section) => section.group === facts.name)?.rows ?? []).map(({ entry }) => toPick(entry)) }
+  }, [pageOf, all])
   /** A section that was asked for while the shapes were not drawn: jumped to once they are. */
   const jumpNext = useRef<string | null>(null)
 
   /**
    * The section the index marks: the one the highlighted row is in while the keyboard drives, the one at
    * the top of the list once the pointer scrolls. (After a jump it is the section jumped to, even when the
-   * list is too near its end to bring that section all the way up.) None while the shapes are not drawn.
+   * list is too near its end to bring that section all the way up.) While a pack's page stands, that pack; none
+   * while the packs for the left bar do.
    */
-  const current = barPacksBy ? null : keyboard ? sectionAt(shown, active) : inView
+  const current = instead ? (instead.page ?? null) : keyboard ? sectionAt(shown, active) : inView
 
   const highlight = (next: number, keepColumn: number | null = null) => {
     column.current = keepColumn
@@ -241,7 +232,7 @@ function LibraryPanel({ armed, close }: { armed: string | null; close: () => voi
   }
 
   const search = (text: string) => {
-    setBarPacksBy(null)
+    setInstead(null)
     setQuery(text)
     // The closest match while searching; back at the top once the field is empty again.
     highlight(text.trim() === '' ? (all.length > 0 ? 0 : -1) : searchEverything(all, themeId, text).best)
@@ -249,9 +240,9 @@ function LibraryPanel({ armed, close }: { armed: string | null; close: () => voi
 
   /** Brings a section to the top of the list and highlights its first row, ready for Enter. */
   const jump = (group: string) => {
-    if (barPacksBy) {
+    if (instead) {
       jumpNext.current = group
-      setBarPacksBy(null)
+      setInstead(null)
       return
     }
     const start = sectionStart(shown, group)
@@ -267,9 +258,16 @@ function LibraryPanel({ armed, close }: { armed: string | null; close: () => voi
   // The shapes stand again: the section that was asked for meanwhile is jumped to.
   useLayoutEffect(() => {
     const group = jumpNext.current
-    if (group === null || barPacksBy) return
+    if (group === null || instead) return
     jumpNext.current = null
     jump(group)
+  })
+
+  // The shapes stand again after a pack's page: rolled as they were.
+  useLayoutEffect(() => {
+    const rolled = rollTo.current
+    rollTo.current = undefined
+    if (rolled !== undefined && list.current) list.current.scrollTop = rolled
   })
 
   /** By pack the index has more names than room: it rolls so that the lit one stays in sight. By category a person alone rolls it. */
@@ -312,7 +310,7 @@ function LibraryPanel({ armed, close }: { armed: string | null; close: () => voi
     // A key that an input method takes to compose a word (Enter picks its candidate) is not ours.
     if (isImeKey(e.nativeEvent)) return
     if (e.metaKey || e.ctrlKey || e.altKey) return
-    if (barPacksBy) {
+    if (instead) {
       // The shapes are not in sight: Esc brings them back, and no other key moves among them or takes one.
       if (e.key !== 'Escape') return
       backToShapes()
@@ -358,6 +356,14 @@ function LibraryPanel({ armed, close }: { armed: string | null; close: () => voi
     }
     e.preventDefault()
     e.stopPropagation()
+  }
+
+  /** Whether the packs for the left bar are what stands in place of the shapes. */
+  const barPacks = instead !== null && instead.page === undefined
+  /** A character typed on what stands in place of the shapes is a word begun: the search field has it. */
+  const typedInPlace = (character: string) => {
+    field.current?.focus()
+    search(query + character)
   }
 
   return (
@@ -406,6 +412,13 @@ function LibraryPanel({ armed, close }: { armed: string | null; close: () => voi
                 // A section the search left empty has nowhere to jump to.
                 disabled={entry.count === 0}
                 data-section-jump={entry.group}
+                onKeyDown={(e) => {
+                  // The Right arrow on a pack's name asks for the pack's page. (Up and Down are the index's own.)
+                  if (e.key !== 'ArrowRight' || e.shiftKey || e.metaKey || e.ctrlKey || e.altKey || !says.has(entry.group)) return
+                  e.preventDefault()
+                  e.stopPropagation()
+                  openPage(entry.group, true)
+                }}
                 onClick={(e) => {
                   if (entry.group === AWS_SECTION && !searching) {
                     // AWS's services have a door of their own on the rail: the row opens it.
@@ -428,25 +441,32 @@ function LibraryPanel({ armed, close }: { armed: string | null; close: () => voi
               <Button
                 variant="ghost"
                 size="sm"
-                className={cx('rail-library__section', barPacksBy && 'is-current')}
-                aria-expanded={barPacksBy !== null}
+                className={cx('rail-library__section', barPacks && 'is-current')}
+                aria-expanded={barPacks}
                 data-bar-row=""
                 // A click that no pointer made is a key's.
-                onClick={(e) => setBarPacksBy(e.detail === 0 ? 'keys' : 'pointer')}
+                onClick={(e) => setInstead({ byKeys: e.detail === 0 })}
               >
                 Show on left bar…
               </Button>
             </div>
           )}
         </Toolbar>
-        {barPacksBy ? (
-          <BarChooser
-            takesKeys={barPacksBy === 'keys'}
+        {barPacks ? (
+          <BarChooser takesKeys={instead.byKeys} onBack={backToShapes} onType={typedInPlace} />
+        ) : page ? (
+          <PackPage
+            // A page that takes another's place begins anew: its roll and its lit row are its own.
+            key={page.facts.id}
+            facts={page.facts}
+            shapes={page.shapes}
+            armed={armed}
+            takesKeys={instead?.byKeys ?? false}
+            onPress={onPress}
+            onCarry={carry}
+            onPick={pick}
             onBack={backToShapes}
-            onType={(character) => {
-              field.current?.focus()
-              search(query + character)
-            }}
+            onType={typedInPlace}
           />
         ) : rows.length > 0 ? (
           <PickList
@@ -467,6 +487,7 @@ function LibraryPanel({ armed, close }: { armed: string | null; close: () => voi
             onPress={onPress}
             onCarry={carry}
             onPick={pick}
+            onTitle={openPage}
             onScroll={onScroll}
             onWheel={handOver}
             onTouchMove={handOver}
@@ -481,7 +502,7 @@ function LibraryPanel({ armed, close }: { armed: string | null; close: () => voi
           </div>
         )}
         {/* A tile says what it is for in its tooltip, which the keyboard never raises: say it here instead. */}
-        {grid && keyboard && rows[active] && !barPacksBy && (
+        {grid && keyboard && rows[active] && !instead && (
           <div className="rail-library__detail" aria-hidden="true" data-library-detail="">
             <p className="rail-about">
               <span className="rail-library__detail-name">{isAwsEntry(rows[active]) ? rows[active].full : rows[active].name}</span>

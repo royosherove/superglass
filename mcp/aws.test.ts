@@ -283,16 +283,16 @@ describe('get_catalogue with "search" looks through both', () => {
 })
 
 describe('what a model is told before it asks', () => {
-  it('the tool\'s description and its "group" name the set, and the numbers written by hand are right', async () => {
+  it('the tool\'s description and its "group" name the set, and the description counts no concepts by hand', async () => {
     const { tools } = await client.listTools()
     const tool = tools.find((candidate) => candidate.name === 'get_catalogue')!
     const description = tool.description ?? ''
     expect(description).toContain('AWS\'s services and their parts (AWS Bedrock and the models it serves, AgentCore, Nova, Lambda, S3…) are concepts too, each drawn with AWS\'s own icon')
     expect(description).toContain('ask with group "AWS" for their ids by category, with a category for what each is, or with "search"')
     expect(description).toContain('The parts of a service (a bucket, a role, a table\'s item) have AWS\'s icons too and stand in no group: "search" finds them ("s3 bucket").')
-    expect(description).toContain('about 200')
-    // The number that was written by hand before (one hundred and fifty) is nowhere.
-    expect(description).not.toMatch(/about 1[0-9]{2}\b/)
+    expect(description).toContain('the ids of the ready-made concepts by section (agents, harnesses such as claude-code and kiro-cli, ')
+    // No count of the concepts is written by hand: every new shape made one less true.
+    expect(description).not.toMatch(/about \d+/)
     const group = (tool.inputSchema.properties as Record<string, { description?: string }>).group.description ?? ''
     expect(group).toContain(`One section: ${FULL.groups.join(', ')}.`)
     expect(group).toContain('Or "AWS": the ids of AWS\'s services, by category.')

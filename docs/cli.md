@@ -482,7 +482,7 @@ superglass export ticket-line --what bottleneck --scenario "A busy day" --format
 
 | Command | |
 | --- | --- |
-| `superglass catalogue [--group <section>] [--search <words>] [--kinds] [--theme <theme>]` | the shape kinds and the concepts (about 200, in 19 sections) there are to draw with. Sizes are those of a shape theme (`--theme`; default `tiles`, what new diagrams start with): a concept the theme draws as a picture is listed with the shape `picture`. `--group` takes a section, `AWS` or one of AWS's categories. Needs no server. |
+| `superglass catalogue [--group <section>] [--search <words>] [--kinds] [--theme <theme>] [--packs] [--pack <folder>]` | the shape kinds and the concepts (ready-made shapes, by section) there are to draw with. Sizes are those of a shape theme (`--theme`; default `tiles`, what new diagrams start with): a concept the theme draws as a picture is listed with the shape `picture`. `--group` takes a section, `AWS` or one of AWS's categories. `--packs` lists the packs of shapes and the icon sets (what `--theme` calls shape themes): each folder with its name, its count of shapes and what it is in one sentence. `--pack <folder>` prints one pack's page: what it is, when to use it and what each of its shapes means; it takes the folder (`c4`, `kiro`, `ci-cd`) or the name. Both answer for what comes with Superglass, not for a pack of your own workspace. Needs no server. |
 
 **AWS's services** and their parts are concepts too (340 of them in AWS's 24 categories, each drawn with AWS's own
 icon; their ids begin `aws-`, and AWS Bedrock is `bedrock`). `superglass catalogue` does not list them unasked: after
@@ -711,7 +711,7 @@ $ superglass apply checkout ops.json --json
 | `run` | `{ id \| file, scenario, part, whatIf, seed, asDrawn, stopped, ended, basis, headline, totals, stations, checks, problems, cases, text }`, with `comparison` when the run was compared, `kept` when it was kept, `bottleneck` for a load, and `plays`, `waiting`, `trials` when `--plays`, `--at`, `--prove` asked for them ([POST …/runs](api.md#post-apidiagramsidruns)); with `--import`: none of those six, and `recorded` ([a recorded run](api.md#a-recorded-run-import)) |
 | `open` | `{ id, url, opened }` |
 | `status` | `{ running, url, workspace, diagrams, app }` or `{ running: false, url, folder }` |
-| `catalogue` | `{ kinds, concepts, groups, categories }` (`categories`: AWS's categories of the AWS concepts listed); with no filter [the whole catalogue](api.md#get-apicatalogue): also AWS's services under `aws`, the named colours, enumerated values and operation names |
+| `catalogue` | `{ kinds, concepts, groups, categories }` (`categories`: AWS's categories of the AWS concepts listed); with no filter [the whole catalogue](api.md#get-apicatalogue): also AWS's services under `aws`, the named colours, enumerated values and operation names. With `--packs`: `{ packs, sets }`, each with its `id` (the folder), `name` and `about`, a pack with its count of `shapes`. With `--pack`: `{ pack }`, or `{ set }` for an icon set: what its page says, as fields |
 | `skill install` | `{ dir, files, replaced, target, mcpConfig }`, and `renamed` or `left`, the folder of a copy that was there under an earlier name |
 
 `revision` is `null` when there is no server: a server counts revisions, files on their own have none.

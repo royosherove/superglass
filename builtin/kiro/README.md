@@ -9,6 +9,7 @@ headless is the CLI with no person at it. A Kiro Power is not an interface: it i
 
 - Pack `kiro`: 9 shapes, in the categories Harnesses (`superglass catalogue --group Harnesses`) and Extensions (`--group Extensions`).
 - In the app: the Library, under Kiro.
+- From a terminal: `superglass catalogue --pack kiro` prints this page.
 - By id: `superglass add-shape <diagram> --concept kiro-ide`, or [the operation](../../docs/api.md#operations) `{ "op": "addShape", "concept": "kiro-ide" }`.
 - What can be set on one: `superglass add-shape --help` (label, layer, place, zone, size, colour).
 - To join two shapes or put one inside a zone: [Drawing](../../docs/cli.md#drawing) for the command line, [connect](../../docs/api.md#connect) and

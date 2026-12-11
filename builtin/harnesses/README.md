@@ -9,6 +9,7 @@ program would do. Kiro and Strands have packs of their own.
 
 - Pack `harnesses`: 13 shapes, all in the category Harnesses (`superglass catalogue --group Harnesses`).
 - In the app: the Library, under Harnesses.
+- From a terminal: `superglass catalogue --pack harnesses` prints this page.
 - By id: `superglass add-shape <diagram> --concept claude-code`, or [the operation](../../docs/api.md#operations)
   `{ "op": "addShape", "concept": "claude-code" }`.
 - What can be set on one: `superglass add-shape --help` (label, layer, place, zone, size, colour).

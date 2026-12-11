@@ -10,6 +10,7 @@ names its worker; workers run on runners. Scorers grade finished work; benchmark
 
 - Pack `open-factory`: 12 shapes, all in the category Architecture (`superglass catalogue --group Architecture`).
 - In the app: the Library, under Open Factory Spec.
+- From a terminal: `superglass catalogue --pack open-factory` prints this page.
 - By id: `superglass add-shape <diagram> --concept open-factory-configuration`, or [the operation](../../docs/api.md#operations)
   `{ "op": "addShape", "concept": "open-factory-configuration" }`.
 - What can be set on one: `superglass add-shape --help` (label, layer, place, zone, size, colour).

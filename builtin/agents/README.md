@@ -9,6 +9,7 @@ staff runs them all. A reviewer agent checks another agent's work. A watchdog lo
 
 - Pack `agents`: 11 shapes, all in the category Agents (`superglass catalogue --group Agents`).
 - In the app: the Library, under Agents.
+- From a terminal: `superglass catalogue --pack agents` prints this page.
 - By id: `superglass add-shape <diagram> --concept ephemeral-agent`, or [the operation](../../docs/api.md#operations)
   `{ "op": "addShape", "concept": "ephemeral-agent" }`.
 - What can be set on one: `superglass add-shape --help` (label, layer, place, zone, size, colour).

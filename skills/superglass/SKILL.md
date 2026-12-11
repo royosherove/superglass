@@ -44,7 +44,7 @@ does. A **diagram argument** is an id (`checkout`), a name (`"Checkout flow"`), 
 ## The way to draw a diagram
 
 1. **Read the catalogue** and pick a concept for each part: `superglass catalogue --search "nightly schedule"` (any
-   words; lists each concept's size and colour), `--group Architecture` / tool `get_catalogue`.
+   words; lists each concept's size and colour), `--group Architecture`, `--packs` (the packs the shapes come in), `--pack c4` (what each shape of a pack means) / tool `get_catalogue`.
 2. **Decide the layers**: one per tier or concern, top first (see the modelling rules below).
 3. **Create** it with its layers. **Add the shapes** by concept, each with a short, unique label and its layer. A thing that is in no catalogue and should stand in 3D (a lego person, a bicycle) is a shape of your own: `addShape` with `"parts"` (boxes, cylinders, cones, spheres, rods, outlines: `reference.md` says how) and no concept; a flat drawing of your own is `"artSvg"`.
    A group is a **zone**: add the zone, then its shapes with `"in": "<zone>"` (`--zone`).
@@ -147,7 +147,7 @@ A batch is applied as a whole or not at all; a refusal says which operation, whi
 
 ## Concepts worth knowing
 
-About 200, in 19 sections. Prefer a concept to a bare kind: it brings shape, colour, size and label.
+Ready-made shapes, by section. Prefer a concept to a bare kind: it brings shape, colour, size and label.
 
 <!-- concepts:start -->
 - **Architecture**: `client`, `gateway`, `service`, `function`, `database`, `cache`, `queue`, `storage`, `model`, `external`, `boundary`

@@ -8,7 +8,7 @@ import { z } from 'zod'
 import { openInBrowser } from '../cli/browser'
 import { ServerError } from '../cli/client'
 import type { ArchClient } from '../cli/client'
-import { selectCatalogue } from '../cli/commands/catalogue'
+import { findPack, listPacks, selectCatalogue } from '../cli/commands/catalogue'
 import { isNone, scenarioActions } from '../cli/commands/view'
 import { writeOutput } from '../cli/files'
 import { bytes as sizeOf, counts, noSuchStep } from '../cli/format'
@@ -44,7 +44,7 @@ import { NAME, TECH } from '../src/name.mjs'
 import type { Backend, Connection } from './backend'
 import { changesPart, forChat, partAnswer } from './chat'
 import { addedViewNamed, registerExtensionTools } from './extend'
-import { appliedText, catalogueText, colourText, diagramListText, outlineDescription, pictureOfText, themeText, workOfPictureText } from './text'
+import { appliedText, catalogueText, colourText, diagramListText, outlineDescription, packsText, packText, pictureOfText, themeText, workOfPictureText } from './text'
 import { readEveryScheme, sayUnknownKeysShort, sayUnknownNamesShort } from './unknownNames'
 
 /**
@@ -130,7 +130,7 @@ export function stepCloseIn(document: ArchDocument, asked: { scenario?: string; 
 export const INSTRUCTIONS = `${NAME.display} draws software-architecture, workflow and AI-software-factory diagrams that can be walked around in 3D: shapes on layers that stack in space, connectors within and between layers.
 
 How to draw one:
-1. get_catalogue: see the concepts (ready-made shapes such as service, database, claude-code, orchestrator). Prefer them to bare kinds. "search" takes any words from the request. For a system on AWS: its services are concepts with AWS's own icons (group "AWS", a category such as "Artificial Intelligence", or search). The parts of a service (a bucket, a role, a table's item) have AWS's icons too and stand in no group: a search finds them ("s3 bucket", "iam role").
+1. get_catalogue: see the concepts (ready-made shapes such as service, database, claude-code, orchestrator). Prefer them to bare kinds. "packs" lists the packs they come in; "pack" says when to use one pack and how its shapes go together. "search" takes any words from the request. For a system on AWS: its services are concepts with AWS's own icons (group "AWS", a category such as "Artificial Intelligence", or search). The parts of a service (a bucket, a role, a table's item) have AWS's icons too and stand in no group: a search finds them ("s3 bucket", "iam role").
    A thing that is in no catalogue and should stand in 3D (a lego person, a bicycle, a robot arm) is a shape of your own "parts": add_shapes with "parts": { "arch3d": "shape/1", "parts": [ … ] } and no concept. A part is { "is": "box" | "cylinder" | "cone" | "sphere" | "rod" | "outline", "at": [x, y, z], "size": [ … ], "colour": "#rrggbb" }; x is right, y is UP from the base, z is towards the reader, "at" is the part's middle. A lego person is two boxes for the legs, a box for the body, two cylinders for the arms and a cylinder for the head. A flat drawing is "artSvg".
 2. create_diagram with a name, and "layers" from the top down when the system has tiers or concerns.
 3. add_shapes: a concept and a label each, and the layer it belongs on. A group goes in a zone: add the zone (kind "zone", or the concepts sandbox and boundary), then its shapes with "in": "<zone label>".
@@ -443,7 +443,7 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
     {
       title: 'Shapes and concepts',
       description:
-        'What a diagram can be made of. With no arguments: the shape kinds, the named colours and the ids of the ready-made concepts by section (about 200: agents, harnesses such as claude-code and kiro-cli, triggers, models, CI/CD, tests, and architecture such as service, database, queue, gateway). With "group" or "search": what each matching concept is. AWS\'s services and their parts (AWS Bedrock and the models it serves, AgentCore, Nova, Lambda, S3…) are concepts too, each drawn with AWS\'s own icon; the overview names them in one line and lists none: ask with group "AWS" for their ids by category, with a category for what each is, or with "search". The parts of a service (a bucket, a role, a table\'s item) have AWS\'s icons too and stand in no group: "search" finds them ("s3 bucket"). Call it before drawing. Prefer concepts to bare kinds: a concept comes with a shape, a colour, a size and a label, so the diagram reads well with no styling.',
+        'What a diagram can be made of. With no arguments: the shape kinds, the named colours and the ids of the ready-made concepts by section (agents, harnesses such as claude-code and kiro-cli, triggers, models, CI/CD, tests, and architecture such as service, database, queue, gateway). With "group" or "search": what each matching concept is. AWS\'s services and their parts (AWS Bedrock and the models it serves, AgentCore, Nova, Lambda, S3…) are concepts too, each drawn with AWS\'s own icon; the overview names them in one line and lists none: ask with group "AWS" for their ids by category, with a category for what each is, or with "search". The parts of a service (a bucket, a role, a table\'s item) have AWS\'s icons too and stand in no group: "search" finds them ("s3 bucket"). The concepts of the sections come in packs (such as c4, kiro, triggers): "packs" lists them, and "pack" says what one pack is, when to use it, how its shapes go together and what each shape means. Call it before drawing. Prefer concepts to bare kinds: a concept comes with a shape, a colour, a size and a label, so the diagram reads well with no styling.',
       inputSchema: z.strictObject({
         search: z.string().max(LONGEST_SEARCH, SEARCH_TOO_LONG).optional().describe('Words to look for in a concept\'s id, name or description, such as "vector store" or "nightly schedule": concepts matching all of them first, then some. Everyday words work ("cron" finds schedule). 200 letters at the most.'),
         group: z
@@ -452,10 +452,17 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
           .describe('One section: Agents, Agent processes, People, Channels, Triggers, Workflows, Harnesses, Models, Decisions, Context, Extensions, Tools, Work and code, CI/CD, Tests, Environments, Access and safety, Flow, Architecture. Or "AWS": the ids of AWS\'s services, by category. Or one of AWS\'s categories, such as "Artificial Intelligence", "Compute", "Storage" or "Security & Identity": what each of its concepts is. A beginning is enough.'),
         details: z.boolean().optional().describe('With no search or group: true lists what every concept is (long). Default false: ids only.'),
         id: z.string().optional().describe('A diagram: sizes are then given as that diagram\'s shape theme draws the concepts (themes differ in size). Give it when you place shapes by hand in an existing diagram.'),
+        packs: z.boolean().optional().describe('true lists the packs of shapes that come with the app, and its icon sets: each folder with its name, its count of shapes and what it is in one sentence. Give nothing else with it.'),
+        pack: z.string().optional().describe('One pack: what it is, when to use it and what each of its shapes means; its folder (c4, kiro, ci-cd) or its name. Give nothing else with it.'),
       }),
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
-    async ({ search, group, details, id }) => {
+    async ({ search, group, details, id, packs, pack }) => {
+      const asked = Object.entries({ packs: packs || undefined, pack, search, group, details, id }).flatMap(([name, given]) => (given === undefined ? [] : [name]))
+      if (asked[0] === 'packs' || asked[0] === 'pack') {
+        if (asked.length > 1) throw new Error(`"pack" gives one pack's page and "packs" lists the packs: ${asked[1] === 'pack' ? 'give one of the two' : `leave "${asked[1]}" out`}.`)
+        return say(pack === undefined ? packsText(listPacks()) : packText(findPack(pack)))
+      }
       // The schema counts letters; the bound is of UTF-16 units, as the command line and `findConcepts` count them.
       if (search !== undefined && isTooLongToSearch(search)) throw new RangeError(SEARCH_TOO_LONG)
       // Sizes are those of a shape theme: the diagram's, when one is named.

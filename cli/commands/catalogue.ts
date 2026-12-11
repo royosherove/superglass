@@ -1,6 +1,9 @@
 import { catalogue, cfnTypeCount, conceptAbout, findAwsResources, findCfnTypes, findConcepts, isAwsConcept, isTooLongToSearch, moreAwsResources, moreCfnTypes, SEARCH_TOO_LONG, searchedSays } from '../../src/api'
 import type { AwsConceptInfo, Catalogue, ConceptInfo, KindInfo } from '../../src/api'
 import { show } from '../../src/api/fields'
+import { asText, packPage, setPage } from '../../src/api/packPage'
+import { packFacts, setFacts } from '../../src/model/packFacts'
+import type { PackFacts, SetFacts } from '../../src/model/packFacts'
 import { NAME } from '../../src/name.mjs'
 import { flag, text } from '../args'
 import type { Command } from '../command'
@@ -164,6 +167,51 @@ export function catalogueText(selection: CatalogueSelection, query: CatalogueQue
   return blocks.join('\n\n')
 }
 
+/** The packs that come with the app: the packs of shapes, then the icon sets. A workspace's own packs are not among them. */
+export interface PacksListed {
+  packs: { id: string; name: string; shapes: number; about: string }[]
+  sets: { id: string; name: string; about: string }[]
+}
+
+export function listPacks(): PacksListed {
+  return {
+    packs: packFacts().map(({ id, name, shapes, about }) => ({ id, name, shapes: shapes.length, about })),
+    sets: setFacts().map(({ id, name, about }) => ({ id, name, about })),
+  }
+}
+
+/** The packs as a table, a line a folder, and under it how one of them is read. */
+function packsText({ packs, sets }: PacksListed): string {
+  const rows = [...packs.map((pack) => [pack.id, pack.name, String(pack.shapes), pack.about]), ...sets.map((set) => [set.id, set.name, 'icon set', set.about])]
+  const counts = `${plural(packs.length, 'pack')} of shapes and ${plural(sets.length, 'icon set')}`
+  return `Packs (--pack)\n\n${table(['FOLDER', 'NAME', 'SHAPES', 'WHAT IT IS'], rows)}\n\n${counts}. What one is and what each of its shapes means: ${commandName()} catalogue --pack <folder>`
+}
+
+/** One pack that comes with the app, by its facts: a pack of shapes or an icon set. */
+export type PackFound = { pack: PackFacts } | { set: SetFacts }
+
+/**
+ * The pack of shapes or the icon set that a `--pack` value names: by its folder or by its name, capitals not
+ * counted. Only what comes with the app is looked through.
+ * @throws UsageError when it names none
+ */
+export function findPack(written: string): PackFound {
+  const wanted = written.trim().toLowerCase()
+  const named = (one: { id: string; name: string }): boolean => one.id === wanted || one.name.toLowerCase() === wanted
+  const [packs, sets] = [packFacts(), setFacts()]
+  const pack = packs.find(named)
+  if (pack !== undefined) return { pack }
+  const set = sets.find(named)
+  if (set !== undefined) return { set }
+  const folders = (all: readonly { id: string }[]): string => all.map((one) => one.id).join(', ')
+  throw new UsageError(`No pack that comes with the app is called ${show(written)}. Packs of shapes: ${folders(packs)}. Icon sets: ${folders(sets)}.`, 'catalogue')
+}
+
+/** A found pack's page as a terminal prints it, each command as it is typed in the folder the person stands in. */
+function pageText(found: PackFound): string {
+  return 'pack' in found ? asText(packPage(found.pack), found.pack.id, commandName()) : asText(setPage(found.set), found.set.id, commandName())
+}
+
 function awsCount(set: AwsSet): string {
   return `${plural(set.concepts, 'concept')} in ${set.categories} ${set.categories === 1 ? 'category' : 'categories'}`
 }
@@ -172,9 +220,9 @@ export const catalogueCommand: Command = {
   name: 'catalogue',
   group: 'Reference',
   summary: 'the shape kinds and concepts there are to draw with',
-  usage: `${NAME.command} catalogue [--group <section>] [--search <words>] [--kinds] [--theme <theme>] [options]`,
+  usage: `${NAME.command} catalogue [--group <section>] [--search <words>] [--kinds] [--theme <theme>] [--packs] [--pack <folder>] [options]`,
   help: `Lists what a diagram can be made of. A kind is a bare shape (roundedBox, cylinder, cloud…). A concept is a
-ready-made shape with a colour, a size (listed, width x depth), a label and data-flow behaviour: about 200 of them, for AI software
+ready-made shape with a colour, a size (listed, width x depth), a label and data-flow behaviour: they come by section, for AI software
 factories (agents, harnesses, triggers, models, CI/CD, tests…) and for architecture (service, database, queue…).
 Prefer concepts: a diagram made of them reads well with no styling. Needs no server.
 
@@ -204,9 +252,14 @@ Options
                          factory-floor, or classic (plain basic shapes). A diagram's theme is
                          in the first lines of "${NAME.command} outline"; a concept a theme has a picture
                          for is listed with the shape "picture".
+  --packs                the packs of shapes that come with the app, and its icon sets: each folder
+                         with its name, its count of shapes and what it is in one sentence
+  --pack <folder>        one pack: what it is, when to use it and what each of its shapes means; its
+                         folder (c4, kiro, ci-cd) or its name
   --json                 print { kinds, concepts, groups, categories } (with no filter the whole
                          catalogue: also AWS's services under "aws", the named colours, the values
-                         of enumerated fields and the operation names)
+                         of enumerated fields and the operation names); with --packs { packs, sets },
+                         with --pack { pack } or, for an icon set, { set }
   -h, --help             show this help
 
 Examples
@@ -216,10 +269,24 @@ Examples
   ${NAME.command} catalogue --group "Artificial Intelligence"
   ${NAME.command} catalogue --search "agentcore runtime"
   ${NAME.command} catalogue --search "AWS::S3"
-  ${NAME.command} catalogue --kinds --json`,
-  options: { group: { type: 'string' }, search: { type: 'string' }, kinds: { type: 'boolean' }, theme: { type: 'string' } },
+  ${NAME.command} catalogue --kinds --json
+  ${NAME.command} catalogue --packs
+  ${NAME.command} catalogue --pack c4`,
+  options: { group: { type: 'string' }, search: { type: 'string' }, kinds: { type: 'boolean' }, theme: { type: 'string' }, packs: { type: 'boolean' }, pack: { type: 'string' } },
   positionals: [0, 0],
   run: async (_ctx, args) => {
+    // A switch that is written off ("--no-packs", "--no-kinds") is not asked for.
+    const asked = ['packs', 'pack', 'group', 'search', 'kinds', 'theme'].filter((name) => args.values[name] !== undefined && args.values[name] !== false)
+    if (asked[0] === 'packs' || asked[0] === 'pack') {
+      if (asked.length > 1) throw new UsageError(`--pack prints one pack's page and --packs lists the packs: ${asked[1] === 'pack' ? 'give one of the two' : `leave --${asked[1]} out`}.`, 'catalogue')
+      const pack = text(args, 'pack')
+      if (pack !== undefined) {
+        const found = findPack(pack)
+        return { json: found, text: pageText(found) }
+      }
+      const listed = listPacks()
+      return { json: listed, text: packsText(listed) }
+    }
     const theme = text(args, 'theme')
     const full = catalogue(theme)
     if (theme !== undefined && full.theme !== theme) {

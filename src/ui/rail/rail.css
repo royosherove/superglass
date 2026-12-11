@@ -387,21 +387,25 @@
 }
 
 /*
- * By pack the index has more names than room. Where it goes on past an edge, the edge is soft, as on the rail's
- * own list: a wash of the flyout's colour that stays at the edge while the names roll under it. It is only paint
- * and lets the pointer through, it takes no room (its height and the gap beside it are taken back), and a name
- * that the keys bring into sight stops clear of it.
+ * By pack the index has more names than room, and a pack's page may have more rows. Where one goes on past an
+ * edge, the edge is soft, as on the rail's own list: a wash of the flyout's colour that stays at the edge while
+ * the names roll under it. It is only paint and lets the pointer through, it takes no room (its height and the
+ * gap beside it are taken back), and a name that the keys bring into sight stops clear of it.
  */
-.k-toolbar.rail-library__index[data-more-above] {
+.k-toolbar.rail-library__index[data-more-above],
+.rail-pack__body[data-more-above] {
   scroll-padding-top: 18px;
 }
 
-.k-toolbar.rail-library__index[data-more-below] {
+.k-toolbar.rail-library__index[data-more-below],
+.rail-pack__body[data-more-below] {
   scroll-padding-bottom: 18px;
 }
 
 .k-toolbar.rail-library__index[data-more-above]::before,
-.k-toolbar.rail-library__index[data-more-below]::after {
+.k-toolbar.rail-library__index[data-more-below]::after,
+.rail-pack__body[data-more-above]::before,
+.rail-pack__body[data-more-below]::after {
   content: '';
   position: sticky;
   z-index: 1;
@@ -410,13 +414,15 @@
   pointer-events: none;
 }
 
-.k-toolbar.rail-library__index[data-more-above]::before {
+.k-toolbar.rail-library__index[data-more-above]::before,
+.rail-pack__body[data-more-above]::before {
   top: 0;
   margin-bottom: -19px;
   background: linear-gradient(to bottom, var(--bg-raised), transparent);
 }
 
-.k-toolbar.rail-library__index[data-more-below]::after {
+.k-toolbar.rail-library__index[data-more-below]::after,
+.rail-pack__body[data-more-below]::after {
   bottom: 0;
   margin-top: -19px;
   background: linear-gradient(to top, var(--bg-raised), transparent);
@@ -557,8 +563,12 @@
 
 /* ------------------------------------------------- the packs for the left bar */
 
-/* "On the left bar", in place of the shapes: its title and two words, the packs with their ticks, and the way back at its foot. */
-.rail-bar-packs {
+/*
+ * "On the left bar", in place of the shapes: its title and two words, the packs with their ticks, and the way back
+ * at its foot. A pack's page stands there the same way.
+ */
+.rail-bar-packs,
+.rail-pack {
   display: flex;
   flex: 1 1 0;
   flex-direction: column;
@@ -574,13 +584,19 @@
   padding: var(--sp-1) var(--sp-2) var(--sp-1) var(--sp-3);
 }
 
-/* The title reads as the title over a section of shapes does; the two words keep to the far end. */
-.rail-bar-packs__title {
-  margin: 0 auto 0 0;
+/* The title, and a heading of a pack's page, read as the title over a section of shapes does. */
+.rail-bar-packs__title,
+.rail-pack__body > h4 {
+  margin: 0;
   color: var(--text-faint);
   font-family: var(--font-label);
   font-size: var(--text-sm);
   font-weight: 600;
+}
+
+/* In the list of ticks the two words keep to the far end. */
+.rail-bar-packs__title {
+  margin-right: auto;
 }
 
 /* The packs roll where the window is too short for them. */
@@ -625,11 +641,61 @@
   font-size: var(--text-xs);
 }
 
-.rail-bar-packs__foot {
+.rail-bar-packs__foot,
+.rail-pack__foot {
   display: flex;
   flex: none;
   padding: var(--sp-2) var(--sp-3);
   border-top: 1px solid var(--line);
+}
+
+/* --------------------------------------------------------------- a pack's page */
+
+/* The pack's name stays in sight over what rolls under it. */
+.rail-pack__name {
+  flex: none;
+  margin: 0;
+  padding: var(--sp-2) var(--sp-3) var(--sp-1);
+  font-family: var(--font-label);
+  font-size: var(--text-lg);
+  font-weight: 600;
+}
+
+/*
+ * What the pack says of itself, then a row for each of its shapes. It rolls where the window is too short for
+ * it, with the index's soft edge: a column with the index's own gap, so that the edge takes back the same room.
+ */
+.rail-pack__body {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 1px;
+  min-height: 0;
+  padding: 0 var(--sp-3) var(--sp-1);
+  overflow-y: auto;
+}
+
+.rail-pack__body > * {
+  flex: none;
+}
+
+.rail-pack__body > p {
+  margin: 0;
+  font-size: var(--text-md);
+  line-height: 1.45;
+}
+
+.rail-pack__body > h4 {
+  margin-top: var(--sp-3);
+}
+
+/*
+ * A row's picture stands under the first letters of the sentences above it. The keys that Tab brings to the rows
+ * leave the page at its head: what the browser brings into sight with the rows reaches up to the page's top.
+ */
+.rail-pack__body > .picks {
+  margin: 0 calc(-1 * var(--sp-2));
+  scroll-margin-top: 100vh;
 }
 
 /* --------------------------------------------------------------- pick list */
@@ -657,6 +723,33 @@
   font-family: var(--font-label);
   font-size: var(--text-sm);
   font-weight: 600;
+}
+
+/*
+ * A title that opens its section's page: the title's own words as a button, with a chevron after them. It is as
+ * tall as the words alone, so a title with a page and one without stand on the same line.
+ */
+.picks__about {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: default;
+}
+
+.picks__about:hover {
+  color: var(--text);
+}
+
+.picks__about > svg {
+  flex: none;
+  width: 12px;
+  height: 12px;
 }
 
 /* Icon, then the name over what it is for; the hotkey, when there is one, at the end. */

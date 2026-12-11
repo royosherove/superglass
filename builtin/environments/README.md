@@ -9,6 +9,7 @@ computers started ahead of need. A checkpoint is a saved image of a computer, to
 
 - Pack `environments`: 8 shapes, all in the category Environments (`superglass catalogue --group Environments`).
 - In the app: the Library, under Environments.
+- From a terminal: `superglass catalogue --pack environments` prints this page.
 - By id: `superglass add-shape <diagram> --concept dev-environment`, or [the operation](../../docs/api.md#operations)
   `{ "op": "addShape", "concept": "dev-environment" }`.
 - What can be set on one: `superglass add-shape --help` (label, layer, place, zone, size, colour).

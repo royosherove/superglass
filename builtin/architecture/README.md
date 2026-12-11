@@ -10,6 +10,7 @@ cache, a queue or storage. A boundary and a tenant are zones: each holds the par
 
 - Pack `architecture`: 12 shapes, all in the category Architecture (`superglass catalogue --group Architecture`).
 - In the app: the Library, under Architecture.
+- From a terminal: `superglass catalogue --pack architecture` prints this page.
 - By id: `superglass add-shape <diagram> --concept client`, or [the operation](../../docs/api.md#operations) `{ "op": "addShape", "concept": "client" }`.
 - What can be set on one: `superglass add-shape --help` (label, layer, place, zone, size, colour).
 - To join two shapes or put one inside a zone: [Drawing](../../docs/cli.md#drawing) for the command line, [connect](../../docs/api.md#connect) and

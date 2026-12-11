@@ -10,6 +10,7 @@ work on; when the agent must ask a person, it waits. Memory consolidation and dr
 
 - Pack `agent-processes`: 13 shapes, all in the category Agent processes (`superglass catalogue --group "Agent processes"`).
 - In the app: the Library, under Agent processes.
+- From a terminal: `superglass catalogue --pack agent-processes` prints this page.
 - By id: `superglass add-shape <diagram> --concept agent-loop`, or [the operation](../../docs/api.md#operations)
   `{ "op": "addShape", "concept": "agent-loop" }`.
 - What can be set on one: `superglass add-shape --help` (label, layer, place, zone, size, colour).

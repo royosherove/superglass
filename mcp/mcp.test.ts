@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs'
-import { mkdir, mkdtemp, readFile, rm } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
@@ -12,6 +12,7 @@ import { startServer } from '../server'
 import { catalogue, OP_NAMES } from '../src/api'
 import { EXTENSION_TOOLS } from '../src/api/extensions'
 import { variableNames } from '../src/api/variables.mjs'
+import { packFacts, setFacts } from '../src/model/packFacts'
 import { TECH } from '../src/name.mjs'
 import { Backend, workspaceFolder } from './backend'
 import { createMcpServer, exportPath, INSTRUCTIONS, layerOps } from './server'
@@ -74,6 +75,13 @@ describe('what the server tells a model', () => {
     expect(client.getServerVersion()).toMatchObject({ name: TECH.mcpKey.written, title: 'Superglass' })
     expect(client.getInstructions()).toBe(INSTRUCTIONS)
     expect(INSTRUCTIONS).toContain('screenshot_diagram')
+  })
+
+  it('says where its instructions name get_catalogue that "packs" and "pack" are there: one clause of 120 letters at the most', () => {
+    const CLAUSE = ' "packs" lists the packs they come in; "pack" says when to use one pack and how its shapes go together.'
+    expect(INSTRUCTIONS).toContain(`1. get_catalogue: see the concepts (ready-made shapes such as service, database, claude-code, orchestrator). Prefer them to bare kinds.${CLAUSE} "search" takes any words from the request.`)
+    expect(CLAUSE.length).toBeLessThanOrEqual(120)
+    expect(INSTRUCTIONS.split('"packs"')).toHaveLength(2)
   })
 
   it('lists the thirty-four tools, each described and typed', async () => {
@@ -357,6 +365,107 @@ describe('reading, exporting and opening', () => {
     const unknown = await call('get_catalogue', { group: 'Wizards' })
     expect(unknown.isError).toBe(true)
     expect(unknown.text).toContain('Sections: Agents')
+  })
+
+  it('get_catalogue with "packs" lists every pack of shapes with its folder, its name, its count of shapes and its sentence, then each icon set', async () => {
+    const listed = (await call('get_catalogue', { packs: true })).text
+    const [packs, sets] = listed.split('\n\n').map((block) => block.split('\n'))
+    expect(packs[0]).toBe('Packs of shapes, each by its folder. Ask again with a folder as "pack" to see what the pack is, when to use it and what each of its shapes means:')
+    expect(packs).toContain('- c4: C4 model, 10 shapes. The C4 model as shapes, from a person and a software system down to a component, with a boundary and deployment nodes.')
+    expect(packs.slice(1).map((line) => line.slice(2).split(':')[0])).toEqual(packFacts().map((pack) => pack.id))
+    expect(sets[0]).toBe('Icon sets, each by its folder, which is also its "shapeTheme". Ask again with a folder as "pack" to see what the set looks like and what it draws:')
+    expect(sets).toContain('- tiles: Icon tiles. Coloured tiles with a bold symbol, in the manner of cloud architecture icons.')
+    expect(sets.slice(1).map((line) => line.slice(2).split(':')[0])).toEqual(setFacts().map((set) => set.id))
+    expect((await call('get_catalogue', { packs: false })).text).toBe((await call('get_catalogue')).text)
+  })
+
+  it('get_catalogue with "pack" answers one pack of shapes for an agent, by its folder or by its name with capitals not counted: what it is, when to use it, how its shapes go together, how a shape of it is added with add_shapes, and each shape', async () => {
+    const c4 = await call('get_catalogue', { pack: 'c4' })
+    expect(c4.isError).toBeFalsy()
+    const parts = c4.text.split('\n\n')
+    expect(parts.slice(0, 2)).toEqual(['C4 model', 'The C4 model as shapes, from a person and a software system down to a component, with a boundary and deployment nodes.'])
+    expect(parts[2]).toMatch(/^When to use it\. /)
+    expect(parts[3]).toMatch(/^How the shapes go together\. /)
+    expect(parts[4]).toBe('These 10 look the same in every icon set: 8 are plain outlines with their names, and no set has a picture of the 2 zones.')
+    expect(parts.slice(5, 7)).toEqual(['To add one of these shapes, give its id (the word in backticks) as the "concept" of a shape in add_shapes.', 'Shapes'])
+    expect(parts[7]).toMatch(/^- C4 person \(`c4-person`\): Someone using the system you describe\.\n {2}- Outline: person\. Label: Person\. Starts work when a diagram runs\. /)
+    expect(parts).toHaveLength(8)
+    for (const written of ['C4 model', 'c4 MODEL', ' C4 ']) expect((await call('get_catalogue', { pack: written })).text, written).toBe(c4.text)
+  })
+
+  it('get_catalogue with "pack" says what usually goes with an agent, each by its id, for a pack that has a shape that runs as one: before the line of add_shapes', async () => {
+    const agents = (await call('get_catalogue', { pack: 'agents' })).text.split('\n\n')
+    const at = agents.indexOf('To add one of these shapes, give its id (the word in backticks) as the "concept" of a shape in add_shapes.')
+    expect(agents[at - 1]).toMatch(/^An agent here usually goes with: (?:[^`]+ \(`[a-z0-9-]+`\)(?:, |\.$))+/)
+    expect(agents[at - 2]).toMatch(/^(?:How the shapes go together|When to use it)\. /)
+    expect(agents[at + 1]).toBe('Shapes')
+  })
+
+  it('get_catalogue with "pack" answers an icon set for an agent: what it looks like, how a diagram is switched to it with apply_ops, and what it draws', async () => {
+    const tiles = (await call('get_catalogue', { pack: 'Icon tiles' })).text
+    expect(tiles.split('\n\n').slice(0, 5)).toEqual([
+      'Icon tiles',
+      'Coloured tiles with a bold symbol, in the manner of cloud architecture icons.',
+      "An icon set changes how the shapes of a diagram look. A diagram has one set at a time. Switching it redraws every shape and keeps every name, line and place. A shape's size can change with its picture: call check_diagram afterwards.",
+      '- Its id is `tiles`. A new diagram starts with this set.\n- To switch a diagram to it: apply_ops with the operation { "op": "setSettings", "shapeTheme": "tiles" }.',
+      'What it draws',
+    ])
+    expect(tiles.endsWith('\n\nWhat a shape means is on the page of its pack: ask again with "packs" for the list.')).toBe(true)
+    expect((await call('get_catalogue', { pack: 'tiles' })).text).toBe(tiles)
+  })
+
+  it('get_catalogue with "pack" names no command of a terminal and no file, for any pack or set: each span of code is an id', async () => {
+    for (const { id } of [...packFacts(), ...setFacts()]) {
+      const { text } = await call('get_catalogue', { pack: id })
+      expect((text.match(/`[^`]*`/g) ?? []).filter((span) => !/^`[a-z0-9-]+`$/.test(span)), id).toEqual([])
+      expect(text.split('\n').filter((line) => /superglass |[[\]<>]|README\.md|GRAMMAR\.md|\.svg\b|builtin\/|iconSet|docs\//.test(line)), id).toEqual([])
+    }
+  })
+
+  it('what the answer for a pack and for an icon set say of the tools is so: add_shapes takes a shape of the pack by its id as "concept", and apply_ops takes the operation that switches a diagram to the set', async () => {
+    await call('create_diagram', { name: 'Pack lines' })
+    try {
+      const [, first] = /\n- [^(\n]+ \(`([a-z0-9-]+)`\): /.exec((await call('get_catalogue', { pack: 'c4' })).text) ?? []
+      expect(first).toBe('c4-person')
+      expect((await call('add_shapes', { id: 'pack-lines', shapes: [{ concept: first, label: 'Somebody' }] })).isError).toBeFalsy()
+      const [, operation] = /\n- To switch a diagram to it: apply_ops with the operation (\{.*\})\.\n/.exec((await call('get_catalogue', { pack: 'notation' })).text) ?? []
+      expect((await call('apply_ops', { id: 'pack-lines', ops: [JSON.parse(operation)] })).isError).toBeFalsy()
+      expect((await call('get_catalogue', { id: 'pack-lines' })).text).toContain('Shape theme: notation (the theme of ')
+      expect((await call('check_diagram', { id: 'pack-lines' })).isError).toBeFalsy()
+    } finally {
+      await call('delete_diagram', { id: 'pack-lines' })
+    }
+  })
+
+  it('get_catalogue with a "pack" that names none is told the folders, the word said back; beside another argument "pack" is refused, and so is "packs"', async () => {
+    const unknown = await call('get_catalogue', { pack: 'Wizards' })
+    expect(unknown.isError).toBe(true)
+    expect(unknown.text).toContain('No pack that comes with the app is called "Wizards". Packs of shapes: abstract, access-and-safety, ')
+    expect(unknown.text).toContain('. Icon sets: tiles, ')
+    for (const beside of [{ group: 'Architecture' }, { search: 'person' }, { details: true }, { id: 'plain' }, { packs: true }]) {
+      const refused = await call('get_catalogue', { pack: 'c4', ...beside })
+      const [name] = Object.keys(beside)
+      expect(refused.isError, name).toBe(true)
+      expect(refused.text, name).toContain(`"pack" gives one pack's page and "packs" lists the packs: ${name === 'packs' ? 'give one of the two' : `leave "${name}" out`}.`)
+    }
+    expect((await call('get_catalogue', { packs: true, group: 'Architecture' })).text).toContain('"pack" gives one pack\'s page and "packs" lists the packs: leave "group" out.')
+  })
+
+  it('get_catalogue answers builtin/ alone for "pack" and "packs": a pack of the workspace’s own folder is not answered, and no text of it is said', async () => {
+    await mkdir(path.join(dir, 'packs', 'mine'), { recursive: true })
+    await writeFile(path.join(dir, 'packs', 'mine', TECH.packFile.written), JSON.stringify({ name: 'Mine alone', about: 'A sentence that only this pack says.', brings: ['shapes'] }))
+    await writeFile(path.join(dir, 'packs', 'mine', 'README.md'), '# Mine alone\n\nA page that only this pack holds.\n')
+    try {
+      for (const written of ['mine', 'Mine alone']) {
+        const refused = await call('get_catalogue', { pack: written })
+        expect(refused.isError, written).toBe(true)
+        expect(refused.text, written).toContain(`No pack that comes with the app is called "${written}". Packs of shapes: abstract, `)
+        expect(refused.text, written).not.toMatch(/only this pack/)
+      }
+      expect((await call('get_catalogue', { packs: true })).text).not.toMatch(/mine|only this pack/i)
+    } finally {
+      await rm(path.join(dir, 'packs'), { recursive: true })
+    }
   })
 
   it('export_diagram writes into the exports folder and returns small text', async () => {

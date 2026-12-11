@@ -1921,7 +1921,8 @@ of its tool line shows the same families (4.28), and "Classic bars here" brings 
   general ones, Flow and Architecture: a pack named as a category where that family's button stands, any other
   right after the pack named as its first shape's category (`barPacks` in `packGroups.ts`). A person changes
   which packs stand there in the Library's list "On the left bar": the browser keeps one object under one key,
-  true or false for a pack's folder (`barChoice.ts`). A pack that the object does not name is on the rail unless
+  true or false for a pack's folder (`barChoice.ts`). It keeps ticks only for packs that ship, and a second tab
+  of the browser follows a tick made in the first. A pack that the object does not name is on the rail unless
   it is Flow or Architecture, so a pack that ships later is on the rail from its first day. A pack without a
   tick loses its button and nothing else: its shapes stay in the Library, in the list of commands and in every
   diagram. With no pack ticked the rail has no strip of packs at all. A tick that puts one pack on the rail
@@ -2021,11 +2022,19 @@ of its tool line shows the same families (4.28), and "Classic bars here" brings 
   choose, and the browser keeps the choice (`src/store/shapeGrouping.ts`). By pack a pack's name is a search
   word too, the weakest one. Where the list by category finds a shape, both lists highlight the same row; a
   shape found only by its pack's name is highlighted only where no shape is found without one (`rank` and
-  `closer` in `library.ts`). By pack the index ends with the row "Show on left bar…", which stays in sight at
-  its foot while the names scroll: it puts the list "On the left bar" in place of the shapes (`BarChooser.tsx`),
+  `closer` in `library.ts`). By pack, a pack says what it is where its name is met: the kit's tooltip on its
+  name in the index and on its title shows its sentence and its count (`packSays.ts`), and the card of its
+  button on the rail (`src/ui/toolHelp/HelpCard.tsx`) says the sentence after what it says of the shape. By
+  pack the index ends with the row "Show on left bar…", which stays in sight at its foot while the names
+  scroll: it puts the list "On the left bar" in place of the shapes (`BarChooser.tsx`),
   a tick for each pack beside the picture that its button on the rail shows, "Untick all", and "Reset", which
   removes the key that keeps the ticks (`forgetBarChoices` in `barChoice.ts`) so that the rail is as it began.
   Esc, "Back to all shapes", a name in the index or a typed character bring the shapes back.
+  By pack, a click on a pack's title over its shapes, or the Right arrow on its name in the index, puts the
+  pack's page in place of the shapes (`PackPage.tsx`): its name, its sentence, when to use it, how its shapes
+  go together and a row for each shape, as plain text from `packFacts` (`src/model/packFacts.ts`), and nothing
+  is fetched to show it; a row arms its shape, and Esc or "Back to all shapes" brings the list back as it was
+  scrolled.
 - **AWS's services as concepts** (`src/model/aws.ts`): one table (`AWS_ROWS`: an id, AWS's whole name, the label
   under a new shape, the short word people say and type, AWS's category, the concept of the catalogue it runs
   as in a factory, a hint) from which the catalogue's AWS part is made (`AWS_CONCEPTS` in `model/defaults.ts`).

@@ -10,6 +10,7 @@ in a Strands Shell. A Strands Decider routes and scores work. Strands Evals chec
 - Pack `strands`: 9 shapes, in the categories Harnesses (`superglass catalogue --group Harnesses`), Decisions (`--group Decisions`), Context
   (`--group Context`), Extensions (`--group Extensions`), Tools (`--group Tools`) and Tests (`--group Tests`).
 - In the app: the Library, under Strands.
+- From a terminal: `superglass catalogue --pack strands` prints this page.
 - By id: `superglass add-shape <diagram> --concept strands-factory`, or [the operation](../../docs/api.md#operations)
   `{ "op": "addShape", "concept": "strands-factory" }`.
 - What can be set on one: `superglass add-shape --help` (label, layer, place, zone, size, colour).

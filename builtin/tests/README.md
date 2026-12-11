@@ -10,6 +10,7 @@ scenarios are acceptance tests kept from the agent that is graded. A service twi
 
 - Pack `tests`: 12 shapes, all in the category Tests (`superglass catalogue --group Tests`).
 - In the app: the Library, under Tests.
+- From a terminal: `superglass catalogue --pack tests` prints this page.
 - By id: `superglass add-shape <diagram> --concept unit-tests`, or [the operation](../../docs/api.md#operations)
   `{ "op": "addShape", "concept": "unit-tests" }`.
 - What can be set on one: `superglass add-shape --help` (label, layer, place, zone, size, colour).

@@ -9,6 +9,7 @@ a tool or an MCP server goes through it. A hook runs by itself at set points. Ru
 
 - Pack `extensions`: 9 shapes, all in the category Extensions (`superglass catalogue --group Extensions`).
 - In the app: the Library, under Extensions.
+- From a terminal: `superglass catalogue --pack extensions` prints this page.
 - By id: `superglass add-shape <diagram> --concept skill`, or [the operation](../../docs/api.md#operations) `{ "op": "addShape", "concept": "skill" }`.
 - What can be set on one: `superglass add-shape --help` (label, layer, place, zone, size, colour).
 - To join two shapes or put one inside a zone: [Drawing](../../docs/cli.md#drawing) for the command line, [connect](../../docs/api.md#connect) and

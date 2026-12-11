@@ -10,6 +10,7 @@ points at the long-term memory behind it. Short-term memory lasts for one sessio
 
 - Pack `context`: 10 shapes, all in the category Context (`superglass catalogue --group Context`).
 - In the app: the Library, under Context.
+- From a terminal: `superglass catalogue --pack context` prints this page.
 - By id: `superglass add-shape <diagram> --concept short-term-memory`, or [the operation](../../docs/api.md#operations)
   `{ "op": "addShape", "concept": "short-term-memory" }`.
 - What can be set on one: `superglass add-shape --help` (label, layer, place, zone, size, colour).
