@@ -1,19 +1,33 @@
 import { describe, expect, it } from 'vitest'
 import { showLines } from '../api/fields'
-import { FACTORY_FOLDER_LIMITS, factoryTree, folderNamed, folderSaid, NOT_DRAWN_YET, notListedSaid, refusedSaid, USAGE } from './index'
-import type { FolderFile, FolderListing, LeftGroup, LeftWhy } from './index'
+import { FACTORY_FOLDER_LIMITS, factorySummed, factoryTree, filesRefusedSaid, folderNamed, folderSaid, NOT_DRAWN_YET, notListedSaid, readFactory, refusedSaid, unreadable, USAGE, withoutUnread } from './index'
+import type { Factory, FactoryTree, FolderFile, FolderListing, LeftGroup, LeftWhy, Missed } from './index'
 
 const file = (path: string, bytes = 10): FolderFile => ({ path, bytes })
 
-/** What is said of a listing that is not refused: one sentence a line. */
+/** What the files with these texts say, by path. */
+function factoryOf(texts: Record<string, string>): Factory {
+  const factory = readFactory(Object.entries(texts).map(([path, text]) => ({ path, bytes: new TextEncoder().encode(text) })))
+  if ('refused' in factory) throw new Error(`refused: ${factory.refused}`)
+  return factory
+}
+
+/** A factory of which the files say nothing. */
+const SILENT = factoryOf({ 'factory.yaml': '' })
+
+/** What is said of a listing that is not refused, one sentence a line, without the line of what the files say: it has rows of its own. */
 function said(files: FolderFile[], passed: FolderListing['passed'] = [], cut = false): string[] {
   const made = factoryTree({ files, passed, cut })
   if ('refused' in made) throw new Error(`refused: ${made.refused}`)
-  return folderSaid(made).split('\n')
+  const [first, , ...rest] = folderSaid(made, SILENT).split('\n')
+  return [first, ...rest]
 }
 
 /** The line "Not read" for groups of what was left. */
-const notRead = (...left: LeftGroup[]): string => folderSaid({ files: [file('factory.yaml')], bytes: 10, left }).split('\n')[2]
+const notRead = (...left: LeftGroup[]): string => folderSaid({ files: [file('factory.yaml')], bytes: 10, left, missed: [] }, SILENT).split('\n')[3]
+
+/** The line of what the files say of a factory. */
+const factoryLine = (texts: Record<string, string>): string => folderSaid({ files: [file('factory.yaml')], bytes: 10, left: [], missed: [] }, factoryOf(texts)).split('\n')[1]
 const group = (why: LeftWhy, count: number | null, paths: string[] = []): LeftGroup => ({ why, count, paths })
 
 const ESCAPE = String.fromCharCode(27)
@@ -37,15 +51,15 @@ describe('what is said of a factory folder', () => {
       file('scorers/Reply quality/scorer.md', 612),
     ])
     expect(lines).toEqual([
-      'A factory folder: 11 files, 4,708 bytes.',
+      'A factory folder: 11 files read, 4,708 bytes.',
       'factory.yaml; 3 workers: coder, foreman, reviewer; 2 automations; 1 runner; 1 webhook; 1 skill; 1 scorer.',
       'Not read: README.md (not part of the spec).',
-      'Nothing was made: a factory folder cannot be drawn yet.',
+      'Nothing was made: a factory folder cannot be drawn yet, and it is not checked against the spec yet.',
     ])
   })
 
   it('has no line of what was not read where nothing was left, and says one file and one byte as one', () => {
-    expect(said([file('factory.yaml', 1)])).toEqual(['A factory folder: 1 file, 1 byte.', 'factory.yaml.', 'Nothing was made: a factory folder cannot be drawn yet.'])
+    expect(said([file('factory.yaml', 1)])).toEqual(['A factory folder: 1 file read, 1 byte.', 'factory.yaml.', 'Nothing was made: a factory folder cannot be drawn yet, and it is not checked against the spec yet.'])
   })
 
   it('counts each kind that the folder holds, in one order, and the files under stages last', () => {
@@ -80,6 +94,9 @@ describe('what is said of a factory folder', () => {
     expect(notRead(group('leftOut', 1, ['workers/reviewer/worker.md']))).toBe('Not read: workers/reviewer/worker.md (left out).')
     expect(notRead(group('link', 1))).toBe('Not read: 1 link (not followed).')
     expect(notRead(group('link', 2))).toBe('Not read: 2 links (not followed).')
+    expect(notRead(group('severalNames', 1))).toBe('Not read: 1 file with more than one name (a hard link).')
+    expect(notRead(group('severalNames', 2))).toBe('Not read: 2 files with more than one name (hard links).')
+    expect(notRead(group('unread', 2))).toBe('Not read: 2 files whose content could not be read.')
     expect(notRead(group('dot', 1))).toBe('Not read: 1 name that begins with a dot.')
     expect(notRead(group('dot', 2))).toBe('Not read: 2 names that begin with a dot.')
     expect(notRead(group('tooMany', 3))).toBe('Not read: 3 files more than the 400 that are read.')
@@ -98,7 +115,7 @@ describe('what is said of a factory folder', () => {
   it('says a bound with the figure that is handed', () => {
     const made = factoryTree({ files: [file('factory.yaml'), file('runners/a.yaml', 60)], passed: [], cut: true }, { limits: { ...FACTORY_FOLDER_LIMITS, fileBytes: 50, names: 7 } })
     if ('refused' in made) throw new Error(made.refused)
-    expect(folderSaid(made, { ...FACTORY_FOLDER_LIMITS, fileBytes: 50, names: 7 }).split('\n')[2]).toBe('Not read: 1 file of more than 50 bytes; every name after the first 7.')
+    expect(folderSaid(made, SILENT, { ...FACTORY_FOLDER_LIMITS, fileBytes: 50, names: 7 }).split('\n')[3]).toBe('Not read: 1 file of more than 50 bytes; every name after the first 7:')
   })
 })
 
@@ -138,5 +155,186 @@ describe('why a factory folder is not looked at', () => {
 
   it('says that a folder cannot be drawn yet, and what does work', () => {
     expect(NOT_DRAWN_YET).toBe('A factory folder cannot be drawn yet. --dry-run says what it holds.')
+  })
+})
+
+describe('what the files say of a factory, in one line', () => {
+  const FOREMAN = '---\nworkerRole: foreman\n---\n'
+
+  it('says the name, the version, the blueprint in figures and who the foreman is', () => {
+    const blueprint = 'blueprint:\n  start:\n    to: a\n  stages:\n    a:\n      gates:\n        g:\n          when: x\n      to: [b, end]\n    b:\n      to: end\n'
+    expect(factoryLine({ 'factory.yaml': `name: cve-remediation\nschemaVersion: v1alpha1\n${blueprint}`, 'workers/foreman/worker.md': FOREMAN })).toBe('"cve-remediation", schemaVersion v1alpha1: 2 stages, 1 gate, 4 transitions; the foreman is "foreman".')
+  })
+
+  it('says what the files do not say: no name, no version, no blueprint, no foreman', () => {
+    expect(factoryLine({ 'factory.yaml': '' })).toBe('A factory with no name, no schemaVersion: no blueprint; no worker has workerRole foreman.')
+  })
+
+  it('says how many stages stand inside another stage, and one stage, gate and transition as one', () => {
+    expect(factoryLine({ 'factory.yaml': 'name: n\nblueprint:\n  stages:\n    a:\n      to: end\n' })).toBe('"n", no schemaVersion: 1 stage, 0 gates, 1 transition; no worker has workerRole foreman.')
+    const inside = 'name: n\nblueprint:\n  stages:\n    a:\n      stages:\n        b:\n          gates:\n            g:\n              when: x\n          to: end\n'
+    expect(factoryLine({ 'factory.yaml': inside })).toBe('"n", no schemaVersion: 2 stages (1 of them inside another stage), 1 gate, 1 transition; no worker has workerRole foreman.')
+  })
+
+  it('names twelve foremen at the most, then how many more there are', () => {
+    const foremen = (many: number): Record<string, string> => Object.fromEntries(Array.from({ length: many }, (_, at) => [`workers/w${String(at).padStart(2, '0')}/worker.md`, '---\nworkerRole: FOREMAN\n---\n']))
+    expect(factoryLine({ 'factory.yaml': 'name: n\n', ...foremen(2) })).toBe('"n", no schemaVersion: no blueprint; 2 workers are foremen: "w00", "w01".')
+    expect(factoryLine({ 'factory.yaml': 'name: n\n', ...foremen(14) })).toMatch(/; 14 workers are foremen: "w00", .*"w11" and 2 more\.$/)
+  })
+
+  it("says the name, the version and a foreman as a stranger's words: sixty units, on one line, between quotation marks that they cannot close", () => {
+    const line = factoryLine({ 'factory.yaml': `name: "${'n'.repeat(70)}"\nschemaVersion: "1 2"\n`, 'workers/a"b\nc/worker.md': FOREMAN })
+    expect(line).toBe(`"${'n'.repeat(60)}\u2026", schemaVersion "1 2": no blueprint; the foreman is "a\\"b\\nc".`)
+  })
+})
+
+describe('why the files of a factory folder are not read', () => {
+  it('says each refusal with its file, and with its line where it has one', () => {
+    expect(filesRefusedSaid({ refused: 'notText', file: 'factory.yaml' })).toBe('factory.yaml: the file is not text in UTF-8. Nothing was read.')
+    expect(filesRefusedSaid({ refused: 'noClosingFence', file: 'workers/a/worker.md' })).toBe('workers/a/worker.md: no second line of three dashes (---) closes the settings at the top of the file. Nothing was read.')
+    expect(filesRefusedSaid({ refused: 'noMapping', file: 'runners/a.yaml', line: 3 })).toBe('runners/a.yaml, line 3: this file holds a list or a single text, not keys with values (key: value). Nothing was read.')
+    expect(filesRefusedSaid({ refused: 'yaml', file: 'factory.yaml', why: { refused: 'form', form: 'tag', line: 7 } })).toBe('factory.yaml, line 7: this file uses a tag (!name). Superglass does not read that form of YAML yet. Nothing was read.')
+    expect(filesRefusedSaid({ refused: 'yaml', file: 'factory.yaml', why: { refused: 'twice', key: 'name', line: 4 } })).toBe('factory.yaml, line 4: the key "name" is written twice at one level. Nothing was read.')
+    expect(filesRefusedSaid({ refused: 'yaml', file: 'factory.yaml', why: { refused: 'bound', bound: 'depth', line: 40 } })).toBe('factory.yaml, line 40: this file has more than 32 levels. Nothing was read.')
+  })
+
+  it("says the file's own name as a stranger's name", () => {
+    expect(filesRefusedSaid({ refused: 'notText', file: 'workers/a"b/worker.md' })).toBe('"workers/a\\"b/worker.md": the file is not text in UTF-8. Nothing was read.')
+  })
+
+  it('says the reason that the system gave where a folder could not be looked at or listed, or a file could not be opened', () => {
+    expect(notListedSaid('unseen:noPermission', './f')).toBe('./f could not be looked at: you have no permission there. Nothing was read.')
+    expect(notListedSaid('unseen:tooLong', './f')).toBe('./f could not be looked at: its path is longer than the system takes. Nothing was read.')
+    expect(notListedSaid('unseen:linkLoop', './f')).toBe('./f could not be looked at: its links lead in a circle. Nothing was read.')
+    expect(notListedSaid('unlisted:noPermission', './f')).toBe('The folder ./f could not be listed: you have no permission there.')
+    expect(refusedSaid({ refused: 'factoryFileUnopened', because: 'noPermission' }, './f')).toBe('factory.yaml in ./f could not be opened: you have no permission there. Nothing was read.')
+    expect(refusedSaid({ refused: 'factoryFileUnopened' }, './f')).toBe('factory.yaml in ./f could not be opened. Nothing was read.')
+    expect(refusedSaid({ refused: 'factoryFileHasNames' }, './f')).toBe('factory.yaml in ./f has more than one name (a hard link), and such a file is not read. Nothing was read.')
+    expect(notRead(group('unopened', 2))).toBe('Not read: 2 files that could not be opened.')
+  })
+})
+
+describe('what is said of the files that could not be read', () => {
+  /** A factory with this many runners that are a list, and so cannot be read. */
+  const withLists = (many: number): Factory => factoryOf({ 'factory.yaml': 'name: n\n', ...Object.fromEntries(Array.from({ length: many }, (_, index) => [`runners/r${index}.yaml`, '- a list\n'])) })
+  /** The tree of a factory.yaml alone, without the files of `factory` that could not be read. */
+  const treeOf = (factory: Factory): FactoryTree => withoutUnread({ files: [file('factory.yaml')], bytes: 10, left: [], missed: [] }, factory.unread.map((refused) => refused.file))
+  /** What is said after the line of what the folder holds. */
+  const fromNotRead = (factory: Factory): string[] => folderSaid(treeOf(factory), factory).split('\n').slice(3)
+  const NOTHING_MADE = 'Nothing was made: a factory folder cannot be drawn yet, and it is not checked against the spec yet.'
+
+  it('names such a file under "Not read" with its line and its reason, and says in the last line the exit code and the two ways on', () => {
+    expect(fromNotRead(factoryOf({ 'factory.yaml': 'name: n\n', 'runners/box.yaml': 'image: box\nsize: &x 1\n' }))).toEqual([
+      'Not read: 1 file whose content could not be read:',
+      '  runners/box.yaml, line 2: this file uses an anchor (&name). Superglass does not read that form of YAML yet.',
+      NOTHING_MADE,
+      'Exit code 4: 1 file that the spec names could not be read. Correct it, or leave it out with --leave-out <path>.',
+    ])
+  })
+
+  it('names five such files, each on a line of its own, and none more', () => {
+    const said = fromNotRead(withLists(5))
+    expect(said).toHaveLength(8)
+    expect(said[5]).toBe('  runners/r4.yaml, line 1: this file holds a list or a single text, not keys with values (key: value).')
+    expect(said[6]).toBe(NOTHING_MADE)
+  })
+
+  it('names the first five of seven such files, then how many more there are and that --json names them all', () => {
+    const said = fromNotRead(withLists(7))
+    expect(said[0]).toBe('Not read: 7 files whose content could not be read:')
+    expect(said.slice(5)).toEqual([
+      '  runners/r4.yaml, line 1: this file holds a list or a single text, not keys with values (key: value).',
+      '  and 2 more: --json names them all.',
+      NOTHING_MADE,
+      'Exit code 4: 7 files that the spec names could not be read. Correct them, or leave each out with --leave-out <path>.',
+    ])
+  })
+
+  it('says a file that is not text, and one whose settings never close, without a line', () => {
+    const factory = readFactory([{ path: 'factory.yaml', bytes: new Uint8Array() }, { path: 'runners/a.yaml', bytes: new Uint8Array([0xff]) }, { path: 'workers/w/worker.md', bytes: new TextEncoder().encode('---\nworkerRole: foreman\n') }])
+    if ('refused' in factory) throw new Error('refused')
+    expect(fromNotRead(factory).slice(1, 3)).toEqual(['  workers/w/worker.md: no second line of three dashes (---) closes the settings at the top of the file.', '  runners/a.yaml: the file is not text in UTF-8.'])
+    expect(unreadable(treeOf(factory), factory)).toEqual([
+      { path: 'workers/w/worker.md', line: null, reason: 'no second line of three dashes (---) closes the settings at the top of the file.' },
+      { path: 'runners/a.yaml', line: null, reason: 'the file is not text in UTF-8.' },
+    ])
+  })
+
+  it('hands every such file to the answer of --json, with its line and its reason', () => {
+    const twice = factoryOf({ 'factory.yaml': '', 'runners/a.yaml': 'a: 1\na: 2\n' })
+    expect(unreadable(treeOf(withLists(7)), withLists(7))).toHaveLength(7)
+    expect(unreadable(treeOf(twice), twice)).toEqual([{ path: 'runners/a.yaml', line: 2, reason: 'the key "a" is written twice at one level.' }])
+    expect(unreadable(treeOf(SILENT), SILENT)).toEqual([])
+  })
+
+  /** What is said of a factory.yaml alone beside which these were not read, from the line of what the files say on. */
+  const withMissed = (missed: Missed[], left: LeftGroup[] = [group('link', missed.length)]): string[] => folderSaid({ files: [file('factory.yaml')], bytes: 10, left, missed }, SILENT).split('\n').slice(1)
+
+  it("says of the foreman only what was read where a worker's file was not, and what kind was not read: one and many", () => {
+    expect(withMissed([{ path: 'workers/boss/worker.md', why: 'link' }]).slice(0, 2)).toEqual(['A factory with no name, no schemaVersion: no blueprint; no worker that was read has workerRole foreman.', 'factory.yaml; 1 worker not read.'])
+    expect(withMissed([{ path: 'runners/a.yaml', why: 'link' }]).slice(0, 2)).toEqual(['A factory with no name, no schemaVersion: no blueprint; no worker has workerRole foreman.', 'factory.yaml; 1 runner not read.'])
+    const many: Missed[] = ['workers/a/worker.md', 'workers/b/worker.md', 'stages/a.md', 'stages/b.md', 'automations/a/automation.md', 'webhooks/a.yaml', 'skills/s/SKILL.md', 'scorers/a/scorer.md', 'benchmarks/b/suite.yaml', 'benchmarks/b/tasks/t.yaml', 'workers/c', 'skills'].map((path) => ({ path, why: 'link' }))
+    expect(withMissed(many)[1]).toBe('factory.yaml; 2 workers not read; 1 automation not read; 1 webhook not read; 1 skill file not read; 1 scorer not read; 1 benchmark not read; 1 task not read; 2 files in stages not read; 2 folders not read.')
+  })
+
+  it('says that no worker that was read is the foreman where names were not looked at', () => {
+    expect(withMissed([], [group('notLookedAt', null)])).toEqual([
+      'A factory with no name, no schemaVersion: no blueprint; no worker that was read has workerRole foreman.',
+      'factory.yaml.',
+      'Not read: every name after the first 10,000.',
+      'Nothing was made: a factory folder cannot be drawn yet, and it is not checked against the spec yet.',
+      'Exit code 4: the folder has more than 10,000 names, and the others were not looked at.',
+    ])
+  })
+
+  it('says each reason for which a file or a folder of the spec was not read in a sentence of its own, and that a link or a folder is corrected, not left out', () => {
+    const reasons: Missed[] = [
+      { path: 'runners/a.yaml', why: 'link' },
+      { path: 'runners/b.yaml', why: 'tooMany' },
+      { path: 'runners/c.yaml', why: 'tooLarge' },
+      { path: 'runners/d.yaml', why: 'tooMuch' },
+      { path: 'skills/e', why: 'tooDeep' },
+      { path: 'runners/f.yaml', why: 'longPath' },
+      { path: 'runners/g.yaml', why: 'notAFile' },
+      { path: 'runners/h.yaml', why: 'unseen' },
+      { path: 'scorers/i', why: 'unlisted' },
+      { path: 'runners/j.yaml', why: 'unopened', because: 'noPermission' },
+      { path: 'runners/k.yaml', why: 'unopened' },
+      { path: 'runners/l.yaml', why: 'severalNames' },
+    ]
+    expect(unreadable({ files: [], bytes: 0, left: [], missed: reasons }, SILENT).map((one) => one.reason)).toEqual([
+      'this is a link, and a link is not followed.',
+      'it comes after the 400 files that are read.',
+      'the file has more than 262,144 bytes.',
+      'it would take the folder past 4,194,304 bytes.',
+      'it is more than 8 folders deep.',
+      'its path has more than 200 characters.',
+      'it is neither a file nor a folder.',
+      'it could not be looked at.',
+      'the folder could not be listed.',
+      'you have no permission to open this file.',
+      'the file could not be opened.',
+      'the file has more than one name (a hard link), and such a file is not read.',
+    ])
+    expect(withMissed(reasons.slice(0, 1)).slice(2)).toEqual(['Not read: 1 link (not followed):', '  runners/a.yaml: this is a link, and a link is not followed.', 'Nothing was made: a factory folder cannot be drawn yet, and it is not checked against the spec yet.', 'Exit code 4: 1 file or folder that the spec names could not be read. Correct it.'])
+    expect(withMissed(reasons).at(-1)).toBe('Exit code 4: 12 files or folders that the spec names could not be read. Correct them.')
+  })
+
+  it('cuts a path of more than 200 units in the answer of --json, as it cuts a word of a file', () => {
+    expect(unreadable({ files: [], bytes: 0, left: [], missed: [{ path: `stages/${'s'.repeat(300)}`, why: 'longPath' }] }, SILENT)[0].path).toBe(`stages/${'s'.repeat(193)}\u2026`)
+  })
+})
+
+describe('what the answer of --json says of the factory', () => {
+  it('tells a factory with no blueprint from one whose blueprint holds nothing', () => {
+    expect(factorySummed(factoryOf({ 'factory.yaml': 'name: n\n' }))).toEqual({ name: 'n', schemaVersion: null, blueprint: false, stages: 0, stagesInside: 0, gates: 0, transitions: 0, foremen: [] })
+    expect(factorySummed(factoryOf({ 'factory.yaml': 'blueprint: {}\n' }))).toEqual({ name: null, schemaVersion: null, blueprint: true, stages: 0, stagesInside: 0, gates: 0, transitions: 0, foremen: [] })
+  })
+
+  it('cuts a name and a version of more than 200 units, and says so with three dots as one mark', () => {
+    const summed = factorySummed(factoryOf({ 'factory.yaml': `name: ${'n'.repeat(100_000)}\nschemaVersion: ${'v'.repeat(201)}\n` }))
+    expect(summed.name).toBe(`${'n'.repeat(200)}\u2026`)
+    expect(summed.schemaVersion).toBe(`${'v'.repeat(200)}\u2026`)
+    expect(factorySummed(factoryOf({ 'factory.yaml': `name: ${'n'.repeat(200)}\n` })).name).toBe('n'.repeat(200))
   })
 })

@@ -1,0 +1,19 @@
+# A made-up seed sorter, written the way that the spec's public examples differ from version 0.1.
+schemaVersion: v1alpha1
+name: seed-sorter
+alias: SeedSorter
+credentialStrategy: shared
+repositories:
+  - owner: example-org
+    name: seed-catalogue
+workerDefaults:
+  model: auto
+  workerHost: hosted
+blueprint:
+  worker: foreman
+  start:
+    to: sort
+  stages:
+    sort:
+      prompt: Sort the seeds of the day by kind.
+      to: end

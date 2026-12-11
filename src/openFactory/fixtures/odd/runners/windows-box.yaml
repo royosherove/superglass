@@ -1,0 +1,4 @@
+description: A made-up Windows machine for the mill.
+platform:
+  os: windows
+  arch: x86_64

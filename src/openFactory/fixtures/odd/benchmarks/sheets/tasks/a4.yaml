@@ -1,0 +1,7 @@
+title: A stack of A4
+prompt: |
+  Press one stack of A4.
+  Count it twice.
+successCriteria: >-
+  The count is right
+  both times.

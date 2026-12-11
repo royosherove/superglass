@@ -1,0 +1,4 @@
+schemaVersion: "0.1"
+name: broken-anchor
+workerDefaults: &defaults
+  model: auto

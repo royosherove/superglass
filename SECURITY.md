@@ -278,23 +278,37 @@ read as a stranger's file.
 ## What Superglass reads from a factory folder
 
 A factory folder written in the Open Factory Spec may come from somebody else. `superglass new
---from-open-factory <folder> --dry-run` looks at it as a stranger's folder.
+--from-open-factory <folder> --dry-run` reads it as a stranger's folder.
 
-- **What is looked at.** Names, sizes and whether a file may be run: `factory.yaml` at the top, and the files
-  that the spec names under `stages`, `workers`, `skills`, `automations`, `runners`, `webhooks`, `scorers` and
-  `benchmarks`. The other names in the folders on the way to them are listed so that they can be counted, and
-  no other folder is entered. No file is opened. Nothing in the folder is run or fetched, and nothing is
-  written.
-- **What is passed over.** Every other file and folder, and every name that begins with a dot, such as `.git`
-  and `.env`. No link is followed: not the folder itself, not a folder inside it and not a file. Each of
-  these is counted and said. A folder that is exchanged for a link while it is looked at is not followed
-  either: nothing that the link points at is listed. Where the look is led into what a link points at, it
-  lists nothing there, ends, and the folder is refused. A folder that is moved meanwhile is listed as it is
-  or said as not found.
+- **What is read.** `factory.yaml` at the top, and the files that the spec names under `stages`, `workers`,
+  `skills`, `automations`, `runners`, `webhooks`, `scorers` and `benchmarks`. No other folder is entered. No
+  other file is opened. Nothing in the folder is run or fetched, and nothing is written.
+- **How a file is opened.** From inside its own folder, by its name alone, and only as the plain file that
+  was listed: where a link, a pipe or another file stands there by then, or the file has another size, the
+  command stops and the folder is refused. No more bytes are read from a file than its listed size and one
+  more: where that one more comes, the file has grown and the folder is refused. No byte is read of a file
+  that has more than one name (a hard link), for its bytes may also stand outside the folder. Where the
+  system does not say how many names a file has, the file is read. A file that had a second name and has
+  lost it is read as the plain file that it is.
+- **How a file is read.** The settings of a factory are YAML. Superglass reads them with a reader of its own,
+  which reads the plain forms of YAML and no other: not an anchor, an alias, a tag, a merge key or a second
+  document, and not a key that is written twice at one level. YAML of more than 20,000 lines, 32 levels or
+  100,000 values is not read either. The text of a prompt, a rubric or a skill is never run, never taken as
+  an instruction and never said.
+- **A file that cannot be read.** A file that the spec names and that cannot be opened or read, is a link,
+  has more than one name or is past a bound is passed by, and so is a folder on the way to one that cannot be
+  entered. The answer names the first five such files (`--json` names each) with the reason, says the rest of
+  the folder, and the command ends with exit code 4. Where the file is `factory.yaml`, the folder is refused.
+- **What is passed over.** Every other file and folder. A name that begins with a dot (such as `.git` and
+  `.env`) or is not text in UTF-8 is never read and is only counted. No link is followed: not the folder
+  itself, not a folder inside it and not a file. Each of these is counted and said. A folder that is
+  exchanged for a link while it is looked at is not followed either: nothing that the link points at is
+  listed. Its name is counted as a link, or as a folder that could not be listed where the exchange came
+  between the look at the name and the step into it; where the command finds itself in another folder than
+  the one that it listed, it stops and the folder is refused. A folder that is moved meanwhile is listed as
+  it is or said as not found.
 - **Within which bounds.** 400 files, 262,144 bytes a file and 4,194,304 bytes in all; folders 8 deep; a path
-  of 200 characters; 10,000 names looked at. What is past a bound is left, counted and said; the names that
-  were not looked at are said and not counted. Where `factory.yaml` itself is past a bound, the folder is
-  refused.
+  of 200 characters; 10,000 names looked at. The names that were not looked at are said and not counted.
 - **What is said.** Counts, and the names of files and folders. In a sentence of the answer a name is said
   on one line, 60 characters of it at the most, and every mark that a terminal obeys or that turns the
   direction of a line is written out as an escape. So are most marks that no person sees, but not all: the
@@ -302,7 +316,11 @@ A factory folder written in the Open Factory Spec may come from somebody else. `
   blank other than the plain space, such as a no-break space. A name that is cut, or that holds anything
   but letters, digits, `.`, `-`, `_` and `/`, stands between quotation marks, and a quotation mark inside it
   is written out too. The folder that you gave is said by the same rule, whole where it is no longer than a
-  path can be. In the answer of `--json` a name stands whole, with the same marks written out.
+  path can be. Four words of a file are said by the same rule: the factory's name, its `schemaVersion`, a key
+  that is written twice and a mark that a text may not begin with, all but the `schemaVersion` between
+  quotation marks even where they are plain. No other text of a file is said. In the answer of `--json` a
+  name stands whole, with the same marks written out; the factory's name, its `schemaVersion` and the path of
+  what could not be read are cut after 200 characters.
 
 ## Pictures and drawings from other people
 

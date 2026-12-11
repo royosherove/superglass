@@ -63,6 +63,7 @@ const ROWS: Row[] = [
   { who: 'src/drop', rule: PURE, never: EITHER_SIDE },
   { who: 'src/fromFile', rule: PURE, never: EITHER_SIDE },
   { who: 'src/openFactory', rule: PURE, never: EITHER_SIDE },
+  { who: 'src/yaml', rule: PURE, never: EITHER_SIDE },
   { who: 'src/patterns', rule: PURE, never: EITHER_SIDE },
   { who: 'src/lanes', rule: PURE, never: EITHER_SIDE },
   { who: 'src/voice', rule: PURE, never: EITHER_SIDE },

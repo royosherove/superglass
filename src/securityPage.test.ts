@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
+import { EXIT } from '../cli/errors'
 import { LONGEST_SHOWN } from './api/fields'
 import { REMEMBERED, SHARP_SIDE } from './art/drawn'
 import { MOST_SIDE } from './art/drawnSize'
@@ -12,6 +13,7 @@ import { TABLE_HOLDS, TABLE_PIXELS } from './export/flat/pictures'
 import { FILE_LIMITS } from './files/limits'
 import { sizeWords } from './files/words'
 import { FACTORY_FOLDER_LIMITS } from './openFactory'
+import { YAML_LIMITS } from './yaml'
 
 const HEADING = '\n## Pictures and drawings from other people\n'
 
@@ -129,8 +131,12 @@ describe('what SECURITY.md and docs/pictures-from-others.md say of pictures and 
   })
 })
 
-/** Each bound of a look at a factory folder as the page says it, in the page's order, with the figure read from the constant that holds it. */
+/** Each bound of the reading of a factory folder as the page says it, in the page's order, with the figure read from the constant that holds it. */
 const FOLDER_BOUNDS = [
+  `${counted(YAML_LIMITS.lines)} lines`,
+  `${counted(YAML_LIMITS.depth)} levels`,
+  `${counted(YAML_LIMITS.values)} values`,
+  `exit code ${EXIT.refused}`,
   `${counted(FACTORY_FOLDER_LIMITS.files)} files`,
   `${counted(FACTORY_FOLDER_LIMITS.fileBytes)} bytes a file`,
   `${counted(FACTORY_FOLDER_LIMITS.bytes)} bytes in all`,
@@ -138,6 +144,7 @@ const FOLDER_BOUNDS = [
   `a path of ${counted(FACTORY_FOLDER_LIMITS.path)} characters`,
   `${counted(FACTORY_FOLDER_LIMITS.names)} names looked at`,
   `${counted(LONGEST_SHOWN)} characters of it at the most`,
+  `cut after ${counted(FACTORY_FOLDER_LIMITS.path)} characters`,
 ]
 
 describe('what SECURITY.md says of a factory folder from somebody else', () => {
@@ -148,10 +155,11 @@ describe('what SECURITY.md says of a factory folder from somebody else', () => {
   })
 
   it('names no figure but those bounds: a new figure comes with the constant that holds it', () => {
-    expect(figuresIn(part)).toEqual(FOLDER_BOUNDS.flatMap(figuresIn))
+    // The 8 of the name UTF-8 is no bound.
+    expect(figuresIn(part.replaceAll('UTF-8', 'UTF'))).toEqual(FOLDER_BOUNDS.flatMap(figuresIn))
   })
 
-  it.each(['No file is opened.', 'No link is followed', 'Nothing in the folder is run or fetched, and nothing is written.'])('says what the look never does: "%s"', (said) => {
+  it.each(['No other file is opened.', 'No link is followed', 'Nothing in the folder is run or fetched, and nothing is written.'])('says what the look never does: "%s"', (said) => {
     expect(part).toContain(said)
   })
 })

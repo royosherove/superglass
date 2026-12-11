@@ -1,14 +1,18 @@
 import { LONGEST_SHOWN, show, showWhole } from '../api/fields'
 import { counted } from '../extend/packs/leftSays'
 import { formatCount } from '../factory/words'
+import { yamlRefusedSaid } from '../yaml'
 import { FACTORY_FOLDER_LIMITS } from './limits'
 import type { FactoryFolderLimits } from './limits'
-import { FACTORY_FILE, factoryHolds } from './tree'
-import type { FactoryHolds, FactoryTree, LeftGroup, NotListed, TreeRefused } from './tree'
+import { blueprintCounts, isForeman } from './model'
+import type { BlueprintCounts, Factory, FileRefused } from './model'
+import { FACTORY_FILE, factoryHolds, notWhole, placeOf } from './tree'
+import type { Because, FactoryHolds, FactoryTree, LeftGroup, Missed, MissedWhy, NotListed, Place, TreeRefused } from './tree'
 
 /**
  * Every sentence about a factory folder (Open Factory Spec). A folder may be a stranger's and so may every name
- * in it: a name is said as `nameSaid` says it, and nothing else of the folder is ever said.
+ * in it and every word of its files: a name is said as `nameSaid` says it, a word of a file as the app says
+ * every text back, and of the files only the factory's name, its version and the names of its foremen are said.
  */
 
 /** A name that is letters, digits, ".", "-", "_" and "/" alone reads as itself in a sentence. */
@@ -39,8 +43,23 @@ function several(names: readonly string[], count: number): string {
 /** The most workers that are named. */
 const MOST_WORKERS = 12
 
-/** "factory.yaml; 3 workers: coder, foreman, reviewer; 2 automations; 1 runner." */
-function holdsSaid(holds: FactoryHolds): string {
+/** What a file of the spec is counted as where it was not read; what stands under `stages` is a file "in stages". */
+const MISSED_AS: Record<Exclude<Place['kind'], 'factory'>, string> = { worker: 'worker', automation: 'automation', runner: 'runner', webhook: 'webhook', skill: 'skill file', scorer: 'scorer', benchmark: 'benchmark', task: 'task', stageFile: 'file' }
+
+/** "1 worker not read", "2 files in stages not read": what was missed by its kind, a folder as a folder. */
+function missedSaid(missed: readonly Missed[]): string[] {
+  const nouns = missed.map(({ path }) => {
+    const place = placeOf(path)
+    return place === null || place.kind === 'factory' ? 'folder' : MISSED_AS[place.kind]
+  })
+  return [...Object.values(MISSED_AS), 'folder'].flatMap((noun) => {
+    const many = nouns.filter((one) => one === noun).length
+    return many === 0 ? [] : [`${counted(many, noun)}${noun === MISSED_AS.stageFile ? ' in stages' : ''} not read`]
+  })
+}
+
+/** "factory.yaml; 3 workers: coder, foreman, reviewer; 2 automations; 1 runner; 1 scorer not read." `missed`: what of the spec was not read. */
+function holdsSaid(holds: FactoryHolds, missed: readonly Missed[]): string {
   const kinds: ReadonlyArray<readonly [one: string, many: number]> = [
     ['automation', holds.automations.length],
     ['runner', holds.runners.length],
@@ -54,6 +73,7 @@ function holdsSaid(holds: FactoryHolds): string {
     ...(holds.workers.length > 0 ? [`${counted(holds.workers.length, 'worker')}: ${several(holds.workers.slice(0, MOST_WORKERS), holds.workers.length)}`] : []),
     ...kinds.filter(([, many]) => many > 0).map(([one, many]) => counted(many, one)),
     ...(holds.stageFiles > 0 ? [`${counted(holds.stageFiles, 'file')} in stages`] : []),
+    ...missedSaid(missed),
   ]
   return `${parts.join('; ')}.`
 }
@@ -86,26 +106,181 @@ function leftSaid({ why, count, paths }: LeftGroup, limits: FactoryFolderLimits)
       return `${counted(many, 'name')} that could not be looked at`
     case 'unlisted':
       return `${counted(many, 'folder')} that could not be listed`
+    case 'unopened':
+      return `${counted(many, 'file')} that could not be opened`
+    case 'severalNames':
+      return `${counted(many, 'file')} with more than one name (${many === 1 ? 'a hard link' : 'hard links'})`
+    case 'unread':
+      return `${counted(many, 'file')} whose content could not be read`
     case 'notLookedAt':
       return `every name after the first ${formatCount(limits.names)}`
   }
 }
 
-const NOTHING_MADE = 'Nothing was made: a factory folder cannot be drawn yet.'
+const NOTHING_MADE = 'Nothing was made: a factory folder cannot be drawn yet, and it is not checked against the spec yet.'
 export const NOT_DRAWN_YET = 'A factory folder cannot be drawn yet. --dry-run says what it holds.'
 
+/** What the files of a factory say of it in figures and names, as the answer of --json has it. */
+export interface FactorySummed extends BlueprintCounts {
+  /** The factory's `name` and `schemaVersion` as written, no longer than a path may be; null where factory.yaml has none. */
+  name: string | null
+  schemaVersion: string | null
+  /** False where factory.yaml has no blueprint: one that holds nothing counts nothing too. */
+  blueprint: boolean
+  /** The names of the workers whose role is the foreman's. */
+  foremen: string[]
+}
+
+const NO_BLUEPRINT: BlueprintCounts = { stages: 0, stagesInside: 0, gates: 0, transitions: 0 }
+
+/** A word of a file or a path as the answer of --json has it: cut where it is longer than a path may be, and then ended by three dots as one mark. */
+const cutAsAPath = (word: string): string => (word.length > FACTORY_FOLDER_LIMITS.path ? `${word.slice(0, FACTORY_FOLDER_LIMITS.path)}\u2026` : word)
+
+export function factorySummed(factory: Factory): FactorySummed {
+  return {
+    name: factory.name === undefined ? null : cutAsAPath(factory.name),
+    schemaVersion: factory.schemaVersion === undefined ? null : cutAsAPath(factory.schemaVersion),
+    blueprint: factory.blueprint !== undefined,
+    ...(factory.blueprint === undefined ? NO_BLUEPRINT : blueprintCounts(factory.blueprint)),
+    foremen: factory.workers.filter(isForeman).map((worker) => worker.name),
+  }
+}
+
+/** The most foremen that are named. */
+const MOST_FOREMEN = 12
+
 /**
- * What a factory folder holds, a sentence a line: its files and bytes, what they are, what was not read (where
- * something was left) and that nothing was made. `limits`: the bounds that the folder was looked at with.
+ * Who the foreman is: the names are words of a stranger's folder, each said as the app says every text back.
+ * `everyWorkerRead`: false where a worker's file may be among what was not read: no foreman is then said of
+ * the workers that were read alone.
  */
-export function folderSaid(tree: FactoryTree, limits: FactoryFolderLimits = FACTORY_FOLDER_LIMITS): string {
+function foremenSaid(foremen: readonly string[], everyWorkerRead: boolean): string {
+  if (foremen.length === 0) return everyWorkerRead ? 'no worker has workerRole foreman' : 'no worker that was read has workerRole foreman'
+  if (foremen.length === 1) return `the foreman is ${show(foremen[0])}`
+  const named = foremen.slice(0, MOST_FOREMEN).map((name) => show(name)).join(', ')
+  return `${formatCount(foremen.length)} workers are foremen: ${foremen.length > MOST_FOREMEN ? `${named} and ${formatCount(foremen.length - MOST_FOREMEN)} more` : named}`
+}
+
+/** '"cve-remediation", schemaVersion v1alpha1: 5 stages, 1 gate, 11 transitions; the foreman is "foreman".' */
+function factorySaid(factory: Factory, everyWorkerRead: boolean): string {
+  const { name, schemaVersion, stages, stagesInside, gates, transitions, foremen } = factorySummed(factory)
+  const blueprint = factory.blueprint === undefined ? 'no blueprint' : `${counted(stages, 'stage')}${stagesInside > 0 ? ` (${formatCount(stagesInside)} of them inside another stage)` : ''}, ${counted(gates, 'gate')}, ${counted(transitions, 'transition')}`
+  return `${name === null ? 'A factory with no name' : show(name)}, ${schemaVersion === null ? 'no schemaVersion' : `schemaVersion ${nameSaid(schemaVersion)}`}: ${blueprint}; ${foremenSaid(foremen, everyWorkerRead)}.`
+}
+
+/** The most files and folders that could not be read which are named, each on a line of its own. */
+const MOST_NAMED = 5
+
+/** The line on which a file could not be read; null where the reason is of the whole file. */
+const lineOf = (refused: FileRefused): number | null => (refused.refused === 'yaml' ? refused.why.line : refused.refused === 'noMapping' ? refused.line : null)
+
+/** Why a file that was opened could not be read, as a sentence of its own. */
+function whyUnread(refused: FileRefused): string {
+  switch (refused.refused) {
+    case 'notText':
+      return 'the file is not text in UTF-8.'
+    case 'noClosingFence':
+      return 'no second line of three dashes (---) closes the settings at the top of the file.'
+    case 'noMapping':
+      return 'this file holds a list or a single text, not keys with values (key: value).'
+    case 'yaml':
+      return yamlRefusedSaid(refused.why)
+  }
+}
+
+/** Why a file or a folder of the spec was not read, as a sentence of its own. `refused`: what its reading said, where it was opened. */
+function whyMissed({ why, because }: Missed, refused: FileRefused | undefined, limits: FactoryFolderLimits): string {
+  switch (why) {
+    case 'link':
+      return 'this is a link, and a link is not followed.'
+    case 'tooMany':
+      return `it comes after the ${formatCount(limits.files)} files that are read.`
+    case 'tooLarge':
+      return `the file has more than ${formatCount(limits.fileBytes)} bytes.`
+    case 'tooMuch':
+      return `it would take the folder past ${formatCount(limits.bytes)} bytes.`
+    case 'tooDeep':
+      return `it is more than ${formatCount(limits.depth)} folders deep.`
+    case 'longPath':
+      return `its path has more than ${formatCount(limits.path)} characters.`
+    case 'notAFile':
+      return 'it is neither a file nor a folder.'
+    case 'unseen':
+      return 'it could not be looked at.'
+    case 'unlisted':
+      return 'the folder could not be listed.'
+    case 'unopened':
+      return because === 'noPermission' ? 'you have no permission to open this file.' : 'the file could not be opened.'
+    case 'severalNames':
+      return 'the file has more than one name (a hard link), and such a file is not read.'
+    case 'unread':
+      return refused === undefined ? 'the file could not be read.' : whyUnread(refused)
+  }
+}
+
+/** A file or a folder of the spec that could not be read, as the answer of --json has it: `line` is null where the reason is not of one line. */
+export interface Unreadable {
+  path: string
+  line: number | null
+  reason: string
+}
+
+/** Each file and folder of the spec that could not be read, in the tree's order, a path cut as a word of a file is. */
+export function unreadable(tree: FactoryTree, factory: Factory, limits: FactoryFolderLimits = FACTORY_FOLDER_LIMITS): Unreadable[] {
+  return tree.missed.map((one) => {
+    const refused = one.why === 'unread' ? factory.unread.find((file) => file.file === one.path) : undefined
+    return { path: cutAsAPath(one.path), line: refused === undefined ? null : lineOf(refused), reason: whyMissed(one, refused, limits) }
+  })
+}
+
+/** "runners/box.yaml, line 3: this file uses an anchor (&name). ..." */
+const unreadableSaid = ({ path, line, reason }: Unreadable): string => `${nameSaid(path)}${line === null ? '' : `, line ${line}`}: ${reason}`
+
+/** What could not be read, a line each under "Not read": the first few, then how many more there are and where each is named. */
+function unreadableLines(all: readonly Unreadable[]): string[] {
+  const named = all.slice(0, MOST_NAMED).map((one) => `  ${unreadableSaid(one)}`)
+  return all.length > MOST_NAMED ? [...named, `  and ${formatCount(all.length - MOST_NAMED)} more: --json names them all.`] : named
+}
+
+/** The reasons that --leave-out takes away: the file was listed as one that is read. */
+const CAN_BE_LEFT_OUT: readonly MissedWhy[] = ['tooMany', 'tooLarge', 'tooMuch', 'longPath', 'unopened', 'severalNames', 'unread']
+
+/** The answer's last line where not every file of the spec was read: the command then ends with the exit code of a refusal. */
+function notWholeSaid(tree: FactoryTree, limits: FactoryFolderLimits): string[] {
+  const many = tree.missed.length
+  const [it, each] = many === 1 ? ['it', 'it'] : ['them', 'each']
+  if (many === 0) return notWhole(tree).length === 0 ? [] : [`Exit code 4: the folder has more than ${formatCount(limits.names)} names, and the others were not looked at.`]
+  if (tree.missed.every((one) => CAN_BE_LEFT_OUT.includes(one.why))) return [`Exit code 4: ${counted(many, 'file')} that the spec names could not be read. Correct ${it}, or leave ${each} out with --leave-out <path>.`]
+  return [`Exit code 4: ${many === 1 ? '1 file or folder' : `${formatCount(many)} files or folders`} that the spec names could not be read. Correct ${it}.`]
+}
+
+/**
+ * What a factory folder holds, a sentence a line: its files and bytes, what the files say of the factory, what
+ * the folder holds, what was not read (where something was left), each file and folder of the spec that could
+ * not be read, that nothing was made and, where not every file of the spec was read, the exit code that says so.
+ * `tree`: the files that were read and what was left; `limits`: the bounds that the folder was looked at with.
+ */
+export function folderSaid(tree: FactoryTree, factory: Factory, limits: FactoryFolderLimits = FACTORY_FOLDER_LIMITS): string {
+  const named = unreadable(tree, factory, limits)
   return [
-    `A factory folder: ${counted(tree.files.length, 'file')}, ${counted(tree.bytes, 'byte')}.`,
-    holdsSaid(factoryHolds(tree.files)),
-    ...(tree.left.length > 0 ? [`Not read: ${tree.left.map((group) => leftSaid(group, limits)).join('; ')}.`] : []),
+    `A factory folder: ${counted(tree.files.length, 'file')} read, ${counted(tree.bytes, 'byte')}.`,
+    factorySaid(factory, !notWhole(tree).includes('workers')),
+    holdsSaid(factoryHolds(tree.files), tree.missed),
+    ...(tree.left.length > 0 ? [`Not read: ${tree.left.map((group) => leftSaid(group, limits)).join('; ')}${named.length > 0 ? ':' : '.'}`] : []),
+    ...unreadableLines(named),
     NOTHING_MADE,
+    ...notWholeSaid(tree, limits),
   ].join('\n')
 }
+
+/** The reason that the system gives, as the end of a clause; nothing where it gives none that a person can act on. */
+function becauseSaid(because: Because | undefined): string {
+  if (because === undefined) return ''
+  return because === 'noPermission' ? ': you have no permission there' : because === 'tooLong' ? ': its path is longer than the system takes' : ': its links lead in a circle'
+}
+
+/** Why nothing of a factory folder is read: its factory.yaml cannot be, said with the line where there is one. */
+export const filesRefusedSaid = (refused: FileRefused): string => `${unreadableSaid({ path: refused.file, line: lineOf(refused), reason: whyUnread(refused) })} Nothing was read.`
 
 /** Why a listing is not looked at. `folder`: the folder as a sentence names it. */
 export function refusedSaid(refused: TreeRefused, folder: string, limits: FactoryFolderLimits = FACTORY_FOLDER_LIMITS): string {
@@ -120,6 +295,10 @@ export function refusedSaid(refused: TreeRefused, folder: string, limits: Factor
       return `${FACTORY_FILE} in ${folder} is not a file. Nothing was read.`
     case 'factoryFileUnseen':
       return `${FACTORY_FILE} in ${folder} could not be looked at. Nothing was read.`
+    case 'factoryFileUnopened':
+      return `${FACTORY_FILE} in ${folder} could not be opened${becauseSaid(refused.because)}. Nothing was read.`
+    case 'factoryFileHasNames':
+      return `${FACTORY_FILE} in ${folder} has more than one name (a hard link), and such a file is not read. Nothing was read.`
     case 'factoryFileTooLarge':
       return `${FACTORY_FILE} in ${folder} has ${formatCount(refused.bytes)} bytes, and a file of more than ${formatCount(limits.fileBytes)} bytes is not read. Nothing was read.`
     case 'nothingLeftOut':
@@ -127,19 +306,20 @@ export function refusedSaid(refused: TreeRefused, folder: string, limits: Factor
   }
 }
 
-/** Why a folder was not listed at all. `folder`: the folder as a sentence names it. */
+/** Why a folder was not listed at all, with the system's reason where it gave one. `folder`: the folder as a sentence names it. */
 export function notListedSaid(why: NotListed, folder: string): string {
-  switch (why) {
+  const [what, because] = why.split(':') as [Exclude<NotListed, `${string}:${string}`>, Because | undefined]
+  switch (what) {
     case 'missing':
       return `There is no folder at ${folder}.`
     case 'unseen':
-      return `${folder} could not be looked at. Nothing was read.`
+      return `${folder} could not be looked at${becauseSaid(because)}. Nothing was read.`
     case 'link':
       return `${folder} is a link, and a link is not followed. Give the folder itself.`
     case 'notAFolder':
       return `${folder} is not a folder. --from-open-factory takes the folder that holds ${FACTORY_FILE}.`
     case 'unlisted':
-      return `The folder ${folder} could not be listed.`
+      return `The folder ${folder} could not be listed${becauseSaid(because)}.`
     case 'changed':
       return `${folder} changed while it was looked at. Nothing was read. Try again when nothing else is changing the folder.`
   }
@@ -148,10 +328,10 @@ export function notListedSaid(why: NotListed, folder: string): string {
 /** What the command line says where its options do not go together. */
 export const USAGE = {
   dryRunAlone: '--dry-run goes with --from-open-factory <folder>: it says what a factory folder holds and makes nothing.',
-  leaveOutAlone: '--leave-out goes with --from-open-factory <folder>: it names a file of the factory folder that is not read.',
+  leaveOutAlone: '--leave-out goes with --from-open-factory <folder>: it names a file of the factory folder to leave unread.',
   twoSources: 'Give either --from-ops or --from-open-factory, not both.',
   noFolder: `--from-open-factory needs a folder: the one that holds ${FACTORY_FILE}.`,
   factoryFileLeftOut: `${FACTORY_FILE} cannot be left out: nothing of a factory folder is read without it.`,
-  /** `option`: one that asks for a file to be made, such as --file. */
-  makesNothing: (option: string): string => `${option} does not go with --from-open-factory: a factory folder cannot be drawn yet, so nothing is made.`,
+  /** `what`: what asks for a diagram to be made or named, such as --file or "A diagram's name". */
+  makesNothing: (what: string): string => `${what} does not go with --from-open-factory: a factory folder cannot be drawn yet, so nothing is made.`,
 } as const

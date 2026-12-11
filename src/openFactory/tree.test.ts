@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { FACTORY_FOLDER_LIMITS, factoryHolds, factoryTree, isPlace } from './index'
+import { FACTORY_FOLDER_LIMITS, factoryHolds, factoryTree, isPlace, notWhole, withoutUnopened, withoutUnread } from './index'
 import type { FactoryTree, FolderFile, FolderListing, TreeRefused } from './index'
 
 const file = (path: string, bytes = 10): FolderFile => ({ path, bytes })
@@ -151,6 +151,95 @@ describe('what was passed over with no path', () => {
       { why: 'dot', count: 1, paths: [] },
       { why: 'unseen', count: 3, paths: ['runners/gone.yaml'] },
     ])
+  })
+})
+
+describe('what a door could not open', () => {
+  it('is left, counted and said with the rest, in the one order; factory.yaml so refuses the folder', () => {
+    const made = tree(listing([FACTORY, file('runners/a.yaml'), file('runners/b.yaml')], [{ path: 'x', why: 'link' }], true))
+    expect(withoutUnopened(made, [])).toBe(made)
+    expect(withoutUnopened(made, [{ path: 'runners/b.yaml', because: 'noPermission' }])).toEqual({
+      files: [FACTORY, file('runners/a.yaml')],
+      bytes: 110,
+      left: [
+        { why: 'link', count: 1, paths: ['x'] },
+        { why: 'unopened', count: 1, paths: ['runners/b.yaml'] },
+        { why: 'notLookedAt', count: null, paths: [] },
+      ],
+      missed: [{ path: 'runners/b.yaml', why: 'unopened', because: 'noPermission' }],
+    })
+    expect(withoutUnopened(made, [{ path: 'factory.yaml' }])).toEqual({ refused: 'factoryFileUnopened' })
+    expect(withoutUnopened(made, [{ path: 'factory.yaml', because: 'noPermission' }])).toEqual({ refused: 'factoryFileUnopened', because: 'noPermission' })
+  })
+
+  it('leaves a file that has more than one name under a reason of its own; factory.yaml so refuses the folder', () => {
+    const made = tree(listing([FACTORY, file('runners/a.yaml'), file('runners/b.yaml'), file('runners/c.yaml')]))
+    expect(withoutUnopened(made, [{ path: 'runners/c.yaml', severalNames: true }, { path: 'runners/a.yaml' }])).toEqual({
+      files: [FACTORY, file('runners/b.yaml')],
+      bytes: 110,
+      left: [
+        { why: 'unopened', count: 1, paths: ['runners/a.yaml'] },
+        { why: 'severalNames', count: 1, paths: ['runners/c.yaml'] },
+      ],
+      missed: [
+        { path: 'runners/a.yaml', why: 'unopened' },
+        { path: 'runners/c.yaml', why: 'severalNames' },
+      ],
+    })
+    expect(withoutUnopened(made, [{ path: 'factory.yaml', severalNames: true }])).toEqual({ refused: 'factoryFileHasNames' })
+  })
+})
+
+describe('what could not be read', () => {
+  it('is left and counted, with five paths at the most, after what a door could not open', () => {
+    const names = ['a', 'b', 'c', 'd', 'e', 'f', 'g'].map((name) => `runners/${name}.yaml`)
+    const made = tree(listing([FACTORY, ...names.map((name) => file(name)), file('runners/z.yaml')]))
+    expect(withoutUnread(made, [])).toBe(made)
+    expect(withoutUnread(made, [...names].reverse())).toEqual({ files: [FACTORY, file('runners/z.yaml')], bytes: 110, left: [{ why: 'unread', count: 7, paths: names.slice(0, 5) }], missed: names.map((path) => ({ path, why: 'unread' })) })
+  })
+})
+
+describe('what of the spec was not read though nobody left it out', () => {
+  const made = tree(
+    listing(
+      [FACTORY, file('runners/big.yaml', FACTORY_FOLDER_LIMITS.fileBytes + 1), file('README.md'), file('runners/out.yaml')],
+      [
+        { path: 'automations/a/automation.md', why: 'link' },
+        { path: 'stages/plan.md', why: 'unseen' },
+        { path: 'workers', why: 'unlisted' },
+        { path: 'workers/night/worker.md', why: 'notAFile' },
+        { path: 'notes', why: 'link' },
+        { path: 'runners/pipe', why: 'notAFile' },
+        { path: '.env', why: 'dot' },
+        { why: 'unseen' },
+      ],
+    ),
+    { leaveOut: ['runners/out.yaml'] },
+  )
+
+  it("keeps each such file and folder with its reason: a worker's first, then what stands under stages, then by path", () => {
+    expect(made.missed).toEqual([
+      { path: 'workers', why: 'unlisted' },
+      { path: 'workers/night/worker.md', why: 'notAFile' },
+      { path: 'stages/plan.md', why: 'unseen' },
+      { path: 'automations/a/automation.md', why: 'link' },
+      { path: 'runners/big.yaml', why: 'tooLarge' },
+    ])
+  })
+
+  it('keeps nothing that is never read: a file that the spec does not name, a link beside it, a name with a dot, a name with no path, a file that was left out', () => {
+    const never = tree(listing([FACTORY, file('README.md'), file('runners/out.yaml')], [{ path: 'notes', why: 'link' }, { path: 'runners/pipe', why: 'notAFile' }, { path: '.env', why: 'dot' }, { why: 'unseen' }]), { leaveOut: ['runners/out.yaml'] })
+    expect([never.missed, notWhole(never)]).toEqual([[], []])
+  })
+
+  it("names the lists that miss something, in their order: a worker's skill under skills, a file under stages under stageFiles", () => {
+    expect(notWhole(made)).toEqual(['workers', 'automations', 'runners', 'stageFiles'])
+    expect(notWhole(tree(listing([FACTORY], [{ path: 'workers/a/skills/s', why: 'link' }])))).toEqual(['skills'])
+    expect(notWhole(tree(listing([FACTORY], [{ path: 'stages/a/skills', why: 'link' }])))).toEqual(['stageFiles'])
+  })
+
+  it('names all eight lists where names were not looked at', () => {
+    expect(notWhole(tree(listing([FACTORY], [], true)))).toEqual(['workers', 'automations', 'runners', 'webhooks', 'skills', 'scorers', 'benchmarks', 'stageFiles'])
   })
 })
 

@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { lstatSync, renameSync, symlinkSync } from 'node:fs'
+import { appendFileSync, linkSync, lstatSync, readFileSync, realpathSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { chmod, mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
@@ -7,7 +7,8 @@ import { fileURLToPath } from 'node:url'
 import { afterAll, afterEach, describe, expect, it, vi } from 'vitest'
 import { FACTORY_FOLDER_LIMITS, factoryHolds, factoryTree } from '../src/openFactory'
 import type { FactoryTree, FolderListing } from '../src/openFactory'
-import { listFactoryFolder } from './factoryFolder'
+import { listFactoryFolder, readFactoryFolder } from './factoryFolder'
+import type { FolderRead } from './factoryFolder'
 
 /**
  * A factory folder may be a stranger's: it is listed by the names and sizes of its files, no file is opened, no
@@ -257,24 +258,56 @@ describe('a factory folder as it is listed', () => {
       const listing = listed(folder)
       expect(paths(listing)).toEqual(['factory.yaml', 'workers/foreman/worker.md'])
       expect(listing.passed).toEqual([{ path: 'skills/closed', why: 'unlisted' }])
-      expect(listFactoryFolder(path.join(folder, 'skills', 'closed'))).toBe('unlisted')
+      expect(listFactoryFolder(path.join(folder, 'skills', 'closed'))).toBe('unlisted:noPermission')
     } finally {
       await chmod(path.join(folder, 'skills', 'closed'), 0o700)
     }
   })
 
-  it('lists nothing of a folder outside when a folder inside becomes a link to it during the look: the look ends as changed', async () => {
+  // Where a folder is stepped into through a descriptor that follows no link (Linux), a link is refused at the step; elsewhere the step follows it, and the look ends.
+  const NO_LINK_IS_STEPPED_INTO = process.platform === 'linux'
+
+  it('lists nothing of a folder outside when a folder inside becomes a link to it during the look: the name could not be listed, or the look ends as changed where a step follows a link', async () => {
     const outside = await folderWith(['OUTSIDE/worker.md'])
     const folder = await folderWith(['factory.yaml', 'workers/foreman/worker.md'])
     becomesALink(path.join(folder, 'workers'), outside)
-    expect(listFactoryFolder(folder)).toBe('changed')
+    expect(listFactoryFolder(folder)).toEqual(NO_LINK_IS_STEPPED_INTO ? { files: [{ path: 'factory.yaml', bytes: 10 }], passed: [{ path: 'workers', why: 'unlisted' }], cut: false } : 'changed')
   })
 
-  it('ends the look as changed when the folder itself becomes a link to another folder during the look', async () => {
+  it('lists nothing where the folder itself becomes a link to another folder during the look: it could not be listed, or the look ends as changed where a step follows a link', async () => {
     const outside = await folderWith(['factory.yaml', 'workers/OUTSIDE/worker.md'])
     const folder = await folderWith(['factory.yaml', 'workers/foreman/worker.md'])
     becomesALink(folder, outside)
-    expect(listFactoryFolder(folder)).toBe('changed')
+    expect(listFactoryFolder(folder)).toBe(NO_LINK_IS_STEPPED_INTO ? 'unlisted' : 'changed')
+  })
+
+  it.runIf(NO_LINK_IS_STEPPED_INTO)('steps into a folder by its name where the system keeps no folder of the descriptors that are open', async () => {
+    const step = process.chdir.bind(process)
+    const stepped = vi.spyOn(process, 'chdir').mockImplementation((asked) => {
+      if (asked.startsWith('/proc/')) throw Object.assign(new Error('ENOENT: no such file or directory'), { code: 'ENOENT' })
+      step(asked)
+    })
+    try {
+      expect(paths(listed(path.join(FIXTURES, 'tiny')))).toEqual(['factory.yaml', 'workers/foreman/worker.md'])
+    } finally {
+      stepped.mockRestore()
+    }
+  })
+
+  it.runIf(NO_LINK_IS_STEPPED_INTO)('never stands in what a link points at, not for one question, where a folder becomes a link after it was looked at', async () => {
+    const outside = await folderWith(['OUTSIDE/worker.md'])
+    const folder = await folderWith(['factory.yaml', 'workers/foreman/worker.md'])
+    const stood: string[] = []
+    movesAside(path.join(folder, 'workers'), 'workers', () => {
+      symlinkSync(outside, path.join(folder, 'workers'))
+      // From the exchange on, each question of where the process stands is written down.
+      look.then = (asked) => {
+        if (asked === '.') stood.push(process.cwd())
+      }
+    })
+    listFactoryFolder(folder)
+    expect(stood.length).toBeGreaterThan(0)
+    expect(stood).not.toContain(realpathSync(outside))
   })
 
   it('walks no path twice: a folder that becomes a link while the look is below it leads nowhere else', async () => {
@@ -285,7 +318,6 @@ describe('a factory folder as it is listed', () => {
   })
 
   it('stands where the process was started after every look, whatever its end', async () => {
-    const outside = await folderWith(['OUTSIDE/worker.md'])
     const folder = await folderWith(['factory.yaml', 'workers/foreman/worker.md', 'changes/factory.yaml', 'changes/workers/foreman/worker.md'])
     await symlink(folder, `${folder}-link`)
     made.push(`${folder}-link`)
@@ -296,7 +328,12 @@ describe('a factory folder as it is listed', () => {
       return [typeof listing === 'string' ? listing : 'listed', process.cwd()]
     }
     const ends = [ended(folder), ended(path.join(folder, 'not-there')), ended(path.join(folder, 'factory.yaml')), ended(`${folder}-link`)]
-    becomesALink(path.join(folder, 'changes', 'workers'), outside)
+    // While the look stands inside it, a folder goes to another folder: the step back out of it leads elsewhere.
+    look.then = (asked) => {
+      if (asked !== 'foreman') return
+      look.then = undefined
+      renameSync(path.join(folder, 'changes', 'workers'), path.join(folder, 'workers-elsewhere'))
+    }
     expect([...ends, ended(path.join(folder, 'changes'))]).toEqual([
       ['listed', started],
       ['missing', started],
@@ -452,11 +489,115 @@ describe('a factory folder as it is listed', () => {
     await chmod(closed[1], 0o444)
     await chmod(closed[2], 0o444)
     try {
-      expect(listFactoryFolder(path.join(folder, 'closed', 'factory'))).toBe('unseen')
-      expect(listFactoryFolder(path.join(folder, 'listed'))).toBe('unlisted')
+      expect(listFactoryFolder(path.join(folder, 'closed', 'factory'))).toBe('unseen:noPermission')
+      expect(listFactoryFolder(path.join(folder, 'listed'))).toBe('unlisted:noPermission')
       expect(listed(path.join(folder, 'inside')).passed).toEqual([{ path: 'stages', why: 'unlisted' }])
     } finally {
       for (const one of closed) await chmod(one, 0o700)
     }
   })
 })
+
+describe('a factory folder as its files are opened', () => {
+  /** A folder as it was read. */
+  function read(...asked: Parameters<typeof readFactoryFolder>): FolderRead {
+    const answer = readFactoryFolder(...asked)
+    if (typeof answer === 'string') throw new Error(`not listed: ${answer}`)
+    return answer
+  }
+
+  /** What a case does once the lister has looked at the last name of the folder that `folderWith(['factory.yaml', 'workers/foreman/worker.md'])` makes: every file is listed by then, and none is opened. */
+  const onceListed = (then: () => void): void => {
+    look.then = (asked) => {
+      if (asked !== 'worker.md') return
+      look.then = undefined
+      then()
+    }
+  }
+
+  it.each(['tiny', 'ticket-line', 'odd', 'as-the-examples'])('opens the files of the made-up folder "%s" that are read, each as it stands byte for byte, and no other', (name) => {
+    const { tree, files } = read(path.join(FIXTURES, name))
+    if ('refused' in tree) throw new Error(tree.refused)
+    expect(files.map((file) => [file.path, file.bytes.length, file.program])).toEqual(tree.files.map((file) => [file.path, file.bytes, file.program]))
+    for (const file of files) expect(Buffer.from(file.bytes).equals(readFileSync(path.join(FIXTURES, name, file.path)))).toBe(true)
+    expect(files.map((file) => file.path)).not.toContain('README.md')
+  })
+
+  it('stands where the process was started after it has opened the files', async () => {
+    const started = process.cwd()
+    read(path.join(FIXTURES, 'ticket-line'))
+    expect(process.cwd()).toBe(started)
+  })
+
+  it('opens no file that is left out, and none where the folder is refused', async () => {
+    const folder = await folderWith(['factory.yaml', 'workers/foreman/worker.md', 'skills/s/SKILL.md'])
+    expect(read(folder, { leaveOut: ['skills/s/SKILL.md'] }).files.map((file) => file.path)).toEqual(['factory.yaml', 'workers/foreman/worker.md'])
+    expect(read(folder, { leaveOut: ['not/there.md'] })).toEqual({ tree: { refused: 'nothingLeftOut', path: 'not/there.md' }, files: [] })
+  })
+
+  it('ends the look as changed where another file stands at a name when it is opened, though it has the same size', async () => {
+    const folder = await folderWith(['factory.yaml', 'workers/foreman/worker.md'])
+    onceListed(() => {
+      writeFileSync(path.join(folder, 'other'), 'y'.repeat(10))
+      renameSync(path.join(folder, 'other'), path.join(folder, 'factory.yaml'))
+    })
+    expect(readFactoryFolder(folder)).toBe('changed')
+  })
+
+  it('reads no more of a file than was listed: a file that grew since ends the look as changed', async () => {
+    const folder = await folderWith(['factory.yaml', 'workers/foreman/worker.md'])
+    onceListed(() => appendFileSync(path.join(folder, 'workers', 'foreman', 'worker.md'), 'more'))
+    expect(readFactoryFolder(folder)).toBe('changed')
+  })
+
+  it('opens no link: a file that became a link since it was listed ends the look as changed', async () => {
+    const outside = await folderWith(['secret.md'])
+    const folder = await folderWith(['factory.yaml', 'workers/foreman/worker.md'])
+    onceListed(() => {
+      rmSync(path.join(folder, 'factory.yaml'))
+      symlinkSync(path.join(outside, 'secret.md'), path.join(folder, 'factory.yaml'))
+    })
+    expect(readFactoryFolder(folder)).toBe('changed')
+  })
+
+  it('ends the look as changed where a folder on the way to a file is another one when the file is opened', async () => {
+    const outside = await folderWith(['foreman/worker.md'])
+    const folder = await folderWith(['factory.yaml', 'workers/foreman/worker.md'])
+    onceListed(() => {
+      renameSync(path.join(folder, 'workers'), path.join(folder, 'workers-aside'))
+      renameSync(outside, path.join(folder, 'workers'))
+    })
+    expect(readFactoryFolder(folder)).toBe('changed')
+  })
+
+  // The owner of a system opens every file: there the case has nothing to hold.
+  it.skipIf(process.getuid?.() === 0)('leaves a file that gives no permission to be opened, with its reason; factory.yaml so refuses the folder', async () => {
+    const folder = await folderWith(['factory.yaml', 'workers/foreman/worker.md', 'workers/night/worker.md'])
+    await chmod(path.join(folder, 'workers', 'night', 'worker.md'), 0o000)
+    const { tree, files } = read(folder)
+    expect(files.map((file) => file.path)).toEqual(['factory.yaml', 'workers/foreman/worker.md'])
+    expect(tree).toEqual({ files: [{ path: 'factory.yaml', bytes: 10 }, { path: 'workers/foreman/worker.md', bytes: 10 }], bytes: 20, left: [{ why: 'unopened', count: 1, paths: ['workers/night/worker.md'] }], missed: [{ path: 'workers/night/worker.md', why: 'unopened', because: 'noPermission' }] })
+    await chmod(path.join(folder, 'factory.yaml'), 0o000)
+    expect(read(folder)).toEqual({ tree: { refused: 'factoryFileUnopened', because: 'noPermission' }, files: [] })
+  })
+
+  it('leaves a file that has a second name (a hard link) and hands on none of its bytes; factory.yaml so refuses the folder', async () => {
+    const outside = await folderWith(['notes.md', 'kept.yaml'])
+    const folder = await folderWith(['factory.yaml', 'workers/foreman/worker.md'])
+    await mkdir(path.join(folder, 'workers', 'night'))
+    linkSync(path.join(outside, 'notes.md'), path.join(folder, 'workers', 'night', 'worker.md'))
+    const { tree, files } = read(folder)
+    expect(files.map((file) => file.path)).toEqual(['factory.yaml', 'workers/foreman/worker.md'])
+    expect(tree).toEqual({ files: [{ path: 'factory.yaml', bytes: 10 }, { path: 'workers/foreman/worker.md', bytes: 10 }], bytes: 20, left: [{ why: 'severalNames', count: 1, paths: ['workers/night/worker.md'] }], missed: [{ path: 'workers/night/worker.md', why: 'severalNames' }] })
+    linkSync(path.join(folder, 'factory.yaml'), path.join(outside, 'second-name.yaml'))
+    expect(read(folder)).toEqual({ tree: { refused: 'factoryFileHasNames' }, files: [] })
+  })
+
+  it('lists a file once where it stands under factory.yaml and under the same name in other capitals, as a disk without capitals hands it', async () => {
+    const folder = await folderWith(['factory.yaml', 'FACTORY.YAML'])
+    // One file under two names: the nearest that a disk which tells capitals apart comes to one that does not.
+    linkSync(path.join(folder, 'factory.yaml'), path.join(folder, 'Factory.yaml'))
+    expect(paths(listed(folder))).toEqual(['FACTORY.YAML', 'factory.yaml'])
+  })
+})
+

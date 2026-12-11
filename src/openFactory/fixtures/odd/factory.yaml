@@ -1,0 +1,44 @@
+---
+# A made-up paper mill with the less usual forms of a factory folder. Nothing in it is real.
+schemaVersion: "0.1"
+name: paper-mill
+description:
+x-team: night shift
+repositories: []
+integrations:
+workerDefaults:
+  harness:
+    type: example-harness
+    model: example-large
+    reasoningLevel: high
+  runner: windows-box
+blueprint:
+  worker: Head Miller
+  start:
+    to:
+      - plan
+  stages:
+    plan:
+      displayName: Plan the run
+      prompt:
+        file: stages/plan.md
+      to: make
+    make:
+      x-note: The stages inside run in their own order.
+      start:
+        to: pulp
+      stages:
+        pulp:
+          prompt: Make the pulp.
+          to: press
+        press:
+          prompt: Press the sheets.
+          gates:
+            dry-enough:
+              when: The sheets are still wet.
+              prompt: Ask a person whether the sheets may go on.
+          to: end
+      to:
+        - stage: end
+          when: Every sheet is pressed.
+        - plan

@@ -1,0 +1,4 @@
+name: Sheets
+stage: press
+configurations:
+  - name: usual

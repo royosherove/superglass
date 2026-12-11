@@ -10,7 +10,7 @@ import { fileNameParts } from '../../src/model/fileEnds'
 import { cutTo } from '../../src/model/line'
 import { cleanText, LIMITS, serializeDocument } from '../../src/model/validate'
 import { NAME, TECH } from '../../src/name.mjs'
-import { FACTORY_FILE, factoryHolds, factoryTree, folderNamed, folderSaid, NOT_DRAWN_YET, notListedSaid, refusedSaid, USAGE } from '../../src/openFactory'
+import { FACTORY_FILE, factoryHolds, factorySummed, filesRefusedSaid, folderNamed, folderSaid, NOT_DRAWN_YET, notListedSaid, readFactory, notWhole, refusedSaid, unreadable, USAGE, withoutUnread } from '../../src/openFactory'
 import { flag, list, number, readOps, text } from '../args'
 import type { Parsed } from '../args'
 import { openInBrowser } from '../browser'
@@ -18,7 +18,7 @@ import { ArchClient, defaultServerUrl } from '../client'
 import { DIAGRAM_ARGUMENT, GLOBAL_HELP, identity } from '../command'
 import type { Command, Context, Outcome } from '../command'
 import { CliError, EXIT, UsageError } from '../errors'
-import { listFactoryFolder } from '../factoryFolder'
+import { readFactoryFolder } from '../factoryFolder'
 import { fileExists, readSource, sameFolder, writeDiagramFile } from '../files'
 import { counts, jsonPrinted, plural, table } from '../format'
 import { serverLookedAt, startedApp } from '../host/found'
@@ -89,14 +89,15 @@ interface Made {
 export const addToItWith = (file: string): string => `Add to it with, for example: ${commandName()} add-shape ${toCopy(file, '<the file>', LONGEST_PATH)} --concept service --label Orders`
 
 /**
- * `new --from-open-factory <folder> --dry-run`: what a factory folder (Open Factory Spec) holds, by the names and
- * sizes of its files. Nothing is made; without --dry-run nothing is looked at either, for such a folder cannot be
- * drawn yet.
+ * `new --from-open-factory <folder> --dry-run`: what a factory folder (Open Factory Spec) holds and what its
+ * files say of the factory. Nothing is made, so nothing that names or places a diagram goes with it; without
+ * --dry-run nothing is looked at either, for such a folder cannot be drawn yet.
  */
 function factoryFolderLookedAt(ctx: Context, args: Parsed, written: string): Outcome {
   if (text(args, 'from-ops') !== undefined) throw new UsageError(USAGE.twoSources, 'new')
   if (written.trim() === '') throw new UsageError(USAGE.noFolder, 'new')
-  for (const option of ['file', 'force']) if (args.values[option] !== undefined) throw new UsageError(USAGE.makesNothing(`--${option}`), 'new')
+  for (const option of ['file', 'force', 'id', 'name']) if (args.values[option] !== undefined) throw new UsageError(USAGE.makesNothing(`--${option}`), 'new')
+  if (args.positionals.length > 0) throw new UsageError(USAGE.makesNothing("A diagram's name"), 'new')
   // A file as the answer names one: from the folder's top, with "/" between its parts.
   const leaveOut = list(args, 'leave-out').map((typed) => typed.split(path.sep).join('/').replace(/^\.\//, ''))
   if (leaveOut.includes(FACTORY_FILE)) throw new UsageError(USAGE.factoryFileLeftOut, 'new')
@@ -105,13 +106,18 @@ function factoryFolderLookedAt(ctx: Context, args: Parsed, written: string): Out
   const folder = path.resolve(ctx.io.cwd, expandHome(written, ctx.io.home))
   // The folder's own path may be a stranger's as well: a refusal says it as it says a name inside the folder.
   const named = folderNamed(folder, LONGEST_PATH)
-  const listing = listFactoryFolder(folder)
-  if (typeof listing === 'string') throw new CliError(notListedSaid(listing, named), listing === 'missing' ? EXIT.notFound : EXIT.refused)
-  const tree = factoryTree(listing, { leaveOut })
-  if ('refused' in tree) throw new CliError(refusedSaid(tree, named), EXIT.refused)
+  const read = readFactoryFolder(folder, { leaveOut })
+  if (typeof read === 'string') throw new CliError(notListedSaid(read, named), read === 'missing' ? EXIT.notFound : EXIT.refused)
+  if ('refused' in read.tree) throw new CliError(refusedSaid(read.tree, named), EXIT.refused)
+  const factory = readFactory(read.files)
+  if ('refused' in factory) throw new CliError(filesRefusedSaid(factory), EXIT.refused)
+  // A file that could not be read is left: the answer is of the others, and the exit code says where it is not of every file that the spec names.
+  const tree = withoutUnread(read.tree, factory.unread.map((refused) => refused.file))
+  const missing = notWhole(tree)
   return {
-    json: { folder, files: tree.files, bytes: tree.bytes, holds: factoryHolds(tree.files), notRead: tree.left, made: false },
-    text: folderSaid(tree),
+    json: { folder, files: tree.files, bytes: tree.bytes, factory: factorySummed(factory), holds: factoryHolds(tree.files), notWhole: missing, notRead: tree.left, unreadable: unreadable(tree, factory), made: false },
+    text: folderSaid(tree, factory),
+    ...(missing.length > 0 ? { exit: EXIT.refused } : {}),
   }
 }
 
@@ -136,7 +142,7 @@ Options
   --name <name>          with a file as the argument: the diagram's name (default: from the file name)
   --force                with --file: replace the file when it exists
   --from-open-factory <folder>
-                         look at a factory folder written in the Open Factory Spec: the folder
+                         read a factory folder written in the Open Factory Spec: the folder
                          that holds factory.yaml. It cannot be drawn yet: give --dry-run
   --dry-run              with --from-open-factory: make nothing, and say what the folder holds
                          and what is not read

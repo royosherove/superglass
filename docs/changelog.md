@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- `superglass new --from-open-factory <folder> --dry-run` now reads a factory folder written in the Open
+  Factory Spec and says what it holds: the factory's name, how many stages, gates and transitions its
+  blueprint has, which worker is the foreman, its workers by name, how many automations, runners, webhooks,
+  skills, scorers and benchmarks, and what it does not read. A file that the spec names and that cannot be
+  read is named with the reason, the rest of the folder is still said, and the command ends with exit
+  code 4. Nothing in the folder is run and no link is followed. A factory folder cannot be drawn yet, and
+  it is not checked against the spec yet. See [open-factory.md](open-factory.md).
 - New example: "A bike share in layers". A C4 model of a city's bike share on three layers: who uses it, the
   containers it is made of, and a dotted line from each to its machine. Find it in "Browse examples" under
   "C4"; it opens in 3D.

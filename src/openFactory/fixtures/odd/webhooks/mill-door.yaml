@@ -1,0 +1,3 @@
+﻿authMode: signature
+secretName: MILL_DOOR_SECRET
+enabled: false

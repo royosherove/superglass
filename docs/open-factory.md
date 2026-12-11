@@ -1,30 +1,27 @@
 # Factory folders in the Open Factory Spec
 
-Superglass looks at a software factory written in the
+Superglass reads a software factory written in the
 [Open Factory Spec](https://github.com/warpdotdev/open-factory-spec), version 0.1, and says what its folder
-holds. No file is opened and nothing in the folder is run.
+holds. Nothing in the folder is run.
 
 A factory folder is the folder that holds `factory.yaml`.
 
 ```bash
 $ superglass new --from-open-factory ./ticket-line --dry-run
-A factory folder: 11 files, 4,708 bytes.
+A factory folder: 11 files read, 4,708 bytes.
+"ticket-line", schemaVersion 0.1: 4 stages, 1 gate, 7 transitions; the foreman is "foreman".
 factory.yaml; 3 workers: coder, foreman, reviewer; 2 automations; 1 runner; 1 webhook; 1 skill; 1 scorer.
 Not read: README.md (not part of the spec).
-Nothing was made: a factory folder cannot be drawn yet.
+Nothing was made: a factory folder cannot be drawn yet, and it is not checked against the spec yet.
 ```
 
-With `--json` the answer is `{ folder, files, bytes, holds, notRead, made }`. `files` has each file's path
-and size, and `program: true` where the file may be run. `holds` names every worker, automation, runner,
-webhook, scorer and benchmark by its folder or file, and every skill by the path of its folder. `notRead`
-has, for each reason, a count and the first five paths.
+The second line is what the files say: the factory's name and `schemaVersion`, how many stages, gates and
+transitions its blueprint has, and which worker is the foreman. A folder with another `schemaVersion` is read
+the same way. The folder is not checked against the spec yet, so the answer does not say whether the factory
+is valid. A factory folder cannot be drawn yet: without `--dry-run` the command says so and makes nothing. A
+diagram's name, `--id`, `--name`, `--file` and `--force` do not go with `--from-open-factory`.
 
-A factory folder cannot be drawn yet: without `--dry-run` the command says so and makes nothing.
-
-## What is looked at
-
-Names, sizes and whether a file may be run. No file is opened, so the answer does not say whether the
-factory is valid.
+## What is read
 
 - `factory.yaml` at the top of the folder
 - `workers/<name>/worker.md`
@@ -34,30 +31,81 @@ factory is valid.
 - `benchmarks/<name>/suite.yaml` and `benchmarks/<name>/tasks/<task>.yaml`
 - every file under `stages`, under `skills/<skill>` and under `workers/<name>/skills/<skill>`
 
-The command lists the top of the folder and each folder on the way to these files, and no other folder.
-Every name that it lists is counted. A name that begins with a dot is only counted.
+The command opens these files and no other, and enters no folder but those on the way to them.
+`--leave-out <path>` keeps one of these files from being opened,
+for example `--leave-out skills/ticket-reply/scripts/draft-reply`. `factory.yaml` cannot be left out.
 
-## What is not read
+## Which YAML is read
 
-The answer counts each of these and says so:
+The `.yaml` files, and the settings between the two `---` lines at the top of `worker.md`, `automation.md` and
+`scorer.md`, are read as YAML by a reader of Superglass's own. It reads keys with their values, lists, texts
+on one line (plain, or in single or double quotation marks), block texts after `|`, `|-`, `>` and `>-`, a
+list in brackets on one line, `[]`, `{}` and comments. A `worker.md`, `automation.md` or `scorer.md` that does
+not begin with a `---` line is read as its text alone, with no settings. Every other file is opened and its
+bytes are counted, whatever they are: nothing in it is read as YAML.
 
-- any other file or folder, such as `README.md`
-- a symbolic link: no link is followed
-- a name that begins with a dot, such as `.git` or `.env`
-- a file that you name with `--leave-out <path>`, such as `--leave-out skills/ticket-reply/scripts/draft-reply`
-- a file of more than 262,144 bytes
-- what comes after 400 files, or after 4,194,304 bytes in all
-- a folder more than 8 folders deep, and a path of more than 200 characters
-- what is neither a file nor a folder, a name that cannot be looked at and a folder that cannot be listed
+Of the files that are read as YAML or as settings with a text, one that uses another form is not read. Nor
+is one that is not text in UTF-8, one that holds a list or a single text where keys with values are
+expected, or one whose settings are never closed by a second `---` line. The forms that are not read
+include an anchor, an alias, a tag, a merge key, a second document, braces with content, a text that goes
+on over several lines without `|` or `>`, a tab that indents a line, a key in quotation marks, `|+` and
+`|2`. YAML of more than 20,000 lines, 32 levels or 100,000 values is not read either. Nor is a file in
+which a key is written twice at one level: the spec says that such keys must be rejected.
 
-The names after the first 10,000 are not looked at: the answer says so and does not count them.
+Such a file is passed by. So is a file of the list above that cannot be opened, is a link, has more than one
+name (a hard link) or is past a bound, and a folder on the way to one that cannot be entered. The answer
+names it under "Not read:" with the reason, says the rest of the folder, and the command ends with exit
+code 4:
+
+```
+Not read: 1 file whose content could not be read:
+  runners/box.yaml, line 3: this file uses an anchor (&name). Superglass does not read that form of YAML yet.
+Nothing was made: a factory folder cannot be drawn yet, and it is not checked against the spec yet.
+Exit code 4: 1 file that the spec names could not be read. Correct it, or leave it out with --leave-out <path>.
+```
+
+The two lines above "Not read:" then speak only of what was read: "no worker that was read has workerRole
+foreman" where a worker could not be read and no other worker is the foreman, and what kind was not read,
+such as "1 worker not read". The first five such files are named and the rest are counted ("and 2 more");
+`--json` names them all. A worker's file is named first, then a file under `stages`. Where the file is
+`factory.yaml`, the folder is refused.
+
+What is never read is named or counted under "Not read:" and does not change the exit code: a file or a
+folder that the spec does not name, a name that begins with a dot or is not text in UTF-8, and a file that
+you left out.
+
+## The answer of --json
+
+`{ folder, files, bytes, factory, holds, notWhole, notRead, unreadable, made }`:
+
+- `files`: each file that was read, as `{ path, bytes }`, with `program: true` where the file's permissions
+  let it be run. The `bytes` beside `files` is the sum of their sizes.
+- `factory`: `{ name, schemaVersion, blueprint, stages, stagesInside, gates, transitions, foremen }`. `name`
+  and `schemaVersion` are `null` where `factory.yaml` has none. A value of more than 200 characters is cut
+  after 200 and ends with `…`. `blueprint` is `false` where `factory.yaml` has no blueprint. `stages` counts
+  every stage, `stagesInside` those that stand inside another stage. `foremen` names each worker that was read
+  whose `workerRole` is `foreman`.
+- `holds`: `{ workers, automations, runners, webhooks, skills, scorers, benchmarks, stageFiles }`. Each is a
+  list of names. A name is the name of the folder or of the file (`workers/coder/worker.md` is `coder`), not a
+  `name` written in the file. A skill is named by the path of its folder. Only what was read is listed: a
+  file under `notRead` is not in `holds`. `stageFiles` is the count of the files under `stages`.
+- `notWhole`: the lists of `holds` that miss something that could not be read; all eight where the folder has
+  more than 10,000 names. It is empty where the exit code is 0.
+- `notRead`: what was not read, for each reason as `{ why, count, paths }`. `why` is `notPartOfTheSpec`,
+  `leftOut`, `dot`, `link`, `tooMany`, `tooLarge`, `tooMuch`, `tooDeep`, `longPath`, `notAFile`, `unseen`,
+  `unlisted`, `unopened`, `severalNames`, `unread` or `notLookedAt`: the line "Not read:" says each in words,
+  and [SECURITY.md](../SECURITY.md) has the bounds. `paths` has the first five, or fewer: a name that is not
+  text in UTF-8 has no path. `count` is `null` for the names after the first 10,000, which are not counted.
+- `unreadable`: each file or folder that could not be read, as `{ path, line, reason }`. `reason` is a
+  sentence; `line` is `null` where the reason is not of one line. A path is cut as a value of `factory` is.
+- `made`: `false`.
 
 ## Exit codes
 
 | Exit code | Means |
 | --- | --- |
-| 0 | the folder was looked at |
-| 1 | failed: the folder that the command runs in cannot be entered by its own path, or was moved or replaced meanwhile |
+| 0 | every file that the spec names was read, or left out with `--leave-out`; a name that begins with a dot or is not text in UTF-8 is never read and is only counted |
+| 1 | failed: the command cannot come back to the folder that it was started in (run it from another folder), or that folder was moved or replaced meanwhile (run it again) |
 | 2 | the options do not go together |
 | 3 | there is no such folder |
-| 4 | refused: `--dry-run` was not given; `<folder>` is a link, is not a folder, cannot be looked at or listed, or changed while it was looked at; `factory.yaml` is missing, is a link, is not a file, cannot be looked at or has more than 262,144 bytes; or a path after `--leave-out` names no file that is read |
+| 4 | refused, with no answer: `--dry-run` was not given; `<folder>` cannot be read, or its `factory.yaml` is missing or cannot be read, and one line says why; or a path after `--leave-out` names no file that is read. Also, with the answer printed, where a file or a folder that the spec names could not be read, or the folder has more than 10,000 names: the answer says which |
