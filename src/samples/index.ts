@@ -182,6 +182,8 @@ const REGISTRY: Sample[] = [
     // Three lines on its card, like its neighbours: a fourth makes the whole first row of the browser taller.
     description: 'From a production issue to a deployed feature, every step a picture, with people, the workflow and AI agents on three layers.',
     category: 'process',
+    // People, the workflow and the agents stand on three sheets, which the flat view lays on one: it opens in 3D, on its saved view of the whole.
+    opens: { mode: '3d', view: 'Overview' },
     build: workflowInLayers,
   },
   {
@@ -189,6 +191,8 @@ const REGISTRY: Sample[] = [
     name: 'Delivery workflow',
     description: 'The same delivery workflow flat on a single layer, the way it reads on a slide.',
     category: 'process',
+    // One sheet, the way it reads on a slide: every name can be read in the flat view, so it opens there, also after its twin in layers.
+    opens: { mode: '2d' },
     build: workflowFlat,
   },
   {

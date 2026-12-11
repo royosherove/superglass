@@ -413,7 +413,9 @@ function buildWorkflow(layered: boolean, theme: string | undefined): ArchDocumen
 
   // Viewpoints only make sense where there are layers to look between.
   if (layered) {
-    d.view('overview', 'Overview', orbitPose([0, 0, 60], 30, 38, 4500))
+    // The example opens on this view. It aims south-east of the middle, so that the near corners of all three
+    // sheets stand above the bars at the foot of the stage in a window 1,280 by 800.
+    d.view('overview', 'Overview', orbitPose([300, 0, 580], 30, 38, 4270))
     // From over the south-west corner, where the work comes in: the two inputs in front and the workflow
     // running away to the far corner, a little nearer and lower than the overview. Lower and further round to
     // the west, the pictures of one layer stand in front of those of the next (a production issue covered

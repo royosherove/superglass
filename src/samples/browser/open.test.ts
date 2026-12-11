@@ -85,9 +85,9 @@ describe('openSample', () => {
   })
 
   it('says what it opened, and in the flat view how to see the layers', () => {
-    openSample('workflow-3d')
+    openSample('ticket-to-pull-request')
     expect(toasts().map((t) => [t.tone, t.message])).toEqual([
-      ['success', 'Opened Delivery workflow in layers. Press 3 to see its 3 layers in 3D.'],
+      ['success', 'Opened Ticket to merged pull request. Press 3 to see its 3 layers in 3D.'],
     ])
   })
 
@@ -96,8 +96,8 @@ describe('openSample', () => {
     expect(toasts().at(-1)?.message).toBe('Opened Delivery workflow')
 
     useUI.setState({ viewMode: '3d' })
-    openSample('workflow-3d')
-    expect(toasts().at(-1)?.message).toBe('Opened Delivery workflow in layers')
+    openSample('ticket-to-pull-request')
+    expect(toasts().at(-1)?.message).toBe('Opened Ticket to merged pull request')
   })
 
   it('opens the reference in 3D on its saved view "Overview", from the flat view, and never points at the key for 3D', () => {
@@ -126,8 +126,36 @@ describe('openSample', () => {
     expect(sent[1]).toEqual({ pose: savedPose('Overview'), animate: true })
   })
 
+  it('opens the delivery workflow in layers in 3D on its saved view "Overview", from the flat view and from 3D, and never points at the key for 3D', () => {
+    for (const from of ['2d', '3d'] as const) {
+      sent = []
+      useUI.setState({ viewMode: from })
+      expect(openSample('workflow-3d'), from).toBe(true)
+      expect(viewMode(), from).toBe('3d')
+      expect(doc().layers, from).toHaveLength(3)
+      expect(savedPose('Overview'), from).toBeDefined()
+      expect(sent, from).toEqual([{ pose: savedPose('Overview'), animate: true }])
+      expect(toasts().at(-1)?.message, from).toBe('Opened Delivery workflow in layers')
+    }
+  })
+
+  it('opens the flat delivery workflow in the flat view, also from 3D as after its twin in layers, and leaves the camera to the stage', () => {
+    openSample('workflow-3d')
+    expect(viewMode()).toBe('3d')
+    sent = []
+    expect(openSample('dev-workflow')).toBe(true)
+    expect(viewMode()).toBe('2d')
+    expect(doc().layers).toHaveLength(1)
+    expect(sent).toEqual([])
+    expect(toasts().at(-1)?.message).toBe('Opened Delivery workflow')
+    // And from the flat view it stays there.
+    openSample('dev-workflow')
+    expect(viewMode()).toBe('2d')
+    expect(sent).toEqual([])
+  })
+
   it('keeps the view mode the stage is in for an example that does not say how it opens, and leaves the camera to the stage', () => {
-    for (const id of ['workflow-3d', 'ticket-to-pull-request', 'line-to-finish']) {
+    for (const id of ['ticket-to-pull-request', 'line-to-finish']) {
       expect(SAMPLES.find((sample) => sample.id === id)?.opens, id).toBeUndefined()
       useUI.setState({ viewMode: '2d' })
       openSample(id)
@@ -238,10 +266,10 @@ describe('showOpeningView', () => {
   it('does nothing for an example that does not say how it opens, and for an id it does not know', () => {
     for (const from of ['2d', '3d'] as const) {
       useUI.setState({ viewMode: from })
-      put('workflow-3d')
+      put('ticket-to-pull-request')
       // It has a view called "Overview" too: a saved view is taken only when the example asks for it.
       expect(savedPose('Overview')).toBeDefined()
-      showOpeningView('workflow-3d')
+      showOpeningView('ticket-to-pull-request')
       showOpeningView('no-such-example')
       showOpeningView('')
       expect(viewMode(), from).toBe(from)
@@ -338,11 +366,11 @@ describe('showOpeningView', () => {
     expect(vi.getTimerCount()).toBe(0)
   })
 
-  it('is asked for by eight examples, and a view that one names was saved in the view mode it opens in', () => {
+  it('is asked for by ten examples, and a view that one names was saved in the view mode it opens in', () => {
     const saying = SAMPLES.filter((sample) => sample.opens)
-    expect(saying.map((sample) => sample.id)).toEqual([REFERENCE, 'abstract-one-station', 'when-an-event-fails', 'release-in-steps', 'threats-and-fixes', 'c4-three-levels', 'c4-deployment', 'c4-in-layers'])
+    expect(saying.map((sample) => sample.id)).toEqual([REFERENCE, 'workflow-3d', 'dev-workflow', 'abstract-one-station', 'when-an-event-fails', 'release-in-steps', 'threats-and-fixes', 'c4-three-levels', 'c4-deployment', 'c4-in-layers'])
     for (const sample of saying) {
-      // The bike share drawings name no view: each opens in the flat view, and the stage frames it.
+      // The drawings that open in the flat view name no view: the stage frames each.
       if (sample.opens?.view === undefined) continue
       const view = loadSample(sample.id)?.views.find((saved) => saved.name === sample.opens?.view)
       expect(view, sample.id).toBeDefined()
@@ -413,7 +441,7 @@ describe('the way back from an example that says how it opens', () => {
       const other = from === '2d' ? '3d' : '2d'
       useUI.setState({ viewMode: from })
       const mine = doc()
-      openSample('workflow-3d')
+      openSample('ticket-to-pull-request')
       useUI.getState().setViewMode(other)
       comeBack(mine)
       expect(viewMode(), from).toBe(other)
@@ -546,11 +574,11 @@ describe('the way back from an example that says how it opens', () => {
 describe('takeDownOpenedMessages', () => {
   it('takes down what was said about the examples opened, and nothing else', () => {
     useUI.getState().toast('Saved to this browser', 'success')
-    openSample('workflow-3d')
+    openSample('ticket-to-pull-request')
     openSample('dev-workflow')
     expect(toasts().map((t) => t.message)).toEqual([
       'Saved to this browser',
-      'Opened Delivery workflow in layers. Press 3 to see its 3 layers in 3D.',
+      'Opened Ticket to merged pull request. Press 3 to see its 3 layers in 3D.',
       'Opened Delivery workflow',
     ])
     takeDownOpenedMessages()

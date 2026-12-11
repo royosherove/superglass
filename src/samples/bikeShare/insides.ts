@@ -64,6 +64,18 @@ const AT: Readonly<Record<ContainerKey, Point>> = {
 const stepsAside = (z: number): Pick<LinkSpec, 'via'> => ({ via: [[X.gateway - 140, z]] })
 
 /**
+ * Where a call between two containers comes out one level down and where it goes in, by the key of its line:
+ * a shape of the diagram that the container opens. Every drawing of the containers says these ends.
+ */
+export const ENDS: Readonly<Record<string, Pick<LinkSpec, 'fromInside' | 'toInside'>>> = {
+  dock_to_gateway: { fromInside: 'report_sender' },
+  gateway_to_rentals: { toInside: 'unlocking' },
+  dock_events_to_rentals: { toInside: 'dock_reports' },
+  rentals_to_database: { fromInside: 'rides', toInside: 'rides' },
+  rentals_to_payments: { fromInside: 'rides', toInside: 'charges' },
+}
+
+/**
  * How each call between two containers is drawn, by the key of its line: the sides it leaves and arrives by,
  * its bends, and the component that it ends at or comes out of one level down. No line meets the south
  * side of a shape: where the drawing is seen small the app writes a shape's name large under it. Every line of
@@ -74,12 +86,12 @@ const stepsAside = (z: number): Pick<LinkSpec, 'via'> => ({ via: [[X.gateway - 1
 const ROUTES: Readonly<Record<string, LinkSpec>> = {
   riders_app_to_gateway: { from: 'e', to: 'w', toOffset: -0.7, ...stepsAside(Z.north) },
   workshop_page_to_gateway: { from: 'e', to: 'w', toOffset: 0.7, ...stepsAside(Z.south) },
-  dock_to_gateway: { from: 'e', to: 'w', fromInside: 'report_sender' },
-  gateway_to_rentals: { from: 'e', to: 'n', toOffset: -0.8, toInside: 'unlocking' },
+  dock_to_gateway: { from: 'e', to: 'w', ...ENDS.dock_to_gateway },
+  gateway_to_rentals: { from: 'e', to: 'n', toOffset: -0.8, ...ENDS.gateway_to_rentals },
   gateway_to_dock_events: { from: 'n', to: 'w', via: [[X.gateway, Z.north]] },
-  dock_events_to_rentals: { from: 'e', to: 'n', via: [[X.rentals, Z.north]], toInside: 'dock_reports' },
-  rentals_to_database: { from: 'n', fromOffset: 0.6, to: 'w', fromInside: 'rides', toInside: 'rides' },
-  rentals_to_payments: { from: 'e', to: 'w', fromInside: 'rides', toInside: 'charges' },
+  dock_events_to_rentals: { from: 'e', to: 'n', via: [[X.rentals, Z.north]], ...ENDS.dock_events_to_rentals },
+  rentals_to_database: { from: 'n', fromOffset: 0.6, to: 'w', ...ENDS.rentals_to_database },
+  rentals_to_payments: { from: 'e', to: 'w', ...ENDS.rentals_to_payments },
 }
 
 /**

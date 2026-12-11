@@ -117,7 +117,7 @@ describe('I8 and I9: the graph', () => {
     expect(ENGINE_VERSION).toBe(2)
   })
 
-  it('I8: no connector of any shipped drawing that is meant to run says a shape inside, and no shape of one has outer connectors; the one drawing that says such ends is a picture, the C4 model', () => {
+  it('I8: no connector of any shipped drawing that is meant to run says a shape inside, and no shape of one has outer connectors; the drawings that say such ends are pictures, the three C4 examples', () => {
     const pictures: string[] = []
     for (const sample of SAMPLES) {
       const doc = loadSample(sample.id) as ArchDocument
@@ -126,8 +126,8 @@ describe('I8 and I9: the graph', () => {
       if (!notMeantToRun(doc)) expect(saying.map((one) => `${sample.id} ${one.id}`)).toEqual([])
       else if (saying.length > 0) pictures.push(sample.id)
     }
-    // Nobody runs a picture, so an end said inside one changes no run: the C4 model says where each line of a level goes in one level down.
-    expect(pictures).toEqual(['c4-three-levels'])
+    // Nobody runs a picture, so an end said inside one changes no run: a C4 example says where a line goes in one level down.
+    expect(pictures).toEqual(['c4-three-levels', 'c4-deployment', 'c4-in-layers'])
   })
 
   it('I9, I10: an inside with no way in of its own takes the ways in that are said as its entries (the one exception to I8)', () => {

@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- The example "Delivery workflow in layers" now opens in 3D, with its three layers one above the other:
+  the people, the workflow and the AI agents. Its flat twin, "Delivery workflow", opens in the flat 2D view.
+  Find both in "Browse examples" under "Process".
+- In the examples "Where a bike share runs" and "A bike share in layers" (File, "Browse examples", the
+  tab "C4"), every container now opens the same diagram as in "A bike share in three levels" (Ctrl+Enter
+  or Cmd+Enter, or click the small mark). "Where a bike share runs" also shows Payments, on a server of
+  its own.
 - The "Agent at work" sign over the diagram now also shows for an agent that this tab did not start: one
   started by `superglass describe`, or one you started in another tab. It is still there after you reload
   the page, with the right time. For programs: the diagram and workspace event streams send a new `agents`

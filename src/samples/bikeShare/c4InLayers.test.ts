@@ -93,7 +93,26 @@ describe('a bike share in layers', () => {
       ['What it is made of', 8],
       ['What is around it', 4],
     ])
-    expect(Object.values(drawing.nodes).filter((node) => node.explodesTo)).toEqual([])
+  })
+
+  it('opens each of the eight containers into the diagram that it opens in “A bike share in three levels”; no copy, no machine and no shape around the system opens', () => {
+    const drawing = doc()
+    const inModel = Object.values(c4Model().diagrams?.g_containers.nodes ?? {}).map((node) => [node.label, node.explodesTo])
+    expect(inModel.filter(([, opens]) => opens)).toHaveLength(8)
+    const opening = Object.values(drawing.nodes).filter((node) => node.explodesTo)
+    expect(opening).toEqual(on(drawing, 'What it is made of'))
+    expect(opening.map((node) => [node.label, node.explodesTo]).sort()).toEqual(inModel.sort())
+    expect(Object.keys(drawing.diagrams ?? {}).sort()).toEqual(inModel.map(([, opens]) => opens).sort())
+  })
+
+  it('says of each call between two containers the shape inside that it comes out of and the one that it goes in at, as the model says them; the rider’s line goes in at the Map screen, and no other line says a shape inside', () => {
+    const drawing = doc()
+    const ends = (edge: EdgeItem | undefined) => [edge?.source.inside, edge?.target.inside]
+    const inModel = c4Model().diagrams?.g_containers.edges ?? {}
+    const calls = CALLS.map((call) => `${call.from}_to_${call.to}`)
+    for (const call of calls) expect(ends(drawing.edges[`e_${call}`]), call).toEqual(ends(inModel[`e_containers_${call}`]))
+    const others = Object.values(drawing.edges).filter((edge) => !calls.includes(edge.id.slice('e_'.length)) && (edge.source.inside || edge.target.inside))
+    expect(others.map((edge) => [edge.id, ...ends(edge)])).toEqual([['e_rider_to_riders_app', undefined, 'n_c_riders_app_map_screen']])
   })
 
   it('draws the eight containers of the cast on the middle layer, and on the bottom layer a copy of each with the same shape, words and size', () => {
@@ -182,7 +201,7 @@ describe('a bike share in layers', () => {
     expect(crossings(drawing)).toEqual([])
   })
 
-  it('explains every shape and every line without words in one or two sentences, and a dotted line says what its copy says; no two boxes do the same thing', () => {
+  it('explains every shape and every line without words in one or two sentences, a container last with what it opens, and a dotted line says what its copy says; no two boxes do the same thing', () => {
     const drawing = doc()
     const said = (item: NodeItem | EdgeItem): string => wordsOf(explanationOf(drawing, item.explainedBy)?.blocks ?? [])
     for (const node of Object.values(drawing.nodes)) expect(said(node), node.label).toMatch(/^[A-Z][^.]+\.( [A-Z][^.]+\.)?$/)
@@ -191,9 +210,9 @@ describe('a bike share in layers', () => {
     for (const edge of wordless) expect(said(edge), edge.id).toBe(said(drawing.nodes[edge.target.nodeId]))
     const says = (id: string): string => said(drawing.nodes[id])
     expect(['n_dock', 'n_rentals', 'n_riders_app', 'n_street', 'n_cluster', 'n_balancer'].map(says)).toEqual([
-      'The program in each dock: it checks the code that a rider types, frees the bike and reports when one is taken or back, or when a lock fails.',
-      'Follows every ride, from the bike taken to the bike back, and works out what it costs.',
-      'Shows where the bikes are, asks for one to be freed and reports a broken one.',
+      'The program in each dock: it checks the code that a rider types, frees the bike and reports when one is taken or back, or when a lock fails. Open it to see its components.',
+      'Follows every ride, from the bike taken to the bike back, and works out what it costs. Open it to see its components.',
+      'Shows where the bikes are, asks for one to be freed and reports a broken one. Open it to see its components.',
       'The computer of one dock, the stand in the street that holds the bikes.',
       'A group of machines that runs the gateway, the queue and the rentals service, and starts a new copy when one stops.',
       'Takes every request from the phones, the laptops and the docks and hands it to the gateway.',

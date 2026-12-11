@@ -335,6 +335,100 @@ test('on the tab “Data” the card “When an event fails” comes after “Ev
   expect(seen).toEqual({ shown: ['Failed events', 'The path of an event'], onOverview: true })
 })
 
+test('the card “Delivery workflow in layers” opens its drawing in 3D by itself from a stage in 2D, from “Start here” and from “Process”: on its saved view “Overview”, with its three layers one over the other', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  const errors = await openApp(page, 'sample=tiny&mode=2d')
+  const viewMode = () => page.evaluate(() => window.__app.useUI.getState().viewMode as string)
+  for (const tab of ['Start here', 'Process']) {
+    // Each time from the flat view, as a person who has not been in 3D meets the card.
+    await page.keyboard.press('2')
+    await expect.poll(viewMode, tab).toBe('2d')
+    await page.keyboard.press('ControlOrMeta+Alt+o')
+    await page.locator(DIALOG).getByRole('tab', { name: tab, exact: true }).click()
+    await page.locator(`${DIALOG} .ex-card`).filter({ has: page.getByText('Delivery workflow in layers', { exact: true }) }).click()
+    await expect(page.locator(DIALOG)).toHaveCount(0)
+    await expect.poll(() => drawingName(page), tab).toBe('Delivery workflow in layers')
+    await expect.poll(viewMode, tab).toBe('3d')
+    await viewAtRest(page)
+    const seen = await page.evaluate(() => {
+      const { useDoc, bridge } = window.__app
+      const { layers, views } = useDoc.getState().doc
+      const saved = views.find((one: { name: string }) => one.name === 'Overview')
+      const pose = bridge.camera?.getPose()
+      const apart = (a: readonly number[], b: readonly number[]) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2])
+      return {
+        // From the top down, as the sheets stand in 3D.
+        shown: [...layers].reverse().filter((layer: { visible: boolean }) => layer.visible).map((layer: { name: string }) => layer.name),
+        onOverview: Boolean(saved && pose && apart(pose.position, saved.pose.position) < 0.5 && apart(pose.target, saved.pose.target) < 0.5),
+      }
+    })
+    expect(seen, tab).toEqual({ shown: ['People', 'Workflow', 'Agents'], onOverview: true })
+  }
+  expect(errors).toEqual([])
+})
+
+test('the view that the card “Delivery workflow in layers” opens on shows its three sheets whole in a window 1,280 by 800: every corner of every sheet stands on the stage, under no bar', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  const errors = await openApp(page, 'sample=tiny&mode=2d')
+  await page.keyboard.press('ControlOrMeta+Alt+o')
+  await (await exampleCard(page, 'Delivery workflow in layers')).click()
+  await expect(page.locator(DIALOG)).toHaveCount(0)
+  await expect.poll(() => drawingName(page)).toBe('Delivery workflow in layers')
+  await expect.poll(() => page.evaluate(() => window.__app.useUI.getState().viewMode as string)).toBe('3d')
+  await viewAtRest(page)
+
+  const corners = await page.evaluate(() => {
+    const { camera, scene, gl } = window.__app.bridge.root!
+    camera.updateMatrixWorld()
+    scene.updateMatrixWorld()
+    const box = gl.domElement.getBoundingClientRect()
+    const seen: Array<{ layer: string; inSight: boolean }> = []
+    // oxlint-disable-next-line typescript/no-explicit-any
+    scene.traverse((object: any) => {
+      if (object.name !== 'sheet-fill' || object.parent?.name !== 'layer-sheet') return
+      // The fill is a square of one unit, scaled to its sheet: its corners are the sheet's.
+      for (const [x, y] of [[-0.5, -0.5], [-0.5, 0.5], [0.5, -0.5], [0.5, 0.5]]) {
+        const at = object.localToWorld(camera.position.clone().set(x, y, 0)).project(camera)
+        const topmost = document.elementFromPoint(box.left + ((at.x + 1) / 2) * box.width, box.top + ((1 - at.y) / 2) * box.height)
+        // A corner is in sight where the stage itself is the topmost thing at its place on the page.
+        seen.push({ layer: object.parent.userData.layerId as string, inSight: topmost === gl.domElement })
+      }
+    })
+    return seen
+  })
+  expect(corners).toHaveLength(12)
+  expect(corners.filter((corner) => !corner.inSight)).toEqual([])
+  expect(errors).toEqual([])
+})
+
+test('the card “Delivery workflow” on the tab “Process” opens its drawing in the flat view by itself from a stage in 3D, as after its twin in layers, with every shape of its one layer on the stage', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  const errors = await openApp(page, 'sample=tiny&mode=3d')
+  await page.keyboard.press('ControlOrMeta+Alt+o')
+  await page.locator(DIALOG).getByRole('tab', { name: 'Process', exact: true }).click()
+  await page.locator(`${DIALOG} .ex-card`).filter({ has: page.getByText('Delivery workflow', { exact: true }) }).click()
+  await expect(page.locator(DIALOG)).toHaveCount(0)
+  await expect.poll(() => drawingName(page)).toBe('Delivery workflow')
+  await expect.poll(() => page.evaluate(() => window.__app.useUI.getState().viewMode as string)).toBe('2d')
+  await viewAtRest(page)
+
+  const seen = await page.evaluate(() => {
+    const { useDoc, bridge } = window.__app
+    const { doc } = useDoc.getState()
+    const camera = bridge.root!.camera
+    camera.updateMatrixWorld()
+    const nodes = Object.values(doc.nodes) as Array<{ id: string; position: { x: number; z: number } }>
+    // As the camera sees it, a place on the stage lies between -1 and 1 both ways.
+    const offStage = nodes.filter((node) => {
+      const at = camera.position.clone().set(node.position.x, 0, node.position.z).project(camera)
+      return Math.abs(at.x) >= 1 || Math.abs(at.y) >= 1
+    })
+    return { layers: doc.layers.map((layer: { name: string }) => layer.name), shapes: nodes.length, offStage: offStage.map((node) => node.id) }
+  })
+  expect(seen).toEqual({ layers: ['Workflow'], shapes: 20, offStage: [] })
+  expect(errors).toEqual([])
+})
+
 test('the card “A factory before its products” under “AI factories” opens a factory drawn with the shapes of the pack “Abstract bindings” alone, so no product stands on the stage; where the pointer rests on the slot “Model gateway” its card asks three questions for a product', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   const errors = await openApp(page, 'sample=tiny')

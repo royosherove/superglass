@@ -3,11 +3,13 @@ import { checkDocument } from '../../api/check'
 import { CLASSIC_THEME, shapeThemes } from '../../art/registry'
 import { footprintBounds } from '../../model/geometry'
 import { notMeantToRun } from '../../model/notMeantToRun'
-import type { ArchDocument, NodeItem } from '../../model/types'
+import type { ArchDocument, EdgeItem, NodeItem } from '../../model/types'
 import { flowShape } from '../quality'
 import { registerTestThemes } from '../testThemes'
 import { c4Deployment } from './c4Deployment'
 import { c4Model } from './c4Model'
+import { BALANCER, CALLS, CAST, NODES, RUNS_IN } from './cast'
+import type { NodeKey } from './cast'
 
 /**
  * The shape themes every example is checked in, as samples.test.ts lists them: the classic shapes, the two
@@ -34,23 +36,11 @@ function standsIn(drawing: ArchDocument, shape: NodeItem): string[] {
   return nodes(drawing).filter((node) => holds(node, shape)).sort((a, b) => size(a) - size(b)).map(called)
 }
 
-/** Where each thing runs: the nodes round it, the innermost first. */
-const RUNS_IN: ReadonlyArray<readonly [string, readonly string[]]> = [
-  ["Rider's app", ["Rider's phone"]],
-  ['Workshop page', ["Mechanic's laptop"]],
-  ['Dock', ['Dock in the street']],
-  ['Load balancer', ['Cloud region']],
-  ['Gateway', ['Service cluster', 'Cloud region']],
-  ['Dock events', ['Service cluster', 'Cloud region']],
-  ['Rentals', ['Service cluster', 'Cloud region']],
-  ['Rentals database', ['Database server', 'Cloud region']],
-  ['Service cluster', ['Cloud region']],
-  ['Database server', ['Cloud region']],
-  ["Rider's phone", []],
-  ["Mechanic's laptop", []],
-  ['Dock in the street', []],
-  ['Cloud region', []],
-]
+/** The first line of the words of a container or of the load balancer, by its key in the cast. */
+const named = (key: keyof typeof RUNS_IN): string => (key === 'balancer' ? BALANCER.label : CAST[key].label).split('\n')[0]
+
+/** The nodes that stand in the cloud region: the three devices and the region itself stand in no node. */
+const IN_REGION: readonly NodeKey[] = ['cluster', 'database_server', 'payments_server']
 
 describe('where a bike share runs', () => {
   it('is named for what it shows and marked as a picture: it has no scenario and is no factory to run', () => {
@@ -60,27 +50,45 @@ describe('where a bike share runs', () => {
     expect(drawing.factory?.scenarios).toEqual([])
   })
 
-  it('draws fourteen shapes on one sheet: six deployment nodes, the seven containers and one infrastructure node, and no shape opens', () => {
+  it('draws sixteen shapes on one sheet: seven deployment nodes, the eight containers and one infrastructure node', () => {
     const drawing = doc()
     expect(drawing.layers.map((layer) => layer.name)).toEqual(['Deployment'])
-    expect(nodes(drawing).map(called)).toEqual(["Rider's phone", "Mechanic's laptop", 'Dock in the street', 'Cloud region', 'Service cluster', 'Database server'])
+    expect(nodes(drawing).map(called)).toEqual(["Rider's phone", "Mechanic's laptop", 'Dock in the street', 'Cloud region', 'Service cluster', 'Database server', 'Payments server'])
     expect(shapes(drawing, 'c4-infrastructure-node').map(called)).toEqual(['Load balancer'])
-    expect(Object.keys(drawing.nodes)).toHaveLength(14)
-    expect(Object.values(drawing.nodes).filter((node) => node.explodesTo)).toEqual([])
-    expect(drawing.diagrams).toBeUndefined()
+    expect(Object.keys(drawing.nodes)).toHaveLength(16)
   })
 
-  it('draws seven of the eight containers of “A bike share in three levels”, all but Payments, with the very shapes and words they have there', () => {
-    const inModel = Object.values(c4Model().diagrams?.g_containers.nodes ?? {}).filter((node) => called(node) !== 'Payments').map((node) => [node.label, node.concept, node.size])
+  it('opens each container into the diagram that it opens in “A bike share in three levels”, and no other shape opens', () => {
+    const drawing = doc()
+    const inModel = Object.values(c4Model().diagrams?.g_containers.nodes ?? {}).map((node) => [node.label, node.explodesTo])
+    expect(inModel.filter(([, opens]) => opens)).toHaveLength(8)
+    expect(Object.values(drawing.nodes).filter((node) => node.explodesTo).map((node) => [node.label, node.explodesTo]).sort()).toEqual(inModel.sort())
+    expect(Object.keys(drawing.diagrams ?? {}).sort()).toEqual(inModel.map(([, opens]) => opens).sort())
+  })
+
+  it('says of each call between two containers the shape inside that it comes out of and the one that it goes in at, as the model says them; a line of the load balancer says none', () => {
+    const drawing = doc()
+    const ends = (edge: EdgeItem | undefined) => [edge?.source.inside, edge?.target.inside]
+    const inModel = c4Model().diagrams?.g_containers.edges ?? {}
+    const calls = CALLS.filter((call) => RUNS_IN[call.from].includes('region')).map((call) => `${call.from}_to_${call.to}`)
+    for (const call of calls) expect(ends(drawing.edges[`e_${call}`]), call).toEqual(ends(inModel[`e_containers_${call}`]))
+    expect(calls.map((call) => ends(drawing.edges[`e_${call}`])).flat().filter(Boolean)).toHaveLength(6)
+    const balancer = Object.values(drawing.edges).filter((edge) => [edge.source.nodeId, edge.target.nodeId].includes('n_balancer'))
+    expect(balancer.map(ends)).toEqual([[undefined, undefined], [undefined, undefined], [undefined, undefined], [undefined, undefined]])
+  })
+
+  it('draws the eight containers of “A bike share in three levels” with the very shapes and words they have there', () => {
+    const inModel = Object.values(c4Model().diagrams?.g_containers.nodes ?? {}).map((node) => [node.label, node.concept, node.size])
     const here = Object.values(doc().nodes).filter((node) => node.kind !== 'zone' && node.concept !== 'c4-infrastructure-node')
-    expect(inModel).toHaveLength(7)
+    expect(inModel).toHaveLength(8)
     expect(here.map((node) => [node.label, node.concept, node.size]).sort()).toEqual(inModel.sort())
   })
 
-  it('stands each container in the node that runs it and a node inside a node: the phone, the laptop and the dock each run one, and the cloud region holds the load balancer, the service cluster with three and the database server with one', () => {
+  it('stands each container in the nodes that run it, as the cast says, and a node inside a node: the phone, the laptop and the dock each run one, and the cloud region holds the load balancer, the service cluster with three, the database server with one and the payments server with one', () => {
     const drawing = doc()
-    const all = Object.values(drawing.nodes)
-    expect(all.map((shape) => [called(shape), standsIn(drawing, shape)]).sort()).toEqual(RUNS_IN.map(([name, inside]) => [name, [...inside]]).sort())
+    const runs = (Object.keys(RUNS_IN) as Array<keyof typeof RUNS_IN>).map((key) => [named(key), RUNS_IN[key].map((node) => NODES[node].name)])
+    const held = (Object.keys(NODES) as NodeKey[]).map((key) => [NODES[key].name, IN_REGION.includes(key) ? [NODES.region.name] : []])
+    expect(Object.values(drawing.nodes).map((shape) => [called(shape), standsIn(drawing, shape)]).sort()).toEqual([...runs, ...held].sort())
   })
 
   it('words a node as C4 does: its name, and under it in square brackets what it is, with its technology after a colon where it has one', () => {
@@ -94,25 +102,25 @@ describe('where a bike share runs', () => {
     expect(nodes(drawing).filter((node) => !node.label.includes(':')).map(called)).toEqual(['Cloud region'])
   })
 
-  it('draws eight solid lines, each with how it goes in square brackets: the three devices reach the load balancer, and from there the lines of the containers run as in the model', () => {
+  it('draws nine solid lines, each with how it goes in square brackets: the three devices reach the load balancer, the load balancer the gateway, and from there run the five calls of the cast that leave a container in the cloud, Rentals to Payments among them', () => {
     const drawing = doc()
     const lines = Object.values(drawing.edges).map((edge) => [called(drawing.nodes[edge.source.nodeId]), called(drawing.nodes[edge.target.nodeId]), edge.label, edge.style.dash])
+    const inCloud = CALLS.filter((call) => RUNS_IN[call.from].includes('region')).map((call) => [named(call.from), named(call.to), `[${call.how}]`, 'solid'])
+    expect(inCloud).toContainEqual(['Rentals', 'Payments', '[JSON/HTTPS]', 'solid'])
     expect(lines).toEqual([
       ["Rider's app", 'Load balancer', '[HTTPS]', 'solid'],
       ['Workshop page', 'Load balancer', '[HTTPS]', 'solid'],
       ['Dock', 'Load balancer', '[HTTPS]', 'solid'],
       ['Load balancer', 'Gateway', '[HTTPS]', 'solid'],
-      ['Gateway', 'Rentals', '[JSON/HTTPS]', 'solid'],
-      ['Gateway', 'Dock events', '[AMQP]', 'solid'],
-      ['Dock events', 'Rentals', '[AMQP]', 'solid'],
-      ['Rentals', 'Rentals database', '[SQL]', 'solid'],
+      ...inCloud,
     ])
+    expect(lines).toHaveLength(9)
   })
 
-  it('is one sheet no wider than 1,500 units and no deeper than 640', () => {
+  it('is one sheet no wider than 1,500 units and no deeper than 680', () => {
     const bounds = Object.values(doc().nodes).map(footprintBounds)
     expect(Math.max(...bounds.map((one) => one.maxX)) - Math.min(...bounds.map((one) => one.minX))).toBeLessThanOrEqual(1500)
-    expect(Math.max(...bounds.map((one) => one.maxZ)) - Math.min(...bounds.map((one) => one.minZ))).toBeLessThanOrEqual(640)
+    expect(Math.max(...bounds.map((one) => one.maxZ)) - Math.min(...bounds.map((one) => one.minZ))).toBeLessThanOrEqual(680)
   })
 
   it('is the same drawing every time it is built, apart from the document id', () => {
@@ -131,16 +139,16 @@ describe.each(THEMES)('where a bike share runs, in the %s theme', (theme) => {
     expect(Object.values(doc(theme).nodes).filter((node) => node.art)).toEqual([])
   })
 
-  it('has a data flow that starts at the three devices’ containers, ends in the database and strands nothing on the way', () => {
+  it('has a data flow that starts at the three devices’ containers, ends in Payments and in the database and strands nothing on the way', () => {
     const drawing = doc(theme)
     const flow = flowShape(drawing)
     expect(flow.sources.map(called)).toEqual(["Rider's app", 'Workshop page', 'Dock'])
-    expect(flow.sinks.map(called)).toEqual(['Rentals database'])
-    const sink = flow.sinks[0].id
+    expect(flow.sinks.map(called)).toEqual(['Payments', 'Rentals database'])
+    const ends = new Set(flow.sinks.map((node) => node.id))
     for (const reached of flow.reachable) {
-      if (reached !== sink) expect(flow.outgoing.get(reached)?.length ?? 0, `${reached} passes packets on`).toBeGreaterThan(0)
+      if (!ends.has(reached)) expect(flow.outgoing.get(reached)?.length ?? 0, `${reached} passes packets on`).toBeGreaterThan(0)
     }
-    // The seven containers and the load balancer take part; a node only holds.
-    expect(flow.reachable.size).toBe(8)
+    // The eight containers and the load balancer take part; a node only holds.
+    expect(flow.reachable.size).toBe(9)
   })
 })

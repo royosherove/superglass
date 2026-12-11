@@ -269,10 +269,10 @@ describe('sample registry', () => {
     expect(loadSample(FIRST_RUN_SAMPLE)).not.toBeNull()
   })
 
-  it('says how an example opens where the stage it finds would say little: the reference, the one station, the failed event and the bike share in layers in 3D, each on its saved view of the whole, and the four flat bike share drawings in the flat view', () => {
-    for (const id of [FIRST_RUN_SAMPLE, 'abstract-one-station', 'when-an-event-fails', 'c4-in-layers']) expect(SAMPLES.find((s) => s.id === id)?.opens, id).toEqual({ mode: '3d', view: 'Overview' })
-    for (const id of ['release-in-steps', 'threats-and-fixes', 'c4-three-levels', 'c4-deployment']) expect(SAMPLES.find((s) => s.id === id)?.opens, id).toEqual({ mode: '2d' })
-    expect(SAMPLES.filter((s) => s.opens).map((s) => s.id)).toEqual(['agent-platform-2027', 'abstract-one-station', 'when-an-event-fails', 'release-in-steps', 'threats-and-fixes', 'c4-three-levels', 'c4-deployment', 'c4-in-layers'])
+  it('says how an example opens where the stage it finds would say little: the reference, the delivery workflow in layers, the one station, the failed event and the bike share in layers in 3D, each on its saved view of the whole, and the four flat bike share drawings in the flat view; the flat delivery workflow opens in the flat view too', () => {
+    for (const id of [FIRST_RUN_SAMPLE, 'workflow-3d', 'abstract-one-station', 'when-an-event-fails', 'c4-in-layers']) expect(SAMPLES.find((s) => s.id === id)?.opens, id).toEqual({ mode: '3d', view: 'Overview' })
+    for (const id of ['dev-workflow', 'release-in-steps', 'threats-and-fixes', 'c4-three-levels', 'c4-deployment']) expect(SAMPLES.find((s) => s.id === id)?.opens, id).toEqual({ mode: '2d' })
+    expect(SAMPLES.filter((s) => s.opens).map((s) => s.id)).toEqual(['agent-platform-2027', 'workflow-3d', 'dev-workflow', 'abstract-one-station', 'when-an-event-fails', 'release-in-steps', 'threats-and-fixes', 'c4-three-levels', 'c4-deployment', 'c4-in-layers'])
     // A view an example opens on is one its document has, by that name.
     for (const sample of SAMPLES) {
       if (sample.opens?.view === undefined) continue
@@ -523,13 +523,39 @@ describe.each(diagramsOf(ALL))('diagram $title', ({ sample, diagramId }) => {
   })
 })
 
+/** The two C4 examples that open diagrams of the C4 model: the very same diagrams, so each is walked once, in the model. */
+const C4_TWINS = ['c4-deployment', 'c4-in-layers']
+const IN_C4_MODEL = new Set(everyDiagram(load('c4-three-levels')).map(({ diagramId }) => diagramId))
+const walkedInC4Model = ({ sample, diagramId }: { sample: string; diagramId: string | null }): boolean => C4_TWINS.includes(sample) && diagramId !== null && IN_C4_MODEL.has(diagramId)
+
+describe('the C4 examples of the bike share', () => {
+  it('is the same inside every C4 example that opens these diagrams', () => {
+    for (const theme of THEMES) {
+      const model = load('c4-three-levels', theme)
+      /** A diagram inside as a person meets it: what is drawn, and what each shape and line of it says when asked. */
+      const inside = (doc: ArchDocument, id: string) => {
+        const drawn = doc.diagrams?.[id]
+        return { drawn, says: [...Object.values(drawn?.nodes ?? {}), ...Object.values(drawn?.edges ?? {})].map((item) => doc.explanations?.[item.explainedBy ?? '']) }
+      }
+      for (const id of C4_TWINS) {
+        const twin = load(id, theme)
+        const opened = Object.keys(twin.diagrams ?? {})
+        expect(opened, id).toHaveLength(8)
+        for (const diagram of opened) expect(inside(twin, diagram), `${id}, ${diagram}, in the ${theme} theme`).toEqual(inside(model, diagram))
+      }
+    }
+  })
+})
+
 /**
  * Every diagram of every example, in every shape theme: a layout has to survive the theme it is drawn in.
  * In a theme with artwork a concept shape is a picture, usually smaller or wider than its basic shape, with
  * its name as a caption underneath instead of lettering on it.
  */
 const TIDY = THEMES.flatMap((theme) =>
-  diagramsOf(EXAMPLES).map(({ title, sample, diagramId }) => ({ title: `${title}, in the ${theme} theme`, sample, diagramId, theme })),
+  diagramsOf(EXAMPLES)
+    .filter((diagram) => !walkedInC4Model(diagram))
+    .map(({ title, sample, diagramId }) => ({ title: `${title}, in the ${theme} theme`, sample, diagramId, theme })),
 )
 
 describe.each(TIDY)('diagram $title, is tidy', ({ sample, diagramId, theme }) => {
