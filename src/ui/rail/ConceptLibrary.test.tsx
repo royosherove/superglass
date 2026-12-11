@@ -203,11 +203,11 @@ describe('the Library by pack and by category', () => {
     expect(library()?.querySelectorAll('[data-section][aria-description]')).toHaveLength(0)
   })
 
-  it('says on each of the two words what it groups: the shapes of the Library and of the left bar', () => {
+  it('says on each of the two words what it groups: the shapes of the Library and of the left bar; “By category” adds that the bar then shows the categories, not the packs you ticked', () => {
     open()
     expect(words().map(saidAtRest)).toEqual([
       'Groups the shapes by pack, in the Library and on the left bar.',
-      'Groups the shapes by category, in the Library and on the left bar.',
+      'Groups the shapes by category, in the Library and on the left bar. The bar then shows the categories, not the packs you ticked.',
     ])
     expect(words().map((word) => [word.textContent, word.getAttribute('aria-label'), word.getAttribute('title')])).toEqual([
       ['By pack', null, null],

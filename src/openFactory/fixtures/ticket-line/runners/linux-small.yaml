@@ -1,0 +1,12 @@
+description: A small Linux sandbox for the help desk's Node.js services.
+instanceShape:
+  vcpus: 2
+  memoryGb: 4
+platform:
+  os: linux
+  arch: x86_64
+  linux:
+    dockerImage: node:22-bookworm
+# The services are tested with the package manager that the image brings.
+setupCommands:
+  - corepack enable

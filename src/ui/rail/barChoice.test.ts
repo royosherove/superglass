@@ -21,7 +21,7 @@ const FOLDERS = packGroups().map((pack) => pack.pack)
 async function loaded(kept?: string) {
   if (kept !== undefined) localStorage.setItem(KEY, kept)
   vi.resetModules()
-  const { setOnBar, useBarChoices } = await import('./barChoice')
+  const { forgetBarChoices, setOnBar, useBarChoices } = await import('./barChoice')
   const drawn: string[][] = []
   const Reader = () => {
     drawn.push(barPacks(useBarChoices()).map((pack) => pack.group))
@@ -31,6 +31,8 @@ async function loaded(kept?: string) {
   act(() => root.render(createElement(Reader)))
   return {
     tick: (folders: readonly string[], on: boolean) => act(() => setOnBar(folders, on)),
+    /** The bar as it began. */
+    reset: () => act(() => forgetBarChoices()),
     onBar: () => drawn[drawn.length - 1],
     drawings: () => drawn.length,
   }
@@ -77,6 +79,33 @@ describe('the packs that a person ticked for the left bar', () => {
     tick(FOLDERS, true)
     expect(onBar()).toEqual([...BEFORE_A_CHOICE.slice(0, -2), 'Flow', 'Architecture', 'C4 model', 'Abstract bindings'])
     expect(onBar()).toHaveLength(FOLDERS.length)
+  })
+
+  it('forgets every tick as the bar is put back as it began, from any ticks: the key holds nothing, as in a browser that never chose, and the next tick starts from none', async () => {
+    const { tick, reset, onBar, drawings } = await loaded('{"agents":false,"flow":true}')
+    expect(onBar()).not.toEqual(BEFORE_A_CHOICE)
+    const drawn = drawings()
+    reset()
+    expect(localStorage.getItem(KEY)).toBeNull()
+    expect(onBar()).toEqual(BEFORE_A_CHOICE)
+    expect(drawings()).toBe(drawn + 1)
+    tick(['tools'], false)
+    expect(localStorage.getItem(KEY)).toBe('{"tools":false}')
+    // From no pack ticked and from every pack ticked alike.
+    for (const on of [false, true]) {
+      tick(FOLDERS, on)
+      reset()
+      expect([localStorage.getItem(KEY), onBar()], String(on)).toEqual([null, BEFORE_A_CHOICE])
+    }
+    // A page that loads after it begins as one that never chose.
+    expect((await loaded()).onBar()).toEqual(BEFORE_A_CHOICE)
+  })
+
+  it('follows, in another tab of this browser, the bar put back as it began: the browser says that the key went, and the ticks are read anew', async () => {
+    const { onBar } = await loaded('{"agents":false,"flow":true}')
+    localStorage.removeItem(KEY)
+    act(() => void window.dispatchEvent(new StorageEvent('storage', { key: KEY, oldValue: '{"agents":false,"flow":true}', newValue: null })))
+    expect(onBar()).toEqual(BEFORE_A_CHOICE)
   })
 
   it('puts a pack that the ticks do not name on the bar unless it is Flow or Architecture, as a pack that ships later; a folder that no pack has and a value that is neither true nor false change nothing', async () => {

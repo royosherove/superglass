@@ -1,4 +1,7 @@
 import { homedir } from 'node:os'
+import { showLines } from '../src/api/fields'
+import { NAME } from '../src/name.mjs'
+import { EXIT } from './errors'
 
 /**
  * Everything the commands touch outside their arguments: the two output streams, standard input, the
@@ -16,6 +19,16 @@ export interface Io {
   env: NodeJS.ProcessEnv
   cwd: string
   home: string
+}
+
+/**
+ * The same streams, with every text that goes to them in letters alone: a mark that a terminal obeys, that turns
+ * the order of a line or that no person sees is written as its escape (`showLines`), whatever sentence says it
+ * and whatever label, name or fact of a drawing it came with. Line breaks and tabs stay. The bytes of an exported
+ * file (`outBytes`) pass as they are.
+ */
+export function inLettersAlone(io: Io): Io {
+  return { ...io, out: (text) => io.out(showLines(text)), err: (text) => io.err(showLines(text)) }
 }
 
 /** More bytes came than whoever reads takes. */
@@ -48,6 +61,27 @@ export async function textUpTo(chunks: AsyncIterable<Buffer>, most = Number.POSI
   return (await bytesUpTo(chunks, most)).toString('utf8')
 }
 
+/** Why the system does not name the folder that the process stands in, by the code that it gives; nothing for any other code. */
+function unnamedBecause(error: unknown): string {
+  const code = (error as NodeJS.ErrnoException).code
+  if (code === 'ERANGE' || code === 'ENAMETOOLONG') return ': its path is longer than the system gives'
+  return code === 'ENOENT' ? ': it is no longer there' : ''
+}
+
+/**
+ * The folder that the command was started in. The command line asks it while it loads, before any command
+ * runs: where the system cannot name that folder, no command can run from it, and the process ends here with
+ * one line on standard error.
+ */
+export function startedIn(): string {
+  try {
+    return process.cwd()
+  } catch (error) {
+    process.stderr.write(`${NAME.failure}The folder that the command runs in cannot be named${unnamedBecause(error)}. Run the command from another folder.\n`)
+    process.exit(EXIT.failed)
+  }
+}
+
 export function processIo(): Io {
   return {
     out: (text) => {
@@ -61,7 +95,7 @@ export function processIo(): Io {
     },
     readStdin: (most) => textUpTo(process.stdin, most),
     env: process.env,
-    cwd: process.cwd(),
+    cwd: startedIn(),
     home: homedir(),
   }
 }

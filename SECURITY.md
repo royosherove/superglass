@@ -275,6 +275,35 @@ read as a stranger's file.
   triangles, how large) sizes nothing that the page makes but the base of the model's shape, which is kept
   within the bounds of any shape.
 
+## What Superglass reads from a factory folder
+
+A factory folder written in the Open Factory Spec may come from somebody else. `superglass new
+--from-open-factory <folder> --dry-run` looks at it as a stranger's folder.
+
+- **What is looked at.** Names, sizes and whether a file may be run: `factory.yaml` at the top, and the files
+  that the spec names under `stages`, `workers`, `skills`, `automations`, `runners`, `webhooks`, `scorers` and
+  `benchmarks`. The other names in the folders on the way to them are listed so that they can be counted, and
+  no other folder is entered. No file is opened. Nothing in the folder is run or fetched, and nothing is
+  written.
+- **What is passed over.** Every other file and folder, and every name that begins with a dot, such as `.git`
+  and `.env`. No link is followed: not the folder itself, not a folder inside it and not a file. Each of
+  these is counted and said. A folder that is exchanged for a link while it is looked at is not followed
+  either: nothing that the link points at is listed. Where the look is led into what a link points at, it
+  lists nothing there, ends, and the folder is refused. A folder that is moved meanwhile is listed as it is
+  or said as not found.
+- **Within which bounds.** 400 files, 262,144 bytes a file and 4,194,304 bytes in all; folders 8 deep; a path
+  of 200 characters; 10,000 names looked at. What is past a bound is left, counted and said; the names that
+  were not looked at are said and not counted. Where `factory.yaml` itself is past a bound, the folder is
+  refused.
+- **What is said.** Counts, and the names of files and folders. In a sentence of the answer a name is said
+  on one line, 60 characters of it at the most, and every mark that a terminal obeys or that turns the
+  direction of a line is written out as an escape. So are most marks that no person sees, but not all: the
+  joiners and the selectors that some scripts and emoji are written with stay as they are, and so does a
+  blank other than the plain space, such as a no-break space. A name that is cut, or that holds anything
+  but letters, digits, `.`, `-`, `_` and `/`, stands between quotation marks, and a quotation mark inside it
+  is written out too. The folder that you gave is said by the same rule, whole where it is no longer than a
+  path can be. In the answer of `--json` a name stands whole, with the same marks written out.
+
 ## Pictures and drawings from other people
 
 A picture may come from somebody else: one that you insert, drop or paste, one that your agent or another

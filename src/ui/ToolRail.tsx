@@ -66,15 +66,20 @@ export function ToolRail() {
 
   /** The packs that stood on the rail at the last drawing; null while it lists by category. */
   const stoodBefore = useRef<readonly Family[] | null>(null)
-  // A tick in the Library has put one more pack on the rail: its button is rolled into sight.
+  // A tick in the Library has put one more pack on the rail: its button is rolled into sight. At the next frame:
+  // the strip has measured its buttons by then and, where the pack is one too many for it, shows its arrows,
+  // whose room comes from under the buttons.
   useEffect(() => {
     const before = stoodBefore.current
     stoodBefore.current = byPack ? families : null
     if (!byPack || before === null) return
     const came = families.filter((pack) => !before.some((stood) => stood.group === pack.group))
     if (came.length !== 1) return
-    const button = [...(rail.current?.querySelectorAll<HTMLElement>('[data-rail="family"]') ?? [])].find((one) => one.dataset.family === came[0].group)
-    button?.scrollIntoView({ block: 'nearest' })
+    const frame = requestAnimationFrame(() => {
+      const button = [...(rail.current?.querySelectorAll<HTMLElement>('[data-rail="family"]') ?? [])].find((one) => one.dataset.family === came[0].group)
+      button?.scrollIntoView({ block: 'nearest' })
+    })
+    return () => cancelAnimationFrame(frame)
   }, [byPack, families])
 
   const concept = armedConcept(tool, placing)

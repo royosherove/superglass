@@ -64,10 +64,10 @@ export function commandLine(
   if (release) {
     // The launcher is the file that is named as the command is: Windows finds its `.cmd` file by that name.
     if (onDisk(cwd) === onDisk(root)) return windows ? `.\\${NAME.command}` : NAME.launcher
-    return quoted((windows ? path.win32 : path.posix).join(root, NAME.command), windows)
+    return quoted((windows ? path.win32 : path.posix).join(root, NAME.command), windows, '<the launcher of this installation>')
   }
   if (within(cwd, root)) return NAME.npx
-  return linked(root, searched, windows) ? NAME.command : `node ${quoted(cliScript(root), windows)}`
+  return linked(root, searched, windows) ? NAME.command : `node ${quoted(cliScript(root), windows, '<the cli/bin.js of this installation>')}`
 }
 
 /**

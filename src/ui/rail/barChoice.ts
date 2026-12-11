@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import { useKeeping } from '../../persistence/status'
-import { browserKey, declaredKey, savedFields, saveJson } from '../../store/browserMemory'
+import { browserKey, declaredKey, removeItem, savedFields, saveJson } from '../../store/browserMemory'
 import { packGroups } from './packGroups'
 
 /**
@@ -50,6 +50,12 @@ export function setOnBar(folders: readonly string[], on: boolean): void {
   const next = { ...inUse, ...Object.fromEntries(folders.map((folder) => [folder, on])) }
   saveJson(KEY, next)
   putInUse(next)
+}
+
+/** The left bar as it began: the key is taken away and no tick is in use, as in a browser that never chose. */
+export function forgetBarChoices(): void {
+  removeItem(KEY)
+  putInUse({})
 }
 
 // A practice session begins as in a browser that remembers nothing (src/persistence/practice.ts). The ticks were

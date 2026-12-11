@@ -557,7 +557,7 @@
 
 /* ------------------------------------------------- the packs for the left bar */
 
-/* "On the left bar", in place of the shapes: its title, the packs with their ticks, and the way back at its foot. */
+/* "On the left bar", in place of the shapes: its title and two words, the packs with their ticks, and the way back at its foot. */
 .rail-bar-packs {
   display: flex;
   flex: 1 1 0;
@@ -570,14 +570,13 @@
   display: flex;
   flex: none;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--sp-2);
+  gap: var(--sp-1);
   padding: var(--sp-1) var(--sp-2) var(--sp-1) var(--sp-3);
 }
 
-/* The title reads as the title over a section of shapes does. */
+/* The title reads as the title over a section of shapes does; the two words keep to the far end. */
 .rail-bar-packs__title {
-  margin: 0;
+  margin: 0 auto 0 0;
   color: var(--text-faint);
   font-family: var(--font-label);
   font-size: var(--text-sm);
@@ -598,7 +597,7 @@
   column-gap: var(--sp-5);
 }
 
-/* A pack: its tick and its name, and the count of its shapes at the far end, as the index says a count. */
+/* A pack: its tick, the picture of its icon on the bar and its name. */
 .k-check.rail-bar-packs__row {
   display: flex;
   min-height: 26px;
@@ -608,10 +607,22 @@
 .rail-bar-packs__row > .k-check__label {
   display: flex;
   flex: 1 1 auto;
-  align-items: baseline;
-  justify-content: space-between;
+  align-items: center;
   gap: var(--sp-2);
   min-width: 0;
+}
+
+/* The picture keeps its square beside a name of any length. */
+.rail-bar-packs__face {
+  display: flex;
+  flex: none;
+}
+
+/* What no tick takes off the bar: one quiet line under the ticks. */
+.rail-bar-packs__always {
+  margin: var(--sp-2) 0 0;
+  color: var(--text-faint);
+  font-size: var(--text-xs);
 }
 
 .rail-bar-packs__foot {

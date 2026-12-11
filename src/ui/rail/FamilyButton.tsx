@@ -39,21 +39,23 @@ interface ConceptPictureProps {
   themeId: string
   /** The family whose button this is, when its mark may stand in for a picture the theme does not have. */
   markOf?: string
+  /** Side of the picture in px, where it is drawn off the rail's button. */
+  size?: number
 }
 
 /**
  * A concept the way the theme draws it: its artwork, or its basic shape in the concept's colour when the
  * theme has no picture for it (a concept nobody has drawn yet, a zone, and every concept in the classic
- * theme). A flyout's tiles show the same pictures larger. With `markOf`, a basic shape carries that
- * family's mark, if it has one (familyMarks.ts).
+ * theme). A flyout's tiles show the same pictures larger, the list of the bar's packs smaller (`size`). With
+ * `markOf`, a basic shape carries that family's mark, if it has one (familyMarks.ts).
  */
-function ConceptPicture({ concept, themeId, markOf }: ConceptPictureProps) {
+export function ConceptPicture({ concept, themeId, markOf, size }: ConceptPictureProps) {
   useOfficialArt() // a set that comes or goes while the app runs: the button's picture is drawn again
   const look = conceptLook(concept, themeId)
   const artwork = packArtwork(look.art)
-  if (artwork) return <ArtIcon artwork={artwork} size={railPictureSize(artwork.width, artwork.depth)} />
+  if (artwork) return <ArtIcon artwork={artwork} size={size ?? railPictureSize(artwork.width, artwork.depth)} />
   const mark = markOf === undefined ? null : placeMark(markOf, look.kind, look.style.fill)
-  return <ShapeIcon kind={look.kind} fill={look.style.fill} mark={mark} />
+  return <ShapeIcon kind={look.kind} fill={look.style.fill} mark={mark} size={size} />
 }
 
 /** What usually goes with a row of a family, for the line under the tiles. */

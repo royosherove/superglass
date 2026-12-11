@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+- `superglass new --from-open-factory <folder> --dry-run` says what a factory folder written in the Open
+  Factory Spec holds: its workers by name, how many automations, runners, webhooks, skills, scorers and
+  benchmarks, and what it does not read. It goes by the names and sizes of the files alone: no file is
+  opened and no link is followed. A factory folder cannot be drawn yet. See
+  [open-factory.md](open-factory.md).
+- The command line prints an invisible character of a diagram's text as an escape such as `\u202e`, in every
+  answer, warning and error. A character that turns the direction of a line, a character of no width or a
+  terminal control code in a label, a name or a fact can no longer change what you read in your terminal.
+  Before, `superglass check`, `scenarios`, `layout`, `scaffold` and some warnings printed such characters as
+  they came.
+- The list "On the left bar" shows each pack's picture before its name, as the bar shows it, so you can find
+  the pack whose icon you want to take off the bar. "Reset" beside "Untick all" puts the bar back as it began.
+  AWS, Basic shapes and the Library never leave the bar.
 - In the simple UI, "Shape…" lists shapes by pack, as the Library does: "Kiro", "C4 model" and "Abstract
   bindings" have their own names in its list. Choosing "By category" in the Library groups the list by
   category too.

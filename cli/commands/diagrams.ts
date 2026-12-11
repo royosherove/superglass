@@ -10,12 +10,15 @@ import { fileNameParts } from '../../src/model/fileEnds'
 import { cutTo } from '../../src/model/line'
 import { cleanText, LIMITS, serializeDocument } from '../../src/model/validate'
 import { NAME, TECH } from '../../src/name.mjs'
-import { flag, number, readOps, text } from '../args'
+import { FACTORY_FILE, factoryHolds, factoryTree, folderNamed, folderSaid, NOT_DRAWN_YET, notListedSaid, refusedSaid, USAGE } from '../../src/openFactory'
+import { flag, list, number, readOps, text } from '../args'
+import type { Parsed } from '../args'
 import { openInBrowser } from '../browser'
 import { ArchClient, defaultServerUrl } from '../client'
 import { DIAGRAM_ARGUMENT, GLOBAL_HELP, identity } from '../command'
-import type { Command, Context } from '../command'
+import type { Command, Context, Outcome } from '../command'
 import { CliError, EXIT, UsageError } from '../errors'
+import { listFactoryFolder } from '../factoryFolder'
 import { fileExists, readSource, sameFolder, writeDiagramFile } from '../files'
 import { counts, jsonPrinted, plural, table } from '../format'
 import { serverLookedAt, startedApp } from '../host/found'
@@ -85,11 +88,38 @@ interface Made {
 /** The line that says how a shape is added to a new file, for a person to copy: it names the file only where a shell hands its name on as it is. */
 export const addToItWith = (file: string): string => `Add to it with, for example: ${commandName()} add-shape ${toCopy(file, '<the file>', LONGEST_PATH)} --concept service --label Orders`
 
+/**
+ * `new --from-open-factory <folder> --dry-run`: what a factory folder (Open Factory Spec) holds, by the names and
+ * sizes of its files. Nothing is made; without --dry-run nothing is looked at either, for such a folder cannot be
+ * drawn yet.
+ */
+function factoryFolderLookedAt(ctx: Context, args: Parsed, written: string): Outcome {
+  if (text(args, 'from-ops') !== undefined) throw new UsageError(USAGE.twoSources, 'new')
+  if (written.trim() === '') throw new UsageError(USAGE.noFolder, 'new')
+  for (const option of ['file', 'force']) if (args.values[option] !== undefined) throw new UsageError(USAGE.makesNothing(`--${option}`), 'new')
+  // A file as the answer names one: from the folder's top, with "/" between its parts.
+  const leaveOut = list(args, 'leave-out').map((typed) => typed.split(path.sep).join('/').replace(/^\.\//, ''))
+  if (leaveOut.includes(FACTORY_FILE)) throw new UsageError(USAGE.factoryFileLeftOut, 'new')
+  if (!flag(args, 'dry-run')) throw new CliError(NOT_DRAWN_YET, EXIT.refused)
+
+  const folder = path.resolve(ctx.io.cwd, expandHome(written, ctx.io.home))
+  // The folder's own path may be a stranger's as well: a refusal says it as it says a name inside the folder.
+  const named = folderNamed(folder, LONGEST_PATH)
+  const listing = listFactoryFolder(folder)
+  if (typeof listing === 'string') throw new CliError(notListedSaid(listing, named), listing === 'missing' ? EXIT.notFound : EXIT.refused)
+  const tree = factoryTree(listing, { leaveOut })
+  if ('refused' in tree) throw new CliError(refusedSaid(tree, named), EXIT.refused)
+  return {
+    json: { folder, files: tree.files, bytes: tree.bytes, holds: factoryHolds(tree.files), notRead: tree.left, made: false },
+    text: folderSaid(tree),
+  }
+}
+
 const newCommand: Command = {
   name: 'new',
   group: 'Diagrams',
   summary: 'create a diagram: empty, or built from operations',
-  usage: `${NAME.command} new <name> [--from-ops <file|->] [--id <id>] [--file <path>] [options]`,
+  usage: `${NAME.command} new <name> [--from-ops <file|->] [--id <id>] [--file <path>] [options]\n       ${NAME.command} new --from-open-factory <folder> --dry-run [--leave-out <path>]`,
   help: `Creates a diagram in the workspace (on the running server, or in the workspace folder), or as a file of
 its own with --file. A new diagram has one layer, "Layer 1"; when the operations add layers of their own and
 leave it unused, it is dropped.
@@ -105,6 +135,14 @@ Options
   --file <path>          write the diagram to this file instead of the workspace (no server involved)
   --name <name>          with a file as the argument: the diagram's name (default: from the file name)
   --force                with --file: replace the file when it exists
+  --from-open-factory <folder>
+                         look at a factory folder written in the Open Factory Spec: the folder
+                         that holds factory.yaml. It cannot be drawn yet: give --dry-run
+  --dry-run              with --from-open-factory: make nothing, and say what the folder holds
+                         and what is not read
+  --leave-out <path>     with --from-open-factory: do not read this file of the folder, named
+                         from the folder's top (workers/reviewer/worker.md); may be given more
+                         than once
 
 ${GLOBAL_HELP}
 
@@ -112,16 +150,25 @@ Examples
   ${NAME.command} new "Checkout flow"
   ${NAME.command} new "Software factory" --from-ops factory.ops.json
   ${NAME.command} new "Agent flow" --file ./docs/agent-flow${TECH.drawing.written}
-  echo '[{"op":"addShape","concept":"developer"}]' | ${NAME.command} new Sketch --from-ops -`,
+  echo '[{"op":"addShape","concept":"developer"}]' | ${NAME.command} new Sketch --from-ops -
+  ${NAME.command} new --from-open-factory ./my-factory --dry-run`,
   options: {
     'from-ops': { type: 'string' },
     id: { type: 'string' },
     file: { type: 'string' },
     name: { type: 'string' },
     force: { type: 'boolean' },
+    'from-open-factory': { type: 'string' },
+    'dry-run': { type: 'boolean' },
+    'leave-out': { type: 'string', multiple: true },
   },
   positionals: [1, 1],
+  fewerWith: ['from-open-factory'],
   run: async (ctx, args) => {
+    const factoryFolder = text(args, 'from-open-factory')
+    if (factoryFolder !== undefined) return factoryFolderLookedAt(ctx, args, factoryFolder)
+    if (flag(args, 'dry-run') !== undefined) throw new UsageError(USAGE.dryRunAlone, 'new')
+    if (list(args, 'leave-out').length > 0) throw new UsageError(USAGE.leaveOutAlone, 'new')
     const written = args.positionals[0]
     const writtenIsFile = /\.json$/i.test(written)
     const fileOption = text(args, 'file')

@@ -27,13 +27,25 @@ const lit = (page: Page) => library(page).locator('[data-pick][data-active]')
 const index = (page: Page) => library(page).locator('[data-section-jump]').evaluateAll((rows) => rows.map((row) => row.getAttribute('data-section-jump') ?? ''))
 const row = (page: Page) => library(page).getByRole('button', { name: 'Show on left bar…', exact: true })
 const list = (page: Page) => page.getByRole('group', { name: 'On the left bar', exact: true })
-const tick = (page: Page, pack: string) => list(page).getByRole('checkbox', { name: new RegExp(`^${pack}, \\d+ shapes?$`) })
-/** Each row of the list: the pack's name and whether it is ticked. */
+const tick = (page: Page, pack: string) => list(page).getByRole('checkbox', { name: pack, exact: true })
+/** Each row of the list: every word of it, which is the pack's name, and whether it is ticked. */
 const ticks = (page: Page) =>
   list(page)
     .getByRole('checkbox')
-    .evaluateAll((all) => all.map((one) => [one.closest('label')?.querySelector('.k-check__label > span')?.textContent ?? '', (one as HTMLInputElement).checked] as const))
+    .evaluateAll((all) => all.map((one) => [one.closest('label')?.textContent ?? '', (one as HTMLInputElement).checked] as const))
 const back = (page: Page) => list(page).getByRole('button', { name: 'Back to all shapes' })
+/** The Library grows to its full size for a moment as it opens: what is measured in it is measured once it stands. */
+const grown = (page: Page) => library(page).evaluate((panel) => Promise.all((panel.closest('.k-popover') ?? panel).getAnimations().map((one) => one.finished)))
+/** For each icon of the bar: whether the row of its pack in the list shows the same shape, drawn the same way. */
+const alike = (page: Page) =>
+  page.evaluate(() => {
+    const drawn = (within: Element | null | undefined) => within?.querySelector('.art-icon svg, .shape-icon')?.innerHTML
+    const faces = new Map([...document.querySelectorAll('[data-bar-chooser] label')].map((row) => [row.textContent, row.querySelector<HTMLElement>('[data-shows]')]))
+    return [...document.querySelectorAll<HTMLElement>('[data-rail="family"]')].map((icon) => {
+      const face = faces.get(icon.dataset.family ?? '')
+      return face?.dataset.shows === icon.dataset.shows && drawn(face) !== undefined && drawn(face) === drawn(icon)
+    })
+  })
 
 async function openLibrary(page: Page): Promise<void> {
   await libraryButton(page).click()
@@ -147,7 +159,9 @@ test.describe('at 1280 by 720, where the bar and the index have more than they s
       const parts = await page.locator('.rail > [role="group"]').evaluateAll((groups) => groups.map((group) => [group.getAttribute('aria-label'), group.getBoundingClientRect().top, group.getBoundingClientRect().bottom] as const))
       expect(parts.map(([label]) => label)).toEqual(['Tools', 'Basic shapes and the library', 'Help'])
       expect(parts[1][1] - parts[0][2], 'no gap between the tools and the doors').toBeLessThan(16)
-      await expect(list(page).getByRole('button', { name: 'Tick all', exact: true })).toBeVisible()
+      // The two words over the ticks stay as they are, whatever is ticked.
+      await expect(list(page).getByRole('button', { name: 'Untick all', exact: true })).toBeVisible()
+      await expect(list(page).getByRole('button', { name: 'Tick all', exact: true })).toHaveCount(0)
 
       // The Library is the way back, and it answers for every shape meanwhile.
       await back(page).click()
@@ -170,11 +184,51 @@ test.describe('at 1280 by 720, where the bar and the index have more than they s
     })
   }
 
+  /** How many ticked packs stand whole on the bar at this size before the arrows come: in AI factory the bar begins lower, under the views. */
+  const WHOLE = { 'AI factory': 6, Basic: 7 }
+  for (const { name, query } of INTERFACES) {
+    const most = WHOLE[name as keyof typeof WHOLE]
+    test(`${name}: six ticked packs stand whole on the bar with no arrows, each under the picture of its row in the list; pack ${most + 1} brings the arrows and stands whole in sight; "Reset" says what it does and puts the bar back as it began`, async ({ page }) => {
+      const errors = await openApp(page, query)
+      const began = await icons(page)
+      await openList(page)
+      await grown(page)
+      // Nothing rolls at this size: the line under the ticks is in sight.
+      await expect(list(page).getByText('AWS, Basic shapes and the Library never leave the bar.', { exact: true })).toBeInViewport({ ratio: 1 })
+      await list(page).getByRole('button', { name: 'Untick all', exact: true }).click()
+
+      // In the bar's own order, so that each tick puts its icon last.
+      const packs = ['Agents', 'Harnesses', 'Kiro', 'Models', 'Tools', 'Tests', 'C4 model', 'Abstract bindings']
+      for (let count = 1; count <= most; count++) {
+        await tick(page, packs[count - 1]).check()
+        await expect(page.locator('[data-rail="family"]')).toHaveCount(count)
+        if (count < 6) continue
+        await expect(page.locator('.rail__pager'), `${count} packs`).toHaveCount(0)
+        for (const pack of packs.slice(0, count)) await expect(icon(page, pack), `${pack}, one of ${count}`).toBeInViewport({ ratio: 1 })
+      }
+      expect(await icons(page)).toEqual(packs.slice(0, most))
+      expect(await alike(page)).toEqual(packs.slice(0, most).map(() => true))
+
+      await tick(page, packs[most]).check()
+      await expect(page.locator('.rail__pager')).toHaveCount(1)
+      expect(await icons(page)).toEqual(packs.slice(0, most + 1))
+      await expect(icon(page, packs[most])).toBeInViewport({ ratio: 1 })
+
+      const reset = list(page).getByRole('button', { name: 'Reset', exact: true })
+      await reset.hover()
+      await expect(page.getByRole('tooltip')).toHaveText('Forgets your ticks: the left bar is as it began.')
+      await reset.click()
+      expect(await icons(page)).toEqual(began)
+      expect(await alike(page)).toEqual(began.map(() => true))
+      expect(await page.evaluate(() => window.localStorage.getItem('superglass.railPacks'))).toBeNull()
+      expect(errors).toEqual([])
+    })
+  }
+
   test('the row keeps the foot of the index while the names roll under it, with the soft edge over the names above it, and a name that the keys light stops clear of it', async ({ page }) => {
     const errors = await openApp(page, INTERFACES[0].query)
     await openLibrary(page)
-    // The Library grows to its full size for a moment as it opens: every measure below is taken once it stands.
-    await library(page).evaluate((panel) => Promise.all((panel.closest('.k-popover') ?? panel).getAnimations().map((one) => one.finished)))
+    await grown(page)
     const indexBar = library(page).locator('.rail-library__index')
     expect(await indexBar.evaluate((el) => el.scrollHeight > el.clientHeight), 'names follow under the fold').toBe(true)
     await expect(row(page)).toBeInViewport({ ratio: 1 })

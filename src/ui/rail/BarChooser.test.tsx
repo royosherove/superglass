@@ -2,19 +2,31 @@
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import type { Root } from 'react-dom/client'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { CLASSIC_THEME, shapeThemes } from '../../art'
 import { useKeeping } from '../../persistence/status'
+import { useDoc } from '../../store/docStore'
+import { chooseShapeGrouping } from '../../store/shapeGrouping'
+import { useUI } from '../../store/uiStore'
+import { ToolRail } from '../ToolRail'
 import { BarChooser } from './BarChooser'
 import type { BarChooserProps } from './BarChooser'
-import { packGroups } from './packGroups'
+import { forgetBarChoices, setOnBar } from './barChoice'
+import { forgetLastUsed } from './lastUsed'
+import { barPacks, packGroups } from './packGroups'
 
 /**
  * "On the left bar": the list that stands in the Library in place of the shapes, a tick for each pack that ships
- * shapes. What a tick does to the bar itself is held where the bar is drawn (src/ui/ToolRail.test.tsx).
+ * shapes, with the picture of the pack's icon before its name. What a tick does to the bar itself is held where
+ * the bar is drawn (src/ui/ToolRail.test.tsx).
  */
 
 const KEY = 'superglass.railPacks'
 const PACKS = packGroups()
+/** The packs that are ticked before a choice, as the list names them: those that the bar begins with. */
+const AS_IT_BEGAN = PACKS.map((pack) => pack.group).filter((name) => barPacks().some((pack) => pack.group === name))
+/** The packs that the bar begins without. */
+const OFF_AS_IT_BEGAN = PACKS.map((pack) => pack.group).filter((name) => !AS_IT_BEGAN.includes(name))
 
 let host: HTMLDivElement
 let root: Root
@@ -44,22 +56,23 @@ function show(props: Partial<BarChooserProps> = {}): void {
 
 const list = () => host.querySelector<HTMLElement>('[role="group"]')!
 const ticks = () => [...host.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')]
-const rows = () => ticks().map((tick) => [...(tick.closest('label')?.querySelectorAll('.k-check__label > span') ?? [])].map((part) => part.textContent))
+/** Every word of each row. */
+const rows = () => ticks().map((tick) => tick.closest('label')?.textContent)
 const ticked = () => ticks().flatMap((tick, at) => (tick.checked ? [PACKS[at].group] : []))
 const button = (words: string) => [...host.querySelectorAll('button')].find((one) => one.textContent?.startsWith(words))
 const click = (element: Element | undefined) => act(() => (element as HTMLElement).click())
 const key = (on: Element, name: string) => act(() => void on.dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true })))
 
 describe('the list “On the left bar”', () => {
-  it('names every pack that ships shapes, from A to Z, under its title, each with a tick and the count of its shapes; before a choice every pack is ticked but Flow and Architecture', () => {
+  it('names every pack that ships shapes, from A to Z, under its title, each with a tick and no number, for the eye or for a screen reader; before a choice the ticked packs are those that the bar begins with', () => {
     show()
     expect(list().getAttribute('aria-labelledby')).toBe(host.querySelector('h3')?.id)
     expect(host.querySelector('h3')?.textContent).toBe('On the left bar')
-    expect(rows()).toEqual(PACKS.map((pack) => [pack.group, String(pack.concepts.length)]))
-    expect([rows()[0][0], rows()[3][0]]).toEqual(['Abstract bindings', 'Agents'])
-    // A screen reader hears the count in words.
-    expect(ticks().map((tick) => tick.getAttribute('aria-label'))).toEqual(PACKS.map((pack) => `${pack.group}, ${pack.concepts.length} shapes`))
-    expect(PACKS.map((pack) => pack.group).filter((name) => !ticked().includes(name))).toEqual(['Architecture', 'Flow'])
+    // A row says the pack's name and nothing else, and a screen reader takes the tick's name from it.
+    expect(rows()).toEqual(PACKS.map((pack) => pack.group))
+    expect([rows()[0], rows()[3]]).toEqual(['Abstract bindings', 'Agents'])
+    expect(ticks().map((tick) => tick.getAttribute('aria-label'))).toEqual(PACKS.map(() => null))
+    expect(ticked()).toEqual(AS_IT_BEGAN)
   })
 
   it('keeps a tick the moment it is taken off or put on, under the pack’s folder', () => {
@@ -76,18 +89,39 @@ describe('the list “On the left bar”', () => {
     expect(PACKS.map((pack) => pack.group).filter((name) => !ticked().includes(name))).toEqual(['Architecture', 'C4 model'])
   })
 
-  it('takes every tick off by “Untick all”, which then reads “Tick all” and puts every tick on', () => {
+  it('takes every tick off by “Untick all” and puts the bar back as it began by “Reset”, from every state; neither word changes and no “Tick all” stands', () => {
     show()
-    expect([button('Untick all') !== undefined, button('Tick all')]).toEqual([true, undefined])
+    const words = () => [...host.querySelectorAll('.rail-bar-packs__head button')].map((word) => word.textContent)
+    /** What is ticked and what the browser keeps after a press on one of the two words. */
+    const after = (word: string) => {
+      click(button(word))
+      expect(words(), word).toEqual(['Untick all', 'Reset'])
+      return [ticked(), localStorage.getItem(KEY)]
+    }
+    // As it began: "Reset" changes nothing.
+    expect(after('Reset')).toEqual([AS_IT_BEGAN, null])
+    // No pack ticked: "Untick all" changes nothing, and "Reset" brings the bar back.
+    expect(after('Untick all')[0]).toEqual([])
+    expect(after('Untick all')[0]).toEqual([])
+    expect(after('Reset')).toEqual([AS_IT_BEGAN, null])
+    // Some packs ticked.
     click(button('Untick all'))
-    expect(ticked()).toEqual([])
-    expect([button('Untick all'), button('Tick all') !== undefined]).toEqual([undefined, true])
-    // One tick, and the row offers to take it off again.
     click(ticks()[5])
-    expect([ticked(), button('Untick all') !== undefined]).toEqual([[PACKS[5].group], true])
-    click(button('Untick all'))
-    click(button('Tick all'))
+    expect(ticked()).toEqual([PACKS[5].group])
+    expect(after('Reset')).toEqual([AS_IT_BEGAN, null])
+    // Every pack ticked: "Reset", then the ticks of the packs that it leaves off.
+    for (const name of OFF_AS_IT_BEGAN) click(ticks()[PACKS.findIndex((pack) => pack.group === name)])
     expect(ticked()).toEqual(PACKS.map((pack) => pack.group))
+    expect(after('Reset')).toEqual([AS_IT_BEGAN, null])
+  })
+
+  it('says under the ticks that AWS, Basic shapes and the Library never leave the bar: one line of at most 70 letters, which a screen reader hears of the list', () => {
+    show()
+    const line = host.querySelector('.rail-bar-packs__rows p')
+    expect(line?.textContent).toBe('AWS, Basic shapes and the Library never leave the bar.')
+    expect(line?.textContent?.length).toBeLessThanOrEqual(70)
+    expect(list().getAttribute('aria-describedby')).toBe(line?.id)
+    expect(ticks().every((tick) => line !== null && (tick.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0)).toBe(true)
   })
 
   it('asks for the shapes by “Back to all shapes” and by Esc, which goes no further; shows Esc as that button’s key', () => {
@@ -128,5 +162,111 @@ describe('the list “On the left bar”', () => {
     show({ takesKeys: true })
     expect(document.activeElement).toBe(ticks()[0])
     elsewhere.remove()
+  })
+})
+
+describe('the picture before each name of the list “On the left bar”', () => {
+  let barHost: HTMLDivElement
+  let barRoot: Root
+  /** The icons of the left bar that is drawn beside the list, by the names of their packs. */
+  const icons = () => new Map([...barHost.querySelectorAll<HTMLElement>('[data-rail="family"]')].map((icon) => [icon.dataset.family ?? '', icon]))
+  /** The picture of a pack's row. */
+  const face = (name: string) => ticks()[PACKS.findIndex((pack) => pack.group === name)].closest('label')?.querySelector<HTMLElement>('[data-shows]')
+  /** The shape that a picture shows and what it draws, whatever its size. */
+  const shown = (picture: HTMLElement | null | undefined) => [picture?.dataset.shows, picture?.querySelector('.art-icon svg, .shape-icon')?.innerHTML]
+  const tick = (name: string, on: boolean) => act(() => setOnBar([PACKS.find((pack) => pack.group === name)!.pack], on))
+  const inHand = (concept: string) => act(() => useUI.getState().startPlacing({ concept }))
+  const iconSet = (id: string) => act(() => useDoc.getState().setShapeTheme(id))
+
+  beforeAll(() => {
+    // No layout here: an icon that a tick brings is rolled into sight on the bar, which asks nothing of the list.
+    Element.prototype.scrollIntoView = () => {}
+  })
+
+  beforeEach(() => {
+    barHost = document.body.appendChild(document.createElement('div'))
+    barRoot = createRoot(barHost)
+    act(() => {
+      // A browser that never chose and never used a shape, on a diagram in Icon tiles.
+      chooseShapeGrouping('pack')
+      forgetLastUsed()
+      useUI.getState().setTool('select')
+      useDoc.getState().setShapeTheme('tiles')
+      barRoot.render(<ToolRail />)
+    })
+    show()
+  })
+
+  afterEach(() => {
+    act(() => barRoot.unmount())
+    barHost.remove()
+  })
+
+  it('is the picture of the pack’s icon on the left bar, in every icon set: the same shape, drawn the same way, with the pack’s mark where the icon carries it', () => {
+    for (const theme of shapeThemes()) {
+      iconSet(theme.id)
+      expect(icons().size, theme.id).toBe(AS_IT_BEGAN.length)
+      for (const [name, icon] of icons()) expect(shown(face(name)), `${theme.id}: ${name}`).toEqual(shown(icon))
+    }
+    iconSet('tiles')
+    expect([face('C4 model')?.querySelector('[data-family-mark]'), icons().get('C4 model')?.querySelector('[data-family-mark]')].map((mark) => mark !== null)).toEqual([true, true])
+  })
+
+  it('follows the bar where a tick changes the icon of another pack: in Classic shapes C4 model shows a person once People has left the bar', () => {
+    iconSet(CLASSIC_THEME)
+    expect(shown(face('C4 model'))).toEqual(shown(icons().get('C4 model')))
+    expect(face('C4 model')?.dataset.shows).toBe('c4-software-system')
+    tick('People', false)
+    expect(shown(face('C4 model'))).toEqual(shown(icons().get('C4 model')))
+    expect(face('C4 model')?.dataset.shows).toBe('c4-person')
+  })
+
+  it('is, for a pack without a tick, the picture that its tick will bring to the bar, beside the packs that stand there or alone', () => {
+    for (const theme of [CLASSIC_THEME, 'tiles']) {
+      iconSet(theme)
+      for (const others of ['as it began', 'no pack ticked']) {
+        if (others === 'no pack ticked') act(() => setOnBar(PACKS.map((pack) => pack.pack), false))
+        const off = PACKS.map((pack) => pack.group).filter((name) => !icons().has(name))
+        expect(off).toEqual(others === 'no pack ticked' ? PACKS.map((pack) => pack.group) : OFF_AS_IT_BEGAN)
+        for (const name of off) {
+          const promised = shown(face(name))
+          tick(name, true)
+          expect(promised, `${theme}, ${others}: ${name}`).toEqual(shown(icons().get(name)))
+          tick(name, false)
+        }
+        act(() => forgetBarChoices())
+      }
+    }
+  })
+
+  it('shows the shape last used from a pack, as the pack’s icon does, with a tick or without', () => {
+    act(() => setOnBar([PACKS[0].pack], false))
+    for (const pack of [PACKS[0], PACKS[1]]) {
+      // The last shape of a pack is not the one that it shows before any use.
+      const last = pack.concepts[pack.concepts.length - 1].id
+      expect(face(pack.group)?.dataset.shows, pack.group).not.toBe(last)
+      inHand(last)
+      expect(face(pack.group)?.dataset.shows, pack.group).toBe(last)
+      tick(pack.group, true)
+      expect(shown(face(pack.group)), pack.group).toEqual(shown(icons().get(pack.group)))
+    }
+  })
+
+  it('is in Classic shapes the outline of a shape in its colour, with no mark, as on that bar', () => {
+    iconSet(CLASSIC_THEME)
+    for (const pack of PACKS) {
+      expect(face(pack.group)?.querySelector('.shape-icon'), pack.group).not.toBeNull()
+      expect(face(pack.group)?.querySelector('.art-icon, [data-family-mark]'), pack.group).toBeNull()
+    }
+  })
+
+  it('is 20 px across and for the eye alone: a screen reader hears the pack’s name once', () => {
+    for (const theme of [CLASSIC_THEME, 'tiles']) {
+      iconSet(theme)
+      for (const pack of PACKS) {
+        const picture = face(pack.group)?.querySelector<HTMLElement | SVGElement>('.art-icon, .shape-icon')
+        expect([picture?.getAttribute('aria-hidden'), parseFloat(picture?.getAttribute('width') ?? picture?.style.width ?? '')], `${theme}: ${pack.group}`).toEqual(['true', 20])
+      }
+    }
   })
 })

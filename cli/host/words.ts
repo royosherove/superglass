@@ -2,6 +2,7 @@ import { variableValue } from '../../src/api/variables.mjs'
 import { NAME } from '../../src/name.mjs'
 import { defaultServerUrl } from '../client'
 import { plural } from '../format'
+import { startedIn } from '../io'
 import { addChromiumLine, commandLine, isRelease, PICTURES_IN_A_RELEASE } from './installed'
 import { quoted } from './shellWord'
 
@@ -13,8 +14,8 @@ import { quoted } from './shellWord'
 
 /** A release is put right and added to by other lines than the repository. */
 const RELEASE = isRelease()
-/** How this installation's command is typed. */
-const RUN = commandLine(RELEASE)
+/** How this installation's command is typed in the folder that the command was started in. */
+const RUN = commandLine(RELEASE, undefined, startedIn())
 
 const START_LINE = `${RUN} start`
 const STOP_LINE = `${RUN} stop`
@@ -37,7 +38,7 @@ const WORKSPACE = '  Workspace  '
 
 /** `start` as a person would type it again, with the folder they named. */
 export function startAgain(dir: string | undefined, windows = process.platform === 'win32'): string {
-  return dir === undefined ? START_LINE : `${START_LINE} --dir ${quoted(dir, windows)}`
+  return dir === undefined ? START_LINE : `${START_LINE} --dir ${quoted(dir, windows, '<the folder>')}`
 }
 
 /**

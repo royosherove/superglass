@@ -2023,8 +2023,9 @@ of its tool line shows the same families (4.28), and "Classic bars here" brings 
   shape found only by its pack's name is highlighted only where no shape is found without one (`rank` and
   `closer` in `library.ts`). By pack the index ends with the row "Show on left bar…", which stays in sight at
   its foot while the names scroll: it puts the list "On the left bar" in place of the shapes (`BarChooser.tsx`),
-  a tick for each pack and one button that takes every tick off or puts every tick on. Esc, "Back to all
-  shapes", a name in the index or a typed character bring the shapes back.
+  a tick for each pack beside the picture that its button on the rail shows, "Untick all", and "Reset", which
+  removes the key that keeps the ticks (`forgetBarChoices` in `barChoice.ts`) so that the rail is as it began.
+  Esc, "Back to all shapes", a name in the index or a typed character bring the shapes back.
 - **AWS's services as concepts** (`src/model/aws.ts`): one table (`AWS_ROWS`: an id, AWS's whole name, the label
   under a new shape, the short word people say and type, AWS's category, the concept of the catalogue it runs
   as in a factory, a hint) from which the catalogue's AWS part is made (`AWS_CONCEPTS` in `model/defaults.ts`).

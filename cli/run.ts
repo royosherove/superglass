@@ -28,6 +28,7 @@ import { EXIT, toCliError, UsageError } from './errors'
 import type { ExitCode } from './errors'
 import { jsonSaid } from './format'
 import { commandName } from './host/installed'
+import { inLettersAlone } from './io'
 import type { Io } from './io'
 import { packageVersion } from './paths'
 import { isPath } from './pathSaid'
@@ -36,7 +37,8 @@ import { isPath } from './pathSaid'
  * The `superglass` command: finds the command a line names, reads its arguments, runs it and prints what it did.
  *
  * Results go to standard output and nothing else does; warnings and failures go to standard error. With
- * `--json` both are JSON: the result as one object, a failure as `{ "error": …, "exit": … }`.
+ * `--json` both are JSON: the result as one object, a failure as `{ "error": …, "exit": … }`. Every text goes
+ * to either stream in letters alone (`inLettersAlone`), so no command can write a mark of a drawing raw.
  */
 
 /**
@@ -139,9 +141,10 @@ function usageFrom(error: unknown, command: Command, options: Record<string, unk
   return new UsageError(message.split('\n')[0], command.name)
 }
 
-function checkPositionals(command: Command, positionals: readonly string[]): void {
+function checkPositionals(command: Command, { positionals, values }: Parsed): void {
   const [min, max] = command.positionals
-  if (positionals.length < min) {
+  const owed = command.fewerWith?.some((option) => values[option] !== undefined) ? 0 : min
+  if (positionals.length < owed) {
     throw new UsageError(`"${command.name}" needs ${min === max ? '' : 'at least '}${min} argument${min === 1 ? '' : 's'}; got ${positionals.length}.\nUsage: ${command.usage}`, command.name)
   }
   if (positionals.length > max) {
@@ -167,7 +170,8 @@ function addressGiven(written: string | undefined, command: string): string | un
 }
 
 /** Runs one command line. Returns the exit code; never throws and never exits the process. */
-export async function run(argv: readonly string[], io: Io): Promise<ExitCode> {
+export async function run(argv: readonly string[], streams: Io): Promise<ExitCode> {
+  const io = inLettersAlone(streams)
   // Known before anything is parsed, so that even a mistyped command line fails in the form that was asked for.
   const wantsJson = argv.includes('--json')
   try {
@@ -201,7 +205,7 @@ export async function run(argv: readonly string[], io: Io): Promise<ExitCode> {
       io.out(commandHelp(command))
       return EXIT.ok
     }
-    checkPositionals(command, parsed.positionals)
+    checkPositionals(command, parsed)
 
     // The folder is named in what many commands say: a text that cannot be a path is refused before any of them reads it.
     const dir = text(parsed, 'dir')

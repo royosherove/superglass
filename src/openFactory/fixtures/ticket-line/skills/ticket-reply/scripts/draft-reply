@@ -1,0 +1,4 @@
+#!/bin/sh
+# Prints the outline of a reply to the ticket whose number is given.
+echo "Reply to ticket $1"
+echo "1. What happened. 2. What was done. 3. What you can do now."

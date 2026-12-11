@@ -2,7 +2,7 @@
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import type { Root } from 'react-dom/client'
-import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { shapeThemes } from '../art'
 import { FIND_A_COMMAND, helpCommands } from '../commands/defs/help'
 import { splitDefs } from '../commands/meta'
@@ -125,7 +125,12 @@ describe('the shapes of the rail by pack and by category', () => {
 
   describe('with the packs that a person ticked for the bar', () => {
     const FOLDERS = packGroups().map((pack) => pack.pack)
-    const tick = (folders: readonly string[], on: boolean) => act(() => setOnBar(folders, on))
+    /** The frame that follows: an icon that a tick brought is rolled into sight in it. */
+    const nextFrame = () => act(() => void vi.advanceTimersToNextFrame())
+    const tick = (folders: readonly string[], on: boolean) => {
+      act(() => setOnBar(folders, on))
+      nextFrame()
+    }
     /** What asked to be brought into sight, in the order it asked. */
     const broughtIntoSight: Element[] = []
 
@@ -138,10 +143,13 @@ describe('the shapes of the rail by pack and by category', () => {
 
     beforeEach(() => {
       broughtIntoSight.length = 0
+      // No frame comes by itself here: each comes when its case asks for it.
+      vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame'] })
     })
 
     // The ticks stay in use until they are read anew over a browser that keeps none, as a practice session reads them.
     afterEach(() => {
+      vi.useRealTimers()
       localStorage.clear()
       act(() => useKeeping.setState({ browserCopy: 'practice' }))
     })
@@ -169,6 +177,17 @@ describe('the shapes of the rail by pack and by category', () => {
       expect(broughtIntoSight).toHaveLength(2)
       inHand('database')
       expect(lit()).toEqual(['Architecture'])
+    })
+
+    it('rolls the icon of a ticked pack into sight when the next frame comes and not before, when the strip has made room for its arrows; a pack that leaves the bar before the frame is not rolled to', () => {
+      act(() => setOnBar(['architecture'], true))
+      expect(broughtIntoSight).toEqual([])
+      nextFrame()
+      expect(broughtIntoSight).toEqual([icons().find((icon) => icon.dataset.family === 'Architecture')])
+      act(() => setOnBar(['flow'], true))
+      act(() => setOnBar(['flow'], false))
+      nextFrame()
+      expect(broughtIntoSight).toHaveLength(1)
     })
 
     it('shows no icon of a pack, no strip, no arrows and no empty group where every tick is off: the tools, then Basic shapes, the Library and AWS', () => {

@@ -204,7 +204,7 @@ test('a pointer at rest on a pack is told what it is: on its name in the index, 
   await word(page, 'By pack').hover()
   await expect(told).toHaveText('Groups the shapes by pack, in the Library and on the left bar.')
   await word(page, 'By category').hover()
-  await expect(told).toHaveText('Groups the shapes by category, in the Library and on the left bar.')
+  await expect(told).toHaveText('Groups the shapes by category, in the Library and on the left bar. The bar then shows the categories, not the packs you ticked.')
   // Never by the browser's own tooltip.
   await expect(page.locator('.rail-flyout [title]')).toHaveCount(0)
 

@@ -1,0 +1,7 @@
+schemaVersion: "0.1"
+name: tiny
+repositories:
+  - owner: example-org
+    name: notes
+workerDefaults:
+  model: auto

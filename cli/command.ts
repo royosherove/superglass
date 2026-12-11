@@ -42,6 +42,8 @@ export interface Command {
   options: ParseArgsOptionsConfig
   /** Fewest and most positional arguments. */
   positionals: readonly [min: number, max: number]
+  /** Options that do the command's work on something else: with one of them given, fewer arguments than the fewest are taken. */
+  fewerWith?: readonly string[]
   /** For a command that does one of several things: the words that say which, and the argument where that word stands (0 the first). */
   verbs?: { at: number; names: readonly string[] }
   /** Returns null when the command has printed everything itself (serve, mcp). */

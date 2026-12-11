@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
+import { LONGEST_SHOWN } from './api/fields'
 import { REMEMBERED, SHARP_SIDE } from './art/drawn'
 import { MOST_SIDE } from './art/drawnSize'
 import { PIXELS_A_PAINT } from './art/imageText'
@@ -10,21 +11,26 @@ import { MOST_PIXELS } from './commands/images'
 import { TABLE_HOLDS, TABLE_PIXELS } from './export/flat/pictures'
 import { FILE_LIMITS } from './files/limits'
 import { sizeWords } from './files/words'
+import { FACTORY_FOLDER_LIMITS } from './openFactory'
 
 const HEADING = '\n## Pictures and drawings from other people\n'
 
 const pageAt = (path: string): string => readFileSync(new URL(path, import.meta.url), 'utf8')
+
+/** What SECURITY.md says under a heading, as far as the next one; null where it has no such part. */
+function partUnder(heading: string): string | null {
+  const page = pageAt('../SECURITY.md')
+  const from = page.indexOf(heading)
+  return from < 0 ? null : page.slice(from + heading.length).split('\n## ')[0]
+}
 
 /**
  * The words of SECURITY.md's part on pictures and, after them, of the page on the frame that draws them, each
  * line break a space; nothing where SECURITY.md has no such part.
  */
 function partOnPictures(): string {
-  const page = pageAt('../SECURITY.md')
-  const from = page.indexOf(HEADING)
-  if (from < 0) return ''
-  const part = page.slice(from + HEADING.length).split('\n## ')[0]
-  return `${part}\n${pageAt('../docs/pictures-from-others.md')}`.replace(/\s+/g, ' ')
+  const part = partUnder(HEADING)
+  return part === null ? '' : `${part}\n${pageAt('../docs/pictures-from-others.md')}`.replace(/\s+/g, ' ')
 }
 
 const counted = (figure: number): string => figure.toLocaleString('en-US')
@@ -120,5 +126,32 @@ describe('what SECURITY.md and docs/pictures-from-others.md say of pictures and 
 
   it('names no figure but those bounds and the frame\'s: a new figure comes with the constant that holds it', () => {
     expect(figuresIn(part)).toEqual([...BOUNDS, ...FRAME].flatMap(figuresIn))
+  })
+})
+
+/** Each bound of a look at a factory folder as the page says it, in the page's order, with the figure read from the constant that holds it. */
+const FOLDER_BOUNDS = [
+  `${counted(FACTORY_FOLDER_LIMITS.files)} files`,
+  `${counted(FACTORY_FOLDER_LIMITS.fileBytes)} bytes a file`,
+  `${counted(FACTORY_FOLDER_LIMITS.bytes)} bytes in all`,
+  `folders ${counted(FACTORY_FOLDER_LIMITS.depth)} deep`,
+  `a path of ${counted(FACTORY_FOLDER_LIMITS.path)} characters`,
+  `${counted(FACTORY_FOLDER_LIMITS.names)} names looked at`,
+  `${counted(LONGEST_SHOWN)} characters of it at the most`,
+]
+
+describe('what SECURITY.md says of a factory folder from somebody else', () => {
+  const part = (partUnder('\n## What Superglass reads from a factory folder\n') ?? '').replace(/\s+/g, ' ')
+
+  it.each(FOLDER_BOUNDS)('says a bound with the figure that the code holds: "%s"', (bound) => {
+    expect(part).toContain(bound)
+  })
+
+  it('names no figure but those bounds: a new figure comes with the constant that holds it', () => {
+    expect(figuresIn(part)).toEqual(FOLDER_BOUNDS.flatMap(figuresIn))
+  })
+
+  it.each(['No file is opened.', 'No link is followed', 'Nothing in the folder is run or fetched, and nothing is written.'])('says what the look never does: "%s"', (said) => {
+    expect(part).toContain(said)
   })
 })

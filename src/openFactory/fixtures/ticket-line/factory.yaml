@@ -1,0 +1,63 @@
+# A help desk's ticket line: a made-up factory for tests.
+schemaVersion: "0.1"
+name: ticket-line
+description: >-
+  Reads each new help desk ticket, writes the fix or the reply,
+  and has a person approve a refund before it is promised.
+
+repositories:
+  - owner: example-org
+    name: helpdesk-app
+  - owner: example-org
+    name: billing-service
+
+integrations:
+  - type: slack
+
+workerDefaults:
+  model: auto
+  runner: linux-small
+
+blueprint:
+  worker: foreman
+  start:
+    to: triage
+  stages:
+    triage:
+      worker: foreman
+      outputs: The kind of ticket, and whether it needs a code change.
+      prompt: Read the ticket and decide what it needs.
+      to:
+        - stage: fix
+          when: The ticket reports a fault in the product.
+        - stage: reply
+          when: The ticket is a question or asks for a refund.
+
+    fix:
+      worker: coder
+      inputs: The ticket and what triage found.
+      outputs: A pull request and the output of its tests.
+      prompt: Fix the fault, run the tests and open a pull request.
+      to: review
+
+    review:
+      worker: reviewer
+      inputs: The pull request.
+      outputs: "'approved', or 'changes' with what to change."
+      prompt: Review the pull request as a careful maintainer.
+      to:
+        - stage: fix
+          when: The review asked for changes.
+        - stage: reply
+          when: The review approved the pull request.
+
+    reply:
+      worker: foreman
+      outputs: The answer that was sent to the customer.
+      prompt: Write the answer to the customer and link the pull request if there is one.
+      gates:
+        refund-approval:
+          when: The answer promises a refund.
+          prompt: Read the answer and say whether the refund may be promised.
+          outputs: "'approved' or 'declined'."
+      to: end

@@ -26,6 +26,7 @@ The repository's [README](../README.md) says what Superglass is and how to run i
 | Page | What it is about |
 | --- | --- |
 | [cli.md](cli.md) | The `superglass` command: every command of the command line. |
+| [open-factory.md](open-factory.md) | The Open Factory Spec: what Superglass says of a factory folder. |
 | [mcp.md](mcp.md) | The MCP server: the tools an agent draws with. |
 | [api.md](api.md) | The server, its HTTP API and the operations that change a diagram: for programs. |
 | [extensions.md](extensions.md) | Adding to the app itself: views and icon sets. |

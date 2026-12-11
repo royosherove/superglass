@@ -52,7 +52,7 @@ const onFamilyIcon = (conceptId: string): boolean => familyOfConcept(conceptId) 
 /** The two words beside the search field: how the Library and the left bar group their shapes, each said to a pointer at rest on it. */
 const GROUPINGS: Array<{ value: ShapeGrouping; label: string; title: string }> = [
   { value: 'pack', label: 'By pack', title: 'Groups the shapes by pack, in the Library and on the left bar.' },
-  { value: 'category', label: 'By category', title: 'Groups the shapes by category, in the Library and on the left bar.' },
+  { value: 'category', label: 'By category', title: 'Groups the shapes by category, in the Library and on the left bar. The bar then shows the categories, not the packs you ticked.' },
 ]
 
 /**
