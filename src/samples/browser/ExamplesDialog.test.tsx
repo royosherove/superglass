@@ -11,8 +11,8 @@ import { card, cards, dialog, dialogOnAPage, doc, focused, inFront, open, press,
 
 const FACTORIES = ['agent-platform-2027', 'ticket-to-pull-request', 'review-bottleneck', 'emails-filtered', 'alarm-at-night', 'agentcore-on-aws', 'ticket-in-three-phases', 'built-the-old-way', 'built-the-fast-lane']
 
-/** The cards under the tab "AI factories": four rows of three. */
-const AI_FACTORIES = [...FACTORIES, 'factory-pack', 'ai-software-factory', 'line-to-finish']
+/** The cards under the tab "AI factories": four rows of three, and two in a fifth, the one to finish last. */
+const AI_FACTORIES = [...FACTORIES, 'factory-pack', 'ai-software-factory', 'abstract-one-station', 'abstract-factory', 'line-to-finish']
 
 /** The cards of "Start here": the first example of each kind that is marked for it, then the blank diagram. */
 const START_HERE = ['agent-platform-2027', 'layered-system', 'event-pipeline', 'workflow-3d', 'release-in-steps', 'blank']
@@ -254,58 +254,61 @@ describe('ExamplesDialog', () => {
     expect(focused()).toBe('built-the-old-way')
     press('ArrowDown')
     expect(focused()).toBe('ai-software-factory')
+    // The last row holds two cards: Down goes to its second, and no further.
     press('ArrowDown')
-    expect(focused()).toBe('ai-software-factory')
-    press('ArrowLeft')
-    expect(focused()).toBe('factory-pack')
+    expect(focused()).toBe('line-to-finish')
+    press('ArrowDown')
+    expect(focused()).toBe('line-to-finish')
     press('ArrowUp')
-    expect(focused()).toBe('ticket-in-three-phases')
+    expect(focused()).toBe('ai-software-factory')
+    press('ArrowUp')
+    expect(focused()).toBe('built-the-old-way')
     // The last card is the one to finish.
     press('End')
     expect(focused()).toBe('line-to-finish')
     press('ArrowRight')
     expect(focused()).toBe('line-to-finish')
     press('ArrowUp')
-    expect(focused()).toBe('built-the-fast-lane')
+    expect(focused()).toBe('ai-software-factory')
     press('Home')
     expect(focused()).toBe('agent-platform-2027')
     press('ArrowLeft')
     expect(focused()).toBe('agent-platform-2027')
   })
 
-  it('has twenty-four cards in all, and the arrow keys walk the cards of the tab in front from end to end and leave it by neither', () => {
+  it('has twenty-six cards in all, and the arrow keys walk the cards of the tab in front from end to end and leave it by neither', () => {
     open()
     const all = new Set<string | null>()
     for (const tab of exampleTabs()) {
       show(tab.name)
       for (const id of shown()) all.add(id)
     }
-    expect(all.size).toBe(24)
+    expect(all.size).toBe(26)
 
     show('AI factories')
     act(() => card('agent-platform-2027').focus())
-    // Down the first column of its four rows, and no further.
+    // Down the first column of its five rows, and no further.
     const down: Array<string | null | undefined> = [focused()]
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < 5; i++) {
       press('ArrowDown')
       down.push(focused())
     }
-    expect(down).toEqual(['agent-platform-2027', 'emails-filtered', 'ticket-in-three-phases', 'factory-pack', 'factory-pack'])
+    expect(down).toEqual(['agent-platform-2027', 'emails-filtered', 'ticket-in-three-phases', 'factory-pack', 'abstract-factory', 'abstract-factory'])
     // And back up the same way, to the reference.
     const up: Array<string | null | undefined> = []
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < 5; i++) {
       press('ArrowUp')
       up.push(focused())
     }
-    expect(up).toEqual(['ticket-in-three-phases', 'emails-filtered', 'agent-platform-2027', 'agent-platform-2027'])
-    // Left and right run on through all twelve and stop at the ends.
+    expect(up).toEqual(['factory-pack', 'ticket-in-three-phases', 'emails-filtered', 'agent-platform-2027', 'agent-platform-2027'])
+    // Left and right run on through all fourteen and stop at the ends.
     const along: Array<string | null | undefined> = [focused()]
-    for (let i = 0; i < 12; i++) {
+    for (let i = 0; i < 14; i++) {
       press('ArrowRight')
       along.push(focused())
     }
     expect(along).toEqual([...AI_FACTORIES, 'line-to-finish'])
-    for (let i = 0; i < 12; i++) press('ArrowLeft')
+    for (let i = 0; i < 14; i++) press('ArrowLeft')
     expect(focused()).toBe('agent-platform-2027')
     expect(inFront().textContent).toBe('AI factories')
     // One card is the Tab stop the whole time: the one in focus.

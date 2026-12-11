@@ -11,6 +11,7 @@ import { EXIT } from '../errors'
 import { homeOf, testServer } from '../host/testing'
 import type { Io } from '../io'
 import { run } from '../run'
+import { versionLine } from './version'
 
 /** The log of a server that is started in the background (`serve --background`, which `start` runs): how its file is made. */
 
@@ -96,7 +97,7 @@ describe('the log of a start in the background', () => {
     const before = [standing(logAt(AT)), standing(kept)]
 
     const ran = await startInBackground()
-    expect({ code: ran.code, err: ran.err }).toEqual({ code: EXIT.ok, err: '' })
+    expect({ code: ran.code, err: ran.err }).toEqual({ code: EXIT.ok, err: versionLine() })
     expect([standing(logAt(AT)), standing(kept)]).toEqual(before)
     expect(/^ {2}Log {8}(.+)$/m.exec(ran.out)?.[1]).toBe(logAt(AT + 1))
     expect(standing(logAt(AT + 1))).toBe(`a file that says ${child.says}`)

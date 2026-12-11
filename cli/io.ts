@@ -19,6 +19,8 @@ export interface Io {
   env: NodeJS.ProcessEnv
   cwd: string
   home: string
+  /** Both output streams are a terminal: a person reads them as they come. Unset, a program may read either. */
+  terminal?: boolean
 }
 
 /**
@@ -97,5 +99,6 @@ export function processIo(): Io {
     env: process.env,
     cwd: startedIn(),
     home: homedir(),
+    terminal: process.stdout.isTTY === true && process.stderr.isTTY === true,
   }
 }

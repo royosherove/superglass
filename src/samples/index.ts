@@ -2,8 +2,10 @@ import { applyShapeTheme } from '../model/themes'
 import type { ArchDocument } from '../model/types'
 import { PANEL_UNDER_DRAWING } from '../factory/words/shellNames'
 import { NAME } from '../name.mjs'
+import { abstractFactory } from './abstract/abstractFactory'
 import { artTest } from './artTest'
 import type { CategoryId } from './categories'
+import { oneStation } from './abstract/oneStation'
 import { agentcoreOnAws } from './aws/agentcoreOnAws'
 import { c4Deployment } from './bikeShare/c4Deployment'
 import { c4InLayers } from './bikeShare/c4InLayers'
@@ -203,6 +205,24 @@ const REGISTRY: Sample[] = [
       'Four layers of an AI software factory: people and channels, agents, models and context, and the delivery line down to production.',
     category: 'ai-factories',
     build: aiSoftwareFactory,
+  },
+  {
+    id: 'abstract-one-station',
+    name: 'One station, filled two ways',
+    description:
+      'One station of a software factory and its three needs as abstract slots, then filled with real products in two ways.',
+    category: 'ai-factories',
+    // Three sheets, the lowest empty in the first phase, say little in the flat view: it opens in 3D, on its saved view of the whole.
+    opens: { mode: '3d', view: 'Overview' },
+    build: oneStation,
+  },
+  {
+    id: 'abstract-factory',
+    name: 'A factory before its products',
+    description:
+      'An abstract software factory, before any tool is chosen: stations, gates and the slots they need, each explained, no product named.',
+    category: 'ai-factories',
+    build: abstractFactory,
   },
   {
     id: 'whiteboard-workflow',

@@ -7,6 +7,7 @@ import { EXIT } from '../errors'
 import { homeOf } from '../host/testing'
 import type { Io } from '../io'
 import { run } from '../run'
+import { versionLine } from './version'
 
 /** `superglass serve` in the foreground, run in this process: how it ends. */
 
@@ -79,7 +80,7 @@ describe('a server in the foreground', () => {
     expect(await workspaceSaid({ [todays]: path.join(root, 'of-today'), [earlier]: path.join(root, 'of-before') })).toBe(path.join(root, 'of-today'))
   })
 
-  it('says one line on standard error before it starts, where a variable is set under both names to different values: both names, the one that is not used and no value; and nothing where the earlier name alone is set, or where both names say the same', async () => {
+  it('says one line on standard error before its version, where a variable is set under both names to different values: both names, the one that is not used and no value; and its version alone where the earlier name alone is set, or where both names say the same', async () => {
     const [todays, earlier] = variableNames('DIR')
     const [first, other] = [path.join(root, 'said-first'), path.join(root, 'said-other')]
     /** What a server has said on standard error by the time it says that it is up, started with these variables and no --dir, and ended as Ctrl+C ends one. */
@@ -92,9 +93,9 @@ describe('a server in the foreground', () => {
       return said
     }
     // The earlier name is set in each start, so that none serves a folder of the machine.
-    expect(await saidBeforeUp({ [todays]: first, [earlier]: other })).toEqual([`Note: ${todays} and ${earlier} are set to different values. ${earlier} is not used: take it out, or set it to the same value.`])
-    expect(await saidBeforeUp({ [earlier]: other })).toEqual([])
-    expect(await saidBeforeUp({ [todays]: other, [earlier]: other })).toEqual([])
+    expect(await saidBeforeUp({ [todays]: first, [earlier]: other })).toEqual([`Note: ${todays} and ${earlier} are set to different values. ${earlier} is not used: take it out, or set it to the same value.`, versionLine()])
+    expect(await saidBeforeUp({ [earlier]: other })).toEqual([versionLine()])
+    expect(await saidBeforeUp({ [todays]: other, [earlier]: other })).toEqual([versionLine()])
   })
 
   it('hears a signal every time: one that comes while the server closes finds its listener, and does not end the process in the middle of the close', async () => {

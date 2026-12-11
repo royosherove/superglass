@@ -1,5 +1,4 @@
-import { runsLike } from '../../model/defaults'
-import { CONCEPT_DEFAULTS, FAMILY_DEFAULTS, outcomeTone } from '../../model/factory'
+import { CONCEPT_DEFAULTS, FAMILY_DEFAULTS, lentByItself, outcomeTone } from '../../model/factory'
 import type { Tone } from '../../model/factory'
 import type { Doer, NodeFactory, Seconds, StationId, WorkKindId } from '../../model/types'
 import type { FactoryGraph, Link, Station } from '../engine'
@@ -99,18 +98,21 @@ export function startsWorkWords(every: Seconds, short = false): string {
   return `${short ? 'starts' : 'starts work'} ${everyWords(every)}`
 }
 
-/** Where the pace of a shape that stands in gets its row "Every": the trigger that the list's first fix adds. Said once, for both sentences. */
-const triggerSetsPace = (name: string): string => `a trigger in front of ${name} to set how often.`
+/**
+ * Where the pace of a shape that stands in gets its row "Every": the trigger that the list's first fix adds, or
+ * what starts a shape of its pack (`starter`: "an automation"). Said once, for both sentences.
+ */
+const triggerSetsPace = (name: string, starter: string): string => `${starter} in front of ${name} to set how often.`
 
 /**
  * Why a shape that was never made a start starts work, where a person asks:
  * nothing in the drawing starts work, so a run lets the first shape that takes work stand in as the start
  * (`AUTO_SOURCE`). It says what ends that, a connector drawn into the shape from another, and where its pace is
  * set: a trigger in front of it has the row "Every" (the shape itself has no such row while it stands in).
- * `name`: the shape's, as a sentence names it.
+ * `name`: the shape's, as a sentence names it. `starter`: what starts such a shape, with its article.
  */
-export function standInWords(name: string, every: Seconds): string {
-  return `Nothing in this drawing starts work yet, so ${name} stands in: it ${startsWorkWords(every)}. Draw a connector into ${name} from the shape that should start, or add ${triggerSetsPace(name)}`
+export function standInWords(name: string, every: Seconds, starter = 'a trigger'): string {
+  return `Nothing in this drawing starts work yet, so ${name} stands in: it ${startsWorkWords(every)}. Draw a connector into ${name} from the shape that should start, or add ${triggerSetsPace(name, starter)}`
 }
 
 /**
@@ -118,17 +120,14 @@ export function standInWords(name: string, every: Seconds): string {
  * nothing of a run: it goes on working on what it starts): the pace under its name, said of it as the start.
  * Neither sentence promises a row that the shape does not have.
  */
-export function meantStartWords(name: string, every: Seconds): string {
-  return `${name} is where work starts: it ${startsWorkWords(every)} and works on what it starts. Add ${triggerSetsPace(name)}`
+export function meantStartWords(name: string, every: Seconds, starter = 'a trigger'): string {
+  return `${name} is where work starts: it ${startsWorkWords(every)} and works on what it starts. Add ${triggerSetsPace(name, starter)}`
 }
 
 /* ------------------------------------------------------- the line under a shape */
 
 /** The line under a shape, and the properties its numbers are: the stage tells a person's own number from a usual one by them. */
 type Line = { text: string; fields: ReadonlyArray<keyof NodeFactory> }
-
-/** The concepts whose units other shapes hold while they work: a connector that ends there is a use. */
-const LENDS: readonly string[] = ['computer', 'local-computer']
 
 /** A count that is a limit: a whole number above nothing. */
 const limited = (count: number): boolean => Number.isFinite(count) && count > 0
@@ -168,9 +167,17 @@ function lendersOf(graph: FactoryGraph): ReadonlySet<StationId> {
  * made from, and no other. Without it the connectors cannot be seen, and the shape is told by what it is: a
  * computer, or a machine with a price an hour and nothing to decide.
  */
+/**
+ * True for a shape that does the step of another: the worker that a blueprint's stage holds while the stage
+ * works. The stage is the step; a count of steps passes its worker by.
+ */
+export function doesAnothersStep(station: Station, graph: FactoryGraph): boolean {
+  return station.readyWhenUsed === true && lendersOf(graph).has(station.id)
+}
+
 function lends(station: Station, graph?: FactoryGraph): boolean {
   if (graph) return lendersOf(graph).has(station.id)
-  if (station.concept !== undefined && LENDS.includes(runsLike(station.concept))) return true
+  if (station.concept !== undefined && lentByItself(station.concept)) return true
   return (station.by === 'code' || station.by === 'system') && station.costPerHour > 0 && Object.keys(station.outcomes ?? {}).length === 0
 }
 

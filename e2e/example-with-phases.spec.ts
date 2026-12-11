@@ -144,3 +144,34 @@ for (const { ui, query, says } of STARTS.filter(({ start }) => start === 'Build'
     expect(errors).toEqual([])
   })
 }
+
+const STATION = 'One station, filled two ways'
+/** What the one station shows on "Design", by name: a gate, two stations and three slots, and no product. */
+const DESIGN = ['Build', 'Code sandbox', 'Coding agent', 'Model service', 'Spec gate', 'Verify']
+/** The row of products that each later phase brings, under its own name. */
+const ROWS = [
+  { phase: 'As services', brings: ['Claude Code', 'Claude Platform', 'E2B'] },
+  { phase: 'On a laptop', brings: ['Docker Sandboxes', 'Ollama', 'OpenCode'] },
+] as const
+
+for (const { ui, query, says } of STARTS.filter(({ start }) => start === 'Build')) {
+  test(`in the ${ui} UI the one station, opened by its card under “AI factories”, stands in 3D in the view “Phases” on “Design”, 1 of 3, and no product is named on the screen; each press on “Next phase” shows one row of three products`, async ({ page }) => {
+    const errors = await openApp(page, query)
+    await viewAtRest(page)
+    await openExample(page, STATION, 'AI factories')
+    expect(await place(page)).toMatchObject({ drawing: STATION, appMode: 'factory', factoryView: 'phases', inHand: 'Design', there: DESIGN })
+    expect(await page.evaluate(() => window.__app.useUI.getState().viewMode)).toBe('3d')
+    await expect(onScreen(page, says.replace(OPENED, `Opened ${STATION} on “Design”, phase 1 of 3`))).toBeVisible()
+    expect(await windowSays(page)).toMatchObject({ phase: 'Design', place: '1 of 3', brings: 'Design: 6 shapes and 5 connectors' })
+    for (const product of ROWS.flatMap((row) => row.brings)) await expect(page.getByText(product).filter({ visible: true })).toHaveCount(0)
+
+    const next = win(page).getByRole('button', { name: 'Next phase', exact: true })
+    for (const { phase, brings } of ROWS) {
+      await next.click()
+      await expect(win(page).locator('[role="radio"][aria-checked="true"]')).toHaveText(phase)
+      expect((await place(page)).there).toEqual([...DESIGN, ...brings, phase].sort())
+    }
+    expect(await windowSays(page)).toMatchObject({ phase: 'On a laptop', place: '3 of 3' })
+    expect(errors).toEqual([])
+  })
+}

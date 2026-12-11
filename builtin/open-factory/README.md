@@ -5,8 +5,8 @@ The parts of a software factory in the words of the Open Factory Spec: stages, g
 **When to use it.** When a software factory is written down as Open Factory Spec files, by your team or by others. For a skill, see Extensions; for a
 repository, Work and code.
 
-**How the shapes go together.** Automations start work. A blueprint runs from Start through stages to End. Draw a line from a stage to its worker and to a human
-gate it waits at, and from a worker to its runner. Scorers grade finished work; benchmarks replay tasks.
+**How the shapes go together.** A blueprint runs from Start through stages to End. Draw a line from a stage to its worker and its human gate, from a worker to
+its runner, from a webhook to its automation, and from an automation to Start or, with no blueprint, to a worker.
 
 - Pack `open-factory`: 12 shapes, all in the category Architecture (`superglass catalogue --group Architecture`).
 - In the app: the Library, under Open Factory Spec.
@@ -42,7 +42,7 @@ gate it waits at, and from a worker to its runner. Scorers grade finished work; 
   - Outline: cloud. Label: Worker. Also found in the app by: agent.
 - **Factory automation** (`open-factory-automation`): Sends work to the foreman, a worker or a stage when its trigger fires.
   - Outline: ellipse. Label: Automation. Starts work when a diagram runs. Also found in the app by: trigger event cron.
-- **Webhook source** (`open-factory-webhook`): An outside system that sends events to automations, checked against a secret.
+- **Webhook source** (`open-factory-webhook`): Sends events from outside, checked against a secret; joined to an automation, it starts no work itself.
   - Outline: pipe. Label: Webhook. Starts work when a diagram runs.
 - **Factory runner** (`open-factory-runner`): The sandbox a worker runs in: its operating system, image and size.
   - Outline: box. Label: Runner. Also found in the app by: sandbox.

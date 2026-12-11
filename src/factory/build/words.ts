@@ -17,7 +17,7 @@ import { clean, DIGITS, held, readNumber } from '../words/typed'
  * rows ("no limit", "never", "one by one"), so a slip of the hand must not become it. A number beyond the most
  * a file may hold is held to that (`FACTORY_LIMITS`), as the file would hold it after a reload.
  */
-export { doerWords, parseMoney, parseShare, parseSpan, roleSentence } from '../words'
+export { doerWords, doesAnothersStep, parseMoney, parseShare, parseSpan, roleSentence } from '../words'
 
 const MINUTE = 60
 const HOUR = 3600

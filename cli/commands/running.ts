@@ -14,6 +14,7 @@ import { ArchClient, defaultServerUrl } from '../client'
 import { GLOBAL_HELP } from '../command'
 import type { Command, Context, Outcome } from '../command'
 import { statusCommand } from './diagrams'
+import { sayVersion } from './version'
 import { CliError, EXIT, UsageError } from '../errors'
 import { sameFolder } from '../files'
 import { jsonSaid, plural } from '../format'
@@ -196,6 +197,7 @@ Examples
     if (twice !== undefined) ctx.io.err(twice)
     if (flag(args, 'background')) {
       const outcome = await serveInBackground(ctx, args)
+      sayVersion(ctx.io, ctx.json)
       const url = (outcome.json as { url: string }).url
       if (flag(args, 'open')) openInBrowser(url, ctx.io.env)
       return outcome
@@ -214,6 +216,8 @@ Examples
       agentConfig: text(args, 'agent-config') ? path.resolve(ctx.io.cwd, expandHome(text(args, 'agent-config') as string, ctx.io.home)) : undefined,
     })
     const health = await new ArchClient(running.url).health()
+    // Said once the server stands: a server that fails to start says what it said before, and the log of one in the background begins with its version.
+    sayVersion(ctx.io, ctx.json)
     if (ctx.json) {
       ctx.io.out(jsonSaid({ url: running.url, port: running.port, workspace: running.workspace.dir, app: health?.app ?? false }))
     } else {

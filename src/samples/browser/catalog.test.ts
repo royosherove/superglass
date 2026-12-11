@@ -97,6 +97,8 @@ describe('the tabs of the examples, as they are today', () => {
           'built-the-fast-lane',
           'factory-pack',
           'ai-software-factory',
+          'abstract-one-station',
+          'abstract-factory',
           'line-to-finish',
         ],
       ],

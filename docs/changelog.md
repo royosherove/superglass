@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+- A new example under "AI factories": "A factory before its products". It is a whole software factory with no
+  tool chosen yet, drawn with the pack "Abstract bindings": on one layer the stations that a piece of work
+  passes, from Intake to Learn, and four gates where a person or a rule decides; on the layer under it the ten
+  things the stations need, as slots that name no product. Rest the pointer on a shape to read what it is and
+  why the factory needs it; a slot's text ends with three questions to ask of a product.
+- A new example under "AI factories": "One station, filled two ways". It opens in 3D on a design that names
+  no product: a gate, two stations and the three things that the Build station needs, as slots, drawn with
+  the pack "Abstract bindings" on three layers. Press "Next phase" to fill the three slots with real products,
+  first as three single-purpose services, then with tools that run on a laptop. The products are examples,
+  not recommendations.
+- New command: `superglass version` prints the version, as `superglass --version` does. `superglass start` and
+  `superglass serve` now print one line on standard error when they start: `Superglass <version>`. In a
+  terminal the name is drawn in ASCII art above that line, and above `superglass --help` too. A pipe or a
+  script gets the line without the art; with `--json` nothing is added.
 - `superglass export` and `superglass screenshot` without `--out` no longer overwrite a file. If the name is
   taken, the command writes nothing, says so and exits with 4; use `--out <file>` to name the file yourself.
   Where a server names the file, a folder in that name is dropped, so the file stays in the current folder.
@@ -25,13 +39,17 @@
   above, and under it the dead letters where a failed event waits, the replay that puts it back on the stream
   and the person on call who is told.
 - A blueprint drawn with the pack "Open Factory Spec" runs as a factory: a stage is a step that an agent does,
-  the foreman and workers are agents, a human gate is a person's step, and automations and webhook sources
-  start work. A line from a stage to its worker says who does the stage: the worker is busy while the stage
-  works, and the stage's own time and price count. In AI factory's Build view, a new foreman, worker or stage
-  gets offers beside it, such as "+ Worker": a runner and an automation for a foreman or a worker, a worker
-  and a human gate for a stage. Basic shows no offers: select the shape and press Alt+R (Option+R on a Mac)
-  for the same list, or find "Add what goes with this shape…" with Ctrl+K (Cmd+K on a Mac). While the shape's
-  name is open for typing, press Enter first.
+  the foreman and workers are agents, a human gate is a person's step, and an automation starts work. A line
+  from a stage to its worker says who does the stage. The step takes the stage's time and costs the worker's
+  price and tokens. A run shows that cost at the stage, not at the worker; the stage's own price and tokens
+  are not charged. While the step lasts it keeps the worker busy and holds a place on the worker's runner, at
+  the runner's price an hour; it waits when the runner is full. A webhook source with a line to an automation
+  starts no work of its own.
+- In AI factory's Build view, a new foreman, worker or stage of the pack "Open Factory Spec" gets offers
+  beside it, such as "+ Worker": a runner and an automation for a foreman or a worker, a worker and a human
+  gate for a stage. Basic shows no offers: select the shape and press Alt+R (Option+R on a Mac) for the same
+  list, or find "Add what goes with this shape…" with Ctrl+K (Cmd+K on a Mac). While the shape's name is open
+  for typing, press Enter first.
 - The name of a file that you save or export no longer holds invisible characters: a zero-width space, a blank
   filler, a variation selector, a character that turns the direction of a line (that one became a space
   before). A drawing whose name shows nothing, such as blank fillers alone or a lone accent, is saved and

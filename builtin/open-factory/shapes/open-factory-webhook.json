@@ -1,7 +1,7 @@
 {
   "name": "Webhook source",
   "label": "Webhook",
-  "hint": "An outside system that sends events to automations, checked against a secret",
+  "hint": "Sends events from outside, checked against a secret; joined to an automation, it starts no work itself",
   "group": "Architecture",
   "kind": "pipe",
   "style": { "fill": "#ffe58a" },

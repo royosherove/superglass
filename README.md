@@ -29,6 +29,7 @@ The app opens in your browser at http://127.0.0.1:4317. `npx superglass stop` st
 - Type `npx superglass` in the folder where Superglass is installed. To type `superglass` in any folder,
   install it with `npm install -g @inceptionstack/superglass` instead.
 - `npx superglass doctor` shows what works and what is missing.
+- `npx superglass version` shows the version.
 
 ### Install from source
 

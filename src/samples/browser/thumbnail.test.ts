@@ -109,6 +109,8 @@ describe('the cards of the examples browser', () => {
       'dev-workflow',
       'factory-pack',
       'ai-software-factory',
+      'abstract-one-station',
+      'abstract-factory',
       'whiteboard-workflow',
       'layered-system',
       'event-pipeline',
@@ -134,9 +136,9 @@ describe('the cards of the examples browser', () => {
     for (const id of forTesting) expect(cards.some((c) => c.id === id), id).toBe(false)
   })
 
-  it('has twenty-four cards: twenty-three examples and the blank diagram', () => {
-    expect(cards).toHaveLength(24)
-    expect(cards.filter((c) => c.id !== BLANK)).toHaveLength(23)
+  it('has twenty-six cards: twenty-five examples and the blank diagram', () => {
+    expect(cards).toHaveLength(26)
+    expect(cards.filter((c) => c.id !== BLANK)).toHaveLength(25)
     expect(cards[0].id).toBe('agent-platform-2027')
     expect(cards[cards.length - 1].id).toBe(BLANK)
   })

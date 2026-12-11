@@ -397,6 +397,9 @@ const LENT: readonly string[] = ['computer', 'local-computer', 'open-factory-run
 /** Rule 2, in a blueprint of the Open Factory Spec: a connector from a stage to one of these says who does the stage. The stage holds its worker while it works, and no work is handed over. */
 const STAGE = 'open-factory-stage'
 const DOES_A_STAGE: readonly string[] = ['open-factory-foreman', 'open-factory-worker']
+/** In a blueprint of the Open Factory Spec: a webhook source with a connector to an automation starts nothing by itself. The automation starts the work, once. */
+const WEBHOOK = 'open-factory-webhook'
+const AUTOMATION = 'open-factory-automation'
 /** Rule 5: what an agent does by asking: it asks a person, posts a message, calls a tool. */
 const AGENT_ASKS: readonly string[] = ['ask-person', 'post-message', 'tool-call']
 /** Rule 5: a person or a channel, which an agent asks or posts to. */
@@ -419,6 +422,9 @@ interface Standing {
   /** A blueprint's stage, and a shape that does one: a connector from the first to the second is a use (rule 2). */
   stage: boolean
   doesAStage: boolean
+  /** A webhook source and an automation of that pack: the first only wakes the second (`startsNothing`). */
+  webhook: boolean
+  automation: boolean
   inbox: boolean
   agentAsks: boolean
   asked: boolean
@@ -475,6 +481,8 @@ function standing(concept: string, listed: string | undefined, runsAs: string | 
     lent: LENT.includes(like),
     stage: like === STAGE,
     doesAStage: DOES_A_STAGE.includes(like),
+    webhook: like === WEBHOOK,
+    automation: like === AUTOMATION,
     inbox: like === 'inbox',
     agentAsks: AGENT_ASKS.includes(like),
     asked: oneOf(ASKED),
@@ -619,6 +627,7 @@ const linkBags = new WeakMap<EdgeItem, Kept<EdgeItem, EdgeFactory>>()
 /** What the rules about sources make of a shape, for each thing it was before them: the same object every time. */
 const handedWork = new WeakMap<NodeFactory, NodeFactory>()
 const startsWork = new WeakMap<NodeFactory, NodeFactory>()
+const wakesOnly = new WeakMap<NodeFactory, NodeFactory>()
 
 
 /** `onward` of a shape none of whose connectors is a hand-off, and of one whose hand-offs lead to more than one shape. */
@@ -649,6 +658,8 @@ interface Reading {
    * needs. Another shape that asks has only the ones that were passed over left to look at.
    */
   noneBut: Map<ID, { but: ID; passed: readonly EdgeItem[] }>
+  /** For each webhook source that was asked: whether it starts nothing by itself (`startsNothing`). Asked once for a shape and not once for each of its connectors. */
+  wakes: Map<ID, boolean>
   /** A shape that stands in for the one with its id: what would it be with nothing stored? Null for the diagram as it is. */
   stand: NodeItem | null
   /** For a stand-in: the diagram it stands in, as it is. Null for the diagram itself. */
@@ -701,6 +712,7 @@ function readingOf(content: DiagramContent, anew = false): Reading {
       working: new Set(),
       onward: new Map(),
       noneBut: new Map(),
+      wakes: new Map(),
       stand: null,
       whole: null,
       loops: null,
@@ -729,6 +741,11 @@ export function readyWhenUsed(node: NodeItem): boolean {
   return standingOf(node).doesAStage
 }
 
+/** True for a concept whose units other shapes hold while they work, whatever is drawn: a connector that ends there is a use (rule 2). */
+export function lentByItself(concept: string): boolean {
+  return LENT.includes(runsLike(concept))
+}
+
 function isOf<Item extends { id: ID }>(items: Record<ID, Item>, item: Item): boolean {
   return Object.hasOwn(items, item.id) && items[item.id] === item
 }
@@ -736,6 +753,28 @@ function isOf<Item extends { id: ID }>(items: Record<ID, Item>, item: Item): boo
 function shapeAt(view: Reading, id: ID): NodeItem | undefined {
   if (view.stand && view.stand.id === id) return view.stand
   return Object.hasOwn(view.nodes, id) ? view.nodes[id] : undefined
+}
+
+/**
+ * True for a webhook source that has a connector to an automation, unless a person said what it is in a run: it
+ * starts nothing by itself and takes no part. Its event wakes the automation, which starts the work.
+ */
+function startsNothing(view: Reading, node: NodeItem): boolean {
+  if (!standingOf(node).webhook || storedNodeRole(node)) return false
+  let wakes = view.wakes.get(node.id)
+  if (wakes === undefined) {
+    wakes = (view.out.get(node.id) ?? NO_EDGES).some((edge) => {
+      const to = shapeAt(view, edge.target.nodeId)
+      return to !== undefined && standingOf(to).automation
+    })
+    view.wakes.set(node.id, wakes)
+  }
+  return wakes
+}
+
+/** Whether a shape takes part in a run, as a connector reads it: by what is stored on it and its concept, and by `startsNothing`. */
+function takesPart(view: Reading, node: NodeItem): boolean {
+  return baseAt(view, node).role !== 'none' && !startsNothing(view, node)
 }
 
 function baseAt(view: Reading, node: NodeItem): NodeFactory {
@@ -758,7 +797,8 @@ function baseAt(view: Reading, node: NodeItem): NodeFactory {
  * Rule 2: a computer is read before "data flow off": a use made in AI factory has its data flow turned off for
  * Basic's sake (`connectDefaults`) and stays a use. A connector to a computer where either end takes no part in a
  * run stays a relation, by rule 4. A connector from a blueprint's stage to its foreman or worker is a use too:
- * whatever else leads into a worker (an automation, another worker) hands work to it.
+ * whatever else leads into a worker (an automation, another worker) hands work to it. A webhook source that has
+ * a connector to an automation takes no part (`startsNothing`), so each of its connectors is a relation.
  *
  * Rule 5: "it ends at an inbox" is a call whatever the inbox hands on (it passes the call on to whoever serves
  * it). What an agent does by asking (it asks a person, posts a message, calls a tool) and "it starts at a shape
@@ -776,7 +816,7 @@ function byItsEnds(view: Reading, edge: EdgeItem): LinkRole | null {
   const to = shapeAt(view, edge.target.nodeId)
   if (!from || !to) return 'link'
   const starts = baseAt(view, from)
-  const takePart = starts.role !== 'none' && baseAt(view, to).role !== 'none'
+  const takePart = takesPart(view, from) && takesPart(view, to)
   const end = standingOf(to)
   if (takePart && (end.lent || (end.doesAStage && standingOf(from).stage))) return 'uses'
   if (edge.flow?.enabled === false || !takePart) return 'link'
@@ -1017,14 +1057,23 @@ function knownOf(view: Reading, at: ID, asker: ID | null): boolean | null {
 }
 
 /**
- * The two rules about sources that one diagram can answer, so that nobody has to say where work starts:
+ * The rules about sources that one diagram can answer, so that nobody has to say where work starts:
  * a shape with no concept that no hand-off arrives at and at least one leaves is a source; a shape that is a
- * source by default and that a hand-off arrives at does the work it is handed and sends none of its own.
+ * source by default and that a hand-off arrives at does the work it is handed and sends none of its own; a
+ * webhook source that has a connector to an automation takes no part (`startsNothing`).
  * A role that is stored is what the person said, and stays. What a rule makes of a shape is one object for
  * each thing the shape was before it, so the answer is the same object from one version of the diagram to the next.
  */
 function withSources(view: Reading, node: NodeItem, base: NodeFactory): NodeFactory {
   if (base.role === 'none' || storedNodeRole(node)) return base
+  if (startsNothing(view, node)) {
+    let quiet = wakesOnly.get(base)
+    if (!quiet) {
+      quiet = Object.freeze({ ...base, role: 'none' as const })
+      wakesOnly.set(base, quiet)
+    }
+    return quiet
+  }
   if (base.role === 'source') {
     if (!anyHandOff(view, view.into.get(node.id))) return base
     let works = handedWork.get(base)
@@ -1083,7 +1132,7 @@ function standingIn(reading: Reading, node: NodeItem): NodeFactory {
     ? printOfNode(own) === printOfNode(node) && sameToConnectors(baseAt(reading, own), base)
     : !reading.out.has(node.id) && !reading.into.has(node.id)
   if (asItIs) return withSources(reading, node, base)
-  const view: Reading = { ...reading, stand: node, whole: reading, roles: new Map(), working: new Set(), onward: new Map(), noneBut: new Map() }
+  const view: Reading = { ...reading, stand: node, whole: reading, roles: new Map(), working: new Set(), onward: new Map(), noneBut: new Map(), wakes: new Map() }
   // A doer or a concept that no connector of its own reads otherwise (a store an agent works, among stores).
   return withSources(readsTheSame(view, reading, node.id) ? reading : view, node, base)
 }

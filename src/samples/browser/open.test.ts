@@ -338,9 +338,9 @@ describe('showOpeningView', () => {
     expect(vi.getTimerCount()).toBe(0)
   })
 
-  it('is asked for by seven examples, and a view that one names was saved in the view mode it opens in', () => {
+  it('is asked for by eight examples, and a view that one names was saved in the view mode it opens in', () => {
     const saying = SAMPLES.filter((sample) => sample.opens)
-    expect(saying.map((sample) => sample.id)).toEqual([REFERENCE, 'when-an-event-fails', 'release-in-steps', 'threats-and-fixes', 'c4-three-levels', 'c4-deployment', 'c4-in-layers'])
+    expect(saying.map((sample) => sample.id)).toEqual([REFERENCE, 'abstract-one-station', 'when-an-event-fails', 'release-in-steps', 'threats-and-fixes', 'c4-three-levels', 'c4-deployment', 'c4-in-layers'])
     for (const sample of saying) {
       // The bike share drawings name no view: each opens in the flat view, and the stage frames it.
       if (sample.opens?.view === undefined) continue

@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest'
+import { applyOps } from '../../../../api/ops'
 import { readFactory } from '../../../../factory/engine'
 import { DAY, factoryDoc, HOUR } from '../../../../factory/engine/testkit'
 import type { ConnectorSpec, ShapeSpec } from '../../../../factory/engine/testkit'
 import type { FactoryGraph } from '../../../../factory/engine/types'
 import { formatRate, formatRates, formatShare, rateUnit as sharedRateUnit } from '../../../../factory/words'
+import { createDocument } from '../../../../model/defaults'
 import type { ScenarioChange } from '../../../../model/types'
 import { skipSet } from './whatIf'
 import { describeChange, describeChangeHere, fieldWords, isComputer, isSkipped, linkOf, numberWord, ordinal, rate, ratePair, rateUnit, stationsOf, timesWords, whatIfLines, whatIfName, workWords } from './words'
@@ -443,6 +445,31 @@ describe('a change read on its shape or connector, without its name (for a plate
   it.each(forms)('%j', (change, whole, here) => {
     expect(describeChange(change, plated)).toBe(whole)
     expect(describeChangeHere(change, plated)).toBe(here)
+  })
+})
+
+describe('a worker that a blueprint’s stage holds is said as the agent it is', () => {
+  const blueprint = readFactory(
+    applyOps(createDocument('A blueprint'), [
+      { op: 'addShape', id: 'build', concept: 'open-factory-stage', label: 'Build' },
+      { op: 'addShape', id: 'coder', concept: 'open-factory-worker', label: 'Coder' },
+      { op: 'addShape', id: 'runner', concept: 'open-factory-runner', label: 'Linux runner' },
+      { op: 'connect', from: 'build', to: 'coder' },
+      { op: 'connect', from: 'coder', to: 'runner' },
+    ]).doc,
+  )
+
+  it('says how many it does at once, and leaves out the time to get one, which no run uses', () => {
+    expect(describeChange({ target: { node: 'coder' }, set: { workers: 1, takes: 600 } }, blueprint)).toBe('Coder: 1 at once (drawn: 1)')
+    expect(whatIfName([{ target: { node: 'coder' }, set: { workers: 2 } }], blueprint)).toBe('Coder: 2 at once')
+  })
+
+  it('says a change of its time alone in the words of a shape that works', () => {
+    expect(describeChange({ target: { node: 'coder' }, set: { takes: 300 } }, blueprint)).toBe('Coder: takes 5 min (drawn: 10 min)')
+  })
+
+  it('keeps the runner that the worker holds a machine', () => {
+    expect(describeChange({ target: { node: 'runner' }, set: { workers: 5 } }, blueprint)).toMatch(/^Linux runner: 5 machines \(drawn: \d+\)$/)
   })
 })
 

@@ -1,5 +1,5 @@
 import type { FactoryGraph, Link, Station } from '../../../../factory/engine/types'
-import { everyWords, formatCount, formatMoney, formatRate, formatRates, formatShare, formatSpan, formatTokens, kindName, outcomeWords, rateUnit as sharedRateUnit, startsWorkWords } from '../../../../factory/words'
+import { doesAnothersStep, everyWords, formatCount, formatMoney, formatRate, formatRates, formatShare, formatSpan, formatTokens, kindName, outcomeWords, rateUnit as sharedRateUnit, startsWorkWords } from '../../../../factory/words'
 import { conceptById } from '../../../../model/defaults'
 import type { EdgeFactory, EdgeRef, NodeFactory, ScenarioChange, Seconds, StationId, WorkKind, WorkKindId } from '../../../../model/types'
 import { FACTORY_LIMITS } from '../../../../model/validate'
@@ -439,8 +439,12 @@ function said(change: ScenarioChange, graph: FactoryGraph, withDrawn: boolean): 
   // A source is said like any shape: "Mail stream: starts work every minute (drawn: every 10 min)", "Mail stream: starts work only when asked".
   // A number has one name in the whole product: a computer's are "machines" and "to get one", as on the card; the
   // kind of work a shape is given is what a source sends and what any other shape turns work into (8.4).
-  return listed(name, set, drawn, kinds, withDrawn, {
-    computer: stations.every((station) => isComputer(graph, station)),
+  // A worker that a blueprint's stage holds is the agent it is, not a machine, and is ready the moment the stage
+  // takes it: its time, which no run uses, is said only where a change sets nothing else.
+  const held = stations.every((station) => doesAnothersStep(station, graph))
+  const told = held && fields.length > 1 ? Object.fromEntries(fields.filter((field) => field !== 'takes').map((field) => [field, set[field]])) : set
+  return listed(name, told, drawn, kinds, withDrawn, {
+    computer: !held && stations.every((station) => isComputer(graph, station)),
     source: stations.every((station) => station.role === 'source'),
   })
 }

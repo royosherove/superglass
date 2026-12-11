@@ -3,7 +3,7 @@ import type { Page } from '@playwright/test'
 import { CATEGORIES } from '../src/samples/categories.ts'
 import { TEXT_STEPS } from '../src/ui/settings/textSizeChoice.ts'
 import { exampleCard } from './exampleCard.ts'
-import { openApp, viewAtRest } from './helpers.ts'
+import { openApp, shapeOnPage, viewAtRest } from './helpers.ts'
 
 /**
  * The browser of examples in tabs, as a person on the keyboard meets it, its search by typing, and its strip of
@@ -64,7 +64,7 @@ test('the examples open on “Start here” with the keyboard on the reference; 
   await page.keyboard.press('ArrowRight')
   await expect(tabInFront(page)).toHaveText('AI factories')
 
-  // Tab goes to the first card of the tab in front. Its twelve cards do not fit a window 720 high: none is squeezed,
+  // Tab goes to the first card of the tab in front. Its cards do not fit a window 720 high: none is squeezed,
   // their box scrolls, and the last card comes into sight under a strip that has not moved.
   await page.keyboard.press('Tab')
   expect(await underKeys(page)).toBe('Agent platform 2027')
@@ -144,7 +144,7 @@ test('at the largest text size in a window 800 wide, with a tab for every kind o
   expect(seen.strip.right - patterns.right).toBeLessThanOrEqual(8)
 })
 
-test('the strip stands where it stood whichever of the examples’ tabs comes in front, in a dialog that is lower for one card than for twelve; with Patterns in front it is higher by the field’s row and lower by the line of Patterns’ sentence, and no more', async ({ page }) => {
+test('the strip stands where it stood whichever of the examples’ tabs comes in front, in a dialog that is lower for one card than for a tab full of cards; with Patterns in front it is higher by the field’s row and lower by the line of Patterns’ sentence, and no more', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 })
   await openApp(page, 'sample=tiny')
   await page.keyboard.press('ControlOrMeta+Alt+o')
@@ -333,4 +333,27 @@ test('on the tab “Data” the card “When an event fails” comes after “Ev
     }
   })
   expect(seen).toEqual({ shown: ['Failed events', 'The path of an event'], onOverview: true })
+})
+
+test('the card “A factory before its products” under “AI factories” opens a factory drawn with the shapes of the pack “Abstract bindings” alone, so no product stands on the stage; where the pointer rests on the slot “Model gateway” its card asks three questions for a product', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  const errors = await openApp(page, 'sample=tiny')
+  await page.keyboard.press('ControlOrMeta+Alt+o')
+  await tabs(page).filter({ hasText: 'AI factories' }).click()
+  await page.locator(`${DIALOG} .ex-card`).filter({ hasText: 'A factory before its products' }).click()
+  await expect(page.locator(DIALOG)).toHaveCount(0)
+  await expect.poll(() => drawingName(page)).toBe('A factory before its products')
+
+  const shapes = await page.evaluate(() => (Object.values(window.__app.useDoc.getState().doc.nodes) as Array<{ label: string; concept?: string }>).map((shape) => ({ label: shape.label, concept: shape.concept })))
+  expect(shapes).toHaveLength(23)
+  expect(shapes.filter((shape) => !shape.concept?.startsWith('abstract-'))).toEqual([])
+
+  await viewAtRest(page)
+  const slot = await shapeOnPage(page, 'n_gateway')
+  await page.mouse.move(slot.x - 60, slot.y - 4)
+  await page.mouse.move(slot.x, slot.y, { steps: 8 })
+  const card = page.locator('.whatis')
+  await expect(card).toContainText('Questions for a product')
+  for (const question of ['Can it cap what a task or a team spends?', 'Does it turn to another model when one fails?', "Who holds the model makers' keys: you, or the gateway?"]) await expect(card).toContainText(question)
+  expect(errors).toEqual([])
 })

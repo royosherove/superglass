@@ -4,7 +4,7 @@
   "name": "Open Factory Spec",
   "about": "The parts of a software factory in the words of the Open Factory Spec: stages, gates, workers, automations and runners.",
   "use": "When a software factory is written down as Open Factory Spec files, by your team or by others. For a skill, see Extensions; for a repository, Work and code.",
-  "together": "Automations start work. A blueprint runs from Start through stages to End. Draw a line from a stage to its worker and to a human gate it waits at, and from a worker to its runner. Scorers grade finished work; benchmarks replay tasks.",
+  "together": "A blueprint runs from Start through stages to End. Draw a line from a stage to its worker and its human gate, from a worker to its runner, from a webhook to its automation, and from an automation to Start or, with no blueprint, to a worker.",
   "release": "1.0.0",
   "brings": { "shapes": { "contract": 1 } }
 }

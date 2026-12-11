@@ -160,6 +160,7 @@ const NOT_WALKED: Record<string, string> = {
   serve: 'starts a server',
   status: 'asks for a server',
   stop: 'stops a server',
+  version: 'says its own version',
   mcp: 'starts a server for an agent',
   skill: 'writes the skill of an agent',
   agent: 'asks an agent',

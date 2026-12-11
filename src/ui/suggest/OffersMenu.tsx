@@ -34,7 +34,7 @@ function menuRow(offer: Offer, host: NodeItem, theme: string): MenuItem {
     id: row.id,
     label: row.says,
     icon: <Picture concept={offer.row.concept} theme={theme} />,
-    note: offer.has ? undefined : rowAdds(offer.row.concept, row.way),
+    note: offer.has ? undefined : (row.adds ?? rowAdds(offer.row.concept, row.way)),
     disabled: offer.has !== null,
     description: offer.has ? whyHas(offer.has) : undefined,
     onSelect: () => takeRow(host.id, offer.row),

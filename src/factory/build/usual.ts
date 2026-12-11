@@ -1,14 +1,15 @@
-import { runsLike } from '../../model/defaults'
 import {
   AUTO_SOURCE,
   CONCEPT_DEFAULTS,
   DEFAULT_EDGE_FACTORY,
   DEFAULT_NODE_FACTORY,
   FAMILY_DEFAULTS,
+  lentByItself,
   nodeFactoryDefaults,
   resolveEdgeFactory,
   resolveNodeFactory,
 } from '../../model/factory'
+import { startedBy } from '../../model/goesWith'
 import type { DiagramContent, Doer, EdgeFactory, EdgeItem, LinkRole, NodeFactory, NodeItem, StationId, StationRole, WorkKindId } from '../../model/types'
 import { FACTORY_LIMITS, isOutcomeName } from '../../model/validate'
 import { intendedFact, isStore } from '../advice/read'
@@ -383,9 +384,6 @@ export type RunKind = 'none' | 'budget' | 'inner' | 'start' | 'wait' | 'agent' |
  */
 const WEIGHT_MAX: number = FACTORY_LIMITS.weight
 
-/** What a connector that ends at a computer is: it is used, a unit at a time, whether or not one is drawn yet. */
-const LENT: readonly string[] = ['computer', 'local-computer']
-
 /** For each graph, the shapes a call ends at and the ones a `uses` connector ends at. */
 const arrivals = new WeakMap<FactoryGraph, { called: Set<StationId>; used: Set<StationId> }>()
 
@@ -446,7 +444,8 @@ export function runKind(station: Station, graph: FactoryGraph): RunKind {
   if (family === 'Models') return 'model'
   const ends = arrivalsOf(graph)
   if (station.by === 'system' && ends.called.has(station.id)) return 'called'
-  if (ends.used.has(station.id) || (station.concept !== undefined && LENT.includes(runsLike(station.concept)))) return 'used'
+  // What is used, a unit at a time, whether or not a connector to it is drawn yet.
+  if (ends.used.has(station.id) || (station.concept !== undefined && lentByItself(station.concept))) return 'used'
   if (family === 'Workflows' || family === 'Flow') return 'step'
   return 'other'
 }
@@ -973,7 +972,7 @@ export function budgetsOver(station: Station, graph: FactoryGraph): Station[] {
 export function runSentence(station: Station, graph: FactoryGraph, inside?: string): string | null {
   const kind = runKind(station, graph)
   if (kind === 'none') return 'Takes no part in a run.'
-  if (kind !== 'inner') return standsIn(station, graph) ? (station.facts[intendedFact('noSource')] === 'yes' ? meantStartWords : standInWords)(station.label || 'this shape', station.every) : null
+  if (kind !== 'inner') return standsIn(station, graph) ? (station.facts[intendedFact('noSource')] === 'yes' ? meantStartWords : standInWords)(station.label || 'this shape', station.every, startedBy(station.concept)) : null
   const name = inside?.replace(/\s+/g, ' ').trim()
   return `Work goes inside: ${name ? `'${name}'` : 'the diagram inside'} runs in its place. Its own time, outcomes and cost are not used.`
 }

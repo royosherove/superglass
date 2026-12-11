@@ -23,6 +23,7 @@ import { outputCommands } from './commands/output'
 import { patternCommand } from './commands/patterns'
 import { runningCommands } from './commands/running'
 import { scaffoldCommand } from './commands/scaffold'
+import { greet, versionCommand, versionSaid } from './commands/version'
 import { viewCommand } from './commands/view'
 import { EXIT, toCliError, UsageError } from './errors'
 import type { ExitCode } from './errors'
@@ -30,7 +31,6 @@ import { jsonSaid } from './format'
 import { commandName } from './host/installed'
 import { inLettersAlone } from './io'
 import type { Io } from './io'
-import { packageVersion } from './paths'
 import { isPath } from './pathSaid'
 
 /**
@@ -48,7 +48,7 @@ import { isPath } from './pathSaid'
  */
 export const LONGEST_ARGUMENT = 65_536
 
-export const COMMANDS: readonly Command[] = [...diagramCommands, ...fileCommands, ...drawingCommands, viewCommand, liveCommand, ...factoryCommands, ...outputCommands, catalogueCommand, ...extendCommands, ...hostCommands, ...runningCommands, connectAgentCommand, agentCommand, patternCommand, scaffoldCommand, drawFromCommand, describeCommand]
+export const COMMANDS: readonly Command[] = [...diagramCommands, ...fileCommands, ...drawingCommands, viewCommand, liveCommand, ...factoryCommands, ...outputCommands, catalogueCommand, ...extendCommands, ...hostCommands, ...runningCommands, versionCommand, connectAgentCommand, agentCommand, patternCommand, scaffoldCommand, drawFromCommand, describeCommand]
 
 const GROUPS: ReadonlyArray<{ group: CommandGroup; title: string }> = [
   { group: 'Diagrams', title: 'Diagrams' },
@@ -178,16 +178,17 @@ export async function run(argv: readonly string[], streams: Io): Promise<ExitCod
     const long = argv.find((argument) => argument.length > LONGEST_ARGUMENT)
     if (long !== undefined) throw new UsageError(`An argument of ${long.length} characters is too long: one argument holds ${LONGEST_ARGUMENT} at the most (an emoji counts as two). It begins ${show(long)}. A command that takes a file or "-" reads a longer text from there.`)
     const [first, ...rest] = argv
-    if (first === undefined || first === '--help' || first === '-h') {
+    if (first === undefined || first === '--help' || first === '-h' || (first === 'help' && (rest[0] === undefined || rest[0].startsWith('-')))) {
+      greet(io, wantsJson)
       io.out(topHelp())
       return EXIT.ok
     }
     if (first === '--version' || first === '-v' || first === '-V') {
-      io.out(wantsJson ? jsonSaid({ name: NAME.command, version: packageVersion() }) : packageVersion())
+      io.out(versionSaid(wantsJson))
       return EXIT.ok
     }
     if (first === 'help') {
-      io.out(rest[0] === undefined || rest[0].startsWith('-') ? topHelp() : commandHelp(findCommand(rest[0])))
+      io.out(commandHelp(findCommand(rest[0])))
       return EXIT.ok
     }
     if (first.startsWith('-')) throw new UsageError(`The command comes first: ${commandName()} <command> [arguments] [options]. Got ${show(first)}.`)

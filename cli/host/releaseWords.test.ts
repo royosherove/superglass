@@ -9,6 +9,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest
 import { variableNames } from '../../src/api/variables.mjs'
 import { NAME, TECH } from '../../src/name.mjs'
 import type { RunningServer } from '../../server'
+import { versionLine } from '../commands/version'
 import { EXIT } from '../errors'
 import type { Io } from '../io'
 import { RELEASE_FACTS } from '../release/plan'
@@ -96,7 +97,7 @@ describe.each([
     started.url = server.url
     // Port 0: the command looks for no server that is already there, and starts one.
     const ran = await arch3d(['serve', '--background', '--port', '0', '--dir', path.join(root, `background-${release}`)])
-    expect(ran.err).toBe('')
+    expect(ran.err).toBe(versionLine())
     expect(ran.out.split('\n').at(-1)?.trim()).toBe(`${line} --server ${server.url}`)
   })
 })
@@ -113,7 +114,7 @@ describe('a start in the background', () => {
     started.url = server.url
     // Port 0: the command looks for no server that is already there, and starts one.
     const ran = await arch3d(['serve', '--background', '--port', '0', '--dir', path.join(root, 'background-two-names')], twoFolders())
-    expect(ran.err).toBe(LINE)
+    expect(ran.err).toBe(`${LINE}\n${versionLine()}`)
     expect(ran.out.split('\n').at(-1)?.trim()).toBe(`Stop it with: ${NAME.npx} stop --server ${server.url}`)
   })
 
@@ -133,7 +134,7 @@ describe('a start in the background', () => {
     server = await serve('start-two-names')
     started.url = server.url
     const ran = await arch3d(['start', '--port', '0', '--no-open', '--dir', path.join(root, 'start-two-names')], twoFolders())
-    expect(ran.err).toBe(LINE)
+    expect(ran.err).toBe(`${versionLine()}\n${LINE}`)
     expect(ran.out.split('\n')[0]).toBe(`${NAME.display} is running at ${server.url} in the background (process 4242)`)
   })
 

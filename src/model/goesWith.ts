@@ -41,6 +41,8 @@ interface RowBase {
   reads: Exclude<LinkRole, 'link'> | null
   /** True for a row that stands beside the shape; the others are in the menu alone. */
   first: boolean
+  /** What the new shape is to the one in hand, said beside the row's word in the menu where naming the new shape would repeat that word. */
+  adds?: string
 }
 
 /** A row that makes one item. */
@@ -96,6 +98,11 @@ const FACTORY_WORKER: Host = { ...NOTHING_MORE, called: 'A Foreman or a Factory 
 /** The stage of a blueprint of that pack. */
 const BLUEPRINT_STAGE: Host = { ...NOTHING_MORE, called: 'A Blueprint stage', concepts: ['open-factory-stage'] }
 
+/** What starts a shape, as a sentence names it with its article: an automation for a blueprint's start, a worker or a stage of that pack, a trigger for every other shape. */
+export function startedBy(concept: string | undefined): string {
+  return concept !== undefined && (concept === 'open-factory-start' || FACTORY_WORKERS.includes(concept) || BLUEPRINT_STAGE.concepts.includes(concept)) ? 'an automation' : 'a trigger'
+}
+
 /**
  * "AI agent", every harness, AWS's agents through what each runs as, and a workflow's agent step. "Custom agent"
  * apart: it is drawn with the Extensions, and the model's rules read a connector INTO an extension as a call, so
@@ -131,11 +138,11 @@ export const GOES_WITH: readonly Row[] = [
   // 8 of 27 agents ask a person or a channel.
   forAgent('person', 'Person to ask', 'inbox', 'out', 'call', false),
   // The pack Open Factory Spec: the runner a worker runs on and the automation that starts it; who does a stage and who approves it.
-  item(FACTORY_WORKER, 'runner', 'Runner', 'open-factory-runner', 'out', 'uses', true),
-  item(FACTORY_WORKER, 'automation', 'Automation', 'open-factory-automation', 'in', 'flow', true),
-  item(FACTORY_WORKER, 'worker-skill', 'Skill', 'skill', 'out', 'call', false),
-  item(BLUEPRINT_STAGE, 'stage-worker', 'Worker', 'open-factory-worker', 'out', 'uses', true, { concepts: ['open-factory-foreman'] }),
-  item(BLUEPRINT_STAGE, 'gate', 'Human gate', 'open-factory-gate', 'out', 'call', true),
+  { ...item(FACTORY_WORKER, 'runner', 'Runner', 'open-factory-runner', 'out', 'uses', true), adds: 'its sandbox' },
+  { ...item(FACTORY_WORKER, 'automation', 'Automation', 'open-factory-automation', 'in', 'flow', true), adds: 'sends it work' },
+  { ...item(FACTORY_WORKER, 'worker-skill', 'Skill', 'skill', 'out', 'call', false), adds: 'what it can do' },
+  { ...item(BLUEPRINT_STAGE, 'stage-worker', 'Worker', 'open-factory-worker', 'out', 'uses', true, { concepts: ['open-factory-foreman'] }), adds: 'does this stage' },
+  { ...item(BLUEPRINT_STAGE, 'gate', 'Human gate', 'open-factory-gate', 'out', 'call', true), adds: 'a person must answer' },
 ]
 
 /** The concept a shape runs like; undefined for a shape that was made from none. */

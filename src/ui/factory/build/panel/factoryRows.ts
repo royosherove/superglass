@@ -1,4 +1,4 @@
-import { doerWords } from '../../../../factory/build'
+import { doerWords, doesAnothersStep } from '../../../../factory/build'
 import type { FactoryGraph } from '../../../../factory/engine/types'
 import { hasGlyph } from '../../../../glyphs'
 import { DOERS } from '../../../../model/choices'
@@ -240,17 +240,27 @@ export function hasRoomForKind(doc: ArchDocument): boolean {
  */
 export const TAKES_PART_TIP = legendTitle('by')
 
-/** "42 shapes take part: 12 by agents, 4 by code, 3 by people, 23 systems." For the diagram on the stage. */
+/** "3 workers that do a stage": the workers that a blueprint's stages hold, as the count of what takes part names them. */
+const heldWords = (count: number): string => (count === 1 ? '1 worker that does a stage' : `${count} workers that do a stage`)
+
+/**
+ * "42 shapes take part: 12 by agents, 4 by code, 3 by people, 23 systems." For the diagram on the stage. A worker
+ * that a blueprint's stage holds takes part and is no step of its own: the stage is the step by an agent, and the
+ * worker is counted last, as what it is ("..., 3 workers that do a stage.").
+ */
 export function takesPartWords(graph: FactoryGraph, scope: string): string | null {
   const counts: Record<Doer, number> = { agent: 0, code: 0, person: 0, system: 0 }
   let all = 0
+  let held = 0
   for (const station of graph.stations.values()) {
     if ((station.parent ?? '') !== scope || station.role === 'none') continue
     all += 1
-    if (station.by in counts) counts[station.by] += 1
+    if (doesAnothersStep(station, graph)) held += 1
+    else if (station.by in counts) counts[station.by] += 1
   }
   if (all === 0) return null
   const parts = DOERS.filter((by) => counts[by] > 0).map((by) => doerWords(by, counts[by]))
+  if (held > 0) parts.push(heldWords(held))
   return `${all === 1 ? '1 shape takes part' : `${all} shapes take part`}: ${parts.join(', ')}.`
 }
 

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { TRIGGER_CHOICES } from '../factory/advice/fixes'
 import { AWS_CONCEPTS, CONCEPTS, conceptById, createDocument, createEdge, createNode } from './defaults'
 import { resolveEdgeFactory, resolveNodeFactory } from './factory'
-import { COMMON_TRIGGERS, GOES_WITH, goesWithKind, offersFor, opensList, runsAs } from './goesWith'
+import { COMMON_TRIGGERS, GOES_WITH, goesWithKind, offersFor, opensList, runsAs, startedBy } from './goesWith'
 import type { ItemOffer, ListOffer, Offer, Row } from './goesWith'
 import type { ArchDocument, NodeItem } from './types'
 
@@ -148,6 +148,26 @@ describe('what goes with a shape of the pack Open Factory Spec', () => {
     expect(ten).toHaveLength(10)
     expect(offered.filter((rows) => rows.length > 0 && rows.join() !== ten.join())).toEqual([])
     expect(offered.filter((rows) => rows.length > 0).length).toBeGreaterThan(20)
+  })
+})
+
+describe('the words of the rows of the pack Open Factory Spec', () => {
+  const rows = GOES_WITH.filter((row) => row.host.concepts.some((concept) => concept.startsWith('open-factory-')))
+
+  it('say beside each row what the new shape is to the one in hand, and never the row\'s own word again', () => {
+    expect(rows.map((row) => [row.says, row.adds])).toEqual([
+      ['Runner', 'its sandbox'],
+      ['Automation', 'sends it work'],
+      ['Skill', 'what it can do'],
+      ['Worker', 'does this stage'],
+      ['Human gate', 'a person must answer'],
+    ])
+    for (const row of rows) for (const word of row.says.toLowerCase().split(' ')) expect(row.adds?.toLowerCase().split(/[^a-z]+/)).not.toContain(word)
+  })
+
+  it('name an automation as what starts a blueprint\'s Start, a foreman, a worker or a stage, and a trigger as what starts every other shape', () => {
+    expect(['open-factory-start', 'open-factory-foreman', 'open-factory-worker', 'open-factory-stage'].map(startedBy)).toEqual(['an automation', 'an automation', 'an automation', 'an automation'])
+    expect(['open-factory-gate', 'open-factory-runner', 'agent', undefined].map(startedBy)).toEqual(['a trigger', 'a trigger', 'a trigger', 'a trigger'])
   })
 })
 

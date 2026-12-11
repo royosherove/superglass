@@ -17,6 +17,7 @@ import { homeWorkspace, otherHomes, ownFolder, startWorkspace } from '../host/pl
 import { reportText } from '../host/report'
 import { doctorWords, portAgain, startAgain, startWords, stopLine, withDiagrams } from '../host/words'
 import { runningCommands } from './running'
+import { sayVersion } from './version'
 
 /** The two commands of running the app on one's own machine: `start` (the sure road) and `doctor` (does it work). */
 
@@ -143,6 +144,7 @@ Examples
   positionals: [0, 0],
   run: async (ctx, args) => {
     const { io } = ctx
+    sayVersion(io, ctx.json)
     const workspace = startWorkspace({ dir: ctx.globals.dir, env: io.env, cwd: io.cwd, home: io.home })
     const own = ownFolder(io.cwd)
     const ownDiagrams = diagramsIn(own)

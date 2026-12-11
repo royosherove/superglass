@@ -550,6 +550,12 @@ on and the server takes it while that view is added and on, and says why not oth
 | `superglass mcp [--dir <folder>] [--server <url>] [--port <n>]` | the [MCP server](mcp.md) on stdio. `superglass mcp --config` prints the configuration to paste into an MCP client. |
 | `superglass skill install [--target claude\|kiro\|codex\|agents\|<folder>] [--force] [--server <url>]` | install [the agent skill](#the-agent-skill) |
 | `superglass skill path` | where the skill is in this installation |
+| `superglass version` | print the version of Superglass, as `superglass --version` does; with `--json`, `{ name, version }` |
+
+`start` and `serve` print the version on standard error when they start; standard output is unchanged. In a
+terminal the version comes under the name drawn in ASCII art, and `superglass --help` shows the drawing too.
+When either output stream is piped or redirected, there is one plain line, `Superglass <version>`, and the
+help has no drawing. With `--json` nothing is added.
 
 `superglass agent bench` measures how quick the chat's agent is, as figures. It asks the agent a few everyday
 things, each on a fresh copy of an example or on an empty diagram, at your cost: every ask is a whole message

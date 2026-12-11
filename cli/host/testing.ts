@@ -15,8 +15,8 @@ interface Ran {
   json: () => any
 }
 
-/** Runs one command line with a home of its own under `root`. Nothing listens on port 1, so no test finds a server it was not pointed at. */
-export async function arch3d(root: string, args: string[], options: { cwd?: string; env?: NodeJS.ProcessEnv } = {}): Promise<Ran> {
+/** Runs one command line with a home of its own under `root`, in a pipe unless `terminal` says that a person reads both streams. Nothing listens on port 1, so no test finds a server it was not pointed at. */
+export async function arch3d(root: string, args: string[], options: { cwd?: string; env?: NodeJS.ProcessEnv; terminal?: boolean } = {}): Promise<Ran> {
   const out: string[] = []
   const err: string[] = []
   const io: Io = {
@@ -27,6 +27,7 @@ export async function arch3d(root: string, args: string[], options: { cwd?: stri
     env: { SUPERGLASS_NO_BROWSER: '1', SUPERGLASS_PORT: '1', ...options.env },
     cwd: options.cwd ?? root,
     home: homeOf(root),
+    terminal: options.terminal === true,
   }
   const code = await run(args, io)
   return { code, out: out.join('\n'), err: err.join('\n'), json: () => JSON.parse(out.join('\n')) }

@@ -13,9 +13,9 @@ import { adviseFactory } from '../factory/advice/advice'
 import { readFactory } from '../factory/engine/graph'
 import { shippedPacks } from '../packs/shipped'
 import { libraryEntries, searchLibrary } from '../ui/rail/library'
-import { conceptById, conceptLook, CONCEPTS, createDocument, createNode, SHIPPED_PACKS } from './defaults'
+import { conceptById, conceptLook, CONCEPTS, createDocument, createEdge, createNode, SHIPPED_PACKS } from './defaults'
 import type { ConceptSpec } from './defaults'
-import { resolveNodeFactory } from './factory'
+import { resolveEdgeFactory, resolveNodeFactory } from './factory'
 import { parseDocument, serializeDocument } from './validate'
 
 /**
@@ -56,7 +56,7 @@ describe('the shapes of the pack "Open Factory Spec"', () => {
     const pack = SHIPPED_PACKS.find((taken) => taken.id === 'open-factory')
     expect(pack?.about).toBe('The parts of a software factory in the words of the Open Factory Spec: stages, gates, workers, automations and runners.')
     expect(pack?.use).toBe('When a software factory is written down as Open Factory Spec files, by your team or by others. For a skill, see Extensions; for a repository, Work and code.')
-    expect(pack?.together).toBe('Automations start work. A blueprint runs from Start through stages to End. Draw a line from a stage to its worker and to a human gate it waits at, and from a worker to its runner. Scorers grade finished work; benchmarks replay tasks.')
+    expect(pack?.together).toBe('A blueprint runs from Start through stages to End. Draw a line from a stage to its worker and its human gate, from a worker to its runner, from a webhook to its automation, and from an automation to Start or, with no blueprint, to a worker.')
   })
 
   it('stand in Architecture between the shapes of the C4 model and the zones of the pack "Cloud", each under its name and its label, with its outline and its colour', () => {
@@ -254,7 +254,7 @@ describe('a small blueprint as a factory', () => {
   const factory = readFactory(drawn)
   const roleOf = (from: string, to: string) => [...factory.links.values()].find((link) => link.from === from && link.to === to)?.role
 
-  it('has eleven shapes that take part: six by agents, one by a person, two in code and two systems; the scorer stands beside', () => {
+  it('has eleven shapes that take part, the three stages and the three workers that do them among them; the scorer stands beside', () => {
     const doers: Record<string, number> = {}
     for (const station of factory.stations.values()) if (station.role !== 'none') doers[station.by] = (doers[station.by] ?? 0) + 1
     expect(doers).toEqual({ agent: 6, person: 1, code: 2, system: 2 })
@@ -282,12 +282,84 @@ describe('a small blueprint as a factory', () => {
     expect(said).toContain('Work starts at Automation and ends at End.')
   })
 
-  it('has a worker ready the moment its stage takes it: no work waits for a machine, and a step is paid for once, at its stage', () => {
+  it('has a worker ready the moment its stage takes it, and the stage then takes a place of the runner that the worker runs on', () => {
     const run = runScenario(drawn, {}, '2026-01-01T00:00:00.000Z')
     expect(['foreman', 'coder', 'reviewer', 'runner'].map((id) => factory.stations.get(id)?.readyWhenUsed)).toEqual([true, true, true, undefined])
-    expect(run.totals.time.forMachines).toBe(0)
-    expect(['foreman', 'coder', 'reviewer'].map((id) => run.stations[id].cost)).toEqual([0, 0, 0])
-    expect(['spec', 'build', 'review'].every((id) => run.stations[id].cost > 0)).toBe(true)
+    // The foreman has no line to the runner: the runner is taken once for each visit of Build and of Review.
+    expect(run.stations.runner.arrived).toBe(run.stations.coder.arrived + run.stations.reviewer.arrived)
+    expect(run.stations.runner.worked).toBeGreaterThan(0)
+    expect(run.stations.runner.cost).toBeGreaterThan(0)
+    expect(run.totals.time.forMachines).toBeGreaterThan(0)
+  })
+
+  it('charges a step once, at the price and the tokens of the worker that does it, and says them at the stage: the stage\'s own are not charged', () => {
+    const run = runScenario(drawn, {}, '2026-01-01T00:00:00.000Z')
+    const visits = (stage: string): number => run.stations[stage].finished
+    expect(run.stations.spec.cost).toBeCloseTo(0.12 * visits('spec'), 6)
+    expect(run.stations.build.cost).toBeCloseTo(0.9 * visits('build'), 6)
+    expect(run.stations.review.cost).toBeCloseTo(0.9 * visits('review'), 6)
+    expect([run.stations.spec.tokens, run.stations.build.tokens, run.stations.review.tokens]).toEqual([8_000 * visits('spec'), 60_000 * visits('build'), 60_000 * visits('review')])
+    expect(['foreman', 'coder', 'reviewer'].map((id) => [run.stations[id].cost, run.stations[id].tokens])).toEqual([[0, 0], [0, 0], [0, 0]])
+  })
+
+  it('charges a price and tokens that a person sets on a worker for each visit of its stage', () => {
+    const priced = applyOps(drawn, [{ op: 'updateShape', shape: 'coder', factory: { cost: 2, tokens: 100_000 } }]).doc
+    const run = runScenario(priced, {}, '2026-01-01T00:00:00.000Z')
+    expect(run.stations.build.cost).toBeCloseTo(2 * run.stations.build.finished, 6)
+    expect(run.stations.build.tokens).toBe(100_000 * run.stations.build.finished)
+    expect(run.stations.coder.cost).toBe(0)
+  })
+
+  it('charges a stage that no line gives a worker at its own price and tokens', () => {
+    const alone: Op[] = [
+      ...['automation', 'start', 'stage', 'end'].map((part): Op => ({ op: 'addShape', id: part, concept: `open-factory-${part}` })),
+      ...[['automation', 'start'], ['start', 'stage'], ['stage', 'end']].map(([from, to]): Op => ({ op: 'connect', from, to })),
+    ]
+    const run = runScenario(applyOps(createDocument('A stage alone'), alone).doc, {}, '2026-01-01T00:00:00.000Z')
+    expect(run.stations.stage.cost).toBeCloseTo(0.3 * run.stations.stage.finished, 6)
+    expect(run.stations.stage.tokens).toBe(20_000 * run.stations.stage.finished)
+  })
+
+  it('starts work once, at the automation, where a webhook source has a line to it: the webhook starts nothing by itself and its line is a relation', () => {
+    const fed = applyOps(drawn, [{ op: 'addShape', id: 'hook', concept: 'open-factory-webhook' }, { op: 'connect', from: 'hook', to: 'automation' }]).doc
+    const read = readFactory(fed)
+    expect(read.entries).toEqual(['automation'])
+    expect([read.stations.get('hook')?.role, read.stations.get('automation')?.role]).toEqual(['none', 'source'])
+    expect([...read.links.values()].find((link) => link.from === 'hook')?.role).toBe('link')
+    expect(adviseFactory(fed, read).map((finding) => finding.say)).toEqual([])
+    const started = (doc: typeof fed): number => runScenario(doc, {}, '2026-01-01T00:00:00.000Z').totals.started
+    expect(started(fed)).toBe(started(drawn))
+  })
+
+  it('reads a webhook source with three thousand connectors as it reads one with one: each a hand-off, or each a relation once one of them ends at an automation', () => {
+    const wide = createDocument('A hub')
+    const lay = (concept: string) => {
+      const node = createNode({ concept: `open-factory-${concept}`, layerId: wide.layers[0].id })
+      wide.nodes[node.id] = node
+      return node.id
+    }
+    const join = (source: string, target: string): void => {
+      const edge = createEdge({ source, target })
+      wide.edges[edge.id] = edge
+    }
+    const hook = lay('webhook')
+    for (let i = 0; i < 3000; i++) join(hook, lay('stage'))
+    const rolesOf = (): string[] => [...new Set(Object.values(wide.edges).map((edge) => resolveEdgeFactory(wide, edge).role))]
+    expect(rolesOf()).toEqual(['flow'])
+    // A document that changed is a new object to the resolvers: what they knew of the old one is not asked.
+    const fed = { ...wide, nodes: { ...wide.nodes }, edges: { ...wide.edges } }
+    const automation = createNode({ concept: 'open-factory-automation', layerId: fed.layers[0].id })
+    fed.nodes[automation.id] = automation
+    const wakes = createEdge({ source: hook, target: automation.id })
+    fed.edges[wakes.id] = wakes
+    expect([...new Set(Object.values(fed.edges).map((edge) => resolveEdgeFactory(fed, edge).role))]).toEqual(['link'])
+  })
+
+  it('lets a webhook source that has no line to an automation start work, as before', () => {
+    const lone: Op[] = [{ op: 'addShape', id: 'hook', concept: 'open-factory-webhook' }, { op: 'addShape', id: 'stage', concept: 'open-factory-stage' }, { op: 'connect', from: 'hook', to: 'stage' }]
+    const read = readFactory(applyOps(createDocument('A webhook'), lone).doc)
+    expect(read.entries).toEqual(['hook'])
+    expect([...read.links.values()].map((link) => link.role)).toEqual(['flow'])
   })
 
   it.each([

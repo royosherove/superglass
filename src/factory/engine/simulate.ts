@@ -1512,22 +1512,29 @@ function build(graph: FactoryGraph, asked: Scenario, opts: SimulateOptions): Eng
 
     /* R7: what it uses: one unit of each, held for the whole visit */
     const using: Array<{ link: Link; pool: St; since: Seconds; span: RunSpan }> = []
+    /**
+     * One unit of what a connector lends. `through`: the visit's own connector to the shape that does it, where
+     * the unit is lent to that shape and not to the visit's own: the record says the unit as taken along it, so
+     * that the unit is held for as long as the visit lasts.
+     */
+    const takeUnit = function* (link: Link, through: Link | null): Proc {
+      // The lender: the shape inside the connector's end that it says, where it says one.
+      const lender = link.toInside ?? link.to
+      const pool = st.get(lender) as St
+      const machine = openLazy(live, 'hold', id, { reason: 'machine', lap })
+      yield { w: 1, ids: [lender], ask: { patience: 0, front: false, fromWait: false } }
+      const boot = pool.station.readyWhenUsed ? 0 : sample(pool, live, lap, `${live.name}@${lap}>${link.id}`)
+      if (boot > 0) yield { w: 0, s: boot }
+      closeLazy(machine)
+      const span = addSpan(live, 'work', lender, now, { via: (through ?? link).id })
+      openSpans.add(span)
+      using.push({ link, pool, since: now, span })
+      // A shape that does this visit works on what it uses: the visit holds one unit of each of those as well.
+      if (through === null && pool.station.readyWhenUsed) for (const linkId of pool.uses) yield* takeUnit(linkOf(linkId), link)
+    }
     const takeUnits = function* (): Proc {
       // I12: what this shape uses: its own, without what a shape inside it uses, then what it uses of the diagram outside.
-      for (const linkId of state.uses) {
-        const link = linkOf(linkId)
-        // The lender: the shape inside the connector's end that it says, where it says one.
-        const lender = link.toInside ?? link.to
-        const pool = st.get(lender) as St
-        const machine = openLazy(live, 'hold', id, { reason: 'machine', lap })
-        yield { w: 1, ids: [lender], ask: { patience: 0, front: false, fromWait: false } }
-        const boot = pool.station.readyWhenUsed ? 0 : sample(pool, live, lap, `${live.name}@${lap}>${link.id}`)
-        if (boot > 0) yield { w: 0, s: boot }
-        closeLazy(machine)
-        const span = addSpan(live, 'work', lender, now, { via: link.id })
-        openSpans.add(span)
-        using.push({ link, pool, since: now, span })
-      }
+      for (const linkId of state.uses) yield* takeUnit(linkOf(linkId), null)
     }
     const dropUnits = (): void => {
       for (const unit of using.splice(0)) {
@@ -1633,12 +1640,21 @@ function build(graph: FactoryGraph, asked: Scenario, opts: SimulateOptions): Eng
       if (how !== undefined) work.outcome = how
     }
     /**
-     * What a stretch of work cost. `whole`: the visit's own price and tokens are due with it. What the calls of
-     * the visit came to in a light record (`callCost`, `callTokens`) is on the item since each of them was paid.
+     * The price or the tokens of a whole visit: those of the shapes that do it (each worker that a blueprint's
+     * stage holds), or the visit's own where none does. Charged once, with the visit.
+     */
+    const ofWholeVisit = (field: 'cost' | 'tokens'): number => {
+      const doers = using.filter((unit) => unit.pool.station.readyWhenUsed)
+      return doers.length === 0 ? sp(state, field) : doers.reduce((sum, doer) => sum + sp(doer.pool, field), 0)
+    }
+    /**
+     * What a stretch of work cost. `whole`: the visit's price and tokens are due with it (`ofWholeVisit`). What
+     * the calls of the visit came to in a light record (`callCost`, `callTokens`) is on the item since each of
+     * them was paid.
      */
     const pay = (whole: boolean): void => {
-      const own = (whole ? sp(state, 'cost') : 0) + ((work.end - work.start) / HOUR) * sp(state, 'costPerHour')
-      const tokens = whole ? sp(state, 'tokens') : 0
+      const own = (whole ? ofWholeVisit('cost') : 0) + ((work.end - work.start) / HOUR) * sp(state, 'costPerHour')
+      const tokens = whole ? ofWholeVisit('tokens') : 0
       work.cost = own + callCost
       work.tokens = tokens + callTokens
       item.cost += own

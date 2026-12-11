@@ -6,7 +6,7 @@ import { readFactory } from '../engine'
 import type { FactoryGraph, Link, Station } from '../engine'
 import { doorway, ticketToPr } from '../engine/testcases'
 import { factory } from '../engine/testkit'
-import { doerWords, everyWords, linkTags, roleSentence, setupLine, startsWorkWords } from './index'
+import { doerWords, everyWords, linkTags, meantStartWords, roleSentence, setupLine, standInWords, startsWorkWords } from './index'
 import { linkSays } from './setup'
 
 /**
@@ -719,5 +719,14 @@ describe('linkSays: everything a connector says of itself, the one reading its t
       { text: 'tool call', tone: 'plain' },
       { text: '×8', tone: 'plain' },
     ])
+  })
+})
+
+
+describe('what a shape that stands in as the start is told to add', () => {
+  it('is a trigger, or what starts a shape of its pack where the sentence is given one', () => {
+    expect(standInWords('Planner', 600)).toBe('Nothing in this drawing starts work yet, so Planner stands in: it starts work every 10 min. Draw a connector into Planner from the shape that should start, or add a trigger in front of Planner to set how often.')
+    expect(standInWords('Foreman', 600, 'an automation')).toBe('Nothing in this drawing starts work yet, so Foreman stands in: it starts work every 10 min. Draw a connector into Foreman from the shape that should start, or add an automation in front of Foreman to set how often.')
+    expect(meantStartWords('Foreman', 600, 'an automation')).toBe('Foreman is where work starts: it starts work every 10 min and works on what it starts. Add an automation in front of Foreman to set how often.')
   })
 })
