@@ -152,7 +152,7 @@ describe('the dialog of "Add an explanation…"', () => {
     useDoc.getState().explain(['a'], [], WORDS)
     await open(['a'])
     expect(field().value).toBe('Writes the change.')
-    expect(buttons()).toContain('DoneCtrl⏎')
+    expect(buttons()).toContain('DoneCtrlEnter')
     type('')
     act(() => button('Done').click())
     expect(doc().explanations).toBeUndefined()

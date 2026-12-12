@@ -6,7 +6,7 @@ import { CLASSIC_THEME } from '../../art'
 import { registerAllCommands } from '../../commands/defs'
 import { connectorsFrom, doc, node, resetApp, select, toasts, ui } from '../../commands/defs/testkit'
 import { PICK_ON_ITS_OWN_CHORD } from '../../commands/palette/pickLands'
-import { allCommands, formatChord, getCommand, registerCommands, runCommand } from '../../commands/registry'
+import { allCommands, formatChord, getCommand, keyWord, registerCommands, runCommand } from '../../commands/registry'
 import { LANDS_IN_THE_MIDDLE, landsConnected, layerTakesNone, noShapeFound, SHAPE, SHAPE_FIELD, SHAPE_LIST_KEYS, SHAPE_SAYS, SHAPES } from '../../factory/words/leanLines'
 import { useDoc } from '../../store/docStore'
 import { chooseShapeGrouping } from '../../store/shapeGrouping'
@@ -151,7 +151,7 @@ describe('“Shape…” and the list of shapes it opens', () => {
     act(() => select(['c']))
     draw()
     press(button())
-    expect(lands()).toBe(landsConnected('Store', formatChord(PICK_ON_ITS_OWN_CHORD)))
+    expect(lands()).toBe(landsConnected('Store', formatChord(PICK_ON_ITS_OWN_CHORD), keyWord('Enter')))
     type('zone')
     const zone = rows().findIndex((row) => row.getAttribute('data-command') === 'insert.zone')
     expect(zone).toBeGreaterThanOrEqual(0)

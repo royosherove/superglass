@@ -381,9 +381,9 @@ export const SHAPES = 'Shapes'
 export const SHAPE_FIELD = 'Type what you need: person, AI agent, queue.'
 /** The second sentence of the line under the field while the kind lands by itself, the pointer's road to a spot of one's own choosing: a row that is dragged onto the drawing lands where it is let go, by itself, whatever is selected. */
 const A_ROW_CAN_BE_DRAGGED = 'Drag a row to put it anywhere.'
-/** The line under the field, before the press: the kind lands by itself; or beside the one selected shape, `name`, joined to it, unless `chord` is pressed: the key that lands it on its own, as it is handed. That sentence is short so that it stands on one line at a larger text too. */
+/** The line under the field, before the press: the kind lands by itself; or beside the one selected shape, `name`, joined to it, unless `chord` is pressed: the key that lands it on its own, as it is handed; `enter` is the word of the Enter key on the person's keyboard, handed in the same way. That sentence is short so that it stands on one line at a larger text too. */
 export const LANDS_IN_THE_MIDDLE = `Return or a press lands it in the middle of what is in sight. ${A_ROW_CAN_BE_DRAGGED}`
-export const landsConnected = (name: string, chord: string): string => `Return connects it at the right of ${name}. ${chord} lands it on its own.`
+export const landsConnected = (name: string, chord: string, enter: string): string => `${enter} connects it at the right of ${name}. ${chord} lands it on its own.`
 /** That line where the layer in hand takes no shape: `layer` is its name, and the foot's button of the layers is named as it reads. */
 export const layerTakesNone = (layer: string, why: 'hidden' | 'locked'): string => `${layer} is ${why}: nothing can land on it. ${why === 'hidden' ? SHOW : UNLOCK} it under “${LAYER} ${layer}”, at the foot.`
 /** Where no kind fits what was typed; `door`: the name of AWS's door, the list's last name, as the registry says it. */

@@ -12,7 +12,7 @@ import { withCfnTypes } from '../../commands/palette/cfnTypeRows'
 import { paletteRows } from '../../commands/palette/model'
 import type { PaletteItem } from '../../commands/palette/model'
 import { PICK_ON_ITS_OWN_CHORD, shapeOfRow } from '../../commands/palette/pickLands'
-import { allCommands, formatChord, runCommand } from '../../commands/registry'
+import { allCommands, formatChord, keyWord, runCommand } from '../../commands/registry'
 import { LANDS_IN_THE_MIDDLE, landsConnected, layerTakesNone } from '../../factory/words/leanLines'
 import { CONCEPT_GROUPS, conceptById, CONCEPTS, KINDS, layCopiedConcepts } from '../../model/defaults'
 import type { ConceptSpec } from '../../model/defaults'
@@ -57,6 +57,8 @@ const AGENT = 'insert.concept.agent'
 const ZONE = 'insert.zone'
 /** The key that lands a kind on its own, as the house says that chord on the machine of these rows. */
 const ALONE_KEY = formatChord(PICK_ON_ITS_OWN_CHORD)
+/** The word of the Enter key on this keyboard, as the line under the field says it. */
+const ENTER = keyWord('Enter')
 const shapes = (): number => Object.keys(doc().nodes).length
 const steps = (): number => useDoc.getState().past.length
 const inHand = (): Layer => doc().layers.find((layer) => layer.id === ui().activeLayerId)!
@@ -308,9 +310,9 @@ describe('the line under the field of the list of shapes', () => {
     const agent = rowOf(AGENT, 'agent')
     expect(says(agent)).toBe(LANDS_IN_THE_MIDDLE)
     select(['c'])
-    expect([says(agent), says(), says(rowOf(ZONE, 'zone'))]).toEqual([landsConnected('Store', ALONE_KEY), landsConnected('Store', ALONE_KEY), LANDS_IN_THE_MIDDLE])
+    expect([says(agent), says(), says(rowOf(ZONE, 'zone'))]).toEqual([landsConnected('Store', ALONE_KEY, ENTER), landsConnected('Store', ALONE_KEY, ENTER), LANDS_IN_THE_MIDDLE])
     useUI.setState({ appMode: 'basic' })
-    expect(says(agent)).toBe(landsConnected('Store', ALONE_KEY))
+    expect(says(agent)).toBe(landsConnected('Store', ALONE_KEY, ENTER))
     select(['a', 'c'])
     expect(says(agent)).toBe(LANDS_IN_THE_MIDDLE)
   })
@@ -331,7 +333,7 @@ describe('the line under the field of the list of shapes', () => {
     expect(says(rowOf(AGENT, 'agent'))).toBe(layerTakesNone('Base', 'hidden'))
     turnLayer({ visible: true, locked: true })
     expect(says(rowOf(AGENT, 'agent'))).toBe(layerTakesNone('Base', 'locked'))
-    expect([LANDS_IN_THE_MIDDLE, landsConnected('Store', '⌥⏎'), layerTakesNone('Base', 'hidden'), layerTakesNone('Base', 'locked')]).toEqual([
+    expect([LANDS_IN_THE_MIDDLE, landsConnected('Store', '⌥⏎', 'Return'), layerTakesNone('Base', 'hidden'), layerTakesNone('Base', 'locked')]).toEqual([
       'Return or a press lands it in the middle of what is in sight. Drag a row to put it anywhere.',
       'Return connects it at the right of Store. ⌥⏎ lands it on its own.',
       'Base is hidden: nothing can land on it. Show it under “Layer: Base”, at the foot.',

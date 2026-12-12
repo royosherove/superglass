@@ -112,7 +112,7 @@ describe('the shapes the dialog lists', () => {
     const listed = rows(['n_pull_request'])
     expect(listed.slice(-2)).toEqual([
       ['CI pipeline', 'CI pipeline is locked: unlock it to put shapes inside it.', true],
-      ['Remember', 'A drop makes no diagram inside a note: Ctrl+⏎ does.', true],
+      ['Remember', 'A drop makes no diagram inside a note: Ctrl+Enter does.', true],
     ])
     // A zone is no target at all: nothing is said of it, so it is not listed.
     expect(listed.find(([name]) => name === 'A zone')).toBeUndefined()

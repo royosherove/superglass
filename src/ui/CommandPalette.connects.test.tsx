@@ -106,7 +106,7 @@ describe('the line between the field and the rows of the list of commands', () =
     select(['c'])
     listFor('database')
     expect(litRow()?.dataset.command).toBe('insert.concept.database')
-    expect(lineSays()).toEqual({ says: 'Connects from Store', canBeTakenOff: true, key: expect.stringMatching(/^(⌥⏎|Alt⏎)$/) })
+    expect(lineSays()).toEqual({ says: 'Connects from Store', canBeTakenOff: true, key: expect.stringMatching(/^(⌥⏎|AltEnter)$/) })
     expect(takesOff()?.getAttribute('aria-label')).toBe('Take the connection off')
     expect(line()?.previousElementSibling?.className).toBe('palette__search')
     expect(line()?.nextElementSibling?.className).toBe('palette__list')
@@ -208,7 +208,7 @@ describe('a shape picked in the list of commands while one shape is selected, in
   it('is said by the line as in the AI factory interface, and lands connected within the Enter that chose it', () => {
     select(['c'])
     listFor('database')
-    expect(lineSays()).toEqual({ says: 'Connects from Store', canBeTakenOff: true, key: expect.stringMatching(/^(⌥⏎|Alt⏎)$/) })
+    expect(lineSays()).toEqual({ says: 'Connects from Store', canBeTakenOff: true, key: expect.stringMatching(/^(⌥⏎|AltEnter)$/) })
     key('Enter')
     expect(left()).toEqual(LANDED_CONNECTED)
   })

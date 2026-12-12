@@ -6,7 +6,7 @@ import { whatRowIs } from '../../commands/palette/order'
 import { PICK_ON_ITS_OWN_CHORD, runRow, shapeOfRow } from '../../commands/palette/pickLands'
 import type { Chosen } from '../../commands/palette/pickLands'
 import { isArmed, shapeAPickJoins, shapeJoinedByPicking } from '../../commands/place'
-import { formatChord, runCommand } from '../../commands/registry'
+import { formatChord, keyWord, runCommand } from '../../commands/registry'
 import type { Command } from '../../commands/registry'
 import { LANDS_IN_THE_MIDDLE, landsConnected, layerTakesNone } from '../../factory/words/leanLines'
 import { CONCEPT_GROUPS, conceptById, CONCEPTS } from '../../model/defaults'
@@ -84,7 +84,7 @@ export function joinedBy(row: PaletteItem | undefined): NodeItem | null {
 export function landsSays(layer: Layer | undefined, from: NodeItem | null): string {
   if (layer && !layer.visible) return layerTakesNone(nameOf(layer.name), 'hidden')
   if (layer?.locked) return layerTakesNone(nameOf(layer.name), 'locked')
-  return from ? landsConnected(shapeName(from), formatChord(PICK_ON_ITS_OWN_CHORD)) : LANDS_IN_THE_MIDDLE
+  return from ? landsConnected(shapeName(from), formatChord(PICK_ON_ITS_OWN_CHORD), keyWord('Enter')) : LANDS_IN_THE_MIDDLE
 }
 
 /** What is still in the hand lands in the middle of what is in sight; where the layer in hand took no shape, the hand is emptied. */

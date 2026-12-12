@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- On Windows and Linux, a shortcut that ends in Enter or Backspace is written with the word, as the keyboard
+  says it: Alt+Enter for Full screen, Backspace for Delete. On a Mac the signs ⏎ and ⌫ stay.
 - Loops at one shape make room for each other in the 2D view. Loops from one shape in one direction lie
   inside each other, and the one whose end is further away is the bigger. Loops in several directions get
   thinner before they touch; where even the thinnest does not fit, it lies over its neighbour. A loop's

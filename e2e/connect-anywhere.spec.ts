@@ -892,7 +892,7 @@ test.describe('a press on a shape beside a lit dot of its neighbour', () => {
       await expect(hint(page)).toHaveText(SOME)
       await clickAndStay(page, pipeline)
       // "Deploy pipeline" holds a diagram inside: Basic's sentence of such a shape, as main says it.
-      await expect(hint(page)).toHaveText('Press Ctrl+⏎ to open the diagram inside it. Drag to move it, press Enter for its options.')
+      await expect(hint(page)).toHaveText('Press Ctrl+Enter to open the diagram inside it. Drag to move it, press Enter for its options.')
       expect(errors).toEqual([])
     })
 

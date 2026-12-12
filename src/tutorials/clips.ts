@@ -35,13 +35,13 @@ function bothNames(held: string): string {
 
 /**
  * The key caps a film draws for a chord, the same on every machine: each held key by both its names, the last
- * key as the registry prints it everywhere ("3", "→", "⏎"). Two held keys stand in the registry's own order,
+ * key as the registry prints it on a Mac ("3", "→", "⏎"). Two held keys stand in the registry's own order,
  * which is the order a card prints them in on a Mac ("⇧⌘Z"); elsewhere the card prints Ctrl first, and one film
  * cannot follow both.
  */
 export function capsOf(chord: string): string[] {
   const held = canonicalChord(chord).split('+').slice(0, -1)
-  return [...held.map(bothNames), chordTokens(chord).at(-1) ?? '']
+  return [...held.map(bothNames), chordTokens(chord, 'mac').at(-1) ?? '']
 }
 
 /** What a film shows of one act: a command by the caps of its key, else by the list of commands' caps and its title; the rest as written. */

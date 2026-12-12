@@ -4,7 +4,7 @@ import type { Locator, Page } from '@playwright/test'
 import { saidName } from '../src/drop/words.ts'
 import { BASIC, CLASSIC_BARS_HERE, CONNECT, EXAMPLE_IN_FRONT, LANDS_IN_THE_MIDDLE, landsConnected, MORE_ROWS, NOTHING_TO_PLAY, nothingToPlayFrom, PLACE_SAYS, PLAY, scenarioIs, SHAPE, TEXT, TOOLS } from '../src/factory/words/leanLines.ts'
 import { TO_CLASSIC, TO_SIMPLE } from '../src/factory/words/shellSwitch.ts'
-import { ALONE_KEY, byCategory, drag, edgeCount, lastNodeIds, nodeCount, openApp, settled, shapeOnPage, ui, viewAtRest } from './helpers.ts'
+import { ALONE_KEY, byCategory, drag, edgeCount, ENTER_WORD, lastNodeIds, nodeCount, openApp, settled, shapeOnPage, ui, viewAtRest } from './helpers.ts'
 
 /*
  * THE TOOL LINE OF THE SIMPLE UI (UI-v2; the owner's request 122, step 6 of its design): one line of worded
@@ -61,7 +61,7 @@ const FIELD = `${LIST} input`
 const ROWS = `${LIST} [role="option"]`
 const LANDS = `${LIST} .lean-shapes__lands`
 /** The line under the field while Return would connect the lit kind from the selected shape, `name`. */
-const connectsFrom = (name: string): string => landsConnected(name, ALONE_KEY)
+const connectsFrom = (name: string): string => landsConnected(name, ALONE_KEY, ENTER_WORD)
 /** In the list: the families' names at its left, AWS's door under them, and the strip under the rows. */
 /** The column in which the names roll. */
 const COLUMN = `${LIST} .lean-shapes__groups`

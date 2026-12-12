@@ -68,6 +68,12 @@ async function everyFile(folder: string): Promise<string> {
   return texts.join('\n')
 }
 
+/** What the chats keep, once they hold `text`: a chat is written to its file a moment after its turn has ended. */
+async function keptWith(folder: string, text: string): Promise<string> {
+  await expect.poll(() => everyFile(folder), { timeout: 10_000 }).toContain(text)
+  return everyFile(folder)
+}
+
 /** A turn sent and waited for; answers the chat as the server says it afterwards. */
 async function turn(chatId: string, harness: string, message: string): Promise<any> {
   const sent = await call('POST', `/api/agent/chats/${chatId}/turns`, { diagram: 'flow', message, harness })
@@ -225,7 +231,7 @@ describe('a server started with keys in its own variables and a config file some
     const { chat, streamed } = await streamedTurn('leak', 'keyed', 'fake:leaks')
     expect(chat.turns[0].text).toBe('My key is (the key) and that is all.')
     expect(eventsOf(streamed, 'text').map((data) => data.delta).join('')).toBe('My key is (the key) and that is all.')
-    expect(await everyFile(path.join(server.workspace.dir, '.chats'))).toContain('My key is (the key) and that is all.')
+    await keptWith(path.join(server.workspace.dir, '.chats'), 'My key is (the key) and that is all.')
   })
 
   it('keeps the last letter of a stopped answer where it may begin a key, and says "(the key)" for a key that the stop cut in two', async () => {
@@ -245,8 +251,7 @@ describe('a server started with keys in its own variables and a config file some
     const { chat, streamed } = await streamedTurn('ends-short', 'halting', 'halt:short')
     expect(chat.turns[0]).toMatchObject({ ok: true, text: 'It is a ma(the key)' })
     expect(eventsOf(streamed, 'text').map((data) => data.delta).join('')).toBe('It is a ma(the key)')
-    const kept = await everyFile(path.join(server.workspace.dir, '.chats'))
-    expect(kept).toContain('It is a ma(the key)')
+    const kept = await keptWith(path.join(server.workspace.dir, '.chats'), 'It is a ma(the key)')
     const key = KEYS.HALTING_AGENT_KEY
     for (let from = 0; from + 6 <= key.length; from++) expect(streamed.includes(key.slice(from, from + 6)) || kept.includes(key.slice(from, from + 6)), `units ${from} to ${from + 6}`).toBe(false)
   })

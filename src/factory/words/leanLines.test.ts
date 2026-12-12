@@ -247,8 +247,8 @@ describe('the words of the simple UI’s two lines', () => {
     }
   })
 
-  it('says the line under the field of the list of shapes while a shape is selected, to the letter: Return connects the kind at that shape’s right, and the key that lands it on its own stands as it is handed', () => {
-    expect([words.landsConnected('Store', '⌥⏎'), words.landsConnected('Store', 'Alt+⏎')]).toEqual(['Return connects it at the right of Store. ⌥⏎ lands it on its own.', 'Return connects it at the right of Store. Alt+⏎ lands it on its own.'])
+  it('says the line under the field of the list of shapes while a shape is selected, to the letter: the key that connects the kind at that shape’s right and the key that lands it on its own stand as they are handed', () => {
+    expect([words.landsConnected('Store', '⌥⏎', 'Return'), words.landsConnected('Store', 'Alt+Enter', 'Enter')]).toEqual(['Return connects it at the right of Store. ⌥⏎ lands it on its own.', 'Enter connects it at the right of Store. Alt+Enter lands it on its own.'])
   })
 
   it('says after the road to a drawing that left the stage the key that brings it back, as it is handed; and names the drawing’s name in words that begin no sentence', () => {

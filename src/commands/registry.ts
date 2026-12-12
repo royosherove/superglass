@@ -342,48 +342,50 @@ export function chordFromEvent(e: KeyboardEvent): string {
 }
 
 export const MAC_SYMBOLS: Record<string, string> = { Mod: '⌘', Shift: '⇧', Alt: '⌥', Ctrl: '⌃' }
+/** A key whose cap is a sign or a short word on every keyboard. */
 const KEY_SYMBOLS: Record<string, string> = {
   ArrowUp: '↑',
   ArrowDown: '↓',
   ArrowLeft: '←',
   ArrowRight: '→',
-  Enter: '⏎',
   Escape: 'Esc',
-  Backspace: '⌫',
   Delete: 'Del',
   PageUp: 'PgUp',
   PageDown: 'PgDn',
 }
+/** The cap of a key on each platform: a Mac's keyboard marks Enter and Backspace with a sign, every other writes the word. */
+const KEY_SIGNS: Record<Platform, Record<string, string>> = { mac: { ...KEY_SYMBOLS, Enter: '⏎', Backspace: '⌫' }, other: KEY_SYMBOLS }
 
 /** A key that is held while another is pressed, as a chord spells it. */
 export type HeldKey = (typeof MODIFIER_ORDER)[number]
 
-/** The word for each held key on a Mac's keyboard and on every other. */
-const HELD_WORDS: Record<Platform, Record<HeldKey, string>> = {
-  mac: { Mod: 'Cmd', Alt: 'Option', Shift: 'Shift', Ctrl: 'Ctrl' },
-  other: { Mod: 'Ctrl', Alt: 'Alt', Shift: 'Shift', Ctrl: 'Ctrl' },
+/** The word for each held key, and for Enter, on a Mac's keyboard and on every other. */
+const KEY_WORDS: Record<Platform, Record<HeldKey | 'Enter', string>> = {
+  mac: { Mod: 'Cmd', Alt: 'Option', Shift: 'Shift', Ctrl: 'Ctrl', Enter: 'Return' },
+  other: { Mod: 'Ctrl', Alt: 'Alt', Shift: 'Shift', Ctrl: 'Ctrl', Enter: 'Enter' },
 }
 
 /** The order in which a chord prints its held keys on each platform. */
 const HELD_ORDER: Record<Platform, readonly HeldKey[]> = { mac: MODIFIER_ORDER, other: ['Mod', 'Ctrl', 'Alt', 'Shift'] }
 
 /**
- * A held key by its word, for a sentence: `keyWord('Alt')` is "Option" on a Mac and "Alt" elsewhere. This
- * computer's platform unless another is asked for.
+ * A key by its word, for a sentence: `keyWord('Alt')` is "Option" on a Mac and "Alt" elsewhere, and
+ * `keyWord('Enter')` is "Return" on a Mac and "Enter" elsewhere. This computer's platform unless another is asked for.
  */
-export function keyWord(key: HeldKey, platform: Platform = PLATFORM): string {
-  return HELD_WORDS[platform][key]
+export function keyWord(key: HeldKey | 'Enter', platform: Platform = PLATFORM): string {
+  return KEY_WORDS[platform][key]
 }
 
 /**
  * The chord split into display tokens, for rendering individual key caps: ['⇧', '⌘', 'Z'] on a Mac,
- * ['Ctrl', 'Shift', 'Z'] elsewhere. This computer's platform unless another is asked for.
+ * ['Ctrl', 'Shift', 'Z'] elsewhere; Enter and Backspace are signs on a Mac ('⏎', '⌫') and words elsewhere. This
+ * computer's platform unless another is asked for.
  */
 export function chordTokens(chord: string, platform: Platform = PLATFORM): string[] {
   const parts = canonicalChord(chord).split('+')
   const key = parts.pop() ?? ''
   const held = HELD_ORDER[platform].filter((m) => parts.includes(m)).map((m) => (platform === 'mac' ? MAC_SYMBOLS[m] : keyWord(m, platform)))
-  return [...held, KEY_SYMBOLS[key] ?? key]
+  return [...held, KEY_SIGNS[platform][key] ?? key]
 }
 
 /** Human-readable chord: '⇧⌘Z' on macOS, 'Ctrl+Shift+Z' elsewhere. This computer's platform unless another is asked for. */

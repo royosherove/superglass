@@ -37,7 +37,7 @@ beforeEach(() => {
   resetApp(ticketToPullRequest('classic'))
 })
 
-const WAYS = 'Ctrl+⏎ opens it, Ctrl+Z puts everything back.'
+const WAYS = 'Ctrl+Enter opens it, Ctrl+Z puts everything back.'
 const CASE_A = `Made a diagram inside CI pipeline and moved Pull request into it. 1 connector between them was removed, and 3 story steps lost it. 2 connectors that leave CI pipeline now carry no work: nothing inside ends “passed” or “failed” yet. ${WAYS}`
 const held = (shape: ID): string[] => Object.keys(doc().diagrams?.[doc().nodes[shape].explodesTo as ID]?.nodes ?? {})
 /** A note beside the line, with a diagram inside when asked. */
@@ -183,7 +183,7 @@ describe('the door: shapes go into the diagram inside a shape', () => {
   it('makes no diagram in a note, and says what does; a note that has a diagram takes the shape', () => {
     withNote(false)
     expect(moveShapesInto(['n_pull_request'], 'note')).toBe(false)
-    expect(toasts()).toEqual(['A drop makes no diagram inside a note: Ctrl+⏎ does.'])
+    expect(toasts()).toEqual(['A drop makes no diagram inside a note: Ctrl+Enter does.'])
     expect(doc().nodes.note.explodesTo).toBeUndefined()
     resetApp(ticketToPullRequest('classic'))
     withNote(true)
@@ -196,7 +196,7 @@ describe('the answer for the offer, while a shape is held', () => {
   it('is the plan, a refusal in one sentence, or nothing', () => {
     expect(mayMoveInto(['n_pull_request'], 'n_ci')).toMatchObject({ plan: { target: 'n_ci', makes: true, going: ['n_pull_request'], gone: ['e_pull_request_to_ci'], storySteps: 3, stalled: [{ edge: 'e_ci_to_reviewer_agent', on: 'passed' }, { edge: 'e_ci_to_agent', on: 'failed' }] } })
     withNote(false)
-    expect(mayMoveInto(['n_pull_request'], 'note')).toEqual({ refusal: 'A drop makes no diagram inside a note: Ctrl+⏎ does.' })
+    expect(mayMoveInto(['n_pull_request'], 'note')).toEqual({ refusal: 'A drop makes no diagram inside a note: Ctrl+Enter does.' })
     useDoc.getState().updateNode('n_ci', { locked: true })
     expect(mayMoveInto(['n_pull_request'], 'n_ci')).toEqual({ refusal: 'CI pipeline is locked: unlock it to put shapes inside it.' })
     expect(mayMoveInto(['n_ci'], 'n_ci')).toBeNull()

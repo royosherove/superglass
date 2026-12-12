@@ -124,7 +124,9 @@ export async function savedToTheWorkspace(page: Page): Promise<void> {
  * The key that lands a kind of the list of shapes on its own, as the page says a chord: by the keyboard of the
  * machine its browser runs on, which is the machine of these cases.
  */
-export const ALONE_KEY = process.platform === 'darwin' ? '⌥⏎' : 'Alt+⏎'
+export const ALONE_KEY = process.platform === 'darwin' ? '⌥⏎' : 'Alt+Enter'
+/** The Enter key as that keyboard names it in a sentence. */
+export const ENTER_WORD = process.platform === 'darwin' ? 'Return' : 'Enter'
 
 /** Centre of the stage in page coordinates. */
 export async function stageCentre(page: Page): Promise<{ x: number; y: number }> {

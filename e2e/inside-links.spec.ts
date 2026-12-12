@@ -427,7 +427,7 @@ test('the menu: View, Diagram inside has the row with its chord, and it goes; at
   }
   await openSubmenu()
   // The chord is shown on the row: the Enter key with its two modifiers.
-  await expect(row).toContainText('⏎')
+  await expect(row.locator('.k-kbd__key').last()).toHaveText(/^(⏎|Enter)$/)
   await expect(row).not.toHaveAttribute('aria-disabled', 'true')
   await row.click()
   await standsOutsideAt(page, 'Source control')

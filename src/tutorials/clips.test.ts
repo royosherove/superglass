@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { registerCommands, unregisterCommands } from '../commands/registry'
+import { chordTokens, registerCommands, unregisterCommands } from '../commands/registry'
 import type { Command } from '../commands/registry'
 import { createDocument, createEdge, createNode } from '../model/defaults'
 import type { ArchDocument } from '../model/types'
@@ -135,5 +135,10 @@ describe('the caps of a film', () => {
     expect(capsOf('ArrowRight')).toEqual(['→'])
     expect(capsOf('Enter')).toEqual(['⏎'])
     expect(capsOf('p')).toEqual(['P'])
+  })
+
+  it('a film shows the last key by the same cap on every machine', () => {
+    expect([capsOf('Alt+Enter'), capsOf('Backspace')]).toEqual([['Alt ⌥', '⏎'], ['⌫']])
+    for (const chord of ['Mod+Enter', 'Alt+Backspace', 'ArrowRight', 'Shift+3']) expect(capsOf(chord).at(-1), chord).toBe(chordTokens(chord, 'mac').at(-1))
   })
 })

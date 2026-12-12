@@ -75,6 +75,11 @@ describe('chords', () => {
     expect(held.map((key) => keyWord(key))).toEqual(held.map((key) => keyWord(key, PLATFORM)))
   })
 
+  it('the Enter key is named in a sentence as the keyboard in front of the person has it: Return on a Mac, Enter elsewhere', () => {
+    expect([keyWord('Enter', 'mac'), keyWord('Enter', 'other')]).toEqual(['Return', 'Enter'])
+    expect(keyWord('Enter')).toBe(keyWord('Enter', PLATFORM))
+  })
+
   it("a chord is printed for either platform on any machine, the held keys in that platform's order", () => {
     expect([formatChord('Shift+Alt+Q', 'mac'), formatChord('Shift+Alt+Q', 'other')]).toEqual(['⌥⇧Q', 'Alt+Shift+Q'])
     expect([formatChord('Mod+Alt+Shift+K', 'mac'), formatChord('Mod+Alt+Shift+K', 'other')]).toEqual(['⌥⇧⌘K', 'Ctrl+Alt+Shift+K'])
@@ -84,6 +89,15 @@ describe('chords', () => {
       expect(formatChord(chord, 'mac')).toBe(chordTokens(chord, 'mac').join(''))
       expect(formatChord(chord, 'other')).toBe(chordTokens(chord, 'other').join('+'))
     }
+  })
+
+  it('off a Mac Enter and Backspace are printed as words, on a Mac as their signs', () => {
+    expect([formatChord('Alt+Enter', 'other'), formatChord('Alt+Enter', 'mac')]).toEqual(['Alt+Enter', '⌥⏎'])
+    expect([formatChord('Backspace', 'other'), formatChord('Backspace', 'mac')]).toEqual(['Backspace', '⌫'])
+    expect([chordTokens('Shift+Mod+Enter', 'other'), chordTokens('Shift+Mod+Enter', 'mac')]).toEqual([['Ctrl', 'Shift', 'Enter'], ['⇧', '⌘', '⏎']])
+    expect([chordTokens('Alt+Backspace', 'other'), chordTokens('Alt+Backspace', 'mac')]).toEqual([['Alt', 'Backspace'], ['⌥', '⌫']])
+    // Every other key has one cap for both.
+    for (const key of ['ArrowUp', 'Escape', 'Delete', 'PageDown', 'F2', 'k']) expect(chordTokens(key, 'other'), key).toEqual(chordTokens(key, 'mac'))
   })
 })
 
@@ -276,7 +290,7 @@ describe('the chord a command shows', () => {
 
   it('is the function key where the command has no other, and the first chord where none is a function key', () => {
     expect(show('t.shown.region', ['Shift+F6'])).toBe(IS_MAC ? '⇧F6' : 'Shift+F6')
-    expect(show('t.shown.rename', ['Shift+Enter', 'F2'])).toBe(IS_MAC ? '⇧⏎' : 'Shift+⏎')
+    expect(show('t.shown.rename', ['Shift+Enter', 'F2'])).toBe(IS_MAC ? '⇧⏎' : 'Shift+Enter')
     expect(show('t.shown.none', [])).toBeUndefined()
     expect(shownOrder(['F9', 'Alt+P', 'F4', 'Mod+B'])).toEqual(['Alt+P', 'Mod+B', 'F9', 'F4'])
   })
@@ -584,7 +598,7 @@ describe('hotkeys', () => {
     // hints show a chord that still works, or none
     expect(shortcutLabel('t.bold')).toBe(IS_MAC ? '⌘B' : 'Ctrl+B')
     expect(shortcutLabel('t.layer')).toBeUndefined()
-    expect(shortcutLabel('t.delete')).toBe('⌫')
+    expect(shortcutLabel('t.delete')).toBe(IS_MAC ? '⌫' : 'Backspace')
 
     setSingleKeysEnabled(true)
     expect(localStorage.getItem('superglass.singleKeys')).toBe('on')

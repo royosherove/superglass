@@ -3695,7 +3695,9 @@ has such a list: Ctrl+Y leads on Windows and Linux, Shift+Cmd+Z on a Mac, and bo
 The registry is also the one place that words a key. `formatChord` and `chordTokens` print a chord, and
 `keyWord('Alt')` gives a held key's word for a sentence: "Option" on a Mac, "Alt" elsewhere. Each answers for
 the person's own keyboard, or for the platform that is asked for. No other source types such a word:
-`src/commands/chordsByHand.test.ts` reads the quoted texts of the sources and fails on one that does.
+`src/commands/chordsByHand.test.ts` reads the quoted texts of the sources and fails on one that does. Enter and
+Backspace are printed as the signs ⏎ and ⌫ on a Mac and as the words "Enter" and "Backspace" elsewhere, as each
+keyboard marks them.
 
 The registry holds more commands than the ids below: in the running app
 `window.__app.allCommands()` gives every one. An id with no chord after it has none.

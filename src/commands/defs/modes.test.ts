@@ -68,8 +68,8 @@ describe('Full screen', () => {
     expect(document.fullscreenElement).toBe(document.documentElement)
     expect(getCommand(FULL_SCREEN)!.checked?.()).toBe(true)
     // No lock on keys in this browser: Esc is the browser's, and leaves at once. The key is said as the app prints keys.
-    expect(shortcutLabel(FULL_SCREEN)).toBe('Alt+⏎')
-    expect(toasts()).toEqual(['Full screen. Alt+⏎ or Esc leaves it.'])
+    expect(shortcutLabel(FULL_SCREEN)).toBe('Alt+Enter')
+    expect(toasts()).toEqual(['Full screen. Alt+Enter or Esc leaves it.'])
     // Nothing of the window went: the interface is where it was.
     expect(ui()).toMatchObject({ showUI: true, presenting: false })
   })
@@ -93,7 +93,7 @@ describe('Full screen', () => {
     runCommand(FULL_SCREEN)
     await answered()
     expect(screen.lock.lock).toHaveBeenCalledWith(['Escape'])
-    expect(toasts()).toEqual(['Full screen. Alt+⏎ leaves it. Hold Esc to leave too.'])
+    expect(toasts()).toEqual(['Full screen. Alt+Enter leaves it. Hold Esc to leave too.'])
     runCommand(FULL_SCREEN)
     expect(screen.lock.unlock).toHaveBeenCalledTimes(1)
   })
@@ -410,7 +410,7 @@ describe('the one table of the modes’ names', () => {
 })
 
 describe('what Full screen said about leaving', () => {
-  const SAID = 'Full screen. Alt+⏎ or Esc leaves it.'
+  const SAID = 'Full screen. Alt+Enter or Esc leaves it.'
 
   it('goes with the mode when the key leaves it: a sentence about a mode that is over does not stay on the page', async () => {
     runCommand(FULL_SCREEN)

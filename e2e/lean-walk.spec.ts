@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import type { Locator, Page } from '@playwright/test'
 import { backTo, CONNECT, landsConnected, MENU, MORE_ROWS, PLACE_SAYS, SHAPE, TEXT } from '../src/factory/words/leanLines.ts'
-import { ALONE_KEY, edgeCount, lastNodeIds, nodeCount, openApp, settled, shapeOnPage, ui, viewAtRest } from './helpers.ts'
+import { ALONE_KEY, edgeCount, ENTER_WORD, lastNodeIds, nodeCount, openApp, settled, shapeOnPage, ui, viewAtRest } from './helpers.ts'
 
 /*
  * WHAT THE RAIL OF TOOLS AND SHAPES GAVE, BY THE SIMPLE UI's OWN ROADS (UI-v2). The classic UI's rail at the
@@ -572,7 +572,7 @@ test('a look in 3D: in Build the tool line stands over the foot line, the open l
   const [shapes, lines] = [await nodeCount(page), await edgeCount(page)]
   const row = await rowFor(page, 'queue')
   // The line names the key that lands the kind on its own as the page says a chord, by the keyboard of the machine its browser runs on.
-  await expect(page.locator(LANDS)).toHaveText(landsConnected('Planner', ALONE_KEY))
+  await expect(page.locator(LANDS)).toHaveText(landsConnected('Planner', ALONE_KEY, ENTER_WORD))
 
   // The list has come to its place; the cube keeps its corner of the stage, and the drawing is what is on top at its face.
   await page.locator(LIST).evaluate((panel) => Promise.all(panel.getAnimations().map((one) => one.finished)))
