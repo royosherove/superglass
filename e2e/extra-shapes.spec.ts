@@ -263,6 +263,17 @@ const CASES: PackCase[] = [
     brings: '17 shapes',
     marks: [],
   },
+  {
+    pack: packOnDisk('starter'),
+    title: 'the Starter pack in a workspace: each of its two shapes lands by / as its file says; the star stands in My shapes',
+    shapes: 2,
+    // Step alone brings so many rows of the app's own that the pack's row is not drawn.
+    typedBefore: 'starter ',
+    leads: [],
+    places: placesOnSheet,
+    brings: '1 icon, 2 shapes',
+    marks: ['Star'],
+  },
 ]
 
 test('every folder of examples/extra-shapes has a case of its own', () => {

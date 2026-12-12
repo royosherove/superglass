@@ -315,6 +315,7 @@ describe('the allowed list', () => {
     ["the repository's address", 'git clone https://github.com/royosherove/superglass.git\ncd superglass\nnpm install', 'README.md'],
     ["the repository's address", '"homepage": "https://github.com/royosherove/superglass#readme",', 'package.json'],
     ["the repository's address", '"url": "https://github.com/royosherove/superglass/issues"', 'package.json'],
+    ["the repository's address", 'git clone https://github.com/royosherove/superglass-extra-shapes.git', 'examples/extra-shapes/README.md'],
     ["the website's address", 'Website: https://superglass.dev', 'README.md'],
     ['a made-up value', "const address = 'https://arch3d.example.com'", 'cli/doctor.test.ts'],
     ['a made-up value', "mkdtempSync(join(tmpdir(), 'arch3d-cli-'))", 'cli/cli.test.ts'],

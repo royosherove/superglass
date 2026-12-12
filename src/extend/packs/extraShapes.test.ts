@@ -19,6 +19,8 @@ const ROOT = resolve(import.meta.dirname, '../../../examples/extra-shapes')
 /** The one web address that a picture must hold: the namespace on its root, which makes the file an SVG. */
 const SVG_NAMESPACE = 'xmlns="http://www.w3.org/2000/svg"'
 const WEB_ADDRESS = /[a-z][a-z0-9+.-]*:\/\/|www\./i
+/** The page of a pack, written by `pack check --page`: the one file at a pack's top, beside the small file, that the app does not read. */
+const PACK_PAGE = 'README.md'
 
 interface PackOnDisk {
   id: string
@@ -63,6 +65,7 @@ describe('the packs of extra shapes (examples/extra-shapes)', () => {
     }
     const notOfAPack = PACKS.flatMap((pack) =>
       [...pack.files.keys()].filter((path) => {
+        if (path === PACK_PAGE) return false
         const read = readPackPath(path)
         return 'left' in read || read.kind === 'loosePicture' || (read.kind === 'shapePicture' && !pack.files.has(`shapes/${read.name}.json`))
       }).map((path) => `${pack.id}/${path}`),

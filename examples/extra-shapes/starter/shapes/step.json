@@ -1,0 +1,24 @@
+{
+  "name": "Step",
+  "label": "Next step",
+  "hint": "One thing to do on the way",
+  "group": "Flow",
+  "kind": "roundedBox",
+  "style": {
+    "fill": "#3d6dff",
+    "opacity": 0.9,
+    "strokeWidth": 2,
+    "fontSize": 14,
+    "bold": true
+  },
+  "size": {
+    "width": 150,
+    "depth": 80,
+    "height": 16
+  },
+  "words": "starter task todo",
+  "run": {
+    "role": "none"
+  },
+  "order": 20
+}

@@ -1,0 +1,13 @@
+{
+  "format": "superglass-pack",
+  "version": 1,
+  "name": "Starter",
+  "about": "A small pack to copy: one shape with a picture, one plain shape and one icon.",
+  "use": "When you start a pack of your own: copy this folder and change every file.",
+  "together": "A flag marks a place. A step is one thing to do on the way there.",
+  "release": "1.0.0",
+  "author": "Superglass",
+  "license": "MIT",
+  "samples": ["flag", "step"],
+  "brings": { "shapes": { "contract": 1 }, "icons": { "contract": 1 } }
+}

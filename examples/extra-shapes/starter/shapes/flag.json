@@ -1,0 +1,19 @@
+{
+  "name": "Flag",
+  "hint": "Marks a place to reach",
+  "group": "Flow",
+  "kind": "box",
+  "style": {
+    "fill": "#e4572e"
+  },
+  "size": {
+    "width": 80,
+    "depth": 80,
+    "height": 16
+  },
+  "words": "starter marker pin goal",
+  "run": {
+    "role": "none"
+  },
+  "order": 10
+}

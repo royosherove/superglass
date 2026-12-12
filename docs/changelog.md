@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- The folder `examples/extra-shapes` is laid out as a repository of packs: its README says how to install a
+  pack and how to make your own, each pack has a README, and the new pack `starter` is a small one to copy.
+  `superglass pack check examples/extra-shapes` checks all three.
 - In the 3D view, the small 3D model of the diagram inside a shape pops up into place and then turns slowly.
   With the pointer on it, the model grows to twice its size, or as large as the stage has room for.
 - In the 3D view, the card beside the pointer no longer shows the small flat picture of the diagram inside a
