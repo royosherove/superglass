@@ -31,9 +31,12 @@ export function diagramDepth(doc: ArchDocument): number {
   return trailOf(doc).length
 }
 
-/** Just the five content fields of a diagram, sharing the same objects (no copying). */
+/**
+ * Just the content fields of a diagram, sharing the same objects (no copying). `loops` is always among them, also
+ * when the diagram has none: laid over another diagram's content it must take that diagram's loops away.
+ */
 export function contentOf(d: DiagramContent): DiagramContent {
-  return { layers: d.layers, groundLayerId: d.groundLayerId, nodes: d.nodes, edges: d.edges, views: d.views }
+  return { layers: d.layers, groundLayerId: d.groundLayerId, nodes: d.nodes, edges: d.edges, loops: d.loops, views: d.views }
 }
 
 /** A new, empty sub-diagram with a single layer. */

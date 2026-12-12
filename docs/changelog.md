@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- A diagram file can hold loops. A loop is a line that goes from one shape out to another and back; it is
+  a thing of its own, not a connector. Loops are kept under `loops`, beside `edges`: each has a `home`
+  (the shape it starts from), an `end` (another shape of the same diagram) and a `color`. A diagram keeps
+  up to 2,000 loops and a file up to 20,000 in all. The 2D view draws a loop as an ellipse between its
+  two shapes, with one arrowhead on the way out and one on the way back. You cannot make a loop by hand
+  yet: only a file brings one. Not carried yet: the 3D view and the exports leave loops out, copy and
+  paste leave them out, wrapping shapes into a diagram drops the loops between them, and the outline that
+  agents read does not mention them. A copy of the app from before this change opens such a file, says it
+  ignored "loops", and leaves them out the next time it saves: reload any tab that was open before you
+  updated.
 - On Windows and Linux, Redo now shows Ctrl+Y, the key most Windows programs use, in the Edit menu and on the
   sheet of keyboard shortcuts. Ctrl+Shift+Z still redoes too, and nothing changes on a Mac, where Shift+Cmd+Z is
   shown and Cmd+Y also works.

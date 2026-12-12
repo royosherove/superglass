@@ -17,6 +17,7 @@ import { PeekMark } from './peekMark/PeekMark'
 import { bridge } from './bridge'
 import { stageContent, useDiagramTransition } from './diagramTransition'
 import { EdgesView } from './EdgesView'
+import { HomeLoopsView } from './homeLoops/HomeLoopsView'
 import { InsideLayer } from './inside/InsideLayer'
 import { cancelActiveGesture } from './interaction'
 import { InteractionOverlay } from './interaction/InteractionOverlay'
@@ -264,6 +265,7 @@ export function SceneCanvas() {
           <LayerSheets />
           <Lanes />
           <EdgesView />
+          <HomeLoopsView />
           <InsideLayer />
           <NodesView />
           <PacketsView />

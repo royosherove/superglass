@@ -53,6 +53,8 @@ import { orderedExplanation, withoutUnshown } from './explanation'
 import { pictureAllowance, readExplanation } from './explanationRead'
 import { DEFAULT_FACTORY_DOC, WORK_KINDS } from './factory'
 import { isMark, marksPattern, markWritten } from './formatMarks'
+import { homeLoopsOf, tallyHomeLoops } from './homeLoop'
+import type { NoHomeLoop } from './homeLoop'
 import { newId } from './ids'
 import { keepSheet } from './layerSheet'
 import { cleanText } from './line'
@@ -78,6 +80,7 @@ import type {
   EdgeItem,
   EdgeRef,
   EdgeStyle,
+  HomeLoop,
   Explanation,
   FactoryDoc,
   FactoryRun,
@@ -154,6 +157,10 @@ export const LIMITS = {
   edges: 40_000,
   /** Diagrams inside shapes. Far more than a document can use: each needs a shape to open it. */
   diagrams: 1_000,
+  /** Loops of any one diagram (model/homeLoop.ts). Of too many, the first are kept. */
+  loops: 2_000,
+  /** Loops in the whole document, counted as its shapes are. Of too many, the first are kept. */
+  loopsInAll: 20_000,
   /** Explanations in the whole document: a tenth of the shapes it may hold. Of too many, the first are kept. */
   explanations: 2_000,
   /** Characters of the pictures of all explanations together, as embedded. A picture past it is left out: never a refusal. */
@@ -340,8 +347,10 @@ function clip(text: string, length: number): string {
 /** A string quoted for a warning: short and on one line, whatever the file contained. */
 function quote(text: string): string {
   const short = text.length > 40 ? `${clip(text, 40)}…` : text
+  // Controls of both kinds, the separators that break a line, a zero-width space, a byte-order mark and every mark
+  // that turns the direction of text: a sentence goes to a terminal and to an agent as it is.
   // oxlint-disable-next-line no-control-regex -- control characters are exactly what must not reach a message
-  return `"${short.replace(/[\u0000-\u001f\u007f]/g, ' ')}"`
+  return `"${short.replace(/[\u0000-\u001f\u007f-\u009f\u061c\u200b\u200e\u200f\u2028-\u202e\u2066-\u2069\ufeff]/g, ' ')}"`
 }
 
 /** A value named for a warning. */
@@ -714,11 +723,15 @@ interface CollectionSpec {
   cut?: 'first' | 'last'
   /** An id that is usable everywhere else and not here. */
   reserved?: (id: string) => boolean
+  /** What `limit` is the limit of, where the document may hold several times as many: "diagram" for a diagram's loops. */
+  per?: string
 }
 
 const LAYERS: CollectionSpec = { key: 'layers', one: 'layer', many: 'layers', prefix: 'l', limit: LIMITS.layers, keyed: false }
 const NODES: CollectionSpec = { key: 'nodes', one: 'shape', many: 'shapes', prefix: 'n', limit: LIMITS.nodes, keyed: true }
 const EDGES: CollectionSpec = { key: 'edges', one: 'connector', many: 'connectors', prefix: 'e', limit: LIMITS.edges, keyed: true }
+// What people call loops (model/homeLoop.ts), never the connectors from a shape to itself. Too many never refuse a drawing.
+const HOME_LOOPS: CollectionSpec = { key: 'loops', one: 'loop', many: 'loops', prefix: 'h', limit: LIMITS.loops, keyed: true, cut: 'first', per: 'diagram' }
 const VIEWS: CollectionSpec = { key: 'views', one: 'saved view', many: 'saved views', prefix: 'v', limit: LIMITS.views, keyed: false }
 // The AI factory parts (docs/design/ai-factory-core.md, 2.5). A built-in scenario is never in a document, so its
 // id is not one a scenario of the document may have.
@@ -780,7 +793,7 @@ function collect(report: Report, value: unknown, spec: CollectionSpec): Collecte
     if (found <= spec.limit) return { from: 0, length: found }
     if (!spec.cut) throw tooMany(found, spec, within)
     report.add(
-      `There were ${count(found)} ${spec.many}${within}, more than the ${count(spec.limit)} ${NAME.display} keeps; kept the ${spec.cut} ${count(spec.limit)}.`,
+      `There were ${count(found)} ${spec.many}${within}, more than the ${count(spec.limit)} ${NAME.display} keeps${spec.per ? ` in one ${spec.per}` : ''}; kept the ${spec.cut} ${count(spec.limit)}.`,
     )
     return { from: spec.cut === 'first' ? 0 : found - spec.limit, length: spec.limit }
   }
@@ -888,6 +901,44 @@ function checkTotals(main: Raw, inside: Collected['items']): void {
       `This diagram has ${count(total)} ${spec.many}${counting}, more than the ${count(spec.limit)} ${NAME.display} can open.`,
       'too-large',
     )
+  }
+}
+
+/**
+ * How much of each diagram's `loops` is read, so that a whole document keeps no more loops than
+ * `LIMITS.loopsInAll`. They are counted as written across the main diagram and every diagram inside a shape before
+ * any is read, as shapes and connectors are (`checkTotals`); but too many loops never refuse a drawing: the first
+ * are kept, in the order the diagrams are read, each diagram to its own limit.
+ */
+function loopsToRead(report: Report, main: Raw, inside: Collected['items']): (written: unknown) => unknown {
+  // Each diagram's `loops` is listed once here: of a record of millions of entries the listing is the whole cost.
+  const sizes = new Map<unknown, number>()
+  const mostOf = (written: unknown) => Math.min(sizes.get(written) ?? sizeOf(written), HOME_LOOPS.limit)
+  let found = 0
+  let wanted = 0
+  for (const raw of [main, ...inside.map((item) => item.raw)]) {
+    const written = own(raw, HOME_LOOPS.key)
+    const size = sizeOf(written)
+    sizes.set(written, size)
+    found += size
+    wanted += mostOf(written)
+  }
+  let room = LIMITS.loopsInAll
+  if (wanted > room) {
+    report.add(
+      `There were ${count(found)} loops in this diagram, counting the diagrams inside its shapes, more than the ${count(room)} ${NAME.display} keeps in all; kept the first ${count(room)}.`,
+    )
+  }
+  return (written) => {
+    const most = mostOf(written)
+    const read = Math.min(most, room)
+    room -= read
+    if (read === most) return written
+    // Past the room nothing of it is read, and nothing of it is listed again.
+    if (read === 0) return undefined
+    if (Array.isArray(written)) return written.slice(0, read)
+    const record = written as Raw
+    return Object.fromEntries(Object.keys(record).slice(0, read).map((key) => [key, record[key]]))
   }
 }
 
@@ -1526,6 +1577,47 @@ function buildEdge(report: Report, raw: Raw, id: ID, resolveNode: Resolve, kinds
   style.finish()
   r.finish()
   return edge
+}
+
+/** Why a loop of a file is removed, as its sentence ends. */
+function homeLoopFault(no: NoHomeLoop): string {
+  switch (no.why) {
+    case 'noHome':
+      return 'its home is not a shape in the same diagram'
+    case 'noEnd':
+      return 'its end is not a shape in the same diagram'
+    case 'same':
+      return 'its home and its end are the same shape; a connector from a shape to itself belongs under "edges"'
+    case 'taken':
+      return `there is already a loop from this home to this end (${quote(no.by)})`
+  }
+}
+
+/**
+ * The loops of one diagram, held to the rules of a loop (model/homeLoop.ts) against the shapes that were read and
+ * the loops kept before it: one that breaks a rule is removed with one sentence. A colour that is none takes the
+ * next free one at its home. Each loop is read once: the tally answers for the loops kept so far.
+ */
+function buildHomeLoops(report: Report, value: unknown, nodes: Record<ID, NodeItem>, resolveNode: Resolve): Record<ID, HomeLoop> {
+  const loops: Record<ID, HomeLoop> = {}
+  const kept = tallyHomeLoops({ nodes })
+  for (const item of collect(report, value, HOME_LOOPS).items) {
+    const r = new Reader(report, `Loop ${quote(item.id)}${report.within}`, 'a loop', item.raw)
+    r.peek('id')
+    // No shape has an empty id: a reference that finds nothing is no shape of the diagram.
+    const home = resolveNode(r.peek('home')) ?? ''
+    const end = resolveNode(r.peek('end')) ?? ''
+    const no = kept.whyNot(home, end)
+    if (no !== null) {
+      report.add(`Loop ${quote(item.id)}${report.within} was removed: ${homeLoopFault(no)}.`)
+      continue
+    }
+    const loop = { id: item.id, home, end, color: r.required('color', color, kept.nextColor(home)) }
+    loops[item.id] = loop
+    kept.add(loop)
+    r.finish()
+  }
+  return loops
 }
 
 function whyNoEnd(end: 'source' | 'target', reference: unknown): string {
@@ -2805,6 +2897,8 @@ interface Whole {
   explanations: FoundExplanations
   /** The shapes and connectors of each diagram read so far (null: the main one), for what the scenarios point at. */
   drawn: Map<ID | null, Drawn>
+  /** The part of one diagram's `loops` that is read: the diagrams share what a document keeps (`loopsToRead`). */
+  loops: (written: unknown) => unknown
 }
 
 /**
@@ -2849,7 +2943,9 @@ function buildDrawing(report: Report, r: Reader, diagramId: ID | null, whole: Wh
       return id !== undefined && Object.hasOwn(edges, id) ? id : undefined
     },
   })
-  return { layers, groundLayerId, nodes, edges }
+  // Asked without `need`: a drawing with no loops says nothing of them, and none is filled in.
+  const loops = buildHomeLoops(report, whole.loops(r.peek('loops')), nodes, foundNodes.resolve)
+  return { layers, groundLayerId, nodes, edges, ...(Object.keys(loops).length > 0 ? { loops } : {}) }
 }
 
 function buildViews(report: Report, r: Reader): SavedView[] {
@@ -3079,7 +3175,8 @@ function parse(input: unknown): ParsedDocument {
   const phases = readPhases(collect(report, top.peek('phases'), PHASES).items, (id, entry) => new Reader(report, `Phase ${quote(id)}`, 'a phase', entry))
   const decisions = readDecisions(top.peek('decisions'), (note) => top.warn(note))
   const cover = readCover(top.peek('cover'), (note) => top.warn(note))
-  const whole: Whole = { resolveDiagram: foundDiagrams.resolve, artworks: new ArtworkTexts(), files, kinds, explanations, drawn: new Map() }
+  const loops = loopsToRead(report, raw, foundDiagrams.items)
+  const whole: Whole = { resolveDiagram: foundDiagrams.resolve, artworks: new ArtworkTexts(), files, kinds, explanations, drawn: new Map(), loops }
   const drawing = buildDrawing(report, top, null, whole)
   const settings = buildSettings(report, top)
   const views = buildViews(report, top)
@@ -3632,8 +3729,8 @@ type SavedDocument = Omit<ArchDocument, 'openDiagramId' | 'trail'>
 
 // Small, document-level things first, so they are in view when the file is opened in an editor; then the content
 // of the main diagram; then the diagrams inside its shapes, each in the same order.
-const DOCUMENT_KEYS = keysOf<SavedDocument>()(['format', 'version', 'id', 'name', 'settings', 'factory', 'explanations', 'decisions', 'cover', 'phases', 'layers', 'groundLayerId', 'views', 'nodes', 'edges', 'diagrams', 'files'])
-const DIAGRAM_KEYS = keysOf<SubDiagram>()(['id', 'name', 'layers', 'groundLayerId', 'views', 'nodes', 'edges'])
+const DOCUMENT_KEYS = keysOf<SavedDocument>()(['format', 'version', 'id', 'name', 'settings', 'factory', 'explanations', 'decisions', 'cover', 'phases', 'layers', 'groundLayerId', 'views', 'nodes', 'edges', 'loops', 'diagrams', 'files'])
+const DIAGRAM_KEYS = keysOf<SubDiagram>()(['id', 'name', 'layers', 'groundLayerId', 'views', 'nodes', 'edges', 'loops'])
 const SETTINGS_KEYS = keysOf<DocSettings>()(['background', 'layerSpacing', 'showLayerPlanes', 'showGrid', 'showShadows', 'gridSize', 'snapToGrid', 'labelMode', 'shapeTheme', 'dimLevel', 'sim'])
 const SIM_SETTINGS_KEYS = keysOf<SimSettings>()(['speed', 'maxPackets', 'seed', 'showCounters'])
 const LAYER_KEYS = keysOf<Layer>()(['id', 'name', 'visible', 'locked', 'color', 'solid', 'outlineOnly'])
@@ -3646,6 +3743,7 @@ const NODE_STYLE_KEYS = keysOf<NodeStyle>()(['fill', 'stroke', 'strokeWidth', 't
 const NODE_SIM_KEYS = keysOf<NodeSim>()(['role', 'rate', 'delay', 'routing'])
 const WORK_MARK_KEYS = keysOf<WorkMark>()(['color', 'glyph', 'form'])
 const EDGE_KEYS = keysOf<EdgeItem>()(['id', 'source', 'target', 'routing', 'label', 'labelAlong', 'logic', 'style', 'flow', 'factory', 'waypoints', 'explainedBy', 'phase', 'until'])
+const HOME_LOOP_KEYS = keysOf<HomeLoop>()(['id', 'home', 'end', 'color'])
 const EDGE_END_KEYS = keysOf<EdgeEnd>()(['nodeId', 'side', 'offset', 'inside', 'insideAt'])
 const INSIDE_PLACE_KEYS = keysOf<InsidePlace>()(['side', 'offset'])
 const EDGE_STYLE_KEYS = keysOf<EdgeStyle>()(['color', 'width', 'dash', 'arrowStart', 'arrowEnd', 'opacity'])
@@ -3781,6 +3879,11 @@ function orderContent(out: DiagramContent): void {
   out.views = each(out.views, orderedView)
   out.nodes = eachValue(out.nodes, orderedNode)
   out.edges = eachValue(out.edges, orderedEdge)
+  // Written only where a loop exists, and only the loops whose two shapes are there: a drawing without loops is
+  // the file it always was, and a loop that lost a shape is not handed to the reader to remove.
+  const loops = isRecord(out.nodes) && isRecord(out.loops) ? homeLoopsOf(out) : []
+  if (loops.length > 0) out.loops = Object.fromEntries(loops.map((loop) => [loop.id, ordered(loop, HOME_LOOP_KEYS)]))
+  else delete out.loops
 }
 
 function orderedDiagram(diagram: SubDiagram): SubDiagram {

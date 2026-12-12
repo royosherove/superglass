@@ -24,7 +24,7 @@ import { ticketInThreePhases } from './factory/ticketInThreePhases'
 import { factoryPack } from './factoryPack'
 import { layeredSystem } from './layeredSystem'
 import { aiSoftwareFactory } from './softwareFactory'
-import { kitchen, tiny } from './testing'
+import { homeLoops, kitchen, tiny } from './testing'
 import { whiteboardWorkflow } from './whiteboard'
 import { workflowFlat, workflowInLayers } from './workflow'
 
@@ -345,6 +345,14 @@ const REGISTRY: Sample[] = [
     testing: true,
     unlisted: true,
     build: artTest,
+  },
+  {
+    id: 'loops',
+    name: 'Home and three ends',
+    description: 'One shape with a loop to each of three others.',
+    testing: true,
+    unlisted: true,
+    build: inTheme(homeLoops),
   },
 ]
 

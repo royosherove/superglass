@@ -144,6 +144,15 @@ export const shapeOnPage = (page: Page, id: string) =>
 
 export const nodeCount = (page: Page) => page.evaluate(() => Object.keys(window.__app.useDoc.getState().doc.nodes).length)
 export const edgeCount = (page: Page) => page.evaluate(() => Object.keys(window.__app.useDoc.getState().doc.edges).length)
+/** How many loops the stage draws right now: the groups of its scene that are named by a loop. */
+export const homeLoopCount = (page: Page) =>
+  page.evaluate(() => {
+    let drawn = 0
+    window.__app.bridge.root!.scene.traverse((part: { name: string }) => {
+      if (part.name.startsWith('home-loop:')) drawn++
+    })
+    return drawn
+  })
 export const layerCount = (page: Page) => page.evaluate(() => window.__app.useDoc.getState().doc.layers.length)
 export const ui = <T>(page: Page, key: string) => page.evaluate((k) => window.__app.useUI.getState()[k], key) as Promise<T>
 

@@ -89,6 +89,25 @@ describe('parseDocument is not fooled by hostile files', () => {
     }
   })
 
+  it('a sentence that quotes an id of a file holds none of its unseen marks: each is a space', () => {
+    // Controls past ASCII, the marks that turn the direction of text, a zero-width space, the two separators and a byte-order mark, by their numbers.
+    const marks = [0x80, 0x85, 0x9b, 0x9f, 0x61c, 0x200b, 0x200e, 0x200f, 0x2028, 0x2029, 0x202a, 0x202e, 0x2066, 0x2069, 0xfeff]
+    for (const mark of marks.map((code) => String.fromCodePoint(code))) {
+      const id = `x${mark}y`
+      const input = handwritten()
+      at(input, 'nodes')[id] = { ...at(input, 'nodes', 'a') }
+      input.edges = { [id]: { source: { nodeId: 'a' }, target: { nodeId: 'b' } } }
+      input.loops = { [id]: { home: 'a', end: 'b', color: '#41e0ff' } }
+      const { warnings } = expectSound(input)
+      expect(warnings).toEqual(expect.arrayContaining([
+        'The shape id "x y" cannot be used; renamed it "n_1".',
+        'The connector id "x y" cannot be used; renamed it "e_1".',
+        'The loop id "x y" cannot be used; renamed it "h_1".',
+      ]))
+      for (const warning of warnings) expect(warning).not.toContain(mark)
+    }
+  })
+
   it('accepts things that are objects but not plain ones without being misled by them', () => {
     for (const odd of [new Date(), new Map([['kind', 'box']]), /regex/, new (class Shape { kind = 'cylinder' })(), Object.create(null)]) {
       const input = handwritten()
@@ -232,6 +251,9 @@ describe('parseDocument survives a wrong value in any place', () => {
         // The main diagram's connector, which nothing points at. (The one inside the first shape is what the
         // scenario's step travels and one of its changes names: with it gone, they go, and that is said.)
         '|edges\\.\\w+' +
+        // Loops are written only where a diagram has one: all of them may go, and any one, and the id a loop
+        // repeats under its key.
+        '|(diagrams\\.\\w+\\.)?loops(\\.\\w+(\\.id)?)?' +
         '|settings\\.(showShadows|shapeTheme|dimLevel)' +
         // How solid a layer's sheet is, or that it is outline only: a layer that does not say has the see-through sheet.
         '|(diagrams\\.\\w+\\.)?layers\\.\\d+\\.(solid|outlineOnly)' +

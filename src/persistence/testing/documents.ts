@@ -6,7 +6,7 @@ import { conceptById, createDocument, createEdge, createLayer, createNode, DEFAU
 import { COVER_LIMITS } from '../../model/cover'
 import { TODAY_LIMITS, TODAY_NUMBERS, type Today } from '../../model/today'
 import { flattenToRoot } from '../../model/diagrams'
-import type { ArchDocument, DiagramContent, EdgeFactory, EdgeItem, FactoryDoc, Layer, NodeFactory, NodeItem, RunSummary, ShapeKind, SubDiagram } from '../../model/types'
+import type { ArchDocument, DiagramContent, EdgeFactory, EdgeItem, FactoryDoc, HomeLoop, ID, Layer, NodeFactory, NodeItem, RunSummary, ShapeKind, SubDiagram } from '../../model/types'
 import { EXPLAIN_LIMITS, pictureOf } from '../../model/explanationRead'
 import { DOCUMENT_FORMAT, LIMITS, parseDocument, serializeDocument } from '../../model/validate'
 
@@ -21,8 +21,8 @@ export type Raw = Record<string, unknown>
 
 /**
  * T with every optional property made required, all the way down: the type of a fixture that leaves nothing out.
- * Shapes, layers and connectors are the exceptions to "every property": see `CompleteShape`, `CompleteLayer` and
- * `CompleteConnector`.
+ * Shapes, layers, connectors and diagrams are the exceptions to "every property": see `CompleteShape`,
+ * `CompleteLayer`, `CompleteConnector` and `CompleteDiagram`.
  */
 type Complete<T> = T extends NodeItem
   ? CompleteShape
@@ -32,6 +32,8 @@ type Complete<T> = T extends NodeItem
       ? CompleteConnector
     : T extends FactoryDoc
       ? CompleteFactory
+      : T extends DiagramContent
+      ? CompleteDiagram<T>
       : T extends readonly unknown[]
       ? { [K in keyof T]: Complete<T[K]> }
       : T extends object
@@ -62,6 +64,13 @@ type CompleteShape =
  * itself says one, and the fixture's connectors join two shapes. validate.loopLogic.test.ts holds that field.
  */
 type CompleteConnector = CompleteFields<Omit<EdgeItem, 'logic'>> & { logic?: never }
+
+/**
+ * A diagram (the document's main one too) that leaves nothing out but, where it cannot hold one, its loops: a
+ * loop needs two shapes, and a file has the key `loops` only where a loop exists. The fixture's main diagram and
+ * the first of its inner ones hold a loop; validate.homeLoops.test.ts holds that they do.
+ */
+type CompleteDiagram<T extends DiagramContent> = CompleteFields<Omit<T, 'loops'>> & { loops?: Record<ID, Required<HomeLoop>> }
 
 /**
  * A layer that leaves nothing out. Its sheet has a number or is outline only, never both (`Layer.outlineOnly`),
@@ -412,6 +421,9 @@ export const FULL: Complete<Omit<SavedDocument, 'files' | 'phases' | 'decisions'
       until: 'p_scale',
     },
   },
+  loops: {
+    h_ab: { id: 'h_ab', home: 'n_a', end: 'n_b', color: '#41e0ff' },
+  },
   settings: {
     background: '#f3f5f9',
     layerSpacing: 0,
@@ -586,6 +598,9 @@ export const FULL: Complete<Omit<SavedDocument, 'files' | 'phases' | 'decisions'
           phase: 'p_pilot',
           until: 'p_scale',
         },
+      },
+      loops: {
+        h_ab: { id: 'h_ab', home: 'n_c', end: 'n_a', color: '#ff8fb1' },
       },
       views: [
         { id: 'v_1', name: 'Close up', pose: { position: [50, 300, 120], target: [50, 0, 0], projection: 'perspective', zoom: 2 }, start: true },
@@ -849,7 +864,7 @@ export function problems(doc: ArchDocument): string[] {
   }
 
   // Nothing but "diagrams" is optional at the top: a parsed document never says which diagram is open.
-  if (!plain(doc, 'document', ['format', 'version', 'id', 'name', 'layers', 'groundLayerId', 'nodes', 'edges', 'settings', 'views'], ['diagrams', 'factory', 'explanations', 'files', 'phases', 'decisions', 'cover'])) {
+  if (!plain(doc, 'document', ['format', 'version', 'id', 'name', 'layers', 'groundLayerId', 'nodes', 'edges', 'settings', 'views'], ['loops', 'diagrams', 'factory', 'explanations', 'files', 'phases', 'decisions', 'cover'])) {
     return found
   }
   check(doc.format === DOCUMENT_FORMAT, 'format')
@@ -1312,6 +1327,23 @@ export function problems(doc: ArchDocument): string[] {
       }
     }
 
+    // Loops, only where the diagram has one: each from a shape of the diagram to another, and a pair only once.
+    if ('loops' in d && plain(d.loops, `${of}loops`, [], Object.keys(d.loops ?? {}))) {
+      const count = Object.keys(d.loops).length
+      check(count >= 1 && count <= 2000, `${of}loop count`)
+      const pairs = new Set<string>()
+      for (const [key, loop] of Object.entries(d.loops)) {
+        const w = `${of}loop ${key}`
+        if (!plain(loop, w, ['id', 'home', 'end', 'color'])) continue
+        check(loop.id === key && id(key), `${w} id`)
+        check(hex(loop.color), `${w} colour`)
+        check(loop.home !== loop.end && [loop.home, loop.end].every((shape) => typeof shape === 'string' && Object.hasOwn(d.nodes ?? {}, shape)), `${w} shapes`)
+        const pair = `${String(loop.home)} ${String(loop.end)}`
+        check(!pairs.has(pair), `${w} runs where another loop runs`)
+        pairs.add(pair)
+      }
+    }
+
     const viewIds = new Set<string>()
     check(Array.isArray(d.views) && d.views.length <= 200, `${of}view count`)
     check(!Array.isArray(d.views) || d.views.filter((view) => view?.start !== undefined).length <= 1, `${of}start view count`)
@@ -1355,7 +1387,7 @@ export function problems(doc: ArchDocument): string[] {
     check(Object.keys(doc.diagrams).length <= 1000, 'diagram count')
     for (const [key, diagram] of Object.entries(doc.diagrams)) {
       const w = `diagram ${key}`
-      if (!plain(diagram, w, ['id', 'name', 'layers', 'groundLayerId', 'nodes', 'edges', 'views'])) continue
+      if (!plain(diagram, w, ['id', 'name', 'layers', 'groundLayerId', 'nodes', 'edges', 'views'], ['loops'])) continue
       check(diagram.id === key && id(key), `${w} id`)
       check(name(diagram.name), `${w} name`)
       content(diagram, `${w}: `)

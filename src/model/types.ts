@@ -350,7 +350,21 @@ export interface SavedView {
   start?: true
 }
 
-/** The content of one diagram: its layers, shapes, connectors and saved views. */
+/**
+ * What people call a loop: from its home out to its end and back. A thing of its own: never a connector, and no
+ * run reads it. In code it is a HOME LOOP: `loop` alone means a connector from a shape to itself (loopLogic.ts).
+ */
+export interface HomeLoop {
+  id: ID
+  /** A shape of the same diagram: the loop leaves it and comes back to it. */
+  home: ID
+  /** Another shape of the same diagram, never the home. */
+  end: ID
+  /** Its own colour, the same in every view: never 'auto'. */
+  color: Color
+}
+
+/** The content of one diagram: its layers, shapes, connectors, loops and saved views. */
 export interface DiagramContent {
   /** Ordered bottom → top. */
   layers: Layer[]
@@ -358,6 +372,8 @@ export interface DiagramContent {
   groundLayerId: ID
   nodes: Record<ID, NodeItem>
   edges: Record<ID, EdgeItem>
+  /** In the order they were made. Left out (or undefined) when there is none; read through model/homeLoop.ts. */
+  loops?: Record<ID, HomeLoop>
   views: SavedView[]
 }
 

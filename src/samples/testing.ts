@@ -1,4 +1,5 @@
 import { BASIC_KINDS, createDocument, createEdge, createLayer, createNode, KINDS } from '../model/defaults'
+import { HOME_LOOP_COLORS, putHomeLoop } from '../model/homeLoop'
 import type { ArchDocument } from '../model/types'
 
 /**
@@ -21,6 +22,25 @@ export function tiny(): ArchDocument {
   ]) {
     doc.edges[e.id] = e
   }
+  return doc
+}
+
+/** One home and three ends, to its east, its north and its south-west, with a loop from the home to each. No connector. */
+export function homeLoops(): ArchDocument {
+  const doc = createDocument('Home and three ends')
+  // A layer of its own id: the same drawing at every load, so that two loads can be held against each other.
+  const ground = createLayer('Layer 1', 0, 'l_ground')
+  doc.layers = [ground]
+  doc.groundLayerId = ground.id
+  const layer = ground.id
+  const home = createNode({ id: 'n_home', layerId: layer, x: 0, z: 0, label: 'Home' })
+  const ends = [
+    createNode({ id: 'n_east', layerId: layer, x: 560, z: 0, label: 'East' }),
+    createNode({ id: 'n_north', layerId: layer, kind: 'cylinder', x: 0, z: -280, label: 'North' }),
+    createNode({ id: 'n_southwest', layerId: layer, kind: 'hexagon', x: -460, z: 200, label: 'South-west' }),
+  ]
+  for (const n of [home, ...ends]) doc.nodes[n.id] = n
+  ends.forEach((end, at) => putHomeLoop(doc, { id: `h_${end.id.slice(2)}`, home: home.id, end: end.id, color: HOME_LOOP_COLORS[at] }))
   return doc
 }
 
