@@ -26,8 +26,8 @@ const SHAPES = [
 ]
 const CONTAINER = { concept: 'c4-container', label: 'Container', kind: 'roundedBox', art: undefined, fill: '#45b6ff' }
 const PERSON = { concept: 'c4-person', label: 'Person', kind: 'person', art: undefined, fill: '#3d6dff' }
-const DATABASE = { concept: 'c4-database', label: 'Database', kind: 'cylinder', art: undefined, fill: '#45b6ff' }
-const QUEUE = { concept: 'c4-queue', label: 'Queue', kind: 'pipe', art: undefined, fill: '#45b6ff' }
+const DATABASE = { concept: 'c4-database', label: 'Database', kind: 'cylinder', art: undefined, fill: '#2fc55e' }
+const QUEUE = { concept: 'c4-queue', label: 'Queue', kind: 'pipe', art: undefined, fill: '#ff9a3d' }
 
 type Laid = { concept: string; label: string; kind: string; art?: string; fill: string }
 
@@ -121,7 +121,7 @@ test('a C4 person and a C4 container that are laid stay their outline, in their 
   expect(errors).toEqual([])
 })
 
-test('a C4 database and a C4 message queue that are laid stay a cylinder and a pipe, in the colour of a container, in every icon set', async ({ page }) => {
+test('a C4 database and a C4 message queue that are laid stay a green cylinder and an orange pipe in every icon set', async ({ page }) => {
   const errors = await openApp(page)
   await layTwoAndWalkTheSets(page, [['C4 database', DATABASE], ['C4 message queue', QUEUE]])
   expect(errors).toEqual([])
@@ -184,7 +184,7 @@ test('a Deployment node drawn round a C4 container goes inside a second Deployme
 
   const inner = (await putIn(page, [container], 'Deployment node')).zone
   const outer = (await putIn(page, [inner], 'Deployment node')).zone
-  for (const node of [inner, outer]) expect(await laid(page, node)).toMatchObject({ concept: 'c4-deployment-node', label: 'Deployment node', kind: 'zone', fill: '#45b6ff' })
+  for (const node of [inner, outer]) expect(await laid(page, node)).toMatchObject({ concept: 'c4-deployment-node', label: 'Deployment node', kind: 'zone', fill: '#9aa6c0' })
   expect(await holds(page, inner, container)).toBe(true)
   expect(await holds(page, outer, inner)).toBe(true)
   expect(errors).toEqual([])

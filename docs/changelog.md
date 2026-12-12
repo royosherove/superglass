@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- File, Browse examples has a new tab, "Loop engineering", with a first example: "One change, five loops"
+  shows a change on its way to production and the five loops that can send it back to the coding agent. Press
+  Play in the 2D view to watch small arrowheads travel round each loop.
+- In the C4 model pack a database is now green, a message queue orange and a deployment node grey-blue, so
+  the kinds of shape in a C4 diagram are easy to tell apart. Open an example under C4 to see it. Shapes in
+  drawings you saved keep their colour.
 - In AI factory, the dots that show which way a shape's connectors carry work now move on the drawing too:
   rest the pointer on a shape, and while its card shows, small dots in each connector's colour move along its
   connectors, toward the shape on what comes in and away from it on what goes out, in the flat view and in the

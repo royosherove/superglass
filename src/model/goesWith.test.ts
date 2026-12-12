@@ -227,7 +227,7 @@ describe('what goes with a gateway and with an approval gate', () => {
     expect(itemOf(offersFor(doc, shapes[2]), 'gate-inbox').has).toEqual({ shape: shapes[3], by: 'joined' })
   })
 
-  it('greys the row at each gateway and gate of the examples that has what counts: every LLM gateway, one tool gateway of three, one approval gate of six', () => {
+  it('greys the row at each gateway and gate of the examples that has what counts: every LLM gateway, one tool gateway of three, one approval gate of seven', () => {
     expect(inExamples('llm-gateway')).toEqual([
       'agent-platform-2027: LLM gateway has AWS Bedrock, joined',
       'ticket-to-pull-request: LLM gateway has AWS Bedrock, joined',
@@ -247,6 +247,7 @@ describe('what goes with a gateway and with an approval gate', () => {
       'factory-pack: Approval has none',
       'ai-software-factory: Approval has none',
       'whiteboard-workflow: Approval has none',
+      'five-loops: Approval has none',
     ])
   })
 

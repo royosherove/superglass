@@ -23,6 +23,7 @@ import { ticketToPullRequest } from './factory/ticketToPullRequest'
 import { ticketInThreePhases } from './factory/ticketInThreePhases'
 import { factoryPack } from './factoryPack'
 import { layeredSystem } from './layeredSystem'
+import { fiveLoops } from './loops/fiveLoops'
 import { aiSoftwareFactory } from './softwareFactory'
 import { homeLoops, kitchen, nestedHomeLoops, playingHomeLoops, tiny } from './testing'
 import { whiteboardWorkflow } from './whiteboard'
@@ -312,6 +313,15 @@ const REGISTRY: Sample[] = [
     // Three sheets one over the other say little in the flat view: it opens in 3D, on its saved view of the whole.
     opens: { mode: '3d', view: 'Overview' },
     build: c4InLayers,
+  },
+  {
+    id: 'five-loops',
+    name: 'One change, five loops',
+    description: 'One change on its way to production and the five loops that can send it back to the coding agent, each one wider and slower than the loop inside it.',
+    category: 'loop-engineering',
+    // Five rings inside each other on one sheet are read from above: it opens in the flat view.
+    opens: { mode: '2d' },
+    build: fiveLoops,
   },
   {
     id: 'line-to-finish',

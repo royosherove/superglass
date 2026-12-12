@@ -3,7 +3,7 @@ import type { Page } from '@playwright/test'
 import { CATEGORIES } from '../src/samples/categories.ts'
 import { TEXT_STEPS } from '../src/ui/settings/textSizeChoice.ts'
 import { exampleCard } from './exampleCard.ts'
-import { openApp, shapeOnPage, viewAtRest } from './helpers.ts'
+import { homeLoopCount, openApp, shapeOnPage, viewAtRest } from './helpers.ts'
 import { win } from './phasesWindow.ts'
 
 /**
@@ -524,5 +524,25 @@ test('the card “Abstract factories with phases” under “AI factories” ope
   const card = page.locator('.whatis')
   await expect(card).toContainText('Questions for a product')
   for (const question of ['Can it cap what a task or a team spends?', 'Does it turn to another model when one fails?', "Who holds the model makers' keys: you, or the gateway?"]) await expect(card).toContainText(question)
+  expect(errors).toEqual([])
+})
+
+test('the card “One change, five loops” stands alone under “Loop engineering”, the tab after “AI factories”; it opens its drawing in the flat view by itself from a stage in 3D, with five loops drawn', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  const errors = await openApp(page, 'sample=tiny&mode=3d')
+  await page.keyboard.press('ControlOrMeta+Alt+o')
+  await expect(tabs(page).nth(1)).toHaveText('AI factories')
+  await expect(tabs(page).nth(2)).toHaveText('Loop engineering')
+  await tabs(page).nth(2).click()
+  const cards = page.locator(`${DIALOG} .ex-card`)
+  await expect(cards).toHaveCount(1)
+  await expect(cards.locator('.ex-card__name')).toHaveText('One change, five loops')
+  await expect(cards.locator('.ex-card__meta')).toHaveText('1 layer, 10 shapes')
+  await cards.click()
+  await expect(page.locator(DIALOG)).toHaveCount(0)
+  await expect.poll(() => drawingName(page)).toBe('One change, five loops')
+  await expect.poll(() => page.evaluate(() => window.__app.useUI.getState().viewMode as string)).toBe('2d')
+  await viewAtRest(page)
+  await expect.poll(() => homeLoopCount(page)).toBe(5)
   expect(errors).toEqual([])
 })

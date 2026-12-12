@@ -4,7 +4,7 @@ import { drawableConcepts } from '../art/grammar'
 import { registerShapeTheme, shapeThemes } from '../art/registry'
 import { libraryEntries, searchLibrary } from '../ui/rail/library'
 import { contrast, resolveTextColor } from './colors'
-import { conceptById, conceptLook, CONCEPTS, createDocument, createNode, SHIPPED_PACKS } from './defaults'
+import { BACKGROUNDS, conceptById, conceptLook, CONCEPTS, createDocument, createNode, SHIPPED_PACKS } from './defaults'
 import type { ConceptSpec } from './defaults'
 import { resolveNodeFactory } from './factory'
 import { restyleNode } from './themes'
@@ -21,8 +21,8 @@ const SHAPES = [
   { id: 'c4-software-system', name: 'C4 software system', label: 'Software system', kind: 'roundedBox', size: { width: 200, depth: 120 }, fill: '#3d6dff' },
   { id: 'c4-external-system', name: 'C4 external system', label: 'External system', kind: 'roundedBox', size: { width: 200, depth: 120 }, fill: '#667085' },
   { id: 'c4-container', name: 'C4 container', label: 'Container', kind: 'roundedBox', size: { width: 200, depth: 120 }, fill: '#45b6ff' },
-  { id: 'c4-database', name: 'C4 database', label: 'Database', kind: 'cylinder', size: { width: 180, depth: 150, height: 70 }, fill: '#45b6ff' },
-  { id: 'c4-queue', name: 'C4 message queue', label: 'Queue', kind: 'pipe', size: { width: 220, depth: 90, height: 90 }, fill: '#45b6ff' },
+  { id: 'c4-database', name: 'C4 database', label: 'Database', kind: 'cylinder', size: { width: 180, depth: 150, height: 70 }, fill: '#2fc55e' },
+  { id: 'c4-queue', name: 'C4 message queue', label: 'Queue', kind: 'pipe', size: { width: 220, depth: 90, height: 90 }, fill: '#ff9a3d' },
   { id: 'c4-component', name: 'C4 component', label: 'Component', kind: 'box', size: { width: 180, depth: 100 }, fill: '#a8d8ff' },
   { id: 'c4-infrastructure-node', name: 'C4 infrastructure node', label: 'Infrastructure node', kind: 'box', size: { width: 180, depth: 100 }, fill: '#dfe5ee' },
 ] as const
@@ -30,10 +30,14 @@ const ZONES = [
   { id: 'c4-boundary', name: 'C4 boundary', label: 'System boundary' },
   { id: 'c4-deployment-node', name: 'C4 deployment node', label: 'Deployment node' },
 ] as const
+/** The grey-blue of a deployment node: the containers that run in it stand out from it. */
+const NODE_FILL = '#9aa6c0'
 const PLAIN: readonly string[] = SHAPES.map((shape) => shape.id)
 /** The ten in the order of their files: the two zones stand after the component, before the infrastructure node. */
 const IDS: readonly string[] = [...PLAIN.slice(0, -1), ...ZONES.map((zone) => zone.id), ...PLAIN.slice(-1)]
 const concept = (id: string): ConceptSpec => conceptById(id)!
+/** The colour of a plain shape, as the table says it. */
+const fillOf = (id: string) => SHAPES.find((shape) => shape.id === id)!.fill
 /** A shape as the pack's reader took it from its file. */
 const said = (id: string) => SHIPPED_PACKS.find((taken) => taken.id === 'c4')?.shapes.find((shape) => shape.id === id)
 const DRAWING = createDocument()
@@ -58,9 +62,11 @@ describe('the shapes of the C4 model', () => {
     }
   })
 
-  it('the words on a new C4 external system stand out from its colour by 4.5 to 1 or more', () => {
-    const box = createNode({ concept: 'c4-external-system', layerId: DRAWING.layers[0].id })
-    expect(contrast(resolveTextColor(box, DRAWING.settings.background), box.style.fill)).toBeGreaterThanOrEqual(4.5)
+  it('the words on a new C4 external system, database and message queue stand out from the colour of each by 4.5 to 1 or more, on every background of a drawing', () => {
+    for (const id of ['c4-external-system', 'c4-database', 'c4-queue']) {
+      const shape = createNode({ concept: id, layerId: DRAWING.layers[0].id })
+      for (const { color } of BACKGROUNDS) expect(contrast(resolveTextColor(shape, color), shape.style.fill), `${id} on ${color}`).toBeGreaterThanOrEqual(4.5)
+    }
   })
 
   it('run as the app\'s own: a C4 person starts work as User does, an external system answers as External system does', () => {
@@ -68,9 +74,9 @@ describe('the shapes of the C4 model', () => {
     expect(runOf('c4-external-system')).toEqual(runOf('external'))
   })
 
-  it('a database and a message queue are containers of other outlines: a cylinder and a pipe in the container\'s colour, each as its file says it', () => {
-    expect(said('c4-database')).toEqual({ id: 'c4-database', name: 'C4 database', label: 'Database', hint: 'A container that keeps data: a database or files', group: 'Architecture', kind: 'cylinder', plain: true, style: { fill: '#45b6ff' }, size: { width: 180, depth: 150, height: 70 }, run: { by: 'system', takes: 0.02 } })
-    expect(said('c4-queue')).toEqual({ id: 'c4-queue', name: 'C4 message queue', label: 'Queue', hint: 'A queue or a topic: a container that others write to and read from', group: 'Architecture', kind: 'pipe', plain: true, style: { fill: '#45b6ff' }, size: { width: 220, depth: 90, height: 90 }, run: { role: 'wait', takes: 0, varies: 0 } })
+  it('a database and a message queue are containers of other outlines and colours: a green cylinder and an orange pipe, each as its file says it', () => {
+    expect(said('c4-database')).toEqual({ id: 'c4-database', name: 'C4 database', label: 'Database', hint: 'A container that keeps data: a database or files', group: 'Architecture', kind: 'cylinder', plain: true, style: { fill: fillOf('c4-database') }, size: { width: 180, depth: 150, height: 70 }, run: { by: 'system', takes: 0.02 } })
+    expect(said('c4-queue')).toEqual({ id: 'c4-queue', name: 'C4 message queue', label: 'Queue', hint: 'A queue or a topic: a container that others write to and read from', group: 'Architecture', kind: 'pipe', plain: true, style: { fill: fillOf('c4-queue') }, size: { width: 220, depth: 90, height: 90 }, run: { role: 'wait', takes: 0, varies: 0 } })
   })
 
   it('a C4 database answers as Database does, and a C4 message queue holds work until it is taken, as Queue does', () => {
@@ -84,7 +90,7 @@ describe('the shapes of the C4 model', () => {
 
   it('a boundary, a deployment node and an infrastructure node are each as its file says it', () => {
     expect(said('c4-boundary')).toEqual({ id: 'c4-boundary', name: 'C4 boundary', label: 'System boundary', hint: 'One system, one container or one organisation, with its parts inside', group: 'Architecture', kind: 'zone', run: { role: 'none' } })
-    expect(said('c4-deployment-node')).toEqual({ id: 'c4-deployment-node', name: 'C4 deployment node', label: 'Deployment node', hint: 'A machine or a cloud region that runs a container or holds another node', group: 'Architecture', kind: 'zone', style: { fill: '#45b6ff' }, words: 'host docker kubernetes environment cluster', run: { role: 'none' } })
+    expect(said('c4-deployment-node')).toEqual({ id: 'c4-deployment-node', name: 'C4 deployment node', label: 'Deployment node', hint: 'A machine or a cloud region that runs a container or holds another node', group: 'Architecture', kind: 'zone', style: { fill: NODE_FILL }, words: 'host docker kubernetes environment cluster', run: { role: 'none' } })
     expect(said('c4-infrastructure-node')).toEqual({ id: 'c4-infrastructure-node', name: 'C4 infrastructure node', label: 'Infrastructure node', hint: 'A part of a deployment that runs no container', group: 'Architecture', kind: 'box', plain: true, style: { fill: '#dfe5ee' }, size: { width: 180, depth: 100 }, words: 'network' })
   })
 
@@ -95,13 +101,13 @@ describe('the shapes of the C4 model', () => {
 })
 
 describe('a C4 zone', () => {
-  it('is a region in every icon set and in a set the app does not have, the deployment node in the colour of a container', () => {
+  it('is a region in every icon set and in a set the app does not have, the deployment node in its grey-blue', () => {
     for (const theme of [...shapeThemes().map((set) => set.id), AWAY]) {
       for (const { id } of ZONES) {
         const look = conceptLook(concept(id), theme)
         expect({ kind: look.kind, art: look.art }, `${id} in ${theme}`).toEqual({ kind: 'zone', art: undefined })
       }
-      expect(conceptLook(concept('c4-deployment-node'), theme).style.fill, theme).toBe('#45b6ff')
+      expect(conceptLook(concept('c4-deployment-node'), theme).style.fill, theme).toBe(NODE_FILL)
     }
   })
 })

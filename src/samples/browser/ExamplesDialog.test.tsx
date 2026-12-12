@@ -34,6 +34,7 @@ describe('ExamplesDialog', () => {
     expect(tabs().map((tab) => [tab.textContent, tab.getAttribute('aria-selected')])).toEqual([
       ['Start here', 'true'],
       ['AI factories', 'false'],
+      ['Loop engineering', 'false'],
       ['Architecture', 'false'],
       ['C4', 'false'],
       ['Data', 'false'],

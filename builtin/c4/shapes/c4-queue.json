@@ -5,7 +5,7 @@
   "group": "Architecture",
   "kind": "pipe",
   "plain": true,
-  "style": { "fill": "#45b6ff" },
+  "style": { "fill": "#ff9a3d" },
   "size": { "width": 220, "depth": 90, "height": 90 },
   "run": { "role": "wait", "takes": 0, "varies": 0 },
   "order": 2200

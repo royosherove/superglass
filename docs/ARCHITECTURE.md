@@ -850,10 +850,11 @@ Exports in the AI factory interface (§4.20):
   `workflow-3d`, `dev-workflow`, `factory-pack`, `ai-software-factory`, `abstract-one-station`,
   `abstract-factory`, `whiteboard-workflow`, `layered-system`, `event-pipeline`, `when-an-event-fails`,
   `release-in-steps`, `threats-and-fixes`, `threats-in-layers`, `c4-three-levels`, `c4-deployment` and
-  `c4-in-layers`;
+  `c4-in-layers`; `five-loops`, the first example of the tab "Loop engineering";
   `line-to-finish` ("A line to finish", a drawing with three things left to fix on purpose, which ships with no
-  scenario of its own); and for tests and screenshots `tiny`, `kitchen` and `art-test` (the examples browser
-  leaves those three out). The examples browser shows its cards in tabs (`tabsOf` in
+  scenario of its own); and for tests and screenshots `tiny`, `kitchen`, `art-test`, `loops`,
+  `loops-nested` and `loops-play` (the examples browser leaves those six out). The examples browser shows its
+  cards in tabs (`tabsOf` in
   `samples/browser/catalog.ts`): "Start here", with the first example of each category that says `startHere`
   and "Blank diagram", then a tab for each category of `samples/categories.ts` that an example names
   (`SampleInfo.category`).
