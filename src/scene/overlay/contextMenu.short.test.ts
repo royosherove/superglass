@@ -5,12 +5,11 @@ import { registerViewCommands } from '../../commands/defs/factory'
 import { ADD_HOME_LOOP, homeLoopCommands } from '../../commands/defs/homeLoop'
 import { TITLE } from '../../commands/defs/homeLoopWords'
 import { doc, resetApp, select, ui } from '../../commands/defs/testkit'
-import { commandUnavailable, splitDefs } from '../../commands/meta'
+import { splitDefs } from '../../commands/meta'
 import { registerCommands, unregisterCommands } from '../../commands/registry'
 import { createNode } from '../../model/defaults'
 import { homeLoopsOf } from '../../model/homeLoop'
 import { useDoc } from '../../store/docStore'
-import { drawsHomeLoops } from '../../store/drawsHomeLoops'
 import { useUI } from '../../store/uiStore'
 import type { AppMode } from '../../store/uiStore'
 import { buildCommands } from '../../ui/factory/build/commands'
@@ -170,13 +169,12 @@ describe('"Add a loop" in the menu of exactly two shapes', () => {
     expect(idOutline(menu())[3]).toBe('connected')
   })
 
-  it('is greyed, with the reason of the command under its words, exactly in a view that draws no loops', () => {
+  it('can be pressed in the 2D view and in the 3D view', () => {
     select(['a', 'b'])
     for (const view of ['2d', '3d'] as const) {
       ui().setViewMode(view)
-      const draws = drawsHomeLoops(view)
-      expect(row()?.disabled, view).toBe(!draws)
-      expect(row()?.description, view).toBe(draws ? undefined : commandUnavailable(ADD_HOME_LOOP))
+      expect(row()?.disabled, view).toBe(false)
+      expect(row()?.description, view).toBeUndefined()
     }
   })
 

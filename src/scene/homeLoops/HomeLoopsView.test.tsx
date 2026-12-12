@@ -185,13 +185,25 @@ describe('the loops on the stage', () => {
     expect(names().map(highest)).toEqual([floor, floor, floor])
   })
 
-  it('the flat view tells the stage how to find the loop under a press, and the 3D view takes that back', () => {
+  it('the stage is told how to find the loop under a press in both views', () => {
     const told = vi.spyOn(interaction, 'setHomeLoopProbe')
     mount()
     expect(told).toHaveBeenLastCalledWith(expect.any(Function))
     act(() => useUI.setState({ viewMode: '3d' }))
-    expect(told).toHaveBeenLastCalledWith(null)
+    expect(told).toHaveBeenLastCalledWith(expect.any(Function))
     told.mockRestore()
+  })
+
+  it('in the 3D view a picked loop wears the colour of the selection on its way out and on every piece of its arch', () => {
+    mount()
+    act(() => useUI.setState({ viewMode: '3d', pickedHomeLoopId: 'h_east' }))
+    const { sheaf, firstPiece, pieces } = standing().get('h_east') as LoopStanding
+    const heights = piecesOf('h_east').filter((_, at) => at % 3 === 1)
+    expect(Math.max(...heights)).toBeGreaterThan(Math.min(...heights) + 30)
+    const colours = ((lineOf(sheaf) as THREE.Mesh).geometry.attributes.instanceColorStart as THREE.InterleavedBufferAttribute).data.array
+    const worn = Array.from({ length: 2 * pieces }, (_, end) => Array.from(colours.slice(firstPiece * PIECE_NUMBERS + 3 * end, firstPiece * PIECE_NUMBERS + 3 * end + 3)))
+    expect(worn).toEqual(worn.map(markColour))
+    expect(lineColourOf('h_north')).toEqual(ownColour('h_north'))
   })
 
   it('a loop is in the buffers once: its pieces and at most two arrowheads', () => {

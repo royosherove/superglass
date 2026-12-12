@@ -4,10 +4,9 @@ import type { ArchDocument } from '../model/types'
 import { HOME_LOOP_LOOK } from '../scene/homeLoops/drawn'
 import { loopsToDraw } from '../scene/homeLoops/sheaves'
 import { useDoc } from '../store/docStore'
-import { drawsHomeLoops } from '../store/drawsHomeLoops'
 import { shapesShownIn } from '../store/selectors'
 import { useUI } from '../store/uiStore'
-import { laidHomeLoops, lessMotionHolds, whyNoLoopTravels } from './loopsPlay'
+import { laidHomeLoops, lessMotionHolds, loopsTravelIn, whyNoLoopTravels } from './loopsPlay'
 import { docOf } from './testkit'
 
 /** Two shapes side by side and no connector; with `loop`, one loop from the first to the second. */
@@ -21,7 +20,7 @@ function twoShapes(loop: boolean, apart = 240): ArchDocument {
 function sceneShowsTravel(): boolean {
   const doc = useDoc.getState().doc
   const ui = useUI.getState()
-  if (!drawsHomeLoops(ui.viewMode) || lessMotionHolds()) return false
+  if (!loopsTravelIn(ui.viewMode) || lessMotionHolds()) return false
   const drawn = loopsToDraw(doc, layoutHomeLoops(doc, { shown: shapesShownIn(doc, ui.shownNodeIds) }), 1)
   return drawn.some(({ laid }) => laid.rx >= HOME_LOOP_LOOK.leastHeadRx)
 }

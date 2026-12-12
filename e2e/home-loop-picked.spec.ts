@@ -85,16 +85,17 @@ test('click a loop, Backspace removes it and keeps its shapes, undo brings it ba
     await picked(page, null)
   })
 
-  await test.step('the 3D view lets the pick go, and the flat view comes back with none', async () => {
+  await test.step('the pick stays through the 3D view and back', async () => {
     await drawn(page, 3)
     await picked(page, null)
     await clickLine(page, 'h_east')
     await picked(page, 'h_east')
-    await page.evaluate(() => window.__app.useUI.getState().setViewMode('3d'))
-    await picked(page, null)
-    await page.evaluate(() => window.__app.useUI.getState().setViewMode('2d'))
-    await drawn(page, 3)
-    await picked(page, null)
+    for (const view of ['3d', '2d']) {
+      await page.evaluate((mode) => window.__app.useUI.getState().setViewMode(mode), view)
+      await drawn(page, 3)
+      await viewAtRest(page)
+      await picked(page, 'h_east')
+    }
   })
 })
 

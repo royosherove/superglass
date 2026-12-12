@@ -94,11 +94,15 @@ export const DISTANCE_NUMBERS = 2
 export const HEAD_NUMBERS = 9
 const COLOUR_NUMBERS = 3
 
-/** What travels on a loop reads of it: how it lies, the stretches of both its halves that are shown, and its height. */
+/**
+ * What travels on a loop reads of it: how it lies, the stretches of both its halves that are shown, and its height.
+ * With them the highest point of its drawn line, for whoever asks how high the loop stands.
+ */
 export interface TravelledLoop {
   laid: LaidHomeLoop
   shown: readonly HomeLoopSpan[]
   height: number
+  top: number
 }
 
 /** The loops that are drawn together, as the arrays their line and their arrowheads are drawn from. */
@@ -452,7 +456,8 @@ export function createHomeLoopSheaves(): HomeLoopSheaves {
       // The shadow is in its own colour whatever its loop wears, and is written with either: its colour is of both.
       const shadows = writeShadow(sheaf, seat, drawn.shadow)
       stand(sheaf, loop.id, seat, { pieces, heads: Math.min(drawn.heads.length, HEADS_ROOM), shadows })
-      sheaf.travelled[seat] = { laid: loop.laid, shown: drawn.shown, height: drawn.height }
+      const top = drawn.segments.reduce((most, point) => Math.max(most, point.y), drawn.height)
+      sheaf.travelled[seat] = { laid: loop.laid, shown: drawn.shown, height: drawn.height, top }
       kept.set(loop.id, { ...loop, drawn, sheaf, wears })
     }
     for (const sheaf of [...sheaves.values()]) if (sheaf.ids.length === 0) sheaves.delete(sheaf.key)

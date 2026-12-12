@@ -1,8 +1,8 @@
-import type { LaidHomeLoop } from '../../geometry/homeLoopLayout'
 import type { ID, Vec3 } from '../../model/types'
+import type { Ray3 } from '../interaction/pick'
 import { piecesOfHalf } from './drawn'
 import { PIECE_NUMBERS, PIECES_ROOM } from './sheaves'
-import type { HomeLoopSheaves, LoopSheaf } from './sheaves'
+import type { HomeLoopSheaves, LoopSheaf, TravelledLoop } from './sheaves'
 
 /** A drawn loop under the pointer: its id, and the straight piece of its line that passes nearest, as it is drawn. */
 export interface HomeLoopFound {
@@ -10,77 +10,112 @@ export interface HomeLoopFound {
   piece: [Vec3, Vec3]
 }
 
-/** Where the pointer is on a plane, and how far from a line it still is on that line there, in world units. */
-export interface PlaceOnPlane {
-  x: number
-  z: number
-  reach: number
+/** The pointer's line of sight, and how far from a line the pointer still is on that line at a place, in world units. */
+export interface LineOfSight {
+  ray: Ray3
+  reach: (at: Vec3) => number
 }
 
 /** Two gaps that differ by less than this are even: the arrays hold a place to about seven digits. */
 const EVEN = 1e-3
+/** Under this a length is none. */
+const TINY = 1e-9
+
+/** One place that is written over for every loop: a loop that is passed by makes no object. */
+const spot: Vec3 = { x: 0, y: 0, z: 0 }
 
 /**
- * Whether a place is further from the whole ring of a loop than `reach`, by one sum on the ring's own axes: how
- * far the place is from the ring is never less than what this measures. The drawn line is straight pieces
- * inside the ring, at most `sag` off it.
+ * Whether the line of sight passes the whole loop by, further than its reach, by one sum. Seen from above the
+ * drawn line is straight pieces inside the ring of the loop, at most `sag` off it, between the height of its
+ * floor and its top. Seen from above, what of the line of sight runs between those two heights is a stretch,
+ * a point where the sight is straight down: its middle is held against the ring on the ring's own axes, which
+ * never measures more than how far the middle is from the ring. A place of the drawn line within the reach of
+ * the sight is, at its own height, no further from the sight than the reach over the slope of the sight. Where
+ * the sight runs level the sum is no number, and the loop is not passed by.
  */
-function passesBy(laid: LaidHomeLoop, place: PlaceOnPlane): boolean {
-  const dx = place.x - laid.centre.x
-  const dz = place.z - laid.centre.z
+function passesBy({ laid, height, top }: TravelledLoop, { ray, reach }: LineOfSight): boolean {
+  const { origin, direction } = ray
+  const low = (height - origin.y) / direction.y
+  const high = (top - origin.y) / direction.y
+  const middle = (low + high) / 2
+  // A pixel is worth most where the sight is furthest from the eye.
+  const furthest = Math.max(low, high)
+  spot.x = origin.x + direction.x * furthest
+  spot.y = origin.y + direction.y * furthest
+  spot.z = origin.z + direction.z * furthest
+  const stretch = (Math.abs(high - low) / 2) * Math.hypot(direction.x, direction.z)
+  const dx = origin.x + direction.x * middle - laid.centre.x
+  const dz = origin.z + direction.z * middle - laid.centre.z
   const along = (dx * laid.along.x + dz * laid.along.z) / laid.rx
   const across = (dx * laid.across.x + dz * laid.across.z) / laid.ry
   const sag = Math.max(laid.rx, laid.ry) * (1 - Math.cos(Math.PI / (2 * piecesOfHalf(laid))))
-  return Math.abs(Math.hypot(along, across) - 1) * Math.min(laid.rx, laid.ry) > place.reach + sag
+  return Math.abs(Math.hypot(along, across) - 1) * Math.min(laid.rx, laid.ry) > (reach(spot) + sag) / Math.abs(direction.y) + stretch
 }
 
-/** How far a place is from the nearest drawn piece of the loop in this room of a sheaf, and which piece that is. */
-function nearestPiece(sheaf: LoopSheaf, seat: number, pieces: number, place: PlaceOnPlane): { gap: number; first: number } {
+const within = (share: number): number => Math.max(0, Math.min(1, share))
+
+/**
+ * How near the line of sight passes to the nearest drawn piece of the loop in this room of a sheaf, which piece
+ * that is, and how far along the sight it is passed. The sum is that of `rayToPolyline` (interaction/pick.ts),
+ * on the numbers of the array.
+ */
+function nearestPiece(sheaf: LoopSheaf, seat: number, pieces: number, { origin, direction }: Ray3): { gap: number; first: number; along: number } {
   const { points } = sheaf
   let gap = Infinity
   let first = -1
+  let along = 0
   for (let piece = 0; piece < pieces; piece++) {
     const at = (seat * PIECES_ROOM + piece) * PIECE_NUMBERS
-    const fromX = points[at]
-    const fromZ = points[at + 2]
-    const runX = points[at + 3] - fromX
-    const runZ = points[at + 5] - fromZ
-    const length = runX * runX + runZ * runZ
-    const share = length === 0 ? 0 : Math.max(0, Math.min(1, ((place.x - fromX) * runX + (place.z - fromZ) * runZ) / length))
-    const away = Math.hypot(place.x - fromX - share * runX, place.z - fromZ - share * runZ)
+    const runX = points[at + 3] - points[at]
+    const runY = points[at + 4] - points[at + 1]
+    const runZ = points[at + 5] - points[at + 2]
+    const fromX = origin.x - points[at]
+    const fromY = origin.y - points[at + 1]
+    const fromZ = origin.z - points[at + 2]
+    const sightOnRun = direction.x * runX + direction.y * runY + direction.z * runZ
+    const length = runX * runX + runY * runY + runZ * runZ
+    const sightOnFrom = direction.x * fromX + direction.y * fromY + direction.z * fromZ
+    const runOnFrom = runX * fromX + runY * fromY + runZ * fromZ
+    // The nearest places of the two lines, then pulled back onto the piece and onto the sight ahead of the eye.
+    const skew = length - sightOnRun * sightOnRun
+    let share = skew > TINY ? within((runOnFrom - sightOnRun * sightOnFrom) / skew) : 0
+    const far = Math.max(0, sightOnRun * share - sightOnFrom)
+    if (length > TINY) share = within((sightOnRun * far + runOnFrom) / length)
+    const away = Math.hypot(fromX + direction.x * far - runX * share, fromY + direction.y * far - runY * share, fromZ + direction.z * far - runZ * share)
     if (away < gap) {
       gap = away
       first = at
+      along = far
     }
   }
-  return { gap, first }
+  return { gap, first, along }
 }
 
 /**
- * The drawn loop whose line passes nearest to the pointer, within its reach, or null. It reads what the sheaves
- * keep of each drawn loop (how it lies, its height, the pieces of its line as they are drawn) and asks no
- * outline: so a loop is found only on the stretches that are drawn of it, not under its two shapes and not in the
- * gap at a name. `where` answers the pointer's place on the plane of a height, with its reach there, or null
- * where it meets no such plane; it is asked once a height. A loop that `reacts` says no to is passed by. Of two
- * loops in reach the nearer line answers; at an even distance the one that lies over: the higher, then the one
- * of the later depth slot.
+ * The drawn loop whose line the pointer's line of sight passes nearest, within its reach, or null: in the flat
+ * view, where the sight is straight down, and in the 3D view, on the floor and on the arch alike. It reads what
+ * the sheaves keep of each drawn loop (how it lies, its two heights, the pieces of its line as they are drawn)
+ * and asks no outline: so a loop is found only on the stretches that are drawn of it, not under its two shapes
+ * and not in the gap at a name. The reach is asked at the piece that passes nearest. A loop that `reacts` says
+ * no to is passed by. Of two loops in reach the one that passes nearer as it is seen answers, by its share of
+ * its reach; of two that are even the one nearer to the eye, then the one of the later depth slot.
  */
-export function homeLoopAt(drawn: Pick<HomeLoopSheaves, 'sheaves' | 'standing'>, where: (height: number) => PlaceOnPlane | null, reacts: (id: ID) => boolean): HomeLoopFound | null {
-  const places = new Map<number, PlaceOnPlane | null>()
-  let best: { id: ID; sheaf: LoopSheaf; first: number; gap: number; height: number } | null = null
+export function homeLoopAt(drawn: Pick<HomeLoopSheaves, 'sheaves' | 'standing'>, sight: LineOfSight, reacts: (id: ID) => boolean): HomeLoopFound | null {
+  let best: { id: ID; sheaf: LoopSheaf; first: number; near: number; along: number } | null = null
   for (const sheaf of drawn.sheaves.values()) {
+    const { points } = sheaf
     for (let seat = 0; seat < sheaf.ids.length; seat++) {
-      const { laid, height } = sheaf.travelled[seat]
-      if (!places.has(height)) places.set(height, where(height))
-      const place = places.get(height)
-      if (!place || passesBy(laid, place)) continue
+      if (passesBy(sheaf.travelled[seat], sight)) continue
       const id = sheaf.ids[seat]
-      const { gap, first } = nearestPiece(sheaf, seat, drawn.standing.get(id)?.pieces ?? 0, place)
-      if (gap > place.reach) continue
-      const even = best !== null && Math.abs(gap - best.gap) <= EVEN
-      const over = best !== null && (height > best.height || (height === best.height && sheaf.slot > best.sheaf.slot))
-      if (best !== null && (even ? !over : gap > best.gap)) continue
-      if (reacts(id)) best = { id, sheaf, first, gap, height }
+      const { gap, first, along } = nearestPiece(sheaf, seat, drawn.standing.get(id)?.pieces ?? 0, sight.ray)
+      if (first < 0) continue
+      const reach = sight.reach({ x: points[first], y: points[first + 1], z: points[first + 2] })
+      if (gap > reach) continue
+      const near = gap / reach
+      const even = best !== null && Math.abs(near - best.near) * reach <= EVEN
+      const inFront = best !== null && (along < best.along - EVEN || (along <= best.along + EVEN && sheaf.slot > best.sheaf.slot))
+      if (best !== null && (even ? !inFront : near > best.near)) continue
+      if (reacts(id)) best = { id, sheaf, first, near, along }
     }
   }
   if (!best) return null

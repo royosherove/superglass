@@ -8,7 +8,7 @@ import type { Gestures } from '../../pointer/gestures'
 import { DEFAULT_SCROLL } from '../../pointer/scroll'
 import type { Scroll } from '../../pointer/scroll'
 import { boxAtRest, PAN_BY_DRAG, panWhileOrbiting, viewAtRest, whilePanning, zoomInSentence } from '../../pointer/words'
-import { drawsHomeLoops } from '../../store/drawsHomeLoops'
+import { dragDrawsHomeLoop } from '../../store/dragDrawsHomeLoop'
 import type { GestureKind, PlacingSpec, Tool, ViewMode } from '../../store/uiStore'
 import { cutSentence } from '../layers/layerMath'
 import type { CutWords } from '../layers/layerMath'
@@ -194,9 +194,9 @@ function gestureHint(gesture: GestureKind, ctx: HintContext, keys: KeyNames): st
       // was on makes a loop, which nothing else on the stage says. A zone takes none: on one the hint promises none.
       if (ctx.tool === 'connect') return `Release on, or click, the shape to connect to.${ctx.firstTakesLoop === false ? '' : ' Click the same shape again to connect it to itself.'} Esc cancels.`
       // A drag from a dot is also how a loop is made, with the key held at the press: said here, where the dot is
-      // in hand, and only where a loop can be seen and the shape can have one.
+      // in hand, and only where a drag from a dot draws one and the shape can have one.
       return `Release on a shape to connect. Release on empty space to choose a shape to connect to.${
-        drawsHomeLoops(ctx.viewMode) && ctx.firstTakesLoop !== false ? ` ${keys.mod} + drag a dot makes a loop.` : ''
+        dragDrawsHomeLoop(ctx.viewMode) && ctx.firstTakesLoop !== false ? ` ${keys.mod} + drag a dot makes a loop.` : ''
       }`
     case 'homeLoop': {
       // What a release would do where the pointer is: over empty space, over a shape that can be the end, and

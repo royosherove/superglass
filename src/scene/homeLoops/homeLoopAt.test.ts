@@ -4,24 +4,50 @@ import { drawingOf } from '../../geometry/testing/homeLoops'
 import type { Placed } from '../../geometry/testing/homeLoops'
 import { createNode } from '../../model/defaults'
 import { pointInFootprint } from '../../model/geometry'
-import type { ArchDocument } from '../../model/types'
+import type { ArchDocument, Vec3 } from '../../model/types'
 import { LIMITS } from '../../model/validate'
 import { quickestOf } from '../../testing/time'
 import { homeLoopAt } from './homeLoopAt'
+import type { LineOfSight } from './homeLoopAt'
 import { createHomeLoopSheaves, loopsToDraw, PIECE_NUMBERS } from './sheaves'
 import type { HomeLoopSheaves, LoopSheaf } from './sheaves'
 
-/** Which drawn loop lies under a place, asked of the arrays that draw the loops: no mesh, no camera. */
+/** Which drawn loop the pointer's line of sight passes, asked of the arrays that draw the loops: no mesh, no camera. */
 
-function drawnOf(doc: ArchDocument): HomeLoopSheaves {
+/** The loops of a diagram as the flat view draws them, or with their arches as the 3D view does. */
+function drawnOf(doc: ArchDocument, arched = false): HomeLoopSheaves {
   const drawn = createHomeLoopSheaves()
-  drawn.take(loopsToDraw(doc, layoutHomeLoops(doc), 12))
+  drawn.take(loopsToDraw(doc, layoutHomeLoops(doc), 12, arched))
   return drawn
 }
 
 const all = () => true
-/** The pointer over this place of every plane, with this reach. */
-const over = (x: number, z: number, reach = 7) => () => ({ x, z, reach })
+/** The pointer straight over this place, as the flat view looks, with this reach. */
+const over = (x: number, z: number, reach = 7): LineOfSight => ({ ray: { origin: { x, y: 10_000, z }, direction: { x: 0, y: -1, z: 0 } }, reach: () => reach })
+
+const SLANT = { x: 0.48, y: -0.6, z: -0.64 }
+/** A line of sight that runs this way through a point, from 3,000 before it, with this reach. */
+function through(point: Vec3, reach: number | ((at: Vec3) => number) = 7, direction: Vec3 = SLANT): LineOfSight {
+  const origin = { x: point.x - 3000 * direction.x, y: point.y - 3000 * direction.y, z: point.z - 3000 * direction.z }
+  return { ray: { origin, direction }, reach: typeof reach === 'number' ? () => reach : reach }
+}
+
+/** The pieces of a loop's drawn line, each by its two ends. */
+function piecesOf(drawn: HomeLoopSheaves, id: string): [Vec3, Vec3][] {
+  const { firstPiece, pieces } = drawn.standing.get(id) as { firstPiece: number; pieces: number }
+  const { points } = sheafOf(drawn, id)
+  const end = (at: number): Vec3 => ({ x: points[at], y: points[at + 1], z: points[at + 2] })
+  return Array.from({ length: pieces }, (_, piece) => [end((firstPiece + piece) * PIECE_NUMBERS), end((firstPiece + piece) * PIECE_NUMBERS + 3)])
+}
+
+/** The middle of the highest piece of a loop's arch, and of a piece on the floor in the middle of its way out. */
+function onArch(drawn: HomeLoopSheaves, id: string): { apex: Vec3; floor: Vec3 } {
+  const middle = ([from, to]: [Vec3, Vec3]): Vec3 => ({ x: (from.x + to.x) / 2, y: (from.y + to.y) / 2, z: (from.z + to.z) / 2 })
+  const middles = piecesOf(drawn, id).map(middle)
+  const low = Math.min(...middles.map(({ y }) => y))
+  const flat = middles.filter(({ y }) => y === low)
+  return { apex: middles.reduce((highest, one) => (one.y > highest.y ? one : highest)), floor: flat[Math.floor(flat.length / 2)] }
+}
 
 const sheafOf = (drawn: HomeLoopSheaves, id: string): LoopSheaf => drawn.sheaves.get(drawn.standing.get(id)?.sheaf ?? '') as LoopSheaf
 
@@ -68,7 +94,6 @@ describe('the loop under a point', () => {
     expect(Math.abs(edge.z - top.z)).toBeLessThan(2)
     expect(homeLoopAt(drawn, over(edge.x, edge.z - 6), all)?.id).toBe('home>far')
     expect(homeLoopAt(drawn, over(edge.x, edge.z - 8.5), all)).toBeNull()
-    expect(homeLoopAt(drawn, () => null, all)).toBeNull()
   })
 
   it('at an even distance the loop that lies over answers: the later depth slot', () => {
@@ -137,5 +162,86 @@ describe('the loop under a point', () => {
     expect(found.every((id) => id !== undefined)).toBe(true)
     expect(found.filter((id, run) => id === asked[run]).length).toBeGreaterThanOrEqual(9)
     expect(ms).toBeLessThan(4)
+  })
+})
+
+describe('the loop that a slanted line of sight passes, as the 3D view draws it', () => {
+  const pair = (): ArchDocument =>
+    drawingOf(
+      [
+        { id: 'home', x: 0, z: 0 },
+        { id: 'end', x: 500, z: 0 },
+      ],
+      [['home', 'end']],
+    )
+
+  it('a loop is found on its arch and on its way out on the floor, within the reach, and not on the floor under its arch', () => {
+    const drawn = drawnOf(pair(), true)
+    const { apex, floor } = onArch(drawn, 'home>end')
+    expect(apex.y).toBeGreaterThan(floor.y + 60)
+    const onTheArch = homeLoopAt(drawn, through(apex), all)
+    expect(onTheArch?.id).toBe('home>end')
+    // The answer names the piece of the arch, where it stands.
+    expect(onTheArch?.piece.every((end) => end.y > floor.y + 60)).toBe(true)
+    expect(homeLoopAt(drawn, through(floor), all)?.id).toBe('home>end')
+    // The arch runs east to west at its top: a sight line that passes over it is found within the reach and not beyond.
+    const steep = { x: 0, y: -0.8, z: -0.6 }
+    const up = (by: number): Vec3 => ({ x: apex.x, y: apex.y + by / 0.6, z: apex.z })
+    expect(homeLoopAt(drawn, through(up(6), 7, steep), all)?.id).toBe('home>end')
+    expect(homeLoopAt(drawn, through(up(8.5), 7, steep), all)).toBeNull()
+    // Under the top of the arch nothing is drawn on the floor: seen at a slant that place is far from the line.
+    expect(homeLoopAt(drawn, through({ x: apex.x, y: floor.y, z: apex.z }), all)).toBeNull()
+    // Straight down that place is under the arch, as in the flat view it is on the way back.
+    expect(homeLoopAt(drawn, over(apex.x, apex.z), all)?.id).toBe('home>end')
+    expect(homeLoopAt(drawn, through(apex), () => false)).toBeNull()
+  })
+
+  it('of two loops in reach the one that passes nearer in pixels answers, and of two that are even the one nearer to the eye', () => {
+    const storeys = drawingOf(
+      [
+        { id: 'a', x: 0, z: 0 },
+        { id: 'b', x: 500, z: 0 },
+        { id: 'c', x: 0, z: 900, layer: 'upper' },
+        { id: 'd', x: 500, z: 900, layer: 'upper' },
+      ],
+      [
+        ['a', 'b'],
+        ['c', 'd'],
+      ],
+    )
+    const drawn = drawnOf(storeys, true)
+    const [lower, upper] = [onArch(drawn, 'a>b').floor, onArch(drawn, 'c>d').floor]
+    expect(upper.y).toBeGreaterThan(lower.y + 100)
+    const length = Math.hypot(upper.x - lower.x, upper.y - lower.y, upper.z - lower.z)
+    const down = { x: (lower.x - upper.x) / length, y: (lower.y - upper.y) / length, z: (lower.z - upper.z) / length }
+    const back = { x: -down.x, y: -down.y, z: -down.z }
+    // One line of sight through a place on each line: both are passed at no distance, and the one that is met first answers.
+    expect(homeLoopAt(drawn, through(upper, 7, down), all)?.id).toBe('c>d')
+    expect(homeLoopAt(drawn, through(lower, 7, back), all)?.id).toBe('a>b')
+    // A sight line 10 beside the lower line, with both in a wide reach: the lower one is nearer.
+    const beside = { x: lower.x, y: lower.y + 10 / 0.8, z: lower.z }
+    const south = { x: 0, y: -0.6, z: -0.8 }
+    expect(homeLoopAt(drawn, through(beside, 5000, south), all)?.id).toBe('a>b')
+    // Where a pixel is worth far more on the upper storey, the upper line is nearer as it is seen.
+    const worth = (at: Vec3) => (at.y > (lower.y + upper.y) / 2 ? 1e7 : 20)
+    expect(homeLoopAt(drawn, through(beside, worth, south), all)?.id).toBe('c>d')
+  })
+
+  it('the loop on a slanted line of sight is found among 2,000 arched loops at one shape in under 8 ms', () => {
+    const shapes: Placed[] = [{ id: 'home', x: 0, z: 0 }]
+    for (let at = 0; at < LIMITS.loops; at++) {
+      const reach = 500 + 190 * Math.sqrt(at)
+      shapes.push({ id: `e${at}`, x: Math.round(Math.cos(at * 2.399963) * reach), z: Math.round(Math.sin(at * 2.399963) * reach) })
+    }
+    const drawn = drawnOf(drawingOf(shapes, shapes.slice(1).map(({ id }) => ['home', id] as const)), true)
+    expect(drawn.standing.size).toBe(LIMITS.loops)
+    const asked = Array.from({ length: 12 }, (_, run) => `home>e${150 * run + 7}`)
+    const sights = asked.map((id) => through(onArch(drawn, id).apex))
+    const found: (string | undefined)[] = []
+    const ms = quickestOf(12, (run) => found.push(homeLoopAt(drawn, sights[run], all)?.id))
+    // Each line of sight runs through the arch of the loop it was read from: that loop, or one that it passes nearer to the eye, answers.
+    expect(found.every((id) => id !== undefined)).toBe(true)
+    expect(found.filter((id, run) => id === asked[run]).length).toBeGreaterThanOrEqual(9)
+    expect(ms).toBeLessThan(8)
   })
 })

@@ -12,7 +12,7 @@ import type { ID, Vec2, Vec3 } from '../../model/types'
 import { wordsAreAll } from '../../model/wordsAreAll'
 import { getDoc, useDoc } from '../../store/docStore'
 import type { DocState } from '../../store/docStore'
-import { drawsHomeLoops } from '../../store/drawsHomeLoops'
+import { dragDrawsHomeLoop } from '../../store/dragDrawsHomeLoop'
 import { isLayerInert, isNodeShown } from '../../store/selectors'
 import { useUI } from '../../store/uiStore'
 import type { UIState } from '../../store/uiStore'
@@ -749,8 +749,8 @@ export function dotPointerDown(e: ThreeEvent<PointerEvent>, nodeId: ID, side: Do
   // came (overlay/editorSession.ts), and the connector is pulled on a stage where nobody types.
   if (ui.editing) ui.setEditing(null)
   const press = pressOf(native)
-  // With Mod held at the press the drag draws a loop out of the shape, where a loop can be seen and the shape can have one.
-  const drawsLoop = press.mods.mod && drawsHomeLoops(ui.viewMode) && getDoc().nodes[nodeId].kind !== 'zone'
+  // With Mod held at the press the drag draws a loop out of the shape, where a drag from a dot draws one and the shape can have one.
+  const drawsLoop = press.mods.mod && dragDrawsHomeLoop(ui.viewMode) && getDoc().nodes[nodeId].kind !== 'zone'
   start(drawsLoop ? createHomeLoopGesture(press, { nodeId, side }) : createConnectGesture(press, { nodeId, side }), native)
 }
 

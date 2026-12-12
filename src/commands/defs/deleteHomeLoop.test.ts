@@ -40,6 +40,20 @@ describe('a picked loop and the keys', () => {
     resetApp()
   })
 
+  it('in the 3D view Delete removes the picked loop in one step of Undo and keeps both its shapes', () => {
+    ui().setViewMode('3d')
+    const id = withPickedLoop()
+    const before = { shapes: shapes(), steps: steps() }
+    expect(picked()).toBe(id)
+    runCommand('edit.delete')
+    expect(loops()).toEqual([])
+    expect(shapes()).toEqual(before.shapes)
+    expect(steps()).toBe(before.steps + 1)
+    useDoc.getState().undo()
+    expect(loops()).toEqual([id])
+    expect(steps()).toBe(before.steps)
+  })
+
   it('Delete removes the picked loop and keeps both shapes; one Undo brings it back, not picked', () => {
     for (const key of ['Backspace', 'Delete']) {
       resetApp()

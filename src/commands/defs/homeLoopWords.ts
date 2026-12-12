@@ -18,8 +18,6 @@ export const SELECT_FIRST = 'Select one shape, or two, first'
 export const NOT_A_ZONE = 'A zone cannot have a loop: select a shape'
 /** Why it is greyed with one shape selected: no other shape can be chosen, or a loop runs from it to each already. */
 export const NO_END = 'There is no other shape for a loop to go to'
-/** Why it is greyed in the 3D view. */
-export const IN_2D = 'Loops are added in the 2D view: switch to it first'
 /**
  * Why it is greyed while presenting.
  * @param key the key that stops presenting, as a hint says a key: empty where it has none

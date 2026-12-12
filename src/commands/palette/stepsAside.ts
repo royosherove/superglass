@@ -898,7 +898,7 @@ export const STEPS_ASIDE: readonly StepsAside[] = [
     upTo: ['loop'],
     from: 'loop',
     inBasicToo: true,
-    why: '"loop" is the word for the loop that runs from one shape out to another and back. Typed whole with one or two shapes selected in the 2D view, where "Add a loop" can run, it leads with that command, and the three shapes with the word in their names stand right under it. In Basic too: Enter would else arm the shape "Agent loop" where a person asked for the thing by its name. On the way to the word, and wherever the command cannot run, that shape leads as it did.',
+    why: '"loop" is the word for the loop that runs from one shape out to another and back. Typed whole with one or two shapes selected, where "Add a loop" can run, it leads with that command, and the three shapes with the word in their names stand right under it. In Basic too: Enter would else arm the shape "Agent loop" where a person asked for the thing by its name. On the way to the word, and wherever the command cannot run, that shape leads as it did.',
   },
   {
     aside: 'insert.concept.abstract-station-learn',
@@ -1099,7 +1099,7 @@ export const STANDS_BEHIND: readonly StandsBehind[] = [
     commands: ['insert.homeLoop'],
     words: ['loop'],
     alsoWhileItCannotRun: true,
-    why: 'The command that adds a loop from one shape out to another and back has a title and keywords of everyday words ("add", "a", "make", "out", "back", "return", "round") and rests unless one or two shapes are selected in the 2D view. It stands behind until "loop" is typed whole and, while it cannot run, behind whatever is typed: "add", "make", "return" and "loo" lead with what they led with before it came. With "loop" typed whole where it can run it leads (its pair of the table above).',
+    why: 'The command that adds a loop from one shape out to another and back has a title and keywords of everyday words ("add", "a", "make", "out", "back", "return", "round") and rests unless one or two shapes are selected. It stands behind until "loop" is typed whole and, while it cannot run, behind whatever is typed: "add", "make", "return" and "loo" lead with what they led with before it came. With "loop" typed whole where it can run it leads (its pair of the table above).',
   },
   {
     commands: ['settings.connections'],

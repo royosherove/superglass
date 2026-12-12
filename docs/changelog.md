@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- In the 3D view too, select two shapes and add a loop between them: right-click either one and choose "Add a
+  loop", or press Alt+Shift+L (Option+Shift+L on a Mac). Click a loop there, on its arch or on its line on the
+  floor, to pick it; Backspace or Delete removes it.
 - Insert > My shapes lists each of your packs by its name alone, whether you copied its folder into `packs/` or
   installed it with `superglass pack install`. The words "copied by hand" after the name are gone.
 - Zoomed out, the title of a zone that opens a diagram stays clear of the mark in the zone's corner: a long

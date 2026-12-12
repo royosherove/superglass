@@ -2343,7 +2343,7 @@ const A_SHAPE_CONNECTED_TO_ITSELF: FirstRows[] = [
 ]
 
 /*
- * “ADD A LOOP” can run with one or two shapes selected in the 2D view. “loop” is its word: typed whole where the command can run it leads with it, above the
+ * “ADD A LOOP” can run with one or two shapes selected. “loop” is its word: typed whole where the command can run it leads with it, above the
  * three shapes that have the word in their names (its pair of ./stepsAside.ts). On the way to the word, and while the command cannot run, it stands behind
  * whatever is typed (`STANDS_BEHIND`): the list is what it was, and the command is in it. Its rows with one shape, with nothing and with a connector from a
  * shape to itself selected are the rows of “loop” in the table above.

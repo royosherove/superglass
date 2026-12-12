@@ -384,7 +384,15 @@ describe('store sync: a picked loop', () => {
     expect(pick()).toBe(loop)
   })
 
-  it('a pick is let go when its loop, a shape of it or its view goes, and when presenting begins', () => {
+  it('a pick stands when the view turns to 3D and back', () => {
+    const { loop } = picked()
+    useUI.setState({ viewMode: '3d' })
+    expect(pick()).toBe(loop)
+    useUI.setState({ viewMode: '2d' })
+    expect(pick()).toBe(loop)
+  })
+
+  it('a pick is let go when its loop or a shape of it goes, and when presenting begins', () => {
     const lost: Record<string, (made: ReturnType<typeof picked>) => void> = {
       'the loop is removed': ({ loop }) => doc().removeHomeLoop(loop),
       'the loop is taken back by Undo': () => doc().undo(),
@@ -397,7 +405,6 @@ describe('store sync: a picked loop', () => {
       'a layer of it goes out of focus': ({ bottom }) => useUI.setState({ focusLayerIds: [bottom] }),
       'a layer of it turns to a ghost': ({ top }) => useUI.setState({ ghostLayerIds: [top] }),
       'a shape of it is taken off the stage': ({ a, c }) => useUI.setState({ shownNodeIds: [a, c] }),
-      'the view turns to 3D': () => useUI.setState({ viewMode: '3d' }),
       'presenting begins': () => useUI.setState({ presenting: true }),
       'the diagram inside a shape opens': ({ c }) => {
         doc().createSubDiagram(c)

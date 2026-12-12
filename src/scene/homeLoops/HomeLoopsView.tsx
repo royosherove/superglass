@@ -1,23 +1,22 @@
 import { useFrame } from '@react-three/fiber'
 import { useEffect, useMemo, useState } from 'react'
-import { laidHomeLoops, lessMotionHolds } from '../../sim/loopsPlay'
+import { laidHomeLoops, lessMotionHolds, loopsTravelIn } from '../../sim/loopsPlay'
 import { somethingPlays, speedInUse } from '../../sim/pulse'
 import { selectionColor } from '../../model/colors'
 import { homeLoopsOf } from '../../model/homeLoop'
 import type { ID } from '../../model/types'
 import { getDoc, useDoc } from '../../store/docStore'
-import { drawsHomeLoops } from '../../store/drawsHomeLoops'
 import { useShapesShown } from '../../store/selectors'
 import { useUI } from '../../store/uiStore'
 import { PICK_MARGIN, PICK_PX } from '../edges/EdgeHit'
 import { DEPTH_SLOTS } from '../edges/EdgeMesh'
 import { pixelScale } from '../handles/pointer'
 import { interaction } from '../interaction'
-import { planePoint } from '../interaction/pointer'
+import { rayAt } from '../interaction/pointer'
 import { homeLoopReacts } from '../interaction/reach'
 import { HOME_LOOP_LOOK } from './drawn'
 import { homeLoopAt } from './homeLoopAt'
-import type { PlaceOnPlane } from './homeLoopAt'
+import type { LineOfSight } from './homeLoopAt'
 import { HomeLoopSheaf } from './HomeLoopSheaf'
 import { createHomeLoopSheaves, loopsToDraw } from './sheaves'
 import { createTravelClock } from './travelClock'
@@ -29,10 +28,10 @@ import { createTravelClock } from './travelClock'
  * of its end to the top of its home (geometry/homeLoopArch.ts). A loop is drawn while both its shapes are shown,
  * and takes no room among the others while it is not.
  *
- * A loop is no object of the scene and takes no pointer: in the flat view the stage asks which drawn loop lies
- * under a press (homeLoopAt.ts), and a click on its line picks it. The picked loop is drawn in the colour of the
- * selection, its arrowheads and what travels on it too; in a picture and in front of a room it is drawn as every
- * loop.
+ * A loop is no object of the scene and takes no pointer: in both views the stage asks which drawn loop lies
+ * under a press (homeLoopAt.ts), and a click on its line picks it, on the floor or on its arch. The picked loop
+ * is drawn in the colour of the selection, its arch, its arrowheads and what travels on it too; in a picture and
+ * in front of a room it is drawn as every loop.
  *
  * However many they are, the loops are drawn by a few meshes (sheaves.ts). They are laid out whenever the document
  * changes; a loop that lies as it lay is not worked out or written again.
@@ -42,12 +41,12 @@ import { createTravelClock } from './travelClock'
  */
 
 /**
- * Where a pointer position (client pixels) meets the plane of a height, with the reach of a loop's line there: a
+ * The line of sight of a pointer position (client pixels), with the reach of a loop's line at a place: a
  * connector's, as many pixels either side of the line and, far in, never less than a little beyond its own edge.
  */
-function onPlane(clientX: number, clientY: number, height: number): PlaceOnPlane | null {
-  const point = planePoint(clientX, clientY, height)
-  return point && { x: point.x, z: point.z, reach: Math.max(HOME_LOOP_LOOK.width / 2 + PICK_MARGIN, PICK_PX * pixelScale(point)) }
+function sightAt(clientX: number, clientY: number): LineOfSight | null {
+  const ray = rayAt(clientX, clientY)
+  return ray && { ray, reach: (at) => Math.max(HOME_LOOP_LOOK.width / 2 + PICK_MARGIN, PICK_PX * pixelScale(at)) }
 }
 
 /** Whether the loop of this id is there for the pointer now. */
@@ -60,20 +59,21 @@ function reactsNow(id: ID): boolean {
 export function HomeLoopsView() {
   const doc = useDoc((s) => s.doc)
   const arched = useUI((s) => s.viewMode === '3d')
-  const picks = useUI((s) => drawsHomeLoops(s.viewMode))
+  const travels = useUI((s) => loopsTravelIn(s.viewMode))
   const shown = useShapesShown()
   const [drawn] = useState(createHomeLoopSheaves)
   const [travel] = useState(createTravelClock)
   // After the data flow and the run were moved on, which may end one in this very frame (-2), and before the loops
   // place what travels on them (0). A negative priority leaves the drawing of the stage to the library.
-  // Nothing travels on an arch: what travels stands flat on the ring.
-  useFrame((_, delta) => travel.step(!arched && somethingPlays() && !lessMotionHolds(), speedInUse(), delta), -1)
-  // The stage asks here which drawn loop lies under a press that nothing claimed, in the flat view alone: no loop is picked in the 3D view.
+  useFrame((_, delta) => travel.step(travels && somethingPlays() && !lessMotionHolds(), speedInUse(), delta), -1)
+  // The stage asks here which drawn loop lies under a press that nothing claimed, in both views.
   useEffect(() => {
-    if (!picks) return
-    interaction.setHomeLoopProbe((clientX, clientY) => homeLoopAt(drawn, (height) => onPlane(clientX, clientY, height), reactsNow))
+    interaction.setHomeLoopProbe((clientX, clientY) => {
+      const sight = sightAt(clientX, clientY)
+      return sight && homeLoopAt(drawn, sight, reactsNow)
+    })
     return () => interaction.setHomeLoopProbe(null)
-  }, [drawn, picks])
+  }, [drawn])
   const picked = useUI((s) => s.pickedHomeLoopId)
   // While presenting the stage is for an audience, as a capture is: the marks of the editor are not drawn.
   const plain = useUI((s) => s.presenting || s.exporting)

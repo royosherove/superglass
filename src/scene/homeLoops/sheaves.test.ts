@@ -587,6 +587,23 @@ describe('what travels round the loops of a sheaf while it plays', () => {
     }
   })
 
+  it('a loop keeps the highest point of its drawn line: its floor in the flat view, the top of its arch in the 3D view', () => {
+    const doc = homeOf(3)
+    const drawn = createHomeLoopSheaves()
+    take(drawn, doc)
+    for (const sheaf of drawn.sheaves.values()) expect(sheaf.travelled.map(({ top }) => top)).toEqual(sheaf.travelled.map(({ height }) => height))
+    takeStanding(drawn, doc)
+    for (const id of drawn.standing.keys()) {
+      const { firstPiece, pieces } = drawn.standing.get(id) as { firstPiece: number; pieces: number }
+      const sheaf = sheafOf(drawn, id)
+      const heights = Array.from({ length: 2 * pieces }, (_, at) => sheaf.points[firstPiece * PIECE_NUMBERS + 3 * at + 1])
+      const kept = sheaf.travelled[sheaf.ids.indexOf(id)]
+      // The arrays hold a height to about seven digits.
+      expect(kept.top).toBeCloseTo(Math.max(...heights), 3)
+      expect(kept.top).toBeGreaterThan(kept.height + 30)
+    }
+  })
+
   it('a frame of the travel builds nothing: the arrays that stood are written', () => {
     const doc = homeOf(40)
     const drawn = createHomeLoopSheaves()

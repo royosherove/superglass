@@ -6,7 +6,6 @@ import { docAsOf } from '../../model/phases'
 import { FIXTURE_PHASES, phasesFixture } from '../../model/phasesFixture'
 import { LIMITS } from '../../model/validate'
 import { useDoc } from '../../store/docStore'
-import { drawsHomeLoops } from '../../store/drawsHomeLoops'
 import { chooseShell } from '../../store/shellChoice'
 import { useUI } from '../../store/uiStore'
 import { homeLoopRefusalSays } from '../../ui/chrome/hints'
@@ -14,7 +13,7 @@ import { commandHint, commandUnavailable } from '../meta'
 import { paletteRows } from '../palette/model'
 import { allCommands, getCommand, installHotkeys, isEnabled, runCommand } from '../registry'
 import { ADD_HOME_LOOP, addHomeLoopBetween } from './homeLoop'
-import { HINT_ONE, HINT_TWO, IN_2D, NO_END, NOT_A_ZONE, SELECT_FIRST, TITLE } from './homeLoopWords'
+import { HINT_ONE, HINT_TWO, NO_END, NOT_A_ZONE, SELECT_FIRST, TITLE } from './homeLoopWords'
 import { registerAllCommands } from './index'
 import { doc, LONG_NAME, press, resetApp, select, toasts, ui } from './testkit'
 
@@ -60,7 +59,7 @@ describe('"Add a loop" in the list of commands', () => {
     expect(ui().selection.nodeIds).toEqual(['a'])
   })
 
-  it('greyed with nothing, three shapes, a connector or a zone selected, with no other shape to choose, in the 3D view and while presenting, each with its reason', () => {
+  it('greyed with nothing, three shapes, a connector or a zone selected, with no other shape to choose and while presenting, each with its reason', () => {
     withZone()
     const greyed = (nodeIds: string[], edgeIds: string[] = []): string | undefined => {
       select(nodeIds, edgeIds)
@@ -85,10 +84,6 @@ describe('"Add a loop" in the list of commands', () => {
     expect(enabled()).toBe(true)
 
     select(['a', 'b'])
-    ui().setViewMode('3d')
-    expect(enabled()).toBe(false)
-    expect(why()).toBe(IN_2D)
-    ui().setViewMode('2d')
     expect(enabled()).toBe(true)
     useUI.setState({ presenting: true })
     expect(enabled()).toBe(false)
@@ -326,12 +321,35 @@ describe('the key of "Add a loop"', () => {
     expect(toasts()).toEqual([])
   })
 
-  it.each(['2d', '3d'] as const)('in the %s view it lays the loop exactly if that view draws loops, and says nothing', (view) => {
+  it.each(['2d', '3d'] as const)('in the %s view it lays the loop and says nothing', (view) => {
     select(['a', 'b'])
     ui().setViewMode(view)
     pressKey()
-    expect(loops()).toEqual(drawsHomeLoops(view) ? ['a>b'] : [])
+    expect(loops()).toEqual(['a>b'])
     expect(toasts()).toEqual([])
+  })
+
+  it.each(['2d', '3d'] as const)('in the %s view two shapes on one layer and two on two layers get their loop from the first selected to the second, picked, in one step of Undo, and a pair that has its loop gets none and is told so', (view) => {
+    ui().setViewMode(view)
+    for (const [home, end] of [
+      ['b', 'a'],
+      ['a', 'm'],
+    ]) {
+      select([home, end])
+      const before = steps()
+      pressKey()
+      expect(loops().at(-1)).toBe(`${home}>${end}`)
+      expect(steps()).toBe(before + 1)
+      expect(ui().pickedHomeLoopId).toBe(homeLoopsOf(doc()).at(-1)?.id)
+    }
+    expect(toasts()).toEqual([])
+    select(['b', 'a'])
+    const before = steps()
+    pressKey()
+    expect(loops()).toEqual(['b>a', 'a>m'])
+    expect(steps()).toBe(before)
+    expect(toasts()).toEqual([homeLoopRefusalSays('taken', 'Route', 'Client')])
+    expect(ui().viewMode).toBe(view)
   })
 
   it('pressed in a text field it lays nothing', () => {

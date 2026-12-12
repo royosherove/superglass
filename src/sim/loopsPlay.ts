@@ -7,9 +7,9 @@ import type { ArchDocument, ID } from '../model/types'
 import { HOME_LOOP_LOOK } from '../scene/homeLoops/drawn'
 import { prefersReducedMotion } from '../scene/stage/sheets/pulse'
 import { getDoc } from '../store/docStore'
-import { drawsHomeLoops } from '../store/drawsHomeLoops'
 import { shapesShownIn } from '../store/selectors'
 import { useUI } from '../store/uiStore'
+import type { ViewMode } from '../store/uiStore'
 import { wakeScene } from './runtime'
 
 /*
@@ -38,6 +38,11 @@ export function laidHomeLoops(doc: ArchDocument, shown: ReadonlySet<ID>): Readon
   return kept.laid
 }
 
+/** Whether arrowheads travel round the loops of a view: in the flat view. Nothing travels on an arch. */
+export function loopsTravelIn(viewMode: ViewMode): boolean {
+  return viewMode === '2d'
+}
+
 /** Why no arrowhead would travel round a loop: no loop that carries one is drawn, nothing travels in the 3D view, or less motion is asked. */
 export type NoLoopTravels = 'none' | 'view3d' | 'lessMotion'
 
@@ -50,7 +55,7 @@ export function whyNoLoopTravels(): NoLoopTravels | null {
   const { viewMode, shownNodeIds } = useUI.getState()
   const carries = (loop: LaidHomeLoop): boolean => !loop.unseen && loop.rx >= HOME_LOOP_LOOK.leastHeadRx
   if (![...laidHomeLoops(doc, shapesShownIn(doc, shownNodeIds)).values()].some(carries)) return 'none'
-  if (!drawsHomeLoops(viewMode)) return 'view3d'
+  if (!loopsTravelIn(viewMode)) return 'view3d'
   return lessMotionHolds() ? 'lessMotion' : null
 }
 

@@ -2,19 +2,18 @@ import { homeLoopByHand } from '../../geometry/homeLoopLayout'
 import { homeLoopsOf } from '../../model/homeLoop'
 import type { ArchDocument, ID, NodeItem } from '../../model/types'
 import { useDoc } from '../../store/docStore'
-import { drawsHomeLoops } from '../../store/drawsHomeLoops'
 import { shapesShownIn } from '../../store/selectors'
 import { useUI } from '../../store/uiStore'
 import { homeLoopRefusalSays } from '../../ui/chrome/hints'
 import { currentDoc, keyHint, reachableNodes, toast } from '../context'
 import type { CommandDef } from '../meta'
-import { HINT_ONE, HINT_TWO, IN_2D, KEYWORDS, NO_END, NOT_A_ZONE, SELECT_FIRST, stopPresentingFirst, TITLE } from './homeLoopWords'
+import { HINT_ONE, HINT_TWO, KEYWORDS, NO_END, NOT_A_ZONE, SELECT_FIRST, stopPresentingFirst, TITLE } from './homeLoopWords'
 
 /**
- * "Add a loop": a loop made from the keyboard, where a loop is drawn and can be picked (the 2D view, while nobody
- * presents). With two shapes selected it runs from the first selected to the second; with one, to a shape chosen
- * by its name in the dialog that finds a shape (src/ui/connectTo). The loop that is made is picked: the status
- * line names it and Delete takes it back.
+ * "Add a loop": a loop made from the keyboard, in the 2D view and in the 3D view, while nobody presents. With two
+ * shapes selected it runs from the first selected to the second; with one, to a shape chosen by its name in the
+ * dialog that finds a shape (src/ui/connectTo). The loop that is made is picked: the status line names it and
+ * Delete takes it back.
  */
 
 export const ADD_HOME_LOOP = 'insert.homeLoop'
@@ -54,7 +53,6 @@ export function twoShapesAlone(): boolean {
 function whyNot(): string | null {
   const ui = useUI.getState()
   if (ui.presenting) return stopPresentingFirst(keyHint('factory.present.end'))
-  if (!drawsHomeLoops(ui.viewMode)) return IN_2D
   const shapes = shapesInHand()
   if (!shapes) return SELECT_FIRST
   if (shapes.some((shape) => shape.kind === 'zone')) return NOT_A_ZONE

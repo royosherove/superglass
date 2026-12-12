@@ -2,7 +2,6 @@ import { scenariosOf } from '../model/factory'
 import { homeLoopResponds, homeLoopsOf } from '../model/homeLoop'
 import type { ArchDocument, EdgeItem, ID } from '../model/types'
 import { useDoc } from './docStore'
-import { drawsHomeLoops } from './drawsHomeLoops'
 import { isLayerInert, isNodeShown } from './selectors'
 import { useUI } from './uiStore'
 import type { UIState } from './uiStore'
@@ -38,10 +37,10 @@ function connectorInReach(doc: ArchDocument, edge: EdgeItem): boolean {
 
 /**
  * Whether the picked loop is still there to be picked: a loop of the open diagram within the pointer's reach, in
- * the flat view, the one where loops are picked, and not in front of a room, where no mark of the editor is drawn.
+ * either view, and not in front of a room, where no mark of the editor is drawn.
  */
-function pickStands(doc: ArchDocument, ui: Pick<UIState, 'pickedHomeLoopId' | 'viewMode' | 'presenting'>): boolean {
-  if (!drawsHomeLoops(ui.viewMode) || ui.presenting) return false
+function pickStands(doc: ArchDocument, ui: Pick<UIState, 'pickedHomeLoopId' | 'presenting'>): boolean {
+  if (ui.presenting) return false
   const picked = homeLoopsOf(doc).find((loop) => loop.id === ui.pickedHomeLoopId)
   return picked !== undefined && homeLoopResponds(doc, picked, isLayerInert, isNodeShown)
 }
@@ -61,8 +60,8 @@ const inertIn =
  * Keeps UI state consistent with the document after any change (including undo/redo and loading a file):
  * - drops selected / hovered / edited ids that no longer exist, or that "show only" has taken off the stage
  * - lets go of a picked loop that is gone or out of the pointer's reach, when another diagram or document comes
- *   onto the stage, when the view turns to 3D and when presenting begins: Delete never removes a loop that
- *   nobody sees marked
+ *   onto the stage and when presenting begins: Delete never removes a loop that nobody sees marked; it stays
+ *   picked when the view turns
  * - lets go of what is selected or being edited on a layer that the change hid or locked (an undo, a redo, the
  *   API, an agent: the layers panel and the layer keys do the same for their own changes)
  * - makes sure the active layer exists: when its layer goes (undoing "Add layer", say) work carries on with
@@ -327,7 +326,7 @@ export function startStoreSync(): () => void {
     // The transition held everything still; now it is over, the active layer catches up with what has faded.
     else if (prev.diagramTransition !== null && state.diagramTransition === null) leaveInertLayers(null)
     if (state.shownNodeIds !== prev.shownNodeIds) leaveUnshown()
-    if (state.viewMode !== prev.viewMode || (state.presenting && !prev.presenting)) letGoOfLostPick()
+    if (state.presenting && !prev.presenting) letGoOfLostPick()
     // Presenting is over when the interface is shown again (Mod+\ does that) or the other interface is
     // opened, either way: each presents its own slides (docs/design/ai-factory-spec.md, 2.8). Turning the flag
     // off is all that is done here: whoever started presenting follows the flag and puts the rest back.
