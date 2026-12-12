@@ -128,24 +128,29 @@
 }
 
 /*
- * THE WORD IS THE FIRST THING OF THE BAR TO GIVE WAY: it stands only in a bar so wide that it costs no control
- * anything, but for the status in the room the bar leaves free, which is its plug alone where the word has
- * taken that room. In a narrower bar the mark stands alone, and the bar is the bar it is without the word.
+ * THE WORD STANDS IN EVERY BAR AS WIDE AS A LAPTOP SHOWS IT, AND IS THE FIRST THING TO GIVE WAY IN A NARROWER ONE:
+ * it shows from a window of 1280 px up, in both interfaces, by this one step (a bar of 1255 px is a window of
+ * 1279: the bar's padding is 24). In a narrower bar the mark stands alone.
  *
- * Each interface has its own step, where its own bar runs out, as for the menus. The sums, in px of the bar's
- * own width: the mark, the word and the nine menus take 554 in AI factory and 536 in Basic; the right side with
- * every word 899 in AI factory, which has a button more, and 757 in Basic; a name of about twenty letters with
- * where it is kept in words 309; the gaps beside the name 24. That is 1786 and 1626, and each step stands 4
- * above it. With a longer name the words beside it go to their picture a little sooner.
+ * The word with its margins takes 82 px of the left side, and the bar's own words pay for it: the words on the
+ * three actions at the bar's end go sooner than their sums ask for (the steps further down). What the
+ * bar measures follows by itself: the status in the room the bar leaves free goes to its plug sooner
+ * (freeRoom.ts), the interface switch to its icons and where the diagram is kept to its picture sooner
+ * (wholeWords.ts), and the button "Distraction-free", which takes only the room the others leave, comes in
+ * from a wider bar (ui/modes/fit.ts).
  */
-@container chrome-top (max-width: 137.693em) {
-  .chrome-top[data-interface='factory'] .chrome-app__name {
+@container chrome-top (max-width: 96.5385em) {
+  .chrome-app__name {
     display: none;
   }
 }
 
-@container chrome-top (max-width: 125.385em) {
-  .chrome-app__name {
+/*
+ * While a warning shows, its words come before the app's name: the word stands from a bar 85 px wider than
+ * the one in which the warning folds the menus (1210, further down), so the menus pay nothing for it.
+ */
+@container chrome-top (max-width: 99.6154em) {
+  .chrome-top:has(.chrome-keeping[data-tone='risk']) .chrome-app__name {
     display: none;
   }
 }
@@ -423,8 +428,24 @@ button.chrome-agent[aria-pressed='true']:enabled:hover {
  * the room the actions' words leave behind at the step below: a name of ordinary length has a hundred px and
  * more to spare there, and where the work is kept is worth reading in words whenever there is room to say it.
  *
- * The words on the actions: their icons and tooltips say the same. They are still there in a window of 1280.
+ * The words on the actions: their icons and tooltips say the same. By the sums above they go in a bar of 1250,
+ * and "Present" keeps its word down to there: it is the word a person looks for (ui/modes/fit.ts). The three
+ * actions at the bar's end give theirs up in a bar of 1443, since the app's name stands in every bar wider
+ * than 1255: they say their words from a window of 1468, where a diagram's name of about twenty letters is
+ * whole beside them and the button "Distraction-free" still has its room.
  */
+@container chrome-top (max-width: 111em) {
+  button.chrome-top__action:not(.modes-button) {
+    justify-content: center;
+    min-width: var(--control-h);
+    padding-inline: 0;
+  }
+
+  button.chrome-top__action:not(.modes-button) > :not([aria-hidden='true']) {
+    display: none;
+  }
+}
+
 @container chrome-top (max-width: 96.1539em) {
   button.chrome-top__action {
     justify-content: center;
@@ -468,6 +489,18 @@ button.chrome-agent[aria-pressed='true']:enabled:hover {
  * The interface switch first, as without a warning: as soon as the name would be cut (the rule for
  * `data-crowded` above).
  */
+@container chrome-top (max-width: 121em) {
+  .chrome-top:has(.chrome-keeping[data-tone='risk']) button.chrome-top__action:not(.modes-button) {
+    justify-content: center;
+    min-width: var(--control-h);
+    padding-inline: 0;
+  }
+
+  .chrome-top:has(.chrome-keeping[data-tone='risk']) button.chrome-top__action:not(.modes-button) > :not([aria-hidden='true']) {
+    display: none;
+  }
+}
+
 @container chrome-top (max-width: 106.154em) {
   .chrome-top:has(.chrome-keeping[data-tone='risk']) button.chrome-top__action {
     justify-content: center;

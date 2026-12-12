@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- In the classic interface the name Superglass now stands beside the mark at the top left in any window
+  from 1,280 px wide (it used to need about 1,800). To make the room, Agent chat, Play the story and
+  Export show only their icons in a window narrower than 1,468 px; hover one to read its name.
 - On Windows and Linux you can type characters that need AltGr (such as `[`, `<` or `ć` on German, Czech and
   Polish keyboards) in every text field: the chat, a shape's name, dialogs and the command list. Alt+Left and
   Alt+Right in a text field no longer make the browser leave the diagram; nothing changes on a Mac.

@@ -23,6 +23,9 @@ const px = (token: string): number => Number(/^(\d+)px$/.exec(TOKENS.get(token) 
 /** The size the page's words have where no rule gives them another: the body's. */
 const BODY = /^var\((--text-\w+)\)$/.exec(declarations(sheet('styles/base.css'), 'body').get('font-size') ?? '')![1]
 
+/** The widest top bar, in px at the usual size, that shows the app's mark without the word of its name. */
+const NAME_GOES = 1255
+
 /** The widths, in px at the usual size, at which a bar's steps stand, in the order written; NaN for a step written any other way. */
 function stepsOf(container: string, letter: number): number[] {
   const written = new RegExp(`^@container ${container} \\(max-width: ([\\d.]+)em\\)$`)
@@ -52,16 +55,34 @@ describe('the bars give way by their own letters, and at the usual size as they 
     expect(px(BODY)).toBe(13)
   })
 
-  it('the top bar’s ten steps stand at 1790 and 1630 px, where the word of the app’s name goes, at 1360, 1250, 1110 and 1094 px, with a warning at 1380, 1210 and 1194, and at 600', () => {
-    expect(stepsOf('chrome-top', px(BODY))).toEqual([1790, 1630, 1360, 1250, 1110, 1094, 1380, 1210, 1194, 600])
+  it('the top bar’s twelve steps stand at 1255 px, where the word of the app’s name goes, and at 1295 with a warning, at 1360, 1443, 1250, 1110 and 1094 px, with a warning at 1573, 1380, 1210 and 1194, and at 600', () => {
+    expect(stepsOf('chrome-top', px(BODY))).toEqual([NAME_GOES, 1295, 1360, 1443, 1250, 1110, 1094, 1573, 1380, 1210, 1194, 600])
   })
 
-  it('the first two steps take the word of the app’s name away, in AI factory in the wider bar, and leave the mark: no rule of the sheet hides the mark, and no other hides the word', () => {
+  it('the words on the three actions at the bar’s end pay for the app’s name: they go as much sooner than the other actions’ words with a warning as without, and the word goes 85 px above the bar in which a warning folds the menus', () => {
+    const steps = stepsOf('chrome-top', px(BODY))
+    expect(steps[7] - steps[8]).toBe(steps[3] - steps[4])
+    expect(steps[1] - steps[9]).toBe(85)
+  })
+
+  it('“Present” keeps its word where those three give theirs up: the two sooner steps leave the buttons of the modes as they are', () => {
+    const sooner = [1443, 1573].flatMap((step) => rules(blocks(SHEET).find(({ head }) => head === `@container chrome-top (max-width: ${lettersFor(step, px(BODY))}em)`)?.body ?? '').map(({ head }) => head))
+    expect(sooner.length).toBe(4)
+    expect(sooner.filter((selector) => !selector.includes('button.chrome-top__action:not(.modes-button)'))).toEqual([])
+  })
+
+  it('the word of the app’s name shows from a window of 1280 px up: its step is the bar of the window one px narrower, the bar being the window less its padding on both sides', () => {
+    expect(declarations(SHEET, '.chrome-top').get('padding')).toBe('0 var(--sp-3)')
+    expect(NAME_GOES + 2 * px('--sp-3')).toBe(1280 - 1)
+  })
+
+  it('that one step takes the word of the app’s name away in both interfaces alike and leaves the mark; while a warning shows the word goes in a wider bar; no rule of the sheet hides the mark, and no other hides the word', () => {
     const hidden = (letters: string) => rules(blocks(SHEET).find(({ head }) => head === `@container chrome-top (max-width: ${letters}em)`)?.body ?? '').map(({ head, body }) => [head, body.trim()])
-    expect(hidden(lettersFor(1790, px(BODY)))).toEqual([[".chrome-top[data-interface='factory'] .chrome-app__name", 'display: none;']])
-    expect(hidden(lettersFor(1630, px(BODY)))).toEqual([['.chrome-app__name', 'display: none;']])
+    const BESIDE_A_WARNING = ".chrome-top:has(.chrome-keeping[data-tone='risk']) .chrome-app__name"
+    expect(hidden(lettersFor(NAME_GOES, px(BODY)))).toEqual([['.chrome-app__name', 'display: none;']])
+    expect(hidden(lettersFor(1295, px(BODY)))).toEqual([[BESIDE_A_WARNING, 'display: none;']])
     const hiding = rules(SHEET).filter(({ body }) => /display:\s*none/.test(body)).map(({ head }) => head)
-    expect(hiding.filter((selector) => /\.chrome-(app|mark)/.test(selector))).toEqual([".chrome-top[data-interface='factory'] .chrome-app__name", '.chrome-app__name'])
+    expect(hiding.filter((selector) => /\.chrome-(app|mark)/.test(selector))).toEqual(['.chrome-app__name', BESIDE_A_WARNING])
   })
 
   it('the view bar’s two steps stand at 500 and 420 px', () => {

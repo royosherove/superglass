@@ -1,13 +1,15 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { NAME, TECH } from '../src/name.mjs'
+import { TEXT_STEPS, USUAL } from '../src/ui/settings/textSizeChoice.ts'
 import { openApp } from './helpers.ts'
 
 /*
  * The app's name at the top left of the window, before the menus: the mark and the name as a word, in the classic
- * top bar and in the simple UI's top line, on the reference drawing. The name is no control, and it is the first
- * thing to give way: in a window too narrow for it the word is gone (in the simple UI the mark with it) and the
- * bar's controls stand as they do without it. The widths at which it goes are held from the sheets' text
+ * top bar and in the simple UI's top line, on the reference drawing. The name is no control. In the classic bar it
+ * stands in every window as wide as a laptop shows it, from 1,280 px up, and in a narrower one it is the first
+ * thing to give way: the word is gone (in the simple UI the mark with it) and the bar's controls stand as they
+ * do without it. The widths at which it goes are held from the sheets' text
  * (src/ui/chrome/chromeGivesWay.css.test.ts, src/ui/lean/lean.css.test.ts).
  */
 
@@ -18,6 +20,10 @@ const MARK = '.chrome-mark'
 const CONTROLS = 'button, a, input, [tabindex], [title], [data-command]'
 /** The key under which the browser keeps which of the two interfaces of the window is in use, and the simple one's word. */
 const SHELL_KEY = `${TECH.browserPrefix.written}shell`
+/** The key under which the browser keeps the size of the interface text. */
+const TEXT_SIZE_KEY = `${TECH.browserPrefix.written}textSize`
+/** The narrowest window, in px at the usual text size, whose classic bar shows the name as a word. */
+const NAME_FROM = 1280
 
 /** Two frames: a bar is laid out again after a change of width, before the browser paints. */
 const settled = (page: Page) => page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))))
@@ -52,34 +58,103 @@ async function expectNoControl(page: Page, top: string): Promise<void> {
   expect(hidden).toBe('true')
 }
 
-test('in the classic top bar the app’s name stands as a word after the mark and before the first menu, on the bar’s own line, and is no control; in a window of 1,280 px the word is gone, the mark stays, and the menus, the drawing’s name and the bar’s buttons stand on the one line as before', async ({ page }) => {
+/** How many of the bar's actions say their words beside their pictures. */
+const actionsInWords = (page: Page) =>
+  page.locator('.chrome-top button.chrome-top__action').evaluateAll((actions) => actions.filter((action) => [...action.children].some((part) => part.getAttribute('aria-hidden') !== 'true' && part.getClientRects().length > 0)).length)
+
+test('in the classic top bar the app’s name stands as a word after the mark and before the first menu, on the bar’s own line, and is no control, in a window of 1,920 px and of 1,280 px alike, where “Present” says its word and the three actions at the bar’s end are down to their pictures; in a window of 1,279 px the word is gone, the mark stays, and the menus, the drawing’s name and the bar’s buttons stand on the one line', async ({ page }) => {
   await page.setViewportSize({ width: 1920, height: 1080 })
   const errors = await openApp(page, REFERENCE)
   const FIRST_MENU = '.chrome-top .chrome-menus button'
   const word = page.locator(`.chrome-top ${WORD}`)
+  const boxes = async () => ({ bar: (await boxOf(page, '.chrome-top'))!, mark: (await boxOf(page, `.chrome-top ${MARK}`))!, menu: (await boxOf(page, FIRST_MENU))! })
+  /** The bar as a window of 1,280 px shows it, with the word or without: the menus in words, the drawing's name whole, “Present” with its word, and the three actions at the bar's end down to their pictures, each with its name. */
+  const expectLaptopBar = async () => {
+    await expect(page.locator('.chrome-top .chrome-menus')).toBeVisible()
+    await expect(page.locator('.chrome-top .chrome-menus-folded')).toBeHidden()
+    await expect(page.locator('.chrome-top .chrome-title__name')).toBeVisible()
+    // The name's letters are the button's words: they are what an ellipsis cuts.
+    expect(await cut(page, '.chrome-top .chrome-title__name > :not([aria-hidden="true"])'), 'the drawing’s name is whole').toBe(false)
+    await expect(page.locator('.chrome-top button.modes-button').filter({ hasText: 'Present' }), '“Present” says its word').toBeVisible()
+    expect(await actionsInWords(page), 'the actions that say their words: “Present” alone').toBe(1)
+    const names = await page.locator('.chrome-top button.chrome-top__action').evaluateAll((actions) => actions.map((action) => action.getAttribute('aria-label') ?? action.getAttribute('title') ?? action.textContent ?? ''))
+    expect(names.filter((name) => name.trim() === ''), 'the actions without a name').toEqual([])
+  }
+  const wide = await boxes()
+  for (const [width, height] of [[1920, 1080], [NAME_FROM, 720]]) {
+    await resize(page, width, height)
+    await expect(word).toBeVisible()
+    await expect(word).toHaveText(NAME.display)
+    const [{ bar, mark, menu }, name] = [await boxes(), await boxOf(page, `.chrome-top ${WORD}`)]
+    expect([bar.height, mark.left], `at ${width} px the bar is as high, and the mark stands where it stood`).toEqual([wide.bar.height, wide.mark.left])
+    expect(mark.right, `at ${width} px the word begins after the mark`).toBeLessThanOrEqual(name!.left)
+    expect(name!.right, `at ${width} px the word ends before the first menu`).toBeLessThan(menu.left)
+    expect(Math.abs(name!.middle - menu.middle), `at ${width} px the word stands on the line of the menus`).toBeLessThanOrEqual(1)
+    await expectNoControl(page, '.chrome-top')
+  }
+  await expectLaptopBar()
+  await resize(page, 1468, 720)
+  expect(await actionsInWords(page), 'the actions that say their words in a window of 1,468 px').toBe(4)
+  expect(await cut(page, '.chrome-top .chrome-title__name > :not([aria-hidden="true"])'), 'the drawing’s name is whole beside them').toBe(false)
   await expect(word).toBeVisible()
-  await expect(word).toHaveText(NAME.display)
-  const [bar, mark, name, menu] = [await boxOf(page, '.chrome-top'), await boxOf(page, `.chrome-top ${MARK}`), await boxOf(page, `.chrome-top ${WORD}`), await boxOf(page, FIRST_MENU)]
-  expect(mark!.right, 'the word begins after the mark').toBeLessThanOrEqual(name!.left)
-  expect(name!.right, 'the word ends before the first menu').toBeLessThan(menu!.left)
-  expect(Math.abs(name!.middle - menu!.middle), 'the word stands on the line of the menus').toBeLessThanOrEqual(1)
-  await expectNoControl(page, '.chrome-top')
 
-  await resize(page, 1280, 720)
+  await resize(page, NAME_FROM - 1, 720)
   await expect(word).toBeHidden()
-  const [shortBar, shortMark, shortMenu] = [await boxOf(page, '.chrome-top'), await boxOf(page, `.chrome-top ${MARK}`), await boxOf(page, FIRST_MENU)]
-  expect([shortBar!.height, shortMark!.left], 'the bar is as high, and the mark stands where it stood').toEqual([bar!.height, mark!.left])
+  const short = await boxes()
+  expect([short.bar.height, short.mark.left], 'the bar is as high, and the mark stands where it stood').toEqual([wide.bar.height, wide.mark.left])
   const sideGap = await page.locator('.chrome-top__side--left').evaluate((side) => parseFloat(getComputedStyle(side).columnGap))
-  expect(shortMenu!.left, 'the first menu follows the mark at the side’s own gap').toBe(shortMark!.right + sideGap)
-  // The bar as it is in a window of 1,280 px without the word: the menus in words, the drawing's name, and four actions that still say their words.
-  await expect(page.locator('.chrome-top .chrome-menus')).toBeVisible()
-  await expect(page.locator('.chrome-top .chrome-menus-folded')).toBeHidden()
-  await expect(page.locator('.chrome-top .chrome-title__name')).toBeVisible()
-  const inWords = await page.locator('.chrome-top button.chrome-top__action').evaluateAll((actions) => actions.filter((action) => [...action.children].some((part) => part.getAttribute('aria-hidden') !== 'true' && part.getClientRects().length > 0)).length)
-  expect(inWords, 'the actions that say their words').toBe(4)
+  expect(short.menu.left, 'the first menu follows the mark at the side’s own gap').toBe(short.mark.right + sideGap)
+  await expectLaptopBar()
   await expect(page.locator('.chrome-top').getByRole('img', { name: NAME.display, exact: true })).toHaveCount(1)
   expect(errors).toEqual([])
 })
+
+/** The widths a window is walked through: the narrowest and the widest a desktop shows, the laptops' between them, and both sides of the name's step. */
+const WALKED = [1024, 1100, 1200, NAME_FROM - 1, NAME_FROM, 1366, 1440, 1512, 1600, 1728, 1920, 2560]
+
+/** What is wrong with the classic bar as it stands: the pairs of its parts that lie over each other, the parts that reach past its ends, and by how much the window rolls sideways. */
+const faultsOfBar = (page: Page) =>
+  page.evaluate(() => {
+    const bar = document.querySelector('.chrome-top')!
+    const parts = [...bar.querySelectorAll('button, [role="radio"], input, a, .chrome-mark, .chrome-app__name')].filter((part) => part.getClientRects().length > 0)
+    const said = (part: Element) => (part.getAttribute('aria-label') ?? part.textContent?.trim() ?? part.className).slice(0, 30)
+    const boxes = parts.map((part) => part.getBoundingClientRect())
+    const whole = bar.getBoundingClientRect()
+    const over: string[] = []
+    parts.forEach((one, i) =>
+      parts.slice(i + 1).forEach((other, j) => {
+        const [a, b] = [boxes[i], boxes[i + 1 + j]]
+        if (one.contains(other) || other.contains(one)) return
+        if (a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5) over.push(`${said(one)} over ${said(other)}`)
+      }),
+    )
+    const past = parts.filter((_, i) => boxes[i].left < whole.left - 0.5 || boxes[i].right > whole.right + 0.5 || boxes[i].top < whole.top - 0.5 || boxes[i].bottom > whole.bottom + 0.5).map(said)
+    return { over, past, rolls: Math.max(0, document.documentElement.scrollWidth - window.innerWidth), height: Math.round(whole.height), parts: parts.length }
+  })
+
+for (const app of ['factory', 'basic'] as const) {
+  for (const theme of ['dark', 'light'] as const) {
+    for (const { step } of TEXT_STEPS) {
+      const usual = step === USUAL.step
+      test(`in ${app}, ${theme}, at ${step}% text the classic top bar is one line at every width from 1,024 to 2,560 px: none of its controls lies over another or reaches past the bar, and the window does not roll sideways; the app’s name ${usual ? 'stands from 1,280 px up and never under it' : 'never stands under 1,280 px and stands at 2,560'}`, async ({ page }) => {
+        if (!usual) await page.addInitScript(([key, size]) => window.localStorage.setItem(key, JSON.stringify({ step: size })), [TEXT_SIZE_KEY, step] as const)
+        await page.setViewportSize({ width: WALKED[0], height: 720 })
+        const errors = await openApp(page, `app=${app}&sample=agent-platform-2027&theme=${theme}`)
+        const word = page.locator(`.chrome-top ${WORD}`)
+        const line = (await faultsOfBar(page)).height
+        for (const width of WALKED) {
+          await resize(page, width, 720)
+          await settled(page)
+          const { over, past, rolls, height, parts } = await faultsOfBar(page)
+          expect({ over, past, rolls, height }, `at ${width} px`).toEqual({ over: [], past: [], rolls: 0, height: line })
+          expect(parts, `at ${width} px the bar has its controls`).toBeGreaterThan(8)
+          if (usual || width < NAME_FROM || width === WALKED[WALKED.length - 1]) expect(await word.isVisible(), `the app’s name at ${width} px`).toBe(width >= NAME_FROM)
+        }
+        expect(errors).toEqual([])
+      })
+    }
+  }
+}
 
 test('in the simple UI’s top line the app’s mark and name stand before “Menu”, on the line’s own row, in a window of 1,280 px, and are no control; in a window of 1,000 px the two are gone together and “Menu” begins the line, the drawing’s name whole and the places, “Present” and “Agent” where the line ends; in Basic, whose line is shorter, they stand at 1,000 px too', async ({ page }) => {
   await page.addInitScript((key) => window.localStorage.setItem(key, 'lean'), SHELL_KEY)

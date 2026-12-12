@@ -466,9 +466,9 @@ const laidLine = (lines: Locator): Promise<number> =>
 test('at the usual size every step of the top bar, the status line and the view bar stands at the px it always stood at, and the lines that follow their letters are as high as they were', async ({ page }) => {
   const errors = await openAt(page, 'factory', '100')
   // The px each bar's steps always stood at, in the order the sheet writes them, and the bar's usual letter.
-  // The top bar's first two are the steps at which the app's name gives way.
+  // The top bar's first two are the steps at which the app's name gives way, without a warning and with one.
   const STEPS: Array<[container: string, bar: string, letter: number, widths: number[]]> = [
-    ['chrome-top', '.chrome-top', 13, [1790, 1630, 1360, 1250, 1110, 1094, 1380, 1210, 1194, 600]],
+    ['chrome-top', '.chrome-top', 13, [1255, 1295, 1360, 1443, 1250, 1110, 1094, 1573, 1380, 1210, 1194, 600]],
     ['chrome-status', '.chrome-status', 12, [920, 720, 1270, 870]],
     ['chrome-viewbar', '.chrome-viewbar', 13, [500, 420]],
   ]
