@@ -1590,7 +1590,7 @@ export function connectDefaults(content: DiagramContent, edge: EdgeItem): Pick<E
 }
 
 /** A use and a relation carry no data in Basic: no packet travels to a computer or along a dotted line. */
-const carriesNoData = (role: LinkRole): boolean => role === 'uses' || role === 'link'
+export const carriesNoData = (role: LinkRole): boolean => role === 'uses' || role === 'link'
 
 /** The style and the data flow of a connector as it is made with that role: the role's look over the style it has. */
 function madeAs(edge: EdgeItem, role: LinkRole): Pick<EdgeItem, 'style' | 'flow'> {

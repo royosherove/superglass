@@ -5,7 +5,7 @@
   "group": "Architecture",
   "kind": "roundedBox",
   "plain": true,
-  "style": { "fill": "#8a94a6" },
+  "style": { "fill": "#667085" },
   "size": { "width": 200, "depth": 120 },
   "words": "third party saas vendor partner",
   "run": { "by": "system", "takes": 1 },

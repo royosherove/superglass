@@ -3,6 +3,7 @@ import { findConcepts } from '../api/catalogue'
 import { drawableConcepts } from '../art/grammar'
 import { registerShapeTheme, shapeThemes } from '../art/registry'
 import { libraryEntries, searchLibrary } from '../ui/rail/library'
+import { contrast, resolveTextColor } from './colors'
 import { conceptById, conceptLook, CONCEPTS, createDocument, createNode, SHIPPED_PACKS } from './defaults'
 import type { ConceptSpec } from './defaults'
 import { resolveNodeFactory } from './factory'
@@ -18,7 +19,7 @@ import { restyleNode } from './themes'
 const SHAPES = [
   { id: 'c4-person', name: 'C4 person', label: 'Person', kind: 'person', size: { width: 80, depth: 90 }, fill: '#3d6dff' },
   { id: 'c4-software-system', name: 'C4 software system', label: 'Software system', kind: 'roundedBox', size: { width: 200, depth: 120 }, fill: '#3d6dff' },
-  { id: 'c4-external-system', name: 'C4 external system', label: 'External system', kind: 'roundedBox', size: { width: 200, depth: 120 }, fill: '#8a94a6' },
+  { id: 'c4-external-system', name: 'C4 external system', label: 'External system', kind: 'roundedBox', size: { width: 200, depth: 120 }, fill: '#667085' },
   { id: 'c4-container', name: 'C4 container', label: 'Container', kind: 'roundedBox', size: { width: 200, depth: 120 }, fill: '#45b6ff' },
   { id: 'c4-database', name: 'C4 database', label: 'Database', kind: 'cylinder', size: { width: 180, depth: 150, height: 70 }, fill: '#45b6ff' },
   { id: 'c4-queue', name: 'C4 message queue', label: 'Queue', kind: 'pipe', size: { width: 220, depth: 90, height: 90 }, fill: '#45b6ff' },
@@ -55,6 +56,11 @@ describe('the shapes of the C4 model', () => {
     for (const { id, name, label, kind, size, fill } of SHAPES) {
       expect(concept(id), id).toMatchObject({ name, label, group: 'Architecture', kind, size, style: { fill } })
     }
+  })
+
+  it('the words on a new C4 external system stand out from its colour by 4.5 to 1 or more', () => {
+    const box = createNode({ concept: 'c4-external-system', layerId: DRAWING.layers[0].id })
+    expect(contrast(resolveTextColor(box, DRAWING.settings.background), box.style.fill)).toBeGreaterThanOrEqual(4.5)
   })
 
   it('run as the app\'s own: a C4 person starts work as User does, an external system answers as External system does', () => {

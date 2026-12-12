@@ -1,5 +1,6 @@
+import { conceptById } from '../../../model/defaults'
 import type { ContentBuilder } from '../../builder'
-import { fill, layerTint } from '../../palette'
+import { layerTint } from '../../palette'
 import { boxed, CAST } from '../cast'
 import type { ContainerKey } from '../cast'
 
@@ -29,7 +30,7 @@ export function addSeenFromOutside(d: ContentBuilder, system: string, parts: rea
   const rows = parts.map((_, row) => (row - (parts.length - 1) / 2) * STEP + 20)
   d.layer(LAYER, { name: 'Seen from outside', color: layerTint('blue') })
   d.shape(LAYER, 'frame', { concept: 'c4-boundary', label: boxed(system, 'Software system'), at: [X.theirs, 0], size: { width: 240, depth: (parts.length - 1) * STEP + 200 } })
-  parts.forEach(([key, name, kind], row) => d.shape(LAYER, key, { concept: 'c4-container', label: boxed(name, 'Container', kind), style: { fill: fill('slate') }, at: [X.theirs, rows[row]] }))
+  parts.forEach(([key, name, kind], row) => d.shape(LAYER, key, { concept: 'c4-container', label: boxed(name, 'Container', kind), style: { fill: conceptById('c4-external-system')?.style?.fill }, at: [X.theirs, rows[row]] }))
   return rows
 }
 
