@@ -337,6 +337,70 @@ describe('the bounds of one install are asked before the work that they bound', 
   })
 })
 
+describe('one reading unpacks a file once, and its unpacker is fed no more bytes than the zip is long', () => {
+  /** Empty blocks of a packed stream, so many bytes of them: they unpack to nothing. */
+  const emptyBlocks = (bytes: number): Uint8Array => {
+    const stream = new Uint8Array(bytes - (bytes % 5))
+    for (let at = 3; at < stream.length; at += 5) stream.set([0xff, 0xff], at)
+    stream[stream.length - 5] = 1
+    return stream
+  }
+
+  /** A zip that no archiver writes: every name has a head of its own, and each head says that its packed bytes are the one stream after all the heads. */
+  function onOneStream(names: readonly string[], stream: Uint8Array): Blob {
+    const entries = [folderEntry(TOP), ...names.map((name): Packed => ({ name: `${TOP}/${name}`, bytes: new Uint8Array(0), packing: 8 }))]
+    const { body, directory } = zipHalves(entries)
+    const [heads, listed] = [new DataView(body.buffer), new DataView(directory.buffer)]
+    let [head, row] = [0, 0]
+    for (const [at, entry] of entries.entries()) {
+      const name = textBytes(entry.name).length
+      if (at > 0) {
+        heads.setUint16(head + 28, body.length - (head + 30 + name), true)
+        listed.setUint32(row + 20, stream.length, true)
+      }
+      head += 30 + name
+      row += 46 + name
+    }
+    const end = endRecord(entries.length, directory.length, body.length + stream.length)
+    new DataView(end.buffer).setUint16(20, COMMIT.length, true)
+    return new Blob([body, stream, directory, end, textBytes(COMMIT)] as Array<Uint8Array<ArrayBuffer>>)
+  }
+
+  const bytesAsked = (asked: Array<[number, number]>): number => asked.reduce((sum, [from, to]) => sum + to - from, 0)
+
+  it('names that share one packed stream are refused, and the zip is asked for fewer bytes than twice its size', async () => {
+    const stream = emptyBlocks(1024 * 1024)
+    expect((await readArchive(onOneStream(['icons/p.svg'], stream), [''])).ok).toBe(true)
+    const { file, asked } = watched(onOneStream(Array.from({ length: 200 }, (_, n) => `icons/p${n}.svg`), stream))
+    expect(await readArchive(file, [''])).toEqual({ ok: false, why: 'lies' })
+    expect(bytesAsked(asked)).toBeLessThan(2 * file.size)
+  })
+
+  it('a pack that is asked twice, or beside its own folder of pictures, is read: the packed bytes of a file count once', async () => {
+    const picture = (name: string): Packed => ({ name: `${TOP}/p/icons/${name}`, bytes: textBytes(SVG.padEnd(150_000)), says: 150_000 })
+    const zip = zipOfEntries([picture('a.svg'), picture('b.svg')])
+    for (const folders of [['p', 'p'], ['p', 'p/icons']]) {
+      const answer = await readArchive(zip, folders)
+      expect([folders, foldersOf(answer).map((folder) => folder.entries.map(({ data }) => data?.length))]).toEqual([folders, [[150_000, 150_000], [150_000, 150_000]]])
+    }
+  })
+
+  it('a file of 9.9 MB packed whose folder is asked a hundred times is unpacked once: the zip is asked for what one asking asks', async () => {
+    const zip = zipOfEntries([{ name: `${TOP}/p/icons/a.svg`, bytes: emptyBlocks(9_900_000), packing: 8 }])
+    const [once, often] = [watched(zip), watched(zip)]
+    await readArchive(once.file, ['p'])
+    const answer = await readArchive(often.file, Array.from({ length: 100 }, () => 'p'))
+    expect(foldersOf(answer).map((folder) => folder.entries.map(({ bytes }) => bytes))).toEqual(Array.from({ length: 100 }, () => [0]))
+    expect(often.asked.length).toBe(once.asked.length)
+  })
+
+  it('a file that is handed twice counts twice toward the bytes of one install', async () => {
+    const half = Object.fromEntries(Array.from({ length: 42 }, (_, n) => [`p${n}.svg`, PACK_LIMITS.svgBytes]))
+    expect((await read({ p: { icons: half } }, ['p'])).ok).toBe(true)
+    expect(await read({ p: { icons: half } }, ['p', 'p'])).toEqual({ ok: false, why: 'too-much' })
+  })
+})
+
 describe('a zip that says one thing of a file and holds another is refused whole', () => {
   const svg = textBytes(SVG)
   const picture = (says: Partial<Packed>): Packed => ({ name: `${TOP}/icons/a.svg`, bytes: svg, says: svg.length, ...says })

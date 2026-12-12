@@ -22,7 +22,7 @@ export const CHIP_LABEL = 'Changes by others'
 /** The small flag on a step's row, under a resting pointer and to a screen reader. */
 export const STEP_CHANGED = 'Changed by somebody else'
 
-/** Who made a change, as the end of "Removed …" and "… was renamed …": by the name the server gives it; null where nobody is named (a newer version found after a save was turned down or a connection came back). */
+/** Who made a change, as the end of "Removed …" and "… was renamed …": by the name the server gives it; null where nobody is named (a newer version found after a save was turned down or a connection came back, or what changed while the diagram's tab was behind). */
 export function whoSaid(by: string | null): string {
   if (by === null) return 'by somebody else'
   if (by.startsWith('browser')) return 'in another tab'

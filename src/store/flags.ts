@@ -14,7 +14,8 @@ import { useUI } from './uiStore'
  * they answer.
  *
  * ONE DOOR IN: `noteOutsideChange`, called by the page's link to the workspace (../remote/sync.ts) with the two
- * versions of the file it holds when others changed it, before the person's own unsent work goes on top. A
+ * versions of the file it holds when others changed it, before the person's own unsent work goes on top, and by
+ * the tabs (../ui/docTabs/swap.ts) as a workspace diagram's tab comes back, with the copy that the tab kept. A
  * person's own change, their Undo and their unsent work never pass it.
  */
 

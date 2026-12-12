@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- File, Browse examples has a new tab, "Factory specs", right after "AI factories". The two examples of the
+  Abstract bindings pack, "One station, filled two ways" and "Abstract factories with phases", moved there
+  from "AI factories".
+- When an agent or another window changes a workspace diagram while you are on another tab, you see what
+  changed when you go back to it: the changed shapes wear red flags and the red count at the top says how many.
 - In the 2D view, hold Ctrl (Cmd on a Mac), drag one of a shape's dots and let go on empty space: a new shape
   like the first one appears there with a loop to it, ready for you to type its name, and one Undo takes both
   away. Without the key, the same drop still opens the list of shapes and joins the one you choose with a
@@ -42,7 +47,7 @@
   tab shows how many: a red number after its name. Go back to that tab to see them.
 - In the example "A bike share in layers" under "C4", the rider, the mechanic, the payment provider and the map
   service each open a diagram, as they do in "A bike share in three levels".
-- The example "A factory before its products" (File, Browse examples, AI factories) is now named "Abstract
+- The example "A factory before its products" (File, Browse examples, Factory specs) is now named "Abstract
   factories with phases". In its second phase, GitHub, GitHub Actions, Claude Code and OpenRouter are drawn
   with their own shapes, in the icon set of the drawing; the other six products stay on name plates. In "One
   station, filled two ways", Claude Code and OpenCode are drawn with their shapes too.
@@ -125,7 +130,7 @@
 - `superglass pack list` lists the packs installed in a workspace, and `superglass pack remove <id>` takes
   one out. A removed pack is moved to `packs/.removed/`, never deleted: install it again from there to bring
   it back.
-- The example "Abstract factories with phases" (File, Browse examples, AI factories) now has two phases. It opens
+- The example "Abstract factories with phases" (File, Browse examples, Factory specs) now has two phases. It opens
   on its design with no product named; "Next phase" puts a real product under each of its ten slots. The card
   of a product says that it is a product.
 - A pack of shapes for BPMN in `examples/extra-shapes/bpmn`: events, tasks, gateways, pools, lanes and data. A

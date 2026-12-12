@@ -259,7 +259,7 @@ for (const { ui, query } of INTERFACES) {
     const found = await cardNames(page)
     expect(found.slice(0, 2)).toEqual(['Ticket to pull request in three phases', 'Abstract factories with phases'])
     await expect(count).toHaveText(`${found.length} examples match`)
-    expect((await page.locator(`${DIALOG} .ex-card__meta`).allTextContents()).slice(0, 2)).toEqual([expect.stringMatching(/^AI factories\. 3 phases, /), expect.stringMatching(/^AI factories\. 2 phases, /)])
+    expect((await page.locator(`${DIALOG} .ex-card__meta`).allTextContents()).slice(0, 2)).toEqual([expect.stringMatching(/^AI factories\. 3 phases, /), expect.stringMatching(/^Factory specs\. 2 phases, /)])
     expect((await places(page)).cards!.top, 'where the cards begin under the count').toBe(before.cards!.top)
     await expect(legend).toContainText('Clear')
     const ruleUnderCount = () => count.evaluate((sentence) => getComputedStyle(sentence).borderBottomWidth)
@@ -492,11 +492,14 @@ test('the card “Delivery workflow” on the tab “Process” opens its drawin
   expect(errors).toEqual([])
 })
 
-test('the card “Abstract factories with phases” under “AI factories” opens on “Design”, phase 1 of 2, with no product named on the screen; where the pointer rests on the slot “Model gateway” its card asks three questions for a product', async ({ page }) => {
+test('the card “Abstract factories with phases” is the second of two under “Factory specs”, the tab after “AI factories”; it opens on “Design”, phase 1 of 2, with no product named on the screen; where the pointer rests on the slot “Model gateway” its card asks three questions for a product', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   const errors = await openApp(page, 'sample=tiny')
   await page.keyboard.press('ControlOrMeta+Alt+o')
-  await tabs(page).filter({ hasText: 'AI factories' }).click()
+  await expect(tabs(page).nth(1)).toHaveText('AI factories')
+  await expect(tabs(page).nth(2)).toHaveText('Factory specs')
+  await tabs(page).nth(2).click()
+  await expect(page.locator(`${DIALOG} .ex-card__name`)).toHaveText(['One station, filled two ways', 'Abstract factories with phases'])
   await page.locator(`${DIALOG} .ex-card`).filter({ hasText: 'Abstract factories with phases' }).click()
   await expect(page.locator(DIALOG)).toHaveCount(0)
   await expect.poll(() => drawingName(page)).toBe('Abstract factories with phases')
@@ -527,13 +530,13 @@ test('the card “Abstract factories with phases” under “AI factories” ope
   expect(errors).toEqual([])
 })
 
-test('the card “One change, five loops” stands alone under “Loop engineering”, the tab after “AI factories”; it opens its drawing in the flat view by itself from a stage in 3D, with five loops drawn', async ({ page }) => {
+test('the card “One change, five loops” stands alone under “Loop engineering”, the tab after “Factory specs”; it opens its drawing in the flat view by itself from a stage in 3D, with five loops drawn', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 })
   const errors = await openApp(page, 'sample=tiny&mode=3d')
   await page.keyboard.press('ControlOrMeta+Alt+o')
-  await expect(tabs(page).nth(1)).toHaveText('AI factories')
-  await expect(tabs(page).nth(2)).toHaveText('Loop engineering')
-  await tabs(page).nth(2).click()
+  await expect(tabs(page).nth(2)).toHaveText('Factory specs')
+  await expect(tabs(page).nth(3)).toHaveText('Loop engineering')
+  await tabs(page).nth(3).click()
   const cards = page.locator(`${DIALOG} .ex-card`)
   await expect(cards).toHaveCount(1)
   await expect(cards.locator('.ex-card__name')).toHaveText('One change, five loops')

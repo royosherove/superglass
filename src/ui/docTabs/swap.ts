@@ -8,6 +8,7 @@ import { keepRecent, removeRecent } from '../../persistence/recent'
 import { adoptDocument, putAwayStage, replaceDocument, sayNoRoom } from '../../persistence/replace'
 import { heldInFile, openWorkspaceDiagram } from '../../remote/sync'
 import { useDoc } from '../../store/docStore'
+import { noteOutsideChange } from '../../store/flags'
 import { useUI } from '../../store/uiStore'
 import { browserKeeps } from './remembered'
 import { useDocTabs } from './store'
@@ -21,7 +22,8 @@ import { giveBack, hasChangesToLose, takeOf } from './taken'
  *
  * Three roads, each named once here: the plain one (`plainRoad`); a diagram of the workspace, which comes back
  * as the workspace has it now and linked again (`workspaceRoad`); and a tab whose diagram some door has put on
- * the stage already (`arriveAt`), where nothing is put away a second time.
+ * the stage already (`arriveAt`), where nothing is put away a second time. On the last two, what others changed
+ * in the workspace's diagram while its tab was behind comes back flagged (`flagChangedBehind`).
  */
 
 /** True while a switch has the stage: another diagram that arrives meanwhile is the switch's own and no opening. */
@@ -42,6 +44,16 @@ function keepFront(): void {
   useDocTabs.setState({ kept: { ...kept, [strip.front]: takeOf(useDoc.getState()) } })
 }
 
+/**
+ * What others changed in a workspace diagram while its tab was behind: every item of `now`, the diagram as the
+ * workspace has it, that differs from the copy that its tab `kept` wears a flag. Nobody is named: the page heard
+ * nothing of the diagram meanwhile. Nothing is flagged for a tab of the browser's own, or where the workspace
+ * holds another drawing by now.
+ */
+function flagChangedBehind(kept: Kept, now: ArchDocument): void {
+  if (kept.workspace !== null && now.id === kept.doc.id) noteOutsideChange(kept.doc, now, { by: null })
+}
+
 /** The tab `key` is the one in front from here on, and keeps nothing beside the stage. */
 function settle(key: string, coming: Kept): void {
   const { strip, kept } = useDocTabs.getState()
@@ -50,6 +62,10 @@ function settle(key: string, coming: Kept): void {
     kept: Object.fromEntries(Object.entries(kept).filter(([other]) => other !== key)),
   })
   giveBack(coming)
+  // Asked once the selection is back, which takes the flag of whatever comes into it, and only where the stage
+  // holds the workspace's own diagram, linked: the kept copy that came by the plain road is no news.
+  const { doc } = useDoc.getState()
+  if (linkedDocumentId() === doc.id) flagChangedBehind(coming, doc)
 }
 
 /** The kept document with its Undo and Redo steps; the diagram that leaves goes where every replaced one goes. */

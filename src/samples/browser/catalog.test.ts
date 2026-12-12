@@ -6,9 +6,10 @@ import { BLANK, exampleCards, exampleTabs, START, tabsOf } from './catalog'
 import { cardOf, ELEVEN_KINDS } from './testkit'
 
 describe('the categories of the examples', () => {
-  it('are ten, in the order of their tabs', () => {
+  it('are eleven, in the order of their tabs', () => {
     expect(CATEGORIES.map(({ id, name }) => [id, name])).toEqual([
       ['ai-factories', 'AI factories'],
+      ['factory-specs', 'Factory specs'],
       ['loop-engineering', 'Loop engineering'],
       ['architecture', 'Architecture'],
       ['c4', 'C4'],
@@ -81,7 +82,7 @@ describe('the tabs of the examples, by their rule', () => {
 describe('the tabs of the examples, as they are today', () => {
   const tabs = exampleTabs()
 
-  it('are “Start here” with the first example of each kind that is marked for it and the blank diagram, then AI factories, Loop engineering, Architecture, C4, Data, Security, Process and Operations', () => {
+  it('are “Start here” with the first example of each kind that is marked for it and the blank diagram, then AI factories, Factory specs, Loop engineering, Architecture, C4, Data, Security, Process and Operations', () => {
     expect(tabs.map((tab) => [tab.name, tab.cards.map((card) => card.id)])).toEqual([
       ['Start here', ['agent-platform-2027', 'layered-system', 'event-pipeline', 'workflow-3d', 'release-in-steps', BLANK]],
       [
@@ -98,11 +99,10 @@ describe('the tabs of the examples, as they are today', () => {
           'built-the-fast-lane',
           'factory-pack',
           'ai-software-factory',
-          'abstract-one-station',
-          'abstract-factory',
           'line-to-finish',
         ],
       ],
+      ['Factory specs', ['abstract-one-station', 'abstract-factory']],
       ['Loop engineering', ['five-loops']],
       ['Architecture', ['layered-system']],
       ['C4', ['c4-three-levels', 'c4-deployment', 'c4-in-layers']],

@@ -216,7 +216,7 @@ const REGISTRY: Sample[] = [
     name: 'One station, filled two ways',
     description:
       'One station of a software factory and its three needs as abstract slots, then filled with real products in two ways.',
-    category: 'ai-factories',
+    category: 'factory-specs',
     // Three sheets, the lowest empty in the first phase, say little in the flat view: it opens in 3D, on its saved view of the whole.
     opens: { mode: '3d', view: 'Overview' },
     build: oneStation,
@@ -226,7 +226,7 @@ const REGISTRY: Sample[] = [
     name: 'Abstract factories with phases',
     description:
       'An abstract software factory, before any tool is chosen: stations, gates and slots, each explained, then filled with real products.',
-    category: 'ai-factories',
+    category: 'factory-specs',
     build: abstractFactory,
   },
   {

@@ -55,7 +55,7 @@ describe('the search of the examples dialog', () => {
     expect(found()).toBe('6 examples match')
     expect(shown()).toEqual(['ticket-in-three-phases', 'abstract-factory', 'release-in-steps', 'abstract-one-station', 'threats-and-fixes', 'threats-in-layers'])
     expect(facts('ticket-in-three-phases')).toMatch(/^AI factories\. 3 phases, /)
-    expect(facts('abstract-factory')).toMatch(/^AI factories\. 2 phases, /)
+    expect(facts('abstract-factory')).toMatch(/^Factory specs\. 2 phases, /)
   })
 
   it('takes a letter or a digit from anywhere in the dialog: a tab of the strip, the button that closes it', () => {

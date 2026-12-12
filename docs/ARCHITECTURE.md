@@ -847,8 +847,8 @@ Exports in the AI factory interface (§4.20):
   `agent-platform-2027`, `ticket-to-pull-request`, `review-bottleneck`, `emails-filtered`, `alarm-at-night`,
   `agentcore-on-aws` and `ticket-in-three-phases` (and, on one grid, `built-the-old-way` and
   `built-the-fast-lane`: `docs/how-superglass-is-built.md`);
-  `workflow-3d`, `dev-workflow`, `factory-pack`, `ai-software-factory`, `abstract-one-station`,
-  `abstract-factory`, `whiteboard-workflow`, `layered-system`, `event-pipeline`, `when-an-event-fails`,
+  `workflow-3d`, `dev-workflow`, `factory-pack`, `ai-software-factory`, `abstract-one-station` and
+  `abstract-factory` (the two examples of the tab "Factory specs"), `whiteboard-workflow`, `layered-system`, `event-pipeline`, `when-an-event-fails`,
   `release-in-steps`, `threats-and-fixes`, `threats-in-layers`, `c4-three-levels`, `c4-deployment` and
   `c4-in-layers`; `five-loops`, the first example of the tab "Loop engineering";
   `line-to-finish` ("A line to finish", a drawing with three things left to fix on purpose, which ships with no
@@ -1691,7 +1691,8 @@ animation.
   No glide starts while a button is down.
 - **Flags on what others changed**: the page keeps them in `src/store/flags.ts`, and one function lets a
   change in, `noteOutsideChange`, which the link to the workspace calls with the two versions of the file
-  when somebody else changed it; a person's own change never passes it. `ChangeFlags` (`src/scene/flags`)
+  when somebody else changed it, and the tabs call as a workspace diagram's tab comes back, with the copy that
+  the tab kept (`src/ui/docTabs/swap.ts`); a person's own change never passes it. `ChangeFlags` (`src/scene/flags`)
   draws a red pennant on every changed shape of the open diagram that is drawn: one instanced mesh and one
   draw call for all of them, sixty at the most (`MOST_FLAGS`), each at the first of its places (`flagFeet`: a
   quarter along the north edge of its shape from the west, then its south-east and its south-west corner)
@@ -3846,7 +3847,7 @@ of `src/ui/inspector` drawn a second time, each part through its list's one moun
 `edit.nudge.left|right|up|down` arrows · `edit.nudgeBig.*` Shift+arrows ·
 `edit.lock` Shift+Mod+L · `edit.unlockAll` · `edit.undo.previousDiagram` Mod+Z (hidden: it answers only when
 there is nothing to undo and a previous diagram to reopen, and says so) · `flags.next` (go to the next thing
-somebody else changed while the page looked: its flag goes; what has no place on the stage is said in one
+somebody else changed while the page looked or while its tab was behind: its flag goes; what has no place on the stage is said in one
 sentence; a decision is said so too, and the stage goes to the first shape or connector that it is about and
 that is in the drawing, where it can) ·
 `flags.clear` (take every flag off the drawing in front; both rest while nothing is flagged:

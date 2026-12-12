@@ -155,10 +155,10 @@ const ROWS = [
 ] as const
 
 for (const { ui, query, says } of STARTS.filter(({ start }) => start === 'Build')) {
-  test(`in the ${ui} UI the one station, opened by its card under “AI factories”, stands in 3D in the view “Phases” on “Design”, 1 of 3, and no product is named on the screen; each press on “Next phase” shows one row of three products`, async ({ page }) => {
+  test(`in the ${ui} UI the one station, opened by its card under “Factory specs”, stands in 3D in the view “Phases” on “Design”, 1 of 3, and no product is named on the screen; each press on “Next phase” shows one row of three products`, async ({ page }) => {
     const errors = await openApp(page, query)
     await viewAtRest(page)
-    await openExample(page, STATION, 'AI factories')
+    await openExample(page, STATION, 'Factory specs')
     expect(await place(page)).toMatchObject({ drawing: STATION, appMode: 'factory', factoryView: 'phases', inHand: 'Design', there: DESIGN })
     expect(await page.evaluate(() => window.__app.useUI.getState().viewMode)).toBe('3d')
     await expect(onScreen(page, says.replace(OPENED, `Opened ${STATION} on “Design”, phase 1 of 3`))).toBeVisible()
@@ -205,10 +205,10 @@ const IN_ITS_SHAPE = [
 ]
 
 for (const { ui, query, says } of STARTS.filter(({ start }) => start === 'Build')) {
-  test(`in the ${ui} UI the whole factory, opened by its card “${FACTORY}” under “AI factories”, stands in the view “Phases” on “Design”, 1 of 2, and no product is named on the screen; “Next phase” shows the row “As services” with ten products, each under its slot and each in the shape of its name; the card of a product says that it is a product`, async ({ page }) => {
+  test(`in the ${ui} UI the whole factory, opened by its card “${FACTORY}” under “Factory specs”, stands in the view “Phases” on “Design”, 1 of 2, and no product is named on the screen; “Next phase” shows the row “As services” with ten products, each under its slot and each in the shape of its name; the card of a product says that it is a product`, async ({ page }) => {
     const errors = await openApp(page, query)
     await viewAtRest(page)
-    await openExample(page, FACTORY, 'AI factories')
+    await openExample(page, FACTORY, 'Factory specs')
     expect(await place(page)).toMatchObject({ drawing: FACTORY, appMode: 'factory', factoryView: 'phases', inHand: 'Design' })
     const design = (await place(page)).there!
     expect(design).toHaveLength(23)

@@ -48,7 +48,7 @@ export const ARCHIVE_SAYS: Record<ArchiveRefusal, string> = {
   'too-large': `GitHub's file is larger than ${ARCHIVE_LIMITS.zipBytes / MB} MB. ${NO_MORE}`,
   'too-many-files': `This repository holds more than ${formatCount(ZIP_LIMITS.entries)} files and folders. ${NO_MORE}`,
   'long-name': `A file of this repository has a path longer than ${ZIP_LIMITS.nameBytes} bytes. One install reads no path longer than that.`,
-  'too-much': `The folders you named unpack to more than ${ARCHIVE_LIMITS.unpackedBytes / MB} MB. Name fewer folders.`,
+  'too-much': `What you named unpacks to more than ${ARCHIVE_LIMITS.unpackedBytes / MB} MB. ${NO_MORE}`,
   'not-a-zip': 'What GitHub sent is not a zip file that can be read.',
   'cut-short': "GitHub's file ended early. Try again.",
   'not-as-made': 'This file is not a zip as GitHub makes one of a repository, so nothing of it was read.',
@@ -209,11 +209,23 @@ function foundIn(named: readonly Named[], folder: string): Found {
   return found
 }
 
-/** One reading of a zip: the zip, where its directory begins, and the bytes that were unpacked of it so far. */
+/** What was unpacked of one file: its bytes, or one byte over its bound without them. */
+interface Unpacked {
+  bytes: number
+  data: Uint8Array | null
+}
+
+/**
+ * One reading of a zip: the zip, where its directory begins, and the bytes that were unpacked of it so far.
+ * `packed` counts the packed bytes that its unpacker was fed, and `done` keeps what each file unpacked to, by
+ * the bound it was unpacked to: a file is unpacked once, however often its folder is asked for.
+ */
 interface Reading {
   zip: Blob
   directory: number
   unpacked: number
+  packed: number
+  done: Map<ZipListed, Map<number, Unpacked>>
 }
 
 const joined = (parts: readonly Uint8Array[], bytes: number): Uint8Array => {
@@ -229,9 +241,24 @@ const joined = (parts: readonly Uint8Array[], bytes: number): Uint8Array => {
 /**
  * Unpacks a file to `most` bytes and no further. A file of more bytes is said as one byte over, without its
  * bytes: the judge leaves it as too heavy. What the directory says of its size is held against the count.
+ *
+ * An archiver writes the packed bytes of each file once, so all of them together are fewer than the zip is long:
+ * a zip whose files say more shares packed bytes between names, and is refused before they are unpacked again.
  */
-async function unpackedOf(reading: Reading, entry: ZipListed, most: number): Promise<Pick<ArchiveEntry, 'bytes' | 'data'> | ArchiveRefusal> {
+async function unpackedOf(reading: Reading, entry: ZipListed, most: number): Promise<Unpacked | ArchiveRefusal> {
+  const before = reading.done.get(entry)?.get(most)
+  if (before) {
+    if (reading.unpacked + before.bytes > ARCHIVE_LIMITS.unpackedBytes) return 'too-much'
+    reading.unpacked += before.bytes
+    return before
+  }
+  const kept = (unpacked: Unpacked): Unpacked => {
+    reading.done.set(entry, (reading.done.get(entry) ?? new Map<number, Unpacked>()).set(most, unpacked))
+    return unpacked
+  }
   if (!(await namedInHead(reading.zip, entry))) return 'lies'
+  reading.packed += entry.packed
+  if (reading.packed > reading.zip.size) return 'lies'
   const left = ARCHIVE_LIMITS.unpackedBytes - reading.unpacked
   const parts: Uint8Array[] = []
   let bytes = 0
@@ -243,14 +270,14 @@ async function unpackedOf(reading: Reading, entry: ZipListed, most: number): Pro
   const ended = await unpack(reading.zip, reading.directory, entry, take, Math.min(most, left))
   if (ended === 'too-large' && left > most) {
     reading.unpacked += most + 1
-    return { bytes: most + 1, data: null }
+    return kept({ bytes: most + 1, data: null })
   }
   if (ended === 'too-large') return 'too-much'
   if (ended === 'no-unpacker') return 'not-a-zip'
   if (ended === 'not-read') return 'not-as-made'
   if (ended !== 'whole' || bytes !== entry.says) return 'lies'
   reading.unpacked += bytes
-  return { bytes, data: joined(parts, bytes) }
+  return kept({ bytes, data: joined(parts, bytes) })
 }
 
 /** One name as the judge is handed it. Only a plain file that a pack can hold is unpacked. */
@@ -308,7 +335,7 @@ export async function readArchive(zip: Blob, folders: readonly string[]): Promis
   if (!named) return { ok: false, why: 'not-as-made' }
   const commit = commitOf(directory.comment)
   if (commit === null) return { ok: false, why: 'no-commit' }
-  const reading: Reading = { zip, directory: directory.at, unpacked: 0 }
+  const reading: Reading = { zip, directory: directory.at, unpacked: 0, packed: 0, done: new Map() }
   const read: ArchiveFolder[] = []
   for (const folder of folders) {
     const held = await folderOf(reading, named, folder)
