@@ -282,6 +282,66 @@ function workOf(written: unknown): NonNullable<ReturnType<typeof readFollow>> | 
   return work
 }
 
+/**
+ * The run an export puts on the page's stage, and the scenario it is of: neither where a diagram is exported and no
+ * option names a run. @throws ExportError for an option that is not one, and for a step or a piece of work the run does not have
+ */
+function runAsked(doc: ArchDocument, what: ExportWhat, format: ExportFormat, options: ExportRequestOptions, given: (typeof RUN_OPTIONS)[number] | undefined, filmed: Film | null): { run: PageJob['run']; told: Scenario | null } {
+  if (given === undefined && what === 'diagram') return { run: null, told: null }
+  if (options.diagram !== undefined) throw new ExportError(`"options.${given}" shows a run on the main diagram: leave "options.diagram" out.`)
+  if (what === 'diagram' && !['png', 'jpeg', 'webp', 'mp4', 'webm', 'gif'].includes(format)) throw new ExportError(`A scenario's work is drawn by the app on the stage, so it can be shown in a picture or a video (png, jpeg, webp, gif, mp4, webm), not in ${format}.`)
+  const whole = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value) && value >= 0
+  if (options.beat !== undefined && !(whole(options.beat) && Number.isInteger(options.beat))) throw new ExportError('"options.beat" must be the number of a step, 0 for the first.')
+  if (options.time !== undefined && !whole(options.time)) throw new ExportError('"options.time" must be a moment of the run, in seconds from its start.')
+  if (options.beat !== undefined && options.time !== undefined) throw new ExportError('Give either "options.beat" (a step) or "options.time" (a moment), not both.')
+  // A movie's film is of the movie's own story, whichever scenario is the diagram's first.
+  const scenario = scenarioOf(doc, filmed ? filmed.scenario : options.scenario)
+  // All of it is checked here, before a browser is asked: a part, a what-if, a lens or a piece of work that is not one.
+  const part = partOf(doc, options.part)
+  const whatIf = whatIfOf(scenario, options.whatIf)
+  const lens = lensOf(options.lens)
+  const work = workOf(options.work)
+  // The part the page will have on its stage: the one asked for; else a story is of the lead and the results
+  // of the load; else a step is Story's (the lead) and a moment Simulate's (the load, when there is one).
+  const entry = what === 'story' || what === 'movie' ? 'lead' : what === 'results' || what === 'bottleneck' ? 'load' : null
+  const plays = part ?? entry ?? (options.time === undefined || !hasLoad(scenario) ? 'lead' : 'load')
+  // The view the page opens in: the lead told step by step in Story, the load at a moment in Simulate.
+  const view = (part ?? entry ?? (options.time === undefined ? 'lead' : 'load')) === 'lead' ? 'story' : 'simulate'
+  const beat = options.beat ?? 0
+  if (beat > 0 || work !== null) {
+    // The same run, worked out here first: what is not in it is refused before a browser is asked.
+    const staged = stagedRun(doc, scenario, plays, whatIf)
+    // A piece of work the run does not have (a number past the last, the lead of a tour) cannot be followed:
+    // the picture would be of the stage with nothing followed, and nobody would be told.
+    if (work !== null && workToFollow(staged.reader.cases(), work, staged.run.ended) === undefined) {
+      const asked = workAsked(staged.run, staged.reader, work)
+      throw new ExportError(`"options.work" ${show(options.work)} names no piece of work of this run to follow.${'none' in asked ? ` ${asked.none}` : ''}`)
+    }
+    // A step that is not there has no picture: the app would stop at the last one and nobody would be told.
+    // While a piece of work is followed the steps are its own hops, as on the stage. The first step is
+    // always let through (a run in which nothing travels is still a stage to look at), and so is any step
+    // of a run too large to count here (the app works it out in less detail).
+    const followed = work === null ? undefined : followedOn(staged, scenario, view, work)
+    const steps = stepsOn(staged, followed)
+    if (beat > 0 && !staged.light && beat >= steps) {
+      throw new ExportError(noStepThere('"options.beat"', beat, scenario, steps, followed, '. Leave "options.beat" out for a picture of the stage'), 400, { steps, following: followed?.name })
+    }
+  }
+  const run: PageJob['run'] = {
+    scenario: scenario.id,
+    beat: options.beat ?? null,
+    time: options.time ?? null,
+    // A story's clip and slides and the results' picture and clip put the run where they need it themselves.
+    still: what !== 'diagram',
+    view,
+    part: part ?? entry,
+    whatIf: whatIf?.id ?? null,
+    lens,
+    follow: work === null ? null : { type: 'playback', do: 'pause', follow: work },
+  }
+  return { run, told: scenario }
+}
+
 /** What the file of an entry of an AI factory is named after, as the app names it (13: "after the scenario"). */
 function entryName(what: Exclude<ExportWhat, 'diagram' | 'document'>, doc: ArchDocument, scenario: Scenario | null): string {
   if (what === 'factory' || scenario === null) return doc.name
@@ -686,62 +746,7 @@ export class Exporter {
       const scenario = what === 'factory' ? null : scenarioOf(doc, options.scenario)
       return asText(factoryText(doc, what, scenario, options), exportFileName(entryName(what, doc, scenario), 'md'))
     }
-    let run: PageJob['run'] = null
-    let told: Scenario | null = null
-    if (given !== undefined || what !== 'diagram') {
-      if (options.diagram !== undefined) throw new ExportError(`"options.${given}" shows a run on the main diagram: leave "options.diagram" out.`)
-      if (what === 'diagram' && !['png', 'jpeg', 'webp', 'mp4', 'webm', 'gif'].includes(format)) throw new ExportError(`A scenario's work is drawn by the app on the stage, so it can be shown in a picture or a video (png, jpeg, webp, gif, mp4, webm), not in ${format}.`)
-      const whole = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value) && value >= 0
-      if (options.beat !== undefined && !(whole(options.beat) && Number.isInteger(options.beat))) throw new ExportError('"options.beat" must be the number of a step, 0 for the first.')
-      if (options.time !== undefined && !whole(options.time)) throw new ExportError('"options.time" must be a moment of the run, in seconds from its start.')
-      if (options.beat !== undefined && options.time !== undefined) throw new ExportError('Give either "options.beat" (a step) or "options.time" (a moment), not both.')
-      // A movie's film is of the movie's own story, whichever scenario is the diagram's first.
-      const scenario = scenarioOf(doc, filmed ? filmed.scenario : options.scenario)
-      told = scenario
-      // All of it is checked here, before a browser is asked: a part, a what-if, a lens or a piece of work that is not one.
-      const part = partOf(doc, options.part)
-      const whatIf = whatIfOf(scenario, options.whatIf)
-      const lens = lensOf(options.lens)
-      const work = workOf(options.work)
-      // The part the page will have on its stage: the one asked for; else a story is of the lead and the results
-      // of the load; else a step is Story's (the lead) and a moment Simulate's (the load, when there is one).
-      const entry = what === 'story' || what === 'movie' ? 'lead' : what === 'results' || what === 'bottleneck' ? 'load' : null
-      const plays = part ?? entry ?? (options.time === undefined || !hasLoad(scenario) ? 'lead' : 'load')
-      // The view the page opens in: the lead told step by step in Story, the load at a moment in Simulate.
-      const view = (part ?? entry ?? (options.time === undefined ? 'lead' : 'load')) === 'lead' ? 'story' : 'simulate'
-      const beat = options.beat ?? 0
-      if (beat > 0 || work !== null) {
-        // The same run, worked out here first: what is not in it is refused before a browser is asked.
-        const staged = stagedRun(doc, scenario, plays, whatIf)
-        // A piece of work the run does not have (a number past the last, the lead of a tour) cannot be followed:
-        // the picture would be of the stage with nothing followed, and nobody would be told.
-        if (work !== null && workToFollow(staged.reader.cases(), work, staged.run.ended) === undefined) {
-          const asked = workAsked(staged.run, staged.reader, work)
-          throw new ExportError(`"options.work" ${show(options.work)} names no piece of work of this run to follow.${'none' in asked ? ` ${asked.none}` : ''}`)
-        }
-        // A step that is not there has no picture: the app would stop at the last one and nobody would be told.
-        // While a piece of work is followed the steps are its own hops, as on the stage. The first step is
-        // always let through (a run in which nothing travels is still a stage to look at), and so is any step
-        // of a run too large to count here (the app works it out in less detail).
-        const followed = work === null ? undefined : followedOn(staged, scenario, view, work)
-        const steps = stepsOn(staged, followed)
-        if (beat > 0 && !staged.light && beat >= steps) {
-          throw new ExportError(noStepThere('"options.beat"', beat, scenario, steps, followed, '. Leave "options.beat" out for a picture of the stage'), 400, { steps, following: followed?.name })
-        }
-      }
-      run = {
-        scenario: scenario.id,
-        beat: options.beat ?? null,
-        time: options.time ?? null,
-        // A story's clip and slides and the results' picture and clip put the run where they need it themselves.
-        still: what !== 'diagram',
-        view,
-        part: part ?? entry,
-        whatIf: whatIf?.id ?? null,
-        lens,
-        follow: work === null ? null : { type: 'playback', do: 'pause', follow: work },
-      }
-    }
+    const { run, told } = runAsked(doc, what, format, options, given, filmed)
     if (options.labelMode !== undefined) {
       if (!isLabelsAsked(options.labelMode)) throw new ExportError('"options.labelMode" must be "flat", "billboard" or "document".')
       doc = withLabelsAsked(doc, options.labelMode)

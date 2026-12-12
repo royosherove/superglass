@@ -19,10 +19,10 @@ import { programBegins } from './byProgram'
 import { FREE_HAND, handBusySaid, waitsForHand, whenHandFree } from './hand'
 import type { HandAnswer } from './hand'
 import { bringLayerBack, panView, setLayersAside, shapesNotAside, shapesOfArea, viewSeen, zoomView } from './viewReach'
-import type { ID, NodeItem } from '../model/types'
+import type { ArchDocument, ID, NodeItem } from '../model/types'
 import { useDoc } from '../store/docStore'
 import { FACTORY_LENSES, FACTORY_VIEWS, isAddedView, isBuiltInView, useUI } from '../store/uiStore'
-import type { AddedView, AppMode, FactoryLens, FactoryView, ViewMode, ViewPreset } from '../store/uiStore'
+import type { AddedView, AppMode, FactoryLens, FactoryView, UIState, ViewMode, ViewPreset } from '../store/uiStore'
 import { goToView } from '../ui/inspector/views'
 
 /**
@@ -611,6 +611,127 @@ function doneBut(leftOut: readonly string[]): true | string {
   return leftOut.length > 0 ? `${DID.done}; left out: ${leftOut.join('; ')}` : true
 }
 
+/** Takes the camera of this tab where a `view` action says: the 2D or the 3D view, a saved view, a viewpoint, a framing, a zoom and a pan, in that order. */
+async function applyView(a: Record<string, unknown>, doc: ArchDocument, ui: UIState): Promise<true | string> {
+  // The whole action is judged before any of it is taken: one that is dropped changes nothing, also not the 2D or the 3D view.
+  // What was sent as "saved" is said as every text that was sent (`show`); a view that is there, by its own id.
+  const saved = a.saved
+  if (saved !== undefined && typeof saved !== 'string') return `dropped: "saved" is ${show(saved)}, not the id of a saved view`
+  const view = doc.views.find((one) => one.id === saved)
+  if (saved !== undefined && !view) return `dropped: the saved view ${show(saved)} is not there`
+  // A view that would empty the person's stage is not gone to: the camera stays, and the answer says why.
+  if (view && !stageShowsFrom(view.pose)) return `dropped: the saved view ${saved} would show nothing of this diagram`
+  if ((a.mode === '2d' || a.mode === '3d') && a.mode !== ui.viewMode) {
+    ui.setViewMode(a.mode)
+    // The camera of the other view takes over within a frame or two; a viewpoint or a frame asked for in
+    // the same action is meant for that one.
+    if (['preset', 'fit', 'layers', 'zoom', 'pan'].some((field) => a[field] !== undefined)) await frames(3)
+  }
+  // A saved view, as the person's own press on it goes there: in the view it was saved in, and landed before a zoom or a step.
+  if (view) await goToView(view)
+  // A zoom to a percent is measured from where the framing ends: the framing before it is not animated.
+  const toPercent = typeof a.zoom === 'number'
+  const animate = !toPercent
+  if (a.preset === 'top' || a.preset === 'front' || a.preset === 'side' || a.preset === 'iso') bridge.camera?.setView(a.preset, { animate })
+  let leftOut: string[] = []
+  if (a.fit === 'all' || a.fit === 'selection') bridge.camera?.fit(a.fit, { animate })
+  else if (Array.isArray(a.fit) || Array.isArray(a.layers)) {
+    const area = shapesOfArea(doc, ids(a.fit), ids(a.layers))
+    leftOut = area.leftOut
+    if (area.shapes.length > 0) bridge.camera?.fit(area.shapes, { animate, least: a.keepZoom === true })
+  }
+  if (toPercent && (a.preset !== undefined || a.fit !== undefined || a.layers !== undefined)) await frames(3)
+  if (a.zoom === 'in' || a.zoom === 'out' || typeof a.zoom === 'number') zoomView(a.zoom)
+  const pan = PAN_WAYS.find((way) => way === a.pan)
+  if (pan) panView(pan)
+  return doneBut(leftOut)
+}
+
+/** Puts on this tab what a `factory` action names: the interface, the view, the scenario, the part, the what-if, the lens and presenting, in that order. */
+async function applyFactory(a: Record<string, unknown>, doc: ArchDocument, ui: UIState): Promise<true> {
+  if (a.mode === 'factory' || a.mode === 'basic') ui.setAppMode(a.mode)
+  // One of the five, or a view that was added: the server let its id through only while it is added and on.
+  const view = FACTORY_VIEWS.find((id) => id === a.view) ?? (isAddedView(a.view) ? a.view : undefined)
+  if (view && (!isAddedView(view) || (await addedViewCame(view)))) useUI.getState().setFactoryView(view)
+  if (typeof a.scenario === 'string') {
+    // By id, as the server sends it; a name is accepted too, for whoever sends actions by hand.
+    const all = scenariosOf(doc)
+    const wanted = a.scenario.trim().toLowerCase()
+    const id = scenarioIdFromOutside(a.scenario)
+    const found = all.find((s) => s.id === id) ?? all.find((s) => s.name.trim().toLowerCase() === wanted)
+    if (found) pickScenario(found.id)
+  }
+  // After the view and the scenario: a view that opens and a scenario that is taken in hand say what plays
+  // (2.3), and what the action asks for is asked last. A load the scenario in hand does not have is not put on.
+  if (a.part === 'lead' || (a.part === 'load' && hasLoad(openScenario()))) useRun.getState().setPart(a.part)
+  if (a.whatIf === null) useRun.getState().setWhatIf(null)
+  else if (typeof a.whatIf === 'string') {
+    // By id, by name, or by a name the app gave it before. One the scenario in hand does not have leaves the stage as it is.
+    const whatIfs = openScenario().whatIfs ?? []
+    const called = (name: string) => whatIfs.find((one) => one.name.trim().toLowerCase() === name.trim().toLowerCase())
+    const found = whatIfs.find((one) => one.id === a.whatIf) ?? called(a.whatIf) ?? called(nameNow(a.whatIf))
+    if (found) useRun.getState().setWhatIf(found.id)
+  }
+  // `overlay` is the lens by the name it had before (12.3): an action written against the tools as built still reads.
+  const lens = FACTORY_LENSES.find((id) => id === (a.lens ?? a.overlay))
+  if (lens) useUI.getState().setLens(lens)
+  // Presenting has one way in and one way out (2.8), the command: it is run only to change what is so.
+  if (typeof a.present === 'boolean' && a.present !== useUI.getState().presenting) runCommand('factory.present')
+  return true
+}
+
+/** Plays a `playback` action on the run of this tab: the piece of work to follow, the step or the moment, the verb and, last, the shape picked. False for a verb that is not one. */
+async function applyPlayback(a: Record<string, unknown>): Promise<boolean> {
+  // Playback belongs to the AI factory interface: in Basic there is no run to play.
+  if (useUI.getState().appMode !== 'factory') return true
+  const pick = typeof a.pick === 'string' && a.pick.trim() !== '' ? a.pick : null
+  // `'first'` is the lead by the name it had before (12.3).
+  const follow = readFollow(a.follow)
+  if (follow !== undefined) {
+    // The piece of work is found in the run: one that is not there yet is made first, and waited for.
+    useRun.getState().ensure()
+    await runCanSay(follow)
+    const found = workNamed(follow)
+    // With the camera, unless a shape is picked as well: then that shape is what is framed. While the tab
+    // is presenting the camera stays held whatever is picked (lead-addenda 31 d).
+    if (found !== null) useRun.getState().follow(found, { camera: pick === null || useUI.getState().presenting })
+    // A tour has no lead: nothing is followed then.
+    else if (follow === 'lead') useRun.getState().follow(null)
+  }
+  const run = useRun.getState()
+  const beat = typeof a.beat === 'number' && Number.isInteger(a.beat) && a.beat >= 0 ? a.beat : null
+  const time = typeof a.time === 'number' && Number.isFinite(a.time) && a.time >= 0 ? a.time : null
+  // A step or a moment that comes with the verb is where it starts from: "play from step 3", "pause at 10 min".
+  // A step past the last one is the last one: what the tab reports says where the playhead is.
+  if (beat !== null) run.seekBeat(beat)
+  else if (time !== null) run.seek(time)
+  let understood = true
+  switch (a.do) {
+    case 'play':
+      useRun.getState().play()
+      break
+    case 'pause':
+      useRun.getState().pause()
+      break
+    case 'restart':
+      useRun.getState().restart()
+      break
+    case 'step':
+      useRun.getState().stepForward()
+      break
+    case 'back':
+      useRun.getState().stepBack()
+      break
+    case 'seek':
+      break
+    default:
+      understood = false
+  }
+  // Last, so that the row Observe picks for the shape is what stays in hand.
+  if (pick !== null) await pickShape(pick)
+  return understood
+}
+
 /** True when it was done, false when it was not understood, and a sentence where the action has something of its own to say. */
 async function applyOne(action: unknown): Promise<boolean | string> {
   if (typeof action !== 'object' || action === null) return false
@@ -638,40 +759,8 @@ async function applyOne(action: unknown): Promise<boolean | string> {
       if (a.hide !== undefined) setLayersAside(ids(a.hide))
       return true
     }
-    case 'view': {
-      // The whole action is judged before any of it is taken: one that is dropped changes nothing, also not the 2D or the 3D view.
-      // What was sent as "saved" is said as every text that was sent (`show`); a view that is there, by its own id.
-      const saved = a.saved
-      if (saved !== undefined && typeof saved !== 'string') return `dropped: "saved" is ${show(saved)}, not the id of a saved view`
-      const view = doc.views.find((one) => one.id === saved)
-      if (saved !== undefined && !view) return `dropped: the saved view ${show(saved)} is not there`
-      // A view that would empty the person's stage is not gone to: the camera stays, and the answer says why.
-      if (view && !stageShowsFrom(view.pose)) return `dropped: the saved view ${saved} would show nothing of this diagram`
-      if ((a.mode === '2d' || a.mode === '3d') && a.mode !== ui.viewMode) {
-        ui.setViewMode(a.mode)
-        // The camera of the other view takes over within a frame or two; a viewpoint or a frame asked for in
-        // the same action is meant for that one.
-        if (['preset', 'fit', 'layers', 'zoom', 'pan'].some((field) => a[field] !== undefined)) await frames(3)
-      }
-      // A saved view, as the person's own press on it goes there: in the view it was saved in, and landed before a zoom or a step.
-      if (view) await goToView(view)
-      // A zoom to a percent is measured from where the framing ends: the framing before it is not animated.
-      const toPercent = typeof a.zoom === 'number'
-      const animate = !toPercent
-      if (a.preset === 'top' || a.preset === 'front' || a.preset === 'side' || a.preset === 'iso') bridge.camera?.setView(a.preset, { animate })
-      let leftOut: string[] = []
-      if (a.fit === 'all' || a.fit === 'selection') bridge.camera?.fit(a.fit, { animate })
-      else if (Array.isArray(a.fit) || Array.isArray(a.layers)) {
-        const area = shapesOfArea(doc, ids(a.fit), ids(a.layers))
-        leftOut = area.leftOut
-        if (area.shapes.length > 0) bridge.camera?.fit(area.shapes, { animate, least: a.keepZoom === true })
-      }
-      if (toPercent && (a.preset !== undefined || a.fit !== undefined || a.layers !== undefined)) await frames(3)
-      if (a.zoom === 'in' || a.zoom === 'out' || typeof a.zoom === 'number') zoomView(a.zoom)
-      const pan = PAN_WAYS.find((way) => way === a.pan)
-      if (pan) panView(pan)
-      return doneBut(leftOut)
-    }
+    case 'view':
+      return applyView(a, doc, ui)
     case 'openDiagram': {
       if (typeof a.shape === 'string' && doc.nodes[a.shape]?.explodesTo) await openDiagramOf(a.shape)
       return true
@@ -686,87 +775,10 @@ async function applyOne(action: unknown): Promise<boolean | string> {
       }
       return true
     }
-    case 'factory': {
-      if (a.mode === 'factory' || a.mode === 'basic') ui.setAppMode(a.mode)
-      // One of the five, or a view that was added: the server let its id through only while it is added and on.
-      const view = FACTORY_VIEWS.find((id) => id === a.view) ?? (isAddedView(a.view) ? a.view : undefined)
-      if (view && (!isAddedView(view) || (await addedViewCame(view)))) useUI.getState().setFactoryView(view)
-      if (typeof a.scenario === 'string') {
-        // By id, as the server sends it; a name is accepted too, for whoever sends actions by hand.
-        const all = scenariosOf(doc)
-        const wanted = a.scenario.trim().toLowerCase()
-        const id = scenarioIdFromOutside(a.scenario)
-        const found = all.find((s) => s.id === id) ?? all.find((s) => s.name.trim().toLowerCase() === wanted)
-        if (found) pickScenario(found.id)
-      }
-      // After the view and the scenario: a view that opens and a scenario that is taken in hand say what plays
-      // (2.3), and what the action asks for is asked last. A load the scenario in hand does not have is not put on.
-      if (a.part === 'lead' || (a.part === 'load' && hasLoad(openScenario()))) useRun.getState().setPart(a.part)
-      if (a.whatIf === null) useRun.getState().setWhatIf(null)
-      else if (typeof a.whatIf === 'string') {
-        // By id, by name, or by a name the app gave it before. One the scenario in hand does not have leaves the stage as it is.
-        const whatIfs = openScenario().whatIfs ?? []
-        const called = (name: string) => whatIfs.find((one) => one.name.trim().toLowerCase() === name.trim().toLowerCase())
-        const found = whatIfs.find((one) => one.id === a.whatIf) ?? called(a.whatIf) ?? called(nameNow(a.whatIf))
-        if (found) useRun.getState().setWhatIf(found.id)
-      }
-      // `overlay` is the lens by the name it had before (12.3): an action written against the tools as built still reads.
-      const lens = FACTORY_LENSES.find((id) => id === (a.lens ?? a.overlay))
-      if (lens) useUI.getState().setLens(lens)
-      // Presenting has one way in and one way out (2.8), the command: it is run only to change what is so.
-      if (typeof a.present === 'boolean' && a.present !== useUI.getState().presenting) runCommand('factory.present')
-      return true
-    }
-    case 'playback': {
-      // Playback belongs to the AI factory interface: in Basic there is no run to play.
-      if (useUI.getState().appMode !== 'factory') return true
-      const pick = typeof a.pick === 'string' && a.pick.trim() !== '' ? a.pick : null
-      // `'first'` is the lead by the name it had before (12.3).
-      const follow = readFollow(a.follow)
-      if (follow !== undefined) {
-        // The piece of work is found in the run: one that is not there yet is made first, and waited for.
-        useRun.getState().ensure()
-        await runCanSay(follow)
-        const found = workNamed(follow)
-        // With the camera, unless a shape is picked as well: then that shape is what is framed. While the tab
-        // is presenting the camera stays held whatever is picked (lead-addenda 31 d).
-        if (found !== null) useRun.getState().follow(found, { camera: pick === null || useUI.getState().presenting })
-        // A tour has no lead: nothing is followed then.
-        else if (follow === 'lead') useRun.getState().follow(null)
-      }
-      const run = useRun.getState()
-      const beat = typeof a.beat === 'number' && Number.isInteger(a.beat) && a.beat >= 0 ? a.beat : null
-      const time = typeof a.time === 'number' && Number.isFinite(a.time) && a.time >= 0 ? a.time : null
-      // A step or a moment that comes with the verb is where it starts from: "play from step 3", "pause at 10 min".
-      // A step past the last one is the last one: what the tab reports says where the playhead is.
-      if (beat !== null) run.seekBeat(beat)
-      else if (time !== null) run.seek(time)
-      let understood = true
-      switch (a.do) {
-        case 'play':
-          useRun.getState().play()
-          break
-        case 'pause':
-          useRun.getState().pause()
-          break
-        case 'restart':
-          useRun.getState().restart()
-          break
-        case 'step':
-          useRun.getState().stepForward()
-          break
-        case 'back':
-          useRun.getState().stepBack()
-          break
-        case 'seek':
-          break
-        default:
-          understood = false
-      }
-      // Last, so that the row Observe picks for the shape is what stays in hand.
-      if (pick !== null) await pickShape(pick)
-      return understood
-    }
+    case 'factory':
+      return applyFactory(a, doc, ui)
+    case 'playback':
+      return applyPlayback(a)
     default:
       return false
   }

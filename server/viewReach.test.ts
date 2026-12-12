@@ -4,7 +4,8 @@ import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { HAND_WAIT_MS, REPORT_WAIT_MS, SEEN_HOLDS_MS, SETTLE_MS, UI_ACTION_TYPES } from '../src/api/view'
 import type { ViewState } from '../src/api/view'
-import { startServer } from './app'
+import { createDocument } from '../src/model/defaults'
+import { followedAfter, startServer } from './app'
 import type { RunningServer } from './app'
 import { answeringPage, PAGE_SHOWS } from './testing/answeringPage'
 import { follow } from './testing/follow'
@@ -162,5 +163,11 @@ describe('POST /api/diagrams/:id/ui with "report": true', () => {
 
   it('says so where no page said what it did in time', () => {
     expect(NO_PAGE_SAID).toBe('No page said what it did within 4.5 s: it may be behind another window, or still at work.')
+  })
+})
+
+describe('a list of view actions held against the run it asks of', () => {
+  it('holds a list with no playback action against no run', () => {
+    expect(followedAfter(createDocument('Plain'), [{ type: 'showAll' }], undefined)).toBeUndefined()
   })
 })

@@ -379,6 +379,65 @@ function setExtensionLine(args: Input): Activity {
   return { line: kept.accepted ? `Changed the ${kindWord(kind)} ${named}` : `Changed the offer ${named}`, kind: 'change' }
 }
 
+/** The line for a call of `run_scenario`: what was run, what it was set beside, and whether the run was kept. */
+function runScenarioLine(args: Input): Activity {
+  // The part that was run, when the agent chose one: "the load of "Month-end close"".
+  const part = args.part === 'lead' || args.part === 'load' ? `the ${args.part} of ` : ''
+  const named = typeof args.scenario === 'string' && args.scenario.trim() !== ''
+  const what = named ? `${part || 'the scenario '}${scenarioWords(args.scenario)}` : `${part}the first scenario`
+  const whatIf = said(args.whatIf) && !isNone(args.whatIf) ? ` with the what-if "${brief(args.whatIf, 60)}"` : ''
+  const drawn = args.asDrawn === true ? ' on the factory as drawn' : ''
+  // What it is set beside: the same scenario without the what-if, the factory as drawn, or a run by its name
+  // (another what-if, or a kept run: the name is said whole, long enough to hold the one the agent is told to
+  // keep under, "Before the agent's change: <the scenario's name>", since it is how the person finds that run).
+  const beside = said(args.compare) ? args.compare.trim() : ''
+  const compared = !beside ? '' : /^no[\s-]?what[\s-]?if$/i.test(beside) ? ', compared with no what-if' : /^as[\s-]?drawn$/i.test(beside) ? ', compared with the factory as drawn' : `, compared with "${brief(beside, KEPT_NAME)}"`
+  const kept = said(args.keep) ? `, and kept the run as "${brief(args.keep, KEPT_NAME)}"` : ''
+  // What it was asked to say of the bottleneck: the things to try, what waits at a moment, the trials.
+  const more = askedOfBottleneck(args)
+  // A run changes nothing in the diagram unless it is kept.
+  return { line: `Ran ${what}${whatIf}${drawn}${compared}${more}${kept}`, kind: kept ? 'change' : 'read' }
+}
+
+/** The line for a call of `show_scenario`: the scenario, the view, the step or the moment, the lens and what is followed. */
+function showScenarioLine(args: Input): Activity {
+  const view = typeof args.view === 'string' && Object.hasOwn(VIEW_NAMES, args.view) ? ` in ${VIEW_NAMES[args.view]}` : ''
+  const step = typeof args.beat === 'number' && Number.isInteger(args.beat) ? args.beat : null
+  // A step, or the moment a view that moves in time is taken to ("time", in seconds): "5 days in".
+  const moment = step === null ? momentIn(args.time) : null
+  const how =
+    step !== null
+      ? args.play === true
+        ? `, playing from step ${step}`
+        : `, at step ${step}`
+      : moment !== null
+        ? args.play === true
+          ? `, playing from ${moment.replace(/^at /, '')}`
+          : `, ${moment}`
+        : args.play === true
+          ? ', playing'
+          : ''
+  const part = args.part === 'lead' || args.part === 'load' ? `the ${args.part} of ` : ''
+  const whatIf = !said(args.whatIf) ? '' : isNone(args.whatIf) ? ' with no what-if' : ` with the what-if "${brief(args.whatIf, 60)}"`
+  // The lens by the name the app gives it, the piece of work it follows, and the shape it points at.
+  const lens = LENSES.find((known) => known.id === args.lens)
+  const through = !lens ? '' : lens.id === 'none' ? ', with no lens' : `, through the lens "${lens.name}"`
+  const work = args.work
+  const following =
+    typeof work === 'number' && Number.isInteger(work)
+      ? `, following piece of work ${work}`
+      : work === 'lead' || work === 'first'
+        ? ', following the lead'
+        : work === 'slowest' || work === 'costliest'
+          ? `, following the ${work} piece of work`
+          : work === 'failed'
+            ? ', following the first piece of work that failed'
+            : ''
+  const pointing = said(args.pick) ? `, pointing at "${brief(args.pick, 50)}"` : ''
+  const presenting = args.present === true ? ', presenting' : ''
+  return { line: `Showed you ${part}the scenario ${scenarioWords(args.scenario)}${whatIf}${view}${how}${through}${following}${pointing}${presenting}`, kind: 'view' }
+}
+
 /** The chat's line for a look at the pictures of a message (get_message_pictures): at one of them, or at all of them. */
 function lookLine(picture: unknown): string {
   return Number.isInteger(picture) ? `Looked at picture ${String(picture)} of your message` : 'Looked at the pictures of your message'
@@ -507,61 +566,10 @@ export function describeToolCall(name: string, input: unknown): Activity {
     }
     case 'remove_scenario':
       return { line: `Removed the scenario ${scenarioWords(args.scenario)}`, kind: 'remove' }
-    case 'run_scenario': {
-      // The part that was run, when the agent chose one: "the load of "Month-end close"".
-      const part = args.part === 'lead' || args.part === 'load' ? `the ${args.part} of ` : ''
-      const named = typeof args.scenario === 'string' && args.scenario.trim() !== ''
-      const what = named ? `${part || 'the scenario '}${scenarioWords(args.scenario)}` : `${part}the first scenario`
-      const whatIf = said(args.whatIf) && !isNone(args.whatIf) ? ` with the what-if "${brief(args.whatIf, 60)}"` : ''
-      const drawn = args.asDrawn === true ? ' on the factory as drawn' : ''
-      // What it is set beside: the same scenario without the what-if, the factory as drawn, or a run by its name
-      // (another what-if, or a kept run: the name is said whole, long enough to hold the one the agent is told to
-      // keep under, "Before the agent's change: <the scenario's name>", since it is how the person finds that run).
-      const beside = said(args.compare) ? args.compare.trim() : ''
-      const compared = !beside ? '' : /^no[\s-]?what[\s-]?if$/i.test(beside) ? ', compared with no what-if' : /^as[\s-]?drawn$/i.test(beside) ? ', compared with the factory as drawn' : `, compared with "${brief(beside, KEPT_NAME)}"`
-      const kept = said(args.keep) ? `, and kept the run as "${brief(args.keep, KEPT_NAME)}"` : ''
-      // What it was asked to say of the bottleneck: the things to try, what waits at a moment, the trials.
-      const more = askedOfBottleneck(args)
-      // A run changes nothing in the diagram unless it is kept.
-      return { line: `Ran ${what}${whatIf}${drawn}${compared}${more}${kept}`, kind: kept ? 'change' : 'read' }
-    }
-    case 'show_scenario': {
-      const view = typeof args.view === 'string' && Object.hasOwn(VIEW_NAMES, args.view) ? ` in ${VIEW_NAMES[args.view]}` : ''
-      const step = typeof args.beat === 'number' && Number.isInteger(args.beat) ? args.beat : null
-      // A step, or the moment a view that moves in time is taken to ("time", in seconds): "5 days in".
-      const moment = step === null ? momentIn(args.time) : null
-      const how =
-        step !== null
-          ? args.play === true
-            ? `, playing from step ${step}`
-            : `, at step ${step}`
-          : moment !== null
-            ? args.play === true
-              ? `, playing from ${moment.replace(/^at /, '')}`
-              : `, ${moment}`
-            : args.play === true
-              ? ', playing'
-              : ''
-      const part = args.part === 'lead' || args.part === 'load' ? `the ${args.part} of ` : ''
-      const whatIf = !said(args.whatIf) ? '' : isNone(args.whatIf) ? ' with no what-if' : ` with the what-if "${brief(args.whatIf, 60)}"`
-      // The lens by the name the app gives it, the piece of work it follows, and the shape it points at.
-      const lens = LENSES.find((known) => known.id === args.lens)
-      const through = !lens ? '' : lens.id === 'none' ? ', with no lens' : `, through the lens "${lens.name}"`
-      const work = args.work
-      const following =
-        typeof work === 'number' && Number.isInteger(work)
-          ? `, following piece of work ${work}`
-          : work === 'lead' || work === 'first'
-            ? ', following the lead'
-            : work === 'slowest' || work === 'costliest'
-              ? `, following the ${work} piece of work`
-              : work === 'failed'
-                ? ', following the first piece of work that failed'
-                : ''
-      const pointing = said(args.pick) ? `, pointing at "${brief(args.pick, 50)}"` : ''
-      const presenting = args.present === true ? ', presenting' : ''
-      return { line: `Showed you ${part}the scenario ${scenarioWords(args.scenario)}${whatIf}${view}${how}${through}${following}${pointing}${presenting}`, kind: 'view' }
-    }
+    case 'run_scenario':
+      return runScenarioLine(args)
+    case 'show_scenario':
+      return showScenarioLine(args)
     case 'get_extensions':
       return { line: said(args.kind) ? `Read how ${aKind(args.kind)} is described` : said(args.id) ? `Read the extension ${extensionNamed(args.id)}` : 'Read what is added to the app', kind: 'read' }
     case 'try_extension':

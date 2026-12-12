@@ -35,6 +35,7 @@ import type { UiView } from '../src/api/view'
 import { variableValue } from '../src/api/variables.mjs'
 import { headerNames, headersSaying, healthNameWritten, sentHeader } from '../src/api/wire.mjs'
 import { hasLoad } from '../src/model/factory'
+import type { ArchDocument } from '../src/model/types'
 import { isMark } from '../src/model/formatMarks'
 import { NAME } from '../src/name.mjs'
 import { createAgentService, fromOwnPage } from './agent'
@@ -219,6 +220,100 @@ function standsLike(view: UiView | undefined): UiFactoryView | undefined {
   if (view === undefined || !isAddedViewId(view)) return view
   const plays = addedViewPlays(view)
   return plays === 'load' ? 'simulate' : plays === 'keep' ? 'observe' : 'build'
+}
+
+/**
+ * What is asked of a run is held against that run before a tab is told. A step that is not there is
+ * refused, with how many there are: the tab would stop at the last one and nobody would be told. A piece
+ * of work to follow that the run does not have is refused with what it has: the tab would go on with what
+ * it followed before. The run is the one the tab will have on its stage: of the scenario the list takes in
+ * hand (else the one the tab says it has, else the diagram's first), of the part the list asks for (else
+ * the one the view plays: Simulate and Bottleneck the load, Build and Story the lead, Observe the one the tab
+ * says is on its stage) and with the what-if the list or the tab names. While a piece of work is followed the steps
+ * are its own hops, as on the stage. The first step is always let through.
+ */
+export function followedAfter(document: ArchDocument, actions: readonly UiAction[], tabSays: ViewState | undefined): { name: string | null; note?: string } | undefined {
+  let inHand = tabSays?.scenario ?? undefined
+  let view = standsLike(tabSays?.factoryView)
+  let part: 'lead' | 'load' | undefined
+  let whatIf = tabSays?.whatIf ?? null
+  // Whether the list leaves the scenario the tab says it has in hand; and the piece of work the list has asked to follow so far.
+  let sameScenario = tabSays !== undefined
+  let asked: UiFollow | undefined
+  // What the last `follow` of the list comes to on that run: the piece of work that will be followed, and a
+  // sentence when that is not what was asked for.
+  let following: { name: string | null; note?: string } | undefined
+  const worked = new Map<string, StagedRun>()
+  for (const action of actions) {
+    if (action.type === 'factory') {
+      // Another scenario in hand has no what-if on the stage until one is asked for.
+      if (action.scenario !== undefined && action.scenario !== inHand) {
+        whatIf = null
+        sameScenario = false
+      }
+      if (action.scenario !== undefined) inHand = action.scenario
+      if (action.view !== undefined) {
+        // A view that was added is taken while it is added and on; the shelf's own list judges (docs/extensions.md).
+        const refusal = isAddedViewId(action.view) ? addedViewRefused(action.view) : null
+        if (refusal !== null) throw new HttpError(400, refusal)
+        view = standsLike(action.view)
+      }
+      if (action.part !== undefined) part = action.part
+      if (action.whatIf !== undefined) whatIf = action.whatIf
+      // What was followed belongs to the scenario and the part it was followed in.
+      if (action.scenario !== undefined || action.part !== undefined) asked = undefined
+    }
+    if (action.type !== 'playback') continue
+    if (action.follow !== undefined) asked = action.follow
+    const beat = action.beat ?? 0
+    if (action.follow === undefined && beat === 0) continue
+    let scenario
+    try {
+      scenario = scenarioNamed(document, inHand)
+    } catch (error) {
+      // What the tab last said it had in hand is no longer in the diagram: nothing to hold anything against.
+      if (error instanceof FactoryRequestError) continue
+      throw error
+    }
+    const plays = part ?? (view === 'simulate' || view === 'bottleneck' ? (hasLoad(scenario) ? 'load' : 'lead') : view === 'observe' && tabSays ? tabSays.part : 'lead')
+    const tried = whatIf === null ? null : ((scenario.whatIfs ?? []).find((one) => one.id === whatIf) ?? (scenario.whatIfs ?? []).find((one) => one.name === whatIf) ?? null)
+    const key = `${scenario.id} ${plays} ${tried?.id ?? ''}`
+    const staged = worked.get(key) ?? stagedRun(document, scenario, plays, tried)
+    worked.set(key, staged)
+    // A run too large to count here is the app's to count: it works it out in less detail.
+    if (staged.light) continue
+    // Which part a tab has on its stage is known when the list says it or a tab has said it. With neither,
+    // a number that the lead's run does not have may well be in the load a tab shows: nothing is held then.
+    if (action.follow !== undefined && (part !== undefined || tabSays !== undefined)) {
+      const cases = staged.reader.cases()
+      const found = workToFollow(cases, action.follow, staged.run.ended)
+      const said = workAsked(staged.run, staged.reader, action.follow)
+      if (found === undefined) throw new HttpError(400, `"follow" ${JSON.stringify(action.follow)} names no piece of work of this run to follow.${'none' in said ? ` ${said.none}` : ''}`)
+      if (followedOn(staged, scenario, view, action.follow) === undefined) {
+        following = { name: null, note: `Story follows its own telling, so no piece of work is followed there: open Simulate or Observe to follow ${JSON.stringify(found.name)}.` }
+      } else if ('none' in said) {
+        // "Failures first" goes on with what is still open, then with what was done (11.3): the tab follows that one.
+        const ended = found.fate === 'open' ? 'is still open' : found.fate === 'done' ? 'was done' : `was ${found.fate}`
+        following = { name: found.name, note: `Nothing failed in this run: what is followed is ${JSON.stringify(found.name)}, the first of the list with failures first, which ${ended}.` }
+      } else following = { name: found.name }
+    }
+    if (beat === 0) continue
+    // The piece of work that is followed when the playhead goes there: the one the list asked for; else the
+    // one the tab says it follows, while the list leaves its scenario, its view, its part and its what-if.
+    // Where nobody has said which view is open, a told scenario's own steps are counted, as Story counts
+    // them: a step that may be there is never refused.
+    const stays = sameScenario && tabSays !== undefined && tabSays.following !== null && view === tabSays.factoryView && plays === tabSays.part && (tried?.name ?? null) === tabSays.whatIf
+    const followed =
+      asked !== undefined
+        ? followedOn(staged, scenario, view ?? 'story', asked)
+        : stays && !(view === 'story' && scenario.steps.length > 0)
+          ? staged.reader.cases().find((one) => one.name === tabSays?.following)
+          : undefined
+    const steps = stepsOn(staged, followed)
+    if (beat < steps) continue
+    throw new HttpError(400, noStepThere('"beat"', beat, scenario, steps, followed), { steps, ...(followed ? { following: followed.name } : {}) })
+  }
+  return following
 }
 
 function contentDisposition(filename: string): string {
@@ -603,95 +698,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
         if (error instanceof UiActionError) throw new HttpError(400, error.message)
         throw error
       }
-      // What is asked of a run is held against that run before a tab is told. A step that is not there is
-      // refused, with how many there are: the tab would stop at the last one and nobody would be told. A piece
-      // of work to follow that the run does not have is refused with what it has: the tab would go on with what
-      // it followed before. The run is the one the tab will have on its stage: of the scenario the list takes in
-      // hand (else the one the tab says it has, else the diagram's first), of the part the list asks for (else
-      // the one the view plays: Simulate and Bottleneck the load, Build and Story the lead, Observe the one the tab
-      // says is on its stage) and with the what-if the list or the tab names. While a piece of work is followed the steps
-      // are its own hops, as on the stage. The first step is always let through.
-      const tabSays = views.get(id)?.view
-      let inHand = tabSays?.scenario ?? undefined
-      let view = standsLike(tabSays?.factoryView)
-      let part: 'lead' | 'load' | undefined
-      let whatIf = tabSays?.whatIf ?? null
-      // Whether the list leaves the scenario the tab says it has in hand; and the piece of work the list has asked to follow so far.
-      let sameScenario = tabSays !== undefined
-      let asked: UiFollow | undefined
-      // What the last `follow` of the list comes to on that run: the piece of work that will be followed, and a
-      // sentence when that is not what was asked for.
-      let following: { name: string | null; note?: string } | undefined
-      const worked = new Map<string, StagedRun>()
-      for (const action of actions) {
-        if (action.type === 'factory') {
-          // Another scenario in hand has no what-if on the stage until one is asked for.
-          if (action.scenario !== undefined && action.scenario !== inHand) {
-            whatIf = null
-            sameScenario = false
-          }
-          if (action.scenario !== undefined) inHand = action.scenario
-          if (action.view !== undefined) {
-            // A view that was added is taken while it is added and on; the shelf's own list judges (docs/extensions.md).
-            const refusal = isAddedViewId(action.view) ? addedViewRefused(action.view) : null
-            if (refusal !== null) throw new HttpError(400, refusal)
-            view = standsLike(action.view)
-          }
-          if (action.part !== undefined) part = action.part
-          if (action.whatIf !== undefined) whatIf = action.whatIf
-          // What was followed belongs to the scenario and the part it was followed in.
-          if (action.scenario !== undefined || action.part !== undefined) asked = undefined
-        }
-        if (action.type !== 'playback') continue
-        if (action.follow !== undefined) asked = action.follow
-        const beat = action.beat ?? 0
-        if (action.follow === undefined && beat === 0) continue
-        let scenario
-        try {
-          scenario = scenarioNamed(stored.document, inHand)
-        } catch (error) {
-          // What the tab last said it had in hand is no longer in the diagram: nothing to hold anything against.
-          if (error instanceof FactoryRequestError) continue
-          throw error
-        }
-        const plays = part ?? (view === 'simulate' || view === 'bottleneck' ? (hasLoad(scenario) ? 'load' : 'lead') : view === 'observe' && tabSays ? tabSays.part : 'lead')
-        const tried = whatIf === null ? null : ((scenario.whatIfs ?? []).find((one) => one.id === whatIf) ?? (scenario.whatIfs ?? []).find((one) => one.name === whatIf) ?? null)
-        const key = `${scenario.id} ${plays} ${tried?.id ?? ''}`
-        const staged = worked.get(key) ?? stagedRun(stored.document, scenario, plays, tried)
-        worked.set(key, staged)
-        // A run too large to count here is the app's to count: it works it out in less detail.
-        if (staged.light) continue
-        // Which part a tab has on its stage is known when the list says it or a tab has said it. With neither,
-        // a number that the lead's run does not have may well be in the load a tab shows: nothing is held then.
-        if (action.follow !== undefined && (part !== undefined || tabSays !== undefined)) {
-          const cases = staged.reader.cases()
-          const found = workToFollow(cases, action.follow, staged.run.ended)
-          const said = workAsked(staged.run, staged.reader, action.follow)
-          if (found === undefined) throw new HttpError(400, `"follow" ${JSON.stringify(action.follow)} names no piece of work of this run to follow.${'none' in said ? ` ${said.none}` : ''}`)
-          if (followedOn(staged, scenario, view, action.follow) === undefined) {
-            following = { name: null, note: `Story follows its own telling, so no piece of work is followed there: open Simulate or Observe to follow ${JSON.stringify(found.name)}.` }
-          } else if ('none' in said) {
-            // "Failures first" goes on with what is still open, then with what was done (11.3): the tab follows that one.
-            const ended = found.fate === 'open' ? 'is still open' : found.fate === 'done' ? 'was done' : `was ${found.fate}`
-            following = { name: found.name, note: `Nothing failed in this run: what is followed is ${JSON.stringify(found.name)}, the first of the list with failures first, which ${ended}.` }
-          } else following = { name: found.name }
-        }
-        if (beat === 0) continue
-        // The piece of work that is followed when the playhead goes there: the one the list asked for; else the
-        // one the tab says it follows, while the list leaves its scenario, its view, its part and its what-if.
-        // Where nobody has said which view is open, a told scenario's own steps are counted, as Story counts
-        // them: a step that may be there is never refused.
-        const stays = sameScenario && tabSays !== undefined && tabSays.following !== null && view === tabSays.factoryView && plays === tabSays.part && (tried?.name ?? null) === tabSays.whatIf
-        const followed =
-          asked !== undefined
-            ? followedOn(staged, scenario, view ?? 'story', asked)
-            : stays && !(view === 'story' && scenario.steps.length > 0)
-              ? staged.reader.cases().find((one) => one.name === tabSays?.following)
-              : undefined
-        const steps = stepsOn(staged, followed)
-        if (beat < steps) continue
-        throw new HttpError(400, noStepThere('"beat"', beat, scenario, steps, followed), { steps, ...(followed ? { following: followed.name } : {}) })
-      }
+      const following = followedAfter(stored.document, actions, views.get(id)?.view)
       // `"report": true`: the request is numbered, and answered when a page has said what it did (docs/api.md, "The view").
       // Only where a page that answers has reported: a page of a build before it never says what it did, and nobody waits for it.
       const request = isRecord(body) && body.report === true && views.get(id)?.view.hand !== undefined ? viewAnswers.number() : undefined
