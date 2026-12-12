@@ -12,7 +12,7 @@ export function bearerNow(): Bearer | null {
 }
 
 /** The gestures of a hand at work ON the item: the marker stands back from them. A shape that is moved or carried keeps its marker whole: it rides. */
-const HANDS_AT_WORK: readonly GestureKind[] = ['connect', 'resize', 'rotate']
+const HANDS_AT_WORK: readonly GestureKind[] = ['connect', 'homeLoop', 'resize', 'rotate']
 /** How strongly the marker is drawn while it stands back. */
 export const STANDS_BACK = 1 / 3
 

@@ -53,6 +53,13 @@ describe('how strongly the marker is drawn', () => {
     expect(strengthNow()).toBe(1)
   })
 
+  it('is a third while a loop is drawn out of the item', () => {
+    useUI.setState({ gesture: 'homeLoop' })
+    expect(strengthNow()).toBe(STANDS_BACK)
+    useUI.setState({ gesture: null })
+    expect(strengthNow()).toBe(1)
+  })
+
   it('is a third while a connector is drawn from the item, or a handle resizes or turns it', () => {
     for (const gesture of ['connect', 'resize', 'rotate'] as const) {
       useUI.setState({ gesture })

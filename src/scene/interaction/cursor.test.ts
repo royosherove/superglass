@@ -44,6 +44,11 @@ describe('cursorFor', () => {
     expect(cursor({ hovering: true, overEnd: true, tool: 'connect' })).toBe('crosshair')
   })
 
+  it('is a crosshair while a loop is drawn out of a connection dot', () => {
+    expect(cursor({ gesture: 'homeLoop' })).toBe('crosshair')
+    expect(cursor({ gesture: 'homeLoop', hovering: true })).toBe('crosshair')
+  })
+
   it('is a crosshair while placing or connecting, and on a connection dot', () => {
     expect(cursor({ tool: 'place' })).toBe('crosshair')
     expect(cursor({ tool: 'connect' })).toBe('crosshair')

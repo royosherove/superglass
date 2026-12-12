@@ -483,3 +483,22 @@ describe('whether a hand may lay a loop between two shapes', () => {
     expect(homeLoopByHand(doc, 'h', 'b', new Set(['h', 'e']))).toEqual({ why: 'onEachOther' })
   })
 })
+
+describe('what is drawn of a loop that is drawn out to a place', () => {
+  it('runs from the outline of its home to the place and back, with no shape at its end', () => {
+    const doc = drawingOf([HOME], [])
+    const laid = layoutHomeLoops(doc, { draft: { home: 'h', end: { at: { x: 400, z: 0 } } } }).get(HOME_LOOP_DRAFT) as LaidHomeLoop
+    near(laid.endTip, 400, 0)
+    const { wayOut, wayBack } = shownSpans(laid, doc.nodes.h, null)
+    // Each half is one stretch that ends, or begins, at the tip of the end: 2 PI on the way out and on the way back.
+    expect(wayOut).toHaveLength(1)
+    expect(wayBack).toHaveLength(1)
+    expect(wayOut[0].to).toBeCloseTo(2 * Math.PI, 6)
+    expect(wayBack[0].from).toBeCloseTo(2 * Math.PI, 6)
+    // At its other end each stretch stands where the line comes out from under the home: on the outline of a box of 120 by 80.
+    for (const a of [wayOut[0].from, wayBack[0].to]) {
+      const { x, z } = ringPoint(laid, a)
+      expect(Math.max(Math.abs(x) / 60, Math.abs(z) / 40)).toBeCloseTo(1, 1)
+    }
+  })
+})

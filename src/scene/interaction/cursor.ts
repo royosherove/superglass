@@ -32,7 +32,7 @@ export interface CursorState {
 export function cursorFor(s: CursorState): string {
   if (s.exporting) return ''
   if (s.gesture === 'move' || s.gesture === 'pan' || s.gesture === 'orbit') return 'grabbing'
-  if (s.gesture === 'connect') return 'crosshair'
+  if (s.gesture === 'connect' || s.gesture === 'homeLoop') return 'crosshair'
   if (s.gesture === 'marquee') return 'default'
   // Resizing, rotating, lifting: whoever runs that gesture owns the cursor.
   if (s.gesture) return ''

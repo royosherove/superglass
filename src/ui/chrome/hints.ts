@@ -8,6 +8,7 @@ import type { Gestures } from '../../pointer/gestures'
 import { DEFAULT_SCROLL } from '../../pointer/scroll'
 import type { Scroll } from '../../pointer/scroll'
 import { boxAtRest, PAN_BY_DRAG, panWhileOrbiting, viewAtRest, whilePanning, zoomInSentence } from '../../pointer/words'
+import { drawsHomeLoops } from '../../store/drawsHomeLoops'
 import type { GestureKind, PlacingSpec, Tool, ViewMode } from '../../store/uiStore'
 import { cutSentence } from '../layers/layerMath'
 import type { CutWords } from '../layers/layerMath'
@@ -120,6 +121,13 @@ export interface HintContext {
    */
   homeLoop?: { home: string; end: string } | null
   /**
+   * While a loop is drawn out of a shape (a drag from a connection dot with the Mod key held at the press): the
+   * name of that shape and, where the pointer is on a shape that the loop would run to, that shape's name with
+   * why a release there makes no loop (`why`; null: the release makes it). It is no sentence: `gestureHint`
+   * words it. Null or absent while none is drawn out.
+   */
+  homeLoopDraft?: { home: string; over: { end: string; why: HomeLoopRefused | null } | null } | null
+  /**
    * The person's table of gestures (src/pointer/gestures.ts): which drag pans, orbits and selects with a box.
    * Absent: the defaults.
    */
@@ -185,7 +193,20 @@ function gestureHint(gesture: GestureKind, ctx: HintContext, keys: KeyNames): st
       // the list of shapes, is what a drag from a connection dot gives. A second click on the shape the first
       // was on makes a loop, which nothing else on the stage says. A zone takes none: on one the hint promises none.
       if (ctx.tool === 'connect') return `Release on, or click, the shape to connect to.${ctx.firstTakesLoop === false ? '' : ' Click the same shape again to connect it to itself.'} Esc cancels.`
-      return 'Release on a shape to connect. Release on empty space to choose a shape to connect to.'
+      // A drag from a dot is also how a loop is made, with the key held at the press: said here, where the dot is
+      // in hand, and only where a loop can be seen and the shape can have one.
+      return `Release on a shape to connect. Release on empty space to choose a shape to connect to.${
+        drawsHomeLoops(ctx.viewMode) && ctx.firstTakesLoop !== false ? ` ${keys.mod} + drag a dot makes a loop.` : ''
+      }`
+    case 'homeLoop': {
+      // What a release would do where the pointer is: over empty space, over a shape that can be the end, and
+      // over one that cannot, with the reason. Nothing speaks after the release: a loop that is made is picked.
+      const draft = ctx.homeLoopDraft
+      if (!draft?.over) return 'Release on a shape to make the loop. Esc cancels.'
+      const { end, why } = draft.over
+      if (why === null) return `Release to make the loop to ${loopShapeSays(end)}. Esc cancels.`
+      return `${homeLoopRefusalSays(why, draft.home, end)} Esc cancels.`
+    }
     case 'resize':
       // In the 3D view this may be the height handle, where only the grid modifier applies.
       if (ctx.viewMode === '3d') return `Drag to resize. Hold ${keys.mod} to ignore the grid. Esc cancels.`

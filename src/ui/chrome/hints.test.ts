@@ -68,6 +68,36 @@ describe('why no loop is made by hand', () => {
   })
 })
 
+describe('a loop that is drawn out of a shape, in the status line', () => {
+  const drawn = (over: NonNullable<HintContext['homeLoopDraft']>['over']) => contextHint(ctx({ gesture: 'homeLoop', homeLoopDraft: { home: 'Client', over } }))
+
+  it('says that it wants a shape while the pointer is on none, and before the first move', () => {
+    expect(drawn(null)).toBe('Release on a shape to make the loop. Esc cancels.')
+    expect(contextHint(ctx({ gesture: 'homeLoop' }))).toBe('Release on a shape to make the loop. Esc cancels.')
+  })
+
+  it('names the shape that a release would make the loop to', () => {
+    expect(drawn({ end: 'Route', why: null })).toBe('Release to make the loop to "Route". Esc cancels.')
+    expect(drawn({ end: '', why: null })).toBe('Release to make the loop to a shape. Esc cancels.')
+  })
+
+  it('says why a release makes none: a pair that has its loop, no room, two shapes on each other, a full diagram', () => {
+    expect(drawn({ end: 'Route', why: 'taken' })).toBe('There is already a loop from "Client" to "Route". Esc cancels.')
+    expect(drawn({ end: 'Route', why: 'noRoom' })).toBe('No room for a loop to "Route": it would overlap another loop. Esc cancels.')
+    expect(drawn({ end: 'Route', why: 'onEachOther' })).toBe('No room for a loop here: the two shapes lie on each other. Esc cancels.')
+    expect(drawn({ end: 'Route', why: 'full' })).toBe('No more loops fit: a diagram keeps 2,000 and a document 20,000. Esc cancels.')
+  })
+
+  it('fits the line with two long names, and names no key', () => {
+    const long = 'A shape whose name goes on and on and on'
+    const said = (['taken', 'noRoom', 'onEachOther', 'full', null] as const).map((why) => contextHint(ctx({ gesture: 'homeLoop', homeLoopDraft: { home: long, over: { end: long, why } } })))
+    for (const sentence of said) {
+      expect(sentence.length).toBeLessThanOrEqual(120)
+      expect(sentence).not.toMatch(/Cmd|Ctrl|⌘/)
+    }
+  })
+})
+
 describe('contextHint', () => {
   it('invites selecting and adding when the Select tool has nothing selected', () => {
     expect(contextHint(ctx())).toBe(
@@ -248,7 +278,7 @@ describe('contextHint', () => {
       'Click to drop the image. Esc cancels.',
     )
     expect(contextHint(ctx({ gesture: 'connect' }))).toBe(
-      'Release on a shape to connect. Release on empty space to choose a shape to connect to.',
+      'Release on a shape to connect. Release on empty space to choose a shape to connect to. Cmd + drag a dot makes a loop.',
     )
     expect(contextHint(ctx({ tool: 'connect' }))).toBe(
       'Drag from one shape to another, or click one and then the other. Esc goes back to selecting.',
@@ -261,6 +291,27 @@ describe('contextHint', () => {
     expect(withTool).toBe('Release on, or click, the shape to connect to. Click the same shape again to connect it to itself. Esc cancels.')
     expect(withTool).not.toContain('empty space')
     expect(contextHint(ctx({ tool: 'select', gesture: 'connect' }))).toContain('Release on empty space to choose a shape to connect to')
+  })
+
+  describe('a connector that is dragged from a dot says how a loop is made, in the 2D view alone', () => {
+    const PLAIN = 'Release on a shape to connect. Release on empty space to choose a shape to connect to.'
+    const dragged = (patch: Partial<HintContext> = {}, isMac = false) => contextHint(ctx({ gesture: 'connect', firstTakesLoop: true, keys: keyNames(isMac), ...patch }))
+
+    it('names the key as the keyboard in front of the person has it, after its two sentences', () => {
+      expect(dragged()).toBe(`${PLAIN} Ctrl + drag a dot makes a loop.`)
+      expect(dragged({}, true)).toBe(`${PLAIN} Cmd + drag a dot makes a loop.`)
+    })
+
+    it('is 120 letters at the most with the key written out as a word, on both keyboards', () => {
+      for (const isMac of [false, true]) expect(dragged({}, isMac).length).toBeLessThanOrEqual(120)
+      expect(dragged().length).toBe(118)
+    })
+
+    it('is silent about the loop in the 3D view, from a zone, and with the Connect tool', () => {
+      expect(dragged({ viewMode: '3d' })).toBe(PLAIN)
+      expect(dragged({ firstTakesLoop: false })).toBe(PLAIN)
+      expect(dragged({ tool: 'connect' })).not.toContain('loop')
+    })
   })
 
   describe('the Connect tool after its first click', () => {
@@ -424,7 +475,7 @@ describe('contextHint', () => {
   })
 
   it('has a sentence for every gesture and every tool, with no symbols or shouting', () => {
-    const gestures: GestureKind[] = ['move', 'marquee', 'connect', 'resize', 'rotate', 'lift', 'pan', 'orbit']
+    const gestures: GestureKind[] = ['move', 'marquee', 'connect', 'homeLoop', 'resize', 'rotate', 'lift', 'pan', 'orbit']
     const tools: Tool[] = ['select', 'hand', 'connect', 'place']
     const sentences = [
       ...gestures.map((gesture) => contextHint(ctx({ gesture }))),

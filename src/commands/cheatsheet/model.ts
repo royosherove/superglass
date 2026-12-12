@@ -481,6 +481,11 @@ export const POINTER_MAP: PointerRow[] = [
     input: 'Hover a shape, then drag one of its dots',
     result: 'Connects it to the shape you drop on. Dropped on empty space, opens the list of shapes to choose one.',
   },
+  {
+    input: `${MOD_KEY} + drag one of a shape’s dots to another shape`,
+    result: 'Makes a loop from the first shape out to the second and back.',
+    search: `${MOD_WORDS} loop out back round`,
+  },
   { input: 'Connector tool', result: 'Drag from one shape to another, or click one and then the other.' },
   // A connector in hand, with no tool to pick first (the gestures are the scene's, src/scene/handles).
   { input: 'Drag a connector’s line', result: 'Bends it there. A right-angled connector’s leg slides.', search: "connector's bend point waypoint corner elbow route" },

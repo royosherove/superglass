@@ -133,6 +133,10 @@ describe('when handles stay away', () => {
     expect(resolveHandleTargets(doc, ctx({ selection: one, editing: { type: 'node', id: 'a' } })).kind).toBe('none')
   })
 
+  it('while a loop is drawn out of a connection dot', () => {
+    expect(resolveHandleTargets(sample(), ctx({ selection: one, gesture: 'homeLoop' })).kind).toBe('none')
+  })
+
   it('during another gesture, but not during their own drag or while the camera moves', () => {
     const doc = sample()
     for (const gesture of ['move', 'marquee', 'connect'] as const) {

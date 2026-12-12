@@ -560,13 +560,15 @@ function withoutName(spans: HomeLoopSpan[], ring: Ring, shape: NodeItem): HomeLo
  * What of a laid loop is drawn, as stretches of each half in the order the loop runs: the line outside its two
  * shapes, from the home's outline to the end's and back, less where it would cross the name under either. So the
  * shapes lie over the line whatever they are made of, and no name is struck through by its own loop. A half that
- * never comes out from under the shapes has no stretch.
+ * never comes out from under the shapes has no stretch. A loop that is drawn out to a place has no shape at its
+ * end (`end` is null): its line runs to its end's tip.
  */
-export function shownSpans(laid: LaidHomeLoop, home: NodeItem, end: NodeItem): { wayOut: HomeLoopSpan[]; wayBack: HomeLoopSpan[] } {
-  const ends = { home: bodyOf(home), end: bodyOf(end) }
+export function shownSpans(laid: LaidHomeLoop, home: NodeItem, end: NodeItem | null): { wayOut: HomeLoopSpan[]; wayBack: HomeLoopSpan[] } {
+  const ends = { home: bodyOf(home), end: end ? bodyOf(end) : placeBody(laid.endTip) }
   const [wayOut, wayBack] = [WAY_OUT, WAY_BACK].map((half) => {
     const span = bodySpan(laid, ends, half)
-    return span ? withoutName(withoutName([span], laid, home), laid, end) : []
+    const outside = span ? withoutName([span], laid, home) : []
+    return end ? withoutName(outside, laid, end) : outside
   })
   return { wayOut, wayBack }
 }

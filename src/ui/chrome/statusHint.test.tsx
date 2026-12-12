@@ -211,6 +211,26 @@ describe('the status bar’s hint is the open view’s when nothing else has one
     expect(hint()).toBe('A test hint.')
   })
 
+  it('while a loop is drawn out of a shape the line says what a release would do, by the names of the two shapes', () => {
+    diagram()
+    act(() => root.render(<StatusBar />))
+    const drawnOut = (over: { endId: string; why: 'taken' | 'noRoom' | null } | null): void => act(() => useVisuals.setState({ homeLoopDraft: { homeId: 'a', over, drawn: null } }))
+    act(() => useUI.setState({ gesture: 'homeLoop' }))
+    drawnOut(null)
+    expect(hint()).toBe('Release on a shape to make the loop. Esc cancels.')
+    drawnOut({ endId: 'b', why: null })
+    expect(hint()).toBe('Release to make the loop to "B". Esc cancels.')
+    drawnOut({ endId: 'c', why: 'taken' })
+    expect(hint()).toBe('There is already a loop from "A" to "C". Esc cancels.')
+    drawnOut({ endId: 'c', why: 'noRoom' })
+    expect(hint()).toBe('No room for a loop to "C": it would overlap another loop. Esc cancels.')
+    act(() => {
+      useVisuals.setState({ homeLoopDraft: null })
+      useUI.setState({ gesture: null })
+    })
+    expect(hint()).not.toMatch(/loop/)
+  })
+
   it('survives a hint that throws, an empty one and one that is not a sentence', () => {
     const [a] = diagram()
     register('story', {

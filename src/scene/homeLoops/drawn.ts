@@ -149,9 +149,9 @@ export interface DrawnHomeLoop {
 /**
  * What is drawn of a laid loop between its two shapes: its line outside them, less the gaps at their names, and
  * its arrowheads, a little over the plane of its home's layer, which lies at `level`; in its own colour as a
- * diagram of this background shows it.
+ * diagram of this background shows it. A loop that is drawn out to a place has no shape at its end (`end` is null).
  */
-export function drawnHomeLoop(laid: LaidHomeLoop, home: NodeItem, end: NodeItem, color: Color, background: Color, level: number): DrawnHomeLoop {
+export function drawnHomeLoop(laid: LaidHomeLoop, home: NodeItem, end: NodeItem | null, color: Color, background: Color, level: number): DrawnHomeLoop {
   const y = level + HOME_LOOP_LOOK.lift
   const spans = shownSpans(laid, home, end)
   const shown = [...spans.wayOut, ...spans.wayBack]

@@ -12,6 +12,7 @@ import type { ID, Vec2, Vec3 } from '../../model/types'
 import { wordsAreAll } from '../../model/wordsAreAll'
 import { getDoc, useDoc } from '../../store/docStore'
 import type { DocState } from '../../store/docStore'
+import { drawsHomeLoops } from '../../store/drawsHomeLoops'
 import { isLayerInert, isNodeShown } from '../../store/selectors'
 import { useUI } from '../../store/uiStore'
 import type { UIState } from '../../store/uiStore'
@@ -35,6 +36,7 @@ import { endAt } from './ends'
 import type { EdgeEndName } from './ends'
 import type { Gesture } from './gesture'
 import { createConnectGesture } from './gestures/connect'
+import { createHomeLoopGesture } from './gestures/homeLoop'
 import { createHoldGesture, createTapGesture, withTap } from './gestures/hold'
 import { createMarqueeGesture, emptyPressIsClick } from './gestures/marquee'
 import { createMoveGesture } from './gestures/move'
@@ -193,7 +195,7 @@ function end(): void {
   startedBy = null
   const ui = useUI.getState()
   // Only take down a gesture this module put up (a finger on empty space leaves the camera's own pan alone).
-  if (ui.gesture === 'move' || ui.gesture === 'marquee' || ui.gesture === 'connect') ui.setGesture(null)
+  if (ui.gesture === 'move' || ui.gesture === 'marquee' || ui.gesture === 'connect' || ui.gesture === 'homeLoop') ui.setGesture(null)
   // A capture that began meanwhile has switched the camera off for its own reasons: that is not ours to undo.
   if (cameraHeld && !ui.exporting) setCameraInput(true)
   cameraHeld = false
@@ -746,7 +748,10 @@ export function dotPointerDown(e: ThreeEvent<PointerEvent>, nodeId: ID, side: Do
   // A name still open, on this shape or on another, ends here, kept as typed: its editor wrote it as the press
   // came (overlay/editorSession.ts), and the connector is pulled on a stage where nobody types.
   if (ui.editing) ui.setEditing(null)
-  start(createConnectGesture(pressOf(native), { nodeId, side }), native)
+  const press = pressOf(native)
+  // With Mod held at the press the drag draws a loop out of the shape, where a loop can be seen and the shape can have one.
+  const drawsLoop = press.mods.mod && drawsHomeLoops(ui.viewMode) && getDoc().nodes[nodeId].kind !== 'zone'
+  start(drawsLoop ? createHomeLoopGesture(press, { nodeId, side }) : createConnectGesture(press, { nodeId, side }), native)
 }
 
 export function dotHover(nodeId: ID, side: DotSide | null): void {
@@ -1445,6 +1450,7 @@ export function attachInteraction(stage: HTMLElement): () => void {
       ghost: null,
       connection: null,
       pulled: null,
+      homeLoopDraft: null,
       dotHostId: null,
       hotDot: null,
       carriedTo: null,

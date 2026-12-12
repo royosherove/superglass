@@ -49,7 +49,7 @@ export type HandleTargets =
 const NONE: HandleTargets = { kind: 'none' }
 
 /** Gestures of other modules during which handles would only be in the way. Panning and orbiting keep them. */
-const HIDING_GESTURES: ReadonlySet<GestureKind> = new Set(['move', 'marquee', 'connect', 'resize', 'rotate', 'lift'])
+const HIDING_GESTURES: ReadonlySet<GestureKind> = new Set(['move', 'marquee', 'connect', 'homeLoop', 'resize', 'rotate', 'lift'])
 
 /** A layer's content reacts to the pointer when the layer is shown, not locked and not inert. */
 export function layerResponds(doc: ArchDocument, inert: InertTest, layerId: ID): boolean {

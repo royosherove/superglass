@@ -92,7 +92,7 @@ export interface EditingTarget {
 }
 
 /** A pointer gesture in progress on the stage (drives the cursor and the status-bar hint). */
-export type GestureKind = 'move' | 'marquee' | 'connect' | 'resize' | 'rotate' | 'lift' | 'pan' | 'orbit'
+export type GestureKind = 'move' | 'marquee' | 'connect' | 'homeLoop' | 'resize' | 'rotate' | 'lift' | 'pan' | 'orbit'
 
 /** The phase on the stage and what of the open diagram is there as of it (the model's `thereIn`). */
 export interface PhaseHolds {

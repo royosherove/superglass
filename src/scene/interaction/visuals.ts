@@ -1,6 +1,8 @@
 import { create } from 'zustand'
+import type { HomeLoopRefused } from '../../geometry/homeLoopLayout'
 import type { RoutedEdge } from '../../geometry/routeTypes'
 import type { EdgeItem, ID, Vec2, Vec3 } from '../../model/types'
+import type { DrawnHomeLoop } from '../homeLoops/drawn'
 import type { DotSide } from './dots'
 import type { GuideLine } from './snapping'
 
@@ -35,6 +37,19 @@ export interface PulledConnector {
   route: RoutedEdge
 }
 
+/** The loop that a drag from a connection dot is drawing out of a shape (gestures/homeLoop.ts). It is in no diagram. */
+export interface HomeLoopDraftShown {
+  homeId: ID
+  /**
+   * The shape under the pointer that the loop would run to, and why a release there makes none (null: it makes
+   * the loop). Null over empty space, over the shape it is drawn out of, and over what is no end: a zone, a
+   * shape that takes no press.
+   */
+  over: { endId: ID; why: HomeLoopRefused | null } | null
+  /** The ghost: the loop as it will lie where a release makes it, else out to the pointer. Null where none is drawn. */
+  drawn: DrawnHomeLoop | null
+}
+
 export interface InteractionVisuals {
   marquee: MarqueeBox | null
   guides: readonly GuideLine[]
@@ -49,6 +64,8 @@ export interface InteractionVisuals {
    * route leads to the pointer (gestures/pulled.ts).
    */
   pulled: PulledConnector | null
+  /** While a loop is drawn out of a shape: what is shown of it. Null at rest. */
+  homeLoopDraft: HomeLoopDraftShown | null
   /** The shape whose connection dots are shown because the pointer is on it or still close to it. */
   dotHostId: ID | null
   /** The connection dot under the pointer. */
@@ -100,6 +117,7 @@ export const useVisuals = create<InteractionVisuals>()(() => ({
   ghost: null,
   connection: null,
   pulled: null,
+  homeLoopDraft: null,
   dotHostId: null,
   hotDot: null,
   carriedTo: null,

@@ -42,7 +42,7 @@ function EndDot({ at, color, grow = 1 }: { at: Vec3; color: string; grow?: numbe
 }
 
 /** A ring around the shape the connection will land on, following its real outline at the height of its top. */
-function DropTarget({ nodeId, color }: { nodeId: ID; color: string }) {
+export function DropTarget({ nodeId, color }: { nodeId: ID; color: string }) {
   const node = useDoc((s) => s.doc.nodes[nodeId])
   const y = useDoc((s) => (s.doc.nodes[nodeId] ? nodeTopY(s.doc, s.doc.nodes[nodeId]) : 0))
   const points = useMemo(() => {

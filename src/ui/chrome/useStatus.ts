@@ -10,6 +10,7 @@ import { homeLoopsOf } from '../../model/homeLoop'
 import type { ArchDocument, ID } from '../../model/types'
 import { handleFamily, useHandleState } from '../../scene/handles/handleStore'
 import { dropBarSentence, useDropInto } from '../../scene/dropInto/offer'
+import { useVisuals } from '../../scene/interaction/visuals'
 import { carryBarSentence, useLayerCarry } from '../../scene/layerCarry/carry'
 import { staysArmed, useDotsWords } from '../../scene/interaction'
 import { cutIn } from '../../scene/stage/sheets/layerCut'
@@ -177,6 +178,15 @@ function useHintContext(): HintContext {
   // The picked loop by the names of its two shapes: the bar says it as it says a selection.
   const pickedHomeLoopId = useUI((s) => s.pickedHomeLoopId)
   const homeLoop = useDoc(useShallow((s) => pickedLoopNames(s.doc, pickedHomeLoopId)))
+  // The loop that is being drawn out of a shape: the bar says what a release would do where the pointer is.
+  const draftHomeId = useVisuals((s) => s.homeLoopDraft?.homeId)
+  const draftOver = useVisuals(useShallow((s) => s.homeLoopDraft?.over ?? null))
+  const draftHome = useDoc((s) => (draftHomeId === undefined ? undefined : (s.doc.nodes[draftHomeId]?.label ?? '')))
+  const draftEnd = useDoc((s) => (draftOver ? (s.doc.nodes[draftOver.endId]?.label ?? '') : null))
+  const homeLoopDraft = useMemo(
+    () => (draftHome === undefined ? null : { home: draftHome, over: draftOver && draftEnd !== null ? { end: draftEnd, why: draftOver.why } : null }),
+    [draftHome, draftOver, draftEnd],
+  )
 
   const nodes = selection.nodeIds.length
   const edges = selection.edgeIds.length
@@ -218,6 +228,7 @@ function useHintContext(): HintContext {
     // Read from the registry, so the bar names the same keys as the menus and the cheat sheet.
     commandKeys: { open: shortcutLabel('diagram.open'), add: shortcutLabel('select.add'), rename: shortcutLabel('edit.text'), showAll: shortcutLabel('view.showAll'), delete: shortcutLabel('edit.delete') },
     homeLoop,
+    homeLoopDraft,
     gestures,
     scroll,
     keys: keyNames(IS_MAC),

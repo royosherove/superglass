@@ -8,6 +8,7 @@ import { IS_MAC, registerCommands, unregisterCommands } from '../../commands/reg
 import { RENAME } from '../../commands/renameId'
 import { createDocument, createEdge, createLayer, createNode } from '../../model/defaults'
 import type { NewNodeInput } from '../../model/defaults'
+import { homeLoopsOf } from '../../model/homeLoop'
 import type { ArchDocument, ID, Vec3 } from '../../model/types'
 import { DEFAULT_GESTURES } from '../../pointer/gestures'
 import type { Gestures } from '../../pointer/gestures'
@@ -1664,6 +1665,90 @@ describe('a press on a piece of work of a run', () => {
       fire('pointerup', 0, -52, { shiftKey: true })
       expect(ui().selection.nodeIds).toEqual(['a'])
       expect(shapeCount()).toBe(3)
+    })
+
+    it('the key held at the press of a dot starts a loop; pressed later it does not', () => {
+      scene = under(dot)
+      fire('pointerdown', 0, -52, MOD)
+      expect(ui().gesture).toBe('homeLoop')
+      expect(useVisuals.getState().connection).toBeNull()
+      // Let go of in mid drag, the key changes nothing: the press decided.
+      fire('pointermove', 150, -200)
+      expect(ui().gesture).toBe('homeLoop')
+      escape()
+      fire('pointerup', 150, -200)
+      expect(ui().gesture).toBeNull()
+
+      // A plain press is a connector's, and stays one when the key comes down in mid drag.
+      fire('pointerdown', 0, -52)
+      fire('pointermove', 150, -200, MOD)
+      expect(ui().gesture).toBe('connect')
+      expect(useVisuals.getState().homeLoopDraft).toBeNull()
+      escape()
+      fire('pointerup', 150, -200, MOD)
+      expect(shapeCount()).toBe(3)
+      expect(homeLoopsOf(doc())).toEqual([])
+    })
+
+    it('without the key a dot connects as before', () => {
+      scene = under(dot)
+      fire('pointerdown', 0, -52)
+      fire('pointermove', 150, -30)
+      fire('pointermove', 300, 0)
+      fire('pointerup', 300, 0)
+      expect(Object.values(doc().edges).filter((edge) => edge.source.nodeId === 'a' && edge.target.nodeId === 'b')).toHaveLength(2)
+      expect(homeLoopsOf(doc())).toEqual([])
+    })
+
+    it('a click on a dot with the key held adds the shape beside, as before', () => {
+      scene = under(dot)
+      fire('pointerdown', 0, -52, MOD)
+      fire('pointerup', 0, -52, MOD)
+      expect(shapeCount()).toBe(4)
+      expect(Object.keys(doc().edges)).toHaveLength(3)
+      expect(homeLoopsOf(doc())).toEqual([])
+      expect(ui().gesture).toBeNull()
+    })
+
+    it('in the 3D view the key changes nothing', () => {
+      useUI.setState({ viewMode: '3d' })
+      scene = under(dot)
+      fire('pointerdown', 0, -52, MOD)
+      expect(ui().gesture).toBe('connect')
+      expect(useVisuals.getState().homeLoopDraft).toBeNull()
+      escape()
+      fire('pointerup', 0, -52, MOD)
+    })
+
+    it('a zone is no home: with the key held its dot connects as before', () => {
+      useDoc.getState().addNode({ id: 'zone', layerId: 'base', kind: 'zone', x: 0, z: -400, label: 'Edge' })
+      scene = under((e) => dotPointerDown(e, 'zone', 'n'))
+      fire('pointerdown', 0, -400, MOD)
+      expect(ui().gesture).toBe('connect')
+      expect(useVisuals.getState().homeLoopDraft).toBeNull()
+      escape()
+      fire('pointerup', 0, -400, MOD)
+    })
+
+    it('a drag from a dot with the key held to another shape makes one loop and picks it; Escape in a drag makes none', () => {
+      scene = under(dot)
+      fire('pointerdown', 0, -52, MOD)
+      fire('pointermove', 150, -30, MOD)
+      fire('pointermove', 300, 0, MOD)
+      expect(useVisuals.getState().homeLoopDraft?.over).toEqual({ endId: 'b', why: null })
+      fire('pointerup', 300, 0, MOD)
+      const [made] = homeLoopsOf(doc())
+      expect(made).toMatchObject({ home: 'a', end: 'b' })
+      expect(ui().pickedHomeLoopId).toBe(made.id)
+      expect(useVisuals.getState().homeLoopDraft).toBeNull()
+      expect(ui().gesture).toBeNull()
+
+      fire('pointerdown', 0, -52, MOD)
+      fire('pointermove', 150, 300, MOD)
+      escape()
+      expect(useVisuals.getState().homeLoopDraft).toBeNull()
+      fire('pointerup', 150, 300, MOD)
+      expect(homeLoopsOf(doc())).toHaveLength(1)
     })
 
     it('while a connector\'s end is carried the dots are a sign: a press on one starts nothing', () => {

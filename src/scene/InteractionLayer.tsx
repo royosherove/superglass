@@ -8,6 +8,7 @@ import { ConnectionDots } from './interaction/view/ConnectionDots'
 import { ConnectionPreview } from './interaction/view/ConnectionPreview'
 import { DropSpot } from './interaction/view/DropSpot'
 import { EndHint } from './interaction/view/EndHint'
+import { HomeLoopDraft } from './interaction/view/HomeLoopDraft'
 import { PlacementGhost } from './interaction/view/PlacementGhost'
 import { useCameraWatch } from './interaction/view/useCameraWatch'
 import { useStageCursor } from './interaction/view/useStageCursor'
@@ -45,6 +46,7 @@ export function InteractionLayer() {
           <PlacementGhost />
           <DropSpot />
           <ConnectionPreview />
+          <HomeLoopDraft />
           <ConnectionDots />
           <EndHint />
           <CarryPlate />
