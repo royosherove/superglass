@@ -98,6 +98,7 @@ export const RANKS = [
   { id: 'lane-names', rank: 7, as: 'notPlaced', name: 'the names of lanes', moves: 'hops', shownBy: brought('lanes by team') },
   { id: 'aws-sign', rank: 7, as: 'notPlaced', name: 'the sign of an AWS account', moves: 'hops', shownBy: brought('a drawing that stands for AWS') },
   { id: 'decision-marks', rank: 7, as: 'notPlaced', name: 'the marks of decisions', moves: 'hops', shownBy: brought('a decision on the drawing') },
+  { id: 'change-flags', rank: 7, as: 'notPlaced', name: 'the flags on what others changed', moves: 'hops', shownBy: brought('a flag on the drawing') },
   { id: 'messages', rank: 9, as: 'ownRule', name: 'the messages', moves: 'comesAndGoes', shownBy: { axis: 'a message', value: 'one showing' } },
 ] as const satisfies readonly RankedRow[]
 

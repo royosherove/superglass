@@ -3,9 +3,10 @@ import type { Page } from '@playwright/test'
 import { drag, nodePosition, openApp, viewAtRest } from './helpers.ts'
 
 /**
- * The flag on a shape that somebody else changed, in a real browser: it comes with the change, stands over
- * the north edge of its shape, goes when the person clicks the shape or clears the flags, and all flags are
- * drawn at the cost of one. No server stands behind these cases: a change is laid as the link to the workspace
+ * The flag on a shape that somebody else changed, in a real browser: it comes with the change, stands on its
+ * shape at the first of its places that is free (clear of the count of changes and of the sign of a
+ * breakpoint), goes when the person clicks the shape or clears the flags, and all flags are drawn at the cost
+ * of one. No server stands behind these cases: a change is laid as the link to the workspace
  * lays it, the two versions of the drawing through the page's door for changes of others
  * (`window.__app.changeFlags`), by the name of an agent, and the newer one onto the stage.
  */
@@ -18,6 +19,8 @@ const MOST_FLAGS = 60
 
 interface Drawn {
   shape: string
+  /** Which of its places the flag took: its first, on the north edge of its shape, or a south corner. */
+  place: 'north' | 'south-east' | 'south-west'
   box: { x: number; y: number; width: number; height: number } | null
 }
 
@@ -96,15 +99,36 @@ const pinnedAt = (page: Page, at: number) =>
 /** Where the foot of a flag's pole is on the stage, by its room. */
 const footOf = (flag: Drawn): { x: number; y: number } => ({ x: flag.box!.x + POLE_FOOT.x, y: flag.box!.y + POLE_FOOT.y })
 
+type Box = NonNullable<Drawn['box']>
+const meet = (a: Box, b: Box): boolean => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height
+
+/**
+ * What stands on the stage that a flag keeps clear of, in pixels of the stage: the count of changes (read from
+ * the page, less the corner of the canvas; null while it is not up), and the readable names ("name:") and the
+ * signs of the breakpoints ("break:") that are drawn. With them, how large the stage is.
+ */
+const standing = (page: Page) =>
+  page.evaluate(() => {
+    const root = window.__app.bridge.root!
+    const canvas = root.gl.domElement.getBoundingClientRect()
+    const count = document.querySelector('.flag-count')?.getBoundingClientRect()
+    const marks: Array<{ name: string; box: { x: number; y: number; width: number; height: number } }> = []
+    root.scene.traverse((object: { name: string; visible: boolean; userData: { box?: { x: number; y: number; width: number; height: number } | null } }) => {
+      const { box } = object.userData
+      if ((object.name.startsWith('name:') || object.name.startsWith('break:')) && object.visible && box) marks.push({ name: object.name, box })
+    })
+    return { stage: { width: canvas.width, height: canvas.height }, count: count ? { x: count.left - canvas.left, y: count.top - canvas.top, width: count.width, height: count.height } : null, marks }
+  })
+
 for (const mode of ['2d', '3d'] as const) {
-  test(`a shape that somebody else changed wears a red flag over its north edge until the person clicks it; what the person changes wears none; Clear flags takes every flag (${mode})`, async ({ page }) => {
+  test(`a shape that somebody else changed wears a red flag at a free place on its shape until the person clicks it; what the person changes wears none; Clear flags takes every flag (${mode})`, async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 })
     const errors = await openApp(page, `sample=agent-platform-2027&mode=${mode}`)
     const byLabel = new Map((await shapes(page)).map((shape) => [shape.label, shape]))
     const [renamed, dragged, second, third] = ['Inbox', 'Kill switch', 'Partner', 'Agent console'].map((label) => byLabel.get(label)!)
     expect(await flagsOnStage(page)).toBeNull()
 
-    // A shape is renamed from outside: one flag, of that shape, over its north edge.
+    // A shape is renamed from outside: one flag, of that shape, clear of the count of changes and of every name.
     await changedOutside(page, { rename: [renamed.id] })
     await expect.poll(() => flagged(page)).toEqual([renamed.id])
     const [flag] = (await flagsOnStage(page))!
@@ -116,17 +140,18 @@ for (const mode of ['2d', '3d'] as const) {
     const foot = footOf(flag)
     expect(Math.abs(foot.x - pinned.x)).toBeLessThanOrEqual(2)
     expect(Math.abs(foot.y - pinned.y)).toBeLessThanOrEqual(2)
-    // The pin is on the north edge of the shape, in its west half: what the example draws of a shape is a picture inside the shape's box.
+    // The pin is on the shape, at the place the flag says it took: on the north edge in its west half, or on a south corner. What the example draws of a shape is a picture inside the shape's box.
     const { position, size } = renamed
-    expect(pin.x).toBeGreaterThanOrEqual(position.x - size.width / 2)
-    expect(pin.x).toBeLessThan(position.x)
-    expect(pin.z).toBeGreaterThanOrEqual(position.z - size.depth / 2)
-    expect(pin.z).toBeLessThan(position.z)
+    expect(Math.abs(pin.x - position.x)).toBeLessThanOrEqual(size.width / 2)
+    expect(Math.abs(pin.z - position.z)).toBeLessThanOrEqual(size.depth / 2)
+    expect({ north: pin.z < position.z, west: pin.x < position.x }).toEqual({ north: flag.place === 'north', west: flag.place !== 'south-east' })
+    const { count, marks } = await standing(page)
+    expect([count!, ...marks.filter((mark) => mark.name.startsWith('name:')).map((mark) => mark.box)].filter((box) => meet(flag.box!, box))).toEqual([])
     // The shapes of this layer stand at one height: the middle of a shape's top is where a pointer meets it, in both views.
     const middleOf = async (shape: Shape) => (await seenAt(page, { ...(await nodePosition(page, shape.id)), y: pin.y })).page
     const middle = await seenAt(page, { ...position, y: pin.y })
-    expect(foot.y).toBeLessThan(middle.stage.y)
-    if (mode === '2d') expect(foot.x).toBeLessThan(middle.stage.x)
+    expect(foot.y < middle.stage.y).toBe(flag.place === 'north')
+    if (mode === '2d') expect(foot.x < middle.stage.x).toBe(flag.place !== 'south-east')
     await expect(chip(page)).toHaveText('1 change')
 
     // A real click on the shape: it is selected, and its flag is gone with the count.
@@ -206,5 +231,55 @@ test('seventy changed shapes wear sixty flags, and sixty flags take the draw cal
   await expect(chip(page)).toHaveText(`${SHAPES} changes`)
   expect(one).toBe(none + 1)
   expect(many).toBe(one)
+  expect(errors).toEqual([])
+})
+
+test('the eight changed shapes of the top row wear eight whole flags, none under the red count and none on the sign of a breakpoint; Clear flags takes them all', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  const errors = await openApp(page, 'sample=agent-platform-2027&mode=2d')
+  const byLabel = new Map((await shapes(page)).map((shape) => [shape.label, shape]))
+  const row = ['Partner', 'Conversation', 'Inbox', 'Reviewer', 'Review app', 'Client app', 'Kill switch', 'Agent console'].map((label) => byLabel.get(label)!.id)
+  const signs = async () => (await standing(page)).marks.filter((mark) => mark.name.startsWith('break:')).map(({ box }) => [box.x, box.y].map(Math.round))
+
+  // A breakpoint on "Partner" before any change, by its key: the shape is taken through the store and let go again, which takes no flag yet.
+  await page.evaluate((shape) => window.__app.useUI.getState().select({ nodeIds: [shape], edgeIds: [] }), row[0])
+  await page.keyboard.press('Alt+p')
+  await page.evaluate(() => window.__app.useUI.getState().select({ nodeIds: [], edgeIds: [] }))
+  await expect.poll(async () => (await signs()).length).toBe(1)
+  await viewAtRest(page)
+  const sign = await signs()
+
+  // The eight shapes are renamed in one change from outside.
+  await changedOutside(page, { rename: row })
+  await expect(chip(page)).toHaveText('8 changes')
+
+  /**
+   * What is wrong with the flags as they stand, once the view rests and no flag beats: nothing. The shapes of
+   * this row are about 23 pixels across and their longer names stand over every other one, so most of the
+   * eight flags have no place that is clear of every name and stand where they cover least: the names are not
+   * held here. The count and the sign of a breakpoint are.
+   */
+  const wrong = async (): Promise<string[]> => {
+    const flags = (await flagsOnStage(page)) ?? []
+    const { stage, count, marks } = await standing(page)
+    const said: string[] = flags.length === row.length ? [] : [`${flags.length} flags`]
+    for (const { shape, place, box } of flags) {
+      if (!box || box.x < 0 || box.y < 0 || box.x + box.width > stage.width || box.y + box.height > stage.height) said.push(`${shape} is not whole on the stage`)
+      else if (!count || meet(box, count)) said.push(`${shape} stands under the count`)
+      else if (marks.some((mark) => mark.name.startsWith('break:') && meet(box, mark.box))) said.push(`${shape} stands on the sign of a breakpoint`)
+      if (!['north', 'south-east', 'south-west'].includes(place)) said.push(`${shape} says no place`)
+    }
+    // The count stands over the first place of a flag of this row: that flag took another.
+    if (flags.every((flag) => flag.place === 'north')) said.push('every flag stands at its first place')
+    return said
+  }
+  await expect.poll(wrong).toEqual([])
+  expect(await signs()).toEqual(sign)
+
+  // "Clear flags" by a real press: no flag, no count, and the sign of the breakpoint where it stood.
+  await page.getByRole('button', { name: /^Clear flags/ }).click()
+  await expect.poll(() => flagsOnStage(page)).toBeNull()
+  await expect(chip(page)).toHaveCount(0)
+  await expect.poll(signs).toEqual(sign)
   expect(errors).toEqual([])
 })

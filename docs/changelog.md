@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- The red flag on a changed shape now looks for a free place: it keeps clear of the red count of changes, of
+  names and of a breakpoint's sign wherever there is room on its shape. Its pole is red, so it shows on a dark
+  canvas too.
 - In AI factory, the card of a shape shows which way its connectors carry work: rest the pointer on a shape,
   and a small dot in each connector's colour moves along the short line beside a neighbour, toward the shape
   under "Comes in" and away from it under "Goes out". A call moves the way it asks; a line that the card calls

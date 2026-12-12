@@ -11,6 +11,7 @@ import { allCommands, getCommand, isEnabled, runCommand } from '../../commands/r
 import { CLEAR_HINT, CLEAR_TITLE, NEXT_HINT, NEXT_TITLE, NOTHING_FLAGGED } from '../../flags/words'
 import type { ArchDocument } from '../../model/types'
 import { programBegins } from '../../remote/byProgram'
+import { invalidate } from '../../scene/bridge'
 import { useDoc } from '../../store/docStore'
 import { flagsOf, noteOutsideChange, useFlags } from '../../store/flags'
 import { useUI } from '../../store/uiStore'
@@ -22,6 +23,8 @@ import { STEP_FLAGS, StepFlag } from './StepFlag'
 
 vi.mock('../../export', async () => (await import('../../commands/defs/standIns')).exportStandIn())
 vi.mock('../../persistence', async () => (await import('../../commands/defs/standIns')).persistenceStandIn())
+// The scene's own "draw a frame": counted here, so that a row can say when the count asked for one.
+vi.mock('../../scene/bridge', async (original) => ({ ...(await original<typeof import('../../scene/bridge')>()), invalidate: vi.fn() }))
 vi.mock('../../scene/interaction', async () => (await import('../../commands/defs/standIns')).interactionStandIn())
 
 /**
@@ -256,6 +259,13 @@ describe('the chip at the top of the stage and the flag on a step’s row', () =
     expect(buttons().map((button) => button.getAttribute('aria-label'))).toEqual(['3 changes, 1 not on the stage. Go to the next flag', 'Clear flags, 3'])
     expect(host.querySelector('.flag-count__count')!.textContent).toBe('3 changes, 1 not on the stage')
     expect(buttons().map((button) => button.textContent)).toEqual(['3 changes, 1 not on the stageGo to next', 'Clear flags'])
+  })
+
+  it('asks the stage for one drawing as it comes: the flags on the changed shapes keep clear of it', () => {
+    render(createElement(FlagCount))
+    vi.mocked(invalidate).mockClear()
+    act(() => void othersChange([{ op: 'updateShape', shape: 'Client', label: 'Browser' }]))
+    expect(invalidate).toHaveBeenCalledTimes(1)
   })
 
   it('walks with a press on the count and clears with “Clear flags”', async () => {

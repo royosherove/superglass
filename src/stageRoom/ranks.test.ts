@@ -11,7 +11,7 @@ const TABLE: ReadonlyArray<{ rank: number; how: string; ids: readonly string[] }
   { rank: 5, how: 'placed', ids: ['selection-bar'] },
   { rank: 6, how: 'placed', ids: ['voice-sign'] },
   { rank: 6, how: 'read', ids: ['voice-sign-room', 'layer-sign', 'flag-count', 'offers', 'from-file-plate', 'agent-sign'] },
-  { rank: 7, how: 'notPlaced', ids: ['shape-names', 'shape-lines', 'run-plates', 'caption', 'carry-words', 'drop-into-plate', 'lane-names', 'aws-sign', 'decision-marks'] },
+  { rank: 7, how: 'notPlaced', ids: ['shape-names', 'shape-lines', 'run-plates', 'caption', 'carry-words', 'drop-into-plate', 'lane-names', 'aws-sign', 'decision-marks', 'change-flags'] },
   { rank: 7, how: 'read', ids: ['line-sign'] },
   { rank: 8, how: 'read', ids: ['hover-card', 'hover-card-held', 'watch-hover'] },
   { rank: 9, how: 'ownRule', ids: ['messages'] },

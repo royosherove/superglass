@@ -20,13 +20,16 @@ import { clearFlags, flagsOf, noteOutsideChange, useFlags } from '../../store/fl
 import { useUI } from '../../store/uiStore'
 import { listenWhileFlagged } from '../../ui/flags/listen'
 import { invalidate } from '../bridge'
-import { BEAT_GROWS, STOP_BEAT_MS } from '../breakpoints/breakRules'
+import { BEAT_GROWS, HOLD_MS, STOP_BEAT_MS } from '../breakpoints/breakRules'
 import { stageFrame } from '../factory/frame'
+import type { Box } from '../factory/plateLayout'
+import { setTextBoxes } from '../factory/stageText'
+import type { TextOwner } from '../factory/stageText'
 import { noteGraphicsRestored } from '../stageSurface'
 import { ChangeFlags } from './ChangeFlags'
 import { FLAGS_NAME } from './flagMesh'
 import type { FlagDrawn } from './flagMesh'
-import { CHANGE_FLAG_ORDER, flagFoot, flagRoom, MOST_FLAGS } from './flagStands'
+import { CHANGE_FLAG_ORDER, flagFeet, flagFoot, flagRoom, MOST_FLAGS } from './flagStands'
 
 /**
  * The flags on the shapes that somebody else changed: the real part of the scene in a react-three-fiber scene
@@ -106,6 +109,29 @@ function seenAt(point: THREE.Vector3): { x: number; y: number } {
   return { x: (p.x * 0.5 + 0.5) * 800, y: (0.5 - p.y * 0.5) * 600 }
 }
 
+/** The books of the stage that a row writes in: empty before every row. */
+const BOOKS: readonly TextOwner[] = ['names', 'breaks', 'starts']
+
+/** Something stands on the stage, said in a book of the stage as its owner says it, and the next drawing is made. */
+function standsThere(owner: TextOwner, boxes: readonly Box[]): void {
+  act(() => setTextBoxes(owner, boxes))
+  frame()
+}
+
+/** Whether two rooms of the page meet. */
+const meet = (a: Box, b: Box): boolean => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height
+
+/** A box of the window, as an element answers it. */
+const rect = (left: number, top: number, width: number, height: number): DOMRect => ({ left, top, width, height, right: left + width, bottom: top + height, x: left, y: top, toJSON: () => ({}) })
+
+/** The count of changes is up in the page, at this box of the window. */
+function countStands(left: number, top: number, width: number, height: number): void {
+  const count = document.createElement('div')
+  count.className = 'flag-count'
+  vi.spyOn(count, 'getBoundingClientRect').mockReturnValue(rect(left, top, width, height))
+  document.body.append(count)
+}
+
 function mount(): void {
   act(() => {
     store = root.render(<ChangeFlags />)
@@ -140,6 +166,8 @@ beforeEach(() => {
   stageFrame.width = 800
   stageFrame.height = 600
   stageFrame.pixelRatio.value = 1
+  for (const owner of BOOKS) setTextBoxes(owner, [])
+  document.body.replaceChildren()
   useFlags.setState({ runs: {} })
   useUI.setState({ exporting: false, presenting: false, diagramTransition: null, shownNodeIds: null, focusLayerIds: [], ghostLayerIds: [] })
   useUI.getState().setViewMode('2d')
@@ -246,6 +274,103 @@ describe('the flag on a shape that somebody else changed', () => {
     expect((mesh.material as THREE.ShaderMaterial).depthTest).toBe(false)
     const raycaster = new THREE.Raycaster(new THREE.Vector3(260, 500, -40), new THREE.Vector3(0, -1, 0))
     expect(raycaster.intersectObject(mesh)).toEqual([])
+  })
+})
+
+/** A box that lies on the first place of the flag of the shape n0 (its room there is 352 to 392 across, 214 to 262 down) and on no other of its places. */
+const ON_FIRST: Box = { x: 350, y: 230, width: 60, height: 14 }
+
+describe('the place a flag takes on the stage', () => {
+  it('is its first place, and the one object says so, where nothing stands in the way', () => {
+    changedOutside(['n0'])
+    expect(said()[0].place).toBe('north')
+    expect(stands(0).slice(0, 3)).toEqual(flagFoot(doc(), doc().nodes.n0).toArray())
+  })
+
+  it.each([
+    ['a readable name', 'names'],
+    ['the sign of a breakpoint', 'breaks'],
+    ['a start or an end flag', 'starts'],
+  ] as const)('is the next one where %s stands on the first: the flag is pinned to the south-east corner and its room meets it nowhere', (_what, book) => {
+    changedOutside(['n0'])
+    standsThere(book, [ON_FIRST])
+    const [flag] = said()
+    expect(flag.place).toBe('south-east')
+    expect(stands(0).slice(0, 3)).toEqual(flagFeet(doc(), doc().nodes.n0)[1].toArray())
+    expect(flag.box).toEqual(flagRoom(seenAt(flagFeet(doc(), doc().nodes.n0)[1])))
+    expect(meet(flag.box!, ON_FIRST)).toBe(false)
+  })
+
+  it('keeps clear of the count of changes, read from the page once a drawing and laid onto the stage from the corner of the canvas', () => {
+    vi.spyOn(state().gl.domElement, 'getBoundingClientRect').mockReturnValue(rect(100, 50, 800, 600))
+    countStands(ON_FIRST.x + 100, ON_FIRST.y + 50, ON_FIRST.width, ON_FIRST.height)
+    const asked = vi.spyOn(document, 'querySelector')
+    changedOutside(['n0', 'n1'])
+    expect(said().map((flag) => flag.place)).toEqual(['south-east', 'north'])
+    expect(meet(said()[0].box!, ON_FIRST)).toBe(false)
+    expect(asked).toHaveBeenCalledTimes(1)
+  })
+
+  it('reads nothing of the page in a drawing with no flag', () => {
+    countStands(0, 0, 100, 20)
+    const asked = vi.spyOn(document, 'querySelector')
+    frame()
+    expect(asked).not.toHaveBeenCalled()
+  })
+
+  it('gives way to a flag that is placed before it: of two shapes whose first places meet, the second takes its next place', () => {
+    act(() => useDoc.setState({ doc: { ...doc(), nodes: { ...doc().nodes, n1: { ...doc().nodes.n1, position: { x: 20, z: 0 } } } } }))
+    changedOutside(['n0', 'n1'])
+    const [first, second] = said()
+    expect([first.place, second.place]).toEqual(['north', 'south-east'])
+    expect(meet(first.box!, second.box!)).toBe(false)
+  })
+
+  it('is asked anew at every drawing: the same drawing twice has the same places, and a flag is back at its first place as soon as that is free', () => {
+    changedOutside(['n0'])
+    standsThere('names', [ON_FIRST])
+    frame()
+    expect(said()[0].place).toBe('south-east')
+    standsThere('names', [])
+    expect(said()[0].place).toBe('north')
+  })
+
+  it('is kept while the view moves, whatever comes to stand there, and one drawing is asked when the view has come to rest', () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    try {
+      changedOutside(['n0'])
+      clock += STOP_BEAT_MS
+      frame()
+      state().camera.position.x += 1
+      state().camera.updateMatrixWorld()
+      standsThere('names', [{ x: 0, y: 0, width: 800, height: 280 }])
+      expect(said()[0].place).toBe('north')
+      vi.mocked(invalidate).mockClear()
+      vi.advanceTimersByTime(HOLD_MS)
+      expect(invalidate).not.toHaveBeenCalled()
+      vi.advanceTimersByTime(1)
+      expect(invalidate).toHaveBeenCalledTimes(1)
+      clock += HOLD_MS + 1
+      frame()
+      expect(said()[0].place).toBe('south-east')
+      vi.mocked(invalidate).mockClear()
+      vi.advanceTimersByTime(HOLD_MS * 2)
+      expect(invalidate).not.toHaveBeenCalled()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('does not beat again as it takes another place', () => {
+    changedOutside(['n0'])
+    clock += STOP_BEAT_MS
+    frame()
+    act(() => setTextBoxes('names', [ON_FIRST]))
+    vi.mocked(invalidate).mockClear()
+    frame()
+    expect(said()[0].place).toBe('south-east')
+    expect(stands(0)[3]).toBe(1)
+    expect(invalidate).not.toHaveBeenCalled()
   })
 })
 

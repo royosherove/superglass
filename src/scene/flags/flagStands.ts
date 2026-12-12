@@ -1,22 +1,24 @@
 import { Vector3 } from 'three'
 import { nodeStandingTopY } from '../../model/geometry'
 import type { ArchDocument, NodeItem } from '../../model/types'
-import { BEAT_GROWS, MARK_ORDER, markCorners, STOP_BEAT_MS } from '../breakpoints/breakRules'
+import { BEAT_GROWS, MARK_ORDER, markCorners, markStands, STOP_BEAT_MS } from '../breakpoints/breakRules'
+import type { MarkSeat } from '../breakpoints/breakRules'
 import type { Box } from '../factory/plateLayout'
 
 /**
  * The flag on a shape that somebody else changed: where it stands on the stage, how large it is, how many
  * are drawn and how it comes. The rules, with no scene in them.
  *
- * The flag is a pennant on a pole. THE FOOT OF THE POLE STANDS ON THE NORTH EDGE OF ITS SHAPE, A QUARTER OF
- * THE WAY FROM THE WEST CORNER, at the height of the shape's top, and the cloth flies to the right, upright.
- * It moves only when its shape moves: the place is of the shape's own frame, so it turns with a shape a person
- * turned and goes round with the drawing in 3D. Each corner of a shape has a mark of its own (the sign of a
- * breakpoint, the start and end flags, the tag of a decision), and over the middle of the edge stand the
- * marker of a selection and the bar over a selection: a quarter along is free of all of them.
+ * The flag is a pennant on a pole. ITS FIRST PLACE: THE FOOT OF THE POLE STANDS ON THE NORTH EDGE OF ITS SHAPE,
+ * A QUARTER OF THE WAY FROM THE WEST CORNER, at the height of the shape's top, and the cloth flies to the
+ * right, upright. Every place is of the shape's own frame, so it turns with a shape a person turned and goes
+ * round with the drawing in 3D. Each corner of a shape has a mark of its own (the sign of a breakpoint, the
+ * start and end flags, the tag of a decision), and over the middle of the edge stand the marker of a selection
+ * and the bar over a selection: a quarter along is free of all of them.
  *
- * The flag looks for no free seat and nothing steps aside for it: it is drawn whole where its shape lies, or
- * cut by the edge of the stage.
+ * THE FLAG LOOKS FOR A FREE PLACE (`FLAG_PLACES`, `flagTakes`): where something that it keeps clear of stands
+ * on its first place, or the edge of the stage would cut it there, it takes the next one. Nothing steps aside
+ * for it, and it is never left out.
  */
 
 /**
@@ -65,6 +67,37 @@ export function flagFoot(doc: ArchDocument, node: NodeItem): Vector3 {
 /** The room a flag takes on the page, in pixels of the stage, given where the foot of its pole is seen. */
 export function flagRoom(foot: { x: number; y: number }): Box {
   return { x: foot.x - POLE_FOOT.x, y: foot.y - POLE_FOOT.y, ...FLAG_SIZE }
+}
+
+/**
+ * The places of a flag on its shape, in the order it tries them: where the foot of its pole stands. The
+ * north-east corner is none (a warning mark and the chip of a diagram inside stand there), and neither is the
+ * north-west one (the sign of a breakpoint and the start flag).
+ */
+export const FLAG_PLACES = ['north', 'south-east', 'south-west'] as const
+export type FlagPlace = (typeof FLAG_PLACES)[number]
+
+/** The points of the diagram the foot of a flag's pole can stand on, one for each of `FLAG_PLACES`, at the height of the shape's top. */
+export function flagFeet(doc: ArchDocument, node: NodeItem): Vector3[] {
+  const [, southWest, , southEast] = markCorners(node)
+  const top = nodeStandingTopY(doc, node)
+  return [flagFoot(doc, node), ...[southEast, southWest].map((corner) => new Vector3(node.position.x + corner.x, top, node.position.z + corner.z))]
+}
+
+/**
+ * Which of its places a flag takes, as an index of `FLAG_PLACES`, given where the foot of its pole would be
+ * seen at each (null: behind the eye, no place) and what stands on the stage that a flag keeps clear of: the
+ * first that is whole on the stage and free; where none is free, the one that covers least. The flag is never
+ * left out (`markStands`, the one rule of a mark's place, asked with no memory).
+ *
+ * `held` is the place the flag keeps while the view moves, whatever comes to stand there, until the edge of
+ * the stage cuts it; null at rest, where the place is asked anew.
+ */
+export function flagTakes(seen: ReadonlyArray<{ x: number; y: number } | null>, taken: readonly Box[], frame: { width: number; height: number }, held: number | null): number {
+  const seats = seen.map((foot): MarkSeat | null => (foot ? { form: 'corner', foot, box: flagRoom(foot) } : null))
+  const kept = held === null ? null : (seats[held]?.box ?? null)
+  if (held !== null && kept && kept.x >= 0 && kept.y >= 0 && kept.x + kept.width <= frame.width && kept.y + kept.height <= frame.height) return held
+  return markStands(seats, taken, frame, null)
 }
 
 /**

@@ -1690,9 +1690,9 @@ animation.
   change in, `noteOutsideChange`, which the link to the workspace calls with the two versions of the file
   when somebody else changed it; a person's own change never passes it. `ChangeFlags` (`src/scene/flags`)
   draws a red pennant on every changed shape of the open diagram that is drawn: one instanced mesh and one
-  draw call for all of them, sixty at the most (`MOST_FLAGS`), each pinned to the point that `flagFoot`
-  answers, a quarter along the north edge of its shape from the west. With no flag, nothing of it is in the
-  scene.
+  draw call for all of them, sixty at the most (`MOST_FLAGS`), each at the first of its places (`flagFeet`: a
+  quarter along the north edge of its shape from the west, then its south-east and its south-west corner)
+  that is free by `markStands`. With no flag, nothing of it is in the scene.
 
 ### 4.16 Agent chat: building with an agent
 

@@ -2,6 +2,7 @@ import { runCommand } from '../../commands/registry'
 import { standsOnStage } from '../../flags/flagRules'
 import type { Run } from '../../flags/flagRules'
 import { CHIP_LABEL, CLEAR_TITLE, clearLabel, countSaid, NEXT_SHORT, nextLabel } from '../../flags/words'
+import { invalidate } from '../../scene/bridge'
 import { useDoc } from '../../store/docStore'
 import { flagsIn, useFlags } from '../../store/flags'
 import { useCommand } from '../chrome/useCommand'
@@ -20,7 +21,8 @@ import './flags.css'
  * WHERE IT STANDS is the rule of the sign that says the layer in hand (../layerSign/usePlace.ts), which stands
  * at the same home: the top middle of the free part of the stage, straight under whatever stands there that a
  * person reads or presses (a message of the app, a card or a bar of the stage, the bar over a selection). The
- * style sheet reads the two values that rule writes.
+ * style sheet reads the two values that rule writes. When the count has come or moved it asks the stage for one
+ * drawing: the flags on the changed shapes keep clear of it (./countBox.ts).
  *
  * A PAGE WITH NO FLAGS MOUNTS NOTHING: the chip's own part, with what it reads of the drawing, is rendered
  * only where there are runs.
@@ -36,7 +38,7 @@ function FlagChip({ runs }: { runs: readonly Run[] }) {
   const away = useDoc((state) => flags.filter((flag) => standsOnStage(flag.changed, state.doc) !== 'here').length)
   const next = useCommand(FLAGS_NEXT)
   const clear = useCommand(FLAGS_CLEAR)
-  const place = useSignPlace(flags.length > 0)
+  const place = useSignPlace(flags.length > 0, invalidate)
   if (flags.length === 0) return null
   return (
     <div ref={place} className="flag-count" role="group" aria-label={CHIP_LABEL}>

@@ -5,6 +5,7 @@ import { stageFrame } from '../factory/frame'
 import type { Box } from '../factory/plateLayout'
 import { paintPennant } from './flagPaint'
 import { CHANGE_FLAG_ORDER, FLAG_SIZE, FLAG_TIMES, MOST_FLAGS, POLE_FOOT } from './flagStands'
+import type { FlagPlace } from './flagStands'
 
 /**
  * Every flag of a drawing as ONE object of the scene and ONE draw call: an instanced quad, each instance
@@ -50,9 +51,10 @@ export const FLAGS_NAME = 'change-flags'
 /** How many numbers say where one flag stands: its point of the diagram and how far it has grown. */
 const STANDS = 4
 
-/** One flag as a drawing has it: its shape, and the room it takes on the page in pixels of the stage (null where its foot is behind the eye). */
+/** One flag as a drawing has it: its shape, which of its places it took, and the room it takes on the page in pixels of the stage (null where its foot is behind the eye). */
 export interface FlagDrawn {
   shape: ID
+  place: FlagPlace
   box: Box | null
 }
 

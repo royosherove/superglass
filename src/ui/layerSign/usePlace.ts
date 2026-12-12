@@ -74,9 +74,10 @@ function standsNow(sign: HTMLElement): Stands {
  * (src/ui/chrome/barPlaced.ts): the sign's own frame may come before that pass, and the sign would lie on the
  * tools until the next. While a shape is armed the sign stands for long: the interface is hidden and shown, the
  * window changes its size, a card, a message or the selection's toolbar comes and goes. Where it stands is the
- * page's own layout: it is written straight to the element, and only when it moved.
+ * page's own layout: it is written straight to the element, and only when it moved; `moved` is then told, for
+ * whoever stands by where the sign is.
  */
-export function useSignPlace(up: boolean): RefObject<HTMLDivElement | null> {
+export function useSignPlace(up: boolean, moved?: () => void): RefObject<HTMLDivElement | null> {
   const sign = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
     const element = sign.current
@@ -88,6 +89,7 @@ export function useSignPlace(up: boolean): RefObject<HTMLDivElement | null> {
       stands = now
       element.style.setProperty('--layer-sign-left', now.left)
       element.style.setProperty('--layer-sign-top', now.top)
+      moved?.()
     }
     place()
     let frame = requestAnimationFrame(function follow() {
@@ -99,6 +101,6 @@ export function useSignPlace(up: boolean): RefObject<HTMLDivElement | null> {
       cancelAnimationFrame(frame)
       stopHearingBar()
     }
-  }, [up])
+  }, [up, moved])
   return sign
 }

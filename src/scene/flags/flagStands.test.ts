@@ -4,7 +4,7 @@ import { createDocument, createNode } from '../../model/defaults'
 import { nodeStandingTopY } from '../../model/geometry'
 import type { ArchDocument } from '../../model/types'
 import { BEAT_GROWS, MARK_ORDER, STOP_BEAT_MS } from '../breakpoints/breakRules'
-import { CHANGE_FLAG_ORDER, FLAG_SIZE, flagBeat, flagFoot, flagGrown, flagRoom, MOST_FLAGS, PENNANT, POLE_FOOT } from './flagStands'
+import { CHANGE_FLAG_ORDER, FLAG_PLACES, FLAG_SIZE, flagBeat, flagFeet, flagFoot, flagGrown, flagRoom, flagTakes, MOST_FLAGS, PENNANT, POLE_FOOT } from './flagStands'
 
 /** The flag on a shape that somebody else changed: its place, its size, its room on the page and its one beat. */
 
@@ -40,6 +40,52 @@ describe('the place of a flag', () => {
     doc.nodes.a.position = { x: 400, z: -200 }
     const moved = flagFoot(doc, doc.nodes.a)
     expect([moved.x - stood.x, moved.z - stood.z]).toEqual([300, -250])
+  })
+})
+
+describe('the places of a flag', () => {
+  it('are, in the order it tries them, the quarter of the north edge, the south-east corner and the south-west corner of its shape', () => {
+    const doc = drawing()
+    const top = nodeStandingTopY(doc, doc.nodes.a)
+    expect(FLAG_PLACES).toEqual(['north', 'south-east', 'south-west'])
+    expect(flagFeet(doc, doc.nodes.a).map((foot) => foot.toArray())).toEqual([flagFoot(doc, doc.nodes.a).toArray(), [180, top, 90], [20, top, 90]])
+  })
+})
+
+describe('the place a flag takes', () => {
+  const STAGE = { width: 800, height: 600 }
+  /** Where the three places of a flag are seen, on a shape of 100 by 60 pixels whose north-west corner is seen at this point: three rooms that do not meet. */
+  const seen = (x = 300, y = 300) => [{ x: x + 25, y }, { x: x + 100, y: y + 60 }, { x, y: y + 60 }]
+  /** A box of this size in the upper left corner of the room of a place. */
+  const onPlace = (place: number, side: number) => ({ ...flagRoom(seen()[place]), width: side, height: side })
+
+  it('is its first place where nothing is in the way', () => {
+    expect(flagTakes(seen(), [], STAGE, null)).toBe(0)
+    expect(flagTakes(seen(), [onPlace(1, 10), onPlace(2, 10)], STAGE, null)).toBe(0)
+  })
+
+  it('is the next free one, in their order, where something stands on the first', () => {
+    expect(flagTakes(seen(), [onPlace(0, 10)], STAGE, null)).toBe(1)
+    expect(flagTakes(seen(), [onPlace(0, 10), onPlace(1, 10)], STAGE, null)).toBe(2)
+  })
+
+  it('is the one that covers least where every place is taken: a flag is never left out', () => {
+    expect(flagTakes(seen(), [onPlace(0, 20), onPlace(1, 10), onPlace(2, 5)], STAGE, null)).toBe(2)
+    expect(flagTakes(seen(), [onPlace(0, 5), onPlace(1, 10), onPlace(2, 20)], STAGE, null)).toBe(0)
+  })
+
+  it('is a place that is whole where the edge of the stage cuts the first', () => {
+    expect(flagTakes(seen(300, 20), [], STAGE, null)).toBe(1)
+  })
+
+  it('is no place whose point is behind the eye', () => {
+    const [, southEast, southWest] = seen()
+    expect(flagTakes([null, southEast, southWest], [], STAGE, null)).toBe(1)
+  })
+
+  it('is the place it holds while the view moves, whatever has come to stand there, until the edge of the stage cuts it', () => {
+    expect(flagTakes(seen(), [onPlace(1, 10)], STAGE, 1)).toBe(1)
+    expect(flagTakes(seen(300, 20), [], STAGE, 0)).toBe(1)
   })
 })
 
