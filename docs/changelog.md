@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- In AI factory, the card of a shape shows which way its connectors carry work: rest the pointer on a shape,
+  and a small dot in each connector's colour moves along the short line beside a neighbour, toward the shape
+  under "Comes in" and away from it under "Goes out". A call moves the way it asks; a line that the card calls
+  "uses", "used by" or "relation" stays still, because it carries no data. The dots keep moving while you
+  point at a neighbour in the card, and they are gone while a run plays. With reduced motion a small still
+  arrowhead shows the way instead.
 - Save a factory that you drew with the pack "Abstract bindings" as a definition file: open the list of
   commands and run "Save the definition as a file". The file says what each slot needs and names no product;
   a message says what it left out.

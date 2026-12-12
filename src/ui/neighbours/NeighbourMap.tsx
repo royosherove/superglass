@@ -3,6 +3,7 @@ import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, use
 import type { CSSProperties, FocusEvent, MouseEvent, ReactNode, RefObject } from 'react'
 import { FIND_A_COMMAND } from '../../commands/defs/help'
 import { getCommand, liveChord } from '../../commands/registry'
+import type { FlowWay } from '../../hoverFlow/rule'
 import { isInsideSubDiagram, openDiagramName } from '../../model/diagrams'
 import { explanationOf } from '../../model/explanation'
 import { layerById } from '../../model/layers'
@@ -39,7 +40,9 @@ import type { Said } from './says'
 import { pressEveryTime, pressOnce, useNoSecondPress } from './secondPress'
 import { wouldShow } from './shows'
 import { BACK_KEY, useArrival, useTrailNow } from './trail'
+import { useHoverFlow } from './useHoverFlow'
 import { usePeek } from './usePeek'
+import { wayOfMore, wayOfTile } from './ways'
 import { backWords, barredLabel, foldWords, KEYS_WAY, MAP_LABEL, moreWords, outsideAllLabel, outsideHead, sideHead, tileLabel, whereWords } from './words'
 import './neighbours.css'
 
@@ -100,11 +103,11 @@ function Head({ head, at }: { head: ArrowHead; at: 'start' | 'end' }) {
  * The stroke between a tile and the rule of its side, as its first connector is `drawn`: its colour (the page's
  * quiet ink where the connector's is automatic), its dashes, and the heads it has at the end where it has them.
  * A connector starts on the left and ends on the right on both sides of the map. A plain stroke for a row that
- * stands for several.
+ * stands for several. `way`: which way its connectors carry, for the sheet that marks it (./flow.css).
  */
-export function Stroke({ drawn }: { drawn?: EdgeStyle }) {
+export function Stroke({ drawn, way }: { drawn?: EdgeStyle; way?: FlowWay | null }) {
   return (
-    <svg className="neighbours__stroke" viewBox="0 0 12 8" aria-hidden="true" focusable="false" data-dash={drawn?.dash} style={drawn && drawn.color !== 'auto' ? { color: drawn.color } : undefined}>
+    <svg className="neighbours__stroke" viewBox="0 0 12 8" aria-hidden="true" focusable="false" data-dash={drawn?.dash} data-way={way ?? undefined} style={drawn && drawn.color !== 'auto' ? { color: drawn.color } : undefined}>
       <path className="neighbours__line" d="M0 4H12" />
       {drawn && <Head head={drawn.arrowStart} at="start" />}
       {drawn && <Head head={drawn.arrowEnd} at="end" />}
@@ -250,7 +253,7 @@ function SideOf({ side, tiles, rows, outside, hands }: { side: Side; tiles: read
           {row.tiles.map((tile) => (
             <li key={tile.other.id}>
               <TileOf tile={tile} doc={doc} home={shape.layerId} press={goTo(tile)} />
-              <Stroke drawn={tile.joined[0].connector.style} />
+              <Stroke drawn={tile.joined[0].connector.style} way={wayOfTile(tile)} />
             </li>
           ))}
           {row.more > 0 && (
@@ -258,7 +261,7 @@ function SideOf({ side, tiles, rows, outside, hands }: { side: Side; tiles: read
               <Part className="neighbours__more" press={openWhole}>
                 {moreWords(row.more, row.moreNotShown)}
               </Part>
-              <Stroke />
+              <Stroke way={wayOfMore(tiles.slice(row.tiles.length))} />
             </li>
           )}
           {tiles.length > 0 && outside.length > 0 && <li className="neighbours__sub">{lineOverOutside(false)}</li>}
@@ -561,6 +564,7 @@ function MapOf(props: NeighbourMapProps) {
   const travel = useTravel(map, props.open === true, by)
   useNoSecondPress()
   usePeek(map, shape.id)
+  const flow = useHoverFlow('shape', shape.id)
   // A card that keys brought is to read: a move of the pointer toward it would take it away.
   const pressed = props.open === true || by === 'pointer'
   // The room of a card that comes to a hand; the card that is open lists every neighbour, and its map scrolls.
@@ -586,7 +590,7 @@ function MapOf(props: NeighbourMapProps) {
   const besideTheBox = room && !folded ? ({ '--neighbours-beside': fit.beside === null ? `${besideTheMap(room)}em` : `${fit.beside}px` } as CSSProperties) : undefined
   return (
     <>
-      <div ref={map} className="neighbours" role="group" aria-label={MAP_LABEL} data-open={props.open ? '' : undefined} data-folded={folded ? '' : undefined} style={besideTheBox} onFocus={props.open ? comesIntoTheBox : undefined}>
+      <div ref={map} className="neighbours" role="group" aria-label={MAP_LABEL} data-open={props.open ? '' : undefined} data-folded={folded ? '' : undefined} data-flow={flow} style={besideTheBox} onFocus={props.open ? comesIntoTheBox : undefined}>
         {backTo && <Back to={backTo} keyed={travel.keyed} press={travel.goBack} />}
         {folded ? (
           <Part className="neighbours__fold" press={hands.openWhole}>

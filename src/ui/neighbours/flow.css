@@ -1,0 +1,49 @@
+/*
+ * Which way the connectors of a card's shape carry, marked on the strokes of its small map while the page
+ * shows it: ./useHoverFlow.ts sets `data-flow` on the map's box, and a stroke whose connectors carry wears
+ * `data-way`. The mark is the background of the stroke's own box, under its line and heads, in the stroke's
+ * colour. A stroke runs from left to right on both sides of the map, so the mark does too. A box without
+ * `data-flow` paints its strokes as ./neighbours.css draws them.
+ */
+.neighbours[data-flow] .neighbours__stroke[data-way] {
+  --flow-dot: 0.34em;
+  --flow-half: 0.21em;
+  background-repeat: no-repeat;
+}
+
+/* A dot that crosses the box once a beat (`BEAT_MS` of src/hoverFlow/pace.ts). It waits just left of the box, which cuts it: it comes out of the line's start and goes into its end. */
+.neighbours[data-flow='travel'] .neighbours__stroke[data-way] {
+  background-image: radial-gradient(circle closest-side, currentColor 85%, transparent);
+  background-position: calc(0% - var(--flow-dot)) 50%;
+  background-size: var(--flow-dot) var(--flow-dot);
+  animation: neighbours-flow 900ms linear infinite;
+}
+
+/* Both ways: there and back. */
+.neighbours[data-flow='travel'] .neighbours__stroke[data-way='both'] {
+  animation-direction: alternate;
+}
+
+@keyframes neighbours-flow {
+  to {
+    background-position: calc(100% + var(--flow-dot)) 50%;
+  }
+}
+
+/* Less motion: nothing travels. An arrowhead that points right stands at the middle of the box, its upper and its lower half each a gradient. */
+.neighbours[data-flow='still'] .neighbours__stroke[data-way] {
+  background-image:
+    linear-gradient(to top right, currentColor calc(50% - 0.5px), transparent calc(50% + 0.5px)), linear-gradient(to bottom right, currentColor calc(50% - 0.5px), transparent calc(50% + 0.5px));
+  background-position:
+    50% calc(50% - var(--flow-half) / 2),
+    50% calc(50% + var(--flow-half) / 2);
+  background-size: var(--flow-dot) var(--flow-half);
+  animation: none !important;
+}
+
+/* The page shortens every motion to almost nothing where less motion is asked: an endless one would flicker, so it is stopped by its name. */
+@media (prefers-reduced-motion: reduce) {
+  .neighbours[data-flow] .neighbours__stroke[data-way] {
+    animation: none !important;
+  }
+}

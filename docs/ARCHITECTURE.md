@@ -3438,6 +3438,17 @@ diagram inside, and for a shape or a connector that shows an explanation or that
   card that is no tile, the keyboard's first way out passes it by, and a press calls the one door `goOutside`
   with the card's shape as the place to come back to. The map's one line reads from the page whether a hand is
   on such a tile (`saidNow` of peek.ts).
+- **The card of a shape shows which way its connectors carry.** `src/hoverFlow` holds the rule, the place and the
+  beat: `wayOf` and `wayTogether` judge whether a connector carries and which way (a use and a relation carry
+  nothing; arrows at both ends carry both ways), `flowingPlace` makes a place that answers for which shape the way
+  is shown now, and `BEAT_MS` is how long one beat lasts. The place of the page is made once, in
+  `src/ui/neighbours/flowPlace.ts`. Its one writer is `useHoverFlow` (`src/ui/neighbours/useHoverFlow.ts`), which
+  the map of a card calls: it tells the place whether a run plays and whether less motion is asked, then the shape
+  of the card, and nothing for the card that is open or for a shape with no map. The box of the map wears
+  `data-flow` as the place answers (`travel`, or `still` where less motion is asked), and a stroke wears
+  `data-way` (`one` or `both`, from `src/ui/neighbours/ways.ts`). The mark is painted by
+  `src/ui/neighbours/flow.css` alone: a dot that crosses the stroke once a beat, or a still arrowhead; a test
+  holds the sheet's time equal to `BEAT_MS`.
 - **Tests**: `when.test.ts`, `hands.test.ts`, `place.test.ts`, `WhatIsCard.test.tsx`, `mount.test.ts` and
   `panelSentence.test.ts` beside the code.
 

@@ -1,0 +1,37 @@
+import { useLayoutEffect, useSyncExternalStore } from 'react'
+import { useRun } from '../../factory/runStore'
+import type { ID } from '../../model/types'
+import { useDoc } from '../../store/docStore'
+import { useReducedMotion } from '../tutorials/useReducedMotion'
+import { useOpenCard } from '../whatIs/open'
+import { pageFlow } from './flowPlace'
+import { hasMap } from './hasMap'
+import './flow.css'
+
+/** What the box of a map wears while the page shows the way of its connectors: `travel` where something moves, `still` where less motion is asked. */
+export type FlowWorn = 'travel' | 'still'
+
+/**
+ * For the map in the card of a shape: tells the page's place (./flowPlace.ts) that this card is up, and answers
+ * what the map's box wears for it. The place hears whether a run plays and whether less motion is asked BEFORE
+ * it hears of the card: it never answers what is untrue for a moment. Nothing is told and nothing worn in the
+ * card that is open, and for a shape that has no map. The card is told by its id alone: a map is drawn many
+ * times while one card stands.
+ */
+export function useHoverFlow(kind: 'shape', id: ID): FlowWorn | undefined {
+  const playing = useRun((run) => run.playing)
+  const lessMotion = useReducedMotion()
+  const mapped = useDoc((s) => hasMap(s.doc, id))
+  const open = useOpenCard((card) => card.item !== null)
+  const told = mapped && !open
+  useLayoutEffect(() => pageFlow.tellPlaying(playing), [playing])
+  useLayoutEffect(() => pageFlow.tellLessMotion(lessMotion), [lessMotion])
+  useLayoutEffect(() => {
+    if (!told) return
+    pageFlow.tellShown({ [kind]: id })
+    return () => pageFlow.tellShown(null)
+  }, [told, kind, id])
+  const flowing = useSyncExternalStore(pageFlow.onFlowing, pageFlow.flowingNow)
+  if (!told || flowing?.of[kind] !== id) return undefined
+  return flowing.travel ? 'travel' : 'still'
+}
