@@ -465,7 +465,7 @@ export const POINTER_MAP: PointerRow[] = [
   },
   // Read when the row is drawn, not when this module loads: the sheet follows a choice made in Settings with no reload. So too the pan's row and the orbit's below.
   { get input() { return boxOnSheet(gesturesInUse(), MOD_KEY) }, result: 'Selects everything the box touches. Shift adds to the selection.' },
-  // Read when the row is drawn: in the simple UI, where Enter opens a name in place, so does the double press (the simple UI's words say it).
+  // Read when the row is drawn: in the simple UI, where Enter opens a name in place, the double press opens that of a connector alone (the simple UI's words say it).
   { input: 'Double-click a shape or connector', get result() { return saidInUse('Opens its options.') } },
   { input: 'Double-click empty space', result: 'Drops a rounded box there, ready to type in.' },
   {

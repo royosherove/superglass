@@ -17,7 +17,7 @@ export function fromOwnPage(req: IncomingMessage): boolean {
 }
 
 /** True for an address of this computer's own loopback interface, as a socket says it. */
-function isLoopback(address: string | undefined): boolean {
+export function isLoopback(address: string | undefined): boolean {
   return address !== undefined && (address === '::1' || /^(::ffff:)?127(\.\d{1,3}){3}$/.test(address))
 }
 

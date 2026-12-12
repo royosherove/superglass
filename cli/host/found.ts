@@ -1,4 +1,5 @@
 import { readFileSync, writeFileSync } from 'node:fs'
+import { networkInterfaces } from 'node:os'
 import path from 'node:path'
 import { variableValue } from '../../src/api/variables.mjs'
 import { TECH } from '../../src/name.mjs'
@@ -45,14 +46,29 @@ export function noteStarted(workspace: string, url: string): void {
   }
 }
 
-/** A client for each address that the notes of `workspace` name, in the order in which a note is looked for: an address that two notes name is asked once. */
+/**
+ * Whether `address` is of this computer, with nothing behind its port: http or https, and the host is `localhost`,
+ * `[::1]`, one of 127.x.x.x, or one of `own`, the addresses of this computer's network cards. `start` notes such an
+ * address whichever `--host` it was given.
+ */
+export function onThisComputer(address: string, own: readonly string[] = Object.values(networkInterfaces()).flatMap((card) => (card ?? []).map((at) => at.address))): boolean {
+  const url = URL.parse(address)
+  if (!url || !/^https?:$/.test(url.protocol) || url.href !== `${url.protocol}//${url.host}/`) return false
+  const host = url.hostname.replace(/^\[|\]$/g, '')
+  return host === 'localhost' || host === '::1' || /^127(\.\d+){3}$/.test(host) || own.includes(host)
+}
+
+/**
+ * A client for each address of this computer that the notes of `workspace` name, in the order in which a note is
+ * looked for: an address that two notes name is asked once, and a note that names any other address is not followed.
+ */
 function notedClients(workspace: string, label?: string): ArchClient[] {
   const clients: ArchClient[] = []
   for (const name of noteNames().read) {
     try {
       const note = JSON.parse(readFileSync(path.join(workspace, name), 'utf8')) as { url?: unknown }
       const client = typeof note.url === 'string' ? new ArchClient(note.url, label) : null
-      if (client && !clients.some((noted) => noted.url === client.url)) clients.push(client)
+      if (client && onThisComputer(client.url) && !clients.some((noted) => noted.url === client.url)) clients.push(client)
     } catch {
       // No note under this name, or one that names no address: the same as none, and it hides no other.
     }

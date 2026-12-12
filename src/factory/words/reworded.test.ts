@@ -127,8 +127,8 @@ describe('the table of rewordings of the simple UI', () => {
       ['Enter opens its options. Shift+Q edits what it does in a run. ⇧⏎ labels it.', 'Return opens its label. Shift+Q edits what it does in a run.'],
       ['Enter opens its options. ⇧⏎ labels it.', 'Return opens its label.'],
       // A plain diagram: a shape, with the rename's chord and without; a connector; a text; a file shape; a shape with a diagram inside; a shape in 3D.
-      ['Drag to move it. Double-click or press Enter for its options, ⇧⏎ to rename it. Drag a dot on its side to connect it.', 'Drag to move it. Double-click or press Return for its name. Drag a dot on its side to connect it.'],
-      ['Drag to move it. Double-click or press Enter for its options. Drag a dot on its side to connect it.', 'Drag to move it. Double-click or press Return for its name. Drag a dot on its side to connect it.'],
+      ['Drag to move it. Double-click or press Enter for its options, ⇧⏎ to rename it. Drag a dot on its side to connect it.', 'Drag to move it. Double-click for its options, press Return for its name. Drag a dot on its side to connect it.'],
+      ['Drag to move it. Double-click or press Enter for its options. Drag a dot on its side to connect it.', 'Drag to move it. Double-click for its options, press Return for its name. Drag a dot on its side to connect it.'],
       [
         "Drag an end along a shape's edge to choose where it attaches, or to its middle to attach automatically. Double-click or press Enter for its options. ⇧⏎ labels it.",
         "Drag an end along a shape's edge to choose where it attaches, or to its middle to attach automatically. Double-click or press Return for its label.",
@@ -146,7 +146,7 @@ describe('the table of rewordings of the simple UI', () => {
         'Drag to move it on its layer. Hold Shift and drag up or down to move it to another layer. Drag the upright arrow to lift it. Press Return for its name.',
       ],
       // Outside the two lines: what a double press on a shape or connector does, in the sheet of keys; and the stage's sentence for a screen reader.
-      ['Opens its options.', 'Opens its name in place, as Return does.'],
+      ['Opens its options.', "Opens a shape's options, and a connector's label in place as Return does."],
       [
         "Press Tab to move through the shapes, Enter for a shape's options, ⇧⏎ to rename it, and the question mark for every keyboard shortcut.",
         "Press Tab to move through the shapes, Return for a shape's name, and the question mark for every keyboard shortcut.",
@@ -161,7 +161,7 @@ describe('the table of rewordings of the simple UI', () => {
     }
     for (const [classic] of table) expect(saysByToolLine(classic), classic).toBe(asItWas[classic] ?? classic)
     // No row of it is asked where the key is not handed in: each holds the key's mark.
-    expect(REWORDINGS.filter((row) => row.id === 'R15').map((row) => row.says.includes('$enter'))).toEqual(Array(8).fill(true))
+    expect(REWORDINGS.filter((row) => row.id === 'R15').map((row) => row.says.includes('$enter'))).toEqual(Array(9).fill(true))
     // Several things, a zone and a locked shape are not told of the key: their sentences are as they were.
     for (const stays of ['Restyle them together from the toolbar. Press Delete to remove them.', 'This shape is locked: it stays where it is. Unlock it from Menu, Edit to move or resize it.']) expect(saysWhereTheNameLeads(stays), stays).toBe(stays)
   })

@@ -11,7 +11,7 @@ export const SVG_FILES = '.svg,image/svg+xml'
 const MAX_SVG_TEXT = 8_000_000
 
 /** What may come before the <svg> element of a file: a byte-order mark, an XML declaration, comments, a doctype. */
-const SVG_START = /^\uFEFF?\s*(?:<\?xml[^>]*\?>\s*|<!--[\s\S]*?-->\s*|<!DOCTYPE[^>]*>\s*)*<svg[\s>]/i
+const SVG_START = /^\uFEFF?\s*(?:<\?xml[^>]*\?>\s*|<!--(?:(?!-->)[\s\S])*-->\s*|<!DOCTYPE[^>]*>\s*)*<svg[\s>]/i
 const SVG_END = /<\/svg\s*>\s*$/i
 
 /**

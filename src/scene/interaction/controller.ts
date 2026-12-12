@@ -778,9 +778,9 @@ function explode(nodeId: ID): void {
 }
 
 /**
- * What a double press on a shape or on a connector opens, as Enter does for what is selected: its options
- * ("Options…"), or its name in place ("Rename") where the name leads: in the simple UI, in Build and on a plain
- * diagram, with that one thing selected. By the command, so that what greys the command greys the double press.
+ * What a double press on a connector opens, as Enter does for what is selected: its options ("Options…"), or its
+ * label in place ("Rename") where the name leads: in the simple UI, in Build and on a plain diagram, with that one
+ * connector selected. By the command, so that what greys the command greys the double press.
  */
 function openAsEnterDoes(): void {
   runCommand(nameLeads() ? RENAME : EDIT_OPTIONS)
@@ -827,9 +827,10 @@ export function nodeDoubleClick(e: ThreeEvent<MouseEvent>, nodeId: ID): void {
     ui.setEditing({ type: 'node', id: nodeId })
     return
   }
-  // Every other shape opens what Enter opens: its options, or its name where the name leads. A locked shape too: it
+  // Every other shape opens its options, in the simple UI too, where Enter opens its name: the dialog opens with the
+  // name in hand. By the command, so that what greys the command greys the double press. A locked shape too: it
   // cannot be moved, resized, rotated or deleted (ARCHITECTURE.md 4.2), and its name and its fields are not part of that.
-  openAsEnterDoes()
+  runCommand(EDIT_OPTIONS)
 }
 
 export function edgeDoubleClick(e: ThreeEvent<MouseEvent>, edgeId: ID): void {
@@ -844,7 +845,7 @@ export function edgeDoubleClick(e: ThreeEvent<MouseEvent>, edgeId: ID): void {
   claim(native)
   if (ui.editing || active) return
   if (!ui.selection.edgeIds.includes(edgeId)) ui.select({ edgeIds: [edgeId] })
-  // A connector follows a shape's rule, by the same commands: its options, or its label in place where the name leads.
+  // A connector opens what Enter opens, by the same commands: its options, or its label in place where the name leads.
   openAsEnterDoes()
 }
 

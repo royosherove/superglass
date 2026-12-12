@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Pasted text that begins with many comments (`<!-- -->`) is told from an SVG picture at once. Text with words
+  between two comments before the `<svg>` is pasted as text, no longer as a picture.
+- A command that finds the running app by the note `start` left in the workspace follows the note only to an
+  address of this computer. For an app on another computer, name it with `--server`.
+- In the simple UI, double-click a shape to open its options. Return still opens its name for typing. The
+  mark on a shape that holds a diagram inside is larger and easier to press.
 - The name that `superglass --help` and `superglass start` draw in a terminal is larger: bold letters with a
   shadow, standing on three sheets. `superglass version` now shows it too. A terminal under 73 columns wide
   gets the earlier, smaller drawing; a pipe, a script and `--json` get what they got before.

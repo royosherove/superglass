@@ -28,6 +28,16 @@ describe('isSvgText', () => {
     expect(isSvgText('{"arch3d":"fragment","nodes":[]}')).toBe(false)
   })
 
+  it('reads each comment once: a long run of comments before something that is no picture is text at once', () => {
+    expect(isSvgText('<!---->'.repeat(2000) + '<p>')).toBe(false)
+    expect(isSvgText('<!---->'.repeat(2000) + '<svg></svg>')).toBe(true)
+  })
+
+  it('takes words between two comments before the picture for text: a comment ends at its first "-->"', () => {
+    expect(isSvgText('<!-- a --> words <!-- b --><svg></svg>')).toBe(false)
+    expect(isSvgText('<!-- a --> <!-- b --><svg></svg>')).toBe(true)
+  })
+
   it('does not look at text far too long to be a picture for a shape', () => {
     expect(isSvgText(`<svg>${' '.repeat(8_000_000)}</svg>`)).toBe(false)
   })

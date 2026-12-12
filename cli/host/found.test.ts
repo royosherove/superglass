@@ -2,14 +2,14 @@ import { readFileSync } from 'node:fs'
 import { mkdir, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import type { AddressInfo } from 'node:net'
-import { tmpdir } from 'node:os'
+import { networkInterfaces, tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { RunningServer } from '../../server'
 import { TECH, techForms } from '../../src/name.mjs'
 import { EXIT } from '../errors'
 import type { Io } from '../io'
-import { noteNames, noteStarted, serverLookedAt, startedApp, startedInHand } from './found'
+import { noteNames, noteStarted, onThisComputer, serverLookedAt, startedApp, startedInHand } from './found'
 import { arch3d, homeOf, testServer } from './testing'
 import { doctorWords, portAgain, startAgain, startWords, stopLine } from './words'
 
@@ -295,6 +295,31 @@ describe('the notes of one workspace, under every word of the note\'s name', () 
         await writeFile(path.join(workspace, other), broken)
         expect((await startedApp(workspace))?.client.url, `${other} holds ${broken}`).toBe(app.url)
       }
+    }
+  })
+
+  it('takes an address for one of this computer where its host is this computer and nothing stands behind its port', () => {
+    for (const here of ['http://127.0.0.1:4317', 'http://127.0.0.2:5000', 'https://localhost', 'http://[::1]:5000']) expect(onThisComputer(here, []), here).toBe(true)
+    expect(onThisComputer('http://example.invalid:8080', [])).toBe(false)
+    expect(onThisComputer('http://10.0.0.9:5000', [])).toBe(false)
+    expect(onThisComputer('http://10.0.0.9:5000', ['10.0.0.9'])).toBe(true)
+    for (const more of ['http://127.0.0.1:5000/a|b', 'http://127.0.0.1:5000/?doc=x', 'http://ada@127.0.0.1:5000', 'ftp://127.0.0.1', 'no address']) expect(onThisComputer(more, []), more).toBe(false)
+  })
+
+  it('takes the addresses of this computer\'s network cards for this computer, as "start --host" with one of them notes it', () => {
+    const cards = Object.values(networkInterfaces()).flatMap((card) => card ?? []).filter((at) => at.family === 'IPv4')
+    for (const { address } of cards) expect(onThisComputer(`http://${address}:5000`), address).toBe(true)
+  })
+
+  it('follows no note whose address has something behind its port: nothing is asked there', async () => {
+    const asked: string[] = []
+    const there = await answersNothing('the address of the note', asked)
+    try {
+      await layNotes({ [todays]: `${there.url}/a|b` })
+      expect(await startedApp(workspace)).toBeNull()
+      expect(asked).toEqual([])
+    } finally {
+      await there.close()
     }
   })
 

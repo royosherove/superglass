@@ -100,13 +100,15 @@ export const REWORDINGS: readonly Rewording[] = [
   { id: 'R14', holds: /^Drag to pan([.,] (?:\S+-drag to orbit, )?[^.]+ to zoom\.)$/, says: '$hand: drag to pan$1 Esc goes back to selecting.' },
   // R15: where Enter opens the name of the one pressed thing in place, a sentence that taught the key for the options teaches it for the name (a connector's is its label, a text's its words), Build's sentence leads with it, and the rename's chord, which would say the same deed a second time, is not said. After R14, whose sentence it leads.
   { id: 'R15', holds: /\b([Pp])ress Enter for its options\. \S+ labels it\./g, says: '$1ress $enter for its label.' },
+  // A double press on a shape opens its options there too: only the key changes what it opens.
+  { id: 'R15', holds: /\bDouble-click or press Enter for its options(?:, \S+ to rename it)?/g, says: 'Double-click for its options, press $enter for its name' },
   { id: 'R15', holds: /\b([Pp])ress Enter for its options(?:, \S+ to rename it)?/g, says: '$1ress $enter for its name' },
   { id: 'R15', holds: /\bDouble-click(?: or press \S+)? to type in it, Enter for its options\b/g, says: 'Double-click or press $enter to type in it' },
   { id: 'R15', holds: /^Enter opens its options\.(.*?) \S+ labels it\.$/, says: '$enter opens its label.$1' },
   { id: 'R15', holds: /^(.+?) Enter opens its options\.(?= |$)/, says: '$enter opens its name. $1' },
   { id: 'R15', holds: /\bEnter opens its options\./g, says: '$enter opens its name.' },
   // Of R15 too, outside the two lines: what a double press does, as the sheet of keys says it (which has no row of the key there: the row says it), and the stage's sentence for a screen reader.
-  { id: 'R15', holds: /\bOpens its options\b/g, says: 'Opens its name in place, as $enter does' },
+  { id: 'R15', holds: /\bOpens its options\b/g, says: "Opens a shape's options, and a connector's label in place as $enter does" },
   { id: 'R15', holds: /\bEnter for a shape's options, \S+ to rename it\b/g, says: "$enter for a shape's name" },
   // R16: the look of what is pressed, by the bar over the selection or by the chip on it: the simple UI lays no bar, and the part that holds the look has one name, on the tool line and in Properties.
   { id: 'R16', holds: /\bfrom the toolbar\b/g, says: 'from “$look”' },

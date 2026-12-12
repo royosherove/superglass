@@ -12,12 +12,15 @@ import type { PictureCard, ServedPictures } from '../../src/api/chatPictures.mjs
 import { variableSet } from '../../src/api/variables.mjs'
 import { sentHeader } from '../../src/api/wire.mjs'
 import type { ArchDocument } from '../../src/model/types'
+import { fromOwnPage } from '../ownPage'
 import type { ChangeEvent, Workspace } from '../workspace'
 import { answeredWithoutLooking, brief, lookedAtPictures, lookedElsewhere } from './activity'
 import type { ActivityKind } from './activity'
 import { causeOf, TOOLS_NOT_BUILT } from './causes'
 import { addressVariables } from './childEnv'
 import { STYLE_CHANGED } from '../../src/api/agentStyle'
+import { MOST_AT_WORK } from '../../src/api/atWork'
+import type { AtWorkFrom } from '../../src/api/atWork'
 import { NAME, TECH } from '../../src/name.mjs'
 import { readTutorial, readUi, systemPrompt, turnPrompt, tutorialPrompt } from './context'
 import type { EarlierTurn, TurnPictures, UiState } from './context'
@@ -106,17 +109,12 @@ export interface AgentContext {
 export interface AtWork {
   chat: string
   diagram: string
-  from: TurnFrom
+  from: AtWorkFrom
   for: number
 }
 
-type TurnFrom = 'command' | 'page' | 'other'
-
-/** The most chats that the news of who is at work names: as many as a server can be set to run at once (`maxRunning`), so the list is never cut. A reader takes no longer list. */
-const MOST_AT_WORK = 32
-
 /** Where a message came from, by the label of its request. */
-const fromOf = (label: string): TurnFrom => (label === 'cli' ? 'command' : label.startsWith('browser') ? 'page' : 'other')
+const fromOf = (label: string): AtWorkFrom => (label === 'cli' ? 'command' : label.startsWith('browser') ? 'page' : 'other')
 
 export interface AgentService {
   /** One request under `/api/agent`; `parts` is the path after `agent`, already decoded. */
@@ -181,7 +179,7 @@ interface Turn {
   /** What answers, as a person reads it: the harness's name, kept so that a later change of the recipes does not rename it. */
   harnessName: string
   /** Where the message came from, by the label of its request. Never kept: only a turn at work says it. */
-  from: TurnFrom
+  from: AtWorkFrom
   /** The model and the effort the turn was asked with: the recipe's own options, or null for "as it is set up". */
   chosen: Chosen
   /** The folder of the person's that the agent is started in for this turn (./folder.ts), or null: the chat's own working folder. Never kept. */
@@ -300,22 +298,6 @@ export function size(bytes: number): string {
 /** What is answered where a request names a chat this server neither holds nor keeps. */
 function noSuchChat(chatId: string): string {
   return `This server has no chat called "${chatId}". GET /api/agent/chats lists the chats it keeps.`
-}
-
-/**
- * Whether a request comes from the app this server serves, or from a program. A browser says which page a
- * request comes from: `Origin` (on every POST and DELETE, and on anything sent to another origin) and
- * `Sec-Fetch-Site`. The server lets in every page served from this machine; these endpoints start programs
- * and spend the person's tokens, so here the page must have been served from the very address the request
- * is sent to: the app itself, or a dev server that passes `/api` on to this one (it keeps the page's `Host`).
- * Programs (the CLI, a script, curl) send neither header.
- */
-export function fromOwnPage(req: IncomingMessage): boolean {
-  const site = req.headers['sec-fetch-site']
-  if (site !== undefined && site !== 'same-origin' && site !== 'none') return false
-  const { origin, host } = req.headers
-  if (origin === undefined) return true
-  return host !== undefined && origin.replace(/^https?:\/\//i, '').toLowerCase() === host.toLowerCase()
 }
 
 /** The Superglass MCP server as a script `node` can run: next to this code in the built server, else in the build folder. */
@@ -1343,6 +1325,7 @@ export function createAgentService(context: AgentContext): AgentService {
       const allow = (...methods: string[]): void => {
         if (!methods.includes(method)) refuse(405, `${method} is not supported here. Use ${methods.join(' or ')}.`)
       }
+      // These endpoints start programs and spend the person's tokens: of web pages, only this server's own is answered.
       if (!fromOwnPage(req)) refuse(403, `The agent chat answers the ${NAME.display} app this server serves and programs on this machine, not other web pages.`)
       if (closed) refuse(503, CLOSING)
 

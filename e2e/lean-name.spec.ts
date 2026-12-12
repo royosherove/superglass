@@ -6,9 +6,9 @@ import { openApp, shapeOnPage, ui, viewAtRest } from './helpers.ts'
 
 /*
  * RETURN AND A DOUBLE PRESS IN THE SIMPLE UI (UI-v2): where a drawing is made, in Build and on a plain diagram,
- * Return on the one pressed thing opens its name in place, and so does a double press; a connector opens its
- * label. With several things pressed, where a run is read, and in the classic UI, both open the options as they
- * did. What the page says and prints of the key follows: there the foot line and the stage's sentence for a screen
+ * Return on the one pressed thing opens its name in place; a double press on a shape opens its options, as in
+ * the classic UI, and on a connector its label. With several things pressed, where a run is read, and in the
+ * classic UI, both open the options as they did. What the page says and prints of the key follows: there the foot line and the stage's sentence for a screen
  * reader say Return for the name, and "Options…" wears no key. By real keys and a real pointer, at 1280 x 720.
  */
 
@@ -120,7 +120,7 @@ async function doublePress(page: Page, id: string): Promise<void> {
   await page.mouse.dblclick(at.x, at.y)
 }
 
-test('Return on a pressed shape opens its name in place, and a word and Return rename it in one step of Undo; a double press on another does the same; Return on a pressed connector opens its label; with two shapes pressed Return opens Options; in Observe Return opens Options', async ({ page }) => {
+test('Return on a pressed shape opens its name in place, and a word and Return rename it in one step of Undo; a double press on another opens its options; Return on a pressed connector opens its label; with two shapes pressed Return opens Options; in Observe Return opens Options', async ({ page }) => {
   const errors = await opened(page, LEAN)
   const [first, second] = [await shapeCalled(page, FIRST), await shapeCalled(page, SECOND)]
 
@@ -139,11 +139,11 @@ test('Return on a pressed shape opens its name in place, and a word and Return r
   await expect.poll(() => labelOf(page, first)).toBe(FIRST)
   expect(await undoSteps(page)).toBe(steps)
 
-  // A double press on another shape: its name, as Return opens it.
+  // A double press on another shape: its options, as in the classic UI, and no name in place.
   await doublePress(page, second)
-  await expect(page.locator(NAME)).toBeFocused()
-  expect([await page.locator(NAME).inputValue(), await open(page), await pressed(page)]).toEqual([SECOND, nameOf(second), { nodeIds: [second], edgeIds: [] }])
-  await page.keyboard.press('Escape')
+  await expect.poll(() => open(page), { message: 'a double press' }).toEqual(THE_OPTIONS)
+  expect([await page.locator(NAME).count(), await pressed(page)]).toEqual([0, { nodeIds: [second], edgeIds: [] }])
+  await closeOptions(page)
   await expect(page.locator(NAME)).toHaveCount(0)
 
   // A connector, pressed where the pointer meets it between its two shapes: Return opens its label in place.
@@ -179,7 +179,7 @@ test('Return on a pressed shape opens its name in place, and a word and Return r
   expect(inObserve).toEqual([])
 })
 
-test('on a plain diagram of the simple UI Return and a double press open a shape’s name in place', async ({ page }) => {
+test('on a plain diagram of the simple UI Return opens a shape’s name in place and a double press opens its options', async ({ page }) => {
   const errors = await opened(page, `shell=lean&${PLAIN}`)
   const [first, second] = await shapes(page)
   await pressShape(page, first.id)
@@ -189,8 +189,8 @@ test('on a plain diagram of the simple UI Return and a double press open a shape
   await page.keyboard.press('Escape')
   await expect(page.locator(NAME)).toHaveCount(0)
   await doublePress(page, second.id)
-  await expect(page.locator(NAME)).toBeFocused()
-  expect([await page.locator(NAME).inputValue(), await open(page)]).toEqual([second.label, nameOf(second.id)])
+  await expect.poll(() => open(page), { message: 'a double press' }).toEqual(THE_OPTIONS)
+  await expect(page.locator(NAME)).toHaveCount(0)
   expect(errors).toEqual([])
 })
 
@@ -256,7 +256,7 @@ test('with a shape pressed in Build the foot line begins “Return opens its nam
     await closeTheTop('dialog')
     return { ...says, more, rightClick, list, ...onSheet }
   }
-  const WHERE_THE_NAME_LEADS = { more: false, rightClick: false, list: false, rows: 0, doublePress: 'Opens its name in place, as Return does.' }
+  const WHERE_THE_NAME_LEADS = { more: false, rightClick: false, list: false, rows: 0, doublePress: "Opens a shape's options, and a connector's label in place as Return does." }
   const AS_IT_WAS = { rightClick: true, list: true, rows: 1, doublePress: 'Opens its options.' }
   const STAGE_SAYS_RETURN = /Return for a shape's name, and the question mark/
   const STAGE_SAYS_ENTER = /Enter for a shape's options, \S+ to rename it/

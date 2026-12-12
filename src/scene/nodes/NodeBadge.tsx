@@ -9,7 +9,8 @@ import { goInsideByPress } from '../../ui/linked/goInside'
 import { interaction } from '../interaction'
 import { forgetClick } from '../interaction/controller'
 import { BADGE_MARK, BADGE_PLATE, BADGE_TARGET } from './badgeGeometry'
-import { badgeAnchor, badgeColors, badgeGrowth, badgeSpot, badgeTargetScale, chipDistance, CONTROLS_AHEAD } from './badgeLayout'
+import { badgeAnchor, badgeColors, badgeGrowth, badgeSpot, badgeTarget, chipDistance, CONTROLS_AHEAD } from './badgeLayout'
+import type { BadgeTarget } from './badgeLayout'
 import { drawnAbove, noRaycast, ORDER } from './constants'
 import { paintOpacity, usePresencePaint } from './presence'
 
@@ -54,8 +55,16 @@ function isConnectorReach(object: Object3D | null): boolean {
 /** Set while a chip looks at what else its ray hits, so that chips asked again in that look answer plainly. */
 let looking = false
 
+/** Lays the square the pointer lands on in the chip's own frame: its size, and its place toward the corner the chip is tucked into. */
+function layTarget(hit: Mesh, { scale, shift }: BadgeTarget, corner: Vec2): void {
+  const x = corner.x * shift
+  const z = corner.z * shift
+  if (hit.scale.x !== scale) hit.scale.setScalar(scale)
+  if (hit.position.x !== x || hit.position.z !== z) hit.position.set(x, 0, z)
+}
+
 /**
- * The mark on a shape that explodes into a diagram of its own: a small chip in the north-east corner of its
+ * The mark on a shape that explodes into a diagram of its own: a chip in the north-east corner of its
  * top face. It is a button: clicking it opens the diagram. It is also part of its shape: a press on it selects
  * the shape, and one that turns into a drag moves the shape and opens nothing. In a capture it stays, as a
  * plain mark: in a picture it is the only thing that says the shape opens into a diagram of its own.
@@ -160,10 +169,8 @@ export const NodeBadge = memo(function NodeBadge(props: NodeBadgeProps) {
     const z = spot.z - anchor.z * spot.half * (growth - 1)
     if (chip.scale.x !== scale) chip.scale.setScalar(scale)
     if (chip.position.x !== x || chip.position.y !== spot.y || chip.position.z !== z) chip.position.set(x, spot.y, z)
-    // What the pointer lands on: a little more than a chip at its own size, the chip itself once it has grown.
-    const reach = badgeTargetScale(spot, growth)
-    const hit = target.current
-    if (hit && hit.scale.x !== reach) hit.scale.setScalar(reach)
+    // What the pointer lands on: more than the chip, and over the corner where the middle of the shape is near.
+    if (target.current) layTarget(target.current, badgeTarget(spot, growth, pixels), anchor)
   })
 
   const plate = useRef<MeshBasicMaterial>(null)

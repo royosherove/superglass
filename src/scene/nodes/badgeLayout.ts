@@ -5,14 +5,14 @@ import type { Color, ShapeKind, Size3, Vec2 } from '../../model/types'
 /**
  * Where the "this shape opens into a diagram" badge sits, and how big it is, in a shape's local frame.
  *
- * The badge is a small chip lying in the north-east corner of the top face (of a picture: of its bounds). It is
+ * The badge is a chip lying in the north-east corner of the top face (of a picture: of its bounds). It is
  * about the same size on every shape, so it reads as the same mark everywhere, and smaller only where the
  * shape is: it never takes more than a fixed share of the shorter side. Zoomed far out it grows to stay
  * findable, but only within its corner: the middle of a shape is never the chip's.
  */
 
-/** Half the side of the chip on a shape with room to spare, in world units. */
-export const BADGE_HALF = 8.5
+/** Half the side of the chip on a shape with room to spare, in world units: at life size it is 22 pixels across. */
+export const BADGE_HALF = 11
 /** The chip is never wider than this share of the shape's shorter side. */
 export const BADGE_SHARE = 0.34
 /** Corner radius of the chip, as a fraction of half its side. */
@@ -22,9 +22,9 @@ const CORNER_REACH = (1 - BADGE_CORNER) * Math.SQRT2 + BADGE_CORNER
 /** How far the chip is raised above the face it lies on: above the label and the picture. */
 export const BADGE_LIFT = 0.9
 /** The chip is drawn at least this many screen pixels across: zoomed far out it grows, so it can still be found and hit. */
-export const BADGE_MIN_PIXELS = 12
+export const BADGE_MIN_PIXELS = 20
 /** How much it may grow, at most. */
-export const BADGE_MAX_GROWTH = 2.4
+export const BADGE_MAX_GROWTH = 3.2
 /**
  * The middle of a shape is the shape's, however small the shape is on screen: a press there selects it and
  * drags it. Neither the chip nor the square the pointer lands on comes closer to the two lines through the
@@ -43,6 +43,13 @@ export const BADGE_SMALLEST_HALF = 2.5
 export const BADGE_PIPE_SHARE = 0.5
 /** The pointer has a little more than the chip itself to land on: this many times the chip at its own size. */
 export const BADGE_TARGET_SCALE = 1.3
+/** And at least this many screen pixels across, where the chip's corner has the room. */
+export const BADGE_TARGET_PIXELS = 32
+/**
+ * Where the middle of the shape leaves the square no room, the square reaches over the corner the chip is tucked
+ * into instead: this many screen pixels past the chip's outer edge, and no further.
+ */
+export const BADGE_TARGET_BEYOND = 8
 
 export interface BadgeSpot {
   /** Centre of the chip. */
@@ -82,19 +89,33 @@ export function badgeGrowth(spot: Pick<BadgeSpot, 'half' | 'room'>, pixels: numb
   return Math.max(1, Math.min(most, BADGE_MIN_PIXELS / (half * 2 * pixels)))
 }
 
+/** The square the pointer lands on, in half-sides of the chip as drawn. */
+export interface BadgeTarget {
+  /** Half the side of the square. */
+  scale: number
+  /** How far the square's centre lies from the chip's, toward the corner the chip is tucked into (`badgeAnchor`). */
+  shift: number
+}
+
+/** The chip itself: what the pointer lands on where nothing can be worked out. */
+const CHIP_ALONE: BadgeTarget = { scale: 1, shift: 0 }
+
 /**
- * How much bigger than the chip as drawn the square is that the pointer lands on, for a chip grown by `growth`.
- * At its own size the chip is a small thing to hit, so the pointer gets `BADGE_TARGET_SCALE` times it; a chip
- * that has grown past that is its own target. Either way the square keeps to the chip's room: it never reaches
- * the middle of the shape.
+ * The square the pointer lands on, for a chip grown by `growth` when a world unit is `pixels` screen pixels. The
+ * chip is a small thing to hit, so the pointer gets `BADGE_TARGET_PIXELS` across, and `BADGE_TARGET_SCALE` times
+ * a chip at its own size where that is more, centred on the chip. Toward the middle of the shape the square keeps
+ * to the chip's room, as the chip does: it never reaches the middle. What it cannot take there it takes over the
+ * corner, `BADGE_TARGET_BEYOND` pixels past the chip at the most. It is never smaller than the chip as drawn.
  */
-export function badgeTargetScale(spot: Pick<BadgeSpot, 'half' | 'room'>, growth: number): number {
+export function badgeTarget(spot: Pick<BadgeSpot, 'half' | 'room'>, growth: number, pixels: number): BadgeTarget {
   const { half, room } = spot
-  if (!(half > 0) || !(growth > 0) || !(room > 0)) return 1
+  if (!(half > 0) || !(growth > 0) || !(room > 0) || !(pixels > 0)) return CHIP_ALONE
   const drawn = half * growth
-  // The square is centred on the chip: toward the middle it reaches the chip's half-side and then its own.
-  const wanted = Math.max(drawn, half * BADGE_TARGET_SCALE)
-  return Math.min(wanted, Math.max(drawn, room - drawn)) / drawn
+  const wanted = Math.max(drawn, half * BADGE_TARGET_SCALE, BADGE_TARGET_PIXELS / 2 / pixels)
+  // From the chip's centre toward the middle: the chip's half-side, and then no more than its room.
+  const towardMiddle = Math.min(wanted, Math.max(drawn, room - drawn))
+  const overCorner = Math.min(wanted * 2 - towardMiddle, Math.max(half * BADGE_TARGET_SCALE, drawn + BADGE_TARGET_BEYOND / pixels))
+  return { scale: (towardMiddle + overCorner) / 2 / drawn, shift: (overCorner - towardMiddle) / 2 / drawn }
 }
 
 /**

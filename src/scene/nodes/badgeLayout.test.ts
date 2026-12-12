@@ -16,6 +16,8 @@ import {
   BADGE_PIPE_SHARE,
   BADGE_SHARE,
   BADGE_SMALLEST_HALF,
+  BADGE_TARGET_BEYOND,
+  BADGE_TARGET_PIXELS,
   BADGE_TARGET_SCALE,
   badgeAnchor,
   badgeColors,
@@ -23,7 +25,7 @@ import {
   badgeHalf,
   badgeHint,
   badgeSpot,
-  badgeTargetScale,
+  badgeTarget,
   chipDistance,
   CONTROLS_AHEAD,
   roomInside,
@@ -60,18 +62,16 @@ function chipEdge(spot: { x: number; z: number; half: number }): Vec2[] {
 
 /**
  * The square the pointer lands on when a world unit is `pixels` screen pixels, as the scene places it: the chip
- * grown from the corner it is tucked into, and the square centred on it.
+ * grown from the corner it is tucked into, and the square on it, moved toward that corner where the middle of the
+ * shape leaves it no room.
  */
-function pointerSquare(kind: ShapeKind, spot: BadgeSpot, pixels: number): { x: number; z: number; half: number; drawn: number } {
+function pointerSquare(kind: ShapeKind, spot: BadgeSpot, pixels: number): { x: number; z: number; half: number; drawn: number; chip: Vec2 } {
   const growth = badgeGrowth(spot, pixels)
   const anchor = badgeAnchor(kind)
   const drawn = spot.half * growth
-  return {
-    x: spot.x - anchor.x * spot.half * (growth - 1),
-    z: spot.z - anchor.z * spot.half * (growth - 1),
-    half: drawn * badgeTargetScale(spot, growth),
-    drawn,
-  }
+  const target = badgeTarget(spot, growth, pixels)
+  const chip = { x: spot.x - anchor.x * spot.half * (growth - 1), z: spot.z - anchor.z * spot.half * (growth - 1) }
+  return { x: chip.x + anchor.x * drawn * target.shift, z: chip.z + anchor.z * drawn * target.shift, half: drawn * target.scale, drawn, chip }
 }
 
 /** Zooms from far out to life size: screen pixels per world unit. */
@@ -203,7 +203,7 @@ describe('badgeGrowth', () => {
 
   it('grows a chip that would be a speck to the smallest size that can be found and hit', () => {
     const pixels = 0.6
-    const growth = badgeGrowth(badgeSpot('box', box), pixels)
+    const growth = badgeGrowth(badgeSpot('box', roomy), pixels)
     expect(growth).toBeGreaterThan(1)
     expect(BADGE_HALF * 2 * growth * pixels).toBeCloseTo(BADGE_MIN_PIXELS)
   })
@@ -249,23 +249,38 @@ describe('badgeGrowth', () => {
 describe('the square the pointer lands on', () => {
   const roomy = { half: BADGE_HALF, room: 200 }
 
-  it('is a little more than a chip at its own size', () => {
-    expect(badgeTargetScale(roomy, 1)).toBeCloseTo(BADGE_TARGET_SCALE)
+  /** In screen pixels: the chip as drawn, the square's side, and how far the square reaches past the chip toward the corner and toward the middle. */
+  function onScreen(spot: Pick<BadgeSpot, 'half' | 'room'>, pixels: number) {
+    const growth = badgeGrowth(spot, pixels)
+    const { scale, shift } = badgeTarget(spot, growth, pixels)
+    const drawn = spot.half * growth * pixels
+    return { drawn: drawn * 2, side: drawn * scale * 2, overCorner: drawn * (scale + shift - 1), towardMiddle: drawn * (scale - shift - 1) }
+  }
+
+  it('is 32 pixels across round a chip drawn at least 20 across, at life size and zoomed out, where the corner has the room', () => {
+    for (const pixels of [1, 0.7, 0.5, 0.3]) {
+      const seen = onScreen(roomy, pixels)
+      expect(seen.drawn, `drawn at ${pixels}`).toBeGreaterThanOrEqual(20 - 1e-9)
+      expect(seen.side, `the square at ${pixels}`).toBeCloseTo(BADGE_TARGET_PIXELS)
+      expect(seen.overCorner, `centred at ${pixels}`).toBeCloseTo(seen.towardMiddle)
+    }
   })
 
-  it('is the chip itself once the chip has grown past that, with no jump on the way', () => {
-    expect(badgeTargetScale(roomy, 2)).toBe(1)
-    expect(badgeTargetScale(roomy, BADGE_TARGET_SCALE)).toBeCloseTo(1)
-    // Growing, the square keeps its size in the world until the chip fills it.
-    expect(BADGE_HALF * 1.1 * badgeTargetScale(roomy, 1.1)).toBeCloseTo(BADGE_HALF * BADGE_TARGET_SCALE)
+  it('is a little more than the chip, centred on it, where the chip is larger than that on screen', () => {
+    const { scale, shift } = badgeTarget(roomy, 1, 4)
+    expect([scale, shift]).toEqual([expect.closeTo(BADGE_TARGET_SCALE), expect.closeTo(0)])
   })
 
-  it('gives way where the chip has no room: it is never smaller than the chip, and never past its room', () => {
-    // Room for the chip and a third of the extra.
-    const tight = { half: 10, room: 21 }
-    expect(badgeTargetScale(tight, 1)).toBeCloseTo(1.1)
-    expect(badgeTargetScale({ half: 10, room: 20 }, 1)).toBe(1)
-    expect(badgeTargetScale({ half: 0, room: 20 }, 1)).toBe(1)
+  it('gives way toward the middle where the chip has no room, and reaches over the corner instead, 8 pixels past the chip at the most: it is never smaller than the chip', () => {
+    // A chip that fills its room: nothing toward the middle.
+    for (const pixels of [1, 0.5, 0.25]) {
+      const seen = onScreen({ half: 10, room: 20 }, pixels)
+      expect([seen.towardMiddle, seen.overCorner], `at ${pixels}`).toEqual([expect.closeTo(0), expect.closeTo(BADGE_TARGET_BEYOND)])
+    }
+    // Room for the chip and one unit more toward the middle.
+    const seen = onScreen({ half: 10, room: 21 }, 1)
+    expect([seen.towardMiddle, seen.overCorner]).toEqual([expect.closeTo(1), expect.closeTo(BADGE_TARGET_BEYOND)])
+    for (const nonsense of [badgeTarget({ half: 0, room: 20 }, 1, 1), badgeTarget(roomy, 1, 0), badgeTarget(roomy, Number.NaN, 1)]) expect(nonsense).toEqual({ scale: 1, shift: 0 })
   })
 
   const BASIC = ALL_KINDS.filter((kind) => kind !== 'art')
@@ -464,8 +479,8 @@ describe('the badge on every picture of every shape theme', () => {
         expect(square.x - square.half, `${where} at ${pixels}`).toBeGreaterThan(middle.x + (east - middle.x) * BADGE_MIDDLE_CLEAR - 1e-6)
         expect(square.z + square.half, `${where} at ${pixels}`).toBeLessThan(middle.z - (middle.z - north) * BADGE_MIDDLE_CLEAR + 1e-6)
         // … and the chip stays in the corner it is drawn in.
-        expect(square.x + square.drawn, `${where} at ${pixels}`).toBeCloseTo(east, 6)
-        expect(square.z - square.drawn, `${where} at ${pixels}`).toBeCloseTo(north, 6)
+        expect(square.chip.x + square.drawn, `${where} at ${pixels}`).toBeCloseTo(east, 6)
+        expect(square.chip.z - square.drawn, `${where} at ${pixels}`).toBeCloseTo(north, 6)
       }
     }
     expect(pictures).toBeGreaterThan(100)

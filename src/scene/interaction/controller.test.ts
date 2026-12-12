@@ -1000,10 +1000,10 @@ describe('a double press in the simple UI', () => {
     useUI.setState(place)
   })
 
-  it('a double press on a shape and on a connector opens what Enter opens: the name in the simple UI in Build and on a plain diagram, the options elsewhere; a text its words, a file shape its file, a zone off its title a box, with Cmd the diagram inside (guards)', async () => {
+  it('a double press on a shape opens its options in the simple UI too; on a connector it opens what Enter opens: its label in the simple UI in Build and on a plain diagram, its options elsewhere; a text its words, a file shape its file, a zone off its title a box, with Cmd the diagram inside (guards)', async () => {
     for (const drawnIn of [{ appMode: 'factory', factoryView: 'build' }, { appMode: 'basic' }] as const) {
       useUI.setState(drawnIn)
-      expect(doubled(onShape('a'), 0, 0), `a shape, ${JSON.stringify(drawnIn)}`).toEqual(name({ nodeIds: ['a'] }))
+      expect(doubled(onShape('a'), 0, 0), `a shape, ${JSON.stringify(drawnIn)}`).toEqual(options({ nodeIds: ['a'] }))
       expect(doubled(onLine, 150, 0), `a connector, ${JSON.stringify(drawnIn)}`).toEqual(name({ edgeIds: ['ab'] }))
     }
     useUI.setState({ appMode: 'factory', factoryView: 'observe' })

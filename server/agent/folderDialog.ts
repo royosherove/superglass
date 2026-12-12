@@ -1,6 +1,7 @@
 import { spawn } from 'node:child_process'
 import path from 'node:path'
 import { NAME } from '../../src/name.mjs'
+import { isLoopback } from '../ownPage'
 import { CONTROL_CHARACTER, MOST_PATH } from './folder'
 import { withoutKeys } from './harnesses'
 import { KILL_AFTER_MS } from './process'
@@ -243,11 +244,6 @@ export function createFolderDialog(parts: Partial<DialogParts> = {}): FolderDial
       endOpen('when nobody waited for it any more')
     },
   }
-}
-
-/** True for an address of this computer's own loopback interface, as a socket says it. */
-function isLoopback(address: string | undefined): boolean {
-  return address !== undefined && (address === '::1' || /^(::ffff:)?127(\.\d{1,3}){3}$/.test(address))
 }
 
 /** Who asks for the dialog, as the server and the request say it. */
