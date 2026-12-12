@@ -1,6 +1,8 @@
+import { underArchAt } from '../../geometry/homeLoopArch'
 import type { ID, Vec3 } from '../../model/types'
 import type { Ray3 } from '../interaction/pick'
 import { piecesOfHalf } from './drawn'
+import type { ArchedWayBack } from './drawn'
 import { PIECE_NUMBERS, PIECES_ROOM } from './sheaves'
 import type { HomeLoopSheaves, LoopSheaf, TravelledLoop } from './sheaves'
 
@@ -21,19 +23,42 @@ const EVEN = 1e-3
 /** Under this a length is none. */
 const TINY = 1e-9
 
-/** One place that is written over for every loop: a loop that is passed by makes no object. */
+const within = (share: number): number => Math.max(0, Math.min(1, share))
+
+/** Places that are written over for every loop: a loop that is passed by makes no object. */
 const spot: Vec3 = { x: 0, y: 0, z: 0 }
+const foot: Vec3 = { x: 0, y: 0, z: 0 }
+const otherFoot: Vec3 = { x: 0, y: 0, z: 0 }
+const unread: Vec3 = { x: 0, y: 0, z: 0 }
+
+/**
+ * How far a place is, seen from above, from the straight line between the two feet of an arch that stands
+ * upright. Further than any place where the loop has no such arch: it lies flat, or its arch winds round its pair
+ * over its ring.
+ */
+function offUprightArch(laid: TravelledLoop['laid'], arch: ArchedWayBack | undefined, x: number, z: number): number {
+  if (!arch || arch.outside.winds) return Infinity
+  underArchAt(laid, arch.outside, arch.outside.from, foot, unread)
+  underArchAt(laid, arch.outside, arch.outside.to, otherFoot, unread)
+  const runX = otherFoot.x - foot.x
+  const runZ = otherFoot.z - foot.z
+  const length = runX * runX + runZ * runZ
+  const share = length > TINY ? within(((x - foot.x) * runX + (z - foot.z) * runZ) / length) : 0
+  return Math.hypot(x - foot.x - runX * share, z - foot.z - runZ * share)
+}
 
 /**
  * Whether the line of sight passes the whole loop by, further than its reach, by one sum. Seen from above the
- * drawn line is straight pieces inside the ring of the loop, at most `sag` off it, between the height of its
- * floor and its top. Seen from above, what of the line of sight runs between those two heights is a stretch,
+ * drawn line is straight pieces inside the ring of the loop, at most `sag` off it, and, where its way back stands
+ * up as an upright arch, on the straight line between the two feet of the arch; all of it between the height of
+ * its floor and its top. Seen from above, what of the line of sight runs between those two heights is a stretch,
  * a point where the sight is straight down: its middle is held against the ring on the ring's own axes, which
- * never measures more than how far the middle is from the ring. A place of the drawn line within the reach of
- * the sight is, at its own height, no further from the sight than the reach over the slope of the sight. Where
- * the sight runs level the sum is no number, and the loop is not passed by.
+ * never measures more than how far the middle is from the ring, and against the line between the feet. A place
+ * of the drawn line within the reach of the sight is, at its own height, no further from the sight than the
+ * reach over the slope of the sight. Where the sight runs level the sum is no number, and the loop is not passed
+ * by.
  */
-function passesBy({ laid, height, top }: TravelledLoop, { ray, reach }: LineOfSight): boolean {
+function passesBy({ laid, height, top, arch }: TravelledLoop, { ray, reach }: LineOfSight): boolean {
   const { origin, direction } = ray
   const low = (height - origin.y) / direction.y
   const high = (top - origin.y) / direction.y
@@ -44,15 +69,14 @@ function passesBy({ laid, height, top }: TravelledLoop, { ray, reach }: LineOfSi
   spot.y = origin.y + direction.y * furthest
   spot.z = origin.z + direction.z * furthest
   const stretch = (Math.abs(high - low) / 2) * Math.hypot(direction.x, direction.z)
-  const dx = origin.x + direction.x * middle - laid.centre.x
-  const dz = origin.z + direction.z * middle - laid.centre.z
-  const along = (dx * laid.along.x + dz * laid.along.z) / laid.rx
-  const across = (dx * laid.across.x + dz * laid.across.z) / laid.ry
+  const x = origin.x + direction.x * middle
+  const z = origin.z + direction.z * middle
+  const along = ((x - laid.centre.x) * laid.along.x + (z - laid.centre.z) * laid.along.z) / laid.rx
+  const across = ((x - laid.centre.x) * laid.across.x + (z - laid.centre.z) * laid.across.z) / laid.ry
   const sag = Math.max(laid.rx, laid.ry) * (1 - Math.cos(Math.PI / (2 * piecesOfHalf(laid))))
-  return Math.abs(Math.hypot(along, across) - 1) * Math.min(laid.rx, laid.ry) > (reach(spot) + sag) / Math.abs(direction.y) + stretch
+  const offRing = Math.abs(Math.hypot(along, across) - 1) * Math.min(laid.rx, laid.ry)
+  return Math.min(offRing, offUprightArch(laid, arch, x, z)) > (reach(spot) + sag) / Math.abs(direction.y) + stretch
 }
-
-const within = (share: number): number => Math.max(0, Math.min(1, share))
 
 /**
  * How near the line of sight passes to the nearest drawn piece of the loop in this room of a sheaf, which piece

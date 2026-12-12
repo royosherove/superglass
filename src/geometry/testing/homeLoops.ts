@@ -1,6 +1,6 @@
 import { createDocument, createLayer, createNode } from '../../model/defaults'
 import { putHomeLoop } from '../../model/homeLoop'
-import type { ArchDocument, ShapeKind, Vec2 } from '../../model/types'
+import type { ArchDocument, ShapeKind, Vec2, Vec3 } from '../../model/types'
 import type { LaidHomeLoop } from '../homeLoopLayout'
 
 /** Drawings made from numbers, for the tests of where loops lie and of what laying them costs. */
@@ -51,4 +51,19 @@ export function sameNumbers(seed: number): () => number {
     state = (state * 1664525 + 1013904223) % 4294967296
     return state / 4294967296
   }
+}
+
+/**
+ * How far an arch leans, in degrees: the angle between the plane through its first point, its last point and its
+ * middle one, and the upright plane through its first and its last. Its tangent is how far the middle stands
+ * beside the straight line between the two feet, seen from above, over how high it stands over that line.
+ */
+export function leanOf(arch: readonly Vec3[]): number {
+  const [from, to, middle] = [arch[0], arch[arch.length - 1], arch[Math.floor(arch.length / 2)]]
+  const [runX, runZ] = [to.x - from.x, to.z - from.z]
+  const apart = Math.hypot(runX, runZ)
+  const share = ((middle.x - from.x) * runX + (middle.z - from.z) * runZ) / (apart * apart)
+  const beside = Math.abs((middle.x - from.x) * runZ - (middle.z - from.z) * runX) / apart
+  const over = middle.y - (from.y + share * (to.y - from.y))
+  return (Math.atan2(beside, over) * 180) / Math.PI
 }

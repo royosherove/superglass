@@ -86,7 +86,7 @@ export const TRAVELLERS_ROOM = HOME_LOOP_TRAVEL.travellers
 export const TRAVELLER_NUMBERS = 16
 /** The numbers of a piece: where it begins and where it ends. Its two colours are as many. */
 export const PIECE_NUMBERS = 6
-/** The pieces of its shadow a loop has room for: a way back as the flat view draws it, and two upright pieces. */
+/** The pieces of its shadow a loop has room for: the line on the floor under its arch, which is never more than a way back as the flat view draws it, and two upright pieces. */
 export const SHADOW_ROOM = PIECES_ROOM / 2 + 2
 /** The numbers that say how far along its stretch a piece of a shadow begins and ends. */
 export const DISTANCE_NUMBERS = 2

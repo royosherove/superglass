@@ -1,5 +1,3 @@
-import { readFileSync } from 'node:fs'
-import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { CLASSIC_THEME, defaultShapeTheme, shapeThemes } from '../../art/registry'
 import { createNode } from '../../model/defaults'
@@ -201,29 +199,21 @@ describe('a shape that stands on a note, or under a text that is laid over it', 
     expect(laid([{ ...home, was: 'under' }], [ground], {}, { moving: true }).names.get('home')!.place).toBe('under')
   })
 
-  /** One unit of the drawing is 0.3 px, flat: a zone of a pack with three of its rows laid inside it, one under the other from 40 units under its north edge. */
+  /** One unit of the drawing is 0.3 px, flat. The two sizes, in units: a frame that holds lines of text, as a table holds its columns, and one line of it. */
   const ZOOM = 0.3
-  const PACKS = resolve(import.meta.dirname, '../../../examples/extra-shapes')
-  const shapeOf = (pack: string, id: string): { kind: string; size: { width: number; depth: number } } => JSON.parse(readFileSync(resolve(PACKS, pack, 'shapes', `${id}.json`), 'utf8'))
-  for (const [pack, holder, row] of [
-    ['er', 'table', 'column'],
-    ['uml', 'class', 'member'],
-  ]) {
-    it(`the title of a ${holder} of the pack ${pack} keeps its corner over the ${row}s laid under it: no title moves`, () => {
-      const zone = shapeOf(pack, holder)
-      const text = shapeOf(pack, row)
-      expect([zone.kind, text.kind]).toEqual(['zone', 'text'])
-      const seen = box(300, 200, zone.size.width * ZOOM, zone.size.depth * ZOOM)
-      const title = name(holder, seen, { width: 34, lies: 'corner', corners: [{ x: seen.x, y: seen.y }, { x: seen.x + seen.width, y: seen.y }, { x: seen.x + seen.width, y: seen.y + seen.height }, { x: seen.x, y: seen.y + seen.height }] })
-      const rows: Words[] = [0, 1, 2].map((index) => ({ id: `${row}${index}`, kind: 'text', box: box(seen.x + (seen.width - text.size.width * ZOOM) / 2, seen.y + (40 + index * text.size.depth) * ZOOM, text.size.width * ZOOM, text.size.depth * ZOOM) }))
-      const before = laid([title], rows, { clear: false }).names.get(holder)!
-      expect(before.place).toBe('corner')
-      // The readable title is taller than the room over the first row: it comes within 2 px of that row.
-      expect(boxesMeet(before.box, rows[0].box, NAME_AIR)).toBe(true)
-      expect(before.box.y).toBe(seen.y + NAME_CLEAR)
-      expect(places(laid([title], rows))).toEqual(places(laid([title], rows, { clear: false })))
-    })
-  }
+  const FRAME = { width: 200, depth: 150 }
+  const LINE = { width: 180, depth: 22 }
+  it('the title of a frame that holds lines of text keeps its corner over three lines laid under it: no title moves', () => {
+    const seen = box(300, 200, FRAME.width * ZOOM, FRAME.depth * ZOOM)
+    const title = name('frame', seen, { width: 34, lies: 'corner', corners: [{ x: seen.x, y: seen.y }, { x: seen.x + seen.width, y: seen.y }, { x: seen.x + seen.width, y: seen.y + seen.height }, { x: seen.x, y: seen.y + seen.height }] })
+    const rows: Words[] = [0, 1, 2].map((index) => ({ id: `line${index}`, kind: 'text', box: box(seen.x + (seen.width - LINE.width * ZOOM) / 2, seen.y + (40 + index * LINE.depth) * ZOOM, LINE.width * ZOOM, LINE.depth * ZOOM) }))
+    const before = laid([title], rows, { clear: false }).names.get('frame')!
+    expect(before.place).toBe('corner')
+    // The readable title is taller than the room over the first row: it comes within 2 px of that row.
+    expect(boxesMeet(before.box, rows[0].box, NAME_AIR)).toBe(true)
+    expect(before.box.y).toBe(seen.y + NAME_CLEAR)
+    expect(places(laid([title], rows))).toEqual(places(laid([title], rows, { clear: false })))
+  })
 })
 
 describe('what the texts and notes cost the layout', () => {

@@ -665,7 +665,7 @@ describe('the loops while it plays', () => {
     }
     expect(lying).toBeGreaterThan(LOOPS.length)
     expect(risen).toBeGreaterThan(LOOPS.length)
-    // A frame that takes no time, either side of a turn of the view: it plays on, and a traveller that stood on an arch is over the same place in the flat view.
+    // A frame that takes no time, either side of a turn of the view: it plays on, and a traveller that stood on an arch lies on the floor in the flat view, on the way back beside where the arch stands.
     watch(0.7)
     after(0)
     const arched = new Map(LOOPS.map((id) => [id, travelling(id)]))
@@ -679,8 +679,6 @@ describe('the loops while it plays', () => {
         expect(flat.y).toBe(floors.get(id))
         if (!stood || stood.y === floors.get(id)) continue
         both++
-        expect(flat.x).toBeCloseTo(stood.x, 3)
-        expect(flat.z).toBeCloseTo(stood.z, 3)
       }
     }
     expect(both).toBeGreaterThan(0)

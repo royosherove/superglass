@@ -1,6 +1,6 @@
-import { archAt, archMiddle, archPoints } from '../../geometry/homeLoopArch'
-import type { ArchHeights } from '../../geometry/homeLoopArch'
-import { ringPoint, shownSpans, wayBackOutside } from '../../geometry/homeLoopLayout'
+import { archAt, archMiddle, archPoints, archSpan, underArchAt, underArchSpans } from '../../geometry/homeLoopArch'
+import type { ArchHeights, ArchSpan } from '../../geometry/homeLoopArch'
+import { ringPoint, shownSpans } from '../../geometry/homeLoopLayout'
 import type { HomeLoopSpan, LaidHomeLoop } from '../../geometry/homeLoopLayout'
 import { mix } from '../../model/colors'
 import type { Color, NodeItem, Vec3 } from '../../model/types'
@@ -28,9 +28,9 @@ export const HOME_LOOP_LOOK = {
 } as const
 
 /**
- * Under its arch a loop has a shadow: one thin dashed line where the flat view draws the way back, and upright
- * from there to the middle of the arch; between two layers also upright from where the way out ends to the
- * height of the base of the end. In world units.
+ * Under its arch a loop has a shadow: one thin dashed line on the floor straight under the arch, from foot to
+ * foot, and upright from there to the middle of the arch; between two layers also upright from where the way out
+ * ends to the height of the base of the end. In world units.
  */
 export const HOME_LOOP_SHADOW = {
   /** The line's width. */
@@ -213,7 +213,7 @@ export interface DrawnHomeLoop {
  * and the stretches of the line that is drawn on the floor under it.
  */
 export interface ArchedWayBack {
-  outside: HomeLoopSpan
+  outside: ArchSpan
   heights: ArchHeights
   under: readonly HomeLoopSpan[]
 }
@@ -250,13 +250,20 @@ function landingHead(laid: LaidHomeLoop, arch: readonly Vec3[]): HeadPlacement[]
 }
 
 /**
- * What lies under an arch at height `y`: the way back as the flat view draws it (`wayBack`: its stretches, with
- * the gaps at the names), and one upright piece from the middle of the arch down to it. Nothing where no way back
- * is drawn.
+ * What lies under an arch at height `y`: the line on the floor straight under it (`under`: its stretches, with
+ * the gaps at the names), and one upright piece from the middle of the arch down to it. Nothing where no stretch
+ * of that line is drawn.
  */
-function underArch(laid: LaidHomeLoop, wayBack: readonly HomeLoopSpan[], middle: Vec3 | null, y: number): Vec3[] {
-  if (wayBack.length === 0 || !middle) return []
-  return [...spanSegments(laid, wayBack, y), middle, { x: middle.x, y, z: middle.z }]
+function underArch(laid: LaidHomeLoop, outside: ArchSpan | null, under: readonly HomeLoopSpan[], middle: Vec3 | null, y: number): Vec3[] {
+  if (!outside || under.length === 0 || !middle) return []
+  const onFloor = (angle: number): Vec3 => {
+    const at = { x: 0, y, z: 0 }
+    underArchAt(laid, outside, angle, at, { x: 0, y: 0, z: 0 })
+    return at
+  }
+  // A straight line is one piece for each stretch. Under an arch that winds round its pair the line is cut as the ring is.
+  const line = outside.winds ? spanSegments(laid, under, y) : under.flatMap(({ from, to }) => [onFloor(from), onFloor(to)])
+  return [...line, middle, { x: middle.x, y, z: middle.z }]
 }
 
 /**
@@ -271,9 +278,9 @@ function uprightToEnd(home: NodeItem, end: NodeItem, wayOut: readonly Vec3[], en
 
 /**
  * What the 3D view draws of a laid loop between its two shapes. Its way out lies where the flat view draws it,
- * with its arrowhead. Its way back stands up as an arch from the top of its end to the top of its home
- * (geometry/homeLoopArch.ts), cut where the flat way back is cut, with its arrowhead where it lands. Under the
- * arch lies its shadow, in the colour of the loop mixed toward the background.
+ * with its arrowhead. Its way back stands up as an arch from the top of its end to the top of its home, in an
+ * upright plane through its two feet (geometry/homeLoopArch.ts), with its arrowhead where it lands. Straight
+ * under the arch lies its shadow, in the colour of the loop mixed toward the background.
  */
 export function archedHomeLoop(laid: LaidHomeLoop, home: NodeItem, end: NodeItem, color: Color, background: Color, level: number, heights: ArchHeights): DrawnHomeLoop {
   const y = level + HOME_LOOP_LOOK.lift
@@ -281,7 +288,8 @@ export function archedHomeLoop(laid: LaidHomeLoop, home: NodeItem, end: NodeItem
   const arch = archPoints(laid, home, end, heights, Math.PI / piecesOfHalf(laid))
   const wayOut = spanSegments(laid, spans.wayOut, y)
   const tint = tintOn(color, background)
-  const outside = wayBackOutside(laid, home, end)
+  const outside = archSpan(laid, home, end)
+  const under = outside ? underArchSpans(laid, home, end, outside) : []
   return {
     segments: [...wayOut, ...arch.slice(1).flatMap((point, at) => [arch[at], point])],
     heads: [...ringHeads(laid, { wayOut: spans.wayOut, wayBack: [] }, y), ...landingHead(laid, arch)],
@@ -289,9 +297,9 @@ export function archedHomeLoop(laid: LaidHomeLoop, home: NodeItem, end: NodeItem
     shown: [...spans.wayOut, ...spans.wayBack],
     height: y,
     shadow: {
-      pieces: [...underArch(laid, spans.wayBack, archMiddle(laid, home, end, heights), y), ...uprightToEnd(home, end, wayOut, heights.endBase)],
+      pieces: [...underArch(laid, outside, under, archMiddle(laid, home, end, heights), y), ...uprightToEnd(home, end, wayOut, heights.endBase)],
       color: mix(tint, background, HOME_LOOP_SHADOW.toBackground),
     },
-    ...(outside && { arch: { outside, heights, under: spans.wayBack } }),
+    ...(outside && { arch: { outside, heights, under } }),
   }
 }

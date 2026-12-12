@@ -2,12 +2,13 @@ import { nodeBaseY, nodeTopY } from '../model/geometry'
 import { gapAbove, ROOM_AIR } from '../model/layerRoom'
 import { isLayerVisible, layerElevation } from '../model/layers'
 import type { ArchDocument, ID, NodeItem, Vec3 } from '../model/types'
-import { ringPoint, wayBackOutside } from './homeLoopLayout'
+import { goesRoundItsPair, ringPoint, shownSpans, wayBackOutside, withoutName } from './homeLoopLayout'
 import type { HomeLoopSpan, LaidHomeLoop } from './homeLoopLayout'
 
 /**
  * How high a loop stands in the 3D view. Its way out lies on the floor of its home's layer, as in the flat view.
- * Its way back is an arch over the way back of the flat view, from the top of its end to the top of its home.
+ * Its way back is an arch from the top of its end to the top of its home, in an upright plane through its two feet:
+ * where the way back of the flat view leaves its end and where it lands on its home.
  * The one place for it: whoever needs the height of a loop reads it here.
  */
 export const HOME_LOOP_ARCH = {
@@ -57,31 +58,73 @@ export function archHeights(doc: ArchDocument, laid: Pick<LaidHomeLoop, 'home' |
 }
 
 /**
- * The arch of a laid loop over the angle `angle` of its way back, which comes out from under the two shapes
- * between `from` and `to`. At each share of that way the arch stands on the straight line between the two tops,
- * higher by the rise times the sine of that share of a half turn. The point is written into `at`, and the way
- * the arch runs there into `runs`, one unit long: up on the rise, down on the fall. Returns how far the arch
- * runs there for each unit of the angle. Only numbers are written, so a frame may ask it.
+ * The stretch of the way back that an arch stands over, between the angles at which the way back leaves the end
+ * and lands on the home: its two feet. `winds` where the loop goes round its pair: such an arch has no plane.
  */
-export function archAt(laid: LaidHomeLoop, { from, to }: HomeLoopSpan, { endTop, homeTop, rise }: ArchHeights, angle: number, at: Vec3, runs: Vec3): number {
+export interface ArchSpan extends HomeLoopSpan {
+  winds?: true
+}
+
+/** The stretch that the arch of a laid loop stands over. Null where the way back never comes out from under the two shapes. */
+export function archSpan(laid: LaidHomeLoop, home: NodeItem, end: NodeItem): ArchSpan | null {
+  const outside = wayBackOutside(laid, home, end)
+  return outside && goesRoundItsPair(home, end) ? { ...outside, winds: true } : outside
+}
+
+/** How far along the line between its feet an arch is, from 0 to 1, at this much of the half turn that its way back is: as a ring of no width is along its line. */
+const alongArch = (turn: number): number => (1 - Math.cos(turn)) / 2
+
+/**
+ * Where an arch stands seen from above, over the angle `angle` of its way back: on the straight line between its
+ * two feet. So every arch stands in one upright plane, however long it is. It goes along that line as a half
+ * turn goes, slowly at the feet and fastest half-way (`alongArch`): seen from the side the arch is then half an
+ * ellipse on its two feet, and of two arches from one shape the longer and higher one stays outside the other.
+ * An arch that winds round its pair stands over its ring instead. The place is written into `at`, and what it
+ * gains for a unit of the angle into `gains`: x and z alone. The one place for it: the arch, the line on the
+ * floor under it and whoever looks for either read it here.
+ */
+export function underArchAt(laid: LaidHomeLoop, { from, to, winds }: ArchSpan, angle: number, at: Vec3, gains: Vec3): void {
+  if (winds) {
+    const onRing = ringPoint(laid, angle)
+    at.x = onRing.x
+    at.z = onRing.z
+    gains.x = -laid.along.x * laid.rx * Math.sin(angle) + laid.across.x * laid.ry * Math.cos(angle)
+    gains.z = -laid.along.z * laid.rx * Math.sin(angle) + laid.across.z * laid.ry * Math.cos(angle)
+    return
+  }
+  const [leaves, lands] = [ringPoint(laid, from), ringPoint(laid, to)]
+  const turn = (Math.PI * (angle - from)) / (to - from)
+  const share = alongArch(turn)
+  at.x = (1 - share) * leaves.x + share * lands.x
+  at.z = (1 - share) * leaves.z + share * lands.z
+  const gain = (Math.PI * Math.sin(turn)) / (2 * (to - from))
+  gains.x = (lands.x - leaves.x) * gain
+  gains.z = (lands.z - leaves.z) * gain
+}
+
+/**
+ * The arch of a laid loop over the angle `angle` of its way back, which comes out from under the two shapes
+ * between `from` and `to`. Seen from above it stands where `underArchAt` says. At each share of that way it
+ * stands on the straight line between the two tops, higher by the rise times the sine of that share of a half
+ * turn. The point is written into `at`, and the way the arch runs there into `runs`, one unit long: up on the
+ * rise, down on the fall. Returns how far the arch runs there for each unit of the angle.
+ */
+export function archAt(laid: LaidHomeLoop, outside: ArchSpan, { endTop, homeTop, rise }: ArchHeights, angle: number, at: Vec3, runs: Vec3): number {
+  const { from, to } = outside
   const share = (angle - from) / (to - from)
-  const { x, z } = ringPoint(laid, angle)
-  at.x = x
+  underArchAt(laid, outside, angle, at, runs)
   at.y = (1 - share) * endTop + share * homeTop + rise * Math.sin(Math.PI * share)
-  at.z = z
-  // What each gains for a unit of the angle: the ring on its plane, and the height over it.
-  const dx = -laid.along.x * laid.rx * Math.sin(angle) + laid.across.x * laid.ry * Math.cos(angle)
-  const dy = (homeTop - endTop + rise * Math.PI * Math.cos(Math.PI * share)) / (to - from)
-  const dz = -laid.along.z * laid.rx * Math.sin(angle) + laid.across.z * laid.ry * Math.cos(angle)
-  const run = Math.hypot(dx, dy, dz)
-  runs.x = dx / run
-  runs.y = dy / run
-  runs.z = dz / run
+  // What the height gains for a unit of the angle, beside what the place under it gains.
+  runs.y = (homeTop - endTop + rise * Math.PI * Math.cos(Math.PI * share)) / (to - from)
+  const run = Math.hypot(runs.x, runs.y, runs.z)
+  runs.x /= run
+  runs.y /= run
+  runs.z /= run
   return run
 }
 
 /** The point of an arch over an angle of its way back, for whoever asks no direction. */
-function onArch(laid: LaidHomeLoop, outside: HomeLoopSpan, heights: ArchHeights, angle: number): Vec3 {
+function onArch(laid: LaidHomeLoop, outside: ArchSpan, heights: ArchHeights, angle: number): Vec3 {
   const point = { x: 0, y: 0, z: 0 }
   archAt(laid, outside, heights, angle, point, { x: 0, y: 0, z: 0 })
   return point
@@ -89,11 +132,11 @@ function onArch(laid: LaidHomeLoop, outside: HomeLoopSpan, heights: ArchHeights,
 
 /**
  * The points of the arch of a laid loop, from the outline of its end to the outline of its home: one stretch,
- * over the names too. Seen from above it is the way back of the flat view, cut at even steps of the angle from
- * the loop's tip (`step`). Empty where the way back never comes out from under the two shapes.
+ * over the names too. It is cut where the way back of the flat view is cut: at even steps of the angle from the
+ * loop's tip (`step`). Empty where the way back never comes out from under the two shapes.
  */
 export function archPoints(laid: LaidHomeLoop, home: NodeItem, end: NodeItem, heights: ArchHeights, step: number): Vec3[] {
-  const outside = wayBackOutside(laid, home, end)
+  const outside = archSpan(laid, home, end)
   if (!outside) return []
   const angles = [outside.from]
   for (let cut = Math.floor(outside.from / step) + 1; cut * step < outside.to; cut++) angles.push(cut * step)
@@ -102,10 +145,33 @@ export function archPoints(laid: LaidHomeLoop, home: NodeItem, end: NodeItem, he
 }
 
 /**
- * The middle of the arch of a laid loop: over the middle of its way back, at the middle between its two tops and
- * higher by the rise. Null where the way back never comes out from under the two shapes.
+ * The middle of the arch of a laid loop: over the middle of the line between its feet, at the middle between its
+ * two tops and higher by the rise. Null where the way back never comes out from under the two shapes.
  */
 export function archMiddle(laid: LaidHomeLoop, home: NodeItem, end: NodeItem, heights: ArchHeights): Vec3 | null {
-  const outside = wayBackOutside(laid, home, end)
+  const outside = archSpan(laid, home, end)
   return outside && onArch(laid, outside, heights, (outside.from + outside.to) / 2)
+}
+
+/** The two tips of a loop, as the angles of a ring: a straight line from its end to its home is a ring of no width between them. */
+const FROM_END_TO_HOME: HomeLoopSpan = { from: 2 * Math.PI, to: 3 * Math.PI }
+
+/**
+ * The stretches of the line on the floor under an arch that are drawn, as angles of its way back: the straight
+ * line from foot to foot, less where it would cross the name under either shape. Under an arch that winds round
+ * its pair: the way back as the flat view draws it.
+ */
+export function underArchSpans(laid: LaidHomeLoop, home: NodeItem, end: NodeItem, outside: ArchSpan): HomeLoopSpan[] {
+  if (outside.winds) return shownSpans(laid, home, end).wayBack
+  const [leaves, lands] = [ringPoint(laid, outside.from), ringPoint(laid, outside.to)]
+  const rx = Math.hypot(leaves.x - lands.x, leaves.z - lands.z) / 2
+  if (!(rx > 0)) return []
+  const along = { x: (leaves.x - lands.x) / (2 * rx), z: (leaves.z - lands.z) / (2 * rx) }
+  const line = { centre: { x: (leaves.x + lands.x) / 2, z: (leaves.z + lands.z) / 2 }, along, across: { x: -along.z, z: along.x }, rx, ry: 0 }
+  // A ring of no width is as far along its line at an angle as the arch is at the same part of its half turn.
+  const angleOver = (turn: number): number => {
+    const share = Math.acos(Math.cos(turn)) / Math.PI
+    return (1 - share) * outside.from + share * outside.to
+  }
+  return withoutName(withoutName([FROM_END_TO_HOME], line, home), line, end).map(({ from, to }) => ({ from: angleOver(from), to: angleOver(to) }))
 }

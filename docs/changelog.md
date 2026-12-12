@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- In the 3D view, the arch of a loop stands straight up from its layer, however far apart its two shapes are,
+  with its dashed line on the floor right under it.
 - File, Browse examples has a new tab, "Factory specs", right after "AI factories". The two examples of the
   Abstract bindings pack, "One station, filled two ways" and "Abstract factories with phases", moved there
   from "AI factories".

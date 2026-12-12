@@ -5,9 +5,9 @@ import { ROOM_AIR } from '../model/layerRoom'
 import type { ArchDocument, Vec3 } from '../model/types'
 import { EXTENT } from '../model/validate'
 import { archAt, archHeights, archMiddle, archPoints, archRise, HOME_LOOP_ARCH } from './homeLoopArch'
-import { layoutHomeLoops, ringPoint, shownSpans, wayBackOutside } from './homeLoopLayout'
-import type { LaidHomeLoop } from './homeLoopLayout'
-import { drawingOf } from './testing/homeLoops'
+import { goesRoundItsPair, layoutHomeLoops, ringPoint, shownSpans, wayBackOutside } from './homeLoopLayout'
+import type { HomeLoopSpan, LaidHomeLoop } from './homeLoopLayout'
+import { drawingOf, leanOf } from './testing/homeLoops'
 import type { Placed } from './testing/homeLoops'
 
 /** How high the way back of a loop stands in the 3D view: figures from drawings made of numbers. */
@@ -27,23 +27,111 @@ const archTo = (doc: ArchDocument, end = 'e0'): Vec3[] => archPoints(laidTo(doc,
 
 const highest = (points: Vec3[]): number => Math.max(...points.map((point) => point.y))
 
+/** The angles at which an arch over this stretch is cut: its two ends, and the cuts of the angle that lie between. */
+function cutsOf(outside: HomeLoopSpan): number[] {
+  const angles = [outside.from]
+  for (let cut = Math.floor(outside.from / STEP) + 1; cut * STEP < outside.to; cut++) angles.push(cut * STEP)
+  return [...angles, outside.to]
+}
+
 const risesFor = (room: number, higher: number): number[] => [160, 320, 640, 1600].map((length) => Math.round(archRise(length, room, higher)))
 
 describe('the arch of a loop', () => {
-  it('the arch seen from above is the way back', () => {
-    const doc = eastOf({}, { x: 400 })
+  it('seen from above the arch is the straight line between its two feet, where the way back leaves its end and where it lands on its home', () => {
+    // Two shapes of one size in a row, and a small end to the south-east of a large home.
+    for (const doc of [eastOf({}, { x: 400 }), eastOf({ width: 200, depth: 160 }, { x: 500, z: 300, width: 60, depth: 60 })]) {
+      const laid = laidTo(doc)
+      const outside = wayBackOutside(laid, doc.nodes.h, doc.nodes.e0)!
+      const arch = archTo(doc)
+      const [leaves, lands] = [ringPoint(laid, outside.from), ringPoint(laid, outside.to)]
+      expect({ x: arch[0].x, z: arch[0].z }).toEqual(leaves)
+      expect({ x: arch.at(-1)!.x, z: arch.at(-1)!.z }).toEqual(lands)
+      // Over each cut of the angle the arch is on that line, as far along it as a half turn has gone by then: slowly at the feet, fastest half-way.
+      const angles = cutsOf(outside)
+      expect(arch).toHaveLength(angles.length)
+      arch.forEach((point, at) => {
+        const share = (1 - Math.cos((Math.PI * (angles[at] - outside.from)) / (outside.to - outside.from))) / 2
+        expect(point.x).toBeCloseTo(leaves.x + share * (lands.x - leaves.x), 9)
+        expect(point.z).toBeCloseTo(leaves.z + share * (lands.z - leaves.z), 9)
+      })
+      // What the flat view draws of the way back lies between the same two angles: the arch flies over the gaps that a name cuts.
+      const flat = shownSpans(laid, doc.nodes.h, doc.nodes.e0).wayBack
+      expect(flat.length).toBeGreaterThan(0)
+      expect(flat.every((span) => outside.from <= span.from && span.to <= outside.to)).toBe(true)
+    }
+  })
+
+  it('the arch stands upright at every length, under a layer and on the top layer: its lean is under a hundredth of a degree', () => {
+    for (const x of [240, 500, 960, 2000]) {
+      const open = eastOf({}, { x, z: x / 4 })
+      const roofed = eastOf({}, { x, z: x / 4 }, { id: 'above', x: 0, z: 400, layer: 'upper' })
+      for (const doc of [open, roofed]) {
+        expect(archTo(doc).length).toBeGreaterThan(8)
+        expect(leanOf(archTo(doc))).toBeLessThan(0.01)
+      }
+      // The arch under a layer is the lower of the two, in the same upright plane.
+      expect(highest(archTo(roofed))).toBeLessThan(highest(archTo(open)))
+    }
+  })
+
+  it('between two layers and between a low shape and a tall one the feet stand at different heights and the arch still stands upright', () => {
+    for (const doc of [eastOf({}, { x: 400, z: 300, layer: 'upper' }), eastOf({ layer: 'upper' }, { x: 400, z: 300 }), eastOf({ height: 200 }, { x: 600, height: 10 })]) {
+      const arch = archTo(doc)
+      expect(Math.abs(arch[0].y - arch.at(-1)!.y)).toBeGreaterThan(100)
+      expect(leanOf(arch)).toBeLessThan(0.01)
+    }
+  })
+
+  it('seen from the side the arch rises as it rose: the same two tops and the same rise', () => {
+    const doc = eastOf({ height: 40 }, { x: 400, height: 12, lift: 6 })
     const laid = laidTo(doc)
+    const heights = archHeights(doc, laid)
+    expect(heights).toEqual({ endTop: 18, homeTop: 40, rise: archRise(2 * laid.rx, HOME_LOOP_ARCH.openRoom, 40), endBase: 6 })
+    const outside = wayBackOutside(laid, doc.nodes.h, doc.nodes.e0)!
+    // At each share of its way the arch stands on the straight line between the two tops, higher by the rise times the sine of that share of a half turn.
+    const angles = cutsOf(outside)
+    archTo(doc).forEach((point, at) => {
+      const share = (angles[at] - outside.from) / (outside.to - outside.from)
+      expect(point.y).toBeCloseTo((1 - share) * 18 + share * 40 + heights.rise * Math.sin(Math.PI * share), 9)
+    })
+  })
+
+  it('seen from the side an arch is half an ellipse on its two feet, and of two arches from one shape the longer one stays outside the shorter', () => {
+    // Between two tops of one height: how far a point is along the line between the feet, and how high over them.
+    const profile = (doc: ArchDocument, end: string): { along: number; over: number }[] => {
+      const arch = archTo(doc, end)
+      return arch.map((point) => ({ along: Math.hypot(point.x - arch[0].x, point.z - arch[0].z), over: point.y - 28 }))
+    }
+    const doc = eastOf({}, { x: 300 }, { x: 700 })
+    const [inner, outer] = [profile(doc, 'e0'), profile(doc, 'e1')]
+    for (const [points, rise] of [[inner, archHeights(doc, laidTo(doc, 'e0')).rise], [outer, archHeights(doc, laidTo(doc, 'e1')).rise]] as const) {
+      const half = points.at(-1)!.along / 2
+      for (const { along, over } of points) expect(((along - half) / half) ** 2 + (over / rise) ** 2).toBeCloseTo(1, 9)
+    }
+    // Both land on the home, the last point of each: measured back from there, the outer arch is the higher over every point of the inner one.
+    const outerOver = (back: number): number => {
+      const [length, rise] = [outer.at(-1)!.along, archHeights(doc, laidTo(doc, 'e1')).rise]
+      return rise * Math.sqrt(1 - ((back - length / 2) / (length / 2)) ** 2)
+    }
+    for (const { along, over } of inner.slice(1, -1)) expect(outerOver(inner.at(-1)!.along - along)).toBeGreaterThan(over)
+  })
+
+  it('a loop round its pair keeps its way round the two shapes', () => {
+    // Two shapes of two layers that lie over each other: their loop is a ring round both.
+    const doc = eastOf({}, { x: 30, z: 20, layer: 'upper' })
+    const laid = laidTo(doc)
+    expect(goesRoundItsPair(doc.nodes.h, doc.nodes.e0)).toBe(true)
     const outside = wayBackOutside(laid, doc.nodes.h, doc.nodes.e0)!
     const arch = archTo(doc)
-    // From the end's outline to the home's, over the cuts of the angle that lie between: each point is the ring's own.
-    const angles = [outside.from]
-    for (let cut = Math.floor(outside.from / STEP) + 1; cut * STEP < outside.to; cut++) angles.push(cut * STEP)
-    angles.push(outside.to)
-    expect(arch.map(({ x, z }) => ({ x, z }))).toEqual(angles.map((angle) => ringPoint(laid, angle)))
-    // What the flat view draws of the way back lies within it: the arch flies over the gaps that a name cuts.
-    const flat = shownSpans(laid, doc.nodes.h, doc.nodes.e0).wayBack
-    expect(flat.length).toBeGreaterThan(0)
-    expect(flat.every((span) => outside.from <= span.from && span.to <= outside.to)).toBe(true)
+    // Each point of its arch stands over the ring's own, and its middle beside the line between its two ends.
+    expect(arch.map(({ x, z }) => ({ x, z }))).toEqual(cutsOf(outside).map((angle) => ringPoint(laid, angle)))
+    expect(leanOf(arch)).toBeGreaterThan(5)
+    expect(arch[0].y).toBe(268)
+    expect(arch.at(-1)!.y).toBeCloseTo(28, 9)
+    // Once the two have parted their loop runs between them, and its arch stands upright.
+    const parted = eastOf({}, { x: 400, z: 20, layer: 'upper' })
+    expect(goesRoundItsPair(parted.nodes.h, parted.nodes.e0)).toBe(false)
+    expect(leanOf(archTo(parted))).toBeLessThan(0.01)
   })
 
   it('it starts on the end\'s top and lands on the home\'s top', () => {
@@ -115,13 +203,15 @@ describe('the arch of a loop', () => {
     expect(archHeights(under, laidTo(under)).rise).toBe(archRise(2 * laidTo(under).rx, 240, 28))
   })
 
-  it('the middle of an arch stands over the middle of its way back, at the middle between its two tops and higher by the rise', () => {
+  it('the middle of an arch stands over the middle of the line between its feet, at the middle between its two tops and higher by the rise', () => {
     const doc = eastOf({ height: 40 }, { x: 400, height: 12, lift: 6 })
     const laid = laidTo(doc)
     const heights = archHeights(doc, laid)
     const outside = wayBackOutside(laid, doc.nodes.h, doc.nodes.e0)!
     const middle = archMiddle(laid, doc.nodes.h, doc.nodes.e0, heights)!
-    expect({ x: middle.x, z: middle.z }).toEqual(ringPoint(laid, (outside.from + outside.to) / 2))
+    const [leaves, lands] = [ringPoint(laid, outside.from), ringPoint(laid, outside.to)]
+    expect(middle.x).toBeCloseTo((leaves.x + lands.x) / 2, 9)
+    expect(middle.z).toBeCloseTo((leaves.z + lands.z) / 2, 9)
     expect(middle.y).toBeCloseTo((18 + 40) / 2 + heights.rise, 9)
     // No arch stands higher than at its middle between two tops of one height.
     const level = eastOf({}, { x: 400 })
@@ -143,10 +233,7 @@ describe('the arch of a loop', () => {
       return { ...at }
     }
     // Over each cut of the angle it is the drawn point itself.
-    const angles = [outside.from]
-    for (let cut = Math.floor(outside.from / STEP) + 1; cut * STEP < outside.to; cut++) angles.push(cut * STEP)
-    angles.push(outside.to)
-    expect(angles.map(pointAt)).toEqual(archTo(doc))
+    expect(cutsOf(outside).map(pointAt)).toEqual(archTo(doc))
     // Between two cuts it runs along the arch, one unit long: toward where the arch stands a little further on.
     const little = 1e-5
     for (const share of [0.02, 0.2, 0.5, 0.8, 0.98]) {

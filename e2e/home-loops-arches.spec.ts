@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
-import { homeLoopCount, homeLoopHeights, openApp, viewAtRest } from './helpers.ts'
+import { homeLoopCount, homeLoopHeights, openApp, ui, viewAtRest } from './helpers.ts'
+import { pressChord } from './keys.ts'
 
 /**
  * Loops in the 3D view: the way out of each lies on the floor of its home's layer and its way back stands up as
@@ -187,7 +188,7 @@ test('in the 3D view each arch stands over its dashed shadow, a loop between two
     const shadow = await shadowOf(page, id)
     // The shadow lies at the height of the way out, but for one piece: it stands upright from the arch down to the shadow.
     const risen = shadow.pieces.filter(({ from, to }) => from[1] !== heights!.lowest || to[1] !== heights!.lowest)
-    expect(shadow.pieces.length, `the shadow of ${id}`).toBeGreaterThan(2)
+    expect(shadow.pieces.length, `the shadow of ${id}`).toBeGreaterThanOrEqual(2)
     expect(risen, `the upright piece of ${id}`).toHaveLength(1)
     const [{ from: top, to: foot }] = risen
     expect([foot[0], foot[1], foot[2]]).toEqual([top[0], heights!.lowest, top[2]])
@@ -215,6 +216,150 @@ test('in the 3D view each arch stands over its dashed shadow, a loop between two
   await viewAtRest(page)
   await expect.poll(() => homeLoopCount(page)).toBe(1)
   expect(await shadowLines(page)).toEqual([])
+  expect(errors).toEqual([])
+})
+
+type Point = [x: number, y: number, z: number]
+
+/**
+ * The arch of a drawn loop, point after point: the pieces of its line after the last one that lies at the height
+ * of its way out. With them where its middle point and a place over that point are on the page.
+ */
+const archOf = (page: Page, id: string) =>
+  page.evaluate((loopId) => {
+    const { bridge } = window.__app
+    const loops = (bridge.root!.scene as unknown as { getObjectByName(name: string): LoopsWithShadows }).getObjectByName('home-loops')
+    const stands = loops.userData.homeLoopsDrawn.get(loopId)!
+    const first = stands.firstPiece * 6
+    const all = Array.from(loops.getObjectByName(`home-loop-lines:${stands.sheaf}`)!.geometry.attributes.instanceStart.data.array.slice(first, first + stands.pieces * 6))
+    const floor = Math.min(...all.filter((_, at) => at % 3 === 1))
+    let begins = all.length / 6
+    while (begins > 0 && !(all[(begins - 1) * 6 + 1] === floor && all[(begins - 1) * 6 + 4] === floor)) begins--
+    const points = [all.slice(begins * 6, begins * 6 + 3)]
+    for (let piece = begins; piece < all.length / 6; piece++) points.push(all.slice(piece * 6 + 3, piece * 6 + 6))
+    const camera = bridge.root!.camera
+    camera.updateMatrixWorld()
+    const rect = bridge.root!.gl.domElement.getBoundingClientRect()
+    const onPage = (x: number, y: number, z: number) => {
+      const v = camera.position.clone().set(x, y, z).project(camera)
+      return { x: rect.left + ((v.x + 1) / 2) * rect.width, y: rect.top + ((1 - v.y) / 2) * rect.height }
+    }
+    const [x, y, z] = points[Math.floor(points.length / 2)]
+    return { points: points as Point[], floor, middle: [x, y, z] as Point, middleOnPage: onPage(x, y, z) }
+  }, id)
+
+/** How far a place is beside the straight line between two others, seen from above. */
+function beside([x, , z]: Point, [fromX, , fromZ]: Point, [toX, , toZ]: Point): number {
+  return Math.abs((x - fromX) * (toZ - fromZ) - (z - fromZ) * (toX - fromX)) / Math.hypot(toX - fromX, toZ - fromZ)
+}
+
+/** How far a place is from the nearest straight piece of a line of points. */
+function offLine(place: Point, line: Point[]): number {
+  return Math.min(
+    ...line.slice(1).map((to, at) => {
+      const from = line[at]
+      const run = [to[0] - from[0], to[1] - from[1], to[2] - from[2]]
+      const off = [place[0] - from[0], place[1] - from[1], place[2] - from[2]]
+      const share = Math.max(0, Math.min(1, (off[0] * run[0] + off[1] * run[1] + off[2] * run[2]) / (run[0] ** 2 + run[1] ** 2 + run[2] ** 2)))
+      return Math.hypot(off[0] - share * run[0], off[1] - share * run[1], off[2] - share * run[2])
+    }),
+  )
+}
+
+/**
+ * How far an arch leans, in degrees: how far its middle point stands beside the straight line between its two
+ * feet, seen from above, over how high it stands over that line.
+ */
+function leanOf(arch: Point[]): number {
+  const [from, to, middle] = [arch[0], arch[arch.length - 1], arch[Math.floor(arch.length / 2)]]
+  const apart = Math.hypot(to[0] - from[0], to[2] - from[2])
+  const share = ((middle[0] - from[0]) * (to[0] - from[0]) + (middle[2] - from[2]) * (to[2] - from[2])) / (apart * apart)
+  return (Math.atan2(beside(middle, from, to), middle[1] - (from[1] + share * (to[1] - from[1]))) * 180) / Math.PI
+}
+
+test('in the 3D view the arch of a loop stands upright on its layer, in the example Every email, filtered, answered, and between two layers', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  const errors = await openApp(page, 'sample=emails-filtered&mode=3d')
+  await viewAtRest(page)
+  await expect.poll(() => homeLoopCount(page)).toBe(0)
+
+  const shapeOnPage = (id: string) =>
+    page.evaluate((nodeId) => {
+      const { bridge } = window.__app
+      const camera = bridge.root!.camera
+      camera.updateMatrixWorld()
+      const shape = (bridge.root!.scene as unknown as { getObjectByName(name: string): { getWorldPosition(into: unknown): { y: number; project(camera: unknown): { x: number; y: number } } } }).getObjectByName(`node:${nodeId}`)
+      const at = shape.getWorldPosition(camera.position.clone())
+      at.y += 10
+      const v = at.project(camera)
+      const rect = bridge.root!.gl.domElement.getBoundingClientRect()
+      return { x: rect.left + ((v.x + 1) / 2) * rect.width, y: rect.top + ((1 - v.y) / 2) * rect.height }
+    }, id)
+  const loopIds = () =>
+    page.evaluate(() => [...(window.__app.bridge.root!.scene as unknown as { getObjectByName(name: string): LoopsWithShadows }).getObjectByName('home-loops').userData.homeLoopsDrawn.keys()])
+  const picked = () => ui<string | null>(page, 'pickedHomeLoopId')
+  const chord = await page.evaluate(() => (window.__app.allCommands() as Array<{ id: string; keys?: string[] }>).find((one) => one.id === 'insert.homeLoop')!.keys![0])
+
+  /** Lays a loop by hand, as a person does: a click on its home, Shift and a click on its end, the key of "Add a loop". Returns its id. */
+  const layByHand = async (home: string, end: string, loops: number): Promise<string> => {
+    const before = await loopIds()
+    const [one, other] = [await shapeOnPage(home), await shapeOnPage(end)]
+    await page.mouse.click(one.x, one.y)
+    await page.keyboard.down('Shift')
+    await page.mouse.click(other.x, other.y)
+    await page.keyboard.up('Shift')
+    await expect.poll(() => page.evaluate(() => window.__app.useUI.getState().selection.nodeIds)).toEqual([home, end])
+    await pressChord(page, chord, 'windows')
+    await expect.poll(() => homeLoopCount(page)).toBe(loops)
+    await viewAtRest(page)
+    const [id] = (await loopIds()).filter((one) => !before.includes(one))
+    await expect.poll(picked).toBe(id)
+    await page.keyboard.press('Escape')
+    await expect.poll(picked).toBeNull()
+    return id
+  }
+
+  /** The arch of the loop stands upright, its shadow lies straight under it, and a click finds it where it stands. */
+  const standsUpright = async (id: string, tops: 'level' | 'unlike') => {
+    const { points, floor, middle, middleOnPage } = await archOf(page, id)
+    const [leaves, lands] = [points[0], points[points.length - 1]]
+    expect(points.length).toBeGreaterThan(8)
+    expect(leanOf(points)).toBeLessThan(0.01)
+    for (const point of points) expect(beside(point, leaves, lands)).toBeLessThan(0.01)
+    // It still rises over the tops of its two shapes, which stand on the floor or on two layers.
+    expect(middle[1]).toBeGreaterThan(Math.max(leaves[1], lands[1]) + (tops === 'level' ? 20 : 0))
+    expect(Math.abs(leaves[1] - lands[1]) > 100).toBe(tops === 'unlike')
+    expect(Math.min(leaves[1], lands[1])).toBeGreaterThan(floor)
+
+    // Seen from above the shadow lies on the line between the two feet. One upright piece stands half-way between them and ends on the arch, which is drawn in straight pieces that pass within a unit of it.
+    const shadow = await shadowOf(page, id)
+    const halfWay = [(leaves[0] + lands[0]) / 2, (leaves[2] + lands[2]) / 2]
+    const upright = shadow.pieces.filter(({ from, to }) => from[0] === to[0] && from[2] === to[2] && Math.hypot(from[0] - halfWay[0], from[2] - halfWay[1]) < 0.01)
+    expect(upright).toHaveLength(1)
+    expect(upright[0].to[1]).toBe(floor)
+    expect(offLine(upright[0].from as Point, points)).toBeLessThan(1)
+    const lying = shadow.pieces.filter(({ from, to }) => from[1] === to[1])
+    expect(lying.length).toBeGreaterThan(0)
+    for (const { from, to } of lying) {
+      expect(beside(from as Point, leaves, lands)).toBeLessThan(0.01)
+      expect(beside(to as Point, leaves, lands)).toBeLessThan(0.01)
+    }
+
+    // A click on the middle of the arch picks the loop; a click over it, further off than the reach of a click, picks none.
+    await page.mouse.click(middleOnPage.x, middleOnPage.y)
+    await expect.poll(picked).toBe(id)
+    await page.keyboard.press('Escape')
+    await expect.poll(picked).toBeNull()
+    await page.mouse.click(middleOnPage.x, middleOnPage.y - 18)
+    await viewAtRest(page)
+    expect(await picked()).toBeNull()
+    await page.keyboard.press('Escape')
+  }
+
+  // On the layer "The intake": from "Mailbox" to "Email agent", 960 apart.
+  await standsUpright(await layByHand('n_mailbox', 'n_agent', 1), 'level')
+  // From "Mailbox" on "The intake" to "Conversation" on "People", the layer above.
+  await standsUpright(await layByHand('n_mailbox', 'n_conversation', 2), 'unlike')
   expect(errors).toEqual([])
 })
 

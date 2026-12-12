@@ -1,5 +1,8 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it } from 'vitest'
+import { runScenario } from '../../api/factory'
+import { applyOps } from '../../api/ops'
+import type { Op } from '../../api/ops'
 import { shapeAsPicked } from '../../commands/connectedShape'
 import { toasts } from '../../commands/defs/testkit'
 import { getCommand } from '../../commands/registry'
@@ -18,6 +21,9 @@ import type { ShapeRoads } from './copiedShapes'
 const ROUTER = { name: 'Router', hint: 'Sends each request to the agent that can answer it', group: 'Agents', kind: 'hexagon', style: { fill: '#2f7de1' }, size: { width: 120, depth: 90, height: 24 }, words: 'dispatcher switchboard' }
 const SLOW = { name: 'Slow step', hint: 'A step that takes its time', group: 'Tools', kind: 'box', run: { takes: 0.25 } }
 const HELPER = { name: 'Helper', hint: 'Helps an agent', like: 'agent' }
+const INBOX = { name: 'Inbox', hint: 'Where work comes in', group: 'Tools', kind: 'ellipse', run: { role: 'source', every: 600 } }
+const SORTER = { name: 'Sorter', hint: 'Sends small work one way and large work the other', group: 'Tools', kind: 'diamond', run: { outcomes: { small: 0.5, large: 0.5 } } }
+const TRAY = { name: 'Tray', hint: 'Where finished work is left', group: 'Tools', kind: 'box', run: { makes: 'result' } }
 
 const pack = (over: Partial<Pack> = {}): Pack => ({ id: 'hello', name: 'Hello pack', byHand: true, icons: [], shapes: [], mark: 'm1', left: [], faults: [], ...over })
 const list = (...packs: Pack[]): PackList => ({ folder: '/w/packs', packs, left: [], unread: null })
@@ -167,6 +173,20 @@ describe('a run with a copied pack\'s shape', () => {
   it('takes no copied shape for a gateway by the letters of its file\'s name', () => {
     expect(isGateway({ concept: 'llm-gateway' })).toBe(true)
     expect(isGateway({ concept: 'x-hello.my-gateway' })).toBe(false)
+  })
+
+  it('runs a whole drawing of the pack\'s shapes by what their files say: work starts and leaves by both ends', async () => {
+    const files = { inbox: INBOX, slow: SLOW, sorter: SORTER, tray: TRAY }
+    const shapes = { inbox: 'inbox', slow: 'slow', sorter: 'sorter', one: 'tray', other: 'tray' }
+    const arrows = [['inbox', 'slow'], ['slow', 'sorter'], ['sorter', 'one'], ['sorter', 'other']]
+    const ops: Op[] = [...Object.entries(shapes).map(([id, file]): Op => ({ op: 'addShape', id, concept: `x-hello.${file}` })), ...arrows.map(([from, to]): Op => ({ op: 'connect', from, to }))]
+    await layCopiedShapes(list(pack({ shapes: Object.keys(files) })), standIns(files).roads)
+    // The drawing sets no number of its own, and the moment is given so that the run is the same every time.
+    const { totals, stations } = runScenario(applyOps(createDocument(), ops).doc, {}, '2026-03-02T09:00:00.000Z')
+    expect(totals.started).toBeGreaterThan(0)
+    expect(stations.one.finished).toBeGreaterThan(0)
+    expect(stations.other.finished).toBeGreaterThan(0)
+    expect(stations.one.finished + stations.other.finished).toBe(totals.done)
   })
 })
 

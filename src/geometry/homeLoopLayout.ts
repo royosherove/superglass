@@ -333,6 +333,9 @@ function pairOf(home: NodeItem, end: NodeItem): Pair {
   return pair
 }
 
+/** True where the loop between these two shapes goes round the two, or is on its way from there to the ring between them. */
+export const goesRoundItsPair = (home: NodeItem, end: NodeItem): boolean => pairOf(home, end).round
+
 /** A loop on its way through one layout. */
 interface Sized {
   id: ID
@@ -702,7 +705,7 @@ function ringIn(ring: Ring, origin: Vec2, turn: (dx: number, dz: number) => Vec2
 }
 
 /** The spans less where the ring would cross the room of the name under this shape. */
-function withoutName(spans: HomeLoopSpan[], ring: Ring, shape: NodeItem): HomeLoopSpan[] {
+export function withoutName(spans: HomeLoopSpan[], ring: Ring, shape: NodeItem): HomeLoopSpan[] {
   const room = roomOf(shape)
   if (!room || spans.length === 0) return spans
   const { middle, cos, sin } = ringIn(ring, shape.position, (dx, dz) => unrotateLocal(shape, dx, dz))

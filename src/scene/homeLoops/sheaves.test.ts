@@ -1,6 +1,6 @@
 import { Matrix4, Vector3 } from 'three'
 import { describe, expect, it } from 'vitest'
-import { archAt, archHeights } from '../../geometry/homeLoopArch'
+import { archAt, archHeights, archSpan, underArchSpans } from '../../geometry/homeLoopArch'
 import { layoutHomeLoops, ringPoint, shownSpans, wayBackOutside } from '../../geometry/homeLoopLayout'
 import { drawingOf, movedTo } from '../../geometry/testing/homeLoops'
 import type { Placed } from '../../geometry/testing/homeLoops'
@@ -526,7 +526,7 @@ describe('what travels over the arches of a sheaf while it plays in the 3D view'
     expect(travellerOf(placed(sheaf, 0.35), 0, 0)!.x).toBeGreaterThan(travellerOf(placed(sheaf, 0.15), 0, 0)!.x + 100)
   })
 
-  it('on the way back its tip is on the arch, over the place that the flat view has it at, and it points along the arch', () => {
+  it('on the way back its tip is on the upright arch, at the same place of the lap, and it points along the arch', () => {
     const { sheaf, laid, arch, drawn } = one()
     const { pieces } = drawn.standing.get('home>east')!
     const [at, runs] = [{ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 0 }]
@@ -537,11 +537,11 @@ describe('what travels over the arches of a sheaf while it plays in the 3D view'
         const angle = angleOf(step / 120, k)
         const traveller = travellerOf(matrices, 0, k)
         if (angle < 2 * Math.PI || !traveller) continue
-        const over = ringPoint(laid, angle)
-        expect(traveller.x).toBeCloseTo(over.x, 3)
-        expect(traveller.z).toBeCloseTo(over.z, 3)
+        // Where the arch stands over the angle of that place of the lap: over the straight line between its feet.
         archAt(laid, arch.outside, arch.heights, angle, at, runs)
+        expect(traveller.x).toBeCloseTo(at.x, 3)
         expect(traveller.y).toBeCloseTo(at.y, 3)
+        expect(traveller.z).toBeCloseTo(at.z, 3)
         expect(traveller.y).toBeGreaterThan(HOME_LOOP_LOOK.lift)
         // On the line that is drawn: nearer to a piece of the arch than a piece bends from it.
         expect(offLine(sheaf.points, pieces, new Vector3(traveller.x, traveller.y, traveller.z))).toBeLessThan(0.5)
@@ -564,16 +564,17 @@ describe('what travels over the arches of a sheaf while it plays in the 3D view'
   })
 
   it('a traveller is drawn over a name on the arch, and has no size under a shape', () => {
-    // A home of the house with its name under it and an end below it, to its right or to its left: the way back of one of the two runs through the name.
-    const cut = [150, -150]
+    // A home of the house with its name under it and an end below it: the way back of the flat view runs through the name, and so does the straight line under the arch.
+    const cut = [150, -150, 0, 60, -60]
       .map((x) => {
         const doc = drawingOf([{ id: 'h', x: 0, z: 0 }, { id: 'e', x, z: 400 }], [['h', 'e']])
         doc.nodes.h = createNode({ id: 'h', layerId: doc.layers[0].id, concept: 'ephemeral-agent', x: 0, z: 0, label: 'Coding agent' })
         const laid = layoutHomeLoops(doc).get('h>e')!
-        return { doc, wayBack: shownSpans(laid, doc.nodes.h, doc.nodes.e).wayBack }
+        const outside = archSpan(laid, doc.nodes.h, doc.nodes.e)
+        return { doc, wayBack: shownSpans(laid, doc.nodes.h, doc.nodes.e).wayBack, under: outside ? underArchSpans(laid, doc.nodes.h, doc.nodes.e, outside) : [] }
       })
-      .find(({ wayBack }) => wayBack.length > 1)!
-    const { doc, wayBack } = cut
+      .find(({ wayBack, under }) => wayBack.length > 1 && under.length > 1)!
+    const { doc, wayBack, under } = cut
     const [lying, standing] = [createHomeLoopSheaves(), createHomeLoopSheaves()]
     take(lying, doc)
     takeStanding(standing, doc)
@@ -581,8 +582,9 @@ describe('what travels over the arches of a sheaf while it plays in the 3D view'
     const lap = ((wayBack[0].to + wayBack[1].from) / 2 / Math.PI - 1) / 2
     expect(travellerOf(placed(sheafOf(lying, 'h>e'), lap), 0, 0)).toBeNull()
     expect(travellerOf(placed(sheafOf(standing, 'h>e'), lap), 0, 0)).not.toBeNull()
-    // On the floor under the arch the line has that gap, and so has what travels on it: half a lap from there it mirrors that place.
-    expect(travellerOf(placed(sheafOf(standing, 'h>e'), 1 - lap), 0, 0)).toBeNull()
+    // On the floor the line under the arch has a gap of its own, where it would cross the name, and so has what travels out on it: the middle of that gap as a place of the lap.
+    const gap = (under[0].to + under[1].from) / 2
+    expect(travellerOf(placed(sheafOf(standing, 'h>e'), (3 - gap / Math.PI) / 2), 0, 0)).toBeNull()
     // Under its end and under its home it has no size: at the tips of the loop, and a little either side of them.
     for (const under of [0.49, 0.5, 0.51, 0.99, 0, 0.01]) expect(travellerOf(placed(sheafOf(standing, 'h>e'), under), 0, 0)).toBeNull()
   })

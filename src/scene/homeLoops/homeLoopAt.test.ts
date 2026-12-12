@@ -191,9 +191,43 @@ describe('the loop that a slanted line of sight passes, as the 3D view draws it'
     expect(homeLoopAt(drawn, through(up(8.5), 7, steep), all)).toBeNull()
     // Under the top of the arch nothing is drawn on the floor: seen at a slant that place is far from the line.
     expect(homeLoopAt(drawn, through({ x: apex.x, y: floor.y, z: apex.z }), all)).toBeNull()
-    // Straight down that place is under the arch, as in the flat view it is on the way back.
+    // Straight down that place is under the arch, and the arch over it answers.
     expect(homeLoopAt(drawn, over(apex.x, apex.z), all)?.id).toBe('home>end')
     expect(homeLoopAt(drawn, through(apex), () => false)).toBeNull()
+  })
+
+  it('a loop is found on every piece of its upright arch, at its middle too, and not beside it', () => {
+    for (const apart of [500, 2000]) {
+      const doc = drawingOf(
+        [
+          { id: 'home', x: 0, z: 0 },
+          { id: 'end', x: apart, z: 0 },
+        ],
+        [['home', 'end']],
+      )
+      const drawn = drawnOf(doc, true)
+      const { apex, floor } = onArch(drawn, 'home>end')
+      const middle = ([from, to]: [Vec3, Vec3]): Vec3 => ({ x: (from.x + to.x) / 2, y: (from.y + to.y) / 2, z: (from.z + to.z) / 2 })
+      const arch = piecesOf(drawn, 'home>end').filter(([from, to]) => from.y > floor.y || to.y > floor.y)
+      expect(arch.length).toBeGreaterThan(8)
+      // On each piece, by a slanted sight and by one straight down.
+      for (const piece of arch) {
+        expect(homeLoopAt(drawn, through(middle(piece)), all)?.id).toBe('home>end')
+        expect(homeLoopAt(drawn, over(middle(piece).x, middle(piece).z), all)?.id).toBe('home>end')
+      }
+      // Its middle stands far inside the ring of the loop, over the line between its two feet.
+      expect(homeLoopAt(drawn, through(apex), all)?.id).toBe('home>end')
+      expect(apex.z).toBeCloseTo(arch[0][0].z, 3)
+      expect(arch.at(-1)![1].z).toBeCloseTo(arch[0][0].z, 3)
+      // Beside the arch, further off than the reach, nothing answers: at its height, and straight down.
+      expect(homeLoopAt(drawn, through({ ...apex, z: apex.z + 12 }, 7, { x: 0, y: -1, z: 0 }), all)).toBeNull()
+      expect(homeLoopAt(drawn, through({ ...apex, y: apex.y + 12 }, 7, { x: 0, y: -0.6, z: -0.8 }), all)).toBeNull()
+      // Nor where the way back lies in the flat view: nothing of the loop is drawn there or over it.
+      const flat = ringPoint(layoutHomeLoops(doc).get('home>end')!, 2.5 * Math.PI)
+      expect(Math.abs(flat.z - apex.z)).toBeGreaterThan(50)
+      expect(homeLoopAt(drawn, over(flat.x, flat.z), all)).toBeNull()
+      expect(homeLoopAt(drawn, through({ x: flat.x, y: apex.y, z: flat.z }), all)).toBeNull()
+    }
   })
 
   it('of two loops in reach the one that passes nearer in pixels answers, and of two that are even the one nearer to the eye', () => {
