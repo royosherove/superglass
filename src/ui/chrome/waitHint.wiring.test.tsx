@@ -79,7 +79,7 @@ const CLOSED: WaitCard = {
   title: 'Reviewer holds up 403',
   lines: ['Closed until Mon 09:00.', '403 pull requests wait in line, the first for 3.6 days: Pull request 12, Pull request 15, Pull request 19 and 400 more.'],
 }
-const SELECTED = 'Drag to move it. Double-click or press Enter for its options. Drag a dot on its side to connect it.'
+const SELECTED = 'Drag to move it. Double-click or press Enter for its options. Drag a side dot to connect it.'
 
 beforeEach(() => {
   ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true

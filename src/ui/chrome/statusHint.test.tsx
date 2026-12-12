@@ -33,7 +33,7 @@ import { ASK_AGAIN_MS, focusHint, viewHint } from './useStatus'
  */
 
 const IDLE = `${IS_MAC ? 'Cmd' : 'Ctrl'}-drag on empty space to select several. Double-click to add a box.`
-const SELECTED = 'Drag to move it. Double-click or press Enter for its options. Drag a dot on its side to connect it.'
+const SELECTED = 'Drag to move it. Double-click or press Enter for its options. Drag a side dot to connect it.'
 
 let host: HTMLDivElement
 let root: Root

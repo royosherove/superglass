@@ -129,17 +129,17 @@ describe('the table of rewordings of the simple UI', () => {
       ['Enter opens its options. Shift+Q edits what it does in a run. ⇧⏎ labels it.', 'Return opens its label. Shift+Q edits what it does in a run.'],
       ['Enter opens its options. ⇧⏎ labels it.', 'Return opens its label.'],
       // A plain diagram: a shape, with the rename's chord and without; a connector; a text; a file shape; a shape with a diagram inside; a shape in 3D.
-      ['Drag to move it. Double-click or press Enter for its options, ⇧⏎ to rename it. Drag a dot on its side to connect it.', 'Drag to move it. Double-click for its options, press Return for its name. Drag a dot on its side to connect it.'],
-      ['Drag to move it. Double-click or press Enter for its options. Drag a dot on its side to connect it.', 'Drag to move it. Double-click for its options, press Return for its name. Drag a dot on its side to connect it.'],
+      ['Drag to move it. Double-click or press Enter for its options, ⇧⏎ to rename it. Drag a side dot to connect it.', 'Drag to move it. Double-click for its options, press Return for its name. Drag a side dot to connect it.'],
+      ['Drag to move it. Double-click or press Enter for its options. Drag a side dot to connect it.', 'Drag to move it. Double-click for its options, press Return for its name. Drag a side dot to connect it.'],
       [
         "Drag an end along a shape's edge to choose where it attaches, or to its middle to attach automatically. Double-click or press Enter for its options. ⇧⏎ labels it.",
         "Drag an end along a shape's edge to choose where it attaches, or to its middle to attach automatically. Double-click or press Return for its label.",
       ],
-      ['Drag to move it. Double-click or press ⇧⏎ to type in it, Enter for its options. Drag a dot on its side to connect it.', 'Drag to move it. Double-click or press Return to type in it. Drag a dot on its side to connect it.'],
-      ['Drag to move it. Double-click to type in it, Enter for its options. Drag a dot on its side to connect it.', 'Drag to move it. Double-click or press Return to type in it. Drag a dot on its side to connect it.'],
+      ['Drag to move it. Double-click or press ⇧⏎ to type in it, Enter for its options. Drag a side dot to connect it.', 'Drag to move it. Double-click or press Return to type in it. Drag a side dot to connect it.'],
+      ['Drag to move it. Double-click to type in it, Enter for its options. Drag a side dot to connect it.', 'Drag to move it. Double-click or press Return to type in it. Drag a side dot to connect it.'],
       [
-        'Drag to move it. Double-click to get its file back, press Enter for its options, ⇧⏎ to rename it. Drag a dot on its side to connect it.',
-        'Drag to move it. Double-click to get its file back, press Return for its name. Drag a dot on its side to connect it.',
+        'Drag to move it. Double-click to get its file back, press Enter for its options, ⇧⏎ to rename it. Drag a side dot to connect it.',
+        'Drag to move it. Double-click to get its file back, press Return for its name. Drag a side dot to connect it.',
       ],
       ['Press ⌘⏎ to open the diagram inside it. Drag to move it, press Enter for its options.', 'Press ⌘⏎ to open the diagram inside it. Drag to move it, press Return for its name.'],
       ['Open the diagram inside it from the View menu. Drag to move it, press Enter for its options.', 'Open the diagram inside it from Menu, View. Drag to move it, press Return for its name.'],
@@ -165,7 +165,7 @@ describe('the table of rewordings of the simple UI', () => {
       'Enter opens its name.',
       'Enter opens its label.',
       'Open the diagram inside it from Menu, View. Drag to move it, press Enter for its name.',
-      'Drag to move it. Double-click or press Enter to type in it. Drag a dot on its side to connect it.',
+      'Drag to move it. Double-click or press Enter to type in it. Drag a side dot to connect it.',
       "Opens a shape's options, and a connector's label in place as Enter does.",
       "Press Tab to move through the shapes, Enter for a shape's name, and the question mark for every keyboard shortcut.",
     ])

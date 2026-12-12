@@ -307,11 +307,11 @@ function selectionHint(ctx: HintContext, keys: KeyNames): string {
     const rename = ctx.commandKeys?.rename
     // A text and a note are their words: a double click types into them, where it opens every other shape's options.
     if (onlyKind !== undefined && wordsAreAll({ kind: onlyKind })) {
-      return `Drag to move it. Double-click${rename ? ` or press ${rename}` : ''} to type in it, Enter for its options. Drag a dot on its side to connect it.`
+      return `Drag to move it. Double-click${rename ? ` or press ${rename}` : ''} to type in it, Enter for its options. Drag a side dot to connect it.`
     }
     // A file shape's double click gives its file back, as a double press on a file does anywhere: its options are on Enter.
     const press = ctx.selection.givesFile ? 'Double-click to get its file back, press Enter for its options' : OPTIONS_BY_PRESS
-    return `Drag to move it. ${press}${rename ? `, ${rename} to rename it` : ''}. Drag a dot on its side to connect it.`
+    return `Drag to move it. ${press}${rename ? `, ${rename} to rename it` : ''}. Drag a side dot to connect it.`
   }
 
   if (nodes === 0 && edges === 1) {

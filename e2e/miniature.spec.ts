@@ -591,7 +591,12 @@ const noteSizes = (page: Page): Promise<void> =>
     }
     requestAnimationFrame(look)
   })
-const sizesNoted = (page: Page): Promise<number[]> => page.evaluate(() => (window as unknown as { modelSizes: number[] }).modelSizes)
+/**
+ * The sizes noted so far. The look was asked before the stage asked its frame, so in a frame it runs first and
+ * notes what the stage drew the frame before: the answer waits one frame, and holds what the stage drew last.
+ */
+const sizesNoted = (page: Page): Promise<number[]> =>
+  page.evaluate(() => new Promise<number[]>((done) => requestAnimationFrame(() => done((window as unknown as { modelSizes: number[] }).modelSizes))))
 
 /** How long the stage is watched for the frames it draws, in milliseconds. */
 const WATCHED = 5_000

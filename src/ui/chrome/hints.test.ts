@@ -340,7 +340,7 @@ describe('contextHint', () => {
   })
 
   it('talks about what is selected', () => {
-    expect(contextHint(ctx({ selection: { nodes: 1, edges: 0, onlyKind: 'box' } }))).toContain('Drag a dot on its side')
+    expect(contextHint(ctx({ selection: { nodes: 1, edges: 0, onlyKind: 'box' } }))).toContain('Drag a side dot')
     expect(contextHint(ctx({ viewMode: '3d', selection: { nodes: 1, edges: 0, onlyKind: 'box' } }))).toContain(
       'Drag the upright arrow to lift it',
     )
@@ -437,25 +437,30 @@ describe('the rule of the keys on the status line: Enter or a double click for t
 
   it('names the chord it is handed for the rename, and is whole without it where the command has no key', () => {
     expect(contextHint(ctx({ selection: one, commandKeys: { rename: '⇧⏎' } }))).toBe(
-      'Drag to move it. Double-click or press Enter for its options, ⇧⏎ to rename it. Drag a dot on its side to connect it.',
+      'Drag to move it. Double-click or press Enter for its options, ⇧⏎ to rename it. Drag a side dot to connect it.',
     )
-    expect(contextHint(ctx({ selection: one }))).toBe('Drag to move it. Double-click or press Enter for its options. Drag a dot on its side to connect it.')
+    expect(contextHint(ctx({ selection: one }))).toBe('Drag to move it. Double-click or press Enter for its options. Drag a side dot to connect it.')
+  })
+
+  // Longer, and at the largest text a window of 1280 px has no room for the text size pair and the corner beside it.
+  it('stays within 120 letters with the chord of the rename as Windows and Linux write it', () => {
+    expect(contextHint(ctx({ selection: one, commandKeys: { rename: 'Shift+Enter' } })).length).toBeLessThanOrEqual(120)
   })
 
   it.each(['text', 'note'] as const)('says of a %s that a double click types in it: its words are all it is', (onlyKind) => {
     const selection = { nodes: 1, edges: 0, onlyKind }
     expect(contextHint(ctx({ selection, commandKeys: { rename: '⇧⏎' } }))).toBe(
-      'Drag to move it. Double-click or press ⇧⏎ to type in it, Enter for its options. Drag a dot on its side to connect it.',
+      'Drag to move it. Double-click or press ⇧⏎ to type in it, Enter for its options. Drag a side dot to connect it.',
     )
-    expect(contextHint(ctx({ selection }))).toBe('Drag to move it. Double-click to type in it, Enter for its options. Drag a dot on its side to connect it.')
+    expect(contextHint(ctx({ selection }))).toBe('Drag to move it. Double-click to type in it, Enter for its options. Drag a side dot to connect it.')
   })
 
   it('says of a file shape that a double click gives its file back: its options are on Enter', () => {
     const selection = { nodes: 1, edges: 0, onlyKind: 'image' as const, givesFile: true }
     expect(contextHint(ctx({ selection, commandKeys: { rename: '⇧⏎' } }))).toBe(
-      'Drag to move it. Double-click to get its file back, press Enter for its options, ⇧⏎ to rename it. Drag a dot on its side to connect it.',
+      'Drag to move it. Double-click to get its file back, press Enter for its options, ⇧⏎ to rename it. Drag a side dot to connect it.',
     )
-    expect(contextHint(ctx({ selection }))).toBe('Drag to move it. Double-click to get its file back, press Enter for its options. Drag a dot on its side to connect it.')
+    expect(contextHint(ctx({ selection }))).toBe('Drag to move it. Double-click to get its file back, press Enter for its options. Drag a side dot to connect it.')
   })
 
   it('says in no sentence that Enter or a double click edits a text, and types no function key', () => {
@@ -483,8 +488,8 @@ describe('a shape with a diagram inside (exploding-13)', () => {
     expect(contextHint(ctx({ selection }))).toBe('Open the diagram inside it from the View menu. Drag to move it, press Enter for its options.')
   })
 
-  it('fits the bar: no longer than the sentence for a plain shape', () => {
-    const plain = contextHint(ctx({ selection: { nodes: 1, edges: 0, onlyKind: 'roundedBox' } }))
+  it('fits the bar: no longer than the sentence for a plain shape, which names the chord of the rename', () => {
+    const plain = contextHint(ctx({ selection: { nodes: 1, edges: 0, onlyKind: 'roundedBox' }, commandKeys: { rename: 'Shift+Enter' } }))
     expect(contextHint(ctx({ selection, commandKeys: { open: 'Ctrl+Enter' } })).length).toBeLessThanOrEqual(plain.length)
   })
 
@@ -730,7 +735,7 @@ describe('statusHint: who speaks in the status bar of the AI factory interface',
 
   it('rung 6: a view that has nothing to say leaves the bar its own sentence', () => {
     expect(statusHint(ctx({ selection: selected }), { view: null })).toBe(
-      'Drag to move it. Double-click or press Enter for its options. Drag a dot on its side to connect it.',
+      'Drag to move it. Double-click or press Enter for its options. Drag a side dot to connect it.',
     )
     expect(statusHint(ctx({ empty: true }), { view: '' })).toBe('Double-click anywhere to add a box. Pick other shapes from the rail on the left.')
   })
