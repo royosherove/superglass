@@ -1,24 +1,17 @@
 import { create } from 'zustand'
+import { AT_WORK_FROM, CHAT_ID, MOST_AT_WORK } from '../../api/atWork'
+import type { AtWorkFrom } from '../../api/atWork'
 import { LONGEST_FOUND_ID } from '../../api/fields'
-
-/** Where a run came from: the server's three words, for the command line, a page of the app and any other program. */
-const FROM = ['command', 'page', 'other'] as const
 
 /** A run that the server says is at work: its chat, its diagram, where it came from and when it began, by this tab's clock. */
 export interface Told {
   chat: string
   diagram: string
-  from: (typeof FROM)[number]
+  from: AtWorkFrom
   began: number
 }
 
-/** The most runs that a news may hold: a longer list is not the server's. */
-const MOST = 32
-
-/** A chat's id, as the server takes one (server/agent/kept.ts). */
-const CHAT_ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/
-
-const isFrom = (value: unknown): value is Told['from'] => (FROM as readonly unknown[]).includes(value)
+const isFrom = (value: unknown): value is AtWorkFrom => (AT_WORK_FROM as readonly unknown[]).includes(value)
 
 /** A start that differs by less from the known one is the same run's: the server's clock and the wire move it by a moment. */
 const SAME_RUN_MS = 2000
@@ -46,7 +39,7 @@ function toldOf(entry: unknown, now: number): Told | null {
   return { chat, diagram, from, began: now - ran }
 }
 
-/** The runs of a news; null for a news that is not a list of at most `MOST` runs, each of its shape. */
+/** The runs of a news; null for a news that is not a list of at most `MOST_AT_WORK` runs (a longer list is not the server's), each of its shape. */
 function read(data: string, now: number): Told[] | null {
   let news: unknown
   try {
@@ -55,7 +48,7 @@ function read(data: string, now: number): Told[] | null {
     return null
   }
   const list = isRecord(news) ? news.at : null
-  if (!Array.isArray(list) || list.length > MOST) return null
+  if (!Array.isArray(list) || list.length > MOST_AT_WORK) return null
   const runs = list.map((entry) => toldOf(entry, now))
   return runs.every((run) => run !== null) ? runs : null
 }

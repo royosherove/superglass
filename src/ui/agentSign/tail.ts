@@ -1,5 +1,6 @@
 import { useMemo, useSyncExternalStore } from 'react'
 import { create } from 'zustand'
+import { MOST_AT_WORK } from '../../api/atWork'
 import { tailLine } from '../../api/tailLine'
 import { agentApi } from '../../remote/agent'
 import type { AgentClient, AgentEvent, AgentStreamSignal } from '../../remote/agent'
@@ -36,7 +37,7 @@ export interface Heard {
 }
 
 /** For how many runs the card remembers what a person chose: as many as a news of who is at work holds. */
-const RUNS_REMEMBERED = 32
+const RUNS_REMEMBERED = MOST_AT_WORK
 
 interface TailState {
   /** What a person chose for each run: its card unfolded (true) or folded. The newest `RUNS_REMEMBERED`, the newest last. */

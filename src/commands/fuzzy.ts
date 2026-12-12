@@ -114,6 +114,11 @@ function scatteredMatch(word: string, text: string, original: string): FuzzyMatc
   const n = word.length
   const m = text.length
   if (n > m) return null
+  // Most texts do not hold the word's letters in order at all: that is known before any table is made.
+  for (let i = 0, j = 0; i < n; i++, j++) {
+    j = text.indexOf(word[i], j)
+    if (j < 0) return null
+  }
   // best[i][j]: the best score with word[i] matched exactly at text[j]; from[i][j]: where word[i - 1] sat.
   const best: Float64Array[] = []
   const from: Int32Array[] = []
@@ -165,17 +170,22 @@ export function fold(text: string): string {
   return text.toLowerCase().replace(/[\u2018\u2019]/g, "'")
 }
 
-/**
- * Matches one word (no spaces) against a text, case-insensitively.
- * @returns the score and which characters matched, or null when the word's letters are not all there in order
- */
-export function matchWord(word: string, text: string): FuzzyMatch | null {
+/** One word against a text. `runOnly`: letters with gaps between them are not looked for, for a caller that would not count them. */
+function findWord(word: string, text: string, runOnly: boolean): FuzzyMatch | null {
   const needle = fold(word)
   if (needle.length === 0) return { score: 0, positions: [], loose: false, midWord: false }
   const haystack = fold(text)
   // Lower-casing can change a string's length in a few scripts; positions would then point at the wrong letters.
   const original = haystack.length === text.length ? text : haystack
-  return runMatch(needle, haystack, original) ?? scatteredMatch(needle, haystack, original)
+  return runMatch(needle, haystack, original) ?? (runOnly ? null : scatteredMatch(needle, haystack, original))
+}
+
+/**
+ * Matches one word (no spaces) against a text, case-insensitively.
+ * @returns the score and which characters matched, or null when the word's letters are not all there in order
+ */
+export function matchWord(word: string, text: string): FuzzyMatch | null {
+  return findWord(word, text, false)
 }
 
 export interface SearchField {
@@ -252,7 +262,8 @@ export function matchQuery(query: string, fields: readonly SearchField[]): Query
     let bestPositions: readonly number[] = []
     const marks: number[] = []
     for (let index = 0; index < fields.length; index++) {
-      const match = matchWord(word, fields[index].text)
+      // The two lines below drop letters with gaps between them in a field of keywords or of another name.
+      const match = findWord(word, fields[index].text, Boolean(fields[index].wordStartsOnly || fields[index].wholeOnly))
       if (!match || (fields[index].wordStartsOnly && (match.loose || match.midWord || !isRun(match.positions)))) continue
       if (fields[index].wholeOnly && match.score !== SCORE_EXACT) continue
       // The letters of "it" or "for" turn up in almost any sentence, scattered or inside a word ("with"): that

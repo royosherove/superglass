@@ -89,7 +89,10 @@ describe('withRoom: the table that a door lays a new file in, where the drawing\
   /** A drawing over a full table whose shapes name every entry but those of these ids. */
   const drawing = (unnamed: string[], more: object = {}): ArchDocument =>
     ({ settings: {}, nodes: Object.fromEntries(Object.keys(full).filter((id) => !unnamed.includes(id)).map((id) => [`n-${id}`, { style: {}, file: id }])), files: full, ...more }) as unknown as ArchDocument
-  const letGo = (doc: ArchDocument): string[] => Object.keys(full).filter((id) => withRoom(doc)?.[id] === undefined)
+  const letGo = (doc: ArchDocument): string[] => {
+    const room = withRoom(doc)
+    return Object.keys(full).filter((id) => room?.[id] === undefined)
+  }
 
   it('is no table where the drawing has none', () => {
     expect(withRoom({ ...drawing([]), files: undefined })).toBeUndefined()
@@ -98,7 +101,8 @@ describe('withRoom: the table that a door lays a new file in, where the drawing\
   it('lets go, at a full table, of the entries that nothing of the drawing names and of no other, and those that stay keep their ids: three of 2,000', () => {
     const doc = drawing(['f3', 'f40', 'f1999'])
     expect(letGo(doc)).toEqual(['f3', 'f40', 'f1999'])
-    expect(Object.keys(full).filter((id) => !['f3', 'f40', 'f1999'].includes(id)).every((id) => withRoom(doc)?.[id] === full[id])).toBe(true)
+    const room = withRoom(doc)
+    expect(Object.keys(full).filter((id) => !['f3', 'f40', 'f1999'].includes(id)).every((id) => room?.[id] === full[id])).toBe(true)
   })
 
   it('is the very table where every entry is named: nothing is let go and the table stays full', () => {

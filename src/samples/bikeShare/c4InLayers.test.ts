@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { checkDocument } from '../../api/check'
-import { CLASSIC_THEME, shapeThemes } from '../../art/registry'
+import { CLASSIC_THEME } from '../../art/registry'
 import { explanationOf, wordsOf } from '../../model/explanation'
 import { getRoutes } from '../../geometry/routing'
 import { footprintBounds } from '../../model/geometry'
@@ -8,18 +8,13 @@ import { notMeantToRun } from '../../model/notMeantToRun'
 import type { ArchDocument, EdgeItem, NodeItem } from '../../model/types'
 import { SAMPLES } from '../index'
 import { flowShape, plannedRoute } from '../quality'
-import { registerTestThemes } from '../testThemes'
+import { themesUnderTest } from '../testThemes'
 import { c4InLayers } from './c4InLayers'
 import { c4Model } from './c4Model'
 import { BALANCER, CALLS, CAST, NODES, RUNS_IN } from './cast'
 import type { ContainerKey } from './cast'
 
-/**
- * The shape themes every example is checked in, as samples.test.ts lists them: the classic shapes, the two
- * awkward themes made up for the tests, and every built-in theme. Registered before a drawing is built.
- */
-registerTestThemes()
-const THEMES = [CLASSIC_THEME, ...shapeThemes().map((theme) => theme.id).filter((id) => id !== CLASSIC_THEME)]
+const THEMES = themesUnderTest()
 
 const doc = (theme: string = CLASSIC_THEME): ArchDocument => c4InLayers(theme)
 /** The first line of a shape's name: what the thing is called. */

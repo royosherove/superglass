@@ -183,6 +183,19 @@ describe('matchQuery', () => {
     expect(matchQuery('ztf', strict('Zoom to fit', ''))).not.toBeNull()
   })
 
+  it('a field of keywords never counts letters that are scattered', () => {
+    const strict = (title: string, keywords: string, name = '') => [
+      { text: title, weight: 1 },
+      { text: keywords, weight: 0.6, wordStartsOnly: true },
+      { text: name, weight: 1, wholeOnly: true },
+    ]
+    // u-n-d-o stand in "Rounded box" in order, with gaps: a name is found by them, loosely…
+    expect(matchQuery('undo', strict('Rounded box', ''))?.loose).toBe(true)
+    // …and keywords or another name are not: there only letters side by side count.
+    expect(matchQuery('undo', strict('Shape', 'Rounded box'))).toBeNull()
+    expect(matchQuery('undo', strict('Shape', '', 'Rounded box'))).toBeNull()
+  })
+
   it('matches everything for an empty query', () => {
     expect(matchQuery('   ', fields('Anything'))).toEqual({ score: 0, positions: [], loose: false, midWord: false })
   })

@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { checkDocument } from '../../../api/check'
-import { CLASSIC_THEME, shapeThemes } from '../../../art/registry'
+import { CLASSIC_THEME } from '../../../art/registry'
 import { explanationOf, wordsOf } from '../../../model/explanation'
 import type { ArchDocument, NodeItem } from '../../../model/types'
 import { everyDiagram, flowShape } from '../../quality'
-import { registerTestThemes } from '../../testThemes'
+import { themesUnderTest } from '../../testThemes'
 import { c4Model } from '../c4Model'
 
 /**
@@ -46,8 +46,7 @@ function inside(key: string, theme: string): ArchDocument {
 
 /** The rows that hold one diagram of components: to the letter of its table, then in every shape theme. */
 export function describeComponentsInside(expected: ComponentsInside): void {
-  registerTestThemes()
-  const themes = [CLASSIC_THEME, ...shapeThemes().map((theme) => theme.id).filter((id) => id !== CLASSIC_THEME)]
+  const themes = themesUnderTest()
 
   describe(`"${expected.name}", the diagram inside ${expected.openedBy}`, () => {
     it('is opened by its container alone, under its name, and draws one layer named Components', () => {

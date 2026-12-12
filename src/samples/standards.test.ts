@@ -1,18 +1,16 @@
 import { describe, expect, it } from 'vitest'
-import { CLASSIC_THEME, shapeThemes } from '../art/registry'
+import { CLASSIC_THEME } from '../art/registry'
 import type { ArchDocument, NodeItem } from '../model/types'
 import { loadSample, SAMPLES } from './index'
 import { DRAWING_STANDARDS, drawingProblems, FACTORY_STANDARDS, factoryProblems } from './standards'
 import type { Standard } from './standards'
-import { registerTestThemes } from './testThemes'
+import { themesUnderTest } from './testThemes'
 
 /**
  * The standards made callable on any document are proven to BITE: every listed example meets them in every
  * shape theme, and for each relation one small spoiled copy of an example answers that relation's sentence.
- * Registered before anything is loaded, as in samples.test.ts: the lists of cases are worked out as the file is read.
  */
-registerTestThemes()
-const THEMES = [CLASSIC_THEME, ...shapeThemes().map((theme) => theme.id).filter((id) => id !== CLASSIC_THEME)]
+const THEMES = themesUnderTest()
 const EXAMPLES = SAMPLES.filter((sample) => !sample.testing).map((sample) => sample.id)
 
 const load = (id: string, theme: string = CLASSIC_THEME): ArchDocument => loadSample(id, theme) as ArchDocument

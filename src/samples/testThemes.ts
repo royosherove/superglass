@@ -1,4 +1,4 @@
-import { registerShapeTheme } from '../art/registry'
+import { CLASSIC_THEME, registerShapeTheme, shapeThemes } from '../art/registry'
 import { CONCEPTS } from '../model/defaults'
 import type { ConceptGroup, ConceptSpec } from '../model/defaults'
 import { conceptsOf, FACTORY_SECTIONS } from './factoryPack'
@@ -88,4 +88,14 @@ export function registerTestThemes(): string[] {
     registerShapeTheme({ id: MIXED_THEME, name: 'Mixed', description: 'For tests: about every other concept as a small token.' }, art[MIXED_THEME])
   }
   return [TOKENS_THEME, MIXED_THEME]
+}
+
+/**
+ * The shape themes every example is checked in: the classic shapes first, then every other theme, the two made up
+ * above and whatever is built in (builtin/) when the tests run. The two are registered before the themes are
+ * listed: a test file works out its lists of cases as it is read.
+ */
+export function themesUnderTest(): string[] {
+  registerTestThemes()
+  return [CLASSIC_THEME, ...shapeThemes().map((theme) => theme.id).filter((id) => id !== CLASSIC_THEME)]
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { checkDocument } from '../../api/check'
-import { CLASSIC_THEME, shapeThemes } from '../../art/registry'
+import { CLASSIC_THEME } from '../../art/registry'
 import { entryOf, loadMap, needsOf } from '../../definition/map'
 import { isSlot, slotIs } from '../../definition/words'
 import { explanationOf, wordsOf } from '../../model/explanation'
@@ -10,18 +10,13 @@ import type { ArchDocument, EdgeItem, ExplanationBlock, NodeItem } from '../../m
 import { findExamples } from '../browser/search'
 import { SAMPLES } from '../index'
 import { flowShape } from '../quality'
-import { registerTestThemes } from '../testThemes'
+import { themesUnderTest } from '../testThemes'
 import { abstractFactory } from './abstractFactory'
 import { SLOT_SAYS } from './factoryWords'
 import { makersIn } from './makers.testkit'
 import { PRODUCTS } from './products'
 
-/**
- * The shape themes every example is checked in, as samples.test.ts lists them: the classic shapes, the two
- * awkward themes made up for the tests, and every built-in theme. Registered before a drawing is built.
- */
-registerTestThemes()
-const THEMES = [CLASSIC_THEME, ...shapeThemes().map((theme) => theme.id).filter((id) => id !== CLASSIC_THEME)]
+const THEMES = themesUnderTest()
 
 const ID = 'abstract-factory'
 const doc = (theme: string = CLASSIC_THEME): ArchDocument => abstractFactory(theme)

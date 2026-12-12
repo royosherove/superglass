@@ -30,16 +30,9 @@ import {
   slantedConnectors,
 } from './quality'
 import type { PlanRoute } from './quality'
-import { MIXED_THEME, registerTestThemes, TOKEN_SIZE, TOKENS_THEME } from './testThemes'
+import { MIXED_THEME, themesUnderTest, TOKEN_SIZE, TOKENS_THEME } from './testThemes'
 
-/**
- * The shape themes every example is checked in: the classic basic shapes, the two awkward themes made up for
- * these tests (testThemes.ts: they draw every concept, the Flow and Architecture vocabularies included), and
- * whatever themes are built in (builtin/) at the time the tests run.
- * Registered before anything is loaded: the lists of test cases below are worked out as this file is read.
- */
-registerTestThemes()
-const THEMES = [CLASSIC_THEME, ...shapeThemes().map((theme) => theme.id).filter((id) => id !== CLASSIC_THEME)]
+const THEMES = themesUnderTest()
 const ARTWORK_THEMES = THEMES.filter((id) => id !== CLASSIC_THEME)
 
 const ALL = SAMPLES.map((s) => s.id)

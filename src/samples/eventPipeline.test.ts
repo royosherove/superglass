@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
 import { checkDocument } from '../api/check'
-import { CLASSIC_THEME, shapeThemes } from '../art/registry'
 import { getRoutes } from '../geometry/routing'
 import { resolveEdgeFlow } from '../model/defaults'
 import { footprintBounds, nodeStandingHeight, sheetRect } from '../model/geometry'
@@ -9,14 +8,9 @@ import type { ArchDocument, EdgeItem, NodeItem } from '../model/types'
 import { eventPipeline, whenAnEventFails } from './eventPipeline'
 import { SAMPLES } from './index'
 import { flowShape, routingShare } from './quality'
-import { registerTestThemes } from './testThemes'
+import { themesUnderTest } from './testThemes'
 
-/**
- * The shape themes every example is checked in, as samples.test.ts lists them: the classic shapes, the two
- * awkward themes made up for the tests, and every built-in theme. Registered before a drawing is built.
- */
-registerTestThemes()
-const THEMES = [CLASSIC_THEME, ...shapeThemes().map((theme) => theme.id).filter((id) => id !== CLASSIC_THEME)]
+const THEMES = themesUnderTest()
 
 const nodes = (doc: ArchDocument): NodeItem[] => Object.values(doc.nodes)
 const edges = (doc: ArchDocument): EdgeItem[] => Object.values(doc.edges)

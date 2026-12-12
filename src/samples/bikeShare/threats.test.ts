@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { checkDocument } from '../../api/check'
-import { CLASSIC_THEME, shapeThemes } from '../../art/registry'
+import { CLASSIC_THEME } from '../../art/registry'
 import { conceptById, LINE_COLORS, resolveEdgeFlow } from '../../model/defaults'
 import { footprintBounds } from '../../model/geometry'
 import { notMeantToRun } from '../../model/notMeantToRun'
@@ -9,15 +9,10 @@ import type { ArchDocument, NodeItem } from '../../model/types'
 import { CORNER_INSET, cornerLabelWidth } from '../../scene/nodes/labelLayout'
 import { fontVariant, layoutText } from '../../scene/nodes/textFit'
 import { flowShape, plannedRoute } from '../quality'
-import { registerTestThemes } from '../testThemes'
+import { themesUnderTest } from '../testThemes'
 import { threatsAndFixes, threatsInLayers } from './threats'
 
-/**
- * The shape themes every example is checked in, as samples.test.ts lists them: the classic shapes, the two
- * awkward themes made up for the tests, and every built-in theme. Registered before a drawing is built.
- */
-registerTestThemes()
-const THEMES = [CLASSIC_THEME, ...shapeThemes().map((theme) => theme.id).filter((id) => id !== CLASSIC_THEME)]
+const THEMES = themesUnderTest()
 
 const doc = (theme: string = CLASSIC_THEME): ArchDocument => threatsAndFixes(theme)
 /** A shape by its name, read as one line. */

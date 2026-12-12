@@ -3,6 +3,7 @@ import { closeSync, constants, fstatSync, lstatSync, mkdirSync, openSync, readdi
 import type { Stats } from 'node:fs'
 import path from 'node:path'
 import { picturesRead } from '../../src/api/chatPictures.mjs'
+import { CHAT_ID, CHAT_ID_SAID } from '../../src/api/atWork'
 import type { PictureCard } from '../../src/api/chatPictures.mjs'
 import { isRecord } from '../../src/api/fields'
 import { markKey } from '../../src/model/formatMarks'
@@ -34,10 +35,8 @@ import type { ActivityKind } from './activity'
  *   and no read meets half a write.
  */
 
-/** What a chat's id looks like: the page makes it up, and every request that names a chat is held to this. */
-export const CHAT_ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/
-/** That rule in words, for a sentence that refuses an id. */
-export const CHAT_ID_SAID = '1 to 64 letters, digits, "-" and "_", starting with a letter or digit'
+/** What a chat's id looks like, and that rule in words: said in src/api/atWork.ts, which the page reads too. */
+export { CHAT_ID, CHAT_ID_SAID }
 
 /** How many chats a workspace keeps: keeping one more removes the one touched longest ago. */
 export const KEPT_CHATS = 200

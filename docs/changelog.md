@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- The command palette is faster as you type: it lists the same commands in the same order, with less
+  waiting at each key.
 - When an agent works in another diagram, for example the new one that `superglass describe` draws, the
   sign over the diagram says where: Agent at work in "shop architecture". Press the sign, then "Open the
   diagram", to go there. Nothing opens by itself.

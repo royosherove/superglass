@@ -1,24 +1,19 @@
 import { describe, expect, it } from 'vitest'
 import { checkDocument } from '../../api/check'
-import { CLASSIC_THEME, shapeThemes } from '../../art/registry'
+import { CLASSIC_THEME } from '../../art/registry'
 import { conceptById } from '../../model/defaults'
 import { explanationOf, wordsOf } from '../../model/explanation'
 import { footprintBounds } from '../../model/geometry'
 import { notMeantToRun } from '../../model/notMeantToRun'
 import type { ArchDocument, DiagramContent, NodeItem } from '../../model/types'
 import { flowShape } from '../quality'
-import { registerTestThemes } from '../testThemes'
+import { themesUnderTest } from '../testThemes'
 import { c4Model } from './c4Model'
 import { CAST } from './cast'
 import { INSIDES } from './insides'
 import { threatsAndFixes } from './threats'
 
-/**
- * The shape themes every example is checked in, as samples.test.ts lists them: the classic shapes, the two
- * awkward themes made up for the tests, and every built-in theme. Registered before a drawing is built.
- */
-registerTestThemes()
-const THEMES = [CLASSIC_THEME, ...shapeThemes().map((theme) => theme.id).filter((id) => id !== CLASSIC_THEME)]
+const THEMES = themesUnderTest()
 
 const doc = (theme: string = CLASSIC_THEME): ArchDocument => c4Model(theme)
 

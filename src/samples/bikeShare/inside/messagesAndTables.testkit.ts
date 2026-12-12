@@ -1,7 +1,7 @@
-import { CLASSIC_THEME, shapeThemes } from '../../../art/registry'
+import { CLASSIC_THEME } from '../../../art/registry'
 import { explanationOf, wordsOf } from '../../../model/explanation'
 import type { ArchDocument, DiagramContent, NodeItem } from '../../../model/types'
-import { registerTestThemes } from '../../testThemes'
+import { themesUnderTest } from '../../testThemes'
 import { c4Model } from '../c4Model'
 
 /**
@@ -9,10 +9,8 @@ import { c4Model } from '../c4Model'
  * of the bike share, read as a row says it.
  */
 
-registerTestThemes()
-
 /** The shape themes every example is checked in: the classic shapes, the two made up for the tests and every built-in theme. */
-export const THEMES = [CLASSIC_THEME, ...shapeThemes().map((theme) => theme.id).filter((id) => id !== CLASSIC_THEME)]
+export const THEMES = themesUnderTest()
 
 /** The model of the bike share with one of its diagrams inside, by the key of that diagram's row in the list. */
 export function inside(key: string, theme: string = CLASSIC_THEME): { drawing: ArchDocument; diagram: DiagramContent & { name: string } } {

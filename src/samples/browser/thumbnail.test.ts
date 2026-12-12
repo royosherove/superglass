@@ -93,37 +93,11 @@ describe('thumbnailMarkup', () => {
 
 describe('the cards of the examples browser', () => {
   const cards = exampleCards()
+  // The order itself is pinned once, in samples.test.ts: here every example of the registry that is not for testing has its card.
+  const examples = SAMPLES.filter((s) => !s.testing).map((s) => s.id)
 
   it('lists every example once in the registry’s order, the reference first, then a blank diagram, and none of the diagrams kept for testing', () => {
-    expect(cards.map((c) => c.id)).toEqual([
-      'agent-platform-2027',
-      'ticket-to-pull-request',
-      'review-bottleneck',
-      'emails-filtered',
-      'alarm-at-night',
-      'agentcore-on-aws',
-      'ticket-in-three-phases',
-      'built-the-old-way',
-      'built-the-fast-lane',
-      'workflow-3d',
-      'dev-workflow',
-      'factory-pack',
-      'ai-software-factory',
-      'abstract-one-station',
-      'abstract-factory',
-      'whiteboard-workflow',
-      'layered-system',
-      'event-pipeline',
-      'when-an-event-fails',
-      'release-in-steps',
-      'threats-and-fixes',
-      'threats-in-layers',
-      'c4-three-levels',
-      'c4-deployment',
-      'c4-in-layers',
-      'line-to-finish',
-      BLANK,
-    ])
+    expect(cards.map((c) => c.id)).toEqual([...examples, BLANK])
     // A card names the category of its example; the blank diagram is of none.
     expect(cards.filter((c) => c.category === null).map((c) => c.id)).toEqual([BLANK])
     expect(cards.find((c) => c.id === 'line-to-finish')).toMatchObject({
@@ -137,9 +111,9 @@ describe('the cards of the examples browser', () => {
     for (const id of forTesting) expect(cards.some((c) => c.id === id), id).toBe(false)
   })
 
-  it('has twenty-seven cards: twenty-six examples and the blank diagram', () => {
-    expect(cards).toHaveLength(27)
-    expect(cards.filter((c) => c.id !== BLANK)).toHaveLength(26)
+  it('has one card for every example, and the blank diagram', () => {
+    expect(cards).toHaveLength(examples.length + 1)
+    expect(cards.filter((c) => c.id !== BLANK)).toHaveLength(examples.length)
     expect(cards[0].id).toBe('agent-platform-2027')
     expect(cards[cards.length - 1].id).toBe(BLANK)
   })

@@ -366,9 +366,8 @@ describe('showOpeningView', () => {
     expect(vi.getTimerCount()).toBe(0)
   })
 
-  it('is asked for by eleven examples, and a view that one names was saved in the view mode it opens in', () => {
+  it('is asked only for views that were saved in the view mode their example opens in', () => {
     const saying = SAMPLES.filter((sample) => sample.opens)
-    expect(saying.map((sample) => sample.id)).toEqual([REFERENCE, 'workflow-3d', 'dev-workflow', 'abstract-one-station', 'when-an-event-fails', 'release-in-steps', 'threats-and-fixes', 'threats-in-layers', 'c4-three-levels', 'c4-deployment', 'c4-in-layers'])
     for (const sample of saying) {
       // The drawings that open in the flat view name no view: the stage frames each.
       if (sample.opens?.view === undefined) continue

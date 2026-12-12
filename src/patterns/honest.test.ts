@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { CLASSIC_THEME, shapeThemes } from '../art/registry'
+import { CLASSIC_THEME } from '../art/registry'
 import { readFactory, simulate } from '../factory/engine'
 import { groupOf, LUCKS, summaryOf } from '../factory/lucks'
 import { hasLoad, nodeFactoryDefaults, scenariosOf } from '../model/factory'
 import type { ArchDocument, Scenario } from '../model/types'
 import { startDiagram } from '../samples/builder'
 import { drawingProblems } from '../samples/standards'
-import { registerTestThemes } from '../samples/testThemes'
+import { themesUnderTest } from '../samples/testThemes'
 import { readAnswers, usualAnswers } from './answers'
 import { BANDS } from './bands'
 import { blockDocument } from './block'
@@ -22,8 +22,7 @@ import type { Answer, Answers, Block, Part, Pattern, Question } from './types'
  * examples' standards (how it is drawn, how it runs) and the document's own check, with nothing left to fix.
  * No figure of a run stands here: a verdict is asked only to be a sentence, and of the usual answers to keep up.
  */
-registerTestThemes()
-const THEMES = [CLASSIC_THEME, ...shapeThemes().map((theme) => theme.id).filter((id) => id !== CLASSIC_THEME)]
+const THEMES = themesUnderTest()
 
 /** A number that has more than this many values is tried at its least, its usual and its most. */
 const EVERY_VALUE_UP_TO = 8

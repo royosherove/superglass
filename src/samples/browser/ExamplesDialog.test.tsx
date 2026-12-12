@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { registerCommands } from '../../commands/registry'
 import { phasesOf } from '../../model/phases'
 import { useUI, withView } from '../../store/uiStore'
-import { exampleTabs, loadThumbnails } from './catalog'
+import { exampleCards, exampleTabs, loadThumbnails } from './catalog'
 import { card, cards, dialog, dialogOnAPage, doc, focused, inFront, open, press, show, shown, tabs } from './ExamplesDialog.testkit'
 
 /** The tabs and the cards of the examples browser, on the kit's page. Its search has a file of its own. */
@@ -280,14 +280,14 @@ describe('ExamplesDialog', () => {
     expect(focused()).toBe('agent-platform-2027')
   })
 
-  it('has twenty-seven cards in all, and the arrow keys walk the cards of the tab in front from end to end and leave it by neither', () => {
+  it('shows every card under one tab or another, and the arrow keys walk the cards of the tab in front from end to end and leave it by neither', () => {
     open()
     const all = new Set<string | null>()
     for (const tab of exampleTabs()) {
       show(tab.name)
       for (const id of shown()) all.add(id)
     }
-    expect(all.size).toBe(27)
+    expect(all.size).toBe(exampleCards().length)
 
     show('AI factories')
     act(() => card('agent-platform-2027').focus())

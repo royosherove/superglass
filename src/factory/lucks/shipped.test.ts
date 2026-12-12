@@ -124,9 +124,14 @@ interface Counted {
   name: (id: string) => string
 }
 
+/** The count of each load as shipped (no bound moved): several cases ask for the same forty runs. */
+const shippedCounts = new Map<string, Counted>()
 
 /** The forty runs of a shipped load: the scenario's own and the 39 after it. `bound`: the scenario with one expectation's number moved. */
 function count(sample: string, scenarioName: string, whatIfName?: string, bound?: (scenario: Scenario) => Scenario): Counted {
+  const load = JSON.stringify([sample, scenarioName, whatIfName])
+  const kept = bound ? undefined : shippedCounts.get(load)
+  if (kept) return kept
   const doc = loadSample(sample, CLASSIC_THEME) as ArchDocument
   const found = scenariosOf(doc).find((one) => one.name === scenarioName)
   if (!found) throw new Error(`${sample} has no scenario "${scenarioName}": ${scenariosOf(doc).map((one) => one.name).join(', ')}`)
@@ -136,7 +141,10 @@ function count(sample: string, scenarioName: string, whatIfName?: string, bound?
   const graph = readFactory(doc)
   const first = scenario.clock.seed
   const summaries = Array.from({ length: LUCKS }, (_, index) => summaryOf(graph, scenario, whatIf ? { seed: first + index, whatIf: whatIf.id } : { seed: first + index }))
-  return { graph, scenario, tally: tallyOf(summaries, scenario), name: namerOf(graph) }
+  // Frozen: a case that writes into a count that another case reads fails at its own line.
+  const counted = Object.freeze({ graph, scenario, tally: Object.freeze(tallyOf(summaries, scenario)), name: namerOf(graph) })
+  if (!bound) shippedCounts.set(load, counted)
+  return counted
 }
 
 /** What the engine gives now, in the table's own form. */
