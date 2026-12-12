@@ -111,7 +111,12 @@ export interface HintContext {
    * Mac's keyboard has no F2 in reach), `showAll` for "Show everything". Absent when the command has no key right
    * now: the clause is then left out.
    */
-  commandKeys?: { open?: string; add?: string; rename?: string; showAll?: string }
+  commandKeys?: { open?: string; add?: string; rename?: string; showAll?: string; delete?: string }
+  /**
+   * The loop that is picked, by the names of its two shapes (empty for a shape without a name). Null or absent
+   * while none is picked.
+   */
+  homeLoop?: { home: string; end: string } | null
   /**
    * The person's table of gestures (src/pointer/gestures.ts): which drag pans, orbits and selects with a box.
    * Absent: the defaults.
@@ -205,10 +210,25 @@ const NAME_LIMIT = 40
 /** The longest name of a shape the hint spells out in full while a shape is armed: the rest must fit after it. */
 const JOINED_NAME_LIMIT = 24
 
+/** The longest name of a shape the hint spells out in full where it names the two shapes of a loop. */
+const LOOP_NAME_LIMIT = 24
+
 /** A name on one line, cut to `limit` characters with "…" as its last when it is longer. */
 function shortened(name: string, limit: number): string {
   const flat = name.replace(/\s+/g, ' ').trim()
   return flat.length > limit ? `${flat.slice(0, limit - 1).trimEnd()}…` : flat
+}
+
+/**
+ * The picked loop, said by its two shapes, with the key that removes it where Delete has one: `Loop from "Home"
+ * to "East". Press ⌫ to remove it.` A shape without a name is "a shape". Null while no loop is picked. For the
+ * line a picked loop is a selection: what speaks only with nothing selected is silent under it.
+ */
+function pickedLoopHint(ctx: HintContext): string | null {
+  if (!ctx.homeLoop) return null
+  const shape = (name: string): string => (shortened(name, LOOP_NAME_LIMIT) === '' ? 'a shape' : `"${shortened(name, LOOP_NAME_LIMIT)}"`)
+  const what = `Loop from ${shape(ctx.homeLoop.home)} to ${shape(ctx.homeLoop.end)}.`
+  return ctx.commandKeys?.delete ? `${what} Press ${ctx.commandKeys.delete} to remove it.` : what
 }
 
 /**
@@ -257,6 +277,8 @@ function placeHint(ctx: HintContext): string | null {
 function selectionHint(ctx: HintContext, keys: KeyNames): string {
   const { nodes, edges, onlyKind, locked } = ctx.selection
   const in3d = ctx.viewMode === '3d'
+  const pickedLoop = pickedLoopHint(ctx)
+  if (pickedLoop !== null) return pickedLoop
 
   if (nodes === 0 && edges === 0) {
     const place = placeHint(ctx)
@@ -449,8 +471,8 @@ function afterPhases(phases: string | null, sentence: string | null): string | n
  *    the keyboard in its dock, and a person who went to a shape from there (Alt+G) would read what Enter does
  *    on a row in place of what the shape waits for.
  * 4. What the keys do where the keyboard is (`data-status-hint`).
- * 5. With nothing selected: "show only" held by a person, then the diagram inside a shape that is open. Both
- *    change what Esc does, which the bar must not stop saying.
+ * 5. The picked loop, by its two shapes. Else, with nothing selected: "show only" held by a person, then the
+ *    diagram inside a shape that is open. Both change what Esc does, which the bar must not stop saying.
  * 6. What work waits for at the step that rests in Build, with nothing selected: the wait's own sentence.
  * 7. Where the one selected connector goes in or comes out of a diagram inside a shape (`inside`).
  * 8. The open view's hint, with what a run on the stage is of said before it, as before 4 (`phases`); but where that is the view's sentence of rest (`viewRests`), first what 9 says.
@@ -476,6 +498,7 @@ export function statusHint(ctx: HintContext, voices: HintVoices = {}): string {
     said(voices.notice) ??
     (selected ? said(voices.wait) : null) ??
     afterPhases(phases, said(voices.focus)) ??
+    pickedLoopHint(ctx) ??
     placeHint(ctx) ??
     said(voices.wait) ??
     said(voices.inside) ??

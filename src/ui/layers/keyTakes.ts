@@ -108,18 +108,18 @@ export function takeLayerInHand(id: ID): void {
 }
 
 function somethingSelected(): boolean {
-  const { nodeIds, edgeIds } = useUI.getState().selection
-  return nodeIds.length + edgeIds.length > 0
+  const { selection, pickedHomeLoopId } = useUI.getState()
+  return selection.nodeIds.length + selection.edgeIds.length > 0 || pickedHomeLoopId !== null
 }
 
-/** The layer Backspace and Delete take now, or null: with shapes or connectors selected the key is theirs. */
+/** The layer Backspace and Delete take now, or null: with shapes or connectors selected, or a loop picked, the key is theirs. */
 export function layerTheKeyTakes(): ID | null {
   return inHand && !somethingSelected() ? inHand.id : null
 }
 
 /**
  * Backspace or Delete on a layer, from the stage (the layer in hand) or with the keyboard in the list (its
- * active row). Selected shapes and connectors go first and the layer stays; a locked layer stays and says why;
+ * active row). Selected shapes and connectors, or the picked loop, go first and the layer stays; a locked layer stays and says why;
  * otherwise the layer goes exactly as "Delete layer" takes it, with its one undo step and its message.
  */
 export function deleteLayerByKey(id: ID): void {

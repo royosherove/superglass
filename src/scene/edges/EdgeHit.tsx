@@ -13,9 +13,9 @@ import type { Candidate, Contender } from './pickArena'
 import { pixelGrowth, worldPerPixel } from './screen'
 
 /** How close the pointer must come to a connector to be on it: this many screen pixels either side of the line. */
-const PICK_PX = 7
+export const PICK_PX = 7
 /** … and never less than this far beyond the line's own edge, in world units (matters when zoomed far in). */
-const PICK_MARGIN = 1.5
+export const PICK_MARGIN = 1.5
 /** A connector lying on a face it crosses should win over that face (the interaction module ranks hovers the same way). */
 const EDGE_BIAS = 0.5
 /** A target of the second rank is narrower: this many screen pixels either side of its line. */

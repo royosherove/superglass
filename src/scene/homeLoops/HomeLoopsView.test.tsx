@@ -13,10 +13,18 @@ vi.mock('../layerDive', async (original) => {
   return { ...real, presenceOpacity: (id: string) => dive.presence.get(id) ?? real.presenceOpacity(id) }
 })
 
+// The layout of the loops, as it is: counted, so that a row can say that nothing was laid out anew.
+vi.mock('../../geometry/homeLoopLayout', async (original) => {
+  const real = await original<typeof import('../../geometry/homeLoopLayout')>()
+  return { ...real, layoutHomeLoops: vi.fn(real.layoutHomeLoops) }
+})
+
 import { driveByMovie } from '../../factory/movie/driving'
 import { useRun } from '../../factory/runStore'
+import { layoutHomeLoops } from '../../geometry/homeLoopLayout'
+import { selectionColor } from '../../model/colors'
 import { createDocument, createLayer, createNode } from '../../model/defaults'
-import { putHomeLoop } from '../../model/homeLoop'
+import { homeLoopsOf, putHomeLoop } from '../../model/homeLoop'
 import { layerElevation } from '../../model/layers'
 import type { ArchDocument } from '../../model/types'
 import { LIMITS } from '../../model/validate'
@@ -25,6 +33,9 @@ import { useSim } from '../../sim/simStore'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { DIMMED_OPACITY } from '../edges/look'
+import { tintOn } from '../edges/tint'
+import { linearColor } from '../flow/packetBuffers'
+import { interaction } from '../interaction'
 import { HOME_LOOP_LOOK } from './drawn'
 import { HomeLoopsView } from './HomeLoopsView'
 import { PIECE_NUMBERS, PIECES_ROOM, TRAVELLERS_ROOM } from './sheaves'
@@ -58,6 +69,21 @@ function piecesOf(id: string): number[] {
   const { sheaf, firstPiece, pieces } = standing().get(id) as LoopStanding
   const all = ((lineOf(sheaf) as THREE.Mesh).geometry.attributes.instanceStart as THREE.InterleavedBufferAttribute).data.array
   return Array.from(all.slice(firstPiece * PIECE_NUMBERS, (firstPiece + pieces) * PIECE_NUMBERS))
+}
+
+/** The colour that the scene draws the line of a loop in, as the three linear numbers of its first piece. */
+function lineColourOf(id: string): number[] {
+  const { sheaf, firstPiece } = standing().get(id) as LoopStanding
+  const all = ((lineOf(sheaf) as THREE.Mesh).geometry.attributes.instanceColorStart as THREE.InterleavedBufferAttribute).data.array
+  return Array.from(all.slice(firstPiece * PIECE_NUMBERS, firstPiece * PIECE_NUMBERS + 3))
+}
+
+const asDrawn = (hex: string): number[] => linearColor(hex).map(Math.fround)
+/** The colour of the editor's mark on the open diagram, and the colour of a loop of it at rest. */
+const markColour = (): number[] => asDrawn(selectionColor(useDoc.getState().doc.settings.background))
+function ownColour(id: string): number[] {
+  const { doc } = useDoc.getState()
+  return asDrawn(tintOn(homeLoopsOf(doc).find((one) => one.id === id)?.color ?? '', doc.settings.background))
 }
 
 /** How wide the drawn line of a loop is from north to south, by the loop's id. */
@@ -124,7 +150,7 @@ beforeEach(() => {
   } as unknown as WebGLRenderer
   void root.configure({ gl: renderer, frameloop: 'never', dpr: 1, size: { width: 800, height: 600, top: 0, left: 0 }, orthographic: true, camera: { position: [0, 500, 0], zoom: 1 } })
   useDoc.getState().setDocument(loadSample('loops')!)
-  useUI.setState({ viewMode: '2d', shownNodeIds: null, focusLayerIds: [] })
+  useUI.setState({ viewMode: '2d', shownNodeIds: null, focusLayerIds: [], pickedHomeLoopId: null, presenting: false, exporting: false })
 })
 
 afterEach(() => {
@@ -144,6 +170,15 @@ describe('the loops on the stage', () => {
     expect(names()).toEqual([])
     act(() => useUI.setState({ viewMode: '2d' }))
     expect(names()).toHaveLength(3)
+  })
+
+  it('the flat view tells the stage how to find the loop under a press, and the 3D view takes that back', () => {
+    const told = vi.spyOn(interaction, 'setHomeLoopProbe')
+    mount()
+    expect(told).toHaveBeenLastCalledWith(expect.any(Function))
+    act(() => useUI.setState({ viewMode: '3d' }))
+    expect(told).toHaveBeenLastCalledWith(null)
+    told.mockRestore()
   })
 
   it('a loop is in the buffers once: its pieces and at most two arrowheads', () => {
@@ -339,6 +374,52 @@ describe('the loops on the stage', () => {
   })
 })
 
+describe('a picked loop on the stage', () => {
+  const pick = (id: string | null): void => act(() => useUI.getState().pickHomeLoop(id))
+
+  it('picking a loop writes that loop alone and lays out nothing anew', () => {
+    mount()
+    const laidOut = vi.mocked(layoutHomeLoops).mock.calls.length
+    const places = ['h_east', 'h_north', 'h_southwest'].map(piecesOf)
+    expect(lineColourOf('h_east')).toEqual(ownColour('h_east'))
+    pick('h_east')
+    expect(lineColourOf('h_east')).toEqual(markColour())
+    expect(markColour()).not.toEqual(ownColour('h_east'))
+    for (const id of ['h_north', 'h_southwest']) expect(lineColourOf(id)).toEqual(ownColour(id))
+    pick('h_north')
+    expect(['h_east', 'h_north'].map(lineColourOf)).toEqual([ownColour('h_east'), markColour()])
+    pick(null)
+    for (const id of ['h_east', 'h_north', 'h_southwest']) expect(lineColourOf(id)).toEqual(ownColour(id))
+    expect(['h_east', 'h_north', 'h_southwest'].map(piecesOf)).toEqual(places)
+    expect(layoutHomeLoops).toHaveBeenCalledTimes(laidOut)
+  })
+
+  it('picking one of 2,000 loops makes no mesh and no material', () => {
+    act(() => useDoc.getState().setDocument(homeWithMany(LIMITS.loops)))
+    mount()
+    const before = held()
+    pick('h_e1000')
+    const after = held()
+    expect(lineColourOf('h_e1000')).toEqual(markColour())
+    expect(after.meshes).toBe(before.meshes)
+    expect([...after.materials].every((material) => before.materials.has(material))).toBe(true)
+    expect([...after.geometries].every((geometry) => before.geometries.has(geometry))).toBe(true)
+  })
+
+  it('a picture shows a picked loop as every other loop', () => {
+    mount()
+    pick('h_east')
+    for (const plain of [{ exporting: true }, { presenting: true }]) {
+      act(() => useUI.setState(plain))
+      expect(lineColourOf('h_east')).toEqual(ownColour('h_east'))
+      // The pick stands through it, and its mark is back with the editor.
+      expect(useUI.getState().pickedHomeLoopId).toBe('h_east')
+      act(() => useUI.setState({ exporting: false, presenting: false }))
+      expect(lineColourOf('h_east')).toEqual(markColour())
+    }
+  })
+})
+
 const travellersOf = (sheaf: string) => group()?.getObjectByName(`home-loop-travellers:${sheaf}`) as THREE.InstancedMesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>
 
 /** Where the tip of each small arrowhead stands that the scene draws on a loop right now, by its number among the loop's three. */
@@ -421,6 +502,23 @@ describe('the loops while it plays', () => {
     }
     expect([...seen].map(([id, ks]) => [id, [...ks].sort()])).toEqual(LOOPS.map((id) => [id, [0, 1, 2]]))
     expect(travellers()).toBeLessThanOrEqual(3 * LOOPS.length)
+  })
+
+  it('while it plays the travellers of a picked loop travel on in the colour of its mark', () => {
+    mountPlaying('basic')
+    act(() => useSim.getState().play())
+    after(1 / 30)
+    const colourOf = (id: string): number[] => {
+      const { sheaf, firstPiece } = standing().get(id) as LoopStanding
+      const first = (firstPiece / PIECES_ROOM) * TRAVELLERS_ROOM * 3
+      return Array.from((travellersOf(sheaf).instanceColor as THREE.InstancedBufferAttribute).array.slice(first, first + 3))
+    }
+    expect(colourOf('h_review')).toEqual(ownColour('h_review'))
+    act(() => useUI.getState().pickHomeLoop('h_review'))
+    watch(1)
+    expect(travelling('h_review').size).toBeGreaterThan(0)
+    expect(colourOf('h_review')).toEqual(markColour())
+    expect(colourOf('h_ci')).toEqual(ownColour('h_ci'))
   })
 
   it('while a run plays in AI factory they travel too, also while the run itself rests at a step', () => {

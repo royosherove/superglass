@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- In the 2D view, click the line of a loop to pick it. Backspace or Delete removes the loop and keeps both its
+  shapes, and Undo brings it back. Escape lets it go.
 - `superglass pack install` installs a pack only if every file is the same as when it showed the pack.
   On Linux, a y typed before its question is shown does not count.
 - In the simple UI, a hint names the Enter key as your keyboard does: Enter on Windows and Linux, Return on a

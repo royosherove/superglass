@@ -28,6 +28,36 @@ describe('keyNames', () => {
   })
 })
 
+describe('a picked loop in the status line', () => {
+  const loop = { home: 'Home', end: 'East' }
+  const keys = { delete: '⌫', showAll: '⇧A' }
+
+  it('the status line says a picked loop by its two shapes, also inside a diagram of a shape', () => {
+    const said = 'Loop from "Home" to "East". Press ⌫ to remove it.'
+    expect(contextHint(ctx({ homeLoop: loop, commandKeys: keys }))).toBe(said)
+    // What speaks with nothing selected is silent: the open diagram inside a shape, "show only", the view at rest.
+    expect(contextHint(ctx({ homeLoop: loop, commandKeys: keys, inside: 'Inside' }))).toBe(said)
+    expect(contextHint(ctx({ homeLoop: loop, commandKeys: keys, showing: { shown: 2, total: 5 } }))).toBe(said)
+    const voices = { wait: 'Waits for a reviewer.', inside: 'Goes into "Inside".', view: 'Press P to play.', dots: 'Zoom in.', watch: 'Open the values.', phases: 'Scale.', viewRests: true }
+    expect(statusHint(ctx({ homeLoop: loop, commandKeys: keys, inside: 'Inside' }), voices)).toBe(said)
+    // What the hands are doing and where the keyboard is still come first.
+    expect(statusHint(ctx({ homeLoop: loop, commandKeys: keys }), { focus: 'Enter opens the row.' })).toBe('Enter opens the row.')
+    expect(contextHint(ctx({ homeLoop: loop, commandKeys: keys, panHeld: true }))).not.toBe(said)
+    // Without a pick the line says what it said.
+    expect(contextHint(ctx({ commandKeys: keys, inside: 'Inside' }))).not.toContain('Loop')
+  })
+
+  it('names the key of Delete as the registry prints it, and says no key where the command has none', () => {
+    expect(contextHint(ctx({ homeLoop: loop, commandKeys: { delete: 'Backspace' } }))).toBe('Loop from "Home" to "East". Press Backspace to remove it.')
+    expect(contextHint(ctx({ homeLoop: loop }))).toBe('Loop from "Home" to "East".')
+  })
+
+  it('cuts a long name on one line and says a shape without a name as a shape', () => {
+    const long = { home: 'A  shape whose\nname goes on and on', end: '' }
+    expect(contextHint(ctx({ homeLoop: long }))).toBe('Loop from "A shape whose name goes…" to a shape.')
+  })
+})
+
 describe('contextHint', () => {
   it('invites selecting and adding when the Select tool has nothing selected', () => {
     expect(contextHint(ctx())).toBe(

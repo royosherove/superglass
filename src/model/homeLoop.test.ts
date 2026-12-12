@@ -8,6 +8,7 @@ import {
   createHomeLoop,
   dropHomeLoops,
   HOME_LOOP_COLORS,
+  homeLoopResponds,
   homeLoopsOf,
   nextHomeLoopColor,
   patchedHomeLoop,
@@ -73,6 +74,37 @@ describe('the loops of a diagram', () => {
     putHomeLoop(withLoops, loop('h2', 'a', 'c'))
     expect(readFactory(withLoops)).toEqual(readFactory(without))
     expect(Object.keys(withLoops.edges)).toEqual(Object.keys(without.edges))
+  })
+})
+
+describe('a loop within the pointer\'s reach', () => {
+  const never = () => false
+  const always = () => true
+  const h1 = loop('h1', 'a', 'b')
+  /** The row with its shape b on a second layer. */
+  function twoLayers(): ArchDocument {
+    const doc = row()
+    doc.layers.push({ ...doc.layers[0], id: 'upper', name: 'Upper' })
+    doc.nodes.b.layerId = 'upper'
+    return doc
+  }
+  const withLayers = (patch: (layers: ArchDocument['layers']) => void): ArchDocument => {
+    const doc = twoLayers()
+    patch(doc.layers)
+    return doc
+  }
+
+  it('is there while both its shapes are on the stage, on shown layers that are in hand, and not both locked', () => {
+    expect(homeLoopResponds(twoLayers(), h1, never, always)).toBe(true)
+    expect(homeLoopResponds(withLayers((layers) => (layers[1].locked = true)), h1, never, always)).toBe(true)
+  })
+
+  it('a faint loop, a loop off the stage and a loop between two locked layers are not there', () => {
+    expect(homeLoopResponds(withLayers((layers) => (layers[1].visible = false)), h1, never, always)).toBe(false)
+    expect(homeLoopResponds(withLayers((layers) => layers.forEach((layer) => (layer.locked = true))), h1, never, always)).toBe(false)
+    expect(homeLoopResponds(twoLayers(), h1, (layerId) => layerId === 'upper', always)).toBe(false)
+    expect(homeLoopResponds(twoLayers(), h1, never, (shape) => shape !== 'a')).toBe(false)
+    expect(homeLoopResponds(twoLayers(), loop('h9', 'a', 'gone'), never, always)).toBe(false)
   })
 })
 

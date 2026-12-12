@@ -1,9 +1,9 @@
-import { deletedSays } from '../../factory/words/deleted'
+import { deletedSays, loopDeletedSays } from '../../factory/words/deleted'
 import { isNodeEditable } from '../../model/layers'
 import { leftEmptyTold } from '../../model/layersLeft'
 import { inSeveralPhases, phasesOf, sortedForDelete } from '../../model/phases'
 import type { SortedForDelete } from '../../model/phases'
-import type { ArchDocument, Phase } from '../../model/types'
+import type { ArchDocument, ID, Phase } from '../../model/types'
 import { canReopenPrevious } from '../../persistence'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
@@ -40,9 +40,10 @@ function hasSelectedShapes(): boolean {
   return useUI.getState().selection.nodeIds.length > 0
 }
 
-function hasSelection(): boolean {
-  const { selection } = useUI.getState()
-  return selection.nodeIds.length > 0 || selection.edgeIds.length > 0
+/** Whether Delete has something to remove: selected shapes or connectors, or the picked loop. */
+function hasSomethingToDelete(): boolean {
+  const { selection, pickedHomeLoopId } = useUI.getState()
+  return selection.nodeIds.length > 0 || selection.edgeIds.length > 0 || pickedHomeLoopId !== null
 }
 
 /**
@@ -128,7 +129,23 @@ function deedOf(doc: ArchDocument, chosen: SortedForDelete['go'], phase: Phase |
   return { stay, go, remove }
 }
 
+/**
+ * Removes the picked loop and keeps both its shapes, in one step; Undo brings the loop back, not picked. A loop
+ * has no phase: removed while a later phase is in hand it goes from every phase, and that is said in both
+ * interfaces. Otherwise the simple UI's line says that it went, and the classic UI says nothing, as of a shape.
+ */
+function deletePickedLoop(id: ID): void {
+  const doc = currentDoc()
+  const inHand = phaseForNew()
+  const later = phasesOf(doc).some((one) => one.id === inHand)
+  useDoc.getState().removeHomeLoop(id)
+  useUI.getState().pickHomeLoop(null)
+  if (later || lineSpeaks()) toast(loopDeletedSays(shortcutLabel('edit.undo'), later ? FROM_EVERY_PHASE : undefined), lineSpeaks() ? 'success' : undefined)
+}
+
 function deleteSelection(): void {
+  const picked = useUI.getState().pickedHomeLoopId
+  if (picked !== null) return deletePickedLoop(picked)
   const doc = currentDoc()
   const { selection } = useUI.getState()
   const nodes = selectedNodes()
@@ -325,7 +342,7 @@ export function editCommands(): CommandDef[] {
       keys: ['Backspace', 'Delete'],
       keywords: 'remove erase clear trash',
       run: deleteSelection,
-      enabled: hasSelection,
+      enabled: hasSomethingToDelete,
     },
     {
       id: RENAME,

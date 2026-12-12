@@ -184,6 +184,26 @@ export const homeLoopReach = (page: Page, id: string) =>
     return { width: Math.max(...east) - Math.min(...east), depth: Math.max(...south) - Math.min(...south) }
   }, id)
 /**
+ * A point of the line that the stage draws of a loop, on the page: where the piece about the middle of its way
+ * out begins. Null where the stage draws no line for the loop.
+ */
+export const homeLoopPoint = (page: Page, id: string) =>
+  page.evaluate((loopId) => {
+    const { bridge } = window.__app
+    const loops = (bridge.root!.scene as unknown as { getObjectByName(name: string): DrawnLoops | undefined }).getObjectByName('home-loops')
+    const stands = loops?.userData.homeLoopsDrawn?.get(loopId)
+    const line = stands && loops?.getObjectByName(`home-loop-lines:${stands.sheaf}`)
+    if (!stands || !line || stands.pieces === 0) return null
+    // The pieces run from the home out to the end and then back: a quarter of the way along them is about the middle of the way out.
+    const first = (stands.firstPiece + Math.floor(stands.pieces / 4)) * 6
+    const [x, y, z] = line.geometry.attributes.instanceStart.data.array.slice(first, first + 3)
+    const camera = bridge.root!.camera
+    camera.updateMatrixWorld()
+    const rect = bridge.root!.gl.domElement.getBoundingClientRect()
+    const v = camera.position.clone().set(x, y, z).project(camera)
+    return { x: rect.left + ((v.x + 1) / 2) * rect.width, y: rect.top + ((1 - v.y) / 2) * rect.height }
+  }, id)
+/**
  * The small arrowheads that the stage draws on its loops right now, which travel round them while it plays: how
  * many there are, and where the tip of the first of them stands, in the diagram's units. None while nothing plays.
  */

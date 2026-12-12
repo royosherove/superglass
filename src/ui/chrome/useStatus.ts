@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
+import { useShallow } from 'zustand/react/shallow'
 import { isHoldingSelection, onHoldChanged } from '../../commands/hold'
 import { shapeToJoin } from '../../commands/place'
 import { IS_MAC, onCommandsChanged, shortcutLabel } from '../../commands/registry'
 import { connectorLook, stationLook, useRun, waitCard } from '../../factory'
 import type { RunState } from '../../factory'
 import { canEnter, isInsideSubDiagram, openDiagramName } from '../../model/diagrams'
+import { homeLoopsOf } from '../../model/homeLoop'
 import type { ArchDocument, ID } from '../../model/types'
 import { handleFamily, useHandleState } from '../../scene/handles/handleStore'
 import { dropBarSentence, useDropInto } from '../../scene/dropInto/offer'
@@ -54,6 +56,12 @@ function size(record: Record<string, unknown>): number {
  */
 function allLocked(doc: ArchDocument, nodeIds: readonly ID[]): boolean {
   return nodeIds.length > 0 && nodeIds.every((id) => doc.nodes[id]?.locked === true)
+}
+
+/** The names of the two shapes of the picked loop, or null where no loop of the open diagram is picked. */
+function pickedLoopNames(doc: ArchDocument, id: ID | null): { home: string; end: string } | null {
+  const picked = id === null ? undefined : homeLoopsOf(doc).find((one) => one.id === id)
+  return picked ? { home: doc.nodes[picked.home].label, end: doc.nodes[picked.end].label } : null
 }
 
 /**
@@ -166,6 +174,10 @@ function useHintContext(): HintContext {
   // Layers an agent set aside on this page, by name: the bar's sentence says so while nothing is selected (its corner says it always).
   const aside = useAsideNames()
 
+  // The picked loop by the names of its two shapes: the bar says it as it says a selection.
+  const pickedHomeLoopId = useUI((s) => s.pickedHomeLoopId)
+  const homeLoop = useDoc(useShallow((s) => pickedLoopNames(s.doc, pickedHomeLoopId)))
+
   const nodes = selection.nodeIds.length
   const edges = selection.edgeIds.length
   const only = nodes === 1 && edges === 0 ? selection.nodeIds[0] : null
@@ -204,7 +216,8 @@ function useHintContext(): HintContext {
     firstTakesLoop,
     adding,
     // Read from the registry, so the bar names the same keys as the menus and the cheat sheet.
-    commandKeys: { open: shortcutLabel('diagram.open'), add: shortcutLabel('select.add'), rename: shortcutLabel('edit.text'), showAll: shortcutLabel('view.showAll') },
+    commandKeys: { open: shortcutLabel('diagram.open'), add: shortcutLabel('select.add'), rename: shortcutLabel('edit.text'), showAll: shortcutLabel('view.showAll'), delete: shortcutLabel('edit.delete') },
+    homeLoop,
     gestures,
     scroll,
     keys: keyNames(IS_MAC),

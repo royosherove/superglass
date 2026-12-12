@@ -32,6 +32,19 @@ function standsIn(content: Loops): (loop: HomeLoop | null) => boolean {
   return (loop) => isShape(loop?.home) && isShape(loop?.end)
 }
 
+/**
+ * Whether a loop is there for the pointer, by the rule of a connector: both its shapes are on the stage
+ * (`onStage`) and on layers that are shown, neither layer is out of hand (`inert`: out of focus, a ghost), and
+ * not both are locked. A loop that is drawn faint, or not drawn, is not there.
+ */
+export function homeLoopResponds(doc: Pick<ArchDocument, 'nodes' | 'layers'>, loop: HomeLoop, inert: (layerId: ID) => boolean, onStage: (shape: ID) => boolean): boolean {
+  const layerOf = (shape: ID) => doc.layers.find((layer) => layer.id === doc.nodes[shape]?.layerId)
+  const home = layerOf(loop.home)
+  const end = layerOf(loop.end)
+  if (!home?.visible || !end?.visible || !onStage(loop.home) || !onStage(loop.end)) return false
+  return !inert(home.id) && !inert(end.id) && (!home.locked || !end.locked)
+}
+
 /** Adds the loop to the diagram it is handed, after the loops that are there. The diagram itself is changed. */
 export function putHomeLoop(content: Pick<DiagramContent, 'loops'>, loop: HomeLoop): void {
   content.loops = { ...content.loops, [loop.id]: loop }

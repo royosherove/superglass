@@ -39,7 +39,7 @@ export const HOME_LOOP_TRAVEL = {
 } as const
 
 /** The straight pieces of one half of the loop: its length is near enough half the outline of its ellipse. */
-function piecesOfHalf(laid: LaidHomeLoop): number {
+export function piecesOfHalf(laid: Pick<LaidHomeLoop, 'rx' | 'ry'>): number {
   const half = Math.PI * Math.sqrt((laid.rx * laid.rx + laid.ry * laid.ry) / 2)
   return Math.max(HOME_LOOP_LOOK.leastPieces, Math.min(HOME_LOOP_LOOK.mostPieces, Math.round(half / HOME_LOOP_LOOK.pieceLength)))
 }

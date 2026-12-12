@@ -63,6 +63,12 @@ export interface InteractionApi {
    * cursor says "pointer" there. Asked on pointer events and as a gesture ends: keep it cheap.
    */
   setWorkProbe: (probe: ((clientX: number, clientY: number) => boolean) | null) => void
+  /**
+   * Whoever draws the loops says which drawn loop lies under a pointer position, in client pixels, with the
+   * piece of its line there (null takes it back). With the Select tool a click on empty space that lands on such
+   * a line picks the loop; a drag from there does what it does on empty space.
+   */
+  setHomeLoopProbe: (probe: controller.HomeLoopProbe | null) => void
 }
 
 /**
@@ -115,4 +121,5 @@ export const interaction: InteractionApi = {
   claimPointer: controller.claimPointer,
   takePress: controller.takePress,
   setWorkProbe: controller.setWorkProbe,
+  setHomeLoopProbe: controller.setHomeLoopProbe,
 }

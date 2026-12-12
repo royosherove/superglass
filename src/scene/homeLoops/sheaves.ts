@@ -19,6 +19,9 @@ import type { DrawnHomeLoop } from './drawn'
  * Each loop of a sheaf has a room of a fixed size in the arrays, so a loop that lies otherwise is written into
  * its own room and no other loop moves. What is drawn of a loop is worked out again only when its laid entry,
  * one of its two shapes, its colour, the background or the height of its layer is another object or value.
+ *
+ * The loop that is picked wears the editor's mark: the colour of the selection, written over its own room. It is
+ * drawn once, by the line and the meshes that draw every loop, where it lay.
  */
 
 /** A loop that is drawn: how it lies, its two shapes, its colour on this background, the height of its home's layer and its depth slot. */
@@ -119,8 +122,12 @@ export interface HomeLoopSheaves {
   readonly standing: ReadonlyMap<ID, LoopStanding>
   /** How many times the places of a loop were written into the arrays since the beginning, and its colours. */
   readonly writes: { readonly points: number; readonly colours: number }
-  /** Brings the arrays in line with these loops: writes those that are new or drawn otherwise, lets go of those that are gone. */
-  take(loops: readonly LoopToDraw[]): void
+  /**
+   * Brings the arrays in line with these loops: writes those that are new or drawn otherwise, lets go of those
+   * that are gone. The loop that wears the editor's mark (`mark`) has the mark's colour written over its own
+   * room, and its own colour again when the mark goes: a mark moves no loop and makes nothing.
+   */
+  take(loops: readonly LoopToDraw[], mark?: HomeLoopMark | null): void
 }
 
 const ARRAYS = [
@@ -233,10 +240,17 @@ export function placeTravellers(sheaf: LoopSheaf, lap: number, least: (tip: Head
   }
 }
 
-/** What was last drawn of a loop, and from what. */
+/** The loop that wears the editor's mark, and the colour of the mark. */
+export interface HomeLoopMark {
+  id: ID
+  color: Color
+}
+
+/** What was last drawn of a loop, and from what; `wears`: the colour of the mark it was written in, null for its own. */
 interface Kept extends LoopToDraw {
   drawn: DrawnHomeLoop
   sheaf: LoopSheaf
+  wears: Color | null
 }
 
 export function createHomeLoopSheaves(): HomeLoopSheaves {
@@ -299,16 +313,18 @@ export function createHomeLoopSheaves(): HomeLoopSheaves {
     return sheaf.ids.push(id) - 1
   }
 
-  const take = (loops: readonly LoopToDraw[]): void => {
+  const take = (loops: readonly LoopToDraw[], mark: HomeLoopMark | null = null): void => {
     const here = new Set<ID>()
-    const changed: { loop: LoopToDraw; key: string; drawn: DrawnHomeLoop; places: boolean; colours: boolean }[] = []
+    const changed: { loop: LoopToDraw; key: string; drawn: DrawnHomeLoop; wears: Color | null; places: boolean; colours: boolean }[] = []
     for (const loop of loops) {
       const was = kept.get(loop.id)
       const key = JSON.stringify([loop.slot, loop.home.layerId, loop.end.layerId])
       const lies = was !== undefined && was.laid === loop.laid && was.home === loop.home && was.end === loop.end && was.level === loop.level
       const tinted = was !== undefined && was.color === loop.color && was.background === loop.background
       const stays = was?.sheaf.key === key
-      if (was && lies && tinted && stays) {
+      const wears = mark?.id === loop.id ? mark.color : null
+      const marked = was?.wears === wears
+      if (was && lies && tinted && marked && stays) {
         here.add(loop.id)
         continue
       }
@@ -316,21 +332,21 @@ export function createHomeLoopSheaves(): HomeLoopSheaves {
       // A loop with a number that is no number is left out, and the others are drawn.
       if (!finite(drawn)) continue
       if (stays) here.add(loop.id)
-      changed.push({ loop, key, drawn, places: !lies || !stays, colours: !tinted || !stays })
+      changed.push({ loop, key, drawn, wears, places: !lies || !stays, colours: !tinted || !marked || !stays })
     }
     // Those that go leave before any comes: a loop that changes its sheaf then finds the room another left.
     for (const id of [...kept.keys()]) if (!here.has(id)) leave(id)
-    for (const { loop, key, drawn, places, colours } of changed) {
+    for (const { loop, key, drawn, wears, places, colours } of changed) {
       const sheaf = sheafOf(loop, key)
       const was = standing.get(loop.id)
       const seat = was ? seatOf(loop.id) : enter(sheaf, loop.id)
       if (places) writes.points++
       if (colours) writes.colours++
       const pieces = places ? writePlaces(sheaf, seat, drawn) : (was?.pieces ?? 0)
-      if (colours) writeColours(sheaf, seat, drawn.color)
+      if (colours) writeColours(sheaf, seat, wears ?? drawn.color)
       stand(sheaf, loop.id, seat, pieces, Math.min(drawn.heads.length, HEADS_ROOM))
       sheaf.travelled[seat] = { laid: loop.laid, shown: drawn.shown, height: drawn.height }
-      kept.set(loop.id, { ...loop, drawn, sheaf })
+      kept.set(loop.id, { ...loop, drawn, sheaf, wears })
     }
     for (const sheaf of [...sheaves.values()]) if (sheaf.ids.length === 0) sheaves.delete(sheaf.key)
   }

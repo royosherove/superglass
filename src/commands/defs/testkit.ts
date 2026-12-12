@@ -99,6 +99,7 @@ export function resetApp(doc: ArchDocument = sampleDocument()): FakeCamera {
     tool: 'select',
     placing: null,
     selection: { nodeIds: [], edgeIds: [] },
+    pickedHomeLoopId: null,
     hoveredNodeId: null,
     hoveredEdgeId: null,
     activeLayerId: doc.layers[0].id,

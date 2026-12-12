@@ -92,7 +92,8 @@ function cancel(): LetGo | undefined | Promise<LetGo | undefined> {
   // On the way out of nested diagrams each collapse selects the shape it came out of. That selection is the
   // app's doing, so the next press goes on up instead of spending itself on clearing it.
   if (inside && leftByCollapse !== null && ui.selection === leftByCollapse) return wayOut()
-  if (hasSelection()) {
+  // A picked loop is let go as a selection is: one stands only where nothing is selected.
+  if (hasSelection() || ui.pickedHomeLoopId !== null) {
     leftByCollapse = null
     ui.clearSelection()
     return 'selection'

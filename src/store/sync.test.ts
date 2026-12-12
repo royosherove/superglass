@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { homeLoopsOf } from '../model/homeLoop'
 import { useDoc } from './docStore'
 import { startStoreSync } from './sync'
 import { useUI } from './uiStore'
@@ -355,6 +356,69 @@ describe('store sync', () => {
     doc().newDocument('Another')
     expect(ui().activeLayerId).toBe(doc().doc.groundLayerId)
     expect(ui().focusLayerIds).toEqual([])
+  })
+})
+
+describe('store sync: a picked loop', () => {
+  /** Two layers, a shape on each and a third beside the first, with a loop from the first to the second, picked. */
+  function picked() {
+    doc().newDocument('Sync')
+    const bottom = doc().doc.layers[0].id
+    const top = doc().addLayer({ where: 'above' })
+    const a = doc().addNode({ layerId: bottom })
+    const b = doc().addNode({ layerId: top })
+    const c = doc().addNode({ layerId: bottom })
+    const loop = doc().addHomeLoop({ home: a, end: b })!
+    useUI.setState({ viewMode: '2d', presenting: false })
+    ui().pickHomeLoop(loop)
+    return { bottom, top, a, b, c, loop }
+  }
+  const pick = () => ui().pickedHomeLoopId
+  afterEach(() => useUI.setState({ viewMode: '2d', presenting: false, pickedHomeLoopId: null }))
+
+  it('a pick stays through a change that leaves its loop in reach', () => {
+    const { a, c, top, loop } = picked()
+    doc().updateNode(a, { position: { x: 40 } })
+    doc().removeItems([c], [])
+    doc().updateLayer(top, { locked: true })
+    expect(pick()).toBe(loop)
+  })
+
+  it('a pick is let go when its loop, a shape of it or its view goes, and when presenting begins', () => {
+    const lost: Record<string, (made: ReturnType<typeof picked>) => void> = {
+      'the loop is removed': ({ loop }) => doc().removeHomeLoop(loop),
+      'the loop is taken back by Undo': () => doc().undo(),
+      'a shape of it is removed': ({ b }) => doc().removeItems([b], []),
+      'a layer of it is hidden': ({ top }) => doc().updateLayer(top, { visible: false }),
+      'both its layers are locked': ({ bottom, top }) => {
+        doc().updateLayer(bottom, { locked: true })
+        doc().updateLayer(top, { locked: true })
+      },
+      'a layer of it goes out of focus': ({ bottom }) => useUI.setState({ focusLayerIds: [bottom] }),
+      'a layer of it turns to a ghost': ({ top }) => useUI.setState({ ghostLayerIds: [top] }),
+      'a shape of it is taken off the stage': ({ a, c }) => useUI.setState({ shownNodeIds: [a, c] }),
+      'the view turns to 3D': () => useUI.setState({ viewMode: '3d' }),
+      'presenting begins': () => useUI.setState({ presenting: true }),
+      'the diagram inside a shape opens': ({ c }) => {
+        doc().createSubDiagram(c)
+        doc().enterDiagram(c)
+      },
+      'another document comes': () => doc().newDocument('Another'),
+    }
+    for (const [what, happens] of Object.entries(lost)) {
+      const made = picked()
+      expect(pick(), what).toBe(made.loop)
+      happens(made)
+      expect(pick(), what).toBeNull()
+    }
+  })
+
+  it('another document that has a loop of the same id does not take the pick over', () => {
+    const { loop } = picked()
+    const same = structuredClone(doc().doc)
+    doc().setDocument({ ...same, id: 'another' })
+    expect(homeLoopsOf(doc().doc).map((one) => one.id)).toEqual([loop])
+    expect(pick()).toBeNull()
   })
 })
 

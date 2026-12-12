@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { deletedSays } from './deleted'
+import { deletedSays, loopDeletedSays } from './deleted'
 
 describe('what Delete says went, in the simple UI', () => {
   it('says the five forms, with Undo’s key and without one: one shape by its name, a shape with its connectors, several shapes, shapes and connectors, connectors alone; “it” for one thing; a shape with no name is “a shape”, and a long name is cut', () => {
@@ -25,5 +25,13 @@ describe('what Delete says went, in the simple UI', () => {
     expect(deletedSays({ name: 'Claude Code', shapes: 1, connectors: 0 }, undefined, ONE)).toBe(`Deleted Claude Code. ${ONE} Undo brings them back.`)
     const SEVERAL = 'The layers “A” and “B” had nothing left on them and were removed.'
     expect(deletedSays({ shapes: 3, connectors: 4 }, 'Ctrl+Z', SEVERAL)).toBe(`Deleted 3 shapes and 4 connectors. ${SEVERAL} Ctrl+Z brings them back.`)
+  })
+})
+
+describe('what Delete says of a picked loop', () => {
+  it('says that the loop went and how it comes back, with where it went from and with Undo’s key or its name', () => {
+    expect(loopDeletedSays('⌘Z')).toBe('Deleted the loop. ⌘Z brings it back.')
+    expect(loopDeletedSays('Ctrl+Z', 'from every phase')).toBe('Deleted the loop from every phase. Ctrl+Z brings it back.')
+    expect(loopDeletedSays(undefined)).toBe('Deleted the loop. Undo brings it back.')
   })
 })

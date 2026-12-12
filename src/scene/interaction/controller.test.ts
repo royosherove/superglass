@@ -8,7 +8,7 @@ import { IS_MAC, registerCommands, unregisterCommands } from '../../commands/reg
 import { RENAME } from '../../commands/renameId'
 import { createDocument, createEdge, createLayer, createNode } from '../../model/defaults'
 import type { NewNodeInput } from '../../model/defaults'
-import type { ArchDocument, ID } from '../../model/types'
+import type { ArchDocument, ID, Vec3 } from '../../model/types'
 import { DEFAULT_GESTURES } from '../../pointer/gestures'
 import type { Gestures } from '../../pointer/gestures'
 import { useDoc } from '../../store/docStore'
@@ -38,6 +38,7 @@ import {
   nodePointerEnter,
   nodePointerLeave,
   onStageClick,
+  setHomeLoopProbe,
   setOnRimArrow,
   setWorkProbe,
   takePress,
@@ -3052,5 +3053,126 @@ describe('connection dots are offered to a hand that points, not to what the vie
     viewMoves()
     fire('pointermove', 0, -52, { buttons: 0 })
     expect(useVisuals.getState().dotHostId).toBeNull()
+  })
+})
+
+describe('the line of a loop under a press', () => {
+  /** The drawn line of a loop, a little over the base layer and clear of every shape: from (100, 500) east to (600, 500). */
+  const LINE: Vec3[] = [
+    { x: 100, y: 4, z: 500 },
+    { x: 600, y: 4, z: 500 },
+  ]
+  const picked = () => ui().pickedHomeLoopId
+
+  beforeEach(() => {
+    useUI.setState({ pickedHomeLoopId: null, presenting: false })
+    setHomeLoopProbe((x, y) => (x >= 100 && x <= 600 && Math.abs(y - 500) <= 7 ? { id: 'h1', piece: LINE } : null))
+  })
+  afterEach(() => {
+    setHomeLoopProbe(null)
+    useUI.setState({ pickedHomeLoopId: null, presenting: false })
+  })
+
+  it('a click on a loop picks it and empties the selection; selecting a shape lets it go', () => {
+    select(['a'], ['ab'])
+    click(300, 503)
+    expect(picked()).toBe('h1')
+    expect(ui().selection).toEqual({ nodeIds: [], edgeIds: [] })
+    scene = onShape('b')
+    click(300, 0)
+    expect(selected()).toEqual(['b'])
+    expect(picked()).toBeNull()
+  })
+
+  it('a click on empty space lets a picked loop go, and with Shift held keeps it', () => {
+    click(300, 503)
+    click(...EMPTY, { shiftKey: true })
+    expect(picked()).toBe('h1')
+    click(...EMPTY)
+    expect(picked()).toBeNull()
+  })
+
+  it('a finger that taps a loop picks it', () => {
+    click(300, 503, { pointerType: 'touch' })
+    expect(picked()).toBe('h1')
+  })
+
+  it('a loop under a shape or a connector is not picked through it', () => {
+    // A shape on a locked layer lies over the line: it takes no press, and the press reaches the stage.
+    load([...SHAPES, { id: 'lid', x: 300, z: 500, layerId: 'upper' }], [['ab', 'a', 'b']])
+    useDoc.getState().updateLayer('upper', { locked: true })
+    scene = onShape('lid')
+    click(300, 503)
+    expect(picked()).toBeNull()
+    // Beside the shape the line is seen, and picked.
+    scene = null
+    click(520, 503)
+    expect(picked()).toBe('h1')
+    // A connector that lies over the line takes the press: the stage is not asked.
+    setHomeLoopProbe(() => ({ id: 'h1', piece: [{ x: 100, y: 4, z: 0 }, { x: 200, y: 4, z: 0 }] }))
+    scene = onConnector('ab')
+    click(150, 0)
+    expect(ui().selection.edgeIds).toEqual(['ab'])
+    expect(picked()).toBeNull()
+  })
+
+  it('a press on a loop that travels does what it does on empty space', () => {
+    // By the table of gestures a plain drag moves the view: what is picked stays, and the drag picks nothing.
+    pressAndDrag(300, 503, 360, 560)
+    expect(ui().gesture).toBeNull()
+    fire('pointerup', 360, 560)
+    expect(picked()).toBeNull()
+    click(300, 503)
+    pressAndDrag(...EMPTY, 760, 760)
+    fire('pointerup', 760, 760)
+    expect(picked()).toBe('h1')
+    // With Cmd or Ctrl the box is drawn, from the line as from empty space: it lets the pick go and picks nothing.
+    pressAndDrag(300, 503, 360, 560, MOD)
+    expect(ui().gesture).toBe('marquee')
+    expect(picked()).toBeNull()
+    fire('pointerup', 360, 560, MOD)
+    expect(picked()).toBeNull()
+  })
+
+  it('with Shift or Option held a click on a loop picks nothing and the selection stays', () => {
+    select(['a'])
+    click(300, 503, { shiftKey: true })
+    click(300, 503, { altKey: true })
+    expect(picked()).toBeNull()
+    expect(selected()).toEqual(['a'])
+  })
+
+  it('two clicks on a loop drop no box there', () => {
+    const before = shapeCount()
+    doubleClick(300, 503)
+    expect(shapeCount()).toBe(before)
+    expect(picked()).toBe('h1')
+    doubleClick(...EMPTY)
+    expect(shapeCount()).toBe(before + 1)
+  })
+
+  it('inside a selected zone a click on a loop picks it, and a drag from there moves the zone', () => {
+    load([...SHAPES, { id: 'zone', kind: 'zone', x: 300, z: 500, size: { width: 400, depth: 300 } }])
+    select(['zone'])
+    click(300, 503)
+    expect(picked()).toBe('h1')
+    expect(selected()).toEqual([])
+    select(['zone'])
+    const was = { ...pos('zone') }
+    pressAndDrag(300, 503, 340, 543)
+    fire('pointerup', 340, 543)
+    expect(pos('zone')).not.toEqual(was)
+    expect(picked()).toBeNull()
+  })
+
+  it('another tool and a stage in front of a room pick no loop', () => {
+    ui().setTool('hand')
+    click(300, 503)
+    ui().setTool('connect')
+    click(300, 503)
+    ui().setTool('select')
+    useUI.setState({ presenting: true })
+    click(300, 503)
+    expect(picked()).toBeNull()
   })
 })

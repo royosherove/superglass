@@ -8,11 +8,11 @@ import { getRoutes } from '../../geometry/routing'
 import { leftDragOnEmpty } from '../../pointer/gestures'
 import { nodeBaseY, pointInFootprint } from '../../model/geometry'
 import { isNodeEditable, layerElevation } from '../../model/layers'
-import type { ID, Vec2 } from '../../model/types'
+import type { ID, Vec2, Vec3 } from '../../model/types'
 import { wordsAreAll } from '../../model/wordsAreAll'
 import { getDoc, useDoc } from '../../store/docStore'
 import type { DocState } from '../../store/docStore'
-import { isLayerInert } from '../../store/selectors'
+import { isLayerInert, isNodeShown } from '../../store/selectors'
 import { useUI } from '../../store/uiStore'
 import type { UIState } from '../../store/uiStore'
 import { escLetGo, nameLeads } from '../../ui/chrome/leanPlace'
@@ -40,7 +40,7 @@ import { createMarqueeGesture, emptyPressIsClick } from './gestures/marquee'
 import { createMoveGesture } from './gestures/move'
 import { createPlaceGesture, dropArmedShape } from './gestures/place'
 import { isModifierKey, spaceMeansPan } from './keys'
-import { frontmostHover, rayToPolyline, shapeKeepsPointer } from './pick'
+import { frontmostHover, rayToPolyline, shapeInFrontOf, shapeKeepsPointer } from './pick'
 import { dragThreshold, isPrimaryPress, modsOf, planePoint, pressOf, rayAt, sampleOf, travelled } from './pointer'
 import type { Mods, PointerSample, PressInfo } from './pointer'
 import { edgeReacts, nodeReacts } from './reach'
@@ -98,6 +98,7 @@ let lastPresses: [Event | null, Event | null] = [null, null]
 const takenPresses = new WeakSet<Event>()
 /** Tells whether a piece of work of a run is under a pointer position. Set by whoever draws the work. */
 let workProbe: ((clientX: number, clientY: number) => boolean) | null = null
+let homeLoopProbe: HomeLoopProbe | null = null
 /** Whether each of the last two presses on the stage went down on empty space: a double-click needs both. */
 let emptyPresses: [boolean, boolean] = [false, false]
 /** The DOM event of the press most recently counted as one on empty space. */
@@ -884,6 +885,32 @@ export function setWorkProbe(probe: ((clientX: number, clientY: number) => boole
   refreshOnWork()
 }
 
+/** The drawn loop under a pointer position (client pixels): its id and the piece of its line there, in world space. Null: none. */
+export type HomeLoopProbe = (clientX: number, clientY: number) => { id: ID; piece: readonly Vec3[] } | null
+
+/**
+ * Whoever draws the loops says which drawn loop lies under a pointer position, or takes that back with null. A
+ * loop is no object of the scene: its line is found by numbers, and only by a press that nothing in the scene
+ * claimed (`onStagePointerDown`).
+ */
+export function setHomeLoopProbe(probe: HomeLoopProbe | null): void {
+  homeLoopProbe = probe
+}
+
+/**
+ * The loop that this press picks if it ends as a click, or null. Shift keeps what is selected and Option is the
+ * camera's: neither picks. In front of a room nothing is picked. A shape that takes no press (its layer is locked
+ * or faint) lets the press through to the stage: where it lies in front of the loop's line, the line is not seen
+ * there and is not picked through the shape.
+ */
+function homeLoopUnder(ui: UIState, press: PressInfo): ID | null {
+  if (ui.presenting || press.mods.shift || press.mods.alt) return null
+  const found = homeLoopProbe?.(press.clientX, press.clientY)
+  const ray = found && rayAt(press.clientX, press.clientY)
+  if (!found || !ray) return null
+  return shapeInFrontOf(getDoc(), ray, found.piece, (node) => isNodeShown(node.id)) ? null : found.id
+}
+
 /**
  * Whoever draws the arrows that reach an open diagram from outside says whether the pointer is on the line of
  * one (scene/inside/RimArrows.tsx). Such an arrow ends at a side of its shape, just where that side's connection
@@ -986,7 +1013,11 @@ function onStagePointerDown(e: PointerEvent): void {
   const press = pressOf(e)
   if (ui.tool === 'place') return start(createPlaceGesture(press), e)
   if (ui.tool !== 'select') return
-  emptyPresses[1] = true
+  // The line of a loop under the press: the press does what it does on empty space, and picks the loop if it
+  // ends as a click. Two clicks there drop no box.
+  const loopId = homeLoopUnder(ui, press)
+  const picking = (gesture: Gesture): Gesture => (loopId === null ? gesture : withTap(gesture, () => useUI.getState().pickHomeLoop(loopId)))
+  emptyPresses[1] = loopId === null
   emptyPressEvent = e
   // Option-drag belongs to the camera in the 3D view: it orbits.
   if (orbits(ui, e)) return
@@ -997,14 +1028,14 @@ function onStagePointerDown(e: PointerEvent): void {
     const clear = (): void => {
       if (!press.mods.shift) useUI.getState().clearSelection()
     }
-    return start(withTap(alongTheStack(press, zoneId, createMoveGesture(press, zoneId, null, { clickSelects: false })), clear), e)
+    return start(picking(withTap(alongTheStack(press, zoneId, createMoveGesture(press, zoneId, null, { clickSelects: false })), clear)), e)
   }
   // Option-drag on empty space pans the flat view: that is the camera's too.
   if (e.altKey) return
   // What the drag of this press does is the person's table's: the box, or the view moves and the press is a
   // tap as a finger's is. A finger moves the view by the camera's own touch map and is never handed over.
   const finger = e.pointerType === 'touch'
-  start(createMarqueeGesture(press, { tapOnly: finger || handsToCamera(press) }), e)
+  start(picking(createMarqueeGesture(press, { tapOnly: finger || handsToCamera(press) })), e)
 }
 
 function onStageDoubleClick(e: MouseEvent): void {

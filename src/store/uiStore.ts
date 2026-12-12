@@ -107,6 +107,11 @@ export interface UIState {
   tool: Tool
   placing: PlacingSpec | null
   selection: Selection
+  /**
+   * The loop that is picked, by its id among the loops of the open diagram: one at a time, beside the selection
+   * and never with it. Kept true by `store/sync.ts`.
+   */
+  pickedHomeLoopId: ID | null
   hoveredNodeId: ID | null
   hoveredEdgeId: ID | null
   /** New items are created on this layer. Kept valid by `store/sync.ts`. */
@@ -245,6 +250,8 @@ export interface UIState {
   /** Replaces the selection (or adds to / toggles within it when `additive`). */
   select: (ids: Partial<Selection>, opts?: { additive?: boolean; toggle?: boolean }) => void
   clearSelection: () => void
+  /** Picks a loop, which empties the selection; null lets the picked loop go. Every `select` and `clearSelection` lets it go too. */
+  pickHomeLoop: (id: ID | null) => void
   setHovered: (hover: { nodeId?: ID | null; edgeId?: ID | null }) => void
   /** Makes a layer the active one because the user asked for it, and pins it for the dive (see `pinnedLayerId`). */
   setActiveLayer: (id: ID) => void
@@ -454,6 +461,7 @@ export function freshSession() {
     tool: 'select',
     placing: null,
     selection: { nodeIds: [], edgeIds: [] },
+    pickedHomeLoopId: null,
     hoveredNodeId: null,
     hoveredEdgeId: null,
     soloRestore: null,
@@ -531,22 +539,29 @@ export const useUI = create<UIState>()((set, get) => ({
         }
         return [...out]
       }
-      set({ selection: { nodeIds: flip(current.nodeIds, nodeIds), edgeIds: flip(current.edgeIds, edgeIds) } })
+      set({ selection: { nodeIds: flip(current.nodeIds, nodeIds), edgeIds: flip(current.edgeIds, edgeIds) }, pickedHomeLoopId: null })
     } else if (opts?.additive) {
       set({
         selection: {
           nodeIds: uniq([...current.nodeIds, ...nodeIds]),
           edgeIds: uniq([...current.edgeIds, ...edgeIds]),
         },
+        pickedHomeLoopId: null,
       })
     } else {
-      set({ selection: { nodeIds: uniq(nodeIds), edgeIds: uniq(edgeIds) } })
+      set({ selection: { nodeIds: uniq(nodeIds), edgeIds: uniq(edgeIds) }, pickedHomeLoopId: null })
     }
   },
 
   clearSelection: () => {
-    const { selection } = get()
-    if (selection.nodeIds.length || selection.edgeIds.length) set({ selection: { nodeIds: [], edgeIds: [] } })
+    const { selection, pickedHomeLoopId } = get()
+    if (selection.nodeIds.length || selection.edgeIds.length) set({ selection: { nodeIds: [], edgeIds: [] }, pickedHomeLoopId: null })
+    else if (pickedHomeLoopId !== null) set({ pickedHomeLoopId: null })
+  },
+
+  pickHomeLoop: (id) => {
+    if (id === null) set({ pickedHomeLoopId: null })
+    else set({ pickedHomeLoopId: id, selection: { nodeIds: [], edgeIds: [] } })
   },
 
   setHovered: (hover) =>

@@ -217,6 +217,44 @@ describe('loops packed into the arrays of their sheaves', () => {
     expect(drawn.writes).toEqual({ points: 3, colours: 7 })
   })
 
+  it('a picked loop is drawn once, in the colour of the selection; let go, it is as it was', () => {
+    const doc = homeOf(3)
+    const loops = loopsToDraw(doc, layoutHomeLoops(doc), SLOTS)
+    const drawn = createHomeLoopSheaves()
+    drawn.take(loops)
+    const ids = ['home>e0', 'home>e1', 'home>e2']
+    const rooms = () => ids.map((id) => roomOf(drawn, id))
+    const travellersOf = (id: string) => [...sheafOf(drawn, id).travellerColours.slice(0, 3 * TRAVELLERS_ROOM)]
+    const atRest = { rooms: rooms(), travellers: travellersOf('home>e1'), sheaves: [...drawn.sheaves.keys()], standing: new Map(drawn.standing) }
+    const mark = '#ffcc00'
+    const inMark = (numbers: number) => Array.from({ length: numbers }, (_, at) => Math.fround(linearColor(mark)[at % 3]))
+    const places = PIECES_ROOM * PIECE_NUMBERS
+
+    drawn.take(loops, { id: 'home>e1', color: mark })
+    // The loop stands where it stood, in the arrays that stood: only its colours are other numbers, and they are the mark's.
+    expect([...drawn.sheaves.keys()]).toEqual(atRest.sheaves)
+    expect(drawn.standing).toEqual(atRest.standing)
+    const [e0, e1, e2] = rooms()
+    expect([e0, e2]).toEqual([atRest.rooms[0], atRest.rooms[2]])
+    expect(e1.slice(0, places)).toEqual(atRest.rooms[1].slice(0, places))
+    expect(e1.slice(places, 2 * places)).toEqual(inMark(places))
+    expect(e1.slice(2 * places, 2 * places + HEADS_ROOM * HEAD_NUMBERS)).toEqual(atRest.rooms[1].slice(2 * places, 2 * places + HEADS_ROOM * HEAD_NUMBERS))
+    expect(e1.slice(2 * places + HEADS_ROOM * HEAD_NUMBERS)).toEqual(inMark(3 * HEADS_ROOM))
+    expect(travellersOf('home>e1')).toEqual(inMark(3 * TRAVELLERS_ROOM))
+    expect(drawn.writes).toEqual({ points: 3, colours: 4 })
+
+    // The same mark again writes nothing; the mark on another loop writes the two whose mark changed; let go, every number is as it was.
+    drawn.take(loops, { id: 'home>e1', color: mark })
+    expect(drawn.writes).toEqual({ points: 3, colours: 4 })
+    drawn.take(loops, { id: 'home>e2', color: mark })
+    expect(drawn.writes).toEqual({ points: 3, colours: 6 })
+    expect(roomOf(drawn, 'home>e1')).toEqual(atRest.rooms[1])
+    drawn.take(loops)
+    expect(drawn.writes).toEqual({ points: 3, colours: 7 })
+    expect(rooms()).toEqual(atRest.rooms)
+    expect(travellersOf('home>e1')).toEqual(atRest.travellers)
+  })
+
   it('a loop whose drawn numbers are not all finite is left out, and the others are drawn', () => {
     const doc = homeOf(3)
     const drawn = createHomeLoopSheaves()

@@ -55,6 +55,8 @@ export function createMarqueeGesture(press: PressInfo, options: MarqueeOptions =
   const begin = (): void => {
     dragging = true
     if (options.tapOnly) return
+    // A box catches no loop and may catch nothing at all: the picked loop is let go as the box begins.
+    useUI.getState().pickHomeLoop(null)
     origin = stageOrigin()
     // The camera cannot move during the gesture, so everything is projected to the screen once.
     const doc = getDoc()

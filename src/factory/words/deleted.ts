@@ -1,7 +1,7 @@
 /*
  * What Delete says went, in the simple UI (UI-v2), where what the app says stands at the right of the place
  * line: the classic UI's Delete says nothing. Pure, and in the first download: the delete's deed reads it
- * (src/commands/defs/edit.ts).
+ * (src/commands/defs/edit.ts). A picked loop, the line from a shape out to another and back, has its own sentence.
  */
 
 /** The longest name of a shape the sentence spells out in full, as the status bar cuts one. */
@@ -37,4 +37,12 @@ export function deletedSays({ name, shapes, connectors, from }: Deleted, undoKey
   const what = [[things, lines].filter((part) => part !== '').join(' and '), from ?? ''].filter((part) => part !== '').join(' ')
   const one = shapes + connectors === 1 && leftEmpty === ''
   return [`Deleted ${what}.`, leftEmpty, `${undoKey ?? 'Undo'} brings ${one ? 'it' : 'them'} back.`].filter((part) => part !== '').join(' ')
+}
+
+/**
+ * What Delete says of the picked loop that went: "Deleted the loop. ⌘Z brings it back." · "Deleted the loop from
+ * every phase. ⌘Z brings it back." `undoKey` and `from` as `deletedSays` takes them.
+ */
+export function loopDeletedSays(undoKey: string | undefined, from?: string): string {
+  return `Deleted ${['the loop', from ?? ''].filter((part) => part !== '').join(' ')}. ${undoKey ?? 'Undo'} brings it back.`
 }
