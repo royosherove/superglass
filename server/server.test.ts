@@ -580,6 +580,30 @@ describe('errors and limits', () => {
     expect((await call('GET', '/api/diagrams/from-afar')).status).toBe(404)
   })
 
+  it('refuses what a page that was not served from this machine loads as a picture, a script or a frame', async () => {
+    const loaded = { 'Sec-Fetch-Site': 'cross-site', 'Sec-Fetch-Dest': 'image' }
+    const unnamed = await call('GET', '/api/health', undefined, loaded)
+    expect(unnamed.status).toBe(403)
+    expect(unnamed.body.error).toBe('Requests from a page of another site are not allowed: this API is for pages and programs on this machine.')
+    const named = await call('GET', '/api/health', undefined, { ...loaded, Referer: 'https://example.com/page' })
+    expect(named.status).toBe(403)
+    expect(named.body.error).toBe('Requests from https://example.com are not allowed: this API is for pages and programs on this machine.')
+
+    await call('POST', '/api/diagrams', { id: 'watched' })
+    const stream = await fetch(`${base}/api/diagrams/watched/events?client=browser-1`, { headers: { 'Sec-Fetch-Site': 'cross-site', 'Sec-Fetch-Dest': 'script' } })
+    await stream.body?.cancel()
+    expect(stream.status).toBe(403)
+  })
+
+  it('answers what a page of this machine loads under its other name, an address that a person opened, and a program', async () => {
+    const otherName = await call('GET', '/api/health', undefined, { 'Sec-Fetch-Site': 'cross-site', 'Sec-Fetch-Dest': 'image', Referer: 'http://localhost:3000/board' })
+    expect(otherName.status).toBe(200)
+    expect(otherName.headers.get('access-control-allow-origin')).toBeNull()
+    expect((await call('GET', '/api/health', undefined, { 'Sec-Fetch-Site': 'cross-site', 'Sec-Fetch-Dest': 'document', Referer: 'https://example.com/' })).status).toBe(200)
+    expect((await call('GET', '/api/health', undefined, { 'Sec-Fetch-Site': 'cross-site', Origin: 'http://localhost:5173' })).status).toBe(200)
+    expect((await call('GET', '/api/health')).status).toBe(200)
+  })
+
   it('only answers requests addressed to this machine', async () => {
     const forged = await raw('GET', '/api/health', { Host: 'evil.example.com' })
     expect(forged.status).toBe(403)

@@ -583,7 +583,7 @@ describe('who is at work', () => {
 
   it('does not tell a page of another port of this machine: its stream says every other event as before, and nothing of who is at work', async () => {
     await onItsOwnServer(CONFIG.limits, async (at) => {
-      const pages: Array<Record<string, string>> = [{ Origin: 'http://127.0.0.1:9999' }, { Origin: 'http://localhost:9999', 'Sec-Fetch-Site': 'same-site' }, { Origin: 'http://[::1]:9999' }, { 'Sec-Fetch-Site': 'cross-site' }]
+      const pages: Array<Record<string, string>> = [{ Origin: 'http://127.0.0.1:9999' }, { Origin: 'http://localhost:9999', 'Sec-Fetch-Site': 'same-site' }, { Origin: 'http://[::1]:9999' }, { 'Sec-Fetch-Site': 'cross-site', Referer: 'http://localhost:9999/' }]
       const open = () => Promise.all(pages.flatMap((headers) => STREAMS.map((pathname) => listenTo(pathname, at, headers))))
       const change = async (label: string) => expect((await call('POST', '/api/diagrams/flow/ops', { ops: [{ op: 'addShape', concept: 'service', label }] }, at)).status).toBe(200)
       const early = await open()

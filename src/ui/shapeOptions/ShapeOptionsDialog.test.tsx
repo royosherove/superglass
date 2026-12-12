@@ -442,6 +442,23 @@ describe('Undo inside the dialog', () => {
     expect(node(id).label).toBe('Engineer')
   })
 
+  it('brings a change again on Mod+Y as on Shift+Mod+Z from a control that is no text field, and leaves a text field its own', () => {
+    const [id] = open(['Developer'])
+    type(name(), 'Engineer')
+    act(() => name().blur())
+    for (const held of [{ ctrlKey: true }, { metaKey: true }]) {
+      for (const redo of [{ name: 'y' }, { name: 'z', shiftKey: true }]) {
+        key(tab('In a run'), 'z', held)
+        expect(node(id).label).toBe('Developer')
+        key(name(), redo.name, { ...held, shiftKey: redo.shiftKey })
+        expect(node(id).label).toBe('Developer')
+        key(tab('In a run'), redo.name, { ...held, shiftKey: redo.shiftKey })
+        expect(node(id).label).toBe('Engineer')
+      }
+    }
+    expect(ui().dialog).toBe(OPTIONS)
+  })
+
   it('has "Undo" in its foot with the command\'s chord, greyed while there is nothing to take back', () => {
     const [id] = open(['Developer'])
     const undo = () => dialog()!.querySelector<HTMLElement>('[data-shape-options="undo"]')!

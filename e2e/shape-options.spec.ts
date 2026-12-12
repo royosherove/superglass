@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
 import type { Locator, Page } from '@playwright/test'
 import { openApp, shapeOnPage, ui } from './helpers.ts'
+import { pressChord, tellPlatform } from './keys.ts'
 
 /**
  * "Options…": one dialog for everything a shape has: its options, such as its decision and what it runs as,
@@ -168,6 +169,25 @@ test('a field holds at once as one step, and Mod+Z inside the dialog takes it ba
   await expect.poll(async () => (await shape(page, id)).factory?.workers).not.toBe(3)
   expect(await ui(page, 'dialog')).toBe(OPTIONS)
 })
+
+for (const platform of ['windows', 'mac'] as const) {
+  test(`on ${platform}: in a shape's Options both keys of Redo bring back a change that Undo took, and the dialog stays open`, async ({ page }) => {
+    await tellPlatform(page, platform)
+    const id = await openOn(page, 'Developer')
+    await row(page, 'At once').fill('3')
+    await page.keyboard.press('Enter')
+    expect((await shape(page, id)).factory?.workers).toBe(3)
+    // From a control that is no text field: in a field the chord is the field's own.
+    await tab(page, 'In a run').focus()
+    for (const redo of ['Mod+Y', 'Shift+Mod+Z']) {
+      await pressChord(page, 'Mod+Z', platform)
+      await expect.poll(async () => (await shape(page, id)).factory?.workers, redo).not.toBe(3)
+      await pressChord(page, redo, platform)
+      await expect.poll(async () => (await shape(page, id)).factory?.workers, redo).toBe(3)
+      expect(await ui(page, 'dialog'), redo).toBe(OPTIONS)
+    }
+  })
+}
 
 test('Esc keeps a note half typed and closes; a number half typed is given back first and the dialog stands', async ({ page }) => {
   const id = await openOn(page, 'Developer')

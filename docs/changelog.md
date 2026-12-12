@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- The API refuses a picture, a script or a frame that a web page not served from this computer loads from it,
+  as it already refused that page's calls. A link to the API that you press on such a page is answered, and so
+  is every program.
+- On Windows, a command that opens the app (`superglass start`, `superglass open`) opens the browser only for
+  an address without `|`, `<`, `>`, `^` or `"`, and with `%` only before two hexadecimal digits. Any other
+  address is printed for you to open yourself. Every address the app makes itself still opens.
+- The pages under `docs/` now give each keyboard shortcut for both keyboards the first time it appears on a
+  page: the Windows and Linux keys first, then the Mac keys in brackets, as in Ctrl+J (Cmd+J on a Mac). Nothing
+  changes in the app.
+- In a shape's Options, Ctrl+Y now redoes a change that Undo took back, as Ctrl+Shift+Z does (Cmd+Y and
+  Shift+Cmd+Z on a Mac). In a text field the key stays the field's own.
 - `superglass pack check <folder> --page` prints a README for a pack of shapes, made from the pack's own
   files: what it is about, a table of its shapes and how to open its example drawing.
 - A pack of shapes for entity relationship diagrams is in `examples/extra-shapes/er`: entities, attributes,

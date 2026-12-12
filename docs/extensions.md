@@ -37,7 +37,7 @@ travels with it when the folder is copied or put under version control.
 The earlier states of each extension are kept under `extensions/.history/` (the last 10 of a view), so that a
 change can be put back; that folder need not go under version control.
 
-Undo (Ctrl+Z) is the drawing's: adding, changing, switching or taking out an extension is never a step of it.
+Undo, Ctrl+Z (Cmd+Z on a Mac), is the drawing's: adding, changing, switching or taking out an extension is never a step of it.
 "Put back" in File, Extensions is the extension's own way back.
 
 ## From a sentence to the screen

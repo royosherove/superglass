@@ -4002,8 +4002,9 @@ letter, a digit, period, comma or slash) where a command stands on that chord, a
 type a character, so read by the character alone Ctrl+Alt+N could not be pressed on a Polish or Czech keyboard.
 Alt+← and Alt+→ in a text field are
 cancelled off a Mac (`src/commands/staysOnPage.ts`), so the browser does not leave the page; on a Mac they move the
-caret by a word. Avoid browser-reserved chords (⌘N, ⌘T, ⌘W, ⌘L, ⌘R, ⌘Q
-and friends). When several commands share a chord, the first registered one that is enabled wins.
+caret by a word. Avoid chords that a browser or the system keeps (⌘N, ⌘T, ⌘W, ⌘L, ⌘R, ⌘Q
+and friends): `src/commands/browserKeys.ts` lists them for a Mac and for Windows and Linux, and
+`src/commands/defs/platformKeys.test.ts` fails when a command stands on one. When several commands share a chord, the first registered one that is enabled wins.
 
 The hotkey dispatcher (`installHotkeys` in the registry) also holds to these:
 

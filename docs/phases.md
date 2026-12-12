@@ -9,7 +9,7 @@ opens in the view "Phases", on its first phase.
 ## Add phases
 
 Phases have a view of their own in the AI factory interface, with no key of its own: the tab "Phases", or Factory,
-Views, "Phases view", or "Go to Phases" in the list of commands (Ctrl+K; Cmd+K on a Mac).
+Views, "Phases view", or "Go to Phases" in the list of commands, Ctrl+K (Cmd+K on a Mac).
 
 On a drawing with no phases the view shows a card with one button, "Add phases to this drawing". It makes two
 phases, "Today" and "Next", in one step of Undo. What is drawn already is in "Today". "Next" is in hand: it is the
@@ -45,7 +45,7 @@ gone from a phase, or a phase changes a number, the status bar says "This run is
 ## Say when a thing comes and goes
 
 - **Draw it in its phase.** In the view "Phases", what you draw while a phase is in hand comes in with that phase:
-  a shape, a connector, a block and a copy (Duplicate, Paste, a drag with Alt or Option held). With "All phases at
+  a shape, a connector, a block and a copy (Duplicate, Paste, a drag with Alt held, or Option on a Mac). With "All phases at
   once" and in every other view, what you draw is there from the first phase; a copy keeps what its original says.
 - **Choose for what is selected.** While shapes or connectors are selected, the window shows two fields, "Comes in
   with" and "Gone from" ("it stays": gone from no phase), in place of what the phase brings, its number, "Roadmap"

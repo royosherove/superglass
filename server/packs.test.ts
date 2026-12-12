@@ -580,7 +580,7 @@ describe('who is told the packs of a workspace', () => {
 
   it('no page of another site or of another local port: it is refused before anything is looked up', async () => {
     await lay('mine/router.svg')
-    const refused = await fetch(`${base}/api/packs`, { headers: { 'Sec-Fetch-Site': 'cross-site' } })
+    const refused = await fetch(`${base}/api/packs`, { headers: { 'Sec-Fetch-Site': 'cross-site', Referer: 'http://localhost:3000/' } })
     expect(refused.status).toBe(403)
     expect(await refused.json()).toMatchObject({ error: 'The packs of a workspace are told to programs on this computer and to the Superglass app this server serves, not to other web pages.' })
     expect(await statusFrom({ Origin: 'http://localhost:3000' })).toBe(403)
@@ -593,7 +593,7 @@ describe('who is told the packs of a workspace', () => {
   })
 
   it.each<[number, string, RequestInit]>([
-    [403, '/api/packs/mine/icons?name=router', { headers: { 'Sec-Fetch-Site': 'cross-site' } }],
+    [403, '/api/packs/mine/icons?name=router', { headers: { 'Sec-Fetch-Site': 'cross-site', Referer: 'http://localhost:3000/' } }],
     [404, '/api/packs/no-such/icons?name=router', {}],
     [404, '/api/packs/mine/elsewhere', {}],
     [405, '/api/packs', { method: 'POST' }],

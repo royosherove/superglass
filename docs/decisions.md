@@ -8,16 +8,16 @@ under the same number, in what is mailed afterwards.
 
 1. Select the shape (or several shapes and connectors; with nothing selected the decision is about the whole
    drawing).
-2. Press Ctrl+K, type "add a decision", Enter. ("decision" alone finds it too, under the shape "Decision" and
+2. Press Ctrl+K (Cmd+K on a Mac), type "add a decision", Enter. ("decision" alone finds it too, under the shape "Decision" and
    the kind "Decision model".)
-3. The keyboard is in "What was decided". Type it, Tab, type why, Ctrl+Enter.
+3. The keyboard is in "What was decided". Type it, Tab, type why, Ctrl+Enter (Cmd+Enter on a Mac).
 
 Tab walks the form in the order of the page: What was decided, Why, What else was considered (an option and why
 not, as many as eight), What follows, State, Decided by, On, About. Tab stops at fields alone, so a sentence typed
 after a Tab always lands in a field: in an option, Enter goes on to the next option (a new row once this one says
 something; the button "Add another" does the same for a pointer), and Backspace in an empty option removes it. An
 option removed by its "x" leaves the keyboard in the option before; if it had words, "Option 2 removed. Put it
-back" stands under the options and one Ctrl+Z in the form puts it back, until you type on. Ctrl+Enter saves from
+back" stands under the options and one Ctrl+Z (Cmd+Z on a Mac) in the form puts it back, until you type on. Ctrl+Enter saves from
 anywhere in the dialog, a button of its foot and the "x" too. The message "D1 saved" goes when the save is undone.
 Esc, Cancel and a press beside the dialog change nothing. One save is one undo step. Words you typed are never left in
 silence: Esc, the "x" and a press beside the dialog first ask "Save or cancel your changes" (with "Discard them");

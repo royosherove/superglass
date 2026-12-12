@@ -2,7 +2,8 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { doors } from '../../tutorials/doors'
 import type { Tutorial } from '../../tutorials/types'
-import { allCommands, commandsForChord, getCommand, installHotkeys, IS_MAC, isFunctionKey, keysOn, registerCommands, shortcutLabel, shownChord, unregisterCommands } from '../registry'
+import { BROWSER_KEYS } from '../browserKeys'
+import { allCommands, canonicalChord, commandsForChord, getCommand, installHotkeys, IS_MAC, isFunctionKey, keysOn, registerCommands, shortcutLabel, shownChord, unregisterCommands } from '../registry'
 import type { Command, Platform } from '../registry'
 import { registerEveryCommand } from './everyCommand'
 import * as kit from './testkit'
@@ -128,6 +129,39 @@ describe('the chords of every command, on a Mac and on Windows and Linux', () =>
   it('write the key that is Ctrl off a Mac as Mod: a chord that names Ctrl is never heard there', () => {
     const namesCtrl = allCommands().filter((one) => keysOn(one.id, 'other').some((chord) => chord.split('+').includes('Ctrl')))
     expect(namesCtrl.map((one) => one.id)).toEqual([])
+  })
+
+  /** The commands that stand on each chord on a platform, by what they declared for it. */
+  function standingOn(platform: Platform): Map<string, string[]> {
+    const ids = new Map<string, string[]>()
+    for (const one of allCommands())
+      for (const chord of keysOn(one.id, platform).map(canonicalChord)) ids.set(chord, [...(ids.get(chord) ?? []), one.id])
+    return ids
+  }
+  /** What stands on the chord of every row of the table that says `page`, on both platforms. */
+  const onRowsThatSay = (...page: string[]) =>
+    PLATFORMS.flatMap((platform) => {
+      const standing = standingOn(platform)
+      return BROWSER_KEYS[platform].filter((row) => page.includes(row.page)).map((row) => ({ row, platform, ids: standing.get(row.chord) ?? [] }))
+    })
+  const place = ({ row, platform }: { row: { chord: string; where?: string }; platform: Platform }): string =>
+    `${row.chord} (${row.where ?? platform})`
+
+  it('are never one that the page does not hear or one that is left to the browser', () => {
+    const kept = onRowsThatSay('never', 'leave').flatMap((one) => one.ids.map((id) => `${id} on ${place(one)}: ${one.row.use}`))
+    expect(kept).toEqual([])
+  })
+
+  it('are one that a system takes on some computers only for the commands the table names there', () => {
+    const lost = onRowsThatSay('loss')
+    expect(lost.length).toBeGreaterThan(10)
+    expect(Object.fromEntries(lost.map((one) => [place(one), one.ids]))).toEqual(Object.fromEntries(lost.map((one) => [place(one), one.row.only])))
+  })
+
+  it('are one that the app takes from the browser on every chord the table says it takes', () => {
+    const taken = onRowsThatSay('take')
+    expect(taken.length).toBeGreaterThan(40)
+    expect(taken.filter((one) => one.ids.length === 0).map(place)).toEqual([])
   })
 
   it('differ off a Mac for Redo alone: a new exception is written here', () => {

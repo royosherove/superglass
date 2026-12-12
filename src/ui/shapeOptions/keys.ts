@@ -10,8 +10,8 @@ export const UNDO = 'edit.undo'
 const REDO = 'edit.redo'
 
 /**
- * THE KEYS THE DIALOG HEARS BEFORE THE KIT AND BEFORE ITS FIELDS. Mod+Z and Shift+Mod+Z outside a text field take
- * a change back and bring it again without leaving (in a text field the chord is the field's own). And an Esc
+ * THE KEYS THE DIALOG HEARS BEFORE THE KIT AND BEFORE ITS FIELDS. Outside a text field Mod+Z takes a change back
+ * and Shift+Mod+Z or Mod+Y brings it again, without leaving (in a text field the chord is the field's own). And an Esc
  * pressed in a text field is noted with what the field held then, for `leaveByEsc` (./leave.ts): the function
  * this returns hands the note over once, and it is forgotten once the key has been answered by whoever answered it.
  */
@@ -27,11 +27,12 @@ export function useKeysInside(surface: RefObject<HTMLElement | null>): () => Typ
         setTimeout(() => (typedAtEsc.current = null))
         return
       }
-      const z = (e.metaKey || e.ctrlKey) && !e.altKey && e.key.toLowerCase() === 'z'
-      if (!z || isTextInput(e.target)) return
+      const key = (e.metaKey || e.ctrlKey) && !e.altKey ? e.key.toLowerCase() : ''
+      const redoByY = key === 'y' && !e.shiftKey
+      if ((key !== 'z' && !redoByY) || isTextInput(e.target)) return
       e.preventDefault()
       e.stopPropagation()
-      runCommand(e.shiftKey ? REDO : UNDO)
+      runCommand(redoByY || e.shiftKey ? REDO : UNDO)
     }
     document.addEventListener('keydown', onKeyDown, true)
     return () => document.removeEventListener('keydown', onKeyDown, true)

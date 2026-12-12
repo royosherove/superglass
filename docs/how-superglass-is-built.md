@@ -9,8 +9,8 @@ as it is:
 - **"How Superglass is built: the fast lane"**: a finished piece lands after one short check, and the whole browser
   suite runs after the landing.
 
-Open File, "Browse examples", the tab "AI factories": they are its eighth and ninth cards. A click with Ctrl or
-Cmd held opens the second in a diagram tab of its own, beside the first.
+Open File, "Browse examples", the tab "AI factories": they are its eighth and ninth cards. A click with Ctrl held
+(Cmd on a Mac) opens the second in a diagram tab of its own, beside the first.
 
 ## One grid
 
@@ -47,8 +47,8 @@ each tells a fault in roles, and its cure the same day.
 Every shape and every line of the two main diagrams carries a few sentences: point at it and its card shows them;
 select it and the panel beside the drawing shows them too. Two shapes of each example open a diagram inside: the
 Builders and the Long check of the old way ("A seat's pipeline", "Inside the long check"), the Scouts and the Short
-check of the fast lane ("A workflow script", "Inside the short check"). Select the shape and press Ctrl+Enter, or
-Cmd+Enter on a Mac. A diagram inside explains: its shapes take no part in a run, so the shape that opens it keeps
+check of the fast lane ("A workflow script", "Inside the short check"). Select the shape and press Ctrl+Enter
+(Cmd+Enter on a Mac). A diagram inside explains: its shapes take no part in a run, so the shape that opens it keeps
 its own time.
 
 ## The figures

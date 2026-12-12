@@ -867,12 +867,6 @@ describe('default keys', () => {
     }
   })
 
-  it('stay off chords the browser keeps for itself', () => {
-    // Not 'Mod+,': the owner named it for Settings (26 November). Where a browser keeps it all the same, File's last row opens the dialog.
-    const reserved = ['Mod+N', 'Mod+T', 'Mod+W', 'Mod+L', 'Mod+R', 'Mod+Q', 'Shift+Mod+N', 'Shift+Mod+T', 'Shift+Mod+W']
-    for (const chord of reserved) expect(commandsForChord(chord), chord).toEqual([])
-  })
-
   it('repeat on a held key only for nudge, pan, orbit, zoom, spread and the steps of a scenario', () => {
     const repeating = allCommands()
       .filter((c) => c.repeat)

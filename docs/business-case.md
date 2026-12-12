@@ -7,7 +7,7 @@ in figures large enough for the back of a room, with what it rests on said on th
 ## Where it is
 
 - In Simulate, on the card: **Business case…** (beside "More").
-- Ctrl+K, then "business case" (also "budget", "before and after", "one-pager", "ROI").
+- Ctrl+K (Cmd+K on a Mac), then "business case" (also "budget", "before and after", "one-pager", "ROI").
 - **Save the business case as a PDF** saves the page by one press, once today is given.
 
 The dialog opens with the cursor in "A change takes". Tab goes from field to field, Enter saves the PDF, Esc

@@ -24,7 +24,9 @@ program, or reach a network through Superglass.
   server (`npm run dev`) listens on `127.0.0.1` too.
 - It answers only requests addressed to `localhost`, `127.0.0.1` or `[::1]`. Any other name gets `403`, so a
   web page cannot reach it through a name of its own (DNS rebinding).
-- The API refuses a request whose `Origin` header names a page that was not served from this computer.
+- The API refuses a request whose `Origin` header names a page that was not served from this computer. A
+  picture, a script or a frame that such a page loads from the API is refused too, where the browser says which
+  page asks, as every browser since 2023 does. A link to the API that you press on such a page is answered.
 - The agent chat is stricter. Of web pages it answers only the app's own page, because it starts programs
   and spends your tokens.
 - So is the list of your packs, which names a folder of your home: of web pages it answers only the app's own,

@@ -16,6 +16,19 @@ export function fromOwnPage(req: IncomingMessage): boolean {
   return host !== undefined && origin.replace(/^https?:\/\//i, '').toLowerCase() === host.toLowerCase()
 }
 
+/**
+ * The page that loads a request as a picture, a script or a frame, where the browser says that the page is of
+ * another site (`Sec-Fetch-Site: cross-site`): such a request names no `Origin`, so the page is the one its
+ * `Referer` names, or words where the page keeps its address back. To a browser `localhost` and `127.0.0.1`
+ * are two sites, so the page may be one of this computer. Undefined for every other request: a program's, a
+ * page's of this site, and an address that a person opened (`Sec-Fetch-Dest: document`: a link they pressed).
+ */
+export function pageThatLoads(req: IncomingMessage): string | undefined {
+  if (req.headers['sec-fetch-site'] !== 'cross-site' || req.headers['sec-fetch-dest'] === 'document') return undefined
+  const { referer } = req.headers
+  return referer !== undefined && URL.canParse(referer) ? new URL(referer).origin : 'a page of another site'
+}
+
 /** True for an address of this computer's own loopback interface, as a socket says it. */
 export function isLoopback(address: string | undefined): boolean {
   return address !== undefined && (address === '::1' || /^(::ffff:)?127(\.\d{1,3}){3}$/.test(address))

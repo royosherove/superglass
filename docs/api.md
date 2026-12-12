@@ -1212,7 +1212,7 @@ than 16 pixels long) is passed over: the drawing opens whole in sight, as it doe
 
 With `diagram` (a diagram inside a shape) the mark is that diagram's own: each diagram has one start view at the
 most, and the drawing still opens with the main diagram's. A person who goes inside the shape by their own press
-(Cmd or Ctrl with a double click, the chip in its corner, the command, the row of its card) is then shown its
+(Ctrl with a double click, or Cmd on a Mac, the chip in its corner, the command, the row of its card) is then shown its
 diagram from that
 view, flat or in 3D as the view was saved, and `say` names the diagram: `"Close" (v3) is the start view of
 sub-diagram "Inside the API" (g1): going inside shows it from there.` A start view from which the stage would
@@ -2683,10 +2683,10 @@ is looked at again at every question, so a pack is there at the next one after t
 `examples/packs/hello/` is a pack to copy, and the copy is all there is to do: the server makes the empty
 folder `packs/` when it starts, where nothing stands under that name.
 In the app, "My shapes" in the Insert menu shows the icons of each pack.
-**Settings** (Cmd/Ctrl+,), under **Icon packs**, lists what is installed: the icon sets and packs that come with
+**Settings**, Ctrl+Comma (Cmd+Comma on a Mac), under **Icon packs**, lists what is installed: the icon sets and packs that come with
 Superglass, your packs, and the icon sets you added ([extensions.md](extensions.md), "An icon set"). Each group
-shows its folder, with a button that copies the path, and the tab says how to add more. In the list of commands
-(Cmd/Ctrl+K), type "icon pack".
+shows its folder, with a button that copies the path, and the tab says how to add more. In the list of commands,
+Ctrl+K (Cmd+K on a Mac), type "icon pack".
 
 - **With the small file `superglass-pack.json`** a pack says what it is: `{ "format": "superglass-pack", "version": 1,
   "name": "Hello pack", "about": "…", "release": "1.0.0", "brings": { "icons": { "contract": 1 } } }`. Its
@@ -2774,13 +2774,13 @@ server's gate, as at every address), nothing is written by them and no program i
 
 They answer programs on this computer and the app this server serves, also through a development server that
 passes `/api` on. Their answers name a folder of your home, so any other page (another site's, or one of
-another local port) gets a `403` before the folder is looked at: `The packs of a workspace are told to programs
-on this computer and to the Superglass app this server serves, not to other web pages.` That holds where the
-browser says which page asks, as every browser since 2023 does. An older one's request for a picture or a
-frame is answered as a program's, and the browser keeps the answer from that page: every answer that the three
-routes make, a refusal too, carries `X-Content-Type-Options: nosniff` and `Cross-Origin-Resource-Policy:
-same-origin` (what the server refuses before a route is reached looks at no pack), so such a page cannot tell
-a pack that is there from one that is not.
+another local port) gets a `403` before the folder is looked at. A page of this computer is told: `The packs
+of a workspace are told to programs on this computer and to the Superglass app this server serves, not to other
+web pages.` That holds where the browser says which page asks, as every browser since 2023 does. An older one's
+request for a picture or a frame is answered as a program's, and the browser keeps the answer from that page:
+every answer that the three routes make, a refusal too, carries `X-Content-Type-Options: nosniff` and
+`Cross-Origin-Resource-Policy: same-origin` (what the server refuses before a route is reached looks at no
+pack), so such a page cannot tell a pack that is there from one that is not.
 
 ## Events
 

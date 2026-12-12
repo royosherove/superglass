@@ -7,7 +7,7 @@ changes, one press makes the document true again.
 
 ## Making it
 
-- **One press.** Ctrl+K, type "design document", Enter. The file `<drawing> - design document.html` is saved,
+- **One press.** Ctrl+K (Cmd+K on a Mac), type "design document", Enter. The file `<drawing> - design document.html` is saved,
   and a message says what was saved ("Saved the design document as one file (HTML): 8 sections, 2 scenarios
   run."). The first row of the list is "Save the design document". After "Save as text (Markdown)" in the
   dialog, this browser's one press saves the text until the HTML is saved from the dialog again: the row then
@@ -28,7 +28,7 @@ The dialog also has:
 - **One line of what the document will hold and what it lacks**: "42 shapes on 4 layers and 38 in 3 diagrams
   inside, 2 scenarios, 1 decision, nothing to fix. 59 shapes have nothing written on them."
 - **How it begins**: its first forty lines, as they will read.
-- **Save as one file (HTML)** (Enter), **Print…** (Ctrl+P, or Cmd+P on a Mac, while the dialog is open),
+- **Save as one file (HTML)** (Enter), **Print…**, Ctrl+P (Cmd+P on a Mac) while the dialog is open,
   **Save as text (Markdown)** and **Copy as text**. A save closes the dialog; Print and Copy leave it open.
   The one press saves in the format saved last from the dialog in this browser (HTML at first), with every
   section.

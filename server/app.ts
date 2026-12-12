@@ -48,7 +48,7 @@ import type { ExtensionShelf } from './extensions'
 import { fileRoute } from './files'
 import { linkedRoute } from './linked'
 import { passLiveMessage } from './live'
-import { fromOwnPage } from './ownPage'
+import { fromOwnPage, pageThatLoads } from './ownPage'
 import { makePacksFolder, packRoute } from './packs'
 import { Exporter, ExportError, followedOn, noStepThere, stagedRun, stepsOn } from './render'
 import type { ExportRequestOptions, StagedRun } from './render'
@@ -741,8 +741,9 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
       const isApi = target.pathname === '/api' || target.pathname.startsWith('/api/')
       if (!isApi) return await serveStatic(req, res, appDir, target.pathname)
 
+      const page = origin ?? pageThatLoads(req)
+      if (page !== undefined && !LOCAL_ORIGIN.test(page)) throw new HttpError(403, `Requests from ${page} are not allowed: this API is for pages and programs on this machine.`)
       if (origin !== undefined) {
-        if (!LOCAL_ORIGIN.test(origin)) throw new HttpError(403, `Requests from ${origin} are not allowed: this API is for pages and programs on this machine.`)
         res.setHeader('Access-Control-Allow-Origin', origin)
         res.setHeader('Vary', 'Origin')
         res.setHeader('Access-Control-Expose-Headers', ['ETag', 'Content-Disposition', 'Location', ...headerNames('revision', 'renderer', 'said')].join(', '))

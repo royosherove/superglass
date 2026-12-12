@@ -230,11 +230,11 @@ JSON; `status.message` as the failure's words.
 5. The request also calls a second tool, `refunds`, that the drawing leaves out on purpose: it is shown on Tools
    gateway. Set Orders tool's "Stands for" to `tool:refunds` and open the file again: the other tool's calls
    now travel that connector (Orders tool: done, 0.6 s), and the request that failed now fails at Tools gateway,
-   the whole that the tool with no shape is a part of. Mod+Z in Build gives the first binding back.
+   the whole that the tool with no shape is a part of. Ctrl+Z (Cmd+Z on a Mac) in Build gives the first binding back.
 6. LIVE, with no account: Observe, the button **AWS** at the end of the playback bar, **Play the recorded
-   request** (by the keys, from anywhere: Ctrl+K, type "recorded request", Enter on **Play the recorded request
+   request**. By the keys, from anywhere: Ctrl+K (Cmd+K on a Mac), type "recorded request", Enter on **Play the recorded request
    (AWS)**; with the focus on the button: Enter, Enter; Tab comes to the bar at its speed, "1×", and End goes from
-   there to the button, the bar's last). WHILE IT PLAYS the same row reads **Stop**, and the command run again stops
+   there to the button, the bar's last. WHILE IT PLAYS the same row reads **Stop**, and the command run again stops
    it too: the play ends at once and its marks leave the drawing. On a drawing none of whose shapes stands for what the
    recording calls, the row rests and says so, with this example's name. The same two requests come in as live events
    (`docs/live-aws/recorded-events.json`: a frame that says no account is behind them, then the nine spans in the

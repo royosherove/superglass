@@ -18,7 +18,7 @@ It needs the local server: run `npx superglass start` in the Superglass folder. 
 
 ## In the panel
 
-- **The chat opens ready to type.** Open it with Cmd+J, with "Agent" in the top bar or with the tab "Agent" of
+- **The chat opens ready to type.** Open it with Ctrl+J (Cmd+J on a Mac), with "Agent" in the top bar or with the tab "Agent" of
   the side panel: the keyboard is in the message box. The agent works on diagrams in the server's workspace
   folder, so a diagram that lives only in the browser is saved there as its chat opens, and the app says so
   once, as a pop-up and to a screen reader: "Saved to the workspace as “checkout”." (the name the server gave
@@ -28,7 +28,7 @@ It needs the local server: run `npx superglass start` in the Superglass folder. 
   older one: there, and where a save failed, the tab says "This diagram lives only in this browser" with its
   reason and one button, "Save to the workspace and continue". A save that failed is also said by the app, as a
   pop-up and to a screen reader: "The chat could not start on this diagram." and the reason. What you type at
-  the button after that is kept for the message box and asks the server nothing: the button, Return on it and
+  the button after that is kept for the message box and asks the server nothing: the button, Enter on it and
   every way into the chat try again, once each; and once you have left the tab, coming back tries anew. A
   diagram whose file was deleted from the
   workspace while its chat stood open is not saved again by itself either, and neither is one that takes the
@@ -37,18 +37,18 @@ It needs the local server: run `npx superglass start` in the Superglass folder. 
   new diagram becomes a file only once you turn to the agent about it. A diagram that is in the workspace
   comes back by File, Reopen previous diagram as the workspace has it: its own file, with its chat and the
   words left in its message box, and no second file of it is made. The tab then shows that button where the
-  message box stood, and every way into the chat does what the button does: Cmd+J, J on the drawing, a press on
+  message box stood, and every way into the chat does what the button does: Ctrl+J, J on the drawing, a press on
   the tab "Agent" or on "Ask the agent to draw a factory" of an empty diagram, and, for someone who was writing
   (the keyboard is on the button then), the next letter typed: the diagram is saved and the message box is
   there. While it is saved the tab says "Saving this diagram to the workspace" in the button's place, and what
-  you type meanwhile is kept for the message box, however long the server takes. Cmd+J goes back to Design
+  you type meanwhile is kept for the message box, however long the server takes. Ctrl+J goes back to Design
   from the message box, as always, and "Agent" in the top bar closes the
   panel. Only on a server that other computers can reach does nothing but the button, a letter typed on it or
-  Return save: there Cmd+J pressed again at the button goes back to Design. Whatever the tab shows, what you
+  Enter save: there Ctrl+J pressed again at the button goes back to Design. Whatever the tab shows, what you
   type or paste in it is never the drawing's: while the tab still waits (for its server, for the save, for a
   chat), and on that button, your words are kept for the message box, and typing on the button presses it;
   where no message box can follow (a practice drawing, no server) they are dropped. While the tab waits, a
-  space is kept with them; Delete there takes back the last letter you typed, and Return, the arrows and Tab
+  space is kept with them; Backspace (Delete on a Mac) there takes back the last letter you typed, and Enter, the arrows and Tab
   do nothing until the box is there. A press of the pointer inside the tab while it waits leaves the keyboard
   with it: press outside the tab to work on the drawing. A picture pasted before there is a message box lands
   on the drawing.
@@ -73,13 +73,13 @@ It needs the local server: run `npx superglass start` in the Superglass folder. 
   history.
 - **Copying out of the chat.** Every text of the conversation can be selected with the mouse and copied as text
   is anywhere (your own messages, the agent's answers, the lines of what it did, an error): while text is
-  selected, Cmd/Ctrl+C is the browser's, not "Copy" of shapes. Every answer that has ended has a **Copy** button
+  selected, Ctrl+C (Cmd+C on a Mac) is the browser's, not "Copy" of shapes. Every answer that has ended has a **Copy** button
   under it, shown while the pointer or the keyboard is on the answer: it copies what the agent wrote, as it
   wrote it (its Markdown kept), and says "Copied" for two seconds. The menu at the top of the panel has **Copy
   the conversation**: every message in order, "You:" before each of yours and "Agent (what answered):" before
   each answer ("Agent (Claude Code · Opus · high effort):"). With the keyboard on a message
   (Tab stops at one message of the conversation, ↑ and ↓ go to its neighbours, Home and End to the first and
-  the last), Cmd/Ctrl+C copies that message; Esc gives the keyboard back to the stage.
+  the last), Ctrl+C copies that message; Esc gives the keyboard back to the stage.
 - **Things to ask.** In the AI factory interface the open view offers up to five things to ask under the message
   box (Build: "Check this factory and fix what you can"; Simulate: "What is one more reviewer worth?"). A press
   puts the text in the box, with the cursor after it, and sends nothing; when you have already written
@@ -88,7 +88,7 @@ It needs the local server: run `npx superglass start` in the Superglass folder. 
   those takes the box).
 - **A picture in a message.** With the keyboard in the message box, or on a button of the box's own part of
   the panel (a picture that waits above it, its x, the buttons in its row),
-  Cmd/Ctrl+V with a picture on the clipboard lays the picture above the box as a small thumbnail with an x
+  Ctrl+V (Cmd+V on a Mac) with a picture on the clipboard lays the picture above the box as a small thumbnail with an x
   (with the keyboard anywhere else, on a message or on a button of a notice above the box, a pasted picture is
   the drawing's): a
   screenshot copied to the clipboard (on a Mac Shift+Cmd+Ctrl+4 for an area), "Copy image" in a browser, a
@@ -105,7 +105,7 @@ It needs the local server: run `npx superglass start` in the Superglass folder. 
   keyboard on a button anywhere in the chat's panel (after the large view of a waiting picture closes the
   keyboard is on its thumbnail; after that of a picture you sent, on its square in the conversation; "Copy" and
   "New chat" are such buttons too) goes into the message box where its cursor stood, and the keyboard with it:
-  it is no key of the drawing there. Space and Return still press the button, and a select of the chat's head
+  it is no key of the drawing there. Space and Enter still press the button, and a select of the chat's head
   still chooses by the letter. A press of the pointer on a button of the panel (the microphone, "Copy") made
   while you write leaves the keyboard in the box, and the sentence before the browser's question about the
   microphone gives the keyboard back when it leaves; a key that runs only from the drawing wants Esc first
@@ -143,7 +143,7 @@ It needs the local server: run `npx superglass start` in the Superglass folder. 
   ([What the agent is given of a picture](#what-the-agent-is-given-of-a-picture)). Anywhere else on the page,
   and before a diagram that is only in this browser is saved to the workspace, a pasted picture lands on the
   drawing as an image shape. What the agent drew from a picture is taken back with Esc, which
-  leaves the message box, and then Cmd/Ctrl+Z, once for each thing it did.
+  leaves the message box, and then Ctrl+Z (Cmd+Z on a Mac), once for each thing it did.
 - **Talking to the agent.** The microphone beside Send: what you say is written into the message box when
   you pause and sent a second and a half later, as the message you would have typed. Six things said alone
   are the app's own: stop listening, stop, send it, scratch that, undo, redo. Say “make a new diagram”: the
@@ -283,14 +283,14 @@ chosen. The same three selects are reached from:
 - the chat's "…" menu: **Agent, model and effort…** (the keyboard goes to the first of the three, the Agent
   select, and Tab goes on to the other two; where the browser would show no focus ring on it, as after a press
   of the mouse with nothing typed before, its list opens instead, so that the place is seen);
-- the command palette (Cmd/Ctrl+K): **Agent: choose the agent**, **Agent: choose the model** and **Agent: choose
+- the command palette, Ctrl+K (Cmd+K on a Mac): **Agent: choose the agent**, **Agent: choose the model** and **Agent: choose
   the effort**, each of which opens the Agent tab with that select's list showing (for an agent that offers no
   such choice the app says so and goes to the Agent select). "effort" typed whole leads with its command, and so
   do "choose model", "switch model" and "opus"; "model" alone still leads with the shape AI model, with the
   command a few rows under it; "agent" leads with the chat's own three commands, and these three
   follow the shapes named Agent;
 - the **Agent** menu of the menu bar: **Choose the agent, model and effort**;
-- **Settings** (Cmd/Ctrl+,), under **Agent**, the part **Connections**: the same three lists as one choice with
+- **Settings**, Ctrl+Comma (Cmd+Comma on a Mac), under **Agent**, the part **Connections**: the same three lists as one choice with
   the header's (what is picked in either place shows in the other); until the app has looked for agents, as it
   does when the chat is first shown, the part asks the server for none: it has one button, **Look for agents**,
   and looks when a person presses it;
@@ -448,7 +448,7 @@ sees the diagram and no files.
   the computer has no such dialog (a Linux with neither program or with no screen, or a server of before the
   dialog), the app says so and the keyboard goes to the field, with the folders chosen before under it. The
   folder is checked when you send a message, as a typed one is.
-- **Three more ways to the field:** a click; Cmd+K (Ctrl+K), "choose folder", Enter (the command "Agent: choose the
+- **Three more ways to the field:** a click; Ctrl+K (Cmd+K on a Mac), "choose folder", Enter (the command "Agent: choose the
   folder": the Agent tab comes forward with the keyboard in the field and its text selected); or the chat's
   "…" menu, "Folder the agent works in…". "folder" alone in the list of commands still arms the shape "Folder",
   and so does "directory", with the command the next row; "codebase" leads with the command. Run while another
@@ -479,7 +479,7 @@ sees the diagram and no files.
   reload the field holds what the browser kept before. What another tab changes meanwhile is heard for the
   other diagrams, and what this tab set, or emptied, stays as this tab has it. It is not
   in the drawing (a drawing is sent to others) and the server does not keep it: it goes with each message, and
-  the server checks it then. Back to no folder: click the field, Cmd+A, Delete, Enter. Two workspaces that hold
+  the server checks it then. Back to no folder: click the field, Ctrl+A (Cmd+A on a Mac), Delete, Enter. Two workspaces that hold
   a diagram of one id share the entry. A diagram that is saved to the workspace forgets what the browser kept
   under the id it is given, however it is saved (by the Agent tab as the chat opens, or by its button "Save to
   the workspace and continue" where that stands; by "Save to the workspace" in the dialog that connects an
@@ -509,7 +509,7 @@ sees the diagram and no files.
   and, after the field was emptied, "From this message on the agent works in no folder of yours. It is told the
   last part of this chat again." A folder the server refuses leaves the message untaken, with the server's
   sentence under it and "Try again", which sends with what the field holds now: correct the field (a click,
-  or Cmd+K, "choose folder", the path, Enter) and press "Try again"; a click on it straight from the field
+  or Ctrl+K, "choose folder", the path, Enter) and press "Try again"; a click on it straight from the field
   hands the field's text over. Meanwhile a pointer resting on the row "Folder" is told of the refused text
   that the server did not take the last message with it, and nothing of starting
   ([When something goes wrong](#when-something-goes-wrong)). After a reload, or in a chat taken up from
@@ -690,7 +690,7 @@ Where it makes sense to show an inner process or an algorithm, give the shape a 
 Draw deployment diagrams by default: services, integrations and what is deployed where, not blocks of code.
 ```
 
-**Make it yours.** In **Settings** (Cmd+, or Ctrl+,), under **Agent**, the part **Agent's style guide** holds the
+**Make it yours.** In **Settings**, Ctrl+Comma (Cmd+Comma on a Mac), under **Agent**, the part **Agent's style guide** holds the
 text in a field of several lines; the chat's "…" menu leads there with **Style guide…**. Write what you want the
 agent to draw by; the text is kept when you leave the field or close the dialog. **Put back the app's own** takes
 yours away again. "Reset to defaults" does not touch it.
@@ -1626,7 +1626,7 @@ running server and appear, animated, in every tab that has the diagram open.
 
 ## In a tutorial
 
-A tutorial of the app (Option+Cmd+/, or F1) runs on a practice drawing that only the person's tab holds: it is not saved, and this
+A tutorial of the app, Ctrl+Alt+/ (Option+Cmd+/ on a Mac), or F1, runs on a practice drawing that only the person's tab holds: it is not saved, and this
 server never sees it. So a turn sent from a tutorial names no diagram. It carries what the tab says of the
 tutorial, the agent is told that as data and answers in words, and the card in the app does the tasks.
 

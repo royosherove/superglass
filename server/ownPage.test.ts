@@ -1,6 +1,6 @@
 import type { IncomingMessage } from 'node:http'
 import { describe, expect, it } from 'vitest'
-import { fromOwnPage, pressRefusal } from './ownPage'
+import { fromOwnPage, pageThatLoads, pressRefusal } from './ownPage'
 
 const request = (headers: Record<string, string>): IncomingMessage => ({ headers }) as unknown as IncomingMessage
 
@@ -57,5 +57,26 @@ describe('pressRefusal', () => {
     expect(pressRefusal(requestFrom('127.0.0.1', { host: '127.0.0.1:4317', origin: 'http://127.0.0.1:5175' }), true)).toBe('needs-the-app')
     expect(pressRefusal(requestFrom('127.0.0.1', { ...ownPage, 'sec-fetch-site': 'cross-site' }), true)).toBe('needs-the-app')
     expect(pressRefusal(requestFrom('127.0.0.1', { ...ownPage, 'sec-fetch-site': 'same-site' }), true)).toBe('needs-the-app')
+  })
+})
+
+describe('pageThatLoads', () => {
+  const loaded = { host: '127.0.0.1:4317', 'sec-fetch-site': 'cross-site', 'sec-fetch-dest': 'image' }
+
+  it('names the page of another site that loads a picture, a script or a frame, by its Referer', () => {
+    expect(pageThatLoads(request({ ...loaded, referer: 'https://example.com/a/b?c=d' }))).toBe('https://example.com')
+    expect(pageThatLoads(request({ ...loaded, referer: 'http://localhost:3000/board' }))).toBe('http://localhost:3000')
+  })
+
+  it('has words for a page that keeps its address back', () => {
+    expect(pageThatLoads(request(loaded))).toBe('a page of another site')
+    expect(pageThatLoads(request({ ...loaded, referer: 'no address' }))).toBe('a page of another site')
+  })
+
+  it('names no page for a program, for a page of this site, and for an address that a person opened', () => {
+    expect(pageThatLoads(request({ host: '127.0.0.1:4317' }))).toBeUndefined()
+    expect(pageThatLoads(request({ host: '127.0.0.1:4317', 'sec-fetch-site': 'same-origin', referer: 'http://127.0.0.1:4317/' }))).toBeUndefined()
+    expect(pageThatLoads(request({ host: '127.0.0.1:4317', 'sec-fetch-site': 'same-site', referer: 'http://127.0.0.1:5175/' }))).toBeUndefined()
+    expect(pageThatLoads(request({ ...loaded, 'sec-fetch-dest': 'document', referer: 'https://example.com/' }))).toBeUndefined()
   })
 })
