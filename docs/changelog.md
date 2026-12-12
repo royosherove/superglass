@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- In the 2D view, add a loop from the list of commands: select two shapes and run "Add a loop", or select one
+  shape and choose the other by its name. The new loop is picked, so Backspace or Delete removes it, and Undo
+  takes it away.
 - On Windows and Linux, the status bar keeps its text size buttons and the key of the command list at the
   largest text size while a shape is selected. The hint for a selected shape is a little shorter to make room.
 - In the 2D view, click the line of a loop to pick it. Backspace or Delete removes the loop and keeps both its

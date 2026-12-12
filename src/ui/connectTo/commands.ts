@@ -29,8 +29,8 @@ import { BY_NAME_HINT, BY_NAME_KEYWORDS, BY_NAME_TITLE, connectedToast, HINT, KE
 export const CONNECT_TO = 'insert.connectTo'
 export const BY_NAME = 'select.byName'
 
-/** What the dialog is asked for, by the id its command opens it with: a shape to connect to, or a shape to select. */
-export type Ask = Extract<DialogId, 'connectTo' | 'shapeByName'>
+/** What the dialog is asked for, by the id its command opens it with: a shape to connect to, a shape to select, or the shape a loop goes to. */
+export type Ask = Extract<DialogId, 'connectTo' | 'shapeByName' | 'loopTo'>
 
 /**
  * The shapes the one in hand can be connected to (those the keyboard can reach), and those a connector leads to

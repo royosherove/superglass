@@ -427,6 +427,7 @@ const KEYS: Record<string, string[]> = {
   'select.add': ['K'],
   'insert.connector': ['Shift+C'],
   'insert.connectTo': [],
+  'insert.homeLoop': [],
   'select.byName': [],
   'suggest.open': ['Alt+R'],
   'shape.putIn': ['Alt+I'],

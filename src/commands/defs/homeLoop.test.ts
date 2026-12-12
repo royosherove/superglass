@@ -1,0 +1,195 @@
+// @vitest-environment jsdom
+import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { createNode } from '../../model/defaults'
+import { HOME_LOOP_COLORS, homeLoopsOf } from '../../model/homeLoop'
+import { docAsOf } from '../../model/phases'
+import { FIXTURE_PHASES, phasesFixture } from '../../model/phasesFixture'
+import { LIMITS } from '../../model/validate'
+import { useDoc } from '../../store/docStore'
+import { useUI } from '../../store/uiStore'
+import { commandHint, commandUnavailable } from '../meta'
+import { paletteRows } from '../palette/model'
+import { allCommands, getCommand, isEnabled, runCommand } from '../registry'
+import { ADD_HOME_LOOP, addHomeLoopBetween } from './homeLoop'
+import { alreadyThere, HINT_ONE, HINT_TWO, IN_2D, NO_END, noMoreFit, NOT_A_ZONE, SELECT_FIRST, TITLE } from './homeLoopWords'
+import { registerAllCommands } from './index'
+import { doc, LONG_NAME, resetApp, select, toasts, ui } from './testkit'
+
+/** "Add a loop" on the commands' small document: Client (a), Route (b) and Store (c) in a row, Cache (m) on the layer above. */
+
+beforeAll(() => registerAllCommands())
+beforeEach(() => {
+  resetApp()
+})
+
+const loops = () => homeLoopsOf(doc()).map(({ home, end }) => `${home}>${end}`)
+const steps = () => useDoc.getState().past.length
+const enabled = () => isEnabled(getCommand(ADD_HOME_LOOP)!)
+const why = () => commandUnavailable(ADD_HOME_LOOP)
+const add = () => runCommand(ADD_HOME_LOOP)
+/** Adds a zone to the testing drawing, on its base layer. */
+const withZone = (): void => void useDoc.getState().addNode(createNode({ id: 'z', layerId: 'base', kind: 'zone', x: 0, z: 240, label: 'Edge' }))
+
+describe('"Add a loop" in the list of commands', () => {
+  it('with two shapes selected the loop runs from the first selected to the second', () => {
+    select(['c', 'a'])
+    expect(enabled()).toBe(true)
+    expect(commandHint(ADD_HOME_LOOP)).toBe(HINT_TWO)
+    const before = steps()
+    add()
+    expect(loops()).toEqual(['c>a'])
+    expect(steps()).toBe(before + 1)
+    expect(ui().dialog).toBeNull()
+    expect(toasts()).toEqual([])
+  })
+
+  it('with one shape selected the command opens the list of shapes, and nothing is made until one is chosen', () => {
+    select(['a'])
+    expect(enabled()).toBe(true)
+    expect(commandHint(ADD_HOME_LOOP)).toBe(HINT_ONE)
+    const before = steps()
+    add()
+    expect(ui().dialog).toBe('loopTo')
+    expect(loops()).toEqual([])
+    expect(steps()).toBe(before)
+    expect(ui().selection.nodeIds).toEqual(['a'])
+  })
+
+  it('greyed with nothing, three shapes, a connector or a zone selected, with no other shape to choose, in the 3D view and while presenting, each with its reason', () => {
+    withZone()
+    const greyed = (nodeIds: string[], edgeIds: string[] = []): string | undefined => {
+      select(nodeIds, edgeIds)
+      expect(enabled()).toBe(false)
+      expect(add()).toBe(false)
+      return why()
+    }
+    expect(greyed([])).toBe(SELECT_FIRST)
+    expect(greyed(['a', 'b', 'c'])).toBe(SELECT_FIRST)
+    expect(greyed([], ['ab'])).toBe(SELECT_FIRST)
+    expect(greyed(['a'], ['ab'])).toBe(SELECT_FIRST)
+    expect(greyed(['z'])).toBe(NOT_A_ZONE)
+    expect(greyed(['a', 'z'])).toBe(NOT_A_ZONE)
+
+    // A loop runs from Client to every other shape that the keyboard reaches: the zone is no end.
+    for (const end of ['b', 'c', 'm']) addHomeLoopBetween('a', end)
+    expect(greyed(['a'])).toBe(NO_END)
+    // The other way is another loop: from Route there is still Client to go to.
+    select(['b'])
+    expect(enabled()).toBe(true)
+
+    select(['a', 'b'])
+    ui().setViewMode('3d')
+    expect(enabled()).toBe(false)
+    expect(why()).toBe(IN_2D)
+    ui().setViewMode('2d')
+    expect(enabled()).toBe(true)
+    useUI.setState({ presenting: true })
+    expect(enabled()).toBe(false)
+    expect(why()).toMatch(/^Stop presenting( \(.+\))? first$/)
+    expect(loops()).toEqual(['a>b', 'a>c', 'a>m'])
+  })
+
+  it('is greyed where a selected shape is out of the keyboard’s reach: its loop could not be picked', () => {
+    useDoc.getState().updateLayer('mid', { locked: true })
+    useUI.setState({ selection: { nodeIds: ['a', 'm'], edgeIds: [] } })
+    expect(enabled()).toBe(false)
+    expect(why()).toBe(SELECT_FIRST)
+  })
+})
+
+describe('the loop that "Add a loop" makes', () => {
+  it('the loop that is made is picked, the selection is let go and the tool is Select', () => {
+    select(['a', 'b'])
+    ui().setTool('connect')
+    add()
+    const [made] = homeLoopsOf(doc())
+    expect(ui().pickedHomeLoopId).toBe(made.id)
+    expect(ui().selection).toEqual({ nodeIds: [], edgeIds: [] })
+    expect(ui().tool).toBe('select')
+  })
+
+  it('a new loop wears the next colour at its home', () => {
+    for (const end of ['b', 'c', 'm']) addHomeLoopBetween('a', end)
+    expect(homeLoopsOf(doc()).map((loop) => loop.color)).toEqual(HOME_LOOP_COLORS.slice(0, 3))
+  })
+
+  it('one Undo takes the loop away and nothing is picked; Redo brings it back, not picked', () => {
+    select(['a', 'b'])
+    add()
+    useDoc.getState().undo()
+    expect(loops()).toEqual([])
+    expect(ui().pickedHomeLoopId).toBeNull()
+    useDoc.getState().redo()
+    expect(loops()).toEqual(['a>b'])
+    expect(ui().pickedHomeLoopId).toBeNull()
+  })
+
+  it('a second loop from the same home to the same end is not made, and a sentence names both shapes', () => {
+    addHomeLoopBetween('a', 'b')
+    const before = steps()
+    select(['a', 'b'])
+    add()
+    expect(loops()).toEqual(['a>b'])
+    expect(steps()).toBe(before)
+    expect(toasts()).toEqual(['There is already a loop from "Client" to "Route".'])
+    // Nothing is picked anew and the selection stays.
+    expect(ui().selection.nodeIds).toEqual(['a', 'b'])
+    // The other way is another loop.
+    select(['b', 'a'])
+    add()
+    expect(loops()).toEqual(['a>b', 'b>a'])
+  })
+
+  it('in a full diagram nothing is made, and a sentence says so', () => {
+    const full = Object.fromEntries(Array.from({ length: LIMITS.loops }, (_, at) => [`h${at}`, { id: `h${at}`, home: 'b', end: 'c', color: '#41e0ff' }]))
+    resetApp({ ...doc(), loops: full } as ReturnType<typeof doc>)
+    select(['a', 'b'])
+    const before = steps()
+    add()
+    expect(homeLoopsOf(doc())).toHaveLength(LIMITS.loops)
+    expect(steps()).toBe(before)
+    expect(toasts()).toEqual(['No more loops fit: a diagram keeps 2,000 and a document 20,000.'])
+    expect(toasts()).toEqual([noMoreFit()])
+    expect(ui().selection.nodeIds).toEqual(['a', 'b'])
+  })
+
+  it('says a shape as the status line says it: without a name “a shape”, a long name cut at 24 letters', () => {
+    expect(alreadyThere('', '  ')).toBe('There is already a loop from a shape to a shape.')
+    expect(alreadyThere(LONG_NAME, 'Route')).toBe(`There is already a loop from "${'L'.repeat(23)}…" to "Route".`)
+  })
+
+  it('“loop” typed whole leads with the command where it can run, in AI factory and in Basic, and with a shape of that name where it cannot', () => {
+    const first = (): string | undefined => paletteRows(allCommands(), 'loop').flatMap((row) => (row.type === 'command' ? [row.command.id] : []))[0]
+    for (const app of ['factory', 'basic'] as const) {
+      ui().setAppMode(app)
+      select(['a', 'b'])
+      expect(first()).toBe(ADD_HOME_LOOP)
+      select(['a'])
+      expect(first()).toBe(ADD_HOME_LOOP)
+      select([])
+      expect(first()).toBe('insert.concept.agent-loop')
+    }
+  })
+
+  it('is titled by its words and has no key of its own', () => {
+    const command = getCommand(ADD_HOME_LOOP)!
+    expect(command.title).toBe(TITLE)
+    expect(command.keys ?? []).toEqual([])
+  })
+})
+
+describe('a loop made while a later phase is in hand', () => {
+  afterEach(() => useUI.getState().showPhase(null))
+
+  it('a loop made while a later phase is in hand shows in every phase in which both its shapes are', () => {
+    resetApp(phasesFixture())
+    useUI.setState({ factoryView: 'phases' })
+    useUI.getState().showPhase(FIXTURE_PHASES.scale)
+    addHomeLoopBetween('n_build', 'n_review')
+    addHomeLoopBetween('n_build', 'n_reviewer_agent')
+    const shownIn = (phase: string) => homeLoopsOf(docAsOf(doc(), phase)).map((loop) => loop.end)
+    expect(shownIn(FIXTURE_PHASES.today)).toEqual(['n_review'])
+    expect(shownIn(FIXTURE_PHASES.pilot)).toEqual(['n_review', 'n_reviewer_agent'])
+    expect(toasts()).toEqual([])
+  })
+})

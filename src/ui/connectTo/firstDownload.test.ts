@@ -19,6 +19,13 @@ describe('what of "Connect this shape to…" loads with the app', () => {
     expect(files).not.toContain(ASKS)
   })
 
+  it('“Add a loop” brings neither the dialog’s body nor its list', () => {
+    const { files } = loadedWith('src/commands/defs/homeLoop.ts')
+    expect(files).not.toContain(BODY)
+    expect(files).not.toContain(LIST)
+    expect(files).not.toContain(ASKS)
+  })
+
   it('the dialog’s mount takes its body by `import()` alone, and nothing of the list', () => {
     const named = importsOf('src/ui/connectTo/ConnectToDialog.tsx').filter((line) => line.runs && line.takes !== '')
     expect(named.map((line) => line.from)).not.toContain('./ConnectToBody')

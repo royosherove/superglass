@@ -219,6 +219,12 @@ function shortened(name: string, limit: number): string {
   return flat.length > limit ? `${flat.slice(0, limit - 1).trimEnd()}…` : flat
 }
 
+/** A shape of a loop as a sentence names it: its name in marks, cut where it is long; "a shape" where it has none. */
+export function loopShapeSays(name: string): string {
+  const short = shortened(name, LOOP_NAME_LIMIT)
+  return short === '' ? 'a shape' : `"${short}"`
+}
+
 /**
  * The picked loop, said by its two shapes, with the key that removes it where Delete has one: `Loop from "Home"
  * to "East". Press ⌫ to remove it.` A shape without a name is "a shape". Null while no loop is picked. For the
@@ -226,8 +232,7 @@ function shortened(name: string, limit: number): string {
  */
 function pickedLoopHint(ctx: HintContext): string | null {
   if (!ctx.homeLoop) return null
-  const shape = (name: string): string => (shortened(name, LOOP_NAME_LIMIT) === '' ? 'a shape' : `"${shortened(name, LOOP_NAME_LIMIT)}"`)
-  const what = `Loop from ${shape(ctx.homeLoop.home)} to ${shape(ctx.homeLoop.end)}.`
+  const what = `Loop from ${loopShapeSays(ctx.homeLoop.home)} to ${loopShapeSays(ctx.homeLoop.end)}.`
   return ctx.commandKeys?.delete ? `${what} Press ${ctx.commandKeys.delete} to remove it.` : what
 }
 

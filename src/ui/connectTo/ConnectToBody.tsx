@@ -67,8 +67,9 @@ function Keys({ enter }: { enter: string }) {
 
 /**
  * A shape found by its name: a search field that keeps the keyboard, over a list of shapes of the open diagram.
- * It asks one of two things (./asks.ts): "Connect {name} to…", the shape to draw a connector to from the one in
- * hand, or "Go to", the shape to highlight and bring into view. Typing narrows the list and the highlight
+ * It asks one of three things (./asks.ts): "Connect {name} to…", the shape to draw a connector to from the one in
+ * hand, "Add a loop from {name} to…", the shape a loop from it goes to, or "Go to", the shape to highlight and
+ * bring into view. Typing narrows the list and the highlight
  * goes to the best match; the arrows, the page keys, Home and End walk the shapes that can be chosen; Enter
  * chooses and closes; a click chooses too. Esc closes and nothing has changed. A shape that cannot be chosen (a
  * connector already leads to it from the one in hand, or the keyboard cannot reach it) is listed greyed and
@@ -81,8 +82,8 @@ function Keys({ enter }: { enter: string }) {
  */
 export default function ConnectToBody({ ask, typedAhead }: { ask: Ask; typedAhead?: TypedAhead }) {
   const doc = useDoc((s) => s.doc)
-  // The shape that was in hand when the dialog opened to connect it: to connect another one, close and select it.
-  const [fromId] = useState<ID | null>(() => (ask === 'connectTo' ? (onlySelectedNode()?.id ?? null) : null))
+  // The shape that was in hand when the dialog opened to connect it or to lay a loop from it: for another one, close and select it.
+  const [fromId] = useState<ID | null>(() => (ask === 'shapeByName' ? null : (onlySelectedNode()?.id ?? null)))
   const from = fromId ? doc.nodes[fromId] : undefined
   const listId = useId()
   // What was typed while this body was on its way is where the search begins (the kit's `TypingAhead`).

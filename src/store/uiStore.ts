@@ -33,7 +33,7 @@ export type ViewPreset = 'top' | 'front' | 'side' | 'iso'
 
 export type Theme = 'dark' | 'light'
 
-export type DialogId = 'export' | 'recentAll' | 'shortcuts' | 'palette' | 'examples' | 'wrap' | 'traces' | 'tutorials' | 'extensions' | 'explain' | 'connectTo' | 'turnInto' | 'shapeByName' | 'chats' | 'connect' | 'settings' | 'moveInto' | 'myShapes' | 'roadmap' | 'block' | 'decisions' | 'document' | 'case' | 'shapeOptions' | 'hearing'
+export type DialogId = 'export' | 'recentAll' | 'shortcuts' | 'palette' | 'examples' | 'wrap' | 'traces' | 'tutorials' | 'extensions' | 'explain' | 'connectTo' | 'loopTo' | 'turnInto' | 'shapeByName' | 'chats' | 'connect' | 'settings' | 'moveInto' | 'myShapes' | 'roadmap' | 'block' | 'decisions' | 'document' | 'case' | 'shapeOptions' | 'hearing'
 
 export interface Toast {
   id: number

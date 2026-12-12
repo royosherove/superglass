@@ -56,10 +56,12 @@ export interface StepsAside {
    */
   unless?: string
   /**
-   * True where the pair holds in Basic too. FOR TWO CASES ONLY: a command that is NEW would else take in Basic a
-   * place main gave to another (“Go back”, the shortest title that begins with “go”, before “Go to Build”); and a
+   * True where the pair holds in Basic too. FOR THREE CASES ONLY: a command that is NEW would else take in Basic a
+   * place main gave to another (“Go back”, the shortest title that begins with “go”, before “Go to Build”); a
    * row would else change what is kept, at Enter, where the typing did not ask for it (“Update the linked diagram”
-   * for “linked”). Every other pair is AI factory's alone: Basic's list is, to the row, what it was.
+   * for “linked”); and a word that is a thing's own name leads with the command that makes the thing, where that
+   * command can run (“loop” is “Add a loop”). Every other pair is AI factory's alone: Basic's list is, to the row,
+   * what it was.
    */
   inBasicToo?: true
   why: string
@@ -890,6 +892,15 @@ export const STEPS_ASIDE: readonly StepsAside[] = [
     }),
   ),
   {
+    aside: 'insert.concept.agent-loop',
+    for: 'insert.homeLoop',
+    when: 'while the other can run',
+    upTo: ['loop'],
+    from: 'loop',
+    inBasicToo: true,
+    why: '"loop" is the word for the loop that runs from one shape out to another and back. Typed whole with one or two shapes selected in the 2D view, where "Add a loop" can run, it leads with that command, and the three shapes with the word in their names stand right under it. In Basic too: Enter would else arm the shape "Agent loop" where a person asked for the thing by its name. On the way to the word, and wherever the command cannot run, that shape leads as it did.',
+  },
+  {
     aside: 'insert.concept.abstract-station-learn',
     for: THE_ROW_UNDER_IT,
     when: 'whether or not the other can run',
@@ -1083,6 +1094,12 @@ export const STANDS_BEHIND: readonly StandsBehind[] = [
     words: ['loop', 'itself', 'recursive', 'recursion', 'again'],
     alsoWhileItCannotRun: true,
     why: 'The command that connects the one selected shape to itself has a title of everyday words ("connect", "this", "shape", "to", "itself") and rests unless one shape is selected. While it cannot run it stands behind whatever is typed: greyed, it passes no row that can run. Where it can run it stands behind until one of its own words is typed whole, and then where its name puts it: fourth for "loop", under the three shapes with that word in their names; second for "itself" in AI factory, under the lens of what runs unattended, which led that word before; first for "recursive", where the three commands of what such a connector says are greyed.',
+  },
+  {
+    commands: ['insert.homeLoop'],
+    words: ['loop'],
+    alsoWhileItCannotRun: true,
+    why: 'The command that adds a loop from one shape out to another and back has a title and keywords of everyday words ("add", "a", "out", "back", "return", "round") and rests unless one or two shapes are selected in the 2D view. It stands behind until "loop" is typed whole and, while it cannot run, behind whatever is typed: "add", "return" and "loo" lead with what they led with before it came. With "loop" typed whole where it can run it leads (its pair of the table above).',
   },
   {
     commands: ['settings.connections'],

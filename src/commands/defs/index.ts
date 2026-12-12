@@ -14,6 +14,7 @@ import { fileCommands } from './file'
 import { flowCommands } from './flow'
 import { focusCommands } from './focus'
 import { helpCommands } from './help'
+import { homeLoopCommands } from './homeLoop'
 import { customCommands } from './custom'
 import { insertCommands } from './insert'
 import { layerCommands } from './layers'
@@ -109,6 +110,8 @@ export function commandDefs(): CommandDef[] {
     ...turnIntoCommands(),
     // "Connect this shape to…": two shapes that exist, joined by the second one's name.
     ...connectToCommands(),
+    // "Add a loop": from the first selected shape to the second, or from one shape to another chosen by its name.
+    ...homeLoopCommands(),
     // "Add what goes with this shape…": a memory, a sandbox, a trigger, each added and connected the right way round.
     ...suggestCommands(),
     // "Put in…": a sandbox, a runtime or another zone drawn round the selected shapes, which stay on the drawing.

@@ -2312,7 +2312,8 @@ const WHAT_A_LOOP_SAYS = ['loop.while', 'loop.recursive', 'loop.none']
 const THE_KIND_THAT_RUNS_LEADS = 'with a connector from a shape to itself selected “logic” leads with the kind that a run goes round, the kind that only says so right under it'
 const UNDER_THE_SHAPES_OF_THAT_NAME = 'the word that the three gave up still finds them, under the shapes that have it in their names'
 const A_SHAPE_CONNECTED_TO_ITSELF: FirstRows[] = [
-  { typed: 'loop', state: 'B1', first: [c('agent-loop'), c('human-in-the-loop'), c('self-learning-loop'), 'insert.loop'], rule: UNDER_WHAT_LED_BEFORE_THE_LOOP },
+  // “Add a loop” leads the word where it can run (its rows are under this table): the command that connects a shape to itself stands where it stood, under the three shapes.
+  { typed: 'loop', state: 'B1', first: ['insert.homeLoop', c('agent-loop'), c('human-in-the-loop'), c('self-learning-loop'), 'insert.loop'], rule: UNDER_WHAT_LED_BEFORE_THE_LOOP },
   { typed: 'itself', state: 'B1', first: ['factory.lens.unattended', 'insert.loop'], rule: UNDER_WHAT_LED_BEFORE_THE_LOOP },
   { typed: 'again', state: 'B1', first: ['run.again', 'edit.duplicate', 'edit.redo', 'insert.loop'], greyed: ['run.again', 'edit.redo'], rule: UNDER_WHAT_LED_BEFORE_THE_LOOP },
   { typed: 'recursive', state: 'B1', first: ['insert.loop', ...WHAT_A_LOOP_SAYS], greyed: WHAT_A_LOOP_SAYS, whole: true, rule: 'its own word leads with the command where it can run' },
@@ -2321,7 +2322,7 @@ const A_SHAPE_CONNECTED_TO_ITSELF: FirstRows[] = [
   // “logic” with a loop selected: the kind that a run goes round leads, and the kind that only says so stands right under it (their pair of ./stepsAside.ts).
   { typed: 'logic', state: 'L1', first: WHAT_A_LOOP_SAYS, whole: true, rule: THE_KIND_THAT_RUNS_LEADS },
   // “loop” was the three’s first word: it finds them still, and leads with what has the word in its name.
-  { typed: 'loop', state: 'L1', first: [c('agent-loop'), c('human-in-the-loop'), c('self-learning-loop'), ...WHAT_A_LOOP_SAYS], listed: ['insert.loop'], rule: UNDER_THE_SHAPES_OF_THAT_NAME },
+  { typed: 'loop', state: 'L1', first: [c('agent-loop'), c('human-in-the-loop'), c('self-learning-loop'), ...WHAT_A_LOOP_SAYS], listed: ['insert.loop', 'insert.homeLoop'], rule: UNDER_THE_SHAPES_OF_THAT_NAME },
   // On the way to “loop” the list is what it was. Past “logic” the typing goes on to a title: “logic c” is on its way to “calls itself”.
   { typed: 'loo', state: 'L1', first: [c('agent-loop'), c('human-in-the-loop'), c('self-learning-loop')], rule: AS_IT_WAS },
   { typed: 'logic c', state: 'L1', first: ['loop.recursive', 'loop.none', 'loop.while'], whole: true, rule: 'past the word the typing is on its way to a title' },
@@ -2330,8 +2331,21 @@ const A_SHAPE_CONNECTED_TO_ITSELF: FirstRows[] = [
   ...inStates(['B0', 'B1'], 'logic', ['loop.recursive', 'loop.none', 'loop.while'], 'three greyed rows: Enter does nothing', { greyed: ['loop.recursive', 'loop.none', 'loop.while'], whole: true }),
   // With nothing that can run the four stand greyed, the one with the fewest keywords first: Enter does nothing, as before.
   ...inStates(['B0', 'C1'], 'recursive', ['insert.loop', ...WHAT_A_LOOP_SAYS], 'four greyed rows: Enter does nothing', { greyed: ['insert.loop', ...WHAT_A_LOOP_SAYS], whole: true }),
-  { typed: 'loop', state: 'B0', first: [c('agent-loop'), c('human-in-the-loop'), c('self-learning-loop')], listed: ['insert.loop'], rule: AS_IT_WAS },
+  { typed: 'loop', state: 'B0', first: [c('agent-loop'), c('human-in-the-loop'), c('self-learning-loop')], listed: ['insert.loop', 'insert.homeLoop'], rule: AS_IT_WAS },
   { typed: 'itself', state: 'B0', first: ['factory.lens.unattended', c('hook')], listed: ['insert.loop'], rule: AS_IT_WAS },
+]
+
+/*
+ * “ADD A LOOP” can run with one or two shapes selected in the 2D view. “loop” is its word: typed whole where the command can run it leads with it, above the
+ * three shapes that have the word in their names (its pair of ./stepsAside.ts). On the way to the word, and while the command cannot run, it stands behind
+ * whatever is typed (`STANDS_BEHIND`): the list is what it was, and the command is in it. Its rows with one shape, with nothing and with a connector from a
+ * shape to itself selected are the rows of “loop” in the table above.
+ */
+const THE_WORD_LEADS_WITH_ADD_A_LOOP = '“loop” typed whole leads with the command that adds a loop where it can run, above the shapes that have the word in their names'
+const A_LOOP_ADDED_FROM_THE_LIST: FirstRows[] = [
+  { typed: 'loop', state: 'B2', first: ['insert.homeLoop', c('agent-loop'), c('human-in-the-loop'), c('self-learning-loop')], rule: THE_WORD_LEADS_WITH_ADD_A_LOOP },
+  { typed: 'loop', state: 'C1', first: [c('agent-loop'), c('human-in-the-loop'), c('self-learning-loop')], listed: ['insert.homeLoop'], rule: AS_IT_WAS },
+  ...inStates(['B1', 'B2'], 'loo', [c('agent-loop'), c('human-in-the-loop'), c('self-learning-loop')], AS_IT_WAS, { listed: ['insert.homeLoop'] }),
 ]
 
 /**
@@ -2479,4 +2493,4 @@ const THE_CLOUD: FirstRows[] = [
   ...inStates(['B0'], 'vpc', [c('aws-virtual-private-cloud')], BEHIND_ON_THE_WAY_TO_A_ZONE_OF_A_CLOUD, { listed: [cloud('virtual-network')] }),
 ]
 
-export const FIRST_ROWS: readonly FirstRows[] = [...KIRO_AND_STRANDS, ...A_PERSONS_PACKS, ...WORDS_THAT_ARE_THE_THING, ...WORDS_IN_ANOTHER_VIEW, ...A_NEWCOMERS_WORDS, ...STEPPING_ASIDE, ...AWS_BY_NAME, ...EVERYDAY_WORDS, ...WITHOUT_ARTICLE, ...HOLD, ...BASIC, ...THE_AGENTS_CHATS, ...REVERSE_A_CONNECTOR, ...AN_AGENT_OF_YOUR_OWN, ...WHAT_IS_CONNECTED, ...THE_PLACES_VISITED, ...A_PERSONS_SETTINGS, ...THE_STORYS_NEXT_STEP, ...TO_ANYTHING_ON_THE_DRAWING, ...THE_STORY_TUTORIAL, ...A_QUESTIONS_OPENING_WORDS, ...WHAT_A_PERSON_ASKS_FOR, ...INTO_THE_DIAGRAM_INSIDE, ...PUT_IN_A_ZONE, ...THE_DIAGRAMS_TABS, ...THE_CHANGES_FLAGS, ...THE_START_AND_END_POINTS, ...THE_POINTS_REMOVAL, ...THE_SHAPES_COLOURS, ...THE_LIVE_AWS, ...ALL_THAT_WAS_OPENED, ...THE_ZONES_WALLS, ...THE_SHAPES_OF_ONES_OWN, ...THE_MOVIE_VIEW, ...THE_PHASES, ...THE_ROADMAP, ...THE_ROADMAPS_PHRASES, ...THE_PHASE_A_SHAPE_COMES_IN_WITH, ...THE_PATTERNS, ...THE_BLOCKS_OF_A_FACTORY, ...THE_DECISIONS, ...THE_DESIGN_DOCUMENT, ...THE_DOCUMENTS_PHRASES, ...THE_TEAMS, ...THE_TEAMS_PHRASES, ...THE_LANES, ...THE_HANDOFFS, ...A_BREAKPOINT, ...THE_PICTURES_MARK, ...A_FILE_FROM_A_COMPUTER, ...A_HELD_FILE, ...THE_MARKER, ...THE_CARD_OF_A_SHAPE, ...THE_ROADMAPS_WORDS, ...THE_TEXT_OF_THE_INTERFACE, ...THE_OPTIONS_OF_A_SHAPE, ...THE_TEXT_AT_THE_STEPS_BETWEEN, ...WHAT_SCROLLING_DOES, ...THE_PHASES_VIEW, ...THE_FIELDS_OF_A_SHAPES_PHASES, ...THE_PHASES_WINDOW, ...THE_PHASES_WINDOWS_MOVE, ...TALKING_TO_THE_AGENT, ...THE_WORDS_OF_HEARING, ...STOPPING_THE_MICROPHONE, ...GOING_OUTSIDE_A_DIAGRAM, ...THE_WAY_OUT_OF_A_DIAGRAM, ...THE_AGENTS_FOLDER, ...THE_WATCH_WINDOW, ...THE_DEBUGGERS_WORDS, ...THE_WAY_BACK_TO_CLEARED_BREAKPOINTS, ...THE_SIMPLE_UI, ...THE_KEPT_COPY_OF_A_LINKED_DIAGRAM, ...A_SHAPE_CONNECTED_TO_ITSELF, ...THE_PART_CONNECTIONS, ...THE_ICON_SETS, ...THE_ABSTRACT_BINDINGS, ...THE_C4_NODES, ...THE_OPEN_FACTORY_SPEC, ...THE_CLOUD]
+export const FIRST_ROWS: readonly FirstRows[] = [...KIRO_AND_STRANDS, ...A_PERSONS_PACKS, ...WORDS_THAT_ARE_THE_THING, ...WORDS_IN_ANOTHER_VIEW, ...A_NEWCOMERS_WORDS, ...STEPPING_ASIDE, ...AWS_BY_NAME, ...EVERYDAY_WORDS, ...WITHOUT_ARTICLE, ...HOLD, ...BASIC, ...THE_AGENTS_CHATS, ...REVERSE_A_CONNECTOR, ...AN_AGENT_OF_YOUR_OWN, ...WHAT_IS_CONNECTED, ...THE_PLACES_VISITED, ...A_PERSONS_SETTINGS, ...THE_STORYS_NEXT_STEP, ...TO_ANYTHING_ON_THE_DRAWING, ...THE_STORY_TUTORIAL, ...A_QUESTIONS_OPENING_WORDS, ...WHAT_A_PERSON_ASKS_FOR, ...INTO_THE_DIAGRAM_INSIDE, ...PUT_IN_A_ZONE, ...THE_DIAGRAMS_TABS, ...THE_CHANGES_FLAGS, ...THE_START_AND_END_POINTS, ...THE_POINTS_REMOVAL, ...THE_SHAPES_COLOURS, ...THE_LIVE_AWS, ...ALL_THAT_WAS_OPENED, ...THE_ZONES_WALLS, ...THE_SHAPES_OF_ONES_OWN, ...THE_MOVIE_VIEW, ...THE_PHASES, ...THE_ROADMAP, ...THE_ROADMAPS_PHRASES, ...THE_PHASE_A_SHAPE_COMES_IN_WITH, ...THE_PATTERNS, ...THE_BLOCKS_OF_A_FACTORY, ...THE_DECISIONS, ...THE_DESIGN_DOCUMENT, ...THE_DOCUMENTS_PHRASES, ...THE_TEAMS, ...THE_TEAMS_PHRASES, ...THE_LANES, ...THE_HANDOFFS, ...A_BREAKPOINT, ...THE_PICTURES_MARK, ...A_FILE_FROM_A_COMPUTER, ...A_HELD_FILE, ...THE_MARKER, ...THE_CARD_OF_A_SHAPE, ...THE_ROADMAPS_WORDS, ...THE_TEXT_OF_THE_INTERFACE, ...THE_OPTIONS_OF_A_SHAPE, ...THE_TEXT_AT_THE_STEPS_BETWEEN, ...WHAT_SCROLLING_DOES, ...THE_PHASES_VIEW, ...THE_FIELDS_OF_A_SHAPES_PHASES, ...THE_PHASES_WINDOW, ...THE_PHASES_WINDOWS_MOVE, ...TALKING_TO_THE_AGENT, ...THE_WORDS_OF_HEARING, ...STOPPING_THE_MICROPHONE, ...GOING_OUTSIDE_A_DIAGRAM, ...THE_WAY_OUT_OF_A_DIAGRAM, ...THE_AGENTS_FOLDER, ...THE_WATCH_WINDOW, ...THE_DEBUGGERS_WORDS, ...THE_WAY_BACK_TO_CLEARED_BREAKPOINTS, ...THE_SIMPLE_UI, ...THE_KEPT_COPY_OF_A_LINKED_DIAGRAM, ...A_SHAPE_CONNECTED_TO_ITSELF, ...A_LOOP_ADDED_FROM_THE_LIST, ...THE_PART_CONNECTIONS, ...THE_ICON_SETS, ...THE_ABSTRACT_BINDINGS, ...THE_C4_NODES, ...THE_OPEN_FACTORY_SPEC, ...THE_CLOUD]
