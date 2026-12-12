@@ -595,3 +595,9 @@ Virtual network	cloud-virtual-network
 Public subnet	cloud-public-subnet
 Private subnet	cloud-private-subnet
 Security group	cloud-security-group
+Claude Platform	claude-platform
+Notion	notion
+GitHub Issues	github-issues
+Octopus Deploy	octopus-deploy
+Datadog	datadog
+E2B	e2b

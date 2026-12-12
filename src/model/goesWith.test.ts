@@ -233,7 +233,7 @@ describe('what goes with a gateway and with an approval gate', () => {
       'ticket-to-pull-request: LLM gateway has AWS Bedrock, joined',
       'workflow-3d: LLM gateway has AWS Bedrock, joined',
       'dev-workflow: LLM gateway has AWS Bedrock, joined',
-      'factory-pack: LLM gateway has OpenRouter, near',
+      'factory-pack: LLM gateway has Claude Platform, near',
       'ai-software-factory: LLM gateway has AWS Bedrock, joined',
       'ai-software-factory: LLM gateway has AWS Bedrock, joined',
       'whiteboard-workflow: LLM gateway has AWS Bedrock, joined',

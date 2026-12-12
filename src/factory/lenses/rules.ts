@@ -18,7 +18,7 @@ export const STORE_CONCEPTS: ReadonlySet<string> = new Set(['agent-session', 'se
 export const WRITTEN_KINDS: ReadonlySet<WorkKindId> = new Set(['memory', 'trace', 'file'])
 
 /** The records: where a factory keeps what it did, what it spent and who may look. */
-export const RECORD_CONCEPTS: ReadonlySet<string> = new Set(['traces', 'audit-log', 'monitoring', 'agent-session', 'agent-console', 'budget'])
+export const RECORD_CONCEPTS: ReadonlySet<string> = new Set(['traces', 'audit-log', 'monitoring', 'datadog', 'agent-session', 'agent-console', 'budget'])
 
 /** How far up zones in zones are looked through, and shapes inside shapes: no drawing goes round for ever. */
 const ZONES_DEEP = 8
@@ -108,7 +108,7 @@ export function otherEnd(link: Link, store: Station): StationId {
 
 /* -------------------------------------------------------- what leaves a record */
 
-/** A record: traces, an audit log, monitoring, an agent's session, the agent console, a budget. Whether or not it takes part. */
+/** A record: traces, an audit log, monitoring or Datadog, an agent's session, the agent console, a budget. Whether or not it takes part. */
 export function isRecord(s: Station): boolean {
   return s.concept !== undefined && RECORD_CONCEPTS.has(s.concept)
 }

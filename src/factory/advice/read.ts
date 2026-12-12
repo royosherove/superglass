@@ -201,7 +201,7 @@ function readingRank(content: DiagramContent | undefined): Map<ID, number> {
 /* ------------------------------------------------------------ the words of 7.1 */
 
 const REVIEW_CONCEPTS: ReadonlySet<string> = new Set(['evaluator', 'holdout-scenarios', 'code-review'])
-const RELEASE_CONCEPTS: ReadonlySet<string> = new Set(['production', 'release', 'deploy', 'cd-pipeline', 'merge-queue'])
+const RELEASE_CONCEPTS: ReadonlySet<string> = new Set(['production', 'release', 'deploy', 'octopus-deploy', 'cd-pipeline', 'merge-queue'])
 const MEMORY_CONCEPTS: ReadonlySet<string> = new Set(['long-term-memory', 'short-term-memory', 'memory-index'])
 /** The whole word, whatever its case; a letter or a digit on either side makes it another word. */
 const RELEASE_WORD = /(?<![\p{L}\p{N}_])(?:production|release|deploy|merge)(?![\p{L}\p{N}_])/iu
@@ -283,7 +283,7 @@ export function asksPerson(s: Station, g: FactoryGraph): boolean {
 }
 
 /**
- * A release point: a shape of concept production, release, deploy, cd-pipeline or merge-queue; or a basic
+ * A release point: a shape of concept production, release, deploy, octopus-deploy, cd-pipeline or merge-queue; or a basic
  * shape (one made from no concept) whose name has the whole word production, release, deploy or merge.
  */
 export function isReleasePoint(s: Station): boolean {

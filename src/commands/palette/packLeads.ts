@@ -1,0 +1,64 @@
+import { chooseShell } from '../../store/shellChoice'
+import type { Shell } from '../../store/shellChoice'
+import { libraryEntries, searchLibrary } from '../../ui/rail/library'
+import { fold } from '../fuzzy'
+import type { Command } from '../registry'
+import type { ListState } from './firstRows'
+import { whatRowIs } from './order'
+import { enter, offered } from './tableStates'
+import { listed } from './testkit'
+
+/**
+ * What the walks of newly added shapes share (./cloudLeads.test.ts, ./openFactoryLeads.test.ts, ./namedServicesLeads.test.ts): each types every beginning
+ * of the new shapes' words into the list of commands and into the Library, and where a new shape leads it makes the list a second time without the new
+ * shapes, which is the list as it was before they came.
+ */
+
+/** A list on the whole registry for each typing: the time of a test is not the measure here. */
+export const AS_LONG_AS_IT_TAKES = 900_000
+
+/** Every beginning of what is said, from its first letter to the whole, as a person types it: in small letters, with no blank at the end. */
+export const beginningsOf = (said: string): string[] => Array.from({ length: said.length }, (_, at) => said.slice(0, at + 1).trimEnd())
+/** A name or a label whole, and each of its later words alone: “cloud account” and “account”. */
+export const fromEachWord = (said: string): string[] => fold(said).split(' ').map((_, at, words) => words.slice(at).join(' '))
+/** Each typing once: every beginning of everything said and of each of its later words alone. */
+export const typingsOf = (said: readonly string[]): string[] => [...new Set(said.flatMap(fromEachWord).flatMap(beginningsOf))]
+
+/** What a typing leads to: the first row, or the first row that can run where the first is greyed; nothing where only scattered letters found it. */
+export function leadsTo(commands: readonly Command[], typed: string, toAddAShape: boolean): { first?: Command; to?: Command } {
+  const rows = listed(commands, typed, [], toAddAShape)
+  const led = rows[0]?.enabled ? rows[0] : rows.find((row) => row.enabled)
+  return { first: rows[0]?.command, to: led?.scattered ? undefined : led?.command }
+}
+
+/** The typings that lead to a new shape in the list of commands where another row led before it came, each with what led. */
+export function ledElsewhere(typings: readonly string[], isNew: (command: Command) => boolean, shell: Shell, state: ListState, toAddAShape: boolean): string[] {
+  chooseShell(shell)
+  enter(state)
+  const now = offered()
+  const before = now.filter((command) => !isNew(command))
+  return typings.flatMap((typed) => {
+    const leads = leadsTo(now, typed, toAddAShape).to
+    if (leads === undefined || !isNew(leads)) return []
+    const was = leadsTo(before, typed, toAddAShape)
+    // After “/” a shape whose name was begun takes the row from a command, as every shape does (`aShapeBegunLeads` of ./order.ts).
+    const begunAfterTheKey = toAddAShape && was.first !== undefined && whatRowIs(was.first.id).kind === 'command' && fold(leads.title).startsWith(typed)
+    return was.to === undefined || begunAfterTheKey ? [] : [`${typed}: ${was.to.id} -> ${leads.id}`]
+  })
+}
+
+/** The typings for which the Library leads with another shape than it led with before the new shapes came, under the older shape that led. */
+export function ledInTheLibrary(typings: readonly string[], isNew: (shape: string) => boolean): Record<string, string[]> {
+  const now = libraryEntries()
+  const before = now.filter((entry) => !isNew(entry.id))
+  const best = (entries: typeof now, typed: string): string | undefined => {
+    const found = searchLibrary(entries, typed)
+    return found.entries[found.best]?.id
+  }
+  const led: Record<string, string[]> = {}
+  for (const typed of typings) {
+    const was = best(before, typed)
+    if (was !== undefined && was !== best(now, typed)) (led[was] ??= []).push(typed)
+  }
+  return led
+}

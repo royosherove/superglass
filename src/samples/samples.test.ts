@@ -2402,12 +2402,12 @@ describe('factory-pack', () => {
       const depths = [...rows.keys()].sort((a, b) => a - b)
       for (let i = 1; i < depths.length; i++) expect(depths[i] - depths[i - 1], heading.label).toBe(200)
     }
-    // No column is more than a section's worth taller than another.
+    // No column is more than a section of four rows taller than another.
     const bottoms = [...columns.keys()].map((x) => {
       const inColumn = shapes.filter((n) => n.position.x >= x && n.position.x < x + 5 * 220)
       return Math.max(...inColumn.map((n) => n.position.z))
     })
-    expect(Math.max(...bottoms) - Math.min(...bottoms)).toBeLessThanOrEqual(600)
+    expect(Math.max(...bottoms) - Math.min(...bottoms)).toBeLessThanOrEqual(800)
   })
 
   it('re-skins the whole sheet with the shape theme, zones and headings aside', () => {

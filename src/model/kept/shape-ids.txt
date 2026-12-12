@@ -97,6 +97,7 @@ cloud-session
 llm-inference
 bedrock
 openrouter
+claude-platform
 llm-gateway
 inference-endpoint
 sagemaker-endpoint
@@ -115,6 +116,7 @@ aws-context
 file-context
 strands-stash
 spec
+notion
 memory-index
 context-graph
 shared-filesystem
@@ -143,6 +145,7 @@ azure-devops
 repo
 artifact
 task-board
+github-issues
 merge-queue
 cicd-system
 github-actions
@@ -158,10 +161,12 @@ security-scan
 package
 artifact-registry
 deploy
+octopus-deploy
 release
 rollback
 feature-flag
 monitoring
+datadog
 unit-tests
 integration-tests
 e2e-tests
@@ -193,6 +198,7 @@ kill-switch
 work-queue
 traces
 sandbox
+e2b
 strands-box
 factory-stage
 step

@@ -190,16 +190,22 @@ const FILLED = [
   ['Deploy tool', 'Octopus Deploy'],
   ['Monitoring', 'Datadog'],
 ] as const
-/** Those of the ten that the Library has a shape for, each with the id of its shape. */
+/** The ten, each with the id of the shape that the Library has by its name. */
 const IN_ITS_SHAPE = [
+  ['GitHub Issues', 'github-issues'],
+  ['Notion', 'notion'],
+  ['E2B', 'e2b'],
   ['Claude Code', 'claude-code'],
   ['OpenRouter', 'openrouter'],
+  ['Claude Platform', 'claude-platform'],
   ['GitHub Actions', 'github-actions'],
   ['GitHub', 'github'],
+  ['Octopus Deploy', 'octopus-deploy'],
+  ['Datadog', 'datadog'],
 ]
 
 for (const { ui, query, says } of STARTS.filter(({ start }) => start === 'Build')) {
-  test(`in the ${ui} UI the whole factory, opened by its card “${FACTORY}” under “AI factories”, stands in the view “Phases” on “Design”, 1 of 2, and no product is named on the screen; “Next phase” shows the row “As services” with ten products, each under its slot; GitHub, GitHub Actions, Claude Code and OpenRouter wear their shapes; the card of a product says that it is a product`, async ({ page }) => {
+  test(`in the ${ui} UI the whole factory, opened by its card “${FACTORY}” under “AI factories”, stands in the view “Phases” on “Design”, 1 of 2, and no product is named on the screen; “Next phase” shows the row “As services” with ten products, each under its slot and each in the shape of its name; the card of a product says that it is a product`, async ({ page }) => {
     const errors = await openApp(page, query)
     await viewAtRest(page)
     await openExample(page, FACTORY, 'AI factories')
@@ -221,7 +227,7 @@ for (const { ui, query, says } of STARTS.filter(({ start }) => start === 'Build'
       })
     const columns = await drawn()
     for (const [slot, product] of FILLED) expect(columns[product].x, product).toBe(columns[slot].x)
-    // Four of the ten are made from the shape that the Library has by their name; the six others from no shape of the Library.
+    // Each of the ten is made from the shape that the Library has by its name.
     await expect.poll(async () => Object.entries(await drawn()).filter(([name, { shape }]) => FILLED.some(([, product]) => product === name) && shape !== null).map(([name, { shape }]) => [name, shape]).sort()).toEqual([...IN_ITS_SHAPE].sort())
 
     await viewAtRest(page)

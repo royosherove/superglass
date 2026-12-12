@@ -97,6 +97,7 @@ cloud-session 0773a7705be2537c
 llm-inference 86aefaa87f9073cc
 bedrock e64d20b30dea5597
 openrouter a4ac1d935ed6068f
+claude-platform 7c61421083cbd5ec
 llm-gateway 3224010d79498169
 inference-endpoint b8b5136ece4dd92a
 sagemaker-endpoint 017fab62d3f6d746
@@ -115,6 +116,7 @@ aws-context da106f46776f65ca
 file-context d5780cebec1a2a57
 strands-stash 70d8087911d95335
 spec d17b254c16dbc1c0
+notion f276ee901367853c
 memory-index 11ae1fc45b6eea40
 context-graph a35671353ab136d1
 shared-filesystem b17f23e65fadc30a
@@ -143,6 +145,7 @@ azure-devops 0a4a6d62f4ea9ede
 repo 5ca1f6cc1faa7860
 artifact 163e7fc7bd4e372b
 task-board 8fd0d7c0abe46084
+github-issues 0487038cf8ec67b0
 merge-queue cbd9ae8d01f101c9
 cicd-system 0bbb482acd7f16ee
 github-actions 214e06b6a14f77c2
@@ -158,10 +161,12 @@ security-scan 9fc1d2eff89a24b3
 package 888e26c7fe8669eb
 artifact-registry ec72c2eac6a75486
 deploy f58f17e9ceef0cb5
+octopus-deploy f4dc83e222af51c6
 release 53ad7b2477645c18
 rollback fe60c5c054b096a4
 feature-flag e442d3b7f11612f3
 monitoring 84d1ee44def7cbe0
+datadog 8e21f33654d977b2
 unit-tests 194f25d4b2584b20
 integration-tests c7881e1fade67d1b
 e2e-tests f72219433f6eb4ff
@@ -193,6 +198,7 @@ kill-switch 7e41ca3af954fe66
 work-queue ff142fa75a4dee2b
 traces a0be77db2766bc97
 sandbox 85be6062b7a76866
+e2b 10b40143a2aa9e2f
 strands-box ff849896fcb4c182
 factory-stage a3d62f5fb513e27b
 step 74269039ce926d5d

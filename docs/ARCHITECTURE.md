@@ -2719,7 +2719,11 @@ the command line, the bounds and the contract of each kind in full. The app regi
   folder is looked at (`fromOwnPage`). A pack's small file is read under each name that `TECH.packFile` gives,
   the newest name first (`PACK_FILES_READ` of `src/extend/packs/manifest.ts`): by the server, by the reader of
   a repository's listing and by a build. Where a pack holds two such files, the first one found is its small
-  file and the other is not read. A sentence about a small file names the file that is there.
+  file and the other is not read. A sentence about a small file names the file that is there. The page asks for
+  the list again when its window comes forward (it is seen again, or takes the keyboard again:
+  `src/ui/myShapes/start.ts`) and lays what changed. A pack whose folder the list before did not hold, that is
+  read and brings an icon or a shape, raises one card, New pack installed (`src/ui/packs`): it goes after ten
+  seconds, and a press opens the pack in My shapes.
 
 ### 4.22 Tutorials
 

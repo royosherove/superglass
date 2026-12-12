@@ -858,6 +858,7 @@ const NAMED: ReadonlySet<string> = new Set([
   'strands-harness', 'strands-harness-sdk', 'strands-decider', 'strands-stash', 'strands-shell', 'strands-evals', 'strands-box',
   'bedrock', 'openrouter',
   'github', 'gitlab', 'azure-devops', 'github-actions', 'gitlab-ci', 'jenkins', 'azure-pipelines', 'codepipeline',
+  'github-issues', 'notion', 'e2b', 'claude-platform', 'octopus-deploy', 'datadog',
 ])
 /** The concepts that are something done, or something there is no one of: "Reflection", "Long-term memory", "Production", never "a Production". */
 const UNCOUNTED: ReadonlySet<string> = new Set([

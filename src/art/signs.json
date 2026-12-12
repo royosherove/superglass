@@ -102,6 +102,7 @@
   "llm-inference": { "glyph": "brain-circuit", "why": "a language model answering hosted calls" },
   "bedrock": { "glyph": "cloud-cog", "why": "models as a managed cloud service" },
   "openrouter": { "glyph": "route", "why": "one route to many model providers" },
+  "claude-platform": { "glyph": "braces", "why": "the model service that Claude Code calls" },
   "llm-gateway": { "glyph": "router", "why": "one governed door for model calls" },
   "inference-endpoint": { "glyph": "cpu", "why": "a model on compute you run" },
   "sagemaker-endpoint": { "glyph": "server-cog", "why": "your model on a managed server" },
@@ -122,6 +123,7 @@
   "file-context": { "glyph": "files", "why": "rules and notes kept as files" },
   "strands-stash": { "glyph": "folder-open", "why": "context opened as files when needed" },
   "spec": { "glyph": "pencil-ruler", "why": "the drawn-up intent everything builds from" },
+  "notion": { "glyph": "notebook-pen", "why": "a notebook that a team writes in" },
   "memory-index": { "glyph": "bookmark", "why": "the marker pointing into deeper memory" },
   "context-graph": { "glyph": "network", "why": "the organisation mapped as linked nodes" },
   "folder": { "glyph": "folder", "why": "a directory in the shared tree" },
@@ -151,6 +153,7 @@
   "repo": { "glyph": "book-bookmark", "why": "one repository: a single bound volume" },
   "artifact": { "glyph": "package-check", "why": "the built, checked thing that ships" },
   "task-board": { "glyph": "square-kanban", "why": "columns of cards a team claims" },
+  "github-issues": { "glyph": "ticket-check", "why": "a ticket ticked off when it is done" },
   "merge-queue": { "glyph": "git-merge", "why": "changes waiting their turn to merge" },
 
   "cicd-system": { "glyph": "refresh-cw", "why": "the loop that runs every change" },
@@ -167,10 +170,12 @@
   "package": { "glyph": "archive", "why": "the build bundled up for release" },
   "artifact-registry": { "glyph": "warehouse", "why": "where the built packages are stored" },
   "deploy": { "glyph": "cloud-upload", "why": "pushes the change up to hosting" },
+  "octopus-deploy": { "glyph": "layers", "why": "one release laid onto each environment" },
   "release": { "glyph": "tag", "why": "the version tagged and now live" },
   "rollback": { "glyph": "undo-2", "why": "the bad release is taken back" },
   "feature-flag": { "glyph": "toggle-right", "why": "a switch turns the change on" },
   "monitoring": { "glyph": "activity", "why": "the pulse of what is running" },
+  "datadog": { "glyph": "chart-line", "why": "a measured line over time" },
 
   "unit-tests": { "glyph": "microscope", "why": "small pieces examined closely, in isolation" },
   "integration-tests": { "glyph": "puzzle", "why": "checks that the pieces fit together" },
@@ -204,6 +209,7 @@
 
   "work-queue": { "glyph": "list-todo", "why": "tasks listed, waiting for an agent" },
   "traces": { "glyph": "chart-no-axes-gantt", "why": "spans of a run, laid out" },
+  "e2b": { "glyph": "square-terminal", "why": "a prompt that runs inside closed walls" },
 
   "step": { "glyph": "arrow-right", "why": "the next thing in the flow" },
   "human-step": { "glyph": "user", "why": "this step is done by people" },

@@ -1,0 +1,10 @@
+{
+  "name": "Datadog",
+  "hint": "Metrics, logs and alarms on Datadog",
+  "group": "CI/CD",
+  "kind": "box",
+  "glyph": "chart-line",
+  "style": { "fill": "#632ca6" },
+  "size": { "height": 36 },
+  "order": 1615
+}

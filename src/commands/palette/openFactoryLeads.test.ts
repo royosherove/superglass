@@ -3,15 +3,12 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { CONCEPTS } from '../../model/defaults'
 import { chooseShell } from '../../store/shellChoice'
 import type { Shell } from '../../store/shellChoice'
-import { libraryEntries, searchLibrary } from '../../ui/rail/library'
 import { registerEveryCommand } from '../defs/everyCommand'
-import { fold } from '../fuzzy'
 import type { Command } from '../registry'
 import type { ListState } from './firstRows'
 import { listOpened } from './openedFor'
-import { whatRowIs } from './order'
+import { AS_LONG_AS_IT_TAKES, beginningsOf, fromEachWord, leadsTo, ledElsewhere, ledInTheLibrary } from './packLeads'
 import { enter, offered } from './tableStates'
-import { listed } from './testkit'
 
 /*
  * WHAT LED BEFORE THE PACK “OPEN FACTORY SPEC” CAME STILL LEADS. Walked on the real registry: every beginning of every word of each name and each label of the
@@ -39,44 +36,15 @@ afterEach(() => {
   listOpened({ toAddAShape: false })
 })
 
-/** A list on the whole registry for each typing: the time of a test is not the measure here. */
-const AS_LONG_AS_IT_TAKES = 900_000
-
 const PACK = 'open-factory-'
 const c = (shape: string) => `insert.concept.${shape}`
 const ofThePack = (command: Command): boolean => command.id.startsWith(c(PACK))
 
-/** Every beginning of what is said, from its first letter to the whole, as a person types it: in small letters, with no blank at the end. */
-const beginningsOf = (said: string): string[] => Array.from({ length: said.length }, (_, at) => said.slice(0, at + 1).trimEnd())
-/** A name or a label whole, and each of its later words alone: “factory configuration” and “configuration”. */
-const fromEachWord = (said: string): string[] => fold(said).split(' ').map((_, at, words) => words.slice(at).join(' '))
 const SAID = CONCEPTS.filter((concept) => concept.id.startsWith(PACK)).flatMap((shape) => [shape.name, shape.label])
 /** The pack's own name finds its shapes too: its beginnings are walked from its first word alone. */
 const THE_PACKS_NAME = 'open factory spec'
 const TYPED = [...new Set([...SAID.flatMap(fromEachWord), THE_PACKS_NAME].flatMap(beginningsOf))]
 
-/** What a typing leads to: the first row, or the first row that can run where the first is greyed; nothing where only scattered letters found it. */
-function leadsTo(commands: readonly Command[], typed: string, toAddAShape: boolean): { first?: Command; to?: Command } {
-  const rows = listed(commands, typed, [], toAddAShape)
-  const led = rows[0]?.enabled ? rows[0] : rows.find((row) => row.enabled)
-  return { first: rows[0]?.command, to: led?.scattered ? undefined : led?.command }
-}
-
-/** The typings that lead to a shape of the pack where another row led before the pack came, each with what led. */
-function ledElsewhere(shell: Shell, state: ListState, toAddAShape: boolean): string[] {
-  chooseShell(shell)
-  enter(state)
-  const now = offered()
-  const before = now.filter((command) => !ofThePack(command))
-  return TYPED.flatMap((typed) => {
-    const leads = leadsTo(now, typed, toAddAShape).to
-    if (leads === undefined || !ofThePack(leads)) return []
-    const was = leadsTo(before, typed, toAddAShape)
-    // After “/” a shape whose name was begun takes the row from a command, as every shape does (`aShapeBegunLeads` of ./order.ts).
-    const begunAfterTheKey = toAddAShape && was.first !== undefined && whatRowIs(was.first.id).kind === 'command' && fold(leads.title).startsWith(typed)
-    return was.to === undefined || begunAfterTheKey ? [] : [`${typed}: ${was.to.id} -> ${leads.id}`]
-  })
-}
 
 // A WHOLE NAME, with what led for it before.
 const BLUEPRINT_STAGE = `blueprint stage: view.background.blueprint -> ${c('open-factory-stage')}`
@@ -109,14 +77,14 @@ describe('the list of commands with the pack “Open Factory Spec”', () => {
     ['lean', 'B0'],
     ['lean', 'BASIC'],
   ])('opened by any door but “/”, leads with a shape of the pack only where nothing led before and for the typings said (the %s UI, %s)', (shell, state) => {
-    expect(ledElsewhere(shell, state, false).sort()).toEqual([...SAID_OF[`${shell} ${state}`]].sort())
+    expect(ledElsewhere(TYPED, ofThePack, shell, state, false).sort()).toEqual([...SAID_OF[`${shell} ${state}`]].sort())
   }, AS_LONG_AS_IT_TAKES)
 
   it.each<[Shell, ListState]>([
     ['full', 'B0'],
     ['lean', 'BASIC'],
   ])('opened by “/”, leads with a shape of the pack only where nothing led before, where its name was begun and a command led, and for the typings said (the %s UI, %s)', (shell, state) => {
-    expect(ledElsewhere(shell, state, true).sort()).toEqual([...SAID_AFTER_THE_KEY[`${shell} ${state}`]].sort())
+    expect(ledElsewhere(TYPED, ofThePack, shell, state, true).sort()).toEqual([...SAID_AFTER_THE_KEY[`${shell} ${state}`]].sort())
   }, AS_LONG_AS_IT_TAKES)
 
   it.each<[Shell, ListState]>([
@@ -161,17 +129,6 @@ const IN_THE_LIBRARY: Record<string, readonly string[]> = {
 
 describe('the Library with the pack “Open Factory Spec”', () => {
   it('leads with a shape of the pack only where nothing led before and for the typings said, each with the older shape that led', () => {
-    const now = libraryEntries()
-    const before = now.filter((entry) => !entry.id.startsWith(PACK))
-    const best = (entries: typeof now, typed: string): string | undefined => {
-      const found = searchLibrary(entries, typed)
-      return found.entries[found.best]?.id
-    }
-    const led: Record<string, string[]> = {}
-    for (const typed of TYPED) {
-      const was = best(before, typed)
-      if (was !== undefined && was !== best(now, typed)) (led[was] ??= []).push(typed)
-    }
-    expect(led).toEqual(IN_THE_LIBRARY)
+    expect(ledInTheLibrary(TYPED, (shape) => shape.startsWith(PACK))).toEqual(IN_THE_LIBRARY)
   })
 })

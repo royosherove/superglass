@@ -45,10 +45,10 @@ How a shape is added, how two are joined, how one is put inside a zone and what 
   nodes.
 - [Channels](channels/README.md) (`channels`, 15 shapes): Where people and agents meet: chat apps, email, text messages, voice, an inbox of what waits for
   someone, and screens.
-- [CI/CD](ci-cd/README.md) (`ci-cd`, 18 shapes): A change's road from build to release: pipelines, the systems that run them, their steps, a registry and
+- [CI/CD](ci-cd/README.md) (`ci-cd`, 20 shapes): A change's road from build to release: pipelines, the systems that run them, their steps, a registry and
   monitoring.
 - [Cloud](cloud/README.md) (`cloud`, 7 shapes): The frames of a cloud drawing as zones, from an account and a region down to a subnet and a security group.
-- [Context](context/README.md) (`context`, 10 shapes): What an agent knows and remembers: memory, a knowledge base, specs and notes in files, and the files that
+- [Context](context/README.md) (`context`, 11 shapes): What an agent knows and remembers: memory, a knowledge base, specs and notes in files, and the files that
   agents share.
 - [Decisions](decisions/README.md) (`decisions`, 6 shapes): Where work is judged and sent one way or another: by a model, a rule, an evaluator, a guardrail or
   an approval.
@@ -62,7 +62,7 @@ How a shape is added, how two are joined, how one is put inside a zone and what 
   and general ones.
 - [Kiro](kiro/README.md) (`kiro`, 9 shapes): Kiro's interfaces as shapes: the IDE, the CLI, web and mobile sessions, a crew, Kiro inside other editors and a
   Power.
-- [Models](models/README.md) (`models`, 7 shapes): Where model calls go: hosted inference, a gateway in front of it, an endpoint you host yourself and an
+- [Models](models/README.md) (`models`, 8 shapes): Where model calls go: hosted inference, a gateway in front of it, an endpoint you host yourself and an
   embedding model.
 - [Open Factory Spec](open-factory/README.md) (`open-factory`, 12 shapes): The parts of a software factory in the words of the Open Factory Spec: stages, gates,
   workers, automations and runners.
@@ -72,11 +72,11 @@ How a shape is added, how two are joined, how one is put inside a zone and what 
   the Factory.
 - [Tests](tests/README.md) (`tests`, 12 shapes): Kinds of test, from unit to acceptance tests and evals of AI output, and a twin of an outside service to test
   against.
-- [Tools](tools/README.md) (`tools`, 4 shapes): Where agents' work waits, runs and is scored: a work queue, a sandbox, traces and evals, a stage of a software
+- [Tools](tools/README.md) (`tools`, 5 shapes): Where agents' work waits, runs and is scored: a work queue, a sandbox, traces and evals, a stage of a software
   factory.
 - [Triggers](triggers/README.md) (`triggers`, 18 shapes): What starts a run: a message, a new ticket, a schedule, a webhook, a code push, a failed build, an
   alarm, a manual run.
-- [Work and code](work-and-code/README.md) (`work-and-code`, 13 shapes): The work a software factory takes in and the code it changes: issues, tasks, pull
+- [Work and code](work-and-code/README.md) (`work-and-code`, 14 shapes): The work a software factory takes in and the code it changes: issues, tasks, pull
   requests, reviews, repos, artifacts.
 - [Workflows](workflows/README.md) (`workflows`, 6 shapes): Parts of a workflow: steps by an agent or in code, a wait, a batch, a join, and the durable workflow
   that holds them.

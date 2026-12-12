@@ -108,7 +108,7 @@ describe('one station, filled two ways', () => {
     }
     const ofItsSlots = PRODUCTS.filter((product) => SLOTS.some((slot) => slot.id === `n_${product.slot}`))
     expect(PLATES.map((plate) => [oneLine(plate.label), plate.concept]).sort()).toEqual(ofItsSlots.map((product) => [product.name, product.shape]).sort())
-    expect(plain).toHaveLength(4)
+    expect(plain).toHaveLength(2)
     expect(new Set(PRODUCTS.map((product) => product.name)).size).toBe(PRODUCTS.length)
   })
 

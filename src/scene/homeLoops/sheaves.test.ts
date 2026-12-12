@@ -1,6 +1,7 @@
 import { Matrix4, Vector3 } from 'three'
 import { describe, expect, it } from 'vitest'
-import { layoutHomeLoops, ringPoint } from '../../geometry/homeLoopLayout'
+import { archHeights } from '../../geometry/homeLoopArch'
+import { layoutHomeLoops, ringPoint, shownSpans, wayBackOutside } from '../../geometry/homeLoopLayout'
 import { drawingOf, movedTo } from '../../geometry/testing/homeLoops'
 import type { Placed } from '../../geometry/testing/homeLoops'
 import { mix } from '../../model/colors'
@@ -602,6 +603,26 @@ describe('what travels round the loops of a sheaf while it plays', () => {
       expect(kept.top).toBeCloseTo(Math.max(...heights), 3)
       expect(kept.top).toBeGreaterThan(kept.height + 30)
     }
+  })
+
+  it('in the 3D view a loop keeps the stretch of its way back outside its shapes, the heights of its arch and the stretches of the line under it; a loop that lies flat keeps no more than its line and its heights', () => {
+    const doc = homeOf(3)
+    const drawn = createHomeLoopSheaves()
+    const keys = () => [...drawn.sheaves.values()].flatMap((sheaf) => sheaf.travelled.map((kept) => Object.keys(kept).join()))
+    take(drawn, doc)
+    expect(keys()).toEqual(Array(3).fill('laid,shown,height,top'))
+    takeStanding(drawn, doc)
+    const laid = layoutHomeLoops(doc)
+    for (const id of drawn.standing.keys()) {
+      const sheaf = sheafOf(drawn, id)
+      const ring = laid.get(id)!
+      const outside = wayBackOutside(ring, doc.nodes[ring.home], doc.nodes[ring.end])
+      expect(outside).not.toBeNull()
+      const under = shownSpans(ring, doc.nodes[ring.home], doc.nodes[ring.end]).wayBack
+      expect(sheaf.travelled[sheaf.ids.indexOf(id)].arch).toEqual({ outside, heights: archHeights(doc, ring), under })
+    }
+    take(drawn, doc)
+    expect(keys()).toEqual(Array(3).fill('laid,shown,height,top'))
   })
 
   it('a frame of the travel builds nothing: the arrays that stood are written', () => {

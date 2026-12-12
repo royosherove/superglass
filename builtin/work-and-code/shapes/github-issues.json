@@ -1,0 +1,11 @@
+{
+  "name": "GitHub Issues",
+  "hint": "Tasks and bugs tracked in GitHub Issues",
+  "group": "Work and code",
+  "kind": "box",
+  "glyph": "ticket-check",
+  "style": { "fill": "#1d1f24" },
+  "size": { "width": 170, "depth": 104, "height": 16 },
+  "run": { "role": "wait", "takes": 0, "varies": 0 },
+  "order": 1425
+}

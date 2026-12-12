@@ -57,14 +57,34 @@ export function archHeights(doc: ArchDocument, laid: Pick<LaidHomeLoop, 'home' |
 }
 
 /**
- * The point of an arch over the angle `angle` of the way back, which comes out from under the two shapes between
- * `from` and `to`. At each share of that way a point stands on the straight line between the two tops, higher by
- * the rise times the sine of that share of a half turn.
+ * The arch of a laid loop over the angle `angle` of its way back, which comes out from under the two shapes
+ * between `from` and `to`. At each share of that way the arch stands on the straight line between the two tops,
+ * higher by the rise times the sine of that share of a half turn. The point is written into `at`, and the way
+ * the arch runs there into `runs`, one unit long: up on the rise, down on the fall. Returns how far the arch
+ * runs there for each unit of the angle. Only numbers are written, so a frame may ask it.
  */
-function onArch(laid: LaidHomeLoop, { from, to }: HomeLoopSpan, { endTop, homeTop, rise }: ArchHeights, angle: number): Vec3 {
+export function archAt(laid: LaidHomeLoop, { from, to }: HomeLoopSpan, { endTop, homeTop, rise }: ArchHeights, angle: number, at: Vec3, runs: Vec3): number {
   const share = (angle - from) / (to - from)
   const { x, z } = ringPoint(laid, angle)
-  return { x, y: (1 - share) * endTop + share * homeTop + rise * Math.sin(Math.PI * share), z }
+  at.x = x
+  at.y = (1 - share) * endTop + share * homeTop + rise * Math.sin(Math.PI * share)
+  at.z = z
+  // What each gains for a unit of the angle: the ring on its plane, and the height over it.
+  const dx = -laid.along.x * laid.rx * Math.sin(angle) + laid.across.x * laid.ry * Math.cos(angle)
+  const dy = (homeTop - endTop + rise * Math.PI * Math.cos(Math.PI * share)) / (to - from)
+  const dz = -laid.along.z * laid.rx * Math.sin(angle) + laid.across.z * laid.ry * Math.cos(angle)
+  const run = Math.hypot(dx, dy, dz)
+  runs.x = dx / run
+  runs.y = dy / run
+  runs.z = dz / run
+  return run
+}
+
+/** The point of an arch over an angle of its way back, for whoever asks no direction. */
+function onArch(laid: LaidHomeLoop, outside: HomeLoopSpan, heights: ArchHeights, angle: number): Vec3 {
+  const point = { x: 0, y: 0, z: 0 }
+  archAt(laid, outside, heights, angle, point, { x: 0, y: 0, z: 0 })
+  return point
 }
 
 /**

@@ -695,8 +695,8 @@ describe('People: an ask that a person answers (Walk 3 step 3)', () => {
 /* -------------------------------------------------------------- blind spots */
 
 describe('What leaves a record: the shapes whose work the factory’s own record has', () => {
-  it('the records are the six of the lens: traces, an audit log, monitoring, a session, an agent console, a budget', () => {
-    expect([...RECORD_CONCEPTS].sort()).toEqual(['agent-console', 'agent-session', 'audit-log', 'budget', 'monitoring', 'traces'])
+  it('the records are the seven of the lens: traces, an audit log, monitoring, Datadog, a session, an agent console, a budget', () => {
+    expect([...RECORD_CONCEPTS].sort()).toEqual(['agent-console', 'agent-session', 'audit-log', 'budget', 'datadog', 'monitoring', 'traces'])
     for (const concept of RECORD_CONCEPTS) {
       const doc = factoryDoc(
         [

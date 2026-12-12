@@ -206,7 +206,7 @@ describe('the mechanism\'s test kit over the kind', () => {
         for (const set of BUILT_IN_SETS.filter((member) => member.id !== 'classic')) {
           const pictures = filesOfSet(set.id)
           // Icon tiles holds thirty-nine more: the shapes it has drawn and the other sets wear.
-          const files = set.id === 'tiles' ? 232 : 193
+          const files = set.id === 'tiles' ? 233 : 193
           if (Object.keys(pictures).length !== files) throw new Error(`The set "${set.id}" has ${Object.keys(pictures).length} files, not ${files}.`)
           const problems = checkIconSet({ pictures }, { builtIn: true })
           if (problems.length > 0) throw new Error(`The set "${set.id}" does not pass the check: ${problems.join(' ')}`)

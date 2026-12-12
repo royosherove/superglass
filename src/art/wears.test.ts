@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { CONCEPTS, conceptById, conceptLook } from '../model/defaults'
+import { TILE_NOT_DRAWN_YET } from '../testing/namedServices'
 import { builtInFolderConcepts } from './check'
 import { drawableConcepts } from './grammar'
 import { CLASSIC_THEME, packArtIds, packArtwork, registerShapeTheme, shapeThemes, themeArtId } from './registry'
@@ -8,7 +9,9 @@ import { wearsPictureOf } from './wears'
 /**
  * A concept that not every set has drawn yet wears, in a set that has not drawn it, the set's picture of the
  * concept it is most like, under its own id. Icon tiles has drawn the shapes of Kiro, of Strands, of the
- * abstract bindings and of the Open Factory Spec.
+ * abstract bindings and of the Open Factory Spec. A concept that has a sign of its own (the six named services) is
+ * drawn as a tile of its own in every set and wears a picture in none: its row keeps it out of the files that
+ * every set's folder holds.
  */
 
 const picture = (fill: string) =>
@@ -21,7 +24,7 @@ const SETS = shapeThemes().filter((theme) => theme.id !== CLASSIC_THEME)
 registerShapeTheme({ id: 'wears-few', name: 'Few', description: '' }, { 'kiro-web': picture('#112233') })
 
 describe('a concept that not every set has drawn yet', () => {
-  it('is one of forty, each a concept a set can draw that wears the picture of one a set has drawn', () => {
+  it('is one of forty-six, each a concept a set can draw that wears the picture of one a set has drawn', () => {
     expect(WEARERS.map((concept) => `${concept.id} wears ${wearsPictureOf(concept.id)}`)).toEqual([
       'kiro-mobile wears kiro-web',
       'kiro-crew wears kiro-ide',
@@ -31,11 +34,17 @@ describe('a concept that not every set has drawn yet', () => {
       'strands-factory wears cloud-session',
       'strands-harness wears terminal-agent',
       'strands-harness-sdk wears terminal-agent',
+      'claude-platform wears llm-inference',
       'strands-decider wears decision-model',
       'strands-stash wears file-context',
+      'notion wears spec',
       'strands-labs wears plugin',
       'strands-shell wears mcp-server',
+      'github-issues wears task-board',
+      'octopus-deploy wears deploy',
+      'datadog wears monitoring',
       'strands-evals wears evals',
+      'e2b wears computer',
       'linked-diagram wears spec',
       'open-factory-configuration wears file-context',
       'open-factory-stage wears agent-step',
@@ -78,7 +87,7 @@ describe('a concept that not every set has drawn yet', () => {
     expect(wearsPictureOf('constructor')).toBeUndefined()
   })
 
-  it('is drawn, in a set that has not drawn it, with that set\'s picture of the concept it is most like, under its own id', () => {
+  it('is drawn, in a set that has not drawn it, with that set\'s picture of the concept it is most like, under its own id; one that has a sign of its own is drawn as its own tile', () => {
     expect(SETS).toHaveLength(7)
     const drawn = new Set(packArtIds())
     for (const set of SETS) {
@@ -86,7 +95,10 @@ describe('a concept that not every set has drawn yet', () => {
         const id = `${set.id}/${concept.id}`
         expect(themeArtId(set.id, concept.id), id).toBe(id)
         expect(packArtwork(id), id).not.toBeNull()
-        if (!drawn.has(id)) expect(packArtwork(id), id).toEqual(packArtwork(`${set.id}/${wearsPictureOf(concept.id)}`))
+        if (drawn.has(id)) continue
+        const worn = packArtwork(`${set.id}/${wearsPictureOf(concept.id)}`)
+        if (concept.glyph === undefined) expect(packArtwork(id), id).toEqual(worn)
+        else expect(packArtwork(id), id).not.toEqual(worn)
       }
     }
   })
@@ -104,9 +116,9 @@ describe('a concept that not every set has drawn yet', () => {
     expect(themeArtId('x-wears-away', 'strands-box')).toBeNull()
   })
 
-  it('has a file of its own in Icon tiles where it is a shape of Kiro, of Strands, of the abstract bindings or of the Open Factory Spec, and in no other set', () => {
+  it('has a file of its own in Icon tiles where it is a shape of Kiro, of Strands, of the abstract bindings or of the Open Factory Spec, or Claude Platform, and in no other set', () => {
     const own = packArtIds().filter((id) => WEARERS.some((concept) => id.endsWith(`/${concept.id}`)))
-    expect(own.sort()).toEqual(WEARERS.filter((concept) => concept.id !== 'linked-diagram').map((concept) => `tiles/${concept.id}`).sort())
+    expect(own.sort()).toEqual(WEARERS.filter((concept) => concept.id !== 'linked-diagram' && !TILE_NOT_DRAWN_YET.includes(concept.id)).map((concept) => `tiles/${concept.id}`).sort())
     for (const id of own) expect(packArtwork(id), id).not.toEqual(packArtwork(`tiles/${wearsPictureOf(id.slice('tiles/'.length))}`))
   })
 

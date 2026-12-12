@@ -226,8 +226,9 @@ describe('2.7: a record, and what leaves one', () => {
     ],
   )
 
-  it('is one of six concepts, whether or not it takes part', () => {
-    expect([...RECORD_CONCEPTS].sort()).toEqual(['agent-console', 'agent-session', 'audit-log', 'budget', 'monitoring', 'traces'])
+  it('is one of seven concepts, whether or not it takes part: Datadog is one as Monitoring is', () => {
+    expect([...RECORD_CONCEPTS].sort()).toEqual(['agent-console', 'agent-session', 'audit-log', 'budget', 'datadog', 'monitoring', 'traces'])
+    expect(isRecord({ ...at('monitoring'), concept: 'datadog' })).toBe(true)
     for (const id of ['session', 'traces', 'audit', 'monitoring', 'console', 'budget']) expect(isRecord(at(id)), id).toBe(true)
     for (const id of ['lead', 'collector', 'pool']) expect(isRecord(at(id)), id).toBe(false)
   })

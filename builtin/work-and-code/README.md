@@ -8,7 +8,7 @@ in Triggers.
 **How the shapes go together.** A customer need or a production issue becomes a task item on a task board. The change is a pull request to a repository: it
 passes code review and waits in the merge queue. An artifact is what ships. Source control keeps the repositories.
 
-- Pack `work-and-code`: 13 shapes, all in the category Work and code (`superglass catalogue --group "Work and code"`).
+- Pack `work-and-code`: 14 shapes, all in the category Work and code (`superglass catalogue --group "Work and code"`).
 - In the app: the Library, under Work and code.
 - From a terminal: `superglass catalogue --pack work-and-code` prints this page.
 - By id: `superglass add-shape <diagram> --concept production-issue`, or [the operation](../../docs/api.md#operations)
@@ -46,6 +46,8 @@ passes code review and waits in the merge queue. An artifact is what ships. Sour
   - Outline: parallelogram. Also found in the app by: deliverable output.
 - **Task board** (`task-board`): The shared list of tasks that a team or a swarm claims from.
   - Outline: box. Also found in the app by: kanban backlog.
+- **GitHub Issues** (`github-issues`): Tasks and bugs tracked in GitHub Issues.
+  - Outline: box.
 - **Merge queue** (`merge-queue`): Finished changes waiting their turn to land, each tested on top of those ahead.
   - Outline: pipe. Ends as passed or failed when a diagram runs. Also found in the app by: train.
 

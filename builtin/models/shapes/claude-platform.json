@@ -1,0 +1,11 @@
+{
+  "name": "Claude Platform",
+  "hint": "LLM inference on the Claude Platform",
+  "group": "Models",
+  "kind": "roundedBox",
+  "glyph": "braces",
+  "style": { "fill": "#b0502d" },
+  "size": { "height": 40 },
+  "sim": { "delay": 0.6 },
+  "order": 975
+}

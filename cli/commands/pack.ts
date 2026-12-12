@@ -153,7 +153,7 @@ const INSTALL_SAYS = {
   failed: (id: string, why: string): string => `${describe(id)} was not installed: ${why}`,
   notTried: (ids: readonly string[]): string => `Not tried after it: ${ids.map(describe).join(', ')}.`,
   afterFailure: 'Not tried: the pack before it was not installed.',
-  done: (count: number): string => `${counted(count, 'pack')} installed. Load the app's page again to use ${count === 1 ? 'it' : 'them'}.`,
+  done: (count: number): string => `${counted(count, 'pack')} installed. If the app is open, go back to its window: it shows the ${count === 1 ? 'pack' : 'packs'}.`,
   elsewhere: (address: string): string => `The app at ${address} keeps its workspace on another computer. Run the command there, or give a workspace folder with --dir.`,
   noWorkspace: (folder: string): string => `There is no workspace folder ${pathInMarks(folder)}.`,
   noSuchPack: (id: string, held: readonly string[]): string => `This folder holds no pack ${describe(id)}.${held.length > 0 ? ` It holds: ${held.map(describe).join(', ')}.` : ''}`,
@@ -295,7 +295,7 @@ const REMOVE_SAYS = {
   question: (id: string, from: string): string => `Remove the pack ${describe(id)} from ${pathInMarks(from)}? It is moved to ${PACKS_FOLDER}/.removed, not deleted.\nType y and Enter (anything else: nothing is removed).`,
   nothing: 'Nothing was removed.',
   noTerminal: noTerminalSays('removed', 'remove'),
-  removed: (id: string, where: string): string => `Removed ${describe(id)}. It was moved, not deleted: it is now in ${pathInMarks(where)}.\nLoad the app's page again: a page that is open still shows the pack.`,
+  removed: (id: string, where: string): string => `Removed ${describe(id)}. It was moved, not deleted: it is now in ${pathInMarks(where)}.\nIf the app is open, go back to its window: it no longer lists the pack.`,
   listThem: `Run "${PRODUCT_NAME.command} pack list" to see its packs.`,
   failed: (id: string, why: string): string => `${describe(id)} was not removed: ${why}`,
 } as const
@@ -364,7 +364,7 @@ packs of a workspace.
   check <folder>         prints the card of the pack and says whether ${PRODUCT_NAME.display} takes it, as the app
                          would when the folder is copied into packs/ of a workspace. Nothing is written.
   install <folder>       prints the card of each pack, asks once, and writes each pack whole into packs/ of the
-                         workspace. Load the app's page again to use them.
+                         workspace. An open app shows them when you go back to its window.
   list                   prints the packs in packs/ of the workspace, a line each: the pack's id, its name and
                          release, and how many shapes and pictures it brings. Nothing is written.
   remove <id>            asks once, then moves the pack out of packs/ into packs/.removed/. It is never deleted.

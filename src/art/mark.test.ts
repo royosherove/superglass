@@ -20,9 +20,9 @@ const tile = (artwork: Artwork) => markOf({ kind: 'art', art: 'tiles/a-picture-o
 const named = (name: string) => filesOf('tiles').find((file) => file.name === name)?.artwork as Artwork
 
 describe('which pictures have a mark', () => {
-  it('"Icon tiles": 230 of the 232 files, each in one colour; Person and Traces draw none', () => {
+  it('"Icon tiles": 231 of the 233 files, each in one colour; Person and Traces draw none', () => {
     const files = filesOf('tiles')
-    expect(files).toHaveLength(232)
+    expect(files).toHaveLength(233)
     const without = files.filter((file) => tile(file.artwork) === null).map((file) => file.name)
     expect(without).toEqual(['person', 'traces'])
   })
@@ -184,13 +184,13 @@ describe('the plates under a mark', () => {
   const FIGURES = ['developer', 'domain-owner', 'factory-engineer', 'human-in-the-loop', 'on-call', 'product-person', 'reviewer', 'user']
   const CHIPS = ['bedrock', 'embedding-model', 'inference-endpoint', 'llm-gateway', 'llm-inference', 'openrouter', 'sagemaker-endpoint']
 
-  it('35 "Icon tiles" have one; of the 50 with a filled accent and a mark, eight are figures and seven are chips with none', () => {
+  it('36 "Icon tiles" have one; of the 51 with a filled accent and a mark, eight are figures and seven are chips with none', () => {
     const marked = filesOf('tiles').filter((file) => tile(file.artwork) !== null)
     const withAccent = marked.filter((file) => file.artwork.elements.some((e) => e.role === 'accent' && e.fill))
-    expect(withAccent).toHaveLength(50)
+    expect(withAccent).toHaveLength(51)
     const withoutPlate = withAccent.filter((file) => tile(file.artwork)?.plates.length === 0).map((file) => file.name)
     expect(withoutPlate).toEqual([...FIGURES, ...CHIPS].sort())
-    expect(marked.filter((file) => (tile(file.artwork)?.plates.length ?? 0) > 0)).toHaveLength(35)
+    expect(marked.filter((file) => (tile(file.artwork)?.plates.length ?? 0) > 0)).toHaveLength(36)
   })
 
   it.each(CHIPS)("%s: the pins, drawn under the body, are no plate though their box holds the mark's", (name) => {

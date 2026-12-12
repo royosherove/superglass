@@ -1,0 +1,163 @@
+import { expect, test } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
+import { openApp, stageCentre } from './helpers.ts'
+
+/**
+ * The card "New pack installed": a pack comes into the workspace while the app is open, and the app shows it by
+ * itself when its window comes forward. The server's mark on the page and its routes are stood in by the page's
+ * own routes, as e2e/packs-my-shapes.spec.ts stands them in, so these cases run with no server behind the page
+ * and ask no network. The ten seconds of the card are moved by the page's clock: no case waits for them.
+ */
+
+test.use({ viewport: { width: 1280, height: 720 } })
+
+const ICON = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect x="10" y="30" width="80" height="40" rx="8" fill="#1c7ed6"/></svg>'
+const ROUTER = JSON.stringify({ name: 'Router', hint: 'Sends each request to the agent that can answer it', group: 'Agents', kind: 'hexagon' })
+const pack = (id: string, name: string, icons: string[], shapes: string[] = []) => ({ id, name, about: '', release: '1.0.0', from: null, mark: '1', icons, shapes, left: [], faults: [] })
+const HELLO = pack('hello', 'Hello pack', ['router'])
+/** A pack whose name is a line of markup: the card says it as the text it is. */
+const MARKUP = '<b>Second</b> pack'
+const SECOND = pack('second', MARKUP, ['gate', 'lamp'], ['router'])
+const THIRD = pack('third', 'Third pack', ['bolt', 'nut'])
+const FOURTH = pack('fourth', 'Fourth pack', ['cog'])
+
+const INTERFACES = [
+  { where: 'the classic interface', query: 'sample=tiny&mode=2d' },
+  { where: 'the simple interface', query: 'sample=tiny&mode=2d&shell=lean' },
+]
+
+/** The server's routes of the packs stood in: they answer the packs that `served` holds at that moment, and keep what was asked. */
+async function packRoutes(page: Page, served: { packs: unknown[] }): Promise<string[]> {
+  const asked: string[] = []
+  await page.route(
+    (url) => url.pathname.startsWith('/api/packs'),
+    async (route) => {
+      const url = new URL(route.request().url())
+      asked.push(`${url.pathname}${url.search}`)
+      if (url.pathname === '/api/packs') return route.fulfill({ json: { folder: '/home/me/superglass-diagrams/packs', packs: served.packs, left: [], unread: null } })
+      if (url.pathname.endsWith('/shapes')) return route.fulfill({ json: { shapes: url.searchParams.getAll('name').map((id) => ({ id, text: ROUTER, svg: null })) }, headers: { 'X-Content-Type-Options': 'nosniff' } })
+      return route.fulfill({ json: { icons: url.searchParams.getAll('name').map((name) => ({ name, svg: ICON })) }, headers: { 'X-Content-Type-Options': 'nosniff' } })
+    },
+  )
+  return asked
+}
+
+/** The page as a server that reads packs hands it out: with its mark. */
+async function markedForPacks(page: Page): Promise<void> {
+  await page.route(
+    (url) => url.pathname === '/',
+    async (route) => {
+      const response = await route.fetch()
+      await route.fulfill({ response, body: (await response.text()).replace('<head>', '<head><meta name="superglass-packs" content="1">') })
+    },
+  )
+}
+
+/** The two things a browser raises when a window comes forward: the page is seen again, and the window takes the keyboard again. */
+type Forward = 'seen' | 'keyboard' | 'both'
+const comesForward = (page: Page, by: Forward): Promise<void> =>
+  page.evaluate((how) => {
+    if (how !== 'keyboard') document.dispatchEvent(new Event('visibilitychange'))
+    if (how !== 'seen') window.dispatchEvent(new Event('focus'))
+  }, by)
+
+const card = (page: Page): Locator => page.locator('.pack-card')
+/** What the card says, a line each. */
+const lines = (page: Page): Promise<string[]> => card(page).locator('.pack-card__show > span').allInnerTexts()
+/** How wide the bar of the time that is left is drawn, in pixels. */
+const barWidth = async (page: Page): Promise<number> => (await card(page).locator('.pack-card__bar').boundingBox())!.width
+/** Holds the page's clock where it is: from here on only the case moves it. */
+const holdTheClock = async (page: Page): Promise<void> => page.clock.pauseAt((await page.evaluate(() => Date.now())) + 50)
+
+for (const { where, query } of INTERFACES) {
+  test.describe(`The card New pack installed, in ${where}`, () => {
+    test('a pack that comes while the app is open shows a card New pack installed when the window comes forward; a press opens My shapes at that pack; the card goes after ten seconds and waits while the pointer rests on it', async ({ page }) => {
+      const served = { packs: [HELLO] as unknown[] }
+      await markedForPacks(page)
+      const asked = await packRoutes(page, served)
+      const errors = await openApp(page, query)
+      await page.clock.install()
+      // The page starts with one pack: its list is asked once and nothing is shown.
+      await expect.poll(() => asked).toEqual(['/api/packs'])
+      await expect(card(page)).toHaveCount(0)
+
+      // A second pack comes, and the page is seen again: the list is asked once, the pack's shape is read, the card stands.
+      served.packs = [HELLO, SECOND]
+      await comesForward(page, 'seen')
+      await expect(card(page)).toBeVisible()
+      expect(asked).toEqual(['/api/packs', '/api/packs', '/api/packs/second/shapes?name=router'])
+      // Its shape is in the list of commands with no reload. The list is a dialog: the card is not drawn under it.
+      await page.keyboard.press('/')
+      await page.keyboard.type('router second')
+      await expect(page.locator('[role="option"][data-command="insert.concept.x-second.router"]')).toContainText(`Router · ${MARKUP}`)
+      await expect(card(page)).toHaveCount(0)
+      await page.keyboard.press('Escape')
+
+      // The card says its three things, the name as the text it is, and is one button and a second that closes it.
+      expect(await lines(page)).toEqual(['New pack installed', MARKUP, '2 icons, 1 shape', 'Show in My shapes'])
+      await expect(card(page).locator('b, img, a, [href], [src]')).toHaveCount(0)
+      await expect(card(page).getByRole('button')).toHaveText([`New pack installed ${MARKUP} 2 icons, 1 shape Show in My shapes`, ''])
+      await expect(card(page).getByRole('button', { name: 'Close', exact: true })).toBeVisible()
+
+      // The pointer rests on the card past its tenth second: the card stands, and its bar with it.
+      await card(page).hover()
+      await holdTheClock(page)
+      const held = await barWidth(page)
+      await page.clock.runFor(12_000)
+      await expect(card(page)).toBeVisible()
+      expect(await barWidth(page)).toBe(held)
+      // The pointer leaves: the bar runs out and the card goes.
+      const centre = await stageCentre(page)
+      await page.mouse.move(centre.x, centre.y + 150)
+      await page.clock.runFor(1000)
+      const running = await barWidth(page)
+      await page.clock.runFor(1000)
+      expect(await barWidth(page)).toBeLessThan(running)
+      await page.clock.runFor(10_000)
+      await expect(card(page)).toHaveCount(0)
+      await page.clock.resume()
+
+      // The window comes forward with the same packs, both events at once: one request, no card.
+      await comesForward(page, 'both')
+      await expect.poll(() => asked.length).toBe(4)
+
+      // A third pack comes and the window takes the keyboard again: one request more, and the card.
+      served.packs = [HELLO, SECOND, THIRD]
+      await comesForward(page, 'keyboard')
+      await expect(card(page)).toBeVisible()
+      expect(asked.slice(3)).toEqual(['/api/packs', '/api/packs'])
+      expect(await lines(page)).toEqual(['New pack installed', 'Third pack', '2 icons', 'Show in My shapes'])
+
+      // A press opens My shapes with the group of that pack open and its tiles in sight, the others closed; the card is gone.
+      await card(page).locator('.pack-card__show').click()
+      const dialog = page.getByRole('dialog', { name: 'My shapes' })
+      await expect(dialog).toBeVisible()
+      await expect(card(page)).toHaveCount(0)
+      const row = (name: string): Locator => dialog.getByRole('button', { name: new RegExp(`^${name}`) })
+      await expect(row('Third pack')).toHaveAttribute('aria-expanded', 'true')
+      await expect(row('Third pack')).toBeFocused()
+      await expect(row('Hello pack')).toHaveAttribute('aria-expanded', 'false')
+      await expect(dialog.getByRole('region', { name: 'Third pack', exact: true }).getByRole('button', { name: 'Bolt', exact: true })).toBeInViewport()
+      expect(asked.slice(5)).toEqual(['/api/packs', '/api/packs/third/icons?name=bolt&name=nut'])
+      await page.keyboard.press('Escape')
+      await expect(dialog).toHaveCount(0)
+      await expect(card(page)).toHaveCount(0)
+
+      // Where the system asks for less motion the bar keeps its width while the clock moves, and the card still goes.
+      // The pointer leaves the corner where the press left it: a card that came under it would wait for it.
+      await page.mouse.move(centre.x, centre.y + 150)
+      await page.emulateMedia({ reducedMotion: 'reduce' })
+      served.packs = [HELLO, SECOND, THIRD, FOURTH]
+      await comesForward(page, 'seen')
+      await expect(card(page)).toBeVisible()
+      await holdTheClock(page)
+      const full = await barWidth(page)
+      await page.clock.runFor(5000)
+      expect(await barWidth(page)).toBe(full)
+      await expect(card(page)).toBeVisible()
+      await page.clock.runFor(6000)
+      await expect(card(page)).toHaveCount(0)
+      expect(errors).toEqual([])
+    })
+  })
+}

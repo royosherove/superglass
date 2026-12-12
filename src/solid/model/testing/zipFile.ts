@@ -12,6 +12,12 @@ export interface Packed {
   flags?: number
   /** What the zip says the entry unpacks to. */
   says?: number
+  /** What the directory says made the entry: its high byte is the system, 3 for Unix. */
+  madeBy?: number
+  /** The attributes the directory gives the entry: on Unix its mode is their high half. */
+  attributes?: number
+  /** The name in the entry's own head, where it is another than the directory's. */
+  headName?: string
 }
 
 export const textBytes = (words: string): Uint8Array => new TextEncoder().encode(words)
@@ -24,7 +30,7 @@ export async function deflated(bytes: Uint8Array): Promise<Uint8Array> {
 
 /** An entry's own head, which stands before its bytes. */
 function head(entry: Packed): Uint8Array {
-  const name = textBytes(entry.name)
+  const name = textBytes(entry.headName ?? entry.name)
   const bytes = new Uint8Array(30 + name.length)
   const view = new DataView(bytes.buffer)
   view.setUint32(0, 0x04034b50, true)
@@ -43,11 +49,13 @@ function listed(entry: Packed, at: number): Uint8Array {
   const bytes = new Uint8Array(46 + name.length)
   const view = new DataView(bytes.buffer)
   view.setUint32(0, 0x02014b50, true)
+  view.setUint16(4, entry.madeBy ?? 0, true)
   view.setUint16(8, entry.flags ?? 0, true)
   view.setUint16(10, entry.packing ?? 0, true)
   view.setUint32(20, entry.bytes.length, true)
   view.setUint32(24, entry.says ?? 0, true)
   view.setUint16(28, name.length, true)
+  view.setUint32(38, entry.attributes ?? 0, true)
   view.setUint32(42, at, true)
   bytes.set(name, 46)
   return bytes
@@ -89,10 +97,12 @@ export function zipHalves(entries: Packed[]): { body: Uint8Array; directory: Uin
   return { body: joined(body), directory: joined(directory) }
 }
 
-/** A zip of these entries, as a program writes one. */
-export function zipOf(entries: Packed[]): Blob {
+/** A zip of these entries, as a program writes one, with the comment that it ends with where it has one. */
+export function zipOf(entries: Packed[], comment: Uint8Array = new Uint8Array(0)): Blob {
   const { body, directory } = zipHalves(entries)
-  return new Blob([body, directory, endRecord(entries.length, directory.length, body.length)] as Array<Uint8Array<ArrayBuffer>>)
+  const end = endRecord(entries.length, directory.length, body.length)
+  new DataView(end.buffer).setUint16(20, comment.length, true)
+  return new Blob([body, directory, end, comment] as Array<Uint8Array<ArrayBuffer>>)
 }
 
 /** A file that writes down every stretch of its bytes that is asked of it. */

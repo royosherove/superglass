@@ -456,7 +456,7 @@ describe('the words of 7.1', () => {
     expect(asksPerson(st(g, 'plain'), g)).toBe(false)
   })
 
-  it('a release point is one of five concepts, or a basic shape whose name has the whole word', () => {
+  it('a release point is one of six concepts, or a basic shape whose name has the whole word', () => {
     const g = readFactory(
       drawing({
         shapes: [
@@ -483,6 +483,8 @@ describe('the words of 7.1', () => {
     const releases = (id: string): boolean => isReleasePoint(st(g, id))
     expect(['production', 'release', 'deploy', 'cd', 'mq', 'renamed'].map(releases)).toEqual([true, true, true, true, true, true])
     expect(['staging', 'folder'].map(releases)).toEqual([false, false])
+    // Octopus Deploy is a release point as Deploy is.
+    expect(isReleasePoint({ ...st(g, 'deploy'), concept: 'octopus-deploy' })).toBe(true)
     expect(['b1', 'b2', 'b3', 'b8', 'b9'].map(releases)).toEqual([true, true, true, true, true])
     expect(['b4', 'b5', 'b6', 'b7'].map(releases)).toEqual([false, false, false, false])
   })

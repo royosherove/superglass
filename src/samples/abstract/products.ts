@@ -21,16 +21,16 @@ export interface Product {
 }
 
 export const PRODUCTS: readonly Product[] = [
-  { slot: 'tracker', way: 'picked', name: 'GitHub Issues', class: 'developer-platform' },
-  { slot: 'spec_store', way: 'picked', name: 'Notion', class: 'specialist' },
-  { slot: 'sandbox', way: 'picked', name: 'E2B', class: 'specialist' },
+  { slot: 'tracker', way: 'picked', name: 'GitHub Issues', class: 'developer-platform', shape: 'github-issues' },
+  { slot: 'spec_store', way: 'picked', name: 'Notion', class: 'specialist', shape: 'notion' },
+  { slot: 'sandbox', way: 'picked', name: 'E2B', class: 'specialist', shape: 'e2b' },
   { slot: 'agent', way: 'picked', name: 'Claude Code', class: 'specialist', shape: 'claude-code' },
   { slot: 'gateway', way: 'picked', name: 'OpenRouter', class: 'specialist', shape: 'openrouter' },
-  { slot: 'model', way: 'picked', name: 'Claude Platform', class: 'specialist' },
+  { slot: 'model', way: 'picked', name: 'Claude Platform', class: 'specialist', shape: 'claude-platform' },
   { slot: 'ci', way: 'picked', name: 'GitHub Actions', class: 'developer-platform', shape: 'github-actions' },
   { slot: 'code_host', way: 'picked', name: 'GitHub', class: 'developer-platform', shape: 'github' },
-  { slot: 'deployer', way: 'picked', name: 'Octopus Deploy', class: 'specialist' },
-  { slot: 'monitoring', way: 'picked', name: 'Datadog', class: 'specialist' },
+  { slot: 'deployer', way: 'picked', name: 'Octopus Deploy', class: 'specialist', shape: 'octopus-deploy' },
+  { slot: 'monitoring', way: 'picked', name: 'Datadog', class: 'specialist', shape: 'datadog' },
   { slot: 'sandbox', way: 'laptop', name: 'Docker Sandboxes', class: 'local' },
   { slot: 'agent', way: 'laptop', name: 'OpenCode', class: 'local', shape: 'opencode' },
   { slot: 'model', way: 'laptop', name: 'Ollama', class: 'local' },

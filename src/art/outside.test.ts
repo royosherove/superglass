@@ -313,8 +313,8 @@ describe('the seven sets come in through the same call', () => {
     ])
     // 193 files a set, and thirty-nine more in Icon tiles; four of a set's are never shown (AWS's own picture is drawn in their place).
     const ids = packArtIds()
-    for (const theme of shapeThemes().slice(0, -1)) expect(ids.filter((id) => id.startsWith(`${theme.id}/`)), theme.id).toHaveLength(theme.id === 'tiles' ? 228 : 189)
-    expect(ids).toHaveLength(1362)
+    for (const theme of shapeThemes().slice(0, -1)) expect(ids.filter((id) => id.startsWith(`${theme.id}/`)), theme.id).toHaveLength(theme.id === 'tiles' ? 229 : 189)
+    expect(ids).toHaveLength(1363)
   })
 })
 

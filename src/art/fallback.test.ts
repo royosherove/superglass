@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { CONCEPTS, conceptById, conceptLook, createDocument, createNode, KINDS } from '../model/defaults'
 import { applyShapeTheme } from '../model/themes'
+import { TILE_NOT_DRAWN_YET } from '../testing/namedServices'
 import { parseArtwork } from './parse'
 import { CLASSIC_THEME, packArtIds, packArtwork, registerShapeTheme, themeArtId } from './registry'
 import { fallbackTile } from './tile'
@@ -18,6 +19,12 @@ const picture = (fill: string) =>
 // A theme that has drawn two concepts: one that has a glyph (an inbox) and one that has none (a database).
 registerShapeTheme({ id: 'fall-few', name: 'Few', description: '' }, { inbox: picture('#112233'), database: picture('#445566') })
 
+/** The sign of each named service that has a shape of its own: what the service does. */
+const NAMED_SERVICE_GLYPHS: Record<string, string> = {
+  'github-issues': 'ticket-check', notion: 'notebook-pen', e2b: 'square-terminal', 'claude-platform': 'braces',
+  'octopus-deploy': 'layers', datadog: 'chart-line',
+}
+
 /** The last column of the table of 7.1, for the forty-five parts that are not zones, and "External system" (7.2). */
 const GLYPHS: Record<string, string> = {
   'domain-owner': 'user-check', 'factory-engineer': 'user-cog', swarm: 'boxes', 'reviewer-agent': 'eye',
@@ -32,6 +39,7 @@ const GLYPHS: Record<string, string> = {
   'local-computer': 'laptop', 'access-policy': 'shield-check', secret: 'key-round', 'credential-vault': 'landmark',
   'egress-gateway': 'external-link', 'audit-log': 'file-search', budget: 'scale', 'kill-switch': 'power',
   external: 'building-2',
+  ...NAMED_SERVICE_GLYPHS,
 }
 
 /** The six zones among the fifty-one parts of 7.1: the table gives them no glyph, and a zone stays a region. */
@@ -43,9 +51,9 @@ const WITH_GLYPH = CONCEPTS.filter((concept) => concept.glyph !== undefined)
 const GLYPH_NAMES = JSON.parse(readFileSync(fileURLToPath(new URL('../glyphs/names.json', import.meta.url)), 'utf8')) as string[]
 
 describe('the glyph of a concept', () => {
-  it('is set for the forty-five new parts that are not zones and for "External system", as the specification names them', () => {
+  it('is set for the forty-five new parts that are not zones and for "External system", as the specification names them, and for the six named services', () => {
     expect(Object.fromEntries(WITH_GLYPH.map((concept) => [concept.id, concept.glyph]))).toEqual(GLYPHS)
-    expect(WITH_GLYPH).toHaveLength(46)
+    expect(WITH_GLYPH).toHaveLength(52)
   })
 
   it('names a glyph of the list the app is made with', () => {
@@ -61,10 +69,10 @@ describe('the glyph of a concept', () => {
     expect(WITH_GLYPH.filter((concept) => concept.group === 'Flow' || concept.group === 'Architecture').map((concept) => concept.id)).toEqual(['external'])
   })
 
-  it('has a picture among the Icon tiles, one for each', () => {
+  it('has a picture among the Icon tiles, one for each: a file, or for a named service whose file is not drawn yet the tile that the app makes', () => {
     const files = packArtIds()
     for (const concept of WITH_GLYPH) {
-      expect(files, concept.id).toContain(`tiles/${concept.id}`)
+      expect(files.includes(`tiles/${concept.id}`), concept.id).toBe(!TILE_NOT_DRAWN_YET.includes(concept.id))
       expect(packArtwork(`tiles/${concept.id}`), concept.id).not.toBeNull()
     }
   })

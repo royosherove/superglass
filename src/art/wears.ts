@@ -48,6 +48,12 @@ const WEARS: ReadonlyMap<string, string> = new Map([
   ['open-factory-runner', 'computer'],
   ['open-factory-scorer', 'evaluator'],
   ['open-factory-benchmark', 'evals'],
+  ['github-issues', 'task-board'],
+  ['notion', 'spec'],
+  ['e2b', 'computer'],
+  ['claude-platform', 'llm-inference'],
+  ['octopus-deploy', 'deploy'],
+  ['datadog', 'monitoring'],
 ])
 
 /** The concept whose picture a concept wears in a set that has not drawn it, by id; undefined for any other id. */

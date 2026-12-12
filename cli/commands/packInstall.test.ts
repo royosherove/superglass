@@ -89,7 +89,7 @@ async function install(args: string[], typed?: string, errIsTerminal = true): Pr
 }
 
 describe('superglass pack install', () => {
-  it('shows the list before the question, and after a typed y writes the pack whole and says to load the page again', async () => {
+  it('shows the list before the question, and after a typed y writes the pack whole and says that an open app shows it', async () => {
     const workspace = fresh('ws')
     const from = copyOfHello()
     const ran = await install([from, '--dir', workspace], 'y')
@@ -98,7 +98,7 @@ describe('superglass pack install', () => {
     const lines = ran.out.split('\n')
     expect(lines[0]).toBe(`From "${from}":`)
     expect(lines[1]).toBe('"hello": "Hello pack", release "1.0.0"')
-    expect(lines.slice(-2)).toEqual(['Installed "hello".', "1 pack installed. Load the app's page again to use it."])
+    expect(lines.slice(-2)).toEqual(['Installed "hello".', '1 pack installed. If the app is open, go back to its window: it shows the pack.'])
     expect(ran.err).toMatch(QUESTION)
     expect(ran.err).toContain(`"${path.join(workspace, 'packs')}"`)
     // The list is one thing on standard output, then the question on standard error, then the result.
@@ -153,7 +153,7 @@ describe('superglass pack install', () => {
     expect(fs.readdirSync(path.join(workspace, 'packs'))).toEqual(['b'])
 
     const rest = await install([several, '--dir', workspace, '--yes', '--only', 'c, a'])
-    expect(rest.out.split('\n').slice(-3)).toEqual(['Installed "a".', 'Installed "c".', "2 packs installed. Load the app's page again to use them."])
+    expect(rest.out.split('\n').slice(-3)).toEqual(['Installed "a".', 'Installed "c".', '2 packs installed. If the app is open, go back to its window: it shows the packs.'])
     expect(fs.readdirSync(path.join(workspace, 'packs')).sort()).toEqual(['a', 'b', 'c'])
     expect(typedLine).not.toHaveBeenCalled()
 
@@ -186,7 +186,7 @@ describe('superglass pack install', () => {
     expect(replaced.err).toMatch(QUESTION)
     const [aside] = fs.readdirSync(path.join(workspace, 'packs', '.removed'))
     const lastLines = replaced.out.split('\n').slice(-3)
-    expect(lastLines).toEqual(['Installed "hello".', `  The pack it replaced is now in "${path.join(workspace, 'packs', '.removed', aside, 'hello')}".`, "1 pack installed. Load the app's page again to use it."])
+    expect(lastLines).toEqual(['Installed "hello".', `  The pack it replaced is now in "${path.join(workspace, 'packs', '.removed', aside, 'hello')}".`, '1 pack installed. If the app is open, go back to its window: it shows the pack.'])
     expect(lies(path.join(workspace, 'packs', '.removed', aside)).map((name) => `packs/${name}`)).toEqual(stood.slice(1))
 
     // The pack that was moved aside kept its folder's name: installed from where it lies, it stands again.
@@ -202,7 +202,7 @@ describe('superglass pack install', () => {
     const ran = await install([many, '--dir', workspace, '--yes'])
     expect(ran.code).toBe(EXIT.refused)
     expect(ran.out).toContain('1 more folder was not read: one install takes 12 packs. Install it from its own folder.')
-    expect(ran.out.split('\n').at(-1)).toBe("12 packs installed. Load the app's page again to use them.")
+    expect(ran.out.split('\n').at(-1)).toBe('12 packs installed. If the app is open, go back to its window: it shows the packs.')
     expect(fs.readdirSync(path.join(workspace, 'packs'))).toHaveLength(12)
     expect((await install([many, '--dir', workspace, '--yes', '--only', 'p03'])).code).toBe(EXIT.ok)
   })

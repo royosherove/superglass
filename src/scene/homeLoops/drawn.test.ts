@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { archHeights, archMiddle, archPoints, HOME_LOOP_ARCH } from '../../geometry/homeLoopArch'
-import { layoutHomeLoops, ringPoint, shownSpans } from '../../geometry/homeLoopLayout'
+import { layoutHomeLoops, ringPoint, shownSpans, wayBackOutside } from '../../geometry/homeLoopLayout'
 import type { HomeLoopSpan, LaidHomeLoop } from '../../geometry/homeLoopLayout'
 import { drawingOf } from '../../geometry/testing/homeLoops'
 import { mix } from '../../model/colors'
@@ -339,6 +339,15 @@ describe('a loop as the 3D view draws it', () => {
     expect(under.drawn.shadow?.pieces).toEqual([])
     const { doc, laid } = standing(400, 0)
     expect(drawnHomeLoop(laid, doc.nodes.h, doc.nodes.e, '#41e0ff', '#101820', 0).shadow).toBeUndefined()
+  })
+
+  it('an arch hands on the one stretch of its way back outside both shapes, its heights and the stretches of the line under it; a way back that never comes out hands on none, and neither does the flat loop', () => {
+    const { doc, laid, heights, drawn } = standing(400, 0, true)
+    expect(drawn.arch).toEqual({ outside: wayBackOutside(laid, doc.nodes.h, doc.nodes.e), heights, under: shownSpans(laid, doc.nodes.h, doc.nodes.e).wayBack })
+    expect(drawn.arch?.under.length).toBeGreaterThan(0)
+    expect(drawn.arch?.outside).not.toBeNull()
+    expect('arch' in standing(10, 0).drawn).toBe(false)
+    expect('arch' in drawnHomeLoop(laid, doc.nodes.h, doc.nodes.e, '#41e0ff', '#101820', 0)).toBe(false)
   })
 
   it('the shadow has the colour of its loop mixed 0.55 toward the background', () => {

@@ -20,6 +20,7 @@ import './myShapes.css'
 import { NO_TILES, noPackYet, packBrings, PACKS_NOT_ANSWERED, packSays, packsAreReadFrom, packTitle, tilesSay, withMoreIcons } from './packs'
 import type { PackTiles } from './packs'
 import { armOwnShape, placeOwnShape } from './place'
+import { packToShow, packWasShown } from './shownPack'
 import { keepShape, removeKept, useKept } from './store'
 import type { Said } from './store'
 import { walkTiles } from './tileKeys'
@@ -113,10 +114,18 @@ function Group({ title, empty, children }: { title: string; empty: string; child
 /**
  * A pack of the workspace: a row with its count that opens on a press, and on a press alone, the only pack too:
  * reading a picture holds the page, so none of a pack's is read before a person asks for them. Open, it shows its
- * icons as tiles, as many as one request reads and one reading has time for, and "Show more" reads on.
+ * icons as tiles, as many as one request reads and one reading has time for, and "Show more" reads on. A group
+ * that `opens` was asked for by the press that opened the list: it stands open as it comes, at the head of the
+ * list, with the keyboard on its row.
  */
-function PackGroup({ pack, title }: { pack: Pack; title: string }) {
-  const [open, setOpen] = useState(false)
+function PackGroup({ pack, title, opens }: { pack: Pack; title: string; opens: boolean }) {
+  const [open, setOpen] = useState(opens)
+  const group = useRef<HTMLElement>(null)
+  useEffect(() => {
+    if (!opens) return
+    group.current?.scrollIntoView({ block: 'start' })
+    group.current?.querySelector('button')?.focus({ preventScroll: true })
+  }, [opens])
   const [tiles, setTiles] = useState(NO_TILES)
   const [busy, setBusy] = useState(false)
   // One reading at a time: a second press waits for the first, and so does an effect that development runs twice.
@@ -144,7 +153,7 @@ function PackGroup({ pack, title }: { pack: Pack; title: string }) {
   }, [open, icons, tiles, readOn])
   const says = tilesSay(tiles, busy)
   return (
-    <section className="my-shapes__group" aria-label={title} onKeyDown={walkTiles}>
+    <section className="my-shapes__group" aria-label={title} onKeyDown={walkTiles} ref={group}>
       <h3 className="my-shapes__title">
         <button type="button" className="my-shapes__pack" aria-expanded={open} onClick={() => setOpen(!open)}>
           <span className="my-shapes__mark" aria-hidden="true" />
@@ -191,6 +200,9 @@ function PackGroup({ pack, title }: { pack: Pack; title: string }) {
 function Packs() {
   // Not asked yet (undefined), or asked and no list came (null).
   const [list, setList] = useState<PackList | null | undefined>(undefined)
+  // The pack that this opening was asked to show; none where the menu or the command opened the list.
+  const [shown] = useState(packToShow)
+  useEffect(packWasShown, [])
   // Asked once an opening, also where development runs an effect twice.
   const asked = useRef(false)
   useEffect(() => {
@@ -211,7 +223,7 @@ function Packs() {
   return (
     <>
       {packs.map((pack) => (
-        <PackGroup key={pack.id} pack={pack} title={packTitle(pack, packs)} />
+        <PackGroup key={pack.id} pack={pack} title={packTitle(pack, packs)} opens={pack.id === shown} />
       ))}
       <p className="my-shapes__empty">{unread ?? (packs.length === 0 ? noPackYet(folder) : packsAreReadFrom(folder))}</p>
       {left.map((sentence, index) => (

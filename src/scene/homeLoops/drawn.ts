@@ -1,6 +1,6 @@
 import { archMiddle, archPoints } from '../../geometry/homeLoopArch'
 import type { ArchHeights } from '../../geometry/homeLoopArch'
-import { ringPoint, shownSpans } from '../../geometry/homeLoopLayout'
+import { ringPoint, shownSpans, wayBackOutside } from '../../geometry/homeLoopLayout'
 import type { HomeLoopSpan, LaidHomeLoop } from '../../geometry/homeLoopLayout'
 import { mix } from '../../model/colors'
 import type { Color, NodeItem, Vec3 } from '../../model/types'
@@ -173,6 +173,18 @@ export interface DrawnHomeLoop {
   height: number
   /** Where its way back stands up as an arch: what is drawn under it. A loop that lies flat has none. */
   shadow?: LoopShadow
+  /** Where its way back stands up as an arch and comes out from under its shapes: what travels on it reads. */
+  arch?: ArchedWayBack
+}
+
+/**
+ * The way back of a loop that stands up as an arch: its one stretch outside both shapes, the heights of the arch,
+ * and the stretches of the line that is drawn on the floor under it.
+ */
+export interface ArchedWayBack {
+  outside: HomeLoopSpan
+  heights: ArchHeights
+  under: readonly HomeLoopSpan[]
 }
 
 /** The shadow of a loop: the straight pieces of its one dashed line as pairs of points, and their colour. */
@@ -238,6 +250,7 @@ export function archedHomeLoop(laid: LaidHomeLoop, home: NodeItem, end: NodeItem
   const arch = archPoints(laid, home, end, heights, Math.PI / piecesOfHalf(laid))
   const wayOut = spanSegments(laid, spans.wayOut, y)
   const tint = tintOn(color, background)
+  const outside = wayBackOutside(laid, home, end)
   return {
     segments: [...wayOut, ...arch.slice(1).flatMap((point, at) => [arch[at], point])],
     heads: [...ringHeads(laid, { wayOut: spans.wayOut, wayBack: [] }, y), ...landingHead(laid, arch)],
@@ -248,5 +261,6 @@ export function archedHomeLoop(laid: LaidHomeLoop, home: NodeItem, end: NodeItem
       pieces: [...underArch(laid, spans.wayBack, archMiddle(laid, home, end, heights), y), ...uprightToEnd(home, end, wayOut, heights.endBase)],
       color: mix(tint, background, HOME_LOOP_SHADOW.toBackground),
     },
+    ...(outside && { arch: { outside, heights, under: spans.wayBack } }),
   }
 }

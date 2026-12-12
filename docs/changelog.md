@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- When you install a pack with `superglass pack install` while the app is open, go back to the app: a card says
+  New pack installed with the name of the pack. Click it to see the pack in My shapes. The card goes after 10
+  seconds.
+- Six named services have shapes of their own: GitHub Issues, Notion, E2B, Claude Platform, Octopus Deploy and
+  Datadog. Type "/" and the name to add one; in the Library each stands with its kind (Work and code, Context,
+  Tools, Models, CI/CD). The pictures of named services are our own drawings, not logos.
 - File, Browse examples has a new tab, "Loop engineering", with a first example: "One change, five loops"
   shows a change on its way to production and the five loops that can send it back to the coding agent. Press
   Play in the 2D view to watch small arrowheads travel round each loop.

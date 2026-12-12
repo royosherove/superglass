@@ -8,7 +8,7 @@ reads.
 **How the shapes go together.** A shared filesystem is a zone that holds folders. A memory index is the small part of memory that every session loads, and it
 points at the long-term memory behind it. Short-term memory lasts for one session or one task.
 
-- Pack `context`: 10 shapes, all in the category Context (`superglass catalogue --group Context`).
+- Pack `context`: 11 shapes, all in the category Context (`superglass catalogue --group Context`).
 - In the app: the Library, under Context.
 - From a terminal: `superglass catalogue --pack context` prints this page.
 - By id: `superglass add-shape <diagram> --concept short-term-memory`, or [the operation](../../docs/api.md#operations)
@@ -33,6 +33,8 @@ points at the long-term memory behind it. Short-term memory lasts for one sessio
   - Outline: sticky note. Label: File context. Also found in the app by: docs markdown instructions.
 - **Spec** (`spec`): The written intent the factory builds from.
   - Outline: sticky note. Also found in the app by: requirements prd design plan.
+- **Notion** (`notion`): Specs and notes kept in Notion.
+  - Outline: box.
 - **Memory index** (`memory-index`): The small top layer of memory loaded into every session, pointing at the rest.
   - Outline: sticky note. Also found in the app by: pointer contents.
 - **Context graph** (`context-graph`): The organisation's code, services, owners and documents as a graph that grounds an agent before it acts.

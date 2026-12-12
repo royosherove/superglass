@@ -10,7 +10,8 @@
  */
 export type ListedPack = 'read' | 'unreadable' | 'unanswered'
 
-let listed: ReadonlyMap<string, ListedPack> = new Map()
+/** Null until the packs were laid a first time. */
+let listed: ReadonlyMap<string, ListedPack> | null = null
 
 /** Keeps how the listed packs stand, in place of what was kept: said by whoever lays them. */
 export function keepListedPacks(packs: ReadonlyMap<string, ListedPack>): void {
@@ -18,4 +19,7 @@ export function keepListedPacks(packs: ReadonlyMap<string, ListedPack>): void {
 }
 
 /** How the pack in a folder stood when the packs were last laid; undefined where no such folder was listed, and while no list has come. */
-export const listedPack = (folder: string): ListedPack | undefined => listed.get(folder)
+export const listedPack = (folder: string): ListedPack | undefined => listed?.get(folder)
+
+/** The folders of the packs that were listed when the packs were last laid; null while no list has come. */
+export const listedFolders = (): ReadonlySet<string> | null => listed && new Set(listed.keys())

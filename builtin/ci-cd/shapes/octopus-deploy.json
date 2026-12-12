@@ -1,0 +1,12 @@
+{
+  "name": "Octopus Deploy",
+  "hint": "Rolls a release out to its environments with Octopus Deploy",
+  "group": "CI/CD",
+  "kind": "roundedBox",
+  "glyph": "layers",
+  "style": { "fill": "#166bb5" },
+  "size": { "width": 140, "depth": 60 },
+  "sim": { "delay": 0.5 },
+  "run": { "takes": 300 },
+  "order": 1575
+}

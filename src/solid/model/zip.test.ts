@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { lengthsMadeIn } from './testing/made'
 import { deflated, endRecord, textBytes, watched, zipHalves, zipOf } from './testing/zipFile'
 import type { Packed } from './testing/zipFile'
-import { beginsAsZip, directoryOf, EntriesByName, entryNamed, unpack, ZIP_LIMITS } from './zip'
+import { beginsAsZip, directoryOf, EntriesByName, entryNamed, namedInHead, unpack, ZIP_LIMITS } from './zip'
 import type { Unpacked, ZipDirectory, ZipEntry } from './zip'
 
 afterEach(() => {
@@ -342,5 +342,49 @@ describe('a reader that unpacks several entries of one file says how many bytes 
     handed = 0
     expect(await unpack(zip, directory.at, directory.entries[0], take, bytes.length - 1)).toBe('too-large')
     expect(handed).toBeLessThan(bytes.length)
+  })
+})
+
+describe('what a directory says more of a zip and of its entries', () => {
+  it('hands the comment that the zip ends with as its bytes, and no bytes where it has none', async () => {
+    const entries: Packed[] = [{ name: 'first.txt', bytes: textBytes('one') }]
+    const commented = await directoryOf(zipOf(entries, textBytes('a comment')))
+    const bare = await directoryOf(zipOf(entries))
+    if (!commented.ok || !bare.ok) throw new Error('not read')
+    expect([nameOf(commented.comment), bare.comment.length]).toEqual(['a comment', 0])
+  })
+
+  it('hands of a listed entry what made it, its attributes and the size it says', async () => {
+    const directory = await directoryOf(zipOf([{ name: 'link', bytes: textBytes('there'), says: 5, madeBy: 0x0317, attributes: 0xa1ff0000 }, { name: 'plain.txt', bytes: textBytes('one') }]))
+    if (!directory.ok) throw new Error(directory.why)
+    expect(directory.entries.map(({ madeBy, attributes, says }) => [madeBy, attributes, says])).toEqual([
+      [0x0317, 0xa1ff0000, 5],
+      [0, 0, 0],
+    ])
+  })
+
+  it('lists a name of more than 255 bytes for a reader that asks for longer names', async () => {
+    const zip = zipOf([{ name: 'n'.repeat(ZIP_LIMITS.nameBytes + 1), bytes: textBytes('a') }])
+    const longer = await directoryOf(zip, ZIP_LIMITS.nameBytes + 1)
+    if (!longer.ok) throw new Error(longer.why)
+    expect(longer.entries[0].name.length).toBe(ZIP_LIMITS.nameBytes + 1)
+    expect(await directoryOf(zip, ZIP_LIMITS.nameBytes)).toEqual({ ok: false, why: 'not-read' })
+  })
+
+  it("tells whether an entry's own head bears the name the directory lists it by", async () => {
+    const zip = zipOf([
+      { name: 'first.txt', bytes: textBytes('one') },
+      { name: 'second.txt', bytes: textBytes('two'), headName: 'other1.txt' },
+      { name: 'third.txt', bytes: textBytes('three'), headName: 'third.txt.longer' },
+    ])
+    const directory = await directoryOf(zip)
+    if (!directory.ok) throw new Error(directory.why)
+    expect(await Promise.all(directory.entries.map((entry) => namedInHead(zip, entry)))).toEqual([true, false, false])
+  })
+
+  it("an entry that begins where no entry's head stands bears no name", async () => {
+    const zip = zipOf([{ name: 'first.txt', bytes: textBytes('one') }])
+    const entry = { name: textBytes('first.txt'), at: zip.size - 4, packed: 0, packing: 0, encrypted: false }
+    expect(await namedInHead(zip, entry)).toBe(false)
   })
 })

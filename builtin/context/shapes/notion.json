@@ -1,0 +1,9 @@
+{
+  "name": "Notion",
+  "hint": "Specs and notes kept in Notion",
+  "group": "Context",
+  "kind": "box",
+  "glyph": "notebook-pen",
+  "style": { "fill": "#37352f" },
+  "order": 1155
+}

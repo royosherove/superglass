@@ -1,0 +1,81 @@
+/*
+ * The card "New pack installed" (./PackCardBody.tsx): at the top left corner of the stage, the one corner that
+ * holds nothing else. The offer of an extension stands top right, the messages at the foot, the sign of an agent
+ * bottom right. The whole card is one button; the cross lies on its corner; the bar along its lower edge is the
+ * time that is left.
+ */
+.pack-card {
+  position: fixed;
+  z-index: var(--z-overlay);
+  box-sizing: border-box;
+  width: 320px;
+  max-width: calc(100vw - 2 * var(--sp-3));
+  overflow: hidden;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-lg);
+  background: var(--bg-raised);
+  box-shadow: var(--shadow-pop);
+  color: var(--text);
+  font-size: var(--text-md);
+  line-height: 1.4;
+}
+
+.pack-card__show {
+  display: flex;
+  box-sizing: border-box;
+  flex-direction: column;
+  gap: var(--sp-1);
+  width: 100%;
+  /* Room for the cross on the right, and for the bar under the words. */
+  padding: var(--sp-3) calc(var(--sp-3) + 28px) calc(var(--sp-3) + 3px) var(--sp-3);
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.pack-card__show:hover {
+  background: var(--bg-hover);
+}
+
+.pack-card__show:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.pack-card__head {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+/* A stranger's name: one line of 83 characters at the most, broken wherever it must be, never wider than the card. */
+.pack-card__names {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.pack-card__brings {
+  color: var(--text-muted);
+}
+
+.pack-card__press {
+  color: var(--accent);
+}
+
+.pack-card__close {
+  position: absolute;
+  top: var(--sp-2);
+  right: var(--sp-2);
+}
+
+.pack-card__bar {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: 3px;
+  background: var(--accent);
+  transform-origin: left;
+}

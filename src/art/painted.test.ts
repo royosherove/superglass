@@ -137,9 +137,9 @@ describe('a picture with a mark colour', () => {
     ])
   })
 
-  it('the 35 "Icon tiles" whose sign stands on a plate, in four pairs: the plate is the file\'s own wherever the sign reads on it; where it would be lost, an opaque shade it reads on, with a line of that shade', () => {
+  it('the 36 "Icon tiles" whose sign stands on a plate, in four pairs: the plate is the file\'s own wherever the sign reads on it; where it would be lost, an opaque shade it reads on, with a line of that shade', () => {
     const withPlate = TILES_WITH_A_MARK.filter((node) => (markOf(node, artworkFor(node))?.plates.length ?? 0) > 0)
-    expect(withPlate).toHaveLength(35)
+    expect(withPlate).toHaveLength(36)
     for (const [background, colour] of PAIRS) {
       const turned = new Set<NodeItem>()
       for (const node of withPlate) {

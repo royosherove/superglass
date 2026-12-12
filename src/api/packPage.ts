@@ -247,6 +247,11 @@ const DRAWS = '## What it draws'
 
 const ownPictures = (set: SetFacts): string => `It has a picture of its own for ${counted(set.pictures, 'shape')}`
 
+/** The shapes that the set draws as a tile made from the shape's file: nothing where there is none. */
+function madeTiles(set: SetFacts): string[] {
+  return set.made === 0 ? [] : [`It draws ${counted(set.made, 'shape')} as a tile in the shape's own colour with its sign: each has a sign of its own and no picture in this set.`]
+}
+
 /** The shapes that wear the set's picture of another shape, by pack: nothing where none does. */
 function worn(set: SetFacts): string[] {
   const wearing = set.wearing.map(({ pack, shapes }) => `${shapes} of ${pack}`).join(', ')
@@ -269,7 +274,7 @@ export function setPage(set: SetFacts): string {
       toSwitch(`\`echo '[{"op":"setSettings","shapeTheme":"${set.id}"}]' | ${NAME.command} apply <diagram> -\` ([setSettings](${DOCS}api.md#setsettings))`),
     ]),
     [DRAWS],
-    items([`${ownPictures(set)}, one file a shape: \`${PICTURES}<shape id>.svg\`.`, `${IN_EVERY_SET}${neverShown(set.notShown)}.`, ...worn(set)]),
+    items([`${ownPictures(set)}, one file a shape: \`${PICTURES}<shape id>.svg\`.`, `${IN_EVERY_SET}${neverShown(set.notShown)}.`, ...madeTiles(set), ...worn(set)]),
     wrapped(onItsPack(THE_PACKS)),
     [madeFrom('set', PICTURES)],
   ])

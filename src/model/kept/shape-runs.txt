@@ -98,6 +98,7 @@ cloud-session {"by":"agent","workers":1,"takes":600,"varies":0.6,"cost":0.9,"tok
 llm-inference {"by":"system","workers":8,"takes":6,"varies":0.5,"cost":0.03,"tokens":4000}
 bedrock {"by":"system","workers":8,"takes":6,"varies":0.5,"cost":0.03,"tokens":4000}
 openrouter {"by":"system","workers":8,"takes":6,"varies":0.5,"cost":0.03,"tokens":4000}
+claude-platform {"by":"system","workers":8,"takes":6,"varies":0.5,"cost":0.03,"tokens":4000}
 llm-gateway {"by":"system","takes":0.05,"varies":0.5}
 inference-endpoint {"by":"system","workers":8,"takes":6,"varies":0.5,"cost":0.03,"tokens":4000}
 sagemaker-endpoint {"by":"system","workers":8,"takes":6,"varies":0.5,"cost":0.03,"tokens":4000}
@@ -116,6 +117,7 @@ aws-context {"by":"system","takes":0.3,"varies":0.3}
 file-context {"by":"system","takes":0.3,"varies":0.3}
 strands-stash {"by":"system","takes":0.3,"varies":0.3}
 spec {"by":"system","takes":0.3,"varies":0.3}
+notion {"by":"system","takes":0.3,"varies":0.3}
 memory-index {"by":"system","takes":0.3,"varies":0.3}
 context-graph {"by":"system","takes":0.3,"varies":0.3}
 shared-filesystem {"role":"none","by":"system","takes":0.3,"varies":0.3}
@@ -144,6 +146,7 @@ azure-devops {"by":"system"}
 repo {"by":"system"}
 artifact {"by":"system","makes":"release"}
 task-board {"role":"wait","by":"system"}
+github-issues {"role":"wait","by":"system"}
 merge-queue {"workers":1,"takes":420,"varies":0.5,"outcomes":{"passed":0.95,"failed":0.05},"catches":0.1}
 cicd-system {"workers":4,"takes":600,"varies":0.4,"outcomes":{"passed":0.8,"failed":0.2},"catches":0.3}
 github-actions {"workers":4,"takes":600,"varies":0.4,"outcomes":{"passed":0.8,"failed":0.2},"catches":0.3}
@@ -159,10 +162,12 @@ security-scan {"workers":4,"takes":120,"varies":0.4}
 package {"workers":4,"takes":120,"varies":0.4}
 artifact-registry {"workers":4,"takes":120,"varies":0.4}
 deploy {"workers":4,"takes":300,"varies":0.4}
+octopus-deploy {"workers":4,"takes":300,"varies":0.4}
 release {"workers":4,"takes":120,"varies":0.4,"makes":"release"}
 rollback {"workers":4,"takes":120,"varies":0.4}
 feature-flag {"workers":4,"takes":120,"varies":0.4}
 monitoring {"workers":4,"takes":120,"varies":0.4}
+datadog {"workers":4,"takes":120,"varies":0.4}
 unit-tests {"workers":4,"takes":180,"varies":0.4,"outcomes":{"passed":0.92,"failed":0.08},"catches":0.5}
 integration-tests {"workers":4,"takes":180,"varies":0.4,"outcomes":{"passed":0.92,"failed":0.08},"catches":0.5}
 e2e-tests {"workers":4,"takes":180,"varies":0.4,"outcomes":{"passed":0.92,"failed":0.08},"catches":0.5}
@@ -194,6 +199,7 @@ kill-switch {"role":"none","by":"system"}
 work-queue {"role":"wait","by":"system"}
 traces {"by":"system"}
 sandbox {"role":"none","by":"system"}
+e2b {"role":"none","by":"system"}
 strands-box {"by":"system"}
 factory-stage {"role":"none","by":"system"}
 step {"takes":30,"varies":0.3}

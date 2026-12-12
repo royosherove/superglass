@@ -8,7 +8,7 @@ import type { HeadPlacement } from '../edges/layout'
 import type { EdgeLayers } from '../edges/rules'
 import { linearColor } from '../flow/packetBuffers'
 import { archedHomeLoop, drawnHomeLoop, HOME_LOOP_LOOK, HOME_LOOP_TRAVEL, travellerAt } from './drawn'
-import type { DrawnHomeLoop, LoopShadow } from './drawn'
+import type { ArchedWayBack, DrawnHomeLoop, LoopShadow } from './drawn'
 
 /**
  * Many loops drawn by few meshes, as numbers: this half knows no mesh (HomeLoopSheaf.tsx draws what it packs).
@@ -96,13 +96,15 @@ const COLOUR_NUMBERS = 3
 
 /**
  * What travels on a loop reads of it: how it lies, the stretches of both its halves that are shown, and its height.
- * With them the highest point of its drawn line, for whoever asks how high the loop stands.
+ * With them the highest point of its drawn line, for whoever asks how high the loop stands; and its way back
+ * where that stands up as an arch. A loop that lies flat keeps none.
  */
 export interface TravelledLoop {
   laid: LaidHomeLoop
   shown: readonly HomeLoopSpan[]
   height: number
   top: number
+  arch?: ArchedWayBack
 }
 
 /** The loops that are drawn together, as the arrays their line and their arrowheads are drawn from. */
@@ -457,7 +459,7 @@ export function createHomeLoopSheaves(): HomeLoopSheaves {
       const shadows = writeShadow(sheaf, seat, drawn.shadow)
       stand(sheaf, loop.id, seat, { pieces, heads: Math.min(drawn.heads.length, HEADS_ROOM), shadows })
       const top = drawn.segments.reduce((most, point) => Math.max(most, point.y), drawn.height)
-      sheaf.travelled[seat] = { laid: loop.laid, shown: drawn.shown, height: drawn.height, top }
+      sheaf.travelled[seat] = { laid: loop.laid, shown: drawn.shown, height: drawn.height, top, ...(drawn.arch && { arch: drawn.arch }) }
       kept.set(loop.id, { ...loop, drawn, sheaf, wears })
     }
     for (const sheaf of [...sheaves.values()]) if (sheaf.ids.length === 0) sheaves.delete(sheaf.key)

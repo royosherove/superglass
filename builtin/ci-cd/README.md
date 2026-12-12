@@ -8,7 +8,7 @@ tests are in Tests.
 **How the shapes go together.** A CI/CD system, general or named, runs the pipelines. A CI pipeline runs build, lint and security scan, then package puts the
 result in the artifact registry. A deploy pipeline goes on to deploy and release. Rollback undoes a bad release.
 
-- Pack `ci-cd`: 18 shapes, all in the category CI/CD (`superglass catalogue --group CI/CD`).
+- Pack `ci-cd`: 20 shapes, all in the category CI/CD (`superglass catalogue --group CI/CD`).
 - In the app: the Library, under CI/CD.
 - From a terminal: `superglass catalogue --pack ci-cd` prints this page.
 - By id: `superglass add-shape <diagram> --concept cicd-system`, or [the operation](../../docs/api.md#operations)
@@ -50,6 +50,8 @@ result in the artifact registry. A deploy pipeline goes on to deploy and release
   - Outline: cylinder. Label: Registry. Also found in the app by: ecr docker npm.
 - **Deploy** (`deploy`): Roll the change out to an environment.
   - Outline: rounded box. Also found in the app by: rollout ship.
+- **Octopus Deploy** (`octopus-deploy`): Rolls a release out to its environments with Octopus Deploy.
+  - Outline: rounded box.
 - **Release** (`release`): The change is live for users.
   - Outline: parallelogram. Also found in the app by: launch ship.
 - **Rollback** (`rollback`): Undo a bad release.
@@ -58,5 +60,7 @@ result in the artifact registry. A deploy pipeline goes on to deploy and release
   - Outline: rounded box. Also found in the app by: toggle experiment.
 - **Monitoring** (`monitoring`): Metrics, logs and alarms watching what runs.
   - Outline: box. Also found in the app by: observability dashboards alerts.
+- **Datadog** (`datadog`): Metrics, logs and alarms on Datadog.
+  - Outline: box.
 
 <!-- Made from this pack's files (superglass-pack.json, shapes/): change those, then `npx vitest run src/api/packPages.test.ts -u` writes this page. -->

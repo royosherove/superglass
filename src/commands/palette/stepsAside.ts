@@ -932,6 +932,21 @@ export const STEPS_ASIDE: readonly StepsAside[] = [
       why: 'Three zones of the pack "Cloud" are named with a word that led with another row before the pack came, in Basic too. "account" and "network", the last words of "Cloud account" and "Virtual network", led with the zone Boundary: each is its zone\'s own word (the zone\'s row of the families that stand behind), so that the whole name leads with the zone, and typed alone it leads with Boundary as it did. "public", the first word of "Public subnet", led with a resource icon of AWS, which stands behind every other row. Each zone steps aside for the row that led and stands right under it; with more of its name typed ("public s") the zone leads.',
     }),
   ),
+  ...(
+    [
+      ['github-issues', 'issues'],
+      ['claude-platform', 'platform'],
+    ] as const
+  ).map(
+    ([service, word]): StepsAside => ({
+      aside: `insert.concept.${service}`,
+      for: THE_ROW_UNDER_IT,
+      when: 'whether or not the other can run',
+      upTo: [word],
+      inBasicToo: true,
+      why: 'Two named services are named with a word that led with another row before their shapes came, in Basic too: "issues", the last word of "GitHub Issues", led with the findings of Build and in Basic with a shape found by an everyday word; "platform", the last word of "Claude Platform", led with the zone Tenant. Each is its shape\'s own word (the shape\'s row of the families that stand behind), so that the whole name leads with the shape, and typed alone it leads with what it led with.',
+    }),
+  ),
 ]
 
 /**
@@ -995,6 +1010,19 @@ const CLOUD_ZONES: ReadonlyArray<readonly [zone: string, ownWords: readonly stri
   ['public-subnet', []],
   ['private-subnet', []],
   ['security-group', []],
+]
+
+/**
+ * The six named services that have a shape of their own, each with the word that is its own: a word of its name that, typed whole, must lead with the
+ * shape. On the way to that word the shape stands behind what led before it came.
+ */
+const NAMED_SERVICES: ReadonlyArray<readonly [service: string, ownWord: string]> = [
+  ['github-issues', 'issues'],
+  ['notion', 'notion'],
+  ['e2b', 'e2b'],
+  ['claude-platform', 'platform'],
+  ['octopus-deploy', 'octopus'],
+  ['datadog', 'datadog'],
 ]
 
 export const STANDS_BEHIND: readonly StandsBehind[] = [
@@ -1128,6 +1156,13 @@ export const STANDS_BEHIND: readonly StandsBehind[] = [
       commands: [`insert.concept.cloud-${zone}`],
       words,
       why: 'The names of the zones of the pack "Cloud" begin with letters and hold words that led with other rows before the pack came: "cloud" with the basic shape Cloud, "zone" with the plain Zone, "group" with the command that wraps a selection, "security" with Security scan, "virtual" with Strands Shell, "public" and "private" with services of AWS. Each zone stands behind while its name is being typed, so such a typing lists what it listed, row for row, and the zone follows. A whole name finds its zone first: nothing else is found for it, or its last word is the zone\'s own ("account", "region", "network") and the zone then stands where its name puts it. "vnet", an everyday word for a virtual network, is that zone\'s own too.',
+    }),
+  ),
+  ...NAMED_SERVICES.map(
+    ([service, word]): StandsBehind => ({
+      commands: [`insert.concept.${service}`],
+      words: [word],
+      why: 'The names of the six named services that have a shape of their own (GitHub Issues, Notion, E2B, Claude Platform, Octopus Deploy, Datadog) begin with letters that led with other rows before the shapes came: "e" with Email, "no" with Note, "da" with Database, "oc" with OpenCode, "claude" with Claude Code, "github" with GitHub. Each shape stands behind until the word that is its own is typed whole; where nothing else is found on the way to that word, it leads.',
     }),
   ),
 ]

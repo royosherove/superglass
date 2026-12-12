@@ -5,6 +5,7 @@ import type { CaseSummary, FactoryGraph } from '../engine'
 import { busyLine, emails, emailsKept, lanes, ticketToPr, toldSplit, toldSplitSteps, toldTicketSteps } from '../engine/testcases'
 import { DAY, factoryDoc, HOUR, scenario } from '../engine/testkit'
 import type { ConnectorSpec, ShapeSpec } from '../engine/testkit'
+import { NAMED_SERVICES } from '../../testing/namedServices'
 import { formatClock, formatCount, formatSpan, outcomeWords } from '../words'
 import { WAIT_WORDS } from '../waits'
 import { cells, HELD, sayRow, sayRun, sayShape, sayWork } from './say'
@@ -645,7 +646,7 @@ describe('sayShape', () => {
 })
 
 describe('sayShape: a name with or without "a"', () => {
-  const CONCEPT_IDS = ['slack', 'teams', 'github', 'bedrock', 'claude-code', 'cursor', 'jenkins', 'deepseek-harness', 'rag-db', 'ask-person', 'post-message', 'production', 'long-term-memory', 'reflection', 'source-control', 'sagemaker-endpoint', 'kiro-web', 'evals', 'secret', 'storage', 'email', 'ide', 'gateway', 'user']
+  const CONCEPT_IDS = ['slack', 'teams', 'github', 'bedrock', 'claude-code', 'cursor', 'jenkins', 'deepseek-harness', 'rag-db', 'ask-person', 'post-message', 'production', 'long-term-memory', 'reflection', 'source-control', 'sagemaker-endpoint', 'kiro-web', 'evals', 'secret', 'storage', 'email', 'ide', 'gateway', 'user', ...NAMED_SERVICES.map((service) => service.id)]
   const made = factoryDoc(
     CONCEPT_IDS.map((id) => ({ id, by: 'system' as const })),
     [],
@@ -665,6 +666,10 @@ describe('sayShape: a name with or without "a"', () => {
     expect(head('jenkins')).toBe('Jenkins')
     expect(sayShape(read.stations.get('github')!, own)).toBe('GitHub, worked by a system, any number at once')
     expect(sayShape(read.stations.get('slack')!, own)).toMatch(/^Slack, where work starts/)
+  })
+
+  it('a named service that has a shape of its own is called by its name: "Datadog", never "A Datadog" or "An E2B"', () => {
+    for (const { id, name } of NAMED_SERVICES) expect(head(id), id).toBe(name)
   })
 
   it('one of a kind of thing takes "a" or "an", also when its name ends in s or begins with capitals said as a word', () => {

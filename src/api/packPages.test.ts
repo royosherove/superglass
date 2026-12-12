@@ -2,7 +2,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { anchorsOf } from '../../scripts/name-guard.mjs'
-import { defaultShapeTheme, isOfficialArt, packArtIds, themeArtId } from '../art/registry'
+import { defaultShapeTheme, isOfficialArt, packArtIds, packArtwork, themeArtId } from '../art/registry'
 import { wearsPictureOf } from '../art/wears'
 import { CONCEPTS } from '../model/defaults'
 import type { ConceptSpec } from '../model/defaults'
@@ -197,7 +197,7 @@ describe('what a page says of a pack, from the files that ship', () => {
     expect(['open-factory-configuration', 'open-factory-scorer', 'open-factory-benchmark', 'sandbox', 'budget'].map((id) => shape(id).takesNoPart)).toEqual([true, true, true, true, true])
     expect(['open-factory-stage', 'open-factory-runner', 'agent', 'queue'].map((id) => shape(id).takesNoPart)).toEqual([false, false, false, false])
     const saying = (one: PackFacts): string[] => packPage(one).split('\n').filter((line) => line.includes('Takes no part when a diagram runs.'))
-    expect(PACKS.filter((one) => saying(one).length > 0).map((one) => [one.id, saying(one).length])).toEqual([['access-and-safety', 2], ['open-factory', 3]])
+    expect(PACKS.filter((one) => saying(one).length > 0).map((one) => [one.id, saying(one).length])).toEqual([['access-and-safety', 2], ['open-factory', 3], ['tools', 1]])
     expect(packPage(pack('open-factory'))).toContain('\n  - Outline: rounded box. Takes no part when a diagram runs. Also found in the app by: rubric.\n')
     const room: ShapeFacts = { ...shape('sandbox'), takesNoPart: true }
     expect(room.zone).toBe(true)
@@ -208,7 +208,7 @@ describe('what a page says of a pack, from the files that ship', () => {
     const inARun = (one: PackFacts): boolean => one.shapes.some((each) => each.starts || each.outcomes.length > 0)
     const says = PACKS.filter((one) => packPage(one).includes('\n- To run a diagram, which sends simulated work through its shapes: `superglass run <diagram>`\n  ([Factories and scenarios](../../docs/cli.md#factories-and-scenarios)).\n'))
     expect(says.map((one) => one.id)).toEqual(PACKS.filter(inARun).map((one) => one.id))
-    expect(says.map((one) => one.id)).toEqual(PACKS.filter((one) => packPage(one).includes('when a diagram runs')).map((one) => one.id))
+    expect(says.map((one) => one.id)).toEqual(PACKS.filter((one) => packPage(one).replaceAll('Takes no part when a diagram runs.', '').includes('when a diagram runs')).map((one) => one.id))
     expect(says.map((one) => one.id)).toContain('triggers')
     expect(says.length).toBeLessThan(PACKS.length)
   })
@@ -217,7 +217,7 @@ describe('what a page says of a pack, from the files that ship', () => {
 describe('what a page says of an icon set, from the files that ship', () => {
   const set = (id: string): SetFacts => SETS.find((one) => one.id === id) as SetFacts
   const drawn = new Set(packArtIds())
-  /** The ways a set draws a shape, each true or false: its own picture, a worn one, a region, an outline, AWS's icon. */
+  /** The ways a set draws a shape, each true or false: its own picture, a worn one or a tile made from the shape's file, a region, an outline, AWS's icon. */
   const ways = (one: SetFacts, shape: ConceptSpec): boolean[] => {
     const own = drawn.has(`${one.id}/${shape.id}`)
     return [own, !own && wearsPictureOf(shape.id) !== undefined, shape.kind === 'zone', shape.kind !== 'zone' && shape.plain === true, isOfficialArt(themeArtId(one.id, shape.id))]
@@ -228,11 +228,20 @@ describe('what a page says of an icon set, from the files that ship', () => {
     expect(SETS.every((one) => one.pictures > 0)).toBe(true)
   })
 
-  it('draws every shape of the catalogue in one of the five ways that a set’s page says: its own picture, a worn one, a region, an outline or AWS’s icon', () => {
+  it('draws every shape of the catalogue in one of the six ways that a set’s page says: its own picture, a tile made from the shape’s file, a worn picture, a region, an outline or AWS’s icon', () => {
     for (const one of SETS) {
       expect(CONCEPTS.filter((shape) => ways(one, shape).filter(Boolean).length !== 1).map((shape) => `${one.id}/${shape.id}`)).toEqual([])
       const worn = CONCEPTS.filter((shape) => ways(one, shape)[1]).length
-      expect(one.wearing.reduce((sum, { shapes }) => sum + shapes, 0), one.id).toBe(worn)
+      expect(one.wearing.reduce((sum, { shapes }) => sum + shapes, 0) + one.made, one.id).toBe(worn)
+    }
+  })
+
+  it('counts apart the shapes that have a sign of their own and no picture in the set: each is drawn as a tile and wears no picture', () => {
+    for (const one of SETS) {
+      const tiles = CONCEPTS.filter((shape) => ways(one, shape)[1] && shape.glyph !== undefined)
+      expect(one.made, one.id).toBe(tiles.length)
+      for (const shape of tiles) expect(packArtwork(`${one.id}/${shape.id}`), shape.id).not.toEqual(packArtwork(`${one.id}/${wearsPictureOf(shape.id)}`))
+      expect(setPage(one).includes('as a tile in the shape\'s own colour with its sign'), one.id).toBe(tiles.length > 0)
     }
   })
 
@@ -457,6 +466,7 @@ describe('a set’s page, whatever set it is of', () => {
       { pack: 'Hello pack', shapes: 2 },
       { pack: 'Agents', shapes: 1 },
     ],
+    made: 0,
     grammar: true,
   }
 
@@ -492,12 +502,13 @@ What a shape means is on the page of its pack: [The packs](../README.md#the-pack
 `)
   })
 
-  it('says on the page of the set that a new diagram starts with that it does, and leaves out what a set has not: a shape that wears a picture, a GRAMMAR.md', () => {
+  it('says on the page of the set that a new diagram starts with that it does, and leaves out what a set has not: a shape that wears a picture, a shape drawn as a tile, a GRAMMAR.md', () => {
     const { usual: _, ...first } = chalk
     const page = setPage({ ...first, wearing: [], grammar: false })
     expect(page).toContain('- Its id is `chalk`. A new diagram starts with this set.\n')
     expect(page).toContain('\n## What it draws\n\n- It has a picture of its own for 3 shapes, one file a shape: `iconSet/<shape id>.svg`.\n- No set has a picture of a zone:')
-    expect(page).not.toMatch(/Every other shape|GRAMMAR/)
+    expect(page).not.toMatch(/Every other shape|GRAMMAR|as a tile/)
+    expect(setPage({ ...first, made: 2 })).toContain('\n- It draws 2 shapes as a tile in the shape\'s own colour with its sign: each has a sign of its own and no picture in this set.\n')
   })
 
   it('says nothing of files that are never shown where the set’s folder holds none, and of one such file that it is never shown', () => {
@@ -511,7 +522,7 @@ What a shape means is on the page of its pack: [The packs](../README.md#the-pack
 describe('a page as a terminal prints it', () => {
   const planner: ShapeFacts = { id: 'planner', name: 'Planner', hint: 'Breaks a goal into steps', outline: 'cloud', zone: false, group: 'Agents', starts: true, takesNoPart: false, outcomes: [], words: ['plan'], plain: false }
   const hello: PackFacts = { id: 'hello', name: 'Hello pack', about: 'One shape to try a pack with.', use: 'When a drawing needs a plan.', shapes: [planner], groups: ['Agents'], goesWith: [], alike: [{ id: 'agents', name: 'Agents' }] }
-  const chalk: SetFacts = { id: 'chalk', name: 'Chalk', about: 'White lines on a dark board.', usual: { id: 'tiles', name: 'Icon tiles' }, pictures: 3, shown: [{ id: 'planner', name: 'Planner' }], notShown: 1, wearing: [], grammar: true }
+  const chalk: SetFacts = { id: 'chalk', name: 'Chalk', about: 'White lines on a dark board.', usual: { id: 'tiles', name: 'Icon tiles' }, pictures: 3, shown: [{ id: 'planner', name: 'Planner' }], notShown: 1, wearing: [], made: 0, grammar: true }
   const WHOSE_FILES = 'Files in square brackets, and paths that begin builtin/, are in the Superglass folder, which is not always the folder you are in.'
 
   it('says each paragraph and each item on one line, without the marks of a heading and of bold, without the line that GitHub does not show and without the item that names the command which prints the page: a link to a pack is its name and its folder, the list of the packs is the command that prints it, any other link its words and the file from the repository’s root in square brackets, and the last line says whose folder such a file is in', () => {
@@ -580,7 +591,7 @@ Files in square brackets, and paths that begin builtin/, are in the Superglass f
 describe('a page as the tools answer it', () => {
   const planner: ShapeFacts = { id: 'planner', name: 'Planner', hint: 'Breaks a goal into steps', outline: 'cloud', zone: false, group: 'Agents', starts: true, takesNoPart: false, outcomes: [], words: ['plan'], plain: false }
   const hello: PackFacts = { id: 'hello', name: 'Hello pack', about: 'One shape to try a pack with.', use: 'When a drawing needs a plan.', together: 'A planner stands first.', shapes: [planner], groups: ['Agents'], goesWith: [], alike: [{ id: 'agents', name: 'Agents' }] }
-  const chalk: SetFacts = { id: 'chalk', name: 'Chalk', about: 'White lines on a dark board.', usual: { id: 'tiles', name: 'Icon tiles' }, pictures: 3, shown: [{ id: 'planner', name: 'Planner' }], notShown: 4, wearing: [{ pack: 'Hello pack', shapes: 2 }], grammar: true }
+  const chalk: SetFacts = { id: 'chalk', name: 'Chalk', about: 'White lines on a dark board.', usual: { id: 'tiles', name: 'Icon tiles' }, pictures: 3, shown: [{ id: 'planner', name: 'Planner' }], notShown: 4, wearing: [{ pack: 'Hello pack', shapes: 2 }], made: 0, grammar: true }
   const SAYS = { check: 'look at it again', switchTo: 'the tool that changes a setting', packs: 'ask for the list' }
 
   it('says what the pack is, when to use it, how its shapes go together, the one line on adding a shape that it is handed, and each shape as the page says it: none of the page’s items where no shape runs as an agent', () => {
@@ -647,7 +658,7 @@ What a shape means is on the page of its pack: ask for the list.`)
 describe('the list of builtin/README.md, whatever it lists', () => {
   it('names the packs of shapes with their counts and then the icon sets, each by its page, its folder and its sentence', () => {
     const tools: PackFacts = { id: 'tools', name: 'Tools', about: 'What agents work with.', shapes: [], groups: [], goesWith: [], alike: [] }
-    const chalk: SetFacts = { id: 'chalk', name: 'Chalk', about: 'White lines on a dark board.', pictures: 3, shown: [], notShown: 0, wearing: [], grammar: false }
+    const chalk: SetFacts = { id: 'chalk', name: 'Chalk', about: 'White lines on a dark board.', pictures: 3, shown: [], notShown: 0, wearing: [], made: 0, grammar: false }
     expect(packsList([tools], [chalk])).toBe('- [Tools](tools/README.md) (`tools`, 0 shapes): What agents work with.\n- [Chalk](chalk/README.md) (`chalk`, icon set): White lines on a dark board.')
   })
 })

@@ -254,7 +254,7 @@ describe('get_catalogue with "search" looks through both', () => {
     expect(found(await search('s3')).slice(0, 2)).toEqual(['aws-simple-storage-service', 'storage'])
     expect(found(await search('lambda')).slice(0, 2)).toEqual(['aws-lambda', 'function'])
     expect(found(await search('vector store'))[0]).toBe('rag-db')
-    expect(found(await search('claude')).slice(0, 3)).toEqual(['claude-code', 'claude-desktop', 'aws-bedrock-anthropic-claude'])
+    expect(found(await search('claude')).slice(0, 4)).toEqual(['claude-code', 'claude-desktop', 'claude-platform', 'aws-bedrock-anthropic-claude'])
     expect(found(await search('kiro')).slice(0, 9)).toEqual(['kiro-ide', 'kiro-cli', 'kiro-web', 'kiro-mobile', 'kiro-crew', 'kiro-vscode', 'kiro-acp', 'kiro-headless', 'kiro-power'])
     expect(found(await search('nightly'))[0]).toBe('schedule')
     // Every line of AWS's own says so, and no line of the catalogue's does.

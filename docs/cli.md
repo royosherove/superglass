@@ -575,7 +575,8 @@ workspace. The folder is one pack, or holds several. Start its path with `./`, `
     Install this pack into "<workspace>/packs"?
     Type y and Enter (anything else: nothing is installed).
 
-After y it writes each pack whole and says so. Load the app's page again to use the new shapes.
+After y it writes each pack whole and says so. If the app is open, go back to its window: a card names the new
+pack, and its shapes are in the list of commands.
 
     superglass pack install ./examples/packs/hello --dir ./diagrams
 
@@ -632,7 +633,7 @@ under Icon packs, as "Your packs". It prints the folder it read, then one line f
     Type y and Enter (anything else: nothing is removed).
 
 After y it moves the pack's folder to `packs/.removed/<time>-<4 hex>/` under its own name and prints where it
-is. Load the app's page again to see the change.
+is. If the app is open, go back to its window: it no longer lists the pack.
 
     superglass pack remove hello --dir ./diagrams
 

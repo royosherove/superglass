@@ -131,4 +131,5 @@ To report a bug or send a change, open an issue first: [CONTRIBUTING.md](CONTRIB
 [MIT](LICENSE). The AWS Architecture Icons in `src/art/official/aws/` belong to AWS and are not under MIT: see
 the [notice](src/art/official/aws/NOTICE.md) there. Third-party work keeps its own license terms:
 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md). Product names are trademarks of their owners, used to label
-what a diagram shows. Superglass is not endorsed by any of them.
+what a diagram shows. Apart from AWS's icons, the pictures of named products are our own drawings, not logos.
+Superglass is not endorsed by any of them.

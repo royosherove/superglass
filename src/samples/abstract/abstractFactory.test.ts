@@ -132,14 +132,14 @@ describe('abstract factories with phases', () => {
     }
     const filled = (plate: NodeItem): string => SLOTS.find((slot) => slot.position.x === plate.position.x)!.id
     expect(PLATES.map((plate) => [plate.label, filled(plate), plate.concept]).sort()).toEqual(SHOWN.map((product) => [product.name, `n_${product.slot}`, product.shape]).sort())
-    expect([SHOWN.length, IN_A_SHAPE.length, PLAIN.length]).toEqual([10, 4, 6])
+    expect([SHOWN.length, IN_A_SHAPE.length, PLAIN.length]).toEqual([10, 10, 0])
     expect(new Set(PRODUCT_NAMES).size).toBe(PRODUCTS.length)
   })
 
-  it('names a shape for a product only where the Library has a shape by the very name of the product: five rows of the table, and no other row has such a shape', () => {
+  it('names a shape for a product only where the Library has a shape by the very name of the product: eleven rows of the table, and no other row has such a shape', () => {
     const byItsName = (name: string): string | undefined => CONCEPTS.find((shape) => shape.name === name)?.id
     expect(PRODUCTS.map((product) => [product.name, product.shape])).toEqual(PRODUCTS.map((product) => [product.name, byItsName(product.name)]))
-    expect(PRODUCTS.filter((product) => product.shape !== undefined)).toHaveLength(5)
+    expect(PRODUCTS.filter((product) => product.shape !== undefined)).toHaveLength(11)
   })
 
   it('lays a product in its shape as the app makes that shape from the Library, under the name of the product: nothing differs but its place, its id, its phase and its explanation', () => {
@@ -150,10 +150,10 @@ describe('abstract factories with phases', () => {
     }
   })
 
-  it('wears only shapes whose one sentence says no digit and nothing that is not said of a product', () => {
+  it('wears only shapes whose one sentence says no digit but in the name of the product, and nothing that is not said of a product', () => {
     for (const product of PRODUCTS.filter((one) => one.shape !== undefined)) {
       const sentence = conceptById(product.shape)!.hint
-      expect(sentence, product.name).not.toMatch(/\d/)
+      expect(sentence.replaceAll(product.name, ''), product.name).not.toMatch(/\d/)
       expect(saysOneOf(sentence, NOT_SAID_OF_A_PRODUCT), product.name).toEqual([])
     }
   })

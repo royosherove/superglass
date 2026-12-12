@@ -1,0 +1,10 @@
+{
+  "name": "E2B",
+  "hint": "An isolated workspace on E2B where an agent runs code",
+  "group": "Tools",
+  "kind": "box",
+  "glyph": "square-terminal",
+  "style": { "fill": "#ff8800" },
+  "run": { "role": "none" },
+  "order": 1925
+}

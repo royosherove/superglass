@@ -4,8 +4,8 @@
  *
  * Nothing a zip says of itself is believed before it is held against the file's real length: the count of its
  * entries against the bytes of its directory, the directory against the place of the record that names it, an
- * entry's bytes against the directory that follows them. What an entry says of its unpacked size is not read at
- * all: it is unpacked up to a bound and no further.
+ * entry's bytes against the directory that follows them. What an entry says of its unpacked size is handed on
+ * as it is said and never believed here: an entry is unpacked up to a bound and no further.
  *
  * NOT READ, and refused: zip64, a zip in several parts, an encrypted entry, and any packing but "stored" and
  * "deflate".
@@ -45,7 +45,19 @@ export interface ZipEntry {
   encrypted: boolean
 }
 
-export type ZipDirectory = { ok: true; entries: ZipEntry[]; /** Where the directory begins: every entry's bytes end before it. */ at: number } | { ok: false; why: ZipRefusal }
+/** An entry with what the directory says of it beside where it lies: none of it is held against the entry's bytes here. */
+export interface ZipListed extends ZipEntry {
+  /** What made it: the high byte is the system (3 is Unix), the low byte the version of the format. */
+  madeBy: number
+  /** The attributes that system gave it: on Unix its mode is their high half. */
+  attributes: number
+  /** How many bytes it says it unpacks to. */
+  says: number
+}
+
+export type ZipDirectory =
+  | { ok: true; entries: ZipListed[]; /** Where the directory begins: every entry's bytes end before it. */ at: number; /** The comment the zip ends with. */ comment: Uint8Array }
+  | { ok: false; why: ZipRefusal }
 
 /** How an entry's unpacking ended: `whole`, `stopped` by whoever took its bytes, or why it gave up. */
 export type Unpacked = 'whole' | 'stopped' | ZipRefusal
@@ -85,15 +97,15 @@ function endRecordIn(tail: Uint8Array): number {
 }
 
 /** The entries of a directory's bytes, held one by one against where those bytes end. */
-function listed(bytes: Uint8Array, count: number): ZipEntry[] | ZipRefusal {
+function listed(bytes: Uint8Array, count: number, nameBytes: number): ZipListed[] | ZipRefusal {
   const view = viewOf(bytes)
-  const entries: ZipEntry[] = []
+  const entries: ZipListed[] = []
   let at = 0
   for (let n = 0; n < count; n++) {
     if (at + LISTED > bytes.length) return 'cut-short'
     if (!marked(bytes, at, LISTED_MARK)) return 'not-read'
     const [named, extra, comment] = [view.getUint16(at + 28, true), view.getUint16(at + 30, true), view.getUint16(at + 32, true)]
-    if (named > ZIP_LIMITS.nameBytes) return 'not-read'
+    if (named > nameBytes) return 'not-read'
     const next = at + LISTED + named + extra + comment
     if (next > bytes.length) return 'cut-short'
     entries.push({
@@ -103,14 +115,20 @@ function listed(bytes: Uint8Array, count: number): ZipEntry[] | ZipRefusal {
       packed: view.getUint32(at + 20, true),
       packing: view.getUint16(at + 10, true),
       encrypted: (view.getUint16(at + 8, true) & 1) === 1,
+      madeBy: view.getUint16(at + 4, true),
+      attributes: view.getUint32(at + 38, true),
+      says: view.getUint32(at + 24, true),
     })
     at = next
   }
   return entries
 }
 
-/** Reads a zip's directory: the last 65,557 bytes of the file for its end record, then the directory's own bytes, each of them once. */
-export async function directoryOf(file: Blob): Promise<ZipDirectory> {
+/**
+ * Reads a zip's directory: the last 65,557 bytes of the file for its end record, then the directory's own bytes, each of them once.
+ * A reader that has words of its own for a name that is too long asks for longer names and holds the bound itself.
+ */
+export async function directoryOf(file: Blob, nameBytes: number = ZIP_LIMITS.nameBytes): Promise<ZipDirectory> {
   if (file.size < END) return { ok: false, why: 'not-read' }
   const tailAt = Math.max(0, file.size - END_FROM)
   const tail = await bytesOf(file, tailAt, file.size)
@@ -122,8 +140,9 @@ export async function directoryOf(file: Blob): Promise<ZipDirectory> {
   if (zip64 || disk !== 0 || count !== view.getUint16(end + 8, true)) return { ok: false, why: 'not-read' }
   if (LISTED * count > bytes || at + bytes > tailAt + end) return { ok: false, why: 'cut-short' }
   if (count > ZIP_LIMITS.entries || bytes > ZIP_LIMITS.directoryBytes) return { ok: false, why: 'too-large' }
-  const entries = listed(await bytesOf(file, at, at + bytes), count)
-  return typeof entries === 'string' ? { ok: false, why: entries } : { ok: true, entries, at }
+  const entries = listed(await bytesOf(file, at, at + bytes), count, nameBytes)
+  if (typeof entries === 'string') return { ok: false, why: entries }
+  return { ok: true, entries, at, comment: tail.slice(end + END, end + END + view.getUint16(end + 20, true)) }
 }
 
 /** The entry of this name, whichever case its letters came in. */
@@ -172,6 +191,13 @@ async function packedFrom(file: Blob, directory: number, entry: ZipEntry): Promi
   const view = viewOf(head)
   const from = entry.at + HEAD + view.getUint16(26, true) + view.getUint16(28, true)
   return from + entry.packed <= directory ? from : null
+}
+
+/** Whether an entry's own head bears the name the directory lists it by. */
+export async function namedInHead(file: Blob, entry: ZipEntry): Promise<boolean> {
+  const head = await bytesOf(file, entry.at, entry.at + HEAD + entry.name.length)
+  if (head.length < HEAD + entry.name.length || !marked(head, 0, BEGINS)) return false
+  return viewOf(head).getUint16(26, true) === entry.name.length && entry.name.every((byte, at) => head[HEAD + at] === byte)
 }
 
 /** Hands on the file's bytes from `from` to `to`, a slice of so many bytes at a time, until `take` has enough. */

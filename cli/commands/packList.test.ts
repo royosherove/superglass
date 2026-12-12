@@ -235,7 +235,7 @@ describe('superglass pack remove', () => {
     const moved = path.join(workspace, 'packs', '.removed', aside, 'hello')
     expect(aside).toMatch(/^\d{8}T\d{6}Z-[0-9a-f]{4}$/)
     expect([ran.code, ran.err]).toEqual([EXIT.ok, question(workspace)])
-    expect(ran.out.split('\n')).toEqual([`Removed "hello". It was moved, not deleted: it is now in "${moved}".`, "Load the app's page again: a page that is open still shows the pack."])
+    expect(ran.out.split('\n')).toEqual([`Removed "hello". It was moved, not deleted: it is now in "${moved}".`, 'If the app is open, go back to its window: it no longer lists the pack.'])
     expect(holds(moved)).toEqual(stood)
     expect(holds(path.join(workspace, 'packs', 'other'))).toEqual(beside)
     expect(fs.readdirSync(path.join(workspace, 'packs')).sort()).toEqual(['.removed', 'other'])

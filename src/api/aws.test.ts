@@ -70,7 +70,7 @@ describe('the catalogue with AWS\'s set', () => {
       return { id, name, group, kind, label, hint, size: { ...made.size }, picture: made.kind === 'art', fill: made.style.fill }
     })
     expect(full.concepts).toEqual(was)
-    expect(full.concepts).toHaveLength(260)
+    expect(full.concepts).toHaveLength(266)
     expect(full.groups).toEqual([...CONCEPT_GROUPS])
     expect(full.groups).toHaveLength(19)
     expect(full.concepts.some(isAwsConcept)).toBe(false)
@@ -185,8 +185,8 @@ describe('a search looks through the catalogue and AWS\'s set, and who leads is 
     const queue = ids(findConcepts('queue'))
     expect(queue.slice(0, 5)).toEqual(['event-message', 'merge-queue', 'work-queue', 'queue', 'c4-queue'])
     expect(queue.indexOf('aws-simple-queue-service')).toBe(5)
-    // "claude": the two Claude concepts, then the family Bedrock serves.
-    expect(ids(findConcepts('claude')).slice(0, 3)).toEqual(['claude-code', 'claude-desktop', 'aws-bedrock-anthropic-claude'])
+    // "claude": the three Claude concepts, the two older ones first, then the family Bedrock serves.
+    expect(ids(findConcepts('claude')).slice(0, 4)).toEqual(['claude-code', 'claude-desktop', 'claude-platform', 'aws-bedrock-anthropic-claude'])
     expect(ids(findConcepts('kiro')).slice(0, 9)).toEqual(['kiro-ide', 'kiro-cli', 'kiro-web', 'kiro-mobile', 'kiro-crew', 'kiro-vscode', 'kiro-acp', 'kiro-headless', 'kiro-power'])
     expect(ids(findConcepts('sagemaker'))[0]).toBe('sagemaker-endpoint')
   })

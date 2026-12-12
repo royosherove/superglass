@@ -4,7 +4,7 @@ import { layerElevation } from '../model/layers'
 import { ROOM_AIR } from '../model/layerRoom'
 import type { ArchDocument, Vec3 } from '../model/types'
 import { EXTENT } from '../model/validate'
-import { archHeights, archMiddle, archPoints, archRise, HOME_LOOP_ARCH } from './homeLoopArch'
+import { archAt, archHeights, archMiddle, archPoints, archRise, HOME_LOOP_ARCH } from './homeLoopArch'
 import { layoutHomeLoops, ringPoint, shownSpans, wayBackOutside } from './homeLoopLayout'
 import type { LaidHomeLoop } from './homeLoopLayout'
 import { drawingOf } from './testing/homeLoops'
@@ -130,6 +130,42 @@ describe('the arch of a loop', () => {
     // A way back that never comes out from under its shapes has no arch, and so no middle of one.
     const under = eastOf({}, { x: 10 })
     expect(archMiddle(laidTo(under), under.nodes.h, under.nodes.e0, archHeights(under, laidTo(under)))).toBeNull()
+  })
+
+  it('the point of an arch over an angle of its way back is a point of the line that is drawn, and it runs up on the rise and down on the fall', () => {
+    const doc = eastOf({ height: 40 }, { x: 400, height: 12, lift: 6 })
+    const laid = laidTo(doc)
+    const heights = archHeights(doc, laid)
+    const outside = wayBackOutside(laid, doc.nodes.h, doc.nodes.e0)!
+    const [at, runs] = [{ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 0 }]
+    const pointAt = (angle: number): Vec3 => {
+      archAt(laid, outside, heights, angle, at, runs)
+      return { ...at }
+    }
+    // Over each cut of the angle it is the drawn point itself.
+    const angles = [outside.from]
+    for (let cut = Math.floor(outside.from / STEP) + 1; cut * STEP < outside.to; cut++) angles.push(cut * STEP)
+    angles.push(outside.to)
+    expect(angles.map(pointAt)).toEqual(archTo(doc))
+    // Between two cuts it runs along the arch, one unit long: toward where the arch stands a little further on.
+    const little = 1e-5
+    for (const share of [0.02, 0.2, 0.5, 0.8, 0.98]) {
+      const angle = outside.from + share * (outside.to - outside.from)
+      const [before, after] = [pointAt(angle - little), pointAt(angle + little)]
+      const far = archAt(laid, outside, heights, angle, at, runs)
+      const gone = Math.hypot(after.x - before.x, after.y - before.y, after.z - before.z)
+      expect(Math.hypot(runs.x, runs.y, runs.z)).toBeCloseTo(1, 9)
+      expect(runs.x).toBeCloseTo((after.x - before.x) / gone, 5)
+      expect(runs.y).toBeCloseTo((after.y - before.y) / gone, 5)
+      expect(runs.z).toBeCloseTo((after.z - before.z) / gone, 5)
+      // How far it runs for each unit of the angle.
+      expect(far).toBeCloseTo(gone / (2 * little), 2)
+    }
+    // Up from the top of the end, down onto the top of the home.
+    archAt(laid, outside, heights, outside.from, at, runs)
+    expect(runs.y).toBeGreaterThan(0)
+    archAt(laid, outside, heights, outside.to, at, runs)
+    expect(runs.y).toBeLessThan(0)
   })
 
   it('the heights of an arch say the base of its end', () => {

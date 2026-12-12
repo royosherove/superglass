@@ -73,6 +73,7 @@ import { CaseDialog } from './ui/case/CaseDialog'
 import { DocumentDialog } from './ui/deliver/DocumentDialog'
 import { ShapeOptionsDialog } from './ui/shapeOptions/ShapeOptionsDialog'
 import { OfferCard } from './ui/extend/OfferCard'
+import { PackCard } from './ui/packs/PackCard'
 import { useLeanLines } from './app/leanFolder'
 import { NARROW_WINDOW, windowIsNarrow } from './app/narrowWindow'
 
@@ -433,6 +434,7 @@ export default function App() {
         <ShapeOptionsDialog />
       </Boundary>
       <OfferCard />
+      <PackCard />
       <Toasts />
     </div>
   )

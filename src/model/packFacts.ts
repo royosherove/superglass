@@ -92,6 +92,8 @@ export interface SetFacts {
   notShown: number
   /** The shapes that it has no picture of and that wear its picture of the shape most like them, counted by pack: the most first. */
   wearing: { pack: string; shapes: number }[]
+  /** How many shapes it has no picture of that have a sign of their own: each is drawn as a tile made from the shape's file. */
+  made: number
   /** True where its folder holds GRAMMAR.md: what its outlines, colours and signs mean. */
   grammar: boolean
 }
@@ -177,7 +179,8 @@ export function setFacts(): SetFacts[] {
   const shown = shapesShown(CONCEPTS, (id) => SHIPPED_SETS.every((set) => drawn.includes(`${set.id}/${id}`))).map(({ id, name }) => ({ id, name }))
   return SHIPPED_SETS.map((set) => {
     const own = new Set(drawn.filter((id) => id.startsWith(`${set.id}/`)))
-    const wears = (shape: { id: string }): boolean => !own.has(`${set.id}/${shape.id}`) && wearsPictureOf(shape.id) !== undefined
+    const undrawn = (shape: ConceptSpec): boolean => !own.has(`${set.id}/${shape.id}`) && wearsPictureOf(shape.id) !== undefined
+    // A shape that has a sign of its own is drawn as a tile made from its file and wears no picture (`textOf` of ../art/registry.ts).
     return {
       id: set.id,
       name: set.name,
@@ -186,7 +189,11 @@ export function setFacts(): SetFacts[] {
       pictures: own.size,
       shown,
       notShown: CONCEPTS.filter((shape) => isOfficialArt(themeArtId(set.id, shape.id))).length,
-      wearing: packs.map((pack) => ({ pack: pack.name, shapes: pack.shapes.filter(wears).length })).filter(({ shapes }) => shapes > 0).sort((one, other) => other.shapes - one.shapes),
+      wearing: packs
+        .map((pack) => ({ pack: pack.name, shapes: pack.shapes.filter((shape) => undrawn(shape) && shape.glyph === undefined).length }))
+        .filter(({ shapes }) => shapes > 0)
+        .sort((one, other) => other.shapes - one.shapes),
+      made: CONCEPTS.filter((shape) => undrawn(shape) && shape.glyph !== undefined).length,
       grammar: WITH_GRAMMAR.has(set.id),
     }
   })

@@ -1180,6 +1180,7 @@ tiles/ci-pipeline
 tiles/cicd-system
 tiles/claude-code
 tiles/claude-desktop
+tiles/claude-platform
 tiles/client
 tiles/cloud-session
 tiles/code-push
