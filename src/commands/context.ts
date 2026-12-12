@@ -115,7 +115,8 @@ export function reachableEdges(): EdgeItem[] {
  * While the selection is being added to (`select.add`, ./hold.ts) a single shape arrived at this way joins what
  * is kept instead of replacing it, and comes last: it is the one the next step is taken from.
  *
- * Every going to an item selects through here, and here alone it is said that a going selected (./selectedByGoing.ts).
+ * A going that selects through here is said here to have selected (./selectedByGoing.ts); a road with a select
+ * of its own says so itself.
  */
 export function selectWhereTheyStand(nodeIds: readonly ID[], edgeIds: readonly ID[] = []): void {
   const ui = useUI.getState()

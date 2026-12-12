@@ -4,7 +4,7 @@ import type { Explained } from '../explain'
 import { HALF } from '../factory/kit'
 import { layerTint, lineColor } from '../palette'
 import { PRODUCTS } from './products'
-import type { Way } from './products'
+import type { Product, Way } from './products'
 import { bindingWords, plateWords } from './sharedWords'
 
 /**
@@ -37,21 +37,24 @@ export interface Rows {
   /** The lane between the line and the platform. */
   lane: number
   platform: number
-  /** The middle of the zone that holds a row of products, by the row's place from 0. */
+  /** The middle of the zone that holds a row of products, by the row's place from 0: its products stand on it. */
   zone: (row: number) => number
-  /** The middle of the plates of that row: south of the zone's middle, so that the zone's name has room north of them. */
-  plate: (row: number) => number
 }
 
-/** How deep a zone is, and how far one row of products is from the next. */
-const ZONE_DEPTH = 160
-const ROW_PITCH = 200
+/** How far south of the line the middle of the first zone is. */
+const TO_THE_FIRST_ZONE = 500
+/**
+ * How deep a zone is, and how far one row of products is from the next. A zone holds its own name north of its
+ * products and, south of each, the name that hangs under a product drawn as a picture.
+ */
+const ZONE_DEPTH = 200
+const ROW_PITCH = 240
 
 /** The rows of a drawing with so many rows of products, placed so that the whole drawing is centred on the origin. */
 export function rowsFor(productRows: number): Rows {
-  const top = productRows === 0 ? -HALF : -(560 + (productRows - 1) * ROW_PITCH) / 2
-  const zone = (row: number): number => top + 480 + row * ROW_PITCH
-  return { back2: top - 160, back1: top - HALF, line: top, lane: top + HALF, platform: top + 2 * HALF, zone, plate: (row) => zone(row) + 20 }
+  const top = productRows === 0 ? -HALF : -(TO_THE_FIRST_ZONE + ZONE_DEPTH / 2 + (productRows - 1) * ROW_PITCH) / 2
+  const zone = (row: number): number => top + TO_THE_FIRST_ZONE + row * ROW_PITCH
+  return { back2: top - 160, back1: top - HALF, line: top, lane: top + HALF, platform: top + 2 * HALF, zone }
 }
 
 /** A piece of work moves on: the only lines with a data flow. */
@@ -70,7 +73,7 @@ export function hook(x: number, street: number, rows: Rows): Point[] {
 
 /** From the slot at `x` to its plate in a row of products, which it reaches from the east: down the street east of the column. */
 function binding(x: number, rows: Rows, row: number): Point[] {
-  return [[x + HALF, rows.platform], [x + HALF, rows.plate(row)]]
+  return [[x + HALF, rows.platform], [x + HALF, rows.zone(row)]]
 }
 
 /** A slot: it says what it is by an id of the app's definition map, in the fact `is` (definition/words.ts), and states no need. */
@@ -78,9 +81,13 @@ export function slot(d: ContentBuilder, key: string, label: string, is: string, 
   d.shape('platform', key, { concept: 'abstract-slot', label, at, factory: { facts: { is } } })
 }
 
-/** A product: a plain name plate, every one alike, with no picture and no colour of its own. */
-function plate(d: ContentBuilder, key: string, name: string, at: Point, marks: PhasedSpec): void {
-  d.shape('products', key, { kind: 'roundedBox', label: name, at, ...marks })
+/**
+ * A product, under its name: the shape of the Library that its row names, as the Library lays it; with none, a
+ * plain name plate, every one alike, with no picture and no colour of its own.
+ */
+function plate(d: ContentBuilder, key: string, product: Product, at: Point, marks: PhasedSpec): void {
+  const drawn = product.shape === undefined ? { kind: 'roundedBox' as const } : { concept: product.shape }
+  d.shape('products', key, { ...drawn, label: product.name, at, ...marks })
 }
 
 /** A row of products: a zone that carries the name of its phase and holds the row's plates. */
@@ -126,7 +133,7 @@ export function productRows(d: ContentBuilder, rows: Rows, slots: readonly SlotP
       const filled = slots.find((one) => one.key === product.slot)
       if (!filled) continue
       const key = `${way}_${filled.key}`
-      plate(d, key, product.name, [filled.x, rows.plate(row)], marks)
+      plate(d, key, product, [filled.x, rows.zone(row)], marks)
       d.link(filled.key, key, linkSpec(fills, { from: 'e', to: 'e', via: binding(filled.x, rows, row) }))
       told.push(plateWords(key, product.class, filled.label))
       bindings.push(`${filled.key}_to_${key}`)

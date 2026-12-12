@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { factoryCommands, registerViewCommands } from '../../../../commands/defs/factory'
 import { splitDefs } from '../../../../commands/meta'
 import { getCommand, registerCommands, runCommand, unregisterCommands } from '../../../../commands/registry'
+import { selectedByGoing } from '../../../../commands/selectedByGoing'
 import { REDO_DELAY, useRun } from '../../../../factory'
 import { batchWithInbox } from '../../../../factory/engine/testcases'
 import { factoryDoc } from '../../../../factory/engine/testkit'
@@ -966,6 +967,17 @@ describe("a look's table (3.5 d)", () => {
     click(row?.querySelector('button'))
     expect(useUI.getState().selection.nodeIds).toEqual(['memory'])
     expect(titles()[2]).toBe('Long-term memory')
+  })
+
+  it('a pressed name is a going to its shape, until the selection is made anew', () => {
+    stage('one')
+    act(() => setLook('memory'))
+    act(() => useRun.getState().seek(useRun.getState().run?.ended ?? 0))
+    click(q('[data-testid="observe-look-table"] tbody tr button'))
+    expect(useUI.getState().selection.nodeIds).toEqual(['memory'])
+    expect(selectedByGoing(useUI.getState().selection)).toBe(true)
+    select(['memory'])
+    expect(selectedByGoing(useUI.getState().selection)).toBe(false)
   })
 
   it('people: who waits on whom now stands over the table, as 3.5 e draws it', () => {

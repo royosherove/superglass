@@ -218,7 +218,7 @@ describe('the sheets on the stage', () => {
     expect(hits(mask as THREE.Mesh)).toBe(0)
   })
 
-  it('in between it is a mix: the wash and the share that is kept out grow together, and the pointer goes through', () => {
+  it('in between it is a mix: the wash grows with the number, nothing under the sheet is kept out, and the pointer goes through', () => {
     stageView.flat = 0
     const [, second] = useDoc.getState().doc.layers
     const washes: number[] = []
@@ -226,14 +226,50 @@ describe('the sheets on the stage', () => {
       act(() => useDoc.getState().updateLayer(second.id, { solid }))
       frame()
       const { fill, mask } = partsOf(second.id)
-      const cover = materialOf(mask as THREE.Mesh)
-      expect(cover.opacity).toBeCloseTo(solid, 6)
-      expect(cover.alphaHash).toBe(true)
+      expect(mask).toBeUndefined()
       expect(hits(fill)).toBe(0)
       washes.push(materialOf(fill).opacity)
     }
     expect(washes[0]).toBeCloseTo(0.07 + 0.25 * 0.93, 6)
     expect(washes[1] - washes[0]).toBeCloseTo(washes[2] - washes[1], 6)
+  })
+
+  /** How many parts of the sheets on the stage would be drawn as a grain of pixels. */
+  function grainy(): number {
+    let n = 0
+    store.getState().scene.traverse((o: Object3D) => {
+      const material = (o as THREE.Mesh).material as THREE.Material | undefined
+      if (material && (material.alphaHash || material.alphaToCoverage)) n++
+    })
+    return n
+  }
+
+  it('no part of a sheet is drawn as a grain of pixels: at any number, and while a floor fades into the flat view', () => {
+    const [, second] = useDoc.getState().doc.layers
+    stageView.flat = 0
+    for (const solid of [0.05, 0.25, 0.5, 0.75, 0.95, 1]) {
+      act(() => useDoc.getState().updateLayer(second.id, { solid }))
+      frame()
+      expect(grainy(), `solid ${solid}`).toBe(0)
+    }
+    for (const flat of [0.001, 0.25, 0.5, 0.75, 0.99]) {
+      stageView.flat = flat
+      frame()
+      expect(grainy(), `a floor, the view ${flat} of the way to flat`).toBe(0)
+    }
+  })
+
+  it('a floor keeps what is under it out of sight at the very moments at which it holds the pointer: while it is whole, and never while it fades', () => {
+    const [, second] = useDoc.getState().doc.layers
+    act(() => useDoc.getState().updateLayer(second.id, { solid: 1 }))
+    for (const [flat, whole] of [[0, true], [0.0005, true], [0.002, false], [0.5, false], [0.998, false], [0, true]] as const) {
+      stageView.flat = flat
+      frame()
+      const { fill, mask } = partsOf(second.id)
+      const writesDepth = mask !== undefined && mask.visible && materialOf(mask).depthWrite
+      expect(writesDepth, `the mask, the view ${flat} of the way to flat`).toBe(whole)
+      expect(hits(fill) === 1, `the pointer, the view ${flat} of the way to flat`).toBe(whole)
+    }
   })
 
   it('a layer that is outline only has nothing of its surface: no wash, no mask, nothing that catches a shadow, and a striped border; one notch right it is the sheet of before', () => {

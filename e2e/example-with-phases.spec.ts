@@ -190,9 +190,16 @@ const FILLED = [
   ['Deploy tool', 'Octopus Deploy'],
   ['Monitoring', 'Datadog'],
 ] as const
+/** Those of the ten that the Library has a shape for, each with the id of its shape. */
+const IN_ITS_SHAPE = [
+  ['Claude Code', 'claude-code'],
+  ['OpenRouter', 'openrouter'],
+  ['GitHub Actions', 'github-actions'],
+  ['GitHub', 'github'],
+]
 
 for (const { ui, query, says } of STARTS.filter(({ start }) => start === 'Build')) {
-  test(`in the ${ui} UI the whole factory, opened by its card under “AI factories”, stands in the view “Phases” on “Design”, 1 of 2, and no product is named on the screen; “Next phase” shows the row “As services” with ten products, each under its slot; the card of a name plate says that it is a product`, async ({ page }) => {
+  test(`in the ${ui} UI the whole factory, opened by its card “${FACTORY}” under “AI factories”, stands in the view “Phases” on “Design”, 1 of 2, and no product is named on the screen; “Next phase” shows the row “As services” with ten products, each under its slot; GitHub, GitHub Actions, Claude Code and OpenRouter wear their shapes; the card of a product says that it is a product`, async ({ page }) => {
     const errors = await openApp(page, query)
     await viewAtRest(page)
     await openExample(page, FACTORY, 'AI factories')
@@ -207,11 +214,15 @@ for (const { ui, query, says } of STARTS.filter(({ start }) => start === 'Build'
     await expect(win(page).locator('[role="radio"][aria-checked="true"]')).toHaveText('As services')
     expect(await windowSays(page)).toMatchObject({ phase: 'As services', place: '2 of 2' })
     expect((await place(page)).there).toEqual([...design, 'As services', ...FILLED.map(([, product]) => product)].sort())
-    const columns = await page.evaluate(() => {
-      const nodes = Object.values(window.__app.useDoc.getState().doc.nodes) as Array<{ label: string; position: { x: number } }>
-      return Object.fromEntries(nodes.map((node) => [node.label, node.position.x]))
-    })
-    for (const [slot, product] of FILLED) expect(columns[product], product).toBe(columns[slot])
+    const drawn = () =>
+      page.evaluate(() => {
+        const nodes = Object.values(window.__app.useDoc.getState().doc.nodes) as Array<{ label: string; concept?: string; position: { x: number } }>
+        return Object.fromEntries(nodes.map((node) => [node.label, { x: node.position.x, shape: node.concept ?? null }]))
+      })
+    const columns = await drawn()
+    for (const [slot, product] of FILLED) expect(columns[product].x, product).toBe(columns[slot].x)
+    // Four of the ten are made from the shape that the Library has by their name; the six others from no shape of the Library.
+    await expect.poll(async () => Object.entries(await drawn()).filter(([name, { shape }]) => FILLED.some(([, product]) => product === name) && shape !== null).map(([name, { shape }]) => [name, shape]).sort()).toEqual([...IN_ITS_SHAPE].sort())
 
     await viewAtRest(page)
     const plate = await shapeOnPage(page, 'n_picked_deployer')
@@ -220,6 +231,18 @@ for (const { ui, query, says } of STARTS.filter(({ start }) => start === 'Build'
     const card = page.locator('.whatis')
     await expect(card).toContainText('A product: a single-purpose service.')
     await expect(card).toContainText('Here it fills the slot “Deploy tool”.')
+
+    // A product in its shape: its card is headed as the card of that shape is, and then says what a plate says.
+    await page.mouse.move(8, 8)
+    await expect(card).toHaveCount(0)
+    await viewAtRest(page)
+    const agent = await shapeOnPage(page, 'n_picked_agent')
+    await page.mouse.move(agent.x - 60, agent.y - 4)
+    await page.mouse.move(agent.x, agent.y, { steps: 8 })
+    await expect(card.locator('.whatis__name')).toHaveText('Claude Code')
+    await expect(card.locator('.whatis__sentence')).toHaveText('Claude as a coding agent in the terminal, IDE, desktop or web.')
+    await expect(card).toContainText('A product: a single-purpose service.')
+    await expect(card).toContainText('Here it fills the slot “Coding agent”.')
     expect(errors).toEqual([])
   })
 }

@@ -100,13 +100,15 @@ describe('one station, filled two ways', () => {
     }
   })
 
-  it('draws a product as a plain rounded plate, every one alike, by a name of the one table of products, and each row of its three slots once', () => {
-    for (const plate of PLATES) {
-      expect([plate.kind, plate.concept], plate.label).toEqual(['roundedBox', undefined])
-      expect([plate.style, plate.size], plate.label).toEqual([PLATES[0].style, PLATES[0].size])
+  it('draws a product in the shape that its row of the one table of products names, and every other product as a plain rounded plate, every one alike, by a name of the table, and each row of its three slots once', () => {
+    const plain = PLATES.filter((plate) => plate.concept === undefined)
+    for (const plate of plain) {
+      expect(plate.kind, plate.label).toBe('roundedBox')
+      expect([plate.style, plate.size], plate.label).toEqual([plain[0].style, plain[0].size])
     }
     const ofItsSlots = PRODUCTS.filter((product) => SLOTS.some((slot) => slot.id === `n_${product.slot}`))
-    expect(PLATES.map((plate) => oneLine(plate.label)).sort()).toEqual(ofItsSlots.map((product) => product.name).sort())
+    expect(PLATES.map((plate) => [oneLine(plate.label), plate.concept]).sort()).toEqual(ofItsSlots.map((product) => [product.name, product.shape]).sort())
+    expect(plain).toHaveLength(4)
     expect(new Set(PRODUCTS.map((product) => product.name)).size).toBe(PRODUCTS.length)
   })
 

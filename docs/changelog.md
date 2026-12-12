@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- In the 3D view, what lies under a layer sheet that is partly solid is drawn smooth and fades evenly with the
+  sheet: shapes, zones, names and connector labels together. Try the Sheets slider in the Layers panel.
+- With Appears set to After going to an item, the marker on what is selected also appears when you go to a
+  thing to fix in Build, press a shape's name in a table in Observe, or close the diagram inside a shape.
+- In the 2D view, a loop between two shapes on different layers that lie over each other is drawn round both
+  shapes. Drag one shape off the other and the loop follows until it runs between the two.
 - In "What it needs", a need that is an amount is a number with its unit beside it: type the number and pick
   the unit, such as 15 and minutes. The definition file writes it as 15 min.
 - When you go to another tab while changes by an agent or another window are still flagged in a diagram, its
@@ -9,7 +15,9 @@
 - In the example "A bike share in layers" under "C4", the rider, the mechanic, the payment provider and the map
   service each open a diagram, as they do in "A bike share in three levels".
 - The example "A factory before its products" (File, Browse examples, AI factories) is now named "Abstract
-  factories with phases".
+  factories with phases". In its second phase, GitHub, GitHub Actions, Claude Code and OpenRouter are drawn
+  with their own shapes, in the icon set of the drawing; the other six products stay on name plates. In "One
+  station, filled two ways", Claude Code and OpenCode are drawn with their shapes too.
 - Press / or Ctrl+K (Cmd+K on a Mac) and type: when the list finds more than three shapes inside other
   shapes, pick the last row under "Inside shapes", such as "All 7…", to list them all in the same list.
 - Settings, Ctrl+Comma (Cmd+Comma on a Mac), now shows the gestures that move the view. Under Mouse, point at
@@ -85,14 +93,13 @@
   on a Mac) does the same.
 - The 3D view draws loops: the way out lies on the floor of its shape's layer and the way back rises over it
   as an arch. A longer loop rises higher.
-- In the 2D view, a loop can run between two shapes on different layers. Where one of the two lies over the
-  other, the loop shows as a ring beside them; click its line to pick it.
+- In the 2D view, a loop can run between two shapes on different layers.
 - `superglass pack list` lists the packs installed in a workspace, and `superglass pack remove <id>` takes
   one out. A removed pack is moved to `packs/.removed/`, never deleted: install it again from there to bring
   it back.
 - The example "Abstract factories with phases" (File, Browse examples, AI factories) now has two phases. It opens
-  on its design with no product named; "Next phase" puts a real product on a name plate under each of its ten
-  slots. The card of a name plate says that it is a product.
+  on its design with no product named; "Next phase" puts a real product under each of its ten slots. The card
+  of a product says that it is a product.
 - A pack of shapes for BPMN in `examples/extra-shapes/bpmn`: events, tasks, gateways, pools, lanes and data. A
   process drawn with it runs in AI factory: a start event sends work, a task takes time and a gateway splits
   the flow. To install it, run `superglass pack install ./examples/extra-shapes/bpmn`.

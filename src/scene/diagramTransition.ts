@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { goingSelected } from '../commands/selectedByGoing'
 import { canEnter, diagramDepth, flattenToRoot, subDiagramsOf, trailOf } from '../model/diagrams'
 import { contentBounds } from '../model/geometry'
 import { opensItsLink } from '../model/linkedDiagram'
@@ -251,13 +252,16 @@ function fullSize(mine: number): void {
 }
 
 /**
- * Selects the shape a collapse came out of, once the camera is back. Not when the user has selected something
- * else in the meantime (the stage takes input again as soon as the veil lifts), or has moved on.
+ * Selects the shape a collapse came out of, once the camera is back, and answers whether it did. Not when the
+ * user has selected something else in the meantime (the stage takes input again as soon as the veil lifts), or
+ * has moved on.
  */
-function selectCameFrom(nodeId: ID | null): void {
+function selectCameFrom(nodeId: ID | null): boolean {
   const { selection } = useUI.getState()
-  if (!nodeId || selection.nodeIds.length > 0 || selection.edgeIds.length > 0) return
-  if (useDoc.getState().doc.nodes[nodeId]) useUI.getState().select({ nodeIds: [nodeId] })
+  if (!nodeId || selection.nodeIds.length > 0 || selection.edgeIds.length > 0) return false
+  if (!useDoc.getState().doc.nodes[nodeId]) return false
+  useUI.getState().select({ nodeIds: [nodeId] })
+  return true
 }
 
 /**
@@ -495,7 +499,8 @@ export async function closeTo(depth: number): Promise<boolean> {
     holding = false
     if (camera && to) await returnTo(camera, to, !still)
     // Not when something newer has the stage by now: the user is already on the way somewhere else.
-    if (mine === begun) selectCameFrom(via)
+    // A closed diagram took the person back to its shape: a going. An undo that lands a level up (`land`) is none.
+    if (mine === begun && selectCameFrom(via)) goingSelected(useUI.getState().selection)
     return true
   } finally {
     // Whatever went wrong, the veil never stays down and input is never left held back.

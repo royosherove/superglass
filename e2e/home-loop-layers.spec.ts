@@ -35,6 +35,27 @@ async function addALoop(page: Page): Promise<void> {
   await page.keyboard.press('Enter')
 }
 
+interface Spot {
+  x: number
+  y: number
+}
+
+/** How far a connection dot is drawn outside the middle of its side, and how far from its middle a mouse takes hold of it, in pixels. */
+const DOT_OUT = 14
+const DOT_REACH = 10
+
+/**
+ * "Directly above" and "Rounded box" at one place, 160 wide and 80 deep, with the ring that the stage draws round
+ * them, on the page: the middle of the two, their north connection dot, and the place on the ring's line 8 px
+ * east of its north, which is beside that dot.
+ */
+async function northDotAndLineBeside(page: Page, loop: string): Promise<{ middle: Spot; dot: Spot; line: Spot }> {
+  const [reach, middle, other] = [await homeLoopReach(page, loop), await shapeOnPage(page, 'n_up1'), await shapeOnPage(page, 'n_diamond')]
+  // "Diamond" stands 400 to the east of the two in the diagram.
+  const unit = (other.x - middle.x) / 400
+  return { middle, dot: { x: middle.x, y: middle.y - 40 * unit - DOT_OUT }, line: { x: middle.x + 8, y: middle.y - (reach!.depth / 2) * unit } }
+}
+
 async function everyShape(page: Page): Promise<void> {
   await page.setViewportSize({ width: 1280, height: 800 })
   await openApp(page, 'sample=kitchen&mode=2d')
@@ -75,7 +96,7 @@ test('a loop between two shapes of two layers that stand apart is made, drawn an
   })
 })
 
-test('a loop between a shape and the shape of another layer that lies over it is made and shows beside the two: a click on its line picks it and Backspace removes it', async ({ page }) => {
+test('a loop between a shape and the shape of another layer that lies over it is made and goes round the two: a click on its line picks it and Backspace removes it', async ({ page }) => {
   await everyShape(page)
   const shapes = await nodeCount(page)
   let loop: string | null = null
@@ -94,11 +115,11 @@ test('a loop between a shape and the shape of another layer that lies over it is
     await expect(page.getByText('No room for a loop', { exact: false })).toHaveCount(0)
   })
 
-  await test.step('its line shows beside the two shapes: a point of it lies outside their outline on the page', async () => {
+  await test.step('its line goes round the two shapes: it reaches wider than their 160 and deeper than their 80, and a point of it lies outside their outline on the page', async () => {
     const reach = await homeLoopReach(page, loop!)
     expect(reach).not.toBeNull()
-    expect(reach!.width).toBeGreaterThan(20)
-    expect(reach!.depth).toBeGreaterThan(20)
+    expect(reach!.width).toBeGreaterThan(160)
+    expect(reach!.depth).toBeGreaterThan(80)
     const at = await homeLoopPoint(page, loop!)
     expect(at).not.toBeNull()
     // The two shapes are 160 wide and 80 deep at one place. How far "Diamond" stands from them, on the page and in the diagram, gives the size of a unit on the page.
@@ -113,9 +134,41 @@ test('a loop between a shape and the shape of another layer that lies over it is
     expect(outside).toBe(true)
   })
 
-  await test.step('Escape lets the loop go; a click on its line picks it again', async () => {
+  await test.step('Escape lets the loop go; with the connection dots of the two showing, a click on the loop\'s line beside the north dot picks the loop again and adds no shape', async () => {
     await page.keyboard.press('Escape')
     await expect.poll(() => picked(page)).toBeNull()
+    const { middle, dot, line } = await northDotAndLineBeside(page, loop!)
+    // The ring runs through the dot: the place on its line is beside what is drawn of the dot and within the dot's reach.
+    const beside = Math.hypot(line.x - dot.x, line.y - dot.y)
+    expect(beside).toBeGreaterThan(6)
+    expect(beside).toBeLessThan(DOT_REACH)
+    // The pointer comes from the shape, which shows its dots, and goes up to the line.
+    await page.mouse.move(middle.x, middle.y)
+    for (const share of [0.25, 0.5, 0.75, 1]) await page.mouse.move(middle.x + (line.x - middle.x) * share, middle.y + (line.y - middle.y) * share)
+    await page.mouse.click(line.x, line.y)
+    await expect.poll(() => picked(page)).toBe(loop)
+    expect(await nodeCount(page)).toBe(shapes)
+    expect(await ui<unknown>(page, 'editing')).toBeNull()
+  })
+
+  await test.step('"Directly above" dragged 160 to the north by the pointer, clear of "Rounded box": the loop follows, still one, narrower than it was round both; Escape lets the shape go and a click on the loop\'s line picks the loop', async () => {
+    const round = await homeLoopReach(page, loop!)
+    const [from, other] = [await shapeOnPage(page, 'n_up1'), await shapeOnPage(page, 'n_diamond')]
+    // "Diamond" stands 400 to the east of the two in the diagram.
+    const unit = (other.x - from.x) / 400
+    await page.mouse.move(from.x, from.y)
+    await page.mouse.down()
+    for (const share of [0.25, 0.5, 0.75, 1]) await page.mouse.move(from.x, from.y - 160 * unit * share)
+    await page.mouse.up()
+    // The two are 80 deep and stood at -150: north of -230 "Directly above" lies on "Rounded box" no longer.
+    await expect.poll(() => page.evaluate(() => (window.__app.useDoc.getState().doc.nodes as Record<string, { position: { z: number } }>).n_up1.position.z)).toBeLessThan(-290)
+    await drawn(page, 1)
+    const parted = await homeLoopReach(page, loop!)
+    expect(parted).not.toBeNull()
+    expect(parted!.width).toBeLessThan(round!.width)
+    // The shape that was dragged is selected, and its bar may stand on the loop's line.
+    await page.keyboard.press('Escape')
+    await expect.poll(() => selected(page)).toEqual([])
     const at = await homeLoopPoint(page, loop!)
     await page.mouse.click(at!.x, at!.y)
     await expect.poll(() => picked(page)).toBe(loop)

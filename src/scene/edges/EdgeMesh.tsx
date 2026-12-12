@@ -7,6 +7,7 @@ import type { Color, EdgeItem, ID } from '../../model/types'
 import { useDoc } from '../../store/docStore'
 import { useEdgeShown } from '../../store/selectors'
 import { useUI } from '../../store/uiStore'
+import { edgeThroughSheets } from '../stage/sheets/floorView'
 import { EdgeHead } from './EdgeHead'
 import { EdgeHit } from './EdgeHit'
 import type { HitPlate } from './EdgeHit'
@@ -308,7 +309,11 @@ function ShownEdge({
   // The head of an end that is not shown, and a label on a line that fades, are as faint as the layout says.
   const flightFade = useMemo<EdgeFade>(() => ({ ...lineFade, presence: () => HEAD_IN_FLIGHT }), [lineFade])
   const labelStrength = layout.labelStrength
-  const labelFade = useMemo<EdgeFade>(() => (labelStrength < 1 ? { ...fade, presence: () => labelStrength } : fade), [fade, labelStrength])
+  // The label is drawn after the layer sheets: under one that is partly solid it shows by as much as the sheets let through.
+  const labelFade = useMemo<EdgeFade>(
+    () => ({ ...fade, presence: () => (labelStrength < 1 ? labelStrength : (fade.presence?.() ?? 1)) * edgeThroughSheets(useDoc.getState().doc, { id }) }),
+    [fade, labelStrength, id],
+  )
 
   const labelAt = useMemo(() => {
     const at = layout.labelAt

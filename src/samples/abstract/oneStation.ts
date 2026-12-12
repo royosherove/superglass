@@ -15,7 +15,7 @@ import type { SlotSays } from './sharedWords'
  * three things it needs, drawn with the pack "Abstract bindings".
  *
  * The first phase is the design alone: a gate and two stations on the line, three slots on the platform, and no
- * product anywhere. Each later phase is one way to fill the three slots: a row of name plates on the layer of
+ * product anywhere. Each later phase is one way to fill the three slots: a row of products on the layer of
  * the products, each straight south of its slot and joined to it by a dotted line. The row of the second phase
  * is gone in the third, so one way is seen at a time; outside the view of the phases the two rows read as a
  * table, a column a slot and a row a way.

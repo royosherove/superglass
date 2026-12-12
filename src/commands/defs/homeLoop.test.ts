@@ -75,7 +75,7 @@ describe('"Add a loop" in the list of commands', () => {
     expect(greyed(['a', 'z'])).toBe(NOT_A_ZONE)
 
     // A loop runs from Client to every other shape that the keyboard reaches: the zone is no end. Cache lies over
-    // Client on the layer above: its loop comes out beside the two.
+    // Client on the layer above: the two get their loop all the same.
     for (const end of ['b', 'c', 'm']) addHomeLoopBetween('a', end)
     expect(loops()).toEqual(['a>b', 'a>c', 'a>m'])
     expect(greyed(['a'])).toBe(NO_END)

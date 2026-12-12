@@ -38,6 +38,14 @@ const stage = vi.hoisted(() => ({
   picture: null as object | null,
 }))
 
+/** What the sheets over a connector's label let through of it; all of it unless a test says otherwise. */
+const sheets = vi.hoisted(() => ({ through: 1 }))
+
+vi.mock('../stage/sheets/floorView', async (original) => ({
+  ...(await original<typeof import('../stage/sheets/floorView')>()),
+  edgeThroughSheets: () => sheets.through,
+}))
+
 vi.mock('../../factory', async (original) => ({
   ...(await original<typeof import('../../factory')>()),
   // As the contract has it: a connector it knows nothing of has no colour of a lens.
@@ -473,6 +481,32 @@ describe('a connector that has stepped back', () => {
     expect(onScreen(line.material.color)).toEqual(onScreen(WRITES))
     expect(line.material.blendAlpha).toBe(0.25)
     expect(line.material.stencilWrite).toBe(true)
+  })
+})
+
+describe('a connector under a layer sheet that is partly solid', () => {
+  it('draws its label, text and plate, by as much as the sheets over it let through, and whole again once they are glass; the line stays as it is', () => {
+    mount()
+    const whole = parts()
+    expect(whole.plate.material.transparent).toBe(false)
+    const line = { transparent: whole.line.material.transparent, opacity: whole.line.material.opacity }
+    try {
+      sheets.through = 0.25
+      frame()
+      const { plate } = parts()
+      expect(plate.material.transparent).toBe(true)
+      expect(plate.material.blendAlpha).toBeCloseTo(0.25, 9)
+      expect(parts().line.material).toMatchObject(line)
+      // Under a floor the label is not drawn at all.
+      sheets.through = 0
+      frame()
+      expect(parts().plate.parent?.visible).toBe(false)
+    } finally {
+      sheets.through = 1
+    }
+    frame()
+    expect(parts().plate.parent?.visible).toBe(true)
+    expect(parts().plate.material.transparent).toBe(false)
   })
 })
 

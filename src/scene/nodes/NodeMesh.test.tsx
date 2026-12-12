@@ -32,6 +32,14 @@ vi.mock('../../factory/stage', () => ({
   },
 }))
 
+/** What the sheets over a shape let through of it, by shape; all of it for a shape that is not named. */
+const through = vi.hoisted(() => new Map<string, number>())
+
+vi.mock('../stage/sheets/floorView', async (original) => ({
+  ...(await original<typeof import('../stage/sheets/floorView')>()),
+  nodeThroughSheets: (_doc: unknown, node: { id: string }) => through.get(node.id) ?? 1,
+}))
+
 // The pulse is the flow module's to answer, in either interface: a shape only goes on asking for it.
 vi.mock('../../sim/pulse', () => ({
   nodePulse: (id: string) => pulses.get(id) ?? 0,
@@ -198,6 +206,7 @@ beforeEach(() => {
   lits.clear()
   pulses.clear()
   workings.clear()
+  through.clear()
   looks.asked = 0
   time = 0
   useUI.setState({ appMode: 'factory', viewMode: '3d', hoveredNodeId: null, selection: { nodeIds: [], edgeIds: [] }, focusLayerIds: [], exporting: false, editing: null })
@@ -435,6 +444,38 @@ describe('a shape that has stepped back because something else is lit', () => {
     mount(['box'], false)
     expect(opacities('box')['body 0']).toEqual([0.25])
     expect(opacities('box').name).toEqual([0.25])
+  })
+})
+
+describe('a shape under a layer sheet that is partly solid', () => {
+  it('draws its body, its border, its name and every piece of a zone by as much as the sheets over it let through; nothing of it under a floor; and as it always was once the sheets are glass again', () => {
+    mount(['box', 'zone'])
+    const box = parts('box')
+    const zone = parts('zone')
+    through.set('box', 0.25).set('zone', 0.25)
+    frame()
+    for (const part of parts('box')) expect(part.opacity, part.kind).toBe(0.25)
+    // A solid shape is then see-through, and drawn after the sheets as a zone is: both pale by the same number.
+    expect(parts('box').filter((part) => part.kind.startsWith('body')).every((part) => part.transparent && !part.depthWrite)).toBe(true)
+    expect(zone.length).toBeGreaterThan(1)
+    expect(parts('zone').map((part) => part.opacity)).toEqual(zone.map((part) => part.opacity * 0.25))
+    through.set('box', 0).set('zone', 0)
+    frame()
+    expect(parts('box')).toEqual([])
+    expect(parts('zone')).toEqual([])
+    through.clear()
+    frame()
+    expect(parts('box')).toEqual(box)
+    expect(parts('zone')).toEqual(zone)
+  })
+
+  it('multiplies with what else makes the shape faint: one that has stepped back to a quarter under a sheet that lets half through is at an eighth', () => {
+    mount(['box'])
+    emphasis.set('box', 0.25)
+    through.set('box', 0.5)
+    frame()
+    expect(opacities('box')['body 0']).toEqual([0.125])
+    expect(opacities('box').name).toEqual([0.125])
   })
 })
 

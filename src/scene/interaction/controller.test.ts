@@ -34,6 +34,7 @@ import {
   edgePointerEnter,
   edgePointerLeave,
   forgetClick,
+  loopUnderPointer,
   nodeDoubleClick,
   nodePointerDown,
   nodePointerEnter,
@@ -3180,6 +3181,20 @@ describe('the line of a loop under a press', () => {
   it('a finger that taps a loop picks it', () => {
     click(300, 503, { pointerType: 'touch' })
     expect(picked()).toBe('h1')
+  })
+
+  it('says whether a click where the pointer is would pick a loop: a connection dot beside the line asks', () => {
+    fire('pointermove', 300, 503, { buttons: 0 })
+    expect(loopUnderPointer()).toBe(true)
+    fire('pointermove', 300, 520, { buttons: 0 })
+    expect(loopUnderPointer()).toBe(false)
+    // Shift keeps what is selected and picks no loop: there the dot has the press as far as it reaches.
+    fire('pointermove', 300, 503, { buttons: 0, shiftKey: true })
+    expect(loopUnderPointer()).toBe(false)
+    // In front of a room nothing is picked.
+    fire('pointermove', 300, 503, { buttons: 0 })
+    useUI.setState({ presenting: true })
+    expect(loopUnderPointer()).toBe(false)
   })
 
   it('a loop under a shape or a connector is not picked through it', () => {

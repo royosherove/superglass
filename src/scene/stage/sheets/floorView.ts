@@ -42,8 +42,13 @@ export function pointUnderFloor(camera: Camera | null | undefined, x: number, y:
  * sheet between the two, 0 behind a floor (where `pointUnderFloor` says yes), under one sheet at 75% a quarter.
  */
 export function pointThroughSheets(camera: Camera | null | undefined, x: number, y: number, z: number, doc: ArchDocument = getDoc()): number {
-  if (!camera || !doc.settings.showLayerPlanes || !doc.layers.some((layer) => (layer.solid ?? 0) > 0)) return 1
+  if (!camera || !hasSolidSheet(doc)) return 1
   return shownThrough(doc, eyeOf(camera, x, y, z), { x, y, z })
+}
+
+/** True when a sheet of the drawing is at all solid: the quick answer for whoever asks every frame. */
+function hasSolidSheet(doc: ArchDocument): boolean {
+  return doc.settings.showLayerPlanes && doc.layers.some((layer) => (layer.solid ?? 0) > 0)
 }
 
 /** The same for the camera the stage is drawn with. */
@@ -58,11 +63,21 @@ export function nodeUnderFloor(doc: ArchDocument, node: NodeItem): boolean {
 
 /**
  * How much of a shape shows on the stage through the sheets between it and the camera, 1 … 0, asked of the same
- * point as `nodeUnderFloor`: 1 with no solid sheet over it, 0 under a floor. For what is drawn over everything
- * and belongs to the shape (its readable name), so that it can show as much as the shape does.
+ * point as `nodeUnderFloor`: 1 with no solid sheet over it, 0 under a floor. The shape itself is drawn by this
+ * number, every piece of it, and so is what is drawn over everything and belongs to it (its readable name).
  */
 export function nodeThroughSheets(doc: ArchDocument, node: NodeItem): number {
   return pointThroughSheets(bridge.root?.camera, node.position.x, nodeBaseY(doc, node) + 1, node.position.z, doc)
+}
+
+/**
+ * How much of a connector's label shows through the sheets between it and the camera, 1 … 0, asked of the same
+ * place as `edgeUnderFloor`: the label is drawn after the sheets, and shows as much as the shapes beside it do.
+ */
+export function edgeThroughSheets(doc: ArchDocument, edge: Pick<EdgeItem, 'id'>, camera: Camera | null | undefined = bridge.root?.camera): number {
+  if (!camera || !hasSolidSheet(doc)) return 1
+  const at = getRoutes(doc).get(edge.id)?.labelAt
+  return at ? pointThroughSheets(camera, at.x, at.y, at.z, doc) : 1
 }
 
 /**

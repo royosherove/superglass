@@ -1,3 +1,4 @@
+import { goingSelected } from '../../../commands/selectedByGoing'
 import type { Finding } from '../../../factory/advice'
 import { flattenToRoot, subDiagramsOf, trailOf } from '../../../model/diagrams'
 import { nodeCenter } from '../../../model/geometry'
@@ -192,6 +193,7 @@ function arrive(id: string): boolean {
   }
   // The selection first: a finding stays open for as long as the selection is on it.
   ui.select({ nodeIds, edgeIds })
+  goingSelected(useUI.getState().selection)
   let frame = finding.involves.nodes.filter((nodeId) => doc.nodes[nodeId])
   if (frame.length === 0) frame = nodeIds
   if (frame.length === 0) {

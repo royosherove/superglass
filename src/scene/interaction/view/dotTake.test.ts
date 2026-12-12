@@ -281,6 +281,40 @@ describe('whether a dot takes a press at rest', () => {
     expect(askDot(under.doc, under.box, 'e', down(94, 0), view)).toMatchObject({ takes: true })
   })
 
+  it('leaves the line of a loop beside it to the loop: on what is drawn of the dot the press is the dot\'s, beside that the loop\'s', () => {
+    const { doc, box } = scene()
+    const onLoop: DotView = { ...flatView(DOT_GRAB_PX), onLoopLine: () => true }
+    // The north dot is drawn at (0, -54): its middle, and its disc with the pixel a pointer stands in (5.5 px).
+    expect(askDotAtRest(doc, box, 'n', down(0, -54), onLoop)).toMatchObject({ takes: true })
+    expect(askDotAtRest(doc, box, 'n', down(5, -54), onLoop)).toMatchObject({ takes: true })
+    // Six pixels beside its middle, and at the end of its reach: a click there picks the loop and adds no shape.
+    expect(askDotAtRest(doc, box, 'n', down(6, -54), onLoop)).toMatchObject({ takes: false, reach: 10 })
+    expect(askDotAtRest(doc, box, 'n', down(-10, -54), onLoop)).toMatchObject({ takes: false })
+    // With no loop there the dot has the same press, as far as it reaches.
+    const noLoop: DotView = { ...flatView(DOT_GRAB_PX), onLoopLine: () => false }
+    expect(askDotAtRest(doc, box, 'n', down(6, -54), noLoop)).toMatchObject({ takes: true })
+    expect(askDotAtRest(doc, box, 'n', down(-10, -54), noLoop)).toMatchObject({ takes: true })
+    // A finger reaches 16 px: the same rule over its wider reach.
+    expect(askDotAtRest(doc, box, 'n', down(14, -54), { ...onLoop, grabPx: DOT_GRAB_PX_COARSE })).toMatchObject({ takes: false })
+    expect(askDotAtRest(doc, box, 'n', down(14, -54), { ...noLoop, grabPx: DOT_GRAB_PX_COARSE })).toMatchObject({ takes: true })
+    expect(askDotAtRest(doc, box, 'n', down(5, -54), { ...onLoop, grabPx: DOT_GRAB_PX_COARSE })).toMatchObject({ takes: true })
+  })
+
+  it('asks for a loop only where the answer decides: not on what is drawn of the dot, and not out of its reach', () => {
+    const { doc, box } = scene()
+    let asked = 0
+    const counting: DotView = { ...flatView(DOT_GRAB_PX), onLoopLine: () => (asked++, false) }
+    askDotAtRest(doc, box, 'n', down(0, -54), counting)
+    askDotAtRest(doc, box, 'n', down(5, -54), counting)
+    askDotAtRest(doc, box, 'n', down(11, -54), counting)
+    expect(asked).toBe(0)
+    askDotAtRest(doc, box, 'n', down(6, -54), counting)
+    expect(asked).toBe(1)
+    // A carried end is ruled by the landing: its dots ask for no loop.
+    askDot(doc, box, 'n', down(6, -54), counting)
+    expect(asked).toBe(1)
+  })
+
   it('is the same test wherever no other shape is under the pointer or under the dot', () => {
     const { doc, box } = scene()
     const view = flatView(DOT_GRAB_PX)

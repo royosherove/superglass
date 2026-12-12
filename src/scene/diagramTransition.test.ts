@@ -2,6 +2,7 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { applyOps } from '../api/ops'
 import type { Op } from '../api/ops'
+import { selectedByGoing } from '../commands/selectedByGoing'
 import { createDocument } from '../model/defaults'
 import { diagramDepth, subDiagramsOf } from '../model/diagrams'
 import { LINKED_DIAGRAM_CONCEPT } from '../model/linkedDiagram'
@@ -106,6 +107,28 @@ describe('exploding and collapsing', () => {
     expect(camera.named('setPose')).toEqual([['setPose', poseAt(7), { animate: false }]])
     expect(ui().selection.nodeIds).toEqual([a])
     expect(await closeDiagram()).toBe(false)
+  })
+
+  it('is a going to the shape that a closed diagram folded back into, until the selection is made anew', async () => {
+    const a = shape('Pipeline')
+    store().createSubDiagram(a)
+    await openDiagramOf(a)
+    await closeDiagram()
+    expect(ui().selection.nodeIds).toEqual([a])
+    expect(selectedByGoing(ui().selection)).toBe(true)
+    ui().select({ nodeIds: [a] })
+    expect(selectedByGoing(ui().selection)).toBe(false)
+  })
+
+  it('is no going to a shape that was selected while the camera returned', async () => {
+    const a = shape('Pipeline')
+    const other = shape('Other')
+    store().createSubDiagram(a)
+    await openDiagramOf(a)
+    camera.api.setPose = async () => ui().select({ nodeIds: [other] })
+    await closeDiagram()
+    expect(ui().selection.nodeIds).toEqual([other])
+    expect(selectedByGoing(ui().selection)).toBe(false)
   })
 
   it('does not take the selection back from someone who selected something else while the camera returned', async () => {
@@ -818,6 +841,15 @@ describe('undo and redo across diagrams', () => {
     await whenDiagramSteady()
     expect(ui().selection.nodeIds).toEqual([a])
     expect(toasts()).toEqual(['Undid a change in Whole system.'])
+  })
+
+  it('an undo that goes back up to the shape selects it and is no going', async () => {
+    const a = shape('New PR')
+    await openDiagramOf(a)
+    store().undo()
+    await whenDiagramSteady()
+    expect(ui().selection.nodeIds).toEqual([a])
+    expect(selectedByGoing(ui().selection)).toBe(false)
   })
 })
 

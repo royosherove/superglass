@@ -16,11 +16,13 @@ import { DOT_TIGHT_PX, dotOnText, textUnder } from './dotText'
 /**
  * Whether a connection dot takes a ray: ONE test for a press on a dot at rest (ConnectionDots.tsx) and for a
  * connector's end that is carried to a dot (`findLanding` of the handles, through carry.ts), so that a dot holds
- * an end exactly where it can be pressed. The two part in one place, the face of another shape: at rest a dot
+ * an end exactly where it can be pressed. The two part in two places. The face of another shape: at rest a dot
  * takes nothing there (`askDotAtRest`: a press, a hover and a drag on a shape's face are that shape's) and one
  * of which anything drawn is seen there is not offered at all (`dotOnAnotherShape`): what is drawn can be taken,
  * anywhere on its disc; a carried end is ruled by `findLanding`
- * (the middle of a neighbour has the end; its edge leaves the end to the dot it is on its way to).
+ * (the middle of a neighbour has the end; its edge leaves the end to the dot it is on its way to). And the line
+ * of a loop: at rest a dot is taken hold of there only on what is drawn of it, and beside that a click picks the
+ * loop; a carried end lands on the dot as far as the dot reaches.
  */
 
 /** Width of the ring in the stage's background colour that keeps a dot readable on top of anything. */
@@ -35,6 +37,8 @@ export interface DotView {
   camera: THREE.Camera
   viewport: { width: number; height: number }
   grabPx: number
+  /** For a dot at rest: whether a click where the pointer is would pick a loop. Asked only where the answer decides. */
+  onLoopLine?: () => boolean
 }
 
 /** A dot whose reach a ray passes through. */
@@ -47,7 +51,7 @@ export interface DotAsked {
   /**
    * False where the dot gives way and takes nothing: on a piece of work of a run, which is what is pointed at
    * there, and on the text of a connector, which is drawn there and seen (dotText.ts); for a press also on the
-   * face of another shape (`askDotAtRest`).
+   * face of another shape and, beside what is drawn of the dot, on the line of a loop (`askDotAtRest`).
    */
   takes: boolean
 }
@@ -179,13 +183,19 @@ export function dotOnAnotherShape(doc: ArchDocument, node: NodeItem, centre: THR
  * not offered and takes nothing anywhere (`dotOnAnotherShape`). A dot that is offered is drawn whole on no face
  * and takes a press anywhere on its disc; its reach is wider than its disc, and where the pointer is on a
  * neighbour's face within that reach the dot takes nothing: a press is the neighbour's (a click selects it, a
- * drag moves it, a press twice opens its text) and adds no shape nobody asked for.
+ * drag moves it, a press twice opens its text) and adds no shape nobody asked for. So it is on the line of a
+ * loop (`DotView.onLoopLine`): a loop may run through a dot, and there the dot is taken hold of only on what is
+ * drawn of it (`DOT_TIGHT_PX`, as over a text's plate); beside that the press is the stage's, where a click
+ * picks the loop.
  */
 export function askDotAtRest(doc: ArchDocument, node: NodeItem, side: DotSide, ray: Ray3, view: DotView): DotAsked | null {
   const asked = askDot(doc, node, side, ray, view)
   if (!asked?.takes) return asked
   const scale = asked.reach / view.grabPx
-  const givesWay = onAnotherShape(doc, node, ray) || dotOnAnotherShape(doc, node, asked.centre, scale, view.camera)
+  const givesWay =
+    onAnotherShape(doc, node, ray) ||
+    dotOnAnotherShape(doc, node, asked.centre, scale, view.camera) ||
+    (asked.distance > DOT_TIGHT_PX * scale && view.onLoopLine?.() === true)
   return givesWay ? { ...asked, takes: false } : asked
 }
 

@@ -410,20 +410,21 @@ describe('the loops on the stage', () => {
     return { ...doc, layers: [...doc.layers, upper] }
   }
 
-  it('a loop that came with a file, between a shape and the shape of another layer that lies over it, is drawn beside the two with both its arrowheads', () => {
+  it('a loop that came with a file, between a shape and the shape of another layer that lies over it, is drawn with both its arrowheads and nowhere across the two', () => {
     act(() => useDoc.getState().setDocument(homeUnderUpper()))
     mount()
     expect(names()).toEqual(['h_on', 'h_far'])
     const { sheaf, heads } = standing().get('h_on') as LoopStanding
     expect(heads).toBe(2)
     expect(lineOf(sheaf)).toBeDefined()
-    // Every piece of its line lies north of the two outlines, which run 40 north of the middle.
-    const souths = piecesOf('h_on').filter((_, at) => at % 3 === 2)
-    expect(souths.length).toBeGreaterThan(8)
-    expect(Math.max(...souths)).toBeLessThanOrEqual(-40 + 1e-6)
+    // No end of a piece of its line lies under the two outlines: both are 120 wide and 80 deep about the middle.
+    const numbers = piecesOf('h_on')
+    const ends = numbers.flatMap((x, at) => (at % 3 === 0 ? [{ x, z: numbers[at + 2] }] : []))
+    expect(ends.length).toBeGreaterThan(8)
+    for (const { x, z } of ends) expect(Math.abs(x) >= 60 - 1e-4 || Math.abs(z) >= 40 - 1e-4).toBe(true)
   })
 
-  it('a loop between two layers, apart or beside its pair, is drawn only while both its layers are shown', () => {
+  it('a loop between two layers, whether its shapes stand apart or lie over each other, is drawn only while both its layers are shown', () => {
     act(() => useDoc.getState().setDocument(homeUnderUpper()))
     mount()
     const first = useDoc.getState().doc.layers[0].id

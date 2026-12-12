@@ -908,12 +908,21 @@ export function setHomeLoopProbe(probe: HomeLoopProbe | null): void {
  * or faint) lets the press through to the stage: where it lies in front of the loop's line, the line is not seen
  * there and is not picked through the shape.
  */
-function homeLoopUnder(ui: UIState, press: PressInfo): ID | null {
+function homeLoopUnder(ui: UIState, press: PointerSample): ID | null {
   if (ui.presenting || press.mods.shift || press.mods.alt) return null
   const found = homeLoopProbe?.(press.clientX, press.clientY)
   const ray = found && rayAt(press.clientX, press.clientY)
   if (!found || !ray) return null
   return shapeInFrontOf(getDoc(), ray, found.piece, (node) => isNodeShown(node.id)) ? null : found.id
+}
+
+/**
+ * Whether a click where the pointer is now would pick a loop. A connection dot asks (view/dotTake.ts): beside
+ * what is drawn of it, on the line of a loop, it takes nothing, so that the press reaches the stage and picks the
+ * loop instead of adding a shape.
+ */
+export function loopUnderPointer(): boolean {
+  return pointer.known && homeLoopUnder(useUI.getState(), { clientX: pointer.x, clientY: pointer.y, mods: pointer.mods }) !== null
 }
 
 /**

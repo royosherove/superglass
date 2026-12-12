@@ -4,7 +4,7 @@ import { layerElevation } from '../../../model/layers'
 import type { ArchDocument } from '../../../model/types'
 import { sheetRectOf } from '../bounds'
 import { ACTIVE, floorTone, INACTIVE, sheetColors, solidFill, solidity } from './palette'
-import { floorAlong, hasFloor, hiddenByFloor, HIDES_FROM, hidingSheets, SHEET_DROP, shownThrough } from './solid'
+import { floorAlong, hasFloor, hiddenByFloor, HIDES_FROM, hidingSheets, keepsOut, SHEET_DROP, shownThrough } from './solid'
 import type { SheetStage } from './solid'
 import { mix } from '../../../model/colors'
 
@@ -131,6 +131,13 @@ describe('what a floor hides', () => {
     expect(hasFloor(sample({ mid: 1 }))).toBe(true)
     expect(hasFloor(hidden)).toBe(false)
     expect(hasFloor(noSheets)).toBe(false)
+  })
+
+  it('keeps things out of sight only while it is a floor that is fully there: solid all the way and not faded', () => {
+    expect(keepsOut(1, 1)).toBe(true)
+    expect(keepsOut(HIDES_FROM, HIDES_FROM)).toBe(true)
+    for (const solid of [0, 0.05, 0.5, 0.95, 0.998]) expect(keepsOut(solid, 1), `solid ${solid}`).toBe(false)
+    for (const showing of [0, 0.5, 0.998]) expect(keepsOut(1, showing), `showing ${showing}`).toBe(false)
   })
 
   it('hides from above what lies under it, and nothing on it or over it', () => {

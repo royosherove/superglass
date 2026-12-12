@@ -19,6 +19,15 @@ export const SHEET_DROP = 0.5
 /** From this number on a sheet is a floor: it hides everything under it and takes the pointer. */
 export const HIDES_FROM = 0.999
 
+/**
+ * True while a sheet keeps what lies under it out of sight and takes the pointer: it is a floor (`cover`, how
+ * much of what lies under it the sheet hides) and fully there (`showing`, how much of the sheet is drawn: less
+ * while the view flattens, the camera dives through its layer, the cut takes the layer or the sheet still forms).
+ */
+export function keepsOut(cover: number, showing: number): boolean {
+  return cover >= HIDES_FROM && showing >= HIDES_FROM
+}
+
 /** A ray as the pointer casts one: where it starts and which way it goes (any length but zero). */
 export interface SheetRay {
   origin: Vec3

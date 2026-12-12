@@ -7,7 +7,7 @@ import type { ID } from '../../../model/types'
 import { getDoc, useDoc } from '../../../store/docStore'
 import { useLayerInert, useNodeShown } from '../../../store/selectors'
 import { useUI } from '../../../store/uiStore'
-import { dotHover, dotPointerDown } from '../controller'
+import { dotHover, dotPointerDown, loopUnderPointer } from '../controller'
 import { DOT_RADIUS_PX, DOT_SIDES } from '../dots'
 import type { DotSide } from '../dots'
 import { dotsStepAside, useVisuals } from '../visuals'
@@ -80,16 +80,17 @@ function Dot({ nodeId, side, hot, color, halo }: DotProps) {
       const doc = getDoc()
       const node = doc.nodes[nodeId]
       if (!camera || !node) return
-      const asked = askDotAtRest(doc, node, side, raycaster.ray, { camera, viewport: get().size, grabPx: GRAB_PX })
+      const asked = askDotAtRest(doc, node, side, raycaster.ray, { camera, viewport: get().size, grabPx: GRAB_PX, onLoopLine: loopUnderPointer })
       const within = asked !== null
       if (within !== inReach.current) {
         inReach.current = within
         // Only where the dots step aside does being in reach change what is drawn of the dot.
         if (dotsStepAside(useVisuals.getState())) get().invalidate()
       }
-      // On a piece of work of a run, on the text of a connector and on the face of another shape the dot steps
-      // aside, at once (`askDotAtRest`): a click on the text of a very short connector is the text's, a click on
-      // a neighbour that stands under the dot's reach is the neighbour's, and neither adds a shape.
+      // On a piece of work of a run, on the text of a connector, on the face of another shape and beside its disc
+      // on the line of a loop the dot steps aside, at once (`askDotAtRest`): a click on the text of a very short
+      // connector is the text's, a click on a neighbour that stands under the dot's reach is the neighbour's, a
+      // click on a loop's line picks the loop, and none of them adds a shape.
       if (!asked?.takes) return
       hits.push({
         distance: IN_FRONT + PICK_PRIORITY + (asked.distance / asked.reach) * 0.5,

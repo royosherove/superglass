@@ -5,6 +5,7 @@ import { adviseFactory } from '../../../factory/advice'
 import type { Finding } from '../../../factory/advice'
 import { gapsDoc, lineToFinishDoc } from '../../../factory/advice/testkit'
 import { createScenario } from '../../../model/factory'
+import { selectedByGoing } from '../../../commands/selectedByGoing'
 import type { ArchDocument, ID } from '../../../model/types'
 import { bridge } from '../../../scene/bridge'
 import type { CameraApi } from '../../../scene/bridge'
@@ -137,6 +138,13 @@ describe('going to a finding', () => {
     expect(selection()).toEqual({ nodeIds: ['n_staging', 'n_production'], edgeIds: [] })
     expect(fit.mock.calls[0][0]).toEqual(['n_staging', 'n_production'])
     expect(open()).toBe(noWayIn())
+  })
+
+  it('is a going to what it selects, until the selection is made anew', async () => {
+    await goToFinding(loop())
+    expect(selectedByGoing(selection())).toBe(true)
+    useUI.getState().select({ nodeIds: ['n_agent'] })
+    expect(selectedByGoing(selection())).toBe(false)
   })
 
   it('frames a way whole, and goes no nearer than 100% to a shape or two, or than the person already was', async () => {

@@ -23,6 +23,7 @@ import { useLayerOutOfFocus, useNodeShown } from '../../store/selectors'
 import { useUI } from '../../store/uiStore'
 import { interaction } from '../interaction'
 import { presenceOpacity } from '../layerDive'
+import { nodeThroughSheets } from '../stage/sheets/floorView'
 import { nodeRise } from '../layerMotion/motion'
 import { easeOut, easeOutBack, nodeArrival } from '../liveChanges'
 import {
@@ -187,7 +188,8 @@ function NodeView({ node, setting, flags, leaving }: NodeViewProps) {
         grow = ARRIVE_FROM + (1 - ARRIVE_FROM) * easeOutBack(arrival)
       }
     }
-    const shown = presenceOpacity(layerId) * fade
+    // Under a layer sheet that is partly solid the shape shows by as much as the sheets over it let through.
+    const shown = presenceOpacity(layerId) * fade * nodeThroughSheets(useDoc.getState().doc, node)
     // 1 as usual, in Basic and with no run on the stage; less while something else is lit. A shape that is
     // leaving stays as far back as it stood.
     const look = stationLook(id)

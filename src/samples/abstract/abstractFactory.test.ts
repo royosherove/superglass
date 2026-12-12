@@ -3,6 +3,7 @@ import { checkDocument } from '../../api/check'
 import { CLASSIC_THEME } from '../../art/registry'
 import { entryOf, loadMap, needsOf } from '../../definition/map'
 import { isSlot, slotIs } from '../../definition/words'
+import { CONCEPTS, conceptById, createNode } from '../../model/defaults'
 import { explanationOf, wordsOf } from '../../model/explanation'
 import { notMeantToRun } from '../../model/notMeantToRun'
 import { phasesOf, thereIn } from '../../model/phases'
@@ -43,6 +44,8 @@ const SLOTS = shapes.filter((node) => node.concept === 'abstract-slot')
 const BINDING_GATE = ON_THE_PLATFORM[0]
 const ZONES = shapes.filter((node) => node.kind === 'zone')
 const PLATES = shapes.filter((node) => layerOf(node) === 'Products' && node.kind !== 'zone')
+const PLAIN = PLATES.filter((plate) => plate.concept === undefined)
+const IN_A_SHAPE = PLATES.filter((plate) => plate.concept !== undefined)
 const [DESIGN, AS_SERVICES] = phasesOf(drawing)
 /** The lines by what they say: a solid line is the work moving on, a dotted one a binding, a dashed one a need or, in orange, a way back. */
 const MOVES = lines.filter((edge) => edge.style.dash === 'solid')
@@ -122,15 +125,37 @@ describe('abstract factories with phases', () => {
     expect(FILLS).toHaveLength(SLOTS.length)
   })
 
-  it('draws a product as a plain rounded plate, every one alike and whole on one line, by a name of the one table of products: each row of its way once, under the slot of that row', () => {
-    for (const plate of PLATES) {
-      expect([plate.kind, plate.concept], plate.label).toEqual(['roundedBox', undefined])
-      expect([plate.style, plate.size], plate.label).toEqual([PLATES[0].style, PLATES[0].size])
+  it('draws a product in the shape that its row of the one table of products names, and every other product as a plain rounded plate, every one alike; each whole on one line, by a name of the table: each row of its way once, under the slot of that row', () => {
+    for (const plate of PLAIN) {
+      expect(plate.kind, plate.label).toBe('roundedBox')
+      expect([plate.style, plate.size], plate.label).toEqual([PLAIN[0].style, PLAIN[0].size])
     }
     const filled = (plate: NodeItem): string => SLOTS.find((slot) => slot.position.x === plate.position.x)!.id
-    expect(PLATES.map((plate) => [plate.label, filled(plate)]).sort()).toEqual(SHOWN.map((product) => [product.name, `n_${product.slot}`]).sort())
-    expect(SHOWN).toHaveLength(10)
+    expect(PLATES.map((plate) => [plate.label, filled(plate), plate.concept]).sort()).toEqual(SHOWN.map((product) => [product.name, `n_${product.slot}`, product.shape]).sort())
+    expect([SHOWN.length, IN_A_SHAPE.length, PLAIN.length]).toEqual([10, 4, 6])
     expect(new Set(PRODUCT_NAMES).size).toBe(PRODUCTS.length)
+  })
+
+  it('names a shape for a product only where the Library has a shape by the very name of the product: five rows of the table, and no other row has such a shape', () => {
+    const byItsName = (name: string): string | undefined => CONCEPTS.find((shape) => shape.name === name)?.id
+    expect(PRODUCTS.map((product) => [product.name, product.shape])).toEqual(PRODUCTS.map((product) => [product.name, byItsName(product.name)]))
+    expect(PRODUCTS.filter((product) => product.shape !== undefined)).toHaveLength(5)
+  })
+
+  it('lays a product in its shape as the app makes that shape from the Library, under the name of the product: nothing differs but its place, its id, its phase and its explanation', () => {
+    for (const plate of IN_A_SHAPE) {
+      const { id, layerId, position, phase, explainedBy } = plate
+      const made = createNode({ concept: plate.concept, label: plate.label, theme: CLASSIC_THEME, id, layerId, x: position.x, z: position.z })
+      expect(plate, plate.label).toEqual({ ...made, phase, explainedBy })
+    }
+  })
+
+  it('wears only shapes whose one sentence says no digit and nothing that is not said of a product', () => {
+    for (const product of PRODUCTS.filter((one) => one.shape !== undefined)) {
+      const sentence = conceptById(product.shape)!.hint
+      expect(sentence, product.name).not.toMatch(/\d/)
+      expect(saysOneOf(sentence, NOT_SAID_OF_A_PRODUCT), product.name).toEqual([])
+    }
   })
 
   it('says of a plate that it is a product, then its kind of stack and the slot that it fills, and nothing else', () => {

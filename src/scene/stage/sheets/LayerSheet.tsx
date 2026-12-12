@@ -15,7 +15,7 @@ import { NameTab } from './NameTab'
 import { noRaycast } from './noRaycast'
 import { ACTIVE, sheetColors } from './palette'
 import { pulseOf } from './pulse'
-import { HIDES_FROM, SHEET_DROP } from './solid'
+import { keepsOut, SHEET_DROP } from './solid'
 
 /**
  * Sheets draw before the scene's other see-through things, bottom sheet first, in a fixed order. Sorting such big
@@ -108,12 +108,14 @@ export interface LayerSheetProps {
  *
  * A layer can make its sheet SOLID (palette.ts, `solidFill`; solid.ts): the wash turns, in even steps, into a
  * floor in the tone the glass has over the bare ground, and what lies under the sheet from the camera's eye goes
- * with it. Two things do that. What is drawn before the sheets (shapes and connectors that are simply there)
- * is painted over by the wash. What is drawn after them (names, pictures, see-through shapes, a faded
- * connector, the grid, the work of a run) is kept out by `sheet-mask`: the same surface written into the depth
- * buffer and nowhere else, over a share of its pixels that grows with the number (a fine grain, steady on the
- * sheet as the camera moves) and over all of them at 1. Nothing above the sheet is touched by either. A sheet
- * that is a floor also takes the pointer: what cannot be seen through it cannot be pointed at.
+ * with it. A plain connector, which is drawn before the sheets, is painted over by the wash. A shape with its
+ * name, a zone, a picture and the label of a connector are themselves drawn by as much as the sheets over them
+ * let through (floorView.ts, `nodeThroughSheets` and `edgeThroughSheets`). No sheet that is partly solid writes
+ * into the depth buffer. A floor does: `sheet-mask`, the same surface written into the depth buffer and nowhere
+ * else, keeps out whatever else is drawn after the sheets (the grid, the work of a run). Nothing above the sheet
+ * is touched by any of this. A floor keeps things out only while it is fully there (solid.ts, `keepsOut`): one
+ * that fades (the dive, the cut, the switch to the flat view) or still forms lets the eye through at once. At
+ * those same moments it takes the pointer: what cannot be seen through it cannot be pointed at.
  *
  * A layer can also leave nothing of its sheet but the EDGE (`Layer.outlineOnly`, the far left of the pane's
  * slider; palette.ts, `OUTLINE`): no wash, no mask, no shadow and no line of light are drawn, the border is a
@@ -146,7 +148,9 @@ export function LayerSheet({ layerId, rect, elevation, name, tint, background, a
   const showing = useRef(0)
   const group = useRef<THREE.Group>(null)
   const fill = useRef<THREE.MeshBasicMaterial>(null)
-  const mask = useRef<THREE.MeshBasicMaterial>(null)
+  const mask = useRef<THREE.Mesh>(null)
+  /** The sheet keeps what lies under it out of sight right now: its mask writes and its floor answers a ray. */
+  const hides = useRef(false)
   const shadow = useRef<THREE.ShadowMaterial>(null)
   const border = useRef<ComponentRef<typeof Line>>(null)
   const glow = useRef<ComponentRef<typeof Line>>(null)
@@ -157,12 +161,13 @@ export function LayerSheet({ layerId, rect, elevation, name, tint, background, a
   const look = lit && !active && !hidden ? sheetColors(background, tint, true, dimmed, solid, outlineOnly) : colors
   /** The plate of a hidden layer's tab steps back as a layer out of focus does; its name keeps its strength. */
   const tabFill = hidden ? sheetColors(background, tint, false, true).tab : colors.tab
-  const floor = colors.cover >= HIDES_FROM
+  /** The sheet is a floor whenever it is fully there. */
+  const floor = keepsOut(colors.cover, 1)
   // The floor answers a ray only while it hides: drawn, in the 3D view, and not faded by the dive or the cut.
   const raycastFloor = useMemo(
     () =>
       function (this: THREE.Mesh, raycaster: THREE.Raycaster, hits: THREE.Intersection[]): void {
-        if (showing.current >= HIDES_FROM) THREE.Mesh.prototype.raycast.call(this, raycaster, hits)
+        if (hides.current) THREE.Mesh.prototype.raycast.call(this, raycaster, hits)
       },
     [],
   )
@@ -197,6 +202,9 @@ export function LayerSheet({ layerId, rect, elevation, name, tint, background, a
     const visible = spatial * presenceOpacity(layerId) * strength
     // The name tab comes in as the rim nears the sheet's edge.
     showing.current = field ? visible * Math.max(0, (field.reach - FIELD.tabFrom) / (1 - FIELD.tabFrom)) : visible
+    // A sheet that fades (the dive, the cut, the switch to the flat view) lets the eye through as soon as it goes.
+    hides.current = keepsOut(colors.cover, showing.current)
+    if (mask.current) mask.current.visible = hides.current
     sheet.visible = visible > 0.003
     if (!sheet.visible) return
     // How much of the field's look the sheet wears: a leaving sheet all of it, one that forms lets it go as its rim narrows.
@@ -211,16 +219,6 @@ export function LayerSheet({ layerId, rect, elevation, name, tint, background, a
     if (fill.current) {
       if (look !== colors) paintBetween(fill.current, colors.fill, look.fill, light)
       fill.current.opacity = Math.min(1, between(colors.fillOpacity, look.fillOpacity, light) + ACTIVE.pulseFill * beat) * visible
-    }
-    // A sheet that fades (the dive, the cut, the switch to the flat view) lets the eye through as it goes.
-    if (mask.current) {
-      const cover = colors.cover * visible
-      const grain = cover < HIDES_FROM
-      if (mask.current.alphaHash !== grain) {
-        mask.current.alphaHash = grain
-        mask.current.needsUpdate = true
-      }
-      mask.current.opacity = cover
     }
     if (glow.current) {
       // A line of light that is the field's and not the sheet's own goes out with the field's look.
@@ -267,22 +265,11 @@ export function LayerSheet({ layerId, rect, elevation, name, tint, background, a
               <meshBasicMaterial ref={fill} color={look.fill} transparent depthWrite={false} side={THREE.DoubleSide} toneMapped={false} />
             </mesh>
           )}
-          {/* What the sheet hides of the things drawn after it: depth alone, no colour (see the note above). */}
-          {colors.cover > 0 && (
-            <mesh name="sheet-mask" position={centre} rotation-x={-Math.PI / 2} scale={[width, depth, 1]} raycast={noRaycast} renderOrder={order + MASK_ORDER}>
+          {/* What a floor hides of the things drawn after it: depth alone, no colour (see the note above). */}
+          {floor && !gone && (
+            <mesh ref={mask} name="sheet-mask" position={centre} rotation-x={-Math.PI / 2} scale={[width, depth, 1]} raycast={noRaycast} renderOrder={order + MASK_ORDER}>
               <planeGeometry />
-              <meshBasicMaterial
-                ref={mask}
-                transparent
-                colorWrite={false}
-                depthWrite
-                alphaHash={colors.cover < HIDES_FROM}
-                opacity={colors.cover}
-                side={THREE.DoubleSide}
-                polygonOffset
-                polygonOffsetFactor={1}
-                polygonOffsetUnits={1}
-              />
+              <meshBasicMaterial transparent colorWrite={false} depthWrite side={THREE.DoubleSide} polygonOffset polygonOffsetFactor={1} polygonOffsetUnits={1} />
             </mesh>
           )}
           {shadows && !outlineOnly && (

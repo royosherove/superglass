@@ -510,7 +510,7 @@ test('the card “Abstract factories with phases” under “AI factories” ope
     const nodes = window.__app.useDoc.getState().doc.nodes as Record<string, { label: string; kind: string; concept?: string }>
     return {
       shown: (window.__app.useUI.getState().phaseHolds!.shapes as string[]).map((id) => ({ label: nodes[id].label, concept: nodes[id].concept })),
-      products: Object.values(nodes).filter((shape) => !shape.concept && shape.kind !== 'zone').map((shape) => shape.label),
+      products: Object.values(nodes).filter((shape) => !shape.concept?.startsWith('abstract-') && shape.kind !== 'zone').map((shape) => shape.label),
     }
   })
   expect(shown.filter((shape) => !shape.concept?.startsWith('abstract-'))).toEqual([])

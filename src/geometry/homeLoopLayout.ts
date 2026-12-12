@@ -1,4 +1,4 @@
-import { unrotateLocal } from '../model/geometry'
+import { rotateLocal, unrotateLocal } from '../model/geometry'
 import { homeLoopsOf, whyNoHomeLoop } from '../model/homeLoop'
 import type { ArchDocument, DiagramContent, ID, NodeItem, Vec2 } from '../model/types'
 import { LIMITS } from '../model/validate'
@@ -10,8 +10,8 @@ import { nodeFootprint, outlineExit, pointInOutline } from './outline'
  * (x east, z south). The one place for it: whoever draws a loop draws what this file lays.
  *
  * Two shapes of two layers may lie over each other in the flat view, so that nothing of the ellipse between them
- * would show. Their loop lies beside the pair instead: a ring that begins under the two, comes out on one side
- * and goes back.
+ * would show. Their loop goes round the pair instead: one ring that holds both outlines. As the two part it draws
+ * in, evenly, until it is the ring between them.
  *
  * Loops that share a shape give way to each other, and a loop only ever gets thinner for it. The longest loop is
  * sized first and each loop is as wide as it may be: no wider than it is by itself, not outside a longer loop it
@@ -29,10 +29,14 @@ export const HOME_LOOP_RULES = {
   minHalfWidth: 12,
   /** A loop's tips lie under its two shapes, this share of the way from the shape's middle to its outline ... */
   tipInset: 0.6,
-  /** ... and never further in than this share of the way from one middle to the other. A ring beside its pair begins this share of its length under the pair. */
+  /** ... and never further in than this share of the way from one middle to the other. */
   tipShare: 0.25,
-  /** Half the length of a ring beside its pair: the shortest on which both arrowheads stand clear of the two shapes. */
-  besideHalfLength: 32,
+  /** A ring round its pair keeps this far from both outlines: the least that shows it apart from them, so that it takes little room from the shapes about the pair. */
+  roundAir: 4,
+  /** Half the length of a ring round its pair is never under this: the shortest on which both arrowheads stand. */
+  roundLeastHalfLength: 32,
+  /** Once the two outlines no longer overlap on the line through their middles, the ring round both draws in to the ring between them over this distance: there that ring is long enough for its arrowheads. */
+  drawsInOver: 96,
   /** The least room between a loop and the longer loop it lies inside ... */
   gap: 20,
   /** ... inside a thin loop no more than this share of that loop's half width ... */
@@ -72,24 +76,24 @@ export interface LaidHomeLoop {
   end: ID
   /** The middle between its two tips. */
   centre: Vec2
-  /** The unit direction from the home to the end (of a ring beside its pair: the way it comes out), and the one across it: a quarter turn clockwise on the screen. */
+  /** The unit direction from the home to the end (of a ring round its pair: its long side, the way that is not away from the end), and the one across it: a quarter turn clockwise on the screen. */
   along: Vec2
   across: Vec2
   /** Half its length, tip to tip, and half its width. */
   rx: number
   ry: number
-  /** From the middle of its home to the middle of its end; of a ring beside its pair, from tip to tip. */
+  /** From the middle of its home to the middle of its end; of a ring round its pair, from tip to tip. */
   length: number
   /** Half the width it has where nothing is in its way. */
   natural: number
-  /** Its two ends, each under its shape. Of a ring beside its pair the first is under the pair and the second out beside it. */
+  /** Its two ends, each under its shape. Of a ring round its pair they are the ends of its long side, outside both shapes, the first on the side of the home. */
   homeTip: Vec2
   endTip: Vec2
   /** True where it could not be thin enough: it lies at the least width over `crowdedBy`, a loop it shares the shape `crowdedAt` with. */
   crowded: boolean
   crowdedBy: ID | null
   crowdedAt: ID | null
-  /** True where nothing of it can be drawn: its two shapes stand on one layer and it has no direction (their middles are one place) or neither half of it comes out from under them. */
+  /** True where nothing of it can be drawn: its two shapes stand on one layer with their middles at one place, so it has no direction, or no stretch of it lies outside the two. */
   unseen: boolean
 }
 
@@ -109,6 +113,10 @@ interface Body {
   border(direction: Vec2): number
   /** Whether a point of the plane lies within the outline, grown by `margin` on every side. */
   holds(point: Vec2, margin: number): boolean
+  /** The corners of the outline, on the plane. */
+  corners: readonly Vec2[]
+  /** The angles of a ring, from PI on, at which its line crosses the outline. */
+  crossings(ring: Ring): number[]
 }
 
 /** A shape's body is asked once for each shape object: a shape that changed is another object. */
@@ -125,6 +133,10 @@ function bodyOf(shape: NodeItem): Body {
   const south = unrotateLocal(shape, 0, 1)
   const own = (dx: number, dz: number): Vec2 => ({ x: dx * east.x + dz * south.x, z: dx * east.z + dz * south.z })
   const reach = Math.max(0, ...outline.map((corner) => Math.hypot(corner.x, corner.z)))
+  const onPlane = (corner: Vec2): Vec2 => {
+    const turned = rotateLocal(shape, corner.x, corner.z)
+    return { x: middle.x + turned.x, z: middle.z + turned.z }
+  }
   const body: Body = {
     id: shape.id,
     middle,
@@ -144,13 +156,29 @@ function bodyOf(shape: NodeItem): Body {
       const { x, z } = own(dx, dz)
       return pointInOutline(outline, { x: x / wider, z: z / deeper })
     },
+    corners: outline.map(onPlane),
+    crossings(ring) {
+      const { middle: from, cos, sin } = ringIn(ring, middle, own)
+      return outline.flatMap((corner, at) => {
+        const next = outline[(at + 1) % outline.length]
+        const side = { x: next.x - corner.x, z: next.z - corner.z }
+        // How far a point is off the line of this side, and how far along it.
+        const off = (point: Vec2) => point.x * side.z - point.z * side.x
+        const along = (point: Vec2) => point.x * side.x + point.z * side.z
+        const [begin, end] = [along(corner), along(next)]
+        return anglesAt(Math.hypot(off(cos), off(sin)), Math.atan2(off(sin), off(cos)), off(corner) - off(from)).filter((a) => {
+          const far = along(from) + along(cos) * Math.cos(a) + along(sin) * Math.sin(a)
+          return far >= begin && far <= end
+        })
+      })
+    },
   }
   bodies.set(shape, body)
   return body
 }
 
 /** A place has no outline: a loop's tip is the place itself, and no point lies under it. */
-const placeBody = (at: Vec2): Body => ({ id: HOME_LOOP_DRAFT, middle: at, border: () => 0, holds: () => false })
+const placeBody = (at: Vec2): Body => ({ id: HOME_LOOP_DRAFT, middle: at, border: () => 0, holds: () => false, corners: [], crossings: () => [] })
 
 /** Everything about a loop that its width does not change. */
 type Frame = Pick<LaidHomeLoop, 'centre' | 'along' | 'across' | 'rx' | 'length' | 'natural' | 'homeTip' | 'endTip'>
@@ -181,23 +209,75 @@ function frameOfTips(along: Vec2, homeTip: Vec2, endTip: Vec2, rx: number, lengt
   return { centre, along, across: { x: -along.z, z: along.x }, rx, length, natural, homeTip, endTip }
 }
 
-/** Up the screen: a name stands under its shape. */
-const NORTH: Vec2 = { x: 0, z: -1 }
+/** A frame from its middle, the way of its long side and its two half sizes, the tips at the ends of that side; null where a number of it is not finite. */
+function frameOfRing(centre: Vec2, along: Vec2, rx: number, ry: number): Frame | null {
+  if (![centre.x, centre.z, along.x, along.z, rx, ry].every(Number.isFinite)) return null
+  const tip = (way: number): Vec2 => ({ x: centre.x + way * along.x * rx, z: centre.z + way * along.z * rx })
+  return { centre, along, across: { x: -along.z, z: along.x }, rx, length: 2 * rx, natural: ry, homeTip: tip(-1), endTip: tip(1) }
+}
+
+/** An ellipse about its middle as three numbers (east by east, east by south, south by south) that are the same whichever way its long side is said to run: two of them can be mixed, and no way has to be chosen first. */
+type Spread = readonly [xx: number, xz: number, zz: number]
+
+const spreadOf = (along: Vec2, long: number, short: number): Spread => [
+  long * along.x * along.x + short * along.z * along.z,
+  (long - short) * along.x * along.z,
+  long * along.z * along.z + short * along.x * along.x,
+]
+
+/** The long side of a spread, of its two ways the one that is not against `ahead`, with the spread along it and across it. */
+function longSide([xx, xz, zz]: Spread, ahead: Vec2): { along: Vec2; long: number; short: number } {
+  const turn = Math.atan2(2 * xz, xx - zz) / 2
+  const way = Math.cos(turn) * ahead.x + Math.sin(turn) * ahead.z < 0 ? -1 : 1
+  const [middle, swing] = [(xx + zz) / 2, Math.hypot((xx - zz) / 2, xz)]
+  return { along: { x: way * Math.cos(turn), z: way * Math.sin(turn) }, long: middle + swing, short: Math.max(0, middle - swing) }
+}
 
 /**
- * The frame of a ring beside two bodies that lie over each other: it comes out on the side of the end as the home
- * sees it (north where their middles are one place), past whichever outline reaches further that way.
+ * The frame of a ring round two bodies: an ellipse that keeps `roundAir` off both outlines. Its middle is the
+ * middle of their corners (each outline counts the same), and its long side is the way the corners are spread
+ * furthest: it follows how the pair lies, not the way one of the two was moved. Where they are spread alike
+ * every way it is a circle, so it turns without a jump.
  */
-function frameBeside(home: Body, end: Body): Frame | null {
-  const dx = end.middle.x - home.middle.x
-  const dz = end.middle.z - home.middle.z
-  const apart = Math.hypot(dx, dz)
-  const along = apart >= 1 ? { x: dx / apart, z: dz / apart } : NORTH
-  const outline = Math.max(home.border(along), dx * along.x + dz * along.z + end.border(along))
-  const rx = HOME_LOOP_RULES.besideHalfLength
-  const tipAt = (far: number): Vec2 => ({ x: home.middle.x + along.x * far, z: home.middle.z + along.z * far })
-  const under = 2 * rx * HOME_LOOP_RULES.tipShare
-  return frameOfTips(along, tipAt(outline - under), tipAt(outline - under + 2 * rx), rx, 2 * rx)
+function frameRound(home: Body, end: Body): Frame | null {
+  const corners = [home, end].flatMap((body) => body.corners.map((at) => ({ at, weight: 0.5 / body.corners.length })))
+  const centre = { x: 0, z: 0 }
+  for (const { at, weight } of corners) {
+    centre.x += weight * at.x
+    centre.z += weight * at.z
+  }
+  const spread = [0, 0, 0]
+  for (const { at, weight } of corners) {
+    const [dx, dz] = [at.x - centre.x, at.z - centre.z]
+    spread[0] += weight * dx * dx
+    spread[1] += weight * dx * dz
+    spread[2] += weight * dz * dz
+  }
+  const { along, long, short } = longSide([spread[0], spread[1], spread[2]], { x: end.middle.x - home.middle.x, z: end.middle.z - home.middle.z })
+  const air = HOME_LOOP_RULES.roundAir
+  const [a, b] = [Math.sqrt(long) + air, Math.sqrt(short) + air]
+  // A corner with its air fits a square that stands as the ring does: the ring that holds the far corner of every such square holds every corner with its air.
+  const reach = ({ x, z }: Vec2) => Math.hypot((Math.abs((x - centre.x) * along.x + (z - centre.z) * along.z) + air) / a, (Math.abs((z - centre.z) * along.x - (x - centre.x) * along.z) + air) / b)
+  const grown = Math.max(HOME_LOOP_RULES.roundLeastHalfLength / a, ...corners.map(({ at }) => reach(at)))
+  return frameOfRing(centre, along, grown * a, grown * b)
+}
+
+/**
+ * The frame of a loop between two bodies that may lie over each other, where they are nearer than `drawsInOver`:
+ * the ring round both while their outlines overlap on the line through their middles, and from there, as they
+ * part, a ring of which every number goes evenly to the ring between them (`between`). Null where they stand
+ * that far apart or a number is not finite: their loop lies between them as any other.
+ */
+function frameNear(home: Body, end: Body, between: Frame | null): Frame | null {
+  const apart = between ? between.length - home.border(between.along) - end.border({ x: -between.along.x, z: -between.along.z }) : 0
+  const share = apart / HOME_LOOP_RULES.drawsInOver
+  if (share >= 1) return null
+  const round = frameRound(home, end)
+  if (!round || !between || !(share > 0)) return round
+  const mix = (from: number, to: number) => from + (to - from) * share
+  const [from, to] = [spreadOf(round.along, round.rx, round.natural), spreadOf(between.along, between.rx, between.natural)]
+  const { along, long, short } = longSide([mix(from[0], to[0]), mix(from[1], to[1]), mix(from[2], to[2])], between.along)
+  return frameOfRing({ x: mix(round.centre.x, between.centre.x), z: mix(round.centre.z, between.centre.z) }, along, long, short)
 }
 
 /** The numbers of a loop that has no direction: all at its home's middle, so that whoever reads them reads numbers. */
@@ -220,12 +300,12 @@ interface Pair {
   home: Body
   end: Body
   frame: Frame | null
-  /** True where the loop lies beside the two and not between them. */
-  beside: boolean
+  /** True where the loop goes round the two, or is on its way from there to the ring between them (`frameNear`). */
+  round: boolean
   kept: Kept | null
 }
 
-const newPair = (home: Body, end: Body): Pair => ({ home, end, frame: frameBetween(home, end), beside: false, kept: null })
+const newPair = (home: Body, end: Body): Pair => ({ home, end, frame: frameBetween(home, end), round: false, kept: null })
 
 /** The one place that asks it: two shapes of two layers may lie over each other in the flat view. */
 const onTwoLayers = (home: NodeItem, end: NodeItem): boolean => home.layerId !== end.layerId
@@ -243,13 +323,11 @@ function pairOf(home: NodeItem, end: NodeItem): Pair {
   const known = ofHome.get(end)
   if (known) return known
   const pair = newPair(bodyOf(home), bodyOf(end))
-  // Where nothing of the loop between two shapes of two layers would show by itself, it lies beside the pair. Asked of the two shapes alone: no neighbour changes which of the two it is.
-  if (onTwoLayers(home, end) && (!pair.frame || nothingShows({ ...pair.frame, ry: pair.frame.natural }, pair))) {
-    const frame = frameBeside(pair.home, pair.end)
-    if (frame) {
-      pair.frame = frame
-      pair.beside = true
-    }
+  // Asked of the two shapes alone: no neighbour changes which form their loop has.
+  const near = onTwoLayers(home, end) ? frameNear(pair.home, pair.end, pair.frame) : null
+  if (near) {
+    pair.frame = near
+    pair.round = true
   }
   ofHome.set(end, pair)
   return pair
@@ -266,7 +344,7 @@ interface Sized {
   beside: [Sector | null, Sector | null]
   /** The longer loops it lies inside. */
   inside: Sized[]
-  /** Where it is one of too many loops at a shape (`sizedAtShape`): that shape, and the sized loop there nearest in direction. */
+  /** Where it is one of too many loops at a shape (`sizedAtShape`): that shape, and the sized loop there nearest in direction. Where it is a second ring round one pair: its home, and the first. */
   spare: { at: Body; by: Sized } | null
   laid: LaidHomeLoop | null
 }
@@ -291,8 +369,8 @@ function within(ring: Frame, ry: number, point: Vec2): boolean {
   return along * along + across * across <= 1
 }
 
-/** The direction of a loop as one of its shapes sees it: towards its other shape. A ring beside its pair leaves both the same way. */
-const towards = (loop: Sized, at: Body): Vec2 => (loop.pair.home === at || loop.pair.beside ? loop.frame.along : { x: -loop.frame.along.x, z: -loop.frame.along.z })
+/** The direction of a loop as one of its shapes sees it: towards its other shape. */
+const towards = (loop: Sized, at: Body): Vec2 => (loop.pair.home === at ? loop.frame.along : { x: -loop.frame.along.x, z: -loop.frame.along.z })
 
 /** Says how two loops at the shape `at` stand to each other: the shorter inside the longer, or the two beside each other. */
 function meet(a: Sized, b: Sized, at: Body): void {
@@ -301,8 +379,8 @@ function meet(a: Sized, b: Sized, at: Body): void {
   // Two loops between the same two shapes meet at both: once is enough.
   if (both && at !== shorter.pair.home) return
   const other = shorter.pair.home === at ? shorter.pair.end : shorter.pair.home
-  // Of two loops between the same two shapes the shorter lies inside the longer; two rings beside the pair lie side by side, as each leaves.
-  if ((both && !shorter.pair.beside) || within(longer.frame, longer.frame.natural, other.middle)) {
+  // Of two loops between the same two shapes the shorter lies inside the longer.
+  if (both || within(longer.frame, longer.frame.natural, other.middle)) {
     shorter.inside.push(longer)
     return
   }
@@ -374,8 +452,9 @@ function inTheWay(loop: Sized, ry: number): { by: Sized; at: Body } | null {
 
 /** How wide a loop is among its neighbours, and which of them left it no room. */
 function widthOf(loop: Sized): Pick<LaidHomeLoop, 'ry' | 'crowded' | 'crowdedBy' | 'crowdedAt'> {
-  const least = HOME_LOOP_RULES.minHalfWidth
   const { natural } = loop.frame
+  // A ring round its pair cannot be thinner than the two outlines: where it has no room it keeps its width.
+  const least = loop.pair.round ? natural : HOME_LOOP_RULES.minHalfWidth
   const free = (ry: number) => ({ ry, crowded: false, crowdedBy: null, crowdedAt: null })
   const crowded = ({ by, at }: { by: Sized; at: Body }) => ({ ry: least, crowded: true, crowdedBy: by.id, crowdedAt: at.id })
   if (loop.spare) return crowded(loop.spare)
@@ -453,10 +532,18 @@ export function layoutHomeLoops(content: Pick<DiagramContent, 'nodes' | 'loops'>
 
   const sized: Sized[] = []
   const atShape = new Map<Body, Sized[]>()
+  const rings = new Map<Body, Sized[]>()
   asked.forEach(({ id, pair }, order) => {
     if (!pair.frame) return
     const loop: Sized = { id, order, pair, frame: pair.frame, beside: [null, null], inside: [], spare: null, laid: null }
     sized.push(loop)
+    // A ring round its pair meets no loop to a third shape: it cannot be thinner than the two outlines, and it takes no room from a loop that leaves them. A second ring round the same pair would be the same ring: it lies over the first.
+    if (pair.round) {
+      const first = rings.get(pair.home)?.find((ring) => ring.pair.home === pair.end || ring.pair.end === pair.end)
+      if (first) loop.spare = { at: pair.home, by: first }
+      else for (const body of [pair.home, pair.end]) rings.set(body, [...(rings.get(body) ?? []), loop])
+      return
+    }
     for (const body of [pair.home, pair.end]) {
       if (!atShape.has(body)) atShape.set(body, [])
       atShape.get(body)?.push(loop)
@@ -496,7 +583,8 @@ export type HomeLoopByHand = { why: null; laid: LaidHomeLoop } | { why: HomeLoop
  * Whether a hand may lay a loop from this shape of the open diagram to that one, among the shapes that are shown,
  * whatever layers the two stand on.
  * An agent or a file may lay a loop that overlaps another; a hand is free to go elsewhere, so by hand none is
- * laid that would: not the new loop, and no loop that had room before it. `crowdedBefore` is the loops that had no
+ * laid that would: not the new loop, and no loop that had room before it. (A ring round its pair is held against
+ * no loop to a third shape: such a loop crosses it once, where it leaves the shape.) `crowdedBefore` is the loops that had no
  * room already, for an asker that asks about many ends (`crowdedHomeLoops`); without it they are worked out here.
  * The first reason that holds is the answer, in the order of `HomeLoopRefused`. Of two ids that are not two shown
  * shapes of the diagram nothing could be seen either.
@@ -507,7 +595,7 @@ export function homeLoopByHand(doc: ArchDocument, home: ID, end: ID, shown: Read
   const withIt = layoutHomeLoops(doc, { shown, draft: { home, end: { nodeId: end } } })
   const laid = withIt.get(HOME_LOOP_DRAFT)
   if (!laid) return { why: 'onEachOther' }
-  // Between two layers only neighbours can leave nothing of a loop to see.
+  // Two shapes of two layers are never refused for lying on each other: their loop goes round both.
   if (laid.unseen) return { why: onTwoLayers(doc.nodes[home], doc.nodes[end]) ? 'noRoom' : 'onEachOther' }
   const before = crowdedBefore ?? crowdedHomeLoops(layoutHomeLoops(doc, { shown }))
   for (const id of crowdedHomeLoops(withIt)) if (!before.has(id)) return { why: 'noRoom' }
@@ -547,43 +635,50 @@ function leaves(ring: Ring, body: Body, tip: number, otherTip: number): number |
   return out
 }
 
-/** The two bodies of a loop, and whether it lies beside them. */
-type Ends = Pick<Pair, 'home' | 'end' | 'beside'>
+/** The two bodies of a loop, and whether it goes round them. */
+type Ends = Pick<Pair, 'home' | 'end' | 'round'>
 
-/** Into how many steps a half of a ring beside its pair is cut to find where it goes under the pair. */
-const BESIDE_STEPS = 24
-
-/**
- * Of a ring beside its pair, the angle nearest its outer tip at which it goes under either body, on the way from
- * that tip (2 PI) to `inner`: what lies between the two angles is outside both. Null when the outer tip is under one.
- */
-function outsideBoth(ring: Ring, { home, end }: Ends, inner: number): number | null {
-  const both: Body = { ...home, holds: (point, margin) => home.holds(point, margin) || end.holds(point, margin) }
-  if (both.holds(ringPoint(ring, WAY_BACK), 0)) return null
-  let out = WAY_BACK
-  for (let step = 1; step <= BESIDE_STEPS; step++) {
-    const a = WAY_BACK + ((inner - WAY_BACK) * step) / BESIDE_STEPS
-    if (both.holds(ringPoint(ring, a), 0)) return leaves(ring, both, a, out)
-    out = a
-  }
-  return inner
-}
-
-/** Of the half of a ring that starts at this tip, the stretch outside both bodies; null when the half never leaves them. */
+/** Of the half of a ring between two bodies that starts at this tip, the stretch outside both; null when the half never leaves them. */
 function bodySpan(ring: Ring, ends: Ends, half: number): HomeLoopSpan | null {
-  if (ends.beside) {
-    const under = outsideBoth(ring, ends, half === WAY_OUT ? WAY_OUT : WAY_BACK + Math.PI)
-    if (under === null) return null
-    return half === WAY_OUT ? { from: under, to: WAY_BACK } : { from: WAY_BACK, to: under }
-  }
   const [first, second] = half === WAY_OUT ? [ends.home, ends.end] : [ends.end, ends.home]
   const from = leaves(ring, first, half, half + Math.PI)
   const to = leaves(ring, second, half + Math.PI, half)
   return from !== null && to !== null && from < to ? { from, to } : null
 }
 
-/** True where neither half of a ring comes out from under its two bodies. */
-const nothingShows = (ring: Ring, ends: Ends): boolean => bodySpan(ring, ends, WAY_OUT) === null && bodySpan(ring, ends, WAY_BACK) === null
+/** The stretches between these stops whose middles are kept, joined where they touch. */
+function stretches(stops: readonly number[], kept: (middle: number) => boolean): HomeLoopSpan[] {
+  const found: HomeLoopSpan[] = []
+  for (let at = 1; at < stops.length; at++) {
+    const [from, to] = [stops[at - 1], stops[at]]
+    if (from === to || !kept((from + to) / 2)) continue
+    const last = found.at(-1)
+    if (last?.to === from) last.to = to
+    else found.push({ from, to })
+  }
+  return found
+}
+
+/**
+ * Of the half of a ring that starts at this tip, the stretches outside both bodies, in the order the loop runs;
+ * none when the half never leaves them. A ring between its two bodies has one. A ring round them is cut exactly
+ * where it crosses either outline: whole while it holds both, in pieces on its way to the ring between them.
+ */
+function outsideSpans(ring: Ring, ends: Ends, half: number): HomeLoopSpan[] {
+  if (!ends.round) {
+    const span = bodySpan(ring, ends, half)
+    return span ? [span] : []
+  }
+  const { home, end } = ends
+  const crossed = [...home.crossings(ring), ...end.crossings(ring)].filter((a) => a > half && a < half + Math.PI).sort((a, b) => a - b)
+  return stretches([half, ...crossed, half + Math.PI], (a) => {
+    const point = ringPoint(ring, a)
+    return !home.holds(point, 0) && !end.holds(point, 0)
+  })
+}
+
+/** True where neither half of a ring has a stretch outside its two bodies. */
+const nothingShows = (ring: Ring, ends: Ends): boolean => outsideSpans(ring, ends, WAY_OUT).length === 0 && outsideSpans(ring, ends, WAY_BACK).length === 0
 
 /** The room of the name under a shape with a little air round it, asked once for each shape object. */
 const NAME_AIR = 4
@@ -601,14 +696,16 @@ function anglesAt(swing: number, lead: number, level: number): number[] {
   return [lead + off, lead - off].map((a) => a - 2 * Math.PI * Math.floor((a - Math.PI) / (2 * Math.PI)))
 }
 
+/** A ring in the frame of a shape, turned from the plane by `turn`: its point at the angle `a` is `middle + cos * cos a + sin * sin a`, each of x and z one swing of the angle. */
+function ringIn(ring: Ring, origin: Vec2, turn: (dx: number, dz: number) => Vec2): { middle: Vec2; cos: Vec2; sin: Vec2 } {
+  return { middle: turn(ring.centre.x - origin.x, ring.centre.z - origin.z), cos: turn(ring.along.x * ring.rx, ring.along.z * ring.rx), sin: turn(ring.across.x * ring.ry, ring.across.z * ring.ry) }
+}
+
 /** The spans less where the ring would cross the room of the name under this shape. */
 function withoutName(spans: HomeLoopSpan[], ring: Ring, shape: NodeItem): HomeLoopSpan[] {
   const room = roomOf(shape)
-  if (!room) return spans
-  // The ring in the shape's own frame: `middle + east * cos a + south * sin a`, each of x and z one swing of the angle.
-  const middle = unrotateLocal(shape, ring.centre.x - shape.position.x, ring.centre.z - shape.position.z)
-  const cos = unrotateLocal(shape, ring.along.x * ring.rx, ring.along.z * ring.rx)
-  const sin = unrotateLocal(shape, ring.across.x * ring.ry, ring.across.z * ring.ry)
+  if (!room || spans.length === 0) return spans
+  const { middle, cos, sin } = ringIn(ring, shape.position, (dx, dz) => unrotateLocal(shape, dx, dz))
   const inRoom = (a: number) => {
     const x = middle.x + cos.x * Math.cos(a) + sin.x * Math.sin(a)
     const z = middle.z + cos.z * Math.cos(a) + sin.z * Math.sin(a)
@@ -619,17 +716,7 @@ function withoutName(spans: HomeLoopSpan[], ring: Ring, shape: NodeItem): HomeLo
     ...[-room.halfWidth, room.halfWidth].flatMap((x) => anglesAt(Math.hypot(cos.x, sin.x), Math.atan2(sin.x, cos.x), x - middle.x)),
     ...[room.top, room.bottom].flatMap((z) => anglesAt(Math.hypot(cos.z, sin.z), Math.atan2(sin.z, cos.z), z - middle.z)),
   ].sort((a, b) => a - b)
-  return spans.flatMap(({ from, to }) => {
-    const stops = [from, ...sides.filter((a) => a > from && a < to), to]
-    const outside: HomeLoopSpan[] = []
-    for (let at = 1; at < stops.length; at++) {
-      if (inRoom((stops[at - 1] + stops[at]) / 2)) continue
-      const last = outside.at(-1)
-      if (last?.to === stops[at - 1]) last.to = stops[at]
-      else outside.push({ from: stops[at - 1], to: stops[at] })
-    }
-    return outside
-  })
+  return spans.flatMap(({ from, to }) => stretches([from, ...sides.filter((a) => a > from && a < to), to], (a) => !inRoom(a)))
 }
 
 /**
@@ -637,22 +724,26 @@ function withoutName(spans: HomeLoopSpan[], ring: Ring, shape: NodeItem): HomeLo
  * shapes, from the home's outline to the end's and back, less where it would cross the name under either. So the
  * shapes lie over the line whatever they are made of, and no name is struck through by its own loop. A half that
  * never comes out from under the shapes has no stretch. A loop that is drawn out to a place has no shape at its
- * end (`end` is null): its line runs to its end's tip. Of a ring beside its pair each half is drawn from where
- * it comes out from under both shapes to its outer tip.
+ * end (`end` is null): its line runs to its end's tip. A ring round its pair is drawn whole, from tip to tip; on
+ * its way to the ring between them each half may have several stretches, wherever it lies outside both shapes.
  */
 export function shownSpans(laid: LaidHomeLoop, home: NodeItem, end: NodeItem | null): { wayOut: HomeLoopSpan[]; wayBack: HomeLoopSpan[] } {
-  const ends: Ends = end ? pairOf(home, end) : { home: bodyOf(home), end: placeBody(laid.endTip), beside: false }
+  const ends: Ends = end ? pairOf(home, end) : { home: bodyOf(home), end: placeBody(laid.endTip), round: false }
   const [wayOut, wayBack] = [WAY_OUT, WAY_BACK].map((half) => {
-    const span = bodySpan(laid, ends, half)
-    const outside = span ? withoutName([span], laid, home) : []
+    const outside = withoutName(outsideSpans(laid, ends, half), laid, home)
     return end ? withoutName(outside, laid, end) : outside
   })
   return { wayOut, wayBack }
 }
 
-/** The way back of a laid loop outside its two shapes, from the end's outline to the home's, whatever name it crosses; null where it never comes out from under them. */
+/**
+ * The way back of a laid loop outside its two shapes, from the end's outline to the home's, whatever name it
+ * crosses: one stretch, of a ring round its pair from the first place outside both shapes to the last. Null where
+ * it never comes out from under them.
+ */
 export function wayBackOutside(laid: LaidHomeLoop, home: NodeItem, end: NodeItem): HomeLoopSpan | null {
-  return bodySpan(laid, pairOf(home, end), WAY_BACK)
+  const outside = outsideSpans(laid, pairOf(home, end), WAY_BACK)
+  return outside.length > 0 ? { from: outside[0].from, to: outside[outside.length - 1].to } : null
 }
 
 /** Where two straight pieces cross, or null. */

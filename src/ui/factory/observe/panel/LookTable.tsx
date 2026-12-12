@@ -1,4 +1,5 @@
 import { Fragment } from 'react'
+import { goingSelected } from '../../../../commands/selectedByGoing'
 import { stageScope, useRun } from '../../../../factory'
 import { LOOKS } from '../../../../factory/observe'
 import type { Look, LookTable as LookTableData } from '../../../../factory/observe'
@@ -66,6 +67,7 @@ function scopeOnStage(): string {
 
 function selectShape(nodeId: ID): void {
   useUI.getState().select({ nodeIds: [nodeId], edgeIds: [] })
+  goingSelected(useUI.getState().selection)
 }
 
 /** A table a look gives, whatever of it is there: its sentence, its facts, its rows and its lists. */

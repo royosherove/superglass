@@ -1,6 +1,6 @@
 import { OrthographicCamera, PerspectiveCamera } from 'three'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { createDocument, createLayer, createNode } from '../../../model/defaults'
+import { createDocument, createEdge, createLayer, createNode } from '../../../model/defaults'
 import { layerElevation } from '../../../model/layers'
 import type { ArchDocument, NodeItem } from '../../../model/types'
 import { pickDropHit, pickDropTarget } from '../../handles/dropTarget'
@@ -8,7 +8,7 @@ import { pickNode } from '../../interaction/pick'
 import { resetDive } from '../../layerDive'
 import { sheetRectOf } from '../bounds'
 import { stageView } from '../viewState'
-import { pointThroughSheets, pointUnderFloor } from './floorView'
+import { edgeThroughSheets, pointThroughSheets, pointUnderFloor } from './floorView'
 import { floorAlong } from './solid'
 
 /**
@@ -85,6 +85,27 @@ describe('how much of a point shows through the sheets, for what is drawn over e
     stageView.flat = 1
     const camera = above(new PerspectiveCamera(35, 1.6, 1, 100000), doc)
     expect(pointThroughSheets(camera, doc.nodes.on_base.position.x, layerElevation(doc, 'base') + 1, doc.nodes.on_base.position.z, doc)).toBe(1)
+  })
+})
+
+describe('how much of a connector shows through the sheets, for its label', () => {
+  /** The stack with a second shape on the bottom layer and the connector `e` between the two. */
+  function joined(solid: Parameters<typeof sample>[0] = {}): ArchDocument {
+    const doc = sample(solid)
+    doc.nodes.beside = createNode({ id: 'beside', layerId: 'base', x: doc.nodes.on_base.position.x + 400 })
+    doc.edges.e = createEdge({ id: 'e', source: 'on_base', target: 'beside' })
+    return doc
+  }
+  const through = (doc: ArchDocument, id = 'e') => edgeThroughSheets(doc, { id }, above(new PerspectiveCamera(35, 1.6, 1, 100000), doc))
+
+  it('is what the place of its label shows: all of it with no solid sheet, a share under a sheet in between, nothing under a floor', () => {
+    expect(through(joined())).toBe(1)
+    expect(through(joined({ mid: 0.75 }))).toBeCloseTo(0.25, 9)
+    expect(through(joined({ mid: 0.5, top: 0.5 }))).toBeCloseTo(0.25, 9)
+    expect(through(joined({ mid: 1 }))).toBe(0)
+    // A connector the drawing does not have, and a stage with no camera: nothing is held back.
+    expect(through(joined({ mid: 0.75 }), 'none')).toBe(1)
+    expect(edgeThroughSheets(joined({ mid: 0.75 }), { id: 'e' }, null)).toBe(1)
   })
 })
 

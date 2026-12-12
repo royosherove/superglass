@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
-import { openApp, shapeOnPage, toSettingsTab } from './helpers.ts'
+import { openApp, shapeOnPage, toSettingsTab, viewAtRest } from './helpers.ts'
 
 /**
  * The marker on what is selected (src/scene/hereMarker), with a real pointer and real keys: where it stands at
@@ -483,5 +483,67 @@ test('with Appears kept at After going to an item a click on a shape draws no ma
   await page.mouse.click(at.x, at.y)
   await expect.poll(async () => (await read(page, another)).selected).toEqual([another])
   await expect.poll(async () => (await read(page, another)).marker).toBeNull()
+  expect(errors).toEqual([])
+})
+
+/** Two new shapes under the drawing that send work round for ever, the first fed by `from`: one thing to fix in Build. */
+const addRound = (page: Page, from: string) =>
+  page.evaluate((source) => {
+    const store = window.__app.useDoc.getState()
+    const nodes = Object.values(store.doc.nodes) as Array<{ id: string; layerId: string; position: { x: number; z: number } }>
+    const { layerId } = nodes.find((node) => node.id === source)!
+    const x = Math.min(...nodes.map((node) => node.position.x))
+    const z = Math.max(...nodes.map((node) => node.position.z)) + 240
+    store.addNode({ id: 'n_round_a', label: 'Round A', layerId, x, z })
+    store.addNode({ id: 'n_round_b', label: 'Round B', layerId, x: x + 320, z })
+    for (const [start, end] of [[source, 'n_round_a'], ['n_round_a', 'n_round_b'], ['n_round_b', 'n_round_a']]) store.addEdge({ source: start, target: end })
+  }, from)
+
+/** Gives the shape a diagram inside that holds two shapes. The stage stays at the top. */
+const addDiagramInside = (page: Page, id: string) =>
+  page.evaluate((shape) => {
+    const store = () => window.__app.useDoc.getState()
+    store().createSubDiagram(shape)
+    store().enterDiagram(shape)
+    const layerId = store().doc.layers[0].id as string
+    store().addNode({ layerId, label: 'Reads', x: 0, z: 0 })
+    store().addNode({ layerId, label: 'Writes', x: 420, z: 180 })
+    store().exitDiagram()
+  }, id)
+
+const openDiagram = (page: Page) => page.evaluate(() => (window.__app.useDoc.getState().doc.openDiagramId ?? null) as string | null)
+
+test('with Appears kept at After going to an item the marker stands on the shape of a thing to fix gone to in Build and on the shape that a closed diagram folded back into; a click on another shape takes it away', async ({ page }) => {
+  await keeps(page, '{"shown":"always","appears":"going"}')
+  const errors = await openApp(page, EXAMPLE)
+  await addRound(page, SHAPE)
+
+  // Build: a press on the sentence of the first row of the list of what to fix goes to what it is about (a press on a fix would apply it).
+  await expect(page.locator('.bc-check .bc-note')).toContainText('1 to fix')
+  await run(page, 'build.findings')
+  await page.locator('[data-testid="build-fixlist"] [data-finding] .build-fix__say').first().click()
+  await expect.poll(async () => (await read(page, SHAPE)).selected).toHaveLength(1)
+  const [toFix] = (await read(page, SHAPE)).selected
+  await standsAt(page, toFix)
+
+  // A click on the other shape of the round takes the marker away; the diagram inside it is opened and Escape closes it.
+  const holds = toFix === 'n_round_a' ? 'n_round_b' : 'n_round_a'
+  await addDiagramInside(page, holds)
+  await viewAtRest(page)
+  const inside = await shapeOnPage(page, holds)
+  await page.mouse.click(inside.x, inside.y)
+  await expect.poll(async () => (await read(page, holds)).selected).toEqual([holds])
+  await expect.poll(async () => (await read(page, holds)).marker).toBeNull()
+  await page.keyboard.press('Control+Enter')
+  await expect.poll(() => openDiagram(page)).not.toBeNull()
+  await viewAtRest(page)
+  await page.keyboard.press('Escape')
+  await expect.poll(() => openDiagram(page)).toBeNull()
+  await standsAt(page, holds)
+
+  const at = await shapeOnPage(page, toFix)
+  await page.mouse.click(at.x, at.y)
+  await expect.poll(async () => (await read(page, toFix)).selected).toEqual([toFix])
+  await expect.poll(async () => (await read(page, toFix)).marker).toBeNull()
   expect(errors).toEqual([])
 })

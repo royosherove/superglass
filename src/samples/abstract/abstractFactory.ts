@@ -20,7 +20,7 @@ import { needsWords, slotWords } from './sharedWords'
  * what fills each slot.
  *
  * The first phase is the design alone, with no product anywhere. The later phase is one way to fill the ten
- * slots: a row of name plates on the layer of the products, each straight south of its slot and joined to it by
+ * slots: a row of products on the layer of the products, each straight south of its slot and joined to it by
  * a dotted line.
  *
  * A solid line is a piece of work moving on. A dashed line from a station down to a slot says that the station
