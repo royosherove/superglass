@@ -1,0 +1,9 @@
+{
+  "name": "Cloudflare CDN",
+  "label": "CDN",
+  "hint": "Keeps copies of a site near the people who ask for it",
+  "like": "gateway",
+  "glyph": "globe",
+  "style": { "fill": "#b15507" },
+  "order": 3480
+}

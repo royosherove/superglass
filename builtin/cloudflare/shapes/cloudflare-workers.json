@@ -1,0 +1,9 @@
+{
+  "name": "Cloudflare Workers",
+  "label": "Workers",
+  "hint": "Code that runs on Cloudflare when a request comes in",
+  "like": "function",
+  "glyph": "file-code",
+  "style": { "fill": "#b15507" },
+  "order": 3400
+}

@@ -1,4 +1,4 @@
-import { COPIED_KINDS, nameOf, PACK_LIMITS, readManifest } from '../extend/packs/manifest'
+import { COPIED_KINDS, nameOf, PACK_FILE, PACK_LIMITS, readManifest } from '../extend/packs/manifest'
 import type { PackKind } from '../extend/packs/manifest'
 import { cutTo, oneLine } from '../model/line'
 import { readShape } from './shape'
@@ -49,6 +49,10 @@ export interface PackTaken<Kind extends string, Group extends string> {
   use?: string
   /** How its shapes go together, where its small file says so. */
   together?: string
+  /** False where its small file says that it stays off the left bar until a person ticks it: read on the shipped road alone. */
+  bar?: false
+  /** What it owes the owners of the names it uses, where its small file says so: read on the shipped road alone. */
+  notice?: string
 }
 
 /** A shape with its `order`: the number past every number where its file says none, so that it stands last. */
@@ -63,7 +67,7 @@ function byOrder(a: Placed<string, string>, b: Placed<string, string>): number {
 }
 
 export function takePack<Kind extends string, Group extends string>(found: PackFound, road: Road, lists: ShapeLists<Kind, Group>): PackTaken<Kind, Group> {
-  const read = readManifest(found.manifest, READS[road])
+  const read = readManifest(found.manifest, READS[road], PACK_FILE, road === 'shipped')
   if (!read.ok) return { id: found.id, name: nameOf({ name: '' }, found.id), about: '', release: '', brings: [], shapes: [], orders: new Map(), left: [], faults: read.faults }
 
   const { said } = read

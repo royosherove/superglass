@@ -607,3 +607,15 @@ AWS Continuum for software supply chain	aws-continuum-software-supply-chain
 AWS Continuum for agents	aws-continuum-agents
 AWS Continuum for threats	aws-continuum-threats
 AWS Continuum web app	aws-continuum-web-app
+Cloudflare Workers	cloudflare-workers
+Cloudflare Pages	cloudflare-pages
+Cloudflare R2	cloudflare-r2
+Cloudflare D1	cloudflare-d1
+Cloudflare KV	cloudflare-kv
+Cloudflare Durable Objects	cloudflare-durable-objects
+Cloudflare Queues	cloudflare-queues
+Cloudflare DNS	cloudflare-dns
+Cloudflare CDN	cloudflare-cdn
+Cloudflare Load Balancing	cloudflare-load-balancing
+Cloudflare WAF	cloudflare-waf
+Cloudflare Tunnel	cloudflare-tunnel

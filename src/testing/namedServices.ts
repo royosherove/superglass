@@ -1,3 +1,5 @@
+import { MAKER_SHAPES } from './makerPacks.ts'
+
 /**
  * The named services that have a shape of their own in the pack of their kind, each by its id with the name a
  * person types and the general shape that it is most like: it does in a run what that shape does. `after` names
@@ -28,5 +30,9 @@ export const CLAUDE_PLATFORM_DRAWN: readonly { set: string; turns: string }[] = 
 /** Whether an icon set has drawn Claude Platform: its folder then holds one file more than the folder of a set that has not. */
 export const hasDrawnClaudePlatform = (set: string): boolean => CLAUDE_PLATFORM_DRAWN.some((drawn) => drawn.set === set)
 
-/** The named services that Icon tiles has no file for yet: the app makes the tile of each from its shape's file. A service leaves this list when a picture of its own is drawn for it; a file that only repeats the tile that the app makes is not added. */
-export const TILE_NOT_DRAWN_YET: readonly string[] = ['github-issues', 'notion', 'e2b', 'octopus-deploy', 'datadog']
+
+/**
+ * The named services and the shapes of a cloud maker's services that Icon tiles has no file for yet: the app makes the tile of each from its shape's
+ * file. A shape leaves this list when its file is drawn.
+ */
+export const TILE_NOT_DRAWN_YET: readonly string[] = ['github-issues', 'notion', 'e2b', 'octopus-deploy', 'datadog', ...MAKER_SHAPES.map((shape) => shape.id)]

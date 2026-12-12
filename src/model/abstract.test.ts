@@ -6,6 +6,7 @@ import signs from '../art/signs.json'
 import { fallbackTile } from '../art/tile'
 import { wearsPictureOf } from '../art/wears'
 import { shippedPacks } from '../packs/shipped'
+import { MAKER_SHAPES } from '../testing/makerPacks'
 import { libraryEntries, searchLibrary } from '../ui/rail/library'
 import { conceptById, conceptLook, CONCEPTS, SHIPPED_PACKS } from './defaults'
 import type { ConceptSpec } from './defaults'
@@ -58,11 +59,12 @@ describe('the shapes of the pack "Abstract bindings"', () => {
     expect(CONCEPTS.filter((spec) => spec.id.startsWith('abstract-')).map((spec) => spec.id)).toEqual(IDS)
   })
 
-  it('stand at the end of Architecture, each under its name and its label, with the outline and the colour of its kind', () => {
+  it('stand at the end of Architecture, before the services of a cloud maker, each under its name and its label, with the outline and the colour of its kind', () => {
     for (const { id, name, label, kind, fill } of SHAPES) {
       expect(concept(id), id).toMatchObject({ name, label, group: 'Architecture', kind, style: { fill } })
     }
-    expect(CONCEPTS.filter((spec) => spec.group === 'Architecture').map((spec) => spec.id).slice(-IDS.length)).toEqual(IDS)
+    const ofAMaker = new Set(MAKER_SHAPES.map((shape) => shape.id))
+    expect(CONCEPTS.filter((spec) => spec.group === 'Architecture' && !ofAMaker.has(spec.id)).map((spec) => spec.id).slice(-IDS.length)).toEqual(IDS)
   })
 
   it('name none of twenty makers and products in a name, a label, a hint or the words they are found by', () => {

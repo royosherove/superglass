@@ -1,0 +1,12 @@
+{
+  "format": "superglass-pack",
+  "version": 1,
+  "name": "Cloudflare services",
+  "about": "Cloudflare's services as shapes drawn by Superglass: code, the stores it uses and what stands in front of an origin.",
+  "use": "When a system runs on Cloudflare or stands behind it. For the frames round it, see Cloud; for the general shapes, see Architecture.",
+  "together": "A request comes by DNS, through the CDN and the WAF, to a Worker, or through a Tunnel to an origin. A Worker reads and writes R2, D1, KV and Queues.",
+  "bar": false,
+  "notice": "Cloudflare®, Cloudflare Workers®, Cloudflare Pages™, Durable Objects™ and Cloudflare Tunnel™ are trademarks and/or registered trademarks of Cloudflare, Inc. in the United States and other jurisdictions. The shapes in this pack are Superglass's own drawings, not Cloudflare's icons. Superglass is not affiliated with Cloudflare or endorsed by it.",
+  "release": "1.0.0",
+  "brings": { "shapes": { "contract": 1 } }
+}

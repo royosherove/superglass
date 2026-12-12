@@ -65,6 +65,8 @@ export interface PackFacts {
   use?: string
   /** How its shapes go together, where its small file says so. */
   together?: string
+  /** What it owes the owners of the names it uses, where its small file says so. */
+  notice?: string
   /** Its shapes in the catalogue's order. */
   shapes: ShapeFacts[]
   /** The categories its shapes are of, in the Library's order. */
@@ -140,6 +142,7 @@ function factsOf(pack: Shipped, packs: readonly Shipped[], doc: ArchDocument): P
     about: pack.about,
     ...(pack.use !== undefined && { use: pack.use }),
     ...(pack.together !== undefined && { together: pack.together }),
+    ...(pack.notice !== undefined && { notice: pack.notice }),
     shapes: pack.shapes.map((shape) => shapeFacts(shape, ownWords, doc)),
     groups,
     goesWith: besideAShape.map(goesWithFact),

@@ -63,6 +63,8 @@ export const PACK_LIMITS = {
   samples: 6,
   /** Characters of one sentence a pack's row says: a longer one is cut there, and says so. */
   sentence: 1_000,
+  /** What a pack that comes with the app owes the owners of the names it uses: one line. */
+  notice: 600,
 } as const
 
 /** What a pack may bring, with the contract of each kind that this app reads: one row a kind. */
@@ -107,6 +109,10 @@ export interface PackSaid {
   license?: string
   /** The ids of its shapes that it wants a list to show, `PACK_LIMITS.samples` at the most. Not there where the file names none. */
   samples?: string[]
+  /** False where a pack that comes with the app says that it stays off the left bar until a person ticks it. Not there in any other pack. */
+  bar?: false
+  /** What a pack that comes with the app owes the owners of the names it uses: one line, which its page ends with. Not there in any other pack. */
+  notice?: string
 }
 
 export type ManifestRead = { ok: true; said: PackSaid } | { ok: false; faults: string[] }
@@ -166,6 +172,8 @@ export interface PackShapes {
 }
 
 const SAID: readonly string[] = ['format', 'version', 'name', 'about', 'release', 'brings', 'use', 'together', 'author', 'license', 'samples']
+/** What only a pack that comes with the app may say. In a pack that a person copied each is a property that the app does not know. */
+const SAID_HERE_ONLY: readonly string[] = ['bar', 'notice']
 
 function bringsLike(kinds: readonly PackKind[]): string {
   return `{ ${kinds.map((kind) => `"${kind}": { "contract": ${BRINGS[kind]} }`).join(', ')} }`
@@ -234,6 +242,12 @@ function samplesOrLeft(raw: unknown, left: string[]): string[] {
   return ids.slice(0, PACK_LIMITS.samples)
 }
 
+/** Whether a file says that its pack stays off the left bar: `"bar": false`. Anything else under that key is left and said. */
+function staysOffBar(raw: Record<string, unknown>, left: string[]): boolean {
+  if (raw.bar !== undefined && raw.bar !== false) left.push(`"bar" can only be false, for a pack that stays off the left bar until it is ticked; it is ${describe(raw.bar)}. It was left.`)
+  return raw.bar === false
+}
+
 /** The kinds the file names that this app takes; what it leaves is said in `left`, what is written wrongly in `faults`. */
 function bringsOf(raw: unknown, kinds: readonly PackKind[], faults: string[], left: string[]): PackKind[] {
   if (!isRecord(raw)) {
@@ -262,9 +276,10 @@ function bringsOf(raw: unknown, kinds: readonly PackKind[], faults: string[], le
 
 /**
  * Reads the text of a pack's small file, taking the `kinds` its caller reads; `file` is the name of the file that
- * the text came from. A file with a fault says each in a sentence, and its pack brings nothing.
+ * the text came from. A file with a fault says each in a sentence, and its pack brings nothing. `shipped` is true
+ * for a pack that comes with the app: only its reader says so, and only then are `bar` and `notice` read.
  */
-export function readManifest(text: string, kinds: readonly PackKind[] = COPIED_KINDS, file: string = PACK_FILE): ManifestRead {
+export function readManifest(text: string, kinds: readonly PackKind[] = COPIED_KINDS, file: string = PACK_FILE, shipped = false): ManifestRead {
   let raw: unknown
   try {
     raw = jsonOf(text)
@@ -290,10 +305,14 @@ export function readManifest(text: string, kinds: readonly PackKind[] = COPIED_K
   const license = lineOrLeft(raw, 'license', PACK_LIMITS.license, left)
   const samples = samplesOrLeft(raw.samples, left)
   const brings = bringsOf(raw.brings, kinds, faults, left)
+  const offBar = shipped && staysOffBar(raw, left)
+  const notice = shipped ? lineOrLeft(raw, 'notice', PACK_LIMITS.notice, left) : ''
+  const known = shipped ? [...SAID, ...SAID_HERE_ONLY] : SAID
   for (const key of Object.keys(raw)) {
-    if (!SAID.includes(key)) left.push(`Ignored the unknown property ${describe(key)}.`)
+    if (!known.includes(key)) left.push(`Ignored the unknown property ${describe(key)}.`)
   }
   if (faults.length > 0) return { ok: false, faults }
   const more = { ...(use && { use }), ...(together && { together }), ...(author && { author }), ...(license && { license }), ...(samples.length > 0 && { samples }) }
-  return { ok: true, said: { name, about, release, brings, left, ...more } }
+  const hereOnly = { ...(offBar && { bar: false as const }), ...(notice && { notice }) }
+  return { ok: true, said: { name, about, release, brings, left, ...more, ...hereOnly } }
 }

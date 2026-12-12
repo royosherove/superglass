@@ -54,6 +54,18 @@ const WEARS: ReadonlyMap<string, string> = new Map([
   ['claude-platform', 'llm-inference'],
   ['octopus-deploy', 'deploy'],
   ['datadog', 'monitoring'],
+  ['cloudflare-workers', 'function'],
+  ['cloudflare-pages', 'service'],
+  ['cloudflare-r2', 'storage'],
+  ['cloudflare-d1', 'database'],
+  ['cloudflare-kv', 'database'],
+  ['cloudflare-durable-objects', 'service'],
+  ['cloudflare-queues', 'queue'],
+  ['cloudflare-dns', 'gateway'],
+  ['cloudflare-cdn', 'gateway'],
+  ['cloudflare-load-balancing', 'gateway'],
+  ['cloudflare-waf', 'egress-gateway'],
+  ['cloudflare-tunnel', 'service'],
 ])
 
 /** The concept whose picture a concept wears in a set that has not drawn it, by id; undefined for any other id. */

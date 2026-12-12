@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { CONCEPTS, conceptById, conceptLook, createDocument, createNode, KINDS } from '../model/defaults'
 import { applyShapeTheme } from '../model/themes'
+import { MAKER_SHAPES } from '../testing/makerPacks'
 import { TILE_NOT_DRAWN_YET } from '../testing/namedServices'
 import { parseArtwork } from './parse'
 import { CLASSIC_THEME, packArtIds, packArtwork, registerShapeTheme, themeArtId } from './registry'
@@ -25,6 +26,13 @@ const NAMED_SERVICE_GLYPHS: Record<string, string> = {
   'octopus-deploy': 'layers', datadog: 'chart-line',
 }
 
+/** The sign of each service of a cloud maker: what the service does. No two shapes of one pack carry the same. */
+const MAKER_GLYPHS: Record<string, string> = {
+  'cloudflare-workers': 'file-code', 'cloudflare-pages': 'app-window', 'cloudflare-r2': 'archive', 'cloudflare-d1': 'table',
+  'cloudflare-kv': 'key-round', 'cloudflare-durable-objects': 'box', 'cloudflare-queues': 'layers-2', 'cloudflare-dns': 'compass',
+  'cloudflare-cdn': 'globe', 'cloudflare-load-balancing': 'split', 'cloudflare-waf': 'shield', 'cloudflare-tunnel': 'cable',
+}
+
 /** The last column of the table of 7.1, for the forty-five parts that are not zones, and "External system" (7.2). */
 const GLYPHS: Record<string, string> = {
   'domain-owner': 'user-check', 'factory-engineer': 'user-cog', swarm: 'boxes', 'reviewer-agent': 'eye',
@@ -40,6 +48,7 @@ const GLYPHS: Record<string, string> = {
   'egress-gateway': 'external-link', 'audit-log': 'file-search', budget: 'scale', 'kill-switch': 'power',
   external: 'building-2',
   ...NAMED_SERVICE_GLYPHS,
+  ...MAKER_GLYPHS,
 }
 
 /** The six zones among the fifty-one parts of 7.1: the table gives them no glyph, and a zone stays a region. */
@@ -51,25 +60,27 @@ const WITH_GLYPH = CONCEPTS.filter((concept) => concept.glyph !== undefined)
 const GLYPH_NAMES = JSON.parse(readFileSync(fileURLToPath(new URL('../glyphs/names.json', import.meta.url)), 'utf8')) as string[]
 
 describe('the glyph of a concept', () => {
-  it('is set for the forty-five new parts that are not zones and for "External system", as the specification names them, and for the six named services', () => {
+  it('is set for the forty-five new parts that are not zones and for "External system", as the specification names them, for the six named services and for the twelve services of Cloudflare, each of those with a sign that no other of its pack has', () => {
     expect(Object.fromEntries(WITH_GLYPH.map((concept) => [concept.id, concept.glyph]))).toEqual(GLYPHS)
-    expect(WITH_GLYPH).toHaveLength(52)
+    expect(WITH_GLYPH).toHaveLength(64)
+    expect(Object.keys(MAKER_GLYPHS)).toEqual(MAKER_SHAPES.map((shape) => shape.id))
+    expect(new Set(Object.values(MAKER_GLYPHS)).size).toBe(MAKER_SHAPES.length)
   })
 
   it('names a glyph of the list the app is made with', () => {
     for (const concept of WITH_GLYPH) expect(GLYPH_NAMES, `${concept.id}: ${concept.glyph}`).toContain(concept.glyph)
   })
 
-  it('is on no zone, and on no part of the general vocabularies but "External system"', () => {
+  it('is on no zone, and on no part of the general vocabularies but "External system" and the services of a cloud maker that stand in Architecture by the shape that each is like', () => {
     for (const id of ZONES) {
       expect(conceptById(id)?.kind, id).toBe('zone')
       expect(conceptById(id)?.glyph, id).toBeUndefined()
     }
     expect(WITH_GLYPH.filter((concept) => concept.kind === 'zone')).toEqual([])
-    expect(WITH_GLYPH.filter((concept) => concept.group === 'Flow' || concept.group === 'Architecture').map((concept) => concept.id)).toEqual(['external'])
+    expect(WITH_GLYPH.filter((concept) => concept.group === 'Flow' || concept.group === 'Architecture').map((concept) => concept.id)).toEqual(['external', ...MAKER_SHAPES.map((shape) => shape.id).filter((id) => conceptById(id)?.group === 'Architecture')])
   })
 
-  it('has a picture among the Icon tiles, one for each: a file, or for a named service whose file is not drawn yet the tile that the app makes', () => {
+  it('has a picture among the Icon tiles, one for each: a file, or for a named service or a service of a cloud maker whose file is not drawn yet the tile that the app makes', () => {
     const files = packArtIds()
     for (const concept of WITH_GLYPH) {
       expect(files.includes(`tiles/${concept.id}`), concept.id).toBe(!TILE_NOT_DRAWN_YET.includes(concept.id))

@@ -1,0 +1,9 @@
+{
+  "name": "Cloudflare Tunnel",
+  "label": "Tunnel",
+  "hint": "Lets Cloudflare reach a server in your own network without opening it to the internet",
+  "like": "service",
+  "glyph": "cable",
+  "style": { "fill": "#b15507" },
+  "order": 3510
+}

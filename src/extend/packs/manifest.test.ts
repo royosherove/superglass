@@ -129,6 +129,38 @@ describe('the small file of a pack', () => {
     }
   })
 
+  it('reads "bar": false only of a pack that comes with the app: it keeps the pack off the left bar until it is ticked; any other value is left and said', () => {
+    const shipped = (over: Record<string, unknown>) => taken(readManifest(file(over), ['icons'], PACK_FILE, true))
+    expect(shipped({ bar: false })).toMatchObject({ bar: false, left: [] })
+    expect(Object.keys(shipped({}))).not.toContain('bar')
+    for (const value of [true, 'no', 0, null]) {
+      const said = shipped({ bar: value })
+      expect(Object.keys(said), String(value)).not.toContain('bar')
+      expect(said.left, String(value)).toEqual([expect.stringMatching(/^"bar" can only be false, for a pack that stays off the left bar until it is ticked; it is .+\. It was left\.$/)])
+    }
+  })
+
+  it('tells a pack that did not come with the app that "bar" is a property the app does not know, and takes nothing of it', () => {
+    const said = taken(readManifest(file({ bar: false })))
+    expect(said.left).toEqual(['Ignored the unknown property "bar".'])
+    expect(Object.keys(said)).not.toContain('bar')
+  })
+
+  it('reads the notice only of a pack that comes with the app: one line of 600 characters at the most, and none where the file gives none', () => {
+    const shipped = (over: Record<string, unknown>) => taken(readManifest(file(over), ['icons'], PACK_FILE, true))
+    expect(shipped({ notice: '  Hello is a trademark\nof its owner.  ' })).toMatchObject({ notice: 'Hello is a trademark of its owner.', left: [] })
+    expect(shipped({ notice: 'n'.repeat(700) }).notice).toHaveLength(PACK_LIMITS.notice)
+    expect(PACK_LIMITS.notice).toBe(600)
+    expect(Object.keys(shipped({ notice: ' ' }))).not.toContain('notice')
+    expect(shipped({ notice: 7 })).toMatchObject({ left: ['"notice" must be a text; it is 7. It was left.'] })
+  })
+
+  it('tells a pack that did not come with the app that "notice" is a property the app does not know, and takes nothing of it', () => {
+    const said = taken(readManifest(file({ notice: 'Hello is a trademark of its owner.' })))
+    expect(said.left).toEqual(['Ignored the unknown property "notice".'])
+    expect(Object.keys(said)).not.toContain('notice')
+  })
+
   it('leaves a "use" or a "together" that is no text and says so: the pack is taken, as it was before these two were read', () => {
     const said = taken(readManifest(file({ use: ['often'], together: 7 })))
     expect(said).toEqual({

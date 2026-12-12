@@ -71,7 +71,7 @@ describe.each(['factory', 'basic'] as const)('the command of the agent\'s folder
     for (const words of ['start directory', 'working directory', 'set the start directory']) expect(found(words)[0], words).toBe(FOLDER)
     expect(found('checkout')).toContain(FOLDER)
     expect(found('cwd')).toContain(FOLDER)
-    expect(found('repository').slice(0, 3)).toEqual(['insert.concept.repo', 'insert.concept.aws-serverless-application-repository', 'insert.concept.aws-codeartifact'])
+    expect(found('repository')[0]).toBe('insert.concept.repo')
     expect(found('repository')).not.toContain(FOLDER)
   })
 

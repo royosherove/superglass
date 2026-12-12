@@ -92,6 +92,32 @@ describe('trust is the road a pack came by, never a word of the pack', () => {
     expect(taken.left).toContain('Ignored the unknown property "road".')
   })
 
+  it('takes "bar": false on the shipped road alone: a pack that a person copied and that says it is told that the app does not know the property', () => {
+    const says = { ...HELLO, manifest: manifest({ bar: false }) }
+    expect(takePack(says, 'shipped', LISTS)).toMatchObject({ bar: false, left: [] })
+    const copied = takePack(says, 'copied', LISTS)
+    expect(copied.left).toContain('Ignored the unknown property "bar".')
+    expect(Object.keys(copied)).not.toContain('bar')
+  })
+
+  it('takes a notice on the shipped road alone: a pack that a person copied and that says one is told that the app does not know the property', () => {
+    const says = { ...HELLO, manifest: manifest({ notice: 'Hello is a trademark of its owner.' }) }
+    expect(takePack(says, 'shipped', LISTS)).toMatchObject({ notice: 'Hello is a trademark of its owner.', left: [] })
+    const copied = takePack(says, 'copied', LISTS)
+    expect(copied.left).toContain('Ignored the unknown property "notice".')
+    expect(Object.keys(copied)).not.toContain('notice')
+  })
+
+  it('is the one reader that says a small file came with the app: every other call of the reader, the server\'s two among them, hands it three arguments at the most', () => {
+    const root = resolve(import.meta.dirname, '../..')
+    const calls = ['src', 'server', 'cli', 'mcp'].flatMap((folder) => sourcesOf(folder)).flatMap((file) => (readFileSync(resolve(root, file), 'utf8').match(/\breadManifest\([^\n]*/g) ?? []).map((call) => `${file}: ${call}`))
+    expect(calls.filter((call) => !call.startsWith('src/extend/packs/manifest.ts')).sort()).toEqual([
+      'server/packInstall/look.ts: readManifest(textIn(bytes), SERVED_KINDS, small.name)',
+      'server/packs.ts: readManifest(text, SERVED_KINDS, name)',
+      "src/packs/take.ts: readManifest(found.manifest, READS[road], PACK_FILE, road === 'shipped')",
+    ])
+  })
+
   it('is named by one place of the app: the model, as it reads the folders of builtin/', () => {
     const root = resolve(import.meta.dirname, '../..')
     const callers = sourcesOf('src').filter((file) => file !== 'src/packs/take.ts' && /\btakePack\(/.test(readFileSync(resolve(root, file), 'utf8')))

@@ -1,0 +1,9 @@
+{
+  "name": "Cloudflare DNS",
+  "label": "DNS",
+  "hint": "The DNS records of a domain, answered by Cloudflare",
+  "like": "gateway",
+  "glyph": "compass",
+  "style": { "fill": "#b15507" },
+  "order": 3470
+}

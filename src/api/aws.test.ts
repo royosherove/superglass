@@ -71,7 +71,7 @@ describe('the catalogue with AWS\'s set', () => {
       return { id, name, group, kind, label, hint, size: { ...made.size }, picture: made.kind === 'art', fill: made.style.fill }
     })
     expect(full.concepts).toEqual(was)
-    expect(full.concepts).toHaveLength(266)
+    expect(full.concepts).toHaveLength(278)
     expect(full.groups).toEqual([...CONCEPT_GROUPS])
     expect(full.groups).toHaveLength(19)
     expect(full.concepts.some(isAwsConcept)).toBe(false)
@@ -182,10 +182,10 @@ describe('a search looks through the catalogue and AWS\'s set, and who leads is 
     const bedrock = ids(findConcepts('bedrock'))
     expect(bedrock.slice(0, 3)).toEqual(['bedrock', 'llm-inference', 'inference-endpoint'])
     expect(bedrock.slice(3, 6)).toEqual(['aws-bedrock-agents', 'aws-bedrock-knowledge-bases', 'aws-bedrock-guardrails'])
-    // "queue": the catalogue's four, as before, then the C4 model's; AWS SQS follows.
+    // "queue": the catalogue's four, as before, then the C4 model's and Cloudflare's; AWS SQS follows.
     const queue = ids(findConcepts('queue'))
-    expect(queue.slice(0, 5)).toEqual(['event-message', 'merge-queue', 'work-queue', 'queue', 'c4-queue'])
-    expect(queue.indexOf('aws-simple-queue-service')).toBe(5)
+    expect(queue.slice(0, 6)).toEqual(['event-message', 'merge-queue', 'work-queue', 'queue', 'c4-queue', 'cloudflare-queues'])
+    expect(queue.indexOf('aws-simple-queue-service')).toBe(6)
     // "claude": the three Claude concepts, the two older ones first, then the family Bedrock serves.
     expect(ids(findConcepts('claude')).slice(0, 4)).toEqual(['claude-code', 'claude-desktop', 'claude-platform', 'aws-bedrock-anthropic-claude'])
     expect(ids(findConcepts('kiro')).slice(0, 9)).toEqual(['kiro-ide', 'kiro-cli', 'kiro-web', 'kiro-mobile', 'kiro-crew', 'kiro-vscode', 'kiro-acp', 'kiro-headless', 'kiro-power'])

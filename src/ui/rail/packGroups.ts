@@ -69,16 +69,17 @@ export function isGeneralPack(group: string): boolean {
 }
 
 /** Whether a pack holds zones alone: they go round shapes that stand already, by "Put in…", from the Library or after "/". */
-const holdsZonesAlone = (pack: PackGroup): boolean => pack.concepts.every((concept) => concept.kind === 'zone')
+const holdsZonesAlone = (pack: ShippedPack): boolean => pack.shapes.every((shape) => shape.kind === 'zone')
 
 /**
  * The packs that stand on the left bar, in the rail's order. A pack whose folder `chosen` holds stands if it holds
- * true for it; any other pack stands unless it is a general one, Flow or Architecture, or holds only zones.
+ * true for it; any other pack stands unless it is a general one, Flow or Architecture, holds only zones, or its
+ * small file says that it stays off (`"bar": false`).
  */
 export function barPacks(chosen: Readonly<Record<string, boolean>> = {}): PackGroup[] {
   return besideRelatives(shipped())
+    .filter((pack) => (Object.hasOwn(chosen, pack.id) ? chosen[pack.id] : !isGeneralPack(pack.name) && !holdsZonesAlone(pack) && pack.bar !== false))
     .map(asGroup)
-    .filter((pack) => (Object.hasOwn(chosen, pack.pack) ? chosen[pack.pack] : !isGeneralPack(pack.group) && !holdsZonesAlone(pack)))
 }
 
 const CATEGORIES: readonly string[] = CONCEPT_GROUPS

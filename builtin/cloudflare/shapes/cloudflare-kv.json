@@ -1,0 +1,9 @@
+{
+  "name": "Cloudflare KV",
+  "label": "KV",
+  "hint": "A key-value store on Cloudflare",
+  "like": "database",
+  "glyph": "key-round",
+  "style": { "fill": "#b15507" },
+  "order": 3440
+}

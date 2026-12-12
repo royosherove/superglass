@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { hasGlyph } from '../glyphs'
-import { CONCEPT_GROUPS, CONCEPTS, conceptById, createDocument, createEdge, createNode, KINDS } from './defaults'
+import { CONCEPT_GROUPS, CONCEPTS, conceptById, createDocument, createEdge, createNode, KINDS, runsLike } from './defaults'
 import type { NewNodeInput } from './defaults'
 import {
   AUTO_SOURCE,
@@ -210,9 +210,9 @@ const SECTION_6: Array<[family: string, ids: string]> = [
 ]
 const NEW_CONCEPTS = SECTION_6.flatMap(([family, ids]) => ids.split(' ').map((id) => ({ id, family })))
 
-/** What the design gives a shape of this concept: nothing said, then its family's row, then what the concept differs in. */
+/** What the design gives a shape of this concept: nothing said, then its family's row, then what the concept differs in, or what the shape that its file says it is like differs in (`runsLike`). */
 function expectedFor(id: string): { factory: NodeFactory; call: string } {
-  const named = NAMED.find((row) => row.id === id)
+  const named = NAMED.find((row) => row.id === runsLike(id))
   const family = named?.more?.as ?? conceptById(id)?.group ?? ''
   return {
     factory: { ...NOTHING_SAID, ...FAMILY_ROW.get(family), ...named?.differs },
@@ -365,7 +365,7 @@ describe('the defaults by family', () => {
   })
 
   it.each(FAMILIES)('%s: a concept with no row of its own resolves to its family’s', (family, row, call) => {
-    const plain = CONCEPTS.filter((concept) => concept.group === family && !NAMED.some((named) => named.id === concept.id))
+    const plain = CONCEPTS.filter((concept) => concept.group === family && !NAMED.some((named) => named.id === runsLike(concept.id)))
     for (const concept of plain) {
       const { doc, node, factory } = alone({ concept: concept.id })
       expect(node.concept).toBe(concept.id)

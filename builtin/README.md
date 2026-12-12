@@ -48,6 +48,8 @@ How a shape is added, how two are joined, how one is put inside a zone and what 
 - [CI/CD](ci-cd/README.md) (`ci-cd`, 20 shapes): A change's road from build to release: pipelines, the systems that run them, their steps, a registry and
   monitoring.
 - [Cloud](cloud/README.md) (`cloud`, 7 shapes): The frames of a cloud drawing as zones, from an account and a region down to a subnet and a security group.
+- [Cloudflare services](cloudflare/README.md) (`cloudflare`, 12 shapes): Cloudflare's services as shapes drawn by Superglass: code, the stores it uses and what
+  stands in front of an origin.
 - [Context](context/README.md) (`context`, 11 shapes): What an agent knows and remembers: memory, a knowledge base, specs and notes in files, and the files that
   agents share.
 - [Decisions](decisions/README.md) (`decisions`, 6 shapes): Where work is judged and sent one way or another: by a model, a rule, an evaluator, a guardrail or
@@ -87,6 +89,10 @@ How a shape is added, how two are joined, how one is put inside a zone and what 
 - [Pictograms](pictograms/README.md) (`pictograms`, icon set): Every concept is its own bold little picture.
 - [Factory floor](factory-floor/README.md) (`factory-floor`, icon set): The concepts as equipment on a factory floor: robots, operators, machines and stations.
 - [Silhouettes](silhouettes/README.md) (`silhouettes`, icon set): Each family has an outline of its own; the name sits on the shape.
+
+Cloudflare®, Cloudflare Workers®, Cloudflare Pages™, Durable Objects™ and Cloudflare Tunnel™ are trademarks and/or registered trademarks of Cloudflare, Inc. in
+the United States and other jurisdictions. The shapes in this pack are Superglass's own drawings, not Cloudflare's icons. Superglass is not affiliated with
+Cloudflare or endorsed by it.
 <!-- packs:end -->
 
 ## A pack of shapes
@@ -104,6 +110,11 @@ builtin/<pack>/
 
 The small file may also say `use`, when to use the pack (one line of 160 characters), and `together`, how its
 shapes go together (one line of 240). The pack's page shows both.
+
+A pack here may also say `"bar": false`: it then stays off the left bar until a person ticks it in the Library's
+list "On the left bar". And it may say `notice`, one line of 600 characters about the names of others that the
+pack uses: the pack's page ends with it, and so does the list under [The packs](#the-packs). A pack in a
+workspace cannot say either.
 
 ```json
 { "name": "Kiro IDE", "hint": "Agentic coding in the Kiro IDE", "group": "Harnesses", "kind": "box", "style": { "fill": "#8e47ff" }, "size": { "width": 170, "depth": 104, "height": 16 }, "order": 730 }

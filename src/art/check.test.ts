@@ -71,7 +71,7 @@ describe('the seven sets the app ships', () => {
   it('are refused as an added set for the four files they keep and never show, and for nothing else', () => {
     for (const theme of sets) {
       const problems = checkIconSet({ pictures: filesOfSet(theme.id) })
-      // Icon tiles holds 233 files with the four kept: no more than the 235 concepts a set can draw.
+      // Icon tiles holds 233 files with the four kept: no more than the 247 concepts a set can draw.
       expect(problems, theme.id).toEqual([
         'AWS\'s own icon is drawn for "aws-context" in every set: a set has no picture for it.',
         'AWS\'s own icon is drawn for "bedrock" in every set: a set has no picture for it.',
@@ -92,7 +92,7 @@ describe('a set that is added', () => {
     expect(read.problems).toEqual([])
     expect(read.content?.grammar).toEqual({ paper: BLUE, ink: '#ffffff', pen: 2, dash: false, corner: 6, frames: { Agents: 'hexagon', else: 'square' }, sign: 'glyph' })
     expect(Object.keys(read.content?.pictures ?? {})).toEqual(['inbox'])
-    expect(setCounts(read.content!)).toEqual({ own: 1, rest: 234, all: 235 })
+    expect(setCounts(read.content!)).toEqual({ own: 1, rest: 246, all: 247 })
   })
 
   it('names the concept and the rule in every refusal', () => {

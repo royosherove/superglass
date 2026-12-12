@@ -255,5 +255,18 @@
   "open-factory-webhook": { "glyph": "plug-zap", "why": "an outside system plugged in to send events" },
   "open-factory-runner": { "glyph": "container", "why": "the sandbox that work runs in" },
   "open-factory-scorer": { "glyph": "award", "why": "a grade given to finished work" },
-  "open-factory-benchmark": { "glyph": "chart-bar", "why": "results compared side by side" }
+  "open-factory-benchmark": { "glyph": "chart-bar", "why": "results compared side by side" },
+
+  "cloudflare-workers": { "glyph": "file-code", "why": "code that runs when a request comes" },
+  "cloudflare-pages": { "glyph": "app-window", "why": "a site in a browser" },
+  "cloudflare-r2": { "glyph": "archive", "why": "objects put away and kept" },
+  "cloudflare-d1": { "glyph": "table", "why": "rows and columns" },
+  "cloudflare-kv": { "glyph": "key-round", "why": "a value found by its key" },
+  "cloudflare-durable-objects": { "glyph": "box", "why": "one object that keeps its own state" },
+  "cloudflare-queues": { "glyph": "layers-2", "why": "messages stacked until they are taken" },
+  "cloudflare-dns": { "glyph": "compass", "why": "a name that points the way" },
+  "cloudflare-cdn": { "glyph": "globe", "why": "copies near people everywhere" },
+  "cloudflare-load-balancing": { "glyph": "split", "why": "one stream to several servers" },
+  "cloudflare-waf": { "glyph": "shield", "why": "requests are checked before they pass" },
+  "cloudflare-tunnel": { "glyph": "cable", "why": "a private line out of your network" }
 }

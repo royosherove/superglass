@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- New built-in pack, Cloudflare services, with twelve shapes: Workers, Pages, R2, D1, KV, Durable Objects, Queues,
+  DNS, CDN, Load Balancing, WAF and Tunnel. Type "/" and a name such as Cloudflare Workers, or open the Library by
+  pack. To put the pack on the left bar, tick it in the Library's list On the left bar. The shapes are our own
+  drawings; Cloudflare gives no icons for diagrams.
 - In the 3D view too, hold Ctrl (Cmd on a Mac) and drag one of a shape's dots to make a loop. Let go on another shape,
   on the same layer or on another, and the loop runs between the two; let go on empty space and a new shape like the
   first appears there with the loop to it.

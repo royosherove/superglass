@@ -349,6 +349,13 @@ Two shapes to try a pack with.
     expect(packPage(hello)).not.toMatch(/When to use it|How the shapes go together/)
   })
 
+  it('ends with the notice of a pack whose small file says one, as plain text under the shapes; a pack that says none has no such paragraph', () => {
+    const page = packPage({ ...hello, notice: 'Hello is a trademark of its owner. The shapes are our own drawings.' })
+    expect(page).toMatch(/\n\nHello is a trademark of its owner\. The shapes are our own drawings\.\n\n<!-- Made from this pack's files [^\n]*-->\n$/)
+    expect(packPage(hello)).not.toContain('trademark')
+    expect(packPage(hello).split('\n\n')).toHaveLength(page.split('\n\n').length - 1)
+  })
+
   it('says the one category of a pack once, with the command that lists it and in the singular, and no category on a shape', () => {
     const page = packPage({ ...hello, shapes: [{ ...planner, group: 'Access and safety' }, { ...room, group: 'Access and safety' }], groups: ['Access and safety'], alike: [{ id: 'agents', name: 'Agents' }] })
     expect(page).toContain('- Pack `hello`: 2 shapes, all in the category Access and safety (`superglass catalogue --group "Access and safety"`).')
@@ -660,5 +667,11 @@ describe('the list of builtin/README.md, whatever it lists', () => {
     const tools: PackFacts = { id: 'tools', name: 'Tools', about: 'What agents work with.', shapes: [], groups: [], goesWith: [], alike: [] }
     const chalk: SetFacts = { id: 'chalk', name: 'Chalk', about: 'White lines on a dark board.', pictures: 3, shown: [], notShown: 0, wearing: [], made: 0, grammar: false }
     expect(packsList([tools], [chalk])).toBe('- [Tools](tools/README.md) (`tools`, 0 shapes): What agents work with.\n- [Chalk](chalk/README.md) (`chalk`, icon set): White lines on a dark board.')
+  })
+
+  it('ends with the notice of each pack that says one, under a blank line after the last icon set', () => {
+    const tools: PackFacts = { id: 'tools', name: 'Tools', about: 'What agents work with.', notice: 'Tools is a trademark of its owner.', shapes: [], groups: [], goesWith: [], alike: [] }
+    const chalk: SetFacts = { id: 'chalk', name: 'Chalk', about: 'White lines on a dark board.', pictures: 3, shown: [], notShown: 0, wearing: [], made: 0, grammar: false }
+    expect(packsList([tools], [chalk]).split('\n').slice(-3)).toEqual(['- [Chalk](chalk/README.md) (`chalk`, icon set): White lines on a dark board.', '', 'Tools is a trademark of its owner.'])
   })
 })

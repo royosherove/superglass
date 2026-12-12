@@ -1,5 +1,6 @@
 import { chooseShell } from '../../store/shellChoice'
 import type { Shell } from '../../store/shellChoice'
+import { MAKER_SHAPES } from '../../testing/makerPacks'
 import { libraryEntries, searchLibrary } from '../../ui/rail/library'
 import { fold } from '../fuzzy'
 import type { Command } from '../registry'
@@ -9,10 +10,17 @@ import { enter, offered } from './tableStates'
 import { listed } from './testkit'
 
 /**
- * What the walks of newly added shapes share (./cloudLeads.test.ts, ./openFactoryLeads.test.ts, ./namedServicesLeads.test.ts): each types every beginning
+ * What the walks of newly added shapes share (./cloudLeads.test.ts, ./openFactoryLeads.test.ts, ./namedServicesLeads.test.ts, ./makerPacksLeads.test.ts): each types every beginning
  * of the new shapes' words into the list of commands and into the Library, and where a new shape leads it makes the list a second time without the new
  * shapes, which is the list as it was before they came.
  */
+
+/**
+ * The shapes that came after the packs of the three older walks: the services of a cloud maker. A list as it was before an older pack came has none of
+ * them either, so what an older walk says led is what led then.
+ */
+const CAME_LATER: ReadonlySet<string> = new Set(MAKER_SHAPES.map((shape) => shape.id))
+const cameLater = (command: Command): boolean => CAME_LATER.has(command.id.replace('insert.concept.', ''))
 
 /** A list on the whole registry for each typing: the time of a test is not the measure here. */
 export const AS_LONG_AS_IT_TAKES = 900_000
@@ -36,7 +44,7 @@ export function ledElsewhere(typings: readonly string[], isNew: (command: Comman
   chooseShell(shell)
   enter(state)
   const now = offered()
-  const before = now.filter((command) => !isNew(command))
+  const before = now.filter((command) => !isNew(command) && !cameLater(command))
   return typings.flatMap((typed) => {
     const leads = leadsTo(now, typed, toAddAShape).to
     if (leads === undefined || !isNew(leads)) return []
@@ -50,7 +58,7 @@ export function ledElsewhere(typings: readonly string[], isNew: (command: Comman
 /** The typings for which the Library leads with another shape than it led with before the new shapes came, under the older shape that led. */
 export function ledInTheLibrary(typings: readonly string[], isNew: (shape: string) => boolean): Record<string, string[]> {
   const now = libraryEntries()
-  const before = now.filter((entry) => !isNew(entry.id))
+  const before = now.filter((entry) => !isNew(entry.id) && !CAME_LATER.has(entry.id))
   const best = (entries: typeof now, typed: string): string | undefined => {
     const found = searchLibrary(entries, typed)
     return found.entries[found.best]?.id

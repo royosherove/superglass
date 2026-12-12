@@ -1,0 +1,9 @@
+{
+  "name": "Cloudflare WAF",
+  "label": "WAF",
+  "hint": "A web application firewall: checks requests by rules before they reach an app",
+  "like": "egress-gateway",
+  "glyph": "shield",
+  "style": { "fill": "#b15507" },
+  "order": 3500
+}

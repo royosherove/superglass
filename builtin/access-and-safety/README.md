@@ -18,6 +18,7 @@ gateway, and the credential vault adds its secrets to them on the way out. For a
   [addShape](../../docs/api.md#addshape) for an operation.
 - To run a diagram, which sends simulated work through its shapes: `superglass run <diagram>`
   ([Factories and scenarios](../../docs/cli.md#factories-and-scenarios)).
+- Packs with shapes of the same category: [Cloudflare services](../cloudflare/README.md).
 - All packs: [The packs](../README.md#the-packs).
 
 ## Shapes

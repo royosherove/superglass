@@ -232,9 +232,9 @@ function shapesOf(pack: PackFacts): string[][] {
   return [['## Shapes'], wrapped(once.map((said) => said.sentence).join(' ')), pack.shapes.flatMap((shape) => shapeLines(shape, severalCategories, once))]
 }
 
-/** The page of one pack of shapes. */
+/** The page of one pack of shapes. It ends with the pack's notice, where its small file says one. */
 export function packPage(pack: PackFacts): string {
-  return asPage([...aboutPack(pack), items(bullets(pack)), ...shapesOf(pack), [madeFrom('pack', 'shapes/')]])
+  return asPage([...aboutPack(pack), items(bullets(pack)), ...shapesOf(pack), wrapped(pack.notice ?? ''), [madeFrom('pack', 'shapes/')]])
 }
 
 /** A set's id, and the set that a new diagram starts with. */
@@ -368,11 +368,15 @@ export function setForTools(set: SetFacts, say: ToolsSay): string {
   return plain(page, set.id).join('\n\n')
 }
 
-/** The packs of shapes, then the icon sets, as the list of builtin/README.md, "The packs": a line a folder, with the link to its page. */
+/**
+ * The packs of shapes, then the icon sets, as the list of builtin/README.md, "The packs": a line a folder, with the
+ * link to its page. Under the list stands the notice of each pack that says one.
+ */
 export function packsList(packs: readonly PackFacts[], sets: readonly SetFacts[]): string {
   const lines = [
     ...packs.map((pack) => `${linkTo(pack, '')} (\`${pack.id}\`, ${counted(pack.shapes.length, 'shape')}): ${pack.about}`),
     ...sets.map((set) => `${linkTo(set, '')} (\`${set.id}\`, icon set): ${set.about}`),
   ]
-  return lines.flatMap((line) => wrapped(line, '- ', '  ')).join('\n')
+  const notices = packs.flatMap((pack) => (pack.notice === undefined ? [] : ['', ...wrapped(pack.notice)]))
+  return [...lines.flatMap((line) => wrapped(line, '- ', '  ')), ...notices].join('\n')
 }

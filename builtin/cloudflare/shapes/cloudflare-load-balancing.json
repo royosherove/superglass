@@ -1,0 +1,9 @@
+{
+  "name": "Cloudflare Load Balancing",
+  "label": "Load Balancing",
+  "hint": "Spreads incoming requests across several servers",
+  "like": "gateway",
+  "glyph": "split",
+  "style": { "fill": "#b15507" },
+  "order": 3490
+}

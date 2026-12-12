@@ -1,0 +1,9 @@
+{
+  "name": "Cloudflare Queues",
+  "label": "Queues",
+  "hint": "A queue of messages between Workers",
+  "like": "queue",
+  "glyph": "layers-2",
+  "style": { "fill": "#b15507" },
+  "order": 3460
+}

@@ -1,0 +1,9 @@
+{
+  "name": "Cloudflare Durable Objects",
+  "label": "Durable Objects",
+  "hint": "Objects on Cloudflare that each keep their own state",
+  "like": "service",
+  "glyph": "box",
+  "style": { "fill": "#b15507" },
+  "order": 3450
+}

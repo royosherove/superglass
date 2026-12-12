@@ -1,0 +1,9 @@
+{
+  "name": "Cloudflare D1",
+  "label": "D1",
+  "hint": "A SQL database on Cloudflare that Workers read and write",
+  "like": "database",
+  "glyph": "table",
+  "style": { "fill": "#b15507" },
+  "order": 3430
+}

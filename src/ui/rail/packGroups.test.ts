@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { CLASSIC_THEME, shapeThemes } from '../../art'
-import { CONCEPTS } from '../../model/defaults'
+import { CONCEPTS, SHIPPED_PACKS } from '../../model/defaults'
 import { AWS_SECTION } from './aws'
 import { BASIC_SHAPES, factoryFamilies } from './families'
 import { RECENT_SECTION } from './library'
@@ -17,6 +17,7 @@ const NAMES = [
   'Channels',
   'CI/CD',
   'Cloud',
+  'Cloudflare services',
   'Context',
   'Decisions',
   'Environments',
@@ -46,7 +47,7 @@ describe('the packs as the Library groups them', () => {
 
   it('say the folder of each pack and its own sentence', () => {
     expect(packs.map((pack) => pack.pack)).toEqual([
-      'abstract', 'access-and-safety', 'agent-processes', 'agents', 'architecture', 'c4', 'channels', 'ci-cd', 'cloud', 'context', 'decisions',
+      'abstract', 'access-and-safety', 'agent-processes', 'agents', 'architecture', 'c4', 'channels', 'ci-cd', 'cloud', 'cloudflare', 'context', 'decisions',
       'environments', 'extensions', 'flow', 'harnesses', 'kiro', 'models', 'open-factory', 'people', 'strands', 'tests', 'tools', 'triggers', 'work-and-code',
       'workflows',
     ])
@@ -61,7 +62,7 @@ describe('the packs as the Library groups them', () => {
       const own = new Set(pack.concepts.map((concept) => concept.id))
       expect(pack.concepts, pack.group).toEqual(CONCEPTS.filter((concept) => own.has(concept.id)))
     }
-    expect(packs.map((pack) => pack.concepts.length)).toEqual([14, 7, 13, 11, 12, 10, 15, 20, 7, 11, 6, 8, 9, 8, 13, 9, 8, 12, 9, 9, 12, 5, 18, 14, 6])
+    expect(packs.map((pack) => pack.concepts.length)).toEqual([14, 7, 13, 11, 12, 10, 15, 20, 7, 12, 11, 6, 8, 9, 8, 13, 9, 8, 12, 9, 9, 12, 5, 18, 14, 6])
   })
 
   it('have names that begin with the letters of their folders, and none that another section of the Library has', () => {
@@ -98,7 +99,7 @@ describe('the packs on the left bar', () => {
   const NO_CATEGORY = ['Kiro', 'Strands', 'C4 model', 'Open Factory Spec', 'Abstract bindings']
   const concept = (id: string) => CONCEPTS.find((one) => one.id === id)!
 
-  it('are every pack but the two general ones and the pack of zones alone, 22: a pack named as a category where the category’s button stands, Kiro and Strands after Harnesses, “C4 model”, “Open Factory Spec” and “Abstract bindings” last', () => {
+  it('are every pack but the two general ones, the pack of zones alone and the pack that says it stays off, 22: a pack named as a category where the category’s button stands, Kiro and Strands after Harnesses, “C4 model”, “Open Factory Spec” and “Abstract bindings” last', () => {
     expect(bar.map((pack) => pack.group)).toEqual([
       'Agents', 'Agent processes', 'People', 'Channels', 'Triggers', 'Workflows', 'Harnesses', 'Kiro', 'Strands', 'Models', 'Decisions',
       'Context', 'Extensions', 'Tools', 'Work and code', 'CI/CD', 'Tests', 'Environments', 'Access and safety', 'C4 model', 'Open Factory Spec',
@@ -106,7 +107,7 @@ describe('the packs on the left bar', () => {
     ])
     // The buttons of the categories keep the places they have by category.
     expect(bar.map((pack) => pack.group).filter((name) => !NO_CATEGORY.includes(name))).toEqual(factoryFamilies().map((family) => family.group))
-    expect(bar.map((pack) => pack.group).sort()).toEqual(NAMES.filter((name) => !isGeneralPack(name) && name !== 'Cloud').sort())
+    expect(bar.map((pack) => pack.group).sort()).toEqual(NAMES.filter((name) => !isGeneralPack(name) && name !== 'Cloud' && name !== 'Cloudflare services').sort())
   })
 
   it('leave out a pack that holds zones alone, which go round shapes that stand already: “Cloud”', () => {
@@ -120,6 +121,34 @@ describe('the packs on the left bar', () => {
     expect(ticked.map((pack) => pack.group)).toEqual(bar.flatMap((pack) => (pack.group === 'Abstract bindings' ? ['Cloud', pack.group] : [pack.group])))
     expect(ticked.map((pack) => pack.group).slice(-3)).toEqual(['Open Factory Spec', 'Cloud', 'Abstract bindings'])
     for (const theme of shapeThemes()) expect(shownBeforeUse(ticked, theme.id).get('Cloud'), theme.id).toBe('cloud-account')
+  })
+
+  it('leave out the pack whose small file says that it stays off the bar: “Cloudflare services”, which holds no zone', () => {
+    const cloudflare = SHIPPED_PACKS.find((pack) => pack.id === 'cloudflare')
+    expect(cloudflare?.bar).toBe(false)
+    expect(SHIPPED_PACKS.filter((pack) => pack.bar !== undefined).map((pack) => pack.id)).toEqual(['cloudflare'])
+    expect(cloudflare?.shapes.filter((shape) => shape.kind === 'zone')).toEqual([])
+    expect(bar.map((pack) => pack.group)).not.toContain('Cloudflare services')
+  })
+
+  it('put the pack that says it stays off on the bar once it is ticked: “Cloudflare services” last, after “Abstract bindings”, beside the other packs whose first shape is of Architecture, showing Cloudflare Workers in every icon set', () => {
+    const ticked = barPacks({ cloudflare: true })
+    expect(ticked.map((pack) => pack.group)).toEqual([...bar.map((pack) => pack.group), 'Cloudflare services'])
+    expect(ticked.map((pack) => pack.group).slice(-2)).toEqual(['Abstract bindings', 'Cloudflare services'])
+    for (const theme of shapeThemes()) expect(shownBeforeUse(ticked, theme.id).get('Cloudflare services'), theme.id).toBe('cloudflare-workers')
+  })
+
+  it('leave out a pack whose small file says that it stays off the bar, and put it on the bar once it is ticked', () => {
+    const kiro = SHIPPED_PACKS.find((pack) => pack.id === 'kiro')!
+    expect(bar.map((pack) => pack.group)).toContain('Kiro')
+    kiro.bar = false
+    try {
+      expect(barPacks().map((pack) => pack.group)).toEqual(bar.map((pack) => pack.group).filter((name) => name !== 'Kiro'))
+      expect(barPacks({ kiro: true }).map((pack) => pack.group)).toEqual(bar.map((pack) => pack.group))
+    } finally {
+      delete kiro.bar
+    }
+    expect(barPacks()).toEqual(bar)
   })
 
   it('take a pack’s tick only from the object’s own entries: a folder that only its prototype names changes nothing', () => {

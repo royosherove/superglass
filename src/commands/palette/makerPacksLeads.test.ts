@@ -1,0 +1,153 @@
+// @vitest-environment jsdom
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import { conceptById } from '../../model/defaults'
+import { chooseShell } from '../../store/shellChoice'
+import type { Shell } from '../../store/shellChoice'
+import { MAKER_SHAPES } from '../../testing/makerPacks'
+import { libraryEntries, searchLibrary } from '../../ui/rail/library'
+import { registerEveryCommand } from '../defs/everyCommand'
+import { fold } from '../fuzzy'
+import type { Command } from '../registry'
+import type { ListState } from './firstRows'
+import { listOpened } from './openedFor'
+import { AS_LONG_AS_IT_TAKES, ledElsewhere, ledInTheLibrary, leadsTo, typingsOf } from './packLeads'
+import { enter, offered } from './tableStates'
+
+/*
+ * WHAT LEADS FOR THE WORDS OF A CLOUD MAKER'S SERVICES STILL LEADS WHEN THE SERVICES GET SHAPES OF THEIR OWN. Walked on the real registry: every beginning
+ * of each name of ../../testing/makerPacks.ts and of each of its later words alone (“cloudflare load balancing”, “load balancing” and “balancing”), and
+ * every word of each shape's hint typed whole, typed into the list of commands and into the Library. Where a shape of a maker's pack leads, the list is
+ * made a second time without those shapes, which is the list as it was before they came. A typing leads to its first row, or to the first row that can
+ * run where the first is greyed; scattered letters alone lead to nothing.
+ *
+ * A shape of a maker's pack leads where nothing led before, and where the tables below say so. Every other typing leads to what it led to: “worker” is
+ * the Worker of the Open Factory Spec, “queue” is Queue, “waf” is AWS WAF and “dns” is Amazon Route 53.
+ */
+
+vi.mock('../../export', async () => (await import('../defs/standIns')).exportStandIn())
+vi.mock('../../persistence', async () => (await import('../defs/standIns')).persistenceStandIn())
+vi.mock('../../scene/interaction', async () => (await import('../defs/standIns')).interactionStandIn())
+
+beforeAll(async () => {
+  await registerEveryCommand()
+}, 240_000)
+
+// The choice of interface and how the list was last opened outlive a test: every other file of the folder reads the classic UI's list, opened for anything.
+afterEach(() => {
+  chooseShell('full')
+  listOpened({ toAddAShape: false })
+})
+
+const c = (shape: string) => `insert.concept.${shape}`
+const IDS: ReadonlySet<string> = new Set(MAKER_SHAPES.map((shape) => shape.id))
+const ofAMaker = (command: Command): boolean => IDS.has(command.id.replace('insert.concept.', ''))
+/** Every word of the hints of the shapes that the catalogue has, each once. */
+const HINT_WORDS = [...new Set(MAKER_SHAPES.flatMap((shape) => fold(conceptById(shape.id)?.hint ?? '').split(/[^\p{L}\p{N}]+/u)).filter((word) => word !== ''))]
+const TYPED = [...new Set([...typingsOf(MAKER_SHAPES.map((shape) => shape.name)), ...HINT_WORDS])]
+
+const LISTS: readonly [Shell, ListState][] = [
+  ['full', 'B0'],
+  ['full', 'BASIC'],
+  ['lean', 'B0'],
+  ['lean', 'BASIC'],
+]
+
+/** A WHOLE LABEL that no older shape has, where Spawn sub-agents led by an everyday word; in the classic UI's list of Basic nothing led. */
+const WORKERS = `workers: ${c('spawn-sub-agents')} -> ${c('cloudflare-workers')}`
+/** A WHOLE LABEL that no older shape has, where the C4 deployment node led, found by letters of its name. */
+const CDN = `cdn: ${c('c4-deployment-node')} -> ${c('cloudflare-cdn')}`
+/** ON THE WAY TO “dns”, where the C4 deployment node led, found by letters of its name: it stands behind as the shapes of a maker's pack do, so no pair keeps it. */
+const DN = `dn: ${c('c4-deployment-node')} -> ${c('cloudflare-dns')}`
+/** ON THE WAY TO “load balancing”, in Basic alone: a command that cannot run there stood first and Elastic Load Balancing led; from “load bal” on it leads as it did. */
+const LOAD_BA = `load ba: ${c('aws-elastic-load-balancing')} -> ${c('cloudflare-load-balancing')}`
+
+/** What is said of each list, opened by “/” or by any other door: the typings that lead to a shape of a maker's pack where another row led, each with what led. */
+const SAID_OF: Record<string, readonly string[]> = {
+  'full B0': [CDN, DN, WORKERS],
+  'full BASIC': [CDN, DN, LOAD_BA],
+  'lean B0': [CDN, DN, WORKERS],
+  'lean BASIC': [CDN, DN, LOAD_BA, WORKERS],
+}
+
+/** The command that each of these words leads to, typed whole, in every list, opened by “/” and by any other door. */
+const STILL_LEADS: Record<string, string> = {
+  worker: c('open-factory-worker'),
+  queue: c('queue'),
+  cache: c('cache'),
+  durable: c('durable-workflow'),
+  waf: c('aws-waf'),
+  dns: c('aws-route-53'),
+  cloud: 'insert.cloud',
+  function: c('function'),
+  lambda: c('aws-lambda'),
+  gateway: c('llm-gateway'),
+  kv: c('kiro-vscode'),
+  tunnel: c('aws-site-to-site-vpn'),
+  'load balancing': c('aws-elastic-load-balancing'),
+}
+/** The same for three words that lead with another row in the classic UI's list of Basic than in the other three lists. */
+const STILL_LEADS_BY_LIST: Record<string, { fullBasic: string; elsewhere: string }> = {
+  s3: { fullBasic: 'view.toggleMode', elsewhere: c('aws-simple-storage-service') },
+  bucket: { fullBasic: c('aws-simple-storage-service'), elsewhere: c('storage') },
+  'load balancer': { fullBasic: c('aws-res-elastic-load-balancing-classic-load-balancer'), elsewhere: c('gateway') },
+}
+
+describe('the list of commands with the shapes of a cloud maker’s services', () => {
+  it.each(LISTS)('leads with a shape of a maker’s pack only where nothing led before and for the typings said, opened by “/” and by any other door (the %s UI, %s)', (shell, state) => {
+    for (const toAddAShape of [false, true]) {
+      expect(ledElsewhere(TYPED, ofAMaker, shell, state, toAddAShape).sort(), toAddAShape ? 'after “/”' : 'by any other door').toEqual([...SAID_OF[`${shell} ${state}`]].sort())
+    }
+  }, AS_LONG_AS_IT_TAKES)
+
+  it.each(LISTS)('leads with what it led with for “worker”, “queue”, “cache”, “durable”, “waf”, “dns”, “cloud”, “function”, “lambda”, “s3”, “bucket”, “load balancer” and “gateway” (the %s UI, %s)', (shell, state) => {
+    chooseShell(shell)
+    enter(state)
+    const here = shell === 'full' && state === 'BASIC' ? 'fullBasic' : 'elsewhere'
+    const leads = { ...STILL_LEADS, ...Object.fromEntries(Object.entries(STILL_LEADS_BY_LIST).map(([typed, row]) => [typed, row[here]])) }
+    for (const [typed, command] of Object.entries(leads)) {
+      for (const toAddAShape of [true, false]) expect(leadsTo(offered(), typed, toAddAShape).to?.id, `${toAddAShape ? '/' : ''}${typed}`).toBe(command)
+    }
+  }, AS_LONG_AS_IT_TAKES)
+})
+
+/*
+ * THE LIBRARY has no table of who steps aside: a name that is begun leads before a shape that an everyday word or a hint finds (`searchLibrary`). Each
+ * typing for which an older shape led and a shape of a maker's pack leads is named here, under that older shape.
+ */
+const IN_THE_LIBRARY: Record<string, readonly string[]> = {
+  'factory-engineer': ['tun'],
+  'gateway': ['loa', 'load', 'load b', 'load ba', 'load bal', 'load bala', 'load balan', 'load balanc', 'bal', 'bala', 'balan', 'balanc'],
+  'memory-consolidation': ['tu'],
+  'on-call': ['pag', 'page'],
+  'spawn-sub-agents': ['workers'],
+  'storage': ['obj', 'obje', 'objec', 'object'],
+  'traces': ['ob'],
+}
+
+/** The older shape that each of these words leads to in the Library, typed whole. */
+const STILL_LEADS_IN_THE_LIBRARY: Record<string, string> = {
+  worker: 'open-factory-worker',
+  queue: 'queue',
+  cache: 'cache',
+  durable: 'durable-workflow',
+  cloud: 'cloud-session',
+  function: 'function',
+  lambda: 'function',
+  s3: 'storage',
+  bucket: 'storage',
+  'load balancer': 'gateway',
+  gateway: 'llm-gateway',
+}
+
+describe('the Library with the shapes of a cloud maker’s services', () => {
+  it('leads with a shape of a maker’s pack only where nothing led before and for the typings said, each with the older shape that led', () => {
+    expect(ledInTheLibrary(TYPED, (shape) => IDS.has(shape))).toEqual(IN_THE_LIBRARY)
+  })
+
+  it('leads with what it led with for “worker”, “queue”, “cache”, “durable”, “cloud”, “function”, “lambda”, “s3”, “bucket”, “load balancer” and “gateway”', () => {
+    for (const [typed, shape] of Object.entries(STILL_LEADS_IN_THE_LIBRARY)) {
+      const found = searchLibrary(libraryEntries(), typed)
+      expect(found.entries[found.best]?.id, typed).toBe(shape)
+    }
+  })
+})

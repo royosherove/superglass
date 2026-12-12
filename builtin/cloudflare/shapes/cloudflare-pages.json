@@ -1,0 +1,9 @@
+{
+  "name": "Cloudflare Pages",
+  "label": "Pages",
+  "hint": "A website built from a repository and served by Cloudflare",
+  "like": "service",
+  "glyph": "app-window",
+  "style": { "fill": "#b15507" },
+  "order": 3410
+}

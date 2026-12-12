@@ -86,7 +86,18 @@ describe('the list “On the left bar”', () => {
     expect([at('C4 model').checked, at('Flow').checked]).toEqual([false, true])
     expect(localStorage.getItem(KEY)).toBe('{"agents":false,"c4":false,"flow":true}')
     click(at('Agents'))
-    expect(PACKS.map((pack) => pack.group).filter((name) => !ticked().includes(name))).toEqual(['Architecture', 'C4 model', 'Cloud'])
+    expect(PACKS.map((pack) => pack.group).filter((name) => !ticked().includes(name))).toEqual(['Architecture', 'C4 model', 'Cloud', 'Cloudflare services'])
+  })
+
+  it('has a row for Cloudflare services, the pack that says it stays off the bar, with no tick in a browser that never chose, under the picture of Cloudflare Workers; its tick is kept under the pack’s folder, and “Reset” takes it off again', () => {
+    show()
+    const cloudflare = () => ticks()[PACKS.findIndex((pack) => pack.group === 'Cloudflare services')]
+    expect(cloudflare().checked).toBe(false)
+    expect(cloudflare().closest('label')?.querySelector('[data-shows]')?.getAttribute('data-shows')).toBe('cloudflare-workers')
+    click(cloudflare())
+    expect([cloudflare().checked, localStorage.getItem(KEY)]).toEqual([true, '{"cloudflare":true}'])
+    click(button('Reset'))
+    expect([cloudflare().checked, localStorage.getItem(KEY)]).toEqual([false, null])
   })
 
   it('has a row for Cloud, the pack that holds only zones, with no tick in a browser that never chose, under the picture of Cloud account; its tick is kept under the pack’s folder, and “Reset” takes it off again', () => {

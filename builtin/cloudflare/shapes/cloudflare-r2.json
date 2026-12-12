@@ -1,0 +1,9 @@
+{
+  "name": "Cloudflare R2",
+  "label": "R2",
+  "hint": "Object storage on Cloudflare: buckets of files of any size",
+  "like": "storage",
+  "glyph": "archive",
+  "style": { "fill": "#b15507" },
+  "order": 3420
+}

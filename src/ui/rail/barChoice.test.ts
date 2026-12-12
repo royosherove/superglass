@@ -13,7 +13,7 @@ import { barPacks, packGroups } from './packGroups'
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
 const KEY = 'superglass.railPacks'
-/** The bar before a choice: every pack but Flow, Architecture and the pack that holds only zones, in the bar's order. */
+/** The bar before a choice: every pack but Flow, Architecture, the pack that holds only zones and the pack that says it stays off, in the bar's order. */
 const BEFORE_A_CHOICE = barPacks().map((pack) => pack.group)
 const FOLDERS = packGroups().map((pack) => pack.pack)
 
@@ -48,11 +48,11 @@ afterEach(() => {
 })
 
 describe('the packs that a person ticked for the left bar', () => {
-  it('are, before a choice, every pack but Flow, Architecture and the pack that holds only zones, in the bar’s order', async () => {
+  it('are, before a choice, every pack but Flow, Architecture, the pack that holds only zones and the pack that says it stays off, in the bar’s order', async () => {
     const { onBar } = await loaded()
     expect(onBar()).toEqual(BEFORE_A_CHOICE)
-    expect(onBar()).toHaveLength(FOLDERS.length - 3)
-    expect(onBar().filter((name) => name === 'Flow' || name === 'Architecture' || name === 'Cloud')).toEqual([])
+    expect(onBar()).toHaveLength(FOLDERS.length - 4)
+    expect(onBar().filter((name) => name === 'Flow' || name === 'Architecture' || name === 'Cloud' || name === 'Cloudflare services')).toEqual([])
   })
 
   it('keeps each tick under one key of this browser, true or false for a pack’s folder, and draws again whoever shows the bar', async () => {
@@ -77,7 +77,7 @@ describe('the packs that a person ticked for the left bar', () => {
     expect(onBar()).toEqual([])
     expect(Object.values(JSON.parse(localStorage.getItem(KEY) ?? '{}') as Record<string, boolean>)).toEqual(FOLDERS.map(() => false))
     tick(FOLDERS, true)
-    expect(onBar()).toEqual([...BEFORE_A_CHOICE.slice(0, -3), 'Flow', 'Architecture', 'C4 model', 'Open Factory Spec', 'Cloud', 'Abstract bindings'])
+    expect(onBar()).toEqual([...BEFORE_A_CHOICE.slice(0, -3), 'Flow', 'Architecture', 'C4 model', 'Open Factory Spec', 'Cloud', 'Abstract bindings', 'Cloudflare services'])
     expect(onBar()).toHaveLength(FOLDERS.length)
   })
 
@@ -108,7 +108,7 @@ describe('the packs that a person ticked for the left bar', () => {
     expect(onBar()).toEqual(BEFORE_A_CHOICE)
   })
 
-  it('puts a pack that the ticks do not name on the bar unless it is Flow, Architecture or a pack that holds only zones, as a pack that ships later; a folder that no pack has and a value that is neither true nor false change nothing', async () => {
+  it('puts a pack that the ticks do not name on the bar unless it is Flow, Architecture, a pack that holds only zones or one that says it stays off, as a pack that ships later; a folder that no pack has and a value that is neither true nor false change nothing', async () => {
     const { onBar } = await loaded('{"agents":false,"no-such-pack":true,"kiro":"off","c4":0,"architecture":null}')
     expect(onBar()).toEqual(BEFORE_A_CHOICE.filter((name) => name !== 'Agents'))
   })

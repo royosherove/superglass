@@ -967,6 +967,13 @@ export const STEPS_ASIDE: readonly StepsAside[] = [
       why: 'Four parts of AWS Continuum are named with a word that led with another row before the names came, in Basic too: "vulnerabilities" with AWS Inspector, "testing" (from "testi" on) with the part "Shadow Testing" of AWS SageMaker AI, "software su" with AWS Launch Wizard, "threat" and "threats" with AWS GuardDuty. For those typings the part steps aside and stands under what led; for its whole name and every other word of it, it stands where its name puts it.',
     }),
   ),
+  {
+    aside: 'scenario.new.day',
+    for: 'insert.concept.aws-waf',
+    when: 'whether or not the other can run',
+    upTo: ['waf'],
+    why: '"waf" is the short name of AWS WAF, which led for it. Since "Cloudflare WAF" is named with the same word, the list no longer reads "waf" as the name of one service of AWS, and the command that starts a scenario, found by its letters, would lead. It steps aside: AWS WAF leads as it did, and Cloudflare WAF follows.',
+  },
 ]
 
 /**
@@ -1043,6 +1050,27 @@ const NAMED_SERVICES: ReadonlyArray<readonly [service: string, ownWord: string]>
   ['claude-platform', 'platform'],
   ['octopus-deploy', 'octopus'],
   ['datadog', 'datadog'],
+]
+
+/**
+ * The shapes of the packs that name one cloud maker's services (builtin/cloudflare), in each pack's own order, each with the words that are its own:
+ * its label, where that word typed alone found nothing before the shape came ("pages", "r2", "d1", "queues") or found a row that no word of its
+ * own names ("workers", "cdn"). The other shapes have none: a label such as "KV", "DNS", "WAF" or "Tunnel" leads with what it led with, and the shape
+ * follows.
+ */
+const MAKER_SHAPES: ReadonlyArray<readonly [shape: string, ownWords: readonly string[]]> = [
+  ['cloudflare-workers', ['workers']],
+  ['cloudflare-pages', ['pages']],
+  ['cloudflare-r2', ['r2']],
+  ['cloudflare-d1', ['d1']],
+  ['cloudflare-kv', []],
+  ['cloudflare-durable-objects', []],
+  ['cloudflare-queues', ['queues']],
+  ['cloudflare-dns', []],
+  ['cloudflare-cdn', ['cdn']],
+  ['cloudflare-load-balancing', []],
+  ['cloudflare-waf', []],
+  ['cloudflare-tunnel', []],
 ]
 
 export const STANDS_BEHIND: readonly StandsBehind[] = [
@@ -1183,6 +1211,13 @@ export const STANDS_BEHIND: readonly StandsBehind[] = [
       commands: [`insert.concept.${service}`],
       words: [word],
       why: 'The names of the six named services that have a shape of their own (GitHub Issues, Notion, E2B, Claude Platform, Octopus Deploy, Datadog) begin with letters that led with other rows before the shapes came: "e" with Email, "no" with Note, "da" with Database, "oc" with OpenCode, "claude" with Claude Code, "github" with GitHub. Each shape stands behind until the word that is its own is typed whole; where nothing else is found on the way to that word, it leads.',
+    }),
+  ),
+  ...MAKER_SHAPES.map(
+    ([shape, words]): StandsBehind => ({
+      commands: [`insert.concept.${shape}`],
+      words,
+      why: 'The names, the labels and the hints of the shapes of a cloud maker\'s services hold words that led with other rows before the shapes came: "cloudf" with Amazon CloudFront, "workers" with Spawn sub-agents, "kv" with Kiro in VS Code, "dns" with Amazon Route 53, "waf" with AWS WAF, "tunnel" with AWS Site-to-Site VPN, "load balancing" with Elastic Load Balancing, "bucket" with Storage, "sql" with Database. Each shape stands behind while its name is being typed, so such a typing lists what it listed, row for row, and the shape follows. A whole name finds its shape first: nothing else is found for it. A label that found nothing before the shape came ("pages", "r2", "d1", "queues") is the shape\'s own word: typed whole it leads with the shape.',
     }),
   ),
 ]

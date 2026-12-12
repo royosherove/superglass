@@ -1971,14 +1971,14 @@ of its tool line shows the same families (4.28), and "Classic bars here" brings 
   type to narrow the list, Esc closes. Clicking the button's picture itself arms the concept it shows.
 - **By pack or by category.** The rail follows the Library's two words (`src/store/shapeGrouping.ts`), "By pack"
   unless a person chose "By category". By pack it has one button for each pack that ships shapes except the two
-  general ones, Flow and Architecture, and a pack that holds only zones, as `cloud/` does (`holdsZonesAlone`):
-  those are off the rail until they are ticked. A pack named as a category stands where that family's button
+  general ones, Flow and Architecture, a pack that holds only zones, as `cloud/` does (`holdsZonesAlone`), and
+  a pack whose small file says `"bar": false`: those are off the rail until they are ticked. A pack named as a category stands where that family's button
   stands, any other right after the pack named as its first shape's category (`barPacks` in `packGroups.ts`).
   A person changes which packs stand there in the Library's list "On the left bar": the browser keeps one
   object under one key, true or false for a pack's folder (`barChoice.ts`). It keeps ticks only for packs that
   ship, and a second tab of the browser follows a tick made in the first. A pack that the object does not
-  name is on the rail unless it is Flow or Architecture or holds only zones (`holdsZonesAlone`), so any other
-  pack that ships later is on the rail from its first day. A pack without a
+  name is on the rail unless it is Flow or Architecture, holds only zones (`holdsZonesAlone`) or says
+  `"bar": false` in its small file, so any other pack that ships later is on the rail from its first day. A pack without a
   tick loses its button and nothing else: its shapes stay in the Library, in the list of commands and in every
   diagram. With no pack ticked the rail has no strip of packs at all. A tick that puts one pack on the rail
   scrolls its button into view. A pack's flyout lists its shapes under the pack's name (`familyEntries`). A
