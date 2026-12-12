@@ -8,7 +8,7 @@ import { allCommands, chordTokens, getCommand, IS_MAC, registerCommands, shortcu
 import type { Command } from '../../commands/registry'
 import { useRun } from '../../factory'
 import { lineToFinishDoc } from '../../factory/advice/testkit'
-import { EXAMPLE_IN_FRONT, FIND, FIT, LAYER, LAYER_SHEETS, SAID_EARLIER_KEYS } from '../../factory/words/leanLines'
+import { EXAMPLE_IN_FRONT, FIND, FIT, LAYER, LAYER_SHEETS, saidEarlierKeys } from '../../factory/words/leanLines'
 import { TO_CLASSIC } from '../../factory/words/shellSwitch'
 import { createDocument } from '../../model/defaults'
 import type { FactoryRun } from '../../model/types'
@@ -148,13 +148,13 @@ describe('the foot line of the simple UI', () => {
     const table: [string, string][] = [
       ['This shape is locked: it stays where it is. Unlock it from the Edit menu to move or resize it.', 'This shape is locked: it stays where it is. Unlock it from Menu, Edit to move or resize it.'],
       // In Build, where the row stands, Enter opens the name of the one pressed thing: the sentence says that key for the name.
-      ['Open the diagram inside it from the View menu. Drag to move it, press Enter for its options.', 'Open the diagram inside it from Menu, View. Drag to move it, press Return for its name.'],
+      ['Open the diagram inside it from the View menu. Drag to move it, press Enter for its options.', 'Open the diagram inside it from Menu, View. Drag to move it, press Enter for its name.'],
       ['These shapes are locked. Unlock them from the Edit menu to change them.', 'These shapes are locked. Unlock them from Menu, Edit to change them.'],
       ['Drag to move them together. Use the Arrange menu to line them up or space them evenly.', 'Drag to move them together. Use Menu, Arrange to line them up or space them evenly.'],
       ['Showing only 30 of 42 shapes. Press Esc or Shift+Option+Q to show everything.', 'Press Esc or Shift+Option+Q to show everything.'],
       ['Inside Review agent. Press Esc to go back.', 'Press Esc to go back.'],
       ['Click a piece of work to follow it. Shift+Q shows what happened at a shape. Y shows the record.', 'Click a piece of work to follow it. Shift+Q shows what happened at a shape. Y shows the record.'],
-      [SAID_EARLIER_KEYS, SAID_EARLIER_KEYS],
+      [saidEarlierKeys('Enter'), saidEarlierKeys('Enter')],
     ]
     for (const [classic, simple] of table) {
       status.hint = classic

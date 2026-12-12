@@ -99,7 +99,7 @@ describe('a sentence of the classic UI in the simple UI’s words', () => {
     expect(both(), 'the tool line failed').toEqual([AT_REST, HAND_SAYS])
   })
 
-  it('is handed “Return”, the key that opens a name in place, where names lead: in the simple UI in Build and on a plain diagram, whatever is selected; in a place where a run is read, and in the classic UI, the sentence of Enter and the options is as it is written', () => {
+  it('is handed the Enter key by the word of this keyboard, the key that opens a name in place, where names lead: in the simple UI in Build and on a plain diagram, whatever is selected; in a place where a run is read, and in the classic UI, the sentence of Enter and the options is as it is written', () => {
     const OPENS = 'Enter opens its options.'
     const says = () => [inSimpleWords(OPENS), footInSimpleWords(OPENS)]
     const place = useUI.getState()
@@ -107,11 +107,11 @@ describe('a sentence of the classic UI in the simple UI’s words', () => {
       expect(says(), 'the classic UI').toEqual([OPENS, OPENS])
       startShell('lean')
       useUI.setState({ appMode: 'factory', factoryView: 'build', selection: { nodeIds: [], edgeIds: [] } })
-      expect(says(), 'Build, nothing selected').toEqual(['Return opens its name.', 'Return opens its name.'])
+      expect(says(), 'Build, nothing selected').toEqual(['Enter opens its name.', 'Enter opens its name.'])
       useUI.setState({ selection: { nodeIds: ['a', 'b'], edgeIds: [] } })
-      expect(says(), 'Build, two shapes selected').toEqual(['Return opens its name.', 'Return opens its name.'])
+      expect(says(), 'Build, two shapes selected').toEqual(['Enter opens its name.', 'Enter opens its name.'])
       useUI.setState({ appMode: 'basic' })
-      expect(says(), 'a plain diagram').toEqual(['Return opens its name.', 'Return opens its name.'])
+      expect(says(), 'a plain diagram').toEqual(['Enter opens its name.', 'Enter opens its name.'])
       useUI.setState({ appMode: 'factory', factoryView: 'observe' })
       expect(says(), 'Observe').toEqual([OPENS, OPENS])
     } finally {
@@ -121,7 +121,7 @@ describe('a sentence of the classic UI in the simple UI’s words', () => {
 
   it('hands the foot line that the tool line holds the word which opens what the pressed shape does in a run, by the rule of that line’s words, asked for the open place and what is selected: the foot’s sentence then ends before the key that edits it; a message keeps the key; and with no such word on the line the foot’s sentence is whole', () => {
     const BUILD_SAYS = '/ adds the next shape, joined to this one. Enter opens its options. Shift+Q edits what it does in a run.'
-    const WHOLE = `Return opens its name. “${SHAPE}” or / adds the next shape, joined to this one. Shift+Q edits what it does in a run.`
+    const WHOLE = `Enter opens its name. “${SHAPE}” or / adds the next shape, joined to this one. Shift+Q edits what it does in a run.`
     const place = useUI.getState()
     try {
       startShell('lean')
@@ -131,7 +131,7 @@ describe('a sentence of the classic UI in the simple UI’s words', () => {
       expect(footInSimpleWords(BUILD_SAYS), 'no such word on the line').toBe(WHOLE)
       expect(onLine.asked.at(-1)).toEqual(['build', selection])
       onLine.words = ['rename', 'does', 'delete', 'more']
-      expect([footInSimpleWords(BUILD_SAYS), inSimpleWords(BUILD_SAYS)], 'the word on the line').toEqual([`Return opens its name. “${SHAPE}” or / adds the next shape, joined to this one.`, WHOLE])
+      expect([footInSimpleWords(BUILD_SAYS), inSimpleWords(BUILD_SAYS)], 'the word on the line').toEqual([`Enter opens its name. “${SHAPE}” or / adds the next shape, joined to this one.`, WHOLE])
     } finally {
       useUI.setState({ appMode: place.appMode, factoryView: place.factoryView, selection: place.selection })
     }
@@ -139,7 +139,7 @@ describe('a sentence of the classic UI in the simple UI’s words', () => {
 
   it('hands the foot line the word of pressed connectors that opens what a connector is in a run, as it hands a shape’s: the foot’s sentence of one connector is then the label’s alone; a message keeps the key; and with no such word on the line the foot’s sentence is whole', () => {
     const CONNECTOR_SAYS = 'Enter opens its options. Shift+Q edits what it does in a run. ⇧⏎ labels it.'
-    const WHOLE = 'Return opens its label. Shift+Q edits what it does in a run.'
+    const WHOLE = 'Enter opens its label. Shift+Q edits what it does in a run.'
     const place = useUI.getState()
     try {
       startShell('lean')
@@ -149,7 +149,7 @@ describe('a sentence of the classic UI in the simple UI’s words', () => {
       expect(footInSimpleWords(CONNECTOR_SAYS), 'no such word on the line').toBe(WHOLE)
       expect(onLine.asked.at(-1)).toEqual(['build', selection])
       onLine.words = ['is', 'look', 'delete', 'more']
-      expect([footInSimpleWords(CONNECTOR_SAYS), inSimpleWords(CONNECTOR_SAYS)], 'the word on the line').toEqual(['Return opens its label.', WHOLE])
+      expect([footInSimpleWords(CONNECTOR_SAYS), inSimpleWords(CONNECTOR_SAYS)], 'the word on the line').toEqual(['Enter opens its label.', WHOLE])
     } finally {
       useUI.setState({ appMode: place.appMode, factoryView: place.factoryView, selection: place.selection })
     }

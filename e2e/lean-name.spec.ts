@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 import type { Locator, Page } from '@playwright/test'
 import { MORE, SHAPE, WHAT_IT_DOES, WHAT_IT_IS } from '../src/factory/words/leanLines.ts'
 import { TO_CLASSIC, TO_SIMPLE } from '../src/factory/words/shellSwitch.ts'
-import { openApp, settled, shapeOnPage, ui, viewAtRest } from './helpers.ts'
+import { ENTER_WORD, openApp, settled, shapeOnPage, ui, viewAtRest } from './helpers.ts'
 
 /*
  * RETURN AND A DOUBLE PRESS IN THE SIMPLE UI (UI-v2): where a drawing is made, in Build and on a plain diagram,
@@ -209,7 +209,7 @@ test('in the classic UI Return and a double press open Options, on a plain diagr
   }
 })
 
-test('with a shape pressed in Build the foot line begins “Return opens its name.” and the stage’s sentence for a screen reader says Return; the foot line says the key that edits what a shape does in a run exactly where the tool line holds no word that opens it; “Options…” wears no key in More, in a right click and in the list of commands, and the sheet of keys has no row of it and says that a double press opens the name; after a switch to the classic UI and back, and in Observe, each is as its interface and place say it', async ({ page }) => {
+test('with a shape pressed in Build the foot line begins with the sentence that the Enter key opens its name and the stage’s sentence for a screen reader says that key for the name, each by the word of this keyboard; the foot line says the key that edits what a shape does in a run exactly where the tool line holds no word that opens it; “Options…” wears no key in More, in a right click and in the list of commands, and the sheet of keys has no row of it and says that a double press opens the name; after a switch to the classic UI and back, and in Observe, each is as its interface and place say it', async ({ page }) => {
   const errors = await opened(page, LEAN)
   const options = await titleOf(page, OPTIONS_COMMAND)
   const closeTheTop = async (what: string) => {
@@ -255,17 +255,17 @@ test('with a shape pressed in Build the foot line begins “Return opens its nam
     await closeTheTop('dialog')
     return { ...says, more, rightClick, list, ...onSheet }
   }
-  const WHERE_THE_NAME_LEADS = { more: false, rightClick: false, list: false, rows: 0, doublePress: "Opens a shape's options, and a connector's label in place as Return does." }
+  const WHERE_THE_NAME_LEADS = { more: false, rightClick: false, list: false, rows: 0, doublePress: `Opens a shape's options, and a connector's label in place as ${ENTER_WORD} does.` }
   const AS_IT_WAS = { rightClick: true, list: true, rows: 1, doublePress: 'Opens its options.' }
-  const STAGE_SAYS_RETURN = /Return for a shape's name, and the question mark/
+  const STAGE_SAYS_THE_NAME = `${ENTER_WORD} for a shape's name, and the question mark`
   const STAGE_SAYS_ENTER = /Enter for a shape's options, \S+ to rename it/
 
   // Build of the simple UI: the name leads.
   const inBuild = await read(SECOND)
   expect(inBuild).toMatchObject(WHERE_THE_NAME_LEADS)
-  expect(inBuild.foot.startsWith(`Return opens its name. “${SHAPE}” or `), inBuild.foot).toBe(true)
+  expect(inBuild.foot.startsWith(`${ENTER_WORD} opens its name. “${SHAPE}” or `), inBuild.foot).toBe(true)
   expect(inBuild.foot).toMatch(/ adds the next shape, joined to this one\./)
-  expect(inBuild.stage).toMatch(STAGE_SAYS_RETURN)
+  expect(inBuild.stage).toContain(STAGE_SAYS_THE_NAME)
 
   // The key of what a thing does in a run: with one shape pressed the tool line holds the word “What it does”, with one connector “What it is”, with two shapes
   // “What it does” again, and the foot's sentence does not say the key.
@@ -303,7 +303,7 @@ test('with a shape pressed in Build the foot line begins “Return opens its nam
   await runReady(page)
   const where = await read(SECOND)
   expect(where).toMatchObject({ ...AS_IT_WAS, more: true })
-  expect(where.foot).not.toMatch(/Return opens/)
+  expect(where.foot).not.toContain(`${ENTER_WORD} opens its name.`)
   expect(where.stage).toMatch(STAGE_SAYS_ENTER)
   expect(inObserve).toEqual([])
 })

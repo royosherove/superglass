@@ -129,7 +129,7 @@ for (const ui of UIS) {
     await expect(counted(page, 'records')).toHaveText('0')
     await expect(sentences(page)).toHaveText([
       'Nothing here keeps a record of what the agents do.',
-      'A connector from a shape to a record makes it leave one: select the shape, press /, type Traces and press Return.',
+      'A connector from a shape to a record makes it leave one: select the shape, press /, type Traces and press Enter.',
     ])
     expect(await sentencesWhole(page)).toEqual([true, true])
 
@@ -152,7 +152,7 @@ for (const ui of UIS) {
     await expect(counted(page, 'records')).toHaveText('1')
     await expect(sentences(page)).toHaveText([
       'The one agent here leaves no record.',
-      'A connector from it to a record makes it leave one: select it, press /, type connect to Traces and press Return.',
+      'A connector from it to a record makes it leave one: select it, press /, type connect to Traces and press Enter.',
     ])
     expect(await sentencesWhole(page)).toEqual([true, true])
 
@@ -177,7 +177,7 @@ for (const ui of UIS) {
     await put(page, 'AI agent')
     await expect(sentences(page)).toHaveText([
       'Nothing here keeps a record of what the agents do.',
-      'A connector from a shape to a record makes it leave one: select the shape, press /, type Traces and press Return.',
+      'A connector from a shape to a record makes it leave one: select the shape, press /, type Traces and press Enter.',
     ])
 
     await select(page, 'Agent')
@@ -185,7 +185,7 @@ for (const ui of UIS) {
 
     expect((await drawing(page)).connectors).toEqual(['Agent > Agent', 'Agent > Traces'])
     await expect(counted(page, 'leaves')).toHaveText('1')
-    await expect(sentences(page)).toHaveText(['1 of 2 agents leaves a record.', 'Agent leaves none: select it, press /, type connect to Traces and press Return.'])
+    await expect(sentences(page)).toHaveText(['1 of 2 agents leaves a record.', 'Agent leaves none: select it, press /, type connect to Traces and press Enter.'])
     expect(await sentencesWhole(page)).toEqual([true, true])
 
     await select(page, 'Agent', 1)
@@ -204,7 +204,7 @@ for (const ui of UIS) {
   test(`the ${ui} UI, the reference, where several agents leave no record: the legend's second sentence names them and ends with the road to a record of the drawing, whole in its card`, async ({ page }) => {
     await openApp(page, 'sample=agent-platform-2027&mode=2d&lens=record')
     await inUI(page, ui)
-    await expect(sentences(page)).toHaveText([/ agents? leaves? a record\.$/, / leave none: select one, press \/, type connect to Agent console and press Return\.$/])
+    await expect(sentences(page)).toHaveText([/ agents? leaves? a record\.$/, / leave none: select one, press \/, type connect to Agent console and press Enter\.$/])
     expect(await sentencesWhole(page)).toEqual([true, true])
   })
 }

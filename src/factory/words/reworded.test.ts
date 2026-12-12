@@ -20,6 +20,8 @@ const saysByToolLine = (sentence: string): string => reworded(sentence, BY_TOOL_
 const saysWithNoBar = (sentence: string): string => reworded(sentence, { ...BY_TOOL_LINE, look: 'Look' })
 /** The same where Enter opens the name of the one pressed thing: the key is handed in, as the simple UI writes it. */
 const saysWhereTheNameLeads = (sentence: string): string => reworded(sentence, { ...BY_TOOL_LINE, enter: 'Return' })
+/** The same on a keyboard that says Enter: the word of the key is the classic sentence's own. */
+const saysWhereTheNameLeadsOffAMac = (sentence: string): string => reworded(sentence, { ...BY_TOOL_LINE, enter: 'Enter' })
 /** The parts that the simple UI does not show, which a sentence names. */
 const namesAway = (sentence: string): string[] => PARTS.filter((part) => !part.shown && part.named.test(sentence)).map((part) => part.part)
 
@@ -153,6 +155,20 @@ describe('the table of rewordings of the simple UI', () => {
       ],
     ]
     for (const [classic, simple] of table) expect([saysWhereTheNameLeads(classic), saysWhereTheNameLeads(saysWhereTheNameLeads(classic))], classic).toEqual([simple, simple])
+    // Handed “Enter”, as Windows and Linux say the key, each differs by that word alone; and said twice it is said once: no row reads what a row laid.
+    for (const [classic, simple] of table) {
+      const offAMac = simple.replaceAll('Return', 'Enter')
+      expect([saysWhereTheNameLeadsOffAMac(classic), saysWhereTheNameLeadsOffAMac(saysWhereTheNameLeadsOffAMac(classic))], classic).toEqual([offAMac, offAMac])
+    }
+    // The six that a person meets, with “Enter”, to the letter: a shape and a connector in Build, a shape and a text on a plain diagram, the sheet's row of a double press, the screen reader's sentence.
+    expect(['Enter opens its options.', 'Enter opens its options. ⇧⏎ labels it.', table[11][0], table[8][0], table[13][0], table[14][0]].map(saysWhereTheNameLeadsOffAMac)).toEqual([
+      'Enter opens its name.',
+      'Enter opens its label.',
+      'Open the diagram inside it from Menu, View. Drag to move it, press Enter for its name.',
+      'Drag to move it. Double-click or press Enter to type in it. Drag a dot on its side to connect it.',
+      "Opens a shape's options, and a connector's label in place as Enter does.",
+      "Press Tab to move through the shapes, Enter for a shape's name, and the question mark for every keyboard shortcut.",
+    ])
     // Handed no key, where Enter opens the options, each is as it was: the three that an earlier row changes say what that row makes of them, every other is the classic sentence.
     const asItWas: Record<string, string> = {
       [table[0][0]]: '“Shape…” or / adds the next shape, joined to this one. Enter opens its options. Shift+Q edits what it does in a run.',
@@ -324,6 +340,8 @@ describe('the table of rewordings of the simple UI', () => {
     // The line holds no such word: the sentence is whole. And a message is not the foot's sentence: it keeps the key.
     expect([rewordedFoot(table[0][0], { ...BY_THE_WORD, does: '' }), reworded(table[0][0], BY_THE_WORD)]).toEqual([WHOLE, WHOLE])
     expect([rewordedFoot(ALONE, { ...BY_THE_WORD, does: '' }), reworded(ALONE, BY_THE_WORD)]).toEqual([ALONE, ALONE])
+    // The same on a keyboard that says Enter.
+    expect(rewordedFoot(table[0][0], { ...BY_THE_WORD, enter: 'Enter' })).toBe('Enter opens its name. “Shape…” or / adds the next shape, joined to this one.')
   })
 
   it('does not say that key in the foot line’s sentence of one connector either, where the tool line holds the word that opens what the connector is in a run: the sentence is the label’s alone, with the key that labels it and without; where the line holds no such word, and in a message, it is whole', () => {
@@ -333,5 +351,7 @@ describe('the table of rewordings of the simple UI', () => {
     expect([rewordedFoot(LABELLED, BY_THE_WORD), rewordedFoot(PLAIN, BY_THE_WORD)]).toEqual(['Return opens its label.', 'Return opens its name.'])
     const WHOLE = 'Return opens its label. Shift+Q edits what it does in a run.'
     expect([rewordedFoot(LABELLED, { ...BY_THE_WORD, does: '' }), reworded(LABELLED, BY_THE_WORD)]).toEqual([WHOLE, WHOLE])
+    // The same on a keyboard that says Enter.
+    expect([rewordedFoot(LABELLED, { ...BY_THE_WORD, enter: 'Enter' }), rewordedFoot(PLAIN, { ...BY_THE_WORD, enter: 'Enter' })]).toEqual(['Enter opens its label.', 'Enter opens its name.'])
   })
 })

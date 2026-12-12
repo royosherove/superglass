@@ -292,7 +292,7 @@ function unattendedLens(stage: Stage): Reading {
  */
 function roadToARecord(stage: Stage, shape: string): string {
   const record = stage.here.find(isRecord)
-  return `select ${shape}, press /, type ${record ? `connect to ${written(record)}` : 'Traces'} and press Return.`
+  return `select ${shape}, press /, type ${record ? `connect to ${written(record)}` : 'Traces'} and press Enter.`
 }
 
 /**

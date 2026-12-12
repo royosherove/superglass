@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- In the simple UI, a hint names the Enter key as your keyboard does: Enter on Windows and Linux, Return on a
+  Mac. The legend under "What leaves a record" says Enter on every keyboard.
 - In the 3D view, the card beside the pointer no longer covers the small 3D model next to a shape, so you can
   always move the pointer onto the model. Where the card has no room beside the model, it stays away until the
   model has gone.

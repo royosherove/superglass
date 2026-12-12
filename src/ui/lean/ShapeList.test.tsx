@@ -7,7 +7,7 @@ import { registerAllCommands } from '../../commands/defs'
 import { connectorsFrom, doc, node, resetApp, select, toasts, ui } from '../../commands/defs/testkit'
 import { PICK_ON_ITS_OWN_CHORD } from '../../commands/palette/pickLands'
 import { allCommands, formatChord, getCommand, keyWord, registerCommands, runCommand } from '../../commands/registry'
-import { LANDS_IN_THE_MIDDLE, landsConnected, layerTakesNone, noShapeFound, SHAPE, SHAPE_FIELD, SHAPE_LIST_KEYS, SHAPE_SAYS, SHAPES } from '../../factory/words/leanLines'
+import { landsConnected, landsInTheMiddle, layerTakesNone, noShapeFound, SHAPE, SHAPE_FIELD, SHAPE_SAYS, shapeListKeys, SHAPES } from '../../factory/words/leanLines'
 import { useDoc } from '../../store/docStore'
 import { chooseShapeGrouping } from '../../store/shapeGrouping'
 import { startShell } from '../../store/shellChoice'
@@ -95,7 +95,7 @@ describe('“Shape…” and the list of shapes it opens', () => {
     press(button())
     expect([list()?.getAttribute('role'), list()?.getAttribute('aria-label'), button().getAttribute('aria-expanded')]).toEqual(['dialog', SHAPES, 'true'])
     expect([document.activeElement === field(), field().placeholder, field().getAttribute('aria-label')]).toEqual([true, SHAPE_FIELD, SHAPE_FIELD])
-    expect([lands(), list()!.querySelector('[data-status-hint]')?.getAttribute('data-status-hint')]).toEqual([LANDS_IN_THE_MIDDLE, SHAPE_LIST_KEYS])
+    expect([lands(), list()!.querySelector('[data-status-hint]')?.getAttribute('data-status-hint')]).toEqual([landsInTheMiddle(keyWord('Enter')), shapeListKeys(keyWord('Enter'))])
     expect(useUI.getState().dialog, 'the list of commands is not opened').toBeNull()
   })
 
@@ -156,7 +156,7 @@ describe('“Shape…” and the list of shapes it opens', () => {
     const zone = rows().findIndex((row) => row.getAttribute('data-command') === 'insert.zone')
     expect(zone).toBeGreaterThanOrEqual(0)
     act(() => void rows()[zone].dispatchEvent(new MouseEvent('mousemove', { bubbles: true })))
-    expect([lit(), lands()]).toEqual([zone, LANDS_IN_THE_MIDDLE])
+    expect([lit(), lands()]).toEqual([zone, landsInTheMiddle(keyWord('Enter'))])
   })
 
   it('lands the lit kind on its own at Return with Option held while a shape is selected: the list closes, no connector is made, the shape that was selected is let go, and the kind stands selected with its name open and nothing in the hand; Return alone connects the next one from the selected shape', () => {

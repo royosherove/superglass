@@ -1,4 +1,4 @@
-import { getCommand, shortcutLabel } from '../../commands/registry'
+import { getCommand, keyWord, shortcutLabel } from '../../commands/registry'
 import { bringsItBack, dragsAtRest, MENU, MORE, NAME_LIST, SHAPE, SHEET_NAMES, THE_CHAT, THE_NAME, WHAT_IT_DOES, WHAT_IT_IS } from '../../factory/words/leanLines'
 import { reworded, rewordedFoot } from '../../factory/words/reworded'
 import type { HandedWords } from '../../factory/words/reworded'
@@ -21,8 +21,6 @@ import { pressedWords } from './pressed'
 const REOPEN_PREVIOUS = 'file.reopenPrevious'
 /** "Hand tool" (src/commands/defs/tools.ts): a sentence names the tool by this command's title. */
 const HAND_TOOL = 'tool.hand'
-/** The key Enter, as the simple UI's own sentences write it. */
-const RETURN = 'Return'
 
 /** The word of the tool line that opens what is pressed does in a run, where the line holds one: over a shape what it does, over connectors what they are. */
 function runWordOnLine(): string {
@@ -45,7 +43,7 @@ function handed(): HandedWords {
     shape: byToolLine ? SHAPE : '',
     hand: byToolLine ? (getCommand(HAND_TOOL)?.title ?? '') : '',
     // Where names lead the key opens the name of the one pressed thing; everywhere else its options, and the classic sentence is the true one.
-    enter: nameLeadsHere() ? RETURN : '',
+    enter: nameLeadsHere() ? keyWord('Enter') : '',
     // Where the tool line holds the word that opens what the pressed thing does in a run, the foot line does not say that deed's key under it.
     does: runWordOnLine(),
     // Where the line holds the tools of what is pressed no bar stands over it, and a sentence names its look by the title of that part; where the bar stands, the classic sentence is the true one.

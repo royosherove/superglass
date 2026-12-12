@@ -4,8 +4,8 @@ import type { Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { registerAllCommands } from '../../commands/defs'
 import { resetApp } from '../../commands/defs/testkit'
-import { allCommands, getCommand, isFunctionKey, liveChord, registerCommands } from '../../commands/registry'
-import { ADD_A_LAYER_ABOVE, HIDE, LAYER, LAYER_IN_HAND_SAYS, LAYER_LIST, LAYER_LIST_KEYS, LAYER_NOT_SHOWN, LAYER_SHOWN_ALONE, LOCK, lockSays, SHOW, shapesOn, UNLOCK } from '../../factory/words/leanLines'
+import { allCommands, getCommand, isFunctionKey, keyWord, liveChord, registerCommands } from '../../commands/registry'
+import { ADD_A_LAYER_ABOVE, HIDE, LAYER, LAYER_IN_HAND_SAYS, LAYER_LIST, LAYER_NOT_SHOWN, LAYER_SHOWN_ALONE, layerListKeys, LOCK, lockSays, SHOW, shapesOn, UNLOCK } from '../../factory/words/leanLines'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { placeInPage, takeOutOfPage } from '../agent/testing/panelDom'
@@ -127,7 +127,7 @@ describe('the list of layers', () => {
     press(button())
     const at = () => names().indexOf(document.activeElement as HTMLButtonElement)
     expect(at()).toBe(2)
-    expect(document.activeElement?.closest('[data-status-hint]')?.getAttribute('data-status-hint')).toBe(LAYER_LIST_KEYS)
+    expect(document.activeElement?.closest('[data-status-hint]')?.getAttribute('data-status-hint')).toBe(layerListKeys(keyWord('Enter')))
     const walked: number[] = []
     for (const arrow of ['ArrowUp', 'ArrowUp', 'ArrowUp', 'ArrowDown', 'ArrowDown', 'ArrowDown']) {
       key(arrow)

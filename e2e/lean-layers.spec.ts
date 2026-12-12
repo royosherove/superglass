@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import type { Locator, Page } from '@playwright/test'
-import { ADD_A_LAYER_ABOVE, HIDE, LAYER, LAYER_ALONE, LAYER_LIST_KEYS, LOCK, notShown, PLACE_SAYS, SEE_ALL, SHEET_NAMES, SHOW, UNLOCK } from '../src/factory/words/leanLines.ts'
-import { layerCount, nodeCount, openApp, settled, shapeOnPage, ui, viewAtRest } from './helpers.ts'
+import { ADD_A_LAYER_ABOVE, HIDE, LAYER, LAYER_ALONE, layerListKeys, LOCK, notShown, PLACE_SAYS, SEE_ALL, SHEET_NAMES, SHOW, UNLOCK } from '../src/factory/words/leanLines.ts'
+import { ENTER_WORD, layerCount, nodeCount, openApp, settled, shapeOnPage, ui, viewAtRest } from './helpers.ts'
 
 /*
  * The layers at the foot of the simple UI, UI-v2 (an interface made around what a person does, which a newcomer
@@ -121,7 +121,7 @@ test('while the list has the keyboard the foot says what its keys do; “Rename 
   const errors = await opened(page, BUILD)
   const before = await layersNow(page)
   await press(page, page.locator(BUTTON))
-  await expect(page.locator(`${FOOT} .chrome-status__hint`)).toHaveText(LAYER_LIST_KEYS)
+  await expect(page.locator(`${FOOT} .chrome-status__hint`)).toHaveText(layerListKeys(ENTER_WORD))
   const row = page.locator(`${LIST} [data-command="${RENAME}"]`)
   const title = await page.evaluate((id) => (window.__app.allCommands() as Array<{ id: string; title: string }>).find((one) => one.id === id)!.title, RENAME)
   await expect(row.locator('.k-btn__label')).toHaveText(title)

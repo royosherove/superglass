@@ -7,10 +7,13 @@ import { nowSimple } from './shellSwitch'
  * is for is one sentence a place, the same whatever the drawing holds: none of them holds a figure.
  */
 
-const said = (): string[] => [words.MENU, words.MENU_SAYS, ...Object.values(words.NAME_LIST), words.NAME_SAYS, ...Object.values(words.EXAMPLE_IN_FRONT).flatMap((one) => [one.label, one.detail]), words.SAVES_A_FILE, words.INSIDE, words.OUT, ...Object.values(words.PLACE_SAYS), words.BASIC_SAYS, words.AGENT, words.AGENT_NAME, words.AGENT_SAYS, words.BASIC, words.AI_FACTORY, words.ROW_OF_PLACES, words.ROW_OF_INTERFACES, ...Object.values(words.SHEET_NAMES), words.CLOSE, words.SHAPES, words.SHAPE_FIELD, words.LANDS_IN_THE_MIDDLE, words.noShapeFound('queue', 'the door'), words.SHAPE_LIST_KEYS, words.FAMILIES, ...Object.values(words.MORE_OF_PRESSED_SAYS), words.PRESSED_WORDS_STOPPED, words.WHAT_IT_DOES, words.LOOK_HOLDS, words.WHAT_IT_IS, words.LINE_LOOK_HOLDS]
+const said = (): string[] => [words.MENU, words.MENU_SAYS, ...Object.values(words.NAME_LIST), words.NAME_SAYS, ...Object.values(words.EXAMPLE_IN_FRONT).flatMap((one) => [one.label, one.detail]), words.SAVES_A_FILE, words.INSIDE, words.OUT, ...Object.values(words.PLACE_SAYS), words.BASIC_SAYS, words.AGENT, words.AGENT_NAME, words.AGENT_SAYS, words.BASIC, words.AI_FACTORY, words.ROW_OF_PLACES, words.ROW_OF_INTERFACES, ...Object.values(words.SHEET_NAMES), words.CLOSE, words.SHAPES, words.SHAPE_FIELD, ...ENTER_WORDS.map(words.landsInTheMiddle), words.noShapeFound('queue', 'the door'), ...ENTER_WORDS.map(words.shapeListKeys), words.FAMILIES, ...Object.values(words.MORE_OF_PRESSED_SAYS), words.PRESSED_WORDS_STOPPED, words.WHAT_IT_DOES, words.LOOK_HOLDS, words.WHAT_IT_IS, words.LINE_LOOK_HOLDS]
 
 /** The first word of each row of the name's list: where a sentence names a row by it, that word is a name. */
 const ROWS_BY_NAME = new RegExp(`\\b(${Object.values(words.NAME_LIST).map((row) => row.split(/[ …]/)[0]).join('|')})\\b`, 'g')
+
+/** The Enter key by its word on Windows and Linux, and on a Mac. */
+const ENTER_WORDS = ['Enter', 'Return']
 
 describe('the words of the simple UI’s two lines', () => {
   it('says each to the letter', () => {
@@ -70,7 +73,7 @@ describe('the words of the simple UI’s two lines', () => {
       notReadYet: expect.any(Function),
       saidTimes: expect.any(Function),
       COPY: 'Copy',
-      SAID_EARLIER_KEYS: 'Tab goes from row to row. Return copies the row. Esc closes the list.',
+      saidEarlierKeys: expect.any(Function),
       SEE_ALL: 'See all',
       notShown: expect.any(Function),
       AGENT_AT_WORK: 'Agent at work',
@@ -81,7 +84,7 @@ describe('the words of the simple UI’s two lines', () => {
       LAYER_IN_HAND_SAYS: 'The active layer. New shapes are added to it.',
       LAYER_LIST: 'Layers',
       ADD_A_LAYER_ABOVE: 'Add a layer above',
-      LAYER_LIST_KEYS: 'Arrows move from layer to layer. Return takes the layer in hand. Esc closes the list.',
+      layerListKeys: expect.any(Function),
       shapesOn: expect.any(Function),
       LAYER_NOT_SHOWN: '(not shown)',
       HIDE: 'Hide',
@@ -191,12 +194,12 @@ describe('the words of the simple UI’s two lines', () => {
       nothingToPlayFrom: expect.any(Function),
       SHAPES: 'Shapes',
       SHAPE_FIELD: 'Type what you need: person, AI agent, queue.',
-      LANDS_IN_THE_MIDDLE: 'Return or a press lands it in the middle of what is in sight. Drag a row to put it anywhere.',
+      landsInTheMiddle: expect.any(Function),
       landsConnected: expect.any(Function),
       layerTakesNone: expect.any(Function),
       noShapeFound: expect.any(Function),
       FAMILIES: 'Families',
-      SHAPE_LIST_KEYS: 'Arrows move. Return puts the shape on the drawing, its name open. Esc closes the list.',
+      shapeListKeys: expect.any(Function),
     })
   })
 
@@ -230,7 +233,7 @@ describe('the words of the simple UI’s two lines', () => {
     ])
     expect([words.lockSays('Agents', false), words.lockSays('Agents', true)]).toEqual(['Lock the layer Agents', 'Unlock the layer Agents'])
     expect([words.notShown(30, 42, 0), words.notShown(0, 1, 0), words.notShown(null, 42, 1), words.notShown(null, 42, 2), words.notShown(30, 42, 1)]).toEqual(['12 of 42 shapes not shown', '1 of 1 shape not shown', '1 layer not shown', '2 layers not shown', '12 of 42 shapes and 1 layer not shown'])
-    for (const one of [words.SAID_EARLIER, words.NOT_READ_YET, words.COPY, words.SAID_EARLIER_KEYS, words.SEE_ALL, words.AGENT_AT_WORK, words.STOPPING, words.CONTINUE, words.LAYER, words.LAYER_ALONE, words.LAYER_IN_HAND_SAYS, words.LAYER_LIST, words.ADD_A_LAYER_ABOVE, words.LAYER_LIST_KEYS, words.HIDE, words.SHOW, words.LOCK, words.UNLOCK, words.FIT, words.FIND, words.LAYER_SHEETS]) {
+    for (const one of [words.SAID_EARLIER, words.NOT_READ_YET, words.COPY, ...ENTER_WORDS.map(words.saidEarlierKeys), words.SEE_ALL, words.AGENT_AT_WORK, words.STOPPING, words.CONTINUE, words.LAYER, words.LAYER_ALONE, words.LAYER_IN_HAND_SAYS, words.LAYER_LIST, words.ADD_A_LAYER_ABOVE, ...ENTER_WORDS.map(words.layerListKeys), words.HIDE, words.SHOW, words.LOCK, words.UNLOCK, words.FIT, words.FIND, words.LAYER_SHEETS]) {
       expect(one, one).toMatch(/^[A-Z]/)
       expect(one, one).not.toMatch(/\b[A-Z]{3,}\b|\bF\d{1,2}\b/)
       expect(one, one).not.toMatch(/[·→←↔⇒]|->|palette|today[’']s|\d/i)
@@ -249,6 +252,24 @@ describe('the words of the simple UI’s two lines', () => {
 
   it('says the line under the field of the list of shapes while a shape is selected, to the letter: the key that connects the kind at that shape’s right and the key that lands it on its own stand as they are handed', () => {
     expect([words.landsConnected('Store', '⌥⏎', 'Return'), words.landsConnected('Store', 'Alt+Enter', 'Enter')]).toEqual(['Return connects it at the right of Store. ⌥⏎ lands it on its own.', 'Enter connects it at the right of Store. Alt+Enter lands it on its own.'])
+  })
+
+  it('names the Enter key in the sentences of the three lists and in the line under the field of the list of shapes by the word that is handed, to the letter: “Enter” as Windows and Linux say it, “Return” as a Mac does', () => {
+    const four = (enter: string): string[] => [words.saidEarlierKeys(enter), words.layerListKeys(enter), words.shapeListKeys(enter), words.landsInTheMiddle(enter)]
+    expect(ENTER_WORDS.map(four)).toEqual([
+      [
+        'Tab goes from row to row. Enter copies the row. Esc closes the list.',
+        'Arrows move from layer to layer. Enter takes the layer in hand. Esc closes the list.',
+        'Arrows move. Enter puts the shape on the drawing, its name open. Esc closes the list.',
+        'Enter or a press lands it in the middle of what is in sight. Drag a row to put it anywhere.',
+      ],
+      [
+        'Tab goes from row to row. Return copies the row. Esc closes the list.',
+        'Arrows move from layer to layer. Return takes the layer in hand. Esc closes the list.',
+        'Arrows move. Return puts the shape on the drawing, its name open. Esc closes the list.',
+        'Return or a press lands it in the middle of what is in sight. Drag a row to put it anywhere.',
+      ],
+    ])
   })
 
   it('says after the road to a drawing that left the stage the key that brings it back, as it is handed; and names the drawing’s name in words that begin no sentence', () => {

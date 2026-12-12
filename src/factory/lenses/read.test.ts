@@ -304,7 +304,7 @@ describe('the reference, as 7.4 A draws it: what each lens reads, by the names o
         ],
         "says": [
           "1 of 7 agents leaves a record.",
-          "Classify documents, Explain exceptions, Swarm, Mail agent, Post to conversation and 1 more leave none: select one, press /, type connect to Agent console and press Return.",
+          "Classify documents, Explain exceptions, Swarm, Mail agent, Post to conversation and 1 more leave none: select one, press /, type connect to Agent console and press Enter.",
         ],
       }
     `)
@@ -357,7 +357,7 @@ describe('"Ticket to merged pull request"', () => {
           "found": [],
           "says": [
             "Nothing here keeps a record of what the agents do.",
-            "A connector from a shape to a record makes it leave one: select the shape, press /, type Traces and press Return.",
+            "A connector from a shape to a record makes it leave one: select the shape, press /, type Traces and press Enter.",
           ],
         },
         "unattended": {
@@ -541,10 +541,10 @@ describe('who does the work', () => {
       [{ id: 'in', from: 'src', to: 'a0' }, ...agents.map((agent, i) => ({ id: `r${i}`, from: agent.id, to: 'files', role: 'call' as const, carries: 'context' })), ...agents.slice(0, 1100).map((agent, i) => ({ id: `t${i}`, from: agent.id, to: 'log', role: 'call' as const, carries: 'trace' }))],
     )
     expect(groupOf(read('memory', doc, graph), 'reads').name).toBe('Read by 1,200 shapes')
-    expect(read('record', doc, graph).says).toEqual(['1,100 of 1,200 agents leave a record.', 'Agent 1101, Agent 1102, Agent 1103, Agent 1104, Agent 1105 and 95 more leave none: select one, press /, type connect to Traces and press Return.'])
+    expect(read('record', doc, graph).says).toEqual(['1,100 of 1,200 agents leave a record.', 'Agent 1101, Agent 1102, Agent 1103, Agent 1104, Agent 1105 and 95 more leave none: select one, press /, type connect to Traces and press Enter.'])
     const none = structuredClone(doc)
     for (const id of Object.keys(none.edges)) if (id.startsWith('t')) delete none.edges[id]
-    expect(read('record', none, readFactory(none)).says).toEqual(['0 of 1,200 agents leave a record.', 'Agent 1, Agent 2, Agent 3, Agent 4, Agent 5 and 1,195 more leave none: select one, press /, type connect to Traces and press Return.'])
+    expect(read('record', none, readFactory(none)).says).toEqual(['0 of 1,200 agents leave a record.', 'Agent 1, Agent 2, Agent 3, Agent 4, Agent 5 and 1,195 more leave none: select one, press /, type connect to Traces and press Enter.'])
   })
 
   it('goes by what is stored on a shape, and names a shape on one line', () => {
@@ -1144,9 +1144,9 @@ describe('what leaves a record', () => {
   )
 
   /** What the legend says after "… keeps a record …" where the document has no record: how a shape comes to leave one, by adding one. */
-  const ADD_A_RECORD = 'A connector from a shape to a record makes it leave one: select the shape, press /, type Traces and press Return.'
+  const ADD_A_RECORD = 'A connector from a shape to a record makes it leave one: select the shape, press /, type Traces and press Enter.'
   /** What it says after "… leaves no record." of the one agent: the road goes to the record of that name, which stands on the diagram. */
-  const connectItTo = (record: string): string => `A connector from it to a record makes it leave one: select it, press /, type connect to ${record} and press Return.`
+  const connectItTo = (record: string): string => `A connector from it to a record makes it leave one: select it, press /, type connect to ${record} and press Enter.`
 
   it('has two groups: what leaves a record with its connectors, and the records; a record is in Records only', () => {
     const reading = read('record', doc, graph)
@@ -1158,13 +1158,13 @@ describe('what leaves a record', () => {
   })
 
   it('says how many of the agents leave one, which leaves none, and the road that takes it to the record on the diagram', () => {
-    expect(read('record', doc, graph).says).toEqual(['2 of 3 agents leave a record.', 'Tester leaves none: select it, press /, type connect to Session and press Return.'])
+    expect(read('record', doc, graph).says).toEqual(['2 of 3 agents leave a record.', 'Tester leaves none: select it, press /, type connect to Session and press Enter.'])
   })
 
   it('where several agents leave none the road is for one of them at a time', () => {
     const fewer = structuredClone(doc)
     delete fewer.edges.logs
-    expect(read('record', fewer, readFactory(fewer)).says).toEqual(['1 of 3 agents leaves a record.', 'Coder and Tester leave none: select one, press /, type connect to Session and press Return.'])
+    expect(read('record', fewer, readFactory(fewer)).says).toEqual(['1 of 3 agents leaves a record.', 'Coder and Tester leave none: select one, press /, type connect to Session and press Enter.'])
   })
 
   it('a second agent is sent to the record the first road added: typed alone again, the name of that record would only find it', () => {
@@ -1176,7 +1176,7 @@ describe('what leaves a record', () => {
     const none = drawn(agents, [{ id: 'next', from: 'first', to: 'second' }])
     expect(read('record', none.doc, none.graph).says).toEqual(['Nothing here keeps a record of what the agents do.', ADD_A_RECORD])
     const one = drawn([...agents, traces], [{ id: 'next', from: 'first', to: 'second' }, { id: 'kept', from: 'first', to: 'traces' }])
-    expect(read('record', one.doc, one.graph).says).toEqual(['1 of 2 agents leaves a record.', 'Agent leaves none: select it, press /, type connect to Traces and press Return.'])
+    expect(read('record', one.doc, one.graph).says).toEqual(['1 of 2 agents leaves a record.', 'Agent leaves none: select it, press /, type connect to Traces and press Enter.'])
     const both = drawn([...agents, traces], [{ id: 'next', from: 'first', to: 'second' }, { id: 'kept', from: 'first', to: 'traces' }, { id: 'joined', from: 'second', to: 'traces' }])
     expect(read('record', both.doc, both.graph).says).toEqual(['2 of 2 agents leave a record.'])
   })
@@ -1217,7 +1217,7 @@ describe('what leaves a record', () => {
     )
     const within = doc.diagrams?.within
     if (within) within.nodes.traces.concept = 'traces'
-    expect(read('record', doc, readFactory(doc)).says).toEqual(['The one agent here leaves no record.', 'A connector from it to a record makes it leave one: select it, press /, type Traces and press Return.'])
+    expect(read('record', doc, readFactory(doc)).says).toEqual(['The one agent here leaves no record.', 'A connector from it to a record makes it leave one: select it, press /, type Traces and press Enter.'])
   })
 
   it('where several agents work and the records stand in another diagram, the road adds one here for them too', () => {
@@ -1235,7 +1235,7 @@ describe('what leaves a record', () => {
     )
     const within = doc.diagrams?.within
     if (within) within.nodes.traces.concept = 'traces'
-    expect(read('record', doc, readFactory(doc)).says).toEqual(['0 of 2 agents leave a record.', 'Agent and Helper leave none: select one, press /, type Traces and press Return.'])
+    expect(read('record', doc, readFactory(doc)).says).toEqual(['0 of 2 agents leave a record.', 'Agent and Helper leave none: select one, press /, type Traces and press Enter.'])
   })
 
   it('names a record that nobody named by its kind, as every sentence names such a shape', () => {
@@ -1490,7 +1490,7 @@ describe('a diagram with no person, no store and no record', () => {
       by: ['No person works anywhere in this factory.'],
       memory: ['This factory has no store of memory or context.'],
       unattended: ['Agent can be reached without a person.'],
-      record: ['Nothing here keeps a record of what the agents do.', 'A connector from a shape to a record makes it leave one: select the shape, press /, type Traces and press Return.'],
+      record: ['Nothing here keeps a record of what the agents do.', 'A connector from a shape to a record makes it leave one: select the shape, press /, type Traces and press Enter.'],
       people: ['No person works anywhere in this factory.', 'Nothing in this diagram asks a person.'],
     })
   })

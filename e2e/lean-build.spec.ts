@@ -2,7 +2,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
 import type { Locator, Page } from '@playwright/test'
 import { saidName } from '../src/drop/words.ts'
-import { BASIC, CLASSIC_BARS_HERE, CONNECT, EXAMPLE_IN_FRONT, LANDS_IN_THE_MIDDLE, landsConnected, MORE_ROWS, NOTHING_TO_PLAY, nothingToPlayFrom, PLACE_SAYS, PLAY, scenarioIs, SHAPE, TEXT, TOOLS } from '../src/factory/words/leanLines.ts'
+import { BASIC, CLASSIC_BARS_HERE, CONNECT, EXAMPLE_IN_FRONT, landsConnected, landsInTheMiddle, MORE_ROWS, NOTHING_TO_PLAY, nothingToPlayFrom, PLACE_SAYS, PLAY, scenarioIs, SHAPE, TEXT, TOOLS } from '../src/factory/words/leanLines.ts'
 import { TO_CLASSIC, TO_SIMPLE } from '../src/factory/words/shellSwitch.ts'
 import { ALONE_KEY, byCategory, drag, edgeCount, ENTER_WORD, lastNodeIds, nodeCount, openApp, settled, shapeOnPage, ui, viewAtRest } from './helpers.ts'
 
@@ -235,7 +235,7 @@ test('a press on “Shape…” opens the list of shapes upward from the tool li
   await page.locator(LIST).evaluate((panel) => Promise.all(panel.getAnimations().map((one) => one.finished)))
   const list = await box(page.locator(LIST))
   expect([list[0] >= 0, list[0] + list[2] <= 1280, list[1] >= 110, list[1] + list[3] <= LINE_BOX[1]], 'the list is whole between the drawing’s head and the tool line').toEqual([true, true, true, true])
-  await expect(page.locator(LANDS)).toHaveText(LANDS_IN_THE_MIDDLE)
+  await expect(page.locator(LANDS)).toHaveText(landsInTheMiddle(ENTER_WORD))
   await page.keyboard.type('agent')
   await expect(page.locator(ROWS).first()).toHaveAttribute('data-command', 'insert.concept.agent')
   await expect(page.locator(ROWS).first()).toHaveAttribute('aria-selected', 'true')
@@ -268,7 +268,7 @@ test('on a plain diagram: “box” typed into “Shape…” and Return put a b
   expect(await page.evaluate(() => window.__app.useUI.getState().appMode)).toBe('basic')
   const lines = await edgeCount(page)
   const first = await addByTheList(page, 'box', 'Till')
-  expect([first.said, await page.evaluate((id) => window.__app.useDoc.getState().doc.nodes[id].kind, first.id), await edgeCount(page)]).toEqual([LANDS_IN_THE_MIDDLE, 'box', lines])
+  expect([first.said, await page.evaluate((id) => window.__app.useDoc.getState().doc.nodes[id].kind, first.id), await edgeCount(page)]).toEqual([landsInTheMiddle(ENTER_WORD), 'box', lines])
   await viewAtRest(page)
   expect(await inSight(page, first.id), 'the box is in sight').toBe(true)
   const second = await addByTheList(page, 'queue', 'Orders')
@@ -294,7 +294,7 @@ test('six named, connected shapes with no tool chosen and no menu opened: for ea
     made.push(await addByTheList(page, letters, name))
     expect(await handAndMenus(page), `after “${name}”: the tool is Select, nothing is in the hand, no menu is open`).toEqual(['select', null, null, 0])
   }
-  expect(made.map((one) => one.said)).toEqual([LANDS_IN_THE_MIDDLE, ...six.slice(0, 5).map(([, name]) => connectsFrom(name))])
+  expect(made.map((one) => one.said)).toEqual([landsInTheMiddle(ENTER_WORD), ...six.slice(0, 5).map(([, name]) => connectsFrom(name))])
   for (let n = 1; n < made.length; n++) expect(await connectors(page, made[n - 1].id, made[n].id), `a connector from “${six[n - 1][1]}” to “${six[n][1]}”`).toBe(1)
   expect([await nodeCount(page), await edgeCount(page)]).toEqual([before.shapes + 6, before.lines + 5])
   // One Undo: the sixth shape, with its name and its connector, is gone together, and nothing else.
@@ -308,7 +308,7 @@ test('in Build, with a shape selected, Return with Option held lands the lit kin
   const errors = await opened(page, `shell=lean&${FACTORY}`)
   await emptied(page)
   const first = await addByTheList(page, 'agent', 'Planner', 'Alt+Enter')
-  expect([first.said, first.said.includes(ALONE_KEY), await nodeCount(page), await edgeCount(page)], 'nothing was selected: no key in the line, and no connector').toEqual([LANDS_IN_THE_MIDDLE, false, 1, 0])
+  expect([first.said, first.said.includes(ALONE_KEY), await nodeCount(page), await edgeCount(page)], 'nothing was selected: no key in the line, and no connector').toEqual([landsInTheMiddle(ENTER_WORD), false, 1, 0])
 
   await press(page, page.locator(SHAPE_BUTTON))
   await expect(page.locator(FIELD)).toBeFocused()
@@ -920,7 +920,7 @@ test('“Play” is grey on an empty drawing, with one shape and with two that n
   await expect.poll(selected, { message: 'nothing is selected' }).toEqual([])
   await greyAndSaysWhy('one shape')
   const coder = await addByTheList(page, 'agent', 'Coder')
-  expect([coder.said, await edgeCount(page)], 'the second shape lands joined to nothing').toEqual([LANDS_IN_THE_MIDDLE, 0])
+  expect([coder.said, await edgeCount(page)], 'the second shape lands joined to nothing').toEqual([landsInTheMiddle(ENTER_WORD), 0])
   await greyAndSaysWhy('two shapes that nothing connects')
 
   // Two shapes, connected: the first is deleted, and the next lands at the right of the one that is left, connected from it.
@@ -953,7 +953,7 @@ test('“Play” is grey where the one piece of work would start at a shape that
   await expect.poll(async () => (await ui<{ nodeIds: string[] }>(page, 'selection')).nodeIds, { message: 'nothing is selected' }).toEqual([])
   const coder = await addByTheList(page, 'agent', 'Coder')
   const tests = await addByTheList(page, 'test', 'Tests')
-  expect([coder.said, tests.said, await nodeCount(page), await edgeCount(page)], 'the second shape lands joined to nothing, and the third connected from it').toEqual([LANDS_IN_THE_MIDDLE, connectsFrom('Coder'), 3, 1])
+  expect([coder.said, tests.said, await nodeCount(page), await edgeCount(page)], 'the second shape lands joined to nothing, and the third connected from it').toEqual([landsInTheMiddle(ENTER_WORD), connectsFrom('Coder'), 3, 1])
 
   expect(await playIsGrey(page), 'the work would start at the first shape, which nothing leaves: “Play” is grey').toBe(true)
   await press(page, play)

@@ -119,9 +119,9 @@ export const NOT_READ_YET = 'Not read yet'
 export const notReadYet = (count: number): string => `${count} not read yet`
 /** After a row's moment, where it was said more than once. */
 export const saidTimes = (times: number): string => `said ${times} times`
-/** A row's one button; and what the status line says while the list has the keyboard. */
+/** A row's one button; and what the status line says while the list has the keyboard: `enter` is the word of the Enter key on the person's keyboard, as it is handed. */
 export const COPY = 'Copy'
-export const SAID_EARLIER_KEYS = 'Tab goes from row to row. Return copies the row. Esc closes the list.'
+export const saidEarlierKeys = (enter: string): string => `Tab goes from row to row. ${enter} copies the row. Esc closes the list.`
 
 /** The chip of shapes that are not shown, and its press. */
 export const SEE_ALL = 'See all'
@@ -161,10 +161,10 @@ export const LAYER_ALONE = 'Layer'
 export const LAYER = `${LAYER_ALONE}:`
 /** What the layer's button says at a rest of the pointer, after the layer's name whole. */
 export const LAYER_IN_HAND_SAYS = 'The active layer. New shapes are added to it.'
-/** The list that the layer's button opens: its name for speech; its one row that is not a command's own title; and what the status line says while the list has the keyboard. */
+/** The list that the layer's button opens: its name for speech; its one row that is not a command's own title; and what the status line says while the list has the keyboard, with the word of the Enter key as it is handed. */
 export const LAYER_LIST = 'Layers'
 export const ADD_A_LAYER_ABOVE = 'Add a layer above'
-export const LAYER_LIST_KEYS = 'Arrows move from layer to layer. Return takes the layer in hand. Esc closes the list.'
+export const layerListKeys = (enter: string): string => `Arrows move from layer to layer. ${enter} takes the layer in hand. Esc closes the list.`
 /** After a layer's name in that list, in the quiet ink: how many shapes it holds; and that it is on no stage though its eye is open (an agent set it aside, or it stands above a pinned cut). */
 export const shapesOn = (count: number): string => (count === 0 ? 'no shapes' : `${count} ${count === 1 ? 'shape' : 'shapes'}`)
 export const LAYER_NOT_SHOWN = '(not shown)'
@@ -382,7 +382,7 @@ export const SHAPE_FIELD = 'Type what you need: person, AI agent, queue.'
 /** The second sentence of the line under the field while the kind lands by itself, the pointer's road to a spot of one's own choosing: a row that is dragged onto the drawing lands where it is let go, by itself, whatever is selected. */
 const A_ROW_CAN_BE_DRAGGED = 'Drag a row to put it anywhere.'
 /** The line under the field, before the press: the kind lands by itself; or beside the one selected shape, `name`, joined to it, unless `chord` is pressed: the key that lands it on its own, as it is handed; `enter` is the word of the Enter key on the person's keyboard, handed in the same way. That sentence is short so that it stands on one line at a larger text too. */
-export const LANDS_IN_THE_MIDDLE = `Return or a press lands it in the middle of what is in sight. ${A_ROW_CAN_BE_DRAGGED}`
+export const landsInTheMiddle = (enter: string): string => `${enter} or a press lands it in the middle of what is in sight. ${A_ROW_CAN_BE_DRAGGED}`
 export const landsConnected = (name: string, chord: string, enter: string): string => `${enter} connects it at the right of ${name}. ${chord} lands it on its own.`
 /** That line where the layer in hand takes no shape: `layer` is its name, and the foot's button of the layers is named as it reads. */
 export const layerTakesNone = (layer: string, why: 'hidden' | 'locked'): string => `${layer} is ${why}: nothing can land on it. ${why === 'hidden' ? SHOW : UNLOCK} it under “${LAYER} ${layer}”, at the foot.`
@@ -390,5 +390,5 @@ export const layerTakesNone = (layer: string, why: 'hidden' | 'locked'): string 
 export const noShapeFound = (typed: string, door: string): string => `No shape is found by “${typed}”. Try “database”, “queue” or “agent”, or look in “${door}”.`
 /** How a screen reader names the families' names at the list's left. */
 export const FAMILIES = 'Families'
-/** The list's keys, which the foot line says while the keyboard is in the list. */
-export const SHAPE_LIST_KEYS = 'Arrows move. Return puts the shape on the drawing, its name open. Esc closes the list.'
+/** The list's keys, which the foot line says while the keyboard is in the list, with the word of the Enter key as it is handed. */
+export const shapeListKeys = (enter: string): string => `Arrows move. ${enter} puts the shape on the drawing, its name open. Esc closes the list.`

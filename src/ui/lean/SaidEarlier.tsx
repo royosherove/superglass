@@ -1,5 +1,6 @@
 import { useLayoutEffect } from 'react'
-import { COPY, NOT_READ_YET, notReadYet, SAID_EARLIER, SAID_EARLIER_KEYS, saidTimes } from '../../factory/words/leanLines'
+import { keyWord } from '../../commands/registry'
+import { COPY, NOT_READ_YET, notReadYet, SAID_EARLIER, saidEarlierKeys, saidTimes } from '../../factory/words/leanLines'
 import { whenSaid } from '../../model/whenSaid'
 import { layDoors } from '../chrome/leanStands'
 import { useCommand } from '../chrome/useCommand'
@@ -67,7 +68,7 @@ export function SaidEarlier() {
         </Button>
       }
     >
-      <div className="lean-said-list__rows" data-status-hint={SAID_EARLIER_KEYS}>
+      <div className="lean-said-list__rows" data-status-hint={saidEarlierKeys(keyWord('Enter'))}>
         {unread.length > 0 && (
           <>
             <h3 className="lean-said-list__head">{NOT_READ_YET}</h3>

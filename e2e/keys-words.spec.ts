@@ -1,25 +1,28 @@
 import { expect, test } from '@playwright/test'
 import type { Locator, Page } from '@playwright/test'
-import { openApp } from './helpers.ts'
+import { landsInTheMiddle, layerListKeys, SHAPE } from '../src/factory/words/leanLines.ts'
+import { openApp, viewAtRest } from './helpers.ts'
 import { tellPlatform } from './keys.ts'
 import type { Platform } from './keys.ts'
 
 /*
  * THE NAMES OF THE KEYS, as Windows and as a Mac. A person learns a key from the sheet of keys, the status line
  * and a menu's row, and each names it as the keyboard in front of them does: Alt, Enter and Backspace in words on
- * Windows; Option and the Mac's signs on a Mac. At 1280 x 720.
+ * Windows; Option and the Mac's signs on a Mac. A hint of the simple interface names the Enter key by its word:
+ * Enter on Windows, Return on a Mac; the legend of a lens says Enter on both. At 1280 x 720.
  */
 
 test.use({ viewport: { width: 1280, height: 720 } })
 
-/** What each computer reads: two rows of the sheet's mouse part, the key on the status line, the caps of two menu rows. */
-const READS: Record<Platform, { duplicates: string; orbits: string; showAll: string; delete: string[]; fullScreen: string[] }> = {
+/** What each computer reads: two rows of the sheet's mouse part, the key on the status line, the caps of two menu rows, the Enter key in a hint of the simple interface. */
+const READS: Record<Platform, { duplicates: string; orbits: string; showAll: string; delete: string[]; fullScreen: string[]; enter: string }> = {
   windows: {
     duplicates: 'Alt-drag duplicates',
     orbits: 'Right-drag, Alt-drag, middle-drag, or Shift and right-drag',
     showAll: 'Alt+Shift+Q',
     delete: ['Backspace'],
     fullScreen: ['Alt', 'Enter'],
+    enter: 'Enter',
   },
   mac: {
     duplicates: 'Option-drag duplicates',
@@ -27,6 +30,7 @@ const READS: Record<Platform, { duplicates: string; orbits: string; showAll: str
     showAll: '⌥⇧Q',
     delete: ['⌫'],
     fullScreen: ['⌥', '⏎'],
+    enter: 'Return',
   },
 }
 
@@ -72,6 +76,35 @@ for (const platform of ['windows', 'mac'] as const) {
       await page.keyboard.press('Escape')
       await expect(row).toBeHidden()
     }
+    expect(errors).toEqual([])
+  })
+
+  test(`on ${platform}: the hints of the simple interface name the Enter key as that keyboard does, and the legend says Enter`, async ({ page }) => {
+    await tellPlatform(page, platform)
+    const errors = await openApp(page, 'shell=lean&sample=ai-software-factory&mode=2d&lens=record')
+    await viewAtRest(page)
+    const foot = page.locator('[data-testid="lean-foot"] .chrome-status__hint')
+
+    // The legend under “What leaves a record”: the road to a record ends with the key, which is Enter on every keyboard.
+    await expect(page.getByTestId('legend').locator('.factory-legend__says').last()).toHaveText(/ and press Enter\.$/)
+
+    // One shape selected in Build: the foot line begins with the sentence that opens its name.
+    const [one] = await page.evaluate(() => Object.keys(window.__app.useDoc.getState().doc.nodes))
+    await page.evaluate((id) => window.__app.useUI.getState().select({ nodeIds: [id] }), one)
+    await expect(foot).toHaveText(new RegExp(`^${reads.enter} opens its name\\. `))
+    await page.evaluate(() => window.__app.useUI.getState().select({ nodeIds: [] }))
+
+    // The keyboard in the list of layers: the foot line is the sentence of that list.
+    await page.locator('[data-testid="lean-foot"] [data-testid="lean-layer"]').click()
+    await expect(foot).toHaveText(layerListKeys(reads.enter))
+    await page.keyboard.press('Escape')
+    await expect(page.locator('.lean-layers')).toHaveCount(0)
+
+    // “Shape…” pressed with nothing selected: the line under the field.
+    await page.locator('button.lean-tools__button', { has: page.locator(`.k-btn__label:text-is("${SHAPE}")`) }).click()
+    await expect(page.locator('.lean-shapes .lean-shapes__lands')).toHaveText(landsInTheMiddle(reads.enter))
+    await page.keyboard.press('Escape')
+    await expect(page.locator('.lean-shapes')).toHaveCount(0)
     expect(errors).toEqual([])
   })
 }

@@ -5,9 +5,9 @@ import { layCfnTypeCommands } from '../../commands/defs/insertCfn'
 import { commandHint } from '../../commands/meta'
 import { nextCommandIndex } from '../../commands/palette/model'
 import type { PaletteItem } from '../../commands/palette/model'
-import { allCommands, onCommandsChanged, runCommand } from '../../commands/registry'
+import { allCommands, keyWord, onCommandsChanged, runCommand } from '../../commands/registry'
 import type { Command } from '../../commands/registry'
-import { FAMILIES, noShapeFound, SHAPE, SHAPE_FIELD, SHAPE_LIST_KEYS, SHAPE_SAYS, SHAPES } from '../../factory/words/leanLines'
+import { FAMILIES, noShapeFound, SHAPE, SHAPE_FIELD, SHAPE_SAYS, shapeListKeys, SHAPES } from '../../factory/words/leanLines'
 import { useDoc } from '../../store/docStore'
 import { useActiveLayer } from '../../store/selectors'
 import { useShapeGrouping } from '../../store/shapeGrouping'
@@ -238,7 +238,7 @@ function List({ close }: { close: () => void }) {
   }
 
   return (
-    <div ref={parts} className="lean-shapes__parts" data-status-hint={SHAPE_LIST_KEYS}>
+    <div ref={parts} className="lean-shapes__parts" data-status-hint={shapeListKeys(keyWord('Enter'))}>
       <TextField
         className="lean-shapes__field"
         autoFocus

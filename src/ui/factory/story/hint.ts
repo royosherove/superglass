@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react'
-import { IS_MAC, shortcutLabel } from '../../../commands/registry'
+import { keyWord, shortcutLabel } from '../../../commands/registry'
 import { factoryGraph, openScenario } from '../../../factory'
 import { leanInUse } from '../../../store/shellChoice'
 import { useUI } from '../../../store/uiStore'
@@ -19,8 +19,8 @@ import { useStory, watchStores } from './store'
  * step through.
  */
 
-/** The key that chooses a row, as it is printed on the keyboard in front of the person. */
-const RETURN = IS_MAC ? 'Return' : 'Enter'
+/** The key that chooses a row, by its word on the keyboard in front of the person. */
+const ENTER = keyWord('Enter')
 
 /** What the chord that adds a step does for a scenario with no steps; '' where it adds one and has no key to name. */
 function firstPress(): string {
@@ -60,7 +60,7 @@ function footHasRoomFor(sentence: string): boolean {
  * no room for both, the list of ways goes first: the stage card and the tab's rows list them.
  */
 function asks({ among, takes }: Question): string {
-  const key = `${RETURN} takes ${takes.name}.`
+  const key = `${ENTER} takes ${takes.name}.`
   const whole = `${WHERE_TO}: ${among}. ${key}`
   return footHasRoomFor(whole) ? whole : `${WHERE_TO}. ${key}`
 }

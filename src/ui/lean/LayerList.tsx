@@ -1,8 +1,8 @@
 import { Check, ChevronUp } from 'lucide-react'
 import { useMemo, useSyncExternalStore } from 'react'
 import type { KeyboardEvent } from 'react'
-import { liveChord, onCommandsChanged, runCommand } from '../../commands/registry'
-import { ADD_A_LAYER_ABOVE, HIDE, LAYER, LAYER_ALONE, LAYER_IN_HAND_SAYS, LAYER_LIST, LAYER_LIST_KEYS, LOCK, lockSays, SHOW, UNLOCK } from '../../factory/words/leanLines'
+import { keyWord, liveChord, onCommandsChanged, runCommand } from '../../commands/registry'
+import { ADD_A_LAYER_ABOVE, HIDE, LAYER, LAYER_ALONE, LAYER_IN_HAND_SAYS, LAYER_LIST, layerListKeys, LOCK, lockSays, SHOW, UNLOCK } from '../../factory/words/leanLines'
 import type { Layer } from '../../model/types'
 import { cutIn, nameOf } from '../../scene/stage/sheets/layerCut'
 import { useDoc } from '../../store/docStore'
@@ -108,7 +108,7 @@ function Rows({ close }: { close: () => void }) {
   }, [layers, nodes, inHand, aside, layerCutId, layerCutHeldId, soloRestore])
   const byId = useMemo(() => new Map(layers.map((layer) => [layer.id, layer])), [layers])
   return (
-    <div className="lean-layers__rows" data-status-hint={LAYER_LIST_KEYS} onKeyDown={walk}>
+    <div className="lean-layers__rows" data-status-hint={layerListKeys(keyWord('Enter'))} onKeyDown={walk}>
       <ul>
         {rows.map((row) => (
           <li key={row.id} className="lean-layers__row">

@@ -5,8 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { toast } from '../../commands/context'
 import { registerAllCommands } from '../../commands/defs'
 import { resetApp } from '../../commands/defs/testkit'
-import { getCommand, runCommand, shortcutLabel } from '../../commands/registry'
-import { bringsItBack, COPY, NAME_LIST, NOT_READ_YET, notReadYet, SAID_EARLIER, SAID_EARLIER_KEYS, saidTimes, THE_NAME } from '../../factory/words/leanLines'
+import { getCommand, keyWord, runCommand, shortcutLabel } from '../../commands/registry'
+import { bringsItBack, COPY, NAME_LIST, NOT_READ_YET, notReadYet, SAID_EARLIER, saidEarlierKeys, saidTimes, THE_NAME } from '../../factory/words/leanLines'
 import { startShell } from '../../store/shellChoice'
 import { useUI } from '../../store/uiStore'
 import { placeInPage, takeOutOfPage } from '../agent/testing/panelDom'
@@ -157,6 +157,6 @@ describe('“Said earlier”, at the end of the place line', () => {
   it('wears on its list the sentence of what the keys do there, for the status line', async () => {
     await say('Copied.')
     press(earlier()!)
-    expect(list()?.querySelector('[data-status-hint]')?.getAttribute('data-status-hint')).toBe(SAID_EARLIER_KEYS)
+    expect(list()?.querySelector('[data-status-hint]')?.getAttribute('data-status-hint')).toBe(saidEarlierKeys(keyWord('Enter')))
   })
 })

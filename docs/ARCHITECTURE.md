@@ -3262,8 +3262,8 @@ window" says which file holds what.
   the same cell the tool line for as long as that stands** (`src/ui/lean/FootLine.tsx` and `ToolLine.tsx`, two
   of the five parts that the folder's door hands over). THE TOOL LINE holds "Shape…", whose press opens the list of
   shapes upward (`ShapeList.tsx`): a field with the keyboard in it, and under typed letters the kinds of shape
-  that the list of commands gives for them, by that list's own functions (`shapeRows.ts`); Return or a press
-  lands the lit kind as a pick of that list lands, and then by Enter's own drop; Return with Option held, that
+  that the list of commands gives for them, by that list's own functions (`shapeRows.ts`); Enter or a press
+  lands the lit kind as a pick of that list lands, and then by Enter's own drop; Enter with Alt held, that
   list's key for a pick on its own (`PICK_ON_ITS_OWN_CHORD`), takes the connection off, so the same drop lands
   the kind alone though a shape is selected, and the line under the field names that key while one is
   (`landsConnected`, short enough for one line); the list lays its opening as the
@@ -3714,9 +3714,11 @@ asks nothing more; `keysOn(id, platform)` answers what was declared for a Mac or
 has such a list: Ctrl+Y leads on Windows and Linux, Shift+Cmd+Z on a Mac, and both chords run on both.
 
 The registry is also the one place that words a key. `formatChord` and `chordTokens` print a chord, and
-`keyWord('Alt')` gives a held key's word for a sentence: "Option" on a Mac, "Alt" elsewhere. Each answers for
+`keyWord('Alt')` gives a held key's word for a sentence: "Option" on a Mac, "Alt" elsewhere. `keyWord('Enter')`
+words the Enter key for a sentence: "Return" on a Mac, "Enter" elsewhere. Each answers for
 the person's own keyboard, or for the platform that is asked for. No other source types such a word:
-`src/commands/chordsByHand.test.ts` reads the quoted texts of the sources and fails on one that does. Enter and
+`src/commands/chordsByHand.test.ts` reads the quoted texts of the sources and fails on one that does, "Return"
+for the Enter key among them. Enter and
 Backspace are printed as the signs ⏎ and ⌫ on a Mac and as the words "Enter" and "Backspace" elsewhere, as each
 keyboard marks them.
 
