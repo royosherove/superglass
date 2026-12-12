@@ -21,7 +21,7 @@ export const WAITING = '.agent__pictures-show'
 export const SAID = '.agent__pictures-said .k-status__text'
 // The chat's sentences, to the letter. src/ui/agent/words.ts holds them (the last is the Explain dialog's, src/ui/explain/words.ts);
 // a module of the page cannot be read from a browser case, whose imports must name each file's ending.
-export const SAY_WHAT_TO_DO = 'Say what the agent should do with the picture.'
+export const SAY_WHAT_TO_DO = 'Say what to do with the picture.'
 export const ONE_MORE_NOT_ADDED = 'A message takes 3 pictures: 1 more was not added.'
 
 /** The example in the workspace on a server that takes pictures, unless `more` says another; the made microphone is in place before the page loads, as the helper's guard wants. */

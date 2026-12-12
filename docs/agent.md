@@ -115,7 +115,7 @@ It needs the local server: run `npx superglass start` in the Superglass folder. 
   goes to the box with it. A paste in the start folder's field stays that field's. A message takes three
   pictures (a fourth is refused in a line above the box, which goes when you put it away, take a picture off,
   paste the next one or send), and it needs words: with a picture and no words the line under the box says
-  "Say what the agent should do with the picture." A press on Send while it stands dead (no words yet, or a
+  "Say what to do with the picture." A press on Send while it stands dead (no words yet, or a
   server that takes no pictures) sends nothing and leaves the cursor in the message box, so that what is typed
   next is the message's. Where pictures wait and the server behind the page takes
   none any more (an older one was started in its place), a message is not sent: the line under the box says

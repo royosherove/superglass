@@ -67,7 +67,8 @@ export function Composer({ diagram, tutorial = false, working, blocked }: Compos
   }
   const stop = () => runCommand('agent.stop')
 
-  let hint = tutorial ? 'Enter sends. Esc goes back to the drawing.' : 'Enter sends. Shift+Enter makes a new line.'
+  const usual = tutorial ? 'Enter sends. Esc goes back to the drawing.' : 'Enter sends. Shift+Enter makes a new line.'
+  let hint = usual
   // A chat about a tutorial is about no diagram: its agent answers in words and edits nothing.
   if (working) hint = tutorial ? 'The agent is working. Esc stops it.' : 'The agent is working; the diagram stays yours to edit. Esc stops it.'
   else if (blocked) hint = blocked
@@ -150,16 +151,22 @@ export function Composer({ diagram, tutorial = false, working, blocked }: Compos
           focusAgentChat()
         }}
       >
-        {/* Why nothing can be sent names the agent: two lines at the most, the whole of it for a resting pointer. */}
-        <p
-          id="agent-composer-hint"
-          className="agent__hint"
-          data-agent-blocked={!working && blocked ? '' : undefined}
-          data-agent-refused={refusing && !saidAbove ? '' : undefined}
-          title={!working && blocked ? blocked : undefined}
-        >
-          {hint}
-        </p>
+        {/*
+          The line keeps the room its usual sentence takes, drawn unseen behind it, so a shorter sentence in its
+          place moves nothing (Send names its key in a word off a Mac and leaves the line less width to wrap in).
+          Why nothing can be sent names the agent: two lines at the most, the whole of it for a resting pointer.
+        */}
+        <div className="agent__hint-room" data-usual={!working && blocked ? undefined : usual}>
+          <p
+            id="agent-composer-hint"
+            className="agent__hint"
+            data-agent-blocked={!working && blocked ? '' : undefined}
+            data-agent-refused={refusing && !saidAbove ? '' : undefined}
+            title={!working && blocked ? blocked : undefined}
+          >
+            {hint}
+          </p>
+        </div>
         {!tutorial && <MicButton />}
         {working ? (
           <Button

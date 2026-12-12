@@ -166,6 +166,17 @@ describe('the pictures that wait above the box', () => {
     expect(hint()).toBe(sayWhatToDo(2))
   })
 
+  // No page is laid out here: that a pasted picture moves nothing of the foot is seen in the browser (e2e/agent-pictures.spec.ts).
+  it('the line under the box keeps the room of its usual sentence while a picture waits, and what it then says is the shorter', async () => {
+    const usual = 'Enter sends. Shift+Enter makes a new line.'
+    const room = () => host.querySelector('#agent-composer-hint')!.parentElement!
+    showComposer()
+    expect([hint(), room().dataset.usual]).toEqual([usual, usual])
+    await pasted()
+    expect([hint(), room().dataset.usual]).toEqual([sayWhatToDo(1), usual])
+    for (const count of [1, 3]) expect(sayWhatToDo(count).length).toBeLessThan(usual.length)
+  })
+
   it('with a word the hint is what it was, and Return posts the words and the pictures', async () => {
     showComposer()
     await pasted()

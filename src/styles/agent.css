@@ -578,11 +578,30 @@
 }
 
 /*
+ * The room of the line under the box: the line and, unseen behind it, its usual sentence ("Enter sends…") share
+ * one cell, so the line is as high as that sentence at this width and text size whatever shorter thing it says.
+ */
+.agent__hint-room {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.agent__hint-room::before {
+  content: attr(data-usual);
+  grid-area: 1 / 1;
+  visibility: hidden;
+  font-size: var(--text-xs);
+  line-height: 1.35;
+}
+
+/*
  * As high as two of its lines whether it takes one or two, so that neither it nor the message box above moves
  * when what it says changes ("Enter sends…", or why nothing can be sent).
  */
 .agent__hint {
-  flex: 1 1 auto;
+  grid-area: 1 / 1;
   min-width: 0;
   min-height: calc(2 * 1.35em);
   margin: 0;

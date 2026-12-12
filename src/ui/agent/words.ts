@@ -190,8 +190,11 @@ export function waitingTitle(n: number, of: number, made: { width: number; heigh
 /** The x beside a waiting picture. */
 export const removePicture = (n: number): string => `Remove picture ${n}`
 
-/** Under the box while pictures wait and the box holds no word: a picture alone is no message. */
-export const sayWhatToDo = (count: number): string => `Say what the agent should do with the ${count === 1 ? 'picture' : 'pictures'}.`
+/**
+ * Under the box while pictures wait and the box holds no word: a picture alone is no message. Shorter than the
+ * line's usual sentence, whose room the line keeps (./Composer.tsx): it takes no line more, so a paste moves nothing.
+ */
+export const sayWhatToDo = (count: number): string => `Say what to do with the ${count === 1 ? 'picture' : 'pictures'}.`
 
 /** Under the box while the door reads what was pasted. */
 export const readingPictures = (count: number): string => `Reading the ${count === 1 ? 'picture' : 'pictures'}…`

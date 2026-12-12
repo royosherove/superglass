@@ -6,6 +6,7 @@ import { TEXT_STEPS } from '../src/ui/settings/textSizeChoice.ts'
 import type { TextStep } from '../src/ui/settings/textSizeChoice.ts'
 import { BOX, ONE_MORE_NOT_ADDED, SAID, SAY_WHAT_TO_DO, WAITING, open, paste, send } from './agent/pictures.ts'
 import { nodeCount, openApp, sideTab, viewAtRest } from './helpers.ts'
+import { tellPlatform } from './keys.ts'
 import { madeMicrophone, noRealRecogniser, press, standInServer, turnOn } from './voice/standIn.ts'
 import type { StandIn, StandInMore } from './voice/standIn.ts'
 
@@ -252,23 +253,36 @@ test('three pictures stand in one row and nothing of the foot steps; a fourth is
 
 // (R-main) What main's built app gave at 4f2f0450 with this helper's routes laid over it, on a graphics card, and the
 // development server gave in software: the same to a hundredth of a px. x, y, width and height at 1280 x 720, AI factory, Build.
+// A Mac's Send shows the key as a sign, as Linux did then: its figures are those. Linux and Windows write the word
+// Enter on Send, so the hint has less width beside it: at 130% it takes a line more and the box stands that much higher.
 const FLOOR = {
-  '100': { box: [997, 500.31, 271, 30], hint: [997, 536.31, 133.78, 29.69], send: [1174.78, 538, 93.22, 28], ask: [997, 574, 213, 24] },
-  '130': { box: [997, 382.55, 271, 60], hint: [997, 448.55, 122.27, 56.67], send: [1163.27, 477.22, 104.73, 28], ask: [997, 513.22, 271, 49.59] },
+  mac: {
+    '100': { box: [997, 500.31, 271, 30], hint: [997, 536.31, 133.78, 29.69], send: [1174.78, 538, 93.22, 28], ask: [997, 574, 213, 24] },
+    '130': { box: [997, 382.55, 271, 60], hint: [997, 448.55, 122.27, 56.67], send: [1163.27, 477.22, 104.73, 28], ask: [997, 513.22, 271, 49.59] },
+  },
+  linux: {
+    '100': { box: [997, 500.31, 271, 30], hint: [997, 536.31, 119, 29.69], send: [1160, 538, 108, 28], ask: [997, 574, 213, 24] },
+    '130': { box: [997, 363.66, 271, 60], hint: [997, 429.66, 103, 75.56], send: [1144, 477.22, 124, 28], ask: [997, 513.22, 271, 49.59] },
+  },
 } as const
 
-test('with no picture the chat’s foot is what it was: nothing stands above the box, and the box, the hint, Send and the first thing to ask stand where they stood; at the usual text and at 130%', async ({ page }) => {
+test('with no picture the chat’s foot is what it was: nothing stands above the box, and the box, the hint, Send and the first thing to ask stand where they stood; at the usual text and at 130%, as Linux and as a Mac', async ({ page }) => {
   const { errors } = await open(page)
-  for (const step of ['100', '130'] as const) {
-    if (step === '130') await loadAgain(page, '130')
-    await expect(page.locator('[data-agent-ask]').first()).toBeVisible()
-    await expect(page.locator('.agent__pictures')).toHaveCount(0)
-    const now = await foot(page)
-    expect(now.first, `at ${step}% the box is the first thing of the foot`).toBe(true)
-    expectSame(now.box, [...FLOOR[step].box], `at ${step}% the box`)
-    expectSame(now.hint, [...FLOOR[step].hint], `at ${step}% the hint`)
-    expectSame(now.send, [...FLOOR[step].send], `at ${step}% Send`)
-    expectSame(now.asks[0], [...FLOOR[step].ask], `at ${step}% the first thing to ask`)
+  for (const computer of ['linux', 'mac'] as const) {
+    // The page reads which computer it is on as it loads: told here, it is a Mac from the next load on.
+    if (computer === 'mac') await tellPlatform(page, 'mac')
+    for (const step of ['100', '130'] as const) {
+      if (computer === 'mac' || step === '130') await loadAgain(page, step)
+      await expect(page.locator('[data-agent-ask]').first()).toBeVisible()
+      await expect(page.locator('.agent__pictures')).toHaveCount(0)
+      const now = await foot(page)
+      const floor = FLOOR[computer][step]
+      expect(now.first, `as ${computer} at ${step}% the box is the first thing of the foot`).toBe(true)
+      expectSame(now.box, [...floor.box], `as ${computer} at ${step}% the box`)
+      expectSame(now.hint, [...floor.hint], `as ${computer} at ${step}% the hint`)
+      expectSame(now.send, [...floor.send], `as ${computer} at ${step}% Send`)
+      expectSame(now.asks[0], [...floor.ask], `as ${computer} at ${step}% the first thing to ask`)
+    }
   }
   expect(errors).toEqual([])
 })
