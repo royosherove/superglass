@@ -1111,6 +1111,18 @@ the rest, Esc folds it back into the shape, and several shapes can share one dia
   that begins there moves it and opens nothing. Esc collapses back when there is nothing else for Esc to cancel
   (`diagram.close`, section 6). A breadcrumb on the stage shows the path from the root diagram down to the open
   one; every diagram on the way is a button that collapses back to it.
+- The small 3D model of the diagram inside: `src/scene/miniature`. In the 3D view a pointer at rest on a shape
+  that holds a diagram raises a model of that diagram next to the shape; a click on it opens the diagram.
+  `make.ts` makes it with the 3D export's `buildModel`; that code is loaded at the first shape that may get
+  a model, never with the page. `answers` (`when.ts`) is the one rule for when a model may be there: the 3D
+  view, the Select tool, a mouse or a pen, a diagram that can be opened and is not empty; not while someone
+  presents, a picture or a clip is made, a run plays, a gesture is under way, a name is typed, or a dialog, a
+  menu or the list of commands is open. When that stops being true the model is hidden at once and comes back
+  only after the pointer moves and rests again. A model is kept and used again until its diagram's shapes,
+  connectors or layers, the drawing's settings or the shape themes change. Kept models are freed when another
+  drawing or another diagram is opened, when the graphics come back after a loss and when the stage goes; a
+  model on the stage is freed only after it is hidden. Held by the tests of that folder and
+  `e2e/miniature.spec.ts`.
 - Applying one diagram to many shapes: `diagram.applySimilar.type|shape|text|colour` and the inspector's
   "Diagram inside" section link every similar shape of the open diagram to the selected shape's diagram.
   `diagram.remove` unlinks.

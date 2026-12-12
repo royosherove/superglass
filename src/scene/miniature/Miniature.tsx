@@ -2,15 +2,18 @@ import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useRef, useState } from 'react'
 import { BoxGeometry } from 'three'
 import type { Camera, Group, Mesh } from 'three'
+import { useRun } from '../../factory'
 import type { ArchDocument, ID, NodeItem, Vec3 } from '../../model/types'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
+import { dialogStands, inFloatingLayer } from '../../ui/kit/focus'
 import { stageBars } from '../factory/stageText'
 import { shapeCorners } from '../hereMarker/corners'
 import { isPrimaryPress } from '../interaction/pointer'
 import { viewMovedSinceHand } from '../interaction/viewAtHand'
 import { pageIsFilm } from '../stage/cubeShown'
 import { stageView } from '../stage/viewState'
+import { graphicsEpoch } from '../stageSurface'
 import { createKeep, inKept, keptArea } from './keep'
 import { createModelMaker } from './make'
 import type { Model } from './make'
@@ -57,21 +60,42 @@ function placedOver(doc: ArchDocument, node: NodeItem, model: Model, camera: Cam
   return sight ? placeModel(top, corners, model.corners, sight, { ...size, bars: stageBars() }) : null
 }
 
-/** What the stage and the hand say now. */
-function factsNow(pointer: string, cameAnew: boolean): Facts {
+/** What the stage, the hand and the maker of the models say now: every fact of `answers` is read here. */
+function factsNow(pointer: string, cameAnew: boolean, makerBroken: boolean): Facts {
   const ui = useUI.getState()
   const { nodeIds, edgeIds } = ui.selection
   const alone = nodeIds.length === 1 && edgeIds.length === 0 ? nodeIds[0] : null
-  return { doc: useDoc.getState().doc, viewMode: ui.viewMode, flat: stageView.flat, tool: ui.tool, selected: nodeIds, alone, cameAnew, film: pageIsFilm(ui), pointer }
+  const focused = document.activeElement
+  return {
+    doc: useDoc.getState().doc,
+    viewMode: ui.viewMode,
+    flat: stageView.flat,
+    tool: ui.tool,
+    selected: nodeIds,
+    alone,
+    cameAnew,
+    film: pageIsFilm(ui),
+    pointer,
+    presenting: ui.presenting,
+    exporting: ui.exporting,
+    swapping: ui.diagramTransition !== null,
+    gesture: ui.gesture !== null,
+    typing: ui.editing !== null,
+    // The status bar asks the same of a window over the stage (`windowOpen`, src/ui/chrome/useStatus.ts).
+    windowOpen: dialogStands() || (focused !== null && inFloatingLayer(focused)),
+    runPlays: useRun.getState().playing,
+    makerBroken,
+  }
 }
 
 /**
  * The small 3D model of the diagram inside a shape, over that shape while the pointer rests on it in the 3D view.
  * It is drawn after everything of the stage and over it. A click on it goes inside the shape. It stays while the
  * pointer is on the shape, on the model or on the way between them, and goes at once with a press anywhere else,
- * a key, a gesture or a move of the view.
+ * a key, a gesture or a move of the view, and when something else takes the stage (`answers`, ./when.ts): it is
+ * hidden in that very moment, so it is in no picture, and comes back only when the hand has moved and rested anew.
  * Nothing of it is on the stage, and none of the 3D export's code is asked for, until a pointer comes onto a shape
- * that holds a diagram.
+ * that may get a model.
  */
 export function Miniature() {
   const gl = useThree((three) => three.gl)
@@ -81,8 +105,12 @@ export function Miniature() {
   const [standing, setStanding] = useState<Standing | null>(null)
   /** Where the standing model was drawn in the last frame. */
   const drawn = useRef<Placed | null>(null)
+  /** The model that is up, as the effect below has it: React may not have rendered it yet, or may still show the one before. */
+  const up = useRef<Standing | null>(null)
   /** Takes the standing model away. */
   const away = useRef(() => {})
+  /** Takes the standing model away where it may not be there any more, and says whether it did. */
+  const wentUnfit = useRef<() => boolean>(() => false)
 
   useEffect(() => {
     const canvas = gl.domElement
@@ -93,7 +121,8 @@ export function Miniature() {
     let pointer = 'mouse'
     let over: ID | null = null
     let raising: ID | null = null
-    let compiled = false
+    /** Which graphics the models' shaders were made ready for (`graphicsEpoch`); none yet. */
+    let compiledFor = -1
     let timer = 0
     let leaving = 0
     let alive = true
@@ -115,16 +144,27 @@ export function Miniature() {
       keep = createKeep()
       press = next ? createModelPress(next.nodeId, says) : null
       drawn.current = null
-      setStanding(next && press ? { ...next, press, raycast: rayTaker(performance.now()), ...boxRound(next.model.corners) } : null)
+      up.current = next && press ? { ...next, press, raycast: rayTaker(performance.now()), ...boxRound(next.model.corners) } : null
+      // Hidden before React renders: a picture or a frame drawn in this very tick shows no model that has gone.
+      // The frame callback shows the holder again for the model that is up.
+      if (holder.current) holder.current.visible = false
+      maker.stands(next?.model ?? null)
+      setStanding(up.current)
       invalidate()
     }
     away.current = () => stand(null)
-    const mayCome = (nodeId: ID) => useUI.getState().hoveredNodeId === nodeId && answers(factsNow(pointer, rest.cameAnew()), nodeId)
+    const mayBe = (nodeId: ID, cameAnew: boolean) => answers(factsNow(pointer, cameAnew, maker.broken()), nodeId)
+    const mayCome = (nodeId: ID) => useUI.getState().hoveredNodeId === nodeId && mayBe(nodeId, rest.cameAnew())
     /** A model that stands needs no pointer on its shape: what keeps it is the kept area (./keep.ts). */
-    const stays = (nodeId: ID) => {
-      const ui = useUI.getState()
-      return ui.gesture === null && ui.diagramTransition === null && !ui.exporting && !ui.presenting && answers(factsNow(pointer, true), nodeId)
+    const stays = (nodeId: ID) => mayBe(nodeId, true)
+    /** A model that may not be there any more goes at once and does not come back by itself: the hand moves and rests anew. */
+    wentUnfit.current = () => {
+      if (over === null || stays(over)) return false
+      rest.breaks()
+      stand(null)
+      return true
     }
+    const tellMaker = (doc: ArchDocument) => maker.shows(doc, graphicsEpoch())
     /** Takes the model away once the pointer has been out of the kept area long enough. */
     const leaveWhenDue = () => {
       window.clearTimeout(leaving)
@@ -145,13 +185,17 @@ export function Miniature() {
     const raise = async (nodeId: ID) => {
       const doc = useDoc.getState().doc
       const diagramId = doc.nodes[nodeId]?.explodesTo
-      const model = diagramId ? await maker.make(doc, diagramId) : null
+      if (!diagramId) return
+      tellMaker(doc)
+      const model = await maker.make(doc, diagramId)
       if (!model || !alive) return
-      // The first model's shaders are made ready before it is shown: the frame that shows it does not wait for them.
-      if (!compiled) await gl.compileAsync(model.group, get().camera, get().scene)
-      compiled = true
-      // A drawing that changed meanwhile gets its model at the next rest.
-      if (alive && doc === useDoc.getState().doc && mayCome(nodeId)) stand({ nodeId, model })
+      // The first model's shaders, and the first after the graphics came back, are made ready before it is shown:
+      // the frame that shows it does not wait for them.
+      const graphics = graphicsEpoch()
+      if (compiledFor !== graphics) await gl.compileAsync(model.group, get().camera, get().scene)
+      compiledFor = graphics
+      // A diagram that changed meanwhile, and a model that was dropped meanwhile, get their model at the next rest.
+      if (alive && maker.good(model, useDoc.getState().doc, diagramId) && mayCome(nodeId)) stand({ nodeId, model })
     }
 
     const look = () => {
@@ -175,8 +219,9 @@ export function Miniature() {
     const settle = () => {
       const hovered = useUI.getState().hoveredNodeId
       rest.hovers(hovered, performance.now())
-      if (over !== null && !stays(over)) stand(null)
-      if (hovered !== null && answers(factsNow(pointer, rest.cameAnew()), hovered)) maker.ask()
+      wentUnfit.current()
+      tellMaker(useDoc.getState().doc)
+      if (hovered !== null && mayBe(hovered, rest.cameAnew())) maker.ask()
       wait()
     }
     const moved = (event: PointerEvent) => {
@@ -249,9 +294,11 @@ export function Miniature() {
 
   useFrame(({ camera, size }) => {
     const group = holder.current
-    if (!group || !standing) return
+    if (!group || !standing || up.current !== standing) return
     // The view moved under a pointer at rest: the hand does not point at this model's shape any more.
     if (viewMovedSinceHand()) return away.current()
+    // A run that begins to play and a menu that takes the keyboard move no store that the model hears.
+    if (wentUnfit.current()) return
     const doc = useDoc.getState().doc
     const node = doc.nodes[standing.nodeId]
     const placed = node ? placedOver(doc, node, standing.model, camera, size) : null

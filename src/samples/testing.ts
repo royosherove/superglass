@@ -44,6 +44,36 @@ export function homeLoops(): ArchDocument {
   return doc
 }
 
+/**
+ * One home with three ends in a row to its east, one end north of it, and a loop from the last end of the row
+ * onward: loops inside each other, loops beside each other, and a shape that is the end of one loop and the home
+ * of another. Each shape is one of the house's own, with its name under it. No connector.
+ */
+export function nestedHomeLoops(): ArchDocument {
+  const doc = createDocument('Loops inside each other')
+  const ground = createLayer('Layer 1', 0, 'l_ground')
+  doc.layers = [ground]
+  doc.groundLayerId = ground.id
+  const shapes = [
+    ['n_agent', 'ephemeral-agent', 'Coding agent', 0, 0],
+    ['n_checks', 'unit-tests', 'Checks', 300, 0],
+    ['n_ci', 'ci-pipeline', 'CI', 580, 0],
+    ['n_review', 'reviewer-agent', 'Review', 900, 0],
+    ['n_ticket', 'new-ticket', 'Ticket', 0, -360],
+    ['n_approver', 'reviewer', 'Approver', 1160, 300],
+  ] as const
+  for (const [id, concept, label, x, z] of shapes) doc.nodes[id] = createNode({ id, layerId: ground.id, concept, label, x, z })
+  const loops = [
+    ['n_agent', 'n_checks'],
+    ['n_agent', 'n_ci'],
+    ['n_agent', 'n_review'],
+    ['n_agent', 'n_ticket'],
+    ['n_review', 'n_approver'],
+  ]
+  loops.forEach(([home, end], at) => putHomeLoop(doc, { id: `h_${end.slice(2)}`, home, end, color: HOME_LOOP_COLORS[at] }))
+  return doc
+}
+
 /** Every shape kind, every connector style, two layers and cross-layer connectors: for testing rendering. */
 export function kitchen(): ArchDocument {
   const doc = createDocument('Kitchen sink')

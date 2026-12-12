@@ -84,6 +84,7 @@ const ROWS: Row[] = [
       // The room of a name under a shape is the scene's file.
       'src/geometry/routing.ts -> src/scene/nodes/labelLayout.ts',
       'src/geometry/routing.ts -> src/scene/nodes/labelLayout.ts: types',
+      'src/geometry/homeLoopLayout.ts -> src/scene/nodes/labelLayout.ts',
       'src/geometry/shapes3d.ts -> three',
     ],
   },

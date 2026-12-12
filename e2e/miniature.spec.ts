@@ -320,3 +320,111 @@ test('looking straight down, with and without perspective, the small model lies 
   }
   expect(errors).toEqual([])
 })
+
+/** How long the page is watched to see that no model comes, in milliseconds: a model that may come is there well within it. */
+const NONE_COMES = 2_500
+/** Two pictures of one view differ by a pixel or two on a graphics card; a model in one of them is thousands. */
+const MOST_PIXELS_APART = 50
+
+const presenting = (page: Page): Promise<boolean> => page.evaluate(() => window.__app.useUI.getState().presenting)
+const runPlays = (page: Page): Promise<boolean> => page.evaluate(() => window.__app.factory.useRun.getState().playing as boolean)
+
+/** Waits until the shape has stood still on the page for half a second: presenting frames the drawing anew, and so does its end. */
+async function standsStill(page: Page, id: string): Promise<void> {
+  let at = await shapeOnPage(page, id)
+  for (let still = 0; still < 4; ) {
+    await page.waitForTimeout(150)
+    const now = await shapeOnPage(page, id)
+    still = Math.hypot(now.x - at.x, now.y - at.y) < 0.5 ? still + 1 : 0
+    at = now
+  }
+}
+
+/** The pointer rests on the shape and the page is watched: no model comes. */
+async function restsInVain(page: Page, name: string): Promise<void> {
+  await restOn(page, name)
+  expect(await underTheHand(page)).toBe(await shapeNamed(page, name))
+  await page.waitForTimeout(NONE_COMES)
+  expect(await models(page)).toBe(0)
+}
+
+test('while someone presents, and while a run plays, a pointer at rest on a shape that holds a diagram raises no small model; after presenting it comes at the next rest', async ({ page }) => {
+  const errors = await openApp(page, SAMPLE)
+  await viewAtRest(page)
+  const id = await shapeNamed(page, AGENT)
+
+  await page.keyboard.press('Shift+5')
+  await expect.poll(() => presenting(page)).toBe(true)
+  await page.waitForFunction(() => window.__app.bridge.root!.size.width === window.innerWidth)
+  await standsStill(page, id)
+  await restsInVain(page, AGENT)
+
+  await page.keyboard.press('Escape')
+  await expect.poll(() => presenting(page)).toBe(false)
+  await standsStill(page, id)
+  await page.mouse.move(40, 300, { steps: 4 })
+  await restOn(page, AGENT)
+  await expect.poll(() => models(page), { timeout: SOON }).toBe(1)
+
+  // A run that begins to play takes the model that stands away, by whatever started it.
+  await page.evaluate(() => window.__app.runCommand('run.toggle'))
+  await expect.poll(() => models(page), { timeout: SOON }).toBe(0)
+  await page.mouse.move(40, 300, { steps: 4 })
+  await restsInVain(page, AGENT)
+  expect(await runPlays(page)).toBe(true)
+
+  // Paused, the run is still on the stage and holds no model back.
+  await page.evaluate(() => window.__app.runCommand('run.toggle'))
+  expect(await runPlays(page)).toBe(false)
+  await page.mouse.move(40, 300, { steps: 4 })
+  await restOn(page, AGENT)
+  await expect.poll(() => models(page), { timeout: SOON }).toBe(1)
+  expect(errors).toEqual([])
+})
+
+/** How many pixels differ between a picture of the stage made now and the one made at once after it. */
+const picturesApart = (page: Page): Promise<number> =>
+  page.evaluate(async () => {
+    const take = async () => createImageBitmap((await window.__app.exportApi.exportDiagram('png', { width: 1280, height: 800, scale: 1 })).blob)
+    const pictures = [await take(), await take()]
+    const canvas = document.createElement('canvas')
+    canvas.width = pictures[0].width
+    canvas.height = pictures[0].height
+    const pen = canvas.getContext('2d', { willReadFrequently: true })!
+    const [one, other] = pictures.map((picture) => {
+      pen.clearRect(0, 0, canvas.width, canvas.height)
+      pen.drawImage(picture, 0, 0)
+      return pen.getImageData(0, 0, canvas.width, canvas.height).data
+    })
+    let apart = 0
+    for (let at = 0; at < one.length; at += 4) if ([0, 1, 2].some((channel) => Math.abs(one[at + channel] - other[at + channel]) > 24)) apart++
+    return apart
+  })
+
+test('a picture made while the small model stands does not show it, and the model comes back only when the hand moves and rests anew', async ({ page }) => {
+  const errors = await openApp(page, SAMPLE)
+  await viewAtRest(page)
+  const hand = await restOn(page, AGENT)
+  await expect.poll(() => models(page), { timeout: SOON }).toBe(1)
+
+  // The model is hidden in the very tick in which a picture begins: nothing was rendered in between.
+  const shown = await page.evaluate(() => {
+    const holder = window.__app.bridge.root!.scene.getObjectByName('miniature')!
+    const before = holder.visible
+    window.__app.useUI.setState({ exporting: true })
+    const inTheTick = holder.visible
+    window.__app.useUI.setState({ exporting: false })
+    return { before, inTheTick }
+  })
+  expect(shown).toEqual({ before: true, inTheTick: false })
+  // The pointer has not moved: nothing comes back by itself.
+  await page.waitForTimeout(NONE_COMES)
+  expect(await models(page)).toBe(0)
+  await page.mouse.move(hand.x + 3, hand.y, { steps: 2 })
+  await expect.poll(() => models(page), { timeout: SOON }).toBe(1)
+
+  // The picture made while the model stands is the picture made at once after it, when none stands.
+  expect(await picturesApart(page)).toBeLessThan(MOST_PIXELS_APART)
+  expect(await models(page)).toBe(0)
+  expect(errors).toEqual([])
+})

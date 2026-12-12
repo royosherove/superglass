@@ -24,7 +24,7 @@ import { ticketInThreePhases } from './factory/ticketInThreePhases'
 import { factoryPack } from './factoryPack'
 import { layeredSystem } from './layeredSystem'
 import { aiSoftwareFactory } from './softwareFactory'
-import { homeLoops, kitchen, tiny } from './testing'
+import { homeLoops, kitchen, nestedHomeLoops, tiny } from './testing'
 import { whiteboardWorkflow } from './whiteboard'
 import { workflowFlat, workflowInLayers } from './workflow'
 
@@ -353,6 +353,14 @@ const REGISTRY: Sample[] = [
     testing: true,
     unlisted: true,
     build: inTheme(homeLoops),
+  },
+  {
+    id: 'loops-nested',
+    name: 'Loops inside each other',
+    description: 'One shape with three ends in a row, one end north of it, and a loop from the last end onward.',
+    testing: true,
+    unlisted: true,
+    build: inTheme(nestedHomeLoops),
   },
 ]
 

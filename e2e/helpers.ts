@@ -156,6 +156,31 @@ export const homeLoopCount = (page: Page) =>
     })
     return drawn
   })
+/**
+ * How far the line that the stage draws of a loop reaches right now, in the diagram's units: from west to east
+ * (`width`) and from north to south (`depth`). Null where the stage draws no line for the loop.
+ */
+export const homeLoopReach = (page: Page, id: string) =>
+  page.evaluate((loopId) => {
+    interface Drawn {
+      name: string
+      geometry?: { attributes: { instanceStart?: { data: { array: ArrayLike<number> } } } }
+      traverse(visit: (part: Drawn) => void): void
+    }
+    let reach: { width: number; depth: number } | null = null
+    ;(window.__app.bridge.root!.scene as unknown as Drawn).traverse((part) => {
+      if (part.name !== `home-loop:${loopId}`) return
+      part.traverse((child) => {
+        // A line is pieces, each six numbers: where it begins and where it ends.
+        const pieces = child.geometry?.attributes.instanceStart?.data.array
+        if (!pieces) return
+        const east = Array.from(pieces).filter((_, at) => at % 3 === 0)
+        const south = Array.from(pieces).filter((_, at) => at % 3 === 2)
+        reach = { width: Math.max(...east) - Math.min(...east), depth: Math.max(...south) - Math.min(...south) }
+      })
+    })
+    return reach as { width: number; depth: number } | null
+  }, id)
 export const layerCount = (page: Page) => page.evaluate(() => window.__app.useDoc.getState().doc.layers.length)
 export const ui = <T>(page: Page, key: string) => page.evaluate((k) => window.__app.useUI.getState()[k], key) as Promise<T>
 

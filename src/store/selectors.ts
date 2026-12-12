@@ -122,3 +122,25 @@ export function useEdgeShown(edge: EdgeAsked): boolean {
   const id = edge.id
   return useUI((s) => edgeShownIn(s, from, to, id))
 }
+
+/**
+ * The shapes that are shown: those on a layer that is visible and on the stage ("show only" and a phase take
+ * shapes off it: `useUI.shownNodeIds`). A loop is drawn while both its shapes are among them, and takes no room
+ * among the other loops while it is not: the layout of loops is handed this set (geometry/homeLoopLayout.ts).
+ */
+export function shapesShownIn(doc: Pick<ArchDocument, 'nodes' | 'layers'>, shownNodeIds: readonly ID[] | null): ReadonlySet<ID> {
+  const visible = new Set(doc.layers.filter((layer) => layer.visible).map((layer) => layer.id))
+  const onStage = shownNodeIds && new Set(shownNodeIds)
+  return new Set(
+    Object.values(doc.nodes)
+      .filter((node) => visible.has(node.layerId) && (!onStage || onStage.has(node.id)))
+      .map((node) => node.id),
+  )
+}
+
+export function useShapesShown(): ReadonlySet<ID> {
+  const nodes = useDoc((s) => s.doc.nodes)
+  const layers = useDoc((s) => s.doc.layers)
+  const shownNodeIds = useUI((s) => s.shownNodeIds)
+  return useMemo(() => shapesShownIn({ nodes, layers }, shownNodeIds), [nodes, layers, shownNodeIds])
+}

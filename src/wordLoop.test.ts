@@ -63,6 +63,7 @@ const KEPT: Record<string, Kept> = Object.fromEntries([
     'src/model/validate.ts',
     'src/persistence/testing/documents.ts',
     'src/samples/index.ts',
+    'src/samples/testing.ts',
     'src/scene/homeLoops/HomeLoopsView.tsx',
   ]),
 ])

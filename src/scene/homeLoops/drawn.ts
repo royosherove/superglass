@@ -1,10 +1,10 @@
 import { ringPoint } from '../../geometry/homeLoopLayout'
-import type { LaidHomeLoop } from '../../geometry/homeLoopLayout'
+import type { HomeLoopSpan, LaidHomeLoop } from '../../geometry/homeLoopLayout'
 import type { Vec3 } from '../../model/types'
 import type { HeadPlacement } from '../edges/layout'
 import { arrowSize, headThickness } from '../edges/look'
 
-/** How a loop is drawn on its layer: a line round the whole ellipse and two arrowheads, in world units. */
+/** How a loop is drawn on its layer: a line along what of its ellipse is shown and two arrowheads, in world units. */
 export const HOME_LOOP_LOOK = {
   /** The line's width. */
   width: 2.5,
@@ -31,26 +31,41 @@ const onPlane = (laid: LaidHomeLoop, a: number, y: number): Vec3 => {
   return { x: point.x, y, z: point.z }
 }
 
-/** The whole loop at height `y` as pairs of points, [from, to, from, to, …]: from the home's tip out and back to it. */
-export function ringSegments(laid: LaidHomeLoop, y: number): Vec3[] {
-  const pieces = 2 * piecesOfHalf(laid)
-  const points = Array.from({ length: pieces + 1 }, (_, at) => onPlane(laid, Math.PI + (2 * Math.PI * at) / pieces, y))
-  return points.slice(1).flatMap((point, at) => [points[at], point])
+/**
+ * The stretches of a loop that are shown (`shownSpans`), at height `y`, as pairs of points, [from, to, from, to, …].
+ * Each half of the loop is cut into its pieces at even steps of the angle from its tip; a stretch runs from its own
+ * beginning over the cuts that lie in it to its own end.
+ */
+export function spanSegments(laid: LaidHomeLoop, spans: readonly HomeLoopSpan[], y: number): Vec3[] {
+  const step = Math.PI / piecesOfHalf(laid)
+  return spans.flatMap(({ from, to }) => {
+    const points = [onPlane(laid, from, y)]
+    for (let cut = Math.floor(from / step) + 1; cut * step < to; cut++) points.push(onPlane(laid, cut * step, y))
+    points.push(onPlane(laid, to, y))
+    return points.slice(1).flatMap((point, at) => [points[at], point])
+  })
 }
 
 /**
- * The loop's two arrowheads at height `y`: one about half-way out, one about half-way back, each on the line and
- * pointing the way the loop runs there. None on a loop too short for them.
+ * The loop's arrowheads at height `y`: one about half-way out, one about half-way back, each on the line and
+ * pointing the way the loop runs there. An arrowhead stands only where the line is drawn under the whole of it;
+ * none stands on a loop too short for them.
  */
-export function ringHeads(laid: LaidHomeLoop, y: number): HeadPlacement[] {
+export function ringHeads(laid: LaidHomeLoop, spans: { wayOut: readonly HomeLoopSpan[]; wayBack: readonly HomeLoopSpan[] }, y: number): HeadPlacement[] {
   if (laid.rx < HOME_LOOP_LOOK.leastHeadRx) return []
   const size = arrowSize(HOME_LOOP_LOOK.width)
-  return [1.5 * Math.PI, 2.5 * Math.PI].map((middle) => {
+  return [
+    { middle: 1.5 * Math.PI, shown: spans.wayOut },
+    { middle: 2.5 * Math.PI, shown: spans.wayBack },
+  ].flatMap(({ middle, shown }): HeadPlacement[] => {
     const a = middle + HOME_LOOP_LOOK.headAhead / laid.rx
+    // About the middle of a half the line runs `rx` for each unit of the angle: the head's foot is its length back.
+    const foot = a - size.length / laid.rx
+    if (!shown.some((span) => span.from <= foot && a <= span.to)) return []
     // The way the loop runs at `a`: the direction its point moves in as the angle grows.
     const dx = -laid.along.x * laid.rx * Math.sin(a) + laid.across.x * laid.ry * Math.cos(a)
     const dz = -laid.along.z * laid.rx * Math.sin(a) + laid.across.z * laid.ry * Math.cos(a)
     const length = Math.hypot(dx, dz)
-    return { kind: 'arrow', at: onPlane(laid, a, y), direction: { x: dx / length, y: 0, z: dz / length }, length: size.length, width: size.width, thickness: headThickness(size.width, 0) }
+    return [{ kind: 'arrow', at: onPlane(laid, a, y), direction: { x: dx / length, y: 0, z: dz / length }, length: size.length, width: size.width, thickness: headThickness(size.width, 0) }]
   })
 }

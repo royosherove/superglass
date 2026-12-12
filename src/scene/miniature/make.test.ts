@@ -7,7 +7,8 @@ import { getRoutes } from '../../geometry/routing'
 import { hoverColor } from '../../model/colors'
 import { diagramAsDocument } from '../../model/diagrams'
 import { visibleEdges } from '../../model/layers'
-import type { ArchDocument, ID } from '../../model/types'
+import * as themes from '../../art/registry'
+import type { ArchDocument, ID, SubDiagram } from '../../model/types'
 import { loadSample } from '../../samples'
 import { createModelMaker } from './make'
 import type { Model } from './make'
@@ -33,6 +34,24 @@ function drawn(model: Model): Mesh[] {
 const materialsOf = (part: Mesh): Material[] => [part.material].flat()
 const trayOf = (model: Model): Mesh => drawn(model).find((part) => part.renderOrder === TRAY_ORDER) as Mesh
 const linesOf = (model: Model): LineSegments2 => drawn(model).find((part) => (part as Object3D as LineSegments2).isLineSegments2) as Object3D as LineSegments2
+
+/** The drawing with something of the diagram "Inside an agent" changed. */
+const withInside = (change: Partial<SubDiagram>): ArchDocument => ({ ...doc, diagrams: { ...doc.diagrams, [AGENT]: { ...(doc.diagrams ?? {})[AGENT], ...change } } })
+
+/** A maker whose export is a stand-in that comes when `arrives` says: one block for a diagram, which says by the diagram's name when it is freed. */
+function makerOfBlocks(arrives: () => Promise<void> = async () => {}) {
+  const freed: string[] = []
+  const block = (drawing: ArchDocument) => {
+    const root = new Group()
+    root.add(new Mesh(new BoxGeometry(1, 1, 1), new MeshStandardMaterial()))
+    return { root, dispose: () => void freed.push(drawing.name) }
+  }
+  const maker = createModelMaker(async () => {
+    await arrives()
+    return { buildModel: block, GLB_SCALE: glb.GLB_SCALE }
+  })
+  return { freed, maker }
+}
 
 afterEach(() => vi.restoreAllMocks())
 
@@ -114,14 +133,87 @@ describe('the small model of a diagram inside a shape', () => {
     expect(freed.filter((dispose) => dispose.mock.calls.length === 0)).toHaveLength(0)
   })
 
-  it('is kept for the same drawing and made anew, the old one freed, for a drawing that changed', async () => {
+  it('is kept while the shapes, connectors and layers of its diagram, the settings of the drawing and the shape themes are the same, whatever else of the drawing changed', async () => {
     const maker = real()
     const first = (await maker.make(doc, AGENT)) as Model
-    expect(await maker.make(doc, AGENT)).toBe(first)
     const freed = vi.spyOn(trayOf(first).geometry, 'dispose')
-    const second = await maker.make({ ...doc }, AGENT)
+    expect(await maker.make(doc, AGENT)).toBe(first)
+    // Another edit of the drawing, a shape moved outside the diagram, another name for the drawing and for the diagram.
+    expect(await maker.make({ ...doc }, AGENT)).toBe(first)
+    expect(await maker.make({ ...doc, name: 'Named anew', nodes: { ...doc.nodes }, edges: { ...doc.edges } }, AGENT)).toBe(first)
+    expect(await maker.make(withInside({ name: 'Named anew' }), AGENT)).toBe(first)
+    expect(freed).not.toHaveBeenCalled()
+  })
+
+  it('is made anew, the old one freed, when one of them is another', async () => {
+    const diagram = (doc.diagrams ?? {})[AGENT]
+    const changed: Array<() => ArchDocument> = [
+      () => withInside({ nodes: { ...diagram.nodes } }),
+      () => withInside({ edges: { ...diagram.edges } }),
+      () => withInside({ layers: [...diagram.layers] }),
+      () => ({ ...doc, settings: { ...doc.settings } }),
+      () => {
+        vi.spyOn(themes, 'shapeThemesVersion').mockReturnValue(themes.shapeThemesVersion() + 1)
+        return doc
+      },
+    ]
+    for (const change of changed) {
+      const maker = real()
+      const first = (await maker.make(doc, AGENT)) as Model
+      const freed = vi.spyOn(trayOf(first).geometry, 'dispose')
+      const second = await maker.make(change(), AGENT)
+      expect(second).not.toBeNull()
+      expect(second).not.toBe(first)
+      expect(freed).toHaveBeenCalledTimes(1)
+    }
+  })
+
+  it('a model whose making ends after the kept models were dropped is freed and not kept', async () => {
+    let arrive = () => {}
+    const { maker, freed } = makerOfBlocks(() => new Promise<void>((resolve) => (arrive = resolve)))
+    const making = maker.make(doc, AGENT)
+    maker.drop()
+    arrive()
+    expect(await making).toBeNull()
+    expect(freed).toEqual(['Inside an agent'])
+    // Nothing of it was kept: the next one is made anew, and a second drop frees that one alone.
+    expect(await maker.make(doc, AGENT)).not.toBeNull()
+    maker.drop()
+    expect(freed).toEqual(['Inside an agent', 'Inside an agent'])
+  })
+
+  it('every kept model is freed at another drawing, at another open diagram and when the graphics have come back', async () => {
+    const { maker, freed } = makerOfBlocks()
+    const elsewhere = { ...doc, id: 'another-drawing' }
+    const stages: Array<[ArchDocument, number]> = [
+      [doc, 0],
+      [elsewhere, 0],
+      [{ ...elsewhere, openDiagramId: AGENT }, 0],
+      [{ ...elsewhere, openDiagramId: AGENT }, 1],
+    ]
+    for (const [at, stage] of stages.entries()) {
+      maker.shows(...stage)
+      expect(freed).toHaveLength(at)
+      await maker.make(doc, AGENT)
+      // The same stage said again frees nothing.
+      maker.shows(...stage)
+      expect(freed).toHaveLength(at)
+    }
+  })
+
+  it('a model on the stage is freed only once it is off it, and once', async () => {
+    const { maker, freed } = makerOfBlocks()
+    const first = await maker.make(doc, AGENT)
+    maker.stands(first)
+    // Its diagram changed under it, and then the kept models were dropped: it stands as it was made.
+    const second = await maker.make(withInside({ nodes: { ...(doc.diagrams ?? {})[AGENT].nodes } }), AGENT)
     expect(second).not.toBe(first)
-    expect(freed).toHaveBeenCalledTimes(1)
+    maker.drop()
+    expect(freed).toEqual(['Inside an agent'])
+    maker.stands(null)
+    expect(freed).toEqual(['Inside an agent', 'Inside an agent'])
+    maker.drop()
+    expect(freed).toHaveLength(2)
   })
 
   it('two rests on shapes of one diagram while it is being made get one model', async () => {
@@ -171,14 +263,7 @@ describe('the small model of a diagram inside a shape', () => {
 
   it('keeps the last models whose shapes sum to at most 180, and frees the older ones', async () => {
     expect(MOST_SHAPES_KEPT).toBe(180)
-    const freed: string[] = []
-    /** A stand-in for the export: one block, which says when it is freed. */
-    const block = (drawing: ArchDocument) => {
-      const root = new Group()
-      root.add(new Mesh(new BoxGeometry(1, 1, 1), new MeshStandardMaterial()))
-      return { root, dispose: () => void freed.push(drawing.name) }
-    }
-    const maker = createModelMaker(async () => ({ buildModel: block, GLB_SCALE: glb.GLB_SCALE }))
+    const { maker, freed } = makerOfBlocks()
     // Eleven diagrams of 17 shapes are 187 shapes.
     const copies = Array.from({ length: 11 }, (_, i) => `copy-${i}`)
     const many = { ...doc, diagrams: Object.fromEntries(copies.map((id) => [id, { ...(doc.diagrams ?? {})[AGENT], id, name: id }])) }

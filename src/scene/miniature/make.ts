@@ -3,9 +3,10 @@ import type { BufferGeometry, Material, Object3D, WebGLRenderer } from 'three'
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js'
 import { LineSegments2 } from 'three/addons/lines/LineSegments2.js'
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js'
+import { shapeThemesVersion } from '../../art/registry'
 import { getRoutes } from '../../geometry/routing'
 import { hoverColor } from '../../model/colors'
-import { diagramAsDocument } from '../../model/diagrams'
+import { diagramAsDocument, subDiagramsOf } from '../../model/diagrams'
 import { visibleEdges } from '../../model/layers'
 import type { ArchDocument, ID, Vec3 } from '../../model/types'
 import { edgeLook } from '../edges/look'
@@ -104,13 +105,33 @@ function assemble(inside: ArchDocument, { buildModel, GLB_SCALE }: Export): Mode
   }
 }
 
+/**
+ * What a model of that diagram shows of the drawing: the diagram's shapes, connectors and layers, the drawing's
+ * settings and the shape themes. A model is good for as long as each of them is the same: an edit of anything
+ * else makes no model anew.
+ */
+function shownBy(doc: ArchDocument, diagramId: ID): readonly unknown[] {
+  const diagram = subDiagramsOf(doc)[diagramId]
+  return [diagram?.nodes, diagram?.edges, diagram?.layers, diagram?.groundLayerId, doc.settings, shapeThemesVersion()]
+}
+
+const sameThings = (one: readonly unknown[], other: readonly unknown[]): boolean => one.every((thing, at) => thing === other[at])
+
 /** Makes the models and keeps the last ones for a next rest. */
 export interface ModelMaker {
   /** Asks for the 3D export's code, once: it comes with the first shape that holds a diagram, never with the page. */
   ask: () => void
   /** The model of that diagram of the drawing; null where it is unknown or empty, or where making a model has failed. */
   make: (doc: ArchDocument, diagramId: ID) => Promise<Model | null>
-  /** Frees every kept model. */
+  /** Whether that model is the kept one of that diagram and shows the drawing as it is now. */
+  good: (model: Model, doc: ArchDocument, diagramId: ID) => boolean
+  /** Whether making a model has failed: none is made from then on. */
+  broken: () => boolean
+  /** Says which drawing is on the stage and how often the graphics have come back: at another drawing, another open diagram or new graphics every kept model is freed. */
+  shows: (doc: ArchDocument, graphics: number) => void
+  /** Says which model is on the stage, or that none is: a model on the stage is freed only once it is off it. */
+  stands: (model: Model | null) => void
+  /** Frees every kept model; a model that is still being made is freed when it is done. */
   drop: () => void
 }
 
@@ -118,42 +139,66 @@ export interface ModelMaker {
 export function createModelMaker(load: () => Promise<Export> = () => import('../../export/glb')): ModelMaker {
   let asked: Promise<Export> | null = null
   let broken = false
-  /** The kept models by their diagram, the oldest first, each with the drawing it was made of. */
-  const kept = new Map<ID, { doc: ArchDocument; model: Model }>()
+  /** The kept models by their diagram, the oldest first, each with what it shows of the drawing. */
+  const kept = new Map<ID, { of: readonly unknown[]; model: Model }>()
   /** The models being made, by their diagram. */
-  const making = new Map<ID, { doc: ArchDocument; model: Promise<Model | null> }>()
+  const making = new Map<ID, { of: readonly unknown[]; model: Promise<Model | null> }>()
+  /** What `shows` was told last. */
+  let stage: string | null = null
+  /** How often the kept models were dropped. */
+  let drops = 0
+  let standing: Model | null = null
+  /** The models to free once they are off the stage. */
+  const owed = new Set<Model>()
 
   const ask = (): Promise<Export> => (asked ??= load())
 
+  const free = (model: Model): void => {
+    if (model === standing) owed.add(model)
+    else model.dispose()
+  }
+
+  const drop = (): void => {
+    drops++
+    for (const { model } of kept.values()) free(model)
+    kept.clear()
+    making.clear()
+  }
+
   /** The oldest models go until the kept ones hold `MOST_SHAPES_KEPT` shapes; the newest always stays. */
-  const keep = (diagramId: ID, doc: ArchDocument, model: Model): void => {
-    kept.set(diagramId, { doc, model })
+  const keep = (diagramId: ID, of: readonly unknown[], model: Model): void => {
+    kept.set(diagramId, { of, model })
     let shapes = [...kept.values()].reduce((sum, entry) => sum + entry.model.shapes, 0)
     for (const [id, entry] of kept) {
       if (shapes <= MOST_SHAPES_KEPT || id === diagramId) break
-      entry.model.dispose()
+      free(entry.model)
       kept.delete(id)
       shapes -= entry.model.shapes
     }
   }
 
-  const made = async (doc: ArchDocument, diagramId: ID): Promise<Model | null> => {
+  const made = async (doc: ArchDocument, diagramId: ID, of: readonly unknown[]): Promise<Model | null> => {
     if (broken) return null
     const before = kept.get(diagramId)
     if (before) {
       kept.delete(diagramId)
-      // A drawing that changed since may show another diagram inside: its model is made anew.
-      if (before.doc === doc) {
+      if (sameThings(before.of, of)) {
         kept.set(diagramId, before)
         return before.model
       }
-      before.model.dispose()
+      free(before.model)
     }
     const inside = diagramAsDocument(doc, diagramId)
     if (!inside || Object.keys(inside.nodes).length === 0) return null
+    const dropsBefore = drops
     try {
       const model = assemble(inside, await ask())
-      keep(diagramId, doc, model)
+      // The kept models were dropped while the export's code came: this one is of a stage that has gone.
+      if (drops !== dropsBefore) {
+        model.dispose()
+        return null
+      }
+      keep(diagramId, of, model)
       return model
     } catch (error) {
       if (!broken) console.error('The small model of the diagram inside a shape could not be made.', error)
@@ -165,21 +210,37 @@ export function createModelMaker(load: () => Promise<Export> = () => import('../
   return {
     ask: () => {
       // A failure is said where the model is asked for.
-      ask().catch(() => {})
+      if (!broken) ask().catch(() => {})
     },
     make(doc, diagramId) {
+      const of = shownBy(doc, diagramId)
       // A second rest while the model is being made, on another shape of the same diagram, waits for that one.
       const now = making.get(diagramId)
-      if (now?.doc === doc) return now.model
-      const model = made(doc, diagramId).finally(() => {
+      if (now && sameThings(now.of, of)) return now.model
+      const model = made(doc, diagramId, of).finally(() => {
         if (making.get(diagramId)?.model === model) making.delete(diagramId)
       })
-      making.set(diagramId, { doc, model })
+      making.set(diagramId, { of, model })
       return model
     },
-    drop() {
-      for (const { model } of kept.values()) model.dispose()
-      kept.clear()
+    good(model, doc, diagramId) {
+      const entry = kept.get(diagramId)
+      return entry?.model === model && sameThings(entry.of, shownBy(doc, diagramId))
     },
+    broken: () => broken,
+    shows(doc, graphics) {
+      const now = JSON.stringify([doc.id, doc.openDiagramId ?? null, graphics])
+      if (stage !== null && stage !== now) drop()
+      stage = now
+    },
+    stands(model) {
+      standing = model
+      for (const waiting of owed) {
+        if (waiting === model) continue
+        owed.delete(waiting)
+        waiting.dispose()
+      }
+    },
+    drop,
   }
 }

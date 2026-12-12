@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Loops at one shape make room for each other in the 2D view. Loops from one shape in one direction lie
+  inside each other, and the one whose end is further away is the bigger. Loops in several directions get
+  thinner before they touch; where even the thinnest does not fit, it lies over its neighbour. A loop's
+  line now starts and ends at the outlines of its two shapes and leaves a gap at the name under them.
 - On a Mac, the shortcuts sheet, the hints and the welcome card name the Option key ("Option-drag duplicates");
   on Windows and Linux they name Alt. The status line under "show only" shows the key of Show everything as
   the View menu does: Alt+Shift+Q on Windows and Linux.
@@ -74,8 +78,8 @@
   text field it still types, and nothing changes on a Mac.
 - In the 3D view, rest the pointer on a shape that holds a diagram: a small 3D model of that diagram now
   stands next to the shape. Click the model to open the diagram; a click on the shape still selects it.
-  The model goes when the pointer leaves both. The small mark on the shape and Ctrl+Enter (Cmd+Enter)
-  open the diagram too.
+  The model goes when the pointer leaves both. It stays away while you present and while a run plays.
+  The small mark on the shape and Ctrl+Enter (Cmd+Enter) open the diagram too.
 - New command: `superglass pack check <folder>` prints what a pack of shapes holds and says whether
   Superglass takes it. It installs nothing and writes nothing. A pack's `superglass-pack.json` can now
   name its `author`, its `license` and up to six `samples`, the shapes the command prints as examples; an

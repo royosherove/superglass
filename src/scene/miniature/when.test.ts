@@ -9,7 +9,9 @@ const shapes = Object.values(doc.nodes)
 const holder = shapes.find((shape) => shape.explodesTo) as NodeItem
 const plain = shapes.find((shape) => !shape.explodesTo && shape.kind !== 'zone') as NodeItem
 
-const atRest = (changed: Partial<Facts> = {}): Facts => ({ doc, viewMode: '3d', flat: 0, tool: 'select', selected: [], alone: null, cameAnew: false, film: false, pointer: 'mouse', ...changed })
+/** Nothing else has the stage. */
+const FREE = { presenting: false, exporting: false, swapping: false, gesture: false, typing: false, windowOpen: false, runPlays: false, makerBroken: false }
+const atRest = (changed: Partial<Facts> = {}): Facts => ({ doc, viewMode: '3d', flat: 0, tool: 'select', selected: [], alone: null, cameAnew: false, film: false, pointer: 'mouse', ...FREE, ...changed })
 
 describe('when a small model may stand over a shape', () => {
   it('answers a pointer at rest on a shape that holds a diagram, in the 3D view alone', () => {
@@ -45,5 +47,25 @@ describe('when a small model may stand over a shape', () => {
     for (const tool of ['hand', 'connect', 'place'] as const) expect(answers(atRest({ tool }), holder.id)).toBe(false)
     expect(answers(atRest({ pointer: 'touch' }), holder.id)).toBe(false)
     expect(answers(atRest({ film: true }), holder.id)).toBe(false)
+  })
+
+  it('answers no shape while someone presents, while a picture or a clip is made, while one diagram is swapped for another or while a gesture is under way', () => {
+    for (const fact of ['presenting', 'exporting', 'swapping', 'gesture'] as const) expect(answers(atRest({ [fact]: true }), holder.id)).toBe(false)
+  })
+
+  it('answers no shape while a name is typed or a menu, a dialog or the list of commands is open', () => {
+    expect(answers(atRest({ typing: true }), holder.id)).toBe(false)
+    expect(answers(atRest({ windowOpen: true }), holder.id)).toBe(false)
+  })
+
+  it('answers no shape while a run plays', () => {
+    expect(answers(atRest({ runPlays: true }), holder.id)).toBe(false)
+  })
+
+  it('answers no shape whose diagram is empty, and none once the maker has failed', () => {
+    const inside = (doc.diagrams ?? {})[holder.explodesTo as string]
+    const emptied = { ...doc, diagrams: { ...doc.diagrams, [inside.id]: { ...inside, nodes: {}, edges: {} } } }
+    expect(answers(atRest({ doc: emptied }), holder.id)).toBe(false)
+    expect(answers(atRest({ makerBroken: true }), holder.id)).toBe(false)
   })
 })
