@@ -718,6 +718,66 @@ export function whatWasTried(document: ArchDocument, scenario: Scenario, run: Fa
  */
 const inCurlyMarks = (word: string): string => insideCurlyMarks(showBare(word))
 
+/** What a run is set beside: the rows of the comparison, what the text says of the other run, and that run whole where it was worked out here. */
+interface Beside {
+  comparison: RunComparison
+  compare: { name: string; totals: RunTotals; note?: string }
+  was: FactoryRun | null
+}
+
+/**
+ * The run that `compared` names, set beside `run`: the factory as drawn, no what-if, another what-if of the
+ * scenario or a kept run, asked in that order. A run worked out for it has the part and the seed of `run`; a kept
+ * run has only its totals.
+ *
+ * @throws FactoryRequestError where there is nothing to compare with, saying what would have been accepted
+ */
+function setBeside(
+  compared: string,
+  of: { doc: ArchDocument; graph: FactoryGraph; scenario: Scenario; run: FactoryRun; part: RunPart; whatIf: WhatIf | null; asDrawn: boolean; seed: number | undefined },
+): Beside {
+  const { doc, graph, scenario, run, part, whatIf, asDrawn, seed } = of
+  let comparison: RunComparison
+  let compare: Beside['compare']
+  let was: FactoryRun | null = null
+  const wanted = compared.trim()
+  const other = findWhatIf(scenario, compared)
+  if (AS_DRAWN.test(wanted)) {
+    if (asDrawn) throw new FactoryRequestError('This run is already the factory as drawn ("asDrawn": true), so there is nothing to compare it with: leave one of the two out.')
+    was = simulate(graph, scenario, simulateOptions(part, null, true, seed))
+    const none = (scenario.changes ?? []).length === 0 && !whatIf
+    compare = { name: 'the factory as drawn', totals: was.totals, note: none ? 'the scenario has no changes, so this is the same run' : undefined }
+    comparison = { with: 'the factory as drawn', what: 'asDrawn', sameBasis: true, rows: [] }
+  } else if (NO_WHAT_IF.test(wanted) && !other) {
+    if (asDrawn) throw new FactoryRequestError('This run is the factory as drawn ("asDrawn": true), which leaves every what-if out already: there is nothing to compare it with. Leave one of the two out.')
+    if (!whatIf) throw new FactoryRequestError(`This run has no what-if, so "compare": "noWhatIf" would compare it with itself. Send "whatIf" too (${whatIfNames(scenario)}), or compare with "asDrawn" or a kept run.`)
+    was = simulate(graph, scenario, simulateOptions(part, null, false, seed))
+    compare = { name: 'no what-if', totals: was.totals }
+    comparison = { with: 'no what-if', what: 'noWhatIf', sameBasis: true, rows: [] }
+  } else if (other) {
+    // A what-if's name wins over a kept run's.
+    if (asDrawn) throw new FactoryRequestError(`This run is the factory as drawn ("asDrawn": true), and a what-if is tried on the scenario, not on the drawing alone: to compare with ${show(other.name)}, send "whatIf": ${show(other.name)} with "compare": "asDrawn".`)
+    if (whatIf && other.id === whatIf.id) throw new FactoryRequestError(`"compare" ${show(compared)} is the what-if this run is made with, so there is nothing to compare: compare with "noWhatIf", "asDrawn" or another what-if. ${whatIfNames(scenario)}`)
+    was = simulate(graph, scenario, simulateOptions(part, other, false, seed))
+    compare = { name: `the what-if ${show(other.name)}`, totals: was.totals }
+    comparison = { with: other.name, what: 'whatIf', sameBasis: true, rows: [] }
+  } else {
+    const kept = factoryOf(doc).kept
+    const found = kept.find((entry) => entry.id === compared) ?? [...kept].reverse().find((entry) => sameName(entry.name, wanted))
+    if (!found) {
+      throw new FactoryRequestError(
+        `"compare" ${show(compared)} is not "asDrawn", "noWhatIf", the name of a what-if of this scenario or the name of a kept run. ${whatIfNames(scenario)} ` +
+          (kept.length > 0 ? `Kept runs: ${showSome(kept.map((entry) => entry.name))}.` : 'No run has been kept in this diagram yet: keep one with "keep": "<a name>".'),
+      )
+    }
+    const same = found.basis === run.basis
+    compare = { name: `the kept run ${show(found.name)}`, totals: found.totals, note: same ? undefined : 'the factory or the scenario has changed since it was kept' }
+    comparison = { with: found.name, what: 'kept', sameBasis: same, rows: [] }
+  }
+  comparison.rows = compareTotals(run.totals, compare.totals).map((row) => ({ measure: row.measure, name: MEASURES[row.measure].name, unit: MEASURES[row.measure].unit, here: row.a, there: row.b, better: row.better }))
+  return { comparison, compare, was }
+}
+
 /**
  * Works a scenario out on a document and says what it came to (docs/design/ai-factory-spec.md, 12.3). `part`:
  * the scenario's lead alone, or everything it sends (the default when it has a load). `whatIf`: one of the
@@ -778,48 +838,12 @@ export function runScenario(document: ArchDocument, asked: RunRequest = {}, now:
   const summary = summarizeRun(run, request.keep ?? scenario.name, now)
 
   let comparison: RunComparison | undefined
-  let compare: { name: string; totals: RunTotals; note?: string } | undefined
+  let compare: Beside['compare'] | undefined
   let was: FactoryRun | null = null
   // A what-if on the stage is compared with no what-if unasked (5.3): so is a run asked with one, and its text
   // then says what the card says, the verdict with what changed and "was" beside every row.
   const compared = request.compare ?? (whatIf ? 'noWhatIf' : undefined)
-  if (compared !== undefined) {
-    const wanted = compared.trim()
-    const other = findWhatIf(scenario, compared)
-    if (AS_DRAWN.test(wanted)) {
-      if (asDrawn) throw new FactoryRequestError('This run is already the factory as drawn ("asDrawn": true), so there is nothing to compare it with: leave one of the two out.')
-      was = simulate(graph, scenario, simulateOptions(part, null, true, request.seed))
-      const none = (scenario.changes ?? []).length === 0 && !whatIf
-      compare = { name: 'the factory as drawn', totals: was.totals, note: none ? 'the scenario has no changes, so this is the same run' : undefined }
-      comparison = { with: 'the factory as drawn', what: 'asDrawn', sameBasis: true, rows: [] }
-    } else if (NO_WHAT_IF.test(wanted) && !other) {
-      if (asDrawn) throw new FactoryRequestError('This run is the factory as drawn ("asDrawn": true), which leaves every what-if out already: there is nothing to compare it with. Leave one of the two out.')
-      if (!whatIf) throw new FactoryRequestError(`This run has no what-if, so "compare": "noWhatIf" would compare it with itself. Send "whatIf" too (${whatIfNames(scenario)}), or compare with "asDrawn" or a kept run.`)
-      was = simulate(graph, scenario, simulateOptions(part, null, false, request.seed))
-      compare = { name: 'no what-if', totals: was.totals }
-      comparison = { with: 'no what-if', what: 'noWhatIf', sameBasis: true, rows: [] }
-    } else if (other) {
-      // A what-if's name wins over a kept run's.
-      if (asDrawn) throw new FactoryRequestError(`This run is the factory as drawn ("asDrawn": true), and a what-if is tried on the scenario, not on the drawing alone: to compare with ${show(other.name)}, send "whatIf": ${show(other.name)} with "compare": "asDrawn".`)
-      if (whatIf && other.id === whatIf.id) throw new FactoryRequestError(`"compare" ${show(compared)} is the what-if this run is made with, so there is nothing to compare: compare with "noWhatIf", "asDrawn" or another what-if. ${whatIfNames(scenario)}`)
-      was = simulate(graph, scenario, simulateOptions(part, other, false, request.seed))
-      compare = { name: `the what-if ${show(other.name)}`, totals: was.totals }
-      comparison = { with: other.name, what: 'whatIf', sameBasis: true, rows: [] }
-    } else {
-      const kept = factoryOf(doc).kept
-      const found = kept.find((entry) => entry.id === compared) ?? [...kept].reverse().find((entry) => sameName(entry.name, wanted))
-      if (!found) {
-        throw new FactoryRequestError(
-          `"compare" ${show(compared)} is not "asDrawn", "noWhatIf", the name of a what-if of this scenario or the name of a kept run. ${whatIfNames(scenario)} ` +
-            (kept.length > 0 ? `Kept runs: ${showSome(kept.map((entry) => entry.name))}.` : 'No run has been kept in this diagram yet: keep one with "keep": "<a name>".'),
-        )
-      }
-      const same = found.basis === run.basis
-      compare = { name: `the kept run ${show(found.name)}`, totals: found.totals, note: same ? undefined : 'the factory or the scenario has changed since it was kept' }
-      comparison = { with: found.name, what: 'kept', sameBasis: same, rows: [] }
-    }
-    comparison.rows = compareTotals(run.totals, compare.totals).map((row) => ({ measure: row.measure, name: MEASURES[row.measure].name, unit: MEASURES[row.measure].unit, here: row.a, there: row.b, better: row.better }))
-  }
+  if (compared !== undefined) ({ comparison, compare, was } = setBeside(compared, { doc, graph, scenario, run, part, whatIf, asDrawn, seed: request.seed }))
 
   const stations: RunReport['stations'] = {}
   for (const [id, row] of Object.entries(run.stations)) stations[id] = { ...row, label: graph.stations.get(id)?.label ?? id }

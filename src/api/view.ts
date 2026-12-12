@@ -35,6 +35,8 @@ export type UiFactoryLens =
 export type UiPlayback = 'play' | 'pause' | 'restart' | 'step' | 'back' | 'seek'
 
 export const FACTORY_VIEW_IDS: readonly UiFactoryView[] = ['build', 'story', 'simulate', 'observe', 'bottleneck', 'movie', 'phases']
+/** The name on each view's tab. */
+export const FACTORY_VIEW_NAMES: Readonly<Record<UiFactoryView, string>> = { build: 'Build', story: 'Story', simulate: 'Simulate', observe: 'Observe', bottleneck: 'Bottleneck', movie: 'Movie', phases: 'Phases' }
 /**
  * A view that was added to the app (docs/extensions.md), by the id of its extension: `x-...`. Which views are
  * added only the server and the tab know: this file takes the shape of the id, and the server judges it.
@@ -464,12 +466,10 @@ export function resolveUiActions(document: ArchDocument, input: unknown, options
     }
     /** `listed`: when nothing there is close to what was written, the refusal says what is there (the first dozen). */
     const shape = (reference: string, field: string, listed = false): NodeItem => {
-      if (Object.hasOwn(content.nodes, reference)) return content.nodes[reference]
-      const nodes = Object.values(content.nodes)
-      const exact = nodes.filter((n) => n.label === reference)
-      const found = exact.length > 0 ? exact : nodes.filter((n) => normal(n.label) !== '' && normal(n.label) === normal(reference))
+      const found = shapesNamed(content.nodes, reference)
       if (found.length === 1) return found[0]
       if (found.length > 1) return fail(`"${field}" ${show(reference)} is ambiguous: ${found.length} shapes in ${where} have that label (${found.map((n) => n.id).join(', ')}). Use the id.`)
+      const nodes = Object.values(content.nodes)
       const near = closest(reference, nodes.flatMap((n) => (n.label.trim() ? [n.label.trim(), n.id] : [n.id])))
       const elsewhere = [{ id: null as ID | null, nodes: doc.nodes }, ...Object.values(doc.diagrams ?? {}).map((s) => ({ id: s.id as ID | null, nodes: s.nodes }))].find(
         (other) => other.nodes !== content.nodes && (Object.hasOwn(other.nodes, reference) || Object.values(other.nodes).some((n) => normal(n.label) === normal(reference))),
@@ -978,8 +978,7 @@ export function describeView(view: ViewState | null, document?: ArchDocument): s
   if (view.activeLayer) lines.push(`Active layer (new shapes go here): ${layerName(view.activeLayer)}`)
   lines.push(...reachLines(view, shapeName, layerName))
   if (view.appMode === 'factory') {
-    const names: Record<UiFactoryView, string> = { build: 'Build', story: 'Story', simulate: 'Simulate', observe: 'Observe', bottleneck: 'Bottleneck', movie: 'Movie', phases: 'Phases' }
-    const inView = isAddedViewId(view.factoryView) ? `the view ${addedViewSaid(view.factoryView)}, which was added to the app` : `the ${names[view.factoryView]} view`
+    const inView = isAddedViewId(view.factoryView) ? `the view ${addedViewSaid(view.factoryView)}, which was added to the app` : `the ${FACTORY_VIEW_NAMES[view.factoryView]} view`
     lines.push(`Interface: AI factory, ${inView}${view.presenting ? PRESENTING_SAID : ''}`)
     const all = doc ? scenariosOf(doc) : []
     // Before a person chooses one, the scenario in hand is the document's first: the picker shows its name, and so does this.

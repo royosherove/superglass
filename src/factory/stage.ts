@@ -9,6 +9,7 @@ import type { WorkingLook } from '../runDebug/working'
 import { bridge } from '../scene/bridge'
 import type { CameraApi } from '../scene/bridge'
 import { CAPTION_LINES, captionForAudience, captionHeight, captionIsBare, captionLower, captionMetrics, textBoxesOf } from '../scene/factory/stageText'
+import { whichBeats } from '../scene/factory/waitRules'
 import { litNameClear } from '../scene/nodes/ring'
 import { shapesBox } from '../scene/stage/bounds'
 import { BAR_ROOM, DURATION, FREE_STEP, FULL_TAN } from '../scene/stage/constants'
@@ -2366,21 +2367,14 @@ function dress(ui: UIState, read: Reading, before: Dressing | null): Dressing {
   /* Which one beats (T2.2): the bottleneck's alone while a load with one named is on the stage and it holds
      work up; else the sign of the shape that holds most work up at this moment; with the lead alone the sign
      of what holds it. Of equals the first in the document's order. It can be read from the signs themselves
-     (the one with `pace`, else the greatest `count`), and the scene reads it so at rest, where every beat is 1. */
-  let beats: ID | null = null
-  for (const [node, sign] of made) if (sign.sign === 'holds' && sign.pace && !sign.past) beats = node
-  if (beats === null) {
-    let order: Map<ID, number> | null = null
-    for (const [node, sign] of made) {
-      if (sign.sign !== 'holds' || sign.past) continue
-      const best = beats === null ? undefined : made.get(beats)
-      if (best === undefined || sign.count > best.count) beats = node
-      else if (sign.count === best.count) {
-        order ??= new Map(Object.keys(doc.nodes).map((id, index) => [id, index]))
-        if ((order.get(node) ?? 0) < (order.get(beats as ID) ?? 0)) beats = node
-      }
-    }
-  }
+     (the one with `pace`, else the greatest `count`): by the rule the scene reads at rest, where every beat is 1,
+     as it is on every sign made here. */
+  const beats = whichBeats(
+    Object.keys(doc.nodes).flatMap((id) => {
+      const sign = made.get(id)
+      return sign ? [{ id, sign }] : []
+    }),
+  )
   return { read, signs, ties, loose: loose.length === 0 ? NO_TIES : loose, legend, stops, waits, passed, tied, chains, beats, still }
 }
 

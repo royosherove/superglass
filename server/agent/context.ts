@@ -7,8 +7,8 @@ import { EXTENSION_WORDS, kindWord } from '../../src/api/extensions'
 import { factoryProblems } from '../../src/api/factoryText'
 import { IMPORT_WORDS } from '../../src/api/traces'
 import { MOST_TUTORIAL_LINE, MOST_TUTORIAL_LINES } from '../../src/api/tutorialMark.mjs'
-import { addedViewSaid, isAddedViewId } from '../../src/api/view'
-import type { AddedViewId } from '../../src/api/view'
+import { addedViewSaid, FACTORY_VIEW_IDS, FACTORY_VIEW_NAMES, isAddedViewId } from '../../src/api/view'
+import type { AddedViewId, UiFactoryView } from '../../src/api/view'
 import { known } from '../../src/extend/known'
 import { adviseFactory, countFindings } from '../../src/factory/advice'
 import { readFactory } from '../../src/factory/engine'
@@ -52,7 +52,7 @@ export interface UiState {
   factory: FactoryUi | null
 }
 
-export type FactoryViewId = 'build' | 'story' | 'simulate' | 'observe' | 'bottleneck' | 'movie' | 'phases'
+export type FactoryViewId = UiFactoryView
 
 /**
  * What a tab says of the AI factory interface with a turn (docs/design/ai-factory-core.md, 7.6;
@@ -106,9 +106,6 @@ export interface FactoryUi {
   waiting: string | null
 }
 
-const FACTORY_VIEWS: Record<FactoryViewId, string> = { build: 'Build', story: 'Story', simulate: 'Simulate', observe: 'Observe', bottleneck: 'Bottleneck', movie: 'Movie', phases: 'Phases' }
-/** The views a tab can say it is in; anything else is read as Build. */
-const VIEW_IDS = Object.keys(FACTORY_VIEWS) as FactoryViewId[]
 /** The views whose playhead goes step by step; in the others it moves in time (the app's `viewMotion`, src/ui/factory/views.ts). */
 const IN_STEPS: ReadonlySet<FactoryViewId> = new Set<FactoryViewId>(['build', 'story', 'movie', 'phases'])
 /** Whether the playhead of the tab's view goes step by step. A view that was added moves in time (its row says so). */
@@ -201,7 +198,8 @@ function readFactoryUi(ui: Record<string, unknown>): FactoryUi | null {
   const lens = LENSES.find((known) => known.id === ui.lens && known.id !== 'none')
   // What is on a stage is said by a tab that has one: Basic shows none of it.
   const staged = ui.appMode === 'factory'
-  const view = VIEW_IDS.find((known) => known === ui.factoryView) ?? 'build'
+  // The views a tab can say it is in; anything else is read as Build.
+  const view = FACTORY_VIEW_IDS.find((known) => known === ui.factoryView) ?? 'build'
   // The sentence of the Bottleneck view's card. In that view it is what is in hand: a tab that sends no sentence
   // of its own may still say this one (and what is picked is a row of Observe's or a finding of Build's, never this).
   const bottleneck = staged ? line(ui.bottleneck, MOST_BOTTLENECK) : null
@@ -420,7 +418,7 @@ function factoryLines(document: ArchDocument, ui: FactoryUi | null): string[] {
         ...(ui.presenting ? ['presenting'] : []),
       ]
       // A view that was added is named by its tab's word, in quotes as a stranger's words are, with its id.
-      const inView = ui.added === undefined ? `the ${FACTORY_VIEWS[ui.view]} view` : `the view ${addedViewSaid(ui.added)}, which was added to the app`
+      const inView = ui.added === undefined ? `the ${FACTORY_VIEW_NAMES[ui.view]} view` : `the view ${addedViewSaid(ui.added)}, which was added to the app`
       lines.push(`The person is in the AI factory interface, in ${inView}, with ${part}${which} in hand${stage.map((words) => `, ${words}`).join('')}${playhead}.`)
       // What they have in hand, in the screen's own sentence: in quotes, as everything that comes out of a diagram is.
       if (ui.inHand !== null) lines.push(`In hand: ${quoted(ui.inHand, ui.view === 'bottleneck' ? MOST_BOTTLENECK : MOST_IN_HAND)} (${ui.added === undefined ? IN_HAND[ui.view] : 'what that view says is in hand'}).`)

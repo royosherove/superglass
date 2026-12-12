@@ -2,6 +2,7 @@
 import { Gauge } from 'lucide-react'
 import { readFileSync } from 'node:fs'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { FACTORY_VIEW_NAMES } from '../../api/view'
 import { FACTORY_VIEWS, isAddedView, isBuiltInView, useUI, withView } from '../../store/uiStore'
 import type { AnyView } from '../../store/uiStore'
 import { factoryViewParts, registerFactoryView } from './slots'
@@ -149,6 +150,10 @@ describe('the five', () => {
     }
     expect(FACTORY_VIEWS.map(viewMotion)).toEqual(['beats', 'beats', 'time', 'time', 'time', 'beats', 'beats'])
     expect(viewsWithTab()).toEqual([...FACTORY_VIEWS])
+  })
+
+  it('have the same name on the tab as in what the server and the remote say', () => {
+    for (const view of FACTORY_VIEWS) expect(FACTORY_VIEW_INFO[view].name, view).toBe(FACTORY_VIEW_NAMES[view])
   })
 
   it('pass the check of a row, each held against the others', () => {

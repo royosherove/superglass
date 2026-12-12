@@ -1,5 +1,5 @@
 import { show } from '../api/fields'
-import { DID, HELD_PRESENTING, HELD_WHILE_PRESENTING, MAX_TOAST, PAN_WAYS, readFollow, wayToDiagram, workToFollow } from '../api/view'
+import { DID, FACTORY_VIEW_NAMES, HELD_PRESENTING, HELD_WHILE_PRESENTING, MAX_TOAST, PAN_WAYS, readFollow, wayToDiagram, workToFollow } from '../api/view'
 import type { UiFactoryLens, UiFactoryView, UiFollow, UiViewMode, UiViewpoint, ViewState } from '../api/view'
 import { duringAScriptsPick } from '../commands/presentPointer'
 import { runCommand } from '../commands/registry'
@@ -237,8 +237,6 @@ function ids(value: unknown): ID[] {
   return Array.isArray(value) ? value.filter((v): v is ID => typeof v === 'string') : []
 }
 
-const VIEW_NAMES: Record<FactoryView, string> = { build: 'Build', story: 'Story', simulate: 'Simulate', observe: 'Observe', bottleneck: 'Bottleneck', movie: 'Movie', phases: 'Phases' }
-
 /**
  * What a view that was added is called on its tab. Nothing under src/remote reads the shell, so the app's start
  * says through this door who knows (src/app/boot.ts: the list of views); until it has, a view is said by its id.
@@ -298,7 +296,7 @@ function sayOpened(before: Opened): void {
   if (ui.appMode !== 'factory') return
   const scenario = openScenario()
   if (before.mode === 'factory' && before.view === ui.factoryView && before.scenario === scenario.id) return
-  ui.toast(`The agent opened ${scenario.name.replace(/\s+/g, ' ').trim()} in ${isBuiltInView(ui.factoryView) ? VIEW_NAMES[ui.factoryView] : addedViewName(ui.factoryView)}.`.slice(0, MAX_TOAST))
+  ui.toast(`The agent opened ${scenario.name.replace(/\s+/g, ' ').trim()} in ${isBuiltInView(ui.factoryView) ? FACTORY_VIEW_NAMES[ui.factoryView] : addedViewName(ui.factoryView)}.`.slice(0, MAX_TOAST))
 }
 
 /** How long an action waits for a run that is being worked out, in milliseconds, before it goes on with as much of it as there is. */

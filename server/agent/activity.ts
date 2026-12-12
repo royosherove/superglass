@@ -1,6 +1,7 @@
 import { STYLE_CHANGED, STYLE_TOOL } from '../../src/api/agentStyle'
 import { kindWord } from '../../src/api/extensions'
 import { NULL_TAKES_OFF } from '../../src/api/ops'
+import { FACTORY_VIEW_NAMES } from '../../src/api/view'
 import { EXTENSION_LIMITS } from '../../src/extend/format'
 import { knownById, takenOut } from '../../src/extend/known'
 import { PLAYS } from '../../src/factory/bottleneck'
@@ -302,7 +303,7 @@ function isNone(value: string): boolean {
 }
 
 /** The views show_scenario takes a tab to, by the names on their tabs. */
-const VIEW_NAMES: Record<string, string> = { build: 'Build', story: 'Story', simulate: 'Simulate', observe: 'Observe', bottleneck: 'Bottleneck', movie: 'Movie', phases: 'Phases' }
+const VIEW_NAMES: Record<string, string> = FACTORY_VIEW_NAMES
 
 /**
  * A moment of a run as an agent gave it, in seconds from its start: "5 days in", "at the start"; null when it

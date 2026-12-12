@@ -1,3 +1,4 @@
+import { freeze } from 'immer'
 import { describe, expect, it } from 'vitest'
 import { artworkFor, CLASSIC_THEME, defaultShapeTheme, shapeThemes, themeArtId } from '../art/registry'
 import robot from '../art/testing/robot.svg?raw'
@@ -29,7 +30,7 @@ import {
   routingShare,
   slantedConnectors,
 } from './quality'
-import type { PlanRoute } from './quality'
+import type { DiagramView, PlanRoute } from './quality'
 import { MIXED_THEME, themesUnderTest, TOKEN_SIZE, TOKENS_THEME } from './testThemes'
 
 const THEMES = themesUnderTest()
@@ -67,9 +68,9 @@ function diagramsOf(sampleIds: string[]): Array<{ title: string; sample: string;
   )
 }
 
-/** One diagram of a sample as a stand-alone document: the root when `diagramId` is null. */
-function loadDiagram(sample: string, diagramId: string | null, theme: string = CLASSIC_THEME): ArchDocument {
-  const found = everyDiagram(load(sample, theme)).find((d) => d.diagramId === diagramId)
+/** One diagram of a sample as a stand-alone document: the root when `diagramId` is null. Built anew unless the sample's diagrams are handed in. */
+function loadDiagram(sample: string, diagramId: string | null, theme: string = CLASSIC_THEME, diagrams: DiagramView[] = everyDiagram(load(sample, theme))): ArchDocument {
+  const found = diagrams.find((d) => d.diagramId === diagramId)
   if (!found) throw new Error(`Sample "${sample}" has no diagram "${diagramId}"`)
   return found.doc
 }
@@ -553,8 +554,16 @@ const TIDY = THEMES.flatMap((theme) =>
     .map(({ title, sample, diagramId }) => ({ title: `${title}, in the ${theme} theme`, sample, diagramId, theme })),
 )
 
+/** The diagrams of each example in each theme, built at the first ask. Frozen: a case that writes into what the others read fails at its own line. */
+const builtForTidy = new Map<string, DiagramView[]>()
+
 describe.each(TIDY)('diagram $title, is tidy', ({ sample, diagramId, theme }) => {
-  const get = () => loadDiagram(sample, diagramId, theme)
+  const get = (): ArchDocument => {
+    const key = JSON.stringify([sample, theme])
+    const built = builtForTidy.get(key) ?? freeze(everyDiagram(load(sample, theme)), true)
+    builtForTidy.set(key, built)
+    return loadDiagram(sample, diagramId, theme, built)
+  }
 
   it('places shapes on the 20-unit grid, centred on the origin', () => {
     const doc = get()

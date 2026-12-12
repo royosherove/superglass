@@ -273,14 +273,36 @@ export function saySureNamed(c: Constraint, tried: readonly Tried[], graph: Fact
   return sure(c, tried, graph, scenario, true)
 }
 
-/** The one writer of how sure. `byName`: the bottleneck is said by its name where "here" would point at it. */
-function sure(c: Constraint, tried: readonly Tried[], graph: FactoryGraph, scenario: Scenario | undefined, byName: boolean): string {
-  const keepsUp = c.none === 'keepsUp'
-  const bottleneck = c.at
-  if (bottleneck === null || (c.none !== null && !keepsUp)) return ''
-  const usual = usualWords(c, graph)
-  const join = (...said: string[]): string => said.filter(Boolean).join(' ')
+/** The tried runs of one bottleneck, each in the place it has in the sentence of how sure. */
+interface Trials {
+  /** Every tried run that has its totals. */
+  rows: readonly Run[]
+  /** The run with no what-if, which every trial is set beside. */
+  base: Run | undefined
+  /** The thing to try that is the bottleneck's kind's own. */
+  lever: Lever
+  /** "Not tried yet.", or nothing where the kind has nothing that can be tried. */
+  notYet: string
+  /** Said in its thing to try's own words: named after it, or holding exactly its changes. */
+  sure: (row: Run) => boolean
+  /** The second of two waits of about one size where it has a lever of its own: its shape, that lever, and the run that tried it. */
+  alsoAt: StationId | null
+  alsoLever: Lever | null
+  also: Run | null
+  /** The trial of the lever. */
+  own: Run | null
+  /** The trial of more at once at the bottleneck itself, and how many at once where a what-if says a number that is not one more. */
+  here: Run | null
+  moreTo: number | null
+  /** One more at once at another shape, by that shape. */
+  elsewhere: ReadonlyMap<StationId, Run>
+  /** The rows that are the bottleneck's own: a what-if of its lever, anything that changed that shape alone, a trial at it. */
+  ofIt: ReadonlySet<Run>
+}
 
+/** Which tried run stands for which trial of the bottleneck (T5.4, T5.5): the rules are told above `saySure`. Nothing is said here. */
+function trialsOf(c: Constraint, bottleneck: StationId, tried: readonly Tried[], graph: FactoryGraph, scenario: Scenario | undefined): Trials {
+  const keepsUp = c.none === 'keepsUp'
   const rows = tried.filter(hasRun)
   const base = rows.find((row) => row.whatIf === null && !row.trial)
   const lever = leverOf(c.kind)
@@ -300,7 +322,6 @@ function sure(c: Constraint, tried: readonly Tried[], graph: FactoryGraph, scena
     const ask = whatIf ? asks.find((one) => holdsExactly(whatIf.changes, one.changes)) : undefined
     if (ask) exact.set(row, ask.play === null || ask.play === 'oneMore' ? 'oneMore' : 'lever')
   }
-  /** Said in its thing to try's own words: named after it, or holding exactly its changes. */
   const sure = (row: Run): boolean => named(row) || exact.has(row)
   // The second of two waits of about one size (`Constraint.also`: a run that keeps up) has a lever of its own, which
   // "Prove it" tries after the bottleneck's where it is another thing to try: its row.
@@ -313,7 +334,6 @@ function sure(c: Constraint, tried: readonly Tried[], graph: FactoryGraph, scena
   let here: Run | null = null
   let oneMore: Run | null = null
   const elsewhere = new Map<StationId, Run>()
-  /** The rows that are the bottleneck's own: a what-if of its lever, anything that changed that shape alone, a trial at it. */
   const ofIt = new Set<Run>()
   /** The row in `own` stands under the kind's own thing to try: it comes before one that only makes its change, as on the tab's row. */
   let ownByPlay = false
@@ -390,6 +410,18 @@ function sure(c: Constraint, tried: readonly Tried[], graph: FactoryGraph, scena
       }
     } else if (here !== null && !here.trial && !sure(here)) moreTo = moreAtOnce(here, bottleneck, graph, scenario)
   }
+  return { rows, base, lever, notYet, sure, alsoAt, alsoLever, also, own, here, moreTo, elsewhere, ofIt }
+}
+
+/** The one writer of how sure. `byName`: the bottleneck is said by its name where "here" would point at it. */
+function sure(c: Constraint, tried: readonly Tried[], graph: FactoryGraph, scenario: Scenario | undefined, byName: boolean): string {
+  const keepsUp = c.none === 'keepsUp'
+  const bottleneck = c.at
+  if (bottleneck === null || (c.none !== null && !keepsUp)) return ''
+  const usual = usualWords(c, graph)
+  const join = (...said: string[]): string => said.filter(Boolean).join(' ')
+
+  const { rows, base, lever, notYet, sure, alsoAt, alsoLever, also, own, here, moreTo, elsewhere, ofIt } = trialsOf(c, bottleneck, tried, graph, scenario)
   if (!base || (own === null && here === null)) return join(notYet, usual)
   /** A what-if that stands for a lever under another name: said by that name, in quotation marks. */
   const called = (row: Run): string | null => (row.trial || sure(row) ? null : `"${row.name}"`)

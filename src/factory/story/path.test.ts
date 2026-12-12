@@ -981,13 +981,16 @@ describe('the condition: nothing is offered that the engine refuses', () => {
         const { at } = placeAfter(graph, story, k)
         const ways = recordingWays(graph, story, k, at)
         if (ways.length === 0) break
+        // The story with each way taken: the walk goes on from the one it draws.
+        const stories: Scenario[] = []
         for (const way of ways) {
           const taken = take(graph, story, k, way)
           expect(taken.refused, `${name}, walk ${walk}, step ${n + 1}: ${way.kind} ${way.label} after ${story.steps.map((s) => s.hops[0]?.edge).join(',')}`).toEqual([])
           expect(taken.travelled, `${name}, walk ${walk}, step ${n + 1}: ${way.kind} ${way.label} is travelled`).toBe(true)
           tried++
+          stories.push(taken.scenario)
         }
-        story = take(graph, story, k, ways[Math.floor(random() * ways.length)]).scenario
+        story = stories[Math.floor(random() * ways.length)]
       }
     }
     // The walks get somewhere: more ways were tried than a walk has steps.
@@ -1837,6 +1840,8 @@ describe('the condition, on factories made by chance', () => {
           const { at } = placeAfter(graph, story, k)
           const ways = recordingWays(graph, story, k, at)
           if (ways.length === 0) break
+          // The story with each way taken: the walk goes on from the one it draws.
+          const stories: Scenario[] = []
           for (const way of ways) {
             const taken = take(graph, story, k, way)
             const where = `factory ${seed}, ${starts.length > 0 ? 'started' : 'open'}, after [${story.steps.map((s) => s.hops.map((hop) => (hop.back ? '<' : '') + hop.edge).join('+')).join(', ')}] at ${at.join(' and ')}: ${way.kind} ${way.role} ${edges([way])[0]}`
@@ -1845,8 +1850,9 @@ describe('the condition, on factories made by chance', () => {
             offered++
             if (way.kind === 'inside') inside++
             if (way.kind === 'nested') nested++
+            stories.push(taken.scenario)
           }
-          story = take(graph, story, k, ways[Math.floor(random() * ways.length)]).scenario
+          story = stories[Math.floor(random() * ways.length)]
         }
       }
     }

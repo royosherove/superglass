@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { exampleCard } from './exampleCard.ts'
 import { openApp, shapeOnPage, viewAtRest } from './helpers.ts'
+import { marksOfShapesThatOpen } from './openMarks.ts'
 
 /**
  * The two people of "A bike share in three levels" each open one task of theirs: how a rider takes a bike and
@@ -20,25 +21,9 @@ const shapesByName = (page: Page): Promise<Record<string, string>> =>
     return Object.fromEntries(nodes.map((node) => [node.label.split('\n')[0], node.id]))
   })
 
-/** Where on the page each mark of a shape that opens stands, by the id of the shape nearest to it: the one that wears it. */
-const marks = (page: Page): Promise<Record<string, { x: number; y: number }>> =>
-  page.evaluate(() => {
-    type Place = { x: number; z: number; project: (camera: unknown) => { x: number; y: number } }
-    const nodes = Object.values(window.__app.useDoc.getState().doc.nodes) as Array<{ id: string; position: { x: number; z: number } }>
-    const { scene, camera, gl } = window.__app.bridge.root!
-    camera.updateMatrixWorld()
-    const rect = gl.domElement.getBoundingClientRect()
-    const found: Record<string, { x: number; y: number }> = {}
-    scene.traverse((mark: { name: string; getWorldPosition: (to: unknown) => Place }) => {
-      if (mark.name !== 'node-badge') return
-      const at = mark.getWorldPosition(camera.position.clone())
-      const far = (node: { position: { x: number; z: number } }): number => Math.hypot(node.position.x - at.x, node.position.z - at.z)
-      const wearer = nodes.reduce((best, node) => (far(node) < far(best) ? node : best))
-      const seen = at.project(camera)
-      found[wearer.id] = { x: rect.left + ((seen.x + 1) / 2) * rect.width, y: rect.top + ((1 - seen.y) / 2) * rect.height }
-    })
-    return found
-  })
+/** Where on the page each mark of a shape that opens stands, by the id of the shape that wears it. */
+const marks = async (page: Page): Promise<Record<string, { x: number; y: number }>> =>
+  Object.fromEntries((await marksOfShapesThatOpen(page)).map((mark) => [mark.id, { x: mark.x, y: mark.y }]))
 
 /** The path above the stage, as a person reads it from left to right. */
 const path = (page: Page) => page.locator('.chrome-crumbs__trail')

@@ -613,6 +613,23 @@ describe('the beat (T2.2)', () => {
     back()
   })
 
+  it('of two shapes that hold the same number up, the first in the document\'s order beats, whichever the reader names first', () => {
+    expect(SHAPES.indexOf('agent')).toBeLessThan(SHAPES.indexOf('model'))
+    said.at = () => ({ waits: [], stops: [stop({ at: 'model', cause: 'full', cases: 7 }), stop({ at: 'agent', cause: 'full', cases: 7 })] })
+    load()
+    run().seek(HOUR)
+    frame()
+    run().play()
+    const seen: number[] = []
+    for (let i = 0; i < 96; i++) {
+      frame()
+      seen.push(stationLook('agent').wait!.beat)
+      expect(stationLook('model').wait!.beat).toBe(1)
+    }
+    expect(seen.every((beat) => beat >= 0 && beat < 1)).toBe(true)
+    run().pause()
+  })
+
   it('asks for a frame when the sign that beats first shows on a stage at rest, so that the scene can play its three beats', async () => {
     said.at = (time) => (time >= HOUR ? { waits: [], stops: [stop()] } : { waits: [], stops: [] })
     load()
