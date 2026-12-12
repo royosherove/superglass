@@ -6,13 +6,14 @@ import { LEFT_SAYS } from '../../src/extend/packs/leftSays'
 import { COPIED_SHAPE_LISTS } from '../../src/extend/packs/lists'
 import { NO_MANIFEST, PACK_LIMITS, readManifest, SERVED_KINDS } from '../../src/extend/packs/manifest'
 import type { PackRow, PackSaid } from '../../src/extend/packs/manifest'
-import { onADisk, SHAPES } from '../../src/extend/packs/packPath'
+import { BYTES_MOST, onADisk, SHAPES } from '../../src/extend/packs/packPath'
 import { judgeEntries, leftSaid, smallFileOf } from '../../src/extend/packs/tree'
 import type { JudgedFile } from '../../src/extend/packs/tree'
 import { formatCount } from '../../src/factory/words'
 import { readCopiedShape } from '../../src/packs/copied'
 import { canNameShapes } from '../../src/packs/id'
-import { leftWhole, packOf, shapeOf, standingAt, textOf } from '../packs'
+import { sha256Of } from '../linkedCopies'
+import { bytesOf, leftWhole, packOf, shapeIn, standingAt, textIn } from '../packs'
 import type { ReadPack } from '../packs'
 import { entriesOfFolder } from './folder'
 import type { FolderEntry, FolderHeld } from './folder'
@@ -23,7 +24,10 @@ import type { FolderEntry, FolderHeld } from './folder'
  *
  * - A LOOK WRITES NOTHING, starts no program and asks no network. It follows no link and waits on no file: what
  *   a name is comes from `lstat` (`entriesOfFolder`), and a file is opened only where that said a plain file
- *   within its bound (`textOf` looks again at what it opened).
+ *   within its bound (`bytesOf` looks again at what it opened).
+ * - EVERY FILE THAT WOULD BE WRITTEN IS READ ONCE, and the SHA-256 of those bytes is kept with it: what the card
+ *   says is made from the very bytes that the writer holds a file to. A picture is read only as the listing said
+ *   it, so no more of it than was counted; one that cannot be read so is left out and said.
  * - ONE JUDGE: which files are a pack's is the judge's word (`judgeEntries`), and what a file says is read by
  *   the reader of a pack that stands (`readManifest`, `shapeOf`, `packOf`). So a pack that is written as it was
  *   looked at is listed by the app as the look said.
@@ -46,8 +50,11 @@ export const LOOK_LIMITS = {
   bytes: PACK_LIMITS.packBytes,
 } as const
 
-/** A file that would be written, with where it was listed. */
-export type LookedFile = JudgedFile<FolderEntry>
+/** A file that would be written, with where it was listed and the SHA-256 of the bytes that the look read of it. */
+export type LookedFile = JudgedFile<FolderEntry> & { sha256: string }
+
+/** The bytes of a file as its listing said it; null where it is another file now, or was written or changed since. */
+export const listedBytes = ({ kind, entry }: JudgedFile<FolderEntry>): Buffer | null => (entry.info ? bytesOf(entry.file, BYTES_MOST[kind], entry.info) : null)
 
 export interface LookedPack {
   /** The pack as the app's list says it once these files stand in a workspace under this id. */
@@ -97,8 +104,11 @@ function within(spent: Spent, more: number): boolean {
   return true
 }
 
+/** The SHA-256 of the bytes that were read of a file; of no file at all where none were: such a file is never written. */
+const hashOf = (bytes: Buffer | null): string => (bytes === null ? '' : sha256Of(bytes))
+
 /** By name, as the reader of a folder sorts what it lists: the order a written pack is read in. */
-const byWrittenName = (a: LookedFile, b: LookedFile): number => (a.as < b.as ? -1 : a.as > b.as ? 1 : 0)
+const byWrittenName = (a: Pick<LookedFile, 'as'>, b: Pick<LookedFile, 'as'>): number => (a.as < b.as ? -1 : a.as > b.as ? 1 : 0)
 
 /** The card of a pack that was read, with the names of its shapes as their files give them: of a pack that stands, and of one that a look shows. */
 export function cardOf({ row, said, shapes }: Pick<ReadPack, 'row' | 'said' | 'shapes'>): PackCard {
@@ -129,11 +139,13 @@ function packIn(folder: string, id: string, held: FolderHeld, spent: Spent): Loo
 
   let said: Omit<PackSaid, 'brings'> = { name: '', about: NO_MANIFEST, release: '', left: [] }
   let brings = SERVED_KINDS
+  let smallSha256 = hashOf(null)
   if (small && small.kind === 'file' && small.bytes !== null && small.bytes <= PACK_LIMITS.manifestBytes) {
     if (!within(spent, small.bytes)) return null
-    const text = textOf(small.file, PACK_LIMITS.manifestBytes)
-    if (text === null) return refused(LEFT_SAYS.unread(small.name))
-    const read = readManifest(text, SERVED_KINDS, small.name)
+    const bytes = bytesOf(small.file, PACK_LIMITS.manifestBytes)
+    if (bytes === null) return refused(LEFT_SAYS.unread(small.name))
+    smallSha256 = hashOf(bytes)
+    const read = readManifest(textIn(bytes), SERVED_KINDS, small.name)
     if (!read.ok) return refused(...read.faults)
     ;({ brings, ...said } = read.said)
   }
@@ -147,25 +159,34 @@ function packIn(folder: string, id: string, held: FolderHeld, spent: Spent): Loo
   const pictures = new Map<string, { file: string; bytes: number; changed: number }>()
   const shapes = new Map<string, { text: string; picture: { file: string; bytes: number; changed: number } | null }>()
   const notes: string[] = nameless ? [LEFT_SAYS.nameKeepsNoShape] : []
-  const written: LookedFile[] = judged.files.filter((file) => file.kind === 'manifest')
-  const pictureOf = ({ entry }: LookedFile): { file: string; bytes: number; changed: number } => ({ file: entry.name, bytes: entry.bytes ?? 0, changed: entry.info?.mtimeMs ?? 0 })
+  const written: LookedFile[] = judged.files.filter((file) => file.kind === 'manifest').map((file) => ({ ...file, sha256: smallSha256 }))
+  const pictureOf = ({ entry }: JudgedFile<FolderEntry>): { file: string; bytes: number; changed: number } => ({ file: entry.name, bytes: entry.bytes ?? 0, changed: entry.info?.mtimeMs ?? 0 })
   for (const file of files.filter(({ kind }) => kind === 'shape')) {
     const where = describe(`${SHAPES}/${file.name}.json`)
-    const shape = shapeOf(file.name, file.entry.file)
+    const bytes = bytesOf(file.entry.file, PACK_LIMITS.shapeBytes)
+    const shape = shapeIn(file.name, bytes)
     if ('fault' in shape) notes.push(LEFT_SAYS.shapeLeft(where, shape.fault))
     else {
       shapes.set(file.name, { text: shape.text, picture: null })
       notes.push(...shape.notes.map((note) => LEFT_SAYS.shapeNote(where, note)))
-      written.push(file)
+      written.push({ ...file, sha256: hashOf(bytes) })
     }
   }
   let stray = 0
   for (const file of files.filter(({ kind }) => kind !== 'shape')) {
-    const shape = shapes.get(file.name)
-    if (file.kind !== 'shapePicture') pictures.set(file.name, pictureOf(file))
-    else if (shape) shape.picture = pictureOf(file)
-    else stray += 1
-    if (file.kind !== 'shapePicture' || shape) written.push(file)
+    const shape = file.kind === 'shapePicture' ? shapes.get(file.name) : undefined
+    if (file.kind === 'shapePicture' && !shape) {
+      stray += 1
+      continue
+    }
+    const bytes = listedBytes(file)
+    if (bytes === null) {
+      notes.push(LEFT_SAYS.unread(describe(file.as)))
+      continue
+    }
+    if (shape) shape.picture = pictureOf(file)
+    else pictures.set(file.name, pictureOf(file))
+    written.push({ ...file, sha256: hashOf(bytes) })
   }
   const left = { ...judged.left, ...(stray > 0 && { stray: (judged.left.stray ?? 0) + stray }) }
   const about = [...said.left, ...(held.unlisted ? [LEFT_SAYS.unlisted] : []), ...(held.cut ? [LEFT_SAYS.cut] : []), ...notes, ...leftSaid(left)]

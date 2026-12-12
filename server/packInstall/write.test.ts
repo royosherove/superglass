@@ -5,9 +5,10 @@ import path from 'node:path'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { PACK_LIMITS } from '../../src/extend/packs/manifest'
 import type { PackRow } from '../../src/extend/packs/manifest'
+import { sha256Of } from '../linkedCopies'
 import { readPack } from '../packs'
 import { LOOK_LIMITS, lookAt } from './look'
-import type { LookedPack } from './look'
+import type { LookedFile, LookedPack } from './look'
 import { planInstall, startInstall, WRITE_SAYS, writePack } from './write'
 
 /** The writer of packs: what a look showed lands whole in `packs/` of a workspace, or nothing of it does. */
@@ -65,6 +66,9 @@ function looked(folder: string): LookedPack {
   if ('refused' in look || look.packs.length !== 1) throw new Error('the folder is not one pack')
   return look.packs[0]
 }
+
+/** A file of a look with what a listing says of it now: what a change leaves that moves neither the size nor a time of the file. */
+const listedNow = (file: LookedFile): LookedFile => ({ ...file, entry: { ...file.entry, info: fs.lstatSync(file.entry.file) } })
 
 /** Every name under a folder: a file with its bytes, a link with where it points. */
 function lies(folder: string): string[] {
@@ -182,11 +186,35 @@ describe('a pack is written into packs/ of a workspace', () => {
     const workspace = fresh('ws')
     const small = path.join(from, SMALL)
     fs.writeFileSync(small, fs.readFileSync(small, 'utf8').replace('Somebody', 'Another'))
-    // The file as a listing finds it now: what a change leaves that moves neither the size nor a time of the file.
-    const files = pack.files.map((file) => (file.as === SMALL ? { ...file, entry: { ...file.entry, info: fs.lstatSync(small) } } : file))
+    // The file as a look that read it now would hand it: the written folder is still held against the card that was shown.
+    const files = pack.files.map((file) => (file.as === SMALL ? { ...listedNow(file), sha256: sha256Of(fs.readFileSync(small)) } : file))
 
     expect(await write(workspace, { ...pack, files })).toEqual({ ok: false, said: WRITE_SAYS.changed })
     expect(lies(workspace)).toEqual(['packs/'])
+  })
+
+  it.each([
+    ['a picture', 'icons/crate.svg', '<svg', '<svg id="other"'],
+    ['the hint of a shape', 'shapes/router.json', '"hint": "', '"hint": "Now '],
+    ['the colour of a shape', 'shapes/router.json', '"fill": "#2f7de1"', '"fill": "#de2f2f"'],
+    ['the name of a shape that the card does not show', 'shapes/crate.json', '"name": "', '"name": "Other '],
+  ])('writes nothing where %s has other bytes than the look read, though the size and the times of its file are those of the look', async (_, as, was, is) => {
+    const from = copyOfHello('hello', { samples: ['router'] })
+    const pack = looked(from)
+    const workspace = fresh('ws')
+    const changed = pack.files.find((file) => file.as === as)
+    if (!changed) throw new Error(`the look took no ${as}`)
+    const text = fs.readFileSync(changed.entry.file, 'utf8')
+    expect(text).toContain(was)
+    fs.writeFileSync(changed.entry.file, text.replace(was, is))
+    const files = pack.files.map((file) => (file === changed ? listedNow(file) : file))
+
+    expect(await write(workspace, { ...pack, files })).toEqual({ ok: false, said: WRITE_SAYS.changed })
+    expect(lies(workspace)).toEqual(['packs/'])
+  })
+
+  it('says what to do where a pack\'s folder changed, and what to do where it says so again', () => {
+    expect(WRITE_SAYS.changed).toBe("Its folder changed after it was shown. Run the command again; if it says this again, copy the folder to this computer's own disk first.")
   })
 
   it('counts the bytes that it reads toward the bytes of one look, over all packs of an install', async () => {

@@ -1,4 +1,5 @@
 import fs from 'node:fs'
+import { syncBuiltinESMExports } from 'node:module'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
@@ -6,6 +7,7 @@ import { CARD_SAYS } from '../../src/extend/packs/card'
 import { PACK_FILES_READ, PACK_LIMITS } from '../../src/extend/packs/manifest'
 import type { PackRow } from '../../src/extend/packs/manifest'
 import { NAME } from '../../src/name.mjs'
+import { sha256Of } from '../linkedCopies'
 import { readPack } from '../packs'
 import type { ReadPack } from '../packs'
 import { lookAt, LOOK_LIMITS } from './look'
@@ -128,8 +130,8 @@ describe('a look at a folder and the reader of a pack that stands are one', () =
     if (!pack) throw new Error('no pack')
     expect(shown(pack.row)).toMatchObject({ icons: ['full', 'ok'], shapes: ['router'] })
     expect(pack.row.left).toEqual(['3 files were left: a picture may be 200,000 bytes and a shape\'s file 8,000.'])
-    // A look reads the small file and the shapes it takes: no picture, and nothing that is over its bound.
-    expect(files.map(({ file }) => path.relative(folder, file)).sort()).toEqual([path.join('shapes', 'router.json'), SMALL])
+    // A look reads each file that it takes once, and nothing that is over its bound.
+    expect(files.map(({ file }) => path.relative(folder, file)).sort()).toEqual([path.join('icons', 'full.svg'), path.join('icons', 'ok.svg'), path.join('shapes', 'router.json'), SMALL])
     expectAsCopied(folder, pack)
     expectGivenAsShown(pack)
   })
@@ -165,7 +167,7 @@ describe('a look at a folder and the reader of a pack that stands are one', () =
     expect(shown(pack.row)).toMatchObject({ name: 'Hostile', icons: ['Twin', 'ok'], shapes: ['router'], faults: [] })
     expect(pack.files.map((file) => file.as)).toEqual([SMALL, 'shapes/router.json', 'icons/Twin.svg', 'icons/ok.svg'])
     // Nothing but a plain file that is taken is opened, to be read and never to be written; no link and no pipe.
-    expect(files.map(({ file }) => path.relative(folder, file)).sort()).toEqual([path.join('shapes', 'broken.json'), path.join('shapes', 'router.json'), SMALL])
+    expect(files.map(({ file }) => path.relative(folder, file)).sort()).toEqual([path.join('icons', 'Twin.svg'), path.join('icons', 'ok.svg'), path.join('shapes', 'broken.json'), path.join('shapes', 'router.json'), SMALL])
     expect(files.every(({ flags }) => typeof flags === 'number' && (flags & (fs.constants.O_WRONLY | fs.constants.O_RDWR | fs.constants.O_CREAT)) === 0 && (flags & fs.constants.O_NOFOLLOW) !== 0)).toBe(true)
     // A row says twelve sentences and how many more there were: the shape that its reader refused comes first, by its name.
     expect(pack.row.left).toEqual([
@@ -258,6 +260,44 @@ describe('a look at a folder and the reader of a pack that stands are one', () =
     }
   })
 
+  it('keeps the SHA-256 of the bytes that it read of every file that would be written, and reads each of them once', () => {
+    let pack: LookedPack | undefined
+    const files = opened(() => (pack = packOf(HELLO)))
+    expect(pack?.files.map(({ as, sha256 }) => [as, sha256])).toEqual(pack?.files.map(({ as, entry }) => [as, sha256Of(fs.readFileSync(entry.file))]))
+    expect(files.map(({ file }) => file).sort()).toEqual(pack?.files.map(({ entry }) => entry.file).sort())
+  })
+
+  it.skipIf(readsEverything)('leaves out a picture that cannot be read and says so, and the rest of the pack is taken', () => {
+    const folder = folderOf('shut-picture', { [SMALL]: smallFile('Shut picture', 'icons', 'shapes'), icons: { 'a.svg': SVG, 'b.svg': SVG }, shapes: { 'router.json': SHAPE, 'router.svg': SVG } })
+    for (const shut of [path.join('icons', 'a.svg'), path.join('shapes', 'router.svg')]) fs.chmodSync(path.join(folder, shut), 0o000)
+    const pack = packOf(folder)
+    expect(shown(pack.row)).toMatchObject({ icons: ['b'], shapes: ['router'], faults: [] })
+    expect(pack.files.map((file) => file.as)).toEqual([SMALL, 'shapes/router.json', 'icons/b.svg'])
+    expect(pack.row.left).toEqual(['"icons/a.svg" cannot be read.', '"shapes/router.svg" cannot be read.'])
+    expectGivenAsShown(pack)
+  })
+
+  it('reads no byte of a picture that grew after its folder was listed: it is left out and said', () => {
+    const folder = folderOf('grown', { [SMALL]: smallFile('Grown', 'icons'), icons: { 'a.svg': SVG, 'b.svg': SVG } })
+    const grown = path.join(folder, 'icons', 'a.svg')
+    // The small file is opened after the folder was listed and before a picture is read.
+    const real = fs.openSync
+    fs.openSync = ((...asked: Parameters<typeof fs.openSync>) => {
+      if (path.basename(String(asked[0])) === SMALL) fs.appendFileSync(grown, '<!-- more -->')
+      return real(...asked)
+    }) as typeof fs.openSync
+    syncBuiltinESMExports()
+    let pack: LookedPack
+    try {
+      pack = packOf(folder)
+    } finally {
+      fs.openSync = real
+      syncBuiltinESMExports()
+    }
+    expect(pack.files.map((file) => file.as)).toEqual([SMALL, 'icons/b.svg'])
+    expect(pack.row).toMatchObject({ icons: ['b'], faults: [], left: ['"icons/a.svg" cannot be read.'] })
+  })
+
   it('shapes under a folder\'s name that cannot name them are left, as the app leaves them', () => {
     const folder = folderOf('My Pack', { [SMALL]: smallFile('Mine', 'icons', 'shapes'), icons: { 'a.svg': SVG }, shapes: { 'router.json': SHAPE, 'router.svg': SVG } })
     const pack = packOf(folder)
@@ -313,7 +353,7 @@ describe('a look at a folder of packs', () => {
     let inside: Looked | undefined
     const files = opened(() => (inside = looked(folder)))
     expect(inside?.packs.map(({ row, files: written }) => [row.id, row.faults, written.length])).toEqual([...refused.slice(0, 3).map(([name, fault]) => [name, [fault], 0]), ['good', [], 2], ...refused.slice(3).map(([name, fault]) => [name, [fault], 0])])
-    expect(files.map(({ file }) => path.relative(folder, file))).toEqual([path.join('good', SMALL)])
+    expect(files.map(({ file }) => path.relative(folder, file))).toEqual([path.join('good', SMALL), path.join('good', 'icons', 'a.svg')])
     for (const [name, fault] of refused) {
       const alone = packOf(path.join(folder, name))
       expect([alone.row.id, alone.row.faults, alone.files], name).toEqual([name, [fault], []])
@@ -352,7 +392,7 @@ describe('a look at a folder of packs', () => {
     const files = opened(() => (look = looked(folder)))
     expect(look?.packs.map(({ row, files: written }) => [row.name, row.faults.length, written.length])).toEqual([['Upper', 0, 2], ['Two forms', 0, 2], [`caf${accented}`, 1, 0], ['Round s', 0, 2], [`ma${longS}s`, 1, 0], ['pack', 1, 0]])
     expect(look?.packs.at(-1)?.row.faults).toEqual(['Another pack of this folder, "Pack", has the same name on a disk that does not tell capitals or two forms of a letter apart, so this pack is not taken.'])
-    expect(files.map(({ file }) => path.relative(folder, file))).toEqual(['Pack', `cafe${accent}`, 'mass'].map((name) => path.join(name, SMALL)))
+    expect(files.map(({ file }) => path.relative(folder, file))).toEqual(['Pack', `cafe${accent}`, 'mass'].flatMap((name) => [path.join(name, SMALL), path.join(name, 'icons', 'a.svg')]))
   })
 
   it('looks at 12 packs and says how many folders more there are', () => {

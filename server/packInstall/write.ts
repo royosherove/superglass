@@ -7,9 +7,10 @@ import { PACK_LIMITS } from '../../src/extend/packs/manifest'
 import type { PackRow } from '../../src/extend/packs/manifest'
 import { BYTES_MOST, ICONS, onADisk, SHAPES } from '../../src/extend/packs/packPath'
 import { formatCount } from '../../src/factory/words'
+import { sha256Of } from '../linkedCopies'
 import { bytesOf, entriesOf, PACKS_FOLDER, readPack, standingAt, standingIn } from '../packs'
-import { cardOf, LOOK_LIMITS } from './look'
-import type { LookedPack } from './look'
+import { cardOf, listedBytes, LOOK_LIMITS } from './look'
+import type { LookedFile, LookedPack } from './look'
 
 /**
  * Writes the packs that a look showed into `packs/` of a workspace: the only code that writes there.
@@ -18,7 +19,8 @@ import type { LookedPack } from './look'
  *   reader of packs looks at, and one rename makes that folder `packs/<id>`. Where a step fails, the pack that
  *   stood is put back and what this step wrote is taken away, each file by its own name.
  * - WHAT IS WRITTEN IS WHAT WAS SHOWN. Every file is opened again without following a link and without waiting,
- *   and must be the file that the look listed, within the bound of its kind; the bytes that were read count
+ *   and must be the file that the look listed, within the bound of its kind, with the bytes that the look read
+ *   (their SHA-256); the bytes that were read count
  *   toward the bytes of one look. The written folder is then read as the app reads a pack, and where its row
  *   or its card is not the one that was shown, nothing moves.
  * - NOTHING IS MADE THROUGH A LINK, AND NO PATH COMES FROM A TEXT. `packs`, `.removed` and a pack's folder are
@@ -45,7 +47,7 @@ export const WRITE_SAYS = {
   taken: `${PACKS_FOLDER}/ holds a file, a link or several folders under this name. Take them out of "${PACKS_FOLDER}" first.`,
   full: `A workspace holds ${PACK_LIMITS.packs} packs. Take one out of "${PACKS_FOLDER}" first.`,
   moved: `${PACKS_FOLDER}/ changed after the list was shown. Run the command again.`,
-  changed: 'Its folder changed after it was shown. Run the command again.',
+  changed: "Its folder changed after it was shown. Run the command again; if it says this again, copy the folder to this computer's own disk first.",
   inUse: 'The folder is in use. Close what has it open and try again.',
   disk: (code: string): string => `The disk refused to write it (${code}).`,
   aside: (where: string): string => `The old pack could not be put back: it is in ${inMarks(where)}.`,
@@ -88,12 +90,18 @@ function namesLike(packs: string, id: string): string[] | null {
 /** The path of a file inside a pack's folder: the judge's own folder word and name. */
 const inside = (folder: string, as: string): string => path.join(folder, ...as.split('/'))
 
+/** The bytes of a file of the look, read again; null where it is not the file that the look read any more: by what its listing said of it, or by its bytes. */
+function again(file: LookedFile): Buffer | null {
+  const bytes = listedBytes(file)
+  return bytes !== null && sha256Of(bytes) === file.sha256 ? bytes : null
+}
+
 /** Whether the pack that stands under the id is the pack of the look: every file that would be written, byte for byte, and the same row. */
 function standsAlready(packs: string, pack: LookedPack): boolean {
   const folder = path.join(packs, pack.row.id)
-  const sameBytes = pack.files.every(({ kind, as, entry }) => {
-    const there = bytesOf(inside(folder, as), BYTES_MOST[kind])
-    const here = entry.info ? bytesOf(entry.file, BYTES_MOST[kind], entry.info) : null
+  const sameBytes = pack.files.every((file) => {
+    const there = bytesOf(inside(folder, file.as), BYTES_MOST[file.kind])
+    const here = again(file)
     return there !== null && here !== null && there.equals(here)
   })
   return sameBytes && shown(readPack(folder, pack.row.id).row) === shown(pack.row)
@@ -173,11 +181,11 @@ function writeFiles(into: Installing, packs: string, pack: LookedPack, made: str
   if (from.some((folder) => whatIs(folder) !== 'folder')) throw new Stopped(WRITE_SAYS.changed)
   const incoming = make(path.join(packs, `.incoming-${randomBytes(6).toString('hex')}`))
   made.push(incoming)
-  for (const { kind, as, entry } of pack.files) {
-    const bytes = entry.info ? bytesOf(entry.file, BYTES_MOST[kind], entry.info) : null
+  for (const file of pack.files) {
+    const bytes = again(file)
     if (bytes === null || into.bytes + bytes.length > LOOK_LIMITS.bytes) throw new Stopped(WRITE_SAYS.changed)
     into.bytes += bytes.length
-    const to = inside(incoming, as)
+    const to = inside(incoming, file.as)
     if (!made.includes(path.dirname(to))) made.push(make(path.dirname(to)))
     // Noted before it is written: a write that the system refuses in the middle has made the file.
     made.push(to)

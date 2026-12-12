@@ -17,7 +17,7 @@ export const ADDRESS_LIMITS = {
 export const ADDRESS_SAYS = {
   noFolder: "Start the folder's path with ./, / or ~, such as ./shapes/uml.",
   share: `${NAME.display} reads folders of this computer. Copy that folder here first.`,
-  long: `Write the folder's path on one line, ${formatCount(ADDRESS_LIMITS.path)} characters at the most.`,
+  long: `Write the folder's path on one line of ${formatCount(ADDRESS_LIMITS.path)} characters at the most, without characters that are not seen.`,
 } as const
 
 export type PackAddress = { folder: string } | { refused: string }

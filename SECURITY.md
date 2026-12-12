@@ -356,9 +356,9 @@ the app's page.
 
 `superglass pack install <folder>` shows each pack first and writes nothing until you say yes. With no
 terminal to ask at, it installs only with `--yes`. When it writes, it reads every file again without
-following a link, and installs a pack only if its name, author, license and samples are still what it
-showed. A pack with the name of one that is already in `packs/` is left out unless you add `--replace`;
-two names that differ only in capitals count as one name. Installing packs was tested on Linux only.
+following a link, and installs a pack only if every file is the same as when it showed the pack. A pack
+with the name of one that is already in `packs/` is left out unless you add `--replace`; two names that
+differ only in capitals count as one name. Installing packs was tested on Linux only.
 
 ## Pictures and drawings from other people
 

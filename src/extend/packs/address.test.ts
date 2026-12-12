@@ -20,6 +20,6 @@ describe('where packs are installed from, as it was typed', () => {
     const longest = `/${'m'.repeat(ADDRESS_LIMITS.path - 1)}`
     expect(readPackAddress(longest)).toEqual({ folder: longest })
     for (const typed of [`${longest}m`, './a\nb', './a\u0000b', './a\u001b[2J', './a\u2028b', './a\u202eb']) expect(readPackAddress(typed)).toEqual({ refused: ADDRESS_SAYS.long })
-    expect(ADDRESS_SAYS.long).toBe("Write the folder's path on one line, 4,096 characters at the most.")
+    expect(ADDRESS_SAYS.long).toBe("Write the folder's path on one line of 4,096 characters at the most, without characters that are not seen.")
   })
 })

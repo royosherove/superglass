@@ -31,4 +31,12 @@ describe('a line typed at a question', () => {
     stream.end()
     expect(await answer).toBe('')
   })
+
+  it('is empty where the input ends in the middle of a line: what was typed without a line break is no answer', async () => {
+    const stream = keyboard()
+    const answer = answered()
+    stream.write('y')
+    stream.end()
+    expect(await answer).toBe('')
+  })
 })

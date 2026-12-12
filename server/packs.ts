@@ -173,11 +173,17 @@ export function bytesOf(file: string, most: number, seen?: Stats): Buffer | null
   }
 }
 
+/** The text that a file's bytes are. */
+export function textIn(bytes: Buffer): string {
+  const text = bytes.toString('utf8')
+  // A file saved with a byte order mark is the same file.
+  return text.charCodeAt(0) === 0xfeff ? text.slice(1) : text
+}
+
 /** The text of a plain file of `most` bytes at the most; null for anything else. */
 export function textOf(file: string, most: number): string | null {
-  const text = bytesOf(file, most)?.toString('utf8')
-  // A file saved with a byte order mark is the same file.
-  return text === undefined ? null : text.charCodeAt(0) === 0xfeff ? text.slice(1) : text
+  const bytes = bytesOf(file, most)
+  return bytes === null ? null : textIn(bytes)
 }
 
 const hidden = (name: string): boolean => name.startsWith('.')
@@ -272,8 +278,13 @@ export function leftWhole(id: string, folder: string, small: Stats | null, ...fa
 
 /** A shape's file as the app's reader takes it, with what the reader passed over of it; or why it is left. */
 export function shapeOf(id: string, file: string): { text: string; notes: string[] } | { fault: string } {
-  const text = textOf(file, PACK_LIMITS.shapeBytes)
-  if (text === null) return { fault: `a shape's file is a plain file of ${formatCount(PACK_LIMITS.shapeBytes)} bytes at the most.` }
+  return shapeIn(id, bytesOf(file, PACK_LIMITS.shapeBytes))
+}
+
+/** The same of the bytes that were read of a shape's file; null where it is no plain file within its bound. */
+export function shapeIn(id: string, bytes: Buffer | null): { text: string; notes: string[] } | { fault: string } {
+  if (bytes === null) return { fault: `a shape's file is a plain file of ${formatCount(PACK_LIMITS.shapeBytes)} bytes at the most.` }
+  const text = textIn(bytes)
   const read = readCopiedShape(id, text, COPIED_SHAPE_LISTS)
   // A file may hold a thousand faults: twelve are said, and how many more there were.
   if (!read.ok) return { fault: capProblems(read.faults).join(' ') }

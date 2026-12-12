@@ -167,6 +167,7 @@ describe('what SECURITY.md says of a pack from somebody else', () => {
 
   it('says what an install does before it writes, and where it was tested', () => {
     expect(part).toContain('writes nothing until you say yes')
+    expect(part).toContain('installs a pack only if every file is the same as when it showed the pack')
     expect(part).toContain('is left out unless you add `--replace`')
     expect(part).toContain('Installing packs was tested on Linux only.')
   })
