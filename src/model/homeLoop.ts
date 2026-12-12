@@ -45,8 +45,12 @@ export function homeLoopResponds(doc: Pick<ArchDocument, 'nodes' | 'layers'>, lo
   return !inert(home.id) && !inert(end.id) && (!home.locked || !end.locked)
 }
 
-/** Adds the loop to the diagram it is handed, after the loops that are there. The diagram itself is changed. */
-export function putHomeLoop(content: Pick<DiagramContent, 'loops'>, loop: HomeLoop): void {
+/**
+ * Adds the loop to the diagram it is handed, after the loops that are there. The diagram itself is changed.
+ * `counts` is told of a new loop; a put under the id of a loop that is there changes that loop, and is not told.
+ */
+export function putHomeLoop(content: Pick<DiagramContent, 'loops'>, loop: HomeLoop, counts?: HomeLoopCounts): void {
+  if (counts && !Object.hasOwn(content.loops ?? {}, loop.id)) counts.add(content, loop)
   content.loops = { ...content.loops, [loop.id]: loop }
 }
 
@@ -78,16 +82,20 @@ export interface HomeLoopTally {
   nextColor(home: ID): Color
   /** Counts a loop that was added to the diagram since. */
   add(loop: HomeLoop): void
+  /** How many loops the diagram holds. */
+  held(): number
 }
 
 /**
  * The loops of a diagram counted once, so that a question costs the same however many loops there are: which
- * pairs of home and end are taken, and at each shape how many loops it has and which colours they wear. Whoever
- * adds many loops one after another (the reader of a file) asks one tally and tells it of each loop it keeps.
+ * pairs of home and end are taken, how many loops there are, and at each shape how many loops it has and which
+ * colours they wear. Whoever adds many loops to one diagram one after another (the reader of a file) asks one
+ * tally and tells it of each loop it keeps; whoever adds them to the diagrams of a document asks `countHomeLoops`.
  */
 export function tallyHomeLoops(content: Loops): HomeLoopTally {
   const taken = new Map<ID, Map<ID, ID>>()
   const worn = new Map<ID, { loops: number; colors: Set<string> }>()
+  let held = 0
   const wears = (shape: ID, color: Color) => {
     const at = worn.get(shape) ?? { loops: 0, colors: new Set() }
     at.loops++
@@ -102,6 +110,7 @@ export function tallyHomeLoops(content: Loops): HomeLoopTally {
     taken.set(loop.home, ends)
     wears(loop.home, loop.color)
     if (loop.end !== loop.home) wears(loop.end, loop.color)
+    held++
   }
   for (const loop of homeLoopsOf(content)) add(loop)
   return {
@@ -119,6 +128,45 @@ export function tallyHomeLoops(content: Loops): HomeLoopTally {
       return free ?? HOME_LOOP_COLORS[(at?.loops ?? 0) % HOME_LOOP_COLORS.length]
     },
     add,
+    held: () => held,
+  }
+}
+
+/** The loops of a document as whoever adds many loops to it one after another keeps them: every diagram counted once. */
+export interface HomeLoopCounts {
+  /** The tally of a diagram of the document, known by the very object that holds its loops. None for any other object. */
+  of(content: Pick<DiagramContent, 'loops'>): HomeLoopTally | undefined
+  /** How many loops all the diagrams hold together. */
+  inAll(): number
+  /** Counts a new loop that was put into a diagram of the document. */
+  add(content: Pick<DiagramContent, 'loops'>, loop: HomeLoop): void
+}
+
+/**
+ * The loops of every diagram of a document counted once, for whoever adds many loops one after another: handed
+ * to `whyNoHomeLoop`, `createHomeLoop` and `putHomeLoop` with each loop, it answers what they would count, so
+ * that a loop costs the same however many loops the document holds. Nothing here is kept by the model: the
+ * caller holds it, and which loops count hangs on which shapes are there at the moment of the question.
+ *
+ * It answers as the diagrams do for as long as nothing changed which loops stand but a put that was handed it.
+ * A shape that came or went, a loop that was taken out, changed or put without it, a loop that was put and that
+ * `createHomeLoop` did not make for that diagram, and a diagram that came or went make it untrue: the caller
+ * lets go of it and asks a new one. A diagram is known by its object, so a copy of a diagram is none of its
+ * diagrams: a question about one is answered by counting it, as with nothing handed.
+ */
+export function countHomeLoops(doc: ArchDocument): HomeLoopCounts {
+  const tallies = new Map<Pick<DiagramContent, 'loops'>, HomeLoopTally>(liveDiagrams(doc).map(({ content }) => [content, tallyHomeLoops(content)]))
+  let inAll = 0
+  for (const tally of tallies.values()) inAll += tally.held()
+  return {
+    of: (content) => tallies.get(content),
+    inAll: () => inAll,
+    add(content, loop) {
+      const tally = tallies.get(content)
+      if (!tally) return
+      tally.add(loop)
+      inAll++
+    },
   }
 }
 
@@ -127,16 +175,23 @@ function homeLoopsInAll(doc: ArchDocument): number {
   return liveDiagrams(doc).reduce((sum, diagram) => sum + homeLoopsOf(diagram.content).length, 0)
 }
 
+/** The tally of a diagram: the one that was counted with its document, else a new one. */
+function tallyOf(content: Loops, counts?: HomeLoopCounts): HomeLoopTally {
+  return counts?.of(content) ?? tallyHomeLoops(content)
+}
+
 /**
  * Why there can be no loop from this home to this end among the loops of this diagram, or null when there can.
  * `but` is a loop of the diagram that is being changed: it does not stand in its own way and takes no new room.
  * A new loop is also answered `full` where the diagram holds as many loops as a file keeps of one diagram, or
  * where the document it is of (`doc`) holds as many as a file keeps in all: the next reading would cut it.
+ * With the `counts` of the document no loop is counted again.
  */
-export function whyNoHomeLoop(content: Loops, home: ID, end: ID, but?: ID, doc?: ArchDocument): NoHomeLoop | { why: 'full' } | null {
-  const no = tallyHomeLoops(content).whyNot(home, end, but)
+export function whyNoHomeLoop(content: Loops, home: ID, end: ID, but?: ID, doc?: ArchDocument, counts?: HomeLoopCounts): NoHomeLoop | { why: 'full' } | null {
+  const tally = tallyOf(content, counts)
+  const no = tally.whyNot(home, end, but)
   if (no !== null || but !== undefined) return no
-  const full = homeLoopsOf(content).length >= LIMITS.loops || (doc !== undefined && homeLoopsInAll(doc) >= LIMITS.loopsInAll)
+  const full = tally.held() >= LIMITS.loops || (doc !== undefined && (counts?.inAll() ?? homeLoopsInAll(doc)) >= LIMITS.loopsInAll)
   return full ? { why: 'full' } : null
 }
 
@@ -147,11 +202,12 @@ function colorKept(color: Color): Color | null {
 
 /**
  * A new loop as its diagram keeps it, or null where the rules of a loop say no (`whyNoHomeLoop`) or what it was
- * given as a colour is none. A loop that is given no colour takes the next one at its home.
+ * given as a colour is none. A loop that is given no colour takes the next one at its home. With the `counts`
+ * of the document no loop is counted again.
  */
-export function createHomeLoop(content: Loops, loop: Pick<HomeLoop, 'id' | 'home' | 'end'> & { color?: Color }, doc?: ArchDocument): HomeLoop | null {
-  if (whyNoHomeLoop(content, loop.home, loop.end, undefined, doc) !== null) return null
-  const color = loop.color === undefined ? nextHomeLoopColor(content, loop.home) : colorKept(loop.color)
+export function createHomeLoop(content: Loops, loop: Pick<HomeLoop, 'id' | 'home' | 'end'> & { color?: Color }, doc?: ArchDocument, counts?: HomeLoopCounts): HomeLoop | null {
+  if (whyNoHomeLoop(content, loop.home, loop.end, undefined, doc, counts) !== null) return null
+  const color = loop.color === undefined ? tallyOf(content, counts).nextColor(loop.home) : colorKept(loop.color)
   return color === null ? null : { id: loop.id, home: loop.home, end: loop.end, color }
 }
 

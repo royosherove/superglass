@@ -1,0 +1,5 @@
+name: Rush jobs
+description: Orders that must leave the shop the same day.
+worker: dispatcher
+configurations:
+  - name: usual

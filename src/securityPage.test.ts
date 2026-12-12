@@ -13,8 +13,9 @@ import { MOST_PIXELS } from './commands/images'
 import { TABLE_HOLDS, TABLE_PIXELS } from './export/flat/pictures'
 import { PACK_LIMITS } from './extend/packs/manifest'
 import { FILE_LIMITS } from './files/limits'
+import { FACTORY_LIMITS, LIMITS } from './model/validate'
 import { sizeWords } from './files/words'
-import { FACTORY_FOLDER_LIMITS } from './openFactory'
+import { FACTORY_DRAWING_LIMITS, FACTORY_FOLDER_LIMITS } from './openFactory'
 import { YAML_LIMITS } from './yaml'
 
 const HEADING = '\n## Pictures and drawings from other people\n'
@@ -145,6 +146,11 @@ const FOLDER_BOUNDS = [
   `folders ${counted(FACTORY_FOLDER_LIMITS.depth)} deep`,
   `a path of ${counted(FACTORY_FOLDER_LIMITS.path)} characters`,
   `${counted(FACTORY_FOLDER_LIMITS.names)} names looked at`,
+  `A name of more than ${counted(FACTORY_FOLDER_LIMITS.path)} characters is cut after ${counted(FACTORY_FOLDER_LIMITS.path)}`,
+  `a fact of more than ${counted(FACTORY_LIMITS.factValue)} characters after ${counted(FACTORY_LIMITS.factValue - 1)}`,
+  `The diagram's own name is cut after ${counted(LIMITS.name)} characters`,
+  `${counted(FACTORY_DRAWING_LIMITS.shapes)} shapes`,
+  `${counted(FACTORY_DRAWING_LIMITS.lines)} lines`,
   `${counted(LONGEST_SHOWN)} characters of it at the most`,
   `cut after ${counted(FACTORY_FOLDER_LIMITS.path)} characters`,
 ]
@@ -186,7 +192,7 @@ describe('what SECURITY.md says of a factory folder from somebody else', () => {
     expect(figuresIn(part.replaceAll('UTF-8', 'UTF'))).toEqual(FOLDER_BOUNDS.flatMap(figuresIn))
   })
 
-  it.each(['No other file is opened.', 'No link is followed', 'Nothing in the folder is run or fetched, and nothing is written.'])('says what the look never does: "%s"', (said) => {
+  it.each(['No other file is opened.', 'No link is followed', 'Nothing in the folder is run or fetched, and nothing is written into it.', 'No prompt, rubric, condition of a transition, input, output, description, setup command or text of a skill is drawn', 'Every id in the drawing is made by Superglass, never from a word of a file.', 'A folder is drawn whole or not at all', 'A value that holds a line break is left out', 'a block after `>-` that YAML reads as one line is drawn as that line', 'The answer counts them by their kind where Superglass looks for each', 'it is not a count of everything that stays. No other value of a file is drawn either, and none of those is counted.', "is made from the diagram's name as for every new diagram", "A factory's name is never taken as the path of a file."])('says what the look never does: "%s"', (said) => {
     expect(part).toContain(said)
   })
 })

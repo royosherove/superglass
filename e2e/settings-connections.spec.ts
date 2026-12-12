@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import type { Locator, Page, Route } from '@playwright/test'
-import { CONNECTIONS_WHOSE, LOOK, LOOK_AGAIN, NO_SERVER_HERE } from '../src/ui/settings/connectionsWords.ts'
+import { CONNECTIONS_WHOSE, copyLineName, LOOK, LOOK_AGAIN, NO_SERVER_HERE, RUN_THESE } from '../src/ui/settings/connectionsWords.ts'
 import { openApp, sideTab, toSettingsTab } from './helpers.ts'
 
 /*
@@ -20,6 +20,7 @@ interface Listed {
   name: string
   installed: boolean
   note?: string
+  how?: { install?: string; login?: string }
   models?: { id: string; name: string }[]
   efforts?: { id: string; name: string }[]
 }
@@ -36,6 +37,8 @@ const FIRST: Listed = {
 }
 const SECOND: Listed = { id: 'second', name: 'Second stand-in', installed: true }
 const AWAY: Listed = { id: 'away', name: 'Agent that is away', installed: false, note: 'It is not on this computer: install it, then look again.' }
+// A made-up agent with made-up lines: the lines of a real one stand where the server declares them.
+const FAR: Listed = { id: 'far', name: 'Far agent', installed: false, note: 'Install Far agent, then sign in to it.', how: { install: 'fetch-agent --get faraway', login: 'faraway hello' } }
 
 interface StandIn {
   /** False: nothing answers under /api, as with no server behind the page. */
@@ -239,4 +242,53 @@ test('an agent whose name, note and model hold one long unbroken word leaves Set
   await pick(page, 'Model', 'Model')
   await expect.poll(() => shown(page)).toEqual([wordy.name, wordy.models![0].name, 'Its own'])
   await expect.poll(() => dialogStands(page)).toEqual(IN_ITS_PLACE)
+})
+
+test('under an agent that cannot answer, Connections shows the lines to run in a terminal, each with a button that copies it to the letter; once Look again finds that the agent answers, the lines are gone and the keyboard is still on the button', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  const { install, login } = FAR.how as { install: string; login: string }
+  const server = await standInServer(page, [FIRST, FAR])
+  await page.setViewportSize({ width: 1280, height: 720 })
+  const errors = await openApp(page, 'sample=tiny&mode=2d')
+  const copyLines = part(page).locator('.k-copyline')
+  const again = part(page).getByRole('button', { name: LOOK_AGAIN })
+
+  await openSettings(page)
+  await part(page).getByRole('button', { name: LOOK }).click()
+  await expect.poll(() => shown(page)).toEqual(['Stand-in agent', 'As it is set up', 'As it is set up'])
+  await expect(copyLines).toHaveCount(0)
+
+  await pick(page, 'Agent', 'Far agent')
+  await expect.poll(() => lines(page)).toEqual(['Far agent cannot answer yet', FAR.note, RUN_THESE])
+  await expect.poll(() => copyLines.locator('code').allTextContents()).toEqual([install, login])
+
+  // Tab from the lists: the button of the first line, of the second, then "Look again". Enter copies, and the keyboard stays.
+  await row(page, 'Agent').focus()
+  for (const [at, line] of [install, login].entries()) {
+    await page.keyboard.press('Tab')
+    await expect(part(page).getByRole('button', { name: copyLineName(line), exact: true })).toBeFocused()
+    await page.keyboard.press('Enter')
+    await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(line)
+    await expect(copyLines.nth(at).getByRole('button', { name: 'Copied', exact: true })).toBeFocused()
+  }
+  await page.keyboard.press('Tab')
+  await expect(again).toBeFocused()
+  await expect.poll(() => dialogStands(page)).toEqual(IN_ITS_PLACE)
+
+  // A line of 200 characters with no blank wraps inside the part.
+  const long = 'x'.repeat(200)
+  server.agents = [FIRST, { ...FAR, how: { install: long, login } }]
+  await page.keyboard.press('Enter')
+  await expect.poll(() => copyLines.locator('code').allTextContents()).toEqual([long, login])
+  await expect.poll(() => dialogStands(page)).toEqual(IN_ITS_PLACE)
+  await expect(again).toBeFocused()
+
+  // The person has run the lines: the next look finds that the agent answers.
+  server.agents = [FIRST, { id: FAR.id, name: FAR.name, installed: true }]
+  await page.keyboard.press('Enter')
+  await expect(copyLines).toHaveCount(0)
+  await expect.poll(() => lines(page)).toEqual([])
+  await expect(part(page).getByRole('button', { name: /^Copy/ })).toHaveCount(0)
+  await expect(again).toBeFocused()
+  expect(errors).toEqual([])
 })

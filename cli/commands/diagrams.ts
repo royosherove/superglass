@@ -10,7 +10,9 @@ import { fileNameParts } from '../../src/model/fileEnds'
 import { cutTo } from '../../src/model/line'
 import { cleanText, LIMITS, serializeDocument } from '../../src/model/validate'
 import { NAME, TECH } from '../../src/name.mjs'
-import { FACTORY_FILE, factoryHolds, factorySummed, filesRefusedSaid, folderNamed, folderSaid, NOT_DRAWN_YET, notListedSaid, readFactory, notWhole, refusedSaid, unreadable, USAGE, withoutUnread } from '../../src/openFactory'
+import { factoryDrawing } from '../../src/api/openFactory'
+import { FACTORY_FILE, FACTORY_WITH_NO_NAME, factoryHolds, factorySummed, filesRefusedSaid, folderNamed, folderSaid, linesLeftSaid, notListedSaid, NOTHING_MADE, notWhole, readFactory, refusedSaid, staysSaid, tooLargeSaid, unreadable, USAGE, warningsSaid, withoutUnread, wordDrawn } from '../../src/openFactory'
+import type { Factory, FactoryTree } from '../../src/openFactory'
 import { flag, list, number, readOps, text } from '../args'
 import type { Parsed } from '../args'
 import { openInBrowser } from '../browser'
@@ -88,20 +90,30 @@ interface Made {
 /** The line that says how a shape is added to a new file, for a person to copy: it names the file only where a shell hands its name on as it is. */
 export const addToItWith = (file: string): string => `Add to it with, for example: ${commandName()} add-shape ${toCopy(file, '<the file>', LONGEST_PATH)} --concept service --label Orders`
 
+/** A factory folder (Open Factory Spec) as it was read: what the answer says of it, as text and under --json. */
+interface FolderRead {
+  tree: FactoryTree
+  factory: Factory
+  /** The folders of the spec of which not every file was read: a folder with one is not drawn. */
+  missing: string[]
+  json: Record<string, unknown>
+}
+
 /**
- * `new --from-open-factory <folder> --dry-run`: what a factory folder (Open Factory Spec) holds and what its
- * files say of the factory. Nothing is made, so nothing that names or places a diagram goes with it; without
- * --dry-run nothing is looked at either, for such a folder cannot be drawn yet.
+ * `new --from-open-factory <folder>`: the folder is listed and its files are read, within their bounds. Nothing
+ * in it is run, fetched or followed, and nothing is written into it. With --dry-run nothing is made, so nothing
+ * that names or places a diagram goes with it.
  */
-function factoryFolderLookedAt(ctx: Context, args: Parsed, written: string): Outcome {
+function readFactoryFolderOf(ctx: Context, args: Parsed, written: string): FolderRead {
   if (text(args, 'from-ops') !== undefined) throw new UsageError(USAGE.twoSources, 'new')
   if (written.trim() === '') throw new UsageError(USAGE.noFolder, 'new')
-  for (const option of ['file', 'force', 'id', 'name']) if (args.values[option] !== undefined) throw new UsageError(USAGE.makesNothing(`--${option}`), 'new')
-  if (args.positionals.length > 0) throw new UsageError(USAGE.makesNothing("A diagram's name"), 'new')
+  if (flag(args, 'dry-run')) {
+    for (const option of ['file', 'force', 'id', 'name']) if (args.values[option] !== undefined) throw new UsageError(USAGE.makesNothing(`--${option}`), 'new')
+    if (args.positionals.length > 0) throw new UsageError(USAGE.makesNothing("A diagram's name"), 'new')
+  }
   // A file as the answer names one: from the folder's top, with "/" between its parts.
   const leaveOut = list(args, 'leave-out').map((typed) => typed.split(path.sep).join('/').replace(/^\.\//, ''))
   if (leaveOut.includes(FACTORY_FILE)) throw new UsageError(USAGE.factoryFileLeftOut, 'new')
-  if (!flag(args, 'dry-run')) throw new CliError(NOT_DRAWN_YET, EXIT.refused)
 
   const folder = path.resolve(ctx.io.cwd, expandHome(written, ctx.io.home))
   // The folder's own path may be a stranger's as well: a refusal says it as it says a name inside the folder.
@@ -114,18 +126,19 @@ function factoryFolderLookedAt(ctx: Context, args: Parsed, written: string): Out
   // A file that could not be read is left: the answer is of the others, and the exit code says where it is not of every file that the spec names.
   const tree = withoutUnread(read.tree, factory.unread.map((refused) => refused.file))
   const missing = notWhole(tree)
-  return {
-    json: { folder, files: tree.files, bytes: tree.bytes, factory: factorySummed(factory), holds: factoryHolds(tree.files), notWhole: missing, notRead: tree.left, unreadable: unreadable(tree, factory), made: false },
-    text: folderSaid(tree, factory),
-    ...(missing.length > 0 ? { exit: EXIT.refused } : {}),
-  }
+  return { tree, factory, missing, json: { folder, files: tree.files, bytes: tree.bytes, factory: factorySummed(factory), holds: factoryHolds(tree.files), notWhole: missing, notRead: tree.left, unreadable: unreadable(tree, factory) } }
+}
+
+/** The answer about a folder of which nothing was made: it was only looked at, or it could not be read whole. */
+function nothingMade({ tree, factory, missing, json }: FolderRead, why: string): Outcome {
+  return { json: { ...json, made: false }, text: folderSaid(tree, factory, [why]), ...(missing.length > 0 ? { exit: EXIT.refused } : {}) }
 }
 
 const newCommand: Command = {
   name: 'new',
   group: 'Diagrams',
   summary: 'create a diagram: empty, or built from operations',
-  usage: `${NAME.command} new <name> [--from-ops <file|->] [--id <id>] [--file <path>] [options]\n       ${NAME.command} new --from-open-factory <folder> --dry-run [--leave-out <path>]`,
+  usage: `${NAME.command} new <name> [--from-ops <file|->] [--id <id>] [--file <path>] [options]\n       ${NAME.command} new [<name>] --from-open-factory <folder> [--dry-run] [--leave-out <path>] [options]`,
   help: `Creates a diagram in the workspace (on the running server, or in the workspace folder), or as a file of
 its own with --file. A new diagram has one layer, "Layer 1"; when the operations add layers of their own and
 leave it unused, it is dropped.
@@ -142,8 +155,11 @@ Options
   --name <name>          with a file as the argument: the diagram's name (default: from the file name)
   --force                with --file: replace the file when it exists
   --from-open-factory <folder>
-                         read a factory folder written in the Open Factory Spec: the folder
-                         that holds factory.yaml. It cannot be drawn yet: give --dry-run
+                         draw a factory folder written in the Open Factory Spec: the folder
+                         that holds factory.yaml. Its stages, workers, automations, runners
+                         and scorers become shapes on layers, joined by lines. Nothing in
+                         the folder is run. The diagram is named after the factory unless
+                         you give a name
   --dry-run              with --from-open-factory: make nothing, and say what the folder holds
                          and what is not read
   --leave-out <path>     with --from-open-factory: do not read this file of the folder, named
@@ -157,6 +173,7 @@ Examples
   ${NAME.command} new "Software factory" --from-ops factory.ops.json
   ${NAME.command} new "Agent flow" --file ./docs/agent-flow${TECH.drawing.written}
   echo '[{"op":"addShape","concept":"developer"}]' | ${NAME.command} new Sketch --from-ops -
+  ${NAME.command} new --from-open-factory ./my-factory
   ${NAME.command} new --from-open-factory ./my-factory --dry-run`,
   options: {
     'from-ops': { type: 'string' },
@@ -172,11 +189,18 @@ Examples
   fewerWith: ['from-open-factory'],
   run: async (ctx, args) => {
     const factoryFolder = text(args, 'from-open-factory')
-    if (factoryFolder !== undefined) return factoryFolderLookedAt(ctx, args, factoryFolder)
-    if (flag(args, 'dry-run') !== undefined) throw new UsageError(USAGE.dryRunAlone, 'new')
-    if (list(args, 'leave-out').length > 0) throw new UsageError(USAGE.leaveOutAlone, 'new')
-    const written = args.positionals[0]
-    const writtenIsFile = /\.json$/i.test(written)
+    const folder = factoryFolder === undefined ? undefined : readFactoryFolderOf(ctx, args, factoryFolder)
+    if (folder === undefined) {
+      if (flag(args, 'dry-run') !== undefined) throw new UsageError(USAGE.dryRunAlone, 'new')
+      if (list(args, 'leave-out').length > 0) throw new UsageError(USAGE.leaveOutAlone, 'new')
+    } else if (flag(args, 'dry-run')) return nothingMade(folder, NOTHING_MADE.dryRun)
+    else if (folder.missing.length > 0) return nothingMade(folder, NOTHING_MADE.notWhole)
+    const drawing = folder === undefined ? undefined : factoryDrawing(folder.factory)
+    if (drawing !== undefined && 'tooLarge' in drawing) throw new CliError(tooLargeSaid(drawing.shapes, drawing.lines), EXIT.refused)
+    // A factory folder gives its diagram the factory's name where none is typed: a word of a file, cleaned as every word of it that is drawn.
+    const written = args.positionals[0] ?? (folder === undefined ? '' : wordDrawn(folder.factory.name ?? '', 'name') || FACTORY_WITH_NO_NAME)
+    // Only a name that was typed as the argument can be a file. A factory's name is a name and no more: whatever it ends in, it names a diagram of the workspace.
+    const writtenIsFile = args.positionals[0] !== undefined && /\.json$/i.test(written)
     const fileOption = text(args, 'file')
     if (writtenIsFile && fileOption !== undefined) throw new UsageError('Give the file once: as the argument or with --file.', 'new')
     const file = fileOption ?? (writtenIsFile ? written : undefined)
@@ -184,7 +208,7 @@ Examples
     if (name === '') throw new UsageError('The name is empty.', 'new')
     const id = text(args, 'id')
     const source = text(args, 'from-ops')
-    const ops = source === undefined ? undefined : await readSource(ctx.io, source).then((read) => readOps(read.text, read.label))
+    const ops = drawing?.ops ?? (source === undefined ? undefined : await readSource(ctx.io, source).then((read) => readOps(read.text, read.label)))
 
     let made: Made
     if (file !== undefined) {
@@ -233,10 +257,14 @@ Examples
         }
       }
     }
+    const said = [`Created ${made.where} (${counts(made.summary)})`, made.hint]
+    const json = { ...made.json, results: made.results ?? [], warnings: made.warnings, summary: made.summary }
+    if (folder === undefined || drawing === undefined) return { json, text: said.join('\n'), warnings: made.warnings }
     return {
-      json: { ...made.json, results: made.results ?? [], warnings: made.warnings, summary: made.summary },
-      text: `Created ${made.where} (${counts(made.summary)})\n${made.hint}`,
-      warnings: made.warnings,
+      json: { ...folder.json, made: true, ...json, stays: drawing.stays, linesLeft: drawing.linesLeft },
+      text: folderSaid(folder.tree, folder.factory, [...said, ...linesLeftSaid(drawing.linesLeft), ...staysSaid(drawing.stays)]),
+      // The answer of --json has every warning; of a stranger's folder only the first few are printed.
+      warnings: warningsSaid(made.warnings),
     }
   },
 }

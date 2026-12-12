@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { showLines } from '../api/fields'
-import { FACTORY_FOLDER_LIMITS, factorySummed, factoryTree, filesRefusedSaid, folderNamed, folderSaid, NOT_DRAWN_YET, notListedSaid, readFactory, refusedSaid, unreadable, USAGE, withoutUnread } from './index'
+import { FACTORY_FOLDER_LIMITS, factorySummed, factoryTree, filesRefusedSaid, folderNamed, folderSaid, linesLeftSaid, notListedSaid, NOTHING_MADE, readFactory, refusedSaid, staysSaid, tooLargeSaid, unreadable, USAGE, warningsSaid, withoutUnread } from './index'
 import type { Factory, FactoryTree, FolderFile, FolderListing, LeftGroup, LeftWhy, Missed } from './index'
 
 const file = (path: string, bytes = 10): FolderFile => ({ path, bytes })
@@ -19,15 +19,15 @@ const SILENT = factoryOf({ 'factory.yaml': '' })
 function said(files: FolderFile[], passed: FolderListing['passed'] = [], cut = false): string[] {
   const made = factoryTree({ files, passed, cut })
   if ('refused' in made) throw new Error(`refused: ${made.refused}`)
-  const [first, , ...rest] = folderSaid(made, SILENT).split('\n')
+  const [first, , ...rest] = folderSaid(made, SILENT, [NOTHING_MADE.dryRun]).split('\n')
   return [first, ...rest]
 }
 
 /** The line "Not read" for groups of what was left. */
-const notRead = (...left: LeftGroup[]): string => folderSaid({ files: [file('factory.yaml')], bytes: 10, left, missed: [] }, SILENT).split('\n')[3]
+const notRead = (...left: LeftGroup[]): string => folderSaid({ files: [file('factory.yaml')], bytes: 10, left, missed: [] }, SILENT, [NOTHING_MADE.dryRun]).split('\n')[3]
 
 /** The line of what the files say of a factory. */
-const factoryLine = (texts: Record<string, string>): string => folderSaid({ files: [file('factory.yaml')], bytes: 10, left: [], missed: [] }, factoryOf(texts)).split('\n')[1]
+const factoryLine = (texts: Record<string, string>): string => folderSaid({ files: [file('factory.yaml')], bytes: 10, left: [], missed: [] }, factoryOf(texts), [NOTHING_MADE.dryRun]).split('\n')[1]
 const group = (why: LeftWhy, count: number | null, paths: string[] = []): LeftGroup => ({ why, count, paths })
 
 const ESCAPE = String.fromCharCode(27)
@@ -54,12 +54,12 @@ describe('what is said of a factory folder', () => {
       'A factory folder: 11 files read, 4,708 bytes.',
       'factory.yaml; 3 workers: coder, foreman, reviewer; 2 automations; 1 runner; 1 webhook; 1 skill; 1 scorer.',
       'Not read: README.md (not part of the spec).',
-      'Nothing was made: a factory folder cannot be drawn yet, and it is not checked against the spec yet.',
+      NOTHING_MADE.dryRun,
     ])
   })
 
   it('has no line of what was not read where nothing was left, and says one file and one byte as one', () => {
-    expect(said([file('factory.yaml', 1)])).toEqual(['A factory folder: 1 file read, 1 byte.', 'factory.yaml.', 'Nothing was made: a factory folder cannot be drawn yet, and it is not checked against the spec yet.'])
+    expect(said([file('factory.yaml', 1)])).toEqual(['A factory folder: 1 file read, 1 byte.', 'factory.yaml.', NOTHING_MADE.dryRun])
   })
 
   it('counts each kind that the folder holds, in one order, and the files under stages last', () => {
@@ -115,7 +115,7 @@ describe('what is said of a factory folder', () => {
   it('says a bound with the figure that is handed', () => {
     const made = factoryTree({ files: [file('factory.yaml'), file('runners/a.yaml', 60)], passed: [], cut: true }, { limits: { ...FACTORY_FOLDER_LIMITS, fileBytes: 50, names: 7 } })
     if ('refused' in made) throw new Error(made.refused)
-    expect(folderSaid(made, SILENT, { ...FACTORY_FOLDER_LIMITS, fileBytes: 50, names: 7 }).split('\n')[3]).toBe('Not read: 1 file of more than 50 bytes; every name after the first 7:')
+    expect(folderSaid(made, SILENT, [NOTHING_MADE.dryRun], { ...FACTORY_FOLDER_LIMITS, fileBytes: 50, names: 7 }).split('\n')[3]).toBe('Not read: 1 file of more than 50 bytes; every name after the first 7:')
   })
 })
 
@@ -149,12 +149,44 @@ describe('why a factory folder is not looked at', () => {
     expect(folderNamed('p'.repeat(300), 100)).toBe(`"${'p'.repeat(60)}…"`)
   })
 
-  it('says that an option which asks for a file to be made does not go with a factory folder', () => {
-    expect(USAGE.makesNothing('--file')).toBe('--file does not go with --from-open-factory: a factory folder cannot be drawn yet, so nothing is made.')
+  it('says that an option which asks for a file to be made does not go with --dry-run', () => {
+    expect(USAGE.makesNothing('--file')).toBe('--file does not go with --dry-run: it makes nothing.')
   })
 
-  it('says that a folder cannot be drawn yet, and what does work', () => {
-    expect(NOT_DRAWN_YET).toBe('A factory folder cannot be drawn yet. --dry-run says what it holds.')
+  it('says why nothing was made: the folder was only looked at, it could not be read whole, or it needs more than a drawing has', () => {
+    expect(NOTHING_MADE.dryRun).toBe('Nothing was made: --dry-run only says what the folder holds. It does not check the folder against the spec.')
+    expect(NOTHING_MADE.notWhole).toBe('Nothing was made: a factory folder is drawn whole or not at all.')
+    expect(tooLargeSaid(1204, 1, { shapes: 1000, lines: 4000 })).toBe('Nothing was made: this folder needs 1,204 shapes and 1 line, and a factory folder is drawn with 1,000 shapes and 4,000 lines at the most.')
+  })
+})
+
+describe('what is said of the drawing of a factory folder', () => {
+  const NOTHING = { prompts: 0, rubrics: 0, conditions: 0, inputsAndOutputs: 0, descriptions: 0, setupCommands: 0, skills: 0 }
+
+  it('counts what stays in the folder by its kind, in one line, and leaves out a kind of which there is nothing', () => {
+    expect(staysSaid({ prompts: 14, rubrics: 1, conditions: 5, inputsAndOutputs: 7, descriptions: 6, setupCommands: 2, skills: 1 })).toEqual([
+      'Stays in the folder, not drawn: 14 prompts, 1 rubric, 5 conditions, 7 inputs and outputs, 6 descriptions, 2 setup commands and the text of 1 skill.',
+    ])
+    expect(staysSaid({ ...NOTHING, prompts: 1, inputsAndOutputs: 1 })).toEqual(['Stays in the folder, not drawn: 1 prompt and 1 input or output.'])
+    expect(staysSaid({ ...NOTHING, skills: 2 })).toEqual(['Stays in the folder, not drawn: the text of 2 skills.'])
+  })
+
+  it('prints the first five warnings of a drawing and counts the rest; five or fewer are printed as they are', () => {
+    const warnings = (count: number): string[] => Array.from({ length: count }, (_, at) => `warning ${at + 1}`)
+    expect(warningsSaid([])).toEqual([])
+    expect(warningsSaid(warnings(5))).toEqual(warnings(5))
+    expect(warningsSaid(warnings(6))).toEqual([...warnings(5), '1 more warning is not shown here: --json has them all.'])
+    expect(warningsSaid(warnings(3003))).toEqual([...warnings(5), '2,998 more warnings are not shown here: --json has them all.'])
+  })
+
+  it('has no line of what stays where nothing stays', () => {
+    expect(staysSaid(NOTHING)).toEqual([])
+  })
+
+  it('counts the lines that are not drawn by where they would end, and says nothing where every line is drawn', () => {
+    expect(linesLeftSaid({ inside: 2, missing: 1 })).toEqual(['Not drawn: 2 lines to a stage inside another stage and 1 line to something that is not in the folder.'])
+    expect(linesLeftSaid({ inside: 0, missing: 3 })).toEqual(['Not drawn: 3 lines to something that is not in the folder.'])
+    expect(linesLeftSaid({ inside: 0, missing: 0 })).toEqual([])
   })
 })
 
@@ -220,14 +252,13 @@ describe('what is said of the files that could not be read', () => {
   /** The tree of a factory.yaml alone, without the files of `factory` that could not be read. */
   const treeOf = (factory: Factory): FactoryTree => withoutUnread({ files: [file('factory.yaml')], bytes: 10, left: [], missed: [] }, factory.unread.map((refused) => refused.file))
   /** What is said after the line of what the folder holds. */
-  const fromNotRead = (factory: Factory): string[] => folderSaid(treeOf(factory), factory).split('\n').slice(3)
-  const NOTHING_MADE = 'Nothing was made: a factory folder cannot be drawn yet, and it is not checked against the spec yet.'
+  const fromNotRead = (factory: Factory): string[] => folderSaid(treeOf(factory), factory, [NOTHING_MADE.dryRun]).split('\n').slice(3)
 
   it('names such a file under "Not read" with its line and its reason, and says in the last line the exit code and the two ways on', () => {
     expect(fromNotRead(factoryOf({ 'factory.yaml': 'name: n\n', 'runners/box.yaml': 'image: box\nsize: &x 1\n' }))).toEqual([
       'Not read: 1 file whose content could not be read:',
       '  runners/box.yaml, line 2: this file uses an anchor (&name). Superglass does not read that form of YAML yet.',
-      NOTHING_MADE,
+      NOTHING_MADE.dryRun,
       'Exit code 4: 1 file that the spec names could not be read. Correct it, or leave it out with --leave-out <path>.',
     ])
   })
@@ -236,7 +267,7 @@ describe('what is said of the files that could not be read', () => {
     const said = fromNotRead(withLists(5))
     expect(said).toHaveLength(8)
     expect(said[5]).toBe('  runners/r4.yaml, line 1: this file holds a list or a single text, not keys with values (key: value).')
-    expect(said[6]).toBe(NOTHING_MADE)
+    expect(said[6]).toBe(NOTHING_MADE.dryRun)
   })
 
   it('names the first five of seven such files, then how many more there are and that --json names them all', () => {
@@ -245,7 +276,7 @@ describe('what is said of the files that could not be read', () => {
     expect(said.slice(5)).toEqual([
       '  runners/r4.yaml, line 1: this file holds a list or a single text, not keys with values (key: value).',
       '  and 2 more: --json names them all.',
-      NOTHING_MADE,
+      NOTHING_MADE.dryRun,
       'Exit code 4: 7 files that the spec names could not be read. Correct them, or leave each out with --leave-out <path>.',
     ])
   })
@@ -268,7 +299,7 @@ describe('what is said of the files that could not be read', () => {
   })
 
   /** What is said of a factory.yaml alone beside which these were not read, from the line of what the files say on. */
-  const withMissed = (missed: Missed[], left: LeftGroup[] = [group('link', missed.length)]): string[] => folderSaid({ files: [file('factory.yaml')], bytes: 10, left, missed }, SILENT).split('\n').slice(1)
+  const withMissed = (missed: Missed[], left: LeftGroup[] = [group('link', missed.length)]): string[] => folderSaid({ files: [file('factory.yaml')], bytes: 10, left, missed }, SILENT, [NOTHING_MADE.dryRun]).split('\n').slice(1)
 
   it("says of the foreman only what was read where a worker's file was not, and what kind was not read: one and many", () => {
     expect(withMissed([{ path: 'workers/boss/worker.md', why: 'link' }]).slice(0, 2)).toEqual(['A factory with no name, no schemaVersion: no blueprint; no worker that was read has workerRole foreman.', 'factory.yaml; 1 worker not read.'])
@@ -282,7 +313,7 @@ describe('what is said of the files that could not be read', () => {
       'A factory with no name, no schemaVersion: no blueprint; no worker that was read has workerRole foreman.',
       'factory.yaml.',
       'Not read: every name after the first 10,000.',
-      'Nothing was made: a factory folder cannot be drawn yet, and it is not checked against the spec yet.',
+      NOTHING_MADE.dryRun,
       'Exit code 4: the folder has more than 10,000 names, and the others were not looked at.',
     ])
   })
@@ -316,7 +347,7 @@ describe('what is said of the files that could not be read', () => {
       'the file could not be opened.',
       'the file has more than one name (a hard link), and such a file is not read.',
     ])
-    expect(withMissed(reasons.slice(0, 1)).slice(2)).toEqual(['Not read: 1 link (not followed):', '  runners/a.yaml: this is a link, and a link is not followed.', 'Nothing was made: a factory folder cannot be drawn yet, and it is not checked against the spec yet.', 'Exit code 4: 1 file or folder that the spec names could not be read. Correct it.'])
+    expect(withMissed(reasons.slice(0, 1)).slice(2)).toEqual(['Not read: 1 link (not followed):', '  runners/a.yaml: this is a link, and a link is not followed.', NOTHING_MADE.dryRun, 'Exit code 4: 1 file or folder that the spec names could not be read. Correct it.'])
     expect(withMissed(reasons).at(-1)).toBe('Exit code 4: 12 files or folders that the spec names could not be read. Correct them.')
   })
 

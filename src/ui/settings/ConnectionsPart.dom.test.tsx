@@ -8,10 +8,11 @@ import { memoryStorage } from '../../store/testkit'
 import { useUI } from '../../store/uiStore'
 import { agent } from '../agent/agent'
 import { AgentHeader } from '../agent/AgentHeader'
+import { COPIED } from '../kit/useCopy'
 import { countWhatIsInThePageAsOnScreen, placeInPage, takeOutOfPage } from '../agent/testing/panelDom'
 import type { AgentService } from '../agent/store'
 import { AGENT_STYLE_PART_ID } from './agentStyleWords'
-import { CONNECTIONS_TITLE, LOOK, LOOK_AGAIN, LOOKING, LOOKING_FOR_AGENTS, NO_AGENT_LISTED, NO_LIST, NO_SERVER_HERE } from './connectionsWords'
+import { CONNECTIONS_TITLE, copyLineName, LOOK, LOOK_AGAIN, LOOKING, LOOKING_FOR_AGENTS, NO_AGENT_LISTED, NO_LIST, NO_SERVER_HERE, RUN_THESE } from './connectionsWords'
 import { allAtDefaults, resetAll, SETTINGS_PARTS } from './parts'
 import { SettingsDialog } from './SettingsDialog'
 
@@ -264,5 +265,96 @@ describe('the part "Connections" of Settings', () => {
     expect(allAtDefaults()).toBe(true)
     act(() => resetAll())
     expect([agent.store.getState().harnessChoice, agent.store.getState().modelChoices]).toEqual(['mine', { mine: 'small' }])
+  })
+})
+
+describe('the lines to run in a terminal, under an agent that cannot answer yet', () => {
+  // Made-up lines of a made-up agent: the lines of a real one stand where the server declares them.
+  const INSTALL = 'fetch-agent --get faraway'
+  const LOGIN = 'faraway hello'
+  const FAR: AgentHarness = { id: 'far', name: 'Far agent', installed: false, note: 'Install Far agent, then sign in to it.', terminalLines: { install: INSTALL, login: LOGIN } }
+  const SIGNED_OUT: AgentHarness = { ...FAR, installed: true, signedOut: true, note: 'Nobody is signed in to Far agent.' }
+  const only = (one: AgentHarness): AgentHarnessList => ({ default: one.id, harnesses: [one] })
+
+  const copyLines = () => [...part().querySelectorAll<HTMLElement>('.k-copyline')]
+  const drawn = () => copyLines().map((line) => line.querySelector('code')?.textContent)
+  const copies = () => copyLines().map((line) => line.querySelector('button')!)
+  const named = () => copies().map((one) => one.getAttribute('aria-label'))
+  /** A press on a button that copies, to the end of what the clipboard answers. */
+  const pressed = async (one: HTMLElement): Promise<void> => {
+    await act(async () => {
+      one.click()
+      for (let i = 0; i < 5; i++) await Promise.resolve()
+    })
+  }
+  let taken: string[]
+
+  beforeEach(() => {
+    taken = []
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: (text: string) => Promise.resolve(void taken.push(text)) } })
+  })
+
+  it('stand between the server\'s note and the button, under one sentence that names the button: the line that installs it, then the line that signs in', () => {
+    found('ready', only(FAR))
+    expect(RUN_THESE).toBe(`The server lists these. Run them in a terminal on this computer, then press "${LOOK_AGAIN}":`)
+    expect(lines()).toEqual(['Far agent cannot answer yet', 'Install Far agent, then sign in to it.', RUN_THESE])
+    expect(drawn()).toEqual([INSTALL, LOGIN])
+    expect(named()).toEqual(['Copy: fetch-agent --get faraway', 'Copy: faraway hello'])
+    const sentence = [...part().querySelectorAll('.settings__flag-whose')].at(-1)!
+    expect([sentence.previousElementSibling?.textContent, sentence.nextElementSibling, copyLines()[0].nextElementSibling, copyLines()[1].nextElementSibling]).toEqual([FAR.note, copyLines()[0], copyLines()[1], button()])
+  })
+
+  it('are the line that signs in alone, under an agent that is installed with nobody signed in', () => {
+    found('ready', only(SIGNED_OUT))
+    expect(lines()).toEqual(['Far agent cannot answer yet', 'Nobody is signed in to Far agent.', RUN_THESE])
+    expect(drawn()).toEqual([LOGIN])
+    expect(named()).toEqual([copyLineName(LOGIN)])
+  })
+
+  it('go to the clipboard to the letter as they are drawn, each by its own button, which then says "Copied"', async () => {
+    found('ready', only(FAR))
+    for (const at of [0, 1]) {
+      const one = copies()[at]
+      await pressed(one)
+      expect([copies()[at], named()[at]]).toEqual([one, COPIED])
+    }
+    expect(taken).toEqual(drawn())
+    expect(taken).toEqual([INSTALL, LOGIN])
+  })
+
+  it('are laid in as text: a line that holds a tag makes no element, and the clipboard gets it to the letter', async () => {
+    const tagged = '<img src=x onerror=alert(1)> && <u>faraway</u>'
+    found('ready', only({ ...FAR, terminalLines: { install: tagged } }))
+    expect(part().querySelector('img, u')).toBeNull()
+    expect(drawn()).toEqual([tagged])
+    await pressed(copies()[0])
+    expect(taken).toEqual([tagged])
+  })
+
+  it.each<[string, AgentService, AgentHarness, AgentHarness]>([
+    ['an agent that can answer', 'ready', { ...MINE, terminalLines: { install: INSTALL, login: LOGIN } }, MINE],
+    ['an agent of which the server lists no line', 'ready', { ...KIRO }, KIRO],
+    ['an agent that is not installed and has no line that installs it', 'ready', { ...KIRO, terminalLines: { login: LOGIN } }, KIRO],
+    ['an agent that is signed out and has no line that signs in', 'ready', { ...SIGNED_OUT, terminalLines: { install: INSTALL } }, { ...SIGNED_OUT, terminalLines: undefined }],
+    ['a list that stands before the first look', 'unknown', FAR, { ...FAR, terminalLines: undefined }],
+  ])('add no element to the part for %s', (_what, service, withLines, without) => {
+    found(service, only(without))
+    const before = part().innerHTML
+    found(service, only(withLines))
+    expect(copyLines()).toEqual([])
+    expect(lines()).not.toContain(RUN_THESE)
+    expect(part().innerHTML).toBe(before)
+  })
+
+  it('are gone once a look finds that the agent answers, and the button is the element it was, so that it keeps the keyboard', async () => {
+    const { asked } = server(only({ id: 'far', name: 'Far agent', installed: true, terminalLines: { install: INSTALL, login: LOGIN } }))
+    found('ready', only(FAR))
+    const again = button()
+    press(again)
+    expect(drawn()).toEqual([INSTALL, LOGIN])
+    await looked()
+    expect(asked.mock.calls).toEqual([[true]])
+    expect([copyLines(), lines()]).toEqual([[], []])
+    expect([button(), button().textContent]).toEqual([again, LOOK_AGAIN])
   })
 })

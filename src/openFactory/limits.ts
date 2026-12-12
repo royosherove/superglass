@@ -26,3 +26,16 @@ export const FACTORY_FOLDER_LIMITS: FactoryFolderLimits = {
   path: 200,
   names: 10_000,
 }
+
+/**
+ * How much a factory folder is drawn with. A folder that would need more is not drawn in part: nothing is made of
+ * it. The figures keep the command within about ten seconds for a folder at the bound: arranging the lines takes
+ * most of that time, and it grows faster than their count.
+ */
+export interface FactoryDrawingLimits {
+  shapes: number
+  /** Lines between shapes. */
+  lines: number
+}
+
+export const FACTORY_DRAWING_LIMITS: FactoryDrawingLimits = { shapes: 500, lines: 600 }

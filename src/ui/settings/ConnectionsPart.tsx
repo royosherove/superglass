@@ -1,12 +1,14 @@
 import type { AgentOption } from '../../remote/agent'
 import { noChoiceWords } from '../agent/actions'
 import { agent, useAgent } from '../agent/agent'
+import { linesLeft } from '../agent/linesLeft'
 import { agentPick, PICK_WORDS, settingPick } from '../agent/picks'
 import { canAnswer, effortInUse, harnessInUse, modelInUse } from '../agent/store'
 import type { AgentState } from '../agent/store'
 import { answeredBy, cannotAnswerWords } from '../agent/words'
 import { Button, Field, Select } from '../kit'
-import { CONNECTIONS_PART_ID, CONNECTIONS_TITLE, CONNECTIONS_WHOSE, LOOK, LOOK_AGAIN, LOOKING, LOOKING_FOR_AGENTS, NO_AGENT_LISTED, NO_LIST, NO_SERVER_HERE } from './connectionsWords'
+import { CopyLine } from '../kit/CopyLine'
+import { CONNECTIONS_PART_ID, CONNECTIONS_TITLE, CONNECTIONS_WHOSE, copyLineName, LOOK, LOOK_AGAIN, LOOKING, LOOKING_FOR_AGENTS, NO_AGENT_LISTED, NO_LIST, NO_SERVER_HERE, RUN_THESE } from './connectionsWords'
 import type { SettingsPart } from './part'
 
 /** No list: an agent that offers no choice of the kind, or no agent at all. */
@@ -28,8 +30,10 @@ function foundSays(state: Pick<AgentState, 'service' | 'harnesses' | 'harnessCho
  * lists of the chat's header (the agent, its model, its effort), given what the header gives them and written
  * through the chat's own store: a choice made in one place stands in the other. Under them a line only where it
  * says more than they do (that the app is looking, that no server or no list answered, that the agent cannot
- * answer yet), and what the server notes of that agent. What will answer is shown by the lists: its sentence
- * is in the page for a screen reader, which hears it as a look ends, and is not drawn.
+ * answer yet), and what the server notes of that agent; where that agent cannot answer yet and the server lists
+ * the lines to run in a terminal on this computer, each stands under the note with a button that copies it. What
+ * will answer is shown by the lists: its sentence is in the page for a screen reader, which hears it as a look
+ * ends, and is not drawn.
  *
  * THE PART ASKS THE SERVER NOTHING BY ITSELF. The server answers for its agents by starting each agent's
  * program, and Settings is opened for the mouse or the text size: so until the chat has looked, the part
@@ -46,6 +50,8 @@ function ConnectionsPart() {
   const effort = useAgent((s) => effortInUse(s))
   const says = useAgent(foundSays)
   const answers = inUse !== null && canAnswer(inUse)
+  /** What is left to run in a terminal before the agent in use can answer, as the last look left it. */
+  const toRun = service === 'ready' && inUse !== null ? linesLeft(inUse) : []
   /** What will answer, in the header's words: heard and not drawn, because the lists show it. */
   const heard = service === 'ready' && inUse !== null && answers ? answeredBy(inUse.name, model?.name ?? null, effort?.name ?? null) : ''
   const picks = {
@@ -75,6 +81,10 @@ function ConnectionsPart() {
         {says ?? heard}
       </p>
       {service === 'ready' && inUse?.note && <p className="settings__flag-whose">{inUse.note}</p>}
+      {toRun.length > 0 && <p className="settings__flag-whose">{RUN_THESE}</p>}
+      {toRun.map((line, at) => (
+        <CopyLine key={`${at} ${line}`} text={line} label={copyLineName(line)} />
+      ))}
       {/* Greyed and not switched off while the server is asked, as the dialog's own reset: a button switched off under the hand drops the keyboard to the page. */}
       <Button size="sm" className="settings__flag-reset" aria-disabled={looking || undefined} onClick={() => !looking && void agent.check(service !== 'unknown').catch(() => undefined)}>
         {looking ? LOOKING : service === 'unknown' ? LOOK : LOOK_AGAIN}

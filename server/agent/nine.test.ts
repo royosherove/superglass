@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { builtinHarnesses } from './harnesses'
 import { linesFor } from './nine'
@@ -16,5 +17,13 @@ describe('the lines to copy for an agent\'s program', () => {
     expect(linesFor({ id: 'claude', program: '/usr/bin/node' })).toEqual({})
     expect(linesFor({ id: 'gemini', program: 'gemini' })).toEqual({})
     expect(linesFor({ id: 'mine', program: 'mine' })).toEqual({})
+  })
+
+  it('docs/running.md says each of them in the row of its agent', () => {
+    const rows = readFileSync(new URL('../../docs/running.md', import.meta.url), 'utf8').split('\n')
+    for (const recipe of builtinHarnesses()) {
+      const row = rows.find((one) => one.startsWith(`| ${recipe.name}`)) ?? ''
+      for (const line of Object.values(linesFor(recipe))) expect(row, recipe.name).toContain(`\`${line}\``)
+    }
   })
 })

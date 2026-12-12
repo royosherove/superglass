@@ -1,10 +1,29 @@
 # Factory folders in the Open Factory Spec
 
-Superglass reads a software factory written in the
-[Open Factory Spec](https://github.com/warpdotdev/open-factory-spec), version 0.1, and says what its folder
-holds. Nothing in the folder is run.
+Superglass draws a software factory written in the
+[Open Factory Spec](https://github.com/warpdotdev/open-factory-spec), version 0.1. Its stages, gates,
+workers, automations, runners and scorers become shapes on layers, joined by lines. Nothing in the folder
+is run.
 
 A factory folder is the folder that holds `factory.yaml`.
+
+```bash
+$ superglass new --from-open-factory ./ticket-line
+A factory folder: 11 files read, 4,708 bytes.
+"ticket-line", schemaVersion 0.1: 4 stages, 1 gate, 7 transitions; the foreman is "foreman".
+factory.yaml; 3 workers: coder, foreman, reviewer; 2 automations; 1 runner; 1 webhook; 1 skill; 1 scorer.
+Not read: README.md (not part of the spec).
+Created "ticket-line" on http://127.0.0.1:4317 (4 layers, 17 shapes, 17 connectors)
+Open it at http://127.0.0.1:4317/?doc=ticket-line
+Stays in the folder, not drawn: 10 prompts, 1 rubric, 5 conditions, 7 inputs and outputs, 6 descriptions, 1 setup command and the text of 1 skill.
+```
+
+The diagram is named after the factory unless you give a name. The factory's name is only a name: the
+diagram's id and its file in the workspace are named from it as from any name, and it is never taken as
+the path of a file, also where it ends in `.json`. A name, `--id`, `--name`, `--file` and `--force` work as
+they do for every new diagram ([cli.md](cli.md)).
+
+With `--dry-run` the command makes nothing. It only says what the folder holds:
 
 ```bash
 $ superglass new --from-open-factory ./ticket-line --dry-run
@@ -12,14 +31,57 @@ A factory folder: 11 files read, 4,708 bytes.
 "ticket-line", schemaVersion 0.1: 4 stages, 1 gate, 7 transitions; the foreman is "foreman".
 factory.yaml; 3 workers: coder, foreman, reviewer; 2 automations; 1 runner; 1 webhook; 1 skill; 1 scorer.
 Not read: README.md (not part of the spec).
-Nothing was made: a factory folder cannot be drawn yet, and it is not checked against the spec yet.
+Nothing was made: --dry-run only says what the folder holds. It does not check the folder against the spec.
 ```
 
 The second line is what the files say: the factory's name and `schemaVersion`, how many stages, gates and
 transitions its blueprint has, and which worker is the foreman. A folder with another `schemaVersion` is read
-the same way. The folder is not checked against the spec yet, so the answer does not say whether the factory
-is valid. A factory folder cannot be drawn yet: without `--dry-run` the command says so and makes nothing. A
-diagram's name, `--id`, `--name`, `--file` and `--force` do not go with `--from-open-factory`.
+the same way. The folder is not checked against the spec, so the answer does not say whether the factory
+is valid. A diagram's name, `--id`, `--name`, `--file` and `--force` do not go with `--dry-run`.
+
+## What is drawn
+
+- The factory itself is one shape, "Factory configuration", with the factory's name.
+- The blueprint is "Blueprint start", a "Blueprint stage" for each stage in the order of the file, and
+  "Blueprint end". Each gate of a stage is a "Human gate". A stage that holds stages is one shape that says
+  how many stand inside it.
+- The foreman is the "Foreman". Every other worker is a "Factory worker".
+- Each automation, webhook, runner, scorer and benchmark is a shape of its kind from the pack "Open Factory
+  Spec", and each skill is a "Skill".
+
+The shapes stand on up to four layers. From the top: Automations, Blueprint, Workers and Factory. Lines join
+the start and each stage to the stages that follow, a stage to its gates and to the worker that does it, an
+automation to what it starts, the factory, a worker and an automation to their runner, a worker to a skill
+of its own, and a scorer and a benchmark to what they judge. A line has no words.
+
+A shape has the name that the folder gives it: the key of a stage or a gate, or the name of a file or a
+folder. Short values of its file stand on it as facts, under the spec's own keys: `model`, `workerRole`,
+`dockerImage`, `vcpus`, `memoryGb`, `passingScore`, `samplingRate` and their like. A value with a line
+break in it is not drawn as a fact. YAML reads a block after `>-` as one line where none of its lines is
+empty, and that line is drawn.
+
+A shape's name of more than 200 characters is cut after 200 and ends with `…`. A fact of more than 200
+characters is cut after 199 and ends with `…`. The diagram's own name is cut after 200 characters, as the
+name of every diagram is.
+
+Everything else stays in the folder and is not drawn. The last line of the answer counts seven kinds of
+it: prompts, rubrics, the conditions of transitions, inputs and outputs, descriptions, setup commands and
+the text of skills. Each is counted where Superglass looks for it, such as the `prompt` of a stage, the
+text of a `worker.md` and the `description` at the top of a file. It is not a count of everything that
+stays: the description of a scorer's label, a key that the spec does not have, a value that is none of
+the facts, and a fact that is left out for its line break are not counted.
+
+A line that would end at a stage inside another stage, or at something that is not in the folder, is not
+drawn, and the answer counts those lines too.
+
+Where the app warns of something in the drawing, such as a second line between the same two shapes, the
+first five warnings are printed on standard error and the rest are counted. `--json` has them all, under
+`warnings`.
+
+The drawing is a picture of the factory: it is marked as not meant to run. A folder is drawn whole or not
+at all. Where a file that the spec names could not be read, nothing is made and the command ends with exit
+code 4: correct the file, or leave it out with `--leave-out`. A folder that would need more than 500
+shapes or 600 lines is not drawn.
 
 ## What is read
 
@@ -60,7 +122,7 @@ code 4:
 ```
 Not read: 1 file whose content could not be read:
   runners/box.yaml, line 3: this file uses an anchor (&name). Superglass does not read that form of YAML yet.
-Nothing was made: a factory folder cannot be drawn yet, and it is not checked against the spec yet.
+Nothing was made: --dry-run only says what the folder holds. It does not check the folder against the spec.
 Exit code 4: 1 file that the spec names could not be read. Correct it, or leave it out with --leave-out <path>.
 ```
 
@@ -76,7 +138,8 @@ you left out.
 
 ## The answer of --json
 
-`{ folder, files, bytes, factory, holds, notWhole, notRead, unreadable, made }`:
+`{ folder, files, bytes, factory, holds, notWhole, notRead, unreadable, made }`. Where a diagram was made,
+the answer also has what `new` answers for every diagram ([cli.md](cli.md)), `stays` and `linesLeft`:
 
 - `files`: each file that was read, as `{ path, bytes }`, with `program: true` where the file's permissions
   let it be run. The `bytes` beside `files` is the sum of their sizes.
@@ -98,14 +161,18 @@ you left out.
   text in UTF-8 has no path. `count` is `null` for the names after the first 10,000, which are not counted.
 - `unreadable`: each file or folder that could not be read, as `{ path, line, reason }`. `reason` is a
   sentence; `line` is `null` where the reason is not of one line. A path is cut as a value of `factory` is.
-- `made`: `false`.
+- `made`: `true` where a diagram was made, else `false`.
+- `stays`: `{ prompts, rubrics, conditions, inputsAndOutputs, descriptions, setupCommands, skills }`: how
+  many of each stay in the folder and are not drawn.
+- `linesLeft`: `{ inside, missing }`: the lines that are not drawn because they would end at a stage inside
+  another stage, or at something that is not in the folder.
 
 ## Exit codes
 
 | Exit code | Means |
 | --- | --- |
-| 0 | every file that the spec names was read, or left out with `--leave-out`; a name that begins with a dot or is not text in UTF-8 is never read and is only counted |
+| 0 | the folder was drawn; with `--dry-run`, every file that the spec names was read, or left out with `--leave-out`. A name that begins with a dot or is not text in UTF-8 is never read and is only counted |
 | 1 | failed: the command cannot come back to the folder that it was started in (run it from another folder), or that folder was moved or replaced meanwhile (run it again) |
 | 2 | the options do not go together |
 | 3 | there is no such folder |
-| 4 | refused, with no answer: `--dry-run` was not given; `<folder>` cannot be read, or its `factory.yaml` is missing or cannot be read, and one line says why; or a path after `--leave-out` names no file that is read. Also, with the answer printed, where a file or a folder that the spec names could not be read, or the folder has more than 10,000 names: the answer says which |
+| 4 | refused, with no answer: `<folder>` cannot be read, or its `factory.yaml` is missing or cannot be read, and one line says why; a path after `--leave-out` names no file that is read; the folder needs more than 500 shapes or 600 lines; or the diagram cannot be made (an id that is taken, a file that exists). Also, with the answer printed and nothing made, where a file or a folder that the spec names could not be read, or the folder has more than 10,000 names: the answer says which |

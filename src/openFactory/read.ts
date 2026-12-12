@@ -4,6 +4,7 @@ import { splitFrontMatter } from './frontMatter'
 import type { Benchmark, Blueprint, Factory, FileRefused, OpenedFile, Resource, Scope, Stage, Transition, Worker, Written } from './model'
 import { byCodeUnit, FACTORY_FILE, placeOf } from './tree'
 import type { Place } from './tree'
+import { mapOf, valueOf, wordOf } from './value'
 
 /**
  * The files of a factory folder (Open Factory Spec), read: the YAML files and the settings at the top of
@@ -40,11 +41,6 @@ function mappingOf(text: string, file: string, firstLine = 1): YamlMap | null {
   if (answer.value.kind !== 'map') throw new Refusal({ refused: 'noMapping', file, line: answer.value.line + firstLine - 1 })
   return answer.value
 }
-
-const valueOf = (map: YamlMap | null | undefined, key: string): YamlValue | undefined => map?.entries.find((entry) => entry.key === key)?.value
-const mapOf = (value: YamlValue | undefined): YamlMap | undefined => (value?.kind === 'map' ? value : undefined)
-/** A value as a word: a text that is not empty. */
-const wordOf = (value: YamlValue | undefined): string | undefined => (value?.kind === 'text' && value.text !== '' ? value.text : undefined)
 
 /** One way on, as an entry of `to` writes it: the stage's name alone, or `stage` with `when`. */
 function transitionOf(value: YamlValue): Transition[] {

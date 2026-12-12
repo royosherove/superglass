@@ -1,0 +1,140 @@
+# A print shop's order line: a made-up factory for tests, with many ways on between its stages.
+schemaVersion: "0.1"
+name: print-shop
+description: Takes a print order from the counter to the courier, with a person's word on the price, the proof and the payment.
+
+workerDefaults:
+  model: auto
+  runner: shop-linux
+
+scorerDefaults:
+  model: auto
+
+blueprint:
+  worker: foreman
+  start:
+    to: intake
+  stages:
+    intake:
+      outputs: The order as a job ticket.
+      prompt: Read the order and write the job ticket.
+      to:
+        - stage: quote
+          when: The order needs a price.
+        - stage: design
+          when: The order is a repeat with a standing price.
+        - stage: end
+          when: The order cannot be printed here.
+
+    quote:
+      inputs: The job ticket.
+      outputs: A price and a delivery day.
+      prompt: Work out the price and the delivery day.
+      gates:
+        price-agreed:
+          when: The price is above the customer's limit.
+          prompt: Ask the customer whether the price is agreed.
+          outputs: "'agreed' or 'declined'."
+      to:
+        - stage: design
+          when: The customer agreed and the artwork is not ready.
+        - stage: proof
+          when: The customer agreed and sent finished artwork.
+        - stage: press
+          when: The job is a reprint of plates that are kept.
+        - stage: end
+          when: The customer declined the price.
+
+    design:
+      worker: designer
+      inputs: The job ticket and the customer's material.
+      outputs: The artwork as a print file.
+      prompt: Lay out the artwork to the job ticket.
+      to:
+        - stage: proof
+          when: The artwork is complete.
+        - stage: proof
+          when: The artwork is a draft that the customer asked to see.
+        - stage: design
+          when: The preflight check found a fault in the file.
+        - stage: intake
+          when: The job ticket contradicts the material.
+
+    proof:
+      worker: designer
+      inputs: The print file.
+      outputs: A proof, and what the customer said of it.
+      prompt: Make the proof and record the customer's answer.
+      gates:
+        proof-signed:
+          when: Always, before plates are made.
+          prompt: Ask the customer to sign the proof.
+          outputs: "'signed', or the changes that are wanted."
+      to:
+        - stage: plates
+          when: The proof is signed and the job is offset.
+        - stage: press
+          when: The proof is signed and the job is digital.
+        - stage: design
+          when: The customer wants changes.
+        - stage: quote
+          when: The changes alter the price.
+        - stage: end
+          when: The customer withdrew the order.
+
+    plates:
+      worker: press-operator
+      inputs: The signed proof and the print file.
+      outputs: A set of plates.
+      prompt: Make the plates and check them against the proof.
+      to:
+        - stage: press
+          when: The plates match the proof.
+        - stage: design
+          when: The file cannot be imposed as it is.
+        - stage: bind
+          when: The job is finishing only, on sheets that are in stock.
+
+    press:
+      worker: press-operator
+      inputs: The plates, or the print file for a digital job.
+      outputs: Printed sheets and a count.
+      prompt: Print the run and count the good sheets.
+      to:
+        - stage: bind
+          when: The sheets need folding, stitching or cutting.
+        - stage: ship
+          when: The sheets go out flat.
+        - stage: plates
+          when: A plate is damaged.
+        - stage: proof
+          when: The colour does not match the signed proof.
+
+    bind:
+      worker: binder
+      inputs: Printed sheets.
+      outputs: Finished copies and a count.
+      prompt: Fold, stitch and cut to the job ticket.
+      to:
+        - stage: ship
+          when: The count meets the order.
+        - stage: proof
+          when: The finished copy differs from the signed proof.
+        - stage: end
+          when: The customer collects at the counter.
+
+    ship:
+      worker: dispatcher
+      inputs: Finished copies and the delivery address.
+      outputs: A consignment number.
+      prompt: Pack the copies and book the courier.
+      gates:
+        payment-received:
+          when: The customer has no account.
+          prompt: Confirm that the payment has arrived.
+          outputs: "'paid' or 'waiting'."
+      to:
+        - stage: end
+          when: The courier has the parcel.
+        - stage: press
+          when: Copies were damaged in packing.

@@ -15,6 +15,8 @@ import type { WebStand } from '../api/webStands'
 import { isHealthName } from '../api/wire.mjs'
 import { bytesOfPayload } from '../files/base64'
 import { NAME } from '../name.mjs'
+import { terminalLinesOf } from './agentSetup'
+import type { TerminalLines } from './agentSetup'
 
 /** One thing a person may choose for an agent: a model, or an effort. The id is what a turn's request names. */
 export interface AgentOption {
@@ -45,6 +47,8 @@ export interface AgentHarness {
   web?: true
   /** One sentence from the server for a person who sends it a picture, where the chat cannot show whether it looked. */
   pictureNote?: string
+  /** The lines to run in a terminal on this computer that install it and sign in to it, where the server lists them. */
+  terminalLines?: TerminalLines
 }
 
 export interface AgentHarnessList {
@@ -448,6 +452,8 @@ export function parseHarnessList(body: unknown): AgentHarnessList {
     if (entry.web === true) harness.web = true
     const pictureNote = text(entry.pictureNote)
     if (pictureNote) harness.pictureNote = pictureNote
+    const terminalLines = terminalLinesOf(entry.how)
+    if (terminalLines) harness.terminalLines = terminalLines
     harnesses.push(harness)
   }
   const named = text(source.default)

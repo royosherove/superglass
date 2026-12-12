@@ -69,7 +69,7 @@ on standard error), `--server <url>`, `--dir <folder>` and `--help`.
 | Command | Does |
 | --- | --- |
 | `list` | list the diagrams of the workspace |
-| `new <name> [--from-ops <file\|->] [--id <id>] [--file <path>]` | create a diagram: empty, or built from operations; `--file` writes a file of its own |
+| `new <name> [--from-ops <file\|->] [--id <id>] [--file <path>]` | create a diagram: empty, or built from operations; `--file` writes a file of its own. `new --from-open-factory <folder>` draws a factory folder written in the Open Factory Spec (the name is then the factory's unless you give one; nothing in the folder is run; `--dry-run` only says what the folder holds) |
 | `show <diagram>` | print the document as JSON |
 | `outline <diagram>` | print the diagram as text (the way to read one) |
 | `delete <diagram>` | delete it |

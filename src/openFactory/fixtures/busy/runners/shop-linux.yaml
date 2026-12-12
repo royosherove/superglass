@@ -1,0 +1,11 @@
+description: The shop's usual sandbox.
+instanceShape:
+  vcpus: 2
+  memoryGb: 4
+platform:
+  os: linux
+  arch: x86_64
+  linux:
+    dockerImage: debian:13-slim
+setupCommands:
+  - apt-get install -y ghostscript

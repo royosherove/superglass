@@ -1,39 +1,19 @@
-import { readdirSync, readFileSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import path from 'node:path'
-import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
+import { FACTORY_FIXTURES, factoryOf as read, fixtureFiles as fixture } from '../testing/factoryFolders'
 import { blueprintCounts, isForeman } from './model'
-import type { Factory, OpenedFile } from './model'
+import type { OpenedFile } from './model'
 import { readFactory } from './read'
 import type { FileRefused } from './model'
-import { placeOf } from './tree'
 
 /**
  * What the files of a factory folder say. A case makes its files from texts, or takes those of a made-up
  * folder beside this file that the spec names: a test may open them, the app's own door is the command line's.
  */
 
-const FIXTURES = fileURLToPath(new URL('./fixtures', import.meta.url))
 const file = (at: string, text: string): OpenedFile => ({ path: at, bytes: new TextEncoder().encode(text) })
 const FACTORY = file('factory.yaml', 'name: mill\n')
-
-/** The files of a made-up folder that the spec names, by path. */
-function fixture(name: string, at = ''): OpenedFile[] {
-  return readdirSync(path.join(FIXTURES, name, at), { withFileTypes: true })
-    .sort((a, b) => (a.name < b.name ? -1 : 1))
-    .flatMap((entry): OpenedFile[] => {
-      const here = at === '' ? entry.name : `${at}/${entry.name}`
-      if (entry.isDirectory()) return fixture(name, here)
-      return placeOf(here) === null ? [] : [{ path: here, bytes: readFileSync(path.join(FIXTURES, name, here)) }]
-    })
-}
-
-/** The files as a factory; it fails the case where they are refused. */
-function read(files: readonly OpenedFile[]): Factory {
-  const factory = readFactory(files)
-  if ('refused' in factory) throw new Error(`refused: ${JSON.stringify(factory)}`)
-  return factory
-}
 
 const refused = (files: readonly OpenedFile[]): FileRefused | null => {
   const factory = readFactory(files)
@@ -98,7 +78,7 @@ describe('what the files of a factory folder say', () => {
     const files = fixture(name)
     const factory = read(files)
     expect(factory.files.map((one) => one.path)).toEqual(files.map((one) => one.path))
-    for (const one of factory.files) expect(Buffer.from(one.bytes).equals(readFileSync(path.join(FIXTURES, name, one.path)))).toBe(true)
+    for (const one of factory.files) expect(Buffer.from(one.bytes).equals(readFileSync(path.join(FACTORY_FIXTURES, name, one.path)))).toBe(true)
   })
 
   it('counts nothing where a value is not of the form that a count needs, and holds a factory with no blueprint', () => {

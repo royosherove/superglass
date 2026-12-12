@@ -292,7 +292,9 @@ chosen. The same three selects are reached from:
 - **Settings**, Ctrl+Comma (Cmd+Comma on a Mac), under **Agent**, the part **Connections**: the same three lists as one choice with
   the header's (what is picked in either place shows in the other); until the app has looked for agents, as it
   does when the chat is first shown, the part asks the server for none: it has one button, **Look for agents**,
-  and looks when a person presses it;
+  and looks when a person presses it; where the agent in use cannot answer yet and the server lists commands
+  that are left to run, the part shows each on a line with a button that copies it (none for an agent that is
+  not installed and has no command that installs it);
 - an empty chat while the agent in use cannot answer, which says so and that the agent is changed above.
 
 **Choosing moves nothing.** Whatever agent, model or effort is chosen, everything in the chat stands where it

@@ -299,11 +299,11 @@ read as a stranger's file.
 ## What Superglass reads from a factory folder
 
 A factory folder written in the Open Factory Spec may come from somebody else. `superglass new
---from-open-factory <folder> --dry-run` reads it as a stranger's folder.
+--from-open-factory <folder>` reads it as a stranger's folder and draws it; with `--dry-run` it only reads.
 
 - **What is read.** `factory.yaml` at the top, and the files that the spec names under `stages`, `workers`,
   `skills`, `automations`, `runners`, `webhooks`, `scorers` and `benchmarks`. No other folder is entered. No
-  other file is opened. Nothing in the folder is run or fetched, and nothing is written.
+  other file is opened. Nothing in the folder is run or fetched, and nothing is written into it.
 - **How a file is opened.** From inside its own folder, by its name alone, and only as the plain file that
   was listed: where a link, a pipe or another file stands there by then, or the file has another size, the
   command stops and the folder is refused. No more bytes are read from a file than its listed size and one
@@ -330,6 +330,23 @@ A factory folder written in the Open Factory Spec may come from somebody else. `
   it is or said as not found.
 - **Within which bounds.** 400 files, 262,144 bytes a file and 4,194,304 bytes in all; folders 8 deep; a path
   of 200 characters; 10,000 names looked at. The names that were not looked at are said and not counted.
+- **What reaches a drawing.** A name: the factory's, the key of a stage or a gate, the name of a file or a
+  folder. And the short values that Superglass's own table names, such as a model, a runner's image or a
+  passing score, as facts under the spec's own keys. A name is put on one line. A value that holds a line
+  break is left out; a block after `>-` that YAML reads as one line is drawn as that line. Neither a name
+  nor a fact keeps a mark that a terminal obeys or that turns the direction of a line. A name of more than
+  200 characters is cut after 200, and a fact of more than 200 characters after 199; each then ends with
+  `…`. The diagram's own name is cut after 200 characters, as the name of every diagram is. No prompt,
+  rubric, condition of a transition, input, output, description, setup command or text of a skill is drawn:
+  these stay in the folder. The answer counts them by their kind where Superglass looks for each, such as
+  the `prompt` of a stage and the text of a `worker.md`: it is not a count of everything that stays. No
+  other value of a file is drawn either, and none of those is counted. Every id in the drawing is made by
+  Superglass, never from a word of a file. Where you give no `--id`, the diagram's own id in the workspace,
+  and with it the name of its file there, is made from the diagram's name as for every new diagram: of the
+  letters a to z, digits and hyphens alone. A factory's name is never taken as the path of a file. The
+  drawing is marked as not meant to run. A folder is drawn whole or not at all: where a file that the spec
+  names could not be read, nothing is made. A folder that would need more than 500 shapes or 600 lines is
+  not drawn.
 - **What is said.** Counts, and the names of files and folders. In a sentence of the answer a name is said
   on one line, 60 characters of it at the most, and every mark that a terminal obeys or that turns the
   direction of a line is written out as an escape. So are most marks that no person sees, but not all: the

@@ -313,6 +313,22 @@ describe('reading what the server sends', () => {
     expect(list).toEqual({ default: 'b', harnesses: [{ id: 'b', name: 'B', installed: true }, { id: 'a', name: 'a', installed: false }] })
   })
 
+  it('takes of what the server says of setting an agent up the two lines to run in a terminal, and nothing else of it', () => {
+    const how = { install: 'fetch-agent --get faraway', login: 'faraway hello', key: 'export FARAWAY_KEY=<your key>' }
+    const sent = [
+      { id: 'near', installed: true },
+      { id: 'far', name: 'Far agent', installed: false, how, signIn: 'login', untested: true },
+      { id: 'broken', installed: false, how: { install: 'faraway hello\nfaraway bye' } },
+      { id: 'odd', installed: false, how: 'fetch-agent --get faraway' },
+    ]
+    expect(parseHarnessList({ harnesses: sent }).harnesses).toEqual([
+      { id: 'near', name: 'near', installed: true },
+      { id: 'far', name: 'Far agent', installed: false, terminalLines: { install: 'fetch-agent --get faraway', login: 'faraway hello' } },
+      { id: 'broken', name: 'broken', installed: false },
+      { id: 'odd', name: 'odd', installed: false },
+    ])
+  })
+
   it('takes each mark of direction out of an agent\'s name and note, and out of the names of its models and efforts', () => {
     for (const mark of DIRECTION_MARKS) {
       const sent = { id: 'zed', name: `Zed${mark}`, installed: true, note: `A note ${mark}that turns.`, models: [{ id: 'm', name: `${mark}Careful` }], efforts: [{ id: 'e', name: `Hi${mark}gh` }] }

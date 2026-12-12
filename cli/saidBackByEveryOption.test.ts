@@ -150,12 +150,14 @@ const RUN_OF_THE_TEXT = /m{10,}|0{10,}/g
 
 /**
  * Rows that still say a text back, each by the sentence that does it: what stands here is a scenario's own
- * text, which is said as the drawing keeps it. A row here must still say the text back: the case fails when one
- * no longer does, and the row then leaves this list.
+ * text, which is said as the drawing keeps it, or the folder that was given, which is said whole. A row here
+ * must still say the text back: the case fails when one no longer does, and the row then leaves this list.
  */
 const KNOWN: ReadonlyArray<{ command: string; where: readonly string[]; on: string; sentence: string }> = [
   { command: 'scenario', where: ['--add-step'], on: 'a diagram file', sentence: "Under the answer, the scenario as it reads then (1. caption: <the words>): the words of a new step, whole. It is the scenario's own text, said as the drawing keeps it" },
   { command: 'scenario', where: ['argument 2'], on: 'a diagram file, with a step to add', sentence: 'Under the answer, the scenario as it reads then (Scenario "<the name>" (s1): a tour): the name of a new scenario, whole. It is the scenario\'s own text, said as the drawing keeps it' },
+  { command: 'new', where: ['--from-open-factory'], on: 'no diagram', sentence: 'There is no folder at <the folder>: the folder that was given, whole where it is no longer than a path can be, for a person to read which folder it is' },
+  { command: 'new', where: ['--from-open-factory'], on: 'a file to write', sentence: 'There is no folder at <the folder>: the folder that was given, whole where it is no longer than a path can be, for a person to read which folder it is' },
 ]
 
 /** Whether a command works on a diagram that its first argument names. */

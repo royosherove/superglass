@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { readFactory } from '../factory/engine'
+import { random } from '../persistence/testing/documents'
 import { sourcesOf } from '../testing/imports'
 import { createDocument, createEdge, createNode } from './defaults'
 import { contentOf, subDiagramsOf, trailOf } from './diagrams'
 import {
+  countHomeLoops,
   createHomeLoop,
   dropHomeLoops,
   HOME_LOOP_COLORS,
@@ -17,8 +19,8 @@ import {
   whyNoHomeLoop,
   withoutLostHomeLoops,
 } from './homeLoop'
-import { withManyHomeLoops } from './testing/homeLoops'
-import type { ArchDocument, HomeLoop, ID, SubDiagram } from './types'
+import { withLoopedDiagrams, withManyHomeLoops } from './testing/homeLoops'
+import type { ArchDocument, Color, DiagramContent, HomeLoop, ID, SubDiagram } from './types'
 import { LIMITS } from './validate'
 
 /** Three shapes in a row, a to b to c by connectors, and no loop. */
@@ -325,5 +327,117 @@ describe('the key of the file', () => {
     const outside = ['src', 'server', 'cli', 'mcp', 'e2e'].flatMap(sourcesOf).filter((file) => !file.startsWith('src/model/') && !file.includes('/testing/'))
     expect(outside.length).toBeGreaterThan(1000)
     expect(outside.filter((file) => reads.test(readFileSync(new URL(`../../${file}`, import.meta.url), 'utf8')))).toEqual([])
+  })
+})
+
+describe('the loops of a document counted once, for whoever adds many', () => {
+  /** How often the loops of a diagram of the document were listed since this call: the open diagram and the ones inside. */
+  function listingsOf(doc: ArchDocument): () => number {
+    let listed = 0
+    const counted = (loops: ArchDocument['loops']) => new Proxy(loops ?? {}, { ownKeys: (target) => (listed++, Reflect.ownKeys(target)) })
+    doc.loops = counted(doc.loops)
+    for (const inside of Object.values(subDiagramsOf(doc))) inside.loops = counted(inside.loops)
+    return () => listed
+  }
+
+  /** The row with 26 more shapes and 40 loops among them. */
+  function some(): ArchDocument {
+    const doc = withManyHomeLoops(row(), 650)
+    dropHomeLoops(doc, held(doc).slice(40))
+    return doc
+  }
+
+  /** A document of two such diagrams: the open one and `g0` inside it. */
+  const twoDiagrams = (): ArchDocument => ({ ...some(), diagrams: { g0: { id: 'g0', name: 'Inside', ...contentOf(some()) } } })
+
+  /** The loops in memory of every diagram of the document, the open one first. */
+  const records = (doc: ArchDocument) => [doc.loops, ...Object.values(subDiagramsOf(doc)).map((inside) => inside.loops)]
+
+  it('a thousand questions about a new loop list the loops of no diagram', () => {
+    const doc = twoDiagrams()
+    const listed = listingsOf(doc)
+    const counts = countHomeLoops(doc)
+    const counting = listed()
+    expect(counting).toBe(2)
+    for (let at = 0; at < 1000; at++) {
+      expect(whyNoHomeLoop(doc, 'a', 'b', undefined, doc, counts)).toBeNull()
+      expect(createHomeLoop(doc, { id: `h${at}`, home: 'a', end: 'c' }, doc, counts)?.color).toBe(HOME_LOOP_COLORS[0])
+    }
+    expect(listed() - counting).toBe(0)
+  })
+
+  it('a new loop that is handed no count lists the loops of its diagram three times at the most', () => {
+    const doc = twoDiagrams()
+    const listed = listingsOf(doc)
+    expect(createHomeLoop(doc, { id: 'h1', home: 'a', end: 'b' }, doc)?.color).toBe(HOME_LOOP_COLORS[0])
+    // One of the listings is of the diagram inside: the document is counted whole.
+    expect(listed() - 1).toBeLessThanOrEqual(3)
+  })
+
+  /**
+   * Twelve hundred loops made from numbers, asked and laid in turn in the two diagrams of a document: good ones,
+   * taken pairs, one shape twice, a shape that is not there, a home that is no text; a colour given, none given
+   * and one that is none. What was answered for each, and the loops in memory at the end.
+   */
+  function laid(counted: boolean, withDocument: boolean) {
+    const doc = twoDiagrams()
+    const counts = counted ? countHomeLoops(doc) : undefined
+    const of = withDocument ? doc : undefined
+    const { int, pick } = random(11)
+    const shapes = [...Object.keys(doc.nodes), 'gone', 7 as unknown as ID]
+    const colors: Array<Color | undefined> = [undefined, undefined, '#123456', ' #ABC ', 'red', HOME_LOOP_COLORS[1]]
+    const answers = Array.from({ length: 1200 }, (_, at) => {
+      const content: DiagramContent = int(2) === 0 ? doc : subDiagramsOf(doc).g0
+      const asked = { id: `h${at}`, home: pick(shapes), end: pick(shapes), color: pick(colors) }
+      const why = whyNoHomeLoop(content, asked.home, asked.end, undefined, of, counts)
+      const made = createHomeLoop(content, asked, of, counts)
+      if (made) putHomeLoop(content, made, counts)
+      return { why, made }
+    })
+    return { answers, records: records(doc) }
+  }
+
+  it.each([['with its document', true], ['without its document', false]] as const)('answers for every loop as the diagrams do, asked %s', (_, withDocument) => {
+    const counted = laid(true, withDocument)
+    expect(counted).toEqual(laid(false, withDocument))
+    // The numbers ask every rule: each reason is answered, and loops are made with a colour of their own and with the next one.
+    const reasons = new Set(counted.answers.map(({ why }) => why?.why))
+    expect([...reasons].sort((a, b) => String(a).localeCompare(String(b)))).toEqual(['noEnd', 'noHome', 'same', 'taken', undefined])
+    expect(counted.answers.filter(({ made }) => made).length).toBeGreaterThan(300)
+    expect(counted.answers.filter(({ why, made }) => why === null && !made).length).toBeGreaterThan(30)
+  })
+
+  it.each([['counted', true], ['not counted', false]] as const)('the 2,000th loop of a diagram is made and the next is refused as full, %s', (_, counted) => {
+    const doc = withManyHomeLoops(row(), LIMITS.loops - 1)
+    const counts = counted ? countHomeLoops(doc) : undefined
+    const last = createHomeLoop(doc, { id: 'h1', home: 'a', end: 'b' }, doc, counts)
+    expect(last).not.toBeNull()
+    putHomeLoop(doc, last as HomeLoop, counts)
+    expect(homeLoopsOf(doc)).toHaveLength(LIMITS.loops)
+    expect(whyNoHomeLoop(doc, 'b', 'c', undefined, doc, counts)).toEqual({ why: 'full' })
+    expect(whyNoHomeLoop(doc, 'b', 'c', undefined, undefined, counts)).toEqual({ why: 'full' })
+    expect(createHomeLoop(doc, { id: 'h2', home: 'b', end: 'c' }, doc, counts)).toBeNull()
+  })
+
+  it.each([['counted', true], ['not counted', false]] as const)('the 20,000th loop of a document is made and the next is refused as full, %s', (_, counted) => {
+    const doc = withLoopedDiagrams(row(), LIMITS.loopsInAll / LIMITS.loops, LIMITS.loops)
+    dropHomeLoops(subDiagramsOf(doc).g0, ['m0'])
+    const counts = counted ? countHomeLoops(doc) : undefined
+    const last = createHomeLoop(doc, { id: 'h1', home: 'a', end: 'b' }, doc, counts)
+    expect(last).not.toBeNull()
+    putHomeLoop(doc, last as HomeLoop, counts)
+    expect(records(doc).reduce((sum, loops) => sum + Object.keys(loops ?? {}).length, 0)).toBe(LIMITS.loopsInAll)
+    expect(whyNoHomeLoop(doc, 'b', 'c', undefined, doc, counts)).toEqual({ why: 'full' })
+    expect(createHomeLoop(doc, { id: 'h2', home: 'b', end: 'c' }, doc, counts)).toBeNull()
+    // Its own diagram has room: asked without the document, the loop can be.
+    expect(whyNoHomeLoop(doc, 'b', 'c', undefined, undefined, counts)).toBeNull()
+  })
+
+  it('a loop that is put under the id of one that is there is counted as no new loop', () => {
+    const doc = withManyHomeLoops(row(), LIMITS.loops - 1)
+    const counts = countHomeLoops(doc)
+    putHomeLoop(doc, { ...homeLoopsOf(doc)[0], color: '#123456' }, counts)
+    expect(counts.inAll()).toBe(LIMITS.loops - 1)
+    expect(whyNoHomeLoop(doc, 'a', 'b', undefined, doc, counts)).toBeNull()
   })
 })

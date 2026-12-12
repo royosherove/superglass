@@ -2,8 +2,11 @@ import { LONGEST_SHOWN, show, showWhole } from '../api/fields'
 import { counted } from '../extend/packs/leftSays'
 import { formatCount } from '../factory/words'
 import { yamlRefusedSaid } from '../yaml'
-import { FACTORY_FOLDER_LIMITS } from './limits'
-import type { FactoryFolderLimits } from './limits'
+import { cutMarked } from './cut'
+import type { LinesLeft } from './draw'
+import type { Stays } from './fields'
+import { FACTORY_DRAWING_LIMITS, FACTORY_FOLDER_LIMITS } from './limits'
+import type { FactoryDrawingLimits, FactoryFolderLimits } from './limits'
 import { blueprintCounts, isForeman } from './model'
 import type { BlueprintCounts, Factory, FileRefused } from './model'
 import { FACTORY_FILE, factoryHolds, notWhole, placeOf } from './tree'
@@ -117,8 +120,58 @@ function leftSaid({ why, count, paths }: LeftGroup, limits: FactoryFolderLimits)
   }
 }
 
-const NOTHING_MADE = 'Nothing was made: a factory folder cannot be drawn yet, and it is not checked against the spec yet.'
-export const NOT_DRAWN_YET = 'A factory folder cannot be drawn yet. --dry-run says what it holds.'
+/** Why the answer about a folder ends with no diagram. */
+export const NOTHING_MADE = {
+  dryRun: 'Nothing was made: --dry-run only says what the folder holds. It does not check the folder against the spec.',
+  notWhole: 'Nothing was made: a factory folder is drawn whole or not at all.',
+} as const
+
+/** The name of the diagram of a factory whose factory.yaml gives it none. */
+export const FACTORY_WITH_NO_NAME = 'Factory'
+
+/** Why a folder that was read is not drawn: it would need more than a drawing of a factory folder may have. */
+export function tooLargeSaid(shapes: number, lines: number, limits: FactoryDrawingLimits = FACTORY_DRAWING_LIMITS): string {
+  return `Nothing was made: this folder needs ${counted(shapes, 'shape')} and ${counted(lines, 'line')}, and a factory folder is drawn with ${formatCount(limits.shapes)} shapes and ${formatCount(limits.lines)} lines at the most.`
+}
+
+/** The most warnings of a drawing that are printed, each on a line of its own. */
+const MOST_WARNINGS = 5
+
+/**
+ * What the app warns of in the drawing of a folder, as the answer prints it: the first few warnings, then how
+ * many more there are and where each can be read. A folder may be a stranger's, and one small file can give a
+ * warning for every line of the drawing.
+ */
+export function warningsSaid(warnings: readonly string[]): string[] {
+  const more = warnings.length - MOST_WARNINGS
+  return more > 0 ? [...warnings.slice(0, MOST_WARNINGS), `${counted(more, 'more warning')} ${more === 1 ? 'is' : 'are'} not shown here: --json has them all.`] : [...warnings]
+}
+
+/** "a, b and c". */
+const listed = (parts: readonly string[]): string => (parts.length < 2 ? parts.join('') : `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`)
+
+/** Each kind of thing that stays in the folder, as one and as several. */
+const STAYS_AS: Record<keyof Stays, (count: number) => string> = {
+  prompts: (count) => counted(count, 'prompt'),
+  rubrics: (count) => counted(count, 'rubric'),
+  conditions: (count) => counted(count, 'condition'),
+  inputsAndOutputs: (count) => (count === 1 ? '1 input or output' : `${formatCount(count)} inputs and outputs`),
+  descriptions: (count) => counted(count, 'description'),
+  setupCommands: (count) => counted(count, 'setup command'),
+  skills: (count) => `the text of ${counted(count, 'skill')}`,
+}
+
+/** What stays in the folder and is not drawn, counted by its kind; nothing where nothing stays. */
+export function staysSaid(stays: Stays): string[] {
+  const kinds = (Object.keys(STAYS_AS) as Array<keyof Stays>).filter((kind) => stays[kind] > 0)
+  return kinds.length === 0 ? [] : [`Stays in the folder, not drawn: ${listed(kinds.map((kind) => STAYS_AS[kind](stays[kind])))}.`]
+}
+
+/** The lines that the files say and the drawing does not have; nothing where it has them all. */
+export function linesLeftSaid({ inside, missing }: LinesLeft): string[] {
+  const parts = [...(inside > 0 ? [`${counted(inside, 'line')} to a stage inside another stage`] : []), ...(missing > 0 ? [`${counted(missing, 'line')} to something that is not in the folder`] : [])]
+  return parts.length === 0 ? [] : [`Not drawn: ${listed(parts)}.`]
+}
 
 /** What the files of a factory say of it in figures and names, as the answer of --json has it. */
 export interface FactorySummed extends BlueprintCounts {
@@ -134,7 +187,7 @@ export interface FactorySummed extends BlueprintCounts {
 const NO_BLUEPRINT: BlueprintCounts = { stages: 0, stagesInside: 0, gates: 0, transitions: 0 }
 
 /** A word of a file or a path as the answer of --json has it: cut where it is longer than a path may be, and then ended by three dots as one mark. */
-const cutAsAPath = (word: string): string => (word.length > FACTORY_FOLDER_LIMITS.path ? `${word.slice(0, FACTORY_FOLDER_LIMITS.path)}\u2026` : word)
+const cutAsAPath = (word: string): string => cutMarked(word, FACTORY_FOLDER_LIMITS.path)
 
 export function factorySummed(factory: Factory): FactorySummed {
   return {
@@ -257,10 +310,11 @@ function notWholeSaid(tree: FactoryTree, limits: FactoryFolderLimits): string[] 
 /**
  * What a factory folder holds, a sentence a line: its files and bytes, what the files say of the factory, what
  * the folder holds, what was not read (where something was left), each file and folder of the spec that could
- * not be read, that nothing was made and, where not every file of the spec was read, the exit code that says so.
+ * not be read, then `after`: what was made of it, or why nothing was; and, where not every file of the spec was
+ * read, the exit code that says so.
  * `tree`: the files that were read and what was left; `limits`: the bounds that the folder was looked at with.
  */
-export function folderSaid(tree: FactoryTree, factory: Factory, limits: FactoryFolderLimits = FACTORY_FOLDER_LIMITS): string {
+export function folderSaid(tree: FactoryTree, factory: Factory, after: readonly string[], limits: FactoryFolderLimits = FACTORY_FOLDER_LIMITS): string {
   const named = unreadable(tree, factory, limits)
   return [
     `A factory folder: ${counted(tree.files.length, 'file')} read, ${counted(tree.bytes, 'byte')}.`,
@@ -268,7 +322,7 @@ export function folderSaid(tree: FactoryTree, factory: Factory, limits: FactoryF
     holdsSaid(factoryHolds(tree.files), tree.missed),
     ...(tree.left.length > 0 ? [`Not read: ${tree.left.map((group) => leftSaid(group, limits)).join('; ')}${named.length > 0 ? ':' : '.'}`] : []),
     ...unreadableLines(named),
-    NOTHING_MADE,
+    ...after,
     ...notWholeSaid(tree, limits),
   ].join('\n')
 }
@@ -333,5 +387,5 @@ export const USAGE = {
   noFolder: `--from-open-factory needs a folder: the one that holds ${FACTORY_FILE}.`,
   factoryFileLeftOut: `${FACTORY_FILE} cannot be left out: nothing of a factory folder is read without it.`,
   /** `what`: what asks for a diagram to be made or named, such as --file or "A diagram's name". */
-  makesNothing: (what: string): string => `${what} does not go with --from-open-factory: a factory folder cannot be drawn yet, so nothing is made.`,
+  makesNothing: (what: string): string => `${what} does not go with --dry-run: it makes nothing.`,
 } as const

@@ -1,0 +1,11 @@
+description: A Mac for the layout program.
+instanceShape:
+  vcpus: 4
+  memoryGb: 16
+platform:
+  os: macos
+  arch: arm64
+  mac:
+    version: "15"
+capabilities:
+  computerUse: true

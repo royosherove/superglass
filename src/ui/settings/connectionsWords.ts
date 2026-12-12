@@ -27,3 +27,9 @@ export const NO_AGENT_LISTED = 'The server lists no agent.'
 export const LOOK = 'Look for agents'
 export const LOOKING = 'Looking'
 export const LOOK_AGAIN = 'Look again'
+
+/** Over the lines that are left to run for an agent that cannot answer yet: where they are run, and what to press after them. */
+export const RUN_THESE = `The server lists these. Run them in a terminal on this computer, then press "${LOOK_AGAIN}":`
+
+/** The name of the button beside such a line: it says what it copies. */
+export const copyLineName = (line: string): string => `Copy: ${line}`

@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- `superglass new --from-open-factory <folder>` draws a factory folder written in the Open Factory Spec: its
+  stages, gates, workers, automations, runners and scorers become shapes of the pack "Open Factory Spec" on
+  layers, joined by lines. Nothing in the folder is run, and `--dry-run` still only says what the folder holds.
+- When an agent cannot answer yet, Settings (Agent, Connections) shows the commands that are left to run in a
+  terminal, each with a button that copies it: for Claude Code and Codex CLI the one that installs it and the
+  one that signs you in; for Kiro CLI, once it is installed, the one that signs you in. Then press "Look again".
 - To stop your agent from the diagram, press the "Agent at work" sign at the bottom right, then "Stop the
   agent". In the simple UI that sign now shows for your own agent too, and the line above the diagram no
   longer says "Agent at work".
