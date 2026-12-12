@@ -156,6 +156,19 @@ function without<T extends Pick<ArchDocument, 'nodes'>>(content: T, shape: ID): 
 /** What memory holds as the loops of a diagram, by id: also a loop that no reader is handed. */
 const held = (content: Pick<ArchDocument, 'loops'>) => Object.keys(content.loops ?? {})
 
+describe('what memory holds in a loop\'s place', () => {
+  it('a loop in memory whose colour is no text stops no question about loops', () => {
+    for (const color of [undefined, null, 7]) {
+      const doc = looped()
+      putHomeLoop(doc, { ...loop('h3', 'c', 'a'), color: color as unknown as string })
+      expect(whyNoHomeLoop(doc, 'a', 'c')).toBeNull()
+      expect(whyNoHomeLoop(doc, 'c', 'a')).toEqual({ why: 'taken', by: 'h3' })
+      expect(nextHomeLoopColor(doc, 'c')).toBe(HOME_LOOP_COLORS[0])
+      expect(nextHomeLoopColor(doc, 'a')).toBe(HOME_LOOP_COLORS[1])
+    }
+  })
+})
+
 describe('a new loop and a changed one', () => {
   it('a new colour alone is taken: a loop does not stand in its own way', () => {
     const doc = looped()
@@ -243,6 +256,17 @@ describe('a loop whose shape is gone', () => {
     const above = { ...row(), openDiagramId: 'g', trail: [{ ...contentOf(looped()), diagramId: null, viaNodeId: 'a' }] }
     const left = withoutLostHomeLoops(above, { ...above, trail: [without(above.trail[0], 'c')] })
     expect(held(trailOf(left)[0])).toEqual(['h1'])
+  })
+
+  it('a diagram that holds loops and no record of shapes loses them, and nothing throws', () => {
+    const { nodes: _, ...bare } = contentOf(looped())
+    const shapeless = bare as unknown as SubDiagram
+    expect(homeLoopsOf(shapeless)).toEqual([])
+    const prev = row()
+    const laid = withoutLostHomeLoops(prev, { ...prev, diagrams: { g: { ...shapeless, id: 'g', name: 'Inside' } } })
+    expect('loops' in subDiagramsOf(laid).g).toBe(false)
+    const again = withoutLostHomeLoops(laid, { ...laid, diagrams: { g: { ...subDiagramsOf(laid).g, loops: { h1: loop('h1', 'a', 'b') } } } })
+    expect('loops' in subDiagramsOf(again).g).toBe(false)
   })
 
   it('nothing is copied when no loop is lost', () => {

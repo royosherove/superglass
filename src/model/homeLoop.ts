@@ -23,9 +23,12 @@ export function homeLoopsOf(content: Loops): HomeLoop[] {
   return Object.values(content.loops ?? {}).filter(standsIn(content))
 }
 
-/** Whether what a diagram holds as a loop stands in it: its home and its end are both shapes of the diagram. */
+/**
+ * Whether what a diagram holds as a loop stands in it: its home and its end are both shapes of the diagram. In a
+ * diagram that memory holds without a record of shapes no loop stands.
+ */
 function standsIn(content: Loops): (loop: HomeLoop | null) => boolean {
-  const isShape = (id: unknown) => typeof id === 'string' && Object.hasOwn(content.nodes, id)
+  const isShape = (id: unknown) => typeof id === 'string' && !!content.nodes && Object.hasOwn(content.nodes, id)
   return (loop) => isShape(loop?.home) && isShape(loop?.end)
 }
 
@@ -75,7 +78,8 @@ export function tallyHomeLoops(content: Loops): HomeLoopTally {
   const wears = (shape: ID, color: Color) => {
     const at = worn.get(shape) ?? { loops: 0, colors: new Set() }
     at.loops++
-    at.colors.add(color.toLowerCase())
+    // What memory holds as a colour may be no text: such a loop is counted and wears none.
+    if (typeof color === 'string') at.colors.add(color.toLowerCase())
     worn.set(shape, at)
   }
   const add = (loop: HomeLoop) => {
@@ -89,8 +93,9 @@ export function tallyHomeLoops(content: Loops): HomeLoopTally {
   for (const loop of homeLoopsOf(content)) add(loop)
   return {
     whyNot(home, end, but) {
-      if (!Object.hasOwn(content.nodes, home)) return { why: 'noHome' }
-      if (!Object.hasOwn(content.nodes, end)) return { why: 'noEnd' }
+      // A list of one id would be read as that id: only a text names a shape.
+      if (typeof home !== 'string' || !Object.hasOwn(content.nodes, home)) return { why: 'noHome' }
+      if (typeof end !== 'string' || !Object.hasOwn(content.nodes, end)) return { why: 'noEnd' }
       if (home === end) return { why: 'same' }
       const by = taken.get(home)?.get(end)
       return by === undefined || by === but ? null : { why: 'taken', by }
@@ -185,7 +190,7 @@ export function withoutLostHomeLoops(prev: ArchDocument, next: ArchDocument): Ar
     if (!content.loops) continue
     before ??= new Map(liveDiagrams(prev).map((was) => [was.id, was.content]))
     const was = before.get(id)
-    if (was?.nodes === content.nodes && was.loops === content.loops) continue
+    if (was && was.nodes === content.nodes && was.loops === content.loops) continue
     const stands = standsIn(content)
     const lost = Object.keys(content.loops).filter((loop) => !stands(content.loops?.[loop] ?? null))
     if (lost.length > 0) out = withoutHomeLoops(out, id, lost)

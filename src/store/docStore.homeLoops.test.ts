@@ -123,6 +123,18 @@ describe('the four actions of a loop', () => {
     expect(steps()).toBe(0)
   })
 
+  it('addHomeLoop and updateHomeLoop refuse a home or an end that is no text', () => {
+    const noText = ['n_north'] as unknown as string
+    const before = s().doc
+    expect(s().addHomeLoop({ home: noText, end: 'n_southwest' })).toBeNull()
+    expect(s().addHomeLoop({ home: 'n_southwest', end: noText })).toBeNull()
+    expect(s().updateHomeLoop('h_east', { home: noText })).toBe(false)
+    expect(s().updateHomeLoop('h_east', { end: noText })).toBe(false)
+    expect(s().doc).toBe(before)
+    expect(steps()).toBe(0)
+    expect(held()).toEqual(['h_east', 'h_north', 'h_southwest'])
+  })
+
   it('a loop past the most a diagram or a document keeps is not made', () => {
     s().setDocument(withManyHomeLoops(homeLoops(), LIMITS.loops - 3))
     expect(s().addHomeLoop({ home: 'n_east', end: 'n_north' })).toBeNull()
