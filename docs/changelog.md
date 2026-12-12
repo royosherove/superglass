@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- In the 3D view too, hold Ctrl (Cmd on a Mac) and drag one of a shape's dots to make a loop. Let go on another shape,
+  on the same layer or on another, and the loop runs between the two; let go on empty space and a new shape like the
+  first appears there with the loop to it.
 - In Basic, when data starts at two or more shapes, the dots from each starting shape now have their own
   colour and keep it all the way, so you can see where data came from when you press Play. There is nothing
   to set up, and older diagrams get it too. A connector that has a packet colour of its own still shows that

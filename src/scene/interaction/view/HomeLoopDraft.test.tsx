@@ -19,7 +19,8 @@ import { loadSample } from '../../../samples'
 import { useSim } from '../../../sim/simStore'
 import { useDoc } from '../../../store/docStore'
 import { useUI } from '../../../store/uiStore'
-import { drawnHomeLoop } from '../../homeLoops/drawn'
+import { archHeights } from '../../../geometry/homeLoopArch'
+import { archedHomeLoop, drawnHomeLoop, HOME_LOOP_SHADOW, SHADOW_DASHES } from '../../homeLoops/drawn'
 import type { DrawnHomeLoop } from '../../homeLoops/drawn'
 import { HomeLoopsView } from '../../homeLoops/HomeLoopsView'
 import { useVisuals } from '../visuals'
@@ -136,5 +137,29 @@ describe('the ghost of a drag from a connection dot', () => {
     const hits: THREE.Intersection[] = []
     ghost()?.traverse((part) => (part as THREE.Mesh).raycast?.(new THREE.Raycaster(new THREE.Vector3(0, 500, 0), new THREE.Vector3(0, -1, 0)), hits))
     expect(hits).toEqual([])
+  })
+
+  it('a ghost that stands up as an arch has one line more: the thin dashed line on the floor under it, in its own colour', () => {
+    const { doc } = useDoc.getState()
+    const [loop] = homeLoopsOf(doc)
+    const laid = layoutHomeLoops(doc).get(loop.id) as LaidHomeLoop
+    const drawn = archedHomeLoop(laid, doc.nodes[loop.home], doc.nodes[loop.end], '#ffb000', doc.settings.background, 0, archHeights(doc, laid))
+    expect(drawn.shadow?.pieces.length).toBeGreaterThan(0)
+    act(() => useVisuals.setState({ homeLoopDraft: { homeId: loop.home, over: null, drawn } }))
+    frame()
+    expect(parts()).toEqual({ lines: 2, heads: drawn.heads.length })
+    const dashed: { material: { dashSize: number; gapSize: number; linewidth: number; color: THREE.Color; depthTest: boolean }; geometry: { attributes: { instanceStart: { count: number } } } }[] = []
+    ghost()?.traverse((part) => {
+      const line = part as unknown as (typeof dashed)[number] & { isLineSegments2?: boolean; material: { dashed: boolean } }
+      if (line.isLineSegments2 && line.material.dashed) dashed.push(line)
+    })
+    expect(dashed).toHaveLength(1)
+    const [{ material, geometry }] = dashed
+    expect(geometry.attributes.instanceStart.count).toBe((drawn.shadow?.pieces.length ?? 0) / 2)
+    expect(material.linewidth).toBe(HOME_LOOP_SHADOW.width)
+    expect(material.dashSize).toBe(SHADOW_DASHES.dash * HOME_LOOP_SHADOW.width)
+    expect(material.gapSize).toBe(SHADOW_DASHES.gap * HOME_LOOP_SHADOW.width)
+    expect(material.color.getHexString()).toBe(new THREE.Color(drawn.shadow?.color).getHexString())
+    expect(material.depthTest).toBe(false)
   })
 })

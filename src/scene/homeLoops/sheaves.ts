@@ -365,7 +365,7 @@ interface Kept extends LoopToDraw {
 }
 
 /** What is drawn of a loop: flat, or with its way back as an arch where it has the heights of one. */
-const drawLoop = ({ laid, home, end, color, background, level, arch }: LoopToDraw): DrawnHomeLoop =>
+export const drawLoop = ({ laid, home, end, color, background, level, arch }: Omit<LoopToDraw, 'id' | 'slot'>): DrawnHomeLoop =>
   arch ? archedHomeLoop(laid, home, end, color, background, level, arch) : drawnHomeLoop(laid, home, end, color, background, level)
 
 export function createHomeLoopSheaves(): HomeLoopSheaves {

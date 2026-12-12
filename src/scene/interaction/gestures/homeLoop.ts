@@ -1,4 +1,5 @@
 import { addHomeLoopBetween } from '../../../commands/defs/homeLoop'
+import { archHeights } from '../../../geometry/homeLoopArch'
 import { crowdedHomeLoops, HOME_LOOP_DRAFT, homeLoopByHand, layoutHomeLoops } from '../../../geometry/homeLoopLayout'
 import type { HomeLoopByHand, LaidHomeLoop } from '../../../geometry/homeLoopLayout'
 import { nextHomeLoopColor } from '../../../model/homeLoop'
@@ -7,9 +8,11 @@ import type { ArchDocument, Color, ID, NodeItem, Vec2 } from '../../../model/typ
 import { getDoc } from '../../../store/docStore'
 import { shapesShownIn } from '../../../store/selectors'
 import { useUI } from '../../../store/uiStore'
+import { loopsStandArched } from '../../homeLoops/arched'
 import { drawnHomeLoop } from '../../homeLoops/drawn'
 import type { DrawnHomeLoop } from '../../homeLoops/drawn'
-import { activeGrid, addConnectedCopy, addCopyWithLoop, spotBeside } from '../create'
+import { drawLoop } from '../../homeLoops/sheaves'
+import { activeGrid, addConnectedCopy, addCopyWithLoop, sayNoSpot, spotBeside } from '../create'
 import type { DotSide } from '../dots'
 import type { Gesture } from '../gesture'
 import { pickNode } from '../pick'
@@ -22,7 +25,8 @@ import type { HomeLoopDraftShown } from '../visuals'
 /**
  * What a drag reads of the diagram at every move: the shapes that are shown, among which a loop is laid as the
  * view lays the loops that are there, the height of the home's layer and the colour the loop will have. Each
- * walks every shape or every loop, so it is kept while the document and what is shown stand.
+ * walks every shape or every loop, so it is kept while the document and what is shown stand. With them, whether
+ * the view stands a loop up as an arch.
  */
 interface Read {
   doc: ArchDocument
@@ -30,26 +34,31 @@ interface Read {
   shown: ReadonlySet<ID>
   level: number
   color: Color
+  arched: boolean
 }
 
 function readOf(doc: ArchDocument, home: NodeItem, kept: Read | null): Read {
-  const { shownNodeIds } = useUI.getState()
-  if (kept?.doc === doc && kept.shownNodeIds === shownNodeIds) return kept
-  return { doc, shownNodeIds, shown: shapesShownIn(doc, shownNodeIds), level: layerElevation(doc, home.layerId), color: nextHomeLoopColor(doc, home.id) }
+  const { shownNodeIds, viewMode } = useUI.getState()
+  const arched = loopsStandArched(viewMode)
+  if (kept?.doc === doc && kept.shownNodeIds === shownNodeIds && kept.arched === arched) return kept
+  return { doc, shownNodeIds, shown: shapesShownIn(doc, shownNodeIds), level: layerElevation(doc, home.layerId), color: nextHomeLoopColor(doc, home.id), arched }
 }
 
 /**
  * Drawing a loop out of a shape: a drag from one of its connection dots with Mod held at the press, to another
  * shape or to empty space. The press decides: the drag stays a loop when the key is let go. The controller starts
- * it only in a view that draws loops, and never on a zone.
+ * it in both views, and never on a zone.
  *
  * While it is dragged a ghost of the loop runs from the shape to the pointer (`useVisuals.homeLoopDraft`, drawn
- * by view/HomeLoopDraft.tsx). Over a shape that can be its end (`homeLoopByHand`) the ghost lies as the loop
- * will lie and the shape wears the ring; a release there makes the loop and picks it, as "Add a loop" does
+ * by view/HomeLoopDraft.tsx). Over a shape that can be its end (`homeLoopByHand`) the ghost is the loop as the
+ * view will draw it (`drawLoop`: flat, or in the 3D view with its way back as an arch) and the shape wears the
+ * ring; out to a place it lies on the floor in both views. A release on the shape makes the loop and picks it, as "Add a loop" does
  * (`addHomeLoopBetween`): one undo step. The end is a shape that takes a press and is no zone; anything else under
  * the pointer is empty space, and a release there adds a shape like the first at that place with the loop to it
  * (`addCopyWithLoop`): one undo step too. A release makes nothing back on the shape it left, and on a shape that
- * has this loop already, that lies on the first, or where the loop would overlap another.
+ * has this loop already, that lies on the first, or where the loop would overlap another. Over no shape, where
+ * the pointer meets no floor of the home's layer (in the 3D view the layer is seen edge-on, or the pointer is above
+ * its horizon), a release makes nothing and says why, as a connector let go there does (`sayNoSpot`).
  * Nothing is written before the release, and the loops that are drawn stay as they lie until then.
  *
  * A press that does not travel is the click on a dot that it is without the key: it adds a shape like its own
@@ -57,7 +66,8 @@ function readOf(doc: ArchDocument, home: NodeItem, kept: Read | null): Read {
  *
  * The rule of a shape is asked when the pointer comes onto it, not at every move over it, and the loops are
  * laid out at most once a move: on the move that comes onto a shape that has no room, the ghost stays as it was
- * drawn a move before. A move over a shape that can be the end asks nothing but which shape is under the pointer.
+ * drawn a move before. A move over a shape that can be the end asks nothing but which shape is under the pointer:
+ * the heights of an arch are asked with the rule, as the pointer comes onto the shape.
  */
 export function createHomeLoopGesture(press: PressInfo, source: { nodeId: ID; side: DotSide }): Gesture {
   let dragging = false
@@ -68,6 +78,8 @@ export function createHomeLoopGesture(press: PressInfo, source: { nodeId: ID; si
   let asked: { read: Read; endId: ID; answer: HomeLoopByHand; drawn: DrawnHomeLoop | null } | null = null
   /** The pointer on the plane of the home's layer, where it last met it. */
   let place: Vec2 | null = null
+  /** Whether the pointer is back on the shape that the drag left: the ghost says nothing of it. */
+  let onHome = false
 
   const show = (over: HomeLoopDraftShown['over'], drawn: DrawnHomeLoop | null, overEmpty = false): void => {
     useVisuals.setState({ homeLoopDraft: { homeId: source.nodeId, over, drawn, overEmpty } })
@@ -80,12 +92,18 @@ export function createHomeLoopGesture(press: PressInfo, source: { nodeId: ID; si
     if (!home || !dragging) return show(null, null)
     const ray = rayAt(p.clientX, p.clientY)
     const under = ray ? pickNode(doc, ray, (node) => node.kind !== 'zone' && nodeReacts(doc, node)) : null
-    if (under?.id === home.id) return show(null, null)
+    onHome = under?.id === home.id
+    if (onHome) return show(null, null)
 
     read = readOf(doc, home, read)
-    const { shown, level, color } = read
-    const draw = (laid: LaidHomeLoop | undefined, end: NodeItem | null): DrawnHomeLoop | null =>
-      laid && !laid.unseen ? drawnHomeLoop(laid, home, end, color, doc.settings.background, level) : null
+    const { shown, level, color, arched } = read
+    const { background } = doc.settings
+    const draw = (laid: LaidHomeLoop | undefined, end: NodeItem | null): DrawnHomeLoop | null => {
+      if (!laid || laid.unseen) return null
+      // An arch stands on two shapes: out to a place the ghost lies on the floor.
+      if (!end) return drawnHomeLoop(laid, home, null, color, background, level)
+      return drawLoop({ laid, home, end, color, background, level, arch: arched ? archHeights(doc, laid) : null })
+    }
 
     let laidOutNow = false
     if (under && (asked?.read !== read || asked.endId !== under.id)) {
@@ -141,6 +159,7 @@ export function createHomeLoopGesture(press: PressInfo, source: { nodeId: ID; si
       if (!dragging) addConnectedCopy(home.id, source.side, spotBeside(home, source.side, activeGrid(p.mods)))
       else if (draft?.over?.why === null) addHomeLoopBetween(home.id, draft.over.endId)
       else if (draft?.overEmpty && place) addCopyWithLoop(home.id, source.side, place)
+      else if (!draft?.over && !onHome) sayNoSpot(p.clientX, p.clientY, home.layerId)
       return 'done'
     },
 

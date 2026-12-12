@@ -1,10 +1,12 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 // The rule of a shape and the layout of the loops, as they are: counted, so that a row can say how often a drag asks them.
 vi.mock('../../../geometry/homeLoopLayout', async (original) => {
   const real = await original<typeof import('../../../geometry/homeLoopLayout')>()
   return { ...real, layoutHomeLoops: vi.fn(real.layoutHomeLoops), homeLoopByHand: vi.fn(real.homeLoopByHand) }
 })
+/** Whether the sight of the stand-in camera meets the floor of a layer: a row that looks past its horizon says no. */
+const sight = vi.hoisted(() => ({ meetsFloor: true }))
 /**
  * A stand-in camera that looks straight down with one pixel per world unit: a pointer at client (x, y) is over
  * the layer-plane point (x, z = y). Everything else is the real thing.
@@ -12,7 +14,7 @@ vi.mock('../../../geometry/homeLoopLayout', async (original) => {
 vi.mock('../../bridge', () => ({
   bridge: { camera: null, root: null, store: null, pointer: { clientX: 0, clientY: 0, overStage: false } },
   pointerRay: (x: number, y: number) => ({ origin: { x, y: 5000, z: y }, direction: { x: 0, y: -1, z: 0 } }),
-  screenToPlane: (x: number, y: number, planeY: number) => ({ x, y: planeY, z: y }),
+  screenToPlane: (x: number, y: number, planeY: number) => (sight.meetsFloor ? { x, y: planeY, z: y } : null),
   worldToScreen: (p: { x: number; z: number }) => ({ x: p.x, y: p.z, behind: false }),
   invalidate: () => {},
 }))
@@ -32,7 +34,9 @@ import { useDoc } from '../../../store/docStore'
 import { useUI } from '../../../store/uiStore'
 import { homeLoopRefusalSays } from '../../../ui/chrome/hints'
 import { drawnHomeLoop } from '../../homeLoops/drawn'
-import { spotBeside } from '../create'
+import type { DrawnHomeLoop } from '../../homeLoops/drawn'
+import { drawLoop, loopsToDraw } from '../../homeLoops/sheaves'
+import { sayNoSpot, spotBeside } from '../create'
 import { overlapsSource } from '../dots'
 import type { Gesture } from '../gesture'
 import type { Mods, PointerSample, PressInfo } from '../pointer'
@@ -378,6 +382,125 @@ describe('by hand no loop is made that would overlap another', () => {
     expect(draft()?.over).toEqual({ endId: 'b', why: 'full' })
     gesture.release(at(300, 0))
     expect(kept()).toEqual(before)
+  })
+})
+
+describe('in the 3D view the ghost over a shape is the loop as that view draws it', () => {
+  /** The row of shapes with one more on the layer above, clear of the others as the stand-in camera sees them. */
+  const WITH_ONE_ABOVE: NodeSpec[] = [...ROW, { id: 'u', x: 300, z: -300, label: 'Above', layerId: 'upper' }]
+  /** What the 3D view draws of a loop of the document. */
+  const asTheViewDraws = (id: ID): DrawnHomeLoop => drawLoop(loopsToDraw(doc(), layoutHomeLoops(doc()), 1, true).filter((loop) => loop.id === id)[0])
+  const heights = (drawn: DrawnHomeLoop | null | undefined): number[] => (drawn?.segments ?? []).map((point) => point.y)
+
+  beforeEach(() => {
+    load(WITH_ONE_ABOVE)
+    useUI.setState({ viewMode: '3d' })
+  })
+
+  it.each([
+    ['on the layer of the first', 'b', [300, 10]],
+    ['on the layer above', 'u', [300, -300]],
+  ] as const)('an end %s wears the ring and the ghost stands up as an arch; the release makes the loop in one step, picked, drawn where its ghost stood', (_where, endId, place) => {
+    const before = steps()
+    const gesture = dragTo([200, -100], place)
+    expect(draft()?.over).toEqual({ endId, why: null })
+    const ghost = draft()?.drawn
+    expect(Math.max(...heights(ghost))).toBeGreaterThan(Math.min(...heights(ghost)) + 20)
+    expect(steps()).toBe(before)
+    gesture.release(at(place[0], place[1]))
+    const [made] = homeLoopsOf(doc())
+    expect(loops()).toEqual([`a>${endId}`])
+    expect(steps()).toBe(before + 1)
+    expect(useUI.getState().pickedHomeLoopId).toBe(made.id)
+    expect(useUI.getState().selection).toEqual({ nodeIds: [], edgeIds: [] })
+    // The pieces, the arrowheads and the line under the arch of the ghost are those of the loop that is drawn now.
+    expect(asTheViewDraws(made.id)).toEqual(ghost)
+    useDoc.getState().undo()
+    expect(loops()).toEqual([])
+    useDoc.getState().redo()
+    expect(loops()).toEqual([`a>${endId}`])
+  })
+
+  it('the ghost stands still over the shape: it is the one drawn as the pointer came onto the shape', () => {
+    const gesture = dragTo([200, -100], [300, 0])
+    const ghost = draft()?.drawn
+    expect(ghost?.shadow).toBeDefined()
+    gesture.move(at(310, 12))
+    gesture.move(at(290, -8))
+    expect(draft()?.drawn).toBe(ghost)
+    gesture.cancel()
+  })
+
+  it('over empty space the ghost lies on the floor of the first shape, out to the pointer', () => {
+    const gesture = dragTo([200, -150], [300, -150])
+    expect(draft()).toMatchObject({ over: null, overEmpty: true })
+    expect(new Set(heights(draft()?.drawn)).size).toBe(1)
+    gesture.cancel()
+  })
+
+  it('a pair that has its loop gets no ring, and the release makes nothing', () => {
+    load(WITH_ONE_ABOVE, [['a', 'b']])
+    useUI.setState({ viewMode: '3d' })
+    const before = kept()
+    const gesture = dragTo([200, -100], [300, 10])
+    expect(draft()?.over).toEqual({ endId: 'b', why: 'taken' })
+    gesture.release(at(300, 10))
+    expect(kept()).toEqual(before)
+  })
+
+  it('Escape leaves the document, the selection and the pick as they were', () => {
+    const before = kept()
+    dragTo([200, -100], [300, 10]).cancel()
+    expect(draft()).toBeNull()
+    expect(kept()).toEqual(before)
+    expect(kept().doc).toBe(before.doc)
+  })
+})
+
+describe('in the 3D view a loop let go on empty space', () => {
+  beforeEach(() => useUI.setState({ viewMode: '3d' }))
+  afterEach(() => {
+    sight.meetsFloor = true
+  })
+
+  it('on the floor of the first shape: one shape like the first there, on the grid and on its layer, with the loop to it, selected with its name open', () => {
+    const before = kept()
+    dragTo([200, -100], [447, -153]).release(at(447, -153))
+    const made = Object.values(doc().nodes).filter((node) => !(node.id in before.doc.nodes))
+    expect(made).toHaveLength(1)
+    expect(made[0]).toMatchObject({ kind: doc().nodes.a.kind, layerId: 'base', position: { x: 440, z: -160 } })
+    expect(loops()).toEqual([`a>${made[0].id}`])
+    expect(steps()).toBe(before.steps + 1)
+    expect(useUI.getState().selection).toEqual({ nodeIds: [made[0].id], edgeIds: [] })
+    expect(useUI.getState().editing).toEqual({ type: 'node', id: made[0].id })
+    expect(toasts()).toEqual([])
+  })
+
+  it('a release that meets no floor of the layer makes no shape, no loop and no step, and says why as a connector let go there does', () => {
+    const before = kept()
+    const gesture = dragTo([200, -100], [447, -153])
+    sight.meetsFloor = false
+    gesture.release(at(447, -153))
+    const said = toasts()
+    expect({ ...kept(), toasts: [] }).toEqual(before)
+    expect(kept().doc).toBe(before.doc)
+    useUI.setState({ toasts: [] })
+    sayNoSpot(447, -153, 'base')
+    expect(said).toHaveLength(1)
+    expect(said).toEqual(toasts())
+  })
+
+  it('back on the first shape, and on a shape that has this loop, a release says nothing where no floor is met', () => {
+    load(ROW, [['a', 'b']])
+    useUI.setState({ viewMode: '3d' })
+    const before = kept()
+    for (const place of [[40, 10], [300, 10]] as const) {
+      const gesture = dragTo([200, -100], place)
+      sight.meetsFloor = false
+      gesture.release(at(place[0], place[1]))
+      expect(kept()).toEqual(before)
+      sight.meetsFloor = true
+    }
   })
 })
 

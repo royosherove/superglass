@@ -14,6 +14,7 @@ import { pixelScale } from '../handles/pointer'
 import { interaction } from '../interaction'
 import { rayAt } from '../interaction/pointer'
 import { homeLoopReacts } from '../interaction/reach'
+import { loopsStandArched } from './arched'
 import { HOME_LOOP_LOOK } from './drawn'
 import { homeLoopAt } from './homeLoopAt'
 import type { LineOfSight } from './homeLoopAt'
@@ -60,7 +61,7 @@ function reactsNow(id: ID): boolean {
 
 export function HomeLoopsView() {
   const doc = useDoc((s) => s.doc)
-  const arched = useUI((s) => s.viewMode === '3d')
+  const arched = useUI((s) => loopsStandArched(s.viewMode))
   const shown = useShapesShown()
   const [drawn] = useState(createHomeLoopSheaves)
   const [travel] = useState(createTravelClock)

@@ -2,11 +2,11 @@ import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { clientAndItsNorthDot, glide } from './dotPull.ts'
 import type { Spot } from './dotPull.ts'
-import { edgeCount, homeLoopCount, nodeCount, openApp, shapeOnPage, ui, viewAtRest } from './helpers.ts'
+import { edgeCount, homeLoopCount, homeLoopHeights, nodeCount, openApp, shapeOnPage, ui, viewAtRest } from './helpers.ts'
 
 /**
  * A loop is made by a drag from a connection dot with Ctrl held (Cmd on a Mac) at the press, to another shape or
- * to empty space, in the flat view: real drags with a real pointer on the tiny example (a box "Client", a diamond
+ * to empty space, in both views: real drags with a real pointer on the tiny example (a box "Client", a diamond
  * "Route" and a round "Database" in a row). What is read is what the stage draws, which loop is picked, what is
  * selected and what the status line says.
  */
@@ -229,5 +229,87 @@ test('a drag from a dot with the key held, let go on empty space, adds a shape l
     await drawn(page, 1)
     expect(await inHand(page)).toMatchObject({ alone: true, likeClient: true, nameOpen: true })
     expect(await picked(page)).toBeNull()
+  })
+})
+
+/**
+ * How far the line of the ghost of a drag stands up right now, in the diagram's units: its highest point over its
+ * lowest. Zero where the stage draws no ghost.
+ */
+const ghostStandsUp = (page: Page) =>
+  page.evaluate(() => {
+    type GhostLine = { isLineSegments2?: boolean; geometry: { attributes: { instanceStart: { data: { array: Float32Array } } } } }
+    const scene = window.__app.bridge.root!.scene as unknown as { getObjectByName(name: string): { children: GhostLine[] } | undefined }
+    // The line of the ghost is the first thing drawn of it. Each of its points is three numbers: the second is its height.
+    const line = scene.getObjectByName('home-loop-draft')?.children[0]
+    if (!line?.isLineSegments2) return 0
+    const heights = Array.from(line.geometry.attributes.instanceStart.data.array).filter((_, at) => at % 3 === 1)
+    return Math.max(...heights) - Math.min(...heights)
+  })
+
+test('in the 3D view a drag from a dot with the key held makes a loop to another shape, its ghost standing up as the arch it will be; let go on empty space it adds a shape like the first with a loop to it; without the key it pulls a connector', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await openApp(page, 'mode=3d&sample=tiny')
+  await viewAtRest(page)
+  const [shapes, connectors] = await counts(page)
+  await drawn(page, 0)
+
+  await test.step('to "Route": the ghost stands up while the pointer is down; the release makes the loop, an arch, picked; one Undo takes it away', async () => {
+    await dragFromTheDot(page, await shapeOnPage(page, 'n_b'), true, async () => {
+      expect(await homeLoopCount(page)).toBe(0)
+      await expect(statusLine(page)).toHaveText('Release to make the loop to "Route". Esc cancels.')
+      await expect.poll(() => ghostStandsUp(page)).toBeGreaterThan(20)
+    })
+    await drawn(page, 1)
+    const loop = await picked(page)
+    expect(loop).not.toBeNull()
+    expect(await selected(page)).toBe(0)
+    expect(await counts(page)).toEqual([shapes, connectors])
+    const heights = await homeLoopHeights(page, loop!)
+    expect(heights!.highest).toBeGreaterThan(heights!.lowest + 20)
+    await page.keyboard.press('ControlOrMeta+z')
+    await drawn(page, 0)
+  })
+
+  await test.step('to empty space: the line says what a release does there; the release adds a shape like "Client" on the grid with the loop to it, its name open; one Undo takes both away', async () => {
+    await viewAtRest(page)
+    await dragFromTheDot(page, await aboveClient(page), true, async () => {
+      await expect(statusLine(page)).toHaveText('Release on a shape to make the loop, or on empty space to add a shape with the loop to it. Esc cancels.')
+      expect(await counts(page)).toEqual([shapes, connectors])
+      expect(await homeLoopCount(page)).toBe(0)
+    })
+    await expect.poll(() => counts(page)).toEqual([shapes + 1, connectors])
+    await drawn(page, 1)
+    const shape = await inHand(page)
+    expect(shape).toMatchObject({ alone: true, likeClient: true, nameOpen: true })
+    expect(await picked(page)).toBeNull()
+    const grid = await page.evaluate(() => window.__app.useDoc.getState().doc.settings.gridSize as number)
+    expect([shape.at.x % grid, shape.at.z % grid].map(Math.abs)).toEqual([0, 0])
+    await page.keyboard.type('Cache')
+    await page.keyboard.press('Enter')
+    await expect.poll(() => nameOf(page, shape.id)).toBe('Cache')
+    await page.keyboard.press('ControlOrMeta+z')
+    await expect.poll(() => counts(page)).toEqual([shapes, connectors])
+    await drawn(page, 0)
+  })
+
+  await test.step('without the key, to "Database": the line ends with how a loop is made, and the release makes a connector and no loop', async () => {
+    await viewAtRest(page)
+    await dragFromTheDot(page, await shapeOnPage(page, 'n_c'), false, async () => {
+      await expect(statusLine(page)).toHaveText(/ (Ctrl|Cmd) \+ drag a dot makes a loop\.$/)
+    })
+    await expect.poll(() => counts(page)).toEqual([shapes, connectors + 1])
+    await drawn(page, 0)
+  })
+
+  await test.step('in the simple interface the drag to "Route" makes the loop, picked', async () => {
+    await openApp(page, 'mode=3d&sample=tiny&shell=lean')
+    await viewAtRest(page)
+    await drawn(page, 0)
+    await dragFromTheDot(page, await shapeOnPage(page, 'n_b'), true)
+    await drawn(page, 1)
+    expect(await picked(page)).not.toBeNull()
   })
 })

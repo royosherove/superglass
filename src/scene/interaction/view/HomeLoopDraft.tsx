@@ -10,8 +10,8 @@ import { tuneLineMaterial } from '../../edges/lineMaterial'
 import type { EdgeLineObject } from '../../edges/lineMaterial'
 import { MIN_HEAD_PX, MIN_LINE_PX } from '../../edges/look'
 import { worldPerPixel } from '../../edges/screen'
-import { HOME_LOOP_LOOK } from '../../homeLoops/drawn'
-import type { DrawnHomeLoop } from '../../homeLoops/drawn'
+import { HOME_LOOP_LOOK, HOME_LOOP_SHADOW, SHADOW_DASHES } from '../../homeLoops/drawn'
+import type { DrawnHomeLoop, LoopShadow } from '../../homeLoops/drawn'
 import { useVisuals } from '../visuals'
 import { DropTarget } from './ConnectionPreview'
 import { noRaycast, RENDER_ORDER } from './screen'
@@ -29,6 +29,29 @@ function DraftHead({ head, color }: { head: HeadPlacement; color: string }) {
       <primitive object={coneGeometry()} attach="geometry" />
       <meshBasicMaterial color={color} toneMapped={false} depthTest={false} depthWrite={false} />
     </mesh>
+  )
+}
+
+/** The line on the floor under a ghost that stands up as an arch: thin and dashed as under a drawn one, and over the diagram as the ghost is. */
+function DraftShadow({ shadow }: { shadow: LoopShadow }) {
+  const points = useMemo(() => shadow.pieces.map(({ x, y, z }): [number, number, number] => [x, y, z]), [shadow.pieces])
+  return (
+    <Line
+      segments
+      points={points}
+      color={shadow.color}
+      lineWidth={HOME_LOOP_SHADOW.width}
+      worldUnits
+      dashed
+      dashSize={SHADOW_DASHES.dash * HOME_LOOP_SHADOW.width}
+      gapSize={SHADOW_DASHES.gap * HOME_LOOP_SHADOW.width}
+      alphaToCoverage
+      toneMapped={false}
+      depthTest={false}
+      depthWrite={false}
+      renderOrder={RENDER_ORDER.preview}
+      raycast={noRaycast}
+    />
   )
 }
 
@@ -65,13 +88,15 @@ function DraftLine({ drawn }: { drawn: DrawnHomeLoop }) {
       {drawn.heads.map((head, at) => (
         <DraftHead key={at} head={head} color={drawn.color} />
       ))}
+      {drawn.shadow && drawn.shadow.pieces.length > 0 && <DraftShadow shadow={drawn.shadow} />}
     </>
   )
 }
 
 /**
- * What is drawn while a drag from a connection dot draws one out (gestures/homeLoop.ts): its ghost, one line and
- * its two arrowheads in the colour it will have, and the ring on the shape that a release would make it to.
+ * What is drawn while a drag from a connection dot draws one out (gestures/homeLoop.ts): its ghost, its line and
+ * its arrowheads in the colour it will have, under an arch the dashed line on the floor, and the ring on the shape
+ * that a release would make it to.
  * It is the editor's own part: it is none of the drawn ones, nothing travels on it and it takes no pointer. At
  * rest the scene holds nothing of it.
  */

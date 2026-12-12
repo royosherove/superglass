@@ -1710,14 +1710,16 @@ describe('a press on a piece of work of a run', () => {
       expect(ui().gesture).toBeNull()
     })
 
-    it('in the 3D view the key changes nothing', () => {
+    it('in the 3D view the key draws a loop out of the shape too', () => {
       useUI.setState({ viewMode: '3d' })
       scene = under(dot)
       fire('pointerdown', 0, -52, MOD)
-      expect(ui().gesture).toBe('connect')
-      expect(useVisuals.getState().homeLoopDraft).toBeNull()
+      expect(ui().gesture).toBe('homeLoop')
+      expect(useVisuals.getState().homeLoopDraft).not.toBeNull()
       escape()
       fire('pointerup', 0, -52, MOD)
+      expect(homeLoopsOf(doc())).toEqual([])
+      expect(ui().gesture).toBeNull()
     })
 
     it('a zone is no home: with the key held its dot connects as before', () => {

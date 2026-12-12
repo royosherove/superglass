@@ -298,7 +298,7 @@ describe('contextHint', () => {
     expect(contextHint(ctx({ tool: 'select', gesture: 'connect' }))).toContain('Release on empty space to choose a shape to connect to')
   })
 
-  describe('a connector that is dragged from a dot says how a loop is made, in the 2D view alone', () => {
+  describe('a connector that is dragged from a dot says how a loop is made, in both views', () => {
     const PLAIN = 'Release on a shape to connect. Release on empty space to choose a shape to connect to.'
     const dragged = (patch: Partial<HintContext> = {}, isMac = false) => contextHint(ctx({ gesture: 'connect', firstTakesLoop: true, keys: keyNames(isMac), ...patch }))
 
@@ -312,8 +312,12 @@ describe('contextHint', () => {
       expect(dragged().length).toBe(118)
     })
 
-    it('is silent about the loop in the 3D view, from a zone, and with the Connect tool', () => {
-      expect(dragged({ viewMode: '3d' })).toBe(PLAIN)
+    it('says the same in the 3D view', () => {
+      expect(dragged({ viewMode: '3d' })).toBe(dragged({ viewMode: '2d' }))
+      expect(dragged({ viewMode: '3d' }, true)).toBe(`${PLAIN} Cmd + drag a dot makes a loop.`)
+    })
+
+    it('is silent about the loop from a zone and with the Connect tool', () => {
       expect(dragged({ firstTakesLoop: false })).toBe(PLAIN)
       expect(dragged({ tool: 'connect' })).not.toContain('loop')
     })
