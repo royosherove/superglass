@@ -436,7 +436,7 @@ describe('every chord a tooltip shows is in the sheet (check 30)', () => {
           const where = `${label} of ${command.id} in ${name}${singleKeys ? '' : ', single keys off'}`
           expect(row, where).toBeDefined()
           if (commandMeta(command.id)?.family) continue
-          expect(row!.chords.map(formatChord), where).toContain(label)
+          expect(row!.chords.map((chord) => formatChord(chord)), where).toContain(label)
         }
         setSingleKeysEnabled(true)
       }

@@ -1,6 +1,7 @@
 import { ArrowDown, ArrowUp, ChevronLeft, TriangleAlert, X } from 'lucide-react'
 import { memo, useEffect, useId, useMemo, useRef, useState } from 'react'
 import type { CSSProperties, FocusEvent, KeyboardEvent, PointerEvent, ReactNode } from 'react'
+import { keyWord } from '../../../commands/registry'
 import { firstWords } from '../../../factory/story/captions'
 import type { StepRow } from '../../../factory/story/facts'
 import { outcomeWords } from '../../../factory/words'
@@ -107,8 +108,8 @@ function titleOf(row: StepRow, typed: { title?: string; say?: string } | null): 
 
 /** What the row in hand can be done to, each a command with the key the list has for it. */
 const ROW_DEEDS = [
-  { command: 'story.stepEarlier', key: 'Alt+Up', icon: <ArrowUp />, otherwise: () => moveStep(-1) },
-  { command: 'story.stepLater', key: 'Alt+Down', icon: <ArrowDown />, otherwise: () => moveStep(1) },
+  { command: 'story.stepEarlier', key: `${keyWord('Alt')}+Up`, icon: <ArrowUp />, otherwise: () => moveStep(-1) },
+  { command: 'story.stepLater', key: `${keyWord('Alt')}+Down`, icon: <ArrowDown />, otherwise: () => moveStep(1) },
   { command: 'story.deleteStep', key: 'Delete', icon: <X />, otherwise: deleteStep },
 ] as const
 

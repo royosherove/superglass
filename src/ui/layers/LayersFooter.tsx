@@ -1,6 +1,6 @@
 import { ChevronDown } from 'lucide-react'
 import { useId, useState } from 'react'
-import { IS_MAC } from '../../commands/registry'
+import { keyWord } from '../../commands/registry'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { Button, Field, Kbd, Slider, Switch, Tooltip } from '../kit'
@@ -31,7 +31,7 @@ import { SheetSlider } from './SheetSlider'
 import { readSheets, SHEETS_OFF, sheetsScope, sheetsText, sheetsTooltip, sheetTargets, slideSheets } from './sheetSolid'
 import { useTicks } from './ticks'
 
-const MOD_CLICK = modClickLabel(IS_MAC)
+const MOD_CLICK = modClickLabel(keyWord('Mod'))
 /**
  * Tooltip of the hint beside the Focus switch; the shortcut shown with it is `layer.focusToggle`. The click with
  * Cmd or Ctrl ticks a layer, and Focus works on the ticked layers.

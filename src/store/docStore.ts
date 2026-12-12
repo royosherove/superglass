@@ -1,5 +1,5 @@
 import { clampOffset, isCompassSide } from '../geometry/outline'
-import { produce } from 'immer'
+import { freeze, produce } from 'immer'
 import { create } from 'zustand'
 import { hasOfficialArt } from '../art/registry'
 import { arriveUpright, becomeConcept } from '../model/become'
@@ -652,7 +652,7 @@ export const useDoc = create<DocState>()((set, get) => ({
   setDocument: (doc) => {
     gestureBase = null
     created = null
-    set((s) => ({ doc, past: [], future: [], revision: s.revision + 1, dirty: false }))
+    set((s) => ({ doc: freeze(doc, true), past: [], future: [], revision: s.revision + 1, dirty: false }))
   },
 
   newDocument: (name) => get().setDocument(createDocument(name)),

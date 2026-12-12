@@ -113,7 +113,7 @@ function walkOf(nodes: LayerStack['nodes']): Walk {
     kept = walk(nodes)
     walks.set(nodes, kept)
   } else if (kept.read !== null && Object.isFrozen(nodes)) {
-    // The store freezes a drawing at its first edit: from then on the list cannot hold anything else.
+    // The store freezes a drawing as it comes on the stage and at every edit: from then on the list cannot hold anything else.
     kept.read = null
   }
   return kept

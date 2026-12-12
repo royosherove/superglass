@@ -9,7 +9,7 @@ import { gesturesInUse } from '../../ui/settings/choices'
 import { scrollInUse } from '../../ui/settings/scrollChoices'
 import { matchQuery } from '../fuzzy'
 import { commandHint, commandMeta } from '../meta'
-import { canonicalChord, chordTokens, COMMAND_GROUPS, IS_MAC, shownOrder } from '../registry'
+import { canonicalChord, chordTokens, COMMAND_GROUPS, keyWord, shownOrder } from '../registry'
 import type { Command, CommandGroup } from '../registry'
 import { liveChords } from '../singleKeys'
 import { twinChords, withTwins } from '../twins'
@@ -147,7 +147,7 @@ export const ANSWERS_WHEN: Readonly<Record<string, Readonly<Record<string, strin
 export const SAVED_VIEWS_ROW = 'family:view.saved'
 
 /** The words after the cap of that line: which saved view is reached another way there, and how. */
-export const ALT_AND_THE_KEY = `view 5 on this keyboard: ${IS_MAC ? 'Option' : 'Alt'} and the key, without Shift`
+export const ALT_AND_THE_KEY = `view 5 on this keyboard: ${keyWord('Alt')} and the key, without Shift`
 
 /**
  * How the sheet names the open view over its commands: the word on the view's tab, from the one table of names
@@ -447,15 +447,19 @@ export interface PointerRow {
 }
 
 /** The key to hold for "Mod" as people say it on this platform: Cmd on a Mac, Ctrl elsewhere. */
-const MOD_KEY = IS_MAC ? 'Cmd' : 'Ctrl'
+const MOD_KEY = keyWord('Mod')
 const MOD_WORDS = 'Cmd Command Ctrl Control Mod'
+/** The key that a chord spells Alt, as this keyboard names it, and both its names for the filter. */
+const ALT_KEY = keyWord('Alt')
+const ALT_WORDS = 'Alt Option'
 
 /** The pointer map (ARCHITECTURE.md section 4.4): what the mouse, trackpad or a finger does on the stage. */
 export const POINTER_MAP: PointerRow[] = [
   { input: 'Click a shape or connector', result: 'Selects it. Shift-click adds it to the selection or takes it out.' },
   {
     input: 'Drag a shape',
-    result: 'Moves it with the rest of the selection, snapping to the grid and to other shapes. Alt-drag duplicates, Shift keeps to one axis. A zone carries the shapes inside it.',
+    result: `Moves it with the rest of the selection, snapping to the grid and to other shapes. ${ALT_KEY}-drag duplicates, Shift keeps to one axis. A zone carries the shapes inside it.`,
+    search: ALT_WORDS,
   },
   {
     // The carry (scene/layerCarry): the two commands that do the same from the keyboard have rows of their own.
@@ -505,7 +509,7 @@ export const POINTER_MAP: PointerRow[] = [
   { get input() { return panOnSheet(gesturesInUse(), MOD_KEY) }, result: 'Pans the view.' },
   { input: 'Shift + scroll', result: 'Pans the view; a mouse wheel pans sideways.' },
   // The owner's word for it is "rotate" (Settings says "Rotate the 3D view"); the sheet keeps the app's "orbit" and is found by both.
-  { get input() { return orbitOnSheet(gesturesInUse(), MOD_KEY) }, result: 'Orbits the 3D view. Pans the 2D view.', search: 'rotate turn spin tilt around' },
+  { get input() { return orbitOnSheet(gesturesInUse(), MOD_KEY, ALT_KEY) }, result: 'Orbits the 3D view. Pans the 2D view.', search: `${ALT_WORDS} rotate turn spin tilt around` },
   { input: 'Right-click', result: 'Opens a menu for what is under the pointer.' },
   // In front of a room the pointer points (src/commands/presentPointer.ts) and the right button is the clicker's.
   {
@@ -527,8 +531,8 @@ export const POINTER_MAP: PointerRow[] = [
   { input: 'Drop or paste an image', result: 'Adds it as an image shape.' },
   {
     input: 'Drop or paste an SVG picture',
-    result: 'Makes a shape of the picture, which stands up as a layered relief in 3D. Hold Alt as you drop it to keep it a flat picture.',
-    search: 'artwork vector icon logo file token',
+    result: `Makes a shape of the picture, which stands up as a layered relief in 3D. Hold ${ALT_KEY} as you drop it to keep it a flat picture.`,
+    search: `${ALT_WORDS} artwork vector icon logo file token`,
   },
   {
     input: `${MOD_KEY} + click a layer in the layers panel`,

@@ -1,6 +1,7 @@
 import { BookOpen, ChartNoAxesGantt, Clapperboard, Funnel, Gauge, Hammer, ScanSearch } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { useSyncExternalStore } from 'react'
+import { keyWord } from '../../commands/registry'
 import { FACTORY_VIEWS, isBuiltInView } from '../../store/uiStore'
 import type { AnyView, FactoryLens, FactoryView } from '../../store/uiStore'
 import { factoryViewParts, onFactoryViewsChanged } from './slots'
@@ -191,7 +192,7 @@ export function viewsSentence(views: readonly AnyView[]): string {
   const five = views.filter(isBuiltInView)
   const added = views.filter((view) => !isBuiltInView(view))
   const names = five.map(viewName).join(', ')
-  const keys = five.includes('bottleneck') ? 'Shift+1 to Shift+4 and Alt+Shift+5' : 'Shift+1 to Shift+4'
+  const keys = five.includes('bottleneck') ? `Shift+1 to Shift+4 and ${keyWord('Alt')}+Shift+5` : 'Shift+1 to Shift+4'
   // Movie and Phases have no key (the keyboard trial fails for Alt+Shift with a digit): the sentence says where they are found.
   const found = five.filter((view) => view === 'movie' || view === 'phases')
   const keyed = five.length - found.length

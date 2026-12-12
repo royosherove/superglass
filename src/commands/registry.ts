@@ -117,6 +117,9 @@ const inputHolds = new Set<string>()
 export const IS_MAC =
   typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent || '')
 
+/** The keyboard in front of the person. */
+export const PLATFORM: Platform = IS_MAC ? 'mac' : 'other'
+
 const MODIFIER_ORDER = ['Ctrl', 'Alt', 'Shift', 'Mod'] as const
 
 /** Normalises a chord string: canonical modifier order, upper-case single letters. */
@@ -352,28 +355,40 @@ const KEY_SYMBOLS: Record<string, string> = {
   PageDown: 'PgDn',
 }
 
-/** Human-readable chord for the current platform: '⇧⌘Z' on macOS, 'Ctrl+Shift+Z' elsewhere. */
-export function formatChord(chord: string): string {
-  const parts = canonicalChord(chord).split('+')
-  const key = parts.pop() ?? ''
-  const keyLabel = KEY_SYMBOLS[key] ?? key
-  if (IS_MAC) {
-    const order = ['Ctrl', 'Alt', 'Shift', 'Mod']
-    return order.filter((m) => parts.includes(m)).map((m) => MAC_SYMBOLS[m]).join('') + keyLabel
-  }
-  const order = ['Mod', 'Ctrl', 'Alt', 'Shift']
-  return [...order.filter((m) => parts.includes(m)).map((m) => (m === 'Mod' ? 'Ctrl' : m)), keyLabel].join('+')
+/** A key that is held while another is pressed, as a chord spells it. */
+export type HeldKey = (typeof MODIFIER_ORDER)[number]
+
+/** The word for each held key on a Mac's keyboard and on every other. */
+const HELD_WORDS: Record<Platform, Record<HeldKey, string>> = {
+  mac: { Mod: 'Cmd', Alt: 'Option', Shift: 'Shift', Ctrl: 'Ctrl' },
+  other: { Mod: 'Ctrl', Alt: 'Alt', Shift: 'Shift', Ctrl: 'Ctrl' },
 }
 
-/** The chord split into display tokens, for rendering individual key caps: ['⇧', '⌘', 'Z']. */
-export function chordTokens(chord: string): string[] {
+/** The order in which a chord prints its held keys on each platform. */
+const HELD_ORDER: Record<Platform, readonly HeldKey[]> = { mac: MODIFIER_ORDER, other: ['Mod', 'Ctrl', 'Alt', 'Shift'] }
+
+/**
+ * A held key by its word, for a sentence: `keyWord('Alt')` is "Option" on a Mac and "Alt" elsewhere. This
+ * computer's platform unless another is asked for.
+ */
+export function keyWord(key: HeldKey, platform: Platform = PLATFORM): string {
+  return HELD_WORDS[platform][key]
+}
+
+/**
+ * The chord split into display tokens, for rendering individual key caps: ['⇧', '⌘', 'Z'] on a Mac,
+ * ['Ctrl', 'Shift', 'Z'] elsewhere. This computer's platform unless another is asked for.
+ */
+export function chordTokens(chord: string, platform: Platform = PLATFORM): string[] {
   const parts = canonicalChord(chord).split('+')
   const key = parts.pop() ?? ''
-  const order = IS_MAC ? ['Ctrl', 'Alt', 'Shift', 'Mod'] : ['Mod', 'Ctrl', 'Alt', 'Shift']
-  const mods = order
-    .filter((m) => parts.includes(m))
-    .map((m) => (IS_MAC ? MAC_SYMBOLS[m] : m === 'Mod' ? 'Ctrl' : m))
-  return [...mods, KEY_SYMBOLS[key] ?? key]
+  const held = HELD_ORDER[platform].filter((m) => parts.includes(m)).map((m) => (platform === 'mac' ? MAC_SYMBOLS[m] : keyWord(m, platform)))
+  return [...held, KEY_SYMBOLS[key] ?? key]
+}
+
+/** Human-readable chord: '⇧⌘Z' on macOS, 'Ctrl+Shift+Z' elsewhere. This computer's platform unless another is asked for. */
+export function formatChord(chord: string, platform: Platform = PLATFORM): string {
+  return chordTokens(chord, platform).join(platform === 'mac' ? '' : '+')
 }
 
 function reindex(): void {

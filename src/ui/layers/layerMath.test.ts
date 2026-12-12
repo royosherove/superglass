@@ -730,8 +730,8 @@ describe('layers in focus', () => {
   })
 
   it('names the click that ticks a layer the way the platform does', () => {
-    expect(modClickLabel(true)).toBe('Cmd-click')
-    expect(modClickLabel(false)).toBe('Ctrl-click')
+    expect(modClickLabel('Cmd')).toBe('Cmd-click')
+    expect(modClickLabel('Ctrl')).toBe('Ctrl-click')
   })
 
   // The click with Cmd or Ctrl ticks a layer now: the marker sends a person to the menu, which still adds one.

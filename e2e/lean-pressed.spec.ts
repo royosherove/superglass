@@ -3,7 +3,7 @@ import type { Locator, Page } from '@playwright/test'
 import { deletedSays } from '../src/factory/words/deleted.ts'
 import { CLASSIC_BARS_HERE, classicBarsAre, CONNECT, LINE_LOOK_HOLDS, LOOK_HOLDS, MORE, moreOf, PLAY, SHAPE, TEXT, WHAT_IT_DOES, WHAT_IT_IS } from '../src/factory/words/leanLines.ts'
 import { PART, PART_TITLE } from '../src/ui/inspector/partNames.ts'
-import { edgeCount, nodeCount, openApp, shapeOnPage, ui, viewAtRest } from './helpers.ts'
+import { edgeCount, nodeCount, openApp, settled, shapeOnPage, ui, viewAtRest } from './helpers.ts'
 
 /*
  * A PRESSED SHAPE IN THE SIMPLE UI (UI-v2): a press on one shape lays no bar of tools over the drawing. The
@@ -53,7 +53,6 @@ const DELETE = 'edit.delete'
 const OPTIONS = 'edit.options'
 const CLASSIC_BARS = 'view.shell.bars'
 
-const settled = (page: Page) => page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))))
 const box = async (locator: Locator): Promise<number[]> => {
   const { x, y, width, height } = (await locator.boundingBox())!
   return [x, y, width, height].map(Math.round)

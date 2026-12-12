@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import type { Locator, Page } from '@playwright/test'
 import { ADD_A_LAYER_ABOVE, HIDE, LAYER, LAYER_ALONE, LAYER_LIST_KEYS, LOCK, notShown, PLACE_SAYS, SEE_ALL, SHEET_NAMES, SHOW, UNLOCK } from '../src/factory/words/leanLines.ts'
-import { layerCount, nodeCount, openApp, shapeOnPage, ui, viewAtRest } from './helpers.ts'
+import { layerCount, nodeCount, openApp, settled, shapeOnPage, ui, viewAtRest } from './helpers.ts'
 
 /*
  * The layers at the foot of the simple UI, UI-v2 (an interface made around what a person does, which a newcomer
@@ -30,8 +30,6 @@ const RENAME = 'layer.rename'
 /** The seven places, by the name each sentence begins with, in the top line's order. */
 const SEVEN = Object.entries(PLACE_SAYS).map(([view, says]) => ({ view, name: says.slice(0, says.indexOf(':')) }))
 
-/** Two frames: the window is laid out again after a part went or came. */
-const settled = (page: Page) => page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))))
 const box = async (locator: Locator): Promise<{ left: number; top: number; right: number; bottom: number }> => {
   const { x, y, width, height } = (await locator.boundingBox())!
   return { left: x, top: y, right: x + width, bottom: y + height }

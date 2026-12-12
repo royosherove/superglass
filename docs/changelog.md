@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- On a Mac, the shortcuts sheet, the hints and the welcome card name the Option key ("Option-drag duplicates");
+  on Windows and Linux they name Alt. The status line under "show only" shows the key of Show everything as
+  the View menu does: Alt+Shift+Q on Windows and Linux.
 - A shape that is deleted takes its loops with it, and the Undo that brings back the shape brings back its
   loops. Until loops travel with their shapes, a loop is also removed when one of its shapes goes to another
   diagram (Wrap, Unwrap, or a move into a shape's diagram); Undo brings it back with the shape.

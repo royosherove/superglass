@@ -9,8 +9,10 @@ import {
   chordFromEvent,
   chordsFromEvent,
   chordThatRuns,
+  chordTokens,
   COMMAND_GROUPS,
   commandsForChord,
+  formatChord,
   getCommand,
   holdInput,
   inputHeld,
@@ -19,7 +21,9 @@ import {
   isEnabled,
   isHeldBack,
   isSingleKey,
+  keyWord,
   onCommandsChanged,
+  PLATFORM,
   registerCommands,
   runCommand,
   setSingleKeysEnabled,
@@ -61,6 +65,25 @@ describe('chords', () => {
 
   it('ignores bare modifier presses', () => {
     expect(chordFromEvent(key({ key: 'Shift', code: 'ShiftLeft', shiftKey: true }))).toBe('')
+  })
+
+  it('a held key is named as the keyboard in front of the person has it: Cmd and Option on a Mac, Ctrl and Alt elsewhere', () => {
+    const held = ['Mod', 'Alt', 'Shift', 'Ctrl'] as const
+    expect(held.map((key) => keyWord(key, 'mac'))).toEqual(['Cmd', 'Option', 'Shift', 'Ctrl'])
+    expect(held.map((key) => keyWord(key, 'other'))).toEqual(['Ctrl', 'Alt', 'Shift', 'Ctrl'])
+    expect(PLATFORM).toBe(IS_MAC ? 'mac' : 'other')
+    expect(held.map((key) => keyWord(key))).toEqual(held.map((key) => keyWord(key, PLATFORM)))
+  })
+
+  it("a chord is printed for either platform on any machine, the held keys in that platform's order", () => {
+    expect([formatChord('Shift+Alt+Q', 'mac'), formatChord('Shift+Alt+Q', 'other')]).toEqual(['⌥⇧Q', 'Alt+Shift+Q'])
+    expect([formatChord('Mod+Alt+Shift+K', 'mac'), formatChord('Mod+Alt+Shift+K', 'other')]).toEqual(['⌥⇧⌘K', 'Ctrl+Alt+Shift+K'])
+    expect([chordTokens('Ctrl+Alt+Shift+ArrowUp', 'mac'), chordTokens('Ctrl+Alt+Shift+ArrowUp', 'other')]).toEqual([['⌃', '⌥', '⇧', '↑'], ['Ctrl', 'Alt', 'Shift', '↑']])
+    for (const chord of ['Shift+Mod+Z', 'Alt+ArrowUp', 'F2']) {
+      expect([formatChord(chord), chordTokens(chord)]).toEqual([formatChord(chord, PLATFORM), chordTokens(chord, PLATFORM)])
+      expect(formatChord(chord, 'mac')).toBe(chordTokens(chord, 'mac').join(''))
+      expect(formatChord(chord, 'other')).toBe(chordTokens(chord, 'other').join('+'))
+    }
   })
 })
 

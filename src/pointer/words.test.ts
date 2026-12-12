@@ -79,7 +79,7 @@ describe('the sentences, in each of the four arrangements', () => {
   ])('name the three rows of the shortcuts sheet, no two alike: %j', (gestures, box, pan, orbit) => {
     expect(boxOnSheet(gestures, 'Ctrl')).toBe(box)
     expect(panOnSheet(gestures, 'Ctrl')).toBe(pan)
-    expect(orbitOnSheet(gestures, 'Ctrl')).toBe(orbit)
+    expect(orbitOnSheet(gestures, 'Ctrl', 'Alt')).toBe(orbit)
     expect(new Set([box, pan, orbit]).size).toBe(3)
   })
 

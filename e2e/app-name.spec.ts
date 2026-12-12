@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { NAME, TECH } from '../src/name.mjs'
 import { TEXT_STEPS, USUAL } from '../src/ui/settings/textSizeChoice.ts'
-import { openApp } from './helpers.ts'
+import { openApp, settled } from './helpers.ts'
 
 /*
  * The app's name at the top left of the window, before the menus: the mark and the name as a word, in the classic
@@ -24,9 +24,6 @@ const SHELL_KEY = `${TECH.browserPrefix.written}shell`
 const TEXT_SIZE_KEY = `${TECH.browserPrefix.written}textSize`
 /** The narrowest window, in px at the usual text size, whose classic bar shows the name as a word. */
 const NAME_FROM = 1280
-
-/** Two frames: a bar is laid out again after a change of width, before the browser paints. */
-const settled = (page: Page) => page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))))
 
 async function resize(page: Page, width: number, height: number): Promise<void> {
   await page.setViewportSize({ width, height })

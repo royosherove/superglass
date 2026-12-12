@@ -3,6 +3,7 @@ import { announcement } from '../chrome/announce'
 import type { StageFacts } from '../chrome/announce'
 import { contextHint, statusHint } from '../chrome/hints'
 import type { HintContext } from '../chrome/hints'
+import { keyNames } from '../chrome/keyNames'
 import { aboveCutMessage, cutSentence, cutShowing, pinLabel, rowCut, rowSummary } from './layerMath'
 
 describe('the one sentence said while a cut stands', () => {
@@ -42,7 +43,7 @@ describe('the status bar while a cut stands', () => {
     placing: null,
     selection: { nodes: 0, edges: 0 },
     empty: false,
-    isMac: false,
+    keys: keyNames(false),
   }
   const pinned = { name: 'Agents', beneath: 4, held: false }
   const held = { name: 'Agents', beneath: 4, held: true }

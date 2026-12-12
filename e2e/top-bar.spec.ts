@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
-import { openApp } from './helpers.ts'
+import { openApp, settled } from './helpers.ts'
 
 /*
  * The top bar with the modes' buttons in it ("Present" in both interfaces, "Full screen" in AI factory alone:
@@ -13,9 +13,6 @@ import { openApp } from './helpers.ts'
 const REFERENCE = 'sample=agent-platform-2027&theme=dark'
 const SWITCH = '.chrome-top .factory-interface'
 const WIDTHS = [1280, 1320, 1440, 1600, 1920]
-
-/** Two frames: the bar is measured again after a change of width or of interface, before the browser paints. */
-const settled = (page: Page) => page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))))
 
 /** The left edge of the interface switch, in tenths of a pixel. */
 const switchLeft = (page: Page) => page.locator(SWITCH).evaluate((el) => Math.round(el.getBoundingClientRect().left * 10))

@@ -86,9 +86,9 @@ export function panOnSheet(gestures: Gestures, mod: string): string {
   return `${gestureName(gestures.pan, mod)}, or Space-drag`
 }
 
-/** The sheet's row for the orbit: the table's gesture in front of the three that orbit under every arrangement. */
-export function orbitOnSheet(gestures: Gestures, mod: string): string {
-  return `${gestureName(gestures.orbit, mod)}, Alt-drag, middle-drag, or Shift and right-drag`
+/** The sheet's row for the orbit: the table's gesture in front of the three that orbit under every arrangement. `alt` is that key's word on the person's keyboard. */
+export function orbitOnSheet(gestures: Gestures, mod: string, alt: string): string {
+  return `${gestureName(gestures.orbit, mod)}, ${alt}-drag, middle-drag, or Shift and right-drag`
 }
 
 /* ------------------------------------------------------------------------------------------- in Settings */

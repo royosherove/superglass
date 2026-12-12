@@ -95,6 +95,9 @@ export const viewAtRest = (page: Page): Promise<void> =>
     FRAMES_AT_REST,
   )
 
+/** Two frames: the window is laid out again after a part went or came, before the browser paints. */
+export const settled = (page: Page) => page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))))
+
 /**
  * The list after "/" covers the pointer, and for a moment after it closes the stage still thinks the pointer has
  * left: a Return pressed then drops the picked shape mid-stage, not beside the shape under the pointer. A case

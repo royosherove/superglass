@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import type { Locator, Page } from '@playwright/test'
 import { backTo, CONNECT, landsConnected, MENU, MORE_ROWS, PLACE_SAYS, SHAPE, TEXT } from '../src/factory/words/leanLines.ts'
-import { ALONE_KEY, edgeCount, lastNodeIds, nodeCount, openApp, shapeOnPage, ui, viewAtRest } from './helpers.ts'
+import { ALONE_KEY, edgeCount, lastNodeIds, nodeCount, openApp, settled, shapeOnPage, ui, viewAtRest } from './helpers.ts'
 
 /*
  * WHAT THE RAIL OF TOOLS AND SHAPES GAVE, BY THE SIMPLE UI's OWN ROADS (UI-v2). The classic UI's rail at the
@@ -77,8 +77,6 @@ const COPIED = 'insert.concept.x-walk.crate'
 
 const isType = (command: string): boolean => command.includes('::')
 const escaped = (words: string): string => words.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-/** Two frames: the window is laid out again after a part went or came. */
-const settled = (page: Page) => page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))))
 const box = async (locator: Locator): Promise<number[]> => {
   const { x, y, width, height } = (await locator.boundingBox())!
   return [x, y, width, height].map((n) => Math.round(n * 10) / 10)
@@ -152,6 +150,27 @@ async function freeSpot(page: Page): Promise<{ x: number; y: number }> {
   })
   expect(spot, 'a free spot of the drawing').not.toBeNull()
   return spot!
+}
+
+/**
+ * The view as it stands at this moment, kept: answers where the middle of a shape is on the page of that view,
+ * however the view has moved since.
+ */
+async function viewOfNow(page: Page): Promise<(id: string) => Promise<{ x: number; y: number }>> {
+  const view = await page.evaluateHandle(() => {
+    const { camera, gl } = window.__app.bridge.root!
+    camera.updateMatrixWorld()
+    return { camera: camera.clone(), rect: gl.domElement.getBoundingClientRect() as DOMRect }
+  })
+  return (id) =>
+    page.evaluate(
+      ({ view: { camera, rect }, id }) => {
+        const { x, z } = (window.__app.useDoc.getState().doc.nodes[id] as { position: { x: number; z: number } }).position
+        const seen = camera.position.clone().set(x, 0, z).project(camera)
+        return { x: rect.left + ((seen.x + 1) / 2) * rect.width, y: rect.top + ((1 - seen.y) / 2) * rect.height }
+      },
+      { view, id },
+    )
 }
 
 /** A spot of the drawing by its share of the stage's width and height, where nothing of the window lies over the drawing. */
@@ -327,10 +346,15 @@ for (const { where, query, rowsBy } of WALKS) {
     await expect(text).toHaveAttribute('aria-pressed', 'true')
     expect(await placing(page)).toEqual({ kind: 'text' })
     const spot = await freeSpot(page)
+    // Once the text has landed the view moves to show its open name whole: where the text landed is asked of the view of the press.
+    const atThePress = await viewOfNow(page)
     await pressAt(page, spot)
     const added = await landed(page, shapes)
-    const at = await shapeOnPage(page, added)
+    const at = await atThePress(added)
     expect([(await shape(page, added)).kind, Math.abs(at.x - spot.x) < 60 && Math.abs(at.y - spot.y) < 60, await text.getAttribute('aria-pressed'), await inHand(page)], 'a text, where the press was; the button is lit no longer and the hand is empty').toEqual(['text', true, 'false', 'select'])
+    await viewAtRest(page)
+    const [name, stage] = [await box(page.locator(NAME)), await box(page.locator(STAGE))]
+    expect(name[0] >= stage[0] && name[1] >= stage[1] && name[0] + name[2] <= stage[0] + stage[2] && name[1] + name[3] <= stage[1] + stage[3], 'the view at rest shows the text whole on the stage').toBe(true)
     // Its words typed, Return: the text stays (a new text whose words were left untouched is taken back).
     await page.keyboard.type('A note')
     await page.keyboard.press('Enter')

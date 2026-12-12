@@ -34,7 +34,7 @@ import { COPY_COMMAND, COPY_PROMPT, DIALOG_TITLE, SET_UP_ONCE } from '../src/ui/
 import { HOW_IT_IS_TOLD } from '../src/ui/factory/story/storyWords.ts'
 import { TEXT_STEPS, USUAL } from '../src/ui/settings/textSizeChoice.ts'
 import { DRAWINGS_OWN_LOOK } from '../src/ui/settings/words.ts'
-import { drawnInSoftware, openApp, shapeOnPage, toSettingsTab, viewAtRest } from './helpers.ts'
+import { drawnInSoftware, openApp, settled, shapeOnPage, toSettingsTab, viewAtRest } from './helpers.ts'
 
 /*
  * More, and the ladder, of the simple UI, UI-v2 (an interface that lets a person go as deep as they need and
@@ -157,7 +157,6 @@ async function standIn(page: Page, is: boolean): Promise<Server> {
   return server
 }
 
-const settled = (page: Page) => page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))))
 const box = async (locator: Locator): Promise<[number, number, number, number]> => {
   const { x, y, width, height } = (await locator.boundingBox())!
   return [x, y, width, height].map((one) => Math.round(one * 10) / 10) as [number, number, number, number]

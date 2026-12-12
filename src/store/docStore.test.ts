@@ -83,6 +83,17 @@ describe('document store: history', () => {
   })
 })
 
+describe('document store: a document put on the stage', () => {
+  it('cannot be written in place: its shapes, one shape and its position are frozen', () => {
+    const id = s().addNode({ layerId: s().doc.layers[0].id, x: 10, z: 20 })
+    // As a file or an example hands it over: nothing in it is frozen.
+    s().setDocument(structuredClone(s().doc))
+    expect(Object.isFrozen(s().doc.nodes)).toBe(true)
+    expect(Object.isFrozen(s().doc.nodes[id])).toBe(true)
+    expect(Object.isFrozen(s().doc.nodes[id].position)).toBe(true)
+  })
+})
+
 describe('document store: gestures, saving and the history', () => {
   it('a cancelled gesture leaves a saved diagram saved', () => {
     const id = s().addNode({ layerId: s().doc.layers[0].id })

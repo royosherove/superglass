@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
-import { openApp } from './helpers.ts'
+import { openApp, settled } from './helpers.ts'
 
 /*
  * The side panel, with its tabs such as Design and Agent, hidden and brought back:
@@ -12,8 +12,6 @@ const HIDE = '[data-side-panel="hide"] button'
 const SHOW = '[data-side-panel="show"] button'
 const SIDE = '.app__side'
 
-/** Two frames: the window is laid out again after the panel went or came. */
-const settled = (page: Page) => page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))))
 const stageWidth = async (page: Page) => Math.round((await page.locator('.app__stage').boundingBox())!.width)
 const side = (page: Page) => page.evaluate(() => ({ panels: window.__app.useUI.getState().panels, tab: window.__app.useUI.getState().sidePanel }))
 

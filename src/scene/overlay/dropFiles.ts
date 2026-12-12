@@ -8,6 +8,7 @@
  * of its whole text before it is opened (`noDiagramsOf`): one that is no diagram is kept as a file as well.
  * One drop adds its first files, as many as the history keeps steps (`firstOfDrop`), and says how many it left out.
  */
+import { keyWord } from '../../commands/registry'
 import { heldHint } from '../../drop/held'
 import { becomes, MOST_FILES_OF_A_DROP, SVG_TYPE } from '../../drop/plan'
 import type { Becomes } from '../../drop/plan'
@@ -228,10 +229,10 @@ export function dragHint(content: DragContent, count: number, flat = false, trac
   if (content === 'images') return count > 1 ? `Drop to add ${count} images here` : 'Drop to add the image here'
   if (content === 'artwork') {
     if (flat) return count > 1 ? `Drop to add ${count} SVGs here as flat pictures` : 'Drop to add the SVG here as a flat picture'
-    return count > 1 ? `Drop to make ${count} shapes from these SVGs, or hold Alt for flat pictures` : 'Drop to make a shape from this SVG, or hold Alt for a flat picture'
+    return count > 1 ? `Drop to make ${count} shapes from these SVGs, or hold ${keyWord('Alt')} for flat pictures` : `Drop to make a shape from this SVG, or hold ${keyWord('Alt')} for a flat picture`
   }
   if (content === 'pictures') {
-    return flat ? `Drop to add ${count} pictures here, all of them flat` : `Drop to add ${count} pictures here. SVGs become shapes; hold Alt to keep them flat`
+    return flat ? `Drop to add ${count} pictures here, all of them flat` : `Drop to add ${count} pictures here. SVGs become shapes; hold ${keyWord('Alt')} to keep them flat`
   }
   return heldHint(types, traces)
 }

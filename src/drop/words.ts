@@ -17,8 +17,8 @@ export const FORMS_READ: readonly string[] = [
   'OBJ',
 ]
 
-/** What is said of a 3D model that was let go with Alt held, after the sentence of its file shape. */
-export const ALT_KEPT = 'Alt was held: it is kept as a file.'
+/** What is said of a 3D model that was let go with Alt held, after the sentence of its file shape. `alt` is that key's word on the person's keyboard. */
+export const altKept = (alt: string): string => `${alt} was held: it is kept as a file.`
 
 /** What is said wherever a CAD file is kept as a file: by the hint while one is held, and once it was added. */
 export const CAD_NOT_DRAWN = `${NAME.display} does not draw CAD files (STEP, IGES) yet`

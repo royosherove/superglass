@@ -7,7 +7,7 @@ import { holdSelection, isHoldingSelection } from '../hold'
 import { inFactory } from '../interface'
 import type { CommandDef } from '../meta'
 import { cycleOrder, edgeReadingOrder, flowOrder, pickInDirection, stepIn } from '../navigate'
-import { shortcutLabel } from '../registry'
+import { keyWord, shortcutLabel } from '../registry'
 import { directionVector } from '../screenAxes'
 import type { ScreenDirection } from '../screenAxes'
 
@@ -136,7 +136,7 @@ function addToSelection(): void {
   toast(
     already
       ? `Keeping ${kept} selected. Walk on to add another, or press Esc to stop adding.`
-      : `Keeping ${kept} selected. Walk to another with Tab or Alt and an arrow, and it joins the selection. Press ${again} again to keep that one too, Esc to stop adding.`,
+      : `Keeping ${kept} selected. Walk to another with Tab or ${keyWord('Alt')} and an arrow, and it joins the selection. Press ${again} again to keep that one too, Esc to stop adding.`,
   )
 }
 
@@ -250,7 +250,7 @@ export function selectCommands(): CommandDef[] {
       run: addToSelection,
       enabled: hasShapes,
       checked: isHoldingSelection,
-      meta: { hint: 'Keeps what is selected while Tab and Alt+arrows walk to another shape' },
+      meta: { hint: `Keeps what is selected while Tab and ${keyWord('Alt')}+arrows walk to another shape` },
     },
     {
       id: 'select.layer',

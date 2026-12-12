@@ -3,11 +3,12 @@ import type { RefObject } from 'react'
 import { sentParts } from '../../api/sentParts'
 import { layerForNewShapes } from '../../commands/context'
 import { footprintOfPicture } from '../../commands/images'
+import { keyWord } from '../../commands/registry'
 import { isNoDiagram } from '../../drop/noDiagram'
 import { becomes, besideLast, FILE_SHAPE, typeTold } from '../../drop/plan'
 import { isCad, pictureType, tell, TELL_BYTES } from '../../drop/tell'
 import type { Told } from '../../drop/tell'
-import { ALT_KEPT, AS_PICTURE, BESIDE_STAGE, FOLDER, notAsDrawn, saidName, shapeNameOf, WHILE_EXPORTING, WHILE_PRESENTING } from '../../drop/words'
+import { altKept, AS_PICTURE, BESIDE_STAGE, FOLDER, notAsDrawn, saidName, shapeNameOf, WHILE_EXPORTING, WHILE_PRESENTING } from '../../drop/words'
 import type { Taken } from '../../drop/words'
 import { isFileShape } from '../../ui/fileShape/fileShape'
 import { entryOf } from '../../files/table'
@@ -182,7 +183,7 @@ function takenOf(file: File, id: ID, told: Told | undefined, said: string | unde
     kept: stored && (stored.data === undefined ? 'server' : 'drawing'),
     cad: isCad(told),
     noDiagram: told === 'no-diagram',
-    said: said ?? (read && as === 'file' ? ALT_KEPT : undefined),
+    said: said ?? (read && as === 'file' ? altKept(keyWord('Alt')) : undefined),
   }
 }
 

@@ -1,8 +1,7 @@
 import type { CommandDef } from '../../commands/meta'
-import { IS_MAC } from '../../commands/registry'
+import { keyWord } from '../../commands/registry'
 import { hasOtherTabs, isFull, tabBeside, TABS_WITH_A_KEY } from '../../docTabs/tabs'
 import { FAMILY_TITLE, goToTitle, KEYWORDS, LANDING_IN_PRACTICE, landingRule, TITLE, WHY_NOT } from '../../docTabs/words'
-import type { ModKey } from '../../docTabs/words'
 import { openFromFile, startNewDocument } from '../../persistence'
 import { inPractice } from '../../persistence/practice'
 import { useUI } from '../../store/uiStore'
@@ -33,7 +32,7 @@ export const goToId = (n: number): string => `tabs.go.${n}`
 const FAMILY = { id: 'tabs', title: FAMILY_TITLE }
 
 /** The key held with a click for "always a new tab", as this platform names it. */
-export const MOD_KEY: ModKey = IS_MAC ? 'Cmd' : 'Ctrl'
+export const MOD_KEY = keyWord('Mod')
 
 /** Where an opening lands as things stand, in one sentence: at the foot of the examples and with "New tab". */
 export function landingRuleNow(): string {

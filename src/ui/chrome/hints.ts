@@ -108,9 +108,10 @@ export interface HintContext {
   /**
    * Keys as the registry prints them, for the hints that name a command's own key: `open` for "Open the
    * diagram inside", `add` for "Add to the selection", `rename` for "Rename" (Shift+Enter, never typed here: a
-   * Mac's keyboard has no F2 in reach). Absent when the command has no key right now: the clause is then left out.
+   * Mac's keyboard has no F2 in reach), `showAll` for "Show everything". Absent when the command has no key right
+   * now: the clause is then left out.
    */
-  commandKeys?: { open?: string; add?: string; rename?: string }
+  commandKeys?: { open?: string; add?: string; rename?: string; showAll?: string }
   /**
    * The person's table of gestures (src/pointer/gestures.ts): which drag pans, orbits and selects with a box.
    * Absent: the defaults.
@@ -121,21 +122,17 @@ export interface HintContext {
    * Absent: the default.
    */
   scroll?: Scroll
-  isMac: boolean
+  /** The two held keys that a hint names, by their words on the keyboard in front of the person. */
+  keys: KeyNames
 }
 
 /** The two kinds of handle a selected connector has. */
 export type ConnectorHandle = 'end' | 'bend'
 
-interface KeyNames {
+export interface KeyNames {
   /** The key that means "Mod" in the chord syntax. */
   mod: string
   alt: string
-}
-
-/** Modifier names as they are printed on the keyboard in front of the person. */
-export function keyNames(isMac: boolean): KeyNames {
-  return isMac ? { mod: 'Cmd', alt: 'Option' } : { mod: 'Ctrl', alt: 'Alt' }
 }
 
 /** The person's table of gestures as the context has it. */
@@ -238,9 +235,9 @@ function insideHint(name: string, empty: boolean): string {
  * "Show only" is on and nothing is selected: say what is on the stage and how to get the rest back. This comes
  * before "where you are" inside a shape's diagram, because here Esc brings the hidden shapes back first.
  */
-function showingHint(showing: { shown: number; total: number }, keys: KeyNames): string {
+function showingHint(showing: { shown: number; total: number }, showAll: string | undefined): string {
   const what = `Showing only ${showing.shown} of ${showing.total} ${showing.total === 1 ? 'shape' : 'shapes'}`
-  return `${what}. Press Esc or Shift+${keys.alt}+Q to show everything.`
+  return `${what}. Press ${showAll ? `Esc or ${showAll}` : 'Esc'} to show everything.`
 }
 
 /**
@@ -248,9 +245,9 @@ function showingHint(showing: { shown: number; total: number }, keys: KeyNames):
  * pinned (Esc takes them away in that order), then the diagram inside a shape that is open. Null with a
  * selection, and when none is the case.
  */
-function placeHint(ctx: HintContext, keys: KeyNames): string | null {
+function placeHint(ctx: HintContext): string | null {
   if (ctx.selection.nodes > 0 || ctx.selection.edges > 0) return null
-  if (ctx.showing) return showingHint(ctx.showing, keys)
+  if (ctx.showing) return showingHint(ctx.showing, ctx.commandKeys?.showAll)
   if (ctx.aside && ctx.aside.length > 0) return asideSaid(ctx.aside)
   if (ctx.cut) return cutSentence(ctx.cut)
   if (ctx.inside !== null && ctx.inside !== undefined) return insideHint(ctx.inside, ctx.empty)
@@ -262,7 +259,7 @@ function selectionHint(ctx: HintContext, keys: KeyNames): string {
   const in3d = ctx.viewMode === '3d'
 
   if (nodes === 0 && edges === 0) {
-    const place = placeHint(ctx, keys)
+    const place = placeHint(ctx)
     if (place !== null) return place
     if (ctx.empty) return 'Double-click anywhere to add a box. Pick other shapes from the rail on the left.'
     if (in3d) return viewAtRest(gesturesOf(ctx), keys.mod, scrollOf(ctx))
@@ -363,8 +360,7 @@ export function startsDrawing(list: string | undefined): string {
 
 /** What to tell the person right now, as one or two short sentences. */
 export function contextHint(ctx: HintContext): string {
-  const keys = keyNames(ctx.isMac)
-  return busyHint(ctx, keys) ?? selectionHint(ctx, keys)
+  return busyHint(ctx, ctx.keys) ?? selectionHint(ctx, ctx.keys)
 }
 
 /** Who has something to say in the status bar of the AI factory interface, beside the pointer and the keys. */
@@ -467,7 +463,7 @@ function afterPhases(phases: string | null, sentence: string | null): string | n
  * every dot of the shape under the pointer is offered and nothing of a rim is in hand, and wherever something is selected.
  */
 export function statusHint(ctx: HintContext, voices: HintVoices = {}): string {
-  const keys = keyNames(ctx.isMac)
+  const keys = ctx.keys
   // The wait's voice is the selection's own wherever something is selected (`waitVoice`), and the resting step's with nothing selected.
   const selected = ctx.selection.nodes > 0 || ctx.selection.edges > 0
   const phases = said(voices.phases)
@@ -480,7 +476,7 @@ export function statusHint(ctx: HintContext, voices: HintVoices = {}): string {
     said(voices.notice) ??
     (selected ? said(voices.wait) : null) ??
     afterPhases(phases, said(voices.focus)) ??
-    placeHint(ctx, keys) ??
+    placeHint(ctx) ??
     said(voices.wait) ??
     said(voices.inside) ??
     (voices.viewRests ? (dots ?? watch) : null) ??

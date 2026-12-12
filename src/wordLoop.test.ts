@@ -3,8 +3,8 @@ import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { commentsOf } from '../scripts/name-guard.mjs'
 import { LOOP_WORD } from './model/loopLogic'
+import { ELEMENTS, quoted, withoutComments } from './testing/quotedTexts'
 
 /**
  * A connector from a shape to itself is not called a loop where a person or an agent reads: its button says
@@ -20,7 +20,6 @@ import { LOOP_WORD } from './model/loopLogic'
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
 const WALKED = ['src', 'cli', 'mcp', 'server', 'skills', 'docs', 'README.md']
 const SOURCE = /\.[cm]?[jt]sx?$/
-const ELEMENTS = /\.[jt]sx$/
 const TEST = /\.test\.[cm]?[jt]sx?$/
 /** A page of docs/ itself: the design documents under it are history. */
 const READ = (file: string) => !TEST.test(file) && (!file.startsWith('docs/') || /^docs\/[^/]+\.md$/.test(file))
@@ -67,39 +66,6 @@ const KEPT: Record<string, Kept> = Object.fromEntries([
     'src/scene/homeLoops/HomeLoopsView.tsx',
   ]),
 ])
-
-/** The source with every comment made blank, line breaks kept: a place in it is the same place in the file. */
-function withoutComments(file: string, text: string): string {
-  let code = text
-  for (const [start, end] of commentsOf(text, { elements: ELEMENTS.test(file) }).comments) code = code.slice(0, start) + code.slice(start, end).replace(/[^\n]/g, ' ') + code.slice(end)
-  return code
-}
-
-/**
- * Whether each letter of a source without comments stands between quotation marks. A text between ' or " ends
- * with its line; a template goes on over lines, and what stands in its `${}` is code again.
- */
-function quoted(code: string): boolean[] {
-  const inText: boolean[] = new Array(code.length).fill(false)
-  // What the reader is inside of, innermost last: a quotation mark, or the depth of braces of a template's code.
-  const inside: (string | number)[] = []
-  for (let at = 0; at < code.length; at++) {
-    const char = code[at]
-    const top = inside.at(-1)
-    if (typeof top === 'string') {
-      if (char === '\\') at++
-      else if (char === top || (char === '\n' && top !== '`')) inside.pop()
-      else if (top === '`' && char === '$' && code[at + 1] === '{') {
-        inside.push(0)
-        at++
-      } else inText[at] = true
-    } else if (char === "'" || char === '"' || char === '`') inside.push(char)
-    else if (typeof top === 'number' && char === '{') inside[inside.length - 1] = top + 1
-    else if (top === 0 && char === '}') inside.pop()
-    else if (typeof top === 'number' && char === '}') inside[inside.length - 1] = top - 1
-  }
-  return inText
-}
 
 /** Where a file says the word: the line's number and the line. */
 function saidIn(file: string, text: string): { line: number; says: string }[] {

@@ -3,7 +3,7 @@ import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import type { Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { IS_MAC, registerCommands, setSingleKeysEnabled, unregisterCommands } from '../../commands/registry'
+import { formatChord, IS_MAC, registerCommands, setSingleKeysEnabled, unregisterCommands } from '../../commands/registry'
 import { DRAG_A_DOT, ZOOM_FOR_DOTS } from '../../pointer/words'
 import { sayHeldBack } from '../../scene/interaction/view/dotsHeldBack'
 import { useVisuals } from '../../scene/interaction/visuals'
@@ -100,7 +100,7 @@ afterEach(() => {
   takeBack = []
   for (const el of extras) el.remove()
   extras = []
-  unregisterCommands(['help.palette', 'factory.interface.basic'])
+  unregisterCommands(['help.palette', 'factory.interface.basic', 'view.showAll'])
   startShell(null)
   useUI.setState({ appMode: 'factory', factoryView: 'build', selection: { nodeIds: [], edgeIds: [] }, shownNodeIds: null, shownBy: null, gesture: null })
   useRun.setState({ caption: null })
@@ -253,11 +253,12 @@ describe('the status bar’s hint is the open view’s when nothing else has one
     // In Build, where the stage is not telling: playback neither holds a set of its own nor gives this one back.
     act(() => useUI.setState({ factoryView: 'build' }))
     register('build', { hint: () => 'A test hint.' })
+    registerCommands([{ id: 'view.showAll', title: 'Show everything', group: 'View', keys: ['Shift+Alt+Q'], run: () => {} }])
     act(() => root.render(<StatusBar />))
     expect(counts()).toBe('3 shapes, 0 connectors')
     act(() => useUI.getState().showOnly([a, b]))
     expect(useUI.getState().shownBy).toBe('person')
-    expect(hint()).toMatch(/^Showing only 2 of 3 shapes\. Press Esc or Shift\+(Option|Alt)\+Q to show everything\.$/)
+    expect(hint()).toBe(`Showing only 2 of 3 shapes. Press Esc or ${formatChord('Shift+Alt+Q')} to show everything.`)
     expect(counts()).toBe('2 of 3 shapes shown')
     act(() => useUI.getState().showOnly([a, b], 'story'))
     expect(useUI.getState().shownBy).toBe('story')

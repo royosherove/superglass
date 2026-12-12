@@ -28,6 +28,7 @@ import { shapeName } from '../wrap/words'
 import { useFirstTakesLoop } from './connectionStart'
 import { contextHint, startsDrawing, statusHint } from './hints'
 import type { ConnectorHandle, HintContext } from './hints'
+import { keyNames } from './keyNames'
 import { noticeWith, useNoRoomNotice } from '../stageRoom/noRoomNotice'
 import { liveNoticeDrawn, liveNoticeIsUp, liveNoticeText, onLiveNotice } from './liveNotice'
 import type { Counts } from './statusText'
@@ -203,10 +204,10 @@ function useHintContext(): HintContext {
     firstTakesLoop,
     adding,
     // Read from the registry, so the bar names the same keys as the menus and the cheat sheet.
-    commandKeys: { open: shortcutLabel('diagram.open'), add: shortcutLabel('select.add'), rename: shortcutLabel('edit.text') },
+    commandKeys: { open: shortcutLabel('diagram.open'), add: shortcutLabel('select.add'), rename: shortcutLabel('edit.text'), showAll: shortcutLabel('view.showAll') },
     gestures,
     scroll,
-    isMac: IS_MAC,
+    keys: keyNames(IS_MAC),
   }
 }
 

@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import type { Gestures } from '../../pointer/gestures'
 import type { GestureKind, Tool } from '../../store/uiStore'
-import { contextHint, keyNames, statusHint } from './hints'
+import { contextHint, statusHint } from './hints'
 import type { HintContext } from './hints'
+import { keyNames } from './keyNames'
 import { connectorHandle } from './useStatus'
 
 function ctx(patch: Partial<HintContext> = {}): HintContext {
@@ -15,7 +16,7 @@ function ctx(patch: Partial<HintContext> = {}): HintContext {
     placing: null,
     selection: { nodes: 0, edges: 0 },
     empty: false,
-    isMac: true,
+    keys: keyNames(true),
     ...patch,
   }
 }
@@ -32,7 +33,7 @@ describe('contextHint', () => {
     expect(contextHint(ctx())).toBe(
       'Cmd-drag on empty space to select several. Double-click to add a box.',
     )
-    expect(contextHint(ctx({ isMac: false }))).toBe('Ctrl-drag on empty space to select several. Double-click to add a box.')
+    expect(contextHint(ctx({ keys: keyNames(false) }))).toBe('Ctrl-drag on empty space to select several. Double-click to add a box.')
   })
 
   it('explains the camera when idle in the 3D view, by the gestures that move it', () => {
@@ -72,7 +73,7 @@ describe('contextHint', () => {
     ]
 
     it.each(ARRANGEMENTS)('$gestures', ({ gestures, rest3d, restFlat, panning, orbiting }) => {
-      const with_ = (patch: Partial<HintContext>) => contextHint(ctx({ gestures, isMac: false, ...patch }))
+      const with_ = (patch: Partial<HintContext>) => contextHint(ctx({ gestures, keys: keyNames(false), ...patch }))
       expect(with_({ viewMode: '3d' })).toBe(rest3d)
       expect(with_({})).toBe(restFlat)
       expect(with_({ gesture: 'pan' })).toBe(panning)
@@ -95,16 +96,16 @@ describe('contextHint', () => {
     expect(contextHint(ctx({ gesture: 'move', selection: { nodes: 1, edges: 0, onlyKind: 'box' } }))).toBe(
       'Hold Shift to stay on one axis, Option to duplicate, Cmd to move freely.',
     )
-    expect(contextHint(ctx({ gesture: 'move', isMac: false, selection: { nodes: 2, edges: 0 } }))).toBe(
+    expect(contextHint(ctx({ gesture: 'move', keys: keyNames(false), selection: { nodes: 2, edges: 0 } }))).toBe(
       'Hold Shift to stay on one axis, Alt to duplicate, Ctrl to move freely.',
     )
   })
 
   it('says what Alt does for a zone, where it does not duplicate', () => {
-    const moving = contextHint(ctx({ gesture: 'move', isMac: false, selection: { nodes: 1, edges: 0, onlyKind: 'zone' } }))
+    const moving = contextHint(ctx({ gesture: 'move', keys: keyNames(false), selection: { nodes: 1, edges: 0, onlyKind: 'zone' } }))
     expect(moving).toContain('Hold Alt to move the zone alone')
     expect(moving).not.toContain('duplicate')
-    const idle = contextHint(ctx({ isMac: false, selection: { nodes: 1, edges: 0, onlyKind: 'zone' } }))
+    const idle = contextHint(ctx({ keys: keyNames(false), selection: { nodes: 1, edges: 0, onlyKind: 'zone' } }))
     expect(idle).toContain('Hold Alt while dragging to move the zone alone')
   })
 
@@ -112,7 +113,7 @@ describe('contextHint', () => {
     expect(contextHint(ctx({ gesture: 'resize', selection: { nodes: 1, edges: 0, onlyKind: 'box' } }))).toBe(
       'Hold Shift to keep its proportions, Option to resize from the centre, Cmd to ignore the grid.',
     )
-    expect(contextHint(ctx({ gesture: 'resize', isMac: false, selection: { nodes: 1, edges: 0, onlyKind: 'image' } }))).toBe(
+    expect(contextHint(ctx({ gesture: 'resize', keys: keyNames(false), selection: { nodes: 1, edges: 0, onlyKind: 'image' } }))).toBe(
       'Hold Shift to change its proportions, Alt to resize from the centre, Ctrl to ignore the grid.',
     )
     // Artwork keeps its proportions by itself, like a picture, and Shift frees them (the handles module, wave 4).
@@ -124,7 +125,7 @@ describe('contextHint', () => {
       'Drag to resize. Hold Cmd to ignore the grid. Esc cancels.',
     )
     expect(contextHint(ctx({ gesture: 'rotate' }))).toBe('It turns in 15° steps. Hold Shift to turn it freely. Esc cancels.')
-    expect(contextHint(ctx({ gesture: 'lift', isMac: false }))).toBe(
+    expect(contextHint(ctx({ gesture: 'lift', keys: keyNames(false) }))).toBe(
       'Drag up or down to lift it off its layer. Hold Ctrl to ignore the grid. Esc cancels.',
     )
   })
@@ -136,7 +137,7 @@ describe('contextHint', () => {
     )
     // What matters most comes first: a narrow status bar cuts the sentence from the end.
     expect(hint.indexOf('attach automatically')).toBeLessThan(110)
-    expect(contextHint(ctx({ gesture: 'move', handle: 'end', selection: { nodes: 0, edges: 1 }, isMac: false }))).toContain(
+    expect(contextHint(ctx({ gesture: 'move', handle: 'end', selection: { nodes: 0, edges: 1 }, keys: keyNames(false) }))).toContain(
       'Hold Ctrl to place it freely',
     )
   })
@@ -145,7 +146,7 @@ describe('contextHint', () => {
     const hint = contextHint(ctx({ gesture: 'move', handle: 'bend', selection: { nodes: 0, edges: 1 } }))
     expect(hint).toBe("Drag the bend to shape the connector's route. Hold Cmd to ignore the grid. Esc cancels.")
     expect(hint).not.toMatch(/attach|\bend\b/)
-    expect(contextHint(ctx({ gesture: 'move', handle: 'bend', selection: { nodes: 0, edges: 1 }, isMac: false }))).toContain(
+    expect(contextHint(ctx({ gesture: 'move', handle: 'bend', selection: { nodes: 0, edges: 1 }, keys: keyNames(false) }))).toContain(
       'Hold Ctrl to ignore the grid',
     )
   })
@@ -242,11 +243,16 @@ describe('contextHint', () => {
   describe('while only some shapes are shown', () => {
     const showing = { shown: 12, total: 41 }
 
+    it('the hint of show only names the key of Show everything as the registry prints it, and leaves it out where the command has none', () => {
+      const said = (showAll?: string) => contextHint(ctx({ showing, commandKeys: { showAll } }))
+      expect(said('Alt+Shift+Q')).toBe('Showing only 12 of 41 shapes. Press Esc or Alt+Shift+Q to show everything.')
+      expect(said('⌥⇧Q')).toBe('Showing only 12 of 41 shapes. Press Esc or ⌥⇧Q to show everything.')
+      expect(said()).toBe('Showing only 12 of 41 shapes. Press Esc to show everything.')
+      expect(contextHint(ctx({ showing, keys: keyNames(false) }))).toBe(said())
+    })
+
     it('says how many are on the stage and how to get the rest back, in the keys of the platform', () => {
-      expect(contextHint(ctx({ showing }))).toBe('Showing only 12 of 41 shapes. Press Esc or Shift+Option+Q to show everything.')
-      expect(contextHint(ctx({ showing, isMac: false }))).toBe(
-        'Showing only 12 of 41 shapes. Press Esc or Shift+Alt+Q to show everything.',
-      )
+      expect(contextHint(ctx({ showing, commandKeys: { showAll: '⌥⇧Q' } }))).toBe('Showing only 12 of 41 shapes. Press Esc or ⌥⇧Q to show everything.')
       expect(contextHint(ctx({ showing: { shown: 1, total: 1 } }))).toContain('1 of 1 shape.')
     })
 
@@ -287,7 +293,7 @@ describe('contextHint', () => {
   it('adapts the Hand tool to the view', () => {
     expect(contextHint(ctx({ tool: 'hand' }))).toBe('Drag to pan. Scroll to zoom.')
     expect(contextHint(ctx({ tool: 'hand', viewMode: '3d' }))).toBe('Drag to pan, Option-drag to orbit, scroll to zoom.')
-    expect(contextHint(ctx({ tool: 'hand', viewMode: '3d', isMac: false }))).toBe(
+    expect(contextHint(ctx({ tool: 'hand', viewMode: '3d', keys: keyNames(false) }))).toBe(
       'Drag to pan, Alt-drag to orbit, scroll to zoom.',
     )
   })
@@ -297,7 +303,7 @@ describe('contextHint', () => {
     expect(contextHint(ctx({ viewMode: '3d', scroll: 'pan' }))).toBe('Drag on empty space to pan, right-drag to orbit, pinch or Cmd-scroll to zoom.')
     expect(contextHint(ctx({ viewMode: '3d', scroll: 'byDevice' }))).toBe('Drag on empty space to pan, right-drag to orbit, mouse wheel or pinch to zoom.')
     expect(contextHint(ctx({ tool: 'hand', scroll: 'pan' }))).toBe('Drag to pan. Pinch or Cmd-scroll to zoom.')
-    expect(contextHint(ctx({ tool: 'hand', scroll: 'pan', isMac: false }))).toBe('Drag to pan. Pinch or Ctrl-scroll to zoom.')
+    expect(contextHint(ctx({ tool: 'hand', scroll: 'pan', keys: keyNames(false) }))).toBe('Drag to pan. Pinch or Ctrl-scroll to zoom.')
     expect(contextHint(ctx({ tool: 'hand', scroll: 'byDevice' }))).toBe('Drag to pan. Mouse wheel or pinch to zoom.')
     expect(contextHint(ctx({ tool: 'hand', viewMode: '3d', scroll: 'pan' }))).toBe('Drag to pan, Option-drag to orbit, pinch or Cmd-scroll to zoom.')
     expect(contextHint(ctx({ tool: 'hand', viewMode: '3d', scroll: 'byDevice' }))).toBe('Drag to pan, Option-drag to orbit, mouse wheel or pinch to zoom.')
@@ -461,7 +467,7 @@ describe('adding to the selection from the keyboard (keyboard-6)', () => {
   it('says what the walking keys do now and how to stop', () => {
     const hint = contextHint(ctx({ adding: true, selection: { nodes: 2, edges: 0 }, commandKeys: { add: 'K' } }))
     expect(hint).toBe('Adding to the selection. Tab or Option+arrows walk to another shape, K keeps it, Esc stops.')
-    expect(contextHint(ctx({ adding: true, isMac: false, commandKeys: { add: 'K' } }))).toContain('Tab or Alt+arrows')
+    expect(contextHint(ctx({ adding: true, keys: keyNames(false), commandKeys: { add: 'K' } }))).toContain('Tab or Alt+arrows')
   })
 
   it('names the command when its key is switched off', () => {
@@ -586,7 +592,7 @@ describe('statusHint: who speaks in the status bar of the AI factory interface',
 
   it('rung 4: with nothing selected, "show only" held by a person, then the diagram inside a shape', () => {
     const voices = { view: VIEW }
-    expect(statusHint(ctx({ showing: { shown: 9, total: 51 } }), voices)).toBe('Showing only 9 of 51 shapes. Press Esc or Shift+Option+Q to show everything.')
+    expect(statusHint(ctx({ showing: { shown: 9, total: 51 }, commandKeys: { showAll: '⌥⇧Q' } }), voices)).toBe('Showing only 9 of 51 shapes. Press Esc or ⌥⇧Q to show everything.')
     expect(statusHint(ctx({ inside: 'Checkout' }), voices)).toBe('Inside Checkout. Press Esc to go back.')
     // "Show only" first: there Esc brings the hidden shapes back before it goes back up.
     expect(statusHint(ctx({ inside: 'Checkout', showing: { shown: 1, total: 4 } }), voices)).toMatch(/^Showing only 1 of 4 shapes/)

@@ -679,6 +679,27 @@ describe('the pointer map', () => {
     expect(found('goes in at')).toEqual(['Inside a shape, drag a plate at the rim'])
   })
 
+  it('the mouse part of the sheet says Option-drag on a Mac and Alt-drag elsewhere, and is found by either name on both', async () => {
+    try {
+      for (const [platform, alt] of [['MacIntel', 'Option'], ['Linux x86_64', 'Alt']] as const) {
+        vi.resetModules()
+        vi.stubGlobal('navigator', { platform, userAgent: '' })
+        const model = await import('./model')
+        const said = (rows: readonly { input: string; result: string }[]) => rows.map((row) => `${row.input}: ${row.result}`)
+        const held = said(model.POINTER_MAP).filter((row) => /\b(?:Alt|Option)\b/.test(row))
+        expect(held, platform).toEqual([
+          `Drag a shape: Moves it with the rest of the selection, snapping to the grid and to other shapes. ${alt}-drag duplicates, Shift keeps to one axis. A zone carries the shapes inside it.`,
+          `Right-drag, ${alt}-drag, middle-drag, or Shift and right-drag: Orbits the 3D view. Pans the 2D view.`,
+          `Drop or paste an SVG picture: Makes a shape of the picture, which stands up as a layered relief in 3D. Hold ${alt} as you drop it to keep it a flat picture.`,
+        ])
+        for (const name of ['alt', 'option']) expect(said(model.filterPointerMap(model.POINTER_MAP, name)), `${platform}, ${name}`).toEqual(expect.arrayContaining(held))
+      }
+    } finally {
+      vi.unstubAllGlobals()
+      vi.resetModules()
+    }
+  })
+
   it('filters by what the hand does and by what happens', () => {
     // A shape, empty space, a shape with Mod held, a bend point.
     expect(filterPointerMap(POINTER_MAP, 'double-click')).toHaveLength(4)

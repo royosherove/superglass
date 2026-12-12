@@ -4,7 +4,7 @@ import type { Locator, Page } from '@playwright/test'
 import { saidName } from '../src/drop/words.ts'
 import { BASIC, CLASSIC_BARS_HERE, CONNECT, EXAMPLE_IN_FRONT, LANDS_IN_THE_MIDDLE, landsConnected, MORE_ROWS, NOTHING_TO_PLAY, nothingToPlayFrom, PLACE_SAYS, PLAY, scenarioIs, SHAPE, TEXT, TOOLS } from '../src/factory/words/leanLines.ts'
 import { TO_CLASSIC, TO_SIMPLE } from '../src/factory/words/shellSwitch.ts'
-import { ALONE_KEY, byCategory, drag, edgeCount, lastNodeIds, nodeCount, openApp, shapeOnPage, ui, viewAtRest } from './helpers.ts'
+import { ALONE_KEY, byCategory, drag, edgeCount, lastNodeIds, nodeCount, openApp, settled, shapeOnPage, ui, viewAtRest } from './helpers.ts'
 
 /*
  * THE TOOL LINE OF THE SIMPLE UI (UI-v2; the owner's request 122, step 6 of its design): one line of worded
@@ -91,8 +91,6 @@ const place = (page: Page, name: string) => page.locator(TOP).getByRole('tab', {
 const listIsOpen = (page: Page, open: boolean) => expect(page.locator(LIST)).toHaveCount(open ? 1 : 0)
 /** The list of commands, which the card's button opens in the classic UI. */
 const commandsAreOpen = (page: Page, open: boolean) => page.waitForFunction((wanted) => (window.__app.useUI.getState().dialog === 'palette') === wanted, open)
-/** Two frames: the window is laid out again after a part went or came. */
-const settled = (page: Page) => page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))))
 const box = async (locator: Locator): Promise<number[]> => {
   const { x, y, width, height } = (await locator.boundingBox())!
   return [x, y, width, height].map((n) => Math.round(n * 10) / 10)

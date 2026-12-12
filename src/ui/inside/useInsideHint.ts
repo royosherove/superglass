@@ -5,6 +5,7 @@ import type { RimDragState } from '../../scene/inside/rimState'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { contextHint } from '../chrome/hints'
+import { keyNames } from '../chrome/keyNames'
 import { nameOf } from './ends'
 import { insideHint } from './insideHint'
 
@@ -23,7 +24,7 @@ export function useInsideHint(): string | null {
  * selected, its end in hand): the one sentence for every end that is carried, typed in one place.
  */
 export function carriedEndHint(isMac: boolean): string {
-  return contextHint({ tool: 'select', gesture: 'move', viewMode: '2d', editing: false, panHeld: false, placing: null, selection: { nodes: 0, edges: 1 }, empty: false, handle: 'end', isMac })
+  return contextHint({ tool: 'select', gesture: 'move', viewMode: '2d', editing: false, panHeld: false, placing: null, selection: { nodes: 0, edges: 1 }, empty: false, handle: 'end', keys: keyNames(isMac) })
 }
 
 /**

@@ -1,3 +1,4 @@
+import { freeze } from 'immer'
 import { DID, HELD_PRESENTING } from '../api/view'
 import type { ViewAnswer } from '../api/view'
 import { headersSaying, isHealthName, pageIsMarked } from '../api/wire.mjs'
@@ -568,13 +569,14 @@ class Session {
     }
     if (outside) noteOutsideChange(this.synced, file, outside)
     this.synced = file
-    const target = kept ? kept.doc : file
+    // Frozen like a diagram after its first edit: what asks a layer's height reads its shapes once, not at every ask.
+    const target = freeze(kept ? kept.doc : file, true)
     const matches = kept === null
 
     const ids = movedShapes(live, target)
     // A button that is already down may be about to become a drag: it must begin on the version itself.
     const still = ids.length === 0 || ids.length > GLIDE_MAX_SHAPES || this.held || reducedMotion() || useUI.getState().exporting || typeof requestAnimationFrame !== 'function' || document.visibilityState !== 'visible'
-    const first = still ? target : glideFrame(live, target, ids, 0)
+    const first = still ? target : freeze(glideFrame(live, target, ids, 0), true)
     this.put(() => useDoc.setState((s) => ({ doc: first, past: nextPast, future: [], revision: s.revision + 1, dirty: !matches })))
     // The person's part is sent like any other edit of theirs, once things are quiet.
     if (!matches) this.schedule(SAVE_DELAY_MS)
@@ -595,7 +597,7 @@ class Session {
         return
       }
       const t = (performance.now() - started) / GLIDE_MS
-      const next = glideFrame(live, target, ids, t)
+      const next = freeze(glideFrame(live, target, ids, t), true)
       glide.frame = next
       this.put(() => useDoc.setState((s) => ({ doc: next, revision: s.revision + 1 })))
       if (t >= 1) this.glide = null

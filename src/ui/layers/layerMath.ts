@@ -563,9 +563,9 @@ export function movedSelectionMessage(count: number, layerName: string): string 
   return `Moved ${plural(count, 'shape', 'shapes')} to “${layerName}”.`
 }
 
-/** The click that ticks a layer beside the others: "Cmd-click" on a Mac, "Ctrl-click" elsewhere. */
-export function modClickLabel(mac: boolean): string {
-  return mac ? 'Cmd-click' : 'Ctrl-click'
+/** The click that ticks a layer beside the others, with the held key by its word on this keyboard: "Cmd-click" on a Mac, "Ctrl-click" elsewhere. */
+export function modClickLabel(mod: string): string {
+  return `${mod}-click`
 }
 
 /**

@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { contextHint, statusHint } from '../chrome/hints'
 import type { HintContext } from '../chrome/hints'
+import { keyNames } from '../chrome/keyNames'
 import { carriedEndHint, rimHint } from './useInsideHint'
 
 /** The status bar inside a shape with nothing selected, as `src/ui/chrome/hints.test.ts` builds it. */
 function inside(patch: Partial<HintContext> = {}): HintContext {
-  return { tool: 'select', gesture: null, viewMode: '2d', editing: false, panHeld: false, placing: null, selection: { nodes: 0, edges: 0 }, empty: false, isMac: false, inside: 'Inside CI', ...patch }
+  return { tool: 'select', gesture: null, viewMode: '2d', editing: false, panHeld: false, placing: null, selection: { nodes: 0, edges: 0 }, empty: false, keys: keyNames(false), inside: 'Inside CI', ...patch }
 }
 
 describe('the status bar and the arrows at the rim of an open diagram', () => {
@@ -36,7 +37,7 @@ describe('the status bar and the arrows at the rim of an open diagram', () => {
   })
 
   it('an arrow’s end in hand is taught as every connector’s end that is carried, with the keys of the keyboard in front of the person', () => {
-    const anEnd = (isMac: boolean) => contextHint({ ...inside({ isMac }), gesture: 'move', selection: { nodes: 0, edges: 1 }, handle: 'end' })
+    const anEnd = (isMac: boolean) => contextHint({ ...inside({ keys: keyNames(isMac) }), gesture: 'move', selection: { nodes: 0, edges: 1 }, handle: 'end' })
     expect(carriedEndHint(false)).toBe(anEnd(false))
     expect(carriedEndHint(true)).toBe(anEnd(true))
     expect(carriedEndHint(true)).toContain('Hold Cmd to place it freely')

@@ -3,7 +3,7 @@ import type { Locator, Page } from '@playwright/test'
 import { deletedSays } from '../src/factory/words/deleted.ts'
 import { AGENT_AT_WORK, BASIC_SAYS, CONTINUE, EXAMPLE_IN_FRONT, FIND, FIT, LAYER_SHEETS, NOT_READ_YET, notShown, PLACE_SAYS, SAID_EARLIER, SEE_ALL, STOPPING } from '../src/factory/words/leanLines.ts'
 import { NOW_CLASSIC, NOW_SIMPLE, NOW_SIMPLE_AGAIN, TO_CLASSIC, TO_SIMPLE } from '../src/factory/words/shellSwitch.ts'
-import { openApp, shapeOnPage, viewAtRest } from './helpers.ts'
+import { openApp, settled, shapeOnPage, viewAtRest } from './helpers.ts'
 import { madeMicrophone, openOnWorkspaceDiagram, standInServer } from './voice/standIn.ts'
 
 /*
@@ -54,7 +54,6 @@ const inSimpleUI = (page: Page) => expect(root(page)).toHaveClass(/(^| )app--lea
 const inClassicUI = (page: Page) => expect(root(page)).not.toHaveClass(/(^| )app--lean( |$)/)
 /** A pop-up that says the words; one that is on its way out is no longer said. */
 const popup = (page: Page, words: string | RegExp) => page.locator(`${POPUP}:not([data-leaving])`, { hasText: words })
-const settled = (page: Page) => page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))))
 const box = async (locator: Locator): Promise<[number, number, number, number]> => {
   const { x, y, width, height } = (await locator.boundingBox())!
   return [x, y, width, height].map((n) => Math.round(n * 10) / 10) as [number, number, number, number]

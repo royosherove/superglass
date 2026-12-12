@@ -29,11 +29,8 @@ export const KEYWORDS = {
   openInTab: 'tab load file import browse document json beside another',
 } as const
 
-/** The key a person holds with a click, as the platform names it: a case for each platform. */
-export type ModKey = 'Ctrl' | 'Cmd'
-
 /** Where an opening lands, said at the foot of the examples, on "+" and with "New tab". */
-export function landingRule(mod: ModKey): string {
+export function landingRule(mod: string): string {
   return (
     'An example or a new diagram takes this tab, unless this one has changes that are not saved: then it opens in a new tab. ' +
     'A file, a recent or a pasted diagram opens in a new tab, unless this one is empty and unchanged. ' +

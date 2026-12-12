@@ -3,7 +3,7 @@ import type { Locator, Page, Route } from '@playwright/test'
 import { AGENT, AI_FACTORY, BASIC, BASIC_SAYS, bringsItBack, EXAMPLE_IN_FRONT, INSIDE, MENU, MENU_SAYS, MORE, NAME_LIST, NAME_SAYS, OUT, PLACE_SAYS, pressedShape, SAVES_A_FILE, THE_NAME } from '../src/factory/words/leanLines.ts'
 import { NOW_SIMPLE, NOW_SIMPLE_AGAIN, SIMPLE_DID_NOT_LOAD, TO_CLASSIC, TO_SIMPLE, USE_CLASSIC } from '../src/factory/words/shellSwitch.ts'
 import { keeping } from '../src/ui/chrome/keeping.ts'
-import { openApp, shapeOnPage, viewAtRest } from './helpers.ts'
+import { openApp, settled, shapeOnPage, viewAtRest } from './helpers.ts'
 
 /*
  * The two lines of words of the simple UI, UI-v2 (an interface made around what a person does, which a
@@ -55,8 +55,6 @@ const place = (page: Page, name: string) => page.locator(TOP).getByRole('tab', {
 const lists = (page: Page) => page.locator('.k-menu')
 /** The rows of the list that was opened last. */
 const rowsOf = (page: Page) => lists(page).last().locator(':scope > [role^="menuitem"]')
-/** Two frames: the window is laid out again after a part went or came. */
-const settled = (page: Page) => page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))))
 const box = async (locator: Locator): Promise<[number, number, number, number]> => {
   const { x, y, width, height } = (await locator.boundingBox())!
   return [x, y, width, height].map((n) => Math.round(n * 10) / 10) as [number, number, number, number]

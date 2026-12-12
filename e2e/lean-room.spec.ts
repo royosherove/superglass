@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { MENU, SHEET_NAMES } from '../src/factory/words/leanLines.ts'
 import { NOW_CLASSIC, NOW_SIMPLE, nowSimple, observeSaysInSimple, USE_CLASSIC, USE_SIMPLE, WINDOW_IS_AS_SIMPLE_OPENS } from '../src/factory/words/shellSwitch.ts'
-import { openApp, shapeOnPage, viewAtRest } from './helpers.ts'
+import { openApp, settled, shapeOnPage, viewAtRest } from './helpers.ts'
 
 /*
  * The room of the simple UI, UI-v2 (an interface that gets out of a person's way, does not overwhelm them
@@ -127,8 +127,6 @@ async function viewName(page: Page): Promise<string> {
   const view = await page.evaluate(() => window.__app.useUI.getState().factoryView as string)
   return page.locator(VIEWS_ROW).getByRole('tab', { name: new RegExp(`^${view}$`, 'i') }).first().innerText()
 }
-/** Two frames: the window is laid out again after a panel went or came. */
-const settled = (page: Page) => page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))))
 
 /** The switch by the list of commands: its word typed, the first row the command that goes there, Return. */
 async function switchByList(page: Page, word: 'simple' | 'classic'): Promise<void> {

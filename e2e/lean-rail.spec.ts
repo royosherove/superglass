@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import type { Locator, Page } from '@playwright/test'
 import { PLACE_SAYS, SHAPE } from '../src/factory/words/leanLines.ts'
-import { nodeCount, openApp, stageCentre, ui, viewAtRest } from './helpers.ts'
+import { nodeCount, openApp, settled, stageCentre, ui, viewAtRest } from './helpers.ts'
 
 /*
  * THE SIMPLE UI (UI-v2) HAS NO RAIL (the owner's request 122, step 6 of its design): in the seven places and in
@@ -49,8 +49,6 @@ const inClassicUI = (page: Page) => expect(root(page)).not.toHaveClass(/(^| )app
 const place = (page: Page, name: string) => page.locator(TOP).getByRole('tab', { name, exact: true })
 const doorField = (page: Page) => page.getByRole('combobox', { name: 'Search AWS services' })
 const said = (page: Page, words: RegExp) => page.locator('.chrome-toast').filter({ hasText: words })
-/** Two frames: the window is laid out again after a part went or came. */
-const settled = (page: Page) => page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))))
 const box = async (locator: Locator): Promise<number[]> => {
   const { x, y, width, height } = (await locator.boundingBox())!
   return [x, y, width, height].map((n) => Math.round(n * 10) / 10)

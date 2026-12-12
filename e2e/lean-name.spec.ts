@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 import type { Locator, Page } from '@playwright/test'
 import { MORE, SHAPE, WHAT_IT_DOES, WHAT_IT_IS } from '../src/factory/words/leanLines.ts'
 import { TO_CLASSIC, TO_SIMPLE } from '../src/factory/words/shellSwitch.ts'
-import { openApp, shapeOnPage, ui, viewAtRest } from './helpers.ts'
+import { openApp, settled, shapeOnPage, ui, viewAtRest } from './helpers.ts'
 
 /*
  * RETURN AND A DOUBLE PRESS IN THE SIMPLE UI (UI-v2): where a drawing is made, in Build and on a plain diagram,
@@ -41,7 +41,6 @@ interface Connector {
   target: { nodeId: string }
 }
 
-const settled = (page: Page) => page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))))
 const shapes = (page: Page) => page.evaluate(() => Object.values(window.__app.useDoc.getState().doc.nodes) as Shape[])
 const connectors = (page: Page) => page.evaluate(() => Object.values(window.__app.useDoc.getState().doc.edges) as Connector[])
 const shapeCalled = async (page: Page, label: string) => (await shapes(page)).find((shape) => shape.label === label)!.id

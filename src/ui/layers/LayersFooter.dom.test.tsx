@@ -3,7 +3,7 @@ import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import type { Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { IS_MAC } from '../../commands/registry'
+import { keyWord } from '../../commands/registry'
 import { modClickLabel } from './layerMath'
 import { LayersFooter } from './LayersFooter'
 
@@ -34,7 +34,7 @@ describe('the foot of the Layers pane', () => {
     act(() => void host.querySelector('[data-layers="focus-hint"]')!.dispatchEvent(over))
     act(() => void vi.advanceTimersByTime(600))
     expect(document.querySelector('[role="tooltip"] > span')?.textContent).toBe(
-      `${modClickLabel(IS_MAC)} a layer to tick it. Dimming works on the ticked layers when any are ticked. This shortcut adds the active layer to the layers that stay bright, or takes it out`,
+      `${modClickLabel(keyWord('Mod'))} a layer to tick it. Dimming works on the ticked layers when any are ticked. This shortcut adds the active layer to the layers that stay bright, or takes it out`,
     )
   })
 })

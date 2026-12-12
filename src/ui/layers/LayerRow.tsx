@@ -1,7 +1,7 @@
 import { Ellipsis, Eye, EyeOff, Focus, GripVertical, Lock, LockOpen } from 'lucide-react'
 import { memo, useLayoutEffect, useRef, useState } from 'react'
 import type { CSSProperties, MouseEvent, PointerEvent, RefObject } from 'react'
-import { IS_MAC } from '../../commands/registry'
+import { keyWord } from '../../commands/registry'
 import { LAYER_COLORS, PALETTE } from '../../model/defaults'
 import type { ID, Layer } from '../../model/types'
 import { useDoc } from '../../store/docStore'
@@ -50,7 +50,7 @@ const SWATCHES: ColorSwatch[] = [
   ...PALETTE,
 ]
 
-const SOLO_KEY = IS_MAC ? 'Option' : 'Alt'
+const SOLO_KEY = keyWord('Alt')
 /**
  * Tooltip of a row's box: what ticking is for, said once where the pointer finds it. Sheets and their sliders are
  * the 3D view's (`spatial`): the flat view draws no sheet and shows no slider, so there the box promises none.

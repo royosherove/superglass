@@ -641,6 +641,23 @@ describe('shapes on their way after an agent moved them', () => {
     expect(x).toBeLessThan(900)
   }
 
+  it('stand in a diagram that cannot be written in place, on their way and where they arrive', async () => {
+    const before = workspaceDiagram()
+    const server = fakeServer(before)
+    expect(await openWorkspaceDiagram('checkout')).toBe(true)
+
+    await midGlide(before, server)
+    const onTheWay = useDoc.getState().doc
+    expect(Object.isFrozen(onTheWay.nodes)).toBe(true)
+    expect(Object.isFrozen(onTheWay.nodes.n2.position)).toBe(true)
+
+    await vi.advanceTimersByTimeAsync(2000)
+    const arrived = useDoc.getState().doc
+    expect(arrived.nodes.n2.position).toEqual({ x: 900, z: 0 })
+    expect(Object.isFrozen(arrived)).toBe(true)
+    expect(Object.isFrozen(arrived.nodes)).toBe(true)
+  })
+
   it('are sent where they were going when the tab goes away with an edit still to be sent', async () => {
     const before = workspaceDiagram()
     const server = fakeServer(before)
