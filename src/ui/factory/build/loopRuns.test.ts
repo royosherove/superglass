@@ -132,13 +132,13 @@ describe('in the AI factory, "While … is true" on a loop', () => {
 
   it('says what was laid, in one message', () => {
     choose('while')
-    expect(said()).toEqual(['The loop is a hand-off now: work comes round again when Tests ends as failed. Tests gives up after 3 laps.'])
+    expect(said()).toEqual(['The connector is a hand-off now: work comes round again when Tests ends as failed. Tests gives up after 3 laps.'])
     open({ laps: 5 })
     choose('while', ['again'])
-    expect(said()).toEqual(['The loop is a hand-off now: work comes round again when Merge ends as failed. Merge now ends as failed in 10% of its visits, taken from its other way to end, and gives up after 3 laps.'])
+    expect(said()).toEqual(['The connector is a hand-off now: work comes round again when Merge ends as failed. Merge now ends as failed in 10% of its visits, taken from its other way to end, and gives up after 3 laps.'])
     open({ laps: 5 })
     choose('while')
-    expect(said()).toEqual(['The loop is a hand-off now: work comes round again when Tests ends as failed. Tests keeps its limit of 5 laps.'])
+    expect(said()).toEqual(['The connector is a hand-off now: work comes round again when Tests ends as failed. Tests keeps its limit of 5 laps.'])
   })
 
   it('with several loops selected lays each in the one step, and says so once', () => {
@@ -150,7 +150,7 @@ describe('in the AI factory, "While … is true" on a loop', () => {
       { role: 'flow', on: 'failed' },
     ])
     expect([run('tests').laps, run('merge').laps]).toEqual([3, 3])
-    expect(said()).toEqual(['2 loops are hand-offs now: work comes round again when their shape ends in a way that says no. A shape that had no limit gives up after 3 laps. 1 shape now ends as failed in 10% of its visits, taken from its other way to end.'])
+    expect(said()).toEqual(['2 connectors are hand-offs now: work comes round again when their shape ends in a way that says no. A shape that had no limit gives up after 3 laps. 1 shape now ends as failed in 10% of its visits, taken from its other way to end.'])
   })
 
   it('chosen again keeps a "When" that already says no: the one a person picked on the bar', () => {
@@ -176,7 +176,7 @@ describe('in the AI factory, "While … is true" on a loop', () => {
     expect(loop().factory).toBeUndefined()
     expect(run('tests').outcomes).toEqual(full)
     // Nothing is laid for a run, and one message says why.
-    expect(said()).toEqual([`The loop wears its icon. No run goes round it: Tests cannot end in a way that says no, and already ends in ${FACTORY_LIMITS.outcomes} ways.`])
+    expect(said()).toEqual([`The connector wears its icon. No run goes round it: Tests cannot end in a way that says no, and already ends in ${FACTORY_LIMITS.outcomes} ways.`])
   })
 })
 
@@ -265,9 +265,9 @@ describe('the choice of a loop\'s logic leaves what a person set by hand, and sa
     if (share !== undefined) setWeight('loop', share)
     return loop()
   }
-  const KEEPS = 'The loop keeps what was made of it by hand: it is still'
-  const LAPS_LAID = 'Only its word and its icon are laid, and Tests gives up after 3 laps: a run takes the loop as before, within that limit.'
-  const STAYS = 'The loop keeps its hand-off, which is not what "While" lays'
+  const KEEPS = 'The connector keeps what was made of it by hand: it is still'
+  const LAPS_LAID = 'Only its word and its icon are laid, and Tests gives up after 3 laps: a run takes the connector as before, within that limit.'
+  const STAYS = 'The connector keeps its hand-off, which is not what "While" lays'
   const WORD_OFF = 'Only its word and its icon are taken off. Tests keeps its 3 laps.'
   /** The drawing with a second loop on "Tests", as a pull out of a dot leaves it. */
   const openWithTwin = (tests?: Partial<NodeFactory>): void => {
@@ -316,13 +316,13 @@ describe('the choice of a loop\'s logic leaves what a person set by hand, and sa
     choose('while')
     choose(undefined)
     expect(loop().factory).toBeUndefined()
-    expect(said()[1]).toBe('The loop is a relation again: its hand-off and its "When" (failed) are taken off. Tests keeps its 3 laps, and still ends as failed in 50% of its visits.')
+    expect(said()[1]).toBe('The connector is a relation again: its hand-off and its "When" (failed) are taken off. Tests keeps its 3 laps, and still ends as failed in 50% of its visits.')
     // A shape that the choice gave a way to end keeps it after "Calls itself", and the message says so.
     open()
     choose('while', ['again'])
     choose('recursive', ['again'])
     expect(run('merge')).toMatchObject({ laps: 3, outcomes: { done: 0.9, failed: 0.1 } })
-    expect(said()[1]).toBe('The loop is a relation again: its hand-off and its "When" (failed) are taken off. Merge keeps its 3 laps, and still ends as failed in 10% of its visits.')
+    expect(said()[1]).toBe('The connector is a relation again: its hand-off and its "When" (failed) are taken off. Merge keeps its 3 laps, and still ends as failed in 10% of its visits.')
   })
 
   it('"While" on a hand-off with a "When" that says yes, on one with a share alone, on a call and on a use by hand lays the word and the laps: the rest stays, and the message says what the loop still is', () => {
@@ -351,7 +351,7 @@ describe('the choice of a loop\'s logic leaves what a person set by hand, and sa
     byHand('passed', 5)
     choose('while')
     expect(run('tests').laps).toBe(5)
-    expect(said()).toEqual([`${KEEPS} a hand-off for work that ends as passed. Only its word and its icon are laid: a run takes the loop as before.`])
+    expect(said()).toEqual([`${KEEPS} a hand-off for work that ends as passed. Only its word and its icon are laid: a run takes the connector as before.`])
   })
 
   it('a hand-off that "While" laid, on a shape that no longer ends that way: leaving "While" says that it stays, not that a hand made it or that work comes round', () => {
@@ -369,23 +369,23 @@ describe('the choice of a loop\'s logic leaves what a person set by hand, and sa
     open({ outcomes: { passed: 1, failed: 0 } })
     choose('while')
     expect(loop().factory).toEqual({ role: 'flow', on: 'failed' })
-    expect(said()).toEqual(['The loop is a hand-off now: work comes round again when Tests ends as failed, and Tests never ends that way now. Tests gives up after 3 laps.'])
+    expect(said()).toEqual(['The connector is a hand-off now: work comes round again when Tests ends as failed, and Tests never ends that way now. Tests gives up after 3 laps.'])
   })
 
   it('the share of a way to end that "While" gives a shape is taken in proportion from its other ways to end, and the message says so', () => {
     open({ outcomes: { ok: 0.9, broken: 0.1 } })
     choose('while')
     expect(run('tests').outcomes).toEqual({ ok: 0.81, broken: 0.09, failed: 0.1 })
-    expect(said()).toEqual(['The loop is a hand-off now: work comes round again when Tests ends as failed. Tests now ends as failed in 10% of its visits, taken in proportion from its other ways to end, and gives up after 3 laps.'])
+    expect(said()).toEqual(['The connector is a hand-off now: work comes round again when Tests ends as failed. Tests now ends as failed in 10% of its visits, taken in proportion from its other ways to end, and gives up after 3 laps.'])
   })
 
   it('where none of the other ways to end of a shape had a share, the message says that they are given equal parts of the rest: of one loop, and of several shapes beside one whose ways had a share', () => {
     const NO_SHARES = { outcomes: { ok: 0, held: 0 } }
-    const HAND_OFFS = '2 loops are hand-offs now: work comes round again when their shape ends in a way that says no. A shape that had no limit gives up after 3 laps.'
+    const HAND_OFFS = '2 connectors are hand-offs now: work comes round again when their shape ends in a way that says no. A shape that had no limit gives up after 3 laps.'
     open(NO_SHARES)
     choose('while')
     expect(run('tests').outcomes).toEqual({ ok: 0.45, held: 0.45, failed: 0.1 })
-    expect(said()).toEqual(['The loop is a hand-off now: work comes round again when Tests ends as failed. Tests now ends as failed in 10% of its visits, the rest given in equal parts to its other ways to end, which had no share, and gives up after 3 laps.'])
+    expect(said()).toEqual(['The connector is a hand-off now: work comes round again when Tests ends as failed. Tests now ends as failed in 10% of its visits, the rest given in equal parts to its other ways to end, which had no share, and gives up after 3 laps.'])
     // Merge always ends as done: its new way to end takes from that.
     open(NO_SHARES)
     choose('while', ['loop', 'again'])
@@ -403,7 +403,7 @@ describe('the choice of a loop\'s logic leaves what a person set by hand, and sa
     open({ outcomes: { escalated: 0.02, held: 0.14, ok: 0.84 } })
     choose('while')
     expect(run('tests').outcomes).toEqual({ escalated: 0.02, held: 0.12, ok: 0.76, failed: 0.1 })
-    expect(said()).toEqual(['The loop is a hand-off now: work comes round again when Tests ends as failed. Tests now ends as failed in 10% of its visits, taken in proportion from its other ways to end, and gives up after 3 laps.'])
+    expect(said()).toEqual(['The connector is a hand-off now: work comes round again when Tests ends as failed. Tests now ends as failed in 10% of its visits, taken in proportion from its other ways to end, and gives up after 3 laps.'])
   })
 
   it('where a shape has one other way to end and it had no share, the message says that the rest is given to that way: of one loop, and of one shape among several', () => {
@@ -411,11 +411,11 @@ describe('the choice of a loop\'s logic leaves what a person set by hand, and sa
     open(ONE)
     choose('while')
     expect(run('tests').outcomes).toEqual({ ok: 0.9, failed: 0.1 })
-    expect(said()).toEqual(['The loop is a hand-off now: work comes round again when Tests ends as failed. Tests now ends as failed in 10% of its visits, the rest given to its other way to end, which had no share, and gives up after 3 laps.'])
+    expect(said()).toEqual(['The connector is a hand-off now: work comes round again when Tests ends as failed. Tests now ends as failed in 10% of its visits, the rest given to its other way to end, which had no share, and gives up after 3 laps.'])
     open(ONE)
     choose('while', ['loop', 'again'])
     expect(said()).toEqual([
-      '2 loops are hand-offs now: work comes round again when their shape ends in a way that says no. A shape that had no limit gives up after 3 laps. 1 shape now ends as failed in 10% of its visits, taken from its other way to end. 1 shape now ends as failed in 10% of its visits, the rest given to its other way to end, which had no share.',
+      '2 connectors are hand-offs now: work comes round again when their shape ends in a way that says no. A shape that had no limit gives up after 3 laps. 1 shape now ends as failed in 10% of its visits, taken from its other way to end. 1 shape now ends as failed in 10% of its visits, the rest given to its other way to end, which had no share.',
     ])
   })
 
@@ -425,7 +425,7 @@ describe('the choice of a loop\'s logic leaves what a person set by hand, and sa
     store().updateNode('merge', { factory: ONE })
     choose('while', ['loop', 'again'])
     expect([run('tests').outcomes, run('merge').outcomes]).toEqual([{ ok: 0.9, failed: 0.1 }, { ok: 0.9, failed: 0.1 }])
-    expect(said()).toEqual(['2 loops are hand-offs now: work comes round again when their shape ends in a way that says no. A shape that had no limit gives up after 3 laps. 2 shapes now end as failed in 10% of their visits, the rest given to their other ways to end, which had no share.'])
+    expect(said()).toEqual(['2 connectors are hand-offs now: work comes round again when their shape ends in a way that says no. A shape that had no limit gives up after 3 laps. 2 shapes now end as failed in 10% of their visits, the rest given to their other ways to end, which had no share.'])
   })
 
   it('one shape with one other way to end with no share and one with two: "in equal parts" is not said, which is so only where each of them has several', () => {
@@ -433,40 +433,40 @@ describe('the choice of a loop\'s logic leaves what a person set by hand, and sa
     store().updateNode('merge', { factory: { outcomes: { ok: 0 } } })
     choose('while', ['loop', 'again'])
     expect([run('tests').outcomes, run('merge').outcomes]).toEqual([{ ok: 0.45, held: 0.45, failed: 0.1 }, { ok: 0.9, failed: 0.1 }])
-    expect(said()).toEqual(['2 loops are hand-offs now: work comes round again when their shape ends in a way that says no. A shape that had no limit gives up after 3 laps. 2 shapes now end as failed in 10% of their visits, the rest given to their other ways to end, which had no share.'])
+    expect(said()).toEqual(['2 connectors are hand-offs now: work comes round again when their shape ends in a way that says no. A shape that had no limit gives up after 3 laps. 2 shapes now end as failed in 10% of their visits, the rest given to their other ways to end, which had no share.'])
   })
 
   it('shapes of two grids in one message: the ways that were too small to show are said with both units, and not which shape has which', () => {
     open({ outcomes: { ok: 0.9996, rare: 0.0004 } })
     store().updateNode('merge', { factory: { outcomes: { ok: 0.5, rare: 5e-324 } } })
     choose('while', ['loop', 'again'])
-    expect(said()).toEqual(['2 loops are hand-offs now: work comes round again when their shape ends in a way that says no. A shape that had no limit gives up after 3 laps. 2 shapes now end as failed in 10% of their visits, taken in proportion from their other ways to end; 2 ways to end that were too small to show now have 0.1% or 1% each.'])
+    expect(said()).toEqual(['2 connectors are hand-offs now: work comes round again when their shape ends in a way that says no. A shape that had no limit gives up after 3 laps. 2 shapes now end as failed in 10% of their visits, taken in proportion from their other ways to end; 2 ways to end that were too small to show now have 0.1% or 1% each.'])
   })
 
   it('where a way to end that was too small to show holds one unit of the grid after "While", the message says what it has now: a whole point, a tenth of one, and of several loops', () => {
     open({ outcomes: { ok: 0.5, rare: 5e-324 } })
     choose('while')
     expect(run('tests').outcomes).toEqual({ ok: 0.89, rare: 0.01, failed: 0.1 })
-    expect(said()).toEqual(['The loop is a hand-off now: work comes round again when Tests ends as failed. Tests now ends as failed in 10% of its visits, taken in proportion from its other ways to end; a way to end that was too small to show now has 1%. Tests gives up after 3 laps.'])
+    expect(said()).toEqual(['The connector is a hand-off now: work comes round again when Tests ends as failed. Tests now ends as failed in 10% of its visits, taken in proportion from its other ways to end; a way to end that was too small to show now has 1%. Tests gives up after 3 laps.'])
     open({ outcomes: { ok: 0.9996, rare: 0.0004 } })
     choose('while')
     expect(run('tests').outcomes).toEqual({ ok: 0.899, rare: 0.001, failed: 0.1 })
-    expect(said()).toEqual(['The loop is a hand-off now: work comes round again when Tests ends as failed. Tests now ends as failed in 10% of its visits, taken in proportion from its other ways to end; a way to end that was too small to show now has 0.1%. Tests gives up after 3 laps.'])
+    expect(said()).toEqual(['The connector is a hand-off now: work comes round again when Tests ends as failed. Tests now ends as failed in 10% of its visits, taken in proportion from its other ways to end; a way to end that was too small to show now has 0.1%. Tests gives up after 3 laps.'])
     open({ outcomes: { ok: 0.5, rare: 5e-324, escalated: 1e-13 } })
     choose('while', ['loop', 'again'])
     expect(run('tests').outcomes).toEqual({ ok: 0.88, rare: 0.01, escalated: 0.01, failed: 0.1 })
-    expect(said()).toEqual(['2 loops are hand-offs now: work comes round again when their shape ends in a way that says no. A shape that had no limit gives up after 3 laps. 2 shapes now end as failed in 10% of their visits, taken in proportion from their other ways to end; 2 ways to end that were too small to show now have 1% each.'])
+    expect(said()).toEqual(['2 connectors are hand-offs now: work comes round again when their shape ends in a way that says no. A shape that had no limit gives up after 3 laps. 2 shapes now end as failed in 10% of their visits, taken in proportion from their other ways to end; 2 ways to end that were too small to show now have 1% each.'])
   })
 
   it('a share that is finer than the grid is not said as 0% of the visits where "While" is left: it is less than one unit of the grid of the shape', () => {
     open({ outcomes: { ok: 0.5, failed: 1e-13 } })
     choose('while')
     choose(undefined)
-    expect(said()[1]).toBe('The loop is a relation again: its hand-off and its "When" (failed) are taken off. Tests keeps its 3 laps, and still ends as failed in less than 1% of its visits.')
+    expect(said()[1]).toBe('The connector is a relation again: its hand-off and its "When" (failed) are taken off. Tests keeps its 3 laps, and still ends as failed in less than 1% of its visits.')
     open({ outcomes: { ok: 0.9996, failed: 0.0004 } })
     choose('while')
     choose(undefined)
-    expect(said()[1]).toBe('The loop is a relation again: its hand-off and its "When" (failed) are taken off. Tests keeps its 3 laps, and still ends as failed in less than 0.1% of its visits.')
+    expect(said()[1]).toBe('The connector is a relation again: its hand-off and its "When" (failed) are taken off. Tests keeps its 3 laps, and still ends as failed in less than 0.1% of its visits.')
   })
 
   it('a share that a grid of tenths holds is said in tenths where "While" is left, never as 0% of the visits; on a grid of whole points it reads as it did', () => {
@@ -476,7 +476,7 @@ describe('the choice of a loop\'s logic leaves what a person set by hand, and sa
       choose(undefined)
       return said()[1]
     }
-    const stillEnds = (share: string): string => `The loop is a relation again: its hand-off and its "When" (failed) are taken off. Tests keeps its 3 laps, and still ends as failed in ${share} of its visits.`
+    const stillEnds = (share: string): string => `The connector is a relation again: its hand-off and its "When" (failed) are taken off. Tests keeps its 3 laps, and still ends as failed in ${share} of its visits.`
     expect(left(0.004)).toBe(stillEnds('0.4%'))
     expect(left(0.001)).toBe(stillEnds('0.1%'))
     expect(left(0.005)).toBe(stillEnds('0.5%'))
@@ -488,13 +488,13 @@ describe('the choice of a loop\'s logic leaves what a person set by hand, and sa
     choose('while', ['loop', 'again'])
     setWeight('loop', 4)
     choose(undefined, ['loop', 'again'])
-    expect(said()[1]).toBe('1 loop is no hand-off any more: what "While" laid there is taken off. Its shape keeps its laps and ways to end. 1 loop keeps its hand-off, which is not what "While" lays. Its shape keeps its laps.')
+    expect(said()[1]).toBe('1 connector is no hand-off any more: what "While" laid there is taken off. Its shape keeps its laps and ways to end. 1 connector keeps its hand-off, which is not what "While" lays. Its shape keeps its laps.')
     open()
     choose('while', ['loop', 'again'])
     setWeight('loop', 4)
     setWeight('again', 4)
     choose('recursive', ['loop', 'again'])
-    expect(said()[1]).toBe('2 loops keep their hand-offs, which are not what "While" lays. Their shapes keep their laps.')
+    expect(said()[1]).toBe('2 connectors keep their hand-offs, which are not what "While" lays. Their shapes keep their laps.')
   })
 
   it('with several loops that keep what was made by hand, the message says how many shapes were given their laps: two shapes, one of several, two loops on one shape, none', () => {
@@ -502,27 +502,27 @@ describe('the choice of a loop\'s logic leaves what a person set by hand, and sa
     weighed(['loop', 'again'])
     choose('while', ['loop', 'again'])
     expect([run('tests').laps, run('merge').laps]).toEqual([3, 3])
-    expect(said()).toEqual([`2 loops keep ${KEEP}, and 2 shapes that had no limit give up after 3 laps.`])
+    expect(said()).toEqual([`2 connectors keep ${KEEP}, and 2 shapes that had no limit give up after 3 laps.`])
     // One loop of several keeps: its shape was given the laps too.
     open()
     weighed(['loop'])
     choose('while', ['loop', 'again'])
     expect([run('tests').laps, run('merge').laps]).toEqual([3, 3])
     expect(said()).toEqual([
-      'The loop is a hand-off now: work comes round again when Merge ends as failed. Merge now ends as failed in 10% of its visits, taken from its other way to end, and gives up after 3 laps. 1 loop keeps what was made of it by hand: only the word and the icon are laid there, and 1 shape that had no limit gives up after 3 laps.',
+      'The connector is a hand-off now: work comes round again when Merge ends as failed. Merge now ends as failed in 10% of its visits, taken from its other way to end, and gives up after 3 laps. 1 connector keeps what was made of it by hand: only the word and the icon are laid there, and 1 shape that had no limit gives up after 3 laps.',
     ])
     // Two loops on one shape: the shape is given its laps once.
     openWithTwin()
     weighed(['loop', 'twin'])
     choose('while', ['loop', 'twin'])
     expect(run('tests').laps).toBe(3)
-    expect(said()).toEqual([`2 loops keep ${KEEP}, and 1 shape that had no limit gives up after 3 laps.`])
+    expect(said()).toEqual([`2 connectors keep ${KEEP}, and 1 shape that had no limit gives up after 3 laps.`])
     // A shape that has a number of laps keeps it: nothing but the word is laid, and the message says no more.
     openWithTwin({ laps: 5 })
     weighed(['loop', 'twin'])
     choose('while', ['loop', 'twin'])
     expect(run('tests').laps).toBe(5)
-    expect(said()).toEqual([`2 loops keep ${KEEP}.`])
+    expect(said()).toEqual([`2 connectors keep ${KEEP}.`])
   })
 
   it('with several loops of which not every one was made a hand-off, or two shapes were given a way to end, or no run goes round, the message says each', () => {
@@ -530,20 +530,20 @@ describe('the choice of a loop\'s logic leaves what a person set by hand, and sa
     open()
     byHand('failed')
     choose('while', ['loop', 'again'])
-    expect(said()).toEqual(['2 loops go round in a run: work comes round again when their shape ends in a way that says no. A shape that had no limit gives up after 3 laps. 1 shape now ends as failed in 10% of its visits, taken from its other way to end.'])
+    expect(said()).toEqual(['2 connectors go round in a run: work comes round again when their shape ends in a way that says no. A shape that had no limit gives up after 3 laps. 1 shape now ends as failed in 10% of its visits, taken from its other way to end.'])
     // Two shapes that cannot say no.
     open({ outcomes: { done: 1 } })
     choose('while', ['loop', 'again'])
-    expect(said()).toEqual(['2 loops are hand-offs now: work comes round again when their shape ends in a way that says no. A shape that had no limit gives up after 3 laps. 2 shapes now end as failed in 10% of their visits, taken from their other ways to end.'])
+    expect(said()).toEqual(['2 connectors are hand-offs now: work comes round again when their shape ends in a way that says no. A shape that had no limit gives up after 3 laps. 2 shapes now end as failed in 10% of their visits, taken from their other ways to end.'])
     // A shape that takes no part in a run: of one loop among several, and of two.
     open({ role: 'none' })
     choose('while', ['loop', 'again'])
     expect(said()).toEqual([
-      'The loop is a hand-off now: work comes round again when Merge ends as failed. Merge now ends as failed in 10% of its visits, taken from its other way to end, and gives up after 3 laps. No run goes round 1 loop: its shape takes no part in a run, or cannot say no.',
+      'The connector is a hand-off now: work comes round again when Merge ends as failed. Merge now ends as failed in 10% of its visits, taken from its other way to end, and gives up after 3 laps. No run goes round 1 connector: its shape takes no part in a run, or cannot say no.',
     ])
     openWithTwin({ role: 'none' })
     choose('while', ['loop', 'twin'])
-    expect(said()).toEqual(['No run goes round 2 loops: their shape takes no part in a run, or cannot say no.'])
+    expect(said()).toEqual(['No run goes round 2 connectors: their shape takes no part in a run, or cannot say no.'])
   })
 
   it('"While" on a loop that goes round already lays its word alone and says so, once: of one loop and of two', () => {
@@ -552,14 +552,14 @@ describe('the choice of a loop\'s logic leaves what a person set by hand, and sa
     choose('while')
     expect(loop()).toEqual({ ...made, logic: 'while' })
     expect(run('tests').laps).toBe(5)
-    expect(said()).toEqual(['The loop is a hand-off already: work comes round when Tests ends as failed. Tests keeps its limit of 5 laps. Only its word and its icon are laid.'])
+    expect(said()).toEqual(['The connector is a hand-off already: work comes round when Tests ends as failed. Tests keeps its limit of 5 laps. Only its word and its icon are laid.'])
     choose('while')
     expect(said()).toHaveLength(1)
     openWithTwin({ laps: 5 })
     setRole(['loop', 'twin'], 'flow')
     for (const id of ['loop', 'twin']) askFor(readConnectors(doc(), [id])!, 'failed')
     choose('while', ['loop', 'twin'])
-    expect(said()).toEqual(['2 loops are hand-offs already: only the word and the icon are laid there.'])
+    expect(said()).toEqual(['2 connectors are hand-offs already: only the word and the icon are laid there.'])
   })
 
   it('a "When" and a share that the loop stored and "While" does not keep are named as taken off', () => {
@@ -568,29 +568,29 @@ describe('the choice of a loop\'s logic leaves what a person set by hand, and sa
     store().updateEdge('loop', { factory: { on: 'passed', share: 4 } })
     choose('while')
     expect(loop().factory).toEqual({ role: 'flow', on: 'failed' })
-    expect(said()).toEqual(['The loop is a hand-off now: work comes round again when Tests ends as failed; its "When" (passed) and its share are taken off. Tests gives up after 3 laps.'])
+    expect(said()).toEqual(['The connector is a hand-off now: work comes round again when Tests ends as failed; its "When" (passed) and its share are taken off. Tests gives up after 3 laps.'])
     // A hand-off whose "When" says no and names a way that the shape does not end.
     open()
     byHand('rejected')
     choose('while')
     expect(loop().factory).toEqual({ role: 'flow', on: 'failed' })
-    expect(said()).toEqual(['Work comes round the loop again when Tests ends as failed; its "When" (rejected) is taken off. Tests gives up after 3 laps.'])
+    expect(said()).toEqual(['Work comes round the connector again when Tests ends as failed; its "When" (rejected) is taken off. Tests gives up after 3 laps.'])
   })
 
   it('with several loops the message says the way to end that a shape was given', () => {
     choose('while', ['loop', 'again'])
     expect(said()).toEqual([
-      '2 loops are hand-offs now: work comes round again when their shape ends in a way that says no. A shape that had no limit gives up after 3 laps. 1 shape now ends as failed in 10% of its visits, taken from its other way to end.',
+      '2 connectors are hand-offs now: work comes round again when their shape ends in a way that says no. A shape that had no limit gives up after 3 laps. 1 shape now ends as failed in 10% of its visits, taken from its other way to end.',
     ])
     // Taken off again, both: one message says what went and what their shapes keep.
     choose(undefined, ['loop', 'again'])
-    expect(said()[1]).toBe('2 loops are no hand-off any more: what "While" laid there is taken off. Their shapes keep their laps and ways to end.')
+    expect(said()[1]).toBe('2 connectors are no hand-off any more: what "While" laid there is taken off. Their shapes keep their laps and ways to end.')
   })
 
   it('says in the message and on the card where another hand-off of the shape asks for the same outcome', () => {
     store().updateEdge('onward', { factory: { role: 'flow', on: 'failed' } })
     choose('while')
-    expect(said()).toEqual(['The loop is a hand-off now: work comes round again when Tests ends as failed, beside 1 other way for failed. Tests gives up after 3 laps.'])
+    expect(said()).toEqual(['The connector is a hand-off now: work comes round again when Tests ends as failed, beside 1 other way for failed. Tests gives up after 3 laps.'])
     expect(roleSentenceOf(readConnectors(doc(), ['loop'])!)).toBe('Again while Tests ends as failed, beside 1 other way for failed, at most 3 visits in all. One piece of work ends as passed: it comes round only in a load, or where a step of a story says so.')
   })
 
@@ -598,31 +598,31 @@ describe('the choice of a loop\'s logic leaves what a person set by hand, and sa
     open({ role: 'none' })
     choose('while')
     choose('while')
-    expect(said()).toEqual(['The loop wears its icon. No run goes round it: Tests takes no part in a run.'])
+    expect(said()).toEqual(['The connector wears its icon. No run goes round it: Tests takes no part in a run.'])
     const full = Object.fromEntries(Array.from({ length: FACTORY_LIMITS.outcomes }, (_, at) => [`way${at}`, 1 / FACTORY_LIMITS.outcomes]))
     open({ outcomes: full })
     choose('while')
-    expect(said()).toEqual([`The loop wears its icon. No run goes round it: Tests cannot end in a way that says no, and already ends in ${FACTORY_LIMITS.outcomes} ways.`])
+    expect(said()).toEqual([`The connector wears its icon. No run goes round it: Tests cannot end in a way that says no, and already ends in ${FACTORY_LIMITS.outcomes} ways.`])
   })
 
   it('cuts a long name of the shape as the app cuts a name where room is short', () => {
     store().updateNode('tests', { label: 'T'.repeat(5000) })
     choose('while')
-    expect(said()).toEqual([`The loop is a hand-off now: work comes round again when ${'T'.repeat(15)}… ends as failed. ${'T'.repeat(15)}… gives up after 3 laps.`])
+    expect(said()).toEqual([`The connector is a hand-off now: work comes round again when ${'T'.repeat(15)}… ends as failed. ${'T'.repeat(15)}… gives up after 3 laps.`])
   })
 
   it('says "is a hand-off now" only of a loop that was none, and a number of laps as the card writes it', () => {
     open({ laps: 1000 })
     setRole(['loop'], 'flow')
     choose('while')
-    expect(said()).toEqual(['Work comes round the loop again when Tests ends as failed. Tests keeps its limit of 1,000 laps.'])
+    expect(said()).toEqual(['Work comes round the connector again when Tests ends as failed. Tests keeps its limit of 1,000 laps.'])
   })
 
   it('a rare way to end of a shape that cannot say no keeps its share when "While" gives the shape a way to end', () => {
     open({ outcomes: { ok: 0.97, escalated: 0.03 } })
     choose('while')
     expect(run('tests').outcomes).toEqual({ ok: 0.87, escalated: 0.03, failed: 0.1 })
-    expect(said()).toEqual(['The loop is a hand-off now: work comes round again when Tests ends as failed. Tests now ends as failed in 10% of its visits, taken in proportion from its other ways to end, and gives up after 3 laps.'])
+    expect(said()).toEqual(['The connector is a hand-off now: work comes round again when Tests ends as failed. Tests now ends as failed in 10% of its visits, taken in proportion from its other ways to end, and gives up after 3 laps.'])
   })
 
   it('laps that the choice gave a shape are said as given, not as kept, whichever of its two loops comes first: one that keeps what was made by hand, one that goes round', () => {
@@ -634,36 +634,36 @@ describe('the choice of a loop\'s logic leaves what a person set by hand, and sa
       weighed(['loop'])
       choose('while', order)
       expect(run('tests').laps).toBe(3)
-      expect(said()).toEqual(['The loop is a hand-off now: work comes round again when Tests ends as failed. Tests gives up after 3 laps. 1 loop keeps what was made of it by hand: only the word and the icon are laid there.'])
+      expect(said()).toEqual(['The connector is a hand-off now: work comes round again when Tests ends as failed. Tests gives up after 3 laps. 1 connector keeps what was made of it by hand: only the word and the icon are laid there.'])
     }
     // A second shape whose loop keeps is the one shape that the count names.
     openWithTwin()
     weighed(['loop', 'again'])
     choose('while', ['loop', 'again', 'twin'])
     expect([run('tests').laps, run('merge').laps]).toEqual([3, 3])
-    expect(said()).toEqual([`The loop is a hand-off now: work comes round again when Tests ends as failed. Tests gives up after 3 laps. 2 loops keep ${KEEP}, and 1 shape that had no limit gives up after 3 laps.`])
+    expect(said()).toEqual([`The connector is a hand-off now: work comes round again when Tests ends as failed. Tests gives up after 3 laps. 2 connectors keep ${KEEP}, and 1 shape that had no limit gives up after 3 laps.`])
   })
 
   it('with several loops the message says how many never go round: of loops that the choice lays a "When" on, and of hand-offs that stood already', () => {
-    const HAND_OFFS = '2 loops are hand-offs: work comes round again when their shape ends in a way that says no. A shape that had no limit gives up after 3 laps.'
+    const HAND_OFFS = '2 connectors are hand-offs: work comes round again when their shape ends in a way that says no. A shape that had no limit gives up after 3 laps.'
     open({ outcomes: { passed: 1, failed: 0 } })
     byHand('failed')
     choose('while', ['loop', 'again'])
     // The count stands right after the sentence that counts those loops, before what is said of their shapes.
-    expect(said()).toEqual([`${HAND_OFFS} 1 of these loops never goes round: its shape never ends as it asks. 1 shape now ends as failed in 10% of its visits, taken from its other way to end.`])
+    expect(said()).toEqual([`${HAND_OFFS} 1 of these connectors never goes round: its shape never ends as it asks. 1 shape now ends as failed in 10% of its visits, taken from its other way to end.`])
     // Two hand-offs that stood already, on shapes of which one never ends so.
     open({ laps: 5 })
     store().updateNode('merge', { factory: { laps: 2, outcomes: { done: 1, failed: 0 } } })
     setRole(['loop', 'again'], 'flow')
     for (const id of ['loop', 'again']) askFor(readConnectors(doc(), [id])!, 'failed')
     choose('while', ['loop', 'again'])
-    expect(said()).toEqual(['2 loops are hand-offs already: only the word and the icon are laid there. 1 of these loops never goes round: its shape never ends as it asks.'])
+    expect(said()).toEqual(['2 connectors are hand-offs already: only the word and the icon are laid there. 1 of these connectors never goes round: its shape never ends as it asks.'])
     // Both on a shape that never ends so.
     openWithTwin({ laps: 5, outcomes: { passed: 1, failed: 0 } })
     setRole(['loop', 'twin'], 'flow')
     for (const id of ['loop', 'twin']) askFor(readConnectors(doc(), [id])!, 'failed')
     choose('while', ['loop', 'twin'])
-    expect(said()).toEqual(['2 loops are hand-offs already: only the word and the icon are laid there. 2 of these loops never go round: their shape never ends as they ask.'])
+    expect(said()).toEqual(['2 connectors are hand-offs already: only the word and the icon are laid there. 2 of these connectors never go round: their shape never ends as they ask.'])
   })
 
   it('says how many loops never go round of the loops that the sentence before it counts: of one hand-off that stood already beside two that the choice made, "It never goes round"', () => {
@@ -673,7 +673,7 @@ describe('the choice of a loop\'s logic leaves what a person set by hand, and sa
     askFor(readConnectors(doc(), ['again'])!, 'failed')
     choose('while', ['loop', 'twin', 'again'])
     expect(said()).toEqual([
-      '2 loops are hand-offs now: work comes round again when their shape ends in a way that says no. A shape that had no limit gives up after 3 laps. 1 loop is a hand-off already: only the word and the icon are laid there. It never goes round: its shape never ends as it asks.',
+      '2 connectors are hand-offs now: work comes round again when their shape ends in a way that says no. A shape that had no limit gives up after 3 laps. 1 connector is a hand-off already: only the word and the icon are laid there. It never goes round: its shape never ends as it asks.',
     ])
   })
 
@@ -687,42 +687,42 @@ describe('the choice of a loop\'s logic leaves what a person set by hand, and sa
       choose('while', ['loop', 'again'])
     }
     twoByHand({ passed: 0.5, failed: 0.5 }, { done: 0.8, failed: 0.2 })
-    expect(said()).toEqual([`2 loops go round in a run: ${WHEN}`])
+    expect(said()).toEqual([`2 connectors go round in a run: ${WHEN}`])
     twoByHand({ passed: 0.5, failed: 0.5 }, { done: 1, failed: 0 })
-    expect(said()).toEqual([`2 loops are hand-offs: ${WHEN} 1 of these loops never goes round: its shape never ends as it asks.`])
+    expect(said()).toEqual([`2 connectors are hand-offs: ${WHEN} 1 of these connectors never goes round: its shape never ends as it asks.`])
     twoByHand({ passed: 1, failed: 0 }, { done: 1, failed: 0 })
-    expect(said()).toEqual([`2 loops are hand-offs: ${WHEN} 2 of these loops never go round: their shapes never end as they ask.`])
+    expect(said()).toEqual([`2 connectors are hand-offs: ${WHEN} 2 of these connectors never go round: their shapes never end as they ask.`])
   })
 
   it('says "their shape" of several loops on one shape: where they leave "While", and where no run goes round them', () => {
     openWithTwin()
     choose('while', ['loop', 'twin'])
     choose(undefined, ['loop', 'twin'])
-    expect(said()[1]).toBe('2 loops are no hand-off any more: what "While" laid there is taken off. Their shape keeps its laps and ways to end.')
+    expect(said()[1]).toBe('2 connectors are no hand-off any more: what "While" laid there is taken off. Their shape keeps its laps and ways to end.')
     openWithTwin()
     choose('while', ['loop', 'twin'])
     setWeight('loop', 4)
     setWeight('twin', 4)
     choose('recursive', ['loop', 'twin'])
-    expect(said()[1]).toBe('2 loops keep their hand-offs, which are not what "While" lays. Their shape keeps its laps.')
+    expect(said()[1]).toBe('2 connectors keep their hand-offs, which are not what "While" lays. Their shape keeps its laps.')
   })
 
   it('with several loops the message says that a "When" and a share which loops stored were taken off', () => {
-    const LAID = '2 loops are hand-offs now: work comes round again when their shape ends in a way that says no. A shape that had no limit gives up after 3 laps. 1 shape now ends as failed in 10% of its visits, taken from its other way to end.'
+    const LAID = '2 connectors are hand-offs now: work comes round again when their shape ends in a way that says no. A shape that had no limit gives up after 3 laps. 1 shape now ends as failed in 10% of its visits, taken from its other way to end.'
     open()
     store().updateEdge('loop', { factory: { on: 'passed', share: 4 } })
     store().updateEdge('again', { factory: { on: 'passed' } })
     choose('while', ['loop', 'again'])
-    expect(said()).toEqual([`${LAID} The "When" of 2 loops and the share of 1 loop are taken off.`])
+    expect(said()).toEqual([`${LAID} The "When" of 2 connectors and the share of 1 connector are taken off.`])
     open()
     store().updateEdge('again', { factory: { on: 'passed' } })
     choose('while', ['loop', 'again'])
-    expect(said()).toEqual([`${LAID} The "When" of 1 loop is taken off.`])
+    expect(said()).toEqual([`${LAID} The "When" of 1 connector is taken off.`])
   })
 
   it('says of the laps of several shapes only what is so: where one of two has none, and where neither has any', () => {
-    const STAY = '2 loops keep their hand-offs, which are not what "While" lays.'
-    const GO = '2 loops are no hand-off any more: what "While" laid there is taken off.'
+    const STAY = '2 connectors keep their hand-offs, which are not what "While" lays.'
+    const GO = '2 connectors are no hand-off any more: what "While" laid there is taken off.'
     for (const [without, stay, go] of [
       [['merge'], `${STAY} Their shapes keep the laps they have.`, `${GO} Their shapes keep the laps they have and their ways to end.`],
       [['merge', 'tests'], STAY, `${GO} Their shapes keep their ways to end.`],
@@ -752,7 +752,7 @@ describe('the choice of a loop\'s logic leaves what a person set by hand, and sa
     store().setDocument(many)
     useUI.setState({ appMode: 'factory', toasts: [] })
     choose('while', ids)
-    expect(said()).toEqual(['1,000 loops are hand-offs already: only the word and the icon are laid there.'])
+    expect(said()).toEqual(['1,000 connectors are hand-offs already: only the word and the icon are laid there.'])
   })
 
   it('takes one undo step for each choice here, and undo gives the drawing back to the letter', () => {

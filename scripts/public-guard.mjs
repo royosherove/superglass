@@ -289,7 +289,7 @@ export const ALLOWED_SENTENCES = [
   { page: 'docs/traces.md', kind: OF_WHAT_IS_TO_COME, letters: 'Opening one again is not built yet.' },
   { page: 'docs/traces.md', kind: OF_WHAT_IS_TO_COME, letters: 'Opening one again is not built yet: play its scenario instead.' },
   // What laying a loop's logic answers where its laps were set by hand (src/factory/build/loopRound.ts).
-  { page: 'docs/api.md', kind: OF_HOW_IT_CAME_TO_BE, letters: 'a run takes the loop as before, within that limit' },
+  { page: 'docs/api.md', kind: OF_HOW_IT_CAME_TO_BE, letters: 'a run takes the connector as before, within that limit' },
   // The page here is the app's own, in the browser.
   { page: 'docs/ARCHITECTURE.md', kind: OF_ITSELF, letters: 'Next to nothing on this page can be selected' },
   // The file here is a source file, which the sentence before it names.

@@ -210,16 +210,20 @@ function setLatinLayout(latin: boolean): void {
   writeItem(LAYOUT_STORAGE, latin ? 'latin' : 'other')
 }
 
+/** Whether the browser says that this state of the keyboard is on: 'AltGraph' (AltGr, and Option on a Mac), 'CapsLock'. */
+function stateIsOn(e: KeyboardEvent, name: string): boolean {
+  return e.getModifierState?.(name) ?? false
+}
+
 function noteLayout(e: KeyboardEvent): void {
   // Only a letter key pressed on its own says what the layout types: Option and AltGr change it, and Cmd types
   // Latin on any layout.
   if (e.ctrlKey || e.metaKey || e.altKey || !/^Key[A-Z]$/.test(e.code) || !/^\p{L}$/u.test(e.key)) return
-  const state = (name: string) => e.getModifierState?.(name) ?? false
-  if (state('AltGraph')) return
+  if (stateIsOn(e, 'AltGraph')) return
   if (!/^\p{Script=Latin}$/u.test(e.key)) setLatinLayout(false)
   // A Hebrew keyboard types Latin capitals with Shift and with Caps Lock: only a small letter typed with neither
   // says that the layout is a Latin one again.
-  else if (!e.shiftKey && !state('CapsLock') && e.key !== e.key.toUpperCase()) setLatinLayout(true)
+  else if (!e.shiftKey && !stateIsOn(e, 'CapsLock') && e.key !== e.key.toUpperCase()) setLatinLayout(true)
 }
 
 /**
@@ -236,11 +240,21 @@ function noteLayout(e: KeyboardEvent): void {
  *   held), one whose character is no chord key at all (Option+Q types 'œ' on a Mac, 'ü' and 'é' are letters of
  *   their own), and every key of a layout that does not type Latin letters.
  *
+ * - Off a Mac, on the drawing, a key pressed with AltGr is first Ctrl+Alt with the key at its place, where a command
+ *   stands on that chord (`ctrlAltAtPlace`); the readings above follow it.
+ *
  * Known limit: Option or Alt held with a key that the layout has moved goes by the key's position, because the
  * event does not say what the key types without them (Option+Q on a French Mac keyboard is the key beside Tab).
  */
 export function chordsFromEvent(e: KeyboardEvent): string[] {
   noteLayout(e)
+  const asTyped = chordsAsTyped(e)
+  const atPlace = ctrlAltAtPlace(e)
+  return atPlace ? [atPlace, ...asTyped.filter((chord) => chord !== atPlace)] : asTyped
+}
+
+/** The chords of a key press by what it types and by what is held with it: the first three rules of `chordsFromEvent`. */
+function chordsAsTyped(e: KeyboardEvent): string[] {
   const typed = e.key
   const held: Modifiers = {
     ctrl: IS_MAC && e.ctrlKey,
@@ -262,7 +276,7 @@ export function chordsFromEvent(e: KeyboardEvent): string[] {
     return shiftedDigit ? [byPosition, joinChord({ ...held, shift: false }, position)] : [byPosition]
   }
   // AltGr reports as Ctrl+Alt on Windows; Option is how a Mac layout reaches its third level.
-  const altGraph = e.getModifierState?.('AltGraph') ?? false
+  const altGraph = stateIsOn(e, 'AltGraph')
   const byCharacter = joinChord(
     {
       ctrl: held.ctrl,
@@ -286,7 +300,23 @@ export function chordsFromEvent(e: KeyboardEvent): string[] {
  * In a text field such a press is typing and no command's chord. On a Mac that state is Option, which chords use.
  */
 export function typedWithAltGr(e: KeyboardEvent): boolean {
-  return !IS_MAC && (e.getModifierState?.('AltGraph') ?? false)
+  return !IS_MAC && stateIsOn(e, 'AltGraph')
+}
+
+/** The keys that a chord with Ctrl and Alt is read from by their place: the letters, the digits, period, comma and slash. */
+const CTRL_ALT_PLACES = /^(Key[A-Z]|Digit\d|Period|Comma|Slash)$/
+
+/**
+ * Ctrl+Alt with the key at the place of this press, for a key pressed with AltGr on the drawing where a command stands
+ * on that chord; else null. Windows takes the Ctrl and Alt left of the space bar for AltGr where the two type a
+ * character (a Polish ń, a Czech }, a German [), and the browser then reports that character: read by it alone,
+ * Ctrl+Alt+N could not be pressed on such a keyboard. A press with Ctrl and Alt that types nothing arrives with the
+ * key's own letter and needs no place. In a text field the press is typing.
+ */
+function ctrlAltAtPlace(e: KeyboardEvent): string | null {
+  if (!typedWithAltGr(e) || !CTRL_ALT_PLACES.test(e.code) || isTextInput(e.target)) return null
+  const chord = joinChord({ ctrl: false, alt: true, shift: e.shiftKey, mod: true }, keyAtPosition(e))
+  return chordIndex.has(chord) ? chord : null
 }
 
 /**

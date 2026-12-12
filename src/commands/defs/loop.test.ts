@@ -43,8 +43,10 @@ describe('the commands that say a loop’s logic', () => {
   it('are three rows of the list, worded from the one table, with no key of their own', () => {
     const defs = loopCommands()
     expect(defs.map((def) => def.id)).toEqual(IDS)
-    expect(defs.map((def) => def.title)).toEqual(['Loop: while … is true', 'Loop: calls itself', 'Loop: nothing said'])
-    expect(defs.map((def) => def.title)).toEqual([LOOP_LOGICS.while.words, LOOP_LOGICS.recursive.words, NOTHING_SAID].map((words) => `Loop: ${lower(words)}`))
+    expect(defs.map((def) => def.title)).toEqual(['Logic: while … is true', 'Logic: calls itself', 'Logic: nothing said'])
+    expect(defs.map((def) => def.title)).toEqual([LOOP_LOGICS.while.words, LOOP_LOGICS.recursive.words, NOTHING_SAID].map((words) => `Logic: ${lower(words)}`))
+    // The word that these titles gave up is still a word that the list finds them by.
+    expect(defs.every((def) => def.keywords?.split(' ').includes('loop'))).toBe(true)
     expect(defs.every((def) => def.keys === undefined)).toBe(true)
   })
 
@@ -63,7 +65,7 @@ describe('the commands that say a loop’s logic', () => {
     expect(rests()).toEqual(resting)
     select(['loop'])
     expect(loopCommands().map((def) => def.enabled?.())).toEqual([true, true, true])
-    expect(SELECT_A_LOOP).toBe('Select a loop first: a connector from a shape back to itself')
+    expect(SELECT_A_LOOP).toBe('Select a connector from a shape back to itself first')
   })
 
   it('each lays its kind on the selected loop in one undo step, and the one in force is ticked', () => {

@@ -122,7 +122,7 @@ describe('a label said back inside the refusal of an operation', () => {
       { op: 'addShape', kind: 'zone', label },
       { op: 'connect', from: label, to: label },
     ]
-    expect(() => applyOps(createDocument('Trial'), ops)).toThrow(`"from" and "to" are the same zone ("${label}" (n1)). An operation makes no loop on a zone.`)
+    expect(() => applyOps(createDocument('Trial'), ops)).toThrow(`"from" and "to" are the same zone ("${label}" (n1)). An operation connects no zone to itself.`)
   })
 })
 

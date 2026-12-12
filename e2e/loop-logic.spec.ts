@@ -82,7 +82,7 @@ const signs = (page: Page) =>
   })
 
 /** The words of the two kinds as the list of commands titles them, and the word a file keeps for each. */
-const KIND_OF = { 'Loop: while … is true': 'while', 'Loop: calls itself': 'recursive' } as const
+const KIND_OF = { 'Logic: while … is true': 'while', 'Logic: calls itself': 'recursive' } as const
 
 /** The list of commands, opened by its key, with these letters typed and Enter: answers the kind its first row names. */
 async function byTheList(page: Page, letters: string): Promise<string> {
@@ -106,7 +106,7 @@ for (const { where, query } of [
   { where: 'Basic', query: 'app=basic&mode=2d' },
   { where: 'AI factory', query: 'app=factory&view=build&mode=2d' },
 ]) {
-  test(`in ${where} a pulled loop takes what it says from the list of commands ("loop", Enter) and wears its sign, flat and in 3D, and after a reload`, async ({ page }) => {
+  test(`in ${where} a pulled loop takes what it says from the list of commands ("logic", Enter) and wears its sign, flat and in 3D, and after a reload`, async ({ page }) => {
     const errors = await openTinyKept(page, query)
     const before = await edgeCount(page)
     await pullBackOntoClient(page)
@@ -114,7 +114,7 @@ for (const { where, query } of [
     // A loop that says nothing wears no sign.
     expect(await signs(page)).toEqual([])
 
-    const WORN = wears(await byTheList(page, 'loop'))
+    const WORN = wears(await byTheList(page, 'logic'))
     await expect.poll(() => signs(page)).toMatchObject([WORN])
     expect((await signs(page))[0].size).toBeGreaterThanOrEqual(22)
 
@@ -138,10 +138,10 @@ for (const { where, query } of [
   })
 }
 
-test('the button "Loop" on a selected loop’s bar offers the three, each a click: "Calls itself" changes the sign, "Nothing said" takes it off', async ({ page }) => {
+test('the button "Logic" on a selected loop’s bar offers the three, each a click: "Calls itself" changes the sign, "Nothing said" takes it off', async ({ page }) => {
   const errors = await openTinyKept(page, 'app=basic&mode=2d')
   await pullBackOntoClient(page)
-  const loop = page.getByRole('button', { name: 'Loop', exact: true })
+  const loop = page.getByRole('button', { name: 'Logic', exact: true })
   await loop.click()
   await expect(page.getByRole('menuitemcheckbox')).toHaveText(['While … is true', 'Calls itself', 'Nothing said'])
   await page.getByRole('menuitemcheckbox', { name: 'Calls itself' }).click()
@@ -154,10 +154,10 @@ test('the button "Loop" on a selected loop’s bar offers the three, each a clic
   expect(errors).toEqual([])
 })
 
-test('the row "Loop" shows each kind with the ring of the bar’s row and "Nothing said" with no picture, in the side panel and in the dialog of the loop’s options', async ({ page }) => {
+test('the row "Logic" shows each kind with the ring of the bar’s row and "Nothing said" with no picture, in the side panel and in the dialog of the loop’s options', async ({ page }) => {
   const errors = await openTinyKept(page, 'app=basic&mode=2d')
   await pullBackOntoClient(page)
-  await page.getByRole('button', { name: 'Loop', exact: true }).click()
+  await page.getByRole('button', { name: 'Logic', exact: true }).click()
   const [whileRing, callsRing] = await rings(page.getByRole('menuitemcheckbox'))
   await page.keyboard.press('Escape')
   expect(whileRing, 'the bar’s row of each kind has a ring of its own').not.toBeNull()
@@ -166,7 +166,7 @@ test('the row "Loop" shows each kind with the ring of the bar’s row and "Nothi
 
   /** The row "Loop" of a part of the page: its open list has the three rings, and the closed row the ring of what the loop says. */
   const shows = async (where: Locator, says: 'Nothing said' | 'Calls itself'): Promise<void> => {
-    const row = where.getByRole('combobox', { name: /^Loop / })
+    const row = where.getByRole('combobox', { name: /^Logic / })
     await expect(row).toHaveText(says)
     expect(await rings(row)).toEqual([says === 'Calls itself' ? callsRing : null])
     await row.click()
@@ -193,11 +193,11 @@ test('the row "Loop" shows each kind with the ring of the bar’s row and "Nothi
   expect(errors).toEqual([])
 })
 
-test('the row "Loop" in the side panel of a selected loop lays what the bar’s button lays: "Calls itself" puts the sign on the stage and ticks the bar’s row, and one undo takes the sign off', async ({ page }) => {
+test('the row "Logic" in the side panel of a selected loop lays what the bar’s button lays: "Calls itself" puts the sign on the stage and ticks the bar’s row, and one undo takes the sign off', async ({ page }) => {
   const errors = await openTinyKept(page, 'app=basic&mode=2d')
   await pullBackOntoClient(page)
   // The field is named by its label and what it reads: "Loop Nothing said".
-  const row = page.getByRole('combobox', { name: /^Loop / })
+  const row = page.getByRole('combobox', { name: /^Logic / })
   await expect(row).toHaveText('Nothing said')
   await row.click()
   await expect(page.getByRole('option')).toHaveText(['While … is true', 'Calls itself', 'Nothing said'])
@@ -205,7 +205,7 @@ test('the row "Loop" in the side panel of a selected loop lays what the bar’s 
   await expect.poll(() => signs(page)).toMatchObject([wears('recursive')])
   await expect(row).toHaveText('Calls itself')
 
-  await page.getByRole('button', { name: 'Loop', exact: true }).click()
+  await page.getByRole('button', { name: 'Logic', exact: true }).click()
   await expect(page.getByRole('menuitemcheckbox', { name: 'Calls itself' })).toHaveAttribute('aria-checked', 'true')
   await page.keyboard.press('Escape')
 

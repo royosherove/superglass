@@ -213,7 +213,7 @@ function slidePlace(objects: readonly SlideObject[], doc: ArchDocument): { at: (
 
 /* ------------------------------------------------------------------------------ the cases */
 
-describe.each(INTERFACES)('in %s, a loop that says its logic', (_interface, drawing) => {
+describe.each(INTERFACES)('in %s, a connector to itself that says its logic', (_interface, drawing) => {
   describe.each(LOOP_LOGIC_KINDS)('"%s"', (logic) => {
     const words = LOOP_LOGICS[logic].words
     const drawn = (): ArchDocument => drawing([{ id: 'loop', on: 'tests', logic }])

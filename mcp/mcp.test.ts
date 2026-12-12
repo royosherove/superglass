@@ -15,7 +15,7 @@ import { variableNames } from '../src/api/variables.mjs'
 import { packFacts, setFacts } from '../src/model/packFacts'
 import { TECH } from '../src/name.mjs'
 import { Backend, workspaceFolder } from './backend'
-import { createMcpServer, exportPath, INSTRUCTIONS, layerOps } from './server'
+import { createMcpServer, EXPORT_NOT_AS_INSTRUCTIONS, EXPORT_NOT_THROUGH_A_LINK, EXPORT_NOT_UNDER_A_DOT, exportPath, INSTRUCTIONS, layerOps, refuseAgentInstructions } from './server'
 import { appliedText, catalogueText, diagramListText } from './text'
 
 /**
@@ -490,6 +490,15 @@ describe('reading, exporting and opening', () => {
     expect((await call('export_diagram', { id: 'agent-flow', format: 'svg', options: { diagram: 'g9' } })).isError).toBe(true)
   })
 
+  it('export_diagram answers such a path with one sentence, writes nothing, and docs/mcp.md quotes each such sentence', async () => {
+    const refused = await call('export_diagram', { id: 'agent-flow', format: 'md', what: 'factory', path: 'AGENTS' })
+    expect(refused.isError).toBe(true)
+    expect(refused.text).toBe(EXPORT_NOT_AS_INSTRUCTIONS)
+    await expect(readFile(path.join(dir, 'AGENTS.md'))).rejects.toThrow()
+    const page = (await readFile(new URL('../docs/mcp.md', import.meta.url), 'utf8')).replace(/\s+/g, ' ')
+    for (const sentence of [EXPORT_NOT_AS_INSTRUCTIONS, EXPORT_NOT_UNDER_A_DOT, EXPORT_NOT_THROUGH_A_LINK]) expect(page).toContain(`("${sentence}")`)
+  })
+
   it('exposes diagrams and the catalogue as resources', async () => {
     const { resources } = await client.listResources()
     expect(resources.map((resource) => resource.uri)).toEqual(['superglass://catalogue', 'superglass://diagram/agent-flow', 'superglass://diagram/checkout-flow', 'superglass://diagram/layered'])
@@ -569,7 +578,7 @@ describe('reading, exporting and opening', () => {
     await call('create_diagram', { name: 'Loops', ops: [{ op: 'addShape', kind: 'roundedBox', label: 'Tests' }] })
     const looped = await call('connect_shapes', { id: 'loops', connections: [{ from: 'Tests', to: 'Tests' }] })
     expect(looped.isError, looped.text).toBeFalsy()
-    expect(looped.text).toContain('1. Connected "Tests" to itself (e1): a loop.')
+    expect(looped.text).toContain('1. Connected "Tests" to itself (e1).')
     expect((await call('get_diagram', { id: 'loops' })).text).toContain('-> itself (e1')
     expect((await call('delete_diagram', { id: 'loops' })).text).toBe('Deleted "loops".')
   })
@@ -578,22 +587,22 @@ describe('reading, exporting and opening', () => {
     await call('create_diagram', { name: 'Whiles', ops: [{ op: 'addShape', kind: 'roundedBox', label: 'Tests' }, { op: 'addShape', kind: 'roundedBox', label: 'Merge' }] })
     const looped = await call('connect_shapes', { id: 'whiles', connections: [{ from: 'Tests', to: 'Tests', logic: 'while' }] })
     expect(looped.isError, looped.text).toBeFalsy()
-    expect(looped.text).toContain('1. Connected "Tests" to itself (e1): a loop that says "while". The loop is a hand-off now: work comes round again when "Tests" (n1) ends as failed.')
+    expect(looped.text).toContain('1. Connected "Tests" to itself (e1): it says "while". The connector is a hand-off now: work comes round again when "Tests" (n1) ends as failed.')
     expect((await call('get_diagram', { id: 'whiles' })).text).toContain('logic while)')
     const changed = await call('apply_ops', { id: 'whiles', ops: [{ op: 'updateConnector', connector: 'e1', logic: 'recursive' }] })
-    expect(changed.text).toContain('Updated e1 ("Tests" to itself): a loop that says "recursive".')
+    expect(changed.text).toContain('Updated e1 ("Tests" to itself): it says "recursive".')
     const off = await call('apply_ops', { id: 'whiles', ops: [{ op: 'updateConnector', connector: 'e1', logic: null }] })
-    expect(off.text).toContain('Updated e1 ("Tests" to itself): a loop that no longer says "recursive".')
+    expect(off.text).toContain('Updated e1 ("Tests" to itself): it no longer says "recursive".')
     expect((await call('get_diagram', { id: 'whiles' })).text).not.toContain('logic ')
     // A word that is neither of the two does not pass the tool's own schema; one between two shapes is refused by the operation.
     expect((await call('connect_shapes', { id: 'whiles', connections: [{ from: 'Tests', to: 'Tests', logic: 'until' }] })).isError).toBe(true)
     const between = await call('connect_shapes', { id: 'whiles', connections: [{ from: 'Tests', to: 'Merge', logic: 'while' }] })
     expect(between.isError).toBe(true)
-    expect(between.text).toContain('A connector says its logic only on a loop, a connector from a shape to itself.')
+    expect(between.text).toContain('A connector says its logic only where it joins a shape to itself.')
     // A null is taken as the operation takes it: it says nothing, on a loop and between two shapes.
     const unsaid = await call('connect_shapes', { id: 'whiles', connections: [{ from: 'Merge', to: 'Merge', logic: null }, { from: 'Merge', to: 'Tests', logic: null }] })
     expect(unsaid.isError, unsaid.text).toBeFalsy()
-    expect(unsaid.text).toContain('1. Connected "Merge" to itself (e2): a loop.')
+    expect(unsaid.text).toContain('1. Connected "Merge" to itself (e2).')
     expect((await call('get_diagram', { id: 'whiles' })).text).not.toContain('logic ')
     expect((await call('delete_diagram', { id: 'whiles' })).text).toBe('Deleted "whiles".')
   })
@@ -656,6 +665,27 @@ describe('the pure parts', () => {
     // It cannot be pointed at a file of another kind.
     expect(exportPath(dir, '/home/ada/.zshrc', 'x.svg', 'svg')).toBe('/home/ada/.zshrc.svg')
     expect(exportPath(dir, '/repo/package.json', 'x.superglass.json', 'json')).toBe('/repo/package.json.superglass.json')
+  })
+
+  it('a Markdown export to a given path is refused where agent programs would read the file as their instructions: by the name and the folders of the path that is written', () => {
+    const judged = (folder: string, wanted: string | undefined): (() => void) => () => refuseAgentInstructions(folder, wanted, 'md')
+    for (const wanted of ['../CLAUDE', '../CLAUDE.md', 'Agents.MD', '/repo/skills/x/SKILL.md', '.github/copilot-instructions', 'x\\CLAUDE.md']) expect(judged(dir, wanted), wanted).toThrow(EXPORT_NOT_AS_INSTRUCTIONS)
+    for (const wanted of ['~/.claude/x.md', '.kiro/steering/a.md', '.github/notes', 'a/.b/c.md', '.claude\\x.md', '/q/.config/a.md']) expect(judged(dir, wanted), wanted).toThrow(EXPORT_NOT_UNDER_A_DOT)
+    for (const wanted of [undefined, ' ', 'notes/checkout.md', './notes/../checkout', 'a/.b/../c.md', '/abs/claude.md.notes', '.claude']) expect(judged(dir, wanted), wanted).not.toThrow()
+    for (const wanted of ['AGENTS.override', 'Agent.md', 'QWEN', 'notes/CRUSH.md', 'WARP.MD', 'replit']) expect(judged(dir, wanted), wanted).toThrow(EXPORT_NOT_AS_INSTRUCTIONS)
+    // A path of dots alone is judged by the name that is written, which is the name of a folder.
+    expect(judged('/p/CLAUDE/diagrams', '..')).toThrow(EXPORT_NOT_AS_INSTRUCTIONS)
+    expect(judged('/p/AGENTS', './')).toThrow(EXPORT_NOT_AS_INSTRUCTIONS)
+    expect(judged('/p/project/diagrams', '..')).not.toThrow()
+    // A workspace under a folder with a dot writes inside itself and beside itself, and nowhere else under that folder.
+    const worktree = '/repo/.claude/worktrees/feature/diagrams'
+    for (const wanted of ['../../../rules/x.md', '../../../skills/x/notes.md', '/repo/.claude/commands/deploy.md', '../../other/.claude/a.md', '.kiro/a.md']) expect(judged(worktree, wanted), wanted).toThrow(EXPORT_NOT_UNDER_A_DOT)
+    expect(judged(worktree, '../../../CLAUDE')).toThrow(EXPORT_NOT_AS_INSTRUCTIONS)
+    for (const wanted of ['notes/a.md', '../docs/a.md', `${worktree}/exports/whole.md`, '/repo/.claude/worktrees/feature/docs/whole.md', '../../other/a.md', '/repo/docs/a.md']) expect(judged(worktree, wanted), wanted).not.toThrow()
+    // Any other kind of file is no instruction: it answers as before.
+    expect(() => refuseAgentInstructions(dir, '.github/pic.svg', 'svg')).not.toThrow()
+    expect(exportPath(dir, '.github/pic.svg', 'x.svg', 'svg')).toBe(path.join(dir, '.github', 'pic.svg'))
+    expect(exportPath(dir, '/home/ada/.zshrc', 'x.svg', 'svg')).toBe('/home/ada/.zshrc.svg')
   })
 
   it('exportPath: a path of either ending of a drawing\'s file gets no second ending, whatever its capitals; a path of another kind still gets the export\'s own', () => {

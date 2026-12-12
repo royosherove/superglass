@@ -391,7 +391,7 @@ Examples
     if (health.startedBy !== undefined) {
       throw new CliError(`The server at ${client.url} was started by ${health.startedBy === 'mcp' ? 'an agent session (the MCP server)' : health.startedBy} for its own use and stops with it. It is left running.`, EXIT.refused)
     }
-    if (!/^https?:\/\/(127\.0\.0\.1|localhost|\[::1\])(:\d+)?$/.test(client.url) || typeof health.pid !== 'number') {
+    if (!/^https?:\/\/(127\.0\.0\.1|localhost|\[::1\])(:\d+)?$/.test(client.url) || typeof health.pid !== 'number' || !Number.isInteger(health.pid) || health.pid <= 1) {
       throw new CliError(`The server at ${client.url} is not a process this command can stop from here. Stop it where it was started (Ctrl+C, or "kill <its process>").`, EXIT.refused)
     }
     try {

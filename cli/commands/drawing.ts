@@ -254,7 +254,7 @@ Options
   --both-ways            an arrowhead at both ends
   --no-arrows            no arrowheads
 ${SIDE_HELP}
-${logicHelp('what the loop says and which icon it wears, where <from> and <to> are one shape')}
+${logicHelp('what the connector says and which icon it wears, where <from> and <to> are one shape')}
   --id <id>              choose the connector's id instead of the next free one (e1, e2…)
 ${INSIDE}
 
@@ -339,7 +339,7 @@ ${SIDE_HELP}
   --dashed, --dotted, --solid   the line style
   --routing <how>        orthogonal, straight or curved
   --color <colour>       #rrggbb, auto, or a name
-${logicHelp('what a loop (a connector from a shape to itself) says and which icon it wears', '; none takes it off')}
+${logicHelp('what a connector from a shape to itself says and which icon it wears', '; none takes it off')}
   --reverse              swap its two ends
   --remove               remove the connector
 ${INSIDE}

@@ -182,12 +182,24 @@ folder. The command writes nothing if that name does not end with the format's e
 character or one of the invisible characters that Superglass keeps out of its own file names (a zero-width
 space, a filler, a variation selector, a direction mark), or ends with a space or a dot. The joiners that
 Persian, Hindi and emoji are written with (U+200C, U+200D) and the selector behind an emoji are allowed.
+Where a server chose the name, a Markdown export is also not written under a name that agent programs read
+as their instructions (the names listed below for the MCP server): name the file yourself with `--out`.
 `superglass skill install` copies the Superglass skill to where an agent program looks for skills:
 `~/.claude/skills/superglass` by default, or the folder for Kiro or Codex, `~/.agents/skills/superglass`
 (`--target agents`), or one you name. With `--force` it renames a copy of the skill that lies there under an
 earlier name, and overwrites the skill's files in it; it deletes nothing. An export through the MCP server
 is written into the workspace's `exports` folder, or to the path the agent names; the file always gets the
-extension of the export's own kind. Where the workspace is not on this computer, the MCP server makes a
+extension of the export's own kind. A Markdown export is not written to a path the agent names where agent
+programs would read it as their instructions: a file named `CLAUDE.md`, `CLAUDE.local.md`, `AGENTS.md`,
+`AGENTS.override.md`, `AGENT.md`, `GEMINI.md`, `QWEN.md`, `CRUSH.md`, `WARP.md`, `replit.md`, `SKILL.md` or
+`copilot-instructions.md`, in any capitals, or a file in or below a folder whose name begins with a dot.
+These are the names that common agent programs read by default; a file that a program was set to read
+under another name is not among them. The path is judged as it would be written: inside the workspace
+folder the folders under it count, and a path that leaves the workspace folder is judged from the folder it
+climbs to. Nor is it written where the file of that path is a link, or a folder that stands on the way to
+it under the workspace folder (under the folder the path climbs to, where it leaves the workspace): this is
+looked at when the export is asked for and again before the file is written. Where the workspace is not on
+this computer, the MCP server makes a
 folder of its own in the system's temporary folder for these files (`superglass-exports-…`, your user's
 alone): they stay there until you or the system remove them. That folder is as safe as the temporary folder
 is: where others use the computer and can rename what is yours in the temporary folder, set `TMPDIR` (on

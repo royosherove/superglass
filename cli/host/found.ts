@@ -1,4 +1,4 @@
-import { readFileSync, writeFileSync } from 'node:fs'
+import { lstatSync, readFileSync, writeFileSync } from 'node:fs'
 import { networkInterfaces } from 'node:os'
 import path from 'node:path'
 import { variableValue } from '../../src/api/variables.mjs'
@@ -46,27 +46,45 @@ export function noteStarted(workspace: string, url: string): void {
   }
 }
 
+/** The addresses of this computer's network cards: none where the system does not list them. */
+function cardAddresses(): string[] {
+  try {
+    return Object.values(networkInterfaces()).flatMap((card) => (card ?? []).map((at) => at.address))
+  } catch {
+    return []
+  }
+}
+
 /**
  * Whether `address` is of this computer, with nothing behind its port: http or https, and the host is `localhost`,
  * `[::1]`, one of 127.x.x.x, or one of `own`, the addresses of this computer's network cards. `start` notes such an
- * address whichever `--host` it was given.
+ * address whichever `--host` it was given. The cards are asked for last, so that a system that cannot list them
+ * still knows the first three.
  */
-export function onThisComputer(address: string, own: readonly string[] = Object.values(networkInterfaces()).flatMap((card) => (card ?? []).map((at) => at.address))): boolean {
+export function onThisComputer(address: string, own?: readonly string[]): boolean {
   const url = URL.parse(address)
   if (!url || !/^https?:$/.test(url.protocol) || url.href !== `${url.protocol}//${url.host}/`) return false
   const host = url.hostname.replace(/^\[|\]$/g, '')
-  return host === 'localhost' || host === '::1' || /^127(\.\d+){3}$/.test(host) || own.includes(host)
+  return host === 'localhost' || host === '::1' || /^127(\.\d+){3}$/.test(host) || (own ?? cardAddresses()).includes(host)
 }
+
+/** The most bytes of a note that is read. A note is one address in a line of JSON, about 40 bytes, and an address is at most about 2,000 letters. */
+export const NOTE_MOST = 4096
 
 /**
  * A client for each address of this computer that the notes of `workspace` name, in the order in which a note is
  * looked for: an address that two notes name is asked once, and a note that names any other address is not followed.
+ * A note is read only where it is a file of its own of at most `NOTE_MOST` bytes: a link may lead to a file without
+ * an end.
  */
 function notedClients(workspace: string, label?: string): ArchClient[] {
   const clients: ArchClient[] = []
   for (const name of noteNames().read) {
     try {
-      const note = JSON.parse(readFileSync(path.join(workspace, name), 'utf8')) as { url?: unknown }
+      const file = path.join(workspace, name)
+      const looked = lstatSync(file)
+      if (!looked.isFile() || looked.size > NOTE_MOST) continue
+      const note = JSON.parse(readFileSync(file, 'utf8')) as { url?: unknown }
       const client = typeof note.url === 'string' ? new ArchClient(note.url, label) : null
       if (client && onThisComputer(client.url) && !clients.some((noted) => noted.url === client.url)) clients.push(client)
     } catch {

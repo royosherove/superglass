@@ -2302,14 +2302,15 @@ const THE_KEPT_COPY_OF_A_LINKED_DIAGRAM: FirstRows[] = ['linked', 'linked diagra
 )
 
 /*
- * “CONNECT THIS SHAPE TO ITSELF (A LOOP)” can run with one shape selected. It stands behind until one of its own words is typed whole and, while it cannot
+ * “CONNECT THIS SHAPE TO ITSELF” can run with one shape selected. It stands behind until one of its own words is typed whole and, while it cannot
  * run, behind whatever is typed (`STANDS_BEHIND` of ./stepsAside.ts): each of its words leads with what it led with before the command came, and with one
  * shape selected the command stands right under those rows. “recursive” finds the three commands of what a loop says and nothing else: it is their own
  * word too, so with a loop selected the three lead as they did and Enter lays what it laid; with one shape selected they are greyed and the command leads.
  */
 const UNDER_WHAT_LED_BEFORE_THE_LOOP = 'the command that connects a shape to itself stands under what led before it came'
 const WHAT_A_LOOP_SAYS = ['loop.while', 'loop.recursive', 'loop.none']
-const THE_KIND_THAT_RUNS_LEADS = 'with a loop selected “loop” leads with the kind that a run goes round, the kind that only says so right under it'
+const THE_KIND_THAT_RUNS_LEADS = 'with a connector from a shape to itself selected “logic” leads with the kind that a run goes round, the kind that only says so right under it'
+const UNDER_THE_SHAPES_OF_THAT_NAME = 'the word that the three gave up still finds them, under the shapes that have it in their names'
 const A_SHAPE_CONNECTED_TO_ITSELF: FirstRows[] = [
   { typed: 'loop', state: 'B1', first: [c('agent-loop'), c('human-in-the-loop'), c('self-learning-loop'), 'insert.loop'], rule: UNDER_WHAT_LED_BEFORE_THE_LOOP },
   { typed: 'itself', state: 'B1', first: ['factory.lens.unattended', 'insert.loop'], rule: UNDER_WHAT_LED_BEFORE_THE_LOOP },
@@ -2317,12 +2318,16 @@ const A_SHAPE_CONNECTED_TO_ITSELF: FirstRows[] = [
   { typed: 'recursive', state: 'B1', first: ['insert.loop', ...WHAT_A_LOOP_SAYS], greyed: WHAT_A_LOOP_SAYS, whole: true, rule: 'its own word leads with the command where it can run' },
   // With a loop selected the three can run and the command cannot: they lead, as they did.
   { typed: 'recursive', state: 'L1', first: [...WHAT_A_LOOP_SAYS, 'insert.loop'], greyed: ['insert.loop'], whole: true, rule: UNDER_WHAT_LED_BEFORE_THE_LOOP },
-  // “loop” with a loop selected: the kind that a run goes round leads, and the kind that only says so stands right under it (their pair of ./stepsAside.ts).
-  { typed: 'loop', state: 'L1', first: ['loop.while', 'loop.recursive', 'loop.none', c('agent-loop')], listed: ['insert.loop'], rule: THE_KIND_THAT_RUNS_LEADS },
-  // On the way to the word and past it the list is what it was: the three stand behind until “loop” is whole, and “loop c” is on its way to “calls itself”.
+  // “logic” with a loop selected: the kind that a run goes round leads, and the kind that only says so stands right under it (their pair of ./stepsAside.ts).
+  { typed: 'logic', state: 'L1', first: WHAT_A_LOOP_SAYS, whole: true, rule: THE_KIND_THAT_RUNS_LEADS },
+  // “loop” was the three’s first word: it finds them still, and leads with what has the word in its name.
+  { typed: 'loop', state: 'L1', first: [c('agent-loop'), c('human-in-the-loop'), c('self-learning-loop'), ...WHAT_A_LOOP_SAYS], listed: ['insert.loop'], rule: UNDER_THE_SHAPES_OF_THAT_NAME },
+  // On the way to “loop” the list is what it was. Past “logic” the typing goes on to a title: “logic c” is on its way to “calls itself”.
   { typed: 'loo', state: 'L1', first: [c('agent-loop'), c('human-in-the-loop'), c('self-learning-loop')], rule: AS_IT_WAS },
-  { typed: 'loop c', state: 'L1', first: ['loop.recursive', 'loop.none', 'loop.while'], rule: AS_IT_WAS },
-  { typed: 'loop w', state: 'L1', first: ['loop.while', 'loop.none'], rule: AS_IT_WAS },
+  { typed: 'logic c', state: 'L1', first: ['loop.recursive', 'loop.none', 'loop.while'], whole: true, rule: 'past the word the typing is on its way to a title' },
+  { typed: 'logic w', state: 'L1', first: ['loop.while', 'loop.none'], whole: true, rule: 'past the word the typing is on its way to a title' },
+  // With no loop selected “logic” finds the three alone, greyed: Enter does nothing.
+  ...inStates(['B0', 'B1'], 'logic', ['loop.recursive', 'loop.none', 'loop.while'], 'three greyed rows: Enter does nothing', { greyed: ['loop.recursive', 'loop.none', 'loop.while'], whole: true }),
   // With nothing that can run the four stand greyed, the one with the fewest keywords first: Enter does nothing, as before.
   ...inStates(['B0', 'C1'], 'recursive', ['insert.loop', ...WHAT_A_LOOP_SAYS], 'four greyed rows: Enter does nothing', { greyed: ['insert.loop', ...WHAT_A_LOOP_SAYS], whole: true }),
   { typed: 'loop', state: 'B0', first: [c('agent-loop'), c('human-in-the-loop'), c('self-learning-loop')], listed: ['insert.loop'], rule: AS_IT_WAS },

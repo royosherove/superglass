@@ -1,4 +1,4 @@
-import { chordFromEvent, commandsForChord, isEnabled } from '../../commands/registry'
+import { chordFromEvent, commandsForChord, isEnabled, typedWithAltGr } from '../../commands/registry'
 import { getRoutes } from '../../geometry/routing'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
@@ -240,7 +240,7 @@ export function runEditorSession(target: EditingTarget, box: HTMLElement, input:
       // that ask to run while typing (save, export, bold…). Such a command should see the diagram as the
       // user does, with the text typed so far, so that text is written first. The field stays open.
       // (Not a text shape that is empty for the moment: writing that would remove the shape under the field.)
-      const runs = commandsForChord(chordFromEvent(e)).some((c) => c.allowInInputs && !c.passthrough && isEnabled(c))
+      const runs = !typedWithAltGr(e) && commandsForChord(chordFromEvent(e)).some((c) => c.allowInInputs && !c.passthrough && isEnabled(c))
       if (runs && open && !wouldRemove(target, input.value)) record()
       return
     }

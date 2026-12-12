@@ -50,7 +50,7 @@ const BASIC = { interface: 'basic' } as const
 /** What the answer adds for a person who works in AI factory, where the operation did not say what the loop is in a run. */
 const NOTHING_TRAVELS = 'Nothing travels round it in a run yet: it is a relation unless its "factory" says a "role" ("flow" for a hand-off, "call" for a call).'
 
-const NO_LOOP_ON_A_ZONE = 'An operation makes no loop on a zone.'
+const NO_LOOP_ON_A_ZONE = 'An operation connects no zone to itself.'
 
 describe('operations on a connector from a shape to itself', () => {
   it('name a loop that stands, alone and in a batch with another connector', () => {
@@ -88,17 +88,17 @@ describe('operations on a connector from a shape to itself', () => {
     expect(doc.edges.e1).toEqual(createEdge({ id: 'e1', source: 'a', target: 'a' }))
     const route = getRoutes(doc).get('e1')!
     expect([route.sourceSide, route.targetSide]).toEqual(['e', 'n'])
-    expect(results).toEqual([{ op: 'connect', id: 'e1', say: 'Connected "A" to itself (e1): a loop.' }])
+    expect(results).toEqual([{ op: 'connect', id: 'e1', say: 'Connected "A" to itself (e1).' }])
     // By a shape's label as by its id, and with what any connector may say.
     const named = applyOps(twoShapes(), [{ op: 'connect', from: 'A', to: 'a', label: 'again', fromSide: 'n', toSide: 'w', id: 'round' }], BASIC)
     expect(named.doc.edges.round).toMatchObject({ label: 'again', source: { nodeId: 'a', side: 'n' }, target: { nodeId: 'a', side: 'w' } })
-    expect(named.results).toEqual([{ op: 'connect', id: 'round', say: 'Connected "A" to itself (round): a loop.' }])
+    expect(named.results).toEqual([{ op: 'connect', id: 'round', say: 'Connected "A" to itself (round).' }])
   })
 
   it('says in AI factory that nothing travels round a new loop, unless the operation says what the loop is in a run', () => {
     const said = (loop: Record<string, unknown>): string | undefined => applyOps(twoShapes(), [{ op: 'connect', from: 'a', to: 'a', ...loop }]).results[0].say
-    expect(said({})).toBe(`Connected "A" to itself (e1): a loop. ${NOTHING_TRAVELS}`)
-    for (const role of [...LINK_ROLES, 'hand-off', 'relation']) expect(said({ factory: { role } }), role).toBe('Connected "A" to itself (e1): a loop.')
+    expect(said({})).toBe(`Connected "A" to itself (e1). ${NOTHING_TRAVELS}`)
+    for (const role of [...LINK_ROLES, 'hand-off', 'relation']) expect(said({ factory: { role } }), role).toBe('Connected "A" to itself (e1).')
     // A connector between two shapes says nothing, as it never did.
     expect(applyOps(twoShapes(), [{ op: 'connect', from: 'b', to: 'a' }]).results).toEqual([{ op: 'connect', id: 'e1' }])
   })
@@ -107,17 +107,17 @@ describe('operations on a connector from a shape to itself', () => {
     const moved = (doc: ArchDocument, change: Record<string, unknown>) => applyOps(doc, [{ op: 'addShape', kind: 'roundedBox', label: 'C', id: 'c', position: { x: 800, z: 0 } }, { op: 'updateConnector', ...change }], BASIC)
     const onto = moved(drawing(), { connector: 'ab', to: 'a' })
     expect(onto.doc.edges.ab).toMatchObject({ source: { nodeId: 'a' }, target: { nodeId: 'a', side: 'auto' } })
-    expect(onto.results[1]).toEqual({ op: 'updateConnector', id: 'ab', say: 'Updated ab ("A" to itself): a loop.' })
-    expect(moved(drawing(), { connector: 'ab', from: 'b' }).results[1]).toEqual({ op: 'updateConnector', id: 'ab', say: 'Updated ab ("B" to itself): a loop.' })
+    expect(onto.results[1]).toEqual({ op: 'updateConnector', id: 'ab', say: 'Updated ab ("A" to itself).' })
+    expect(moved(drawing(), { connector: 'ab', from: 'b' }).results[1]).toEqual({ op: 'updateConnector', id: 'ab', say: 'Updated ab ("B" to itself).' })
     const both = moved(drawing(), { connector: 'ab', from: 'c', to: 'c', label: 'again' })
     expect(both.doc.edges.ab).toMatchObject({ label: 'again', source: { nodeId: 'c', side: 'auto' }, target: { nodeId: 'c', side: 'auto' } })
-    expect(both.results[1]).toEqual({ op: 'updateConnector', id: 'ab', say: 'Updated ab ("C" to itself): a loop.' })
+    expect(both.results[1]).toEqual({ op: 'updateConnector', id: 'ab', say: 'Updated ab ("C" to itself).' })
     const whole = moved(drawing(), { connector: 'loop', from: 'b', to: 'b' })
     expect(whole.doc.edges.loop).toMatchObject({ source: { nodeId: 'b', side: 'auto' }, target: { nodeId: 'b', side: 'auto' } })
-    expect(whole.results[1]).toEqual({ op: 'updateConnector', id: 'loop', say: 'Updated loop ("B" to itself): a loop.' })
+    expect(whole.results[1]).toEqual({ op: 'updateConnector', id: 'loop', say: 'Updated loop ("B" to itself).' })
     // In AI factory a connector that stores no role is a relation once it is a loop, and the answer says so.
-    expect(applyOps(drawing(), [{ op: 'updateConnector', connector: 'ab', to: 'a' }]).results[0].say).toBe(`Updated ab ("A" to itself): a loop. ${NOTHING_TRAVELS}`)
-    expect(applyOps(drawing(), [{ op: 'updateConnector', connector: 'ab', to: 'a', factory: { role: 'flow' } }]).results[0].say).toBe('Updated ab ("A" to itself): a loop.')
+    expect(applyOps(drawing(), [{ op: 'updateConnector', connector: 'ab', to: 'a' }]).results[0].say).toBe(`Updated ab ("A" to itself). ${NOTHING_TRAVELS}`)
+    expect(applyOps(drawing(), [{ op: 'updateConnector', connector: 'ab', to: 'a', factory: { role: 'flow' } }]).results[0].say).toBe('Updated ab ("A" to itself).')
     // A loop that stands and is only named says nothing more than it did.
     expect(applyOps(drawing(), [{ op: 'updateConnector', connector: 'loop', label: 'again' }]).results).toEqual([{ op: 'updateConnector', id: 'loop' }])
   })
@@ -138,20 +138,20 @@ describe('operations on a connector from a shape to itself', () => {
     expect(refusal(twoShapes(), { op: 'connect', from: 'a', to: 'a', id: 'round' }, { op: 'connect', from: 'a', to: 'a', id: 'round' })).toContain('ops[1] (connect): "id" "round" is already in use in this document.')
     const second = applyOps(drawing(), [{ op: 'connect', from: 'a', to: 'a' }], BASIC)
     expect(Object.keys(second.doc.edges)).toEqual(['ab', 'loop', 'e1'])
-    expect(second.warnings).toEqual(['ops[0] (connect): "A" (a) was already connected to itself (loop); added another loop (e1).'])
+    expect(second.warnings).toEqual(['ops[0] (connect): "A" (a) was already connected to itself (loop); added another connector to itself (e1).'])
   })
 
   it('takes a third loop on a shape with a warning that says "another", as the second did', () => {
     const third = applyOps(drawing(), [{ op: 'connect', from: 'a', to: 'a' }, { op: 'connect', from: 'a', to: 'a' }], BASIC)
     expect(third.warnings).toEqual([
-      'ops[0] (connect): "A" (a) was already connected to itself (loop); added another loop (e1).',
-      'ops[1] (connect): "A" (a) was already connected to itself (loop); added another loop (e2).',
+      'ops[0] (connect): "A" (a) was already connected to itself (loop); added another connector to itself (e1).',
+      'ops[1] (connect): "A" (a) was already connected to itself (loop); added another connector to itself (e2).',
     ])
   })
 
   it('refuses to make a zone of a shape that wears a loop, by its kind or by a concept that is a zone, in updateShape and in updateWhere, and the whole batch with it', () => {
     const said = (by: string, shape: string, loop: string): string =>
-      `${by} would leave a loop on a zone: ${shape} is connected to itself (${loop}). ${NO_LOOP_ON_A_ZONE} Remove the loop first (removeConnector), or leave the shape as it is.`
+      `${by} would leave a zone connected to itself: ${shape} is connected to itself (${loop}). ${NO_LOOP_ON_A_ZONE} Remove that connector first (removeConnector), or leave the shape as it is.`
     expect(refusal(drawing(), { op: 'updateShape', shape: 'a', kind: 'zone' })).toBe(`ops[0] (updateShape): ${said('"kind" "zone"', '"A" (a)', 'loop')}`)
     expect(refusal(drawing(), { op: 'updateWhere', shapes: { label: 'A' }, set: { kind: 'zone' } })).toBe(`ops[0] (updateWhere): ${said('"set.kind" "zone"', '"A" (a)', 'loop')}`)
     // A concept that is drawn as a zone makes one as the kind does.
@@ -198,7 +198,7 @@ describe('operations on a connector from a shape to itself', () => {
       { op: 'connect', from: 'b', to: 'b', id: 'round', fromInside: 'x', toInside: 'X' },
     ])
     expect([made.doc.edges.round.source, made.doc.edges.round.target]).toEqual([{ nodeId: 'b', side: 'auto', inside: 'x' }, { nodeId: 'b', side: 'auto', inside: 'x' }])
-    expect(made.results[1]).toEqual({ op: 'connect', id: 'round', say: `Connected "B" to itself (round): a loop; it comes out of "X" and goes in at "X". ${NOTHING_TRAVELS}` })
+    expect(made.results[1]).toEqual({ op: 'connect', id: 'round', say: `Connected "B" to itself (round); it comes out of "X" and goes in at "X". ${NOTHING_TRAVELS}` })
   })
 
   it('an unwrap of a shape whose diagram inside holds one zone alone leaves the loop of that shape on the zone, and counts it by its two ends', () => {

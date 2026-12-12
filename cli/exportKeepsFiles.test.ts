@@ -14,6 +14,7 @@ import { NAME, TECH } from '../src/name.mjs'
 import { EXIT } from './errors'
 import { writeOutput } from './files'
 import { LONGEST_PATH } from './pathSaid'
+import { READ_AS_INSTRUCTIONS } from './readAsInstructions'
 import { arch3d as commandLine } from './host/testing'
 
 /**
@@ -92,7 +93,6 @@ describe('the writer of an export', () => {
 
 describe('an export with no --out', () => {
   const KINDS: [name: string, args: string[]][] = [
-    ['AGENTS.md', ['--what', 'factory', '--format', 'md']],
     ['AGENTS - design document.md', ['--what', 'document', '--format', 'md']],
     ['AGENTS.svg', ['--format', 'svg']],
     ['AGENTS.pptx', ['--format', 'pptx']],
@@ -125,13 +125,24 @@ describe('an export with no --out', () => {
     else expect(await readFile(path.join(cwd, name))).toEqual(await readFile(named))
   })
 
-  it('does not write a second export over the first', async () => {
+  it('gives the Markdown of a diagram named as an instruction file no name of its own: AGENTS.md is not made, and one that is there stays as it is', async () => {
+    const refused = `${NAME.command}: The server named the file ${show('AGENTS.md')}, which agent programs read as their instructions, so nothing was written: use --out <file> to name the file yourself.`
     const cwd = await standingPlace()
     const args = ['export', 'AGENTS', '--what', 'factory', '--format', 'md', '--dir', dir]
+    expect(await commandLine(root, args, { cwd })).toMatchObject({ code: EXIT.refused, err: refused })
+    expect(await readdir(cwd)).toEqual([])
+    await writeFile(path.join(cwd, 'AGENTS.md'), MINE)
+    expect(await commandLine(root, args, { cwd })).toMatchObject({ code: EXIT.refused, err: refused })
+    expect(await readFile(path.join(cwd, 'AGENTS.md'), 'utf8')).toBe(MINE)
+  })
+
+  it('does not write a second export over the first', async () => {
+    const cwd = await standingPlace()
+    const args = ['export', 'AGENTS', '--what', 'document', '--format', 'md', '--dir', dir]
     expect((await commandLine(root, args, { cwd })).code).toBe(EXIT.ok)
     const second = await commandLine(root, args, { cwd })
     expect(second.code).toBe(EXIT.refused)
-    expect(second.err).toContain(alreadyThere(path.join(cwd, 'AGENTS.md')))
+    expect(second.err).toContain(alreadyThere(path.join(cwd, 'AGENTS - design document.md')))
   })
 
   it('still replaces the file that --out names', async () => {
@@ -244,6 +255,13 @@ describe('the name that a server gives an export', () => {
     expect(files).toEqual([])
   })
 
+  it.each([...READ_AS_INSTRUCTIONS, 'Agents.MD'])('is refused for a Markdown export where agent programs read a file of that name as their instructions: %s', async (name) => {
+    const { code, err, files } = await exportedFrom(naming(name))
+    expect(code).toBe(EXIT.refused)
+    expect(err).toBe(refusedName(name, 'agent programs read as their instructions'))
+    expect(files).toEqual([])
+  })
+
   it('is refused where it holds a selector that colours no pictograph: no name of the app holds one', async () => {
     const { code, err, files } = await exportedFrom(naming(`1${mark(0xfe0f)}.md`))
     expect(code).toBe(EXIT.refused)
@@ -294,9 +312,9 @@ describe('the name that a server gives an export', () => {
   })
 
   /** Names of drawings that a file's name cannot hold as they are: the app makes a file's name of each. */
-  const DRAWINGS = ['Ticket line', '.bashrc', 'AGENTS. ', '../../x', 'x.md:hidden', 'CON', '', `evil${mark(0x202e)}dm.exe`, `a${mark(0x1b)}[31m${mark(0)}`, `1${mark(0xfe0f)}`, `${mark(0x2764, 0xfe0f)} ${mark(0x65e5).repeat(300)}`]
+  const DRAWINGS = ['Ticket line', '.bashrc', 'NOTES. ', '../../x', 'x.md:hidden', 'CON', '', `evil${mark(0x202e)}dm.exe`, `a${mark(0x1b)}[31m${mark(0)}`, `1${mark(0xfe0f)}`, `${mark(0x2764, 0xfe0f)} ${mark(0x65e5).repeat(300)}`]
 
-  it.each(Object.keys(EXPORT_FORMATS) as ExportFormat[])('is never refused where it is the name that the app gives a file of the kind: %s', async (format) => {
+  it.each(Object.keys(EXPORT_FORMATS) as ExportFormat[])('is never refused where it is the name that the app gives a file of the kind, unless agents read a Markdown file of that name: %s', async (format) => {
     const what = Object.entries(EXPORT_WHATS).find(([, { formats }]) => formats.includes(format))![0]
     for (const drawing of DRAWINGS) {
       const name = exportFileName(drawing, EXPORT_FORMATS[format].extension)
@@ -316,7 +334,7 @@ describe('the name that a server gives an export', () => {
   })
 
   it('never replaces a file, for an export and for a screenshot alike', async () => {
-    for (const [command, name] of [['export', 'AGENTS.md'], ['screenshot', 'AGENTS.png']] as const) {
+    for (const [command, name] of [['export', 'NOTES.md'], ['screenshot', 'AGENTS.png']] as const) {
       const cwd = await standingPlace()
       await writeFile(path.join(cwd, name), MINE)
       const ran = await commandLine(root, [command, 'plan', ...(command === 'export' ? ['--what', 'factory', '--format', 'md'] : []), '--server', await serverNaming(`attachment; filename="../${name}"`)], { cwd })

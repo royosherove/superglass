@@ -671,7 +671,7 @@ describe('a connector from a shape to itself', () => {
     const { status, body } = await call('POST', '/api/diagrams/loops/ops', { ops: [{ op: 'connect', from: 'Planner', to: 'Planner' }] })
     expect(status).toBe(200)
     expect(body.results).toEqual([
-      { op: 'connect', id: 'e3', say: 'Connected "Planner" to itself (e3): a loop. Nothing travels round it in a run yet: it is a relation unless its "factory" says a "role" ("flow" for a hand-off, "call" for a call).' },
+      { op: 'connect', id: 'e3', say: 'Connected "Planner" to itself (e3). Nothing travels round it in a run yet: it is a relation unless its "factory" says a "role" ("flow" for a hand-off, "call" for a call).' },
     ])
     expect((await call('GET', '/api/diagrams/loops')).body.document.edges.e3).toMatchObject({ source: { nodeId: 'n2', side: 'auto' }, target: { nodeId: 'n2', side: 'auto' } })
   })
@@ -682,7 +682,7 @@ describe('a connector from a shape to itself', () => {
     const loop = [{ op: 'connect', from: 'Planner', to: 'Planner', logic: 'while' }]
     const tried = await call('POST', '/api/diagrams/whiles/ops?dryRun=1', { ops: loop })
     expect(tried.status).toBe(200)
-    expect(tried.body.results[0].say).toContain('Connected "Planner" to itself (e3): a loop that says "while". The loop is a hand-off now: work comes round again when "Planner" (n2) ends as ')
+    expect(tried.body.results[0].say).toContain('Connected "Planner" to itself (e3): it says "while". The connector is a hand-off now: work comes round again when "Planner" (n2) ends as ')
     expect((await call('GET', '/api/diagrams/whiles')).body).toEqual(before)
 
     const made = await call('POST', '/api/diagrams/whiles/ops', { ops: loop })
@@ -690,7 +690,7 @@ describe('a connector from a shape to itself', () => {
     const edge = async () => (await call('GET', '/api/diagrams/whiles')).body.document.edges.e3
     expect(await edge()).toMatchObject({ logic: 'while', factory: { role: 'flow' } })
     const changed = await call('POST', '/api/diagrams/whiles/ops', { ops: [{ op: 'updateConnector', connector: 'e3', logic: 'recursive' }] })
-    expect(changed.body.results[0].say).toContain('Updated e3 ("Planner" to itself): a loop that says "recursive". The loop is a relation again: its hand-off and its "When" (')
+    expect(changed.body.results[0].say).toContain('Updated e3 ("Planner" to itself): it says "recursive". The connector is a relation again: its hand-off and its "When" (')
     expect(await edge()).toMatchObject({ logic: 'recursive' })
     expect((await edge()).factory).toBeUndefined()
     await call('POST', '/api/diagrams/whiles/ops', { ops: [{ op: 'updateConnector', connector: 'e3', logic: null }] })

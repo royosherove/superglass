@@ -27,7 +27,7 @@ export type LoopLogic = keyof typeof LOOP_LOGICS
 export const LOOP_LOGIC_KINDS = Object.keys(LOOP_LOGICS) as LoopLogic[]
 
 /** What the choice is called: the button on a loop's bar, the row of the side panel, and the first word of each command. */
-export const LOOP_WORD = 'Loop'
+export const LOOP_WORD = 'Logic'
 
 /** The words of the choice that takes a loop's logic off. */
 export const NOTHING_SAID = 'Nothing said'

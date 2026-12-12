@@ -235,7 +235,7 @@ const TRUE_WHEN: Array<[sentence: RegExp, holds: () => boolean]> = [
   [/^Text lies flat: it has no height to change$/, () => shapes().length > 0 && shapes().every((n) => n.kind === 'text')],
   [/^Select a connector first$/, () => connectors().length === 0],
   // "Loop: while … is true" and its two (./loop.ts): they lay on the selected loops, the connectors from a shape back to itself.
-  [/^Select a loop first: a connector from a shape back to itself$/, () => !connectors().some((e) => e.source.nodeId === e.target.nodeId)],
+  [/^Select a connector from a shape back to itself first$/, () => !connectors().some((e) => e.source.nodeId === e.target.nodeId)],
   // "Reverse connector direction" (../reverseConnectors.ts): with no connector selected it takes those between the selected shapes.
   [/^Select a connector, or two shapes that a connector joins$/, () => connectors().length === 0 && !Object.values(doc().edges).some((e) => [e.source.nodeId, e.target.nodeId].every((end) => shapes().some((n) => n.id === end)))],
   [/^(This connector has|These connectors have) no bend points$/, () => connectors().length > 0 && !connectors().some((e) => e.waypoints?.length)],

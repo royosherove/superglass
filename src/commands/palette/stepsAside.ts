@@ -876,8 +876,8 @@ export const STEPS_ASIDE: readonly StepsAside[] = [
     aside: 'loop.recursive',
     for: 'loop.while',
     when: 'while the other can run',
-    upTo: ['loop'],
-    why: 'With a loop selected "loop" lists the three commands of what a loop says, and "Loop: calls itself" led them, the shortest of the three titles: Enter laid the kind that no run goes round. A person who types "loop" and presses Enter means a loop that runs: "Loop: while … is true", the kind that a run of AI factory goes round, goes first and "Loop: calls itself" stands right under it. Up to the word and no further: "loop c" is on its way to "calls itself". On a plain diagram of the classic UI nothing runs, and its list is what it was; in the simple UI the list reads what is meant on a plain diagram too, and the choice lays the word and its icon there.',
+    upTo: ['loop', 'logic'],
+    why: 'With a connector from a shape to itself selected, "logic" and "loop" list the three commands of what it says, and "Logic: calls itself" led them, the shortest of the three titles: Enter laid the kind that no run goes round. A person who types the word and presses Enter means the kind that runs: "Logic: while … is true", the kind that a run of AI factory goes round, goes first and "Logic: calls itself" stands right under it. Up to the word and no further: "logic c" is on its way to "calls itself". On a plain diagram of the classic UI nothing runs, and its list is what it was; in the simple UI the list reads what is meant on a plain diagram too, and the choice lays the word and its icon there.',
   },
   ...['spec', 'merge', 'deploy', 'binding-change'].map(
     (gate): StepsAside => ({
@@ -1074,15 +1074,15 @@ export const STANDS_BEHIND: readonly StandsBehind[] = [
   },
   {
     commands: ['loop.while', 'loop.recursive', 'loop.none'],
-    words: ['loop', 'recursive', 'recursion'],
+    words: ['loop', 'logic', 'recursive', 'recursion'],
     alsoWhileItCannotRun: true,
-    why: 'The three commands that say what a loop, a connector from a shape back to itself, says of itself have titles of everyday words ("while", "is", "true", "calls", "itself", "nothing", "said") and rest unless a loop is selected: greyed, the first of them stood second for "let go", before the switch of the single keys, and the three led "loop" before the shape "Agent loop". With a loop selected, "loop" leads with the three. So do "recursive" and "recursion", two keywords that they share with the command that connects a shape to itself and that find nothing else: with a loop selected that command is greyed and stood first, by its fewer keywords, where the first of the three led and Enter laid it; with the two words their own, the three stand where their names put them and the greyed command behind them.',
+    why: 'The three commands that say what a connector from a shape back to itself says of itself have titles of everyday words ("while", "is", "true", "calls", "itself", "nothing", "said") and rest unless such a connector is selected: greyed, the first of them stood second for "let go", before the switch of the single keys. With one selected, "logic", the first word of their titles, leads with the three, and "loop", the word they had, finds them under the shapes of that name. "recursive" and "recursion" lead with them too, two keywords that they share with the command that connects a shape to itself and that find nothing else: with such a connector selected that command is greyed and stood first, by its fewer keywords, where the first of the three led and Enter laid it; with the two words their own, the three stand where their names put them and the greyed command behind them.',
   },
   {
     commands: ['insert.loop'],
     words: ['loop', 'itself', 'recursive', 'recursion', 'again'],
     alsoWhileItCannotRun: true,
-    why: 'The command that connects the one selected shape to itself has a title of everyday words ("connect", "this", "shape", "to", "itself", "a", "loop") and rests unless one shape is selected. While it cannot run it stands behind whatever is typed: greyed, it passes no row that can run. Where it can run it stands behind until one of its own words is typed whole, and then where its name puts it: fourth for "loop", under the three shapes with that word in their names; second for "itself" in AI factory, under the lens of what runs unattended, which led that word before; first for "recursive", where the three commands of what a loop says are greyed.',
+    why: 'The command that connects the one selected shape to itself has a title of everyday words ("connect", "this", "shape", "to", "itself") and rests unless one shape is selected. While it cannot run it stands behind whatever is typed: greyed, it passes no row that can run. Where it can run it stands behind until one of its own words is typed whole, and then where its name puts it: fourth for "loop", under the three shapes with that word in their names; second for "itself" in AI factory, under the lens of what runs unattended, which led that word before; first for "recursive", where the three commands of what such a connector says are greyed.',
   },
   {
     commands: ['settings.connections'],

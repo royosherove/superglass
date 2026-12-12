@@ -2,6 +2,28 @@
 
 ## Unreleased
 
+- `superglass stop` signals a process only where the app names a whole number over 1 as its process. The
+  note that `start` leaves in a workspace is read only where it is a file of its own of at most 4 kB (a link
+  is passed over), and a note that names `localhost`, `[::1]` or `127.x.x.x` is followed also on a system that
+  cannot list its network cards.
+- `superglass export` without `--out` does not write a Markdown file under a name that agent programs read
+  as their instructions, such as `CLAUDE.md` or `AGENTS.md`. The file is named after the diagram, so this
+  meets a diagram named Agents, Agent, Claude, Gemini or Skill, for example: name the file yourself with
+  `--out`.
+- `export_diagram` of the MCP server does not write a Markdown export to a file that agent programs read as
+  their instructions, such as `CLAUDE.md` or `AGENTS.md`, or into or below a folder whose name begins with a
+  dot. The path is judged as it would be written, so a path of `..` is judged too, and a path through a link
+  is refused. Give another name or folder.
+- A connector from a shape to itself is no longer called a loop. Its button reads "Logic", and its
+  commands read "Logic: while … is true", "Logic: calls itself", "Logic: nothing said" and "Connect this
+  shape to itself". Typing "loop" still lists them, below the shapes with "loop" in their names; type
+  "logic" to get them first. For scripts and agents: `connect` from a shape to
+  itself now answers `Connected "Tests" to itself (e7).` where it ended `: a loop.`, and the other
+  answers say "connector" where they said "loop". Files, ids and options do not change.
+- On Windows, shortcuts with Ctrl+Alt (such as Ctrl+Alt+N for a new diagram or Ctrl+Alt+Period for the next part
+  of the window) now work on keyboards where Ctrl+Alt with that key types a character, such as Polish, Czech,
+  German and US-International. On the drawing AltGr with such a key runs the same shortcut, on Linux too; in a
+  text field it still types, and nothing changes on a Mac.
 - In the 3D view, rest the pointer on a shape that holds a diagram: a small 3D model of that diagram now
   stands next to the shape, and goes when the pointer leaves the shape. Clicking the model does nothing
   yet: the small mark on the shape, or Ctrl+Enter (Cmd+Enter), still opens the diagram.

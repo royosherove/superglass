@@ -13,7 +13,7 @@ export const TIDY_HINT = 'Routed anew. An end may get a side: “Attach ends aut
 export const TIDY_UNAVAILABLE = 'There is no connector here to tidy'
 export const TIDY_ALREADY = 'These connectors are tidy already.'
 /** Where every connector asked for goes from a shape to itself: a tidy has no side to choose for a loop. */
-export const TIDY_LOOPS_STAY = 'A loop stays as it is. Only connectors between two shapes are tidied.'
+export const TIDY_LOOPS_STAY = 'A connector from a shape to itself stays as it is. Only connectors between two shapes are tidied.'
 
 export const ARRANGE_RIGHT_TITLE = 'Arrange the shapes left to right'
 export const ARRANGE_DOWN_TITLE = 'Arrange the shapes top to bottom'

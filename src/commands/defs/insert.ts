@@ -260,9 +260,9 @@ export function insertCommands(): CommandDef[] {
     {
       // The loop a pull out of the shape's right dot makes (`connectToItself`), for a hand that is on the keys.
       id: 'insert.loop',
-      title: 'Connect this shape to itself (a loop)',
+      title: 'Connect this shape to itself',
       group: 'Insert',
-      keywords: 'recursive recursion again',
+      keywords: 'loop recursive recursion again',
       run: () => {
         const shape = shapeToLoop()
         if (!shape) return

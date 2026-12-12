@@ -16,6 +16,7 @@ import type { Command, Context, Outcome } from '../command'
 import { CliError, EXIT, UsageError } from '../errors'
 import { writeOutput } from '../files'
 import { isPath, LONGEST_PATH, pathInMarks, pathSaid } from '../pathSaid'
+import { isReadAsInstructions } from '../readAsInstructions'
 import { noSuchStep, bytes as size, wrapped } from '../format'
 import { commandName } from '../host/installed'
 import { expandHome, openDiagram } from '../where'
@@ -110,7 +111,8 @@ function isReadWhole(name: string): boolean {
 
 /**
  * Where an export is written under its own name: in this folder and nowhere else. A server may have sent the
- * name, so it is held to what the app's own names are: read whole, with an ending of the kind that was asked for.
+ * name, so it is held to what the app's own names are: read whole, with an ending of the kind that was asked for,
+ * and for a Markdown export no name that agent programs read as their instructions.
  * @throws CliError (exit 4) when the name is not such a name of a file in the folder
  */
 function inFolder(folder: string, name: string, format: ExportFormat): string {
@@ -121,6 +123,7 @@ function inFolder(folder: string, name: string, format: ExportFormat): string {
   if (!isReadWhole(name)) throw refused('holds an invisible or control character or ends with a space or a dot')
   const endings = endingsOf(format)
   if (!endings.some((end) => name.toLowerCase().endsWith(end))) throw refused(`does not end in ${endings.join(' or ')}`)
+  if (format === 'md' && isReadAsInstructions(name)) throw refused('agent programs read as their instructions')
   return where
 }
 

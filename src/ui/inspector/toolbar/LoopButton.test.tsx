@@ -94,7 +94,7 @@ afterEach(() => {
   stopSync()
 })
 
-describe('the button "Loop" on the bar of a selected connector', () => {
+describe('the button "Logic" on the bar of a selected connector', () => {
   it('is not on the bar of a line between two shapes: that bar has the seven it had, in its four groups', () => {
     select(['line'])
     expect(names()).toEqual(SEVEN)
@@ -105,7 +105,7 @@ describe('the button "Loop" on the bar of a selected connector', () => {
     select(['loop'])
     expect(names()).toEqual([...SEVEN.slice(0, 5), LOOP_WORD, ...SEVEN.slice(5)])
     expect(groups()).toEqual(['Line', 'Direction', LOOP_WORD, 'Text and bend points', 'Actions'])
-    expect(LOOP_WORD).toBe('Loop')
+    expect(LOOP_WORD).toBe('Logic')
   })
 
   it('opens three rows, each with its icon: a kind wears the drawing its loop will wear; on a loop that says nothing "Nothing said" is ticked', () => {

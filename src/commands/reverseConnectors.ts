@@ -97,7 +97,7 @@ const NAMED_BETWEEN = 3
  * at: the message says so, and which they were while they are few.
  */
 function whatWasTurned(all: readonly Turned[], between: boolean): string {
-  const goes = (one: Turned) => (one.loop ? `the loop on ${one.from}` : `${one.from} to ${one.to}`)
+  const goes = (one: Turned) => (one.loop ? `the connector from ${one.from} to itself` : `${one.from} to ${one.to}`)
   if (all.length === 1 && all[0].loop) return `Reversed ${goes(all[0])}.`
   if (all.length === 1) return `Reversed${between ? ' the connector between the selected shapes' : ''}: it now goes from ${goes(all[0])}.`
   if (!between) return `Reversed ${all.length} connectors.`

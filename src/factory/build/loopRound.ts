@@ -302,17 +302,17 @@ function takenOff(laid: { whenOff: string; shareOff: boolean }): string {
 export function whileLaidSays(laid: WhileLaid, shape: string): string {
   if (laid.does === 'nothing') {
     const why = laid.why === 'apart' ? `${shape} takes no part in a run` : `${shape} cannot end in a way that says no, and already ends in ${FACTORY_LIMITS.outcomes} ways`
-    return `The loop wears its icon. No run goes round it: ${why}.`
+    return `The connector wears its icon. No run goes round it: ${why}.`
   }
-  if (laid.does === 'already') return `The loop is a hand-off already: work comes round when ${shape} ends as ${outcomeName(laid.on)}${neverEnds(laid.share, shape)}. ${shape} keeps its limit of ${lapsWords(laid.laps)}. Only its word and its icon are laid.`
+  if (laid.does === 'already') return `The connector is a hand-off already: work comes round when ${shape} ends as ${outcomeName(laid.on)}${neverEnds(laid.share, shape)}. ${shape} keeps its limit of ${lapsWords(laid.laps)}. Only its word and its icon are laid.`
   const bound = laid.lapsLaid ? `gives up after ${lapsWords(laid.laps)}` : `keeps its limit of ${lapsWords(laid.laps)}`
   if (laid.does === 'kept') {
     const what = `${KIND_IN_A_SENTENCE[laid.role].one}${laid.on === '' ? '' : ` for work that ends as ${outcomeName(laid.on)}`}`
-    const laps = laid.lapsLaid ? `, and ${shape} gives up after ${lapsWords(laid.laps)}: a run takes the loop as before, within that limit` : ': a run takes the loop as before'
-    return `The loop keeps what was made of it by hand: it is still ${what}. Only its word and its icon are laid${laps}.`
+    const laps = laid.lapsLaid ? `, and ${shape} gives up after ${lapsWords(laid.laps)}: a run takes the connector as before, within that limit` : ': a run takes the connector as before'
+    return `The connector keeps what was made of it by hand: it is still ${what}. Only its word and its icon are laid${laps}.`
   }
   const beside = laid.beside === 0 ? '' : `, beside ${laid.beside === 1 ? '1 other way' : `${formatCount(laid.beside)} other ways`} for ${outcomeName(laid.on)}`
-  const round = `${laid.made ? 'The loop is a hand-off now: work comes round again' : 'Work comes round the loop again'} when ${shape} ends as ${outcomeName(laid.on)}${beside}${neverEnds(laid.share, shape)}${takenOff(laid)}.`
+  const round = `${laid.made ? 'The connector is a hand-off now: work comes round again' : 'Work comes round the connector again'} when ${shape} ends as ${outcomeName(laid.on)}${beside}${neverEnds(laid.share, shape)}${takenOff(laid)}.`
   if (laid.added === null) return `${round} ${shape} ${bound}.`
   const ends = `${shape} now ends as ${outcomeName(laid.on)} in ${formatShare(laid.added)} of its visits, ${newShareFrom('its', laid.others, laid.noneHadShare)}`
   // Right after the clause of a way that was too small to show, "and gives up" would read as said of that way: the limit is a sentence of its own there.
@@ -324,11 +324,11 @@ export function whileLeftSays(left: WhileLeft, shape: string): string {
   if (left.does === 'stays') {
     const asks = hasShare(left.share) ? `work still comes round when ${shape} ends as ${outcomeName(left.on)}` : `it still asks for ${outcomeName(left.on)}, and ${shape} never ends that way now`
     const laps = left.laps > 0 ? ` ${shape} keeps its ${lapsWords(left.laps)}.` : ''
-    return `The loop keeps its hand-off, which is ${NOT_WHAT_WHILE_LAYS}${left.on === '' ? '' : `: ${asks}`}. Only its word and its icon are taken off.${laps}`
+    return `The connector keeps its hand-off, which is ${NOT_WHAT_WHILE_LAYS}${left.on === '' ? '' : `: ${asks}`}. Only its word and its icon are taken off.${laps}`
   }
   // A share that is finer than the shape's grid is not "0%" of its visits: it is less than one unit of that grid.
   const visits = left.share < left.unit ? `less than ${unitWords(left.unit)}` : shareOnGrid(left.share, left.unit)
   const keeps = [left.laps > 0 ? `keeps its ${lapsWords(left.laps)}` : '', hasShare(left.share) ? `still ends as ${outcomeName(left.on)} in ${visits} of its visits` : ''].filter((part) => part !== '')
   const stays = keeps.length === 0 ? '' : ` ${shape} ${keeps.join(', and ')}.`
-  return `The loop is ${KIND_IN_A_SENTENCE[left.is].one} again: its hand-off and its "When" (${outcomeName(left.on)}) are taken off.${stays}`
+  return `The connector is ${KIND_IN_A_SENTENCE[left.is].one} again: its hand-off and its "When" (${outcomeName(left.on)}) are taken off.${stays}`
 }

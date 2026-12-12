@@ -26,6 +26,9 @@ interface AltGrPress {
 
 export const ALT_GR_PRESSES = {
   polishC: { typed: 'ć', plain: 'c', code: 'KeyC' },
+  polishN: { typed: 'ń', plain: 'n', code: 'KeyN' },
+  czechBrace: { typed: '}', plain: 'n', code: 'KeyN' },
+  czechBracket: { typed: '[', plain: 'f', code: 'KeyF' },
   germanBracket: { typed: '[', plain: '8', code: 'Digit8' },
   czechLessThan: { typed: '<', plain: ',', code: 'Comma' },
   czechGreaterThan: { typed: '>', plain: '.', code: 'Period' },

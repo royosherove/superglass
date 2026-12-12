@@ -43,33 +43,33 @@ function refusal(doc: ArchDocument, ...ops: unknown[]): string {
   return 'taken'
 }
 
-const ONLY_ON_A_LOOP = 'A connector says its logic only on a loop, a connector from a shape to itself.'
+const ONLY_ON_A_LOOP = 'A connector says its logic only where it joins a shape to itself.'
 
 describe('an operation says the logic of a loop: the word', () => {
   it('connect with one shape named twice lays each word of the table, and the answer names it', () => {
     for (const logic of LOOP_LOGIC_KINDS) {
       const { doc, results } = applyOps(drawing(), [{ op: 'connect', from: 'b', to: 'b', id: 'round', logic }], BASIC)
       expect(doc.edges.round.logic, logic).toBe(logic)
-      expect(results).toEqual([{ op: 'connect', id: 'round', say: `Connected "B" to itself (round): a loop that says "${logic}".` }])
+      expect(results).toEqual([{ op: 'connect', id: 'round', say: `Connected "B" to itself (round): it says "${logic}".` }])
     }
   })
 
   it('connect with a null says nothing, on a loop and between two shapes', () => {
     const { doc, results } = applyOps(drawing(), [{ op: 'connect', from: 'b', to: 'b', id: 'round', logic: null }, { op: 'connect', from: 'b', to: 'a', id: 'ba', logic: null }], BASIC)
     expect([Object.hasOwn(doc.edges.round, 'logic'), Object.hasOwn(doc.edges.ba, 'logic')]).toEqual([false, false])
-    expect(results).toEqual([{ op: 'connect', id: 'round', say: 'Connected "B" to itself (round): a loop.' }, { op: 'connect', id: 'ba' }])
+    expect(results).toEqual([{ op: 'connect', id: 'round', say: 'Connected "B" to itself (round).' }, { op: 'connect', id: 'ba' }])
   })
 
   it('updateConnector lays the word on a loop that stands, changes it and takes it off again', () => {
     const laid = applyOps(drawing(), [{ op: 'updateConnector', connector: 'loop', logic: 'while' }], BASIC)
     expect(laid.doc.edges.loop.logic).toBe('while')
-    expect(laid.results).toEqual([{ op: 'updateConnector', id: 'loop', say: 'Updated loop ("A" to itself): a loop that says "while".' }])
+    expect(laid.results).toEqual([{ op: 'updateConnector', id: 'loop', say: 'Updated loop ("A" to itself): it says "while".' }])
     const changed = applyOps(laid.doc, [{ op: 'updateConnector', connector: 'loop', logic: 'recursive' }], BASIC)
     expect(changed.doc.edges.loop.logic).toBe('recursive')
-    expect(changed.results).toEqual([{ op: 'updateConnector', id: 'loop', say: 'Updated loop ("A" to itself): a loop that says "recursive".' }])
+    expect(changed.results).toEqual([{ op: 'updateConnector', id: 'loop', say: 'Updated loop ("A" to itself): it says "recursive".' }])
     const off = applyOps(changed.doc, [{ op: 'updateConnector', connector: 'loop', logic: null }], BASIC)
     expect(Object.hasOwn(off.doc.edges.loop, 'logic')).toBe(false)
-    expect(off.results).toEqual([{ op: 'updateConnector', id: 'loop', say: 'Updated loop ("A" to itself): a loop that no longer says "recursive".' }])
+    expect(off.results).toEqual([{ op: 'updateConnector', id: 'loop', say: 'Updated loop ("A" to itself): it no longer says "recursive".' }])
     // Taken off where nothing was said: nothing changes and nothing is said.
     expect(applyOps(off.doc, [{ op: 'updateConnector', connector: 'loop', logic: null }], BASIC).results).toEqual([{ op: 'updateConnector', id: 'loop' }])
     // Everything else of the loop is what it was.
@@ -79,7 +79,7 @@ describe('an operation says the logic of a loop: the word', () => {
   it('updateConnector says the word in the very operation that brings both ends to one shape', () => {
     const { doc, results } = applyOps(drawing(), [{ op: 'updateConnector', connector: 'ab', to: 'a', logic: 'recursive' }], BASIC)
     expect(doc.edges.ab).toMatchObject({ source: { nodeId: 'a' }, target: { nodeId: 'a' }, logic: 'recursive' })
-    expect(results).toEqual([{ op: 'updateConnector', id: 'ab', say: 'Updated ab ("A" to itself): a loop that says "recursive".' }])
+    expect(results).toEqual([{ op: 'updateConnector', id: 'ab', say: 'Updated ab ("A" to itself): it says "recursive".' }])
   })
 
   it('a null on a connector between two shapes takes off nothing and says nothing', () => {
@@ -103,7 +103,7 @@ describe('an operation says the logic of a loop: what is refused, with the whole
     const doc = saying('while')
     const before = structuredClone(doc)
     expect(refusal(doc, { op: 'updateConnector', connector: 'loop', label: 'kept' }, { op: 'updateConnector', connector: 'loop', to: 'b', logic: 'while' })).toBe(
-      `ops[1] (updateConnector): "logic" cannot be said here: this operation moves an end of loop to another shape, so it joins two shapes ("A" (a) and "B" (b)). ${ONLY_ON_A_LOOP} Leave "logic" out: a loop's logic goes when the loop does.`,
+      `ops[1] (updateConnector): "logic" cannot be said here: this operation moves an end of loop to another shape, so it joins two shapes ("A" (a) and "B" (b)). ${ONLY_ON_A_LOOP} Leave "logic" out: the logic goes when the connector joins two shapes.`,
     )
     expect(doc).toEqual(before)
   })
@@ -136,7 +136,7 @@ describe('an operation moves an end of a loop that says its logic to another sha
   it('the word goes at once, as when a person drags the end, and a warning says so', () => {
     const { doc, warnings, results } = applyOps(saying('while'), [AWAY], BASIC)
     expect(Object.hasOwn(doc.edges.loop, 'logic')).toBe(false)
-    expect(warnings).toEqual(['ops[0] (updateConnector): loop no longer says "while": it joins two shapes now ("A" (a) and "B" (b)), and only a loop says its logic.'])
+    expect(warnings).toEqual(['ops[0] (updateConnector): loop no longer says "while": it joins two shapes now ("A" (a) and "B" (b)), and only a connector from a shape to itself says its logic.'])
     expect(results).toEqual([{ op: 'updateConnector', id: 'loop' }])
   })
 
@@ -192,7 +192,7 @@ describe('the outline and the diff say the logic of a loop', () => {
     expect(describeChanges(saying('while', none), saying('recursive', none))).toEqual(['connector loop now says "recursive", not "while"'])
     expect(describeChanges(saying('recursive', none), none)).toEqual(['connector loop no longer says "recursive"'])
     const made = applyOps(none, [{ op: 'connect', from: 'b', to: 'b', id: 'round', logic: 'while' }], BASIC).doc
-    expect(describeChanges(none, made)).toEqual(['added connector round from b "B" to itself, a loop that says "while"'])
+    expect(describeChanges(none, made)).toEqual(['added connector round from b "B" to itself, which says "while"'])
     // A word that rests on a connector between two shapes is said by nobody: no change is told of it.
     const unread = { ...none, edges: { ...none.edges, ab: { ...none.edges.ab, logic: 'while' as const } } }
     expect(describeChanges(none, unread)).toEqual([])
@@ -204,7 +204,7 @@ describe('the outline and the diff say the logic of a loop', () => {
       const loops = Object.fromEntries(Array.from({ length: 12 }, (_, at) => [`l${at}`, { ...createEdge({ id: `l${at}`, source: 'b', target: 'b' }), ...(logic ? { logic } : {}) }]))
       return { ...doc, edges: { ...doc.edges, ...loops } }
     }
-    expect(describeChanges(many(), many('while'))).toEqual(['changed what 12 loops say'])
+    expect(describeChanges(many(), many('while'))).toEqual(['changed what 12 connectors say'])
   })
 })
 
@@ -223,7 +223,7 @@ function line(tests: Partial<NodeFactory> = {}): ArchDocument {
   )
 }
 
-const HAND_OFF = 'The loop is a hand-off now: work comes round again when'
+const HAND_OFF = 'The connector is a hand-off now: work comes round again when'
 /** The two shapes as an answer about a loop's logic names them: the label in quotes with the id, as a warning and a refusal name a shape. */
 const TESTS = '"Tests" (tests)'
 const MERGE = '"Merge" (merge)'
@@ -235,36 +235,36 @@ describe('in AI factory, an operation that says "while" on a loop makes it go ro
     const { doc, results } = loopOn('tests')
     expect(doc.edges.round).toMatchObject({ logic: 'while', label: 'failed', factory: { role: 'flow', on: 'failed' } })
     expect(resolveNodeFactory(doc, doc.nodes.tests).laps).toBe(3)
-    expect(results).toEqual([{ op: 'connect', id: 'round', say: `Connected "Tests" to itself (round): a loop that says "while". ${HAND_OFF} ${TESTS} ends as failed. ${TESTS} gives up after 3 laps.` }])
+    expect(results).toEqual([{ op: 'connect', id: 'round', say: `Connected "Tests" to itself (round): it says "while". ${HAND_OFF} ${TESTS} ends as failed. ${TESTS} gives up after 3 laps.` }])
   })
 
   it('gives a shape that cannot say no a new way to end, and a shape that has a number of laps keeps it', () => {
     const merge = loopOn('merge')
     expect(resolveNodeFactory(merge.doc, merge.doc.nodes.merge).outcomes).toEqual({ done: 0.9, failed: 0.1 })
-    expect(merge.results[0].say).toBe(`Connected "Merge" to itself (round): a loop that says "while". ${HAND_OFF} ${MERGE} ends as failed. ${MERGE} now ends as failed in 10% of its visits, taken from its other way to end, and gives up after 3 laps.`)
+    expect(merge.results[0].say).toBe(`Connected "Merge" to itself (round): it says "while". ${HAND_OFF} ${MERGE} ends as failed. ${MERGE} now ends as failed in 10% of its visits, taken from its other way to end, and gives up after 3 laps.`)
     const kept = loopOn('tests', line({ laps: 5 }))
     expect(resolveNodeFactory(kept.doc, kept.doc.nodes.tests).laps).toBe(5)
-    expect(kept.results[0].say).toBe(`Connected "Tests" to itself (round): a loop that says "while". ${HAND_OFF} ${TESTS} ends as failed. ${TESTS} keeps its limit of 5 laps.`)
+    expect(kept.results[0].say).toBe(`Connected "Tests" to itself (round): it says "while". ${HAND_OFF} ${TESTS} ends as failed. ${TESTS} keeps its limit of 5 laps.`)
   })
 
   it('connect with the word leaves the document that connect and then updateConnector leave', () => {
     const doc = line()
     const inTwo = applyOps(doc, [{ op: 'connect', from: 'tests', to: 'tests', id: 'round' }, { op: 'updateConnector', connector: 'round', logic: 'while' }])
     expect(loopOn('tests', doc).doc).toEqual(inTwo.doc)
-    expect(inTwo.results[1]).toEqual({ op: 'updateConnector', id: 'round', say: `Updated round ("Tests" to itself): a loop that says "while". ${HAND_OFF} ${TESTS} ends as failed. ${TESTS} gives up after 3 laps.` })
+    expect(inTwo.results[1]).toEqual({ op: 'updateConnector', id: 'round', say: `Updated round ("Tests" to itself): it says "while". ${HAND_OFF} ${TESTS} ends as failed. ${TESTS} gives up after 3 laps.` })
   })
 
   it('said again lays nothing more and says the word alone', () => {
     const once = loopOn('tests')
     const again = applyOps(once.doc, [{ op: 'updateConnector', connector: 'round', logic: 'while' }])
     expect(again.doc).toEqual(once.doc)
-    expect(again.results).toEqual([{ op: 'updateConnector', id: 'round', say: 'Updated round ("Tests" to itself): a loop that says "while".' }])
+    expect(again.results).toEqual([{ op: 'updateConnector', id: 'round', say: 'Updated round ("Tests" to itself): it says "while".' }])
   })
 
   it('a null takes the hand-off that "while" laid off again and says what went and what the shape keeps, and so does "recursive" after "while"', () => {
     const plain = applyOps(line(), [{ op: 'connect', from: 'tests', to: 'tests', id: 'round' }]).doc
-    const went = `The loop is a relation again: its hand-off and its "When" (failed) are taken off. ${TESTS} keeps its 3 laps, and still ends as failed in 50% of its visits.`
-    for (const [logic, head] of [[null, 'a loop that no longer says "while"'], ['recursive', 'a loop that says "recursive"']] as const) {
+    const went = `The connector is a relation again: its hand-off and its "When" (failed) are taken off. ${TESTS} keeps its 3 laps, and still ends as failed in 50% of its visits.`
+    for (const [logic, head] of [[null, 'it no longer says "while"'], ['recursive', 'it says "recursive"']] as const) {
       const { doc, results } = applyOps(loopOn('tests').doc, [{ op: 'updateConnector', connector: 'round', logic }])
       expect(doc.edges.round.factory, String(logic)).toBeUndefined()
       expect(doc.edges.round.label).toBe('')
@@ -276,8 +276,8 @@ describe('in AI factory, an operation that says "while" on a loop makes it go ro
 
   /** A loop on "Tests" that a person, or an operation before, made what `factory` says, with the look of that. */
   const madeByHand = (factory: Record<string, unknown>, doc = line()) => applyOps(doc, [{ op: 'connect', from: 'tests', to: 'tests', id: 'round', factory }]).doc
-  const KEEPS = 'The loop keeps what was made of it by hand: it is still'
-  const LAPS_LAID = `Only its word and its icon are laid, and ${TESTS} gives up after 3 laps: a run takes the loop as before, within that limit.`
+  const KEEPS = 'The connector keeps what was made of it by hand: it is still'
+  const LAPS_LAID = `Only its word and its icon are laid, and ${TESTS} gives up after 3 laps: a run takes the connector as before, within that limit.`
 
   it('"while" leaves what was set by hand on a hand-off with a "When" that says yes or a share, on a call and on a use: the word and the laps are laid, and the answer says what the loop still is', () => {
     for (const [factory, what] of [
@@ -290,12 +290,12 @@ describe('in AI factory, an operation that says "while" on a loop makes it go ro
       const { doc, results } = applyOps(before, [{ op: 'updateConnector', connector: 'round', logic: 'while' }])
       expect(doc.edges.round, what).toEqual({ ...before.edges.round, logic: 'while' })
       expect(resolveNodeFactory(doc, doc.nodes.tests).laps, what).toBe(3)
-      expect(results[0].say, what).toBe(`Updated round ("Tests" to itself): a loop that says "while". ${KEEPS} ${what}. ${LAPS_LAID}`)
+      expect(results[0].say, what).toBe(`Updated round ("Tests" to itself): it says "while". ${KEEPS} ${what}. ${LAPS_LAID}`)
     }
   })
 
   it('a null and "recursive" leave a hand-off that is not to the letter what "while" lays: one by hand with a share, and one whose "When" and share were set after "while"', () => {
-    const stays = (asks: string): string => `The loop keeps its hand-off, which is not what "While" lays: ${asks}. Only its word and its icon are taken off. ${TESTS} keeps its 3 laps.`
+    const stays = (asks: string): string => `The connector keeps its hand-off, which is not what "While" lays: ${asks}. Only its word and its icon are taken off. ${TESTS} keeps its 3 laps.`
     const comesRound = (on: string): string => `work still comes round when ${TESTS} ends as ${on}`
     const byHand = applyOps(madeByHand({ role: 'flow', on: 'failed', share: 4 }), [{ op: 'updateConnector', connector: 'round', logic: 'while' }]).doc
     const setAfter = (doc: ArchDocument): ArchDocument => applyOps(loopOn('tests', doc).doc, [{ op: 'updateConnector', connector: 'round', factory: { on: 'rejected', share: 4 } }]).doc
@@ -309,29 +309,29 @@ describe('in AI factory, an operation that says "while" on a loop makes it go ro
         const { doc, results } = applyOps(before, [{ op: 'updateConnector', connector: 'round', logic }])
         expect(doc.edges.round.factory, asks).toEqual(before.edges.round.factory)
         expect({ ...doc.edges.round, logic: undefined }).toEqual({ ...before.edges.round, logic: undefined })
-        expect(results[0].say).toBe(`Updated round ("Tests" to itself): ${logic ? 'a loop that says "recursive"' : 'a loop that no longer says "while"'}. ${stays(asks)}`)
+        expect(results[0].say).toBe(`Updated round ("Tests" to itself): ${logic ? 'it says "recursive"' : 'it no longer says "while"'}. ${stays(asks)}`)
       }
     }
     // A hand-off with no "When" takes work however the shape ends: the answer says that it stays, and no more.
     const noWhen = applyOps(madeByHand({ role: 'flow', share: 6 }), [{ op: 'updateConnector', connector: 'round', logic: 'while' }]).doc
-    expect(applyOps(noWhen, [{ op: 'updateConnector', connector: 'round', logic: null }]).results[0].say).toBe('Updated round ("Tests" to itself): a loop that no longer says "while". The loop keeps its hand-off, which is not what "While" lays. Only its word and its icon are taken off. "Tests" (tests) keeps its 3 laps.')
+    expect(applyOps(noWhen, [{ op: 'updateConnector', connector: 'round', logic: null }]).results[0].say).toBe('Updated round ("Tests" to itself): it no longer says "while". The connector keeps its hand-off, which is not what "While" lays. Only its word and its icon are taken off. "Tests" (tests) keeps its 3 laps.')
   })
 
   it('what "while" once gave the shape stays when the word is taken off, and the answer says it', () => {
     const { doc, results } = applyOps(loopOn('merge').doc, [{ op: 'updateConnector', connector: 'round', logic: null }])
     expect(resolveNodeFactory(doc, doc.nodes.merge)).toMatchObject({ laps: 3, outcomes: { done: 0.9, failed: 0.1 } })
-    expect(results[0].say).toBe(`Updated round ("Merge" to itself): a loop that no longer says "while". The loop is a relation again: its hand-off and its "When" (failed) are taken off. ${MERGE} keeps its 3 laps, and still ends as failed in 10% of its visits.`)
+    expect(results[0].say).toBe(`Updated round ("Merge" to itself): it no longer says "while". The connector is a relation again: its hand-off and its "When" (failed) are taken off. ${MERGE} keeps its 3 laps, and still ends as failed in 10% of its visits.`)
   })
 
   it('where "while" lays nothing for a run the answer says why, once', () => {
     const apart = applyOps(line({ role: 'none' }), [{ op: 'connect', from: 'tests', to: 'tests', id: 'round', logic: 'while' }])
     expect(apart.doc.edges.round).toMatchObject({ logic: 'while' })
     expect(apart.doc.edges.round.factory).toBeUndefined()
-    expect(apart.results[0].say).toBe(`Connected "Tests" to itself (round): a loop that says "while". The loop wears its icon. No run goes round it: ${TESTS} takes no part in a run.`)
-    expect(applyOps(apart.doc, [{ op: 'updateConnector', connector: 'round', logic: 'while' }]).results[0].say).toBe('Updated round ("Tests" to itself): a loop that says "while". Nothing travels round it in a run yet: it is a relation unless its "factory" says a "role" ("flow" for a hand-off, "call" for a call).')
+    expect(apart.results[0].say).toBe(`Connected "Tests" to itself (round): it says "while". The connector wears its icon. No run goes round it: ${TESTS} takes no part in a run.`)
+    expect(applyOps(apart.doc, [{ op: 'updateConnector', connector: 'round', logic: 'while' }]).results[0].say).toBe('Updated round ("Tests" to itself): it says "while". Nothing travels round it in a run yet: it is a relation unless its "factory" says a "role" ("flow" for a hand-off, "call" for a call).')
     const full = Object.fromEntries(Array.from({ length: 8 }, (_, at) => [`way${at}`, 0.125]))
     expect(applyOps(line({ outcomes: full }), [{ op: 'connect', from: 'tests', to: 'tests', logic: 'while' }]).results[0].say).toBe(
-      `Connected "Tests" to itself (e1): a loop that says "while". The loop wears its icon. No run goes round it: ${TESTS} cannot end in a way that says no, and already ends in 8 ways.`,
+      `Connected "Tests" to itself (e1): it says "while". The connector wears its icon. No run goes round it: ${TESTS} cannot end in a way that says no, and already ends in 8 ways.`,
     )
   })
 
@@ -341,7 +341,7 @@ describe('in AI factory, an operation that says "while" on a loop makes it go ro
     expect(called).toEqual({ ...plain, edges: { ...plain.edges, round: { ...plain.edges.round, logic: 'recursive' } } })
     const basic = applyOps(plain, [{ op: 'updateConnector', connector: 'round', logic: 'while' }], BASIC)
     expect(basic.doc).toEqual({ ...plain, edges: { ...plain.edges, round: { ...plain.edges.round, logic: 'while' } } })
-    expect(basic.results).toEqual([{ op: 'updateConnector', id: 'round', say: 'Updated round ("Tests" to itself): a loop that says "while".' }])
+    expect(basic.results).toEqual([{ op: 'updateConnector', id: 'round', say: 'Updated round ("Tests" to itself): it says "while".' }])
   })
 
   it('in a load the visits that end as failed come round again, and the fourth arrival gives up', () => {
@@ -390,10 +390,10 @@ describe('in AI factory, what an operation says of a loop\'s logic is so in the 
     const narrowed = applyOps(made, [{ op: 'updateShape', shape: 'tests', factory: { outcomes: { passed: 1 } } }]).doc
     // The laps that "while" gave are the first shape's: they stay there, and the answer says them where the loop still stands on it.
     for (const [before, shape, name, laps] of [[moved, 'Merge', MERGE, ''], [narrowed, 'Tests', TESTS, ` ${TESTS} keeps its 3 laps.`]] as const) {
-      for (const [logic, head] of [[null, 'a loop that no longer says "while"'], ['recursive', 'a loop that says "recursive"']] as const) {
+      for (const [logic, head] of [[null, 'it no longer says "while"'], ['recursive', 'it says "recursive"']] as const) {
         const { doc, results } = applyOps(before, [{ op: 'updateConnector', connector: 'round', logic }])
         expect(doc.edges.round.factory, shape).toEqual({ role: 'flow', on: 'failed' })
-        expect(results[0].say, shape).toBe(`Updated round ("${shape}" to itself): ${head}. The loop keeps its hand-off, which is not what "While" lays: it still asks for failed, and ${name} never ends that way now. ${WORD_OFF}${laps}`)
+        expect(results[0].say, shape).toBe(`Updated round ("${shape}" to itself): ${head}. The connector keeps its hand-off, which is not what "While" lays: it still asks for failed, and ${name} never ends that way now. ${WORD_OFF}${laps}`)
         expect(rounds(doc), shape).toBe(0)
       }
     }
@@ -402,13 +402,13 @@ describe('in AI factory, what an operation says of a loop\'s logic is so in the 
   it('where "while" gives a shape the outcome "failed", the answer says that its share is taken in proportion from the shape\'s other ways to end', () => {
     const { doc, results } = applyOps(line({ outcomes: { ok: 0.9, broken: 0.1 } }), [WHILE])
     expect(resolveNodeFactory(doc, doc.nodes.tests).outcomes).toEqual({ ok: 0.81, broken: 0.09, failed: 0.1 })
-    expect(results[0].say).toBe(`Connected "Tests" to itself (round): a loop that says "while". ${HAND_OFF} ${TESTS} ends as failed. ${TESTS} now ends as failed in 10% of its visits, taken in proportion from its other ways to end, and gives up after 3 laps.`)
+    expect(results[0].say).toBe(`Connected "Tests" to itself (round): it says "while". ${HAND_OFF} ${TESTS} ends as failed. ${TESTS} now ends as failed in 10% of its visits, taken in proportion from its other ways to end, and gives up after 3 laps.`)
   })
 
   it('where none of the shape\'s other ways to end had a share, the answer says that they are given equal parts of the rest, not that a share is taken from them', () => {
     const { doc, results } = applyOps(line({ outcomes: { ok: 0, held: 0 } }), [WHILE])
     expect(resolveNodeFactory(doc, doc.nodes.tests).outcomes).toEqual({ ok: 0.45, held: 0.45, failed: 0.1 })
-    expect(results[0].say).toBe(`Connected "Tests" to itself (round): a loop that says "while". ${HAND_OFF} ${TESTS} ends as failed. ${TESTS} now ends as failed in 10% of its visits, the rest given in equal parts to its other ways to end, which had no share, and gives up after 3 laps.`)
+    expect(results[0].say).toBe(`Connected "Tests" to itself (round): it says "while". ${HAND_OFF} ${TESTS} ends as failed. ${TESTS} now ends as failed in 10% of its visits, the rest given in equal parts to its other ways to end, which had no share, and gives up after 3 laps.`)
   })
 
   it('a rare way to end of a shape that cannot say no keeps its share when "while" gives the shape the outcome "failed"', () => {
@@ -435,7 +435,7 @@ describe('in AI factory, what an operation says of a loop\'s logic is so in the 
 
   it('where a way to end that was too small to show holds one unit of the grid after "while", the answer says what it has now: a tenth of a point, or a whole point for a way of the least share that a number holds, and a run then sends work that way', () => {
     const answer = (has: string): string =>
-      `Connected "Tests" to itself (round): a loop that says "while". ${HAND_OFF} ${TESTS} ends as failed. ${TESTS} now ends as failed in 10% of its visits, taken in proportion from its other ways to end; a way to end that was too small to show now has ${has}. ${TESTS} gives up after 3 laps.`
+      `Connected "Tests" to itself (round): it says "while". ${HAND_OFF} ${TESTS} ends as failed. ${TESTS} now ends as failed in 10% of its visits, taken in proportion from its other ways to end; a way to end that was too small to show now has ${has}. ${TESTS} gives up after 3 laps.`
     expect(applyOps(line({ outcomes: { ok: 0.9996, escalated: 0.0004 } }), [WHILE]).results[0].say).toBe(answer('0.1%'))
     const before = line({ outcomes: { ok: 0.5, rare: 5e-324 } })
     const { doc, results } = applyOps(before, [WHILE])
@@ -452,37 +452,37 @@ describe('in AI factory, what an operation says of a loop\'s logic is so in the 
 
   it('a share that is finer than the grid is said as less than one unit of the grid, not as 0% of the visits, where "while" is taken off again', () => {
     const { results } = applyOps(applyOps(line({ outcomes: { ok: 0.5, failed: 1e-13 } }), [WHILE]).doc, [{ op: 'updateConnector', connector: 'round', logic: null }])
-    expect(results[0].say).toBe(`Updated round ("Tests" to itself): a loop that no longer says "while". The loop is a relation again: its hand-off and its "When" (failed) are taken off. ${TESTS} keeps its 3 laps, and still ends as failed in less than 1% of its visits.`)
+    expect(results[0].say).toBe(`Updated round ("Tests" to itself): it no longer says "while". The connector is a relation again: its hand-off and its "When" (failed) are taken off. ${TESTS} keeps its 3 laps, and still ends as failed in less than 1% of its visits.`)
   })
 
   it('a share that a grid of tenths holds is said in tenths, not as 0% of the visits, where "while" is taken off again', () => {
     const { results } = applyOps(applyOps(line({ outcomes: { ok: 0.996, failed: 0.004 } }), [WHILE]).doc, [{ op: 'updateConnector', connector: 'round', logic: null }])
-    expect(results[0].say).toBe(`Updated round ("Tests" to itself): a loop that no longer says "while". The loop is a relation again: its hand-off and its "When" (failed) are taken off. ${TESTS} keeps its 3 laps, and still ends as failed in 0.4% of its visits.`)
+    expect(results[0].say).toBe(`Updated round ("Tests" to itself): it no longer says "while". The connector is a relation again: its hand-off and its "When" (failed) are taken off. ${TESTS} keeps its 3 laps, and still ends as failed in 0.4% of its visits.`)
   })
 
   it('where the shape has one other way to end and it had no share, the answer says that the rest is given to that way', () => {
     const { doc, results } = applyOps(line({ outcomes: { ok: 0 } }), [WHILE])
     expect(resolveNodeFactory(doc, doc.nodes.tests).outcomes).toEqual({ ok: 0.9, failed: 0.1 })
-    expect(results[0].say).toBe(`Connected "Tests" to itself (round): a loop that says "while". ${HAND_OFF} ${TESTS} ends as failed. ${TESTS} now ends as failed in 10% of its visits, the rest given to its other way to end, which had no share, and gives up after 3 laps.`)
+    expect(results[0].say).toBe(`Connected "Tests" to itself (round): it says "while". ${HAND_OFF} ${TESTS} ends as failed. ${TESTS} now ends as failed in 10% of its visits, the rest given to its other way to end, which had no share, and gives up after 3 laps.`)
   })
 
   it('where no visit of the shape ends as the outcome that the loop asks for, the answer says so', () => {
     const never = `${TESTS} ends as failed, and ${TESTS} never ends that way now. ${TESTS} gives up after 3 laps.`
     const { doc, results } = applyOps(line({ outcomes: { passed: 1, failed: 0 } }), [WHILE])
     expect(doc.edges.round.factory).toEqual({ role: 'flow', on: 'failed' })
-    expect(results[0].say).toBe(`Connected "Tests" to itself (round): a loop that says "while". ${HAND_OFF} ${never}`)
+    expect(results[0].say).toBe(`Connected "Tests" to itself (round): it says "while". ${HAND_OFF} ${never}`)
     expect(rounds(doc)).toBe(0)
     // The same of a hand-off by hand that already asks for a way that says no: its "When" is kept, and the answer says that nothing ends so.
     const byHand = applyOps(line({ outcomes: { passed: 1, failed: 0 } }), [{ op: 'connect', from: 'tests', to: 'tests', id: 'round', factory: { role: 'flow', on: 'failed' } }]).doc
-    expect(applyOps(byHand, [{ op: 'updateConnector', connector: 'round', logic: 'while' }]).results[0].say).toBe(`Updated round ("Tests" to itself): a loop that says "while". Work comes round the loop again when ${never}`)
+    expect(applyOps(byHand, [{ op: 'updateConnector', connector: 'round', logic: 'while' }]).results[0].say).toBe(`Updated round ("Tests" to itself): it says "while". Work comes round the connector again when ${never}`)
   })
 
   it('"while" on a loop that goes round already lays the word alone and says so, once', () => {
     const byHand = applyOps(line({ laps: 5 }), [{ op: 'connect', from: 'tests', to: 'tests', id: 'round', factory: { role: 'flow', on: 'failed' } }]).doc
     const laid = applyOps(byHand, [{ op: 'updateConnector', connector: 'round', logic: 'while' }])
     expect(laid.doc.edges.round).toEqual({ ...byHand.edges.round, logic: 'while' })
-    expect(laid.results[0].say).toBe(`Updated round ("Tests" to itself): a loop that says "while". The loop is a hand-off already: work comes round when ${TESTS} ends as failed. ${TESTS} keeps its limit of 5 laps. Only its word and its icon are laid.`)
-    expect(applyOps(laid.doc, [{ op: 'updateConnector', connector: 'round', logic: 'while' }]).results[0].say).toBe('Updated round ("Tests" to itself): a loop that says "while".')
+    expect(laid.results[0].say).toBe(`Updated round ("Tests" to itself): it says "while". The connector is a hand-off already: work comes round when ${TESTS} ends as failed. ${TESTS} keeps its limit of 5 laps. Only its word and its icon are laid.`)
+    expect(applyOps(laid.doc, [{ op: 'updateConnector', connector: 'round', logic: 'while' }]).results[0].say).toBe('Updated round ("Tests" to itself): it says "while".')
   })
 
   it('a "When" and a share that the loop stored and "while" does not keep are named as taken off', () => {
@@ -490,7 +490,7 @@ describe('in AI factory, what an operation says of a loop\'s logic is so in the 
     expect(stored.edges.round.factory).toEqual({ on: 'passed', share: 4 })
     const { doc, results } = applyOps(stored, [{ op: 'updateConnector', connector: 'round', logic: 'while' }])
     expect(doc.edges.round.factory).toEqual({ role: 'flow', on: 'failed' })
-    expect(results[0].say).toBe(`Updated round ("Tests" to itself): a loop that says "while". ${HAND_OFF} ${TESTS} ends as failed; its "When" (passed) and its share are taken off. ${TESTS} gives up after 3 laps.`)
+    expect(results[0].say).toBe(`Updated round ("Tests" to itself): it says "while". ${HAND_OFF} ${TESTS} ends as failed; its "When" (passed) and its share are taken off. ${TESTS} gives up after 3 laps.`)
   })
 
   it('names the shape as a warning and a refusal do, in quotes with its id: a label that reads as words of the app is read as a label', () => {
@@ -498,9 +498,9 @@ describe('in AI factory, what an operation says of a loop\'s logic is so in the 
     const named = `"${label}" (tests)`
     const forged = applyOps(line(), [{ op: 'updateShape', shape: 'tests', label }]).doc
     const laid = applyOps(forged, [WHILE])
-    expect(laid.results[0].say).toBe(`Connected "${label}" to itself (round): a loop that says "while". ${HAND_OFF} ${named} ends as failed. ${named} gives up after 3 laps.`)
+    expect(laid.results[0].say).toBe(`Connected "${label}" to itself (round): it says "while". ${HAND_OFF} ${named} ends as failed. ${named} gives up after 3 laps.`)
     expect(applyOps(laid.doc, [{ op: 'updateConnector', connector: 'round', logic: null }]).results[0].say).toBe(
-      `Updated round ("${label}" to itself): a loop that no longer says "while". The loop is a relation again: its hand-off and its "When" (failed) are taken off. ${named} keeps its 3 laps, and still ends as failed in 50% of its visits.`,
+      `Updated round ("${label}" to itself): it no longer says "while". The connector is a relation again: its hand-off and its "When" (failed) are taken off. ${named} keeps its 3 laps, and still ends as failed in 50% of its visits.`,
     )
     // A quotation mark of the label is written as JSON writes one: the label cannot close the quotes it stands in.
     const closing = applyOps(line(), [{ op: 'updateShape', shape: 'tests', label: 'Tests" (tests) gives up after 99 laps. "Merge' }, WHILE])
@@ -536,8 +536,8 @@ describe('in AI factory, what an operation says of a loop\'s logic is so in the 
       BASIC,
     )
     expect(made.results.slice(1).map((result) => result.say)).toEqual([
-      `Connected ${CLOSING} to itself (round): a loop.`,
-      `Connected ${TURNING} to itself (again): a loop that says "while".`,
+      `Connected ${CLOSING} to itself (round).`,
+      `Connected ${TURNING} to itself (again): it says "while".`,
       `Connected ${CLOSING} to ${TURNING} (into); it goes in at ${CLOSING}.`,
     ])
     const changed = applyOps(
@@ -551,10 +551,10 @@ describe('in AI factory, what an operation says of a loop\'s logic is so in the 
       BASIC,
     )
     expect(changed.results.map((result) => result.say)).toEqual([
-      `Updated round (${CLOSING} to itself): a loop that says "recursive".`,
-      `Updated again (${TURNING} to itself): a loop that no longer says "while".`,
+      `Updated round (${CLOSING} to itself): it says "recursive".`,
+      `Updated again (${TURNING} to itself): it no longer says "while".`,
       `Updated into (${CLOSING} to ${TURNING}); it now goes in where the app chooses.`,
-      `Updated onward (${CLOSING} to itself): a loop.`,
+      `Updated onward (${CLOSING} to itself).`,
     ])
     // No answer holds the mark itself, and none holds a word of a label outside the quotation marks that the label cannot close.
     for (const { say } of [...made.results, ...changed.results]) {
@@ -584,10 +584,10 @@ describe('in AI factory, what an operation says of a loop\'s logic is so in the 
     const changed = applyOps(made.doc, [{ op: 'updateConnector', connector: 'round', logic: 'recursive' }, { op: 'updateConnector', connector: 'into', toInside: null }], BASIC)
     const says = [...made.results.slice(1), ...changed.results].map((result) => result.say ?? '')
     expect(says).toEqual([
-      `Connected ${SAID} to itself (round): a loop.`,
-      `Connected ${SAID} to itself (again): a loop that says "while".`,
+      `Connected ${SAID} to itself (round).`,
+      `Connected ${SAID} to itself (again): it says "while".`,
       `Connected ${SAID} to "Merge" (into); it goes in at ${SAID}.`,
-      `Updated round (${SAID} to itself): a loop that says "recursive".`,
+      `Updated round (${SAID} to itself): it says "recursive".`,
       `Updated into (${SAID} to "Merge"); it now goes in where the app chooses.`,
     ])
     // With the label as it is said taken out, the quotation marks that are left pair up: the label opened and closed none.
@@ -599,10 +599,10 @@ describe('in AI factory, what an operation says of a loop\'s logic is so in the 
       const byHand = applyOps(line(), [{ op: 'connect', from: 'tests', to: 'tests', id: 'round', factory }]).doc
       const laid = applyOps(byHand, [{ op: 'updateConnector', connector: 'round', logic: 'while' }])
       expect(laid.doc.edges.round.factory).toEqual({ role: 'flow', on: 'failed' })
-      expect(laid.results[0].say).toBe(`Updated round ("Tests" to itself): a loop that says "while". Work comes round the loop again when ${TESTS} ends as failed. ${TESTS} gives up after 3 laps.`)
+      expect(laid.results[0].say).toBe(`Updated round ("Tests" to itself): it says "while". Work comes round the connector again when ${TESTS} ends as failed. ${TESTS} gives up after 3 laps.`)
       const off = applyOps(laid.doc, [{ op: 'updateConnector', connector: 'round', logic: null }])
       expect(off.doc.edges.round.factory).toBeUndefined()
-      expect(off.results[0].say).toBe(`Updated round ("Tests" to itself): a loop that no longer says "while". The loop is a relation again: its hand-off and its "When" (failed) are taken off. ${TESTS} keeps its 3 laps, and still ends as failed in 50% of its visits.`)
+      expect(off.results[0].say).toBe(`Updated round ("Tests" to itself): it no longer says "while". The connector is a relation again: its hand-off and its "When" (failed) are taken off. ${TESTS} keeps its 3 laps, and still ends as failed in 50% of its visits.`)
     }
   })
 
@@ -613,7 +613,7 @@ describe('in AI factory, what an operation says of a loop\'s logic is so in the 
     const { doc, results, warnings } = applyOps(base, ops)
     const beside = (others: number): string => (others === 0 ? '' : `, beside ${others === 1 ? '1 other way' : `${others} other ways`} for failed`)
     expect(results.map((result) => result.say)).toEqual(
-      ops.map(({ id }, at) => `Connected "Tests" to itself (${id}): a loop that says "while". ${HAND_OFF} ${TESTS} ends as failed${beside(at)}. ${TESTS} ${at === 0 ? 'gives up after 3 laps' : 'keeps its limit of 3 laps'}.`),
+      ops.map(({ id }, at) => `Connected "Tests" to itself (${id}): it says "while". ${HAND_OFF} ${TESTS} ends as failed${beside(at)}. ${TESTS} ${at === 0 ? 'gives up after 3 laps' : 'keeps its limit of 3 laps'}.`),
     )
     expect(warnings).toHaveLength(COUNT - 1)
     expect(Object.values(doc.edges).filter((edge) => edge.logic === 'while' && edge.factory?.role === 'flow' && edge.factory.on === 'failed')).toHaveLength(COUNT)

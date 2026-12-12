@@ -49,7 +49,7 @@ function shapeOf(loop: ID): string {
 const some = (count: number, one: string): string => (count === 1 ? `1 ${one}` : `${formatCount(count)} ${one}s`)
 
 /** "1 loop keeps", "3 loops keep": a count of loops with its verb. */
-const loops = (count: number, one: string, several: string): string => `${some(count, 'loop')} ${count === 1 ? one : several}`
+const loops = (count: number, one: string, several: string): string => `${some(count, 'connector')} ${count === 1 ? one : several}`
 
 /** True where these loops all stand on one shape: a sentence then says "their shape". */
 const onOneShape = (these: ReadonlyArray<{ shape: ID }>): boolean => new Set(these.map(({ shape }) => shape)).size === 1
@@ -58,7 +58,7 @@ const onOneShape = (these: ReadonlyArray<{ shape: ID }>): boolean => new Set(the
 function takenOff(round: ReadonlyArray<{ whenOff: string; shareOff: boolean }>): string[] {
   const whens = round.filter((did) => did.whenOff !== '').length
   const shares = round.filter((did) => did.shareOff).length
-  const off = [whens === 0 ? '' : `"When" of ${some(whens, 'loop')}`, shares === 0 ? '' : `share of ${some(shares, 'loop')}`].filter((part) => part !== '')
+  const off = [whens === 0 ? '' : `"When" of ${some(whens, 'connector')}`, shares === 0 ? '' : `share of ${some(shares, 'connector')}`].filter((part) => part !== '')
   return off.length === 0 ? [] : [`The ${off.join(' and the ')} ${off.length === 1 ? 'is' : 'are'} taken off.`]
 }
 
@@ -67,8 +67,8 @@ function neverGoRound(these: ReadonlyArray<{ share: number; shape: ID }>): strin
   const never = these.filter(({ share }) => !hasShare(share))
   if (never.length === 0) return []
   if (these.length === 1) return ['It never goes round: its shape never ends as it asks.']
-  if (never.length === 1) return ['1 of these loops never goes round: its shape never ends as it asks.']
-  return [`${formatCount(never.length)} of these loops never go round: ${onOneShape(never) ? 'their shape never ends' : 'their shapes never end'} as they ask.`]
+  if (never.length === 1) return ['1 of these connectors never goes round: its shape never ends as it asks.']
+  return [`${formatCount(never.length)} of these connectors never go round: ${onOneShape(never) ? 'their shape never ends' : 'their shapes never end'} as they ask.`]
 }
 
 /** The message after "While … is true": of one loop its own sentence, of several what was laid on how many. */
@@ -88,7 +88,7 @@ function laidWords(all: ReadonlyArray<Did<WhileLaid>>): string {
   if (round.length > 1) {
     // "Go round in a run" is said only where each of them does: a loop whose shape never ends as it asks is a hand-off that no work comes round.
     const what = round.every(({ did }) => did.made) ? 'are hand-offs now' : round.every(({ did }) => hasShare(did.share)) ? 'go round in a run' : 'are hand-offs'
-    said.push(`${some(round.length, 'loop')} ${what}: work comes round again when their shape ends in a way that says no. A shape that had no limit gives up after ${lapsWords(LAPS)}.`)
+    said.push(`${some(round.length, 'connector')} ${what}: work comes round again when their shape ends in a way that says no. A shape that had no limit gives up after ${lapsWords(LAPS)}.`)
     said.push(...neverGoRound(round.map(({ did }) => did)))
     // The shapes whose other ways to end had a share to give, then those whose other ways had none: each kind has its own clause.
     for (const noneHadShare of [false, true]) {
@@ -106,7 +106,7 @@ function laidWords(all: ReadonlyArray<Did<WhileLaid>>): string {
   const laps = bounded === 0 ? '' : `, and ${some(bounded, 'shape')} that had no limit ${bounded === 1 ? 'gives' : 'give'} up after ${lapsWords(LAPS)}`
   if (kept.length > 0) said.push(`${loops(kept.length, 'keeps', 'keep')} what was made of ${kept.length === 1 ? 'it' : 'them'} by hand: only the word and the icon are laid there${laps}.`)
   if (already.length > 0) said.push(`${loops(already.length, 'is a hand-off', 'are hand-offs')} already: only the word and the icon are laid there.`, ...neverGoRound(already))
-  if (nothing.length > 0) said.push(`No run goes round ${some(nothing.length, 'loop')}: ${nothing.length === 1 ? 'its shape takes' : onOneShape(nothing) ? 'their shape takes' : 'their shapes take'} no part in a run, or cannot say no.`)
+  if (nothing.length > 0) said.push(`No run goes round ${some(nothing.length, 'connector')}: ${nothing.length === 1 ? 'its shape takes' : onOneShape(nothing) ? 'their shape takes' : 'their shapes take'} no part in a run, or cannot say no.`)
   return said.join(' ')
 }
 

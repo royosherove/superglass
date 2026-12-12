@@ -44,7 +44,7 @@ function zoneWith(label: string): ArchDocument {
 }
 
 const SAME_ZONE = { op: 'connect', from: 'a', to: 'a' }
-const sameZone = (said: string): string => `ops[0] (connect): "from" and "to" are the same zone (${said} (a)). An operation makes no loop on a zone.`
+const sameZone = (said: string): string => `ops[0] (connect): "from" and "to" are the same zone (${said} (a)). An operation connects no zone to itself.`
 
 describe('a label in a sentence of the operations', () => {
   it('reads as it always did where it holds no mark to obey: its one line, 48 units of it, a quotation mark as JSON writes one', () => {

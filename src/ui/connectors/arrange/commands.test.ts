@@ -185,7 +185,7 @@ describe('the command "Tidy the connectors"', () => {
     select([], ['loop'])
     expect(runCommand(TIDY)).toBe(true)
     expect(toasts()).toEqual([TIDY_LOOPS_STAY])
-    expect(TIDY_LOOPS_STAY).toBe('A loop stays as it is. Only connectors between two shapes are tidied.')
+    expect(TIDY_LOOPS_STAY).toBe('A connector from a shape to itself stays as it is. Only connectors between two shapes are tidied.')
     expect(steps()).toBe(before)
     expect(doc()).toEqual(was)
   })

@@ -2770,15 +2770,18 @@ function endsSaid(scope: Scope, edge: EdgeItem): string {
   return `${sayShape(scope.content.nodes[edge.source.nodeId])} to ${farEndSaid(edge, sayShape(scope.content.nodes[edge.target.nodeId]))}`
 }
 
-/** A loop as a sentence calls it, with the logic it says: `a loop`, `a loop that says "while"`. */
+/** What a sentence says of the logic of a connector from a shape to itself: `it says "while"`, and nothing where it says none. */
 function loopCalled(edge: EdgeItem): string {
   const logic = loopLogicOf(edge)
-  return logic === undefined ? 'a loop' : `a loop that says "${logic}"`
+  return logic === undefined ? '' : `it says "${logic}"`
 }
 
-/** How the sentence about a connector that was made begins: the two shapes it joins and its id. A loop is called one. */
+/** What a sentence's head goes on with after a colon: nothing where there is nothing to say. */
+const afterAColon = (said: string | undefined): string => (said ? `: ${said}` : '')
+
+/** How the sentence about a connector that was made begins: the two shapes it joins and its id, and the logic it says. */
 function connectedHead(scope: Scope, edge: EdgeItem): string {
-  return `Connected ${endsSaid(scope, edge)} (${edge.id})${isLoop(edge) ? `: ${loopCalled(edge)}` : ''}`
+  return `Connected ${endsSaid(scope, edge)} (${edge.id})${afterAColon(loopCalled(edge))}`
 }
 
 /**
@@ -2786,7 +2789,7 @@ function connectedHead(scope: Scope, edge: EdgeItem): string {
  * `called`: what the sentence calls it, where this operation made it a loop or changed what the loop says.
  */
 function updatedHead(scope: Scope, edge: EdgeItem, called?: string): string {
-  return `Updated ${edge.id} (${endsSaid(scope, edge)})${called === undefined ? '' : `: ${called}`}`
+  return `Updated ${edge.id} (${endsSaid(scope, edge)})${afterAColon(called)}`
 }
 
 /**
@@ -2859,7 +2862,7 @@ function letGoOfWays(doc: ArchDocument): { say?: string } {
  * What an operation that would leave a loop on a zone is told: one that joins a zone to itself, and one that
  * makes a zone of a shape that wears a loop. A loop that a person or a file laid on a zone stands as it is.
  */
-const NO_LOOP_ON_A_ZONE = 'An operation makes no loop on a zone.'
+const NO_LOOP_ON_A_ZONE = 'An operation connects no zone to itself.'
 
 /**
  * Refuses a change that has just made a zone of a shape that wears a loop; `by` is the field and the value that
@@ -2867,7 +2870,7 @@ const NO_LOOP_ON_A_ZONE = 'An operation makes no loop on a zone.'
  */
 function noZoneRoundALoop(c: Context, scope: Scope, node: NodeItem, by: string): void {
   const loop = Object.values(scope.content.edges).find((edge) => isLoop(edge) && edge.source.nodeId === node.id)
-  if (loop) c.fail(`${by} would leave a loop on a zone: ${nameShape(node)} is connected to itself (${loop.id}). ${NO_LOOP_ON_A_ZONE} Remove the loop first (removeConnector), or leave the shape as it is.`)
+  if (loop) c.fail(`${by} would leave a zone connected to itself: ${nameShape(node)} is connected to itself (${loop.id}). ${NO_LOOP_ON_A_ZONE} Remove that connector first (removeConnector), or leave the shape as it is.`)
 }
 
 /** What the answer adds about a new loop that nothing says a role of: the rules read it as a relation, and how it becomes more. */
@@ -2890,7 +2893,7 @@ function readLogic(f: Fields): LoopLogic | null | undefined {
 
 /** Why `logic` is refused on a connector between two shapes: `joins` says which two and how they came to be two, `cure` what would work. */
 function logicNeedsALoop(joins: string, cure: string): string {
-  return `"logic" cannot be said here: ${joins}. A connector says its logic only on a loop, a connector from a shape to itself. ${cure}`
+  return `"logic" cannot be said here: ${joins}. A connector says its logic only where it joins a shape to itself. ${cure}`
 }
 
 /** The two shapes a connector joins, as a refusal names them. */
@@ -2979,7 +2982,7 @@ const connect: Handler = (c, f, scope) => {
   if (twin) {
     c.warn(
       isLoop(twin)
-        ? `${nameShape(from)} was already connected to itself (${twin.id}); added another loop (${id}).`
+        ? `${nameShape(from)} was already connected to itself (${twin.id}); added another connector to itself (${id}).`
         : `${nameShape(from)} and ${nameShape(to)} were already connected (${twin.id}); added a second connector (${id}).`,
     )
   }
@@ -3051,12 +3054,12 @@ const updateConnector: Handler = (c, f, scope) => {
     if (logic) {
       c.fail(
         wasLoop
-          ? logicNeedsALoop(`this operation moves an end of ${edge.id} to another shape, so it joins two shapes (${bothShapes(scope, edge)})`, 'Leave "logic" out: a loop\'s logic goes when the loop does.')
+          ? logicNeedsALoop(`this operation moves an end of ${edge.id} to another shape, so it joins two shapes (${bothShapes(scope, edge)})`, 'Leave "logic" out: the logic goes when the connector joins two shapes.')
           : logicNeedsALoop(`${edge.id} joins two shapes (${bothShapes(scope, edge)})`, 'Bring both its ends to one shape ("from", "to"), or leave "logic" out.'),
       )
     }
     // The word goes with the loop, at once, as when a person drags an end to another shape: said, unless the operation took it off itself.
-    if (said !== undefined && logic === undefined) c.warn(`${edge.id} no longer says "${said}": it joins two shapes now (${bothShapes(scope, edge)}), and only a loop says its logic.`)
+    if (said !== undefined && logic === undefined) c.warn(`${edge.id} no longer says "${said}": it joins two shapes now (${bothShapes(scope, edge)}), and only a connector from a shape to itself says its logic.`)
     if (said !== undefined || logic === null) delete edge.logic
   }
   if (reattached && waypoints === undefined) delete edge.waypoints
@@ -3064,7 +3067,7 @@ const updateConnector: Handler = (c, f, scope) => {
   // What the loop says is laid after the operation's other fields, as a person chooses it on a loop that stands.
   const round = isLoop(edge) && logic !== undefined ? layLogic(c, scope, edge, logic, said) : ''
   // What the sentence calls the connector: where this operation made it a loop, or changed what the loop says.
-  const called = !isLoop(edge) ? undefined : logic === null && said !== undefined ? `a loop that no longer says "${said}"` : looped || logic ? loopCalled(edge) : undefined
+  const called = !isLoop(edge) ? undefined : logic === null && said !== undefined ? `it no longer says "${said}"` : looped || logic ? loopCalled(edge) : undefined
   if (along !== undefined) {
     // The place is the label's: with no text on the connector (after this operation's own) there is nothing to put there.
     if (edge.label.trim() === '') c.fail(alongNeedsLabel(edge.id))

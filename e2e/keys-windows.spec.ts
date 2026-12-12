@@ -12,6 +12,9 @@ import { nodeCount, openApp, shapeOnPage, ui } from './helpers.ts'
  * Windows back or forward a page, arrives cancelled. The presses with AltGr are made in the page, as a browser may
  * report them (src/commands/altGrTestkit.ts): a made press types nothing, it shows who takes the key. The arrows
  * are real keys.
+ *
+ * On the drawing the same press is a shortcut: Windows reports the Ctrl and Alt left of the space bar as AltGr where
+ * the two type a character, so a chord with Ctrl and Alt runs by the place of its key, however the press is reported.
  */
 
 test.use({ viewport: { width: 1280, height: 720 } })
@@ -58,6 +61,23 @@ const watchArrows = (page: Page) =>
 const arrows = (page: Page) => page.evaluate(() => (window as unknown as { __arrows: string[] }).__arrows)
 
 const selected = async (page: Page) => (await ui<{ nodeIds: string[] }>(page, 'selection')).nodeIds
+
+/** A key press made on the drawing, with the keyboard in no field: whether anything cancelled it. */
+const madeOnTheDrawing = (page: Page, init: KeyboardEventInit): Promise<boolean> =>
+  page.evaluate((init) => {
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
+    const event = new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...(init as KeyboardEventInit) })
+    document.body.dispatchEvent(event)
+    return event.defaultPrevented
+  }, init)
+
+const keyboardIsOnThePage = (page: Page) => page.evaluate(() => document.activeElement === document.body)
+
+const REPORTED: Record<AltGrReported, string> = {
+  withCtrlAndAlt: 'with Ctrl, Alt and the AltGr state',
+  stateAlone: 'by the AltGr state alone',
+  leftKeys: 'as Ctrl and Alt with the key’s own character',
+}
 
 /** The tiny example with the name of its shape "Route" open by the key of "Rename". */
 async function openNameOfRoute(page: Page): Promise<string[]> {
@@ -128,6 +148,23 @@ test.describe('Windows, as far as it can be told here (the page is told it is on
     await expect(page.locator(LIST_FIELD)).toHaveValue('ab')
     expect(errors).toEqual([])
   })
+
+  for (const reported of Object.keys(REPORTED) as AltGrReported[]) {
+    test(`the drawing, a press reported ${REPORTED[reported]}: Ctrl+Alt+N on a Czech keyboard, where it types }, makes a new diagram; Ctrl+Alt+Period, where it types >, moves the keyboard to the next part of the window; Ctrl+Alt+Slash on a US-International keyboard opens the tutorials`, async ({ page }) => {
+      const errors = await openApp(page)
+      expect(await nodeCount(page)).toBeGreaterThan(0)
+      expect(await madeOnTheDrawing(page, altGrPress('czechBrace', reported))).toBe(true)
+      await expect.poll(() => nodeCount(page)).toBe(0)
+
+      expect(await keyboardIsOnThePage(page)).toBe(true)
+      expect(await madeOnTheDrawing(page, altGrPress('czechGreaterThan', reported))).toBe(true)
+      await expect.poll(() => keyboardIsOnThePage(page)).toBe(false)
+
+      expect(await madeOnTheDrawing(page, altGrPress('usInternationalQuestion', reported))).toBe(true)
+      await expect.poll(() => ui<string | null>(page, 'dialog')).toBe('tutorials')
+      expect(errors).toEqual([])
+    })
+  }
 })
 
 test.describe('a Mac, as far as it can be told here (the page is told it is one before it loads)', () => {

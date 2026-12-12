@@ -14,6 +14,7 @@ import { writeOutput } from '../cli/files'
 import { bytes as sizeOf, counts, noSuchStep } from '../cli/format'
 import { pathSaid } from '../cli/pathSaid'
 import { packageVersion } from '../cli/paths'
+import { isReadAsInstructions } from '../cli/readAsInstructions'
 import { OPS_RULES, opsReference } from '../cli/vocabulary'
 import { expandHome, forgivingId } from '../cli/where'
 import { EXPORT_FORMATS, EXPORT_WHATS, refuseSecondFile } from '../server'
@@ -240,7 +241,7 @@ const connectionSchema = z.looseObject({
     .enum(LOOP_LOGIC_KINDS as [LoopLogic, ...LoopLogic[]])
     .nullable()
     .optional()
-    .describe('Only where "from" and "to" are the same shape: what the loop says. "while": again and again while something holds; for a person who works in AI factory the app then lays, where it can, what makes a run go round the loop for the visits of its shape that end in a way that says no, and the answer says what was laid, what was kept and where no run goes round. "recursive": the shape calls itself. null says nothing, as leaving the field out does.'),
+    .describe('Only where "from" and "to" are the same shape: what the connector says. "while": again and again while something holds; for a person who works in AI factory the app then lays, where it can, what makes a run go round it for the visits of its shape that end in a way that says no, and the answer says what was laid, what was kept and where no run goes round. "recursive": the shape calls itself. null says nothing, as leaving the field out does.'),
   fromInside: z.string().optional().describe('Only where "from" has a diagram inside: the shape of that diagram the connector comes out of, by id or label. Work then leaves by this connector from that shape, and a call or a use out of "from" is made or taken inside only when the connector says so. Left out, work leaves when the inside is done.'),
   toInside: z.string().optional().describe('Only where "to" has a diagram inside: the shape of that diagram the connector goes in at, by id or label. Left out, a run goes in where the app chooses.'),
   style: z
@@ -529,7 +530,7 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
     {
       title: 'Connect shapes',
       description:
-        'Connect shapes with arrows, several at once. "from" and "to" are shape ids ("n4") or labels ("API gateway"); a label has to be unique in the diagram, otherwise use the id. The two shapes may be on different layers: the connector then runs between the layers in 3D. The same shape as "from" and "to" makes a loop on that shape (a zone takes none), which may say its logic ("logic": "while" or "recursive"). Returns the id of each connector (e1, e2…). "factory" says what a connector is in a run (a hand-off, a call, uses, a relation) and which outcome sends work along it. Other fields of the connect operation (fromSide, toSide, flow, waypoints) are accepted as well.',
+        'Connect shapes with arrows, several at once. "from" and "to" are shape ids ("n4") or labels ("API gateway"); a label has to be unique in the diagram, otherwise use the id. The two shapes may be on different layers: the connector then runs between the layers in 3D. The same shape as "from" and "to" connects that shape to itself (a zone is refused), and that connector may say its logic ("logic": "while" or "recursive"). Returns the id of each connector (e1, e2…). "factory" says what a connector is in a run (a hand-off, a call, uses, a relation) and which outcome sends work along it. Other fields of the connect operation (fromSide, toSide, flow, waypoints) are accepted as well.',
       inputSchema: z.strictObject({
         id: diagramId,
         connections: z.array(connectionSchema).min(1).max(1000).describe('The connectors to add, in order.'),
@@ -1232,11 +1233,15 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
         }
         // By its own letters first: a path that climbs out is refused before the folder is asked for, so also where none can be made.
         if (standsIn) ownExportPath(await ownExportsSaid(), wanted, filename, format)
+        const judgedIn = standsIn ? await ownExportsSaid() : connection.workspace
+        refuseAgentInstructions(judgedIn, wanted, format)
+        await refuseThroughALink(judgedIn, wanted, format)
         const first = await judged()
         // Asked here and not again before the writing: nothing is asked between the look at the folder and the first thing made in it.
         if (first.own !== undefined) await refuseTooLong(first.own, first.where)
         const file = await client.export(name, format, { ...exportOptions, ...(what === undefined ? {} : { what }) } as ExportRequestOptions)
         const { own, where } = await judged()
+        await refuseThroughALink(judgedIn, wanted, format)
         // Asked before anything is written: a file that would be a diagram's second one in the workspace's folder.
         refuseSecondFile(connection.workspace, where)
         const target = own === undefined ? await writeOutput(where, file.bytes) : await writeAnew(own, where, file.bytes)
@@ -1604,6 +1609,58 @@ export function exportPath(folder: string, wanted: string | undefined, filename:
   const target = path.resolve(folder, expandHome(wanted.trim(), home))
   const extension = EXPORT_FORMATS[format].extension
   return endingsOf(format).some((end) => target.toLowerCase().endsWith(end)) ? target : `${target}.${extension}`
+}
+
+/** Said of a Markdown export to a path whose file agent programs would read as their instructions. */
+export const EXPORT_NOT_AS_INSTRUCTIONS = 'A Markdown export is not written to a file that agent programs read as their instructions, such as CLAUDE.md or AGENTS.md: give another name.'
+
+/** Said of a Markdown export to a path that is written into or below a folder whose name begins with a dot. */
+export const EXPORT_NOT_UNDER_A_DOT = 'A Markdown export is not written into or below a folder whose name begins with a dot, where agent programs keep their instructions, and this path names such a folder or climbs out of the workspace folder to one: give another folder, or no path.'
+
+/**
+ * The folder from which a path that is written is judged: `folder` itself for a file inside it; for any other
+ * file the folder that holds the one the path climbs to, so that the folder it climbs to is judged by its name too.
+ */
+function judgedFrom(folder: string, target: string): string {
+  const climbs = path.relative(folder, target).split(path.sep).filter((part) => part === '..').length
+  return climbs === 0 ? folder : path.dirname(path.resolve(folder, ...Array<string>(climbs).fill('..')))
+}
+
+/**
+ * Refuses a Markdown export to a path that was given where agent programs would read the file as their
+ * instructions. The path is judged as it is written, made whole from `folder` as `exportPath` makes it: its last
+ * name is one of `READ_AS_INSTRUCTIONS` of cli/readAsInstructions.ts, or a folder of it begins with a dot. Inside `folder` the folders under it
+ * count; a path that leaves `folder` is judged from the folder it climbs to. A backslash ends a name on every
+ * system. A Markdown export holds the words of whoever drew the diagram.
+ */
+export function refuseAgentInstructions(folder: string, wanted: string | undefined, format: ExportFormat): void {
+  if (format !== 'md' || wanted === undefined || wanted.trim() === '') return
+  const target = exportPath(folder, wanted, '', format)
+  const names = path.relative(judgedFrom(folder, target), target).split(/[\\/]/)
+  if (isReadAsInstructions(names.pop() ?? '')) throw new Error(EXPORT_NOT_AS_INSTRUCTIONS)
+  if (names.some((name) => name.startsWith('.'))) throw new Error(EXPORT_NOT_UNDER_A_DOT)
+}
+
+/** Said of a Markdown export to a path on which a link stands. */
+export const EXPORT_NOT_THROUGH_A_LINK = 'A Markdown export is not written through a link, and the file of this path or a folder on the way to it is a link to another place: give the path of the real folder, or no path.'
+
+/**
+ * Refuses a Markdown export to a path that was given where the file that would be written is a link, or a folder
+ * that stands on the way to it is one: the letters of such a path do not say where the file lands. The folders
+ * asked are those under `folder`, or under the folder that the path climbs to. That folder and the ones above
+ * it are not asked: `folder` is reached through them already, and a home folder may be a link.
+ */
+export async function refuseThroughALink(folder: string, wanted: string | undefined, format: ExportFormat): Promise<void> {
+  if (format !== 'md' || wanted === undefined || wanted.trim() === '') return
+  const target = exportPath(folder, wanted, '', format)
+  const from = judgedFrom(folder, target)
+  const under = from === folder ? folder : path.join(from, path.relative(from, target).split(path.sep)[0])
+  let stands = path.dirname(target)
+  while (!existsSync(stands) && stands !== path.dirname(stands)) stands = path.dirname(stands)
+  const down = path.relative(under, stands)
+  const real = (at: string): Promise<string> => realpath(at).catch(() => at)
+  const isLink = await lstat(target).then((found) => found.isSymbolicLink(), () => false)
+  if (isLink || (!down.startsWith('..') && path.relative(await real(under), await real(stands)) !== down)) throw new Error(EXPORT_NOT_THROUGH_A_LINK)
 }
 
 /** Said of a relative path of an export that leads out of the folder of this process's own, where the workspace is no folder on this computer. */

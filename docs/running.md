@@ -217,8 +217,9 @@ it when nothing answers on the usual port: `stop`, `doctor`, `status`, `open`, `
 second `start`. Which app a command means, in order: `--server`; `SUPERGLASS_SERVER`; the usual port (4317, or the
 one `SUPERGLASS_PORT` names) when an app answers there; then the note in `./diagrams` of the folder you are in (or
 in the folder `--dir` or `SUPERGLASS_DIR` names); then the note in the workspace `start` uses (`superglass-diagrams` in
-your home). A note whose app no longer answers, or whose address is not one of this computer, is passed over. Set
-`SUPERGLASS_PORT` to make yours the port every command looks at first. If the app of the same workspace is already
+your home). A note whose app no longer answers, or whose address is not one of this computer, is passed over, and
+so is a note that is a link or larger than 4 kB. Set `SUPERGLASS_PORT` to make yours the port every command looks
+at first. If the app of the same workspace is already
 running, on the usual port or where an earlier `start` put it, `start --port 5000` starts nothing: it says
 where that app is, opens it and exits with 4, because one folder is never given a second server.
 

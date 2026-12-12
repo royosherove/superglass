@@ -223,6 +223,28 @@ describe('text being typed is kept for the autosave', () => {
   })
 })
 
+describe('a key pressed with Ctrl in the open name of a shape', () => {
+  const NEXT_PART = 't.name.next'
+  const czechGreaterThan = (init: KeyboardEventInit) => new KeyboardEvent('keydown', { code: 'Period', bubbles: true, cancelable: true, ...init })
+
+  beforeEach(() => registerCommands([{ id: NEXT_PART, title: 'Next part', group: 'Help', keys: ['Alt+Mod+.'], allowInInputs: true, run: () => {} }]))
+  afterEach(() => unregisterCommands([NEXT_PART]))
+
+  it('writes the name typed so far as an undo step before a command that runs from the field, and none for a character typed with AltGr off a Mac', () => {
+    const orders = store().addNode({ layerId: layer, label: 'Orders' })
+    // One other step: the shape is not what the latest step made, so its name is a step of its own.
+    store().updateNode(orders, { rotation: 15 })
+    const input = edit({ type: 'node', id: orders })
+    const steps = store().past.length
+    type(input, 'Orders, paid')
+    // A Czech keyboard types > with AltGr and the period key; a browser may report Ctrl and Alt beside the AltGr state.
+    input.dispatchEvent(czechGreaterThan({ key: '>', ctrlKey: true, altKey: true, modifierAltGraph: true }))
+    expect(store().past.length).toBe(steps + (IS_MAC ? 1 : 0))
+    input.dispatchEvent(czechGreaterThan({ key: '.', ctrlKey: !IS_MAC, metaKey: IS_MAC, altKey: true }))
+    expect(store().past.length).toBe(steps + 1)
+  })
+})
+
 describe('Escape in the open name of a shape', () => {
   it('keeps the name a shape just made came with and closes the field, as Enter does', () => {
     const id = store().addNode({ layerId: layer, kind: 'box' })

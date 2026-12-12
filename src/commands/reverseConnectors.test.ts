@@ -365,7 +365,7 @@ describe('"Reverse connector direction": what it says', () => {
     select([], [id])
     reverseConnectors()
     expect(edge(id)).toMatchObject({ source: { nodeId: 'm', side: 'auto' }, target: { nodeId: 'm', side: 'e' } })
-    expect(toasts()[0]).toBe(`Reversed the loop on Cache. ${undoKey() ?? 'Undo'} turns it back.`)
+    expect(toasts()[0]).toBe(`Reversed the connector from Cache to itself. ${undoKey() ?? 'Undo'} turns it back.`)
   })
 })
 
@@ -373,12 +373,12 @@ describe('reversedSays', () => {
   const plain: Turned = { from: 'Bedrock', to: 'LLM gateway', loop: false, heads: 'plain', comesOutOf: undefined, goesInAt: undefined, lineMoved: false, sideWrittenAt: [] }
   const says = (...turned: Turned[]) => reversedSays(turned, 'Ctrl+Z')
 
-  it('says of a connector from a shape to itself that the loop on that shape was turned, never "from" a shape "to" the same', () => {
+  it('says of a connector from a shape to itself that it was turned, never that it now goes "from" a shape "to" the same', () => {
     const loop: Turned = { ...plain, from: 'Tests', to: 'Tests', loop: true }
-    expect(says(loop)).toBe('Reversed the loop on Tests. Ctrl+Z turns it back.')
-    expect(says({ ...loop, heads: 'none' })).toBe('Reversed the loop on Tests. It has no arrowhead: nothing shows which way it goes. Ctrl+Z turns it back.')
-    expect(reversedSays([loop], 'Ctrl+Z', true)).toBe('Reversed the loop on Tests. Ctrl+Z turns it back.')
-    expect(reversedSays([plain, loop], 'Ctrl+Z', true)).toBe('Reversed the 2 connectors between the selected shapes: Bedrock to LLM gateway and the loop on Tests. Ctrl+Z turns them back.')
+    expect(says(loop)).toBe('Reversed the connector from Tests to itself. Ctrl+Z turns it back.')
+    expect(says({ ...loop, heads: 'none' })).toBe('Reversed the connector from Tests to itself. It has no arrowhead: nothing shows which way it goes. Ctrl+Z turns it back.')
+    expect(reversedSays([loop], 'Ctrl+Z', true)).toBe('Reversed the connector from Tests to itself. Ctrl+Z turns it back.')
+    expect(reversedSays([plain, loop], 'Ctrl+Z', true)).toBe('Reversed the 2 connectors between the selected shapes: Bedrock to LLM gateway and the connector from Tests to itself. Ctrl+Z turns them back.')
   })
 
   it('names Undo by its word where it has no key', () => {

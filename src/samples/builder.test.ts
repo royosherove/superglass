@@ -111,7 +111,7 @@ describe('diagram builder', () => {
   it('lays a loop where a link from a shape to itself says its logic, and refuses a logic between two shapes', () => {
     const d = twoShapes()
     d.link('a', 'a', { label: 'again', logic: 'recursive' })
-    expect(() => d.link('a', 'b', { logic: 'recursive' })).toThrow(/says a loop's logic and joins two shapes/)
+    expect(() => d.link('a', 'b', { logic: 'recursive' })).toThrow(/says a logic and joins two shapes/)
     expect(d.build().edges.e_a_to_a).toMatchObject({ source: { nodeId: 'n_a' }, target: { nodeId: 'n_a' }, label: 'again', logic: 'recursive' })
   })
 

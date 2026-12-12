@@ -21,7 +21,7 @@ import type { CommandDef } from '../meta'
  */
 
 /** Why the three rest, said on their greyed rows. */
-export const SELECT_A_LOOP = 'Select a loop first: a connector from a shape back to itself'
+export const SELECT_A_LOOP = 'Select a connector from a shape back to itself first'
 
 /**
  * What the row of each kind says under its title: what the choice does. The list finds a command by these words
@@ -29,8 +29,8 @@ export const SELECT_A_LOOP = 'Select a loop first: a connector from a shape back
  * that is about something else.
  */
 const HINTS: Record<LoopLogic, string> = {
-  while: 'Its icon stands on the loop. In AI factory a run can go round the loop',
-  recursive: 'Its icon stands on the loop. A run does not go round the loop for it',
+  while: 'Its icon stands on the connector. In AI factory a run can go round it',
+  recursive: 'Its icon stands on the connector. A run does not go round it',
 }
 
 /** The selected connectors that are loops. */
@@ -48,7 +48,7 @@ function loopCommand(id: string, words: string, hint: string, logic: LoopLogic |
     id,
     title: `${LOOP_WORD}: ${words[0].toLowerCase()}${words.slice(1)}`,
     group: 'Style',
-    keywords: 'self connector logic kind icon sign ring repeat again condition recursive recursion call until',
+    keywords: 'loop self connector logic kind icon sign ring repeat again condition recursive recursion call until',
     run: () => sayLoop(selectedLoops().map((loop) => loop.id), logic),
     enabled: () => selectedLoops().length > 0,
     checked: () => selectedLoops().length > 0 && selectedLoops().every((loop) => loop.logic === logic),
@@ -59,6 +59,6 @@ function loopCommand(id: string, words: string, hint: string, logic: LoopLogic |
 export function loopCommands(): CommandDef[] {
   return [
     ...LOOP_LOGIC_KINDS.map((kind) => loopCommand(`loop.${kind}`, LOOP_LOGICS[kind].words, HINTS[kind], kind)),
-    loopCommand('loop.none', NOTHING_SAID, 'The loop wears no icon. In AI factory While no longer goes round', undefined),
+    loopCommand('loop.none', NOTHING_SAID, 'The connector wears no icon. In AI factory While no longer goes round', undefined),
   ]
 }

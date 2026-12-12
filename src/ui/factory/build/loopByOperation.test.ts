@@ -145,8 +145,8 @@ describe('an operation that says the logic of a loop, held against the choice "L
       const before = DRAWINGS[name]()
       const [message] = chosen(before, ['while'], 'factory').said
       const { id, label } = before.nodes[before.edges.loop.source.nodeId]
-      expect(message, name).toContain('The loop is a hand-off now')
-      expect(operated(before, ['while'], 'factory').said, name).toEqual([`Updated loop ("${label}" to itself): a loop that says "while". ${message.replaceAll(label, `"${label}" (${id})`)}`])
+      expect(message, name).toContain('The connector is a hand-off now')
+      expect(operated(before, ['while'], 'factory').said, name).toEqual([`Updated loop ("${label}" to itself): it says "while". ${message.replaceAll(label, `"${label}" (${id})`)}`])
     }
   })
 })

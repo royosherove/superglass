@@ -752,12 +752,14 @@ describe('the standing instructions', () => {
     // 1. How a factory behaves is said with "factory" on shapes and connectors, not with labels.
     expect(prompt).toContain('To say how a factory behaves, set "factory" on shapes and connectors, not labels')
     // A loop can say its logic: each word of the model's table is named, with the field that says it.
-    const ofALoop = prompt.split('\n').find((line) => line.includes('is a loop'))
-    expect(ofALoop).toContain('a loop can say its logic with "logic"')
+    const ofALoop = prompt.split('\n').find((line) => line.includes('A connector from a shape to itself'))
+    expect(ofALoop).toContain('A connector from a shape to itself can say its logic with "logic"')
+    // The word belongs to the loop that is pulled out of a shape: this line does not say it.
+    expect(ofALoop).not.toMatch(/loop/i)
     for (const word of LOOP_LOGIC_KINDS) expect(ofALoop, word).toContain(`"${word}"`)
     // It promises a run round the loop only with its condition, and names the answer as what says the rest.
     expect(ofALoop).not.toContain('a run then goes round it')
-    expect(ofALoop).toContain('lays, where it can, what makes a run go round the loop for the visits of its shape that end in a way that says no')
+    expect(ofALoop).toContain('lays, where it can, what makes a run go round it for the visits of its shape that end in a way that says no')
     expect(ofALoop).toContain('the answer says what was laid, what was kept and where no run goes round')
     // 2. A path is a scenario with steps, one connector a step; a failure takes the connector that asks for the outcome.
     expect(prompt).toContain('To tell a path, write a scenario with steps (set_scenario), one connector a step, written "From -> To"')

@@ -272,7 +272,7 @@ describe('on a file, with no server', () => {
     await arch3d(['add-shape', loops, '--kind', 'roundedBox', '--label', 'Tests'], { cwd: dir })
     const looped = await arch3d(['connect', loops, 'Tests', 'Tests'], { cwd: dir })
     expect(looped.code).toBe(EXIT.ok)
-    expect(looped.out).toContain('Connected "Tests" to itself (e1): a loop.')
+    expect(looped.out).toContain('Connected "Tests" to itself (e1).')
     const { doc } = parseDocument(await readFile(path.join(dir, loops), 'utf8'))
     expect(doc.edges.e1).toMatchObject({ source: { nodeId: 'n1', side: 'auto' }, target: { nodeId: 'n1', side: 'auto' } })
     expect((await arch3d(['outline', loops], { cwd: dir })).out).toContain('-> itself (e1')
@@ -286,7 +286,7 @@ describe('on a file, with no server', () => {
     const kept = async () => parseDocument(await readFile(path.join(dir, whiles), 'utf8'))
     const said = await arch3d(['apply', whiles, '-'], { cwd: dir, stdin: '[{ "op": "updateConnector", "connector": "e1", "logic": "while" }]' })
     expect(said.code).toBe(EXIT.ok)
-    expect(said.out).toContain('Updated e1 ("Tests" to itself): a loop that says "while". The loop is a hand-off now: work comes round again when "Tests" (n1) ends as failed.')
+    expect(said.out).toContain('Updated e1 ("Tests" to itself): it says "while". The connector is a hand-off now: work comes round again when "Tests" (n1) ends as failed.')
     expect((await kept()).warnings).toEqual([])
     expect((await kept()).doc.edges.e1).toMatchObject({ logic: 'while', factory: { role: 'flow', on: 'failed' } })
     expect((await arch3d(['outline', whiles], { cwd: dir })).out).toContain('logic while)')
@@ -294,7 +294,7 @@ describe('on a file, with no server', () => {
     expect(refused.code).toBe(EXIT.refused)
     expect(refused.err).toContain('"logic" must be one of "while", "recursive", not "until".')
     const off = await arch3d(['apply', whiles, '-'], { cwd: dir, stdin: '[{ "op": "updateConnector", "connector": "e1", "logic": null }]' })
-    expect(off.out).toContain('Updated e1 ("Tests" to itself): a loop that no longer says "while".')
+    expect(off.out).toContain('Updated e1 ("Tests" to itself): it no longer says "while".')
     expect(Object.hasOwn((await kept()).doc.edges.e1, 'logic')).toBe(false)
   })
 
@@ -310,17 +310,17 @@ describe('on a file, with no server', () => {
     const edges = async (drawing: string) => parseDocument(await readFile(path.join(dir, drawing), 'utf8')).doc.edges
     /** What the operation says of a word that is no kind: made from the model's table, as the operation makes it. */
     const noKind = (word: string): string => `"logic" must be one of ${LOOP_LOGIC_KINDS.map((kind) => `"${kind}"`).join(', ')}, not "${word}".`
-    const ONLY_ON_A_LOOP = 'A connector says its logic only on a loop, a connector from a shape to itself.'
+    const ONLY_ON_A_LOOP = 'A connector says its logic only where it joins a shape to itself.'
 
     it('the word reaches the operation from both commands: the file keeps it, and the answer says what the operation laid', async () => {
       const drawing = await twoShapes('logic-reaches')
       const made = await arch3d(['connect', drawing, 'Tests', 'Tests', '--logic', 'recursive'], { cwd: dir })
       expect(made.code).toBe(EXIT.ok)
-      expect(made.out).toContain('Connected "Tests" to itself (e2): a loop that says "recursive".')
+      expect(made.out).toContain('Connected "Tests" to itself (e2): it says "recursive".')
       expect((await edges(drawing)).e2.logic).toBe('recursive')
       const changed = await arch3d(['update-connector', drawing, 'e2', '--logic', 'while'], { cwd: dir })
       expect(changed.code).toBe(EXIT.ok)
-      expect(changed.out).toContain('Updated e2 ("Tests" to itself): a loop that says "while". The loop is a hand-off now: work comes round again when "Tests" (n1) ends as failed.')
+      expect(changed.out).toContain('Updated e2 ("Tests" to itself): it says "while". The connector is a hand-off now: work comes round again when "Tests" (n1) ends as failed.')
       expect((await edges(drawing)).e2).toMatchObject({ logic: 'while', factory: { role: 'flow', on: 'failed' } })
     })
 
@@ -355,7 +355,7 @@ describe('on a file, with no server', () => {
       await arch3d(['connect', drawing, 'Tests', 'Tests', '--logic', 'recursive'], { cwd: dir })
       const off = await arch3d(['update-connector', drawing, 'Tests', 'Tests', '--logic', 'none'], { cwd: dir })
       expect(off.code).toBe(EXIT.ok)
-      expect(off.out).toContain('Updated e2 ("Tests" to itself): a loop that no longer says "recursive".')
+      expect(off.out).toContain('Updated e2 ("Tests" to itself): it no longer says "recursive".')
       expect(Object.hasOwn((await edges(drawing)).e2, 'logic')).toBe(false)
     })
 

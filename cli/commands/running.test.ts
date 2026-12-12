@@ -1,10 +1,13 @@
 import { mkdtemp, rm } from 'node:fs/promises'
+import { createServer } from 'node:http'
+import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { variableNames } from '../../src/api/variables.mjs'
+import { TECH } from '../../src/name.mjs'
 import { EXIT } from '../errors'
-import { homeOf } from '../host/testing'
+import { arch3d as commandLine, homeOf } from '../host/testing'
 import type { Io } from '../io'
 import { run } from '../run'
 import { versionLine } from './version'
@@ -107,5 +110,24 @@ describe('a server in the foreground', () => {
     expect(SIGNALS.map((signal) => process.listenerCount(signal))).toEqual(heard)
     process.emit('SIGHUP', 'SIGHUP')
     expect(await served).toBe(EXIT.ok)
+  })
+})
+
+describe('stop', () => {
+  // Numbers that reach no process even if one of them were signalled.
+  it.each([-2_000_000_000, 1.5])('signals no process where the app names %s as its process: a process is a whole number over 1', async (pid) => {
+    const kill = vi.spyOn(process, 'kill').mockImplementation(() => true)
+    const health = JSON.stringify({ ok: true, name: TECH.healthName.read[0], api: 1, workspace: root, diagrams: 0, app: true, pid })
+    const app = createServer((_request, response) => response.writeHead(200, { 'Content-Type': 'application/json' }).end(health))
+    await new Promise<void>((resolve) => app.listen(0, '127.0.0.1', resolve))
+    try {
+      const ran = await commandLine(root, ['stop', '--server', `http://127.0.0.1:${(app.address() as AddressInfo).port}`])
+      expect(kill).not.toHaveBeenCalled()
+      expect(ran.code).toBe(EXIT.refused)
+      expect(ran.err).toContain('is not a process this command can stop from here')
+    } finally {
+      kill.mockRestore()
+      await new Promise((closed) => (app.close(closed), app.closeAllConnections()))
+    }
   })
 })

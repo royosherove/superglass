@@ -3990,7 +3990,11 @@ spread, for stepping through a scenario with ' and ; and, of the views' own comm
 Observe's lists: `observe.problem.next` on Shift+Y and `observe.work.previous|next` on Shift+8 and Shift+9).
 Single-key shortcuts never fire while typing in a field. Off a Mac a key pressed with AltGr is typing: in a text
 field it runs no command and nothing cancels it (`typedWithAltGr` in the registry, asked by the hotkeys and by the
-kit's `isAppChord` and `isCommandChord`); on the drawing it is read like any other key. Alt+← and Alt+→ in a text field are
+kit's `isAppChord` and `isCommandChord`). On the drawing such a press is first Ctrl+Alt with the key at its place (a
+letter, a digit, period, comma or slash) where a command stands on that chord, and is else read by its character
+(`ctrlAltAtPlace` in the registry). Windows reports the Ctrl and Alt left of the space bar as AltGr where the two
+type a character, so read by the character alone Ctrl+Alt+N could not be pressed on a Polish or Czech keyboard.
+Alt+← and Alt+→ in a text field are
 cancelled off a Mac (`src/commands/staysOnPage.ts`), so the browser does not leave the page; on a Mac they move the
 caret by a word. Avoid browser-reserved chords (⌘N, ⌘T, ⌘W, ⌘L, ⌘R, ⌘Q
 and friends). When several commands share a chord, the first registered one that is enabled wins.

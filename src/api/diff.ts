@@ -547,7 +547,7 @@ function connectorLines(before: DiagramContent, after: DiagramContent, doc?: Arc
   lines.push(
     ...listed(
       added,
-      (e) => `added connector ${e.id}${label(e)} from ${route(after, e)}${loopLogicOf(e) === undefined ? '' : `, a loop that says "${loopLogicOf(e)}"`}`,
+      (e) => `added connector ${e.id}${label(e)} from ${route(after, e)}${loopLogicOf(e) === undefined ? '' : `, which says "${loopLogicOf(e)}"`}`,
       (all) => `added ${all.length} connectors: ${names(all.map((e) => `${e.id} (${e.source.nodeId} to ${farEndSaid(e, e.target.nodeId)})`))}`,
       NAME_UP_TO,
     ),
@@ -580,7 +580,7 @@ function connectorLines(before: DiagramContent, after: DiagramContent, doc?: Arc
         if (is === undefined) return `connector ${p.now.id} no longer says "${was}"`
         return `connector ${p.now.id} now says "${is}"${was === undefined ? '' : `, not "${was}"`}`
       },
-      (all) => `changed what ${all.length} loops say`,
+      (all) => `changed what ${all.length} connectors say`,
     ),
     ...listed(
       kept.filter((p) => p.old.label !== p.now.label),

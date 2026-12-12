@@ -76,10 +76,10 @@ const titleOf = (page: Page, id: string) => page.evaluate((id) => window.__app.a
 
 const AS_PULLED = { says: null, is: null, when: null, text: '', line: 'dotted', head: 'none', laps: null }
 const GOES_ROUND = { says: 'while', is: 'flow', when: 'failed', text: 'failed', line: 'solid', head: 'arrow', laps: 3 }
-const MESSAGE = 'The loop is a hand-off now: work comes round again when Client ends as failed. Client gives up after 3 laps.'
+const MESSAGE = 'The connector is a hand-off now: work comes round again when Client ends as failed. Client gives up after 3 laps.'
 const CARD = 'Again while Client ends as failed, at most 3 visits in all. One piece of work ends as passed: it comes round only in a load, or where a step of a story says so.'
 
-test('in the AI factory "Loop: while … is true" from the list of commands makes a pulled loop a hand-off for "failed" with three laps; a message and the loop’s card say so; one undo makes it a dotted relation again', async ({ page }) => {
+test('in the AI factory "Logic: while … is true" from the list of commands makes a pulled loop a hand-off for "failed" with three laps; a message and the loop’s card say so; one undo makes it a dotted relation again', async ({ page }) => {
   const errors = await openTinyThatCanFail(page)
   const before = await edgeCount(page)
   await pullBackOntoClient(page)
@@ -89,7 +89,7 @@ test('in the AI factory "Loop: while … is true" from the list of commands make
   const title = await titleOf(page, 'loop.while')
   await page.keyboard.press('ControlOrMeta+k')
   await expect(page.getByRole('combobox', { name: 'Find a command' })).toBeFocused()
-  await page.keyboard.type('loop while', { delay: 20 })
+  await page.keyboard.type('logic while', { delay: 20 })
   await expect(page.getByRole('option').first()).toContainText(title)
   await page.keyboard.press('Enter')
 
@@ -113,12 +113,12 @@ test('in the AI factory "Loop: while … is true" from the list of commands make
   expect(errors).toEqual([])
 })
 
-test('in the AI factory the row "While … is true" of the button "Loop" on a selected loop’s bar lays the same, and "Nothing said" takes it off again and says what went and what the shape keeps', async ({ page }) => {
+test('in the AI factory the row "While … is true" of the button "Logic" on a selected loop’s bar lays the same, and "Nothing said" takes it off again and says what went and what the shape keeps', async ({ page }) => {
   const errors = await openTinyThatCanFail(page)
   await pullBackOntoClient(page)
   expect(await loopOnClient(page)).toEqual(AS_PULLED)
 
-  const loop = page.getByRole('button', { name: 'Loop', exact: true })
+  const loop = page.getByRole('button', { name: 'Logic', exact: true })
   await loop.click()
   await page.getByRole('menuitemcheckbox', { name: 'While … is true' }).click()
   await expect.poll(() => loopOnClient(page)).toEqual(GOES_ROUND)
@@ -129,6 +129,6 @@ test('in the AI factory the row "While … is true" of the button "Loop" on a se
   await expect(page.getByRole('menuitemcheckbox', { name: 'While … is true' })).toHaveAttribute('aria-checked', 'true')
   await page.getByRole('menuitemcheckbox', { name: 'Nothing said' }).click()
   await expect.poll(() => loopOnClient(page)).toEqual({ ...AS_PULLED, laps: 3 })
-  await expect(page.getByRole('log').getByText('The loop is a relation again: its hand-off and its "When" (failed) are taken off. Client keeps its 3 laps', { exact: false })).toBeVisible()
+  await expect(page.getByRole('log').getByText('The connector is a relation again: its hand-off and its "When" (failed) are taken off. Client keeps its 3 laps', { exact: false })).toBeVisible()
   expect(errors).toEqual([])
 })

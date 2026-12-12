@@ -29,6 +29,7 @@ import {
   typedWithAltGr,
   unregisterCommands,
 } from './registry'
+import type { Command } from './registry'
 
 function key(init: Partial<KeyboardEvent>): KeyboardEvent {
   return { altKey: false, ctrlKey: false, metaKey: false, shiftKey: false, key: '', code: '', ...init } as KeyboardEvent
@@ -906,13 +907,116 @@ describe('a key pressed with AltGr, off a Mac', () => {
     expect(cancelled).toEqual([true, true, true])
   })
 
-  it('on the drawing is read like any other key: with Ctrl and Alt reported the chord runs, by the state alone it is the character', () => {
+  it('on the drawing runs the same three commands, however the press is reported', () => {
     for (const press of FROM_A_FIELD) pressIn(document.body, altGrPress(press, 'withCtrlAndAlt'))
     expect(ran).toEqual(['previous', 'next', 'tutorials'])
     for (const press of FROM_A_FIELD) pressIn(document.body, altGrPress(press, 'stateAlone'))
-    expect(ran).toEqual(['previous', 'next', 'tutorials'])
-    for (const press of FROM_A_FIELD) pressIn(document.body, altGrPress(press, 'leftKeys'))
     expect(ran).toEqual(['previous', 'next', 'tutorials', 'previous', 'next', 'tutorials'])
+    for (const press of FROM_A_FIELD) pressIn(document.body, altGrPress(press, 'leftKeys'))
+    expect(ran).toEqual(['previous', 'next', 'tutorials', 'previous', 'next', 'tutorials', 'previous', 'next', 'tutorials'])
+  })
+})
+
+describe('a key pressed with AltGr on the drawing, off a Mac', () => {
+  const EVERY_WAY = ['withCtrlAndAlt', 'stateAlone', 'leftKeys'] as const
+  let ran: string[] = []
+  let tabs = 8
+  let uninstall = () => {}
+  let ids: string[] = []
+
+  const command = (name: string, chord: string, enabled = () => true): Command => ({
+    id: `t.place.${name}`,
+    title: name,
+    group: 'Help',
+    keys: [chord],
+    enabled,
+    run: () => void ran.push(name),
+  })
+
+  function pressOn(target: Element, press: Parameters<typeof altGrPress>[0], reported: Parameters<typeof altGrPress>[1]): KeyboardEvent {
+    const event = new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...altGrPress(press, reported) })
+    target.dispatchEvent(event)
+    return event
+  }
+
+  beforeEach(() => {
+    typeLatinLetter()
+    ran = []
+    tabs = 8
+    useUI.setState({ diagramTransition: null, dialog: null })
+    const defs = [
+      command('new diagram', 'Alt+Mod+N'),
+      command('tab 8', 'Alt+Mod+8', () => tabs >= 8),
+      command('previous part', 'Alt+Mod+,'),
+      command('next part', 'Alt+Mod+.'),
+      command('tutorials', 'Alt+Mod+/'),
+      // What the same presses stand for when they are read by their character, or as the key alone.
+      command('note', 'N'),
+      command('layer up', 'Shift+]'),
+      command('layer down', '['),
+    ]
+    ids = defs.map((def) => def.id)
+    registerCommands(defs)
+    uninstall = installHotkeys(window)
+  })
+
+  afterEach(() => {
+    uninstall()
+    unregisterCommands(ids)
+  })
+
+  it.each(EVERY_WAY)(
+    'runs the command on Ctrl+Alt with the key at that place, whatever the keyboard types there (%s): a Polish ń and a Czech } on N, a German [ on 8, a Czech < and >, a US-International ¿',
+    (reported) => {
+      for (const press of ['polishN', 'czechBrace', 'germanBracket', 'czechLessThan', 'czechGreaterThan', 'usInternationalQuestion'] as const) {
+        pressOn(document.body, press, reported)
+      }
+      expect(ran).toEqual(['new diagram', 'new diagram', 'tab 8', 'previous part', 'next part', 'tutorials'])
+    },
+  )
+
+  it('is read by its character, as before, where no command is on Ctrl+Alt with that key: a Czech [ on F', () => {
+    for (const reported of EVERY_WAY) pressOn(document.body, 'czechBracket', reported)
+    // With Ctrl and Alt and no AltGr state the key says F, and nothing is on Ctrl+Alt+F.
+    expect(ran).toEqual(['layer down', 'layer down'])
+  })
+
+  it('is read by its character while the command at its place cannot run: a German [ with seven tabs', () => {
+    tabs = 7
+    pressOn(document.body, 'germanBracket', 'withCtrlAndAlt')
+    pressOn(document.body, 'germanBracket', 'stateAlone')
+    expect(ran).toEqual(['layer down', 'layer down'])
+  })
+
+  it('is read as before in a text field', () => {
+    const field = document.createElement('input')
+    document.body.append(field)
+    const readings = EVERY_WAY.map((reported) => chordsFromEvent(pressOn(field, 'czechBrace', reported)))
+    field.remove()
+    expect(readings).toEqual([['Shift+]'], ['Shift+]'], ['Alt+Mod+N']])
+    expect(ran).toEqual([])
+  })
+})
+
+describe('Option with a key on a Mac', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.resetModules()
+  })
+
+  it('is read as before where the browser reports Option as the state AltGraph: Option+N is not Option+Cmd+N', async () => {
+    vi.stubGlobal('navigator', { platform: 'MacIntel', userAgent: '' })
+    vi.resetModules()
+    const registry = await import('./registry')
+    const ran: string[] = []
+    registry.registerCommands([
+      { id: 't.mac.new', title: 'New diagram', group: 'Help', keys: ['Alt+Mod+N'], run: () => void ran.push('new diagram') },
+      { id: 't.mac.option', title: 'Option N', group: 'Help', keys: ['Alt+N'], run: () => void ran.push('option n') },
+    ])
+    const uninstall = registry.installHotkeys(window)
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, cancelable: true, key: 'ń', code: 'KeyN', altKey: true, modifierAltGraph: true }))
+    uninstall()
+    expect(ran).toEqual(['option n'])
   })
 })
 

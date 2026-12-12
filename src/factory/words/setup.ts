@@ -42,7 +42,7 @@ export function roleSentence(link: Link, graph: FactoryGraph): string {
       return `A use: while it works, ${from} holds one of ${to}.`
     case 'link':
       // A loop that is a relation: whatever logic it says, no run goes round it.
-      if (link.from === link.to) return `A loop on ${from}: nothing travels round it yet.`
+      if (link.from === link.to) return `A connector from ${from} to itself: nothing travels round it yet.`
       return `A relation: nothing travels. It only says that ${from} has to do with ${to}.`
     default:
       if (link.from === link.to && link.on !== '') return againWhile(from, link, graph)

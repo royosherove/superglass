@@ -8,7 +8,7 @@ import type { CommandDef } from '../meta'
 import { commandDefs } from './index'
 import { insertCommands } from './insert'
 
-/** "Connect this shape to itself (a loop)": its row in the list of commands, when it rests and why, and the loop it makes. */
+/** "Connect this shape to itself": its row in the list of commands, when it rests and why, and the loop it makes. */
 
 const LOOP = 'insert.loop'
 const SELECT_ONE = 'Select one shape first'
@@ -43,7 +43,7 @@ describe('the command that connects the selected shape to itself', () => {
   it('is one row of the list, after "Connect the selected shapes", with no key of its own', () => {
     const ids = insertCommands().map((def) => def.id)
     expect(ids[ids.indexOf('insert.connector') + 1]).toBe(LOOP)
-    expect(command()).toMatchObject({ title: 'Connect this shape to itself (a loop)', group: 'Insert' })
+    expect(command()).toMatchObject({ title: 'Connect this shape to itself', group: 'Insert' })
     expect(command().keys).toBeUndefined()
     expect(commandDefs().filter((def) => def.id === LOOP)).toHaveLength(1)
   })

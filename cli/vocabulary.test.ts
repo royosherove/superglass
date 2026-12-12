@@ -101,7 +101,7 @@ describe('the operation vocabulary', () => {
   it('reads as one entry per operation: what it does, its fields, an example', () => {
     const text = opsReference('  ')
     expect(text.split('\n')).toHaveLength(OPS.length * 3)
-    expect(text).toContain('  connect: draw a connector between two shapes (on the same layer or across layers); the same shape as "from" and "to" makes a loop (a zone takes none).')
+    expect(text).toContain('  connect: draw a connector between two shapes (on the same layer or across layers); the same shape as "from" and "to" connects that shape to itself (a zone is refused).')
     expect(text).toContain('    {"op":"connect","from":"Web shop","to":"API gateway","label":"HTTPS"}')
   })
 })

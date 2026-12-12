@@ -30,7 +30,7 @@ function sentence(to: 'tests' | 'merge', logic?: LoopLogic, set?: Partial<EdgeFa
 
 describe('the sentence of a loop in the AI factory', () => {
   it('says that nothing travels round it yet, whatever logic the loop says', () => {
-    const said = 'A loop on Tests: nothing travels round it yet.'
+    const said = 'A connector from Tests to itself: nothing travels round it yet.'
     expect(sentence('tests')).toBe(said)
     for (const logic of LOOP_LOGIC_KINDS) expect(sentence('tests', logic), logic).toBe(said)
   })

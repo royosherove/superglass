@@ -353,7 +353,16 @@ Notes on a few of them:
   the MCP server to that Superglass server instead of looking for one or starting its own.
 - **`export_diagram`** writes into `exports/` in the workspace folder unless `path` says otherwise (a relative
   path is taken from the workspace folder). The path comes from a model, so the tool only ever writes a file of
-  the export's own kind: the name is given the format's extension when it lacks it. A path that would give a
+  the export's own kind: the name is given the format's extension when it lacks it. A Markdown export to a
+  path that agents read by themselves is refused, by the name of the file ("A Markdown export is not written
+  to a file that agent programs read as their instructions, such as CLAUDE.md or AGENTS.md: give another
+  name.") or by a folder on the way to it ("A Markdown export is not written into or below a folder whose name
+  begins with a dot, where agent programs keep their instructions, and this path names such a folder or climbs
+  out of the workspace folder to one: give another folder, or no path."). The path is judged as it would be
+  written: inside the workspace folder the folders under it count, and a path that leaves the workspace folder
+  is judged from the folder it climbs to. A path on which a link stands is refused too ("A Markdown export is
+  not written through a link, and the file of this path or a folder on the way to it is a link to another
+  place: give the path of the real folder, or no path."). A path that would give a
   diagram of the workspace a second file is refused before anything is written, and the answer names the file
   that is there. Where the workspace is not a folder on the MCP server's own computer (the app runs on another
   computer of yours), the file goes into a folder that the MCP server makes for itself in the system's

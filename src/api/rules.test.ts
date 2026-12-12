@@ -308,7 +308,7 @@ describe('connector ends', () => {
     // An end moved onto the shape at the other end: the connector is a loop, and the answer says so.
     const looped = applyOps(factory(), [{ op: 'updateConnector', connector: 'e1', to: 'Planner' }])
     expect(looped.doc.edges.e1).toMatchObject({ source: { nodeId: 'n1' }, target: { nodeId: 'n1', side: 'auto' } })
-    expect(looped.results[0].say).toMatch(/^Updated e1 \("Planner" to itself\): a loop\./)
+    expect(looped.results[0].say).toMatch(/^Updated e1 \("Planner" to itself\)\./)
     clean(doc)
   })
 })

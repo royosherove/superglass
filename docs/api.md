@@ -944,38 +944,38 @@ south side starts just below the name.
   "style": { "dash": "dashed", "color": "orange" }, "flow": { "speed": 400 } }
 ```
 
-**The same shape as `from` and `to` makes a loop**: a connector from the shape to itself. With no side said it
+**The same shape as `from` and `to` connects that shape to itself.** With no side said the connector
 stands round a corner of its shape, as one that a person pulls out of a dot of the shape and lets go on the
-shape. The result has `say`: `Connected "Tests" to itself (e7): a loop.` In AI factory a loop that says no
+shape. The result has `say`: `Connected "Tests" to itself (e7).` In AI factory such a connector that says no
 `factory.role` is a relation, and the sentence goes on: `Nothing travels round it in a run yet: it is a relation
 unless its "factory" says a "role" ("flow" for a hand-off, "call" for a call).` `"factory": { "role": "flow" }`
 in the same operation makes it a hand-off from the shape to itself, which a run follows within its bound of
-laps. Another loop on a shape that has one is added with a warning that names the first and the new one. A zone
-named twice is refused: `"from" and "to" are the same zone ("Team" (n4)). An operation makes no loop on a zone.`
-So is a change that makes a zone of a shape that wears a loop, by `"kind": "zone"` or by a `concept` that is
+laps. Another connector to itself on a shape that has one is added with a warning that names the first and the new one. A zone
+named twice is refused: `"from" and "to" are the same zone ("Team" (n4)). An operation connects no zone to itself.`
+So is a change that makes a zone of a shape that is connected to itself, by `"kind": "zone"` or by a `concept` that is
 drawn as a zone, in [`updateShape`](#updateshape) and in [`updateWhere`](#updatewhere): `"kind" "zone" would
-leave a loop on a zone: "Tests" (n3) is connected to itself (e7). An operation makes no loop on a zone. Remove
-the loop first (removeConnector), or leave the shape as it is.` A loop that a person or a file laid on a zone stands, and is changed and removed as any connector. One
-operation still leaves a loop on a zone: [`unwrapShape`](#unwrapshape) of a shape that wears a loop and whose
+leave a zone connected to itself: "Tests" (n3) is connected to itself (e7). An operation connects no zone to itself. Remove
+that connector first (removeConnector), or leave the shape as it is.` A connector that a person or a file laid from a zone to itself stands, and is changed and removed as any connector. One
+operation still leaves a zone connected to itself: [`unwrapShape`](#unwrapshape) of a shape that is connected to itself and whose
 diagram inside holds one zone alone.
 
 ```json
 { "op": "connect", "from": "Tests", "to": "Tests", "label": "again" }
 ```
 
-**A loop can say its logic**: `logic` is `"while"` (again and again while something holds; what holds is the
-loop's `label`) or `"recursive"` (the shape calls itself), and the loop wears that icon on its line. `connect`
-takes it where `from` and `to` are one shape, [`updateConnector`](#updateconnector) on a loop, where `null`
-takes it off. The result's `say` names it: `Connected "Tests" to itself (e7): a loop that says "while".` The
-outline says it on the loop's line (for a person who works in Basic `-> itself (e7, relation, logic while)`; in
-AI factory, where `"while"` made the loop a hand-off, `-> itself (e7 "failed", on failed, logic while)`), and the
+**A connector from a shape to itself can say its logic**: `logic` is `"while"` (again and again while something holds; what holds is the
+connector's `label`) or `"recursive"` (the shape calls itself), and the connector wears that icon on its line. `connect`
+takes it where `from` and `to` are one shape, [`updateConnector`](#updateconnector) on a connector that joins a shape to itself, where `null`
+takes it off. The result's `say` names it: `Connected "Tests" to itself (e7): it says "while".` The
+outline says it on the connector's line (for a person who works in Basic `-> itself (e7, relation, logic while)`; in
+AI factory, where `"while"` made the connector a hand-off, `-> itself (e7 "failed", on failed, logic while)`), and the
 list of changes says a word that was laid, changed or taken off (`connector e7 now says "while"`).
 
-**In AI factory `"while"` makes a run go round the loop**, by what the app's own choice "Loop: while … is true"
-lays: the loop becomes a hand-off for the first way its shape ends that says no (one that the shape does end
+**In AI factory `"while"` makes a run go round the connector**, by what the app's own choice "Logic: while … is true"
+lays: the connector becomes a hand-off for the first way its shape ends that says no (one that the shape does end
 with, before one with no share; a shape that cannot say no is given `failed` at 10%), its `label` becomes that
 outcome's word where it was empty, and the shape gives up after 3 laps where it had no number of laps. `say`
-goes on with what was laid, and names the shape as a warning does, its label in quotes with its id: `The loop is a
+goes on with what was laid, and names the shape as a warning does, its label in quotes with its id: `The connector is a
 hand-off now: work comes round again when "Tests" (n3) ends as failed. "Tests" (n3) gives up after 3 laps.` (with
 a new outcome: `…"Merge" (n4) now ends as failed in 10% of its visits, taken from its other way to end, and gives up
 after 3 laps.`, of a shape that has several other ways to end `…taken in proportion from its other ways to end, and
@@ -987,25 +987,25 @@ to end that was too small to show now has 1%. "Merge" (n4) gives up after 3 laps
 `…"Tests" (n3) keeps its limit of 5 laps.`; beside another
 hand-off of the shape for the same outcome: `…when "Tests" (n3) ends as failed, beside 1 other way for failed.`;
 where no visit of the shape ends as that outcome, so that no work comes round yet: `…when "Tests" (n3) ends as
-failed, and "Tests" (n3) never ends that way now.`; where the loop stored a `"When"` or a `share` that `"while"`
+failed, and "Tests" (n3) never ends that way now.`; where the connector stored a `"When"` or a `share` that `"while"`
 does not keep: `…ends as failed; its "When" (passed) and its share are taken off.`). A hand-off that already asks
-for a way that says no, and a number of laps, are kept; where both stand the word alone is laid: `The loop is a
+for a way that says no, and a number of laps, are kept; where both stand the word alone is laid: `The connector is a
 hand-off already: work comes round when "Tests" (n3) ends as failed. "Tests" (n3) keeps its limit of 5 laps. Only
-its word and its icon are laid.` **What was set by hand stays**: on a loop that is a call
+its word and its icon are laid.` **What was set by hand stays**: on a connector that is a call
 or a use, or a hand-off with an outcome that says yes, a `share` or a kind of work, `"while"` lays the word, and
-the laps where the shape had none, and `say` tells it (`The loop keeps what was made of it by hand: it is still a
+the laps where the shape had none, and `say` tells it (`The connector keeps what was made of it by hand: it is still a
 hand-off for work that ends as passed. Only its word and its icon are laid, and "Tests" (n3) gives up after 3
-laps: a run takes the loop as before, within that limit.`). Where nothing is laid for a run, `say` tells why (`The
-loop wears its icon. No run goes round it: "Tests" (n3) takes no part in a run.`, or `…"Tests" (n3) cannot end in
-a way that says no, and already ends in 8 ways.`). `null` or `"recursive"` on a loop that said `"while"` takes
+laps: a run takes the connector as before, within that limit.`). Where nothing is laid for a run, `say` tells why (`The
+connector wears its icon. No run goes round it: "Tests" (n3) takes no part in a run.`, or `…"Tests" (n3) cannot end in
+a way that says no, and already ends in 8 ways.`). `null` or `"recursive"` on a connector that said `"while"` takes
 off only a hand-off that is to the letter what `"while"` lays (its `factory` is the role and the outcome
 `"while"` asks for, nothing more):
-`The loop is a relation again: its hand-off and its "When" (failed) are taken off. "Tests" (n3) keeps its 3 laps,
+`The connector is a relation again: its hand-off and its "When" (failed) are taken off. "Tests" (n3) keeps its 3 laps,
 and still ends as failed in 50% of its visits.` (of a share that is finer than the grid: `…in less than 1% of its
 visits.`, or `0.1%` where the shape's shares are in tenths of a point; such a shape's share is said in tenths:
 `…in 0.4% of its visits.`).
 Any other hand-off stays whole, also one that `"while"` laid
-where its shape no longer ends that way: `The loop keeps its hand-off, which is not what "While" lays: work still
+where its shape no longer ends that way: `The connector keeps its hand-off, which is not what "While" lays: work still
 comes round when "Tests" (n3) ends as rejected. Only its word and its icon are taken off. "Tests" (n3) keeps its
 3 laps.` (where no visit of the shape ends so: `…: it still asks for failed, and "Merge" (n4) never ends that way
 now.`; the laps are said where the shape has a number.)
@@ -1016,14 +1016,14 @@ now.`; the laps are said where the shape has a number.)
 ```
 
 Refused, each with the whole batch: `logic` on a connector between two shapes (`"logic" cannot be said here:
-"from" and "to" are two shapes ("Tests" (n3) and "Merge" (n4)). A connector says its logic only on a loop, a
-connector from a shape to itself. Name one shape as both, or leave "logic" out.`), also where the same
-`updateConnector` moves an end of the loop to another shape; a word that is neither of the two (`"logic" must be
+"from" and "to" are two shapes ("Tests" (n3) and "Merge" (n4)). A connector says its logic only where it joins a
+shape to itself. Name one shape as both, or leave "logic" out.`), also where the same
+`updateConnector` moves an end of the connector to another shape; a word that is neither of the two (`"logic" must be
 one of "while", "recursive", not "whlie". Did you mean "while"?`); a value that is no text. `logic` is no field
-of [`updateWhere`](#updatewhere), of `factory`, of `style` or of `flow`. An end of a loop that
-`updateConnector` moves to another shape takes the loop's word with it, and a warning says so: `e7 no longer
-says "while": it joins two shapes now ("Tests" (n3) and "Merge" (n4)), and only a loop says its logic.` A
-document that is sent whole keeps the word on a loop and drops it from any other connector, with a line in what
+of [`updateWhere`](#updatewhere), of `factory`, of `style` or of `flow`. An end of a connector to itself that
+`updateConnector` moves to another shape takes the word with it, and a warning says so: `e7 no longer
+says "while": it joins two shapes now ("Tests" (n3) and "Merge" (n4)), and only a connector from a shape to itself says its logic.` A
+document that is sent whole keeps the word on a connector from a shape to itself and drops it from any other connector, with a line in what
 the reader reports.
 
 `fromInside` and `toInside` say **which shape inside** the connector comes out of and goes in at, where `from` or
@@ -1047,13 +1047,13 @@ run: a run goes in where the app chooses.` On the example "AI software factory":
 
 `connector` (required), then any of `label`, `labelAlong`, `routing`, `fromSide`, `toSide`, `fromOffset`, `toOffset` (`null`
 lets the router place that end again), `style`, `flow`, `waypoints` (`null` or `[]` removes them), `explanation`
-(the words its card shows, as in [`addShape`](#addshape); `null` takes it off), `logic` (what a loop says, as in
+(the words its card shows, as in [`addShape`](#addshape); `null` takes it off), `logic` (what a connector from a shape to itself says, as in
 [`connect`](#connect): `"while"`, `"recursive"`, or `null` to take it off), `reverse: true`
 (swap the ends), and `from` / `to`: **re-attach** that end to another shape. An end that is re-attached lets go of
 the side and the place it had on the old shape (unless the same operation names a side for it), and of bend
 points drawn for the old route. An end may be brought onto the shape at the other end, or both ends onto one
-shape: the connector is a loop then, as in [`connect`](#connect), and `say` tells it
-(`Updated e1 ("Planner" to itself): a loop.`); both ends on one zone are refused. `fromInside` and `toInside` are as in [`connect`](#connect), and `null` takes one
+shape: the connector then joins that shape to itself, as in [`connect`](#connect), and `say` tells it
+(`Updated e1 ("Planner" to itself).`); both ends on one zone are refused. `fromInside` and `toInside` are as in [`connect`](#connect), and `null` takes one
 off (`…it now goes in where the app chooses.`). An end that is re-attached says what the same operation gives,
 looked for in the diagram inside its new shape, and else nothing; `reverse` swaps the ends whole, so a way in
 becomes a way out. The two fields are not among those [`updateWhere`](#updatewhere) sets. A connector that is
@@ -1259,8 +1259,8 @@ Tidies a diagram: arranges the shapes of every layer (or of one: `layer`) as a f
   clear of every shape on the layers that stay, so nothing lands on anything in the 2D view.
 - A zone and the shapes inside it are arranged as one thing: the shapes among themselves, the zone fitted around
   them, the whole placed like any shape. Locked shapes are left where they are.
-- Connectors of shapes that moved start again from automatic sides (as their bend points are dropped; a loop
-  of such a shape too gives up its sides and its bend points, which the app's own arrangement carries), and
+- Connectors of shapes that moved start again from automatic sides (as their bend points are dropped; a connector
+  from such a shape to itself too gives up its sides and its bend points, which the app's own arrangement carries), and
   those whose automatic route would cross a shape, run along an unrelated connector, or come round a corner into
   a shape along the very line on which another connector leaves it (the two would read as one arrow with a head
   at each end) are tried on the other sides and given the cleanest ones (`rerouted`). A straight connector is

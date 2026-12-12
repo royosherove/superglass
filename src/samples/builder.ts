@@ -414,7 +414,7 @@ export function startDiagram(name: string, settings: SettingsSpec = {}): Diagram
           nodeIds.get(targetKey) ?? fail(`connector "${linkKey}" ends at the unknown shape "${targetKey}"${where}`)
         // A loop is drawn on purpose, and says so by its logic: a shape joined to itself without one is a slip of a key.
         if (source === target && logic === undefined) fail(`connector "${linkKey}" joins a shape to itself${where}`)
-        if (source !== target && logic !== undefined) fail(`connector "${linkKey}" says a loop's logic and joins two shapes${where}`)
+        if (source !== target && logic !== undefined) fail(`connector "${linkKey}" says a logic and joins two shapes${where}`)
         if (edgeKeys.has(linkKey)) fail(`connector "${linkKey}" is defined twice${where} (give the second one a key)`)
         const marks = marksOf({ phase, until }, `connector "${linkKey}"`, where)
         edgeKeys.add(linkKey)
