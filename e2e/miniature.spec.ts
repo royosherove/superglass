@@ -55,22 +55,34 @@ const modelOnPage = (page: Page) =>
     return { ...box, canvas: { left: canvas.left, top: canvas.top, right: canvas.right, bottom: canvas.bottom } }
   })
 
+/** Where the scene draws the shape's own place on its layer. */
+const placeInScene = (page: Page, id: string): Promise<{ x: number; y: number }> =>
+  page.evaluate((nodeId) => {
+    const root = window.__app.bridge.root!
+    const shape = root.scene.getObjectByName(`node:${nodeId}`)!
+    const canvas = root.gl.domElement.getBoundingClientRect()
+    const seen = shape.getWorldPosition(shape.position.clone()).project(root.camera)
+    return { x: canvas.left + ((seen.x + 1) / 2) * canvas.width, y: canvas.top + ((1 - seen.y) / 2) * canvas.height }
+  }, id)
+
 /**
  * The hand finds the shape in 3D: a shape stands on its layer there, above the ground its place is reckoned on,
  * so the pointer goes straight up from that place until the scene says it is on the shape, and a little further.
+ * Looking straight down through the lens a shape on a higher layer is drawn away from the middle of the stage
+ * instead: there the pointer starts from where the scene draws the shape's own place.
  */
 async function restOn(page: Page, name: string): Promise<{ x: number; y: number }> {
   const id = await shapeNamed(page, name)
-  const ground = await shapeOnPage(page, id)
-  for (let up = 0; up <= 200; up += 8) {
-    await page.mouse.move(ground.x, ground.y - up)
-    await page.waitForTimeout(60)
-    if ((await underTheHand(page)) !== id) continue
-    const at = { x: ground.x, y: ground.y - up - 4 }
-    await page.mouse.move(at.x, at.y)
-    return at
-  }
-  throw new Error(`The pointer did not find the shape "${name}" above its place on the ground.`)
+  for (const from of [await shapeOnPage(page, id), await placeInScene(page, id)])
+    for (let up = 0; up <= 200; up += 8) {
+      await page.mouse.move(from.x, from.y - up)
+      await page.waitForTimeout(60)
+      if ((await underTheHand(page)) !== id) continue
+      const at = { x: from.x, y: from.y - up - 4 }
+      await page.mouse.move(at.x, at.y)
+      return at
+    }
+  throw new Error(`The pointer did not find the shape "${name}" above its place on the ground, nor where the scene draws it.`)
 }
 
 test('a pointer at rest on an agent raises the small model of the diagram inside it over the shape, and leaving the shape takes it away', async ({ page }) => {
@@ -211,5 +223,100 @@ test('a zoom under a pointer at rest takes the small model away, and it comes ba
 
   await restOn(page, AGENT)
   await expect.poll(() => models(page), { timeout: SOON }).toBe(1)
+  expect(errors).toEqual([])
+})
+
+/** Whether the 3D view is drawn without perspective now. */
+const withoutPerspective = (page: Page): Promise<boolean> => page.evaluate(() => (window.__app.bridge.root!.camera as { isOrthographicCamera?: boolean }).isOrthographicCamera === true)
+
+type ModelOnPage = Awaited<ReturnType<typeof modelOnPage>>
+
+/** The model stands whole inside the stage, next to the hand that is on its shape, and does not cover that hand. */
+function standsNextTo(model: ModelOnPage, hand: { x: number; y: number }): void {
+  expect(model.left).toBeGreaterThanOrEqual(model.canvas.left)
+  expect(model.right).toBeLessThanOrEqual(model.canvas.right)
+  expect(model.top).toBeGreaterThanOrEqual(model.canvas.top)
+  expect(model.bottom).toBeLessThanOrEqual(model.canvas.bottom)
+  expect(model.right - model.left).toBeGreaterThan(180)
+  expect(Math.min(Math.abs(model.bottom - hand.y), Math.abs(model.top - hand.y))).toBeLessThan(160)
+  const covered = hand.x >= model.left && hand.x <= model.right && hand.y >= model.top && hand.y <= model.bottom
+  expect(covered).toBe(false)
+}
+
+test('in the 3D view without perspective a pointer at rest on an agent raises the small model next to the shape, clear of it, and a click on the model opens the diagram inside', async ({ page }) => {
+  const errors = await openApp(page, SAMPLE)
+  await viewAtRest(page)
+  await page.keyboard.press('Shift+O')
+  await viewAtRest(page)
+  expect(await withoutPerspective(page)).toBe(true)
+  const agent = await shapeNamed(page, AGENT)
+  const inside = await page.evaluate((id) => {
+    const { doc } = window.__app.useDoc.getState()
+    return { id: doc.nodes[id].explodesTo as string, diagrams: Object.keys(doc.diagrams).length }
+  }, agent)
+
+  // The shape under its model is still the shape: a click selects it.
+  let hand = await restOn(page, AGENT)
+  await expect.poll(() => models(page), { timeout: SOON }).toBe(1)
+  standsNextTo(await modelOnPage(page), hand)
+  expect(await underTheHand(page)).toBe(agent)
+  await page.mouse.click(hand.x, hand.y)
+  await expect.poll(() => selected(page), { timeout: SOON }).toEqual([agent])
+  expect(await openDiagram(page)).toBeNull()
+
+  // The hand leaves, rests on the shape anew and goes to the model: a click on it goes inside and makes no diagram.
+  await page.mouse.move(hand.x - 300, hand.y + 200, { steps: 4 })
+  hand = await restOn(page, AGENT)
+  await expect.poll(() => models(page), { timeout: SOON }).toBe(1)
+  const model = await modelOnPage(page)
+  const middle = { x: (model.left + model.right) / 2, y: (model.top + model.bottom) / 2 }
+  await page.mouse.move(middle.x, middle.y, { steps: 12 })
+  await expect
+    .poll(
+      async () => {
+        await page.mouse.move(middle.x + 1, middle.y)
+        await page.mouse.move(middle.x, middle.y)
+        return cursor(page)
+      },
+      { timeout: SOON },
+    )
+    .toBe('pointer')
+  await page.mouse.click(middle.x, middle.y)
+  await expect.poll(() => openDiagram(page), { timeout: SOON }).toBe(inside.id)
+  expect(await page.evaluate(() => Object.keys(window.__app.useDoc.getState().doc.diagrams).length)).toBe(inside.diagrams)
+  expect(errors).toEqual([])
+})
+
+test('looking straight down, with and without perspective, the small model lies next to its shape and clear of it, and a click on the shape selects it', async ({ page }) => {
+  const errors = await openApp(page, SAMPLE)
+  await viewAtRest(page)
+  const agent = await shapeNamed(page, AGENT)
+  await page.keyboard.press('4')
+  await viewAtRest(page)
+
+  for (const parallel of [false, true]) {
+    if (parallel) {
+      await page.keyboard.press('Shift+O')
+      await viewAtRest(page)
+    }
+    expect(await withoutPerspective(page)).toBe(parallel)
+    const hand = await restOn(page, AGENT)
+    await expect.poll(() => models(page), { timeout: SOON }).toBe(1)
+    const model = await modelOnPage(page)
+    standsNextTo(model, hand)
+    // From straight above "over the shape" is beyond its far side: above it on the screen.
+    expect(model.bottom).toBeLessThan(hand.y)
+    expect(await underTheHand(page)).toBe(agent)
+
+    await page.mouse.click(hand.x, hand.y)
+    await expect.poll(() => selected(page), { timeout: SOON }).toEqual([agent])
+    await expect.poll(() => models(page), { timeout: SOON }).toBe(0)
+    expect(await openDiagram(page)).toBeNull()
+
+    // The selection is let go and the hand leaves, for the next view.
+    await page.keyboard.press('Escape')
+    await expect.poll(() => selected(page), { timeout: SOON }).toEqual([])
+    await page.mouse.move(model.canvas.left + 20, model.canvas.bottom - 30, { steps: 4 })
+  }
   expect(errors).toEqual([])
 })

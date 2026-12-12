@@ -1,6 +1,6 @@
 import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useRef, useState } from 'react'
-import { BoxGeometry, MathUtils, PerspectiveCamera, Vector3 } from 'three'
+import { BoxGeometry } from 'three'
 import type { Camera, Group, Mesh } from 'three'
 import type { ArchDocument, ID, NodeItem, Vec3 } from '../../model/types'
 import { useDoc } from '../../store/docStore'
@@ -15,9 +15,10 @@ import { createKeep, inKept, keptArea } from './keep'
 import { createModelMaker } from './make'
 import type { Model } from './make'
 import { placeModel } from './place'
-import type { Placed, Sight } from './place'
+import type { Placed } from './place'
 import { createModelPress, rayTaker } from './press'
 import type { ModelPress } from './press'
+import { sightOf } from './sight'
 import { createRest, pointerOnModel, sayOfModel } from './state'
 import { answers } from './when'
 import type { Facts } from './when'
@@ -46,27 +47,6 @@ function boxRound(corners: readonly Vec3[]): Pick<Standing, 'middle' | 'size'> {
   const span = (axis: keyof Vec3): [number, number] => [Math.min(...corners.map((corner) => corner[axis])), Math.max(...corners.map((corner) => corner[axis]))]
   const spans = [span('x'), span('y'), span('z')]
   return { middle: spans.map(([min, max]) => (min + max) / 2) as Standing['middle'], size: spans.map(([min, max]) => max - min) as Standing['size'] }
-}
-
-const right = new Vector3()
-const up = new Vector3()
-const ahead = new Vector3()
-const eye = new Vector3()
-const point = new Vector3()
-
-/** How the lens sees the middle of a shape's top; null for the parallel camera, which shows no model, and for a point behind the eye. */
-function sightOf(camera: Camera, top: Vec3, size: { width: number; height: number }): Sight | null {
-  if (!(camera instanceof PerspectiveCamera)) return null
-  camera.updateMatrixWorld()
-  right.setFromMatrixColumn(camera.matrixWorld, 0)
-  up.setFromMatrixColumn(camera.matrixWorld, 1)
-  camera.getWorldDirection(ahead)
-  const depth = point.set(top.x, top.y, top.z).sub(camera.getWorldPosition(eye)).dot(ahead)
-  if (depth <= 0) return null
-  const pixels = size.height / (2 * depth * Math.tan(MathUtils.degToRad(camera.fov) / 2))
-  const seen = point.set(top.x, top.y, top.z).project(camera)
-  const at = { x: ((seen.x + 1) / 2) * size.width, y: ((1 - seen.y) / 2) * size.height }
-  return { right, up, ahead, near: camera.near, far: camera.far, pixels, depth, at }
 }
 
 /** Where the model of the diagram inside a shape stands in this frame; null where it has no place. */

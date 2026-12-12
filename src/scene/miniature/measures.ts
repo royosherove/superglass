@@ -21,6 +21,12 @@ export const HEIGHT_OF_WIDTH = 0.7
 export const GAP = 28
 /** The model keeps this far inside the canvas, in pixels. */
 export const EDGE = 8
+/**
+ * How many times the model is moved by what its box, as the camera draws it, is off its place. Without
+ * perspective the first move is exact; under the lens each move leaves a tenth of what the one before left, or
+ * less: after four the box is within a tenth of a pixel of its place.
+ */
+export const SETTLES = 4
 
 /** The model stays while the pointer is within this many pixels of the outline round its shape's box and its own. */
 export const KEPT_GROW = 6

@@ -9,18 +9,24 @@ function boxUnder(top: Vec3, width: number, height: number, depth: number): Vec3
   return [-1, 1].flatMap((x) => [0, -1].flatMap((y) => [-1, 1].map((z) => ({ x: top.x + (x * width) / 2, y: top.y + y * height, z: top.z + (z * depth) / 2 }))))
 }
 
-/** A camera that looks along -z, level, one pixel a unit at the shape: the screen's x is the world's x, its up is the world's y. */
-const sight = (changed: Partial<Sight> = {}): Sight => ({
-  right: { x: 1, y: 0, z: 0 },
-  up: { x: 0, y: 1, z: 0 },
-  ahead: { x: 0, y: 0, z: -1 },
-  near: 10,
-  far: 5000,
-  pixels: 1,
-  depth: 1000,
-  at: { x: 640, y: 400 },
-  ...changed,
-})
+/**
+ * A camera without perspective that looks along -z, level, one pixel a unit: the screen's x is the world's x, its
+ * up is the world's y, and the middle of the shape's top, the world's origin, is drawn at `at`.
+ */
+function sight({ at = { x: 640, y: 400 }, ...changed }: Partial<Sight> & { at?: { x: number; y: number } } = {}): Sight {
+  const pixels = changed.pixels ?? 1
+  return {
+    right: { x: 1, y: 0, z: 0 },
+    up: { x: 0, y: 1, z: 0 },
+    ahead: { x: 0, y: 0, z: -1 },
+    near: 10,
+    far: 5000,
+    pixels,
+    depth: 1000,
+    draws: (point) => ({ x: at.x + point.x * pixels, y: at.y - point.y * pixels }),
+    ...changed,
+  }
+}
 const room = (bars: readonly ScreenBox[] = []): Room => ({ width: 1280, height: 800, bars })
 
 const TOP = { x: 0, y: 0, z: 0 }
@@ -63,7 +69,7 @@ describe('where the small model stands', () => {
     expect(placed?.position.z).toBeCloseTo(0)
   })
 
-  it('says its shape’s box on the screen as it reckons it', () => {
+  it('says its shape’s box on the screen as the camera draws it', () => {
     expect(placeModel(TOP, SHAPE, MODEL, sight(), room())?.shape).toEqual({ x: 640 - 75, y: 400, width: 150, height: 40 })
   })
 
