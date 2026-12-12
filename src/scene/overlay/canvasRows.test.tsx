@@ -147,14 +147,14 @@ describe('“Canvas properties”', () => {
   })
 
   it('shows the key of each switch that has one', () => {
-    expect(four().map((item) => item.shortcut)).toEqual(['G', 'Shift+G', undefined, 'Shift+W'])
+    expect(four().map((item) => item.shortcut)).toEqual(['G', 'Shift+G', 'Alt+U', 'Shift+W'])
   })
 
   it('names no key that does nothing while single keys are off', () => {
     setSingleKeysEnabled(false)
     const named = four().map((item) => item.shortcut)
     expect(named.filter((chord) => chord !== undefined && isSingleKey(chord))).toEqual([])
-    expect(named).toEqual([undefined, undefined, undefined, undefined])
+    expect(named).toEqual([undefined, undefined, 'Alt+U', undefined])
   })
 })
 

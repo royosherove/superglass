@@ -1,6 +1,6 @@
 import { toast } from '../../commands/context'
-import { formatChord, getCommand, liveChord } from '../../commands/registry'
-import { backTo, closedIt, closedPanel, EVERY_LAYER_AGAIN, outOf } from '../../factory/words/leanLines'
+import { getCommand, shortcutLabel } from '../../commands/registry'
+import { backTo, closedPanel, EVERY_LAYER_AGAIN, outOf } from '../../factory/words/leanLines'
 import type { ArchDocument } from '../../model/types'
 import { dockOnScreen } from '../../scene/stageRoom/fixedOnPage'
 import { leanInUse } from '../../store/shellChoice'
@@ -10,6 +10,7 @@ import { layEscDoor, placeNow } from '../chrome/leanPlace'
 import type { ClosedByEsc, LetGo } from '../chrome/leanPlace'
 import { lineSpeaks } from '../chrome/leanStands'
 import { sheetPage, sidePanelOnScreen, toggleSidePanel } from '../sidePanel/away'
+import type { SheetPage } from '../sidePanel/away'
 import { pageName, PANEL_UNDER, panelName } from './moreRows'
 import { openShapeName } from './openDiagram'
 
@@ -23,12 +24,15 @@ import { openShapeName } from './openDiagram'
  *
  * EACH PRESS SAYS WHAT IT LET GO where the place line speaks, and there alone, by the commands' own `toast`:
  * five forms of this folder's words; of a panel under the drawing also the key that opens it again, read from
- * its command: its row of "More" is the one other road to it. The classic UI's own two sentences (adding to the selection; "show only")
+ * its command: its row of "More" is the one other road to it; of the pages Layers and Properties their key too,
+ * which is otherwise learnt two presses deep, in "More". The classic UI's own two sentences (adding to the selection; "show only")
  * are the command's, as they always were; a selection, a drag and a shape in the hand say nothing.
  */
 
 /** The Select tool's command: every tool goes back to it, and the sentence names it by its own title. */
 const SELECT_TOOL = 'tool.select'
+/** The command that opens a page at the right again, for the two pages that have a key of their own. */
+const PAGE_COMMAND: Partial<Record<SheetPage, string>> = { layers: 'view.panel.layers', properties: 'view.panel.inspector' }
 
 function say(sentence: string | undefined): void {
   if (sentence !== undefined && lineSpeaks()) toast(sentence)
@@ -41,14 +45,14 @@ function closeNext(): ClosedByEsc | null {
   const place = placeNow()
   if (dockOnScreen(ui)) {
     ui.setDock({ open: false })
-    const key = liveChord(PANEL_UNDER)
-    say(closedPanel(panelName(place), key && formatChord(key)))
+    say(closedPanel(panelName(place), shortcutLabel(PANEL_UNDER)))
     return 'panel'
   }
   const page = sheetPage(ui)
   if (page === null || !sidePanelOnScreen() || (page === 'agent' && agentIsWorking())) return null
   toggleSidePanel()
-  say(closedIt(pageName(page, place)))
+  const opens = PAGE_COMMAND[page]
+  say(closedPanel(pageName(page, place), opens && shortcutLabel(opens)))
   return 'page'
 }
 

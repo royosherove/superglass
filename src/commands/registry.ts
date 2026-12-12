@@ -280,6 +280,16 @@ export function chordsFromEvent(e: KeyboardEvent): string[] {
 }
 
 /**
+ * True off a Mac for a key pressed with AltGr, the key right of the space bar that types a third character on many
+ * keyboards (a German [, a Czech <, a Polish ć). A browser reports it as the state "AltGraph", alone or with Ctrl
+ * and Alt, and Windows takes the Ctrl and Alt left of the space bar for it too where the press types a character.
+ * In a text field such a press is typing and no command's chord. On a Mac that state is Option, which chords use.
+ */
+export function typedWithAltGr(e: KeyboardEvent): boolean {
+  return !IS_MAC && (e.getModifierState?.('AltGraph') ?? false)
+}
+
+/**
  * The canonical chord for a keyboard event, or '' for a bare modifier press: the first of `chordsFromEvent`
  * that a command is bound to, else the first.
  */
@@ -646,7 +656,8 @@ function runsByKey(cmd: Command): boolean {
  * Returns an uninstall function.
  *
  * Rules:
- * - While typing in a text field only commands marked `allowInInputs` fire.
+ * - While typing in a text field only commands marked `allowInInputs` fire, and none for a key pressed with AltGr
+ *   off a Mac (`typedWithAltGr`): it types a character.
  * - While a dialog is open only commands marked `allowInDialogs` fire.
  * - When a control (button, slider, menu item…) has keyboard focus, Tab / Enter / Space / arrows / Home / End /
  *   Page keys / Backspace / Delete without Mod or Alt belong to that control, so keyboard users can operate the
@@ -719,6 +730,7 @@ export function installHotkeys(target: Window = window): () => void {
   const onKeyDown = (e: KeyboardEvent) => {
     if (e.defaultPrevented || e.isComposing) return
     const inInput = isTextInput(e.target)
+    if (inInput && typedWithAltGr(e)) return
     // Typing: a character, Enter, or a correction, with nothing held that makes it a command. Tab, Escape and
     // the arrows are not, so walking the shapes of the diagram that has just opened is never held up.
     const typing = typesText(e, TYPING_KEYS)

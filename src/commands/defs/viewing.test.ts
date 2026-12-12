@@ -171,6 +171,16 @@ describe('view settings', () => {
     expect(settings().labelMode).toBe('flat')
   })
 
+  it('says the state of the layer sheets where they are not seen: Alt+U in the flat view says on or off and that they show in 3D; in 3D the key says nothing', () => {
+    useUI.setState({ viewMode: '2d' })
+    press('Alt+U')
+    press('Alt+U')
+    expect([settings().showLayerPlanes, toasts()]).toEqual([true, ['Layer sheets off. They show in 3D.', 'Layer sheets on. They show in 3D.']])
+    useUI.setState({ viewMode: '3d', toasts: [] })
+    press('Alt+U')
+    expect([settings().showLayerPlanes, toasts()]).toEqual([false, []])
+  })
+
   it('toggles shadows, which are off until asked for', () => {
     expect(settings().showShadows).toBe(false)
     expect(checked('view.shadows')).toBe(false)

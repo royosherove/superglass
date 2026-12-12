@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- On Windows and Linux you can type characters that need AltGr (such as `[`, `<` or `ć` on German, Czech and
+  Polish keyboards) in every text field: the chat, a shape's name, dialogs and the command list. Alt+Left and
+  Alt+Right in a text field no longer make the browser leave the diagram; nothing changes on a Mac.
+- New shortcuts: Alt+U (Option+U on a Mac) hides and shows the layer sheets, Alt+X (Option+X) opens the
+  Layers panel and Alt+C (Option+C) the Properties panel; press the same key again to close the panel.
+  Tips and menus show each key the way your computer has it; from a text field, press Esc first.
 - Pasted text that begins with many comments (`<!-- -->`) is told from an SVG picture at once. Text with words
   between two comments before the `<svg>` is pasted as text, no longer as a picture.
 - A command that finds the running app by the note `start` left in the workspace follows the note only to an

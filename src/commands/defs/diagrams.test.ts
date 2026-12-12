@@ -388,7 +388,7 @@ describe('Escape in the simple UI (UI-v2): it says what it let go, and where the
     press('Escape')
     expect([said(), standing()]).toEqual([['Closed the record. Y opens it again.'], [false, 'properties']])
     press('Escape')
-    expect([said(), standing()]).toEqual([['Closed Properties.'], [false, null]])
+    expect([said(), standing()]).toEqual([['Closed Properties. Alt+C opens it again.'], [false, null]])
     press('Escape')
     expect(said()).toEqual([])
   })

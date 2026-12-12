@@ -1,6 +1,7 @@
 import * as art from '../art'
 import { registerAllCommands } from '../commands/defs'
 import { allCommands, installHotkeys, runCommand } from '../commands/registry'
+import { installStaysOnPage } from '../commands/staysOnPage'
 import { layLeanRoom } from '../commands/shellSwitch'
 import * as exportApi from '../export'
 import { readTheWorkspace, startExtensions } from '../extend/start'
@@ -123,6 +124,7 @@ export function boot(): void {
   startLiveChanges()
   registerAllCommands()
   installHotkeys()
+  installStaysOnPage()
 
   const params = new URLSearchParams(window.location.search)
   const ui = useUI.getState()

@@ -17,6 +17,7 @@ import toastsSource from '../../ui/Toasts.tsx?raw'
 import { shortcutSections } from '../cheatsheet/model'
 import { commandMeta } from '../meta'
 import { presentCommands } from '../present'
+import { heardWhilePresenting } from '../presentKeys'
 import { allCommands, canonicalChord, chordConflicts, COMMAND_GROUPS, commandsForChord, getCommand, isEnabled } from '../registry'
 import { VIEW_CHORDS, viewOfCommand } from './factory'
 import { registerAllCommands } from './index'
@@ -511,7 +512,7 @@ const KEYS: Record<string, string[]> = {
   'view.reveal': [],
   'view.grid': ['G'],
   'view.snap': ['Shift+G'],
-  'view.sheets': [],
+  'view.sheets': ['Alt+U'],
   'view.shadows': ['Shift+W'],
   'view.labels': ['Shift+B'],
   'view.names': ['Alt+N'],
@@ -520,8 +521,8 @@ const KEYS: Record<string, string[]> = {
   'view.fullScreen': ['Alt+Enter'],
   'view.buildOnly': ['Shift+Mod+\\'],
   'view.panel.side': ['Alt+\\'],
-  'view.panel.layers': [],
-  'view.panel.inspector': [],
+  'view.panel.layers': ['Alt+X'],
+  'view.panel.inspector': ['Alt+C'],
   'view.theme': [],
   'view.windowBack': [],
   'view.saveView': ['Alt+Shift+S'],
@@ -1130,6 +1131,55 @@ describe('the cheat sheet', () => {
     const keys = shortcutSections(allCommands()).flatMap((s) => s.rows.map((row) => row.key))
     expect(keys.filter((key) => key.startsWith('theme.'))).toEqual(['theme.next'])
     expect(keys).not.toContain('view.reveal')
-    expect(keys).not.toContain('view.sheets')
+  })
+
+  it('lists the keys of the layer sheets, the layers panel and the properties panel in the View section', () => {
+    const chords = Object.fromEntries(rows('View').map((row) => [row.key, row.chords]))
+    expect([chords['view.sheets'], chords['view.panel.layers'], chords['view.panel.inspector']]).toEqual([['Alt+U'], ['Alt+X'], ['Alt+C']])
+  })
+})
+
+describe('the keys of the layer sheets, the layers panel and the properties panel', () => {
+  const NEW_KEYS: Array<[chord: string, id: string]> = [
+    ['Alt+U', 'view.sheets'],
+    ['Alt+X', 'view.panel.layers'],
+    ['Alt+C', 'view.panel.inspector'],
+  ]
+
+  it('run one command each on Alt+U, Alt+X and Alt+C, and no other command stands on those chords', () => {
+    for (const [chord, id] of NEW_KEYS) expect(commandsForChord(chord).map((command) => command.id), chord).toEqual([id])
+  })
+
+  it('are read on a Mac by the place of the key, whatever sign Option types there: U, X and C stand where a US keyboard has them on a German and a French keyboard too', async () => {
+    vi.stubGlobal('navigator', { platform: 'MacIntel', userAgent: '' })
+    vi.resetModules()
+    try {
+      const registry = await import('../registry')
+      expect(registry.IS_MAC).toBe(true)
+      const option = (key: string, code: string) => registry.chordsFromEvent(new KeyboardEvent('keydown', { key, code, altKey: true }))
+      // A US keyboard: Option+U waits for a letter to put an umlaut on; a German one types the umlaut's sign; a French one others.
+      const typed: Array<[code: string, signs: string[]]> = [
+        ['KeyU', ['Dead', '¨', 'º']],
+        ['KeyX', ['≈']],
+        ['KeyC', ['ç', '©']],
+      ]
+      const read = typed.map(([code, signs]) => signs.map((sign) => option(sign, code)))
+      expect(read).toEqual([
+        [['Alt+U'], ['Alt+U'], ['Alt+U']],
+        [['Alt+X']],
+        [['Alt+C'], ['Alt+C']],
+      ])
+    } finally {
+      vi.unstubAllGlobals()
+      vi.resetModules()
+    }
+  })
+
+  it('stay silent while presenting', () => {
+    expect(NEW_KEYS.filter(([, id]) => heardWhilePresenting(id))).toEqual([])
+  })
+
+  it('do not run from a text field, where the key would take a letter from a person who types', () => {
+    expect(NEW_KEYS.filter(([, id]) => getCommand(id)?.allowInInputs)).toEqual([])
   })
 })

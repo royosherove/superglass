@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { registerAllCommands } from '../../commands/defs'
 import { doc, resetApp, select } from '../../commands/defs/testkit'
-import { getCommand, runCommand, setSingleKeysEnabled } from '../../commands/registry'
+import { commandsForChord, getCommand, runCommand, setSingleKeysEnabled } from '../../commands/registry'
 import { startShell } from '../../store/shellChoice'
 import { useUI } from '../../store/uiStore'
 import type { AnyView } from '../../store/uiStore'
@@ -137,6 +137,23 @@ describe('what Escape closes in the simple UI once the drawing has nothing left 
   })
 })
 
+describe('the keys of the two pages at the right in the simple UI', () => {
+  const byKey = (chord: string) => runCommand(commandsForChord(chord)[0]?.id ?? '')
+
+  it('brings Layers alone on Alt+X, puts Properties in its place on Alt+C, and closes the page on Alt+C again', async () => {
+    const pages: Array<[string, ReturnType<typeof page>]> = [
+      ['Alt+X', 'layers'],
+      ['Alt+C', 'properties'],
+      ['Alt+C', null],
+    ]
+    for (const [chord, shown] of pages) {
+      byKey(chord)
+      await settled()
+      expect(page(), chord).toBe(shown)
+    }
+  })
+})
+
 describe('what Escape says it let go in the simple UI, where the place line speaks', () => {
   it('says the panel it closed by that panel’s name, and the key that opens it again, for each of the six views that have one, and by the panel’s own name for a view that was added', () => {
     const says: Array<[AnyView, string]> = [
@@ -164,10 +181,10 @@ describe('what Escape says it let go in the simple UI, where the place line spea
     expect([escCloses(), said()]).toEqual(['panel', ['Closed the record.']])
   })
 
-  it('says the page it closed by its name: Layers, Properties, the view’s own panel with the view’s name, and the chat', async () => {
+  it('says the page it closed by its name, and for Layers and Properties the key that opens it again; the view’s own panel with the view’s name and the chat have no key to name', async () => {
     const pages: Array<[() => void, string]> = [
-      [() => ui().togglePanel('layers'), 'Closed Layers.'],
-      [() => ui().togglePanel('inspector'), 'Closed Properties.'],
+      [() => ui().togglePanel('layers'), 'Closed Layers. Alt+X opens it again.'],
+      [() => ui().togglePanel('inspector'), 'Closed Properties. Alt+C opens it again.'],
       [() => ui().setSidePanel('view'), 'Closed the Observe view’s panel.'],
       [() => ui().setSidePanel('agent'), 'Closed the chat.'],
     ]

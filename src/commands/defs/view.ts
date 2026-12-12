@@ -331,9 +331,13 @@ export function viewCommands(): CommandDef[] {
       'view.sheets',
       'Show layer sheets',
       'planes floors plates surfaces',
-      undefined,
+      'Alt+U',
       () => settings().showLayerPlanes,
-      (on) => update({ showLayerPlanes: on }),
+      (on) => {
+        update({ showLayerPlanes: on })
+        // The flat view draws no sheet: the switch changes nothing a person sees there, so it says what it did.
+        if (!in3d()) toast(`Layer sheets ${on ? 'on' : 'off'}. They show in 3D.`)
+      },
       'The translucent sheet under each layer',
     ),
     settingCommand(
@@ -449,6 +453,7 @@ export function viewCommands(): CommandDef[] {
       id: 'view.panel.layers',
       title: 'Show layers panel',
       group: 'View',
+      keys: ['Alt+X'],
       keywords: 'sidebar hide toggle',
       run: () => showPanel('layers'),
       checked: () => panelShown('layers'),
@@ -457,6 +462,7 @@ export function viewCommands(): CommandDef[] {
       id: 'view.panel.inspector',
       title: 'Show properties panel',
       group: 'View',
+      keys: ['Alt+C'],
       keywords: 'inspector sidebar style settings hide toggle',
       run: () => showPanel('inspector'),
       checked: () => panelShown('inspector'),

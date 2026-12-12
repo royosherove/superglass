@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useUI } from '../store/uiStore'
+import { altGrPress } from './altGrTestkit'
 import { END_PRESENTING_COMMAND } from './presentIds'
 import {
   canonicalChord,
@@ -25,6 +26,7 @@ import {
   shortcutLabel,
   shownOrder,
   singleKeysEnabled,
+  typedWithAltGr,
   unregisterCommands,
 } from './registry'
 
@@ -844,5 +846,99 @@ describe('hotkeys', () => {
     useUI.setState({ diagramTransition: 'entering' })
     expect(press({ key: 'Tab', code: 'Tab' }).defaultPrevented).toBe(true)
     expect(ran).toEqual([])
+  })
+})
+
+describe('a key pressed with AltGr, off a Mac', () => {
+  const FROM_A_FIELD = ['czechLessThan', 'czechGreaterThan', 'usInternationalQuestion'] as const
+  const IDS = ['t.altgr.previous', 't.altgr.next', 't.altgr.tutorials']
+  let ran: string[] = []
+  let uninstall = () => {}
+  let field: HTMLInputElement
+
+  function pressIn(target: Element, init: KeyboardEventInit): KeyboardEvent {
+    const event = new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init })
+    target.dispatchEvent(event)
+    return event
+  }
+
+  beforeEach(() => {
+    typeLatinLetter()
+    ran = []
+    useUI.setState({ diagramTransition: null, dialog: null })
+    // The three chords with Ctrl and Alt that run from a text field too, on keys where a keyboard types with AltGr.
+    registerCommands([
+      { id: IDS[0], title: 'Previous part', group: 'Help', keys: ['Alt+Mod+,'], allowInInputs: true, run: () => void ran.push('previous') },
+      { id: IDS[1], title: 'Next part', group: 'Help', keys: ['Alt+Mod+.'], allowInInputs: true, run: () => void ran.push('next') },
+      { id: IDS[2], title: 'Tutorials', group: 'Help', keys: ['Alt+Mod+/'], allowInInputs: true, run: () => void ran.push('tutorials') },
+    ])
+    uninstall = installHotkeys(window)
+    field = document.createElement('input')
+    document.body.append(field)
+  })
+
+  afterEach(() => {
+    uninstall()
+    field.remove()
+    unregisterCommands(IDS)
+  })
+
+  it('is known by the state AltGraph, reported with Ctrl and Alt or alone, and is not Ctrl and Alt without that state', () => {
+    const typed = (reported: Parameters<typeof altGrPress>[1]) => typedWithAltGr(pressIn(field, altGrPress('polishC', reported)))
+    expect([typed('withCtrlAndAlt'), typed('stateAlone'), typed('leftKeys')]).toEqual([true, true, false])
+  })
+
+  it('reported with Ctrl and Alt, runs no command from a text field and is not cancelled: a Czech less-than and greater-than, a US-International inverted question mark', () => {
+    const cancelled = FROM_A_FIELD.map((press) => pressIn(field, altGrPress(press, 'withCtrlAndAlt')).defaultPrevented)
+    expect(ran).toEqual([])
+    expect(cancelled).toEqual([false, false, false])
+  })
+
+  it('reported by the state alone, runs no command from a text field and is not cancelled', () => {
+    const cancelled = FROM_A_FIELD.map((press) => pressIn(field, altGrPress(press, 'stateAlone')).defaultPrevented)
+    expect(ran).toEqual([])
+    expect(cancelled).toEqual([false, false, false])
+  })
+
+  it('the same keys with Ctrl and Alt and no AltGr state run their commands from the field', () => {
+    const cancelled = FROM_A_FIELD.map((press) => pressIn(field, altGrPress(press, 'leftKeys')).defaultPrevented)
+    expect(ran).toEqual(['previous', 'next', 'tutorials'])
+    expect(cancelled).toEqual([true, true, true])
+  })
+
+  it('on the drawing is read like any other key: with Ctrl and Alt reported the chord runs, by the state alone it is the character', () => {
+    for (const press of FROM_A_FIELD) pressIn(document.body, altGrPress(press, 'withCtrlAndAlt'))
+    expect(ran).toEqual(['previous', 'next', 'tutorials'])
+    for (const press of FROM_A_FIELD) pressIn(document.body, altGrPress(press, 'stateAlone'))
+    expect(ran).toEqual(['previous', 'next', 'tutorials'])
+    for (const press of FROM_A_FIELD) pressIn(document.body, altGrPress(press, 'leftKeys'))
+    expect(ran).toEqual(['previous', 'next', 'tutorials', 'previous', 'next', 'tutorials'])
+  })
+})
+
+describe('Option in a text field on a Mac', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.resetModules()
+  })
+
+  it('runs Option+Cmd+Period from the field, also where the browser reports Option as the state AltGraph', async () => {
+    vi.stubGlobal('navigator', { platform: 'MacIntel', userAgent: '' })
+    vi.resetModules()
+    const registry = await import('./registry')
+    const ran: string[] = []
+    registry.registerCommands([
+      { id: 't.mac.next', title: 'Next part', group: 'Help', keys: ['Alt+Mod+.'], allowInInputs: true, run: () => void ran.push('next') },
+    ])
+    const uninstall = registry.installHotkeys(window)
+    const field = document.createElement('input')
+    document.body.append(field)
+    const event = new KeyboardEvent('keydown', { bubbles: true, cancelable: true, key: '≥', code: 'Period', altKey: true, metaKey: true, modifierAltGraph: true })
+    field.dispatchEvent(event)
+    uninstall()
+    field.remove()
+    expect(registry.typedWithAltGr(event)).toBe(false)
+    expect(ran).toEqual(['next'])
+    expect(event.defaultPrevented).toBe(true)
   })
 })

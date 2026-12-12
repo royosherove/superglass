@@ -4,7 +4,7 @@ import type { Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { registerAllCommands } from '../../commands/defs'
 import { resetApp } from '../../commands/defs/testkit'
-import { allCommands, getCommand, IS_MAC, registerCommands, shortcutLabel, unregisterCommands } from '../../commands/registry'
+import { allCommands, chordTokens, getCommand, IS_MAC, registerCommands, shortcutLabel, unregisterCommands } from '../../commands/registry'
 import type { Command } from '../../commands/registry'
 import { useRun } from '../../factory'
 import { lineToFinishDoc } from '../../factory/advice/testkit'
@@ -325,7 +325,7 @@ describe('the foot line of the simple UI', () => {
     expect(held()).toBe('view.fit')
   })
 
-  it('lights “Sheets” while the drawing shows its layer sheets: a press hides them and the button reads the same word, not lit; Undo shows them and lights it again; at a rest of the pointer it says the command’s title and no key', () => {
+  it('lights “Sheets” while the drawing shows its layer sheets: a press hides them and the button reads the same word, not lit; Undo shows them and lights it again; at a rest of the pointer it says the command’s title and its key', () => {
     act(() => useUI.setState({ viewMode: '3d' }))
     draw()
     const shown = () => useDoc.getState().doc.settings.showLayerPlanes
@@ -334,7 +334,7 @@ describe('the foot line of the simple UI', () => {
     expect([shown(), sheets()!.getAttribute('aria-pressed'), sheets()!.textContent]).toEqual([false, 'false', LAYER_SHEETS])
     act(() => useDoc.getState().undo())
     expect([shown(), sheets()!.getAttribute('aria-pressed')]).toEqual([true, 'true'])
-    expect(atARestOn(sheets()!)).toEqual({ says: getCommand('view.sheets')?.title, key: null })
+    expect(atARestOn(sheets()!)).toEqual({ says: getCommand('view.sheets')?.title, key: chordTokens('Alt+U').join('') })
   })
 
   it('runs the command that shows the layer sheets once at a press on “Sheets”, and does not write the setting itself', () => {

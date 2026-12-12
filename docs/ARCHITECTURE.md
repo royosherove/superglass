@@ -3817,7 +3817,8 @@ when the active layer goes with them, work carries on with its neighbour that st
 `view.side` 6 · `view.iso` 7 · `view.fitSelection` F · `view.zoomIn` =, Shift+=, Mod+=, Shift+Mod+= ·
 `view.zoomOut` -, Mod+-, Shift+Mod+- · `view.zoomReset` Mod+0, 0, Shift+Mod+0 (zoom to 100%) ·
 `view.pan.left|right|up|down` arrows when no shape is selected · `view.orbit.left|right|up|down` Alt+Shift+arrows ·
-`view.projection` Shift+O · `view.grid` G · `view.snap` Shift+G · `view.sheets` · `view.shadows` Shift+W (off by
+`view.projection` Shift+O · `view.grid` G · `view.snap` Shift+G · `view.sheets` Alt+U (the layer sheets on and
+off; in the flat view, which draws no sheet, it says the new state in one sentence) · `view.shadows` Shift+W (off by
 default) · `view.labels` Shift+B (labels face the camera, or lie flat) · `view.names` Alt+N (readable names:
 a name smaller than 11 pixels is drawn once more at 11; this browser's switch, on at first) · `view.gizmo` W ·
 `view.ui` Mod+\ ("Hide or show the panels and bars") · `view.shell.lean` ("Use the simple UI") ·
@@ -3825,8 +3826,9 @@ a name smaller than 11 pixels is drawn once more at 11; this browser's switch, o
 key; each runs only while the other is in use, neither in a tutorial; the choice is this browser's, kept as
 `superglass.shell`; the switch never waits for the simple UI's two lines, which `src/App.tsx` asks of their door) · `view.shell.more` ("More of this place": the simple UI's own, registered only while that interface is in use and forgotten at the switch back, by `src/ui/lean/leanCommands.ts`; no key; it opens the list "More" at the end of the place line with its first row lit, and cannot run while that line is away) · `view.shell.bars` ("Use the classic bars here": the simple UI's own, as the next two; the open place's classic bars on and off; ticked while on) · `view.shell.keepSide` ("Keep the side panel open here": the open place keeps the page that stands at its right, any but the chat, and lets it go; ticked while that page is kept) · `view.shell.keepUnder` ("Keep the panel under the drawing open here": the same for the open place's panel, while it is on the screen) · `view.panel.side` Alt+\ ("Show side panel": hides the
 side panel while a person sees it and brings it back as it was otherwise, §4.16; not while presenting) ·
-`view.panel.side.fromField` Alt+Mod+\ (hidden: the same from inside a text field) · `view.panel.layers` ·
-`view.panel.inspector` · `view.theme` · `view.background.<presetId>` · `view.background.custom` ("Choose a
+`view.panel.side.fromField` Alt+Mod+\ (hidden: the same from inside a text field) · `view.panel.layers` Alt+X ·
+`view.panel.inspector` Alt+C (each shows its panel and, pressed again, hides it; in the simple UI one page
+stands at the right at a time, so each key puts its page in the other's place) · `view.theme` · `view.background.<presetId>` · `view.background.custom` ("Choose a
 canvas colour…") · `view.canvas` ("More canvas properties…": the Design tab) · `view.startView` ("Set this
 view as the start view") · `view.startView.clear` ("Remove the start view"; each for the diagram on the stage: inside
 a shape, that shape's own, §4.27) · `stage.menu` Alt+Shift+Enter, Shift+F10 ("Open the right-click menu": for what is selected, or for the canvas
@@ -3986,7 +3988,11 @@ spells a renamed title: every other test reads the title from where the app read
 Rules: one-shot commands must not fire on key auto-repeat (`repeat: true` only for nudge / pan / orbit / zoom /
 spread, for stepping through a scenario with ' and ; and, of the views' own commands, for stepping through
 Observe's lists: `observe.problem.next` on Shift+Y and `observe.work.previous|next` on Shift+8 and Shift+9).
-Single-key shortcuts never fire while typing in a field. Avoid browser-reserved chords (⌘N, ⌘T, ⌘W, ⌘L, ⌘R, ⌘Q
+Single-key shortcuts never fire while typing in a field. Off a Mac a key pressed with AltGr is typing: in a text
+field it runs no command and nothing cancels it (`typedWithAltGr` in the registry, asked by the hotkeys and by the
+kit's `isAppChord` and `isCommandChord`); on the drawing it is read like any other key. Alt+← and Alt+→ in a text field are
+cancelled off a Mac (`src/commands/staysOnPage.ts`), so the browser does not leave the page; on a Mac they move the
+caret by a word. Avoid browser-reserved chords (⌘N, ⌘T, ⌘W, ⌘L, ⌘R, ⌘Q
 and friends). When several commands share a chord, the first registered one that is enabled wins.
 
 The hotkey dispatcher (`installHotkeys` in the registry) also holds to these:

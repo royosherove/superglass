@@ -1,4 +1,4 @@
-import { canonicalChord, chordFromEvent, commandsForChord, IS_MAC } from '../../commands/registry'
+import { canonicalChord, chordFromEvent, commandsForChord, IS_MAC, typedWithAltGr } from '../../commands/registry'
 
 /** Keys that edit or move through text when held with ⌘ / Ctrl / Alt: in a text field they stay the field's. */
 export const TEXT_EDIT_KEYS: ReadonlySet<string> = new Set([
@@ -27,7 +27,7 @@ export const TEXT_EDIT_KEYS: ReadonlySet<string> = new Set([
  * Ctrl+Home / End on Windows, and AltGr types a character.
  */
 export function isCommandChord(e: KeyboardEvent): boolean {
-  if (e.isComposing) return false
+  if (e.isComposing || typedWithAltGr(e)) return false
   const chord = chordFromEvent(e)
   if (chord === '') return false
   for (const command of commandsForChord(chord)) {

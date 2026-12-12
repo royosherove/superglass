@@ -9,7 +9,6 @@ import {
   CLASSIC_BARS_SAYS,
   classicBarsAre,
   CLOSE,
-  closedIt,
   closedPanel,
   CONNECTS_SHORT,
   howItIsTold,
@@ -1208,7 +1207,7 @@ test('Escape, rung by rung: in Observe with a shape pressed, the record and Prop
   await onePage(page, SHEET_NAMES.properties, 'after the record went')
   await page.keyboard.press('Escape')
   await nothingAtRight(page, 'after the page went')
-  await expect(page.locator(SAID)).toHaveText(closedIt(SHEET_NAMES.properties))
+  await expect(page.locator(SAID)).toHaveText(closedPanel(SHEET_NAMES.properties, await keyOf(page, 'view.panel.inspector')))
 
   // A tool other than Select. The Connector tool is put down by the stage itself, which keeps the key and tells Escape's door: one press goes back to Select, and says so by that tool's own title.
   await page.keyboard.press('c')
@@ -1223,7 +1222,7 @@ test('Escape, rung by rung: in Observe with a shape pressed, the record and Prop
     await onePage(page, SHEET_NAMES.properties)
     await page.keyboard.press('Escape')
     await nothingAtRight(page)
-    await expect(page.locator(SAID)).toHaveText(closedIt(SHEET_NAMES.properties))
+    await expect(page.locator(SAID)).toHaveText(closedPanel(SHEET_NAMES.properties, await keyOf(page, 'view.panel.inspector')))
   }
   // A shape armed to be placed, by the key / and its row, is the stage's to put down too: with nothing placed, the same sentence.
   await propertiesClosedAnew()
@@ -1252,12 +1251,12 @@ test('Escape, rung by rung: in Observe with a shape pressed, the record and Prop
   await page.mouse.up()
   await settled(page)
   expect(await standsAt(), 'the drag was called off').toEqual(stoodAt)
-  await expect(page.locator(SAID)).toHaveText(closedIt(SHEET_NAMES.properties))
+  await expect(page.locator(SAID)).toHaveText(closedPanel(SHEET_NAMES.properties, await keyOf(page, 'view.panel.inspector')))
   // The press of that drag took the shape in hand: one more press lets go of it, and says nothing.
   await page.keyboard.press('Escape')
   await noneSelected(page)
   await settled(page)
-  await expect(page.locator(SAID)).toHaveText(closedIt(SHEET_NAMES.properties))
+  await expect(page.locator(SAID)).toHaveText(closedPanel(SHEET_NAMES.properties, await keyOf(page, 'view.panel.inspector')))
   // The Hand tool is the command's to put down: one press goes back to Select, and says so by that tool's own title.
   await page.keyboard.press('h')
   await toolIs(page, 'hand')
