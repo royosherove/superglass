@@ -13,9 +13,10 @@ import { DIMMED_OPACITY, MIN_HEAD_PX, MIN_LINE_PX } from '../edges/look'
 import { useEdgeOutOfFocus } from '../edges/rules'
 import { pixelGrowth, worldPerPixel } from '../edges/screen'
 import { noRaycast } from '../interaction/view/screen'
-import { HOME_LOOP_LOOK } from './drawn'
-import { HEAD_NUMBERS, HEADS_ROOM, PIECE_NUMBERS, PIECES_ROOM, roomOf } from './sheaves'
+import { HOME_LOOP_LOOK, HOME_LOOP_TRAVEL } from './drawn'
+import { HEAD_NUMBERS, HEADS_ROOM, PIECE_NUMBERS, PIECES_ROOM, placeTravellers, roomOf, TRAVELLERS_ROOM } from './sheaves'
 import type { LoopSheaf } from './sheaves'
+import type { TravelClock } from './travelClock'
 
 export interface HomeLoopSheafProps {
   sheaf: LoopSheaf
@@ -23,6 +24,8 @@ export interface HomeLoopSheafProps {
   points: Float32Array
   written: number
   tinted: number
+  /** The clock of what travels round the loops while it plays: read every frame, never rendered from. */
+  travel: TravelClock
 }
 
 /** What the library is handed as the line's colours, with one piece of no length as its points. The sheaf's arrays take their place at once. */
@@ -77,18 +80,25 @@ function sizeHeads(mesh: InstancedMesh, sheaf: LoopSheaf, { turned, grown }: Hea
 
 const noLeast = () => 0
 
+/** A traveller is never shorter on the screen than this many pixels: the same share of an arrowhead's least as its size is of an arrowhead's. */
+const MIN_TRAVELLER_PX = HOME_LOOP_TRAVEL.size * MIN_HEAD_PX
+
 /**
  * The loops of one sheaf on the stage: ONE line of all their pieces and ONE mesh of all their arrowheads, each
  * loop in its own colour, drawn from the arrays of the sheaf (sheaves.ts). The line and the arrowhead are the
  * connector's own: the same material, the same cone, the same least sizes on the screen, the same way of being
  * faint. A loop glows in no run, wears no lens and takes no pointer.
  *
+ * While it plays, ONE more mesh draws the small arrowheads that travel round its loops; it is not drawn while
+ * nothing plays, and a frame only writes the matrices that stand (`placeTravellers`).
+ *
  * A loop that lies otherwise is written into the arrays that stand; nothing is made anew for it. Only when the
  * sheaf needs more room are its arrays, and with them the line's geometry and the mesh of arrowheads, made anew.
  */
-export const HomeLoopSheaf = memo(function HomeLoopSheaf({ sheaf, points, written, tinted }: HomeLoopSheafProps) {
+export const HomeLoopSheaf = memo(function HomeLoopSheaf({ sheaf, points, written, tinted, travel }: HomeLoopSheafProps) {
   const line = useRef<EdgeLineObject>(null)
   const cones = useRef<InstancedMesh<BufferGeometry, MeshBasicMaterial>>(null)
+  const travelling = useRef<InstancedMesh<BufferGeometry, MeshBasicMaterial>>(null)
   // The stage draws on demand and cannot see a change of the arrays behind its back: every one asks for a frame.
   const invalidate = useThree((s) => s.invalidate)
   const outOfFocus = useEdgeOutOfFocus(sheaf.layers)
@@ -102,20 +112,26 @@ export const HomeLoopSheaf = memo(function HomeLoopSheaf({ sheaf, points, writte
   useLayoutEffect(() => {
     const object = line.current
     const heads = cones.current
-    if (!object || !heads) return
+    const travellers = travelling.current
+    if (!object || !heads || !travellers) return
     tuneLineMaterial(object.material)
     object.geometry.setPositions(sheaf.points)
     object.geometry.setColors(sheaf.colours)
     heads.instanceColor = new InstancedBufferAttribute(sheaf.headColours, 3)
+    travellers.instanceColor = new InstancedBufferAttribute(sheaf.travellerColours, 3)
     // The loops move without the bounds being worked out again: culling by bounds would hide them.
     object.frustumCulled = false
     heads.frustumCulled = false
+    travellers.frustumCulled = false
+    // Until a frame finds that it plays, nothing travels.
+    travellers.visible = false
   }, [sheaf, noPoints])
 
   useLayoutEffect(() => {
     const object = line.current
     const heads = cones.current
-    if (!object || !heads) return
+    const travellers = travelling.current
+    if (!object || !heads || !travellers) return
     const count = sheaf.ids.length
     object.geometry.instanceCount = count * PIECES_ROOM
     const places = (object.geometry.attributes.instanceStart as InterleavedBufferAttribute).data
@@ -123,6 +139,7 @@ export const HomeLoopSheaf = memo(function HomeLoopSheaf({ sheaf, points, writte
     places.addUpdateRange(0, count * PIECES_ROOM * PIECE_NUMBERS)
     places.needsUpdate = true
     heads.count = count * HEADS_ROOM
+    travellers.count = count * TRAVELLERS_ROOM
     for (let head = 0; head < heads.count; head++) {
       const first = head * HEAD_NUMBERS
       orientation({ x: sheaf.heads[first + 3], y: sheaf.heads[first + 4], z: sheaf.heads[first + 5] }).toArray(headsDrawn.turned, head * 4)
@@ -136,20 +153,25 @@ export const HomeLoopSheaf = memo(function HomeLoopSheaf({ sheaf, points, writte
   useLayoutEffect(() => {
     const object = line.current
     const heads = cones.current
-    if (!object || !heads?.instanceColor) return
+    const travellers = travelling.current
+    if (!object || !heads?.instanceColor || !travellers?.instanceColor) return
     ;(object.geometry.attributes.instanceColorStart as InterleavedBufferAttribute).data.needsUpdate = true
     heads.instanceColor.needsUpdate = true
+    travellers.instanceColor.needsUpdate = true
     invalidate()
   }, [sheaf, noPoints, tinted, invalidate])
 
   useFrame(({ camera, size: { height } }) => {
     const object = line.current
     const heads = cones.current
-    if (!object || !heads) return
+    const travellers = travelling.current
+    if (!object || !heads || !travellers) return
     const alpha = fadeNow(fade)
-    // On a layer that is yet to be revealed there is no loop.
+    const { lap } = travel
+    // On a layer that is yet to be revealed there is no loop, and while nothing plays nothing travels.
     object.visible = !fadedOut(alpha)
     heads.visible = object.visible
+    travellers.visible = object.visible && lap !== null
     if (!object.visible) return
     // Faint, a line is see-through: its pieces must then not overlap, and it is drawn after the arrowheads, which
     // keep writing depth, so that under a head the line fails the depth test instead of showing through.
@@ -175,6 +197,13 @@ export const HomeLoopSheaf = memo(function HomeLoopSheaf({ sheaf, points, writte
             return MIN_HEAD_PX * worldPerPixel(camera, height, spot)
           }
     if (sizeHeads(heads, sheaf, headsDrawn, least)) heads.instanceMatrix.needsUpdate = true
+    if (lap === null) return
+    // What travels is as faint as its loops, and is drawn with their arrowheads.
+    fadeMaterial(travellers.material, alpha, true)
+    travellers.renderOrder = heads.renderOrder
+    const lens = pixelGrowth(camera, height) !== 0
+    placeTravellers(sheaf, lap, (at) => MIN_TRAVELLER_PX * (lens ? worldPerPixel(camera, height, at) : pixel), travellers.instanceMatrix.array as Float32Array)
+    travellers.instanceMatrix.needsUpdate = true
   })
 
   return (
@@ -196,6 +225,10 @@ export const HomeLoopSheaf = memo(function HomeLoopSheaf({ sheaf, points, writte
         raycast={noRaycast}
       />
       <instancedMesh ref={cones} name={`home-loop-heads:${sheaf.key}`} args={[undefined, undefined, room * HEADS_ROOM]} raycast={noRaycast}>
+        <primitive object={coneGeometry()} attach="geometry" />
+        <meshBasicMaterial toneMapped={false} polygonOffset polygonOffsetFactor={0} polygonOffsetUnits={depthBias} />
+      </instancedMesh>
+      <instancedMesh ref={travelling} name={`home-loop-travellers:${sheaf.key}`} args={[undefined, undefined, room * TRAVELLERS_ROOM]} raycast={noRaycast}>
         <primitive object={coneGeometry()} attach="geometry" />
         <meshBasicMaterial toneMapped={false} polygonOffset polygonOffsetFactor={0} polygonOffsetUnits={depthBias} />
       </instancedMesh>

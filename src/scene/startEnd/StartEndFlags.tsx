@@ -5,6 +5,7 @@ import type { Group, Object3D, ShaderMaterial } from 'three'
 import { useRun } from '../../factory'
 import { nodeStandingTopY } from '../../model/geometry'
 import type { ArchDocument, ID, NodeItem } from '../../model/types'
+import { somethingPlays } from '../../sim/pulse'
 import { useSim } from '../../sim/simStore'
 import { flagBox, sizeForRoom } from '../../startEnd/flag/forms'
 import type { FlagKind, FlagSize } from '../../startEnd/flag/forms'
@@ -251,11 +252,6 @@ function kindOf(points: PointsOfShape): FlagKind {
 }
 
 const place = new Vector3()
-
-/** Whether the stage is drawn anyway: a run plays in AI factory, or Basic's data flow runs. */
-function somethingPlays(): boolean {
-  return useUI.getState().appMode === 'factory' ? useRun.getState().playing : useSim.getState().playing
-}
 
 /** What the flags remember from one drawing to the next. */
 interface Memory {

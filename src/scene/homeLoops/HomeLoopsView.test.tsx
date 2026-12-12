@@ -1,22 +1,33 @@
 // @vitest-environment jsdom
-import { advance, createRoot, extend } from '@react-three/fiber'
+import { advance, createRoot, extend, useFrame } from '@react-three/fiber'
 import type { ReconcilerRoot, RootStore } from '@react-three/fiber'
 import { act } from 'react'
 import * as THREE from 'three'
 import type { WebGLRenderer } from 'three'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+// The dive of the camera through the layers, as far as a loop asks about it: a layer is as present as a row says, and wholly there where it says nothing.
+const dive = vi.hoisted(() => ({ presence: new Map<string, number>() }))
+vi.mock('../layerDive', async (original) => {
+  const real = await original<typeof import('../layerDive')>()
+  return { ...real, presenceOpacity: (id: string) => dive.presence.get(id) ?? real.presenceOpacity(id) }
+})
+
+import { driveByMovie } from '../../factory/movie/driving'
+import { useRun } from '../../factory/runStore'
 import { createDocument, createLayer, createNode } from '../../model/defaults'
 import { putHomeLoop } from '../../model/homeLoop'
 import { layerElevation } from '../../model/layers'
 import type { ArchDocument } from '../../model/types'
 import { LIMITS } from '../../model/validate'
 import { loadSample } from '../../samples'
+import { useSim } from '../../sim/simStore'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { DIMMED_OPACITY } from '../edges/look'
 import { HOME_LOOP_LOOK } from './drawn'
 import { HomeLoopsView } from './HomeLoopsView'
-import { PIECE_NUMBERS } from './sheaves'
+import { PIECE_NUMBERS, PIECES_ROOM, TRAVELLERS_ROOM } from './sheaves'
 import type { LoopStanding } from './sheaves'
 
 /** Which loops the scene holds on a frame, with no graphics card behind it: the testing example of one home and three ends. */
@@ -161,7 +172,8 @@ describe('the loops on the stage', () => {
     act(() => useDoc.getState().setDocument(homeWithMany(24)))
     mount()
     const few = count()
-    expect(few).toEqual({ meshes: 24, materials: 24, geometries: 13 })
+    // Twelve depth slots, each a line, a mesh of arrowheads and a mesh of what travels while it plays; every arrowhead is the one cone.
+    expect(few).toEqual({ meshes: 36, materials: 36, geometries: 13 })
     act(() => useDoc.getState().setDocument(homeWithMany(LIMITS.loops)))
     expect(names()).toHaveLength(LIMITS.loops)
     expect(count()).toEqual(few)
@@ -175,7 +187,7 @@ describe('the loops on the stage', () => {
     })
     mount()
     expect(names()).toHaveLength(48)
-    expect(count()).toEqual({ meshes: 24, materials: 24, geometries: 13 })
+    expect(count()).toEqual({ meshes: 36, materials: 36, geometries: 13 })
   })
 
   it('loops between other layers are drawn by meshes of their own, faint when one of their layers is out of focus', () => {
@@ -324,5 +336,289 @@ describe('the loops on the stage', () => {
     expect(kept.filter((thing) => !materials.has(thing as THREE.Material) && !geometries.has(thing as THREE.BufferGeometry))).toEqual([])
     const cone = headsOf((standing().get('h_east') as LoopStanding).sheaf).geometry
     expect(freed.has(cone)).toBe(false)
+  })
+})
+
+const travellersOf = (sheaf: string) => group()?.getObjectByName(`home-loop-travellers:${sheaf}`) as THREE.InstancedMesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>
+
+/** Where the tip of each small arrowhead stands that the scene draws on a loop right now, by its number among the loop's three. */
+function travelling(id: string): Map<number, { x: number; z: number }> {
+  const { sheaf, firstPiece } = standing().get(id) as LoopStanding
+  const mesh = travellersOf(sheaf)
+  const drawn = new Map<number, { x: number; z: number }>()
+  if (!mesh.visible) return drawn
+  const placed = new THREE.Matrix4()
+  for (let k = 0; k < TRAVELLERS_ROOM; k++) {
+    const instance = (firstPiece / PIECES_ROOM) * TRAVELLERS_ROOM + k
+    if (instance >= mesh.count) continue
+    mesh.getMatrixAt(instance, placed)
+    if (new THREE.Vector3().setFromMatrixScale(placed).y > 0) drawn.set(k, { x: placed.elements[12], z: placed.elements[14] })
+  }
+  return drawn
+}
+
+/** How many small arrowheads the scene draws on all the loops right now. */
+const travellers = (): number => [...standing().keys()].reduce((sum, id) => sum + travelling(id).size, 0)
+
+/** One frame of the stage, this many seconds after the last. */
+const after = (seconds: number): void => act(() => advance(store.getState().clock.elapsedTime + seconds))
+
+/** Frames of the stage for this many seconds of watching, a tenth of a second each: a longer frame counts as a tenth. */
+function watch(seconds: number): void {
+  for (let frames = Math.round(seconds * 10); frames > 0; frames--) after(0.1)
+}
+
+/** Every number that the scene draws the loops at rest from: the pieces and the colours of each line, the matrices and the colours of its arrowheads. */
+function atRest(): number[][] {
+  return [...new Set([...standing().values()].map(({ sheaf }) => sheaf))].flatMap((sheaf) => {
+    const { instanceStart, instanceColorStart } = (lineOf(sheaf) as THREE.Mesh).geometry.attributes
+    const heads = headsOf(sheaf)
+    return [(instanceStart as THREE.InterleavedBufferAttribute).data.array, (instanceColorStart as THREE.InterleavedBufferAttribute).data.array, heads.instanceMatrix.array, (heads.instanceColor as THREE.InstancedBufferAttribute).array, [heads.count]].map((numbers) => Array.from(numbers))
+  })
+}
+
+/** The example of loops on a drawing that plays, in this interface, on the stage and at rest. */
+function mountPlaying(app: 'basic' | 'factory'): void {
+  useUI.getState().setAppMode(app)
+  useDoc.getState().setDocument(loadSample('loops-play')!)
+  mount()
+  after(1 / 30)
+}
+
+const LOOPS = ['h_checks', 'h_ci', 'h_review', 'h_ticket', 'h_approver']
+
+describe('the loops while it plays', () => {
+  afterEach(() => {
+    act(() => {
+      useSim.getState().pause()
+      useRun.getState().pause()
+      useUI.setState({ exporting: false })
+    })
+    driveByMovie(false)
+    dive.presence.clear()
+    vi.unstubAllGlobals()
+    useUI.getState().setAppMode('factory')
+  })
+
+  it('while the data flow plays, three small arrowheads travel round each loop', () => {
+    mountPlaying('basic')
+    expect(travellers()).toBe(0)
+    act(() => useSim.getState().play())
+    expect(useSim.getState().playing).toBe(true)
+    // The frame in which it begins: every loop is at the beginning of its lap, its first traveller under its home.
+    after(1 / 30)
+    for (const id of LOOPS) expect(travelling(id).has(0)).toBe(false)
+    expect(travellers()).toBeGreaterThan(0)
+    // Through one lap of six seconds each of the three is seen on every loop, and a traveller is elsewhere a moment later.
+    const seen = new Map(LOOPS.map((id) => [id, new Set<number>()]))
+    let last = travelling('h_review').get(1)
+    for (let step = 0; step < 60; step++) {
+      after(0.1)
+      for (const id of LOOPS) for (const k of travelling(id).keys()) seen.get(id)?.add(k)
+      const now = travelling('h_review').get(1)
+      if (last && now) expect(Math.hypot(now.x - last.x, now.z - last.z)).toBeGreaterThan(1)
+      last = now
+    }
+    expect([...seen].map(([id, ks]) => [id, [...ks].sort()])).toEqual(LOOPS.map((id) => [id, [0, 1, 2]]))
+    expect(travellers()).toBeLessThanOrEqual(3 * LOOPS.length)
+  })
+
+  it('while a run plays in AI factory they travel too, also while the run itself rests at a step', () => {
+    mountPlaying('factory')
+    expect(travellers()).toBe(0)
+    act(() => useRun.getState().play())
+    expect(useRun.getState().playing).toBe(true)
+    after(1 / 30)
+    watch(1)
+    // Nothing on this stage moves the run on: its time stands, and the travellers go by the watching.
+    const time = useRun.getState().time
+    const first = travelling('h_review').get(0)
+    watch(0.5)
+    expect(useRun.getState().time).toBe(time)
+    expect(travelling('h_review').get(0)?.x).toBeGreaterThan((first as { x: number }).x + 1)
+    act(() => useRun.getState().pause())
+    after(1 / 30)
+    expect(travellers()).toBe(0)
+  })
+
+  it('a step taken while it is paused moves no traveller', () => {
+    mountPlaying('factory')
+    act(() => useRun.getState().stepForward())
+    after(1 / 30)
+    watch(1)
+    expect(useRun.getState().playing).toBe(false)
+    expect(travellers()).toBe(0)
+    // In Basic a burst sent while the data flow is paused moves packets, and the flow does not play.
+    act(() => useUI.getState().setAppMode('basic'))
+    act(() => useSim.getState().burst())
+    after(1 / 30)
+    watch(1)
+    expect(useSim.getState().playing).toBe(false)
+    expect(travellers()).toBe(0)
+  })
+
+  it('when it pauses, the next frame draws no traveller and the arrays are as before it played', () => {
+    mountPlaying('basic')
+    const rest = atRest()
+    act(() => useSim.getState().play())
+    after(1 / 30)
+    watch(1.4)
+    expect(travellers()).toBeGreaterThan(0)
+    act(() => useSim.getState().pause())
+    after(1 / 30)
+    expect(travellers()).toBe(0)
+    for (const id of LOOPS) expect(travellersOf((standing().get(id) as LoopStanding).sheaf).visible).toBe(false)
+    expect(atRest()).toEqual(rest)
+    // Played again, it begins anew: the first traveller of every loop is under its home again.
+    act(() => useSim.getState().play())
+    after(1 / 30)
+    for (const id of LOOPS) expect(travelling(id).has(0)).toBe(false)
+  })
+
+  it('the frame in which a run ends draws no traveller', () => {
+    // What moves a run on does so ahead of everything else of a frame, and may end the run inside it.
+    let ends = false
+    function EndsTheRun() {
+      useFrame(() => {
+        if (ends) useRun.setState({ playing: false })
+      }, -2)
+      return null
+    }
+    useUI.getState().setAppMode('factory')
+    useDoc.getState().setDocument(loadSample('loops-play')!)
+    act(() => {
+      store = root.render(
+        <>
+          <EndsTheRun />
+          <HomeLoopsView />
+        </>,
+      )
+    })
+    act(() => useRun.getState().play())
+    after(1 / 30)
+    watch(1)
+    expect(travellers()).toBeGreaterThan(0)
+    ends = true
+    after(1 / 30)
+    expect(useRun.getState().playing).toBe(false)
+    expect(travellers()).toBe(0)
+  })
+
+  it('with less motion asked for no traveller is drawn; while a picture is made or a movie drives they are', () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('prefers-reduced-motion') }))
+    for (const app of ['basic', 'factory'] as const) {
+      mountPlaying(app)
+      act(() => (app === 'basic' ? useSim : useRun).getState().play())
+      after(1 / 30)
+      watch(1)
+      expect(travellers()).toBe(0)
+      // A picture or a clip that is being made is not watched: it moves as always, from the beginning of a lap.
+      act(() => useUI.setState({ exporting: true }))
+      after(1 / 30)
+      watch(1)
+      expect(travellers()).toBeGreaterThan(0)
+      act(() => useUI.setState({ exporting: false }))
+      after(1 / 30)
+      expect(travellers()).toBe(0)
+      // A movie that drives was chosen to be played.
+      driveByMovie(true)
+      after(1 / 30)
+      watch(1)
+      expect(travellers()).toBeGreaterThan(0)
+      driveByMovie(false)
+      act(() => (app === 'basic' ? useSim : useRun).getState().pause())
+      act(() => root.unmount())
+      root = createRoot(document.createElement('canvas'))
+      void root.configure({ gl: store.getState().gl, frameloop: 'never', dpr: 1, size: { width: 800, height: 600, top: 0, left: 0 }, orthographic: true, camera: { position: [0, 500, 0], zoom: 1 } })
+    }
+  })
+
+  it('a faint loop has faint travellers, and a loop on a layer not yet shown has none', () => {
+    useUI.getState().setAppMode('basic')
+    const sample = loadSample('loops-play')!
+    const upper = createLayer('Upper', 1, 'l_upper')
+    useDoc.getState().setDocument({ ...sample, layers: [...sample.layers, upper], nodes: { ...sample.nodes, n_ticket: { ...sample.nodes.n_ticket, layerId: upper.id } } })
+    mount()
+    act(() => useSim.getState().play())
+    after(1 / 30)
+    watch(1)
+    const [ground, up] = ['h_review', 'h_ticket'].map((id) => travellersOf((standing().get(id) as LoopStanding).sheaf))
+    const faint = (mesh: THREE.InstancedMesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>) => (mesh.material.transparent ? mesh.material.blendAlpha : 1)
+    expect([ground.visible, up.visible, faint(ground), faint(up)]).toEqual([true, true, 1, 1])
+    expect(travelling('h_ticket').size).toBeGreaterThan(0)
+    // The ground layer alone in focus: what travels on the loop that ends on the upper layer is as faint as its loop.
+    act(() => useUI.setState({ focusLayerIds: [useDoc.getState().doc.groundLayerId] }))
+    after(0.1)
+    expect([faint(ground), faint(up)]).toEqual([1, DIMMED_OPACITY])
+    expect(faint(headsOf((standing().get('h_ticket') as LoopStanding).sheaf))).toBe(DIMMED_OPACITY)
+    // The upper layer is not shown yet: its loop is not drawn and nothing travels on it.
+    dive.presence.set(upper.id, 0)
+    after(0.1)
+    expect([ground.visible, up.visible]).toEqual([true, false])
+    expect(travelling('h_ticket').size).toBe(0)
+    expect(travelling('h_review').size).toBeGreaterThan(0)
+  })
+
+  it('far out a traveller is grown back from its tip to three pixels', () => {
+    mountPlaying('basic')
+    act(() => useSim.getState().play())
+    after(1 / 30)
+    watch(1.2)
+    const sized = () => {
+      const { sheaf, firstPiece } = standing().get('h_review') as LoopStanding
+      const placed = new THREE.Matrix4()
+      travellersOf(sheaf).getMatrixAt((firstPiece / PIECES_ROOM) * TRAVELLERS_ROOM, placed)
+      return new THREE.Vector3().setFromMatrixScale(placed).y
+    }
+    expect(sized()).toBeCloseTo(9, 5)
+    // A tenth of the zoom: a pixel covers ten units of the diagram.
+    act(() => {
+      const { camera } = store.getState()
+      camera.zoom = 0.1
+      camera.updateProjectionMatrix()
+    })
+    after(0)
+    expect(sized()).toBeCloseTo(30, 5)
+  })
+
+  it('while it plays, 2,000 loops are drawn by as many meshes and materials as twenty-four', () => {
+    useUI.getState().setAppMode('basic')
+    act(() => useDoc.getState().setDocument(homeWithMany(24)))
+    mount()
+    // Such a drawing has no connector and Play declines on it: the fact that it plays is laid here.
+    act(() => useSim.setState({ playing: true }))
+    after(1 / 30)
+    watch(1)
+    const few = count()
+    expect(few).toEqual({ meshes: 36, materials: 36, geometries: 13 })
+    expect(travellers()).toBeGreaterThan(24)
+    // A drawing that is laid anew stops what played.
+    act(() => useDoc.getState().setDocument(homeWithMany(LIMITS.loops)))
+    act(() => useSim.setState({ playing: true }))
+    after(1 / 30)
+    watch(1)
+    expect(travellers()).toBeGreaterThan(LIMITS.loops)
+    expect(count()).toEqual(few)
+    act(() => useSim.setState({ playing: false }))
+  })
+
+  it('playing changes nothing of the document, and Undo has no step for it', () => {
+    for (const app of ['basic', 'factory'] as const) {
+      mountPlaying(app)
+      const { doc, past } = useDoc.getState()
+      const kept = JSON.stringify(doc)
+      act(() => (app === 'basic' ? useSim : useRun).getState().play())
+      after(1 / 30)
+      for (let step = 0; step < 30; step++) after(0.1)
+      expect(travellers()).toBeGreaterThan(0)
+      act(() => (app === 'basic' ? useSim : useRun).getState().pause())
+      after(1 / 30)
+      expect(useDoc.getState().doc).toBe(doc)
+      expect(JSON.stringify(useDoc.getState().doc)).toBe(kept)
+      expect(useDoc.getState().past).toBe(past)
+      act(() => root.unmount())
+      root = createRoot(document.createElement('canvas'))
+      void root.configure({ gl: store.getState().gl, frameloop: 'never', dpr: 1, size: { width: 800, height: 600, top: 0, left: 0 }, orthographic: true, camera: { position: [0, 500, 0], zoom: 1 } })
+    }
   })
 })

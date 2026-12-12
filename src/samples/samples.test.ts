@@ -230,13 +230,14 @@ describe('sample registry', () => {
       'art-test',
       'loops',
       'loops-nested',
+      'loops-play',
     ])
-    expect(SAMPLES.filter((s) => s.testing).map((s) => s.id)).toEqual(['tiny', 'kitchen', 'art-test', 'loops', 'loops-nested'])
+    expect(SAMPLES.filter((s) => s.testing).map((s) => s.id)).toEqual(['tiny', 'kitchen', 'art-test', 'loops', 'loops-nested', 'loops-play'])
   })
 
   it('lists the showcase of the pack as "Shape pack", and keeps the diagrams for testing out of the examples browser', () => {
     expect(SAMPLES.find((s) => s.id === 'factory-pack')).toMatchObject({ name: 'Shape pack' })
-    expect(SAMPLES.filter((s) => s.unlisted).map((s) => s.id)).toEqual(['tiny', 'kitchen', 'art-test', 'loops', 'loops-nested'])
+    expect(SAMPLES.filter((s) => s.unlisted).map((s) => s.id)).toEqual(['tiny', 'kitchen', 'art-test', 'loops', 'loops-nested', 'loops-play'])
     // Exactly the diagrams for testing are left out: an example nobody can find is no example, and a fixture is
     // not something to offer a person. They still open by id, which is how tests and screenshots ask for them.
     for (const sample of SAMPLES) expect(sample.unlisted === true, sample.id).toBe(sample.testing === true)

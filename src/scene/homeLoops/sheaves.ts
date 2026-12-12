@@ -1,10 +1,11 @@
-import type { LaidHomeLoop } from '../../geometry/homeLoopLayout'
+import type { HomeLoopSpan, LaidHomeLoop } from '../../geometry/homeLoopLayout'
 import { homeLoopsOf } from '../../model/homeLoop'
 import { layerElevation } from '../../model/layers'
 import type { ArchDocument, Color, ID, NodeItem } from '../../model/types'
+import type { HeadPlacement } from '../edges/layout'
 import type { EdgeLayers } from '../edges/rules'
 import { linearColor } from '../flow/packetBuffers'
-import { drawnHomeLoop, HOME_LOOP_LOOK } from './drawn'
+import { drawnHomeLoop, HOME_LOOP_LOOK, HOME_LOOP_TRAVEL, travellerAt } from './drawn'
 import type { DrawnHomeLoop } from './drawn'
 
 /**
@@ -62,11 +63,22 @@ const MOST_STRETCHES = 9
 export const PIECES_ROOM = 2 * (HOME_LOOP_LOOK.mostPieces - 1 + MOST_STRETCHES)
 /** The arrowheads a loop has room for. */
 export const HEADS_ROOM = 2
+/** The travellers a loop has room for while it plays. */
+export const TRAVELLERS_ROOM = HOME_LOOP_TRAVEL.travellers
+/** The numbers of a traveller where it is drawn from: a matrix, as a mesh of many holds one for each. */
+export const TRAVELLER_NUMBERS = 16
 /** The numbers of a piece: where it begins and where it ends. Its two colours are as many. */
 export const PIECE_NUMBERS = 6
 /** The numbers of an arrowhead: its tip, the way it points, then how wide, how long and how thick it is. A head that is not there is all zeros. */
 export const HEAD_NUMBERS = 9
 const COLOUR_NUMBERS = 3
+
+/** What travels on a loop reads of it: how it lies, the stretches of both its halves that are shown, and its height. */
+export interface TravelledLoop {
+  laid: LaidHomeLoop
+  shown: readonly HomeLoopSpan[]
+  height: number
+}
 
 /** The loops that are drawn together, as the arrays their line and their arrowheads are drawn from. */
 export interface LoopSheaf {
@@ -75,14 +87,17 @@ export interface LoopSheaf {
   readonly layers: EdgeLayers
   /** The loops that stand in it: each has the room of its place in this list. */
   readonly ids: ID[]
+  /** What travels on each of them reads, by its place in `ids`: kept from when the loop was last written, so that no frame asks an outline. */
+  readonly travelled: TravelledLoop[]
   /**
-   * The pieces of its loops and their colours, the arrowheads and theirs. Made anew, with twice the room, when a
-   * loop comes and finds none: never when a loop only lies otherwise.
+   * The pieces of its loops and their colours, the arrowheads and theirs, and the colours of what travels on
+   * them. Made anew, with twice the room, when a loop comes and finds none: never when a loop only lies otherwise.
    */
   points: Float32Array
   colours: Float32Array
   heads: Float32Array
   headColours: Float32Array
+  travellerColours: Float32Array
   /** One more whenever a place was written or the count of its loops changed, and whenever a colour was. */
   written: number
   tinted: number
@@ -113,6 +128,7 @@ const ARRAYS = [
   ['colours', PIECES_ROOM * PIECE_NUMBERS],
   ['heads', HEADS_ROOM * HEAD_NUMBERS],
   ['headColours', HEADS_ROOM * COLOUR_NUMBERS],
+  ['travellerColours', TRAVELLERS_ROOM * COLOUR_NUMBERS],
 ] as const
 
 /** How many loops the arrays of a sheaf have room for. */
@@ -178,7 +194,43 @@ function writeColours(sheaf: LoopSheaf, seat: number, color: Color): void {
   }
   paint(sheaf.colours, seat * PIECES_ROOM * PIECE_NUMBERS, 2 * PIECES_ROOM)
   paint(sheaf.headColours, seat * HEADS_ROOM * COLOUR_NUMBERS, HEADS_ROOM)
+  paint(sheaf.travellerColours, seat * TRAVELLERS_ROOM * COLOUR_NUMBERS, TRAVELLERS_ROOM)
   sheaf.tinted++
+}
+
+/** The one arrowhead that every traveller is stood as, one after another, before its matrix is written. */
+const traveller: HeadPlacement = { kind: 'arrow', at: { x: 0, y: 0, z: 0 }, direction: { x: 0, y: 0, z: 0 }, length: 0, width: 0, thickness: 0 }
+
+/**
+ * Places the travellers of a sheaf for a frame: writes the matrix of each into `matrices`, sixteen numbers each,
+ * in the rooms of its loops. Traveller k of a loop is k parts of a lap ahead of `lap` (how much of a lap is
+ * behind the first, 0 up to 1), so they stand evenly apart and every loop is at the same place of its lap. A
+ * traveller lies flat with its tip on the line, as the house turns an arrowhead that points that way: across the
+ * line on the plane, along it, and thin from above. One that is shorter than `least` says for its tip is grown
+ * back from the tip to that length. One that has no place now has no size. Only numbers are written:
+ * nothing is made.
+ */
+export function placeTravellers(sheaf: LoopSheaf, lap: number, least: (tip: HeadPlacement['at']) => number, matrices: Float32Array): void {
+  for (let seat = 0; seat < sheaf.ids.length; seat++) {
+    const { laid, shown, height } = sheaf.travelled[seat]
+    for (let k = 0; k < TRAVELLERS_ROOM; k++) {
+      const first = (seat * TRAVELLERS_ROOM + k) * TRAVELLER_NUMBERS
+      const place = lap + k / TRAVELLERS_ROOM
+      matrices.fill(0, first, first + TRAVELLER_NUMBERS)
+      matrices[first + 15] = 1
+      if (!travellerAt(laid, shown, place - Math.floor(place), height, traveller)) continue
+      const { at, direction } = traveller
+      const grow = Math.max(1, least(at) / traveller.length)
+      matrices[first] = direction.z * traveller.width * grow
+      matrices[first + 2] = -direction.x * traveller.width * grow
+      matrices[first + 4] = direction.x * traveller.length * grow
+      matrices[first + 6] = direction.z * traveller.length * grow
+      matrices[first + 9] = -traveller.thickness * grow
+      matrices[first + 12] = at.x
+      matrices[first + 13] = at.y
+      matrices[first + 14] = at.z
+    }
+  }
 }
 
 /** What was last drawn of a loop, and from what. */
@@ -209,10 +261,12 @@ export function createHomeLoopSheaves(): HomeLoopSheaves {
       const was = standing.get(moved)
       carry(sheaf, last, seat)
       sheaf.ids[seat] = moved
+      sheaf.travelled[seat] = sheaf.travelled[last]
       if (was) stand(sheaf, moved, seat, was.pieces, was.heads)
       sheaf.tinted++
     }
     sheaf.ids.pop()
+    sheaf.travelled.pop()
     sheaf.written++
     standing.delete(id)
     kept.delete(id)
@@ -226,10 +280,12 @@ export function createHomeLoopSheaves(): HomeLoopSheaves {
       slot,
       layers: { source: home.layerId, target: end.layerId },
       ids: [],
+      travelled: [],
       points: new Float32Array(PIECES_ROOM * PIECE_NUMBERS),
       colours: new Float32Array(PIECES_ROOM * PIECE_NUMBERS),
       heads: new Float32Array(HEADS_ROOM * HEAD_NUMBERS),
       headColours: new Float32Array(HEADS_ROOM * COLOUR_NUMBERS),
+      travellerColours: new Float32Array(TRAVELLERS_ROOM * COLOUR_NUMBERS),
       written: 0,
       tinted: 0,
     }
@@ -273,6 +329,7 @@ export function createHomeLoopSheaves(): HomeLoopSheaves {
       const pieces = places ? writePlaces(sheaf, seat, drawn) : (was?.pieces ?? 0)
       if (colours) writeColours(sheaf, seat, drawn.color)
       stand(sheaf, loop.id, seat, pieces, Math.min(drawn.heads.length, HEADS_ROOM))
+      sheaf.travelled[seat] = { laid: loop.laid, shown: drawn.shown, height: drawn.height }
       kept.set(loop.id, { ...loop, drawn, sheaf })
     }
     for (const sheaf of [...sheaves.values()]) if (sheaf.ids.length === 0) sheaves.delete(sheaf.key)

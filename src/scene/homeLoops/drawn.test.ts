@@ -5,7 +5,8 @@ import { createDocument, createNode } from '../../model/defaults'
 import { putHomeLoop } from '../../model/homeLoop'
 import { arrowSize } from '../edges/look'
 import { tintOn } from '../edges/tint'
-import { drawnHomeLoop, HOME_LOOP_LOOK, ringHeads, spanSegments } from './drawn'
+import type { HeadPlacement } from '../edges/layout'
+import { drawnHomeLoop, HOME_LOOP_LOOK, HOME_LOOP_TRAVEL, ringHeads, spanSegments, travellerAt } from './drawn'
 
 type Spans = ReturnType<typeof shownSpans>
 
@@ -111,6 +112,109 @@ describe('the arrowheads of a loop', () => {
   })
 })
 
+/** The arrowhead that travels this loop at a place of its lap, where the whole of each half is drawn unless `shown` says otherwise; null where none stands. */
+function traveller(laid: LaidHomeLoop, place: number, shown: HomeLoopSpan[] = [WAY_OUT, { from: 2 * Math.PI, to: 3 * Math.PI }]): HeadPlacement | null {
+  const head: HeadPlacement = { kind: 'arrow', at: { x: 0, y: 0, z: 0 }, direction: { x: 0, y: 0, z: 0 }, length: 0, width: 0, thickness: 0 }
+  return travellerAt(laid, shown, place, Y, head) ? head : null
+}
+
+describe('the arrowheads that travel a loop while it plays', () => {
+  it('a traveller runs out along the way out and back along the way back, pointing the way the loop runs', () => {
+    const { laid } = east(400)
+    // A quarter of the lap is the middle of the way out, which lies north of a loop that runs east; three quarters the middle of the way back.
+    const out = traveller(laid, 0.25) as HeadPlacement
+    const back = traveller(laid, 0.75) as HeadPlacement
+    expect(out.at).toEqual({ ...ringPoint(laid, 1.5 * Math.PI), y: Y })
+    expect(out.at.z).toBeLessThan(0)
+    expect(out.direction.x).toBeCloseTo(1, 9)
+    expect(out.direction.z).toBeCloseTo(0, 9)
+    expect(back.at).toEqual({ ...ringPoint(laid, 2.5 * Math.PI), y: Y })
+    expect(back.at.z).toBeGreaterThan(0)
+    expect(back.direction.x).toBeCloseTo(-1, 9)
+    // A little later it is further east on the way out, and it lies flat.
+    const later = traveller(laid, 0.3) as HeadPlacement
+    expect(later.at.x).toBeGreaterThan(out.at.x)
+    expect(later.direction.x).toBeGreaterThan(0)
+    expect(later.direction.z).toBeGreaterThan(0)
+    expect(later.direction.y).toBe(0)
+    expect(Math.hypot(later.direction.x, later.direction.z)).toBeCloseTo(1, 9)
+  })
+
+  it('a traveller is the house\'s arrowhead at 0.6 of the size of the two that stand: 9 long and 7.92 across', () => {
+    const { laid, spans } = east(400)
+    const [stands] = ringHeads(laid, spans, Y)
+    const travels = traveller(laid, 0.25) as HeadPlacement
+    expect(HOME_LOOP_TRAVEL.size).toBe(0.6)
+    expect(travels.kind).toBe('arrow')
+    expect(travels.length).toBeCloseTo(9, 9)
+    expect(travels.width).toBeCloseTo(7.92, 9)
+    for (const side of ['length', 'width', 'thickness'] as const) expect(travels[side]).toBeCloseTo(stands[side] * 0.6, 9)
+  })
+
+  it('a traveller stands only where its line is drawn', () => {
+    const { laid, spans } = east(400)
+    // Under the home and under the end nothing is drawn: at a tip there is no traveller.
+    expect(traveller(laid, 0, all(spans))).toBeNull()
+    expect(traveller(laid, 0.5, all(spans))).toBeNull()
+    expect(traveller(laid, 0.25, all(spans))).not.toBeNull()
+    // A stretch that ends a unit short of the tip has none; one that ends at the tip has it.
+    const tip = 1.5 * Math.PI
+    expect(traveller(laid, 0.25, [{ from: 1.05 * Math.PI, to: tip - 1 / laid.rx }])).toBeNull()
+    expect(traveller(laid, 0.25, [{ from: 1.05 * Math.PI, to: tip }])).not.toBeNull()
+    // Its foot is its length back along the line: a stretch that begins under it has none.
+    const foot = tip - 9 / laid.rx
+    expect(traveller(laid, 0.25, [{ from: foot + 1 / laid.rx, to: 2 * Math.PI }])).toBeNull()
+    expect(traveller(laid, 0.25, [{ from: foot - 1 / laid.rx, to: 2 * Math.PI }])).not.toBeNull()
+    // It does not stand over a gap, as a name under a shape leaves one.
+    expect(traveller(laid, 0.25, [{ from: 1.05 * Math.PI, to: tip - 4 / laid.rx }, { from: tip - 2 / laid.rx, to: 2 * Math.PI }])).toBeNull()
+  })
+
+  it('near a tip, where the line runs little for the angle, the foot is still the traveller\'s length back along the line', () => {
+    const { laid } = east(400)
+    // A little past the home's tip: the line runs about `ry` there for each unit of the angle, far less than `rx`.
+    const place = 0.02
+    const a = Math.PI * (1 + 2 * place)
+    const run = Math.hypot(laid.rx * Math.sin(a), laid.ry * Math.cos(a))
+    const foot = a - 9 / run
+    // By half the loop's length the foot would be a good deal nearer the tip.
+    expect(a - 9 / laid.rx - foot).toBeGreaterThan(0.01)
+    expect(traveller(laid, place, [{ from: foot + 0.001, to: 2 * Math.PI }])).toBeNull()
+    expect(traveller(laid, place, [{ from: foot - 0.001, to: 2 * Math.PI }])).not.toBeNull()
+  })
+
+  it('every loop takes the same time for a lap, whatever its size', () => {
+    // The same place of the lap is the same angle of every loop: a longer loop's traveller goes further in the same time.
+    const [small, large] = [east(300).laid, east(900).laid]
+    expect(large.rx).toBeGreaterThan(2 * small.rx)
+    for (const place of [0.2, 0.25, 0.4, 0.7, 0.9]) {
+      const a = Math.PI * (1 + 2 * place)
+      expect(traveller(small, place)?.at).toEqual({ ...ringPoint(small, a), y: Y })
+      expect(traveller(large, place)?.at).toEqual({ ...ringPoint(large, a), y: Y })
+    }
+  })
+
+  it('a loop too short for arrowheads has no traveller', () => {
+    expect(ringHeads(east(100).laid, { wayOut: [WAY_OUT], wayBack: [] }, Y)).toEqual([])
+    expect(traveller(east(100).laid, 0.25)).toBeNull()
+    expect(traveller(east(140).laid, 0.25)).not.toBeNull()
+  })
+
+  it('the arrowheads that stand are where they stood', () => {
+    const { laid, spans } = east(400)
+    const size = arrowSize(HOME_LOOP_LOOK.width)
+    expect(size).toMatchObject({ length: 15, width: 13.2 })
+    // Each by the sum that placed it before anything travelled: its tip 8 past the middle of its half, the way the angle grows.
+    const stood = [1.5, 2.5].map((half) => {
+      const a = half * Math.PI + HOME_LOOP_LOOK.headAhead / laid.rx
+      const dx = -laid.along.x * laid.rx * Math.sin(a) + laid.across.x * laid.ry * Math.cos(a)
+      const dz = -laid.along.z * laid.rx * Math.sin(a) + laid.across.z * laid.ry * Math.cos(a)
+      const length = Math.hypot(dx, dz)
+      return { kind: 'arrow', at: { ...ringPoint(laid, a), y: Y }, direction: { x: dx / length, y: 0, z: dz / length }, length: size.length, width: size.width, thickness: size.thickness }
+    })
+    expect(ringHeads(laid, spans, Y)).toEqual(stood)
+  })
+})
+
 describe('all that is drawn of a loop', () => {
   it('comes from one place: its pieces and its arrowheads a little over its layer, and its colour as the background of the diagram shows it', () => {
     const doc = createDocument('Loop')
@@ -122,7 +226,7 @@ describe('all that is drawn of a loop', () => {
     const spans = shownSpans(laid, home, end)
     const y = 30 + HOME_LOOP_LOOK.lift
     const dark = drawnHomeLoop(laid, home, end, '#41e0ff', '#0b1220', 30)
-    expect(dark).toEqual({ segments: spanSegments(laid, all(spans), y), heads: ringHeads(laid, spans, y), color: '#41e0ff' })
+    expect(dark).toEqual({ segments: spanSegments(laid, all(spans), y), heads: ringHeads(laid, spans, y), color: '#41e0ff', shown: all(spans), height: y })
     expect(dark.heads).toHaveLength(2)
     // On a light diagram the same loop is drawn deeper, where it was.
     const light = drawnHomeLoop(laid, home, end, '#41e0ff', '#f3f5f9', 30)

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- While the data flow or a run plays, small arrowheads travel round each loop in the 2D view and show which
+  way it runs. They carry no work: a run does not read a loop. With reduced motion they stay away.
 - The folder `examples/extra-shapes` is laid out as a repository of packs: its README says how to install a
   pack and how to make your own, each pack has a README, and the new pack `starter` is a small one to copy.
   `superglass pack check examples/extra-shapes` checks all three.

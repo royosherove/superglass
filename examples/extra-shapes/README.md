@@ -20,8 +20,8 @@ cp -r superglass-extra-shapes/er ~/superglass-diagrams/packs/
 ```
 
 Reload Superglass in your browser. **Settings > Icon packs** lists the pack under "Your packs", below the
-path of your `packs` folder. Superglass 0.2.0 notes there that it ignored `author`, `license` and `samples`.
-That is fine: the pack works.
+path of your `packs` folder. An older Superglass (0.2.0) notes there that it ignored `author`, `license` and
+`samples`. That is fine: the pack works.
 
 ## Use a pack
 
@@ -31,8 +31,9 @@ command line and the MCP server do not place them.
 
 ## Make your own packs
 
-Steps 5 and 6 use `superglass pack check`, which needs Superglass
-[installed from source](https://github.com/royosherove/superglass#install-from-source): run `npm link` there once.
+Steps 5 and 6 use `superglass pack check`, which is in Superglass 0.3.0 and newer. To type `superglass` in any
+folder, install it with `npm install -g @inceptionstack/superglass`, or run `npm link` in a copy
+[installed from source](https://github.com/royosherove/superglass#install-from-source).
 An agent can do every step from a terminal. "Check a pack" says how `--json` tells it that a pack is ready.
 
 1. Above the list of files, click **Use this template**, then **Create a new repository**.

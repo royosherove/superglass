@@ -24,7 +24,7 @@ import { ticketInThreePhases } from './factory/ticketInThreePhases'
 import { factoryPack } from './factoryPack'
 import { layeredSystem } from './layeredSystem'
 import { aiSoftwareFactory } from './softwareFactory'
-import { homeLoops, kitchen, nestedHomeLoops, tiny } from './testing'
+import { homeLoops, kitchen, nestedHomeLoops, playingHomeLoops, tiny } from './testing'
 import { whiteboardWorkflow } from './whiteboard'
 import { workflowFlat, workflowInLayers } from './workflow'
 
@@ -361,6 +361,14 @@ const REGISTRY: Sample[] = [
     testing: true,
     unlisted: true,
     build: inTheme(nestedHomeLoops),
+  },
+  {
+    id: 'loops-play',
+    name: 'Loops on a drawing that plays',
+    description: 'The loops inside each other, with a connector from each shape to the next: a drawing with loops that plays.',
+    testing: true,
+    unlisted: true,
+    build: inTheme(playingHomeLoops),
   },
 ]
 

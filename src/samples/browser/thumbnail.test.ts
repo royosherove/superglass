@@ -107,7 +107,7 @@ describe('the cards of the examples browser', () => {
       category: 'ai-factories',
     })
     const forTesting = SAMPLES.filter((s) => s.testing).map((s) => s.id)
-    expect(forTesting).toEqual(['tiny', 'kitchen', 'art-test', 'loops', 'loops-nested'])
+    expect(forTesting).toEqual(['tiny', 'kitchen', 'art-test', 'loops', 'loops-nested', 'loops-play'])
     for (const id of forTesting) expect(cards.some((c) => c.id === id), id).toBe(false)
   })
 

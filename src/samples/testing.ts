@@ -74,6 +74,23 @@ export function nestedHomeLoops(): ArchDocument {
   return doc
 }
 
+/**
+ * The loops of `nestedHomeLoops` on a drawing that plays: its six shapes and five loops, with a connector from each
+ * shape to the next, from "Ticket" to "Approver". The data flow of Basic begins at "Ticket", and so does a run in
+ * AI factory.
+ */
+export function playingHomeLoops(): ArchDocument {
+  const doc = nestedHomeLoops()
+  doc.name = 'Loops on a drawing that plays'
+  doc.nodes.n_ticket.sim = { role: 'source', rate: 0.5 }
+  const row = ['n_ticket', 'n_agent', 'n_checks', 'n_ci', 'n_review', 'n_approver']
+  row.slice(1).forEach((target, at) => {
+    const edge = createEdge({ id: `e_${target.slice(2)}`, source: row[at], target })
+    doc.edges[edge.id] = edge
+  })
+  return doc
+}
+
 /** Every shape kind, every connector style, two layers and cross-layer connectors: for testing rendering. */
 export function kitchen(): ArchDocument {
   const doc = createDocument('Kitchen sink')

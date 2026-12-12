@@ -20,9 +20,10 @@ vi.mock('../factory/stage', () => ({
   playbackIsAnimating: () => stage.animating,
 }))
 
+import { useRun } from '../factory/runStore'
 import { useDoc } from '../store/docStore'
 import { useUI } from '../store/uiStore'
-import { flowIsAnimating, nodePulse } from './pulse'
+import { flowIsAnimating, nodePulse, somethingPlays, speedInUse } from './pulse'
 import { advanceFlow, flowEngine, useSim } from './simStore'
 import { docOf } from './testkit'
 
@@ -136,5 +137,52 @@ describe('flowIsAnimating', () => {
     // The playback answers false by itself while Basic is up; should it ever say true, the scene draws.
     stage.animating = true
     expect(flowIsAnimating()).toBe(true)
+  })
+})
+
+describe('somethingPlays', () => {
+  it('is the data flow’s in Basic: true from Play to Pause, and not for a packet that moves on its own', () => {
+    expect(somethingPlays()).toBe(false)
+    useSim.getState().play()
+    expect(somethingPlays()).toBe(true)
+    frames(1.05)
+    useSim.getState().pause()
+    expect(somethingPlays()).toBe(false)
+    // A burst sent while paused travels on its own: the scene keeps drawing, and the flow does not play.
+    useSim.getState().burst()
+    expect(flowIsAnimating()).toBe(true)
+    expect(somethingPlays()).toBe(false)
+    // Whatever a run says behind Basic's back.
+    useRun.setState({ playing: true })
+    expect(somethingPlays()).toBe(false)
+    useRun.setState({ playing: false })
+  })
+
+  it('is the run’s in AI factory, whatever the data flow says', () => {
+    useUI.getState().setAppMode('factory')
+    expect(somethingPlays()).toBe(false)
+    useSim.setState({ playing: true })
+    expect(somethingPlays()).toBe(false)
+    useSim.setState({ playing: false })
+    useRun.setState({ playing: true })
+    expect(somethingPlays()).toBe(true)
+    // A step that glides or a pulse that fades while the run is paused keeps the scene drawing, and nothing plays.
+    useRun.setState({ playing: false })
+    stage.animating = true
+    expect(flowIsAnimating()).toBe(true)
+    expect(somethingPlays()).toBe(false)
+  })
+})
+
+describe('speedInUse', () => {
+  it('is the speed the diagram keeps for its data flow in Basic, and the run’s in AI factory', () => {
+    const { doc } = useDoc.getState()
+    useDoc.getState().setDocument({ ...doc, settings: { ...doc.settings, sim: { ...doc.settings.sim, speed: 2 } } })
+    const run = useRun.getState().speed
+    useRun.setState({ speed: 8 })
+    expect(speedInUse()).toBe(2)
+    useUI.getState().setAppMode('factory')
+    expect(speedInUse()).toBe(8)
+    useRun.setState({ speed: run })
   })
 })

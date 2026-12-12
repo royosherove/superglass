@@ -149,9 +149,10 @@ export const shapeOnPage = (page: Page, id: string) =>
 
 export const nodeCount = (page: Page) => page.evaluate(() => Object.keys(window.__app.useDoc.getState().doc.nodes).length)
 export const edgeCount = (page: Page) => page.evaluate(() => Object.keys(window.__app.useDoc.getState().doc.edges).length)
-/** The group of all the loops that the stage draws: the table of where each drawn loop stands, and the lines that hold their pieces. */
+/** The group of all the loops that the stage draws: the table of where each drawn loop stands, the lines that hold their pieces and the meshes of what travels on them. */
 interface DrawnLoops {
   userData: { homeLoopsDrawn?: Map<string, { sheaf: string; firstPiece: number; pieces: number }> }
+  children: { name: string; visible: boolean; count: number; instanceMatrix: { array: Float32Array } }[]
   getObjectByName(name: string): { geometry: { attributes: { instanceStart: { data: { array: Float32Array } } } } } | undefined
 }
 /** How many loops the stage draws right now: those whose pieces stand in a line of the scene, by the table of the group of all loops. */
@@ -182,6 +183,24 @@ export const homeLoopReach = (page: Page, id: string) =>
     const south = pieces.filter((_, at) => at % 3 === 2)
     return { width: Math.max(...east) - Math.min(...east), depth: Math.max(...south) - Math.min(...south) }
   }, id)
+/**
+ * The small arrowheads that the stage draws on its loops right now, which travel round them while it plays: how
+ * many there are, and where the tip of the first of them stands, in the diagram's units. None while nothing plays.
+ */
+export const homeLoopTravellers = (page: Page) =>
+  page.evaluate(() => {
+    const loops = (window.__app.bridge.root!.scene as unknown as { getObjectByName(name: string): DrawnLoops | undefined }).getObjectByName('home-loops')
+    const tips: { x: number; z: number }[] = []
+    for (const mesh of loops?.children ?? []) {
+      if (!mesh.name.startsWith('home-loop-travellers:') || !mesh.visible) continue
+      const placed = mesh.instanceMatrix.array
+      // A traveller is the sixteen numbers of a matrix: one that has no place on its loop now has no length.
+      for (let first = 0; first < mesh.count * 16; first += 16) {
+        if (Math.hypot(placed[first + 4], placed[first + 6]) > 0) tips.push({ x: placed[first + 12], z: placed[first + 14] })
+      }
+    }
+    return { count: tips.length, first: tips[0] ?? null }
+  })
 export const layerCount = (page: Page) => page.evaluate(() => window.__app.useDoc.getState().doc.layers.length)
 export const ui = <T>(page: Page, key: string) => page.evaluate((k) => window.__app.useUI.getState()[k], key) as Promise<T>
 

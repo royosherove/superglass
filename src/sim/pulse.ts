@@ -1,7 +1,9 @@
+import { useRun } from '../factory/runStore'
 import { playbackIsAnimating, stationLook } from '../factory/stage'
 import { workBeat } from '../factory/workShown'
 import type { ID } from '../model/types'
 import type { WorkingLook } from '../runDebug/working'
+import { useDoc } from '../store/docStore'
 import { flowBeat, flowWorking } from './dwell'
 import { flowEngine, flowStandsDown } from './runtime'
 import { useSim } from './simStore'
@@ -55,4 +57,17 @@ export function workingBeat(): number {
 export function flowIsAnimating(): boolean {
   if (playbackIsAnimating()) return true
   return !flowStandsDown() && (useSim.getState().playing || flowEngine.active)
+}
+
+/**
+ * Whether it plays: in Basic the data flow, in AI factory the run on the stage. A step taken while it is paused,
+ * a packet that moves on its own and a pulse that still fades are not playing.
+ */
+export function somethingPlays(): boolean {
+  return flowStandsDown() ? useRun.getState().playing : useSim.getState().playing
+}
+
+/** The speed that it plays at: in Basic the data flow's, which the diagram keeps; in AI factory the run's. */
+export function speedInUse(): number {
+  return flowStandsDown() ? useRun.getState().speed : useDoc.getState().doc.settings.sim.speed
 }

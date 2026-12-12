@@ -21,6 +21,23 @@ export const HOME_LOOP_LOOK = {
   leastHeadRx: 32,
 } as const
 
+/**
+ * While it plays, small arrowheads travel round a loop and show which way it runs: out along the way out, back
+ * along the way back. They carry nothing and every loop is at the same place of its lap.
+ */
+export const HOME_LOOP_TRAVEL = {
+  /** How many travel a loop, evenly apart on its lap. */
+  travellers: 3,
+  /** The seconds a lap takes at speed 1. */
+  lapSeconds: 6,
+  /** A traveller's size as a share of an arrowhead that stands. */
+  size: 0.6,
+  /** However high the speed, the travellers go no faster than at this one. */
+  mostPace: 4,
+  /** The most of a frame's time that the travel takes: a frame that took longer was not watched, as the data flow and a run hold it. */
+  longestFrame: 0.1,
+} as const
+
 /** The straight pieces of one half of the loop: its length is near enough half the outline of its ellipse. */
 function piecesOfHalf(laid: LaidHomeLoop): number {
   const half = Math.PI * Math.sqrt((laid.rx * laid.rx + laid.ry * laid.ry) / 2)
@@ -48,6 +65,29 @@ export function spanSegments(laid: LaidHomeLoop, spans: readonly HomeLoopSpan[],
 }
 
 /**
+ * Stands an arrowhead with its tip on the loop at the angle `a`, at height `y`, pointing the way the loop runs
+ * there: the direction its point moves in as the angle grows. Returns how far the line runs there for each unit
+ * of the angle.
+ */
+function standOnRing(head: HeadPlacement, laid: LaidHomeLoop, a: number, y: number): number {
+  const dx = -laid.along.x * laid.rx * Math.sin(a) + laid.across.x * laid.ry * Math.cos(a)
+  const dz = -laid.along.z * laid.rx * Math.sin(a) + laid.across.z * laid.ry * Math.cos(a)
+  const run = Math.hypot(dx, dz)
+  const point = ringPoint(laid, a)
+  head.at.x = point.x
+  head.at.y = y
+  head.at.z = point.z
+  head.direction.x = dx / run
+  head.direction.z = dz / run
+  return run
+}
+
+/** An arrowhead of this length and width that lies flat, yet to be stood on a loop. */
+function flatHead(length: number, width: number): HeadPlacement {
+  return { kind: 'arrow', at: { x: 0, y: 0, z: 0 }, direction: { x: 0, y: 0, z: 0 }, length, width, thickness: headThickness(width, 0) }
+}
+
+/**
  * The loop's arrowheads at height `y`: one about half-way out, one about half-way back, each on the line and
  * pointing the way the loop runs there. An arrowhead stands only where the line is drawn under the whole of it;
  * none stands on a loop too short for them.
@@ -63,19 +103,47 @@ export function ringHeads(laid: LaidHomeLoop, spans: { wayOut: readonly HomeLoop
     // About the middle of a half the line runs `rx` for each unit of the angle: the head's foot is its length back.
     const foot = a - size.length / laid.rx
     if (!shown.some((span) => span.from <= foot && a <= span.to)) return []
-    // The way the loop runs at `a`: the direction its point moves in as the angle grows.
-    const dx = -laid.along.x * laid.rx * Math.sin(a) + laid.across.x * laid.ry * Math.cos(a)
-    const dz = -laid.along.z * laid.rx * Math.sin(a) + laid.across.z * laid.ry * Math.cos(a)
-    const length = Math.hypot(dx, dz)
-    return [{ kind: 'arrow', at: onPlane(laid, a, y), direction: { x: dx / length, y: 0, z: dz / length }, length: size.length, width: size.width, thickness: headThickness(size.width, 0) }]
+    const head = flatHead(size.length, size.width)
+    standOnRing(head, laid, a, y)
+    return [head]
   })
 }
 
-/** All that is drawn of one loop: the straight pieces of its line as pairs of points, its arrowheads, and the colour of both. */
+/** How long and how wide a traveller is: the house's arrowhead, smaller than the two that stand. */
+const TRAVELLER = (() => {
+  const { length, width } = arrowSize(HOME_LOOP_LOOK.width)
+  return flatHead(length * HOME_LOOP_TRAVEL.size, width * HOME_LOOP_TRAVEL.size)
+})()
+
+/**
+ * The arrowhead that travels a loop, at `place` of its lap: 0 is the home's tip, a half the end's, and 1 the
+ * home's tip again; between them the way out and then the way back. Its tip is on the line at height `y` and it
+ * points the way the loop runs there. It is written into `head`, so that a frame makes nothing. False where the
+ * line is not drawn under the whole of it, from its tip to its foot (`shown`: the stretches of both halves), and
+ * on a loop too short for arrowheads: what `head` holds then is not drawn.
+ */
+export function travellerAt(laid: LaidHomeLoop, shown: readonly HomeLoopSpan[], place: number, y: number, head: HeadPlacement): boolean {
+  if (laid.rx < HOME_LOOP_LOOK.leastHeadRx) return false
+  const a = Math.PI * (1 + 2 * place)
+  head.length = TRAVELLER.length
+  head.width = TRAVELLER.width
+  head.thickness = TRAVELLER.thickness
+  // Near a tip the line runs far less for a unit of the angle than about the middle of a half: the foot is its length back by what it runs here.
+  const foot = a - TRAVELLER.length / standOnRing(head, laid, a, y)
+  for (const span of shown) if (span.from <= foot && a <= span.to) return true
+  return false
+}
+
+/**
+ * All that is drawn of one loop: the straight pieces of its line as pairs of points, its arrowheads, and the colour
+ * of both. With them what travels on it reads: the stretches of both its halves that are shown, and its height.
+ */
 export interface DrawnHomeLoop {
   segments: Vec3[]
   heads: HeadPlacement[]
   color: Color
+  shown: HomeLoopSpan[]
+  height: number
 }
 
 /**
@@ -86,5 +154,6 @@ export interface DrawnHomeLoop {
 export function drawnHomeLoop(laid: LaidHomeLoop, home: NodeItem, end: NodeItem, color: Color, background: Color, level: number): DrawnHomeLoop {
   const y = level + HOME_LOOP_LOOK.lift
   const spans = shownSpans(laid, home, end)
-  return { segments: spanSegments(laid, [...spans.wayOut, ...spans.wayBack], y), heads: ringHeads(laid, spans, y), color: tintOn(color, background) }
+  const shown = [...spans.wayOut, ...spans.wayBack]
+  return { segments: spanSegments(laid, shown, y), heads: ringHeads(laid, spans, y), color: tintOn(color, background), shown, height: y }
 }
