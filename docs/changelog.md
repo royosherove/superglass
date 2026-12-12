@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- In the 2D view, hold Ctrl (Cmd on a Mac), drag one of a shape's dots and let go on empty space: a new shape
+  like the first one appears there with a loop to it, ready for you to type its name, and one Undo takes both
+  away. Without the key, the same drop still opens the list of shapes and joins the one you choose with a
+  connector.
+- Play now moves the small arrowheads along loops in the 3D view too: out along the floor under the arch and
+  back over it. A diagram that has loops and no connectors plays in both views.
 - When you install a pack with `superglass pack install` while the app is open, go back to the app: a card says
   New pack installed with the name of the pack. Click it to see the pack in My shapes. The card goes after 10
   seconds.

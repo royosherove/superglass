@@ -30,12 +30,11 @@ function whyNot({ can, stuckAt }: Playable, doc: ArchDocument): string | null {
 /**
  * Why Play has nothing to play on the drawing on the stage under the scenario in hand, as the grey “Play” says
  * it; null where a piece of work can be played, or a loop would travel. Asked again whenever the drawing changes,
- * and whenever another scenario is taken in hand, the view turns or other shapes are shown: those are the
- * window's choices, so their change draws the component anew.
+ * and whenever another scenario is taken in hand or other shapes are shown: those are the window's choices, so
+ * their change draws the component anew.
  */
 export function useNothingToPlay(): string | null {
   useUI((ui) => ui.scenarioId)
-  useUI((ui) => ui.viewMode)
   useUI((ui) => ui.shownNodeIds)
   return useDoc(({ doc }) => {
     const why = whyNot(playable(factoryGraph(), openScenario()), doc)

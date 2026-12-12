@@ -69,11 +69,18 @@ describe('why no loop is made by hand', () => {
 })
 
 describe('a loop that is drawn out of a shape, in the status line', () => {
-  const drawn = (over: NonNullable<HintContext['homeLoopDraft']>['over']) => contextHint(ctx({ gesture: 'homeLoop', homeLoopDraft: { home: 'Client', over } }))
+  const drawn = (over: NonNullable<HintContext['homeLoopDraft']>['over'], overEmpty = false) =>
+    contextHint(ctx({ gesture: 'homeLoop', homeLoopDraft: { home: 'Client', over, overEmpty } }))
 
-  it('says that it wants a shape while the pointer is on none, and before the first move', () => {
+  it('says that it wants a shape before the first move and back on its own shape, and over empty space that a release adds a shape there', () => {
     expect(drawn(null)).toBe('Release on a shape to make the loop. Esc cancels.')
     expect(contextHint(ctx({ gesture: 'homeLoop' }))).toBe('Release on a shape to make the loop. Esc cancels.')
+    expect(drawn(null, true)).toBe('Release on a shape to make the loop, or on empty space to add a shape with the loop to it. Esc cancels.')
+  })
+
+  it('over empty space is 120 letters at the most, and names no key', () => {
+    expect(drawn(null, true).length).toBeLessThanOrEqual(120)
+    expect(drawn(null, true)).not.toMatch(/Cmd|Ctrl|⌘/)
   })
 
   it('names the shape that a release would make the loop to', () => {

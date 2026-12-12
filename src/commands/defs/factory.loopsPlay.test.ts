@@ -66,10 +66,16 @@ describe('the key P in AI factory on two shapes with one loop and no connector',
     expect([somethingPlays(), lit(), useRun.getState().run, said()]).toEqual([false, false, null, []])
   })
 
-  it('says that loops play in the 2D view where the view is 3D, and plays nothing', () => {
+  it('plays the loops in the 3D view too, and through a turn of the view: no run is made and nothing is said', () => {
     useUI.setState({ viewMode: '3d' })
     press('p')
-    expect([somethingPlays(), useRun.getState().run, said()]).toEqual([false, null, ['Loops play in the 2D view: switch to it first.']])
+    expect([somethingPlays(), lit(), useRun.getState().run, said()]).toEqual([true, true, null, []])
+    useUI.getState().setViewMode('2d')
+    expect([somethingPlays(), lit(), useRun.getState().run, said()]).toEqual([true, true, null, []])
+    useUI.getState().setViewMode('3d')
+    expect([somethingPlays(), lit(), useRun.getState().run, said()]).toEqual([true, true, null, []])
+    press('p')
+    expect([somethingPlays(), lit()]).toEqual([false, false])
   })
 
   it('says that motion is reduced where the system asks for less motion, and plays nothing', () => {

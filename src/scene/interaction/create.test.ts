@@ -1,9 +1,13 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { resetApp } from '../../commands/defs/testkit'
+import { homeLoopsOf } from '../../model/homeLoop'
 import { FIXTURE_PHASES, phasesFixture } from '../../model/phasesFixture'
+import { withManyHomeLoops } from '../../model/testing/homeLoops'
+import { LIMITS } from '../../model/validate'
 import { useDoc } from '../../store/docStore'
-import { addConnectedCopy, addConnectedPick } from './create'
+import { useUI } from '../../store/uiStore'
+import { addConnectedCopy, addConnectedPick, addCopyWithLoop } from './create'
 
 const { today: TODAY, pilot: PILOT } = FIXTURE_PHASES
 const store = () => useDoc.getState()
@@ -64,5 +68,88 @@ describe('a shape picked for a connector pulled out of a shape’s dot', () => {
     pullPick()
     store().undo()
     expect({ shapes: Object.keys(store().doc.nodes).length, connectors: Object.keys(store().doc.edges).length }).toEqual(before)
+  })
+})
+
+describe('the copy that a loop pulled out of a shape’s dot is dropped for', () => {
+  beforeEach(() => {
+    resetApp(phasesFixture())
+  })
+  afterEach(() => store().setPhaseForNew(null))
+
+  const ticket = () => store().doc.nodes.n_ticket
+  const drop = () => ({ x: ticket().position.x, z: 480 })
+  const loops = () => homeLoopsOf(store().doc).map(({ home, end }) => [home, end])
+  const said = () => useUI.getState().toasts.map((toast) => toast.message)
+
+  it('is a shape like its source at the drop, with a loop from the source to it and no connector: selected, its name open, the loop not picked', () => {
+    const connectors = Object.keys(store().doc.edges).length
+    useUI.setState({ tool: 'connect' })
+    const copy = addCopyWithLoop('n_ticket', 's', drop())!
+    const made = store().doc.nodes[copy]
+    expect(made).toMatchObject({ kind: ticket().kind, concept: ticket().concept, layerId: ticket().layerId, size: ticket().size, style: ticket().style, position: drop() })
+    expect(made.label).not.toBe(ticket().label)
+    expect(loops()).toEqual([['n_ticket', copy]])
+    expect(Object.keys(store().doc.edges)).toHaveLength(connectors)
+    const ui = useUI.getState()
+    expect(ui.selection).toEqual({ nodeIds: [copy], edgeIds: [] })
+    expect(ui.editing).toEqual({ type: 'node', id: copy })
+    expect(ui.activeLayerId).toBe(ticket().layerId)
+    expect(ui.pickedHomeLoopId).toBeNull()
+    expect(ui.tool).toBe('select')
+    expect(said()).toEqual([])
+  })
+
+  it('is one step with its loop: one Undo takes both away and leaves the document as it was, Redo lays both again', () => {
+    const before = store().doc
+    const steps = store().past.length
+    const copy = addCopyWithLoop('n_ticket', 's', drop())!
+    expect(store().past).toHaveLength(steps + 1)
+    store().undo()
+    expect(store().doc).toEqual(before)
+    store().redo()
+    expect(store().doc.nodes[copy]).toBeDefined()
+    expect(loops()).toEqual([['n_ticket', copy]])
+  })
+
+  it('comes in with the phase in hand, and with none where none is in hand', () => {
+    const plain = addCopyWithLoop('n_ticket', 's', drop())!
+    expect(store().doc.nodes[plain]).not.toHaveProperty('phase')
+    store().setPhaseForNew(PILOT)
+    const inPilot = addCopyWithLoop('n_ticket', 'n', { x: ticket().position.x, z: -480 })!
+    expect(store().doc.nodes[inPilot].phase).toBe(PILOT)
+  })
+
+  it('stands on the grid of the document, and beside its source on the side of the dot where the drop would lay it on the source', () => {
+    const { gridSize } = store().doc.settings
+    const offGrid = addCopyWithLoop('n_ticket', 's', { x: ticket().position.x + gridSize * 0.4, z: 480 + gridSize * 0.4 })!
+    expect(store().doc.nodes[offGrid].position).toEqual(drop())
+    const onIt = addCopyWithLoop('n_ticket', 'w', { x: ticket().position.x + 3, z: ticket().position.z + 3 })!
+    const beside = store().doc.nodes[onIt].position
+    expect(beside.z).toBe(ticket().position.z)
+    expect(ticket().position.x - beside.x).toBeGreaterThan(ticket().size.width)
+  })
+
+  it('is not made where no more loops fit: one sentence says why, and the document, its steps and the selection stay', () => {
+    store().setDocument(withManyHomeLoops(phasesFixture(), LIMITS.loops))
+    useUI.getState().select({ nodeIds: ['n_build'] })
+    const before = { doc: store().doc, steps: store().past.length, selection: useUI.getState().selection }
+    expect(addCopyWithLoop('n_ticket', 's', drop())).toBeNull()
+    expect({ doc: store().doc, steps: store().past.length, selection: useUI.getState().selection }).toEqual(before)
+    expect(store().doc).toBe(before.doc)
+    expect(useUI.getState().editing).toBeNull()
+    expect(said()).toEqual([expect.stringMatching(/^No more loops fit: /)])
+  })
+
+  it('is not made on a layer that takes no new shape, which says why as it does for a connected copy', () => {
+    store().updateLayer(ticket().layerId, { locked: true })
+    const before = store().doc
+    expect(addCopyWithLoop('n_ticket', 's', drop())).toBeNull()
+    expect(store().doc).toBe(before)
+    const whyTheLoop = said()
+    expect(whyTheLoop).toHaveLength(1)
+    useUI.setState({ toasts: [] })
+    expect(addConnectedCopy('n_ticket', 's', drop())).toBeNull()
+    expect(said()).toEqual(whyTheLoop)
   })
 })

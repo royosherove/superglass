@@ -12,7 +12,7 @@ import { takeRunOff } from '../../factory/runStore'
 import { CONNECT, MORE, NOTHING_TO_PLAY, nothingToPlayFrom, PLAY, PRESSED_WORDS_STOPPED, SHAPE, SHAPE_SAYS, SHAPES, TEXT, TOOL_LINE_STOPPED, TOOLS, WHAT_IT_DOES } from '../../factory/words/leanLines'
 import { createDocument, createLayer, createNode } from '../../model/defaults'
 import { asSentence, kindName } from '../../model/shapeWords'
-import { LESS_MOTION_HOLDS_LOOPS, LOOPS_PLAY_IN_2D } from '../../factory/words/nothingPlays'
+import { LESS_MOTION_HOLDS_LOOPS } from '../../factory/words/nothingPlays'
 import { somethingPlays } from '../../sim/pulse'
 import { useDoc } from '../../store/docStore'
 import { chooseShell, startShell } from '../../store/shellChoice'
@@ -383,15 +383,18 @@ describe('“Play” on the tool line of the simple UI', () => {
     expect([grey(), isLit(), somethingPlays(), run().run, said()]).toEqual([false, false, false, null, []])
   })
 
-  it('is grey on that drawing where the loop is held, with the sentence that says what holds it: the 3D view, and less motion asked of the system', () => {
+  it('plays that drawing in the 3D view too and through a turn of the view; it is grey where less motion is asked of the system, with the sentence that says so', () => {
     act(() => page.root.render(<ToolLine />))
     drawn(['a', 'b'])
     act(() => void useDoc.getState().addHomeLoop({ home: 'a', end: 'b' }))
     act(() => useUI.setState({ viewMode: '3d' }))
-    press(play()!)
-    expect([grey(), isLit(), said(), run().run]).toEqual([true, false, [LOOPS_PLAY_IN_2D], null])
-    act(() => useUI.setState({ viewMode: '2d', toasts: [] }))
     expect(grey()).toBe(false)
+    press(play()!)
+    expect([grey(), isLit(), somethingPlays(), said(), run().run]).toEqual([false, true, true, [], null])
+    act(() => useUI.setState({ viewMode: '2d' }))
+    expect([grey(), isLit(), somethingPlays(), said(), run().run]).toEqual([false, true, true, [], null])
+    press(play()!)
+    expect([grey(), isLit(), somethingPlays()]).toEqual([false, false, false])
     vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('prefers-reduced-motion') }))
     drawn(['a', 'b'])
     act(() => void useDoc.getState().addHomeLoop({ home: 'a', end: 'b' }))

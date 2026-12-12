@@ -26,11 +26,14 @@ import type { LaidHomeLoop } from '../../../geometry/homeLoopLayout'
 import { createDocument, createLayer, createNode } from '../../../model/defaults'
 import type { NewNodeInput } from '../../../model/defaults'
 import { homeLoopsOf, nextHomeLoopColor, putHomeLoop } from '../../../model/homeLoop'
-import type { ArchDocument, ID } from '../../../model/types'
+import type { ArchDocument, ID, NodeItem } from '../../../model/types'
 import { LIMITS } from '../../../model/validate'
 import { useDoc } from '../../../store/docStore'
 import { useUI } from '../../../store/uiStore'
+import { homeLoopRefusalSays } from '../../../ui/chrome/hints'
 import { drawnHomeLoop } from '../../homeLoops/drawn'
+import { spotBeside } from '../create'
+import { overlapsSource } from '../dots'
 import type { Gesture } from '../gesture'
 import type { Mods, PointerSample, PressInfo } from '../pointer'
 import { useVisuals } from '../visuals'
@@ -93,7 +96,7 @@ describe('a loop drawn out of a connection dot', () => {
   it('nothing is drawn until the pointer travels, and nothing over the shape it is drawn out of', () => {
     const gesture = createHomeLoopGesture(press(...DOT), { nodeId: 'a', side: 'e' })
     expect(useUI.getState().gesture).toBe('homeLoop')
-    expect(draft()).toEqual({ homeId: 'a', over: null, drawn: null })
+    expect(draft()).toEqual({ homeId: 'a', over: null, drawn: null, overEmpty: false })
     gesture.move(at(95, 1))
     expect(gesture.dragging).toBe(false)
     expect(draft()?.drawn).toBeNull()
@@ -101,7 +104,7 @@ describe('a loop drawn out of a connection dot', () => {
     expect(gesture.dragging).toBe(true)
     expect(draft()?.drawn).not.toBeNull()
     gesture.move(at(40, 10))
-    expect(draft()).toEqual({ homeId: 'a', over: null, drawn: null })
+    expect(draft()).toEqual({ homeId: 'a', over: null, drawn: null, overEmpty: false })
     gesture.cancel()
   })
 
@@ -154,19 +157,15 @@ describe('a loop drawn out of a connection dot', () => {
     expect(loops()).toEqual(['a>b'])
   })
 
-  it('a release on empty space, on the home, on a zone or on a shape that takes no press makes nothing and no step', () => {
-    load([...ROW, { id: 'zone', kind: 'zone', x: 0, z: 400, label: 'Edge' }, { id: 'held', x: 300, z: -300, label: 'Held', layerId: 'upper' }])
-    useDoc.getState().updateLayer('upper', { locked: true })
+  it('a release back on the shape it left makes nothing and no step', () => {
     useUI.getState().select({ nodeIds: ['c'], edgeIds: [] })
     const before = kept()
-    for (const [x, y] of [[450, -150], [20, 10], [0, 400], [300, -300]] as const) {
-      const gesture = dragTo([200, 100], [x, y])
-      expect(draft()?.over).toBeNull()
-      gesture.release(at(x, y))
-      expect(kept()).toEqual(before)
-      expect(kept().doc).toBe(before.doc)
-      expect(draft()).toBeNull()
-    }
+    const gesture = dragTo([200, 100], [20, 10])
+    expect(draft()).toEqual({ homeId: 'a', over: null, drawn: null, overEmpty: false })
+    gesture.release(at(20, 10))
+    expect(kept()).toEqual(before)
+    expect(kept().doc).toBe(before.doc)
+    expect(draft()).toBeNull()
   })
 
   it('a press that does not travel is the click on a dot: it adds the shape beside, and no loop', () => {
@@ -222,9 +221,117 @@ describe('a loop drawn out of a connection dot', () => {
     useDoc.getState().removeNodes(['a'])
     const before = kept()
     gesture.move(at(300, 5))
-    expect(draft()).toEqual({ homeId: 'a', over: null, drawn: null })
+    expect(draft()).toEqual({ homeId: 'a', over: null, drawn: null, overEmpty: false })
     gesture.release(at(300, 5))
     expect(kept()).toEqual(before)
+  })
+})
+
+describe('a loop let go on empty space adds a shape like the first there, with the loop to it', () => {
+  const NO_KEY: Mods = { shift: false, alt: false, mod: false }
+  /** The shapes that were not in the document before. */
+  const added = (before: ArchDocument): NodeItem[] => Object.values(doc().nodes).filter((node) => !(node.id in before.nodes))
+  /** A drag out of Client's east dot to a place, let go there: the one shape that it added. */
+  function dropAt(x: number, y: number, mods: Mods = MOD): NodeItem {
+    const before = doc()
+    dragTo([200, 100], [x, y]).release(at(x, y, mods))
+    const made = added(before)
+    expect(made).toHaveLength(1)
+    return made[0]
+  }
+
+  it('on bare stage: nothing before the release; then one shape like the first at the drop, on the grid and on its layer, selected with its name open, and the loop not picked', () => {
+    useUI.getState().select({ nodeIds: ['c'], edgeIds: [] })
+    const before = kept()
+    const gesture = dragTo([200, -100], [447, -153])
+    expect(draft()).toMatchObject({ over: null, overEmpty: true })
+    expect(kept()).toEqual(before)
+    expect(kept().doc).toBe(before.doc)
+    expect(gesture.release(at(447, -153))).toBe('done')
+    const [made] = added(before.doc)
+    const client = doc().nodes.a
+    expect(made).toMatchObject({ kind: client.kind, size: client.size, style: client.style, layerId: 'base', position: { x: 440, z: -160 } })
+    expect(Object.keys(doc().nodes)).toHaveLength(4)
+    expect(loops()).toEqual([`a>${made.id}`])
+    expect(homeLoopsOf(doc())[0].color).toBe(nextHomeLoopColor(before.doc, 'a'))
+    expect(Object.keys(doc().edges)).toHaveLength(0)
+    expect(steps()).toBe(before.steps + 1)
+    const ui = useUI.getState()
+    expect(ui.selection).toEqual({ nodeIds: [made.id], edgeIds: [] })
+    expect(ui.editing).toEqual({ type: 'node', id: made.id })
+    expect(ui.pickedHomeLoopId).toBeNull()
+    expect(ui.tool).toBe('select')
+    expect(draft()).toBeNull()
+    expect(toasts()).toEqual([])
+  })
+
+  it('the shape stands at the same place, on the grid, with the key still held at the release and with it let go', () => {
+    const held = dropAt(447, -153, MOD).position
+    load()
+    expect(dropAt(447, -153, NO_KEY).position).toEqual(held)
+    expect(held).toEqual({ x: 440, z: -160 })
+  })
+
+  it('one Undo takes the shape and its loop away together and leaves the document as it was; Redo lays both again', () => {
+    const before = doc()
+    const made = dropAt(447, -153)
+    useDoc.getState().undo()
+    expect(doc()).toEqual(before)
+    expect(loops()).toEqual([])
+    useDoc.getState().redo()
+    expect(doc().nodes[made.id]).toEqual(made)
+    expect(loops()).toEqual([`a>${made.id}`])
+  })
+
+  it('the inside of a zone and a shape that takes no press are empty space: the shape stands there, on the layer of the first', () => {
+    load([...ROW, { id: 'zone', kind: 'zone', x: 0, z: 400, label: 'Edge' }, { id: 'held', x: 300, z: -300, label: 'Held', layerId: 'upper' }])
+    useDoc.getState().updateLayer('upper', { locked: true })
+    for (const [x, y] of [[0, 400], [300, -300]] as const) {
+      const made = dropAt(x, y)
+      expect(made).toMatchObject({ kind: doc().nodes.a.kind, layerId: 'base', position: { x, z: y } })
+      expect(loops()).toContain(`a>${made.id}`)
+    }
+    expect(loops()).toHaveLength(2)
+  })
+
+  it('a drop so near that the shape would lie on the first lands at the tidy place beside it, on the side of the dot', () => {
+    const beside = spotBeside(doc().nodes.a, 'e', doc().settings.gridSize)
+    expect(overlapsSource(doc().nodes.a, { x: 100, z: 20 })).toBe(true)
+    const made = dropAt(100, 20)
+    expect(made.position).toEqual(beside)
+    expect(overlapsSource(doc().nodes.a, made.position)).toBe(false)
+    expect(loops()).toEqual([`a>${made.id}`])
+  })
+
+  it('a full diagram: no shape, no loop and no step; one message says why', () => {
+    const full = Object.fromEntries(Array.from({ length: LIMITS.loops }, (_, n) => [`h${n}`, { id: `h${n}`, home: 'b', end: 'c', color: '#41e0ff' }]))
+    useDoc.getState().setDocument({ ...doc(), loops: full } as ArchDocument)
+    useUI.getState().select({ nodeIds: ['c'], edgeIds: [] })
+    const before = kept()
+    dragTo([200, -100], [447, -153]).release(at(447, -153))
+    expect(kept()).toEqual({ ...before, toasts: [homeLoopRefusalSays('full', 'Client', '')] })
+    expect(kept().doc).toBe(before.doc)
+    expect(useUI.getState().editing).toBeNull()
+  })
+
+  it('a drop whose loop would overlap a loop that had room: no shape, no loop and no step; the message calls the new shape a shape', () => {
+    // Where Route stands in the other rows, five degrees beside the shape that Client has its loop to. That shape
+    // takes no press, so the pointer over it is over empty space.
+    load([ROW[0], ROW[2], { id: 'near', x: 298.9, z: 26.1, label: 'Beside', layerId: 'upper' }], [['a', 'near']])
+    useDoc.getState().updateLayer('upper', { locked: true })
+    const before = kept()
+    dragTo([200, -100], [300, 0]).release(at(300, 0))
+    expect(kept()).toEqual({ ...before, toasts: ['No room for a loop to a shape: it would overlap another loop.'] })
+    expect(kept().doc).toBe(before.doc)
+    // With room, the same drag adds its shape.
+    expect(dropAt(447, -153).position).toEqual({ x: 440, z: -160 })
+  })
+
+  it('the rule of the new shape is asked once, at the release, and never while the pointer moves over empty space', () => {
+    const gesture = dragTo([200, -100], [300, -150], [447, -153])
+    expect(homeLoopByHand).not.toHaveBeenCalled()
+    gesture.release(at(447, -153))
+    expect(homeLoopByHand).toHaveBeenCalledTimes(1)
   })
 })
 

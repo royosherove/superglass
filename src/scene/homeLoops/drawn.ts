@@ -1,4 +1,4 @@
-import { archMiddle, archPoints } from '../../geometry/homeLoopArch'
+import { archAt, archMiddle, archPoints } from '../../geometry/homeLoopArch'
 import type { ArchHeights } from '../../geometry/homeLoopArch'
 import { ringPoint, shownSpans, wayBackOutside } from '../../geometry/homeLoopLayout'
 import type { HomeLoopSpan, LaidHomeLoop } from '../../geometry/homeLoopLayout'
@@ -50,7 +50,8 @@ export const SHADOW_DASHES = dashPattern('dashed', 1, TOO_LONG_TO_STRETCH) as Da
 
 /**
  * While it plays, small arrowheads travel round a loop and show which way it runs: out along the way out, back
- * along the way back. They carry nothing and every loop is at the same place of its lap.
+ * along the way back; where the way back stands up as an arch, out on the floor under the arch and back over it.
+ * They carry nothing and every loop is at the same place of its lap.
  */
 export const HOME_LOOP_TRAVEL = {
   /** How many travel a loop, evenly apart on its lap. */
@@ -143,18 +144,48 @@ const TRAVELLER = (() => {
 })()
 
 /**
+ * Stands a traveller on a loop whose way back is an arch, at `place` of its lap: the ring that the arch and the
+ * line on the floor under it make. Out, from the home to the end, it lies on the floor at height `y`, under where
+ * the arch stands, and points at the end; it is drawn where the line under the arch is drawn. Back, its tip is on
+ * the arch, it points the way the arch runs there and is as round as it is steep; it is drawn on the one stretch
+ * of the arch, over the names too. False where the line is not there for the whole of it.
+ */
+function standByArch(laid: LaidHomeLoop, { outside, heights, under }: ArchedWayBack, place: number, y: number, head: HeadPlacement): boolean {
+  const back = place >= 0.5
+  // Out it goes against the angle, from the home's tip to the end's; back it goes with it.
+  const a = Math.PI * (back ? 1 + 2 * place : 3 - 2 * place)
+  const run = archAt(laid, outside, heights, a, head.at, head.direction)
+  if (back) {
+    head.thickness = headThickness(TRAVELLER.width, Math.abs(head.direction.y))
+    return outside.from <= a - TRAVELLER.length / run && a <= outside.to
+  }
+  const level = Math.hypot(head.direction.x, head.direction.z)
+  head.at.y = y
+  head.direction.x /= -level
+  head.direction.y = 0
+  head.direction.z /= -level
+  head.thickness = TRAVELLER.thickness
+  const foot = a + TRAVELLER.length / (run * level)
+  for (const span of under) if (span.from <= a && foot <= span.to) return true
+  return false
+}
+
+/**
  * The arrowhead that travels a loop, at `place` of its lap: 0 is the home's tip, a half the end's, and 1 the
  * home's tip again; between them the way out and then the way back. Its tip is on the line at height `y` and it
  * points the way the loop runs there. It is written into `head`, so that a frame makes nothing. False where the
  * line is not drawn under the whole of it, from its tip to its foot (`shown`: the stretches of both halves), and
- * on a loop too short for arrowheads: what `head` holds then is not drawn.
+ * on a loop too short for arrowheads: what `head` holds then is not drawn. A loop whose way back stands up as an
+ * arch (`arch`) is travelled under the arch and over it (`standByArch`).
  */
-export function travellerAt(laid: LaidHomeLoop, shown: readonly HomeLoopSpan[], place: number, y: number, head: HeadPlacement): boolean {
+export function travellerAt(laid: LaidHomeLoop, shown: readonly HomeLoopSpan[], place: number, y: number, head: HeadPlacement, arch?: ArchedWayBack): boolean {
   if (laid.rx < HOME_LOOP_LOOK.leastHeadRx) return false
-  const a = Math.PI * (1 + 2 * place)
   head.length = TRAVELLER.length
   head.width = TRAVELLER.width
+  if (arch) return standByArch(laid, arch, place, y, head)
+  const a = Math.PI * (1 + 2 * place)
   head.thickness = TRAVELLER.thickness
+  head.direction.y = 0
   // Near a tip the line runs far less for a unit of the angle than about the middle of a half: the foot is its length back by what it runs here.
   const foot = a - TRAVELLER.length / standOnRing(head, laid, a, y)
   for (const span of shown) if (span.from <= foot && a <= span.to) return true

@@ -12,7 +12,7 @@ import { factoryOf, hasLoad, isTour, scenariosOf } from '../../model/factory'
 import type { FactoryRun, ID, Scenario, ScenarioChange, ScenarioStart, ScenarioStep, Selection, StationId } from '../../model/types'
 import { FACTORY_LIMITS, LIMITS } from '../../model/validate'
 import { saveRunToFile } from '../../persistence'
-import { LOOPS_HELD, playLoopsAlone, useLoopsAlone, whyNoLoopTravels } from '../../sim/loopsPlay'
+import { playLoopsAlone, useLoopsAlone, whyNoLoopTravels } from '../../sim/loopsPlay'
 import { useDoc } from '../../store/docStore'
 import { FACTORY_LENSES, FACTORY_VIEWS, isBuiltInView, useUI } from '../../store/uiStore'
 import type { AnyView, FactoryLens, FactoryView } from '../../store/uiStore'
@@ -21,6 +21,7 @@ import { sidePanelOnScreen, toggleSidePanel } from '../../ui/sidePanel/away'
 import { legendTitle } from '../../ui/factory/legendContent'
 import { isBuiltInScenario, openScenarioPicker, renameScenarioInHand } from '../../ui/factory/shell'
 import { NO_LOAD_TO_PLAY, PLAY_ALL_TITLE } from '../../factory/words/loadTitles'
+import { LESS_MOTION_HOLDS_LOOPS } from '../../factory/words/nothingPlays'
 import { PANEL_UNDER_DRAWING } from '../../factory/words/shellNames'
 import { ALL_THE_WORK, ARRIVING_FOR_A_DAY, ARRIVING_FOR_A_WEEK, COMPARE_AS_DRAWN_TITLE, DOCK_TITLE, FOLLOW_TITLE, FROM_PATH_TITLE, FROM_SELECTION_TITLE, inSentence, KEEP_PATH_TITLE, newScenarioTitle, RUN_AGAIN_TITLE, shapesShow, WAITS_TITLE } from '../../ui/factory/shellWords'
 import { factoryViewParts, onFactoryViewsChanged } from '../../ui/factory/slots'
@@ -1448,7 +1449,7 @@ function playOrPause(): void {
     const loops = playable(factoryGraph(), openScenario()).can ? 'none' : whyNoLoopTravels()
     if (loops === null) playLoopsAlone(true)
     else if (loops === 'none') run.play()
-    else toast(LOOPS_HELD[loops])
+    else toast(LESS_MOTION_HOLDS_LOOPS)
   }
 }
 

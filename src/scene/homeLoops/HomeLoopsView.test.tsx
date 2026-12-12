@@ -587,17 +587,17 @@ describe('a picked loop on the stage', () => {
 const travellersOf = (sheaf: string) => group()?.getObjectByName(`home-loop-travellers:${sheaf}`) as THREE.InstancedMesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>
 
 /** Where the tip of each small arrowhead stands that the scene draws on a loop right now, by its number among the loop's three. */
-function travelling(id: string): Map<number, { x: number; z: number }> {
+function travelling(id: string): Map<number, { x: number; y: number; z: number }> {
   const { sheaf, firstPiece } = standing().get(id) as LoopStanding
   const mesh = travellersOf(sheaf)
-  const drawn = new Map<number, { x: number; z: number }>()
+  const drawn = new Map<number, { x: number; y: number; z: number }>()
   if (!mesh.visible) return drawn
   const placed = new THREE.Matrix4()
   for (let k = 0; k < TRAVELLERS_ROOM; k++) {
     const instance = (firstPiece / PIECES_ROOM) * TRAVELLERS_ROOM + k
     if (instance >= mesh.count) continue
     mesh.getMatrixAt(instance, placed)
-    if (new THREE.Vector3().setFromMatrixScale(placed).y > 0) drawn.set(k, { x: placed.elements[12], z: placed.elements[14] })
+    if (new THREE.Vector3().setFromMatrixScale(placed).y > 0) drawn.set(k, { x: placed.elements[12], y: placed.elements[13], z: placed.elements[14] })
   }
   return drawn
 }
@@ -645,17 +645,50 @@ describe('the loops while it plays', () => {
     useUI.getState().setAppMode('factory')
   })
 
-  it('in the 3D view the loops stand still while it plays, and in the flat view they travel again', () => {
+  it('in the 3D view the travellers go out on the floor and back over the arch while it plays, and a turn of the view keeps them at their place of the lap', () => {
     mountPlaying('basic')
+    const floors = new Map(LOOPS.map((id) => [id, Math.min(...piecesOf(id).filter((_, at) => at % 3 === 1))]))
     act(() => useUI.setState({ viewMode: '3d' }))
     act(() => useSim.getState().play())
-    expect(useSim.getState().playing).toBe(true)
-    watch(1)
-    expect(names()).toHaveLength(LOOPS.length)
-    expect(travellers()).toBe(0)
+    after(1 / 30)
+    // Through a lap every traveller lies on the floor or stands over it, and both are seen.
+    let [lying, risen] = [0, 0]
+    for (let step = 0; step < 60; step++) {
+      after(0.1)
+      for (const id of LOOPS) {
+        for (const { y } of travelling(id).values()) {
+          expect(y).toBeGreaterThanOrEqual(floors.get(id)!)
+          if (y === floors.get(id)) lying++
+          else risen++
+        }
+      }
+    }
+    expect(lying).toBeGreaterThan(LOOPS.length)
+    expect(risen).toBeGreaterThan(LOOPS.length)
+    // A frame that takes no time, either side of a turn of the view: it plays on, and a traveller that stood on an arch is over the same place in the flat view.
+    watch(0.7)
+    after(0)
+    const arched = new Map(LOOPS.map((id) => [id, travelling(id)]))
     act(() => useUI.setState({ viewMode: '2d' }))
-    watch(0.5)
-    expect(travellers()).toBeGreaterThan(0)
+    after(0)
+    expect(useSim.getState().playing).toBe(true)
+    let both = 0
+    for (const id of LOOPS) {
+      for (const [k, flat] of travelling(id)) {
+        const stood = arched.get(id)?.get(k)
+        expect(flat.y).toBe(floors.get(id))
+        if (!stood || stood.y === floors.get(id)) continue
+        both++
+        expect(flat.x).toBeCloseTo(stood.x, 3)
+        expect(flat.z).toBeCloseTo(stood.z, 3)
+      }
+    }
+    expect(both).toBeGreaterThan(0)
+    // And back: they stand where they stood on the floor and on the arches.
+    act(() => useUI.setState({ viewMode: '3d' }))
+    after(0)
+    expect(useSim.getState().playing).toBe(true)
+    expect(new Map(LOOPS.map((id) => [id, travelling(id)]))).toEqual(arched)
   })
 
   it('while the data flow plays, three small arrowheads travel round each loop', () => {
@@ -856,16 +889,22 @@ describe('the loops while it plays', () => {
     expect(sized()).toBeCloseTo(30, 5)
   })
 
-  it('while it plays, 2,000 loops are drawn by as many meshes and materials as twenty-four', () => {
+  it.each([
+    ['2d', { meshes: 36, materials: 36, geometries: 13 }],
+    ['3d', { meshes: 48, materials: 48, geometries: 25 }],
+  ] as const)('while it plays in the %s view, 2,000 loops are drawn by as many meshes, materials and geometries as twenty-four, and by no more than that view holds at rest', (viewMode, atRest) => {
     useUI.getState().setAppMode('basic')
-    act(() => useDoc.getState().setDocument(homeWithMany(24)))
+    act(() => {
+      useUI.setState({ viewMode })
+      useDoc.getState().setDocument(homeWithMany(24))
+    })
     mount()
+    expect(count()).toEqual(atRest)
     // Such a drawing has no connector and Play declines on it: the fact that it plays is laid here.
     act(() => useSim.setState({ playing: true }))
     after(1 / 30)
     watch(1)
-    const few = count()
-    expect(few).toEqual({ meshes: 36, materials: 36, geometries: 13 })
+    expect(count()).toEqual(atRest)
     expect(travellers()).toBeGreaterThan(24)
     // A drawing that is laid anew stops what played.
     act(() => useDoc.getState().setDocument(homeWithMany(LIMITS.loops)))
@@ -873,7 +912,7 @@ describe('the loops while it plays', () => {
     after(1 / 30)
     watch(1)
     expect(travellers()).toBeGreaterThan(LIMITS.loops)
-    expect(count()).toEqual(few)
+    expect(count()).toEqual(atRest)
     act(() => useSim.setState({ playing: false }))
   })
 

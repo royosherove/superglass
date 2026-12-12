@@ -6,7 +6,7 @@ import { loopsToDraw } from '../scene/homeLoops/sheaves'
 import { useDoc } from '../store/docStore'
 import { shapesShownIn } from '../store/selectors'
 import { useUI } from '../store/uiStore'
-import { laidHomeLoops, lessMotionHolds, loopsTravelIn, whyNoLoopTravels } from './loopsPlay'
+import { laidHomeLoops, lessMotionHolds, whyNoLoopTravels } from './loopsPlay'
 import { docOf } from './testkit'
 
 /** Two shapes side by side and no connector; with `loop`, one loop from the first to the second. */
@@ -20,7 +20,7 @@ function twoShapes(loop: boolean, apart = 240): ArchDocument {
 function sceneShowsTravel(): boolean {
   const doc = useDoc.getState().doc
   const ui = useUI.getState()
-  if (!loopsTravelIn(ui.viewMode) || lessMotionHolds()) return false
+  if (lessMotionHolds()) return false
   const drawn = loopsToDraw(doc, layoutHomeLoops(doc, { shown: shapesShownIn(doc, ui.shownNodeIds) }), 1)
   return drawn.some(({ laid }) => laid.rx >= HOME_LOOP_LOOK.leastHeadRx)
 }
@@ -34,7 +34,7 @@ afterEach(() => {
 })
 
 describe('whether a loop would travel', () => {
-  it('says that one would where a loop is drawn in the 2D view, as the scene shows it', () => {
+  it('says that one would where a loop is drawn, as the scene shows it', () => {
     twoShapes(true)
     expect(whyNoLoopTravels()).toBeNull()
     expect(sceneShowsTravel()).toBe(true)
@@ -53,11 +53,11 @@ describe('whether a loop would travel', () => {
     expect(sceneShowsTravel()).toBe(false)
   })
 
-  it('says that the view is 3D where a loop would be drawn in the 2D view', () => {
+  it('says that one would in the 3D view too: it asks no view', () => {
     twoShapes(true)
     useUI.setState({ viewMode: '3d' })
-    expect(whyNoLoopTravels()).toBe('view3d')
-    expect(sceneShowsTravel()).toBe(false)
+    expect(whyNoLoopTravels()).toBeNull()
+    expect(sceneShowsTravel()).toBe(true)
   })
 
   it('says that less motion holds it where the system asks for less motion', () => {

@@ -1,15 +1,16 @@
 import { Matrix4, Vector3 } from 'three'
 import { describe, expect, it } from 'vitest'
-import { archHeights } from '../../geometry/homeLoopArch'
+import { archAt, archHeights } from '../../geometry/homeLoopArch'
 import { layoutHomeLoops, ringPoint, shownSpans, wayBackOutside } from '../../geometry/homeLoopLayout'
 import { drawingOf, movedTo } from '../../geometry/testing/homeLoops'
 import type { Placed } from '../../geometry/testing/homeLoops'
 import { mix } from '../../model/colors'
-import { createLayer } from '../../model/defaults'
+import { createLayer, createNode } from '../../model/defaults'
 import type { ArchDocument } from '../../model/types'
 import { LIMITS } from '../../model/validate'
 import { quickestOf } from '../../testing/time'
 import { orientation } from '../edges/EdgeHead'
+import { headThickness } from '../edges/look'
 import { tintOn } from '../edges/tint'
 import { linearColor } from '../flow/packetBuffers'
 import { HOME_LOOP_LOOK, HOME_LOOP_SHADOW } from './drawn'
@@ -463,6 +464,189 @@ describe('loops packed into the arrays of their sheaves', () => {
     })
     expect(drawn.writes.points).toBe(13 * LIMITS.loops)
     expect(ms).toBeLessThan(250)
+  })
+})
+
+describe('what travels over the arches of a sheaf while it plays in the 3D view', () => {
+  /** One loop from a home at the middle to an end 600 east of it, as the flat view takes it and as the 3D view does. */
+  const one = () => {
+    const doc = drawingOf([{ id: 'home', x: 0, z: 0 }, { id: 'east', x: 600, z: 0 }], [['home', 'east']])
+    const [lying, standing] = [createHomeLoopSheaves(), createHomeLoopSheaves()]
+    take(lying, doc)
+    takeStanding(standing, doc)
+    const laid = layoutHomeLoops(doc).get('home>east')!
+    const arch = { outside: wayBackOutside(laid, doc.nodes.home, doc.nodes.east)!, heights: archHeights(doc, laid) }
+    return { doc, flat: sheafOf(lying, 'home>east'), sheaf: sheafOf(standing, 'home>east'), laid, arch, drawn: standing }
+  }
+  /** The place of the lap of traveller `k` at this much of a lap, as an angle of its ring. */
+  const angleOf = (lap: number, k: number): number => Math.PI * (1 + 2 * ((lap + k / 3) % 1))
+  const column = (matrices: Float32Array, k: number, at: number): Vector3 => new Vector3().setFromMatrixColumn(new Matrix4().fromArray(matrices, k * TRAVELLER_NUMBERS), at)
+  /** How far a point lies from the nearest of the first pieces of an array of pieces: those of the first loop of a sheaf. */
+  const offLine = (array: Float32Array, pieces: number, point: Vector3): number => {
+    let least = Infinity
+    for (let piece = 0; piece < pieces; piece++) {
+      const from = new Vector3().fromArray(array, piece * PIECE_NUMBERS)
+      const to = new Vector3().fromArray(array, piece * PIECE_NUMBERS + 3)
+      const along = to.clone().sub(from)
+      const share = along.lengthSq() === 0 ? 0 : Math.max(0, Math.min(1, point.clone().sub(from).dot(along) / along.lengthSq()))
+      least = Math.min(least, from.add(along.multiplyScalar(share)).distanceTo(point))
+    }
+    return least
+  }
+
+  it('a traveller goes out on the floor along the line under the arch, from the home to the end, where that line is drawn', () => {
+    const { sheaf, laid, arch, drawn } = one()
+    const { shadows } = drawn.standing.get('home>east')!
+    const [at, runs] = [{ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 0 }]
+    let seen = 0
+    for (let step = 0; step < 120; step++) {
+      const matrices = placed(sheaf, step / 120)
+      for (const k of [0, 1, 2]) {
+        const place = (step / 120 + k / 3) % 1
+        const traveller = travellerOf(matrices, 0, k)
+        if (place >= 0.5 || !traveller) continue
+        seen++
+        // Under the arch: where the arch stands over the angle that mirrors its place, at the height of the line on the floor.
+        archAt(laid, arch.outside, arch.heights, Math.PI * (3 - 2 * place), at, runs)
+        expect(traveller.x).toBeCloseTo(at.x, 3)
+        expect(traveller.z).toBeCloseTo(at.z, 3)
+        expect(traveller.y).toBe(HOME_LOOP_LOOK.lift)
+        expect(offLine(sheaf.shadows, shadows, new Vector3(traveller.x, traveller.y, traveller.z))).toBeLessThan(0.5)
+        // It lies flat and points at the end: against the way the arch runs over it.
+        const points = column(matrices, k, 1).normalize()
+        const level = Math.hypot(runs.x, runs.z)
+        expect(points.y).toBe(0)
+        expect(points.x).toBeCloseTo(-runs.x / level, 5)
+        expect(points.z).toBeCloseTo(-runs.z / level, 5)
+        expect(column(matrices, k, 2).length()).toBeCloseTo(3.326, 3)
+      }
+    }
+    expect(seen).toBeGreaterThan(40)
+    // Later in the lap it is nearer to the end, which stands to the east.
+    expect(travellerOf(placed(sheaf, 0.35), 0, 0)!.x).toBeGreaterThan(travellerOf(placed(sheaf, 0.15), 0, 0)!.x + 100)
+  })
+
+  it('on the way back its tip is on the arch, over the place that the flat view has it at, and it points along the arch', () => {
+    const { sheaf, laid, arch, drawn } = one()
+    const { pieces } = drawn.standing.get('home>east')!
+    const [at, runs] = [{ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 0 }]
+    let [rising, falling] = [0, 0]
+    for (let step = 0; step < 120; step++) {
+      const matrices = placed(sheaf, step / 120)
+      for (const k of [0, 1, 2]) {
+        const angle = angleOf(step / 120, k)
+        const traveller = travellerOf(matrices, 0, k)
+        if (angle < 2 * Math.PI || !traveller) continue
+        const over = ringPoint(laid, angle)
+        expect(traveller.x).toBeCloseTo(over.x, 3)
+        expect(traveller.z).toBeCloseTo(over.z, 3)
+        archAt(laid, arch.outside, arch.heights, angle, at, runs)
+        expect(traveller.y).toBeCloseTo(at.y, 3)
+        expect(traveller.y).toBeGreaterThan(HOME_LOOP_LOOK.lift)
+        // On the line that is drawn: nearer to a piece of the arch than a piece bends from it.
+        expect(offLine(sheaf.points, pieces, new Vector3(traveller.x, traveller.y, traveller.z))).toBeLessThan(0.5)
+        const points = column(matrices, k, 1).normalize()
+        expect(points.x).toBeCloseTo(runs.x, 5)
+        expect(points.y).toBeCloseTo(runs.y, 5)
+        expect(points.z).toBeCloseTo(runs.z, 5)
+        if (points.y > 0) rising++
+        else falling++
+        // Turned as the house turns an arrowhead that points that way: its flat side level.
+        const stands = new Matrix4().fromArray(matrices, k * TRAVELLER_NUMBERS)
+        const house = new Matrix4().compose(new Vector3().setFromMatrixPosition(stands), orientation(points), new Vector3().setFromMatrixScale(stands))
+        stands.elements.forEach((value, index) => expect(value).toBeCloseTo(house.elements[index], 3))
+        expect(column(matrices, k, 0).y).toBe(0)
+      }
+    }
+    // Up on the rise from the end, down on the fall to the home.
+    expect(rising).toBeGreaterThan(20)
+    expect(falling).toBeGreaterThan(20)
+  })
+
+  it('a traveller is drawn over a name on the arch, and has no size under a shape', () => {
+    // A home of the house with its name under it and an end below it, to its right or to its left: the way back of one of the two runs through the name.
+    const cut = [150, -150]
+      .map((x) => {
+        const doc = drawingOf([{ id: 'h', x: 0, z: 0 }, { id: 'e', x, z: 400 }], [['h', 'e']])
+        doc.nodes.h = createNode({ id: 'h', layerId: doc.layers[0].id, concept: 'ephemeral-agent', x: 0, z: 0, label: 'Coding agent' })
+        const laid = layoutHomeLoops(doc).get('h>e')!
+        return { doc, wayBack: shownSpans(laid, doc.nodes.h, doc.nodes.e).wayBack }
+      })
+      .find(({ wayBack }) => wayBack.length > 1)!
+    const { doc, wayBack } = cut
+    const [lying, standing] = [createHomeLoopSheaves(), createHomeLoopSheaves()]
+    take(lying, doc)
+    takeStanding(standing, doc)
+    // The middle of the gap that the name cuts into the flat way back, as a place of the lap for the first traveller.
+    const lap = ((wayBack[0].to + wayBack[1].from) / 2 / Math.PI - 1) / 2
+    expect(travellerOf(placed(sheafOf(lying, 'h>e'), lap), 0, 0)).toBeNull()
+    expect(travellerOf(placed(sheafOf(standing, 'h>e'), lap), 0, 0)).not.toBeNull()
+    // On the floor under the arch the line has that gap, and so has what travels on it: half a lap from there it mirrors that place.
+    expect(travellerOf(placed(sheafOf(standing, 'h>e'), 1 - lap), 0, 0)).toBeNull()
+    // Under its end and under its home it has no size: at the tips of the loop, and a little either side of them.
+    for (const under of [0.49, 0.5, 0.51, 0.99, 0, 0.01]) expect(travellerOf(placed(sheafOf(standing, 'h>e'), under), 0, 0)).toBeNull()
+  })
+
+  it('a traveller that rises is rounder than one that lies', () => {
+    const { sheaf } = one()
+    const lying = column(placed(sheaf, 0.3), 0, 2).length()
+    expect(lying).toBeCloseTo(3.326, 3)
+    let steepest = 0
+    for (let step = 0; step < 120; step++) {
+      const matrices = placed(sheaf, step / 120)
+      if (angleOf(step / 120, 0) < 2 * Math.PI || !travellerOf(matrices, 0, 0)) continue
+      const steep = Math.abs(column(matrices, 0, 1).normalize().y)
+      expect(column(matrices, 0, 2).length()).toBeCloseTo(headThickness(7.92, steep), 3)
+      expect(column(matrices, 0, 0).length()).toBeCloseTo(7.92, 3)
+      expect(column(matrices, 0, 1).length()).toBeCloseTo(9, 3)
+      steepest = Math.max(steepest, steep)
+    }
+    expect(steepest).toBeGreaterThan(0.1)
+    expect(headThickness(7.92, steepest)).toBeGreaterThan(lying)
+  })
+
+  it('a frame of the travel on arches builds nothing: the arrays that stood are written', () => {
+    const doc = homeOf(40)
+    const drawn = createHomeLoopSheaves()
+    takeStanding(drawn, doc)
+    const all = () => [...drawn.sheaves.values()].flatMap((sheaf) => [sheaf.points, sheaf.colours, sheaf.heads, sheaf.headColours, sheaf.travellerColours, ...shadowArraysOf(sheaf)])
+    const arrays = all()
+    const before = arrays.map((array) => [...array])
+    const writes = { ...drawn.writes }
+    let rose = 0
+    for (const sheaf of drawn.sheaves.values()) {
+      const matrices = new Float32Array(sheaf.ids.length * TRAVELLERS_ROOM * TRAVELLER_NUMBERS)
+      const travelled = [...sheaf.travelled]
+      const arches = travelled.map(({ arch }) => arch)
+      for (let frame = 0; frame < 30; frame++) {
+        placeTravellers(sheaf, frame / 30, () => 0, matrices)
+        for (let first = 0; first < matrices.length; first += TRAVELLER_NUMBERS) if (matrices[first + 5] !== 0) rose++
+      }
+      // What a loop keeps for its travellers is the same objects, its arch too, and every number written is a number.
+      expect(sheaf.travelled.every((kept, at) => kept === travelled[at] && kept.arch !== undefined && kept.arch === arches[at])).toBe(true)
+      expect(matrices.every(Number.isFinite)).toBe(true)
+    }
+    expect(rose).toBeGreaterThan(40)
+    expect(all().every((array, at) => array === arrays[at])).toBe(true)
+    expect(all().map((array) => [...array])).toEqual(before)
+    expect(drawn.writes).toEqual(writes)
+  })
+
+  it('in 3D the travellers of 2,000 loops are placed for a frame in under four times what the flat view takes', () => {
+    const doc = homeOf(LIMITS.loops)
+    const frameOf = (arched: boolean): number => {
+      const drawn = createHomeLoopSheaves()
+      if (arched) takeStanding(drawn, doc)
+      else take(drawn, doc)
+      const sheaves = [...drawn.sheaves.values()]
+      const matrices = sheaves.map((sheaf) => new Float32Array(sheaf.ids.length * TRAVELLERS_ROOM * TRAVELLER_NUMBERS))
+      expect(matrices.reduce((sum, { length }) => sum + length, 0)).toBe(LIMITS.loops * 3 * 16)
+      return quickestOf(12, (run) => {
+        sheaves.forEach((sheaf, at) => placeTravellers(sheaf, run / 12, () => 0, matrices[at]))
+        return matrices[0][12]
+      })
+    }
+    expect(frameOf(true)).toBeLessThan(4 * frameOf(false))
   })
 })
 

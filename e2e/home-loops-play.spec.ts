@@ -1,11 +1,12 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
-import { homeLoopCount, homeLoopReach, homeLoopTravellers, openApp, viewAtRest } from './helpers.ts'
+import { homeLoopCount, homeLoopHeights, homeLoopReach, homeLoopTravellers, openApp, viewAtRest } from './helpers.ts'
 
 /**
- * While it plays, a loop shows which way it runs, in the flat view: small arrowheads travel round it, out along the
- * way out and back along the way back. The testing example of loops on a drawing that plays: five loops, and a
- * connector from each shape to the next. What is read is what the stage draws.
+ * While it plays, a loop shows which way it runs: small arrowheads travel along it, round it in the flat view,
+ * and in the 3D view out along the floor under its arch and back over the arch. The testing example of loops on a
+ * drawing that plays: five loops, and a connector from each shape to the next. What is read is what the stage
+ * draws.
  */
 
 const travellers = async (page: Page): Promise<number> => (await homeLoopTravellers(page)).count
@@ -129,15 +130,20 @@ for (const { opening, query, lit, button } of LOOPS_ALONE) {
     await expect.poll(() => travellers(page)).toBe(0)
     await nothingElse()
 
+    // In the 3D view it plays too: the arrowheads travel, Play is lit and nothing is said.
+    await page.evaluate(() => window.__app.useUI.getState().setViewMode('3d'))
+    await viewAtRest(page)
+    await page.keyboard.press('p')
+    await seeThemMove(page)
+    for (const plays of lit) await expect(page.locator(plays)).toBeVisible()
+    await nothingElse()
+    await page.keyboard.press('Shift+p')
+    await expect.poll(() => travellers(page)).toBe(0)
+    for (const plays of lit) await expect(page.locator(plays)).toHaveCount(0)
+
     if (basic) {
       const said = () => page.evaluate(() => window.__app.useUI.getState().toasts.map((toast: { message: string }) => toast.message))
       const playing = () => page.evaluate(() => window.__app.sim.useSim.getState().playing)
-      await page.evaluate(() => window.__app.useUI.getState().setViewMode('3d'))
-      await viewAtRest(page)
-      await page.keyboard.press('p')
-      await expect.poll(said).toEqual(['Loops play in the 2D view: switch to it first.'])
-      expect([await playing(), await travellers(page)]).toEqual([false, 0])
-
       await page.evaluate(() => {
         window.__app.useUI.getState().setViewMode('2d')
         window.__app.useUI.setState({ toasts: [] })
@@ -151,3 +157,68 @@ for (const { opening, query, lit, button } of LOOPS_ALONE) {
     expect(errors).toEqual([])
   })
 }
+
+const NESTED = ['h_checks', 'h_ci', 'h_review', 'h_ticket', 'h_approver']
+
+test('in the 3D view a diagram of loops alone plays: the arrowheads go out on the floor and back over the arches, a turn of the view keeps them going, and nothing is said', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  const errors = await openApp(page, 'app=basic&sample=loops-nested&mode=3d')
+  await viewAtRest(page)
+  await expect.poll(() => homeLoopCount(page)).toBe(NESTED.length)
+  // The floor that the loops lie on, and the highest point of their arches.
+  const stand = await Promise.all(NESTED.map((id) => homeLoopHeights(page, id)))
+  const floor = Math.min(...stand.map((loop) => loop!.lowest))
+  const top = Math.max(...stand.map((loop) => loop!.highest))
+  expect(top).toBeGreaterThan(floor + 20)
+  const heights = async (): Promise<number[]> => (await homeLoopTravellers(page)).tips.map((tip) => tip.y)
+  const onFloor = (y: number): boolean => Math.abs(y - floor) < 0.01
+  /** Some traveller lies on the floor and some stands over it, on an arch and under the highest of them. */
+  const outAndBack = async (): Promise<boolean> => {
+    const now = await heights()
+    return now.some(onFloor) && now.some((y) => y > floor + 1 && y < top) && now.every((y) => onFloor(y) || (y > floor && y < top))
+  }
+  /** Nothing but the arrowheads came: no run, no packet, no message. */
+  const nothingElse = async () => {
+    const seen = await page.evaluate(() => {
+      const { useUI, sim, factory } = window.__app
+      return { run: factory.useRun.getState().run !== null, sent: sim.useSim.getState().stats.emitted, said: useUI.getState().toasts.map((toast: { message: string }) => toast.message) }
+    })
+    expect(seen).toEqual({ run: false, sent: 0, said: [] })
+  }
+  const lit = async (shown: boolean) => {
+    for (const plays of [TOP_BAR_PLAYS, FLOW_BAR_PLAYS]) await expect(page.locator(plays)).toHaveCount(shown ? 1 : 0)
+  }
+  expect(await travellers(page)).toBe(0)
+
+  await page.keyboard.press('p')
+  await seeThemMove(page)
+  await lit(true)
+  await expect.poll(outAndBack).toBe(true)
+  await nothingElse()
+
+  // The key 2 turns the view while it plays: Play stays lit and the arrowheads go on, all of them on the floor.
+  await page.keyboard.press('2')
+  await viewAtRest(page)
+  await lit(true)
+  await seeThemMove(page)
+  expect((await heights()).every(onFloor)).toBe(true)
+
+  // The key 3 turns it back: they go on, out on the floor and back over the arches.
+  await page.keyboard.press('3')
+  await viewAtRest(page)
+  await lit(true)
+  await seeThemMove(page)
+  await expect.poll(outAndBack).toBe(true)
+  await nothingElse()
+
+  await page.keyboard.press('p')
+  await expect.poll(() => travellers(page)).toBe(0)
+  await lit(false)
+
+  await page.keyboard.press('p')
+  await seeThemMove(page)
+  await page.keyboard.press('Shift+p')
+  await expect.poll(() => travellers(page)).toBe(0)
+  await nothingElse()
+  expect(errors).toEqual([])
+})

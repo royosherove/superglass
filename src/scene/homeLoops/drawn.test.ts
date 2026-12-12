@@ -204,6 +204,15 @@ describe('the arrowheads that travel a loop while it plays', () => {
     expect(traveller(east(140).laid, 0.25)).not.toBeNull()
   })
 
+  it('a loop whose way back never comes out has no traveller on its way back', () => {
+    const { laid, spans } = east(400)
+    const head: HeadPlacement = { kind: 'arrow', at: { x: 0, y: 0, z: 0 }, direction: { x: 0, y: 0, z: 0 }, length: 0, width: 0, thickness: 0 }
+    // As the 3D view hands such a loop on: its way out as the flat view draws it, and no arch.
+    const seen = (from: number, to: number): number => Array.from({ length: 50 }, (_, at) => from + ((to - from) * at) / 50).filter((place) => travellerAt(laid, spans.wayOut, place, Y, head)).length
+    expect(seen(0, 0.5)).toBeGreaterThan(20)
+    expect(seen(0.5, 1)).toBe(0)
+  })
+
   it('the arrowheads that stand are where they stood', () => {
     const { laid, spans } = east(400)
     const size = arrowSize(HOME_LOOP_LOOK.width)

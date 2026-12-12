@@ -311,27 +311,34 @@ const traveller: HeadPlacement = { kind: 'arrow', at: { x: 0, y: 0, z: 0 }, dire
  * Places the travellers of a sheaf for a frame: writes the matrix of each into `matrices`, sixteen numbers each,
  * in the rooms of its loops. Traveller k of a loop is k parts of a lap ahead of `lap` (how much of a lap is
  * behind the first, 0 up to 1), so they stand evenly apart and every loop is at the same place of its lap. A
- * traveller lies flat with its tip on the line, as the house turns an arrowhead that points that way: across the
- * line on the plane, along it, and thin from above. One that is shorter than `least` says for its tip is grown
- * back from the tip to that length. One that has no place now has no size. Only numbers are written:
- * nothing is made.
+ * traveller has its tip on the line, turned as the house turns an arrowhead that points that way: across the
+ * line and level, along it, and thin; one that lies flat is thin from above, one on an arch climbs with it. One
+ * that is shorter than `least` says for its tip is grown back from the tip to that length. One that has no place
+ * now has no size. Only numbers are written: nothing is made.
  */
 export function placeTravellers(sheaf: LoopSheaf, lap: number, least: (tip: HeadPlacement['at']) => number, matrices: Float32Array): void {
   for (let seat = 0; seat < sheaf.ids.length; seat++) {
-    const { laid, shown, height } = sheaf.travelled[seat]
+    const { laid, shown, height, arch } = sheaf.travelled[seat]
     for (let k = 0; k < TRAVELLERS_ROOM; k++) {
       const first = (seat * TRAVELLERS_ROOM + k) * TRAVELLER_NUMBERS
       const place = lap + k / TRAVELLERS_ROOM
       matrices.fill(0, first, first + TRAVELLER_NUMBERS)
       matrices[first + 15] = 1
-      if (!travellerAt(laid, shown, place - Math.floor(place), height, traveller)) continue
+      if (!travellerAt(laid, shown, place - Math.floor(place), height, traveller, arch)) continue
       const { at, direction } = traveller
       const grow = Math.max(1, least(at) / traveller.length)
-      matrices[first] = direction.z * traveller.width * grow
-      matrices[first + 2] = -direction.x * traveller.width * grow
+      // How much of its direction is level: all of it where it lies flat.
+      const level = direction.y === 0 ? 1 : Math.hypot(direction.x, direction.z) || 1
+      matrices[first] = (direction.z / level) * traveller.width * grow
+      matrices[first + 2] = (-direction.x / level) * traveller.width * grow
       matrices[first + 4] = direction.x * traveller.length * grow
       matrices[first + 6] = direction.z * traveller.length * grow
-      matrices[first + 9] = -traveller.thickness * grow
+      matrices[first + 9] = -level * traveller.thickness * grow
+      if (direction.y !== 0) {
+        matrices[first + 5] = direction.y * traveller.length * grow
+        matrices[first + 8] = ((direction.x * direction.y) / level) * traveller.thickness * grow
+        matrices[first + 10] = ((direction.z * direction.y) / level) * traveller.thickness * grow
+      }
       matrices[first + 12] = at.x
       matrices[first + 13] = at.y
       matrices[first + 14] = at.z

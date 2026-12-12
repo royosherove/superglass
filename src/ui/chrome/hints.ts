@@ -123,10 +123,11 @@ export interface HintContext {
   /**
    * While a loop is drawn out of a shape (a drag from a connection dot with the Mod key held at the press): the
    * name of that shape and, where the pointer is on a shape that the loop would run to, that shape's name with
-   * why a release there makes no loop (`why`; null: the release makes it). It is no sentence: `gestureHint`
-   * words it. Null or absent while none is drawn out.
+   * why a release there makes no loop (`why`; null: the release makes it); and whether the pointer is over
+   * empty space, where a release adds a shape (`overEmpty`). It is no sentence: `gestureHint` words it. Null or
+   * absent while none is drawn out.
    */
-  homeLoopDraft?: { home: string; over: { end: string; why: HomeLoopRefused | null } | null } | null
+  homeLoopDraft?: { home: string; over: { end: string; why: HomeLoopRefused | null } | null; overEmpty?: boolean } | null
   /**
    * The person's table of gestures (src/pointer/gestures.ts): which drag pans, orbits and selects with a box.
    * Absent: the defaults.
@@ -200,8 +201,10 @@ function gestureHint(gesture: GestureKind, ctx: HintContext, keys: KeyNames): st
       }`
     case 'homeLoop': {
       // What a release would do where the pointer is: over empty space, over a shape that can be the end, and
-      // over one that cannot, with the reason. Nothing speaks after the release: a loop that is made is picked.
+      // over one that cannot, with the reason; before the first move and back on its own shape, what the drag
+      // wants. Nothing speaks after the release: a loop that is made is picked, and a new shape has its name open.
       const draft = ctx.homeLoopDraft
+      if (draft?.overEmpty) return 'Release on a shape to make the loop, or on empty space to add a shape with the loop to it. Esc cancels.'
       if (!draft?.over) return 'Release on a shape to make the loop. Esc cancels.'
       const { end, why } = draft.over
       if (why === null) return `Release to make the loop to ${loopShapeSays(end)}. Esc cancels.`

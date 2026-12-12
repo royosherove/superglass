@@ -1,6 +1,6 @@
 import { useFrame } from '@react-three/fiber'
 import { useEffect, useMemo, useState } from 'react'
-import { laidHomeLoops, lessMotionHolds, loopsTravelIn } from '../../sim/loopsPlay'
+import { laidHomeLoops, lessMotionHolds } from '../../sim/loopsPlay'
 import { somethingPlays, speedInUse } from '../../sim/pulse'
 import { selectionColor } from '../../model/colors'
 import { homeLoopsOf } from '../../model/homeLoop'
@@ -36,8 +36,10 @@ import { createTravelClock } from './travelClock'
  * However many they are, the loops are drawn by a few meshes (sheaves.ts). They are laid out whenever the document
  * changes; a loop that lies as it lay is not worked out or written again.
  *
- * While the data flow or a run plays in the flat view, small arrowheads travel round each loop and show which
- * way it runs (travelClock.ts). They are gone in the frame in which it pauses or ends.
+ * While the data flow, a run or the loops alone play, small arrowheads travel along each loop and show which way
+ * it runs (travelClock.ts): round it in the flat view, and in the 3D view out along the floor under its arch and
+ * back over the arch. A turn of the view keeps them at their place of the lap. They are gone in the frame in
+ * which it pauses or ends.
  */
 
 /**
@@ -59,13 +61,12 @@ function reactsNow(id: ID): boolean {
 export function HomeLoopsView() {
   const doc = useDoc((s) => s.doc)
   const arched = useUI((s) => s.viewMode === '3d')
-  const travels = useUI((s) => loopsTravelIn(s.viewMode))
   const shown = useShapesShown()
   const [drawn] = useState(createHomeLoopSheaves)
   const [travel] = useState(createTravelClock)
   // After the data flow and the run were moved on, which may end one in this very frame (-2), and before the loops
   // place what travels on them (0). A negative priority leaves the drawing of the stage to the library.
-  useFrame((_, delta) => travel.step(travels && somethingPlays() && !lessMotionHolds(), speedInUse(), delta), -1)
+  useFrame((_, delta) => travel.step(somethingPlays() && !lessMotionHolds(), speedInUse(), delta), -1)
   // The stage asks here which drawn loop lies under a press that nothing claimed, in both views.
   useEffect(() => {
     interaction.setHomeLoopProbe((clientX, clientY) => {

@@ -46,6 +46,11 @@ export interface HomeLoopDraftShown {
    * shape that takes no press.
    */
   over: { endId: ID; why: HomeLoopRefused | null } | null
+  /**
+   * Whether the pointer is dragged over empty space, where a release adds a shape with the loop to it: bare
+   * stage and what is no end. Not so before the first move, nor over the shape the loop is drawn out of.
+   */
+  overEmpty?: boolean
   /** The ghost: the loop as it will lie where a release makes it, else out to the pointer. Null where none is drawn. */
   drawn: DrawnHomeLoop | null
 }

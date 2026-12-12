@@ -133,11 +133,13 @@ describe('play', () => {
       expect(useDoc.getState().past).toHaveLength(steps)
     })
 
-    it('says that loops play in the 2D view where the view is 3D', () => {
+    it('plays the loops in the 3D view too, and through a turn of the view, and says nothing', () => {
       useUI.setState({ viewMode: '3d' })
       useSim.getState().play()
-      expect(useSim.getState().playing).toBe(false)
-      expect(toasts()).toEqual(['Loops play in the 2D view: switch to it first.'])
+      expect([useSim.getState().playing, toasts()]).toEqual([true, []])
+      useUI.getState().setViewMode('2d')
+      useUI.getState().setViewMode('3d')
+      expect([useSim.getState().playing, useSim.getState().stats.emitted, toasts()]).toEqual([true, 0, []])
     })
 
     it('says that motion is reduced where the system asks for less motion', () => {

@@ -218,6 +218,8 @@ describe('the status bar’s hint is the open view’s when nothing else has one
     act(() => useUI.setState({ gesture: 'homeLoop' }))
     drawnOut(null)
     expect(hint()).toBe('Release on a shape to make the loop. Esc cancels.')
+    act(() => useVisuals.setState({ homeLoopDraft: { homeId: 'a', over: null, drawn: null, overEmpty: true } }))
+    expect(hint()).toBe('Release on a shape to make the loop, or on empty space to add a shape with the loop to it. Esc cancels.')
     drawnOut({ endId: 'b', why: null })
     expect(hint()).toBe('Release to make the loop to "B". Esc cancels.')
     drawnOut({ endId: 'c', why: 'taken' })

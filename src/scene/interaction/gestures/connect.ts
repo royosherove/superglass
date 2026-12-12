@@ -11,8 +11,8 @@ import type { Landing } from '../../handles/dropTarget'
 import { pixelScale } from '../../handles/pointer'
 import { nameRoom } from '../../nodes/labelLayout'
 import { endCarry, landCarried } from '../carry'
-import { activeGrid, addConnectedCopy, connectShapes, connectToItself, LOOP_SIDE, sayNoSpot, spotBeside, takesLoop } from '../create'
-import { outlineToward, overlapsSource } from '../dots'
+import { activeGrid, addConnectedCopy, connectShapes, connectToItself, dropPlace, LOOP_SIDE, sayNoSpot, spotBeside, takesLoop } from '../create'
+import { outlineToward } from '../dots'
 import type { DotSide } from '../dots'
 import type { Gesture } from '../gesture'
 import { pickNode } from '../pick'
@@ -20,7 +20,6 @@ import { dragThreshold, planePoint, rayAt, travelled } from '../pointer'
 import type { PointerSample, PressInfo } from '../pointer'
 import { askWhichShape } from '../pullWaits'
 import { nodeReacts } from '../reach'
-import { snapPoint } from '../snapping'
 import { useVisuals } from '../visuals'
 import { GRAB_PX } from '../view/dotTake'
 import { dotWasPulled } from '../view/dotsLearned'
@@ -229,10 +228,7 @@ export function createConnectGesture(press: PressInfo, source: ConnectSource): G
           landPulled(() => connectShapes(src.id, to, side, true, landing ?? undefined))
           dotWasPulled()
         } else if (!overSource && dropPoint) {
-          const at = snapPoint(dropPoint, grid)
-          // A drop so close that the new shape would sit on its source goes to the tidy spot beside it instead.
-          const place = overlapsSource(src, at) ? spotBeside(src, side, grid) : at
-          askWhichShape({ sourceId: src.id, side, at: place, page: { x: p.clientX, y: p.clientY }, from: { x: press.clientX, y: press.clientY } })
+          askWhichShape({ sourceId: src.id, side, at: dropPlace(src, side, dropPoint, grid), page: { x: p.clientX, y: p.clientY }, from: { x: press.clientX, y: press.clientY } })
           dotWasPulled()
           // The connector stays drawn as it was let go, for as long as the list of shapes stands.
           endCarry()

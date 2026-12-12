@@ -534,8 +534,8 @@ describe('the pointer map', () => {
   it('says the drag that makes a loop right after the row of the dots, with the key as this keyboard has it, and is found by the word loop and by the key', () => {
     const inputs = POINTER_MAP.map((row) => row.input)
     const made = POINTER_MAP[inputs.indexOf('Hover a shape, then drag one of its dots') + 1]
-    expect(made.input).toMatch(/^(Cmd|Ctrl) \+ drag one of a shape’s dots to another shape$/)
-    expect(made.result).toBe('Makes a loop from the first shape out to the second and back.')
+    expect(made.input).toMatch(/^(Cmd|Ctrl) \+ drag one of a shape’s dots$/)
+    expect(made.result).toBe('Makes a loop from the first shape out to the shape you drop on and back. Dropped on empty space, adds a shape like the first there with the loop to it.')
     const found = (query: string) => filterPointerMap(POINTER_MAP, query).map((row) => row.input)
     for (const words of ['loop', 'out back', 'Cmd', 'Ctrl']) expect(found(words), words).toContain(made.input)
   })
@@ -574,7 +574,7 @@ describe('the pointer map', () => {
     // The box's own row names the key in what the hand does (the person's table of gestures), as this platform says it.
     const theBox = 'Selects everything the box touches'
     for (const key of ['cmd', 'ctrl', 'command', 'control']) {
-      expect(found(key).filter((row) => row !== theBox), key).toEqual(['Opens the diagram inside it, starting an empty one the first time', 'Makes a loop from the first shape out to the second and back', 'Ticks it, or unticks it'])
+      expect(found(key).filter((row) => row !== theBox), key).toEqual(['Opens the diagram inside it, starting an empty one the first time', 'Makes a loop from the first shape out to the shape you drop on and back', 'Ticks it, or unticks it'])
     }
     expect([...found('cmd'), ...found('ctrl')]).toContain(theBox)
     // The words of the menus ("Open the diagram inside"), and the owner's word for it.

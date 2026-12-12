@@ -181,11 +181,12 @@ function useHintContext(): HintContext {
   // The loop that is being drawn out of a shape: the bar says what a release would do where the pointer is.
   const draftHomeId = useVisuals((s) => s.homeLoopDraft?.homeId)
   const draftOver = useVisuals(useShallow((s) => s.homeLoopDraft?.over ?? null))
+  const draftOverEmpty = useVisuals((s) => s.homeLoopDraft?.overEmpty === true)
   const draftHome = useDoc((s) => (draftHomeId === undefined ? undefined : (s.doc.nodes[draftHomeId]?.label ?? '')))
   const draftEnd = useDoc((s) => (draftOver ? (s.doc.nodes[draftOver.endId]?.label ?? '') : null))
   const homeLoopDraft = useMemo(
-    () => (draftHome === undefined ? null : { home: draftHome, over: draftOver && draftEnd !== null ? { end: draftEnd, why: draftOver.why } : null }),
-    [draftHome, draftOver, draftEnd],
+    () => (draftHome === undefined ? null : { home: draftHome, over: draftOver && draftEnd !== null ? { end: draftEnd, why: draftOver.why } : null, overEmpty: draftOverEmpty }),
+    [draftHome, draftOver, draftEnd, draftOverEmpty],
   )
 
   const nodes = selection.nodeIds.length

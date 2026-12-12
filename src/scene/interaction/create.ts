@@ -1,18 +1,21 @@
 import { asideSaid } from '../../api/view'
 import { connectedPosition } from '../../commands/connected'
-import { phaseForNew, revealNodes } from '../../commands/context'
+import { phaseForNew, revealNodes, toast } from '../../commands/context'
 import { getCommand, shortcutLabel } from '../../commands/registry'
 import { conceptById, createEdge, createNode, KINDS } from '../../model/defaults'
 import type { NewEdgeInput, NewNodeInput } from '../../model/defaults'
+import { homeLoopByHand } from '../../geometry/homeLoopLayout'
 import { connectDefaults, relookDefaults } from '../../model/factory'
 import { layerElevation } from '../../model/layers'
 import { shapeThemeOf } from '../../model/themes'
 import type { ArchDocument, DiagramContent, EdgeEnd, EdgeItem, ID, NodeItem, Vec2 } from '../../model/types'
 import { getDoc, useDoc } from '../../store/docStore'
+import { shapesShownIn } from '../../store/selectors'
 import { useUI } from '../../store/uiStore'
 import type { PlacingSpec } from '../../store/uiStore'
+import { homeLoopRefusalSays } from '../../ui/chrome/hints'
 import { isLayerCutAway, isLayerSetAside, layerCut, unrevealedLayerIds } from '../layerDive'
-import { sideAnchor } from './dots'
+import { overlapsSource, sideAnchor } from './dots'
 import type { DotSide } from './dots'
 import { knownImageFootprint } from './imageSize'
 import { planeMiss, planePoint } from './pointer'
@@ -22,10 +25,15 @@ import { snapPoint } from './snapping'
 
 /** Adding things to the document from pointer input: dropping an armed shape, a box on double-click, connections. */
 
+/** The document's grid, or none where it does not snap. */
+function documentGrid(): number {
+  const { settings } = getDoc()
+  return settings.snapToGrid ? settings.gridSize : 0
+}
+
 /** The grid to snap new and moved shapes with: the document's, unless snapping is off or Mod is held. */
 export function activeGrid(mods: Mods): number {
-  const { settings } = getDoc()
-  return settings.snapToGrid && !mods.mod ? settings.gridSize : 0
+  return mods.mod ? 0 : documentGrid()
 }
 
 /** The snapped point on a layer's plane under a pointer position, or null when the pointer misses the plane. */
@@ -345,6 +353,15 @@ export function spotBeside(source: NodeItem, side: DotSide, grid: number): Vec2 
 }
 
 /**
+ * Where a shape that is dropped out of a dot of `source` stands: at the drop, on the grid it is handed. A drop so
+ * close that the new shape would sit on its source goes to the tidy spot beside it on that side instead.
+ */
+export function dropPlace(source: NodeItem, side: DotSide, drop: Vec2, grid: number): Vec2 {
+  const at = snapPoint(drop, grid)
+  return overlapsSource(source, at) ? spotBeside(source, side, grid) : at
+}
+
+/**
  * Adds a shape like `source` at a point on the same layer, joined to it from the given side (`addConnected`).
  * @returns the new shape's id, or null when nothing was added
  */
@@ -364,8 +381,49 @@ export function addConnectedPick(sourceId: ID, side: DotSide, at: Vec2, spec: Pl
 }
 
 /**
+ * Adds a shape like `source` where a loop that was pulled out of one of its dots was dropped, with a loop from
+ * the source to it and no connector. The shape stands at `dropPlace` on the document's grid whatever key is held:
+ * in that drag the key means a loop. It comes in with the phase a person has in hand and is taken in hand as a
+ * connected copy is; the loop is not picked, which would let the selection go. One undo step for both.
+ *
+ * Where a hand may lay no loop to the shape as it would stand (`homeLoopByHand`, asked of the diagram with the
+ * shape in it, among the shapes that are shown), nothing is made and one sentence says why.
+ * @returns the new shape's id, or null when nothing was added
+ */
+export function addCopyWithLoop(sourceId: ID, side: DotSide, drop: Vec2): ID | null {
+  const doc = getDoc()
+  const source = doc.nodes[sourceId]
+  if (!source || refuse(source.layerId)) return null
+  const node = shapeLike(source, dropPlace(source, side, drop, documentGrid()))
+  const phase = phaseForNew()
+  if (phase) node.phase = phase
+  const ui = useUI.getState()
+  const shown = new Set(shapesShownIn(doc, ui.shownNodeIds)).add(node.id)
+  const { why } = homeLoopByHand({ ...doc, nodes: { ...doc.nodes, [node.id]: node } }, sourceId, node.id, shown)
+  if (why !== null) toast(homeLoopRefusalSays(why, source.label, ''))
+  if (why !== null || useDoc.getState().addHomeLoopWithEnd(node, sourceId) === null) return null
+  takeInHand(node.id, source)
+  if (ui.tool !== 'select') ui.setTool('select')
+  return node.id
+}
+
+/**
+ * A shape that was just added out of a dot of `source` is taken in hand: selected, its layer the active one,
+ * brought into view and open for typing its name.
+ */
+function takeInHand(nodeId: ID, source: NodeItem): void {
+  const ui = useUI.getState()
+  ui.select({ nodeIds: [nodeId] })
+  ui.setActiveLayer(source.layerId)
+  // A shape added beside one near the edge of the stage can land out of sight or under a panel: bring it in
+  // before the text field opens on it, as the keyboard's "add a connected shape" does: by the commands' one door.
+  revealNodes([nodeId], source.id)
+  ui.setEditing({ type: 'node', id: nodeId })
+}
+
+/**
  * Adds a new shape on the layer of `source` (`shapeFor` makes it: a copy, or what was picked), connects the
- * source to it from the given side, selects it, brings it into view and opens it for typing. One undo step. Both
+ * source to it from the given side and takes it in hand (`takeInHand`). One undo step. Both
  * come in with the phase a person has in hand, as a shape and a connector drawn by themselves do.
  *
  * In the Basic interface its connector continues the whole look of one already at the source. In the AI factory
@@ -410,12 +468,6 @@ function addConnected(sourceId: ID, side: DotSide, shapeFor: (source: NodeItem) 
     draft.edges[edge.id] = edge
     for (const [other, look] of follow) Object.assign(draft.edges[other], look)
   })
-  const ui = useUI.getState()
-  ui.select({ nodeIds: [node.id] })
-  ui.setActiveLayer(source.layerId)
-  // A shape added beside one near the edge of the stage can land out of sight or under a panel: bring it in
-  // before the text field opens on it, as the keyboard's "add a connected shape" does: by the commands' one door.
-  revealNodes([node.id], sourceId)
-  ui.setEditing({ type: 'node', id: node.id })
+  takeInHand(node.id, source)
   return node.id
 }

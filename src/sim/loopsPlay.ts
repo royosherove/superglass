@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import { movieDrives } from '../factory/movie/driving'
-import { LESS_MOTION_HOLDS_LOOPS, LOOPS_PLAY_IN_2D } from '../factory/words/nothingPlays'
+import { LESS_MOTION_HOLDS_LOOPS } from '../factory/words/nothingPlays'
 import { layoutHomeLoops } from '../geometry/homeLoopLayout'
 import type { LaidHomeLoop } from '../geometry/homeLoopLayout'
 import type { ArchDocument, ID } from '../model/types'
@@ -9,14 +9,13 @@ import { prefersReducedMotion } from '../scene/stage/sheets/pulse'
 import { getDoc } from '../store/docStore'
 import { shapesShownIn } from '../store/selectors'
 import { useUI } from '../store/uiStore'
-import type { ViewMode } from '../store/uiStore'
 import { wakeScene } from './runtime'
 
 /*
  * WHETHER A LOOP WOULD TRAVEL ON THE STAGE NOW: what Play asks where nothing else would play. While it plays,
- * small arrowheads travel round each loop that the 2D view draws (../scene/homeLoops/HomeLoopsView.tsx), so a
- * drawing of loops and no connector plays too. This file asks what the scene asks, so that Play takes exactly
- * where an arrowhead would be seen.
+ * small arrowheads travel along each loop that the stage draws, in both views
+ * (../scene/homeLoops/HomeLoopsView.tsx), so a drawing of loops and no connector plays too. This file asks what
+ * the scene asks, so that Play takes exactly where an arrowhead would be seen.
  */
 
 /**
@@ -38,38 +37,28 @@ export function laidHomeLoops(doc: ArchDocument, shown: ReadonlySet<ID>): Readon
   return kept.laid
 }
 
-/** Whether arrowheads travel round the loops of a view: in the flat view. Nothing travels on an arch. */
-export function loopsTravelIn(viewMode: ViewMode): boolean {
-  return viewMode === '2d'
-}
-
-/** Why no arrowhead would travel round a loop: no loop that carries one is drawn, nothing travels in the 3D view, or less motion is asked. */
-export type NoLoopTravels = 'none' | 'view3d' | 'lessMotion'
+/** Why no arrowhead would travel along a loop: no loop that carries one is drawn, or less motion is asked. */
+export type NoLoopTravels = 'none' | 'lessMotion'
 
 /**
- * Why no arrowhead would travel round a loop on the stage now; null where one would. A loop counts while the 2D
- * view would draw it and it is long enough for arrowheads: a shorter one is drawn and carries none.
+ * Why no arrowhead would travel along a loop on the stage now, in either view; null where one would. A loop
+ * counts while it is drawn and long enough for arrowheads: a shorter one is drawn and carries none.
  */
 export function whyNoLoopTravels(): NoLoopTravels | null {
   const doc = getDoc()
-  const { viewMode, shownNodeIds } = useUI.getState()
   const carries = (loop: LaidHomeLoop): boolean => !loop.unseen && loop.rx >= HOME_LOOP_LOOK.leastHeadRx
-  if (![...laidHomeLoops(doc, shapesShownIn(doc, shownNodeIds)).values()].some(carries)) return 'none'
-  if (!loopsTravelIn(viewMode)) return 'view3d'
+  if (![...laidHomeLoops(doc, shapesShownIn(doc, useUI.getState().shownNodeIds)).values()].some(carries)) return 'none'
   return lessMotionHolds() ? 'lessMotion' : null
 }
 
-/** What Play says of a loop that would be drawn and does not travel now. */
-export const LOOPS_HELD = { view3d: LOOPS_PLAY_IN_2D, lessMotion: LESS_MOTION_HOLDS_LOOPS } as const
-
 /**
  * What Play says where nothing else would play (`otherwise`: why nothing else does); null where a loop would
- * travel, which Play then plays alone. A loop that is held names what holds it.
+ * travel, which Play then plays alone. Loops that less motion holds say so.
  */
 export function playRefused(otherwise: string): string | null {
   const held = whyNoLoopTravels()
   if (held === null) return null
-  return held === 'none' ? otherwise : LOOPS_HELD[held]
+  return held === 'none' ? otherwise : LESS_MOTION_HOLDS_LOOPS
 }
 
 /**

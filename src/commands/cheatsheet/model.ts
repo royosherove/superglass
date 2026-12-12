@@ -482,8 +482,8 @@ export const POINTER_MAP: PointerRow[] = [
     result: 'Connects it to the shape you drop on. Dropped on empty space, opens the list of shapes to choose one.',
   },
   {
-    input: `${MOD_KEY} + drag one of a shape’s dots to another shape`,
-    result: 'Makes a loop from the first shape out to the second and back.',
+    input: `${MOD_KEY} + drag one of a shape’s dots`,
+    result: 'Makes a loop from the first shape out to the shape you drop on and back. Dropped on empty space, adds a shape like the first there with the loop to it.',
     search: `${MOD_WORDS} loop out back round`,
   },
   { input: 'Connector tool', result: 'Drag from one shape to another, or click one and then the other.' },

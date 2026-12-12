@@ -228,22 +228,23 @@ export const homeLoopPoint = (page: Page, id: string) =>
     return { x: rect.left + ((v.x + 1) / 2) * rect.width, y: rect.top + ((1 - v.y) / 2) * rect.height }
   }, id)
 /**
- * The small arrowheads that the stage draws on its loops right now, which travel round them while it plays: how
- * many there are, and where the tip of the first of them stands, in the diagram's units. None while nothing plays.
+ * The small arrowheads that the stage draws on its loops right now, which travel along them while it plays: how
+ * many there are, where the tip of the first of them stands, and the tip of each with its height, in the diagram's
+ * units. None while nothing plays.
  */
 export const homeLoopTravellers = (page: Page) =>
   page.evaluate(() => {
     const loops = (window.__app.bridge.root!.scene as unknown as { getObjectByName(name: string): DrawnLoops | undefined }).getObjectByName('home-loops')
-    const tips: { x: number; z: number }[] = []
+    const tips: { x: number; y: number; z: number }[] = []
     for (const mesh of loops?.children ?? []) {
       if (!mesh.name.startsWith('home-loop-travellers:') || !mesh.visible) continue
       const placed = mesh.instanceMatrix.array
-      // A traveller is the sixteen numbers of a matrix: one that has no place on its loop now has no length.
+      // A traveller is the sixteen numbers of a matrix: one that has no place on its loop now has no length, whichever way it points.
       for (let first = 0; first < mesh.count * 16; first += 16) {
-        if (Math.hypot(placed[first + 4], placed[first + 6]) > 0) tips.push({ x: placed[first + 12], z: placed[first + 14] })
+        if (Math.hypot(placed[first + 4], placed[first + 5], placed[first + 6]) > 0) tips.push({ x: placed[first + 12], y: placed[first + 13], z: placed[first + 14] })
       }
     }
-    return { count: tips.length, first: tips[0] ?? null }
+    return { count: tips.length, first: tips[0] ?? null, tips }
   })
 export const layerCount = (page: Page) => page.evaluate(() => window.__app.useDoc.getState().doc.layers.length)
 export const ui = <T>(page: Page, key: string) => page.evaluate((k) => window.__app.useUI.getState()[k], key) as Promise<T>

@@ -9,7 +9,7 @@ import { shapesShownIn } from '../../../store/selectors'
 import { useUI } from '../../../store/uiStore'
 import { drawnHomeLoop } from '../../homeLoops/drawn'
 import type { DrawnHomeLoop } from '../../homeLoops/drawn'
-import { activeGrid, addConnectedCopy, spotBeside } from '../create'
+import { activeGrid, addConnectedCopy, addCopyWithLoop, spotBeside } from '../create'
 import type { DotSide } from '../dots'
 import type { Gesture } from '../gesture'
 import { pickNode } from '../pick'
@@ -40,15 +40,16 @@ function readOf(doc: ArchDocument, home: NodeItem, kept: Read | null): Read {
 
 /**
  * Drawing a loop out of a shape: a drag from one of its connection dots with Mod held at the press, to another
- * shape. The press decides: the drag stays a loop when the key is let go. The controller starts it only in a
- * view that draws loops, and never on a zone.
+ * shape or to empty space. The press decides: the drag stays a loop when the key is let go. The controller starts
+ * it only in a view that draws loops, and never on a zone.
  *
  * While it is dragged a ghost of the loop runs from the shape to the pointer (`useVisuals.homeLoopDraft`, drawn
  * by view/HomeLoopDraft.tsx). Over a shape that can be its end (`homeLoopByHand`) the ghost lies as the loop
  * will lie and the shape wears the ring; a release there makes the loop and picks it, as "Add a loop" does
  * (`addHomeLoopBetween`): one undo step. The end is a shape that takes a press and is no zone; anything else under
- * the pointer is empty space. Everywhere else a release makes nothing: on empty space, back on the shape it left,
- * and on a shape that has this loop already, that lies on the first, or where the loop would overlap another.
+ * the pointer is empty space, and a release there adds a shape like the first at that place with the loop to it
+ * (`addCopyWithLoop`): one undo step too. A release makes nothing back on the shape it left, and on a shape that
+ * has this loop already, that lies on the first, or where the loop would overlap another.
  * Nothing is written before the release, and the loops that are drawn stay as they lie until then.
  *
  * A press that does not travel is the click on a dot that it is without the key: it adds a shape like its own
@@ -68,8 +69,8 @@ export function createHomeLoopGesture(press: PressInfo, source: { nodeId: ID; si
   /** The pointer on the plane of the home's layer, where it last met it. */
   let place: Vec2 | null = null
 
-  const show = (over: HomeLoopDraftShown['over'], drawn: DrawnHomeLoop | null): void => {
-    useVisuals.setState({ homeLoopDraft: { homeId: source.nodeId, over, drawn } })
+  const show = (over: HomeLoopDraftShown['over'], drawn: DrawnHomeLoop | null, overEmpty = false): void => {
+    useVisuals.setState({ homeLoopDraft: { homeId: source.nodeId, over, drawn, overEmpty } })
   }
 
   const track = (p: PointerSample): void => {
@@ -100,7 +101,7 @@ export function createHomeLoopGesture(press: PressInfo, source: { nodeId: ID; si
     const over = under && asked ? { endId: under.id, why: asked.answer.why } : null
     if (laidOutNow) return show(over, useVisuals.getState().homeLoopDraft?.drawn ?? null)
     const toPlace = place ? layoutHomeLoops(doc, { shown, draft: { home: home.id, end: { at: place } } }).get(HOME_LOOP_DRAFT) : undefined
-    show(over, draw(toPlace, null))
+    show(over, draw(toPlace, null), !under && hit !== null)
   }
 
   const finish = (): void => {
@@ -133,12 +134,13 @@ export function createHomeLoopGesture(press: PressInfo, source: { nodeId: ID; si
 
     release(p) {
       track(p)
-      const over = useVisuals.getState().homeLoopDraft?.over
+      const draft = useVisuals.getState().homeLoopDraft
       finish()
       const home = getDoc().nodes[source.nodeId]
       if (!home) return 'done'
       if (!dragging) addConnectedCopy(home.id, source.side, spotBeside(home, source.side, activeGrid(p.mods)))
-      else if (over?.why === null) addHomeLoopBetween(home.id, over.endId)
+      else if (draft?.over?.why === null) addHomeLoopBetween(home.id, draft.over.endId)
+      else if (draft?.overEmpty && place) addCopyWithLoop(home.id, source.side, place)
       return 'done'
     },
 
