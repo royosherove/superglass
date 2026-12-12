@@ -184,6 +184,10 @@ const COMES_TO: Record<string, { lead: string; load?: string }> = {
   // built-the-old-way and built-the-fast-lane: the first story of each. Nothing costs anything on the two drawings.
   'Seventeen notes, one night, one landing': { lead: 'Done in 8.5 h (32220 s, 0 cents)' },
   'One note of the owner: a first part on main in 56 minutes': { lead: 'Done in 56 min (6282 s, 0 cents)' },
+  // The three true stories of the fast lane: each is one piece of work on the same drawing, with the times of its day.
+  'A builder finds a loss; the cure lands in 25 minutes': { lead: 'Done in 25 min (1928 s, 0 cents)' },
+  'A reader says no after the landing; cured within the hour': { lead: 'Done in 59 min (3636 s, 0 cents)' },
+  'The lead\'s own mistake, and its correction': { lead: 'Done in 13 min (2405 s, 0 cents)' },
   // F, ai-software-factory
   'A chat message becomes a release': {
     lead: 'Done in 52 min, $0.78 (3102 s, 78 cents)',

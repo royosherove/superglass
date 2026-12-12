@@ -30,13 +30,17 @@ step, and the drawing builds up with it.
 | The old way | *Seventeen notes, one night, one landing* | The last night of the old way, from the notes to the main branch. |
 | The old way | *How the gate grew, 26 November to 5 December* | A tour in nine captions: nothing travels. |
 | The fast lane | *One note of the owner: a first part on main in 56 minutes* | One note, from the owner to the main branch. |
+| The fast lane | *A builder finds a loss; the cure lands in 25 minutes* | A fault found on the way: its cure lands alone. |
+| The fast lane | *A reader says no after the landing; cured within the hour* | A reader's no after a landing: a correction, then the cure. |
+| The fast lane | *The lead's own mistake, and its correction* | A commit landed too soon: the lead corrects itself, then a first cure. |
 
 By address, with the first story on the stage, presenting:
 
 - `?sample=built-the-old-way&app=factory&view=story&present=1`
 - `?sample=built-the-fast-lane&app=factory&view=story&present=1`
 
-`&scenario=<name>` picks another story.
+`&scenario=<name>` picks another story. The last three stories of the fast lane are true ones of 6 December 2026:
+each tells a fault in roles, and its cure the same day.
 
 ## Depth, when it is asked for
 

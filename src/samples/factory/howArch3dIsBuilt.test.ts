@@ -255,6 +255,44 @@ const STORIES: Record<Way, Record<string, { about: string; steps: string[] }>> =
         'points at whats_new | The price | The price by 09:13 on 6 December: 28 readers\' pages said no; 17 corrections were written; no landing was undone.',
       ],
     },
+    'A builder finds a loss; the cure lands in 25 minutes': {
+      about: 'On 6 December a builder at work on something else finds that a kept run takes a drawing\'s movies away. The cure lands alone, 25 minutes after the builder said so.',
+      steps: [
+        'points at builders | Found on the way | At 08:07 a builder at work on something else notes: found on the way, not in my order, and grave.',
+        'points at lead | The answer | At 08:12 the lead answers: the cure now, as a commit of its own, with a test that fails first.',
+        'builders -> line | The cure, told | At 08:21 the commit is told: three files, five tests. The loss stood since 27 November.',
+        'line -> check | Alone | At 08:26 the lead picks it alone into a line. The short check runs.',
+        'check -> landing | Green | Green in 334 seconds.',
+        'landing -> main | On main | At 08:32 it is on main, 34 seconds after the verdict: 25 minutes after the builder first said it.',
+        'main -> whats_new | Said plainly | The owner\'s block says what cannot be mended: a file that lost its movies before does not get them back.',
+        'points at readers | Everywhere else | At 09:05 the lead has a safety reader look for that loss elsewhere. It finds one more, cured by 10:42.',
+      ],
+    },
+    'A reader says no after the landing; cured within the hour': {
+      about: 'On 6 December a piece lands while a safety reader still reads it, and the reader says no. The lead writes a correction; the cure lands 53 minutes after the landing.',
+      steps: [
+        'line -> check | Two at once | At 04:02 a piece of the command line enters the short check. A safety reader began a minute before.',
+        'check -> landing; fold: landing -> main | Landed | At 04:07 it is green, in 313 seconds. It lands before the reader has ended.',
+        'main -> readers | No | At 04:19 the reader\'s first line is: no. No test held the rule for a server address.',
+        'readers -> lead | The correction | At 04:26 the lead writes the correction into the landing\'s block: what is true, what is not, nothing is worse.',
+        'lead -> builders | The cure, ordered | At 04:31 the lead decides the rule and gives the cure to a builder of that area.',
+        'builders -> line; folds: line -> check, check -> landing, landing -> main | The cure | The cure goes the same short road: the line, a check of 298 seconds, the landing.',
+        'main -> whats_new | Cured | At 05:00 it is cured, 53 minutes after the landing. The block now names the landing that cured it.',
+      ],
+    },
+    'The lead\'s own mistake, and its correction': {
+      about: 'On 6 December the lead lands a commit before its builder\'s answer has come: do not land it alone. The lead corrects itself, and a first cure lands 25 minutes later.',
+      steps: [
+        'points at builders | A commit, told | At 07:25 a builder tells a commit: an agent\'s program is handed its own key and no other agent\'s.',
+        'points at lead | A question | At 07:27 the lead puts it into the next line and asks its builder what a person meets meanwhile.',
+        'line -> check | The check | The line\'s check is green in 330 seconds.',
+        'check -> landing; folds: landing -> main, main -> whats_new | Too soon | At 07:40 it lands, before the answer has come.',
+        'points at builders | The answer | At 07:42 the answer comes: do not land it alone. For two set-ups the chat now says it cannot answer.',
+        'points at whats_new | A fault of mine | At 07:49 the lead writes into the block: a correction, and a fault of mine. The owner gets a note.',
+        'points at lead | A rule for itself | The third time, so now a rule: a commit a builder was asked about waits until the answer is read.',
+        'points at main | A first cure | At 08:05 a one-line cure is on main, 25 minutes after the faulty landing. At 08:58 another landing turns it.',
+      ],
+    },
   },
 }
 
@@ -399,6 +437,28 @@ describe('public words', () => {
     ]
     expect(words.length).toBeGreaterThan(80)
     expect(words.filter((text) => /\d{12}|@|\w\/\w|#\s?\d/.test(text))).toEqual([])
+  })
+})
+
+
+describe('the three true stories of the fast lane', () => {
+  /** The connectors the one piece of work travelled, in order, each by the keys of its two shapes. */
+  const travelled = (run: FactoryRun): string[] => run.spans.filter((span) => span.kind === 'move').map((span) => keyOf(span.at))
+
+  it('a reader\'s no goes round once: its piece of work comes to the Main branch twice and ends at "What is new", so the cure is a landing of its own', () => {
+    const road = travelled(lead(FAST, story(FAST, 'A reader says no after the landing; cured within the hour')))
+    expect(road.filter((line) => line === 'landing_to_main')).toHaveLength(2)
+    expect(road.at(-1)).toBe('main_to_whats_new')
+  })
+
+  it.each([
+    ['A builder finds a loss; the cure lands in 25 minutes', 25],
+    ['A reader says no after the landing; cured within the hour', 59],
+    ['The lead\'s own mistake, and its correction', 13],
+  ] as const)('"%s" ends %i minutes after it starts, within two minutes', (name, minutes) => {
+    const ended = took(lead(FAST, story(FAST, name)))
+    expect(ended).toBeGreaterThan((minutes - 2) * MINUTE)
+    expect(ended).toBeLessThan((minutes + 2) * MINUTE)
   })
 })
 
