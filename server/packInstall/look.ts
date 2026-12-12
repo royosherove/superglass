@@ -1,0 +1,196 @@
+import path from 'node:path'
+import { describe } from '../../src/extend/format'
+import { packCard, passedOver } from '../../src/extend/packs/card'
+import type { CardShape, PackCard } from '../../src/extend/packs/card'
+import { LEFT_SAYS } from '../../src/extend/packs/leftSays'
+import { COPIED_SHAPE_LISTS } from '../../src/extend/packs/lists'
+import { NO_MANIFEST, PACK_LIMITS, readManifest, SERVED_KINDS } from '../../src/extend/packs/manifest'
+import type { PackRow, PackSaid } from '../../src/extend/packs/manifest'
+import { SHAPES } from '../../src/extend/packs/packPath'
+import { judgeEntries, leftSaid, smallFileOf } from '../../src/extend/packs/tree'
+import type { JudgedFile } from '../../src/extend/packs/tree'
+import { formatCount } from '../../src/factory/words'
+import { readCopiedShape } from '../../src/packs/copied'
+import { canNameShapes } from '../../src/packs/id'
+import { leftWhole, NAME_KEEPS_NO_SHAPE, packOf, shapeOf, standingAt, textOf } from '../packs'
+import type { ReadPack } from '../packs'
+import { entriesOfFolder } from './folder'
+import type { FolderEntry, FolderHeld } from './folder'
+
+/**
+ * A look at a folder of this computer: the packs it holds, each with its row as the app's list would say it once
+ * the pack stands in a workspace, its card, and the files that would be written for it.
+ *
+ * - A LOOK WRITES NOTHING, starts no program and asks no network. It follows no link and waits on no file: what
+ *   a name is comes from `lstat` (`entriesOfFolder`), and a file is opened only where that said a plain file
+ *   within its bound (`textOf` looks again at what it opened).
+ * - ONE JUDGE: which files are a pack's is the judge's word (`judgeEntries`), and what a file says is read by
+ *   the reader of a pack that stands (`readManifest`, `shapeOf`, `packOf`). So a pack that is written as it was
+ *   looked at is listed by the app as the look said.
+ * - THE FOLDER THAT WAS ASKED FOR IS THE ONLY PATH FROM OUTSIDE. A pack inside it is one of the names that its
+ *   listing gave, and a pack's id is such a name, never a part of a path.
+ * - EVERY BOUND IS ASKED BEFORE THE WORK: the names of a folder before they are kept, the packs of a look
+ *   before one is entered, the bytes of a file and of the whole look before a file is read.
+ */
+
+export const LOOK_LIMITS = {
+  /** Packs one look takes of a folder of packs. */
+  packs: 12,
+  /** Bytes of the files one look takes, in all: what the packs it shows would bring. */
+  bytes: PACK_LIMITS.packBytes,
+} as const
+
+/** A file that would be written, with where it was listed. */
+export type LookedFile = JudgedFile<FolderEntry>
+
+export interface LookedPack {
+  /** The pack as the app's list says it once these files stand in a workspace under this id. */
+  row: PackRow
+  card: PackCard
+  /** True where its folder holds a small file. */
+  small: boolean
+  /** The files that would be written; none where the pack has a fault. */
+  files: LookedFile[]
+}
+
+export interface Looked {
+  /** True where the folder holds packs in folders of its own; false where the folder itself is the one pack. */
+  several: boolean
+  packs: LookedPack[]
+  /** Folders that may hold a pack and were not looked at: past the packs of one look, or past its bytes. */
+  notLookedAt: number
+  /** Folders whose names no pack can have: they were passed over. */
+  passed: number
+  /** What the look has no pack for, a sentence each. */
+  said: string[]
+}
+
+/** Why a folder is not looked at: nothing stands there, or what stands there is no folder of its own. */
+export type Look = Looked | { refused: 'missing' | 'link' | 'file' }
+
+const MB = 1024 * 1024
+
+const SAYS = {
+  more: (count: number): string => `${formatCount(count)} more ${count === 1 ? 'folder was' : 'folders were'} not looked at: one look takes ${LOOK_LIMITS.packs} packs.`,
+  stopped: (count: number): string => `The look stopped at ${LOOK_LIMITS.bytes / MB} MB: ${formatCount(count)} ${count === 1 ? 'folder was' : 'folders were'} not looked at.`,
+} as const
+
+/** The bytes a look has taken so far. */
+interface Spent {
+  bytes: number
+}
+
+/** Whether `more` bytes are still within one look; they are counted where they are. */
+function within(spent: Spent, more: number): boolean {
+  if (spent.bytes + more > LOOK_LIMITS.bytes) return false
+  spent.bytes += more
+  return true
+}
+
+/** By name, as the reader of a folder sorts what it lists: the order a written pack is read in. */
+const byWrittenName = (a: LookedFile, b: LookedFile): number => (a.as < b.as ? -1 : a.as > b.as ? 1 : 0)
+
+/** The card of a pack that was read, with the names of its shapes as their files give them. */
+function cardOf({ row, said, shapes }: Pick<ReadPack, 'row' | 'said' | 'shapes'>): PackCard {
+  const taken: CardShape[] = [...shapes.files].flatMap(([id, { text }]) => {
+    const read = readCopiedShape(id, text, COPIED_SHAPE_LISTS)
+    return read.ok ? [{ id, name: read.shape.name, ...(read.order !== undefined && { order: read.order }) }] : []
+  })
+  return packCard(row, said, taken)
+}
+
+/**
+ * The pack in a folder that was listed, under `id`; null where it would take the look past its bytes, asked
+ * before a file of the pack is read. A pack with a fault brings nothing, as in the app's list.
+ */
+function packIn(folder: string, id: string, held: FolderHeld, spent: Spent): LookedPack | null {
+  const small = smallFileOf(held.entries)
+  const made = (read: ReadPack, files: LookedFile[]): LookedPack => ({ row: read.row, card: cardOf(read), small: small !== null, files: read.row.faults.length > 0 ? [] : files })
+  const refused = (...faults: string[]): LookedPack => made(leftWhole(id, folder, small?.info ?? null, ...faults), [])
+
+  let said: Omit<PackSaid, 'brings'> = { name: '', about: NO_MANIFEST, release: '', left: [] }
+  let brings = SERVED_KINDS
+  if (small && small.kind === 'file' && small.bytes !== null && small.bytes <= PACK_LIMITS.manifestBytes) {
+    if (!within(spent, small.bytes)) return null
+    const text = textOf(small.file, PACK_LIMITS.manifestBytes)
+    if (text === null) return refused(LEFT_SAYS.unread(small.name))
+    const read = readManifest(text, SERVED_KINDS, small.name)
+    if (!read.ok) return refused(...read.faults)
+    ;({ brings, ...said } = read.said)
+  }
+  const judged = judgeEntries(held.entries, brings)
+  if (!judged.ok) return refused(judged.fault)
+  // A drawing keeps a shape under its pack's id: where the id cannot stand in one, no shape is read, as in the app's list.
+  const nameless = brings.includes('shapes') && !canNameShapes(id)
+  const files = judged.files.filter((file) => file.kind !== 'manifest' && !(nameless && (file.kind === 'shape' || file.kind === 'shapePicture'))).sort(byWrittenName)
+  if (!within(spent, files.reduce((sum, file) => sum + (file.entry.bytes ?? 0), 0))) return null
+
+  const pictures = new Map<string, { file: string; bytes: number; changed: number }>()
+  const shapes = new Map<string, { text: string; picture: { file: string; bytes: number; changed: number } | null }>()
+  const notes: string[] = nameless ? [NAME_KEEPS_NO_SHAPE] : []
+  const written: LookedFile[] = judged.files.filter((file) => file.kind === 'manifest')
+  const pictureOf = ({ entry }: LookedFile): { file: string; bytes: number; changed: number } => ({ file: entry.name, bytes: entry.bytes ?? 0, changed: entry.info?.mtimeMs ?? 0 })
+  for (const file of files.filter(({ kind }) => kind === 'shape')) {
+    const where = describe(`${SHAPES}/${file.name}.json`)
+    const shape = shapeOf(file.name, file.entry.file)
+    if ('fault' in shape) notes.push(LEFT_SAYS.shapeLeft(where, shape.fault))
+    else {
+      shapes.set(file.name, { text: shape.text, picture: null })
+      notes.push(...shape.notes.map((note) => LEFT_SAYS.shapeNote(where, note)))
+      written.push(file)
+    }
+  }
+  let stray = 0
+  for (const file of files.filter(({ kind }) => kind !== 'shape')) {
+    const shape = shapes.get(file.name)
+    if (file.kind !== 'shapePicture') pictures.set(file.name, pictureOf(file))
+    else if (shape) shape.picture = pictureOf(file)
+    else stray += 1
+    if (file.kind !== 'shapePicture' || shape) written.push(file)
+  }
+  const left = { ...judged.left, ...(stray > 0 && { stray: (judged.left.stray ?? 0) + stray }) }
+  const about = [...said.left, ...(held.unlisted ? [LEFT_SAYS.unlisted] : []), ...(held.cut ? [LEFT_SAYS.cut] : []), ...notes, ...leftSaid(left)]
+  return made(packOf(id, { ...said, left: about }, small?.info ?? null, { folder, pictures, shapes: { folder, files: shapes } }), written)
+}
+
+/** Whether a folder's name can be a pack's: one that a list has a row for, with no sign that parts a path or names a drive. */
+const canBeAPack = (name: string): boolean => passedOver(name) === null && !/[\\/:]/.test(name)
+
+const isLoosePicture = ({ path: inPack, kind }: FolderEntry): boolean => kind === 'file' && !inPack.includes('/') && !inPack.startsWith('.') && /\.svg$/i.test(inPack)
+
+/** The packs in the folders of a folder that was listed, by name, as many as one look takes. */
+function packsInside(held: FolderHeld): Omit<Looked, 'several'> {
+  const named = held.folders.filter(({ name }) => canBeAPack(name))
+  const entered = named.slice(0, LOOK_LIMITS.packs)
+  const spent: Spent = { bytes: 0 }
+  const packs: LookedPack[] = []
+  for (const { name, file } of entered) {
+    const pack = packIn(file, name, entriesOfFolder(file), spent)
+    if (!pack) break
+    packs.push(pack)
+  }
+  const links = held.entries.filter(({ kind }) => kind === 'link').length
+  const stopped = entered.length - packs.length
+  const more = named.length - entered.length
+  const said = [...(links > 0 ? [LEFT_SAYS.links(links)] : []), ...(stopped > 0 ? [SAYS.stopped(stopped)] : []), ...(more > 0 ? [SAYS.more(more)] : [])]
+  return { packs, notLookedAt: stopped + more, passed: held.folders.length - named.length, said }
+}
+
+/**
+ * What a folder holds for an install. A folder with a small file is one pack. Without one it is a folder of
+ * packs where a folder inside holds a small file, or brings a picture while no picture lies at the top; in every
+ * other case it is one pack, as the app reads a folder in packs/.
+ */
+export function lookAt(folder: string): Look {
+  const there = standingAt(folder)
+  if (!there) return { refused: 'missing' }
+  if (!there.isDirectory()) return { refused: there.isSymbolicLink() ? 'link' : 'file' }
+  const held = entriesOfFolder(folder)
+  if (smallFileOf(held.entries) === null) {
+    const inside = packsInside(held)
+    const loose = held.entries.some(isLoosePicture)
+    if (inside.packs.some((pack) => pack.small || (!loose && pack.row.icons.length > 0))) return { several: true, ...inside }
+  }
+  const own = packIn(folder, path.basename(folder), held, { bytes: 0 })
+  return own ? { several: false, packs: [own], notLookedAt: 0, passed: 0, said: [] } : { several: false, packs: [], notLookedAt: 1, passed: 0, said: [SAYS.stopped(1)] }
+}

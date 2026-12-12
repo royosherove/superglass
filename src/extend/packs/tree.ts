@@ -1,6 +1,7 @@
 import { formatCount } from '../../factory/words'
 import { counted, LEFT_SAYS, was } from './leftSays'
-import { PACK_FILE, PACK_LIMITS } from './manifest'
+import { PACK_FILE, PACK_FILES_READ, PACK_LIMITS, SERVED_KINDS } from './manifest'
+import type { PackKind } from './manifest'
 import { BYTES_MOST, onADisk, readPackPath } from './packPath'
 import type { PackFileKind, PackPath, PathLeft } from './packPath'
 import { isHex } from './source'
@@ -12,6 +13,7 @@ import { isHex } from './source'
  *     <mode> <kind> <object>[ <bytes>]<tab><path><nul>
  *
  * Pure: no program is started and nothing is written here. Whoever has a listing hands it in as text.
+ * Whoever has walked a folder hands in its entries (`judgeEntries`): one judge, however the files came.
  *
  * The listing is a stranger's text, so:
  * - ITS ENTRIES AND THEIR BYTES ARE COUNTED BEFORE ONE IS CUT OUT, by one walk that stops at the bounds: no
@@ -35,7 +37,24 @@ export const TREE_LIMITS = {
   entryBytes: 4_096,
 } as const
 
-/** A file the app would write. */
+/** What stands under a name, itself: a link is a link, whatever it points at. */
+export type EntryKind = 'file' | 'link' | 'submodule' | 'other'
+
+/** One name of a pack's folder, as its judge is handed it. */
+export interface PackEntry {
+  /** Its path inside the pack's folder, with "/" between its parts. */
+  path: string
+  kind: EntryKind
+  /** Its bytes, where they are known before it is read; null where they are not. */
+  bytes: number | null
+}
+
+/** A file the app would write, with the entry it was judged by. */
+export type JudgedFile<E extends PackEntry = PackEntry> = PackPath & { entry: E }
+
+export type Judged<E extends PackEntry = PackEntry> = { ok: true; files: JudgedFile<E>[]; left: TreeCounts } | { ok: false; fault: string }
+
+/** A file of a listing that the app would write. */
 export interface TreeFile extends PackPath {
   /** The name git knows its bytes by: what is asked for when the file is read. */
   object: string
@@ -59,6 +78,7 @@ export type TreeLeft =
   | 'twins'
   | 'loose'
   | 'folders'
+  | 'not-brought'
   | 'stray'
   | 'heavy'
   | 'many-pictures'
@@ -99,6 +119,7 @@ const TREE_SAYS: Record<TreeLeft, (many: number) => string> = {
   twins: (many) => `${counted(many, 'file')} ${was(many)} left: another file of the pack has the same name, or the same but for its capitals.`,
   loose: LEFT_SAYS.loose,
   folders: (many) => `${counted(many, 'file')} in "icons" or "shapes" ${was(many)} passed over: with no ${PACK_FILE} this is a folder of icons, and its pictures are the .svg files at its top.`,
+  'not-brought': (many) => `${counted(many, 'file')} in "icons" or "shapes" ${was(many)} passed over: the pack does not say that it brings ${many === 1 ? 'it' : 'them'}.`,
   stray: LEFT_SAYS.stray,
   heavy: (many) => `${counted(many, 'file')} ${was(many)} left: a picture may be ${formatCount(PACK_LIMITS.svgBytes)} bytes and a shape's file ${formatCount(PACK_LIMITS.shapeBytes)}.`,
   'many-pictures': LEFT_SAYS.manyPictures,
@@ -187,12 +208,18 @@ function entryOf(listing: string, start: number, end: number): Entry | null {
   return { mode, kind, object, bytes: size === null ? null : Number(size), path: listing.slice(tab + 1, end) }
 }
 
-/** Why an entry is no plain file, by its kind; null where it is one. */
-function notAFile({ mode, kind }: Entry): TreeLeft | null {
-  if (mode === LINK) return 'links'
-  if (mode === SUBMODULE || kind === 'commit') return 'submodules'
-  return kind === 'blob' && PLAIN.includes(mode) ? null : 'unknown'
+/** What an entry of a listing is, by its mode and its kind. */
+function kindOf({ mode, kind }: Entry): EntryKind {
+  if (mode === LINK) return 'link'
+  if (mode === SUBMODULE || kind === 'commit') return 'submodule'
+  return kind === 'blob' && PLAIN.includes(mode) ? 'file' : 'other'
 }
+
+/** Why an entry that is no plain file is left. */
+const NOT_A_FILE: Record<Exclude<EntryKind, 'file'>, TreeLeft> = { link: 'links', submodule: 'submodules', other: 'unknown' }
+
+/** The kind a pack must say it brings for a file to be taken; null for a file that is taken whatever it says. */
+const BROUGHT_AS: Record<PackFileKind, PackKind | null> = { manifest: null, loosePicture: null, icon: 'icons', shape: 'shapes', shapePicture: 'shapes' }
 
 const isPicture = (kind: PackFileKind): boolean => kind === 'icon' || kind === 'loosePicture'
 
@@ -200,26 +227,26 @@ const isPicture = (kind: PackFileKind): boolean => kind === 'icon' || kind === '
  * Of the files that could be written, the ones that are, in the listing's order and within a pack's bounds. A
  * shape's own picture is judged after the shapes, whatever the order: it goes with a shape that was taken.
  */
-function taken(found: readonly TreeFile[], left: TreeCounts): TreeFile[] {
-  const small = found.some((file) => file.kind === 'manifest')
-  const files: TreeFile[] = []
+function taken<E extends PackEntry>(found: readonly JudgedFile<E>[], small: boolean, left: TreeCounts): JudgedFile<E>[] {
+  const files: JudgedFile<E>[] = []
   const held = new Set<string>()
   const shapes = new Set<string>()
   const bytes = { pictures: 0, shapePictures: 0 }
   let pictures = 0
 
   /** Why a file is left for its weight or for a twin; null where it is taken. */
-  const take = (file: TreeFile, among: keyof typeof bytes | null): TreeLeft | null => {
-    if (file.bytes !== null && file.bytes > BYTES_MOST[file.kind]) return 'heavy'
+  const take = (file: JudgedFile<E>, among: keyof typeof bytes | null): TreeLeft | null => {
+    const weighs = file.entry.bytes
+    if (weighs !== null && weighs > BYTES_MOST[file.kind]) return 'heavy'
     if (held.has(onADisk(file.as))) return 'twins'
-    if (among && bytes[among] + (file.bytes ?? 0) > PACK_LIMITS.packBytes) return 'full'
-    if (among) bytes[among] += file.bytes ?? 0
+    if (among && bytes[among] + (weighs ?? 0) > PACK_LIMITS.packBytes) return 'full'
+    if (among) bytes[among] += weighs ?? 0
     held.add(onADisk(file.as))
     files.push(file)
     return null
   }
 
-  const judge = (file: TreeFile): TreeLeft | null => {
+  const judge = (file: JudgedFile<E>): TreeLeft | null => {
     if (!small) return file.kind !== 'loosePicture' ? 'folders' : pictures >= PACK_LIMITS.icons ? 'many-pictures' : take(file, 'pictures')
     if (file.kind === 'loosePicture') return 'loose'
     if (file.kind === 'shapePicture') return shapes.has(file.name) ? take(file, 'shapePictures') : 'stray'
@@ -238,28 +265,70 @@ function taken(found: readonly TreeFile[], left: TreeCounts): TreeFile[] {
   return files
 }
 
+/**
+ * The entry that is the pack's small file: the first of its names that the entries hold, whatever stands under
+ * it, as the reader of a pack's folder asks for them. No later name is the small file.
+ */
+export function smallFileOf<E extends PackEntry>(entries: readonly E[]): E | null {
+  for (const name of PACK_FILES_READ) {
+    const found = entries.find((entry) => entry.path === name)
+    if (found) return found
+  }
+  return null
+}
+
+/** Whether a path names something in the pack's own folder, not in a folder inside it. */
+const atTheTop = (path: string): boolean => path.indexOf('/') < 0
+
+/**
+ * What of a pack's entries would be written, and what is left; or why nothing of the pack is read. `brings` is
+ * what the small file says the pack brings, where it was read: a file of another kind is left.
+ *
+ * The entries are judged as they are handed in: who lists them holds the bound of how many there are.
+ * - THE SMALL FILE IS ONE (`smallFileOf`): a second name of it is one more file elsewhere. Where it is no plain
+ *   file, or is over its bound, nothing of the pack is read.
+ * - BESIDE THE SMALL FILE, a file at the pack's top that is no `.svg` is passed without a count: a page about
+ *   the pack, a licence, an example.
+ */
+export function judgeEntries<E extends PackEntry>(entries: readonly E[], brings: readonly PackKind[] = SERVED_KINDS): Judged<E> {
+  const small = smallFileOf(entries)
+  if (small && small.kind !== 'file') return { ok: false, fault: LEFT_SAYS.smallFile(small.path, small.kind === 'link') }
+  if (small && small.bytes !== null && small.bytes > BYTES_MOST.manifest) return { ok: false, fault: LEFT_SAYS.smallHeavy(small.path, small.bytes) }
+  const left: TreeCounts = {}
+  const found: JudgedFile<E>[] = []
+  for (const entry of entries) {
+    if (entry.kind !== 'file') {
+      oneMore(left, NOT_A_FILE[entry.kind])
+      continue
+    }
+    const file = readPackPath(entry.path)
+    if ('left' in file) {
+      const passed = small !== null && atTheTop(entry.path) && (file.left === 'elsewhere' || file.left === 'hidden')
+      if (!passed) oneMore(left, LEFT_AS[file.left])
+      continue
+    }
+    const needs = BROUGHT_AS[file.kind]
+    if (file.kind === 'manifest' && entry !== small) oneMore(left, 'elsewhere')
+    else if (small !== null && needs !== null && !brings.includes(needs)) oneMore(left, 'not-brought')
+    else found.push({ ...file, entry })
+  }
+  return { ok: true, files: taken(found, small !== null, left), left }
+}
+
 /** What of a listing would be written, and what is left; or why nothing of it is read. */
 export function readTree(listing: string): TreeRead {
   const cut = endsOf(listing)
   if ('fault' in cut) return { ok: false, fault: cut.fault }
-  const left: TreeCounts = {}
-  const found: TreeFile[] = []
+  const entries: (PackEntry & { object: string })[] = []
   let start = 0
   for (const end of cut.ends) {
     const entry = entryOf(listing, start, end)
     start = end + 1
     if (!entry) return { ok: false, fault: NOT_A_LISTING }
-    const file = notAFile(entry) ?? readPackPath(entry.path)
-    if (typeof file === 'string') oneMore(left, file)
-    else if ('left' in file) oneMore(left, LEFT_AS[file.left])
-    else found.push({ ...file, object: entry.object, bytes: entry.bytes })
+    entries.push({ path: entry.path, kind: kindOf(entry), bytes: entry.bytes, object: entry.object })
   }
-  for (const file of found) {
-    if (file.kind === 'manifest' && file.bytes !== null && file.bytes > BYTES_MOST.manifest) {
-      return { ok: false, fault: `${file.as} is ${formatCount(file.bytes)} bytes; ${formatCount(BYTES_MOST.manifest)} is the most the small file may be.` }
-    }
-  }
-  const files = taken(found, left)
-  if (cut.past) left.past = 1
-  return { ok: true, files, left }
+  const judged = judgeEntries(entries)
+  if (!judged.ok) return judged
+  if (cut.past) judged.left.past = 1
+  return { ok: true, files: judged.files.map(({ entry, ...file }) => ({ ...file, object: entry.object, bytes: entry.bytes })), left: judged.left }
 }

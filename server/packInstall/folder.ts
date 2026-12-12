@@ -1,0 +1,74 @@
+import type { Stats } from 'node:fs'
+import path from 'node:path'
+import { PACK_FILES_READ } from '../../src/extend/packs/manifest'
+import { ICONS, SHAPES } from '../../src/extend/packs/packPath'
+import type { PackEntry } from '../../src/extend/packs/tree'
+import { entriesOf, standingAt } from '../packs'
+
+/**
+ * A folder of this computer as the judge of a pack is handed it (`judgeEntries`): its own names and the names
+ * of its folders `icons` and `shapes`, each with what it is and how many bytes it has.
+ *
+ * The folder is a stranger's, so:
+ * - NOTHING IS OPENED BUT A FOLDER'S LISTING. Every name is asked what it is by `lstat`, once: a link is a
+ *   link and is never followed; a FIFO, a device and a socket are `other` and are never read, so nothing waits
+ *   on one.
+ * - EVERY PATH IS A FOLDER THAT WAS LISTED AND A NAME THAT ITS LISTING GAVE, joined by the system's own rule
+ *   (`node:path`). No path is made from a text of a pack, and none is cut or joined by a letter.
+ * - A LISTING HAS AN END: no more names of a folder are looked at than the reader of a pack looks at
+ *   (`entriesOf`), and the bound is asked before a name is kept.
+ * - ONLY `icons` AND `shapes` ARE ENTERED, where each is a folder of its own. Every other folder at the top is
+ *   handed back by its name: a pack may lie in it. A folder under a name of the small file is no such folder:
+ *   it stands where the small file should, and is said as that.
+ */
+
+/** One name of the folder, with where it lies. */
+export interface FolderEntry extends PackEntry {
+  /** The name its folder's listing gave it. */
+  name: string
+  /** Where it lies: the folder that was listed and that name. */
+  file: string
+  /** What `lstat` said of it; null where it said nothing. */
+  info: Stats | null
+}
+
+export interface FolderHeld {
+  entries: FolderEntry[]
+  /** The folders at the top that were not entered. */
+  folders: { name: string; file: string }[]
+  /** True where the folder itself cannot be listed. */
+  unlisted: boolean
+  /** True where the folder, or its `icons` or `shapes`, holds more names than are looked at. */
+  cut: boolean
+}
+
+/** The folders of a pack that hold its files, each with the path its files have inside the pack. */
+const ENTERED = [ICONS, SHAPES]
+
+function entryOf(folder: string, name: string, inside: string): FolderEntry {
+  const file = path.join(folder, name)
+  const info = standingAt(file)
+  const kind = info?.isFile() ? 'file' : info?.isSymbolicLink() ? 'link' : 'other'
+  return { path: `${inside}${name}`, kind, bytes: info?.isFile() ? info.size : null, name, file, info }
+}
+
+/** What a folder holds for the judge of a pack, in the order of the names: its top first, then `icons`, then `shapes`. */
+export function entriesOfFolder(folder: string): FolderHeld {
+  const top = entriesOf(folder)
+  const held: FolderHeld = { entries: [], folders: [], unlisted: top.unlisted, cut: top.cut }
+  const entered: FolderEntry[] = []
+  for (const { name } of top.entries) {
+    const entry = entryOf(folder, name, '')
+    if (!entry.info?.isDirectory() || PACK_FILES_READ.includes(name)) held.entries.push(entry)
+    else if (ENTERED.includes(name)) entered.push(entry)
+    else held.folders.push({ name, file: entry.file })
+  }
+  for (const { name, file } of entered) {
+    const inside = entriesOf(file)
+    // A folder that cannot be listed brings nothing: it is said as one name that is no file.
+    if (inside.unlisted) held.entries.push({ path: name, kind: 'other', bytes: null, name, file, info: null })
+    held.cut ||= inside.cut
+    for (const listed of inside.entries) held.entries.push(entryOf(file, listed.name, `${name}/`))
+  }
+  return held
+}

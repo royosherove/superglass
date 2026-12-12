@@ -1,0 +1,321 @@
+import fs from 'node:fs'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { CARD_SAYS } from '../../src/extend/packs/card'
+import { PACK_FILES_READ, PACK_LIMITS } from '../../src/extend/packs/manifest'
+import type { PackRow } from '../../src/extend/packs/manifest'
+import { NAME } from '../../src/name.mjs'
+import { readPack } from '../packs'
+import type { ReadPack } from '../packs'
+import { lookAt, LOOK_LIMITS } from './look'
+import type { Looked, LookedPack } from './look'
+import { HELLO, lay, opened, readsEverything, smallFile, SVG } from './testing/laid'
+import type { Laid } from './testing/laid'
+
+/** A shape's file that the app's reader takes, under any id. */
+const SHAPE = fs.readFileSync(path.join(HELLO, 'shapes', 'router.json'), 'utf8')
+const [SMALL, OLD_SMALL] = PACK_FILES_READ
+/** A mark that no person sees, and one that breaks a line: each made from its number. */
+const UNSEEN = String.fromCharCode(0x200b)
+const BREAK = String.fromCharCode(0x0a)
+
+let root: string
+let made = 0
+
+beforeAll(() => {
+  root = fs.mkdtempSync(path.join(tmpdir(), 'pack-look-'))
+})
+
+afterAll(() => {
+  fs.rmSync(root, { recursive: true, force: true })
+})
+
+/** A folder under a name, in a place of its own. */
+function folderOf(name: string, holds: { [name: string]: Laid }): string {
+  made += 1
+  return lay(path.join(root, `case-${made}`, name), holds)
+}
+
+function looked(folder: string): Looked {
+  const look = lookAt(folder)
+  if ('refused' in look) throw new Error(`refused: ${look.refused}`)
+  return look
+}
+
+/** The one pack that a folder is. */
+function packOf(folder: string): LookedPack {
+  const look = looked(folder)
+  expect({ several: look.several, packs: look.packs.length }).toEqual({ several: false, packs: 1 })
+  return look.packs[0]
+}
+
+/** What a person is shown of a pack, and given: `mark` moves with a file's time, and `left` is of the folder that was read. */
+const shown = ({ id, name, about, release, icons, shapes, faults }: PackRow): Partial<PackRow> => ({ id, name, about, release, icons, shapes, faults })
+
+/** The files of a pack that its reader took, by the paths they have in the pack; the small file apart. */
+function takenBy(read: ReadPack): string[] {
+  const inFolder = read.small ? 'icons/' : ''
+  const drawn = [...read.shapes.files.values()].flatMap(({ picture }) => (picture ? [`shapes/${picture.file}`] : []))
+  return [...[...read.pictures.values()].map(({ file }) => `${inFolder}${file}`), ...[...read.shapes.files.keys()].map((id) => `shapes/${id}.json`), ...drawn].sort()
+}
+
+/** The pack as the app's list reads it once the files that a look takes are written, each under the name the judge gave it. */
+function given(pack: LookedPack): ReadPack {
+  made += 1
+  const folder = path.join(root, `given-${made}`, pack.row.id)
+  fs.mkdirSync(folder, { recursive: true })
+  for (const file of pack.files) {
+    const to = path.join(folder, ...file.as.split('/'))
+    fs.mkdirSync(path.dirname(to), { recursive: true })
+    fs.copyFileSync(file.entry.file, to)
+  }
+  return readPack(folder, pack.row.id)
+}
+
+/** Holds a look equal to the reader of what it would write: the same row, and every file written is one the reader takes. */
+function expectGivenAsShown(pack: LookedPack): void {
+  expect(pack.row.faults).toEqual([])
+  const read = given(pack)
+  expect(shown(read.row)).toEqual(shown(pack.row))
+  expect(takenBy(read)).toEqual(pack.files.filter((file) => file.kind !== 'manifest').map((file) => file.as).sort())
+  expect(pack.files.filter((file) => file.kind === 'manifest')).toHaveLength(read.small ? 1 : 0)
+  expect(pack.card.faults).toEqual([])
+}
+
+/** Holds a look equal to the reader of the same folder, as it stands when it is copied into packs/ by hand. */
+function expectAsCopied(folder: string, pack: LookedPack): void {
+  expect(shown(pack.row)).toEqual(shown(readPack(folder, path.basename(folder)).row))
+}
+
+describe('a look at a folder and the reader of a pack that stands are one', () => {
+  it('the example pack: what the look shows is what the app lists of the folder, and of what would be written', () => {
+    const pack = packOf(HELLO)
+    expect(shown(pack.row)).toEqual({ ...shown(pack.row), id: 'hello', name: 'Hello pack', icons: ['crate', 'lighthouse', 'router'], shapes: ['crate', 'router'], faults: [] })
+    expect(pack.files.map((file) => file.as).sort()).toEqual([SMALL, 'icons/crate.svg', 'icons/lighthouse.svg', 'icons/router.svg', 'shapes/crate.json', 'shapes/router.json', 'shapes/router.svg'].sort())
+    expect(pack.row.left).toEqual([])
+    expect(pack.card).toMatchObject({ id: 'hello', name: 'Hello pack', author: 'Superglass', license: 'MIT' })
+    expectAsCopied(HELLO, pack)
+    expectGivenAsShown(pack)
+  })
+
+  it('two small files: the first by name is the pack\'s, and the other is never written', () => {
+    const folder = folderOf('two', { [OLD_SMALL]: smallFile('Second', 'shapes'), [SMALL]: smallFile('First', 'icons'), icons: { 'a.svg': SVG }, shapes: { 'router.json': SHAPE } })
+    const pack = packOf(folder)
+    expect(shown(pack.row)).toMatchObject({ name: 'First', icons: ['a'], shapes: [] })
+    expect(pack.files.map((file) => file.as)).toEqual([SMALL, 'icons/a.svg'])
+    expectAsCopied(folder, pack)
+    expectGivenAsShown(pack)
+  })
+
+  it('a kind that the small file does not bring is counted and never written', () => {
+    const folder = folderOf('shapes-alone', { [SMALL]: smallFile('Shapes alone', 'shapes'), icons: { 'a.svg': SVG, 'b.svg': SVG }, shapes: { 'router.json': SHAPE, 'router.svg': SVG } })
+    const pack = packOf(folder)
+    expect(pack.files.map((file) => file.as)).toEqual([SMALL, 'shapes/router.json', 'shapes/router.svg'])
+    expect(pack.row.left).toEqual(['2 files in "icons" or "shapes" were passed over: the pack does not say that it brings them.'])
+    expectAsCopied(folder, pack)
+    expectGivenAsShown(pack)
+  })
+
+  it('a file one byte over its bound is left by its size and never opened', () => {
+    const folder = folderOf('heavy', {
+      [SMALL]: smallFile('Heavy', 'icons', 'shapes'),
+      icons: { 'full.svg': PACK_LIMITS.svgBytes, 'heavy.svg': PACK_LIMITS.svgBytes + 1, 'ok.svg': SVG },
+      shapes: { 'heavy.json': PACK_LIMITS.shapeBytes + 1, 'router.json': SHAPE, 'router.svg': PACK_LIMITS.svgBytes + 1 },
+    })
+    let pack: LookedPack | undefined
+    const files = opened(() => (pack = packOf(folder)))
+    if (!pack) throw new Error('no pack')
+    expect(shown(pack.row)).toMatchObject({ icons: ['full', 'ok'], shapes: ['router'] })
+    expect(pack.row.left).toEqual(['3 files were left: a picture may be 200,000 bytes and a shape\'s file 8,000.'])
+    // A look reads the small file and the shapes it takes: no picture, and nothing that is over its bound.
+    expect(files.map(({ file }) => path.relative(folder, file)).sort()).toEqual([path.join('shapes', 'router.json'), SMALL])
+    expectAsCopied(folder, pack)
+    expectGivenAsShown(pack)
+  })
+
+  it.skipIf(process.platform === 'win32')('hostile names: what the look takes the app lists, and it writes no name that only some disks keep', { timeout: 5_000 }, () => {
+    const far = lay(path.join(root, 'far'), { 'far.svg': SVG, 'far.json': SHAPE })
+    const folder = folderOf('hostile', {
+      [SMALL]: smallFile('Hostile', 'icons', 'shapes'),
+      'README.md': 'a page',
+      'loose.svg': SVG,
+      icons: {
+        'ok.svg': SVG,
+        'Twin.svg': SVG,
+        'twin.svg': SVG,
+        'NUL.svg': SVG,
+        'a:b.svg': SVG,
+        'a\\b.svg': SVG,
+        'end .svg': SVG,
+        [`un${UNSEEN}seen.svg`]: SVG,
+        [`two${BREAK}lines.svg`]: SVG,
+        [`${'a'.repeat(PACK_LIMITS.fileName + 1)}.svg`]: SVG,
+        '.hidden.svg': SVG,
+        'notes.txt': 'no picture',
+        'link.svg': { link: path.join(far, 'far.svg') },
+        'pipe.svg': 'fifo',
+        inside: { 'deep.svg': SVG },
+      },
+      shapes: { 'router.json': SHAPE, 'Router.JSON': SHAPE, 'broken.json': '{', 'broken.svg': SVG, 'link.json': { link: path.join(far, 'far.json') }, 'pipe.json': 'fifo', 'lone.svg': SVG },
+    })
+    let pack: LookedPack | undefined
+    const files = opened(() => (pack = packOf(folder)))
+    if (!pack) throw new Error('no pack')
+    expect(shown(pack.row)).toMatchObject({ name: 'Hostile', icons: ['Twin', 'ok'], shapes: ['router'], faults: [] })
+    expect(pack.files.map((file) => file.as)).toEqual([SMALL, 'shapes/router.json', 'icons/Twin.svg', 'icons/ok.svg'])
+    // Nothing but a plain file that is taken is opened, to be read and never to be written; no link and no pipe.
+    expect(files.map(({ file }) => path.relative(folder, file)).sort()).toEqual([path.join('shapes', 'broken.json'), path.join('shapes', 'router.json'), SMALL])
+    expect(files.every(({ flags }) => typeof flags === 'number' && (flags & (fs.constants.O_WRONLY | fs.constants.O_RDWR | fs.constants.O_CREAT)) === 0 && (flags & fs.constants.O_NOFOLLOW) !== 0)).toBe(true)
+    // A row says twelve sentences and how many more there were: the shape that its reader refused comes first, by its name.
+    expect(pack.row.left).toEqual([
+      expect.stringMatching(/^"shapes\/broken\.json" was left: /),
+      '2 links were passed over: a pack brings its own files, and a link points at another place.',
+      '3 names of a kind that is no file were passed over.',
+      '2 files that are no part of a pack were passed over: a pack is superglass-pack.json, the pictures in "icons" and the shapes in "shapes".',
+      '1 file with a name of more than 80 characters was left.',
+      '2 files were left: a name may not hold a character that is not seen or that breaks a line.',
+      '2 files were left: a name may not hold < > : " / \\ | ? or *, which not every disk can keep.',
+      '1 file was left: a name may not end in a dot or a blank.',
+      '1 file was left: Windows keeps the name for a device.',
+      '1 shape was left: a shape\'s file is named by its id, in lower-case letters, digits and hyphens.',
+      '1 file was left: another file of the pack has the same name, or the same but for its capitals.',
+      '1 .svg file beside superglass-pack.json was passed over: a pack with the small file keeps its pictures in its folder "icons".',
+      'and 1 more.',
+    ])
+    expectGivenAsShown(pack)
+  })
+
+  it('a shape that the app\'s reader refuses is left in the reader\'s words, and its picture goes with no shape', () => {
+    const folder = folderOf('broken', { [SMALL]: smallFile('Broken', 'shapes'), shapes: { 'broken.json': '{', 'broken.svg': SVG, 'router.json': SHAPE } })
+    const pack = packOf(folder)
+    expect(pack.files.map((file) => file.as)).toEqual([SMALL, 'shapes/router.json'])
+    expect(pack.row.left).toEqual(readPack(folder, 'broken').row.left)
+    expect(pack.row.left).toEqual([expect.stringMatching(/^"shapes\/broken\.json" was left: /), '1 picture in "shapes" was passed over: it goes with no shape that was taken.'])
+    expectAsCopied(folder, pack)
+    expectGivenAsShown(pack)
+  })
+
+  it('a folder of pictures with no small file, and a folder with nothing: as the app reads each in packs/', () => {
+    const pictures = folderOf('My icons', { 'b.svg': SVG, 'A.SVG': SVG, 'notes.txt': 'no picture', docs: { 'page.md': 'a page' } })
+    const pack = packOf(pictures)
+    expect(shown(pack.row)).toMatchObject({ id: 'My icons', icons: ['A', 'b'], faults: [] })
+    expect(pack.files.map((file) => file.as)).toEqual(['A.svg', 'b.svg'])
+    expectAsCopied(pictures, pack)
+    expectGivenAsShown(pack)
+
+    const empty = folderOf('empty', { docs: { 'page.md': 'a page' } })
+    expect(packOf(empty)).toMatchObject({ row: { faults: [CARD_SAYS.nothing] }, files: [] })
+    expectAsCopied(empty, packOf(empty))
+  })
+
+  it('a pack that is refused is refused in the reader\'s own words, and nothing of it would be written', () => {
+    const far = lay(path.join(root, 'far-small'), { [SMALL]: smallFile('Far', 'icons') })
+    const refused: { [name: string]: { [name: string]: Laid } } = {
+      'small-link': { [SMALL]: { link: path.join(far, SMALL) }, icons: { 'a.svg': SVG }, 'b.svg': SVG },
+      'small-folder': { [SMALL]: { 'a.svg': SVG }, icons: { 'a.svg': SVG } },
+      'small-heavy': { [SMALL]: PACK_LIMITS.manifestBytes + 1, icons: { 'a.svg': SVG } },
+      'small-broken': { [SMALL]: '{ "format": ', icons: { 'a.svg': SVG } },
+      'old-small-broken': { [OLD_SMALL]: '[]', icons: { 'a.svg': SVG } },
+      [NAME.display]: { 'a.svg': SVG },
+      [`S${UNSEEN}hapes`]: { 'a.svg': SVG },
+      NUL: { [SMALL]: smallFile('Device', 'icons'), icons: { 'a.svg': SVG } },
+      ['n'.repeat(PACK_LIMITS.fileName + 1)]: { 'a.svg': SVG },
+      'brings-nothing-taken': { [SMALL]: smallFile('Nothing', 'icons'), icons: { 'NUL.svg': SVG, 'a:b.svg': SVG } },
+    }
+    for (const [name, holds] of Object.entries(refused)) {
+      const folder = folderOf(name, holds)
+      const pack = packOf(folder)
+      expect(pack.row.faults.length, name).toBeGreaterThan(0)
+      expect(pack.files, name).toEqual([])
+      expect(pack.card.faults, name).toEqual(pack.row.faults)
+      // The last one is refused by the look alone: the app reads the two names that only some disks keep.
+      if (name !== 'brings-nothing-taken') expectAsCopied(folder, pack)
+    }
+    expect(packOf(folderOf('small-link', refused['small-link'])).row.faults).toEqual([`${SMALL} is a link: a pack's small file is a plain file of its own.`])
+    expect(packOf(folderOf('brings-nothing-taken', refused['brings-nothing-taken'])).row.faults).toEqual([CARD_SAYS.nothing])
+  })
+
+  it.skipIf(process.platform === 'win32')('a pipe where the small file should be: refused as no file, and the look does not wait on it', { timeout: 5_000 }, () => {
+    const folder = folderOf('small-pipe', { [SMALL]: 'fifo', icons: { 'a.svg': SVG } })
+    const pack = packOf(folder)
+    expect(pack.row.faults).toEqual([`${SMALL} is no file: a pack's small file is a plain file of its own.`])
+    expectAsCopied(folder, pack)
+  })
+
+  it.skipIf(readsEverything)('a small file and a folder that may not be read: said as the reader says them', () => {
+    const shut = folderOf('shut-small', { [SMALL]: smallFile('Shut', 'icons'), icons: { 'a.svg': SVG } })
+    fs.chmodSync(path.join(shut, SMALL), 0o000)
+    expect(packOf(shut).row.faults).toEqual([`${SMALL} cannot be read.`])
+    expectAsCopied(shut, packOf(shut))
+
+    const closed = folderOf('closed', { 'a.svg': SVG })
+    fs.chmodSync(closed, 0o000)
+    try {
+      expect(packOf(closed).row).toMatchObject({ faults: [CARD_SAYS.nothing], left: ['This folder cannot be listed: give yourself the right to read it.'] })
+      expect(packOf(closed).row.left).toEqual(readPack(closed, 'closed').row.left)
+    } finally {
+      fs.chmodSync(closed, 0o700)
+    }
+  })
+
+  it('shapes under a folder\'s name that cannot name them are left, as the app leaves them', () => {
+    const folder = folderOf('My Pack', { [SMALL]: smallFile('Mine', 'icons', 'shapes'), icons: { 'a.svg': SVG }, shapes: { 'router.json': SHAPE, 'router.svg': SVG } })
+    const pack = packOf(folder)
+    expect(shown(pack.row)).toMatchObject({ icons: ['a'], shapes: [], faults: [] })
+    expect(pack.files.map((file) => file.as)).toEqual([SMALL, 'icons/a.svg'])
+    expect(pack.row.left).toEqual(readPack(folder, 'My Pack').row.left)
+    expectAsCopied(folder, pack)
+    expectGivenAsShown(pack)
+  })
+})
+
+describe('a look at a folder of packs', () => {
+  const pack = (name: string): { [name: string]: Laid } => ({ [SMALL]: smallFile(name, 'icons'), icons: { 'a.svg': SVG } })
+
+  it('says why a folder is not looked at: nothing there, a link, a file', () => {
+    const folder = folderOf('there', { 'file.txt': 'a file', link: { link: '.' } })
+    expect(lookAt(path.join(folder, 'not-there'))).toEqual({ refused: 'missing' })
+    expect(lookAt(path.join(folder, 'link'))).toEqual({ refused: 'link' })
+    expect(lookAt(path.join(folder, 'file.txt'))).toEqual({ refused: 'file' })
+  })
+
+  it('gives a pack after a pack by name, each as its own folder reads, and passes over a name that no pack can have', () => {
+    const folder = folderOf('root', { 'README.md': 'a page', beta: pack('Beta'), alpha: pack('Alpha'), '.git': pack('Hidden'), 'a:b': pack('Drive'), [`two${BREAK}lines`]: pack('Lines'), plain: { 'notes.txt': 'no pack' } })
+    const look = looked(folder)
+    expect(look).toMatchObject({ several: true, notLookedAt: 0, passed: 3, said: [] })
+    expect(look.packs.map(({ row }) => [row.id, row.name, row.faults])).toEqual([
+      ['alpha', 'Alpha', []],
+      ['beta', 'Beta', []],
+      ['plain', 'plain', [CARD_SAYS.nothing]],
+    ])
+    for (const each of look.packs.slice(0, 2)) {
+      expectAsCopied(path.join(folder, each.row.id), each)
+      expectGivenAsShown(each)
+    }
+  })
+
+  it.skipIf(process.platform === 'win32')('follows no link where a pack\'s folder should be, and says how many there were', () => {
+    const far = lay(path.join(root, 'far-pack'), pack('Far'))
+    const look = looked(folderOf('linked', { near: pack('Near'), away: { link: far } }))
+    expect(look.packs.map(({ row }) => row.id)).toEqual(['near'])
+    expect(look.said).toEqual(['1 link was passed over: a pack brings its own files, and a link points at another place.'])
+  })
+
+  it('looks at 12 packs and says how many folders more there are', () => {
+    const names = Array.from({ length: LOOK_LIMITS.packs + 3 }, (_, at) => `p${String(at).padStart(2, '0')}`)
+    const look = looked(folderOf('fifteen', Object.fromEntries(names.map((name) => [name, pack(name)]))))
+    expect(look.packs.map(({ row }) => row.id)).toEqual(names.slice(0, LOOK_LIMITS.packs))
+    expect({ notLookedAt: look.notLookedAt, said: look.said }).toEqual({ notLookedAt: 3, said: ['3 more folders were not looked at: one look takes 12 packs.'] })
+  })
+
+  it('stops before the pack that would take it past 16 MB, asked of the sizes before a file of that pack is read', () => {
+    const full = (name: string): { [name: string]: Laid } => ({ [SMALL]: smallFile(name, 'icons'), icons: Object.fromEntries(Array.from({ length: 40 }, (_, at) => [`i${at}.svg`, PACK_LIMITS.svgBytes])) })
+    const folder = folderOf('full', { a: full('A'), b: full('B'), c: full('C'), d: pack('D') })
+    let look: Looked | undefined
+    const files = opened(() => (look = looked(folder)))
+    expect(look?.packs.map(({ row }) => row.id)).toEqual(['a', 'b'])
+    expect({ notLookedAt: look?.notLookedAt, said: look?.said }).toEqual({ notLookedAt: 2, said: ['The look stopped at 16 MB: 2 folders were not looked at.'] })
+    expect(files.map(({ file }) => path.relative(folder, file))).not.toContain(path.join('d', SMALL))
+  })
+})

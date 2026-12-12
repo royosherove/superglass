@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { doors } from '../../tutorials/doors'
+import type { Tutorial } from '../../tutorials/types'
 import { allCommands, commandsForChord, getCommand, installHotkeys, IS_MAC, isFunctionKey, keysOn, registerCommands, shortcutLabel, shownChord, unregisterCommands } from '../registry'
 import type { Command, Platform } from '../registry'
 import { registerEveryCommand } from './everyCommand'
@@ -135,11 +136,10 @@ describe('the chords of every command, on a Mac and on Windows and Linux', () =>
   })
 
   it('differ for no command that a lesson films: one film is shown on both platforms', async () => {
-    const lessons = await Promise.all(
-      doors()
-        .filter((door) => door.load)
-        .map((door) => door.load!()),
-    )
+    // One lesson after another, as the tests of the tutorials load them: lessons loaded side by side after the
+    // registry was loaded anew can meet a module of the table that is still loading.
+    const lessons: Tutorial[] = []
+    for (const door of doors()) if (door.load) lessons.push(await door.load())
     expect(lessons.length).toBeGreaterThan(5)
     const filmed = new Set(lessons.flatMap((lesson) => lesson.tasks.flatMap((task) => task.keys.flatMap((act) => ('run' in act ? [act.run] : [])))))
     expect(filmed.size).toBeGreaterThan(20)

@@ -115,7 +115,7 @@ interface Held {
  * What a folder holds, each with what it is itself (a link is a link: nothing is followed); nothing, and
  * `unlisted`, where it cannot be listed. The names are taken one at a time and no more than `PACK_LIMITS.names` of them.
  */
-function entriesOf(folder: string): Held {
+export function entriesOf(folder: string): Held {
   const entries: Dirent[] = []
   let cut = false
   try {
@@ -135,7 +135,7 @@ function entriesOf(folder: string): Held {
 }
 
 /** What stands under a name, the name itself and not what a link points at; null where nothing can be read of it. */
-function standingAt(file: string): Stats | null {
+export function standingAt(file: string): Stats | null {
   try {
     return lstatSync(file)
   } catch {
@@ -144,7 +144,7 @@ function standingAt(file: string): Stats | null {
 }
 
 /** The text of a plain file of `most` bytes at the most; null for anything else. */
-function textOf(file: string, most: number): string | null {
+export function textOf(file: string, most: number): string | null {
   let opened: number | undefined
   try {
     // A link is not followed, and what is no file (a pipe) does not make the server wait. Where a system has
@@ -203,8 +203,8 @@ function picturesIn(folder: string, { entries, cut, unlisted }: Held): { picture
   }
   const { links, folders, others, long, unseen, twice, heavy, many, full } = passed
   const left = [
-    unlisted && 'This folder cannot be listed: give yourself the right to read it.',
-    cut && `This folder holds more than ${formatCount(PACK_LIMITS.names)} files: what is past them was not looked at.`,
+    unlisted && LEFT_SAYS.unlisted,
+    cut && LEFT_SAYS.cut,
     links > 0 && LEFT_SAYS.links(links),
     folders > 0 && `${counted(folders, 'folder')} inside ${was(folders)} passed over: pictures are taken from the folder itself, not from folders inside it.`,
     others > 0 && `${counted(others, 'file')} that ${others === 1 ? 'is' : 'are'} not .svg ${was(others)} passed over: a pack's pictures are SVG.`,
@@ -227,7 +227,7 @@ function markOf(small: Stats | null, { pictures, shapes }: Taken): string {
 }
 
 /** Said of a pack that brings shapes in a folder whose name a drawing cannot keep them under. */
-const NAME_KEEPS_NO_SHAPE =
+export const NAME_KEEPS_NO_SHAPE =
   'The shapes of this pack were left: a drawing keeps a shape under its pack\'s folder\'s name. Give the folder a name of lower-case letters, digits and hyphens, 30 at the most, to have them read.'
 
 /** A sentence of a row, as long as a row's sentence may be. */
@@ -238,7 +238,7 @@ const withAnEnd = (sentence: string): string => boundedTo(sentence, PACK_LIMITS.
  * and so does one that is refused by its folder's name or by the name it goes by (`refusedByName`). A folder of
  * which no shape and no picture is taken is no pack: that is its fault where it has no other.
  */
-function packOf(id: string, said: Omit<PackSaid, 'brings'>, small: Stats | null, read: Taken, readFaults: readonly string[] = []): ReadPack {
+export function packOf(id: string, said: Omit<PackSaid, 'brings'>, small: Stats | null, read: Taken, readFaults: readonly string[] = []): ReadPack {
   const name = nameOf(said, id)
   const faults = [...readFaults, ...refusedByName(id, name)]
   if (faults.length === 0 && read.pictures.size === 0 && read.shapes.files.size === 0) faults.push(CARD_SAYS.nothing)
@@ -259,12 +259,12 @@ function packOf(id: string, said: Omit<PackSaid, 'brings'>, small: Stats | null,
 }
 
 /** A pack of which nothing is taken, with why. */
-function leftWhole(id: string, folder: string, small: Stats | null, ...faults: string[]): ReadPack {
+export function leftWhole(id: string, folder: string, small: Stats | null, ...faults: string[]): ReadPack {
   return packOf(id, { name: '', about: '', release: '', left: [] }, small, nothingOf(folder), faults)
 }
 
 /** A shape's file as the app's reader takes it, with what the reader passed over of it; or why it is left. */
-function shapeOf(id: string, file: string): { text: string; notes: string[] } | { fault: string } {
+export function shapeOf(id: string, file: string): { text: string; notes: string[] } | { fault: string } {
   const text = textOf(file, PACK_LIMITS.shapeBytes)
   if (text === null) return { fault: `a shape's file is a plain file of ${formatCount(PACK_LIMITS.shapeBytes)} bytes at the most.` }
   const read = readCopiedShape(id, text, COPIED_SHAPE_LISTS)
@@ -290,10 +290,10 @@ function shapesIn(folder: string, held: Held): { files: Map<string, ShapeFiles>;
     const id = name.replace(SHAPE_FILE, '')
     const where = describe(`${SHAPES}/${id}.json`)
     const shape = files.has(id) ? { fault: 'another file of this folder has the same name.' } : shapeOf(id, path.join(folder, name))
-    if ('fault' in shape) left.push(`${where} was left: ${shape.fault}`)
+    if ('fault' in shape) left.push(LEFT_SAYS.shapeLeft(where, shape.fault))
     else {
       files.set(id, { text: shape.text, picture: null })
-      left.push(...shape.notes.map((note) => `${where}: ${note}`))
+      left.push(...shape.notes.map((note) => LEFT_SAYS.shapeNote(where, note)))
     }
   }
   const more = texts.length - PACK_LIMITS.shapes
@@ -347,12 +347,10 @@ export function readPack(folder: string, id: string): ReadPack {
   }
   const { name, info } = small
 
-  if (!info.isFile()) return leftWhole(id, folder, info, `${name} is ${info.isSymbolicLink() ? 'a link' : 'no file'}: a pack's small file is a plain file of its own.`)
-  if (info.size > PACK_LIMITS.manifestBytes) {
-    return leftWhole(id, folder, info, `${name} is ${formatCount(info.size)} bytes; ${formatCount(PACK_LIMITS.manifestBytes)} is the most the small file may be.`)
-  }
+  if (!info.isFile()) return leftWhole(id, folder, info, LEFT_SAYS.smallFile(name, info.isSymbolicLink()))
+  if (info.size > PACK_LIMITS.manifestBytes) return leftWhole(id, folder, info, LEFT_SAYS.smallHeavy(name, info.size))
   const text = textOf(path.join(folder, name), PACK_LIMITS.manifestBytes)
-  if (text === null) return leftWhole(id, folder, info, `${name} cannot be read.`)
+  if (text === null) return leftWhole(id, folder, info, LEFT_SAYS.unread(name))
   const read = readManifest(text, SERVED_KINDS, name)
   if (!read.ok) return leftWhole(id, folder, info, ...read.faults)
 

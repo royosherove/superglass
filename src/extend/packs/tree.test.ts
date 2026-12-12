@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { unitsLookedAt } from '../../art/testing/lookedAt'
 import { unitsAsked } from '../../fromFile/testing/asked'
 import { PACK_FILES_READ, PACK_LIMITS } from './manifest'
-import { leftSaid, readTree, TREE_LIMITS } from './tree'
-import type { TreeCounts, TreeFile } from './tree'
+import { judgeEntries, leftSaid, readTree, smallFileOf, TREE_LIMITS } from './tree'
+import type { EntryKind, PackEntry, TreeCounts, TreeFile } from './tree'
 
 const OBJECT = 'ab'.repeat(20)
 const SMALL = 'superglass-pack.json'
@@ -38,7 +38,8 @@ describe('what of a repository\'s listing is a pack', () => {
       { kind: 'shape', name: 'router', as: 'shapes/router.json', object: OBJECT, bytes: null },
       { kind: 'shapePicture', name: 'router', as: 'shapes/router.svg', object: OBJECT, bytes: null },
     ])
-    expect(tree.left).toEqual({ elsewhere: 1 })
+    // The page about the pack at its top is passed without a count.
+    expect(tree.left).toEqual({})
   })
 
   it('a link (120000) and a submodule (160000) are counted and left', () => {
@@ -104,7 +105,8 @@ describe('what of a repository\'s listing is a pack', () => {
     const hostile = ['../agent.json', '../crate.svg', 'icons/../../agent.json', 'icons/../crate.svg', 'shapes/../agent.json', '/etc/crate.svg', 'a\\b.svg', 'C:x.svg', 'NUL.svg', 'icons/NUL.svg', 'icons/..svg', '.git/config', 'agent.json']
     const tree = read(listing(SMALL, 'icons/crate.svg', ...hostile))
     expect(tree.files.map((file) => file.as)).toEqual([SMALL, 'icons/crate.svg'])
-    expect(tree.left).toEqual({ elsewhere: 5, deeper: 4, signs: 2, device: 2 })
+    // `agent.json` at the top is no .svg: beside the small file it is passed without a count.
+    expect(tree.left).toEqual({ elsewhere: 4, deeper: 4, signs: 2, device: 2 })
   })
 
   it('judges a file by its bytes where the listing says them', () => {
@@ -129,12 +131,19 @@ describe('what of a repository\'s listing is a pack', () => {
     expect(read(`${listing(SMALL)}${full.join('')}`).left).toEqual({ full: 2 })
   })
 
-  it('takes both small files of a listing that holds one under each name, each under its own, and says the one that is over its bound by its name', () => {
-    expect(written(listing(...PACK_FILES_READ, 'icons/crate.svg'))).toEqual([...PACK_FILES_READ, 'icons/crate.svg'])
-    for (const large of PACK_FILES_READ) {
-      const entries = PACK_FILES_READ.map((name) => entry(name, '100644', 'blob', name === large ? PACK_LIMITS.manifestBytes + 1 : 277))
-      expect(faultOf(entries.join('')), large).toBe(`${large} is 20,001 bytes; 20,000 is the most the small file may be.`)
-    }
+  it('takes the first small file by name of a listing that holds one under each name, leaves the other, and holds that one alone to its bound', () => {
+    const [first, second] = PACK_FILES_READ
+    const tree = read(listing(second, first, 'icons/crate.svg'))
+    expect(tree.files.map((file) => file.as)).toEqual([first, 'icons/crate.svg'])
+    expect(tree.left).toEqual({ elsewhere: 1 })
+    const weighing = (large: string): string => PACK_FILES_READ.map((name) => entry(name, '100644', 'blob', name === large ? PACK_LIMITS.manifestBytes + 1 : 277)).join('')
+    expect(faultOf(weighing(first))).toBe(`${first} is 20,001 bytes; 20,000 is the most the small file may be.`)
+    expect(faultOf(weighing(second))).toBeNull()
+  })
+
+  it('refuses whole a listing whose small file is a link or a submodule, as the reader of a folder does', () => {
+    expect(faultOf(`${entry(SMALL, '120000')}${listing('crate.svg')}`)).toBe('superglass-pack.json is a link: a pack\'s small file is a plain file of its own.')
+    expect(faultOf(`${entry(SMALL, '160000', 'commit')}${listing('icons/crate.svg')}`)).toBe('superglass-pack.json is no file: a pack\'s small file is a plain file of its own.')
   })
 
   it('refuses whole a listing that is not as git writes one', () => {
@@ -185,7 +194,7 @@ describe('what of a repository\'s listing is a pack', () => {
   })
 
   it('says what was left in a sentence a reason, with no name of a file', () => {
-    const tree = read(`${listing(SMALL, 'README.md', 'icons/a/crate.svg', 'icons/NUL.svg', 'shapes/stray.svg')}${entry('icons/link.svg', '120000')}${entry('vendor', '160000', 'commit')}`)
+    const tree = read(`${listing(SMALL, 'docs/README.md', 'icons/a/crate.svg', 'icons/NUL.svg', 'shapes/stray.svg')}${entry('icons/link.svg', '120000')}${entry('vendor', '160000', 'commit')}`)
     expect(leftSaid(tree.left)).toEqual([
       '1 link was passed over: a pack brings its own files, and a link points at another place.',
       '1 submodule was passed over: a pack brings its own files, and a submodule is another repository.',
@@ -199,5 +208,62 @@ describe('what of a repository\'s listing is a pack', () => {
       '1,200 pictures more were left: 2,000 is the most a pack brings.',
       'The repository holds more than 10,000 files: what is past them was not looked at.',
     ])
+  })
+})
+
+describe('what of the entries of a pack is taken, however they were listed', () => {
+  const of = (path: string, kind: EntryKind = 'file', bytes: number | null = 10): PackEntry => ({ path, kind, bytes })
+  const judged = (entries: PackEntry[], ...brings: ('icons' | 'shapes')[]): { taken: string[]; left: TreeCounts } => {
+    const answer = brings.length > 0 ? judgeEntries(entries, brings) : judgeEntries(entries)
+    if (!answer.ok) throw new Error(answer.fault)
+    return { taken: answer.files.map((file) => file.as), left: answer.left }
+  }
+
+  it('hands each file back with the entry it was judged by, so that what is read is what was listed', () => {
+    const entries = [of(SMALL), { ...of('icons/Crate.SVG'), file: '/a/place/Crate.SVG' }]
+    const answer = judgeEntries(entries)
+    expect(answer.ok && answer.files.map((file) => [file.as, file.entry])).toEqual([[SMALL, entries[0]], ['icons/Crate.svg', entries[1]]])
+  })
+
+  it('the small file is the first of its names that the entries hold, whatever stands under it', () => {
+    const [first, second] = PACK_FILES_READ
+    expect(smallFileOf([of('icons/a.svg')])).toBeNull()
+    expect(smallFileOf([of(second), of(first, 'link')])?.path).toBe(first)
+    expect(smallFileOf([of(second)])?.path).toBe(second)
+    const fault = judgeEntries([of(second), of(first, 'other'), of('crate.svg')])
+    expect(fault).toEqual({ ok: false, fault: `${first} is no file: a pack's small file is a plain file of its own.` })
+  })
+
+  it('leaves a file of a kind that the small file does not bring, and counts it', () => {
+    const entries = [of(SMALL), of('icons/crate.svg'), of('shapes/router.json'), of('shapes/router.svg')]
+    expect(judged(entries)).toEqual({ taken: [SMALL, 'icons/crate.svg', 'shapes/router.json', 'shapes/router.svg'], left: {} })
+    expect(judged(entries, 'shapes')).toEqual({ taken: [SMALL, 'shapes/router.json', 'shapes/router.svg'], left: { 'not-brought': 1 } })
+    expect(judged(entries, 'icons')).toEqual({ taken: [SMALL, 'icons/crate.svg'], left: { 'not-brought': 2 } })
+    expect(leftSaid({ 'not-brought': 2 })).toEqual(['2 files in "icons" or "shapes" were passed over: the pack does not say that it brings them.'])
+    expect(leftSaid({ 'not-brought': 1 })).toEqual(['1 file in "icons" or "shapes" was passed over: the pack does not say that it brings it.'])
+    // With no small file nothing says what is brought: a folder of pictures, whatever is asked for.
+    expect(judged([of('crate.svg'), of('icons/router.svg')], 'shapes')).toEqual({ taken: ['crate.svg'], left: { folders: 1 } })
+  })
+
+  it('beside the small file a README.md, a licence and a dot name at the top are passed without a count; a link and a picture there are counted', () => {
+    const top = [of('README.md'), of('LICENSE'), of('.DS_Store'), of('example.superglass.json'), of('notes', 'link'), of('crate.svg'), of('NUL.svg')]
+    expect(judged([of(SMALL), ...top])).toEqual({ taken: [SMALL], left: { links: 1, loose: 1, device: 1 } })
+    // With no small file each of them is one more file that is no picture of the folder.
+    expect(judged(top)).toEqual({ taken: ['crate.svg'], left: { elsewhere: 4, links: 1, device: 1 } })
+    // Inside "icons" a file that is no picture is counted as before.
+    expect(judged([of(SMALL), of('icons/README.md'), of('icons/.DS_Store')]).left).toEqual({ elsewhere: 2 })
+  })
+
+  it('leaves what is no plain file by its kind: a link, a submodule, anything else', () => {
+    expect(judged([of(SMALL), of('icons/a.svg', 'link', null), of('icons/b.svg', 'other', null), of('icons/inside', 'other', null), of('shapes/c.json', 'submodule', null)])).toEqual({
+      taken: [SMALL],
+      left: { links: 1, unknown: 2, submodules: 1 },
+    })
+  })
+
+  it('judges by the bytes of an entry: one byte over is heavy, and the small file over its bound refuses the pack', () => {
+    const entries = [of(SMALL, 'file', PACK_LIMITS.manifestBytes), of('icons/crate.svg', 'file', PACK_LIMITS.svgBytes), of('icons/heavy.svg', 'file', PACK_LIMITS.svgBytes + 1), of('shapes/heavy.json', 'file', PACK_LIMITS.shapeBytes + 1)]
+    expect(judged(entries)).toEqual({ taken: [SMALL, 'icons/crate.svg'], left: { heavy: 2 } })
+    expect(judgeEntries([of(SMALL, 'file', PACK_LIMITS.manifestBytes + 1)])).toEqual({ ok: false, fault: 'superglass-pack.json is 20,001 bytes; 20,000 is the most the small file may be.' })
   })
 })
