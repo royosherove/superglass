@@ -2,11 +2,12 @@ import type { ArchDocument } from '../../model/types'
 import { startDiagram } from '../builder'
 import type { LinkSpec, Point, ShapeSpec } from '../builder'
 import { explain } from '../explain'
-import { background, layerTint } from '../palette'
-import { BALANCER, boxed, CALLS, CAST, NODES } from './cast'
+import { background } from '../palette'
+import { BALANCER, CALLS, CAST, NODES } from './cast'
 import type { ContainerKey, NodeKey } from './cast'
 import { openContainers } from './containersOpen'
-import { ENDS } from './insides'
+import { goes, nodeBetween, nodeRound, SHEET } from './inside/deployment'
+import { ENDS, NODES_INSIDE, openRows } from './insides'
 
 /**
  * "Where a bike share runs": a C4 deployment diagram of the bike share of "A bike share in three levels".
@@ -24,7 +25,9 @@ import { ENDS } from './insides'
  * is said in the model.
  *
  * Each container opens the diagram that it opens in the model, and a call between two containers says the same
- * shape inside that it comes out of or goes in at.
+ * shape inside that it comes out of or goes in at. A machine that the list of the machines' diagrams names opens
+ * a diagram of what this sheet leaves out to stay readable, and a call that reaches the load balancer says that
+ * it goes in at the web firewall.
  *
  * The drawing is marked as a picture: it shows where the bike share runs, and is no factory to run.
  */
@@ -47,17 +50,14 @@ const AT: Readonly<Record<ContainerKey, Point>> = {
   database: [X.database, Z.row],
 }
 
-/** A deployment node round what stands between these edges, with its two lines of name inside its north edge. */
-function node(key: NodeKey, west: number, east: number, north: number, south: number): ShapeSpec {
-  const { name, technology } = NODES[key]
-  return { concept: 'c4-deployment-node', label: boxed(name, 'Deployment node', technology), at: [(west + east) / 2, (north + south) / 2], size: { width: east - west, depth: south - north } }
-}
+/** A machine of the cast round what stands between these edges. */
+const node = (key: NodeKey, west: number, east: number, north: number, south: number): ShapeSpec => nodeBetween(NODES[key].name, NODES[key].technology, west, east, north, south)
 
-/** A node round the one container that it runs. */
-const round = (key: NodeKey, [x, z]: Point): ShapeSpec => node(key, x - 120, x + 120, z - 120, z + 80)
+/** A machine of the cast round the one container that it runs. */
+const round = (key: NodeKey, at: Point): ShapeSpec => nodeRound(NODES[key].name, NODES[key].technology, at)
 
-/** Every line is solid and says how it goes. */
-const goes = (how: string): LinkSpec => ({ style: { dash: 'solid' }, label: `[${how}]` })
+/** Where a call that reaches the load balancer goes in, one level down: its web firewall, the first thing a request meets. */
+const THROUGH_FIREWALL: Pick<LinkSpec, 'toInside'> = { toInside: 'web_firewall' }
 
 /** How each call between two containers in the cloud is drawn, by the key of its line: the sides it leaves and arrives by. */
 const ROUTES: Readonly<Record<string, LinkSpec>> = {
@@ -70,7 +70,7 @@ const ROUTES: Readonly<Record<string, LinkSpec>> = {
 
 export function c4Deployment(theme?: string): ArchDocument {
   const d = startDiagram('Where a bike share runs', { background: background('blueprint'), shapeTheme: theme, picture: true })
-  d.layer('deployment', { name: 'Deployment', color: layerTint('blue') })
+  d.layer('deployment', SHEET)
 
   d.shape('deployment', 'phone', round('phone', AT.riders_app))
   d.shape('deployment', 'laptop', round('laptop', AT.workshop_page))
@@ -83,9 +83,9 @@ export function c4Deployment(theme?: string): ArchDocument {
   for (const key of Object.keys(CAST) as ContainerKey[]) d.shape('deployment', key, { concept: CAST[key].concept, label: CAST[key].label, at: AT[key] })
   d.shape('deployment', 'balancer', { ...BALANCER, at: [X.balancer, Z.row] })
 
-  d.link('riders_app', 'balancer', { ...goes('HTTPS'), from: 'e', to: 'n', via: [[X.balancer, Z.north]] })
-  d.link('workshop_page', 'balancer', { ...goes('HTTPS'), from: 'e', to: 'w' })
-  d.link('dock', 'balancer', { ...goes('HTTPS'), from: 'e', to: 's', via: [[X.balancer, Z.south]] })
+  d.link('riders_app', 'balancer', { ...goes('HTTPS'), from: 'e', to: 'n', via: [[X.balancer, Z.north]], ...THROUGH_FIREWALL })
+  d.link('workshop_page', 'balancer', { ...goes('HTTPS'), from: 'e', to: 'w', ...THROUGH_FIREWALL })
+  d.link('dock', 'balancer', { ...goes('HTTPS'), from: 'e', to: 's', via: [[X.balancer, Z.south]], ...THROUGH_FIREWALL })
   d.link('balancer', 'gateway', { ...goes('HTTPS'), from: 'e', to: 'w' })
   for (const { from, to, how } of CALLS) {
     const key = `${from}_to_${to}`
@@ -93,5 +93,6 @@ export function c4Deployment(theme?: string): ArchDocument {
   }
 
   const inside = openContainers(d)
+  openRows(d, NODES_INSIDE)
   return explain(d.build(), inside)
 }

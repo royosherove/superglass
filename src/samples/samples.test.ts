@@ -537,7 +537,7 @@ describe('the C4 examples of the bike share', () => {
       }
       for (const id of C4_TWINS) {
         const twin = load(id, theme)
-        const opened = Object.keys(twin.diagrams ?? {})
+        const opened = Object.keys(twin.diagrams ?? {}).filter((diagram) => IN_C4_MODEL.has(diagram))
         expect(opened, id).toHaveLength(8)
         for (const diagram of opened) expect(inside(twin, diagram), `${id}, ${diagram}, in the ${theme} theme`).toEqual(inside(model, diagram))
       }

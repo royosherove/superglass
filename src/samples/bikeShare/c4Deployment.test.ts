@@ -10,6 +10,8 @@ import { c4Deployment } from './c4Deployment'
 import { c4Model } from './c4Model'
 import { BALANCER, CALLS, CAST, NODES, RUNS_IN } from './cast'
 import type { NodeKey } from './cast'
+import { kindOf, NAME } from './inside/deployment.testkit'
+import { NODES_INSIDE } from './insides'
 
 const THEMES = themesUnderTest()
 
@@ -53,15 +55,17 @@ describe('where a bike share runs', () => {
     expect(Object.keys(drawing.nodes)).toHaveLength(16)
   })
 
-  it('opens each container into the diagram that it opens in “A bike share in three levels”, and no other shape opens', () => {
+  it('opens each container into the diagram that it opens in “A bike share in three levels” and each machine in the list of the machines that open into a diagram of its own, and no other shape opens', () => {
     const drawing = doc()
     const inModel = Object.values(c4Model().diagrams?.g_containers.nodes ?? {}).map((node) => [node.label, node.explodesTo])
     expect(inModel.filter(([, opens]) => opens)).toHaveLength(8)
-    expect(Object.values(drawing.nodes).filter((node) => node.explodesTo).map((node) => [node.label, node.explodesTo]).sort()).toEqual(inModel.sort())
-    expect(Object.keys(drawing.diagrams ?? {}).sort()).toEqual(inModel.map(([, opens]) => opens).sort())
+    const machines = NODES_INSIDE.flatMap((row) => row.opens.map((shape) => [drawing.nodes[`n_${shape}`].label, `g_${row.key}`]))
+    const opening = [...inModel, ...machines]
+    expect(Object.values(drawing.nodes).filter((node) => node.explodesTo).map((node) => [node.label, node.explodesTo]).sort()).toEqual(opening.sort())
+    expect(Object.keys(drawing.diagrams ?? {}).sort()).toEqual(opening.map(([, opens]) => opens).sort())
   })
 
-  it('says of each call between two containers the shape inside that it comes out of and the one that it goes in at, as the model says them; a line of the load balancer says none', () => {
+  it('says of each call between two containers the shape inside that it comes out of and the one that it goes in at, as the model says them; a line that reaches the load balancer goes in at its web firewall, and the line that leaves it says none', () => {
     const drawing = doc()
     const ends = (edge: EdgeItem | undefined) => [edge?.source.inside, edge?.target.inside]
     const inModel = c4Model().diagrams?.g_containers.edges ?? {}
@@ -69,7 +73,9 @@ describe('where a bike share runs', () => {
     for (const call of calls) expect(ends(drawing.edges[`e_${call}`]), call).toEqual(ends(inModel[`e_containers_${call}`]))
     expect(calls.map((call) => ends(drawing.edges[`e_${call}`])).flat().filter(Boolean)).toHaveLength(6)
     const balancer = Object.values(drawing.edges).filter((edge) => [edge.source.nodeId, edge.target.nodeId].includes('n_balancer'))
-    expect(balancer.map(ends)).toEqual([[undefined, undefined], [undefined, undefined], [undefined, undefined], [undefined, undefined]])
+    const firewall = Object.values(drawing.diagrams?.g_n_balancer.nodes ?? {}).find((node) => called(node) === 'Web firewall')?.id
+    expect(firewall).toBeDefined()
+    expect(balancer.map(ends)).toEqual([[undefined, firewall], [undefined, firewall], [undefined, firewall], [undefined, undefined]])
   })
 
   it('draws the eight containers of “A bike share in three levels” with the very shapes and words they have there', () => {
@@ -90,8 +96,8 @@ describe('where a bike share runs', () => {
     const drawing = doc()
     for (const node of [...nodes(drawing), ...shapes(drawing, 'c4-infrastructure-node')]) {
       const [first, second, ...more] = node.label.split('\n')
-      expect(first, node.label).toMatch(/^[A-Z][A-Za-z' ]+$/)
-      expect(second, node.label).toMatch(node.kind === 'zone' ? /^\[Deployment node(: [^\]]+)?\]$/ : /^\[Infrastructure node\]$/)
+      expect(first, node.label).toMatch(NAME)
+      expect(second, node.label).toMatch(kindOf(node))
       expect(more, node.label).toEqual([])
     }
     expect(nodes(drawing).filter((node) => !node.label.includes(':')).map(called)).toEqual(['Cloud region'])

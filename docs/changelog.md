@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- In the example "Where a bike share runs" under "C4", the rider's phone, the mechanic's laptop, the dock in the
+  street and the load balancer each open a diagram of what is inside them.
 - Exported SVG, PDF and PowerPoint files now show loops as the 2D view draws them, with their colours and
   arrowheads. The preview in the Export dialog shows them too.
 - In the 2D view, select two shapes (click one, hold Shift and click the other) and right-click either of them:

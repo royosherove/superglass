@@ -1,4 +1,4 @@
-import type { ContentBuilder, LinkSpec, Point } from '../builder'
+import type { ContentBuilder, DiagramBuilder, LinkSpec, Point } from '../builder'
 import type { Explained } from '../explain'
 import { layerTint } from '../palette'
 import { boxed, CALLS, CAST } from './cast'
@@ -14,6 +14,10 @@ import { addRiderTakesBike } from './inside/rider'
 import { addMechanicRepairsBike } from './inside/mechanic'
 import { addMapService } from './inside/mapService'
 import { addPaymentProvider } from './inside/paymentProvider'
+import { addInsidePhone } from './inside/ridersPhone'
+import { addInsideLaptop } from './inside/mechanicsLaptop'
+import { addInsideDock } from './inside/dockInStreet'
+import { addInsideBalancer } from './inside/loadBalancer'
 
 /**
  * The diagrams inside the boxes of the bike share, one row a diagram. A row names the shapes that open its
@@ -279,3 +283,22 @@ export const INSIDES: readonly Inside[] = [
     opensWith: WHAT_WE_USE,
   },
 ]
+
+/** A diagram inside a machine: nobody reads a sentence about a machine, so its row has none. */
+export type NodeInside = Pick<Inside, 'key' | 'name' | 'opens' | 'add'>
+
+/** The diagrams inside the machines of "Where a bike share runs", each by the shape of the sheet that opens it: what the sheet leaves out to stay readable. */
+export const NODES_INSIDE: readonly NodeInside[] = [
+  { key: 'n_phone', name: "Inside the rider's phone", opens: ['phone'], add: addInsidePhone },
+  { key: 'n_laptop', name: "Inside the mechanic's laptop", opens: ['laptop'], add: addInsideLaptop },
+  { key: 'n_street', name: 'Inside a dock', opens: ['street'], add: addInsideDock },
+  { key: 'n_balancer', name: 'Inside the load balancer', opens: ['balancer'], add: addInsideBalancer },
+]
+
+/** Draws the diagram of each row and makes the shapes that the row names open it. */
+export function openRows(d: DiagramBuilder, rows: readonly NodeInside[]): void {
+  for (const row of rows) {
+    row.add(d.diagram(row.key, row.name))
+    d.explode(row.opens, row.key)
+  }
+}
