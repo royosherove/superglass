@@ -1,0 +1,24 @@
+{
+  "name": "Actor",
+  "hint": "Someone or something outside the system that uses it",
+  "group": "People",
+  "kind": "actor",
+  "style": {
+    "fill": "#3d6dff"
+  },
+  "size": {
+    "width": 60,
+    "depth": 60
+  },
+  "sim": {
+    "role": "source"
+  },
+  "words": "uml user person role stick figure",
+  "run": {
+    "as": "People",
+    "role": "source",
+    "every": 3600,
+    "makes": "request"
+  },
+  "order": 70
+}

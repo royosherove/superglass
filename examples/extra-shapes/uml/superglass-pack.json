@@ -1,0 +1,13 @@
+{
+  "format": "superglass-pack",
+  "version": 1,
+  "name": "UML",
+  "about": "Classes, use cases, components, states and sequences. Inheritance is an arrow with the word extends on it.",
+  "use": "When people who read UML must read your picture of a system's types, its behaviour or its parts.",
+  "together": "Lay each member inside its class, under the name. Implements is a dashed arrow with the word on it; has is a plain line with the word. A message is a solid arrow, its reply a dashed one.",
+  "release": "1.0.0",
+  "author": "Superglass",
+  "license": "MIT",
+  "samples": ["class", "interface", "component", "lifeline", "end", "note"],
+  "brings": { "shapes": { "contract": 1 } }
+}

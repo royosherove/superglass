@@ -149,13 +149,21 @@ export const shapeOnPage = (page: Page, id: string) =>
 
 export const nodeCount = (page: Page) => page.evaluate(() => Object.keys(window.__app.useDoc.getState().doc.nodes).length)
 export const edgeCount = (page: Page) => page.evaluate(() => Object.keys(window.__app.useDoc.getState().doc.edges).length)
-/** How many loops the stage draws right now: the groups of its scene that are named by a loop. */
+/** The group of all the loops that the stage draws: the table of where each drawn loop stands, and the lines that hold their pieces. */
+interface DrawnLoops {
+  userData: { homeLoopsDrawn?: Map<string, { sheaf: string; firstPiece: number; pieces: number }> }
+  getObjectByName(name: string): { geometry: { attributes: { instanceStart: { data: { array: Float32Array } } } } } | undefined
+}
+/** How many loops the stage draws right now: those whose pieces stand in a line of the scene, by the table of the group of all loops. */
 export const homeLoopCount = (page: Page) =>
   page.evaluate(() => {
+    const loops = (window.__app.bridge.root!.scene as unknown as { getObjectByName(name: string): DrawnLoops | undefined }).getObjectByName('home-loops')
     let drawn = 0
-    window.__app.bridge.root!.scene.traverse((part: { name: string }) => {
-      if (part.name.startsWith('home-loop:')) drawn++
-    })
+    for (const { sheaf, firstPiece, pieces } of loops?.userData.homeLoopsDrawn?.values() ?? []) {
+      // A piece is six numbers: where it begins and where it ends.
+      const held = loops?.getObjectByName(`home-loop-lines:${sheaf}`)?.geometry.attributes.instanceStart.data.array.length ?? 0
+      if (held >= (firstPiece + pieces) * 6) drawn++
+    }
     return drawn
   })
 /**
@@ -164,24 +172,15 @@ export const homeLoopCount = (page: Page) =>
  */
 export const homeLoopReach = (page: Page, id: string) =>
   page.evaluate((loopId) => {
-    interface Drawn {
-      name: string
-      geometry?: { attributes: { instanceStart?: { data: { array: ArrayLike<number> } } } }
-      traverse(visit: (part: Drawn) => void): void
-    }
-    let reach: { width: number; depth: number } | null = null
-    ;(window.__app.bridge.root!.scene as unknown as Drawn).traverse((part) => {
-      if (part.name !== `home-loop:${loopId}`) return
-      part.traverse((child) => {
-        // A line is pieces, each six numbers: where it begins and where it ends.
-        const pieces = child.geometry?.attributes.instanceStart?.data.array
-        if (!pieces) return
-        const east = Array.from(pieces).filter((_, at) => at % 3 === 0)
-        const south = Array.from(pieces).filter((_, at) => at % 3 === 2)
-        reach = { width: Math.max(...east) - Math.min(...east), depth: Math.max(...south) - Math.min(...south) }
-      })
-    })
-    return reach as { width: number; depth: number } | null
+    const loops = (window.__app.bridge.root!.scene as unknown as { getObjectByName(name: string): DrawnLoops | undefined }).getObjectByName('home-loops')
+    const stands = loops?.userData.homeLoopsDrawn?.get(loopId)
+    const line = stands && loops?.getObjectByName(`home-loop-lines:${stands.sheaf}`)
+    if (!stands || !line || stands.pieces === 0) return null
+    // The loop's own pieces in the line of its sheaf, each six numbers: where it begins and where it ends.
+    const pieces = Array.from(line.geometry.attributes.instanceStart.data.array.slice(stands.firstPiece * 6, (stands.firstPiece + stands.pieces) * 6))
+    const east = pieces.filter((_, at) => at % 3 === 0)
+    const south = pieces.filter((_, at) => at % 3 === 2)
+    return { width: Math.max(...east) - Math.min(...east), depth: Math.max(...south) - Math.min(...south) }
   }, id)
 export const layerCount = (page: Page) => page.evaluate(() => window.__app.useDoc.getState().doc.layers.length)
 export const ui = <T>(page: Page, key: string) => page.evaluate((k) => window.__app.useUI.getState()[k], key) as Promise<T>

@@ -1,0 +1,20 @@
+{
+  "name": "Use case",
+  "hint": "One thing an actor gets done with the system",
+  "group": "Architecture",
+  "kind": "ellipse",
+  "style": {
+    "fill": "#ffffff",
+    "strokeWidth": 3
+  },
+  "size": {
+    "width": 170,
+    "depth": 80,
+    "height": 16
+  },
+  "words": "uml goal task story oval",
+  "run": {
+    "role": "none"
+  },
+  "order": 80
+}

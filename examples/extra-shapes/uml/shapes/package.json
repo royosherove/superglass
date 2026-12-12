@@ -1,0 +1,18 @@
+{
+  "name": "Package",
+  "hint": "A folder of classes that belong together",
+  "group": "Architecture",
+  "kind": "zone",
+  "style": {
+    "fill": "#3d6dff"
+  },
+  "size": {
+    "width": 420,
+    "depth": 280
+  },
+  "words": "uml namespace module folder group",
+  "run": {
+    "role": "none"
+  },
+  "order": 40
+}

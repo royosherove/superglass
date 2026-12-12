@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- In the entity relationship pack, a column laid inside a table is selected on its own, and a table that
+  moves takes its columns along.
+- A pack of shapes for UML diagrams is in `examples/extra-shapes/uml`: classes with their members,
+  interfaces, packages, components, nodes, actors, use cases, states, lifelines, notes and a frame for alt,
+  opt and loop. A member laid inside a class is selected on its own and moves with its class. Inheritance is
+  an arrow with the word "extends" on it. After `/`, type `uml` and a shape's name. Check it and copy it
+  as the entity relationship pack below.
+- A shape with many loops can be dragged without the picture stalling.
 - On Windows and Linux, a shortcut that ends in Enter or Backspace is written with the word, as the keyboard
   says it: Alt+Enter for Full screen, Backspace for Delete. On a Mac the signs ⏎ and ⌫ stay.
 - Loops at one shape make room for each other in the 2D view. Loops from one shape in one direction lie

@@ -1,8 +1,9 @@
-import { ringPoint } from '../../geometry/homeLoopLayout'
+import { ringPoint, shownSpans } from '../../geometry/homeLoopLayout'
 import type { HomeLoopSpan, LaidHomeLoop } from '../../geometry/homeLoopLayout'
-import type { Vec3 } from '../../model/types'
+import type { Color, NodeItem, Vec3 } from '../../model/types'
 import type { HeadPlacement } from '../edges/layout'
 import { arrowSize, headThickness } from '../edges/look'
+import { tintOn } from '../edges/tint'
 
 /** How a loop is drawn on its layer: a line along what of its ellipse is shown and two arrowheads, in world units. */
 export const HOME_LOOP_LOOK = {
@@ -68,4 +69,22 @@ export function ringHeads(laid: LaidHomeLoop, spans: { wayOut: readonly HomeLoop
     const length = Math.hypot(dx, dz)
     return [{ kind: 'arrow', at: onPlane(laid, a, y), direction: { x: dx / length, y: 0, z: dz / length }, length: size.length, width: size.width, thickness: headThickness(size.width, 0) }]
   })
+}
+
+/** All that is drawn of one loop: the straight pieces of its line as pairs of points, its arrowheads, and the colour of both. */
+export interface DrawnHomeLoop {
+  segments: Vec3[]
+  heads: HeadPlacement[]
+  color: Color
+}
+
+/**
+ * What is drawn of a laid loop between its two shapes: its line outside them, less the gaps at their names, and
+ * its arrowheads, a little over the plane of its home's layer, which lies at `level`; in its own colour as a
+ * diagram of this background shows it.
+ */
+export function drawnHomeLoop(laid: LaidHomeLoop, home: NodeItem, end: NodeItem, color: Color, background: Color, level: number): DrawnHomeLoop {
+  const y = level + HOME_LOOP_LOOK.lift
+  const spans = shownSpans(laid, home, end)
+  return { segments: spanSegments(laid, [...spans.wayOut, ...spans.wayBack], y), heads: ringHeads(laid, spans, y), color: tintOn(color, background) }
 }

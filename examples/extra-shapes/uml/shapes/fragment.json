@@ -1,0 +1,19 @@
+{
+  "name": "Fragment",
+  "label": "alt",
+  "hint": "A frame around messages that happen only sometimes, or again and again: alt, opt, loop",
+  "group": "Flow",
+  "kind": "zone",
+  "style": {
+    "fill": "#3d6dff"
+  },
+  "size": {
+    "width": 420,
+    "depth": 260
+  },
+  "words": "uml alt opt loop frame combined sequence",
+  "run": {
+    "role": "none"
+  },
+  "order": 170
+}

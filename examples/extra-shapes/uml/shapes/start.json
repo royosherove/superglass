@@ -1,0 +1,19 @@
+{
+  "name": "Start",
+  "hint": "Where a state machine or an activity begins",
+  "group": "Flow",
+  "kind": "ellipse",
+  "style": {
+    "fill": "#3d6dff"
+  },
+  "size": {
+    "width": 32,
+    "depth": 32,
+    "height": 12
+  },
+  "words": "uml initial begin entry first dot",
+  "run": {
+    "role": "none"
+  },
+  "order": 110
+}

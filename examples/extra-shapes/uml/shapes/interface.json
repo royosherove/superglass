@@ -1,0 +1,20 @@
+{
+  "name": "Interface",
+  "hint": "What a class promises to do, with no state of its own",
+  "group": "Architecture",
+  "kind": "zone",
+  "style": {
+    "fill": "#3d6dff",
+    "opacity": 0.3,
+    "strokeWidth": 3
+  },
+  "size": {
+    "width": 200,
+    "depth": 110
+  },
+  "words": "uml contract protocol api abstract",
+  "run": {
+    "role": "none"
+  },
+  "order": 30
+}

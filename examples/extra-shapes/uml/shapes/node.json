@@ -1,0 +1,19 @@
+{
+  "name": "Node",
+  "hint": "A machine or a place where parts run",
+  "group": "Architecture",
+  "kind": "box",
+  "style": {
+    "fill": "#3d6dff"
+  },
+  "size": {
+    "width": 180,
+    "depth": 110,
+    "height": 60
+  },
+  "words": "uml server device host machine deployment",
+  "run": {
+    "role": "none"
+  },
+  "order": 60
+}

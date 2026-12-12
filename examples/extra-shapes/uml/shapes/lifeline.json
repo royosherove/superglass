@@ -1,0 +1,19 @@
+{
+  "name": "Lifeline",
+  "hint": "One object in a sequence: time runs down its dashed line",
+  "group": "Flow",
+  "kind": "box",
+  "style": {
+    "fill": "#3d6dff"
+  },
+  "size": {
+    "width": 130,
+    "depth": 380,
+    "height": 16
+  },
+  "words": "uml sequence participant object timeline",
+  "run": {
+    "role": "none"
+  },
+  "order": 150
+}

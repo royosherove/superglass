@@ -59,12 +59,11 @@ const KEPT: Record<string, Kept> = Object.fromEntries([
   ...kept('a closed outline, as three.js and an STL file say it', ['src/scene/nodes/NodeHighlight.tsx', 'src/solid/model/testing/figures.ts']),
   ...kept('the map of the code: the check, a run, outlines, films and the loops of a program', ['docs/ARCHITECTURE.md']),
   ...kept('the record of what changed: it says which word a connector from a shape to itself gave up', ['docs/changelog.md']),
-  ...kept('the loop itself, the line from a shape out to another and back: its reader, its view, its testing sample and the checks of its fixtures', [
+  ...kept('the loop itself, the line from a shape out to another and back: its reader, its testing sample and the checks of its fixtures', [
     'src/model/validate.ts',
     'src/persistence/testing/documents.ts',
     'src/samples/index.ts',
     'src/samples/testing.ts',
-    'src/scene/homeLoops/HomeLoopsView.tsx',
   ]),
 ])
 

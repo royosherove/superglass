@@ -1,0 +1,20 @@
+{
+  "name": "Member",
+  "label": "+ name: Type",
+  "hint": "One attribute or operation of a class: lay it inside the class, under its name",
+  "group": "Architecture",
+  "kind": "text",
+  "style": {
+    "fontSize": 13,
+    "bold": false
+  },
+  "size": {
+    "width": 180,
+    "depth": 22
+  },
+  "words": "uml attribute operation method field property",
+  "run": {
+    "role": "none"
+  },
+  "order": 20
+}

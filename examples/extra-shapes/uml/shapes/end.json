@@ -1,0 +1,19 @@
+{
+  "name": "End",
+  "hint": "Where a state machine or an activity ends",
+  "group": "Flow",
+  "kind": "ellipse",
+  "style": {
+    "fill": "#3d6dff"
+  },
+  "size": {
+    "width": 36,
+    "depth": 36,
+    "height": 12
+  },
+  "words": "uml final stop finish exit last",
+  "run": {
+    "role": "none"
+  },
+  "order": 120
+}

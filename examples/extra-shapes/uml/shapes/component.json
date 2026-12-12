@@ -1,0 +1,19 @@
+{
+  "name": "Component",
+  "hint": "A part you can replace, with what it offers and what it needs",
+  "group": "Architecture",
+  "kind": "box",
+  "style": {
+    "fill": "#3d6dff"
+  },
+  "size": {
+    "width": 180,
+    "depth": 90,
+    "height": 16
+  },
+  "words": "uml module part plug service",
+  "run": {
+    "role": "none"
+  },
+  "order": 50
+}

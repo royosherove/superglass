@@ -133,4 +133,45 @@ describe('the packs of extra shapes (examples/extra-shapes)', () => {
     })
     expect(cut).toEqual([])
   })
+
+  it("every shape is found by its pack's folder name: its words begin with it", () => {
+    expect(shapesRead().filter(({ where, said }) => !String(said.words).startsWith(`${where.split('/')[0]} `)).map(({ where }) => where)).toEqual([])
+  })
+})
+
+/** One shape of a pack as the reader of a copied pack takes it, with its picture where it has one. */
+function shapeOf(pack: string, id: string) {
+  const one = shapesRead().find(({ where }) => where === `${pack}/shapes/${id}.json`)
+  return { picture: one?.picture, taken: one?.read.ok ? one.read.shape : undefined }
+}
+
+/** A frame that holds lines of text: a zone with no picture, so that a text laid inside is selected on its own and moves with it. */
+function holdsLines(pack: string, frame: string, line: string): void {
+  expect({ kind: shapeOf(pack, frame).taken?.kind, picture: shapeOf(pack, frame).picture }, frame).toEqual({ kind: 'zone', picture: undefined })
+  expect(shapeOf(pack, line).taken?.kind).toBe('text')
+}
+
+describe('the Entity relationship pack (examples/extra-shapes/er)', () => {
+  it('a table holds its columns: it is a zone with no picture, and a column is a text', () => {
+    holdsLines('er', 'table', 'column')
+  })
+})
+
+describe('the UML pack (examples/extra-shapes/uml)', () => {
+  const shape = (id: string) => shapeOf('uml', id)
+
+  it('a class and an interface hold their members: each is a zone with no picture, and a member is a text', () => {
+    for (const frame of ['class', 'interface']) holdsLines('uml', frame, 'member')
+  })
+
+  it("a lifeline's name stands in its head, and its dashes are one path", () => {
+    const { artwork } = parseArtwork(shape('lifeline').picture ?? '')
+    expect(artwork?.label).toBe('face')
+    expect(artwork?.elements.map(({ tag, role }) => ({ tag, role }))).toEqual([{ tag: 'rect', role: 'body' }, { tag: 'path', role: 'detail' }])
+    expect(artwork?.elements[1].geometry.d.match(/M/g)?.length).toBeGreaterThan(1)
+  })
+
+  it('a state is also found by the words action, activity and step', () => {
+    expect(shape('state').taken?.words?.split(' ')).toEqual(expect.arrayContaining(['action', 'activity', 'step']))
+  })
 })

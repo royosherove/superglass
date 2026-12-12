@@ -1,14 +1,11 @@
+import { useState } from 'react'
 import { layoutHomeLoops } from '../../geometry/homeLoopLayout'
-import { homeLoopsOf } from '../../model/homeLoop'
-import { layerElevation } from '../../model/layers'
 import { useDoc } from '../../store/docStore'
 import { useShapesShown } from '../../store/selectors'
 import { useUI } from '../../store/uiStore'
-import { HomeLoopMesh } from './HomeLoopMesh'
-
-/** Loops take turns in this many depth slots, this many depth-buffer steps apart, as connectors do (edges/EdgeMesh.tsx). */
-const DEPTH_SLOTS = 12
-const DEPTH_STEP = 2
+import { DEPTH_SLOTS } from '../edges/EdgeMesh'
+import { HomeLoopSheaf } from './HomeLoopSheaf'
+import { createHomeLoopSheaves, loopsToDraw } from './sheaves'
 
 /**
  * The loops of the open diagram in the flat view: each an ellipse from its home to its end on the plane of its
@@ -16,35 +13,26 @@ const DEPTH_STEP = 2
  * loop is drawn while both its shapes are shown, and takes no room among the others while it is not. The 3D view
  * draws none.
  *
- * The loops are laid out whenever the document changes; a loop that lies as it lay is not rendered again
- * (HomeLoopMesh.tsx).
+ * However many they are, the loops are drawn by a few meshes (sheaves.ts). They are laid out whenever the document
+ * changes; a loop that lies as it lay is not worked out or written again.
  */
 export function HomeLoopsView() {
-  const doc = useDoc((s) => s.doc)
   const flat = useUI((s) => s.viewMode === '2d')
+  return flat ? <FlatHomeLoops /> : null
+}
+
+function FlatHomeLoops() {
+  const doc = useDoc((s) => s.doc)
   const shown = useShapesShown()
-  if (!flat) return null
-  const { nodes } = doc
-  const laid = layoutHomeLoops(doc, { shown })
+  const [drawn] = useState(createHomeLoopSheaves)
+  // The one writer of the arrays: taking the same loops a second time writes nothing.
+  drawn.take(loopsToDraw(doc, layoutHomeLoops(doc, { shown }), DEPTH_SLOTS))
   return (
-    <group name="home-loops">
-      {homeLoopsOf(doc).map((loop, index) => {
-        const ring = laid.get(loop.id)
-        if (!ring || ring.unseen) return null
-        const home = nodes[loop.home]
-        return (
-          <HomeLoopMesh
-            key={loop.id}
-            laid={ring}
-            home={home}
-            end={nodes[loop.end]}
-            color={loop.color}
-            background={doc.settings.background}
-            level={layerElevation(doc, home.layerId)}
-            depthBias={-DEPTH_STEP * (1 + (index % DEPTH_SLOTS))}
-          />
-        )
-      })}
+    // Where each drawn loop stands hangs on the group, for whoever asks the scene what it draws.
+    <group name="home-loops" userData={{ homeLoopsDrawn: drawn.standing }}>
+      {[...drawn.sheaves.values()].map((sheaf) => (
+        <HomeLoopSheaf key={sheaf.key} sheaf={sheaf} points={sheaf.points} written={sheaf.written} tinted={sheaf.tinted} />
+      ))}
     </group>
   )
 }

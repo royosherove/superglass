@@ -1,0 +1,19 @@
+{
+  "name": "Note",
+  "hint": "A remark, joined by a dashed line to what it is about",
+  "group": "Architecture",
+  "kind": "note",
+  "style": {
+    "fill": "#ffffff"
+  },
+  "size": {
+    "width": 150,
+    "depth": 100,
+    "height": 16
+  },
+  "words": "uml comment annotation remark sticky",
+  "run": {
+    "role": "none"
+  },
+  "order": 160
+}

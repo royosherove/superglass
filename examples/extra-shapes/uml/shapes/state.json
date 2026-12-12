@@ -1,0 +1,20 @@
+{
+  "name": "State",
+  "hint": "What an object is in for a while, until an event moves it on",
+  "group": "Flow",
+  "kind": "roundedBox",
+  "style": {
+    "fill": "#ffffff",
+    "strokeWidth": 3
+  },
+  "size": {
+    "width": 150,
+    "depth": 70,
+    "height": 16
+  },
+  "words": "uml action activity step status mode",
+  "run": {
+    "role": "none"
+  },
+  "order": 100
+}

@@ -1,0 +1,21 @@
+{
+  "name": "Decision",
+  "label": "?",
+  "hint": "A branch: the condition of each way out stands on its arrow",
+  "group": "Flow",
+  "kind": "diamond",
+  "style": {
+    "fill": "#ffffff",
+    "strokeWidth": 3
+  },
+  "size": {
+    "width": 90,
+    "depth": 60,
+    "height": 16
+  },
+  "words": "uml branch choice condition if merge guard",
+  "run": {
+    "role": "none"
+  },
+  "order": 130
+}

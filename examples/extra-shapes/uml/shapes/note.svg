@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 150 100" data-height="16" data-label="face">
+  <polygon points="1.5,1.5 124,1.5 148.5,26 148.5,98.5 1.5,98.5" fill="#ffffff" stroke="#3d6dff" stroke-width="3" data-role="body" data-raise="0"/>
+  <polygon points="124,1.5 148.5,26 124,26" fill="#3d6dff" data-raise="1"/>
+</svg>

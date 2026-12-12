@@ -23,7 +23,7 @@ let cone: BufferGeometry | undefined
 let ball: BufferGeometry | undefined
 let box: BufferGeometry | undefined
 
-function coneGeometry(): BufferGeometry {
+export function coneGeometry(): BufferGeometry {
   cone ??= new ConeGeometry(0.5, 1, 28, 1).translate(0, -0.5, 0)
   return cone
 }
@@ -44,7 +44,7 @@ const SKY = new Vector3(0, 1, 0)
  * Turns the unit cone to point along `direction`, with its flat side level: its local X runs across the line
  * on the layer plane and its local Z is the thin way, so an arrowhead lying on a layer is a triangle from above.
  */
-function orientation(direction: Vec3): Quaternion {
+export function orientation(direction: Vec3): Quaternion {
   const forward = new Vector3(direction.x, direction.y, direction.z).normalize()
   const across = new Vector3().crossVectors(SKY, forward)
   if (across.lengthSq() < 1e-8) across.set(1, 0, 0)

@@ -1,0 +1,18 @@
+{
+  "name": "System",
+  "hint": "The edge of the system: use cases inside, actors outside",
+  "group": "Architecture",
+  "kind": "zone",
+  "style": {
+    "fill": "#3d6dff"
+  },
+  "size": {
+    "width": 460,
+    "depth": 340
+  },
+  "words": "uml boundary subject scope edge",
+  "run": {
+    "role": "none"
+  },
+  "order": 90
+}

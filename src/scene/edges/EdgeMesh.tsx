@@ -30,9 +30,9 @@ import { edgeColours, spotColours, tintOn } from './tint'
 import type { EdgeColours } from './tint'
 
 /** Connectors take turns in this many depth slots, so two that cross at the same height never flicker. */
-const DEPTH_SLOTS = 12
+export const DEPTH_SLOTS = 12
 /** Depth-buffer steps between slots: enough to tell two coincident surfaces apart at any distance. */
-const DEPTH_STEP = 2
+export const DEPTH_STEP = 2
 
 /** A label lying flat sits this far above its line and arrowheads, so its plate covers whatever is beneath it. */
 const LABEL_LIFT = 1

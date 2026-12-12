@@ -1,15 +1,16 @@
 {
   "name": "Table",
-  "hint": "An entity as a database table: lay its columns under its name",
+  "hint": "An entity as a database table: lay its columns inside it, under its name",
   "group": "Architecture",
-  "kind": "box",
+  "kind": "zone",
   "style": {
-    "fill": "#0f9d8a"
+    "fill": "#0f9d8a",
+    "opacity": 0.3,
+    "strokeWidth": 3
   },
   "size": {
     "width": 200,
-    "depth": 150,
-    "height": 16
+    "depth": 150
   },
   "words": "er database sql relation schema",
   "run": {

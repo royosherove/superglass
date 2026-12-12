@@ -4,7 +4,8 @@ import type { HomeLoopSpan, LaidHomeLoop } from '../../geometry/homeLoopLayout'
 import { createDocument, createNode } from '../../model/defaults'
 import { putHomeLoop } from '../../model/homeLoop'
 import { arrowSize } from '../edges/look'
-import { HOME_LOOP_LOOK, ringHeads, spanSegments } from './drawn'
+import { tintOn } from '../edges/tint'
+import { drawnHomeLoop, HOME_LOOP_LOOK, ringHeads, spanSegments } from './drawn'
 
 type Spans = ReturnType<typeof shownSpans>
 
@@ -107,5 +108,26 @@ describe('the arrowheads of a loop', () => {
     expect(ringHeads(east(100).laid, { wayOut: [WAY_OUT], wayBack: [] }, Y)).toEqual([])
     expect(east(140).laid.rx).toBeGreaterThanOrEqual(HOME_LOOP_LOOK.leastHeadRx)
     expect(ringHeads(east(140).laid, { wayOut: [WAY_OUT], wayBack: [] }, Y)).toHaveLength(1)
+  })
+})
+
+describe('all that is drawn of a loop', () => {
+  it('comes from one place: its pieces and its arrowheads a little over its layer, and its colour as the background of the diagram shows it', () => {
+    const doc = createDocument('Loop')
+    const layerId = doc.layers[0].id
+    const [home, end] = [0, 400].map((x) => createNode({ id: `s${x}`, layerId, kind: 'box', x, z: 0, size: { width: 120, depth: 80 } }))
+    Object.assign(doc.nodes, { [home.id]: home, [end.id]: end })
+    putHomeLoop(doc, { id: 'h1', home: home.id, end: end.id, color: '#41e0ff' })
+    const laid = layoutHomeLoops(doc).get('h1') as LaidHomeLoop
+    const spans = shownSpans(laid, home, end)
+    const y = 30 + HOME_LOOP_LOOK.lift
+    const dark = drawnHomeLoop(laid, home, end, '#41e0ff', '#0b1220', 30)
+    expect(dark).toEqual({ segments: spanSegments(laid, all(spans), y), heads: ringHeads(laid, spans, y), color: '#41e0ff' })
+    expect(dark.heads).toHaveLength(2)
+    // On a light diagram the same loop is drawn deeper, where it was.
+    const light = drawnHomeLoop(laid, home, end, '#41e0ff', '#f3f5f9', 30)
+    expect(light.color).toBe(tintOn('#41e0ff', '#f3f5f9'))
+    expect(light.color).not.toBe('#41e0ff')
+    expect(light.segments).toEqual(dark.segments)
   })
 })

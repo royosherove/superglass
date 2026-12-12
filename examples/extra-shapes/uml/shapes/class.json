@@ -1,0 +1,20 @@
+{
+  "name": "Class",
+  "hint": "A type of thing: its name on top, its attributes and operations laid under it as members",
+  "group": "Architecture",
+  "kind": "zone",
+  "style": {
+    "fill": "#3d6dff",
+    "opacity": 0.3,
+    "strokeWidth": 3
+  },
+  "size": {
+    "width": 200,
+    "depth": 150
+  },
+  "words": "uml type object struct record",
+  "run": {
+    "role": "none"
+  },
+  "order": 10
+}

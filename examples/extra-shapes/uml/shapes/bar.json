@@ -1,0 +1,19 @@
+{
+  "name": "Fork or join",
+  "hint": "One flow becomes several at once, or several become one",
+  "group": "Flow",
+  "kind": "box",
+  "style": {
+    "fill": "#3d6dff"
+  },
+  "size": {
+    "width": 120,
+    "depth": 12,
+    "height": 12
+  },
+  "words": "uml fork join parallel split sync bar",
+  "run": {
+    "role": "none"
+  },
+  "order": 140
+}
