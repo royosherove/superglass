@@ -43,6 +43,8 @@ export interface Placed {
   /** Where the model's own origin stands in the world. */
   position: Vec3
   scale: number
+  /** How wide it was asked to be at its own size, in pixels: by the rule of a model that comes, or as a zoom carried it. */
+  width: number
   /** The model's box on the canvas. */
   box: ScreenBox
   /** Its shape's box on the canvas. */
@@ -57,6 +59,8 @@ export interface Placed {
 export interface Grown {
   times: number
   side: Side
+  /** How wide it is at its own size, in pixels, where the rule of a model that comes does not say it. */
+  width?: number
 }
 
 const dot = (a: Vec3, b: Vec3): number => a.x * b.x + a.y * b.y + a.z * b.z
@@ -164,12 +168,13 @@ function movedTo(from: Vec3, place: { x: number; y: number }, sight: Sight): Vec
  * about its own origin, all in world units. `round` holds the model at every angle of its turn (./round.ts),
  * about the same origin: the size is reckoned from the model's own corners, so it is as large as at the angle
  * it comes at; its box, and with it the gap, the room on the canvas and the camera's planes, from the round.
- * `grown` asks for the place of the model grown under the pointer: that many times the size, on that side alone.
+ * `grown` asks for the place of the model grown under the pointer: that many times the size, on that side alone;
+ * and for a model that stands, the one side and the width that are tried (`placeStanding`).
  */
 export function placeModel(top: Vec3, corners: readonly Vec3[], model: readonly Vec3[], sight: Sight, room: Room, round: readonly Vec3[] = model, grown?: Grown): Placed | null {
   const { right, up, pixels } = sight
   const shape = drawn(corners, sight)
-  const width = Math.min(MOST_WIDTH, Math.max(LEAST_WIDTH, WIDTH_OF_SHAPE * shape.width))
+  const width = grown?.width ?? Math.min(MOST_WIDTH, Math.max(LEAST_WIDTH, WIDTH_OF_SHAPE * shape.width))
   const across = span(model, right)
   const upward = span(model, up)
   const perUnit = Math.min(width / (across.max - across.min), (HEIGHT_OF_WIDTH * width) / (upward.max - upward.min))
@@ -188,25 +193,44 @@ export function placeModel(top: Vec3, corners: readonly Vec3[], model: readonly 
       position = stepped(position, sight, (corner.x - box.x) / pixels, (box.y - corner.y) / pixels)
       box = drawn(standing(position), sight)
     }
-    if (isPlace(side, box, shape, room)) return { position, scale, box, shape, side, foot: movedTo(position, footOf(side, box), sight) }
+    if (isPlace(side, box, shape, room)) return { position, scale, width, box, shape, side, foot: movedTo(position, footOf(side, box), sight) }
   }
   return null
 }
 
-/** A model that stands: the side of its shape it stands on. */
+/** A model that stands. */
 export interface Stood {
+  /** The side of its shape it stands on. */
   side: Side
+  /** How wide it is against its shape on the screen, since a zoom first carried it; null before that: the rule of a model that comes. */
+  ofShape: number | null
+}
+
+/**
+ * The widths tried for a model that a zoom carries beside a shape that wide on the screen: as wide against its
+ * shape as it was, so that it grows and shrinks with it, then a `GROWN_STEP` of that less at a time, and never
+ * under `LEAST_WIDTH`.
+ */
+function widthsCarried(ofShape: number, shapeWidth: number): number[] {
+  const wanted = Math.max(LEAST_WIDTH, ofShape * shapeWidth)
+  const widths: number[] = []
+  for (let part = 1; wanted * part > LEAST_WIDTH; part -= GROWN_STEP) widths.push(wanted * part)
+  return [...widths, LEAST_WIDTH]
 }
 
 /**
  * Where a model that stands already is placed: on the side it stands on for as long as that side is a place,
  * else on the first of the other sides that is one, in the order of a model that comes (`sidesTried`), which is
- * its side from then on. So it does not go back over its shape when there is room again. Null where no side has room.
+ * its side from then on. So it does not go back over its shape when there is room again. One that a zoom
+ * carries is the largest of its widths (`widthsCarried`) that is a place on the side. Null where no side has room.
  */
 export function placeStanding(stood: Stood, top: Vec3, corners: readonly Vec3[], model: readonly Vec3[], sight: Sight, room: Room, round: readonly Vec3[] = model): Placed | null {
+  const widths = stood.ofShape === null ? [undefined] : widthsCarried(stood.ofShape, drawn(corners, sight).width)
   for (const side of [stood.side, ...sidesTried(room.handles).filter((other) => other !== stood.side)]) {
-    const placed = placeModel(top, corners, model, sight, room, round, { times: 1, side })
-    if (placed) return placed
+    for (const width of widths) {
+      const placed = placeModel(top, corners, model, sight, room, round, { times: 1, side, width })
+      if (placed) return placed
+    }
   }
   return null
 }
@@ -219,12 +243,12 @@ export function swollen({ position, scale, foot }: Pick<Placed, 'position' | 'sc
 
 /**
  * Where the model stands while it is in hand: on the side of its shape that the small model stands on, the same
- * gap off the shape, `GROWN_TIMES` its size where that is a place, else the largest size under that, in steps
+ * gap off the shape, `GROWN_TIMES` the size it stands at where that is a place, else the largest size under that, in steps
  * of `GROWN_STEP`, that is one. Null where no larger size has a place: it does not grow.
  */
 export function placeGrown(small: Placed, top: Vec3, corners: readonly Vec3[], model: readonly Vec3[], sight: Sight, room: Room, round: readonly Vec3[] = model): Placed | null {
   for (let times = GROWN_TIMES; times > 1 + GROWN_STEP / 2; times -= GROWN_STEP) {
-    const placed = placeModel(top, corners, model, sight, room, round, { times, side: small.side })
+    const placed = placeModel(top, corners, model, sight, room, round, { times, side: small.side, width: small.width })
     if (placed) return placed
   }
   return null

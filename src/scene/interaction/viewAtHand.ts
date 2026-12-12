@@ -48,7 +48,8 @@ export function viewMovedSinceHand(): boolean {
 
 /**
  * The rig, once in each of its frames, with the camera where the frame draws it: whether the person zoomed in
- * that frame. The rig alone knows a zoom from any other move of the view.
+ * that frame, or the rig did no more in it than slide its focus along the line of sight, which moves nothing
+ * on the screen. The rig alone knows these from any other move of the view.
  */
 export function viewDrawn(zoomed: boolean): void {
   zooming = zoomed

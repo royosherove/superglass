@@ -1,7 +1,9 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { GAP } from '../src/scene/miniature/measures.ts'
+import { P1 } from '../src/scene/stage/wheelDevices.ts'
 import { markerOn, openApp, shapeOnPage, viewAtRest } from './helpers.ts'
+import { pressChord } from './keys.ts'
 
 /**
  * The small 3D model of the diagram inside a shape: in the 3D view a pointer at rest on such a shape raises it
@@ -219,15 +221,27 @@ test('the hand goes from a front shape to the shape behind it and a click select
   expect(errors).toEqual([])
 })
 
-test('a zoom under a pointer at rest takes the small model away, and it comes back when the hand moves and rests again', async ({ page }) => {
+test('a zoom under a pointer at rest keeps the small model next to its shape, the same model, turning on; a zoom brings no model for a pointer that the hand did not move', async ({ page }) => {
   const errors = await openApp(page, SAMPLE)
   await viewAtRest(page)
-  await restOn(page, AGENT)
+  const hand = await restOn(page, AGENT)
   await expect.poll(() => models(page), { timeout: SOON }).toBe(1)
+  await modelOnPage(page)
+  await noteSizes(page)
+  const before = await modelSays(page)
 
   await page.mouse.wheel(0, 240)
+  await viewAtRest(page)
+  expect(await models(page)).toBe(1)
+  wholeNearHand(await modelOnPage(page), hand)
+  // The same model: it has turned on from the angle it had, and it was never drawn under its size again.
+  expect((await modelSays(page)).turned).toBeGreaterThan(before.turned)
+  expect(await sizesNoted(page)).toEqual([1])
+
+  // A key that is no zoom takes it away. The hand has not moved since: whatever a zoom brings under the pointer, no model comes for it.
+  await page.keyboard.press('Escape')
   await expect.poll(() => models(page), { timeout: SOON }).toBe(0)
-  // The hand has not moved: whatever the zoom brought under the pointer, no model comes for it.
+  await page.mouse.wheel(0, -240)
   await viewAtRest(page)
   await page.waitForTimeout(1500)
   expect(await models(page)).toBe(0)
@@ -242,16 +256,21 @@ const withoutPerspective = (page: Page): Promise<boolean> => page.evaluate(() =>
 
 type ModelOnPage = Awaited<ReturnType<typeof modelOnPage>>
 
-/** The model stands whole inside the stage, next to the hand that is on its shape, and does not cover that hand. */
-function standsNextTo(model: ModelOnPage, hand: { x: number; y: number }): void {
+/** The model is whole inside the stage, near the hand that is on its shape, and does not cover that hand: at whatever angle of its turn. */
+function wholeNearHand(model: ModelOnPage, hand: { x: number; y: number }): void {
   expect(model.left).toBeGreaterThanOrEqual(model.canvas.left)
   expect(model.right).toBeLessThanOrEqual(model.canvas.right)
   expect(model.top).toBeGreaterThanOrEqual(model.canvas.top)
   expect(model.bottom).toBeLessThanOrEqual(model.canvas.bottom)
-  expect(model.right - model.left).toBeGreaterThan(180)
   expect(Math.min(Math.abs(model.bottom - hand.y), Math.abs(model.top - hand.y))).toBeLessThan(160)
   const covered = hand.x >= model.left && hand.x <= model.right && hand.y >= model.top && hand.y <= model.bottom
   expect(covered).toBe(false)
+}
+
+/** The model as it has just come, before it has turned: whole inside the stage, next to the hand that is on its shape, as wide as a model is, and not over that hand. */
+function standsNextTo(model: ModelOnPage, hand: { x: number; y: number }): void {
+  wholeNearHand(model, hand)
+  expect(model.right - model.left).toBeGreaterThan(180)
 }
 
 test('in the 3D view without perspective a pointer at rest on an agent raises the small model next to the shape, clear of it, and a click on the model opens the diagram inside', async ({ page }) => {
@@ -850,4 +869,176 @@ test('a card that stood before the small model came stands clear of it once the 
   await page.waitForTimeout(1_000)
   expect(await cardAtRest(page)).toEqual(card)
   expect(errors).toEqual([])
+})
+
+/** How wide the round that holds the model at every angle of its turn is drawn, in pixels: the model's size on the page, whatever its angle. */
+const roundWidth = (page: Page): Promise<number> =>
+  page.evaluate(() => {
+    const root = window.__app.bridge.root!
+    const round = root.scene.getObjectByName('miniature-press') as any
+    const canvas = root.gl.domElement.getBoundingClientRect()
+    round.updateWorldMatrix(true, false)
+    round.geometry.computeBoundingBox()
+    const { min, max } = round.geometry.boundingBox
+    const across: number[] = []
+    for (const x of [min.x, max.x])
+      for (const y of [min.y, max.y])
+        for (const z of [min.z, max.z]) across.push(((round.position.clone().set(x, y, z).applyMatrix4(round.matrixWorld).project(root.camera).x + 1) / 2) * canvas.width)
+    return Math.max(...across) - Math.min(...across)
+  })
+
+/** What the zoom read-out says, in per cent. */
+const zoomNow = (page: Page): Promise<number> => page.evaluate(() => window.__app.bridge.camera!.getZoomPercent())
+
+/** A pinch on a trackpad as Chrome sends it (`P1`, src/scene/stage/wheelDevices.ts), a dozen events at that place: fingers apart, or together. */
+const pinch = (page: Page, at: { x: number; y: number }, apart: boolean): Promise<void> =>
+  page.evaluate(
+    ({ at, sent }) => {
+      const canvas = window.__app.bridge.root!.gl.domElement
+      for (let event = 0; event < 12; event++) canvas.dispatchEvent(new WheelEvent('wheel', { ...sent, clientX: at.x, clientY: at.y, bubbles: true, cancelable: true }))
+    },
+    { at, sent: apart ? P1.events[0] : { ...P1.events[0], deltaY: -P1.events[0].deltaY!, wheelDeltaY: -P1.events[0].wheelDeltaY! } },
+  )
+
+/** Brings the shape to the middle of the stage, where a key of the zoom leaves it under the pointer, and rests the hand on it until its model stands whole; where the hand is. */
+async function modelAtTheMiddle(page: Page): Promise<{ x: number; y: number }> {
+  const canvas = await canvasOnPage(page)
+  await bringTo(page, await shapeNamed(page, AGENT), { fromLeft: (canvas.right - canvas.left) / 2, fromTop: (canvas.bottom - canvas.top) / 2 })
+  const hand = await restOn(page, AGENT)
+  await expect.poll(() => models(page), { timeout: SOON }).toBe(1)
+  await modelOnPage(page)
+  return hand
+}
+
+test('a zoom by the wheel, by a pinch and by the keys keeps the small model: after each it stands next to its shape, clear of it and whole on the stage, no smaller after a zoom in and no larger after a zoom out, and it has turned on and never popped again; a pan, a turn of the view and Fit take it away', async ({ page }) => {
+  const errors = await openApp(page, SAMPLE)
+  await viewAtRest(page)
+  const hand = await modelAtTheMiddle(page)
+  await noteSizes(page)
+
+  const zooms: Array<[nearer: boolean, zoom: () => Promise<void>]> = [
+    [true, () => page.mouse.wheel(0, -240)],
+    [false, () => page.mouse.wheel(0, 240)],
+    [true, () => pinch(page, hand, true)],
+    [false, () => pinch(page, hand, false)],
+    [true, () => pressChord(page, '=', 'windows')],
+    [false, () => pressChord(page, 'Mod+-', 'windows')],
+    // "Zoom to 100%".
+    [true, () => pressChord(page, '0', 'windows')],
+  ]
+  for (const [nearer, zoom] of zooms) {
+    const before = { zoom: await zoomNow(page), wide: await roundWidth(page), turned: (await modelSays(page)).turned }
+    await zoom()
+    await viewAtRest(page)
+    expect(await models(page)).toBe(1)
+    wholeNearHand(await modelOnPage(page), hand)
+    const after = { zoom: await zoomNow(page), wide: await roundWidth(page), turned: (await modelSays(page)).turned }
+    expect(nearer ? after.zoom - before.zoom : before.zoom - after.zoom).toBeGreaterThan(0)
+    expect(nearer ? after.wide - before.wide : before.wide - after.wide).toBeGreaterThan(-1)
+    expect(after.turned).toBeGreaterThan(before.turned)
+  }
+  // The same model all the way: it was never drawn under its size again.
+  expect(await sizesNoted(page)).toEqual([1])
+
+  for (const move of ['pan', 'turn', 'fit'] as const) {
+    await restOn(page, AGENT)
+    await expect.poll(() => models(page), { timeout: SOON }).toBe(1)
+    await page.evaluate((what) => {
+      const camera = window.__app.bridge.camera!
+      if (what === 'pan') camera.panBy(40, 0)
+      else if (what === 'turn') camera.orbitBy(15, 0)
+      else camera.fit('all')
+    }, move)
+    await expect.poll(() => models(page), { timeout: SOON }).toBe(0)
+    await viewAtRest(page)
+  }
+  expect(errors).toEqual([])
+})
+
+/** Notes, from now on, of every frame whether the view had moved since the frame before and whether a model stood. */
+const noteFrames = (page: Page): Promise<void> =>
+  page.evaluate(() => {
+    const frames: Array<{ moved: boolean; stood: boolean }> = []
+    ;(window as unknown as { modelFrames: typeof frames }).modelFrames = frames
+    const { bridge } = window.__app
+    const holder = bridge.root!.scene.getObjectByName('miniature')!
+    let was = JSON.stringify(bridge.camera!.getPose())
+    const look = () => {
+      const now = JSON.stringify(bridge.camera!.getPose())
+      frames.push({ moved: now !== was, stood: holder.visible && holder.children.length > 0 })
+      was = now
+      requestAnimationFrame(look)
+    }
+    requestAnimationFrame(look)
+  })
+const framesNoted = (page: Page): Promise<Array<{ moved: boolean; stood: boolean }>> => page.evaluate(() => (window as unknown as { modelFrames: Array<{ moved: boolean; stood: boolean }> }).modelFrames)
+
+test('a model in hand stays grown through a zoom by a key and by the wheel, and under the wheel it is drawn larger; where a zoom carries the shape and the model out from under the pointer the model goes in its own time', async ({ page }) => {
+  const errors = await openApp(page, SAMPLE)
+  await viewAtRest(page)
+  await modelAtTheMiddle(page)
+  await handOnModel(page)
+  await expect.poll(() => sizeSaid(page), { timeout: SOON }).toBeGreaterThan(1.05)
+
+  // A key zooms about the middle of the stage, where the shape is: the model stays under the pointer.
+  await pressChord(page, '=', 'windows')
+  await viewAtRest(page)
+  expect(await models(page)).toBe(1)
+  await expect.poll(() => sizeSaid(page), { timeout: SOON }).toBeGreaterThan(1.05)
+  expect((await modelSays(page)).inHand).toBe(true)
+  await expect.poll(() => cursor(page), { timeout: SOON }).toBe('pointer')
+
+  // The wheel on the model zooms about the pointer: the shape slides off, the model stays in hand between them and is drawn larger.
+  const wideWas = await roundWidth(page)
+  await page.mouse.wheel(0, -240)
+  await viewAtRest(page)
+  expect(await models(page)).toBe(1)
+  expect((await modelSays(page)).inHand).toBe(true)
+  expect(await roundWidth(page)).toBeGreaterThan(wideWas)
+  await expect.poll(() => cursor(page), { timeout: SOON }).toBe('pointer')
+  await leaveTheStage(page)
+
+  // Far from the middle a key's zoom slides the shape out from under a pointer that does not move.
+  await bringTo(page, await shapeNamed(page, AGENT), { fromLeft: 300, fromTop: 320 })
+  await restOn(page, AGENT)
+  await expect.poll(() => models(page), { timeout: SOON }).toBe(1)
+  await modelOnPage(page)
+  await noteFrames(page)
+  await pressChord(page, '=', 'windows')
+  await expect.poll(() => models(page), { timeout: SOON }).toBe(0)
+  // It stood in every frame in which the view still moved: it went only once the zoom had ended.
+  const frames = await framesNoted(page)
+  expect(frames.filter((frame) => frame.moved).length).toBeGreaterThan(0)
+  expect(frames.filter((frame) => frame.moved && !frame.stood)).toEqual([])
+  // The hand has not moved: no model comes for what the zoom left under the pointer.
+  await viewAtRest(page)
+  expect(await models(page)).toBe(0)
+  expect(errors).toEqual([])
+})
+
+test('after a zoom the stage draws no more than the steps of the turn, when the model has gone the stage rests, and with less motion asked the stage draws no frame while the model stands', async ({ page }) => {
+  const errors = await openApp(page, SAMPLE)
+  await viewAtRest(page)
+  await modelAtTheMiddle(page)
+  await page.mouse.wheel(0, -240)
+  await viewAtRest(page)
+  const before = await modelSays(page)
+  const watched = await stageDraws(page, WATCHED)
+  expect((await modelSays(page)).turned).toBeGreaterThan(before.turned)
+  expect(watched.frames).toBeLessThanOrEqual(MOST_STEPS_A_SECOND * watched.seconds)
+  expect(await models(page)).toBe(1)
+  await leaveTheStage(page)
+  await expect.poll(async () => (await stageDraws(page, WATCHED)).frames, { timeout: 6 * WATCHED }).toBe(0)
+  expect(errors).toEqual([])
+
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  const errorsWithLess = await openApp(page, SAMPLE)
+  await viewAtRest(page)
+  await modelAtTheMiddle(page)
+  await pressChord(page, '=', 'windows')
+  await viewAtRest(page)
+  await expect.poll(async () => (await stageDraws(page, WATCHED)).frames, { timeout: 6 * WATCHED }).toBe(0)
+  expect(await models(page)).toBe(1)
+  expect((await modelSays(page)).turned).toBe(0)
+  expect(errorsWithLess).toEqual([])
 })

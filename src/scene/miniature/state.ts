@@ -75,6 +75,26 @@ export function createRest(): Rest {
   }
 }
 
+/** What a frame of the stage knows of the view and the keys under a model that stands. */
+export interface ViewNow {
+  /** The view has moved since the hand last pointed. */
+  moved: boolean
+  /** It has moved only in frames in which the person zoomed. */
+  onlyZoomed: boolean
+  /** The person zoomed in the frame that the stage draws now. */
+  zooming: boolean
+  /** A key went down since the frame before. */
+  keyed: boolean
+  /** The model has begun to go. */
+  going: boolean
+}
+
+/**
+ * Whether the standing model is taken away at once: the view moved under a pointer at rest and not by a zoom of
+ * the person alone, or a key went down that brought no zoom. A model that has begun to go is taken by a zoom too.
+ */
+export const viewTakes = ({ moved, onlyZoomed, zooming, keyed, going }: ViewNow): boolean => (moved && (!onlyZoomed || going)) || (keyed && !zooming)
+
 /** No model stands: nothing of the canvas is kept. */
 const NOTHING: readonly ScreenBox[] = []
 

@@ -7,9 +7,10 @@ import type { ArchDocument, ID, NodeItem } from '../../model/types'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { dialogStands, inFloatingLayer } from '../../ui/kit/focus'
+import { refreshHoverSoon } from '../handles/hover'
 import { shapeCorners } from '../hereMarker/corners'
 import { isPrimaryPress } from '../interaction/pointer'
-import { viewMovedSinceHand } from '../interaction/viewAtHand'
+import { personZooms, viewMovedSinceHand, viewOnlyZoomedSinceHand } from '../interaction/viewAtHand'
 import { pageIsFilm } from '../stage/cubeShown'
 import { prefersReducedMotion } from '../stage/sheets/pulse'
 import { stageView } from '../stage/viewState'
@@ -28,7 +29,7 @@ import type { Round } from './round'
 import { createModelPress, rayTaker } from './press'
 import type { ModelPress } from './press'
 import { sightOf } from './sight'
-import { createRest, keptFor, pointerOnModel, saidFor, sayOfModel } from './state'
+import { createRest, keptFor, pointerOnModel, saidFor, sayOfModel, viewTakes } from './state'
 import { answers } from './when'
 import type { Facts } from './when'
 
@@ -68,7 +69,12 @@ interface Standing extends Raised {
   grownWhole: boolean
   /** Where it stood, small, in the last frame that had a place for it: it keeps that side of its shape (`placeStanding`). Null before its first place. */
   small: Placed | null
+  /** How wide it stands against its shape on the screen since a zoom first carried it: as it was before that zoom. Null until then. */
+  ofShape: number | null
 }
+
+/** Where the pointer is in the window. */
+type Hand = Pick<PointerEvent, 'clientX' | 'clientY'>
 
 /** Where a model stands in a frame, and where it stands grown under the pointer: null where no larger size has a place, or none was asked for. */
 interface Places {
@@ -82,13 +88,13 @@ const UNIT_ROUND = new CylinderGeometry(1, 1, 1, ROUND_POINTS)
 const GOES_WITH_ANOTHER: ReadonlySet<string> = new Set(['Shift', 'Control', 'Alt', 'AltGraph', 'Meta', 'CapsLock'])
 
 /** Where the model of the diagram inside a shape stands in this frame, and grown where `grows` asks for it of the place it has; null where it has no place. What floats on the canvas is read once for both. */
-function placedOver(doc: ArchDocument, node: NodeItem, { model, round, small: stood }: Standing, camera: Camera, size: { width: number; height: number }, scene: Object3D, grows: (small: Placed) => boolean): Places | null {
+function placedOver(doc: ArchDocument, node: NodeItem, { model, round, small: stood, ofShape }: Standing, camera: Camera, size: { width: number; height: number }, scene: Object3D, grows: (small: Placed) => boolean): Places | null {
   const corners = shapeCorners(doc, node)
   const top = { x: node.position.x, y: Math.max(...corners.map((corner) => corner.y)), z: node.position.z }
   const sight = sightOf(camera, top, size)
   if (!sight) return null
   const room = roomOf(size, node.id, scene, sight.draws)
-  const small = stood ? placeStanding(stood, top, corners, model.corners, sight, room, round.points) : placeModel(top, corners, model.corners, sight, room, round.points)
+  const small = stood ? placeStanding({ side: stood.side, ofShape }, top, corners, model.corners, sight, room, round.points) : placeModel(top, corners, model.corners, sight, room, round.points)
   return small && { small, grown: grows(small) ? placeGrown(small, top, corners, model.corners, sight, room, round.points) : null }
 }
 
@@ -125,9 +131,11 @@ function factsNow(pointer: string, cameAnew: boolean, makerBroken: boolean): Fac
  * It is drawn after everything of the stage and over it. A click on it goes inside the shape. It swells into
  * place about its foot and then turns slowly about its upright axis (./motion.ts); while the pointer is on it,
  * it is grown to double its size where its side of the shape has room for that (`placeGrown`, ./place.ts). It stays while the pointer is on the shape, on the model or on the way between
- * them, and shrinks away when the pointer has left them. It goes at once with a press anywhere else,
- * a key, a gesture or a move of the view, and when something else takes the stage (`answers`, ./when.ts): it is
- * hidden in that very moment, so it is in no picture, and comes back only when the hand has moved and rested anew.
+ * them, and shrinks away when the pointer has left them. It goes at once with a press anywhere else, a key
+ * that is no zoom, a gesture or a move of the view that is no zoom of the person (`viewTakes`, ./state.ts), and
+ * when something else takes the stage (`answers`, ./when.ts): it is hidden in that very moment, so it is in no
+ * picture, and comes back only when the hand has moved and rested anew. Through a zoom of the person it stays
+ * beside its shape, as large against it as it was, and turns on; a zoom brings no model.
  * Nothing of it is on the stage, and none of the 3D export's code is asked for, until a pointer comes onto a shape
  * that may get a model.
  */
@@ -149,6 +157,10 @@ export function Miniature() {
   const away = useRef(() => {})
   /** Takes the standing model away where it may not be there any more, and says whether it did. */
   const wentUnfit = useRef<() => boolean>(() => false)
+  /** A key went down under the standing model, and no frame has yet heard from the rig whether it zoomed. */
+  const keyed = useRef(false)
+  /** Hears in every frame of the standing model whether the person zoomed in it. */
+  const zoomHeard = useRef<(zooming: boolean) => void>(() => {})
 
   useEffect(() => {
     const canvas = gl.domElement
@@ -157,6 +169,10 @@ export function Miniature() {
     let keep = createKeep()
     let press: ModelPress | null = null
     let pointer = 'mouse'
+    /** Where the hand last moved the pointer to. */
+    let hand: Hand | null = null
+    /** A zoom has carried the standing model, and the pointer at rest has not been asked since. */
+    let carried = false
     let over: ID | null = null
     /** The shape whose model is shrinking away: it is no longer `over`. */
     let going: ID | null = null
@@ -203,6 +219,8 @@ export function Miniature() {
       going = null
       press = null
       before?.letGo()
+      keyed.current = false
+      carried = false
       sayOfModel({ keeps: [], inHand: false })
       over = next?.nodeId ?? null
       keep = createKeep()
@@ -210,7 +228,7 @@ export function Miniature() {
       drawn.current = null
       const now = performance.now()
       const raycast = rayTaker(now, () => going !== null)
-      up.current = next && press ? { ...next, press, raycast, round: roundOf(next.model.corners), cameAt: now, cameWhole: slowFrame(frameTook), goingAt: null, turned: 0, steppedAt: null, stepTook: 0, stopped: false, inHand: false, grown: 0, grownFrom: 0, grownAt: now, grownWhole: false, small: null } : null
+      up.current = next && press ? { ...next, press, raycast, round: roundOf(next.model.corners), cameAt: now, cameWhole: slowFrame(frameTook), goingAt: null, turned: 0, steppedAt: null, stepTook: 0, stopped: false, inHand: false, grown: 0, grownFrom: 0, grownAt: now, grownWhole: false, small: null, ofShape: null } : null
       // Hidden before React renders: a picture or a frame drawn in this very tick shows no model that has gone.
       // The frame callback shows the holder again for the model that is up.
       if (holder.current) {
@@ -264,21 +282,48 @@ export function Miniature() {
     }
     /** Whether the pointer is in the kept area; before the model's first frame, whether it is on the shape. */
     /** Where the pointer is on the canvas, in its pixels. */
-    const onCanvas = (event: PointerEvent): Point => {
+    const onCanvas = (pointerAt: Hand): Point => {
       const frame = canvas.getBoundingClientRect()
-      return { x: event.clientX - frame.left, y: event.clientY - frame.top }
+      return { x: pointerAt.clientX - frame.left, y: pointerAt.clientY - frame.top }
     }
-    const kept = (event: PointerEvent): boolean => {
+    const kept = (pointerAt: Hand): boolean => {
       const placed = drawn.current
       if (!placed) return useUI.getState().hoveredNodeId === over
-      return inKept(keptArea(placed.shape, placed.box), onCanvas(event))
+      return inKept(keptArea(placed.shape, placed.box), onCanvas(pointerAt))
     }
     /** Whether the pointer is outside the box of the model as it stands in hand. */
-    const leftHand = (event: PointerEvent): boolean => {
+    const leftHand = (pointerAt: Hand): boolean => {
       const box = drawn.current?.box
       if (!box) return true
-      const at = onCanvas(event)
+      const at = onCanvas(pointerAt)
       return at.x < box.x || at.x > box.x + box.width || at.y < box.y || at.y > box.y + box.height
+    }
+    /**
+     * The pointer is there under the standing model, by a move of the hand or because a zoom moved the model: a
+     * model in hand that it has left is small again, and one whose kept area it has left goes in its own time.
+     */
+    const pointsAt = (pointerAt: Hand, now: number) => {
+      if (over === null) return
+      if (up.current?.inHand && leftHand(pointerAt)) hands(false)
+      keep.points(kept(pointerAt), now)
+      leaveWhenDue()
+    }
+    zoomHeard.current = (zooming) => {
+      if (over === null) return
+      if (zooming) {
+        // A zoom is a move of the hand for the turn. No model goes while it runs: the pointer is asked once it
+        // has ended, in the one frame more that is asked for here, with the view at rest.
+        movedAt = performance.now()
+        turnRested = false
+        carried = true
+        window.clearTimeout(leaving)
+        return invalidate()
+      }
+      if (!carried) return
+      carried = false
+      if (hand) pointsAt(hand, performance.now())
+      // What the model says of the pointer comes from the scene's look at it: asked anew where the pointer rests.
+      refreshHoverSoon()
     }
 
     const raise = async (nodeId: ID) => {
@@ -332,11 +377,8 @@ export function Miniature() {
         invalidate()
       }
       rest.moves(event.clientX, event.clientY, now)
-      if (over !== null) {
-        if (up.current?.inHand && leftHand(event)) hands(false)
-        keep.points(kept(event), now)
-        leaveWhenDue()
-      }
+      hand = { clientX: event.clientX, clientY: event.clientY }
+      pointsAt(hand, now)
       wait()
     }
     const pressed = (event: PointerEvent) => {
@@ -370,7 +412,11 @@ export function Miniature() {
       if ((over === null && going === null) || GOES_WITH_ANOTHER.has(event.key)) return
       // A key is no pointing: the model does not come back before the hand moves.
       rest.breaks()
-      stand(null)
+      if (over === null) return stand(null)
+      // Only the rig knows a key that zooms: the next frame of the stage hears its word and takes the model
+      // where the key brought no zoom (`viewTakes`).
+      keyed.current = true
+      invalidate()
     }
 
     const stopUI = useUI.subscribe(settle)
@@ -387,8 +433,11 @@ export function Miniature() {
       const model = up.current
       if (!stepped.current || !model) return
       stepped.current = false
-      model.stopped = lastStep(frameTook, model.stepTook)
-      model.stepTook = frameTook
+      // A frame in which the person zooms is heavy with the zoom's own work: it is no slow step of the turn.
+      if (!personZooms()) {
+        model.stopped = lastStep(frameTook, model.stepTook)
+        model.stepTook = frameTook
+      }
       if (model.stopped || document.hidden) return
       turnRested = turnRests(now - movedAt)
       if (!turnRested) stepping = window.setTimeout(invalidate, nextStepIn(frameTook))
@@ -429,16 +478,25 @@ export function Miniature() {
     // The model that is up is the one React shows: what moves of it is written through `up`, never into what React holds.
     const model = up.current
     if (!group || !standing || model !== standing) return
-    // The view moved under a pointer at rest: the hand does not point at this model's shape any more.
-    if (viewMovedSinceHand()) return away.current()
+    // The view moved under a pointer at rest, and not by a zoom alone: the hand does not point at this model's shape any more.
+    const zooming = personZooms()
+    const moved = viewMovedSinceHand()
+    const onlyZoomed = moved && viewOnlyZoomedSinceHand()
+    if (viewTakes({ moved, onlyZoomed, zooming, keyed: keyed.current, going: standing.goingAt !== null })) return away.current()
+    keyed.current = false
     // A run that begins to play and a menu that takes the keyboard move no store that the model hears.
     if (wentUnfit.current()) return
     const doc = useDoc.getState().doc
     const node = doc.nodes[standing.nodeId]
     const goes = standing.goingAt !== null
+    zoomHeard.current(zooming)
+    // A zoom carries it as wide against its shape as it stood before the zoom's first frame.
+    if (onlyZoomed && model.ofShape === null && model.small) model.ofShape = model.small.width / model.small.shape.width
     // The grown place is reckoned while the model is in hand or on its way back, and once for what the model keeps
-    // of the canvas (`keptFor`, ./state.ts): as it gets its place, and anew only where that place has moved. A step of the turn reckons none.
-    const places = node ? placedOver(doc, node, standing, camera, size, scene, (small) => model.inHand || model.grown > 0 || (!goes && !saidFor(small))) : null
+    // of the canvas (`keptFor`, ./state.ts): as it gets its place, and anew only where that place has moved, once
+    // the view rests. A step of the turn reckons none, and a frame of a zoom none for what is kept.
+    const keepsDue = (small: Placed | null): boolean => !goes && !zooming && !(small && saidFor(small))
+    const places = node ? placedOver(doc, node, standing, camera, size, scene, (small) => model.inHand || model.grown > 0 || keepsDue(small)) : null
     const placed = places?.small ?? null
     if (placed) model.small = placed
     drawn.current = model.inHand && places?.grown ? places.grown : placed
@@ -448,7 +506,7 @@ export function Miniature() {
     model.grown = grownPart(model.grownFrom, reach, now - model.grownAt, lessMotion || model.grownWhole)
     const pop = popSize(now - standing.cameAt, lessMotion || standing.cameWhole)
     const left = standing.goingAt === null ? 1 : goSize(now - standing.goingAt, lessMotion)
-    if (!goes && !(placed && saidFor(placed))) sayOfModel({ keeps: places ? keptFor(places.small, places.grown) : [] })
+    if (keepsDue(placed)) sayOfModel({ keeps: places ? keptFor(places.small, places.grown) : [] })
     group.visible = placed !== null && left !== null
     group.userData.whole = group.visible && pop === null && !goes
     if (!places || !placed || left === null) return

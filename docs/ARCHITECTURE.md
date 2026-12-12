@@ -1131,7 +1131,9 @@ the rest, Esc folds it back into the shape, and several shapes can share one dia
   view, the Select tool, a mouse or a pen, a diagram that can be opened and is not empty; not while someone
   presents, a picture or a clip is made, a run plays, a gesture is under way, a name is typed, or a dialog, a
   menu or the list of commands is open. When that stops being true the model is hidden at once and comes back
-  only after the pointer moves and rests again. `motion.ts` reckons by the clock how the model pops up, turns, grows under the pointer
+  only after the pointer moves and rests again. A zoom of the person keeps the standing model beside its shape,
+  as large against it as it was, and every other move of the view takes it away: the rig says which frames are
+  a zoom (`viewDrawn`, `src/scene/interaction/viewAtHand.ts`). `motion.ts` reckons by the clock how the model pops up, turns, grows under the pointer
   and shrinks away. The turn asks its frames by a timer, about thirty a second; it stops while the page is
   hidden, after a minute without a pointer move and on a slow stage. With less motion asked the model is whole
   at once, does not turn and asks no frame while it stands. A model is kept and used again until its diagram's

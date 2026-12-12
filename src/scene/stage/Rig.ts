@@ -459,12 +459,14 @@ export class Rig implements InputHost {
     const zoom = this.zoomed ?? (this.zoomRides ? null : carried)
     this.zoomed = null
     this.followZoom(zoom !== null || carried !== null)
-    if (this.refocusPending && this.isIdle()) {
+    const slides = this.refocusPending && this.isIdle()
+    if (slides) {
       this.refocusPending = false
       if (this.mode === '3d') keepFocusOnContent(this.camera)
     }
     this.camera.tidy()
-    viewDrawn(zoom !== null)
+    // The focus slides back along the line of sight a few frames after a move has ended: nothing on the screen moves by it.
+    viewDrawn(zoom !== null || slides)
     // Last, with the camera where this frame will draw it: everything that fades reads the result in its own
     // frame callback, and those all run after the rig's. Layers only fade in the 3D view, through the lens (a
     // parallel camera has no position to dive from), and only because the user zoomed in this frame.

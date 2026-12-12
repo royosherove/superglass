@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { REST_MS, STILL_MS, STILL_PX } from './measures'
 import type { Placed, ScreenBox, Side } from './place'
-import { createRest, keptFor, modelInHand, modelKeeps, onModelInHand, pointerOnModel, sayOfModel } from './state'
+import { createRest, keptFor, modelInHand, modelKeeps, onModelInHand, pointerOnModel, sayOfModel, viewTakes } from './state'
 import type { Rest } from './state'
 
 /** Moves the pointer along x at a speed in pixels a second, one step every 10 ms; true where it rested at any step. */
@@ -126,7 +126,7 @@ describe('what the model says to the card of the pointer', () => {
 describe('what a standing model keeps of the canvas', () => {
   const SHAPE: ScreenBox = { x: 400, y: 300, width: 100, height: 60 }
   const ORIGIN = { x: 0, y: 0, z: 0 }
-  const placed = (side: Side, box: ScreenBox): Placed => ({ position: ORIGIN, scale: 1, foot: ORIGIN, shape: SHAPE, side, box })
+  const placed = (side: Side, box: ScreenBox): Placed => ({ position: ORIGIN, scale: 1, width: box.width, foot: ORIGIN, shape: SHAPE, side, box })
 
   it.each<[string, Side, ScreenBox, ScreenBox, ScreenBox]>([
     ['above', 'above', { x: 410, y: 200, width: 80, height: 70 }, { x: 370, y: 130, width: 160, height: 140 }, { x: 370, y: 270, width: 160, height: 30 }],
@@ -140,5 +140,33 @@ describe('what a standing model keeps of the canvas', () => {
   it('a model that does not grow under the pointer: its box and the way from the shape to it', () => {
     const small: ScreenBox = { x: 380, y: 200, width: 80, height: 70 }
     expect(keptFor(placed('above', small), null)).toEqual([small, { x: 380, y: 270, width: 120, height: 30 }])
+  })
+})
+
+describe('what takes a standing model away at once, by what a frame of the stage knows', () => {
+  const REST = { moved: false, onlyZoomed: false, zooming: false, keyed: false, going: false }
+
+  it('nothing does while the view stands where the hand pointed and no key went down', () => {
+    expect(viewTakes(REST)).toBe(false)
+  })
+
+  it('a zoom of the person does not: through its frames and after it', () => {
+    expect(viewTakes({ ...REST, moved: true, onlyZoomed: true, zooming: true })).toBe(false)
+    expect(viewTakes({ ...REST, moved: true, onlyZoomed: true })).toBe(false)
+  })
+
+  it('every other move of the view does, also in a frame in which the person zooms', () => {
+    expect(viewTakes({ ...REST, moved: true })).toBe(true)
+    expect(viewTakes({ ...REST, moved: true, zooming: true })).toBe(true)
+  })
+
+  it('a key does, but one that the rig answered with a zoom', () => {
+    expect(viewTakes({ ...REST, keyed: true })).toBe(true)
+    expect(viewTakes({ ...REST, keyed: true, zooming: true, moved: true, onlyZoomed: true })).toBe(false)
+  })
+
+  it('a model that has begun to go is taken by a zoom too', () => {
+    expect(viewTakes({ ...REST, moved: true, onlyZoomed: true, zooming: true, going: true })).toBe(true)
+    expect(viewTakes({ ...REST, going: true })).toBe(false)
   })
 })

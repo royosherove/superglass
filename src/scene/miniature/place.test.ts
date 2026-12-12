@@ -212,7 +212,7 @@ describe('where a small model that stands already is placed', () => {
   it('keeps its side while that side is a place: it does not go back over its shape when there is room again', () => {
     expect(sideOf(placeModel(TOP, SHAPE, MODEL, AT_TOP, room()))).toBe('right')
     expect(sideOf(placeModel(TOP, SHAPE, MODEL, sight(), room()))).toBe('above')
-    const kept = placeStanding({ side: 'right' }, TOP, SHAPE, MODEL, sight(), room())
+    const kept = placeStanding({ side: 'right', ofShape: null }, TOP, SHAPE, MODEL, sight(), room())
     expect(kept?.side).toBe('right')
     expect(sideOf(kept)).toBe('right')
     // As large and as far off its shape as a model that comes on that side.
@@ -222,25 +222,78 @@ describe('where a small model that stands already is placed', () => {
 
   it('takes the first side that is a place, in the order of a model that comes, where its own is none any more', () => {
     const onTheRight = { x: 730, y: 380, width: 60, height: 60 }
-    expect(placeStanding({ side: 'right' }, TOP, SHAPE, MODEL, sight(), room([onTheRight]))?.side).toBe('above')
-    expect(placeStanding({ side: 'right' }, TOP, SHAPE, MODEL, AT_TOP, room([{ ...onTheRight, y: 20 }]))?.side).toBe('left')
+    expect(placeStanding({ side: 'right', ofShape: null }, TOP, SHAPE, MODEL, sight(), room([onTheRight]))?.side).toBe('above')
+    expect(placeStanding({ side: 'right', ofShape: null }, TOP, SHAPE, MODEL, AT_TOP, room([{ ...onTheRight, y: 20 }]))?.side).toBe('left')
     // Beside a shape that wears the handles of a selection, below comes before the sides.
-    expect(placeStanding({ side: 'above' }, TOP, SHAPE, MODEL, AT_TOP, room([], { handles: true }))?.side).toBe('below')
+    expect(placeStanding({ side: 'above', ofShape: null }, TOP, SHAPE, MODEL, AT_TOP, room([], { handles: true }))?.side).toBe('below')
   })
 
   it('stands where a model that comes stands, on the side that both take', () => {
-    expect(placeStanding({ side: 'above' }, TOP, SHAPE, MODEL, sight(), room())).toEqual(placeModel(TOP, SHAPE, MODEL, sight(), room()))
+    expect(placeStanding({ side: 'above', ofShape: null }, TOP, SHAPE, MODEL, sight(), room())).toEqual(placeModel(TOP, SHAPE, MODEL, sight(), room()))
   })
 
   it('has no place where no side has room', () => {
-    expect(placeStanding({ side: 'below' }, TOP, SHAPE, MODEL, sight({ at: { x: 200, y: 40 } }), room([], { ...NARROW, height: 90 }))).toBeNull()
+    expect(placeStanding({ side: 'below', ofShape: null }, TOP, SHAPE, MODEL, sight({ at: { x: 200, y: 40 } }), room([], { ...NARROW, height: 90 }))).toBeNull()
   })
 
   it('grown under the pointer it stands on the kept side', () => {
-    const small = placeStanding({ side: 'right' }, TOP, SHAPE, MODEL, sight(), room())!
+    const small = placeStanding({ side: 'right', ofShape: null }, TOP, SHAPE, MODEL, sight(), room())!
     const grown = placeGrown(small, TOP, SHAPE, MODEL, sight(), room())
     expect(grown?.side).toBe('right')
     expect(grown?.scale).toBeCloseTo(GROWN_TIMES * small.scale)
+  })
+})
+
+describe('where a small model that a zoom carries is placed', () => {
+  /** Twice as near: the shape is 300 pixels wide. */
+  const NEAR = { pixels: 2 }
+  /** As wide against its shape as a model that came beside a shape 150 pixels wide. */
+  const CARRIED = { side: 'above', ofShape: 1.4 } as const
+
+  it('is as wide against its shape as it was, past the most width of a model that comes, and says that width', () => {
+    expect(placeModel(TOP, SHAPE, MODEL, sight(NEAR), room())?.box.width).toBeCloseTo(MOST_WIDTH)
+    const placed = placeStanding(CARRIED, TOP, SHAPE, MODEL, sight(NEAR), room())
+    expect(placed?.box.width).toBeCloseTo(420)
+    expect(placed?.width).toBeCloseTo(420)
+    expect(placed?.side).toBe('above')
+    expect((placed?.box.y ?? 0) + (placed?.box.height ?? 0)).toBeCloseTo(400 - GAP)
+  })
+
+  it('is never under the least width of a model that comes', () => {
+    expect(placeStanding(CARRIED, TOP, SHAPE, MODEL, sight({ pixels: 0.25 }), room())?.box.width).toBeCloseTo(LEAST_WIDTH)
+  })
+
+  it('where its side has no room for that size it is the largest size, a tenth less at a time, that has room there', () => {
+    // 70 pixels under the top of the canvas there are 34 over the shape: a model 336 wide is 33.6 high.
+    const placed = placeStanding(CARRIED, TOP, SHAPE, MODEL, sight({ ...NEAR, at: { x: 640, y: 70 } }), room())
+    expect(placed?.side).toBe('above')
+    expect(placed?.box.width).toBeCloseTo(0.8 * 420)
+  })
+
+  it('takes the next side, at its size, where its own side has room for no size', () => {
+    const placed = placeStanding(CARRIED, TOP, SHAPE, MODEL, sight({ ...NEAR, at: { x: 640, y: 40 } }), room())
+    expect(placed?.side).toBe('right')
+    expect(placed?.box.width).toBeCloseTo(420)
+  })
+
+  it('grown under the pointer it is double the size it was carried to', () => {
+    const small = placeStanding(CARRIED, TOP, SHAPE, MODEL, sight(NEAR), room())!
+    const grown = placeGrown(small, TOP, SHAPE, MODEL, sight(NEAR), room())
+    expect(grown?.box.width).toBeCloseTo(GROWN_TIMES * 420)
+    expect(grown?.side).toBe('above')
+  })
+
+  it('is placed once where its side has room: as many looks of the camera as for a model that comes, and one more at its shape', () => {
+    let looks = 0
+    const counted = (): Sight => {
+      const seen = sight(NEAR)
+      return { ...seen, draws: (point) => (looks++, seen.draws(point)) }
+    }
+    placeModel(TOP, SHAPE, MODEL, counted(), room())
+    const forOneThatComes = looks
+    looks = 0
+    placeStanding(CARRIED, TOP, SHAPE, MODEL, counted(), room())
+    expect(looks).toBe(forOneThatComes + SHAPE.length)
   })
 })
 

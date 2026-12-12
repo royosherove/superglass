@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- In the 3D view, the small 3D model next to a shape stays and keeps turning while you zoom in or out.
+  Zoom in with the pointer on the model to see it larger. Panning or turning the view still takes it away.
 - In the 2D view, add a loop from the list of commands: select two shapes and run "Add a loop", or select one
   shape and choose the other by its name. The new loop is picked, so Backspace or Delete removes it, and Undo
   takes it away.
