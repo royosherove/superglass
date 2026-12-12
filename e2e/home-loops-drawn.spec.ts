@@ -112,9 +112,9 @@ test('three loops are drawn and are there after a reload', async ({ page }) => {
   await viewAtRest(page)
   await expectThreeLoopsDrawn(page)
 
-  // In 3D no loop is drawn yet, and the flat view draws them again.
+  // The 3D view draws them too, and the flat view draws them again.
   await page.evaluate(() => window.__app.useUI.getState().setViewMode('3d'))
-  await expect.poll(() => homeLoopCount(page)).toBe(0)
+  await expect.poll(() => homeLoopCount(page)).toBe(3)
   await page.evaluate(() => window.__app.useUI.getState().setViewMode('2d'))
   await expect.poll(() => homeLoopCount(page)).toBe(3)
   expect(errors).toEqual([])

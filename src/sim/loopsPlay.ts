@@ -38,7 +38,7 @@ export function laidHomeLoops(doc: ArchDocument, shown: ReadonlySet<ID>): Readon
   return kept.laid
 }
 
-/** Why no arrowhead would travel round a loop: no loop that carries one is drawn, the 3D view draws none, or less motion is asked. */
+/** Why no arrowhead would travel round a loop: no loop that carries one is drawn, nothing travels in the 3D view, or less motion is asked. */
 export type NoLoopTravels = 'none' | 'view3d' | 'lessMotion'
 
 /**

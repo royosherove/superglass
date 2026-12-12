@@ -72,9 +72,9 @@ describe('"Add a loop" in the list of commands', () => {
     expect(greyed(['a', 'z'])).toBe(NOT_A_ZONE)
 
     // A loop runs from Client to every other shape that the keyboard reaches: the zone is no end. Cache lies over
-    // Client, where a hand lays no loop: the store lays that one, as an agent may.
-    for (const end of ['b', 'c']) addHomeLoopBetween('a', end)
-    useDoc.getState().addHomeLoop({ home: 'a', end: 'm' })
+    // Client on the layer above: its loop comes out beside the two.
+    for (const end of ['b', 'c', 'm']) addHomeLoopBetween('a', end)
+    expect(loops()).toEqual(['a>b', 'a>c', 'a>m'])
     expect(greyed(['a'])).toBe(NO_END)
     // The other way is another loop: from Route there is still Client to go to.
     select(['b'])
@@ -221,6 +221,39 @@ describe('a loop made while a later phase is in hand', () => {
     const shownIn = (phase: string) => homeLoopsOf(docAsOf(doc(), phase)).map((loop) => loop.end)
     expect(shownIn(FIXTURE_PHASES.today)).toEqual(['n_review'])
     expect(shownIn(FIXTURE_PHASES.pilot)).toEqual(['n_review', 'n_reviewer_agent'])
+    expect(toasts()).toEqual([])
+  })
+})
+
+describe('a loop between two shapes on different layers', () => {
+  it('Cache lies over Client: the loop is made and picked, in one step that Undo takes back, and no sentence comes', () => {
+    select(['a', 'm'])
+    expect(enabled()).toBe(true)
+    const before = steps()
+    add()
+    expect(loops()).toEqual(['a>m'])
+    expect(steps()).toBe(before + 1)
+    expect(ui().pickedHomeLoopId).toBe(homeLoopsOf(doc())[0].id)
+    expect(ui().selection.nodeIds).toEqual([])
+    expect(toasts()).toEqual([])
+    useDoc.getState().undo()
+    expect(loops()).toEqual([])
+    expect(steps()).toBe(before)
+  })
+
+  it('the loop back at the same place would lie on the first: none is made, and a sentence says so', () => {
+    addHomeLoopBetween('a', 'm')
+    const before = steps()
+    addHomeLoopBetween('m', 'a')
+    expect(loops()).toEqual(['a>m'])
+    expect(steps()).toBe(before)
+    expect(toasts()).toEqual([homeLoopRefusalSays('noRoom', 'Cache', 'Client')])
+  })
+
+  it('two shapes of two layers that stand apart get their loop as any two', () => {
+    select(['m', 'b'])
+    add()
+    expect(loops()).toEqual(['m>b'])
     expect(toasts()).toEqual([])
   })
 })

@@ -184,6 +184,30 @@ export const homeLoopReach = (page: Page, id: string) =>
     return { width: Math.max(...east) - Math.min(...east), depth: Math.max(...south) - Math.min(...south) }
   }, id)
 /**
+ * How high the line that the stage draws of a loop stands right now, in the diagram's units: its lowest and its
+ * highest point, and where the highest is on the page. Null where the stage draws no line for the loop.
+ */
+export const homeLoopHeights = (page: Page, id: string) =>
+  page.evaluate((loopId) => {
+    const { bridge } = window.__app
+    const loops = (bridge.root!.scene as unknown as { getObjectByName(name: string): DrawnLoops | undefined }).getObjectByName('home-loops')
+    const stands = loops?.userData.homeLoopsDrawn?.get(loopId)
+    const line = stands && loops?.getObjectByName(`home-loop-lines:${stands.sheaf}`)
+    if (!stands || !line || stands.pieces === 0) return null
+    // The loop's own pieces, each six numbers: the height of a point is the second of its three.
+    const pieces = line.geometry.attributes.instanceStart.data.array.slice(stands.firstPiece * 6, (stands.firstPiece + stands.pieces) * 6)
+    let [low, top] = [1, 1]
+    for (let at = 1; at < pieces.length; at += 3) {
+      if (pieces[at] < pieces[low]) low = at
+      if (pieces[at] > pieces[top]) top = at
+    }
+    const camera = bridge.root!.camera
+    camera.updateMatrixWorld()
+    const rect = bridge.root!.gl.domElement.getBoundingClientRect()
+    const v = camera.position.clone().set(pieces[top - 1], pieces[top], pieces[top + 1]).project(camera)
+    return { lowest: pieces[low], highest: pieces[top], highestOnPage: { x: rect.left + ((v.x + 1) / 2) * rect.width, y: rect.top + ((1 - v.y) / 2) * rect.height } }
+  }, id)
+/**
  * A point of the line that the stage draws of a loop, on the page: where the piece about the middle of its way
  * out begins. Null where the stage draws no line for the loop.
  */

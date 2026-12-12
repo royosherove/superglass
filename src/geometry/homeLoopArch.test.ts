@@ -1,0 +1,137 @@
+import { describe, expect, it } from 'vitest'
+import { nodeTopY } from '../model/geometry'
+import { layerElevation } from '../model/layers'
+import { ROOM_AIR } from '../model/layerRoom'
+import type { ArchDocument, Vec3 } from '../model/types'
+import { EXTENT } from '../model/validate'
+import { archHeights, archPoints, archRise, HOME_LOOP_ARCH } from './homeLoopArch'
+import { layoutHomeLoops, ringPoint, shownSpans, wayBackOutside } from './homeLoopLayout'
+import type { LaidHomeLoop } from './homeLoopLayout'
+import { drawingOf } from './testing/homeLoops'
+import type { Placed } from './testing/homeLoops'
+
+/** How high the way back of a loop stands in the 3D view: figures from drawings made of numbers. */
+
+/** The cut of an arch in these rows: a sixteenth of a half turn. */
+const STEP = Math.PI / 16
+
+/** A home at the middle and other shapes, all 28 high unless told, with a loop from the home to each that is named as an end (`e0`, `e1`, ...). */
+function eastOf(home: Partial<Placed>, ...ends: (Partial<Placed> & { x: number })[]): ArchDocument {
+  const shapes: Placed[] = [{ id: 'h', x: 0, z: 0, height: 28, ...home }, ...ends.map((end, at) => ({ id: `e${at}`, z: 0, height: 28, ...end }))]
+  return drawingOf(shapes, shapes.filter(({ id }) => /^e\d/.test(id)).map(({ id }) => ['h', id] as const))
+}
+
+const laidTo = (doc: ArchDocument, end = 'e0'): LaidHomeLoop => layoutHomeLoops(doc).get(`h>${end}`) as LaidHomeLoop
+
+const archTo = (doc: ArchDocument, end = 'e0'): Vec3[] => archPoints(laidTo(doc, end), doc.nodes.h, doc.nodes[end], archHeights(doc, laidTo(doc, end)), STEP)
+
+const highest = (points: Vec3[]): number => Math.max(...points.map((point) => point.y))
+
+const risesFor = (room: number, higher: number): number[] => [160, 320, 640, 1600].map((length) => Math.round(archRise(length, room, higher)))
+
+describe('the arch of a loop', () => {
+  it('the arch seen from above is the way back', () => {
+    const doc = eastOf({}, { x: 400 })
+    const laid = laidTo(doc)
+    const outside = wayBackOutside(laid, doc.nodes.h, doc.nodes.e0)!
+    const arch = archTo(doc)
+    // From the end's outline to the home's, over the cuts of the angle that lie between: each point is the ring's own.
+    const angles = [outside.from]
+    for (let cut = Math.floor(outside.from / STEP) + 1; cut * STEP < outside.to; cut++) angles.push(cut * STEP)
+    angles.push(outside.to)
+    expect(arch.map(({ x, z }) => ({ x, z }))).toEqual(angles.map((angle) => ringPoint(laid, angle)))
+    // What the flat view draws of the way back lies within it: the arch flies over the gaps that a name cuts.
+    const flat = shownSpans(laid, doc.nodes.h, doc.nodes.e0).wayBack
+    expect(flat.length).toBeGreaterThan(0)
+    expect(flat.every((span) => outside.from <= span.from && span.to <= outside.to)).toBe(true)
+  })
+
+  it('it starts on the end\'s top and lands on the home\'s top', () => {
+    const doc = eastOf({ height: 40 }, { x: 400, height: 12, lift: 6 })
+    const arch = archTo(doc)
+    expect(arch[0].y).toBe(nodeTopY(doc, doc.nodes.e0))
+    expect(arch[0].y).toBe(18)
+    expect(arch.at(-1)!.y).toBeCloseTo(nodeTopY(doc, doc.nodes.h), 9)
+    expect(highest(arch)).toBeGreaterThan(40)
+  })
+
+  it('a longer loop stands higher', () => {
+    // Between shapes 28 high: under a shown layer 240 above, and on the top layer.
+    expect(risesFor(240, 28)).toEqual([65, 108, 154, 185])
+    expect(risesFor(HOME_LOOP_ARCH.openRoom, 28)).toEqual([71, 128, 209, 313])
+    const doc = eastOf({}, { x: 300 }, { x: -700 })
+    expect(archHeights(doc, laidTo(doc, 'e1')).rise).toBeGreaterThan(archHeights(doc, laidTo(doc, 'e0')).rise)
+    expect(archHeights(doc, laidTo(doc)).rise).toBe(archRise(2 * laidTo(doc).rx, HOME_LOOP_ARCH.openRoom, 28))
+  })
+
+  it('of two loops inside each other between shapes of one height the inner arch is the lower', () => {
+    const doc = eastOf({}, { x: 300 }, { x: 700 })
+    const [inner, outer] = [archTo(doc, 'e0'), archTo(doc, 'e1')]
+    expect(highest(inner)).toBeLessThan(highest(outer))
+    // At the middle of each, where both stand highest over the shapes.
+    expect(inner[Math.floor(inner.length / 2)].y).toBeLessThan(outer[Math.floor(outer.length / 2)].y)
+  })
+
+  it('with 84 or more of room over the higher top an arch stays 24 under the sheet above at any length', () => {
+    for (const [room, higher] of [[240, 28], [240, 156], [112, 28], [2000, 0]]) {
+      for (const length of [1, 160, 1600, 1e6, 1e12]) expect(higher + archRise(length, room, higher)).toBeLessThanOrEqual(room - ROOM_AIR)
+    }
+    // Under a layer that is shown the room is what stands between the two layers.
+    const doc = eastOf({}, { x: 1600 }, { id: 'above', x: 0, z: 400, layer: 'upper' })
+    expect(layerElevation(doc, 'upper')).toBe(240)
+    expect(highest(archTo(doc))).toBeLessThanOrEqual(240 - ROOM_AIR)
+    expect(highest(archTo(doc))).toBeGreaterThan(150)
+  })
+
+  it('with less than 84 of room over the higher top a long arch still rises 60, nearer than 24 to the sheet above', () => {
+    expect(archRise(1e6, 100, 50)).toBeCloseTo(HOME_LOOP_ARCH.leastCap, 6)
+    expect(50 + archRise(1e6, 100, 50)).toBeGreaterThan(100 - ROOM_AIR)
+  })
+
+  it('on the top layer an arch may rise to 348', () => {
+    expect(archRise(1e9, HOME_LOOP_ARCH.openRoom, 28)).toBeCloseTo(348, 6)
+    for (const length of [160, 1600, 1e6]) expect(archRise(length, HOME_LOOP_ARCH.openRoom, 28)).toBeLessThanOrEqual(348)
+    // A layer above that is not shown is no ceiling: the loop has the room of the top layer.
+    const doc = eastOf({}, { x: 1600 }, { id: 'above', x: 0, z: 400, layer: 'upper' })
+    const hidden = { ...doc, layers: doc.layers.map((layer) => (layer.id === 'upper' ? { ...layer, visible: false } : layer)) }
+    expect(archHeights(hidden, laidTo(hidden)).rise).toBe(archRise(2 * laidTo(hidden).rx, HOME_LOOP_ARCH.openRoom, 28))
+    expect(archHeights(doc, laidTo(doc)).rise).toBe(archRise(2 * laidTo(doc).rx, 240, 28))
+  })
+
+  it('between two layers the arch joins the two tops, and rises over the higher layer as an arch on one layer does', () => {
+    // The end on the layer above its home, which is the top layer: the room is the open room over the end's layer.
+    const up = eastOf({}, { x: 400, layer: 'upper' })
+    const laid = laidTo(up)
+    expect(archHeights(up, laid)).toEqual({ endTop: 268, homeTop: 28, rise: archRise(2 * laid.rx, HOME_LOOP_ARCH.openRoom, 28) })
+    const arch = archTo(up)
+    expect(arch[0].y).toBe(268)
+    expect(arch.at(-1)!.y).toBeCloseTo(28, 9)
+    expect(highest(arch)).toBeGreaterThan(268)
+    // The end on the layer below its home: the same rise, over the home's layer.
+    const down = eastOf({ layer: 'upper' }, { x: 400 })
+    expect(archHeights(down, laidTo(down))).toEqual({ endTop: 28, homeTop: 268, rise: archRise(2 * laidTo(down).rx, HOME_LOOP_ARCH.openRoom, 28) })
+    // Under a third layer that is shown, the room is what stands over the higher of the two.
+    const under = eastOf({}, { x: 400, layer: 'upper' }, { id: 'roof', x: 0, z: 400, layer: 'top' })
+    expect(archHeights(under, laidTo(under)).rise).toBe(archRise(2 * laidTo(under).rx, 240, 28))
+  })
+
+  it('every number of an arch is finite: at Spread 0, for a shape of no height, for a lift and a height as large as a file may bring', () => {
+    const flat = eastOf({ height: 0 }, { x: 400, height: 0 }, { id: 'above', x: 0, z: 400, layer: 'upper' })
+    const folded = { ...flat, settings: { ...flat.settings, layerSpacing: 0 } }
+    const tall = eastOf({ height: EXTENT, lift: EXTENT }, { x: 400, height: EXTENT, lift: -EXTENT }, { id: 'above', x: 0, z: 400, layer: 'upper' })
+    for (const doc of [flat, folded, tall]) {
+      const heights = archHeights(doc, laidTo(doc))
+      const arch = archTo(doc)
+      expect(arch.length).toBeGreaterThan(2)
+      expect([heights.endTop, heights.homeTop, heights.rise, ...arch.flatMap(({ x, y, z }) => [x, y, z])].every(Number.isFinite)).toBe(true)
+      expect(heights.rise).toBeGreaterThan(0)
+    }
+  })
+
+  it('a loop whose way back never comes out from under its shapes has no arch', () => {
+    // Ten apart, so the loop has a direction; but its way back stays under the two shapes.
+    const doc = eastOf({}, { x: 10 })
+    expect(wayBackOutside(laidTo(doc), doc.nodes.h, doc.nodes.e0)).toBeNull()
+    expect(archTo(doc)).toEqual([])
+  })
+})

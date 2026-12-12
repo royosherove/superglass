@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- The 3D view draws loops: the way out lies on the floor of its shape's layer and the way back rises over it
+  as an arch. A longer loop rises higher.
+- In the 2D view, a loop can run between two shapes on different layers. Where one of the two lies over the
+  other, the loop shows as a ring beside them; click its line to pick it.
 - `superglass pack list` lists the packs installed in a workspace, and `superglass pack remove <id>` takes
   one out. A removed pack is moved to `packs/.removed/`, never deleted: install it again from there to bring
   it back.

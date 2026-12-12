@@ -23,25 +23,23 @@ import { createHomeLoopSheaves, loopsToDraw } from './sheaves'
 import { createTravelClock } from './travelClock'
 
 /**
- * The loops of the open diagram in the flat view: each an ellipse from its home to its end on the plane of its
- * home's layer, under the shapes (see geometry/homeLoopLayout.ts for where it lies and drawn.ts for its line). A
- * loop is drawn while both its shapes are shown, and takes no room among the others while it is not. The 3D view
- * draws none.
+ * The loops of the open diagram, in both views. In the flat view each is an ellipse from its home to its end on
+ * the plane of its home's layer, under the shapes (see geometry/homeLoopLayout.ts for where it lies and drawn.ts
+ * for its line). In the 3D view its way out lies there too, and its way back stands up as an arch from the top
+ * of its end to the top of its home (geometry/homeLoopArch.ts). A loop is drawn while both its shapes are shown,
+ * and takes no room among the others while it is not.
  *
- * A loop is no object of the scene and takes no pointer: the stage asks which drawn loop lies under a press
- * (homeLoopAt.ts), and a click on its line picks it. The picked loop is drawn in the colour of the selection,
- * its arrowheads and what travels on it too; in a picture and in front of a room it is drawn as every loop.
+ * A loop is no object of the scene and takes no pointer: in the flat view the stage asks which drawn loop lies
+ * under a press (homeLoopAt.ts), and a click on its line picks it. The picked loop is drawn in the colour of the
+ * selection, its arrowheads and what travels on it too; in a picture and in front of a room it is drawn as every
+ * loop.
  *
  * However many they are, the loops are drawn by a few meshes (sheaves.ts). They are laid out whenever the document
  * changes; a loop that lies as it lay is not worked out or written again.
  *
- * While the data flow or a run plays, small arrowheads travel round each loop and show which way it runs
- * (travelClock.ts). They are gone in the frame in which it pauses or ends.
+ * While the data flow or a run plays in the flat view, small arrowheads travel round each loop and show which
+ * way it runs (travelClock.ts). They are gone in the frame in which it pauses or ends.
  */
-export function HomeLoopsView() {
-  const flat = useUI((s) => drawsHomeLoops(s.viewMode))
-  return flat ? <FlatHomeLoops /> : null
-}
 
 /**
  * Where a pointer position (client pixels) meets the plane of a height, with the reach of a loop's line there: a
@@ -59,24 +57,28 @@ function reactsNow(id: ID): boolean {
   return asked !== undefined && homeLoopReacts(doc, asked)
 }
 
-function FlatHomeLoops() {
+export function HomeLoopsView() {
   const doc = useDoc((s) => s.doc)
+  const arched = useUI((s) => s.viewMode === '3d')
+  const picks = useUI((s) => drawsHomeLoops(s.viewMode))
   const shown = useShapesShown()
   const [drawn] = useState(createHomeLoopSheaves)
   const [travel] = useState(createTravelClock)
   // After the data flow and the run were moved on, which may end one in this very frame (-2), and before the loops
   // place what travels on them (0). A negative priority leaves the drawing of the stage to the library.
-  useFrame((_, delta) => travel.step(somethingPlays() && !lessMotionHolds(), speedInUse(), delta), -1)
-  // The stage asks here which drawn loop lies under a press that nothing claimed; the 3D view, which draws none, takes the answer back.
+  // Nothing travels on an arch: what travels stands flat on the ring.
+  useFrame((_, delta) => travel.step(!arched && somethingPlays() && !lessMotionHolds(), speedInUse(), delta), -1)
+  // The stage asks here which drawn loop lies under a press that nothing claimed, in the flat view alone: no loop is picked in the 3D view.
   useEffect(() => {
+    if (!picks) return
     interaction.setHomeLoopProbe((clientX, clientY) => homeLoopAt(drawn, (height) => onPlane(clientX, clientY, height), reactsNow))
     return () => interaction.setHomeLoopProbe(null)
-  }, [drawn])
+  }, [drawn, picks])
   const picked = useUI((s) => s.pickedHomeLoopId)
   // While presenting the stage is for an audience, as a capture is: the marks of the editor are not drawn.
   const plain = useUI((s) => s.presenting || s.exporting)
   // Kept while the document and what is shown stand: a pick lays out nothing anew.
-  const toDraw = useMemo(() => loopsToDraw(doc, laidHomeLoops(doc, shown), DEPTH_SLOTS), [doc, shown])
+  const toDraw = useMemo(() => loopsToDraw(doc, laidHomeLoops(doc, shown), DEPTH_SLOTS, arched), [doc, shown, arched])
   // The one writer of the arrays: taking the same loops and the same mark a second time writes nothing.
   drawn.take(toDraw, picked === null || plain ? null : { id: picked, color: selectionColor(doc.settings.background) })
   return (

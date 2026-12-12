@@ -25,6 +25,7 @@ import { layoutHomeLoops } from '../../geometry/homeLoopLayout'
 import { selectionColor } from '../../model/colors'
 import { createDocument, createLayer, createNode } from '../../model/defaults'
 import { homeLoopsOf, putHomeLoop } from '../../model/homeLoop'
+import { nodeTopY } from '../../model/geometry'
 import { layerElevation } from '../../model/layers'
 import type { ArchDocument } from '../../model/types'
 import { LIMITS } from '../../model/validate'
@@ -164,12 +165,21 @@ describe('the loops on the stage', () => {
     expect(names()).toEqual(['h_east', 'h_north', 'h_southwest'])
   })
 
-  it('the 3D view draws none, and the flat view draws them again', () => {
+  it('the 3D view draws each loop too, and the flat view draws them again', () => {
     mount()
+    const { doc } = useDoc.getState()
+    const floor = layerElevation(doc, doc.groundLayerId) + HOME_LOOP_LOOK.lift
+    const highest = (id: string) => Math.max(...piecesOf(id).filter((_, at) => at % 3 === 1))
+    expect(names().map(highest)).toEqual([floor, floor, floor])
     act(() => useUI.setState({ viewMode: '3d' }))
-    expect(names()).toEqual([])
+    expect(names()).toEqual(['h_east', 'h_north', 'h_southwest'])
+    // Each has its way back over its shapes now, and its way out where it lay.
+    for (const id of names()) {
+      expect(highest(id)).toBeGreaterThan(nodeTopY(doc, doc.nodes.n_home))
+      expect(piecesOf(id)[1]).toBe(floor)
+    }
     act(() => useUI.setState({ viewMode: '2d' }))
-    expect(names()).toHaveLength(3)
+    expect(names().map(highest)).toEqual([floor, floor, floor])
   })
 
   it('the flat view tells the stage how to find the loop under a press, and the 3D view takes that back', () => {
@@ -208,6 +218,19 @@ describe('the loops on the stage', () => {
     mount()
     const few = count()
     // Twelve depth slots, each a line, a mesh of arrowheads and a mesh of what travels while it plays; every arrowhead is the one cone.
+    expect(few).toEqual({ meshes: 36, materials: 36, geometries: 13 })
+    act(() => useDoc.getState().setDocument(homeWithMany(LIMITS.loops)))
+    expect(names()).toHaveLength(LIMITS.loops)
+    expect(count()).toEqual(few)
+  })
+
+  it('in 3D 2,000 loops at one shape are drawn by as many meshes and materials as twenty-four', () => {
+    act(() => {
+      useUI.setState({ viewMode: '3d' })
+      useDoc.getState().setDocument(homeWithMany(24))
+    })
+    mount()
+    const few = count()
     expect(few).toEqual({ meshes: 36, materials: 36, geometries: 13 })
     act(() => useDoc.getState().setDocument(homeWithMany(LIMITS.loops)))
     expect(names()).toHaveLength(LIMITS.loops)
@@ -279,6 +302,40 @@ describe('the loops on the stage', () => {
     expect(names()).toEqual(['h_east', 'h_southwest'])
     act(() => useDoc.getState().updateLayer('l_upper', { visible: true }))
     expect(names()).toHaveLength(3)
+  })
+
+  /** A home on the first layer with a loop to a shape at its very place and to one that stands apart, both on a layer above. */
+  function homeUnderUpper(): ArchDocument {
+    const doc = homeWith({ on: [0, 0], far: [400, 0] })
+    const upper = createLayer('Upper', 1, 'l_upper')
+    for (const id of ['n_on', 'n_far']) doc.nodes[id] = { ...doc.nodes[id], layerId: upper.id }
+    return { ...doc, layers: [...doc.layers, upper] }
+  }
+
+  it('a loop that came with a file, between a shape and the shape of another layer that lies over it, is drawn beside the two with both its arrowheads', () => {
+    act(() => useDoc.getState().setDocument(homeUnderUpper()))
+    mount()
+    expect(names()).toEqual(['h_on', 'h_far'])
+    const { sheaf, heads } = standing().get('h_on') as LoopStanding
+    expect(heads).toBe(2)
+    expect(lineOf(sheaf)).toBeDefined()
+    // Every piece of its line lies north of the two outlines, which run 40 north of the middle.
+    const souths = piecesOf('h_on').filter((_, at) => at % 3 === 2)
+    expect(souths.length).toBeGreaterThan(8)
+    expect(Math.max(...souths)).toBeLessThanOrEqual(-40 + 1e-6)
+  })
+
+  it('a loop between two layers, apart or beside its pair, is drawn only while both its layers are shown', () => {
+    act(() => useDoc.getState().setDocument(homeUnderUpper()))
+    mount()
+    const first = useDoc.getState().doc.layers[0].id
+    for (const layer of ['l_upper', first]) {
+      act(() => useDoc.getState().updateLayer(layer, { visible: false }))
+      // Also with the upper layer hidden, where the shape beneath stands free: its loop needs both shapes.
+      expect(names()).toEqual([])
+      act(() => useDoc.getState().updateLayer(layer, { visible: true }))
+      expect(names()).toEqual(['h_on', 'h_far'])
+    }
   })
 
   it('a shape that moved has its loop written into the line that stood: no line and no mesh of arrowheads is made anew', () => {
@@ -360,7 +417,7 @@ describe('the loops on the stage', () => {
     watch()
     for (let change = 0; change < 10; change++) {
       act(() => useUI.setState({ viewMode: '3d' }))
-      expect(count()).toEqual({ meshes: 0, materials: 0, geometries: 0 })
+      expect(count()).toEqual(first)
       act(() => useUI.setState({ viewMode: '2d' }))
       watch()
     }
@@ -479,6 +536,19 @@ describe('the loops while it plays', () => {
     dive.presence.clear()
     vi.unstubAllGlobals()
     useUI.getState().setAppMode('factory')
+  })
+
+  it('in the 3D view the loops stand still while it plays, and in the flat view they travel again', () => {
+    mountPlaying('basic')
+    act(() => useUI.setState({ viewMode: '3d' }))
+    act(() => useSim.getState().play())
+    expect(useSim.getState().playing).toBe(true)
+    watch(1)
+    expect(names()).toHaveLength(LOOPS.length)
+    expect(travellers()).toBe(0)
+    act(() => useUI.setState({ viewMode: '2d' }))
+    watch(0.5)
+    expect(travellers()).toBeGreaterThan(0)
   })
 
   it('while the data flow plays, three small arrowheads travel round each loop', () => {

@@ -1,8 +1,8 @@
 import type { ViewMode } from './uiStore'
 
 /**
- * Whether a view draws loops: the flat view does, the 3D view draws none. Whoever shows a loop, picks one, makes
- * one or says how one is made asks here, so that nobody makes a loop that they cannot see.
+ * Whether a hand makes and picks loops in a view: in the flat view. The 3D view draws them and takes no hand to
+ * them. Whoever picks a loop, makes one or says how one is made asks here.
  */
 export function drawsHomeLoops(viewMode: ViewMode): boolean {
   return viewMode === '2d'

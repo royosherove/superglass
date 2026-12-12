@@ -38,7 +38,7 @@ function connectorInReach(doc: ArchDocument, edge: EdgeItem): boolean {
 
 /**
  * Whether the picked loop is still there to be picked: a loop of the open diagram within the pointer's reach, in
- * the flat view, the one that draws loops, and not in front of a room, where no mark of the editor is drawn.
+ * the flat view, the one where loops are picked, and not in front of a room, where no mark of the editor is drawn.
  */
 function pickStands(doc: ArchDocument, ui: Pick<UIState, 'pickedHomeLoopId' | 'viewMode' | 'presenting'>): boolean {
   if (!drawsHomeLoops(ui.viewMode) || ui.presenting) return false

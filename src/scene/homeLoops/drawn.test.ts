@@ -1,12 +1,15 @@
 import { describe, expect, it } from 'vitest'
+import { archHeights, archPoints, HOME_LOOP_ARCH } from '../../geometry/homeLoopArch'
 import { layoutHomeLoops, ringPoint, shownSpans } from '../../geometry/homeLoopLayout'
 import type { HomeLoopSpan, LaidHomeLoop } from '../../geometry/homeLoopLayout'
+import { drawingOf } from '../../geometry/testing/homeLoops'
 import { createDocument, createNode } from '../../model/defaults'
 import { putHomeLoop } from '../../model/homeLoop'
-import { arrowSize } from '../edges/look'
+import { arrowSize, headThickness } from '../edges/look'
 import { tintOn } from '../edges/tint'
 import type { HeadPlacement } from '../edges/layout'
-import { drawnHomeLoop, HOME_LOOP_LOOK, HOME_LOOP_TRAVEL, ringHeads, spanSegments, travellerAt } from './drawn'
+import { clipVolume } from '../stage/bounds'
+import { archedHomeLoop, drawnHomeLoop, HOME_LOOP_LOOK, HOME_LOOP_TRAVEL, piecesOfHalf, ringHeads, spanSegments, travellerAt } from './drawn'
 
 type Spans = ReturnType<typeof shownSpans>
 
@@ -233,5 +236,59 @@ describe('all that is drawn of a loop', () => {
     expect(light.color).toBe(tintOn('#41e0ff', '#f3f5f9'))
     expect(light.color).not.toBe('#41e0ff')
     expect(light.segments).toEqual(dark.segments)
+  })
+})
+
+describe('a loop as the 3D view draws it', () => {
+  /** A loop from a box 28 high at the middle to such a box at this place, on the layer above where told, as it lies and as the 3D view draws it. */
+  function standing(x: number, z: number, endAbove = false) {
+    const doc = drawingOf([{ id: 'h', x: 0, z: 0, height: 28 }, { id: 'e', x, z, height: 28, ...(endAbove ? { layer: 'upper' } : {}) }], [['h', 'e']])
+    const laid = layoutHomeLoops(doc).get('h>e') as LaidHomeLoop
+    const heights = archHeights(doc, laid)
+    return { doc, laid, heights, drawn: archedHomeLoop(laid, doc.nodes.h, doc.nodes.e, '#41e0ff', '#101820', 0, heights) }
+  }
+
+  it('between two layers the arch joins the two tops and the way out lies on the home\'s floor', () => {
+    for (const above of [false, true]) {
+      const { doc, laid, heights, drawn } = standing(400, 0, above)
+      // First the way out, as the flat view draws it: a little over the plane of the home's layer.
+      const out = spanSegments(laid, shownSpans(laid, doc.nodes.h, doc.nodes.e).wayOut, HOME_LOOP_LOOK.lift)
+      expect(out.length).toBeGreaterThan(0)
+      expect(drawn.segments.slice(0, out.length)).toEqual(out)
+      // Then the arch, piece after piece, cut where the flat way back is cut.
+      const arch = archPoints(laid, doc.nodes.h, doc.nodes.e, heights, Math.PI / piecesOfHalf(laid))
+      expect(drawn.segments.slice(out.length)).toEqual(arch.slice(1).flatMap((point, at) => [arch[at], point]))
+      expect(drawn.segments[out.length].y).toBe(above ? 268 : 28)
+      expect(drawn.segments.at(-1)!.y).toBeCloseTo(28, 9)
+      expect(Math.max(...drawn.segments.map((point) => point.y))).toBeGreaterThan(above ? 268 : 28)
+    }
+  })
+
+  it('the arrowhead of the arch stands at its last point, on the home, along its last piece, and the way out keeps its flat one', () => {
+    const { doc, laid, drawn } = standing(400, 0)
+    expect(drawn.heads).toHaveLength(2)
+    expect(drawn.heads[0]).toEqual(drawnHomeLoop(laid, doc.nodes.h, doc.nodes.e, '#41e0ff', '#101820', 0).heads[0])
+    const [before, last] = drawn.segments.slice(-2)
+    const landing = drawn.heads[1]
+    expect(landing.at).toEqual(last)
+    const run = Math.hypot(last.x - before.x, last.y - before.y, last.z - before.z)
+    expect(landing.direction.x).toBeCloseTo((last.x - before.x) / run, 9)
+    expect(landing.direction.y).toBeCloseTo((last.y - before.y) / run, 9)
+    expect(landing.direction.z).toBeCloseTo((last.z - before.z) / run, 9)
+    // It comes down onto the home.
+    expect(landing.direction.y).toBeLessThan(0)
+    const size = arrowSize(HOME_LOOP_LOOK.width)
+    expect(landing).toMatchObject({ kind: 'arrow', length: size.length, width: size.width, thickness: headThickness(size.width, Math.abs(landing.direction.y)) })
+  })
+
+  it('a loop too short for arrowheads stands as an arch with none', () => {
+    const { laid, drawn } = standing(20, 104)
+    expect(laid.rx).toBeLessThan(HOME_LOOP_LOOK.leastHeadRx)
+    expect(drawn.heads).toEqual([])
+    expect(Math.max(...drawn.segments.map((point) => point.y))).toBeGreaterThan(28)
+  })
+
+  it('the room over the top layer is no more than what the stage keeps in view over a drawing', () => {
+    expect(HOME_LOOP_ARCH.openRoom).toBeLessThanOrEqual(clipVolume(createDocument('Empty')).reach)
   })
 })

@@ -5,7 +5,7 @@ import { nameRoom } from '../scene/nodes/labelLayout'
 import { unrotateLocal } from '../model/geometry'
 import { LIMITS } from '../model/validate'
 import { crowdedHomeLoops, HOME_LOOP_DRAFT, HOME_LOOP_RULES, homeLoopByHand, homeLoopCrossings, layoutHomeLoops, ringPoint, shownSpans } from './homeLoopLayout'
-import type { LaidHomeLoop } from './homeLoopLayout'
+import type { HomeLoopSpan, LaidHomeLoop } from './homeLoopLayout'
 import { nodeFootprint, outlineExit, pointInOutline } from './outline'
 import { drawingOf, insideOf, movedTo, sameNumbers } from './testing/homeLoops'
 import type { Placed } from './testing/homeLoops'
@@ -481,6 +481,133 @@ describe('whether a hand may lay a loop between two shapes', () => {
     const doc = drawingOf([HOME, EAST, BESIDE_EAST], [['h', 'e']])
     expect(homeLoopByHand(doc, 'h', 'b', new Set(['h', 'b'])).why).toBe(null)
     expect(homeLoopByHand(doc, 'h', 'b', new Set(['h', 'e']))).toEqual({ why: 'onEachOther' })
+  })
+})
+
+describe('a loop between two shapes of two layers', () => {
+  /** The same shape on a second layer. */
+  const above = (shape: Placed): Placed => ({ ...shape, layer: 'upper' })
+  const all = (doc: ArchDocument): ReadonlySet<string> => new Set(Object.keys(doc.nodes))
+  const under = (shape: NodeItem, point: Vec2) => pointInOutline(nodeFootprint(shape), inFrameOf(shape, point))
+  const NORTH = { x: 0, z: -1 }
+
+  /** What is drawn of the loop from `h`: its entry, and points of each stretch of its line from end to end. */
+  function drawnTo(doc: ArchDocument, end: string): { laid: LaidHomeLoop; wayOut: HomeLoopSpan[]; wayBack: HomeLoopSpan[]; points: Vec2[] } {
+    const laid = laidTo(doc, end)
+    const { wayOut, wayBack } = shownSpans(laid, doc.nodes.h, doc.nodes[end])
+    const points = [...wayOut, ...wayBack].flatMap(({ from, to }) => Array.from({ length: 41 }, (_, at) => ringPoint(laid, from + ((to - from) * at) / 40)))
+    return { laid, wayOut, wayBack, points }
+  }
+
+  /** The ring lies beside the pair: it leaves this way, one stretch of each half shows, round its outer tip, and no point of them is under either shape. */
+  function liesBeside(doc: ArchDocument, end: string, way: Vec2): void {
+    const { laid, wayOut, wayBack, points } = drawnTo(doc, end)
+    expect(laid).toMatchObject({ id: `h>${end}`, home: 'h', end, unseen: false, crowded: false, rx: HOME_LOOP_RULES.besideHalfLength })
+    near(laid.along, way.x, way.z)
+    expect([wayOut.length, wayBack.length]).toEqual([1, 1])
+    expect(wayOut[0].to).toBe(2 * Math.PI)
+    expect(wayBack[0].from).toBe(2 * Math.PI)
+    for (const point of points.slice(1, -1)) expect(under(doc.nodes.h, point) || under(doc.nodes[end], point)).toBe(false)
+    // Its first tip is under the pair and its second is out beside it.
+    expect(under(doc.nodes.h, laid.homeTip) || under(doc.nodes[end], laid.homeTip)).toBe(true)
+    expect(under(doc.nodes.h, laid.endTip) || under(doc.nodes[end], laid.endTip)).toBe(false)
+    expect(numbersOf(laid).every(Number.isFinite)).toBe(true)
+  }
+
+  it('two shapes that stand apart: the loop lies, to the number, as between the same two shapes on one layer', () => {
+    const shapes: Placed[] = [HOME, { id: 'e', x: 400, z: 0 }, { id: 's', x: 60, z: 300, kind: 'diamond' }]
+    const [flat, layered] = [drawing(shapes), drawing([HOME, ...shapes.slice(1).map(above)])]
+    for (const end of ['e', 's']) {
+      expect(laidTo(layered, end)).toEqual(laidTo(flat, end))
+      expect(shownSpans(laidTo(layered, end), layered.nodes.h, layered.nodes[end])).toEqual(shownSpans(laidTo(flat, end), flat.nodes.h, flat.nodes[end]))
+    }
+  })
+
+  it('one shape at the very place of the other: the ring comes out to the north of both', () => {
+    const doc = drawing([HOME, above({ id: 'on', x: 0, z: 0 })])
+    liesBeside(doc, 'on', NORTH)
+    const { laid, wayOut, wayBack } = drawnTo(doc, 'on')
+    // A quarter of its length is under the pair: its middle stands half its half length north of the outline, 40 from the middle.
+    near(laid.centre, 0, -40 - HOME_LOOP_RULES.besideHalfLength / 2)
+    near(laid.homeTip, 0, -40 + HOME_LOOP_RULES.besideHalfLength / 2)
+    expect(laid.ry).toBeCloseTo(HOME_LOOP_RULES.aspect * HOME_LOOP_RULES.besideHalfLength, 9)
+    // Each half shows from the outline on: the middle of each half, where its arrowhead stands, is drawn.
+    expect(wayOut[0].from).toBeLessThan(1.4 * Math.PI)
+    expect(wayBack[0].to).toBeGreaterThan(2.6 * Math.PI)
+  })
+
+  it('ten apart: the ring comes out beyond both shapes on the side of the end', () => {
+    const doc = drawing([HOME, above({ id: 'on', x: 10, z: 0 })])
+    liesBeside(doc, 'on', { x: 1, z: 0 })
+    // East of the end's outline, which is the outer one: 10 + 60 from the home's middle.
+    near(laidTo(doc, 'on').centre, 70 + HOME_LOOP_RULES.besideHalfLength / 2, 0)
+  })
+
+  it('a lower shape larger than the upper: the ring comes out from under the larger, whichever of the two is the home', () => {
+    const [small, large]: Placed[] = [{ id: 'h', x: 0, z: 0, width: 60, depth: 40 }, { id: 'on', x: 0, z: 0, width: 300, depth: 200 }]
+    const smallHome = drawing([above(small), large])
+    liesBeside(smallHome, 'on', NORTH)
+    const largeHome = drawing([{ ...large, id: 'h' }, above({ ...small, id: 'on' })])
+    liesBeside(largeHome, 'on', NORTH)
+    for (const doc of [smallHome, largeHome]) near(laidTo(doc, 'on').centre, 0, -100 - HOME_LOOP_RULES.besideHalfLength / 2)
+  })
+
+  it('the home on the upper layer or on the lower: the same ring, with the two shapes the other way round', () => {
+    const lowerHome = drawing([HOME, above({ id: 'on', x: 10, z: 0 })])
+    const upperHome = drawing([above(HOME), { id: 'on', x: 10, z: 0 }])
+    liesBeside(upperHome, 'on', { x: 1, z: 0 })
+    expect(numbersOf(laidTo(upperHome, 'on'))).toEqual(numbersOf(laidTo(lowerHome, 'on')))
+  })
+
+  it('a shape that is turned: nothing of the line is drawn across it', () => {
+    liesBeside(drawing([HOME, above({ id: 'on', x: 0, z: 0, width: 200, depth: 60, rotation: 35 })]), 'on', NORTH)
+    liesBeside(drawing([{ ...HOME, kind: 'diamond', rotation: 20 }, above({ id: 'on', x: 12, z: -9, kind: 'ellipse' })]), 'on', { x: 0.8, z: -0.6 })
+  })
+
+  it('as one shape is moved off the other, the ring beside the pair gives way to the ring between the two where that one shows', () => {
+    const at = (x: number) => drawing([HOME, above({ id: 'on', x, z: 0 })])
+    // Boxes of 120: they overlap until they stand 120 apart, and the ring between them is wholly under the two until then.
+    expect(laidTo(at(119), 'on').rx).toBe(HOME_LOOP_RULES.besideHalfLength)
+    expect(laidTo(at(121), 'on')).toEqual(laidTo(drawing([HOME, { id: 'on', x: 121, z: 0 }]), 'on'))
+  })
+
+  it('a ring that lies as it lay is handed its very entry', () => {
+    const doc = drawing([HOME, above({ id: 'on', x: 0, z: 0 }), { id: 'e', x: 400, z: 0 }])
+    const first = layoutHomeLoops(doc)
+    expect(layoutHomeLoops(movedTo(doc, 'e', 420, 0)).get('h>on')).toBe(first.get('h>on'))
+    expect(layoutHomeLoops(movedTo(doc, 'on', 0, 2)).get('h>on')).not.toBe(first.get('h>on'))
+  })
+
+  it('at its end the ring leaves the way it leaves its home: a loop of the end to the other side keeps its width, one the same way has no room', () => {
+    const pair: Placed[] = [HOME, above({ id: 'on', x: 0, z: 0 })]
+    const south = drawingOf([...pair, { id: 's', x: 0, z: 300 }], [['h', 'on'], ['on', 's']])
+    expect(crowdedHomeLoops(layoutHomeLoops(south)).size).toBe(0)
+    expect(layoutHomeLoops(south).get('on>s')).toMatchObject({ ry: layoutHomeLoops(drawingOf([...pair, { id: 's', x: 0, z: 300 }], [['on', 's']])).get('on>s')?.ry })
+    const north = drawingOf([...pair, { id: 'n', x: 0, z: -300 }], [['h', 'on'], ['on', 'n']])
+    expect([...crowdedHomeLoops(layoutHomeLoops(north))].sort()).toEqual(['h>on', 'on>n'])
+  })
+
+  it('a hand may lay it, and is refused where it would have no room or take the room of a loop that had it', () => {
+    const pair: Placed[] = [HOME, above({ id: 'on', x: 0, z: 0 })]
+    const free = drawingOf([...pair, { id: 's', x: 0, z: 300 }], [['h', 's']])
+    expect(homeLoopByHand(free, 'h', 'on', all(free))).toEqual({ why: null, laid: layoutHomeLoops(free, { draft: { home: 'h', end: { nodeId: 'on' } } }).get(HOME_LOOP_DRAFT) })
+    expect(homeLoopByHand(free, 'h', 'on', all(free))).toMatchObject({ laid: { unseen: false, rx: HOME_LOOP_RULES.besideHalfLength } })
+    // A loop from the home to the north leaves the same way: the two would lie on each other.
+    const taken = drawingOf([...pair, { id: 'n', x: 0, z: -300 }], [['h', 'n']])
+    expect(homeLoopByHand(taken, 'h', 'on', all(taken))).toEqual({ why: 'noRoom' })
+    // Two shapes of one layer at one place are refused as they were.
+    const flat = drawingOf([HOME, { id: 'on', x: 0, z: 0 }], [])
+    expect(homeLoopByHand(flat, 'h', 'on', all(flat))).toEqual({ why: 'onEachOther' })
+  })
+
+  it('the loop back comes out on the other side where the two stand a little apart; at one place it would lie on the first, and a hand gets none', () => {
+    const pair = (x: number): Placed[] => [HOME, above({ id: 'on', x, z: 0 })]
+    const laid = layoutHomeLoops(drawingOf(pair(10), [['h', 'on'], ['on', 'h']]))
+    expect(crowdedHomeLoops(laid).size).toBe(0)
+    near((laid.get('on>h') as LaidHomeLoop).along, -1, 0)
+    expect((laid.get('on>h') as LaidHomeLoop).ry).toBe((laid.get('h>on') as LaidHomeLoop).ry)
+    expect(homeLoopByHand(drawingOf(pair(10), [['h', 'on']]), 'on', 'h', new Set(['h', 'on'])).why).toBe(null)
+    expect(homeLoopByHand(drawingOf(pair(0), [['h', 'on']]), 'on', 'h', new Set(['h', 'on']))).toEqual({ why: 'noRoom' })
   })
 })
 

@@ -19,6 +19,8 @@ import type { HomeLoopSheaves, LoopSheaf } from './sheaves'
 const SLOTS = 12
 
 const take = (drawn: HomeLoopSheaves, doc: ArchDocument): void => drawn.take(loopsToDraw(doc, layoutHomeLoops(doc), SLOTS))
+/** As the 3D view takes them: each with the heights of its arch. */
+const takeStanding = (drawn: HomeLoopSheaves, doc: ArchDocument): void => drawn.take(loopsToDraw(doc, layoutHomeLoops(doc), SLOTS, true))
 
 /** One home at the middle and this many ends on a spiral round it, far enough apart that no two lie on each other, with a loop to each. */
 function homeOf(ends: number): ArchDocument {
@@ -128,6 +130,55 @@ describe('loops packed into the arrays of their sheaves', () => {
     expect(others.filter((id) => id !== 'h7>e7').map((id) => roomOf(drawn, id))).toEqual(before.filter((_, at) => others[at] !== 'h7>e7'))
     // Nothing was made anew for the move: the arrays are the ones that stood.
     expect(arraysOf(drawn).every((array, at) => array === arrays[at])).toBe(true)
+  })
+
+  it('in the flat view there is no arch: what is written of a loop is what was written before', () => {
+    const doc = homeOf(5)
+    expect(loopsToDraw(doc, layoutHomeLoops(doc), SLOTS).every((loop) => loop.arch === null)).toBe(true)
+    const flat = createHomeLoopSheaves()
+    take(flat, doc)
+    const turned = createHomeLoopSheaves()
+    take(turned, doc)
+    takeStanding(turned, doc)
+    const ids = [...flat.standing.keys()]
+    expect(ids).toHaveLength(5)
+    for (const id of ids) expect(roomOf(turned, id)).not.toEqual(roomOf(flat, id))
+    take(turned, doc)
+    for (const id of ids) expect(roomOf(turned, id)).toEqual(roomOf(flat, id))
+    // A change of the view writes the places of each loop once, and no colour.
+    expect(turned.writes).toEqual({ points: 15, colours: 5 })
+  })
+
+  it('in 3D one end moved among 2,000 loops: a loop that lies as it lay is not written', () => {
+    const doc = pairsOf(LIMITS.loops)
+    const drawn = createHomeLoopSheaves()
+    takeStanding(drawn, doc)
+    expect(drawn.writes).toEqual({ points: LIMITS.loops, colours: LIMITS.loops })
+    const arrays = arraysOf(drawn)
+    const others = ['h6>e6', 'h8>e8', 'h19>e19', `h${LIMITS.loops - 1}>e${LIMITS.loops - 1}`]
+    const before = others.map((id) => roomOf(drawn, id))
+    const moved = roomOf(drawn, 'h7>e7')
+    takeStanding(drawn, movedTo(doc, 'e7', doc.nodes.e7.position.x + 30, doc.nodes.e7.position.z + 40))
+    expect(drawn.writes).toEqual({ points: LIMITS.loops + 1, colours: LIMITS.loops })
+    expect(roomOf(drawn, 'h7>e7')).not.toEqual(moved)
+    expect(others.map((id) => roomOf(drawn, id))).toEqual(before)
+    expect(arraysOf(drawn).every((array, at) => array === arrays[at])).toBe(true)
+  })
+
+  it('in 3D a loop that stands as high as it stood is not written, and one whose room is another is written once', () => {
+    const doc = pairsOf(3)
+    const drawn = createHomeLoopSheaves()
+    takeStanding(drawn, doc)
+    takeStanding(drawn, { ...doc, name: 'Named anew' })
+    expect(drawn.writes.points).toBe(3)
+    // A layer that is shown above them takes room from every arch.
+    const roofed = { ...doc, layers: [...doc.layers, createLayer('Upper', 1, 'l_upper')] }
+    const open = roomOf(drawn, 'h1>e1')
+    takeStanding(drawn, roofed)
+    expect(drawn.writes.points).toBe(6)
+    expect(roomOf(drawn, 'h1>e1')).not.toEqual(open)
+    takeStanding(drawn, { ...roofed, name: 'Named once more' })
+    expect(drawn.writes).toEqual({ points: 6, colours: 3 })
   })
 
   it('the home of 200 loops moved: 200 are written into the buffers that stood', () => {

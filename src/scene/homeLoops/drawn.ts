@@ -1,3 +1,5 @@
+import { archPoints } from '../../geometry/homeLoopArch'
+import type { ArchHeights } from '../../geometry/homeLoopArch'
 import { ringPoint, shownSpans } from '../../geometry/homeLoopLayout'
 import type { HomeLoopSpan, LaidHomeLoop } from '../../geometry/homeLoopLayout'
 import type { Color, NodeItem, Vec3 } from '../../model/types'
@@ -156,4 +158,35 @@ export function drawnHomeLoop(laid: LaidHomeLoop, home: NodeItem, end: NodeItem 
   const spans = shownSpans(laid, home, end)
   const shown = [...spans.wayOut, ...spans.wayBack]
   return { segments: spanSegments(laid, shown, y), heads: ringHeads(laid, spans, y), color: tintOn(color, background), shown, height: y }
+}
+
+/**
+ * The arrowhead of an arch: its tip on the last point, where the arch comes down on the home, pointing along the
+ * last piece. It is as round as it is steep. None on a loop too short for arrowheads, and none without an arch.
+ */
+function landingHead(laid: LaidHomeLoop, arch: readonly Vec3[]): HeadPlacement[] {
+  if (laid.rx < HOME_LOOP_LOOK.leastHeadRx || arch.length < 2) return []
+  const [from, at] = arch.slice(-2)
+  const run = Math.hypot(at.x - from.x, at.y - from.y, at.z - from.z)
+  const direction = { x: (at.x - from.x) / run, y: (at.y - from.y) / run, z: (at.z - from.z) / run }
+  const { length, width } = arrowSize(HOME_LOOP_LOOK.width)
+  return [{ kind: 'arrow', at, direction, length, width, thickness: headThickness(width, Math.abs(direction.y)) }]
+}
+
+/**
+ * What the 3D view draws of a laid loop between its two shapes. Its way out lies where the flat view draws it,
+ * with its arrowhead. Its way back stands up as an arch from the top of its end to the top of its home
+ * (geometry/homeLoopArch.ts), cut where the flat way back is cut, with its arrowhead where it lands.
+ */
+export function archedHomeLoop(laid: LaidHomeLoop, home: NodeItem, end: NodeItem, color: Color, background: Color, level: number, heights: ArchHeights): DrawnHomeLoop {
+  const y = level + HOME_LOOP_LOOK.lift
+  const spans = shownSpans(laid, home, end)
+  const arch = archPoints(laid, home, end, heights, Math.PI / piecesOfHalf(laid))
+  return {
+    segments: [...spanSegments(laid, spans.wayOut, y), ...arch.slice(1).flatMap((point, at) => [arch[at], point])],
+    heads: [...ringHeads(laid, { wayOut: spans.wayOut, wayBack: [] }, y), ...landingHead(laid, arch)],
+    color: tintOn(color, background),
+    shown: [...spans.wayOut, ...spans.wayBack],
+    height: y,
+  }
 }

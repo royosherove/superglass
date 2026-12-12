@@ -1,3 +1,5 @@
+import { archHeights } from '../../geometry/homeLoopArch'
+import type { ArchHeights } from '../../geometry/homeLoopArch'
 import type { HomeLoopSpan, LaidHomeLoop } from '../../geometry/homeLoopLayout'
 import { homeLoopsOf } from '../../model/homeLoop'
 import { layerElevation } from '../../model/layers'
@@ -5,7 +7,7 @@ import type { ArchDocument, Color, ID, NodeItem } from '../../model/types'
 import type { HeadPlacement } from '../edges/layout'
 import type { EdgeLayers } from '../edges/rules'
 import { linearColor } from '../flow/packetBuffers'
-import { drawnHomeLoop, HOME_LOOP_LOOK, HOME_LOOP_TRAVEL, travellerAt } from './drawn'
+import { archedHomeLoop, drawnHomeLoop, HOME_LOOP_LOOK, HOME_LOOP_TRAVEL, travellerAt } from './drawn'
 import type { DrawnHomeLoop } from './drawn'
 
 /**
@@ -18,13 +20,17 @@ import type { DrawnHomeLoop } from './drawn'
  *
  * Each loop of a sheaf has a room of a fixed size in the arrays, so a loop that lies otherwise is written into
  * its own room and no other loop moves. What is drawn of a loop is worked out again only when its laid entry,
- * one of its two shapes, its colour, the background or the height of its layer is another object or value.
+ * one of its two shapes, its colour, the background, the height of its layer or a height of its arch is another
+ * object or value.
  *
  * The loop that is picked wears the editor's mark: the colour of the selection, written over its own room. It is
  * drawn once, by the line and the meshes that draw every loop, where it lay.
  */
 
-/** A loop that is drawn: how it lies, its two shapes, its colour on this background, the height of its home's layer and its depth slot. */
+/**
+ * A loop that is drawn: how it lies, its two shapes, its colour on this background, the height of its home's layer
+ * and its depth slot. `arch`: the heights of its way back where it stands up as an arch; null where it lies flat.
+ */
 export interface LoopToDraw {
   id: ID
   laid: LaidHomeLoop
@@ -34,14 +40,16 @@ export interface LoopToDraw {
   background: Color
   level: number
   slot: number
+  arch: ArchHeights | null
 }
 
 /**
  * The laid loops of a diagram that have something to draw, in the order the diagram holds them. Loops take turns
  * in `slots` depth slots by their place among all the loops of the diagram, so that two that cross at one height
- * do not fight over the crossing.
+ * do not fight over the crossing. `arched`: whether the way back of each stands up as an arch, as the 3D view
+ * draws it.
  */
-export function loopsToDraw(doc: ArchDocument, laid: ReadonlyMap<ID, LaidHomeLoop>, slots: number): LoopToDraw[] {
+export function loopsToDraw(doc: ArchDocument, laid: ReadonlyMap<ID, LaidHomeLoop>, slots: number, arched = false): LoopToDraw[] {
   const { background } = doc.settings
   // The height of a layer is asked once for each layer: the answer walks every shape of the diagram.
   const levels = new Map<ID, number>()
@@ -53,7 +61,8 @@ export function loopsToDraw(doc: ArchDocument, laid: ReadonlyMap<ID, LaidHomeLoo
     const ring = laid.get(loop.id)
     if (!ring || ring.unseen) return []
     const home = doc.nodes[loop.home]
-    return [{ id: loop.id, laid: ring, home, end: doc.nodes[loop.end], color: loop.color, background, level: levelOf(home.layerId), slot: index % slots }]
+    const arch = arched ? archHeights(doc, ring) : null
+    return [{ id: loop.id, laid: ring, home, end: doc.nodes[loop.end], color: loop.color, background, level: levelOf(home.layerId), slot: index % slots, arch }]
   })
 }
 
@@ -246,12 +255,20 @@ export interface HomeLoopMark {
   color: Color
 }
 
+/** Whether two arches stand as high as each other, or neither loop has one. */
+const sameArch = (one: ArchHeights | null, other: ArchHeights | null): boolean =>
+  one === other || (one !== null && other !== null && one.endTop === other.endTop && one.homeTop === other.homeTop && one.rise === other.rise)
+
 /** What was last drawn of a loop, and from what; `wears`: the colour of the mark it was written in, null for its own. */
 interface Kept extends LoopToDraw {
   drawn: DrawnHomeLoop
   sheaf: LoopSheaf
   wears: Color | null
 }
+
+/** What is drawn of a loop: flat, or with its way back as an arch where it has the heights of one. */
+const drawLoop = ({ laid, home, end, color, background, level, arch }: LoopToDraw): DrawnHomeLoop =>
+  arch ? archedHomeLoop(laid, home, end, color, background, level, arch) : drawnHomeLoop(laid, home, end, color, background, level)
 
 export function createHomeLoopSheaves(): HomeLoopSheaves {
   const sheaves = new Map<string, LoopSheaf>()
@@ -319,7 +336,7 @@ export function createHomeLoopSheaves(): HomeLoopSheaves {
     for (const loop of loops) {
       const was = kept.get(loop.id)
       const key = JSON.stringify([loop.slot, loop.home.layerId, loop.end.layerId])
-      const lies = was !== undefined && was.laid === loop.laid && was.home === loop.home && was.end === loop.end && was.level === loop.level
+      const lies = was !== undefined && was.laid === loop.laid && was.home === loop.home && was.end === loop.end && was.level === loop.level && sameArch(was.arch, loop.arch)
       const tinted = was !== undefined && was.color === loop.color && was.background === loop.background
       const stays = was?.sheaf.key === key
       const wears = mark?.id === loop.id ? mark.color : null
@@ -328,7 +345,7 @@ export function createHomeLoopSheaves(): HomeLoopSheaves {
         here.add(loop.id)
         continue
       }
-      const drawn = was && lies && tinted ? was.drawn : drawnHomeLoop(loop.laid, loop.home, loop.end, loop.color, loop.background, loop.level)
+      const drawn = was && lies && tinted ? was.drawn : drawLoop(loop)
       // A loop with a number that is no number is left out, and the others are drawn.
       if (!finite(drawn)) continue
       if (stays) here.add(loop.id)
