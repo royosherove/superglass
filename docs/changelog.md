@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Exported SVG, PDF and PowerPoint files now show loops as the 2D view draws them, with their colours and
+  arrowheads. The preview in the Export dialog shows them too.
+- In the 2D view, select two shapes (click one, hold Shift and click the other) and right-click either of them:
+  the menu has "Add a loop", which makes a loop from the first shape to the second. Alt+Shift+L (Option+Shift+L
+  on a Mac) does the same.
 - The 3D view draws loops: the way out lies on the floor of its shape's layer and the way back rises over it
   as an arch. A longer loop rises higher.
 - In the 2D view, a loop can run between two shapes on different layers. Where one of the two lies over the

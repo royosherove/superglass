@@ -40,6 +40,16 @@ function shapesInHand(): NodeItem[] | null {
   return shapes.length === nodeIds.length ? shapes : null
 }
 
+/**
+ * Whether exactly two shapes and nothing else are selected, and neither is a zone: where the right-click menu has
+ * the command as a row. The keyboard's reach is not asked: the row stands there, and the command greys it.
+ */
+export function twoShapesAlone(): boolean {
+  const { nodeIds, edgeIds } = useUI.getState().selection
+  const { nodes } = currentDoc()
+  return edgeIds.length === 0 && nodeIds.length === 2 && nodeIds.every((id) => nodes[id] !== undefined && nodes[id].kind !== 'zone')
+}
+
 /** Why the command cannot run now, as an instruction; null while it can. */
 function whyNot(): string | null {
   const ui = useUI.getState()
@@ -85,6 +95,7 @@ export function homeLoopCommands(): CommandDef[] {
       title: TITLE,
       group: 'Insert',
       keywords: KEYWORDS,
+      keys: ['Alt+Shift+L'],
       enabled: () => whyNot() === null,
       run,
       meta: {

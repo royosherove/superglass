@@ -44,6 +44,11 @@ export interface FlatLayer {
    * upper one, so it passes over the lower layer's shapes and under the upper layer's.
    */
   connectors: FlatConnector[]
+  /**
+   * The loops whose home is a shape of this layer, in document order. They lie over the layer's zones and under
+   * its connectors and its other shapes.
+   */
+  homeLoops: FlatHomeLoop[]
 }
 
 /** One filled and / or stroked outline, in the owning shape's local coordinates. */
@@ -255,4 +260,30 @@ export interface FlatConnector {
    * its place, each a piece of that stretch at one strength (./halfShown.ts). Absent: both ends are on the page.
    */
   pieces?: FlatConnector[]
+}
+
+/** An arrowhead that stands on a line: where its tip is and the unit direction it points in. */
+export interface FlatHead {
+  tip: Pt
+  direction: Pt
+}
+
+/**
+ * A loop: the line from its home shape out to its end shape and back, as the 2D view draws it
+ * (scene/homeLoops/drawn.ts). It is solid and has no words.
+ */
+export interface FlatHomeLoop {
+  id: ID
+  /** Its two shapes by their names (`homeLoopName`, homeLoops.ts). */
+  name: string
+  homeId: ID
+  endId: ID
+  /** True when its two shapes sit on different layers. */
+  crossLayer: boolean
+  /** The stretches of its line that are drawn, each a run of two points or more: none runs under its two shapes or past their names. */
+  stretches: Pt[][]
+  /** Its arrowheads, each with its tip on the line, pointing the way the loop runs there. */
+  heads: FlatHead[]
+  color: Color
+  width: number
 }

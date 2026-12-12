@@ -1,3 +1,4 @@
+import { ADD_HOME_LOOP, twoShapesAlone } from '../../commands/defs/homeLoop'
 import { inputHeld } from '../../commands/registry'
 import { EDIT_LABEL } from '../../commands/renameWords'
 import { doerWords } from '../../factory/words'
@@ -219,6 +220,9 @@ function shapeMenu(at: Point): MenuItem[] {
   // Several shapes can become the diagram inside one new shape: the entry stands where the one that opens stands for one.
   const wrap = several ? present([ofRegistry('diagram.wrap', at, { label: 'Wrap in a new shape' })]) : []
   // Two shapes or more can be arranged among themselves, along the connectors between them.
+  // Exactly two shapes can have a loop between them: the command's row, in the command's words. It stands where
+  // "Add connected shape" stands in every other menu: the four commands of that row need one shape.
+  const loop = twoShapesAlone() ? present([ofRegistry(ADD_HOME_LOOP, at)]) : []
   const arrange = several ? present([ofRegistry('arrange.shapes.right', at, { label: 'Left to right' }), ofRegistry('arrange.shapes.down', at, { label: 'Top to bottom' })]) : []
   const explainAndPlay = grouped([
     explainRows(at),
@@ -248,12 +252,16 @@ function shapeMenu(at: Point): MenuItem[] {
       titled('edit.text', at),
       titled(EDIT_OPTIONS, at),
       ...(openDiagram ? [openDiagram] : wrap),
-      submenu('connected', 'Add connected shape', [
-        command('insert.connected.east', 'To the right', at),
-        command('insert.connected.south', 'Below', at),
-        command('insert.connected.above', 'On the layer above', at),
-        command('insert.connected.below', 'On the layer below', at),
-      ]),
+      ...(loop.length > 0
+        ? loop
+        : [
+            submenu('connected', 'Add connected shape', [
+              command('insert.connected.east', 'To the right', at),
+              command('insert.connected.south', 'Below', at),
+              command('insert.connected.above', 'On the layer above', at),
+              command('insert.connected.below', 'On the layer below', at),
+            ]),
+          ]),
       // The list of every shape, open on what this one is (ui/turnInto): the command's row, in the command's words.
       ...present([ofRegistry(TURN_INTO, at)]),
     ],

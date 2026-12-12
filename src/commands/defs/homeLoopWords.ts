@@ -7,7 +7,7 @@ import type { Barred } from '../../ui/connectTo/words'
  */
 
 export const TITLE = 'Add a loop'
-export const KEYWORDS = 'out back return round arch ellipse trip'
+export const KEYWORDS = 'make out back return round arch ellipse trip'
 /** What the command does with one shape selected, and with two: each short enough for its row. */
 export const HINT_ONE = 'From this shape out to another and back: choose it by name'
 export const HINT_TWO = 'From the first selected shape out to the second and back'

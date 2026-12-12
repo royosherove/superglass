@@ -31,6 +31,7 @@ import {
 import { resolvePageBackground, shownDiagramName } from './deck'
 import type { PageBackground } from './deck'
 import { fadingFrom } from './halfShown'
+import { flatHomeLoops, homeLoopBox } from './homeLoops'
 import { loopSign, signBox } from './loopSign'
 import { growBox, pathBox, rotatePoint, unionBox } from './path'
 import type { Box, Pt } from './path'
@@ -480,6 +481,8 @@ function toBounds(box: Box | null, padding: number): FlatBounds {
  * On a drawing with a layer hidden, one with exactly one end on a visible layer is included too, as the stretch
  * that fades from the shape that is drawn (./halfShown.ts): it lies with that shape's layer, and the bounds take
  * its stretch in, so that a page shows the fade whole. A page of layers asked for by `layerIds` has none.
+ * A loop is included when both its shapes are drawn (./homeLoops.ts): it lies with the layer of its home, and
+ * the bounds take it in whole.
  */
 export function buildFlatDiagram(doc: ArchDocument, options: FlatOptions = {}): FlatDiagram {
   const background = resolvePageBackground(doc, options.background)
@@ -493,6 +496,7 @@ export function buildFlatDiagram(doc: ArchDocument, options: FlatOptions = {}): 
     index: doc.layers.indexOf(layer),
     shapes: [],
     connectors: [],
+    homeLoops: [],
   }))
   const byId = new Map(layers.map((l) => [l.id, l]))
   const diagrams = subDiagramsOf(doc)
@@ -545,6 +549,11 @@ export function buildFlatDiagram(doc: ArchDocument, options: FlatOptions = {}): 
     box = unionBox(box, connectorBox(connector))
   }
 
+  for (const { layerId, loop } of flatHomeLoops(doc, nodes, inkBackground, (shape) => displayName(shape.label, KINDS[shape.kind].name))) {
+    byId.get(layerId)?.homeLoops.push(loop)
+    box = unionBox(box, homeLoopBox(loop))
+  }
+
   return {
     name: xmlSafe(shownDiagramName(doc)),
     background,
@@ -557,11 +566,11 @@ export function buildFlatDiagram(doc: ArchDocument, options: FlatOptions = {}): 
 
 /**
  * The same diagram showing one layer only, in the same frame (so that pages of single layers register with
- * the page that shows them all). Connectors to other layers are left out.
+ * the page that shows them all). Connectors and loops to other layers are left out.
  */
 export function isolateLayer(flat: FlatDiagram, layerId: ID): FlatDiagram {
   const layers = flat.layers
     .filter((l) => l.id === layerId)
-    .map((l) => ({ ...l, connectors: l.connectors.filter((c) => !c.crossLayer) }))
+    .map((l) => ({ ...l, connectors: l.connectors.filter((c) => !c.crossLayer), homeLoops: l.homeLoops.filter((loop) => !loop.crossLayer) }))
   return { ...flat, layers }
 }

@@ -1099,7 +1099,7 @@ export const STANDS_BEHIND: readonly StandsBehind[] = [
     commands: ['insert.homeLoop'],
     words: ['loop'],
     alsoWhileItCannotRun: true,
-    why: 'The command that adds a loop from one shape out to another and back has a title and keywords of everyday words ("add", "a", "out", "back", "return", "round") and rests unless one or two shapes are selected in the 2D view. It stands behind until "loop" is typed whole and, while it cannot run, behind whatever is typed: "add", "return" and "loo" lead with what they led with before it came. With "loop" typed whole where it can run it leads (its pair of the table above).',
+    why: 'The command that adds a loop from one shape out to another and back has a title and keywords of everyday words ("add", "a", "make", "out", "back", "return", "round") and rests unless one or two shapes are selected in the 2D view. It stands behind until "loop" is typed whole and, while it cannot run, behind whatever is typed: "add", "make", "return" and "loo" lead with what they led with before it came. With "loop" typed whole where it can run it leads (its pair of the table above).',
   },
   {
     commands: ['settings.connections'],

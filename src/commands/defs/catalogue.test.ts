@@ -152,7 +152,8 @@ describe('speed with the whole catalogue', () => {
     // 190 (it was 180): the diagrams' tabs brought three rows of keys ("New tab", "Open diagram
     // in a new tab", "Go to an open diagram") and "Put in…" one, and with them the sheet has 180.
     // 195 since a shape's options open on Enter.
-    expect(rows).toBeLessThan(195)
+    // 200 since "Add a loop" has a key.
+    expect(rows).toBeLessThan(200)
     expect(sections.flatMap((s) => s.rows).some((row) => row.key.startsWith('insert.concept.'))).toBe(false)
   })
 })

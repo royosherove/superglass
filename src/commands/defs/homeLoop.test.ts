@@ -6,15 +6,17 @@ import { docAsOf } from '../../model/phases'
 import { FIXTURE_PHASES, phasesFixture } from '../../model/phasesFixture'
 import { LIMITS } from '../../model/validate'
 import { useDoc } from '../../store/docStore'
+import { drawsHomeLoops } from '../../store/drawsHomeLoops'
+import { chooseShell } from '../../store/shellChoice'
 import { useUI } from '../../store/uiStore'
 import { homeLoopRefusalSays } from '../../ui/chrome/hints'
 import { commandHint, commandUnavailable } from '../meta'
 import { paletteRows } from '../palette/model'
-import { allCommands, getCommand, isEnabled, runCommand } from '../registry'
+import { allCommands, getCommand, installHotkeys, isEnabled, runCommand } from '../registry'
 import { ADD_HOME_LOOP, addHomeLoopBetween } from './homeLoop'
 import { HINT_ONE, HINT_TWO, IN_2D, NO_END, NOT_A_ZONE, SELECT_FIRST, TITLE } from './homeLoopWords'
 import { registerAllCommands } from './index'
-import { doc, LONG_NAME, resetApp, select, toasts, ui } from './testkit'
+import { doc, LONG_NAME, press, resetApp, select, toasts, ui } from './testkit'
 
 /** "Add a loop" on the commands' small document: Client (a), Route (b) and Store (c) in a row, Cache (m) on the layer above. */
 
@@ -28,6 +30,8 @@ const steps = () => useDoc.getState().past.length
 const enabled = () => isEnabled(getCommand(ADD_HOME_LOOP)!)
 const why = () => commandUnavailable(ADD_HOME_LOOP)
 const add = () => runCommand(ADD_HOME_LOOP)
+/** The commands that the list shows for what is typed, by their ids, the one that leads first. */
+const listed = (typed: string): string[] => paletteRows(allCommands(), typed).flatMap((row) => (row.type === 'command' ? [row.command.id] : []))
 /** Adds a zone to the testing drawing, on its base layer. */
 const withZone = (): void => void useDoc.getState().addNode(createNode({ id: 'z', layerId: 'base', kind: 'zone', x: 0, z: 240, label: 'Edge' }))
 
@@ -190,7 +194,7 @@ describe('the loop that "Add a loop" makes', () => {
   })
 
   it('“loop” typed whole leads with the command where it can run, in AI factory and in Basic, and with a shape of that name where it cannot', () => {
-    const first = (): string | undefined => paletteRows(allCommands(), 'loop').flatMap((row) => (row.type === 'command' ? [row.command.id] : []))[0]
+    const first = (): string | undefined => listed('loop')[0]
     for (const app of ['factory', 'basic'] as const) {
       ui().setAppMode(app)
       select(['a', 'b'])
@@ -202,10 +206,11 @@ describe('the loop that "Add a loop" makes', () => {
     }
   })
 
-  it('is titled by its words and has no key of its own', () => {
+  it('is titled by its words and has one key, which is not heard in a text field or in a dialog', () => {
     const command = getCommand(ADD_HOME_LOOP)!
     expect(command.title).toBe(TITLE)
-    expect(command.keys ?? []).toEqual([])
+    expect(command.keys).toHaveLength(1)
+    expect([command.allowInInputs ?? false, command.allowInDialogs ?? false]).toEqual([false, false])
   })
 })
 
@@ -255,5 +260,88 @@ describe('a loop between two shapes on different layers', () => {
     add()
     expect(loops()).toEqual(['m>b'])
     expect(toasts()).toEqual([])
+  })
+})
+
+describe('"Add a loop" found by the word make', () => {
+  afterEach(() => chooseShell('full'))
+
+  it.each(['make a loop', 'make loop'])('“%s” leads with the command where it can run and lists it where it cannot, in AI factory, in Basic and in the simple interface', (typed) => {
+    for (const shell of ['full', 'lean'] as const) {
+      chooseShell(shell)
+      for (const app of ['factory', 'basic'] as const) {
+        ui().setAppMode(app)
+        select(['a', 'b'])
+        expect(listed(typed)[0], `two shapes, ${shell}, ${app}`).toBe(ADD_HOME_LOOP)
+        select(['a'])
+        expect(listed(typed)[0], `one shape, ${shell}, ${app}`).toBe(ADD_HOME_LOOP)
+        select([])
+        expect(listed(typed), `nothing selected, ${shell}, ${app}`).toEqual([ADD_HOME_LOOP])
+      }
+    }
+  })
+
+  it('“make” alone lists the command and does not lead with it', () => {
+    select(['a', 'b'])
+    expect(listed('make')).toContain(ADD_HOME_LOOP)
+    expect(listed('make')[0]).not.toBe(ADD_HOME_LOOP)
+  })
+})
+
+describe('the key of "Add a loop"', () => {
+  let uninstall = (): void => {}
+  beforeEach(() => {
+    uninstall = installHotkeys(window)
+  })
+  afterEach(() => uninstall())
+
+  /** A press of the command's one chord, as the registry holds it. */
+  const pressKey = (target?: EventTarget): KeyboardEvent => press(getCommand(ADD_HOME_LOOP)!.keys![0], target)
+
+  it('with two shapes selected it lays the loop from the first selected to the second, picked, in one step of Undo', () => {
+    select(['b', 'a'])
+    const before = steps()
+    pressKey()
+    expect(loops()).toEqual(['b>a'])
+    expect(steps()).toBe(before + 1)
+    expect(ui().pickedHomeLoopId).not.toBeNull()
+  })
+
+  it('with one shape selected it opens the dialog that asks for the other shape, and lays nothing yet', () => {
+    select(['a'])
+    pressKey()
+    expect(ui().dialog).toBe('loopTo')
+    expect(loops()).toEqual([])
+  })
+
+  it.each<[string, () => void]>([
+    ['nothing is selected', () => select([])],
+    ['three shapes are selected', () => select(['a', 'b', 'c'])],
+    ['a connector is selected with two shapes', () => select(['a', 'b'], [Object.keys(doc().edges)[0]])],
+  ])('where %s it lays nothing, opens nothing and says nothing', (_where, arrange) => {
+    arrange()
+    pressKey()
+    expect(loops()).toEqual([])
+    expect(ui().dialog).toBeNull()
+    expect(toasts()).toEqual([])
+  })
+
+  it.each(['2d', '3d'] as const)('in the %s view it lays the loop exactly if that view draws loops, and says nothing', (view) => {
+    select(['a', 'b'])
+    ui().setViewMode(view)
+    pressKey()
+    expect(loops()).toEqual(drawsHomeLoops(view) ? ['a>b'] : [])
+    expect(toasts()).toEqual([])
+  })
+
+  it('pressed in a text field it lays nothing', () => {
+    select(['a', 'b'])
+    const field = document.body.appendChild(document.createElement('input'))
+    try {
+      pressKey(field)
+      expect(loops()).toEqual([])
+    } finally {
+      field.remove()
+    }
   })
 })

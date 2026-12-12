@@ -742,6 +742,14 @@ The flat exports (`src/export/flat/*`, shared by SVG, PDF and PowerPoint):
   `src/geometry/shownStretch.ts`); `connectorSvg` and `addConnector` draw the pieces in its place, through
   `piecesOf` of `halfShown.ts`, which reads each piece through the connector as it stands; it lies with its
   shown end's layer, is `crossLayer`, and the page grows for it (`connectorBox`).
+- **Loops, the exports.** `buildFlatDiagram` asks `flatHomeLoops` of `src/export/flat/homeLoops.ts` for the loops of
+  the page: it asks `layoutHomeLoops` with the shapes that the page draws and, for each loop that is laid and has
+  something to draw, `drawnHomeLoop` of `src/scene/homeLoops/drawn.ts` with the page's colour, the function that the
+  2D view asks. A loop is a `FlatHomeLoop` in `FlatLayer.homeLoops` of its home's layer: the stretches of its line,
+  the tip and the direction of each arrowhead, its colour and its width; the bounds take its box in (`homeLoopBox`).
+  `homeLoopSvg` of `src/export/svg.ts` and `addHomeLoop` of `src/export/flat/pptxConnectors.ts` draw it over the
+  zones and under the connectors of its layer, the PDF draws the SVG, and a part of a large diagram cuts it at its
+  frame (`homeLoopInPart` of `parts.ts`).
 
 Exports in the AI factory interface (§4.20):
 
@@ -3766,7 +3774,10 @@ Mod+→ ← ↑ ↓ · on the layer above / below (creating the layer when neede
 Alt+Mod+↑ ↓ · `insert.connector` Shift+C (connect the selected shapes, in the order they were selected; in AI
 factory it also ends the keeping of `select.add`: the shapes stay selected, and the next Tab walks on from the
 last) · `insert.connectTo` ("Connect this shape to…": a connector from the one selected shape to another,
-chosen by its name; no key; in Basic as in AI factory; §4.18) · `shape.putIn` Alt+I ("Put in…": a zone of a kind
+chosen by its name; no key; in Basic as in AI factory; §4.18) · `insert.homeLoop` Alt+Shift+L ("Add a loop": with
+two shapes selected a loop from the first selected to the second, with one a loop to a shape chosen by its name;
+the right-click menu of exactly two shapes has it as a row)
+· `shape.putIn` Alt+I ("Put in…": a zone of a kind
 that fits is drawn round the selected shapes, which stay on the drawing; AI factory alone, `src/ui/putIn`)
 Insert a block… (`insert.block`, no chord; Insert, Connected shape, the last row): a part of a factory lands at the
 selection, wired, with its steps in the stories, in one undo step. `planInsert` and `applyInsert`

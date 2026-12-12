@@ -6,9 +6,9 @@ import type { Pt } from './path'
 import { freeformPoints } from './pptxShapes'
 import { addText, fontPoints, FREEFORM, hex, linePoints, percent, POINTS_PER_INCH, round, singleLine, textStyle, tightBox } from './pptxSlide'
 import type { LineProps, Mapping, Slide } from './pptxSlide'
-import type { FlatConnector, FlatLabel, FlatSign } from './types'
+import type { FlatConnector, FlatHomeLoop, FlatLabel, FlatSign } from './types'
 
-/** Connectors, the signs of loops and the connectors' labels on a diagram slide. */
+/** Connectors, loops, the signs of connectors that say a logic and the connectors' labels on a diagram slide. */
 
 const DASH_TYPE: Record<DashStyle, NonNullable<LineProps['dashType']>> = { solid: 'solid', dashed: 'dash', dotted: 'sysDot' }
 /** PowerPoint's own line ends. It has none that is a bar: a bar is a short line of its own (`addBars` below). */
@@ -136,6 +136,34 @@ export function addConnector(slide: Slide, connector: FlatConnector, m: Mapping)
   }
   if (endCut) addLine(body[body.length - 1], last, withHeads(style(), false, true), `${name} (end)`)
   addBars()
+}
+
+/**
+ * A loop as the line objects of connectors (`addConnector`): one for each stretch of its line, named after the
+ * loop, and for each arrowhead a short straight line of its own that ends in PowerPoint's triangle, from the
+ * head's foot to its tip on the loop. Each can be selected and recoloured.
+ */
+export function addHomeLoop(slide: Slide, loop: FlatHomeLoop, m: Mapping): void {
+  const line = (points: Pt[], endHead: ArrowHead, name: string): FlatConnector => ({
+    id: loop.id,
+    name,
+    sourceId: loop.homeId,
+    targetId: loop.endId,
+    crossLayer: loop.crossLayer,
+    points,
+    color: loop.color,
+    width: loop.width,
+    dash: 'solid',
+    opacity: 1,
+    startHead: 'none',
+    endHead,
+    label: null,
+  })
+  for (const stretch of loop.stretches) addConnector(slide, line(stretch, 'none', loop.name), m)
+  const { length } = headSize('arrow', loop.width)
+  for (const { tip, direction } of loop.heads) {
+    addConnector(slide, line([{ x: tip.x - direction.x * length, y: tip.y - direction.y * length }, tip], 'arrow', `${loop.name} (arrowhead)`), m)
+  }
 }
 
 /**

@@ -1,9 +1,12 @@
 import { describe, expect, it, vi } from 'vitest'
 import { createDocument, createEdge, createNode } from '../../model/defaults'
+import { putHomeLoop } from '../../model/homeLoop'
 import type { ArchDocument, EdgeItem, NodeItem, Vec3 } from '../../model/types'
 import { buildFlatDiagram, shapeExtent } from './build'
 import { distanceToPolyline } from './connectors'
+import { homeLoopBox, homeLoopHeadPath } from './homeLoops'
 import { clipPolyline, readableParts, typicalNameSize } from './parts'
+import { pathBox } from './path'
 import type { FlatConnector, FlatDiagram } from './types'
 
 // These tests are about cutting a diagram into parts, not about routing: connectors run straight from centre
@@ -117,6 +120,64 @@ describe('readableParts', () => {
     expect(whole).toEqual(connectorsOf(flat).find((c) => c.id === 'e0_1'))
     expect(whole.label?.text).toBe('first')
     expect(parts.flatMap(connectorsOf).filter((c) => c.label).map((c) => c.label!.text)).toEqual(['first'])
+  })
+
+  const loopsOf = (part: FlatDiagram) => part.layers.flatMap((l) => l.homeLoops)
+  /** Three rows of twelve boxes with two loops in the middle row: between its first two boxes, and from its first to its last. */
+  const gridWithLoops = (): ArchDocument => {
+    const doc = grid(12, 3)
+    putHomeLoop(doc, { id: 'h_near', home: 'n1_0', end: 'n1_1', color: '#41e0ff' })
+    putHomeLoop(doc, { id: 'h_far', home: 'n1_0', end: 'n1_11', color: '#3ddc97' })
+    return doc
+  }
+
+  it('draws a loop between two shapes of a part whole, and nothing of it in a part that it does not run through', () => {
+    const flat = buildFlatDiagram(gridWithLoops())
+    const parts = readableParts(flat, ROOM, MIN_SCALE)
+    expect(parts.length).toBeGreaterThan(2)
+    const near = loopsOf(flat).find((loop) => loop.id === 'h_near')!
+    expect(loopsOf(parts[0]).find((loop) => loop.id === 'h_near')).toEqual(near)
+    const { x, y, width, height } = parts[0].bounds
+    const box = homeLoopBox(near)
+    expect([box.minX >= x, box.minY >= y, box.maxX <= x + width, box.maxY <= y + height]).toEqual([true, true, true, true])
+    expect(loopsOf(parts[parts.length - 1]).map((loop) => loop.id)).toEqual(['h_far'])
+  })
+
+  it('draws a loop in every part it runs through, cut at the frame, with an arrowhead only where the whole head lies in the frame', () => {
+    const flat = buildFlatDiagram(gridWithLoops())
+    const whole = loopsOf(flat).find((loop) => loop.id === 'h_far')!
+    expect(whole.heads).toHaveLength(2)
+    const parts = readableParts(flat, ROOM, MIN_SCALE)
+    const pieces = parts.map((part) => loopsOf(part).find((loop) => loop.id === 'h_far')!)
+    let heads = 0
+    parts.forEach((part, at) => {
+      const { x, y, width, height } = part.bounds
+      const inFrame = (p: { x: number; y: number }) => p.x >= x - 1e-6 && p.x <= x + width + 1e-6 && p.y >= y - 1e-6 && p.y <= y + height + 1e-6
+      expect(pieces[at].stretches.length).toBeGreaterThan(0)
+      expect(pieces[at].stretches.flat().every(inFrame)).toBe(true)
+      // Cut, not whole: no part holds the loop from its home to its end.
+      expect(pieces[at].stretches).not.toEqual(whole.stretches)
+      for (const head of pieces[at].heads) {
+        const box = pathBox(homeLoopHeadPath(head, whole.width))!
+        expect(inFrame({ x: box.minX, y: box.minY }) && inFrame({ x: box.maxX, y: box.maxY })).toBe(true)
+        heads++
+      }
+      expect([pieces[at].id, pieces[at].name, pieces[at].color]).toEqual([whole.id, whole.name, whole.color])
+    })
+    // Its two arrowheads stand about the middle of the rows: the part there draws both, the first and the last part none.
+    expect(heads).toBe(2)
+    expect([pieces[0].heads, pieces[pieces.length - 1].heads]).toEqual([[], []])
+    // A stretch that leaves a part ends on its frame.
+    const first = parts[0].bounds
+    expect(pieces[0].stretches.some((run) => Math.abs(run[run.length - 1].x - (first.x + first.width)) < 1e-6 || Math.abs(run[0].x - (first.x + first.width)) < 1e-6)).toBe(true)
+  })
+
+  it('draws nothing of a loop in a part whose frame the loop swings past', () => {
+    // One row of boxes: the loop from the first to the last swings further above and below the row than a part is high.
+    const doc = grid(12, 1)
+    putHomeLoop(doc, { id: 'h_far', home: 'n0_0', end: 'n0_11', color: '#3ddc97' })
+    const parts = readableParts(buildFlatDiagram(doc), ROOM, MIN_SCALE)
+    expect(parts.map((part) => loopsOf(part).length)).toEqual([1, 0, 1])
   })
 
   /** The part that draws the shape. */

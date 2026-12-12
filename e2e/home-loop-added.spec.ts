@@ -1,6 +1,8 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { homeLoopCount, nodeCount, openApp, shapeOnPage, ui, viewAtRest } from './helpers.ts'
+import { pressChord } from './keys.ts'
+import { shapeMenu } from './shape-menu.ts'
 
 /**
  * "Add a loop" from the list of commands, in the flat view of the tiny example (Client, Route and Database in a
@@ -101,5 +103,79 @@ test('two shapes: from the first selected to the second, and a second time it sa
     await page.keyboard.press('ControlOrMeta+z')
     await drawn(page, 0)
     expect(await picked(page)).toBeNull()
+  })
+})
+
+/** A right click on a shape, and its menu is open. */
+async function rightClick(page: Page, id: string): Promise<void> {
+  const at = await shapeOnPage(page, id)
+  await page.mouse.click(at.x, at.y, { button: 'right' })
+  await expect(shapeMenu(page)).toBeVisible()
+}
+const addALoopRow = (page: Page) => shapeMenu(page).getByRole('menuitem').filter({ hasText: 'Add a loop' })
+/** The chord of "Add a loop", as the app's own list of commands holds it. */
+const chordOfAddALoop = (page: Page) =>
+  page.evaluate(() => (window.__app.allCommands() as Array<{ id: string; keys?: string[] }>).find((one) => one.id === 'insert.homeLoop')!.keys![0])
+
+test('two shapes selected with Shift and a click, a right click on one of them, Add a loop: the loop runs from the first selected to the second and is picked; a right click on a shape that is not selected selects it alone and its menu has no such row', async ({ page }) => {
+  await tinyExample(page)
+
+  await test.step('the menu of the two has the row, with its key, among ten rows at the most', async () => {
+    await selectTwo(page, 'n_b', 'n_c')
+    await rightClick(page, 'n_b')
+    expect(await selected(page)).toEqual(['n_b', 'n_c'])
+    expect(await shapeMenu(page).locator(':scope > [role^="menuitem"]').count()).toBeLessThanOrEqual(10)
+    await expect(addALoopRow(page)).toHaveCount(1)
+    await expect(addALoopRow(page).locator('.k-menu__kbd')).toBeVisible()
+  })
+
+  await test.step('a press on the row lays the loop from the first selected to the second: it is picked and the status line names it', async () => {
+    await addALoopRow(page).click()
+    await drawn(page, 1)
+    expect(await picked(page)).not.toBeNull()
+    expect(await selected(page)).toEqual([])
+    await expect(statusLine(page)).toHaveText(`Loop from "Route" to "Database". Press ${deleteKey} to remove it.`)
+  })
+
+  await test.step('a right click on Client, which is not selected, selects it alone, and its menu has no such row', async () => {
+    await rightClick(page, 'n_a')
+    expect(await selected(page)).toEqual(['n_a'])
+    await expect(addALoopRow(page)).toHaveCount(0)
+    await page.keyboard.press('Escape')
+    await expect(shapeMenu(page)).toBeHidden()
+    await drawn(page, 1)
+  })
+})
+
+test('the key alone: with two shapes selected it makes the loop, with one it asks for the other shape by its name, with nothing selected it does nothing', async ({ page }) => {
+  await tinyExample(page)
+  const chord = await chordOfAddALoop(page)
+
+  await test.step('two shapes: one loop, picked, and one Undo takes it away', async () => {
+    await selectTwo(page, 'n_b', 'n_c')
+    await pressChord(page, chord, 'windows')
+    await drawn(page, 1)
+    expect(await picked(page)).not.toBeNull()
+    await page.keyboard.press('ControlOrMeta+z')
+    await drawn(page, 0)
+  })
+
+  await test.step('one shape: the dialog asks for the other by its name, and Escape closes it with no loop', async () => {
+    await clickShape(page, 'n_a')
+    await expect.poll(() => selected(page)).toEqual(['n_a'])
+    await pressChord(page, chord, 'windows')
+    const field = page.getByRole('combobox', { name: 'Type the name of the shape the loop goes to' })
+    await expect(field).toBeFocused()
+    await page.keyboard.press('Escape')
+    await expect(field).toBeHidden()
+    await drawn(page, 0)
+  })
+
+  await test.step('nothing selected: no loop is drawn and nothing opens', async () => {
+    await page.keyboard.press('Escape')
+    await expect.poll(() => selected(page)).toEqual([])
+    await pressChord(page, chord, 'windows')
+    await drawn(page, 0)
+    expect(await ui<string | null>(page, 'dialog')).toBeNull()
   })
 })

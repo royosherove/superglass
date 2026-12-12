@@ -27,6 +27,7 @@ function twoBoxesAndALine(layer: ID): void {
   const to = store().addNode({ layerId: layer, kind: 'cylinder', x: 400, z: 0, label: 'Memory', style: { strokeWidth: 6 } })
   store().addNode({ layerId: layer, kind: 'zone', x: 200, z: 0, size: { width: 700, depth: 300 }, label: 'Runtime' })
   store().addEdge({ source: from, target: to, label: 'reads', style: { width: 9 } })
+  store().addHomeLoop({ home: from, end: to })
 }
 
 const picture = (diagram: ID): string => diagramPicture(store().doc, diagram) ?? ''
@@ -51,7 +52,7 @@ describe('the small picture of a diagram inside the document', () => {
   it('holds no name: not a shape’s, a connector’s, a layer’s or the diagram’s', () => {
     const svg = picture(drawingWithInside(twoBoxesAndALine))
     expect(svg).not.toContain('<text')
-    for (const name of ['Planner', 'Memory', 'Runtime', 'reads', 'What is inside', store().doc.layers[0].name]) expect(svg).not.toContain(name)
+    for (const name of ['Planner', 'Memory', 'Runtime', 'reads', 'Loop from', 'What is inside', store().doc.layers[0].name]) expect(svg).not.toContain(name)
   })
 
   it('draws every outline and every connector as a hairline, one part in 122 of the picture’s width, however heavy the drawing has them', () => {
@@ -59,6 +60,8 @@ describe('the small picture of a diagram inside the document', () => {
     const hairline = hairlineOf(svg)
     expect(widthsOf(svg).length).toBeGreaterThan(3)
     for (const width of widthsOf(svg)) expect(width).toBeCloseTo(hairline, 1)
+    // The loop between the two boxes is in the picture, as fine as every other line.
+    expect(svg.match(/<g id="home-loop-[^>]*>\s*<path[^>]*stroke-width="([^"]+)"/)?.[1]).toBe(String(Number(hairline.toFixed(2))))
   })
 
   it('draws no line wider than a hairline in the diagrams inside "AI software factory": the finer lines of the shapes’ artwork stay as they are', () => {

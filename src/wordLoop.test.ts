@@ -71,6 +71,7 @@ const KEPT: Record<string, Kept> = Object.fromEntries([
     'src/samples/index.ts',
     'src/samples/testing.ts',
   ]),
+  ...kept('the loop itself, the line from a shape out to another and back: what it is called in a saved SVG, PDF or deck', ['src/export/flat/homeLoops.ts'], /Loop from /),
 ])
 
 /** Where a file says the word: the line's number and the line. */

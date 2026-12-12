@@ -2,10 +2,11 @@ import type { ID } from '../../model/types'
 import { blockWidth, wrapText } from '../text'
 import { connectorBox, DEFAULT_PADDING, shapeExtent } from './build'
 import { distance, distanceToPolyline, pointAlong, polylineLength } from './connectors'
-import { growBox, unionBox } from './path'
+import { homeLoopBox, homeLoopHeadPath } from './homeLoops'
+import { growBox, pathBox, unionBox } from './path'
 import type { Box, Pt } from './path'
 import { insideMark, symbolParts, ZONE_TITLE_INSET } from './symbols'
-import type { FlatBounds, FlatConnector, FlatDiagram, FlatLabel, FlatShape } from './types'
+import type { FlatBounds, FlatConnector, FlatDiagram, FlatHomeLoop, FlatLabel, FlatShape } from './types'
 
 /**
  * Splitting a diagram that is too large to be read on one page.
@@ -212,6 +213,20 @@ function connectorInPart(connector: FlatConnector, frame: Box, drawn: ReadonlySe
 }
 
 /**
+ * The loop as it is drawn in a part, as a connector is: every stretch of its line that lies in the part's frame,
+ * and an arrowhead only where the whole of it lies in the frame. Nothing of a loop that does not run through the part.
+ */
+function homeLoopInPart(loop: FlatHomeLoop, frame: Box): FlatHomeLoop[] {
+  const stretches = loop.stretches.flatMap((stretch) =>
+    clipPolyline(stretch, frame)
+      .filter((piece) => (piece.fromStart && piece.toEnd) || polylineLength(piece.points) >= MIN_PIECE)
+      .map((piece) => piece.points),
+  )
+  if (stretches.length === 0) return []
+  return [{ ...loop, stretches, heads: loop.heads.filter((head) => within(pathBox(homeLoopHeadPath(head, loop.width)) as Box, frame)) }]
+}
+
+/**
  * Says whether a part whose shapes take `base` may be given the larger `frame`: when it can still be read
  * with it or, for a part that cannot be read as it is, when it gets no smaller on the page for it.
  */
@@ -263,7 +278,14 @@ function partOf(flat: FlatDiagram, items: readonly Item[], ownZones: ReadonlySet
     flat.layers.flatMap((layer) => layer.connectors.filter((c) => here(c.sourceId) && here(c.targetId)).map((c) => ({ key: c.id, box: connectorBox(c) }))),
     fits,
   )
-  const { frame } = lines
+  // Then the loops between two shapes of the part, in the same way.
+  const loops = widen(
+    lines.frame,
+    base,
+    flat.layers.flatMap((layer) => layer.homeLoops.filter((loop) => here(loop.homeId) && here(loop.endId)).map((loop) => ({ key: loop.id, box: homeLoopBox(loop) }))),
+    fits,
+  )
+  const { frame } = loops
 
   // What the part draws: its shapes, and the zones on it (whole or cut). Heads are drawn at these only.
   const drawn = new Set(ids)
@@ -285,6 +307,7 @@ function partOf(flat: FlatDiagram, items: readonly Item[], ownZones: ReadonlySet
     ...layer,
     shapes: shapes[index],
     connectors: layer.connectors.flatMap((connector) => (lines.held.has(connector.id) ? [connector] : connectorInPart(connector, frame, drawn))),
+    homeLoops: layer.homeLoops.flatMap((loop) => (loops.held.has(loop.id) ? [loop] : homeLoopInPart(loop, frame))),
   }))
   return { ...flat, bounds: toBounds(frame), layers }
 }

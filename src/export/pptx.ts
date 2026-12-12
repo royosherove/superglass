@@ -11,7 +11,7 @@ import type { Mapping, Slide } from './flat/pptxSlide'
 import { backPage, MIN_NAME_POINTS, planSection } from './flat/pages'
 import type { PagePlan } from './flat/pages'
 import { collectPictures } from './flat/pictures'
-import { addConnector, addConnectorLabel, addLoopSign } from './flat/pptxConnectors'
+import { addConnector, addConnectorLabel, addHomeLoop, addLoopSign } from './flat/pptxConnectors'
 import { collectSections, linkTargets, sectionStarts } from './flat/sections'
 import type { DiagramSection } from './flat/sections'
 import { modelPictures } from './flat/solid'
@@ -151,6 +151,7 @@ function addSlideTitle(slide: Slide, deck: Deck, text: string, chip?: Color): vo
 
 function drawLayer(slide: Slide, layer: FlatLayer, m: Mapping, deck: Deck): void {
   for (const shape of layer.shapes) if (shape.kind === 'zone') addShape(slide, shape, m, deck.pictures, deck.links)
+  for (const loop of layer.homeLoops) addHomeLoop(slide, loop, m)
   for (const connector of layer.connectors) addConnector(slide, connector, m)
   for (const shape of layer.shapes) if (shape.kind !== 'zone') addShape(slide, shape, m, deck.pictures, deck.links)
   for (const connector of layer.connectors) if (connector.sign) addLoopSign(slide, connector, connector.sign, m)

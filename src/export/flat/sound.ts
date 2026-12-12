@@ -1,6 +1,7 @@
 import { ARROW_HEADS, DASHES, ICON_MODES, SHAPE_FONTS } from '../../model/choices'
 import { isHexColor, parseHex, toHex } from '../../model/colors'
 import { DEFAULT_EDGE_STYLE, DEFAULT_NODE_STYLE, KINDS } from '../../model/defaults'
+import { HOME_LOOP_COLORS } from '../../model/homeLoop'
 import type { AutoColor, Color, EdgeItem, NodeItem, ShapeKind } from '../../model/types'
 
 /**
@@ -73,4 +74,9 @@ export function soundEdge(edge: EdgeItem): EdgeItem {
       opacity: number(style.opacity, 1, 0, 1),
     },
   }
+}
+
+/** The colour of a loop: its own where that is a colour, else the first of the colours a loop is given. */
+export function soundHomeLoopColor(value: unknown): Color {
+  return color(value, HOME_LOOP_COLORS[0])
 }

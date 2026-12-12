@@ -10,6 +10,7 @@ import type { PageBackground } from './flat/deck'
 import { cutOf, fontFaceCss, loadedLabelFonts, loadLabelFonts } from './flat/fonts'
 import type { FontCut } from './flat/fonts'
 import { piecesOf } from './flat/halfShown'
+import { homeLoopHeadPath } from './flat/homeLoops'
 import { fmt, polygon, toSvgPath } from './flat/path'
 import { artPictureKey } from './flat/pictures'
 import { shownPicture } from './flat/solid'
@@ -18,7 +19,7 @@ import { shownPicture } from './flat/solid'
 export { solidPictures } from './flat/solid'
 /** What `SvgOptions.drawnPictures` takes, made in a step that is awaited: asked for where the page itself shows the SVG. */
 export { drawnPictures } from './flat/pictures'
-import type { FlatConnector, FlatDiagram, FlatInside, FlatLabel, FlatLayer, FlatPart, FlatShape, FlatSign } from './flat/types'
+import type { FlatConnector, FlatDiagram, FlatHomeLoop, FlatInside, FlatLabel, FlatLayer, FlatPart, FlatShape, FlatSign } from './flat/types'
 import { escapeAttribute, escapeText } from './flat/xml'
 import { measureMono, MONO_FONT_FAMILY } from './monoWords'
 import { baselineOf, blockWidth, LABEL_FONT_FAMILY, LABEL_WEIGHT_BOLD, LABEL_WEIGHT_REGULAR, wrapText } from './text'
@@ -266,6 +267,7 @@ function layerSvg(layer: FlatLayer, ctx: Context): string[] {
   const zones = layer.shapes.filter((s) => s.kind === 'zone')
   const others = layer.shapes.filter((s) => s.kind !== 'zone')
   for (const shape of zones) out.push(...indent(shapeSvg(shape, ctx), 1))
+  for (const loop of layer.homeLoops) out.push(...indent(homeLoopSvg(loop, ctx), 1))
   for (const connector of layer.connectors) out.push(...indent(connectorSvg(connector, ctx), 1))
   for (const shape of others) out.push(...indent(shapeSvg(shape, ctx), 1))
   // A sign is drawn over every line and shape of its layer and under the words that lie on a line.
@@ -391,6 +393,17 @@ function connectorSvg(connector: FlatConnector, ctx: Context): string[] {
   if (end) out.push(`  <path${attrs({ d: toSvgPath(end), fill: color })}/>`)
   out.push('</g>')
   return out
+}
+
+/** A loop: one group that holds a path for each stretch of its line and one for each of its arrowheads. */
+function homeLoopSvg(loop: FlatHomeLoop, ctx: Context): string[] {
+  const { color, width } = loop
+  return [
+    `<g${attrs({ id: ctx.id('home-loop', loop.name, 'home-loop'), 'data-id': loop.id, 'data-name': loop.name })}>`,
+    ...loop.stretches.map((stretch) => `  <path${attrs({ d: toSvgPath(polygon(stretch, false)), fill: 'none', stroke: color, 'stroke-width': width, 'stroke-linejoin': 'round' })}/>`),
+    ...loop.heads.map((head) => `  <path${attrs({ d: toSvgPath(homeLoopHeadPath(head, width)), fill: color })}/>`),
+    '</g>',
+  ]
 }
 
 /**
