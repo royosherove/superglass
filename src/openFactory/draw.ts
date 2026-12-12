@@ -1,14 +1,17 @@
-import type { AddLayerOp, AddShapeOp, ConnectOp, LayoutOp, SetFactoryOp } from '../api/ops'
+import type { AddLayerOp, AddShapeOp, ConnectOp, SetFactoryOp } from '../api/ops'
 import { oneLine, withLineBreaks } from '../model/line'
 import type { LinkRole } from '../model/types'
 import { FACTORY_LIMITS } from '../model/validate'
 import type { YamlMap, YamlValue } from '../yaml'
 import { cutMarked } from './cut'
-import { END, factOf, FIELDS, LAYERS, LAYOUT, LEADS_TO, SENTENCES, STAGES_INSIDE } from './fields'
+import { END, factOf, FIELDS, LAYERS, LEADS_TO, SENTENCES, STAGES_INSIDE } from './fields'
 import type { Drawn, LayerName, Stays } from './fields'
 import { FACTORY_FOLDER_LIMITS } from './limits'
+import type { FactoryDrawingLimits } from './limits'
 import { blueprintCounts, isForeman } from './model'
 import type { Blueprint, Factory, Resource, Scope } from './model'
+import { layOut } from './places'
+import type { Standing } from './places'
 import { byCodeUnit } from './tree'
 import { mapOf, valueOf, wordOf } from './value'
 
@@ -16,10 +19,11 @@ import { mapOf, valueOf, wordOf } from './value'
  * A factory folder (Open Factory Spec) as a drawing: the operations that make its shapes, on their layers, and
  * the lines between them. The files may be a stranger's. Of a file only a name and the short values that the
  * table names are drawn (fields.ts); every id is made here and no line has words; a prompt, a rubric, a
- * condition, a setup command and a skill's text stay in the folder and are counted.
+ * condition, a setup command and a skill's text stay in the folder and are counted. Where each shape stands
+ * and how each line runs is said by places.ts.
  */
 
-export type DrawOp = AddLayerOp | AddShapeOp | ConnectOp | LayoutOp | SetFactoryOp
+export type DrawOp = AddLayerOp | AddShapeOp | ConnectOp | SetFactoryOp
 
 export interface FactoryDrawing {
   /** The operations that make the drawing: the same for the same folder on any day. */
@@ -68,13 +72,15 @@ const MISSING: LineEnd = { left: 'missing' }
 
 /** The shapes and the lines as they are made, each with an id that says its kind and its number. */
 class Draft {
-  readonly shapes: AddShapeOp[] = []
-  readonly lines: ConnectOp[] = []
+  readonly shapes: Array<AddShapeOp & { id: string }> = []
+  /** What places.ts asks of each shape, in the order of `shapes`. */
+  readonly standing: Standing[] = []
+  readonly lines: Array<ConnectOp & { id: string; from: string; to: string }> = []
   readonly linesLeft: LinesLeft = { inside: 0, missing: 0 }
   private readonly made = new Map<Drawn, number>()
 
-  /** `name`: the name that the folder gives it; left out, the shape keeps the name of its kind. `own`: facts that are not values of its file. */
-  shape(kind: Drawn, name?: string, settings?: YamlMap | null, own: Record<string, string> = {}): string {
+  /** `name`: the name that the folder gives it; left out, the shape keeps the name of its kind. `own`: facts that are not values of its file. `under`: the shape that it stands under. */
+  shape(kind: Drawn, name?: string, settings?: YamlMap | null, own: Record<string, string> = {}, under?: string): string {
     const count = (this.made.get(kind) ?? 0) + 1
     this.made.set(kind, count)
     const id = `${kind}-${count}`
@@ -88,6 +94,7 @@ class Draft {
       ...(label === '' ? {} : { label }),
       ...(Object.keys(facts).length === 0 ? {} : { factory: { facts } }),
     })
+    this.standing.push({ id, layer: FIELDS[kind].layer, ...(under === undefined ? {} : { under }) })
     return id
   }
 
@@ -135,7 +142,7 @@ function drawBlueprint(draft: Draft, blueprint: Blueprint, worker: (name: string
   for (const stage of blueprint.stages) {
     const id = draft.shape('stage', stage.name, null, stage.inside === undefined ? {} : { [STAGES_INSIDE]: String(blueprintCounts(stage.inside).stages) })
     stages.set(stage.name, id)
-    gates.set(id, stage.gates.map((gate) => draft.shape('gate', gate.name)))
+    gates.set(id, stage.gates.map((gate) => draft.shape('gate', gate.name, null, {}, id)))
   }
   const end = draft.shape('end')
   const inside = namesInside(blueprint)
@@ -207,7 +214,7 @@ function staysOf(factory: Factory): Stays {
 }
 
 /** The drawing of a factory. It never throws, and it looks at nothing but what was read. */
-export function drawFactory(factory: Factory): FactoryDrawing {
+export function drawFactory(factory: Factory, upTo?: FactoryDrawingLimits): FactoryDrawing {
   const draft = new Draft()
   const configuration = draft.shape('configuration', factory.name, factory.settings)
   const runner = endAt(draft.each('runner', factory.runners))
@@ -226,12 +233,10 @@ export function drawFactory(factory: Factory): FactoryDrawing {
 
   for (const skill of [...factory.skills].sort((a, b) => byCodeUnit(a.folder, b.folder))) {
     const [top, owner, , name] = skill.folder.split('/')
-    const id = draft.shape('skill', top === 'workers' ? name : owner)
-    if (top === 'workers') {
-      const of = worker(owner)
-      if (typeof of === 'string') draft.line(of, id, 'uses')
-      else draft.linesLeft.missing += 1
-    }
+    const of = top === 'workers' ? worker(owner) : undefined
+    const id = draft.shape('skill', top === 'workers' ? name : owner, null, {}, typeof of === 'string' ? of : undefined)
+    if (typeof of === 'string') draft.line(of, id, 'uses')
+    else if (of !== undefined) draft.linesLeft.missing += 1
   }
 
   const blueprint = factory.blueprint === undefined ? undefined : drawBlueprint(draft, factory.blueprint, worker, foreman)
@@ -257,8 +262,16 @@ export function drawFactory(factory: Factory): FactoryDrawing {
 
   // From the top down: a new layer is laid above those that stand.
   const layers = [...LAYERS].reverse().filter((name) => draft.shapes.some((shape) => shape.layer === layerId(name)))
+  // A folder past the bounds a caller names is refused by its counts: its places are not worked out.
+  const past = upTo !== undefined && (draft.shapes.length > upTo.shapes || draft.lines.length > upTo.lines)
+  const { places, ways } = past ? { places: new Map<string, never>(), ways: new Map<string, never>() } : layOut(draft.standing, draft.lines)
   return {
-    ops: [...layers.map((name): AddLayerOp => ({ op: 'addLayer', id: layerId(name), name })), ...draft.shapes, ...draft.lines, { op: 'layout', ...LAYOUT }, { op: 'setFactory', picture: true }],
+    ops: [
+      ...layers.map((name): AddLayerOp => ({ op: 'addLayer', id: layerId(name), name })),
+      ...draft.shapes.map((shape): AddShapeOp => ({ ...shape, position: places.get(shape.id) })),
+      ...draft.lines.map((line): ConnectOp => ({ ...line, ...ways.get(line.id) })),
+      { op: 'setFactory', picture: true },
+    ],
     shapes: draft.shapes.length,
     lines: draft.lines.length,
     layers: layers.length,

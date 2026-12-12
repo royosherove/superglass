@@ -72,6 +72,9 @@ the start and each stage to the stages that follow, a stage to its gates and to 
 automation to what it starts, the factory, a worker and an automation to their runner, a worker to a skill
 of its own, and a scorer and a benchmark to what they judge. A line has no words.
 
+In the 2D view the stages stand in one row from left to right, with what starts the work above them and the
+workers and the factory below.
+
 A shape has the name that the folder gives it: the key of a stage or a gate, or the name of a file or a
 folder. Short values of its file stand on it as facts, under the spec's own keys: `model`, `workerRole`,
 `dockerImage`, `vcpus`, `memoryGb`, `passingScore`, `samplingRate` and their like. A value with a line

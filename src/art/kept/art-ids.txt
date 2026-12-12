@@ -32,6 +32,7 @@ factory-floor/ci-pipeline
 factory-floor/cicd-system
 factory-floor/claude-code
 factory-floor/claude-desktop
+factory-floor/claude-platform
 factory-floor/client
 factory-floor/cloud-session
 factory-floor/code-push
@@ -410,6 +411,7 @@ pictograms/ci-pipeline
 pictograms/cicd-system
 pictograms/claude-code
 pictograms/claude-desktop
+pictograms/claude-platform
 pictograms/client
 pictograms/cloud-session
 pictograms/code-push
@@ -788,6 +790,7 @@ silhouettes/ci-pipeline
 silhouettes/cicd-system
 silhouettes/claude-code
 silhouettes/claude-desktop
+silhouettes/claude-platform
 silhouettes/client
 silhouettes/cloud-session
 silhouettes/code-push

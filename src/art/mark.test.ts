@@ -75,7 +75,7 @@ describe('which pictures have a mark', () => {
     const makers = new Set(officialConceptIds())
     for (const pack of ['pictograms', 'factory-floor', 'silhouettes']) {
       const files = filesOf(pack)
-      expect(files, pack).toHaveLength(193)
+      expect(files, pack).toHaveLength(194)
       const marked = files.filter((file) => !makers.has(file.name) && markOf({ kind: 'art', art: `${pack}/${file.name}` }, file.artwork) !== null)
       expect(marked.map((file) => file.name), pack).toEqual([])
     }

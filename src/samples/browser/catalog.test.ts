@@ -103,7 +103,7 @@ describe('the tabs of the examples, as they are today', () => {
         ],
       ],
       ['Factory specs', ['abstract-one-station', 'abstract-factory']],
-      ['Loop engineering', ['five-loops']],
+      ['Loop engineering', ['five-loops', 'inner-loop']],
       ['Architecture', ['layered-system']],
       ['C4', ['c4-three-levels', 'c4-deployment', 'c4-in-layers']],
       ['Data', ['event-pipeline', 'when-an-event-fails']],

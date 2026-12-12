@@ -13,5 +13,20 @@ export const NAMED_SERVICES: readonly { id: string; name: string; like: string; 
   { id: 'datadog', name: 'Datadog', like: 'monitoring' },
 ]
 
-/** The named services that Icon tiles has no file for yet: the app makes the tile of each from its shape's file. A service leaves this list when its file is drawn. */
+/**
+ * The icon sets that have drawn Claude Platform, each by its folder: the picture is that set's own picture of
+ * Claude Code with one colour turned to Claude Platform's own, and `turns` is the value of Claude Code's file that
+ * is replaced. A set that is not here shows the picture of Icon tiles. One more set joins by one line.
+ */
+export const CLAUDE_PLATFORM_DRAWN: readonly { set: string; turns: string }[] = [
+  { set: 'tiles', turns: 'fill="#0d1626"' },
+  { set: 'factory-floor', turns: 'fill="#d97757"' },
+  { set: 'pictograms', turns: 'fill="#d97757"' },
+  { set: 'silhouettes', turns: 'fill="#863d23"' },
+]
+
+/** Whether an icon set has drawn Claude Platform: its folder then holds one file more than the folder of a set that has not. */
+export const hasDrawnClaudePlatform = (set: string): boolean => CLAUDE_PLATFORM_DRAWN.some((drawn) => drawn.set === set)
+
+/** The named services that Icon tiles has no file for yet: the app makes the tile of each from its shape's file. A service leaves this list when a picture of its own is drawn for it; a file that only repeats the tile that the app makes is not added. */
 export const TILE_NOT_DRAWN_YET: readonly string[] = ['github-issues', 'notion', 'e2b', 'octopus-deploy', 'datadog']

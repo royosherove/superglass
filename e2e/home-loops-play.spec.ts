@@ -161,14 +161,26 @@ for (const { opening, query, lit, button } of LOOPS_ALONE) {
 
 const NESTED = ['h_checks', 'h_ci', 'h_review', 'h_ticket', 'h_approver']
 
+/** How high the dashed line of a drawn loop lies, on the floor under its arch: the height of its first point. */
+const dashedLineHeight = (page: Page, id: string) =>
+  page.evaluate((loopId) => {
+    interface WithDashedLines {
+      userData: { homeLoopsDrawn: Map<string, { sheaf: string; firstShadow: number }> }
+      getObjectByName(name: string): { geometry: { attributes: { instanceStart: { data: { array: Float32Array } } } } }
+    }
+    const loops = (window.__app.bridge.root!.scene as unknown as { getObjectByName(name: string): WithDashedLines }).getObjectByName('home-loops')
+    const stands = loops.userData.homeLoopsDrawn.get(loopId)!
+    return loops.getObjectByName(`home-loop-shadows:${stands.sheaf}`).geometry.attributes.instanceStart.data.array[stands.firstShadow * 6 + 1]
+  }, id)
+
 test('in the 3D view a diagram of loops alone plays: the arrowheads go out on the floor and back over the arches, a turn of the view keeps them going, and nothing is said', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 })
   const errors = await openApp(page, 'app=basic&sample=loops-nested&mode=3d')
   await viewAtRest(page)
   await expect.poll(() => homeLoopCount(page)).toBe(NESTED.length)
-  // The floor that the loops lie on, and the highest point of their arches.
+  // The floor that the dashed lines of the loops lie on, and the highest point of their arches.
   const stand = await Promise.all(NESTED.map((id) => homeLoopHeights(page, id)))
-  const floor = Math.min(...stand.map((loop) => loop!.lowest))
+  const floor = Math.min(...(await Promise.all(NESTED.map((id) => dashedLineHeight(page, id)))))
   const top = Math.max(...stand.map((loop) => loop!.highest))
   expect(top).toBeGreaterThan(floor + 20)
   const heights = async (): Promise<number[]> => (await homeLoopTravellers(page)).tips.map((tip) => tip.y)

@@ -18,10 +18,10 @@ describe('how a mechanic of the bike share finds broken bikes', () => {
     const { diagram } = inside('p_mechanic')
     expect(boxes(diagram)).toEqual([
       ['Mechanic / [Person]', 'c4-person', [-720, 0]],
-      ['Workshop page / [Container: React]', 'c4-container', [-360, 0]],
-      ['Gateway / [Container: Go]', 'c4-container', [0, 0]],
-      ['Rentals / [Container: Java]', 'c4-container', [360, 0]],
-      ['Rentals database / [Container: MySQL]', 'c4-database', [720, 0]],
+      ['Workshop page / [Container: React]', 'client', [-360, 0]],
+      ['Gateway / [Container: Go]', 'gateway', [0, 0]],
+      ['Rentals / [Container: Java]', 'service', [360, 0]],
+      ['Rentals database / [Container: MySQL]', 'database', [720, 0]],
     ])
     const [, page, gateway, rentals, database] = Object.values(diagram.nodes)
     expect([page.label, gateway.label, rentals.label, database.label]).toEqual([CAST.workshop_page.label, CAST.gateway.label, CAST.rentals.label, CAST.database.label])

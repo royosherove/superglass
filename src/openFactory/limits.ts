@@ -43,8 +43,8 @@ export const SPEC_FINDINGS_LIMITS: SpecFindingsLimits = { printed: 20, kept: 1_0
 
 /**
  * How much a factory folder is drawn with. A folder that would need more is not drawn in part: nothing is made of
- * it. The figures keep the command within about ten seconds for a folder at the bound: arranging the lines takes
- * most of that time, and it grows faster than their count.
+ * it. The figures keep the command within a few seconds for a folder at the bound: making the shapes and the
+ * lines of the drawing takes most of that time.
  */
 export interface FactoryDrawingLimits {
   shapes: number

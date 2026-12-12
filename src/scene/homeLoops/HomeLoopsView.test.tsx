@@ -176,10 +176,10 @@ describe('the loops on the stage', () => {
     expect(names().map(highest)).toEqual([floor, floor, floor])
     act(() => useUI.setState({ viewMode: '3d' }))
     expect(names()).toEqual(['h_east', 'h_north', 'h_southwest'])
-    // Each has its way back over its shapes now, and its way out where it lay.
+    // Each is its arch now, over its shapes: no piece of it lies on the floor, at the height of its dashed line.
     for (const id of names()) {
       expect(highest(id)).toBeGreaterThan(nodeTopY(doc, doc.nodes.n_home))
-      expect(piecesOf(id)[1]).toBe(floor)
+      expect(Math.min(...piecesOf(id).filter((_, at) => at % 3 === 1))).toBeGreaterThan(floor)
     }
     act(() => useUI.setState({ viewMode: '2d' }))
     expect(names().map(highest)).toEqual([floor, floor, floor])
@@ -194,15 +194,22 @@ describe('the loops on the stage', () => {
     told.mockRestore()
   })
 
-  it('in the 3D view a picked loop wears the colour of the selection on its way out and on every piece of its arch', () => {
+  it('in the 3D view a picked loop wears the colour of the selection on every piece of its arch and on both its arrowheads', () => {
     mount()
     act(() => useUI.setState({ viewMode: '3d', pickedHomeLoopId: 'h_east' }))
-    const { sheaf, firstPiece, pieces } = standing().get('h_east') as LoopStanding
+    const { sheaf, firstPiece, pieces, firstHead, heads } = standing().get('h_east') as LoopStanding
     const heights = piecesOf('h_east').filter((_, at) => at % 3 === 1)
     expect(Math.max(...heights)).toBeGreaterThan(Math.min(...heights) + 30)
     const colours = ((lineOf(sheaf) as THREE.Mesh).geometry.attributes.instanceColorStart as THREE.InterleavedBufferAttribute).data.array
     const worn = Array.from({ length: 2 * pieces }, (_, end) => Array.from(colours.slice(firstPiece * PIECE_NUMBERS + 3 * end, firstPiece * PIECE_NUMBERS + 3 * end + 3)))
     expect(worn).toEqual(worn.map(markColour))
+    // Its two arrowheads: the first lies on the floor at the end of its dashed line, under every piece of the arch.
+    expect(heads).toBe(2)
+    const headColours = (headsOf(sheaf).instanceColor as THREE.InstancedBufferAttribute).array
+    for (let head = firstHead; head < firstHead + heads; head++) expect(Array.from(headColours.slice(3 * head, 3 * head + 3))).toEqual(markColour())
+    const placed = new THREE.Matrix4()
+    headsOf(sheaf).getMatrixAt(firstHead, placed)
+    expect(new THREE.Vector3().setFromMatrixPosition(placed).y).toBeLessThan(Math.min(...heights))
     expect(lineColourOf('h_north')).toEqual(ownColour('h_north'))
   })
 

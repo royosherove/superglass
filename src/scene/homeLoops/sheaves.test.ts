@@ -563,6 +563,20 @@ describe('what travels over the arches of a sheaf while it plays in the 3D view'
     expect(falling).toBeGreaterThan(20)
   })
 
+  it('the matrices of the travellers of a loop with an arch, at four places of the lap, are these numbers', () => {
+    const { sheaf } = one()
+    // Out along the line under the arch and back over it: what is drawn of the loop beside them moves no traveller.
+    const numbers = (lap: number): string => Array.from(placed(sheaf, lap), (value) => (Math.round(value * 1000) / 1000 || 0).toString()).join(' ')
+    expect([0.05, 0.3, 0.55, 0.8].map(numbers)).toMatchInlineSnapshot(`
+      [
+        "0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0 0 -7.92 0 9 0 0 0 0 -3.326 0 0 515.425 4 40 1 0 0 7.92 0 -8.847 1.653 0 0 -0.766 -4.099 0 0 363.493 207.192 40 1",
+        "0 0 -7.92 0 9 0 0 0 0 -3.326 0 0 393.981 4 40 1 0 0 7.92 0 -6.754 5.948 0 0 -4.205 -4.775 0 0 496.625 145.701 40 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1",
+        "0 0 7.92 0 -0.741 8.969 0 0 -7.878 -0.651 0 0 554.375 39.085 40 1 0 0 7.92 0 -5.909 -6.789 0 0 5.123 -4.459 0 0 84.575 126.842 40 1 0 0 -7.92 0 9 0 0 0 0 -3.326 0 0 236.507 4 40 1",
+        "0 0 7.92 0 -8.648 -2.491 0 0 1.273 -4.418 0 0 206.019 199.985 40 1 0 0 -7.92 0 9 0 0 0 0 -3.326 0 0 103.375 4 40 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1",
+      ]
+    `)
+  })
+
   it('a traveller is drawn over a name on the arch, and has no size under a shape', () => {
     // A home of the house with its name under it and an end below it: the way back of the flat view runs through the name, and so does the straight line under the arch.
     const cut = [150, -150, 0, 60, -60]

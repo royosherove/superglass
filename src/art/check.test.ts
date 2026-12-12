@@ -3,6 +3,7 @@ import { builtInFolderConcepts, checkIconSet, readIconSet, SET_RULES, setCounts 
 import { drawableConcepts } from './grammar'
 import { parseArtwork, ROOT_SAYS, serializeArtwork } from './parse'
 import { packArtwork, registerShapeTheme, shapeThemes } from './registry'
+import { hasDrawnClaudePlatform } from '../testing/namedServices'
 import { filesOfSet } from './testing/setFiles'
 import { wearsPictureOf } from './wears'
 
@@ -36,7 +37,7 @@ describe('the files a built-in folder holds', () => {
     expect(Object.keys(filesOfSet('slate')).sort()).toEqual([...ids].sort())
   })
 
-  it('are, in Icon tiles, those and one more for each shape of Kiro, of Strands, of the abstract bindings and of the Open Factory Spec, and for Claude Platform, which it has drawn and the other sets wear', () => {
+  it('are, in Icon tiles, those and one more for each shape of Kiro, of Strands, of the abstract bindings and of the Open Factory Spec, and for Claude Platform: shapes that it has drawn and that wear another\'s picture in a set that has not drawn them', () => {
     const ids = builtInFolderConcepts().map((concept) => concept.id)
     const files = Object.keys(filesOfSet('tiles'))
     expect(ids.filter((id) => !files.includes(id))).toEqual([])
@@ -49,11 +50,11 @@ describe('the files a built-in folder holds', () => {
 describe('the seven sets the app ships', () => {
   const sets = shapeThemes().filter((theme) => theme.id !== 'classic')
 
-  it('pass the check an added set passes, each with its 193 files and Icon tiles with thirty-nine more', () => {
+  it('pass the check an added set passes: Icon tiles with its 233 files, a set that has drawn Claude Platform with 194, every other set with 193', () => {
     expect(sets.map((theme) => theme.id)).toEqual(['tiles', 'notation', 'schematic', 'slate', 'pictograms', 'factory-floor', 'silhouettes'])
     for (const theme of sets) {
       const pictures = filesOfSet(theme.id)
-      expect(Object.keys(pictures), theme.id).toHaveLength(theme.id === 'tiles' ? 233 : 193)
+      expect(Object.keys(pictures), theme.id).toHaveLength(theme.id === 'tiles' ? 233 : hasDrawnClaudePlatform(theme.id) ? 194 : 193)
       expect(checkIconSet({ pictures }, { builtIn: true }), theme.id).toEqual([])
     }
   })

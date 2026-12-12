@@ -9,6 +9,9 @@ import { placeOf } from '../openFactory/tree'
 
 export const FACTORY_FIXTURES = fileURLToPath(new URL('../openFactory/fixtures', import.meta.url))
 
+/** The made-up folders that can be read, "busy" the one with the most ways on. */
+export const READABLE = ['tiny', 'ticket-line', 'odd', 'as-the-examples', 'busy']
+
 /** The files of a made-up folder that the spec names, by path. */
 export function fixtureFiles(name: string, at = ''): OpenedFile[] {
   return readdirSync(path.join(FACTORY_FIXTURES, name, at), { withFileTypes: true })

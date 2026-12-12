@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { checkDocument } from '../../api/check'
 import { CLASSIC_THEME } from '../../art/registry'
-import { conceptById } from '../../model/defaults'
+import { conceptById, conceptLook } from '../../model/defaults'
+import type { ConceptSpec } from '../../model/defaults'
 import { explanationOf, wordsOf } from '../../model/explanation'
 import { footprintBounds } from '../../model/geometry'
 import { notMeantToRun } from '../../model/notMeantToRun'
@@ -9,11 +10,13 @@ import type { ArchDocument, DiagramContent, NodeItem } from '../../model/types'
 import { flowShape } from '../quality'
 import { themesUnderTest } from '../testThemes'
 import { c4Model } from './c4Model'
-import { CAST } from './cast'
+import { CAST, standingFree } from './cast'
+import type { ContainerKey } from './cast'
 import { INSIDES } from './insides'
 import { threatsAndFixes } from './threats'
 
 const THEMES = themesUnderTest()
+const KEYS = Object.keys(CAST) as ContainerKey[]
 
 const doc = (theme: string = CLASSIC_THEME): ArchDocument => c4Model(theme)
 
@@ -39,7 +42,12 @@ const said = (drawing: ArchDocument, node: NodeItem): string => wordsOf(explanat
 /** A level as its own drawing, as the checks of a flow read one. */
 const alone = (drawing: ArchDocument, which: Level): ArchDocument => ({ ...drawing, ...level(drawing, which) })
 
-/** What the second line of a box says, by the C4 shape the box is drawn with. */
+/** The C4 shape that says how a box is worded: the shape it is drawn with, or for a container the C4 shape that the cast has for it. */
+const c4ShapeOf = (node: NodeItem): string => Object.values(CAST).find((container) => container.label === node.label)?.concept ?? node.concept ?? ''
+/** How a shape is drawn: its words, its outline or its picture, and its size. */
+const look = (node: NodeItem): unknown[] => [node.label, node.kind, node.art, node.size]
+
+/** What the second line of a box says, by the C4 shape that says how the box is worded. */
 const SECOND_LINE: Readonly<Record<string, RegExp>> = {
   'c4-person': /^\[Person\]$/,
   'c4-software-system': /^\[Software system\]$/,
@@ -76,21 +84,21 @@ describe('a bike share in three levels', () => {
     ])
   })
 
-  it('opens the bike share into its eight containers, a database and a message queue among them, in the diagram inside it', () => {
+  it('opens the bike share into its eight containers in the diagram inside it: seven as the shape of their kind, the dock as a C4 container', () => {
     const drawing = doc()
     const system = shapes(drawing, 'context').find((node) => called(node) === 'Bike share')
     expect(system?.explodesTo).toBe(LEVELS.containers)
     expect(drawing.diagrams?.[LEVELS.containers].name).toBe('Containers of the bike share')
     expect(level(drawing, 'containers').layers.map((layer) => layer.name)).toEqual(['Containers'])
     expect(drawn(drawing, 'containers')).toEqual([
-      ["Rider's app", 'c4-container'],
-      ['Workshop page', 'c4-container'],
+      ["Rider's app", 'client'],
+      ['Workshop page', 'client'],
       ['Dock', 'c4-container'],
-      ['Gateway', 'c4-container'],
-      ['Dock events', 'c4-queue'],
-      ['Rentals', 'c4-container'],
-      ['Payments', 'c4-container'],
-      ['Rentals database', 'c4-database'],
+      ['Gateway', 'gateway'],
+      ['Dock events', 'queue'],
+      ['Rentals', 'service'],
+      ['Payments', 'service'],
+      ['Rentals database', 'database'],
     ])
     expect(lines(drawing, 'containers')).toEqual([
       ["Rider's app", 'Gateway', 'Asks for a bike [JSON/HTTPS]'],
@@ -117,10 +125,10 @@ describe('a bike share in three levels', () => {
     ])
   })
 
-  it('draws every container as the cast of the bike share has it: its shape, its words and what it does', () => {
+  it('draws every container as the cast of the bike share has it: the shape of its kind, its words and what it does', () => {
     const drawing = doc()
     const does = (node: NodeItem): string => said(drawing, node).replace(/ Open it to see [^.]+\.$/, '')
-    expect(shapes(drawing, 'containers').map((node) => [node.concept, node.label, does(node)])).toEqual(Object.values(CAST).map((container) => [container.concept, container.label, container.says]))
+    expect(shapes(drawing, 'containers').map((node) => [node.concept, node.label, does(node)])).toEqual(KEYS.map((key) => [standingFree(key).concept, CAST[key].label, CAST[key].says]))
   })
 
   it('opens the rentals container into its five components, in the diagram inside it', () => {
@@ -205,14 +213,14 @@ describe('a bike share in three levels', () => {
     expect(blocked).toEqual([])
   })
 
-  it('words every box as C4 does, with a shape of the pack “C4 model”: the name on the first line, and on the second its kind in square brackets, with the technology after a colon on a container', () => {
+  it('words every box as C4 does: the name on the first line, and on the second its kind in square brackets, with the technology after a colon on a container; every shape is one of the pack “C4 model” but a container that wears the shape of its kind', () => {
     const drawing = doc()
     for (const which of Object.keys(LEVELS) as Level[]) {
       for (const node of shapes(drawing, which)) {
-        expect(conceptById(node.concept ?? '')?.name, node.label).toMatch(/^C4 /)
+        expect(conceptById(c4ShapeOf(node))?.name, node.label).toMatch(/^C4 /)
         const [first, second, ...more] = node.label.split('\n')
         expect(first, node.label).toMatch(/^[A-Z][A-Za-z' ]+$/)
-        expect(second, node.label).toMatch(SECOND_LINE[node.concept ?? ''])
+        expect(second, node.label).toMatch(SECOND_LINE[c4ShapeOf(node)])
         expect(more, node.label).toEqual([])
       }
     }
@@ -265,11 +273,23 @@ describe.each(THEMES)('a bike share in three levels, in the %s theme', (theme) =
     expect(checkDocument(doc(theme)).map((finding) => finding.message)).toEqual([])
   })
 
-  it('stays the plain C4 outline: every shape is drawn as its own kind, with no picture', () => {
+  it('draws the context and the components as their plain C4 outline, the dock too, and each other container as the set draws the shape of its kind', () => {
     const plain = doc(CLASSIC_THEME)
     const themed = doc(theme)
-    for (const which of Object.keys(LEVELS) as Level[]) {
-      expect(shapes(themed, which).map((node) => [node.label, node.kind, node.size, node.art]), which).toEqual(shapes(plain, which).map((node) => [node.label, node.kind, node.size, undefined]))
+    for (const which of ['context', 'components'] as const) {
+      expect(shapes(themed, which).map(look), which).toEqual(shapes(plain, which).map((node) => [node.label, node.kind, undefined, node.size]))
+    }
+    const inTheSet = KEYS.map((key) => conceptLook(conceptById(standingFree(key).concept) as ConceptSpec, theme))
+    expect(shapes(themed, 'containers').map((node) => [node.label, node.kind, node.art])).toEqual(KEYS.map((key, at) => [CAST[key].label, inTheSet[at].kind, inTheSet[at].art]))
+  })
+
+  it('draws a container the same on every sheet on which it stands free of a machine: the containers, the two tasks, the messages and the two systems that others build', () => {
+    const drawing = doc(theme)
+    const amongContainers = new Map(shapes(drawing, 'containers').map((node) => [node.label, look(node)]))
+    for (const sheet of ['g_p_rider', 'g_p_mechanic', 'g_m_dock_events', 'g_x_payments', 'g_x_maps']) {
+      const ours = Object.values(drawing.diagrams?.[sheet]?.nodes ?? {}).filter((node) => amongContainers.has(node.label))
+      expect(ours.length, sheet).toBeGreaterThan(0)
+      expect(ours.map(look), sheet).toEqual(ours.map((node) => amongContainers.get(node.label)))
     }
   })
 

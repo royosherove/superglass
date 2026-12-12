@@ -4,7 +4,7 @@ import { createFromOps } from '../api/ops'
 import type { ArchDocument } from '../model/types'
 import { FACTORY_LIMITS, isFactName } from '../model/validate'
 import { conceptById } from '../model/defaults'
-import { factoryOf, fixtureFiles } from '../testing/factoryFolders'
+import { factoryOf, fixtureFiles, READABLE } from '../testing/factoryFolders'
 import { drawFactory, wordDrawn } from './draw'
 import type { DrawOp, FactoryDrawing } from './draw'
 import { factOf, FIELDS, LAYERS, STAGES_INSIDE } from './fields'
@@ -36,9 +36,6 @@ function linesOf(doc: ArchDocument): string[] {
 const shapes = (ops: readonly DrawOp[]) => ops.filter((op) => op.op === 'addShape')
 const facts = (ops: readonly DrawOp[], id: string) => shapes(ops).find((op) => op.id === id)?.factory?.facts
 
-/** The made-up folders that can be read, "busy" the one with the most ways on. */
-const READABLE = ['tiny', 'ticket-line', 'odd', 'as-the-examples', 'busy']
-
 describe('the drawing of a factory folder', () => {
   it('the operations of the made-up folder "ticket-line", whole', () => {
     expect(drawn('ticket-line').ops).toEqual([
@@ -46,41 +43,40 @@ describe('the drawing of a factory folder', () => {
     { op: 'addLayer', id: 'workers', name: 'Workers' },
     { op: 'addLayer', id: 'blueprint', name: 'Blueprint' },
     { op: 'addLayer', id: 'automations', name: 'Automations' },
-    { op: 'addShape', id: 'configuration-1', concept: 'open-factory-configuration', layer: 'factory', label: 'ticket-line', factory: { facts: { schemaVersion: '0.1', 'workerDefaults.model': 'auto' } } },
-    { op: 'addShape', id: 'runner-1', concept: 'open-factory-runner', layer: 'factory', label: 'linux-small', factory: { facts: { os: 'linux', arch: 'x86_64', dockerImage: 'node:22-bookworm', vcpus: '2', memoryGb: '4' } } },
-    { op: 'addShape', id: 'foreman-1', concept: 'open-factory-foreman', layer: 'workers', label: 'foreman', factory: { facts: { workerRole: 'foreman' } } },
-    { op: 'addShape', id: 'worker-1', concept: 'open-factory-worker', layer: 'workers', label: 'coder', factory: { facts: { workerRole: 'implement' } } },
-    { op: 'addShape', id: 'worker-2', concept: 'open-factory-worker', layer: 'workers', label: 'reviewer', factory: { facts: { workerRole: 'review', model: 'auto' } } },
-    { op: 'addShape', id: 'skill-1', concept: 'skill', layer: 'workers', label: 'ticket-reply' },
-    { op: 'addShape', id: 'start-1', concept: 'open-factory-start', layer: 'blueprint' },
-    { op: 'addShape', id: 'stage-1', concept: 'open-factory-stage', layer: 'blueprint', label: 'triage' },
-    { op: 'addShape', id: 'stage-2', concept: 'open-factory-stage', layer: 'blueprint', label: 'fix' },
-    { op: 'addShape', id: 'stage-3', concept: 'open-factory-stage', layer: 'blueprint', label: 'review' },
-    { op: 'addShape', id: 'stage-4', concept: 'open-factory-stage', layer: 'blueprint', label: 'reply' },
-    { op: 'addShape', id: 'gate-1', concept: 'open-factory-gate', layer: 'blueprint', label: 'refund-approval' },
-    { op: 'addShape', id: 'end-1', concept: 'open-factory-end', layer: 'blueprint' },
-    { op: 'addShape', id: 'automation-1', concept: 'open-factory-automation', layer: 'automations', label: 'New ticket' },
-    { op: 'addShape', id: 'automation-2', concept: 'open-factory-automation', layer: 'automations', label: 'nightly-sweep', factory: { facts: { enabled: 'true' } } },
-    { op: 'addShape', id: 'webhook-1', concept: 'open-factory-webhook', layer: 'automations', label: 'helpdesk', factory: { facts: { authMode: 'signature', secretName: 'HELPDESK_WEBHOOK_SECRET', enabled: 'true' } } },
-    { op: 'addShape', id: 'scorer-1', concept: 'open-factory-scorer', layer: 'factory', label: 'Reply quality', factory: { facts: { passingScore: '0.8', samplingRate: '50' } } },
-    { op: 'connect', id: 'line-1', from: 'configuration-1', to: 'runner-1', factory: { role: 'uses' } },
-    { op: 'connect', id: 'line-2', from: 'worker-1', to: 'runner-1' },
-    { op: 'connect', id: 'line-3', from: 'start-1', to: 'stage-1' },
-    { op: 'connect', id: 'line-4', from: 'stage-1', to: 'stage-2' },
-    { op: 'connect', id: 'line-5', from: 'stage-1', to: 'stage-4' },
-    { op: 'connect', id: 'line-6', from: 'stage-1', to: 'foreman-1' },
-    { op: 'connect', id: 'line-7', from: 'stage-2', to: 'stage-3' },
-    { op: 'connect', id: 'line-8', from: 'stage-2', to: 'worker-1' },
-    { op: 'connect', id: 'line-9', from: 'stage-3', to: 'stage-2' },
-    { op: 'connect', id: 'line-10', from: 'stage-3', to: 'stage-4' },
-    { op: 'connect', id: 'line-11', from: 'stage-3', to: 'worker-2' },
-    { op: 'connect', id: 'line-12', from: 'stage-4', to: 'end-1' },
-    { op: 'connect', id: 'line-13', from: 'stage-4', to: 'gate-1' },
-    { op: 'connect', id: 'line-14', from: 'stage-4', to: 'foreman-1' },
-    { op: 'connect', id: 'line-15', from: 'automation-1', to: 'start-1' },
-    { op: 'connect', id: 'line-16', from: 'automation-2', to: 'start-1' },
-    { op: 'connect', id: 'line-17', from: 'scorer-1', to: 'stage-4' },
-    { op: 'layout', direction: 'right', spacing: { rank: 140, node: 100 } },
+    { op: 'addShape', id: 'configuration-1', concept: 'open-factory-configuration', layer: 'factory', label: 'ticket-line', factory: { facts: { schemaVersion: '0.1', 'workerDefaults.model': 'auto' } }, position: { x: -800, z: 480 } },
+    { op: 'addShape', id: 'runner-1', concept: 'open-factory-runner', layer: 'factory', label: 'linux-small', factory: { facts: { os: 'linux', arch: 'x86_64', dockerImage: 'node:22-bookworm', vcpus: '2', memoryGb: '4' } }, position: { x: -480, z: 480 } },
+    { op: 'addShape', id: 'foreman-1', concept: 'open-factory-foreman', layer: 'workers', label: 'foreman', factory: { facts: { workerRole: 'foreman' } }, position: { x: -800, z: 240 } },
+    { op: 'addShape', id: 'worker-1', concept: 'open-factory-worker', layer: 'workers', label: 'coder', factory: { facts: { workerRole: 'implement' } }, position: { x: -480, z: 240 } },
+    { op: 'addShape', id: 'worker-2', concept: 'open-factory-worker', layer: 'workers', label: 'reviewer', factory: { facts: { workerRole: 'review', model: 'auto' } }, position: { x: -160, z: 240 } },
+    { op: 'addShape', id: 'skill-1', concept: 'skill', layer: 'workers', label: 'ticket-reply', position: { x: 160, z: 240 } },
+    { op: 'addShape', id: 'start-1', concept: 'open-factory-start', layer: 'blueprint', position: { x: -800, z: -200 } },
+    { op: 'addShape', id: 'stage-1', concept: 'open-factory-stage', layer: 'blueprint', label: 'triage', position: { x: -480, z: -200 } },
+    { op: 'addShape', id: 'stage-2', concept: 'open-factory-stage', layer: 'blueprint', label: 'fix', position: { x: -160, z: -200 } },
+    { op: 'addShape', id: 'stage-3', concept: 'open-factory-stage', layer: 'blueprint', label: 'review', position: { x: 160, z: -200 } },
+    { op: 'addShape', id: 'stage-4', concept: 'open-factory-stage', layer: 'blueprint', label: 'reply', position: { x: 480, z: -200 } },
+    { op: 'addShape', id: 'gate-1', concept: 'open-factory-gate', layer: 'blueprint', label: 'refund-approval', position: { x: 480, z: 0 } },
+    { op: 'addShape', id: 'end-1', concept: 'open-factory-end', layer: 'blueprint', position: { x: 800, z: -200 } },
+    { op: 'addShape', id: 'automation-1', concept: 'open-factory-automation', layer: 'automations', label: 'New ticket', position: { x: -800, z: -480 } },
+    { op: 'addShape', id: 'automation-2', concept: 'open-factory-automation', layer: 'automations', label: 'nightly-sweep', factory: { facts: { enabled: 'true' } }, position: { x: -480, z: -480 } },
+    { op: 'addShape', id: 'webhook-1', concept: 'open-factory-webhook', layer: 'automations', label: 'helpdesk', factory: { facts: { authMode: 'signature', secretName: 'HELPDESK_WEBHOOK_SECRET', enabled: 'true' } }, position: { x: -160, z: -480 } },
+    { op: 'addShape', id: 'scorer-1', concept: 'open-factory-scorer', layer: 'factory', label: 'Reply quality', factory: { facts: { passingScore: '0.8', samplingRate: '50' } }, position: { x: -160, z: 480 } },
+    { op: 'connect', id: 'line-1', from: 'configuration-1', to: 'runner-1', factory: { role: 'uses' }, fromSide: 'e', toSide: 'w' },
+    { op: 'connect', id: 'line-2', from: 'worker-1', to: 'runner-1', fromSide: 'e', fromOffset: 0.3, toSide: 'n', waypoints: [{ x: -350, z: 390 }, { x: -480, z: 390 }] },
+    { op: 'connect', id: 'line-3', from: 'start-1', to: 'stage-1', fromSide: 'e', toSide: 'w' },
+    { op: 'connect', id: 'line-4', from: 'stage-1', to: 'stage-2', fromSide: 'e', toSide: 'w' },
+    { op: 'connect', id: 'line-5', from: 'stage-1', to: 'stage-4', fromSide: 'n', fromOffset: 0.4, toSide: 'n', waypoints: [{ x: 480, z: -300 }] },
+    { op: 'connect', id: 'line-6', from: 'stage-1', to: 'foreman-1', fromSide: 'e', fromOffset: 0.3, toSide: 'n', waypoints: [{ x: -350, z: 150 }, { x: -800, z: 150 }] },
+    { op: 'connect', id: 'line-7', from: 'stage-2', to: 'stage-3', fromSide: 'e', toSide: 'w' },
+    { op: 'connect', id: 'line-8', from: 'stage-2', to: 'worker-1', fromSide: 'e', fromOffset: 0.3, toSide: 'n', waypoints: [{ x: -30, z: 140 }, { x: -480, z: 140 }] },
+    { op: 'connect', id: 'line-9', from: 'stage-3', to: 'stage-2', fromSide: 'n', fromOffset: -0.4, toSide: 'n', waypoints: [{ x: -160, z: -290 }] },
+    { op: 'connect', id: 'line-10', from: 'stage-3', to: 'stage-4', fromSide: 'e', toSide: 'w' },
+    { op: 'connect', id: 'line-11', from: 'stage-3', to: 'worker-2', fromSide: 'e', fromOffset: 0.3, toSide: 'n', waypoints: [{ x: 290, z: 130 }, { x: -160, z: 130 }] },
+    { op: 'connect', id: 'line-12', from: 'stage-4', to: 'end-1', fromSide: 'e', toSide: 'w' },
+    { op: 'connect', id: 'line-13', from: 'stage-4', to: 'gate-1', fromSide: 'e', fromOffset: 0.6, toSide: 'e', waypoints: [{ x: 600, z: 0 }] },
+    { op: 'connect', id: 'line-14', from: 'stage-4', to: 'foreman-1', fromSide: 'e', fromOffset: 0.3, toSide: 'n', waypoints: [{ x: 610, z: 120 }, { x: -800, z: 120 }] },
+    { op: 'connect', id: 'line-15', from: 'automation-1', to: 'start-1', fromSide: 'e', fromOffset: 0.6, toSide: 'n', waypoints: [{ x: -660, z: -310 }, { x: -800, z: -310 }] },
+    { op: 'connect', id: 'line-16', from: 'automation-2', to: 'start-1', fromSide: 'e', fromOffset: 0.6, toSide: 'n', waypoints: [{ x: -340, z: -320 }, { x: -800, z: -320 }] },
+    { op: 'connect', id: 'line-17', from: 'scorer-1', to: 'stage-4', fromSide: 'n', fromOffset: 0.4, toSide: 'n', waypoints: [{ x: 330, z: 380 }, { x: 330, z: -330 }, { x: 480, z: -330 }] },
     { op: 'setFactory', picture: true },
     ])
   })

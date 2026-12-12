@@ -16,11 +16,11 @@ describe('the messages on the queue of the bike share', () => {
   it('draws the gateway that writes west of the three messages and the rentals service that reads them east, each container worded as the cast has it', () => {
     const { diagram } = inside('m_dock_events')
     expect(boxes(diagram)).toEqual([
-      ['Gateway / [Container: Go]', 'c4-container', [-400, 0]],
+      ['Gateway / [Container: Go]', 'gateway', [-400, 0]],
       ['Bike taken / [Message]', 'no concept', [0, -240]],
       ['Bike returned / [Message]', 'no concept', [0, 0]],
       ['Dock fault / [Message]', 'no concept', [0, 240]],
-      ['Rentals / [Container: Java]', 'c4-container', [400, 0]],
+      ['Rentals / [Container: Java]', 'service', [400, 0]],
     ])
     const [gateway, , , , rentals] = Object.values(diagram.nodes)
     expect([gateway.label, rentals.label]).toEqual([CAST.gateway.label, CAST.rentals.label])

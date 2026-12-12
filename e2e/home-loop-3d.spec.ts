@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
-import { homeLoopCount, homeLoopHeights, homeLoopPoint, nodeCount, openApp, ui, viewAtRest } from './helpers.ts'
+import { homeLoopCount, homeLoopHeights, nodeCount, openApp, ui, viewAtRest } from './helpers.ts'
 import { pressChord } from './keys.ts'
 import { shapeMenu } from './shape-menu.ts'
 
@@ -37,6 +37,7 @@ interface Spot {
   y: number
   z: number
   clone(): Spot
+  set(x: number, y: number, z: number): Spot
   project(camera: unknown): Spot
 }
 
@@ -79,9 +80,41 @@ async function onArch(page: Page, id: string): Promise<{ x: number; y: number }>
   return heights!.highestOnPage
 }
 
-/** A point of the way out of a drawn loop, on the floor, on the page. */
-async function onFloor(page: Page, id: string): Promise<{ x: number; y: number }> {
-  const at = await homeLoopPoint(page, id)
+interface DashedLines {
+  userData: { homeLoopsDrawn?: Map<string, { sheaf: string; firstShadow: number; shadows: number }> }
+  getObjectByName(name: string): { geometry: { attributes: { instanceStart: { data: { array: Float32Array } } } } } | undefined
+}
+
+/**
+ * A place on the floor by the dashed line of a drawn loop, on the page: a quarter of the way along its longest
+ * piece on the floor, from the home's side; with `aside`, moved across that piece by this share of its length, to
+ * the left as the loop goes out, and to the right where the share is under nothing.
+ */
+async function onFloor(page: Page, id: string, aside = 0): Promise<{ x: number; y: number }> {
+  const at = await page.evaluate(
+    ({ loopId, aside }) => {
+      const { bridge } = window.__app
+      const loops = (bridge.root!.scene as unknown as { getObjectByName(name: string): DashedLines | undefined }).getObjectByName('home-loops')
+      const stands = loops?.userData.homeLoopsDrawn?.get(loopId)
+      const line = stands && loops?.getObjectByName(`home-loop-shadows:${stands.sheaf}`)
+      if (!stands || !line || stands.shadows === 0) return null
+      // A piece is six numbers: where it begins and where it ends. The line begins on the side of the end, on the floor, and each piece of it there runs toward the home; a name cuts it into pieces.
+      const all = line.geometry.attributes.instanceStart.data.array
+      const floor = all[stands.firstShadow * 6 + 1]
+      let [fromX, fromZ, toX, toZ] = [0, 0, 0, 0]
+      for (let piece = stands.firstShadow; piece < stands.firstShadow + stands.shadows; piece++) {
+        const [x, y, z, endX, endY, endZ] = all.slice(piece * 6, piece * 6 + 6)
+        if (y === floor && endY === floor && Math.hypot(endX - x, endZ - z) > Math.hypot(toX - fromX, toZ - fromZ)) [fromX, fromZ, toX, toZ] = [x, z, endX, endZ]
+      }
+      const [runX, runZ] = [fromX - toX, fromZ - toZ]
+      const camera = bridge.root!.camera
+      camera.updateMatrixWorld()
+      const v = (camera.position as unknown as Spot).clone().set(toX + runX / 4 + runZ * aside, floor, toZ + runZ / 4 - runX * aside).project(camera)
+      const rect = bridge.root!.gl.domElement.getBoundingClientRect()
+      return { x: rect.left + ((v.x + 1) / 2) * rect.width, y: rect.top + ((1 - v.y) / 2) * rect.height }
+    },
+    { loopId: id, aside },
+  )
   expect(at, id).not.toBeNull()
   return at!
 }
@@ -142,10 +175,18 @@ test('in the 3D view a click on the arch of a loop picks it, a click on its line
     await picked(page, null)
   })
 
-  await test.step('a click on its line on the floor picks it, and a click on empty space lets it go', async () => {
-    const floor = await onFloor(page, 'h_review')
+  await test.step('a click on its line on the floor picks it, a click beside that line picks nothing, and a click on empty space lets it go', async () => {
+    // The loop to the south-east lies alone and in the open: its dashed line runs under no shape and beside no other loop.
+    const floor = await onFloor(page, 'h_approver')
     await page.mouse.click(floor.x, floor.y)
-    await picked(page, 'h_review')
+    await picked(page, 'h_approver')
+    // On the floor beside it, where the flat view draws the ring and further off than the reach of a click, there is nothing of the loop: no arch stands between that place and the eye.
+    const beside = await onFloor(page, 'h_approver', -0.4)
+    expect(Math.hypot(beside.x - floor.x, beside.y - floor.y)).toBeGreaterThan(20)
+    await page.mouse.click(beside.x, beside.y)
+    await picked(page, null)
+    await page.mouse.click(floor.x, floor.y)
+    await picked(page, 'h_approver')
     // Over the highest arch of the five there is nothing but the background.
     const tops = await Promise.all(LOOPS.map((id) => onArch(page, id)))
     const highest = tops.reduce((top, one) => (one.y < top.y ? one : top))

@@ -29,8 +29,8 @@ export const HOME_LOOP_LOOK = {
 
 /**
  * Under its arch a loop has a shadow: one thin dashed line on the floor straight under the arch, from foot to
- * foot, and upright from there to the middle of the arch; between two layers also upright from where the way out
- * ends to the height of the base of the end. In world units.
+ * foot, and upright from there to the middle of the arch; between two layers also upright from where that line
+ * ends, on the side of the end, to the height of the base of the end. In world units.
  */
 export const HOME_LOOP_SHADOW = {
   /** The line's width. */
@@ -237,15 +237,17 @@ export function drawnHomeLoop(laid: LaidHomeLoop, home: NodeItem, end: NodeItem 
 }
 
 /**
- * The arrowhead of an arch: its tip on the last point, where the arch comes down on the home, pointing along the
- * last piece. It is as round as it is steep. None on a loop too short for arrowheads, and none without an arch.
+ * An arrowhead with its tip on the last point of a piece, pointing along it: where an arch comes down on the
+ * home, and at the end of the line on the floor under it. It is as round as it is steep. None on a loop too short
+ * for arrowheads, none without a piece or on one of no length, and where it must lie on the piece from its tip to
+ * its foot (`whole`), none on a piece shorter than it.
  */
-function landingHead(laid: LaidHomeLoop, arch: readonly Vec3[]): HeadPlacement[] {
-  if (laid.rx < HOME_LOOP_LOOK.leastHeadRx || arch.length < 2) return []
-  const [from, at] = arch.slice(-2)
+function headAtEndOf(laid: LaidHomeLoop, [from, at]: readonly Vec3[], whole = false): HeadPlacement[] {
+  if (laid.rx < HOME_LOOP_LOOK.leastHeadRx || !at) return []
   const run = Math.hypot(at.x - from.x, at.y - from.y, at.z - from.z)
-  const direction = { x: (at.x - from.x) / run, y: (at.y - from.y) / run, z: (at.z - from.z) / run }
   const { length, width } = arrowSize(HOME_LOOP_LOOK.width)
+  if (run === 0 || (whole && run < length)) return []
+  const direction = { x: (at.x - from.x) / run, y: (at.y - from.y) / run, z: (at.z - from.z) / run }
   return [{ kind: 'arrow', at, direction, length, width, thickness: headThickness(width, Math.abs(direction.y)) }]
 }
 
@@ -267,37 +269,45 @@ function underArch(laid: LaidHomeLoop, outside: ArchSpan | null, under: readonly
 }
 
 /**
- * Between two layers, the upright piece from where the drawn way out ends (`wayOut`: its pieces) to the height of
- * the base of the end: it says which shape the loop reaches. None on one layer, and none where no way out is drawn.
+ * Between two layers, the upright piece from where the loop is drawn out to on the floor (`reaches`) to the height
+ * of the base of the end: it says which shape the loop reaches. None on one layer, and none where nothing of the
+ * loop is drawn out on the floor.
  */
-function uprightToEnd(home: NodeItem, end: NodeItem, wayOut: readonly Vec3[], endBase: number): Vec3[] {
-  const last = wayOut.at(-1)
-  if (!last || home.layerId === end.layerId) return []
-  return [last, { x: last.x, y: endBase, z: last.z }]
+function uprightToEnd(home: NodeItem, end: NodeItem, reaches: Vec3 | undefined, endBase: number): Vec3[] {
+  if (!reaches || home.layerId === end.layerId) return []
+  return [reaches, { x: reaches.x, y: endBase, z: reaches.z }]
 }
 
 /**
- * What the 3D view draws of a laid loop between its two shapes. Its way out lies where the flat view draws it,
- * with its arrowhead. Its way back stands up as an arch from the top of its end to the top of its home, in an
- * upright plane through its two feet (geometry/homeLoopArch.ts), with its arrowhead where it lands. Straight
- * under the arch lies its shadow, in the colour of the loop mixed toward the background.
+ * What the 3D view draws of a laid loop between its two shapes. Its way back stands up as an arch from the top
+ * of its end to the top of its home, in an upright plane through its two feet (geometry/homeLoopArch.ts), with
+ * its arrowhead where it lands. Straight under the arch lies its shadow, in the colour of the loop mixed toward
+ * the background. A loop that stands so is its arch and that line alone: the line on the floor is its way out,
+ * with an arrowhead at its end on the side of the end, and the way out of the flat view is not drawn. A loop with
+ * no such arch (its way back never comes out from under its shapes, or it winds round a pair that stand over
+ * each other) keeps its way out where the flat view draws it, with its arrowhead.
  */
 export function archedHomeLoop(laid: LaidHomeLoop, home: NodeItem, end: NodeItem, color: Color, background: Color, level: number, heights: ArchHeights): DrawnHomeLoop {
   const y = level + HOME_LOOP_LOOK.lift
   const spans = shownSpans(laid, home, end)
   const arch = archPoints(laid, home, end, heights, Math.PI / piecesOfHalf(laid))
-  const wayOut = spanSegments(laid, spans.wayOut, y)
   const tint = tintOn(color, background)
   const outside = archSpan(laid, home, end)
   const under = outside ? underArchSpans(laid, home, end, outside) : []
+  const beneath = underArch(laid, outside, under, archMiddle(laid, home, end, heights), y)
+  const upright = outside !== null && !outside.winds
+  const wayOut = upright ? [] : spanSegments(laid, spans.wayOut, y)
+  // The line under an upright arch begins at the end of the loop: its first piece runs from there toward the home.
+  const [atEnd, towardHome] = beneath
+  const goesOut = upright ? headAtEndOf(laid, [towardHome, atEnd], true) : ringHeads(laid, { wayOut: spans.wayOut, wayBack: [] }, y)
   return {
     segments: [...wayOut, ...arch.slice(1).flatMap((point, at) => [arch[at], point])],
-    heads: [...ringHeads(laid, { wayOut: spans.wayOut, wayBack: [] }, y), ...landingHead(laid, arch)],
+    heads: [...goesOut, ...headAtEndOf(laid, arch.slice(-2))],
     color: tint,
     shown: [...spans.wayOut, ...spans.wayBack],
     height: y,
     shadow: {
-      pieces: [...underArch(laid, outside, under, archMiddle(laid, home, end, heights), y), ...uprightToEnd(home, end, wayOut, heights.endBase)],
+      pieces: [...beneath, ...uprightToEnd(home, end, upright ? atEnd : wayOut.at(-1), heights.endBase)],
       color: mix(tint, background, HOME_LOOP_SHADOW.toBackground),
     },
     ...(outside && { arch: { outside, heights, under } }),

@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
+import { conceptById, conceptLook } from '../../../model/defaults'
+import type { ConceptSpec } from '../../../model/defaults'
 import type { DiagramContent, NodeItem } from '../../../model/types'
-import { CAST } from '../cast'
+import { CAST, standingFree } from '../cast'
+import type { ContainerKey } from '../cast'
 import { c4Model } from '../c4Model'
 import { THEMES } from './messagesAndTables.testkit'
 
@@ -28,7 +31,7 @@ describe.each(THEMES)('a system that others build, opened in the bike share, in 
     }
   })
 
-  it('draws each part inside the frame as a container, grey as the system is, and each container of the bike share outside the frame as the cast has it, with no picture', () => {
+  it('draws each part inside the frame as a container, grey as the system is, with no picture, and each container of the bike share outside the frame as the shape of its kind', () => {
     for (const { system, diagram } of systemsOfOthers(theme)) {
       const shapes = Object.values(diagram?.nodes ?? {})
       const frame = shapes.find((node) => node.kind === 'zone') as NodeItem
@@ -42,8 +45,9 @@ describe.each(THEMES)('a system that others build, opened in the bike share, in 
       const ours = boxes.filter((node) => !within(frame, node))
       expect(ours.length, system.label).toBeGreaterThanOrEqual(1)
       for (const box of ours) {
-        const container = Object.values(CAST).find(({ label }) => label === box.label)
-        expect([box.concept, box.art], box.label).toEqual([container?.concept, undefined])
+        const key = (Object.keys(CAST) as ContainerKey[]).find((one) => CAST[one].label === box.label) as ContainerKey
+        const inTheSet = conceptLook(conceptById(standingFree(key).concept) as ConceptSpec, theme)
+        expect([box.concept, box.kind, box.art], box.label).toEqual([standingFree(key).concept, inTheSet.kind, inTheSet.art])
         expect(box.style.fill, box.label).not.toBe(system.style.fill)
       }
     }

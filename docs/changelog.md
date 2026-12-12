@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+- The tab "Loop engineering" (File, Browse examples) has a second example: "The inner loop" shows the checks
+  a coding agent runs in its own session, each on a loop that answers within seconds, beside the slower
+  loops out to CI and to a person.
+- In the icon sets Factory floor, Pictograms and Silhouettes, Claude Platform is drawn like Claude Code with one
+  part in its own colour, as in Icon tiles. Choose a set in the Library under Icon set.
+- In the example "A bike share in three levels" under "C4", open Bike share to see its containers: the rider's
+  app, the workshop page, the gateway, the queue, the two services and the database are now drawn with the
+  picture of their kind from the Architecture pack, each with its C4 words. Choose another icon set and they
+  follow it.
+- A drawing made with `superglass new --from-open-factory` shows the stages in one row from left to right,
+  what starts the work above them, and the workers and the factory below.
+- In the 3D view, a loop is drawn as its arch and the thin dashed line on the floor under it. An arrowhead at
+  each end shows which way it runs, and a click on the arch or on the dashed line picks the loop.
 - The microphone beside Send in the agent chat is now there on a plain diagram (Basic) too, not only in AI
   factory, so the simple UI shows it without a switch to AI factory. "Talk to the agent" and "How the app
   hears…" are in the list of commands and in the Agent menu there as well.
@@ -43,8 +56,8 @@
   shows a change on its way to production and the five loops that can send it back to the coding agent. Press
   Play in the 2D view to watch small arrowheads travel round each loop.
 - In the C4 model pack a database is now green, a message queue orange and a deployment node grey-blue, so
-  the kinds of shape in a C4 diagram are easy to tell apart. Open an example under C4 to see it. Shapes in
-  drawings you saved keep their colour.
+  the kinds of shape in a C4 diagram are easy to tell apart. Open the example "Where a bike share runs" under
+  C4 to see it. Shapes in drawings you saved keep their colour.
 - In AI factory, the dots that show which way a shape's connectors carry work now move on the drawing too:
   rest the pointer on a shape, and while its card shows, small dots in each connector's colour move along its
   connectors, toward the shape on what comes in and away from it on what goes out, in the flat view and in the
@@ -98,7 +111,7 @@
 - Zoomed out, the title of a zone that opens a diagram stays clear of the mark in the zone's corner: a long
   line breaks before the mark, in the flat view and in 3D. Try the example Where a bike share runs.
 - In the 3D view, each loop has a thin dashed line on the floor under its arch. A loop between two layers also
-  has a thin dashed line from the end of its way out up or down to the shape it reaches. When you zoom out in
+  has a thin dashed line from the end of that line up or down to the shape it reaches. When you zoom out in
   the 3D view, the lines of loops stay thicker than before, so they are easier to see.
 - The marker on what is selected can appear only after you go to an item: in Settings, under Look, set Appears
   to After going to an item. It then appears when Go to, Go back, Go forward or a key that selects the next
@@ -144,8 +157,8 @@
 - In the 2D view, select two shapes (click one, hold Shift and click the other) and right-click either of them:
   the menu has "Add a loop", which makes a loop from the first shape to the second. Alt+Shift+L (Option+Shift+L
   on a Mac) does the same.
-- The 3D view draws loops: the way out lies on the floor of its shape's layer and the way back rises over it
-  as an arch. A longer loop rises higher.
+- The 3D view draws loops: the way back rises over the floor of its shape's layer as an arch. A longer loop
+  rises higher.
 - In the 2D view, a loop can run between two shapes on different layers.
 - `superglass pack list` lists the packs installed in a workspace, and `superglass pack remove <id>` takes
   one out. A removed pack is moved to `packs/.removed/`, never deleted: install it again from there to bring

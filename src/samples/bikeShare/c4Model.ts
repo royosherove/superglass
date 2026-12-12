@@ -16,10 +16,11 @@ import { INSIDES, uses } from './insides'
  * service behind it with its database, the queue that holds what the docks report, and the payments service
  * that the rentals service asks for each charge. The diagram inside the rentals service shows its components.
  *
- * Every shape is one of the pack "C4 model" and is worded as C4 words a box: its name, and under it its kind in
- * square brackets, with the technology after a colon on a container. A line says what goes over it, and between
- * two containers a second line says how. What a thing does is its explanation, and the explanation of a
- * shape that opens ends with what is inside it.
+ * Every shape is one of the pack "C4 model", but a container that the cast draws as the shape of its kind, and
+ * each is worded as C4 words a box: its name, and under it its kind in square brackets, with the technology
+ * after a colon on a container. A line says what goes over it, and between two containers a second line says
+ * how. What a thing does is its explanation, and the explanation of a shape that opens ends with what is inside
+ * it.
  *
  * The diagrams inside are the rows of a list: each row names the shapes that open its diagram, and this
  * drawing says on which of its sheets such a shape stands.

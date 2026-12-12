@@ -1,7 +1,7 @@
 import { conceptById } from '../../../model/defaults'
 import type { ContentBuilder } from '../../builder'
 import { layerTint } from '../../palette'
-import { boxed, CAST } from '../cast'
+import { boxed, standingFree } from '../cast'
 import type { ContainerKey } from '../cast'
 
 /**
@@ -36,5 +36,5 @@ export function addSeenFromOutside(d: ContentBuilder, system: string, parts: rea
 
 /** Draws a container of the bike share west of the frame, on the row `z`. */
 export function addOurs(d: ContentBuilder, key: ContainerKey, z: number): void {
-  d.shape(LAYER, key, { concept: CAST[key].concept, label: CAST[key].label, at: [X.ours, z] })
+  d.shape(LAYER, key, { ...standingFree(key), at: [X.ours, z] })
 }

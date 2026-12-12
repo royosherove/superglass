@@ -4,10 +4,11 @@ import { createNode } from '../../model/defaults'
 import { explanationOf } from '../../model/explanation'
 import { homeLoopsOf } from '../../model/homeLoop'
 import { notMeantToRun } from '../../model/notMeantToRun'
-import type { ArchDocument, ExplanationBlock, NodeItem } from '../../model/types'
+import type { ArchDocument, NodeItem } from '../../model/types'
 import { themesUnderTest } from '../testThemes'
 import { fiveLoops } from './fiveLoops'
 import { paceColor } from './kit'
+import { said } from './testkit'
 
 /** The steps of the change, west to east: the id of the shape, the Library's shape and the name. */
 const ROW = [
@@ -23,13 +24,6 @@ const ROW = [
 
 const doc = (theme: string = CLASSIC_THEME): ArchDocument => fiveLoops(theme)
 const texts = (drawing: ArchDocument): NodeItem[] => Object.values(drawing.nodes).filter((node) => node.kind === 'text')
-
-/** What a shape's explanation says: a paragraph or a heading as its words, a list as its points. */
-function said(drawing: ArchDocument, shape: string): Array<string | string[]> {
-  const words = (block: ExplanationBlock): string | string[] =>
-    block.block === 'list' ? block.items.map((item) => item.map((run) => run.text).join('')) : block.block === 'picture' ? '' : block.runs.map((run) => run.text).join('')
-  return (explanationOf(drawing, drawing.nodes[shape].explainedBy)?.blocks ?? []).map(words)
-}
 
 describe('"One change, five loops"', () => {
   it('is one layer, "One change", with eight shapes and two lines of text', () => {

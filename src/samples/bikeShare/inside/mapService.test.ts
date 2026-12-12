@@ -21,7 +21,7 @@ describe('the map service of the bike share, seen from outside', () => {
       ['Map tiles / [Container: vector tiles]', 'c4-container', [320, -140]],
       ['Place search / [Container: REST API]', 'c4-container', [320, 20]],
       ['Walking routes / [Container: REST API]', 'c4-container', [320, 180]],
-      ["Rider's app / [Container: Flutter]", 'c4-container', [-340, 20]],
+      ["Rider's app / [Container: Flutter]", 'client', [-340, 20]],
     ])
     expect(Object.values(diagram.nodes).at(-1)?.label).toBe(CAST.riders_app.label)
   })

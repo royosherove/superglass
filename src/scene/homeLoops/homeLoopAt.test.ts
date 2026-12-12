@@ -40,13 +40,14 @@ function piecesOf(drawn: HomeLoopSheaves, id: string): [Vec3, Vec3][] {
   return Array.from({ length: pieces }, (_, piece) => [end((firstPiece + piece) * PIECE_NUMBERS), end((firstPiece + piece) * PIECE_NUMBERS + 3)])
 }
 
-/** The middle of the highest piece of a loop's arch, and of a piece on the floor in the middle of its way out. */
+/** The middle of the highest piece of a loop's arch, and a place of its dashed line on the floor: a quarter of the way along its first piece. */
 function onArch(drawn: HomeLoopSheaves, id: string): { apex: Vec3; floor: Vec3 } {
   const middle = ([from, to]: [Vec3, Vec3]): Vec3 => ({ x: (from.x + to.x) / 2, y: (from.y + to.y) / 2, z: (from.z + to.z) / 2 })
   const middles = piecesOf(drawn, id).map(middle)
-  const low = Math.min(...middles.map(({ y }) => y))
-  const flat = middles.filter(({ y }) => y === low)
-  return { apex: middles.reduce((highest, one) => (one.y > highest.y ? one : highest)), floor: flat[Math.floor(flat.length / 2)] }
+  const { shadows } = sheafOf(drawn, id)
+  const first = (drawn.standing.get(id) as { firstShadow: number }).firstShadow * PIECE_NUMBERS
+  const along = (at: number): number => shadows[first + at] + (shadows[first + 3 + at] - shadows[first + at]) / 4
+  return { apex: middles.reduce((highest, one) => (one.y > highest.y ? one : highest)), floor: { x: along(0), y: along(1), z: along(2) } }
 }
 
 const sheafOf = (drawn: HomeLoopSheaves, id: string): LoopSheaf => drawn.sheaves.get(drawn.standing.get(id)?.sheaf ?? '') as LoopSheaf
@@ -175,7 +176,7 @@ describe('the loop that a slanted line of sight passes, as the 3D view draws it'
       [['home', 'end']],
     )
 
-  it('a loop is found on its arch and on its way out on the floor, within the reach, and not on the floor under its arch', () => {
+  it('a loop is found on its arch and on its dashed line on the floor, within the reach, and not on the floor beside them', () => {
     const drawn = drawnOf(pair(), true)
     const { apex, floor } = onArch(drawn, 'home>end')
     expect(apex.y).toBeGreaterThan(floor.y + 60)
@@ -183,14 +184,25 @@ describe('the loop that a slanted line of sight passes, as the 3D view draws it'
     expect(onTheArch?.id).toBe('home>end')
     // The answer names the piece of the arch, where it stands.
     expect(onTheArch?.piece.every((end) => end.y > floor.y + 60)).toBe(true)
-    expect(homeLoopAt(drawn, through(floor), all)?.id).toBe('home>end')
+    const onTheFloor = homeLoopAt(drawn, through(floor), all)
+    expect(onTheFloor?.id).toBe('home>end')
+    // The answer names the piece of the dashed line, where it lies.
+    expect(onTheFloor?.piece.every((end) => end.y === floor.y)).toBe(true)
+    // The dashed line runs east to west: a sight line that passes beside it is found within the reach and not beyond.
+    const south = { x: 0, y: -0.6, z: -0.8 }
+    const off = (by: number): Vec3 => ({ x: floor.x, y: floor.y + by / 0.8, z: floor.z })
+    expect(homeLoopAt(drawn, through(off(6), 7, south), all)?.id).toBe('home>end')
+    expect(homeLoopAt(drawn, through(off(8.5), 7, south), all)).toBeNull()
     // The arch runs east to west at its top: a sight line that passes over it is found within the reach and not beyond.
     const steep = { x: 0, y: -0.8, z: -0.6 }
     const up = (by: number): Vec3 => ({ x: apex.x, y: apex.y + by / 0.6, z: apex.z })
     expect(homeLoopAt(drawn, through(up(6), 7, steep), all)?.id).toBe('home>end')
     expect(homeLoopAt(drawn, through(up(8.5), 7, steep), all)).toBeNull()
-    // Under the top of the arch nothing is drawn on the floor: seen at a slant that place is far from the line.
-    expect(homeLoopAt(drawn, through({ x: apex.x, y: floor.y, z: apex.z }), all)).toBeNull()
+    // Where the flat view draws the way out nothing of the loop is drawn: seen at a slant from the far side and straight down, that place is far from its lines.
+    const wayOut = ringPoint(layoutHomeLoops(pair()).get('home>end')!, 1.5 * Math.PI)
+    expect(Math.abs(wayOut.z - floor.z)).toBeGreaterThan(50)
+    expect(homeLoopAt(drawn, through({ x: wayOut.x, y: floor.y, z: wayOut.z }, 7, { x: 0, y: -0.6, z: 0.8 }), all)).toBeNull()
+    expect(homeLoopAt(drawn, over(wayOut.x, wayOut.z), all)).toBeNull()
     // Straight down that place is under the arch, and the arch over it answers.
     expect(homeLoopAt(drawn, over(apex.x, apex.z), all)?.id).toBe('home>end')
     expect(homeLoopAt(drawn, through(apex), () => false)).toBeNull()

@@ -73,12 +73,6 @@ export const LEADS_TO = {
   judges: { workers: ['worker', 'workers'], stages: ['stage', 'stages'] },
 } as const
 
-/**
- * How the app arranges the drawing: a blueprint reads from left to right, and with this room between
- * neighbours no line of the busiest made-up folder runs through a shape or along another line.
- */
-export const LAYOUT = { direction: 'right', spacing: { rank: 140, node: 100 } } as const
-
 /** What stays in the folder and is not drawn, counted by its kind. */
 export type Stays = Record<'prompts' | 'rubrics' | 'conditions' | 'inputsAndOutputs' | 'descriptions' | 'setupCommands' | 'skills', number>
 

@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { checkDocument } from '../../api/check'
 import { CLASSIC_THEME } from '../../art/registry'
+import { conceptById, conceptLook } from '../../model/defaults'
+import type { ConceptSpec } from '../../model/defaults'
 import { footprintBounds } from '../../model/geometry'
 import { notMeantToRun } from '../../model/notMeantToRun'
 import type { ArchDocument, EdgeItem, NodeItem } from '../../model/types'
@@ -78,11 +80,11 @@ describe('where a bike share runs', () => {
     expect(balancer.map(ends)).toEqual([[undefined, firewall], [undefined, firewall], [undefined, firewall], [undefined, undefined]])
   })
 
-  it('draws the eight containers of “A bike share in three levels” with the very shapes and words they have there', () => {
-    const inModel = Object.values(c4Model().diagrams?.g_containers.nodes ?? {}).map((node) => [node.label, node.concept, node.size])
+  it('draws the eight containers of the cast with the C4 shape, the words and the size of a C4 shape', () => {
+    const inCast = Object.values(CAST).map(({ label, concept }) => [label, concept, conceptLook(conceptById(concept) as ConceptSpec, CLASSIC_THEME).size])
     const here = Object.values(doc().nodes).filter((node) => node.kind !== 'zone' && node.concept !== 'c4-infrastructure-node')
-    expect(inModel).toHaveLength(8)
-    expect(here.map((node) => [node.label, node.concept, node.size]).sort()).toEqual(inModel.sort())
+    expect(inCast).toHaveLength(8)
+    expect(here.map((node) => [node.label, node.concept, node.size]).sort()).toEqual(inCast.sort())
   })
 
   it('stands each container in the nodes that run it, as the cast says, and a node inside a node: the phone, the laptop and the dock each run one, and the cloud region holds the load balancer, the service cluster with three, the database server with one and the payments server with one', () => {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { CONCEPTS, conceptById, conceptLook } from '../model/defaults'
-import { TILE_NOT_DRAWN_YET } from '../testing/namedServices'
+import { CLAUDE_PLATFORM_DRAWN, TILE_NOT_DRAWN_YET } from '../testing/namedServices'
 import { builtInFolderConcepts } from './check'
 import { drawableConcepts } from './grammar'
 import { CLASSIC_THEME, packArtIds, packArtwork, registerShapeTheme, shapeThemes, themeArtId } from './registry'
@@ -116,10 +116,15 @@ describe('a concept that not every set has drawn yet', () => {
     expect(themeArtId('x-wears-away', 'strands-box')).toBeNull()
   })
 
-  it('has a file of its own in Icon tiles where it is a shape of Kiro, of Strands, of the abstract bindings or of the Open Factory Spec, or Claude Platform, and in no other set', () => {
+  it('has a file of its own in Icon tiles where it is a shape of Kiro, of Strands, of the abstract bindings or of the Open Factory Spec, or Claude Platform; Claude Platform has one in each other set that has drawn it, and no other shape has', () => {
     const own = packArtIds().filter((id) => WEARERS.some((concept) => id.endsWith(`/${concept.id}`)))
-    expect(own.sort()).toEqual(WEARERS.filter((concept) => concept.id !== 'linked-diagram' && !TILE_NOT_DRAWN_YET.includes(concept.id)).map((concept) => `tiles/${concept.id}`).sort())
-    for (const id of own) expect(packArtwork(id), id).not.toEqual(packArtwork(`tiles/${wearsPictureOf(id.slice('tiles/'.length))}`))
+    const inIconTiles = WEARERS.filter((concept) => concept.id !== 'linked-diagram' && !TILE_NOT_DRAWN_YET.includes(concept.id)).map((concept) => `tiles/${concept.id}`)
+    const inOtherSets = CLAUDE_PLATFORM_DRAWN.filter(({ set }) => set !== 'tiles').map(({ set }) => `${set}/claude-platform`)
+    expect(own.sort()).toEqual([...inIconTiles, ...inOtherSets].sort())
+    for (const id of own) {
+      const [set, concept] = id.split('/')
+      expect(packArtwork(id), id).not.toEqual(packArtwork(`${set}/${wearsPictureOf(concept)}`))
+    }
   })
 
   it('lands as a shape with the size and the colour of the picture it wears', () => {

@@ -1,9 +1,10 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
+import { parseArtwork } from '../art/parse'
 import { CLASSIC_THEME, packArtwork, shapeThemes } from '../art/registry'
 import signs from '../art/signs.json'
 import { wearsPictureOf } from '../art/wears'
-import { NAMED_SERVICES } from '../testing/namedServices'
+import { CLAUDE_PLATFORM_DRAWN, hasDrawnClaudePlatform, NAMED_SERVICES } from '../testing/namedServices'
 import { contrast, resolveTextColor } from './colors'
 import { conceptById, conceptLook, createDocument, createNode, SHIPPED_PACKS } from './defaults'
 import { resolveNodeFactory } from './factory'
@@ -20,11 +21,17 @@ const packOf = (id: string) => SHIPPED_PACKS.find((pack) => pack.shapes.some((sh
 const SETS = shapeThemes().filter((theme) => theme.id !== CLASSIC_THEME)
 
 describe('a named service that has a shape of its own', () => {
-  it('Claude Platform is drawn in every icon set as Icon tiles draws Claude Code, the screen in its own colour: the two belong together and are told apart', () => {
-    const screenOf = (id: string) => readFileSync(new URL(`../../builtin/tiles/iconSet/${id}.svg`, import.meta.url), 'utf8')
-    expect(screenOf('claude-platform')).toBe(screenOf('claude-code').replace('fill="#0d1626"', `fill="${conceptById('claude-platform')?.style?.fill}"`))
+  it('Claude Platform is, in each icon set that has drawn it, that set\'s own picture of Claude Code with one colour turned to its own: the two belong together and are told apart; a set that has not drawn it shows the picture of Icon tiles', () => {
+    const fileOf = (set: string, id: string) => readFileSync(new URL(`../../builtin/${set}/iconSet/${id}.svg`, import.meta.url), 'utf8')
+    const own = `fill="${conceptById('claude-platform')?.style?.fill}"`
+    for (const { set, turns } of CLAUDE_PLATFORM_DRAWN) {
+      const file = fileOf(set, 'claude-platform')
+      expect(file, set).toBe(fileOf(set, 'claude-code').replace(turns, own))
+      expect(file, set).not.toBe(fileOf(set, 'claude-code'))
+      expect(packArtwork(`${set}/claude-platform`), set).toEqual(parseArtwork(file).artwork)
+    }
     expect(conceptById('claude-platform')?.glyph).toBe(signs['claude-code'].glyph)
-    for (const set of SETS) expect(packArtwork(`${set.id}/claude-platform`), set.id).toEqual(packArtwork('tiles/claude-platform'))
+    for (const set of SETS.filter((set) => !hasDrawnClaudePlatform(set.id))) expect(packArtwork(`${set.id}/claude-platform`), set.id).toEqual(packArtwork('tiles/claude-platform'))
   })
 
   it.each(NAMED_SERVICES)('$name is found under its own name in the pack of $like, right behind the shape that it is most like, and is not the first shape of the pack', ({ id, name, like, after = like }) => {

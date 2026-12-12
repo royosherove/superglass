@@ -262,26 +262,36 @@ describe('a loop as the 3D view draws it', () => {
     return { doc, laid, heights, level, drawn: archedHomeLoop(laid, doc.nodes.h, doc.nodes.e, '#41e0ff', '#101820', level, heights) }
   }
 
-  it('between two layers the arch joins the two tops and the way out lies on the home\'s floor', () => {
+  it('in the 3D view a loop with an arch is drawn as its arch alone: no piece of it lies on the floor', () => {
     for (const above of [false, true]) {
       const { doc, laid, heights, drawn } = standing(400, 0, above)
-      // First the way out, as the flat view draws it: a little over the plane of the home's layer.
-      const out = spanSegments(laid, shownSpans(laid, doc.nodes.h, doc.nodes.e).wayOut, HOME_LOOP_LOOK.lift)
-      expect(out.length).toBeGreaterThan(0)
-      expect(drawn.segments.slice(0, out.length)).toEqual(out)
-      // Then the arch, piece after piece, cut where the flat way back is cut.
+      // The arch, piece after piece, cut where the flat way back is cut, from the top of the end to the top of the home.
       const arch = archPoints(laid, doc.nodes.h, doc.nodes.e, heights, Math.PI / piecesOfHalf(laid))
-      expect(drawn.segments.slice(out.length)).toEqual(arch.slice(1).flatMap((point, at) => [arch[at], point]))
-      expect(drawn.segments[out.length].y).toBe(above ? 268 : 28)
+      expect(arch.length).toBeGreaterThan(2)
+      expect(drawn.segments).toEqual(arch.slice(1).flatMap((point, at) => [arch[at], point]))
+      expect(drawn.segments[0].y).toBe(above ? 268 : 28)
       expect(drawn.segments.at(-1)!.y).toBeCloseTo(28, 9)
       expect(Math.max(...drawn.segments.map((point) => point.y))).toBeGreaterThan(above ? 268 : 28)
+      // Where the flat view draws the way out, a little over the plane of the home's layer, nothing of the loop is drawn.
+      expect(drawn.segments.every((point) => point.y > HOME_LOOP_LOOK.lift)).toBe(true)
     }
   })
 
-  it('the arrowhead of the arch stands at its last point, on the home, along its last piece, and the way out keeps its flat one', () => {
-    const { doc, laid, drawn } = standing(400, 0)
+  it('the arrowhead of the arch stands at its last point, on the home, along its last piece, and the other lies on the floor at the end of the dashed line, pointing at the end', () => {
+    const { drawn } = standing(400, 0)
     expect(drawn.heads).toHaveLength(2)
-    expect(drawn.heads[0]).toEqual(drawnHomeLoop(laid, doc.nodes.h, doc.nodes.e, '#41e0ff', '#101820', 0).heads[0])
+    const size = arrowSize(HOME_LOOP_LOOK.width)
+    // The dashed line begins at the end of the loop, which stands to the east: its first piece runs from there toward the home.
+    const [atEnd, towardHome] = drawn.shadow!.pieces
+    const along = Math.hypot(atEnd.x - towardHome.x, atEnd.z - towardHome.z)
+    const out = drawn.heads[0]
+    expect(out.at).toEqual(atEnd)
+    expect(out.at.y).toBe(HOME_LOOP_LOOK.lift)
+    expect(out.direction.x).toBeCloseTo((atEnd.x - towardHome.x) / along, 9)
+    expect(out.direction.y).toBe(0)
+    expect(out.direction.z).toBeCloseTo((atEnd.z - towardHome.z) / along, 9)
+    expect(out.direction.x).toBeGreaterThan(0.9)
+    expect(out).toMatchObject({ kind: 'arrow', length: size.length, width: size.width, thickness: headThickness(size.width, 0) })
     const [before, last] = drawn.segments.slice(-2)
     const landing = drawn.heads[1]
     expect(landing.at).toEqual(last)
@@ -291,8 +301,29 @@ describe('a loop as the 3D view draws it', () => {
     expect(landing.direction.z).toBeCloseTo((last.z - before.z) / run, 9)
     // It comes down onto the home.
     expect(landing.direction.y).toBeLessThan(0)
-    const size = arrowSize(HOME_LOOP_LOOK.width)
     expect(landing).toMatchObject({ kind: 'arrow', length: size.length, width: size.width, thickness: headThickness(size.width, Math.abs(landing.direction.y)) })
+  })
+
+  it('every number of the arrowhead on the dashed line is finite, and none stands on a piece shorter than the arrowhead, so none on a piece of no length', () => {
+    // Two shapes side by side, from nearly touching to far apart: between near ones the dashed line from foot to foot is shorter than an arrowhead.
+    const { length } = arrowSize(HOME_LOOP_LOOK.width)
+    let [short, long] = [0, 0]
+    for (let x = 122; x <= 400; x += 2) {
+      const { laid, drawn } = standing(x, 0)
+      for (const { at, direction } of drawn.heads) expect([at.x, at.y, at.z, direction.x, direction.y, direction.z].every(Number.isFinite)).toBe(true)
+      if (!drawn.arch || laid.rx < HOME_LOOP_LOOK.leastHeadRx) continue
+      const [atEnd, towardHome] = drawn.shadow!.pieces
+      const lying = drawn.heads.filter(({ at }) => at.y === HOME_LOOP_LOOK.lift)
+      if (Math.hypot(atEnd.x - towardHome.x, atEnd.z - towardHome.z) < length) {
+        short++
+        expect(lying).toEqual([])
+      } else {
+        long++
+        expect(lying.map(({ at }) => at)).toEqual([atEnd])
+      }
+    }
+    expect(short).toBeGreaterThan(0)
+    expect(long).toBeGreaterThan(0)
   })
 
   it('a loop too short for arrowheads stands as an arch with none', () => {
@@ -334,8 +365,8 @@ describe('a loop as the 3D view draws it', () => {
       for (let share = 0; share <= 1; share += 0.05) expect(inRoom({ x: from.x + share * (to.x - from.x), z: from.z + share * (to.z - from.z) })).toBe(false)
     }
     expect(length).toBeLessThan(apart - 10)
-    // Nothing of it stands among the pieces of the loop: the way out and the arch are what they were.
-    expect(drawn.segments).toHaveLength(spanSegments(laid, shownSpans(laid, doc.nodes.h, doc.nodes.e).wayOut, 0).length + 2 * (arch.length - 1))
+    // Nothing of it stands among the pieces of the loop: they are the arch.
+    expect(drawn.segments).toHaveLength(2 * (arch.length - 1))
   })
 
   it('one upright piece joins the middle of the arch to its shadow', () => {
@@ -349,12 +380,15 @@ describe('a loop as the 3D view draws it', () => {
     expect(middle.y).toBeGreaterThan(28)
   })
 
-  it('between two layers one upright piece joins the end of the drawn way out to the height of the base of its end, up where the end stands above and down where it stands below, and on one layer there is none', () => {
+  it('between two layers one upright piece joins the end of the dashed line to the height of the base of its end, up where the end stands above and down where it stands below, and on one layer there is none', () => {
     for (const [endAbove, homeAbove, from, to] of [[true, false, HOME_LOOP_LOOK.lift, 240], [false, true, 240 + HOME_LOOP_LOOK.lift, 0]] as const) {
-      const { doc, laid, level, drawn } = standing(400, 0, endAbove, homeAbove)
-      const last = spanSegments(laid, shownSpans(laid, doc.nodes.h, doc.nodes.e).wayOut, level + HOME_LOOP_LOOK.lift).at(-1)!
-      expect(last.y).toBe(from)
-      expect(drawn.shadow?.pieces.slice(-2)).toEqual([last, { x: last.x, y: to, z: last.z }])
+      const { drawn } = standing(400, 0, endAbove, homeAbove)
+      // The dashed line begins at the end of the loop: there the arrowhead on the floor has its tip, and there the upright piece starts.
+      const atEnd = drawn.shadow!.pieces[0]
+      expect(atEnd.y).toBe(from)
+      expect(atEnd.x).toBeGreaterThan(200)
+      expect(drawn.heads[0].at).toEqual(atEnd)
+      expect(drawn.shadow?.pieces.slice(-2)).toEqual([atEnd, { x: atEnd.x, y: to, z: atEnd.z }])
     }
     // On one layer the last piece is the one under the middle of the arch, also where the end is lifted.
     const { doc, laid, heights, drawn } = standing(400, 0)
@@ -367,6 +401,42 @@ describe('a loop as the 3D view draws it', () => {
     expect(under.drawn.shadow?.pieces).toEqual([])
     const { doc, laid } = standing(400, 0)
     expect(drawnHomeLoop(laid, doc.nodes.h, doc.nodes.e, '#41e0ff', '#101820', 0).shadow).toBeUndefined()
+  })
+
+  it('a loop whose way back never comes out is drawn as before: what shows of its way out, and no arch', () => {
+    // Two shapes that lie on each other on one layer, from 10 to 100 apart: where the way back stays under them there is no arch.
+    let seen = 0
+    for (let x = 10; x <= 100; x += 10) {
+      const { doc, laid, drawn } = standing(x, 0)
+      if (wayBackOutside(laid, doc.nodes.h, doc.nodes.e)) continue
+      seen++
+      const spans = shownSpans(laid, doc.nodes.h, doc.nodes.e)
+      expect(drawn.segments).toEqual(spanSegments(laid, spans.wayOut, HOME_LOOP_LOOK.lift))
+      expect(drawn.heads).toEqual(ringHeads(laid, { wayOut: spans.wayOut, wayBack: [] }, HOME_LOOP_LOOK.lift))
+      expect('arch' in drawn).toBe(false)
+      expect(drawn.shadow?.pieces).toEqual([])
+    }
+    expect(seen).toBeGreaterThan(0)
+  })
+
+  it('a loop round two shapes that stand over each other keeps its way out, its arch and its dashed line', () => {
+    const { doc, laid, heights, drawn } = standing(0, 0, true)
+    expect(drawn.arch?.outside.winds).toBe(true)
+    const spans = shownSpans(laid, doc.nodes.h, doc.nodes.e)
+    const wayOut = spanSegments(laid, spans.wayOut, HOME_LOOP_LOOK.lift)
+    const arch = archPoints(laid, doc.nodes.h, doc.nodes.e, heights, Math.PI / piecesOfHalf(laid))
+    expect(wayOut.length).toBeGreaterThan(0)
+    expect(drawn.segments).toEqual([...wayOut, ...arch.slice(1).flatMap((point, at) => [arch[at], point])])
+    // Its way out keeps its arrowhead about half-way out, and its arch the one where it lands.
+    expect(drawn.heads).toHaveLength(2)
+    expect(drawn.heads[0]).toEqual(ringHeads(laid, { wayOut: spans.wayOut, wayBack: [] }, HOME_LOOP_LOOK.lift)[0])
+    expect(drawn.heads[1].at).toEqual(arch.at(-1))
+    // Its dashed line lies under the arch as the ring is cut, and the upright piece to its end starts where the way out ends.
+    const under = spanSegments(laid, drawn.arch!.under, HOME_LOOP_LOOK.lift)
+    expect(under.length).toBeGreaterThan(0)
+    expect(drawn.shadow!.pieces.slice(0, under.length)).toEqual(under)
+    const last = wayOut.at(-1)!
+    expect(drawn.shadow!.pieces.slice(-2)).toEqual([last, { x: last.x, y: heights.endBase, z: last.z }])
   })
 
   it('an arch hands on the one stretch of its way back outside both shapes, its heights and the stretches of the line under it; a way back that never comes out hands on none, and neither does the flat loop', () => {

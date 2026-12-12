@@ -24,6 +24,7 @@ import { ticketInThreePhases } from './factory/ticketInThreePhases'
 import { factoryPack } from './factoryPack'
 import { layeredSystem } from './layeredSystem'
 import { fiveLoops } from './loops/fiveLoops'
+import { innerLoop } from './loops/innerLoop'
 import { aiSoftwareFactory } from './softwareFactory'
 import { homeLoops, kitchen, nestedHomeLoops, playingHomeLoops, tiny } from './testing'
 import { whiteboardWorkflow } from './whiteboard'
@@ -322,6 +323,15 @@ const REGISTRY: Sample[] = [
     // Five rings inside each other on one sheet are read from above: it opens in the flat view.
     opens: { mode: '2d' },
     build: fiveLoops,
+  },
+  {
+    id: 'inner-loop',
+    name: 'The inner loop',
+    description: 'The four checks a coding agent runs in its own session, each on a loop that answers within seconds, beside the slower loops out to CI and to a person.',
+    category: 'loop-engineering',
+    // Loops round one shape on one sheet are read from above: it opens in the flat view.
+    opens: { mode: '2d' },
+    build: innerLoop,
   },
   {
     id: 'line-to-finish',

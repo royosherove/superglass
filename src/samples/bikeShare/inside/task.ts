@@ -1,6 +1,6 @@
 import type { ContentBuilder, LinkSpec, Point } from '../../builder'
 import { layerTint } from '../../palette'
-import { boxed, CALLS, CAST } from '../cast'
+import { boxed, CALLS, standingFree } from '../cast'
 import type { ContainerKey } from '../cast'
 import { uses } from '../insides'
 
@@ -38,7 +38,7 @@ export function task(d: ContentBuilder, person: string, name: string, at: Point)
   d.layer('steps', { name: 'Steps', color: layerTint('blue') })
   d.shape('steps', person, { concept: 'c4-person', label: boxed(name, 'Person'), at })
   return {
-    container: (key, where) => d.shape('steps', key, { concept: CAST[key].concept, label: CAST[key].label, at: where }),
+    container: (key, where) => d.shape('steps', key, { ...standingFree(key), at: where }),
     does: (to, words, route) => d.link(person, to, { ...uses, label: words, ...route }),
     call: (from, to, route) => d.link(from, to, { ...uses, label: goesOver(from, to), ...route }),
   }

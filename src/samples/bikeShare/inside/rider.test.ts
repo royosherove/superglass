@@ -18,9 +18,9 @@ describe('how a rider of the bike share takes a bike', () => {
     const { diagram } = inside('p_rider')
     expect(boxes(diagram)).toEqual([
       ['Rider / [Person]', 'c4-person', [-540, 120]],
-      ["Rider's app / [Container: Flutter]", 'c4-container', [-180, 120]],
-      ['Gateway / [Container: Go]', 'c4-container', [180, 120]],
-      ['Rentals / [Container: Java]', 'c4-container', [540, 120]],
+      ["Rider's app / [Container: Flutter]", 'client', [-180, 120]],
+      ['Gateway / [Container: Go]', 'gateway', [180, 120]],
+      ['Rentals / [Container: Java]', 'service', [540, 120]],
       ['Dock / [Container: C]', 'c4-container', [-180, -120]],
     ])
     const [, app, gateway, rentals, dock] = Object.values(diagram.nodes)

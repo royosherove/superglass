@@ -17,7 +17,7 @@ export interface TooLargeToDraw {
  * not drawn in part: it is refused whole, with its counts.
  */
 export function factoryDrawing(factory: Factory, limits: FactoryDrawingLimits = FACTORY_DRAWING_LIMITS): FactoryDrawing | TooLargeToDraw {
-  const drawing = drawFactory(factory)
+  const drawing = drawFactory(factory, limits)
   if (drawing.shapes > limits.shapes || drawing.lines > limits.lines) return { tooLarge: true, shapes: drawing.shapes, lines: drawing.lines }
   return drawing
 }

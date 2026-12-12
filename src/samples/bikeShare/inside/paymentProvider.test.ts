@@ -22,8 +22,8 @@ describe('the payment provider of the bike share, seen from outside', () => {
       ['Charges / [Container: REST API]', 'c4-container', [320, -60]],
       ['Refunds / [Container: REST API]', 'c4-container', [320, 100]],
       ['Callbacks / [Container: webhooks]', 'c4-container', [320, 260]],
-      ["Rider's app / [Container: Flutter]", 'c4-container', [-340, -220]],
-      ['Payments / [Container: Java]', 'c4-container', [-340, 100]],
+      ["Rider's app / [Container: Flutter]", 'client', [-340, -220]],
+      ['Payments / [Container: Java]', 'service', [-340, 100]],
     ])
     expect(Object.values(diagram.nodes).slice(-2).map((node) => node.label)).toEqual([CAST.riders_app.label, CAST.payments.label])
   })

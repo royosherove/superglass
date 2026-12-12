@@ -468,7 +468,7 @@ describe('superglass new --from-open-factory <folder>: the folder is drawn', () 
       stays: { prompts: 10, rubrics: 1, conditions: 5, inputsAndOutputs: 7, descriptions: 6, setupCommands: 1, skills: 1 },
       linesLeft: { inside: 0, missing: 0 },
     })
-    expect(answer.results).toHaveLength(40)
+    expect(answer.results).toHaveLength(39)
   })
 
   it('says the lines that it did not draw, counted, before what stays in the folder', async () => {

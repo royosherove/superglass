@@ -3,10 +3,10 @@ import type { ID, Vec3 } from '../../model/types'
 import type { Ray3 } from '../interaction/pick'
 import { piecesOfHalf } from './drawn'
 import type { ArchedWayBack } from './drawn'
-import { PIECE_NUMBERS, PIECES_ROOM } from './sheaves'
+import { PIECE_NUMBERS } from './sheaves'
 import type { HomeLoopSheaves, LoopSheaf, TravelledLoop } from './sheaves'
 
-/** A drawn loop under the pointer: its id, and the straight piece of its line that passes nearest, as it is drawn. */
+/** A drawn loop under the pointer: its id, and the straight piece of its line or of its dashed line that passes nearest, as it is drawn. */
 export interface HomeLoopFound {
   id: ID
   piece: [Vec3, Vec3]
@@ -78,18 +78,23 @@ function passesBy({ laid, height, top, arch }: TravelledLoop, { ray, reach }: Li
   return Math.min(offRing, offUprightArch(laid, arch, x, z)) > (reach(spot) + sag) / Math.abs(direction.y) + stretch
 }
 
+/** The nearest drawn piece to a line of sight: how near the sight passes it, where it begins in its array, and how far along the sight it is passed. */
+interface NearestPiece {
+  gap: number
+  points: Float32Array
+  first: number
+  along: number
+}
+
 /**
- * How near the line of sight passes to the nearest drawn piece of the loop in this room of a sheaf, which piece
- * that is, and how far along the sight it is passed. The sum is that of `rayToPolyline` (interaction/pick.ts),
- * on the numbers of the array.
+ * How near the line of sight passes to the nearest of these drawn pieces of a loop (`pieces` of them in `points`,
+ * from the piece `from` on), which piece that is, and how far along the sight it is passed: where it is nearer
+ * than `nearest`, which is written over. The sum is that of `rayToPolyline` (interaction/pick.ts), on the numbers
+ * of the array.
  */
-function nearestPiece(sheaf: LoopSheaf, seat: number, pieces: number, { origin, direction }: Ray3): { gap: number; first: number; along: number } {
-  const { points } = sheaf
-  let gap = Infinity
-  let first = -1
-  let along = 0
+function nearestPiece(points: Float32Array, from: number, pieces: number, { origin, direction }: Ray3, nearest: NearestPiece): void {
   for (let piece = 0; piece < pieces; piece++) {
-    const at = (seat * PIECES_ROOM + piece) * PIECE_NUMBERS
+    const at = (from + piece) * PIECE_NUMBERS
     const runX = points[at + 3] - points[at]
     const runY = points[at + 4] - points[at + 1]
     const runZ = points[at + 5] - points[at + 2]
@@ -106,32 +111,40 @@ function nearestPiece(sheaf: LoopSheaf, seat: number, pieces: number, { origin, 
     const far = Math.max(0, sightOnRun * share - sightOnFrom)
     if (length > TINY) share = within((sightOnRun * far + runOnFrom) / length)
     const away = Math.hypot(fromX + direction.x * far - runX * share, fromY + direction.y * far - runY * share, fromZ + direction.z * far - runZ * share)
-    if (away < gap) {
-      gap = away
-      first = at
-      along = far
+    if (away < nearest.gap) {
+      nearest.gap = away
+      nearest.points = points
+      nearest.first = at
+      nearest.along = far
     }
   }
-  return { gap, first, along }
 }
+
+/** Written over for every loop that is not passed by: such a loop makes no object. */
+const nearest: NearestPiece = { gap: Infinity, points: new Float32Array(0), first: -1, along: 0 }
 
 /**
  * The drawn loop whose line the pointer's line of sight passes nearest, within its reach, or null: in the flat
- * view, where the sight is straight down, and in the 3D view, on the floor and on the arch alike. It reads what
- * the sheaves keep of each drawn loop (how it lies, its two heights, the pieces of its line as they are drawn)
- * and asks no outline: so a loop is found only on the stretches that are drawn of it, not under its two shapes
- * and not in the gap at a name. The reach is asked at the piece that passes nearest. A loop that `reacts` says
+ * view, where the sight is straight down, and in the 3D view, on the arch and on the dashed line under it alike.
+ * It reads what the sheaves keep of each drawn loop (how it lies, its two heights, the pieces of its line and of
+ * its shadow as they are drawn) and asks no outline: so a loop is found only on the stretches that are drawn of
+ * it, not under its two shapes and not in the gap at a name. The reach is asked at the piece that passes nearest. A loop that `reacts` says
  * no to is passed by. Of two loops in reach the one that passes nearer as it is seen answers, by its share of
  * its reach; of two that are even the one nearer to the eye, then the one of the later depth slot.
  */
 export function homeLoopAt(drawn: Pick<HomeLoopSheaves, 'sheaves' | 'standing'>, sight: LineOfSight, reacts: (id: ID) => boolean): HomeLoopFound | null {
-  let best: { id: ID; sheaf: LoopSheaf; first: number; near: number; along: number } | null = null
+  let best: { id: ID; sheaf: LoopSheaf; points: Float32Array; first: number; near: number; along: number } | null = null
   for (const sheaf of drawn.sheaves.values()) {
-    const { points } = sheaf
     for (let seat = 0; seat < sheaf.ids.length; seat++) {
       if (passesBy(sheaf.travelled[seat], sight)) continue
       const id = sheaf.ids[seat]
-      const { gap, first, along } = nearestPiece(sheaf, seat, drawn.standing.get(id)?.pieces ?? 0, sight.ray)
+      const stands = drawn.standing.get(id)
+      if (!stands) continue
+      nearest.gap = Infinity
+      nearest.first = -1
+      nearestPiece(sheaf.points, stands.firstPiece, stands.pieces, sight.ray, nearest)
+      nearestPiece(sheaf.shadows, stands.firstShadow, stands.shadows, sight.ray, nearest)
+      const { gap, points, first, along } = nearest
       if (first < 0) continue
       const reach = sight.reach({ x: points[first], y: points[first + 1], z: points[first + 2] })
       if (gap > reach) continue
@@ -139,11 +152,11 @@ export function homeLoopAt(drawn: Pick<HomeLoopSheaves, 'sheaves' | 'standing'>,
       const even = best !== null && Math.abs(near - best.near) * reach <= EVEN
       const inFront = best !== null && (along < best.along - EVEN || (along <= best.along + EVEN && sheaf.slot > best.sheaf.slot))
       if (best !== null && (even ? !inFront : near > best.near)) continue
-      if (reacts(id)) best = { id, sheaf, first, near, along }
+      if (reacts(id)) best = { id, sheaf, points, first, near, along }
     }
   }
   if (!best) return null
-  const { points } = best.sheaf
+  const { points } = best
   const end = (at: number): Vec3 => ({ x: points[at], y: points[at + 1], z: points[at + 2] })
   return { id: best.id, piece: [end(best.first), end(best.first + 3)] }
 }

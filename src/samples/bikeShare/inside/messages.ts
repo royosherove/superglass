@@ -1,6 +1,6 @@
 import type { ContentBuilder } from '../../builder'
 import { layerTint } from '../../palette'
-import { CAST } from '../cast'
+import { standingFree } from '../cast'
 import { uses } from '../insides'
 import { whiteBox } from './whiteBox'
 
@@ -18,11 +18,11 @@ const Z = { taken: -240, returned: 0, fault: 240 } as const
  */
 export function addMessages(d: ContentBuilder): void {
   d.layer('messages', { name: 'Messages', color: layerTint('blue') })
-  d.shape('messages', 'gateway', { concept: CAST.gateway.concept, label: CAST.gateway.label, at: [X.writes, Z.returned] })
+  d.shape('messages', 'gateway', { ...standingFree('gateway'), at: [X.writes, Z.returned] })
   d.shape('messages', 'bike_taken', whiteBox('Bike taken', 'Message', [X.messages, Z.taken]))
   d.shape('messages', 'bike_returned', whiteBox('Bike returned', 'Message', [X.messages, Z.returned]))
   d.shape('messages', 'dock_fault', whiteBox('Dock fault', 'Message', [X.messages, Z.fault]))
-  d.shape('messages', 'rentals', { concept: CAST.rentals.concept, label: CAST.rentals.label, at: [X.reads, Z.returned] })
+  d.shape('messages', 'rentals', { ...standingFree('rentals'), at: [X.reads, Z.returned] })
 
   d.link('gateway', 'bike_taken', { ...uses, label: 'Publishes each pickup', from: 'e', fromOffset: -0.6, to: 'w', via: [[X.west, Z.taken]] })
   d.link('gateway', 'bike_returned', { ...uses, label: 'Publishes each return', from: 'e', to: 'w' })

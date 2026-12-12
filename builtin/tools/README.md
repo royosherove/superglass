@@ -4,8 +4,8 @@ Where agents' work waits, runs and is scored: a work queue, a sandbox, traces an
 
 **When to use it.** When you want to show where an agent's work waits, where it runs and where it is scored. The tools that an agent calls are in Extensions.
 
-**How the shapes go together.** A factory stage is a zone that holds one stage of the work: plan, build, verify or ship. A sandbox is a zone that holds the
-agent that runs code in it. A work queue comes before an agent, and traces and evals record and score its runs.
+**How the shapes go together.** A factory stage is a zone around one stage of the work. A sandbox is a zone around the agent that runs code in it. E2B is a box
+that the agent is joined to by a line. A work queue comes before an agent, and traces and evals score its runs.
 
 - Pack `tools`: 5 shapes, all in the category Tools (`superglass catalogue --group Tools`).
 - In the app: the Library, under Tools.

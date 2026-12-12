@@ -1,7 +1,7 @@
 import type { ContentBuilder, DiagramBuilder, LinkSpec, Point } from '../builder'
 import type { Explained } from '../explain'
 import { layerTint } from '../palette'
-import { boxed, CALLS, CAST } from './cast'
+import { boxed, CALLS, CAST, standingFree } from './cast'
 import type { ContainerKey } from './cast'
 import { addGatewayComponents } from './inside/gateway'
 import { addPaymentsComponents } from './inside/payments'
@@ -106,7 +106,7 @@ const ROUTES: Readonly<Record<string, LinkSpec>> = {
  */
 function addContainers(d: ContentBuilder): void {
   d.layer('containers', { name: 'Containers', color: layerTint('blue') })
-  for (const key of Object.keys(CAST) as ContainerKey[]) d.shape('containers', key, { concept: CAST[key].concept, label: CAST[key].label, at: AT[key] })
+  for (const key of Object.keys(CAST) as ContainerKey[]) d.shape('containers', key, { ...standingFree(key), at: AT[key] })
   for (const { from, to, what, how } of CALLS) d.link(from, to, { ...uses, label: `${what}\n[${how}]`, ...ROUTES[`${from}_to_${to}`] })
 }
 
