@@ -51,6 +51,8 @@ Run `npm link` once in the Superglass folder, and `superglass start` works in an
 - **Ready-made shapes**: about 200, from services and databases to AI agents, plus shapes for the C4 model, for
   the Open Factory Spec, for the stations and gates of a software factory, for the accounts, regions and networks
   of a cloud, and AWS's own service icons.
+- **More shapes**: packs to install, such as entity relationship and UML, and a template for making your own, in
+  [superglass-extra-shapes](https://github.com/royosherove/superglass-extra-shapes).
 - **Diagrams that run**: click "AI factory" in the top bar to tell a story step by step, simulate a day of
   load, and find the bottleneck.
 - **Open to AI agents and scripts**: a command line, an MCP server and an HTTP API.
