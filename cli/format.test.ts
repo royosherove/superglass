@@ -31,6 +31,14 @@ describe('wording', () => {
 })
 
 describe('resultLine', () => {
+  it('says the loops that went with removed shapes or with a removed layer, and a loop\'s operation by its sentence, or by its id where it brings none', () => {
+    expect(resultLine({ op: 'removeShape', ids: ['n2'], removedConnectors: ['e2'], removedLoops: ['h1', 'h2'] })).toBe('removed n2 (and 1 connector: e2 and 2 loops: h1, h2)')
+    expect(resultLine({ op: 'removeShape', ids: ['n2'], removedConnectors: [], removedLoops: ['h1'] })).toBe('removed n2 (and 1 loop: h1)')
+    expect(resultLine({ op: 'removeLayer', id: 'l2', removedShapes: ['n2'], removedConnectors: [], removedLoops: ['h1'] })).toBe('removed layer l2 (with 1 shape, 0 connectors and 1 loop)')
+    expect(resultLine({ op: 'addLoop', id: 'h1', say: 'Added a loop from "A" to "B" (h1).' })).toBe('Added a loop from "A" to "B" (h1)')
+    expect(['addLoop', 'updateLoop', 'removeLoop'].map((op) => resultLine({ op, id: 'h1' } as OpResult))).toEqual(['added loop h1', 'updated loop h1', 'removed loop h1'])
+  })
+
   it('has a sentence for what every operation does', () => {
     const { doc } = createFromOps('Lines', [
       { op: 'addLayer', name: 'Scratch' },

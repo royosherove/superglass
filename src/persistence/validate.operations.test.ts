@@ -56,6 +56,7 @@ const DRAWING: ArchDocument = applyOps(createDocument('Plain'), [
   { op: 'addShape', id: 'f', label: 'F' },
   { op: 'addShape', id: 'g', label: 'G', parts: FIGURE },
   { op: 'connect', id: 'ab', from: 'a', to: 'b' },
+  { op: 'addLoop', id: 'hab', home: 'a', end: 'b' },
   { op: 'wrapShapes', shapes: ['e', 'f'], label: 'E and F' },
   { op: 'createSubDiagram', shape: 'c', name: 'Inside C' },
   { op: 'saveView', name: 'Front door' },
@@ -87,6 +88,9 @@ const EXAMPLES: Record<OpName, Sent[]> = {
   connect: [{ id: 'ba', from: 'b', to: 'a', label: 'back', factory: {}, flow: {}, style: {}, waypoints: [{ x: 1, z: 1 }] }],
   updateConnector: [{ connector: 'ab', label: 'on', factory: {}, flow: {}, style: {}, waypoints: [{ x: 1, z: 1 }] }],
   removeConnector: [{ connector: 'ab' }],
+  addLoop: [{ id: 'hba', home: 'b', end: 'a', color: '#cc79a7' }],
+  updateLoop: [{ loop: 'hab', color: '#cc79a7' }, { loop: { home: 'a', end: 'b' }, reverse: true }],
+  removeLoop: [{ loop: 'hab' }, { loop: { home: 'a', end: 'b' } }],
   setSettings: [{ showGrid: true, sim: {} }],
   rename: [{ name: 'Renamed' }],
   createSubDiagram: [{ shape: 'a', name: 'Inside A' }],
@@ -210,7 +214,7 @@ const KEPT: readonly string[] = [
  * The walk's figures. A field is a place where the marked text was laid: a field that an operation looked at, a
  * text that an example sends, or the names of a map inside an example; the place in a list is left out.
  */
-const FIGURES = { found: 748, refused: 685, nothingKept: 6, kept: KEPT.length }
+const FIGURES = { found: 770, refused: 707, nothingKept: 6, kept: KEPT.length }
 
 const peeked = vi.spyOn(Fields.prototype, 'peek')
 const asked = vi.spyOn(Fields.prototype, 'wrote')

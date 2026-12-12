@@ -49,7 +49,7 @@ import { keepSheet } from '../model/layerSheet'
 import { applyWrap, planWrap, wrapShape } from '../model/wrap'
 import { applyUnwrap, planUnwrap, unwrapRefusal, wayOutFor } from '../model/unwrap'
 import { EXPLAIN_TITLES, explainItems, explanationOf, sameWords, withoutUnshown } from '../model/explanation'
-import { withoutLostHomeLoops } from '../model/homeLoop'
+import { createHomeLoop, dropHomeLoops, homeLoopsOf, patchedHomeLoop, putHomeLoop, whyNoHomeLoop, withoutLostHomeLoops } from '../model/homeLoop'
 import { insideShape } from '../model/insideEnds'
 import { reversedInPlace } from '../model/reverse'
 import { markStartView, startViewOf } from '../model/startView'
@@ -77,6 +77,7 @@ import type {
   EdgeStyle,
   Explanation,
   FactoryDoc,
+  HomeLoop,
   ID,
   LabelMode,
   Layer,
@@ -114,6 +115,8 @@ import { removeDecisionNamed, setDecision as setDecisionBy } from './decisions'
 import type { DecisionDoor } from './decisions'
 import { explanationField, heldByHandAlone } from './explanationField'
 import { didYouMean, distance, Fields, insideCurlyMarks, isRecord, isUsableId, LONGEST_SHOWN, OpError, show, showLines, showWhole } from './fields'
+import { homeLoopAdded, homeLoopListed, homeLoopRefused, homeLoopRemoved, homeLoopUpdated, noHomeLoopBetween, noHomeLoopCalled, noHomeLoopRef, NOTHING_TO_CHANGE, REVERSE_BESIDE_AN_END } from './homeLoopSaid'
+import type { LoopShapesSaid } from './homeLoopSaid'
 import { oneLine, quoted, saidApart, sayShape } from './labelSaid'
 import type { Fail, Roads } from './fields'
 import { readConnectorFilter, readShapeFilter } from './filterRead'
@@ -473,6 +476,34 @@ export interface UpdateConnectorOp extends Targeted {
 export interface RemoveConnectorOp extends Targeted {
   op: 'removeConnector'
   connector: ConnectorRef
+}
+
+/** The id of a loop, or the two shapes it runs between. A loop has no label. */
+export type HomeLoopRef = string | { home: ShapeRef; end: ShapeRef }
+
+/** A loop: a thing of its own that runs from its home shape out to its end shape and back. Never a connector. */
+export interface AddHomeLoopOp extends Targeted {
+  op: 'addLoop'
+  home: ShapeRef
+  end: ShapeRef
+  /** Left out: the next colour that no loop at the home wears. */
+  color?: ColorInput
+  id?: string
+}
+
+export interface UpdateHomeLoopOp extends Targeted {
+  op: 'updateLoop'
+  loop: HomeLoopRef
+  home?: ShapeRef
+  end?: ShapeRef
+  color?: ColorInput
+  /** Swaps home and end. Not together with `home` or `end`. */
+  reverse?: true
+}
+
+export interface RemoveHomeLoopOp extends Targeted {
+  op: 'removeLoop'
+  loop: HomeLoopRef
 }
 
 /** Document settings. They belong to the whole document, so this op takes no `diagram`. */
@@ -899,6 +930,9 @@ export type Op =
   | ConnectOp
   | UpdateConnectorOp
   | RemoveConnectorOp
+  | AddHomeLoopOp
+  | UpdateHomeLoopOp
+  | RemoveHomeLoopOp
   | SetSettingsOp
   | RenameOp
   | CreateSubDiagramOp
@@ -936,6 +970,8 @@ export interface OpResult {
   created?: boolean
   /** removeShape / removeLayer: connectors that went with the shapes. */
   removedConnectors?: ID[]
+  /** removeShape / removeLayer: loops that went with the shapes; absent where none went. */
+  removedLoops?: ID[]
   /** removeLayer: shapes that were on it. */
   removedShapes?: ID[]
   /** layout: the layers that were arranged. */
@@ -968,7 +1004,8 @@ export interface OpResult {
    * and linkSubDiagram: only where connectors no longer say where they go in or come out. setScenario: only with
    * "addStep", "setStep", "removeSteps" or "removeWhatIf": what was done, in the story's numbers after the
    * change, and the ids of all its steps in order (src/api/steps.ts). addShape and updateShape: only for a shape of
-   * "parts": what was built, how large it stands and how to look at it (src/api/sentParts.ts).
+   * "parts": what was built, how large it stands and how to look at it (src/api/sentParts.ts). addLoop, updateLoop
+   * and removeLoop: always, the loop by its two shapes (src/api/homeLoopSaid.ts).
    */
   say?: string
 }
@@ -1006,6 +1043,9 @@ export const OP_NAMES: readonly OpName[] = [
   'connect',
   'updateConnector',
   'removeConnector',
+  'addLoop',
+  'updateLoop',
+  'removeLoop',
   'setSettings',
   'rename',
   'createSubDiagram',
@@ -1118,6 +1158,7 @@ class Ids {
       for (const layer of content.layers) this.taken.add(layer.id)
       for (const id of Object.keys(content.nodes)) this.taken.add(id)
       for (const id of Object.keys(content.edges)) this.taken.add(id)
+      for (const loop of homeLoopsOf(content)) this.taken.add(loop.id)
       for (const view of content.views) this.taken.add(view.id)
     }
     note(doc)
@@ -1150,7 +1191,7 @@ class Ids {
     this.taken.add(id)
   }
 
-  make(prefix: 'n' | 'e' | 'l' | 'g' | 'v' | 's' | 'w' | 'm' | 'x'): ID {
+  make(prefix: 'n' | 'e' | 'l' | 'h' | 'g' | 'v' | 's' | 'w' | 'm' | 'x'): ID {
     let n = this.next[prefix] ?? 1
     while (this.taken.has(`${prefix}${n}`)) n++
     this.next[prefix] = n + 1
@@ -1385,7 +1426,7 @@ const REMOVED_ID_STAYS =
   'If an earlier operation of this batch removed it, it stays in use until the batch has ended: to change a shape\'s picture and keep the shape, use updateShape with "artSvg"; to put another thing under the id, send a second batch.'
 
 /** The id an op brought along, checked, or a fresh one. */
-function idFor(c: Context, f: Fields, prefix: 'n' | 'e' | 'l'): ID {
+function idFor(c: Context, f: Fields, prefix: 'n' | 'e' | 'l' | 'h'): ID {
   const written = f.text('id')
   if (written === undefined) return c.ids.make(prefix)
   if (!isUsableId(written)) {
@@ -2154,9 +2195,14 @@ function forgetInScenarios(c: Context, diagram: ID | null, nodes: Iterable<ID>, 
   c.doc.factory = withoutRefs(ownFactory(c), { nodes: new Set(nodes), edges: new Set(edges), diagram })
 }
 
-function dropShapes(c: Context, scope: Scope, ids: ReadonlySet<ID>): ID[] {
+/** Takes shapes out of their diagram with what cannot stand without them: their connectors and their loops, which it answers (the loops only where one went). */
+function dropShapes(c: Context, scope: Scope, ids: ReadonlySet<ID>): Pick<OpResult, 'removedConnectors' | 'removedLoops'> {
   const { content } = scope
   const removedConnectors: ID[] = []
+  const removedLoops = homeLoopsOf(content)
+    .filter((loop) => ids.has(loop.home) || ids.has(loop.end))
+    .map((loop) => loop.id)
+  dropHomeLoops(content, removedLoops)
   for (const id of ids) delete content.nodes[id]
   for (const edge of Object.values(content.edges)) {
     if (!ids.has(edge.source.nodeId) && !ids.has(edge.target.nodeId)) continue
@@ -2164,7 +2210,7 @@ function dropShapes(c: Context, scope: Scope, ids: ReadonlySet<ID>): ID[] {
     removedConnectors.push(edge.id)
   }
   forgetInScenarios(c, scope.diagramId, ids, removedConnectors)
-  return removedConnectors
+  return removedLoops.length > 0 ? { removedConnectors, removedLoops } : { removedConnectors }
 }
 
 const removeLayer: Handler = (c, f, scope) => {
@@ -2175,11 +2221,11 @@ const removeLayer: Handler = (c, f, scope) => {
   const removedShapes = Object.values(scope.content.nodes)
     .filter((n) => n.layerId === layer.id)
     .map((n) => n.id)
-  const removedConnectors = dropShapes(c, scope, new Set(removedShapes))
+  const went = dropShapes(c, scope, new Set(removedShapes))
   const index = layers.indexOf(layer)
   layers.splice(index, 1)
   if (scope.content.groundLayerId === layer.id) scope.content.groundLayerId = layers[Math.min(index, layers.length - 1)].id
-  return { op: 'removeLayer', id: layer.id, removedShapes, removedConnectors, ...letGoOfWays(c.doc) }
+  return { op: 'removeLayer', id: layer.id, removedShapes, ...went, ...letGoOfWays(c.doc) }
 }
 
 const MERGE_LAYERS_EXAMPLE = '{ "op": "mergeLayers", "layers": ["Services", "Data"], "into": "Services" }'
@@ -2605,8 +2651,7 @@ const removeShape: Handler = (c, f, scope) => {
   const nodes = shapesOf(c, f, scope)
   f.finish()
   const ids = nodes.map((n) => n.id)
-  const removedConnectors = dropShapes(c, scope, new Set(ids))
-  return { op: 'removeShape', ids, removedConnectors, ...letGoOfWays(c.doc) }
+  return { op: 'removeShape', ids, ...dropShapes(c, scope, new Set(ids)), ...letGoOfWays(c.doc) }
 }
 
 const moveToLayer: Handler = (c, f, scope) => {
@@ -3113,6 +3158,68 @@ const removeConnector: Handler = (c, f, scope) => {
   delete scope.content.edges[edge.id]
   forgetInScenarios(c, scope.diagramId, [], [edge.id])
   return { op: 'removeConnector', id: edge.id }
+}
+
+/** The two shapes of a loop as a refusal names them, each with its id. */
+function loopShapes(home: NodeItem, end: NodeItem): LoopShapesSaid {
+  return { home: nameShape(home), end: nameShape(end), selfConnects: home.kind !== 'zone' }
+}
+
+/** The loop that an operation names in `field`: by its id, or by its two shapes as { "home": …, "end": … }. */
+function resolveHomeLoop(c: Context, scope: Scope, reference: unknown, field: string): HomeLoop {
+  const loops = homeLoopsOf(scope.content)
+  if (isRecord(reference)) {
+    const ends = new Fields(reference, c.fail, `${field}.`)
+    const home = resolveShape(c, scope, ends.peek('home'), `${field}.home`)
+    const end = resolveShape(c, scope, ends.peek('end'), `${field}.end`)
+    ends.finish()
+    const back = loops.find((loop) => loop.home === end.id && loop.end === home.id)
+    return loops.find((loop) => loop.home === home.id && loop.end === end.id) ?? c.fail(noHomeLoopBetween(nameShape(home), nameShape(end), back?.id))
+  }
+  if (typeof reference !== 'string' || reference.trim() === '') return c.fail(noHomeLoopRef(field, show(reference)))
+  const { nodes } = scope.content
+  const there = listed(loops.map((loop) => homeLoopListed(loop.id, nameShape(nodes[loop.home]), nameShape(nodes[loop.end]))), 8)
+  return loops.find((loop) => loop.id === reference) ?? c.fail(noHomeLoopCalled(show(reference), scope.where, there))
+}
+
+const addLoop: Handler = (c, f, scope) => {
+  const home = resolveShape(c, scope, f.peek('home'), 'home')
+  const end = resolveShape(c, scope, f.peek('end'), 'end')
+  const color = f.color('color', { names: LINE_COLORS })
+  const id = idFor(c, f, 'h')
+  f.finish()
+  // The model decides, and answers no loop without a reason: it is asked why only then.
+  const loop = createHomeLoop(scope.content, { id, home: home.id, end: end.id, color }, c.doc)
+  if (!loop) return c.fail(homeLoopRefused(whyNoHomeLoop(scope.content, home.id, end.id, undefined, c.doc), loopShapes(home, end)))
+  putHomeLoop(scope.content, loop)
+  return { op: 'addLoop', id, say: homeLoopAdded(id, sayShape(home), sayShape(end)) }
+}
+
+const updateLoop: Handler = (c, f, scope) => {
+  const was = resolveHomeLoop(c, scope, f.peek('loop'), 'loop')
+  const newHome = f.peek('home')
+  const newEnd = f.peek('end')
+  const reverse = f.boolean('reverse') === true
+  const color = f.color('color', { names: LINE_COLORS })
+  f.finish()
+  const moves = newHome !== undefined || newEnd !== undefined
+  if (reverse && moves) c.fail(REVERSE_BESIDE_AN_END)
+  if (!reverse && !moves && color === undefined) c.fail(NOTHING_TO_CHANGE)
+  const { nodes } = scope.content
+  const home = reverse ? nodes[was.end] : newHome === undefined ? nodes[was.home] : resolveShape(c, scope, newHome, 'home')
+  const end = reverse ? nodes[was.home] : newEnd === undefined ? nodes[was.end] : resolveShape(c, scope, newEnd, 'end')
+  const loop = patchedHomeLoop(scope.content, was.id, { home: home.id, end: end.id, ...(color === undefined ? {} : { color }) })
+  if (!loop) return c.fail(homeLoopRefused(whyNoHomeLoop(scope.content, home.id, end.id, was.id), loopShapes(home, end)))
+  putHomeLoop(scope.content, loop)
+  return { op: 'updateLoop', id: loop.id, say: homeLoopUpdated(loop.id, reverse || moves ? { home: sayShape(home), end: sayShape(end) } : undefined, color) }
+}
+
+const removeLoop: Handler = (c, f, scope) => {
+  const loop = resolveHomeLoop(c, scope, f.peek('loop'), 'loop')
+  f.finish()
+  const { nodes } = scope.content
+  dropHomeLoops(scope.content, [loop.id])
+  return { op: 'removeLoop', id: loop.id, say: homeLoopRemoved(loop.id, sayShape(nodes[loop.home]), sayShape(nodes[loop.end])) }
 }
 
 /** The level of the step back as a caller writes it: a share within the model's bounds, or the word for "reckon it". */
@@ -4760,6 +4867,9 @@ const HANDLERS: Record<OpName, Handler> = {
   connect,
   updateConnector,
   removeConnector,
+  addLoop,
+  updateLoop,
+  removeLoop,
   setSettings,
   rename,
   createSubDiagram,

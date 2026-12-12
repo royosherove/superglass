@@ -2,19 +2,21 @@ import { CLASSIC_THEME } from '../art/registry'
 import { conceptById, createNode } from '../model/defaults'
 import { flattenToRoot } from '../model/diagrams'
 import { explanationOf, wordsOf } from '../model/explanation'
+import { homeLoopsOf } from '../model/homeLoop'
 import { insideShape, liveDiagrams } from '../model/insideEnds'
 import { sheetMark } from '../model/layerSheet'
 import { phasesOf } from '../model/phases'
 import type { Phased } from '../model/phases'
 import { startViewOf } from '../model/startView'
 import { shapeThemeOf } from '../model/themes'
-import type { ArchDocument, DiagramContent, EdgeItem, ID, NodeItem } from '../model/types'
+import type { ArchDocument, DiagramContent, EdgeItem, HomeLoop, ID, NodeItem } from '../model/types'
 import { namesModel } from '../solid/body'
 import { markSaid } from '../workMark/words'
 import { MARKED_LINE } from '../factory/picture'
 import { notMeantToRun } from '../model/notMeantToRun'
 import { decisionOutline } from './decisions'
 import { connectorRunNotes, scenarioOutline, shapeRunNotes } from './factoryText'
+import { homeLoopLine } from './homeLoopSaid'
 import { quotedWhole, sayShapeInside } from './labelSaid'
 import { farEndSaid, logicNoted } from './loopSaid'
 
@@ -217,6 +219,8 @@ function describeContent(doc: ArchDocument, content: DiagramContent, indent: str
   for (const edge of Object.values(content.edges)) {
     outgoing.set(edge.source.nodeId, [...(outgoing.get(edge.source.nodeId) ?? []), edge])
   }
+  const loopsFrom = new Map<ID, HomeLoop[]>()
+  for (const loop of homeLoopsOf(content)) loopsFrom.set(loop.home, [...(loopsFrom.get(loop.home) ?? []), loop])
   const outside = outsideWays(doc, content)
   const top = content.layers.length - 1
   for (let i = top; i >= 0; i--) {
@@ -235,6 +239,8 @@ function describeContent(doc: ArchDocument, content: DiagramContent, indent: str
       lines.push(`${indent}  ${shapeLine(doc, content, node)}`)
       for (const way of outside.get(node.id) ?? []) lines.push(`${indent}    ${way}`)
       for (const edge of outgoing.get(node.id) ?? []) lines.push(`${indent}    ${connectorLine(doc, content, edge, node)}`)
+      // A loop stands under the shape it starts from alone, after that shape's connectors: nothing under its end.
+      for (const loop of loopsFrom.get(node.id) ?? []) lines.push(`${indent}    ${homeLoopLine(shapeName(content.nodes[loop.end]), loop.id)}`)
     }
   }
   if (content.views.length > 0) {

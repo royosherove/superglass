@@ -79,6 +79,7 @@ const PLAIN: ArchDocument = (() => {
     { op: 'addShape', id: 'g', label: 'G', parts: FIGURE },
     { op: 'addShape', id: 'z', label: 'Zone', kind: 'zone' },
     { op: 'connect', id: 'ab', from: 'a', to: 'b', label: 'hands on' },
+    { op: 'addLoop', id: 'hab', home: 'a', end: 'b' },
     { op: 'wrapShapes', shapes: ['e', 'f'], label: 'E and F' },
     { op: 'createSubDiagram', shape: 'c', name: 'Inside C' },
     { op: 'addShape', id: 'deep', label: 'Deep', diagram: 'Inside C' },
@@ -126,6 +127,9 @@ const EXAMPLES: Record<OpName, Sent[]> = {
   connect: [{ id: 'ba', from: 'b', to: 'a', label: 'back', factory: {}, flow: {}, style: {}, waypoints: [{ x: 1, z: 1 }] }],
   updateConnector: [{ connector: 'ab', label: 'on', factory: {}, flow: {}, style: {}, waypoints: [{ x: 1, z: 1 }] }],
   removeConnector: [{ connector: 'ab' }],
+  addLoop: [{ id: 'hba', home: 'b', end: 'a', color: '#cc79a7' }],
+  updateLoop: [{ loop: 'hab', color: '#cc79a7' }, { loop: { home: 'a', end: 'b' }, reverse: true }],
+  removeLoop: [{ loop: 'hab' }, { loop: { home: 'a', end: 'b' } }],
   setSettings: [{ showGrid: true, sim: {} }],
   rename: [{ name: 'Renamed' }, { name: 'Inside again', diagram: 'Inside C' }],
   createSubDiagram: [{ shape: 'a', name: 'Inside A' }, { shape: 'c', name: 'Inside C again' }],
@@ -431,7 +435,7 @@ const NAMES: readonly string[] = [
 ]
 
 /** How many fields the walk finds: a field that an operation looked at, a text that an example sends, or the names of a map inside an example. */
-const FIELDS = 749
+const FIELDS = 771
 
 /**
  * The sentences that the walk finds breaking the rule, each told by words of its own: where it is written, the

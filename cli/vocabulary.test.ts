@@ -26,6 +26,7 @@ function fixture() {
     { op: 'connect', from: 'Orders', to: 'Orders DB' },
     { op: 'connect', from: 'Orders', to: 'Payments' },
     { op: 'connect', from: 'Payments', to: 'Ledger' },
+    { op: 'addLoop', home: 'API gateway', end: 'Payments' },
     { op: 'createSubDiagram', shape: 'Payments' },
     { op: 'addShape', label: 'Card check', diagram: 'g1' },
     { op: 'saveView', name: 'Overview' },

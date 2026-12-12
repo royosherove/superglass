@@ -127,6 +127,27 @@ export const OPS: readonly OpDoc[] = [
     example: { op: 'removeConnector', connector: 'e4' },
   },
   {
+    op: 'addLoop',
+    does: 'add a loop: a thing of its own that runs from one shape (its home) out to another (its end) and back; it is not a connector',
+    fields: ['home', 'end', 'color', 'id'],
+    signature: 'home!, end! (two different shapes, each by id or label), color (left out: the next colour that no loop at the home wears), id',
+    example: { op: 'addLoop', home: 'Orders', end: 'Shipping' },
+  },
+  {
+    op: 'updateLoop',
+    does: 'change a loop: its home, its end or its colour, or swap the two shapes',
+    fields: ['loop', 'home', 'end', 'color', 'reverse'],
+    signature: 'loop! (id or {home, end}), home, end (another shape), color, reverse: true (swaps home and end; not together with home or end)',
+    example: { op: 'updateLoop', loop: { home: 'API gateway', end: 'Payments' }, color: '#ff8fb1' },
+  },
+  {
+    op: 'removeLoop',
+    does: 'remove a loop',
+    fields: ['loop'],
+    signature: 'loop! (id or {home, end})',
+    example: { op: 'removeLoop', loop: 'h1' },
+  },
+  {
     op: 'setSettings',
     does: 'document settings (takes no "diagram")',
     fields: ['background', 'layerSpacing', 'showLayerPlanes', 'showGrid', 'showShadows', 'gridSize', 'snapToGrid', 'labelMode', 'shapeTheme', 'dimLevel', 'sim'],

@@ -33,6 +33,9 @@ function start(): ArchDocument {
   ]).doc
 }
 
+/** The start with a loop from a out to b and back. */
+const looped = (): ArchDocument => applyOps(start(), [{ op: 'addLoop', id: 'around', home: 'a', end: 'b' }]).doc
+
 /** The start with a and b wrapped into the shape W. */
 const wrapped = (): ArchDocument => applyOps(start(), [{ op: 'wrapShapes', id: 'W', shapes: ['a', 'b'] }]).doc
 
@@ -54,6 +57,7 @@ describe('an id that a batch removed stays in use until the batch has ended', ()
     { thing: 'a shape', on: start, pair: [{ op: 'removeShape', shape: 'X' }, { op: 'addShape', id: 'X', label: 'New sign', artSvg: NEW_SIGN }] },
     { thing: 'a connector', on: start, pair: [{ op: 'removeConnector', connector: 'ab' }, { op: 'connect', id: 'ab', from: 'b', to: 'a' }] },
     { thing: 'a layer', on: start, pair: [{ op: 'removeLayer', layer: 'extra' }, { op: 'addLayer', id: 'extra', name: 'Extra again' }] },
+    { thing: 'a loop', on: looped, pair: [{ op: 'removeLoop', loop: 'around' }, { op: 'addLoop', id: 'around', home: 'b', end: 'a' }] },
     { thing: 'the shape an unwrap dissolves', on: wrapped, pair: [{ op: 'unwrapShape', shape: 'W' }, { op: 'wrapShapes', id: 'W', shapes: ['a', 'b'] }] },
   ]
 

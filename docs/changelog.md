@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Agents can add, change and remove loops: `addLoop`, `updateLoop` and `removeLoop` are operations of the API,
+  of `superglass apply` and of the MCP tool `apply_ops`, so you can ask the agent in the chat for a loop between
+  two shapes. The outline lists a loop under the shape it starts from.
 - In the example "Where a bike share runs" under "C4", the rider's phone, the mechanic's laptop, the dock in the
   street and the load balancer each open a diagram of what is inside them.
 - Exported SVG, PDF and PowerPoint files now show loops as the 2D view draws them, with their colours and

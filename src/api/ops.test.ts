@@ -758,7 +758,7 @@ describe('error messages', () => {
 
   it('knows every op it documents', () => {
     expect([...OP_NAMES].sort()).toEqual(
-      ['addLayer', 'addShape', 'adoptWhatIf', 'connect', 'createSubDiagram', 'layout', 'linkSubDiagram', 'mergeLayers', 'moveToLayer', 'removeConnector', 'removeDecision', 'removeLayer', 'removeMovie', 'removeScenario', 'removeShape', 'removeView', 'removeWorkKind', 'rename', 'saveView', 'setDecision', 'setFactory', 'setMovie', 'setScenario', 'setSettings', 'setWorkKind', 'unwrapShape', 'updateConnector', 'updateLayer', 'updateShape', 'updateWhere', 'wrapShapes'],
+      ['addLayer', 'addLoop', 'addShape', 'adoptWhatIf', 'connect', 'createSubDiagram', 'layout', 'linkSubDiagram', 'mergeLayers', 'moveToLayer', 'removeConnector', 'removeDecision', 'removeLayer', 'removeLoop', 'removeMovie', 'removeScenario', 'removeShape', 'removeView', 'removeWorkKind', 'rename', 'saveView', 'setDecision', 'setFactory', 'setMovie', 'setScenario', 'setSettings', 'setWorkKind', 'unwrapShape', 'updateConnector', 'updateLayer', 'updateLoop', 'updateShape', 'updateWhere', 'wrapShapes'],
     )
   })
 })

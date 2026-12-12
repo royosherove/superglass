@@ -200,8 +200,11 @@ A list of JSON objects, each with an `op`. A batch is applied in order, as a who
 - A shape is named by its id (`n4`) or its label (`"API gateway"`); a layer by its id (`l2`) or its name; a
   connector by its id (`e3`), its label, or `{ "from": …, "to": … }`. A reference must fit exactly one thing.
   Labels are matched exactly first, then ignoring case and spacing.
-- New ids are short and predictable and come back in the results: `n1, n2…` shapes, `e1…` connectors, `l1…`
-  layers, `g1…` sub-diagrams, `v1…` saved views. `addLayer`, `addShape` and `connect` also take an `id` of your own.
+- A loop runs from one shape (its home) out to another (its end) and back. It is a thing of its own, not a
+  connector: `addLoop`, `updateLoop`, `removeLoop`. It is named by its id (`h1`) or by `{ "home": …, "end": … }`.
+- New ids are short and predictable and come back in the results: `n1, n2…` shapes, `e1…` connectors,
+  `h1…` loops, `l1…` layers, `g1…` sub-diagrams, `v1…` saved views. `addLayer`, `addShape`, `connect` and
+  `addLoop` also take an `id` of your own.
 - Every operation except `setSettings` takes `"diagram": "<sub-diagram id or name>"` to work inside the diagram
   a shape explodes into.
 - **A connector at a shape with a diagram inside.** One into it goes in where the app chooses unless it says
@@ -233,6 +236,9 @@ A list of JSON objects, each with an `op`. A batch is applied in order, as a who
 | `connect` | `from`!, `to`!, `label`, `labelAlong` (0 … 1: where the label stands along the line, 0 its start, 1 its end; only with a label; left out, the router places it; the result reads it back), `routing`: `orthogonal` (default) \| `straight` \| `curved`, `fromSide`, `toSide`: `auto` \| `n` \| `s` \| `e` \| `w` \| `up` \| `down`, `style` `{color, width, dash, arrowStart, arrowEnd, opacity}`, `flow` `{enabled, speed, weight, color, size}`, `waypoints` `[{x, z}]`, `explanation` (the words the connector's card shows, as in `addShape`), `id`, `fromOffset`, `toOffset` (-1 … 1: where along a side `n`, `s`, `e` or `w` that end attaches; 0 is the middle), `fromInside`, `toInside` (where `from` or `to` has a diagram inside: the shape inside it, by id or label, that the connector comes out of or goes in at; the result then says so), `factory` (what it is in a run: `factories.md`). For a person who works in AI factory a new connector is drawn as what it is read as (a call thinner, uses dashed with a dot, a relation dotted, no data flow along a use or a relation); `style` and `flow` given here win |
 | `updateConnector` | `connector`!, then any of `from`, `to` (re-attach that end to another shape), `label`, `labelAlong` (as in `connect`; `null` gives the label's place back to the router), `routing`, `fromSide`, `toSide`, `fromOffset`, `toOffset` (-1 … 1 along a side `n`, `s`, `e`, `w`; 0 the middle; `null` lets the router place it), `style`, `flow`, `waypoints` (`null` removes them), `explanation` (as in `connect`; `null` takes it off), `fromInside`, `toInside` (as in `connect`; `null` takes it off, and an end that is given another shape lets go of it), `reverse: true` (swaps the ends whole: a way in becomes a way out; in AI factory the result says what the turn did to a run) |
 | `removeConnector` | `connector`! |
+| `addLoop` | `home`!, `end`! (two different shapes), `color` (left out: the next colour free at the home), `id`. A loop is a thing of its own, not a connector |
+| `updateLoop` | `loop`!, then any of `home`, `end` (another shape), `color`, `reverse: true` (swaps home and end; not together with `home` or `end`) |
+| `removeLoop` | `loop`! |
 | `setSettings` | `background`, `layerSpacing` (0 to 2000; 0 flattens the stack), `showLayerPlanes`, `showGrid`, `showShadows`, `gridSize`, `snapToGrid`, `labelMode`: `flat` \| `billboard`, `shapeTheme`: `tiles` \| `notation` \| `schematic` \| `slate` \| `pictograms` \| `silhouettes` \| `factory-floor` \| `classic` (the pictures concept shapes are drawn with; switching restyles them all), `dimLevel`: `auto` \| 0.1 to 0.9 (how far the rest steps back while a step of a scenario is lit; `auto` reckons it from the background; 0.25 is what every drawing had before), `sim` `{speed, maxPackets, seed, showCounters}` |
 | `rename` | `name`! (the document, or the sub-diagram named by `diagram`) |
 | `createSubDiagram` | `shape`!, `name` (returns the sub-diagram's id; `created: false` when the shape already had one) |

@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { homeLoopsOf } from '../model/homeLoop'
+import { HOME_LOOP_COLORS, homeLoopsOf, putHomeLoop } from '../model/homeLoop'
+import { withManyHomeLoops } from '../model/testing/homeLoops'
+import { liveDiagrams } from '../model/insideEnds'
+import type { ArchDocument } from '../model/types'
+import { LIMITS, parseDocument, serializeDocument } from '../model/validate'
 import { homeLoops } from '../samples/testing'
 import { applyOps } from './ops'
 
@@ -31,5 +35,262 @@ describe('a loop follows its shapes through a batch', () => {
     const { doc } = applyOps(wrapped, [{ op: 'unwrapShape', shape: 'n_both' }])
     expect(Object.keys(doc.nodes)).toEqual(expect.arrayContaining(['n_home', 'n_east']))
     expect(homeLoopsOf(doc)).toEqual([])
+  })
+})
+
+/** What a batch is refused with, or 'applied'. The document it was handed must be as it was. */
+function refusal(doc: ArchDocument, ops: unknown[]): string {
+  const before = structuredClone(doc)
+  try {
+    applyOps(doc, ops)
+  } catch (error) {
+    expect(doc).toEqual(before)
+    return (error as Error).message
+  }
+  return 'applied'
+}
+
+/** The loops of the main diagram after a batch on the sample: one home with a loop to each of three ends. */
+const after = (ops: unknown[], doc: ArchDocument = homeLoops()) => homeLoopsOf(applyOps(doc, ops).doc)
+
+describe('an operation adds a loop', () => {
+  it('addLoop names its shapes by id or by label, takes the next colour at its home and says its two shapes', () => {
+    const { doc, results, warnings } = applyOps(homeLoops(), [{ op: 'addLoop', home: 'East', end: 'n_north' }])
+    expect(results).toEqual([{ op: 'addLoop', id: 'h1', say: 'Added a loop from "East" to "North" (h1).' }])
+    expect(warnings).toEqual([])
+    expect(homeLoopsOf(doc).at(-1)).toEqual({ id: 'h1', home: 'n_east', end: 'n_north', color: HOME_LOOP_COLORS[1] })
+  })
+
+  it('addLoop keeps an id and a colour of the caller: the colour as hex, by its digits or by the name of a line colour', () => {
+    expect(after([{ op: 'addLoop', home: 'n_north', end: 'n_east', color: ' #ABC ', id: 'h_mine' }]).at(-1)).toEqual({ id: 'h_mine', home: 'n_north', end: 'n_east', color: '#abc' })
+    expect(after([{ op: 'addLoop', home: 'n_north', end: 'n_east', color: 'red' }]).at(-1)?.color).toBe('#e5383b')
+  })
+
+  it('a loop the other way beside one that stands is laid', () => {
+    expect(after([{ op: 'addLoop', home: 'n_east', end: 'n_home' }])).toHaveLength(4)
+  })
+
+  it('addLoop from a shape to itself is refused and names connect; of a zone, which connect refuses, it names none', () => {
+    expect(refusal(homeLoops(), [{ op: 'addLoop', home: 'Home', end: 'n_home' }])).toBe(
+      'ops[0] (addLoop): a loop goes from one shape out to another and back. To connect "Home" (n_home) to itself, use "connect" with "from" and "to" the same.',
+    )
+    const zoned = applyOps(homeLoops(), [{ op: 'addShape', kind: 'zone', label: 'Lane', id: 'n_lane' }]).doc
+    expect(refusal(zoned, [{ op: 'addLoop', home: 'Lane', end: 'Lane' }])).toBe('ops[0] (addLoop): a loop goes from one shape out to another and back: "home" and "end" are both "Lane" (n_lane).')
+  })
+
+  it('a pair that has its loop is refused by the loop that took it', () => {
+    expect(refusal(homeLoops(), [{ op: 'addLoop', home: 'n_home', end: 'East' }])).toBe('ops[0] (addLoop): there is already a loop from "Home" (n_home) to "East" (n_east) (h_east).')
+  })
+
+  it('a shape that is not there, or that is no text, is refused as every operation refuses it', () => {
+    expect(refusal(homeLoops(), [{ op: 'addLoop', home: 'n_home', end: 'n_gone' }])).toContain('ops[0] (addLoop): "end" "n_gone" is not the id or the label of a shape in the diagram.')
+    expect(refusal(homeLoops(), [{ op: 'addLoop', home: 'n_gone', end: 'n_east' }])).toContain('ops[0] (addLoop): "home" "n_gone" is not the id or the label of a shape in the diagram.')
+    expect(refusal(homeLoops(), [{ op: 'addLoop', home: ['n_north'], end: 'n_southwest' }])).toBe('ops[0] (addLoop): "home" must be the id or the label of a shape, not a list.')
+    expect(refusal(homeLoops(), [{ op: 'addLoop', home: 'n_southwest', end: 7 }])).toBe('ops[0] (addLoop): "end" must be the id or the label of a shape, not 7.')
+    expect(refusal(homeLoops(), [{ op: 'addLoop', home: 'n_southwest' }])).toBe('ops[0] (addLoop): "end" must be the id or the label of a shape, not nothing.')
+  })
+
+  it('a colour that is none is refused as the colour of a line is', () => {
+    expect(refusal(homeLoops(), [{ op: 'addLoop', home: 'n_east', end: 'n_north', color: 'none' }])).toMatch(/^ops\[0\] \(addLoop\): "color" must be a colour like "#3d6dff" or one of .*; got "none"\.$/)
+    expect(refusal(homeLoops(), [{ op: 'addLoop', home: 'n_east', end: 'n_north', color: 'auto' }])).toContain('"color" must be a colour')
+  })
+
+  it('a loop past the most a diagram or a document keeps is refused', () => {
+    const FULL = 'ops[0] (addLoop): no more loops fit: a diagram keeps 2,000 and a document 20,000.'
+    const full = withManyHomeLoops(homeLoops(), LIMITS.loops - 3)
+    expect(refusal(full, [{ op: 'addLoop', home: 'n_east', end: 'n_north' }])).toBe(FULL)
+    const closed = Object.fromEntries(Array.from({ length: LIMITS.loopsInAll / LIMITS.loops }, (_, at) => [`g${at}`, { ...full, id: `g${at}`, name: `g${at}` }]))
+    expect(refusal({ ...homeLoops(), diagrams: closed }, [{ op: 'addLoop', home: 'n_east', end: 'n_north' }])).toBe(FULL)
+  })
+
+  it('an id of the caller that is in use anywhere, or is no id, is refused; a field that no loop keeps is refused', () => {
+    expect(refusal(homeLoops(), [{ op: 'addLoop', home: 'n_east', end: 'n_north', id: 'n_home' }])).toContain('"id" "n_home" is already in use in this document.')
+    expect(refusal(homeLoops(), [{ op: 'addLoop', home: 'n_east', end: 'n_north', id: 'h_east' }])).toContain('"id" "h_east" is already in use in this document.')
+    expect(refusal(homeLoops(), [{ op: 'addLoop', home: 'n_east', end: 'n_north', id: '__proto__' }])).toContain('"id" "__proto__" cannot be used')
+    expect(refusal(homeLoops(), [{ op: 'addLoop', home: 'n_east', end: 'n_north', label: 'Again' }])).toContain('unknown field "label"')
+  })
+
+  it('a new shape, connector or layer never takes the id of a loop, nor a new loop theirs', () => {
+    const start = homeLoops()
+    for (const id of ['n1', 'e1', 'l1']) putHomeLoop(start, { id, home: 'n_east', end: id === 'n1' ? 'n_north' : id === 'e1' ? 'n_southwest' : 'n_home', color: HOME_LOOP_COLORS[0] })
+    const { results } = applyOps(start, [{ op: 'addShape', label: 'New' }, { op: 'connect', from: 'New', to: 'Home' }, { op: 'addLayer', name: 'Above' }])
+    expect(results.map((result) => result.id)).toEqual(['n2', 'e2', 'l2'])
+    const taken = applyOps(homeLoops(), [{ op: 'addShape', label: 'New', id: 'h1' }, { op: 'connect', from: 'New', to: 'Home', id: 'h2' }, { op: 'addLayer', name: 'Above', id: 'h3' }]).doc
+    expect(applyOps(taken, [{ op: 'addLoop', home: 'n_east', end: 'n_north' }]).results[0].id).toBe('h4')
+  })
+})
+
+describe('an operation changes a loop', () => {
+  it('updateLoop moves the end, the home or both and says what stands now', () => {
+    const { doc, results } = applyOps(homeLoops(), [{ op: 'updateLoop', loop: 'h_east', end: 'North', home: 'n_east' }])
+    expect(results).toEqual([{ op: 'updateLoop', id: 'h_east', say: 'Updated the loop (h_east): now from "East" to "North".' }])
+    expect(homeLoopsOf(doc)[0]).toEqual({ id: 'h_east', home: 'n_east', end: 'n_north', color: HOME_LOOP_COLORS[0] })
+    expect(homeLoopsOf(doc).map((loop) => loop.id)).toEqual(['h_east', 'h_north', 'h_southwest'])
+  })
+
+  it('updateLoop gives another colour, alone or with a move', () => {
+    const { doc, results } = applyOps(homeLoops(), [{ op: 'updateLoop', loop: { home: 'Home', end: 'East' }, color: '#FF8FB1' }, { op: 'updateLoop', loop: 'h_north', end: 'n_east', home: 'n_north', color: 'white' }])
+    expect(results.map((result) => result.say)).toEqual(['Updated the loop (h_east): colour #ff8fb1.', 'Updated the loop (h_north): now from "North" to "East", colour #ffffff.'])
+    expect(homeLoopsOf(doc).slice(0, 2).map((loop) => loop.color)).toEqual(['#ff8fb1', '#ffffff'])
+  })
+
+  it('reverse swaps home and end, and is refused beside home or end', () => {
+    const { doc, results } = applyOps(homeLoops(), [{ op: 'updateLoop', loop: 'h_east', reverse: true }])
+    expect(results[0].say).toBe('Updated the loop (h_east): now from "East" to "Home".')
+    expect(homeLoopsOf(doc)[0]).toMatchObject({ home: 'n_east', end: 'n_home' })
+    const BESIDE = 'ops[0] (updateLoop): "reverse" cannot be said together with "home" or "end": it swaps the two.'
+    expect(refusal(homeLoops(), [{ op: 'updateLoop', loop: 'h_east', reverse: true, home: 'n_north' }])).toBe(BESIDE)
+    expect(refusal(homeLoops(), [{ op: 'updateLoop', loop: 'h_east', reverse: true, end: 'n_north' }])).toBe(BESIDE)
+  })
+
+  it('a change that would break a rule of a loop is refused in the sentence of addLoop: a taken pair, one shape twice, the loop back that stands', () => {
+    expect(refusal(homeLoops(), [{ op: 'updateLoop', loop: 'h_east', end: 'n_north' }])).toBe('ops[0] (updateLoop): there is already a loop from "Home" (n_home) to "North" (n_north) (h_north).')
+    expect(refusal(homeLoops(), [{ op: 'updateLoop', loop: 'h_east', end: 'n_home' }])).toBe(
+      'ops[0] (updateLoop): a loop goes from one shape out to another and back. To connect "Home" (n_home) to itself, use "connect" with "from" and "to" the same.',
+    )
+    const both = applyOps(homeLoops(), [{ op: 'addLoop', home: 'n_east', end: 'n_home', id: 'h_back' }]).doc
+    expect(refusal(both, [{ op: 'updateLoop', loop: 'h_east', reverse: true }])).toBe('ops[0] (updateLoop): there is already a loop from "East" (n_east) to "Home" (n_home) (h_back).')
+  })
+
+  it('a full diagram still lets a loop that is there be changed', () => {
+    const full = withManyHomeLoops(homeLoops(), LIMITS.loops - 3)
+    expect(refusal(full, [{ op: 'updateLoop', loop: 'h_east', color: 'red' }])).toBe('applied')
+  })
+
+  it('updateLoop with nothing to change is refused and says what it takes; reverse: false swaps nothing', () => {
+    const NOTHING = 'ops[0] (updateLoop): nothing to change: give "home", "end", "color" or "reverse".'
+    expect(refusal(homeLoops(), [{ op: 'updateLoop', loop: 'h_east' }])).toBe(NOTHING)
+    expect(refusal(homeLoops(), [{ op: 'updateLoop', loop: 'h_east', reverse: false }])).toBe(NOTHING)
+    expect(refusal(homeLoops(), [{ op: 'updateLoop', loop: 'h_east', reverse: 'yes' }])).toBe('ops[0] (updateLoop): "reverse" must be true or false, not "yes".')
+  })
+
+  it('a loop that is not there is refused with the loops that are: by its id, by its two shapes, and what is neither', () => {
+    expect(refusal(homeLoops(), [{ op: 'updateLoop', loop: 'h9', color: 'red' }])).toBe(
+      'ops[0] (updateLoop): there is no loop "h9" in the diagram. Loops there: h_east ("Home" (n_home) to "East" (n_east)), h_north ("Home" (n_home) to "North" (n_north)), h_southwest ("Home" (n_home) to "South-west" (n_southwest)).',
+    )
+    expect(refusal(applyOps(homeLoops(), [{ op: 'removeShape', shape: 'n_home' }]).doc, [{ op: 'removeLoop', loop: 'h_east' }])).toBe('ops[0] (removeLoop): there is no loop "h_east" in the diagram. There are no loops there yet.')
+    expect(refusal(homeLoops(), [{ op: 'removeLoop', loop: { home: 'East', end: 'Home' } }])).toBe(
+      'ops[0] (removeLoop): there is no loop from "East" (n_east) to "Home" (n_home). There is one the other way round (h_east): swap "home" and "end", or use its id.',
+    )
+    expect(refusal(homeLoops(), [{ op: 'removeLoop', loop: { home: 'East', end: 'North' } }])).toBe('ops[0] (removeLoop): there is no loop from "East" (n_east) to "North" (n_north).')
+    expect(refusal(homeLoops(), [{ op: 'removeLoop', loop: 7 }])).toBe('ops[0] (removeLoop): "loop" must be the id of a loop or { "home": …, "end": … }, not 7.')
+    expect(refusal(homeLoops(), [{ op: 'removeLoop' }])).toBe('ops[0] (removeLoop): "loop" must be the id of a loop or { "home": …, "end": … }, not nothing.')
+    expect(refusal(homeLoops(), [{ op: 'removeLoop', loop: { home: 'East', end: 'North', id: 'h1' } }])).toContain('unknown field "loop.id"')
+    // A loop is named by its id alone: the id of a shape or of a connector names none, and neither does a name of every object.
+    expect(refusal(homeLoops(), [{ op: 'removeLoop', loop: 'n_home' }])).toContain('there is no loop "n_home" in the diagram.')
+    expect(refusal(homeLoops(), [{ op: 'removeLoop', loop: 'constructor' }])).toContain('there is no loop "constructor" in the diagram.')
+  })
+})
+
+describe('an operation removes a loop', () => {
+  it('removeLoop takes a loop by its id or by its two shapes and names it; the last one leaves no empty record', () => {
+    const { doc, results } = applyOps(homeLoops(), [{ op: 'removeLoop', loop: 'h_north' }, { op: 'removeLoop', loop: { home: 'Home', end: 'East' } }])
+    expect(results).toEqual([
+      { op: 'removeLoop', id: 'h_north', say: 'Removed the loop from "Home" to "North" (h_north).' },
+      { op: 'removeLoop', id: 'h_east', say: 'Removed the loop from "Home" to "East" (h_east).' },
+    ])
+    expect(held(doc)).toEqual(['h_southwest'])
+    expect('loops' in applyOps(doc, [{ op: 'removeLoop', loop: 'h_southwest' }]).doc).toBe(false)
+  })
+
+  it('removeShape and removeLayer answer the loops that went with the shapes, and nothing where none went', () => {
+    expect(applyOps(homeLoops(), [{ op: 'removeShape', shape: 'n_east' }]).results[0]).toEqual({ op: 'removeShape', ids: ['n_east'], removedConnectors: [], removedLoops: ['h_east'] })
+    const layered = applyOps(homeLoops(), [{ op: 'addLayer', name: 'Above', id: 'l_above' }, { op: 'moveToLayer', shapes: ['n_east', 'n_north'], layer: 'l_above' }, { op: 'addShape', label: 'Alone', id: 'n_alone' }]).doc
+    expect(applyOps(layered, [{ op: 'removeLayer', layer: 'l_above' }]).results[0]).toEqual({ op: 'removeLayer', id: 'l_above', removedShapes: ['n_east', 'n_north'], removedConnectors: [], removedLoops: ['h_east', 'h_north'] })
+    expect(applyOps(layered, [{ op: 'removeShape', shape: 'n_alone' }]).results[0]).toEqual({ op: 'removeShape', ids: ['n_alone'], removedConnectors: [] })
+  })
+
+  it('a loop that went with its shape is gone at once: a later operation of the batch finds none, and its id stays in use', () => {
+    expect(refusal(homeLoops(), [{ op: 'removeShape', shape: 'n_east' }, { op: 'removeLoop', loop: 'h_east' }])).toContain('ops[1] (removeLoop): there is no loop "h_east" in the diagram. Loops there: h_north')
+    expect(refusal(homeLoops(), [{ op: 'removeShape', shape: 'n_east' }, { op: 'addLoop', home: 'n_home', end: 'n_north', id: 'h_east' }])).toContain('ops[1] (addLoop): "id" "h_east" is already in use in this document.')
+  })
+})
+
+describe('a loop in a batch', () => {
+  it('a batch may add a shape and a loop to it', () => {
+    const { doc, results } = applyOps(homeLoops(), [{ op: 'addShape', label: 'Tests' }, { op: 'addLoop', home: 'Home', end: 'Tests' }])
+    expect(results[1]).toEqual({ op: 'addLoop', id: 'h1', say: 'Added a loop from "Home" to "Tests" (h1).' })
+    expect(homeLoopsOf(doc).at(-1)).toMatchObject({ home: 'n_home', end: 'n1' })
+  })
+
+  it('a batch with a loop is all or nothing: a later operation that is refused lays no loop', () => {
+    expect(refusal(homeLoops(), [{ op: 'addLoop', home: 'n_east', end: 'n_north' }, { op: 'removeShape', shape: 'n_gone' }])).toContain('ops[1] (removeShape)')
+  })
+
+  it('"diagram" names a diagram inside a shape: both shapes are shapes of that diagram, and the loop is laid there', () => {
+    const inside = applyOps(homeLoops(), [{ op: 'createSubDiagram', shape: 'n_home' }, { op: 'addShape', label: 'In', id: 'n_in', diagram: 'g1' }, { op: 'addShape', label: 'Out', id: 'n_out', diagram: 'g1' }]).doc
+    const { doc, results } = applyOps(inside, [{ op: 'addLoop', home: 'In', end: 'Out', diagram: 'g1' }, { op: 'updateLoop', loop: 'h1', reverse: true, diagram: 'g1' }])
+    expect(results[1].say).toBe('Updated the loop (h1): now from "Out" to "In".')
+    expect(homeLoopsOf(doc.diagrams!.g1)).toEqual([{ id: 'h1', home: 'n_out', end: 'n_in', color: HOME_LOOP_COLORS[0] }])
+    expect(homeLoopsOf(doc)).toHaveLength(3)
+    expect(refusal(inside, [{ op: 'addLoop', home: 'In', end: 'East', diagram: 'g1' }])).toContain('"end" "East" is not the id or the label of a shape in sub-diagram')
+    expect(refusal(doc, [{ op: 'removeLoop', loop: 'h1' }])).toContain('there is no loop "h1" in the diagram.')
+    expect(applyOps(doc, [{ op: 'removeLoop', loop: 'h1', diagram: 'g1' }]).results[0].say).toBe('Removed the loop from "Out" to "In" (h1).')
+  })
+
+  it('a megabyte as home, end, loop or color is said back short', () => {
+    const long = 'x'.repeat(1_000_000)
+    for (const op of [{ op: 'addLoop', home: long, end: 'n_east' }, { op: 'addLoop', home: 'n_home', end: long }, { op: 'addLoop', home: 'n_north', end: 'n_east', color: long }, { op: 'removeLoop', loop: long }, { op: 'updateLoop', loop: { home: long, end: long }, reverse: true }]) {
+      const said = refusal(homeLoops(), [op])
+      expect(said).toMatch(/^ops\[0\]/)
+      expect(said.length).toBeLessThan(1000)
+    }
+  })
+})
+
+describe('what the three operations leave in a drawing', () => {
+  /** Every diagram of the document holds loops whose two shapes are shapes of it, or no record of loops at all: what the reader of a file keeps. */
+  function sound(doc: ArchDocument): void {
+    for (const { content } of liveDiagrams(doc)) {
+      if (!('loops' in content)) continue
+      const kept = Object.values(content.loops ?? {})
+      expect(kept.length).toBeGreaterThan(0)
+      for (const loop of kept) expect([loop.home, loop.end].every((shape) => Object.hasOwn(content.nodes, shape))).toBe(true)
+    }
+  }
+
+  /** The sample with a diagram inside its home (g1) that holds two shapes. */
+  const withInside = (): ArchDocument =>
+    applyOps(homeLoops(), [{ op: 'createSubDiagram', shape: 'n_home' }, { op: 'addShape', label: 'In', id: 'n_in', diagram: 'g1' }, { op: 'addShape', label: 'Out', id: 'n_out', diagram: 'g1' }]).doc
+
+  it('a drawing that they wrote is read again from its file with no warning and the same loops', () => {
+    const { doc } = applyOps(withInside(), [
+      { op: 'addLoop', home: 'n_east', end: 'n_north', color: 'teal' },
+      { op: 'updateLoop', loop: 'h_east', reverse: true },
+      { op: 'removeLoop', loop: 'h_north' },
+      { op: 'addLoop', home: 'In', end: 'Out', diagram: 'g1', id: 'h_inside' },
+    ])
+    const read = parseDocument(serializeDocument(doc))
+    expect(read.warnings).toEqual([])
+    expect(homeLoopsOf(read.doc)).toEqual(homeLoopsOf(doc))
+    expect(homeLoopsOf(read.doc.diagrams!.g1)).toEqual([{ id: 'h_inside', home: 'n_in', end: 'n_out', color: HOME_LOOP_COLORS[0] }])
+    sound(read.doc)
+  })
+
+  it('a loop in a diagram inside a shape goes with that diagram where the same batch removes the shape or takes the diagram off it', () => {
+    const inside = { op: 'addLoop', home: 'In', end: 'Out', diagram: 'g1' }
+    for (const then of [{ op: 'removeShape', shape: 'n_home' }, { op: 'linkSubDiagram', shape: 'n_home', to: null }]) {
+      const { doc } = applyOps(withInside(), [inside, then])
+      expect(doc.diagrams?.g1).toBeUndefined()
+      sound(doc)
+    }
+  })
+
+  it('shapes that the same batch unwraps come out without the loop that was laid between them inside, and leave no empty record', () => {
+    const wrapped = applyOps(homeLoops(), [{ op: 'removeShape', shape: 'n_home' }, { op: 'wrapShapes', shapes: ['n_east', 'n_north'], label: 'Both', id: 'n_both' }]).doc
+    const within = wrapped.nodes.n_both.explodesTo!
+    const { doc } = applyOps(wrapped, [{ op: 'addLoop', home: 'n_east', end: 'n_north', diagram: within }, { op: 'unwrapShape', shape: 'n_both' }])
+    expect(Object.keys(doc.nodes)).toEqual(expect.arrayContaining(['n_east', 'n_north']))
+    expect(homeLoopsOf(doc)).toEqual([])
+    sound(doc)
+  })
+
+  it('a batch of loops at the most a diagram keeps leaves what its file keeps', () => {
+    const shapes = Array.from({ length: 46 }, (_, at) => ({ op: 'addShape', id: `s${at}`, label: `Shape ${at}` }))
+    const pairs = shapes.flatMap((home) => shapes.filter((end) => end !== home).map((end) => ({ op: 'addLoop', home: home.id, end: end.id })))
+    const { doc } = applyOps(homeLoops(), [...shapes, ...pairs.slice(0, LIMITS.loops - 3)])
+    expect(homeLoopsOf(doc)).toHaveLength(LIMITS.loops)
+    expect(parseDocument(serializeDocument(doc)).warnings).toEqual([])
+    expect(refusal(doc, [{ op: 'addLoop', home: 's45', end: 's44' }])).toBe('ops[0] (addLoop): no more loops fit: a diagram keeps 2,000 and a document 20,000.')
   })
 })

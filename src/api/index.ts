@@ -5,6 +5,7 @@
  */
 export { applyOps, createFromOps, MAX_OPS, OP_NAMES } from './ops'
 export type {
+  AddHomeLoopOp,
   AddLayerOp,
   AddShapeOp,
   AdoptWhatIfOp,
@@ -17,6 +18,7 @@ export type {
   ConnectorRef,
   ConnectorStyleInput,
   CreateSubDiagramOp,
+  HomeLoopRef,
   HopInput,
   LayerRef,
   LayoutOp,
@@ -28,6 +30,7 @@ export type {
   OpResult,
   PresetInput,
   RemoveConnectorOp,
+  RemoveHomeLoopOp,
   RemoveLayerOp,
   RemoveScenarioOp,
   RemoveShapeOp,
@@ -46,6 +49,7 @@ export type {
   StepInput,
   UnwrapShapeOp,
   UpdateConnectorOp,
+  UpdateHomeLoopOp,
   UpdateLayerOp,
   UpdateShapeOp,
   UpdateWhereOp,

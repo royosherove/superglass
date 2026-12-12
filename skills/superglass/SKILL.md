@@ -111,11 +111,11 @@ A batch is applied as a whole or not at all; a refusal says which operation, whi
 ```
 
 - **Shapes** are named by id (`n4`) or by label (`"API gateway"`); **layers** by id (`l2`) or name; **connectors**
-  by id (`e3`), label, or `{ "from": …, "to": … }`. A reference must fit exactly one thing, so keep labels unique.
-- New ids come back in the results: `n1…` shapes, `e1…` connectors, `l1…` layers, `g1…` sub-diagrams, `v1…` views.
+  by id (`e3`), label, or `{ "from": …, "to": … }`; **loops** by id (`h1`) or `{ "home": …, "end": … }`. A reference must fit exactly one thing, so keep labels unique.
+- New ids come back in the results: `n1…` shapes, `e1…` connectors, `h1…` loops, `l1…` layers, `g1…` sub-diagrams, `v1…` views.
 - To draw: `addLayer` `updateLayer` `removeLayer` `mergeLayers` `addShape` `updateShape` `updateWhere` `removeShape`
-  `moveToLayer` `connect` `updateConnector` `removeConnector` `setSettings` `rename` `createSubDiagram` `linkSubDiagram`
-  `wrapShapes` `unwrapShape` `saveView` `removeView` `layout`. Fields of each, and every other operation: `reference.md`, or `superglass apply --help`. A movie of a story (`setMovie`): `reference.md`, "Movies".
+  `moveToLayer` `connect` `updateConnector` `removeConnector` `addLoop` `updateLoop` `removeLoop` `setSettings` `rename` `createSubDiagram` `linkSubDiagram`
+  `wrapShapes` `unwrapShape` `saveView` `removeView` `layout`. Fields of each, and every other operation: `reference.md`, or `superglass apply --help`. A movie of a story (`setMovie`): `reference.md`, "Movies". A loop (`addLoop` with `home` and `end`) runs from one shape out to another and back and is not a connector.
 - **Many things by a rule** ("every database…"): one `updateWhere`. **The whole look**: `setSettings` `shapeTheme`.
 - **"Show me…", "only the…", "these"**: the view tools / `superglass view`. They never change the diagram.
 - **Sub-agents**: one sub-diagram each, `"diagram": "g1"` on every op, no `ifRevision`. All three: `reference.md`.

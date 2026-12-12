@@ -581,13 +581,16 @@ An operation is a JSON object with an `op` name. Operations are what `POST /api/
   has it, the op is refused and the message lists what is there.
 - A **layer** is named by its id (`l2`) or its name (`"Services"`). Layer names are unique.
 - A **connector** is named by its id (`e3`), its label, or its two ends: `{ "from": "API", "to": "Orders" }`.
-- **New ids** are short and predictable: `n1, n2…` for shapes, `e1…` connectors, `l1…` layers, `g1…`
-  sub-diagrams, `v1…` saved views. They come back in `results`. `addLayer`, `addShape`, `connect` and `wrapShapes`
-  also take an `id` of your own (a letter, then letters, digits, `_ - . :`), which later ops in the same batch can
-  use. An id that something of the document has is refused, and so is an id that an earlier op of the SAME batch
-  removed: a batch keeps every id it has met until it has ended (the shapes a `removeShape` names and the
-  connectors that go with them, a `removeConnector`'s connector, a `removeLayer`'s layer with its shapes and
-  their connectors, the shape an `unwrapShape` dissolves, what the diagram inside a removed shape holds). The
+- A **loop** is named by its id (`h1`) or its two shapes: `{ "home": "Coding agent", "end": "Tests" }`. It has
+  no label.
+- **New ids** are short and predictable: `n1, n2…` for shapes, `e1…` connectors, `h1…` loops, `l1…` layers,
+  `g1…` sub-diagrams, `v1…` saved views. They come back in `results`. `addLayer`, `addShape`, `connect`,
+  `addLoop` and `wrapShapes` also take an `id` of your own (a letter, then letters, digits, `_ - . :`), which
+  later ops in the same batch can use. An id that something of the document has is refused, and so is an id
+  that an earlier op of the SAME batch removed: a batch keeps every id it has met until it has ended (the
+  shapes a `removeShape` names and the connectors and loops that go with them, a `removeConnector`'s
+  connector, a `removeLoop`'s loop, a `removeLayer`'s layer with its shapes and their connectors, the shape
+  an `unwrapShape` dissolves, what the diagram inside a removed shape holds). The
   refusal is the same for both and says the two ways on: `"id" "n4" is already in use in this document. Leave
   "id" out to get a fresh one. If an earlier operation of this batch removed it, it stays in use until the batch
   has ended: to change a shape's picture and keep the shape, use updateShape with "artSvg"; to put another thing
@@ -643,8 +646,9 @@ but a striped outer edge and its name tag, the far left of the pane's slider; it
 
 ### removeLayer
 
-`layer`. Its shapes and their connectors go with it (`removedShapes`, `removedConnectors` in the result). The
-last layer of a diagram cannot be removed.
+`layer`. Its shapes go with it, and so do their connectors and their loops (`removedShapes`,
+`removedConnectors`, and `removedLoops` where a loop went, in the result). The last layer of a diagram cannot be
+removed.
 
 ```json
 { "op": "removeLayer", "layer": "Scratch" }
@@ -877,7 +881,8 @@ With `?dryRun=1` the answer says what would match without changing anything.
 
 ### removeShape
 
-`shape`, or `shapes` (a list). Their connectors go with them. Where a connector of the diagram above went in at
+`shape`, or `shapes` (a list). Their connectors and their loops go with them (`removedConnectors`, and
+`removedLoops` where a loop went, in the result). Where a connector of the diagram above went in at
 one of them or came out of it ([`toInside`, `fromInside`](#connect)), that end says nothing afterwards, and the
 operation's `say` counts them: `1 connector no longer says where it goes in.` So too after `removeLayer`, and after
 `linkSubDiagram` takes a shape's diagram away or gives it another.
@@ -1089,6 +1094,36 @@ shape changes nothing):
 
 ```json
 { "op": "removeConnector", "connector": "e4" }
+```
+
+### addLoop
+
+`home` and `end`: two different shapes, each by id or label. A loop is a thing of its own, not a connector: it
+runs from its home out to its end and back. Optional: `color` (left out: the next colour that no other loop
+at its home has) and an `id` of your own. The result says the two shapes: `Added a loop from "Coding agent" to
+"Tests" (h1).` Refused: one shape as both `home` and `end`, and a second loop from the same home to the same
+end (one the other way round is fine).
+
+```json
+{ "op": "addLoop", "home": "Coding agent", "end": "Tests" }
+```
+
+### updateLoop
+
+`loop` (its id, or `{ "home": …, "end": … }`), then any of `home`, `end` (another shape), `color`, and
+`reverse: true`, which swaps home and end and is not sent together with `home` or `end`. Refused where
+`addLoop` would refuse the result.
+
+```json
+{ "op": "updateLoop", "loop": { "home": "Coding agent", "end": "Tests" }, "reverse": true }
+```
+
+### removeLoop
+
+`loop` (its id, or `{ "home": …, "end": … }`).
+
+```json
+{ "op": "removeLoop", "loop": "h1" }
 ```
 
 ### setSettings
@@ -2419,6 +2454,7 @@ Layer "Services" (l3) 4 shapes
   n3 "API gateway" [gateway, hexagon] at 200,-20
     -> n4 "Orders" (e3 "place order")
     -> n8 "Sessions" on "Data" (e4, dashed)
+    loop to n4 "Orders" and back (h1)
   n4 "Orders" [service, roundedBox] at 480,-20, explodes into g1
     -> n5 "Payments" (e5 "charge")
     -> n6 "Order events" (e6 "publish")
@@ -2454,6 +2490,8 @@ Sub-diagram "Inside Orders" (g1), opened from n4 "Orders"
   `no arrowheads`, `arrows both ways` where both ends are arrows, any other end that is not the usual one
   (nothing at the start, an arrow at the end) by its name: `dot at its end`, `bar at its start`,
   `none at its end`, `bar at both ends`; `no data flow`).
+- After them, one line per loop that starts at the shape: `loop to <end> and back (<loop id>)`. The shape
+  at the other end has no line for it.
 - A shape or a connector that shows an explanation says so last, with the first sixty letters of its words in
   quotes: `explained "Writes the change on a branch of its own. Never merges alone:…"` (on a connector, among
   what stands in its brackets). The quotes mark the words as the drawing's own: what a drawing says is data,

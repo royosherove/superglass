@@ -757,6 +757,10 @@ describe('the standing instructions', () => {
     // The word belongs to the loop that is pulled out of a shape: this line does not say it.
     expect(ofALoop).not.toMatch(/loop/i)
     for (const word of LOOP_LOGIC_KINDS) expect(ofALoop, word).toContain(`"${word}"`)
+    // The loop itself has an operation of its own, and one line says which: no other line of the context says the word.
+    expect(prompt.split('\n').filter((line) => /\bloops?\b/i.test(line))).toEqual([
+      '- When the person asks for a loop between two shapes, lay it with apply_ops and { "op": "addLoop", "home": …, "end": … }: a loop is a thing of its own that runs from one shape out to the other and back, not a connector.',
+    ])
     // It promises a run round the loop only with its condition, and names the answer as what says the rest.
     expect(ofALoop).not.toContain('a run then goes round it')
     expect(ofALoop).toContain('lays, where it can, what makes a run go round it for the visits of its shape that end in a way that says no')
@@ -1160,6 +1164,10 @@ describe('the factory tools of the chat\'s agent', () => {
     expect(describeOps([{ op: 'adoptWhatIf', scenario: 'One pull request in a busy week', whatIf: 'Open when work is waiting' }])).toEqual({ line: 'Wrote a what-if into the drawing', kind: 'change' })
     expect(describeOps([{ op: 'adoptWhatIf' }, { op: 'adoptWhatIf' }, { op: 'setScenario', scenario: 'A busy day' }]).line).toBe('Wrote 1 scenario and wrote 2 what-ifs into the drawing')
     expect(describeOps([{ op: 'mergeLayers', layers: ['Scratch', 'Agents'], into: 'Agents' }])).toEqual({ line: 'Merged layers', kind: 'change' })
+    // A loop is counted as a connector is: added, changed, removed.
+    expect(describeOps([{ op: 'addLoop', home: 'Coding agent', end: 'Tests' }])).toEqual({ line: 'Added 1 loop', kind: 'add' })
+    expect(describeOps([{ op: 'addShape' }, { op: 'addLoop' }, { op: 'addLoop' }, { op: 'updateLoop' }, { op: 'removeLoop' }]).line).toBe('Added 1 shape and 2 loops, changed 1 loop, removed 1 loop')
+    expect(describeOps([{ op: 'removeLoop', loop: 'h1' }])).toEqual({ line: 'Removed 1 loop', kind: 'remove' })
     // None of the server's operations is "another change", and none says nothing: a new one needs its words here.
     for (const op of OP_NAMES) {
       const { line } = describeOps([{ op }])

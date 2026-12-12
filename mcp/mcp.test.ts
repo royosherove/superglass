@@ -233,6 +233,19 @@ describe('drawing a diagram', () => {
     expect(outline).toMatch(/\(id "checkout-flow", revision \d+\)$/)
   })
 
+  it('apply_ops adds, changes and removes a loop, and hands on the refusal of the operation word for word', async () => {
+    const id = 'checkout-flow'
+    const applied = await call('apply_ops', { id, ops: [{ op: 'addLoop', home: 'Orders', end: 'Orders DB' }, { op: 'updateLoop', loop: 'h1', reverse: true }] })
+    expect(applied.text).toContain('1. Added a loop from "Orders" to "Orders DB" (h1)')
+    expect(applied.text).toContain('2. Updated the loop (h1): now from "Orders DB" to "Orders"')
+    expect((await call('get_diagram', { id })).text).toContain('\n    loop to n3 "Orders" and back (h1)\n')
+    const twice = await call('apply_ops', { id, ops: [{ op: 'addLoop', home: 'Orders', end: 'Orders' }] })
+    expect(twice.isError).toBe(true)
+    expect(twice.text).toContain('ops[0] (addLoop): a loop goes from one shape out to another and back. To connect "Orders" (n3) to itself, use "connect" with "from" and "to" the same.')
+    expect((await call('apply_ops', { id, ops: [{ op: 'addLoop', home: 'Orders DB', end: 'Orders' }] })).text).toContain('ops[0] (addLoop): there is already a loop from "Orders DB" (n4) to "Orders" (n3) (h1).')
+    expect((await call('apply_ops', { id, ops: [{ op: 'removeLoop', loop: { home: 'Orders DB', end: 'Orders' } }] })).text).toContain('1. Removed the loop from "Orders DB" to "Orders" (h1)')
+  })
+
   it('answers a mistake with what is wrong and what would be right, and changes nothing', async () => {
     const before = (await call('get_diagram', { id: 'checkout-flow' })).text
     const typo = await call('apply_ops', { id: 'checkout-flow', ops: [{ op: 'layout' }, { op: 'connect', from: 'Orders', to: 'Orders DBB' }] })

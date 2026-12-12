@@ -192,6 +192,7 @@ export function describeOps(ops: unknown): Activity {
   if (count('addLayer') > 0) added.push(plural(count('addLayer'), 'layer'))
   if (count('addShape') > 0) added.push(plural(count('addShape'), 'shape'))
   if (count('connect') > 0) added.push(plural(count('connect'), 'connector'))
+  if (count('addLoop') > 0) added.push(plural(count('addLoop'), 'loop'))
   if (count('createSubDiagram') > 0) added.push(plural(count('createSubDiagram'), 'inner diagram'))
   // A saveView that brings "start" says which saved view the drawing opens with, or takes that mark off: on a
   // view that is there it adds nothing. So it is said once, as a change, and never counted among what was added
@@ -214,6 +215,7 @@ export function describeOps(ops: unknown): Activity {
   if (count('updateWhere') > 0) changed.push('everything that matches a rule')
   const connectors = list.filter((op) => op.op === 'updateConnector' && !said.has(op)).length
   if (connectors > 0) changed.push(plural(connectors, 'connector'))
+  if (count('updateLoop') > 0) changed.push(plural(count('updateLoop'), 'loop'))
   if (count('updateLayer') > 0) changed.push(plural(count('updateLayer'), 'layer'))
   if (count('setSettings') > 0) changed.push('the settings')
   if (count('setWorkKind') > 0) changed.push(plural(count('setWorkKind'), 'kind of work', 'kinds of work'))
@@ -227,6 +229,7 @@ export function describeOps(ops: unknown): Activity {
   const gone = (name: string, key: string): number => list.filter((op) => op.op === name).reduce((sum, op) => sum + amount(op[key] ?? op[`${key}s`]), 0)
   if (count('removeShape') > 0) removed.push(plural(gone('removeShape', 'shape'), 'shape'))
   if (count('removeConnector') > 0) removed.push(plural(gone('removeConnector', 'connector'), 'connector'))
+  if (count('removeLoop') > 0) removed.push(plural(count('removeLoop'), 'loop'))
   if (count('removeLayer') > 0) removed.push(plural(count('removeLayer'), 'layer'))
   if (count('removeView') > 0) removed.push(plural(count('removeView'), 'saved view'))
   if (count('removeScenario') > 0) removed.push(plural(count('removeScenario'), 'scenario'))
@@ -258,7 +261,7 @@ export function describeOps(ops: unknown): Activity {
   const known = [
     ...['addLayer', 'addShape', 'connect', 'createSubDiagram', 'linkSubDiagram', 'saveView', 'updateShape', 'moveToLayer', 'updateWhere', 'updateConnector', 'updateLayer', 'setSettings'],
     ...['setScenario', 'setWorkKind', 'setFactory', 'removeShape', 'removeConnector', 'removeLayer', 'removeView', 'removeScenario', 'removeWorkKind', 'rename', 'layout', 'wrapShapes', 'unwrapShape'],
-    ...['mergeLayers', 'adoptWhatIf', 'setMovie', 'removeMovie', 'setDecision', 'removeDecision'],
+    ...['mergeLayers', 'adoptWhatIf', 'setMovie', 'removeMovie', 'setDecision', 'removeDecision', 'addLoop', 'updateLoop', 'removeLoop'],
   ]
   const rest = list.filter((op) => !known.includes(String(op.op))).length
   if (rest > 0) other.push(`made ${plural(rest, 'other change')}`)

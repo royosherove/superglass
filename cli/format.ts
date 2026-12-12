@@ -73,6 +73,12 @@ function labelPlace(result: OpResult): string {
   return result.labelAlong === undefined ? '' : `; its label stands ${result.labelAlong} of the way along its line`
 }
 
+/** What went with removed shapes, by id: ` (and 1 connector: e2 and 1 loop: h1)`; nothing where nothing went. */
+function wentWith(result: OpResult): string {
+  const went = ([[result.removedConnectors, 'connector'], [result.removedLoops, 'loop']] as const).flatMap(([gone, thing]) => (gone?.length ? [`${plural(gone.length, thing)}: ${ids(gone)}`] : []))
+  return went.length > 0 ? ` (and ${went.join(' and ')})` : ''
+}
+
 /** What one operation did, as a line: `added shape n3 at 240,0`. */
 export function resultLine(result: OpResult): string {
   switch (result.op) {
@@ -82,7 +88,9 @@ export function resultLine(result: OpResult): string {
       return `updated layer ${result.id}`
     case 'removeLayer': {
       const gone = [plural(result.removedShapes?.length ?? 0, 'shape'), plural(result.removedConnectors?.length ?? 0, 'connector')]
-      return `removed layer ${result.id} (with ${gone.join(' and ')})${said(result) ? `; ${said(result)}` : ''}`
+      // Its loops are said only where one went: "with 2 shapes, 1 connector and 1 loop".
+      const all = result.removedLoops?.length ? `${gone.join(', ')} and ${plural(result.removedLoops.length, 'loop')}` : gone.join(' and ')
+      return `removed layer ${result.id} (with ${all})${said(result) ? `; ${said(result)}` : ''}`
     }
     case 'addShape':
       return `added shape ${result.id}${result.position ? ` at ${result.position.x},${result.position.z}` : ''}${said(result) ? `; ${said(result)}` : ''}`
@@ -95,7 +103,7 @@ export function resultLine(result: OpResult): string {
       return `changed ${matched} that matched the rule: ${shown.join(', ')}${matched > shown.length ? ` and ${matched - shown.length} more` : ''}`
     }
     case 'removeShape':
-      return `removed ${ids(result.ids)}${result.removedConnectors?.length ? ` (and ${plural(result.removedConnectors.length, 'connector')}: ${ids(result.removedConnectors)})` : ''}${said(result) ? `; ${said(result)}` : ''}`
+      return `removed ${ids(result.ids)}${wentWith(result)}${said(result) ? `; ${said(result)}` : ''}`
     case 'moveToLayer':
       return `moved ${ids(result.ids)} to layer ${result.id}`
     // A connector says what it did in a sentence only where an end says a shape inside, or no longer does.
@@ -105,6 +113,13 @@ export function resultLine(result: OpResult): string {
       return `${said(result) ?? `updated connector ${result.id}`}${labelPlace(result)}`
     case 'removeConnector':
       return `removed connector ${result.id}`
+    // A loop's operation says what it did in its own sentence, by the two shapes of the loop.
+    case 'addLoop':
+      return said(result) ?? `added loop ${result.id}`
+    case 'updateLoop':
+      return said(result) ?? `updated loop ${result.id}`
+    case 'removeLoop':
+      return said(result) ?? `removed loop ${result.id}`
     case 'setSettings':
       return 'changed the settings'
     case 'rename':
