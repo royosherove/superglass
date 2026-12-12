@@ -2695,7 +2695,15 @@ shows its folder, with a button that copies the path, and the tab says how to ad
   `release` (20) are one line each and may be left out; `brings` may not. A pack may also say `use`, when to
   use it (160), and `together`, how its shapes go together (240): one line each. The packs that come with
   Superglass show them on their pages (`builtin/README.md`, "The packs"); of a pack in a workspace they are
-  read and not shown. A small file that is still named
+  read and not shown. A pack may also say `author` (60) and `license` (40, a word such as `MIT`), one line each,
+  and `samples`: up to six ids of its own shapes, which `superglass pack check` prints as its samples.
+  Superglass checks none of the three: it prints them as what the pack says. If one has the wrong type it is
+  ignored, the card says so, and the pack is still taken.
+  `superglass pack check <folder>` prints all of this as the pack's card ([cli.md](cli.md)). A pack is not
+  taken, and its row says why, when its folder has a name that Windows keeps for a device (`aux`, `con`, `nul`,
+  `prn`, `com1`, `lpt1` and the like, also with an ending such as `aux.txt`) or when its name is Superglass, in
+  any capitals and with or without blanks or signs between the letters. A pack that brings no shape and no
+  picture is not taken either. A small file that is still named
   with the app's earlier name ([changelog.md](changelog.md) gives that file name) is read the same way. If a
   pack has both files, `superglass-pack.json` is the one that is read.
 - **Shapes** are the `.json` files of the folder `shapes/` of a pack whose small file says `"brings": { "shapes":

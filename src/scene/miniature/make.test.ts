@@ -1,0 +1,190 @@
+import { BoxGeometry, Group, Mesh, MeshStandardMaterial, Raycaster, Vector3 } from 'three'
+import type { BufferGeometry, Material, Object3D, WebGLRenderer } from 'three'
+import type { LineSegments2 } from 'three/addons/lines/LineSegments2.js'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import * as glb from '../../export/glb'
+import { getRoutes } from '../../geometry/routing'
+import { hoverColor } from '../../model/colors'
+import { diagramAsDocument } from '../../model/diagrams'
+import { visibleEdges } from '../../model/layers'
+import type { ArchDocument, ID } from '../../model/types'
+import { loadSample } from '../../samples'
+import { createModelMaker } from './make'
+import type { Model } from './make'
+import { LINE_PX, MOST_SHAPES_KEPT, SEE_THROUGH_ORDER, SOLID_ORDER, TRAY_ORDER } from './measures'
+
+const doc = loadSample('ai-software-factory') as ArchDocument
+const diagramOf = (name: string): ID => Object.values(doc.diagrams ?? {}).find((diagram) => diagram.name === name)?.id as ID
+const AGENT = diagramOf('Inside an agent')
+const inside = diagramAsDocument(doc, AGENT) as ArchDocument
+
+/** The real maker of the 3D export. */
+const real = () => createModelMaker(async () => glb)
+const made = async (): Promise<Model> => (await real().make(doc, AGENT)) as Model
+
+/** Everything of a model that is drawn. */
+function drawn(model: Model): Mesh[] {
+  const parts: Mesh[] = []
+  model.group.traverse((part) => {
+    if ((part as Mesh).material) parts.push(part as Mesh)
+  })
+  return parts
+}
+const materialsOf = (part: Mesh): Material[] => [part.material].flat()
+const trayOf = (model: Model): Mesh => drawn(model).find((part) => part.renderOrder === TRAY_ORDER) as Mesh
+const linesOf = (model: Model): LineSegments2 => drawn(model).find((part) => (part as Object3D as LineSegments2).isLineSegments2) as Object3D as LineSegments2
+
+afterEach(() => vi.restoreAllMocks())
+
+describe('the small model of a diagram inside a shape', () => {
+  it('is the diagram’s shapes as the 3D export makes them, in the diagram’s own units, with no connector of the export', async () => {
+    const build = vi.spyOn(glb, 'buildModel')
+    const model = await made()
+    expect(build).toHaveBeenCalledTimes(1)
+    expect(build.mock.calls[0][0].edges).toEqual({})
+    expect(build.mock.calls[0][1]).toEqual({ labels: false })
+    expect(model.shapes).toBe(Object.keys(inside.nodes).length)
+    expect(model.group.getObjectByName('Connectors')).toBeUndefined()
+    // The shapes of "Inside an agent" lie hundreds of units apart: the model is as wide as the diagram, not a hundredth of it.
+    const xs = model.corners.map((corner) => corner.x)
+    const places = Object.values(inside.nodes).map((shape) => shape.position.x)
+    expect(Math.max(...xs) - Math.min(...xs)).toBeGreaterThan(Math.max(...places) - Math.min(...places))
+    expect(model.corners).toHaveLength(8)
+  })
+
+  it('stands on a tray in the colour of the outline round a shape under the pointer, which is drawn first and clears the depth', async () => {
+    const model = await made()
+    const tray = trayOf(model)
+    const others = drawn(model).filter((part) => part !== tray)
+    expect(TRAY_ORDER).toBeLessThan(SOLID_ORDER)
+    expect(others.every((part) => part.renderOrder > tray.renderOrder)).toBe(true)
+    expect((materialsOf(tray)[0] as Material & { color: { getHexString: () => string } }).color.getHexString()).toBe(hoverColor(inside.settings.background).slice(1).toLowerCase())
+    const renderer = { clearDepth: vi.fn() }
+    tray.onBeforeRender(renderer as unknown as WebGLRenderer, ...([] as unknown as [never, never, never, never, never]))
+    expect(renderer.clearDepth).toHaveBeenCalledTimes(1)
+    // It is drawn wherever any of the model is: a tray out of the picture would leave the rest cut.
+    expect(tray.frustumCulled).toBe(false)
+    // The tray lies under everything else.
+    expect(Math.min(...model.corners.map((corner) => corner.y))).toBeLessThan(-8)
+  })
+
+  it('every mesh is drawn last and takes no ray', async () => {
+    const model = await made()
+    const parts = drawn(model)
+    expect(parts.length).toBeGreaterThan(Object.keys(inside.nodes).length)
+    for (const part of parts) {
+      expect([TRAY_ORDER, SOLID_ORDER, SEE_THROUGH_ORDER]).toContain(part.renderOrder)
+      // Only what is marked see-through is drawn after the solid things of the stage.
+      expect(materialsOf(part).every((material) => material.transparent)).toBe(true)
+      expect(part.castShadow || part.receiveShadow).toBe(false)
+    }
+    expect(parts.some((part) => part.renderOrder === SEE_THROUGH_ORDER)).toBe(true)
+    model.group.updateMatrixWorld(true)
+    const middle = model.corners.reduce<Vector3>((sum, corner) => sum.add(new Vector3(corner.x / 8, corner.y / 8, corner.z / 8)), new Vector3())
+    const down = new Raycaster(new Vector3(middle.x, 1e5, middle.z), new Vector3(0, -1, 0))
+    expect(down.intersectObject(model.group, true)).toEqual([])
+  })
+
+  it('every connector of the diagram inside is a line of 1.5 px in the model', async () => {
+    const model = await made()
+    const lines = linesOf(model)
+    // One piece of line between every two points of every connector's route, and nothing else.
+    const routes = getRoutes(inside)
+    const pieces = visibleEdges(inside).map((edge) => (routes.get(edge.id)?.samples.length ?? 1) - 1)
+    expect(pieces.length).toBeGreaterThan(10)
+    expect(pieces.every((count) => count > 0)).toBe(true)
+    expect(lines.geometry.getAttribute('instanceStart').count).toBe(pieces.reduce((sum, count) => sum + count, 0))
+    expect(LINE_PX).toBe(1.5)
+    expect(lines.material.linewidth).toBe(1.5)
+    // Pixels of the screen, at every size; one plain line, no dashes.
+    expect(lines.material.worldUnits).toBe(false)
+    expect(lines.material.dashed).toBe(false)
+    expect(lines.material.vertexColors).toBe(true)
+    expect(lines.renderOrder).toBe(SOLID_ORDER)
+  })
+
+  it('a model that is dropped frees its geometries and materials', async () => {
+    const maker = real()
+    const model = (await maker.make(doc, AGENT)) as Model
+    const owned = new Set<BufferGeometry | Material>()
+    for (const part of drawn(model)) for (const resource of [part.geometry, ...materialsOf(part)]) owned.add(resource)
+    const freed = [...owned].map((resource) => vi.spyOn(resource, 'dispose'))
+    expect(freed.length).toBeGreaterThan(40)
+    maker.drop()
+    expect(freed.filter((dispose) => dispose.mock.calls.length === 0)).toHaveLength(0)
+  })
+
+  it('is kept for the same drawing and made anew, the old one freed, for a drawing that changed', async () => {
+    const maker = real()
+    const first = (await maker.make(doc, AGENT)) as Model
+    expect(await maker.make(doc, AGENT)).toBe(first)
+    const freed = vi.spyOn(trayOf(first).geometry, 'dispose')
+    const second = await maker.make({ ...doc }, AGENT)
+    expect(second).not.toBe(first)
+    expect(freed).toHaveBeenCalledTimes(1)
+  })
+
+  it('two rests on shapes of one diagram while it is being made get one model', async () => {
+    const maker = real()
+    const [one, other] = await Promise.all([maker.make(doc, AGENT), maker.make(doc, AGENT)])
+    expect(one).not.toBeNull()
+    expect(other).toBe(one)
+  })
+
+  it('an unknown diagram and an empty one get no model', async () => {
+    const maker = real()
+    expect(await maker.make(doc, 'no-such-diagram')).toBeNull()
+    const emptied = { ...doc, diagrams: { ...doc.diagrams, [AGENT]: { ...(doc.diagrams ?? {})[AGENT], nodes: {}, edges: {} } } }
+    expect(await maker.make(emptied, AGENT)).toBeNull()
+  })
+
+  it('a maker that throws leaves no model and says so once', async () => {
+    const said = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const build = vi.fn(() => {
+      throw new Error('no model today')
+    })
+    const maker = createModelMaker(async () => ({ buildModel: build, GLB_SCALE: glb.GLB_SCALE }))
+    expect(await maker.make(doc, AGENT)).toBeNull()
+    expect(await maker.make(doc, diagramOf('Inside CI'))).toBeNull()
+    expect(said).toHaveBeenCalledTimes(1)
+    expect(build).toHaveBeenCalledTimes(1)
+  })
+
+  it('code of the export that does not come leaves no model and says so once', async () => {
+    const said = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const maker = createModelMaker(() => Promise.reject(new Error('offline')))
+    maker.ask()
+    expect(await maker.make(doc, AGENT)).toBeNull()
+    expect(await maker.make(doc, AGENT)).toBeNull()
+    expect(said).toHaveBeenCalledTimes(1)
+  })
+
+  it('asks for the export’s code once, and not before it is asked', async () => {
+    const load = vi.fn(async () => glb)
+    const maker = createModelMaker(load)
+    expect(load).not.toHaveBeenCalled()
+    maker.ask()
+    maker.ask()
+    await maker.make(doc, AGENT)
+    expect(load).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps the last models whose shapes sum to at most 180, and frees the older ones', async () => {
+    expect(MOST_SHAPES_KEPT).toBe(180)
+    const freed: string[] = []
+    /** A stand-in for the export: one block, which says when it is freed. */
+    const block = (drawing: ArchDocument) => {
+      const root = new Group()
+      root.add(new Mesh(new BoxGeometry(1, 1, 1), new MeshStandardMaterial()))
+      return { root, dispose: () => void freed.push(drawing.name) }
+    }
+    const maker = createModelMaker(async () => ({ buildModel: block, GLB_SCALE: glb.GLB_SCALE }))
+    // Eleven diagrams of 17 shapes are 187 shapes.
+    const copies = Array.from({ length: 11 }, (_, i) => `copy-${i}`)
+    const many = { ...doc, diagrams: Object.fromEntries(copies.map((id) => [id, { ...(doc.diagrams ?? {})[AGENT], id, name: id }])) }
+    for (const id of copies.slice(0, 10)) await maker.make(many, id)
+    expect(freed).toEqual([])
+    await maker.make(many, copies[10])
+    expect(freed).toEqual(['copy-0'])
+  })
+})

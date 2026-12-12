@@ -145,9 +145,17 @@ export function describe(value: unknown): string {
   if (value === null) return 'empty (null)'
   if (Array.isArray(value)) return 'a list'
   if (typeof value === 'object') return 'an object'
-  // A mark of quotation inside becomes an apostrophe: a stranger's word cannot close the marks it stands in and go on as a sentence of the app's.
-  if (typeof value === 'string') return `"${(value.length > 40 ? `${cutTo(value, 40)}…` : value).replace(MARKS, "'")}"`.replace(BREAKS_ALL, ' ')
+  if (typeof value === 'string') return inMarks(value.length > 40 ? `${cutTo(value, 40)}…` : value)
   return String(value)
+}
+
+/**
+ * A stranger's words, whole, in quotation marks that they cannot close: a mark of quotation inside becomes an
+ * apostrophe, so that the words cannot leave their marks and go on as a sentence of the app's, and a mark that
+ * breaks a line becomes a blank.
+ */
+export function inMarks(words: string): string {
+  return `"${words.replace(MARKS, "'")}"`.replace(BREAKS_ALL, ' ')
 }
 const BREAKS_ALL = new RegExp(BREAKS.source, 'g')
 /**

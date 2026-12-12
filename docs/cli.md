@@ -543,6 +543,22 @@ workspace: "An extension is kept in a workspace: name its folder with --dir, or 
 `superglass view <diagram> scenario <name> --view x-costs` takes the tab to a view that was added: the id is passed
 on and the server takes it while that view is added and on, and says why not otherwise.
 
+#### Packs: `superglass pack check`
+
+`superglass pack check <folder>` looks at a pack in a folder of this computer and says whether Superglass takes
+it, as the app would when the folder is copied into `packs/` of a workspace ([api.md](api.md), "Packs"). It
+prints the pack's card: its name and release, what it is about, who the pack says its author is and which
+license it names, when to use it, how many shapes and pictures it brings, up to six sample shapes, and what was
+left out and why. For a pack with a fault the card is its name, the faults and what was left out. The last line
+is "Superglass takes this pack." (exit code 0) or "Superglass does not take this pack: 2 faults." (exit code
+1), with each fault in a sentence above it. A folder that holds several packs gets a card for each, by name,
+and one last line for all of them, such as "Superglass takes these 3 packs." Of a folder that holds more than
+20 packs, the first 20 by name are looked at, one line says how many were not, and the exit code is 1: check
+the others by their own folders. A folder that is not there
+ends with exit code 3. `--json` prints the same as JSON. Nothing is installed and nothing is written.
+
+    superglass pack check examples/packs/hello
+
 ### Running Superglass
 
 | Command | |

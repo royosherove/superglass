@@ -60,7 +60,8 @@ const UNWRITABLE = '<>:"/\\|?*'
  */
 const DEVICES = new Set(['CON', 'PRN', 'AUX', 'NUL', 'CONIN$', 'CONOUT$', ...['COM', 'LPT'].flatMap((port) => [...'0123456789¹²³'].map((digit) => port + digit))])
 
-function isDevice(name: string): boolean {
+/** Whether Windows keeps this name for a device, in any capitals and whatever follows its first dot. */
+export function isDevice(name: string): boolean {
   const dot = name.indexOf('.')
   return DEVICES.has((dot < 0 ? name : name.slice(0, dot)).trimEnd().toUpperCase())
 }

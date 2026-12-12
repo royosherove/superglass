@@ -1,6 +1,7 @@
 import { isMark } from '../../model/formatMarks'
 import { cutTo, jsonOf, oneLine } from '../../model/line'
 import { NAME, TECH } from '../../name.mjs'
+import { isShapeId } from '../../packs/shape'
 import { describe, EXTENSION_LIMITS, isRecord } from '../format'
 
 /**
@@ -54,6 +55,12 @@ export const PACK_LIMITS = {
   use: 160,
   /** How its shapes go together: one line. */
   together: 240,
+  /** Who the pack says made it: one line. */
+  author: 60,
+  /** The licence the pack says it has, as a word such as "MIT": one line. */
+  license: 40,
+  /** Shapes a pack names as the ones that a list shows of it. */
+  samples: 6,
   /** Characters of one sentence a pack's row says: a longer one is cut there, and says so. */
   sentence: 1_000,
 } as const
@@ -94,6 +101,12 @@ export interface PackSaid {
   use?: string
   /** How its shapes go together: one line. Not there where the file gives none. */
   together?: string
+  /** Who the pack says made it: one line, the pack's own word. Not there where the file gives none. */
+  author?: string
+  /** The licence the pack says it has: one line. Not there where the file gives none. */
+  license?: string
+  /** The ids of its shapes that it wants a list to show, `PACK_LIMITS.samples` at the most. Not there where the file names none. */
+  samples?: string[]
 }
 
 export type ManifestRead = { ok: true; said: PackSaid } | { ok: false; faults: string[] }
@@ -152,7 +165,7 @@ export interface PackShapes {
   shapes: { id: string; text: string; picture: boolean; svg?: string | null }[]
 }
 
-const SAID: readonly string[] = ['format', 'version', 'name', 'about', 'release', 'brings', 'use', 'together']
+const SAID: readonly string[] = ['format', 'version', 'name', 'about', 'release', 'brings', 'use', 'together', 'author', 'license', 'samples']
 
 function bringsLike(kinds: readonly PackKind[]): string {
   return `{ ${kinds.map((kind) => `"${kind}": { "contract": ${BRINGS[kind]} }`).join(', ')} }`
@@ -201,6 +214,24 @@ function lineOrLeft(raw: Record<string, unknown>, key: string, most: number, lef
   const line = lineOf(raw, key, most, faults)
   left.push(...faults.map((fault) => `${fault} It was left.`))
   return line
+}
+
+/**
+ * The shapes a file names under "samples": each an id that a shape's file can have, once, `PACK_LIMITS.samples` of
+ * them at the most. What is no such id, and what is past the most, is left and said, and is no fault. Whether
+ * the pack brings a shape of that id is for whoever has read its shapes to say (`packCard`).
+ */
+function samplesOrLeft(raw: unknown, left: string[]): string[] {
+  if (raw === undefined) return []
+  if (!Array.isArray(raw)) {
+    left.push(`"samples" must be a list of ids of this pack's shapes; it is ${describe(raw)}. It was left.`)
+    return []
+  }
+  const ids = [...new Set(raw.filter((id): id is string => typeof id === 'string' && isShapeId(id)))]
+  const noIds = raw.filter((id) => typeof id !== 'string' || !isShapeId(id)).length
+  if (noIds > 0) left.push(`${noIds} ${noIds === 1 ? 'entry of "samples" is not an id of a shape: it was' : 'entries of "samples" are not ids of shapes: they were'} left.`)
+  if (ids.length > PACK_LIMITS.samples) left.push(`"samples" names ${ids.length} shapes; ${PACK_LIMITS.samples} is the most. The rest was left.`)
+  return ids.slice(0, PACK_LIMITS.samples)
 }
 
 /** The kinds the file names that this app takes; what it leaves is said in `left`, what is written wrongly in `faults`. */
@@ -255,10 +286,14 @@ export function readManifest(text: string, kinds: readonly PackKind[] = COPIED_K
   const release = lineOf(raw, 'release', PACK_LIMITS.release, faults)
   const use = lineOrLeft(raw, 'use', PACK_LIMITS.use, left)
   const together = lineOrLeft(raw, 'together', PACK_LIMITS.together, left)
+  const author = lineOrLeft(raw, 'author', PACK_LIMITS.author, left)
+  const license = lineOrLeft(raw, 'license', PACK_LIMITS.license, left)
+  const samples = samplesOrLeft(raw.samples, left)
   const brings = bringsOf(raw.brings, kinds, faults, left)
   for (const key of Object.keys(raw)) {
     if (!SAID.includes(key)) left.push(`Ignored the unknown property ${describe(key)}.`)
   }
   if (faults.length > 0) return { ok: false, faults }
-  return { ok: true, said: { name, about, release, brings, left, ...(use && { use }), ...(together && { together }) } }
+  const more = { ...(use && { use }), ...(together && { together }), ...(author && { author }), ...(license && { license }), ...(samples.length > 0 && { samples }) }
+  return { ok: true, said: { name, about, release, brings, left, ...more } }
 }

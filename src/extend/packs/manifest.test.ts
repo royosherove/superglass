@@ -142,6 +142,34 @@ describe('the small file of a pack', () => {
     expect(Object.keys(said)).not.toContain('together')
   })
 
+  it('may say its author and its license: one line each, of 60 and of 40 characters; a wrong type is left and said', () => {
+    const said = taken(readManifest(file({ author: `  Ada\n${'a'.repeat(80)}`, license: `MIT ${'x'.repeat(60)}` })))
+    expect(said.author).toBe(`Ada ${'a'.repeat(56)}`)
+    expect(said.license).toBe(`MIT ${'x'.repeat(36)}`)
+    expect(said.left).toEqual([])
+    const wrong = taken(readManifest(file({ author: 7, license: ['MIT'] })))
+    expect(wrong.author).toBeUndefined()
+    expect(wrong.license).toBeUndefined()
+    expect(wrong.left).toEqual(['"author" must be a text; it is 7. It was left.', '"license" must be a text; it is a list. It was left.'])
+  })
+
+  it('keeps six ids under "samples", each once; one that is no id and what is past six is left and said', () => {
+    expect(taken(readManifest(file({ samples: ['router', 'crate', 'router'] })))).toMatchObject({ samples: ['router', 'crate'], left: [] })
+    const many = taken(readManifest(file({ samples: ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'No Id', 7] })))
+    expect(many.samples).toEqual(['a', 'b', 'c', 'd', 'e', 'f'])
+    expect(taken(readManifest(file({ samples: [7] }))).left).toEqual(['1 entry of "samples" is not an id of a shape: it was left.'])
+    expect(many.left).toEqual(['2 entries of "samples" are not ids of shapes: they were left.', '"samples" names 7 shapes; 6 is the most. The rest was left.'])
+    const wrong = taken(readManifest(file({ samples: 'router' })))
+    expect(wrong.samples).toBeUndefined()
+    expect(wrong.left).toEqual(['"samples" must be a list of ids of this pack\'s shapes; it is "router". It was left.'])
+    expect(taken(readManifest(file({ samples: [] }))).samples).toBeUndefined()
+  })
+
+  it('that says none of author, license and samples reads as before: no key of them and nothing left', () => {
+    const said = taken(readManifest(file()))
+    expect(Object.keys(said).sort()).toEqual(['about', 'brings', 'left', 'name', 'release'])
+  })
+
   it('goes by its own name, and by its folder\'s where it gives none: 40 characters either way', () => {
     expect(nameOf({ name: 'Hello pack' }, 'hello')).toBe('Hello pack')
     expect(nameOf({ name: '' }, 'my-icons')).toBe('my-icons')

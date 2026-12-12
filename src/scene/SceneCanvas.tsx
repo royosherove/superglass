@@ -23,6 +23,7 @@ import { InteractionOverlay } from './interaction/InteractionOverlay'
 import { InteractionLayer } from './InteractionLayer'
 import { Lanes } from './lanes/Lanes'
 import { LayerSheets } from './LayerSheets'
+import { Miniature } from './miniature/Miniature'
 import { NodesView } from './NodesView'
 import { RunView } from './factory/RunView'
 import { PacketsView } from './PacketsView'
@@ -276,6 +277,7 @@ export function SceneCanvas() {
           <DecisionMarks />
           <InteractionLayer />
         </StageContent>
+        <Miniature />
       </>
     ),
     [onGraphicsChange],

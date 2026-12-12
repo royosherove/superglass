@@ -323,11 +323,11 @@ afterAll(async () => {
 })
 
 describe('a text of any length, with line breaks and escapes, at every place of every command line', () => {
-  it('is tried at every command, after every verb of the six that take one', () => {
+  it('is tried at every command, after every verb of the seven that take one', () => {
     expect(COMMANDS.length).toBeGreaterThan(35)
     expect(COMMANDS.flatMap(rowsOf).length).toBeGreaterThan(700)
     expect(NEVER_RUN.filter((name) => !COMMANDS.some((command) => command.name === name))).toEqual([])
-    expect(COMMANDS.filter((command) => command.verbs !== undefined).map((command) => command.name).sort()).toEqual(['agent', 'extension', 'files', 'pattern', 'skill', 'view'])
+    expect(COMMANDS.filter((command) => command.verbs !== undefined).map((command) => command.name).sort()).toEqual(['agent', 'extension', 'files', 'pack', 'pattern', 'skill', 'view'])
     expect(KNOWN.filter((known) => !COMMANDS.some((command) => command.name === known.command))).toEqual([])
     expect(Object.keys(SECOND_THINGS).filter((name) => !COMMANDS.some((command) => command.name === name))).toEqual([])
   })

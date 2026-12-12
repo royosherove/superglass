@@ -155,6 +155,7 @@ const NOT_WALKED: Record<string, string> = {
   screenshot: 'draws with a browser',
   catalogue: 'says the shapes that the app ships',
   extension: 'says what is added to the app',
+  pack: 'reads the folder of a pack, which is no drawing',
   start: 'starts the app',
   doctor: 'looks at this computer',
   serve: 'starts a server',

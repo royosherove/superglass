@@ -1,0 +1,175 @@
+import { NAME } from '../../name.mjs'
+import { breaksALine, describe, inMarks } from '../format'
+import { counted } from './leftSays'
+import { NO_MANIFEST, PACK_FILE, PACK_LIMITS } from './manifest'
+import type { PackRow, PackSaid } from './manifest'
+import { isDevice } from './packPath'
+
+/**
+ * The card of a pack: what a person reads of it before they take it. One place for its facts and its words,
+ * whoever shows it.
+ *
+ * Every text of the pack is a stranger's: the card's lines say each in quotation marks that it cannot close,
+ * on one line, and the author and the licence as what the pack says of itself, never as what the app knows.
+ *
+ * Pure: it reads no folder. Whoever read the pack hands what was read.
+ */
+
+/** A shape of the pack that was taken: its id, the name its file gives, and its place among the pack's shapes where the file says one. */
+export interface CardShape {
+  id: string
+  name: string
+  order?: number
+}
+
+/** One thing the card shows as an example of the pack: a shape by its id and name, or a picture by its name. */
+export interface CardSample {
+  id: string
+  name: string
+}
+
+export interface PackCard {
+  id: string
+  name: string
+  about: string
+  release: string
+  /** The pack's own word for who made it; not there where it gives none. */
+  author?: string
+  license?: string
+  use?: string
+  together?: string
+  /** How many shapes and how many pictures were taken. */
+  shapes: number
+  icons: number
+  samples: CardSample[]
+  /** What was left out, and why: a sentence each. */
+  left: string[]
+  /** What a person should know before they trust the card: a sentence each. */
+  notes: string[]
+  /** Why the pack is not taken: a sentence each; none where it is taken. */
+  faults: string[]
+}
+
+/** What a pack's small file says beyond its row in a list. */
+export type CardWords = Pick<PackSaid, 'author' | 'license' | 'use' | 'together' | 'samples'>
+
+export const CARD_SAYS = {
+  dot: 'A folder whose name begins with a dot is not read as a pack.',
+  unseen: 'This folder\'s name holds a character that is not seen or that breaks a line, so it is not read as a pack.',
+  long: (length: number): string => `This folder's name has ${length} characters; ${PACK_LIMITS.fileName} is the most a pack's folder may have.`,
+  device: 'Windows keeps this folder\'s name for a device, so a pack cannot have it.',
+  appsName: `${NAME.display} is the app's own name. Give your pack another name.`,
+  lookAlike: 'The name or the author has letters that can look like other letters. Check where the pack comes from.',
+  noSmallFile: `No ${PACK_FILE} here: read as a folder of pictures.`,
+  nothing: 'This pack brings no shape and no picture.',
+  noSuchSample: (count: number): string => `${counted(count, 'id')} under "samples" ${count === 1 ? 'is not a shape' : 'are not shapes'} of this pack.`,
+} as const
+
+const ASCII_LETTER_OR_DIGIT = /[a-z0-9]/i
+const LETTER_PAST_ASCII = /[^\p{ASCII}]/u
+
+/** Whether a text holds a letter outside ASCII together with a letter or a digit of ASCII: such a letter can pass for another. */
+function looksAlike(text: string): boolean {
+  return ASCII_LETTER_OR_DIGIT.test(text) && [...text].some((letter) => LETTER_PAST_ASCII.test(letter) && /\p{L}/u.test(letter))
+}
+
+/**
+ * Why a list of packs has no row for a folder of this name: it begins with a dot, as what a file manager and
+ * the app itself lay, or it cannot be said on one line. Null where the folder has a row.
+ */
+export function passedOver(id: string): string | null {
+  if (id.startsWith('.')) return CARD_SAYS.dot
+  return breaksALine(id) ? CARD_SAYS.unseen : null
+}
+
+/**
+ * Why a pack is refused by its names alone, whatever it holds: a list passes its folder's name over, the name
+ * is too long or one that Windows keeps for a device, or the name the pack goes by reads as the app's own.
+ * Nothing where it is not. The reader of a pack asks this, so the app and the card say the same.
+ */
+export function refusedByName(id: string, name: string): string[] {
+  const passed = passedOver(id)
+  return [
+    ...(passed === null ? [] : [passed]),
+    ...(id.length > PACK_LIMITS.fileName ? [CARD_SAYS.long(id.length)] : []),
+    ...(isDevice(id) ? [CARD_SAYS.device] : []),
+    ...(lettersAlone(name) === NAME.display.toLowerCase() ? [CARD_SAYS.appsName] : []),
+  ]
+}
+
+/**
+ * A name as its letters and digits alone, in their plain form and in lower case: a mark that nobody sees, a sign
+ * between two letters and a letter of a wide or a mathematical form do not make it another name.
+ */
+function lettersAlone(name: string): string {
+  return name.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '')
+}
+
+const byOrderThenId = (a: CardShape, b: CardShape): number => (a.order ?? Number.POSITIVE_INFINITY) - (b.order ?? Number.POSITIVE_INFINITY) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)
+
+/**
+ * What the card shows of the pack: the shapes its small file names that were taken, in the file's order; with
+ * none named, its first shapes by their order and then by id; of a pack with no shape, its first pictures by name.
+ */
+function samplesOf(named: readonly string[], shapes: readonly CardShape[], icons: readonly string[]): { samples: CardSample[]; unknown: number } {
+  const taken = named.map((id) => shapes.find((shape) => shape.id === id)).filter((shape) => shape !== undefined)
+  const first = taken.length > 0 ? taken : shapes.length > 0 ? shapes.toSorted(byOrderThenId) : icons.toSorted().map((name) => ({ id: name, name }))
+  return { samples: first.slice(0, PACK_LIMITS.samples).map(({ id, name }) => ({ id, name })), unknown: named.length - taken.length }
+}
+
+/** The card of a pack that was read: its row of the list, what its small file says beyond the row, and its shapes that were taken. */
+export function packCard(row: Pick<PackRow, 'id' | 'name' | 'about' | 'release' | 'icons' | 'left' | 'faults'>, words: CardWords, shapes: readonly CardShape[]): PackCard {
+  const { samples, unknown } = samplesOf(words.samples ?? [], shapes, row.icons)
+  const { author, license, use, together } = words
+  return {
+    id: row.id,
+    name: row.name,
+    about: row.about,
+    release: row.release,
+    ...(author && { author }),
+    ...(license && { license }),
+    ...(use && { use }),
+    ...(together && { together }),
+    shapes: shapes.length,
+    icons: row.icons.length,
+    samples,
+    left: unknown > 0 && row.faults.length === 0 ? [...row.left, CARD_SAYS.noSuchSample(unknown)] : [...row.left],
+    notes: looksAlike(row.name) || looksAlike(author ?? '') ? [CARD_SAYS.lookAlike] : [],
+    faults: [...row.faults],
+  }
+}
+
+const labelled = (label: string, words: string | undefined): string[] => (words ? [`  ${label} ${inMarks(words)}`] : [])
+
+/**
+ * The card as lines of plain text, for a terminal: a line a fact, and a fact that the pack does not give has no
+ * line. Of a pack with a fault: its faults and what was left out, which may be why it brings nothing.
+ */
+export function cardLines(card: PackCard): string[] {
+  return linesOf(card).map((line) => line.replace(DRAWN_AS_NOTHING, (mark) => `\\u${mark.charCodeAt(0).toString(16).padStart(4, '0')}`))
+}
+
+/**
+ * The joiner, the blank of braille and the selector of an emoji, each by its number: a command line lets them
+ * through, a terminal draws them as nothing or as a blank, and on a card a name must be what it looks like.
+ */
+const DRAWN_AS_NOTHING = /\u200d|\u2800|\ufe0f/g
+
+function linesOf(card: PackCard): string[] {
+  const head = `${describe(card.id)}: ${inMarks(card.name)}${card.release ? `, release ${describe(card.release)}` : ''}`
+  const left = card.left.map((sentence) => `  Left out: ${sentence}`)
+  if (card.faults.length > 0) return [head, ...card.faults.map((fault) => `  Fault: ${fault}`), ...left]
+  return [
+    head,
+    // Of a folder with no small file the reader's row has the app's own words where a pack's would stand: they are said as the app's.
+    ...(card.about === NO_MANIFEST ? [`  ${CARD_SAYS.noSmallFile}`] : labelled('About:', card.about)),
+    ...(card.author ? [`  Says its author is ${inMarks(card.author)}.`] : []),
+    ...(card.license ? [`  Says its license is ${inMarks(card.license)}.`] : []),
+    ...labelled('When to use it:', card.use),
+    ...labelled('How its shapes go together:', card.together),
+    `  Brings ${counted(card.shapes, 'shape')} and ${counted(card.icons, 'picture')}.`,
+    ...(card.samples.length > 0 ? [`  Samples: ${card.samples.map((sample) => describe(sample.name)).join(', ')}.`] : []),
+    ...card.notes.map((note) => `  ${note}`),
+    ...left,
+  ]
+}

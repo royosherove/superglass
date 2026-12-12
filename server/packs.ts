@@ -5,6 +5,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import path from 'node:path'
 import { packageRoot } from '../cli/paths'
 import { breaksALine, capProblems, describe } from '../src/extend/format'
+import { CARD_SAYS, passedOver, refusedByName } from '../src/extend/packs/card'
 import { counted, LEFT_SAYS, was } from '../src/extend/packs/leftSays'
 import { COPIED_SHAPE_LISTS } from '../src/extend/packs/lists'
 import { nameOf, NO_MANIFEST, PACK_FILES_READ, PACK_LIMITS, PACK_ROWS_MOST, readManifest, SERVED_KINDS } from '../src/extend/packs/manifest'
@@ -84,8 +85,12 @@ interface ShapeFiles {
   picture: PictureFile | null
 }
 
-interface ReadPack {
+export interface ReadPack {
   row: PackRow
+  /** What its small file says of the pack; of a pack with a fault, or with no small file, no more than its row says. */
+  said: Omit<PackSaid, 'brings'>
+  /** Whether something stands in its folder under a name of a pack's small file. */
+  small: boolean
   /** Where its pictures lie, each by its name: what a request's name is looked up in. */
   folder: string
   pictures: Map<string, PictureFile>
@@ -94,7 +99,7 @@ interface ReadPack {
 }
 
 /** What of a pack is taken. */
-type Taken = Omit<ReadPack, 'row'>
+type Taken = Omit<ReadPack, 'row' | 'said' | 'small'>
 
 /** Nothing taken of the pack in this folder. */
 const nothingOf = (folder: string): Taken => ({ folder, pictures: new Map(), shapes: { folder, files: new Map() } })
@@ -228,11 +233,19 @@ const NAME_KEEPS_NO_SHAPE =
 /** A sentence of a row, as long as a row's sentence may be. */
 const withAnEnd = (sentence: string): string => boundedTo(sentence, PACK_LIMITS.sentence)
 
-/** A pack as it is answered: what it says of itself, and what of it is taken. A pack with a fault brings nothing. */
-function packOf(id: string, said: Omit<PackSaid, 'brings'>, small: Stats | null, taken: Taken, faults: readonly string[] = []): ReadPack {
+/**
+ * A pack as it is answered: what it says of itself, and what of it is taken. A pack with a fault brings nothing,
+ * and so does one that is refused by its folder's name or by the name it goes by (`refusedByName`). A folder of
+ * which no shape and no picture is taken is no pack: that is its fault where it has no other.
+ */
+function packOf(id: string, said: Omit<PackSaid, 'brings'>, small: Stats | null, read: Taken, readFaults: readonly string[] = []): ReadPack {
+  const name = nameOf(said, id)
+  const faults = [...readFaults, ...refusedByName(id, name)]
+  if (faults.length === 0 && read.pictures.size === 0 && read.shapes.files.size === 0) faults.push(CARD_SAYS.nothing)
+  const taken = faults.length > readFaults.length ? nothingOf(read.folder) : read
   const row: PackRow = {
     id,
-    name: nameOf(said, id),
+    name,
     about: said.about,
     release: said.release,
     from: null,
@@ -242,7 +255,7 @@ function packOf(id: string, said: Omit<PackSaid, 'brings'>, small: Stats | null,
     left: capProblems(said.left).map(withAnEnd),
     faults: capProblems(faults).map(withAnEnd),
   }
-  return { row, ...taken }
+  return { row, said, small: small !== null, ...taken }
 }
 
 /** A pack of which nothing is taken, with why. */
@@ -319,7 +332,7 @@ function kindFolder(folder: string, kind: string, holds: string, left: string[])
  * are asked for by their own names, so that they are found whatever else the folder holds. The small file is the
  * first of its names under which something stands in the folder, whatever stands there: no later name is asked.
  */
-function readPack(folder: string, id: string): ReadPack {
+export function readPack(folder: string, id: string): ReadPack {
   let small: { name: string; info: Stats } | undefined
   for (const name of PACK_FILES_READ) {
     const info = standingAt(path.join(folder, name))
@@ -376,62 +389,72 @@ function readPack(folder: string, id: string): ReadPack {
 interface Standing {
   id: string
   fault: string | null
+  /** True where the only fault is that the folder comes after the packs that are read. */
+  past: boolean
 }
 
-/** What `packs/` holds: its packs, what of the folder itself is no pack, a sentence each, and why no pack is read where the folder itself is not. */
+/**
+ * What `packs/` holds: its packs, what of the folder itself is no pack, a sentence each, and why no pack is read
+ * where the folder itself is not. And three counts of what has no row: the pictures that lie loose, the folders
+ * whose names are passed over, and the folders beyond the rows of one answer.
+ */
 interface Stands {
   packs: Standing[]
   left: string[]
   unread: string | null
+  loose: number
+  passed: number
+  beyond: number
 }
+
+/** No pack stands: `packs` is not there, or it is not read, with why. */
+const noPacks = (unread: string | null): Stands => ({ packs: [], left: [], unread, loose: 0, passed: 0, beyond: 0 })
 
 /** No pack, because `packs` itself is not read: why, and what a person does about it. */
 function unreadBecause(why: string, toDo: string): Stands {
-  return { packs: [], left: [], unread: `"${PACKS_FOLDER}" of this workspace ${why}: no pack is read. ${toDo}` }
+  return noPacks(`"${PACKS_FOLDER}" of this workspace ${why}: no pack is read. ${toDo}`)
 }
 
 /**
  * The rows of `packs/`, in the order of the names: every folder of its own, and every link where a folder
  * should be. `PACK_LIMITS.packs` folders are read; as many rows again say why they are not; what is past
  * those is not listed, so that an answer has an end. A name that begins with a dot, or that cannot be said on
- * one line, is passed over. A picture laid beside the folders is counted and never opened: a pack is a folder.
+ * one line, is passed over (`passedOver`); a name that is too long is refused by the reader, as every name is
+ * that it judges. A picture laid beside the folders is counted and never opened: a pack is a folder.
  * Where `packs` is no folder of its own or cannot be listed, no pack is read and one sentence says why, with
  * what to do; where it holds more names than are looked at, a sentence says so.
  */
-function standingIn(packsFolder: string): Stands {
+export function standingIn(packsFolder: string): Stands {
   const there = standingAt(packsFolder)
-  if (!there) return { packs: [], left: [], unread: null }
+  if (!there) return noPacks(null)
   if (!there.isDirectory()) {
     return unreadBecause(`is ${there.isSymbolicLink() ? 'a link' : 'a file'}, not a folder of its own`, `Give it another name or take it away, then start ${NAME.display} again: it makes the folder.`)
   }
   const { entries, cut, unlisted } = entriesOf(packsFolder)
   if (unlisted) return unreadBecause('cannot be listed', 'Give yourself the right to read that folder, then open this list again.')
-  const seen = entries.filter((entry) => !hidden(entry.name))
+  const folders = entries.filter((entry) => entry.isDirectory() || entry.isSymbolicLink())
+  const named = folders.filter((entry) => passedOver(entry.name) === null)
   let read = 0
-  const packs = seen
-    .filter((entry) => !breaksALine(entry.name) && (entry.isDirectory() || entry.isSymbolicLink()))
-    .slice(0, PACK_ROWS_MOST)
-    .map((entry) => {
-      const { name } = entry
-      if (entry.isSymbolicLink()) return { id: name, fault: `${describe(name)} is a link, and a pack is a folder of its own: copy the folder itself into "${PACKS_FOLDER}".` }
-      if (name.length > PACK_LIMITS.fileName) return { id: name, fault: `This folder's name has ${name.length} characters; ${PACK_LIMITS.fileName} is the most a pack's folder may have. Give it a shorter name.` }
-      if (read >= PACK_LIMITS.packs) {
-        return { id: name, fault: `${NAME.display} reads ${PACK_LIMITS.packs} packs in a workspace, and this folder is past them: take a pack out of "${PACKS_FOLDER}" to have this one read.` }
-      }
-      read += 1
-      return { id: name, fault: null }
-    })
-  const loose = seen.filter((entry) => entry.isFile() && SVG.test(entry.name)).length
+  const packs = named.slice(0, PACK_ROWS_MOST).map((entry): Standing => {
+    const { name } = entry
+    if (entry.isSymbolicLink()) return { id: name, past: false, fault: `${describe(name)} is a link, and a pack is a folder of its own: copy the folder itself into "${PACKS_FOLDER}".` }
+    if (read >= PACK_LIMITS.packs) {
+      return { id: name, past: true, fault: `${NAME.display} reads ${PACK_LIMITS.packs} packs in a workspace, and this folder is past them: take a pack out of "${PACKS_FOLDER}" to have this one read.` }
+    }
+    read += 1
+    return { id: name, past: false, fault: null }
+  })
+  const loose = entries.filter((entry) => !hidden(entry.name) && entry.isFile() && SVG.test(entry.name)).length
   const one = loose === 1
   const left = [
     cut && `"${PACKS_FOLDER}" holds more than ${formatCount(PACK_LIMITS.names)} names: what is past them was not looked at, and a pack among them is not listed.`,
     loose > 0 && `${counted(loose, 'picture')} ${one ? 'lies' : 'lie'} loose in "${PACKS_FOLDER}". Put ${one ? 'it' : 'them'} in a folder of ${one ? 'its' : 'their'} own: the folder's name is the pack's name.`,
   ]
-  return { packs, left: left.filter((sentence): sentence is string => sentence !== false), unread: null }
+  return { packs, left: left.filter((sentence): sentence is string => sentence !== false), unread: null, loose, passed: folders.length - named.length, beyond: named.length - packs.length }
 }
 
 /** A pack that stands in `packs/`, read anew: nothing of it is taken where it stands with a fault. */
-function readStanding(packsFolder: string, { id, fault }: Standing): ReadPack {
+export function readStanding(packsFolder: string, { id, fault }: Standing): ReadPack {
   const folder = path.join(packsFolder, id)
   return fault === null ? readPack(folder, id) : leftWhole(id, folder, null, fault)
 }

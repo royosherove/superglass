@@ -4,5 +4,8 @@
   "name": "Hello pack",
   "about": "Three pictures and two shapes to try a pack with: copy this folder into packs/ in your workspace.",
   "release": "1.0.0",
+  "author": "Superglass",
+  "license": "MIT",
+  "samples": ["router", "crate"],
   "brings": { "icons": { "contract": 1 }, "shapes": { "contract": 1 } }
 }

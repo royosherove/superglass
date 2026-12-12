@@ -1,0 +1,263 @@
+import { chmod, cp, lstat, mkdir, mkdtemp, readdir, readFile, rm, symlink, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { startServer } from '../../server/app'
+import type { PackListing } from '../../src/extend/packs/manifest'
+import { EXIT } from '../errors'
+import type { Io } from '../io'
+import { run } from '../run'
+
+/** `superglass pack check`: the card of a pack in a folder, and whether the app takes it. */
+
+const HELLO = path.resolve(__dirname, '../../examples/packs/hello')
+const SMALL = 'superglass-pack.json'
+
+let root: string
+
+beforeAll(async () => {
+  root = await mkdtemp(path.join(tmpdir(), 'pack-check-'))
+})
+
+afterAll(async () => {
+  await rm(root, { recursive: true, force: true })
+})
+
+async function check(...args: string[]): Promise<{ code: number; out: string; err: string }> {
+  const out: string[] = []
+  const err: string[] = []
+  const io: Io = { out: (text) => out.push(text), err: (text) => err.push(text), outBytes: () => undefined, readStdin: async () => '', env: {}, cwd: root, home: root }
+  const code = await run(['pack', 'check', ...args], io)
+  return { code, out: out.join('\n'), err: err.join('\n') }
+}
+
+/** A copy of the example pack under a name, with what a case changes laid over its small file. */
+async function copyOfHello(name: string, over: Record<string, unknown> = {}): Promise<string> {
+  const folder = path.join(root, name)
+  await cp(HELLO, folder, { recursive: true })
+  const small = JSON.parse(await readFile(path.join(folder, SMALL), 'utf8')) as Record<string, unknown>
+  await writeFile(path.join(folder, SMALL), JSON.stringify({ ...small, ...over }))
+  return folder
+}
+
+/** Every name under a folder with its size and the moment it was last written. */
+async function asItLies(folder: string): Promise<string[]> {
+  const names = await readdir(folder, { recursive: true })
+  return Promise.all(names.sort().map(async (name) => {
+    const { size, mtimeMs, mode } = await lstat(path.join(folder, name))
+    return `${name} ${size} ${mtimeMs} ${mode}`
+  }))
+}
+
+/** Whoever runs as root reads every folder, so a folder without rights shows nothing there. */
+const readsEverything = process.getuid?.() === 0
+const SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 8"><rect width="8" height="8"/></svg>'
+
+/** Lays a picture under the root of these cases, with the folders on its way. */
+async function layPicture(file: string): Promise<void> {
+  await mkdir(path.dirname(path.join(root, file)), { recursive: true })
+  await writeFile(path.join(root, file), SVG)
+}
+
+/** The lines of a card that begin at the margin: a pack's head, what is said of the folder, and the last line. */
+const atTheMargin = (out: string): string[] => out.split('\n').filter((line) => !line.startsWith(' '))
+
+const HELLO_CARD = `"hello": "Hello pack", release "1.0.0"
+  About: "Three pictures and two shapes to try a pack with: copy this folder into packs/ in your workspace."
+  Says its author is "Superglass".
+  Says its license is "MIT".
+  Brings 2 shapes and 3 pictures.
+  Samples: "Router", "Crate".`
+
+describe('superglass pack check', () => {
+  it('prints the card of a folder that is one pack and says that the app takes it, exit 0', async () => {
+    const said = await check(HELLO)
+    expect(said.out).toBe(`${HELLO_CARD}\nSuperglass takes this pack.`)
+    expect(said).toMatchObject({ code: EXIT.ok, err: '' })
+  })
+
+  it('writes nothing: the folder lies as it lay', async () => {
+    const folder = await copyOfHello('untouched')
+    const before = await asItLies(root)
+    await check(folder)
+    await check(folder, '--json')
+    expect(await asItLies(root)).toEqual(before)
+  })
+
+  it('prints a pack after a pack, by the folders\' names, for a folder that holds several', async () => {
+    await copyOfHello('two/beta', { name: 'Beta' })
+    await copyOfHello('two/alpha', { name: 'Alpha', samples: ['crate', 'gone'] })
+    await mkdir(path.join(root, 'two/.hidden'))
+    const said = await check('two')
+    const lines = said.out.split('\n')
+    expect(lines.filter((line) => !line.startsWith(' '))).toEqual(['"alpha": "Alpha", release "1.0.0"', '"beta": "Beta", release "1.0.0"', '1 folder was passed over: a name that begins with a dot, or that cannot be said on one line, is not read as a pack.', 'Superglass takes these 2 packs.'])
+    expect(lines).toContain('  Samples: "Crate".')
+    expect(lines).toContain('  Left out: 1 id under "samples" is not a shape of this pack.')
+    expect(said.code).toBe(EXIT.ok)
+  })
+
+  it('says a fault of the small file as the app says it, exit 1', async () => {
+    const folder = await copyOfHello('broken', { version: '1', name: 7 })
+    const said = await check(folder)
+    expect(said.out).toBe('"broken": "broken"\n  Fault: "version" must be 1; it is "1".\n  Fault: "name" must be a text; it is 7.\nSuperglass does not take this pack: 2 faults.')
+    expect(said.code).toBe(EXIT.failed)
+    const named = await check(await copyOfHello('named', { name: 'Super Glass' }))
+    expect(named).toMatchObject({ code: EXIT.failed, out: '"named": "Super Glass", release "1.0.0"\n  Fault: Superglass is the app\'s own name. Give your pack another name.\nSuperglass does not take this pack: 1 fault.' })
+    await copyOfHello('some/a-good')
+    await copyOfHello('some/aux')
+    expect((await check('some')).out.split('\n').slice(-3)).toEqual(['"aux": "Hello pack", release "1.0.0"', '  Fault: Windows keeps this folder\'s name for a device, so a pack cannot have it.', 'Superglass does not take 1 of these 2 packs.'])
+  })
+
+  it('ends 1 for an empty folder and for a pack whose every shape was left, and says why each was left', async () => {
+    await mkdir(path.join(root, 'empty'))
+    expect(await check('empty')).toMatchObject({ code: EXIT.failed, out: '"empty": "empty"\n  Fault: This pack brings no shape and no picture.\nSuperglass does not take this pack: 1 fault.' })
+    const folder = await copyOfHello('all-left')
+    await rm(path.join(folder, 'icons'), { recursive: true })
+    for (const shape of ['router', 'crate']) await writeFile(path.join(folder, 'shapes', `${shape}.json`), '{')
+    const said = await check(folder)
+    expect(said.code).toBe(EXIT.failed)
+    expect(said.out.split('\n').filter((line) => line.startsWith('  Fault:'))).toEqual(['  Fault: This pack brings no shape and no picture.'])
+    expect(said.out.split('\n').filter((line) => line.startsWith('  Left out:')).length).toBeGreaterThan(1)
+  })
+
+  it('refuses a link, a file and a path that is not there, each with a sentence', async () => {
+    await symlink(HELLO, path.join(root, 'linked'))
+    await writeFile(path.join(root, 'plain.txt'), 'no pack')
+    expect(await check('linked')).toMatchObject({ code: EXIT.failed, out: '', err: 'superglass: "linked" is a link. Give the path of the real folder.' })
+    expect(await check('plain.txt')).toMatchObject({ code: EXIT.failed, out: '', err: 'superglass: "plain.txt" is a file, and a pack is a folder.' })
+    expect(await check('nowhere')).toMatchObject({ code: EXIT.notFound, out: '', err: 'superglass: There is no folder "nowhere".' })
+    expect((await check()).code).toBe(EXIT.usage)
+  })
+
+  it('lets no control character, escape sequence or mark of direction of a pack reach the terminal', async () => {
+    const [escape, bell, turn, noWidth] = [0x1b, 0x07, 0x202e, 0x200b].map((code) => String.fromCharCode(code))
+    const hostile = `${escape}[31mred${bell}${turn}${noWidth}\nnext`
+    const folder = await copyOfHello(`odd${escape}[2J${turn}`, { name: hostile, about: hostile, author: hostile, license: hostile, release: hostile, use: hostile, together: hostile })
+    await writeFile(path.join(folder, 'shapes/router.json'), JSON.stringify({ ...JSON.parse(await readFile(path.join(folder, 'shapes/router.json'), 'utf8')), name: hostile }))
+    for (const said of [await check(folder), await check(folder, '--json'), await check(root)]) {
+      const text = `${said.out}${said.err}`
+      expect(text.length).toBeGreaterThan(100)
+      expect([...text].filter((letter) => letter !== '\n' && (letter.charCodeAt(0) < 0x20 || (letter.charCodeAt(0) >= 0x7f && letter.charCodeAt(0) <= 0x9f) || [turn, noWidth].includes(letter)))).toEqual([])
+    }
+    // A text of the pack stands on one line of the card: what follows its line break begins no line.
+    expect((await check(await copyOfHello('odd-words', { about: hostile }))).out).toMatch(/^ {2}About: "\[31mred next"$/m)
+  })
+
+  it('looks at the first 20 packs of a folder by name, says how many more it did not look at and gives the folder no yes, and names a fault among the 20', async () => {
+    const named = (index: number): string => `many/p${String(index).padStart(2, '0')}`
+    for (let index = 0; index < 20; index += 1) await copyOfHello(named(index))
+    for (let index = 20; index < 25; index += 1) await copyOfHello(named(index), { version: 'broken' })
+    const said = await check('many')
+    expect(atTheMargin(said.out).slice(-3)).toEqual(['"p19": "Hello pack", release "1.0.0"', '5 more folders were not looked at: a workspace holds 20 packs.', 'Superglass takes the 20 packs it looked at, not the whole folder: 5 more were not looked at.'])
+    expect(said.out).not.toContain('"p20"')
+    expect(said.code).toBe(EXIT.failed)
+    expect(JSON.parse((await check('many', '--json')).out)).toMatchObject({ taken: false, notLookedAt: 5, said: ['5 more folders were not looked at: a workspace holds 20 packs.'] })
+    await copyOfHello(named(3), { version: 'broken' })
+    expect(await check('many')).toMatchObject({ code: EXIT.failed, out: expect.stringMatching(/\nSuperglass does not take 1 of these 20 packs\.$/) })
+  })
+
+  it('says a link and a long name among the folders as the app\'s list says them, counts them, and says how many folders it passed over', async () => {
+    await copyOfHello('mixed/good')
+    await symlink(HELLO, path.join(root, 'mixed/linked'))
+    await layPicture(`mixed/${'x'.repeat(81)}/router.svg`)
+    await layPicture('mixed/.hidden/router.svg')
+    await layPicture(`mixed/unseen${String.fromCodePoint(0x200b)}name/router.svg`)
+    const said = await check('mixed')
+    expect(said.out.split('\n')).toEqual(expect.arrayContaining([
+      '  Fault: "linked" is a link, and a pack is a folder of its own: copy the folder itself into "packs".',
+      '  Fault: This folder\'s name has 81 characters; 80 is the most a pack\'s folder may have.',
+      '2 folders were passed over: a name that begins with a dot, or that cannot be said on one line, is not read as a pack.',
+      'Superglass does not take 2 of these 3 packs.',
+    ]))
+    expect(said.code).toBe(EXIT.failed)
+  })
+
+  it('reads a folder as packs only where a folder inside holds a pack file, or brings a picture while no picture lies at the top', async () => {
+    await layPicture('pics-and-folder/crate.svg')
+    await layPicture('pics-and-folder/sub/inner.svg')
+    expect((await check('pics-and-folder')).out).toBe('"pics-and-folder": "pics-and-folder"\n  No superglass-pack.json here: read as a folder of pictures.\n  Brings 0 shapes and 1 picture.\n  Samples: "crate".\n  Left out: 1 folder inside was passed over: pictures are taken from the folder itself, not from folders inside it.\nSuperglass takes this pack.')
+    await layPicture('con/crate.svg')
+    await layPicture('con/fine/inner.svg')
+    expect(await check('con')).toMatchObject({ code: EXIT.failed, out: expect.stringContaining('Windows keeps this folder\'s name for a device') })
+    await layPicture('sets/first/a.svg')
+    await layPicture('sets/second/b.svg')
+    expect(atTheMargin((await check('sets')).out)).toEqual(['"first": "first"', '"second": "second"', 'Superglass takes these 2 packs.'])
+    await layPicture('loose-and-pack/crate.svg')
+    await copyOfHello('loose-and-pack/inner')
+    expect(atTheMargin((await check('loose-and-pack')).out)).toEqual([
+      '"inner": "Hello pack", release "1.0.0"',
+      '1 picture lies loose in "packs". Put it in a folder of its own: the folder\'s name is the pack\'s name.',
+      'Superglass takes the 1 pack in this folder.',
+    ])
+    await mkdir(path.join(root, 'no-pack/src/deep'), { recursive: true })
+    await writeFile(path.join(root, 'no-pack/src/notes.txt'), 'no pack')
+    expect(await check('no-pack')).toMatchObject({ code: EXIT.failed, out: '"no-pack": "no-pack"\n  Fault: This pack brings no shape and no picture.\n  Left out: 1 folder inside was passed over: pictures are taken from the folder itself, not from folders inside it.\nSuperglass does not take this pack: 1 fault.' })
+  })
+
+  it.skipIf(readsEverything)('says in its own words that a folder cannot be read, exit 1, typed alone and among others', async () => {
+    await layPicture('shut/locked/router.svg')
+    await layPicture('shut/open/router.svg')
+    const locked = path.join(root, 'shut/locked')
+    await chmod(locked, 0o000)
+    try {
+      const fault = ['  Fault: This pack brings no shape and no picture.', '  Left out: This folder cannot be listed: give yourself the right to read it.']
+      expect(await check(locked)).toMatchObject({ code: EXIT.failed, err: '', out: ['"locked": "locked"', ...fault, 'Superglass does not take this pack: 1 fault.'].join('\n') })
+      const among = await check('shut')
+      expect(among.out.split('\n')).toEqual(expect.arrayContaining([...fault, 'Superglass does not take 1 of these 2 packs.']))
+      expect(among.code).toBe(EXIT.failed)
+    } finally {
+      await chmod(locked, 0o755)
+    }
+  })
+
+  it('shows the end of a long path in a refusal: the folder that is meant', async () => {
+    const long = `${'far/'.repeat(12)}the-one-that-is-meant`
+    expect((await check(long)).err).toBe('superglass: There is no folder "…/the-one-that-is-meant".')
+  })
+
+  it('says of every folder what the app\'s list says of it: the same rows, faults and counts, and a yes alone only where the list takes the folder', async () => {
+    const dir = path.join(root, 'workspace')
+    const packs = path.join(dir, 'packs')
+    const mark = (code: number): string => String.fromCodePoint(code)
+    const passedOver = ['.hidden', `line${mark(0x0a)}break`, `zero${mark(0x200b)}width`]
+    for (const name of [...passedOver, 'aux', 'con.txt', 'COM1', 'x'.repeat(81), 'pictures']) await layPicture(`workspace/packs/${name}/router.svg`)
+    await copyOfHello('workspace/packs/good')
+    await copyOfHello('workspace/packs/app-named', { name: 'Superglass' })
+    await copyOfHello('workspace/packs/app-joined', { name: `Super${mark(0x200d)}glass` })
+    await mkdir(path.join(packs, 'empty'))
+    await mkdir(path.join(packs, 'no-pack/notes'), { recursive: true })
+    await symlink(HELLO, path.join(packs, 'linked'))
+    await mkdir(path.join(root, 'app'))
+    await writeFile(path.join(root, 'app/index.html'), '<!doctype html><title>Superglass test app</title>')
+    const running = await startServer({ dir, port: 0, appDir: path.join(root, 'app') })
+    try {
+      const { packs: rows } = (await (await fetch(`${running.url}/api/packs`)).json()) as PackListing
+      const checked = JSON.parse((await check(packs, '--json')).out) as { packs: Array<{ id: string; faults: string[]; shapes: number; icons: number }> }
+      expect(checked.packs.map(({ id, faults, shapes, icons }) => [id, faults, shapes, icons])).toEqual(rows.map((row) => [row.id, row.faults, row.shapes.length, row.icons.length]))
+      expect(rows.filter((row) => row.faults.length === 0).map((row) => row.id)).toEqual(['good', 'pictures'])
+      expect(rows).toHaveLength(11)
+      for (const name of [...passedOver, ...rows.map((row) => row.id)]) {
+        const alone = await check(path.join(packs, name))
+        expect(alone.code === EXIT.ok, JSON.stringify(name)).toBe(['good', 'pictures'].includes(name))
+      }
+    } finally {
+      await running.close()
+    }
+  })
+
+  it('says the same as JSON with --json', async () => {
+    const said = await check(HELLO, '--json')
+    expect(JSON.parse(said.out)).toEqual({
+      folder: HELLO,
+      taken: true,
+      said: [],
+      packs: [{
+        id: 'hello', name: 'Hello pack', about: 'Three pictures and two shapes to try a pack with: copy this folder into packs/ in your workspace.', release: '1.0.0',
+        author: 'Superglass', license: 'MIT', shapes: 2, icons: 3, samples: [{ id: 'router', name: 'Router' }, { id: 'crate', name: 'Crate' }], left: [], notes: [], faults: [], taken: true,
+      }],
+    })
+    const broken = await check(await copyOfHello('broken-json', { brings: 7 }), '--json')
+    expect(broken.code).toBe(EXIT.failed)
+    expect(JSON.parse(broken.out)).toMatchObject({ taken: false, packs: [{ id: 'broken-json', taken: false, faults: [expect.stringContaining('"brings" must say what the pack brings')] }] })
+  })
+})

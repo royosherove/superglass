@@ -12,7 +12,7 @@ import { readTree } from '../src/extend/packs/tree'
 import { NAME } from '../src/name.mjs'
 import { startServer } from './app'
 import type { RunningServer } from './app'
-import { makePacksFolder } from './packs'
+import { makePacksFolder, readPack } from './packs'
 
 /**
  * Packs, end to end: a server on a free port against a throwaway workspace, a folder copied into `packs/` as a
@@ -383,8 +383,20 @@ describe('GET /api/packs', () => {
     expect(await icons('linked', 'secret')).toEqual([])
     await lay('with-links/superglass-pack.json', SMALL_FILE)
     await symlink(path.join(root, 'outside'), path.join(packs, 'with-links', 'icons'))
-    expect(await pack('with-links')).toMatchObject({ icons: [], left: ['"icons" of this pack is a link, not a folder of its own: it was passed over.'], faults: [] })
+    expect(await pack('with-links')).toMatchObject({ icons: [], left: ['"icons" of this pack is a link, not a folder of its own: it was passed over.'], faults: ['This pack brings no shape and no picture.'] })
     expect(await icons('with-links', 'secret')).toEqual([])
+  })
+
+  it('refuses a folder that brings no shape and no picture: an empty folder, a folder that is no pack and a pack whose every shape was left', async () => {
+    await mkdir(path.join(packs, 'empty'), { recursive: true })
+    await lay('no-pack/notes/read-me.txt', 'no pack')
+    await cp(HELLO, path.join(packs, 'all-left'), { recursive: true })
+    await rm(path.join(packs, 'all-left', 'icons'), { recursive: true })
+    for (const shape of ['router', 'crate']) await lay(`all-left/shapes/${shape}.json`, '{')
+    await lay('pictures/router.svg')
+    const rows = (await listing()).packs
+    expect(rows.map((row) => [row.id, row.faults])).toEqual([['all-left', ['This pack brings no shape and no picture.']], ['empty', ['This pack brings no shape and no picture.']], ['no-pack', ['This pack brings no shape and no picture.']], ['pictures', []]])
+    expect(rows[0].left.length).toBeGreaterThan(1)
   })
 
   it('says nothing of what begins with a dot, a pack or a file: what a Finder and the app itself lay', async () => {
@@ -434,10 +446,25 @@ describe('GET /api/packs', () => {
     await lay(`${'f'.repeat(PACK_LIMITS.fileName + 1)}/router.svg`)
     const { packs: rows } = await listing()
     expect(rows.map((row) => [row.name, row.icons, row.faults])).toEqual([
-      ['f'.repeat(PACK_LIMITS.name), [], ['This folder\'s name has 81 characters; 80 is the most a pack\'s folder may have. Give it a shorter name.']],
+      ['f'.repeat(PACK_LIMITS.name), [], ['This folder\'s name has 81 characters; 80 is the most a pack\'s folder may have.']],
       ['large-file', [], ['superglass-pack.json is 20,001 bytes; 20,000 is the most the small file may be.']],
       ['linked-file', [], ['superglass-pack.json is a link: a pack\'s small file is a plain file of its own.']],
     ])
+  })
+
+  it('refuses in the reader, with a sentence, every folder name that the list passes over or refuses', async () => {
+    const mark = (code: number): string => String.fromCodePoint(code)
+    const passed = ['.hidden', `line${mark(0x0a)}break`, `esc${mark(0x1b)}[2J`, `zero${mark(0x200b)}width`]
+    const long = 'x'.repeat(PACK_LIMITS.fileName + 1)
+    for (const name of [...passed, long]) await lay(`${name}/router.svg`)
+    const rows = (await listing()).packs
+    expect(rows.map((row) => row.id)).toEqual([long])
+    for (const name of [...passed, long]) {
+      const { row } = readPack(path.join(packs, name), name)
+      expect(row.faults, JSON.stringify(name)).toHaveLength(1)
+      expect(row.icons).toEqual([])
+    }
+    expect(rows[0].faults).toEqual(readPack(path.join(packs, long), long).row.faults)
   })
 
   it('reads nothing where "packs" itself is a link, or a pack\'s folder has a name that cannot be said on one line', async () => {
@@ -465,7 +492,7 @@ describe('GET /api/packs', () => {
     await lay('locked/router.svg')
     await chmod(path.join(packs, 'locked'), 0o000)
     try {
-      expect(await pack('locked')).toMatchObject({ icons: [], left: ['This folder cannot be listed: give yourself the right to read it.'], faults: [] })
+      expect(await pack('locked')).toMatchObject({ icons: [], left: ['This folder cannot be listed: give yourself the right to read it.'], faults: ['This pack brings no shape and no picture.'] })
     } finally {
       await chmod(path.join(packs, 'locked'), 0o755)
     }
@@ -526,7 +553,7 @@ describe('a folder that holds more than a pack may', () => {
     expect(bare.left).toEqual(['This folder holds more than 10,000 files: what is past them was not looked at.', '8,000 pictures more were left: 2,000 is the most a pack brings.'])
 
     await writeFile(path.join(vast, 'superglass-pack.json'), SMALL_FILE)
-    expect(await pack('vast')).toMatchObject({ name: 'Mine', icons: [], faults: [] })
+    expect(await pack('vast')).toMatchObject({ name: 'Mine', icons: [], faults: ['This pack brings no shape and no picture.'] })
   })
 
   it('says so of "packs" itself, where a pack past the names that are looked at is not listed', async () => {
@@ -911,5 +938,17 @@ describe('the shapes of a pack: GET /api/packs/<id>/shapes', () => {
     expect(second).not.toBe(first)
     await lay('mine/shapes/router.svg')
     expect((await pack('mine')).mark).not.toBe(second)
+  })
+
+  it('refuses a pack whose folder has a name that Windows keeps for a device, and one that goes by the name of the app: each brings nothing and says why', async () => {
+    await cp(HELLO, path.join(packs, 'aux'), { recursive: true })
+    await lay('named/superglass-pack.json', JSON.stringify({ ...JSON.parse(SMALL_FILE), name: ` ${NAME.display.toUpperCase()} ` }))
+    await lay('named/icons/one.svg')
+    expect(await pack('aux')).toMatchObject({ icons: [], shapes: [], faults: ['Windows keeps this folder\'s name for a device, so a pack cannot have it.'] })
+    expect(await pack('named')).toMatchObject({ icons: [], shapes: [], faults: [`${NAME.display} is the app's own name. Give your pack another name.`] })
+  })
+
+  it('keeps what the small file said beside the row of a pack that is read: its author, its license and its samples too', () => {
+    expect(readPack(HELLO, 'hello').said).toMatchObject({ name: 'Hello pack', author: NAME.display, license: 'MIT', samples: ['router', 'crate'] })
   })
 })

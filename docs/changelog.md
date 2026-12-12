@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- In the 3D view, rest the pointer on a shape that holds a diagram: a small 3D model of that diagram now
+  stands next to the shape, and goes when the pointer leaves the shape. Clicking the model does nothing
+  yet: the small mark on the shape, or Ctrl+Enter (Cmd+Enter), still opens the diagram.
+- New command: `superglass pack check <folder>` prints what a pack of shapes holds and says whether
+  Superglass takes it. It installs nothing and writes nothing. A pack's `superglass-pack.json` can now
+  name its `author`, its `license` and up to six `samples`, the shapes the command prints as examples; an
+  earlier Superglass ignores the three and says so. A pack in a folder named like a Windows device
+  (`aux`, `con`), or a pack named Superglass, is no longer taken: the list of packs says why. A folder
+  that brings no shape and no picture is no longer taken as a pack.
 - In the classic interface the name Superglass now stands beside the mark at the top left in any window
   from 1,280 px wide (it used to need about 1,800). To make the room, Agent chat, Play the story and
   Export show only their icons in a window narrower than 1,468 px; hover one to read its name.
