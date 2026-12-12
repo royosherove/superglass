@@ -4,6 +4,8 @@
  * where the movement began after a slow frame of the stage: then every movement is done in one frame.
  */
 import { easeOut, easeOutBack } from '../liveChanges'
+import { partWay } from './place'
+import type { DrawnAt } from './place'
 import { GO_MS, GROW_MS, POP_MS, SLOW_FRAME_MS, SPECK, TURN_MS, TURN_RESTS_MS, TURN_STEP_MS, TURN_STEP_OF_FRAME } from './measures'
 
 /** Whether a frame of the stage that took this long was slow. */
@@ -58,4 +60,15 @@ export const lastStep = (took: number, tookBefore: number): boolean => slowFrame
  */
 export function grownPart(from: number, to: number, ms: number, lessMotion: boolean): number {
   return lessMotion || ms >= GROW_MS ? to : from + (to - from) * easeOut(Math.max(0, ms) / GROW_MS)
+}
+
+/**
+ * Where a model that took another side of its shape `ms` ago is drawn: on the straight way from where it was
+ * drawn then (`from`) to its place in this frame (`to`), place, size and foot together, as far along as the
+ * growth in hand is after that time (`grownPart`). Null once it stands at its place: the glide needs no further
+ * frame. A slow frame does not end it early: a stage that draws few frames still ends it on time.
+ */
+export function glideAt(from: DrawnAt, to: DrawnAt, ms: number, lessMotion: boolean): DrawnAt | null {
+  const part = grownPart(0, 1, ms, lessMotion)
+  return part === 1 ? null : partWay(from, to, part)
 }

@@ -4,7 +4,7 @@ import { Vector3 } from 'three'
 import type { Camera, Group, Object3D } from 'three'
 import { stationLook } from '../../factory/stage'
 import { SIZE_PX } from '../../hereMarker/outline'
-import { countOf, hopLift, hopsOf, lieOn, routeMiddle, sameBox, standingOf } from '../../hereMarker/place'
+import { countOf, hopNow, lieOn, routeMiddle, sameBox, standingOf } from '../../hereMarker/place'
 import type { Around, Bearer, Box, Side, Size } from '../../hereMarker/place'
 import { nodeStandingTopY } from '../../model/geometry'
 import { isLayerVisible } from '../../model/layers'
@@ -40,13 +40,14 @@ import { neighboursSeen } from './neighbours'
  * selected item stands out on a diagram: ONE
  * plate, one size on the screen at any zoom, flat and in 3D, in both interfaces, over the item that bears it
  * (./bearing.ts): what another part of the app points out, what a going has just shown, what is selected. It
- * hops as it comes to an item and then stands, so that the stage comes to rest.
+ * hops as it comes to an item and then stands, so that the stage comes to rest; where a person chose that it
+ * pulses always, it hops for as long as it shows and the stage is drawn frame after frame.
  *
  * It is the person's aid and not the drawing's, as the selection's outline is: in no picture or film, and
  * nothing of it is saved. It says where it stands as the stage's texts do (`setTextBoxes('here', …)`): its
  * standing box, the same through a hop, so that nothing is laid out again while it hops. The plates and the
  * bar over a selection keep off it; NO NAME DOES: the marker
- * keeps off its own shape's name and lies on the names and shapes behind. Once it stands, a marker that lies
+ * keeps off its own shape's name and lies on the names and shapes behind. Once it has landed, a marker that lies
  * on a neighbour's words or shape is SEEN THROUGH, since it must not hide what it points
  * beside: its rims and a band of its own colour say where it is, and what is behind it is read through its
  * middle (./neighbours.ts, ./herePaint.ts).
@@ -225,21 +226,22 @@ export function HereMarker() {
     const count = countOf(bearer, ui.selection.nodeIds, ui.selection.edgeIds)
     const now = performance.now()
     if (arrived.current?.id !== bearer.id) arrived.current = { id: bearer.id, at: now }
-    const hop = marker.pulses === 'off' ? null : hopLift(now - arrived.current.at, hopsOf(bearer.by), prefersReducedMotion())
-    // Whole while it hops, so that it is found as it lands; once it stands, what it lies on is read through it.
-    const through = hop === null && neighboursSeen(doc, drawnRoutes(doc), bearer, seen.around.own, root, camera, size).some((box) => lieOn(standing.box, box))
+    const strength = strengthNow()
+    const hop = hopNow({ pulses: marker.pulses, by: bearer.by, elapsed: now - arrived.current.at, lessMotion: prefersReducedMotion(), standsBack: strength < 1 })
+    // Whole while it lands, so that it is found; from then on what it lies on is read through it, also while it hops on.
+    const through = hop.landed && neighboursSeen(doc, drawnRoutes(doc), bearer, seen.around.own, root, camera, size).some((box) => lieOn(standing.box, box))
     paintMarker(made, { marker, canvas: doc.settings.background, side: standing.side, count, through, resolution: Math.max(1, Math.min(4, Math.ceil(stageFrame.pixelRatio.value * 2))) })
     // A hop lifts the picture away from the item: up where the marker stands over it, down where it stands under it.
     const away = standing.side === 'down' ? 1 : -1
     made.uniforms.anchor.value.copy(pinned.set(seen.anchor.x, seen.anchor.y, seen.anchor.z))
-    made.uniforms.shiftPixels.value.set(standing.tip.x - at.x, at.y - standing.tip.y + away * (hop ?? 0))
-    setPlate(made, { pinned: 1, opacity: strengthNow() })
+    made.uniforms.shiftPixels.value.set(standing.tip.x - at.x, at.y - standing.tip.y + away * (hop.lift ?? 0))
+    setPlate(made, { pinned: 1, opacity: strength })
     made.show()
     Object.assign(made.mesh.userData, { box: standing.box, tip: standing.tip, side: standing.side, count, through })
     stood.current = { id: bearer.id, by: bearer.by, side: standing.side }
     against.current = bearer.kind === 'shape' ? { scene, id: bearer.id, own: seen.around.own, again: against.current?.id === bearer.id ? against.current.again : 0 } : null
     setTextBoxes('here', [standing.box])
-    if (hop !== null) invalidate()
+    if (hop.lift !== null) invalidate()
   }, -1)
 
   return <group ref={group} />

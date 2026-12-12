@@ -8,7 +8,8 @@ import type { VoiceState } from './store'
 import { NO_BOX } from './words'
 
 /**
- * Where the microphone is offered, and where a person sees the chat: each asked in ONE place.
+ * Where the microphone is offered, where a person sees the chat, and where the sign of an agent at work is
+ * kept off the stage: each asked in ONE place.
  */
 
 /** The microphone is AI factory's alone until the lead rules otherwise: Basic stays as it is. */
@@ -19,6 +20,15 @@ export function offeredIn(ui: Pick<UIState, 'appMode'>): boolean {
 /** Whether the message box is on the screen: the interface is shown and the side panel is on its Agent tab. */
 export function chatOnScreen(ui: Pick<UIState, 'showUI' | 'sidePanel'>): boolean {
   return ui.showUI && ui.sidePanel === 'agent'
+}
+
+/**
+ * Whether the sign of an agent at work (src/ui/agentSign) is kept off the stage: while someone presents and
+ * while a picture is taken. That sign reads it, and so does the microphone's, which says that the agent works
+ * only where the other is not there to say it.
+ */
+export function agentSignKeptOff(ui: Pick<UIState, 'presenting' | 'exporting'>): boolean {
+  return ui.presenting || ui.exporting
 }
 
 /**

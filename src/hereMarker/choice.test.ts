@@ -10,6 +10,10 @@ describe('the marker as a person chose it', () => {
     expect(areDefaults(DEFAULT_MARKER)).toBe(true)
   })
 
+  it('offers three ways to pulse: as it arrives, for as long as it shows, never', () => {
+    expect(PULSES).toEqual(['arriving', 'showing', 'off'])
+  })
+
   it('reads every value each field offers', () => {
     for (const shown of SHOWN) expect(read({ shown }).shown).toBe(shown)
     for (const shape of SHAPES) expect(read({ shape }).shape).toBe(shape)

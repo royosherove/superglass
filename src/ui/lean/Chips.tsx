@@ -2,19 +2,17 @@ import { useMemo, useSyncExternalStore } from 'react'
 import { inFactory } from '../../commands/interface'
 import { runCommand } from '../../commands/registry'
 import { useRun } from '../../factory'
-import { AGENT_AT_WORK, CONTINUE, notShown, SEE_ALL, STOPPING } from '../../factory/words/leanLines'
+import { CONTINUE, notShown, SEE_ALL } from '../../factory/words/leanLines'
 import { WATCH_HINT_AT_STOP } from '../../factory/words/watch'
 import { useSim } from '../../sim/simStore'
 import { useDoc } from '../../store/docStore'
 import { useRunDebug } from '../../store/runDebug'
 import { useUI } from '../../store/uiStore'
-import { agentIsWorking } from '../agent/actions'
-import { useAgent } from '../agent/agent'
 import { stopSaysNow } from '../breakpoints/onStop'
 import { CommandButton } from '../chrome/CommandButton'
 import { useCommand } from '../chrome/useCommand'
 import { useCounts } from '../chrome/useStatus'
-import { Button, Tooltip } from '../kit'
+import { Tooltip } from '../kit'
 import { onBreakMark } from '../runWatch/follow'
 import { notShownNow } from './layerRows'
 
@@ -22,15 +20,15 @@ import { notShownNow } from './layerRows'
  * THE CHIPS of the simple UI's (UI-v2's) place line: a standing condition, said for as long as it lasts
  * whatever else is said meanwhile, with the one press that ends it. Each is words and one button in a holder
  * of the folder's own; it is no saying, no row of "Said earlier" and no region. In their order: the stop of a
- * run at a breakpoint, shapes that are not shown, an agent at work.
+ * run at a breakpoint, shapes that are not shown. An agent at work is no chip: the sign over the diagram says
+ * it (src/ui/agentSign), in this UI as in the classic one.
  */
 
-/** The commands the three presses run: each is the classic UI's own, under the chip's word. */
+/** The commands the two presses run: each is the classic UI's own, under the chip's word. */
 const PLAY = { factory: 'run.toggle', basic: 'flow.toggle' } as const
 const SHOW_ALL = 'view.showAll'
 /** What "See all" runs for the eyes: after "Show everything" where an eye is closed too, and in its place where an eye alone is closed. */
 const SHOW_ALL_LAYERS = 'layer.showAll'
-const STOP_AGENT = 'agent.stop'
 
 function Chip({ name, words, more, children }: { name: string; words: string; more?: string; children: React.ReactNode }) {
   return (
@@ -98,33 +96,11 @@ function NotShownChip() {
   )
 }
 
-/** An agent at work on the drawing on the stage, whatever is in front: reading the chat's store asks no server anything. */
-function AgentChip() {
-  const working = useAgent(() => agentIsWorking())
-  const stopping = useAgent((s) => s.stopping !== null)
-  const title = useCommand(STOP_AGENT).title
-  if (!working) return null
-  return (
-    <Chip name="agent" words={AGENT_AT_WORK}>
-      {stopping ? (
-        <Button size="sm" disabled>
-          {STOPPING}
-        </Button>
-      ) : (
-        <CommandButton command={STOP_AGENT} label={title ?? ''} size="sm" tooltipSide="bottom">
-          {title}
-        </CommandButton>
-      )}
-    </Chip>
-  )
-}
-
 export function Chips() {
   return (
     <>
       <StopChip />
       <NotShownChip />
-      <AgentChip />
     </>
   )
 }

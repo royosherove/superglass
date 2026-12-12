@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { BADGE, badgeAt, bearerOf, countOf, HOP_MS, HOP_PX, hopLift, HOPS, hopsOf, lieOn, LIFT_MOST, routeMiddle, sameBox, standingOf, TIP_FARTHEST, TIP_GAP } from './place'
-import type { Around, Box } from './place'
+import { PULSES } from './choice'
+import type { Pulses } from './choice'
+import { BADGE, badgeAt, bearerOf, countOf, HOP_MS, HOP_PX, hopLift, hopNow, HOPS, hopsOf, lieOn, LIFT_MOST, routeMiddle, sameBox, standingOf, TIP_FARTHEST, TIP_GAP } from './place'
+import type { Around, Box, Hopping } from './place'
 
 const MEDIUM = { width: 32, height: 42 }
 const STAGE = { width: 932, height: 614 }
@@ -301,6 +303,46 @@ describe('the hop of a marker that comes to an item', () => {
       expect(hopLift(elapsed, HOPS, true)).toBeNull()
       expect(hopLift(elapsed, 0, false)).toBeNull()
     }
+  })
+})
+
+describe('the hop by what a person chose under "Pulses"', () => {
+  const hop = (pulses: Pulses, elapsed: number, more: Partial<Hopping> = {}) => hopNow({ pulses, by: 'selected', elapsed, lessMotion: false, standsBack: false, ...more })
+
+  it('goes on with "Always": the marker still rises ten seconds and more than a minute after it came', () => {
+    expect(hop('showing', 10_000).lift).toBeCloseTo(HOP_PX, 6)
+    expect(hop('showing', 60_200).lift).toBeGreaterThan(0)
+  })
+
+  it('is on its place, and not over, a whole number of hops after the marker came', () => {
+    expect(hop('showing', 60_000).lift).toBe(0)
+  })
+
+  it('is the hop of a marker that comes for as long as that one lasts, whichever of the two is chosen', () => {
+    for (let elapsed = 0; elapsed < HOPS * HOP_MS; elapsed += 100) {
+      expect(hop('showing', elapsed).lift).toBe(hopLift(elapsed, HOPS, false))
+      expect(hop('arriving', elapsed).lift).toBe(hopLift(elapsed, HOPS, false))
+    }
+  })
+
+  it('is over after the first hops with "When it arrives", and never begins with "Never"', () => {
+    expect(hop('arriving', HOPS * HOP_MS)).toEqual({ lift: null, landed: true })
+    expect(hop('off', HOP_MS / 2)).toEqual({ lift: null, landed: true })
+  })
+
+  it('does not happen where less motion is asked, whatever is chosen', () => {
+    for (const pulses of PULSES) for (const elapsed of [0, HOP_MS / 2, 10_000]) expect(hop(pulses, elapsed, { lessMotion: true })).toEqual({ lift: null, landed: true })
+  })
+
+  it('rests with "Always" while a hand works on the item', () => {
+    expect(hop('showing', 10_000, { standsBack: true }).lift).toBeNull()
+  })
+
+  it('has landed once the hops of a marker that comes are over: three, or one on a shape pointed out', () => {
+    expect(hop('showing', HOPS * HOP_MS - 1).landed).toBe(false)
+    expect(hop('showing', HOPS * HOP_MS).landed).toBe(true)
+    expect(hop('showing', HOP_MS - 1, { by: 'pointed' }).landed).toBe(false)
+    expect(hop('showing', HOP_MS, { by: 'pointed' })).toEqual({ lift: 0, landed: true })
   })
 })
 

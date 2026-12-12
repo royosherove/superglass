@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { Vector3 } from 'three'
 import { GONE_MS, GO_MS, GROW_MS, NO_RAY_MS, POP_MS, REST_MS, SLOW_FRAME_MS, SPECK, TURN_MS, TURN_RESTS_MS, TURN_STEP_MS } from './measures'
-import { goSize, grownPart, lastStep, nextStepIn, popSize, slowFrame, turnAngle, turnedAfter, turnRests, turns } from './motion'
+import { glideAt, goSize, grownPart, lastStep, nextStepIn, popSize, slowFrame, turnAngle, turnedAfter, turnRests, turns } from './motion'
+import type { DrawnAt } from './place'
 
 describe('how the small model comes and goes, by the clock', () => {
   it('it comes in 240 ms from nothing to its size, past it by a little and back', () => {
@@ -107,5 +108,50 @@ describe('how the small model grows in hand, by the clock', () => {
     expect(grownPart(half, 0, 0, false)).toBe(half)
     expect(grownPart(half, 0, 90, false)).toBeCloseTo(half / 8)
     expect(grownPart(half, 0, GROW_MS, false)).toBe(0)
+  })
+})
+
+describe('how the small model glides to another side of its shape, by the clock', () => {
+  /** Where a model is drawn: its origin, its size, and its foot 10 units under its origin. */
+  const drawnAt = (x: number, y: number, scale: number): DrawnAt => ({ position: { x, y, z: 0 }, scale, foot: { x, y: y - 10, z: 0 } })
+  const OVER = drawnAt(0, 100, 0.2)
+  const UNDER = drawnAt(40, -120, 0.3)
+  /** How far along the straight way from `OVER` to `UNDER` a place is, by its height. */
+  const partOf = (at: DrawnAt | null): number => ((at ?? UNDER).position.y - OVER.position.y) / (UNDER.position.y - OVER.position.y)
+
+  it('when it takes another side it is where it was drawn, and after 180 ms it stands at its place and asks no further frame', () => {
+    expect(glideAt(OVER, UNDER, 0, false)).toEqual(OVER)
+    expect(glideAt(OVER, UNDER, GROW_MS - 1, false)).not.toBeNull()
+    expect(glideAt(OVER, UNDER, GROW_MS, false)).toBeNull()
+    expect(glideAt(OVER, UNDER, 10 * GROW_MS, false)).toBeNull()
+  })
+
+  it('it goes a straight way, place, size and foot together, slowing down as the growth in hand does, never past its place', () => {
+    for (const ms of [GROW_MS / 4, GROW_MS / 2, (3 * GROW_MS) / 4]) {
+      const at = glideAt(OVER, UNDER, ms, false)!
+      const part = partOf(at)
+      expect(part).toBeCloseTo(grownPart(0, 1, ms, false))
+      expect(at.position.x).toBeCloseTo(40 * part)
+      expect(at.scale).toBeCloseTo(0.2 + 0.1 * part)
+      expect(at.foot).toEqual({ x: at.position.x, y: at.position.y - 10, z: 0 })
+    }
+    // After a quarter of the time it is past the middle of its way, after half of it seven eighths along.
+    expect([GROW_MS / 4, GROW_MS / 2, (3 * GROW_MS) / 4].map((ms) => partOf(glideAt(OVER, UNDER, ms, false)))).toEqual([0.578125, 0.875, 0.984375])
+    const way = Array.from({ length: GROW_MS + 1 }, (_, ms) => partOf(glideAt(OVER, UNDER, ms, false)))
+    expect(way.every((part, ms) => part <= 1 && (ms === 0 || part >= way[ms - 1]))).toBe(true)
+  })
+
+  it('it ends where its place is in that frame: a place that moves while it glides is the place it goes to', () => {
+    const lower = drawnAt(40, -220, 0.3)
+    expect(glideAt(OVER, lower, GROW_MS / 2, false)?.position.y).toBeCloseTo(100 - 320 * 0.875)
+  })
+
+  it('a second change of side begins where it is drawn, with no jump', () => {
+    const halfWay = glideAt(OVER, UNDER, GROW_MS / 2, false)!
+    expect(glideAt(halfWay, OVER, 0, false)).toEqual(halfWay)
+  })
+
+  it('where less motion is asked it stands at its place at once', () => {
+    expect(glideAt(OVER, UNDER, 0, true)).toBeNull()
   })
 })

@@ -19,7 +19,10 @@ const SIGN = '[data-testid="agent-sign"]'
 const LINES = `${SIGN} .agent-sign__lines > li`
 /** The chat of the agent that the command line started. */
 const ITS_CHAT = 'describe-1a2b'
-const CHIP = '[data-testid="lean-chip-agent"]'
+/** The card's button that stops the agent of this tab. */
+const STOP = `${SIGN} .agent-sign__stop button`
+/** The chips of the simple interface's line above the diagram. */
+const CHIPS = '[data-testid="lean-place"] .lean-chip'
 /** What the sign must never lie on: the view bars, the card that steps a piece of work, Basic's readout, the legend. */
 const KEEPS_OFF = ['.chrome-viewbar__bar', '.run-debug__card', '.flowbar__readout', '.factory-legend']
 const WIDE = { width: 1280, height: 720 }
@@ -236,17 +239,27 @@ test('the command “Show what the agent is doing” unfolds the card of this ta
   expect(errors).toEqual([])
 })
 
-test('in the simple interface the line above the diagram says “Agent at work” for the run, and the sign over the diagram is not drawn a second time (1280 x 720)', async ({ page }) => {
+test('in the simple interface the sign over the diagram says “Agent at work” for a run of this tab, the line above the diagram has no chip of an agent, and the card holds “Stop the agent” (1280 x 720)', async ({ page }) => {
   const held = await agentHeldAtWork(page)
   const errors = await messageSent(page, 'factory', held)
-  await expect(page.locator(SIGN)).toHaveAttribute('data-state', 'working')
-  // The switch at the foot of the window: to the simple interface, whose line says the run.
+  const sign = page.locator(SIGN)
+  await expect(sign).toHaveAttribute('data-state', 'working')
+  // The switch at the foot of the window: to the simple interface, where the same sign says the run.
   await page.locator('button.chrome-status__shell').click()
   await expect(page.locator('.app')).toHaveClass(/(^| )app--lean( |$)/)
-  await expect(page.locator(`${CHIP} .lean-chip__words`)).toHaveText(SIGN_SAYS.working)
-  await expect(page.locator(SIGN)).toHaveCount(0)
+  await expect(sign.locator('.agent-sign__words')).toHaveText(SIGN_SAYS.working)
+  await expect(sign.locator('.agent-sign__clock')).toHaveText(/^\d+:\d\d$/)
+  await expect(page.locator('[data-testid="lean-place"]')).toBeVisible()
+  await expect(page.locator(CHIPS)).toHaveCount(0)
+  // Folded until asked: a press on the sign unfolds its card, which holds one button, under the command's own title.
+  await expect(page.locator(STOP)).toHaveCount(0)
+  await page.getByRole('button', { name: `${SIGN_SAYS.working}. ${SHOW_WORK}` }).click()
+  const title = await page.evaluate(() => (window.__app.allCommands() as Array<{ id: string; title: string }>).find((one) => one.id === 'agent.stop')!.title)
+  await expect(page.locator(`${SIGN} button:not(.agent-sign__row)`)).toHaveText([title])
+  await expect(page.locator(STOP)).toBeEnabled()
   held.end(true)
-  await expect(page.locator(CHIP)).toHaveCount(0, { timeout: 20_000 })
+  await expect(sign.locator('.agent-sign__words')).toHaveText(SIGN_SAYS.done, { timeout: 20_000 })
+  await expect(page.locator(STOP)).toHaveCount(0)
   expect(errors).toEqual([])
 })
 
@@ -328,11 +341,11 @@ test('a person opens the address the command printed while the agent draws: the 
   await expect(sign).toHaveAttribute('data-state', 'working', { timeout: 20_000 })
   await expect(sign.locator('.agent-sign__words')).toHaveText(SIGN_SAYS.working)
   expect(await secondsSaid(page)).toBeGreaterThanOrEqual(20)
-  // In the simple interface no line says a run that this tab did not start: the sign says it there too.
+  // In the simple interface the same sign says it.
   await page.locator('button.chrome-status__shell').click()
   await expect(page.locator('.app')).toHaveClass(/(^| )app--lean( |$)/)
   await expect(sign).toHaveAttribute('data-state', 'working')
-  await expect(page.locator(CHIP)).toHaveCount(0)
+  await expect(page.locator(CHIPS)).toHaveCount(0)
 
   told.ends()
   await expect(sign).toHaveCount(0, { timeout: 20_000 })
@@ -355,6 +368,8 @@ test('a person watches the command line’s agent in the web app: three lines th
   await expect(lines).toHaveCount(0)
   told.does('Read package.json')
   await expect(lines).toHaveText(['Read package.json'])
+  // The card of an agent that this tab did not start holds no button that stops it.
+  await expect(page.locator(STOP)).toHaveCount(0)
   told.does('Read src/server/routes/orders.ts')
   told.does('<img src=x onerror=alert(1)>')
   told.does('Added a shape: Orders service')

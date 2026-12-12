@@ -16,7 +16,7 @@ export interface Run {
   state: RunState
   /** When it ended. Not there while it works. */
   ended?: number
-  /** This tab knows the run by the server's word alone: its own chat does not hold it, and no line of the simple interface says it. */
+  /** This tab knows the run by the server's word alone: its own chat does not hold it, so the tab cannot stop it. */
   told?: true
   /** Where the server says the run came from: only on a run that this tab knows by the server's word. */
   from?: Told['from']

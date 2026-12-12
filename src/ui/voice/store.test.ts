@@ -453,7 +453,7 @@ describe('while the agent works', () => {
 })
 
 describe('the sign speaks for the chat', () => {
-  it('carries "Working" and then the one line of a spoken turn, which leaves after a message’s time', async () => {
+  it('carries that a spoken turn works and then its one line, which leaves after a message’s time', async () => {
     const { hear, time, state, listen, ends } = setup()
     await listen()
     hear.say('add a gate')

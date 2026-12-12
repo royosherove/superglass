@@ -1,4 +1,5 @@
 import type { ID, Vec3 } from '../model/types'
+import type { Pulses } from './choice'
 
 /**
  * Where the marker on what is selected stands: a drop above the item, as a map marks "you are here", so that
@@ -195,4 +196,27 @@ export function hopsOf(by: Bearer['by']): number {
 export function hopLift(elapsed: number, hops: number, lessMotion: boolean): number | null {
   if (lessMotion || elapsed < 0 || elapsed >= hops * HOP_MS) return null
   return HOP_PX * Math.sin((Math.PI * (elapsed % HOP_MS)) / HOP_MS)
+}
+
+/** What a frame knows of the marker when it asks how it hops. */
+export interface Hopping {
+  /** What the person chose under "Pulses". */
+  pulses: Pulses
+  by: Bearer['by']
+  /** Milliseconds since the marker came to its item. */
+  elapsed: number
+  lessMotion: boolean
+  /** A hand is at work on the item, and the marker stands back from it. */
+  standsBack: boolean
+}
+
+/**
+ * The hop of this frame, by what the person chose. `lift` is `hopLift`'s answer: null where the marker stands
+ * and no further frame is needed. With `'showing'` the hops do not end, and rest while the marker stands back.
+ * `landed`: the hops of a marker that comes are over, so what it lies on can be read through it.
+ */
+export function hopNow({ pulses, by, elapsed, lessMotion, standsBack }: Hopping): { lift: number | null; landed: boolean } {
+  const coming = pulses === 'off' ? null : hopLift(elapsed, hopsOf(by), lessMotion)
+  if (pulses !== 'showing') return { lift: coming, landed: coming === null }
+  return { lift: standsBack ? null : hopLift(elapsed, Infinity, lessMotion), landed: coming === null }
 }

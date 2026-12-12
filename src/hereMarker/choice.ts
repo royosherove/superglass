@@ -10,8 +10,8 @@ import type { AutoColor } from '../model/types'
 export const SHOWN = ['always', 'never'] as const
 export const SHAPES = ['drop', 'pin', 'arrow'] as const
 export const SIZES = ['small', 'medium', 'large'] as const
-/** A list from its first day, so that "for as long as it shows" can come as one more value and no new control. */
-export const PULSES = ['arriving', 'off'] as const
+/** A list from its first day, so that "for as long as it shows" came as one more value and no new control. */
+export const PULSES = ['arriving', 'showing', 'off'] as const
 
 export type Shown = (typeof SHOWN)[number]
 export type MarkerShape = (typeof SHAPES)[number]
@@ -24,7 +24,7 @@ export interface Marker {
   /** A colour of the person's own, or `'auto'`: the colour of the selection on the canvas of the drawing in hand. */
   colour: AutoColor
   size: MarkerSize
-  /** `'arriving'`: it hops when it comes to an item, then stands. */
+  /** `'arriving'`: it hops when it comes to an item, then stands. `'showing'`: it hops for as long as it shows. */
   pulses: Pulses
 }
 

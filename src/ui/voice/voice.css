@@ -79,7 +79,7 @@
 /*
  * The place short, which the room chooses where the whole one has no clear place: THE HEAD AND ONE LINE UNDER
  * IT, OF ONE SIZE (235 x 66 at the usual text size): a word for what
- * the microphone is doing ("Listening", "Working" while the agent works, "Paused", "Waiting", "Mic off") and
+ * the microphone is doing ("Listening", "Working" while the agent works before a room, "Paused", "Waiting", "Mic off") and
  * the button that stops it, as large as "Listening" beside "Stop listening" WHATEVER THE SIGN HAS TO SAY; and
  * under them one line, there before a word is said: the last words heard, cut with an ellipsis, and what
  * becomes of them, then the agent's one line (./signSays.ts, `shortLineOf`). A short sign that grew with the

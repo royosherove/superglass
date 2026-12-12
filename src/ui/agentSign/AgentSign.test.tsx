@@ -2,6 +2,7 @@
 import { act } from 'react'
 import type { Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { startShell } from '../../store/shellChoice'
 import { useUI } from '../../store/uiStore'
 import { placeInPage, takeOutOfPage } from '../agent/testing/panelDom'
 import { AgentSign } from './AgentSign'
@@ -15,7 +16,7 @@ import type { Tail } from './tail'
  * and what ./tail.ts knows of what that run did. No stream is opened and no agent is asked anything.
  */
 
-const chat = vi.hoisted(() => ({ run: null as Run | null, tail: { lines: [], why: null, known: false } as Tail, hear: vi.fn(), stage: 1280, lean: false, readers: new Set<() => void>() }))
+const chat = vi.hoisted(() => ({ run: null as Run | null, tail: { lines: [], why: null, known: false } as Tail, hear: vi.fn(), stage: 1280, readers: new Set<() => void>() }))
 vi.mock('./tail', async (original) => {
   const { useSyncExternalStore } = await import('react')
   const subscribe = (reader: () => void) => {
@@ -32,7 +33,6 @@ vi.mock('./atWork', async (original) => {
   }
   return { ...(await original<typeof import('./atWork')>()), useRunHere: () => useSyncExternalStore(subscribe, () => chat.run) }
 })
-vi.mock('../../store/shellChoice', async (original) => ({ ...(await original<typeof import('../../store/shellChoice')>()), useLeanInUse: () => chat.lean, leanInUse: () => chat.lean }))
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
 const START = 1_700_000_000_000
@@ -94,7 +94,6 @@ beforeEach(() => {
   chat.tail = { lines: [], why: null, known: false }
   chat.stage = 1280
   chat.hear.mockClear()
-  chat.lean = false
   useTailStore.setState({ chosen: new Map(), quiet: false, offered: null, heard: null })
   useUI.setState({ presenting: false, exporting: false, showUI: true, sidePanel: 'design' })
   page = placeInPage()
@@ -105,6 +104,7 @@ beforeEach(() => {
 
 afterEach(() => {
   takeOutOfPage(page)
+  startShell(null)
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
   vi.useRealTimers()
@@ -194,14 +194,6 @@ describe('the sign of an agent at work over the diagram', () => {
     expect(sign()).toBeNull()
   })
 
-  it('is drawn in the simple interface for a run that this tab did not start: no line says that one', () => {
-    chat.lean = true
-    chatSays({ key: 'describe-1@1', began: Date.now() - 20_000, state: 'working', told: true })
-    expect(sign()?.textContent).toBe('Agent at work0:20')
-    chatSays(null)
-    expect(sign()).toBeNull()
-  })
-
   it('stands at once, with the time it has run, for a run that began before this tab heard of it', () => {
     chatSays({ key: 'describe-1@1', began: Date.now() - 62_000, state: 'working', told: true })
     expect(sign()?.textContent).toBe('Agent at work1:02')
@@ -249,15 +241,15 @@ describe('the sign of an agent at work over the diagram', () => {
     expect(sign()?.textContent).toBe('Agent at work0:00')
   })
 
-  it('is not drawn where the simple interface’s line says Agent at work for the same run, and is drawn there with the interface hidden', () => {
-    chat.lean = true
+  it('stands in the simple interface for a run of this tab, with the line above the diagram shown', () => {
+    startShell('lean')
     const run = begins()
-    wait(5000)
+    wait(300)
     expect(sign()).toBeNull()
-    interfaceTurns({ showUI: false })
+    wait(100)
+    expect(sign()?.textContent).toBe('Agent at work0:00')
+    wait(4600)
     expect(sign()?.textContent).toBe('Agent at work0:05')
-    interfaceTurns({ showUI: true })
-    expect(sign()).toBeNull()
     turns(run, 'done')
     expect(sign()?.textContent).toBe('Agent is done0:05')
   })
@@ -303,12 +295,13 @@ describe('the card of the sign: the last things that the agent did', () => {
     expect([lines(), sign()?.hasAttribute('data-unfolded'), row()?.getAttribute('aria-expanded')]).toEqual([[], false, 'false'])
   })
 
-  it('moves on as the agent works, and shows the row alone at the card’s width before the first thing is done', () => {
+  it('moves on as the agent works, and shows the button and the row alone at the card’s width before the first thing is done', () => {
     tailSays({ lines: [], known: true })
     begins()
     wait(400)
     press()
     expect([sign()?.hasAttribute('data-unfolded'), sign()?.querySelector('.agent-sign__lines')]).toEqual([true, null])
+    expect([...sign()!.children].map((part) => part.className)).toEqual(['agent-sign__stop', 'agent-sign__row'])
     tailSays({ lines: ['Read a.ts'] })
     expect(lines()).toEqual(['Read a.ts'])
     tailSays({ lines: ['Read b.ts', 'Added a shape', 'Read d.ts'] })

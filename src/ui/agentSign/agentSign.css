@@ -2,8 +2,9 @@
  * The sign of an agent at work (./AgentSign.tsx): a card at the bottom right of the stage, above the view bars
  * (./foot.ts says how far up and how far in). Folded it is one row: a dot, the words, a clock, and a small
  * chevron where a press unfolds it. Unfolded, the last things that the agent did stand above the row, which
- * stays where it was; for an agent in another diagram, that diagram's name and a button that opens it. The
- * card lets the pointer through; only its row is pressed, where it is a button.
+ * stays where it was; for an agent in another diagram, that diagram's name and a button that opens it; for an
+ * agent that this tab started, the button that stops it. The card lets the pointer through; only its row is
+ * pressed, where it is a button, and its buttons.
  */
 .app__overlay > .agent-sign {
   position: absolute;
@@ -87,8 +88,9 @@ button.agent-sign__row:focus-visible {
   color: var(--text);
 }
 
-/* The way to each other diagram in which an agent works: a button each, one under the other, pressed through the card that lets the pointer through. */
-.agent-sign__ways {
+/* The way to each other diagram in which an agent works: a button each, one under the other, pressed through the card that lets the pointer through. The button that stops this tab's own agent stands in the same form under them. */
+.agent-sign__ways,
+.agent-sign__stop {
   display: flex;
   flex-direction: column;
   align-items: stretch;
@@ -103,7 +105,8 @@ button.agent-sign__row:focus-visible {
   overflow-wrap: anywhere;
 }
 
-.agent-sign__ways > .k-btn {
+.agent-sign__ways > .k-btn,
+.agent-sign__stop > .k-btn {
   min-width: 0;
   pointer-events: auto;
 }

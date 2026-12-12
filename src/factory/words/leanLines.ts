@@ -144,10 +144,6 @@ export function notShown(shown: number | null, total: number, layers: number, hi
   return `${[shapes, aside].filter((part) => part !== '').join(' and ')} not shown`
 }
 
-/** The chip of an agent at work; its press says the command's own title, and this from the press until the turn has ended (the chat's own button says the same: src/ui/agent/Composer.tsx). */
-export const AGENT_AT_WORK = 'Agent at work'
-export const STOPPING = 'Stopping'
-
 /** The press of the chip that says where a run stands at a breakpoint: the simple UI's word for Play at a stop. */
 export const CONTINUE = 'Continue'
 

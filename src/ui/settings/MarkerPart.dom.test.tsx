@@ -178,14 +178,14 @@ describe('the part "Marker on what is selected" of Settings', () => {
     expect(kept()).toEqual({ ...DEFAULT_MARKER, colour: '#cc79a7' })
   })
 
-  it('offers "When it arrives" and "Never" under "Pulses", and holds a pick at once and keeps it', () => {
+  it('offers "When it arrives", "Always" and "Never" under "Pulses", and holds a pick at once and keeps it', () => {
     open()
     press(selects()[1])
-    expect(offered().map((one) => one.textContent)).toEqual(['When it arrives', 'Never'])
+    expect(offered().map((one) => one.textContent)).toEqual(['When it arrives', 'Always', 'Never'])
     press(offered()[1])
-    expect(markerInUse().pulses).toBe('off')
-    expect(kept()).toEqual({ ...DEFAULT_MARKER, pulses: 'off' })
-    expect(chosen()[1]).toBe('Never')
+    expect(markerInUse().pulses).toBe('showing')
+    expect(kept()).toEqual({ ...DEFAULT_MARKER, pulses: 'showing' })
+    expect(chosen()[1]).toBe('Always')
   })
 
   it('says under "Pulses" that the marker stands still, only where the system asks for less motion', () => {

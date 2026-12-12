@@ -208,6 +208,10 @@ export interface Stood {
   before?: Pick<Placed, 'width' | 'shape'>
   /** It is in hand, or on its way back: it changes no side under the pointer. */
   inHand?: boolean
+  /** The side it came on and how wide it was there, before a zoom first carried it. */
+  came?: Pick<Placed, 'side' | 'width'> | null
+  /** The view rests in this frame: no zoom runs. */
+  rests?: boolean
 }
 
 /**
@@ -240,8 +244,9 @@ function widest(least: number, most: number, place: (width: number) => Placed | 
 /**
  * Where a model that stands already is placed: on the side it stands on for as long as that side is a place,
  * else on the first of the other sides that is one, in the order of a model that comes (`sidesTried`), which is
- * its side from then on. So it does not go back over its shape when there is room again. In hand, one that a
- * zoom carries is the largest of its widths (`widthsCarried`) that is a place on the side.
+ * its side from then on. So it does not go back over its shape when there is room again while a zoom runs or
+ * it is wider than it came. In hand, one that a zoom carries is the largest of its widths (`widthsCarried`) that
+ * is a place on the side.
  *
  * One that a zoom carries and that is not in hand is told the frame before. While its shape is drawn wider than
  * then it is as wide against its shape as it was (`ofShape`) where its side holds that, else as wide as its side
@@ -250,11 +255,14 @@ function widest(least: number, most: number, place: (width: number) => Placed | 
  * which that side no longer holds its width: then it takes the side that holds the widest model, its own first
  * among equals, and is as wide there as that side holds. So it gets narrower only where no side holds the width
  * it had, and never under `LEAST_WIDTH`. Null where no side has room.
+ *
+ * Once the view rests (`rests`) and it is no wider than it came (`came`), it stands again on the side it came on
+ * where that side is a place for its width; else it stays, and is asked again in the next frame at rest.
  */
 export function placeStanding(stood: Stood, top: Vec3, corners: readonly Vec3[], model: readonly Vec3[], sight: Sight, room: Room, round: readonly Vec3[] = model): Placed | null {
   const on = (side: Side, width?: number): Placed | null => placeModel(top, corners, model, sight, room, round, { times: 1, side, width })
   const sides = [stood.side, ...sidesTried(room.handles).filter((other) => other !== stood.side)]
-  const { ofShape, before } = stood
+  const { ofShape, before, came } = stood
   if (ofShape === null || !before || stood.inHand) {
     const widths = ofShape === null ? [undefined] : widthsCarried(ofShape, drawn(corners, sight).width)
     for (const side of sides) {
@@ -271,7 +279,8 @@ export function placeStanding(stood: Stood, top: Vec3, corners: readonly Vec3[],
   const asked = Math.min(canvas, Math.max(LEAST_WIDTH, ofShape * shapeWidth))
   const most = shapeWidth > before.shape.width ? asked : Math.min(asked, before.width)
   const kept = widest(Math.min(before.width, most), most, (width) => on(stood.side, width))
-  if (kept) return kept
+  const back = kept && stood.rests && came && came.side !== stood.side && kept.width <= came.width + SETTLED_WITHIN ? on(came.side, kept.width) : null
+  if (kept) return back ?? kept
   let roomiest: Placed | null = null
   for (const side of sides) {
     const held = widest(roomiest?.width ?? LEAST_WIDTH, canvas, (width) => on(side, width))
@@ -300,8 +309,14 @@ export function placeGrown(small: Placed, top: Vec3, corners: readonly Vec3[], m
   return null
 }
 
-/** The place `part` of the way from the small model's to the grown one's, place, size and foot together: its near side stays where it is. */
-export function partWay(small: Placed, grown: Placed, part: number): Pick<Placed, 'position' | 'scale' | 'foot'> {
+/** Where a model is drawn: its origin in the world, its size and its foot. */
+export type DrawnAt = Pick<Placed, 'position' | 'scale' | 'foot'>
+
+/**
+ * The place `part` of the way from one place of the model to another, place, size and foot together. From the
+ * small model's place to the grown one's its near side stays where it is.
+ */
+export function partWay(small: DrawnAt, grown: DrawnAt, part: number): DrawnAt {
   const mix = (from: number, to: number): number => from + (to - from) * part
   const mixed = (from: Vec3, to: Vec3): Vec3 => ({ x: mix(from.x, to.x), y: mix(from.y, to.y), z: mix(from.z, to.z) })
   return { position: mixed(small.position, grown.position), scale: mix(small.scale, grown.scale), foot: mixed(small.foot, grown.foot) }

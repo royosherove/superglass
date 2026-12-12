@@ -14,7 +14,7 @@ export const PULSES_ROW = 'Pulses'
 export const SIZE_ROW = 'Size'
 
 export const SHAPE_NAMES: Readonly<Record<MarkerShape, string>> = { drop: 'Drop', pin: 'Pin', arrow: 'Arrow' }
-export const PULSES_NAMES: Readonly<Record<Pulses, string>> = { arriving: 'When it arrives', off: 'Never' }
+export const PULSES_NAMES: Readonly<Record<Pulses, string>> = { arriving: 'When it arrives', showing: 'Always', off: 'Never' }
 export const SIZE_NAMES: Readonly<Record<MarkerSize, string>> = { small: 'Small', medium: 'Medium', large: 'Large' }
 
 /** Said under "Colour". */

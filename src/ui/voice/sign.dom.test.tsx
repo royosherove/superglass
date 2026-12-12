@@ -48,7 +48,7 @@ describe('the short form of the sign', () => {
     ['it listens', { mic: 'on' }, 'Listening'],
     ['a person speaks', { mic: 'on', stretch: 'speaking', speakingSince: 0, soFar: 'add a gate after the builder' }, 'Listening'],
     ['the words are written down', { mic: 'on', stretch: 'writing', heard: { words: 'add a gate after the builder', struck: false }, holding: true }, 'Listening'],
-    ['the agent works', { mic: 'on', agentWorking: true, spokenTurn: { working: true, line: '' } }, 'Working'],
+    ['the agent works', { mic: 'on', agentWorking: true, spokenTurn: { working: true, line: '' } }, 'Listening'],
     ['the agent has answered', { mic: 'on', spokenTurn: { working: false, line: 'Added Gate after Builder.' } }, 'Listening'],
     ['it was too loud for a pause', { mic: 'on', noPause: 'too-loud' }, 'Listening'],
     ['the browser is asked', { mic: 'opening' }, 'Waiting'],
@@ -150,7 +150,19 @@ describe('the sign of the microphone', () => {
     act(() => useUI.setState({ sidePanel: 'design' }))
     expect(sign()?.querySelector('[data-voice-agent]')?.textContent).toBe('Added Gate after Builder.')
     set({ spokenTurn: { working: true, line: '' } })
-    expect(sign()?.querySelector('[data-voice-agent]')?.textContent).toBe('Working')
+    expect(sign()?.querySelector('[data-voice-agent]')).toBeNull()
+  })
+
+  it('says that the agent works only while someone presents, where the sign of an agent at work is not on the stage: at a desk it says what the microphone does', () => {
+    const says = () => [sign()?.querySelector('.voice-sign__brief')?.textContent, sign()?.querySelector('[data-voice-agent]')?.textContent ?? null]
+    draw(<VoiceOnStage />)
+    act(() => useUI.setState({ sidePanel: 'design' }))
+    set({ mic: 'on', agentWorking: true, spokenTurn: { working: true, line: '' } })
+    expect(says()).toEqual(['Listening', null])
+    act(() => useUI.setState({ presenting: true }))
+    expect(says()).toEqual(['Working', 'Working'])
+    act(() => useUI.setState({ presenting: false }))
+    expect(says()).toEqual(['Listening', null])
   })
 
   it('stays after a fault, with its sentence, the way to "How the app hears" (by the pointer and by the list’s key) and a way to close it', () => {

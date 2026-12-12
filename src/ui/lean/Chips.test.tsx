@@ -6,7 +6,7 @@ import { toast } from '../../commands/context'
 import { registerAllCommands } from '../../commands/defs'
 import { resetApp } from '../../commands/defs/testkit'
 import { getCommand, registerCommands } from '../../commands/registry'
-import { AGENT_AT_WORK, CONTINUE, SEE_ALL, STOPPING } from '../../factory/words/leanLines'
+import { CONTINUE, SEE_ALL } from '../../factory/words/leanLines'
 import { WATCH_HINT_AT_STOP } from '../../factory/words/watch'
 import { useDoc } from '../../store/docStore'
 import { useRunDebug } from '../../store/runDebug'
@@ -29,17 +29,9 @@ import { NOTHING_SAID } from './lineSays'
 vi.mock('../../export', async () => (await import('../../commands/defs/standIns')).exportStandIn())
 vi.mock('../../persistence', async () => (await import('../../commands/defs/standIns')).persistenceStandIn())
 vi.mock('../../scene/interaction', async () => (await import('../../commands/defs/standIns')).interactionStandIn())
-/** The chat as the chip reads it: whether its last turn is at work, and whether a stop was asked. No agent is asked anything. */
-const chat = vi.hoisted(() => ({ working: false, stopping: null as string | null, readers: new Set<() => void>() }))
+/** The chat as the app's commands read it: whether its last turn is at work. No agent is asked anything. */
+const chat = vi.hoisted(() => ({ working: false }))
 vi.mock('../agent/actions', async (original) => ({ ...(await original<typeof import('../agent/actions')>()), agentIsWorking: () => chat.working }))
-vi.mock('../agent/agent', async (original) => {
-  const { useSyncExternalStore } = await import('react')
-  const subscribe = (reader: () => void) => {
-    chat.readers.add(reader)
-    return () => void chat.readers.delete(reader)
-  }
-  return { ...(await original<typeof import('../agent/agent')>()), useAgent: (selector: (state: { stopping: string | null }) => unknown) => useSyncExternalStore(subscribe, () => selector({ stopping: chat.stopping })) }
-})
 const stop = vi.hoisted(() => ({ says: null as string | null }))
 vi.mock('../breakpoints/onStop', async (original) => ({ ...(await original<typeof import('../breakpoints/onStop')>()), stopSaysNow: () => stop.says }))
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
@@ -51,12 +43,6 @@ const words = (name: string) => chip(name)?.querySelector('.lean-chip__words')?.
 const more = (name: string) => chip(name)?.querySelector('.lean-chip__more')?.textContent ?? null
 const button = (name: string) => chip(name)?.querySelector<HTMLButtonElement>('button') ?? null
 const press = (on: Element) => act(() => void on.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true })))
-/** The chat's stand-in changes, and tells who reads it. */
-const chatTurns = (to: Partial<typeof chat>) =>
-  act(() => {
-    Object.assign(chat, to)
-    for (const reader of [...chat.readers]) reader()
-  })
 /** The stop's sayer answers another sentence: the chip reads it again when the run's debugger changes. */
 const stopSays = (says: string | null) =>
   act(() => {
@@ -68,7 +54,7 @@ const recorded = (id: string, enabled: () => boolean = () => true) => registerCo
 
 beforeEach(() => {
   ran = []
-  Object.assign(chat, { working: false, stopping: null })
+  chat.working = false
   stop.says = null
   resetApp()
   registerAllCommands()
@@ -141,20 +127,6 @@ describe('the chips of the place line', () => {
     expect([useUI.getState().shownNodeIds, eyes(), chip('not-shown')]).toEqual([null, [true, true, true], null])
   })
 
-  it('says “Agent at work” while the chat’s last turn is at work, whatever stands in front; its press runs “Stop the agent” and reads “Stopping”, greyed, until the turn has ended', () => {
-    expect(chip('agent')).toBeNull()
-    recorded('agent.stop', () => chat.working)
-    chatTurns({ working: true })
-    act(() => useUI.setState({ panels: { layers: true, inspector: true } }))
-    expect([words('agent'), button('agent')?.textContent, button('agent')?.getAttribute('data-command'), button('agent')?.disabled]).toEqual([AGENT_AT_WORK, 'Stop the agent', 'agent.stop', false])
-    press(button('agent')!)
-    expect(ran).toEqual(['agent.stop'])
-    chatTurns({ stopping: 'a turn' })
-    expect([words('agent'), button('agent')?.textContent, button('agent')?.disabled]).toEqual([AGENT_AT_WORK, STOPPING, true])
-    chatTurns({ working: false, stopping: null })
-    expect(chip('agent')).toBeNull()
-  })
-
   it('says the stop’s own sentence at a breakpoint, with how the values are found until they were seen once, and “Continue”, which plays on; in Basic the same for the data flow', () => {
     recorded('run.toggle')
     recorded('flow.toggle')
@@ -172,15 +144,17 @@ describe('the chips of the place line', () => {
     expect(chip('stop')).toBeNull()
   })
 
-  it('draws each standing condition as one chip, in the order the stop, shapes not shown, an agent at work; and a saying takes no chip away', () => {
+  it('draws each standing condition as one chip, in the order the stop, shapes not shown; an agent at work is no chip; and a saying takes no chip away', () => {
     stopSays('Paused at Route: task 2.')
     act(() => useUI.getState().showOnly(['a']))
-    chatTurns({ working: true })
+    act(() => void (chat.working = true))
+    act(() => page.root.render(<Chips key="while the agent works" />))
+    expect(getCommand('agent.stop')?.enabled?.()).toBe(true)
     const chips = () => [...page.host.querySelectorAll('.lean-chip')].map((one) => one.getAttribute('data-chip'))
-    expect(chips()).toEqual(['stop', 'not-shown', 'agent'])
+    expect(chips()).toEqual(['stop', 'not-shown'])
     act(() => toast('No work arrives at a breakpoint after this moment.'))
     act(() => useUI.getState().toast('The agent could not be stopped.', 'error'))
-    expect(chips()).toEqual(['stop', 'not-shown', 'agent'])
+    expect(chips()).toEqual(['stop', 'not-shown'])
     expect(useSaid.getState().said.rows.map((row) => row.asSaid)).toEqual(['No work arrives at a breakpoint after this moment.', 'The agent could not be stopped.'])
     // No chip is a region or a row of what was said.
     expect(page.host.querySelectorAll('[role="status"], [role="alert"], [aria-live]').length).toBe(0)

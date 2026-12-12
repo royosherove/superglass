@@ -1142,7 +1142,9 @@ the rest, Esc folds it back into the shape, and several shapes can share one dia
   menu or the list of commands is open. When that stops being true the model is hidden at once and comes back
   only after the pointer moves and rests again. A zoom of the person keeps the standing model beside its shape,
   as large against it as it was or as large as there is room for beside the shape, and every other move of the view takes it away: the rig says which frames are
-  a zoom (`viewDrawn`, `src/scene/interaction/viewAtHand.ts`). `motion.ts` reckons by the clock how the model pops up, turns, grows under the pointer
+  a zoom (`viewDrawn`, `src/scene/interaction/viewAtHand.ts`). A change of side is a glide of 180 ms from where
+  the model was drawn; once a zoom has ended and the model is no wider than it came, it stands again on the side
+  it came on where there is room. `motion.ts` reckons by the clock how the model pops up, turns, grows under the pointer, glides to another side of its shape
   and shrinks away. The turn asks its frames by a timer, about thirty a second; it stops while the page is
   hidden, after a minute without a pointer move and on a slow stage. With less motion asked the model is whole
   at once, does not turn and asks no frame while it stands. A model is kept and used again until its diagram's
@@ -3228,10 +3230,11 @@ window" says which file holds what.
   longer than its cell it goes onto a second line of the cell, inside the line's own height (`lean.css`).
   `SaidEarlier.tsx` is the kit's panel under its button, which
   wears the number of what was not read; the button is in the line only while something was not read or its
-  list is open, and at every other time the list is a row of "More". `Chips.tsx` says three standing conditions, each with the one press
+  list is open, and at every other time the list is a row of "More". `Chips.tsx` says two standing conditions, each with the one press
   that ends it: a run at a breakpoint (the stop's own sentence, read from `stopSaysNow` of
-  `src/ui/breakpoints/onStop.ts`, which says no message where the place line stands), shapes that are not shown
-  (the bar on the drawing is not drawn there: `src/scene/SceneOverlay.tsx`), and an agent at work. The line is
+  `src/ui/breakpoints/onStop.ts`, which says no message where the place line stands) and shapes that are not
+  shown (the bar on the drawing is not drawn there: `src/scene/SceneOverlay.tsx`); an agent at work is said by
+  the sign over the diagram (`src/ui/agentSign`) in both interfaces. The line is
   laid by the house's measured fit (`lineFit.ts` over `src/ui/chrome/freeRoom.ts`): it is the room, its one
   inner row the thing, and the sheet draws its eight forms by `data-form` (`PLACE_FORMS`). The order of giving
   way puts the news before the sentence that never changes: first the line of what work waited for, the counts, the

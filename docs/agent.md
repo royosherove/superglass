@@ -164,13 +164,12 @@ It needs the local server: run `npx superglass start` in the Superglass folder. 
   did, one line each, updated as it works. Press it again to hide them. For an agent started by
   `superglass describe` they are shown without a press. Hide them once and they stay hidden, for later
   agents too, until you press the sign again. Long lines are cut in the middle.
-  In the simple UI the line above the diagram says “Agent at work” instead.
+  To stop an agent that you started in this tab, press the sign, then “Stop the agent”.
   The sign shows for any agent working on the open diagram, not only one you started in this tab: also one
   started by `superglass describe` or in another tab. After you reload the page it is back, with the time
   the agent has worked so far. For an agent this tab did not start, and for your own after a reload until
   you open the Agent tab, the sign goes away as soon as the agent stops: it does not say whether the agent
-  finished or failed. The line of the simple UI knows only this tab's own agent, so for any other the sign
-  shows there too.
+  finished or failed.
   The sign also shows for an agent working in another diagram, for example the new one that
   `superglass describe` draws. It says where: Agent at work in “shop architecture”.
   Press the sign, then “Open the diagram”, to go there. The diagram you had open is put away first, and

@@ -1,7 +1,6 @@
 /**
  * What the sign over the diagram says of the agent's run, for each state of the run: its own words, never the
- * agent's. At work it says what the simple interface's line says of the same run (`AGENT_AT_WORK` of
- * src/factory/words/leanLines.ts, which that interface's folder alone may import): ./says.test.ts holds the two equal.
+ * agent's, the same in the simple interface and in the classic one.
  */
 export const SIGN_SAYS = {
   working: 'Agent at work',

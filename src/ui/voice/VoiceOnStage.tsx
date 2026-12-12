@@ -13,7 +13,7 @@ import { sendWay, setSendWay } from './sendWay'
 import { agentOf, headOf, heardOf, shortLineOf } from './signSays'
 import type { VoiceState } from './store'
 import { fromFaultToHearing, useVoice, voice } from './voice'
-import { chatOnScreen } from './where'
+import { agentSignKeptOff, chatOnScreen } from './where'
 import { beforeTheQuestion, CLOSE, FAULT, GO_ON, HEARING_TITLE, LISTENING, NO_PAUSE, NOT_NOW, orInTheList, SAY_SEND_IT, SAY_STOP, SEND_ONLY_ON_SAY, STOP_AGENT, STOP_LISTENING } from './words'
 import './voice.css'
 
@@ -177,7 +177,8 @@ const stood = (presenting: boolean, sign: ReactElement, asks = false): ReactElem
  * The sign of the microphone, on the stage (a person can speak with their agent in the app): there
  * whenever a track is open, with the side panel closed, in the distraction-free build and while presenting, so
  * the microphone is never on unseen. It says "Listening", shows the words as they are written down and what
- * became of them, and where the chat is off the page the agent's "Working" and its one line. A press on it
+ * became of them, and where the chat is off the page the agent's one line; that the agent works it says only
+ * where the sign of an agent at work is kept off the stage (while someone presents). A press on it
  * stops listening, or the agent. It is part of the page: in no picture and no clip. It takes no keyboard: the
  * command "Talk to the agent" and the words "stop listening" turn the microphone off without a pointer; the
  * sign of a pause the browser did not end leaves by itself (./store.ts, `leaveLater`), and the sign of a fault
@@ -188,6 +189,7 @@ const stood = (presenting: boolean, sign: ReactElement, asks = false): ReactElem
 function Sign() {
   const exporting = useUI((s) => s.exporting)
   const chatSeen = useUI(chatOnScreen)
+  const agentSignOff = useUI(agentSignKeptOff)
   const presenting = useUI((s) => s.presenting)
   const sendsByItself = useStore(sendWay, (s) => s.way === 'pause')
   const state = useVoice((s) => s)
@@ -198,9 +200,9 @@ function Sign() {
   const paused = state.mic === 'paused'
   if (!live && !paused && !state.faultInSign) return null
 
-  const head = headOf(state)
+  const head = headOf(state, agentSignOff)
   const { words, struck, says } = heardOf(state)
-  const agent = agentOf(state, chatSeen)
+  const agent = agentOf(state, chatSeen, agentSignOff)
   const line = shortLineOf(state, chatSeen)
   const level = { '--voice-level': Math.min(1, state.level * 4) } as CSSProperties
   return stood(

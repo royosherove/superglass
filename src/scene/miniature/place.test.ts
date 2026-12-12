@@ -389,6 +389,62 @@ describe('where a small model stands from frame to frame of a zoom', () => {
     expect(sides(carried(onTheLeft, notches, low))).toEqual([...Array.from({ length: 4 }, () => 'left'), ...Array.from({ length: 8 }, () => 'right')])
   })
 
+  /** A notch of the wheel: a fifth nearer than the one before, the top of the shape 8 pixels higher on the canvas. From the fourth on there is no room over the shape for the model's width. */
+  const notch = (count: number): Frame => ({ pixels: 1.2 ** count, y: 100 - 8 * count })
+  /** A frame in which the view rests where that frame left it, for a model that came over its shape, 210 pixels wide. */
+  function atRest(stood: Placed, { pixels, y }: Frame, space: Room = room(), inHand = false, seen: (view: Sight) => Sight = (view) => view): Placed | null {
+    return placeStanding({ side: stood.side, ofShape: 1.4, before: stood, inHand, came: { side: 'above', width: 210 }, rests: true }, TOP, SHAPE, MODEL, seen(sight({ pixels, at: { x: 640, y } })), space)
+  }
+  /** The model after those notches, one frame each, from where it came. */
+  const afterNotches = (counts: readonly number[], space: Room = room()): Placed[] => carried(came(), counts.map(notch), space).map((placed) => placed!)
+
+  it('once a zoom has ended and it is no wider than it came, it stands again on the side it came on: six notches in, six out and one frame at rest', () => {
+    const frames = afterNotches([1, 2, 3, 4, 5, 6, 5, 4, 3, 2, 1, 0])
+    // Through the zoom it keeps the side it took, as before.
+    expect(sides(frames)).toEqual([...Array.from({ length: 3 }, () => 'above'), ...Array.from({ length: 9 }, () => 'below')])
+    const back = atRest(frames.at(-1)!, notch(0))
+    expect(back?.side).toBe('above')
+    expect(sideOf(back)).toBe('above')
+    expect(back?.width).toBeCloseTo(210)
+    expect(back).toEqual(placeModel(TOP, SHAPE, MODEL, sight({ at: { x: 640, y: 100 } }), room()))
+  })
+
+  it('one notch short of that it is wider than it came, and stays', () => {
+    const stood = afterNotches([1, 2, 3, 4, 5, 6, 5, 4, 3, 2, 1]).at(-1)!
+    const rests = atRest(stood, notch(1))
+    expect(rests?.side).toBe('below')
+    expect(rests?.width).toBeCloseTo(210 * 1.2)
+  })
+
+  it('where the side it came on is no place for its width it stays, and goes back in the first frame at rest in which it is one', () => {
+    // A bar lies where the model stood over its shape.
+    const bar = room([{ x: 600, y: 40, width: 80, height: 20 }])
+    const stood = afterNotches([1, 2, 3, 4, 5, 6, 5, 4, 3, 2, 1, 0], bar).at(-1)!
+    const stays = atRest(stood, notch(0), bar)
+    expect(stays?.side).toBe('below')
+    expect(atRest(stays!, notch(0))?.side).toBe('above')
+  })
+
+  it('in hand it does not go back', () => {
+    const stood = afterNotches([1, 2, 3, 4, 5, 6, 5, 4, 3, 2, 1, 0]).at(-1)!
+    expect(atRest(stood, notch(0), room(), true)?.side).toBe('below')
+  })
+
+  it('a frame at rest places it twice at the most: once on its side and once on the side it came on; back there, once', () => {
+    let looks = 0
+    const counted = (view: Sight): Sight => ({ ...view, draws: (point) => (looks++, view.draws(point)) })
+    let forOnePlace = 0
+    const seen = sight({ at: { x: 640, y: 100 } })
+    placeModel(TOP, SHAPE, MODEL, { ...seen, draws: (point) => (forOnePlace++, seen.draws(point)) }, room(), MODEL, { times: 1, side: 'below', width: 210 })
+    const stood = afterNotches([1, 2, 3, 4, 5, 6, 5, 4, 3, 2, 1, 0]).at(-1)!
+    const back = atRest(stood, notch(0), room(), false, counted)!
+    expect(looks).toBe(2 * forOnePlace + SHAPE.length)
+    // A second frame at rest changes nothing more.
+    looks = 0
+    expect(atRest(back, notch(0), room(), false, counted)).toEqual(back)
+    expect(looks).toBe(forOnePlace + SHAPE.length)
+  })
+
   it('in hand it changes no side: it is the largest of its tenths that has a place on its side, as before', () => {
     const [inHand] = carried({ ...came(), width: 372 }, [{ pixels: 1.1 ** 7, y: RISING(7) }], room(), true, 1.4)
     expect(inHand?.side).toBe('above')

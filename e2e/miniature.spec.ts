@@ -1114,3 +1114,123 @@ test('zooming in with the pointer on the shape, the small model does not get sma
   expect(await sizesNoted(page)).toEqual([1])
   expect(errors).toEqual([])
 })
+
+/** What the stage drew of the small model in a frame: how far down the page the middle of the round that holds it is, and what the model says of itself. */
+interface ModelFrame {
+  y: number
+  /** It stands: it is not on its way to another side of its shape. */
+  whole: boolean
+  turned: number
+  inHand: boolean
+  /** The card beside the pointer is on the page. */
+  card: boolean
+}
+
+/** Notes, from now on, every frame in which the small model is drawn. */
+const noteModelFrames = (page: Page): Promise<void> =>
+  page.evaluate(() => {
+    const frames: ModelFrame[] = []
+    ;(window as unknown as { modelFrames: ModelFrame[] }).modelFrames = frames
+    const root = window.__app.bridge.root!
+    const holder = root.scene.getObjectByName('miniature')!
+    const look = () => {
+      const round = holder.getObjectByName('miniature-press')
+      if (holder.visible && round) {
+        const canvas = root.gl.domElement.getBoundingClientRect()
+        round.updateWorldMatrix(true, false)
+        const middle = round.getWorldPosition(holder.position.clone()).project(root.camera)
+        const card = document.querySelector<HTMLElement>('.whatis')
+        const looks = card ? getComputedStyle(card) : null
+        frames.push({
+          y: canvas.top + ((1 - middle.y) / 2) * canvas.height,
+          whole: holder.userData.whole === true,
+          turned: holder.userData.turned ?? 0,
+          inHand: holder.userData.inHand === true,
+          card: looks !== null && looks.visibility !== 'hidden' && looks.opacity !== '0',
+        })
+      }
+      requestAnimationFrame(look)
+    }
+    requestAnimationFrame(look)
+  })
+/** The frames noted so far: like `sizesNoted`, the answer waits one frame and holds what the stage drew last. */
+const modelFramesNoted = (page: Page): Promise<ModelFrame[]> =>
+  page.evaluate(() => new Promise<ModelFrame[]>((done) => requestAnimationFrame(() => done((window as unknown as { modelFrames: ModelFrame[] }).modelFrames))))
+
+/** At how many places the model was drawn on its way: the frames in which it did not stand, between where it stood before them and where it stands in the last frame. */
+function placesOnItsWay(frames: readonly ModelFrame[]): number {
+  const first = frames.findIndex((frame) => !frame.whole)
+  if (first < 1) return 0
+  const [from, to] = [frames[first - 1].y, frames[frames.length - 1].y]
+  const between = (y: number): boolean => y > Math.min(from, to) + 1 && y < Math.max(from, to) - 1
+  return new Set(frames.filter((frame) => !frame.whole && between(frame.y)).map((frame) => Math.round(frame.y))).size
+}
+
+test('zooming in with the pointer on the shape, the small model glides to the side with more room, turning on, and is seen on its way there; zoomed back out it glides back to the side it came on', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  const errors = await openApp(page, SAMPLE)
+  await viewAtRest(page)
+  const agent = await shapeNamed(page, AGENT)
+  const hand = await restOn(page, AGENT)
+  await expect.poll(() => models(page), { timeout: SOON }).toBe(1)
+  await modelOnPage(page)
+  await noteSizes(page)
+  await noteModelFrames(page)
+  const came = await roundWidth(page)
+
+  /** Which side of its shape the model stands on, once it stands. */
+  const side = async (): Promise<'over' | 'under' | 'beside'> => {
+    const model = await modelOnPage(page)
+    const shape = await shapeBoxOnPage(page, agent)
+    return model.bottom <= shape.top ? 'over' : model.top >= shape.bottom ? 'under' : 'beside'
+  }
+  /** One notch of the wheel under the hand, which stays where it is: the side the model stands on once the view rests, and the frames since the notch. */
+  const afterNotch = async (nearer: boolean, ends?: 'over'): Promise<{ stands: string; frames: ModelFrame[] }> => {
+    const from = (await modelFramesNoted(page)).length
+    await page.mouse.wheel(0, nearer ? -100 : 100)
+    await viewAtRest(page)
+    if (ends) await expect.poll(side, { timeout: SOON }).toBe(ends)
+    const stands = await side()
+    expect(await models(page)).toBe(1)
+    // It never came in hand: the shape stays the thing under a pointer that the model passed.
+    expect(await underTheHand(page)).toBe(agent)
+    expect(await cursor(page)).not.toBe('pointer')
+    return { stands, frames: (await modelFramesNoted(page)).slice(from - 1) }
+  }
+  /** A glide was seen in those frames: at two places or more on its way, turning on, with no card of the pointer on the page. */
+  const glided = (frames: readonly ModelFrame[]): void => {
+    expect(placesOnItsWay(frames)).toBeGreaterThanOrEqual(2)
+    const first = frames.findIndex((frame) => !frame.whole)
+    expect(frames[frames.length - 1].turned).toBeGreaterThan(frames[first - 1].turned)
+    expect(frames.filter((frame) => !frame.whole && frame.card)).toEqual([])
+  }
+
+  expect(await side()).toBe('over')
+  let stood = 'over'
+  let glidesDown = 0
+  for (let notch = 1; notch <= NOTCHES_HELD; notch++) {
+    const { stands, frames } = await afterNotch(true)
+    if (stood === 'over' && stands === 'under') {
+      glided(frames)
+      glidesDown++
+    } else expect(stands).toBe(stood)
+    stood = stands
+  }
+  // It took the side with more room once, and glided there.
+  expect([stood, glidesDown]).toEqual(['under', 1])
+
+  // Wider than it came it keeps that side through the notches out; as wide as it came, with the view at rest, it glides back.
+  for (let notch = 1; notch < NOTCHES_HELD; notch++) expect((await afterNotch(false)).stands).toBe('under')
+  glided((await afterNotch(false, 'over')).frames)
+  expect(Math.abs((await roundWidth(page)) - came)).toBeLessThanOrEqual(3)
+  const model = await modelOnPage(page)
+  wholeNearHand(model, hand)
+  expect(meet(model, await shapeBoxOnPage(page, agent))).toBe(false)
+
+  const all = await modelFramesNoted(page)
+  // It turned on all the way and never came in hand; the same model, never drawn under its size again.
+  expect(all.every((frame, at) => at === 0 || frame.turned >= all[at - 1].turned)).toBe(true)
+  expect(all.filter((frame) => frame.inHand)).toEqual([])
+  expect(await sizesNoted(page)).toEqual([1])
+  expect(errors).toEqual([])
+})

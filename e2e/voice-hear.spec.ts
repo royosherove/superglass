@@ -456,7 +456,7 @@ async function movedOrChanged(page: Page): Promise<{ places: Box[]; forms: strin
 
 const STILL = { places: [], forms: [], outside: [] }
 
-test('the short sign is of one size, with one line that shows what was heard, what becomes of it and that the agent works, and keeps its place while words come and the agent answers: the side panel hidden, the shape at the upper left pressed, a sentence spoken, with the marker on (1280 x 720)', async ({ page }) => {
+test('the short sign is of one size, with one line that shows what was heard and what becomes of it, says “Listening” while the sign over the diagram says that the agent works, and keeps its place while words come and the agent answers: the side panel hidden, the shape at the upper left pressed, a sentence spoken, with the marker on (1280 x 720)', async ({ page }) => {
   await page.addInitScript(() => window.localStorage.setItem('superglass.marker', '{"shown":"always"}'))
   const server = await standInServer(page)
   // The agent is held at work for a moment, so that what the sign shows meanwhile can be read.
@@ -493,7 +493,9 @@ test('the short sign is of one size, with one line that shows what was heard, wh
   await say(page, server, 'add a gate after the builder')
   await expect(line).toHaveText('“add a gate after the builder”Sends in a moment.', { timeout: 20_000 })
   await expect(line).toHaveText('“add a gate after the builder”Sent', { timeout: 20_000 })
-  await expect(brief).toHaveText('Working')
+  // That the agent works is said once, by the sign over the diagram: the microphone's sign says what the microphone does.
+  await expect(page.locator('[data-testid="agent-sign"]')).toHaveAttribute('data-state', 'working')
+  await expect(brief).toHaveText('Listening')
   await expect.poll(() => server.asked.length, { timeout: 20_000 }).toBe(1)
   await expect(line).toHaveText(answerTo('add a gate after the builder'), { timeout: 30_000 })
   await expect(brief).toHaveText('Listening')

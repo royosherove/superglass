@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { countSays } from './words'
+import { PULSES } from './choice'
+import { countSays, PULSES_NAMES } from './words'
+
+describe('what "Pulses" offers', () => {
+  it('names each choice: "When it arrives", "Always", "Never"', () => {
+    expect(PULSES.map((pulses) => PULSES_NAMES[pulses])).toEqual(['When it arrives', 'Always', 'Never'])
+  })
+})
 
 describe('what the badge at the marker\'s head says', () => {
   it('says nothing of one item, or of none', () => {

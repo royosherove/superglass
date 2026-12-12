@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { KeyboardEvent } from 'react'
-import { useLeanInUse } from '../../store/shellChoice'
+import { runCommand } from '../../commands/registry'
 import { useUI } from '../../store/uiStore'
+import { useAgent } from '../agent/agent'
+import { useCommand } from '../chrome/useCommand'
 import { Button } from '../kit/Button'
-import { usePartsShown } from '../modes/parts'
-import { chatOnScreen } from '../voice/where'
+import { agentSignKeptOff, chatOnScreen } from '../voice/where'
 import { atWork, useRunHere } from './atWork'
 import type { Run } from './atWork'
 import { openWay, runOfElsewhere, useRunsElsewhere, waysThere, whereSaid, workSaid } from './elsewhere'
@@ -18,15 +19,18 @@ import { useWorkspaceNews } from './workspaceNews'
 import './agentSign.css'
 
 const LONGEST_WAIT_MS = 60_000
+/** The command that the card's one button of this tab's own run runs, and whose title the button says. */
+const STOP_AGENT = 'agent.stop'
 
 /**
  * The sign of an agent at work, over the diagram at the bottom right: its own fixed words and a clock, also where
  * the Agent tab is hidden, for this tab's own agent and for any other that the server says is at work on this
- * diagram. It comes and goes with the run and is never there while someone presents or a picture is taken.
- * Where the simple interface's line says "Agent at work" for the same run, that line is the one sign and this
- * one is not drawn. A press on the sign unfolds a card above it with the last things that the agent did. An
- * agent that works in another diagram of the workspace is said too, with that diagram's name: its card holds a
- * button that opens the diagram, and nothing opens by itself.
+ * diagram, the same in the simple interface and in the classic one: nothing else says that an agent is at work
+ * there. It comes and goes with the run and is never there while someone presents or a picture is taken. A
+ * press on the sign unfolds a card above it with the last things that the agent did and,
+ * for a run that this tab started, the button that stops it. An agent that works in another diagram of the
+ * workspace is said too, with that diagram's name: its card holds a button that opens the diagram, and nothing
+ * opens by itself.
  */
 export function AgentSign() {
   useWorkspaceNews()
@@ -38,17 +42,14 @@ export function AgentSign() {
   const hereIsSaid = here !== null && (atWork(here) || saidNow(stands, here, now) !== null)
   const first = elsewhere[0]
   const run = useMemo(() => (hereIsSaid || first === undefined ? here : runOfElsewhere(first)), [hereIsSaid, here, first])
-  const bare = useUI((ui) => ui.presenting || ui.exporting)
+  const bare = useUI(agentSignKeptOff)
   const chatShown = useUI(chatOnScreen)
-  const lean = useLeanInUse()
-  const lineSaysIt = usePartsShown()('strip') && lean && atWork(run) && run?.told !== true
-  const drawn = !bare && !lineSaysIt
 
   const look = useCallback(() => {
     const at = Date.now()
     setNow(at)
-    setStands((was) => standsNow(was, run, { now: at, mayCome: drawn, chatShown }))
-  }, [run, drawn, chatShown])
+    setStands((was) => standsNow(was, run, { now: at, mayCome: !bare, chatShown }))
+  }, [run, bare, chatShown])
   // Every look is a timer's: at once when what the sign reads has changed, and at the next moment something is due.
   useEffect(() => {
     const timer = setTimeout(look, 0)
@@ -68,7 +69,7 @@ export function AgentSign() {
     setStands((was) => letGo(was, at))
   }
 
-  const said = drawn ? saidNow(stands, run, now) : null
+  const said = bare ? null : saidNow(stands, run, now)
   const heardAtWork = run?.elsewhere ? HEARD_ELSEWHERE[elsewhere.length > 1 ? 'several' : 'one'] : HEARD_AT_WORK
   const heard = said === null ? '' : said.state === 'working' || said.state === 'stopping' ? heardAtWork : HEARD_AT_END[said.state]
   return (
@@ -88,13 +89,18 @@ export function AgentSign() {
  * why, then lets the sign go. A row that holds the keyboard when a press stops doing anything stays a button,
  * one that does nothing, until the keyboard leaves it. While agents work in other diagrams the sign counts
  * them in, and the unfolded card holds a button for each of those diagrams, under the lines; above the one
- * button of the one agent that the sign names stands that diagram's whole name.
+ * button of the one agent that the sign names stands that diagram's whole name. The card of a run that this tab
+ * started holds "Stop the agent" right above the row, where nothing that comes or goes above it moves it: it
+ * runs the command, is grey from its press to the end, and hands the keyboard to the row when it stops taking
+ * a press or leaves.
  */
 function Sign({ said, run, elsewhere, onDismiss }: { said: Said; run: Run; elsewhere: readonly Elsewhere[]; onDismiss: () => void }) {
   const [sign, setSign] = useState<HTMLElement | null>(null)
   const narrow = usePlace(sign)
   const seen = usePageSeen()
   const [held, setHeld] = useState(false)
+  const row = useRef<HTMLButtonElement>(null)
+  const keyboardOnStop = useRef(false)
   const tail = useTail(run)
   const chosen = useTailStore((state) => state.chosen)
   const quiet = useTailStore((state) => state.quiet)
@@ -106,6 +112,17 @@ function Sign({ said, run, elsewhere, onDismiss }: { said: Said; run: Run; elsew
   const unfolds = (tail.known || ways.length > 0) && !narrow
   const unfolded = unfolds && unfoldedNow(run, { chosen, quiet })
   const pressed = failed || (works && unfolds)
+  // Stop is offered for the run that this tab started and for no other: the run that the command stops.
+  const stops = unfolded && works && run.told !== true
+  const stopAsked = useAgent((agent) => agent.stopping !== null)
+  const stopSays = useCommand(STOP_AGENT).title
+  // The keyboard is not dropped onto the page when the button under it turns grey or leaves: the row takes it.
+  const stopTakes = stops && !stopAsked
+  useEffect(() => {
+    if (stopTakes || !keyboardOnStop.current) return
+    keyboardOnStop.current = false
+    row.current?.focus()
+  }, [stopTakes])
   // The mark of a row whose press unfolds or folds the card: not where the press lets the sign go.
   const marked = pressed && unfolds && (works || !unfolded)
 
@@ -169,8 +186,31 @@ function Sign({ said, run, elsewhere, onDismiss }: { said: Said; run: Run; elsew
           ))}
         </div>
       )}
+      {stops && (
+        <div className="agent-sign__stop">
+          <Button
+            size="sm"
+            disabled={stopAsked}
+            data-command={STOP_AGENT}
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={() => runCommand(STOP_AGENT)}
+            onKeyDown={onKeyDown}
+            onFocus={() => {
+              keyboardOnStop.current = true
+              setHeld(true)
+            }}
+            onBlur={() => {
+              keyboardOnStop.current = false
+              setHeld(false)
+            }}
+          >
+            {stopSays}
+          </Button>
+        </div>
+      )}
       {pressed || held ? (
         <button
+          ref={row}
           type="button"
           className="agent-sign__row"
           title={pressed ? does : undefined}

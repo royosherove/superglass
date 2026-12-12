@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest'
-import { AGENT_AT_WORK } from '../../factory/words/leanLines'
 import type { Run, RunState } from './atWork'
 import { clock, COMES_AFTER_MS, END_STAYS_MS, letGo, nextLookAt, saidNow, standsNow } from './says'
 import type { Around, Stands } from './says'
@@ -14,7 +13,6 @@ const AT_WORK: Stands = { key: 'a', began: BEGAN, endedAt: null, leavesAt: null 
 describe('what the sign of an agent at work says', () => {
   it('says Agent at work while the agent works, and its own fixed words for every other state', () => {
     expect(SIGN_SAYS).toEqual({ working: 'Agent at work', stopping: 'Stopping the agent', done: 'Agent is done', failed: 'Agent did not finish', stopped: 'Agent was stopped' })
-    expect(SIGN_SAYS.working).toBe(AGENT_AT_WORK)
     expect(saidNow(AT_WORK, run('working'), BEGAN + 42_000)).toEqual({ state: 'working', clock: '0:42' })
   })
 

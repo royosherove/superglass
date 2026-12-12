@@ -426,6 +426,78 @@ describe('the hop of the marker that comes to an item', () => {
     frame()
     expect(stands().uniforms.shiftPixels.value.y).toBeCloseTo(40 + TIP_GAP, 6)
   })
+
+  describe('with "Pulses" kept at "Always"', () => {
+    const LESS_MOTION = () => ({ matches: true, addEventListener() {}, removeEventListener() {} })
+    /** A frame this long after the marker came: whether it asked for the next one. */
+    const asksAfter = (came: number, elapsed: number): boolean => {
+      clock = came + elapsed
+      vi.mocked(invalidate).mockClear()
+      frame()
+      return vi.mocked(invalidate).mock.calls.length > 0
+    }
+
+    beforeEach(() => chooseMarker('pulses', 'showing'))
+
+    it('still rises ten seconds and more than a minute after the marker came, asking for the next frame; a whole number of hops after, it is on its place and asks on', () => {
+      mount()
+      select(['b'])
+      const came = clock
+      expect(asksAfter(came, 10_000)).toBe(true)
+      expect(lifted()).toBeCloseTo(HOP_PX, 6)
+      expect(asksAfter(came, 60_200)).toBe(true)
+      expect(lifted()).toBeGreaterThan(1)
+      expect(asksAfter(came, 60_000)).toBe(true)
+      expect(lifted()).toBeCloseTo(0, 6)
+    })
+
+    it('begins a hop anew on another item', () => {
+      mount()
+      select(['b'])
+      clock += 10_000
+      frame()
+      select(['c'])
+      expect(lifted()).toBeCloseTo(0, 6)
+      clock += HOP_MS / 2
+      frame()
+      expect(lifted()).toBeCloseTo(HOP_PX, 6)
+    })
+
+    it('says one box to the book through all of it', () => {
+      mount()
+      select(['b'])
+      const box = textBoxesOf('here')
+      for (let step = 0; step < 30; step++) {
+        clock += 2080
+        frame()
+        expect(textBoxesOf('here')).toBe(box)
+      }
+    })
+
+    it('stands and asks for no frame where less motion is asked', () => {
+      vi.stubGlobal('matchMedia', LESS_MOTION)
+      mount()
+      select(['b'])
+      const came = clock
+      for (const elapsed of [HOP_MS / 2, 10_000]) {
+        expect(asksAfter(came, elapsed)).toBe(false)
+        expect(lifted()).toBeCloseTo(0, 6)
+      }
+    })
+
+    it('stands still and asks for no frame while a hand works on its item, and hops again in the frame that the release asks for', () => {
+      mount()
+      select(['b'])
+      const came = clock
+      act(() => useUI.setState({ gesture: 'connect' }))
+      expect(asksAfter(came, 10_000)).toBe(false)
+      expect(lifted()).toBeCloseTo(0, 6)
+      act(() => useUI.setState({ gesture: null }))
+      expect(invalidate).toHaveBeenCalled()
+      frame()
+      expect(lifted()).toBeCloseTo(HOP_PX, 6)
+    })
+  })
 })
 
 /** The hops are over: the marker stands. */
@@ -471,6 +543,21 @@ describe('what the marker lies on', () => {
     stand()
     expect(through()).toBe(true)
     expect(paintings).toBe(painted + 1)
+  })
+
+  it('is seen through after its first hops and hops on, with "Pulses" kept at "Always"', () => {
+    chooseMarker('pulses', 'showing')
+    mount()
+    select(['b'])
+    const { box } = stands()
+    setTextBoxes('names', [{ x: box.x + 10, y: box.y + 10, width: 60, height: 16 }])
+    frame()
+    expect(through()).toBe(false)
+    clock += HOPS * HOP_MS + HOP_MS / 2
+    vi.mocked(invalidate).mockClear()
+    frame()
+    expect(through()).toBe(true)
+    expect(invalidate).toHaveBeenCalled()
   })
 
   it('is seen through where it lies on another shape', () => {

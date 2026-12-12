@@ -20,9 +20,9 @@ import type { Point } from './keep'
 import { createModelMaker } from './make'
 import type { Model } from './make'
 import { GO_MS, ROUND_POINTS } from './measures'
-import { goSize, grownPart, lastStep, nextStepIn, popSize, slowFrame, turnAngle, turnedAfter, turnRests, turns } from './motion'
+import { glideAt, goSize, grownPart, lastStep, nextStepIn, popSize, slowFrame, turnAngle, turnedAfter, turnRests, turns } from './motion'
 import { partWay, placeGrown, placeModel, placeStanding, swollen } from './place'
-import type { Placed } from './place'
+import type { DrawnAt, Placed } from './place'
 import { roomOf } from './room'
 import { roundOf } from './round'
 import type { Round } from './round'
@@ -71,6 +71,12 @@ interface Standing extends Raised {
   small: Placed | null
   /** How wide it stands against its shape on the screen since a zoom first carried it: as it was before that zoom. Null until then. */
   ofShape: number | null
+  /** The side it came on and how wide it was there, as it stood before that zoom: once the zoom has ended it goes back there (`placeStanding`). Null until then. */
+  came: Placed | null
+  /** Where it was drawn in the frame before; null where that frame had no place for it. */
+  at: DrawnAt | null
+  /** It glides to another side of its shape: from where it was drawn when it took that side, and when that was. Null while it stands. */
+  glide: { from: DrawnAt; since: number } | null
 }
 
 /** Where the pointer is in the window. */
@@ -87,14 +93,14 @@ const UNIT_ROUND = new CylinderGeometry(1, 1, 1, ROUND_POINTS)
 /** A key that only goes with another does not take a model away. */
 const GOES_WITH_ANOTHER: ReadonlySet<string> = new Set(['Shift', 'Control', 'Alt', 'AltGraph', 'Meta', 'CapsLock'])
 
-/** Where the model of the diagram inside a shape stands in this frame, and grown where `grows` asks for it of the place it has; null where it has no place. What floats on the canvas is read once for both. */
-function placedOver(doc: ArchDocument, node: NodeItem, { model, round, small: stood, ofShape, inHand, grown }: Standing, camera: Camera, size: { width: number; height: number }, scene: Object3D, grows: (small: Placed) => boolean): Places | null {
+/** Where the model of the diagram inside a shape stands in this frame, and grown where `grows` asks for it of the place it has; null where it has no place. What floats on the canvas is read once for both. `rests`: no zoom runs in this frame. */
+function placedOver(doc: ArchDocument, node: NodeItem, { model, round, small: stood, ofShape, came, inHand, grown }: Standing, camera: Camera, size: { width: number; height: number }, scene: Object3D, rests: boolean, grows: (small: Placed) => boolean): Places | null {
   const corners = shapeCorners(doc, node)
   const top = { x: node.position.x, y: Math.max(...corners.map((corner) => corner.y)), z: node.position.z }
   const sight = sightOf(camera, top, size)
   if (!sight) return null
   const room = roomOf(size, node.id, scene, sight.draws)
-  const small = stood ? placeStanding({ side: stood.side, ofShape, before: stood, inHand: inHand || grown > 0 }, top, corners, model.corners, sight, room, round.points) : placeModel(top, corners, model.corners, sight, room, round.points)
+  const small = stood ? placeStanding({ side: stood.side, ofShape, before: stood, inHand: inHand || grown > 0, came, rests }, top, corners, model.corners, sight, room, round.points) : placeModel(top, corners, model.corners, sight, room, round.points)
   return small && { small, grown: grows(small) ? placeGrown(small, top, corners, model.corners, sight, room, round.points) : null }
 }
 
@@ -227,8 +233,9 @@ export function Miniature() {
       press = next ? createModelPress(next.nodeId, says) : null
       drawn.current = null
       const now = performance.now()
-      const raycast = rayTaker(now, () => going !== null)
-      up.current = next && press ? { ...next, press, raycast, round: roundOf(next.model.corners), cameAt: now, cameWhole: slowFrame(frameTook), goingAt: null, turned: 0, steppedAt: null, stepTook: 0, stopped: false, inHand: false, grown: 0, grownFrom: 0, grownAt: now, grownWhole: false, small: null, ofShape: null } : null
+      // A model that glides to another side of its shape may pass over the shape under the pointer: it takes no ray until it stands.
+      const raycast = rayTaker(now, () => going !== null || up.current?.glide != null)
+      up.current = next && press ? { ...next, press, raycast, round: roundOf(next.model.corners), cameAt: now, cameWhole: slowFrame(frameTook), goingAt: null, turned: 0, steppedAt: null, stepTook: 0, stopped: false, inHand: false, grown: 0, grownFrom: 0, grownAt: now, grownWhole: false, small: null, ofShape: null, came: null, at: null, glide: null } : null
       // Hidden before React renders: a picture or a frame drawn in this very tick shows no model that has gone.
       // The frame callback shows the holder again for the model that is up.
       if (holder.current) {
@@ -491,26 +498,42 @@ export function Miniature() {
     const goes = standing.goingAt !== null
     zoomHeard.current(zooming)
     // A zoom carries it as wide against its shape as it stood before the zoom's first frame.
-    if (onlyZoomed && model.ofShape === null && model.small) model.ofShape = model.small.width / model.small.shape.width
+    if (onlyZoomed && model.ofShape === null && model.small) {
+      model.ofShape = model.small.width / model.small.shape.width
+      model.came = model.small
+    }
     // The grown place is reckoned while the model is in hand or on its way back, and once for what the model keeps
     // of the canvas (`keptFor`, ./state.ts): as it gets its place, and anew only where that place has moved, once
     // the view rests. A step of the turn reckons none, and a frame of a zoom none for what is kept.
-    const keepsDue = (small: Placed | null): boolean => !goes && !zooming && !(small && saidFor(small))
-    const places = node ? placedOver(doc, node, standing, camera, size, scene, (small) => model.inHand || model.grown > 0 || keepsDue(small)) : null
+    const rests = !goes && !zooming
+    const keepsDue = (small: Placed | null): boolean => rests && !(small && saidFor(small))
+    const places = node ? placedOver(doc, node, standing, camera, size, scene, rests, (small) => model.inHand || model.grown > 0 || keepsDue(small)) : null
     const placed = places?.small ?? null
+    const now = performance.now()
+    // It stands on another side of its shape than in the frame before: it glides there from where it was drawn.
+    // In hand and on its way back it takes another side only where its own is no place at all, and stands there at once.
+    if (placed && model.small && model.at && placed.side !== model.small.side && !model.inHand && model.grown === 0) model.glide = { from: model.at, since: now }
     if (placed) model.small = placed
     drawn.current = model.inHand && places?.grown ? places.grown : placed
-    const now = performance.now()
     const lessMotion = prefersReducedMotion()
     const reach = model.inHand ? 1 : 0
     model.grown = grownPart(model.grownFrom, reach, now - model.grownAt, lessMotion || model.grownWhole)
     const pop = popSize(now - standing.cameAt, lessMotion || standing.cameWhole)
     const left = standing.goingAt === null ? 1 : goSize(now - standing.goingAt, lessMotion)
     if (keepsDue(placed)) sayOfModel({ keeps: places ? keptFor(places.small, places.grown) : [] })
+    const stands = places?.grown && placed ? partWay(placed, places.grown, model.grown) : placed
+    const glides = stands && model.glide ? glideAt(model.glide.from, stands, now - model.glide.since, lessMotion) : null
+    if (model.glide && !glides) {
+      model.glide = null
+      // It stands: a pointer at rest where it stands now is on it. After a zoom the pointer is asked anyway (`zoomHeard`).
+      if (rests) refreshHoverSoon()
+    }
+    model.at = glides ?? stands
     group.visible = placed !== null && left !== null
-    group.userData.whole = group.visible && pop === null && !goes
-    if (!places || !placed || left === null) return
-    const { position, scale } = swollen(places.grown ? partWay(placed, places.grown, model.grown) : placed, (pop ?? 1) * left)
+    group.userData.whole = group.visible && pop === null && !goes && !glides
+    if (!stands || !placed || left === null) return
+    const swell = (pop ?? 1) * left
+    const { position, scale } = swollen(glides ?? stands, swell)
     group.position.set(position.x, position.y, position.z)
     group.scale.setScalar(scale)
     if (turns(pop, lessMotion) && !goes && !model.stopped) {
@@ -519,13 +542,13 @@ export function Miniature() {
       stepped.current = true
     }
     if (turning.current) turning.current.rotation.y = turnAngle(standing.turned)
-    // What a look from outside reads: how large it is drawn against its small size, how far it has turned
-    // clockwise, in radians, and whether it is in hand.
-    group.userData.size = scale / placed.scale
+    // What a look from outside reads: how large it is drawn against its small size where it is drawn, how far
+    // it has turned clockwise, in radians, and whether it is in hand.
+    group.userData.size = (stands.scale * swell) / placed.scale
     group.userData.turned = -turnAngle(standing.turned)
     group.userData.inHand = model.inHand
     // A movement asks its next frame; its last frame asks none.
-    if (pop !== null || goes || model.grown !== reach) invalidate()
+    if (pop !== null || goes || model.grown !== reach || glides) invalidate()
   })
 
   return (

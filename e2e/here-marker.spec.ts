@@ -27,11 +27,14 @@ const AT_ITS_SHAPE = 50
 /** A marker of the size "Large" on the screen (`SIZE_PX.large` of src/hereMarker/outline.ts). */
 const LARGE = { width: 40, height: 52 }
 
+/** Before the app opens: the browser has kept this choice of the marker, unless it keeps one already (after a reload, what the test chose since). */
+const keeps = (page: Page, kept: string) =>
+  page.addInitScript(([key, choice]) => {
+    if (window.localStorage.getItem(key) === null) window.localStorage.setItem(key, choice)
+  }, [KEY, kept])
+
 /** `openApp` keeps the marker off for every other test: a test of the marker keeps its own choice first, as a new person's browser has it. */
-const asANewPersonGetsIt = (page: Page) =>
-  page.addInitScript((key) => {
-    if (window.localStorage.getItem(key) === null) window.localStorage.setItem(key, '{"shown":"always"}')
-  }, KEY)
+const asANewPersonGetsIt = (page: Page) => keeps(page, '{"shown":"always"}')
 
 interface Box {
   x: number
@@ -373,7 +376,7 @@ test('Settings, by keys alone: the switch beside the heading turns the marker of
   for (const key of ['Enter', 'Tab', 'Space', 'Tab', 'Enter', 'ArrowDown', 'ArrowDown', 'Enter', 'Tab', 'Enter', 'ArrowRight', 'Enter']) await page.keyboard.press(key)
   await expect.poll(async () => JSON.parse((await kept()) ?? '{}')).toMatchObject({ shown: 'always', shape: 'arrow', colour: '#cc79a7' })
   // The two rows behind "Colour": "Pulses" to "Never", "Size" to "Large".
-  for (const key of ['Tab', 'Enter', 'ArrowDown', 'Enter', 'Tab', 'Enter', 'ArrowDown', 'Enter']) await page.keyboard.press(key)
+  for (const key of ['Tab', 'Enter', 'ArrowDown', 'ArrowDown', 'Enter', 'Tab', 'Enter', 'ArrowDown', 'Enter']) await page.keyboard.press(key)
   await expect.poll(async () => JSON.parse((await kept()) ?? '{}')).toMatchObject({ pulses: 'off', size: 'large' })
   await page.keyboard.press('Escape')
   await expect(page.locator('.k-dialog')).toHaveCount(0)
@@ -392,4 +395,49 @@ test('Settings, by keys alone: the switch beside the heading turns the marker of
   await expect.poll(kept).toBeNull()
   await expect(markerPart(page).shown).toBeChecked()
   await expect(page.locator('section[data-settings-part="marker"] .k-select__value')).toHaveText(['Drop', 'When it arrives', 'Medium'])
+})
+
+/** How far the picture of the marker is lifted over its place now, in pixels: the plate's shift against where the marker stands, read from the scene. */
+const liftNow = (page: Page): Promise<number> =>
+  page.evaluate(() => {
+    const { scene, camera, size } = window.__app.bridge.root!
+    const mesh = scene.getObjectByName('here-marker')!
+    const { anchor, shiftPixels } = mesh.material.uniforms
+    const seen = anchor.value.clone().applyMatrix4(mesh.parent.matrixWorld).project(camera)
+    const away = mesh.userData.side === 'down' ? 1 : -1
+    return away * (shiftPixels.value.y - ((0.5 - seen.y * 0.5) * size.height - mesh.userData.tip.y))
+  })
+
+/** Three readings of the lift and of the bar over the selection, within half a second. */
+async function threeReadings(page: Page): Promise<{ lifts: number[]; bars: string[] }> {
+  const lifts: number[] = []
+  const bars: string[] = []
+  for (let reading = 0; reading < 3; reading++) {
+    if (reading > 0) await page.waitForTimeout(150)
+    lifts.push(Math.round((await liftNow(page)) * 10) / 10)
+    bars.push(JSON.stringify((await read(page, SHAPE)).bar))
+  }
+  return { lifts, bars }
+}
+
+test('with Pulses kept at Always the marker still hops ten seconds after it came to a shape, the bar over the selection does not move, and where less motion is asked it stands', async ({ page }) => {
+  await keeps(page, '{"shown":"always","pulses":"showing"}')
+  const errors = await openApp(page, EXAMPLE)
+  await clickShape(page)
+  await expect.poll(async () => (await read(page, SHAPE)).marker).not.toBeNull()
+  await page.waitForTimeout(10_000)
+  const hopping = await threeReadings(page)
+  expect(new Set(hopping.lifts).size, `the lifts ${hopping.lifts.join(', ')} are one height: the marker stands`).toBeGreaterThan(1)
+  for (const lift of hopping.lifts) expect(lift).toBeGreaterThanOrEqual(0)
+  for (const lift of hopping.lifts) expect(lift).toBeLessThanOrEqual(HOP)
+  expect(hopping.bars[0]).not.toBe('null')
+  expect(new Set(hopping.bars).size).toBe(1)
+
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  const [other] = await idsOf(page, ['Client app'])
+  const at = await shapeOnPage(page, other)
+  await page.mouse.click(at.x, at.y)
+  await expect.poll(async () => (await read(page, other)).selected).toEqual([other])
+  expect((await threeReadings(page)).lifts).toEqual([0, 0, 0])
+  expect(errors).toEqual([])
 })

@@ -12,12 +12,18 @@ describe('the head of the sign', () => {
   it.each<[string, Part, string, string]>([
     ['listens', {}, 'Listening', 'Listening'],
     ['writes the words down', { stretch: 'writing' }, 'Writing it down…', 'Listening'],
-    ['listens while the agent works', { agentWorking: true }, 'Listening', 'Working'],
+    ['listens while the agent works', { agentWorking: true }, 'Listening', 'Listening'],
     ['waits for the browser', { mic: 'opening' }, 'Waiting for your browser to allow the microphone', 'Waiting'],
     ['is paused', { mic: 'paused' }, 'Paused: press the microphone to go on', 'Paused'],
     ['is off after a fault', { mic: 'off', fault: 'failed', faultInSign: true }, 'The microphone is off', 'Mic off'],
   ])('says what the microphone does while it %s, whole and in the short sign’s one word', (_when, part, whole, brief) => {
-    expect(headOf(on(part))).toEqual({ whole, brief })
+    expect(headOf(on(part), false)).toEqual({ whole, brief })
+  })
+
+  it('says that the agent works, in the short sign’s one word, only where the sign of an agent at work is kept off the stage', () => {
+    expect(headOf(on({ agentWorking: true }), true)).toEqual({ whole: 'Listening', brief: 'Working' })
+    expect(headOf(on({ agentWorking: true }), false)).toEqual({ whole: 'Listening', brief: 'Listening' })
+    expect(headOf(on(), true)).toEqual({ whole: 'Listening', brief: 'Listening' })
   })
 })
 
@@ -28,11 +34,17 @@ describe('what the sign shows of what was heard', () => {
     expect(heardOf(on())).toEqual({ words: undefined, struck: false, says: null })
   })
 
-  it('speaks for the agent only where the chat is off the page: "Working", then its one line', () => {
+  it('speaks for the agent only where the chat is off the page: its one line once it has answered, and nothing while it works', () => {
     const answered = on({ spokenTurn: { working: false, line: 'Added Gate.' } })
-    expect(agentOf(answered, true)).toBeNull()
-    expect(agentOf(answered, false)).toBe('Added Gate.')
-    expect(agentOf(on({ spokenTurn: { working: true, line: '' } }), false)).toBe('Working')
+    expect(agentOf(answered, true, false)).toBeNull()
+    expect(agentOf(answered, false, false)).toBe('Added Gate.')
+    expect(agentOf(on({ spokenTurn: { working: true, line: '' } }), false, false)).toBeNull()
+  })
+
+  it('says "Working" for the agent where the sign of an agent at work is kept off the stage, then its one line', () => {
+    expect(agentOf(on({ spokenTurn: { working: true, line: '' } }), false, true)).toBe('Working')
+    expect(agentOf(on({ spokenTurn: { working: true, line: '' } }), true, true)).toBeNull()
+    expect(agentOf(on({ spokenTurn: { working: false, line: 'Added Gate.' } }), false, true)).toBe('Added Gate.')
   })
 })
 

@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- To stop your agent from the diagram, press the "Agent at work" sign at the bottom right, then "Stop the
+  agent". In the simple UI that sign now shows for your own agent too, and the line above the diagram no
+  longer says "Agent at work".
+- The marker on what is selected has one more choice in Settings, under Look: set Pulses to Always and it keeps
+  pulsing while it shows.
+- In the 3D view, the small 3D model next to a shape glides to the side with more room when you zoom in. When
+  you have zoomed back out, it glides back to the side where it first stood.
 - Agents can add, change and remove loops: `addLoop`, `updateLoop` and `removeLoop` are operations of the API,
   of `superglass apply` and of the MCP tool `apply_ops`, so you can ask the agent in the chat for a loop between
   two shapes. The outline lists a loop under the shape it starts from.

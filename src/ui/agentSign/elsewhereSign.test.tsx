@@ -17,9 +17,8 @@ import { useTailStore } from './tail'
  * one and its stream are stand-ins: no request is made, no stream is opened and no agent is asked anything.
  */
 
-const page0 = vi.hoisted(() => ({ hear: vi.fn(), open: vi.fn(async (): Promise<boolean | null> => true), read: vi.fn(async () => null), stage: 1280, lean: false }))
+const page0 = vi.hoisted(() => ({ hear: vi.fn(), open: vi.fn(async (): Promise<boolean | null> => true), read: vi.fn(async () => null), stage: 1280 }))
 vi.mock('./tail', async (original) => ({ ...(await original<typeof import('./tail')>()), hear: page0.hear }))
-vi.mock('../../store/shellChoice', async (original) => ({ ...(await original<typeof import('../../store/shellChoice')>()), useLeanInUse: () => page0.lean, leanInUse: () => page0.lean }))
 vi.mock('../../remote/openDiagram', () => ({ openDiagramOfWorkspace: page0.open }))
 vi.mock('../linkedDiagram/workspaceNames', async (original) => ({ ...(await original<typeof import('../linkedDiagram/workspaceNames')>()), readWorkspaceNames: page0.read }))
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
@@ -75,7 +74,6 @@ beforeEach(() => {
     },
   )
   page0.stage = 1280
-  page0.lean = false
   for (const stand of [page0.hear, page0.open, page0.read]) stand.mockClear()
   useTold.setState({ runs: [] })
   useTailStore.setState({ chosen: new Map(), quiet: false, offered: null, heard: null })
@@ -196,13 +194,6 @@ describe('the sign of an agent that works in another diagram', () => {
     act(() => page.root.render(<AgentSign key="narrow" />))
     serverSays(told('describe-1', 'shop'))
     expect([row()?.tagName, ways().length]).toEqual(['DIV', 0])
-  })
-
-  it('in the simple interface too: no line says a run in another diagram', () => {
-    page0.lean = true
-    act(() => page.root.render(<AgentSign key="lean" />))
-    serverSays(told('describe-1', 'shop'))
-    expect([sign()?.getAttribute('data-state'), words()]).toEqual(['working', SHOP])
   })
 })
 

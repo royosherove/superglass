@@ -1,7 +1,8 @@
 import { expect, test } from '@playwright/test'
 import type { Locator, Page } from '@playwright/test'
 import { deletedSays } from '../src/factory/words/deleted.ts'
-import { AGENT_AT_WORK, BASIC_SAYS, CONTINUE, EXAMPLE_IN_FRONT, FIND, FIT, LAYER_SHEETS, NOT_READ_YET, notShown, PLACE_SAYS, SAID_EARLIER, SEE_ALL, STOPPING } from '../src/factory/words/leanLines.ts'
+import { BASIC_SAYS, CONTINUE, EXAMPLE_IN_FRONT, FIND, FIT, LAYER_SHEETS, NOT_READ_YET, notShown, PLACE_SAYS, SAID_EARLIER, SEE_ALL } from '../src/factory/words/leanLines.ts'
+import { SIGN_SAYS } from '../src/ui/agentSign/words.ts'
 import { NOW_CLASSIC, NOW_SIMPLE, NOW_SIMPLE_AGAIN, TO_CLASSIC, TO_SIMPLE } from '../src/factory/words/shellSwitch.ts'
 import { openApp, settled, shapeOnPage, viewAtRest } from './helpers.ts'
 import { madeMicrophone, openOnWorkspaceDiagram, standInServer } from './voice/standIn.ts'
@@ -10,8 +11,8 @@ import { madeMicrophone, openOnWorkspaceDiagram, standInServer } from './voice/s
  * ONE VOICE, in the simple UI, UI-v2 (an interface that gets out of a person's way): what the
  * app says stands at the right of the place line, as one sentence with the picture of its tone and at most one
  * button, "Undo", and no message pops over the drawing where that line stands; "Said earlier" keeps every
- * sentence of the page; three chips say what stands for a while (shapes not shown, an agent at work, a run at a
- * breakpoint); Delete says what went. Where the place line is not on the screen (the interface hidden, the
+ * sentence of the page; two chips say what stands for a while (shapes not shown, a run at a breakpoint), and
+ * the sign over the diagram says an agent at work; Delete says what went. Where the place line is not on the screen (the interface hidden, the
  * distraction-free build, presenting) and while a dialog is open a message is a pop-up, as in the classic UI,
  * which is what it was. By real keys and a real pointer, at 1280 x 720. The words are read from their files and
  * from the registry; a message that a case needs by itself is said through the page's handle. No case pins a
@@ -43,7 +44,10 @@ const HINT = `${FOOT} .chrome-status__hint`
 const KEPT = `${FOOT} .lean-foot__kept`
 const STAGE = '[data-testid="stage"]'
 const TOP = '[data-testid="lean-top"]'
-const chip = (name: 'stop' | 'not-shown' | 'agent') => `${PLACE} [data-testid="lean-chip-${name}"]`
+const chip = (name: 'stop' | 'not-shown') => `${PLACE} [data-testid="lean-chip-${name}"]`
+/** The sign of an agent at work over the diagram, and the button of its card that stops the agent of this tab. */
+const AGENT_SIGN = '[data-testid="agent-sign"]'
+const AGENT_STOP = `${AGENT_SIGN} .agent-sign__stop button`
 /** Where the way back stands: the last sentence of what is said at a switch to the simple UI. */
 const WAY_BACK = NOW_SIMPLE_AGAIN.slice(NOW_SIMPLE.length + 1)
 /** The stop of step 1's road: the run's second pause at “Review agent”. */
@@ -818,7 +822,7 @@ test('a saying is new, then quiet: while new it wears a plate, the raised ground
   expect(errors).toEqual([])
 })
 
-test('an agent at work is said by a chip of the place line, whatever stands in front, with a stand-in alone: “Stop the agent” reads “Stopping” and then the chip goes; every request under /api is answered in the page, and the agent asked is the stand-in’s', async ({ page }) => {
+test('in the simple interface a person stops their agent from the sign over the diagram, whatever stands in front: “Stop the agent” in its card, then “Stopping the agent”, then “Agent was stopped”; every request under /api is answered in the page, and the agent asked is the stand-in’s', async ({ page }) => {
   const server = await standInServer(page)
   // Laid after the house's stand-in, so asked first: every address under /api passes here and is counted; one chat's
   // stream leaves its turn open (the stand-in ends every turn at once) until the turn is stopped.
@@ -861,21 +865,27 @@ test('an agent at work is said by a chip of the place line, whatever stands in f
   await page.keyboard.press('Enter')
   await expect.poll(() => server.asked).toEqual(['Say one thing.'])
   await switchTo(page, 'simple')
-  const working = page.locator(chip('agent'))
-  await expect(working.locator('.lean-chip__words')).toHaveText(AGENT_AT_WORK)
-  // The side panel's key takes the chat away, or brings the panel: the chip stands whatever stands in front.
+  const says = page.locator(`${AGENT_SIGN} .agent-sign__words`)
+  await expect(says).toHaveText(SIGN_SAYS.working)
+  await expect(page.locator(`${PLACE} .lean-chip`)).toHaveCount(0)
+  // The side panel's key takes the chat away, or brings the panel: the sign stands whatever stands in front.
   const sideAway = () => root(page).evaluate((app) => app.classList.contains('app--no-side'))
   const was = await sideAway()
   await page.keyboard.press('Alt+\\')
   await expect.poll(sideAway).toBe(!was)
-  await expect(working.locator('.lean-chip__words')).toHaveText(AGENT_AT_WORK)
+  await expect(says).toHaveText(SIGN_SAYS.working)
+  // The card is folded until asked: a press on the sign, then the button, which says the command's own title.
   const stop = await page.evaluate(() => (window.__app.allCommands() as Array<{ id: string; title: string }>).find((one) => one.id === 'agent.stop')!.title)
-  await expect(working.locator('button')).toHaveText(stop)
-  await press(page, working.locator('button'))
-  await expect(working.locator('button')).toHaveText(STOPPING)
-  await expect(working.locator('button')).toBeDisabled()
+  await expect(page.locator(AGENT_STOP)).toHaveCount(0)
+  await press(page, page.locator(`${AGENT_SIGN} .agent-sign__row`))
+  await expect(page.locator(AGENT_STOP)).toHaveText(stop)
+  await press(page, page.locator(AGENT_STOP))
+  await expect(says).toHaveText(SIGN_SAYS.stopping)
+  await expect(page.locator(AGENT_STOP)).toHaveText(stop)
+  await expect(page.locator(AGENT_STOP)).toBeDisabled()
   ended = true
-  await expect(working).toHaveCount(0, { timeout: 20_000 })
+  await expect(says).toHaveText(SIGN_SAYS.stopped, { timeout: 20_000 })
+  await expect(page.locator(AGENT_STOP)).toHaveCount(0)
   // No request under /api left the page: each one the page made passed the routes above, which answer every one.
   expect(asked.filter((one) => !through.includes(one))).toEqual([])
   expect(server.turns.map((turn) => [turn.message, turn.harness ?? 'stand-in'])).toEqual([['Say one thing.', 'stand-in']])
@@ -1345,7 +1355,7 @@ const laid = (page: Page) =>
     }
   })
 
-test('the way back never gives way, and no control of the two lines lies on another: at 1280 px at each of the four sizes of the text and at 1,024 px at the usual text and at 115 per cent, in Build at rest, with a shape selected, with a saying of 150 letters and “Undo”, with the three chips, in Observe after Play and in the distraction-free build, calm and at risk, “Classic UI” and the pair answer a press on their centres; “Said earlier”, “Undo” and a chip’s press are whole, and a chip’s first sentence too but where three chips stand at once; the place’s sentence is whole at 1280 px at the usual text and ends in “…” only from the form in which it gives way on; with the three chips at 1280 px at the usual text the three first sentences are whole and the place’s name is drawn whole or not at all; the foot’s sentence has lost no word while the rest of the layer’s name on its button or the key printed on “Find” stand, and “Find” reads its word at every size of the walk; at 1,024 px at 130 and 150 per cent the same is read, and no control lies on another there', async ({ page }) => {
+test('the way back never gives way, and no control of the two lines lies on another: at 1280 px at each of the four sizes of the text and at 1,024 px at the usual text and at 115 per cent, in Build at rest, with a shape selected, with a saying of 150 letters and “Undo”, with the two chips while an agent works and its sign stands over the diagram, in Observe after Play and in the distraction-free build, calm and at risk, “Classic UI” and the pair answer a press on their centres; “Said earlier”, “Undo” and a chip’s press are whole, and a chip’s first sentence too but where two chips stand at once at 150 per cent, or at 1,024 px from 115 per cent on; the place’s sentence is whole at 1280 px at the usual text and ends in “…” only from the form in which it gives way on; with the two chips at 1280 px at the usual text both first sentences are whole and the place’s name is drawn whole or not at all; the foot’s sentence has lost no word while the rest of the layer’s name on its button or the key printed on “Find” stand, and “Find” reads its word at every size of the walk; at 1,024 px at 130 and 150 per cent the same is read, and no control lies on another there', async ({ page }) => {
   test.slow()
   const textSize = () => page.evaluate(() => document.documentElement.getAttribute('data-text-size') ?? '100')
   /** The walk of the sizes, each one press of the pair or one change of the window from the one before. */
@@ -1381,11 +1391,12 @@ test('the way back never gives way, and no control of the two lines lies on anot
       expect(now.findReads, `${where}: “Find” reads its word`).toMatch(new RegExp(`^${FIND}`))
       if (!heldTo(width, text)) continue
       expect(now.wayBack, `${where}: “Classic UI” and the pair in sight at their centres`).toEqual([true, true, true])
-      // With the three chips the chips and what never gives are wider than the room by themselves from 115 per cent on: there, and there alone, a chip's first sentence ends in "…" and the place's sentence has no room.
-      const crowded = state === 'the three chips'
+      // With the two chips the chips and what never gives are wider than the room by themselves at 150 per cent, and at 1,024 px from 115 per cent on: there, and there alone, a chip's first sentence ends in "…" and the place's sentence has no room.
+      const chips = state === 'the two chips'
+      const crowded = chips && (text === '150' || (width === 1024 && text !== '100'))
       expect(now.cut.filter((name) => !(crowded && name === 'lean-chip__words')), `${where}: what is never cut`).toEqual([])
       expect(now.footLost, `${where}: the foot’s sentence cut while the rest of the layer’s name on its button or the key printed on “Find” stand`).toBe(false)
-      if (width === 1280 && text === '100' && !crowded) expect(now.saysCut, `${where}: the place’s sentence`).toBe(false)
+      if (width === 1280 && text === '100' && !chips) expect(now.saysCut, `${where}: the place’s sentence`).toBe(false)
       else if (now.saysCut) expect(['short-place', 'least'], `${where}: the place’s sentence ends in “…” from the form in which it gives way on`).toContain(now.forms[0])
     }
     await page.setViewportSize({ width: 1280, height: 720 })
@@ -1446,7 +1457,7 @@ test('the way back never gives way, and no control of the two lines lies on anot
   await viewAtRest(page)
   await walk('Observe after Play')
 
-  // The three chips, with the stand-in alone: an agent at work, a run at a breakpoint, shapes not shown.
+  // The two chips while an agent works, with the stand-in alone: a run at a breakpoint, shapes not shown; the sign over the diagram says the agent.
   let open = 0
   await standInServer(page)
   await page.route(
@@ -1466,7 +1477,7 @@ test('the way back never gives way, and no control of the two lines lies on anot
   await page.locator('[data-agent-message]').fill('Say one thing.')
   await page.keyboard.press('Enter')
   await switchTo(page, 'simple')
-  await expect(page.locator(chip('agent'))).toBeVisible()
+  await expect(page.locator(AGENT_SIGN)).toHaveAttribute('data-state', 'working')
   await page.keyboard.press('Shift+4')
   await page.waitForFunction(() => window.__app.useUI.getState().factoryView === 'observe')
   await runIsReady(page)
@@ -1485,20 +1496,27 @@ test('the way back never gives way, and no control of the two lines lies on anot
     useUI.getState().select({ nodeIds: Object.keys(useDoc.getState().doc.nodes).slice(0, 3), edgeIds: [] })
   })
   await page.keyboard.press('Alt+q')
-  for (const name of ['agent', 'stop', 'not-shown'] as const) await expect(page.locator(chip(name)), name).toBeVisible()
-  await walk('the three chips')
-  // The three chips at 1280 px at the usual text, the line's last form: the three first sentences are whole, and the place's name is drawn whole or not at all: no stroke where the sentence stood.
+  for (const name of ['stop', 'not-shown'] as const) await expect(page.locator(chip(name)), name).toBeVisible()
+  await expect(page.locator(`${PLACE} .lean-chip`)).toHaveCount(2)
+  await expect(page.locator(AGENT_SIGN)).toHaveAttribute('data-state', 'working')
+  await walk('the two chips')
+  // The two chips at 1280 px at the usual text, in a form in which the place's sentence gives way: both first sentences are whole, and the place's name is drawn whole or not at all: no stroke where the sentence stood.
   await toSize(1280, '100')
-  const three = await laid(page)
-  expect([three.forms[0], three.cut, three.sentenceInk === 0 || three.nameWhole, three.on], `of the place’s sentence ${three.sentenceInk} letters are in sight`).toEqual(['least', [], true, []])
-  // Where three chips stand at once a chip's first sentence ends in "…": the page still holds the sentence whole, which is what a screen reader reads, and a rest of the pointer on it says it whole.
-  await toSize(1280, '130')
+  const two = await laid(page)
+  expect([two.forms[0] === 'short-place' || two.forms[0] === 'least', two.cut, two.sentenceInk === 0 || two.nameWhole, two.on], `the place line ${two.forms[0]}: of the place’s sentence ${two.sentenceInk} letters are in sight`).toEqual([true, [], true, []])
+  // At 130 per cent the stop's sentence is still whole; at 150 per cent it ends in "…": the page still holds the sentence whole, which is what a screen reader reads, and a rest of the pointer on it says it whole.
   const stopSays = page.locator(`${chip('stop')} .lean-chip__words`)
+  const cutInItsBox = () => stopSays.evaluate((words) => words.scrollWidth > words.clientWidth)
+  await toSize(1280, '130')
+  expect(await cutInItsBox(), 'the stop’s sentence at 130 per cent').toBe(false)
+  await toSize(1280, '150')
   const sentence = (await stopSays.textContent()) ?? ''
-  expect([/^Paused at CI pipeline: .+\.$/.test(sentence), await stopSays.evaluate((words) => words.scrollWidth > words.clientWidth)], `the stop’s sentence, whole in the page and cut in its box: ${sentence}`).toEqual([true, true])
+  expect([/^Paused at CI pipeline: .+\.$/.test(sentence), await cutInItsBox()], `the stop’s sentence, whole in the page and cut in its box: ${sentence}`).toEqual([true, true])
   const [left, top, width, height] = await box(stopSays)
   await page.mouse.move(left + width / 2, top + height / 2, { steps: 5 })
   await expect(page.locator('.k-tooltip').last()).toContainText(sentence)
+  // The sign over the diagram has said the agent at work through every size.
+  await expect(page.locator(AGENT_SIGN)).toHaveAttribute('data-state', 'working')
   // What was read at 1,024 px at 130 and 150 per cent, where the bar holds no more than "no control on another": said with the run.
   test.info().annotations.push({ type: 'at 1,024 px at 130 and 150 per cent', description: Object.entries(read).filter(([key]) => /^1024 px at (130|150)/.test(key)).map(([key, now]) => `${key}: ${now.forms.join('/')}${now.saysCut ? ', the place’s sentence ends in “…”' : ''}${now.cut.length > 0 ? `, cut: ${now.cut.join(', ')}` : ''}`).join(' | ') })
   expect(errors).toEqual([])

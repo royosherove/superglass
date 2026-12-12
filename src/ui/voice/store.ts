@@ -123,7 +123,7 @@ export interface VoiceState {
   sent: boolean
   /** An agent works in the chat on the stage: the sign offers to stop it. */
   agentWorking: boolean
-  /** The last spoken turn, for the sign where the chat is off the page: "Working", then the agent's one line. */
+  /** The last spoken turn, for the sign where the chat is off the page: that it works (said while someone presents), then the agent's one line. */
   spokenTurn: { working: boolean; line: string } | null
 }
 
