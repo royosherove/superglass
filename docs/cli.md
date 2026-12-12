@@ -582,7 +582,8 @@ After y it writes each pack whole and says so. Load the app's page again to use 
   installs only the packs in the folders `a` and `b`. `--json` prints one object, and needs `--yes` or
   `--dry-run`.
 - Nothing is written before your yes. With no terminal to ask at, nothing is installed unless you add
-  `--yes`: a "y" from a pipe does not count.
+  `--yes`: a "y" from a pipe does not count. On Linux, a "y" typed before the question is shown does not
+  count either.
 - A pack whose files are already there is left alone: "Installed already: nothing would change."
 - A pack that would replace one in `packs/` is left out unless you add `--replace`. The old pack then moves
   to `packs/.removed/<time>-<4 hex>/` under its own name. It is never deleted. The command prints where it

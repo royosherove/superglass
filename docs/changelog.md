@@ -3,6 +3,7 @@
 ## Unreleased
 
 - `superglass pack install` installs a pack only if every file is the same as when it showed the pack.
+  On Linux, a y typed before its question is shown does not count.
 - In the simple UI, a hint names the Enter key as your keyboard does: Enter on Windows and Linux, Return on a
   Mac. The legend under "What leaves a record" says Enter on every keyboard.
 - In the 3D view, the card beside the pointer no longer covers the small 3D model next to a shape, so you can

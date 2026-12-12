@@ -1036,7 +1036,8 @@ describe('V5 in a loop: a piece of work that splits on every round', () => {
   })
 
   it('linear in the spans: four times the rounds take about four times as long, joined or not', () => {
-    const best = (made: Made): number => quickestOf(3, () => made.trace())
+    // The small case is a few milliseconds: the least of a dozen runs keeps a busy machine out of the ratio.
+    const best = (made: Made, runs: number): number => quickestOf(runs, () => made.trace())
     const said: string[] = []
     for (const [name, loop] of [
       ['joined', joined],
@@ -1044,7 +1045,7 @@ describe('V5 in a loop: a piece of work that splits on every round', () => {
     ] as const) {
       const small = loop(5_000)
       const large = loop(20_000)
-      const [few, many] = [best(small), best(large)]
+      const [few, many] = [best(small, 12), best(large, 4)]
       said.push(`${name}: ${small.run.spans.length} spans ${few.toFixed(0)} ms, ${large.run.spans.length} spans ${many.toFixed(0)} ms`)
       // A pass over the rows for every split took 12 times as long for four times the rounds, and more with every doubling.
       expect(many / few).toBeLessThan(8)
