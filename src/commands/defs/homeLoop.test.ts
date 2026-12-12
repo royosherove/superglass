@@ -7,11 +7,12 @@ import { FIXTURE_PHASES, phasesFixture } from '../../model/phasesFixture'
 import { LIMITS } from '../../model/validate'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
+import { homeLoopRefusalSays } from '../../ui/chrome/hints'
 import { commandHint, commandUnavailable } from '../meta'
 import { paletteRows } from '../palette/model'
 import { allCommands, getCommand, isEnabled, runCommand } from '../registry'
 import { ADD_HOME_LOOP, addHomeLoopBetween } from './homeLoop'
-import { alreadyThere, HINT_ONE, HINT_TWO, IN_2D, NO_END, noMoreFit, NOT_A_ZONE, SELECT_FIRST, TITLE } from './homeLoopWords'
+import { HINT_ONE, HINT_TWO, IN_2D, NO_END, NOT_A_ZONE, SELECT_FIRST, TITLE } from './homeLoopWords'
 import { registerAllCommands } from './index'
 import { doc, LONG_NAME, resetApp, select, toasts, ui } from './testkit'
 
@@ -70,8 +71,10 @@ describe('"Add a loop" in the list of commands', () => {
     expect(greyed(['z'])).toBe(NOT_A_ZONE)
     expect(greyed(['a', 'z'])).toBe(NOT_A_ZONE)
 
-    // A loop runs from Client to every other shape that the keyboard reaches: the zone is no end.
-    for (const end of ['b', 'c', 'm']) addHomeLoopBetween('a', end)
+    // A loop runs from Client to every other shape that the keyboard reaches: the zone is no end. Cache lies over
+    // Client, where a hand lays no loop: the store lays that one, as an agent may.
+    for (const end of ['b', 'c']) addHomeLoopBetween('a', end)
+    useDoc.getState().addHomeLoop({ home: 'a', end: 'm' })
     expect(greyed(['a'])).toBe(NO_END)
     // The other way is another loop: from Route there is still Client to go to.
     select(['b'])
@@ -109,7 +112,8 @@ describe('the loop that "Add a loop" makes', () => {
   })
 
   it('a new loop wears the next colour at its home', () => {
-    for (const end of ['b', 'c', 'm']) addHomeLoopBetween('a', end)
+    useDoc.getState().addNode({ id: 's', layerId: 'base', label: 'South', x: 0, z: 300 })
+    for (const end of ['b', 'c', 's']) addHomeLoopBetween('a', end)
     expect(homeLoopsOf(doc()).map((loop) => loop.color)).toEqual(HOME_LOOP_COLORS.slice(0, 3))
   })
 
@@ -149,13 +153,40 @@ describe('the loop that "Add a loop" makes', () => {
     expect(homeLoopsOf(doc())).toHaveLength(LIMITS.loops)
     expect(steps()).toBe(before)
     expect(toasts()).toEqual(['No more loops fit: a diagram keeps 2,000 and a document 20,000.'])
-    expect(toasts()).toEqual([noMoreFit()])
+    expect(toasts()).toEqual([homeLoopRefusalSays('full', 'Client', 'Route')])
     expect(ui().selection.nodeIds).toEqual(['a', 'b'])
   })
 
   it('says a shape as the status line says it: without a name “a shape”, a long name cut at 24 letters', () => {
-    expect(alreadyThere('', '  ')).toBe('There is already a loop from a shape to a shape.')
-    expect(alreadyThere(LONG_NAME, 'Route')).toBe(`There is already a loop from "${'L'.repeat(23)}…" to "Route".`)
+    expect(homeLoopRefusalSays('taken', '', '  ')).toBe('There is already a loop from a shape to a shape.')
+    expect(homeLoopRefusalSays('taken', LONG_NAME, 'Route')).toBe(`There is already a loop from "${'L'.repeat(23)}…" to "Route".`)
+  })
+
+  it('a loop that would overlap another is not made, and a sentence says so', () => {
+    // A shape five degrees beside Route as Client sees the two: a loop to each cannot both be thin enough.
+    const { a, b } = doc().nodes
+    const [dx, dz] = [b.position.x - a.position.x, b.position.z - a.position.z]
+    const turn = (5 * Math.PI) / 180
+    const beside = { x: a.position.x + dx * Math.cos(turn) - dz * Math.sin(turn), z: a.position.z + dx * Math.sin(turn) + dz * Math.cos(turn) }
+    useDoc.getState().addNode({ id: 'near', layerId: 'base', label: 'Beside', ...beside })
+    addHomeLoopBetween('a', 'b')
+    const before = steps()
+    const picked = ui().pickedHomeLoopId
+    addHomeLoopBetween('a', 'near')
+    expect(loops()).toEqual(['a>b'])
+    expect(steps()).toBe(before)
+    expect(ui().pickedHomeLoopId).toBe(picked)
+    expect(toasts()).toEqual(['No room for a loop to "Beside": it would overlap another loop.'])
+  })
+
+  it('two shapes that lie on each other get no loop, and a sentence says so', () => {
+    const { a } = doc().nodes
+    useDoc.getState().addNode({ id: 'on', layerId: 'base', label: 'On it', x: a.position.x + 4, z: a.position.z })
+    const before = steps()
+    addHomeLoopBetween('a', 'on')
+    expect(loops()).toEqual([])
+    expect(steps()).toBe(before)
+    expect(toasts()).toEqual(['No room for a loop here: the two shapes lie on each other.'])
   })
 
   it('“loop” typed whole leads with the command where it can run, in AI factory and in Basic, and with a shape of that name where it cannot', () => {

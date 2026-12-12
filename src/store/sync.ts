@@ -2,6 +2,7 @@ import { scenariosOf } from '../model/factory'
 import { homeLoopResponds, homeLoopsOf } from '../model/homeLoop'
 import type { ArchDocument, EdgeItem, ID } from '../model/types'
 import { useDoc } from './docStore'
+import { drawsHomeLoops } from './drawsHomeLoops'
 import { isLayerInert, isNodeShown } from './selectors'
 import { useUI } from './uiStore'
 import type { UIState } from './uiStore'
@@ -40,7 +41,7 @@ function connectorInReach(doc: ArchDocument, edge: EdgeItem): boolean {
  * the flat view, the one that draws loops, and not in front of a room, where no mark of the editor is drawn.
  */
 function pickStands(doc: ArchDocument, ui: Pick<UIState, 'pickedHomeLoopId' | 'viewMode' | 'presenting'>): boolean {
-  if (ui.viewMode !== '2d' || ui.presenting) return false
+  if (!drawsHomeLoops(ui.viewMode) || ui.presenting) return false
   const picked = homeLoopsOf(doc).find((loop) => loop.id === ui.pickedHomeLoopId)
   return picked !== undefined && homeLoopResponds(doc, picked, isLayerInert, isNodeShown)
 }

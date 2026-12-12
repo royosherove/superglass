@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Vec3 } from '../../model/types'
 import { EDGE, GAP, GROWN_STEP, GROWN_TIMES, HEIGHT_OF_WIDTH, LEAST_WIDTH, MOST_WIDTH, NAME_AIR, WIDTH_OF_SHAPE } from './measures'
-import { partWay, placeGrown, placeModel, swollen } from './place'
+import { partWay, placeGrown, placeModel, placeStanding, swollen } from './place'
 import type { Placed, Room, ScreenBox, Side, Sight } from './place'
 import { roundOf } from './round'
 
@@ -202,6 +202,45 @@ describe('where the small model stands', () => {
     expect(placeModel(TOP, SHAPE, MODEL, sight({ depth: 116, near: 10 }), room())).not.toBeNull()
     expect(placeModel(TOP, SHAPE, MODEL, sight({ depth: 114, near: 10 }), room())).toBeNull()
     expect(placeModel(TOP, SHAPE, MODEL, sight({ depth: 1000, far: 1000 }), room())).toBeNull()
+  })
+})
+
+describe('where a small model that stands already is placed', () => {
+  /** Under the top edge of the canvas there is no place over the shape: a model that comes stands right of it. */
+  const AT_TOP = sight({ at: { x: 640, y: 40 } })
+
+  it('keeps its side while that side is a place: it does not go back over its shape when there is room again', () => {
+    expect(sideOf(placeModel(TOP, SHAPE, MODEL, AT_TOP, room()))).toBe('right')
+    expect(sideOf(placeModel(TOP, SHAPE, MODEL, sight(), room()))).toBe('above')
+    const kept = placeStanding({ side: 'right' }, TOP, SHAPE, MODEL, sight(), room())
+    expect(kept?.side).toBe('right')
+    expect(sideOf(kept)).toBe('right')
+    // As large and as far off its shape as a model that comes on that side.
+    expect(kept?.box.width).toBeCloseTo(210)
+    expect(kept?.box.x).toBeCloseTo(640 + 75 + GAP)
+  })
+
+  it('takes the first side that is a place, in the order of a model that comes, where its own is none any more', () => {
+    const onTheRight = { x: 730, y: 380, width: 60, height: 60 }
+    expect(placeStanding({ side: 'right' }, TOP, SHAPE, MODEL, sight(), room([onTheRight]))?.side).toBe('above')
+    expect(placeStanding({ side: 'right' }, TOP, SHAPE, MODEL, AT_TOP, room([{ ...onTheRight, y: 20 }]))?.side).toBe('left')
+    // Beside a shape that wears the handles of a selection, below comes before the sides.
+    expect(placeStanding({ side: 'above' }, TOP, SHAPE, MODEL, AT_TOP, room([], { handles: true }))?.side).toBe('below')
+  })
+
+  it('stands where a model that comes stands, on the side that both take', () => {
+    expect(placeStanding({ side: 'above' }, TOP, SHAPE, MODEL, sight(), room())).toEqual(placeModel(TOP, SHAPE, MODEL, sight(), room()))
+  })
+
+  it('has no place where no side has room', () => {
+    expect(placeStanding({ side: 'below' }, TOP, SHAPE, MODEL, sight({ at: { x: 200, y: 40 } }), room([], { ...NARROW, height: 90 }))).toBeNull()
+  })
+
+  it('grown under the pointer it stands on the kept side', () => {
+    const small = placeStanding({ side: 'right' }, TOP, SHAPE, MODEL, sight(), room())!
+    const grown = placeGrown(small, TOP, SHAPE, MODEL, sight(), room())
+    expect(grown?.side).toBe('right')
+    expect(grown?.scale).toBeCloseTo(GROWN_TIMES * small.scale)
   })
 })
 

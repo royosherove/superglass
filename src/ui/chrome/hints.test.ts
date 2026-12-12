@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Gestures } from '../../pointer/gestures'
 import type { GestureKind, Tool } from '../../store/uiStore'
-import { contextHint, statusHint } from './hints'
+import { contextHint, homeLoopRefusalSays, statusHint } from './hints'
 import type { HintContext } from './hints'
 import { keyNames } from './keyNames'
 import { connectorHandle } from './useStatus'
@@ -55,6 +55,16 @@ describe('a picked loop in the status line', () => {
   it('cuts a long name on one line and says a shape without a name as a shape', () => {
     const long = { home: 'A  shape whose\nname goes on and on', end: '' }
     expect(contextHint(ctx({ homeLoop: long }))).toBe('Loop from "A shape whose name goes…" to a shape.')
+  })
+})
+
+describe('why no loop is made by hand', () => {
+  it('says each reason in one sentence, with the names as the picked loop is named', () => {
+    expect(homeLoopRefusalSays('taken', 'Client', 'Route')).toBe('There is already a loop from "Client" to "Route".')
+    expect(homeLoopRefusalSays('full', 'Client', 'Route')).toBe('No more loops fit: a diagram keeps 2,000 and a document 20,000.')
+    expect(homeLoopRefusalSays('onEachOther', 'Client', 'Route')).toBe('No room for a loop here: the two shapes lie on each other.')
+    expect(homeLoopRefusalSays('noRoom', 'Client', 'Route')).toBe('No room for a loop to "Route": it would overlap another loop.')
+    expect(homeLoopRefusalSays('noRoom', 'Client', '')).toBe('No room for a loop to a shape: it would overlap another loop.')
   })
 })
 

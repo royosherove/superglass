@@ -59,7 +59,7 @@ const KEPT: Record<string, Kept> = Object.fromEntries([
   ...kept('a closed outline, as three.js and an STL file say it', ['src/scene/nodes/NodeHighlight.tsx', 'src/solid/model/testing/figures.ts']),
   ...kept('the map of the code: the check, a run, outlines, films and the loops of a program', ['docs/ARCHITECTURE.md']),
   ...kept('the record of what changed: it says which word a connector from a shape to itself gave up', ['docs/changelog.md']),
-  ...kept('the loop itself, the line from a shape out to another and back: the picked one in the status line', ['src/ui/chrome/hints.ts'], /Loop from /),
+  ...kept('the loop itself, the line from a shape out to another and back: the picked one in the status line, and why a hand makes none', ['src/ui/chrome/hints.ts'], /Loop from |a loop from |No more loops fit|No room for a loop /),
   ...kept('the loop itself, the line from a shape out to another and back: the words of the command that adds one', ['src/commands/defs/homeLoopWords.ts']),
   ...kept('the loop itself, the line from a shape out to another and back: why the command that adds one stands where it does in the list', ['src/commands/palette/firstRows.ts', 'src/commands/palette/stepsAside.ts'], /adds a loop|the loop that runs from one shape/),
   ...kept('the loop itself, the line from a shape out to another and back: what Delete says of the picked one', ['src/factory/words/deleted.ts'], /'the loop'/),

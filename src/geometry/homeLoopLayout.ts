@@ -1,6 +1,6 @@
 import { unrotateLocal } from '../model/geometry'
-import { homeLoopsOf } from '../model/homeLoop'
-import type { DiagramContent, ID, NodeItem, Vec2 } from '../model/types'
+import { homeLoopsOf, whyNoHomeLoop } from '../model/homeLoop'
+import type { ArchDocument, DiagramContent, ID, NodeItem, Vec2 } from '../model/types'
 import { LIMITS } from '../model/validate'
 import { nameRoom } from '../scene/nodes/labelLayout'
 import { nodeFootprint, outlineExit, pointInOutline } from './outline'
@@ -432,6 +432,40 @@ export function layoutHomeLoops(content: Pick<DiagramContent, 'nodes' | 'loops'>
 
   const withFrame = new Map(sized.map((loop) => [loop.order, loop.laid as LaidHomeLoop]))
   return new Map(asked.map(({ id, pair }, order) => [id, withFrame.get(order) ?? entryOfNone(id, pair)]))
+}
+
+/** The loops of a layout that could not be thin enough, by their ids. */
+export function crowdedHomeLoops(laid: ReadonlyMap<ID, LaidHomeLoop>): ReadonlySet<ID> {
+  return new Set([...laid.values()].flatMap((loop) => (loop.crowded ? [loop.id] : [])))
+}
+
+/**
+ * Why a hand lays no loop between two shapes: the two have their loop (`taken`), the diagram or its document
+ * holds as many loops as a file keeps (`full`), the two shapes lie on each other and nothing of the loop could be
+ * seen (`onEachOther`), or the loop would overlap another (`noRoom`).
+ */
+export type HomeLoopRefused = 'taken' | 'full' | 'onEachOther' | 'noRoom'
+
+/** What a hand that would lay a loop is answered: the loop as it would lie, or why it is not laid. */
+export type HomeLoopByHand = { why: null; laid: LaidHomeLoop } | { why: HomeLoopRefused }
+
+/**
+ * Whether a hand may lay a loop from this shape of the open diagram to that one, among the shapes that are shown.
+ * An agent or a file may lay a loop that overlaps another; a hand is free to go elsewhere, so by hand none is
+ * laid that would: not the new loop, and no loop that had room before it. `crowdedBefore` is the loops that had no
+ * room already, for an asker that asks about many ends (`crowdedHomeLoops`); without it they are worked out here.
+ * The first reason that holds is the answer, in the order of `HomeLoopRefused`. Of two ids that are not two shown
+ * shapes of the diagram nothing could be seen either.
+ */
+export function homeLoopByHand(doc: ArchDocument, home: ID, end: ID, shown: ReadonlySet<ID>, crowdedBefore?: ReadonlySet<ID>): HomeLoopByHand {
+  const why = whyNoHomeLoop(doc, home, end, undefined, doc)?.why
+  if (why === 'taken' || why === 'full') return { why }
+  const withIt = layoutHomeLoops(doc, { shown, draft: { home, end: { nodeId: end } } })
+  const laid = withIt.get(HOME_LOOP_DRAFT)
+  if (!laid || laid.unseen) return { why: 'onEachOther' }
+  const before = crowdedBefore ?? crowdedHomeLoops(layoutHomeLoops(doc, { shown }))
+  for (const id of crowdedHomeLoops(withIt)) if (!before.has(id)) return { why: 'noRoom' }
+  return { why: null, laid }
 }
 
 /**

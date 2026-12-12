@@ -10,6 +10,12 @@ import { bridge } from '../bridge'
  * a hand that points (controller.ts, `refreshDotHost`): a click on one adds a shape.
  */
 const atHand = new Float64Array(32)
+/** Where the view stood when the rig's last frame had moved it. */
+const atFrame = new Float64Array(32)
+/** The rig said of its last frame that the person zoomed in it. */
+let zooming = false
+/** Since the hand last pointed, a frame moved the view in which the person did not zoom. */
+let movedOtherwise = false
 
 /** The camera's two matrices as they stand now, the world's first; null without a scene. */
 function viewNow(): number[][] | null {
@@ -20,13 +26,47 @@ function viewNow(): number[][] | null {
   return [camera.matrixWorld.elements, camera.projectionMatrix.elements]
 }
 
+/** Whether the view stands off where it was kept. */
+const standsOff = (now: number[][], kept: Float64Array): boolean => now.some((matrix, which) => matrix.some((value, i) => value !== kept[which * 16 + i]))
+
+const keep = (now: number[][], into: Float64Array): void => now.forEach((matrix, which) => into.set(matrix, which * 16))
+
 /** The hand moved the pointer: it points in the view as it stands now. */
 export function handPoints(): void {
-  viewNow()?.forEach((matrix, which) => atHand.set(matrix, which * 16))
+  const now = viewNow()
+  if (!now) return
+  keep(now, atHand)
+  keep(now, atFrame)
+  movedOtherwise = false
 }
 
 /** True when the view has moved since the hand last pointed: what is under the pointer now, the view brought there. */
 export function viewMovedSinceHand(): boolean {
   const now = viewNow()
-  return now !== null && now.some((matrix, which) => matrix.some((value, i) => value !== atHand[which * 16 + i]))
+  return now !== null && standsOff(now, atHand)
+}
+
+/**
+ * The rig, once in each of its frames, with the camera where the frame draws it: whether the person zoomed in
+ * that frame. The rig alone knows a zoom from any other move of the view.
+ */
+export function viewDrawn(zoomed: boolean): void {
+  zooming = zoomed
+  const now = viewNow()
+  if (!now || !standsOff(now, atFrame)) return
+  if (!zoomed) movedOtherwise = true
+  keep(now, atFrame)
+}
+
+/** True while the person zooms the view: the rig said so of its last frame. */
+export const personZooms = (): boolean => zooming
+
+/**
+ * True when the view has moved since the hand last pointed, and only in frames in which the person zoomed: the
+ * thing that the hand pointed at is still the one meant, nearer or farther. A move that no frame has drawn yet
+ * is no zoom.
+ */
+export function viewOnlyZoomedSinceHand(): boolean {
+  const now = viewNow()
+  return now !== null && !movedOtherwise && standsOff(now, atHand) && !standsOff(now, atFrame)
 }

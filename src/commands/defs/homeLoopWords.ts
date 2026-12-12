@@ -1,11 +1,9 @@
-import { LIMITS } from '../../model/validate'
-import { loopShapeSays } from '../../ui/chrome/hints'
 import type { Barred } from '../../ui/connectTo/words'
 
 /**
- * Every word of "Add a loop": the command's row in the list, why it is greyed, the dialog that asks which shape
- * the loop goes to, and what is said where no loop is made. One place, so that the list, the dialog and their
- * tests say the same. A loop that was made is named by the status line (src/ui/chrome/hints.ts).
+ * Every word of "Add a loop": the command's row in the list, why it is greyed, and the dialog that asks which
+ * shape the loop goes to. One place, so that the list, the dialog and their tests say the same. A loop that was
+ * made is named by the status line, and why none is made is said as a drag says it (src/ui/chrome/hints.ts).
  */
 
 export const TITLE = 'Add a loop'
@@ -45,16 +43,4 @@ export function loopAlready(from: string, to: string): Barred {
 /** Why a zone cannot be chosen. */
 export function isAZone(name: string): Barred {
   return { row: 'A zone cannot have a loop', why: `${name} is a zone` }
-}
-
-/** Said where the two shapes have their loop: nothing is made. */
-export function alreadyThere(home: string, end: string): string {
-  return `There is already a loop from ${loopShapeSays(home)} to ${loopShapeSays(end)}.`
-}
-
-/** Said where the diagram or the document holds as many loops as a file keeps: nothing is made. */
-export function noMoreFit(): string {
-  const { loops: inADiagram, loopsInAll: inADocument } = LIMITS
-  const count = (limit: number): string => limit.toLocaleString('en-US')
-  return `No more loops fit: a diagram keeps ${count(inADiagram)} and a document ${count(inADocument)}.`
 }

@@ -7,6 +7,7 @@ import { selectionColor } from '../../model/colors'
 import { homeLoopsOf } from '../../model/homeLoop'
 import type { ID } from '../../model/types'
 import { getDoc, useDoc } from '../../store/docStore'
+import { drawsHomeLoops } from '../../store/drawsHomeLoops'
 import { useShapesShown } from '../../store/selectors'
 import { useUI } from '../../store/uiStore'
 import { PICK_MARGIN, PICK_PX } from '../edges/EdgeHit'
@@ -40,7 +41,7 @@ import { createTravelClock } from './travelClock'
  * (travelClock.ts). They are gone in the frame in which it pauses or ends.
  */
 export function HomeLoopsView() {
-  const flat = useUI((s) => s.viewMode === '2d')
+  const flat = useUI((s) => drawsHomeLoops(s.viewMode))
   return flat ? <FlatHomeLoops /> : null
 }
 

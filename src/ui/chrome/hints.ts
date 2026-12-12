@@ -1,5 +1,7 @@
 import { asideSaid } from '../../api/view'
+import type { HomeLoopRefused } from '../../geometry/homeLoopLayout'
 import type { ShapeKind } from '../../model/types'
+import { LIMITS } from '../../model/validate'
 import { wordsAreAll } from '../../model/wordsAreAll'
 import { DEFAULT_GESTURES } from '../../pointer/gestures'
 import type { Gestures } from '../../pointer/gestures'
@@ -223,6 +225,26 @@ function shortened(name: string, limit: number): string {
 export function loopShapeSays(name: string): string {
   const short = shortened(name, LOOP_NAME_LIMIT)
   return short === '' ? 'a shape' : `"${short}"`
+}
+
+/**
+ * Why no loop is made by hand from one shape to another, by the names of the two: the status line says it while
+ * a loop is dragged over the shape, and the command that adds a loop says it where it adds none.
+ */
+export function homeLoopRefusalSays(why: HomeLoopRefused, home: string, end: string): string {
+  switch (why) {
+    case 'taken':
+      return `There is already a loop from ${loopShapeSays(home)} to ${loopShapeSays(end)}.`
+    case 'full': {
+      const { loops: inADiagram, loopsInAll: inADocument } = LIMITS
+      const count = (limit: number): string => limit.toLocaleString('en-US')
+      return `No more loops fit: a diagram keeps ${count(inADiagram)} and a document ${count(inADocument)}.`
+    }
+    case 'onEachOther':
+      return 'No room for a loop here: the two shapes lie on each other.'
+    case 'noRoom':
+      return `No room for a loop to ${loopShapeSays(end)}: it would overlap another loop.`
+  }
 }
 
 /**

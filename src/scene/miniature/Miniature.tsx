@@ -20,7 +20,7 @@ import { createModelMaker } from './make'
 import type { Model } from './make'
 import { GO_MS, ROUND_POINTS } from './measures'
 import { goSize, grownPart, lastStep, nextStepIn, popSize, slowFrame, turnAngle, turnedAfter, turnRests, turns } from './motion'
-import { partWay, placeGrown, placeModel, swollen } from './place'
+import { partWay, placeGrown, placeModel, placeStanding, swollen } from './place'
 import type { Placed } from './place'
 import { roomOf } from './room'
 import { roundOf } from './round'
@@ -66,6 +66,8 @@ interface Standing extends Raised {
   grownFrom: number
   grownAt: number
   grownWhole: boolean
+  /** Where it stood, small, in the last frame that had a place for it: it keeps that side of its shape (`placeStanding`). Null before its first place. */
+  small: Placed | null
 }
 
 /** Where a model stands in a frame, and where it stands grown under the pointer: null where no larger size has a place, or none was asked for. */
@@ -80,13 +82,13 @@ const UNIT_ROUND = new CylinderGeometry(1, 1, 1, ROUND_POINTS)
 const GOES_WITH_ANOTHER: ReadonlySet<string> = new Set(['Shift', 'Control', 'Alt', 'AltGraph', 'Meta', 'CapsLock'])
 
 /** Where the model of the diagram inside a shape stands in this frame, and grown where `grows` asks for it of the place it has; null where it has no place. What floats on the canvas is read once for both. */
-function placedOver(doc: ArchDocument, node: NodeItem, { model, round }: Standing, camera: Camera, size: { width: number; height: number }, scene: Object3D, grows: (small: Placed) => boolean): Places | null {
+function placedOver(doc: ArchDocument, node: NodeItem, { model, round, small: stood }: Standing, camera: Camera, size: { width: number; height: number }, scene: Object3D, grows: (small: Placed) => boolean): Places | null {
   const corners = shapeCorners(doc, node)
   const top = { x: node.position.x, y: Math.max(...corners.map((corner) => corner.y)), z: node.position.z }
   const sight = sightOf(camera, top, size)
   if (!sight) return null
   const room = roomOf(size, node.id, scene, sight.draws)
-  const small = placeModel(top, corners, model.corners, sight, room, round.points)
+  const small = stood ? placeStanding(stood, top, corners, model.corners, sight, room, round.points) : placeModel(top, corners, model.corners, sight, room, round.points)
   return small && { small, grown: grows(small) ? placeGrown(small, top, corners, model.corners, sight, room, round.points) : null }
 }
 
@@ -208,7 +210,7 @@ export function Miniature() {
       drawn.current = null
       const now = performance.now()
       const raycast = rayTaker(now, () => going !== null)
-      up.current = next && press ? { ...next, press, raycast, round: roundOf(next.model.corners), cameAt: now, cameWhole: slowFrame(frameTook), goingAt: null, turned: 0, steppedAt: null, stepTook: 0, stopped: false, inHand: false, grown: 0, grownFrom: 0, grownAt: now, grownWhole: false } : null
+      up.current = next && press ? { ...next, press, raycast, round: roundOf(next.model.corners), cameAt: now, cameWhole: slowFrame(frameTook), goingAt: null, turned: 0, steppedAt: null, stepTook: 0, stopped: false, inHand: false, grown: 0, grownFrom: 0, grownAt: now, grownWhole: false, small: null } : null
       // Hidden before React renders: a picture or a frame drawn in this very tick shows no model that has gone.
       // The frame callback shows the holder again for the model that is up.
       if (holder.current) {
@@ -438,6 +440,7 @@ export function Miniature() {
     // of the canvas (`keptFor`, ./state.ts): as it gets its place, and anew only where that place has moved. A step of the turn reckons none.
     const places = node ? placedOver(doc, node, standing, camera, size, scene, (small) => model.inHand || model.grown > 0 || (!goes && !saidFor(small))) : null
     const placed = places?.small ?? null
+    if (placed) model.small = placed
     drawn.current = model.inHand && places?.grown ? places.grown : placed
     const now = performance.now()
     const lessMotion = prefersReducedMotion()

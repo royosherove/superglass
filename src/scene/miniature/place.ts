@@ -193,6 +193,24 @@ export function placeModel(top: Vec3, corners: readonly Vec3[], model: readonly 
   return null
 }
 
+/** A model that stands: the side of its shape it stands on. */
+export interface Stood {
+  side: Side
+}
+
+/**
+ * Where a model that stands already is placed: on the side it stands on for as long as that side is a place,
+ * else on the first of the other sides that is one, in the order of a model that comes (`sidesTried`), which is
+ * its side from then on. So it does not go back over its shape when there is room again. Null where no side has room.
+ */
+export function placeStanding(stood: Stood, top: Vec3, corners: readonly Vec3[], model: readonly Vec3[], sight: Sight, room: Room, round: readonly Vec3[] = model): Placed | null {
+  for (const side of [stood.side, ...sidesTried(room.handles).filter((other) => other !== stood.side)]) {
+    const placed = placeModel(top, corners, model, sight, room, round, { times: 1, side })
+    if (placed) return placed
+  }
+  return null
+}
+
 /** A placed model at `size` of its size about its foot: the foot stays where it is drawn, and the rest is on the far side of it from the shape. */
 export function swollen({ position, scale, foot }: Pick<Placed, 'position' | 'scale' | 'foot'>, size: number): Pick<Placed, 'position' | 'scale'> {
   const about = (footAt: number, at: number): number => footAt + (at - footAt) * size

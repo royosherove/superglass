@@ -21,6 +21,7 @@ import { attachInput } from './input'
 import type { InputHost } from './input'
 import { clamp, cloneView, easeOut, isTopDown, poseToView, scaleNoCloser, viewBasis, viewProjector, viewToPose, wrapAngle } from './math'
 import type { Framing, Placement, StagePart, View, Viewport } from './math'
+import { viewDrawn } from '../interaction/viewAtHand'
 import { withoutCut } from '../layerDive'
 import type { ZoomDirection } from '../layerDive'
 import { cleanStart, driveDive, exportBegan, exportEnded, forgetDive, keptViewBegan, keptViewHome, keptViewLetGo, noteZoom } from './rig/dive'
@@ -463,6 +464,7 @@ export class Rig implements InputHost {
       if (this.mode === '3d') keepFocusOnContent(this.camera)
     }
     this.camera.tidy()
+    viewDrawn(zoom !== null)
     // Last, with the camera where this frame will draw it: everything that fades reads the result in its own
     // frame callback, and those all run after the rig's. Layers only fade in the 3D view, through the lens (a
     // parallel camera has no position to dive from), and only because the user zoomed in this frame.

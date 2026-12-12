@@ -1,10 +1,14 @@
-import { homeLoopsOf, whyNoHomeLoop } from '../../model/homeLoop'
+import { homeLoopByHand } from '../../geometry/homeLoopLayout'
+import { homeLoopsOf } from '../../model/homeLoop'
 import type { ArchDocument, ID, NodeItem } from '../../model/types'
 import { useDoc } from '../../store/docStore'
+import { drawsHomeLoops } from '../../store/drawsHomeLoops'
+import { shapesShownIn } from '../../store/selectors'
 import { useUI } from '../../store/uiStore'
+import { homeLoopRefusalSays } from '../../ui/chrome/hints'
 import { currentDoc, keyHint, reachableNodes, toast } from '../context'
 import type { CommandDef } from '../meta'
-import { alreadyThere, HINT_ONE, HINT_TWO, IN_2D, KEYWORDS, NO_END, noMoreFit, NOT_A_ZONE, SELECT_FIRST, stopPresentingFirst, TITLE } from './homeLoopWords'
+import { HINT_ONE, HINT_TWO, IN_2D, KEYWORDS, NO_END, NOT_A_ZONE, SELECT_FIRST, stopPresentingFirst, TITLE } from './homeLoopWords'
 
 /**
  * "Add a loop": a loop made from the keyboard, where a loop is drawn and can be picked (the 2D view, while nobody
@@ -40,7 +44,7 @@ function shapesInHand(): NodeItem[] | null {
 function whyNot(): string | null {
   const ui = useUI.getState()
   if (ui.presenting) return stopPresentingFirst(keyHint('factory.present.end'))
-  if (ui.viewMode !== '2d') return IN_2D
+  if (!drawsHomeLoops(ui.viewMode)) return IN_2D
   const shapes = shapesInHand()
   if (!shapes) return SELECT_FIRST
   if (shapes.some((shape) => shape.kind === 'zone')) return NOT_A_ZONE
@@ -52,17 +56,17 @@ function whyNot(): string | null {
 
 /**
  * Lays a loop from one shape to the other, in the next colour at its home, and picks it: the selection is let
- * go, the tool is Select, and the status line names the loop. One undo step. Where the two have their loop, or
- * no more loops fit, nothing changes and one sentence says why.
+ * go, the tool is Select, and the status line names the loop. One undo step. Where a hand may lay no loop there
+ * (`homeLoopByHand`: the two have their loop, no more loops fit, or it would overlap another) nothing changes and
+ * one sentence says why. A drag from a connection dot makes its loop here too.
  */
 export function addHomeLoopBetween(homeId: ID, endId: ID): void {
   const doc = currentDoc()
-  const no = whyNoHomeLoop(doc, homeId, endId, undefined, doc)
-  if (no?.why === 'taken') toast(alreadyThere(doc.nodes[homeId].label, doc.nodes[endId].label))
-  if (no?.why === 'full') toast(noMoreFit())
-  const id = no ? null : useDoc.getState().addHomeLoop({ home: homeId, end: endId })
-  if (id === null) return
   const ui = useUI.getState()
+  const { why } = homeLoopByHand(doc, homeId, endId, shapesShownIn(doc, ui.shownNodeIds))
+  if (why !== null) toast(homeLoopRefusalSays(why, doc.nodes[homeId].label, doc.nodes[endId].label))
+  const id = why === null ? useDoc.getState().addHomeLoop({ home: homeId, end: endId }) : null
+  if (id === null) return
   ui.pickHomeLoop(id)
   if (ui.tool !== 'select') ui.setTool('select')
 }

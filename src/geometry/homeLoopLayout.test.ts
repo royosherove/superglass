@@ -3,7 +3,8 @@ import { createNode } from '../model/defaults'
 import type { ArchDocument, NodeItem, Vec2 } from '../model/types'
 import { nameRoom } from '../scene/nodes/labelLayout'
 import { unrotateLocal } from '../model/geometry'
-import { HOME_LOOP_DRAFT, HOME_LOOP_RULES, homeLoopCrossings, layoutHomeLoops, ringPoint, shownSpans } from './homeLoopLayout'
+import { LIMITS } from '../model/validate'
+import { crowdedHomeLoops, HOME_LOOP_DRAFT, HOME_LOOP_RULES, homeLoopByHand, homeLoopCrossings, layoutHomeLoops, ringPoint, shownSpans } from './homeLoopLayout'
 import type { LaidHomeLoop } from './homeLoopLayout'
 import { nodeFootprint, outlineExit, pointInOutline } from './outline'
 import { drawingOf, insideOf, movedTo, sameNumbers } from './testing/homeLoops'
@@ -422,5 +423,63 @@ describe('what of a loop is shown', () => {
     const cut = [spans.wayOut, spans.wayBack].find((half) => half.length > 1)!
     expect(cut).toBeDefined()
     expect(inRoom((cut[0].to + cut[1].from) / 2, 1)).toBe(true)
+  })
+})
+
+describe('whether a hand may lay a loop between two shapes', () => {
+  const all = (doc: ArchDocument): ReadonlySet<string> => new Set(Object.keys(doc.nodes))
+  const EAST: Placed = { id: 'e', x: 400, z: 0 }
+  /** Five degrees from `EAST` as the home sees them: two loops there cannot both be thin enough. */
+  const BESIDE_EAST: Placed = { id: 'b', x: 398.5, z: 34.9 }
+  const SOUTH: Placed = { id: 's', x: 0, z: 300 }
+
+  it('a free pair is answered with the loop as it will lie', () => {
+    const doc = drawingOf([HOME, EAST, SOUTH], [['h', 's']])
+    const answer = homeLoopByHand(doc, 'h', 'e', all(doc))
+    expect(answer).toEqual({ why: null, laid: layoutHomeLoops(doc, { draft: { home: 'h', end: { nodeId: 'e' } } }).get(HOME_LOOP_DRAFT) })
+    // The loop back is another loop: a pair is taken one way only.
+    expect(homeLoopByHand(doc, 's', 'h', all(doc)).why).toBe(null)
+  })
+
+  it('a pair that has a loop gets no second', () => {
+    const doc = drawingOf([HOME, EAST], [['h', 'e']])
+    expect(homeLoopByHand(doc, 'h', 'e', all(doc))).toEqual({ why: 'taken' })
+  })
+
+  it('a full diagram gets no loop, and being taken is said before being full', () => {
+    const ends: Placed[] = Array.from({ length: LIMITS.loops }, (_, at) => ({ id: `e${at}`, x: 400 + at, z: 0 }))
+    const doc = drawingOf([HOME, SOUTH, ...ends], ends.map((end) => ['h', end.id] as const))
+    expect(homeLoopByHand(doc, 'h', 's', all(doc))).toEqual({ why: 'full' })
+    expect(homeLoopByHand(doc, 'h', 'e0', all(doc))).toEqual({ why: 'taken' })
+  })
+
+  it('two shapes that lie on each other get no loop', () => {
+    const doc = drawingOf([HOME, { id: 'on', x: 10, z: 5 }, { id: 'same', x: 0, z: 0 }], [])
+    expect(homeLoopByHand(doc, 'h', 'on', all(doc))).toEqual({ why: 'onEachOther' })
+    expect(homeLoopByHand(doc, 'h', 'same', all(doc))).toEqual({ why: 'onEachOther' })
+  })
+
+  it('a loop that would overlap another is not laid: neither one that has no room itself nor one that takes the room of a loop that had it', () => {
+    const doc = drawingOf([HOME, EAST, BESIDE_EAST, SOUTH], [['h', 'e']])
+    expect(crowdedHomeLoops(layoutHomeLoops(doc)).size).toBe(0)
+    expect(homeLoopByHand(doc, 'h', 'b', all(doc))).toEqual({ why: 'noRoom' })
+    // From the other shape to the same end the two meet at the end.
+    expect(homeLoopByHand(drawingOf([EAST, BESIDE_EAST, { id: 'far', x: 0, z: 0 }], [['e', 'far']]), 'b', 'far', new Set(['e', 'b', 'far']))).toEqual({ why: 'noRoom' })
+    expect(homeLoopByHand(doc, 'h', 's', all(doc)).why).toBe(null)
+  })
+
+  it('loops that had no room before do not bar a loop that takes none from them', () => {
+    const doc = drawingOf([HOME, EAST, BESIDE_EAST, SOUTH], [['h', 'e'], ['h', 'b']])
+    const before = crowdedHomeLoops(layoutHomeLoops(doc))
+    expect([...before].sort()).toEqual(['h>b', 'h>e'])
+    expect(homeLoopByHand(doc, 'h', 's', all(doc)).why).toBe(null)
+    // Handed the loops that had no room, it answers the same and lays out once.
+    expect(homeLoopByHand(doc, 'h', 's', all(doc), before)).toEqual(homeLoopByHand(doc, 'h', 's', all(doc)))
+  })
+
+  it('a shape that is not shown is no end, and its loops take no room', () => {
+    const doc = drawingOf([HOME, EAST, BESIDE_EAST], [['h', 'e']])
+    expect(homeLoopByHand(doc, 'h', 'b', new Set(['h', 'b'])).why).toBe(null)
+    expect(homeLoopByHand(doc, 'h', 'b', new Set(['h', 'e']))).toEqual({ why: 'onEachOther' })
   })
 })
