@@ -514,7 +514,7 @@ export interface NameSign {
 /** What the names are laid out among, in one drawing. */
 export interface NameStage {
   frame: { width: number; height: number }
-  /** Rows 1 and 2 of the table: the caption, the plates, the legend's plate, what is printed at a diagram's rim, the bars and cards. */
+  /** Rows 1 and 2 of the table: the caption, the plates, the legend's plate, what is printed at a diagram's rim, the bars and cards; and every text and note that is drawn, whose words a name laid over them would hide. */
   before: readonly Box[]
   /**
    * The boxes of `before` that are the rooms of the breakpoints' signs, each with the shape its sign is set on: a
@@ -529,6 +529,11 @@ export interface NameStage {
    * answered the bar moved its shape's marker, and the marker the bar, without end.
    */
   ownBar?: { box: Box; over: ReadonlySet<ID> } | null
+  /**
+   * For a shape that stands on a note, or under a text that is laid over it: those boxes of `before`. ITS name
+   * is laid out WITHOUT them, so the title of a table keeps its corner over the rows of the table.
+   */
+  ownNotes?: ReadonlyMap<ID, readonly Box[]>
   /** Row 3: every sign that is drawn, with its text. */
   signs: readonly NameSign[]
   /**
@@ -694,8 +699,13 @@ export function layOutNames(asks: readonly NameAsk[], stage: NameStage, opts: Na
   const signed = new Set(stage.rooms?.map((room) => room.shape))
   /** The room of a shape's own sign: the place beside it is that shape's name's alone (`namePlaces`). */
   const roomOf = (id: ID): Box | null => stage.rooms?.find((room) => room.shape === id) ?? null
+  /** What a name may lie under, and the texts and notes that its own shape stands on or under. */
+  const withOwnNotes = (id: ID, under: readonly Box[]): readonly Box[] => {
+    const own = stage.ownNotes?.get(id)
+    return own ? [...under, ...own] : under
+  }
   /** What a name may lie under at a place: beside its own shape's sign, that sign's room too (a shorter slide: `besideSign`). */
-  const underAt = (ask: NameAsk, place: NamePlace, under: readonly Box[]): readonly Box[] => (place === 'by-sign' ? [...under, roomOf(ask.id)!] : under)
+  const underAt = (ask: NameAsk, place: NamePlace, under: readonly Box[]): readonly Box[] => (place === 'by-sign' ? [...withOwnNotes(ask.id, under), roomOf(ask.id)!] : withOwnNotes(ask.id, under))
   /** The bar over its own selection, for the name of a selected shape: the one box of `before` that name is laid out without. */
   const ownBarOf = (id: ID | undefined): Box | null => (id !== undefined && stage.ownBar?.over.has(id) ? stage.ownBar.box : null)
   /** Rows 1 to 4: what no name lies on. `id`: the name in hand that asks, which its own selection's bar does not send away. */
@@ -871,7 +881,7 @@ export function layOutNames(asks: readonly NameAsk[], stage: NameStage, opts: Na
     const stacked = !!ask.line && entry.place === 'under'
     air = 0
     const hung = stacked ? lineUnder(ask, entry.box) : null
-    const free = inside(entry.box) && !underFloor(ask, entry.box) && !onFixed(entry.box, undefined, signRooms) && !onNames(entry.box, ask.id) && !onLines(entry.box, ask.id, !stacked) && (!stacked || hung !== null)
+    const free = inside(entry.box) && !underFloor(ask, entry.box) && !onFixed(entry.box, undefined, withOwnNotes(ask.id, signRooms)) && !onNames(entry.box, ask.id) && !onLines(entry.box, ask.id, !stacked) && (!stacked || hung !== null)
     air = NAME_AIR
     if (!free) return false
     put(ask, entry.place, entry.box, false, hung, false, entry.place === 'by-sign' ? ask.wasOut : 0)
@@ -930,7 +940,7 @@ export function layOutNames(asks: readonly NameAsk[], stage: NameStage, opts: Na
    * another shape's picture and never where the name of another shape stands.
    */
   const freeFurtherOut = (ask: NameAsk, box: Box, clearOfLines: boolean, own: boolean): boolean =>
-    freeInHand(ask, box, own) && (own || (coversLittle(ask, box) && !onStanding(box, ask.id))) && !(clearOfLines && onLines(box, ask.id, true))
+    freeInHand(ask, box, own, withOwnNotes(ask.id, NO_ROOMS)) && (own || (coversLittle(ask, box) && !onStanding(box, ask.id))) && !(clearOfLines && onLines(box, ask.id, true))
   /**
    * A name in hand that finds none of its places free stands further out, before it is drawn on anything: each
    * of its places pushed away from its shape 4 px at a time, as far as `NAME_FAR`, the nearest of all its sides
@@ -981,7 +991,8 @@ export function layOutNames(asks: readonly NameAsk[], stage: NameStage, opts: Na
     let on = Math.max(0, box.width * box.height - overlapArea(box, { x: 0, y: 0, width: frame.width, height: frame.height })) * 4
     if (underFloor(ask, box)) on += box.width * box.height * 4
     const own = ownBarOf(ask.id)
-    for (const other of stage.before) if (other !== own) on += overlapArea(aired, other)
+    const notes = withOwnNotes(ask.id, NO_ROOMS)
+    for (const other of stage.before) if (other !== own && !notes.includes(other)) on += overlapArea(aired, other)
     for (const sign of stage.signs) {
       on += overlapArea(aired, { x: sign.x - sign.reach, y: sign.y - sign.reach, width: sign.reach * 2, height: sign.reach * 2 }) * NAME_ON_SIGN
       if (sign.text) on += overlapArea(aired, sign.text) * NAME_ON_SIGN

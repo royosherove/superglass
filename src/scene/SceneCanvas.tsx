@@ -17,6 +17,7 @@ import { PeekMark } from './peekMark/PeekMark'
 import { bridge } from './bridge'
 import { stageContent, useDiagramTransition } from './diagramTransition'
 import { EdgesView } from './EdgesView'
+import { ChangeFlags } from './flags/ChangeFlags'
 import { HomeLoopsView } from './homeLoops/HomeLoopsView'
 import { InsideLayer } from './inside/InsideLayer'
 import { cancelActiveGesture } from './interaction'
@@ -274,6 +275,7 @@ export function SceneCanvas() {
           <HereMarker />
           <PeekMark />
           <StartEndFlags />
+          <ChangeFlags />
           <BoundSign />
           <AwsLiveMarks />
           <DecisionMarks />

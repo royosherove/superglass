@@ -10,6 +10,7 @@ import { nodeStandingHeight, rotateLocal } from '../../model/geometry'
 import { isLayerVisible } from '../../model/layers'
 import type { WorkspaceNames } from '../../model/linkedDiagram'
 import type { ArchDocument, ID, NodeItem } from '../../model/types'
+import { wordsAreAll } from '../../model/wordsAreAll'
 import { useDoc } from '../../store/docStore'
 import { isNodeShown } from '../../store/selectors'
 import { freshSession, useUI } from '../../store/uiStore'
@@ -47,6 +48,7 @@ import { loadNameFonts, measureName, NAME_BLEED, paintName, plateOffset } from '
 import type { NameWords } from './namePaint'
 import { atRest, awaitsSize, cameraTaken, captureIsClip, choiceSeen, forcedNames, isSmall, layOutNames, lineWidth, lingers, NAME_GONE, NO_CHOICE, NAME_ORDER, NAME_REFRESH, NAME_REST, NO_STAGE, nameDrawOrder, nameFades, nameGround, nameOrder, namesAlone, namesInHand, nameStageKey, nameTie, ownSize, readableSize, restsAsOpened, seenAcross, sizeWaited, stageRemembered, stepClock, stepName, whoseLine } from './nameRules'
 import type { ChoiceKept, NameAsk, NameClock, NameLayout, NamePlace, NameRank, NameShown, NameSign, NameSpot, NameStage, NameTie, Pt } from './nameRules'
+import { notesStoodOn, textAndNoteBoxes } from './textsAndNotes'
 import { drawnBaseY } from './travelling'
 
 /**
@@ -334,8 +336,8 @@ function gather(doc: ArchDocument, links: WorkspaceNames, before: ReadonlyMap<ID
   let index = 0
   for (const node of Object.values(doc.nodes)) {
     const at = index++
-    // Free text and notes are their own words, not names.
-    if (node.kind === 'text' || node.kind === 'note') continue
+    // Free text and notes are their own words, not names: the shapes that no name lies on either (`textAndNoteBoxes`).
+    if (wordsAreAll(node)) continue
     const own = displayText(node.label)
     const said = linkSaid(node, links)
     // A Diagram shape with no name of its own is named by its link, as under the shape.
@@ -989,13 +991,16 @@ function Names() {
       return rank.ask
     })
 
-    // What stands before every name: the caption, the plates, the legend's plate, what is printed at a rim, the room of every breakpoint's sign as this drawing sees it (told apart: a name with no other place stays under a sign), the bars.
+    // What stands before every name: the caption, the plates, the legend's plate, what is printed at a rim, the room of every breakpoint's sign as this drawing sees it (told apart: a name with no other place stays under a sign), the bars, the texts and the notes.
     const rooms = markRooms(doc, ui, (foot) => seenAt(foot, root, camera, width, height))
     const before: Box[] = [...textBoxesOf('caption'), ...textBoxesOf('plates'), ...textBoxesOf('legend'), ...textBoxesOf('doors'), ...rooms]
     // While nothing is kept the bars are read as they stand in this very drawing: the answer of a quarter of a
     // second ago is the other interface's, or that of a stage that had not yet its size, and where motion is
     // reduced nothing asks for the next drawing until the diagram has arrived.
     if (!captionIsBare(ui)) before.push(...stageBars(seen.fresh))
+    // And every text and note that this drawing shows: a name laid over one would hide its words. The name of a shape that stands on one may lie on it.
+    const notes = textAndNoteBoxes(shapes, doc.nodes)
+    before.push(...notes)
     // Every layer's tab that is drawn, by its corners as they are seen.
     const quads: Pt[][] = []
     if (now - tabs.current.at > TABS_EVERY || now < tabs.current.at) {
@@ -1052,7 +1057,7 @@ function Names() {
     // The bar over a selection, as `stageBars` read it in this very reading (never the page's box of this moment held against a reading a
     // quarter second old): the names of the selected shapes are laid out without it. The bar keeps off them, never they off the bar.
     const bar = selectionBarRead()
-    const stage: NameStage = { frame: { width, height }, before, rooms, signs, piles, tabs: quads, lines, shapes, covered, ownBar: bar && { box: bar, over: new Set(ui.selection.nodeIds) } }
+    const stage: NameStage = { frame: { width, height }, before, rooms, signs, piles, tabs: quads, lines, shapes, covered, ownBar: bar && { box: bar, over: new Set(ui.selection.nodeIds) }, ownNotes: notesStoodOn(asks, notes) }
     // The places each name does not try in this drawing (`nameBars.ts`). No ground while the camera moves or
     // has only just stopped, nor while a diagram arrives: there the names are laid out by another rule, and
     // what a name leaves then it has not left for anything of its own doing.

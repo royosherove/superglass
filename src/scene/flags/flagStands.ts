@@ -1,0 +1,83 @@
+import { Vector3 } from 'three'
+import { nodeStandingTopY } from '../../model/geometry'
+import type { ArchDocument, NodeItem } from '../../model/types'
+import { BEAT_GROWS, MARK_ORDER, markCorners, STOP_BEAT_MS } from '../breakpoints/breakRules'
+import type { Box } from '../factory/plateLayout'
+
+/**
+ * The flag on a shape that somebody else changed: where it stands on the stage, how large it is, how many
+ * are drawn and how it comes. The rules, with no scene in them.
+ *
+ * The flag is a pennant on a pole. THE FOOT OF THE POLE STANDS ON THE NORTH EDGE OF ITS SHAPE, A QUARTER OF
+ * THE WAY FROM THE WEST CORNER, at the height of the shape's top, and the cloth flies to the right, upright.
+ * It moves only when its shape moves: the place is of the shape's own frame, so it turns with a shape a person
+ * turned and goes round with the drawing in 3D. Each corner of a shape has a mark of its own (the sign of a
+ * breakpoint, the start and end flags, the tag of a decision), and over the middle of the edge stand the
+ * marker of a selection and the bar over a selection: a quarter along is free of all of them.
+ *
+ * The flag looks for no free seat and nothing steps aside for it: it is drawn whole where its shape lies, or
+ * cut by the edge of the stage.
+ */
+
+/**
+ * The pennant as the page draws it on the count of changes and on the row of a step
+ * (src/ui/flags/Pennant.tsx): a pole with round ends and a cloth of three corners, in a box of 20 by 24. The
+ * stage paints the same form, `FLAG_TIMES` as large.
+ */
+export const PENNANT = {
+  width: 20,
+  height: 24,
+  pole: { x: 4, top: 2, foot: 22, thick: 2 },
+  cloth: [
+    { x: 5, y: 3 },
+    { x: 18, y: 8 },
+    { x: 5, y: 13 },
+  ],
+} as const
+
+/** How many times the page's pennant the flag of the stage is: 40 by 48 pixels of the stage, at any zoom. */
+export const FLAG_TIMES = 2
+
+/** How large a flag is on the page, in pixels of the stage. */
+export const FLAG_SIZE = { width: PENNANT.width * FLAG_TIMES, height: PENNANT.height * FLAG_TIMES } as const
+
+/** The lowest point of the pole, its round end, from the upper left corner of the flag: the point that stands on the shape. */
+export const POLE_FOOT = { x: PENNANT.pole.x * FLAG_TIMES, y: (PENNANT.pole.foot + PENNANT.pole.thick / 2) * FLAG_TIMES } as const
+
+/** How far along the north edge of its shape, from the west corner, the foot of the pole stands. */
+export const ALONG_NORTH = 0.25
+
+/** The most flags that are drawn at once: a stage on which every shape wears a flag points at nothing. The rest are counted, and come as flags are taken. */
+export const MOST_FLAGS = 60
+
+/** Over the names, the signs of the breakpoints and the start and end flags (92); under the cards of a run (95). */
+export const CHANGE_FLAG_ORDER = MARK_ORDER + 3
+
+/**
+ * The point of the diagram the foot of a flag's pole stands on: `ALONG_NORTH` of the way from the north-west
+ * corner of what is drawn of the shape to its north-east corner, at the height of the shape's top.
+ */
+export function flagFoot(doc: ArchDocument, node: NodeItem): Vector3 {
+  const [west, , east] = markCorners(node)
+  return new Vector3(node.position.x + west.x + (east.x - west.x) * ALONG_NORTH, nodeStandingTopY(doc, node), node.position.z + west.z + (east.z - west.z) * ALONG_NORTH)
+}
+
+/** The room a flag takes on the page, in pixels of the stage, given where the foot of its pole is seen. */
+export function flagRoom(foot: { x: number; y: number }): Box {
+  return { x: foot.x - POLE_FOOT.x, y: foot.y - POLE_FOOT.y, ...FLAG_SIZE }
+}
+
+/**
+ * How far the one beat of a flag has come, `since` milliseconds after the flag was first drawn: 0 at rest to
+ * 1 at its top. Null once the beat is over, and always where less motion is asked: the flag stands, and
+ * nothing asks for another drawing.
+ */
+export function flagBeat(since: number, still: boolean): number | null {
+  if (still || since < 0 || since >= STOP_BEAT_MS) return null
+  return Math.sin(Math.PI * (since / STOP_BEAT_MS))
+}
+
+/** How many times its size a flag is drawn at a moment of its beat, about the foot of its pole. */
+export function flagGrown(beat: number | null): number {
+  return 1 + BEAT_GROWS * (beat ?? 0)
+}

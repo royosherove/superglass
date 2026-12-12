@@ -1686,6 +1686,13 @@ animation.
   press does anything, a gesture opened on an in-between frame is re-based on the version it was heading for
   (`useDoc.rebaseGesture`), and no in-between frame is ever an undo step, on the stage after Esc, or saved.
   No glide starts while a button is down.
+- **Flags on what others changed**: the page keeps them in `src/store/flags.ts`, and one function lets a
+  change in, `noteOutsideChange`, which the link to the workspace calls with the two versions of the file
+  when somebody else changed it; a person's own change never passes it. `ChangeFlags` (`src/scene/flags`)
+  draws a red pennant on every changed shape of the open diagram that is drawn: one instanced mesh and one
+  draw call for all of them, sixty at the most (`MOST_FLAGS`), each pinned to the point that `flagFoot`
+  answers, a quarter along the north edge of its shape from the west. With no flag, nothing of it is in the
+  scene.
 
 ### 4.16 Agent chat: building with an agent
 
@@ -2131,10 +2138,11 @@ there: `factory.views` (`src/ui/factory/viewList.ts`: `register(row, parts?)`, `
 `arch3d:views`), `extend` (§4.21), `tutorials` (§4.22) and `remote` (`src/remote/index.ts`: `useRemote`, the
 status of the local server and of the workspace diagram that is open, `clientId`, `openWorkspaceDiagram`,
 and the two ends of the view of §4.16: `applyUiAction` and `applyUiActions`, which apply what the server
-relays as a tab does, and `currentViewState`, what the tab would report). Three parts of the scene lay a
+relays as a tab does, and `currentViewState`, what the tab would report). Four parts of the scene lay a
 handle of their own on it as they mount, for scripts and the browser tests: `layerMotion.active()`
-(`src/scene/layerMotion/follow.ts`), `layerCarry.pull()` (`src/scene/layerCarry/CarryPlate.tsx`) and
-`dropInto.offer()` (`src/scene/dropInto/DropIntoPlate.tsx`).
+(`src/scene/layerMotion/follow.ts`), `layerCarry.pull()` (`src/scene/layerCarry/CarryPlate.tsx`),
+`dropInto.offer()` (`src/scene/dropInto/DropIntoPlate.tsx`) and `changeFlags.noteOutsideChange()`
+(`src/scene/flags/ChangeFlags.tsx`).
 
 ### 4.20 The AI factory interface
 
@@ -2876,7 +2884,9 @@ and connectors' labels are not names.
   show (`layOutNames`), and at most `NAMES_MOST` (60) show at once.
 - **What gives way** (the stage's texts know of each other through the book of `src/scene/factory/stageText.ts`).
   A line under a shape that is not kept gives way to a name in hand; the tags of a connector give way to the
-  names; a name keeps off the words beside a sign and off the work that rests at a shape. A name keeps off the
+  names; a name keeps off the words beside a sign and off the work that rests at a shape, and off every text and
+  note that is drawn: their boxes stand before every name (`textAndNoteBoxes` of
+  `src/scene/names/textsAndNotes.ts`), but for the name of a shape that stands on one (`notesStoodOn`). A name keeps off the
   room of every breakpoint's sign (`markRooms` of `src/scene/breakpoints/markRooms.ts`: the plain sign's box,
   at a stop too) where it has a place clear of it, and a sign never costs a name: the name of the sign's own
   shape, which takes its turn before the other ordinary names, stands BESIDE its sign where it would

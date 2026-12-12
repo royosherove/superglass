@@ -11,9 +11,9 @@ import { HAIRLINE, markSize, RIM } from './breakRules'
  * ONE picture is painted for every mark of a drawing and one for the stop: the marks are stamps of it.
  */
 
-const RED = '#e5342b'
+export const RED = '#e5342b'
 /** The edge of the sign, so that it stands off a red shape and a pale canvas alike. */
-const EDGE = '#8f1410'
+export const EDGE = '#8f1410'
 const WHITE = '#ffffff'
 const STEM = 2
 

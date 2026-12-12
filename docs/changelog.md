@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- A shape's readable name (the name drawn larger where it would be too small to read) no longer lies over a
+  text or a sticky note next to the shape. It takes another side of its shape, or stays away where it has no
+  room.
+- When an agent or another window changes a shape, a big red flag stands on that shape, in the 2D and the 3D
+  view. Click the shape to take its flag away, or press "Clear flags" on the red count above the drawing to
+  take them all away.
 - `superglass new --from-open-factory <folder>` draws a factory folder written in the Open Factory Spec: its
   stages, gates, workers, automations, runners and scorers become shapes of the pack "Open Factory Spec" on
   layers, joined by lines. Nothing in the folder is run, and `--dry-run` still only says what the folder holds.
