@@ -1,3 +1,4 @@
+import { AWS_NAMED_BEFORE } from '../model/aws'
 import { EARLIER } from '../name.mjs'
 
 /**
@@ -5,8 +6,8 @@ import { EARLIER } from '../name.mjs'
  * types it into the list of commands and gets “Write the what-if into the drawing”: the list reads this table
  * where it gathers what a command is found by (`searchRows` of ./palette/model.ts) and nowhere else, so no old
  * title is sprinkled into a command's keywords. A command that is renamed gains a row here in the same change;
- * ./oldTitles.test.ts types every one of them into the list. The table is words, but for one import: the names
- * that the product had before, for a title that says the name.
+ * ./oldTitles.test.ts types every one of them into the list. The table is words, but for two imports: the names
+ * that the product had before, for a title that says the name, and the names that AWS's services had before.
  *
  * The rows are the renamed titles, in the order they were laid.
  */
@@ -108,6 +109,8 @@ export const OLD_TITLES: Readonly<Record<string, readonly string[]>> = {
   'phase.start': ['Phases'],
   // The title says the product's name: it had one title for each name that the product had before.
   'file.export.json': EARLIER.map(({ display }) => `Export as ${display} file (JSON)`),
+  // A service that AWS renamed: the row that adds it is found by the name the service had.
+  ...Object.fromEntries(AWS_NAMED_BEFORE.map(([id, name]) => [`insert.concept.${id}`, [name]])),
 }
 
 /** The titles the command had, oldest first; none for a command that was never renamed. */

@@ -7,8 +7,10 @@ import { messageLeft, saysAnew } from '../persistence/replace'
 import { bridge, stageOnPage, worldToScreen } from '../scene/bridge'
 import type { StageOnPage } from '../scene/bridge'
 import { shownNameBox } from '../scene/breakpoints/nameOf'
-import { CAPTION_LINES, captionForAudience, captionHeight, captionIsBare, captionMetrics, textBoxesOf } from '../scene/factory/stageText'
+import { CAPTION_LINES, captionForAudience, captionHeight, captionIsBare, captionMetrics, selectionBarRead, stageBars, textBoxesOf } from '../scene/factory/stageText'
 import { bearerNow } from '../scene/hereMarker/bearing'
+import { bandAtFoot } from '../scene/stage/fitNow'
+import { freeNow } from '../scene/stage/freeNow'
 import { useDoc } from '../store/docStore'
 import { toastsRunningOut, useUI } from '../store/uiStore'
 import type { Toast } from '../store/uiStore'
@@ -18,7 +20,7 @@ import { StageStatus } from './chrome/StageStatus'
 import { ToastCopy } from './chrome/ToastCopy'
 import { broughtBack, capped, dueAt, forgotten, leftToRead, letGo, noStoreTimes, noteStoreChange, sameMessage, takeIn } from './chrome/toastList'
 import type { ShownToast } from './chrome/toastList'
-import { liftClearWhereFree } from './chrome/toastPlace'
+import { downIntoBand, liftClearWhereFree } from './chrome/toastPlace'
 import type { WindowBox } from './chrome/toastPlace'
 import { pointIsOnMessage } from './chrome/toastPointer'
 import { GRACE_MS } from './chrome/toastTiming'
@@ -299,10 +301,36 @@ function takenNow(): { taken: WindowBox[]; whereFree: WindowBox[] } {
   return { taken, whereFree: body ? [body] : [] }
 }
 
+/** Whether a dialog of the app is open: the messages can come to lie over it, and stand by it alone. */
+const aDialogIsOpen = (ui: { dialog: unknown }): boolean => ui.dialog !== null
+
 /**
- * Tells the sheet how far up the messages go to lie on nothing of `takenNow`, by whole pixels (`toastPlace.ts`):
- * below zero, down, where the sheet stands them at the top of the stage (chrome.css: a bare stage in AI factory,
- * which is where they are while someone presents, with the presenting bar).
+ * The band that the view keeps free under its drawing, over the bars at the stage's foot (`bandAtFoot`: the view
+ * "Phases" while it frames the drawing itself), as it lies in the window now, with what floats on the stage as
+ * the stage reads it. The bar over a selection is not among them: the messages go up over it from wherever they
+ * start (`takenNow`). Null where the view keeps no band, and while a dialog is open.
+ */
+function bandNow(): { band: WindowBox; floats: WindowBox[] } | null {
+  const stage = stageOnPage()
+  const size = bridge.root?.size
+  const band = stage && size && !aDialogIsOpen(useUI.getState()) ? bandAtFoot(size, freeNow(true)) : null
+  if (!stage || !band) return null
+  const ownBar = selectionBarRead()
+  return { band: boxOnPage(stage, band), floats: stageBars().filter((box) => box !== ownBar).map((box) => boxOnPage(stage, box)) }
+}
+
+/** The messages side to side as they are drawn: the list's own box is as wide as their words on one line, and a message is not. */
+function drawnAcross(list: HTMLElement): Pick<WindowBox, 'left' | 'right'> {
+  const drawn = [...list.children].map((message) => message.getBoundingClientRect())
+  return { left: Math.min(...drawn.map((box) => box.left)), right: Math.max(...drawn.map((box) => box.right)) }
+}
+
+/**
+ * Tells the sheet how far up the messages go, by whole pixels (`toastPlace.ts`): to lie on nothing of
+ * `takenNow`, from where they start, which is the sheet's place or, where the view keeps one free, the band
+ * under the drawing (`bandNow`). Below zero, down: into that band, and where the sheet stands them at the top of
+ * the stage (chrome.css: a bare stage in AI factory, which is where they are while someone presents, with the
+ * presenting bar).
  */
 function keepClear(list: HTMLElement): void {
   const lifted = Number.parseFloat(list.style.getPropertyValue(LIFT)) || 0
@@ -310,7 +338,10 @@ function keepClear(list: HTMLElement): void {
   // Where the sheet alone puts them: the box as it is drawn, less the lift it is drawn with.
   const usual = { left: drawn.left, right: drawn.right, top: drawn.top + lifted, bottom: drawn.bottom + lifted }
   const { taken, whereFree } = takenNow()
-  const clear = liftClearWhereFree(usual, taken, whereFree, getComputedStyle(list).alignSelf === 'start' ? window.innerHeight : undefined)
+  const foot = getComputedStyle(list).alignSelf === 'start' ? window.innerHeight : undefined
+  const under = foot === undefined ? bandNow() : null
+  const down = under ? downIntoBand({ ...usual, ...drawnAcross(list) }, under.band, under.floats) : 0
+  const clear = liftClearWhereFree({ ...usual, top: usual.top + down, bottom: usual.bottom + down }, taken, whereFree, foot) - down
   const lift = Math.sign(clear) * Math.ceil(Math.abs(clear))
   if (lift === lifted) return
   if (lift === 0) list.style.removeProperty(LIFT)
@@ -343,9 +374,12 @@ export function ToneIcon({ tone }: { tone: Toast['tone'] }) {
  * one that stays and the button that copies it take a press. Resting the pointer on a message holds it all
  * the same.
  *
- * Where they stand is the sheet's, but for what is never under a message (`takenNow`): an open dialog, the
- * bar over a selection, in Story the caption's room, the marker with the shape it stands on, the presenting
- * bar. The messages go up clear of them (`keepClear`): above a dialog's or the bar's top edge, or to the top of
+ * Where they stand is the sheet's, but for two things. In the view "Phases", in the flat view, they stand in
+ * the band that the view keeps free under its drawing, just over the bars at the stage's foot, so that no
+ * shape of any phase is under them (`bandNow`); they stay at the sheet's place where that band does not hold
+ * them whole or something floats in it across them. And nothing of `takenNow` is ever under a message: an open
+ * dialog, the bar over a selection, in Story the caption's room, the marker with the shape it stands on, the
+ * presenting bar. The messages go up clear of them (`keepClear`): above a dialog's or the bar's top edge, or to the top of
  * the window where a dialog leaves no room; above the tallest caption where the caption is drawn; and down,
  * under the presenting bar while it is in sight, where they stand at the top of the stage.
  *
@@ -358,7 +392,7 @@ export function Toasts() {
   // Which of the two interfaces is in use: where the messages stand to a popover goes by it (chrome.css).
   const appMode = useUI((s) => s.appMode)
   // A message can come to lie over an open dialog (the examples' last row, an export's buttons).
-  const overDialog = useUI((s) => s.dialog !== null)
+  const overDialog = useUI(aDialogIsOpen)
   // Whether someone presents: the message with the keys of presenting goes when that is over.
   const presenting = useUI((s) => s.presenting)
   const [hold, setHold] = useState(NOT_HELD)

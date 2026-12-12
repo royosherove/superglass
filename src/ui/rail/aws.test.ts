@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { afterEach, describe, expect, it } from 'vitest'
 import { CLASSIC_THEME } from '../../art'
+import { AWS_NAMED_BEFORE } from '../../model/aws'
 import { AWS_CATEGORIES, AWS_CONCEPTS, CONCEPT_GROUPS, CONCEPTS, conceptById } from '../../model/defaults'
 import { useUI } from '../../store/uiStore'
 import { quickestOf, steadyMs } from '../../testing/time'
@@ -45,7 +46,7 @@ const today = (query: string) => lead(searchLibrary(catalogue, query))
 describe('the AWS part of the library', () => {
   it('lists every AWS concept and the three of today once, in AWS’s categories', () => {
     expect(awsListed()).toHaveLength(AWS_CONCEPTS.length + 3)
-    expect(all).toHaveLength(340)
+    expect(all).toHaveLength(345)
     expect(new Set(all.map((entry) => entry.id)).size).toBe(all.length)
     expect(groupsOf(all)).toEqual(AWS_CATEGORIES.map((category) => category.name))
     for (const id of ['bedrock', 'codepipeline', 'sagemaker-endpoint']) expect(all.some((entry) => entry.id === id), id).toBe(true)
@@ -55,7 +56,7 @@ describe('the AWS part of the library', () => {
     const index = awsIndex(all)
     expect(index).toHaveLength(24)
     expect(index[0]).toEqual({ group: 'Artificial Intelligence', count: 79 })
-    expect(index.reduce((sum, entry) => sum + entry.count, 0)).toBe(340)
+    expect(index.reduce((sum, entry) => sum + entry.count, 0)).toBe(345)
     expect(index.find((entry) => entry.group === 'Storage')?.count).toBe(16)
     for (const entry of index) expect(entry.count, entry.group).toBeGreaterThan(0)
     // While searching it counts the matches, and a category with none stays.
@@ -388,5 +389,17 @@ describe('what an armed AWS concept lights, and what is remembered', () => {
     expect(awsStartCategory('codepipeline')).toBe('Developer Tools')
     expect(awsStartCategory('gone-since')).toBe('Artificial Intelligence')
     expect(conceptById('aws-simple-storage-service')?.aws?.category).toBe('Storage')
+  })
+})
+
+describe('a service that AWS renamed', () => {
+  it('is found by the name it had, in AWS services and in the Library, and is shown under its name of today', () => {
+    for (const [id, name] of AWS_NAMED_BEFORE) {
+      expect(inDoor(name), name).toBe(id)
+      expect(inLibrary(name), name).toBe(id)
+      const entry = all.find((service) => service.id === id)
+      expect(entry?.full).toBe(conceptById(id)?.name)
+      expect(entry?.name).not.toBe(name.replace(/^AWS /, ''))
+    }
   })
 })

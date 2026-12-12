@@ -72,6 +72,14 @@ const A_CONNECTOR = ['connect', 'link', 'arrow', 'line']
 /** Those words going on to the other shape, whose name follows: “arrow to”. */
 const TO_ANOTHER_SHAPE = A_CONNECTOR.map((word) => `${word} to`)
 
+/** The four parts of AWS Continuum whose name holds a word that led with another row before the name came, each with those words. */
+const CONTINUUM_PARTS: ReadonlyArray<readonly [part: string, words: readonly string[]]> = [
+  ['aws-continuum-code-vulnerabilities', ['vulnerabilities']],
+  ['aws-security-agent', ['testing']],
+  ['aws-continuum-software-supply-chain', ['software su', 'for software su']],
+  ['aws-continuum-threats', ['threats', 'for threats']],
+]
+
 export const STEPS_ASIDE: readonly StepsAside[] = [
   {
     aside: 'view.startView.clear',
@@ -945,6 +953,16 @@ export const STEPS_ASIDE: readonly StepsAside[] = [
       upTo: [word],
       inBasicToo: true,
       why: 'Two named services are named with a word that led with another row before their shapes came, in Basic too: "issues", the last word of "GitHub Issues", led with the findings of Build and in Basic with a shape found by an everyday word; "platform", the last word of "Claude Platform", led with the zone Tenant. Each is its shape\'s own word (the shape\'s row of the families that stand behind), so that the whole name leads with the shape, and typed alone it leads with what it led with.',
+    }),
+  ),
+  ...CONTINUUM_PARTS.map(
+    ([part, words]): StepsAside => ({
+      aside: `insert.concept.${part}`,
+      for: THE_ROW_UNDER_IT,
+      when: 'whether or not the other can run',
+      upTo: words,
+      inBasicToo: true,
+      why: 'Four parts of AWS Continuum are named with a word that led with another row before the names came, in Basic too: "vulnerabilities" with AWS Inspector, "testing" (from "testi" on) with the part "Shadow Testing" of AWS SageMaker AI, "software su" with AWS Launch Wizard, "threat" and "threats" with AWS GuardDuty. For those typings the part steps aside and stands under what led; for its whole name and every other word of it, it stands where its name puts it.',
     }),
   ),
 ]

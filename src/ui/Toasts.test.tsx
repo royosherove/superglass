@@ -12,6 +12,7 @@ import { closedWithChanges } from '../docTabs/words'
 import { sayNoRoom, sayTogether } from '../persistence/replace'
 import { bridge } from '../scene/bridge'
 import { CAPTION_LINES, captionHeight, captionMetrics, setTextBoxes } from '../scene/factory/stageText'
+import { PHASES_BAR } from '../stageRoom/testkit'
 import { startShell } from '../store/shellChoice'
 import { messageLife, useUI } from '../store/uiStore'
 import { barPlacedAnew } from './chrome/barPlaced'
@@ -27,6 +28,13 @@ import { Toasts } from './Toasts'
  * go when presenting is over. The rules themselves are pure and tested in chrome/toastList.test.ts; this is
  * the wiring, with the app's own store and clock.
  */
+
+/** What a row says is declared to the stage's room; while it says nothing, the room's own last pass. */
+const declared = vi.hoisted(() => ({ things: null as readonly unknown[] | null }))
+vi.mock('../scene/stageRoom/room', async (original) => {
+  const real = await original<typeof import('../scene/stageRoom/room')>()
+  return { ...real, room: { ...real.room, last: () => (declared.things ? { input: { things: declared.things }, places: new Map() } : real.room.last()) } }
+})
 
 let host: HTMLDivElement
 let root: Root
@@ -251,6 +259,47 @@ describe('the messages keep clear of an open dialog, of the bar over a selection
     inView('build')
     say()
     expect(lift()).toBe(0)
+  })
+
+  describe('in the view “Phases”, flat, with a row of bars along the foot of the stage', () => {
+    const FOOT_BARS: WindowBox = { left: 445, top: 646, right: 972, bottom: 684 }
+
+    beforeEach(() => {
+      const canvas = document.createElement('canvas')
+      canvas.getBoundingClientRect = () => asRect(STAGE)
+      const size = { width: STAGE.right - STAGE.left, height: STAGE.bottom - STAGE.top }
+      bridge.store = { getState: () => ({ gl: { domElement: canvas }, invalidate: () => {}, size }) } as unknown as RootStore
+      const overlay = onPage(document.createElement('div'), STAGE)
+      overlay.className = 'app__overlay'
+      const bars = document.createElement('div')
+      bars.setAttribute('role', 'toolbar')
+      bars.getBoundingClientRect = () => asRect(FOOT_BARS)
+      overlay.append(bars)
+      act(() => useUI.setState({ appMode: 'factory', factoryView: 'phases' }))
+    })
+
+    afterEach(() => {
+      declared.things = null
+    })
+
+    it('stand under the drawing, their foot the gap over the bars, while the view keeps the band of a selection’s tools free there', () => {
+      declared.things = [PHASES_BAR]
+      say()
+      expect(USUAL.bottom - lift()).toBe(FOOT_BARS.top - CLEAR)
+    })
+
+    it('stand where the sheet puts them where the view keeps no band', () => {
+      declared.things = [{ ...PHASES_BAR, room: 'none' }]
+      say()
+      expect(lift()).toBe(0)
+    })
+
+    it('stand where the sheet puts them, over an open dialog, while a dialog is open', () => {
+      declared.things = [PHASES_BAR]
+      act(() => useUI.getState().openDialog('examples'))
+      say()
+      expect(lift()).toBe(0)
+    })
   })
 
   it('stand above the top edge of an open dialog they would lie on, from the moment they come', () => {

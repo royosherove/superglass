@@ -495,7 +495,7 @@ superglass export ticket-line --what bottleneck --scenario "A busy day" --format
 | --- | --- |
 | `superglass catalogue [--group <section>] [--search <words>] [--kinds] [--theme <theme>] [--packs] [--pack <folder>]` | the shape kinds and the concepts (ready-made shapes, by section) there are to draw with. Sizes are those of a shape theme (`--theme`; default `tiles`, what new diagrams start with): a concept the theme draws as a picture is listed with the shape `picture`. `--group` takes a section, `AWS` or one of AWS's categories. `--packs` lists the packs of shapes and the icon sets (what `--theme` calls shape themes): each folder with its name, its count of shapes and what it is in one sentence. `--pack <folder>` prints one pack's page: what it is, when to use it and what each of its shapes means; it takes the folder (`c4`, `kiro`, `ci-cd`) or the name. Both answer for what comes with Superglass, not for a pack of your own workspace. Needs no server. |
 
-**AWS's services** and their parts are concepts too (340 of them in AWS's 24 categories, each drawn with AWS's own
+**AWS's services** and their parts are concepts too (345 of them in AWS's 24 categories, each drawn with AWS's own
 icon; their ids begin `aws-`, and AWS Bedrock is `bedrock`). `superglass catalogue` does not list them unasked: after
 the catalogue it prints one line that says how many there are and how to see them, and one line that says the
 same of AWS CloudFormation's resource types, which are concepts by AWS's own name of each (`AWS::S3::Bucket`).

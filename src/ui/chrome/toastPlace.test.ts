@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { CLEAR, liftClearOf, liftClearWhereFree, WINDOW_EDGE } from './toastPlace'
+import { CLEAR, downIntoBand, liftClearOf, liftClearWhereFree, WINDOW_EDGE } from './toastPlace'
 import type { WindowBox } from './toastPlace'
 
 /** One message of one line where the sheet puts it in a window of 1280 x 720: the bottom centre of the stage. */
@@ -107,5 +107,39 @@ describe('liftClearWhereFree: the shape the marker stands on gives way where no 
     const whole: WindowBox = { left: 200, top: 0, right: 900, bottom: 720 }
     const itsName: WindowBox = { left: 400, top: 540, right: 700, bottom: 600 }
     expect(top(liftClearWhereFree(USUAL, [itsName], [whole]))).toBe(itsName.top - CLEAR - HEIGHT)
+  })
+})
+
+describe('downIntoBand', () => {
+  /** The strip a view keeps free under its drawing, as wide as the stage: it ends where the bars along the stage's foot begin. */
+  const BAND: WindowBox = { left: 52, top: 574, right: 984, bottom: 646 }
+  const FOOT_BARS: WindowBox = { left: 445, top: BAND.bottom, right: 972, bottom: 684 }
+  /** The legend's chip: in the band, at the stage's left edge, beside the messages. */
+  const BESIDE: WindowBox = { left: 64, top: 604, right: 218, bottom: 638 }
+  const moved = (usual: WindowBox, down: number): WindowBox => ({ ...usual, top: usual.top + down, bottom: usual.bottom + down })
+
+  it('stands the messages in the band under the drawing, their foot the gap over the bars, where the band holds them whole and nothing floats in it across them', () => {
+    expect(moved(USUAL, downIntoBand(USUAL, BAND, [FOOT_BARS, BESIDE]))).toMatchObject({ top: BAND.bottom - CLEAR - HEIGHT, bottom: BAND.bottom - CLEAR })
+  })
+
+  it('leaves them where the sheet puts them where a bar floats in the band across them', () => {
+    const cameraRow = { left: 600, top: 600, right: 972, bottom: 638 }
+    expect(downIntoBand(USUAL, BAND, [FOOT_BARS, cameraRow])).toBe(0)
+  })
+
+  it('leaves them where the sheet puts them where they are taller than the band', () => {
+    const fits = { ...USUAL, top: USUAL.bottom - (BAND.bottom - BAND.top - CLEAR) }
+    expect(moved(fits, downIntoBand(fits, BAND, [])).top).toBe(BAND.top)
+    expect(downIntoBand({ ...fits, top: fits.top - 1 }, BAND, [])).toBe(0)
+  })
+
+  it('leaves them where the sheet puts them where the fit keeps no band', () => {
+    expect(downIntoBand(USUAL, null, [FOOT_BARS])).toBe(0)
+  })
+
+  it('lifts them over the bar of a selection from the band as from the usual place', () => {
+    const bar = { left: 400, top: 600, right: 700, bottom: 638 }
+    const inBand = moved(USUAL, downIntoBand(USUAL, BAND, [FOOT_BARS]))
+    expect(inBand.bottom - liftClearWhereFree(inBand, [bar], [])).toBe(bar.top - CLEAR)
   })
 })

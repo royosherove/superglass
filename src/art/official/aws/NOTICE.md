@@ -109,7 +109,9 @@ every service icon of the package but the second file of three services that hav
 Compute, Amazon Kinesis Video Streams in Media Services, AWS Marketplace "Dark"). 76 are in `first/` (what the app
 loads at once) and 227 in `rest/` (loaded the first time one of them is asked for). `index.json` lists each with
 the colour of its square, and every concept that is drawn with the icon of its service because AWS has no icon
-for the part itself (Amazon Bedrock AgentCore Runtime carries Amazon Bedrock AgentCore's).
+for the part itself (Amazon Bedrock AgentCore Runtime carries Amazon Bedrock AgentCore's). Five parts of AWS
+Continuum have no icon in this package: they are drawn with AWS's icon of AWS Security Agent, the part that AWS
+now names Continuum for penetration testing.
 
 And one icon that is not in the package: AWS's architecture icon of AWS Context
 (`AWS-Context_Architecture-Icon/64/Arch_AWS-Context_64.svg`: a white sign on AWS's purple square), which the

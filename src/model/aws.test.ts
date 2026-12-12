@@ -3,7 +3,7 @@ import { deflateSync, gzipSync } from 'node:zlib'
 import { describe, expect, it } from 'vitest'
 import { CLASSIC_THEME, officialConceptIds, shapeThemes } from '../art'
 import { fontVariant, layoutText } from '../scene/nodes/textFit'
-import { AWS_CATEGORY_TABLE, AWS_HEADINGS, AWS_ROWS, AWS_TODAY } from './aws'
+import { AWS_CATEGORY_TABLE, AWS_HEADINGS, AWS_NAMED_BEFORE, AWS_ROWS, AWS_TODAY, awsNameBefore } from './aws'
 import {
   AWS_CATEGORIES,
   AWS_CONCEPTS,
@@ -25,8 +25,8 @@ import { parseDocument, serializeDocument } from './validate'
 /** The concepts of the catalogue that are AWS's own: they keep their rows in `CONCEPTS`. */
 const TODAY = ['bedrock', 'codepipeline', 'sagemaker-endpoint']
 
-/** The one row whose label stands on three lines: the inventory marks it (`labelLines: 3`). */
-const THREE_LINES = ['aws-elemental-appliances-software']
+/** The rows whose label stands on three lines: the first is marked so in the inventory (`labelLines: 3`), the second is a name of five words. */
+const THREE_LINES = ['aws-elemental-appliances-software', 'aws-continuum-software-supply-chain']
 
 /**
  * Rows of the inventory kept out: marked "not sure", and nothing on the disk confirms the name.
@@ -51,9 +51,9 @@ function docWith(...concepts: string[]): { doc: ArchDocument; nodes: NodeItem[] 
 }
 
 describe('the AWS concepts: a list of its own', () => {
-  it('is 337 rows beside the 266 of the catalogue, with the three of today marked', () => {
-    expect(AWS_CONCEPTS).toHaveLength(337)
-    expect(AWS_ROWS).toHaveLength(337)
+  it('is 342 rows beside the 266 of the catalogue, with the three of today marked', () => {
+    expect(AWS_CONCEPTS).toHaveLength(342)
+    expect(AWS_ROWS).toHaveLength(342)
     expect(CONCEPTS).toHaveLength(266)
     expect(CONCEPTS.filter((concept) => concept.aws).map((concept) => concept.id).sort()).toEqual([...TODAY].sort())
     expect(AWS_TODAY.map((row) => row[0]).sort()).toEqual([...TODAY].sort())
@@ -319,5 +319,31 @@ describe('what the table costs', () => {
     /** What the app's first download was at checkpoint 4, before either seat: bytes, gzip. */
     const BEFORE = 1_396_684
     expect((table + pictures) / BEFORE).toBeLessThan(0.07)
+  })
+})
+
+describe('the name a service had before AWS renamed it', () => {
+  it('stands beside an id of the table, and is no name, label or short word that a service has today', () => {
+    const today = new Set(AWS_CONCEPTS.flatMap((concept) => [concept.name, concept.label, concept.aws?.short ?? concept.name]).map(nameKey))
+    expect(AWS_NAMED_BEFORE.length).toBeGreaterThan(0)
+    expect(AWS_NAMED_BEFORE.filter(([id, name]) => conceptById(id)?.aws === undefined || today.has(nameKey(name)))).toEqual([])
+  })
+
+  it('is answered by the id, and a service that was never renamed has none', () => {
+    expect(AWS_NAMED_BEFORE.map(([id]) => awsNameBefore(id))).toEqual(AWS_NAMED_BEFORE.map(([, name]) => name))
+    expect(awsNameBefore('aws-lambda')).toBeUndefined()
+  })
+
+  it('leaves a drawing that was saved under it as it was saved: read back with no repair, the label under the shape its own, in a picture theme and in Classic', () => {
+    for (const theme of ['tiles', CLASSIC_THEME]) {
+      const doc = createDocument('Saved before the rename')
+      for (const [id, name] of AWS_NAMED_BEFORE) doc.nodes[id] = { ...createNode({ concept: id, layerId: doc.groundLayerId, id, theme }), label: name }
+      const text = serializeDocument(doc)
+      const read = parseDocument(JSON.parse(text))
+      expect(read.repairs, theme).toBe(0)
+      expect(read.warnings, theme).toEqual([])
+      expect(serializeDocument(read.doc), theme).toBe(text)
+      expect(Object.values(read.doc.nodes).map((node) => node.label), theme).toEqual(AWS_NAMED_BEFORE.map(([, name]) => name))
+    }
   })
 })

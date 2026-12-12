@@ -36,9 +36,9 @@ describe('the index of the official pictures', () => {
     for (const set of ['first', 'rest', 'resources']) expect(readdirSync(at(set)).filter((name) => !name.endsWith('.svg')), set).toEqual([])
   })
 
-  it('gives every concept that has no picture of its own the picture of its service', () => {
+  it('gives every concept that has no picture of its own the picture of its service, and a part of AWS Continuum that of the part that has one', () => {
     const carriers = Object.keys(index.carries)
-    expect(carriers).toHaveLength(44)
+    expect(carriers).toHaveLength(49)
     for (const concept of carriers) {
       expect(ids, concept).toContain(index.carries[concept])
       expect(ids, concept).not.toContain(concept)
@@ -46,6 +46,7 @@ describe('the index of the official pictures', () => {
     expect(index.carries['sagemaker-endpoint']).toBe('aws-sagemaker-ai')
     expect(index.carries['aws-bedrock-agentcore-runtime']).toBe('aws-bedrock-agentcore')
     expect(index.carries['aws-bedrock-anthropic-claude']).toBe('bedrock')
+    expect(index.carries['aws-continuum-threats']).toBe('aws-security-agent')
     expect(officialConceptIds()).toEqual([...ids, ...carriers].sort())
     // The two services the catalogue had before keep its ids: there is no second concept for either.
     expect(ids).toContain('bedrock')

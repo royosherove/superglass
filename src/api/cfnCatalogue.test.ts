@@ -78,7 +78,7 @@ describe('the resource types a search of the catalogue names', () => {
 
   it('leaves the catalogue what it was: no type in any of its lists, nor in a search by words', () => {
     const full = catalogue()
-    expect(full.aws.concepts).toHaveLength(340)
+    expect(full.aws.concepts).toHaveLength(345)
     expect(JSON.stringify(full)).not.toContain('::')
     expect(findConcepts('AWS::S3').some((concept) => concept.id.includes('::'))).toBe(false)
     expect(cfnTypeCount()).toBe(cfnTypes().length)

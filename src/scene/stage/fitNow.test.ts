@@ -3,7 +3,7 @@ import { TOOLS_BAND } from '../../stageRoom'
 import type { Declared } from '../../stageRoom'
 import { PHASES_BAR, PIN_ROOM } from '../../stageRoom/testkit'
 import { phasesFixture } from '../../model/phasesFixture'
-import { fitInRoom, shapesFramedAlone } from './fitNow'
+import { bandAtFoot, fitInRoom, shapesFramedAlone } from './fitNow'
 
 const told = vi.hoisted(() => ({ things: null as readonly unknown[] | null }))
 vi.mock('../stageRoom/room', () => ({ room: { last: () => (told.things ? { input: { things: told.things }, places: new Map() } : null) } }))
@@ -48,5 +48,21 @@ describe('what a framing goes into', () => {
     says([PHASES_BAR])
     const top = PHASES_BAR.gap + PHASES_BAR.sizes[0].height + PIN_ROOM
     expect(fitInRoom(STAGE, null)).toEqual({ x: 0, y: top, width: 1440, height: 720 - TOOLS_BAND - top })
+  })
+
+  it('says the band it keeps at the foot for a selection’s tools: from the fit’s foot to the free part’s', () => {
+    says([PHASES_BAR])
+    expect(bandAtFoot(STAGE, FREE)).toEqual({ x: 300, y: 674 - TOOLS_BAND, width: 1140, height: TOOLS_BAND })
+    expect(bandAtFoot(STAGE, null)).toEqual({ x: 0, y: 720 - TOOLS_BAND, width: 1440, height: TOOLS_BAND })
+  })
+
+  it('says no band where nothing is worked, where no thing keeps its room and on a stage too low for one', () => {
+    says(null)
+    expect(bandAtFoot(STAGE, FREE)).toBeNull()
+    expect(bandAtFoot(STAGE, null)).toBeNull()
+    says([{ ...PHASES_BAR, room: 'none' }])
+    expect(bandAtFoot(STAGE, FREE)).toBeNull()
+    says([PHASES_BAR])
+    expect(bandAtFoot({ width: 1440, height: 150 }, null)).toBeNull()
   })
 })

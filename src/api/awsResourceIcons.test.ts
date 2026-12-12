@@ -159,7 +159,7 @@ describe('the catalogue is what it was', () => {
     const full = catalogue()
     const icons = new Set(AWS_RESOURCE_ROWS.map(([id]) => id))
     expect([...full.concepts, ...full.aws.concepts].filter((concept) => icons.has(concept.id))).toEqual([])
-    expect(full.aws.concepts).toHaveLength(340)
+    expect(full.aws.concepts).toHaveLength(345)
     for (const search of ['s3 bucket', 'bucket', 'iam role', 'lambda function']) expect(findConcepts(search).filter((concept) => icons.has(concept.id)), search).toEqual([])
   })
 })

@@ -37,14 +37,14 @@ describe("AWS's resource icons where shapes are chosen", () => {
       expect(found.lastIndexOf(false), word).toBeLessThan(found.indexOf(true) < 0 ? found.length : found.indexOf(true))
     }
     // The vendor's word alone lists the services, as it did.
-    expect(searchAws(forLibrary, 'aws').entries).toHaveLength(340)
+    expect(searchAws(forLibrary, 'aws').entries).toHaveLength(345)
     const first = forLibrary.findIndex((entry) => entry.id.startsWith('aws-res-'))
     expect(forLibrary.slice(0, first).some((entry) => entry.id.startsWith('aws-res-'))).toBe(false)
     expect(forLibrary.slice(first).every((entry) => entry.id.startsWith('aws-res-'))).toBe(true)
-    expect(forLibrary).toHaveLength(340 + AWS_RESOURCE_CONCEPTS.length)
+    expect(forLibrary).toHaveLength(345 + AWS_RESOURCE_CONCEPTS.length)
   })
 
   it('are not yet listed in the categories of the door "AWS", which lists the services', () => {
-    expect(awsEntries(TILES)).toHaveLength(340)
+    expect(awsEntries(TILES)).toHaveLength(345)
   })
 })

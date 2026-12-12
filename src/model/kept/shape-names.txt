@@ -601,3 +601,9 @@ GitHub Issues	github-issues
 Octopus Deploy	octopus-deploy
 Datadog	datadog
 E2B	e2b
+AWS Continuum for penetration testing	aws-security-agent
+AWS Continuum for code vulnerabilities	aws-continuum-code-vulnerabilities
+AWS Continuum for software supply chain	aws-continuum-software-supply-chain
+AWS Continuum for agents	aws-continuum-agents
+AWS Continuum for threats	aws-continuum-threats
+AWS Continuum web app	aws-continuum-web-app

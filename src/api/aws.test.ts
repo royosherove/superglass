@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { defaultShapeTheme, officialArtReady, shapeThemes } from '../art/registry'
 import { renderSvg } from '../export/svg'
+import { AWS_NAMED_BEFORE } from '../model/aws'
 import { AWS_CATEGORIES, AWS_CONCEPTS, CONCEPT_GROUPS, CONCEPTS, createDocument, createNode } from '../model/defaults'
 import type { ArchDocument, NodeItem } from '../model/types'
 import { awsForLibrary, awsListed, searchWithAws } from '../ui/rail/aws'
@@ -84,7 +85,7 @@ describe('the catalogue with AWS\'s set', () => {
     expect(aws.categories[0]).toBe('Artificial Intelligence')
     expect(ids(aws.concepts)).toEqual(awsListed().map((concept) => concept.id))
     expect(aws.concepts).toHaveLength(AWS_CONCEPTS.length + OF_TODAY.length)
-    expect(aws.concepts).toHaveLength(340)
+    expect(aws.concepts).toHaveLength(345)
     expect(new Set(ids(aws.concepts)).size).toBe(aws.concepts.length)
     for (const concept of aws.concepts) {
       expect(aws.categories, concept.id).toContain(concept.category)
@@ -161,7 +162,7 @@ describe('the catalogue with AWS\'s set', () => {
     answer[0].size.width = 1
     answer[0].hint = 'changed'
     answer.length = 3
-    expect(fresh.listAwsConcepts('slate')).toHaveLength(340)
+    expect(fresh.listAwsConcepts('slate')).toHaveLength(345)
     expect(fresh.listAwsConcepts('slate')[0]).toMatchObject({ id: 'bedrock', size: { width: 100 }, hint: 'LLM inference on AWS Bedrock' })
   })
 
@@ -827,5 +828,22 @@ describe('no operation turns AWS\'s icon', () => {
     const kept = applyOps(turned, [{ op: 'setSettings', shapeTheme: 'slate' }])
     expect(kept.doc.nodes.icon.rotation).toBe(15)
     expect(kept.warnings).toEqual([])
+  })
+})
+
+describe('a service that AWS renamed', () => {
+  it('is the first answer of a search for the name it had, with the vendor\'s word and without it', () => {
+    for (const [id, name] of AWS_NAMED_BEFORE) {
+      expect(ids(findConcepts(name))[0], name).toBe(id)
+      expect(ids(findConcepts(name.replace(/^AWS /, '').toLowerCase()))[0], name).toBe(id)
+    }
+  })
+
+  it('is what an operation makes of the name it had, in any case', () => {
+    const made = applyOps(
+      blank(),
+      AWS_NAMED_BEFORE.flatMap(([, name]) => [name, name.toLowerCase(), name.toUpperCase()]).map((concept, at) => ({ op: 'addShape' as const, id: `n${at}`, concept })),
+    ).doc
+    expect(Object.values(made.nodes).map((node) => node.concept)).toEqual(AWS_NAMED_BEFORE.flatMap(([id]) => [id, id, id]))
   })
 })

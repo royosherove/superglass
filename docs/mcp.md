@@ -152,13 +152,13 @@ the id. A person counts ROWS: "row 5" of their list is the fifth step line of th
 With `dryRun` the answer of `apply_ops`, `update_where` and `layout_diagram` begins "Dry run: nothing was changed.", lists what
 would happen, and ends with the revision the diagram is still at.
 
-**AWS's services are concepts too, and `get_catalogue` lists them only when asked.** There are 340 of them in AWS's
+**AWS's services are concepts too, and `get_catalogue` lists them only when asked.** There are 345 of them in AWS's
 24 categories (AWS Bedrock, its parts and the model families it serves, AgentCore and its parts, Nova, Q,
 SageMaker AI, and every service of AWS's icon package), each drawn with AWS's own icon. An agent calls
 `get_catalogue` before every drawing, so the overview does not list them: after the sections it says one line,
 
 ```
-AWS: 340 concepts in 24 categories, drawn with AWS's own icons (ids begin aws-; AWS Bedrock is bedrock). Ask with group "AWS" for the ids by category, with a category such as "Artificial Intelligence" for what each is, or with "search".
+AWS: 345 concepts in 24 categories, drawn with AWS's own icons (ids begin aws-; AWS Bedrock is bedrock). Ask with group "AWS" for the ids by category, with a category such as "Artificial Intelligence" for what each is, or with "search".
 ```
 
 and `details: true` alone says the same line. A second line says that the 1,843 resource types of AWS

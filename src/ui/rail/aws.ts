@@ -1,5 +1,5 @@
 import { CLASSIC_THEME } from '../../art'
-import { AWS_HEADINGS, AWS_TODAY } from '../../model/aws'
+import { AWS_HEADINGS, AWS_TODAY, awsNameBefore } from '../../model/aws'
 import { cfnType } from '../../model/cfn'
 import { cfnTypesByName, cfnTypesByWords, namesCfnType, soughtCfnTypes } from '../../model/cfnFind'
 import { AWS_CATEGORIES, AWS_CONCEPTS, AWS_RESOURCE_CONCEPTS, conceptById, conceptLook } from '../../model/defaults'
@@ -205,6 +205,12 @@ export function searchAws<T extends LibraryEntry>(entries: readonly T[], query: 
   return { entries: [...found.entries, ...parts.entries], best: found.entries.length > 0 || parts.best < 0 ? found.best : parts.best }
 }
 
+/** What an entry is found by as its name: for a service that AWS renamed, the name it had and then its name of today, so the old name finds it as its name did. */
+function withNameBefore(entry: LibraryEntry): string {
+  const before = awsNameBefore(entry.id)
+  return before === undefined ? entry.name : `${whole(before)} ${entry.name}`
+}
+
 /** The search of one list of AWS's entries: the services, or the resource icons. */
 function searchEntries<T extends LibraryEntry>(entries: readonly T[], query: string): { entries: T[]; best: number } {
   // "Amazon S3", "AWS Lambda" and "Claude in Amazon Bedrock" are looked for as "S3", "Lambda" and "Claude in
@@ -218,7 +224,7 @@ function searchEntries<T extends LibraryEntry>(entries: readonly T[], query: str
   const narrow = words(typed).some((term) => term.length === 1)
   const byId = new Map(entries.map((entry) => [entry.id, entry]))
   const found = searchLibrary(
-    entries.map((entry) => ({ ...entry, hint: narrow ? '' : withoutVendor(entry.hint), group: narrow ? '' : entry.group })),
+    entries.map((entry) => ({ ...entry, name: withNameBefore(entry), hint: narrow ? '' : withoutVendor(entry.hint), group: narrow ? '' : entry.group })),
     typed,
   )
   const matches = found.entries.flatMap((entry) => byId.get(entry.id) ?? [])
@@ -227,7 +233,7 @@ function searchEntries<T extends LibraryEntry>(entries: readonly T[], query: str
   return { entries: matches, best: exact >= 0 ? exact : found.best }
 }
 
-/** Position in `entries` of the AWS entry whose short word, label or name was typed whole, ignoring case and a leading "Amazon" or "AWS"; −1 when there is none. */
+/** Position in `entries` of the AWS entry whose short word, label, name or name before AWS renamed it was typed whole, ignoring case and a leading "Amazon" or "AWS"; −1 when there is none. */
 export function typedWhole(entries: readonly LibraryEntry[], query: string): number {
   const typed = whole(query)
   if (typed === '') return -1
@@ -237,7 +243,7 @@ export function typedWhole(entries: readonly LibraryEntry[], query: string): num
     if (whole(entry.name) === typed) return i
     if (byName >= 0) continue
     const concept = conceptById(entry.id)
-    if (concept && (whole(concept.name) === typed || whole(concept.label) === typed)) byName = i
+    if (concept && [concept.name, concept.label, awsNameBefore(entry.id) ?? ''].some((name) => whole(name) === typed)) byName = i
   }
   return byName
 }

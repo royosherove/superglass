@@ -2095,7 +2095,9 @@ of its tool line shows the same families (4.28), and "Classic bars here" brings 
   as in a factory, a hint) from which the catalogue's AWS part is made (`AWS_CONCEPTS` in `model/defaults.ts`).
   The table keeps AWS's own names, and a concept says them in the app's wording (`awsWording`: "AWS" where AWS
   writes "Amazon" before a name, as people say it), so the library, the list of commands, an exported file and
-  the API read one wording. AWS's resource icons (a bucket, a Lambda function) are concepts made the same way
+  the API read one wording. A service that AWS renamed keeps its id, and the name it had stands in one table
+  (`AWS_NAMED_BEFORE`), read wherever a concept is found by a written or a typed name: an operation, the search
+  of AWS services and of the Library, and the list of commands through `commands/oldTitles.ts`. AWS's resource icons (a bucket, a Lambda function) are concepts made the same way
   from a table of their own (`AWS_RESOURCE_ROWS` of `src/model/awsResources.ts`, `AWS_RESOURCE_CONCEPTS`):
   named "service: part", found by the part, and run as a `service`.
   The services stand behind a door of their own on the rail, "AWS" (in the simple UI, which has no rail, the

@@ -1,4 +1,4 @@
-import { awsOwnWords } from '../model/aws'
+import { awsNameBefore, awsOwnWords } from '../model/aws'
 import { cfnTypes } from '../model/cfn'
 import { namesCfnType } from '../model/cfnFind'
 import { AWS_CONCEPTS, AWS_RESOURCE_CONCEPTS, conceptById, CONCEPTS } from '../model/defaults'
@@ -100,7 +100,7 @@ export function findConcept(fail: Fail, written: string): ConceptSpec {
   // are the same but for their case and their blanks, so what was written may be as long as a text may be: it is
   // read once, not once for each name that it is held against. An icon's name is the same without its colon too.
   const key = nameKey(written)
-  const named = (spec: ConceptSpec): boolean => [spec.name, awsOwnWords(spec.id).name].some((name) => name !== undefined && nameKey(name) === key)
+  const named = (spec: ConceptSpec): boolean => [spec.name, awsOwnWords(spec.id).name, awsNameBefore(spec.id)].some((name) => name !== undefined && nameKey(name) === key)
   const concept = conceptById(written) ?? CONCEPTS.find(named) ?? AWS_CONCEPTS.find(named) ?? iconNamed(written)
   if (concept) return concept
   // The id of a copied pack's shape that is not laid (the server lays none) is said as what it is: a shape of the

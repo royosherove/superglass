@@ -18,7 +18,23 @@ import type { StagePart, Viewport } from './math'
 export function fitInRoom(stage: Viewport, free: StagePart | null): StagePart | null {
   const last = room.last()
   if (!last || !fitIsWorked(last.input.things)) return free
-  return roomFit(stage, free ?? { x: 0, y: 0, width: stage.width, height: stage.height }, last.input.things, last.places)
+  return roomFit(stage, free ?? wholeOf(stage), last.input.things, last.places)
+}
+
+const wholeOf = (stage: Viewport): StagePart => ({ x: 0, y: 0, width: stage.width, height: stage.height })
+
+/**
+ * THE BAND THAT SUCH A FRAMING KEEPS AT THE STAGE'S FOOT for the tools of a selection: from the foot of
+ * `fitInRoom` to the foot of the free part, as wide as the free part. Null where the framing keeps none: nothing
+ * declared is worked, no thing keeps its room, or the stage is too low for the band. Whatever stands in it
+ * (the messages of the app: ui/Toasts.tsx) lies on nothing that was framed.
+ */
+export function bandAtFoot(stage: Viewport, free: StagePart | null): StagePart | null {
+  const fit = fitInRoom(stage, free)
+  const part = free ?? wholeOf(stage)
+  const top = fit ? fit.y + fit.height : Infinity
+  const foot = part.y + part.height
+  return foot > top ? { x: part.x, y: top, width: part.width, height: foot - top } : null
 }
 
 /**

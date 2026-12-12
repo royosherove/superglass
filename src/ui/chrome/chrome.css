@@ -866,7 +866,8 @@ button.chrome-status__palette[hidden] {
  * Bottom centre of the stage: the container is one more item of the app shell's grid, laid over the stage
  * cell (its `stage` area), so it follows the stage as panels come and go without measuring anything.
  * It floats clear of what lives along the stage's bottom edge: two rows of floating bars (the view bars,
- * the flow bar and its readout) and the gaps around them.
+ * the flow bar and its readout) and the gaps around them. Where a view keeps a band free under its drawing,
+ * just over those bars (the view "Phases", flat), Toasts.tsx moves the messages down into that band.
  */
 .chrome-toasts {
   --toolbar-h: calc(var(--control-h) + 2 * var(--sp-1) + 2px);
@@ -883,9 +884,10 @@ button.chrome-status__palette[hidden] {
   margin-bottom: calc(var(--sp-3) + 2 * var(--toolbar-h) + 6px + var(--sp-2));
   /*
    * Three things are never under a message: an open dialog, the bar over a selection, and in Story the
-   * caption's room. Toasts.tsx reads the page and says how far up the messages go to lie on none of them;
-   * wherever the rules below put them, they are moved by that. Nothing is said, and nothing moves, while they
-   * are clear as they stand.
+   * caption's room. Toasts.tsx reads the page and says how far up the messages go to lie on none of them
+   * (below zero: down, as into the band a view keeps free under its drawing); wherever the rules below put
+   * them, they are moved by that. Nothing is said, and nothing moves, while they stand where the sheet puts
+   * them, clear.
    */
   translate: 0 calc(-1 * var(--chrome-toasts-lift, 0px));
   pointer-events: none;

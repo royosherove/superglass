@@ -74,7 +74,7 @@ afterAll(async () => {
 describe('get_catalogue with no arguments', () => {
   it('says one line of AWS\'s set after the sections and one of the resource types, the counts read from the lists, and lists none of them', async () => {
     const overview = (await call('get_catalogue')).text
-    expect(LINE).toBe(awsSetLine({ concepts: 340, categories: 24 }))
+    expect(LINE).toBe(awsSetLine({ concepts: 345, categories: 24 }))
     expect(TYPES_LINE).toBe(cfnTypesLine(cfnTypes().length))
     expect(times(overview, LINE)).toBe(1)
     expect(times(overview, '::')).toBe(times(TYPES_LINE, '::'))
@@ -187,7 +187,7 @@ describe('get_catalogue, asked for AWS\'s set', () => {
     expect(categories[0].startsWith('- Artificial Intelligence: bedrock, aws-bedrock-agents, ')).toBe(true)
     const listed = categories.flatMap((line) => line.slice(line.indexOf(': ') + 2).split(', '))
     expect(listed).toEqual(SET.map((concept) => concept.id))
-    expect(listed).toHaveLength(340)
+    expect(listed).toHaveLength(345)
     expect(listed).toContain('bedrock')
     expect(listed).toContain('codepipeline')
     // Asked for, so paid for: the ids alone, and nothing of the rest of the catalogue.

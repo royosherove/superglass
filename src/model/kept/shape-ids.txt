@@ -561,7 +561,12 @@ aws-cognito
 aws-secrets-manager
 aws-key-management-service
 aws-waf
+aws-continuum-code-vulnerabilities
 aws-security-agent
+aws-continuum-software-supply-chain
+aws-continuum-agents
+aws-continuum-threats
+aws-continuum-web-app
 aws-certificate-manager
 aws-artifact
 aws-audit-manager

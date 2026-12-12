@@ -209,7 +209,7 @@ factories (agents, harnesses such as `claude-code` and `kiro-cli`, triggers, mod
 architecture (`service`, `database`, `queue`, `gateway`…). Prefer concepts: they make a diagram read well with no
 styling.
 
-**AWS's services** and their parts are concepts too, in a list of their own: `aws.concepts`, 340 of them in AWS's
+**AWS's services** and their parts are concepts too, in a list of their own: `aws.concepts`, 345 of them in AWS's
 24 categories (`aws.categories`, Artificial Intelligence first: AWS Bedrock, its parts and the model families
 it serves, AgentCore and its parts, Nova, Q, SageMaker AI; then every service of AWS's icon package). Each is a
 concept like the others, with two fields more: `category`, where AWS shelves it, and `short`, what people call it

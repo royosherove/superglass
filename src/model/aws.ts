@@ -5,7 +5,8 @@ import { AWS_RESOURCE_ROWS, awsResourceName } from './awsResources'
  * defaults.ts), in the order the AWS part of the library lists it. The names are AWS's own, as its icon package
  * of 31 July 2026 writes them; a part of a service (Amazon Bedrock AgentCore Runtime, Amazon Nova Pro) has no
  * icon of its own and carries its service's. The app says each in its own wording, "AWS" for the vendor's word
- * (`awsWording` below turns them where a concept is made): the examples below are the table's.
+ * (`awsWording` below turns them where a concept is made): the examples below are the table's. A service that AWS
+ * renamed keeps its id and is still found by the name it had (`AWS_NAMED_BEFORE`).
  *
  * A row is [id, name, label, short, category, like, hint]:
  * - name: AWS's whole name ("Amazon Simple Storage Service"): the tooltip, the palette and every sentence say it.
@@ -111,6 +112,18 @@ export function awsOwnWords(id: string): AwsOwnWords {
     ...AWS_RESOURCE_ROWS.map((row) => [row[0], otherwiseWorded(awsResourceName(row), row[1] === '' ? '' : row[2])] as const),
   ])
   return ownWords.get(id) ?? {}
+}
+
+/**
+ * The name a service had before AWS renamed it, by the service's id, which never changes: whoever finds a concept by a written or a typed name asks
+ * `awsNameBefore` too, so a script, a drawing's reader and a person who learned the old name still get the service. The next service that AWS renames is one
+ * row here and one pair in the test of src/commands/oldTitles.ts.
+ */
+export const AWS_NAMED_BEFORE: ReadonlyArray<readonly [id: string, name: string]> = [['aws-security-agent', 'AWS Security Agent']]
+
+/** The name a service of AWS had before it was renamed; undefined for one that was never renamed. */
+export function awsNameBefore(id: string): string | undefined {
+  return AWS_NAMED_BEFORE.find(([service]) => service === id)?.[1]
 }
 
 // prettier-ignore
@@ -412,7 +425,12 @@ export const AWS_ROWS: readonly AwsRow[] = [
   ['aws-secrets-manager', 'AWS Secrets Manager', '', 'Secrets Manager', 'Security & Identity', 'credential-vault', 'Keeps secrets and rotates them'],
   ['aws-key-management-service', 'AWS Key Management Service', 'AWS KMS', 'KMS', 'Security & Identity', 'credential-vault', 'Creates and controls encryption keys'],
   ['aws-waf', 'AWS WAF', '', 'WAF', 'Security & Identity', 'egress-gateway', 'Filters web requests by rules before they reach your app'],
-  ['aws-security-agent', 'AWS Security Agent', '', 'Security Agent', 'Security & Identity', 'always-on-agent', 'An agent that reviews designs and code for security and tests apps'],
+  ['aws-continuum-code-vulnerabilities', 'AWS Continuum for code vulnerabilities', '', 'Continuum for code vulnerabilities', 'Security & Identity', 'always-on-agent', 'Finds vulnerabilities in your own code and opens pull requests with fixes'],
+  ['aws-security-agent', 'AWS Continuum for penetration testing', '', 'Continuum for penetration testing', 'Security & Identity', 'always-on-agent', 'Runs penetration tests on your apps and reports proven weaknesses with fixes'],
+  ['aws-continuum-software-supply-chain', 'AWS Continuum for software supply chain', '', 'Continuum for software supply chain', 'Security & Identity', 'always-on-agent', 'Checks open-source packages before install and blocks harmful versions'],
+  ['aws-continuum-agents', 'AWS Continuum for agents', '', 'Continuum for agents', 'Security & Identity', 'always-on-agent', 'Finds the AI agents that run in your clouds and flags those with too much access'],
+  ['aws-continuum-threats', 'AWS Continuum for threats', '', 'Continuum for threats', 'Security & Identity', 'always-on-agent', 'Detects and investigates threats in production and can ask a person before it acts'],
+  ['aws-continuum-web-app', 'AWS Continuum web app', '', 'Continuum web app', 'Security & Identity', 'agent-console', 'One place to chat with Continuum, look into what it found and manage fixes'],
   ['aws-certificate-manager', 'AWS Certificate Manager', '', 'ACM', 'Security & Identity', 'credential-vault', 'Issues and renews TLS certificates for your services'],
   ['aws-artifact', 'AWS Artifact', '', 'Artifact', 'Security & Identity', 'audit-log', 'AWS’s compliance reports and agreements, on demand'],
   ['aws-audit-manager', 'AWS Audit Manager', '', 'Audit Manager', 'Security & Identity', 'audit-log', 'Collects evidence for audits, continuously'],

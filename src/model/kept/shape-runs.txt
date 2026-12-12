@@ -562,7 +562,12 @@ aws-cognito {"outcomes":{"allowed":0.97,"denied":0.03}}
 aws-secrets-manager {"by":"system"}
 aws-key-management-service {"by":"system"}
 aws-waf {"outcomes":{"allowed":0.99,"denied":0.01}}
+aws-continuum-code-vulnerabilities {"by":"agent","workers":1,"takes":600,"varies":0.6,"cost":0.9,"tokens":60000,"flaws":0.1}
 aws-security-agent {"by":"agent","workers":1,"takes":600,"varies":0.6,"cost":0.9,"tokens":60000,"flaws":0.1}
+aws-continuum-software-supply-chain {"by":"agent","workers":1,"takes":600,"varies":0.6,"cost":0.9,"tokens":60000,"flaws":0.1}
+aws-continuum-agents {"by":"agent","workers":1,"takes":600,"varies":0.6,"cost":0.9,"tokens":60000,"flaws":0.1}
+aws-continuum-threats {"by":"agent","workers":1,"takes":600,"varies":0.6,"cost":0.9,"tokens":60000,"flaws":0.1}
+aws-continuum-web-app {"by":"system","takes":1}
 aws-certificate-manager {"by":"system"}
 aws-artifact {"by":"system"}
 aws-audit-manager {"by":"system"}

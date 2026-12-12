@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- The AWS shapes now include AWS Continuum, as its six parts: Continuum for code vulnerabilities, Continuum for
+  penetration testing, Continuum for software supply chain, Continuum for agents, Continuum for threats and
+  Continuum web app. Press `/` and type continuum, or open AWS services and look under Security & Identity. AWS
+  Security Agent is now named AWS Continuum for penetration testing: you still find it by its old name, and a
+  drawing that holds it opens unchanged.
+- In the view "Phases", in the flat view, a message stands just above the bars at the foot of the stage, under
+  the drawing. Open an example with phases, such as "A release, rolled out in steps", and press Next phase: the
+  new shapes are in sight at once.
 - In the 3D view, the arch of a loop stands straight up from its layer, however far apart its two shapes are,
   with its dashed line on the floor right under it.
 - File, Browse examples has a new tab, "Factory specs", right after "AI factories". The two examples of the

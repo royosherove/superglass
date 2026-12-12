@@ -561,7 +561,12 @@ aws-cognito 39d8840984cdf1bd
 aws-secrets-manager 8c1de8d082c8e954
 aws-key-management-service a90a702480ba1d98
 aws-waf 2c70aec786105833
-aws-security-agent 55ebae7e264a212a
+aws-continuum-code-vulnerabilities 490a8def0c6882a3
+aws-security-agent 47ad8bf5bd17a069
+aws-continuum-software-supply-chain 6256c764ab6ee760
+aws-continuum-agents cf75d8123c8757e6
+aws-continuum-threats 0ac5f2949de2bc08
+aws-continuum-web-app 4591da468f4269a2
 aws-certificate-manager 08a1e6971d1f2113
 aws-artifact f4430888e45d453c
 aws-audit-manager 2fa8cc516fccdda5
