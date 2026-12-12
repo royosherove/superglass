@@ -364,6 +364,9 @@ export interface HomeLoop {
   color: Color
 }
 
+/** What can be changed of a loop that is there. */
+export type HomeLoopPatch = Partial<Pick<HomeLoop, 'home' | 'end' | 'color'>>
+
 /** The content of one diagram: its layers, shapes, connectors, loops and saved views. */
 export interface DiagramContent {
   /** Ordered bottom → top. */

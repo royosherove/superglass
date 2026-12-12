@@ -1,4 +1,8 @@
-import type { Color, DiagramContent, HomeLoop, ID } from './types'
+import { isHexColor } from './colors'
+import { subDiagramsOf, trailOf } from './diagrams'
+import { liveDiagrams } from './insideEnds'
+import type { ArchDocument, Color, DiagramContent, HomeLoop, HomeLoopPatch, ID } from './types'
+import { LIMITS } from './validate'
 
 /**
  * Loops as people mean them: a thing that runs from its home shape out to its end shape and back (`HomeLoop`).
@@ -16,13 +20,31 @@ type Loops = Pick<DiagramContent, 'nodes' | 'loops'>
  * none (nothing at all, a home that is no text): the writer asks here and must not throw.
  */
 export function homeLoopsOf(content: Loops): HomeLoop[] {
+  return Object.values(content.loops ?? {}).filter(standsIn(content))
+}
+
+/** Whether what a diagram holds as a loop stands in it: its home and its end are both shapes of the diagram. */
+function standsIn(content: Loops): (loop: HomeLoop | null) => boolean {
   const isShape = (id: unknown) => typeof id === 'string' && Object.hasOwn(content.nodes, id)
-  return Object.values(content.loops ?? {}).filter((loop: HomeLoop | null) => isShape(loop?.home) && isShape(loop?.end))
+  return (loop) => isShape(loop?.home) && isShape(loop?.end)
 }
 
 /** Adds the loop to the diagram it is handed, after the loops that are there. The diagram itself is changed. */
 export function putHomeLoop(content: Pick<DiagramContent, 'loops'>, loop: HomeLoop): void {
   content.loops = { ...content.loops, [loop.id]: loop }
+}
+
+/**
+ * Takes the loops with these ids out of the diagram it is handed, and the key with the last of them: a diagram
+ * has loops or no key, never an empty record. The diagram itself is changed; one that has none of them is not.
+ */
+export function dropHomeLoops(content: Pick<DiagramContent, 'loops'>, ids: readonly ID[]): void {
+  const gone = new Set(ids)
+  const all = Object.entries(content.loops ?? {})
+  const kept = all.filter(([id]) => !gone.has(id))
+  if (kept.length === all.length) return
+  if (kept.length === 0) delete content.loops
+  else content.loops = Object.fromEntries(kept)
 }
 
 /** Why there can be no loop from this home to this end, or null when there can. */
@@ -32,9 +54,10 @@ export type NoHomeLoop = { why: 'noHome' } | { why: 'noEnd' } | { why: 'same' } 
 export interface HomeLoopTally {
   /**
    * The rules of a loop, in one place: its home and its end are shapes of the diagram, they are two shapes, and
-   * no other loop runs from this home to this end. A loop from B to A beside one from A to B is allowed.
+   * no other loop runs from this home to this end. A loop from B to A beside one from A to B is allowed. `but`
+   * is the loop that is being changed: it does not stand in its own way.
    */
-  whyNot(home: ID, end: ID): NoHomeLoop | null
+  whyNot(home: ID, end: ID, but?: ID): NoHomeLoop | null
   /** The colour of a new loop at this home: the first that no loop at the shape wears, and round again after the last. */
   nextColor(home: ID): Color
   /** Counts a loop that was added to the diagram since. */
@@ -65,12 +88,12 @@ export function tallyHomeLoops(content: Loops): HomeLoopTally {
   }
   for (const loop of homeLoopsOf(content)) add(loop)
   return {
-    whyNot(home, end) {
+    whyNot(home, end, but) {
       if (!Object.hasOwn(content.nodes, home)) return { why: 'noHome' }
       if (!Object.hasOwn(content.nodes, end)) return { why: 'noEnd' }
       if (home === end) return { why: 'same' }
       const by = taken.get(home)?.get(end)
-      return by === undefined ? null : { why: 'taken', by }
+      return by === undefined || by === but ? null : { why: 'taken', by }
     },
     nextColor(home) {
       const at = worn.get(home)
@@ -81,12 +104,91 @@ export function tallyHomeLoops(content: Loops): HomeLoopTally {
   }
 }
 
-/** Why there can be no loop from this home to this end among the loops of this diagram, or null when there can. */
-export function whyNoHomeLoop(content: Loops, home: ID, end: ID): NoHomeLoop | null {
-  return tallyHomeLoops(content).whyNot(home, end)
+/** How many loops every diagram of a document holds together. */
+function homeLoopsInAll(doc: ArchDocument): number {
+  return liveDiagrams(doc).reduce((sum, diagram) => sum + homeLoopsOf(diagram.content).length, 0)
+}
+
+/**
+ * Why there can be no loop from this home to this end among the loops of this diagram, or null when there can.
+ * `but` is a loop of the diagram that is being changed: it does not stand in its own way and takes no new room.
+ * A new loop is also answered `full` where the diagram holds as many loops as a file keeps of one diagram, or
+ * where the document it is of (`doc`) holds as many as a file keeps in all: the next reading would cut it.
+ */
+export function whyNoHomeLoop(content: Loops, home: ID, end: ID, but?: ID, doc?: ArchDocument): NoHomeLoop | { why: 'full' } | null {
+  const no = tallyHomeLoops(content).whyNot(home, end, but)
+  if (no !== null || but !== undefined) return no
+  const full = homeLoopsOf(content).length >= LIMITS.loops || (doc !== undefined && homeLoopsInAll(doc) >= LIMITS.loopsInAll)
+  return full ? { why: 'full' } : null
+}
+
+/** The colour a loop keeps of the one it is given, as the reader of a file keeps it: as written, without blanks round it. Null: it is no colour. */
+function colorKept(color: Color): Color | null {
+  return isHexColor(color) ? color.trim() : null
+}
+
+/**
+ * A new loop as its diagram keeps it, or null where the rules of a loop say no (`whyNoHomeLoop`) or what it was
+ * given as a colour is none. A loop that is given no colour takes the next one at its home.
+ */
+export function createHomeLoop(content: Loops, loop: Pick<HomeLoop, 'id' | 'home' | 'end'> & { color?: Color }, doc?: ArchDocument): HomeLoop | null {
+  if (whyNoHomeLoop(content, loop.home, loop.end, undefined, doc) !== null) return null
+  const color = loop.color === undefined ? nextHomeLoopColor(content, loop.home) : colorKept(loop.color)
+  return color === null ? null : { id: loop.id, home: loop.home, end: loop.end, color }
+}
+
+/**
+ * A loop of the diagram as a patch leaves it: null where the diagram has no such loop, where the patched loop
+ * breaks a rule of a loop or where its new colour is none; the loop itself where the patch changes nothing.
+ */
+export function patchedHomeLoop(content: Loops, id: ID, patch: HomeLoopPatch): HomeLoop | null {
+  const was = homeLoopsOf(content).find((loop) => loop.id === id)
+  if (!was) return null
+  const home = patch.home ?? was.home
+  const end = patch.end ?? was.end
+  const color = patch.color === undefined ? was.color : colorKept(patch.color)
+  if (color === null || whyNoHomeLoop(content, home, end, id) !== null) return null
+  return home === was.home && end === was.end && color === was.color ? was : { id, home, end, color }
 }
 
 /** The colour of a new loop at this home among the loops of this diagram. */
 export function nextHomeLoopColor(content: Loops, home: ID): Color {
   return tallyHomeLoops(content).nextColor(home)
+}
+
+/** The document with these loops taken out of one of its diagrams: the open one, one above it or a closed one. Changes nothing in place. */
+function withoutHomeLoops(doc: ArchDocument, diagram: ID | null, ids: readonly ID[]): ArchDocument {
+  const without = <T extends Pick<DiagramContent, 'loops'>>(content: T): T => {
+    const copy = { ...content }
+    dropHomeLoops(copy, ids)
+    return copy
+  }
+  if ((doc.openDiagramId ?? null) === diagram) return without(doc)
+  const above = trailOf(doc).map((frame) => (frame.diagramId === diagram ? without(frame) : frame))
+  if (above.some((frame, at) => frame !== trailOf(doc)[at])) return { ...doc, trail: above }
+  const closed = subDiagramsOf(doc)
+  return diagram !== null && Object.hasOwn(closed, diagram) ? { ...doc, diagrams: { ...closed, [diagram]: without(closed[diagram]) } } : doc
+}
+
+/**
+ * The document after an edit, without the loops that lost a shape: a loop goes with its home or its end, in
+ * every diagram (the open one, the ones above it, the closed ones), so that no later shape with that id wears
+ * it. What goes is what `homeLoopsOf` does not hand on. `next` itself when nothing had to go. A diagram without
+ * loops is passed over, and the loops of a diagram are read only where its shapes or its loops are not the very
+ * ones of `prev`: a shape may have left, or a loop may have come whose shape is not there. Changes nothing in place.
+ */
+export function withoutLostHomeLoops(prev: ArchDocument, next: ArchDocument): ArchDocument {
+  if (next === prev) return next
+  let before: Map<ID | null, Loops> | undefined
+  let out = next
+  for (const { id, content } of liveDiagrams(next)) {
+    if (!content.loops) continue
+    before ??= new Map(liveDiagrams(prev).map((was) => [was.id, was.content]))
+    const was = before.get(id)
+    if (was?.nodes === content.nodes && was.loops === content.loops) continue
+    const stands = standsIn(content)
+    const lost = Object.keys(content.loops).filter((loop) => !stands(content.loops?.[loop] ?? null))
+    if (lost.length > 0) out = withoutHomeLoops(out, id, lost)
+  }
+  return out
 }

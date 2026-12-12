@@ -3,9 +3,22 @@ import { readFileSync } from 'node:fs'
 import { readFactory } from '../factory/engine'
 import { sourcesOf } from '../testing/imports'
 import { createDocument, createEdge, createNode } from './defaults'
-import { contentOf } from './diagrams'
-import { HOME_LOOP_COLORS, homeLoopsOf, nextHomeLoopColor, putHomeLoop, tallyHomeLoops, whyNoHomeLoop } from './homeLoop'
-import type { ArchDocument, HomeLoop } from './types'
+import { contentOf, subDiagramsOf, trailOf } from './diagrams'
+import {
+  createHomeLoop,
+  dropHomeLoops,
+  HOME_LOOP_COLORS,
+  homeLoopsOf,
+  nextHomeLoopColor,
+  patchedHomeLoop,
+  putHomeLoop,
+  tallyHomeLoops,
+  whyNoHomeLoop,
+  withoutLostHomeLoops,
+} from './homeLoop'
+import { withManyHomeLoops } from './testing/homeLoops'
+import type { ArchDocument, HomeLoop, ID, SubDiagram } from './types'
+import { LIMITS } from './validate'
 
 /** Three shapes in a row, a to b to c by connectors, and no loop. */
 function row(): ArchDocument {
@@ -124,6 +137,129 @@ describe('a tally of the loops of a diagram', () => {
     const itself = row()
     for (let at = 0; at < 7; at++) putHomeLoop(itself, loop(`h${at}`, 'c', 'c', HOME_LOOP_COLORS[at % HOME_LOOP_COLORS.length]))
     expect(nextHomeLoopColor(itself, 'c')).toBe(HOME_LOOP_COLORS[7 % HOME_LOOP_COLORS.length])
+  })
+})
+
+/** The row with a loop from a to b and one from b to c. */
+function looped(): ArchDocument {
+  const doc = row()
+  putHomeLoop(doc, loop('h1', 'a', 'b'))
+  putHomeLoop(doc, loop('h2', 'b', 'c', HOME_LOOP_COLORS[1]))
+  return doc
+}
+
+/** The diagram without one of its shapes, as an edit leaves it: nothing of the diagram that was given is changed. */
+function without<T extends Pick<ArchDocument, 'nodes'>>(content: T, shape: ID): T {
+  return { ...content, nodes: Object.fromEntries(Object.entries(content.nodes).filter(([id]) => id !== shape)) }
+}
+
+/** What memory holds as the loops of a diagram, by id: also a loop that no reader is handed. */
+const held = (content: Pick<ArchDocument, 'loops'>) => Object.keys(content.loops ?? {})
+
+describe('a new loop and a changed one', () => {
+  it('a new colour alone is taken: a loop does not stand in its own way', () => {
+    const doc = looped()
+    expect(whyNoHomeLoop(doc, 'a', 'b')).toEqual({ why: 'taken', by: 'h1' })
+    expect(whyNoHomeLoop(doc, 'a', 'b', 'h1')).toBeNull()
+    expect(patchedHomeLoop(doc, 'h1', { color: '#123456' })).toEqual(loop('h1', 'a', 'b', '#123456'))
+    expect(whyNoHomeLoop(doc, 'b', 'c', 'h1')).toEqual({ why: 'taken', by: 'h2' })
+    expect(patchedHomeLoop(doc, 'h1', { home: 'b', end: 'c' })).toBeNull()
+  })
+
+  it('a patch that changes nothing hands back the very loop, and one of no loop of the diagram hands back none', () => {
+    const doc = looped()
+    expect(patchedHomeLoop(doc, 'h1', { end: 'b', color: HOME_LOOP_COLORS[0] })).toBe(homeLoopsOf(doc)[0])
+    expect(patchedHomeLoop(doc, 'h9', { color: '#123456' })).toBeNull()
+  })
+
+  it('a loop past the most a diagram or a document keeps is not made', () => {
+    const room = withManyHomeLoops(row(), LIMITS.loops - 1)
+    expect(whyNoHomeLoop(room, 'a', 'b')).toBeNull()
+    const full = withManyHomeLoops(row(), LIMITS.loops)
+    expect(whyNoHomeLoop(full, 'a', 'b')).toEqual({ why: 'full' })
+    expect(createHomeLoop(full, { id: 'h1', home: 'a', end: 'b' })).toBeNull()
+
+    const closed = (id: ID): SubDiagram => ({ id, name: id, ...contentOf(full) })
+    const diagrams = Object.fromEntries(Array.from({ length: LIMITS.loopsInAll / LIMITS.loops }, (_, at) => [`g${at}`, closed(`g${at}`)]))
+    const doc = { ...row(), diagrams }
+    expect(whyNoHomeLoop(doc, 'a', 'b')).toBeNull()
+    expect(whyNoHomeLoop(doc, 'a', 'b', undefined, doc)).toEqual({ why: 'full' })
+    expect(createHomeLoop(doc, { id: 'h1', home: 'a', end: 'b' }, doc)).toBeNull()
+  })
+
+  it('a loop that is changed takes no new room in a diagram that is full', () => {
+    const full = withManyHomeLoops(row(), LIMITS.loops)
+    expect(patchedHomeLoop(full, 'm0', { color: '#123456' })?.color).toBe('#123456')
+  })
+
+  it('keeps a colour as a file would: as written, without the blanks round it, and makes no loop of what is no colour', () => {
+    const doc = row()
+    expect(createHomeLoop(doc, { id: 'h1', home: 'a', end: 'b', color: ' #ABC ' })?.color).toBe('#ABC')
+    expect(createHomeLoop(doc, { id: 'h1', home: 'a', end: 'b', color: 'red' })).toBeNull()
+    expect(createHomeLoop(doc, { id: 'h1', home: 'a', end: 'b' })?.color).toBe(HOME_LOOP_COLORS[0])
+    const made = looped()
+    expect(patchedHomeLoop(made, 'h1', { color: '\t#0f0\n' })?.color).toBe('#0f0')
+    expect(patchedHomeLoop(made, 'h1', { color: 'auto' })).toBeNull()
+  })
+})
+
+describe('a loop whose shape is gone', () => {
+  it('taking a loop out leaves the others in their order, and the last one takes the key with it: never an empty record', () => {
+    const doc = looped()
+    dropHomeLoops(doc, ['h1', 'h9'])
+    expect(held(doc)).toEqual(['h2'])
+    dropHomeLoops(doc, ['h2'])
+    expect('loops' in doc).toBe(false)
+  })
+
+  it('goes with its home or its end, and a loop whose two shapes are there is the very loop it was', () => {
+    const prev = looped()
+    const next = withoutLostHomeLoops(prev, without(prev, 'a'))
+    expect(held(next)).toEqual(['h2'])
+    expect(next.loops?.h2).toBe(prev.loops?.h2)
+    expect(held(prev)).toEqual(['h1', 'h2'])
+    expect(held(withoutLostHomeLoops(prev, without(prev, 'c')))).toEqual(['h1'])
+  })
+
+  it('the last loop that goes takes the key with it: never an empty record', () => {
+    const prev = looped()
+    const next = withoutLostHomeLoops(prev, without(prev, 'b'))
+    expect('loops' in next).toBe(false)
+  })
+
+  it('a loop that came with no shape to it goes too, and so does what memory holds in a loop\'s place and is none', () => {
+    const prev = looped()
+    const next = { ...prev, loops: { ...prev.loops, h3: loop('h3', 'a', 'gone'), h4: null as unknown as HomeLoop } }
+    expect(held(withoutLostHomeLoops(prev, next))).toEqual(['h1', 'h2'])
+  })
+
+  it('a loop in a closed diagram goes when its shape goes, and so does one in a diagram above the open one', () => {
+    const inside: SubDiagram = { id: 'g', name: 'Inside', ...contentOf(looped()) }
+    const prev = { ...row(), diagrams: { g: inside, k: { ...inside, id: 'k' } } }
+    const next = withoutLostHomeLoops(prev, { ...prev, diagrams: { ...prev.diagrams, g: without(inside, 'a') } })
+    expect(held(subDiagramsOf(next).g)).toEqual(['h2'])
+    expect(subDiagramsOf(next).k).toBe(prev.diagrams.k)
+
+    const above = { ...row(), openDiagramId: 'g', trail: [{ ...contentOf(looped()), diagramId: null, viaNodeId: 'a' }] }
+    const left = withoutLostHomeLoops(above, { ...above, trail: [without(above.trail[0], 'c')] })
+    expect(held(trailOf(left)[0])).toEqual(['h1'])
+  })
+
+  it('nothing is copied when no loop is lost', () => {
+    const bare = row()
+    const gone = without(bare, 'a')
+    expect(withoutLostHomeLoops(bare, gone)).toBe(gone)
+
+    const prev = looped()
+    const moved = { ...prev, nodes: { ...prev.nodes, a: { ...prev.nodes.a, x: 40 } } }
+    expect(withoutLostHomeLoops(prev, moved)).toBe(moved)
+    const renamed = { ...prev, name: 'Another name' }
+    expect(withoutLostHomeLoops(prev, renamed)).toBe(renamed)
+
+    const inside: SubDiagram = { id: 'g', name: 'Inside', ...contentOf(looped()) }
+    const outer = { ...row(), diagrams: { g: inside } }
+    const edited = without(outer, 'c')
+    expect(withoutLostHomeLoops(outer, edited)).toBe(edited)
   })
 })
 

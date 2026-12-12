@@ -49,6 +49,7 @@ import { keepSheet } from '../model/layerSheet'
 import { applyWrap, planWrap, wrapShape } from '../model/wrap'
 import { applyUnwrap, planUnwrap, unwrapRefusal, wayOutFor } from '../model/unwrap'
 import { EXPLAIN_TITLES, explainItems, explanationOf, sameWords, withoutUnshown } from '../model/explanation'
+import { withoutLostHomeLoops } from '../model/homeLoop'
 import { insideShape } from '../model/insideEnds'
 import { reversedInPlace } from '../model/reverse'
 import { markStartView, startViewOf } from '../model/startView'
@@ -4938,8 +4939,9 @@ export function applyOps(doc: ArchDocument, ops: readonly unknown[], opts: Apply
   letGoOfWays(work)
   warnings.push(...scenarioWarnings(work, scenariosSet))
   warnings.push(...scenariosLeftBroken(doc, work, scenariosSet))
+  // A loop goes with its shape, as on the page: no shape that a later batch adds under that id wears it.
   // An explanation lives as long as an item shows it: what this batch left shown by nothing goes with it.
-  const left = withoutUnshown(work)
+  const left = withoutUnshown(withoutLostHomeLoops(start, work))
   // A file keeps so many explanations and leaves the rest out when it is read: a batch may not add past that.
   const explanations = Object.keys(left.explanations ?? {}).length
   if (explanations > LIMITS.explanations && explanations > Object.keys(doc.explanations ?? {}).length) {

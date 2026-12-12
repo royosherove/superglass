@@ -12,7 +12,7 @@ import type { ArchDocument, DiagramContent, EdgeEnd, EdgeItem, ID, NodeItem } fr
  * step (`withoutLostInsides`) and the person is told (`lostInsides`), since a run changes with it.
  */
 
-type Content = Pick<DiagramContent, 'nodes' | 'edges'>
+type Content = Pick<DiagramContent, 'nodes' | 'edges' | 'loops'>
 
 /** One end of one connector of one diagram of a document. */
 export interface EndAt {

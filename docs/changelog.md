@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- A shape that is deleted takes its loops with it, and the Undo that brings back the shape brings back its
+  loops. Until loops travel with their shapes, a loop is also removed when one of its shapes goes to another
+  diagram (Wrap, Unwrap, or a move into a shape's diagram); Undo brings it back with the shape.
 - The list of packs says why a pack's shapes were left without telling you to rename its folder. A folder in
   `packs/` whose name is too long, or is one that Windows keeps for a device, no longer counts toward the 20
   packs a workspace reads. A pack's card also warns about look-alike letters when a letter is written as a

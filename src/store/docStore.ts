@@ -11,6 +11,7 @@ import { followDecisions } from '../model/decisionsFollow'
 import { changeExplanation, explainItems, keepExplanations, withoutUnshown } from '../model/explanation'
 import { adoptChanges, BUILT_IN_SCENARIOS, createScenario, DEFAULT_FACTORY_DOC, withoutRefs } from '../model/factory'
 import { markNotMeantToRun } from '../model/notMeantToRun'
+import { createHomeLoop, dropHomeLoops, homeLoopsOf, patchedHomeLoop, putHomeLoop, withoutLostHomeLoops } from '../model/homeLoop'
 import { newId } from '../model/ids'
 import { withoutLostInsides } from '../model/insideEnds'
 import { applyLayerMerge, layerIndex, planLayerMerge } from '../model/layers'
@@ -27,12 +28,15 @@ import type { WrapAs } from '../model/wrap'
 import type {
   ArchDocument,
   CameraPose,
+  Color,
   DiagramFrame,
   DocSettings,
   EdgeItem,
   EdgePatch,
   Explanation,
   FactoryDoc,
+  HomeLoop,
+  HomeLoopPatch,
   ID,
   LayerPatch,
   NodeItem,
@@ -148,6 +152,15 @@ export interface DocState {
   updateEdge: (id: ID, patch: EdgePatch) => void
   updateEdges: (ids: readonly ID[], patch: EdgePatch) => void
   removeEdges: (ids: readonly ID[]) => void
+
+  /* loops (model/homeLoop.ts has their rules): each of the four is one undo step, and one that is refused changes nothing */
+  /** A new loop between two shapes of the open diagram, in the next colour at its home unless one is given. Null: a rule of a loop says no. */
+  addHomeLoop: (input: Pick<HomeLoop, 'home' | 'end'> & { color?: Color }) => ID | null
+  /** A new shape and a loop from `homeId` to it, in one step. It answers the loop's id; null, and no shape, where a rule of a loop says no. */
+  addHomeLoopWithEnd: (node: NodeItem, homeId: ID) => ID | null
+  /** Changes a loop's home, end or colour. False, and nothing done, where there is no such loop or the changed loop breaks a rule. */
+  updateHomeLoop: (id: ID, patch: HomeLoopPatch) => boolean
+  removeHomeLoop: (id: ID) => void
 
   /* bulk */
   removeItems: (nodeIds: readonly ID[], edgeIds: readonly ID[]) => void
@@ -544,7 +557,7 @@ export const useDoc = create<DocState>()((set, get) => ({
 
   apply: (recipe, opts) => {
     const prev = get().doc
-    const next = followDecisions(prev, withoutUnshown(withoutLostInsides(prev, withoutStrayChanges(withoutRemoved(prev, produce(prev, recipe))))))
+    const next = followDecisions(prev, withoutUnshown(withoutLostHomeLoops(prev, withoutLostInsides(prev, withoutStrayChanges(withoutRemoved(prev, produce(prev, recipe)))))))
     if (next === prev) return
     if (gestureBase || opts?.history === false) {
       set((s) => ({ doc: next, revision: s.revision + 1, dirty: true }))
@@ -853,6 +866,36 @@ export const useDoc = create<DocState>()((set, get) => ({
         if (gone.has(e.source.nodeId) || gone.has(e.target.nodeId)) delete d.edges[e.id]
       }
     }),
+
+  addHomeLoop: ({ home, end, color }) => {
+    const doc = get().doc
+    const loop = createHomeLoop(doc, { id: newId('h'), home, end, color }, doc)
+    if (loop) get().apply((d) => putHomeLoop(d, loop))
+    return loop?.id ?? null
+  },
+
+  addHomeLoopWithEnd: (node, homeId) => {
+    const doc = get().doc
+    if (Object.hasOwn(doc.nodes, node.id)) return null
+    const loop = createHomeLoop({ ...doc, nodes: { ...doc.nodes, [node.id]: node } }, { id: newId('h'), home: homeId, end: node.id }, doc)
+    if (loop) {
+      get().apply((d) => {
+        d.nodes[node.id] = node
+        putHomeLoop(d, loop)
+      })
+    }
+    return loop?.id ?? null
+  },
+
+  updateHomeLoop: (id, patch) => {
+    const doc = get().doc
+    const loop = patchedHomeLoop(doc, id, patch)
+    // A patch that changes nothing hands back the very loop: there is no step to lay.
+    if (loop && !homeLoopsOf(doc).includes(loop)) get().apply((d) => putHomeLoop(d, loop))
+    return loop !== null
+  },
+
+  removeHomeLoop: (id) => get().apply((d) => dropHomeLoops(d, [id])),
 
   insertFragment: (fragment, opts) => {
     const nodeIds: ID[] = []
