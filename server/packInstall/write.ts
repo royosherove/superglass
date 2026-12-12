@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto'
 import { mkdirSync, renameSync, rmdirSync, unlinkSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { setTimeout as wait } from 'node:timers/promises'
-import { inMarks } from '../../src/extend/format'
+import { describe, inMarks } from '../../src/extend/format'
 import { PACK_LIMITS } from '../../src/extend/packs/manifest'
 import type { PackRow } from '../../src/extend/packs/manifest'
 import { BYTES_MOST, ICONS, onADisk, SHAPES } from '../../src/extend/packs/packPath'
@@ -27,8 +27,8 @@ import type { LookedFile, LookedPack } from './look'
  *   asked what they are before they are used, and a folder is made by a call that fails where its name stands.
  *   A path is the workspace's folder, a fixed name, an id that the look listed and a name that the judge of a
  *   pack made. No folder above `packs` is ever made.
- * - A PACK IS NEVER DELETED. One that is replaced moves, by one rename, to `packs/.removed/<time>-<4 hex>/`
- *   under its own folder's name.
+ * - A PACK IS NEVER DELETED. One that is replaced or removed moves, by one rename, to
+ *   `packs/.removed/<time>-<4 hex>/` under its own folder's name.
  * - TWO NAMES THAT ONE DISK HOLDS AS ONE (`onADisk`) ARE ONE PACK: a pack is held against every name that
  *   stands in `packs/` before a byte is written, and lands only where the list said what it does there.
  */
@@ -41,15 +41,23 @@ const LEFT_BEHIND_AFTER = 60 * 60 * 1000
 const RENAME = { tries: 3, wait: 100 } as const
 const IN_USE = new Set(['EPERM', 'EBUSY', 'EACCES'])
 
+/** What stands under a name of the workspace where a folder of its own should, and what that stops. */
+const notAFolder = (named: string, so: string): string => `${named} in the workspace is a link or a file, not a real folder, so ${so}.`
+const refusedByDisk = (what: string, code: string): string => `The disk refused to ${what} it (${code}).`
+
 export const WRITE_SAYS = {
-  notOwn: (name: string): string => `"${name}" in the workspace is a link or a file, not a real folder, so nothing is installed there.`,
+  notOwn: (name: string): string => notAFolder(`"${name}"`, 'nothing is installed there'),
+  /** `named` is a name under the workspace in its marks: a pack's folder is a stranger's text. */
+  notMoved: (named: string): string => notAFolder(named, 'nothing was moved'),
+  noPack: (typed: string): string => `There is no pack ${describe(typed)} in the folder "${PACKS_FOLDER}" of this workspace.`,
   crowded: `"${PACKS_FOLDER}" holds more than ${formatCount(PACK_LIMITS.names)} files and folders, so nothing is installed there.`,
   taken: `${PACKS_FOLDER}/ holds a file, a link or several folders under this name. Take them out of "${PACKS_FOLDER}" first.`,
   full: `A workspace holds ${PACK_LIMITS.packs} packs. Take one out of "${PACKS_FOLDER}" first.`,
   moved: `${PACKS_FOLDER}/ changed after the list was shown. Run the command again.`,
   changed: "Its folder changed after it was shown. Run the command again; if it says this again, copy the folder to this computer's own disk first.",
   inUse: 'The folder is in use. Close what has it open and try again.',
-  disk: (code: string): string => `The disk refused to write it (${code}).`,
+  disk: (code: string): string => refusedByDisk('write', code),
+  diskKept: (code: string): string => refusedByDisk('move', code),
   aside: (where: string): string => `The old pack could not be put back: it is in ${inMarks(where)}.`,
 } as const
 
@@ -57,6 +65,13 @@ export const WRITE_SAYS = {
 export type Planned = { does: 'install' } | { does: 'replace'; replaces: string } | { does: 'same' } | { does: 'left-out'; why: string }
 
 export type Written = { ok: true; moved: string | null } | { ok: false; said: string }
+
+/**
+ * What a remove did: where the pack lies now, under the name that the list of packs gave; or why nothing moved.
+ * `none`: the workspace lists no pack of this name. `refused`: what stands under a name is no folder of its
+ * own. `no`: the caller's answer. `failed`: the system refused a step.
+ */
+export type Removed = { ok: true; id: string; moved: string } | { ok: false; why: 'none' | 'refused' | 'no' | 'failed'; said: string }
 
 /** One install: where it writes, and the bytes it has read so far. */
 export interface Installing {
@@ -261,4 +276,57 @@ export async function writePack(into: Installing, pack: LookedPack, replaces: st
       return { ok: false, said: `${said} ${WRITE_SAYS.aside(aside.to)}` }
     }
   }
+}
+
+/** Why a listed pack does not move: nothing stands under its name any more, or what stands there is no folder of its own. Null where it is one. */
+function staysBecause(packs: string, id: string, typed: string): Removed | null {
+  const what = whatIs(path.join(packs, id))
+  if (what === 'folder') return null
+  return what === 'nothing' ? { ok: false, why: 'none', said: WRITE_SAYS.noPack(typed) } : { ok: false, why: 'refused', said: WRITE_SAYS.notMoved(inMarks(`${PACKS_FOLDER}/${id}`)) }
+}
+
+/**
+ * Takes one pack out of a workspace: its folder moves, whole and by one rename, to `packs/.removed/<time>-<4 hex>/`
+ * under its own name, with whatever it holds; nothing of it is listed, opened, copied or deleted.
+ *
+ * `typed` is looked up, by equality, among the names that the list of packs gives (`standingIn`), and the path
+ * of the pack is made of the name that the list gave: no letter of the typed text becomes part of a path.
+ * Nothing is made before that name is a folder of its own and `sure` has said yes to it; the name is asked again
+ * right before the rename, so that a link that took its place meanwhile is not moved.
+ */
+export async function removePack(workspace: string, typed: string, sure: (id: string) => Promise<boolean>, now = new Date()): Promise<Removed> {
+  const packs = path.join(workspace, PACKS_FOLDER)
+  const { packs: listed, unread } = standingIn(packs)
+  if (unread !== null) return { ok: false, why: 'refused', said: unread }
+  const id = listed.find((pack) => pack.id === typed)?.id
+  if (id === undefined) return { ok: false, why: 'none', said: WRITE_SAYS.noPack(typed) }
+  const stays = staysBecause(packs, id, typed)
+  if (stays !== null) return stays
+  if (!(await sure(id))) return { ok: false, why: 'no', said: '' }
+
+  let aside: string
+  try {
+    aside = asideFolder(packs, now)
+  } catch (error) {
+    if (error instanceof Stopped) return { ok: false, why: 'refused', said: WRITE_SAYS.notMoved(`"${PACKS_FOLDER}/${REMOVED}"`) }
+    return { ok: false, why: 'failed', said: WRITE_SAYS.diskKept((error as NodeJS.ErrnoException).code ?? 'unknown') }
+  }
+  const moved = path.join(aside, id)
+  let stopped: Removed | null
+  try {
+    stopped = staysBecause(packs, id, typed)
+    if (stopped === null) {
+      await land(path.join(packs, id), moved)
+      return { ok: true, id, moved }
+    }
+  } catch (error) {
+    stopped = { ok: false, why: 'failed', said: error instanceof Stopped ? error.message : WRITE_SAYS.diskKept((error as NodeJS.ErrnoException).code ?? 'unknown') }
+  }
+  try {
+    // The folder that this step made for the pack, and only where it is empty: the pack did not move into it.
+    rmdirSync(aside)
+  } catch {
+    // It stays: an empty folder under a name that no reader of packs looks at.
+  }
+  return stopped
 }

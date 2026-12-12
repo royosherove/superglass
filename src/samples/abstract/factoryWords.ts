@@ -1,19 +1,28 @@
+import type { PhaseSpec } from '../builder'
+import { NAMES_AS_OF } from './products'
+import type { Way } from './products'
 import { AGENT_SAYS, MODEL_SAYS, SANDBOX_SAYS, SPEC_GATE_SAYS } from './sharedWords'
 import type { SlotSays } from './sharedWords'
 
 /**
- * The words of "A factory before its products": what every shape and every line with words of its own says when
- * a person asks about it.
+ * The words of "A factory before its products": its phases, what every shape and every line with words of its own
+ * says when a person asks about it, and what its row of products says.
  *
  * A station says what comes in, what leaves, what goes wrong without it, and last what it needs, by the names of
  * its slots. A gate says what it stops, then who decides in this factory, the same as its fact. The card says
  * how to read the drawing. No sentence names a product or a maker.
  */
 
+/** The first phase holds the design alone; the later one is a way to fill the ten slots. */
+export const PHASES: readonly PhaseSpec[] = [
+  { key: 'design', name: 'Design', about: 'The factory as stations, gates and slots: no product is named yet.' },
+  { key: 'picked', name: 'As services', about: 'Every slot is filled, each with a single-purpose service or a service of a developer platform: examples, not recommendations.' },
+]
+
 /** What the card, each station and each gate says, by the key of its shape. */
 export const SAYS = {
   definition:
-    'Start here. This card stands for the factory and holds two rules for every slot. A slot says what is needed and names no product (the tool or service that fills it), so the factory can be designed first and a product swapped later. Putting a product into a slot is a binding, and it happens only at the Binding gate. “The line” holds what happens to a piece of work; “Platform”, what the line needs.',
+    'Start here. This card holds two rules for every slot. A slot says what is needed and names no product (the tool or service that fills it), so the factory can be designed first and a product swapped later. Putting a product into a slot is a binding, and it happens only at the Binding gate. “The line” holds what happens to the work; “Platform”, what the line needs; “Products”, what fills each slot.',
   intake:
     'Requests, bug reports and alarms come in, each in its own form. One queue of tasks leaves, all in the same form, each with a note of where it came from; duplicates are merged and noise is dropped. Without this station nobody can say what the factory has been asked to do. It keeps the queue in the work tracker.',
   specify:
@@ -36,7 +45,7 @@ export const SAYS = {
   ops_gate:
     'It stops an agent from changing what is running without asking. An agent may look for the cause of a failure without asking. In this factory a person answers every time, and only an act that can be undone is allowed: roll back, restart, switch a flag off. So a wrong fix at night does not become a second failure.',
   binding_gate:
-    'A slot gets its product here and nowhere else, and changes it here. In this factory a person decides: they see what the change costs, what data it moves and how to go back, and their answer is kept.',
+    'A slot gets its product here and nowhere else, and changes it here. In this factory a person decides: they see what the change costs, what data it moves and how to go back, and their answer is kept. In this drawing each step from one phase to the next passed this gate.',
 } as const satisfies Record<string, string>
 
 /**
@@ -111,6 +120,11 @@ export const SLOT_SAYS = {
     ],
   },
 } as const satisfies Record<string, SlotSays>
+
+/** What a row of products says, by its way: how it fills the slots, that its products are examples that were not tried together, and the day of their names. */
+export const ROW_SAYS = {
+  picked: `One way to fill the ten slots: each with a single-purpose service or a service of a developer platform. Each product is an example of what can fill its slot, not a recommendation, and the ten were not tried together for this drawing. ${NAMES_AS_OF}`,
+} as const satisfies Partial<Record<Way, string>>
 
 /** What the card's line to its gate says. */
 export const CARD_LINE_SAYS = "This gate carries out the card's second rule: a slot's product changes here and nowhere else."

@@ -544,7 +544,7 @@ workspace: "An extension is kept in a workspace: name its folder with --dir, or 
 `superglass view <diagram> scenario <name> --view x-costs` takes the tab to a view that was added: the id is passed
 on and the server takes it while that view is added and on, and says why not otherwise.
 
-#### Packs: `superglass pack check` and `superglass pack install`
+#### Packs: `superglass pack check`, `install`, `list` and `remove`
 
 `superglass pack check <folder>` looks at a pack in a folder of this computer and says whether Superglass takes
 it, as the app would when the folder is copied into `packs/` of a workspace ([api.md](api.md), "Packs"). It
@@ -591,10 +591,11 @@ After y it writes each pack whole and says so. Load the app's page again to use 
 
       superglass pack install ./diagrams/packs/.removed/<time>-<4 hex>/hello --dir ./diagrams --replace
 
-- A workspace holds 20 packs: a 21st is not installed.
+- A workspace holds 20 packs: a 21st is not installed. To make room, take one out with
+  `superglass pack remove`.
 - One install takes the first 12 packs of a folder, by name, and 16 MB. Install the others from their own
   folders.
-- It installs into the workspace that every command uses
+- Install, list and remove work on the workspace that every command uses
   ([Where a command works](#where-a-command-works-server-folder-or-file)): the folder of `--dir`, else the
   workspace of the app that runs on this computer, else `./diagrams`. A server on another computer is
   refused: run the command there.
@@ -605,6 +606,50 @@ After y it writes each pack whole and says so. Load the app's page again to use 
   - 3: the folder, the workspace or a pack of `--only` is not there.
   - 4: you said no, nobody could be asked, a pack was left out, or the app is on another computer.
 - Installing packs was tested on Linux only.
+
+`superglass pack list` lists the packs in `packs/` of the workspace: the ones that the app shows in Settings,
+under Icon packs, as "Your packs". It prints the folder it read, then one line for each pack, by folder name:
+
+    Packs in "<workspace>/packs":
+    "hello": "Hello pack", release "1.0.0", 2 shapes and 3 pictures
+
+    superglass pack list --dir ./diagrams
+
+- A line starts with the pack's id, which is its folder's name: `hello` here. Then come its name, its release,
+  and how many shapes and pictures it brings.
+- A pack that the app does not read has the reason under its line.
+- `--json` prints the list as `GET /api/packs` answers it: `folder`, `packs`, `left` and `unread`
+  ([api.md](api.md), "Packs").
+- The packs that come with Superglass are not in this list: `superglass catalogue --packs` prints those.
+- Nothing is written.
+- Exit codes: 0 when `packs/` was read, also when it holds no pack; 1 when `packs/` is a link or a file, or
+  cannot be listed; 3 when the workspace is not there; 4 when the app is on another computer.
+
+`superglass pack remove <id>` takes one pack out of the workspace. It asks first:
+
+    Remove the pack "hello" from "<workspace>/packs"? It is moved to packs/.removed, not deleted.
+    Type y and Enter (anything else: nothing is removed).
+
+After y it moves the pack's folder to `packs/.removed/<time>-<4 hex>/` under its own name and prints where it
+is. Load the app's page again to see the change.
+
+    superglass pack remove hello --dir ./diagrams
+
+- `<id>` is the id that `superglass pack list` prints at the start of the pack's line. Any other text is
+  answered with "There is no pack ...", and nothing is touched.
+- A removed pack is moved, never deleted. To bring it back, install it from where it is:
+
+      superglass pack install ./diagrams/packs/.removed/<time>-<4 hex>/hello --dir ./diagrams
+
+- `--yes` removes without the question. With no terminal to ask at, nothing is removed unless you add
+  `--yes`. `--json` prints one object, and needs `--yes`.
+- Exit codes:
+  - 0: the pack was moved.
+  - 1: the disk refused the move.
+  - 2: the command line is wrong.
+  - 3: the pack or the workspace is not there.
+  - 4: you said no, nobody could be asked, the app is on another computer, or a link or a file is where a
+    folder should be.
 
 ### Running Superglass
 

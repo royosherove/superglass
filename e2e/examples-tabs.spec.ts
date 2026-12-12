@@ -492,7 +492,7 @@ test('the card “Delivery workflow” on the tab “Process” opens its drawin
   expect(errors).toEqual([])
 })
 
-test('the card “A factory before its products” under “AI factories” opens a factory drawn with the shapes of the pack “Abstract bindings” alone, so no product stands on the stage; where the pointer rests on the slot “Model gateway” its card asks three questions for a product', async ({ page }) => {
+test('the card “A factory before its products” under “AI factories” opens on “Design”, phase 1 of 2, with no product named on the screen; where the pointer rests on the slot “Model gateway” its card asks three questions for a product', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   const errors = await openApp(page, 'sample=tiny')
   await page.keyboard.press('ControlOrMeta+Alt+o')
@@ -501,9 +501,21 @@ test('the card “A factory before its products” under “AI factories” open
   await expect(page.locator(DIALOG)).toHaveCount(0)
   await expect.poll(() => drawingName(page)).toBe('A factory before its products')
 
-  const shapes = await page.evaluate(() => (Object.values(window.__app.useDoc.getState().doc.nodes) as Array<{ label: string; concept?: string }>).map((shape) => ({ label: shape.label, concept: shape.concept })))
-  expect(shapes).toHaveLength(23)
-  expect(shapes.filter((shape) => !shape.concept?.startsWith('abstract-'))).toEqual([])
+  await expect(win(page).locator('[role="radio"][aria-checked="true"]')).toHaveText('Design')
+  await expect(win(page).locator('[data-testid="phase-named"] .ph-plate__at')).toHaveText('1 of 2')
+
+  // As of "Design" the stage shows the 23 shapes of the pack; the drawing keeps its ten products for the next phase.
+  await expect.poll(() => page.evaluate(() => window.__app.useUI.getState().phaseHolds?.shapes.length)).toBe(23)
+  const { shown, products } = await page.evaluate(() => {
+    const nodes = window.__app.useDoc.getState().doc.nodes as Record<string, { label: string; kind: string; concept?: string }>
+    return {
+      shown: (window.__app.useUI.getState().phaseHolds!.shapes as string[]).map((id) => ({ label: nodes[id].label, concept: nodes[id].concept })),
+      products: Object.values(nodes).filter((shape) => !shape.concept && shape.kind !== 'zone').map((shape) => shape.label),
+    }
+  })
+  expect(shown.filter((shape) => !shape.concept?.startsWith('abstract-'))).toEqual([])
+  expect(products).toHaveLength(10)
+  for (const product of products) await expect(page.getByText(product).filter({ visible: true })).toHaveCount(0)
 
   await viewAtRest(page)
   const slot = await shapeOnPage(page, 'n_gateway')

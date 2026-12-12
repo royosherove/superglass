@@ -10,7 +10,7 @@ import { findExamples } from '../browser/search'
 import { SAMPLES } from '../index'
 import { flowShape } from '../quality'
 import { themesUnderTest } from '../testThemes'
-import { makersIn } from './makers.testkit'
+import { NOT_SAID_OF_A_PRODUCT, makersIn, saysOneOf } from './makers.testkit'
 import { oneStation } from './oneStation'
 import { NAMES_AS_OF, PRODUCTS } from './products'
 import { AGENT_SAYS, CLASS_SAYS, MODEL_SAYS, SANDBOX_SAYS } from './sharedWords'
@@ -35,10 +35,6 @@ const PLATES = shapes.filter((node) => layerOf(node) === 'Products' && node.kind
 const [DESIGN, ...WAYS] = phasesOf(drawing)
 /** The lines by what they say: a dashed line is a need, a dotted one a binding, a solid one the work moving on. */
 const drawn = (dash: string): EdgeItem[] => lines.filter((edge) => edge.style.dash === dash)
-
-/** What may not be said of a product, nor of a row of products: a rank, a price, or who runs it or ran it. */
-const NOT_SAID_OF_A_PRODUCT = ['best', 'leading', 'largest', 'cheapest', 'fastest', 'free', 'recommended', 'buy', 'bought', 'paid', 'hosted for you', 'does not run', 'ran', 'nobody']
-const saysOneOf = (text: string, words: readonly string[]): string[] => words.filter((word) => new RegExp(`\\b${word}\\b`, 'i').test(text))
 
 describe('one station, filled two ways', () => {
   it('is named for what it shows and marked as a picture: it has no scenario and is no factory to run', () => {
@@ -104,20 +100,22 @@ describe('one station, filled two ways', () => {
     }
   })
 
-  it('draws a product as a plain rounded plate, every one alike, by a name of the one table of products, and each row of the table once', () => {
+  it('draws a product as a plain rounded plate, every one alike, by a name of the one table of products, and each row of its three slots once', () => {
     for (const plate of PLATES) {
       expect([plate.kind, plate.concept], plate.label).toEqual(['roundedBox', undefined])
       expect([plate.style, plate.size], plate.label).toEqual([PLATES[0].style, PLATES[0].size])
     }
-    expect(PLATES.map((plate) => oneLine(plate.label)).sort()).toEqual(PRODUCTS.map((product) => product.name).sort())
+    const ofItsSlots = PRODUCTS.filter((product) => SLOTS.some((slot) => slot.id === `n_${product.slot}`))
+    expect(PLATES.map((plate) => oneLine(plate.label)).sort()).toEqual(ofItsSlots.map((product) => product.name).sort())
     expect(new Set(PRODUCTS.map((product) => product.name)).size).toBe(PRODUCTS.length)
   })
 
-  it('says of a product its kind of stack and the slot that it fills, and nothing else', () => {
+  it('says of a plate that it is a product, then its kind of stack and the slot that it fills, and nothing else', () => {
     for (const plate of PLATES) {
       const product = PRODUCTS.find((one) => one.name === oneLine(plate.label))!
       const slot = SLOTS.find((one) => one.position.x === plate.position.x)!
-      expect(said(plate), plate.label).toBe(`${CLASS_SAYS[product.class]} Here it fills the slot “${slot.label}”.`)
+      expect(said(plate), plate.label).toBe(`A product: ${CLASS_SAYS[product.class]}. Here it fills the slot “${slot.label}”.`)
+      expect(CLASS_SAYS[product.class], plate.label).toMatch(/^[a-z][^.]+$/)
       expect(said(plate).length, plate.label).toBeLessThanOrEqual(110)
       expect(said(plate), plate.label).not.toMatch(/[0-9$€£]/)
       expect(saysOneOf(said(plate), NOT_SAID_OF_A_PRODUCT), plate.label).toEqual([])

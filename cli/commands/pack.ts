@@ -2,7 +2,7 @@ import { lstatSync, statSync } from 'node:fs'
 import path from 'node:path'
 import { cardOf, lookAt } from '../../server/packInstall/look'
 import type { Looked, LookedPack } from '../../server/packInstall/look'
-import { planInstall, startInstall, writePack } from '../../server/packInstall/write'
+import { planInstall, removePack, startInstall, writePack } from '../../server/packInstall/write'
 import type { Planned } from '../../server/packInstall/write'
 import { PACKS_FOLDER, readPack, readStanding, standingIn } from '../../server/packs'
 import type { ReadPack } from '../../server/packs'
@@ -15,7 +15,7 @@ import { cardLines } from '../../src/extend/packs/card'
 import type { PackCard } from '../../src/extend/packs/card'
 import { counted } from '../../src/extend/packs/leftSays'
 import { COPIED_SHAPE_LISTS } from '../../src/extend/packs/lists'
-import { PACK_LIMITS } from '../../src/extend/packs/manifest'
+import { PACK_LIMITS, PACK_ROWS_MOST } from '../../src/extend/packs/manifest'
 import { formatCount } from '../../src/factory/words'
 import { fileEndWritten } from '../../src/model/fileEnds'
 import { NAME as PRODUCT_NAME } from '../../src/name.mjs'
@@ -39,14 +39,21 @@ import { expandHome, resolveWhere } from '../where'
  * terminal, nothing is read from it and nothing is installed unless `--yes` is given. A pack that would replace
  * one that stands is left out unless `--replace` is given. The command writes on this computer only.
  *
+ * `superglass pack list`: the packs in `packs/` of the workspace, a line each, as the app's own list reads
+ * them. Nothing is written.
+ *
+ * `superglass pack remove <id>`: one question, as an install asks it, then the pack's folder moved whole into
+ * `packs/.removed` of the workspace (`removePack`). Nothing is deleted. The id is a name of that list: any other
+ * text is no pack, and no path is made of it.
+ *
  * The pack is read by the reader of the app's server (`readPack`, `lookAt`), so the answer is the app's own. The
  * folder is a stranger's: a link is not followed, and every text of it is printed inside quotation marks, on one line.
  */
 
 const NAME = 'pack'
-const VERBS = ['check', 'install'] as const
-/** The verb that each option of the command goes with. */
-const GOES_WITH: Record<string, (typeof VERBS)[number]> = { page: 'check', only: 'install', 'dry-run': 'install', yes: 'install', replace: 'install' }
+const VERBS = ['check', 'install', 'list', 'remove'] as const
+/** The verbs that each option of the command goes with. */
+const GOES_WITH: Record<string, readonly (typeof VERBS)[number][]> = { page: ['check'], only: ['install'], 'dry-run': ['install'], yes: ['install', 'remove'], replace: ['install'] }
 
 function usage(message: string): never {
   throw new UsageError(message, NAME)
@@ -128,6 +135,9 @@ function verdict(cards: readonly PackCard[], inside: boolean, more: number): str
   return `${PRODUCT_NAME.display} takes these ${cards.length} packs.`
 }
 
+/** What a verb that asks first says where nobody can be asked. */
+const noTerminalSays = (done: string, verb: string): string => `Nothing was ${done}: there is no terminal to ask at.\nRun it again with --yes to ${verb} without the question.`
+
 const INSTALL_SAYS = {
   from: (folder: string): string => `From ${pathInMarks(folder)}:`,
   same: 'Installed already: nothing would change.',
@@ -136,7 +146,7 @@ const INSTALL_SAYS = {
   question: (count: number, into: string): string => `Install ${count === 1 ? 'this pack' : `these ${count} packs`} into ${pathInMarks(into)}?\nType y and Enter (anything else: nothing is installed).`,
   nothing: 'Nothing was installed.',
   dryRun: 'Nothing was installed: this was a dry run.',
-  noTerminal: 'Nothing was installed: there is no terminal to ask at.\nRun it again with --yes to install without the question.',
+  noTerminal: noTerminalSays('installed', 'install'),
   allStand: 'Nothing to install: every pack is installed already.',
   installed: (id: string): string => `Installed ${describe(id)}.`,
   replaced: (where: string): string => `  The pack it replaced is now in ${pathInMarks(where)}.`,
@@ -252,12 +262,75 @@ async function install(ctx: Context, args: Parsed, typed: string | undefined): P
   return answer('yes', [...last, INSTALL_SAYS.done(installed.length)], notInstalled.length === 0 && allLookedAt ? EXIT.ok : EXIT.refused)
 }
 
+const LIST_SAYS = {
+  in: (folder: string): string => `Packs in ${pathInMarks(folder)}:`,
+  none: (folder: string): string => `There is no pack in ${pathInMarks(folder)}.`,
+  beyond: (count: number): string => `${formatCount(count)} more ${count === 1 ? 'folder is' : 'folders are'} not listed: a list has ${PACK_ROWS_MOST} rows at the most.`,
+} as const
+
+/**
+ * A pack of a workspace as the list says it: the first line of its card with what it brings. Under it, as its
+ * card says them: what was left out of it; of a pack that the app does not read, why.
+ */
+function listed(card: PackCard): string[] {
+  const [head, ...under] = cardLines(card)
+  if (card.faults.length > 0) return [head, ...under]
+  // A card ends with what was left out, a line each.
+  return [`${head}, ${counted(card.shapes, 'shape')} and ${counted(card.icons, 'picture')}`, ...under.slice(under.length - card.left.length)]
+}
+
+/** The packs of the workspace, read as `GET /api/packs` reads them: its rows are the JSON, and their cards the lines. */
+async function list(ctx: Context, typed: string | undefined): Promise<Outcome> {
+  if (typed !== undefined) usage('"pack list" takes nothing after it: it lists the packs of the workspace.')
+  const folder = path.join(await workspaceHere(ctx), PACKS_FOLDER)
+  const { packs, left, unread, beyond } = standingIn(folder)
+  const read = packs.map((standing) => readStanding(folder, standing))
+  const json = { folder, packs: read.map((pack) => pack.row), left, unread }
+  if (unread !== null) return { json, text: unread, exit: EXIT.failed }
+  const lines = read.length === 0 ? [LIST_SAYS.none(folder)] : [LIST_SAYS.in(folder), ...read.flatMap((pack) => listed(cardOf(pack)))]
+  return { json, text: [...lines, ...left, ...(beyond > 0 ? [LIST_SAYS.beyond(beyond)] : [])].join('\n'), exit: EXIT.ok }
+}
+
+const REMOVE_SAYS = {
+  question: (id: string, from: string): string => `Remove the pack ${describe(id)} from ${pathInMarks(from)}? It is moved to ${PACKS_FOLDER}/.removed, not deleted.\nType y and Enter (anything else: nothing is removed).`,
+  nothing: 'Nothing was removed.',
+  noTerminal: noTerminalSays('removed', 'remove'),
+  removed: (id: string, where: string): string => `Removed ${describe(id)}. It was moved, not deleted: it is now in ${pathInMarks(where)}.\nLoad the app's page again: a page that is open still shows the pack.`,
+  listThem: `Run "${PRODUCT_NAME.command} pack list" to see its packs.`,
+  failed: (id: string, why: string): string => `${describe(id)} was not removed: ${why}`,
+} as const
+
+async function remove(ctx: Context, args: Parsed, typed: string | undefined): Promise<Outcome> {
+  if (typed === undefined) usage(`"pack remove" needs the id of a pack, as "${PRODUCT_NAME.command} pack list" prints it: ${PRODUCT_NAME.command} pack remove hello`)
+  const yes = args.values.yes === true
+  if (ctx.json && !yes) usage('"--json" needs --yes.')
+  const workspace = await workspaceHere(ctx)
+  const folder = path.join(workspace, PACKS_FOLDER)
+  const answer: { asked: 'yes' | 'no' | 'no-terminal' } = { asked: 'yes' }
+  // Asked as an install asks: only where a person reads the question and types the answer, and a typed y alone is a yes.
+  const sure = async (id: string): Promise<boolean> => {
+    if (yes) return true
+    answer.asked = 'no-terminal'
+    if (ctx.io.inIsTerminal !== true || ctx.io.errIsTerminal !== true) return false
+    answer.asked = 'no'
+    ctx.io.err(REMOVE_SAYS.question(id, folder))
+    return (await typedLine()).trim().toLowerCase() === 'y'
+  }
+  const removed = await removePack(workspace, typed, sure)
+  if (removed.ok) return { json: { folder, id: removed.id, removed: removed.moved }, text: REMOVE_SAYS.removed(removed.id, removed.moved), exit: EXIT.ok }
+  if (removed.why === 'no') return { json: { folder, id: typed, removed: null }, text: answer.asked === 'no' ? REMOVE_SAYS.nothing : REMOVE_SAYS.noTerminal, exit: EXIT.refused }
+  if (removed.why === 'none') throw new CliError(`${removed.said} ${REMOVE_SAYS.listThem}`, EXIT.notFound)
+  throw removed.why === 'refused' ? new CliError(removed.said, EXIT.refused) : new CliError(REMOVE_SAYS.failed(typed, removed.said), EXIT.failed)
+}
+
 async function run(ctx: Context, args: Parsed): Promise<Outcome> {
   const [verb, typed] = args.positionals
   if (!VERBS.some((known) => known === verb)) usage(`"pack" needs ${VERBS.join(', ')}, not ${show(verb)}.`)
-  const other = Object.keys(GOES_WITH).find((option) => args.values[option] !== undefined && GOES_WITH[option] !== verb)
-  if (other !== undefined) usage(`"--${other}" goes with "pack ${GOES_WITH[other]}".`)
+  const other = Object.keys(GOES_WITH).find((option) => args.values[option] !== undefined && !GOES_WITH[option].some((goes) => goes === verb))
+  if (other !== undefined) usage(`"--${other}" goes with ${GOES_WITH[other].map((goes) => `"pack ${goes}"`).join(' and ')}.`)
   if (verb === 'install') return install(ctx, args, typed)
+  if (verb === 'list') return list(ctx, typed)
+  if (verb === 'remove') return remove(ctx, args, typed)
   if (typed === undefined) usage(`"pack check" needs the folder of a pack, or a folder of packs: ${PRODUCT_NAME.command} pack check ./my-pack`)
   const folder = folderTyped(typed, ctx.io.cwd)
   const own = readPack(folder, path.basename(folder))
@@ -285,15 +358,19 @@ async function run(ctx: Context, args: Parsed): Promise<Outcome> {
   }
 }
 
-const HELP = `Checks or installs a pack of shapes or pictures from a folder of this computer.
+const HELP = `Checks or installs a pack of shapes or pictures from a folder of this computer, and lists or removes the
+packs of a workspace.
 
   check <folder>         prints the card of the pack and says whether ${PRODUCT_NAME.display} takes it, as the app
                          would when the folder is copied into packs/ of a workspace. Nothing is written.
   install <folder>       prints the card of each pack, asks once, and writes each pack whole into packs/ of the
                          workspace. Load the app's page again to use them.
+  list                   prints the packs in packs/ of the workspace, a line each: the pack's id, its name and
+                         release, and how many shapes and pictures it brings. Nothing is written.
+  remove <id>            asks once, then moves the pack out of packs/ into packs/.removed/. It is never deleted.
 
 <folder> is the folder of one pack, or a folder that holds several. For install, start its path with ./, / or ~
-(./my-pack, not my-pack).
+(./my-pack, not my-pack). <id> is the first word of a pack's line in the list: its folder's name.
 
 Options of check
   --page                 print the pack's page in place of its card: a README in Markdown, made from the pack's files
@@ -305,29 +382,41 @@ Options of install
   --replace              replace a pack of the same name in packs/: the old one is moved to packs/.removed/,
                          never deleted
 
+Options of remove
+  --yes                  remove without the question
+
 Everywhere
-  --json                 print the same as JSON (install: with --yes or --dry-run)
+  --json                 print the same as JSON (install: with --yes or --dry-run; remove: with --yes)
   -h, --help             show this help
 
-Install writes nothing before your yes. With no terminal to ask at, it installs only with --yes. It installs
-into the folder of --dir, else into the workspace of the app that runs on this computer, else into ./diagrams.
+Install writes nothing before your yes, and remove moves nothing. With no terminal to ask at, they act only
+with --yes. Install, list and remove work on the folder of --dir, else on the workspace of the app that runs on
+this computer, else on ./diagrams. To bring a removed pack back, install it from where remove says it is.
+The packs that come with ${PRODUCT_NAME.display} are not in the list: "${PRODUCT_NAME.command} catalogue --packs" prints those.
 
 Exit code of check: 0 when every pack is taken, 1 when one has a fault, when packs of the folder were not looked
 at, or when the folder is a link or a file, 3 when the folder is not there.
 Exit code of install: 0 when every pack you asked for is installed, and after a dry run; 1 when a write failed,
 or the folder is a link or a file; 2 when the command line is wrong; 3 when the folder, the workspace or a pack
 of --only is not there; 4 when you said no, nobody could be asked, or a pack was left out.
+Exit code of list: 0 when packs/ was read, also with no pack in it; 1 when packs/ is a link or a file, or
+cannot be listed; 3 when the workspace is not there.
+Exit code of remove: 0 when the pack was moved; 1 when the disk refused; 2 when the command line is wrong; 3
+when the pack or the workspace is not there; 4 when you said no, nobody could be asked, or a link or a file is
+where a folder should be.
 
 Examples
   ${PRODUCT_NAME.command} pack check examples/packs/hello
   ${PRODUCT_NAME.command} pack check examples/packs/hello --page > README.md
-  ${PRODUCT_NAME.command} pack install ./examples/packs/hello --dir ./diagrams`
+  ${PRODUCT_NAME.command} pack install ./examples/packs/hello --dir ./diagrams
+  ${PRODUCT_NAME.command} pack list --dir ./diagrams
+  ${PRODUCT_NAME.command} pack remove hello --dir ./diagrams`
 
 const packCommand: Command = {
   name: NAME,
   group: 'Reference',
-  summary: 'a pack of shapes in a folder: its card, whether the app takes it, and installing it',
-  usage: `${PRODUCT_NAME.command} pack <check|install> <folder> [options]`,
+  summary: 'packs of shapes: check one in a folder, install it, list the packs of a workspace, remove one',
+  usage: `${PRODUCT_NAME.command} pack <check|install|list|remove> [<folder>|<id>] [options]`,
   help: HELP,
   options: { page: { type: 'boolean' }, only: { type: 'string' }, 'dry-run': { type: 'boolean' }, yes: { type: 'boolean' }, replace: { type: 'boolean' } },
   positionals: [1, 2],

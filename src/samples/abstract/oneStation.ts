@@ -1,15 +1,13 @@
 import type { ArchDocument } from '../../model/types'
 import { linkSpec, orbitPose, startDiagram } from '../builder'
-import type { PhasedSpec } from '../builder'
 import { explain } from '../explain'
 import type { Explained } from '../explain'
 import { HALF, PITCH } from '../factory/kit'
 import { background } from '../palette'
-import { LAYERS, binding, fills, hook, moves, needs, plate, rowsFor, slot, stack } from './kit'
+import { LAYERS, hook, moves, needs, productRows, rowsFor, slot } from './kit'
+import type { WayLaid } from './kit'
 import { BUILD_SAYS, PHASES, ROW_SAYS, VERIFY_SAYS } from './oneStationWords'
-import { PRODUCTS } from './products'
-import type { Way } from './products'
-import { AGENT_SAYS, MODEL_SAYS, SANDBOX_SAYS, SPEC_GATE_SAYS, bindingWords, needsWords, plateWords, slotWords } from './sharedWords'
+import { AGENT_SAYS, MODEL_SAYS, SANDBOX_SAYS, SPEC_GATE_SAYS, needsWords, slotWords } from './sharedWords'
 import type { SlotSays } from './sharedWords'
 
 /**
@@ -36,13 +34,10 @@ const SLOTS: readonly { key: string; label: string; is: string; x: number; says:
 ]
 
 /** The rows of products north to south, each with the phases it is there in: one way is on the stage at a time. */
-const WAYS: readonly { way: Way; marks: PhasedSpec }[] = [
-  { way: 'picked', marks: { phase: 'picked', until: 'laptop' } },
-  { way: 'laptop', marks: { phase: 'laptop' } },
+const WAYS: readonly WayLaid[] = [
+  { way: 'picked', marks: { phase: 'picked', until: 'laptop' }, says: ROW_SAYS.picked },
+  { way: 'laptop', marks: { phase: 'laptop' }, says: ROW_SAYS.laptop },
 ]
-
-/** A row of products reaches past the street east of its last plate, where that plate's dotted line runs. */
-const ROW_WIDTH = 800
 
 export function oneStation(theme?: string): ArchDocument {
   const d = startDiagram('One station, filled two ways', { background: background('blueprint'), shapeTheme: theme, picture: true })
@@ -77,23 +72,8 @@ export function oneStation(theme?: string): ArchDocument {
     { shapes: ['verify'], says: [VERIFY_SAYS] },
     ...SLOTS.map(({ key, says }) => slotWords(key, says)),
     needsWords(['build_to_agent', 'build_to_sandbox', 'agent_to_model']),
+    ...productRows(d, rows, SLOTS, PHASES, WAYS),
   ]
-  const bindings: string[] = []
-
-  WAYS.forEach(({ way, marks }, row) => {
-    const name = PHASES.find((phase) => phase.key === way)!.name
-    stack(d, `z_${way}`, name, [0, rows.zone(row)], ROW_WIDTH, marks)
-    told.push({ shapes: [`z_${way}`], says: [ROW_SAYS[way]] })
-    for (const product of PRODUCTS.filter((one) => one.way === way)) {
-      const { key: slotKey, label, x } = SLOTS.find((one) => one.key === product.slot)!
-      const key = `${way}_${slotKey}`
-      plate(d, key, product.name, [x, rows.plate(row)], marks)
-      d.link(slotKey, key, linkSpec(fills, { from: 'e', to: 'e', via: binding(x, rows, row) }))
-      told.push(plateWords(key, product.class, label))
-      bindings.push(`${slotKey}_to_${key}`)
-    }
-  })
-  told.push(bindingWords(bindings))
 
   // The three sheets whole, seen from the south-east and from far and low: the stage of the phases is wide and
   // low, and its window covers the top of it.

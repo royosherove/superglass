@@ -170,6 +170,7 @@ describe('what SECURITY.md says of a pack from somebody else', () => {
     expect(part).toContain('installs a pack only if every file is the same as when it showed the pack')
     expect(part).toContain('is left out unless you add `--replace`')
     expect(part).toContain('Installing packs was tested on Linux only.')
+    expect(part).toContain('takes only the id of a pack that `superglass pack list` shows')
   })
 })
 

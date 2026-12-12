@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { exampleCard } from './exampleCard.ts'
-import { openApp, viewAtRest } from './helpers.ts'
+import { openApp, shapeOnPage, viewAtRest } from './helpers.ts'
 import { win } from './phasesWindow.ts'
 
 /*
@@ -172,6 +172,54 @@ for (const { ui, query, says } of STARTS.filter(({ start }) => start === 'Build'
       expect((await place(page)).there).toEqual([...DESIGN, ...brings, phase].sort())
     }
     expect(await windowSays(page)).toMatchObject({ phase: 'On a laptop', place: '3 of 3' })
+    expect(errors).toEqual([])
+  })
+}
+
+const FACTORY = 'A factory before its products'
+/** The ten products that "As services" brings to the whole factory, west to east, each after the slot that it fills. */
+const FILLED = [
+  ['Work tracker', 'GitHub Issues'],
+  ['Spec store', 'Notion'],
+  ['Code sandbox', 'E2B'],
+  ['Coding agent', 'Claude Code'],
+  ['Model gateway', 'OpenRouter'],
+  ['Model service', 'Claude Platform'],
+  ['CI runners', 'GitHub Actions'],
+  ['Code host', 'GitHub'],
+  ['Deploy tool', 'Octopus Deploy'],
+  ['Monitoring', 'Datadog'],
+] as const
+
+for (const { ui, query, says } of STARTS.filter(({ start }) => start === 'Build')) {
+  test(`in the ${ui} UI the whole factory, opened by its card under “AI factories”, stands in the view “Phases” on “Design”, 1 of 2, and no product is named on the screen; “Next phase” shows the row “As services” with ten products, each under its slot; the card of a name plate says that it is a product`, async ({ page }) => {
+    const errors = await openApp(page, query)
+    await viewAtRest(page)
+    await openExample(page, FACTORY, 'AI factories')
+    expect(await place(page)).toMatchObject({ drawing: FACTORY, appMode: 'factory', factoryView: 'phases', inHand: 'Design' })
+    const design = (await place(page)).there!
+    expect(design).toHaveLength(23)
+    await expect(onScreen(page, says.replace(OPENED, `Opened ${FACTORY} on “Design”, phase 1 of 2`))).toBeVisible()
+    expect(await windowSays(page)).toMatchObject({ phase: 'Design', place: '1 of 2', brings: 'Design: 23 shapes and 23 connectors' })
+    for (const [, product] of FILLED) await expect(page.getByText(product).filter({ visible: true })).toHaveCount(0)
+
+    await win(page).getByRole('button', { name: 'Next phase', exact: true }).click()
+    await expect(win(page).locator('[role="radio"][aria-checked="true"]')).toHaveText('As services')
+    expect(await windowSays(page)).toMatchObject({ phase: 'As services', place: '2 of 2' })
+    expect((await place(page)).there).toEqual([...design, 'As services', ...FILLED.map(([, product]) => product)].sort())
+    const columns = await page.evaluate(() => {
+      const nodes = Object.values(window.__app.useDoc.getState().doc.nodes) as Array<{ label: string; position: { x: number } }>
+      return Object.fromEntries(nodes.map((node) => [node.label, node.position.x]))
+    })
+    for (const [slot, product] of FILLED) expect(columns[product], product).toBe(columns[slot])
+
+    await viewAtRest(page)
+    const plate = await shapeOnPage(page, 'n_picked_deployer')
+    await page.mouse.move(plate.x - 60, plate.y - 4)
+    await page.mouse.move(plate.x, plate.y, { steps: 8 })
+    const card = page.locator('.whatis')
+    await expect(card).toContainText('A product: a single-purpose service.')
+    await expect(card).toContainText('Here it fills the slot “Deploy tool”.')
     expect(errors).toEqual([])
   })
 }

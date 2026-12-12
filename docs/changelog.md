@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- `superglass pack list` lists the packs installed in a workspace, and `superglass pack remove <id>` takes
+  one out. A removed pack is moved to `packs/.removed/`, never deleted: install it again from there to bring
+  it back.
+- The example "A factory before its products" (File, Browse examples, AI factories) now has two phases. It opens
+  on its design with no product named; "Next phase" puts a real product on a name plate under each of its ten
+  slots. The card of a name plate says that it is a product.
 - A pack of shapes for BPMN in `examples/extra-shapes/bpmn`: events, tasks, gateways, pools, lanes and data. A
   process drawn with it runs in AI factory: a start event sends work, a task takes time and a gateway splits
   the flow. To install it, run `superglass pack install ./examples/extra-shapes/bpmn`.

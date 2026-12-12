@@ -5,8 +5,8 @@ import type { Explained, Points } from '../explain'
  * stand in more than one of them, of the two kinds of line, and what is said of a product.
  *
  * A slot names no product, so its explanation says what the slot is and why the factory needs it, and then
- * three questions to ask of whatever fills it. Of a product only its kind of stack is said, and the slot that it
- * fills.
+ * three questions to ask of whatever fills it. Of a product is said that it is one, its kind of stack and the slot
+ * that it fills.
  */
 
 /** What a slot says: a paragraph, then its questions, each beside the need of the app's definition map that it asks about. */
@@ -67,16 +67,16 @@ export function bindingWords(links: readonly string[]): Explained {
 /** The kinds of stack that a product is of. */
 export type ProductClass = 'specialist' | 'developer-platform' | 'hyperscaler' | 'open-source' | 'local'
 
-/** What is said of a product of each kind. */
+/** What a product of each kind is, as the words that follow "A product: ". */
 export const CLASS_SAYS: Record<ProductClass, string> = {
-  specialist: 'A single-purpose service.',
-  'developer-platform': 'A service of a developer platform.',
-  hyperscaler: 'A service of one of the large clouds.',
-  'open-source': 'Open source that a team can host itself.',
-  local: 'A tool that runs on a laptop or on one machine.',
+  specialist: 'a single-purpose service',
+  'developer-platform': 'a service of a developer platform',
+  hyperscaler: 'a service of one of the large clouds',
+  'open-source': 'open source that a team can host itself',
+  local: 'a tool that runs on a laptop or on one machine',
 }
 
-/** The explanation of a product's plate: its kind of stack, then the slot that it fills, by the slot's label. Nothing else is said of a product. */
+/** The explanation of a product's plate: that it is a product, its kind of stack, then the slot that it fills, by the slot's label. Nothing else is said of a product. */
 export function plateWords(key: string, productClass: ProductClass, slotLabel: string): Explained {
-  return { shapes: [key], says: [`${CLASS_SAYS[productClass]} Here it fills the slot “${slotLabel}”.`] }
+  return { shapes: [key], says: [`A product: ${CLASS_SAYS[productClass]}. Here it fills the slot “${slotLabel}”.`] }
 }

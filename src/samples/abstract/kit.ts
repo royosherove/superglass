@@ -1,6 +1,11 @@
-import type { ContentBuilder, LayerSpec, LinkSpec, PhasedSpec, Point } from '../builder'
+import { linkSpec } from '../builder'
+import type { ContentBuilder, LayerSpec, LinkSpec, PhaseSpec, PhasedSpec, Point } from '../builder'
+import type { Explained } from '../explain'
 import { HALF } from '../factory/kit'
 import { layerTint, lineColor } from '../palette'
+import { PRODUCTS } from './products'
+import type { Way } from './products'
+import { bindingWords, plateWords } from './sharedWords'
 
 /**
  * What the examples drawn with the pack "Abstract bindings" are drawn with.
@@ -54,7 +59,7 @@ export const moves: LinkSpec = { style: { dash: 'solid' } }
 /** The shape at the start needs the slot at the end. */
 export const needs: LinkSpec = { style: { dash: 'dashed' }, flow: { enabled: false } }
 /** A product fills a slot. */
-export const fills: LinkSpec = { style: { dash: 'dotted' }, flow: { enabled: false } }
+const fills: LinkSpec = { style: { dash: 'dotted' }, flow: { enabled: false } }
 /** A way back, against the direction of the work. */
 export const back: LinkSpec = { style: { dash: 'dashed', color: lineColor('orange') }, flow: { enabled: false } }
 
@@ -64,7 +69,7 @@ export function hook(x: number, street: number, rows: Rows): Point[] {
 }
 
 /** From the slot at `x` to its plate in a row of products, which it reaches from the east: down the street east of the column. */
-export function binding(x: number, rows: Rows, row: number): Point[] {
+function binding(x: number, rows: Rows, row: number): Point[] {
   return [[x + HALF, rows.platform], [x + HALF, rows.plate(row)]]
 }
 
@@ -74,11 +79,58 @@ export function slot(d: ContentBuilder, key: string, label: string, is: string, 
 }
 
 /** A product: a plain name plate, every one alike, with no picture and no colour of its own. */
-export function plate(d: ContentBuilder, key: string, name: string, at: Point, marks: PhasedSpec): void {
+function plate(d: ContentBuilder, key: string, name: string, at: Point, marks: PhasedSpec): void {
   d.shape('products', key, { kind: 'roundedBox', label: name, at, ...marks })
 }
 
 /** A row of products: a zone that carries the name of its phase and holds the row's plates. */
-export function stack(d: ContentBuilder, key: string, name: string, at: Point, width: number, marks: PhasedSpec): void {
+function stack(d: ContentBuilder, key: string, name: string, at: Point, width: number, marks: PhasedSpec): void {
   d.shape('products', key, { kind: 'zone', label: name, at, size: { width, depth: ZONE_DEPTH }, ...marks })
+}
+
+/** A slot as a row of products reads it: its key, its label and the x of its column. */
+export interface SlotPlace {
+  key: string
+  label: string
+  x: number
+}
+
+/** One way to fill the slots, as a drawing lays it: the phases that its row of products is there in, and what the row says. */
+export interface WayLaid {
+  way: Way
+  marks: PhasedSpec
+  says: string
+}
+
+/** A row of products reaches this far past the street east of its last plate, where that plate's dotted line runs. */
+const PAST_THE_LAST_STREET = 40
+
+/**
+ * Lays the rows of products of a drawing, north to south in the order of `ways`, and returns what they say.
+ *
+ * A row is a zone that carries the name of its phase, the one whose key is the way, and spans the columns of all
+ * the `slots`. For each of those slots that the table of products fills in that way it holds a plate straight
+ * south of the slot, joined to it by a dotted line. The dotted lines share one explanation, the last returned.
+ */
+export function productRows(d: ContentBuilder, rows: Rows, slots: readonly SlotPlace[], phases: readonly PhaseSpec[], ways: readonly WayLaid[]): Explained[] {
+  const columns = slots.map((one) => one.x)
+  const [west, east] = [Math.min(...columns), Math.max(...columns)]
+  const width = east - west + 2 * (HALF + PAST_THE_LAST_STREET)
+  const told: Explained[] = []
+  const bindings: string[] = []
+  ways.forEach(({ way, marks, says }, row) => {
+    const name = phases.find((phase) => phase.key === way)!.name
+    stack(d, `z_${way}`, name, [(west + east) / 2, rows.zone(row)], width, marks)
+    told.push({ shapes: [`z_${way}`], says: [says] })
+    for (const product of PRODUCTS.filter((one) => one.way === way)) {
+      const filled = slots.find((one) => one.key === product.slot)
+      if (!filled) continue
+      const key = `${way}_${filled.key}`
+      plate(d, key, product.name, [filled.x, rows.plate(row)], marks)
+      d.link(filled.key, key, linkSpec(fills, { from: 'e', to: 'e', via: binding(filled.x, rows, row) }))
+      told.push(plateWords(key, product.class, filled.label))
+      bindings.push(`${filled.key}_to_${key}`)
+    }
+  })
+  return [...told, bindingWords(bindings)]
 }

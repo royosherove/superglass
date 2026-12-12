@@ -4,18 +4,24 @@ import { explain } from '../explain'
 import type { Explained } from '../explain'
 import { HALF, PITCH } from '../factory/kit'
 import { background } from '../palette'
-import { CARD_LINE_SAYS, SAYS, SLOT_SAYS, WAYS_BACK } from './factoryWords'
-import { LAYERS, back, hook, moves, needs, rowsFor, slot } from './kit'
+import { CARD_LINE_SAYS, PHASES, ROW_SAYS, SAYS, SLOT_SAYS, WAYS_BACK } from './factoryWords'
+import { LAYERS, back, hook, moves, needs, productRows, rowsFor, slot } from './kit'
+import type { WayLaid } from './kit'
 import { needsWords, slotWords } from './sharedWords'
 
 /**
  * "A factory before its products": a whole software factory designed with the pack "Abstract bindings" alone,
- * with no product named.
+ * then filled with real products.
  *
- * It stands on two layers. "The line" holds what happens to a piece of work, step by step, and who decides: the
+ * It stands on three layers. "The line" holds what happens to a piece of work, step by step, and who decides: the
  * card of the factory, then seven stations and four gates in a row from Intake to the Ops gate. "Platform" holds
  * what must be there for the line to work, and who decides when a product changes: ten slots in a row under the
- * line, each joined by a dashed line to what needs it, and the Binding gate under the card.
+ * line, each joined by a dashed line to what needs it, and the Binding gate under the card. "Products" holds
+ * what fills each slot.
+ *
+ * The first phase is the design alone, with no product anywhere. The later phase is one way to fill the ten
+ * slots: a row of name plates on the layer of the products, each straight south of its slot and joined to it by
+ * a dotted line.
  *
  * A solid line is a piece of work moving on. A dashed line from a station down to a slot says that the station
  * needs the slot; it leaves by the street east of its station and reaches the slot from the north. The three
@@ -70,6 +76,9 @@ const SLOTS: readonly { key: Slot; label: string; is: string }[] = [
 ]
 const slotColumn = (key: Slot): number => SLOTS.findIndex((one) => one.key === key) + 1
 
+/** The rows of products north to south, each with the phases it is there in. */
+const WAYS: readonly WayLaid[] = [{ way: 'picked', marks: { phase: 'picked' }, says: ROW_SAYS.picked }]
+
 /** Which station needs which slot. Build's two leave it together. */
 const NEEDS: readonly (readonly [OnTheLine, Slot])[] = [
   ['intake', 'tracker'],
@@ -84,9 +93,13 @@ const NEEDS: readonly (readonly [OnTheLine, Slot])[] = [
 
 export function abstractFactory(theme?: string): ArchDocument {
   const d = startDiagram('A factory before its products', { background: background('blueprint'), shapeTheme: theme, picture: true })
-  const rows = rowsFor(0)
+  const rows = rowsFor(WAYS.length)
   const street = (key: OnTheLine): number => x(column(key)) + HALF
+  const slots = SLOTS.map((one) => ({ ...one, x: x(slotColumn(one.key)) }))
 
+  d.phases(PHASES)
+
+  d.layer('products', LAYERS.products)
   d.layer('platform', LAYERS.platform)
   d.layer('line', LAYERS.line)
 
@@ -96,7 +109,7 @@ export function abstractFactory(theme?: string): ArchDocument {
     at: [x(0), rows.platform],
     factory: { facts: { is: 'gate-binding-change', 'needs.mode': 'human-approves' } },
   })
-  for (const { key, label, is } of SLOTS) slot(d, key, label, is, [x(slotColumn(key)), rows.platform])
+  for (const one of slots) slot(d, one.key, one.label, one.is, [one.x, rows.platform])
 
   // The work moves from Intake to Learn; the card stands before the line and the Ops gate after it.
   const stops = LINE.slice(column('intake'), column('learn') + 1)
@@ -122,6 +135,7 @@ export function abstractFactory(theme?: string): ArchDocument {
     { links: ['learn_to_intake'], says: [WAYS_BACK.newTasks.says] },
     { links: ['learn_to_ops_gate'], says: [WAYS_BACK.asks.says] },
     { links: ['ops_gate_to_release'], says: [WAYS_BACK.acts.says] },
+    ...productRows(d, rows, slots, PHASES, WAYS),
   ]
 
   return explain(d.build(), told)

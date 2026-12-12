@@ -18,9 +18,16 @@ export interface Product {
 }
 
 export const PRODUCTS: readonly Product[] = [
+  { slot: 'tracker', way: 'picked', name: 'GitHub Issues', class: 'developer-platform' },
+  { slot: 'spec_store', way: 'picked', name: 'Notion', class: 'specialist' },
   { slot: 'sandbox', way: 'picked', name: 'E2B', class: 'specialist' },
   { slot: 'agent', way: 'picked', name: 'Claude Code', class: 'specialist' },
+  { slot: 'gateway', way: 'picked', name: 'OpenRouter', class: 'specialist' },
   { slot: 'model', way: 'picked', name: 'Claude Platform', class: 'specialist' },
+  { slot: 'ci', way: 'picked', name: 'GitHub Actions', class: 'developer-platform' },
+  { slot: 'code_host', way: 'picked', name: 'GitHub', class: 'developer-platform' },
+  { slot: 'deployer', way: 'picked', name: 'Octopus Deploy', class: 'specialist' },
+  { slot: 'monitoring', way: 'picked', name: 'Datadog', class: 'specialist' },
   { slot: 'sandbox', way: 'laptop', name: 'Docker Sandboxes', class: 'local' },
   { slot: 'agent', way: 'laptop', name: 'OpenCode', class: 'local' },
   { slot: 'model', way: 'laptop', name: 'Ollama', class: 'local' },

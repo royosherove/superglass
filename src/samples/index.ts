@@ -224,7 +224,7 @@ const REGISTRY: Sample[] = [
     id: 'abstract-factory',
     name: 'A factory before its products',
     description:
-      'An abstract software factory, before any tool is chosen: stations, gates and the slots they need, each explained, no product named.',
+      'An abstract software factory, before any tool is chosen: stations, gates and slots, each explained, then filled with real products.',
     category: 'ai-factories',
     build: abstractFactory,
   },

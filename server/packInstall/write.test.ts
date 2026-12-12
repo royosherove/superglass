@@ -9,7 +9,7 @@ import { sha256Of } from '../linkedCopies'
 import { readPack } from '../packs'
 import { LOOK_LIMITS, lookAt } from './look'
 import type { LookedFile, LookedPack } from './look'
-import { planInstall, startInstall, WRITE_SAYS, writePack } from './write'
+import { planInstall, removePack, startInstall, WRITE_SAYS, writePack } from './write'
 
 /** The writer of packs: what a look showed lands whole in `packs/` of a workspace, or nothing of it does. */
 
@@ -368,5 +368,207 @@ describe('a pack is written into packs/ of a workspace', () => {
     expect(names).toEqual(['.incoming-00000000000b', '.removed', 'hello'])
     const aside = fs.readdirSync(path.join(workspace, 'packs', '.removed'))
     expect(lies(path.join(workspace, 'packs', '.removed', aside[0]))).toEqual(['.incoming-00000000000a/', `.incoming-00000000000a/${SMALL} 2`])
+  })
+})
+
+/** Every name under a folder: a file with the SHA-256 of its bytes, a link with where it points. */
+function holds(folder: string): string[] {
+  return (fs.readdirSync(folder, { recursive: true }) as string[]).sort().map((name) => {
+    const file = path.join(folder, name)
+    const info = fs.lstatSync(file)
+    return info.isSymbolicLink() ? `${name} -> ${fs.readlinkSync(file)}` : info.isDirectory() ? `${name}/` : `${name} ${sha256Of(fs.readFileSync(file))}`
+  })
+}
+
+/** A workspace with the example pack copied into `packs/` under each of these names, and a diagram beside them. */
+function workspaceWith(...ids: string[]): string {
+  const workspace = fresh('ws')
+  fs.writeFileSync(path.join(workspace, 'a.superglass.json'), '{}')
+  for (const id of ids) fs.cpSync(HELLO, path.join(workspace, 'packs', id), { recursive: true })
+  return workspace
+}
+
+const yes = async (): Promise<boolean> => true
+const NO_HELLO = 'There is no pack "hello" in the folder "packs" of this workspace.'
+
+describe('a pack is taken out of packs/ of a workspace', () => {
+  it('moves the folder whole by one rename to packs/.removed under its own name: every file is there with its bytes, and nothing else changed', async () => {
+    const workspace = workspaceWith('hello', 'other')
+    const pack = path.join(workspace, 'packs', 'hello')
+    fs.symlinkSync('/etc/hostname', path.join(pack, 'a-link'))
+    fs.writeFileSync(path.join(pack, 'unread.bin'), 'x', { mode: 0o000 })
+    const [stood, beside] = [lies(pack), holds(path.join(workspace, 'packs', 'other'))]
+    const asked: string[] = []
+    vi.mocked(fs.renameSync).mockClear()
+
+    const answer = await removePack(workspace, 'hello', async (id) => asked.push(id) > 0, NOW)
+
+    const aside = fs.readdirSync(path.join(workspace, 'packs', '.removed'))
+    expect(aside).toEqual([expect.stringMatching(/^20261212T101500Z-[0-9a-f]{4}$/)])
+    const moved = path.join(workspace, 'packs', '.removed', aside[0], 'hello')
+    expect(answer).toEqual({ ok: true, id: 'hello', moved })
+    expect(asked).toEqual(['hello'])
+    expect(vi.mocked(fs.renameSync).mock.calls).toEqual([[pack, moved]])
+    expect(lies(moved)).toEqual(stood)
+    expect(stood).toContain('a-link -> /etc/hostname')
+    expect(holds(path.join(workspace, 'packs', 'other'))).toEqual(beside)
+    expect([fs.readdirSync(workspace).sort(), fs.readdirSync(path.join(workspace, 'packs')).sort()]).toEqual([['a.superglass.json', 'packs'], ['.removed', 'other']])
+  })
+
+  it.each([
+    ['an empty text', ''],
+    ['one dot', '.'],
+    ['two dots', '..'],
+    ['a name with a slash', 'a/b'],
+    ['a path out of packs', '../beside'],
+    ['a path to a folder beside the workspace', '../../beside'],
+    ['the name with a slash after it', 'hello/'],
+    ['the name with a dot and a slash before it', './hello'],
+    ['the folder of removed packs', '.removed'],
+    ['a folder of an install', '.incoming-0123456789ab'],
+    ['the name in other capitals', 'HELLO'],
+    ['the name with a blank after it', 'hello '],
+    ['a megabyte', 'hello'.repeat(210_000)],
+  ])('answers %s as no pack of this workspace, asks nothing and touches nothing on the disk', async (_what, typed) => {
+    const around = fresh('around')
+    const workspace = path.join(around, 'ws')
+    fs.mkdirSync(workspace)
+    for (const folder of [path.join(around, 'beside'), path.join(workspace, 'beside'), path.join(workspace, 'packs', 'hello'), path.join(workspace, 'packs', 'a', 'b'), path.join(workspace, 'packs', '.incoming-0123456789ab')]) {
+      fs.cpSync(HELLO, folder, { recursive: true })
+    }
+    const stood = holds(around)
+    const sure = vi.fn(yes)
+
+    const answer = await removePack(workspace, typed, sure, NOW)
+
+    expect(answer).toMatchObject({ ok: false, why: 'none' })
+    expect(sure).not.toHaveBeenCalled()
+    expect(holds(around)).toEqual(stood)
+  })
+
+  it('names the text that was typed in its marks, cut where it is long, and says nothing else of it', async () => {
+    const workspace = workspaceWith('hello')
+    const [escape, turn] = [0x1b, 0x202e].map((code) => String.fromCharCode(code))
+    expect(await removePack(workspace, '../x', yes, NOW)).toEqual({ ok: false, why: 'none', said: 'There is no pack "../x" in the folder "packs" of this workspace.' })
+    const long = await removePack(workspace, 'x'.repeat(1_000_000), yes, NOW)
+    expect(long).toEqual({ ok: false, why: 'none', said: `There is no pack "${'x'.repeat(40)}…" in the folder "packs" of this workspace.` })
+    const hostile = await removePack(workspace, `a"b${escape}[2J${turn}\nc`, yes, NOW)
+    expect(hostile).toMatchObject({ ok: false, why: 'none' })
+    expect([...(hostile.ok ? '' : hostile.said)].filter((letter) => letter === '\n' || letter === escape || letter === turn)).toEqual([])
+    expect(hostile.ok ? '' : hostile.said).toContain(`"a'b`)
+  })
+
+  it('makes nothing where the workspace has no packs/, and nothing through a link or a file named packs: the reader says why no pack is read', async () => {
+    const bare = fresh('ws')
+    expect(await removePack(bare, 'hello', yes, NOW)).toEqual({ ok: false, why: 'none', said: NO_HELLO })
+    expect(lies(bare)).toEqual([])
+
+    const elsewhere = fresh('elsewhere')
+    fs.cpSync(HELLO, path.join(elsewhere, 'hello'), { recursive: true })
+    const stood = holds(elsewhere)
+    const linked = fresh('ws')
+    fs.symlinkSync(elsewhere, path.join(linked, 'packs'))
+    const answer = await removePack(linked, 'hello', yes, NOW)
+    expect(answer).toMatchObject({ ok: false, why: 'refused' })
+    expect(answer.ok ? '' : answer.said).toMatch(/^"packs" of this workspace is a link, not a folder of its own: no pack is read\./)
+    expect(holds(elsewhere)).toEqual(stood)
+
+    const filed = fresh('ws')
+    fs.writeFileSync(path.join(filed, 'packs'), 'no folder')
+    expect(await removePack(filed, 'hello', yes, NOW)).toMatchObject({ ok: false, why: 'refused', said: expect.stringMatching(/^"packs" of this workspace is a file,/) })
+    expect(lies(filed)).toEqual(['packs 9'])
+  })
+
+  it('moves no link and follows none: a link under a listed name is refused before anything is made, and so is a name that became a link after the yes', async () => {
+    const elsewhere = fresh('elsewhere')
+    fs.cpSync(HELLO, path.join(elsewhere, 'far'), { recursive: true })
+    const far = holds(elsewhere)
+    const workspace = workspaceWith('hello')
+    fs.symlinkSync(path.join(elsewhere, 'far'), path.join(workspace, 'packs', 'linked'))
+    const stood = holds(workspace)
+    const sure = vi.fn(yes)
+    const refusal = { ok: false, why: 'refused', said: '"packs/linked" in the workspace is a link or a file, not a real folder, so nothing was moved.' }
+
+    expect(await removePack(workspace, 'linked', sure, NOW)).toEqual(refusal)
+    expect(sure).not.toHaveBeenCalled()
+    expect(holds(workspace)).toEqual(stood)
+
+    // The folder is exchanged for a link while the question waits: the name is asked again right before the rename.
+    const exchanged = workspaceWith('linked')
+    const kept = path.join(exchanged, 'kept')
+    const answer = await removePack(exchanged, 'linked', async () => {
+      fs.renameSync(path.join(exchanged, 'packs', 'linked'), kept)
+      fs.symlinkSync(path.join(elsewhere, 'far'), path.join(exchanged, 'packs', 'linked'))
+      return true
+    }, NOW)
+    expect(answer).toEqual(refusal)
+    expect(fs.readdirSync(path.join(exchanged, 'packs')).sort()).toEqual(['.removed', 'linked'])
+    expect(fs.readdirSync(path.join(exchanged, 'packs', '.removed'))).toEqual([])
+    expect(fs.lstatSync(path.join(exchanged, 'packs', 'linked')).isSymbolicLink()).toBe(true)
+    expect(holds(kept)).toEqual(far.filter((name) => name !== 'far/').map((name) => name.replace(/^far\//, '')))
+    expect(holds(elsewhere)).toEqual(far)
+
+    // The folder went away while the question waited: there is no such pack any more.
+    const gone = workspaceWith('hello')
+    const went = await removePack(gone, 'hello', async () => {
+      fs.renameSync(path.join(gone, 'packs', 'hello'), path.join(gone, 'kept'))
+      return true
+    }, NOW)
+    expect(went).toEqual({ ok: false, why: 'none', said: NO_HELLO })
+    expect(lies(path.join(gone, 'packs'))).toEqual(['.removed/'])
+  })
+
+  it('makes nothing through a link or a file named packs/.removed, and says that nothing was moved', async () => {
+    const elsewhere = fresh('elsewhere')
+    const refusal = { ok: false, why: 'refused', said: '"packs/.removed" in the workspace is a link or a file, not a real folder, so nothing was moved.' }
+    for (const lay of [(name: string) => fs.symlinkSync(elsewhere, name), (name: string) => fs.writeFileSync(name, 'no folder')]) {
+      const workspace = workspaceWith('hello')
+      lay(path.join(workspace, 'packs', '.removed'))
+      const stood = holds(workspace)
+      expect(await removePack(workspace, 'hello', yes, NOW)).toEqual(refusal)
+      expect(holds(workspace)).toEqual(stood)
+    }
+    expect(lies(elsewhere)).toEqual([])
+  })
+
+  it('makes nothing where the answer is no', async () => {
+    const workspace = workspaceWith('hello')
+    const stood = holds(workspace)
+    expect(await removePack(workspace, 'hello', async () => false, NOW)).toEqual({ ok: false, why: 'no', said: '' })
+    expect(holds(workspace)).toEqual(stood)
+  })
+
+  it('leaves the pack where it stood and copies nothing where the rename fails: the folder it made for the pack is taken away', async () => {
+    const actual = await vi.importActual<typeof import('node:fs')>('node:fs')
+    const workspace = workspaceWith('hello')
+    const stood = holds(workspace)
+    try {
+      vi.mocked(fs.renameSync).mockImplementation(() => {
+        throw Object.assign(new Error('another disk'), { code: 'EXDEV' })
+      })
+      expect(await removePack(workspace, 'hello', yes, NOW)).toEqual({ ok: false, why: 'failed', said: 'The disk refused to move it (EXDEV).' })
+      expect(holds(workspace)).toEqual([...stood, 'packs/.removed/'].sort())
+
+      vi.mocked(fs.renameSync).mockClear()
+      vi.mocked(fs.renameSync).mockImplementation(busy)
+      expect(await removePack(workspace, 'hello', yes, NOW)).toEqual({ ok: false, why: 'failed', said: WRITE_SAYS.inUse })
+      expect(vi.mocked(fs.renameSync)).toHaveBeenCalledTimes(3)
+      expect(holds(workspace)).toEqual([...stood, 'packs/.removed/'].sort())
+    } finally {
+      vi.mocked(fs.renameSync).mockImplementation(actual.renameSync)
+    }
+  })
+
+  it('takes out a pack with a fault and a folder past the 20 that are read, and has no pack past the rows of the list', async () => {
+    const named = (index: number): string => `p${String(index).padStart(2, '0')}`
+    const workspace = workspaceWith(...Array.from({ length: 2 * PACK_LIMITS.packs + 1 }, (_, index) => named(index)))
+    fs.writeFileSync(path.join(workspace, 'packs', named(3), SMALL), 'no json')
+    expect(readPack(path.join(workspace, 'packs', named(3)), named(3)).row.faults).toHaveLength(1)
+
+    expect(await removePack(workspace, named(3), yes, NOW)).toMatchObject({ ok: true, id: named(3) })
+    expect(await removePack(workspace, named(25), yes, NOW)).toMatchObject({ ok: true, id: named(25) })
+    // 39 folders stand now: the one that was the 41st has a row, and is a pack of this workspace.
+    expect(await removePack(workspaceWith(...Array.from({ length: 2 * PACK_LIMITS.packs + 1 }, (_, index) => named(index))), named(40), yes, NOW)).toMatchObject({ ok: false, why: 'none' })
+    expect(fs.readdirSync(path.join(workspace, 'packs')).filter((name) => name === named(3) || name === named(25))).toEqual([])
   })
 })
