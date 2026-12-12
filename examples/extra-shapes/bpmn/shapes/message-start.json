@@ -1,0 +1,24 @@
+{
+  "name": "Message start",
+  "hint": "The process begins when a message arrives",
+  "group": "Flow",
+  "kind": "ellipse",
+  "style": {
+    "fill": "#ffffff"
+  },
+  "size": {
+    "width": 44,
+    "depth": 44,
+    "height": 12
+  },
+  "sim": {
+    "role": "source"
+  },
+  "words": "bpmn begin trigger receive mail envelope",
+  "run": {
+    "role": "source",
+    "every": 600,
+    "varies": 1
+  },
+  "order": 40
+}

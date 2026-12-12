@@ -5,6 +5,7 @@ on your own computer. Install a pack, or use this repository as a template to pu
 
 | Pack | Folder | What you draw with it |
 | --- | --- | --- |
+| [BPMN](bpmn/README.md) | `bpmn` | Business processes that you can run: events, tasks, gateways, pools and lanes |
 | [Entity relationship](er/README.md) | `er` | Data models: entities, attributes, relationships and tables |
 | [Starter](starter/README.md) | `starter` | A small pack to copy when you make your own |
 | [UML](uml/README.md) | `uml` | Classes, use cases, components, states and sequences |
@@ -157,4 +158,4 @@ More that a file can say: [A pack of shapes](https://github.com/royosherove/supe
 ## License
 
 [MIT](LICENSE). Every drawing here was made for this repository.
-UML is a trademark of the Object Management Group, which has no part in these packs.
+UML and BPMN are trademarks of the Object Management Group, which has no part in these packs.

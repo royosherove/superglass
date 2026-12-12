@@ -1,0 +1,22 @@
+{
+  "name": "Timer wait",
+  "hint": "The flow waits here for a time",
+  "group": "Flow",
+  "kind": "ellipse",
+  "style": {
+    "fill": "#ffffff"
+  },
+  "size": {
+    "width": 44,
+    "depth": 44,
+    "height": 12
+  },
+  "words": "bpmn intermediate delay pause clock timeout",
+  "run": {
+    "by": "system",
+    "workers": 0,
+    "takes": 600,
+    "varies": 0
+  },
+  "order": 70
+}

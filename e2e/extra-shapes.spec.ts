@@ -2,7 +2,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
-import { drag, lastNodeIds, nodeCount, nodePosition, openApp, shapeOnPage, stageCentre, viewAtRest } from './helpers.ts'
+import { drag, edgeCount, lastNodeIds, nodeCount, nodePosition, openApp, shapeOnPage, stageCentre, viewAtRest } from './helpers.ts'
 
 /**
  * The packs of extra shapes (examples/extra-shapes), each in a workspace. The server's mark on the page and its
@@ -47,8 +47,9 @@ function packOnDisk(id: string) {
 type Pack = ReturnType<typeof packOnDisk>
 
 const INTERFACES = [
-  { where: 'the classic interface', query: 'sample=tiny&mode=2d' },
-  { where: 'the simple interface', query: 'sample=tiny&mode=2d&shell=lean' },
+  { where: 'the classic interface', query: 'sample=tiny&mode=2d', playsByP: true },
+  // The simple interface has a Play of its own, which asks more of a drawing first: a run is played in the classic one.
+  { where: 'the simple interface', query: 'sample=tiny&mode=2d&shell=lean', playsByP: false },
 ]
 
 /** The page as a server that reads packs hands it out, and the server's three routes, answering with the files of the pack's folder. */
@@ -172,47 +173,122 @@ async function layAt(page: Page, place: Place): Promise<void> {
   await expect.poll(() => page.evaluate(() => window.__app.useUI.getState().editing !== null)).toBe(true)
 }
 
+type Frame = { id: string; size: ShapeFile['size'] }
+
+/** The first shape of the drawing that is the pack's shape `id`, with the size its file says. */
+async function firstLaid(page: Page, pack: Pack, id: string): Promise<Frame> {
+  const laid = await page.evaluate(
+    (concept) => (Object.values(window.__app.useDoc.getState().doc.nodes) as { id: string; concept?: string }[]).find((node) => node.concept === concept)!.id,
+    `x-${pack.id}.${id}`,
+  )
+  return { id: laid, size: pack.shapes.find((shape) => shape.id === id)!.says.size }
+}
+
+/** Where the middle of one shape lies from the middle of another, in units of the drawing. */
+async function liesFrom(page: Page, outer: string, inner: string): Promise<{ x: number; z: number }> {
+  const [from, at] = [await nodePosition(page, outer), await nodePosition(page, inner)]
+  return { x: at.x - from.x, z: at.z - from.z }
+}
+
+/** A shape of the pack, taken by the list and laid by a press in the middle of a frame: it lies inside the frame. */
+async function layInFrame(page: Page, pack: Pack, id: string, typed: string, frame: Frame): Promise<Frame> {
+  await takeByList(page, pack, id, typed)
+  await layAt(page, await shapeOnPage(page, frame.id))
+  const [laid] = await lastNodeIds(page, 1)
+  const lies = await liesFrom(page, frame.id, laid)
+  expect(Math.abs(lies.x)).toBeLessThan(frame.size.width / 2)
+  expect(Math.abs(lies.z)).toBeLessThan(frame.size.depth / 2)
+  return { id: laid, size: pack.shapes.find((shape) => shape.id === id)!.says.size }
+}
+
+/** A press at a place selects one shape and no other. */
+async function pressSelects(page: Page, at: Place, id: string): Promise<void> {
+  await letGo(page)
+  await page.mouse.click(at.x, at.y)
+  await expect.poll(() => selected(page)).toEqual([id])
+}
+
+/**
+ * A frame is picked by its edge and its title, never by the ground inside it: a press on its left edge selects it,
+ * and dragged by that edge it takes along what lies in it. The place on the edge is below the frame's middle: what
+ * was laid in the frame lies level with the middle, and a selected shape has a handle there.
+ */
+async function dragTakesAlong(page: Page, frame: Frame, inside: string[]): Promise<void> {
+  const scale = await pixelsAUnit(page)
+  const middle = await shapeOnPage(page, frame.id)
+  const edge = { x: middle.x - (frame.size.width / 2 - 5) * scale, y: middle.y + (frame.size.depth / 4) * scale }
+  await pressSelects(page, edge, frame.id)
+
+  await letGo(page)
+  const lie = async (): Promise<{ x: number; z: number }[]> => {
+    const places: { x: number; z: number }[] = []
+    for (const id of inside) places.push(await liesFrom(page, frame.id, id))
+    return places
+  }
+  const [was, lay] = [await nodePosition(page, frame.id), await lie()]
+  await drag(page, edge, { x: edge.x - 30, y: edge.y - 16 })
+  await expect.poll(async () => (await nodePosition(page, frame.id)).x).toBeLessThan(was.x)
+  expect(await lie()).toEqual(lay)
+}
+
 /**
  * A line of text is laid in its frame (a member in a class, a column in a table) by a press inside the frame. A
  * press on the line then selects the line, a press on the frame's edge selects the frame, and the frame dragged
  * by its edge takes the line along.
  */
 const lineInAFrame = (frameId: string, lineId: string, typed: string) => async (page: Page, pack: Pack): Promise<void> => {
-  const frame = await page.evaluate(
-    (concept) => (Object.values(window.__app.useDoc.getState().doc.nodes) as { id: string; concept?: string }[]).find((node) => node.concept === concept)!.id,
-    `x-${pack.id}.${frameId}`,
-  )
-  const size = pack.shapes.find((shape) => shape.id === frameId)!.says.size
-  await takeByList(page, pack, lineId, typed)
-  await layAt(page, await shapeOnPage(page, frame))
-  const [line] = await lastNodeIds(page, 1)
-  const inFrame = async (): Promise<{ x: number; z: number }> => {
-    const [outer, inner] = [await nodePosition(page, frame), await nodePosition(page, line)]
-    return { x: inner.x - outer.x, z: inner.z - outer.z }
+  const frame = await firstLaid(page, pack, frameId)
+  const line = await layInFrame(page, pack, lineId, typed, frame)
+  await pressSelects(page, await shapeOnPage(page, line.id), line.id)
+  await dragTakesAlong(page, frame, [line.id])
+}
+
+/** The run on the stage once it is worked out: how many pieces of work started, and how many came to their end. */
+async function runOnStage(page: Page): Promise<{ started: number | null; done: number | null }> {
+  await page.waitForFunction(() => window.__app.factory?.useRun.getState().status === 'ready', null, { timeout: 30_000 })
+  return page.evaluate(() => {
+    const { run } = window.__app.factory.useRun.getState()
+    return { started: (run?.totals.started ?? null) as number | null, done: (run?.totals.done ?? null) as number | null }
+  })
+}
+
+/**
+ * A lane is laid in the pool and a task in the lane, each by a press inside: a press on the task selects the task
+ * alone, the lane dragged by its edge takes the task along, and the pool takes both. Then a start event, a task,
+ * an exclusive gateway and two end events are joined with the Connect tool. Where the interface plays by P, P
+ * plays them with no number set: one piece of work starts and comes to its end.
+ */
+async function processInAPool(page: Page, pack: Pack, playsByP: boolean): Promise<void> {
+  const pool = await firstLaid(page, pack, 'pool')
+  const lane = await layInFrame(page, pack, 'lane', 'bpmn Lane', pool)
+  const task = await layInFrame(page, pack, 'task', 'bpmn Task', lane)
+  await pressSelects(page, await shapeOnPage(page, task.id), task.id)
+  await dragTakesAlong(page, lane, [task.id])
+  await dragTakesAlong(page, pool, [lane.id, task.id])
+
+  // The second end event lands beside the last shape of the first row, where the sheet is free.
+  const rowEnd = await shapeOnPage(page, (await firstLaid(page, pack, 'inclusive-gateway')).id)
+  await takeByList(page, pack, 'end-event', 'bpmn End event')
+  await layAt(page, { x: rowEnd.x + 100, y: rowEnd.y })
+  const [otherEnd] = await lastNodeIds(page, 1)
+  const [start, work, gateway, end] = [await firstLaid(page, pack, 'start-event'), await firstLaid(page, pack, 'task'), await firstLaid(page, pack, 'exclusive-gateway'), await firstLaid(page, pack, 'end-event')]
+  for (const [from, to] of [[start.id, work.id], [work.id, gateway.id], [gateway.id, end.id], [gateway.id, otherEnd]]) {
+    await letGo(page)
+    const before = await edgeCount(page)
+    await page.keyboard.press('c')
+    await drag(page, await shapeOnPage(page, from), await shapeOnPage(page, to))
+    await expect.poll(() => edgeCount(page)).toBe(before + 1)
   }
-  const lies = await inFrame()
-  expect(Math.abs(lies.x)).toBeLessThan(size.width / 2)
-  expect(Math.abs(lies.z)).toBeLessThan(size.depth / 2)
+  if (!playsByP) return
 
   await letGo(page)
-  const onLine = await shapeOnPage(page, line)
-  await page.mouse.click(onLine.x, onLine.y)
-  await expect.poll(() => selected(page)).toEqual([line])
-
-  await letGo(page)
-  const scale = await pixelsAUnit(page)
-  const middle = await shapeOnPage(page, frame)
-  // A zone is picked by its edge and its title, never by the ground inside it. The place on the left edge is below
-  // its middle: the line lies level with the middle, and a selected shape has a handle there.
-  const edge = { x: middle.x - (size.width / 2 - 5) * scale, y: middle.y + (size.depth / 4) * scale }
-  await page.mouse.click(edge.x, edge.y)
-  await expect.poll(() => selected(page)).toEqual([frame])
-
-  await letGo(page)
-  const was = await nodePosition(page, frame)
-  await drag(page, edge, { x: edge.x - 30, y: edge.y - 16 })
-  await expect.poll(async () => (await nodePosition(page, frame)).x).toBeLessThan(was.x)
-  expect(await inFrame()).toEqual(lies)
+  // Build says which part P plays: one piece of work. It can load after the run's store, and a P pressed before it plays the whole load.
+  await page.waitForFunction(() => !!window.__app.factory?.build)
+  await page.keyboard.press('p')
+  expect(await runOnStage(page)).toEqual({ started: 1, done: 1 })
+  await page.keyboard.press('p')
+  // Nothing was written into the drawing to make it run.
+  expect(await page.evaluate(() => window.__app.useDoc.getState().doc.factory)).toBeUndefined()
 }
 
 interface PackCase {
@@ -227,8 +303,8 @@ interface PackCase {
   leads: string[]
   /** Where each shape is pressed onto the drawing, in the order of the pack's shapes. */
   places: (page: Page, shapes: Pack['shapes']) => Promise<Place[]>
-  /** What this pack alone holds once its shapes have landed. */
-  alsoHolds?: (page: Page, pack: Pack) => Promise<void>
+  /** What this pack alone holds once its shapes have landed; `playsByP` says whether the interface plays a run by the key P. */
+  alsoHolds?: (page: Page, pack: Pack, playsByP: boolean) => Promise<void>
   /** What the row of the pack says it brings in My shapes. */
   brings: string
   /** The pack's pictures to place, by the names My shapes gives them: the last is laid on the drawing. */
@@ -236,6 +312,18 @@ interface PackCase {
 }
 
 const CASES: PackCase[] = [
+  {
+    pack: packOnDisk('bpmn'),
+    title: 'the BPMN pack in a workspace: each of its sixteen shapes lands by / as its file says; a task laid in a lane of a pool is picked apart from them and moves with each; a start event, a task, an exclusive gateway and two end events joined by arrows play, and the work comes to an end',
+    shapes: 16,
+    // Task, Pool and Lane alone bring so many rows of the app's own that the pack's row is not drawn.
+    typedBefore: 'bpmn ',
+    leads: [],
+    places: placesOnSheet,
+    alsoHolds: processInAPool,
+    brings: '16 shapes',
+    marks: [],
+  },
   {
     pack: packOnDisk('er'),
     title: 'the ER pack in a workspace: each of its eleven shapes lands by / as its file says; the five marks stand in My shapes',
@@ -284,7 +372,7 @@ test('every folder of examples/extra-shapes has a case of its own', () => {
 })
 
 for (const { pack, title, shapes, typedBefore, leads, places, alsoHolds, brings, marks } of CASES) {
-  for (const { where, query } of INTERFACES) {
+  for (const { where, query, playsByP } of INTERFACES) {
     test(`${title}, in ${where}`, async ({ page }) => {
       await packInWorkspace(page, pack)
       const errors = await openApp(page, query)
@@ -306,7 +394,7 @@ for (const { pack, title, shapes, typedBefore, leads, places, alsoHolds, brings,
         expect(laid, id).toMatchObject({ concept: `x-${pack.id}.${id}`, kind: svg === null ? says.kind : 'art', label: says.label ?? says.name, size: says.size, picture: svg !== null })
         if (says.style?.fill) expect(laid.fill, id).toBe(says.style.fill)
       }
-      await alsoHolds?.(page, pack)
+      await alsoHolds?.(page, pack, playsByP)
 
       await letGo(page)
       const myShapes = await page.evaluate(() => window.__app.allCommands().find((one: { id: string }) => one.id === 'insert.myShapes')!.title as string)

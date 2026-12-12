@@ -1,0 +1,25 @@
+{
+  "name": "Exclusive gateway",
+  "hint": "A choice: the work goes one way out, never two",
+  "group": "Flow",
+  "kind": "diamond",
+  "style": {
+    "fill": "#f2b705"
+  },
+  "size": {
+    "width": 72,
+    "depth": 72,
+    "height": 12
+  },
+  "words": "bpmn xor decision branch choice either or",
+  "run": {
+    "by": "code",
+    "takes": 0,
+    "outcomes": {
+      "yes": 0.5,
+      "no": 0.5
+    },
+    "sends": "one"
+  },
+  "order": 100
+}

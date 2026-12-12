@@ -1,0 +1,24 @@
+{
+  "name": "Start event",
+  "hint": "Where a process begins",
+  "group": "Flow",
+  "kind": "ellipse",
+  "style": {
+    "fill": "#ffffff"
+  },
+  "size": {
+    "width": 44,
+    "depth": 44,
+    "height": 12
+  },
+  "sim": {
+    "role": "source"
+  },
+  "words": "bpmn begin trigger entry first none",
+  "run": {
+    "role": "source",
+    "every": 600,
+    "makes": "request"
+  },
+  "order": 30
+}

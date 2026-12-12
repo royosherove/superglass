@@ -1,0 +1,23 @@
+{
+  "name": "Task",
+  "hint": "A piece of work that one person or one system does",
+  "group": "Flow",
+  "kind": "roundedBox",
+  "style": {
+    "fill": "#ffffff",
+    "strokeWidth": 3
+  },
+  "size": {
+    "width": 150,
+    "depth": 80,
+    "height": 16
+  },
+  "words": "bpmn activity step job work action",
+  "run": {
+    "by": "person",
+    "workers": 1,
+    "takes": 300,
+    "varies": 0.5
+  },
+  "order": 10
+}

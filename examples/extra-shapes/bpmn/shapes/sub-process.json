@@ -1,0 +1,19 @@
+{
+  "name": "Sub-process",
+  "hint": "Work with a process of its own: the command \"Create a diagram inside\" lets you draw it",
+  "group": "Flow",
+  "kind": "roundedBox",
+  "style": {
+    "fill": "#ffffff"
+  },
+  "size": {
+    "width": 170,
+    "depth": 90,
+    "height": 16
+  },
+  "words": "bpmn subprocess nested inner process collapsed",
+  "run": {
+    "takes": 900
+  },
+  "order": 20
+}

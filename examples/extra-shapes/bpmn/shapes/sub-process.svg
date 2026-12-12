@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 170 90" data-height="16" data-label="face">
+  <rect x="1.5" y="1.5" width="167" height="87" rx="12" ry="12" fill="#ffffff" stroke="#1d1f24" stroke-width="3" data-role="body" data-raise="0"/>
+  <rect x="77" y="68" width="16" height="16" fill="#ffffff" stroke="#1d1f24" stroke-width="2" data-raise="1"/>
+  <path d="M84 71h2v4h4v2h-4v4h-2v-4h-4v-2h4z" fill="#1d1f24" data-role="mark" data-raise="2"/>
+</svg>

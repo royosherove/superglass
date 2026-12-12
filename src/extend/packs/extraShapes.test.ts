@@ -2,11 +2,18 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { runScenario } from '../../api/factory'
+import { applyOps } from '../../api/ops'
+import type { Op } from '../../api/ops'
 import { parseArtwork } from '../../art'
 import { importSvgArtwork } from '../../art/importSvg'
+import { createDocument } from '../../model/defaults'
 import { readCopiedShape } from '../../packs/copied'
-import { canNameShapes } from '../../packs/id'
+import { canNameShapes, copiedShapeId } from '../../packs/id'
 import { shippedPacks } from '../../packs/shipped'
+import { layCopiedShapes } from '../../ui/myShapes/copiedShapes'
+import type { ShapeRoads } from '../../ui/myShapes/copiedShapes'
+import type { PackList } from './client'
 import { COPIED_SHAPE_LISTS } from './lists'
 import { PACK_FILE, readManifest, SERVED_KINDS } from './manifest'
 import { readPackPath } from './packPath'
@@ -176,5 +183,44 @@ describe('the UML pack (examples/extra-shapes/uml)', () => {
 
   it('a state is also found by the words action, activity and step', () => {
     expect(shape('state').taken?.words?.split(' ')).toEqual(expect.arrayContaining(['action', 'activity', 'step']))
+  })
+})
+
+/** The folder of packs as the server lists it to the page: the packs handed, each with the shapes that its files bring. */
+function listed(...packs: PackOnDisk[]): PackList {
+  const shapesOfPack = (pack: PackOnDisk) => filesOf('shape').filter((file) => file.pack === pack).map(({ name }) => name)
+  return { folder: ROOT, packs: packs.map((pack) => ({ id: pack.id, name: pack.id, byHand: true, icons: [], shapes: shapesOfPack(pack), mark: 'as on disk', left: [], faults: [] })), left: [], unread: null }
+}
+
+/** The two roads by which the page lays the shapes of a pack, with the files on disk in place of the server. */
+function roadsTo(pack: PackOnDisk): ShapeRoads {
+  const picture = (id: string) => pack.files.get(`shapes/${id}.svg`) ?? null
+  return { ask: async (_, ids) => ids.map((id) => ({ id, text: pack.files.get(`shapes/${id}.json`) ?? '', picture: picture(id) !== null, svg: picture(id) })), picture: importSvgArtwork }
+}
+
+describe('the BPMN pack (examples/extra-shapes/bpmn)', () => {
+  const pack = PACKS.find(({ id }) => id === 'bpmn') as PackOnDisk
+
+  it('a start event is a source and an end event makes a result', () => {
+    expect(shapeOf('bpmn', 'start-event').taken).toMatchObject({ run: { role: 'source' }, sim: { role: 'source' } })
+    expect(shapeOf('bpmn', 'end-event').taken?.run).toMatchObject({ makes: 'result' })
+  })
+
+  it('a start event, a task, an exclusive gateway and two end events run: work leaves by both ends', async () => {
+    const shapes = [['start', 'start-event'], ['task', 'task'], ['gateway', 'exclusive-gateway'], ['one', 'end-event'], ['other', 'end-event']]
+    const arrows = [['start', 'task'], ['task', 'gateway'], ['gateway', 'one'], ['gateway', 'other']]
+    const ops: Op[] = [...shapes.map(([id, file]): Op => ({ op: 'addShape', id, concept: copiedShapeId(pack.id, file) ?? undefined })), ...arrows.map(([from, to]): Op => ({ op: 'connect', from, to }))]
+    await layCopiedShapes(listed(pack), roadsTo(pack))
+    try {
+      // No number is set: the run is what the five files say, over the working day that the app runs a drawing for.
+      const { totals, stations } = runScenario(applyOps(createDocument('A process'), ops).doc, {}, '2026-01-01T00:00:00.000Z')
+      expect(totals.started).toBeGreaterThan(0)
+      expect(stations.one.finished).toBeGreaterThan(0)
+      expect(stations.other.finished).toBeGreaterThan(0)
+      expect(stations.one.finished + stations.other.finished).toBe(totals.done)
+    } finally {
+      // What this row laid into the model is taken out again: no other row sees a pack.
+      await layCopiedShapes(listed(), roadsTo(pack))
+    }
   })
 })

@@ -1,0 +1,20 @@
+{
+  "name": "Data store",
+  "hint": "Where data stays after the process ends",
+  "group": "Architecture",
+  "kind": "cylinder",
+  "style": {
+    "fill": "#ffffff",
+    "strokeWidth": 3
+  },
+  "size": {
+    "width": 80,
+    "depth": 70,
+    "height": 30
+  },
+  "words": "bpmn database storage records table",
+  "run": {
+    "role": "none"
+  },
+  "order": 160
+}

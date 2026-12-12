@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- A pack of shapes for BPMN in `examples/extra-shapes/bpmn`: events, tasks, gateways, pools, lanes and data. A
+  process drawn with it runs in AI factory: a start event sends work, a task takes time and a gateway splits
+  the flow. To install it, run `superglass pack install ./examples/extra-shapes/bpmn`.
 - The C4 external system box is a darker grey (#667085), so the words on it are easier to read. Boxes in
   drawings you saved keep their colour.
 - In the 2D view, Play also plays a diagram that has loops and no connectors: the small arrowheads travel
@@ -28,7 +31,7 @@
   way it runs. They carry no work: a run does not read a loop. With reduced motion they stay away.
 - The folder `examples/extra-shapes` is laid out as a repository of packs: its README says how to install a
   pack and how to make your own, each pack has a README, and the new pack `starter` is a small one to copy.
-  `superglass pack check examples/extra-shapes` checks all three.
+  `superglass pack check examples/extra-shapes` checks them all.
 - In the 3D view, the small 3D model of the diagram inside a shape pops up into place and then turns slowly.
   With the pointer on it, the model grows to twice its size, or as large as the stage has room for.
 - In the 3D view, the card beside the pointer no longer shows the small flat picture of the diagram inside a

@@ -1,0 +1,13 @@
+{
+  "format": "superglass-pack",
+  "version": 1,
+  "name": "BPMN",
+  "about": "Business processes: events, tasks, gateways, pools and lanes. A process drawn with this pack runs in AI factory.",
+  "use": "When you draw who does what in a process and in which order, and want to see where work waits.",
+  "together": "A task stands in the lane of who does it, and lanes in a pool. A sequence flow is a solid arrow, a message flow a dashed arrow, and a default flow an arrow with the word else.",
+  "release": "1.0.0",
+  "author": "Superglass",
+  "license": "MIT",
+  "samples": ["start-event", "task", "exclusive-gateway", "timer-wait", "sub-process", "end-event"],
+  "brings": { "shapes": { "contract": 1 } }
+}

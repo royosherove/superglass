@@ -1,0 +1,20 @@
+{
+  "name": "Terminate end",
+  "hint": "Where the whole process ends at once, every path of it",
+  "group": "Flow",
+  "kind": "ellipse",
+  "style": {
+    "fill": "#ffffff"
+  },
+  "size": {
+    "width": 44,
+    "depth": 44,
+    "height": 12
+  },
+  "words": "bpmn finish stop abort cancel kill",
+  "run": {
+    "takes": 0,
+    "makes": "result"
+  },
+  "order": 90
+}

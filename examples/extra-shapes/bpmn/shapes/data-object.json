@@ -1,0 +1,19 @@
+{
+  "name": "Data object",
+  "hint": "A document or a record that a task reads or writes",
+  "group": "Architecture",
+  "kind": "box",
+  "style": {
+    "fill": "#ffffff"
+  },
+  "size": {
+    "width": 60,
+    "depth": 76,
+    "height": 12
+  },
+  "words": "bpmn document file record page paper",
+  "run": {
+    "role": "none"
+  },
+  "order": 150
+}
