@@ -28,7 +28,7 @@ import type { Round } from './round'
 import { createModelPress, rayTaker } from './press'
 import type { ModelPress } from './press'
 import { sightOf } from './sight'
-import { createRest, pointerOnModel, sayOfModel } from './state'
+import { createRest, keptFor, pointerOnModel, saidFor, sayOfModel } from './state'
 import { answers } from './when'
 import type { Facts } from './when'
 
@@ -79,15 +79,15 @@ const UNIT_ROUND = new CylinderGeometry(1, 1, 1, ROUND_POINTS)
 /** A key that only goes with another does not take a model away. */
 const GOES_WITH_ANOTHER: ReadonlySet<string> = new Set(['Shift', 'Control', 'Alt', 'AltGraph', 'Meta', 'CapsLock'])
 
-/** Where the model of the diagram inside a shape stands in this frame, and grown where `grows` asks for it; null where it has no place. What floats on the canvas is read once for both. */
-function placedOver(doc: ArchDocument, node: NodeItem, { model, round }: Standing, camera: Camera, size: { width: number; height: number }, scene: Object3D, grows: boolean): Places | null {
+/** Where the model of the diagram inside a shape stands in this frame, and grown where `grows` asks for it of the place it has; null where it has no place. What floats on the canvas is read once for both. */
+function placedOver(doc: ArchDocument, node: NodeItem, { model, round }: Standing, camera: Camera, size: { width: number; height: number }, scene: Object3D, grows: (small: Placed) => boolean): Places | null {
   const corners = shapeCorners(doc, node)
   const top = { x: node.position.x, y: Math.max(...corners.map((corner) => corner.y)), z: node.position.z }
   const sight = sightOf(camera, top, size)
   if (!sight) return null
   const room = roomOf(size, node.id, scene, sight.draws)
   const small = placeModel(top, corners, model.corners, sight, room, round.points)
-  return small && { small, grown: grows ? placeGrown(small, top, corners, model.corners, sight, room, round.points) : null }
+  return small && { small, grown: grows(small) ? placeGrown(small, top, corners, model.corners, sight, room, round.points) : null }
 }
 
 /** What the stage, the hand and the maker of the models say now: every fact of `answers` is read here. */
@@ -201,7 +201,7 @@ export function Miniature() {
       going = null
       press = null
       before?.letGo()
-      sayOfModel({ notAbove: false, inHand: false })
+      sayOfModel({ keeps: [], inHand: false })
       over = next?.nodeId ?? null
       keep = createKeep()
       press = next ? createModelPress(next.nodeId, says) : null
@@ -246,7 +246,7 @@ export function Miniature() {
       over = null
       press?.letGo()
       press = null
-      sayOfModel({ notAbove: false })
+      sayOfModel({ keeps: [] })
       model.goingAt = performance.now()
       leaving = window.setTimeout(() => stand(null), GO_MS)
       invalidate()
@@ -433,17 +433,19 @@ export function Miniature() {
     if (wentUnfit.current()) return
     const doc = useDoc.getState().doc
     const node = doc.nodes[standing.nodeId]
-    const places = node ? placedOver(doc, node, standing, camera, size, scene, model.inHand || model.grown > 0) : null
+    const goes = standing.goingAt !== null
+    // The grown place is reckoned while the model is in hand or on its way back, and once for what the model keeps
+    // of the canvas (`keptFor`, ./state.ts): as it gets its place, and anew only where that place has moved. A step of the turn reckons none.
+    const places = node ? placedOver(doc, node, standing, camera, size, scene, (small) => model.inHand || model.grown > 0 || (!goes && !saidFor(small))) : null
     const placed = places?.small ?? null
     drawn.current = model.inHand && places?.grown ? places.grown : placed
     const now = performance.now()
     const lessMotion = prefersReducedMotion()
     const reach = model.inHand ? 1 : 0
     model.grown = grownPart(model.grownFrom, reach, now - model.grownAt, lessMotion || model.grownWhole)
-    const goes = standing.goingAt !== null
     const pop = popSize(now - standing.cameAt, lessMotion || standing.cameWhole)
     const left = standing.goingAt === null ? 1 : goSize(now - standing.goingAt, lessMotion)
-    if (!goes) sayOfModel({ notAbove: placed !== null && placed.side !== 'above' })
+    if (!goes && !(placed && saidFor(placed))) sayOfModel({ keeps: places ? keptFor(places.small, places.grown) : [] })
     group.visible = placed !== null && left !== null
     group.userData.whole = group.visible && pop === null && !goes
     if (!places || !placed || left === null) return

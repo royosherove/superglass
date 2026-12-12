@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- In the 3D view, the card beside the pointer no longer covers the small 3D model next to a shape, so you can
+  always move the pointer onto the model. Where the card has no room beside the model, it stays away until the
+  model has gone.
 - While the data flow or a run plays, small arrowheads travel round each loop in the 2D view and show which
   way it runs. They carry no work: a run does not read a loop. With reduced motion they stay away.
 - The folder `examples/extra-shapes` is laid out as a repository of packs: its README says how to install a

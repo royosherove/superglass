@@ -44,7 +44,7 @@ export interface WhatIsFacts {
   moving: boolean
   /** The mark of the breakpoint a run is stopped at holds the pointer (src/ui/runWatch): the hover at the mark says what the run has there, and no card comes for what lies under the mark. */
   inBreakMarkReach: boolean
-  /** The card of the pointer would lie on the small 3D model over a shape (src/scene/miniature): the pointer is on the model, or the model does not stand above its shape. No card comes for the pointer or is kept. */
+  /** The small 3D model beside a shape (src/scene/miniature) is in hand: the pointer is on it, or has not yet left it grown. No card comes for the pointer or is kept. */
   onModel: boolean
   /** True for a shape that the card of a wait speaks for: one pointer has one card. */
   waitSpeaksFor: (node: ID) => boolean

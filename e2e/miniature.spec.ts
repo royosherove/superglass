@@ -711,3 +711,138 @@ test('with less motion asked the small model stands whole at once, does not turn
   expect((await sizesNoted(page)).map((size) => Math.round(size * 1000) / 1000)).toEqual([1, 2, 1])
   expect(errors).toEqual([])
 })
+
+/** The card beside the pointer on the page, once it has stood still for two frames; null where none is there to see. */
+const cardAtRest = (page: Page): Promise<PageBox | null> =>
+  page.evaluate(
+    () =>
+      new Promise<{ left: number; top: number; right: number; bottom: number } | null>((done) => {
+        const read = (): string => {
+          const card = document.querySelector<HTMLElement>('.whatis')
+          const looks = card ? getComputedStyle(card) : null
+          if (!card || !looks || looks.visibility === 'hidden' || looks.opacity === '0') return 'null'
+          const { left, top, right, bottom } = card.getBoundingClientRect()
+          return JSON.stringify({ left, top, right, bottom })
+        }
+        let last = read()
+        let still = 0
+        const look = (): void => {
+          const now = read()
+          still = now === last ? still + 1 : 0
+          last = now
+          if (still >= 2) done(JSON.parse(now))
+          else requestAnimationFrame(look)
+        }
+        requestAnimationFrame(look)
+      }),
+  )
+
+/** The model in hand, once it has stopped growing: its box on the page. */
+async function grownOnPage(page: Page): Promise<ModelOnPage> {
+  let size = 0
+  await expect
+    .poll(
+      async () => {
+        const before = size
+        size = await sizeSaid(page)
+        return size > 1 && size === before
+      },
+      { timeout: SOON },
+    )
+    .toBe(true)
+  expect((await modelSays(page)).inHand).toBe(true)
+  return modelOnPage(page)
+}
+
+/**
+ * Where the shape's place stands on the stage, from its left and its top edge: in the top row, where the model
+ * stands beside the shape and the stage has room right of the pointer; at mid height; and low on it.
+ */
+const HEIGHTS = [
+  ['at the top', 420, 35],
+  ['at mid height', 640, 400],
+  ['low', 640, 540],
+] as const
+
+test('the card beside the pointer stands clear of the small model, small and grown, and of the way from the shape to it, with the shape at the top of the stage, at mid height and low on it, or no card comes; the hand goes onto the model, the model grows, and a click on it opens the diagram inside', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  const errors = await openApp(page, SAMPLE)
+  await viewAtRest(page)
+  const agent = await shapeNamed(page, AGENT)
+  const inside = await page.evaluate((id) => window.__app.useDoc.getState().doc.nodes[id].explodesTo as string, agent)
+  const came: string[] = []
+
+  for (const [where, fromLeft, fromTop] of HEIGHTS) {
+    await bringTo(page, agent, { fromLeft, fromTop })
+    const hand = await restOn(page, AGENT)
+    await expect.poll(() => models(page), { timeout: SOON }).toBe(1)
+    const small = await modelOnPage(page)
+    // The card has had its time to come.
+    await page.waitForTimeout(NONE_COMES)
+    const card = await cardAtRest(page)
+
+    // With a card or without one, the hand goes onto the model: it grows, and in hand no card is there.
+    const middle = await handOnModel(page)
+    const grown = await grownOnPage(page)
+    expect(await cardAtRest(page)).toBeNull()
+    if (card) {
+      came.push(where)
+      expect(meet(card, small)).toBe(false)
+      expect(meet(card, grown)).toBe(false)
+      // The straight way of the hand from the shape to the middle of the model crosses no card.
+      for (let part = 0; part <= 20; part++) {
+        const at = { x: hand.x + ((middle.x - hand.x) * part) / 20, y: hand.y + ((middle.y - hand.y) * part) / 20 }
+        expect(at.x >= card.left && at.x <= card.right && at.y >= card.top && at.y <= card.bottom).toBe(false)
+      }
+    }
+    if (where !== 'low') await leaveTheStage(page)
+    else {
+      await page.mouse.click(middle.x, middle.y)
+      await expect.poll(() => openDiagram(page), { timeout: SOON }).toBe(inside)
+    }
+  }
+  test.info().annotations.push({ type: 'a card came', description: came.join(', ') || 'at no height' })
+  expect(errors).toEqual([])
+})
+
+test('a card that stood before the small model came stands clear of it once the model stands, or has gone', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  const errors = await openApp(page, SAMPLE)
+  await viewAtRest(page)
+  const agent = await shapeNamed(page, AGENT)
+  await bringTo(page, agent, { fromLeft: 640, fromTop: 400 })
+  const hand = await restOn(page, AGENT)
+
+  // A second place on the shape, 12 pixels from the first.
+  let other: { x: number; y: number } | null = null
+  for (const [right, down] of [[12, 0], [-12, 0], [0, -12], [9, -8], [-9, -8], [0, 12]]) {
+    await page.mouse.move(hand.x + right, hand.y + down)
+    await page.waitForTimeout(60)
+    if ((await underTheHand(page)) !== agent) continue
+    other = { x: hand.x + right, y: hand.y + down }
+    break
+  }
+  expect(other).not.toBeNull()
+  // The hand keeps moving on the shape, 12 pixels every 100 ms: no model comes for a hand that is not still, and the card does.
+  let stood: PageBox | null = null
+  for (let move = 0; stood === null; move++) {
+    expect(move).toBeLessThan(SOON / 100)
+    const to = move % 2 === 0 ? hand : other!
+    await page.mouse.move(to.x, to.y)
+    await page.waitForTimeout(100)
+    stood = await cardAtRest(page)
+  }
+  expect(await underTheHand(page)).toBe(agent)
+  expect(await models(page)).toBe(0)
+
+  // The hand rests: the model comes, and the card takes a place clear of it, or goes.
+  await expect.poll(() => models(page), { timeout: SOON }).toBe(1)
+  const model = await modelOnPage(page)
+  const card = await cardAtRest(page)
+  test.info().annotations.push({ type: 'the card that stood first', description: card ? 'took a clear place' : 'went' })
+  if (card) expect(meet(card, model)).toBe(false)
+  // From then on it stands still: the model turns beside it.
+  await page.waitForTimeout(1_000)
+  expect(await cardAtRest(page)).toEqual(card)
+  expect(errors).toEqual([])
+})

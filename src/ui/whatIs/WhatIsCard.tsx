@@ -15,7 +15,7 @@ import { BADGE_HEIGHT_WITH_BAR } from '../../scene/factory/badgePaint'
 import { BADGE_UNDER, DOT_REACH } from '../../scene/factory/badgeRules'
 import { stageBars, textBoxes, textBoxesOf } from '../../scene/factory/stageText'
 import { waitCardBox } from '../../scene/factory/waitSource'
-import { onCardWouldCoverModel } from '../../scene/miniature/state'
+import { modelKeeps, onModelInHand } from '../../scene/miniature/state'
 import { DOT_SIDES } from '../../scene/interaction/dots'
 import { placeDot } from '../../scene/interaction/view/dotPlacement'
 import { useVisuals } from '../../scene/interaction/visuals'
@@ -87,7 +87,7 @@ const nextNow = steadily(() => whatIsFor({ ...factsNow(), keptAt: null }))
 function onFacts(listener: () => void): () => void {
   // The hands first: they hear the store too (the pointer leaves a shape for its card), and what they make of a
   // change is read together with it. Asked after them, the listener never sees the store's half of a change.
-  const stops = [onHands(listener), useUI.subscribe(listener), useDoc.subscribe(listener), useOpenCard.subscribe(listener), onBreakMark(listener), onCardWouldCoverModel(listener)]
+  const stops = [onHands(listener), useUI.subscribe(listener), useDoc.subscribe(listener), useOpenCard.subscribe(listener), onBreakMark(listener), onModelInHand(listener)]
   return () => {
     for (const stop of stops) stop()
   }
@@ -201,9 +201,11 @@ const NO_SHAPES: readonly ID[] = []
  * What the scene and the page show of a shape and around it at this moment, in pixels of the window: what
  * `steadyPlace` chooses the card's place among. `pointer`: where the pointer rests, for the pointer's card;
  * null for a walk's. `keptOff`: the shapes the card never lies on while another place is whole on the stage:
- * the two a connector joins, for a connector's card. Null where there is no stage.
+ * the two a connector joins, for a connector's card. `by`: the hand that brought the card: the pointer's card
+ * keeps off the small 3D model that stands beside a shape; the keys take every model away, and their card asks
+ * for none. Null where there is no stage.
  */
-function seenNow(node: ID | null, pointer: Box | null, keptOff: readonly ID[]): Seen | null {
+function seenNow(node: ID | null, pointer: Box | null, keptOff: readonly ID[], by: WhatIsAt['by']): Seen | null {
   const stage = stageOnScreen()
   if (!stage) return null
   const onWindow = (box: { x: number; y: number; width: number; height: number }): Box => ({ left: stage.left + box.x, top: stage.top + box.y, width: box.width, height: box.height })
@@ -228,6 +230,7 @@ function seenNow(node: ID | null, pointer: Box | null, keptOff: readonly ID[]): 
     lines: textBoxesOf('badges').map(onWindow),
     texts: textBoxes().map(onWindow),
     bars: [...stageBars().map(onWindow), ...(wait ? [onWindow(wait)] : []), ...(work ? [work] : []), ...(sign ? [sign] : []), ...(offers ? [offers] : []), ...ends],
+    model: by === 'pointer' ? modelKeeps().map(onWindow) : [],
   }
 }
 
@@ -297,11 +300,12 @@ function usePressable(card: RefObject<HTMLElement | null>): boolean {
  * plate, on nothing that is pressed, and a turn of the wheel are the stage's, passed on at that point
  * (./stageButtons.ts): the card never takes a click from the drawing under it. A card with nothing to press is
  * a tooltip that lets the pointer through: what lies under it is what is pointed at. `item`: what the card is
- * for, the same object for as long as the card stands; `name`: what it is called. Answers what the card's
+ * for, the same object for as long as the card stands; `name`: what it is called. A card that is `away`
+ * (`useCardPlace`) is none to go into: it is not said to the hands, and no card is kept. Answers what the card's
  * element wears.
  */
-function useGoneInto(card: RefObject<HTMLElement | null>, item: WhatIsItem, name: string) {
-  const pressable = usePressable(card)
+function useGoneInto(card: RefObject<HTMLElement | null>, item: WhatIsItem, name: string, away: boolean) {
+  const pressable = usePressable(card) && !away
   useEffect(() => (pressable && card.current ? cardStands(item, card.current) : undefined), [pressable, item, card])
   useEffect(() => (pressable && card.current ? wheelIsTheStages(card.current) : undefined), [pressable, card])
   const [buttons] = useState(() => stageButtons(letGoOfPointed, 'stage'))
@@ -313,20 +317,27 @@ function useGoneInto(card: RefObject<HTMLElement | null>, item: WhatIsItem, name
  * shape. `node`: the shape the card is for; null for a connector's card, which is for no shape and keeps off
  * `keptOff`, the two shapes it joins, and may hand in an `order` of its four places beside the pointer (./place.ts:
  * the fixed order where it hands none) and how far `from` the pointer they stand (every card's distance where it
- * hands none). Answers with it the pixels the card was `lowered` to in height where it found no free place; null
- * where it never was.
+ * hands none). `by`: the hand that brought the card. Answers with it the pixels the card was `lowered` to in
+ * height where it found no free place; null where it never was. And whether the card is `away`: it has no place
+ * clear of the small 3D model that stands beside a shape (./place.ts). Such a card stays on the page, where it is
+ * measured for the place it takes when the model has gone, and nothing of it is there: it is not painted, takes
+ * no pointer and is said to no screen reader.
  */
-function useCardPlace(card: RefObject<HTMLDivElement | null>, besidePointer: boolean, node: ID | null, keptOff: readonly ID[] = NO_SHAPES, order?: PlaceOrder, from?: number) {
+function useCardPlace(card: RefObject<HTMLDivElement | null>, by: WhatIsAt['by'], besidePointer: boolean, node: ID | null, keptOff: readonly ID[] = NO_SHAPES, order?: PlaceOrder, from?: number) {
   // Where the pointer rested as the card came: a hand that moves on over the same shape does not take the card along.
   const [pointer] = useState(pointerNow)
   // This card's place: chosen as it comes and kept while what it stands at stands still on the screen (./place.ts).
   const [placeOf] = useState(() => steadyPlace(NEAR))
   // A card with no free place gives way in height, and keeps what it gave way to for as long as it shows.
   const [lowered, setLowered] = useState<number | null>(null)
+  const [away, setAway] = useState(false)
   const spot = (): Box | null => {
     const shown = card.current
-    const seen = shown && seenNow(node, besidePointer ? pointer : null, keptOff)
+    const seen = shown && seenNow(node, besidePointer ? pointer : null, keptOff, by)
     const stands = shown && seen && placeOf(besidePointer ? pointer : null, { width: shown.offsetWidth, height: shown.offsetHeight }, seen, order, from)
+    // Set only where it changes, as the height below: the model alone leaves a card that is on the page no place.
+    const none = Boolean(seen && !stands && seen.model.length > 0)
+    if (none !== away) setAway(none)
     if (!shown || !stands) return null
     if (stands.freeUpTo !== undefined) {
       // Set only where it changes: the place is asked for after every frame the scene draws.
@@ -342,7 +353,7 @@ function useCardPlace(card: RefObject<HTMLDivElement | null>, besidePointer: boo
   // pointer's keeps its place, and goes once the scene no longer finds its shape there (`useSceneLooksAgain`).
   // While the small map has the view out no place is asked for: the card is pinned under the hand.
   useEffect(() => addAfterEffect(() => void (viewIsOut() || update())), [update])
-  return { ref, style, lowered }
+  return { ref, style: away ? { ...style, visibility: 'hidden' as const } : style, lowered, away }
 }
 
 /**
@@ -414,9 +425,9 @@ function ConnectorCard({ at }: { at: ConnectorAt }) {
     () => (factory ? (pointer, places) => placeOrder(places, { x: pointer.left, y: pointer.top }, handCameFrom(), aroundOnScreen(ends)) : undefined),
     [factory, ends],
   )
-  const { ref, style, lowered } = useCardPlace(card, true, null, ends, order, factory ? CLEAR_OF_NEXT : undefined)
+  const { ref, style, lowered, away } = useCardPlace(card, at.by, true, null, ends, order, factory ? CLEAR_OF_NEXT : undefined)
   const item = useMemo(() => ({ connector: at.connector }), [at.connector])
-  const goneInto = useGoneInto(card, item, name)
+  const goneInto = useGoneInto(card, item, name, away)
   if (!edge) return null
   return (
     <Portal>
@@ -446,9 +457,9 @@ function Card({ at }: { at: ShapeAt }) {
   const presenting = useUI((s) => s.presenting)
   const card = useRef<HTMLDivElement | null>(null)
   // Where the card of a wait speaks, that card stands over the shape and this one at the shape, under it.
-  const { ref, style, lowered } = useCardPlace(card, at.by === 'pointer' && !at.underWait, at.node)
+  const { ref, style, lowered, away } = useCardPlace(card, at.by, at.by === 'pointer' && !at.underWait, at.node)
   const item = useMemo(() => ({ node: at.node }), [at.node])
-  const goneInto = useGoneInto(card, item, shape ? shapeName(shape) : '')
+  const goneInto = useGoneInto(card, item, shape ? shapeName(shape) : '', away)
   const dots = useDotsWordsOf(at.node)
   if (!shape) return null
   const head = headOf(shape, factory)

@@ -257,7 +257,7 @@ describe('what hangs at a shape', () => {
 describe('the place one card keeps for as long as it shows', () => {
   /** As the app has them: a line hangs 6 px from its shape, its row ends 29 px under the shape, the toolbar stands 28 px off. */
   const NEAR: Nearness = { line: 6, row: 29, bar: 29 }
-  const seen = (more: Partial<Seen>): Seen => ({ stage: STAGE, shape: null, shapeKeptFree: null, nameUnder: null, dots: [], names: [], lines: [], texts: [], bars: [], ...more })
+  const seen = (more: Partial<Seen>): Seen => ({ stage: STAGE, shape: null, shapeKeptFree: null, nameUnder: null, dots: [], names: [], lines: [], texts: [], bars: [], model: [], ...more })
   const pointer = (left: number, top: number): Box => ({ left, top, width: 0, height: 0 })
   /** New ticket in Build at 1280 x 720, as the scene drew it: the south dot under the shape, the line under the dot. */
   const TICKET: Box = { left: 415, top: 374, width: 52, height: 48 }
@@ -479,6 +479,80 @@ describe('the place one card keeps for as long as it shows', () => {
 
   it('a walk’s card has no place for a shape the camera does not see', () => {
     expect(steadyPlace(NEAR)(null, CARD, seen({}))).toBeNull()
+  })
+
+  describe('beside a shape whose small 3D model stands', () => {
+    const meetsAny = (corner: { left: number; top: number } | null, size: { width: number; height: number }, boxes: readonly Box[]): boolean =>
+      corner !== null && boxes.some((box) => corner.left < box.left + box.width && box.left < corner.left + size.width && corner.top < box.top + box.height && box.top < corner.top + size.height)
+    /** A card as high as one with a map of neighbours, and a shape low on the stage: under the pointer and under the shape the stage ends. */
+    const TALL = { width: 300, height: 320 }
+    const LOW: Box = { left: 400, top: 400, width: 120, height: 80 }
+    /** What a model keeps: its box as it stands, its box grown, the way from its shape to it. */
+    const ABOVE_LOW: Box[] = [
+      { left: 430, top: 310, width: 60, height: 60 },
+      { left: 400, top: 250, width: 120, height: 120 },
+      { left: 400, top: 370, width: 120, height: 30 },
+    ]
+    const WIDE_ABOVE_LOW: Box[] = [
+      { left: 410, top: 290, width: 100, height: 80 },
+      { left: 360, top: 180, width: 200, height: 190 },
+      { left: 360, top: 370, width: 200, height: 30 },
+    ]
+    const BELOW: Box[] = [
+      { left: 410, top: 310, width: 100, height: 80 },
+      { left: 360, top: 310, width: 200, height: 160 },
+      { left: 360, top: 280, width: 200, height: 30 },
+    ]
+    const AT_TOP: Box = { left: 400, top: 60, width: 120, height: 80 }
+    const RIGHT_OF_TOP: Box[] = [
+      { left: 550, top: 60, width: 100, height: 80 },
+      { left: 550, top: 58, width: 200, height: 160 },
+      { left: 520, top: 58, width: 30, height: 160 },
+    ]
+    const LEFT_OF_TOP: Box[] = [
+      { left: 270, top: 60, width: 100, height: 80 },
+      { left: 170, top: 58, width: 200, height: 160 },
+      { left: 370, top: 58, width: 30, height: 160 },
+    ]
+
+    it.each<[string, Box, Box, { width: number; height: number }, Box[], { left: number; top: number }, { left: number; top: number }]>([
+      ['above a shape low on the stage: the card stands right of the shape', pointer(460, 440), LOW, TALL, ABOVE_LOW, { left: 472, top: 108 }, { left: 528, top: 295 }],
+      ['right of a shape at the top of the stage: the card stands left of the pointer', pointer(460, 100), AT_TOP, CARD, RIGHT_OF_TOP, { left: 472, top: 112 }, { left: 148, top: 112 }],
+      ['left of a shape at the top of the stage: the card stands right of the pointer, as it would with no model', pointer(460, 100), AT_TOP, CARD, LEFT_OF_TOP, { left: 472, top: 112 }, { left: 472, top: 112 }],
+      ['below its shape: the card stands above the pointer', pointer(460, 240), SHAPE, CARD, BELOW, { left: 472, top: 252 }, { left: 472, top: 168 }],
+    ])('the pointer’s card takes the first of its places that is clear of the model, of the model grown and of the way from the shape to it; the model %s', (_where, hand, shape, size, model, without, clear) => {
+      expect(steadyPlace(NEAR)(hand, size, seen({ shape }))).toEqual(without)
+      const stands = steadyPlace(NEAR)(hand, size, seen({ shape, model }))
+      expect(stands).toEqual(clear)
+      expect(meetsAny(stands, size, model)).toBe(false)
+    })
+
+    it('where no place is whole on the stage and clear of the model the card has no place: it lies on the model in no way, and has its place again when the model has gone', () => {
+      const placeOf = steadyPlace(NEAR)
+      expect(placeOf(pointer(460, 440), TALL, seen({ shape: LOW, model: WIDE_ABOVE_LOW }))).toBeNull()
+      expect(placeOf(pointer(460, 440), TALL, seen({ shape: LOW }))).toEqual({ left: 472, top: 108 })
+    })
+
+    it('a card that stood before the model came takes a clear place once as the model stands; the model that stands on, and its going, move no card', () => {
+      const placeOf = steadyPlace(NEAR)
+      expect(placeOf(pointer(460, 240), CARD, seen({ shape: SHAPE }))).toEqual({ left: 472, top: 252 })
+      expect(placeOf(pointer(460, 240), CARD, seen({ shape: SHAPE, model: BELOW }))).toEqual({ left: 472, top: 168 })
+      expect(placeOf(pointer(460, 240), CARD, seen({ shape: SHAPE, model: BELOW.map((box) => ({ ...box })) }))).toEqual({ left: 472, top: 168 })
+      expect(placeOf(pointer(460, 240), CARD, seen({ shape: SHAPE }))).toEqual({ left: 472, top: 168 })
+    })
+
+    it('a card that stood before the model came goes where no place is clear of the model', () => {
+      const placeOf = steadyPlace(NEAR)
+      expect(placeOf(pointer(460, 440), TALL, seen({ shape: LOW }))).toEqual({ left: 472, top: 108 })
+      expect(placeOf(pointer(460, 440), TALL, seen({ shape: LOW, model: WIDE_ABOVE_LOW }))).toBeNull()
+    })
+
+    it('a card at its shape, where the card of a wait speaks for the shape, keeps off the model as well', () => {
+      expect(steadyPlace(NEAR)(null, CARD, seen({ shape: SHAPE }))).toEqual({ left: 310, top: 317 })
+      const stands = steadyPlace(NEAR)(null, CARD, seen({ shape: SHAPE, model: BELOW }))
+      expect(stands).toEqual({ left: 310, top: 132 })
+      expect(meetsAny(stands, CARD, BELOW)).toBe(false)
+    })
   })
 })
 

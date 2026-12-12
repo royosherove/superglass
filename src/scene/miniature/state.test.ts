@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { REST_MS, STILL_MS, STILL_PX } from './measures'
-import { cardWouldCoverModel, createRest, onCardWouldCoverModel, pointerOnModel, sayOfModel } from './state'
+import type { Placed, ScreenBox, Side } from './place'
+import { createRest, keptFor, modelInHand, modelKeeps, onModelInHand, pointerOnModel, sayOfModel } from './state'
 import type { Rest } from './state'
 
 /** Moves the pointer along x at a speed in pixels a second, one step every 10 ms; true where it rested at any step. */
@@ -92,26 +93,52 @@ describe('a pointer at rest on a shape', () => {
 })
 
 describe('what the model says to the card of the pointer', () => {
-  it('the card would lie on the model while the pointer is on it or it does not stand above its shape, and a listener hears each change once', () => {
+  it('the model is in hand while the pointer is on it, or has not yet left the box of the grown one, and a listener hears each change once', () => {
     let heard = 0
-    const stop = onCardWouldCoverModel(() => heard++)
-    expect(cardWouldCoverModel()).toBe(false)
-    sayOfModel({ notAbove: true })
-    expect([cardWouldCoverModel(), pointerOnModel(), heard]).toEqual([true, false, 1])
+    const stop = onModelInHand(() => heard++)
+    expect(modelInHand()).toBe(false)
     sayOfModel({ pointerOn: true })
-    sayOfModel({ notAbove: false })
-    expect([cardWouldCoverModel(), pointerOnModel(), heard]).toEqual([true, true, 1])
+    expect([modelInHand(), pointerOnModel(), heard]).toEqual([true, true, 1])
     sayOfModel({ pointerOn: false })
-    expect([cardWouldCoverModel(), heard]).toEqual([false, 2])
+    expect([modelInHand(), heard]).toEqual([false, 2])
     // In hand: the pointer may be off the model and still inside the box of the grown one.
     sayOfModel({ pointerOn: true, inHand: true })
     sayOfModel({ pointerOn: false })
-    expect([cardWouldCoverModel(), pointerOnModel(), heard]).toEqual([true, false, 3])
+    expect([modelInHand(), pointerOnModel(), heard]).toEqual([true, false, 3])
     sayOfModel({ inHand: false })
-    expect([cardWouldCoverModel(), heard]).toEqual([false, 4])
+    expect([modelInHand(), heard]).toEqual([false, 4])
     stop()
-    sayOfModel({ notAbove: true })
+    sayOfModel({ pointerOn: true })
     expect(heard).toBe(4)
-    sayOfModel({ notAbove: false })
+    sayOfModel({ pointerOn: false })
+  })
+
+  it('a model keeps nothing of the canvas until it says where it stands, and nothing again once it says so; that puts no model in hand', () => {
+    const keeps: ScreenBox[] = [{ x: 10, y: 20, width: 30, height: 40 }]
+    expect(modelKeeps()).toEqual([])
+    sayOfModel({ keeps })
+    expect([modelKeeps(), modelInHand()]).toEqual([keeps, false])
+    sayOfModel({ keeps: [] })
+    expect(modelKeeps()).toEqual([])
+  })
+})
+
+describe('what a standing model keeps of the canvas', () => {
+  const SHAPE: ScreenBox = { x: 400, y: 300, width: 100, height: 60 }
+  const ORIGIN = { x: 0, y: 0, z: 0 }
+  const placed = (side: Side, box: ScreenBox): Placed => ({ position: ORIGIN, scale: 1, foot: ORIGIN, shape: SHAPE, side, box })
+
+  it.each<[string, Side, ScreenBox, ScreenBox, ScreenBox]>([
+    ['above', 'above', { x: 410, y: 200, width: 80, height: 70 }, { x: 370, y: 130, width: 160, height: 140 }, { x: 370, y: 270, width: 160, height: 30 }],
+    ['below', 'below', { x: 410, y: 390, width: 80, height: 70 }, { x: 370, y: 390, width: 160, height: 140 }, { x: 370, y: 360, width: 160, height: 30 }],
+    ['right of', 'right', { x: 530, y: 295, width: 80, height: 70 }, { x: 530, y: 260, width: 160, height: 140 }, { x: 500, y: 260, width: 30, height: 140 }],
+    ['left of', 'left', { x: 290, y: 295, width: 80, height: 70 }, { x: 210, y: 260, width: 160, height: 140 }, { x: 370, y: 260, width: 30, height: 140 }],
+  ])('a model %s its shape: its box as it stands, its box grown, and the way from the shape to it, as wide as the shape and the model together', (_where, side, small, grown, way) => {
+    expect(keptFor(placed(side, small), placed(side, grown))).toEqual([small, grown, way])
+  })
+
+  it('a model that does not grow under the pointer: its box and the way from the shape to it', () => {
+    const small: ScreenBox = { x: 380, y: 200, width: 80, height: 70 }
+    expect(keptFor(placed('above', small), null)).toEqual([small, { x: 380, y: 270, width: 120, height: 30 }])
   })
 })

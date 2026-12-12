@@ -1124,6 +1124,8 @@ the rest, Esc folds it back into the shape, and several shapes can share one dia
   one; every diagram on the way is a button that collapses back to it.
 - The small 3D model of the diagram inside: `src/scene/miniature`. In the 3D view a pointer at rest on a shape
   that holds a diagram raises a model of that diagram next to the shape; a click on it opens the diagram.
+  `modelKeeps` (`state.ts`) says what the standing model keeps of the canvas: its box, its box grown under the
+  pointer and the way from the shape to it. The card beside the pointer lies on none of them (§4.29).
   `make.ts` makes it with the 3D export's `buildModel`; that code is loaded at the first shape that may get
   a model, never with the page. `answers` (`when.ts`) is the one rule for when a model may be there: the 3D
   view, the Select tool, a mouse or a pen, a diagram that can be opened and is not empty; not while someone
@@ -3390,7 +3392,10 @@ diagram inside, and for a shape or a connector that shows an explanation or that
 - **Where it stands** (`place.ts`): beside the pointer, or under the shape a walk arrived at; turned to
   another side where the stage ends, and off what the shape it explains shows of its own (its readable name,
   its line of numbers, its connection dots). The maths is the kit's `place`; the choice is kept while the hand
-  is still. Where the layer sign stands is asked of `layerSignBox()` (§4.9). While someone presents, its two
+  is still. In the 3D view the pointer's card never lies on the small 3D model next to a shape, on the model
+  grown under the pointer or between the shape and its model (`modelKeeps` of `src/scene/miniature/state.ts`):
+  it takes the first of its places that is clear of them, and where none is, no card shows until the model
+  has gone. Where the layer sign stands is asked of `layerSignBox()` (§4.9). While someone presents, its two
   sizes are a caption's (`sizes.ts`, over `captionMetrics`).
 - **The small map of a shape's card shows where a neighbour is before any press.** `src/peek/rule.ts` is the
   pure rule (a state and an event give the next state and what is asked of the camera; the hand's distances and

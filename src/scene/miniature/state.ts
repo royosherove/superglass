@@ -1,5 +1,6 @@
 import type { ID } from '../../model/types'
 import { REST_MS, STILL_MS, STILL_PX } from './measures'
+import type { Placed, ScreenBox } from './place'
 
 interface Step {
   x: number
@@ -74,32 +75,65 @@ export function createRest(): Rest {
   }
 }
 
+/** No model stands: nothing of the canvas is kept. */
+const NOTHING: readonly ScreenBox[] = []
+
 /**
- * What the scene says of the model that stands: the pointer is on it; it stands right of, left of or below its
- * shape, not above it; it is in hand: grown under the pointer, or not yet left by it.
+ * What the scene says of the model that stands: the pointer is on it; it is in hand: grown under the pointer,
+ * or not yet left by it; and what it keeps of the canvas (`keptFor`), nothing where none stands.
  */
-const said = { pointerOn: false, notAbove: false, inHand: false }
+const said = { pointerOn: false, inHand: false, keeps: NOTHING }
 const listeners = new Set<() => void>()
 
 /** True while the pointer is on a small model: the model is the first thing a press there would land on. */
 export const pointerOnModel = (): boolean => said.pointerOn
 
-/**
- * True while the card of the pointer (src/ui/whatIs) would lie on a small model: the pointer is on the model, the
- * model is in hand and grown, or it does not stand above its shape: beside the shape and below it is where that
- * card comes.
- */
-export const cardWouldCoverModel = (): boolean => said.pointerOn || said.inHand || said.notAbove
+/** True while the model is in hand: the pointer is on it, or has not yet left the box of the grown one. No card of the pointer (src/ui/whatIs) is there then. */
+export const modelInHand = (): boolean => said.pointerOn || said.inHand
 
-/** The scene says what has changed of the model that stands. Whoever listens hears where that moves the card. */
-export function sayOfModel(change: Partial<typeof said>): void {
-  const before = cardWouldCoverModel()
-  Object.assign(said, change)
-  if (cardWouldCoverModel() !== before) for (const listener of listeners) listener()
+/**
+ * What the model that stands keeps of the canvas, in its pixels: boxes that the card of the pointer (src/ui/whatIs)
+ * lies on none of, so that the hand can always go from the shape onto its model. Nothing where no model stands, and
+ * from the moment a model begins to go.
+ */
+export const modelKeeps = (): readonly ScreenBox[] => said.keeps
+
+/**
+ * The boxes a placed model keeps: its own as it stands, its own as it stands grown under the pointer (`grown`;
+ * null where it does not grow), and the way from its shape to it: what lies between the shape and the larger of
+ * the two on the model's side of the shape, as wide as the shape and the model together.
+ */
+export function keptFor(small: Placed, grown: Placed | null): ScreenBox[] {
+  const boxes = grown ? [small.box, grown.box] : [small.box]
+  const { shape, side } = small
+  const all = [shape, ...boxes]
+  const from = { x: Math.min(...all.map((box) => box.x)), y: Math.min(...all.map((box) => box.y)) }
+  const span = { width: Math.max(...all.map((box) => box.x + box.width)) - from.x, height: Math.max(...all.map((box) => box.y + box.height)) - from.y }
+  const model = boxes[boxes.length - 1]
+  // The model's near side stands off the shape's: the way begins at the one that comes first on the canvas.
+  const upright = side === 'above' || side === 'below'
+  const first = side === 'above' || side === 'left' ? model : shape
+  const begins = upright ? first.y + first.height : first.x + first.width
+  const ends = upright ? (side === 'above' ? shape.y : model.y) : side === 'left' ? shape.x : model.x
+  const way = upright ? { x: from.x, y: begins, width: span.width, height: Math.max(0, ends - begins) } : { x: begins, y: from.y, width: Math.max(0, ends - begins), height: span.height }
+  return [...boxes, way]
 }
 
-/** Calls the listener whenever `cardWouldCoverModel` changes its answer; what it returns ends that. */
-export function onCardWouldCoverModel(listener: () => void): () => void {
+/** Whether what is kept was said for a model that stands where `small` stands: its box as it stands is the first of the boxes. */
+export function saidFor(small: Placed): boolean {
+  const [box] = said.keeps
+  return box !== undefined && box.x === small.box.x && box.y === small.box.y && box.width === small.box.width && box.height === small.box.height
+}
+
+/** The scene says what has changed of the model that stands. Whoever listens hears when that puts it in hand or out of it. */
+export function sayOfModel(change: Partial<typeof said>): void {
+  const before = modelInHand()
+  Object.assign(said, change)
+  if (modelInHand() !== before) for (const listener of listeners) listener()
+}
+
+/** Calls the listener whenever `modelInHand` changes its answer; what it returns ends that. */
+export function onModelInHand(listener: () => void): () => void {
   listeners.add(listener)
   return () => {
     listeners.delete(listener)

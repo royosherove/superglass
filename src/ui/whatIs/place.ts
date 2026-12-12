@@ -228,6 +228,13 @@ export interface Seen {
   texts: readonly Box[]
   /** The bars and cards that float on the stage, the sign that says the layer in hand there, and the card of a wait where the scene draws one. */
   bars: readonly Box[]
+  /**
+   * What the small 3D model beside a shape keeps while it stands (src/scene/miniature says it): the model, the
+   * model grown under the pointer, and the way from its shape to it. Empty where none stands, and for a card
+   * that keys brought. A card lies on none of them, so the hand can always go from the shape onto the model:
+   * where no place is clear of them, no card.
+   */
+  model: readonly Box[]
 }
 
 /** The top left corner of a card, in pixels of the window. */
@@ -258,9 +265,19 @@ function roomAt(shape: Box, seen: Seen, near: Nearness): { room: Box; hung: Box[
   return { room: tallerBy(body, [...hung, row, ...standingAt(shape, seen.bars, near.bar)]), hung }
 }
 
+/** Those of `spots`, each with those of its tries, at which a card of `size` is whole on the `stage` and meets none of `kept`. */
+function clearOf(kept: readonly Box[], spots: readonly CardSpot[], size: { width: number; height: number }, stage: Box): CardSpot[] {
+  const clear = ({ at, tries }: CardSpot): PlaceOptions[] =>
+    tries.filter((tried) => {
+      const box = placed(at, size, stage, exactly(tried))
+      return within(box, stage, FROM_EDGE) && !kept.some((other) => boxesOverlap(box, other))
+    })
+  return spots.map((spot) => ({ ...spot, tries: clear(spot) })).filter((spot) => spot.tries.length > 0)
+}
+
 /**
  * Where a card of `size` stands among what is seen, or null where it has no place (a walk's card for a shape
- * the camera does not see). `pointer`: where the pointer rests, for the pointer's card; null for a walk's.
+ * the camera does not see; a card that has no place clear of the small 3D model that stands). `pointer`: where the pointer rests, for the pointer's card; null for a walk's.
  *
  * ONE list is never lain on while another place is whole on the stage, whichever hand asked and wherever the
  * card stands: what the shape shows of its own (the readable names of the shapes in hand, the name under it,
@@ -271,6 +288,9 @@ function roomAt(shape: Box, seen: Seen, near: Nearness): { room: Box; hung: Box[
  * the fixed order, or in the `order` that is handed in: it rules too where none of the four is free. They stand
  * `from` the pointer each way where a card hands that in (a connector's: src/ui/lineCard/placeOrder.ts), and
  * `FROM_POINTER` where it hands none.
+ *
+ * While a small 3D model stands (`Seen.model`) only the places that are whole on the stage and meet nothing of it
+ * are places at all, in the same order: where none is left the card has no place for as long as the model stands.
  */
 function chosen(pointer: Box | null, size: { width: number; height: number }, seen: Seen, near: Nearness, order?: PlaceOrder, from?: number): Corner | null {
   const at = seen.shape ? roomAt(seen.shape, seen, near) : null
@@ -280,7 +300,7 @@ function chosen(pointer: Box | null, size: { width: number; height: number }, se
   const fixed = (at: Box): Box[] => four.map((tried) => placed(at, size, seen.stage, exactly(tried)))
   const atPointer: CardSpot[] = pointer ? [{ at: pointer, tries: order ? order(pointer, fixed(pointer)).map((place) => four[place]) : four }] : []
   const atShape: CardSpot[] = at ? [{ at: at.room, tries: AT_SHAPE }] : []
-  const [first, ...more] = [...atPointer, ...atShape]
+  const [first, ...more] = seen.model.length > 0 ? clearOf(seen.model, [...atPointer, ...atShape], size, seen.stage) : [...atPointer, ...atShape]
   return first ? cardPlace([first, ...more], size, seen.stage, pointer ? [seen.texts, never] : [never]) : null
 }
 
@@ -304,21 +324,24 @@ function still(a: readonly Box[], b: readonly Box[]): boolean {
  * comes, goes and changes width many times a second while a run plays (the lines of numbers, the names in
  * hand). So the place is chosen again only when what the card stands at has moved, when the stage or the card
  * has another size, or when the card has come to lie on a bar it was clear of when it chose (the page's bars
- * are read a moment late). A walk's card stands at its shape, and follows it when the camera moves it or the
+ * are read a moment late), or when a small 3D model has come to stand beside the shape: the card takes a place
+ * clear of it once, or has none, and nothing that the model does from then on moves the card, nor its going.
+ * A walk's card stands at its shape, and follows it when the camera moves it or the
  * drawing changes. The pointer's card stands at the pointer's rest: a shape that moves under that pointer does
  * not move its card (the card goes once the scene no longer finds the shape there: ./hands.ts). An `order` of
  * the pointer's four places is asked for only when the place is chosen: once as the card comes, never in a frame.
  * `from`: how far from the pointer those four places stand, for a card that has a distance of its own.
  */
 export function steadyPlace(near: Nearness): (pointer: Box | null, size: { width: number; height: number }, seen: Seen, order?: PlaceOrder, from?: number) => Corner | null {
-  let standing: { for: readonly Box[]; corner: Corner; onBar: boolean } | null = null
+  let standing: { for: readonly Box[]; corner: Corner; onBar: boolean; model: readonly Box[] } | null = null
   return (pointer, size, seen, order, from) => {
     const at = pointer ?? seen.shape
     const stoodFor = [seen.stage, { left: 0, top: 0, ...size }, ...(at ? [at] : [])]
     const onBar = (corner: Corner): boolean => seen.bars.some((bar) => boxesOverlap({ ...corner, ...size }, bar))
-    if (standing && still(standing.for, stoodFor) && (standing.onBar || !onBar(standing.corner))) return standing.corner
+    const modelCame = (chosenFor: readonly Box[]): boolean => seen.model.length > 0 && !still(chosenFor, seen.model)
+    if (standing && still(standing.for, stoodFor) && (standing.onBar || !onBar(standing.corner)) && !modelCame(standing.model)) return standing.corner
     const corner = chosen(pointer, size, seen, near, order, from)
-    standing = corner && { for: stoodFor, corner, onBar: onBar(corner) }
+    standing = corner && { for: stoodFor, corner, onBar: onBar(corner), model: seen.model }
     return corner
   }
 }

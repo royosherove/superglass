@@ -64,7 +64,7 @@ describe('when the card says what a shape is', () => {
     expect(whatIsFor(QUIET)).toBeNull()
   })
 
-  it('no pointer’s card comes while the pointer is on the small model, or the model stands where the card would lie', () => {
+  it('no pointer’s card comes while the small model is in hand: the pointer is on it, or has not yet left it grown', () => {
     expect(pointingAt('agent', { onModel: true })).toBeNull()
     // Nor is a card kept that the pointer had gone onto.
     expect(whatIsFor({ ...QUIET, keptAt: { node: 'agent' }, onModel: true })).toBeNull()
