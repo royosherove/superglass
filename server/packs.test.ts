@@ -12,6 +12,8 @@ import { readTree } from '../src/extend/packs/tree'
 import { NAME } from '../src/name.mjs'
 import { startServer } from './app'
 import type { RunningServer } from './app'
+import { lookAt } from './packInstall/look'
+import { startInstall, writePack } from './packInstall/write'
 import { makePacksFolder, readPack } from './packs'
 
 /**
@@ -956,6 +958,22 @@ describe('the shapes of a pack: GET /api/packs/<id>/shapes', () => {
     await lay('named/icons/one.svg')
     expect(await pack('aux')).toMatchObject({ icons: [], shapes: [], faults: ['Windows keeps this folder\'s name for a device, so a pack cannot have it.'] })
     expect(await pack('named')).toMatchObject({ icons: [], shapes: [], faults: [`${NAME.display} is the app's own name. Give your pack another name.`] })
+  })
+
+  it('lists a pack that was installed with the row that the look showed, and hands its shapes and pictures', async () => {
+    const look = lookAt(HELLO)
+    const pack = 'refused' in look ? undefined : look.packs[0]
+    if (!pack) throw new Error('the example is not one pack')
+    expect(await writePack(startInstall(dir), pack, null)).toEqual({ ok: true, moved: null })
+
+    const shown = ({ id, name, about, release, icons, shapes, faults }: PackRow): Partial<PackRow> => ({ id, name, about, release, icons, shapes, faults })
+    const rows = (await listing()).packs
+    expect(rows.map(shown)).toEqual([shown(pack.row)])
+    expect(rows[0]).toMatchObject({ id: 'hello', icons: ['crate', 'lighthouse', 'router'], shapes: ['crate', 'router'], faults: [] })
+    for (const { name, svg } of await icons('hello', ...rows[0].icons)) expect(svg).toBe(await readFile(path.join(HELLO, 'icons', `${name}.svg`), 'utf8'))
+    const handed = await shapes('hello', ...rows[0].shapes)
+    expect(handed.map(({ id, picture }) => ({ id, picture }))).toEqual([{ id: 'crate', picture: false }, { id: 'router', picture: true }])
+    expect(handed[1].svg).toBe(await readFile(path.join(HELLO, 'shapes', 'router.svg'), 'utf8'))
   })
 
   it('keeps what the small file said beside the row of a pack that is read: its author, its license and its samples too', () => {

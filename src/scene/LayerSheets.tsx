@@ -6,6 +6,7 @@ import { layerElevation } from '../model/layers'
 import type { ID, Layer } from '../model/types'
 import { useDoc } from '../store/docStore'
 import { useUI } from '../store/uiStore'
+import { useNameTabsOnStage } from '../ui/settings/layerNameChoices'
 import { flatStageSpeaksNow } from '../ui/layerSign/speaks'
 import { standAbout } from './layerMotion/field'
 import { followLayerMotion } from './layerMotion/follow'
@@ -40,7 +41,8 @@ const noTab = { tabOffset: 0, tabRun: 0, onTabWidth: () => {} }
  * The layers as you see them in space: in the 3D view every visible layer is a faint tinted sheet with a border and
  * a name tab (and, when the document has shadows switched on, the shadows of what stands on it); the active layer
  * also carries the grid. A hidden layer has no sheet but keeps its name tab, with an eye that shows it again
- * (stage/sheets/TabEye.tsx). A layer can make its sheet solid (`Layer.solid`): a floor that hides what lies under it. In the 2D view the sheets are gone and the grid is an endless whiteboard: no sheet is
+ * (stage/sheets/TabEye.tsx). With the sheets hidden every layer keeps its name tab and nothing else, unless a
+ * person switched that off in Settings (stage/sheets/nameTabs.ts). A layer can make its sheet solid (`Layer.solid`): a floor that hides what lies under it. In the 2D view the sheets are gone and the grid is an endless whiteboard: no sheet is
  * drawn there, the active layer's neither (the flat view has no surface to light up; there the active layer is
  * told by its row in the pane and its name in the status bar, as it always was, and in AI factory by its words
  * on the page, src/ui/layerSign, while the other layers step back for a moment, stage/sheets/stepBack.ts).
@@ -69,6 +71,8 @@ export function LayerSheets() {
   const rect = useDoc(useShallow((s) => sheetRectOf(s.doc)))
   const background = useDoc((s) => s.doc.settings.background)
   const showSheets = useDoc((s) => s.doc.settings.showLayerPlanes)
+  // The names of the layers stay without the sheets, unless a person switched that off in Settings.
+  const showTabs = useNameTabsOnStage()
   const showGrid = useDoc((s) => s.doc.settings.showGrid)
   const showShadows = useDoc((s) => s.doc.settings.showShadows)
   const gridSize = useDoc((s) => s.doc.settings.gridSize)
@@ -172,7 +176,7 @@ export function LayerSheets() {
 
   return (
     <group name="layer-sheets">
-      {showSheets &&
+      {showTabs &&
         layers.map((layer, index) => {
           if (!hasTab(layer)) return null
           const elevation = elevations[index]
@@ -189,6 +193,7 @@ export function LayerSheets() {
               lit={editing && onTheirWay.forming.includes(layer.id)}
               gone={false}
               hidden={!layer.visible}
+              bare={!showSheets}
               shadows={showShadows}
               index={index}
               tabOffset={tabOffset}
@@ -210,6 +215,7 @@ export function LayerSheets() {
           lit={editing}
           gone
           hidden={false}
+          bare={false}
           shadows={doc.settings.showShadows}
           index={layers.length + i}
         />

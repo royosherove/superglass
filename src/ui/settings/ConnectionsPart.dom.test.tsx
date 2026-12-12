@@ -106,9 +106,9 @@ afterEach(() => {
 })
 
 describe('the part "Connections" of Settings', () => {
-  it('stands seventh, right before the agent\'s style guide, under its heading and the one line "What answers in the chat."', () => {
-    expect(SETTINGS_PARTS.map((one) => one.title).indexOf(CONNECTIONS_TITLE)).toBe(6)
-    expect(SETTINGS_PARTS.map((one) => one.id).slice(6)).toEqual(['connections', AGENT_STYLE_PART_ID])
+  it('stands eighth, right before the agent\'s style guide, under its heading and the one line "What answers in the chat."', () => {
+    expect(SETTINGS_PARTS.map((one) => one.title).indexOf(CONNECTIONS_TITLE)).toBe(7)
+    expect(SETTINGS_PARTS.map((one) => one.id).slice(7)).toEqual(['connections', AGENT_STYLE_PART_ID])
     expect(part().querySelector('.settings__part-head')?.textContent).toBe('Connections')
     expect(part().querySelector('.settings__flag-whose')?.textContent).toBe('What answers in the chat.')
   })

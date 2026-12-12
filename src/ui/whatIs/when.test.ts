@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { createNode } from '../../model/defaults'
-import { whatIsFor } from './when'
+import { showsPicture, whatIsFor } from './when'
 import type { WhatIsFacts } from './when'
 
 const layerId = 'l'
@@ -228,5 +228,26 @@ describe('when the card says a person’s own words about a connector', () => {
 
   it.each(BUSY)('says nothing while %s', (_what, busy) => {
     expect(onExplained('wire', busy)).toBeNull()
+  })
+})
+
+describe('whether a card shows the small flat picture of the diagram inside its shape', () => {
+  const AT_REST = { presenting: false, runPlays: false }
+
+  it('the pointer’s card shows it in the 2D view and not in the 3D view, where the small 3D model shows that diagram', () => {
+    expect(showsPicture('pointer', { ...AT_REST, viewMode: '2d' })).toBe(true)
+    expect(showsPicture('pointer', { ...AT_REST, viewMode: '3d' })).toBe(false)
+  })
+
+  it('the card that keys brought shows it in both views', () => {
+    expect(showsPicture('keys', { ...AT_REST, viewMode: '2d' })).toBe(true)
+    expect(showsPicture('keys', { ...AT_REST, viewMode: '3d' })).toBe(true)
+  })
+
+  it.each([
+    ['someone presents', { presenting: true }],
+    ['a run plays', { runPlays: true }],
+  ])('in the 3D view the pointer’s card shows it while %s: no small 3D model comes then', (_when, now) => {
+    expect(showsPicture('pointer', { ...AT_REST, ...now, viewMode: '3d' })).toBe(true)
   })
 })

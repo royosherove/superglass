@@ -1,0 +1,256 @@
+import { randomBytes } from 'node:crypto'
+import { mkdirSync, renameSync, rmdirSync, unlinkSync, writeFileSync } from 'node:fs'
+import path from 'node:path'
+import { setTimeout as wait } from 'node:timers/promises'
+import { inMarks } from '../../src/extend/format'
+import { PACK_LIMITS } from '../../src/extend/packs/manifest'
+import type { PackRow } from '../../src/extend/packs/manifest'
+import { BYTES_MOST, ICONS, onADisk, SHAPES } from '../../src/extend/packs/packPath'
+import { formatCount } from '../../src/factory/words'
+import { bytesOf, entriesOf, PACKS_FOLDER, readPack, standingAt, standingIn } from '../packs'
+import { cardOf, LOOK_LIMITS } from './look'
+import type { LookedPack } from './look'
+
+/**
+ * Writes the packs that a look showed into `packs/` of a workspace: the only code that writes there.
+ *
+ * - A PACK LANDS WHOLE OR NOT AT ALL. Its files are written into `packs/.incoming-<12 hex>/`, a name that no
+ *   reader of packs looks at, and one rename makes that folder `packs/<id>`. Where a step fails, the pack that
+ *   stood is put back and what this step wrote is taken away, each file by its own name.
+ * - WHAT IS WRITTEN IS WHAT WAS SHOWN. Every file is opened again without following a link and without waiting,
+ *   and must be the file that the look listed, within the bound of its kind; the bytes that were read count
+ *   toward the bytes of one look. The written folder is then read as the app reads a pack, and where its row
+ *   or its card is not the one that was shown, nothing moves.
+ * - NOTHING IS MADE THROUGH A LINK, AND NO PATH COMES FROM A TEXT. `packs`, `.removed` and a pack's folder are
+ *   asked what they are before they are used, and a folder is made by a call that fails where its name stands.
+ *   A path is the workspace's folder, a fixed name, an id that the look listed and a name that the judge of a
+ *   pack made. No folder above `packs` is ever made.
+ * - A PACK IS NEVER DELETED. One that is replaced moves, by one rename, to `packs/.removed/<time>-<4 hex>/`
+ *   under its own folder's name.
+ * - TWO NAMES THAT ONE DISK HOLDS AS ONE (`onADisk`) ARE ONE PACK: a pack is held against every name that
+ *   stands in `packs/` before a byte is written, and lands only where the list said what it does there.
+ */
+
+const REMOVED = '.removed'
+const INCOMING = /^\.incoming-[0-9a-f]{12}$/
+/** How long a folder that an install left half written stays where it is, in milliseconds. */
+const LEFT_BEHIND_AFTER = 60 * 60 * 1000
+/** How often the last rename is tried where the system says that the folder is in use, and the wait between two tries in milliseconds. */
+const RENAME = { tries: 3, wait: 100 } as const
+const IN_USE = new Set(['EPERM', 'EBUSY', 'EACCES'])
+
+export const WRITE_SAYS = {
+  notOwn: (name: string): string => `"${name}" in the workspace is a link or a file, not a real folder, so nothing is installed there.`,
+  crowded: `"${PACKS_FOLDER}" holds more than ${formatCount(PACK_LIMITS.names)} files and folders, so nothing is installed there.`,
+  taken: `${PACKS_FOLDER}/ holds a file, a link or several folders under this name. Take them out of "${PACKS_FOLDER}" first.`,
+  full: `A workspace holds ${PACK_LIMITS.packs} packs. Take one out of "${PACKS_FOLDER}" first.`,
+  moved: `${PACKS_FOLDER}/ changed after the list was shown. Run the command again.`,
+  changed: 'Its folder changed after it was shown. Run the command again.',
+  inUse: 'The folder is in use. Close what has it open and try again.',
+  disk: (code: string): string => `The disk refused to write it (${code}).`,
+  aside: (where: string): string => `The old pack could not be put back: it is in ${inMarks(where)}.`,
+} as const
+
+/** What an install does with one pack of a look. */
+export type Planned = { does: 'install' } | { does: 'replace'; replaces: string } | { does: 'same' } | { does: 'left-out'; why: string }
+
+export type Written = { ok: true; moved: string | null } | { ok: false; said: string }
+
+/** One install: where it writes, and the bytes it has read so far. */
+export interface Installing {
+  workspace: string
+  bytes: number
+  swept: boolean
+}
+
+export const startInstall = (workspace: string): Installing => ({ workspace, bytes: 0, swept: false })
+
+/** A step that cannot go on, with the sentence that says why. */
+class Stopped extends Error {}
+
+function whatIs(file: string): 'folder' | 'nothing' | 'other' {
+  const there = standingAt(file)
+  return !there ? 'nothing' : there.isDirectory() ? 'folder' : 'other'
+}
+
+/** What a person is shown of a pack: `mark` moves with a file's time, and `left` is of the folder that was read. */
+const shown = ({ id, name, about, release, icons, shapes, faults }: PackRow): string => JSON.stringify({ id, name, about, release, icons, shapes, faults })
+
+/** What a pack's card says to a person, but for what was left out of the folder that was read. */
+const said = (card: LookedPack['card']): string => JSON.stringify({ ...card, left: [] })
+
+/** The names in `packs/` that a disk may hold as one name with `id`; null where the folder holds more names than are looked at. */
+function namesLike(packs: string, id: string): string[] | null {
+  const { entries, cut } = entriesOf(packs)
+  return cut ? null : entries.filter(({ name }) => onADisk(name) === onADisk(id)).map(({ name }) => name)
+}
+
+/** The path of a file inside a pack's folder: the judge's own folder word and name. */
+const inside = (folder: string, as: string): string => path.join(folder, ...as.split('/'))
+
+/** Whether the pack that stands under the id is the pack of the look: every file that would be written, byte for byte, and the same row. */
+function standsAlready(packs: string, pack: LookedPack): boolean {
+  const folder = path.join(packs, pack.row.id)
+  const sameBytes = pack.files.every(({ kind, as, entry }) => {
+    const there = bytesOf(inside(folder, as), BYTES_MOST[kind])
+    const here = entry.info ? bytesOf(entry.file, BYTES_MOST[kind], entry.info) : null
+    return there !== null && here !== null && there.equals(here)
+  })
+  return sameBytes && shown(readPack(folder, pack.row.id).row) === shown(pack.row)
+}
+
+/**
+ * What an install into this workspace does with each pack of a look, in their order; or why nothing can be
+ * installed there. Nothing is written. A pack with a fault is left out; so is one under a name that is taken
+ * by something else than one folder, and one that would stand past the packs that a workspace reads.
+ */
+export function planInstall(workspace: string, packs: readonly LookedPack[]): Planned[] | { refused: string } {
+  const folder = path.join(workspace, PACKS_FOLDER)
+  if (whatIs(folder) === 'other') return { refused: WRITE_SAYS.notOwn(PACKS_FOLDER) }
+  let read = standingIn(folder).read
+  const planned: Planned[] = []
+  for (const pack of packs) {
+    const { id, faults } = pack.row
+    const like = namesLike(folder, id)
+    if (like === null) return { refused: WRITE_SAYS.crowded }
+    if (faults.length > 0) planned.push({ does: 'left-out', why: faults.join(' ') })
+    else if (like.length > 1 || (like.length === 1 && whatIs(path.join(folder, like[0])) !== 'folder')) planned.push({ does: 'left-out', why: WRITE_SAYS.taken })
+    else if (like.length === 1) planned.push(like[0] === id && standsAlready(folder, pack) ? { does: 'same' } : { does: 'replace', replaces: like[0] })
+    else if (read >= PACK_LIMITS.packs) planned.push({ does: 'left-out', why: WRITE_SAYS.full })
+    else {
+      read += 1
+      planned.push({ does: 'install' })
+    }
+  }
+  return planned
+}
+
+/** The time as a folder's name says it: 20261212T101500Z. */
+const stamp = (now: Date): string => now.toISOString().replace(/[-:]|\.\d+/g, '')
+
+/** Makes one folder; fails where its name stands. */
+function make(folder: string): string {
+  mkdirSync(folder)
+  return folder
+}
+
+/** A folder of the workspace's own that an install writes in: made where nothing stands under its name, refused where that is no folder of its own. */
+function ownFolder(folder: string, said: string): string {
+  if (whatIs(folder) === 'nothing') {
+    try {
+      mkdirSync(folder)
+    } catch (error) {
+      // Another install may have made it in this moment: the next look says what stands there.
+      if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error
+    }
+  }
+  if (whatIs(folder) !== 'folder') throw new Stopped(WRITE_SAYS.notOwn(said))
+  return folder
+}
+
+/** A new folder in `packs/.removed` for what is moved aside at this moment. */
+function asideFolder(packs: string, now: Date): string {
+  return make(path.join(ownFolder(path.join(packs, REMOVED), `${PACKS_FOLDER}/${REMOVED}`), `${stamp(now)}-${randomBytes(2).toString('hex')}`))
+}
+
+/** Moves a folder that an earlier install left half written out of the way, once it is old. What cannot be moved stays: it is in nobody's way. */
+function sweep(packs: string, now: Date): void {
+  for (const { name } of entriesOf(packs).entries.filter((entry) => INCOMING.test(entry.name))) {
+    const left = path.join(packs, name)
+    const there = standingAt(left)
+    if (!there?.isDirectory() || now.getTime() - there.mtimeMs < LEFT_BEHIND_AFTER) continue
+    try {
+      renameSync(left, path.join(asideFolder(packs, now), name))
+    } catch {
+      // It stays where it is.
+    }
+  }
+}
+
+/** The pack's files, read again and written into a new folder; `made` gets every name as it is made, the folder first. */
+function writeFiles(into: Installing, packs: string, pack: LookedPack, made: string[]): string {
+  const from = [pack.folder, ...[ICONS, SHAPES].filter((kind) => pack.files.some(({ as }) => as.startsWith(`${kind}/`))).map((kind) => path.join(pack.folder, kind))]
+  if (from.some((folder) => whatIs(folder) !== 'folder')) throw new Stopped(WRITE_SAYS.changed)
+  const incoming = make(path.join(packs, `.incoming-${randomBytes(6).toString('hex')}`))
+  made.push(incoming)
+  for (const { kind, as, entry } of pack.files) {
+    const bytes = entry.info ? bytesOf(entry.file, BYTES_MOST[kind], entry.info) : null
+    if (bytes === null || into.bytes + bytes.length > LOOK_LIMITS.bytes) throw new Stopped(WRITE_SAYS.changed)
+    into.bytes += bytes.length
+    const to = inside(incoming, as)
+    if (!made.includes(path.dirname(to))) made.push(make(path.dirname(to)))
+    // Noted before it is written: a write that the system refuses in the middle has made the file.
+    made.push(to)
+    writeFileSync(to, bytes, { flag: 'wx', mode: 0o600 })
+  }
+  const written = readPack(incoming, pack.row.id)
+  if (shown(written.row) !== shown(pack.row) || said(cardOf(written)) !== said(pack.card)) throw new Stopped(WRITE_SAYS.changed)
+  return incoming
+}
+
+/** The last rename, tried again where the system says that the folder is in use. */
+async function land(incoming: string, as: string): Promise<void> {
+  for (let tried = 1; ; tried += 1) {
+    try {
+      renameSync(incoming, as)
+      return
+    } catch (error) {
+      if (!IN_USE.has((error as NodeJS.ErrnoException).code ?? '')) throw error
+      if (tried === RENAME.tries) throw new Stopped(WRITE_SAYS.inUse)
+      await wait(RENAME.wait)
+    }
+  }
+}
+
+/** Takes away what one step made, the last first: a file by its name, a folder only where it is empty. */
+function takeAway(made: readonly string[]): void {
+  for (const name of made.toReversed()) {
+    try {
+      if (standingAt(name)?.isDirectory()) rmdirSync(name)
+      else unlinkSync(name)
+    } catch {
+      // What cannot be taken away stays under a name that no reader of packs looks at.
+    }
+  }
+}
+
+/**
+ * Writes one pack as the plan said: `replaces` is the folder in `packs/` that the list showed as replaced, null
+ * where it showed none. The pack stands whole under its id afterwards, or `packs/` is as it was but for the
+ * empty folders `packs` and `packs/.removed` that this may have made.
+ */
+export async function writePack(into: Installing, pack: LookedPack, replaces: string | null, now = new Date()): Promise<Written> {
+  const made: string[] = []
+  let aside: { folder: string; from: string; to: string } | null = null
+  try {
+    const packs = ownFolder(path.join(into.workspace, PACKS_FOLDER), PACKS_FOLDER)
+    if (!into.swept) sweep(packs, now)
+    into.swept = true
+    const like = namesLike(packs, pack.row.id)
+    if (like === null) throw new Stopped(WRITE_SAYS.crowded)
+    if (like.length !== (replaces === null ? 0 : 1) || (replaces !== null && like[0] !== replaces)) throw new Stopped(WRITE_SAYS.moved)
+    const incoming = writeFiles(into, packs, pack, made)
+    if (replaces !== null) {
+      const from = path.join(packs, replaces)
+      const folder = asideFolder(packs, now)
+      aside = { folder, from, to: path.join(folder, replaces) }
+      if (whatIs(from) !== 'folder') throw new Stopped(WRITE_SAYS.moved)
+      renameSync(from, aside.to)
+    }
+    const as = path.join(packs, pack.row.id)
+    if (whatIs(as) !== 'nothing') throw new Stopped(WRITE_SAYS.moved)
+    await land(incoming, as)
+    return { ok: true, moved: aside?.to ?? null }
+  } catch (error) {
+    const said = error instanceof Stopped ? error.message : WRITE_SAYS.disk((error as NodeJS.ErrnoException).code ?? 'unknown')
+    takeAway(made)
+    if (aside === null) return { ok: false, said }
+    try {
+      if (whatIs(aside.to) === 'folder') renameSync(aside.to, aside.from)
+      rmdirSync(aside.folder)
+      return { ok: false, said }
+    } catch {
+      return { ok: false, said: `${said} ${WRITE_SAYS.aside(aside.to)}` }
+    }
+  }
+}

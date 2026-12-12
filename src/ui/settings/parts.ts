@@ -5,6 +5,7 @@ import { AGENT_STYLE_PART } from './AgentStylePart'
 import { CARD_STAY_PART } from './CardStayPart'
 import { CONNECTIONS_PART } from './ConnectionsPart'
 import { gesturesInUse, onGesturesChange, resetGestures } from './choices'
+import { LAYER_NAMES_PART } from './LayerNamesPart'
 import type { SettingsPart } from './part'
 import { MARKER_PART } from './MarkerPart'
 import { PointerPart } from './PointerPart'
@@ -56,6 +57,7 @@ export const SETTINGS_PARTS: readonly SettingsPart[] = [
     reset: resetFlagChoice,
     onChange: onFlagChoiceChange,
   },
+  LAYER_NAMES_PART,
   CARD_STAY_PART,
   TEXT_SIZE_PART,
   CONNECTIONS_PART,

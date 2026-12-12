@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { EXIT } from '../cli/errors'
+import { LOOK_LIMITS } from '../server/packInstall/look'
 import { LONGEST_SHOWN } from './api/fields'
 import { REMEMBERED, SHARP_SIDE } from './art/drawn'
 import { MOST_SIDE } from './art/drawnSize'
@@ -10,6 +11,7 @@ import { ASK_MS, HEARS_BY, KEPT_CHARACTERS, STEPS, WALL_MS } from './art/room/cl
 import { TEXT_BOUNDS } from './art/textCount'
 import { MOST_PIXELS } from './commands/images'
 import { TABLE_HOLDS, TABLE_PIXELS } from './export/flat/pictures'
+import { PACK_LIMITS } from './extend/packs/manifest'
 import { FILE_LIMITS } from './files/limits'
 import { sizeWords } from './files/words'
 import { FACTORY_FOLDER_LIMITS } from './openFactory'
@@ -146,6 +148,29 @@ const FOLDER_BOUNDS = [
   `${counted(LONGEST_SHOWN)} characters of it at the most`,
   `cut after ${counted(FACTORY_FOLDER_LIMITS.path)} characters`,
 ]
+
+/** Each bound of a pack as the page says it, with the figure read from the constant that holds it. */
+const PACK_BOUNDS = [
+  `${counted(PACK_LIMITS.shapes)} shapes and ${counted(PACK_LIMITS.icons)} pictures`,
+  `a picture ${counted(PACK_LIMITS.svgBytes)} bytes`,
+  `a shape's file ${counted(PACK_LIMITS.shapeBytes)}`,
+  `\`superglass-pack.json\` ${counted(PACK_LIMITS.manifestBytes)}`,
+  `one install ${LOOK_LIMITS.packs} packs and ${LOOK_LIMITS.bytes / (1024 * 1024)} MB`,
+]
+
+describe('what SECURITY.md says of a pack from somebody else', () => {
+  const part = (partUnder('\n## What Superglass reads from a pack from somebody else\n') ?? '').replace(/\s+/g, ' ')
+
+  it.each(PACK_BOUNDS)('says a bound with the figure that the code holds: "%s"', (bound) => {
+    expect(part).toContain(bound)
+  })
+
+  it('says what an install does before it writes, and where it was tested', () => {
+    expect(part).toContain('writes nothing until you say yes')
+    expect(part).toContain('is left out unless you add `--replace`')
+    expect(part).toContain('Installing packs was tested on Linux only.')
+  })
+})
 
 describe('what SECURITY.md says of a factory folder from somebody else', () => {
   const part = (partUnder('\n## What Superglass reads from a factory folder\n') ?? '').replace(/\s+/g, ' ')

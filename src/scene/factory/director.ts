@@ -6,6 +6,7 @@ import { layerElevation } from '../../model/layers'
 import type { ArchDocument, CameraPose, ID, Projection, StationId } from '../../model/types'
 import { diveSteepness, fadeDistances, ghostNext } from '../layerDive'
 import { boxCorners, fitBox, shapesBox, visibleElevations } from '../stage/bounds'
+import { nameTabsOnStage } from '../stage/sheets/nameTabs'
 import { ANGLE_EPSILON, FIT_PADDING, FULL_TAN, ISO_AZIMUTH, ISO_POLAR, MAX_POLAR, MIN_SCALE } from '../stage/constants'
 import {
   clamp,
@@ -395,8 +396,8 @@ function keepSolid(stage: Stage, framing: Framing, layers: readonly ID[]): Frami
 
 function stageOf(doc: ArchDocument, sight: Sight, fading: boolean | 'above'): Stage {
   const stage: Stage = { doc, sight, fades: fading ? fadesOf(doc, sight) : null, kept: fading === 'above', whole: { target: new THREE.Vector3(), scale: 1 } }
-  // As the stage's own fit: the sheets are part of the picture in the 3D view, and already keep the shapes inside their edges.
-  const sheets = sight.spatial && doc.settings.showLayerPlanes && visibleElevations(doc).length > 0
+  // As the stage's own fit: the sheets, or the layers' names where they once stood, are part of the picture in the 3D view, and already keep the shapes inside their edges.
+  const sheets = sight.spatial && nameTabsOnStage(doc) && visibleElevations(doc).length > 0
   const corners = boxCorners(fitBox(doc, undefined, sight.spatial, null, Math.cos(sight.azimuth) < 0))
   const fitted = frameAbove(corners, sight, sheets ? FIT_PADDING.sheets : FIT_PADDING.content)
   // "Everything" means every layer: the whole diagram is seen from outside the fade, unless the stage holds its layers whole.

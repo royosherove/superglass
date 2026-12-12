@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createDocument, createLayer, createNode } from '../../../model/defaults'
 import { layerHeights } from '../../../model/layerRoom'
 import type { ArchDocument } from '../../../model/types'
@@ -10,6 +10,7 @@ import * as THREE from 'three'
 import { boxCorners, fitBox, sheetRectOf } from '../bounds'
 import { BAR_CORNER, BAR_ROOM, FIT_PADDING, FULL_TAN, ISO_AZIMUTH, ISO_POLAR, MAX_FIT_SCALE } from '../constants'
 import { distanceForScale, frameCorners, viewProjector } from '../math'
+import { keepLayerNames } from '../sheets/nameTabs'
 import { arrivedNodes, frameContent, framingFollows, shapesOnStage, sizeOnWholeStage, stackChanged, viewHoldsNodes } from './framing'
 import { closestByItself } from './hand'
 import { scaleOnGround } from './keep'
@@ -51,6 +52,8 @@ beforeEach(() => {
   useDoc.getState().setDocument(stack())
   useUI.setState({ selection: { nodeIds: [], edgeIds: [] }, showUI: true, exporting: false, dive: true, shownNodeIds: null })
 })
+
+afterEach(() => keepLayerNames(true))
 
 describe('how tightly things are framed', () => {
   it('2D: the shapes themselves, with a sliver of padding', () => {
@@ -187,8 +190,11 @@ describe('3D: no layer name is left under the view bars', () => {
     const azimuth = -68 * DEG
     const backedOff = fitted(azimuth).scale
     expect(backedOff).toBeLessThan(plain(azimuth).scale)
-    // no sheets, no tabs: the shapes are framed with the strip kept free, as before
+    // the sheets are hidden and the names stay: the tabs are drawn, and the view backs off as with the sheets
     useDoc.getState().updateSettings({ showLayerPlanes: false })
+    expect(fitted(azimuth).scale).toBe(backedOff)
+    // no sheets, no tabs: the shapes are framed with the strip kept free, as before
+    keepLayerNames(false)
     const doc = useDoc.getState().doc
     const shapes = frameCorners(boxCorners(fitBox(doc, undefined, true)), azimuth, ISO_POLAR, STAGE, FIT_PADDING.content, FULL_TAN, BAR_ROOM)
     expect(fitted(azimuth).scale).toBeCloseTo(shapes.scale, 10)
@@ -466,8 +472,9 @@ describe('a fit keeps clear of what floats over the stage (the free part)', () =
     useDoc.getState().apply((doc) => {
       for (const id of Object.keys(doc.nodes)) if (id !== 'n0') delete doc.nodes[id]
     })
-    // nothing fades and no sheet is drawn, so that only the zoom "fit" stops at decides
+    // nothing fades and no sheet or name of a layer is drawn, so that only the zoom "fit" stops at decides
     useUI.setState({ dive: false })
+    keepLayerNames(false)
     for (const opts of [flat, lens]) {
       const [azimuth, polar] = opts.spatial ? [ISO_AZIMUTH, ISO_POLAR] : [0, 0]
       useDoc.getState().updateSettings({ showLayerPlanes: false })

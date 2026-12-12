@@ -10,11 +10,11 @@ import { NO_RAY_MS, PRESS_FROM } from './measures'
  * The ray test of the unseen box that takes the press for a small model: the box as it stands, answering from
  * `PRESS_FROM`. Nothing until `NO_RAY_MS` after the model began to come (`cameAt`, on the clock of
  * `performance.now()`): a press that was on its way to what is behind lands there. Nothing either while the
- * model has no place in the frame.
+ * model has no place in the frame, and nothing once it has begun to go (`goes`).
  */
-export function rayTaker(cameAt: number): Mesh['raycast'] {
+export function rayTaker(cameAt: number, goes: () => boolean): Mesh['raycast'] {
   return function (this: Mesh, raycaster: Raycaster, hits: Intersection[]): void {
-    if (!this.parent?.visible || performance.now() - cameAt < NO_RAY_MS) return
+    if (!this.parent?.visible || goes() || performance.now() - cameAt < NO_RAY_MS) return
     const from = hits.length
     Mesh.prototype.raycast.call(this, raycaster, hits)
     if (hits.length === from) return

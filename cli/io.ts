@@ -21,6 +21,8 @@ export interface Io {
   home: string
   /** Both output streams are a terminal: a person reads them as they come. Unset, a program may read either. */
   terminal?: boolean
+  /** Standard input is a terminal: a person can be asked there. Unset, a program or a file may be what is read. */
+  inIsTerminal?: boolean
   /** Standard error is a terminal: a person reads there what a command says while it works. Unset, a program may read it. */
   errIsTerminal?: boolean
   /** How many columns standard error has at this moment, where it is a terminal that says so: a person may resize it while a command works. */
@@ -125,6 +127,7 @@ export function processIo(): Io {
     cwd: startedIn(),
     home: homedir(),
     terminal: process.stdout.isTTY === true && process.stderr.isTTY === true,
+    inIsTerminal: process.stdin.isTTY === true,
     errIsTerminal: process.stderr.isTTY === true,
     errColumns: () => process.stderr.columns,
     errOnOneRow: (line) => {

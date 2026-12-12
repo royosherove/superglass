@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 import { getRoutes } from '../../geometry/routing'
 import { createDocument, createEdge, createLayer, createNode } from '../../model/defaults'
 import { sheetRect } from '../../model/geometry'
@@ -19,6 +19,9 @@ import {
   TAB_REACH,
   visibleElevations,
 } from './bounds'
+import { keepLayerNames } from './sheets/nameTabs'
+
+afterEach(() => keepLayerNames(true))
 
 /** Two layers 240 apart: a box and a tall cylinder on the ground, a box on the upper layer. */
 function twoLayers(): ArchDocument {
@@ -68,10 +71,18 @@ describe('what to frame', () => {
     expect(fromNorth.max.z).toBe(rect.maxZ)
   })
 
-  it('3D with the sheets switched off: just the content', () => {
+  it('3D with the sheets switched off and the names of the layers switched off with them: just the content', () => {
     const doc = twoLayers()
     doc.settings.showLayerPlanes = false
+    keepLayerNames(false)
     expect(fitBox(doc, undefined, true)).toEqual(fitBox(doc, undefined, false))
+  })
+
+  it('3D with the sheets switched off while the names of the layers stay: what it is with the sheets, from the south and from the north', () => {
+    const doc = twoLayers()
+    const withSheets = [fitBox(doc, undefined, true), fitBox(doc, undefined, true, null, true)]
+    doc.settings.showLayerPlanes = false
+    expect([fitBox(doc, undefined, true), fitBox(doc, undefined, true, null, true)]).toEqual(withSheets)
   })
 
   it('connectors are content too: one that swings wide of its shapes is not cut off', () => {
@@ -175,6 +186,8 @@ describe('names under shapes are part of what is framed', () => {
   })
 
   it('3D: names that lie flat count; names that face the camera hover over their shapes and do not', () => {
+    // No sheet and no name of a layer is on the stage: the content alone says how far south the box goes.
+    keepLayerNames(false)
     const doc = withPerson()
     doc.settings.showLayerPlanes = false
     const bottom = 336 + CAPTION_GAP + (captionBlock(doc.nodes.p)?.depth ?? 0)

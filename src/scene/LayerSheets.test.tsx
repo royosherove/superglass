@@ -10,6 +10,7 @@ import { layerElevation } from '../model/layers'
 import { useDoc } from '../store/docStore'
 import { useUI } from '../store/uiStore'
 import { OUTLINE_POSITION, slideSheets } from '../ui/layers/sheetSolid'
+import { chooseLayerNames, resetLayerNames } from '../ui/settings/layerNameChoices'
 import { resetDive } from './layerDive'
 import { LayerSheets } from './LayerSheets'
 import { OUTLINE } from './stage/sheets/palette'
@@ -21,10 +22,13 @@ import { stageView } from './stage/viewState'
  * Which sheets are on the stage: in 3D one sheet for each visible layer, the active
  * layer's told from the others; in the flat view NO sheet, the active layer's neither, so that the flat view of
  * every diagram is what it was before the active sheet was made plain. The real component on a stage with no
- * graphics card behind it; the name tabs (text, a font) are left out.
+ * graphics card behind it; the name tabs (text, a font) are left out, but for the plate each is handed.
  */
 
-vi.mock('./stage/sheets/NameTab', () => ({ NameTab: () => null }))
+/** The plate that each layer's name tab was last handed. */
+const plates = vi.hoisted(() => new Map<string, unknown>())
+
+vi.mock('./stage/sheets/NameTab', () => ({ NameTab: ({ layerId, fill }: { layerId: string; fill: unknown }) => (plates.set(layerId, fill), null) }))
 
 declare global {
   var IS_REACT_ACT_ENVIRONMENT: boolean | undefined
@@ -528,5 +532,100 @@ describe('a hidden layer keeps its name tag in the 3D view, so that the layer ca
     stageView.flat = 1
     frame()
     expect(groups('layer-tag').filter((tag) => tag.drawn)).toEqual([])
+  })
+})
+
+describe('with the sheets hidden the names of the layers stay on the stage, unless a person switched them off in Settings', () => {
+  const showSheets = (on: boolean) => {
+    act(() => useDoc.getState().updateSettings({ showLayerPlanes: on }))
+    stageView.flat = 0
+    frame()
+  }
+  /** Every group of a layer on the stage, bottom layer first: its name, its parts, and whether it is drawn and in hand. */
+  function layersHeld(): { group: string; layerId: string; parts: string[]; active: boolean; drawn: boolean }[] {
+    const found: ReturnType<typeof layersHeld> = []
+    store.getState().scene.traverse((o: Object3D) => {
+      if (!/^layer-(sheet|tag|name)$/.test(o.name)) return
+      found.push({ group: o.name, layerId: String(o.userData.layerId), parts: o.children.map((c) => c.name).filter(Boolean), active: o.userData.active === true, drawn: o.visible })
+    })
+    const order = useDoc.getState().doc.layers.map((layer) => layer.id)
+    return found.sort((a, b) => order.indexOf(a.layerId) - order.indexOf(b.layerId))
+  }
+  const ids = () => useDoc.getState().doc.layers.map((layer) => layer.id)
+
+  afterEach(() => act(() => resetLayerNames()))
+
+  it('each shown layer has one group `layer-name`, drawn, with nothing of a sheet in it; the layer in hand is still told', () => {
+    showSheets(false)
+    const [first, second] = ids()
+    expect(layersHeld()).toEqual([
+      { group: 'layer-name', layerId: first, parts: [], active: true, drawn: true },
+      { group: 'layer-name', layerId: second, parts: [], active: false, drawn: true },
+    ])
+  })
+
+  it('a name is the tab of its layer as with the sheets shown: on the same plate, the filled plate of the layer in hand too', () => {
+    showSheets(true)
+    const [first, second] = ids()
+    const withSheets = [plates.get(first), plates.get(second)]
+    plates.clear()
+    showSheets(false)
+    expect([plates.get(first), plates.get(second)]).toEqual(withSheets)
+    expect(plates.get(first)).not.toEqual(plates.get(second))
+  })
+
+  it('a solid layer hides nothing and holds no press: no part of a sheet is in the scene', () => {
+    const [, second] = ids()
+    act(() => useDoc.getState().updateLayer(second, { solid: 1 }))
+    showSheets(false)
+    const parts: string[] = []
+    store.getState().scene.traverse((o: Object3D) => void (o.name.startsWith('sheet-') && parts.push(o.name)))
+    expect(parts).toEqual([])
+  })
+
+  it('a hidden layer keeps its fainter tag, `layer-tag`, while a person edits, and not in a picture', () => {
+    const [first, second] = ids()
+    act(() => useDoc.getState().updateLayer(second, { visible: false }))
+    showSheets(false)
+    expect(layersHeld().map((held) => [held.group, held.layerId])).toEqual([['layer-name', first], ['layer-tag', second]])
+    expect(plates.get(second)).not.toEqual(plates.get(first))
+    act(() => useUI.setState({ exporting: true }))
+    frame()
+    expect(layersHeld().map((held) => [held.group, held.layerId, held.active])).toEqual([['layer-name', first, false]])
+  })
+
+  it('in a picture and while presenting the names of the layers that show are drawn, none as the layer in hand', () => {
+    showSheets(false)
+    for (const state of [{ exporting: true }, { exporting: false, presenting: true }]) {
+      act(() => useUI.setState(state))
+      frame()
+      expect(layersHeld().map((held) => [held.group, held.active, held.drawn])).toEqual([['layer-name', false, true], ['layer-name', false, true]])
+    }
+  })
+
+  it('switched off in Settings the names go with the sheets, as before; switched on again they are back', () => {
+    showSheets(false)
+    act(() => chooseLayerNames('never'))
+    frame()
+    expect(layersHeld()).toEqual([])
+    act(() => chooseLayerNames('always'))
+    frame()
+    expect(layersHeld().map((held) => held.group)).toEqual(['layer-name', 'layer-name'])
+  })
+
+  it('with the sheets shown the switch changes nothing: the same groups with the same parts', () => {
+    showSheets(true)
+    const shown = layersHeld()
+    expect(shown.map((held) => held.group)).toEqual(['layer-sheet', 'layer-sheet'])
+    act(() => chooseLayerNames('never'))
+    frame()
+    expect(layersHeld()).toEqual(shown)
+  })
+
+  it('in the flat view no name is drawn, with the switch on or off', () => {
+    showSheets(false)
+    stageView.flat = 1
+    frame()
+    expect(layersHeld().filter((held) => held.drawn)).toEqual([])
   })
 })

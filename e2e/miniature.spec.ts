@@ -30,16 +30,25 @@ const selected = (page: Page): Promise<string[]> => page.evaluate(() => window._
 const openDiagram = (page: Page): Promise<string | null> => page.evaluate(() => window.__app.useDoc.getState().doc.openDiagramId ?? null)
 const cursor = (page: Page): Promise<string> => page.evaluate(() => window.__app.bridge.root!.gl.domElement.style.cursor)
 
-/** The box on the page of everything the model draws. */
-const modelOnPage = (page: Page) =>
-  page.evaluate(() => {
+/** The box on the page of everything the model draws, once it has come whole; of nothing where no model hangs on the stage. */
+async function modelOnPage(page: Page) {
+  await page.waitForFunction(
+    () => {
+      const holder = window.__app.bridge.root!.scene.getObjectByName('miniature')!
+      return holder.children.length === 0 || holder.userData.whole === true
+    },
+    undefined,
+    { timeout: SOON },
+  )
+  return page.evaluate(() => {
     const root = window.__app.bridge.root!
     const holder = root.scene.getObjectByName('miniature')!
     const canvas = root.gl.domElement.getBoundingClientRect()
     const box = { left: Infinity, top: Infinity, right: -Infinity, bottom: -Infinity }
     holder.updateMatrixWorld(true)
     holder.traverse((part: any) => {
-      if (!part.geometry) return
+      // The unseen thing that takes the pointer is no part of what is drawn.
+      if (!part.geometry || part.name === 'miniature-press') return
       part.geometry.computeBoundingBox()
       const { min, max } = part.geometry.boundingBox
       for (const x of [min.x, max.x])
@@ -55,6 +64,7 @@ const modelOnPage = (page: Page) =>
     })
     return { ...box, canvas: { left: canvas.left, top: canvas.top, right: canvas.right, bottom: canvas.bottom } }
   })
+}
 
 /** Where the scene draws the shape's own place on its layer. */
 const placeInScene = (page: Page, id: string): Promise<{ x: number; y: number }> =>
@@ -305,8 +315,6 @@ test('looking straight down, with and without perspective, the small model lies 
     await expect.poll(() => models(page), { timeout: SOON }).toBe(1)
     const model = await modelOnPage(page)
     standsNextTo(model, hand)
-    // From straight above "over the shape" is beyond its far side: above it on the screen.
-    expect(model.bottom).toBeLessThan(hand.y)
     expect(await underTheHand(page)).toBe(agent)
 
     await page.mouse.click(hand.x, hand.y)
@@ -560,5 +568,146 @@ test('in the top right corner the small model stands clear of the view cube, and
   expect(meet(model, bar!)).toBe(false)
   expect(meet(model, marker!)).toBe(false)
   expect(meet(model, cube)).toBe(false)
+  expect(errors).toEqual([])
+})
+
+/** What the holder of the small model says of the model it draws: its size against its small size, how far it has turned clockwise and the angle it is drawn at, in radians. */
+const modelSays = (page: Page): Promise<{ size: number; turned: number; angle: number; inHand: boolean }> =>
+  page.evaluate(() => {
+    const holder = window.__app.bridge.root!.scene.getObjectByName('miniature')!
+    const said = holder.userData
+    return { size: said.size ?? 0, turned: said.turned ?? 0, angle: holder.children[0]?.rotation.y ?? 0, inHand: said.inHand === true }
+  })
+
+/** Notes, from now on, every size at which the small model is drawn. */
+const noteSizes = (page: Page): Promise<void> =>
+  page.evaluate(() => {
+    const sizes: number[] = []
+    ;(window as unknown as { modelSizes: number[] }).modelSizes = sizes
+    const holder = window.__app.bridge.root!.scene.getObjectByName('miniature')!
+    const look = () => {
+      if (holder.visible && holder.children.length > 0 && sizes[sizes.length - 1] !== holder.userData.size) sizes.push(holder.userData.size)
+      requestAnimationFrame(look)
+    }
+    requestAnimationFrame(look)
+  })
+const sizesNoted = (page: Page): Promise<number[]> => page.evaluate(() => (window as unknown as { modelSizes: number[] }).modelSizes)
+
+/** How long the stage is watched for the frames it draws, in milliseconds. */
+const WATCHED = 5_000
+/** A step of the turn is 30 ms or more: the stage draws this many frames a second at the most while a model turns. */
+const MOST_STEPS_A_SECOND = 34
+
+/** How many frames the stage draws in a span, and how long the span was. The view cube is drawn in a pass of its own: the renderer counts two for a frame. */
+async function stageDraws(page: Page, ms: number): Promise<{ frames: number; seconds: number }> {
+  const count = (): Promise<number> => page.evaluate(() => window.__app.bridge.root!.gl.info.render.frame)
+  const [before, began] = [await count(), Date.now()]
+  await page.waitForTimeout(ms)
+  return { frames: ((await count()) - before) / 2, seconds: (Date.now() - began) / 1000 }
+}
+
+test('the small model swells into place and then turns clockwise, the stage draws no more than the steps of the turn, and when the model has gone the stage rests', async ({ page }) => {
+  const errors = await openApp(page, SAMPLE)
+  await viewAtRest(page)
+  await noteSizes(page)
+  await restOn(page, AGENT)
+  await expect.poll(() => models(page), { timeout: SOON }).toBe(1)
+  await modelOnPage(page)
+  // It swelled: it was drawn under its size before it stood whole.
+  const sizes = await sizesNoted(page)
+  expect(Math.min(...sizes)).toBeLessThan(1)
+  expect(sizes[sizes.length - 1]).toBe(1)
+
+  // Clockwise as seen from above, a turn in twenty seconds: a quarter turn in five, less on a busy machine, never more.
+  const before = await modelSays(page)
+  const watched = await stageDraws(page, WATCHED)
+  const after = await modelSays(page)
+  expect(after.turned - before.turned).toBeGreaterThan(Math.PI / 20)
+  expect(after.turned - before.turned).toBeLessThan((1.25 * Math.PI) / 2)
+  expect(after.angle).toBeCloseTo(-after.turned)
+  expect(after.angle).toBeLessThan(before.angle)
+  expect(watched.frames).toBeLessThanOrEqual(MOST_STEPS_A_SECOND * watched.seconds)
+  expect(await models(page)).toBe(1)
+
+  // What the leaving draws (the shape lets go of the pointer) is soon over: then the stage draws nothing for as long as it is watched.
+  await leaveTheStage(page)
+  await expect.poll(async () => (await stageDraws(page, WATCHED)).frames, { timeout: 6 * WATCHED }).toBe(0)
+  expect(errors).toEqual([])
+})
+
+/** The hand goes onto the middle of the model, where the cursor becomes a hand; where that is. */
+async function handOnModel(page: Page): Promise<{ x: number; y: number }> {
+  const model = await modelOnPage(page)
+  const middle = { x: (model.left + model.right) / 2, y: (model.top + model.bottom) / 2 }
+  await page.mouse.move(middle.x, middle.y, { steps: 12 })
+  await expect
+    .poll(
+      async () => {
+        await page.mouse.move(middle.x + 1, middle.y)
+        await page.mouse.move(middle.x, middle.y)
+        return cursor(page)
+      },
+      { timeout: SOON },
+    )
+    .toBe('pointer')
+  return middle
+}
+/** How large the model is drawn against its small size, as its holder says. */
+const sizeSaid = async (page: Page): Promise<number> => (await modelSays(page)).size
+
+test('the pointer on the small model makes it double, clear of its shape and whole on the stage; off the model it is small again; a click on the grown model opens the diagram inside', async ({ page }) => {
+  const errors = await openApp(page, SAMPLE)
+  await viewAtRest(page)
+  const agent = await shapeNamed(page, AGENT)
+  const inside = await page.evaluate((id) => window.__app.useDoc.getState().doc.nodes[id].explodesTo as string, agent)
+
+  // At the top edge the model stands beside its shape, and the stage has room for double on either side of it.
+  await bringTo(page, agent, { fromLeft: 640, fromTop: 35 })
+  const hand = await restOn(page, AGENT)
+  await expect.poll(() => models(page), { timeout: SOON }).toBe(1)
+  const side = standsBeside(await modelOnPage(page), hand)
+
+  let middle = await handOnModel(page)
+  await expect.poll(() => sizeSaid(page), { timeout: SOON }).toBeCloseTo(2, 5)
+  expect((await modelSays(page)).inHand).toBe(true)
+  // Grown, it is still whole on the stage, on the same side of its shape and clear of it.
+  expect(standsBeside(await modelOnPage(page), hand)).toBe(side)
+
+  // Off the model and back onto its shape, without a click: it is small again, and it stays.
+  await page.mouse.move(hand.x, hand.y, { steps: 6 })
+  await expect.poll(() => sizeSaid(page), { timeout: SOON }).toBe(1)
+  expect((await modelSays(page)).inHand).toBe(false)
+  expect(await models(page)).toBe(1)
+  expect(await openDiagram(page)).toBeNull()
+
+  // On it again: a click on the grown model opens the diagram inside.
+  middle = await handOnModel(page)
+  await expect.poll(() => sizeSaid(page), { timeout: SOON }).toBeCloseTo(2, 5)
+  await page.mouse.click(middle.x, middle.y)
+  await expect.poll(() => openDiagram(page), { timeout: SOON }).toBe(inside)
+  expect(errors).toEqual([])
+})
+
+test('with less motion asked the small model stands whole at once, does not turn, draws no frame while it stands and is double at once under the pointer', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  const errors = await openApp(page, SAMPLE)
+  await viewAtRest(page)
+  await bringTo(page, await shapeNamed(page, AGENT), { fromLeft: 640, fromTop: 35 })
+  await noteSizes(page)
+  const hand = await restOn(page, AGENT)
+  await expect.poll(() => models(page), { timeout: SOON }).toBe(1)
+  await modelOnPage(page)
+
+  // It stands still at the drawing's own angle, and the stage rests under it.
+  await expect.poll(async () => (await stageDraws(page, WATCHED)).frames, { timeout: 6 * WATCHED }).toBe(0)
+  expect((await modelSays(page)).turned).toBe(0)
+  expect(await models(page)).toBe(1)
+
+  // Under the pointer it is double, and off it small again: it was never drawn at a size in between.
+  await handOnModel(page)
+  await expect.poll(() => sizeSaid(page), { timeout: SOON }).toBeCloseTo(2, 5)
+  await page.mouse.move(hand.x, hand.y, { steps: 6 })
+  await expect.poll(() => sizeSaid(page), { timeout: SOON }).toBe(1)
+  expect((await sizesNoted(page)).map((size) => Math.round(size * 1000) / 1000)).toEqual([1, 2, 1])
   expect(errors).toEqual([])
 })

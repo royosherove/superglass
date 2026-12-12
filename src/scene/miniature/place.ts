@@ -1,5 +1,5 @@
 import type { Vec3 } from '../../model/types'
-import { EDGE, GAP, HEIGHT_OF_WIDTH, LEAST_WIDTH, MOST_WIDTH, NAME_AIR, SETTLED_WITHIN, SETTLES, WIDTH_OF_SHAPE } from './measures'
+import { EDGE, GAP, GROWN_STEP, GROWN_TIMES, HEIGHT_OF_WIDTH, LEAST_WIDTH, MOST_WIDTH, NAME_AIR, SETTLED_WITHIN, SETTLES, WIDTH_OF_SHAPE } from './measures'
 
 /** A box in pixels of the canvas, from its top left corner. */
 export interface ScreenBox {
@@ -48,6 +48,14 @@ export interface Placed {
   /** Its shape's box on the canvas. */
   shape: ScreenBox
   /** The side of its shape it stands on. */
+  side: Side
+  /** Its foot: the point of the world that is drawn at the middle of the side of its box that faces its shape. */
+  foot: Vec3
+}
+
+/** A model grown under the pointer: how many times its size, on the one side of its shape that it keeps. */
+export interface Grown {
+  times: number
   side: Side
 }
 
@@ -123,6 +131,22 @@ function isPlace(side: Side, box: ScreenBox, shape: ScreenBox, room: Room): bool
   return !meets(grown(box, NAME_AIR - SETTLED_WITHIN), name)
 }
 
+/** The middle of the side of a model's box that faces its shape. */
+function footOf(side: Side, box: ScreenBox): { x: number; y: number } {
+  if (side === 'above' || side === 'below') return { x: box.x + box.width / 2, y: side === 'above' ? box.y + box.height : box.y }
+  return { x: side === 'right' ? box.x : box.x + box.width, y: box.y + box.height / 2 }
+}
+
+/** A point of the world moved in the plane of the screen until it is drawn at that place of the canvas. */
+function movedTo(from: Vec3, place: { x: number; y: number }, sight: Sight): Vec3 {
+  let point = from
+  for (let move = 0; move < SETTLES; move++) {
+    const now = sight.draws(point)
+    point = stepped(point, sight, (place.x - now.x) / sight.pixels, (now.y - place.y) / sight.pixels)
+  }
+  return point
+}
+
 /**
  * Where the small model stands and how large: `WIDTH_OF_SHAPE` times as wide on the screen as its shape's box
  * (between `LEAST_WIDTH` and `MOST_WIDTH`), `GAP` pixels off that box and clear of the shape's name: over it where
@@ -137,9 +161,12 @@ function isPlace(side: Side, box: ScreenBox, shape: ScreenBox, room: Room): bool
  * seen from the side the drawing is seen from.
  *
  * `top` is the middle of the shape's top, `corners` the corners of the shape, `model` the corners of the model
- * about its own origin, all in world units.
+ * about its own origin, all in world units. `round` holds the model at every angle of its turn (./round.ts),
+ * about the same origin: the size is reckoned from the model's own corners, so it is as large as at the angle
+ * it comes at; its box, and with it the gap, the room on the canvas and the camera's planes, from the round.
+ * `grown` asks for the place of the model grown under the pointer: that many times the size, on that side alone.
  */
-export function placeModel(top: Vec3, corners: readonly Vec3[], model: readonly Vec3[], sight: Sight, room: Room): Placed | null {
+export function placeModel(top: Vec3, corners: readonly Vec3[], model: readonly Vec3[], sight: Sight, room: Room, round: readonly Vec3[] = model, grown?: Grown): Placed | null {
   const { right, up, pixels } = sight
   const shape = drawn(corners, sight)
   const width = Math.min(MOST_WIDTH, Math.max(LEAST_WIDTH, WIDTH_OF_SHAPE * shape.width))
@@ -147,12 +174,12 @@ export function placeModel(top: Vec3, corners: readonly Vec3[], model: readonly 
   const upward = span(model, up)
   const perUnit = Math.min(width / (across.max - across.min), (HEIGHT_OF_WIDTH * width) / (upward.max - upward.min))
   if (!Number.isFinite(perUnit) || perUnit <= 0) return null
-  const scale = perUnit / pixels
-  const reach = span(model, sight.ahead)
+  const scale = ((grown?.times ?? 1) * perUnit) / pixels
+  const reach = span(round, sight.ahead)
   if (sight.depth + reach.min * scale <= sight.near || sight.depth + reach.max * scale >= sight.far) return null
 
-  const standing = (origin: Vec3): Vec3[] => model.map((corner) => ({ x: origin.x + corner.x * scale, y: origin.y + corner.y * scale, z: origin.z + corner.z * scale }))
-  for (const side of sidesTried(room.handles)) {
+  const standing = (origin: Vec3): Vec3[] => round.map((corner) => ({ x: origin.x + corner.x * scale, y: origin.y + corner.y * scale, z: origin.z + corner.z * scale }))
+  for (const side of grown ? [grown.side] : sidesTried(room.handles)) {
     // The model's origin starts on the shape's top and is moved along the screen by what its box is off its place.
     let position = top
     let box = drawn(standing(position), sight)
@@ -161,7 +188,33 @@ export function placeModel(top: Vec3, corners: readonly Vec3[], model: readonly 
       position = stepped(position, sight, (corner.x - box.x) / pixels, (box.y - corner.y) / pixels)
       box = drawn(standing(position), sight)
     }
-    if (isPlace(side, box, shape, room)) return { position, scale, box, shape, side }
+    if (isPlace(side, box, shape, room)) return { position, scale, box, shape, side, foot: movedTo(position, footOf(side, box), sight) }
   }
   return null
+}
+
+/** A placed model at `size` of its size about its foot: the foot stays where it is drawn, and the rest is on the far side of it from the shape. */
+export function swollen({ position, scale, foot }: Pick<Placed, 'position' | 'scale' | 'foot'>, size: number): Pick<Placed, 'position' | 'scale'> {
+  const about = (footAt: number, at: number): number => footAt + (at - footAt) * size
+  return { position: { x: about(foot.x, position.x), y: about(foot.y, position.y), z: about(foot.z, position.z) }, scale: scale * size }
+}
+
+/**
+ * Where the model stands while it is in hand: on the side of its shape that the small model stands on, the same
+ * gap off the shape, `GROWN_TIMES` its size where that is a place, else the largest size under that, in steps
+ * of `GROWN_STEP`, that is one. Null where no larger size has a place: it does not grow.
+ */
+export function placeGrown(small: Placed, top: Vec3, corners: readonly Vec3[], model: readonly Vec3[], sight: Sight, room: Room, round: readonly Vec3[] = model): Placed | null {
+  for (let times = GROWN_TIMES; times > 1 + GROWN_STEP / 2; times -= GROWN_STEP) {
+    const placed = placeModel(top, corners, model, sight, room, round, { times, side: small.side })
+    if (placed) return placed
+  }
+  return null
+}
+
+/** The place `part` of the way from the small model's to the grown one's, place, size and foot together: its near side stays where it is. */
+export function partWay(small: Placed, grown: Placed, part: number): Pick<Placed, 'position' | 'scale' | 'foot'> {
+  const mix = (from: number, to: number): number => from + (to - from) * part
+  const mixed = (from: Vec3, to: Vec3): Vec3 => ({ x: mix(from.x, to.x), y: mix(from.y, to.y), z: mix(from.z, to.z) })
+  return { position: mixed(small.position, grown.position), scale: mix(small.scale, grown.scale), foot: mixed(small.foot, grown.foot) }
 }

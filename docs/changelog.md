@@ -1,5 +1,21 @@
 # Changelog
 
+## Unreleased
+
+- In the 3D view, the small 3D model of the diagram inside a shape pops up into place and then turns slowly.
+  With the pointer on it, the model grows to twice its size, or as large as the stage has room for.
+- In the 3D view, the card beside the pointer no longer shows the small flat picture of the diagram inside a
+  shape, because the small 3D model next to the shape shows that diagram; the card's row still names the
+  diagram and opens it with a click. While you present or a run plays no model comes, so the card keeps the
+  picture.
+- Layer names stay in the 3D view when you hide the layer sheets with Alt+U (Option+U on a Mac). A picture of
+  a drawing with hidden sheets now shows the layer names too. To hide the names on the stage and in the
+  pictures you make in the app, open Settings, Look, and switch off Layer names when sheets are hidden.
+  Pictures from the server or the command line always show them.
+- New: `superglass pack install <folder>` installs the packs of a folder of this computer into `packs/` of
+  the workspace. It shows each pack first and writes nothing until you type y. Options: `--dry-run`, `--yes`,
+  `--only`, `--replace`, `--json`. A pack that is replaced is moved to `packs/.removed/`, never deleted.
+
 ## 0.3.0
 
 Packs of shapes for a cloud, for entity relationship diagrams and for UML, a blueprint of the Open Factory

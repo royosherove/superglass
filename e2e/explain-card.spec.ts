@@ -96,6 +96,34 @@ async function walkOntoTheRow(page: Page): Promise<{ x: number; y: number }> {
   return at
 }
 
+/** The shape the scene says the pointer is on, or the connector where it is on no shape; the card that is up; the page's clock. */
+const underTheHand = (page: Page): Promise<{ shape: string | null; connector: string | null; card: string | null; at: number }> =>
+  page.evaluate(() => {
+    const ui = window.__app.useUI.getState()
+    return {
+      shape: ui.hoveredNodeId as string | null,
+      connector: ui.hoveredNodeId === null ? (ui.hoveredEdgeId as string | null) : null,
+      card: document.querySelector('.whatis')?.getAttribute('aria-label') ?? null,
+      at: performance.now(),
+    }
+  })
+
+/**
+ * Where the hand finds the shape with this name in 3D. A shape stands on its layer there, above the ground its
+ * place is reckoned on (`shapeOnPage`): the pointer goes straight up from that place until the scene says it is
+ * on the shape, and a little further.
+ */
+async function foundIn3D(page: Page, name: string): Promise<{ x: number; y: number }> {
+  const id = await shapeNamed(page, name)
+  const ground = await shapeOnPage(page, id)
+  for (let up = 0; up <= 200; up += 8) {
+    await page.mouse.move(ground.x, ground.y - up)
+    await page.waitForTimeout(60)
+    if ((await underTheHand(page)).shape === id) return { x: ground.x, y: ground.y - up - 8 }
+  }
+  throw new Error(`The pointer did not find the shape "${name}" above its place on the ground.`)
+}
+
 test.describe('the card of a shape that holds a diagram inside', () => {
   test('shows a small picture of that diagram, stays while the pointer walks onto it, and a click goes inside', { tag: '@smoke' }, async ({ page }) => {
     const asked: string[] = []
@@ -189,6 +217,30 @@ test.describe('the card of a shape that holds a diagram inside', () => {
     expect(chosen).toBeLessThan(2600)
     expect(errors).toEqual([])
   })
+
+  test('in the 3D view the card beside the pointer shows no small picture of the diagram inside: its row says the name of that diagram and how to open it, and a click on the row goes inside', async ({ page }) => {
+    const errors = await openApp(page, 'sample=ai-software-factory&mode=3d')
+    await viewAtRest(page)
+    const at = await foundIn3D(page, 'Orchestrator')
+    await page.mouse.move(at.x - 60, at.y - 4)
+    await page.mouse.move(at.x, at.y, { steps: 8 })
+    const inside = card(page).getByRole('button', { name: /^Open the diagram inside Orchestrator/ })
+    await expect(inside).toBeVisible()
+
+    // The small map of the shape's neighbours, further down the card, draws its shapes as pictures of its own.
+    await expect(inside.locator('img')).toHaveCount(0)
+    await expect(card(page).locator('.whatis__picture')).toHaveCount(0)
+    await expect(inside).toContainText('Inside an agent')
+    await expect(inside).toContainText('Click to open')
+
+    const box = (await inside.boundingBox())!
+    const onRow = { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+    await page.mouse.move(onRow.x, onRow.y, { steps: 12 })
+    await expect(inside).toBeVisible()
+    await page.mouse.click(onRow.x, onRow.y)
+    await expect.poll(() => openDiagram(page)).toBe('Inside an agent')
+    expect(errors).toEqual([])
+  })
 })
 
 /**
@@ -214,34 +266,6 @@ test.describe('a slow hand on its way to a card that stands far from its shape',
     // A case holds nothing on a card that stands beside its shape.
     expect(Math.hypot(to.x - from.x, to.y - from.y)).toBeGreaterThan(60)
     return { from, to }
-  }
-
-  /** The shape the scene says the pointer is on, or the connector where it is on no shape; the card that is up; the page's clock. */
-  const underTheHand = (page: Page): Promise<{ shape: string | null; connector: string | null; card: string | null; at: number }> =>
-    page.evaluate(() => {
-      const ui = window.__app.useUI.getState()
-      return {
-        shape: ui.hoveredNodeId as string | null,
-        connector: ui.hoveredNodeId === null ? (ui.hoveredEdgeId as string | null) : null,
-        card: document.querySelector('.whatis')?.getAttribute('aria-label') ?? null,
-        at: performance.now(),
-      }
-    })
-
-  /**
-   * Where the hand finds the shape with this name in 3D. A shape stands on its layer there, above the ground its
-   * place is reckoned on (`shapeOnPage`): the pointer goes straight up from that place until the scene says it is
-   * on the shape, and a little further.
-   */
-  async function foundIn3D(page: Page, name: string): Promise<{ x: number; y: number }> {
-    const id = await shapeNamed(page, name)
-    const ground = await shapeOnPage(page, id)
-    for (let up = 0; up <= 200; up += 8) {
-      await page.mouse.move(ground.x, ground.y - up)
-      await page.waitForTimeout(60)
-      if ((await underTheHand(page)).shape === id) return { x: ground.x, y: ground.y - up - 8 }
-    }
-    throw new Error(`The pointer did not find the shape "${name}" above its place on the ground.`)
   }
 
   test('arrives: the card stands while the pointer walks to it for three seconds, with a pause of half a second on the way', async ({ page }) => {

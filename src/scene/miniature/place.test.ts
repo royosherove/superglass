@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import type { Vec3 } from '../../model/types'
-import { EDGE, GAP, HEIGHT_OF_WIDTH, LEAST_WIDTH, MOST_WIDTH, NAME_AIR, WIDTH_OF_SHAPE } from './measures'
-import { placeModel } from './place'
+import { EDGE, GAP, GROWN_STEP, GROWN_TIMES, HEIGHT_OF_WIDTH, LEAST_WIDTH, MOST_WIDTH, NAME_AIR, WIDTH_OF_SHAPE } from './measures'
+import { partWay, placeGrown, placeModel, swollen } from './place'
 import type { Placed, Room, ScreenBox, Side, Sight } from './place'
+import { roundOf } from './round'
 
 /** The corners of a box of that size whose top middle is at `top`. */
 function boxUnder(top: Vec3, width: number, height: number, depth: number): Vec3[] {
@@ -201,5 +202,120 @@ describe('where the small model stands', () => {
     expect(placeModel(TOP, SHAPE, MODEL, sight({ depth: 116, near: 10 }), room())).not.toBeNull()
     expect(placeModel(TOP, SHAPE, MODEL, sight({ depth: 114, near: 10 }), room())).toBeNull()
     expect(placeModel(TOP, SHAPE, MODEL, sight({ depth: 1000, far: 1000 }), room())).toBeNull()
+  })
+})
+
+describe('where the small model that turns stands', () => {
+  const ROUND = roundOf(MODEL)
+
+  it('it is as large as at the angle it comes at; its box, the gap and its place on the canvas are those of the round of its turn', () => {
+    const placed = placeModel(TOP, SHAPE, MODEL, sight(), room(), ROUND.points)
+    expect(placed?.scale).toBeCloseTo(0.21)
+    expect(placed?.box.width).toBeCloseTo(2 * ROUND.radius * 0.21)
+    expect(placed?.box.height).toBeCloseTo(21)
+    expect(placed?.box.y).toBeCloseTo(400 - 28 - 21)
+    expect((placed?.box.x ?? 0) + (placed?.box.width ?? 0) / 2).toBeCloseTo(640)
+  })
+
+  it('a canvas that holds the model at the angle it comes at, and not its turn, is no place', () => {
+    // The model is 210 pixels wide as it comes and its round 239.
+    const narrow = room([], { width: 230 })
+    expect(placeModel(TOP, SHAPE, MODEL, sight({ at: { x: 115, y: 400 } }), narrow)?.side).toBe('above')
+    expect(placeModel(TOP, SHAPE, MODEL, sight({ at: { x: 115, y: 400 } }), narrow, ROUND.points)).toBeNull()
+  })
+
+  it('a turn whose round reaches past the camera’s planes has no place', () => {
+    // Away from the eye the model as it comes reaches no farther than its origin, and its round 67 units farther.
+    const far = sight({ depth: 1000, far: 1050 })
+    expect(placeModel(TOP, SHAPE, MODEL, far, room())).not.toBeNull()
+    expect(placeModel(TOP, SHAPE, MODEL, far, room(), ROUND.points)).toBeNull()
+  })
+})
+
+describe('how the small model swells into place', () => {
+  /** The box of the model as the camera draws it at that place and size. */
+  function boxAt({ position, scale }: Pick<Placed, 'position' | 'scale'>, seen: Sight): ScreenBox {
+    const at = MODEL.map((corner) => seen.draws({ x: position.x + corner.x * scale, y: position.y + corner.y * scale, z: position.z + corner.z * scale }))
+    const [xs, ys] = [at.map((one) => one.x), at.map((one) => one.y)]
+    return { x: Math.min(...xs), y: Math.min(...ys), width: Math.max(...xs) - Math.min(...xs), height: Math.max(...ys) - Math.min(...ys) }
+  }
+  /** The middle of the side of a box that faces the shape. */
+  function footOf(side: Side, box: ScreenBox): { x: number; y: number } {
+    if (side === 'above' || side === 'below') return { x: box.x + box.width / 2, y: side === 'above' ? box.y + box.height : box.y }
+    return { x: side === 'right' ? box.x : box.x + box.width, y: box.y + box.height / 2 }
+  }
+
+  it('it grows about its foot: the foot stays where it is', () => {
+    const stands: [Side, Sight, Room][] = [
+      ['above', sight(), room()],
+      ['right', sight({ at: { x: 640, y: 40 } }), room()],
+      ['left', sight({ at: { x: 1200, y: 40 } }), room()],
+      ['below', sight({ at: { x: 200, y: 40 } }), room([], NARROW)],
+    ]
+    for (const [side, seen, canvas] of stands) {
+      const placed = placeModel(TOP, SHAPE, MODEL, seen, canvas)!
+      expect(placed.side).toBe(side)
+      const foot = footOf(side, placed.box)
+      expect(seen.draws(placed.foot).x).toBeCloseTo(foot.x)
+      expect(seen.draws(placed.foot).y).toBeCloseTo(foot.y)
+      for (const size of [0.001, 0.4, 1, 1.07]) {
+        const box = boxAt(swollen(placed, size), seen)
+        expect(box.width).toBeCloseTo(placed.box.width * size)
+        expect(footOf(side, box).x).toBeCloseTo(foot.x)
+        expect(footOf(side, box).y).toBeCloseTo(foot.y)
+      }
+    }
+  })
+})
+
+describe('where the small model stands while it is in hand', () => {
+  /** The small model and the grown one of the same shape, as that camera and canvas give them. */
+  function both(seen: Sight, canvas: Room = room()): { small: Placed; grown: Placed | null } {
+    const small = placeModel(TOP, SHAPE, MODEL, seen, canvas)!
+    return { small, grown: placeGrown(small, TOP, SHAPE, MODEL, seen, canvas) }
+  }
+  const holds = (outer: ScreenBox, inner: ScreenBox): boolean =>
+    outer.x <= inner.x + 1e-6 && outer.y <= inner.y + 1e-6 && outer.x + outer.width >= inner.x + inner.width - 1e-6 && outer.y + outer.height >= inner.y + inner.height - 1e-6
+
+  it('the grown model stands on the side of the small one, the same gap off its shape, at the first size that is a place: double, else less, else as it is', () => {
+    expect([GROWN_TIMES, GROWN_STEP]).toEqual([2, 0.1])
+    // Over its shape with room to spare: double, its foot where the small one's is.
+    const above = both(sight())
+    expect(above.grown?.side).toBe('above')
+    expect(above.grown?.scale).toBeCloseTo(2 * above.small.scale)
+    expect(above.grown?.box.height).toBeCloseTo(42)
+    expect((above.grown?.box.y ?? 0) + 42).toBeCloseTo(400 - GAP)
+    // Right of a shape at the top edge: double, still right, still 28 pixels off.
+    const right = both(sight({ at: { x: 640, y: 40 } }))
+    expect([right.small.side, right.grown?.side]).toEqual(['right', 'right'])
+    expect(right.grown?.scale).toBeCloseTo(2 * right.small.scale)
+    expect(right.grown?.box.x).toBeCloseTo(640 + 75 + GAP)
+    // 70 pixels under the top of the canvas a model 21 pixels high has 34 over its shape: 1.6 times has room, 1.7 has not.
+    const less = both(sight({ at: { x: 640, y: 70 } }))
+    expect([less.small.side, less.grown?.side]).toEqual(['above', 'above'])
+    expect((less.grown?.scale ?? 0) / less.small.scale).toBeCloseTo(1.6)
+    // 58 pixels under it there are 22: not even 1.1 times has room, and the model stays as it is.
+    const none = both(sight({ at: { x: 640, y: 58 } }))
+    expect([none.small.side, none.grown]).toEqual(['above', null])
+  })
+
+  it('the box of the grown model holds the box of the small one', () => {
+    // In the middle of the stage, at its left edge where both are moved sideways, and beside a shape at the top edge.
+    for (const seen of [sight(), sight({ at: { x: 120, y: 400 } }), sight({ at: { x: 640, y: 40 } }), sight({ at: { x: 1200, y: 40 } })]) {
+      const { small, grown } = both(seen)
+      expect(grown).not.toBeNull()
+      expect(holds(grown!.box, small.box)).toBe(true)
+    }
+  })
+
+  it('on its way to the grown place its near side stays where it is', () => {
+    const { small, grown } = both(sight())
+    for (const part of [0, 0.3, 1]) {
+      const at = partWay(small, grown!, part)
+      expect(at.scale).toBeCloseTo(small.scale * (1 + part))
+      // The model's own lowest corners are its foot's height: 28 pixels over its shape at every part of the way.
+      expect(at.position.y).toBeCloseTo(28)
+      expect(at.foot.y).toBeCloseTo(28)
+    }
   })
 })

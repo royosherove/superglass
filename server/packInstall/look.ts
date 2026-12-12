@@ -53,6 +53,8 @@ export interface LookedPack {
   /** The pack as the app's list says it once these files stand in a workspace under this id. */
   row: PackRow
   card: PackCard
+  /** The folder that was listed for it: where its files lie. */
+  folder: string
   /** True where its folder holds a small file. */
   small: boolean
   /** The files that would be written; none where the pack has a fault. */
@@ -77,10 +79,10 @@ export type Look = Looked | { refused: 'missing' | 'link' | 'file' }
 const MB = 1024 * 1024
 
 const SAYS = {
-  more: (count: number): string => `${formatCount(count)} more ${count === 1 ? 'folder was' : 'folders were'} not looked at: one look takes ${LOOK_LIMITS.packs} packs.`,
+  more: (count: number): string => `${formatCount(count)} more ${count === 1 ? 'folder was' : 'folders were'} not read: one install takes ${LOOK_LIMITS.packs} packs. Install ${count === 1 ? 'it from its own folder' : 'them from their own folders'}.`,
   cutAtTop: `This folder holds more than ${formatCount(PACK_LIMITS.names)} names at its top, so it was not looked at.`,
   twin: (first: string): string => `Another pack of this folder, ${describe(first)}, has the same name on a disk that does not tell capitals or two forms of a letter apart, so this pack is not taken.`,
-  stopped: (count: number): string => `The look stopped at ${LOOK_LIMITS.bytes / MB} MB: ${formatCount(count)} ${count === 1 ? 'folder was' : 'folders were'} not looked at.`,
+  stopped: (count: number): string => `One install reads ${LOOK_LIMITS.bytes / MB} MB: ${formatCount(count)} ${count === 1 ? 'folder was' : 'folders were'} not read.`,
 } as const
 
 /** The bytes a look has taken so far. */
@@ -110,7 +112,7 @@ export function cardOf({ row, said, shapes }: Pick<ReadPack, 'row' | 'said' | 's
 /** A pack of which nothing is taken, with why; `small` is what stands where its small file should, where its folder was listed. */
 function refusedPack(id: string, folder: string, small: FolderEntry | null, ...faults: string[]): LookedPack {
   const read = leftWhole(id, folder, small?.info ?? null, ...faults)
-  return { row: read.row, card: cardOf(read), small: small !== null, files: [] }
+  return { row: read.row, card: cardOf(read), folder, small: small !== null, files: [] }
 }
 
 /**
@@ -119,7 +121,7 @@ function refusedPack(id: string, folder: string, small: FolderEntry | null, ...f
  */
 function packIn(folder: string, id: string, held: FolderHeld, spent: Spent): LookedPack | null {
   const small = smallFileOf(held.entries)
-  const made = (read: ReadPack, files: LookedFile[]): LookedPack => ({ row: read.row, card: cardOf(read), small: small !== null, files: read.row.faults.length > 0 ? [] : files })
+  const made = (read: ReadPack, files: LookedFile[]): LookedPack => ({ row: read.row, card: cardOf(read), folder, small: small !== null, files: read.row.faults.length > 0 ? [] : files })
   const refused = (...faults: string[]): LookedPack => refusedPack(id, folder, small, ...faults)
   const unwritable = notWrittenAs(id)
   if (unwritable !== null) return refused(unwritable)

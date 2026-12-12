@@ -20,14 +20,14 @@ function HowToOpen({ by, opensBy }: { by: WhatIsAt['by']; opensBy: string | unde
 }
 
 /**
- * The card's row for the diagram inside its shape (a shape that holds a diagram shows a small picture of it
- * to a pointer at rest, and a click on the picture goes into the diagram):
- * a small picture of that diagram and beside it its name, how many shapes it holds and how to open it. The
- * whole row is one button, and pressing it goes inside by the door of the chip in the shape's corner. Nothing
- * for a shape with no diagram inside. A shape that stands in its own diagram (that diagram is open, or on the way
- * back up) cannot be gone into: it gets the sentence alone, with no picture, which would be out of date.
+ * The card's row for the diagram inside its shape: the name of that diagram, how many shapes it holds and how
+ * to open it, and before them a small picture of the diagram where `picture` says so (`showsPicture`, ./when.ts;
+ * the card that is open always shows it). The whole row is one button, and pressing it goes inside by the door
+ * of the chip in the shape's corner. Nothing for a shape with no diagram inside. A shape that stands in its own
+ * diagram (that diagram is open, or on the way back up) cannot be gone into: it gets the sentence alone, with no
+ * picture, which would be out of date.
  */
-export function InsideRow({ shape, by }: { shape: NodeItem; by: WhatIsAt['by'] }) {
+export function InsideRow({ shape, by, picture }: { shape: NodeItem; by: WhatIsAt['by']; picture: boolean }) {
   const diagram = useDoc((s) => diagramInside(s.doc, shape))
   const enterable = useDoc((s) => canEnter(s.doc, shape.id))
   if (!diagram) return null
@@ -36,7 +36,7 @@ export function InsideRow({ shape, by }: { shape: NodeItem; by: WhatIsAt['by'] }
   const key = shortcutLabel('diagram.open')
   return (
     <button type="button" className="whatis__inside" aria-label={badgeHint(name, key)} onClick={() => void goInsideByPress(shape.id, { create: false })}>
-      <DiagramPicture className="whatis__picture" diagramId={diagram.id} alt={`The diagram inside ${name}: ${diagram.name}`} />
+      {picture && <DiagramPicture className="whatis__picture" diagramId={diagram.id} alt={`The diagram inside ${name}: ${diagram.name}`} />}
       <span className="whatis__inside-words">
         <strong>{diagram.name}</strong>
         <span>{plural(Object.keys(diagram.nodes).length, 'shape')}</span>

@@ -12,6 +12,7 @@ import { BAR_CORNER, BAR_ROOM, FIT_PADDING, FULL_TAN, MAX_FIT_SCALE, MAX_SCALE, 
 import { shapesFramedAlone, shapesInSight } from '../fitNow'
 import { clamp, frameCorners, partFrame, scaleForDistance, targetAtScale, viewHolds, viewProjector } from '../math'
 import type { Framing, Placement, StagePart, Viewport } from '../math'
+import { nameTabsOnStage } from '../sheets/nameTabs'
 import { roughTabWidth, TAB, tabGrowthLimit, tabLabel } from '../sheets/tabSlide'
 import { shownSet } from './dive'
 import { largestScale, scaleOnGround } from './keep'
@@ -206,7 +207,7 @@ export function frameContent(what: FitSubject, azimuth: number, polar: number, v
   // "Show only" (§4.17): what is out of sight does not count toward "everything"; nor do the sheets where a view
   // frames the drawing itself (../fitNow.ts).
   const shown = !everything ? null : opts.itself ? shapesInSight(doc) : (shownSet(ui.shownNodeIds) ?? shapesFramedAlone(doc))
-  const sheets = everything && opts.spatial && doc.settings.showLayerPlanes && visibleElevations(doc).length > 0 && shown === null
+  const sheets = everything && opts.spatial && nameTabsOnStage(doc) && visibleElevations(doc).length > 0 && shown === null
   const padding = opts.padding ?? (!everything ? FIT_PADDING.selection : sheets ? FIT_PADDING.sheets : FIT_PADDING.content)
   // The bars only float over the stage while the interface is showing, and never in a picture being exported
   // (unless the picture is to be the stage's own: `asShown`); a part the caller names has none in it.

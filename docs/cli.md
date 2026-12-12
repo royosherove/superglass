@@ -544,7 +544,7 @@ workspace: "An extension is kept in a workspace: name its folder with --dir, or 
 `superglass view <diagram> scenario <name> --view x-costs` takes the tab to a view that was added: the id is passed
 on and the server takes it while that view is added and on, and says why not otherwise.
 
-#### Packs: `superglass pack check`
+#### Packs: `superglass pack check` and `superglass pack install`
 
 `superglass pack check <folder>` looks at a pack in a folder of this computer and says whether Superglass takes
 it, as the app would when the folder is copied into `packs/` of a workspace ([api.md](api.md), "Packs"). It
@@ -566,6 +566,44 @@ folder holds `example.superglass.json`, how to open that drawing. A pack with a 
 says the fault.
 
     superglass pack check examples/packs/hello --page > README.md
+
+`superglass pack install <folder>` installs the packs of a folder of this computer into `packs/` of the
+workspace. The folder is one pack, or holds several. Start its path with `./`, `/` or `~`: `./my-pack`, not
+`my-pack`. The command prints the folder and each pack's card, then asks:
+
+    Install this pack into "<workspace>/packs"?
+    Type y and Enter (anything else: nothing is installed).
+
+After y it writes each pack whole and says so. Load the app's page again to use the new shapes.
+
+    superglass pack install ./examples/packs/hello --dir ./diagrams
+
+- `--dry-run` prints the list and installs nothing. `--yes` installs without the question. `--only a,b`
+  installs only the packs in the folders `a` and `b`. `--json` prints one object, and needs `--yes` or
+  `--dry-run`.
+- Nothing is written before your yes. With no terminal to ask at, nothing is installed unless you add
+  `--yes`: a "y" from a pipe does not count.
+- A pack whose files are already there is left alone: "Installed already: nothing would change."
+- A pack that would replace one in `packs/` is left out unless you add `--replace`. The old pack then moves
+  to `packs/.removed/<time>-<4 hex>/` under its own name. It is never deleted. The command prints where it
+  is. To bring it back, install it from there:
+
+      superglass pack install ./diagrams/packs/.removed/<time>-<4 hex>/hello --dir ./diagrams --replace
+
+- A workspace holds 20 packs: a 21st is not installed.
+- One install takes the first 12 packs of a folder, by name, and 16 MB. Install the others from their own
+  folders.
+- It installs into the workspace that every command uses
+  ([Where a command works](#where-a-command-works-server-folder-or-file)): the folder of `--dir`, else the
+  workspace of the app that runs on this computer, else `./diagrams`. A server on another computer is
+  refused: run the command there.
+- Exit codes:
+  - 0: every pack you asked for is installed, or it was a dry run.
+  - 1: a write failed, or the folder is a link or a file.
+  - 2: the command line is wrong, or the path does not start with `./`, `/` or `~`.
+  - 3: the folder, the workspace or a pack of `--only` is not there.
+  - 4: you said no, nobody could be asked, a pack was left out, or the app is on another computer.
+- Installing packs was tested on Linux only.
 
 ### Running Superglass
 

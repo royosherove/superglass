@@ -88,7 +88,7 @@ for (const [name, query] of Object.entries(INTERFACES)) {
         if (on === 'tab Look') break
         if (stops[stops.length - 1] !== on) stops.push(on)
       }
-      expect(stops).toEqual(['textSize', 'marker', 'zoneWalls', 'startEnd', 'Reset to defaults', 'Done', 'Close'])
+      expect(stops).toEqual(['textSize', 'marker', 'zoneWalls', 'startEnd', 'layerNames', 'Reset to defaults', 'Done', 'Close'])
     })
   })
 }

@@ -1,11 +1,12 @@
 import { kindSentence } from '../../model/shapeWords'
 import type { ID, NodeItem } from '../../model/types'
+import type { Facts as ModelFacts } from '../../scene/miniature/when'
 
 /**
  * When the card that says what a shape is shows, and for which shape. The card is there for showing a
  * drawing to an audience, where somebody in the room points and asks "what is that?"; a shape that holds a
- * diagram shows a small picture of it, and a click on the picture goes into it; and an explanation written
- * for an item comes up beside it while the pointer rests on the item.
+ * diagram shows a row for it, with a small picture where `showsPicture` says so, and a click on the row goes
+ * into it; and an explanation written for an item comes up beside it while the pointer rests on the item.
  * One answer over the facts of the moment. The card shows once the answer has rested
  * (./WhatIsCard.tsx).
  */
@@ -47,7 +48,7 @@ export interface WhatIsFacts {
   onModel: boolean
   /** True for a shape that the card of a wait speaks for: one pointer has one card. */
   waitSpeaksFor: (node: ID) => boolean
-  /** True for a shape that holds a diagram inside: the card shows a small picture of it, in both interfaces. */
+  /** True for a shape that holds a diagram inside: the card shows a row that names and opens it, in both interfaces. */
   holdsDiagram: (node: ID) => boolean
   /** True for a shape or a connector that shows an explanation, a person's own words about it: the card shows them, in both interfaces. */
   explains: (item: WhatIsItem) => boolean
@@ -81,6 +82,19 @@ export interface ConnectorAt {
 
 /** The item the card is for, and the hand that asked. */
 export type WhatIsAt = ShapeAt | ConnectorAt
+
+/** What the picture of the diagram inside is asked over, beside the hand: the view, and the two facts of the small 3D model that keep every model away while they last. */
+export type PictureFacts = Pick<ModelFacts, 'viewMode' | 'presenting' | 'runPlays'>
+
+/**
+ * Whether a card shows the small flat picture of the diagram inside its shape. The card that keys brought always
+ * does, and the pointer's card does in the 2D view. In the 3D view the small 3D model next to the shape shows
+ * that diagram (src/scene/miniature), so the pointer's card shows the picture only while no model comes: while
+ * someone presents and while a run plays.
+ */
+export function showsPicture(by: WhatIsAt['by'], facts: PictureFacts): boolean {
+  return by === 'keys' || facts.viewMode !== '3d' || facts.presenting || facts.runPlays
+}
 
 /** True where the two are for the same item, asked for by the same hand. */
 export function sameAt(a: WhatIsAt, b: WhatIsAt): boolean {

@@ -1,8 +1,9 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 import { createDocument, createLayer, createNode } from '../../model/defaults'
 import type { ArchDocument } from '../../model/types'
 import { fitBox } from '../stage/bounds'
 import { FIT_PADDING } from '../stage/constants'
+import { keepLayerNames } from '../stage/sheets/nameTabs'
 import { SHOT, takesIn, wholeShot } from './director'
 import type { Lens } from './director'
 import { ANGLE, FLAT, LENS } from './director.testkit'
@@ -59,10 +60,22 @@ describe('the numbers of a shot, each as the design says it', () => {
 })
 
 describe('the room round the whole diagram, as the stage fits everything', () => {
+  afterEach(() => keepLayerNames(true))
+
   it("is the sheets' padding in the 3D view with the layer sheets on, and no more", () => {
     const doc = wideFactory()
     expect(leavesRound(doc, LENS, FIT_PADDING.sheets - 1e-6)).toBe(true)
     expect(leavesRound(doc, LENS, (FIT_PADDING.sheets + FIT_PADDING.content) / 2)).toBe(false)
+  })
+
+  it("is the sheets' padding too with the sheets hidden while the names of the layers stay, and the content's once a person switched the names off", () => {
+    const doc = wideFactory()
+    doc.settings.showLayerPlanes = false
+    expect(leavesRound(doc, LENS, FIT_PADDING.sheets - 1e-6)).toBe(true)
+    expect(leavesRound(doc, LENS, (FIT_PADDING.sheets + FIT_PADDING.content) / 2)).toBe(false)
+    keepLayerNames(false)
+    expect(leavesRound(doc, LENS, FIT_PADDING.content - 1e-6)).toBe(true)
+    expect(leavesRound(doc, LENS, FIT_PADDING.content * 1.5)).toBe(false)
   })
 
   it("is the content's padding in the flat view, and no more", () => {

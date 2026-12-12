@@ -151,7 +151,7 @@ session that starts a server of its own uses `diagrams` in the folder the agent 
 | `.linked/` | The copies of the linked diagrams you downloaded: each a diagram as the validator understood it, under the SHA-256 of its address, and a small file with its host, the time, the body's weight and SHA-256, the copy's SHA-256 and what the host said of the file's version (its entity tag, a text of the host's choosing in a fixed shape, and its date of change), never the address. After a check found a change, the changed file lies beside the copy until you take it, and after an update the copy from before it; the small file says the same of each. While a file is written or moved it has a temporary name (`.<name>.<12 hex>.tmp`); one is left there only where a step failed and could not be undone, where the server was stopped in the middle of it, or where an update found a file in the place of the previous copy that the small file does not name: that file is moved aside, never removed. 200 addresses and 500 MB at the most. Where Superglass made the folder it is your user's alone (mode `0700`); one that came with the workspace keeps its own modes and is not kept out of git. Each file Superglass writes there is `0600`. An agent that works in the workspace folder can read it. |
 | `files/` | The files that diagrams use, each under its SHA-256 hash: 2 GB at the most, unless `--max-files` or `SUPERGLASS_MAX_FILES` says otherwise. |
 | `extensions/` | The views and icon sets you added, with their earlier states. |
-| `packs/` | The packs of icons and shapes you copy in, each a folder of its own. Superglass makes the empty folder when it starts and only reads what lies in it. Where the workspace folder is itself a link, `packs/` is made where the link leads, where everything else in this table is written. A link named `packs` is left as it is, and nothing is read through it. |
+| `packs/` | The packs of icons and shapes, each a folder of its own: the ones you copy in and the ones you install. Superglass makes the empty folder when it starts. It writes there only when you run `superglass pack install`. A pack arrives complete or not at all. A pack that you replace is moved to `packs/.removed/`. It is never deleted, and that folder only grows: empty it yourself. During an install a pack is in `packs/.incoming-<12 hex>/`. If Superglass is stopped mid-install, that folder stays. A later install moves it to `packs/.removed/` once it is an hour old. Where the workspace folder is itself a link, `packs/` is made where the link leads, where everything else in this table is written. A link named `packs` is left as it is, and nothing is read through it. |
 | `.superglass-started.json` | The address of the app that `start` last started for this folder. `start` also writes the same address to a second file, under the file's earlier name. A command follows the note only to an address of this computer. |
 | `agent.json` | Only if you write it: [An `agent.json` starts any program it names](#an-agentjson-starts-any-program-it-names). |
 
@@ -342,6 +342,23 @@ A factory folder written in the Open Factory Spec may come from somebody else. `
   quotation marks even where they are plain. No other text of a file is said. In the answer of `--json` a
   name stands whole, with the same marks written out; the factory's name, its `schemaVersion` and the path of
   what could not be read are cut after 200 characters.
+
+## What Superglass reads from a pack from somebody else
+
+A pack is data: nothing in it is run. Superglass takes three things from a pack's folder:
+`superglass-pack.json`, the pictures in `icons/` and the shapes in `shapes/`. If the folder has no
+`superglass-pack.json`, it takes the `.svg` pictures directly in the folder. It takes nothing else: no link,
+no other folder, no other file. Limits: a pack holds at most 200 shapes and 2,000 pictures; a picture 200,000
+bytes, a shape's file 8,000, `superglass-pack.json` 20,000; one install 12 packs and 16 MB. A file's name
+must work on Windows, macOS and Linux alike, or the file is left out. A pack whose folder name does not is
+refused. The app reads each picture and draws it again itself, so a script or a link in an SVG never reaches
+the app's page.
+
+`superglass pack install <folder>` shows each pack first and writes nothing until you say yes. With no
+terminal to ask at, it installs only with `--yes`. When it writes, it reads every file again without
+following a link, and installs a pack only if its name, author, license and samples are still what it
+showed. A pack with the name of one that is already in `packs/` is left out unless you add `--replace`;
+two names that differ only in capitals count as one name. Installing packs was tested on Linux only.
 
 ## Pictures and drawings from other people
 

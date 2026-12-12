@@ -181,6 +181,27 @@ describe('the card that is open', () => {
     expect(open()?.querySelector('.whatis__inside')?.textContent).toMatch(/Press .+ to open$/)
   })
 
+  describe('in the 3D view, where the pointer’s card shows no picture of the diagram inside', () => {
+    const picture = () => open()?.querySelector('.whatis__inside .whatis__picture') ?? null
+
+    beforeEach(() => now({ viewMode: '3d' }))
+
+    afterEach(() => now({ viewMode: '2d' }))
+
+    it('shows the picture where the pointer opened it', () => {
+      act(() => openCard({ node: 'agent' }, 'pointer'))
+
+      expect(picture()).not.toBeNull()
+    })
+
+    it('shows the picture while someone presents', () => {
+      now({ presenting: true })
+      act(() => openCard({ node: 'agent' }, 'pointer'))
+
+      expect(picture()).not.toBeNull()
+    })
+  })
+
   describe('in front of a room, where it is the pointer’s alone', () => {
     const face = () => open()?.querySelector<HTMLElement>('.whatis-open__card') ?? null
     /** What a key that was pressed in the card does: whether the app heard it, and whether the card is still there. */

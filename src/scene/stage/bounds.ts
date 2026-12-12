@@ -5,6 +5,7 @@ import type { Box3, Rect2 } from '../../model/geometry'
 import { layerElevation, visibleEdges, visibleNodes } from '../../model/layers'
 import type { ArchDocument, ID, NodeItem } from '../../model/types'
 import { captionBlock, footprintSouth } from '../nodes/labelLayout'
+import { nameTabsOnStage } from './sheets/nameTabs'
 
 /**
  * What the stage needs to know about where the document's content is: boxes to frame, to clip against, to cast
@@ -160,8 +161,9 @@ export function shapesBox(doc: ArchDocument, ids: readonly ID[], spatial: boolea
 
 /**
  * What "fit" should frame: the given nodes, or everything visible (shapes with the names under them, and
- * connectors). `withSheets` says it is the 3D view: it adds the layer sheets, which are part of the picture there
- * when they are switched on, with their name tabs (on the north side when the view is `fromNorth`).
+ * connectors). `withSheets` says it is the 3D view: it adds the layer sheets with their name tabs (on the north
+ * side when the view is `fromNorth`), which are part of the picture there while the tabs are on the stage: with
+ * the sheets switched on, and without them while the names stay (./sheets/nameTabs.ts).
  *
  * `shown` is the "show only" set (docs/ARCHITECTURE.md §4.17), or null when everything is on the stage. While it
  * is set, "everything" is the shapes that are shown and the connectors between them: what is out of sight does
@@ -192,7 +194,7 @@ export function fitBox(
   if (captions) box = boxAround([box, captions])
   const connectors = connectorsBox(doc)
   if (connectors) box = boxAround([box, connectors])
-  const sheets = withSheets && doc.settings.showLayerPlanes ? sheetsBox(doc, fromNorth) : null
+  const sheets = withSheets && nameTabsOnStage(doc) ? sheetsBox(doc, fromNorth) : null
   return sheets ? boxAround([box, sheets]) : box
 }
 

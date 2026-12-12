@@ -62,7 +62,7 @@ describe('the one door to what the browser remembers, held by the sources', () =
     expect(naming).toEqual([PRACTICE_SESSION, DOOR])
   })
 
-  it('every file that hears the storage\'s event asks the door whose key it heard: eight files', () => {
+  it('every file that hears the storage\'s event asks the door whose key it heard: nine files', () => {
     const hearing = SOURCES.filter(([, text]) => HEARS_THE_STORAGE.test(text))
     expect(hearing.map(([file]) => file)).toEqual([
       'src/persistence/autosave.ts',
@@ -70,6 +70,7 @@ describe('the one door to what the browser remembers, held by the sources', () =
       'src/ui/agent/store.ts',
       'src/ui/rail/barChoice.ts',
       'src/ui/settings/cardStayChoices.ts',
+      'src/ui/settings/layerNameChoices.ts',
       'src/ui/settings/scrollChoices.ts',
       'src/ui/settings/textSizeChoices.ts',
       'src/ui/settings/zoneWallChoices.ts',

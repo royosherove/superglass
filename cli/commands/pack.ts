@@ -1,14 +1,19 @@
-import { lstatSync } from 'node:fs'
+import { lstatSync, statSync } from 'node:fs'
 import path from 'node:path'
-import { cardOf } from '../../server/packInstall/look'
-import { readPack, readStanding, standingIn } from '../../server/packs'
+import { cardOf, lookAt } from '../../server/packInstall/look'
+import type { Looked, LookedPack } from '../../server/packInstall/look'
+import { planInstall, startInstall, writePack } from '../../server/packInstall/write'
+import type { Planned } from '../../server/packInstall/write'
+import { PACKS_FOLDER, readPack, readStanding, standingIn } from '../../server/packs'
 import type { ReadPack } from '../../server/packs'
 import { copiedPackPage } from '../../src/api/copiedPackPage'
 import type { PageShape } from '../../src/api/copiedPackPage'
 import { show } from '../../src/api/fields'
 import { describe } from '../../src/extend/format'
+import { readPackAddress } from '../../src/extend/packs/address'
 import { cardLines } from '../../src/extend/packs/card'
 import type { PackCard } from '../../src/extend/packs/card'
+import { counted } from '../../src/extend/packs/leftSays'
 import { COPIED_SHAPE_LISTS } from '../../src/extend/packs/lists'
 import { PACK_LIMITS } from '../../src/extend/packs/manifest'
 import { formatCount } from '../../src/factory/words'
@@ -16,20 +21,32 @@ import { fileEndWritten } from '../../src/model/fileEnds'
 import { NAME as PRODUCT_NAME } from '../../src/name.mjs'
 import { readCopiedShape } from '../../src/packs/copied'
 import type { Parsed } from '../args'
+import { typedLine } from '../ask'
 import type { Command, Context, Outcome } from '../command'
 import { CliError, EXIT, UsageError } from '../errors'
+import { onThisComputer } from '../host/found'
+import { pathInMarks } from '../pathSaid'
+import { expandHome, resolveWhere } from '../where'
 
 /**
  * `superglass pack check <folder>`: the card of a pack that lies in a folder of this computer, and whether
  * the app takes it; with `--page`, the pack's page in place of the card. A look: nothing is written, no program
  * is started and no network is asked.
  *
- * The pack is read by the reader of the app's server (`readPack`), so the answer is the app's own. The folder is
- * a stranger's: a link is not followed, and every text of it is printed inside quotation marks, on one line.
+ * `superglass pack install <folder>`: the packs of a folder, each with its card and what an install does with
+ * it, then one question, then each pack written whole into `packs/` of the workspace (`writePack`). Nothing is
+ * written before the yes: not by the list, a dry run, a typed no or a refusal. Where standard input is no
+ * terminal, nothing is read from it and nothing is installed unless `--yes` is given. A pack that would replace
+ * one that stands is left out unless `--replace` is given. The command writes on this computer only.
+ *
+ * The pack is read by the reader of the app's server (`readPack`, `lookAt`), so the answer is the app's own. The
+ * folder is a stranger's: a link is not followed, and every text of it is printed inside quotation marks, on one line.
  */
 
 const NAME = 'pack'
-const VERBS = ['check'] as const
+const VERBS = ['check', 'install'] as const
+/** The verb that each option of the command goes with. */
+const GOES_WITH: Record<string, (typeof VERBS)[number]> = { page: 'check', only: 'install', 'dry-run': 'install', yes: 'install', replace: 'install' }
 
 function usage(message: string): never {
   throw new UsageError(message, NAME)
@@ -111,9 +128,136 @@ function verdict(cards: readonly PackCard[], inside: boolean, more: number): str
   return `${PRODUCT_NAME.display} takes these ${cards.length} packs.`
 }
 
+const INSTALL_SAYS = {
+  from: (folder: string): string => `From ${pathInMarks(folder)}:`,
+  same: 'Installed already: nothing would change.',
+  replaces: (stands: string): string => `Replaces the pack ${describe(stands)} in ${PACKS_FOLDER}/. That one is moved to ${PACKS_FOLDER}/.removed.`,
+  stands: (stands: string): string => `A pack ${describe(stands)} is already in ${PACKS_FOLDER}/. Add --replace to replace it.`,
+  question: (count: number, into: string): string => `Install ${count === 1 ? 'this pack' : `these ${count} packs`} into ${pathInMarks(into)}?\nType y and Enter (anything else: nothing is installed).`,
+  nothing: 'Nothing was installed.',
+  dryRun: 'Nothing was installed: this was a dry run.',
+  noTerminal: 'Nothing was installed: there is no terminal to ask at.\nRun it again with --yes to install without the question.',
+  allStand: 'Nothing to install: every pack is installed already.',
+  installed: (id: string): string => `Installed ${describe(id)}.`,
+  replaced: (where: string): string => `  The pack it replaced is now in ${pathInMarks(where)}.`,
+  failed: (id: string, why: string): string => `${describe(id)} was not installed: ${why}`,
+  notTried: (ids: readonly string[]): string => `Not tried after it: ${ids.map(describe).join(', ')}.`,
+  afterFailure: 'Not tried: the pack before it was not installed.',
+  done: (count: number): string => `${counted(count, 'pack')} installed. Load the app's page again to use ${count === 1 ? 'it' : 'them'}.`,
+  elsewhere: (address: string): string => `The app at ${address} keeps its workspace on another computer. Run the command there, or give a workspace folder with --dir.`,
+  noWorkspace: (folder: string): string => `There is no workspace folder ${pathInMarks(folder)}.`,
+  noSuchPack: (id: string, held: readonly string[]): string => `This folder holds no pack ${describe(id)}.${held.length > 0 ? ` It holds: ${held.map(describe).join(', ')}.` : ''}`,
+} as const
+
+/** Whether a folder stands under a path, also where the path is a link to one: a workspace may be. */
+function isFolder(folder: string): boolean {
+  try {
+    return statSync(folder).isDirectory()
+  } catch {
+    return false
+  }
+}
+
+/**
+ * The workspace folder that an install writes into: the folder of `--dir`, or the one that a command works on
+ * with no server; of a server, its workspace only where the server is on this computer and that folder stands
+ * here. The folder itself is never made.
+ */
+async function workspaceHere(ctx: Context): Promise<string> {
+  const where = await resolveWhere(ctx.globals, ctx.io)
+  if (where.kind === 'server') {
+    if (!onThisComputer(where.client.url) || !isFolder(where.health.workspace)) throw new CliError(INSTALL_SAYS.elsewhere(where.client.url), EXIT.refused)
+    return where.health.workspace
+  }
+  if (!isFolder(where.workspace.dir)) throw new CliError(INSTALL_SAYS.noWorkspace(where.workspace.dir), EXIT.notFound)
+  return where.workspace.dir
+}
+
+/**
+ * The packs of a look that `--only` names, in the look's order; all of them without the option. An id is looked
+ * up among the ids that the look listed: where it is not one of them, the refusal ends with what the look did not read.
+ */
+function packsAsked({ packs, said }: Looked, only: unknown): readonly LookedPack[] {
+  if (typeof only !== 'string') return packs
+  const ids = only.split(',').map((id) => id.trim()).filter((id) => id !== '')
+  if (ids.length === 0) usage(`"--only" needs the ids of packs, with commas between them: --only uml,bpmn`)
+  const held = packs.map((pack) => pack.row.id)
+  const unknown = ids.find((id) => !held.includes(id))
+  if (unknown !== undefined) throw new CliError([INSTALL_SAYS.noSuchPack(unknown, held), ...said].join(' '), EXIT.notFound)
+  return packs.filter((pack) => ids.includes(pack.row.id))
+}
+
+/** What the list says under a pack's card of what an install does with it; nothing for a pack that is installed as it is, and for one whose card says its fault. */
+function planSaid(pack: LookedPack, planned: Planned, replace: boolean): string | null {
+  if (planned.does === 'same') return INSTALL_SAYS.same
+  if (planned.does === 'replace') return replace ? INSTALL_SAYS.replaces(planned.replaces) : `Not installed. ${INSTALL_SAYS.stands(planned.replaces)}`
+  return planned.does === 'left-out' && pack.row.faults.length === 0 ? `Not installed. ${planned.why}` : null
+}
+
+async function install(ctx: Context, args: Parsed, typed: string | undefined): Promise<Outcome> {
+  if (typed === undefined) usage(`"pack install" needs the folder of a pack, or a folder of packs: ${PRODUCT_NAME.command} pack install ./my-pack`)
+  const [dryRun, yes, replace] = [args.values['dry-run'] === true, args.values.yes === true, args.values.replace === true]
+  if (ctx.json && !yes && !dryRun) usage('"--json" needs --yes or --dry-run.')
+  const address = readPackAddress(typed)
+  if ('refused' in address) usage(`${shown(typed)}: ${address.refused}`)
+  const from = folderTyped(expandHome(address.folder, ctx.io.home), ctx.io.cwd)
+  const look = lookAt(from)
+  if ('refused' in look) throw new CliError(`There is no folder ${shown(typed)}.`, EXIT.notFound)
+  const packs = packsAsked(look, args.values.only)
+  // Every pack that was asked for: with no `--only`, the folder's packs, also those that one look does not take.
+  const allLookedAt = args.values.only !== undefined || look.notLookedAt === 0
+  const workspace = await workspaceHere(ctx)
+  const into = path.join(workspace, PACKS_FOLDER)
+  const plan = planInstall(workspace, packs)
+  if ('refused' in plan) throw new CliError(plan.refused, EXIT.refused)
+
+  // A pack that would replace one is written only where the line says so: the plan with what `--replace` allows.
+  const does = plan.map((planned): Planned => (planned.does === 'replace' && !replace ? { does: 'left-out', why: INSTALL_SAYS.stands(planned.replaces) } : planned))
+  const toWrite = packs.flatMap((pack, at) => (does[at].does === 'install' || does[at].does === 'replace' ? [{ pack, planned: does[at] }] : []))
+  const notInstalled = packs.flatMap((pack, at) => { const planned = does[at]; return planned.does === 'left-out' ? [{ id: pack.row.id, why: planned.why }] : [] })
+  const installed: string[] = []
+  const replaced: { id: string; to: string }[] = []
+  const answer = (asked: 'yes' | 'no' | 'no-terminal' | 'dry-run', last: readonly string[], exit: Outcome['exit']): Outcome => ({
+    json: { from, folder: into, asked, said: look.said, packs: packs.map((pack, at) => ({ ...pack.card, ...does[at] })), installed, replaced, notInstalled },
+    text: last.join('\n'),
+    exit,
+  })
+  // The list stands on the screen before the question: it is printed here, and what the command says after the answer is its result.
+  if (!ctx.json) ctx.io.out([INSTALL_SAYS.from(from), ...packs.flatMap((pack, at) => { const said = planSaid(pack, plan[at], replace); return [...cardLines(pack.card), ...(said === null ? [] : [`  ${said}`])] }), ...look.said].join('\n'))
+
+  if (dryRun) return answer('dry-run', [INSTALL_SAYS.dryRun], EXIT.ok)
+  if (toWrite.length === 0) return notInstalled.length === 0 && packs.length > 0 && allLookedAt ? answer(yes ? 'yes' : 'no', [INSTALL_SAYS.allStand], EXIT.ok) : answer(yes ? 'yes' : 'no', [INSTALL_SAYS.nothing], EXIT.refused)
+  if (!yes) {
+    // Standard input that is no terminal is not read: a line that a pipe hands is nobody's yes. And the question is
+    // asked only where a person reads it: on standard error that is a terminal.
+    if (ctx.io.inIsTerminal !== true || ctx.io.errIsTerminal !== true) return answer('no-terminal', [INSTALL_SAYS.noTerminal], EXIT.refused)
+    ctx.io.err(INSTALL_SAYS.question(toWrite.length, into))
+    if ((await typedLine()).trim().toLowerCase() !== 'y') return answer('no', [INSTALL_SAYS.nothing], EXIT.refused)
+  }
+
+  const installing = startInstall(workspace)
+  const last: string[] = []
+  for (const [at, { pack, planned }] of toWrite.entries()) {
+    const { id } = pack.row
+    const written = await writePack(installing, pack, planned.does === 'replace' ? planned.replaces : null)
+    if (!written.ok) {
+      const after = toWrite.slice(at + 1).map((left) => left.pack.row.id)
+      notInstalled.push({ id, why: written.said }, ...after.map((left) => ({ id: left, why: INSTALL_SAYS.afterFailure })))
+      return answer('yes', [...last, INSTALL_SAYS.failed(id, written.said), ...(after.length > 0 ? [INSTALL_SAYS.notTried(after)] : [])], EXIT.failed)
+    }
+    installed.push(id)
+    if (written.moved !== null) replaced.push({ id, to: written.moved })
+    last.push(INSTALL_SAYS.installed(id), ...(written.moved === null ? [] : [INSTALL_SAYS.replaced(written.moved)]))
+  }
+  return answer('yes', [...last, INSTALL_SAYS.done(installed.length)], notInstalled.length === 0 && allLookedAt ? EXIT.ok : EXIT.refused)
+}
+
 async function run(ctx: Context, args: Parsed): Promise<Outcome> {
   const [verb, typed] = args.positionals
   if (!VERBS.some((known) => known === verb)) usage(`"pack" needs ${VERBS.join(', ')}, not ${show(verb)}.`)
+  const other = Object.keys(GOES_WITH).find((option) => args.values[option] !== undefined && GOES_WITH[option] !== verb)
+  if (other !== undefined) usage(`"--${other}" goes with "pack ${GOES_WITH[other]}".`)
+  if (verb === 'install') return install(ctx, args, typed)
   if (typed === undefined) usage(`"pack check" needs the folder of a pack, or a folder of packs: ${PRODUCT_NAME.command} pack check ./my-pack`)
   const folder = folderTyped(typed, ctx.io.cwd)
   const own = readPack(folder, path.basename(folder))
@@ -141,31 +285,51 @@ async function run(ctx: Context, args: Parsed): Promise<Outcome> {
   }
 }
 
-const HELP = `Looks at a pack of shapes or pictures in a folder of this computer, prints its card and says whether
-${PRODUCT_NAME.display} takes it, as the app would when the folder is copied into packs/ of a workspace.
-Nothing is installed and nothing is written.
+const HELP = `Checks or installs a pack of shapes or pictures from a folder of this computer.
 
-  check <folder>         the folder of one pack, or a folder that holds several: a card for each, by name
+  check <folder>         prints the card of the pack and says whether ${PRODUCT_NAME.display} takes it, as the app
+                         would when the folder is copied into packs/ of a workspace. Nothing is written.
+  install <folder>       prints the card of each pack, asks once, and writes each pack whole into packs/ of the
+                         workspace. Load the app's page again to use them.
 
-Options
+<folder> is the folder of one pack, or a folder that holds several. For install, start its path with ./, / or ~
+(./my-pack, not my-pack).
+
+Options of check
   --page                 print the pack's page in place of its card: a README in Markdown, made from the pack's files
-  --json                 print the same as JSON
+
+Options of install
+  --dry-run              print the list and install nothing
+  --yes                  install without the question
+  --only <ids>           install only these packs, by their folders' names, with commas between them
+  --replace              replace a pack of the same name in packs/: the old one is moved to packs/.removed/,
+                         never deleted
+
+Everywhere
+  --json                 print the same as JSON (install: with --yes or --dry-run)
   -h, --help             show this help
 
-Exit code: 0 when every pack is taken, 1 when one has a fault, when packs of the folder were not looked at, or when the
-folder is a link or a file, 3 when the folder is not there.
+Install writes nothing before your yes. With no terminal to ask at, it installs only with --yes. It installs
+into the folder of --dir, else into the workspace of the app that runs on this computer, else into ./diagrams.
+
+Exit code of check: 0 when every pack is taken, 1 when one has a fault, when packs of the folder were not looked
+at, or when the folder is a link or a file, 3 when the folder is not there.
+Exit code of install: 0 when every pack you asked for is installed, and after a dry run; 1 when a write failed,
+or the folder is a link or a file; 2 when the command line is wrong; 3 when the folder, the workspace or a pack
+of --only is not there; 4 when you said no, nobody could be asked, or a pack was left out.
 
 Examples
   ${PRODUCT_NAME.command} pack check examples/packs/hello
-  ${PRODUCT_NAME.command} pack check examples/packs/hello --page > README.md`
+  ${PRODUCT_NAME.command} pack check examples/packs/hello --page > README.md
+  ${PRODUCT_NAME.command} pack install ./examples/packs/hello --dir ./diagrams`
 
 const packCommand: Command = {
   name: NAME,
   group: 'Reference',
-  summary: 'a pack of shapes in a folder: its card, and whether the app takes it',
-  usage: `${PRODUCT_NAME.command} pack check <folder> [--page] [--json]`,
+  summary: 'a pack of shapes in a folder: its card, whether the app takes it, and installing it',
+  usage: `${PRODUCT_NAME.command} pack <check|install> <folder> [options]`,
   help: HELP,
-  options: { page: { type: 'boolean' } },
+  options: { page: { type: 'boolean' }, only: { type: 'string' }, 'dry-run': { type: 'boolean' }, yes: { type: 'boolean' }, replace: { type: 'boolean' } },
   positionals: [1, 2],
   verbs: { at: 0, names: VERBS },
   run,

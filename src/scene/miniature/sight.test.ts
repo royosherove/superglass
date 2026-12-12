@@ -5,8 +5,9 @@ import type { Vec3 } from '../../model/types'
 import { FOV_DEG, ISO_AZIMUTH, ISO_POLAR } from '../stage/constants'
 import { orbitOffset, viewBasis } from '../stage/math'
 import { EDGE, GAP } from './measures'
-import { placeModel } from './place'
+import { placeGrown, placeModel } from './place'
 import type { Placed, ScreenBox } from './place'
+import { roundOf } from './round'
 import { sightOf } from './sight'
 
 const STAGE = { width: 1280, height: 800 }
@@ -190,6 +191,36 @@ describe('where the small model stands as each camera of the 3D view draws it', 
       expect(Math.abs(model.x - (shape.x + shape.width) - 28)).toBeLessThan(0.1)
       // Level with its shape's middle, or as far under the top of the stage as keeps it inside.
       expect(Math.abs(model.y - Math.max(EDGE, shape.y + shape.height / 2 - model.height / 2))).toBeLessThan(0.1)
+    }
+  })
+
+  it('with and without perspective a model that turns stays inside the box that the placing answers and 28 pixels clear of its shape, at every angle, small and grown', () => {
+    const round = roundOf(MODEL)
+    /** The corners of the model, turned by that angle about the axis of its round, where the placing stands it. */
+    const turnedStanding = (placed: Placed, angle: number): Vec3[] =>
+      MODEL.map((corner) => {
+        const [x, z] = [corner.x - round.middle[0], corner.z - round.middle[2]]
+        const at = { x: round.middle[0] + x * Math.cos(angle) + z * Math.sin(angle), y: corner.y, z: round.middle[2] - x * Math.sin(angle) + z * Math.cos(angle) }
+        return { x: placed.position.x + at.x * placed.scale, y: placed.position.y + at.y * placed.scale, z: placed.position.z + at.z * placed.scale }
+      })
+    // Above its shape and, at the top edge of the stage, right of it.
+    for (const camera of [lens(ISO_POLAR), parallel(ISO_POLAR), lens(DOWN), parallel(DOWN), lens(ISO_POLAR, 1, beyond(ISO_POLAR, -560)), parallel(ISO_POLAR, 1, beyond(ISO_POLAR, -560))]) {
+      const sight = sightOf(camera, TOP, STAGE)
+      const small = sight ? placeModel(TOP, SHAPE, MODEL, sight, ROOM, round.points) : null
+      const grown = sight && small ? placeGrown(small, TOP, SHAPE, MODEL, sight, ROOM, round.points) : null
+      if (!small || !grown) throw new Error('The turning model has no place, or none in hand.')
+      expect(grown.scale).toBeGreaterThan(small.scale)
+      const shape = drawnBox(camera, SHAPE)
+      for (const placed of [small, grown])
+        for (let degrees = 0; degrees < 360; degrees += 3) {
+        const model = drawnBox(camera, turnedStanding(placed, (-degrees * Math.PI) / 180))
+        expect(model.x).toBeGreaterThan(placed.box.x - 0.5)
+        expect(model.y).toBeGreaterThan(placed.box.y - 0.5)
+        expect(model.x + model.width).toBeLessThan(placed.box.x + placed.box.width + 0.5)
+        expect(model.y + model.height).toBeLessThan(placed.box.y + placed.box.height + 0.5)
+        const clear = Math.max(shape.x - model.x - model.width, model.x - shape.x - shape.width, shape.y - model.y - model.height, model.y - shape.y - shape.height)
+          expect(clear).toBeGreaterThan(28 - 0.1)
+        }
     }
   })
 

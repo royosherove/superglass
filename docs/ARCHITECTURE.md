@@ -473,7 +473,7 @@ for no frame itself.
   other layers (`scene/stage/sheets/wallClock.ts`; no capture shows either) and the cut (§4.9).
 - **`useUI.exporting === true` means a capture is in progress**: hide every editor-only visual (grid, selection and
   hover outlines, handles, gizmo, guides, placement ghost, connection dots, view cube, the active layer's
-  highlight: every sheet is drawn alike). Layer sheets stay if `settings.showLayerPlanes` is on. A camera move
+  highlight: every sheet is drawn alike). Layer sheets stay if `settings.showLayerPlanes` is on; if it is off, the layers' name tabs stay alone (§4.9). A camera move
   that arrives while it is set does not re-seat the rig's focus: an exporter gets the camera back exactly as it
   found it, `getPose().target` included.
 - Visibility: render only nodes on visible layers (`visibleNodes`). An edge whose two ends are on visible
@@ -1018,6 +1018,17 @@ layers could not be edited close up; `src/scene/layerDive.test.ts` holds these r
   stage's overlays (`--z-on-canvas`, one rule of `src/styles/shell.css`), so whatever floats over an eye covers it
   and takes the click. Tests: beside the code in `scene/stage/sheets` (`TabEye.test.tsx`, `eyeHost.test.ts`,
   `tabHit.test.ts`, `tabMenuPress.test.ts`), `src/ui/layers/tagMenu.test.tsx`, and `e2e/layer-tags.spec.ts`.
+- **With the sheets hidden, a layer that shows keeps its name tab and nothing else** (3D view,
+  `settings.showLayerPlanes` off): `LayerSheet` is told `bare`, and its group is `layer-name` where a sheet's is
+  `layer-sheet` and a hidden layer's `layer-tag`. That the names stay is a person's own choice, on by default and
+  kept in the browser (`src/ui/settings/layerNameChoices.ts`), never in a drawing, so a picture that the server
+  makes has the names. **The rule a maintainer keeps: one function, `nameTabsOnStage` of
+  `scene/stage/sheets/nameTabs.ts`, says whether the tabs are on the stage.** The stage, the fit, the frame of a
+  picture and the stage of a story ask it, so a fit holds the stack with its tabs whether the sheets are drawn or
+  not. Its file loads no window, because the story's planner also runs in Node: the choice's file hands it the
+  person's answer. What is about the sheet itself (the grid, the floors, a sheet that forms, the 3D model) still
+  asks `showLayerPlanes`. Tests: `nameTabs.test.ts` beside the code, `scene/LayerSheets.test.tsx`,
+  `scene/stage/layerNamesTurn.test.ts`, and `e2e/layer-names.spec.ts`.
 - **What a layer keeps of its sheet has one writer** (`src/model/layerSheet.ts`, pure). A layer keeps a
   number (`Layer.solid`, above 0: how solid its sheet is), or that it is outline only (`Layer.outlineOnly`: no
   surface, a striped edge and its name tag), or nothing, the see-through sheet every layer starts with.
@@ -1118,10 +1129,13 @@ the rest, Esc folds it back into the shape, and several shapes can share one dia
   view, the Select tool, a mouse or a pen, a diagram that can be opened and is not empty; not while someone
   presents, a picture or a clip is made, a run plays, a gesture is under way, a name is typed, or a dialog, a
   menu or the list of commands is open. When that stops being true the model is hidden at once and comes back
-  only after the pointer moves and rests again. A model is kept and used again until its diagram's shapes,
-  connectors or layers, the drawing's settings or the shape themes change. Kept models are freed when another
-  drawing or another diagram is opened, when the graphics come back after a loss and when the stage goes; a
-  model on the stage is freed only after it is hidden. Held by the tests of that folder and
+  only after the pointer moves and rests again. `motion.ts` reckons by the clock how the model pops up, turns, grows under the pointer
+  and shrinks away. The turn asks its frames by a timer, about thirty a second; it stops while the page is
+  hidden, after a minute without a pointer move and on a slow stage. With less motion asked the model is whole
+  at once, does not turn and asks no frame while it stands. A model is kept and used again until its diagram's
+  shapes, connectors or layers, the drawing's settings or the shape themes change. Kept models are freed when
+  another drawing or another diagram is opened, when the graphics come back after a loss and when the stage
+  goes; a model on the stage is freed only after it is hidden. Held by the tests of that folder and
   `e2e/miniature.spec.ts`.
 - Applying one diagram to many shapes: `diagram.applySimilar.type|shape|text|colour` and the inspector's
   "Diagram inside" section link every similar shape of the open diagram to the selected shape's diagram.
@@ -3338,8 +3352,10 @@ window" says which file holds what.
 Somebody in the room points and asks "what is that?". In AI factory, in every view, a small card answers: the
 name of the shape's kind and the one sentence about it. For a shape that holds a diagram inside, in BOTH
 interfaces, the card also shows a row with a small picture of that diagram, and a click on that row goes inside
-(`InsideRow.tsx`, `src/ui/diagramPicture`). Basic has a card for a shape that holds a diagram inside, and for a
-shape or a connector that shows an explanation or that a decision names.
+(`InsideRow.tsx`, `src/ui/diagramPicture`); in the 3D view the pointer's card shows the row without the picture,
+because the small 3D model next to the shape shows the diagram, and keeps the picture only while someone presents
+or a run plays, when no model comes (`showsPicture` of `when.ts`). Basic has a card for a shape that holds a
+diagram inside, and for a shape or a connector that shows an explanation or that a decision names.
 
 - **Where it lives** (`src/ui/whatIs`, mounted by `src/App.tsx`). The words are `kindName` and `kindSentence`
   of `src/model/shapeWords.ts`, their one place; the side panel's header reads its sentence from the same

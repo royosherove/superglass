@@ -359,7 +359,7 @@ describe('a look at a folder of packs', () => {
     const names = Array.from({ length: LOOK_LIMITS.packs + 3 }, (_, at) => `p${String(at).padStart(2, '0')}`)
     const look = looked(folderOf('fifteen', Object.fromEntries(names.map((name) => [name, pack(name)]))))
     expect(look.packs.map(({ row }) => row.id)).toEqual(names.slice(0, LOOK_LIMITS.packs))
-    expect({ notLookedAt: look.notLookedAt, said: look.said }).toEqual({ notLookedAt: 3, said: ['3 more folders were not looked at: one look takes 12 packs.'] })
+    expect({ notLookedAt: look.notLookedAt, said: look.said }).toEqual({ notLookedAt: 3, said: ['3 more folders were not read: one install takes 12 packs. Install them from their own folders.'] })
   })
 
   it('stops before the pack that would take it past 16 MB, asked of the sizes before a file of that pack is read', () => {
@@ -368,7 +368,7 @@ describe('a look at a folder of packs', () => {
     let look: Looked | undefined
     const files = opened(() => (look = looked(folder)))
     expect(look?.packs.map(({ row }) => row.id)).toEqual(['a', 'b'])
-    expect({ notLookedAt: look?.notLookedAt, said: look?.said }).toEqual({ notLookedAt: 2, said: ['The look stopped at 16 MB: 2 folders were not looked at.'] })
+    expect({ notLookedAt: look?.notLookedAt, said: look?.said }).toEqual({ notLookedAt: 2, said: ['One install reads 16 MB: 2 folders were not read.'] })
     expect(files.map(({ file }) => path.relative(folder, file))).not.toContain(path.join('d', SMALL))
   })
 })

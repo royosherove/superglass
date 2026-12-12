@@ -53,7 +53,8 @@ import { fromOwnPage } from './ownPage'
  * The folder is looked at again at every question, so a pack copied in is there at the next one, with no restart.
  */
 
-const PACKS_FOLDER = 'packs'
+/** The folder of a workspace that holds its packs. */
+export const PACKS_FOLDER = 'packs'
 /** The folder of an installation that holds the packs and icon sets the app comes with. */
 const SHIPPED_FOLDER = 'builtin'
 const SVG = /\.svg$/i
@@ -143,8 +144,12 @@ export function standingAt(file: string): Stats | null {
   }
 }
 
-/** The text of a plain file of `most` bytes at the most; null for anything else. */
-export function textOf(file: string, most: number): string | null {
+/**
+ * The bytes of a plain file of `most` bytes at the most; null for anything else. With `seen`, what a listing
+ * said of the file: null too where what is opened is another file than the one that was listed, or was written
+ * or changed since: its size and its two times are held beside its number.
+ */
+export function bytesOf(file: string, most: number, seen?: Stats): Buffer | null {
   let opened: number | undefined
   try {
     // A link is not followed, and what is no file (a pipe) does not make the server wait. Where a system has
@@ -152,6 +157,7 @@ export function textOf(file: string, most: number): string | null {
     opened = openSync(file, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK)
     const info = fstatSync(opened)
     if (!info.isFile() || info.size > most) return null
+    if (seen && (info.dev !== seen.dev || info.ino !== seen.ino || info.size !== seen.size || info.mtimeMs !== seen.mtimeMs || info.ctimeMs !== seen.ctimeMs)) return null
     const bytes = Buffer.alloc(info.size)
     let read = 0
     while (read < bytes.length) {
@@ -159,14 +165,19 @@ export function textOf(file: string, most: number): string | null {
       if (more === 0) break
       read += more
     }
-    const text = bytes.toString('utf8', 0, read)
-    // A file saved with a byte order mark is the same file.
-    return text.charCodeAt(0) === 0xfeff ? text.slice(1) : text
+    return bytes.subarray(0, read)
   } catch {
     return null
   } finally {
     if (opened !== undefined) closeSync(opened)
   }
+}
+
+/** The text of a plain file of `most` bytes at the most; null for anything else. */
+export function textOf(file: string, most: number): string | null {
+  const text = bytesOf(file, most)?.toString('utf8')
+  // A file saved with a byte order mark is the same file.
+  return text === undefined ? null : text.charCodeAt(0) === 0xfeff ? text.slice(1) : text
 }
 
 const hidden = (name: string): boolean => name.startsWith('.')
@@ -394,6 +405,8 @@ interface Standing {
  */
 interface Stands {
   packs: Standing[]
+  /** How many of them are read: `PACK_LIMITS.packs` at the most. */
+  read: number
   left: string[]
   unread: string | null
   loose: number
@@ -402,7 +415,7 @@ interface Stands {
 }
 
 /** No pack stands: `packs` is not there, or it is not read, with why. */
-const noPacks = (unread: string | null): Stands => ({ packs: [], left: [], unread, loose: 0, passed: 0, beyond: 0 })
+const noPacks = (unread: string | null): Stands => ({ packs: [], read: 0, left: [], unread, loose: 0, passed: 0, beyond: 0 })
 
 /** No pack, because `packs` itself is not read: why, and what a person does about it. */
 function unreadBecause(why: string, toDo: string): Stands {
@@ -447,7 +460,7 @@ export function standingIn(packsFolder: string): Stands {
     cut && `"${PACKS_FOLDER}" holds more than ${formatCount(PACK_LIMITS.names)} names: what is past them was not looked at, and a pack among them is not listed.`,
     loose > 0 && `${counted(loose, 'picture')} ${one ? 'lies' : 'lie'} loose in "${PACKS_FOLDER}". Put ${one ? 'it' : 'them'} in a folder of ${one ? 'its' : 'their'} own: the folder's name is the pack's name.`,
   ]
-  return { packs, left: left.filter((sentence): sentence is string => sentence !== false), unread: null, loose, passed: folders.length - named.length, beyond: named.length - packs.length }
+  return { packs, read, left: left.filter((sentence): sentence is string => sentence !== false), unread: null, loose, passed: folders.length - named.length, beyond: named.length - packs.length }
 }
 
 /** A pack that stands in `packs/`, read anew: nothing of it is taken where it stands with a fault. */

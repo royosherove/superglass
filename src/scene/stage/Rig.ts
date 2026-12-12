@@ -8,6 +8,7 @@ import { useUI } from '../../store/uiStore'
 import type { ViewMode, ViewPreset } from '../../store/uiStore'
 import { useTutorial } from '../../tutorials/store'
 import { gesturesInUse } from '../../ui/settings/choices'
+import { onLayerNamesChange } from '../../ui/settings/layerNameChoices'
 import { bridge, stageOnPage } from '../bridge'
 import type { CameraApi, FitOptions } from '../bridge'
 import { groundLevel } from './bounds'
@@ -414,6 +415,13 @@ export class Rig implements InputHost {
           const arrived = arrivedNodes(s.doc, prev.doc)
           if (arrived.length > 0) this.followArrival(arrived)
         }
+      }),
+      // A person switched the names of the layers on or off (Settings). With the sheets hidden in the 3D view that
+      // changes what a fit holds, as a switch of the sheets does: a kept view is owed it, a framing of the rig's is made afresh.
+      onLayerNamesChange(() => {
+        if (this.mode !== '3d' || useDoc.getState().doc.settings.showLayerPlanes) return
+        if (this.keptView) this.keptView.arrived = true
+        else if (this.autoFit) this.followArrival(null)
       }),
     )
 

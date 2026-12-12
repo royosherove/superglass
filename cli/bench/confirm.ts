@@ -1,4 +1,4 @@
-import { createInterface } from 'node:readline/promises'
+import { typedLine } from '../ask'
 import type { Io } from '../io'
 
 /**
@@ -9,13 +9,4 @@ export async function confirmed(question: string, io: Io): Promise<boolean> {
   io.err(`${question} Go on? Type y and Enter (anything else: nothing is asked).`)
   const answer = process.stdin.isTTY ? await typedLine() : await io.readStdin()
   return answer.trim().toLowerCase() === 'y'
-}
-
-async function typedLine(): Promise<string> {
-  const keyboard = createInterface({ input: process.stdin })
-  try {
-    return await keyboard.question('')
-  } finally {
-    keyboard.close()
-  }
 }

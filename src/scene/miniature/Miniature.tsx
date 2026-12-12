@@ -1,9 +1,9 @@
-import { useFrame, useThree } from '@react-three/fiber'
+import { addAfterEffect, addEffect, useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useRef, useState } from 'react'
-import { BoxGeometry } from 'three'
+import { CylinderGeometry } from 'three'
 import type { Camera, Group, Mesh, Object3D } from 'three'
 import { useRun } from '../../factory'
-import type { ArchDocument, ID, NodeItem, Vec3 } from '../../model/types'
+import type { ArchDocument, ID, NodeItem } from '../../model/types'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { dialogStands, inFloatingLayer } from '../../ui/kit/focus'
@@ -11,14 +11,20 @@ import { shapeCorners } from '../hereMarker/corners'
 import { isPrimaryPress } from '../interaction/pointer'
 import { viewMovedSinceHand } from '../interaction/viewAtHand'
 import { pageIsFilm } from '../stage/cubeShown'
+import { prefersReducedMotion } from '../stage/sheets/pulse'
 import { stageView } from '../stage/viewState'
 import { graphicsEpoch } from '../stageSurface'
 import { createKeep, inKept, keptArea } from './keep'
+import type { Point } from './keep'
 import { createModelMaker } from './make'
 import type { Model } from './make'
-import { placeModel } from './place'
+import { GO_MS, ROUND_POINTS } from './measures'
+import { goSize, grownPart, lastStep, nextStepIn, popSize, slowFrame, turnAngle, turnedAfter, turnRests, turns } from './motion'
+import { partWay, placeGrown, placeModel, swollen } from './place'
 import type { Placed } from './place'
 import { roomOf } from './room'
+import { roundOf } from './round'
+import type { Round } from './round'
 import { createModelPress, rayTaker } from './press'
 import type { ModelPress } from './press'
 import { sightOf } from './sight'
@@ -32,32 +38,56 @@ interface Raised {
   model: Model
 }
 
-/** The model that stands over its shape, with the unseen box that takes the pointer for it. */
+/** The model that stands over its shape, with the unseen round that takes the pointer for it. */
 interface Standing extends Raised {
   press: ModelPress
   raycast: Mesh['raycast']
-  /** The middle and the size of that box, about the model's origin. */
-  middle: [number, number, number]
-  size: [number, number, number]
+  /** The round that holds the model at every angle of its turn: the model is placed by it and pressed on it. */
+  round: Round
+  /** When it began to come, on the clock of `performance.now()`. */
+  cameAt: number
+  /** It came after a slow frame of the stage: whole at once. */
+  cameWhole: boolean
+  /** When it began to go; null while it stands. */
+  goingAt: number | null
+  /** How long it has turned, in milliseconds, and when its last step was drawn; null before its first. */
+  turned: number
+  steppedAt: number | null
+  /** What the frame of its last step took, and whether two slow steps in a row have ended its turn. */
+  stepTook: number
+  stopped: boolean
+  /** In hand: the pointer is on it, or has not yet left the box of the grown model. */
+  inHand: boolean
+  /**
+   * How far it is grown toward its grown place, from 0 to 1: as it was drawn last; as it was when `inHand`
+   * last changed, when that was, and whether the frame before was slow.
+   */
+  grown: number
+  grownFrom: number
+  grownAt: number
+  grownWhole: boolean
 }
 
-const UNIT_BOX = new BoxGeometry(1, 1, 1)
+/** Where a model stands in a frame, and where it stands grown under the pointer: null where no larger size has a place, or none was asked for. */
+interface Places {
+  small: Placed
+  grown: Placed | null
+}
+
+/** A round of radius one and height one: its corners are where the points of a `Round` stand. */
+const UNIT_ROUND = new CylinderGeometry(1, 1, 1, ROUND_POINTS)
 /** A key that only goes with another does not take a model away. */
 const GOES_WITH_ANOTHER: ReadonlySet<string> = new Set(['Shift', 'Control', 'Alt', 'AltGraph', 'Meta', 'CapsLock'])
 
-/** The box round all the corners of a model. */
-function boxRound(corners: readonly Vec3[]): Pick<Standing, 'middle' | 'size'> {
-  const span = (axis: keyof Vec3): [number, number] => [Math.min(...corners.map((corner) => corner[axis])), Math.max(...corners.map((corner) => corner[axis]))]
-  const spans = [span('x'), span('y'), span('z')]
-  return { middle: spans.map(([min, max]) => (min + max) / 2) as Standing['middle'], size: spans.map(([min, max]) => max - min) as Standing['size'] }
-}
-
-/** Where the model of the diagram inside a shape stands in this frame; null where it has no place. */
-function placedOver(doc: ArchDocument, node: NodeItem, model: Model, camera: Camera, size: { width: number; height: number }, scene: Object3D): Placed | null {
+/** Where the model of the diagram inside a shape stands in this frame, and grown where `grows` asks for it; null where it has no place. What floats on the canvas is read once for both. */
+function placedOver(doc: ArchDocument, node: NodeItem, { model, round }: Standing, camera: Camera, size: { width: number; height: number }, scene: Object3D, grows: boolean): Places | null {
   const corners = shapeCorners(doc, node)
   const top = { x: node.position.x, y: Math.max(...corners.map((corner) => corner.y)), z: node.position.z }
   const sight = sightOf(camera, top, size)
-  return sight ? placeModel(top, corners, model.corners, sight, roomOf(size, node.id, scene, sight.draws)) : null
+  if (!sight) return null
+  const room = roomOf(size, node.id, scene, sight.draws)
+  const small = placeModel(top, corners, model.corners, sight, room, round.points)
+  return small && { small, grown: grows ? placeGrown(small, top, corners, model.corners, sight, room, round.points) : null }
 }
 
 /** What the stage, the hand and the maker of the models say now: every fact of `answers` is read here. */
@@ -90,8 +120,10 @@ function factsNow(pointer: string, cameAnew: boolean, makerBroken: boolean): Fac
 
 /**
  * The small 3D model of the diagram inside a shape, over that shape while the pointer rests on it in the 3D view.
- * It is drawn after everything of the stage and over it. A click on it goes inside the shape. It stays while the
- * pointer is on the shape, on the model or on the way between them, and goes at once with a press anywhere else,
+ * It is drawn after everything of the stage and over it. A click on it goes inside the shape. It swells into
+ * place about its foot and then turns slowly about its upright axis (./motion.ts); while the pointer is on it,
+ * it is grown to double its size where its side of the shape has room for that (`placeGrown`, ./place.ts). It stays while the pointer is on the shape, on the model or on the way between
+ * them, and shrinks away when the pointer has left them. It goes at once with a press anywhere else,
  * a key, a gesture or a move of the view, and when something else takes the stage (`answers`, ./when.ts): it is
  * hidden in that very moment, so it is in no picture, and comes back only when the hand has moved and rested anew.
  * Nothing of it is on the stage, and none of the 3D export's code is asked for, until a pointer comes onto a shape
@@ -102,8 +134,12 @@ export function Miniature() {
   const get = useThree((three) => three.get)
   const invalidate = useThree((three) => three.invalidate)
   const holder = useRef<Group>(null)
+  /** What turns in the holder: the model. The round that takes the pointer stands beside it and does not turn. */
+  const turning = useRef<Group>(null)
+  /** The model turned a step in the frame that is being drawn. */
+  const stepped = useRef(false)
   const [standing, setStanding] = useState<Standing | null>(null)
-  /** Where the standing model was drawn in the last frame. */
+  /** Where the standing model was headed in the last frame: its small place, or its grown one while it is in hand. */
   const drawn = useRef<Placed | null>(null)
   /** The model that is up, as the effect below has it: React may not have rendered it yet, or may still show the one before. */
   const up = useRef<Standing | null>(null)
@@ -120,6 +156,16 @@ export function Miniature() {
     let press: ModelPress | null = null
     let pointer = 'mouse'
     let over: ID | null = null
+    /** The shape whose model is shrinking away: it is no longer `over`. */
+    let going: ID | null = null
+    /** When the last frame of the stage began, and how long it took of the main thread. */
+    let frameBegan = 0
+    let frameTook = 0
+    /** The one timer by which the turn asks its next step. */
+    let stepping = 0
+    let movedAt = performance.now()
+    /** The turn rests under a pointer that has not moved for a long time. */
+    let turnRested = false
     let raising: ID | null = null
     /** Which graphics the models' shaders were made ready for (`graphicsEpoch`); none yet. */
     let compiledFor = -1
@@ -127,27 +173,48 @@ export function Miniature() {
     let leaving = 0
     let alive = true
 
+    /** The model is in hand from the moment the pointer is on it until the pointer is outside the box of the grown model. */
+    const hands = (inHand: boolean) => {
+      const model = up.current
+      if (!model || model.inHand === inHand) return
+      model.inHand = inHand
+      // It moves on from where it was drawn last: a hand that leaves half-way turns the growth round with no jump.
+      model.grownFrom = model.grown
+      model.grownAt = performance.now()
+      model.grownWhole = slowFrame(frameTook)
+      sayOfModel({ inHand })
+      invalidate()
+    }
     const says = (onModel: boolean) => {
       sayOfModel({ pointerOn: onModel })
       // An empty value hands the cursor back to whatever the stage asks for.
       canvas.style.cursor = onModel ? 'pointer' : ''
+      if (onModel) hands(true)
     }
     const stand = (next: Raised | null) => {
       window.clearTimeout(leaving)
+      window.clearTimeout(stepping)
+      turnRested = false
       const before = press
       // What the old model takes back is heard by the stores: by then no model stands.
       over = null
+      going = null
       press = null
       before?.letGo()
-      sayOfModel({ notAbove: false })
+      sayOfModel({ notAbove: false, inHand: false })
       over = next?.nodeId ?? null
       keep = createKeep()
       press = next ? createModelPress(next.nodeId, says) : null
       drawn.current = null
-      up.current = next && press ? { ...next, press, raycast: rayTaker(performance.now()), ...boxRound(next.model.corners) } : null
+      const now = performance.now()
+      const raycast = rayTaker(now, () => going !== null)
+      up.current = next && press ? { ...next, press, raycast, round: roundOf(next.model.corners), cameAt: now, cameWhole: slowFrame(frameTook), goingAt: null, turned: 0, steppedAt: null, stepTook: 0, stopped: false, inHand: false, grown: 0, grownFrom: 0, grownAt: now, grownWhole: false } : null
       // Hidden before React renders: a picture or a frame drawn in this very tick shows no model that has gone.
       // The frame callback shows the holder again for the model that is up.
-      if (holder.current) holder.current.visible = false
+      if (holder.current) {
+        holder.current.visible = false
+        holder.current.userData.whole = false
+      }
       maker.stands(next?.model ?? null)
       setStanding(up.current)
       invalidate()
@@ -159,27 +226,57 @@ export function Miniature() {
     const stays = (nodeId: ID) => mayBe(nodeId, true)
     /** A model that may not be there any more goes at once and does not come back by itself: the hand moves and rests anew. */
     wentUnfit.current = () => {
-      if (over === null || stays(over)) return false
+      const shape = over ?? going
+      if (shape === null || stays(shape)) return false
       rest.breaks()
       stand(null)
       return true
     }
     const tellMaker = (doc: ArchDocument) => maker.shows(doc, graphicsEpoch())
+    /**
+     * The pointer has left the model and its shape: the model shrinks to nothing and is then off the stage. From
+     * this moment it takes no ray, says nothing of the pointer and keeps no area, and whatever takes a model away
+     * takes it at once.
+     */
+    const go = () => {
+      const model = up.current
+      if (!model || prefersReducedMotion() || slowFrame(frameTook)) return stand(null)
+      hands(false)
+      going = over
+      over = null
+      press?.letGo()
+      press = null
+      sayOfModel({ notAbove: false })
+      model.goingAt = performance.now()
+      leaving = window.setTimeout(() => stand(null), GO_MS)
+      invalidate()
+    }
     /** Takes the model away once the pointer has been out of the kept area long enough. */
     const leaveWhenDue = () => {
       window.clearTimeout(leaving)
       const due = keep.due()
       if (due === null) return
       leaving = window.setTimeout(() => {
-        if (over !== null && keep.gone(performance.now())) stand(null)
+        if (over !== null && keep.gone(performance.now())) go()
       }, Math.max(0, due - performance.now()) + 1)
     }
     /** Whether the pointer is in the kept area; before the model's first frame, whether it is on the shape. */
+    /** Where the pointer is on the canvas, in its pixels. */
+    const onCanvas = (event: PointerEvent): Point => {
+      const frame = canvas.getBoundingClientRect()
+      return { x: event.clientX - frame.left, y: event.clientY - frame.top }
+    }
     const kept = (event: PointerEvent): boolean => {
       const placed = drawn.current
       if (!placed) return useUI.getState().hoveredNodeId === over
-      const frame = canvas.getBoundingClientRect()
-      return inKept(keptArea(placed.shape, placed.box), { x: event.clientX - frame.left, y: event.clientY - frame.top })
+      return inKept(keptArea(placed.shape, placed.box), onCanvas(event))
+    }
+    /** Whether the pointer is outside the box of the model as it stands in hand. */
+    const leftHand = (event: PointerEvent): boolean => {
+      const box = drawn.current?.box
+      if (!box) return true
+      const at = onCanvas(event)
+      return at.x < box.x || at.x > box.x + box.width || at.y < box.y || at.y > box.y + box.height
     }
 
     const raise = async (nodeId: ID) => {
@@ -227,8 +324,14 @@ export function Miniature() {
     const moved = (event: PointerEvent) => {
       pointer = event.pointerType
       const now = performance.now()
+      movedAt = now
+      if (turnRested) {
+        turnRested = false
+        invalidate()
+      }
       rest.moves(event.clientX, event.clientY, now)
       if (over !== null) {
+        if (up.current?.inHand && leftHand(event)) hands(false)
         keep.points(kept(event), now)
         leaveWhenDue()
       }
@@ -243,6 +346,7 @@ export function Miniature() {
     }
     /** Heard after the scene: the model's own box has said by now whether the press is the model's. */
     const landed = (event: PointerEvent) => {
+      if (going !== null) return stand(null)
       if (over === null) return
       if (!press?.owns(event)) return stand(null)
       keep.holds(true, performance.now())
@@ -261,7 +365,7 @@ export function Miniature() {
       event.stopPropagation()
     }
     const typed = (event: KeyboardEvent) => {
-      if (over === null || GOES_WITH_ANOTHER.has(event.key)) return
+      if ((over === null && going === null) || GOES_WITH_ANOTHER.has(event.key)) return
       // A key is no pointing: the model does not come back before the hand moves.
       rest.breaks()
       stand(null)
@@ -269,6 +373,29 @@ export function Miniature() {
 
     const stopUI = useUI.subscribe(settle)
     const stopDoc = useDoc.subscribe(settle)
+    const stopBegin = addEffect(() => {
+      frameBegan = performance.now()
+    })
+    const stopEnd = addAfterEffect(() => {
+      const now = performance.now()
+      frameTook = now - frameBegan
+      // The turn asks its next step by one timer, set anew after every frame of the stage: never while the page
+      // is hidden, the pointer has long not moved, or two slow steps in a row have ended this model's turn.
+      window.clearTimeout(stepping)
+      const model = up.current
+      if (!stepped.current || !model) return
+      stepped.current = false
+      model.stopped = lastStep(frameTook, model.stepTook)
+      model.stepTook = frameTook
+      if (model.stopped || document.hidden) return
+      turnRested = turnRests(now - movedAt)
+      if (!turnRested) stepping = window.setTimeout(invalidate, nextStepIn(frameTook))
+    })
+    /** The page is shown again: the turn, which asked no step of a hidden page, turns on. */
+    const shown = () => {
+      if (!document.hidden && over !== null) invalidate()
+    }
+    document.addEventListener('visibilitychange', shown)
     const heard = { capture: true, passive: true }
     window.addEventListener('pointermove', moved, heard)
     window.addEventListener('pointerdown', pressed, heard)
@@ -282,6 +409,9 @@ export function Miniature() {
       stand(null)
       stopUI()
       stopDoc()
+      stopBegin()
+      stopEnd()
+      document.removeEventListener('visibilitychange', shown)
       window.removeEventListener('pointermove', moved, heard)
       window.removeEventListener('pointerdown', pressed, heard)
       window.removeEventListener('pointerdown', landed)
@@ -294,28 +424,65 @@ export function Miniature() {
 
   useFrame(({ camera, size, scene }) => {
     const group = holder.current
-    if (!group || !standing || up.current !== standing) return
+    // The model that is up is the one React shows: what moves of it is written through `up`, never into what React holds.
+    const model = up.current
+    if (!group || !standing || model !== standing) return
     // The view moved under a pointer at rest: the hand does not point at this model's shape any more.
     if (viewMovedSinceHand()) return away.current()
     // A run that begins to play and a menu that takes the keyboard move no store that the model hears.
     if (wentUnfit.current()) return
     const doc = useDoc.getState().doc
     const node = doc.nodes[standing.nodeId]
-    const placed = node ? placedOver(doc, node, standing.model, camera, size, scene) : null
-    drawn.current = placed
-    sayOfModel({ notAbove: placed !== null && placed.side !== 'above' })
-    group.visible = placed !== null
-    if (!placed) return
-    group.position.set(placed.position.x, placed.position.y, placed.position.z)
-    group.scale.setScalar(placed.scale)
+    const places = node ? placedOver(doc, node, standing, camera, size, scene, model.inHand || model.grown > 0) : null
+    const placed = places?.small ?? null
+    drawn.current = model.inHand && places?.grown ? places.grown : placed
+    const now = performance.now()
+    const lessMotion = prefersReducedMotion()
+    const reach = model.inHand ? 1 : 0
+    model.grown = grownPart(model.grownFrom, reach, now - model.grownAt, lessMotion || model.grownWhole)
+    const goes = standing.goingAt !== null
+    const pop = popSize(now - standing.cameAt, lessMotion || standing.cameWhole)
+    const left = standing.goingAt === null ? 1 : goSize(now - standing.goingAt, lessMotion)
+    if (!goes) sayOfModel({ notAbove: placed !== null && placed.side !== 'above' })
+    group.visible = placed !== null && left !== null
+    group.userData.whole = group.visible && pop === null && !goes
+    if (!places || !placed || left === null) return
+    const { position, scale } = swollen(places.grown ? partWay(placed, places.grown, model.grown) : placed, (pop ?? 1) * left)
+    group.position.set(position.x, position.y, position.z)
+    group.scale.setScalar(scale)
+    if (turns(pop, lessMotion) && !goes && !model.stopped) {
+      model.turned = turnedAfter(model.turned, model.steppedAt === null ? 0 : now - model.steppedAt)
+      model.steppedAt = now
+      stepped.current = true
+    }
+    if (turning.current) turning.current.rotation.y = turnAngle(standing.turned)
+    // What a look from outside reads: how large it is drawn against its small size, how far it has turned
+    // clockwise, in radians, and whether it is in hand.
+    group.userData.size = scale / placed.scale
+    group.userData.turned = -turnAngle(standing.turned)
+    group.userData.inHand = model.inHand
+    // A movement asks its next frame; its last frame asks none.
+    if (pop !== null || goes || model.grown !== reach) invalidate()
   })
 
   return (
     <group ref={holder} name="miniature">
       {standing ? (
         <>
-          <primitive object={standing.model.group} dispose={null} />
-          <mesh name="miniature-press" geometry={UNIT_BOX} visible={false} position={standing.middle} scale={standing.size} raycast={standing.raycast} {...standing.press.handlers} />
+          <group ref={turning} position={[standing.round.middle[0], 0, standing.round.middle[2]]}>
+            <group position={[-standing.round.middle[0], 0, -standing.round.middle[2]]}>
+              <primitive object={standing.model.group} dispose={null} />
+            </group>
+          </group>
+          <mesh
+            name="miniature-press"
+            geometry={UNIT_ROUND}
+            visible={false}
+            position={standing.round.middle}
+            scale={[standing.round.radius, standing.round.height, standing.round.radius]}
+            raycast={standing.raycast}
+            {...standing.press.handlers}
+          />
         </>
       ) : null}
     </group>

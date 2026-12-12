@@ -4,6 +4,7 @@ import type { RefObject } from 'react'
 import { Vector3 } from 'three'
 import { FIND_A_COMMAND } from '../../commands/defs/help'
 import { getCommand, shortcutLabel } from '../../commands/registry'
+import { useRun } from '../../factory'
 import { explanationOf } from '../../model/explanation'
 import { nodeBaseY, rotateLocal } from '../../model/geometry'
 import { connectorIn, shapeIn } from '../../model/neighbours'
@@ -54,8 +55,8 @@ import { OpenCard } from './OpenCard'
 import { givenWay, standsStill, steadyPlace } from './place'
 import type { Nearness, PlaceOrder, Seen } from './place'
 import { PRESSED, stageButtons, wheelIsTheStages } from './stageButtons'
-import { sameAt, whatIsFor } from './when'
-import type { ConnectorAt, ShapeAt, WhatIsAt, WhatIsItem } from './when'
+import { sameAt, showsPicture, whatIsFor } from './when'
+import type { ConnectorAt, PictureFacts, ShapeAt, WhatIsAt, WhatIsItem } from './when'
 import './whatIs.css'
 
 /**
@@ -430,8 +431,17 @@ function ConnectorCard({ at }: { at: ConnectorAt }) {
   )
 }
 
+/** What `showsPicture` asks beside the hand, as it stands now: the card follows in the render in which one changes. */
+function usePictureFacts(): PictureFacts {
+  const viewMode = useUI((s) => s.viewMode)
+  const presenting = useUI((s) => s.presenting)
+  const runPlays = useRun((s) => s.playing)
+  return useMemo(() => ({ viewMode, presenting, runPlays }), [viewMode, presenting, runPlays])
+}
+
 function Card({ at }: { at: ShapeAt }) {
   const shape = useDoc((s) => shapeIn(s.doc.nodes, at.node))
+  const picture = showsPicture(at.by, usePictureFacts())
   const factory = useUI((s) => s.appMode === 'factory')
   const presenting = useUI((s) => s.presenting)
   const card = useRef<HTMLDivElement | null>(null)
@@ -451,7 +461,7 @@ function Card({ at }: { at: ShapeAt }) {
         {!at.underWait && head.sentence !== '' && <span className="whatis__sentence">{head.sentence}</span>}
         <Words shows={shape.explainedBy} item={item} by={at.by} />
         <DecisionLines item={item} />
-        <InsideRow shape={shape} by={at.by} />
+        <InsideRow shape={shape} by={at.by} picture={picture} />
         <NeighbourMap shape={shape} by={at.by} folded={at.underWait === true} most={lowered ?? undefined} />
         {dots !== null && <span className="whatis__dots">{dots}</span>}
       </div>
@@ -465,8 +475,9 @@ function Card({ at }: { at: ShapeAt }) {
  * as a tooltip waits, a small card beside it says the name of the shape's kind and the one sentence about it;
  * a person who walks the shapes by keys (Tab, Alt with an arrow) gets the same card under the shape they
  * arrived at. While someone presents it is as large as a caption. A shape that holds a diagram inside shows a
- * small picture of it in its card, in Basic too (there the card is headed by the shape's own name), and a click
- * on that row goes inside (./InsideRow.tsx). A shape that shows an explanation says the person's own words under
+ * row for it in its card, in Basic too (there the card is headed by the shape's own name), with a small picture
+ * of it where `showsPicture` says so (./when.ts), and a click on that row goes inside (./InsideRow.tsx). A shape
+ * that shows an explanation says the person's own words under
  * what it is, in Basic too and on a text, a sticky note and a picture; a connector has a card of its own beside
  * the pointer (`ConnectorCard`): in AI factory every connector, in Basic one that shows an explanation. `whatIsFor` (./when.ts) says when and for which item; ./hands.ts
  * what the hands did last, what follows when the drawing moves under a pointer at rest, and how the pointer goes
@@ -483,10 +494,11 @@ export function WhatIsCard() {
   const wanted = useSyncExternalStore(onFacts, wantedNow)
   useSceneLooksAgain(wanted)
   // The maker of the small picture is asked for as the pointer enters a shape with a diagram inside: it is there
-  // before the rest is over.
+  // before the rest is over. A card that will show no picture asks for none.
+  const pictureFacts = usePictureFacts()
   useEffect(() => {
-    if (wanted && 'node' in wanted && factsNow().holdsDiagram(wanted.node)) loadPictureMaker().catch(() => {})
-  }, [wanted])
+    if (wanted && 'node' in wanted && showsPicture(wanted.by, pictureFacts) && factsNow().holdsDiagram(wanted.node)) loadPictureMaker().catch(() => {})
+  }, [wanted, pictureFacts])
   const rested = useRested(wanted, wantedNow)
   const next = useRested(useSyncExternalStore(onFacts, nextNow), nextNow, restStillAhead)
   // A card that is kept gives way to the item the pointer has rested on.

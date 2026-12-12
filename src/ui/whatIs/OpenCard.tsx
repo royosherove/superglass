@@ -153,7 +153,7 @@ function Opened({ item, name, by, close, onSize }: { item: WhatIsItem; name: str
       {'connector' in item && <LineSays connector={item.connector} />}
       <AllWords shows={shows} keyboard={presenting ? 'none' : hand === 'pointer' ? 'starts' : 'stops'} />
       <DecisionsWhole item={item} />
-      {shape && <InsideRow shape={shape} by={hand} />}
+      {shape && <InsideRow shape={shape} by={hand} picture />}
       {shape && <NeighbourMap shape={shape} by={hand} open />}
       {'connector' in item && <LineEnds connector={item.connector} by={hand} />}
       <div className="whatis__foot">

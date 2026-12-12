@@ -61,3 +61,34 @@ export const SEE_THROUGH_ORDER = 1201
 
 /** The models kept for a next rest hold this many shapes together at the most. */
 export const MOST_SHAPES_KEPT = 180
+
+/** The model swells from nothing to its size in this long: milliseconds. No longer than `NO_RAY_MS`: it takes a press only when it is whole. */
+export const POP_MS = 240
+/** Once the pointer has left it and its shape for `GONE_MS` it shrinks to nothing in this long: both together are no longer than `REST_MS`. */
+export const GO_MS = 120
+/** The least size the model is drawn at while it comes and goes, in its own sizes: under a pixel, and never nought. */
+export const SPECK = 0.001
+/** A frame of the stage that took longer than this is slow, in milliseconds: the movement that begins after it is done in one frame. */
+export const SLOW_FRAME_MS = 50
+
+/** One turn of the standing model about its upright axis takes this long: milliseconds. */
+export const TURN_MS = 20_000
+/** A step of the turn comes no sooner than this after the frame before it began: milliseconds. */
+export const TURN_STEP_MS = 30
+/** ...and no sooner after that frame ended than this many times what the frame took of the main thread. */
+export const TURN_STEP_OF_FRAME = 3
+/** The turn rests once the pointer has not moved for this long, in milliseconds, and turns on with its next move. */
+export const TURN_RESTS_MS = 60_000
+/**
+ * The upright round that holds the turning model has this many points at its foot and as many at its head. They
+ * stand 1 / cos(pi / 16), 2 per cent, farther out than the farthest corner swings, so the lines between them
+ * pass outside the swing.
+ */
+export const ROUND_POINTS = 16
+
+/** Under the pointer the model is this many times its size... */
+export const GROWN_TIMES = 2
+/** ...or the largest size under that which has a place on its side of the shape, tried in steps of this. */
+export const GROWN_STEP = 0.1
+/** It moves to its grown place, and back to its small one, in this long: milliseconds. */
+export const GROW_MS = 180

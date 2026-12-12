@@ -10,7 +10,7 @@ const TABS = [
   { id: 'mouse', title: TAB_MOUSE, parts: ['pointer', 'cardStay'] },
   // The text size stands first: no part is over its row of sizes, and the dialog's head and its strip of tabs keep
   // their height (./settings.css), so the size that a person pressed stays under the pointer.
-  { id: 'look', title: TAB_LOOK, parts: ['textSize', 'marker', 'zoneWalls', 'startEnd'] },
+  { id: 'look', title: TAB_LOOK, parts: ['textSize', 'marker', 'zoneWalls', 'startEnd', 'layerNames'] },
   { id: 'agent', title: TAB_AGENT, parts: ['connections', 'agentStyle'] },
   { id: 'packs', title: TAB_PACKS, parts: [] },
 ] as const

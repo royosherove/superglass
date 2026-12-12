@@ -13,6 +13,7 @@ import { unrevealedLayerIds } from '../scene/layerDive'
 import { resetLiveChanges } from '../scene/liveChanges'
 import { CAPTION_GAP, captionBlock } from '../scene/nodes/labelLayout'
 import { wordsComingSince } from '../scene/nodes/wordsComing'
+import { nameTabsOnStage } from '../scene/stage/sheets/nameTabs'
 import { useDoc } from '../store/docStore'
 import { useUI } from '../store/uiStore'
 
@@ -361,16 +362,17 @@ export function stagePoints(tabsSeenBy?: {
 }): THREE.Vector3[] {
   const doc = useDoc.getState().doc
   const shownIds = useUI.getState().shownNodeIds
-  const sheetsDrawn = doc.settings.showLayerPlanes && useUI.getState().viewMode === '3d'
+  // With the sheets, or with the layers' names where they once stood (scene/stage/sheets/nameTabs.ts).
+  const stackDrawn = nameTabsOnStage(doc) && useUI.getState().viewMode === '3d'
   const absent = new Set(unrevealedLayerIds())
   // The stack of sheets is the picture in the 3D view, as it is for the stage's own "fit". Not while "show
   // only" is on: then the picture is of the few shapes that are shown, however large the sheets they lie on
   // (the stage frames them the same way).
-  let withSheets = sheetsDrawn && shownIds === null
+  let withSheets = stackDrawn && shownIds === null
   // A camera that goes round keeps what is in its first frame in every frame. The sheets are drawn with "show
   // only" on as well, so when the view has the whole stack in it they are part of that. (Zoomed in on the shapes
   // that are shown, the sheets are cut by the frame already and stay what they are there: the ground.)
-  if (sheetsDrawn && shownIds !== null && tabsSeenBy?.turning) {
+  if (stackDrawn && shownIds !== null && tabsSeenBy?.turning) {
     const { camera, turning } = tabsSeenBy
     const rect = sheetRect(doc)
     const corner = new THREE.Vector3()

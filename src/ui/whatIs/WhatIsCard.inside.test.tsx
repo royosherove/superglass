@@ -5,6 +5,7 @@ import { splitDefs } from '../../commands/meta'
 import { registerCommands, unregisterCommands } from '../../commands/registry'
 import { createNode } from '../../model/defaults'
 import { newSubDiagram } from '../../model/diagrams'
+import { useRun } from '../../factory'
 import { bridge } from '../../scene/bridge'
 import { mountFakeStage } from '../../scene/overlay/testing/fakeStage'
 import { useDoc } from '../../store/docStore'
@@ -659,6 +660,70 @@ describe('the card of a shape that holds a diagram inside: a card a person can g
       expect(turns.map(({ deltaY, wheelDeltaY, ctrlKey, clientX, clientY }) => [deltaY, wheelDeltaY, ctrlKey, clientX, clientY])).toEqual([[-100, 120, true, 321, 123]])
       expect(turn.defaultPrevented).toBe(true)
       expect(says()).toBeNull()
+    })
+  })
+
+  describe('in the 3D view, where the small 3D model shows the diagram inside', () => {
+    const picture = () => card()?.querySelector('img, .whatis__picture') ?? null
+
+    beforeEach(() => now({ viewMode: '3d' }))
+
+    afterEach(() => {
+      now({ viewMode: '2d' })
+      act(() => useRun.setState({ playing: false }))
+    })
+
+    it('the row of the pointer’s card has no picture and no box for one: it is one button that says the diagram’s name, how many shapes it holds and how to open it, and a click on it goes inside', () => {
+      goOntoTheCard()
+
+      expect(picture()).toBeNull()
+      expect(row()?.tagName).toBe('BUTTON')
+      expect(row()?.textContent).toMatch(/^Inside CI2 shapesClick to open/)
+      expect(row()?.getAttribute('aria-label')).toMatch(/^Open the diagram inside CI pipeline/)
+
+      fire(row(), 'click')
+      expect(doors.opened).toHaveBeenCalledExactlyOnceWith('ci', { create: false, fromStart: true })
+    })
+
+    it('the card that keys brought keeps the picture', () => {
+      act(() => useDoc.setState(({ doc }) => ({ doc: { ...doc, nodes: { ...doc.nodes, box: { ...doc.nodes.box, explodesTo: 'inside' } } } })))
+
+      walk()
+      rest()
+
+      expect(card()?.dataset.by).toBe('keys')
+      expect(row()?.querySelector('img')?.getAttribute('src')).toBe('data:image/svg+xml,the-small-picture')
+    })
+
+    it('does not ask for the maker of the small picture as the pointer enters a shape with a diagram inside', () => {
+      pointAt('ci')
+      rest()
+
+      expect(says()).toEqual(CI)
+      expect(doors.makerAsked).not.toHaveBeenCalled()
+    })
+
+    it.each([
+      ['someone presents', () => now({ presenting: true })],
+      ['a run plays', () => act(() => useRun.setState({ playing: true }))],
+    ])('while %s the pointer’s card keeps the picture and asks for its maker: no small 3D model comes then', (_when, begin) => {
+      begin()
+
+      pointAt('ci')
+      rest()
+
+      expect(row()?.querySelector('img')?.getAttribute('src')).toBe('data:image/svg+xml,the-small-picture')
+      expect(doors.makerAsked).toHaveBeenCalledTimes(1)
+    })
+
+    it('in Basic a shape that holds only a diagram inside still gets its card with the row', () => {
+      now({ appMode: 'basic' })
+
+      pointAt('ci')
+      rest()
+
+      expect(says()).toEqual(['CI pipeline', ''])
+      expect(row()?.textContent).toMatch(/^Inside CI2 shapesClick to open/)
     })
   })
 

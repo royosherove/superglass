@@ -116,13 +116,13 @@ describe('the pointer on the small model', () => {
 
 describe('the ray on the small model', () => {
   /** The unseen box in its holder, and what a ray straight at it meets at this moment. */
-  function met(now: number, cameAt: number, shown = true): Intersection[] {
+  function met(now: number, cameAt: number, shown = true, goes = false): Intersection[] {
     const holder = new Group()
     const target = new Mesh(new BoxGeometry(1, 1, 1))
     holder.add(target)
     holder.visible = shown
     holder.updateMatrixWorld(true)
-    target.raycast = rayTaker(cameAt)
+    target.raycast = rayTaker(cameAt, () => goes)
     vi.spyOn(performance, 'now').mockReturnValue(now)
     const hits: Intersection[] = []
     target.raycast(new Raycaster(new Vector3(0, 0, 5), new Vector3(0, 0, -1)), hits)
@@ -146,5 +146,10 @@ describe('the ray on the small model', () => {
 
   it('a model that has no place in this frame takes no ray', () => {
     expect(met(5000, 0, false)).toEqual([])
+  })
+
+  it('a model that goes takes no ray', () => {
+    expect(met(5000, 0, true, true)).toEqual([])
+    expect(met(5000, 0, true, false)).toHaveLength(1)
   })
 })

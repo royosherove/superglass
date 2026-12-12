@@ -76,6 +76,11 @@ export interface LayerSheetProps {
    * stands where it stood, so that the stage still says the layer exists and brings it back.
    */
   hidden: boolean
+  /**
+   * The layer shows and the sheets do not (the names stay without them): nothing of its sheet is drawn and
+   * nothing of it takes the pointer; its name tab is the one it has with its sheet.
+   */
+  bare: boolean
   /** How solid the sheet is (`Layer.solid`): 0 the glass sheet, 1 a floor that hides what lies under it. */
   solid: number
   /** The sheet is outline only (`Layer.outlineOnly`): no surface and no shadow on it, its outer edge a striped line. */
@@ -123,6 +128,9 @@ export interface LayerSheetProps {
  * there: the group is then `layer-tag` and holds the tab alone, on a fainter plate, whichever layer is in
  * hand. The tab is the same one before and after, so its eye keeps the keyboard through a hide and a show.
  *
+ * A layer that shows while the sheets are hidden is BARE: the group is then `layer-name` and holds the tab alone,
+ * on the plate that it has with its sheet, the filled plate of the layer in hand too.
+ *
  * A layer that an act MADE forms like a field, and one that an act REMOVED closes the same way (scene/layerMotion/field.ts
  * is the course of the look and motion.ts keeps where on it a sheet is).
  * The whole group is the field: it stands shrunk about the place it opens from and runs outward to the sheet's
@@ -132,7 +140,7 @@ export interface LayerSheetProps {
  * is this same component under the name `layer-sheet-leaving`, never `layer-sheet`. And a layer that stands at
  * another height because the stack changed slides there. At rest every number is the sheet's own.
  */
-export function LayerSheet({ layerId, rect, elevation, name, tint, background, active, lit, gone, hidden, solid, outlineOnly, shadows, index, tabOffset, tabRun, onTabWidth }: LayerSheetProps) {
+export function LayerSheet({ layerId, rect, elevation, name, tint, background, active, lit, gone, hidden, bare, solid, outlineOnly, shadows, index, tabOffset, tabRun, onTabWidth }: LayerSheetProps) {
   const dimmed = useLayerOutOfFocus(layerId)
   /** How much of the sheet shows right now, for the name tab: the 2D ↔ 3D fade times the layer's presence. */
   const showing = useRef(0)
@@ -239,9 +247,9 @@ export function LayerSheet({ layerId, rect, elevation, name, tint, background, a
   // Mounted unseen: what shows of a sheet is its frame callback's to say, in every frame from the first, and a
   // sheet that has just come (a layer that forms most of all) is nowhere whole before that callback has run.
   return (
-    <group ref={group} name={gone ? 'layer-sheet-leaving' : hidden ? 'layer-tag' : 'layer-sheet'} userData={{ layerId, active }} position-y={elevation - SHEET_DROP} visible={false}>
-      {/* The sheet itself: none of it for a hidden layer, whose tab alone is left. */}
-      {!hidden && (
+    <group ref={group} name={gone ? 'layer-sheet-leaving' : hidden ? 'layer-tag' : bare ? 'layer-name' : 'layer-sheet'} userData={{ layerId, active }} position-y={elevation - SHEET_DROP} visible={false}>
+      {/* The sheet itself: none of it for a hidden layer or a bare one, whose tab alone is left. */}
+      {!hidden && !bare && (
         <>
           {/* The surface: none at all for a sheet that is outline only. */}
           {!outlineOnly && (

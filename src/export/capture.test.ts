@@ -7,6 +7,7 @@ import { sameContent } from '../persistence/wholeDocument'
 import { useDiagramTransition } from '../scene/diagramTransition'
 import { CAPTION_GAP, captionBlock } from '../scene/nodes/labelLayout'
 import { wordsComingMark } from '../scene/nodes/wordsComing'
+import { keepLayerNames } from '../scene/stage/sheets/nameTabs'
 import { useDoc } from '../store/docStore'
 import { useUI } from '../store/uiStore'
 import {
@@ -498,6 +499,7 @@ describe('framedPoints', () => {
 
 describe('stagePoints', () => {
   afterEach(() => {
+    keepLayerNames(true)
     useDoc.getState().setDocument(createDocument())
     useUI.setState({ shownNodeIds: null })
   })
@@ -533,6 +535,14 @@ describe('stagePoints', () => {
     const rect = onStage()
     expect(widest(stagePoints())).toBe(rect.maxX)
     expect(rect.maxX).toBeGreaterThan(380)
+  })
+
+  it('counts the stack with the sheets hidden too while the names of the layers stay, and the shapes alone once a person switched the names off', () => {
+    const rect = onStage()
+    useDoc.getState().updateSettings({ showLayerPlanes: false })
+    expect(widest(stagePoints())).toBe(rect.maxX)
+    keepLayerNames(false)
+    expect(widest(stagePoints())).toBe(380)
   })
 
   it('frames only the shapes that "show only" has left, for a still and for a camera that stands still', () => {
