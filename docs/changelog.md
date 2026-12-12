@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Save a factory that you drew with the pack "Abstract bindings" as a definition file: open the list of
+  commands and run "Save the definition as a file". The file says what each slot needs and names no product;
+  a message says what it left out.
 - A shape's readable name (the name drawn larger where it would be too small to read) no longer lies over a
   text or a sticky note next to the shape. It takes another side of its shape, or stays away where it has no
   room.

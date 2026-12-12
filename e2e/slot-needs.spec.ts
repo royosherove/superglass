@@ -1,5 +1,9 @@
+import { readFileSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
 import type { Locator, Page } from '@playwright/test'
+import { createServer } from 'vite'
+import { FIRST_DRAWING } from '../src/definition/kept/firstDrawing.ts'
+import { SAVE_HINT, SAVE_TITLE } from '../src/ui/definition/saveWords.ts'
 import { ADD_A_NEED, ANOTHER_NEED, HOW_MANY, KEY, KEY_NAME, MORE_NEEDS, NO, YES, removeNeed } from '../src/ui/definition/words.ts'
 import { PART, PART_TITLE } from '../src/ui/inspector/partNames.ts'
 import { openApp, shapeOnPage, ui } from './helpers.ts'
@@ -260,3 +264,76 @@ for (const { name, app } of INTERFACES) {
     await expect(part(panel).locator('.k-field__label')).toHaveText(['Egress cost', HOW_MANY])
   })
 }
+
+/*
+ * THE DRAWING AS A DEFINITION FILE. The drawing of the kept file is made from its one list of operations; the
+ * list of commands is opened by its key, "save definition" is typed and Enter saves. A scripted browser has no
+ * dialog that asks where a file goes, so the file is a download: its name and its bytes are held, and the
+ * message. Then a plain Slot is added and the command is run again.
+ */
+const KEPT_FILE = readFileSync(new URL('../src/definition/kept/first.definition.yaml', import.meta.url), 'utf8')
+const FILE_NAME = 'city-bikes.definition.yaml'
+const DOWNLOADED = `Downloaded “${FILE_NAME}”: 6 slots and 1 form.`
+/** A slot that does not say what it is, beside the kept drawing. */
+const PLAIN_SLOT = { op: 'addShape', id: 'plain', concept: 'abstract-slot', label: 'Rentals copy', position: { x: 900, z: 300 } }
+
+/** The drawing that these operations make on an empty one, made in this test's own process: Vite loads the door, which reads the shapes' catalogue. */
+async function drawingOf(ops: readonly unknown[]): Promise<unknown> {
+  const vite = await createServer({ appType: 'custom', logLevel: 'silent', server: { middlewareMode: true, hmr: false, ws: false, watch: null }, optimizeDeps: { noDiscovery: true, include: [] } })
+  try {
+    const { applyOps } = (await vite.ssrLoadModule('/src/api/ops.ts')) as { applyOps: (doc: unknown, ops: readonly unknown[]) => { doc: unknown } }
+    const { createDocument } = (await vite.ssrLoadModule('/src/model/defaults.ts')) as { createDocument: () => unknown }
+    return applyOps(createDocument(), ops).doc
+  } finally {
+    await vite.close()
+  }
+}
+
+/** Opens the list of commands by its key, types the words and presses Enter on the first row; answers the file that this saves. */
+async function saveDefinitionByKeys(page: Page): Promise<{ name: string; text: string }> {
+  await page.keyboard.press('Control+k')
+  await page.keyboard.type('save definition')
+  const first = page.getByRole('option').first()
+  await expect(first).toContainText(SAVE_TITLE)
+  await expect(first).toContainText(SAVE_HINT)
+  const [download] = await Promise.all([page.waitForEvent('download'), page.keyboard.press('Enter')])
+  return { name: download.suggestedFilename(), text: readFileSync(await download.path(), 'utf8') }
+}
+
+const drawingNow = (page: Page) => page.evaluate(() => JSON.stringify(window.__app.useDoc.getState().doc.nodes))
+
+for (const { name, query, said } of [
+  { name: 'AI factory', query: 'app=factory', said: '.chrome-toast__text' },
+  { name: 'the simple UI', query: 'shell=lean&app=factory', said: '[data-testid="lean-said"] .lean-said__words' },
+] as const) {
+  test(`${name}: Ctrl+K, save definition, Enter saves the drawing as <factory>.definition.yaml: the file is the kept one to the letter, the message says how many slots it holds and, for a drawing with a slot that does not say what it is, one sentence with a count; the drawing is as it was`, async ({ page }) => {
+    const errors = await openApp(page, `${query}&${EXAMPLE}`)
+    const open = (doc: unknown) => page.evaluate((made) => window.__app.useDoc.getState().setDocument(made as never), doc)
+    await open(await drawingOf(FIRST_DRAWING))
+    expect(await saveDefinitionByKeys(page)).toEqual({ name: FILE_NAME, text: KEPT_FILE })
+    await expect(page.locator(said).last()).toHaveText(DOWNLOADED)
+
+    await open(await drawingOf([...FIRST_DRAWING, PLAIN_SLOT]))
+    const before = await drawingNow(page)
+    // One change that the file does not show, so that Undo has one step: the card a little to the north.
+    await page.evaluate(() => window.__app.useDoc.getState().updateNode('card', { position: { x: 0, z: -400 } }))
+    const changed = await drawingNow(page)
+    expect(await saveDefinitionByKeys(page)).toEqual({ name: FILE_NAME, text: KEPT_FILE })
+    await expect(page.locator(said).last()).toHaveText(`${DOWNLOADED} 1 thing is not in the file: "Rentals copy" does not say what it is.`)
+
+    expect(await drawingNow(page)).toBe(changed)
+    await page.keyboard.press('Control+z')
+    await expect.poll(() => drawingNow(page)).toBe(before)
+    expect(errors).toEqual([])
+  })
+}
+
+test('on a drawing that holds no slot the command writes no file and says which shapes are slots', async ({ page }) => {
+  const errors = await openApp(page, EXAMPLE)
+  await page.keyboard.press('Control+k')
+  await page.keyboard.type('save definition')
+  await expect(page.getByRole('option').first()).toContainText(SAVE_TITLE)
+  await page.keyboard.press('Enter')
+  await expect(page.locator('.chrome-toast__text').last()).toHaveText('This drawing holds no slot. The shapes of "Abstract bindings" are slots.')
+  expect(errors).toEqual([])
+})

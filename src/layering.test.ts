@@ -74,7 +74,7 @@ const ROWS: Row[] = [
     who: 'src/definition',
     rule: 'is pure: of the model it reads types alone and nothing else outside itself; the interface, the commands, the API, the server, the command line and MCP alone read it',
     only: ['src/definition/'],
-    crossings: ['src/definition/words.ts -> src/model/types.ts: types'],
+    crossings: ['src/definition/words.ts -> src/model/types.ts: types', 'src/definition/write.ts -> src/model/types.ts: types'],
     readBy: ['src/ui/', 'src/commands/', 'src/api/', 'server/', 'cli/', 'mcp/'],
   },
   {

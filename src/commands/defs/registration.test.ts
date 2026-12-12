@@ -716,6 +716,7 @@ const KEYS: Record<string, string[]> = {
   'deliver.document.save': [],
   'deliver.document': [],
   'deliver.case': [],
+  'definition.save': [],
   'deliver.case.save': [],
   'whatIs.open': [],
   'help.palette': ['Mod+K', '/'],

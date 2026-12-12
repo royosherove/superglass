@@ -122,6 +122,35 @@ export async function writeFile(handle: FileSystemFileHandle, text: string): Pro
   }
 }
 
+/** Where a text went: into the file that the person chose, nowhere, or to the browser as a download. */
+export type Placed =
+  | { readonly end: 'written'; readonly name: string }
+  | { readonly end: 'cancelled' }
+  /** The person did not let the page change the file: nothing was written and nothing downloaded. */
+  | { readonly end: 'refused'; readonly name: string }
+  /** The chosen file could not be written, so the text was downloaded. */
+  | { readonly end: 'failed'; readonly name: string }
+  | { readonly end: 'downloaded' }
+
+/**
+ * A text as a file that the person places: where the browser has the dialog, at the place chosen there, and
+ * nothing at all where they close it; else as a download under `fileName`. A text that the chosen file did not
+ * take is downloaded: it must end up somewhere. The caller says what happened.
+ */
+export async function placeText(fileName: string, text: string, sort: FileSort, type?: string): Promise<Placed> {
+  const picked = await pickSaveLocation(fileName, sort)
+  if (picked === 'cancelled') return { end: 'cancelled' }
+  if (picked) {
+    const written = await writeFile(picked, text)
+    if (written === 'ok') return { end: 'written', name: picked.name }
+    if (written === 'refused') return { end: 'refused', name: picked.name }
+    download(fileName, text, type)
+    return { end: 'failed', name: picked.name }
+  }
+  download(fileName, text, type)
+  return { end: 'downloaded' }
+}
+
 function finishSave(doc: ArchDocument, message: string, tone: 'success' | 'info' = 'success'): void {
   // Writing takes a moment. If the diagram changed meanwhile, those changes are not in the file. (Opening or
   // closing the diagram inside a shape meanwhile changes nothing that was written.)

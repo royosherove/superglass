@@ -35,6 +35,11 @@ export function useMap(): DefinitionMap | undefined {
   return map
 }
 
+/** The map for a command that is run: asked for through the same asking, nothing where it does not come. */
+export function mapForNow(): Promise<DefinitionMap | undefined> {
+  return ask().then(() => came)
+}
+
 /** For a test that starts the page anew: the map has not come and was not asked for. */
 export function forgetMap(): void {
   came = undefined

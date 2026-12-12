@@ -50,6 +50,7 @@ import { phaseCommands } from '../../ui/phases/commands'
 import { roadmapCommands } from '../../ui/roadmap/commands'
 import { caseCommands } from '../../ui/case/commands'
 import { decisionCommands } from '../../ui/decisions/commands'
+import { definitionCommands } from '../../ui/definition/commands'
 import { deliverCommands } from '../../ui/deliver/commands'
 import { explainCommands } from '../../ui/explain/commands'
 import { whatIsCommands } from '../../ui/whatIs/commands'
@@ -138,6 +139,7 @@ export function commandDefs(): CommandDef[] {
     ...explainCommands(),
     ...decisionCommands(),
     ...deliverCommands(),
+    ...definitionCommands(),
     ...caseCommands(),
     // The phases of a drawing, as-is to to-be: the bar on the stage and its commands.
     ...phaseCommands(),

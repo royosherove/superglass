@@ -4,7 +4,7 @@ import type { FactoryRun } from '../model/types'
 import { parseRun, RUN_LIMITS, RunError, serializeRun } from '../model/validate'
 import { NAME } from '../name.mjs'
 import { RUN_FILE_EXTENSION, runFileNameFor } from './fileName'
-import { download, downloadSaid, pickFile, pickSaveLocation, writeFile } from './files'
+import { downloadSaid, pickFile, placeText } from './files'
 import type { FileSort, PickedFile } from './files'
 import { notify, reason } from './notify'
 
@@ -55,26 +55,23 @@ export async function saveRunToFile(run: FactoryRun): Promise<boolean> {
   }
   const fileName = runFileNameFor(run.scenario.name)
 
-  const picked = await pickSaveLocation(fileName, RUN_FILES)
-  if (picked === 'cancelled') return false
-  if (picked) {
-    const written = await writeFile(picked, text)
-    if (written === 'ok') {
-      notify(`Saved ${saidAlone(picked.name, 'the file')}.`, 'success')
-      return true
-    }
-    if (written === 'refused') {
-      notify(`${saidAlone(picked.name, 'The file')} was not changed. Save the run again to choose where it goes.`)
+  const placed = await placeText(fileName, text, RUN_FILES)
+  switch (placed.end) {
+    case 'cancelled':
       return false
-    }
-    // The record must end up somewhere.
-    download(fileName, text)
-    notify(`${saidAlone(picked.name, 'The file')} could not be written, so the run was downloaded as ${downloadSaid(fileName)} instead.`)
-    return true
+    case 'written':
+      notify(`Saved ${saidAlone(placed.name, 'the file')}.`, 'success')
+      return true
+    case 'refused':
+      notify(`${saidAlone(placed.name, 'The file')} was not changed. Save the run again to choose where it goes.`)
+      return false
+    case 'failed':
+      notify(`${saidAlone(placed.name, 'The file')} could not be written, so the run was downloaded as ${downloadSaid(fileName)} instead.`)
+      return true
+    case 'downloaded':
+      notify(`Downloaded ${downloadSaid(fileName)}.`, 'success')
+      return true
   }
-  download(fileName, text)
-  notify(`Downloaded ${downloadSaid(fileName)}.`, 'success')
-  return true
 }
 
 /** A million of something, in round figures: "354 million". */

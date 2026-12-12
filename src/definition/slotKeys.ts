@@ -1,0 +1,198 @@
+import { asData, asText } from './kinds'
+import { allowedNeeds, entryOf } from './map'
+import type { DefinitionMap, Need } from './map'
+import { isPlainWord, readLine } from './oneLine'
+import type { Line, Pair } from './oneLine'
+import { MOST } from './said'
+import type { Sentences } from './said'
+import { ARITY, AXIS, FACT, OPEN, SLOT, asKey, conditionOf, needOf, partOf } from './words'
+import type { Axis } from './words'
+
+/**
+ * The keys of one slot as a definition file writes them, from the facts of its shape: what it is, its needs and
+ * its lists. What a file cannot take is left out, and a sentence says so. A part of a slot is written by the
+ * same rules, from the facts that name it.
+ */
+
+/** The facts of a shape, or those of one part of it. */
+export type Facts = Readonly<Record<string, string>>
+
+/** What the writer reads beside a slot's own facts, and where its sentences go. */
+export interface Around {
+  readonly map: DefinitionMap
+  readonly said: Sentences
+  /** What the head says for every slot, each as the file writes it. */
+  readonly forAll: ReadonlyMap<string, string>
+  /** The axes for which the card names a value. */
+  readonly axes: ReadonlySet<Axis>
+  /** The sentences about a key or a need, and those about what names a thing that is not in the file. */
+  readonly keys: string[]
+  readonly gone: string[]
+}
+
+/** A word of the file: bare where it is a plain word, else in quotes. */
+export const word = (text: string): Line => ({ kind: 'text', text, quoted: !isPlainWord(text) })
+
+/** A sentence of a person, in quotes; a line break in it is a blank. */
+export const sentence = (text: string): Line => ({ kind: 'text', text: text.trim().replace(/\s*(?:\r\n|\r|\n)\s*/g, ' '), quoted: true })
+
+export const listOf = (items: readonly string[]): Line => ({ kind: 'list', items: items.map(word) })
+
+/** What a fact says; nothing where it is missing or blank. */
+export const told = (facts: Facts, fact: string): string | undefined => facts[fact]?.trim() || undefined
+
+/** Whether a mapping in the line has a key that is longer than a name in a file: YAML reads a key of 1,024 letters at the most. */
+const hasLongKey = (line: Line): boolean => (line.kind === 'mapping' ? line.pairs.some(([key, value]) => key.length > MOST.key || hasLongKey(value)) : line.kind === 'list' && line.items.some(hasLongKey))
+
+/** The needs of a list by their keys. */
+export const byKey = (needs: readonly Need[]): Map<string, Need> => new Map(needs.map((need): [string, Need] => [need.key, need]))
+
+/** Why a slot or a part that says these facts is not written at all; nothing where it is. */
+export function whyNotWritten(label: string, is: string | undefined, facts: Facts, { map, said }: Around): string | undefined {
+  if (is === undefined) return said.noIs(label)
+  if (entryOf(map, is) === undefined && !map.open.includes(is)) return said.unknownIs(label, is)
+  if (is === OPEN.externalService) {
+    const kind = asKey(told(facts, FACT.kind) ?? '')
+    if (kind === '') return said.noKind(label)
+    if (entryOf(map, kind) !== undefined || map.ids.includes(kind)) return said.kindOfTheMap(label, kind)
+  }
+  return is === OPEN.openStation && told(facts, FACT.about) === undefined ? said.noAbout(label) : undefined
+}
+
+/** The items of a list as a fact says it: in brackets, or with commas between them; nothing where the fact is no list of texts. */
+export function itemsOf(text: string): readonly string[] | undefined {
+  const read = readLine(text)
+  if ('refused' in read) return undefined
+  const line = read.line
+  if (line.kind === 'nothing') return []
+  if (line.kind === 'text') return line.quoted ? [line.text] : line.text.split(',').flatMap((item) => item.trim() || [])
+  if (line.kind !== 'list') return undefined
+  return line.items.every((item) => item.kind === 'text') ? line.items.map((item) => (item.kind === 'text' ? item.text : '')) : undefined
+}
+
+/** The needs that the facts state, each with its text; the conditions of a rule that stand a fact each are one list. */
+function statedNeeds(facts: Facts): [string, string][] {
+  const stated = new Map<string, string>()
+  const rows = new Map<string, [number, string][]>()
+  for (const [fact, text] of Object.entries(facts)) {
+    const row = conditionOf(fact)
+    const key = needOf(fact)
+    if (row) rows.set(row.need, [...(rows.get(row.need) ?? []), [row.at, text]])
+    else if (key !== undefined) stated.set(key, text)
+  }
+  for (const [need, list] of rows) {
+    if (!stated.has(need)) stated.set(need, `[${[...list].sort(([one], [other]) => one - other).map(([, text]) => text).join(', ')}]`)
+  }
+  return [...stated]
+}
+
+/**
+ * The needs as the file writes them, each by the kind that the map gives it. `allowed` are the needs that may be
+ * stated at this place and `clause` ends the sentence for one that may not; `into` takes the sentences.
+ */
+export function needsWritten(label: string, facts: Facts, allowed: ReadonlyMap<string, Need>, clause: string, around: Around, into: string[]): Pair[] {
+  const { map, said } = around
+  const pairs: Pair[] = []
+  for (const [key, text] of statedNeeds(facts)) {
+    const need = allowed.get(key)
+    if (need === undefined) {
+      into.push(map.providerList.some((listed) => listed.key === key) ? said.statedElsewhere(label, key) : said.noSuchNeed(label, key, clause, [...allowed.keys()]))
+      continue
+    }
+    const taken = asData(text, need, map.form.units)
+    if ('refused' in taken) into.push(said.notTaken(label, key, text, taken.refused))
+    else if (taken.value.kind === 'nothing') into.push(said.noValue(label, key))
+    else {
+      const written = asText(taken.value)
+      const forAll = around.forAll.get(key)
+      const read = readLine(written)
+      if (forAll !== undefined && forAll !== written) into.push(said.againstAll(label, key, text, forAll))
+      else if ('line' in read && hasLongKey(read.line)) into.push(said.notTaken(label, key, text, said.shortNames))
+      else if ('line' in read) pairs.push([key, read.line])
+    }
+  }
+  return pairs
+}
+
+/** The items of a slot's list that the file takes: `why` answers the sentence for an item that it does not, or an empty text where the sentence is said already. */
+function listed(facts: Facts, key: string, label: string, around: Around, why: (item: string) => string | undefined): Pair[] {
+  const text = told(facts, key)
+  if (text === undefined) return []
+  const items = itemsOf(text)
+  if (items === undefined) {
+    around.keys.push(around.said.notTaken(label, key, text, around.said.aList))
+    return []
+  }
+  const kept = items.filter((item) => {
+    const refused = why(item)
+    if (refused) around.keys.push(refused)
+    return refused === undefined
+  })
+  return kept.length > 0 || items.length === 0 ? [[key, listOf(kept)]] : []
+}
+
+/** The keys of a slot, in the order of the file; `isPart` for a part, which says no axes. */
+export function slotPairs(label: string, is: string, facts: Facts, around: Around, isPart = false): Pair[] {
+  const { map, said } = around
+  const entry = entryOf(map, is)
+  const allowed = allowedNeeds(map, is)
+  const needs = byKey([...allowed.own, ...allowed.composed, ...allowed.shared])
+  const pairs: Pair[] = [[SLOT.is, word(is)]]
+  const never = (key: string): void => {
+    if (told(facts, key) !== undefined) around.keys.push(said.noSuchKey(label, key))
+  }
+
+  if (is === OPEN.externalService) pairs.push([SLOT.kind, word(asKey(told(facts, FACT.kind) ?? ''))])
+  else never(FACT.kind)
+  const about = told(facts, FACT.about)
+  if (entry === undefined && about !== undefined) pairs.push([SLOT.about, sentence(about)])
+  else never(FACT.about)
+
+  const stated = needsWritten(label, facts, needs, `which is no need of "${entry?.name ?? is}"`, around, around.keys)
+  if (stated.length > 0) pairs.push([SLOT.needs, { kind: 'mapping', pairs: stated }])
+  pairs.push(...listed(facts, FACT.prefer, label, around, (item) => (needs.has(item) ? undefined : said.noSuchNeed(label, item, `which is no need of "${entry?.name ?? is}"`, [...needs.keys()]))))
+
+  const arity = told(facts, FACT.arity)
+  const arities: readonly string[] = Object.values(ARITY)
+  if (arity !== undefined && arities.includes(arity)) pairs.push([SLOT.arity, word(arity)])
+  else if (arity !== undefined) around.keys.push(said.notTaken(label, FACT.arity, arity, said.oneOf(arities)))
+
+  if (isPart) never(FACT.per)
+  else pairs.push(...listed(facts, FACT.per, label, around, (item) => axisRefused(item, label, around)))
+
+  const parts = partsWritten(label, facts, around)
+  if (parts.length > 0) pairs.push([SLOT.parts, { kind: 'mapping', pairs: parts }])
+
+  const composes = entry?.composes ?? []
+  pairs.push(...listed(facts, FACT.without, label, around, (item) => (composes.includes(item) ? undefined : said.notTaken(label, FACT.without, item, composes.length > 0 ? said.oneOf(composes) : said.nothingToDoWithout))))
+
+  const holds = listed(facts, FACT.holds, label, around, () => undefined).map(([key, line]): Pair => [key, line.kind === 'list' ? listOf(line.items.flatMap((item) => (item.kind === 'text' ? asKey(item.text) || [] : []))) : line])
+  return [...pairs, ...holds]
+}
+
+/** Why an axis of `per` is not written: it is none, or the card names no value for it. The second is said among what names a thing that is not in the file. */
+function axisRefused(item: string, label: string, { said, axes, gone }: Around): string | undefined {
+  const axis = Object.values(AXIS).find((each) => each === item)
+  if (axis === undefined) return said.notTaken(label, FACT.per, item, said.oneOf(Object.values(AXIS)))
+  if (axes.has(axis)) return undefined
+  gone.push(said.noScope(label, axis))
+  return ''
+}
+
+/** The parts of a slot, each by a slot's rules from the facts that name it. */
+function partsWritten(label: string, facts: Facts, around: Around): Pair[] {
+  const byPart = new Map<string, Record<string, string>>()
+  for (const [fact, text] of Object.entries(facts)) {
+    const part = partOf(fact)
+    if (part) byPart.set(part.part, { ...byPart.get(part.part), [part.fact]: text })
+  }
+  const pairs: Pair[] = []
+  for (const [part, own] of byPart) {
+    const name = `${label}: ${part}`
+    const is = told(own, FACT.is)
+    const why = asKey(part) !== part ? around.said.keptWord(name, part) : part.length > MOST.key ? around.said.longKey(name, part.length) : whyNotWritten(name, is, own, around)
+    if (why !== undefined || is === undefined) around.keys.push(why ?? around.said.noIs(name))
+    else pairs.push([part, { kind: 'mapping', pairs: slotPairs(name, is, own, around, true) }])
+  }
+  return pairs
+}
