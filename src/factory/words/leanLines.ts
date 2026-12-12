@@ -364,8 +364,8 @@ export const TEXT = 'Text'
 
 /** Build's own button of the line, apart from the three: it plays one piece of work through the drawing, by the command of the key P, and is lit while the work plays. */
 export const PLAY = 'Play'
-/** What that button says while it is grey, after its name at a rest of the pointer and at a press: no connector that work travels along joins two shapes yet, so a run would have no step. */
-export const NOTHING_TO_PLAY = 'Nothing to play yet: connect two shapes.'
+/** What that button says while it is grey, after its name at a rest of the pointer and at a press: no connector that work travels along joins two shapes yet, so a run would have no step, and no loop is drawn. The classic interface says the same words. */
+export { NOTHING_TO_PLAY } from './nothingPlays.ts'
 /** What it says instead where such a connector joins two shapes, but the one piece of work would start at a shape that none leaves, and end there. `shape`: that shape as a sentence names it. */
 export const nothingToPlayFrom = (shape: string): string => `Nothing to play yet: work starts at ${shape} and has nowhere to go.`
 

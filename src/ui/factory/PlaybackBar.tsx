@@ -7,6 +7,7 @@ import { commandUnavailable } from '../../commands/meta'
 import { startPresenting } from '../../commands/present'
 import { getCommand, isEnabled } from '../../commands/registry'
 import { factoryGraph, RUN_SPEEDS, useRun } from '../../factory'
+import { useLoopsAlone } from '../../sim/loopsPlay'
 import { useDoc } from '../../store/docStore'
 import { useRunDebug } from '../../store/runDebug'
 import { isBuiltInView, useUI } from '../../store/uiStore'
@@ -61,6 +62,7 @@ export function PlaybackBar() {
   const run = useRun((s) => s.run)
   const status = useRun((s) => s.status)
   const playing = useRun((s) => s.playing)
+  const loopsAlone = useLoopsAlone((s) => s.playing)
   const motion = useRun((s) => s.motion)
   const time = useRun((s) => s.time)
   const beat = useRun((s) => s.beat)
@@ -92,12 +94,14 @@ export function PlaybackBar() {
   const folded = fit.level >= 2
   const speedInMenu = fit.level >= 3
 
+  // Lit while the loops play alone too: no run is on the stage then, and the bar stays as it is at rest.
+  const plays = playing || loopsAlone
   const play = (
     <BarButton
       command="run.toggle"
-      icon={playing ? <Pause /> : <Play />}
-      label={playWords(playing, motion)}
-      active={playing}
+      icon={plays ? <Pause /> : <Play />}
+      label={playWords(plays, motion)}
+      active={plays}
       otherwise={() => useRun.getState().toggle()}
     />
   )

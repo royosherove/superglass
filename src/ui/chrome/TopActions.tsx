@@ -1,5 +1,6 @@
 import { BotMessageSquare, CircleQuestionMark, Download, GraduationCap, Moon, Pause, Play, Sun } from 'lucide-react'
 import { useRun } from '../../factory'
+import { useLoopsAlone } from '../../sim/loopsPlay'
 import { useSim } from '../../sim/simStore'
 import { useUI } from '../../store/uiStore'
 import type { AppMode } from '../../store/uiStore'
@@ -48,8 +49,9 @@ export function TopActions() {
   const appMode = useUI((s) => s.appMode)
   const flowing = useSim((s) => s.playing)
   const running = useRun((s) => s.playing)
+  const loopsAlone = useLoopsAlone((s) => s.playing)
   const motion = useRun((s) => s.motion)
-  const playing = appMode === 'factory' ? running : flowing
+  const playing = appMode === 'factory' ? running || loopsAlone : flowing
   const said = playWords(appMode, motion, playing)
   const theme = useUI((s) => s.theme)
   const chatting = useUI((s) => s.sidePanel === 'agent')

@@ -1,6 +1,7 @@
 import { editableScenario, engine, factoryGraph, openScenario, outcomeWords, pickScenario, RUN_SPEEDS, runBeats, runReader, stageLeast, stageMoment, stageScope, useRun } from '../../factory'
 import type { RunPart } from '../../factory'
 import { HANDED_REFUSALS } from '../../factory'
+import { playable } from '../../factory/playable'
 import type { Beat, CaseSummary } from '../../factory/engine'
 import { LENSES } from '../../factory/lenses'
 import { NO_LUCK, NO_LUCK_IN_A_TOUR } from '../../factory/lucks'
@@ -11,6 +12,7 @@ import { factoryOf, hasLoad, isTour, scenariosOf } from '../../model/factory'
 import type { FactoryRun, ID, Scenario, ScenarioChange, ScenarioStart, ScenarioStep, Selection, StationId } from '../../model/types'
 import { FACTORY_LIMITS, LIMITS } from '../../model/validate'
 import { saveRunToFile } from '../../persistence'
+import { LOOPS_HELD, playLoopsAlone, useLoopsAlone, whyNoLoopTravels } from '../../sim/loopsPlay'
 import { useDoc } from '../../store/docStore'
 import { FACTORY_LENSES, FACTORY_VIEWS, isBuiltInView, useUI } from '../../store/uiStore'
 import type { AnyView, FactoryLens, FactoryView } from '../../store/uiStore'
@@ -1432,6 +1434,31 @@ function shellCommands(): CommandDef[] {
 }
 
 /**
+ * Play or pause, the key P: what plays is paused, the run and the loops alike. Where nothing plays, the run plays
+ * as always wherever a piece of work would take a step (../../factory/playable.ts). Where it would take none, a
+ * run would have nothing to show: there the loops play alone if one would travel (../../sim/loopsPlay.ts), with
+ * no run made; a loop that is held says what holds it; and with no loop the run's own Play answers.
+ */
+function playOrPause(): void {
+  const run = useRun.getState()
+  const loopsPlayed = playLoopsAlone(false)
+  if (run.playing) run.pause()
+  else if (!loopsPlayed) {
+    // The loops are asked only where no piece of work would take a step.
+    const loops = playable(factoryGraph(), openScenario()).can ? 'none' : whyNoLoopTravels()
+    if (loops === null) playLoopsAlone(true)
+    else if (loops === 'none') run.play()
+    else toast(LOOPS_HELD[loops])
+  }
+}
+
+/** Back to the start, Shift+P. Loops that played alone stop, and no run is made for that: a run is taken back where one is on the stage, or nothing played. */
+function backToStart(): void {
+  const loopsPlayed = playLoopsAlone(false)
+  if (!loopsPlayed || useRun.getState().run) useRun.getState().restart()
+}
+
+/**
  * The playback. The commands that only move the playhead (play, back to the start, the steps, the speed) run
  * while the stage swaps one diagram for another (`duringSwap`): a story that goes into the diagram inside a
  * shape swaps diagrams by itself, and a key pressed or held just then must not be lost (section 11, point 10).
@@ -1445,8 +1472,8 @@ function runCommands(): CommandDef[] {
       keys: ['P'],
       keywords: 'start stop run simulate simulation animate work playback resume halt story',
       duringSwap: true,
-      run: () => useRun.getState().toggle(),
-      checked: () => useRun.getState().playing,
+      run: playOrPause,
+      checked: () => useRun.getState().playing || useLoopsAlone.getState().playing,
       // "play" typed whole is this command, the key P's, as before "Play all the work from the start" came with its shorter title.
       meta: { hint: () => `“${openScenario().name}”`, names: ['Play'] },
     },
@@ -1457,7 +1484,7 @@ function runCommands(): CommandDef[] {
       keys: ['Shift+P'],
       keywords: 'rewind reset beginning first restart stop scenario run playback',
       duringSwap: true,
-      run: () => useRun.getState().restart(),
+      run: backToStart,
       meta: { hint: 'Pauses the scenario and goes back to its first moment' },
     },
     {

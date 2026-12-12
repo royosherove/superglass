@@ -204,6 +204,10 @@ export interface Stood {
   side: Side
   /** How wide it is against its shape on the screen, since a zoom first carried it; null before that: the rule of a model that comes. */
   ofShape: number | null
+  /** Where it stood in the frame before: how wide it was asked to be, and its shape's box then. */
+  before?: Pick<Placed, 'width' | 'shape'>
+  /** It is in hand, or on its way back: it changes no side under the pointer. */
+  inHand?: boolean
 }
 
 /**
@@ -219,20 +223,62 @@ function widthsCarried(ofShape: number, shapeWidth: number): number[] {
 }
 
 /**
+ * The widest that `place` has a place for, from `least` to `most` pixels, to within `SETTLED_WITHIN`; null where
+ * it has none for `least`. Where it has one for `most` that is the one look it takes.
+ */
+function widest(least: number, most: number, place: (width: number) => Placed | null): Placed | null {
+  let held = place(most) ?? (least < most ? place(least) : null)
+  for (let over = most; held && over - held.width > SETTLED_WITHIN; ) {
+    const half = (held.width + over) / 2
+    const tried = place(half)
+    if (tried) held = tried
+    else over = half
+  }
+  return held
+}
+
+/**
  * Where a model that stands already is placed: on the side it stands on for as long as that side is a place,
  * else on the first of the other sides that is one, in the order of a model that comes (`sidesTried`), which is
- * its side from then on. So it does not go back over its shape when there is room again. One that a zoom
- * carries is the largest of its widths (`widthsCarried`) that is a place on the side. Null where no side has room.
+ * its side from then on. So it does not go back over its shape when there is room again. In hand, one that a
+ * zoom carries is the largest of its widths (`widthsCarried`) that is a place on the side.
+ *
+ * One that a zoom carries and that is not in hand is told the frame before. While its shape is drawn wider than
+ * then it is as wide against its shape as it was (`ofShape`) where its side holds that, else as wide as its side
+ * holds, and never narrower than in the frame before. While its shape is drawn narrower, or as wide, it is
+ * never wider than in the frame before, nor than `ofShape` of its shape. It leaves its side only in a frame in
+ * which that side no longer holds its width: then it takes the side that holds the widest model, its own first
+ * among equals, and is as wide there as that side holds. So it gets narrower only where no side holds the width
+ * it had, and never under `LEAST_WIDTH`. Null where no side has room.
  */
 export function placeStanding(stood: Stood, top: Vec3, corners: readonly Vec3[], model: readonly Vec3[], sight: Sight, room: Room, round: readonly Vec3[] = model): Placed | null {
-  const widths = stood.ofShape === null ? [undefined] : widthsCarried(stood.ofShape, drawn(corners, sight).width)
-  for (const side of [stood.side, ...sidesTried(room.handles).filter((other) => other !== stood.side)]) {
-    for (const width of widths) {
-      const placed = placeModel(top, corners, model, sight, room, round, { times: 1, side, width })
-      if (placed) return placed
+  const on = (side: Side, width?: number): Placed | null => placeModel(top, corners, model, sight, room, round, { times: 1, side, width })
+  const sides = [stood.side, ...sidesTried(room.handles).filter((other) => other !== stood.side)]
+  const { ofShape, before } = stood
+  if (ofShape === null || !before || stood.inHand) {
+    const widths = ofShape === null ? [undefined] : widthsCarried(ofShape, drawn(corners, sight).width)
+    for (const side of sides) {
+      for (const width of widths) {
+        const placed = on(side, width)
+        if (placed) return placed
+      }
     }
+    return null
   }
-  return null
+  const shapeWidth = drawn(corners, sight).width
+  // No wider model has a place on any side (`isPlace`).
+  const canvas = room.width - 2 * EDGE
+  const asked = Math.min(canvas, Math.max(LEAST_WIDTH, ofShape * shapeWidth))
+  const most = shapeWidth > before.shape.width ? asked : Math.min(asked, before.width)
+  const kept = widest(Math.min(before.width, most), most, (width) => on(stood.side, width))
+  if (kept) return kept
+  let roomiest: Placed | null = null
+  for (const side of sides) {
+    const held = widest(roomiest?.width ?? LEAST_WIDTH, canvas, (width) => on(side, width))
+    if (held && (!roomiest || held.width > roomiest.width)) roomiest = held
+  }
+  const { side, width } = roomiest ?? {}
+  return side && width && width > most ? widest(LEAST_WIDTH, most, (narrower) => on(side, narrower)) : roomiest
 }
 
 /** A placed model at `size` of its size about its foot: the foot stays where it is drawn, and the rest is on the far side of it from the shape. */

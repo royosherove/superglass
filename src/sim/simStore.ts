@@ -1,14 +1,14 @@
 import { create } from 'zustand'
 import { shortcutLabel } from '../commands/registry'
 import { pauseFlowAtBreak } from '../factory/breakStop'
-import { LESS_MOTION_HOLDS_LOOPS, LOOPS_PLAY_IN_2D, NOTHING_TO_PLAY } from '../factory/words/nothingPlays'
+import { NOTHING_TO_PLAY } from '../factory/words/nothingPlays'
 import type { ID } from '../model/types'
 import { useDoc } from '../store/docStore'
 import { useUI } from '../store/uiStore'
 import type { FlowSnapshot, FlowStats } from './engine'
 import { shapesNamed } from './flowEvents'
 import { layHandle } from './handle'
-import { whyNoLoopTravels } from './loopsPlay'
+import { playRefused } from './loopsPlay'
 import {
   connectLiveFeed,
   DEFAULT_FEED_URL,
@@ -196,21 +196,6 @@ function nothingToPlay(): string | null {
 /** What `nothingToPlay` says of a drawing with no connector at all. */
 const NO_CONNECTORS = 'Connect some shapes first: data flows along connectors.'
 
-/** What Play says of a loop that would be drawn and does not travel now. */
-const LOOPS_HELD = { view3d: LOOPS_PLAY_IN_2D, lessMotion: LESS_MOTION_HOLDS_LOOPS } as const
-
-/**
- * Why Play is refused where the data flow has nothing to play (`problem`); null where a loop would travel, which
- * Play then plays alone. A loop that is held names what holds it; with no loop and no connector the sentence
- * names both ways to something that plays; else it is the data flow's own.
- */
-function playRefused(problem: string): string | null {
-  const held = whyNoLoopTravels()
-  if (held === null) return null
-  if (held !== 'none') return LOOPS_HELD[held]
-  return problem === NO_CONNECTORS ? NOTHING_TO_PLAY : problem
-}
-
 export const useSim = create<SimState>()((set, get) => ({
   playing: false,
   stats: readStats(false),
@@ -219,7 +204,8 @@ export const useSim = create<SimState>()((set, get) => ({
   play: () => {
     if (get().playing) return
     const problem = nothingToPlay()
-    const refused = problem && playRefused(problem)
+    // With no connector at all the sentence names both ways to something that plays; else it is the data flow's own.
+    const refused = problem && playRefused(problem === NO_CONNECTORS ? NOTHING_TO_PLAY : problem)
     if (refused) {
       say(refused)
       return

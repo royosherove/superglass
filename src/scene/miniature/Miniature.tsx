@@ -88,13 +88,13 @@ const UNIT_ROUND = new CylinderGeometry(1, 1, 1, ROUND_POINTS)
 const GOES_WITH_ANOTHER: ReadonlySet<string> = new Set(['Shift', 'Control', 'Alt', 'AltGraph', 'Meta', 'CapsLock'])
 
 /** Where the model of the diagram inside a shape stands in this frame, and grown where `grows` asks for it of the place it has; null where it has no place. What floats on the canvas is read once for both. */
-function placedOver(doc: ArchDocument, node: NodeItem, { model, round, small: stood, ofShape }: Standing, camera: Camera, size: { width: number; height: number }, scene: Object3D, grows: (small: Placed) => boolean): Places | null {
+function placedOver(doc: ArchDocument, node: NodeItem, { model, round, small: stood, ofShape, inHand, grown }: Standing, camera: Camera, size: { width: number; height: number }, scene: Object3D, grows: (small: Placed) => boolean): Places | null {
   const corners = shapeCorners(doc, node)
   const top = { x: node.position.x, y: Math.max(...corners.map((corner) => corner.y)), z: node.position.z }
   const sight = sightOf(camera, top, size)
   if (!sight) return null
   const room = roomOf(size, node.id, scene, sight.draws)
-  const small = stood ? placeStanding({ side: stood.side, ofShape }, top, corners, model.corners, sight, room, round.points) : placeModel(top, corners, model.corners, sight, room, round.points)
+  const small = stood ? placeStanding({ side: stood.side, ofShape, before: stood, inHand: inHand || grown > 0 }, top, corners, model.corners, sight, room, round.points) : placeModel(top, corners, model.corners, sight, room, round.points)
   return small && { small, grown: grows(small) ? placeGrown(small, top, corners, model.corners, sight, room, round.points) : null }
 }
 

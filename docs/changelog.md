@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- In the 2D view, Play also plays a diagram that has loops and no connectors: the small arrowheads travel
+  round each loop until you pause or stop.
 - In the 2D view, hold Ctrl (Cmd on a Mac) and drag one of a shape's dots to another shape to make a loop
   between them. A loop that would overlap another is not made, and the status bar says why.
 - In the 3D view, the small 3D model next to a shape stays and keeps turning while you zoom in or out.

@@ -190,7 +190,7 @@ describe('the words of the simple UI’s two lines', () => {
       CONNECT: 'Connect',
       TEXT: 'Text',
       PLAY: 'Play',
-      NOTHING_TO_PLAY: 'Nothing to play yet: connect two shapes.',
+      NOTHING_TO_PLAY: 'Nothing to play yet: connect two shapes, or add a loop.',
       nothingToPlayFrom: expect.any(Function),
       SHAPES: 'Shapes',
       SHAPE_FIELD: 'Type what you need: person, AI agent, queue.',

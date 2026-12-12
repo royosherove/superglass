@@ -1,4 +1,6 @@
+import { create } from 'zustand'
 import { movieDrives } from '../factory/movie/driving'
+import { LESS_MOTION_HOLDS_LOOPS, LOOPS_PLAY_IN_2D } from '../factory/words/nothingPlays'
 import { layoutHomeLoops } from '../geometry/homeLoopLayout'
 import type { LaidHomeLoop } from '../geometry/homeLoopLayout'
 import type { ArchDocument, ID } from '../model/types'
@@ -8,6 +10,7 @@ import { getDoc } from '../store/docStore'
 import { drawsHomeLoops } from '../store/drawsHomeLoops'
 import { shapesShownIn } from '../store/selectors'
 import { useUI } from '../store/uiStore'
+import { wakeScene } from './runtime'
 
 /*
  * WHETHER A LOOP WOULD TRAVEL ON THE STAGE NOW: what Play asks where nothing else would play. While it plays,
@@ -49,4 +52,33 @@ export function whyNoLoopTravels(): NoLoopTravels | null {
   if (![...laidHomeLoops(doc, shapesShownIn(doc, shownNodeIds)).values()].some(carries)) return 'none'
   if (!drawsHomeLoops(viewMode)) return 'view3d'
   return lessMotionHolds() ? 'lessMotion' : null
+}
+
+/** What Play says of a loop that would be drawn and does not travel now. */
+export const LOOPS_HELD = { view3d: LOOPS_PLAY_IN_2D, lessMotion: LESS_MOTION_HOLDS_LOOPS } as const
+
+/**
+ * What Play says where nothing else would play (`otherwise`: why nothing else does); null where a loop would
+ * travel, which Play then plays alone. A loop that is held names what holds it.
+ */
+export function playRefused(otherwise: string): string | null {
+  const held = whyNoLoopTravels()
+  if (held === null) return null
+  return held === 'none' ? otherwise : LOOPS_HELD[held]
+}
+
+/**
+ * In AI factory, whether the loops alone play: Play was pressed where no piece of work would take a step and a
+ * loop would travel. No run is made for it. On a plain diagram the data flow's own Play says it (./simStore.ts).
+ */
+export const useLoopsAlone = create<{ playing: boolean }>(() => ({ playing: false }))
+
+/** Plays the loops alone in AI factory, or ends that; true where they played until now. */
+export function playLoopsAlone(playing: boolean): boolean {
+  const played = useLoopsAlone.getState().playing
+  if (played !== playing) {
+    useLoopsAlone.setState({ playing })
+    wakeScene()
+  }
+  return played
 }

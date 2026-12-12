@@ -12,6 +12,8 @@ import { takeRunOff } from '../../factory/runStore'
 import { CONNECT, MORE, NOTHING_TO_PLAY, nothingToPlayFrom, PLAY, PRESSED_WORDS_STOPPED, SHAPE, SHAPE_SAYS, SHAPES, TEXT, TOOL_LINE_STOPPED, TOOLS, WHAT_IT_DOES } from '../../factory/words/leanLines'
 import { createDocument, createLayer, createNode } from '../../model/defaults'
 import { asSentence, kindName } from '../../model/shapeWords'
+import { LESS_MOTION_HOLDS_LOOPS, LOOPS_PLAY_IN_2D } from '../../factory/words/nothingPlays'
+import { somethingPlays } from '../../sim/pulse'
 import { useDoc } from '../../store/docStore'
 import { chooseShell, startShell } from '../../store/shellChoice'
 import { useUI } from '../../store/uiStore'
@@ -368,6 +370,34 @@ describe('“Play” on the tool line of the simple UI', () => {
       expect([said(), ran, run().run, run().playing], name).toEqual([[NOTHING_TO_PLAY], [], null, false])
       act(() => useUI.setState({ toasts: [] }))
     }
+  })
+
+  it('is live on two shapes with one loop and no connector: a press plays the loops alone and lights it, with no run made and nothing said; the next press pauses', () => {
+    act(() => page.root.render(<ToolLine />))
+    drawn(['a', 'b'])
+    act(() => void useDoc.getState().addHomeLoop({ home: 'a', end: 'b' }))
+    expect([grey(), isLit()]).toEqual([false, false])
+    press(play()!)
+    expect([grey(), isLit(), somethingPlays(), run().run, said()]).toEqual([false, true, true, null, []])
+    press(play()!)
+    expect([grey(), isLit(), somethingPlays(), run().run, said()]).toEqual([false, false, false, null, []])
+  })
+
+  it('is grey on that drawing where the loop is held, with the sentence that says what holds it: the 3D view, and less motion asked of the system', () => {
+    act(() => page.root.render(<ToolLine />))
+    drawn(['a', 'b'])
+    act(() => void useDoc.getState().addHomeLoop({ home: 'a', end: 'b' }))
+    act(() => useUI.setState({ viewMode: '3d' }))
+    press(play()!)
+    expect([grey(), isLit(), said(), run().run]).toEqual([true, false, [LOOPS_PLAY_IN_2D], null])
+    act(() => useUI.setState({ viewMode: '2d', toasts: [] }))
+    expect(grey()).toBe(false)
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('prefers-reduced-motion') }))
+    drawn(['a', 'b'])
+    act(() => void useDoc.getState().addHomeLoop({ home: 'a', end: 'b' }))
+    press(play()!)
+    expect([grey(), isLit(), said(), run().run]).toEqual([true, false, [LESS_MOTION_HOLDS_LOOPS], null])
+    vi.unstubAllGlobals()
   })
 
   it('is grey where the work would start at a shape that leads nowhere, a lone shape before two connected ones: its tip ends in the sentence that names that shape; a press says that sentence, once however often it is pressed, runs no command and makes no run; once a hand-off leaves the lone shape it is live', () => {

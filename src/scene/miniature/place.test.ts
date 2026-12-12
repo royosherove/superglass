@@ -297,6 +297,122 @@ describe('where a small model that a zoom carries is placed', () => {
   })
 })
 
+describe('where a small model stands from frame to frame of a zoom', () => {
+  /** A frame of the stage: how many pixels a unit takes, and how far down the canvas the top of the shape is drawn. */
+  interface Frame {
+    pixels: number
+    y: number
+    x?: number
+  }
+  /** One frame after another, each told where the model stood in the frame before that had a place for it. */
+  function carried(came: Placed, frames: readonly Frame[], space: Room = room(), inHand = false, ofShape = came.width / came.shape.width): (Placed | null)[] {
+    let before = came
+    return frames.map(({ pixels, y, x = 640 }) => {
+      const placed = placeStanding({ side: before.side, ofShape, before, inHand }, TOP, SHAPE, MODEL, sight({ pixels, at: { x, y } }), space)
+      before = placed ?? before
+      return placed
+    })
+  }
+  const widths = (placed: readonly (Placed | null)[]): number[] => placed.map((one) => one?.width ?? 0)
+  const sides = (placed: readonly (Placed | null)[]): (Side | undefined)[] => placed.map((one) => one?.side)
+  /** A tenth nearer with every frame. */
+  const nearer = (frames: number, y: (frame: number) => number): Frame[] => Array.from({ length: frames }, (_, frame) => ({ pixels: 1.1 ** (frame + 1), y: y(frame + 1) }))
+  /** 100 pixels under the top of the canvas a model 640 wide has a place over the shape, and no wider one. */
+  const UNDER_TOP = (): number => 100
+  /** The top of the shape goes up the canvas as it is drawn larger: the room over it gets less, 40 pixels of the model's width a frame. */
+  const RISING = (frame: number): number => 100 - 4 * frame
+  const came = (y = 100): Placed => placeModel(TOP, SHAPE, MODEL, sight({ at: { x: 640, y } }), room())!
+
+  it('through a zoom in it is never narrower than in the frame before, and it keeps its side while that side holds the width it had', () => {
+    const frames = carried(came(), nearer(16, UNDER_TOP))
+    const wide = widths(frames)
+    wide.forEach((width, frame) => expect(width).toBeGreaterThanOrEqual(wide[frame - 1] ?? 210))
+    // As wide against its shape as it was while there is room for that, then as wide as its side holds.
+    expect(wide[10]).toBeCloseTo(210 * 1.1 ** 11)
+    expect(wide[15]).toBeCloseTo(640, 0)
+    expect(new Set(sides(frames))).toEqual(new Set(['above']))
+  })
+
+  it('where its side no longer holds the width it had it takes the side that holds the widest model, once, and is no narrower there', () => {
+    const frames = carried(came(), nearer(16, RISING))
+    const wide = widths(frames)
+    wide.forEach((width, frame) => expect(width).toBeGreaterThanOrEqual(wide[frame - 1] ?? 210))
+    // Right of the shape, the next side of a model that comes, has room for that frame's width too: under the shape there is room for more.
+    expect(sides(frames)).toEqual([...Array.from({ length: 6 }, () => 'above'), ...Array.from({ length: 10 }, () => 'below')])
+    expect(wide[15]).toBeCloseTo(210 * 1.1 ** 16)
+  })
+
+  it('it gets narrower only where no side holds the width it had: as wide as a side holds, never under the least width, and it has a place again when a side has room', () => {
+    // Under a shape at the top of a narrow canvas 140 pixels high: room for a model 340, 260, 220 and 164 wide.
+    const space = room([], { ...NARROW, height: 140 })
+    const under = placeModel(TOP, SHAPE, MODEL, sight({ at: { x: 200, y: 30 } }), space)!
+    expect(under.side).toBe('below')
+    const frames = carried(under, [1.2, 1.3, 1.44, 1.3].map((pixels) => ({ pixels, y: 30, x: 200 })), space)
+    expect(frames[0]?.width).toBeCloseTo(210 * 1.2)
+    expect(frames[1]?.width).toBeCloseTo(220, 0)
+    expect(frames[2]).toBeNull()
+    expect(frames[3]?.width).toBeCloseTo(220, 0)
+    expect(LEAST_WIDTH).toBe(200)
+  })
+
+  it('through a zoom out it is never wider than in the frame before, keeps the side it took and ends as wide as it came', () => {
+    for (const [y, side] of [[RISING, 'below'], [UNDER_TOP, 'above']] as const) {
+      const inward = nearer(16, y)
+      const taken = carried(came(), inward).at(-1)!
+      const outward = [...inward.slice(0, -1).reverse(), { pixels: 1, y: 100 }]
+      const frames = carried(taken, outward, room(), false, 1.4)
+      // It holds its width until its shape is so small that this is its width against it, then gets narrower with its shape.
+      frames.forEach((one, frame) => expect(one?.width).toBeCloseTo(Math.min(taken.width, 210 * outward[frame].pixels)))
+      expect(new Set(sides(frames))).toEqual(new Set([side]))
+      expect(frames.at(-1)?.width).toBeCloseTo(210)
+    }
+  })
+
+  it('while the view rests it keeps its width and its side, and is placed once', () => {
+    const last = nearer(16, UNDER_TOP).at(-1)!
+    const stood = carried(came(), nearer(16, UNDER_TOP)).at(-1)!
+    let looks = 0
+    const seen = sight({ pixels: last.pixels, at: { x: 640, y: last.y } })
+    const rests = placeStanding({ side: stood.side, ofShape: 1.4, before: stood }, TOP, SHAPE, MODEL, { ...seen, draws: (point) => (looks++, seen.draws(point)) }, room())
+    expect(rests?.width).toBe(stood.width)
+    expect(rests?.side).toBe(stood.side)
+    let forOnePlace = 0
+    placeModel(TOP, SHAPE, MODEL, { ...seen, draws: (point) => (forOnePlace++, seen.draws(point)) }, room(), MODEL, { times: 1, side: stood.side, width: stood.width })
+    expect(looks).toBe(forOnePlace + SHAPE.length)
+  })
+
+  it('it does not hop to and fro between two sides: six notches in and six out change its side once, where the one it stood on lost the width it had', () => {
+    // On a canvas 100 pixels high there is room right and left of the shape alone, 20 pixels more on the right.
+    const low = room([], { height: 100 })
+    const onTheLeft = placeStanding({ side: 'left', ofShape: null }, TOP, SHAPE, MODEL, sight({ at: { x: 630, y: 40 } }), low)!
+    const notches = [1, 2, 3, 4, 5, 6, 5, 4, 3, 2, 1, 0].map((notch) => ({ pixels: 1.2 ** notch, y: 40, x: 630 }))
+    expect(sides(carried(onTheLeft, notches, low))).toEqual([...Array.from({ length: 4 }, () => 'left'), ...Array.from({ length: 8 }, () => 'right')])
+  })
+
+  it('in hand it changes no side: it is the largest of its tenths that has a place on its side, as before', () => {
+    const [inHand] = carried({ ...came(), width: 372 }, [{ pixels: 1.1 ** 7, y: RISING(7) }], room(), true, 1.4)
+    expect(inHand?.side).toBe('above')
+    expect(inHand?.width).toBeCloseTo(0.8 * 210 * 1.1 ** 7)
+  })
+
+  it('no frame of a zoom looks through the camera more often than for 59 places', () => {
+    let most = 0
+    let looks = 0
+    const ofShape = 1.4
+    let before = came()
+    for (const { pixels, y } of nearer(16, RISING)) {
+      const seen = sight({ pixels, at: { x: 640, y } })
+      looks = 0
+      before = placeStanding({ side: before.side, ofShape, before }, TOP, SHAPE, MODEL, { ...seen, draws: (point) => (looks++, seen.draws(point)) }, room()) ?? before
+      most = Math.max(most, looks)
+    }
+    let forOnePlace = 0
+    placeModel(TOP, SHAPE, MODEL, { ...sight(), draws: (point) => (forOnePlace++, sight().draws(point)) }, room())
+    expect(most).toBeGreaterThan(forOnePlace)
+    expect(most).toBeLessThanOrEqual(59 * forOnePlace)
+  })
+})
+
 describe('where the small model that turns stands', () => {
   const ROUND = roundOf(MODEL)
 

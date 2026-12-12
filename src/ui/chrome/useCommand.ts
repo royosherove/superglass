@@ -2,6 +2,7 @@ import { useSyncExternalStore } from 'react'
 import { getCommand, isEnabled, onCommandsChanged } from '../../commands/registry'
 import { useRun } from '../../factory'
 import { bridge } from '../../scene/bridge'
+import { useLoopsAlone } from '../../sim/loopsPlay'
 import { useSim } from '../../sim/simStore'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
@@ -106,6 +107,7 @@ function attach(): () => void {
     useDoc.subscribe(notify),
     useUI.subscribe(notify),
     useSim.subscribe(notify),
+    useLoopsAlone.subscribe(notify),
     // Ten times a second while a run plays (the playhead is published that often): a handful of cheap reads.
     useRun.subscribe(notify),
     onCommandsChanged(notify),

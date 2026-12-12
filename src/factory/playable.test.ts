@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { factory, scenario } from '../../factory/engine/testkit'
-import type { ConnectorSpec, ShapeSpec } from '../../factory/engine/testkit'
-import type { FactoryGraph } from '../../factory/engine/types'
-import type { Scenario } from '../../model/types'
+import { factory, scenario } from './engine/testkit'
+import type { ConnectorSpec, ShapeSpec } from './engine/testkit'
+import type { FactoryGraph } from './engine/types'
+import type { Scenario } from '../model/types'
 import { playable } from './playable'
 
 /*

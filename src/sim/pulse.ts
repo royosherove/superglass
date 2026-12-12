@@ -5,6 +5,7 @@ import type { ID } from '../model/types'
 import type { WorkingLook } from '../runDebug/working'
 import { useDoc } from '../store/docStore'
 import { flowBeat, flowWorking } from './dwell'
+import { useLoopsAlone } from './loopsPlay'
 import { flowEngine, flowStandsDown } from './runtime'
 import { useSim } from './simStore'
 
@@ -53,18 +54,19 @@ export function workingBeat(): number {
  * - In AI factory, for the run: it plays, a step is gliding, a pulse is fading (`playbackIsAnimating`). The data
  *   flow asks for nothing there: it is not stepped, so the packets and pulses it holds cannot change, however
  *   long the interface stays up.
+ *   The loops alone ask for frames there while they play (./loopsPlay.ts).
  */
 export function flowIsAnimating(): boolean {
   if (playbackIsAnimating()) return true
-  return !flowStandsDown() && (useSim.getState().playing || flowEngine.active)
+  return flowStandsDown() ? useLoopsAlone.getState().playing : useSim.getState().playing || flowEngine.active
 }
 
 /**
- * Whether it plays: in Basic the data flow, in AI factory the run on the stage. A step taken while it is paused,
- * a packet that moves on its own and a pulse that still fades are not playing.
+ * Whether it plays: in Basic the data flow, in AI factory the run on the stage or the loops alone. A step taken
+ * while it is paused, a packet that moves on its own and a pulse that still fades are not playing.
  */
 export function somethingPlays(): boolean {
-  return flowStandsDown() ? useRun.getState().playing : useSim.getState().playing
+  return flowStandsDown() ? useRun.getState().playing || useLoopsAlone.getState().playing : useSim.getState().playing
 }
 
 /** The speed that it plays at: in Basic the data flow's, which the diagram keeps; in AI factory the run's. */

@@ -1133,7 +1133,7 @@ the rest, Esc folds it back into the shape, and several shapes can share one dia
   presents, a picture or a clip is made, a run plays, a gesture is under way, a name is typed, or a dialog, a
   menu or the list of commands is open. When that stops being true the model is hidden at once and comes back
   only after the pointer moves and rests again. A zoom of the person keeps the standing model beside its shape,
-  as large against it as it was, and every other move of the view takes it away: the rig says which frames are
+  as large against it as it was or as large as there is room for beside the shape, and every other move of the view takes it away: the rig says which frames are
   a zoom (`viewDrawn`, `src/scene/interaction/viewAtHand.ts`). `motion.ts` reckons by the clock how the model pops up, turns, grows under the pointer
   and shrinks away. The turn asks its frames by a timer, about thirty a second; it stops while the page is
   hidden, after a minute without a pointer move and on a slow stage. With less motion asked the model is whole
@@ -3283,7 +3283,8 @@ window" says which file holds what.
   command that plays one piece of work, lit while it plays, and grey, saying why at a rest of the pointer and at
   a press, until a connector that work travels along leads on from the shape at which the engine would start
   that piece of work, and says at which shape that is where two others are connected (`playable` of
-  `playable.ts`, by the engine's `leadEnters`). The scenario is the first of Build's own rows of "More", and
+  `src/factory/playable.ts`, by the engine's `leadEnters`); it is live where a loop would travel too, and plays
+  the loops alone there (`whyNoLoopTravels` of `src/sim/loopsPlay.ts`). The scenario is the first of Build's own rows of "More", and
   once it is asked for there, by
   that row, by its command or by its key, the classic picker stands in the tool line before "Play" until Build
   is left (`scenarioAsked.ts`). AWS's door hangs on "Shape…" itself, the rail's own panel carried by a holder

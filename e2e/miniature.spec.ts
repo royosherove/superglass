@@ -1042,3 +1042,75 @@ test('after a zoom the stage draws no more than the steps of the turn, when the 
   expect((await modelSays(page)).turned).toBe(0)
   expect(errorsWithLess).toEqual([])
 })
+
+/** The box on the page of everything that a shape draws. */
+const shapeBoxOnPage = (page: Page, id: string): Promise<PageBox> =>
+  page.evaluate((nodeId) => {
+    const root = window.__app.bridge.root!
+    const shape = root.scene.getObjectByName(`node:${nodeId}`)!
+    const canvas = root.gl.domElement.getBoundingClientRect()
+    const box = { left: Infinity, top: Infinity, right: -Infinity, bottom: -Infinity }
+    shape.updateWorldMatrix(true, true)
+    shape.traverse((part: any) => {
+      if (!part.geometry || !part.visible) return
+      part.geometry.computeBoundingBox()
+      const { min, max } = part.geometry.boundingBox
+      for (const x of [min.x, max.x])
+        for (const y of [min.y, max.y])
+          for (const z of [min.z, max.z]) {
+            const seen = shape.position.clone().set(x, y, z).applyMatrix4(part.matrixWorld).project(root.camera)
+            box.left = Math.min(box.left, canvas.left + ((seen.x + 1) / 2) * canvas.width)
+            box.right = Math.max(box.right, canvas.left + ((seen.x + 1) / 2) * canvas.width)
+            box.top = Math.min(box.top, canvas.top + ((1 - seen.y) / 2) * canvas.height)
+            box.bottom = Math.max(box.bottom, canvas.top + ((1 - seen.y) / 2) * canvas.height)
+          }
+    })
+    return box
+  }, id)
+
+/** Over this shape the model is no narrower after each of five notches of the wheel; one fewer is held. */
+const NOTCHES_HELD = 4
+
+test('zooming in with the pointer on the shape, the small model does not get smaller from one notch to the next, stands clear of its shape and whole on the stage, and zooming out again it does not get larger and ends as wide as it came', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  const errors = await openApp(page, SAMPLE)
+  await viewAtRest(page)
+  const agent = await shapeNamed(page, AGENT)
+  const hand = await restOn(page, AGENT)
+  await expect.poll(() => models(page), { timeout: SOON }).toBe(1)
+  await modelOnPage(page)
+  await noteSizes(page)
+  const came = await roundWidth(page)
+
+  /** One notch of the wheel under the hand, which stays where it is; how wide the model is once the view rests and the model is whole. */
+  const afterNotch = async (nearer: boolean): Promise<number> => {
+    const before = { zoom: await zoomNow(page), turned: (await modelSays(page)).turned }
+    await page.mouse.wheel(0, nearer ? -100 : 100)
+    await viewAtRest(page)
+    const zoom = await zoomNow(page)
+    expect(nearer ? zoom / before.zoom : before.zoom / zoom).toBeCloseTo(1.2, 1)
+    expect(await models(page)).toBe(1)
+    const model = await modelOnPage(page)
+    wholeNearHand(model, hand)
+    expect(meet(model, await shapeBoxOnPage(page, agent))).toBe(false)
+    expect(await underTheHand(page)).toBe(agent)
+    expect((await modelSays(page)).turned).toBeGreaterThanOrEqual(before.turned)
+    return roundWidth(page)
+  }
+
+  let wide = came
+  for (let notch = 1; notch <= NOTCHES_HELD; notch++) {
+    const now = await afterNotch(true)
+    expect(now).toBeGreaterThan(notch === 1 ? came : wide - 1)
+    wide = now
+  }
+  for (let notch = 1; notch <= NOTCHES_HELD; notch++) {
+    const now = await afterNotch(false)
+    expect(now).toBeLessThan(wide + 1)
+    wide = now
+  }
+  expect(Math.abs(wide - came)).toBeLessThanOrEqual(3)
+  // The same model all the way: it was never drawn under its size again.
+  expect(await sizesNoted(page)).toEqual([1])
+  expect(errors).toEqual([])
+})
