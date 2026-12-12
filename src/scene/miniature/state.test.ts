@@ -92,20 +92,20 @@ describe('a pointer at rest on a shape', () => {
 })
 
 describe('what the model says to the card of the pointer', () => {
-  it('the card would lie on the model while the pointer is on it or it stands below its shape, and a listener hears each change once', () => {
+  it('the card would lie on the model while the pointer is on it or it does not stand above its shape, and a listener hears each change once', () => {
     let heard = 0
     const stop = onCardWouldCoverModel(() => heard++)
     expect(cardWouldCoverModel()).toBe(false)
-    sayOfModel({ below: true })
+    sayOfModel({ notAbove: true })
     expect([cardWouldCoverModel(), pointerOnModel(), heard]).toEqual([true, false, 1])
     sayOfModel({ pointerOn: true })
-    sayOfModel({ below: false })
+    sayOfModel({ notAbove: false })
     expect([cardWouldCoverModel(), pointerOnModel(), heard]).toEqual([true, true, 1])
     sayOfModel({ pointerOn: false })
     expect([cardWouldCoverModel(), heard]).toEqual([false, 2])
     stop()
-    sayOfModel({ below: true })
+    sayOfModel({ notAbove: true })
     expect(heard).toBe(2)
-    sayOfModel({ below: false })
+    sayOfModel({ notAbove: false })
   })
 })

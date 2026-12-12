@@ -1,13 +1,12 @@
 import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useRef, useState } from 'react'
 import { BoxGeometry } from 'three'
-import type { Camera, Group, Mesh } from 'three'
+import type { Camera, Group, Mesh, Object3D } from 'three'
 import { useRun } from '../../factory'
 import type { ArchDocument, ID, NodeItem, Vec3 } from '../../model/types'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { dialogStands, inFloatingLayer } from '../../ui/kit/focus'
-import { stageBars } from '../factory/stageText'
 import { shapeCorners } from '../hereMarker/corners'
 import { isPrimaryPress } from '../interaction/pointer'
 import { viewMovedSinceHand } from '../interaction/viewAtHand'
@@ -19,6 +18,7 @@ import { createModelMaker } from './make'
 import type { Model } from './make'
 import { placeModel } from './place'
 import type { Placed } from './place'
+import { roomOf } from './room'
 import { createModelPress, rayTaker } from './press'
 import type { ModelPress } from './press'
 import { sightOf } from './sight'
@@ -53,11 +53,11 @@ function boxRound(corners: readonly Vec3[]): Pick<Standing, 'middle' | 'size'> {
 }
 
 /** Where the model of the diagram inside a shape stands in this frame; null where it has no place. */
-function placedOver(doc: ArchDocument, node: NodeItem, model: Model, camera: Camera, size: { width: number; height: number }): Placed | null {
+function placedOver(doc: ArchDocument, node: NodeItem, model: Model, camera: Camera, size: { width: number; height: number }, scene: Object3D): Placed | null {
   const corners = shapeCorners(doc, node)
   const top = { x: node.position.x, y: Math.max(...corners.map((corner) => corner.y)), z: node.position.z }
   const sight = sightOf(camera, top, size)
-  return sight ? placeModel(top, corners, model.corners, sight, { ...size, bars: stageBars() }) : null
+  return sight ? placeModel(top, corners, model.corners, sight, roomOf(size, node.id, scene, sight.draws)) : null
 }
 
 /** What the stage, the hand and the maker of the models say now: every fact of `answers` is read here. */
@@ -139,7 +139,7 @@ export function Miniature() {
       over = null
       press = null
       before?.letGo()
-      sayOfModel({ below: false })
+      sayOfModel({ notAbove: false })
       over = next?.nodeId ?? null
       keep = createKeep()
       press = next ? createModelPress(next.nodeId, says) : null
@@ -292,7 +292,7 @@ export function Miniature() {
     }
   }, [gl, get, invalidate])
 
-  useFrame(({ camera, size }) => {
+  useFrame(({ camera, size, scene }) => {
     const group = holder.current
     if (!group || !standing || up.current !== standing) return
     // The view moved under a pointer at rest: the hand does not point at this model's shape any more.
@@ -301,9 +301,9 @@ export function Miniature() {
     if (wentUnfit.current()) return
     const doc = useDoc.getState().doc
     const node = doc.nodes[standing.nodeId]
-    const placed = node ? placedOver(doc, node, standing.model, camera, size) : null
+    const placed = node ? placedOver(doc, node, standing.model, camera, size, scene) : null
     drawn.current = placed
-    sayOfModel({ below: placed !== null && placed.box.y > placed.shape.y })
+    sayOfModel({ notAbove: placed !== null && placed.side !== 'above' })
     group.visible = placed !== null
     if (!placed) return
     group.position.set(placed.position.x, placed.position.y, placed.position.z)

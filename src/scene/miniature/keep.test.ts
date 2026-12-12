@@ -34,6 +34,16 @@ describe('the area a small model is kept in', () => {
     expect(kept(280, 350, below)).toBe(true)
     expect(kept(350, 300 - 8, below)).toBe(false)
   })
+
+  it('holds for a model beside its shape: the gap between them is kept, a place over the gap is not', () => {
+    // 28 pixels right of the shape, its middle level with the shape's.
+    const right = { x: 428, y: 290, width: 200, height: 60 }
+    expect(kept(414, 320, right)).toBe(true)
+    expect(kept(414, 296, right)).toBe(true)
+    expect(kept(528, 320, right)).toBe(true)
+    expect(kept(414, 290 - 8, right)).toBe(false)
+    expect(kept(300 - 8, 320, right)).toBe(false)
+  })
 })
 
 describe('how long a small model is kept', () => {

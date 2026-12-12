@@ -74,8 +74,8 @@ export function createRest(): Rest {
   }
 }
 
-/** What the scene says of the model that stands: the pointer is on it; it stands below its shape. */
-const said = { pointerOn: false, below: false }
+/** What the scene says of the model that stands: the pointer is on it; it stands right of, left of or below its shape, not above it. */
+const said = { pointerOn: false, notAbove: false }
 const listeners = new Set<() => void>()
 
 /** True while the pointer is on a small model: the model is the first thing a press there would land on. */
@@ -83,9 +83,9 @@ export const pointerOnModel = (): boolean => said.pointerOn
 
 /**
  * True while the card of the pointer (src/ui/whatIs) would lie on a small model: the pointer is on the model, or
- * the model stands below its shape, where that card comes.
+ * the model does not stand above its shape: beside the shape and below it is where that card comes.
  */
-export const cardWouldCoverModel = (): boolean => said.pointerOn || said.below
+export const cardWouldCoverModel = (): boolean => said.pointerOn || said.notAbove
 
 /** The scene says what has changed of the model that stands. Whoever listens hears where that moves the card. */
 export function sayOfModel(change: Partial<typeof said>): void {

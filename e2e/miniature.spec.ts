@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
-import { openApp, shapeOnPage, viewAtRest } from './helpers.ts'
+import { GAP } from '../src/scene/miniature/measures.ts'
+import { markerOn, openApp, shapeOnPage, viewAtRest } from './helpers.ts'
 
 /**
  * The small 3D model of the diagram inside a shape: in the 3D view a pointer at rest on such a shape raises it
@@ -426,5 +427,138 @@ test('a picture made while the small model stands does not show it, and the mode
   // The picture made while the model stands is the picture made at once after it, when none stands.
   expect(await picturesApart(page)).toBeLessThan(MOST_PIXELS_APART)
   expect(await models(page)).toBe(0)
+  expect(errors).toEqual([])
+})
+
+type PageBox = { left: number; top: number; right: number; bottom: number }
+
+const meet = (a: PageBox, b: PageBox): boolean => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom
+
+/** The stage's canvas on the page. */
+const canvasOnPage = (page: Page): Promise<PageBox> =>
+  page.evaluate(() => {
+    const { left, top, right, bottom } = window.__app.bridge.root!.gl.domElement.getBoundingClientRect()
+    return { left, top, right, bottom }
+  })
+
+/** Pans the view until the scene draws the shape's own place that far right of and under the canvas's top left corner. */
+async function bringTo(page: Page, id: string, at: { fromLeft?: number; fromRight?: number; fromTop: number }): Promise<void> {
+  const canvas = await canvasOnPage(page)
+  const want = { x: at.fromLeft === undefined ? canvas.right - (at.fromRight ?? 0) : canvas.left + at.fromLeft, y: canvas.top + at.fromTop }
+  // Under the lens one pan lands a few pixels off: the second takes them.
+  for (let pan = 0; pan < 3; pan++) {
+    const now = await placeInScene(page, id)
+    await page.evaluate(([dx, dy]) => window.__app.bridge.camera!.panBy(dx, dy, { animate: false }), [now.x - want.x, now.y - want.y])
+    await viewAtRest(page)
+  }
+  const now = await placeInScene(page, id)
+  expect(Math.hypot(now.x - want.x, now.y - want.y)).toBeLessThan(3)
+}
+
+/** The model stands beside the hand that is on its shape: level with it, and at least the gap off it on one side; which side. */
+function standsBeside(model: ModelOnPage, hand: { x: number; y: number }): 'right' | 'left' {
+  standsNextTo(model, hand)
+  expect(model.top).toBeLessThan(hand.y)
+  expect(model.bottom).toBeGreaterThan(hand.y)
+  const side = model.left > hand.x ? 'right' : 'left'
+  expect(side === 'right' ? model.left - hand.x : hand.x - model.right).toBeGreaterThanOrEqual(GAP)
+  return side
+}
+
+test('a shape at the top edge of the stage raises its small model beside it, whole on the stage and clear of the shape, and a click on the model opens the diagram inside', async ({ page }) => {
+  const errors = await openApp(page, SAMPLE)
+  await viewAtRest(page)
+  const agent = await shapeNamed(page, AGENT)
+  const inside = await page.evaluate((id) => {
+    const { doc } = window.__app.useDoc.getState()
+    return { id: doc.nodes[id].explodesTo as string, diagrams: Object.keys(doc.diagrams).length }
+  }, agent)
+
+  // Above the shape the model would leave the stage; right and left of it is room, and the shape's name takes one of the two where it stands beside the shape.
+  await bringTo(page, agent, { fromLeft: 350, fromTop: 35 })
+  const hand = await restOn(page, AGENT)
+  await expect.poll(() => models(page), { timeout: SOON }).toBe(1)
+  standsBeside(await modelOnPage(page), hand)
+
+  // The shape beside its model is still the shape's to take a click: it is selected, and nothing opens.
+  await page.mouse.click(hand.x, hand.y)
+  await expect.poll(() => selected(page), { timeout: SOON }).toEqual([agent])
+  expect(await openDiagram(page)).toBeNull()
+  await page.keyboard.press('Escape')
+  await expect.poll(() => selected(page), { timeout: SOON }).toEqual([])
+
+  // The hand leaves, rests anew and goes to the model: a click on it goes inside, and makes no diagram.
+  await page.mouse.move(hand.x - 200, hand.y + 300, { steps: 4 })
+  const again = await restOn(page, AGENT)
+  await expect.poll(() => models(page), { timeout: SOON }).toBe(1)
+  const beside = await modelOnPage(page)
+  standsBeside(beside, again)
+  const middle = { x: (beside.left + beside.right) / 2, y: (beside.top + beside.bottom) / 2 }
+  await page.mouse.move(middle.x, middle.y, { steps: 12 })
+  await expect
+    .poll(
+      async () => {
+        await page.mouse.move(middle.x + 1, middle.y)
+        await page.mouse.move(middle.x, middle.y)
+        return cursor(page)
+      },
+      { timeout: SOON },
+    )
+    .toBe('pointer')
+  await page.mouse.click(middle.x, middle.y)
+  await expect.poll(() => openDiagram(page), { timeout: SOON }).toBe(inside.id)
+  expect(await page.evaluate(() => Object.keys(window.__app.useDoc.getState().doc.diagrams).length)).toBe(inside.diagrams)
+  expect(errors).toEqual([])
+})
+
+/** The corner of the stage that the view cube takes, at its top right (`CUBE_CORNER` of src/scene/stage/constants.ts). */
+const CUBE_CORNER = { width: 120, height: 120 }
+
+/** The bar over a selection and the marker on what is selected, on the page; null for the one that is not there. */
+const overTheSelection = (page: Page): Promise<{ bar: PageBox | null; marker: PageBox | null }> =>
+  page.evaluate(() => {
+    const root = window.__app.bridge.root!
+    const canvas = root.gl.domElement.getBoundingClientRect()
+    const bar = document.querySelector('[data-testid="selection-toolbar"]')?.getBoundingClientRect()
+    const mesh = root.scene.getObjectByName('here-marker')
+    // The marker says its box in pixels of the stage.
+    const box = mesh?.visible ? (mesh.userData.box as { x: number; y: number; width: number; height: number } | undefined) : undefined
+    return {
+      bar: bar ? { left: bar.left, top: bar.top, right: bar.right, bottom: bar.bottom } : null,
+      marker: box ? { left: canvas.left + box.x, top: canvas.top + box.y, right: canvas.left + box.x + box.width, bottom: canvas.top + box.y + box.height } : null,
+    }
+  })
+
+test('in the top right corner the small model stands clear of the view cube, and beside a selected shape it lies on neither the bar of the selection nor its marker', async ({ page }) => {
+  await markerOn(page)
+  const errors = await openApp(page, SAMPLE)
+  await viewAtRest(page)
+  const agent = await shapeNamed(page, AGENT)
+
+  // Under the view cube: over the shape the model would reach into the cube's corner.
+  await bringTo(page, agent, { fromRight: 110, fromTop: 205 })
+  const canvas = await canvasOnPage(page)
+  const cube = { left: canvas.right - CUBE_CORNER.width, top: canvas.top, right: canvas.right, bottom: canvas.top + CUBE_CORNER.height }
+  let hand = await restOn(page, AGENT)
+  await expect.poll(() => models(page), { timeout: SOON }).toBe(1)
+  let model = await modelOnPage(page)
+  expect(standsBeside(model, hand)).toBe('left')
+  expect(meet(model, cube)).toBe(false)
+
+  // The shape is selected: its bar and its marker come. The hand leaves and rests on it anew.
+  await page.mouse.click(hand.x, hand.y)
+  await expect.poll(() => selected(page), { timeout: SOON }).toEqual([agent])
+  await page.mouse.move(hand.x - 300, hand.y + 250, { steps: 4 })
+  await expect(page.getByTestId('selection-toolbar')).toBeVisible({ timeout: SOON })
+  await expect.poll(async () => (await overTheSelection(page)).marker, { timeout: SOON }).not.toBeNull()
+  await viewAtRest(page)
+  hand = await restOn(page, AGENT)
+  await expect.poll(() => models(page), { timeout: SOON }).toBe(1)
+  model = await modelOnPage(page)
+  standsNextTo(model, hand)
+  const { bar, marker } = await overTheSelection(page)
+  expect(meet(model, bar!)).toBe(false)
+  expect(meet(model, marker!)).toBe(false)
+  expect(meet(model, cube)).toBe(false)
   expect(errors).toEqual([])
 })

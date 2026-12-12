@@ -27,6 +27,13 @@ export const EDGE = 8
  * less: after four the box is within a tenth of a pixel of its place.
  */
 export const SETTLES = 4
+/** After those moves a box is where it was sent, to within this much of a pixel. */
+export const SETTLED_WITHIN = 0.5
+/**
+ * The clear pixels between the model and its own shape's name. Fewer than `GAP`: a name on one line stands in
+ * the gap and moves no model.
+ */
+export const NAME_AIR = 4
 
 /** The model stays while the pointer is within this many pixels of the outline round its shape's box and its own. */
 export const KEPT_GROW = 6

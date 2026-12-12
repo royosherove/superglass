@@ -4,13 +4,13 @@ import { describe, expect, it } from 'vitest'
 import type { Vec3 } from '../../model/types'
 import { FOV_DEG, ISO_AZIMUTH, ISO_POLAR } from '../stage/constants'
 import { orbitOffset, viewBasis } from '../stage/math'
-import { GAP } from './measures'
+import { EDGE, GAP } from './measures'
 import { placeModel } from './place'
 import type { Placed, ScreenBox } from './place'
 import { sightOf } from './sight'
 
 const STAGE = { width: 1280, height: 800 }
-const ROOM = { ...STAGE, bars: [] }
+const ROOM = { ...STAGE, taken: [], handles: false, name: null }
 /** Looking straight down. */
 const DOWN = 0
 /** How far the lens stands from what it looks at where a unit there takes one pixel. */
@@ -176,6 +176,20 @@ describe('where the small model stands as each camera of the 3D view draws it', 
       const camera = lens(polar, zoom, beyond(polar, beyondBy))
       expect(drawnAt(camera, TOP).y).toBeGreaterThan(600)
       expect(Math.abs(gapBetween(drawnBox(camera, SHAPE), drawnBox(camera, standing(placedBy(camera)))) - 28)).toBeLessThan(0.1)
+    }
+  })
+
+  it('with and without perspective a model right of its shape, as the camera draws both, stays 28 pixels clear of it', () => {
+    // The shape is brought to the top edge of the stage: above it the model has no room.
+    for (const camera of [lens(ISO_POLAR, 1, beyond(ISO_POLAR, -560)), parallel(ISO_POLAR, 1, beyond(ISO_POLAR, -560)), lens(DOWN, 1, beyond(DOWN, -330)), parallel(DOWN, 1, beyond(DOWN, -330))]) {
+      const placed = placedBy(camera)
+      const shape = drawnBox(camera, SHAPE)
+      expect(shape.y).toBeLessThan(120)
+      const model = drawnBox(camera, standing(placed))
+      expect(placed.side).toBe('right')
+      expect(Math.abs(model.x - (shape.x + shape.width) - 28)).toBeLessThan(0.1)
+      // Level with its shape's middle, or as far under the top of the stage as keeps it inside.
+      expect(Math.abs(model.y - Math.max(EDGE, shape.y + shape.height / 2 - model.height / 2))).toBeLessThan(0.1)
     }
   })
 
