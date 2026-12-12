@@ -47,7 +47,7 @@ describe('the example of loops on a drawing that plays', () => {
     expect(Object.values(doc.edges).map(({ source, target }) => `${source.nodeId}>${target.nodeId}`)).toEqual(['n_ticket>n_agent', 'n_agent>n_checks', 'n_checks>n_ci', 'n_ci>n_review', 'n_review>n_approver'])
   })
 
-  it('Play begins on it in Basic and in AI factory; on the loops alone Basic declines as before', () => {
+  it('Play begins on it in Basic and in AI factory; on the loops alone Play begins in Basic too', () => {
     useDoc.getState().setDocument(sample())
     useSim.getState().play()
     expect(useSim.getState().playing).toBe(true)
@@ -60,8 +60,9 @@ describe('the example of loops on a drawing that plays', () => {
     useUI.getState().setAppMode('basic')
     useDoc.getState().setDocument(loadSample('loops-nested') as ArchDocument)
     useSim.getState().play()
-    expect(useSim.getState().playing).toBe(false)
-    expect(useUI.getState().toasts.map(({ message }) => message)).toContain('Connect some shapes first: data flows along connectors.')
+    expect(useSim.getState().playing).toBe(true)
+    expect(useUI.getState().toasts).toEqual([])
+    useSim.getState().stop()
   })
 
   it('a drawing with loops plays the same data flow as without them: packet for packet, count for count', () => {

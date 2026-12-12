@@ -1,7 +1,6 @@
 import { useFrame } from '@react-three/fiber'
 import { useEffect, useMemo, useState } from 'react'
-import { movieDrives } from '../../factory/movie/driving'
-import { layoutHomeLoops } from '../../geometry/homeLoopLayout'
+import { laidHomeLoops, lessMotionHolds } from '../../sim/loopsPlay'
 import { somethingPlays, speedInUse } from '../../sim/pulse'
 import { selectionColor } from '../../model/colors'
 import { homeLoopsOf } from '../../model/homeLoop'
@@ -16,7 +15,6 @@ import { pixelScale } from '../handles/pointer'
 import { interaction } from '../interaction'
 import { planePoint } from '../interaction/pointer'
 import { homeLoopReacts } from '../interaction/reach'
-import { prefersReducedMotion } from '../stage/sheets/pulse'
 import { HOME_LOOP_LOOK } from './drawn'
 import { homeLoopAt } from './homeLoopAt'
 import type { PlaceOnPlane } from './homeLoopAt'
@@ -44,12 +42,6 @@ export function HomeLoopsView() {
   const flat = useUI((s) => drawsHomeLoops(s.viewMode))
   return flat ? <FlatHomeLoops /> : null
 }
-
-/**
- * Whether what travels is held back: the system asks for less motion. A picture or a clip that is being made is
- * not watched and a movie that drives was chosen to be played: they move as always.
- */
-const lessMotionHolds = (): boolean => prefersReducedMotion() && !useUI.getState().exporting && !movieDrives()
 
 /**
  * Where a pointer position (client pixels) meets the plane of a height, with the reach of a loop's line there: a
@@ -84,7 +76,7 @@ function FlatHomeLoops() {
   // While presenting the stage is for an audience, as a capture is: the marks of the editor are not drawn.
   const plain = useUI((s) => s.presenting || s.exporting)
   // Kept while the document and what is shown stand: a pick lays out nothing anew.
-  const toDraw = useMemo(() => loopsToDraw(doc, layoutHomeLoops(doc, { shown }), DEPTH_SLOTS), [doc, shown])
+  const toDraw = useMemo(() => loopsToDraw(doc, laidHomeLoops(doc, shown), DEPTH_SLOTS), [doc, shown])
   // The one writer of the arrays: taking the same loops and the same mark a second time writes nothing.
   drawn.take(toDraw, picked === null || plain ? null : { id: picked, color: selectionColor(doc.settings.background) })
   return (

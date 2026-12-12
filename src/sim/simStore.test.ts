@@ -19,7 +19,7 @@ import { edgeArrival, noteDocumentChange, resetLiveChanges } from '../scene/live
 import { useDoc } from '../store/docStore'
 import { useUI } from '../store/uiStore'
 import { flowReadout } from './bar/readout'
-import { flowIsAnimating, nodePulse } from './pulse'
+import { flowIsAnimating, nodePulse, somethingPlays } from './pulse'
 import {
   advanceFlow,
   emitFlowEvent,
@@ -82,8 +82,75 @@ describe('play', () => {
     useDoc.getState().setDocument(docOf([{ id: 'a' }, { id: 'b' }]))
     useSim.getState().play()
     expect(useSim.getState().playing).toBe(false)
-    expect(toasts()).toEqual(['Connect some shapes first: data flows along connectors.'])
+    expect(toasts()).toEqual(['Nothing to play yet: connect two shapes, or add a loop.'])
     expect(flowIsAnimating()).toBe(false)
+  })
+
+  describe('on two shapes with one loop and no connector', () => {
+    beforeEach(() => {
+      useUI.setState({ viewMode: '2d', shownNodeIds: null })
+      useDoc.getState().setDocument(docOf([{ id: 'a' }, { id: 'b', x: 240 }]))
+      useDoc.getState().addHomeLoop({ home: 'a', end: 'b' })
+    })
+
+    afterEach(() => {
+      vi.unstubAllGlobals()
+      useUI.setState({ viewMode: '2d' })
+    })
+
+    it('plays: it says nothing, sends nothing, and keeps the stage drawing until it is paused', () => {
+      useSim.getState().play()
+      expect(useSim.getState().playing).toBe(true)
+      expect(somethingPlays()).toBe(true)
+      expect(flowIsAnimating()).toBe(true)
+      frames(2)
+      expect(toasts()).toEqual([])
+      expect(flowEngine.packets).toHaveLength(0)
+      expect(useSim.getState().stats.emitted).toBe(0)
+      expect(useSim.getState().playing).toBe(true)
+
+      useSim.getState().pause()
+      expect(somethingPlays()).toBe(false)
+      expect(flowIsAnimating()).toBe(false)
+    })
+
+    it('plays again after a pause and ends at Stop', () => {
+      useSim.getState().toggle()
+      useSim.getState().toggle()
+      expect(useSim.getState().playing).toBe(false)
+      useSim.getState().toggle()
+      expect(somethingPlays()).toBe(true)
+      useSim.getState().stop()
+      expect(somethingPlays()).toBe(false)
+      expect(toasts()).toEqual([])
+    })
+
+    it('adds no step of Undo by playing, pausing and stopping', () => {
+      const steps = useDoc.getState().past.length
+      useSim.getState().play()
+      useSim.getState().pause()
+      useSim.getState().stop()
+      expect(useDoc.getState().past).toHaveLength(steps)
+    })
+
+    it('says that loops play in the 2D view where the view is 3D', () => {
+      useUI.setState({ viewMode: '3d' })
+      useSim.getState().play()
+      expect(useSim.getState().playing).toBe(false)
+      expect(toasts()).toEqual(['Loops play in the 2D view: switch to it first.'])
+    })
+
+    it('says that motion is reduced where the system asks for less motion', () => {
+      vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('prefers-reduced-motion') }))
+      useSim.getState().play()
+      expect(useSim.getState().playing).toBe(false)
+      expect(toasts()).toEqual(['Motion is reduced on this computer, so nothing travels round a loop.'])
+    })
+
+    it('sends a burst nowhere and says so as before', () => {
+      useSim.getState().burst()
+      expect(toasts()).toEqual(['Connect some shapes first: data flows along connectors.'])
+    })
   })
 
   it('says so when connectors exist but none can carry data', () => {
@@ -991,8 +1058,10 @@ describe('toasts', () => {
     useDoc.getState().setDocument(docOf([{ id: 'a' }, { id: 'b' }]))
     useSim.getState().play()
     useSim.getState().play()
+    expect(toasts()).toEqual(['Nothing to play yet: connect two shapes, or add a loop.'])
     useSim.getState().burst()
-    expect(toasts()).toEqual(['Connect some shapes first: data flows along connectors.'])
+    useSim.getState().burst()
+    expect(toasts()).toEqual(['Nothing to play yet: connect two shapes, or add a loop.', 'Connect some shapes first: data flows along connectors.'])
     // Once it has gone it can be said again.
     useUI.setState({ toasts: [] })
     useSim.getState().play()
