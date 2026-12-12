@@ -3,7 +3,7 @@
   "can": false,
   "says": "I cannot add figures up by layer yet: sums by a group are not built in this app. The nearest view I can make lists every shape with its layer and its cost, sorted by layer, so the shapes of a layer stand together.",
   "extension": {
-    "format": "arch3d-extension",
+    "format": "superglass-extension",
     "version": 1,
     "id": "x-layers",
     "kind": "view",

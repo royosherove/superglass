@@ -42,6 +42,7 @@ import { partWhileMarked } from '../src/factory/picture'
 import { CAPTION_LIMIT } from '../src/factory/story/captionFit'
 import { sayTooLarge, TRACE_LIMITS } from '../src/factory/traces'
 import { NAME, TECH } from '../src/name.mjs'
+import { PARTS_LIKE } from '../src/solid/words'
 import type { Backend, Connection } from './backend'
 import { changesPart, forChat, partAnswer } from './chat'
 import { addedViewNamed, registerExtensionTools } from './extend'
@@ -132,7 +133,7 @@ export const INSTRUCTIONS = `${NAME.display} draws software-architecture, workfl
 
 How to draw one:
 1. get_catalogue: see the concepts (ready-made shapes such as service, database, claude-code, orchestrator). Prefer them to bare kinds. "packs" lists the packs they come in; "pack" says when to use one pack and how its shapes go together. "search" takes any words from the request. For a system on AWS: its services are concepts with AWS's own icons (group "AWS", a category such as "Artificial Intelligence", or search). The parts of a service (a bucket, a role, a table's item) have AWS's icons too and stand in no group: a search finds them ("s3 bucket", "iam role").
-   A thing that is in no catalogue and should stand in 3D (a lego person, a bicycle, a robot arm) is a shape of your own "parts": add_shapes with "parts": { "arch3d": "shape/1", "parts": [ … ] } and no concept. A part is { "is": "box" | "cylinder" | "cone" | "sphere" | "rod" | "outline", "at": [x, y, z], "size": [ … ], "colour": "#rrggbb" }; x is right, y is UP from the base, z is towards the reader, "at" is the part's middle. A lego person is two boxes for the legs, a box for the body, two cylinders for the arms and a cylinder for the head. A flat drawing is "artSvg".
+   A thing that is in no catalogue and should stand in 3D (a lego person, a bicycle, a robot arm) is a shape of your own "parts": add_shapes with "parts": ${PARTS_LIKE} and no concept. A part is { "is": "box" | "cylinder" | "cone" | "sphere" | "rod" | "outline", "at": [x, y, z], "size": [ … ], "colour": "#rrggbb" }; x is right, y is UP from the base, z is towards the reader, "at" is the part's middle. A lego person is two boxes for the legs, a box for the body, two cylinders for the arms and a cylinder for the head. A flat drawing is "artSvg".
 2. create_diagram with a name, and "layers" from the top down when the system has tiers or concerns.
 3. add_shapes: a concept and a label each, and the layer it belongs on. A group goes in a zone: add the zone (kind "zone", or the concepts sandbox and boundary), then its shapes with "in": "<zone label>".
 4. connect_shapes: by label or id.
@@ -203,7 +204,7 @@ const shapeSchema = z.looseObject({
   parts: z
     .looseObject({})
     .optional()
-    .describe('A shape of your own that stands in 3D, in place of a concept: { "arch3d": "shape/1", "parts": [ … ] }. The description of this tool says what a part is.'),
+    .describe(`A shape of your own that stands in 3D, in place of a concept: ${PARTS_LIKE}. The description of this tool says what a part is.`),
   size: z
     .object({ width: z.number().positive().optional(), depth: z.number().positive().optional(), height: z.number().min(0).optional() })
     .optional()

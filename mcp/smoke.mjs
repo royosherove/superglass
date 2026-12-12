@@ -19,6 +19,7 @@ import { fileURLToPath } from 'node:url'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { getDefaultEnvironment, StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
 import { variableValue } from '../src/api/variables.mjs'
+import { isHealthName } from '../src/api/wire.mjs'
 import { TECH } from '../src/name.mjs'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
@@ -174,7 +175,7 @@ async function main() {
     check('a shape with no layer went to the ground layer, the bottom one', /Layer "Data" \(l1\) ground, 2 shapes/.test(outline), outline)
     const json = await call('get_diagram', { id: 'smoke-test', format: 'json' })
     const document = JSON.parse(json.content.at(-1).text)
-    check('the document comes back as JSON on request', document.format === 'arch3d' && Object.keys(document.nodes).length === 7)
+    check('the document comes back as JSON on request', document.format === TECH.fileMark.written && Object.keys(document.nodes).length === 7)
     const listed = textOf(await call('list_diagrams'))
     check('list_diagrams shows it with its counts', /smoke-test: "Smoke test", 3 layers, 7 shapes, 6 connectors/.test(listed), listed)
 
@@ -291,7 +292,7 @@ async function main() {
     check('open_in_browser returns the address of the app', /^http:\/\/127\.0\.0\.1:\d+\/\?doc=smoke-test$/m.test(textOf(opened)), textOf(opened))
     const address = /^(http:\/\/127\.0\.0\.1:\d+)\//m.exec(textOf(opened))?.[1]
     const health = address ? await fetch(`${address}/api/health`).then((response) => response.json()) : null
-    check('the server it started is a real Superglass server on this workspace', health?.name === 'arch3d' && path.basename(health.workspace) === path.basename(workspace), JSON.stringify(health))
+    check('the server it started is a real Superglass server on this workspace', isHealthName(health?.name) && path.basename(health.workspace) === path.basename(workspace), JSON.stringify(health))
     const deleted = await call('delete_diagram', { id: 'smoke-test' })
     check('delete_diagram removes it', !deleted.isError && /no diagrams yet/i.test(textOf(await call('list_diagrams'))), textOf(deleted))
     check('its file is gone from the workspace', !existsSync(path.join(workspace, 'smoke-test.superglass.json')))

@@ -3,7 +3,7 @@
   "can": false,
   "says": "I cannot list single pieces of work yet: a view lists shapes, and rows of work are not built in this app. The nearest view I can make shows how visits ended at each shape, the shapes where most ended badly first.",
   "extension": {
-    "format": "arch3d-extension",
+    "format": "superglass-extension",
     "version": 1,
     "id": "x-endings",
     "kind": "view",

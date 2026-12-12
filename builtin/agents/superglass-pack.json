@@ -1,5 +1,5 @@
 {
-  "format": "arch3d-pack",
+  "format": "superglass-pack",
   "version": 1,
   "name": "Agents",
   "about": "Agents by lifetime and by job, such as an orchestrator, a triage agent or a watchdog, and the runtime that holds one.",

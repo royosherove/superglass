@@ -10,7 +10,7 @@ const SEVERAL = ['Fake gate', 'Fake store']
 
 /** Plays `several` or `diagram` with the harness's own ways of naming a tool and of saying a call, its result and the answer. */
 export async function playVoice({ script, diagram, server, say, tool, toolUse, toolResult, done }) {
-  const post = (path, body) => fetch(`${server}${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Arch3D-Client': AGENT_LABEL }, body: JSON.stringify(body) })
+  const post = (path, body) => fetch(`${server}${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Superglass-Client': AGENT_LABEL }, body: JSON.stringify(body) })
 
   if (script === 'diagram') {
     toolUse('t1', tool('create_diagram'), { name: NEW_DIAGRAM })

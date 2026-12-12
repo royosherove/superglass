@@ -978,7 +978,7 @@ describe('a file that needed repairs', () => {
 
 describe('an autosaved copy that could not be opened', () => {
   it('says which file was downloaded, between marks as every sentence of one file says it', () => {
-    localStorage.setItem(AUTOSAVE_KEY, '{"format":"arch3d","version":1,"id":"d_x","name":"Cut off')
+    localStorage.setItem(AUTOSAVE_KEY, '{"format":"superglass","version":1,"id":"d_x","name":"Cut off')
     initPersistence()
     toasts.clear()
     downloadSetAside()
@@ -986,7 +986,7 @@ describe('an autosaved copy that could not be opened', () => {
   })
 
   it('can be downloaded exactly as it was found', async () => {
-    const unreadable = '{"format":"arch3d","version":1,"id":"d_x","name":"Cut off'
+    const unreadable = '{"format":"superglass","version":1,"id":"d_x","name":"Cut off'
     localStorage.setItem(AUTOSAVE_KEY, unreadable)
     initPersistence()
     expect(localStorage.getItem(BACKUP_KEY)).toBe(unreadable)
@@ -1018,7 +1018,7 @@ describe('an autosaved copy that could not be opened', () => {
   })
 
   it('is left alone while it still cannot be opened, and when it is only the copy of a repaired diagram', () => {
-    localStorage.setItem(BACKUP_KEY, '{"format":"arch3d","version":99}')
+    localStorage.setItem(BACKUP_KEY, '{"format":"superglass","version":99}')
     localStorage.setItem(BACKUP_UNREAD_KEY, '1')
     initPersistence()
     expect(openDocument().name).toBe('Welcome example')

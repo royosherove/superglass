@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- On Windows and Linux, Redo now shows Ctrl+Y, the key most Windows programs use, in the Edit menu and on the
+  sheet of keyboard shortcuts. Ctrl+Shift+Z still redoes too, and nothing changes on a Mac, where Shift+Cmd+Z is
+  shown and Cmd+Y also works.
+- Saved files and the server now use the new name inside. A saved diagram begins
+  `"format": "superglass"` (a run, a pack and an extension likewise), `/api/health` answers
+  `"name": "superglass"`, and the headers are `X-Superglass-Client`, `X-Superglass-Revision` and
+  `X-Superglass-Renderer`. Nothing you have stops working: a file that says the earlier word inside still
+  opens and gets the new word the next time it is saved, and the earlier headers are still read and
+  still sent. Superglass 0.1.0 and 0.2.0 open the new files and find the new server. A script of your own
+  that looks for `"name": "arch3d"` in the health answer, or for `"format": "arch3d"` in a file, should
+  look for the new word as well: a file saved earlier keeps `"format": "arch3d"` until it is saved again.
 - `superglass stop` signals a process only where the app names a whole number over 1 as its process. The
   note that `start` leaves in a workspace is read only where it is a file of its own of at most 4 kB (a link
   is passed over), and a note that names `localhost`, `[::1]` or `127.x.x.x` is followed also on a system that
@@ -25,8 +36,9 @@
   German and US-International. On the drawing AltGr with such a key runs the same shortcut, on Linux too; in a
   text field it still types, and nothing changes on a Mac.
 - In the 3D view, rest the pointer on a shape that holds a diagram: a small 3D model of that diagram now
-  stands next to the shape, and goes when the pointer leaves the shape. Clicking the model does nothing
-  yet: the small mark on the shape, or Ctrl+Enter (Cmd+Enter), still opens the diagram.
+  stands next to the shape. Click the model to open the diagram; a click on the shape still selects it.
+  The model goes when the pointer leaves both. The small mark on the shape and Ctrl+Enter (Cmd+Enter)
+  open the diagram too.
 - New command: `superglass pack check <folder>` prints what a pack of shapes holds and says whether
   Superglass takes it. It installs nothing and writes nothing. A pack's `superglass-pack.json` can now
   name its `author`, its `license` and up to six `samples`, the shapes the command prints as examples; an

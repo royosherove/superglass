@@ -55,7 +55,7 @@ const LOSING =
 const HOSTILE =
   '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 120 120" onload="window.__hit=1"><script>window.__hit=2</script><rect x="10" y="60" width="100" height="40" fill="#c2255c"/><foreignObject width="10" height="10"><body xmlns="http://www.w3.org/1999/xhtml" onload="window.__hit=3">x</body></foreignObject><image href="http://192.0.2.1/x.png" width="10" height="10"/><a xlink:href="javascript:window.__hit=4"><rect x="50" y="30" width="20" height="20" fill="#0a0"/></a></svg>'
 const LEGO = {
-  arch3d: 'shape/1',
+  superglass: 'shape/1',
   name: 'Lego person',
   size: { width: 76, depth: 30, height: 104 },
   parts: [

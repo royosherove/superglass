@@ -1089,7 +1089,7 @@ describe('the chats that are kept', () => {
 
   /** A head and a turn's line as another hand would lay them into the folder. */
   const plantedHead = (chatId: string, more: Record<string, unknown> = {}): string =>
-    JSON.stringify({ arch3dChat: 1, chatId, diagram: 'flow', diagramName: 'Flow', first: 'Planted', startedAt: '2026-11-20T10:00:00.000Z', endedAt: '2026-11-20T10:01:00.000Z', turns: 1, harnessName: 'Fake agent', ...more })
+    JSON.stringify({ superglassChat: 1, chatId, diagram: 'flow', diagramName: 'Flow', first: 'Planted', startedAt: '2026-11-20T10:00:00.000Z', endedAt: '2026-11-20T10:01:00.000Z', turns: 1, harnessName: 'Fake agent', ...more })
   const plantedLine = (message: string, more: Record<string, unknown> = {}): string => JSON.stringify({ turn: 1, message, harness: 'fake', harnessName: 'Fake agent', items: [{ type: 'text', text: 'Kept answer.' }], done: true, ok: true, ...more })
 
   it('keeps what was said in a chat about a diagram in one file of the workspace, for this user alone, and nothing else of the turn; a chat about a tutorial is not kept', async () => {
@@ -1107,7 +1107,7 @@ describe('the chats that are kept', () => {
         expect((await stat(kept.chats)).mode & 0o077).toBe(0)
         expect((await stat(kept.fileFor('k1'))).mode & 0o077).toBe(0)
       }
-      expect(head).toMatchObject({ arch3dChat: 1, chatId: 'k1', diagram: 'flow', diagramName: 'Flow', first: 'fake:add one', turns: 1, harnessName: 'Fake agent' })
+      expect(head).toMatchObject({ superglassChat: 1, chatId: 'k1', diagram: 'flow', diagramName: 'Flow', first: 'fake:add one', turns: 1, harnessName: 'Fake agent' })
       expect(Date.parse(head.startedAt)).toBeLessThanOrEqual(Date.parse(head.endedAt))
       expect(first).toMatchObject({ turn: 1, message: 'fake:add one', harness: 'fake', done: true, ok: true })
       expect(first.items.map((item: { type: string }) => item.type)).toEqual(['activity', 'activity', 'text'])
@@ -1300,7 +1300,7 @@ describe('the chats that are kept', () => {
     const here = await servedWithAChat()
     const others: Record<string, string> = {
       // Another version of the format.
-      'chat-v2.jsonl': `${plantedHead('v2', { arch3dChat: 2 })}\n${plantedLine('From another Superglass')}\n`,
+      'chat-v2.jsonl': `${plantedHead('v2', { superglassChat: 2 })}\n${plantedLine('From another Superglass')}\n`,
       'notes.jsonl': 'hello\n',
       // A head that names another chat's id.
       'chat-planted.jsonl': `${plantedHead('real')}\n${plantedLine('Not yours')}\n`,
@@ -1320,7 +1320,7 @@ describe('the chats that are kept', () => {
   it('leaves a file of another version alone under the id of a chat a tab still holds: a turn of that id is answered, and the list says why the chat is not kept', async () => {
     const here = await servedWithAChat()
     const file = path.join(here.kept.chats, 'chat-v2.jsonl')
-    const other = `${plantedHead('v2', { arch3dChat: 2 })}\n${plantedLine('From another Superglass')}\n`
+    const other = `${plantedHead('v2', { superglassChat: 2 })}\n${plantedLine('From another Superglass')}\n`
     await writeFile(file, other)
     await turn('v2', { message: 'fake:hello mine' }, here.url())
     expect((await call('GET', '/api/agent/chats/v2', undefined, here.url())).body.turns).toHaveLength(1)

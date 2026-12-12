@@ -69,7 +69,7 @@ test('a 3D model is in the exported SVG as the picture of its front, and in the 
     const store = window.__app.useDoc.getState() as unknown as { doc: { layers: { id: string }[] }; newDocument(name: string): void; addNode(node: unknown): string }
     store.newDocument('Parts and a model')
     const fresh = window.__app.useDoc.getState() as unknown as typeof store
-    fresh.addNode({ id: 'lego', layerId: fresh.doc.layers[0].id, parts: { arch3d: 'shape/1', name: lego.name, parts: lego.parts }, x: -260, z: 0 })
+    fresh.addNode({ id: 'lego', layerId: fresh.doc.layers[0].id, parts: { superglass: 'shape/1', name: lego.name, parts: lego.parts }, x: -260, z: 0 })
   }, LEGO_PERSON)
 
   const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.evaluate(() => window.__app.runCommand('insert.file'))])

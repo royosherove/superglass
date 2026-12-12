@@ -62,7 +62,7 @@ describe('the seven sets the app ships', () => {
   it('are each a pack: the small file says the format and its version, and an icon set of contract 1 as what the pack brings', () => {
     for (const theme of sets) {
       const said = PACK_FILES[`../../builtin/${theme.id}/superglass-pack.json`]
-      expect(said, theme.id).toMatchObject({ format: 'arch3d-pack', version: 1, release: '1.0.0', brings: { iconSet: { contract: 1 } } })
+      expect(said, theme.id).toMatchObject({ format: 'superglass-pack', version: 1, release: '1.0.0', brings: { iconSet: { contract: 1 } } })
       expect(Object.keys(said).sort(), theme.id).toEqual(['about', 'brings', 'format', 'name', 'release', 'version'])
     }
   })

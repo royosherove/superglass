@@ -52,7 +52,7 @@ export interface FileRouteAsk {
   /** The address after `files`. */
   parts: string[]
   query: URLSearchParams
-  /** Who asks (`X-Arch3D-Client`). */
+  /** Who asks (`X-Superglass-Client`). */
   by: string
   /** The workspace's folder. */
   dir: string

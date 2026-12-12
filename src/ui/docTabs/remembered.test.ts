@@ -228,7 +228,7 @@ function workspaceOf(...names: string[]): Workspace {
   let answers = true
   const answer = (body: unknown, status = 200): Response => new Response(JSON.stringify(body), { status })
   const mark = document.createElement('meta')
-  mark.name = 'arch3d-server'
+  mark.name = 'superglass-server'
   document.head.append(mark)
   vi.stubGlobal(
     'EventSource',
@@ -297,7 +297,7 @@ describe('the tabs of workspace diagrams after a reload', () => {
   afterEach(() => {
     disconnectFromWorkspace()
     noteWorkspaceLeft()
-    document.head.querySelector('meta[name="arch3d-server"]')?.remove()
+    document.head.querySelector('meta[name="superglass-server"]')?.remove()
     vi.unstubAllGlobals()
   })
 

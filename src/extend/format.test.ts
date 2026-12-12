@@ -213,7 +213,7 @@ describe('parseExtension refuses, with sentences that name the field and say wha
     const round: Record<string, unknown> = { ...good() }
     round.self = round
     expect(problemsOf(round)).toEqual(['This is not an extension: it is not plain data that can be written as JSON.'])
-    expect(problemsOf({ format: 'arch3d', version: 1, nodes: {} })).toEqual(['This is not a Superglass extension: "format" must be "arch3d-extension"; it is "arch3d".'])
+    expect(problemsOf({ format: 'superglass', version: 1, nodes: {} })).toEqual(['This is not a Superglass extension: "format" must be "superglass-extension"; it is "superglass".'])
     expect(problemsOf({ ...good(), version: 2 })).toEqual(['This extension is version 2 of the file; this app reads version 1. Update Superglass to add it.'])
   })
 
@@ -264,7 +264,7 @@ describe('parseExtension refuses, with sentences that name the field and say wha
   })
 
   it('a text longer than any file of an extension can be, before anything reads it', () => {
-    const text = `{"format":"arch3d-extension","junk":"${'x'.repeat(2_400_000)}`
+    const text = `{"format":"superglass-extension","junk":"${'x'.repeat(2_400_000)}`
     expect(tooLongToRead(2_400_000)).toBe(null)
     expect(problemsOf(text)).toEqual([`This is ${text.length.toLocaleString('en-US')} characters long, more than this app reads. The most an extension may be, in characters: note 20,000.`])
   })
@@ -311,11 +311,11 @@ describe('parseExtension is not fooled by hostile files', () => {
   it('reads own properties only: what a prototype holds is not there', () => {
     const inherited = Object.create(good()) as Record<string, unknown>
     // Written as JSON an object with nothing of its own is "{}".
-    expect(problemsOf(inherited)).toEqual(['This is not a Superglass extension: "format" must be "arch3d-extension"; it is not there.'])
+    expect(problemsOf(inherited)).toEqual(['This is not a Superglass extension: "format" must be "superglass-extension"; it is not there.'])
   })
 
   it('does not throw, whatever it is given', () => {
-    const odd: unknown[] = [null, true, 0, -1, NaN, Infinity, '', ' ', '{}', '[]', '{"format":"arch3d-extension"}', [], {}, [[]], { format: EXTENSION_FORMAT }, { format: EXTENSION_FORMAT, version: 1, id: {}, kind: [], contract: {}, name: {}, about: [], content: null }, Symbol('s'), 10n, new Date(), new Map(), /x/]
+    const odd: unknown[] = [null, true, 0, -1, NaN, Infinity, '', ' ', '{}', '[]', '{"format":"superglass-extension"}', [], {}, [[]], { format: EXTENSION_FORMAT }, { format: EXTENSION_FORMAT, version: 1, id: {}, kind: [], contract: {}, name: {}, about: [], content: null }, Symbol('s'), 10n, new Date(), new Map(), /x/]
     for (const value of odd) {
       const read = parseExtension(value)
       expect(read.ok, String(value)).toBe(false)

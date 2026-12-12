@@ -754,7 +754,7 @@ describe('a text as a diagram', () => {
   it.each([
     ['a web page', '<!doctype html><title>a page</title>', 'not-json'],
     ['JSON that is no diagram', '{"other":"thing"}', 'not-a-diagram'],
-    ['a diagram of a later Superglass', '{"format":"arch3d","version":987654,"name":"later"}', 'newer'],
+    ['a diagram of a later Superglass', '{"format":"superglass","version":987654,"name":"later"}', 'newer'],
     ['nothing', '', 'empty'],
   ])('is none for %s, by the word of the validator', (_what, text, kind) => {
     expect(asDiagram(text)).toEqual({ not: kind })

@@ -223,5 +223,5 @@ export function techForms({ word, earlier, notYet, notYetWord = earlier[0] }) {
 export const TECH = techForms({
   word: 'superglass',
   earlier: ['arch3d'],
-  notYet: ['healthName', 'header', 'pageMark', 'fileMark'],
+  notYet: [],
 })

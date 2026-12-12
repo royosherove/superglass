@@ -1,5 +1,5 @@
 {
-  "format": "arch3d-pack",
+  "format": "superglass-pack",
   "version": 1,
   "name": "Triggers",
   "about": "What starts a run: a message, a new ticket, a schedule, a webhook, a code push, a failed build, an alarm, a manual run.",

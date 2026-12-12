@@ -1,5 +1,5 @@
 import { fileNamesRead } from '../../model/fileEnds'
-import { isMark } from '../../model/formatMarks'
+import { isMark, markWritten } from '../../model/formatMarks'
 import { TECH } from '../../name.mjs'
 import { textSum } from './sum'
 import type { ScaffoldFile } from './types'
@@ -21,7 +21,7 @@ export const NAMES_READ: readonly StarterNames[] = fileNamesRead('drawing', 'doc
 /** The names of a new starter: the pair of the word that the mark file's name is written with. */
 export const NAMES_WRITTEN: StarterNames = NAMES_READ[TECH.starterMark.read.indexOf(TECH.starterMark.written)]
 
-const MADE_BY = 'arch3d scaffold'
+const MADE_BY = markWritten('starter')
 const FORM = 1
 
 export interface StarterMark {

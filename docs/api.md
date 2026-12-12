@@ -106,7 +106,7 @@ is simply made. Revisions are counted in memory: after the server restarts they 
 | 503 | the export needs the built web app or headless Chromium, and it is missing | |
 | 504 | the export took too long | |
 
-**Who is asking.** Send `X-Arch3D-Client: <label>` (letters, digits, `. : @ - _` and spaces, 60 at most) to
+**Who is asking.** Send `X-Superglass-Client: <label>` (letters, digits, `. : @ - _` and spaces, 60 at most) to
 have your changes carry your name in the [event stream](#events): `cli`, `mcp`, `my-agent`. Without it the
 label is `api`. The app shows it to the person watching ("Updated from the command line" for `cli`, "Updated by
 an agent" for anything else).
@@ -157,7 +157,7 @@ curl http://127.0.0.1:4317/api/health
 ```
 
 ```json
-{ "ok": true, "name": "arch3d", "api": 1, "workspace": "/path/to/diagrams", "diagrams": 2, "app": true,
+{ "ok": true, "name": "superglass", "api": 1, "workspace": "/path/to/diagrams", "diagrams": 2, "app": true,
   "pid": 47601, "built": "2026-11-22T15:26:02.000Z", "appBuilt": "2026-11-22T15:21:40.000Z" }
 ```
 
@@ -387,7 +387,7 @@ curl http://127.0.0.1:4317/api/diagrams/agent-flow
 
 ```json
 { "id": "agent-flow", "name": "Agent flow", "revision": 1, "modified": "2026-11-22T13:13:18.669Z",
-  "warnings": [], "document": { "format": "arch3d", "version": 1, "…": "…" } }
+  "warnings": [], "document": { "format": "superglass", "version": 1, "…": "…" } }
 ```
 
 `document` is the whole document, with the main diagram at the top level and the diagrams inside shapes under
@@ -434,7 +434,7 @@ The file is removed. `If-Match` is honoured.
 ### GET /api/diagrams/:id/outline
 
 The diagram as text (`text/plain`), for reading by people and language models: see [The outline](#the-outline).
-The revision is in `ETag` and `X-Arch3D-Revision`. Add `?format=json` for
+The revision is in `ETag` and `X-Superglass-Revision`. Add `?format=json` for
 `{ "id", "revision", "outline", "summary" }`.
 
 ```bash
@@ -447,7 +447,7 @@ Body: `{ "ops": [ … ] }` (a bare list works as well). The batch is applied as 
 
 ```bash
 curl -X POST http://127.0.0.1:4317/api/diagrams/agent-flow/ops -H 'Content-Type: application/json' \
-  -H 'X-Arch3D-Client: my-agent' -d '{
+  -H 'X-Superglass-Client: my-agent' -d '{
   "ops": [
     { "op": "addShape", "concept": "rag-db", "label": "Docs" },
     { "op": "connect", "from": "Planner", "to": "Docs", "label": "searches" }
@@ -2519,7 +2519,7 @@ that lists the shapes inside names them the same way.
 the app's own exporter, so the file is what the export dialog would give. One browser is started on the first
 such export, reused, and closed with the server. It needs `npm run build` to have been run and Chromium to be
 installed (`npx playwright install chromium`); otherwise the answer is `503` and says which of the two is
-missing. `json`, `svg` and `pptx` need neither. The response header `X-Arch3D-Renderer` says `node` or
+missing. `json`, `svg` and `pptx` need neither. The response header `X-Superglass-Renderer` says `node` or
 `browser`.
 
 **Options for every format**
@@ -2549,7 +2549,7 @@ id), `lens` (what the shapes show and what is lit, one of the thirteen of
 [the `factory` action](#post-apidiagramsidui); its legend is in the picture), `work` (`"lead"`, a number,
 `"slowest"`, `"costliest"`, `"failed"`: the piece of work to trace, or to follow in a picture), and `beat` or
 `time` (the step, 0 the first, or the seconds into the run that a picture shows). The five as `md` are written
-on the server with no browser (`X-Arch3D-Renderer: node`) and named after the scenario: `<diagram> -
+on the server with no browser (`X-Superglass-Renderer: node`) and named after the scenario: `<diagram> -
 <scenario>.md`, `… - results.md`, `… - trace.md`, `… - bottleneck.md`; the factory `<diagram>.md`; the design
 document, written the same way, `<diagram> - design document.md`, as the app names its file. Refused with `400`, before any
 browser is asked: a `what` that is not in the table, a format that `what` does not have (`The results are
@@ -2646,7 +2646,7 @@ reads, never a program, kept by the server in the workspace's folder `extensions
 [extensions.md](extensions.md) says what one is and holds each kind's contract. The functions over these routes,
 and every sentence the command line and the MCP server say of an answer, are in `src/api/extensions.ts`.
 
-Who asks is the label of the request (`X-Arch3D-Client`): `mcp` is an agent, anything else a person. **What is
+Who asks is the label of the request (`X-Superglass-Client`): `mcp` is an agent, anything else a person. **What is
 sent is kept as offered** until a person adds it; the label `mcp` cannot accept. This is a rule for the app's own
 agent and for an agent on the MCP server, not a fence: the label is a header the caller writes.
 
@@ -2688,7 +2688,7 @@ Superglass, your packs, and the icon sets you added ([extensions.md](extensions.
 shows its folder, with a button that copies the path, and the tab says how to add more. In the list of commands
 (Cmd/Ctrl+K), type "icon pack".
 
-- **With the small file `superglass-pack.json`** a pack says what it is: `{ "format": "arch3d-pack", "version": 1,
+- **With the small file `superglass-pack.json`** a pack says what it is: `{ "format": "superglass-pack", "version": 1,
   "name": "Hello pack", "about": "…", "release": "1.0.0", "brings": { "icons": { "contract": 1 } } }`. Its
   pictures are the `.svg` files of its folder `icons/`, and a picture's name is its file's without `.svg`. The
   file holds no path and no id: **the folder's name is the pack's id**. `name` (40 characters), `about` (120) and
@@ -2760,7 +2760,7 @@ shows its folder, with a button that copies the path, and the tab says how to ad
   leaves the same way, as the text the server read, and so does a shape's own picture, to a request that asks
   for it with `svg=1`: the app asks when a person picks the shape, and not before.
 
-How the app knows: a server that has these routes marks the page it serves (`<meta name="arch3d-packs"
+How the app knows: a server that has these routes marks the page it serves (`<meta name="superglass-packs"
 content="1">`); without the mark the app asks nothing.
 
 | Route | Does | Refuses |
@@ -2890,7 +2890,7 @@ you run beside the server ([running.md](running.md#the-agent)).
   second stretch at once, `503` when no Whisper program answers, `502` when it refuses.
 
 Both answer the app's own page alone (`403` to what is not the app's own page). Nothing sent is kept. A page
-names its two hands in `X-Arch3D-Client` (`voice-…`, `trial-…`), and the server takes one stretch at a time
+names its two hands in `X-Superglass-Client` (`voice-…`, `trial-…`), and the server takes one stretch at a time
 under each.
 
 ---
@@ -3340,7 +3340,7 @@ apply: `&mode=2d|3d`, `&theme=dark|light`, `&ui=0`.
   is away), a second toast says the last change was not saved; File, Reopen previous still has it.
 - Without `?doc=`, or when the page is not served by a Superglass server, none of this applies.
 
-How the app knows: the server marks the page it serves (`<meta name="arch3d-server" content="1">`), and the
+How the app knows: the server marks the page it serves (`<meta name="superglass-server" content="1">`), and the
 app then confirms with one `GET /api/health`. A page that no Superglass server handed out carries no mark and makes
 no request at all. (It also asks when the address has `?doc=`. Under `npm run dev` next to a running server,
 `/api` is proxied to it, but a page without `?doc=` does not ask until something attaches it with
@@ -3532,7 +3532,7 @@ A thing that is in no catalogue and should STAND in 3D (a lego person, a bicycle
 own, written as a few parts: no 3D program is needed. `addShape` and `updateShape` take it in `"parts"`:
 
 ```json
-{ "op": "addShape", "label": "Lego person", "position": { "x": 0, "z": 0 }, "parts": { "arch3d": "shape/1", "parts": [
+{ "op": "addShape", "label": "Lego person", "position": { "x": 0, "z": 0 }, "parts": { "superglass": "shape/1", "parts": [
   { "is": "box", "at": [-13, 16, 0], "size": [24, 32, 28], "colour": "#1f5fbf" },
   { "is": "box", "at": [13, 16, 0], "size": [24, 32, 28], "colour": "#1f5fbf" },
   { "is": "box", "at": [0, 52, 0], "size": [52, 40, 28], "colour": "#d01c1f" },

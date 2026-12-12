@@ -207,7 +207,7 @@ describe('no tool accepts for the person', () => {
     const example = await exampleFromTheContract()
     await call('set_extension', { extension: example })
     const ask = (method: string, address: string, body: unknown) =>
-      fetch(`${running.url}${address}`, { method, headers: { 'Content-Type': 'application/json', 'X-Arch3D-Client': 'mcp' }, body: JSON.stringify(body) })
+      fetch(`${running.url}${address}`, { method, headers: { 'Content-Type': 'application/json', 'X-Superglass-Client': 'mcp' }, body: JSON.stringify(body) })
     for (const answer of [await ask('PUT', '/api/extensions/x-costs?accept=1', example), await ask('POST', '/api/extensions/x-costs/state', { accepted: true })]) {
       expect(answer.status).toBe(403)
       expect(await answer.json()).toEqual({ error: ONLY_THE_PERSON })

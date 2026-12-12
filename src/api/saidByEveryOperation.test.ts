@@ -65,7 +65,7 @@ type Step = string | number
 const NOW = '2026-11-23T10:00:00.000Z'
 
 /** A figure of one part, with a name of its own. */
-const FIGURE: Sent = { arch3d: 'shape/1', name: 'Kiosk', parts: [{ is: 'box', at: [0, 0.5, 0], size: [1, 1, 1] }] }
+const FIGURE: Sent = { superglass: 'shape/1', name: 'Kiosk', parts: [{ is: 'box', at: [0, 0.5, 0], size: [1, 1, 1] }] }
 
 /** A drawing with one of everything that an operation can name, a run that it keeps and a file inside it. */
 const PLAIN: ArchDocument = (() => {

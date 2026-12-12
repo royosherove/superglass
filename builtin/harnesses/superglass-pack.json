@@ -1,5 +1,5 @@
 {
-  "format": "arch3d-pack",
+  "format": "superglass-pack",
   "version": 1,
   "name": "Harnesses",
   "about": "The programs that an agent runs in: named products for the terminal, the desktop and the editor, and general ones.",

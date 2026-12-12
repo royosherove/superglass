@@ -95,7 +95,7 @@ describe.skipIf(problem !== null)('exports rendered by the app in headless Chrom
     expect(status, new TextDecoder().decode(bytes.slice(0, 300))).toBe(200)
     expect(headers.get('content-type')).toBe('image/png')
     expect(headers.get('content-disposition')).toContain('filename="Pictured.png"')
-    expect(headers.get('x-arch3d-renderer')).toBe('browser')
+    expect(headers.get('x-superglass-renderer')).toBe('browser')
     expect(pngSize(bytes)).toEqual([3200, 2000])
     // A picture with a diagram in it does not compress to nothing.
     expect(bytes.length).toBeGreaterThan(30_000)

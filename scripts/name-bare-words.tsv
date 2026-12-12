@@ -9,19 +9,17 @@ cli/main.ts	the command	* The `superglass` command, a
 cli/main.ts	the command	n.js` (the `superglass`
 cli/release/plan.ts	the command	heir text: `superglass`, and `supe
 cli/run.ts	the command	* The `superglass` command: f
-cli/vocabulary.ts	kept: a format id or mark	a kind: { "arch3d": "shape/1"
 docs/ARCHITECTURE.md	the command	.js` | the `superglass` bin: runs
 docs/ARCHITECTURE.md	the command	cli/`: the `superglass` command (n
 docs/ARCHITECTURE.md	the command	time. The `superglass`
 docs/ARCHITECTURE.md	the command	under it, `superglass` where `npm
 docs/README.md	the command	.md) | The `superglass` command: e
-docs/api.md	kept: a format id or mark	"format": "arch3d", "version"
-docs/api.md	kept: a format id or mark	"parts": { "arch3d": "shape/1"
-docs/api.md	kept: the health's name	e, "name": "arch3d", "api": 1,
+docs/api.md	kept: the health's name	e, "name": "superglass", "api": 1,
 docs/api.md	the command	- **[The `superglass` command](c
 docs/api.md	the command	lease: its `superglass` launcher).
+docs/changelog.md	kept: the health's name	`"name": "superglass"`, and the
+docs/changelog.md	kept: the health's name	r `"name": "arch3d"` in the he
 docs/changelog.md	the command	line: the `superglass` command. S
-docs/cli.md	kept: a format id or mark	"parts": { "arch3d": "shape/1"
 docs/cli.md	the command	# The `superglass` command
 docs/cli.md	the command	install | `superglass …` |
 docs/design-document.md	the command	here is no `superglass document`,
@@ -31,34 +29,14 @@ docs/mcp.md	the command	ss and the `superglass` command fi
 docs/running.md	the command	d is typed `superglass …` after `n
 docs/running.md	the command	launchers `superglass` and `super
 docs/running.md	the command	named `superglass`, and nothi
-docs/traces.md	kept: a format id or mark	| `format: 'arch3d'` | A diagr
-mcp/server.ts	kept: a format id or mark	"parts": { "arch3d": "shape/1"
-mcp/server.ts	kept: a format id or mark	concept: { "arch3d": "shape/1"
 server/outside.ts	kept: the User-Agent	er-agent': 'arch3d',
 skills/superglass/SKILL.md	the command	2. **The `superglass` command**
 skills/superglass/SKILL.md	the command	If `superglass` is not on
 skills/superglass/SKILL.md	the command	t as `node <superglass folder>/cli
-skills/superglass/reference.md	kept: a format id or mark	{ "arch3d": "shape/1"
 skills/superglass/reference.md	the command	command.** `superglass` when it is
 skills/superglass/reference.md	the command	wise `node <superglass folder>/cli
-src/api/ops.ts	kept: a format id or mark	s parts: { "arch3d": "shape/1"
 src/aws/fixture/agentcoreGateway.ts	kept: a format id or mark	pOf(spans), arch3d: resolved }
 src/aws/live/asEvents.ts	kept: a format id or mark	ceSpans' | 'arch3d'>
 src/aws/live/asEvents.ts	kept: a format id or mark	ourceSpans, arch3d }: Recordin
 src/aws/live/asEvents.ts	kept: a format id or mark	rdedRequest.arch3d
-src/commands/fragment.ts	kept: a format id or mark	arch3d: FRAGMENT_M
-src/commands/fragment.ts	kept: a format id or mark	format: 'arch3d',
-src/commands/fragment.ts	kept: a format id or mark	lue of the `arch3d` property t
 src/extend/format.ts	kept: a format id or mark	'person' | 'arch3d'
-src/model/defaults.ts	kept: a format id or mark	format: 'arch3d',
-src/model/types.ts	kept: a format id or mark	format: 'arch3d'
-src/model/validate.ts	kept: a format id or mark	T_FORMAT = 'arch3d'
-src/patterns/reference.ts	kept: a format id or mark	not begin {"arch3d": "${MARK}"
-src/patterns/reference.ts	kept: a format id or mark	trusted: `{"arch3d":"reference
-src/solid/parts.ts	kept: a format id or mark	*   { "arch3d": "shape/1"
-src/solid/parts.ts	kept: a format id or mark	=== '' ? { arch3d: 'shape/1',
-src/solid/parts.ts	kept: a format id or mark	arch3d: 'shape/1'
-src/solid/parts.ts	kept: a format id or mark	parts } : { arch3d: 'shape/1',
-src/solid/words.ts	kept: a format id or mark	NG_MARK = '"arch3d" must be "s
-src/solid/words.ts	kept: a format id or mark	arts are { "arch3d": "shape/1"
-src/solid/words.ts	kept: a format id or mark	rm. It has "arch3d", "name", "

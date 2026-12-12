@@ -38,7 +38,7 @@ const MANIFEST_FILE = path.join(PACK, TECH.packFile.written)
 const ICONS = path.join(ROOT, 'node_modules/lucide-react/dist/esm/icons')
 const TILES = path.join(ROOT, 'builtin/tiles/iconSet')
 const MANIFEST = {
-  format: 'arch3d-pack',
+  format: `${TECH.fileMark.written}-pack`,
   version: 1,
   name: 'Schematic',
   about: "Outlined frames and line symbols in one pen weight; the pen's colour says who does the work.",

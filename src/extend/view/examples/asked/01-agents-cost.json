@@ -2,7 +2,7 @@
   "asks": "What does each of my agents cost in a run?",
   "can": true,
   "extension": {
-    "format": "arch3d-extension",
+    "format": "superglass-extension",
     "version": 1,
     "id": "x-agent-costs",
     "kind": "view",

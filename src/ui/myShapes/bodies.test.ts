@@ -6,7 +6,7 @@ import { readParts } from '../../solid/parts'
 import { ownShapeOf, ownShapesIn, sameBody } from './bodies'
 
 const ART = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect x="10" y="10" width="80" height="80" fill="#2f9e44" data-role="body"/></svg>'
-const read = readParts({ arch3d: 'shape/1', name: 'Post', parts: [{ is: 'box', at: [0, 10, 0], size: [10, 20, 10], colour: '#d01c1f' }] })
+const read = readParts({ superglass: 'shape/1', name: 'Post', parts: [{ is: 'box', at: [0, 10, 0], size: [10, 20, 10], colour: '#d01c1f' }] })
 if (!read.ok) throw new Error(read.problems.join(' '))
 
 const drawing = createNode({ layerId: 'l', artSvg: ART, label: 'House' })

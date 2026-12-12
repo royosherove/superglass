@@ -267,7 +267,7 @@ describe('Mod+O on a file that is no diagram', () => {
     expect(notOpened({ name: 'A working day.superglass-run.json' }, notADiagram, simulated.slice(0, 1024))).toBe(`“A working day.superglass-run.json” is not a Superglass diagram. ${INSTEAD}`)
     // With no head handed in the name alone says nothing; and only the first 1,024 characters are asked: a word further in says nothing.
     expect(notOpened({ name }, notADiagram)).toBe(`“${name}” is not a Superglass diagram. ${INSTEAD}`)
-    expect(notOpened({ name }, notADiagram, `{"format":"arch3d-run","notes":"${' '.repeat(1024)}","source":"recorded"}`)).toBe(`“${name}” is not a Superglass diagram. ${INSTEAD}`)
+    expect(notOpened({ name }, notADiagram, `{"format":"superglass-run","notes":"${' '.repeat(1024)}","source":"recorded"}`)).toBe(`“${name}” is not a Superglass diagram. ${INSTEAD}`)
     // An empty file, a picture and a damaged diagram keep their own sentences, whatever the head says.
     expect(notOpened({ name: 'photo.png' }, notADiagram, text.slice(0, 1024))).not.toContain('recorded run')
     expect(notOpened({ name: 'cut.superglass.json' }, new DocumentError('damaged', 'damaged'), text.slice(0, 1024))).not.toContain('recorded run')

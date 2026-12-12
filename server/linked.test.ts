@@ -211,8 +211,8 @@ describe("POST /api/linked from the app's own page", () => {
   it.each([
     ['a web page', '<!doctype html><title>the host says a secret</title>', 'not-json'],
     ['JSON that is no diagram', '{"secret":"the host says a secret"}', 'not-a-diagram'],
-    ['a diagram that is cut short', '{"format":"arch3d","version":1,"name":"the host says a secret', 'damaged'],
-    ['a diagram of a later Superglass', '{"format":"arch3d","version":987654,"name":"the host says a secret"}', 'newer'],
+    ['a diagram that is cut short', '{"format":"superglass","version":1,"name":"the host says a secret', 'damaged'],
+    ['a diagram of a later Superglass', '{"format":"superglass","version":987654,"name":"the host says a secret"}', 'newer'],
     ['nothing', '', 'empty'],
     ['bytes that are no text', Buffer.from([0x7b, 0xff, 0xfe, 0x73, 0x65, 0x63, 0x72, 0x65, 0x74]), 'not-json'],
   ])('answers %s by its kind alone, and no letter of it', async (_what, served, kind) => {

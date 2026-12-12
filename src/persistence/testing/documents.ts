@@ -8,7 +8,7 @@ import { TODAY_LIMITS, TODAY_NUMBERS, type Today } from '../../model/today'
 import { flattenToRoot } from '../../model/diagrams'
 import type { ArchDocument, DiagramContent, EdgeFactory, EdgeItem, FactoryDoc, Layer, NodeFactory, NodeItem, RunSummary, ShapeKind, SubDiagram } from '../../model/types'
 import { EXPLAIN_LIMITS, pictureOf } from '../../model/explanationRead'
-import { LIMITS, parseDocument, serializeDocument } from '../../model/validate'
+import { DOCUMENT_FORMAT, LIMITS, parseDocument, serializeDocument } from '../../model/validate'
 
 /**
  * What the tests of `src/model/validate.ts` share: documents to feed it, ways to break them, and an independent
@@ -271,7 +271,7 @@ export type SavedDocument = Omit<ArchDocument, 'openDiagramId' | 'trail'>
  * of their own as well, so they stay artwork shapes whichever themes exist.
  */
 export const FULL: Complete<Omit<SavedDocument, 'files' | 'phases' | 'decisions' | 'cover'>> & Required<Pick<SavedDocument, 'phases'>> = {
-  format: 'arch3d',
+  format: 'superglass',
   version: 1,
   id: 'd_full',
   name: 'Everything',
@@ -658,7 +658,7 @@ export function at(root: unknown, ...path: (string | number)[]): Raw {
 
 /** The smallest thing `parseDocument` accepts. */
 export function bare(extra: Raw = {}): Raw {
-  return { format: 'arch3d', version: 1, ...extra }
+  return { format: 'superglass', version: 1, ...extra }
 }
 
 /** Two shapes on one layer, as terse as a person would write them by hand. */
@@ -852,7 +852,7 @@ export function problems(doc: ArchDocument): string[] {
   if (!plain(doc, 'document', ['format', 'version', 'id', 'name', 'layers', 'groundLayerId', 'nodes', 'edges', 'settings', 'views'], ['diagrams', 'factory', 'explanations', 'files', 'phases', 'decisions', 'cover'])) {
     return found
   }
-  check(doc.format === 'arch3d', 'format')
+  check(doc.format === DOCUMENT_FORMAT, 'format')
   check(doc.version === 1, 'version')
   check(id(doc.id), 'document id')
   check(name(doc.name), 'document name')

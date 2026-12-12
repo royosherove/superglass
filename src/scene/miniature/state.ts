@@ -19,6 +19,8 @@ export interface Rest {
   due: () => number | null
   /** The shape the pointer rests on at `now`, or null. */
   on: (now: number) => ID | null
+  /** Whether the pointer came onto the shape under it after the last break: it did not stay on it through a press. */
+  cameAnew: () => boolean
 }
 
 /**
@@ -30,6 +32,7 @@ export function createRest(): Rest {
   let shape: ID | null = null
   let since = 0
   let pointed = false
+  let anew = false
   let trail: Step[] = []
 
   /** The moment from which the last `STILL_MS` hold no more than `STILL_PX` of travel. */
@@ -49,6 +52,7 @@ export function createRest(): Rest {
       if (nodeId === shape) return
       shape = nodeId
       since = now
+      anew = nodeId !== null
     },
     moves(x, y, now) {
       pointed = true
@@ -58,6 +62,7 @@ export function createRest(): Rest {
     },
     breaks() {
       pointed = false
+      anew = false
       trail = []
     },
     due,
@@ -65,5 +70,34 @@ export function createRest(): Rest {
       const at = due()
       return at !== null && now >= at ? shape : null
     },
+    cameAnew: () => anew,
+  }
+}
+
+/** What the scene says of the model that stands: the pointer is on it; it stands below its shape. */
+const said = { pointerOn: false, below: false }
+const listeners = new Set<() => void>()
+
+/** True while the pointer is on a small model: the model is the first thing a press there would land on. */
+export const pointerOnModel = (): boolean => said.pointerOn
+
+/**
+ * True while the card of the pointer (src/ui/whatIs) would lie on a small model: the pointer is on the model, or
+ * the model stands below its shape, where that card comes.
+ */
+export const cardWouldCoverModel = (): boolean => said.pointerOn || said.below
+
+/** The scene says what has changed of the model that stands. Whoever listens hears where that moves the card. */
+export function sayOfModel(change: Partial<typeof said>): void {
+  const before = cardWouldCoverModel()
+  Object.assign(said, change)
+  if (cardWouldCoverModel() !== before) for (const listener of listeners) listener()
+}
+
+/** Calls the listener whenever `cardWouldCoverModel` changes its answer; what it returns ends that. */
+export function onCardWouldCoverModel(listener: () => void): () => void {
+  listeners.add(listener)
+  return () => {
+    listeners.delete(listener)
   }
 }

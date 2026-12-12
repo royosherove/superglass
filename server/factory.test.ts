@@ -303,7 +303,7 @@ describe('the view: factory and playback', () => {
     expect(event.data.actions).toEqual([{ type: 'factory', mode: 'factory', view: 'story', scenario: 's1' }, { type: 'playback', do: 'seek', beat: 2 }, { type: 'playback', do: 'play' }])
 
     const view = { selection: { shapes: [], connectors: [] }, shown: null, focusLayers: [], activeLayer: null, openDiagram: null, viewMode: '3d', appMode: 'factory', factoryView: 'story', scenario: 's1', playing: true, time: 600, beat: 2, run: { status: 'ready', headline: '1 done in 1.2 h, $1.80' }, part: 'lead', whatIf: 'A second reviewer', lens: 'memory', presenting: false, following: null, picked: null, toFix: 2 }
-    expect((await call('PUT', '/api/diagrams/ticket-line/ui', { view }, { 'X-Arch3D-Client': 'browser-factory1' })).status).toBe(200)
+    expect((await call('PUT', '/api/diagrams/ticket-line/ui', { view }, { 'X-Superglass-Client': 'browser-factory1' })).status).toBe(200)
     const held = await call('GET', '/api/diagrams/ticket-line/ui')
     expect(held.body.view).toEqual(view)
     expect(held.body.text).toContain('Interface: AI factory, the Story view')

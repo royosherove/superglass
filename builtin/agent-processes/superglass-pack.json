@@ -1,5 +1,5 @@
 {
-  "format": "arch3d-pack",
+  "format": "superglass-pack",
   "version": 1,
   "name": "Agent processes",
   "about": "What an agent does as it works: plan, call tools, reflect, tidy its memory, start sub-agents, hand off and ask people.",

@@ -37,7 +37,7 @@ export interface BackendOptions {
   dir?: string
   /** The port of that server. Default: 4317 when free, else any free port. */
   port?: number
-  /** Who the changes are reported as to people watching (`X-Arch3D-Client`). */
+  /** Who the changes are reported as to people watching (`X-Superglass-Client`). */
   label?: string
   env?: NodeJS.ProcessEnv
   cwd?: string

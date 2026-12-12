@@ -12,7 +12,7 @@ function solid(figure: unknown): SolidArrays {
   return built.solid
 }
 
-const one = (part: object): SolidArrays => solid({ arch3d: 'shape/1', parts: [part] })
+const one = (part: object): SolidArrays => solid({ superglass: 'shape/1', parts: [part] })
 const rounded = (n: number): number => Math.round(n * 10) / 10
 
 describe('parts built into one solid', () => {
@@ -76,7 +76,7 @@ describe('parts built into one solid', () => {
 
   it('stops at 100,000 triangles with a sentence, whatever the parts', () => {
     const ball = { is: 'sphere', at: [0, 0, 0], size: [4] }
-    const built = buildSolid(partsOf({ arch3d: 'shape/1', parts: Array.from({ length: 140 }, () => ball) }))
+    const built = buildSolid(partsOf({ superglass: 'shape/1', parts: Array.from({ length: 140 }, () => ball) }))
     expect(MAX_TRIANGLES).toBe(100_000)
     expect(built).toEqual({ ok: false, problem: 'These parts make more than 100,000 triangles. Use fewer or simpler parts.' })
   })
@@ -155,7 +155,7 @@ describe('colours', () => {
   const red = { is: 'box', at: [20, 5, 0], size: [10, 10, 10], colour: '#ff0000' }
 
   it('paints a part with no colour in the fill of its shape, and leaves the others their own', () => {
-    const colours = paintedColours(solid({ arch3d: 'shape/1', parts: [grey, red] }), '#102030')
+    const colours = paintedColours(solid({ superglass: 'shape/1', parts: [grey, red] }), '#102030')
     expect(Array.from(colours.slice(0, 3))).toEqual([0x10, 0x20, 0x30])
     expect(Array.from(colours.slice(-3))).toEqual([255, 0, 0])
   })

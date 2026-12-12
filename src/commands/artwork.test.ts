@@ -25,7 +25,7 @@ describe('isSvgText', () => {
     expect(isSvgText('<svg viewBox="0 0 10 10"><rect/>')).toBe(false)
     expect(isSvgText('<html><body><svg></svg></body></html>')).toBe(false)
     expect(isSvgText('<svgx></svgx>')).toBe(false)
-    expect(isSvgText('{"arch3d":"fragment","nodes":[]}')).toBe(false)
+    expect(isSvgText('{"superglass":"fragment","nodes":[]}')).toBe(false)
   })
 
   it('reads each comment once: a long run of comments before something that is no picture is text at once', () => {

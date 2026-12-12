@@ -33,9 +33,9 @@ export interface OpenDiagram {
 
 /** A client outside the app that spoke to the server, as the server remembers it (never kept on disk). */
 export interface HeardClient {
-  /** `X-Arch3D-Client`: `cli`, `mcp`, `api`, or what the caller wrote. */
+  /** `X-Superglass-Client`: `cli`, `mcp`, `api`, or what the caller wrote. */
   label: string
-  /** What the client calls itself (`X-Arch3D-Agent`). */
+  /** What the client calls itself (`X-Superglass-Agent`). */
   name?: string
   /** When it last spoke, as an ISO time. */
   last: string

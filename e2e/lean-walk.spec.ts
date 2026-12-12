@@ -247,7 +247,7 @@ async function aCopiedPack(page: Page): Promise<void> {
     (url) => url.pathname === '/',
     async (route) => {
       const response = await route.fetch()
-      await route.fulfill({ response, body: (await response.text()).replace('<head>', '<head><meta name="arch3d-packs" content="1">') })
+      await route.fulfill({ response, body: (await response.text()).replace('<head>', '<head><meta name="superglass-packs" content="1">') })
     },
   )
   await page.route(

@@ -16,7 +16,7 @@ import { forgetAwayNotices, holdAwayNotice, startAwayTelling } from './awayTelli
 
 const LOOK = { id: 'x-look', name: 'Look', description: 'A set from outside.' }
 const kept = (accepted: boolean, on: boolean): Extension =>
-  ({ format: 'arch3d-extension', version: 1, id: 'x-look', kind: 'icons', contract: 1, name: 'Look', about: 'A set.', by: 'agent', made: '', changed: '', accepted, on, content: { pictures: {} } })
+  ({ format: 'superglass-extension', version: 1, id: 'x-look', kind: 'icons', contract: 1, name: 'Look', about: 'A set.', by: 'agent', made: '', changed: '', accepted, on, content: { pictures: {} } })
 /** The tick after which a notice that nobody holds is said. */
 const aTick = async (): Promise<void> => {
   await Promise.resolve()

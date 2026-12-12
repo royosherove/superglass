@@ -167,14 +167,14 @@ describe('POST /api/voice/hear', () => {
     const whisper = await standIn()
     whisper.next({ text: 'first', slowMs: 300 })
     const url = await service({ [HEAR_URL]: `${whisper.url}/inference` })
-    const page = { 'X-Arch3D-Client': 'voice-one' }
+    const page = { 'X-Superglass-Client': 'voice-one' }
     const first = hear(url, WAV, page)
     await new Promise((done) => setTimeout(done, 100))
     const second = await hear(url, WAV, page)
     expect(second.status).toBe(429)
     expect(second.headers.get('retry-after')).toBe('1')
     expect(((await second.json()) as { wait: number }).wait).toBe(1000)
-    expect((await hear(url, WAV, { 'X-Arch3D-Client': 'voice-two' })).status).toBe(200)
+    expect((await hear(url, WAV, { 'X-Superglass-Client': 'voice-two' })).status).toBe(200)
     expect(((await (await first).json()) as { text: string }).text).toBe('first')
     expect((await hear(url, WAV, page)).status).toBe(200)
   })

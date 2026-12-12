@@ -597,7 +597,7 @@ that lists the shapes inside names them the same way.
 ## A shape of your own that stands in 3D: `parts`
 
 For a thing that is in no catalogue and should stand in 3D (a lego person, a bicycle): `addShape` with `"parts":
-{ "arch3d": "shape/1", "parts": [ … ] }` and no concept (MCP: `add_shapes`, `apply_ops`; CLI: `superglass apply`).
+{ "superglass": "shape/1", "parts": [ … ] }` and no concept (MCP: `add_shapes`, `apply_ops`; CLI: `superglass apply`).
 A part is `{ "is": "box" | "cylinder" | "cone" | "sphere" | "rod" | "outline", "at": [x, y, z], "size": [ … ],
 "colour": "#rrggbb" }`: x is right, y is UP from the base, z is towards the reader, `at` is the part's middle.
 `box` size `[width, height, depth]`; `cylinder` and `cone` `[across, height]`; `sphere` `[across]`; `rod` has

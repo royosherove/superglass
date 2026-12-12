@@ -464,7 +464,7 @@ describe('opening a file', () => {
     ],
     ['something else under a diagram\'s name', 'Renamed.superglass.json', '{"hello":"world"}', '“Renamed.superglass.json” is not a Superglass diagram. Try another copy of it.'],
     ['something else under the name of a second copy of a diagram', 'package.arch3d copy 2.json', '{"hello":"world"}', '“package.arch3d copy 2.json” is not a Superglass diagram. Try another copy of it.'],
-    ['a newer diagram', 'future.superglass.json', '{"format":"arch3d","version":4}', /^Could not open “future\.superglass\.json”\. This diagram was saved by a newer version of Superglass .* Update Superglass to open it\.$/],
+    ['a newer diagram', 'future.superglass.json', '{"format":"superglass","version":4}', /^Could not open “future\.superglass\.json”\. This diagram was saved by a newer version of Superglass .* Update Superglass to open it\.$/],
   ])('refuses %s in plain words that say what to do, and leaves the open diagram untouched', async (_what, name, text, message) => {
     const logged = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
     edit('Unsaved work')

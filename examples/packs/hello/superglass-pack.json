@@ -1,5 +1,5 @@
 {
-  "format": "arch3d-pack",
+  "format": "superglass-pack",
   "version": 1,
   "name": "Hello pack",
   "about": "Three pictures and two shapes to try a pack with: copy this folder into packs/ in your workspace.",

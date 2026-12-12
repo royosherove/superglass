@@ -6,7 +6,7 @@
 
 /** Six parts: two legs, a body, two arms leaning out, a head. */
 export const LEGO_PERSON = {
-  arch3d: 'shape/1',
+  superglass: 'shape/1',
   name: 'Lego person',
   size: { width: 76, depth: 30, height: 104 },
   parts: [
@@ -23,7 +23,7 @@ const WHEEL = 'M -32 0 A 32 32 0 1 0 32 0 A 32 32 0 1 0 -32 0 Z M -26 0 A 26 26 
 
 /** Fourteen parts: two wheels that are rings (outlines with a hole, stood up), hubs, a frame of rods, a saddle. */
 export const BICYCLE = {
-  arch3d: 'shape/1',
+  superglass: 'shape/1',
   name: 'Bicycle',
   size: { width: 164, depth: 30, height: 92 },
   parts: [

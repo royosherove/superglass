@@ -162,7 +162,7 @@ async function standInAnswers(base) {
 /* ------------------------------------------------------------ the server, the folder, the command line */
 
 async function ask(base, method, address, body) {
-  const answer = await fetch(`${base}${address}`, { method, headers: { 'Content-Type': 'application/json', 'X-Arch3D-Client': NAME }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) })
+  const answer = await fetch(`${base}${address}`, { method, headers: { 'Content-Type': 'application/json', 'X-Superglass-Client': NAME }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) })
   return { status: answer.status, body: await answer.json().catch(() => null) }
 }
 

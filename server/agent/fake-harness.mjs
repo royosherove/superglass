@@ -131,7 +131,7 @@ const fileLine = (picture) => {
 
 /** One picture asked of the server's own address, as the tool get_message_pictures asks it, under the agent's label: the line of what came, and whether a picture did. */
 const servedLine = async (chat, turn, n) => {
-  const answer = await fetch(`${server}/api/agent/chats/${chat}/pictures?turn=${turn}&picture=${n}`, { headers: { 'X-Arch3D-Client': AGENT_LABEL } })
+  const answer = await fetch(`${server}/api/agent/chats/${chat}/pictures?turn=${turn}&picture=${n}`, { headers: { 'X-Superglass-Client': AGENT_LABEL } })
   const body = await answer.json().catch(() => ({}))
   if (!answer.ok) return { line: `NOT SERVED ${answer.status}: ${body.error ?? ''}`, shown: false }
   const [picture] = body.pictures
@@ -217,7 +217,7 @@ const play = async () => {
       // A diagram made in the workspace, answered as the tool create_diagram answers (mcp/server.ts): the chat's line opens it.
       const name = 'Fake review'
       toolUse('t1', tool('create_diagram'), { name })
-      const made = await (await fetch(`${server}/api/diagrams`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Arch3D-Client': AGENT_LABEL }, body: JSON.stringify({ name }) })).json()
+      const made = await (await fetch(`${server}/api/diagrams`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Superglass-Client': AGENT_LABEL }, body: JSON.stringify({ name }) })).json()
       toolResult('t1', `Created "${made.id}" (${made.name}): nothing in it yet.`)
       say('Made a diagram ', `called ${name}.`)
       done()
@@ -239,7 +239,7 @@ const play = async () => {
       toolUse('t2', tool('add_shapes'), { id: diagram, shapes })
       const applied = await fetch(`${server}/api/diagrams/${diagram}/ops`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-Arch3D-Client': AGENT_LABEL },
+        headers: { 'Content-Type': 'application/json', 'X-Superglass-Client': AGENT_LABEL },
         body: JSON.stringify({ ops: shapes.map((shape) => ({ op: 'addShape', ...shape })) }),
       })
       toolResult('t2', `added ${applied.status}`)
@@ -254,7 +254,7 @@ const play = async () => {
       toolUse('t1', tool('apply_ops'), { id: diagram, ops })
       const applied = await fetch(`${server}/api/diagrams/${diagram}/ops`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-Arch3D-Client': AGENT_LABEL },
+        headers: { 'Content-Type': 'application/json', 'X-Superglass-Client': AGENT_LABEL },
         body: JSON.stringify({ ops }),
       })
       toolResult('t1', `explained ${applied.status}`)
@@ -335,7 +335,7 @@ const play = async () => {
       const withTokens = { ...costs, content: { ...costs.content, dock: { ...costs.content.dock, blocks: [{ ...table, columns: [...table.columns, 'tokens'] }] } } }
       const at = `${server}/api/extensions/${costs.id}`
       const ask = (method, address, body) =>
-        fetch(address, { method, headers: { 'Content-Type': 'application/json', 'X-Arch3D-Client': AGENT_LABEL }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) })
+        fetch(address, { method, headers: { 'Content-Type': 'application/json', 'X-Superglass-Client': AGENT_LABEL }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) })
       const what = /fake:extend\s+([a-z]+)/.exec(message)?.[1] ?? 'offer'
       const steps = {
         offer: [[tool('set_extension'), { extension: costs }, () => ask('PUT', at, costs)]],

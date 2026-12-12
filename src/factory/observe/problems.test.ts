@@ -46,7 +46,7 @@ const failing = (): { shapes: ShapeSpec[]; connectors: ConnectorSpec[] } => ({
 function record(items: Array<Partial<RunItem> & { id: number }>, spans: Array<Omit<RunSpan, 'id' | 'case'>>, ended: number): FactoryRun {
   const whole: RunItem[] = items.map((item) => ({ case: item.id, parent: null, call: false, kinds: [[0, 'task']], born: 0, ended, fate: 'done', into: null, outcome: 'done', count: 1, cost: 0, tokens: 0, ...item }))
   return {
-    format: 'arch3d-run',
+    format: 'superglass-run',
     version: 1,
     id: 'r',
     source: 'simulated',

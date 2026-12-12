@@ -61,16 +61,16 @@ describe('serializeFragment and parseFragment', () => {
   it('round-trips shapes and connectors exactly', () => {
     const fragment = buildFragment(sample(), ['a', 'b', 'c'], 'base')!
     const text = serializeFragment(fragment)
-    expect(JSON.parse(text)).toMatchObject({ arch3d: 'fragment', version: 1 })
+    expect(JSON.parse(text)).toMatchObject({ superglass: 'fragment', version: 1 })
     expect(parseFragment(text)).toEqual(fragment)
   })
 
   it('says no to text that is not a fragment', () => {
     expect(parseFragment('hello')).toBeNull()
-    expect(parseFragment('{"arch3d":"fragment"')).toBeNull()
+    expect(parseFragment('{"superglass":"fragment"')).toBeNull()
     expect(parseFragment('{"arch3d":"document","nodes":[]}')).toBeNull()
-    expect(parseFragment('{"arch3d":"fragment","nodes":"lots"}')).toBeNull()
-    expect(parseFragment('{"arch3d":"fragment","nodes":[]}')).toBeNull()
+    expect(parseFragment('{"superglass":"fragment","nodes":"lots"}')).toBeNull()
+    expect(parseFragment('{"superglass":"fragment","nodes":[]}')).toBeNull()
     expect(parseFragment('["arch3d"]')).toBeNull()
   })
 
@@ -96,7 +96,7 @@ describe('serializeFragment and parseFragment', () => {
   })
 
   it('fills in whatever a shape leaves out', () => {
-    const parsed = parseFragment('{"arch3d":"fragment","nodes":[{"id":"x","kind":"diamond"}]}')!
+    const parsed = parseFragment('{"superglass":"fragment","nodes":[{"id":"x","kind":"diamond"}]}')!
     expect(parsed.nodes).toHaveLength(1)
     expect(parsed.nodes[0]).toMatchObject({
       id: 'x',
@@ -114,7 +114,7 @@ describe('serializeFragment and parseFragment', () => {
 
   it('drops shapes it cannot make sense of and connectors that lost an end', () => {
     const text = JSON.stringify({
-      arch3d: 'fragment',
+      superglass: 'fragment',
       nodes: [
         { id: 'ok', kind: 'box' },
         { id: 'bad', kind: 'spaceship' },
@@ -153,7 +153,7 @@ describe('serializeFragment and parseFragment', () => {
       target: { nodeId: 'ok' },
       waypoints: Array.from({ length: 65 }, (_, j) => ({ x: j, z: i })),
     }))
-    const text = JSON.stringify({ arch3d: 'fragment', nodes: [{ id: 'ok', kind: 'box' }], edges: [...loops, loops[0]] })
+    const text = JSON.stringify({ superglass: 'fragment', nodes: [{ id: 'ok', kind: 'box' }], edges: [...loops, loops[0]] })
     const parsed = parseFragment(text)!
     expect(parsed.edges).toHaveLength(10_000)
     expect(parsed.edges.every((e) => e.source.nodeId === 'ok' && e.target.nodeId === 'ok')).toBe(true)
@@ -162,7 +162,7 @@ describe('serializeFragment and parseFragment', () => {
 
   it('repairs values of the wrong type or out of range', () => {
     const text = JSON.stringify({
-      arch3d: 'fragment',
+      superglass: 'fragment',
       nodes: [
         {
           id: 'a',
@@ -210,7 +210,7 @@ describe('serializeFragment and parseFragment', () => {
   it('keeps embedded pictures and refuses remote ones', () => {
     const picture = 'data:image/png;base64,AAAA'
     const text = JSON.stringify({
-      arch3d: 'fragment',
+      superglass: 'fragment',
       nodes: [
         { id: 'in', kind: 'image', imageSrc: picture },
         { id: 'out', kind: 'image', imageSrc: 'https://example.com/tracker.png' },
@@ -229,7 +229,7 @@ describe('serializeFragment and parseFragment', () => {
     const parsed = parseFragment(serializeFragment(buildFragment(doc, ['s'], doc.layers[0].id)!))!
     expect(parsed.nodes[0].concept).toBe(concept.id)
     expect(parsed.nodes[0].style.fill).toBe('#123456')
-    expect(parseFragment('{"arch3d":"fragment","nodes":[{"id":"x","kind":"box","concept":"unicorn"}]}')!.nodes[0].concept).toBeUndefined()
+    expect(parseFragment('{"superglass":"fragment","nodes":[{"id":"x","kind":"box","concept":"unicorn"}]}')!.nodes[0].concept).toBeUndefined()
   })
 })
 
@@ -305,7 +305,7 @@ describe('the diagram inside a shape', () => {
   })
 
   it('is only ever a name: anything else in its place is dropped', () => {
-    const parsed = parseFragment('{"arch3d":"fragment","nodes":[{"id":"x","kind":"box","explodesTo":{"nodes":{}}},{"id":"y","kind":"box","explodesTo":""}]}')!
+    const parsed = parseFragment('{"superglass":"fragment","nodes":[{"id":"x","kind":"box","explodesTo":{"nodes":{}}},{"id":"y","kind":"box","explodesTo":""}]}')!
     expect(parsed.nodes.map((n) => 'explodesTo' in n)).toEqual([false, false])
   })
 })
@@ -369,19 +369,19 @@ describe('shapes made of artwork', () => {
     const hostile =
       '<svg viewBox="0 0 40 30" onload="alert(1)"><script>alert(2)</script>' +
       '<rect x="2" y="2" width="36" height="26" fill="#ff9a3d" onclick="alert(3)"/><foreignObject><b>hi</b></foreignObject></svg>'
-    const text = JSON.stringify({ arch3d: 'fragment', nodes: [{ id: 'x', kind: 'art', artSvg: hostile, label: 'Crate' }] })
+    const text = JSON.stringify({ superglass: 'fragment', nodes: [{ id: 'x', kind: 'art', artSvg: hostile, label: 'Crate' }] })
     const [x] = parseFragment(text)!.nodes
     expect(x).toMatchObject({ kind: 'art', label: 'Crate', size: { width: 40, depth: 30 } })
     expect(x.artSvg).toBe(serializeArtwork(parseArtwork(hostile).artwork!))
     expect(x.artSvg).not.toMatch(/script|onload|onclick|alert|foreignObject/i)
     expect(x.artSvg).toContain('<rect x="2" y="2" width="36" height="26" fill="#ff9a3d"')
     // What is already in that form comes back letter for letter.
-    expect(parseFragment(JSON.stringify({ arch3d: 'fragment', nodes: [{ id: 'y', kind: 'art', artSvg: ROBOT }] }))!.nodes[0].artSvg).toBe(ROBOT)
+    expect(parseFragment(JSON.stringify({ superglass: 'fragment', nodes: [{ id: 'y', kind: 'art', artSvg: ROBOT }] }))!.nodes[0].artSvg).toBe(ROBOT)
   })
 
   it('stay, as plain shapes, when their artwork does not come across', () => {
     const text = JSON.stringify({
-      arch3d: 'fragment',
+      superglass: 'fragment',
       theme: 'neon',
       nodes: [
         // Not a picture at all, and no concept to fall back on.
@@ -419,12 +419,12 @@ describe('shapes made of artwork', () => {
   })
 
   it('are redrawn by the theme of the fragment when only the name of their artwork is off', () => {
-    const text = JSON.stringify({ arch3d: 'fragment', theme: 'toys', nodes: [{ id: 'y', kind: 'art', art: 'gone/slack', concept: 'slack' }] })
+    const text = JSON.stringify({ superglass: 'fragment', theme: 'toys', nodes: [{ id: 'y', kind: 'art', art: 'gone/slack', concept: 'slack' }] })
     expect(look(parseFragment(text)!.nodes[0])).toEqual({ kind: 'art', art: 'toys/slack' })
   })
 
   it('are the only shapes that carry artwork', () => {
-    const text = JSON.stringify({ arch3d: 'fragment', nodes: [{ id: 'x', kind: 'box', art: 'toys/slack', artSvg: ROBOT }] })
+    const text = JSON.stringify({ superglass: 'fragment', nodes: [{ id: 'x', kind: 'box', art: 'toys/slack', artSvg: ROBOT }] })
     const [x] = parseFragment(text)!.nodes
     expect(x.kind).toBe('box')
     expect('art' in x || 'artSvg' in x).toBe(false)
@@ -472,7 +472,7 @@ describe('shapes made of artwork', () => {
   })
 
   it('take a fragment that names no theme to be drawn in the classic one', () => {
-    const text = JSON.stringify({ arch3d: 'fragment', nodes: [structuredClone(themed('classic').nodes.slack)] })
+    const text = JSON.stringify({ superglass: 'fragment', nodes: [structuredClone(themed('classic').nodes.slack)] })
     const fragment = parseFragment(text)!
     expect(fragment.theme).toBeUndefined()
     expect(look(retargetFragment(fragment, themed('toys'), 'base').nodes[0])).toEqual({ kind: 'art', art: 'toys/slack' })

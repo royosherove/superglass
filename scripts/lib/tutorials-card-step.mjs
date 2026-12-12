@@ -51,8 +51,11 @@ export async function cardBesideRing(walk) {
   ]
   /** The first task of the table that points this way: its tutorial, and its number from 1. */
   const firstThat = (points) => table.flatMap((tutorial) => tutorial.tasks.map((task, at) => ({ tutorial, number: at + 1, task }))).find(({ task }) => points(task.point)) ?? null
-  /** Reads the page once the ring rests and the card has come to its place, and holds the card against what it keeps off. */
-  const measure = async (page, label, point) => {
+  /**
+   * Reads the page once the ring rests and the card has come to its place, and holds the card against what it keeps
+   * off. Answers the card's row. `rowBefore` is that row as an earlier look had it, for a look with a menu open.
+   */
+  const measure = async (page, label, point, rowBefore = null) => {
     await rests(page)
     await cardIsPlaced(page)
     await standsStill(page, (hook) => [document.querySelector(hook)?.getBoundingClientRect()].map((box) => (box ? `${Math.round(box.left)},${Math.round(box.top)}` : '')).join(), HOOKS.card, 24, LIMITS.rests)
@@ -62,25 +65,30 @@ export async function cardBesideRing(walk) {
     const ring = seen?.ring?.box ?? null
     if (!card || !seen?.stage) {
       step.expect(`${label}: the card is on the stage`, 'no card on the page', false)
-      return
+      return null
     }
     step.expect(`${label}: the card is whole on the stage`, { card: round(card), stage: round(seen.stage) }, within(card, seen.stage))
     const beside = !('region' in point)
     const reach = ring && beside ? { left: ring.left - halo - 4, top: ring.top - halo - 4, right: ring.right + halo + 4, bottom: ring.bottom + halo + 4 } : null
     const on = [...seen.bars.filter((bar) => overlaps(card, bar.box)).map((bar) => bar.what), ...(reach && overlaps(card, reach) ? ['the ring, its halo or the 4 px beside it'] : []), ...menus.filter((menu) => overlaps(card, menu)).map(() => 'an open menu')]
     step.expect(`${label}: the card is on nothing it keeps off: no bar, no card, not the ring with its halo, no open menu`, { card: round(card), ring: round(ring), halo, on }, on.length === 0)
-    // The row stays the tutorial's for the stage's fit, wherever the card stands: along the stage's top, as wide as the card.
-    const rowKept = row !== null && row.top - seen.stage.top <= 16 && Math.abs(row.right - row.left - (card.right - card.left)) <= 1
-    step.expect(`${label}: the card's row is kept at the top of the stage, as wide as the card`, { row: round(row), card: round(card), stage: round(seen.stage) }, rowKept)
-    if (!beside) return
+    // The row stays the tutorial's for the stage's fit, wherever the card stands: along the stage's top, as wide as the
+    // card. An open menu may leave the card no clear place of that width: the card is then made narrower
+    // (src/ui/tutorials/placeByRing.ts) and its row stays as wide as it was, so that the stage's fit does not move.
+    const wide = (box) => box.right - box.left
+    const asWide = row === null ? false : rowBefore ? Math.abs(wide(row) - wide(rowBefore)) <= 1 && wide(card) <= wide(row) + 1 : Math.abs(wide(row) - wide(card)) <= 1
+    const rowKept = row !== null && row.top - seen.stage.top <= 16 && asWide
+    step.expect(`${label}: the card's row is kept at the top of the stage, ${rowBefore ? 'as wide as before the menu opened and no narrower than the card' : 'as wide as the card'}`, { row: round(row), ...(rowBefore ? { before: round(rowBefore) } : {}), card: round(card), stage: round(seen.stage) }, rowKept)
+    if (!beside) return row
     if ('shape' in point) {
       step.expect(`${label}: round a shape the card keeps its row`, { card: round(card), row: round(row) }, row !== null && Math.abs(card.top - row.top) <= 1)
-      return
+      return row
     }
     const next = ring !== null && apart(card, ring) <= GLANCE * Math.min(card.bottom - card.top, REACH_AT_MOST)
     const atStageEnd = ring !== null && ((ring.left >= card.right && seen.stage.right - card.right <= 21) || (ring.right <= card.left && card.left - seen.stage.left <= 21))
     const besideMenu = menus.some((menu) => apartAlong(card, menu) <= 13)
     step.expect(`${label}: the card stands beside the ring: no further from it than two reaches, at the end of the stage on the ring's side, or flush beside the open menu`, { card: round(card), ring: round(ring), menus: menus.map(round) }, next || atStageEnd || besideMenu)
+    return row
   }
   await guarded(step, async () => {
     for (const [kind, points] of KINDS) {
@@ -91,7 +99,7 @@ export async function cardBesideRing(walk) {
       }
       const label = `${kind} (${found.tutorial.id}/${found.task.id})`
       const page = await openAt(walk, step, await newContext(), found.tutorial, found.number)
-      await measure(page, label, found.task.point)
+      const rowBefore = await measure(page, label, found.task.point)
       if ('menu' in found.task.point) {
         // A real pointer on what is ringed, the menu's button: the menu opens, and the card goes out from under it.
         const ring = (await look(page))?.ring?.box ?? null
@@ -105,7 +113,7 @@ export async function cardBesideRing(walk) {
         if (opened) {
           const row = await holds(page, (hook) => document.querySelector(hook)?.hasAttribute('data-over-menu') === true, HOOKS.ring, LIMITS.small)
           step.expect(`${label}: the ring goes to the menu's row, and stands over the menu`, row ? 'round a row, over the menu' : 'the ring did not go to a row', row)
-          await measure(page, `${label}, the menu open`, found.task.point)
+          await measure(page, `${label}, the menu open`, found.task.point, rowBefore)
           await picture(page, 'card-beside-menu')
         }
       }

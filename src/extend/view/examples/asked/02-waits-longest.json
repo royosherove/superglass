@@ -2,7 +2,7 @@
   "asks": "Where does work wait longest?",
   "can": true,
   "extension": {
-    "format": "arch3d-extension",
+    "format": "superglass-extension",
     "version": 1,
     "id": "x-waits",
     "kind": "view",

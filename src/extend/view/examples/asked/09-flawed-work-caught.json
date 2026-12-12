@@ -2,7 +2,7 @@
   "asks": "Where is flawed work caught, and how much gets through?",
   "can": true,
   "extension": {
-    "format": "arch3d-extension",
+    "format": "superglass-extension",
     "version": 1,
     "id": "x-caught",
     "kind": "view",

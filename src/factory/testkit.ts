@@ -244,7 +244,7 @@ function startSimulation(graph: FactoryGraph, scenario: Scenario, opts: Simulate
   for (const [id, station] of graph.stations) names[id] = station.label
   for (const [id, link] of graph.links) names[id] = link.label
   const run: FactoryRun = {
-    format: 'arch3d-run',
+    format: 'superglass-run',
     version: 1,
     id: `run-${fake.calls.startSimulation}`,
     source: 'simulated',

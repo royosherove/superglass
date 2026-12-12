@@ -18,7 +18,7 @@ describe('parts sent with an operation', () => {
   })
 
   it('refuses wrong parts in one answer that says every thing that is wrong and shows the form', () => {
-    const wrong = { arch3d: 'shape/1', parts: [{ is: 'cylinder', at: [0, 0, 0], size: [1, 2, 3] }, { is: 'box', at: [0, 0, 0], size: [4, 4, 4], colour: 'red' }] }
+    const wrong = { superglass: 'shape/1', parts: [{ is: 'cylinder', at: [0, 0, 0], size: [1, 2, 3] }, { is: 'box', at: [0, 0, 0], size: [4, 4, 4], colour: 'red' }] }
     expect(refusalOf(wrong)).toBe(
       '"parts" cannot be used: part 1: a cylinder\'s size is [across, height]. part 2: "colour" is "#rrggbb", as "#d01c1f". ' +
         'A part is { "is": "box" | "cylinder" | "cone" | "sphere" | "rod" | "outline", "at": [x, y, z], "size": [ … ], "colour": "#rrggbb" }; docs/api.md shows a whole figure.',
@@ -27,7 +27,7 @@ describe('parts sent with an operation', () => {
 
   it('refuses parts that make too many triangles with the builder\'s sentence', () => {
     const ball = { is: 'sphere', at: [0, 0, 0], size: [4] }
-    expect(refusalOf({ arch3d: 'shape/1', parts: Array.from({ length: 140 }, () => ball) })).toBe(
+    expect(refusalOf({ superglass: 'shape/1', parts: Array.from({ length: 140 }, () => ball) })).toBe(
       '"parts" cannot be used: These parts make more than 100,000 triangles. Use fewer or simpler parts.',
     )
   })

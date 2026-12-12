@@ -79,7 +79,7 @@ class Record {
     const spans = this.spans.map((span, i) => ({ span, i })).sort((a, b) => a.span.start - b.span.start || a.i - b.i).map(({ span }, i) => ({ ...span, id: i }))
     let ended = 0
     for (const span of spans) ended = Math.max(ended, span.end)
-    const run: FactoryRun = { format: 'arch3d-run', version: 1, id: 'r1', source: 'simulated', scenario: SCENARIO, seed: 7, asDrawn: false, basis: 'basis-1', engine: 2, part: 'load', names: {}, ended, stopped: 'finished', items: this.items, spans, marks: [], totals: undefined as never, stations: {}, checks: [], ...over }
+    const run: FactoryRun = { format: 'superglass-run', version: 1, id: 'r1', source: 'simulated', scenario: SCENARIO, seed: 7, asDrawn: false, basis: 'basis-1', engine: 2, part: 'load', names: {}, ended, stopped: 'finished', items: this.items, spans, marks: [], totals: undefined as never, stations: {}, checks: [], ...over }
     const tally = tallyRun(run, graph)
     run.totals = tally.totals
     run.stations = tally.stations

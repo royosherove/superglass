@@ -3,7 +3,7 @@ import type { PackFound } from '../packs/take'
 
 const pack = (id: string, shapes: Record<string, object>): PackFound => ({
   id,
-  manifest: JSON.stringify({ format: 'arch3d-pack', version: 1, brings: { shapes: { contract: 1 } } }),
+  manifest: JSON.stringify({ format: 'superglass-pack', version: 1, brings: { shapes: { contract: 1 } } }),
   shapes: Object.entries(shapes).map(([shape, said]) => ({ id: shape, text: JSON.stringify(said) })),
 })
 

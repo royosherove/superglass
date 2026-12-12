@@ -132,7 +132,7 @@ afterEach(() => {
   toasts.stop()
   useUI.setState(switches)
   forgetWelcomeDecision()
-  document.querySelector('meta[name="arch3d-server"]')?.remove()
+  document.querySelector('meta[name="superglass-server"]')?.remove()
   vi.unstubAllGlobals()
   Object.defineProperty(navigator, 'webdriver', { value: undefined, configurable: true })
   vi.restoreAllMocks()
@@ -1119,7 +1119,7 @@ describe('with the local server (P8)', () => {
     })
     // The page is served by the Superglass server, which marks it so.
     const mark = document.createElement('meta')
-    mark.name = 'arch3d-server'
+    mark.name = 'superglass-server'
     document.head.append(mark)
     return server
   }

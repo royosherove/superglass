@@ -5,7 +5,7 @@ import { PACK_LIMITS, PACK_ROWS_MOST } from './manifest'
 
 /** A page the server marked: all the tab's side asks of a document. */
 function markThePage(): void {
-  vi.stubGlobal('document', { querySelector: (query: string) => (query === 'meta[name="arch3d-packs"]' ? {} : null) })
+  vi.stubGlobal('document', { querySelector: (query: string) => (query === 'meta[name="superglass-packs"]' ? {} : null) })
 }
 
 /** The server stood in: every address asked is kept, and each gets `answer`. */

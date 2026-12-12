@@ -97,10 +97,11 @@ describe('who hands the word that shows a diagram from its start view', () => {
 })
 
 describe('who may open the question', () => {
-  it('is the seven handlers of a person’s own press and nobody else', () => {
+  it('is the eight handlers of a person’s own press and nobody else', () => {
     expect(importersOf('goInsideByPress', 'src/ui/linked/goInside.ts')).toEqual([
       'src/commands/defs/diagrams.ts',
       'src/scene/interaction/controller.ts',
+      'src/scene/miniature/press.ts',
       'src/scene/nodes/NodeBadge.tsx',
       'src/ui/factory/story/recording.ts',
       'src/ui/inside/insideMenu.ts',

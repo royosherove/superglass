@@ -2,7 +2,7 @@
   "asks": "How many tokens does each model use?",
   "can": true,
   "extension": {
-    "format": "arch3d-extension",
+    "format": "superglass-extension",
     "version": 1,
     "id": "x-tokens",
     "kind": "view",

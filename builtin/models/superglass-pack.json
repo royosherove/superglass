@@ -1,5 +1,5 @@
 {
-  "format": "arch3d-pack",
+  "format": "superglass-pack",
   "version": 1,
   "name": "Models",
   "about": "Where model calls go: hosted inference, a gateway in front of it, an endpoint you host yourself and an embedding model.",

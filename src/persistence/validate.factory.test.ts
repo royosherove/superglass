@@ -3,6 +3,7 @@ import { readFactory, simulate } from '../factory/engine'
 import { createDocument, createEdge, createNode } from '../model/defaults'
 import { BUILT_IN_SCENARIOS, workKind } from '../model/factory'
 import type { ArchDocument, FactoryDoc, RunSummary, Scenario } from '../model/types'
+import { marksPattern, marksRead, markWritten } from '../model/formatMarks'
 import { cleanText, DocumentError, FACTORY_LIMITS, isFactName, isOutcomeName, parseDocument, serializeDocument } from '../model/validate'
 import { at, clone, expectSound, full, FULL, problems } from './testing/documents'
 import type { Raw } from './testing/documents'
@@ -1184,6 +1185,16 @@ describe('parseDocument reads the what-ifs of a scenario', () => {
   })
 })
 
+/**
+ * A file as a save of today writes it where nothing of the drawing changed: byte for byte, with the mark that
+ * is written in the place of the mark that it says inside.
+ */
+function savedToday(text: string): string {
+  const mark = new RegExp(`^(\\{\\s*"format":\\s*")${marksPattern('drawing')}"`)
+  expect(mark.test(text)).toBe(true)
+  return text.replace(mark, `$1${markWritten('drawing')}"`)
+}
+
 describe('a drawing made before the AI factory plays at the first press of P (4.8, test 16; acceptance check 4)', () => {
   const old: Array<[name: string, text: string]> = [
     ['Tiny example', OLD_TINY],
@@ -1206,9 +1217,9 @@ describe('a drawing made before the AI factory plays at the first press of P (4.
     expect(run.totals.started).toBe(1)
     expect(run.totals.done).toBe(1)
     expect(entered[0].fate).toBe('done')
-    // Playing wrote nothing: the document is byte for byte the file it came from.
-    expect(serializeDocument(doc)).toBe(text)
-    expect(doc).toEqual(JSON.parse(text))
+    // Playing wrote nothing: the document is byte for byte the file it came from, under the mark that is written today.
+    expect(serializeDocument(doc)).toBe(savedToday(text))
+    expect(doc).toEqual(JSON.parse(savedToday(text)))
   })
 })
 
@@ -1220,7 +1231,7 @@ describe('files saved before there was an AI factory open exactly as before', ()
     ['Delivery workflow', OLD_DELIVERY],
   ]
 
-  it.each(old)('%s: nothing is added, nothing is repaired, and it is written back byte for byte', (name, text) => {
+  it.each(old)('%s: nothing is added, nothing is repaired, and it is written back byte for byte but for the mark inside, which is the one written today', (name, text) => {
     expect(text).not.toContain('"factory"')
     const { doc, warnings, repairs } = parseDocument(text)
     expect(warnings).toEqual([])
@@ -1233,7 +1244,9 @@ describe('files saved before there was an AI factory open exactly as before', ()
       for (const item of [...Object.values(content.nodes), ...Object.values(content.edges)]) expect(item).not.toHaveProperty('factory')
     }
     expect(JSON.stringify(doc)).not.toContain('"factory"')
-    expect(doc).toEqual(JSON.parse(text))
-    expect(serializeDocument(doc)).toBe(text)
+    expect(doc).toEqual(JSON.parse(savedToday(text)))
+    expect(serializeDocument(doc)).toBe(savedToday(text))
+    // The file says the mark of an earlier word inside: nothing else of it is written anew.
+    expect(JSON.parse(text).format).toBe(marksRead('drawing').at(-1))
   })
 })

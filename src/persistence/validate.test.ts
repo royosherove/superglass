@@ -12,7 +12,7 @@ import { ARTWORK, at, bare, clone, expectSound, full, FULL, handwritten } from '
 describe('parseDocument refuses what is not a diagram', () => {
   const refusals: Array<[what: string, input: unknown, message: RegExp]> = [
     ['text that is not JSON', 'hello world', /not valid JSON/],
-    ['truncated JSON', '{"format": "arch3d", "nodes": {', /not valid JSON/],
+    ['truncated JSON', '{"format": "superglass", "nodes": {', /not valid JSON/],
     ['an empty file', '', /it is empty/],
     ['a file of only whitespace', ' \n\t ', /it is empty/],
     ['null', null, /expected a diagram object, found empty/],
@@ -24,9 +24,9 @@ describe('parseDocument refuses what is not a diagram', () => {
     ['an object without the marker', { nodes: {}, edges: {} }, /a diagram's "format" marker/],
     ['another format', { format: 'excalidraw', version: 1 }, /a diagram's "format" marker/],
     ['a marker of the wrong type', { format: ['arch3d'], version: 1 }, /marker/],
-    ['a marker that is only inherited', Object.create({ format: 'arch3d' }), /marker/],
-    ['a newer version', { format: 'arch3d', version: 2 }, /newer version of Superglass \(format version 2/],
-    ['a much newer version, as text', { format: 'arch3d', version: '17' }, /newer version/],
+    ['a marker that is only inherited', Object.create({ format: 'superglass' }), /marker/],
+    ['a newer version', { format: 'superglass', version: 2 }, /newer version of Superglass \(format version 2/],
+    ['a much newer version, as text', { format: 'superglass', version: '17' }, /newer version/],
   ]
   it.each(refusals)('%s', (_what, input, message) => {
     let thrown: unknown
@@ -64,15 +64,15 @@ describe('parseDocument refuses what is not a diagram', () => {
     expect(kindOf(saved.slice(0, saved.length / 2))).toBe('damaged')
     expect(kindOf(saved.slice(0, 60))).toBe('damaged')
     expect(kindOf(`\ufeff${saved.slice(0, -3)}`)).toBe('damaged')
-    expect(kindOf('{"format": "arch3d", "nodes": {')).toBe('damaged')
+    expect(kindOf('{"format": "superglass", "nodes": {')).toBe('damaged')
     expect(kindOf(`  \n{ "name": "By hand", "format" : "arch3d", "nodes": { oops }`)).toBe('damaged')
     // The marker has to be where a diagram carries it: near the top of an object.
-    expect(kindOf('He said "format": "arch3d" and left')).toBe('not-json')
-    expect(kindOf(`{${' '.repeat(5000)}"format": "arch3d", oops`)).toBe('not-json')
+    expect(kindOf('He said "format": "superglass" and left')).toBe('not-json')
+    expect(kindOf(`{${' '.repeat(5000)}"format": "superglass", oops`)).toBe('not-json')
     expect(kindOf('[1, 2, 3]')).toBe('not-a-diagram')
     expect(kindOf(null)).toBe('not-a-diagram')
     expect(kindOf({ format: 'excalidraw' })).toBe('not-a-diagram')
-    expect(kindOf({ format: 'arch3d', version: 2 })).toBe('newer')
+    expect(kindOf({ format: 'superglass', version: 2 })).toBe('newer')
     expect(kindOf(' '.repeat(LIMITS.text + 1))).toBe('too-large')
     expect(kindOf(bare({ layers: Array.from({ length: LIMITS.layers + 1 }, () => ({})) }))).toBe('too-large')
     const sparse: unknown[] = []
@@ -248,7 +248,7 @@ describe('parseDocument leaves a sound document alone', () => {
 
 describe('parseDocument fills in what is missing', () => {
   it('builds a whole document around nothing but the marker', () => {
-    const result = expectSound({ format: 'arch3d' })
+    const result = expectSound({ format: 'superglass' })
     expect(result.doc.name).toBe('Untitled diagram')
     expect(result.doc.layers).toHaveLength(1)
     expect(result.doc.groundLayerId).toBe(result.doc.layers[0].id)

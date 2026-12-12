@@ -2,7 +2,7 @@
   "asks": "What does one finished pull request cost, and how many did we finish?",
   "can": true,
   "extension": {
-    "format": "arch3d-extension",
+    "format": "superglass-extension",
     "version": 1,
     "id": "x-per-piece",
     "kind": "view",

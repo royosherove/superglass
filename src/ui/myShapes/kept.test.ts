@@ -46,7 +46,7 @@ describe('Kept, of My shapes', () => {
   })
 
   it('reads back what it wrote', () => {
-    const kept = keepAll([art(1), picture('Logo', 40), { name: 'Post', fill: '#ff0000', size: { width: 10, depth: 20, height: 20 }, body: { parts: { arch3d: 'shape/1', parts: [{ is: 'box', at: [0, 10, 0], size: [10, 20, 10] }] } } }])
+    const kept = keepAll([art(1), picture('Logo', 40), { name: 'Post', fill: '#ff0000', size: { width: 10, depth: 20, height: 20 }, body: { parts: { superglass: 'shape/1', parts: [{ is: 'box', at: [0, 10, 0], size: [10, 20, 10] }] } } }])
     expect(readKept(writeKept(kept))).toEqual(kept)
   })
 
@@ -54,7 +54,7 @@ describe('Kept, of My shapes', () => {
     const text = JSON.stringify([
       { id: 'a', name: 'Script', body: { artSvg: '<svg><script>alert(1)</script></svg>' } },
       { id: 'b', name: 'Outside', body: { imageSrc: 'http://192.0.2.1/x.png' } },
-      { id: 'c', name: 'No parts', body: { parts: { arch3d: 'shape/1', parts: [] } } },
+      { id: 'c', name: 'No parts', body: { parts: { superglass: 'shape/1', parts: [] } } },
       { name: 'No id', body: art(1).body },
       'a word',
       { id: 'ok', ...art(2) },

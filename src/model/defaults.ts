@@ -12,6 +12,7 @@ import { shippedPacks } from '../packs/shipped'
 import type { ShapeSaid } from '../packs/shape'
 import { shapesInOrder, takePack } from '../packs/take'
 import type { PackTaken } from '../packs/take'
+import { markWritten } from './formatMarks'
 import { newId } from './ids'
 import type {
   ArchDocument,
@@ -709,7 +710,7 @@ export function createLayer(name: string, index = 0, id?: ID): Layer {
 export function createDocument(name = 'Untitled diagram'): ArchDocument {
   const base = createLayer('Layer 1', 0)
   return {
-    format: 'arch3d',
+    format: markWritten('drawing'),
     version: 1,
     id: newId('d'),
     name,

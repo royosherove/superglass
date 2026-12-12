@@ -32,7 +32,7 @@ const here = (): Response => new Response(JSON.stringify({ name: 'arch3d' }))
 /** The page says that the Superglass server serves it, as the server's own page does. */
 function markPage(): void {
   const mark = document.createElement('meta')
-  mark.name = 'arch3d-server'
+  mark.name = 'superglass-server'
   document.head.append(mark)
 }
 
@@ -42,7 +42,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
-  document.head.querySelector('meta[name="arch3d-server"]')?.remove()
+  document.head.querySelector('meta[name="superglass-server"]')?.remove()
   vi.unstubAllGlobals()
   vi.useRealTimers()
 })

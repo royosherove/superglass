@@ -63,7 +63,7 @@ async function servedByTheServer(page: Page): Promise<void> {
     (url) => url.pathname === '/',
     async (route) => {
       const response = await route.fetch()
-      await route.fulfill({ response, body: (await response.text()).replace('<head>', '<head><meta name="arch3d-server" content="1">') })
+      await route.fulfill({ response, body: (await response.text()).replace('<head>', '<head><meta name="superglass-server" content="1">') })
     },
   )
 }
@@ -924,7 +924,7 @@ test('every answer 150 ms away: a saved drawing that was left with a shape drawn
   await page.evaluate(async (label) => {
     const answer = (await (await fetch('/api/diagrams/ticket-line')).json()) as { document: { nodes: Record<string, { label: string }> } }
     Object.values(answer.document.nodes)[0].label = label
-    await fetch('/api/diagrams/ticket-line', { method: 'PUT', headers: { 'Content-Type': 'application/json', 'X-Arch3D-Client': 'mcp' }, body: JSON.stringify(answer.document) })
+    await fetch('/api/diagrams/ticket-line', { method: 'PUT', headers: { 'Content-Type': 'application/json', 'X-Superglass-Client': 'mcp' }, body: JSON.stringify(answer.document) })
   }, OTHER_HAND)
 
   await recentRowByThePointer(page, /workspace ·/)

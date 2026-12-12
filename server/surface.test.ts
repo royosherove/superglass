@@ -171,7 +171,7 @@ describe('POST /api/diagrams/:id/export: what to export, and Markdown', () => {
     const factory = await markdown({ what: 'factory' })
     expect(factory.status).toBe(200)
     expect(factory.headers.get('content-type')).toBe('text/markdown')
-    expect(factory.headers.get('x-arch3d-renderer')).toBe('node')
+    expect(factory.headers.get('x-superglass-renderer')).toBe('node')
     expect(factory.headers.get('content-disposition')).toContain('filename="Ticket line.md"')
     expect(factory.body).toBe(describeFactory(doc))
     expect(factory.body).toBe((await call('GET', '/api/diagrams/ticket-line/factory')).body.text)
@@ -229,7 +229,7 @@ describe('POST /api/diagrams/:id/export: what to export, and Markdown', () => {
     days.push(new Date().toISOString())
     expect(written.status).toBe(200)
     expect(written.headers.get('content-type')).toBe('text/markdown')
-    expect(written.headers.get('x-arch3d-renderer')).toBe('node')
+    expect(written.headers.get('x-superglass-renderer')).toBe('node')
     expect(written.headers.get('content-disposition')).toContain('filename="Ticket line - design document.md"')
     expect(days.map((made) => documentMarkdown(designDocument(doc, { made })))).toContain(written.body)
     const ofARun = await markdown({ what: 'document', scenario: 'A busy day' })
@@ -419,12 +419,12 @@ describe('operations are applied for the interface of the tab that last reported
     expect((await document()).edges).toEqual(before.edges)
 
     const open = await tab('ticket-line', 'browser-basic1')
-    expect((await call('PUT', '/api/diagrams/ticket-line/ui', { view: viewIn('basic') }, { 'X-Arch3D-Client': 'browser-basic1' })).status).toBe(200)
+    expect((await call('PUT', '/api/diagrams/ticket-line/ui', { view: viewIn('basic') }, { 'X-Superglass-Client': 'browser-basic1' })).status).toBe(200)
     expect((await call('POST', '/api/diagrams/ticket-line/ops', { ops: CONNECT })).status).toBe(200)
     expect(drawn(await document())).toEqual(drawn(asBasic))
     expect((await call('POST', '/api/diagrams/ticket-line/undo')).status).toBe(200)
 
-    expect((await call('PUT', '/api/diagrams/ticket-line/ui', { view: viewIn('factory') }, { 'X-Arch3D-Client': 'browser-basic1' })).status).toBe(200)
+    expect((await call('PUT', '/api/diagrams/ticket-line/ui', { view: viewIn('factory') }, { 'X-Superglass-Client': 'browser-basic1' })).status).toBe(200)
     expect((await call('POST', '/api/diagrams/ticket-line/ops', { ops: CONNECT })).status).toBe(200)
     expect(drawn(await document())).toEqual(drawn(asFactory))
     expect((await call('POST', '/api/diagrams/ticket-line/undo')).status).toBe(200)
@@ -440,7 +440,7 @@ describe('POST /api/diagrams/:id/ui: a what-if and a load of the scenario the ta
     // Nobody has it open: the diagram's first scenario, which has no what-if and no load.
     expect((await send()).status).toBe(400)
     const open = await tab('ticket-line', 'browser-inhand1')
-    expect((await call('PUT', '/api/diagrams/ticket-line/ui', { view: { ...viewIn('factory'), scenario: busy.id } }, { 'X-Arch3D-Client': 'browser-inhand1' })).status).toBe(200)
+    expect((await call('PUT', '/api/diagrams/ticket-line/ui', { view: { ...viewIn('factory'), scenario: busy.id } }, { 'X-Superglass-Client': 'browser-inhand1' })).status).toBe(200)
     const sent = await send()
     expect(sent.status).toBe(200)
     expect(sent.body.actions).toEqual([{ type: 'factory', whatIf: busy.whatIfs![0].id, part: 'load' }])
@@ -520,7 +520,7 @@ describe('POST /api/diagrams/:id/ui: a piece of work to follow is held against t
     const busy = doc.factory!.scenarios.find((scenario) => scenario.name === BUSY)!
     const open = await tab('ticket-line', 'browser-follows1')
     const says = { ...viewIn('factory'), factoryView: 'observe', scenario: busy.id, part: 'load', following: cases.find((one) => one.number === 2)!.name }
-    expect((await call('PUT', '/api/diagrams/ticket-line/ui', { view: says }, { 'X-Arch3D-Client': 'browser-follows1' })).status).toBe(200)
+    expect((await call('PUT', '/api/diagrams/ticket-line/ui', { view: says }, { 'X-Superglass-Client': 'browser-follows1' })).status).toBe(200)
     const bare = (beat: number, factory: Record<string, unknown> = {}): Promise<Answer> => call('POST', '/api/diagrams/ticket-line/ui', { actions: [{ type: 'factory', scenario: BUSY, ...factory }, { type: 'playback', do: 'pause', beat }] })
     const past = await bare(hops(2))
     expect(past.status).toBe(400)
@@ -626,7 +626,7 @@ describe('what work waits for, and the view Bottleneck, over HTTP (ai-factory-to
     const written = await markdown({ what: 'bottleneck', scenario: BUSY })
     expect(written.status).toBe(200)
     expect(written.headers.get('content-type')).toContain('text/markdown')
-    expect(written.headers.get('x-arch3d-renderer')).toBe('node')
+    expect(written.headers.get('x-superglass-renderer')).toBe('node')
     expect(written.headers.get('content-disposition')).toContain('filename="Ticket line - A busy day - bottleneck.md"')
     expect(written.body).toBe(bottleneckDocument(run, graph, reader, verdict(run, graph, reader), { doc, scenario, trials: whatWasTried(doc, scenario, run, { whatIf: null }) }))
     // For a person: no line of JSON to copy, no seconds after a moment.
@@ -662,7 +662,7 @@ describe('what work waits for, and the view Bottleneck, over HTTP (ai-factory-to
     const follow = (view: string): Promise<Answer> => call('POST', '/api/diagrams/ticket-line/ui', { actions: [{ type: 'factory', scenario: BUSY, view }, { type: 'playback', do: 'pause', follow: 2 }] })
     // A tab has said what it has on its stage, so the part is the one the view plays.
     const open = await tab('ticket-line', 'browser-bottleneck1')
-    expect((await call('PUT', '/api/diagrams/ticket-line/ui', { view: { ...viewIn('factory'), scenario: scenario.id } }, { 'X-Arch3D-Client': 'browser-bottleneck1' })).status).toBe(200)
+    expect((await call('PUT', '/api/diagrams/ticket-line/ui', { view: { ...viewIn('factory'), scenario: scenario.id } }, { 'X-Superglass-Client': 'browser-bottleneck1' })).status).toBe(200)
     // Bottleneck plays the load, as Simulate does: its second piece of work is there to follow.
     for (const view of ['bottleneck', 'simulate']) {
       const sent = await follow(view)

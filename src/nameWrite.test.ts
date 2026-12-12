@@ -359,7 +359,7 @@ describe('the command that changes the name, on a small made tree', () => {
     changeIn(folder, { to: SHORT })
     const comments = treeIn(folder)['src/part.ts'].split('\n').filter((line) => line.startsWith('//'))
     // The third says the kept small word, as the made tree writes it for this checkout: it stays to the letter.
-    expect(comments).toEqual(["// The title of an Orb window; the port comes from --port, and a run's file is marked arch3d-run.", '// The `orb` command opens one.', today()['src/part.ts'].split('\n')[4]])
+    expect(comments).toEqual(["// The title of an Orb window; the port comes from --port, and a key of it begins arch3d-solid:.", '// The `orb` command opens one.', today()['src/part.ts'].split('\n')[4]])
   })
 
   it('changes nothing at a second run, with the same words and with none, and says again what is left and what a person does by hand', () => {

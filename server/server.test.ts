@@ -97,7 +97,7 @@ describe('GET /api/health and /api/catalogue', () => {
   it('says who it is', async () => {
     const { status, body } = await call('GET', '/api/health')
     expect(status).toBe(200)
-    expect(body).toMatchObject({ ok: true, name: 'arch3d', api: 1, workspace: dir, app: true })
+    expect(body).toMatchObject({ ok: true, name: TECH.word, api: 1, workspace: dir, app: true })
   })
 
   it('lists the kinds and the concepts', async () => {
@@ -346,7 +346,7 @@ describe('GET /api/diagrams/:id/events', () => {
     expect(stream.type).toBe('text/event-stream; charset=utf-8')
     expect(await stream.next()).toEqual({ event: 'hello', data: { id: 'live', revision: 1 } })
 
-    await call('POST', '/api/diagrams/live/ops', { ops: [{ op: 'addShape', label: 'A' }] }, { 'X-Arch3D-Client': 'cli' })
+    await call('POST', '/api/diagrams/live/ops', { ops: [{ op: 'addShape', label: 'A' }] }, { 'X-Superglass-Client': 'cli' })
     const first = await stream.next()
     expect(first.event).toBe('change')
     expect(first.data).toMatchObject({ id: 'live', kind: 'updated', revision: 2, by: 'cli' })
@@ -356,7 +356,7 @@ describe('GET /api/diagrams/:id/events', () => {
     await call('POST', '/api/diagrams', { id: 'elsewhere' })
     const { document } = (await call('GET', '/api/diagrams/live')).body
     document.name = 'Live, edited'
-    await call('PUT', '/api/diagrams/live', document, { 'X-Arch3D-Client': 'browser-abc123' })
+    await call('PUT', '/api/diagrams/live', document, { 'X-Superglass-Client': 'browser-abc123' })
     expect((await stream.next()).data).toMatchObject({ kind: 'updated', revision: 3, by: 'browser-abc123' })
 
     // A change made on disk is reported too.
@@ -417,7 +417,7 @@ describe('POST /api/diagrams/:id/export', () => {
     expect(status).toBe(200)
     expect(headers.get('content-type')).toBe('image/svg+xml')
     expect(headers.get('content-disposition')).toContain('filename="Agent flow.svg"')
-    expect(headers.get('x-arch3d-renderer')).toBe('node')
+    expect(headers.get('x-superglass-renderer')).toBe('node')
     const svg = new TextDecoder().decode(bytes)
     expect(svg.startsWith('<svg')).toBe(true)
     expect(svg).toContain('Planner')

@@ -204,7 +204,7 @@ describe('on a file, with no server', () => {
 
     const shown = await arch3d(['show', file], { cwd: dir })
     expect(shown.out).toBe(await readFile(path.join(dir, file), 'utf8'))
-    expect((await arch3d(['show', file, '--json'], { cwd: dir })).json().document).toMatchObject({ format: 'arch3d', name: 'Software factory' })
+    expect((await arch3d(['show', file, '--json'], { cwd: dir })).json().document).toMatchObject({ format: 'superglass', name: 'Software factory' })
   })
 
   it('exports what Node can make', async () => {

@@ -55,7 +55,7 @@ describe('the shelf\'s sets that nobody draws', () => {
   it('are laid at rest with the first one the shelf holds: a switched-off set is known to this page without ever having been drawn in it', async () => {
     const id = 'x-start-off'
     const off: Extension = {
-      format: 'arch3d-extension', version: 1, id, kind: 'icons', contract: 1, name: 'Off', about: 'A set.', by: 'person', made: '', changed: '', accepted: true, on: false,
+      format: 'superglass-extension', version: 1, id, kind: 'icons', contract: 1, name: 'Off', about: 'A set.', by: 'person', made: '', changed: '', accepted: true, on: false,
       content: { pictures: {}, grammar: { paper: '#0b6b3a', ink: '#ffffff', pen: 2, dash: false, corner: 6, frames: {}, sign: 'glyph' } },
     }
     expect(isUnknownSet(id)).toBe(true)

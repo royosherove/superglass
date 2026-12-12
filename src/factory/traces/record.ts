@@ -1,7 +1,7 @@
 import { flattenToRoot, subDiagramsOf } from '../../model/diagrams'
 import { callKind } from '../../model/factory'
 import type { ArchDocument, FactoryRun, LinkId, RunItem, RunMark, RunSpan, RunTotals, Scenario, Seconds, StationId, WorkKindId } from '../../model/types'
-import { FACTORY_LIMITS, LIMITS, RECORDED_LIMITS } from '../../model/validate'
+import { FACTORY_LIMITS, LIMITS, RECORDED_LIMITS, RUN_FORMAT } from '../../model/validate'
 import { ENGINE_VERSION, stationsOf, totalsOf } from '../engine'
 import type { FactoryGraph } from '../engine'
 import { limitsOf } from './limits'
@@ -712,7 +712,7 @@ export function recordOf(file: TraceFile, placing: Placing, graph: FactoryGraph,
   for (const [id, station] of graph.stations) names[id] = station.label
   for (const [id, link] of graph.links) names[id] = link.label
   const run: FactoryRun = {
-    format: 'arch3d-run',
+    format: RUN_FORMAT,
     version: 1,
     id: `r_${hash}`,
     source: 'recorded',

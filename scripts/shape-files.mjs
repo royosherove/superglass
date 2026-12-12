@@ -73,7 +73,7 @@ function fileOf(shape, order) {
 
 /** The small file of a family's pack. */
 function smallFileOf(family) {
-  const said = { format: 'arch3d-pack', version: 1, name: family, about: `The shapes of the Library's section ${family}.`, release: '1.0.0' }
+  const said = { format: `${TECH.fileMark.written}-pack`, version: 1, name: family, about: `The shapes of the Library's section ${family}.`, release: '1.0.0' }
   const lines = Object.entries(said).map(([key, value]) => `  ${JSON.stringify(key)}: ${JSON.stringify(value)}`)
   return `{\n${lines.join(',\n')},\n  "brings": { "shapes": { "contract": 1 } }\n}\n`
 }

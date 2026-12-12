@@ -99,7 +99,7 @@ async function standInServer(page: Page, agents: Listed[]): Promise<StandIn> {
     (url) => url.pathname === '/',
     async (route) => {
       const response = await route.fetch()
-      await route.fulfill({ response, body: (await response.text()).replace('<head>', '<head><meta name="arch3d-server" content="1">') })
+      await route.fulfill({ response, body: (await response.text()).replace('<head>', '<head><meta name="superglass-server" content="1">') })
     },
   )
   return server

@@ -26,7 +26,7 @@ export interface LiveRequest {
   req: IncomingMessage
   res: ServerResponse
   id: string
-  /** Who sends: the caller's own word (`X-Arch3D-Client`), as the server reads it for every request. */
+  /** Who sends: the caller's own word (`X-Superglass-Client`), as the server reads it for every request. */
   by: string
   /** Refuses a method that is not one of these, as every route of the API does. */
   allow: (...methods: string[]) => void

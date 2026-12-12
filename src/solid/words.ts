@@ -1,4 +1,5 @@
 import { show } from '../api/fields'
+import { markWritten } from '../model/formatMarks'
 
 /**
  * Every sentence said about a shape of parts: each refusal names the part by its number and says the right form,
@@ -26,9 +27,15 @@ const SIZE_OF: Record<Exclude<Kind, 'outline' | 'rod'>, string> = {
 const article = (kind: Kind): string => (kind === 'outline' ? 'an outline' : `a ${kind}`)
 const thousands = (n: number): string => n.toLocaleString('en-US')
 
-export const FORM = 'Parts are { "arch3d": "shape/1", "parts": [ … ] }.'
+/** The mark of parts as it is written, between its quotation marks. */
+export const PARTS_MARK = `"${markWritten('parts')}"`
+
+/** How a shape of parts is written, for whoever is told to write one. */
+export const PARTS_LIKE = `{ ${PARTS_MARK}: "shape/1", "parts": [ … ] }`
+
+export const FORM = `Parts are ${PARTS_LIKE}.`
 export const NOT_JSON = `The parts are not JSON that can be read. ${FORM}`
-export const WRONG_MARK = '"arch3d" must be "shape/1".'
+export const WRONG_MARK = `${PARTS_MARK} must be "shape/1".`
 export const NO_PARTS = '"parts" is a list of at least one part.'
 export const TOP_SIZE = '"size" is { "width": number, "depth": number, "height": number }.'
 
@@ -36,7 +43,7 @@ export const tooLong = (length: number, most: number): string =>
   `The parts are ${thousands(length)} characters as text; at most ${thousands(most)} are taken.`
 export const tooMany = (count: number, most: number): string => `There are ${thousands(count)} parts; at most ${thousands(most)} are taken.`
 export const nameTooLong = (most: number): string => `"name" is a text of at most ${most} characters.`
-export const unknownTopKey = (key: string): string => `${show(key)} is not part of the parts form. It has "arch3d", "name", "size" and "parts".`
+export const unknownTopKey = (key: string): string => `${show(key)} is not part of the parts form. It has ${PARTS_MARK}, "name", "size" and "parts".`
 export const tooManyTriangles = (most: number): string => `These parts make more than ${thousands(most)} triangles. Use fewer or simpler parts.`
 
 /** The sentences about one part, each beginning with its number as a person counts: `part 4: …`. */

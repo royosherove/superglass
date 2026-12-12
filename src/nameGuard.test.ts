@@ -155,16 +155,20 @@ describe('the shape of a place', () => {
     ['.arch3d-starter.json', "a starter's mark file"],
     ['docs/drawing.arch3d.json', "a starter's drawing"],
     ['arch3d-pack.json', "a pack's small file"],
-    ['"arch3d-extension"', 'a format id or mark'],
-    ["'arch3d-pack-origin'", 'a format id or mark'],
+    ['"arch3d-extension"', 'a mark inside a file'],
+    ["'arch3d-pack-origin'", 'a mark inside a file'],
+    ['{ "format": "arch3d", "version": 1 }', 'a mark inside a file'],
+    ["const doc = { format: 'arch3d', version: 1 }", 'a mark inside a file'],
+    ['{ "arch3d": "shape/1", "parts": [] }', 'a mark inside a file'],
+    ['const text = "{\\"arch3d\\":\\"fragment\\"}"', 'a mark inside a file'],
     ['arch3d-model:abc', 'a format id or mark'],
     ["'arch3d.names'", 'a key of the browser'],
     ["'arch3d.shape'", "a trace's word"],
     ['Object.entries(arch3d.names)', 'arch3d.<key>'],
     ['ARCH3D_PORT', "a variable's name"],
     ['process.env.ARCH3D_DIR', "a variable's name"],
-    ['X-Arch3D-Client', 'X-Arch3D-<Word>'],
-    ['x-arch3d-client', 'X-Arch3D-<Word>'],
+    ['X-Arch3D-Client', "a header's name"],
+    ['x-arch3d-client', "a header's name"],
     ['mcp__arch3d__add_shape', "a tool's name"],
     ['arch3d___add_shape', "a tool's name"],
     ['@arch3d/add_shape', "a tool's name"],
@@ -181,8 +185,9 @@ describe('the shape of a place', () => {
     ['/(\\.arch3d)?\\.json$/i', "a drawing's ending"],
     ['Payments.ARCH3D.JSON', "a drawing's ending"],
     ["extension: 'arch3d.json'", "a drawing's ending"],
-    ['<meta name="arch3d-packs" content="1">', 'a format id or mark'],
-    ['{ arch3dChat: 1 }', 'a format id or mark'],
+    ['<meta name="arch3d-packs" content="1">', 'a mark of the page'],
+    ['<meta name="arch3d-server" content="1">', 'a mark of the page'],
+    ['{ arch3dChat: 1 }', 'a mark inside a file'],
     ["tools: ['@arch3d']", "a tool's name"],
     ['/`(ARCH3D_[A-Z_]+)=<address>`/', "a variable's name"],
     ['mcp_servers.arch3d.command', "the MCP server's key"],
@@ -719,6 +724,34 @@ describe('a spelling that follows the technical word', () => {
     }
   })
 
+  /** A made-up declaration in which what the server and its callers say to each other and a mark inside a file still wait. */
+  const THE_WIRE_WAITS = techForms({ word: 'zorb', earlier: ['quib'], notYet: ['header', 'pageMark', 'fileMark'] })
+
+  it.each<[form: string, key: string, line: (word: string) => string]>([
+    ["a header's name", 'header', (word) => `A caller says who asks in \`X-${word[0].toUpperCase()}${word.slice(1)}-Client\`.`],
+    ["a header's name", 'header', (word) => `The answer says its revision in x-${word}-revision.`],
+    ['a mark of the page', 'pageMark', (word) => `The server marks the page: <meta name="${word}-server" content="1">.`],
+    ['a mark inside a file', 'fileMark', (word) => `A saved run says "format": "${word}-run".`],
+    ['a mark inside a file', 'fileMark', (word) => `A diagram begins { "format": "${word}", "version": 1 }.`],
+    ['a mark inside a file', 'fileMark', (word) => `Parts are { "${word}": "shape/1", "parts": [] }.`],
+    ['a mark inside a file', 'fileMark', (word) => `A kept chat begins {"${word}Chat":1}.`],
+    ["a made file's mark", 'fileMark', (word) => `The mark file says "madeBy": "${word} scaffold".`],
+  ])('holds %s (%s) in a page, a comment and a test to the word that is written: an earlier word fails once the form has turned, and today’s while it waits', (form, key, line) => {
+    const says = saysOf(form, key)
+    const copies = asCopies(line)
+    const failedIn = (word: string, tech = FOLLOWS) => copies.map(([path, text]) => failed(text(word), path, tech))
+    expect(failedIn('quib')).toEqual(copies.map(([path]) => [`${path}:1  ${says.left}`]))
+    expect(failedIn('zorb')).toEqual(copies.map(() => []))
+    expect(failedIn('quib', THE_WIRE_WAITS)).toEqual(copies.map(() => []))
+    expect(failedIn('zorb', THE_WIRE_WAITS)).toEqual(copies.map(([path]) => [`${path}:1  ${says.ahead}`]))
+  })
+
+  it('fails a mark inside a file that running code types, with either word, while the form waits and once it has turned', () => {
+    const says = saysOf('a mark inside a file', 'fileMark')
+    const code = "const RUN = 'zorb-run'\nconst made = { format: 'quib', version: 1 }\nconst parts = { quib: 'shape/1' }\n"
+    for (const tech of [FOLLOWS, THE_WIRE_WAITS]) expect(failed(code, 'src/part.ts', tech), `${tech.notYet.length} waiting`).toEqual([1, 2, 3].map((line) => `src/part.ts:${line}  ${says.typed}`))
+  })
+
   /** A made-up declaration in which a drawing's ending still waits: it is written with the earlier word. */
   const ENDING_WAITS = techForms({ word: 'zorb', earlier: ['quib'], notYet: ['drawing'] })
   /** A made-up declaration whose earlier word is the guard's own kept word: a drawing's ending and an ending that stays are then spelled with one word. */
@@ -906,13 +939,13 @@ describe('a spelling that follows the technical word', () => {
   const PACK_WAITS = techForms({ word: 'zorb', earlier: ['quib'], notYet: ['packFile'] })
   const A_PACKS_SMALL_FILE = { shape: 'a kept shape', form: "a pack's small file", tech: 'packFile' }
 
-  it('reads a pack’s small file of today’s word and of an earlier one as one shape, in any capitals and inside a pattern, and what such a file says inside as a mark that stays', () => {
+  it('reads a pack’s small file of today’s word and of an earlier one as one shape, in any capitals and inside a pattern, and what such a file says inside as a mark inside a file', () => {
     const lines = (word: string) => [`The file \`${word}-pack.json\`.\n`, `packs/Mine/${word.toUpperCase()}-PACK.JSON`, `/^${word}-pack\\.json is not JSON/`, `/(${word}-pack)?\\.json$/i`]
     const told = (word: string) => lines(word).map((line) => read(line).map(({ shape, form, tech, left, ahead }) => ({ shape, form, tech, left, ahead })))
     expect(told('zorb')).toEqual(lines('zorb').map(() => [{ ...A_PACKS_SMALL_FILE, left: false, ahead: false }]))
     expect(told('quib')).toEqual(lines('quib').map(() => [{ ...A_PACKS_SMALL_FILE, left: true, ahead: false }]))
     // What a small file says inside has no `.json` behind it: under technical words that hold the kept word, the file's name follows them and the mark stays.
-    expect(shaped(`The file \`${KEPT_WORD}-pack.json\` says { "format": "${KEPT_WORD}-pack" }.\n`, ENDINGS_OF_THE_KEPT_WORD)).toEqual([A_PACKS_SMALL_FILE, A_MARK_THAT_STAYS])
+    expect(shaped(`The file \`${KEPT_WORD}-pack.json\` says { "format": "${KEPT_WORD}-pack" }.\n`, ENDINGS_OF_THE_KEPT_WORD)).toEqual([A_PACKS_SMALL_FILE, { shape: 'a kept shape', form: 'a mark inside a file', tech: 'fileMark' }])
     // The declaration's own words, each as a pack's small file is spelled with it.
     expect(TECH.packFile.read.map((name) => shapes(name))).toEqual(TECH.packFile.read.map(() => [['a kept shape', "a pack's small file"]]))
   })
@@ -1168,7 +1201,7 @@ describe('the list of the small word by itself, and running code that types the 
     // The list that once held a count for a file is not read: its row allows nothing.
     expect(heldBy(TYPED, (asked) => (asked === 'scripts/name-not-turned.tsv' ? `${FILE}\t1\t1\n` : null)).failures).toEqual(TYPED_FAILS)
     expect(held(`const STACK = '${FIRST.command}-demo-agent'\n`).failures).toEqual([typedOn(1, 'the command')])
-    expect(held(`// ${FIRST.display}\nconst a = 'arch3d-run'\n`)).toMatchObject({ failures: [], said: [] })
+    expect(held(`// ${FIRST.display}\nconst a = 'arch3d-solid:'\n`)).toMatchObject({ failures: [], said: [] })
     expect(held(TYPED, '', 'src/ui/part.test.ts')).toMatchObject({ failures: [], said: [] })
   })
 
@@ -1179,6 +1212,16 @@ describe('the list of the small word by itself, and running code that types the 
     expect(held(`.mark::after { content: '${FIRST.command}' }\n`, '', 'src/styles/part.css').failures).toEqual([expect.stringMatching(/^src\/styles\/part\.css:1 {2}the small word by itself in another file: lay this row in /)])
     // A test keeps its own letters, in its comments too.
     expect(held(`// ${SAID}\n`, '', 'src/ui/part.test.ts')).toMatchObject({ failures: [], said: [] })
+  })
+
+  it('rules a command that is a technical word kept as well: the health’s name is spelled with that word', () => {
+    const today = nameForms({ display: 'Zorb', article: 'a', command: 'zorb' })
+    const line = `The health answers { "name": "${today.command}" }.`
+    const lists = listsOf((asked) => (asked === BARE_WORDS ? `${PAGE}\t${KEPT}\t${line}\n` : null))
+    const read = (tech: ReturnType<typeof techForms>) => placesOf(PAGE, `${line}\n`, ['serve'], lists.bare, [today], tech).map(({ shape, form }) => [shape, form])
+    expect(read(techForms({ word: 'zorb', earlier: ['quib'], notYet: [] }))).toEqual([['a kept shape', "the health's name"]])
+    // A command that is no technical word and not the kept word stays the command, whatever its row says.
+    expect(read(techForms({ word: 'kit', earlier: ['quib'], notYet: [] }))).toEqual([['the command', 'bare']])
   })
 
   it('rules the small word by itself in a comment as in a page: the command, or a spelling that stays', () => {
@@ -1467,7 +1510,7 @@ describe('an earlier name of the product', () => {
   })
 
   it('lets a spelling that outlives the name stand after the name has changed', () => {
-    expect(said('open a file marked arch3d-run', 'docs/page.md', [NEWER, { display: 'Arch3D', command: 'arch3d' }])).toEqual({ failures: [], said: [] })
+    expect(said('an export keyed arch3d-solid:1', 'docs/page.md', [NEWER, { display: 'Arch3D', command: 'arch3d' }])).toEqual({ failures: [], said: [] })
   })
 })
 

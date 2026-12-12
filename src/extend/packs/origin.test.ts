@@ -57,7 +57,7 @@ describe('the note of where a pack came from', () => {
     expect(text).toBe(
       [
         '{',
-        '  "format": "arch3d-pack-origin",',
+        '  "format": "superglass-pack-origin",',
         '  "version": 1,',
         '  "host": "github.com",',
         '  "owner": "acme",',
@@ -112,7 +112,7 @@ describe('the note of where a pack came from', () => {
     expect(faultsOf('{')).toEqual(['The note of where a pack came from is not JSON, so it was not read.'])
     expect(faultsOf('')).toEqual(['The note of where a pack came from is not JSON, so it was not read.'])
     expect(faultsOf('[]')).toEqual(['The note of where a pack came from must be one JSON object; it is a list.'])
-    expect(faultsOf(note({ format: 'arch3d-pack' }))).toEqual(['This is not a note of where a pack came from: "format" must be "arch3d-pack-origin"; it is "arch3d-pack".'])
+    expect(faultsOf(note({ format: 'superglass-pack' }))).toEqual(['This is not a note of where a pack came from: "format" must be "superglass-pack-origin"; it is "superglass-pack".'])
     expect(faultsOf(note({ version: 2 }))).toEqual(['This note is version 2; this app reads version 1. Update Superglass to read it.'])
     expect(faultsOf(note({ version: '1' }))).toEqual(['"version" must be 1; it is "1".'])
   })
@@ -205,7 +205,7 @@ describe('the note of where a pack came from', () => {
     expect(readOrigin(withMore)).toEqual({ ok: true, origin: ORIGIN })
     expect(({} as Record<string, unknown>).polluted).toBeUndefined()
     // What stands under it is no value of the note: a note that keeps everything there says nothing.
-    expect(faultsOf(`{ "__proto__": ${text} }`)).toEqual(['This is not a note of where a pack came from: "format" must be "arch3d-pack-origin"; it is not there.'])
+    expect(faultsOf(`{ "__proto__": ${text} }`)).toEqual(['This is not a note of where a pack came from: "format" must be "superglass-pack-origin"; it is not there.'])
     expect(faultsOf(note({ files: [JSON.parse(`{ "__proto__": ${JSON.stringify(ORIGIN.files[0])} }`)] }))).toEqual(['A row of "files" names not there: that is no file the app writes into a pack.'])
   })
 

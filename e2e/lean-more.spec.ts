@@ -130,7 +130,7 @@ async function standIn(page: Page, is: boolean): Promise<Server> {
   await page.addInitScript(() => {
     const lay = (): boolean => {
       if (!document.head) return false
-      if (!document.querySelector('meta[name="arch3d-server"]')) document.head.append(Object.assign(document.createElement('meta'), { name: 'arch3d-server', content: '1' }))
+      if (!document.querySelector('meta[name="superglass-server"]')) document.head.append(Object.assign(document.createElement('meta'), { name: 'superglass-server', content: '1' }))
       return true
     }
     if (!lay()) new MutationObserver((_, watch) => void (lay() && watch.disconnect())).observe(document, { childList: true, subtree: true })

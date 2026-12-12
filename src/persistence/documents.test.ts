@@ -86,7 +86,7 @@ describe('openFromText', () => {
   it('repairs a hand-made, broken file and says how much was repaired', () => {
     const logged = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
     openFromText(`{
-      "format": "arch3d",
+      "format": "superglass",
       "version": 1,
       "id": "d_hand",
       "name": "Hand made",
@@ -154,7 +154,7 @@ describe('openFromText', () => {
   it.each([
     ['not JSON at all', 'just some text', /not valid JSON/],
     ['JSON that is not a diagram', '{"type":"excalidraw","elements":[]}', /does not carry a diagram's "format" marker/],
-    ['a diagram from a newer Superglass', '{"format":"arch3d","version":3}', /saved by a newer version/],
+    ['a diagram from a newer Superglass', '{"format":"superglass","version":3}', /saved by a newer version/],
     ['nothing', '', /it is empty/],
   ])('throws a readable error for %s, and leaves the open diagram as it was', (_what, text, message) => {
     edit('Unsaved work')
@@ -390,7 +390,7 @@ describe('reopenPrevious', () => {
   })
 
   it('leaves everything as it is when the kept copy cannot be read', () => {
-    localStorage.setItem(PREVIOUS_KEY, '{"format":"arch3d","version":99}')
+    localStorage.setItem(PREVIOUS_KEY, '{"format":"superglass","version":99}')
     shutdownPersistence()
     initPersistence()
     edit('Current work')
@@ -398,7 +398,7 @@ describe('reopenPrevious', () => {
 
     reopenPrevious()
     expect(openDocument()).toBe(before)
-    expect(localStorage.getItem(PREVIOUS_KEY)).toBe('{"format":"arch3d","version":99}')
+    expect(localStorage.getItem(PREVIOUS_KEY)).toBe('{"format":"superglass","version":99}')
     expect(toasts.all).toHaveLength(1)
     expect(toasts.all[0].tone).toBe('error')
     expect(toasts.all[0].message).toMatch(/^"The previous diagram" could not be reopened\. This diagram was saved by a newer version/)
@@ -415,7 +415,7 @@ describe('reopenPrevious', () => {
 
     // A copy written by a newer Superglass (another tab that has been updated) is not damaged, and is not called so.
     // It stays on the list: an updated Superglass opens it.
-    localStorage.setItem(entry.key, '{"format":"arch3d","version":99,"id":"x"}')
+    localStorage.setItem(entry.key, '{"format":"superglass","version":99,"id":"x"}')
     toasts.clear()
     openRecent(entry.id)
     expect(toasts.messages()).toEqual([
@@ -424,7 +424,7 @@ describe('reopenPrevious', () => {
     expect(storedRecent()).toHaveLength(1)
     expect(hasSetAside()).toBe(false)
 
-    const damaged = '{"format":"arch3d","version":99,"id":"x"'
+    const damaged = '{"format":"superglass","version":99,"id":"x"'
     localStorage.setItem(entry.key, damaged)
     toasts.clear()
     const logged = vi.spyOn(console, 'warn').mockImplementation(() => undefined)

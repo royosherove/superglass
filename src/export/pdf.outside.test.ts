@@ -592,7 +592,7 @@ describe('a picture that a PDF cannot hold as it is stored', () => {
   it('tells nothing of a figure of parts of which no picture is made: its key is no address, and the shape stands as its base', async () => {
     const doc = drawingWith(PHOTO)
     const figure = createNode({ id: 'figure', layerId: doc.layers[0].id, kind: 'art', label: 'Figure', x: 200, z: 0, size: { width: 120, depth: 80, height: 40 } })
-    doc.nodes[figure.id] = { ...figure, parts: { arch3d: 'shape/1', parts: [] } }
+    doc.nodes[figure.id] = { ...figure, parts: { superglass: 'shape/1', parts: [] } }
     const told: string[] = []
     const pdf = await buildPdf(doc, { tell: (why) => told.push(why) })
     expect({ images: await imagesIn(pdf), told }).toEqual({ images: 1, told: [] })

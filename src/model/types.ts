@@ -428,7 +428,8 @@ export interface Phase {
  * needs no special case. Files are always written in the root-open form (`flattenToRoot` in model/diagrams.ts).
  */
 export interface ArchDocument extends DiagramContent {
-  format: 'arch3d'
+  /** The mark of a drawing, as it is written (`markWritten('drawing')` of model/formatMarks.ts). */
+  format: string
   version: 1
   id: ID
   name: string
@@ -974,7 +975,8 @@ export interface RecordedFacts {
 }
 
 export interface FactoryRun {
-  format: 'arch3d-run'
+  /** The mark of a run, as it is written (`markWritten('run')` of model/formatMarks.ts). */
+  format: string
   version: 1
   id: ID
   /** 'simulated': worked out by the engine. 'recorded': read from a real system (kept for later). */

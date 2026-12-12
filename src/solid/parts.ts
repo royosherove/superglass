@@ -2,7 +2,7 @@
  * A shape of parts: a solid written as a few boxes, cylinders, cones, spheres, rods and raised outlines, so that
  * whoever can write JSON (an agent, mostly) can make a figure that stands, with no 3D program.
  *
- *   { "arch3d": "shape/1", "name"?, "parts": [ { "is": "box", "at": [x, y, z], "size": [w, h, d], "colour"? }, … ] }
+ *   { "superglass": "shape/1", "name"?, "parts": [ { "is": "box", "at": [x, y, z], "size": [w, h, d], "colour"? }, … ] }
  *
  * Axes: x to the right, y UP from the base, z towards the reader (the front is the side that faces the reader);
  * the origin is the middle of the base. `at` is the middle of a part; `turn` is degrees about x, y and z.
@@ -42,8 +42,12 @@ export type ShapePart =
   | (Placed & { is: 'outline'; path: string; height: number })
   | (Painted & { is: 'rod'; from: Triple; to: Triple; width: number })
 
+/** The value under the mark of parts. */
+const FORM_1 = 'shape/1'
+
 export interface ShapeParts {
-  arch3d: 'shape/1'
+  /** The mark of parts, `"shape/1"`, under the key that is written (`markWritten('parts')` of model/formatMarks.ts). */
+  [mark: string]: unknown
   /** The shape's name where it was given none. */
   name?: string
   parts: ShapePart[]
@@ -120,7 +124,7 @@ export function readParts(value: unknown): ReadParts {
   if (problems.length > 0) return refused(...problems)
 
   const name = typeof raw.name === 'string' ? cleanText(raw.name, 'name').trim() : ''
-  const result: ShapeParts = name === '' ? { arch3d: 'shape/1', parts } : { arch3d: 'shape/1', name, parts }
+  const result: ShapeParts = name === '' ? { [markWritten('parts')]: FORM_1, parts } : { [markWritten('parts')]: FORM_1, name, parts }
   const text = writeParts(result)
   if (text.length > PARTS_LIMITS.text) return refused(words.tooLong(text.length, PARTS_LIMITS.text))
   return { ok: true, parts: result, text }
@@ -137,7 +141,7 @@ const markKeyOf = (raw: Raw): string | undefined => [markWritten('parts'), ...ma
 function topProblems(raw: Raw): string[] {
   const problems: string[] = []
   const markKey = markKeyOf(raw)
-  if (markKey === undefined || raw[markKey] !== 'shape/1') problems.push(words.WRONG_MARK)
+  if (markKey === undefined || raw[markKey] !== FORM_1) problems.push(words.WRONG_MARK)
   for (const key of Object.keys(raw)) if (key !== markKey && !TOP_KEYS.includes(key)) problems.push(words.unknownTopKey(key))
   if (raw.name !== undefined && (typeof raw.name !== 'string' || raw.name.length > PARTS_LIMITS.name)) {
     problems.push(words.nameTooLong(PARTS_LIMITS.name))

@@ -2470,12 +2470,12 @@ the command line, the bounds and the contract of each kind in full. The app regi
   (the shelf asks the door at every put and does not wait for it), and the process's own list (`known()`)
   follows the shelf from then on, so that what the server answers of views and of icon sets is what a tab
   shows. The routes under `/api/extensions` (`extensionRoutes`; `docs/api.md` has each) are each a reading of
-  the shelf or one step on it. Who asks is read off the request's label (`X-Arch3D-Client`): `AGENT_LABEL` in
+  the shelf or one step on it. Who asks is read off the request's label (`X-Superglass-Client`): `AGENT_LABEL` in
   `src/api/agentLabel.mjs` is an agent, anything else a person. The news of each change that a route made goes
   to every open stream as `event: extensions`, with the label of who asked (`StreamNews`); a file changed by
   hand, or by the command line on the folder, is told to no open page.
 - **A tab follows the workspace** (`src/extend/workspace.ts`, `remote.ts`, `client.ts`, `start.ts`). The
-  server marks the page it hands out (`<meta name="arch3d-extensions">`, laid by `server/static.ts`), and only
+  server marks the page it hands out (`<meta name="superglass-extensions">`, laid by `server/static.ts`), and only
   a marked page asks (`shelfIsMarked`). With the dev server, or a server older than the app, no
   request is made, and the tab keeps a `MemoryShelf` of its own for the life of the page
   (`keptForThePageOnly()` says whether it does): what is added there is gone with the page, and File,
@@ -3674,6 +3674,12 @@ Read `docs/ui-kit.md` and build every piece of chrome from the kit. Tokens live 
 `allCommands()`. Chrome never hard-codes behaviour that should be a command: it calls `runCommand`.
 Chord syntax is documented at the top of the registry. `Mod` = ⌘ on macOS, Ctrl elsewhere.
 
+A command declares its chords once, in `keys`, and they hold on every computer. A command whose chords on
+Windows and Linux are others adds `keysElsewhere`: the whole list for those computers, the first one shown. The
+registry stores each command with `keys` set to the list of the computer it runs on, so whatever reads `keys`
+asks nothing more; `keysOn(id, platform)` answers what was declared for a Mac or for the others. Only `edit.redo`
+has such a list: Ctrl+Y leads on Windows and Linux, Shift+Cmd+Z on a Mac, and both chords run on both.
+
 The registry holds more commands than the ids below: in the running app
 `window.__app.allCommands()` gives every one. An id with no chord after it has none.
 
@@ -3723,8 +3729,8 @@ store's `insertBlock` calls nothing else; src/ui/blocks holds the dialog, every 
 and the hints the app hands the model (the engine's count of steps that cannot happen, the grid, the names and the
 lines under shapes, the pointer's place).
 
-**Edit** `edit.undo` Mod+Z · `edit.redo` Shift+Mod+Z, Mod+Y · `edit.cut` Mod+X · `edit.copy` Mod+C ·
-`edit.paste` Mod+V · `edit.duplicate` Mod+D · `edit.delete` Backspace, Delete · `edit.text` ("Rename") Shift+Enter, F2 ·
+**Edit** `edit.undo` Mod+Z · `edit.redo` Shift+Mod+Z, Mod+Y (on Windows and Linux Mod+Y, Shift+Mod+Z) · `edit.cut` Mod+X ·
+`edit.copy` Mod+C · `edit.paste` Mod+V · `edit.duplicate` Mod+D · `edit.delete` Backspace, Delete · `edit.text` ("Rename") Shift+Enter, F2 ·
 `edit.drop` (hidden) Enter, Shift+Enter, F2: drops the shape in the hand, §4.18 · `edit.name` (hidden) Enter
 ("Open the name in place": in the simple UI, in Build and on a plain diagram, with one shape or one connector
 selected, Enter opens its name in place as "Rename" does, and a double press on a connector does the same; a

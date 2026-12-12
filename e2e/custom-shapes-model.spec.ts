@@ -32,8 +32,8 @@ async function drawing(page: Page, mode: '2d' | '3d', app = 'factory'): Promise<
       store().newDocument('Custom shapes')
       const layerId = store().doc.layers[0].id
       store().addNode({ id: 'dev', layerId, kind: 'roundedBox', label: 'Dev', x: -300, z: 0 })
-      store().addNode({ id: 'lego', layerId, parts: { arch3d: 'shape/1', name: lego.name, parts: lego.parts }, x: 0, z: 0 })
-      store().addNode({ id: 'bike', layerId, parts: { arch3d: 'shape/1', name: bicycle.name, parts: bicycle.parts }, x: 80, z: 260 })
+      store().addNode({ id: 'lego', layerId, parts: { superglass: 'shape/1', name: lego.name, parts: lego.parts }, x: 0, z: 0 })
+      store().addNode({ id: 'bike', layerId, parts: { superglass: 'shape/1', name: bicycle.name, parts: bicycle.parts }, x: 80, z: 260 })
       store().addEdge({ id: 'e1', source: 'dev', target: 'lego' })
       store().addEdge({ id: 'e2', source: 'lego', target: 'bike' })
       runCommand('view.fit')

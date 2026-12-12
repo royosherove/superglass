@@ -321,7 +321,7 @@ export interface AddShapeOp extends Targeted {
    */
   artSvg?: string
   /**
-   * A shape of your own that STANDS in 3D, written as parts: { "arch3d": "shape/1", "parts": [ … ] } (docs/api.md,
+   * A shape of your own that STANDS in 3D, written as parts: { "superglass": "shape/1", "parts": [ … ] } (docs/api.md,
    * "A shape of parts"). In place of a concept and of a kind. The shape becomes kind "art"; its size is the base
    * its figure stands on, which the answer says; "size" beside it makes the figure smaller or larger.
    */

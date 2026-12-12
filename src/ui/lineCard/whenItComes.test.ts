@@ -29,6 +29,7 @@ const ON_THE_LINE: WhatIsFacts = {
   capturing: false,
   moving: false,
   inBreakMarkReach: false,
+  onModel: false,
   waitSpeaksFor: () => false,
   holdsDiagram: () => false,
   explains: () => false,

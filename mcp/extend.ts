@@ -8,6 +8,7 @@ import { getExtensions, removeExtension, setExtension, tryOutExtension } from '.
 import type { ExtensionsPort, Said } from '../src/api/extensions'
 import { quotedName } from '../src/api/traces'
 import { registerBuiltInKinds } from '../src/extend/builtInKinds'
+import { EXTENSION_FORMAT } from '../src/extend/format'
 import type { Backend } from './backend'
 
 /**
@@ -25,7 +26,7 @@ const extensionId = z.string().min(1).max(200).describe('The id of an extension:
 
 const extensionObject = z
   .looseObject({})
-  .describe('The whole extension, as the kind\'s contract says: { "format": "arch3d-extension", "version": 1, "id": "x-...", "kind", "contract", "name" (24 characters at most), "about" (one sentence), "content" }.')
+  .describe(`The whole extension, as the kind's contract says: { "format": "${EXTENSION_FORMAT}", "version": 1, "id": "x-...", "kind", "contract", "name" (24 characters at most), "about" (one sentence), "content" }.`)
 
 /** A refusal is the tool's failure, in the sentences the shelf and the door say. */
 function answer(said: Said): CallToolResult {

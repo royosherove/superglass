@@ -18,7 +18,7 @@ import { awayNotice, awaySet, chooserSets, setName } from './away'
 
 const LOOK = { id: 'x-look', name: 'Look', description: 'A set from outside.' }
 const kept = (accepted: boolean): Extension =>
-  ({ format: 'arch3d-extension', version: 1, id: 'x-look', kind: 'icons', contract: 1, name: 'Look', about: 'A set.', by: 'agent', made: '', changed: '', accepted, on: false, content: { pictures: {} } })
+  ({ format: 'superglass-extension', version: 1, id: 'x-look', kind: 'icons', contract: 1, name: 'Look', about: 'A set.', by: 'agent', made: '', changed: '', accepted, on: false, content: { pictures: {} } })
 
 function drawnIn(themeId: string): ArchDocument {
   const doc = createDocument()

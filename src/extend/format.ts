@@ -1,5 +1,5 @@
 import { fileEndWritten } from '../model/fileEnds'
-import { isMark } from '../model/formatMarks'
+import { isMark, markWritten } from '../model/formatMarks'
 import { cutTo } from '../model/line'
 import { NAME } from '../name.mjs'
 import { isExtensionId } from './id'
@@ -13,7 +13,7 @@ import type { KindRow } from './kinds'
  * pictures. No code of an extension ever runs. What a kind's content may hold is that kind's contract
  * (`./kinds.ts`); what every extension has, whatever its kind, is read here.
  *
- *     { "format": "arch3d-extension", "version": 1,
+ *     { "format": "superglass-extension", "version": 1,
  *       "id": "x-costs", "kind": "view", "contract": 1,
  *       "name": "Costs", "about": "What each shape costs in a run.",
  *       "by": "agent", "made": "2026-11-24T07:10:00Z", "changed": "2026-11-24T07:10:00Z",
@@ -28,7 +28,7 @@ import type { KindRow } from './kinds'
  * Pure: no React, no DOM. The tab, the server and the command line share it.
  */
 
-export const EXTENSION_FORMAT = 'arch3d-extension'
+export const EXTENSION_FORMAT = markWritten('extension')
 export const EXTENSION_VERSION = 1
 /** The ending that a new extension's file gets. Its name is the checked id and this ending. */
 export const EXTENSION_SUFFIX = fileEndWritten('extension')

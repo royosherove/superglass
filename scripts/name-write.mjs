@@ -12,11 +12,11 @@
 // the technical word of the declaration (the folder in a person's home, the ending of a drawing's file, of a
 // run's and of an extension's, the note of `start`, the two names of a starter, a pack's small file, the MCP
 // server's key, a variable of the environment, the skill's folder, a key of the browser's storage, a trace's
-// own words, the page's handle for a script) it turns in the copies as it turns the name: an earlier word
-// becomes today's. `--word` gives the technical word a new one: the command writes it into the declaration,
+// own words, the page's handle for a script, a header, a mark of the served page, a mark inside a file) it
+// turns in the copies as it turns the name: an earlier word becomes today's. `--word` gives the technical word a new one: the command writes it into the declaration,
 // keeps today's there as the newest of the earlier words, and leaves a form that `notYet` names written with
-// the word that it has. A spelling that does not follow that word yet (the health's name, a header, a mark in a
-// page or in a file) it leaves and counts. It never turns a row of the guard's allowed list, code that runs,
+// the word that it has. A spelling that it cannot tell by its shape (the health's name, which a row of
+// scripts/name-bare-words.tsv rules) it leaves and counts: a person turns it. It never turns a row of the guard's allowed list, code that runs,
 // a link, a file that has a second name, a file that is not published, or a person's own diagram (`diagrams/`).
 // A new name may be its own command, letter for letter. Its letters then tell no place of the name from one of
 // the command, so the command reads its own result as the guard will read it, and lays a row of the list of bare

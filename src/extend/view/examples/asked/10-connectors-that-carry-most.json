@@ -3,7 +3,7 @@
   "can": false,
   "says": "A view cannot list connectors: its rows are shapes. The nearest view I can make lists the shapes by how much work came to each.",
   "extension": {
-    "format": "arch3d-extension",
+    "format": "superglass-extension",
     "version": 1,
     "id": "x-arrivals",
     "kind": "view",

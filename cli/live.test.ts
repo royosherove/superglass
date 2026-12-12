@@ -38,7 +38,7 @@ beforeAll(async () => {
     req.on('end', () => {
       if (id === 'gone') return reply(404, { error: 'There is no diagram called "gone" in the workspace.' })
       const events = JSON.parse(Buffer.concat(chunks).toString('utf8')) as unknown[]
-      posts.push({ id, client: req.headers['x-arch3d-client'] as string | undefined, events })
+      posts.push({ id, client: req.headers['x-superglass-client'] as string | undefined, events })
       const answer = answers.shift() ?? { status: 200, body: { id, tabs: 1, events: events.length, skipped: 0 } }
       reply(answer.status, answer.body)
     })

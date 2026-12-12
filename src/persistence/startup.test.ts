@@ -386,13 +386,13 @@ describe('an autosaved diagram that cannot be opened', () => {
     'To get it as it is: File, Download the diagram that could not be opened.'
   /** What the person is told, and what the parser made of the copy (in the console; null when the toast says it all). */
   const corrupt: Array<[what: string, text: string, told: string, detail: RegExp | null]> = [
-    ['is not JSON', '{"format":"arch3d","nodes":{"n_a":{"id":', DAMAGED, /not valid JSON/],
+    ['is not JSON', '{"format":"superglass","nodes":{"n_a":{"id":', DAMAGED, /not valid JSON/],
     ['is some other JSON', '{"hello":"world"}', DAMAGED, /does not carry a diagram's "format" marker/],
     ['is empty', '', DAMAGED, /This is not a Superglass diagram: it is empty\./],
     ['is JSON null', 'null', DAMAGED, /expected a diagram object/],
     [
       'comes from a newer Superglass',
-      '{"format":"arch3d","version":9,"nodes":{}}',
+      '{"format":"superglass","version":9,"nodes":{}}',
       'The diagram kept in this browser could not be opened, so it was set aside. This diagram was saved by a newer version of Superglass ' +
         '(format version 9; this one reads up to version 1). Update Superglass to open it.',
       null,
@@ -422,7 +422,7 @@ describe('an autosaved diagram that cannot be opened', () => {
   })
 
   it('is not disturbed by the work that follows', () => {
-    const text = '{"format":"arch3d","version":9}'
+    const text = '{"format":"superglass","version":9}'
     localStorage.setItem(AUTOSAVE_KEY, text)
     initPersistence()
     edit('New work')

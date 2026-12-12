@@ -450,6 +450,26 @@ function standsAsAKeyOfTheBrowser(before, after) {
   return (mark !== undefined || /[A-Za-z:] $/.test(before)) && beforeADotAndALetter(after) && !NO_KEY_AFTER_THE_DOT.test(after)
 }
 
+/** What stands behind the word in a file's mark that has a tail: a dash and the tail of a run, an extension, a pack or a note of where a pack came from, where it ends. */
+const ENDS_A_FILES_MARK = /^-(?:extension|pack-origin|pack|run)(?![\w-])/
+
+/** What stands before the word where it is the value of "format": the key, its colon and the opening quotation mark, each as a string in a string writes it too. */
+const BEGINS_A_FORMAT = /\bformat\\?["']?: ?\\?["'`]$/
+
+/** What stands behind the word where it is the key of a mark: its colon and one of the three values that such a key holds. */
+const ENDS_A_MARKS_KEY = /^\\?["']?: ?\\?["'`](?:shape\/1|reference|fragment)\\?["'`]/
+
+/**
+ * Whether the word stands as a mark inside a file does: with the tail of its kind, as the head of a kept chat,
+ * as the value of "format" between its quotation marks, or as the key of the mark of parts, of a reference and
+ * of a copied fragment.
+ */
+function standsAsAFilesMark(before, after) {
+  if (/^Chat(?![\w$])/.test(after)) return true
+  if (/[\w.-]$/.test(before)) return false
+  return ENDS_A_FILES_MARK.test(after) || ENDS_A_MARKS_KEY.test(after) || (BEGINS_A_FORMAT.test(before) && /^\\?["'`]/.test(after))
+}
+
 /**
  * The spellings that outlive a change of the name: what files on a person's disk, a browser's storage, other
  * programs and agents know by their letters. Each is known by what stands right before and after the word, and
@@ -461,7 +481,8 @@ const KEPT_SHAPES = [
   // inside a pattern, where a class or a closing bracket follows the underscore. The word in small letters
   // before an underscore stays what it is.
   { form: "a variable's name", tech: 'variable', is: ({ word, after }, tech) => word === word.toUpperCase() && isTechWord(word.toLowerCase(), tech) && /^_(?:[A-Z0-9[]|\)\?)/.test(after) },
-  { form: 'X-Arch3D-<Word>', is: ({ before, after }) => /(?<![\w-])x-$/i.test(before) && /^-[a-z]/i.test(after) },
+  // A header that the server and its callers send: `x-`, a technical word, a dash and the header's own name, in any capitals.
+  { form: "a header's name", tech: 'header', is: ({ word, before, after }, tech) => isTechWord(word.toLowerCase(), tech) && /(?<![\w-])x-$/i.test(before) && /^-[a-z]/i.test(after) },
   // A tool of the MCP server as an agent's program names it: its key after `mcp__`, with two or three underscores after it, or as a scope.
   { form: "a tool's name", tech: 'mcpKey', is: ({ word, before, after }, tech) => isTechWord(word, tech) && (before.endsWith('mcp__') || /^_[_{]/.test(after) || (before.endsWith('@') && !/^[\w.-]/.test(after))) },
   // What the address of a resource of the MCP server begins with: its key, before `://`.
@@ -492,14 +513,18 @@ const KEPT_SHAPES = [
     form: "a file's ending or name",
     is: ({ word, before, after }, tech) => word.toLowerCase() === KEPT_WORD && before.endsWith('.') && afterADotOf(tech).kept.test(after),
   },
-  // The ids inside files, the two marks of a served page, and the mark of a kept chat.
+  // A mark in the page that the server hands out: a technical word, a dash and the mark's own name, where that name ends.
+  { form: 'a mark of the page', tech: 'pageMark', is: ({ word, before, after }, tech) => isTechWord(word, tech) && !/[\w.-]$/.test(before) && /^-(?:extensions|packs|server)(?![\w-])/.test(after) },
+  // A mark inside a file, made of a technical word.
+  { form: 'a mark inside a file', tech: 'fileMark', is: ({ word, before, after }, tech) => isTechWord(word, tech) && standsAsAFilesMark(before, after) },
+  // The two keys of an export; and an id inside a file, the mark of a kept chat and a mark of a served page where the kept word is none of the technical words.
   {
     form: 'a format id or mark',
     is: ({ word, before, after }) => word === KEPT_WORD && ((!/[\w.-]$/.test(before) && /^-(?:(?:extensions?|pack-origin|packs?|run|server)(?![\w-])|(?:model|solid):)/.test(after)) || /^Chat(?![\w$])/.test(after)),
   },
   // What a starter repository's mark file says made it, which a later run compares by its letters. It is known
   // by its own key right before the quotation mark: the same letters between the marks of a sentence are the command.
-  { form: "a made file's mark", is: ({ word, before, after }) => word === KEPT_WORD && /(?:MADE_BY = |madeBy"?: ?)['"]$/.test(before) && /^ scaffold['"]/.test(after) },
+  { form: "a made file's mark", tech: 'fileMark', is: ({ word, before, after }, tech) => isTechWord(word, tech) && /(?:MADE_BY = |madeBy"?: ?)['"]$/.test(before) && /^ scaffold['"]/.test(after) },
   { form: 'the home folder', tech: 'homeFolder', is: ({ word, after }, tech) => isTechWord(word, tech) && /^-diagrams(?![\w-])/.test(after) },
   // What the app makes in the system's temporary folder.
   { form: 'a name in the temporary folder', tech: 'temporary', is: ({ word, after }, tech) => isTechWord(word, tech) && ENDS_A_TEMPORARY_NAME.test(after) },
@@ -810,6 +835,9 @@ const needsARuling = ({ kind, of, form }) => (form === 'bare' ? kind === 'code t
 /** Whether a place may be a spelling that outlives the name: its word is the kept word. The command of another word cannot be, so no row is offered or taken that says so. */
 const mayBeKept = ({ word }) => word === KEPT_WORD
 
+/** Whether a row may rule a place kept: its word is the kept word, or a technical word, which the health's name is spelled with. */
+const mayBeRuledKept = (place, tech) => mayBeKept(place) || isTechWord(place.word, tech)
+
 /**
  * A place that needs a ruling, as the list rules it. By its letters it
  * may be the command, the name in small letters or a spelling that outlives the name, so each is ruled once, by
@@ -817,14 +845,14 @@ const mayBeKept = ({ word }) => word === KEPT_WORD
  * text, as the first rows were laid. `by` is the row's text that rules the place; one that no row rules has no
  * `ruling`.
  */
-function ruledPlace(place, text, ruled) {
+function ruledPlace(place, text, ruled, tech) {
   const rows = ruled.get(place.path)
   const known = { ...place, text: besideWord(text, place.index, place.word.length) }
   const by = rows?.has(known.text) ? known.text : lineAround(text, place.index)
   const ruling = rows?.get(by)
   if (ruling === RULED_THE_COMMAND || ruling === RULED_EITHER) return { ...known, shape: 'the command', form: 'bare', by, ruling }
   if (ruling === RULED_THE_NAME) return { ...known, shape: 'the display name', form: 'in small letters', by, ruling }
-  if (ruling?.startsWith(RULED_KEPT) && mayBeKept(place)) return { ...known, shape: 'a kept shape', form: ruling.slice(RULED_KEPT.length), by, ruling }
+  if (ruling?.startsWith(RULED_KEPT) && mayBeRuledKept(place, tech)) return { ...known, shape: 'a kept shape', form: ruling.slice(RULED_KEPT.length), by, ruling }
   return known
 }
 
@@ -904,7 +932,7 @@ function placesAndEnd(path, text, words, ruled, names, tech) {
     const asRuled = () => {
       if (held?.has(index)) return { ...place, held: true }
       if (!(needsARuling(place) || place.oneWord)) return place
-      const known = ruledPlace(place, text, ruled)
+      const known = ruledPlace(place, text, ruled, tech)
       return known.ruling || needsARuling(place) ? known : place
     }
     if (place.shape === 'a kept shape') return asRuled()

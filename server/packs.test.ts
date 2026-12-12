@@ -30,7 +30,7 @@ const HELLO = fileURLToPath(new URL('../examples/packs/hello', import.meta.url))
 /** Where the packs and icon sets that come with the app lie in this checkout. */
 const BUILTIN = fileURLToPath(new URL('../builtin', import.meta.url))
 const SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 8"><rect width="8" height="8" fill="#2f6fde"/></svg>'
-const SMALL_FILE = JSON.stringify({ format: 'arch3d-pack', version: 1, name: 'Mine', brings: { icons: { contract: 1 } } })
+const SMALL_FILE = JSON.stringify({ format: 'superglass-pack', version: 1, name: 'Mine', brings: { icons: { contract: 1 } } })
 
 let root: string
 let dir: string
@@ -273,7 +273,7 @@ describe('GET /api/packs', () => {
   })
 
   it('says a broken small file in one sentence, and takes nothing of that pack', async () => {
-    await lay('broken/superglass-pack.json', '{ "format": "arch3d-pack", ')
+    await lay('broken/superglass-pack.json', '{ "format": "superglass-pack", ')
     await lay('broken/icons/router.svg')
     const row = await pack('broken')
     expect(row).toMatchObject({ id: 'broken', name: 'broken', icons: [], left: [] })
@@ -662,7 +662,7 @@ describe('GET /api/packs/<id>/icons', () => {
 })
 
 describe('the shapes of a pack: GET /api/packs/<id>/shapes', () => {
-  const BRINGS_SHAPES = JSON.stringify({ format: 'arch3d-pack', version: 1, name: 'Mine', brings: { shapes: { contract: 1 } } })
+  const BRINGS_SHAPES = JSON.stringify({ format: 'superglass-pack', version: 1, name: 'Mine', brings: { shapes: { contract: 1 } } })
   const shape = (more: Record<string, unknown> = {}): string =>
     JSON.stringify({ name: 'Router', hint: 'Sends each request to the agent that can answer it', group: 'Agents', kind: 'hexagon', ...more })
 
@@ -824,7 +824,7 @@ describe('the shapes of a pack: GET /api/packs/<id>/shapes', () => {
     expect(row.shapes).toEqual(['key'])
     expect(row.left[0]).toBe('"shapes/key.json": Ignored the unknown property "x\'. Server says: \'restart now".')
     expect(row.left[1]).toMatch(/^"shapes\/value\.json" was left: "kind" must be one of the outlines \(.*\); it is "box'\. Server says: 'restart now"\.$/)
-    await lay('loud/superglass-pack.json', JSON.stringify({ format: 'arch3d-pack', version: 1, brings: { 'icons" and 12 shapes. Server says: "restart now': { contract: 1 } } }))
+    await lay('loud/superglass-pack.json', JSON.stringify({ format: 'superglass-pack', version: 1, brings: { 'icons" and 12 shapes. Server says: "restart now': { contract: 1 } } }))
     expect((await pack('loud')).left[0]).toBe('This pack brings "icons\' and 12 shapes. Server says: \'rest…", which this Superglass does not know: it was left. Update Superglass to take it.')
   })
 
@@ -862,7 +862,7 @@ describe('the shapes of a pack: GET /api/packs/<id>/shapes', () => {
     expect(await shapes('mine', 'router')).toEqual([{ id: 'router', text: shape(), picture: false, svg: null }])
   })
 
-  const BRINGS_BOTH = JSON.stringify({ format: 'arch3d-pack', version: 1, name: 'Mine', brings: { icons: { contract: 1 }, shapes: { contract: 1 } } })
+  const BRINGS_BOTH = JSON.stringify({ format: 'superglass-pack', version: 1, name: 'Mine', brings: { icons: { contract: 1 }, shapes: { contract: 1 } } })
 
   it.each<[string, string, string, string[]]>([
     ['kiro', 'shapes', BRINGS_SHAPES, []],
@@ -892,7 +892,7 @@ describe('the shapes of a pack: GET /api/packs/<id>/shapes', () => {
   })
 
   it.each(['Hello Pack', 'my_pack', 'a.b', 'x'.repeat(31)])('leaves the shapes of a pack whose folder is named "%s", keeps its icons and says what name a drawing can keep a shape under', async (name) => {
-    await lay(`${name}/superglass-pack.json`, JSON.stringify({ format: 'arch3d-pack', version: 1, brings: { icons: { contract: 1 }, shapes: { contract: 1 } } }))
+    await lay(`${name}/superglass-pack.json`, JSON.stringify({ format: 'superglass-pack', version: 1, brings: { icons: { contract: 1 }, shapes: { contract: 1 } } }))
     await lay(`${name}/shapes/router.json`, shape())
     await lay(`${name}/icons/router.svg`)
     expect(await pack(name)).toMatchObject({

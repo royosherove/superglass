@@ -1,5 +1,5 @@
 {
-  "format": "arch3d-pack",
+  "format": "superglass-pack",
   "version": 1,
   "name": "People",
   "about": "The people of a software factory by role: developer, product person, user, reviewer, on-call engineer, domain owner.",

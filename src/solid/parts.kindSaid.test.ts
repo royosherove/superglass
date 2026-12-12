@@ -15,7 +15,7 @@ const MUST_BE = 'part 1: "is" must be one of "box", "cylinder", "cone", "sphere"
 
 /** Every sentence about parts whose one part is of that kind. */
 function said(is: unknown): string {
-  const read = readParts({ arch3d: 'shape/1', parts: [{ is }] })
+  const read = readParts({ superglass: 'shape/1', parts: [{ is }] })
   return read.ok ? '' : read.problems.join('\n')
 }
 

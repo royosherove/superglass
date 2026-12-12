@@ -3,7 +3,7 @@
   "can": false,
   "says": "I cannot draw lead time over the day yet: a chart is not built in this app. The nearest view I can make says the lead time of the whole run, typical and slow, and lists where the waiting is.",
   "extension": {
-    "format": "arch3d-extension",
+    "format": "superglass-extension",
     "version": 1,
     "id": "x-lead-time",
     "kind": "view",

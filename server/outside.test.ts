@@ -113,9 +113,9 @@ describe('getOutside', () => {
   const serve = (status: number, headers: Record<string, string>, body: string | Buffer = ''): void => standIn.answerWith((_asked, response) => response.writeHead(status, headers).end(body))
 
   it('looks the name up once, asks the checked address for the path, and hands over the whole body', async () => {
-    serve(200, { 'content-type': 'application/json' }, '{"format":"arch3d"}')
+    serve(200, { 'content-type': 'application/json' }, '{"format":"superglass"}')
     const came = await ask()
-    expect(came).toEqual({ came: 'body', bytes: Buffer.from('{"format":"arch3d"}') })
+    expect(came).toEqual({ came: 'body', bytes: Buffer.from('{"format":"superglass"}') })
     expect(standIn.lookedUp).toEqual(['diagrams.example'])
     expect(standIn.dialled).toEqual([{ address: PUBLIC, family: 4 }])
     expect(standIn.got.map((got) => got.path)).toEqual(['/team/flow.superglass.json?version=3'])

@@ -96,7 +96,7 @@ class Record {
     let ended = 0
     for (const span of spans) ended = Math.max(ended, span.end)
     const run: FactoryRun = {
-      format: 'arch3d-run',
+      format: 'superglass-run',
       version: 1,
       id: 'r1',
       source: 'simulated',
@@ -851,7 +851,7 @@ function madeUp(cases: number, behind = false) {
   let ended = 0
   for (const item of items) ended = Math.max(ended, item.ended as number)
   const run: FactoryRun = {
-    format: 'arch3d-run',
+    format: 'superglass-run',
     version: 1,
     id: 'big',
     source: 'simulated',
@@ -1533,7 +1533,7 @@ describe('readRun: a unit given back while its visit goes on, and a shape with a
       spans.push(span)
       return span
     }
-    const run: FactoryRun = { format: 'arch3d-run', version: 1, id: 'grow', source: 'simulated', scenario: SCENARIO, seed: 1, asDrawn: false, basis: 'test', engine: 2, part: 'load', names: {}, ended: 0, stopped: 'finished', items: [item], spans, marks: [], totals: undefined as never, stations: {}, checks: [] }
+    const run: FactoryRun = { format: 'superglass-run', version: 1, id: 'grow', source: 'simulated', scenario: SCENARIO, seed: 1, asDrawn: false, basis: 'test', engine: 2, part: 'load', names: {}, ended: 0, stopped: 'finished', items: [item], spans, marks: [], totals: undefined as never, stations: {}, checks: [] }
     const reader = readRun(run, graph)
     // Worked out to 50: what is under way ends at the moment the record reaches, as the engine writes it.
     add('hold', 'door', 0, 3, { reason: 'machine', lap: 1 })

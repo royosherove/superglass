@@ -21,7 +21,7 @@ export async function answeringPage(base: string, id: string, options: { client?
   const view = { ...PAGE_SHOWS, ...options.shows }
   const followed = await follow(base, id, client)
   const report = (body: Record<string, unknown>): Promise<Response> =>
-    fetch(`${base}/api/diagrams/${id}/ui`, { method: 'PUT', headers: { 'Content-Type': 'application/json', 'X-Arch3D-Client': client }, body: JSON.stringify({ view, ...body }) })
+    fetch(`${base}/api/diagrams/${id}/ui`, { method: 'PUT', headers: { 'Content-Type': 'application/json', 'X-Superglass-Client': client }, body: JSON.stringify({ view, ...body }) })
   await report({})
   return {
     takes: async (did = (actions) => actions.map(() => 'done')) => {

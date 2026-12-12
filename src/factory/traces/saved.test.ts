@@ -193,13 +193,13 @@ describe('a saved recorded run is opened again', () => {
     expect(refusalOf(readSavedRun(sample('two-agents-hand-off.otlp.jsonl'))).why).toBe('notARun')
     expect(says('')).toBe('This file is empty.')
     expect(says(`ab${String.fromCharCode(0)}cd`)).toBe('This file is not UTF-8 text.')
-    expect(says('{"format":"arch3d-run","source":"recorded"}', { limits: { text: 10 } })).toBe('This file is larger than Superglass reads as a recorded run: 10 characters of text at the most.')
+    expect(says('{"format":"superglass-run","source":"recorded"}', { limits: { text: 10 } })).toBe('This file is larger than Superglass reads as a recorded run: 10 characters of text at the most.')
     expect(says('hello')).toBe("This is none of the files Superglass reads as a recorded run: OpenTelemetry traces as JSON (OTLP), or AWS X-Ray's BatchGetTraces.")
     // Saved by a newer Superglass.
     const run = recorded(sample(FIRST), FIRST).reading.run
     expect(says(JSON.stringify({ ...run, version: 2 }))).toBe('This recorded run was saved by a newer version of Superglass: update Superglass to open it.')
     // A run file with nothing in it, and one that was cut short.
-    expect(refusalOf(readSavedRun('{"format":"arch3d-run","source":"recorded"}')).why).toBe('runUnsound')
+    expect(refusalOf(readSavedRun('{"format":"superglass-run","source":"recorded"}')).why).toBe('runUnsound')
     expect(isRefusal(readSavedRun(serializeRun(run).slice(0, 900)))).toBe(true)
   })
 

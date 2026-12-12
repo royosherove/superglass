@@ -146,7 +146,7 @@ const onTheServer = (address: string, id = 'checkout'): string => address.replac
 /** The skill's own example of a change, sent to a diagram under a label: it adds the shape "Orders". */
 function addOrders(id: string, label?: string): Promise<Response> {
   const example = curlExamples()[1]
-  return fetch(onTheServer(example.address, id), { method: example.method, headers: label === undefined ? example.headers : { ...example.headers, 'X-Arch3D-Client': label }, body: example.body })
+  return fetch(onTheServer(example.address, id), { method: example.method, headers: label === undefined ? example.headers : { ...example.headers, 'X-Superglass-Client': label }, body: example.body })
 }
 
 /** Whom the server names, to those who follow a diagram, as the one who made a change sent under `label`. */
@@ -306,7 +306,7 @@ describe('the skill, for an agent that works with a running app', () => {
   })
 
   it("gives, in its examples, a label of the form it says", () => {
-    expect(curlExamples()[1].headers['X-Arch3D-Client']).toMatch(/^[\w .:@-]{1,60}$/)
+    expect(curlExamples()[1].headers['X-Superglass-Client']).toMatch(/^[\w .:@-]{1,60}$/)
   })
 
   it('says the status a refused operation answers with, and that nothing was changed', async () => {

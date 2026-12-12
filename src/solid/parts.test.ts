@@ -5,7 +5,7 @@ import { BICYCLE, LEGO_PERSON } from './testing/figures'
 import * as words from './words'
 
 const BOX = { is: 'box', at: [0, 5, 0], size: [10, 10, 10], colour: '#336699' }
-const form = (...parts: unknown[]) => ({ arch3d: 'shape/1', parts })
+const form = (...parts: unknown[]) => ({ superglass: 'shape/1', parts })
 const problemsOf = (value: unknown): string[] => {
   const read = readParts(value)
   return read.ok ? [] : read.problems
@@ -48,7 +48,7 @@ describe('reading parts', () => {
 
   it('keeps the name, and takes the box the parts were written in without keeping it', () => {
     const read = readParts(LEGO_PERSON)
-    expect(read.ok && read.parts).toMatchObject({ arch3d: 'shape/1', name: 'Lego person' })
+    expect(read.ok && read.parts).toMatchObject({ superglass: 'shape/1', name: 'Lego person' })
     expect(read.ok && read.parts).not.toHaveProperty('size')
   })
 
@@ -125,11 +125,11 @@ describe('refusing parts', () => {
   })
 
   it.each([
-    ['text that is no JSON', '{ "arch3d": ', 'The parts are not JSON that can be read. Parts are { "arch3d": "shape/1", "parts": [ … ] }.'],
-    ['a list', [BOX], 'Parts are { "arch3d": "shape/1", "parts": [ … ] }.'],
-    ['another form', { arch3d: 'shape/2', parts: [BOX] }, '"arch3d" must be "shape/1".'],
-    ['no parts', { arch3d: 'shape/1', parts: [] }, '"parts" is a list of at least one part.'],
-    ['a key of its own', { ...form(BOX), src: 'lego.glb' }, '"src" is not part of the parts form. It has "arch3d", "name", "size" and "parts".'],
+    ['text that is no JSON', '{ "arch3d": ', 'The parts are not JSON that can be read. Parts are { "superglass": "shape/1", "parts": [ … ] }.'],
+    ['a list', [BOX], 'Parts are { "superglass": "shape/1", "parts": [ … ] }.'],
+    ['another form', { arch3d: 'shape/2', parts: [BOX] }, words.WRONG_MARK],
+    ['no parts', { superglass: 'shape/1', parts: [] }, '"parts" is a list of at least one part.'],
+    ['a key of its own', { ...form(BOX), src: 'lego.glb' }, words.unknownTopKey('src')],
     ['a size that is no three numbers', { ...form(BOX), size: { width: 1, depth: 'deep', height: 2 } }, '"size" is { "width": number, "depth": number, "height": number }.'],
     ['a name too long', { ...form(BOX), name: 'n'.repeat(121) }, '"name" is a text of at most 120 characters.'],
   ])('refuses %s', (_what, value, sentence) => {
@@ -145,8 +145,11 @@ describe('refusing parts', () => {
     vi.resetModules()
     vi.doMock('../name.mjs', () => ({ ...declared, TECH: declared.techForms({ word: 'kit', earlier: ['quib'], notYet: [] }) }))
     const turned = await import('./parts')
+    const turnedWords = await import('./words')
     const both = turned.readParts({ kit: 'shape/1', quib: 'shape/1', parts: [BOX] })
-    expect(both.ok ? [] : both.problems).toEqual([words.unknownTopKey('quib')])
+    // The sentence names the key that is written with those words.
+    expect(both.ok ? [] : both.problems).toEqual([turnedWords.unknownTopKey('quib')])
+    expect(turnedWords.unknownTopKey('quib')).toContain('It has "kit",')
     expect([{ kit: 'shape/1', parts: [BOX] }, { quib: 'shape/1', parts: [BOX] }].map((value) => turned.readParts(value).ok)).toEqual([true, true])
   })
 })

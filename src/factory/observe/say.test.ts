@@ -80,7 +80,7 @@ const NO_TOTALS: RunTotals = {
 
 function record(items: RunItem[], spans: RunSpan[], more: Partial<FactoryRun> = {}): FactoryRun {
   return {
-    format: 'arch3d-run',
+    format: 'superglass-run',
     version: 1,
     id: 'r',
     source: 'simulated',

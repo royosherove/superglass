@@ -6,7 +6,7 @@ import type { ManifestRead, PackSaid } from './manifest'
 
 /** The small file of a pack, as text: the good one with what a case changes laid over it. */
 function file(over: Record<string, unknown> = {}): string {
-  return JSON.stringify({ format: 'arch3d-pack', version: 1, name: 'Hello pack', about: 'Three pictures to try a pack with.', release: '1.0.0', brings: { icons: { contract: 1 } }, ...over })
+  return JSON.stringify({ format: 'superglass-pack', version: 1, name: 'Hello pack', about: 'Three pictures to try a pack with.', release: '1.0.0', brings: { icons: { contract: 1 } }, ...over })
 }
 
 function taken(read: ManifestRead): PackSaid {
@@ -29,16 +29,16 @@ describe('the small file of a pack', () => {
   })
 
   it('that is not JSON is refused in one sentence that shows how the file looks', () => {
-    const faults = refused(readManifest('{ "format": "arch3d-pack", '))
+    const faults = refused(readManifest('{ "format": "superglass-pack", '))
     expect(faults).toHaveLength(1)
     expect(faults[0]).toBe(
-      'superglass-pack.json is not JSON, so nothing of this pack was read. It looks like { "format": "arch3d-pack", "version": 1, "name": "Hello pack", "brings": { "icons": { "contract": 1 } } }.',
+      'superglass-pack.json is not JSON, so nothing of this pack was read. It looks like { "format": "superglass-pack", "version": 1, "name": "Hello pack", "brings": { "icons": { "contract": 1 } } }.',
     )
   })
 
   it('that is not one object, or is not a pack\'s file, is refused', () => {
     expect(refused(readManifest('[1, 2]'))[0]).toMatch(/^superglass-pack\.json must be one JSON object; it is a list\./)
-    expect(refused(readManifest(file({ format: 'arch3d-extension' })))).toEqual(['This is not a pack\'s file: "format" must be "arch3d-pack"; it is "arch3d-extension".'])
+    expect(refused(readManifest(file({ format: 'superglass-extension' })))).toEqual(['This is not a pack\'s file: "format" must be "superglass-pack"; it is "superglass-extension".'])
   })
 
   it('reads a pack’s small file that says either word in its format as the same pack', () => {
@@ -91,7 +91,7 @@ describe('the small file of a pack', () => {
   })
 
   it('reads "__proto__" as a word like any other: no kind, no property, nothing laid on every object', () => {
-    const said = taken(readManifest('{ "format": "arch3d-pack", "version": 1, "__proto__": { "polluted": true }, "brings": { "__proto__": { "contract": 1 }, "constructor": { "contract": 1 } } }'))
+    const said = taken(readManifest('{ "format": "superglass-pack", "version": 1, "__proto__": { "polluted": true }, "brings": { "__proto__": { "contract": 1 }, "constructor": { "contract": 1 } } }'))
     expect(said.brings).toEqual([])
     expect(said.left).toEqual([
       'This pack brings "__proto__", which this Superglass does not know: it was left. Update Superglass to take it.',
@@ -110,7 +110,7 @@ describe('the small file of a pack', () => {
   })
 
   it('may leave its name, its sentence and its release out; one that is no text is refused', () => {
-    expect(taken(readManifest('{ "format": "arch3d-pack", "version": 1, "brings": {} }'))).toEqual({ name: '', about: '', release: '', brings: [], left: [] })
+    expect(taken(readManifest('{ "format": "superglass-pack", "version": 1, "brings": {} }'))).toEqual({ name: '', about: '', release: '', brings: [], left: [] })
     expect(refused(readManifest(file({ name: ['Hello'], release: 1 })))).toEqual(['"name" must be a text; it is a list.', '"release" must be a text; it is 1.'])
   })
 

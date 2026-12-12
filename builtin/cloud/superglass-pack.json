@@ -1,5 +1,5 @@
 {
-  "format": "arch3d-pack",
+  "format": "superglass-pack",
   "version": 1,
   "name": "Cloud",
   "about": "The frames of a cloud drawing as zones, from an account and a region down to a subnet and a security group.",

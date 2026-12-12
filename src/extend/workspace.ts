@@ -6,7 +6,7 @@ import type { StreamNews } from './shelf'
  * keeps one, the one small request of a page's start, and the news a diagram's stream carries on its way to the
  * tab's side of the shelf (`./client.ts`, loaded with the first extension).
  *
- * The server MARKS the page it hands out (`<meta name="arch3d-extensions">`, server/static.ts). Only where the
+ * The server MARKS the page it hands out (`<meta name="superglass-extensions">`, server/static.ts). Only where the
  * mark is does the tab ask: no request fails in any console where the app is newer than its server, or has none
  * (the dev server, plain hosting).
  */

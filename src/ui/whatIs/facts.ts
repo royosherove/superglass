@@ -4,6 +4,7 @@ import { connectorIn, joinedBy, shapeIn } from '../../model/neighbours'
 import { kindName, kindSentence } from '../../model/shapeWords'
 import type { ArchDocument, EdgeItem, ID, NodeItem } from '../../model/types'
 import { waitSource } from '../../scene/factory/waitSource'
+import { cardWouldCoverModel } from '../../scene/miniature/state'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { diagramInside } from '../inspector/diagramLinks'
@@ -48,6 +49,7 @@ export function factsNow(): WhatIsFacts {
     capturing: ui.exporting,
     moving: ui.diagramTransition !== null,
     inBreakMarkReach: inBreakMarkReach(),
+    onModel: cardWouldCoverModel(),
     // The card of a wait shows somewhere, or will for this shape: a shape that wears a sign is that card's.
     waitSpeaksFor: (node) => ui.waitCard !== null || waitSource().sign(node) !== undefined,
     holdsDiagram: (node) => diagramInside(doc, shapeIn(doc.nodes, node)) !== undefined,

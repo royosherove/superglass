@@ -55,7 +55,7 @@ interface Answer {
 async function call(method: string, pathname: string, body?: unknown, label?: string): Promise<Answer> {
   const response = await fetch(base + pathname, {
     method,
-    headers: { ...(body === undefined ? {} : { 'Content-Type': 'application/json' }), ...(label === undefined ? {} : { 'X-Arch3D-Client': label }) },
+    headers: { ...(body === undefined ? {} : { 'Content-Type': 'application/json' }), ...(label === undefined ? {} : { 'X-Superglass-Client': label }) },
     body: body === undefined ? undefined : JSON.stringify(body),
   })
   return { status: response.status, body: await response.json() }
@@ -383,7 +383,7 @@ describe('the folder', () => {
     const good = (await call('PUT', '/api/extensions/x-costs?accept=1', view(), 'cli')).body.extension
     await rm(fileOf('x-costs'))
     await writeFile(fileOf('x-by-hand'), JSON.stringify({ ...good, id: 'x-by-hand', name: 'By hand' }))
-    await writeFile(fileOf('x-broken'), '{ "format": "arch3d-extension", "version": 1 ')
+    await writeFile(fileOf('x-broken'), '{ "format": "superglass-extension", "version": 1 ')
     await writeFile(fileOf('x-renamed'), JSON.stringify({ ...good, id: 'x-another' }))
     const { body } = await call('GET', '/api/extensions')
     expect(body.extensions).toEqual([
@@ -398,7 +398,7 @@ describe('the folder', () => {
       status: 409,
       body: { error: '"x-broken" is kept here as a file that this app does not read: This is not an extension: the text is not JSON. Mend that file or remove it, then send this again.' },
     })
-    expect(await readFile(fileOf('x-broken'), 'utf8')).toBe('{ "format": "arch3d-extension", "version": 1 ')
+    expect(await readFile(fileOf('x-broken'), 'utf8')).toBe('{ "format": "superglass-extension", "version": 1 ')
   })
 
   it('puts nothing back over a file that a person broke by hand', async () => {

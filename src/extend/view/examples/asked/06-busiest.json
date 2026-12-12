@@ -2,7 +2,7 @@
   "asks": "Which parts of the factory are busiest?",
   "can": true,
   "extension": {
-    "format": "arch3d-extension",
+    "format": "superglass-extension",
     "version": 1,
     "id": "x-busy",
     "kind": "view",

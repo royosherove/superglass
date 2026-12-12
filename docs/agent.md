@@ -1260,7 +1260,7 @@ a script: `{ "chatId": "…", "turn": 3, "count": 2, "pictures": [ { "n": 1, "ty
 "data": "<base64>" }, { "n": 2, "type": "image/png", "bytes": 120044, "gone": true } ] }`. With `&picture=2`,
 that one alone; `count` still says how many the message has. JSON, so that no file is ever served for a browser
 to draw. A picture is answered from the turn's own bytes until they are written, then from the chat's working
-folder. Asked under the agent's label (`X-Arch3D-Client: mcp`, as the tool that shows an agent the pictures
+folder. Asked under the agent's label (`X-Superglass-Client: mcp`, as the tool that shows an agent the pictures
 asks) for a message whose pictures went to another agent than the one that works in the chat now, or worked in
 it last, the address answers every picture as gone and names the agent they went to (`"wentTo": "Claude Code"`):
 a picture is shown by the tool to the agent it was sent to and to no other (an agent that reads files where it
@@ -1377,7 +1377,7 @@ tutorial is left alone.
 One file a chat, `<workspace>/.chats/chat-<id>.jsonl`, written whole when a turn of the chat ends (through a
 temporary file and a rename). The file's name is made from the chat's id alone, with a capital letter written
 as `+` and its small letter, so two ids never give one name on a disk that ignores case. The first line is the
-chat's head, `{ "arch3dChat": 1, chatId, diagram, diagramName, document?, first, startedAt, endedAt, turns, harnessName }`;
+chat's head, `{ "superglassChat": 1, chatId, diagram, diagramName, document?, first, startedAt, endedAt, turns, harnessName }`;
 then one line a turn, oldest first, as `GET /api/agent/chats/:chatId` gives a turn, without `text` and
 `activity` (`items` holds both).
 

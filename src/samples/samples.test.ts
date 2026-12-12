@@ -11,7 +11,7 @@ import { layerElevation } from '../model/layers'
 import { isLoop, loopLogicOf } from '../model/loopLogic'
 import { applyShapeTheme } from '../model/themes'
 import type { ArchDocument, CameraPose, EdgeItem, NodeItem } from '../model/types'
-import { parseDocument, serializeDocument } from '../model/validate'
+import { DOCUMENT_FORMAT, parseDocument, serializeDocument } from '../model/validate'
 import { EDGE_LABEL, estimateLabel } from '../scene/edges/look'
 import { conceptsOf, FACTORY_SECTIONS } from './factoryPack'
 import { FIRST_RUN_SAMPLE, loadSample, SAMPLES } from './index'
@@ -391,7 +391,7 @@ describe.each(diagramsOf(ALL))('diagram $title', ({ sample, diagramId }) => {
 
   it('is well formed', () => {
     const doc = get()
-    expect(doc.format).toBe('arch3d')
+    expect(doc.format).toBe(DOCUMENT_FORMAT)
     expect(doc.version).toBe(1)
     expect(doc.name.length).toBeGreaterThan(0)
     expect(doc.layers.length).toBeGreaterThan(0)

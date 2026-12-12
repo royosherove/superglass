@@ -34,6 +34,7 @@ const QUIET: WhatIsFacts = {
   capturing: false,
   moving: false,
   inBreakMarkReach: false,
+  onModel: false,
   waitSpeaksFor: () => false,
   holdsDiagram: () => false,
   explains: () => false,
@@ -61,6 +62,14 @@ const BUSY: Array<[string, Partial<WhatIsFacts>]> = [
 describe('when the card says what a shape is', () => {
   it('says nothing while nothing is pointed at and nothing was walked to', () => {
     expect(whatIsFor(QUIET)).toBeNull()
+  })
+
+  it('no pointer’s card comes while the pointer is on the small model, or the model stands where the card would lie', () => {
+    expect(pointingAt('agent', { onModel: true })).toBeNull()
+    // Nor is a card kept that the pointer had gone onto.
+    expect(whatIsFor({ ...QUIET, keptAt: { node: 'agent' }, onModel: true })).toBeNull()
+    // The card that a walk by keys brought is the keys'.
+    expect(walkedTo('agent', { onModel: true })).toEqual({ node: 'agent', by: 'keys' })
   })
 
   it('is for the shape the pointer is on: one made from a concept, and a plain outline', () => {

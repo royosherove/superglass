@@ -27,7 +27,7 @@ afterAll(async () => {
 })
 
 async function upload(body: string, client: string): Promise<{ status: number; error?: string }> {
-  const response = await fetch(`${running.url}/api/files?name=note.txt`, { method: 'POST', body, headers: { 'X-Arch3D-Client': client } })
+  const response = await fetch(`${running.url}/api/files?name=note.txt`, { method: 'POST', body, headers: { 'X-Superglass-Client': client } })
   return { status: response.status, error: ((await response.json()) as { error?: string }).error }
 }
 

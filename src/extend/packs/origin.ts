@@ -1,5 +1,5 @@
 import { formatCount } from '../../factory/words'
-import { isMark } from '../../model/formatMarks'
+import { isMark, markWritten } from '../../model/formatMarks'
 import { jsonOf } from '../../model/line'
 import { NAME } from '../../name.mjs'
 import { capProblems, describe, isRecord } from '../format'
@@ -23,7 +23,7 @@ import type { PackSource } from './source'
  * A note is somebody's word. It does not prove where the files came from.
  */
 
-const ORIGIN_FORMAT = 'arch3d-pack-origin'
+const ORIGIN_FORMAT = markWritten('origin')
 const ORIGIN_VERSION = 1
 
 export const ORIGIN_LIMITS = {

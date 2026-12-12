@@ -43,7 +43,7 @@ const MANIFEST_FILE = path.join(PACK, TECH.packFile.written)
 const TILES = path.join(ROOT, 'builtin/tiles/iconSet')
 
 const MANIFEST = {
-  format: 'arch3d-pack',
+  format: `${TECH.fileMark.written}-pack`,
   version: 1,
   name: 'Slate',
   about: 'Slate tiles. Corners: thing, activity, rule. Band colour: whose work; its cut: piece, queue, store.',

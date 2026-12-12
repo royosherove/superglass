@@ -4,7 +4,7 @@ import { openApp, shapeOnPage, viewAtRest } from './helpers.ts'
 
 /**
  * The small 3D model of the diagram inside a shape: in the 3D view a pointer at rest on such a shape raises it
- * over the shape, and it goes when the pointer leaves the shape.
+ * over the shape, a click on it goes inside the shape, and it goes when the pointer leaves the shape and the model.
  * On "AI software factory", where "Orchestrator" holds "Inside an agent", by a real pointer.
  */
 
@@ -22,8 +22,12 @@ const underTheHand = (page: Page): Promise<string | null> => page.evaluate(() =>
 const models = (page: Page): Promise<number> =>
   page.evaluate(() => {
     const holder = window.__app.bridge.root!.scene.getObjectByName('miniature')
-    return holder && holder.visible ? holder.children.length : 0
+    // Beside the model stands the unseen box that takes the pointer for it.
+    return holder && holder.visible ? holder.children.filter((part: { name: string }) => part.name !== 'miniature-press').length : 0
   })
+const selected = (page: Page): Promise<string[]> => page.evaluate(() => window.__app.useUI.getState().selection.nodeIds)
+const openDiagram = (page: Page): Promise<string | null> => page.evaluate(() => window.__app.useDoc.getState().doc.openDiagramId ?? null)
+const cursor = (page: Page): Promise<string> => page.evaluate(() => window.__app.bridge.root!.gl.domElement.style.cursor)
 
 /** The box on the page of everything the model draws. */
 const modelOnPage = (page: Page) =>
@@ -83,8 +87,8 @@ test('a pointer at rest on an agent raises the small model of the diagram inside
   expect(model.right).toBeLessThanOrEqual(model.canvas.right)
   expect(model.top).toBeGreaterThanOrEqual(model.canvas.top)
   expect(model.bottom).toBeLessThanOrEqual(model.canvas.bottom)
-  expect(model.right - model.left).toBeGreaterThan(120)
-  expect(model.right - model.left).toBeLessThan(260)
+  expect(model.right - model.left).toBeGreaterThan(180)
+  expect(model.right - model.left).toBeLessThan(340)
   expect(Math.min(Math.abs(model.bottom - hand.y), Math.abs(model.top - hand.y))).toBeLessThan(160)
   // It does not cover its shape: the pointer, which is on the shape, is outside it, and the shape is still under the pointer.
   const inside = hand.x >= model.left && hand.x <= model.right && hand.y >= model.top && hand.y <= model.bottom
@@ -94,5 +98,118 @@ test('a pointer at rest on an agent raises the small model of the diagram inside
   // The hand leaves for a corner of the stage where nothing is drawn.
   await page.mouse.move(model.canvas.left + 20, model.canvas.bottom - 30, { steps: 4 })
   await expect.poll(() => models(page), { timeout: SOON }).toBe(0)
+  expect(errors).toEqual([])
+})
+
+/** The hand leaves for a corner of the stage where nothing is drawn, and the model goes. */
+async function leaveTheStage(page: Page): Promise<void> {
+  const { canvas } = await modelOnPage(page)
+  await page.mouse.move(canvas.left + 20, canvas.bottom - 30, { steps: 4 })
+  await expect.poll(() => models(page), { timeout: SOON }).toBe(0)
+}
+
+test('from the shape to the small model and a click: the path above the stage says the diagram inside; a click on the shape under the model selects it', async ({ page }) => {
+  const errors = await openApp(page, SAMPLE)
+  await viewAtRest(page)
+  const agent = await shapeNamed(page, AGENT)
+  const inside = await page.evaluate((id) => {
+    const { doc } = window.__app.useDoc.getState()
+    const diagramId = doc.nodes[id].explodesTo as string
+    return { id: diagramId, name: doc.diagrams[diagramId].name as string, diagrams: Object.keys(doc.diagrams).length }
+  }, agent)
+
+  // A click on the shape under its model is the shape's: it is selected, and the model steps away.
+  let hand = await restOn(page, AGENT)
+  await expect.poll(() => models(page), { timeout: SOON }).toBe(1)
+  await page.mouse.click(hand.x, hand.y)
+  await expect.poll(() => selected(page), { timeout: SOON }).toEqual([agent])
+  await expect.poll(() => models(page), { timeout: SOON }).toBe(0)
+  expect(await openDiagram(page)).toBeNull()
+
+  // The hand leaves the selected shape and rests on it anew: its model comes again.
+  await page.mouse.move(hand.x - 300, hand.y + 200, { steps: 4 })
+  hand = await restOn(page, AGENT)
+  await expect.poll(() => models(page), { timeout: SOON }).toBe(1)
+
+  // From the shape to the middle of the model: the model stays, and the cursor becomes a hand on it.
+  const model = await modelOnPage(page)
+  const middle = { x: (model.left + model.right) / 2, y: (model.top + model.bottom) / 2 }
+  await page.mouse.move(middle.x, middle.y, { steps: 12 })
+  expect(await models(page)).toBe(1)
+  await expect
+    .poll(
+      async () => {
+        await page.mouse.move(middle.x + 1, middle.y)
+        await page.mouse.move(middle.x, middle.y)
+        return cursor(page)
+      },
+      { timeout: SOON },
+    )
+    .toBe('pointer')
+  expect(await underTheHand(page)).toBe(agent)
+
+  // A press on the model that travels opens nothing.
+  await page.mouse.down()
+  await page.mouse.move(middle.x + 30, middle.y + 6, { steps: 4 })
+  await page.mouse.up()
+  expect(await openDiagram(page)).toBeNull()
+  expect(await models(page)).toBe(1)
+
+  // A click on it goes inside, and makes no diagram.
+  await page.mouse.move(middle.x, middle.y, { steps: 2 })
+  await page.mouse.click(middle.x, middle.y)
+  await expect.poll(() => openDiagram(page), { timeout: SOON }).toBe(inside.id)
+  await expect(page.getByTestId('diagram-breadcrumb')).toContainText(inside.name, { timeout: SOON })
+  expect(await page.evaluate(() => Object.keys(window.__app.useDoc.getState().doc.diagrams).length)).toBe(inside.diagrams)
+  expect(await models(page)).toBe(0)
+  expect(errors).toEqual([])
+})
+
+test('the hand goes from a front shape to the shape behind it and a click selects that shape', async ({ page }) => {
+  const errors = await openApp(page, SAMPLE)
+  await viewAtRest(page)
+  const agent = await shapeNamed(page, AGENT)
+
+  // Where the model of the front shape stands, and a shape that is behind it there.
+  const hand = await restOn(page, AGENT)
+  await expect.poll(() => models(page), { timeout: SOON }).toBe(1)
+  const model = await modelOnPage(page)
+  await leaveTheStage(page)
+  let behind: { x: number; y: number; id: string } | null = null
+  for (let y = model.bottom - 12; y > model.top && !behind; y -= 12)
+    for (let x = model.left + 12; x < model.right && !behind; x += 12) {
+      await page.mouse.move(x, y)
+      const id = await underTheHand(page)
+      if (id !== null && id !== agent) behind = { x, y, id }
+    }
+  expect(behind, 'a shape stands behind the place of the model').not.toBeNull()
+  await leaveTheStage(page)
+
+  // The hand crosses the front shape on its way and does not rest there: no model comes, and the click is the shape's behind.
+  await page.mouse.move(hand.x, hand.y + 40)
+  await page.mouse.move(hand.x, hand.y, { steps: 2 })
+  await page.mouse.move(behind!.x, behind!.y, { steps: 3 })
+  await page.mouse.click(behind!.x, behind!.y)
+  await expect.poll(() => selected(page), { timeout: SOON }).toEqual([behind!.id])
+  expect(await openDiagram(page)).toBeNull()
+  expect(await models(page)).toBe(0)
+  expect(errors).toEqual([])
+})
+
+test('a zoom under a pointer at rest takes the small model away, and it comes back when the hand moves and rests again', async ({ page }) => {
+  const errors = await openApp(page, SAMPLE)
+  await viewAtRest(page)
+  await restOn(page, AGENT)
+  await expect.poll(() => models(page), { timeout: SOON }).toBe(1)
+
+  await page.mouse.wheel(0, 240)
+  await expect.poll(() => models(page), { timeout: SOON }).toBe(0)
+  // The hand has not moved: whatever the zoom brought under the pointer, no model comes for it.
+  await viewAtRest(page)
+  await page.waitForTimeout(1500)
+  expect(await models(page)).toBe(0)
+
+  await restOn(page, AGENT)
+  await expect.poll(() => models(page), { timeout: SOON }).toBe(1)
   expect(errors).toEqual([])
 })

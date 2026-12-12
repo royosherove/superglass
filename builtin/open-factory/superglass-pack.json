@@ -1,5 +1,5 @@
 {
-  "format": "arch3d-pack",
+  "format": "superglass-pack",
   "version": 1,
   "name": "Open Factory Spec",
   "about": "The parts of a software factory in the words of the Open Factory Spec: stages, gates, workers, automations and runners.",

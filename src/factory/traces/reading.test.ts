@@ -27,8 +27,8 @@ const spansIn = (value: ReturnType<typeof whole>) => value.resourceSpans[0].scop
 
 describe('which file it is', () => {
   it('tells from the first characters what a text is, before anything is parsed', () => {
-    expect(headKind('{ "format": "arch3d", "version": 1')).toBe('diagram')
-    expect(headKind('{"format":"arch3d-run","version":1')).toBe('run')
+    expect(headKind('{ "format": "superglass", "version": 1')).toBe('diagram')
+    expect(headKind('{"format":"superglass-run","version":1')).toBe('run')
     expect(headKind('{"resourceSpans":[')).toBe('trace')
     expect(headKind('{ "Traces": [')).toBe('trace')
     expect(headKind('hello')).toBe('unknown')

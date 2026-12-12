@@ -2,7 +2,7 @@
   "asks": "What do my people spend their time on?",
   "can": true,
   "extension": {
-    "format": "arch3d-extension",
+    "format": "superglass-extension",
     "version": 1,
     "id": "x-people",
     "kind": "view",

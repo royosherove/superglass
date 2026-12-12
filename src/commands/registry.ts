@@ -70,6 +70,11 @@ export interface Command {
   group: CommandGroup
   /** Default key chords. The first one is the one shown in menus and tooltips. */
   keys?: string[]
+  /**
+   * The chords on Windows and Linux, for a command whose chords there are not `keys` pressed with Ctrl for Cmd.
+   * The whole list; the first one is shown. On a Mac it is not read.
+   */
+  keysElsewhere?: string[]
   /** Extra words the palette search should match. */
   keywords?: string
   run: () => void | Promise<void>
@@ -97,7 +102,12 @@ export interface Command {
   passthrough?: boolean
 }
 
+/** The two keyboards a command declares its chords for: a Mac's, and every other computer's (Windows, Linux). */
+export type Platform = 'mac' | 'other'
+
 const commands = new Map<string, Command>()
+/** The chords each registered command declared, by platform (`keysOn`). */
+const declaredKeys = new Map<string, Record<Platform, string[]>>()
 /** canonical chord → command ids (first registered wins when several are enabled) */
 const chordIndex = new Map<string, string[]>()
 const listeners = new Set<() => void>()
@@ -378,9 +388,20 @@ function reindex(): void {
   }
 }
 
+/**
+ * The command as this computer hears and shows it: `keys` holds the chords of this platform, so nothing that reads
+ * a command's keys asks which computer it is on. Only a command with `keysElsewhere`, off a Mac, is a copy.
+ */
+function withKeysOfThisPlatform(cmd: Command): Command {
+  return IS_MAC || !cmd.keysElsewhere ? cmd : { ...cmd, keys: cmd.keysElsewhere }
+}
+
 /** Adds (or replaces, by id) commands. */
 export function registerCommands(list: Command[]): void {
-  for (const cmd of list) commands.set(cmd.id, cmd)
+  for (const cmd of list) {
+    declaredKeys.set(cmd.id, { mac: cmd.keys ?? [], other: cmd.keysElsewhere ?? cmd.keys ?? [] })
+    commands.set(cmd.id, withKeysOfThisPlatform(cmd))
+  }
   reindex()
   for (const l of listeners) l()
 }
@@ -388,7 +409,10 @@ export function registerCommands(list: Command[]): void {
 /** Forgets commands for good (a view that registers its commands again drops the ones it no longer has). */
 export function unregisterCommands(ids: readonly string[]): void {
   let gone = false
-  for (const id of ids) gone = commands.delete(id) || gone
+  for (const id of ids) {
+    declaredKeys.delete(id)
+    gone = commands.delete(id) || gone
+  }
   if (!gone) return
   reindex()
   for (const l of listeners) l()
@@ -396,6 +420,11 @@ export function unregisterCommands(ids: readonly string[]): void {
 
 export function getCommand(id: string): Command | undefined {
   return commands.get(id)
+}
+
+/** The chords a registered command declared for a platform, whichever computer asks: for a test or a page that says both. */
+export function keysOn(id: string, platform: Platform): string[] {
+  return declaredKeys.get(id)?.[platform] ?? []
 }
 
 /** All commands in registration order. */

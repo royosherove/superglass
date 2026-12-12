@@ -40,9 +40,9 @@ export function madeTree(name: NameForms, was: NameForms, declaration: string, t
     `# Running ${name.display}`,
     '',
     `Start ${name.withArticle} server with \`${name.npx} serve\`, or \`${name.command} serve --port 0\` after \`npm link\`.`,
-    `${name.withCapitalArticle} pack's file is marked \`arch3d-pack\`, a run's \`arch3d-run\`; \`--port\` names the port.`,
+    `${name.withCapitalArticle} solid's key is \`arch3d-solid:\`, a model's \`arch3d-model:\`; \`--port\` names the port.`,
     `The \`${name.command}\` command says \`${name.failure}no such diagram\` where it finds none.`,
-    `An agent finds runs by \`${ruled ? '{ "format": "arch3d" }' : '"format": "arch3d-run"'}\`, and the app in \`/opt/${name.command}/cli/bin.js\`.`,
+    `An agent finds runs by \`${ruled ? '{ "by": "arch3d" }' : '"key": "arch3d-model:1"'}\`, and the app in \`/opt/${name.command}/cli/bin.js\`.`,
     `${name.display}${FILLS}${'.'.repeat(Math.max(0, WRAP - was.display.length - FILLS.length))}`,
     '',
   ]
@@ -50,9 +50,9 @@ export function madeTree(name: NameForms, was: NameForms, declaration: string, t
   const part = [
     "import { NAME } from './name.mjs'",
     '',
-    `// The title of ${name.withArticle} window; the port comes from --port, and a run's file is marked arch3d-run.`,
+    `// The title of ${name.withArticle} window; the port comes from --port, and a key of it begins arch3d-solid:.`,
     `// The \`${name.command}\` command opens one.`,
-    ruled ? `// A skill that is named \`${KEPT_WORD}\` stays so.` : `// A run that is marked \`${KEPT_WORD}-run\` stays so.`,
+    ruled ? `// A skill that is named \`${KEPT_WORD}\` stays so.` : `// A key that begins \`${KEPT_WORD}-solid:\` stays.`,
     `export const title = (drawing: string) => \`\${drawing} – \${NAME.display}\``,
     '',
   ].join('\n')
@@ -74,7 +74,7 @@ export function madeTree(name: NameForms, was: NameForms, declaration: string, t
     'docs/home.md': `# Where the diagrams are\n\nA person's diagrams are kept in \`~/${home}\`.\n`,
     'src/home.ts': `// A person's diagrams are kept in ~/${home}.\nconst kept = true\n`,
     'src/home.test.ts': `it('finds the folder', () => {\n  expect(folderIn('/home/ada')).toBe('/home/ada/${home}')\n})\n`,
-    'src/part.test.ts': `it('says the name', () => {\n  expect(title('Checkout')).toBe('Checkout – ${name.display}')\n  expect(${ruled ? "skillName()).toBe('arch3d')" : "markOf(run)).toBe('arch3d-run')"}\n})\n`,
+    'src/part.test.ts': `it('says the name', () => {\n  expect(title('Checkout')).toBe('Checkout – ${name.display}')\n  expect(${ruled ? "skillName()).toBe('arch3d')" : "keyOf(a)).toBe('arch3d-solid:')"}\n})\n`,
     'scripts/name-bare-words.tsv': [
       ...(ruled ? [`docs/guide.md\tkept: a format id or mark\t${beside(page, 'arch3d', '"arch3d" }')}`] : []),
       `docs/guide.md\tthe command\t${beside(page, name.command, `\`${name.command}\` command`)}`,

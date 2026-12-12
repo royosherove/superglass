@@ -32,7 +32,7 @@ afterEach(() => resetTraces())
 
 describe('a file let go on the app', () => {
   it('a diagram is told by its head and is never parsed here: the caller opens it as it always did', async () => {
-    const { file, text } = fileOf('renamed.txt', '{ "format": "arch3d", "version": 9, "nodes": {} }')
+    const { file, text } = fileOf('renamed.txt', '{ "format": "superglass", "version": 9, "nodes": {} }')
     expect(await takeDropped(file)).toBe('diagram')
     expect(text).not.toHaveBeenCalled()
     expect(useTraces.getState()).toMatchObject({ inHand: null, asking: null, refused: null })
@@ -56,7 +56,7 @@ describe('a file let go on the app', () => {
   })
 
   it('a diagram whose head does not tell is still the caller’s to open: never the reader’s refusal for a drop', async () => {
-    const body = `${' '.repeat(2000)}{ "format": "arch3d", "nodes": {} }`
+    const body = `${' '.repeat(2000)}{ "format": "superglass", "nodes": {} }`
     expect(await takeDropped(fileOf('late-head.json', body).file)).toBe('diagram')
     expect(toasts()).toEqual([])
     expect(useTraces.getState().refused).toBeNull()

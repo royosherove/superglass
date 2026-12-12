@@ -120,11 +120,11 @@ describe('superglass pattern make', () => {
 
   it('makes from a reference factory’s file, an answer beside it in place of its own, and refuses a file that is none', async () => {
     const file = path.join(root, 'ours.reference.json')
-    await writeFile(file, JSON.stringify({ arch3d: 'reference', version: 1, name: 'Our factory', industry: 'Testing', size: 'Small', about: 'A reference of this test.', notes: ['Ours.'], signedBy: 'The test', signedOn: '2026-11-27', pattern: 'ticket-to-production', answers: { review: 'agent' } }))
+    await writeFile(file, JSON.stringify({ superglass: 'reference', version: 1, name: 'Our factory', industry: 'Testing', size: 'Small', about: 'A reference of this test.', notes: ['Ours.'], signedBy: 'The test', signedOn: '2026-11-27', pattern: 'ticket-to-production', answers: { review: 'agent' } }))
     const made = (await pattern('make', '--reference', file, '--answer', 'work=20', '--json')).json()
     expect(made).toMatchObject({ id: 'our-factory', answers: { work: 20, review: 'agent' } })
     expect(made.says).toMatch(/^From the reference factory signed by The test \(Testing, Small\)\. Made “Our factory”: /)
-    await writeFile(file, '{"arch3d":"reference","version":1,"name":"Ours"}')
+    await writeFile(file, '{"superglass":"reference","version":1,"name":"Ours"}')
     const refused = await pattern('make', '--reference', file)
     expect(refused.code).toBe(EXIT.failed)
     expect(refused.err).toContain('This is not a reference factory: nobody signed it ("signedBy").')

@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
 import type { APIRequestContext, Page } from '@playwright/test'
+import { isHealthName } from '../src/api/wire.mjs'
 import { NAME_LIST } from '../src/factory/words/leanLines.ts'
 import { exampleCard } from './exampleCard.ts'
 import { openApp, stageCentre, viewAtRest } from './helpers.ts'
@@ -776,7 +777,7 @@ test('the Delete that closed the last tab but one deletes no shape, held or pres
 async function serverIsBehind(request: APIRequestContext): Promise<boolean> {
   const health = await request.get('/api/health').catch(() => null)
   const body = (await health?.json().catch(() => null)) as { name?: string } | null
-  return body?.name === 'arch3d'
+  return isHealthName(body?.name)
 }
 
 /** A diagram of the workspace with one shape, made through the server: the id the workspace knows it by, and its name. */

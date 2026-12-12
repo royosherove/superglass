@@ -25,7 +25,7 @@ describe('serializeDocument', () => {
     doc.views = [{ id: 'v_1', name: 'Top', pose: { position: [0, 900, 0], target: [0, 0, 0], projection: 'orthographic', zoom: 1 } }]
 
     expect(serializeDocument(doc)).toBe(`{
-  "format": "arch3d",
+  "format": "superglass",
   "version": 1,
   "id": "d_tiny",
   "name": "Tiny",
@@ -210,7 +210,7 @@ describe('serializeDocument', () => {
       { ...clone(FULL), nodes: null },
       { ...clone(FULL), settings: undefined },
       { ...clone(FULL), layers: 'gone', views: null, edges: [] },
-      { format: 'arch3d' },
+      { format: 'superglass' },
       (() => {
         const doc = clone(FULL) as unknown as Raw
         at(doc, 'nodes').n_a = null
@@ -245,7 +245,7 @@ describe('serializeDocument', () => {
 
 describe('migrateDocument', () => {
   it('leaves a document of the current version alone', () => {
-    const raw = { format: 'arch3d', version: DOCUMENT_VERSION, anything: [1, 2, 3] }
+    const raw = { format: 'superglass', version: DOCUMENT_VERSION, anything: [1, 2, 3] }
     expect(migrateDocument(raw, DOCUMENT_VERSION)).toBe(raw)
   })
 

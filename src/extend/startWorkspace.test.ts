@@ -32,7 +32,7 @@ function serve(answers: Record<string, unknown>): void {
 
 function mark(): void {
   const meta = document.createElement('meta')
-  meta.name = 'arch3d-extensions'
+  meta.name = 'superglass-extensions'
   meta.content = '1'
   document.head.append(meta)
 }
@@ -51,7 +51,7 @@ beforeEach(() => {
 })
 afterEach(() => {
   vi.unstubAllGlobals()
-  document.head.querySelector('meta[name="arch3d-extensions"]')?.remove()
+  document.head.querySelector('meta[name="superglass-extensions"]')?.remove()
 })
 
 describe('the start on a page with the server\'s mark', () => {

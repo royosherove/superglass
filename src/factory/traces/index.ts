@@ -73,7 +73,7 @@ export function readTraceFile(text: string, name: string, opts?: ReadOptions): T
 }
 
 /**
- * A recorded run that was saved from Superglass (`format: 'arch3d-run'`, `source: 'recorded'`), opened again: the
+ * A recorded run that was saved from Superglass (`format: 'superglass-run'`, `source: 'recorded'`), opened again: the
  * record exactly as it was written, through the validator's `parseRun`, and its report made again from the facts
  * the record carries (`reportOf`). There is nothing to place: a saved run holds no spans of a trace and stands
  * on the shapes it was recorded on (`stillPlaced` says which of them a drawing still has). Never throws, and no

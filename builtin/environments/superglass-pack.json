@@ -1,5 +1,5 @@
 {
-  "format": "arch3d-pack",
+  "format": "superglass-pack",
   "version": 1,
   "name": "Environments",
   "about": "Where software and agents run: the environments from dev to production, and the computers that agents work on.",

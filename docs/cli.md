@@ -841,7 +841,7 @@ To give the agent the tools as well as the know-how, add the MCP server to its c
 both): a figure written as a few parts, with no 3D program.
 
 ```bash
-echo '[{ "op": "addShape", "label": "Post", "parts": { "arch3d": "shape/1", "parts": [
+echo '[{ "op": "addShape", "label": "Post", "parts": { "superglass": "shape/1", "parts": [
   { "is": "cylinder", "at": [0, 40, 0], "size": [12, 80], "colour": "#8d6e63" },
   { "is": "box", "at": [0, 86, 0], "size": [60, 12, 6], "colour": "#2e7d32" } ] } }]' | superglass apply checkout -
 ```

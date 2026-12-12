@@ -259,7 +259,7 @@ export class ArchClient {
   readonly url: string
   private readonly label: string
 
-  /** `label` is who the changes are reported as in the server's event stream (`X-Arch3D-Client`). */
+  /** `label` is who the changes are reported as in the server's event stream (`X-Superglass-Client`). */
   constructor(url: string, label = 'cli') {
     this.url = normalizeServerUrl(url)
     this.label = label

@@ -1,5 +1,5 @@
 {
-  "format": "arch3d-pack",
+  "format": "superglass-pack",
   "version": 1,
   "name": "Extensions",
   "about": "What an agent is given so it can do more: skills, plugins, tools, hooks, standing rules, commands and custom agents.",

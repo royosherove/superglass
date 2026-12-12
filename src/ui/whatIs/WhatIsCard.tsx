@@ -14,6 +14,7 @@ import { BADGE_HEIGHT_WITH_BAR } from '../../scene/factory/badgePaint'
 import { BADGE_UNDER, DOT_REACH } from '../../scene/factory/badgeRules'
 import { stageBars, textBoxes, textBoxesOf } from '../../scene/factory/stageText'
 import { waitCardBox } from '../../scene/factory/waitSource'
+import { onCardWouldCoverModel } from '../../scene/miniature/state'
 import { DOT_SIDES } from '../../scene/interaction/dots'
 import { placeDot } from '../../scene/interaction/view/dotPlacement'
 import { useVisuals } from '../../scene/interaction/visuals'
@@ -85,7 +86,7 @@ const nextNow = steadily(() => whatIsFor({ ...factsNow(), keptAt: null }))
 function onFacts(listener: () => void): () => void {
   // The hands first: they hear the store too (the pointer leaves a shape for its card), and what they make of a
   // change is read together with it. Asked after them, the listener never sees the store's half of a change.
-  const stops = [onHands(listener), useUI.subscribe(listener), useDoc.subscribe(listener), useOpenCard.subscribe(listener), onBreakMark(listener)]
+  const stops = [onHands(listener), useUI.subscribe(listener), useDoc.subscribe(listener), useOpenCard.subscribe(listener), onBreakMark(listener), onCardWouldCoverModel(listener)]
   return () => {
     for (const stop of stops) stop()
   }

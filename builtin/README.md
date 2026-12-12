@@ -99,7 +99,7 @@ builtin/<pack>/
 ```
 
 ```json
-{ "format": "arch3d-pack", "version": 1, "name": "Kiro", "about": "Kiro's interfaces as shapes: the IDE, the CLI, web and mobile sessions, a crew, Kiro inside other editors and a Power.", "release": "1.0.0", "brings": { "shapes": { "contract": 1 } } }
+{ "format": "superglass-pack", "version": 1, "name": "Kiro", "about": "Kiro's interfaces as shapes: the IDE, the CLI, web and mobile sessions, a crew, Kiro inside other editors and a Power.", "release": "1.0.0", "brings": { "shapes": { "contract": 1 } } }
 ```
 
 The small file may also say `use`, when to use the pack (one line of 160 characters), and `together`, how its
@@ -177,7 +177,7 @@ builtin/<set>/
 ```
 
 ```json
-{ "format": "arch3d-pack", "version": 1, "name": "Pictograms", "about": "Every concept is its own bold little picture.", "release": "1.0.0", "brings": { "iconSet": { "contract": 1, "order": 5 } } }
+{ "format": "superglass-pack", "version": 1, "name": "Pictograms", "about": "Every concept is its own bold little picture.", "release": "1.0.0", "brings": { "iconSet": { "contract": 1, "order": 5 } } }
 ```
 
 The folder's name is the set's id. A saved diagram names its set by that id and a picture as

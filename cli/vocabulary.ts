@@ -1,6 +1,7 @@
 import type { OpName } from '../src/api'
 import { EXPLANATION_MOST } from '../src/api/explanationField'
 import { LOOP_LOGIC_KINDS } from '../src/model/loopLogic'
+import { PARTS_MARK } from '../src/solid/words'
 
 /**
  * The operation vocabulary, written out once for readers: `superglass apply --help` prints it and the MCP server's
@@ -70,7 +71,7 @@ export const OPS: readonly OpDoc[] = [
     op: 'addShape',
     does: 'add a shape, from a concept or as a bare kind',
     fields: ['kind', 'concept', 'label', 'layer', 'position', 'in', 'size', 'style', 'lift', 'rotation', 'flow', 'factory', 'mark', 'locked', 'explanation', 'image', 'file', 'artSvg', 'parts', 'id'],
-    signature: `concept (catalogue id; drawn the way the document's shape theme draws it) and / or kind, label, layer (default: the ground layer), position {x, z} or "auto" (default), in (a zone to put it inside: its label or id), size {width, depth, height}, ${SHAPE_STYLE}, lift, rotation, ${SHAPE_FLOW}, ${SHAPE_FACTORY}, ${SHAPE_MARK}, locked, ${EXPLANATION}, image (data URL, for kind image), file (for kind image, in place of image: a stored file, as an id of the document's files or the card an upload answered: { "hash", "bytes", "type", "name" }), artSvg (a picture of your own as SVG text: a viewBox and plain filled shapes), parts (a shape of your own that stands in 3D, in place of a concept and a kind: { "arch3d": "shape/1", "parts": [ { "is": "box" | "cylinder" | "cone" | "sphere" | "rod" | "outline", "at": [x, y, z], "size": [..], "colour": "#rrggbb" } ] }; the answer says its size), id`,
+    signature: `concept (catalogue id; drawn the way the document's shape theme draws it) and / or kind, label, layer (default: the ground layer), position {x, z} or "auto" (default), in (a zone to put it inside: its label or id), size {width, depth, height}, ${SHAPE_STYLE}, lift, rotation, ${SHAPE_FLOW}, ${SHAPE_FACTORY}, ${SHAPE_MARK}, locked, ${EXPLANATION}, image (data URL, for kind image), file (for kind image, in place of image: a stored file, as an id of the document's files or the card an upload answered: { "hash", "bytes", "type", "name" }), artSvg (a picture of your own as SVG text: a viewBox and plain filled shapes), parts (a shape of your own that stands in 3D, in place of a concept and a kind: { ${PARTS_MARK}: "shape/1", "parts": [ { "is": "box" | "cylinder" | "cone" | "sphere" | "rod" | "outline", "at": [x, y, z], "size": [..], "colour": "#rrggbb" } ] }; the answer says its size), id`,
     example: { op: 'addShape', concept: 'claude-code', label: 'Coding agent', layer: 'Agents' },
   },
   {

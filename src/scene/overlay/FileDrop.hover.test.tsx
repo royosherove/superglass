@@ -201,7 +201,7 @@ describe('the place of held files goes', () => {
 })
 
 describe('a file that is let go', () => {
-  const PARTS = JSON.stringify({ arch3d: 'shape/1', name: 'Post', parts: [{ is: 'box', at: [0, 10, 0], size: [10, 20, 10], colour: '#d01c1f' }] })
+  const PARTS = JSON.stringify({ superglass: 'shape/1', name: 'Post', parts: [{ is: 'box', at: [0, 10, 0], size: [10, 20, 10], colour: '#d01c1f' }] })
 
   it('stands where its place was shown: the point of the square at the last hover is the point of the shape', async () => {
     hover([''])
@@ -213,7 +213,7 @@ describe('a file that is let go', () => {
   })
 
   it('is named on one line and cut where its parts cannot be used, and without a mark that turns the direction of the words after it', async () => {
-    const wrong = JSON.stringify({ arch3d: 'shape/1', parts: [{ is: 'cylinder', at: [0, 0, 0], size: [1, 2, 3] }] })
+    const wrong = JSON.stringify({ superglass: 'shape/1', parts: [{ is: 'cylinder', at: [0, 0, 0], size: [1, 2, 3] }] })
     hover([''])
     tell('drop', letGoOf([new File([wrong], `first\nsecond ${'a'.repeat(60)}.shape.json`)]))
     await vi.waitFor(() => expect(said().at(-1)?.startsWith(`“first second ${'a'.repeat(26)}…” was not added. "parts" cannot be used:`)).toBe(true))

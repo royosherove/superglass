@@ -9,7 +9,7 @@ import type { ShapeLists } from './shape'
 
 const LISTS: ShapeLists<'box', 'Agents' | 'Tools'> = { kinds: ['box'], groups: ['Agents', 'Tools'], hasGlyph: () => false }
 
-const manifest = (more: object = {}): string => JSON.stringify({ format: 'arch3d-pack', version: 1, name: 'Hello pack', about: 'Two shapes.', release: '1.0.0', brings: { shapes: { contract: 1 } }, ...more })
+const manifest = (more: object = {}): string => JSON.stringify({ format: 'superglass-pack', version: 1, name: 'Hello pack', about: 'Two shapes.', release: '1.0.0', brings: { shapes: { contract: 1 } }, ...more })
 const shape = (name: string, more: object = {}): string => JSON.stringify({ name, hint: `What ${name} is for`, group: 'Agents', kind: 'box', ...more })
 
 const HELLO: PackFound = {

@@ -39,7 +39,7 @@ function realExamples(): Array<{ id: string; doc: ArchDocument }> {
  * field somewhere; two marks; totals, the totals of a shape and a check.
  */
 const RUN: FactoryRun = {
-  format: 'arch3d-run',
+  format: 'superglass-run',
   version: 1,
   id: 'r_1x2y3z',
   source: 'simulated',
@@ -113,7 +113,7 @@ describe('serializeRun and parseRun', () => {
     expect(parseRun(RUN)).toEqual(RUN)
     expect(parseRun(JSON.stringify(RUN))).toEqual(RUN)
     expect(parseRun(`﻿${JSON.stringify(RUN, null, 4)}`)).toEqual(RUN)
-    expect(RUN_FORMAT).toBe('arch3d-run')
+    expect(RUN_FORMAT).toBe('superglass-run')
     expect(RUN_VERSION).toBe(1)
   })
 
@@ -131,7 +131,7 @@ describe('serializeRun and parseRun', () => {
 
   it('write what the run was first, then its marks, items and spans, each on a line of its own', () => {
     const text = serializeRun(RUN)
-    expect(text.startsWith('{\n  "format": "arch3d-run",\n  "version": 1,\n  "id": "r_1x2y3z",\n  "source": "simulated",\n  "engine": 2,\n  "part": "lead",\n  "whatIf": { "id": "w_reviewers", "name": "A second reviewer" },\n  "seed": 7,\n  "asDrawn": false,\n')).toBe(true)
+    expect(text.startsWith('{\n  "format": "superglass-run",\n  "version": 1,\n  "id": "r_1x2y3z",\n  "source": "simulated",\n  "engine": 2,\n  "part": "lead",\n  "whatIf": { "id": "w_reviewers", "name": "A second reviewer" },\n  "seed": 7,\n  "asDrawn": false,\n')).toBe(true)
     expect(text.endsWith('\n  ]\n}\n')).toBe(true)
     expect(text).toContain('\n    {"id":0,"item":0,"case":0,"kind":"move","at":"e_ab","start":0,"end":10,"back":true,"step":"st_1"},\n')
     expect(text).toContain('\n    {"id":4,"case":4,"parent":null,"call":false,"kinds":[[100,"task"]],"born":100,"ended":null,"fate":"open","into":null,"outcome":"","count":3,"cost":0,"tokens":0}\n')

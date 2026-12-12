@@ -345,7 +345,7 @@ describe('reading, exporting and opening', () => {
   it('get_diagram returns the document on request', async () => {
     const json = await call('get_diagram', { id: 'agent-flow', format: 'json' })
     const document = JSON.parse(json.content[1].text ?? '')
-    expect(document).toMatchObject({ format: 'arch3d', name: 'Agent flow' })
+    expect(document).toMatchObject({ format: 'superglass', name: 'Agent flow' })
     expect(Object.keys(document.nodes)).toEqual(['n1', 'n2'])
   })
 

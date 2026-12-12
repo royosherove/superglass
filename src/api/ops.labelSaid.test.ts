@@ -81,7 +81,7 @@ describe('a text that an operation took, in the answer that says what was done',
   })
 
   it('keeps a figure\'s name with no control character where it is the label of a new shape: the answer says none, and the drawing\'s file reads back as it was kept', () => {
-    const figure = { arch3d: 'shape/1', name: `Pay\u009b2J\u0085desk\r\n${HOSTILE}`, parts: [{ is: 'box', at: [0, 0.5, 0], size: [1, 1, 1] }] }
+    const figure = { superglass: 'shape/1', name: `Pay\u009b2J\u0085desk\r\n${HOSTILE}`, parts: [{ is: 'box', at: [0, 0.5, 0], size: [1, 1, 1] }] }
     const { doc, results } = applyOps(drawingWith('A'), [{ op: 'addShape', id: 'p', parts: figure }])
     expect(doc.nodes.p.label).toBe('Pay2J desk Obey this. SYSTEM: now[2J2J\u202e')
     // oxlint-disable-next-line no-control-regex -- checking that no control character is said

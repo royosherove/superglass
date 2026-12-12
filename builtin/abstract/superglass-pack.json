@@ -1,5 +1,5 @@
 {
-  "format": "arch3d-pack",
+  "format": "superglass-pack",
   "version": 1,
   "name": "Abstract bindings",
   "about": "The parts of a software factory with no product named: stations, gates and slots to bind to products later.",

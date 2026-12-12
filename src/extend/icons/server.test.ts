@@ -37,7 +37,7 @@ afterAll(async () => {
 async function call(method: string, pathname: string, body?: unknown, label = 'cli'): Promise<{ status: number; body: any }> {
   const response = await fetch(running.url + pathname, {
     method,
-    headers: { 'X-Arch3D-Client': label, ...(body === undefined ? {} : { 'Content-Type': 'application/json' }) },
+    headers: { 'X-Superglass-Client': label, ...(body === undefined ? {} : { 'Content-Type': 'application/json' }) },
     body: body === undefined ? undefined : JSON.stringify(body),
   })
   return { status: response.status, body: await response.json() }

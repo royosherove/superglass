@@ -1,4 +1,5 @@
 import { hasLoad, isBadOutcome, isTour, leadStart } from '../../model/factory'
+import { markWritten } from '../../model/formatMarks'
 import type {
   EdgeFactory,
   FactoryRun,
@@ -402,7 +403,7 @@ function build(graph: FactoryGraph, asked: Scenario, opts: SimulateOptions): Eng
   const spans: RunSpan[] = []
   const marks: RunMark[] = []
   const run: FactoryRun = {
-    format: 'arch3d-run',
+    format: markWritten('run'),
     version: 1,
     id: `r_${hashText(`${graph.basis}|${seed}|${asDrawn}|${light}|${JSON.stringify(ran)}${alone ? '|lead' : ''}${tried ? `|${tried.id}` : ''}`).toString(36)}`,
     source: 'simulated',

@@ -1,4 +1,4 @@
-import { isMark } from '../../model/formatMarks'
+import { isMark, markWritten } from '../../model/formatMarks'
 import { cutTo, jsonOf, oneLine } from '../../model/line'
 import { NAME, TECH } from '../../name.mjs'
 import { isShapeId } from '../../packs/shape'
@@ -20,7 +20,7 @@ import { describe, EXTENSION_LIMITS, isRecord } from '../format'
 export const PACK_FILES_READ: readonly string[] = TECH.packFile.read
 /** The small file's name as it is written: what a pack that comes with the app has, and what is said of a folder that has none. */
 export const PACK_FILE = TECH.packFile.written
-const PACK_FORMAT = 'arch3d-pack'
+const PACK_FORMAT = markWritten('pack')
 const PACK_VERSION = 1
 
 /** What a folder with no small file says of itself: it is taken as a pack of icons under its folder's name. */

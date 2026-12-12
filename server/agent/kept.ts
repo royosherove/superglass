@@ -6,7 +6,7 @@ import { picturesRead } from '../../src/api/chatPictures.mjs'
 import { CHAT_ID, CHAT_ID_SAID } from '../../src/api/atWork'
 import type { PictureCard } from '../../src/api/chatPictures.mjs'
 import { isRecord } from '../../src/api/fields'
-import { markKey } from '../../src/model/formatMarks'
+import { markKey, markWritten } from '../../src/model/formatMarks'
 import { NAME } from '../../src/name.mjs'
 import type { ActivityKind } from './activity'
 
@@ -282,7 +282,7 @@ function fitted(turn: SaidTurn, most: number): string {
  * so the oldest leave first. The head's `turns` still counts them.
  */
 export function chatText(facts: ChatFacts, turns: SaidTurn[]): string {
-  const head = JSON.stringify({ arch3dChat: VERSION, ...facts })
+  const head = JSON.stringify({ [markWritten('chat')]: VERSION, ...facts })
   let room = KEPT_BYTES - bytes(head) - 1
   const lines: string[] = []
   for (const turn of turns.slice(-KEPT_TURNS).reverse()) {

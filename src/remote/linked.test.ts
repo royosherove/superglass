@@ -66,7 +66,7 @@ describe('what the server answers, read field by field', () => {
   const READ = { name: 'Payments', fetched: Date.parse(CARD.fetched), fetchedHere: true, changed: false, previous: false }
 
   it('is the document as the server understood it, for the page to read again, and what the card says of the copy', async () => {
-    const document = { format: 'arch3d', name: 'Payments' }
+    const document = { format: 'superglass', name: 'Payments' }
     expect(await ask(answered(200, { address: ADDRESS, host: 'diagrams.example', card: CARD, document }))).toEqual({ document, card: READ, downloaded: false })
     // A 201 alone says that the server downloaded the diagram for this very request.
     expect(await ask(answered(201, { address: ADDRESS, host: 'diagrams.example', card: CARD, document }))).toEqual({ document, card: READ, downloaded: true })

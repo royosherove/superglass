@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { marksRead, markWritten } from '../model/formatMarks'
+import { markKey, marksRead, markWritten } from '../model/formatMarks'
 import { traceWordsRead, traceWordWritten } from '../model/traceWords'
 import { loadSample } from '../samples'
 import { placesOf, STANDS_FOR_FACT } from './binding'
@@ -184,7 +184,9 @@ describe('the flat lines of aws/spans', () => {
 })
 
 describe('what a connection resolved, beside the spans', () => {
-  const { [markWritten('resolved')]: resolved, ...rest } = JSON.parse(recordedRequestText) as Record<string, unknown>
+  const recorded = JSON.parse(recordedRequestText) as Record<string, unknown>
+  // The recording carries what a connection resolved under one word's key: whichever it is, it is taken out here.
+  const { [markKey('resolved', recorded) ?? '']: resolved, ...rest } = recorded
   /** Where each span of a file stands on the example, and why. */
   const stands = (file: object) => spansOf(stampedOtlp(JSON.stringify(file), example)).map((span) => [span.name, said(span, 'superglass.shape'), said(span, 'superglass.why')])
 

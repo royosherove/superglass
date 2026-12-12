@@ -195,7 +195,7 @@ describe('the record', () => {
 
   it('writes every field of the run and of its scenario', () => {
     const { run } = recorded(sample(FIRST), FIRST).reading
-    expect(run).toMatchObject({ format: 'arch3d-run', version: 1, source: 'recorded', seed: 0, asDrawn: false, part: 'load', stopped: 'finished', checks: [] })
+    expect(run).toMatchObject({ format: 'superglass-run', version: 1, source: 'recorded', seed: 0, asDrawn: false, part: 'load', stopped: 'finished', checks: [] })
     expect(run.id).toMatch(/^r_[a-z0-9]+$/)
     // 21 November 2026 is a Saturday: the clock's day 5 (0 is Monday), at 14:02 UTC.
     expect(run.scenario).toMatchObject({ load: 'one', starts: [], steps: [], changes: [], expects: [], clock: { day: 5, lasts: 0, seed: 0 } })

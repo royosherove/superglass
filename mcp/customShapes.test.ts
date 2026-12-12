@@ -13,7 +13,7 @@ import type { Answered, Asked } from './threeDoors'
  * other. An agent asked for a lego person writes six parts; it stands on its base and is connected like any shape.
  */
 
-const person = { arch3d: 'shape/1', parts: LEGO_PERSON.parts }
+const person = { superglass: 'shape/1', parts: LEGO_PERSON.parts }
 const HAT = { is: 'cone', at: [0, 108, 0], size: [34, 16], colour: '#2e7d32' }
 
 /** T1: the lego person at a place, and a connector from the coding agent to it. */
@@ -86,7 +86,7 @@ describe('addShape with "parts", by every door', () => {
 })
 
 describe('wrong parts are refused by every door, and nothing is added', () => {
-  const wrong = (parts: unknown[]) => batch([{ op: 'addShape', id: 'lego', label: 'Lego person', parts: { arch3d: 'shape/1', parts } }])
+  const wrong = (parts: unknown[]) => batch([{ op: 'addShape', id: 'lego', label: 'Lego person', parts: { superglass: 'shape/1', parts } }])
 
   it.each([
     ['a cylinder with three numbers of size', [{ is: 'cylinder', at: [0, 0, 0], size: [1, 2, 3] }], "part 1: a cylinder's size is [across, height]."],
@@ -107,7 +107,7 @@ describe('wrong parts are refused by every door, and nothing is added', () => {
 
 describe('updateShape with "parts", by every door', () => {
   it('gives the figure a seventh part: it keeps its id, its place and its connector, fitted into the size it had', async () => {
-    const withHat = { arch3d: 'shape/1', parts: [...LEGO_PERSON.parts, HAT] }
+    const withHat = { superglass: 'shape/1', parts: [...LEGO_PERSON.parts, HAT] }
     const doors = await threeDoors(batch([{ op: 'updateShape', shape: 'lego', parts: withHat }]), ADD)
     for (const door of [doors.api, doors.cli, doors.mcp]) {
       expect(door.ok, door.text).toBe(true)
@@ -153,7 +153,7 @@ describe('an agent is told that parts exist, where it reads first', () => {
     const tools = await toolsOfMcp(await freshWorkspace())
     const add = tools.find((tool) => tool.name === 'add_shapes')!
     expect(add.description).toContain('"parts" makes a shape of your own that stands in 3D, in place of a concept: box "size" [width, height, depth]; cylinder and cone [across, height]; sphere [across]; rod has "from", "to", "width" and no "at"')
-    expect(add.inputSchema.properties?.shapes.items.properties.parts.description).toContain('{ "arch3d": "shape/1", "parts": [ … ] }')
+    expect(add.inputSchema.properties?.shapes.items.properties.parts.description).toContain('{ "superglass": "shape/1", "parts": [ … ] }')
     const apply = tools.find((tool) => tool.name === 'apply_ops')!.description ?? ''
     expect(apply).toContain('parts (a shape of your own that stands in 3D, in place of a concept and a kind')
     expect(apply).toContain('parts (new parts for ONE shape that is a picture or a figure of its own')

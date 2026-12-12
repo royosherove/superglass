@@ -107,7 +107,7 @@ describe('POST /api/diagrams/<id>/live passes a message on', () => {
     const tab = await follow('line', 'browser-abc123')
     const script = await follow('line')
     try {
-      const one = await live('line', EVENT, { 'X-Arch3D-Client': 'cli' })
+      const one = await live('line', EVENT, { 'X-Superglass-Client': 'cli' })
       expect(one).toEqual({ status: 200, body: { id: 'line', tabs: 1, events: 1, skipped: 0 } })
       // One event is passed on as a list of one: the page's door takes a list.
       expect(await tab.next()).toEqual({ event: 'live', data: { id: 'line', events: [EVENT], by: 'cli' } })

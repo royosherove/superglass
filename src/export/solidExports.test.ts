@@ -63,7 +63,7 @@ describe('a shape of parts in the flat exports', () => {
   })
 
   it('lays the front of a deep solid in the middle of its base, never stretched over it', async () => {
-    const slab = createNode({ layerId: 'l', parts: partsOf({ arch3d: 'shape/1', parts: [{ is: 'box', at: [0, 5, 0], size: [100, 10, 50] }] }) })
+    const slab = createNode({ layerId: 'l', parts: partsOf({ superglass: 'shape/1', parts: [{ is: 'box', at: [0, 5, 0], size: [100, 10, 50] }] }) })
     expect(slab.size).toEqual({ width: 120, depth: 60, height: 12 })
     expect(pngSize((await solidPicture(solidMark(slab)!.href))!)).toEqual([256, 128])
   })

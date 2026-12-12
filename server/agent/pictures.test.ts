@@ -705,7 +705,7 @@ const others = async (file: string): Promise<number> => (await stat(file)).mode 
 
 describe('a message\'s pictures asked for under the agent\'s label, as the tool that shows them asks', () => {
   const bytes = png(150)
-  const asked = async (chatId: string, label?: string): Promise<any> => (await fetch(`${base}/api/agent/chats/${chatId}/pictures?turn=1`, { headers: label === undefined ? {} : { 'X-Arch3D-Client': label } })).json()
+  const asked = async (chatId: string, label?: string): Promise<any> => (await fetch(`${base}/api/agent/chats/${chatId}/pictures?turn=1`, { headers: label === undefined ? {} : { 'X-Superglass-Client': label } })).json()
   const shown = (answer: any): string => sha(Buffer.from(answer.pictures[0].data ?? '', 'base64'))
 
   beforeAll(async () => {
@@ -1230,7 +1230,7 @@ describe('a server of its own, for what goes wrong around the scratch folder', (
     await working.until('done')
     const bytes = png(110)
     expect((await call('POST', '/api/agent/chats/m1/turns', { diagram: 'flow', message: 'fake:pictures', pictures: [address(bytes)] }, own.url)).status).toBe(202)
-    const asked = async (label?: string): Promise<any> => (await fetch(`${own.url}/api/agent/chats/m1/pictures?turn=2`, { headers: label === undefined ? {} : { 'X-Arch3D-Client': label } })).json()
+    const asked = async (label?: string): Promise<any> => (await fetch(`${own.url}/api/agent/chats/m1/pictures?turn=2`, { headers: label === undefined ? {} : { 'X-Superglass-Client': label } })).json()
     const [agent, page] = [await asked(AGENT_LABEL), await asked()]
     expect([agent.pictures, sha(Buffer.from(page.pictures[0].data ?? '', 'base64'))]).toEqual([[gone(1, bytes)], sha(bytes)])
     await working.until('done')

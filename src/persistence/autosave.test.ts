@@ -80,7 +80,7 @@ describe('autosave timing', () => {
     vi.advanceTimersByTime(AUTOSAVE_DELAY_MS)
     const text = localStorage.getItem(AUTOSAVE_KEY)!
     expect(text).not.toMatch(/\n/)
-    expect(JSON.parse(text)).toMatchObject({ format: 'arch3d', version: 1, name: 'Welcome example' })
+    expect(JSON.parse(text)).toMatchObject({ format: 'superglass', version: 1, name: 'Welcome example' })
   })
 
   it('waits for a pause, so a burst of changes becomes one write', () => {

@@ -1,5 +1,5 @@
 {
-  "format": "arch3d-pack",
+  "format": "superglass-pack",
   "version": 1,
   "name": "Context",
   "about": "What an agent knows and remembers: memory, a knowledge base, specs and notes in files, and the files that agents share.",

@@ -1,5 +1,5 @@
 {
-  "format": "arch3d-pack",
+  "format": "superglass-pack",
   "version": 1,
   "name": "Architecture",
   "about": "Building blocks of software: clients, services, functions, data stores, a queue, an AI model and boundaries round them.",

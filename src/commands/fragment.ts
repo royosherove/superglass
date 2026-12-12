@@ -11,7 +11,7 @@ import { conceptById, createEdge, createNode, KINDS } from '../model/defaults'
 import { flattenToRoot, subDiagramsOf } from '../model/diagrams'
 import { explanationOf, sameWords } from '../model/explanation'
 import { notArrivedWhole } from '../model/explanationRead'
-import { markKey, marksRead } from '../model/formatMarks'
+import { markKey, marksRead, markWritten } from '../model/formatMarks'
 import { footprintUnion } from '../model/geometry'
 import type { Rect2 } from '../model/geometry'
 import { newId } from '../model/ids'
@@ -35,7 +35,7 @@ import type {
   Vec2,
 } from '../model/types'
 import { isLoop, isLoopLogic } from '../model/loopLogic'
-import { isEmbeddedImage, parseDocument } from '../model/validate'
+import { DOCUMENT_FORMAT, isEmbeddedImage, parseDocument } from '../model/validate'
 import type { Fragment } from '../store/docStore'
 
 /**
@@ -47,7 +47,7 @@ import type { Fragment } from '../store/docStore'
  * not ours at all), so `parseFragment` rebuilds every shape and connector field by field.
  */
 
-/** The value of the `arch3d` property that marks clipboard text as a fragment. */
+/** The value under a fragment's mark, which says that clipboard text is a fragment. */
 export const FRAGMENT_MARK = 'fragment'
 export const FRAGMENT_VERSION = 1
 
@@ -195,7 +195,7 @@ export function buildFragment(doc: ArchDocument, nodeIds: readonly ID[], anchorL
 
 export function serializeFragment(fragment: ClipboardFragment): string {
   return JSON.stringify({
-    arch3d: FRAGMENT_MARK,
+    [markWritten('fragment')]: FRAGMENT_MARK,
     version: FRAGMENT_VERSION,
     nodes: fragment.nodes,
     edges: fragment.edges,
@@ -516,7 +516,7 @@ export function parseFragment(input: string): ClipboardFragment | null {
  */
 function emptyShell() {
   return {
-    format: 'arch3d',
+    format: DOCUMENT_FORMAT,
     version: 1,
     name: 'Clipboard',
     layers: [{ id: 'clipboard', name: 'Layer 1', visible: true, locked: false }],

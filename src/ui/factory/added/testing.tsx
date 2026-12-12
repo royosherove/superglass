@@ -30,7 +30,7 @@ export function extensionOf(file: { id: string; name: string; about: string; con
   const problems: string[] = []
   const content = checkViewContent(file.content, problems)
   if (content === null) throw new Error(problems.join(' '))
-  return { format: 'arch3d-extension', version: 1, id: file.id, kind: 'view', contract: 1, name: file.name, about: file.about, by: 'person', made: '', changed: '', accepted: true, on: true, content, ...more }
+  return { format: 'superglass-extension', version: 1, id: file.id, kind: 'view', contract: 1, name: file.name, about: file.about, by: 'person', made: '', changed: '', accepted: true, on: true, content, ...more }
 }
 
 /** The shipped example "Costs" as an extension, its content changed by `content` where one is given. */

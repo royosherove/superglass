@@ -124,7 +124,7 @@ describe('a page of plain files', () => {
   it('asks where the server marked its page: the quiet question first, the route after a yes', async () => {
     vi.stubEnv('DEV', false)
     const mark = document.createElement('meta')
-    mark.name = 'arch3d-server'
+    mark.name = 'superglass-server'
     document.head.append(mark)
     const fetched = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
       const body = String(input).startsWith('/api/health') ? { ok: true, name: 'arch3d' } : FACTS

@@ -68,8 +68,8 @@ describe('what a file is, by its first bytes', () => {
   })
 
   it('knows a shape written as parts, a diagram and a glTF by the head of their JSON', () => {
-    expect(told(text('{\n  "arch3d": "shape/1",\n  "name": "Lego person",\n  "parts": []}'), 'lego.json')).toBe('parts')
-    expect(told(text('{"format":"arch3d","version":7,"nodes":{}}'), 'lego.shape.json')).toBe('diagram')
+    expect(told(text('{\n  "superglass": "shape/1",\n  "name": "Lego person",\n  "parts": []}'), 'lego.json')).toBe('parts')
+    expect(told(text('{"format":"superglass","version":7,"nodes":{}}'), 'lego.shape.json')).toBe('diagram')
     expect(told(text('{"asset":{"version":"2.0","generator":"x"},"scenes":[]}'), 'car.json')).toBe('gltf')
     expect(told(text('{"resourceSpans":[]}'), 'trace.json')).toBe('unknown')
   })

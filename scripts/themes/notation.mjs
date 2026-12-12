@@ -55,7 +55,7 @@ const FLAGS = new Set(process.argv.slice(2))
 const MANIFEST_FILE = TECH.packFile.written
 const PICTURES = 'iconSet'
 const MANIFEST = {
-  format: 'arch3d-pack',
+  format: `${TECH.fileMark.written}-pack`,
   version: 1,
   name: 'Notation',
   about: 'The outline says who or what, the colour which side of the factory, a white sign which one.',

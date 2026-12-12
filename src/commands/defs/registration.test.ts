@@ -18,7 +18,7 @@ import { shortcutSections } from '../cheatsheet/model'
 import { commandMeta } from '../meta'
 import { presentCommands } from '../present'
 import { heardWhilePresenting } from '../presentKeys'
-import { allCommands, canonicalChord, chordConflicts, COMMAND_GROUPS, commandsForChord, getCommand, isEnabled } from '../registry'
+import { allCommands, canonicalChord, chordConflicts, COMMAND_GROUPS, commandsForChord, getCommand, isEnabled, keysOn } from '../registry'
 import { VIEW_CHORDS, viewOfCommand } from './factory'
 import { registerAllCommands } from './index'
 
@@ -731,11 +731,16 @@ const KEYS: Record<string, string[]> = {
   'extend.addFile': [],
 }
 
+/** The commands whose chords on Windows and Linux are not those of `KEYS` pressed with Ctrl for Cmd: their whole list there. */
+const KEYS_ELSEWHERE: Record<string, string[]> = {
+  'edit.redo': ['Mod+Y', 'Shift+Mod+Z'],
+}
+
 describe('default keys', () => {
   it('match the keyboard map of ARCHITECTURE.md section 6', () => {
     for (const [id, keys] of Object.entries(KEYS)) {
-      const actual = (getCommand(id)?.keys ?? []).map(canonicalChord)
-      expect(actual, id).toEqual(keys.map(canonicalChord))
+      expect(keysOn(id, 'mac').map(canonicalChord), `${id} on a Mac`).toEqual(keys.map(canonicalChord))
+      expect(keysOn(id, 'other').map(canonicalChord), `${id} on Windows and Linux`).toEqual((KEYS_ELSEWHERE[id] ?? keys).map(canonicalChord))
     }
   })
 

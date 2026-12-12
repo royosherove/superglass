@@ -121,7 +121,7 @@ describe('an upload', () => {
   })
 
   it('refuses the 61st upload of a minute from one client', async () => {
-    const client = { 'X-Arch3D-Client': 'in a hurry' }
+    const client = { 'X-Superglass-Client': 'in a hurry' }
     const statuses: number[] = []
     for (let i = 0; i < FILE_LIMITS.uploadsAMinute; i++) statuses.push((await upload(text('the same small file'), 'again.txt', client)).status)
     expect(statuses.every((status) => status === 200 || status === 201)).toBe(true)
@@ -260,7 +260,7 @@ describe('an export made by the server', () => {
   })
 
   /** What the export's answer says beside its file, of a diagram a case above made: as this header carries it. */
-  async function saidOf(id: string, header = 'X-Arch3D-Said'): Promise<string | null> {
+  async function saidOf(id: string, header = 'X-Superglass-Said'): Promise<string | null> {
     const response = await fetch(`${base}/api/diagrams/${id}/export`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ format: 'svg' }) })
     const said = response.headers.get(header)
     return said === null ? null : decodeURIComponent(said)

@@ -59,7 +59,7 @@ function planted(name: string, text: string): string {
   return fileIn(name)
 }
 const head = (facts: Partial<ChatFacts> & { chatId: string }, more: Record<string, unknown> = {}): string =>
-  JSON.stringify({ arch3dChat: 1, diagram: 'flow', diagramName: 'Flow', first: 'Planted', startedAt: at(1), endedAt: at(2), turns: 1, harnessName: 'Fake agent', ...facts, ...more })
+  JSON.stringify({ superglassChat: 1, diagram: 'flow', diagramName: 'Flow', first: 'Planted', startedAt: at(1), endedAt: at(2), turns: 1, harnessName: 'Fake agent', ...facts, ...more })
 
 describe('what is kept, and where', () => {
   it('keeps a chat in one file: a head with what a list shows, then one line a turn without what its items hold already', () => {
@@ -67,7 +67,7 @@ describe('what is kept, and where', () => {
     keeper.keep(live('c1', [said(1, 'Make the API red'), said(2, 'And the database?')]))
     expect(chatFiles()).toEqual(['chat-c1.jsonl'])
     const [first, ...turns] = linesIn('c1').map((line) => JSON.parse(line) as Record<string, unknown>)
-    expect(first).toEqual({ arch3dChat: 1, chatId: 'c1', diagram: 'flow', diagramName: 'Flow', first: 'Make the API red', startedAt: at(1), endedAt: at(2.5), turns: 2, harnessName: 'Fake agent' })
+    expect(first).toEqual({ superglassChat: 1, chatId: 'c1', diagram: 'flow', diagramName: 'Flow', first: 'Make the API red', startedAt: at(1), endedAt: at(2.5), turns: 2, harnessName: 'Fake agent' })
     expect(turns.map((turn) => turn.message)).toEqual(['Make the API red', 'And the database?'])
     for (const turn of turns) {
       expect(Object.keys(turn).sort()).toEqual(['done', 'endedAt', 'harness', 'harnessName', 'items', 'message', 'ok', 'startedAt', 'turn'])
@@ -380,7 +380,7 @@ describe('a kept file is never trusted', () => {
     const others: Record<string, string> = {
       'notes.jsonl': 'hello\n',
       'chat-nohead.jsonl': `${JSON.stringify(said(1, 'A turn and no head'))}\n`,
-      'chat-v2.jsonl': `${head({ chatId: 'v2' }, { arch3dChat: 2 })}\n`,
+      'chat-v2.jsonl': `${head({ chatId: 'v2' }, { superglassChat: 2 })}\n`,
       // A head that names another chat's id: it would make a second row of c1, and a delete on it would take the real file.
       'chat-planted.jsonl': `${head({ chatId: 'c1' })}\n${JSON.stringify(said(1, 'Not yours'))}\n`,
       'chat-badid.jsonl': `${head({ chatId: '../badid' })}\n`,
@@ -428,7 +428,7 @@ describe('a kept file is never trusted', () => {
     // A head is a whole line: one that does not end, or ends later than a head may, is none.
     expect(headRead(line, 'chat-c1.jsonl', FILE_TIME, NOW)).toBeNull()
     expect(headRead(`${head({ chatId: 'c1' }, { more: 'x'.repeat(9000) })}\n`, 'chat-c1.jsonl', FILE_TIME, NOW)).toBeNull()
-    for (const nonsense of ['', 'hello', '[]', '7', 'null', '{"arch3dChat":"1"}']) expect(headRead(`${nonsense}\n`, 'chat-c1.jsonl', FILE_TIME, NOW), nonsense).toBeNull()
+    for (const nonsense of ['', 'hello', '[]', '7', 'null', '{"superglassChat":"1"}']) expect(headRead(`${nonsense}\n`, 'chat-c1.jsonl', FILE_TIME, NOW), nonsense).toBeNull()
   })
 
   it('reads a head whose mark stands under either word as the same chat, and none that holds both', () => {

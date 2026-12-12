@@ -6,7 +6,7 @@ import { REFERENCES_KEY } from './references'
  * References of the tests' own, as their files would write them: NONE SHIPS, and no industry and no size of
  * these is a real one. One of answers and one of a drawing, each with a note; and one whose answer is not offered.
  */
-const SIGNED = { arch3d: 'reference', version: 1, about: 'A reference of the tests’ own.', signedBy: 'Test Signer', signedOn: '2026-11-27' }
+const SIGNED = { superglass: 'reference', version: 1, about: 'A reference of the tests’ own.', signedBy: 'Test Signer', signedOn: '2026-11-27' }
 
 export const OF_ANSWERS = {
   ...SIGNED,

@@ -100,7 +100,7 @@ describe('a document with a shape of parts', () => {
   })
 
   it('drops parts that cannot be read with one warning that says the first thing wrong, and the shape falls as artwork without artwork does', () => {
-    const wrong = { arch3d: 'shape/1', parts: [{ is: 'cylinder', at: [0, 0, 0], size: [1, 2, 3] }, { is: 'gear' }] }
+    const wrong = { superglass: 'shape/1', parts: [{ is: 'cylinder', at: [0, 0, 0], size: [1, 2, 3] }, { is: 'gear' }] }
     const { node, warnings } = read({ kind: 'art', parts: wrong })
     expect(node).not.toHaveProperty('parts')
     expect(node.kind).toBe('roundedBox')

@@ -273,6 +273,7 @@ export function editCommands(): CommandDef[] {
       title: 'Redo',
       group: 'Edit',
       keys: ['Shift+Mod+Z', 'Mod+Y'],
+      keysElsewhere: ['Mod+Y', 'Shift+Mod+Z'],
       keywords: 'forward again history step',
       run: () => stepHistory('redo'),
       enabled: () => useDoc.getState().future.length > 0,

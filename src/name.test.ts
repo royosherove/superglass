@@ -252,12 +252,22 @@ describe('the forms of the technical word', () => {
     expect(TECH.browserPrefix).toEqual({ written: prefix(TECH.word), read: [TECH.word, ...TECH.earlier].map(prefix) })
   })
 
+  it('today’s declaration writes the health’s name, the head of a header and the head of a mark of the page with today’s word, and reads each under every word', () => {
+    for (const key of ['healthName', 'header', 'pageMark'] as const) {
+      expect(TECH.notYet, key).not.toContain(key)
+      expect(TECH[key].written, key).toBe(TECH[key].read[0])
+      expect(TECH[key].read.length, key).toBe(1 + TECH.earlier.length)
+    }
+    expect(TECH.healthName.written).toBe(TECH.word)
+  })
+
   it('spells the mark inside a file as the word itself: written with the earlier word while notYet names it, read with every word, today’s first', () => {
     const read = ['kit', 'quib2', 'zed']
     expect(techForms({ word: 'kit', earlier: ['quib2', 'zed'], notYet: ['fileMark'] }).fileMark).toEqual({ written: 'quib2', read })
     expect(techForms({ word: 'kit', earlier: ['quib2', 'zed'], notYet: [] }).fileMark).toEqual({ written: 'kit', read })
-    // Today's declaration: the form waits, so a file says the word before today's inside, and both are read.
-    expect(TECH.fileMark).toEqual({ written: TECH.notYetWord, read: [TECH.word, ...TECH.earlier] })
+    // Today's declaration: no form waits, so a file says today's word inside, and every word is read.
+    expect(TECH.notYet).toEqual([])
+    expect(TECH.fileMark).toEqual({ written: TECH.word, read: [TECH.word, ...TECH.earlier] })
   })
 
   it('spells the MCP server’s key as the word itself: written with the earlier word while notYet names it, read with every word, today’s first', () => {

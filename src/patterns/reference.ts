@@ -6,7 +6,7 @@ import { refusals } from './words'
 import type { Reference, Refused } from './types'
 
 /**
- * A reference factory as text, read field by field as untrusted: `{"arch3d":"reference","version":1,…}` with
+ * A reference factory as text, read field by field as untrusted: `{"superglass":"reference","version":1,…}` with
  * who signed it and EITHER `pattern` and `answers` OR `document` (a saved diagram). Whatever is not as a
  * reference is, is refused in a sentence: a field too many, nobody who signed, both kinds or neither, an answer
  * that its pattern does not offer.
@@ -47,7 +47,7 @@ function parsed(text: string): unknown {
 export function readReference(text: string): Reference | Refused {
   const raw = parsed(text)
   const key = markKey('reference', raw)
-  if (!isObject(raw) || key === undefined || raw[key] !== MARK) return refuse(`it does not begin {"arch3d": "${MARK}", "version": ${VERSION}}`)
+  if (!isObject(raw) || key === undefined || raw[key] !== MARK) return refuse(`it does not begin {"${markWritten('reference')}": "${MARK}", "version": ${VERSION}}`)
   if (raw.version !== VERSION) return refuse(`its version is not ${VERSION}`)
   const unknown = Object.keys(raw).find((field) => field !== key && !FIELDS.includes(field))
   if (unknown !== undefined) return refuse(`it has the field "${unknown}", which a reference does not have (it has: ${[markWritten('reference'), ...FIELDS].join(', ')})`)

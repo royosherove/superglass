@@ -3,6 +3,7 @@ import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { expect, test } from '@playwright/test'
 import type { APIRequestContext, Locator, Page } from '@playwright/test'
+import { isHealthName } from '../src/api/wire.mjs'
 import { lastNodeIds, nodeCount, openApp, stageCentre } from './helpers.ts'
 import { openOptionsOfPressed } from './optionsOfPressed.ts'
 
@@ -41,7 +42,7 @@ interface Made {
 async function serverIsBehind(request: APIRequestContext): Promise<boolean> {
   const health = await request.get('/api/health').catch(() => null)
   const body = (await health?.json().catch(() => null)) as { name?: string } | null
-  return body?.name === 'arch3d'
+  return isHealthName(body?.name)
 }
 
 async function make(request: APIRequestContext, name: string, ops: unknown[] = []): Promise<Made> {

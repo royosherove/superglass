@@ -442,7 +442,7 @@ function stateAsked(body: unknown): { on?: boolean; accepted?: boolean } | null 
 
 /**
  * Everything under `/api/extensions`, after the checks every API request goes through. `parts` is the address
- * after `extensions`; `label` is who asks (`X-Arch3D-Client`): `mcp` is an agent, anything else a person.
+ * after `extensions`; `label` is who asks (`X-Superglass-Client`): `mcp` is an agent, anything else a person.
  */
 export function extensionRoutes(routes: ExtensionRoutes): (req: IncomingMessage, res: ServerResponse, parts: string[], query: URLSearchParams, label: string) => Promise<void> {
   const { shelf, send, fail } = routes

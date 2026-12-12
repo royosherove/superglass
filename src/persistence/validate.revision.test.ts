@@ -411,7 +411,7 @@ describe('a run file of before the first revision', () => {
   /** A small run as the engine wrote one before: no `engine`, `part` or `names`, four parts of time. */
   function before(): Raw {
     const run: FactoryRun = {
-      format: 'arch3d-run',
+      format: 'superglass-run',
       version: 1,
       id: 'r_old',
       source: 'simulated',
@@ -507,7 +507,7 @@ describe('a run file of the first revision', () => {
     return clone(run) as unknown as Raw
   }
   const RUN_NOW: FactoryRun = {
-    format: 'arch3d-run',
+    format: 'superglass-run',
     version: 1,
     id: 'r_now',
     source: 'simulated',

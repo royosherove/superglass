@@ -10,7 +10,7 @@ One small file of **data** that the app reads. No code of an extension ever runs
 kind's contract has words for, and nothing else. It cannot change a drawing, and it has no field for an address,
 so nothing of it leaves the machine.
 
-    { "format": "arch3d-extension", "version": 1,
+    { "format": "superglass-extension", "version": 1,
       "id": "x-costs", "kind": "view", "contract": 1,
       "name": "Costs", "about": "What each shape costs in a run.",
       "content": { ... what the kind's contract says ... } }
@@ -210,7 +210,7 @@ Every fault is said at once, each in a sentence that names the field and what is
 
 ```json
 {
-  "format": "arch3d-extension",
+  "format": "superglass-extension",
   "version": 1,
   "id": "x-costs",
   "kind": "view",
@@ -323,7 +323,7 @@ It cannot restyle a maker's own picture, carry a script, a link, an image or a f
 
 ```json
 {
-  "format": "arch3d-extension",
+  "format": "superglass-extension",
   "version": 1,
   "id": "x-blueprint-grammar",
   "kind": "icons",
@@ -417,7 +417,7 @@ Where one of these is asked, say so and make the nearest rule:
 
 ```json
 {
-  "format": "arch3d-extension",
+  "format": "superglass-extension",
   "version": 1,
   "id": "x-gate-before-prod",
   "kind": "rule",

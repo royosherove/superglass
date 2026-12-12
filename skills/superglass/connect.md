@@ -101,7 +101,7 @@ rows say it may not. What the app tells that chat by itself, you ask for:
 ## With neither tools nor the command: HTTP
 
 The app's HTTP API is at `<address>/api`: JSON, no key, for programs on the same computer. Send
-`X-Arch3D-Client: <a short name for you>` with every request (letters, digits, spaces and `. : @ - _`, 60 at
+`X-Superglass-Client: <a short name for you>` with every request (letters, digits, spaces and `. : @ - _`, 60 at
 most): your changes carry it. Three requests are enough to work in the open diagram:
 
 ```bash
@@ -109,11 +109,11 @@ most): your changes carry it. Three requests are enough to work in the open diag
 curl <address>/api/diagrams/<id>/outline
 
 # Change it: a list of operations (SKILL.md, "Operations"), applied as a whole or not at all
-curl -X POST <address>/api/diagrams/<id>/ops -H 'Content-Type: application/json' -H 'X-Arch3D-Client: my-agent' \
+curl -X POST <address>/api/diagrams/<id>/ops -H 'Content-Type: application/json' -H 'X-Superglass-Client: my-agent' \
   -d '{ "ops": [{ "op": "addShape", "concept": "service", "label": "Orders" }] }'
 
 # Say what you did, on the person's screen
-curl -X POST <address>/api/diagrams/<id>/ui -H 'Content-Type: application/json' -H 'X-Arch3D-Client: my-agent' \
+curl -X POST <address>/api/diagrams/<id>/ui -H 'Content-Type: application/json' -H 'X-Superglass-Client: my-agent' \
   -d '{ "actions": [{ "type": "toast", "message": "Added Orders" }] }'
 ```
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { REST_MS, STILL_MS, STILL_PX } from './measures'
-import { createRest } from './state'
+import { cardWouldCoverModel, createRest, onCardWouldCoverModel, pointerOnModel, sayOfModel } from './state'
 import type { Rest } from './state'
 
 /** Moves the pointer along x at a speed in pixels a second, one step every 10 ms; true where it rested at any step. */
@@ -72,9 +72,40 @@ describe('a pointer at rest on a shape', () => {
     expect(rest.on(5000)).toBe('a')
   })
 
+  it('a pointer that stayed on a shape through a press has not come onto it anew; one that left and came back has', () => {
+    const rest = createRest()
+    rest.hovers('a', 0)
+    expect(rest.cameAnew()).toBe(true)
+    rest.breaks()
+    expect(rest.cameAnew()).toBe(false)
+    rest.hovers(null, 10)
+    expect(rest.cameAnew()).toBe(false)
+    rest.hovers('a', 20)
+    expect(rest.cameAnew()).toBe(true)
+  })
+
   it('a shape that came under a pointer the hand never moved raises nothing', () => {
     const rest = createRest()
     rest.hovers('a', 0)
     expect(rest.on(5000)).toBeNull()
+  })
+})
+
+describe('what the model says to the card of the pointer', () => {
+  it('the card would lie on the model while the pointer is on it or it stands below its shape, and a listener hears each change once', () => {
+    let heard = 0
+    const stop = onCardWouldCoverModel(() => heard++)
+    expect(cardWouldCoverModel()).toBe(false)
+    sayOfModel({ below: true })
+    expect([cardWouldCoverModel(), pointerOnModel(), heard]).toEqual([true, false, 1])
+    sayOfModel({ pointerOn: true })
+    sayOfModel({ below: false })
+    expect([cardWouldCoverModel(), pointerOnModel(), heard]).toEqual([true, true, 1])
+    sayOfModel({ pointerOn: false })
+    expect([cardWouldCoverModel(), heard]).toEqual([false, 2])
+    stop()
+    sayOfModel({ below: true })
+    expect(heard).toBe(2)
+    sayOfModel({ below: false })
   })
 })

@@ -104,7 +104,7 @@ describe('the view of a diagram: /api/diagrams/:id/ui', () => {
           { type: 'toast', message: '  Showing   the agents ', tone: 'success' },
         ],
       },
-      { 'X-Arch3D-Client': 'mcp' },
+      { 'X-Superglass-Client': 'mcp' },
     )
     expect(sent.status).toBe(200)
     // A follower that is not a tab of the app gets the event too, but is not counted as someone who saw it.
@@ -199,7 +199,7 @@ describe('the view of a diagram: /api/diagrams/:id/ui', () => {
     const tab = await listen('/api/diagrams/factory/events?client=browser-abc123')
     await tab.next()
     const view = { selection: { shapes: ['n2'], connectors: [] }, shown: ['n1', 'n2'], focusLayers: ['l2'], activeLayer: 'l2', openDiagram: null, viewMode: '3d' }
-    expect((await call('PUT', '/api/diagrams/factory/ui', { view }, { 'X-Arch3D-Client': 'browser-abc123' })).status).toBe(200)
+    expect((await call('PUT', '/api/diagrams/factory/ui', { view }, { 'X-Superglass-Client': 'browser-abc123' })).status).toBe(200)
     const held = await call('GET', '/api/diagrams/factory/ui')
     expect(held.body).toMatchObject({ tabs: 1, view })
     expect(typeof held.body.at).toBe('string')
@@ -272,10 +272,10 @@ describe('several agents on one document at once', () => {
               { op: 'addShape', concept: 'work-queue', label: `Queue ${i}.${round}`, diagram: `Inside team ${i}` },
               { op: 'connect', from: `Worker ${i}.${round}`, to: `Queue ${i}.${round}`, diagram: `Inside team ${i}` },
             ],
-          }, { 'X-Arch3D-Client': `agent-${i}` }),
+          }, { 'X-Superglass-Client': `agent-${i}` }),
         )
       }
-      requests.push(call('POST', '/api/diagrams/parallel/ops', { ops: [{ op: 'addShape', concept: 'database', label: `Store ${round}` }] }, { 'X-Arch3D-Client': 'agent-main' }))
+      requests.push(call('POST', '/api/diagrams/parallel/ops', { ops: [{ op: 'addShape', concept: 'database', label: `Store ${round}` }] }, { 'X-Superglass-Client': 'agent-main' }))
     }
     const answers = await Promise.all(requests)
     expect(answers.map((answer) => answer.status)).toEqual(answers.map(() => 200))

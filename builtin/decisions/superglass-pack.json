@@ -1,5 +1,5 @@
 {
-  "format": "arch3d-pack",
+  "format": "superglass-pack",
   "version": 1,
   "name": "Decisions",
   "about": "Where work is judged and sent one way or another: by a model, a rule, an evaluator, a guardrail or an approval.",

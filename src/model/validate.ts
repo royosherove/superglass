@@ -52,7 +52,7 @@ import { readToday, type Today } from './today'
 import { orderedExplanation, withoutUnshown } from './explanation'
 import { pictureAllowance, readExplanation } from './explanationRead'
 import { DEFAULT_FACTORY_DOC, WORK_KINDS } from './factory'
-import { isMark, marksPattern } from './formatMarks'
+import { isMark, marksPattern, markWritten } from './formatMarks'
 import { newId } from './ids'
 import { keepSheet } from './layerSheet'
 import { cleanText } from './line'
@@ -142,7 +142,7 @@ import type {
  * `ArtworkTexts`).
  */
 
-export const DOCUMENT_FORMAT = 'arch3d'
+export const DOCUMENT_FORMAT = markWritten('drawing')
 /** The format version this build writes, and the newest it can read. */
 export const DOCUMENT_VERSION = 1
 
@@ -3120,7 +3120,7 @@ export function parseDocument(input: unknown): ParsedDocument {
 /* ----------------------------------------------------- a run as a file of its own */
 
 /** The marker and the format version of a run written to a file of its own (`.superglass-run.json`). */
-export const RUN_FORMAT = 'arch3d-run'
+export const RUN_FORMAT = markWritten('run')
 export const RUN_VERSION = 1
 
 /**

@@ -93,7 +93,7 @@ describe('copy', () => {
     const { event, transfer } = fire('copy')
     expect(event.defaultPrevented).toBe(true)
     const text = transfer.getData('text/plain')
-    expect(JSON.parse(text)).toMatchObject({ arch3d: 'fragment' })
+    expect(JSON.parse(text)).toMatchObject({ superglass: 'fragment' })
     const fragment = parseFragment(text)!
     expect(fragment.nodes.map((n) => n.id)).toEqual(['a', 'b'])
     expect(fragment.edges.map((e) => e.id)).toEqual(['ab'])
@@ -243,7 +243,7 @@ describe('paste', () => {
   })
 
   it('accepts a fragment from elsewhere, repairing it', () => {
-    fire('paste', clipboardWith('{"arch3d":"fragment","nodes":[{"id":"x","kind":"hexagon","position":{"x":100,"z":40}}]}'))
+    fire('paste', clipboardWith('{"superglass":"fragment","nodes":[{"id":"x","kind":"hexagon","position":{"x":100,"z":40}}]}'))
     expect(newNodes()).toHaveLength(1)
     expect(newNodes()[0]).toMatchObject({ kind: 'hexagon', layerId: 'base', label: 'Gateway' })
   })

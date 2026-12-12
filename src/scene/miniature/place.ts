@@ -37,6 +37,8 @@ export interface Placed {
   scale: number
   /** The model's box on the canvas. */
   box: ScreenBox
+  /** Its shape's box on the canvas. */
+  shape: ScreenBox
 }
 
 const dot = (a: Vec3, b: Vec3): number => a.x * b.x + a.y * b.y + a.z * b.z
@@ -82,6 +84,7 @@ export function placeModel(top: Vec3, corners: readonly Vec3[], model: readonly 
   const x = Math.min(room.width - EDGE - boxWidth, Math.max(EDGE, middle - boxWidth / 2))
   const above = sight.at.y - upShape.max * pixels - GAP - boxHeight
   const below = sight.at.y - upShape.min * pixels + GAP
+  const shape = { x: sight.at.x + acrossShape.min * pixels, y: sight.at.y - upShape.max * pixels, width: (acrossShape.max - acrossShape.min) * pixels, height: (upShape.max - upShape.min) * pixels }
   for (const y of [above, below]) {
     const box = { x, y, width: boxWidth, height: boxHeight }
     if (y < EDGE || y + boxHeight > room.height - EDGE || room.bars.some((bar) => meets(box, bar))) continue
@@ -92,6 +95,7 @@ export function placeModel(top: Vec3, corners: readonly Vec3[], model: readonly 
       position: { x: top.x + right.x * stepRight + up.x * stepUp, y: top.y + right.y * stepRight + up.y * stepUp, z: top.z + right.z * stepRight + up.z * stepUp },
       scale,
       box,
+      shape,
     }
   }
   return null

@@ -19,7 +19,7 @@ vi.mock('../../../extend/start', () => ({ firstTaken: () => true }))
 /** The shipped example as the shelf hands it to a taker; its content is as the kind's check reads it. */
 function example(content: Record<string, unknown> = {}): Extension {
   const read = { level: 'warning', shapes: { does: ['agent'] }, reaches: { concept: ['production'] }, say: written.content.say, ...content }
-  return { ...written, format: 'arch3d-extension', by: 'person', made: '', changed: '', accepted: true, on: true, content: read }
+  return { ...written, format: 'superglass-extension', by: 'person', made: '', changed: '', accepted: true, on: true, content: read }
 }
 
 const toasts = (): string[] => useUI.getState().toasts.map((toast) => toast.message)

@@ -16,7 +16,7 @@ import { awaySet, chooserSets } from './away'
 
 const LOOK = { id: 'x-look', name: 'Look', description: 'A set from outside.' }
 const kept = (accepted: boolean, on: boolean): Extension =>
-  ({ format: 'arch3d-extension', version: 1, id: 'x-look', kind: 'icons', contract: 1, name: 'Look', about: 'A set.', by: 'agent', made: '', changed: '', accepted, on, content: { pictures: {} } })
+  ({ format: 'superglass-extension', version: 1, id: 'x-look', kind: 'icons', contract: 1, name: 'Look', about: 'A set.', by: 'agent', made: '', changed: '', accepted, on, content: { pictures: {} } })
 
 let host: HTMLDivElement
 let root: Root

@@ -1,5 +1,5 @@
 {
-  "format": "arch3d-pack",
+  "format": "superglass-pack",
   "version": 1,
   "name": "CI/CD",
   "about": "A change's road from build to release: pipelines, the systems that run them, their steps, a registry and monitoring.",
