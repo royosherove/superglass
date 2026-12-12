@@ -61,4 +61,10 @@ describe('a file of a pack, by its path', () => {
     expect(onADisk('icons/caf\u00e9.svg')).toBe(onADisk('icons/cafe\u0301.svg'))
     expect(onADisk('icons/crate.svg')).not.toBe(onADisk('icons/crates.svg'))
   })
+
+  it('knows two paths as one file where only their capitals are one letter: s and the long s, i and the dotless i', () => {
+    const [longS, dotlessI] = [0x17f, 0x131].map((code) => String.fromCodePoint(code))
+    expect(onADisk(`icons/${longS}.svg`)).toBe(onADisk('icons/s.svg'))
+    expect(onADisk(`icons/${dotlessI}.svg`)).toBe(onADisk('icons/I.svg'))
+  })
 })

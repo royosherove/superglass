@@ -32,5 +32,8 @@ export const LEFT_SAYS = {
   /** `where` is a shape's file, said in quotation marks. */
   shapeLeft: (where: string, fault: string): string => `${where} was left: ${fault}`,
   shapeNote: (where: string, note: string): string => `${where}: ${note}`,
+  /** Of a pack that brings shapes in a folder whose name a drawing cannot keep them under (`canNameShapes`). */
+  nameKeepsNoShape:
+    'The shapes of this pack were left: a drawing keeps a shape under its pack\'s folder\'s name, and this folder\'s name is not one of lower-case letters, digits and hyphens, 30 at the most.',
   loose: (many: number, file: string = PACK_FILE): string => `${counted(many, '.svg file')} beside ${file} ${was(many)} passed over: a pack with the small file keeps its pictures in its folder "${ICONS}".`,
 } as const

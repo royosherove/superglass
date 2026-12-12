@@ -218,7 +218,6 @@ describe('a look at a folder and the reader of a pack that stands are one', () =
       'small-broken': { [SMALL]: '{ "format": ', icons: { 'a.svg': SVG } },
       'old-small-broken': { [OLD_SMALL]: '[]', icons: { 'a.svg': SVG } },
       [NAME.display]: { 'a.svg': SVG },
-      [`S${UNSEEN}hapes`]: { 'a.svg': SVG },
       NUL: { [SMALL]: smallFile('Device', 'icons'), icons: { 'a.svg': SVG } },
       ['n'.repeat(PACK_LIMITS.fileName + 1)]: { 'a.svg': SVG },
       'brings-nothing-taken': { [SMALL]: smallFile('Nothing', 'icons'), icons: { 'NUL.svg': SVG, 'a:b.svg': SVG } },
@@ -280,19 +279,53 @@ describe('a look at a folder of packs', () => {
     expect(lookAt(path.join(folder, 'file.txt'))).toEqual({ refused: 'file' })
   })
 
+  it.skipIf(process.platform === 'win32')('refuses a link as a link also where a slash is typed at its end', () => {
+    const far = lay(path.join(root, 'far-typed'), pack('Far'))
+    const folder = folderOf('typed', { link: { link: far } })
+    expect(lookAt(`${path.join(folder, 'link')}${path.sep}`)).toEqual({ refused: 'link' })
+  })
+
+  it('reads a folder that is typed with a dot or two dots at its end under the folder\'s own name', () => {
+    const folder = folderOf('dotted', pack('Dotted'))
+    expect(packOf(`${folder}${path.sep}.`).row).toMatchObject({ id: 'dotted', name: 'Dotted', faults: [] })
+    expect(packOf(`${path.join(folder, 'icons')}${path.sep}..`).row).toMatchObject({ id: 'dotted', name: 'Dotted', faults: [] })
+  })
+
   it('gives a pack after a pack by name, each as its own folder reads, and passes over a name that no pack can have', () => {
     const folder = folderOf('root', { 'README.md': 'a page', beta: pack('Beta'), alpha: pack('Alpha'), '.git': pack('Hidden'), 'a:b': pack('Drive'), [`two${BREAK}lines`]: pack('Lines'), plain: { 'notes.txt': 'no pack' } })
     const look = looked(folder)
-    expect(look).toMatchObject({ several: true, notLookedAt: 0, passed: 3, said: [] })
+    expect(look).toMatchObject({ several: true, notLookedAt: 0, passed: 2, said: [] })
     expect(look.packs.map(({ row }) => [row.id, row.name, row.faults])).toEqual([
+      ['a:b', 'a:b', [CARD_SAYS.signs]],
       ['alpha', 'Alpha', []],
       ['beta', 'Beta', []],
       ['plain', 'plain', [CARD_SAYS.nothing]],
     ])
-    for (const each of look.packs.slice(0, 2)) {
+    for (const each of look.packs.slice(1, 3)) {
       expectAsCopied(path.join(folder, each.row.id), each)
       expectGivenAsShown(each)
     }
+  })
+
+  it.skipIf(process.platform === 'win32')('refuses a pack whose folder has a name that not every disk can keep, typed alone and in a folder of packs alike, and opens no file of it', () => {
+    const refused: [string, string][] = [['a*b', CARD_SAYS.signs], ['a:b', CARD_SAYS.signs], ['a?b', CARD_SAYS.signs], ['p ', CARD_SAYS.ending], ['p.', CARD_SAYS.ending]]
+    const folder = folderOf('some', { good: pack('Good'), ...Object.fromEntries(refused.map(([name]) => [name, pack(name)])) })
+    let inside: Looked | undefined
+    const files = opened(() => (inside = looked(folder)))
+    expect(inside?.packs.map(({ row, files: written }) => [row.id, row.faults, written.length])).toEqual([...refused.slice(0, 3).map(([name, fault]) => [name, [fault], 0]), ['good', [], 2], ...refused.slice(3).map(([name, fault]) => [name, [fault], 0])])
+    expect(files.map(({ file }) => path.relative(folder, file))).toEqual([path.join('good', SMALL)])
+    for (const [name, fault] of refused) {
+      const alone = packOf(path.join(folder, name))
+      expect([alone.row.id, alone.row.faults, alone.files], name).toEqual([name, [fault], []])
+    }
+  })
+
+  it('gives no row to a typed folder whose name a list of packs passes over, and says why in the list\'s own sentence', () => {
+    const none = (sentence: string): Looked => ({ several: false, packs: [], notLookedAt: 0, passed: 1, said: [sentence] })
+    expect(looked(folderOf('.hidden', pack('Hidden')))).toEqual(none(CARD_SAYS.dot))
+    expect(looked(folderOf(`S${UNSEEN}hapes`, { 'a.svg': SVG }))).toEqual(none(CARD_SAYS.unseen))
+    expect(looked(folderOf(`two${BREAK}lines`, pack('Lines')))).toEqual(none(CARD_SAYS.unseen))
+    expect(looked(folderOf('.several', { one: pack('One'), two: pack('Two') })).packs.map(({ row }) => row.id)).toEqual(['one', 'two'])
   })
 
   it.skipIf(process.platform === 'win32')('follows no link where a pack\'s folder should be, and says how many there were', () => {
@@ -300,6 +333,26 @@ describe('a look at a folder of packs', () => {
     const look = looked(folderOf('linked', { near: pack('Near'), away: { link: far } }))
     expect(look.packs.map(({ row }) => row.id)).toEqual(['near'])
     expect(look.said).toEqual(['1 link was passed over: a pack brings its own files, and a link points at another place.'])
+  })
+
+  it('refuses whole a folder with more than 10,000 names at its top and opens no file of it: which names a disk lists first decides nothing', () => {
+    const others = Object.fromEntries(Array.from({ length: PACK_LIMITS.names + 1 }, (_, at) => [`n${at}.txt`, '']))
+    const folder = folderOf('vast', { ...pack('Vast'), 'loose.svg': SVG, ...others })
+    let look: Looked | undefined
+    const files = opened(() => (look = looked(folder)))
+    expect(look).toMatchObject({ several: false, packs: [{ row: { id: 'vast', icons: [], shapes: [], faults: ['This folder holds more than 10,000 names at its top, so it was not looked at.'] }, files: [] }] })
+    expect(files).toEqual([])
+  })
+
+  it.skipIf(process.platform === 'win32' || process.platform === 'darwin')('takes the first by name of two packs that are one name on a disk that folds capitals or the forms of a letter, and opens no file of the other', () => {
+    const [accented, accent, longS] = [0xe9, 0x301, 0x17f].map((code) => String.fromCodePoint(code))
+    const twins = { Pack: pack('Upper'), pack: pack('Lower'), [`cafe${accent}`]: pack('Two forms'), [`caf${accented}`]: pack('One form'), mass: pack('Round s'), [`ma${longS}s`]: pack('Long s') }
+    const folder = folderOf('twins', twins)
+    let look: Looked | undefined
+    const files = opened(() => (look = looked(folder)))
+    expect(look?.packs.map(({ row, files: written }) => [row.name, row.faults.length, written.length])).toEqual([['Upper', 0, 2], ['Two forms', 0, 2], [`caf${accented}`, 1, 0], ['Round s', 0, 2], [`ma${longS}s`, 1, 0], ['pack', 1, 0]])
+    expect(look?.packs.at(-1)?.row.faults).toEqual(['Another pack of this folder, "Pack", has the same name on a disk that does not tell capitals or two forms of a letter apart, so this pack is not taken.'])
+    expect(files.map(({ file }) => path.relative(folder, file))).toEqual(['Pack', `cafe${accent}`, 'mass'].map((name) => path.join(name, SMALL)))
   })
 
   it('looks at 12 packs and says how many folders more there are', () => {

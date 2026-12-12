@@ -522,6 +522,16 @@ describe('GET /api/packs', () => {
     expect(await icons('pack-21', 'router')).toEqual([])
   })
 
+  it('counts no folder that its name alone refuses among its twenty packs: twenty packs after twenty such folders are all read', async () => {
+    const long = (index: number): string => `${'a'.repeat(PACK_LIMITS.fileName - 1)}${String(index).padStart(2, '0')}`
+    const refused = [...Array.from({ length: PACK_LIMITS.packs - 2 }, (_, index) => long(index)), 'aux', 'con']
+    for (const name of refused) await lay(`${name}/router.svg`)
+    for (let index = 1; index <= PACK_LIMITS.packs; index += 1) await lay(`pack-${String(index).padStart(2, '0')}/router.svg`)
+    const { packs: rows } = await listing()
+    expect(rows.filter((row) => refused.includes(row.id)).map((row) => row.faults.length)).toEqual(refused.map(() => 1))
+    expect(rows.filter((row) => row.id.startsWith('pack-')).map((row) => [row.icons, row.faults])).toEqual(Array.from({ length: PACK_LIMITS.packs }, () => [['router'], []]))
+  })
+
   it('takes 2,000 pictures of a pack and 16 MB of them in all, and says how many it left', async () => {
     const many = path.join(packs, 'many')
     await mkdir(many, { recursive: true })
@@ -898,7 +908,7 @@ describe('the shapes of a pack: GET /api/packs/<id>/shapes', () => {
     expect(await pack(name)).toMatchObject({
       icons: ['router'],
       shapes: [],
-      left: ['The shapes of this pack were left: a drawing keeps a shape under its pack\'s folder\'s name. Give the folder a name of lower-case letters, digits and hyphens, 30 at the most, to have them read.'],
+      left: ['The shapes of this pack were left: a drawing keeps a shape under its pack\'s folder\'s name, and this folder\'s name is not one of lower-case letters, digits and hyphens, 30 at the most.'],
       faults: [],
     })
     expect(await shapes(name, 'router')).toEqual([])

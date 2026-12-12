@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- The list of packs says why a pack's shapes were left without telling you to rename its folder. A folder in
+  `packs/` whose name is too long, or is one that Windows keeps for a device, no longer counts toward the 20
+  packs a workspace reads. A pack's card also warns about look-alike letters when a letter is written as a
+  plain letter and a separate accent.
 - The API refuses a picture, a script or a frame that a web page not served from this computer loads from it,
   as it already refused that page's calls. A link to the API that you press on such a page is answered, and so
   is every program.

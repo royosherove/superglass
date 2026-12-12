@@ -5,7 +5,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import path from 'node:path'
 import { packageRoot } from '../cli/paths'
 import { breaksALine, capProblems, describe } from '../src/extend/format'
-import { CARD_SAYS, passedOver, refusedByName } from '../src/extend/packs/card'
+import { CARD_SAYS, passedOver, refusedByFolder, refusedByName } from '../src/extend/packs/card'
 import { counted, LEFT_SAYS, was } from '../src/extend/packs/leftSays'
 import { COPIED_SHAPE_LISTS } from '../src/extend/packs/lists'
 import { nameOf, NO_MANIFEST, PACK_FILES_READ, PACK_LIMITS, PACK_ROWS_MOST, readManifest, SERVED_KINDS } from '../src/extend/packs/manifest'
@@ -226,10 +226,6 @@ function markOf(small: Stats | null, { pictures, shapes }: Taken): string {
   return createHash('sha256').update(JSON.stringify(seen)).digest('hex').slice(0, 16)
 }
 
-/** Said of a pack that brings shapes in a folder whose name a drawing cannot keep them under. */
-export const NAME_KEEPS_NO_SHAPE =
-  'The shapes of this pack were left: a drawing keeps a shape under its pack\'s folder\'s name. Give the folder a name of lower-case letters, digits and hyphens, 30 at the most, to have them read.'
-
 /** A sentence of a row, as long as a row's sentence may be. */
 const withAnEnd = (sentence: string): string => boundedTo(sentence, PACK_LIMITS.sentence)
 
@@ -370,7 +366,7 @@ export function readPack(folder: string, id: string): ReadPack {
   }
   if (said.brings.includes('shapes') && !canNameShapes(id)) {
     // A drawing keeps a shape under its pack's folder's name (src/packs/id.ts): a name that cannot stand in an id brings no shape.
-    left.push(NAME_KEEPS_NO_SHAPE)
+    left.push(LEFT_SAYS.nameKeepsNoShape)
   } else if (said.brings.includes('shapes')) {
     const shapesFolder = path.join(folder, SHAPES)
     const held = kindFolder(shapesFolder, SHAPES, 'a shape is a file <id>.json in that folder', left)
@@ -417,8 +413,9 @@ function unreadBecause(why: string, toDo: string): Stands {
  * The rows of `packs/`, in the order of the names: every folder of its own, and every link where a folder
  * should be. `PACK_LIMITS.packs` folders are read; as many rows again say why they are not; what is past
  * those is not listed, so that an answer has an end. A name that begins with a dot, or that cannot be said on
- * one line, is passed over (`passedOver`); a name that is too long is refused by the reader, as every name is
- * that it judges. A picture laid beside the folders is counted and never opened: a pack is a folder.
+ * one line, is passed over (`passedOver`); a name that is too long or a device's is refused by the reader, as
+ * every name is that it judges, and is not counted among the `PACK_LIMITS.packs`: it brings nothing, so it
+ * pushes no pack out of them. A picture laid beside the folders is counted and never opened: a pack is a folder.
  * Where `packs` is no folder of its own or cannot be listed, no pack is read and one sentence says why, with
  * what to do; where it holds more names than are looked at, a sentence says so.
  */
@@ -436,10 +433,12 @@ export function standingIn(packsFolder: string): Stands {
   const packs = named.slice(0, PACK_ROWS_MOST).map((entry): Standing => {
     const { name } = entry
     if (entry.isSymbolicLink()) return { id: name, past: false, fault: `${describe(name)} is a link, and a pack is a folder of its own: copy the folder itself into "${PACKS_FOLDER}".` }
-    if (read >= PACK_LIMITS.packs) {
+    // A folder that its name alone refuses brings nothing whatever it holds: it is none of the packs that are counted.
+    const counts = refusedByFolder(name).length === 0
+    if (counts && read >= PACK_LIMITS.packs) {
       return { id: name, past: true, fault: `${NAME.display} reads ${PACK_LIMITS.packs} packs in a workspace, and this folder is past them: take a pack out of "${PACKS_FOLDER}" to have this one read.` }
     }
-    read += 1
+    if (counts) read += 1
     return { id: name, past: false, fault: null }
   })
   const loose = entries.filter((entry) => !hidden(entry.name) && entry.isFile() && SVG.test(entry.name)).length

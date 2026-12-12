@@ -1,18 +1,18 @@
 import path from 'node:path'
 import { describe } from '../../src/extend/format'
-import { packCard, passedOver } from '../../src/extend/packs/card'
+import { notWrittenAs, packCard, passedOver } from '../../src/extend/packs/card'
 import type { CardShape, PackCard } from '../../src/extend/packs/card'
 import { LEFT_SAYS } from '../../src/extend/packs/leftSays'
 import { COPIED_SHAPE_LISTS } from '../../src/extend/packs/lists'
 import { NO_MANIFEST, PACK_LIMITS, readManifest, SERVED_KINDS } from '../../src/extend/packs/manifest'
 import type { PackRow, PackSaid } from '../../src/extend/packs/manifest'
-import { SHAPES } from '../../src/extend/packs/packPath'
+import { onADisk, SHAPES } from '../../src/extend/packs/packPath'
 import { judgeEntries, leftSaid, smallFileOf } from '../../src/extend/packs/tree'
 import type { JudgedFile } from '../../src/extend/packs/tree'
 import { formatCount } from '../../src/factory/words'
 import { readCopiedShape } from '../../src/packs/copied'
 import { canNameShapes } from '../../src/packs/id'
-import { leftWhole, NAME_KEEPS_NO_SHAPE, packOf, shapeOf, standingAt, textOf } from '../packs'
+import { leftWhole, packOf, shapeOf, standingAt, textOf } from '../packs'
 import type { ReadPack } from '../packs'
 import { entriesOfFolder } from './folder'
 import type { FolderEntry, FolderHeld } from './folder'
@@ -29,8 +29,14 @@ import type { FolderEntry, FolderHeld } from './folder'
  *   looked at is listed by the app as the look said.
  * - THE FOLDER THAT WAS ASKED FOR IS THE ONLY PATH FROM OUTSIDE. A pack inside it is one of the names that its
  *   listing gave, and a pack's id is such a name, never a part of a path.
+ * - AN ID IS ONE LINE OF PLAIN TEXT, AND A NAME THAT EVERY DISK KEEPS. A folder whose name a list of packs
+ *   passes over has no row here either. One that has no name, whose name holds a sign that a disk refuses or
+ *   ends in a dot or a blank, is a row with that fault (`notWrittenAs`), and no file of it is read. So no pack
+ *   is written under such a name, whether its folder was typed or found in a folder of packs.
  * - EVERY BOUND IS ASKED BEFORE THE WORK: the names of a folder before they are kept, the packs of a look
- *   before one is entered, the bytes of a file and of the whole look before a file is read.
+ *   before one is entered, the bytes of a file and of the whole look before a file is read. A folder with more
+ *   names at its top than are looked at is refused whole, as one pack: the order in which a disk lists its
+ *   names never decides what is found.
  */
 
 export const LOOK_LIMITS = {
@@ -72,6 +78,8 @@ const MB = 1024 * 1024
 
 const SAYS = {
   more: (count: number): string => `${formatCount(count)} more ${count === 1 ? 'folder was' : 'folders were'} not looked at: one look takes ${LOOK_LIMITS.packs} packs.`,
+  cutAtTop: `This folder holds more than ${formatCount(PACK_LIMITS.names)} names at its top, so it was not looked at.`,
+  twin: (first: string): string => `Another pack of this folder, ${describe(first)}, has the same name on a disk that does not tell capitals or two forms of a letter apart, so this pack is not taken.`,
   stopped: (count: number): string => `The look stopped at ${LOOK_LIMITS.bytes / MB} MB: ${formatCount(count)} ${count === 1 ? 'folder was' : 'folders were'} not looked at.`,
 } as const
 
@@ -90,13 +98,19 @@ function within(spent: Spent, more: number): boolean {
 /** By name, as the reader of a folder sorts what it lists: the order a written pack is read in. */
 const byWrittenName = (a: LookedFile, b: LookedFile): number => (a.as < b.as ? -1 : a.as > b.as ? 1 : 0)
 
-/** The card of a pack that was read, with the names of its shapes as their files give them. */
-function cardOf({ row, said, shapes }: Pick<ReadPack, 'row' | 'said' | 'shapes'>): PackCard {
+/** The card of a pack that was read, with the names of its shapes as their files give them: of a pack that stands, and of one that a look shows. */
+export function cardOf({ row, said, shapes }: Pick<ReadPack, 'row' | 'said' | 'shapes'>): PackCard {
   const taken: CardShape[] = [...shapes.files].flatMap(([id, { text }]) => {
     const read = readCopiedShape(id, text, COPIED_SHAPE_LISTS)
     return read.ok ? [{ id, name: read.shape.name, ...(read.order !== undefined && { order: read.order }) }] : []
   })
   return packCard(row, said, taken)
+}
+
+/** A pack of which nothing is taken, with why; `small` is what stands where its small file should, where its folder was listed. */
+function refusedPack(id: string, folder: string, small: FolderEntry | null, ...faults: string[]): LookedPack {
+  const read = leftWhole(id, folder, small?.info ?? null, ...faults)
+  return { row: read.row, card: cardOf(read), small: small !== null, files: [] }
 }
 
 /**
@@ -106,7 +120,10 @@ function cardOf({ row, said, shapes }: Pick<ReadPack, 'row' | 'said' | 'shapes'>
 function packIn(folder: string, id: string, held: FolderHeld, spent: Spent): LookedPack | null {
   const small = smallFileOf(held.entries)
   const made = (read: ReadPack, files: LookedFile[]): LookedPack => ({ row: read.row, card: cardOf(read), small: small !== null, files: read.row.faults.length > 0 ? [] : files })
-  const refused = (...faults: string[]): LookedPack => made(leftWhole(id, folder, small?.info ?? null, ...faults), [])
+  const refused = (...faults: string[]): LookedPack => refusedPack(id, folder, small, ...faults)
+  const unwritable = notWrittenAs(id)
+  if (unwritable !== null) return refused(unwritable)
+  if (held.cutAtTop) return refused(SAYS.cutAtTop)
 
   let said: Omit<PackSaid, 'brings'> = { name: '', about: NO_MANIFEST, release: '', left: [] }
   let brings = SERVED_KINDS
@@ -127,7 +144,7 @@ function packIn(folder: string, id: string, held: FolderHeld, spent: Spent): Loo
 
   const pictures = new Map<string, { file: string; bytes: number; changed: number }>()
   const shapes = new Map<string, { text: string; picture: { file: string; bytes: number; changed: number } | null }>()
-  const notes: string[] = nameless ? [NAME_KEEPS_NO_SHAPE] : []
+  const notes: string[] = nameless ? [LEFT_SAYS.nameKeepsNoShape] : []
   const written: LookedFile[] = judged.files.filter((file) => file.kind === 'manifest')
   const pictureOf = ({ entry }: LookedFile): { file: string; bytes: number; changed: number } => ({ file: entry.name, bytes: entry.bytes ?? 0, changed: entry.info?.mtimeMs ?? 0 })
   for (const file of files.filter(({ kind }) => kind === 'shape')) {
@@ -153,20 +170,24 @@ function packIn(folder: string, id: string, held: FolderHeld, spent: Spent): Loo
   return made(packOf(id, { ...said, left: about }, small?.info ?? null, { folder, pictures, shapes: { folder, files: shapes } }), written)
 }
 
-/** Whether a folder's name can be a pack's: one that a list has a row for, with no sign that parts a path or names a drive. */
-const canBeAPack = (name: string): boolean => passedOver(name) === null && !/[\\/:]/.test(name)
-
 const isLoosePicture = ({ path: inPack, kind }: FolderEntry): boolean => kind === 'file' && !inPack.includes('/') && !inPack.startsWith('.') && /\.svg$/i.test(inPack)
 
-/** The packs in the folders of a folder that was listed, by name, as many as one look takes. */
+/**
+ * The packs in the folders of a folder that was listed, by name, as many as one look takes. Two of them that a
+ * disk would hold as one folder (`onADisk`) are never both taken: the first by name that has no fault is, and
+ * the other is refused before a file of it is read.
+ */
 function packsInside(held: FolderHeld): Omit<Looked, 'several'> {
-  const named = held.folders.filter(({ name }) => canBeAPack(name))
+  const named = held.folders.filter(({ name }) => passedOver(name) === null)
   const entered = named.slice(0, LOOK_LIMITS.packs)
   const spent: Spent = { bytes: 0 }
   const packs: LookedPack[] = []
+  const taken = new Map<string, string>()
   for (const { name, file } of entered) {
-    const pack = packIn(file, name, entriesOfFolder(file), spent)
+    const first = taken.get(onADisk(name))
+    const pack = first === undefined ? packIn(file, name, entriesOfFolder(file), spent) : refusedPack(name, file, null, SAYS.twin(first))
     if (!pack) break
+    if (pack.row.faults.length === 0) taken.set(onADisk(name), name)
     packs.push(pack)
   }
   const links = held.entries.filter(({ kind }) => kind === 'link').length
@@ -181,7 +202,9 @@ function packsInside(held: FolderHeld): Omit<Looked, 'several'> {
  * packs where a folder inside holds a small file, or brings a picture while no picture lies at the top; in every
  * other case it is one pack, as the app reads a folder in packs/.
  */
-export function lookAt(folder: string): Look {
+export function lookAt(typed: string): Look {
+  // The folder by its own name: asked with a slash at its end a link answers as the folder it points at, and "." is no folder's name.
+  const folder = path.resolve(typed)
   const there = standingAt(folder)
   if (!there) return { refused: 'missing' }
   if (!there.isDirectory()) return { refused: there.isSymbolicLink() ? 'link' : 'file' }
@@ -191,6 +214,9 @@ export function lookAt(folder: string): Look {
     const loose = held.entries.some(isLoosePicture)
     if (inside.packs.some((pack) => pack.small || (!loose && pack.row.icons.length > 0))) return { several: true, ...inside }
   }
-  const own = packIn(folder, path.basename(folder), held, { bytes: 0 })
+  const id = path.basename(folder)
+  const passed = passedOver(id)
+  if (passed !== null) return { several: false, packs: [], notLookedAt: 0, passed: 1, said: [passed] }
+  const own = packIn(folder, id, held, { bytes: 0 })
   return own ? { several: false, packs: [own], notLookedAt: 0, passed: 0, said: [] } : { several: false, packs: [], notLookedAt: 1, passed: 0, said: [SAYS.stopped(1)] }
 }

@@ -79,7 +79,7 @@ describe('what a folder of this computer holds for the judge of a pack', () => {
     fs.chmodSync(path.join(folder, 'shut'), 0o000)
     try {
       expect(said(folder)).toEqual([['icons', 'other', null]])
-      expect(entriesOfFolder(path.join(folder, 'shut'))).toEqual({ entries: [], folders: [], unlisted: true, cut: false })
+      expect(entriesOfFolder(path.join(folder, 'shut'))).toEqual({ entries: [], folders: [], unlisted: true, cut: false, cutAtTop: false })
     } finally {
       fs.chmodSync(path.join(folder, 'icons'), 0o700)
       fs.chmodSync(path.join(folder, 'shut'), 0o700)

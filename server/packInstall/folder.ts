@@ -16,7 +16,8 @@ import { entriesOf, standingAt } from '../packs'
  * - EVERY PATH IS A FOLDER THAT WAS LISTED AND A NAME THAT ITS LISTING GAVE, joined by the system's own rule
  *   (`node:path`). No path is made from a text of a pack, and none is cut or joined by a letter.
  * - A LISTING HAS AN END: no more names of a folder are looked at than the reader of a pack looks at
- *   (`entriesOf`), and the bound is asked before a name is kept.
+ *   (`entriesOf`), and the bound is asked before a name is kept. Where the folder's own top is past that bound,
+ *   none of its names is handed: which of them a disk lists first would decide what the pack is.
  * - ONLY `icons` AND `shapes` ARE ENTERED, where each is a folder of its own. Every other folder at the top is
  *   handed back by its name: a pack may lie in it. A folder under a name of the small file is no such folder:
  *   it stands where the small file should, and is said as that.
@@ -40,6 +41,8 @@ export interface FolderHeld {
   unlisted: boolean
   /** True where the folder, or its `icons` or `shapes`, holds more names than are looked at. */
   cut: boolean
+  /** True where it is the folder's own top that holds more: then nothing of the folder is handed. */
+  cutAtTop: boolean
 }
 
 /** The folders of a pack that hold its files, each with the path its files have inside the pack. */
@@ -55,7 +58,8 @@ function entryOf(folder: string, name: string, inside: string): FolderEntry {
 /** What a folder holds for the judge of a pack, in the order of the names: its top first, then `icons`, then `shapes`. */
 export function entriesOfFolder(folder: string): FolderHeld {
   const top = entriesOf(folder)
-  const held: FolderHeld = { entries: [], folders: [], unlisted: top.unlisted, cut: top.cut }
+  const held: FolderHeld = { entries: [], folders: [], unlisted: top.unlisted, cut: top.cut, cutAtTop: top.cut }
+  if (held.cutAtTop) return held
   const entered: FolderEntry[] = []
   for (const { name } of top.entries) {
     const entry = entryOf(folder, name, '')

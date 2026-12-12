@@ -3,7 +3,7 @@ import { breaksALine, describe, inMarks } from '../format'
 import { counted } from './leftSays'
 import { NO_MANIFEST, PACK_FILE, PACK_LIMITS } from './manifest'
 import type { PackRow, PackSaid } from './manifest'
-import { isDevice } from './packPath'
+import { isDevice, nameLeft, UNWRITABLE } from './packPath'
 
 /**
  * The card of a pack: what a person reads of it before they take it. One place for its facts and its words,
@@ -58,6 +58,9 @@ export const CARD_SAYS = {
   unseen: 'This folder\'s name holds a character that is not seen or that breaks a line, so it is not read as a pack.',
   long: (length: number): string => `This folder's name has ${length} characters; ${PACK_LIMITS.fileName} is the most a pack's folder may have.`,
   device: 'Windows keeps this folder\'s name for a device, so a pack cannot have it.',
+  noName: 'This folder has no name of its own, so it cannot be a pack.',
+  signs: `This folder's name holds one of ${[...UNWRITABLE].join(' ')}, which not every disk can keep, so a pack cannot have it.`,
+  ending: 'This folder\'s name ends in a dot or a blank, which not every disk can keep, so a pack cannot have it.',
   appsName: `${NAME.display} is the app's own name. Give your pack another name.`,
   lookAlike: 'The name or the author has letters that can look like other letters. Check where the pack comes from.',
   noSmallFile: `No ${PACK_FILE} here: read as a folder of pictures.`,
@@ -66,11 +69,17 @@ export const CARD_SAYS = {
 } as const
 
 const ASCII_LETTER_OR_DIGIT = /[a-z0-9]/i
-const LETTER_PAST_ASCII = /[^\p{ASCII}]/u
+const PAST_ASCII = /[^\p{ASCII}]/u
+/** A letter, or a mark that is laid on one; the selector that only picks how an emoji is drawn is no such mark. */
+const LETTER_OR_ITS_MARK = /\p{L}|(?!\p{Variation_Selector})\p{M}/u
 
-/** Whether a text holds a letter outside ASCII together with a letter or a digit of ASCII: such a letter can pass for another. */
+/**
+ * Whether a text holds a letter outside ASCII together with a letter or a digit of ASCII: such a letter can pass
+ * for another. A letter with a mark laid on it is such a letter however it is written: the text is asked in its
+ * one form (NFC), and a mark that has no form together with its letter counts as a letter itself.
+ */
 function looksAlike(text: string): boolean {
-  return ASCII_LETTER_OR_DIGIT.test(text) && [...text].some((letter) => LETTER_PAST_ASCII.test(letter) && /\p{L}/u.test(letter))
+  return ASCII_LETTER_OR_DIGIT.test(text) && [...text.normalize('NFC')].some((letter) => PAST_ASCII.test(letter) && LETTER_OR_ITS_MARK.test(letter))
 }
 
 /**
@@ -83,18 +92,36 @@ export function passedOver(id: string): string | null {
 }
 
 /**
- * Why a pack is refused by its names alone, whatever it holds: a list passes its folder's name over, the name
- * is too long or one that Windows keeps for a device, or the name the pack goes by reads as the app's own.
+ * Why a folder's name alone refuses a pack, whatever the folder holds: the name is too long, or it is one that
+ * Windows keeps for a device. Nothing where it does not. A list of packs asks this before it reads a folder.
+ */
+export function refusedByFolder(id: string): string[] {
+  return [...(id.length > PACK_LIMITS.fileName ? [CARD_SAYS.long(id.length)] : []), ...(isDevice(id) ? [CARD_SAYS.device] : [])]
+}
+
+/**
+ * Why a pack is refused by its names alone, whatever it holds: a list passes its folder's name over, the
+ * folder's name alone refuses it (`refusedByFolder`), or the name the pack goes by reads as the app's own.
  * Nothing where it is not. The reader of a pack asks this, so the app and the card say the same.
  */
 export function refusedByName(id: string, name: string): string[] {
   const passed = passedOver(id)
   return [
     ...(passed === null ? [] : [passed]),
-    ...(id.length > PACK_LIMITS.fileName ? [CARD_SAYS.long(id.length)] : []),
-    ...(isDevice(id) ? [CARD_SAYS.device] : []),
+    ...refusedByFolder(id),
     ...(lettersAlone(name) === NAME.display.toLowerCase() ? [CARD_SAYS.appsName] : []),
   ]
+}
+
+/**
+ * Why the app writes no pack under this id, where `refusedByName` has no word for it: the folder has no name, or
+ * its name holds a sign or has an end under which the app writes no file either (`nameLeft`). Null where it may.
+ * A look at a folder before an install asks this of every id; the reader of a pack that stands does not.
+ */
+export function notWrittenAs(id: string): string | null {
+  if (id === '') return CARD_SAYS.noName
+  const left = nameLeft(id)
+  return left === 'signs' ? CARD_SAYS.signs : left === 'ending' ? CARD_SAYS.ending : null
 }
 
 /**

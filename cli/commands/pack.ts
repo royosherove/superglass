@@ -1,12 +1,13 @@
 import { lstatSync } from 'node:fs'
 import path from 'node:path'
+import { cardOf } from '../../server/packInstall/look'
 import { readPack, readStanding, standingIn } from '../../server/packs'
 import type { ReadPack } from '../../server/packs'
 import { copiedPackPage } from '../../src/api/copiedPackPage'
 import type { PageShape } from '../../src/api/copiedPackPage'
 import { show } from '../../src/api/fields'
 import { describe } from '../../src/extend/format'
-import { cardLines, packCard } from '../../src/extend/packs/card'
+import { cardLines } from '../../src/extend/packs/card'
 import type { PackCard } from '../../src/extend/packs/card'
 import { COPIED_SHAPE_LISTS } from '../../src/extend/packs/lists'
 import { PACK_LIMITS } from '../../src/extend/packs/manifest'
@@ -73,16 +74,13 @@ function packsInside(folder: string): { packs: ReadPack[]; loose: number; more: 
   return { packs: looked.map((standing) => readStanding(folder, standing)), loose, more, said: [...left, ...(more > 0 ? [SAYS.more(more)] : []), ...(passed > 0 ? [SAYS.passed(passed)] : [])] }
 }
 
-/** The shapes of a pack that were taken, as its card counts them and its page lists them. */
+/** The shapes of a pack that were taken, as its page lists them. */
 function shapesOf({ shapes }: ReadPack): PageShape[] {
   return [...shapes.files].flatMap(([shape, { text, picture }]) => {
     const read = readCopiedShape(shape, text, COPIED_SHAPE_LISTS)
     return read.ok ? [{ id: shape, name: read.shape.name, hint: read.shape.hint, picture: picture !== null, ...(read.order !== undefined && { order: read.order }) }] : []
   })
 }
-
-/** The card of a pack that was read. */
-const cardOf = (pack: ReadPack): PackCard => packCard(pack.row, pack.said, shapesOf(pack))
 
 /** The file of the drawing that a pack may bring as its example, by the name the page says. */
 const EXAMPLE = `example${fileEndWritten('drawing')}`

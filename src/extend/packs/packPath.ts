@@ -52,7 +52,7 @@ const DOT = 0x2e
 const BLANK = 0x20
 
 /** The signs that a disk of Windows refuses in a name, or that part a path on some disk. */
-const UNWRITABLE = '<>:"/\\|?*'
+export const UNWRITABLE = '<>:"/\\|?*'
 
 /**
  * The names that Windows keeps for its devices, whatever follows their first dot: a file of such a name cannot
@@ -77,7 +77,7 @@ function holdsOneOf(name: string, signs: string): boolean {
 }
 
 /** Why the app writes no file under this name; null where it may. The length is asked before the name is read. */
-function nameLeft(name: string): PathLeft | null {
+export function nameLeft(name: string): PathLeft | null {
   if (name.length > PACK_LIMITS.fileName) return 'long'
   if (breaksALine(name)) return 'unseen'
   if (holdsOneOf(name, UNWRITABLE)) return 'signs'
@@ -115,8 +115,10 @@ export function readPackPath(path: string): PackPath | { left: PathLeft } {
 
 /**
  * What two paths have in common where a disk holds them as one file: the letters without their capitals, and a
- * letter with its marks written one way. Two files of a pack never share it.
+ * letter with its marks written one way. Two files of a pack never share it. A disk of Windows holds two names
+ * as one where their capitals are the same, so the capitals are asked first: the long s is an s there, and the
+ * dotless i an i.
  */
 export function onADisk(path: string): string {
-  return path.normalize('NFC').toLowerCase()
+  return path.normalize('NFC').toUpperCase().toLowerCase()
 }

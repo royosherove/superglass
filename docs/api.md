@@ -2724,8 +2724,8 @@ Ctrl+K (Cmd+K on a Mac), type "icon pack".
   `x-<folder>.<file>` (`x-hello.router`): the pack's folder's name, one dot, the file's name, which is no id of
   the app's own and no path. So a folder that brings shapes needs a name of lower-case letters, digits and
   hyphens, 30 at the most; under any other name its shapes are left, with `The shapes of this pack were left: a
-  drawing keeps a shape under its pack's folder's name. Give the folder a name of lower-case letters, digits and
-  hyphens, 30 at the most, to have them read.`, and its icons are taken. A folder and a shape's file may have a
+  drawing keeps a shape under its pack's folder's name, and this folder's name is not one of lower-case letters,
+  digits and hyphens, 30 at the most.`, and its icons are taken. A folder and a shape's file may have a
   name that Superglass uses itself (`kiro`, `agent.json`): both are read like any other, and replace nothing of
   the app's. A name in an operation (`"concept": "Database"`) always means the app's own shape. A drawing keeps
   a pack's shape, its look and its id while the pack is away, and runs it as a plain shape until the pack is

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { NAME } from '../../name.mjs'
-import { CARD_SAYS, cardLines, packCard, passedOver, refusedByName } from './card'
+import { CARD_SAYS, cardLines, notWrittenAs, packCard, passedOver, refusedByName } from './card'
 import type { CardShape } from './card'
 import { NO_MANIFEST } from './manifest'
 
@@ -54,6 +54,24 @@ describe('the card of a pack', () => {
     expect(packCard(ROW, { author: `${CYRILLIC_A}da 1` }, SHAPES).notes).toEqual([note])
     expect(packCard({ ...ROW, name: CYRILLIC_A.repeat(3) }, {}, SHAPES).notes).toEqual([])
     expect(packCard({ ...ROW, name: 'Hello - pack!' }, { author: 'Ada' }, SHAPES).notes).toEqual([])
+  })
+
+  it('says so too where a mark that combines with a letter stands in the name, whether or not the two have one form together', () => {
+    const note = 'The name or the author has letters that can look like other letters. Check where the pack comes from.'
+    for (const mark of [0x0301, 0x0307, 0x0323].map((code) => String.fromCodePoint(code))) {
+      expect(packCard({ ...ROW, name: `Pa${mark}ck` }, {}, SHAPES).notes).toEqual([note])
+      expect(packCard({ ...ROW, name: `Pq${mark}ck` }, {}, SHAPES).notes).toEqual([note])
+    }
+    expect(packCard({ ...ROW, name: `Hello ${String.fromCodePoint(0x1f44b, 0xfe0f)}` }, {}, SHAPES).notes).toEqual([])
+  })
+
+  it('says why no pack is written under a folder\'s name: no name at all, a sign that a disk refuses, a dot or a blank at its end', () => {
+    expect(notWrittenAs('')).toBe('This folder has no name of its own, so it cannot be a pack.')
+    for (const id of ['a<b', 'a>b', 'a:b', 'a"b', 'a/b', 'a\\b', 'a|b', 'a?b', 'a*b']) {
+      expect(notWrittenAs(id), id).toBe('This folder\'s name holds one of < > : " / \\ | ? *, which not every disk can keep, so a pack cannot have it.')
+    }
+    for (const id of ['p.', 'p ']) expect(notWrittenAs(id), id).toBe('This folder\'s name ends in a dot or a blank, which not every disk can keep, so a pack cannot have it.')
+    for (const id of ['hello', 'My Pack', 'a.b', 'caf\u00e9']) expect(notWrittenAs(id), id).toBeNull()
   })
 
   it('refuses by its names alone a folder named as a device of Windows, and a pack that goes by the app\'s own name', () => {
