@@ -1,0 +1,19 @@
+{
+  "name": "Key attribute",
+  "hint": "The fact that tells one from another, such as a customer number",
+  "group": "Architecture",
+  "kind": "ellipse",
+  "style": {
+    "fill": "#ffffff"
+  },
+  "size": {
+    "width": 130,
+    "depth": 60,
+    "height": 16
+  },
+  "words": "er identifier id primary key unique underlined",
+  "run": {
+    "role": "none"
+  },
+  "order": 50
+}

@@ -1,0 +1,19 @@
+{
+  "name": "Multivalued attribute",
+  "hint": "A fact with several values, such as phone numbers",
+  "group": "Architecture",
+  "kind": "ellipse",
+  "style": {
+    "fill": "#ffffff"
+  },
+  "size": {
+    "width": 130,
+    "depth": 60,
+    "height": 16
+  },
+  "words": "er list several values double oval",
+  "run": {
+    "role": "none"
+  },
+  "order": 60
+}

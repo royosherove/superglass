@@ -1,0 +1,19 @@
+{
+  "name": "Column",
+  "label": "id: number PK",
+  "hint": "One column of a table: its name, its type, and PK or FK where it is a key",
+  "group": "Architecture",
+  "kind": "text",
+  "style": {
+    "fontSize": 13
+  },
+  "size": {
+    "width": 180,
+    "depth": 22
+  },
+  "words": "er field sql type primary foreign key",
+  "run": {
+    "role": "none"
+  },
+  "order": 110
+}

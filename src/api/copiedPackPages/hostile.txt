@@ -1,0 +1,11 @@
+# Band
+
+> A stage and what stands on it.
+
+1 shape.
+
+## Shapes
+
+| Shape | Id | What it is for | Drawn as |
+| --- | --- | --- | --- |
+| Pipe \| tick \` \<b\>bold\</b\> next line | odd | \[a link\](https\://example.com) and !\[a picture\](https\://example.com/p.png) | An outline |

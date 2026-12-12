@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- `superglass pack check <folder> --page` prints a README for a pack of shapes, made from the pack's own
+  files: what it is about, a table of its shapes and how to open its example drawing.
+- A pack of shapes for entity relationship diagrams is in `examples/extra-shapes/er`: entities, attributes,
+  relationships, a table with its columns, and five marks for one and many. `superglass pack check
+  examples/extra-shapes/er` prints its card. Copy the folder into `packs/` of your workspace and its shapes are
+  in the list after `/`, its marks in Insert > My shapes.
 - A diagram file can hold loops. A loop is a line that goes from one shape out to another and back; it is
   a thing of its own, not a connector. Loops are kept under `loops`, beside `edges`: each has a `home`
   (the shape it starts from), an `end` (another shape of the same diagram) and a `color`. A diagram keeps

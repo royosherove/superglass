@@ -105,7 +105,8 @@ function lettersAlone(name: string): string {
   return name.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '')
 }
 
-const byOrderThenId = (a: CardShape, b: CardShape): number => (a.order ?? Number.POSITIVE_INFINITY) - (b.order ?? Number.POSITIVE_INFINITY) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)
+/** The order of a pack's shapes: by the place their files say, then by id. */
+export const byOrderThenId = (a: CardShape, b: CardShape): number => (a.order ?? Number.POSITIVE_INFINITY) - (b.order ?? Number.POSITIVE_INFINITY) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)
 
 /**
  * What the card shows of the pack: the shapes its small file names that were taken, in the file's order; with

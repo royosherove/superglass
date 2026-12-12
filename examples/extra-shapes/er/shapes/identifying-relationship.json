@@ -1,0 +1,20 @@
+{
+  "name": "Identifying relationship",
+  "label": "Identifies",
+  "hint": "The relationship that ties a weak entity to its owner",
+  "group": "Architecture",
+  "kind": "diamond",
+  "style": {
+    "fill": "#ffffff"
+  },
+  "size": {
+    "width": 160,
+    "depth": 90,
+    "height": 16
+  },
+  "words": "er owns dependent double diamond",
+  "run": {
+    "role": "none"
+  },
+  "order": 90
+}

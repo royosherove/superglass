@@ -1,0 +1,19 @@
+{
+  "name": "Associative entity",
+  "hint": "A relationship that keeps data of its own, such as an enrolment of a student in a course",
+  "group": "Architecture",
+  "kind": "box",
+  "style": {
+    "fill": "#0f9d8a"
+  },
+  "size": {
+    "width": 190,
+    "depth": 80,
+    "height": 16
+  },
+  "words": "er junction bridge join many to many",
+  "run": {
+    "role": "none"
+  },
+  "order": 30
+}

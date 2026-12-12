@@ -1,0 +1,13 @@
+{
+  "format": "superglass-pack",
+  "version": 1,
+  "name": "Entity relationship",
+  "about": "Data models: entities, attributes, relationships and tables. A label on each line says how many: 1, N, 0..1.",
+  "use": "When you plan what data a system keeps and how its parts belong together, before or beside the tables.",
+  "together": "Each of the two lines of a relationship says how many: 1, N, 0..1. Two tables joined with no diamond? Write both ends in the one label: 1 : N. The marks for one and many are pictures: a mark does not follow its line when a shape moves.",
+  "release": "1.0.0",
+  "author": "Superglass",
+  "license": "MIT",
+  "samples": ["entity", "weak-entity", "key-attribute", "relationship", "identifying-relationship", "table"],
+  "brings": { "icons": { "contract": 1 }, "shapes": { "contract": 1 } }
+}

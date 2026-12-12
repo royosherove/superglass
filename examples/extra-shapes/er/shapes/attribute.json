@@ -1,0 +1,20 @@
+{
+  "name": "Attribute",
+  "hint": "One fact kept about an entity",
+  "group": "Architecture",
+  "kind": "ellipse",
+  "style": {
+    "fill": "#ffffff",
+    "strokeWidth": 3
+  },
+  "size": {
+    "width": 130,
+    "depth": 60,
+    "height": 16
+  },
+  "words": "er field property fact oval",
+  "run": {
+    "role": "none"
+  },
+  "order": 40
+}

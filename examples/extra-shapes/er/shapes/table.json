@@ -1,0 +1,19 @@
+{
+  "name": "Table",
+  "hint": "An entity as a database table: lay its columns under its name",
+  "group": "Architecture",
+  "kind": "box",
+  "style": {
+    "fill": "#0f9d8a"
+  },
+  "size": {
+    "width": 200,
+    "depth": 150,
+    "height": 16
+  },
+  "words": "er database sql relation schema",
+  "run": {
+    "role": "none"
+  },
+  "order": 100
+}

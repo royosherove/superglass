@@ -1,0 +1,19 @@
+{
+  "name": "Weak entity",
+  "hint": "A thing that cannot be told apart without the entity that owns it",
+  "group": "Architecture",
+  "kind": "box",
+  "style": {
+    "fill": "#0f9d8a"
+  },
+  "size": {
+    "width": 160,
+    "depth": 80,
+    "height": 16
+  },
+  "words": "er dependent child double box",
+  "run": {
+    "role": "none"
+  },
+  "order": 20
+}

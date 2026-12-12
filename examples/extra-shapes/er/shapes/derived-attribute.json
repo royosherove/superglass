@@ -1,0 +1,19 @@
+{
+  "name": "Derived attribute",
+  "hint": "A fact worked out from others, such as an age from a birthday",
+  "group": "Architecture",
+  "kind": "ellipse",
+  "style": {
+    "fill": "#ffffff"
+  },
+  "size": {
+    "width": 130,
+    "depth": 60,
+    "height": 16
+  },
+  "words": "er computed calculated dashed oval",
+  "run": {
+    "role": "none"
+  },
+  "order": 70
+}

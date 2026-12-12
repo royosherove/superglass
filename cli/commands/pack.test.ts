@@ -260,4 +260,72 @@ describe('superglass pack check', () => {
     expect(broken.code).toBe(EXIT.failed)
     expect(JSON.parse(broken.out)).toMatchObject({ taken: false, packs: [{ id: 'broken-json', taken: false, faults: [expect.stringContaining('"brings" must say what the pack brings')] }] })
   })
+
+  it('prints the page of a pack with --page: Markdown made from the pack\'s files, in place of its card, exit 0', async () => {
+    const said = await check(HELLO, '--page')
+    expect(said).toMatchObject({ code: EXIT.ok, err: '' })
+    await expect(`${said.out}\n`, 'The page of examples/packs/hello changed. See that the change is meant, then write it anew with -u.').toMatchFileSnapshot(path.resolve(__dirname, '../../src/api/copiedPackPages/hello.txt'))
+    expect(said.out).not.toContain(HELLO_CARD.split('\n')[0])
+  })
+
+  it('writes nothing with --page: the folder lies as it lay', async () => {
+    const folder = await copyOfHello('page-looked-at')
+    const before = await asItLies(folder)
+    await check(folder, '--page')
+    await check(folder, '--page', '--json')
+    expect(await asItLies(folder)).toEqual(before)
+  })
+
+  it('makes no page of a pack with a fault: --page says the fault and ends 1, as without it', async () => {
+    const folder = await copyOfHello('page-broken', { brings: 7 })
+    expect(await check(folder, '--page')).toEqual(await check(folder))
+    expect((await check(folder, '--page')).code).toBe(EXIT.failed)
+  })
+
+  it('makes no page of a folder that holds several packs: --page asks for the folder of one', async () => {
+    const several = path.join(root, 'page-several')
+    await mkdir(several)
+    for (const name of ['one', 'two']) await cp(HELLO, path.join(several, name), { recursive: true })
+    const said = await check(several, '--page')
+    expect(said).toMatchObject({ code: EXIT.failed, out: '' })
+    expect(said.err).toContain('"--page" makes the page of one pack, and this folder holds 2. Give the folder of one of them.')
+  })
+
+  it('says what the card notes and what was left out on standard error with --page: a page short of shapes is not made without a word', async () => {
+    const said = await check(await copyOfHello('Page-Left-Out'), '--page')
+    expect(said.code).toBe(EXIT.ok)
+    expect(said.err).toContain('Left out: ')
+    expect(said.out).not.toContain('Left out')
+    expect(said.out).toContain('# Hello pack')
+  })
+
+  it('adds the page to what --json says, and changes nothing else of it', async () => {
+    const plain = JSON.parse((await check(HELLO, '--json')).out) as Record<string, unknown>
+    const paged = JSON.parse((await check(HELLO, '--json', '--page')).out) as Record<string, unknown>
+    expect(paged).toEqual({ ...plain, page: `${(await check(HELLO, '--page')).out}\n` })
+  })
+
+  it('says on the page how to open the example drawing only where a file of that name lies in the folder, and not where it is a link', async () => {
+    const example = 'example.superglass.json'
+    const folder = await copyOfHello('page-example')
+    expect((await check(folder, '--page')).out).not.toContain('## Example')
+    await writeFile(path.join(folder, example), '{}')
+    expect((await check(folder, '--page')).out).toMatch(new RegExp(`## Example\\n\\nThis folder holds ${example.replaceAll('.', '\\.')}\\. Open it in `))
+    const linked = await copyOfHello('page-example-link')
+    await symlink(path.join(folder, example), path.join(linked, example))
+    expect((await check(linked, '--page')).out).not.toContain('## Example')
+  })
+
+  it('lets no control character or mark of direction of a pack reach the terminal with --page, and no text of it begin a line', async () => {
+    const [escape, bell, turn, noWidth] = [0x1b, 0x07, 0x202e, 0x200b].map((code) => String.fromCharCode(code))
+    const hostile = `${escape}[31mred${bell}${turn}${noWidth}\n# next | <b>`
+    const folder = await copyOfHello('page-odd', { name: hostile, about: hostile, author: hostile, license: hostile, release: hostile, use: hostile, together: hostile })
+    await writeFile(path.join(folder, 'shapes/router.json'), JSON.stringify({ ...JSON.parse(await readFile(path.join(folder, 'shapes/router.json'), 'utf8')), name: hostile, hint: hostile }))
+    const { out, code } = await check(folder, '--page')
+    expect(code).toBe(EXIT.ok)
+    expect([...out].filter((letter) => letter !== '\n' && (letter.charCodeAt(0) < 0x20 || (letter.charCodeAt(0) >= 0x7f && letter.charCodeAt(0) <= 0x9f) || [turn, noWidth].includes(letter)))).toEqual([])
+    expect(out).not.toMatch(/^#? ?next/m)
+    expect(out).not.toMatch(/(?<!\\)<b>|(?<!\\)\| <|(?<!\\)# next/)
+    expect(out.split('\n').filter((line) => line.startsWith('|'))).toHaveLength(4)
+  })
 })

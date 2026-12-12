@@ -1,0 +1,20 @@
+{
+  "name": "Relationship",
+  "hint": "How two entities belong together, named by a verb",
+  "group": "Architecture",
+  "kind": "diamond",
+  "style": {
+    "fill": "#ffffff",
+    "strokeWidth": 3
+  },
+  "size": {
+    "width": 130,
+    "depth": 80,
+    "height": 16
+  },
+  "words": "er verb association diamond",
+  "run": {
+    "role": "none"
+  },
+  "order": 80
+}
