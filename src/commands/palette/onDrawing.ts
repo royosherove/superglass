@@ -1,6 +1,6 @@
 import { asTyped, BY_A_BEGINNING, BY_EXPLANATION, nameRung } from '../../find/find'
 import type { Found, Rung } from '../../find/find'
-import { ALL_OPENS, allOfThem, COMMANDS, elsewhereSays, inFull, MORE_COMMANDS, onThisDrawing } from '../../find/words'
+import { ALL_LISTS_HERE, ALL_OPENS, allOfThem, allOfThemHere, COMMANDS, elsewhereSays, GO_TO, inFull, MORE_COMMANDS, onThisDrawing, SHOW_ALL } from '../../find/words'
 import type { Elsewhere, RowSays } from '../../find/words'
 import { nameKey } from '../../model/shapeFilter'
 import { BY_NAME } from '../../ui/connectTo/commands'
@@ -46,7 +46,7 @@ import { readsWhatIsMeant, titleRung, whatRowIs, wordingsANameFollows } from './
 
 /** How many items the list shows at the most. */
 export const ITEMS_IN_LIST = 5
-/** How many items of the document's other drawings the list shows at the most. */
+/** How many items of the document's other drawings the list shows at the most, until its last row there lists them all. */
 export const ELSEWHERE_IN_LIST = 3
 /** How many commands stand above the items where a command leads: the first item is one Down away. */
 const COMMANDS_ABOVE = 1
@@ -70,20 +70,36 @@ export interface AllRow {
   typed: string
 }
 
-export type DrawingRow = DrawingItemRow | AllRow
+const ALL_ELSEWHERE = 'elsewhere:all'
+
+/** The last row under the other drawings' items where more are found than are listed: it lists them all, in the same list. */
+export interface AllHereRow {
+  type: 'drawing'
+  key: typeof ALL_ELSEWHERE
+  all: string
+}
+
+/** A row of the drawing that is gone from: the list closes. */
+export type GoingRow = DrawingItemRow | AllRow
+export type DrawingRow = GoingRow | AllHereRow
 export type ListRow = PaletteRow | DrawingRow
 
 export const isItemRow = (row: DrawingRow): row is DrawingItemRow => 'found' in row
+
+export const listsThemHere = (row: DrawingRow): row is AllHereRow => row.key === ALL_ELSEWHERE
 
 /** True for the row of an item that cannot be gone to: Enter and a click do nothing, as on a greyed command. */
 export const cannotBeGoneTo = (row: ListRow | undefined): boolean => row?.type === 'drawing' && isItemRow(row) && row.found.away
 
 /** What a row of the drawing says in the line under the list: its words in full. */
-export const aboutDrawing = (row: DrawingRow): string => (isItemRow(row) ? inFull(row.says) : ALL_OPENS)
+export const aboutDrawing = (row: DrawingRow): string => (isItemRow(row) ? inFull(row.says) : listsThemHere(row) ? ALL_LISTS_HERE : ALL_OPENS)
+
+/** What Enter does to a row of the drawing, beside the key in the list's foot. */
+export const enterDoes = (row: DrawingRow): string => (listsThemHere(row) ? SHOW_ALL : GO_TO)
 
 /** What the finder gave for a typing in the document's other drawings. */
 export interface FoundElsewhere extends Elsewhere {
-  /** The items listed, the best first: `ELSEWHERE_IN_LIST` at the most. */
+  /** The items listed, the best first: `ELSEWHERE_IN_LIST` at the most, or every one where the finder was asked for them all. */
   rows: readonly DrawingItemRow[]
 }
 
@@ -182,8 +198,28 @@ function onDrawingRows(found: ItemsFound, key: string, rows: readonly DrawingIte
   return [heading(key, onThisDrawing(rows.length, found.total)), ...rows, ...(all ? [{ type: 'drawing' as const, key: 'drawing:all', all: allOfThem(found.total), typed: found.name }] : [])]
 }
 
-/** The rows of the other drawings' items under their heading; none where none is found. */
-const elsewhereRows = ({ elsewhere }: ItemsFound): ListRow[] => (elsewhere ? [heading(ELSEWHERE, elsewhereSays(elsewhere, elsewhere.rows.length)), ...elsewhere.rows] : [])
+/**
+ * The rows of the other drawings' items under their heading; none where none is found. Where more are found
+ * than are listed, a last row says how many there are and lists them all.
+ */
+function elsewhereRows({ elsewhere }: ItemsFound): ListRow[] {
+  if (!elsewhere) return []
+  const all: AllHereRow[] = elsewhere.total > elsewhere.rows.length ? [{ type: 'drawing', key: ALL_ELSEWHERE, all: allOfThemHere(elsewhere.total) }] : []
+  return [heading(ELSEWHERE, elsewhereSays(elsewhere, elsewhere.rows.length)), ...elsewhere.rows, ...all]
+}
+
+/**
+ * Where the row of that key stands in a list; -1 where it does not. The row that lists every item of the other
+ * drawings is gone once they are all listed: its place is then the first item that it added, so the highlight
+ * stays where it was.
+ */
+export function placeOf(rows: readonly ListRow[], key: string): number {
+  const at = rows.findIndex((row) => row.key === key)
+  if (at >= 0 || key !== ALL_ELSEWHERE) return at
+  const head = rows.findIndex((row) => row.type === 'heading' && row.key === ELSEWHERE)
+  const added = head + 1 + ELSEWHERE_IN_LIST
+  return head >= 0 && rows[added]?.type === 'drawing' ? added : -1
+}
 
 /**
  * The open drawing's rows: those that stand where the list had its names, and those that stand lower, with the

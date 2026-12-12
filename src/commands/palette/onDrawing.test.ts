@@ -2,12 +2,12 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { findElsewhere, findItems } from '../../find/find'
 import { indexItems } from '../../find/items'
 import { drawingOf, explain, SAID, withInside } from '../../find/testkit'
-import { allOfThem, COMMANDS, IN_OTHER_DRAWINGS, INSIDE_SHAPES, MORE_COMMANDS, ON_THIS_DRAWING, rowSays } from '../../find/words'
+import { ALL_LISTS_HERE, ALL_OPENS, allOfThem, allOfThemHere, COMMANDS, GO_TO, IN_OTHER_DRAWINGS, INSIDE_SHAPES, MORE_COMMANDS, ON_THIS_DRAWING, rowSays, SHOW_ALL } from '../../find/words'
 import { useUI } from '../../store/uiStore'
 import { BY_NAME_TITLE } from '../../ui/connectTo/words'
 import { splitDefs } from '../meta'
 import type { CommandDef } from '../meta'
-import { aboutDrawing, askedOf, cannotBeGoneTo, ELSEWHERE_IN_LIST, EXPLAINED, isItemRow, ITEMS_IN_LIST, ON_DRAWING, withItems } from './onDrawing'
+import { aboutDrawing, askedOf, cannotBeGoneTo, ELSEWHERE_IN_LIST, enterDoes, EXPLAINED, isItemRow, ITEMS_IN_LIST, listsThemHere, ON_DRAWING, placeOf, withItems } from './onDrawing'
 import type { ItemsFound, ListRow } from './onDrawing'
 import { listed } from './testkit'
 
@@ -47,10 +47,10 @@ function found(typed: string, { afterGoing = false, away = [] as string[], regis
   return { rows: rows.map((one) => ({ type: 'drawing', key: one.item.id, found: one, says: rowSays(one) })), total, named, name: typed, afterGoing, ...(registered ? { dialog: 'select.byName' } : {}) }
 }
 
-/** What the finder gives for a typing in the diagram inside “Agent console”, which holds shapes of these names. */
-function inside(typed: string, names: readonly string[], fromInside = false): NonNullable<ItemsFound['elsewhere']> {
+/** What the finder gives for a typing in the diagram inside “Agent console”, which holds shapes of these names; `limit`: how many it is asked for. */
+function inside(typed: string, names: readonly string[], fromInside = false, limit = ELSEWHERE_IN_LIST): NonNullable<ItemsFound['elsewhere']> {
   const drawing = withInside(drawingOf(SHAPES), 'console', 'Inside the console', names.map((label, at) => ({ id: `in${at}`, label })))
-  const { rows, total } = findElsewhere(indexItems(drawing, SAID), typed, ELSEWHERE_IN_LIST)
+  const { rows, total } = findElsewhere(indexItems(drawing, SAID), typed, limit)
   return { rows: rows.map((one) => ({ type: 'drawing', key: one.item.id, found: one, says: rowSays(one) })), total, fromInside }
 }
 
@@ -211,8 +211,70 @@ describe('what a typing finds in the document’s other drawings', () => {
   })
 
   it('says in its heading how many are listed where not all are, and “In other drawings” from a diagram inside', () => {
-    expect(withInsideFound('quokka', ['Quokka one', 'Quokka two', 'Quokka three', 'Quokka four'])).toEqual([`[${INSIDE_SHAPES}: 3 of 4]`, 'Quokka one', 'Quokka two', 'Quokka three'])
+    expect(withInsideFound('quokka', ['Quokka one', 'Quokka two', 'Quokka three', 'Quokka four'])).toEqual([`[${INSIDE_SHAPES}: 3 of 4]`, 'Quokka one', 'Quokka two', 'Quokka three', allOfThemHere(4)])
     expect(withInsideFound('quokka', ['Quokka pen'], true)[0]).toBe(`[${IN_OTHER_DRAWINGS}]`)
+  })
+})
+
+describe('the last row under what is found in the other drawings', () => {
+  const QUOKKAS = ['Quokka one', 'Quokka two', 'Quokka three', 'Quokka four', 'Quokka five', 'Quokka six', 'Quokka seven']
+  /** The list for “quokka” where so many shapes inside are called so; `all`: the finder is asked for every one. */
+  const listFor = (count: number, { all = false, fromInside = false, typed = 'quokka' } = {}): ListRow[] =>
+    withItems(listed(splitDefs(COMMAND_DEFS), typed), { ...found(typed), elsewhere: inside(typed, QUOKKAS.slice(0, count), fromInside, all ? Infinity : ELSEWHERE_IN_LIST) }, typed)
+  const theRow = (rows: readonly ListRow[]) => rows.filter((row) => row.type === 'drawing' && listsThemHere(row))
+
+  it('stands only where more are found than are listed: for four found, and not for three', () => {
+    expect(listFor(3).map(say)).toEqual([`[${INSIDE_SHAPES}]`, 'Quokka one', 'Quokka two', 'Quokka three'])
+    expect(theRow(listFor(3))).toEqual([])
+    expect(listFor(4).map(say)).toEqual([`[${INSIDE_SHAPES}: 3 of 4]`, 'Quokka one', 'Quokka two', 'Quokka three', 'All 4…'])
+    expect(theRow(listFor(4))).toHaveLength(1)
+  })
+
+  it('says the number that its heading says after “of”, under “In other drawings” as under “Inside shapes”', () => {
+    expect(listFor(7).map(say).filter((row) => !row.startsWith('Quokka'))).toEqual([`[${INSIDE_SHAPES}: 3 of 7]`, 'All 7…'])
+    expect(listFor(7, { fromInside: true }).map(say).filter((row) => !row.startsWith('Quokka'))).toEqual([`[${IN_OTHER_DRAWINGS}: 3 of 7]`, 'All 7…'])
+  })
+
+  it('says in the line under the list that it lists them here, and beside Enter “Show all”; a find and the row that opens the dialog say “Go to”', () => {
+    const [row] = theRow(listFor(7))
+    expect(row.type === 'drawing' && [aboutDrawing(row), enterDoes(row)]).toEqual([ALL_LISTS_HERE, SHOW_ALL])
+    const pens = ['a', 'b', 'c', 'd', 'e', 'f'].map((id) => ({ id, concept: 'step', label: `Quokka pen ${id}` }))
+    const both = withItems(listed(splitDefs(COMMAND_DEFS), 'quokka'), { ...found('quokka', { shapes: pens }), elsewhere: inside('quokka', QUOKKAS) }, 'quokka').flatMap((one) => (one.type === 'drawing' ? [one] : []))
+    expect(both.filter((one) => !isItemRow(one)).map((one) => [one.key, aboutDrawing(one), enterDoes(one)])).toEqual([
+      ['drawing:all', ALL_OPENS, GO_TO],
+      ['elsewhere:all', ALL_LISTS_HERE, SHOW_ALL],
+    ])
+    expect(enterDoes(both.find(isItemRow)!)).toBe(GO_TO)
+  })
+
+  it('is gone where every one is listed: they stand in the finder’s order, the three first and unchanged, under the heading with no count', () => {
+    const three = listFor(7)
+    const every = listFor(7, { all: true })
+    expect(every.map(say)).toEqual([`[${INSIDE_SHAPES}]`, ...QUOKKAS])
+    expect(every.slice(1, 4).map((row) => [row.key, say(row)])).toEqual(three.slice(1, 4).map((row) => [row.key, say(row)]))
+    expect(listFor(7, { all: true, fromInside: true }).map(say)[0]).toBe(`[${IN_OTHER_DRAWINGS}]`)
+  })
+
+  it('leaves every row above the block and every command under it where it stood, under the heading it had', () => {
+    const names = ['Go quokka', 'Go quokka two', 'Go quokka three', 'Go quokka four', 'Go quokka five']
+    const list = (limit: number): string[] => page('go', { rows: [], total: 0, named: 0, name: 'go', afterGoing: false, elsewhere: inside('go', names, false, limit) })
+    const [three, every] = [list(ELSEWHERE_IN_LIST), list(Infinity)]
+    const [at, under] = [three.indexOf(`[${INSIDE_SHAPES}: 3 of 5]`), three.indexOf('All 5…') + 1]
+    expect(at).toBeGreaterThan(0)
+    expect(every).toEqual([...three.slice(0, at), `[${INSIDE_SHAPES}]`, ...names, ...three.slice(under)])
+  })
+
+  it('hands the highlight to the first find that it added once it is gone; any other row is where its key is', () => {
+    const [three, every] = [listFor(7), listFor(7, { all: true })]
+    const key = theRow(three)[0].key
+    expect([placeOf(three, key), placeOf(every, key)]).toEqual([4, 4])
+    expect(every[4]).toMatchObject({ says: { name: 'Quokka four' } })
+    expect([placeOf(every, every[2].key), placeOf(every, 'no such row')]).toEqual([2, -1])
+  })
+
+  it('hands the highlight to no row where it is gone and nothing was added: three found, or nothing found there', () => {
+    const key = theRow(listFor(7))[0].key
+    expect([placeOf(listFor(3), key), placeOf(withItems(listed(splitDefs(COMMAND_DEFS), 'rev'), found('rev'), 'rev'), key)]).toEqual([-1, -1])
   })
 })
 

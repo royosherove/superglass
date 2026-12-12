@@ -152,6 +152,7 @@ const NOT_WALKED: Record<string, string> = {
   view: 'speaks to a running app',
   live: 'speaks to a running app',
   pattern: 'makes a drawing of its own questions',
+  example: 'says the examples that the app ships',
   screenshot: 'draws with a browser',
   catalogue: 'says the shapes that the app ships',
   extension: 'says what is added to the app',

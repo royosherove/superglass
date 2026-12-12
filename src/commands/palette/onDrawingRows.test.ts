@@ -99,8 +99,8 @@ describe('a command typed by its own word stands where the list of commands has 
     expect(rows.slice(0, block)).toEqual(own().slice(0, block))
     expect(rows[1]).toBe('decisions.add')
     expect([saysDecision(own()[block - 1]), own().slice(block).filter(saysDecision)]).toEqual([true, []])
-    expect(rows.slice(block + 1, block + 5)).toEqual(['Evaluator', 'All green?', 'Approval', `[${MORE_COMMANDS}]`])
-    expect(rows.slice(block + 5)).toEqual(own().slice(block))
+    expect(rows.slice(block + 1, block + 6)).toEqual(['Evaluator', 'All green?', 'Approval', 'All 4…', `[${MORE_COMMANDS}]`])
+    expect(rows.slice(block + 6)).toEqual(own().slice(block))
   })
 
   it('a shape of the open drawing that only its explanation finds stands under those commands too, above the shapes inside', () => {

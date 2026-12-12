@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Press / or Ctrl+K (Cmd+K on a Mac) and type: when the list finds more than three shapes inside other
+  shapes, pick the last row under "Inside shapes", such as "All 7…", to list them all in the same list.
+- Settings, Ctrl+Comma (Cmd+Comma on a Mac), now shows the gestures that move the view. Under Mouse, point at
+  Pan the view, Rotate the 3D view or Select with a box, or go to it with Tab: a small picture plays that
+  gesture with the button and the key that you chose.
+- `superglass example list` lists the examples that come with the app, `superglass example show <name>` says
+  what one holds, and `superglass example copy <name>` puts a copy of one into your workspace as a new diagram.
+  A copy gets a new name when a diagram of that name is already there.
 - The server now says when a drawing is too large for it to export as SVG or PowerPoint: more than 50,000
   shapes, connectors and loops across its pages. Exporting in the app has no such limit.
 - Show only one kind of shape in one step: `superglass view <diagram> show-only --family Agents` shows the

@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react'
-import { isItemRow } from '../../commands/palette/onDrawing'
+import { isItemRow, listsThemHere } from '../../commands/palette/onDrawing'
 import type { DrawingRow } from '../../commands/palette/onDrawing'
 import { EXPLANATION, GO_TO, namedAloud } from '../../find/words'
 import { useDoc } from '../../store/docStore'
@@ -20,8 +20,10 @@ interface ItemRowProps {
 }
 
 /**
- * A row of the list of commands that is no command: an item of the drawing, or the last row under the items,
- * which opens the dialog of every item found. Told from a command's row by more than its colour: the shape's
+ * A row of the list of commands that is no command: an item of the drawing, or the last row under the items
+ * where more are found than are listed: under those of the open drawing it opens the dialog of every item found,
+ * under those of the other drawings it lists them all in place (`data-item` says which). An item's row is told
+ * from a command's by more than its colour: the shape's
  * OWN picture stands where a command has a chip, a tick or nothing, and the row ends in the words "Go to". A
  * shape that its explanation found says the run of its words round the typed one, where "also:" stands. An
  * item's row has a name of its own for a screen reader: the shape's name and its kind, and why it cannot be
@@ -32,7 +34,7 @@ export function ItemRow({ id, row, active, style, onPoint, onChoose }: ItemRowPr
   const shared = { id, role: 'option', 'aria-selected': active, style, onMouseMove: onPoint, onClick: onChoose } as const
   if (!isItemRow(row)) {
     return (
-      <div {...shared} data-item="all" className={cx('palette__row', 'find-row', 'find-row--all', active && 'is-active')}>
+      <div {...shared} data-item={listsThemHere(row) ? 'all-here' : 'all'} className={cx('palette__row', 'find-row', 'find-row--all', active && 'is-active')}>
         <span className="palette__lead" aria-hidden="true" />
         <span className="palette__title">{row.all}</span>
       </div>

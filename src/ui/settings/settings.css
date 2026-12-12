@@ -162,6 +162,24 @@
   font-size: var(--text-lg);
 }
 
+/* Under the three rows of the mouse: the picture of the row in hand, and at its right the line that names what a choice moved. */
+.settings__gesture-strip {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+}
+
+/* The picture keeps its size at every text size; the line takes the rest of the strip. */
+.settings__gesture {
+  flex: none;
+  border-radius: var(--radius-sm);
+}
+
+.settings__gesture-strip .settings__moved {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
 /* The line that names what a choice moved keeps its room while it is empty, so no row jumps when it speaks. */
 .settings__moved {
   min-height: 1.4em;

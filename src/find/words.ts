@@ -47,6 +47,11 @@ export function allOfThem(total: number): string {
   return `All ${total}: ${GO_TO}…`
 }
 
+/** The last row under what is found in the other drawings where more are found than are listed: it lists them all, in the same list. */
+export function allOfThemHere(total: number): string {
+  return `All ${total}…`
+}
+
 /** The list where nothing is found. */
 export function nothingMatches(typed: string): string {
   return `No command and nothing on this drawing matches “${typed.trim()}”`
@@ -81,6 +86,12 @@ export function nothingCalled(typed: string): string {
 
 /** What the last row under the items does, in the line under the list. */
 export const ALL_OPENS = 'Opens “Go to” with every one of them, to choose from'
+
+/** What the last row under what is found in the other drawings does, in the line under the list. */
+export const ALL_LISTS_HERE = 'Lists every one of them here'
+
+/** What Enter does to that row, beside the key in the list's foot. */
+export const SHOW_ALL = 'Show all'
 
 /** Where an item of another drawing is, as its row says it: "in Inside an agent". */
 const inDrawing = (name: string): string => `in ${name}`

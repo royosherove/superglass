@@ -8,7 +8,8 @@ import { refreshThemeCommands } from '../commands/defs/themes'
 import { withCfnTypes } from '../commands/palette/cfnTypeRows'
 import { layoutRows, rowAt, scrollToReveal, visibleRange } from '../commands/palette/layout'
 import { aboutRow, nextCommandIndex, paletteRows } from '../commands/palette/model'
-import { aboutDrawing, cannotBeGoneTo, withItems } from '../commands/palette/onDrawing'
+import { aboutDrawing, cannotBeGoneTo, enterDoes, listsThemHere, placeOf, withItems } from '../commands/palette/onDrawing'
+import type { DrawingRow } from '../commands/palette/onDrawing'
 import { openedToAddAShape } from '../commands/palette/openedFor'
 import { withoutQuestion } from '../commands/palette/order'
 import type { PaletteItem } from '../commands/palette/model'
@@ -20,7 +21,7 @@ import { allCommands, onCommandsChanged, shownChord } from '../commands/registry
 import type { Command } from '../commands/registry'
 import { liveChords } from '../commands/singleKeys'
 import { twinChords, withTwins } from '../commands/twins'
-import { countSays, GO_TO, nothingMatches, TYPE_ANYTHING } from '../find/words'
+import { countSays, nothingMatches, TYPE_ANYTHING } from '../find/words'
 import { waitingPull } from '../scene/interaction/pullWaits'
 import type { WaitingPull } from '../scene/interaction/pullWaits'
 import { useDoc } from '../store/docStore'
@@ -113,7 +114,9 @@ function Palette({ pull }: { pull: WaitingPull | null }) {
   const sought = withoutQuestion(query)
   // For a pulled connector the list offers shapes alone: no other command, and nothing of the drawing.
   const shapes = useMemo(() => (pull ? shapesToLeadTo(commands) : null), [pull, commands])
-  const found = useItemsFound(shapes ? '' : sought)
+  // Whether this opening lists every item found in the other drawings, as their last row asks: until the typing changes.
+  const [everyElsewhere, setEveryElsewhere] = useState(false)
+  const found = useItemsFound(shapes ? '' : sought, everyElsewhere)
   const rows = useMemo(
     () => (pull && shapes ? rowsForPull(pull, shapes, query, recentCommandIds()) : withCfnTypes(withItems(paletteRows(commands, query, recentCommandIds(), openedToAddAShape()), found, sought, openedToAddAShape()), query)),
     [commands, query, found, sought, pull, shapes],
@@ -124,9 +127,10 @@ function Palette({ pull }: { pull: WaitingPull | null }) {
 
   // The highlight is on the row a person lit, known again by its key: a list that changes by itself (a command that
   // registers late, an item of the drawing that comes or goes) leaves it on that row. It is on the first command where
-  // they lit none, where their row is gone from the list, and again when they type.
+  // they lit none, where their row is gone from the list, and again when they type. The row that listed every item
+  // of the other drawings hands it to the first that it added (`placeOf`).
   const [picked, setPicked] = useState<{ key: string; by: 'keys' | 'pointer' } | null>(null)
-  const pickedAt = picked ? rows.findIndex((row) => row.key === picked.key) : -1
+  const pickedAt = picked ? placeOf(rows, picked.key) : -1
   const active = pickedAt >= 0 ? pickedAt : nextCommandIndex(rows, -1, 1)
   const activeRow = active >= 0 ? rows[active] : undefined
   useRingOf(activeRow)
@@ -207,6 +211,16 @@ function Palette({ pull }: { pull: WaitingPull | null }) {
     else window.setTimeout(start, 0)
   }
 
+  /**
+   * Enter or a press on a row of the drawing. The row that lists every item of the other drawings does so in this
+   * list, which stays open with the highlight where it was; any other row is gone to.
+   */
+  const choose = (row: DrawingRow, by: 'key' | 'click') => {
+    if (!listsThemHere(row)) return goFromList(row, by)
+    setEveryElsewhere(true)
+    pick(rows.indexOf(row), by === 'key' ? 'keys' : 'pointer')
+  }
+
   const move = (step: number) => {
     if (rows.length === 0) return
     let next = nextCommandIndex(rows, active, step)
@@ -249,7 +263,7 @@ function Palette({ pull }: { pull: WaitingPull | null }) {
         break
       case 'Enter':
         if (activeRow?.type === 'command') run(activeRow, 'key', connected && !e.altKey)
-        else if (activeRow?.type === 'drawing') goFromList(activeRow, 'key')
+        else if (activeRow?.type === 'drawing') choose(activeRow, 'key')
         break
       default:
         return
@@ -272,9 +286,11 @@ function Palette({ pull }: { pull: WaitingPull | null }) {
           icon={<Search />}
           value={query}
           onChange={(typed) => {
-            // What the person types finds a list of its own: the highlight starts again at its first command.
+            // What the person types finds a list of its own: the highlight starts again at its first command, and
+            // the other drawings' items are the first few again.
             setQuery(typed)
             setPicked(null)
+            setEveryElsewhere(false)
           }}
           onKeyDown={onKeyDown}
           placeholder={pull ? TYPE_A_SHAPE : TYPE_ANYTHING}
@@ -377,7 +393,7 @@ function Palette({ pull }: { pull: WaitingPull | null }) {
                     active={index === active}
                     style={place}
                     onPoint={() => pick(index, 'pointer')}
-                    onChoose={() => goFromList(row, 'click')}
+                    onChoose={() => choose(row, 'click')}
                   />
                 )
               }
@@ -454,7 +470,7 @@ function Palette({ pull }: { pull: WaitingPull | null }) {
         </span>
         <span className="palette__legend">
           <Kbd chord="Enter" />
-          {blocked ? 'Not available right now' : activeRow?.type === 'drawing' ? GO_TO : pull ? 'Add it here' : 'Run'}
+          {blocked ? 'Not available right now' : activeRow?.type === 'drawing' ? enterDoes(activeRow) : pull ? 'Add it here' : 'Run'}
         </span>
         <span className="palette__legend">
           <Kbd chord="Escape" />

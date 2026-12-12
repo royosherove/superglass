@@ -3,7 +3,7 @@ import { conceptById } from '../model/defaults'
 import { findElsewhere, findItems } from './find'
 import { indexItems } from './items'
 import { drawingOf, explain, indexOf, SAID, withInside } from './testkit'
-import { allOfThem, countSays, elsewhereSays, inFull, IN_OTHER_DRAWINGS, INSIDE_SHAPES, namedAloud, NO_NAME, onThisDrawing, rowSays } from './words'
+import { ALL_LISTS_HERE, allOfThem, allOfThemHere, countSays, elsewhereSays, inFull, IN_OTHER_DRAWINGS, INSIDE_SHAPES, namedAloud, NO_NAME, onThisDrawing, rowSays, SHOW_ALL } from './words'
 import type { RowSays } from './words'
 
 /** What the row of a found item says, and the list's sentences about what is on the drawing. */
@@ -104,6 +104,10 @@ describe('what is said of a shape found in another drawing of the document', () 
     expect(elsewhereSays({ total: 3, fromInside: false }, 3)).toBe('Inside shapes')
     expect(elsewhereSays({ total: 7, fromInside: false }, 3)).toBe('Inside shapes: 3 of 7')
     expect(elsewhereSays({ total: 2, fromInside: true }, 2)).toBe('In other drawings')
+  })
+
+  it('the last row under them where more are found than are listed: how many there are, what the row does, and what Enter does to it', () => {
+    expect([allOfThemHere(7), ALL_LISTS_HERE, SHOW_ALL]).toEqual(['All 7…', 'Lists every one of them here', 'Show all'])
   })
 
   it('the list’s count says both: what is on this drawing and what is in the others', () => {

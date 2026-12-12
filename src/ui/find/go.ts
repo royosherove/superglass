@@ -3,7 +3,7 @@ import { flushSync } from 'react-dom'
 import { currentDoc, selectFromKeyboard, toast } from '../../commands/context'
 import { releaseSelection } from '../../commands/hold'
 import { isItemRow } from '../../commands/palette/onDrawing'
-import type { DrawingRow, ListRow } from '../../commands/palette/onDrawing'
+import type { GoingRow, ListRow } from '../../commands/palette/onDrawing'
 import { runWithName } from '../../commands/palette/typedName'
 import type { Item } from '../../find/items'
 import type { ID } from '../../model/types'
@@ -176,7 +176,7 @@ function goToFound({ id, where }: Item): void {
  * has let go of what the pointer focused and the stage has ended its press). The last row under the items
  * opens the dialog of every item found, with what was typed. It is no command: nothing is noted as used.
  */
-export function goFromList(row: DrawingRow, chosenBy: 'key' | 'click'): void {
+export function goFromList(row: GoingRow, chosenBy: 'key' | 'click'): void {
   if (isItemRow(row) && row.found.away) return
   flushSync(() => useUI.getState().openDialog(null))
   const go = (): void => (isItemRow(row) ? goToFound(row.found.item) : void runWithName(BY_NAME, row.typed))

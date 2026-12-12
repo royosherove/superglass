@@ -819,3 +819,101 @@ test('from inside a shape: “/”, “webhook” lists the shape of the top dra
   expect({ undo: after.undo, dirty: after.dirty }).toEqual({ undo: before.undo, dirty: before.dirty })
   expect(errors).toEqual([])
 })
+
+/**
+ * Where the list finds more shapes inside other shapes than the three it lists, a last row under them lists
+ * them all, in the same list. On "AI software factory" “tests” finds more than three; “guardrail” finds one.
+ */
+const ALL_HERE = '[data-item="all-here"]'
+/** The finds under the heading of the other drawings, as far as they are on the page: the list draws the rows near what is in sight. */
+const insideFinds = (page: Page) => page.locator(`${ELSEWHERE} ~ [data-item]:not([data-item^="all"])`)
+const top = async (row: Locator): Promise<number> => Math.round((await row.boundingBox())!.y)
+
+/** Presses Down until that row is in hand, however far down the list it stands. */
+async function walkDownTo(page: Page, row: Locator): Promise<void> {
+  for (let presses = 0; presses < 60 && (await row.getAttribute('aria-selected')) !== 'true'; presses++) await page.keyboard.press('ArrowDown')
+  await expect(row).toHaveAttribute('aria-selected', 'true')
+}
+
+/** “/”, “tests”: the heading says three of N, three finds stand under it and the last row says N, which is answered. */
+async function threeOfThem(page: Page): Promise<number> {
+  await typeAfterSlash(page, 'tests')
+  await expect(page.locator(ELSEWHERE)).toHaveText(/^Inside shapes: 3 of \d+$/)
+  const found = Number((await page.locator(ELSEWHERE).textContent())!.split(' of ')[1])
+  expect(found, 'more are found than are listed').toBeGreaterThan(3)
+  await expect(insideFinds(page)).toHaveCount(3)
+  await expect(page.locator(ALL_HERE)).toHaveText(`All ${found}…`)
+  await expect(page.locator(`${ALL_HERE} + *`), 'the row is the last of its block: the commands follow under their heading').toHaveAttribute('data-heading', 'more-commands')
+  return found
+}
+
+/** Every one is listed, in the same list: it is open with what was typed and the keyboard, the heading has no count and the row is gone. */
+async function allOfThemListed(page: Page, found: number): Promise<void> {
+  await expect(page.locator(ELSEWHERE)).toHaveText('Inside shapes')
+  await expect(insideFinds(page)).toHaveCount(found)
+  await expect(page.locator(ALL_HERE)).toHaveCount(0)
+  await expect(page.getByRole('combobox', { name: 'Find a command' })).toBeFocused()
+  await expect(page.getByRole('combobox', { name: 'Find a command' })).toHaveValue('tests')
+}
+
+for (const shell of ['classic', 'simple'] as const) {
+  test(`inside shapes, in the ${shell} UI: where more are found than the three listed, the last row lists them all in the same list, and Return on one of them goes to it with nothing written`, async ({ page }) => {
+    const errors = await openApp(page, FACTORY)
+    await inShell(page, shell)
+    // A place to come back to: the person stands on "Webhook".
+    await typeInList(page, 'go to webhook')
+    await page.keyboard.press('Enter')
+    await wentTo(page, 'Webhook')
+    const before = await kept(page)
+
+    const found = await threeOfThem(page)
+    const row = page.locator(ALL_HERE)
+    await walkDownTo(page, row)
+    await expect(page.locator('.palette__about')).toHaveText('Lists every one of them here')
+    await expect(page.locator('.palette__legend').nth(1)).toHaveText(/Show all$/)
+    const stood = await Promise.all([0, 1, 2].map((at) => top(insideFinds(page).nth(at))))
+    const rowStood = await top(row)
+
+    await page.keyboard.press('Enter')
+    await allOfThemListed(page, found)
+    const fourth = insideFinds(page).nth(3)
+    await expect(fourth, 'the first that was not listed is in hand').toHaveAttribute('aria-selected', 'true')
+    await expect(fourth).toBeInViewport({ ratio: 1 })
+    expect(await Promise.all([0, 1, 2].map((at) => top(insideFinds(page).nth(at)))), 'the three stand where they stood').toEqual(stood)
+    expect(await top(fourth), 'the highlight is where the row stood').toBe(rowStood)
+    await expect(page.locator('.palette__legend').nth(1)).toHaveText(/Go to$/)
+    expect(await kept(page), 'listing them wrote nothing').toEqual(before)
+
+    // Down walks on through them: Return on the last goes to it.
+    const last = insideFinds(page).nth(found - 1)
+    await walkDownTo(page, last)
+    const name = (await last.locator('.palette__title').textContent())!
+    const drawing = (await last.locator('.palette__hint').textContent())!.replace(/^in /, '').split(' · ')[0]
+    await page.keyboard.press('Enter')
+    await expect.poll(() => openDiagram(page), { message: 'its diagram is open', timeout: 15_000 }).toBe(drawing)
+    await wentTo(page, name)
+    const inside = await kept(page)
+    expect({ undo: inside.undo, dirty: inside.dirty }, 'going made no undo step and marked nothing to keep').toEqual({ undo: before.undo, dirty: before.dirty })
+    await page.keyboard.press('ControlOrMeta+BracketLeft')
+    await expect.poll(() => openDiagram(page), { message: '“Go back” returns to the top drawing', timeout: 15_000 }).toBeNull()
+    await wentTo(page, 'Webhook')
+
+    // A list that is opened again begins with three; a typing that finds three or fewer has no such row.
+    expect(await threeOfThem(page)).toBe(found)
+    await page.keyboard.press('Escape')
+    await typeAfterSlash(page, 'guardrail')
+    await expect(page.locator(ELSEWHERE)).toHaveText('Inside shapes')
+    await expect(page.locator(ALL_HERE)).toHaveCount(0)
+    await page.keyboard.press('Escape')
+
+    // A press on the row lists them alike, and the keyboard stays in the field.
+    if (shell === 'classic') {
+      await threeOfThem(page)
+      await row.click()
+      await allOfThemListed(page, found)
+      await page.keyboard.press('Escape')
+    }
+    expect(await kept(page), 'the drawing is as it was').toEqual(before)
+    expect(errors).toEqual([])
+  })
+}

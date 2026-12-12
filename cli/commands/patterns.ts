@@ -5,7 +5,7 @@ import { listed, partsOf, patternRow } from '../../src/patterns/list'
 import { makeFrom } from '../../src/patterns/make'
 import { readReference } from '../../src/patterns/reference'
 import { PATTERNS, REFERENCES } from '../../src/patterns/registry'
-import type { Made, MakeWhat, Reference } from '../../src/patterns/types'
+import type { MakeWhat, Reference } from '../../src/patterns/types'
 import { madeLines, NO_REFERENCES, patternLines, referenceLine, refusals } from '../../src/patterns/words'
 import { asTyped, flag, keyValues, list, text } from '../args'
 import type { Parsed } from '../args'
@@ -15,7 +15,8 @@ import { CliError, EXIT, UsageError } from '../errors'
 import { textOf } from '../files'
 import type { Taken } from '../files'
 import { commandName } from '../host/installed'
-import { expandHome, resolveWhere } from '../where'
+import { keepNew } from '../newDiagram'
+import { expandHome } from '../where'
 
 /**
  * `superglass pattern`: start from a pattern, not from an empty page. `list` and `show` name the patterns with their
@@ -59,17 +60,6 @@ function answeredTwice(pairs: readonly string[]): string | undefined {
   return asked.find((id, index) => asked.indexOf(id) !== index)
 }
 
-/** Where the drawing was kept, and what to do next: a line each. */
-async function keep(made: Made, id: string | undefined, ctx: Context): Promise<{ json: Record<string, unknown>; lines: string[] }> {
-  const where = await resolveWhere(ctx.globals, ctx.io)
-  if (where.kind === 'server') {
-    const created = await where.client.create({ name: made.doc.name, id, document: made.doc })
-    return { json: { id: created.id, server: where.client.url, url: created.url }, lines: [`Created "${created.id}" on ${where.client.url}`, `Open it at ${created.url}`] }
-  }
-  const created = await where.workspace.create({ name: made.doc.name, id, document: made.doc }, 'cli')
-  return { json: { id: created.id, dir: where.workspace.dir }, lines: [`Created "${created.id}" in ${where.workspace.dir}`, `No server is running: start one with "${commandName()} serve --background" to open it in the app.`] }
-}
-
 async function makePattern(ctx: Context, id: string | undefined, args: Parsed): Promise<Outcome> {
   const file = text(args, 'reference')
   if ((id === undefined) === (file === undefined)) throw new UsageError(`Say what to make, once: ${commandName()} ${NAME} make <pattern>, or ${commandName()} ${NAME} make --reference <file>.`, NAME)
@@ -82,7 +72,7 @@ async function makePattern(ctx: Context, id: string | undefined, args: Parsed): 
   if ('refused' in made) throw refused(made.refused)
   const said = { says: made.says, answers: made.answers, toFix: made.toFix, verdict: made.verdict, standsOn: made.standsOn }
   if (flag(args, 'dry-run')) return { json: { dryRun: true, ...said }, text: [...madeLines(made), 'A dry run: nothing was kept.'].join('\n') }
-  const kept = await keep(made, text(args, 'id'), ctx)
+  const kept = await keepNew(made.doc, text(args, 'id'), ctx)
   return { json: { ...kept.json, ...said }, text: [kept.lines[0], ...madeLines(made), ...kept.lines.slice(1)].join('\n') }
 }
 

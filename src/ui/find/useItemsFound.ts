@@ -17,10 +17,11 @@ const NOTHING: ItemsFound = { rows: [], total: 0, named: 0, name: '', afterGoing
 /**
  * What a name finds in the document's other drawings; undefined where it finds nothing there, and in front of
  * a room, where nothing is highlighted and so no going enters another drawing (./goElsewhere.ts).
+ * @param limit how many are listed at the most
  */
-function foundElsewhere(doc: ArchDocument, name: string): FoundElsewhere | undefined {
+function foundElsewhere(doc: ArchDocument, name: string, limit: number): FoundElsewhere | undefined {
   if (useUI.getState().presenting) return undefined
-  const { rows, total } = findElsewhere(itemsOf(doc), name, ELSEWHERE_IN_LIST)
+  const { rows, total } = findElsewhere(itemsOf(doc), name, limit)
   if (total === 0) return undefined
   return {
     rows: rows.map((found) => ({ type: 'drawing', key: `elsewhere:${found.item.where?.diagram ?? ''}:${found.item.id}`, found, says: rowSays(found) })),
@@ -34,15 +35,17 @@ function foundElsewhere(doc: ArchDocument, name: string): FoundElsewhere | undef
  * finder gives for the first thing it is asked that finds something on the open drawing (`askedOf`), with what
  * the same asking finds in the other drawings; and where nothing asked is on the open drawing, what the first
  * asking that finds something finds in the others.
+ * @param everyElsewhere whether every item found in the other drawings is listed, not the first few
  */
-export function itemsFound(doc: ArchDocument, reach: Reach, query: string): ItemsFound {
+export function itemsFound(doc: ArchDocument, reach: Reach, query: string, everyElsewhere = false): ItemsFound {
   if (query.trim() === '') return NOTHING
+  const elsewhereListed = everyElsewhere ? Infinity : ELSEWHERE_IN_LIST
   const index = itemsOf(doc)
   const asked = askedOf(query)
   for (const { name, afterGoing } of asked) {
     const { rows, total, named } = findItems(index, name, { limit: ITEMS_IN_LIST, away: awayBy(reach) })
     if (total === 0) continue
-    const elsewhere = foundElsewhere(doc, name)
+    const elsewhere = foundElsewhere(doc, name, elsewhereListed)
     return {
       rows: rows.map((found) => ({ type: 'drawing', key: `drawing:${found.item.id}`, found, says: saysOf(doc, found, reach) })),
       total,
@@ -55,7 +58,7 @@ export function itemsFound(doc: ArchDocument, reach: Reach, query: string): Item
     }
   }
   for (const { name, afterGoing } of asked) {
-    const elsewhere = foundElsewhere(doc, name)
+    const elsewhere = foundElsewhere(doc, name, elsewhereListed)
     if (elsewhere) return { ...NOTHING, name, afterGoing, elsewhere }
   }
   return NOTHING
@@ -64,9 +67,10 @@ export function itemsFound(doc: ArchDocument, reach: Reach, query: string): Item
 /**
  * The items of the document that the list of commands shows for what is typed. What a hand reaches is asked
  * once an opening and once a change of the document; the finder once a key.
+ * @param everyElsewhere whether every item found in the other drawings is listed, not the first few
  */
-export function useItemsFound(query: string): ItemsFound {
+export function useItemsFound(query: string, everyElsewhere: boolean): ItemsFound {
   const doc = useDoc((s) => s.doc)
   const reach = useMemo(() => reachOf(doc), [doc])
-  return useMemo(() => itemsFound(doc, reach, query), [doc, reach, query])
+  return useMemo(() => itemsFound(doc, reach, query, everyElsewhere), [doc, reach, query, everyElsewhere])
 }

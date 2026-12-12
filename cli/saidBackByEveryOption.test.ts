@@ -111,7 +111,7 @@ const LONG_WALK = 120_000
 /** The diagram file that stands in every folder. */
 const DIAGRAM_FILE = './f.superglass.json'
 /** An honest word after a verb, where the verb reads its options only once it has found what the word names. */
-const AFTER_THE_VERB: Record<string, string> = { 'pattern show': 'ticket-to-production', 'pattern make': 'ticket-to-production', 'files add': DIAGRAM_FILE }
+const AFTER_THE_VERB: Record<string, string> = { 'pattern show': 'ticket-to-production', 'pattern make': 'ticket-to-production', 'example copy': 'layered-system', 'files add': DIAGRAM_FILE }
 /** What stands on a command line where the text does not. */
 interface Ground {
   /** In words: the name of a diagram that is not there, a diagram file, a verb, what the command is given beside the text. */
@@ -325,11 +325,11 @@ afterAll(async () => {
 })
 
 describe('a text of any length, with line breaks and escapes, at every place of every command line', () => {
-  it('is tried at every command, after every verb of the seven that take one', () => {
+  it('is tried at every command, after every verb of the eight that take one', () => {
     expect(COMMANDS.length).toBeGreaterThan(35)
     expect(COMMANDS.flatMap(rowsOf).length).toBeGreaterThan(700)
     expect(NEVER_RUN.filter((name) => !COMMANDS.some((command) => command.name === name))).toEqual([])
-    expect(COMMANDS.filter((command) => command.verbs !== undefined).map((command) => command.name).sort()).toEqual(['agent', 'extension', 'files', 'pack', 'pattern', 'skill', 'view'])
+    expect(COMMANDS.filter((command) => command.verbs !== undefined).map((command) => command.name).sort()).toEqual(['agent', 'example', 'extension', 'files', 'pack', 'pattern', 'skill', 'view'])
     expect(KNOWN.filter((known) => !COMMANDS.some((command) => command.name === known.command))).toEqual([])
     expect(Object.keys(SECOND_THINGS).filter((name) => !COMMANDS.some((command) => command.name === name))).toEqual([])
   })

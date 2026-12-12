@@ -17,7 +17,7 @@
   "words": "kitchen docket chit slip check order",
   "run": {
     "role": "source",
-    "every": 180,
+    "every": 150,
     "varies": 1,
     "makes": "request"
   },
