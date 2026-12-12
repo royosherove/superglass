@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { checkDocument } from '../../api/check'
 import { CLASSIC_THEME } from '../../art/registry'
-import { resolveEdgeFlow } from '../../model/defaults'
+import { conceptById, conceptLook, LINE_COLORS, PALETTE, resolveEdgeFlow } from '../../model/defaults'
 import { notMeantToRun } from '../../model/notMeantToRun'
 import { phasesOf, thereIn } from '../../model/phases'
 import type { ArchDocument, NodeItem } from '../../model/types'
@@ -108,5 +108,20 @@ describe.each(THEMES)('a release, rolled out in steps, in the %s theme, with all
     }
     // Every server takes part; the monitor only reads.
     expect(flow.reachable.size).toBe(Object.keys(drawing.nodes).length - 1)
+  })
+
+  it("draws the new version green: the four new servers in the palette's green, and the eight connectors that touch them in its line green; the old servers and the ten other connectors say no colour of their own", () => {
+    const drawing = doc(theme)
+    const green = { fill: PALETTE.find((swatch) => swatch.id === 'green')?.color, line: LINE_COLORS.find((swatch) => swatch.id === 'green')?.color }
+    const fresh = SERVERS.map((n) => named(drawing, `New server ${n}`))
+    for (const server of fresh) expect(server.style.fill, server.label).toBe(green.fill)
+    const ofTheLibrary = conceptLook(conceptById('service')!, theme).style.fill
+    for (const n of SERVERS) expect(named(drawing, `Old server ${n}`).style.fill, `Old server ${n}`).toBe(ofTheLibrary)
+
+    const isNew = (id: string) => fresh.some((server) => server.id === id)
+    const edges = Object.values(drawing.edges)
+    const touching = edges.filter((edge) => isNew(edge.source.nodeId) || isNew(edge.target.nodeId))
+    expect(touching).toHaveLength(8)
+    for (const edge of edges) expect(edge.style.color, edge.id).toBe(touching.includes(edge) ? green.line : 'auto')
   })
 })

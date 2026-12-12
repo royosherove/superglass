@@ -4,7 +4,7 @@
  * (cli/factoryFolder.ts) and hands them over.
  */
 export { wordDrawn } from './draw'
-export { FACTORY_DRAWING_LIMITS, FACTORY_FOLDER_LIMITS } from './limits'
+export { FACTORY_DRAWING_LIMITS, FACTORY_FOLDER_LIMITS, SPEC_FINDINGS_LIMITS } from './limits'
 export type { FactoryDrawingLimits, FactoryFolderLimits } from './limits'
 export { blueprintCounts, isForeman } from './model'
 export type { BlueprintCounts, Factory, FileRefused, OpenedFile } from './model'

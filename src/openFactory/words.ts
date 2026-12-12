@@ -26,7 +26,7 @@ const PLAIN = /^[A-Za-z0-9._/-]+$/
  * shows; else as the app says every text back, sixty units of it on one line, with each mark that no person sees
  * written out, between quotation marks that it cannot close.
  */
-const nameSaid = (name: string): string => (name.length <= LONGEST_SHOWN && PLAIN.test(name) ? name : show(name))
+export const nameSaid = (name: string): string => (name.length <= LONGEST_SHOWN && PLAIN.test(name) ? name : show(name))
 
 /**
  * The folder itself as a sentence says it. Its path may be a stranger's too (a folder out of an archive keeps
@@ -122,7 +122,7 @@ function leftSaid({ why, count, paths }: LeftGroup, limits: FactoryFolderLimits)
 
 /** Why the answer about a folder ends with no diagram. */
 export const NOTHING_MADE = {
-  dryRun: 'Nothing was made: --dry-run only says what the folder holds. It does not check the folder against the spec.',
+  dryRun: 'Nothing was made: --dry-run reads the folder and writes nothing.',
   notWhole: 'Nothing was made: a factory folder is drawn whole or not at all.',
 } as const
 
@@ -187,7 +187,7 @@ export interface FactorySummed extends BlueprintCounts {
 const NO_BLUEPRINT: BlueprintCounts = { stages: 0, stagesInside: 0, gates: 0, transitions: 0 }
 
 /** A word of a file or a path as the answer of --json has it: cut where it is longer than a path may be, and then ended by three dots as one mark. */
-const cutAsAPath = (word: string): string => cutMarked(word, FACTORY_FOLDER_LIMITS.path)
+export const cutAsAPath = (word: string): string => cutMarked(word, FACTORY_FOLDER_LIMITS.path)
 
 export function factorySummed(factory: Factory): FactorySummed {
   return {

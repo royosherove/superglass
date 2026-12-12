@@ -13,6 +13,8 @@ import { NAME, TECH } from '../../src/name.mjs'
 import { factoryDrawing } from '../../src/api/openFactory'
 import { FACTORY_FILE, FACTORY_WITH_NO_NAME, factoryHolds, factorySummed, filesRefusedSaid, folderNamed, folderSaid, linesLeftSaid, notListedSaid, NOTHING_MADE, notWhole, readFactory, refusedSaid, staysSaid, tooLargeSaid, unreadable, USAGE, warningsSaid, withoutUnread, wordDrawn } from '../../src/openFactory'
 import type { Factory, FactoryTree } from '../../src/openFactory'
+import { specAnswer, specChecked, specSaid } from '../../src/openFactory/schema'
+import type { SpecChecked } from '../../src/openFactory/schema'
 import { flag, list, number, readOps, text } from '../args'
 import type { Parsed } from '../args'
 import { openInBrowser } from '../browser'
@@ -129,9 +131,13 @@ function readFactoryFolderOf(ctx: Context, args: Parsed, written: string): Folde
   return { tree, factory, missing, json: { folder, files: tree.files, bytes: tree.bytes, factory: factorySummed(factory), holds: factoryHolds(tree.files), notWhole: missing, notRead: tree.left, unreadable: unreadable(tree, factory) } }
 }
 
-/** The answer about a folder of which nothing was made: it was only looked at, or it could not be read whole. */
-function nothingMade({ tree, factory, missing, json }: FolderRead, why: string): Outcome {
-  return { json: { ...json, made: false }, text: folderSaid(tree, factory, [why]), ...(missing.length > 0 ? { exit: EXIT.refused } : {}) }
+/**
+ * The answer about a folder of which nothing was made: it was only looked at, or it could not be read whole.
+ * `spec`: what the Open Factory Spec refuses in the keys of its files, where that was asked: it is said before `why`.
+ */
+function nothingMade({ tree, factory, missing, json }: FolderRead, why: string, spec?: SpecChecked): Outcome {
+  const [said, answer] = spec === undefined ? [[], {}] : [specSaid(spec), { spec: specAnswer(spec) }]
+  return { json: { ...json, ...answer, made: false }, text: folderSaid(tree, factory, [...said, why]), ...(missing.length > 0 ? { exit: EXIT.refused } : {}) }
 }
 
 const newCommand: Command = {
@@ -160,8 +166,9 @@ Options
                          and scorers become shapes on layers, joined by lines. Nothing in
                          the folder is run. The diagram is named after the factory unless
                          you give a name
-  --dry-run              with --from-open-factory: make nothing, and say what the folder holds
-                         and what is not read
+  --dry-run              with --from-open-factory: make nothing, and say what the folder holds,
+                         what is not read, and what version 0.1 of the spec refuses in the
+                         keys of its files
   --leave-out <path>     with --from-open-factory: do not read this file of the folder, named
                          from the folder's top (workers/reviewer/worker.md); may be given more
                          than once
@@ -193,7 +200,7 @@ Examples
     if (folder === undefined) {
       if (flag(args, 'dry-run') !== undefined) throw new UsageError(USAGE.dryRunAlone, 'new')
       if (list(args, 'leave-out').length > 0) throw new UsageError(USAGE.leaveOutAlone, 'new')
-    } else if (flag(args, 'dry-run')) return nothingMade(folder, NOTHING_MADE.dryRun)
+    } else if (flag(args, 'dry-run')) return nothingMade(folder, NOTHING_MADE.dryRun, specChecked(folder.factory))
     else if (folder.missing.length > 0) return nothingMade(folder, NOTHING_MADE.notWhole)
     const drawing = folder === undefined ? undefined : factoryDrawing(folder.factory)
     if (drawing !== undefined && 'tooLarge' in drawing) throw new CliError(tooLargeSaid(drawing.shapes, drawing.lines), EXIT.refused)

@@ -13,6 +13,7 @@ import { AwsLiveMarks } from './aws/live/AwsLiveMarks'
 import { BreakMarks } from './breakpoints/BreakMarks'
 import { DecisionMarks } from './decisions/DecisionMarks'
 import { HereMarker } from './hereMarker/HereMarker'
+import { HoverFlow } from './hoverFlow/HoverFlow'
 import { PeekMark } from './peekMark/PeekMark'
 import { bridge } from './bridge'
 import { stageContent, useDiagramTransition } from './diagramTransition'
@@ -274,6 +275,7 @@ export function SceneCanvas() {
           <BreakMarks />
           <HereMarker />
           <PeekMark />
+          <HoverFlow />
           <StartEndFlags />
           <ChangeFlags />
           <BoundSign />

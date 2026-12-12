@@ -356,9 +356,13 @@ A factory folder written in the Open Factory Spec may come from somebody else. `
   is written out too. The folder that you gave is said by the same rule, whole where it is no longer than a
   path can be. Four words of a file are said by the same rule: the factory's name, its `schemaVersion`, a key
   that is written twice and a mark that a text may not begin with, all but the `schemaVersion` between
-  quotation marks even where they are plain. No other text of a file is said. In the answer of `--json` a
-  name stands whole, with the same marks written out; the factory's name, its `schemaVersion` and the path of
-  what could not be read are cut after 200 characters.
+  quotation marks even where they are plain. With `--dry-run`, so are a key that the spec does not know and a
+  value where the spec fixes another, with its key. So are the keys above them and above a key that is
+  missing, such as the name of a stage or a gate. The files are judged against a copy of the spec's schemas,
+  and no schema is read from a folder. No other text of a file is said. In the answer of `--json` a name
+  stands whole, with the same marks written out; the factory's name, its `schemaVersion`, the path of what
+  could not be read and each key of a thing that the spec refuses are cut after 200 characters, and the keys
+  of one such thing are no more than 200 characters together.
 
 ## What Superglass reads from a pack from somebody else
 

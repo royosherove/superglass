@@ -7,6 +7,7 @@ Superglass is under the MIT licence: see [LICENSE](LICENSE). A few things in it 
 - **Lucide icons.** Icon drawings of the [Lucide](https://lucide.dev) set are copied into `src/glyphs/data.ts` and `src/art/signGlyphs.ts`, and into the signs inside the pictures of four icon sets: `builtin/notation/iconSet/`, `builtin/schematic/iconSet/`, `builtin/slate/iconSet/` and `builtin/tiles/iconSet/`. They are under the ISC licence, and those that come from the Feather project are under the MIT licence. Both texts follow.
 - **AWS Architecture Icons.** The icons under `src/art/official/aws/` are AWS's, not under the MIT licence: see `NOTICE.md` in that folder.
 - **The font DejaVu Sans Mono.** The two font files under `src/assets/fonts/dejavu-sans-mono/` keep their own licence: see `LICENSE.txt` in that folder. Its text is also below, under "In a built copy".
+- **The schemas of the Open Factory Spec.** The nine schema files under `src/openFactory/schema/spec-0.1/` are copied unchanged from the [Open Factory Spec](https://github.com/warpdotdev/open-factory-spec), version 0.1. They are under the MIT licence: see `LICENSE` in that folder. Its text is also below, under "In a built copy".
 
 ### The licence of the Lucide icons
 
@@ -260,6 +261,34 @@ be used in advertising or otherwise to promote the sale, use or other
 dealings in this Font Software without prior written authorization
 from Tavmjong Bah. For further information, contact: tavmjong @ free
 . fr.
+```
+
+### The schemas of the Open Factory Spec
+
+A built copy holds the nine schema files of the Open Factory Spec, version 0.1, inside its command line program. They come from `src/openFactory/schema/spec-0.1/` in this repository, unchanged. They are under the MIT licence:
+
+```text
+MIT License
+
+Copyright (c) 2026 Warp
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
 ```
 
 ### The video library mediabunny

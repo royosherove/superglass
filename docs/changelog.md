@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- In AI factory, the dots that show which way a shape's connectors carry work now move on the drawing too:
+  rest the pointer on a shape, and while its card shows, small dots in each connector's colour move along its
+  connectors, toward the shape on what comes in and away from it on what goes out, in the flat view and in the
+  3D view. A connector that carries no data stays still, and the dots are gone while a run plays or a step
+  moves. With reduced motion the drawing stays still and the card shows the way.
+- In the example "A release, rolled out in steps" under "Operations", the servers of the new version and the
+  lines to and from them are green, so you can tell old from new as you step through the phases.
+- `superglass new --from-open-factory <folder> --dry-run` now says what version 0.1 of the Open Factory Spec
+  refuses in the keys of the folder's files, a line each with the file and the key: a key that the spec does
+  not know, a key that is missing, a version other than 0.1. Nothing is written.
 - In the 3D view, what lies under a layer sheet that is partly solid is drawn smooth and fades evenly with the
   sheet: shapes, zones, names and connector labels together. Try the Sheets slider in the Layers panel.
 - With Appears set to After going to an item, the marker on what is selected also appears when you go to a
@@ -70,7 +80,7 @@
   take them all away.
 - `superglass new --from-open-factory <folder>` draws a factory folder written in the Open Factory Spec: its
   stages, gates, workers, automations, runners and scorers become shapes of the pack "Open Factory Spec" on
-  layers, joined by lines. Nothing in the folder is run, and `--dry-run` still only says what the folder holds.
+  layers, joined by lines. Nothing in the folder is run.
 - When an agent cannot answer yet, Settings (Agent, Connections) shows the commands that are left to run in a
   terminal, each with a button that copies it: for Claude Code and Codex CLI the one that installs it and the
   one that signs you in; for Kiro CLI, once it is installed, the one that signs you in. Then press "Look again".

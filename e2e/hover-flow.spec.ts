@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { BEAT_MS } from '../src/hoverFlow/pace.ts'
-import { openApp, viewAtRest } from './helpers.ts'
+import { openApp, ui, viewAtRest } from './helpers.ts'
 
 /**
  * Which way the connectors of a shape carry, shown in its card: while the card is up, a small dot crosses the
@@ -166,5 +166,256 @@ test('no dot while a run plays and none in the open card; a still arrowhead wher
       'LLM gateway: one, 0 motions, a mark',
       'Cloud computers: still, 0 motions, no mark',
     ])
+  })
+})
+
+/*
+ * The same on the drawing itself: while the card is up, a row of dots moves along each connector of the shape
+ * that carries. The dots are read from the scene: the one mesh that draws them, what it says of itself, and
+ * where each dot stands.
+ */
+
+type Dot = { slot: number; x: number; y: number; z: number }
+
+/** The mesh of the dots at one moment: whether it shows, what it says of itself, where each dot stands, and how far the first line of the card that moves is into its beat. */
+const dotsOf = (page: Page) =>
+  page.evaluate((beat) => {
+    type Mesh = { visible: boolean; count: number; instanceMatrix: { array: Float32Array }; userData: { flow: { connectors: number; dots: number; phase: number; asked: number; lists: number; ms: number } } }
+    const mesh = (window.__app.bridge.root!.scene as unknown as { getObjectByName(name: string): Mesh | undefined }).getObjectByName('hover-flow')!
+    const placed = mesh.instanceMatrix.array
+    const dots: Dot[] = []
+    // A dot is the sixteen numbers of a matrix: one that does not stand now has no size.
+    for (let slot = 0; slot < mesh.count; slot++) if (placed[slot * 16] > 0) dots.push({ slot, x: placed[slot * 16 + 12], y: placed[slot * 16 + 13], z: placed[slot * 16 + 14] })
+    const motion = [...document.querySelectorAll('.whatis .neighbours__stroke')].flatMap((line) => line.getAnimations()).find((one) => one.playState === 'running')
+    return { visible: mesh.visible, flow: { ...mesh.userData.flow }, dots, card: motion ? (Number(motion.currentTime) % beat) / beat : null }
+  }, BEAT_MS)
+
+/** The shape with this name: where it stands in the drawing, how high its top is in the scene, and where the middle of its top is on the page. */
+const topOf = (page: Page, name: string) =>
+  page.evaluate((label) => {
+    const { useDoc, bridge } = window.__app
+    const node = Object.values(useDoc.getState().doc.nodes as Record<string, { id: string; label: string; position: { x: number; z: number }; size: { height: number; depth: number } }>).find((shape) => shape.label.replace(/\s+/g, ' ') === label)
+    if (!node) throw new Error(`No shape named ${label}`)
+    const group = bridge.root!.scene.getObjectByName(`node:${node.id}`)!
+    const camera = bridge.root!.camera
+    camera.updateMatrixWorld()
+    const top = group.getWorldPosition(camera.position.clone()).y + node.size.height
+    const stage = bridge.root!.gl.domElement.getBoundingClientRect()
+    const v = camera.position.clone().set(node.position.x, top, node.position.z).project(camera)
+    return { x: node.position.x, z: node.position.z, top, depth: node.size.depth, onPage: { x: stage.left + ((v.x + 1) / 2) * stage.width, y: stage.top + ((1 - v.y) / 2) * stage.height } }
+  }, name)
+
+/** The hand brings the pointer to rest on the top of a shape, in the flat view and in 3D, and its card comes with its small map. */
+async function restOnTop(page: Page, name: string): Promise<void> {
+  await viewAtRest(page)
+  const at = (await topOf(page, name)).onPage
+  await page.mouse.move(at.x - 50, at.y - 30)
+  await page.mouse.move(at.x, at.y, { steps: 8 })
+  await expect(page.locator(MAP)).toBeVisible()
+}
+
+/** Two readings of the dots a fifth of a second apart, within one beat: each dot that stands at both, with how much farther from `from` it is at the second. */
+async function movedFrom(page: Page, from: { x: number; y?: number; z: number }) {
+  // Early in a beat, so that no dot passes the end of its line between the two readings.
+  await expect.poll(async () => (await dotsOf(page)).flow.phase, { intervals: [40] }).toBeLessThan(0.5)
+  const first = await dotsOf(page)
+  await page.waitForTimeout(200)
+  const second = await dotsOf(page)
+  if (second.flow.phase < first.flow.phase) return movedFrom(page, from)
+  const far = (dot: Dot) => Math.hypot(dot.x - from.x, from.y === undefined ? 0 : dot.y - from.y, dot.z - from.z)
+  return first.dots.flatMap((dot) => {
+    const later = second.dots.find((one) => one.slot === dot.slot)
+    return later ? [{ ...dot, farther: far(later) - far(dot) }] : []
+  })
+}
+
+/** How many of the dots came nearer between the two readings, and how much farther they are together. */
+const nearer = (dots: readonly { farther: number }[]) => dots.filter((dot) => dot.farther < 0).length
+const fartherTogether = (dots: readonly { farther: number }[]) => dots.reduce((sum, dot) => sum + dot.farther, 0)
+
+/**
+ * Waits until the stage has drawn no frame through thirty frames of the page, then answers how many it draws in the
+ * next 120. A page draws a few frames of its own in its first seconds: an expectation asks again until none is drawn.
+ */
+const drawnAtRest = (page: Page) =>
+  page.evaluate(
+    () =>
+      new Promise<number>((done) => {
+        const info = window.__app.bridge.root!.gl.info.render
+        let was = info.frame
+        let stood = 0
+        let counted = -1
+        let from = 0
+        const look = () => {
+          if (counted < 0) {
+            stood = info.frame === was ? stood + 1 : 0
+            was = info.frame
+            if (stood >= 30) [counted, from] = [0, info.frame]
+          } else if (++counted >= 120) return done(info.frame - from)
+          requestAnimationFrame(look)
+        }
+        requestAnimationFrame(look)
+      }),
+  )
+
+test('while the card of a shape is up dots move along its connectors on the drawing, toward the shape on what comes in and away from it on what goes out, in step with the card; nothing moves for a shape that is only used, and the stage rests when the card has gone', async ({ page }) => {
+  await openApp(page, SAMPLE)
+  const before = await written(page)
+
+  // Nearer, by the wheel over the shape, until the two short lines to the neighbours beside it have room for dots too.
+  await viewAtRest(page)
+  const lead = await topOf(page, 'Lead agent')
+  await page.mouse.move(lead.onPage.x, lead.onPage.y)
+  let notches = 0
+  for (; notches < 12 && (await ui<number>(page, 'zoomPercent')) < 50; notches++) await page.mouse.wheel(0, -300)
+  expect(await ui<number>(page, 'zoomPercent')).toBeGreaterThanOrEqual(50)
+
+  await restOn(page, 'Lead agent')
+  await expect.poll(async () => (await dotsOf(page)).visible).toBe(true)
+  await expect.poll(async () => (await dotsOf(page)).flow.connectors).toBe(7)
+
+  // "Conversation" stands north of the shape and its connector comes in from there; every other connector goes out, south of it or beside it.
+  const moved = await movedFrom(page, lead)
+  const comesIn = moved.filter((dot) => dot.z < lead.z - lead.depth)
+  const goesOut = moved.filter((dot) => dot.z >= lead.z - lead.depth)
+  expect(comesIn.length).toBeGreaterThan(0)
+  expect(goesOut.length).toBeGreaterThan(comesIn.length)
+  // A line that turns a corner on its way carries a dot sideways for a moment: most dots, and the dots together.
+  expect(nearer(comesIn)).toBeGreaterThan(comesIn.length / 2)
+  expect(fartherTogether(comesIn)).toBeLessThan(0)
+  expect(nearer(goesOut)).toBeLessThan(goesOut.length / 2)
+  expect(fartherTogether(goesOut)).toBeGreaterThan(0)
+
+  // In step with the card: the beat of the drawing and the round of a line of the card are under a tenth of a beat apart.
+  const { flow, card } = await dotsOf(page)
+  const apart = Math.abs(flow.phase - card!)
+  expect(Math.min(apart, 1 - apart)).toBeLessThan(0.1)
+
+  // Into the card and onto a neighbour: the dots move on.
+  const tile = (await page.locator(`${MAP} .neighbours__tile`).first().boundingBox())!
+  await page.mouse.move(tile.x + tile.width / 2, tile.y + tile.height / 2, { steps: 10 })
+  await expect(page.locator(MAP)).toHaveAttribute('data-flow', 'travel')
+  const asked = (await dotsOf(page)).flow.asked
+  await expect.poll(async () => (await dotsOf(page)).flow.asked).toBeGreaterThan(asked)
+  expect((await dotsOf(page)).visible).toBe(true)
+
+  // The card goes: no dot, and the stage draws nothing more.
+  await leave(page)
+  await expect.poll(async () => (await dotsOf(page)).visible).toBe(false)
+  await expect.poll(() => drawnAtRest(page), { timeout: 20_000 }).toBe(0)
+
+  // Out again by the wheel, as far as it went in. A shape that is only used: its card comes, and nothing moves on the drawing.
+  await page.mouse.move(lead.onPage.x, lead.onPage.y)
+  for (; notches > 0; notches--) await page.mouse.wheel(0, 300)
+  await leave(page)
+  const rested = (await dotsOf(page)).flow.asked
+  await restOn(page, 'Cloud computers')
+  await expect(page.locator(`${MAP} .neighbours__stroke`).first()).toBeVisible()
+  await expect.poll(() => drawnAtRest(page), { timeout: 20_000 }).toBe(0)
+  expect(await dotsOf(page)).toMatchObject({ visible: false, flow: { asked: rested } })
+  await leave(page)
+
+  expect(await written(page)).toEqual(before)
+})
+
+test('the dots move in the 3D view too', async ({ page }) => {
+  // Two pages are loaded anew, one for each example.
+  test.slow()
+  await test.step('"Lead agent": the dots of the connector that comes in from the layer above move toward the shape, and none is left when the card has gone', async () => {
+    await openApp(page, 'sample=agent-platform-2027&mode=3d')
+    await restOnTop(page, 'Lead agent')
+    await expect.poll(async () => (await dotsOf(page)).visible).toBe(true)
+
+    const lead = await topOf(page, 'Lead agent')
+    const moved = await movedFrom(page, { x: lead.x, y: lead.top, z: lead.z })
+    // Of the connectors that carry, the one from "Conversation" alone comes down from a layer above.
+    const comesIn = moved.filter((dot) => dot.y > lead.top + 1)
+    expect(comesIn.length).toBeGreaterThan(0)
+    expect(nearer(comesIn)).toBeGreaterThan(comesIn.length / 2)
+    expect(fartherTogether(comesIn)).toBeLessThan(0)
+    expect(moved.filter((dot) => dot.farther !== 0).length).toBe(moved.length)
+
+    await leave(page)
+    await expect.poll(async () => (await dotsOf(page)).visible).toBe(false)
+    expect((await dotsOf(page)).dots).toEqual([])
+  })
+
+  await test.step('"Coding agent" of "AI software factory": the dots move, and none is left when the card has gone', async () => {
+    await openApp(page, 'sample=ai-software-factory&mode=3d')
+    await restOnTop(page, 'Coding agent')
+    await expect.poll(async () => (await dotsOf(page)).visible).toBe(true)
+
+    const agent = await topOf(page, 'Coding agent')
+    const moved = await movedFrom(page, { x: agent.x, y: agent.top, z: agent.z })
+    expect(moved.length).toBeGreaterThan(0)
+    expect(moved.filter((dot) => dot.farther !== 0).length).toBe(moved.length)
+
+    await leave(page)
+    await expect.poll(async () => (await dotsOf(page)).visible).toBe(false)
+    expect((await dotsOf(page)).dots).toEqual([])
+  })
+})
+
+test('no dot on the drawing while a run plays, where less motion is asked, or for a pointer that only passes', async ({ page }) => {
+  // Three pages are loaded anew, one for each step.
+  test.slow()
+  await test.step('while a run plays the card comes and no dot shows; with the run paused the dots move', async () => {
+    await openApp(page, `${SAMPLE}&view=simulate&play=1`)
+    await restOn(page, 'Lead agent')
+    const playing = await page.evaluate(() => window.__app.factory.useRun.getState().playing as boolean)
+    expect({ playing, ...(await dotsOf(page)) }).toMatchObject({ playing: true, visible: false, dots: [] })
+
+    await page.evaluate(() => window.__app.factory.useRun.getState().pause())
+    await expect.poll(async () => (await dotsOf(page)).visible).toBe(true)
+    const asked = (await dotsOf(page)).flow.asked
+    await expect.poll(async () => (await dotsOf(page)).flow.asked).toBeGreaterThan(asked)
+  })
+
+  await test.step('where less motion is asked the card shows the way and the drawing stays still', async () => {
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await openApp(page, SAMPLE)
+    await restOn(page, 'Lead agent')
+
+    await expect(page.locator(MAP)).toHaveAttribute('data-flow', 'still')
+    await expect.poll(() => drawnAtRest(page), { timeout: 20_000 }).toBe(0)
+    expect(await dotsOf(page)).toMatchObject({ visible: false, dots: [], flow: { asked: 0 } })
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
+  })
+
+  await test.step('a pointer that crosses ten shapes, a moment on each, brings no card and no dot', async () => {
+    await openApp(page, SAMPLE)
+    await viewAtRest(page)
+    const spots: { x: number; y: number }[] = []
+    for (const name of ['Partner', 'Month-end', 'Session', 'Lead agent', 'Task board', 'Swarm', 'Ask a person', 'LLM gateway', 'Tool gateway', 'Tools']) spots.push((await topOf(page, name)).onPage)
+    /** The pointer crosses the shapes; answers whether a card came at any moment of the crossing. */
+    const crossed = async (): Promise<boolean> => {
+      await page.evaluate(() => {
+        const seen = { card: false }
+        ;(window as unknown as { cardSeen: typeof seen }).cardSeen = seen
+        new MutationObserver(() => {
+          if (document.querySelector('.whatis')) seen.card = true
+        }).observe(document.body, { childList: true, subtree: true })
+      })
+      for (const at of spots) {
+        await page.mouse.move(at.x, at.y, { steps: 2 })
+        await page.waitForTimeout(60)
+      }
+      await page.mouse.move(2, 2, { steps: 2 })
+      await expect(page.locator('.whatis')).toBeHidden()
+      return page.evaluate(() => (window as unknown as { cardSeen: { card: boolean } }).cardSeen.card)
+    }
+    const asked = async () => (await dotsOf(page)).flow.asked
+
+    // On a machine that stalls the pointer rests on a shape after all and its card comes: the crossing is made again.
+    let before = await asked()
+    let cardCame = await crossed()
+    for (let again = 0; again < 3 && cardCame; again++) {
+      before = await asked()
+      cardCame = await crossed()
+    }
+
+    expect(cardCame).toBe(false)
+    // A dot that shows asks for a frame and is counted: none was asked, so none showed at any moment.
+    expect(await dotsOf(page)).toMatchObject({ visible: false, dots: [], flow: { asked: before } })
   })
 })

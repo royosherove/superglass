@@ -23,7 +23,8 @@ diagram's id and its file in the workspace are named from it as from any name, a
 the path of a file, also where it ends in `.json`. A name, `--id`, `--name`, `--file` and `--force` work as
 they do for every new diagram ([cli.md](cli.md)).
 
-With `--dry-run` the command makes nothing. It only says what the folder holds:
+With `--dry-run` the command makes nothing. It says what the folder holds, and what version 0.1 of the spec
+refuses in the keys of its files:
 
 ```bash
 $ superglass new --from-open-factory ./ticket-line --dry-run
@@ -31,13 +32,30 @@ A factory folder: 11 files read, 4,708 bytes.
 "ticket-line", schemaVersion 0.1: 4 stages, 1 gate, 7 transitions; the foreman is "foreman".
 factory.yaml; 3 workers: coder, foreman, reviewer; 2 automations; 1 runner; 1 webhook; 1 skill; 1 scorer.
 Not read: README.md (not part of the spec).
-Nothing was made: --dry-run only says what the folder holds. It does not check the folder against the spec.
+The keys of these 9 files were checked against version 0.1 of the Open Factory Spec: this check found nothing to refuse. It looks at a part of what the spec asks, so the spec may still refuse this folder.
+Nothing was made: --dry-run reads the folder and writes nothing.
 ```
 
 The second line is what the files say: the factory's name and `schemaVersion`, how many stages, gates and
 transitions its blueprint has, and which worker is the foreman. A folder with another `schemaVersion` is read
-the same way. The folder is not checked against the spec, so the answer does not say whether the factory
-is valid. A diagram's name, `--id`, `--name`, `--file` and `--force` do not go with `--dry-run`.
+the same way. A diagram's name, `--id`, `--name`, `--file` and `--force` do not go with `--dry-run`.
+
+With `--dry-run` the command also says what version 0.1 of the Open Factory Spec refuses in the keys of the
+files: a key that the spec does not know, a key that it asks for and that is missing, and a value that it
+fixes, such as the version. Each is a line with the file, the line of the file and the key:
+
+```
+Version 0.1 of the Open Factory Spec refuses 3 things in the keys of these files:
+  factory.yaml, line 1: schemaVersion is "v1alpha1"; version 0.1 asks for "0.1".
+  factory.yaml, line 3: "alias" is no key of version 0.1. A key of your own begins with x-.
+  factory.yaml: the key "repositories" is missing.
+```
+
+The first 20 are printed and the rest are counted; `--json` has the first 1,000. Superglass checks this with
+a checker of its own, against a copy of the spec's schemas.
+
+The check looks at a part of what the spec asks. So the answer does not say whether the factory is valid by
+the spec: it says what this check of the keys found. Where it found nothing, one line of the answer says so.
 
 ## What is drawn
 
@@ -122,7 +140,8 @@ code 4:
 ```
 Not read: 1 file whose content could not be read:
   runners/box.yaml, line 3: this file uses an anchor (&name). Superglass does not read that form of YAML yet.
-Nothing was made: --dry-run only says what the folder holds. It does not check the folder against the spec.
+The keys of this 1 file were checked against version 0.1 of the Open Factory Spec: this check found nothing to refuse. It looks at a part of what the spec asks, so the spec may still refuse this folder.
+Nothing was made: --dry-run reads the folder and writes nothing.
 Exit code 4: 1 file that the spec names could not be read. Correct it, or leave it out with --leave-out <path>.
 ```
 
@@ -138,8 +157,8 @@ you left out.
 
 ## The answer of --json
 
-`{ folder, files, bytes, factory, holds, notWhole, notRead, unreadable, made }`. Where a diagram was made,
-the answer also has what `new` answers for every diagram ([cli.md](cli.md)), `stays` and `linesLeft`:
+`{ folder, files, bytes, factory, holds, notWhole, notRead, unreadable, made }`, and with `--dry-run` also
+`spec`. Where a diagram was made, the answer also has what `new` answers for every diagram ([cli.md](cli.md)), `stays` and `linesLeft`:
 
 - `files`: each file that was read, as `{ path, bytes }`, with `program: true` where the file's permissions
   let it be run. The `bytes` beside `files` is the sum of their sizes.
@@ -161,6 +180,15 @@ the answer also has what `new` answers for every diagram ([cli.md](cli.md)), `st
   text in UTF-8 has no path. `count` is `null` for the names after the first 10,000, which are not counted.
 - `unreadable`: each file or folder that could not be read, as `{ path, line, reason }`. `reason` is a
   sentence; `line` is `null` where the reason is not of one line. A path is cut as a value of `factory` is.
+- `spec`: with `--dry-run`, what version 0.1 of the spec refuses in the keys of the files, as
+  `{ version, files, found, partial, things }`. `version` is `"0.1"`, `files` is how many files were checked
+  and `found` is how many things were found. `partial` is always `true`: the check looks at a part of what the
+  spec asks, so `found: 0` does not say that the spec takes the folder. `things` has the first 1,000, each as
+  `{ file, keys, line, kind, sentence }`. `keys` are the keys from the top of the file down to the key
+  itself; an item of a list is its number, counted from one. `line` is `null` for a key that is missing at
+  the top of a file. `kind` is `unknownKey`, `missingKey` or `otherValue`. A key is cut as a value of
+  `factory` is. The keys of one thing are 200 characters together at the most: where they are longer, the
+  keys nearest the top are left out and `keysLeftOut` counts them.
 - `made`: `true` where a diagram was made, else `false`.
 - `stays`: `{ prompts, rubrics, conditions, inputsAndOutputs, descriptions, setupCommands, skills }`: how
   many of each stay in the folder and are not drawn.
@@ -171,7 +199,7 @@ the answer also has what `new` answers for every diagram ([cli.md](cli.md)), `st
 
 | Exit code | Means |
 | --- | --- |
-| 0 | the folder was drawn; with `--dry-run`, every file that the spec names was read, or left out with `--leave-out`. A name that begins with a dot or is not text in UTF-8 is never read and is only counted |
+| 0 | the folder was drawn; with `--dry-run`, every file that the spec names was read, or left out with `--leave-out`. A name that begins with a dot or is not text in UTF-8 is never read and is only counted. What the spec refuses in the keys of the files changes no exit code |
 | 1 | failed: the command cannot come back to the folder that it was started in (run it from another folder), or that folder was moved or replaced meanwhile (run it again) |
 | 2 | the options do not go together |
 | 3 | there is no such folder |

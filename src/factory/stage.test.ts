@@ -81,7 +81,7 @@ import { quickestOf } from '../testing/time'
 import type { Finding } from './advice/types'
 import { playbackInternals } from './playback'
 import { BEAT_REST, playhead, registerAdvice, useRun } from './runStore'
-import { advancePlayback, connectorLook, hideRun, liveStir, pictureRevision, playbackIsAnimating, runHidden, stagePicture, stationLook } from './stage'
+import { advancePlayback, connectorLook, hideRun, liveStir, pictureRevision, playbackIsAnimating, runHidden, runIsMoving, stagePicture, stationLook } from './stage'
 import { fake } from './testkit'
 import { BACKGROUNDS } from '../model/defaults'
 import { dimLevel } from './dim'
@@ -3202,5 +3202,51 @@ describe('the camera holds the step in view (6.7)', () => {
       expect(z).toBeCloseTo(1000, 6)
       expect(cam.percent).toBeCloseTo(before.cam.percent, 6)
     })
+  })
+})
+
+describe('whether the run itself moves', () => {
+  it('is true while a step of the run glides and while the run plays, and false when the step has come to rest and the run is paused', () => {
+    run().seekBeat(0)
+    watch(3)
+    expect(runIsMoving()).toBe(false)
+
+    run().stepForward()
+    expect(runIsMoving()).toBe(true)
+    watch(3)
+    expect(runIsMoving()).toBe(false)
+
+    run().play()
+    expect(runIsMoving()).toBe(true)
+    run().pause()
+    watch(3)
+    expect(runIsMoving()).toBe(false)
+  })
+
+  it('is false while what is lit eases, though the scene keeps rendering for it', () => {
+    run().seekBeat(-1)
+    watch(0.5)
+    run().setSpotlight({ nodes: ['a', 'b'], edges: ['ab'] })
+
+    expect(playbackIsAnimating()).toBe(true)
+    expect(runIsMoving()).toBe(false)
+  })
+
+  it('is false while the glow of a live event fades, with no run on the stage', () => {
+    show('none')
+    open('story')
+    watch(0.5)
+    liveStir({ node: 'b' })
+
+    expect(run().run).toBeNull()
+    expect(playbackIsAnimating()).toBe(true)
+    expect(runIsMoving()).toBe(false)
+  })
+
+  it('is false in Basic, whatever the run does', () => {
+    run().play()
+    useUI.getState().setAppMode('basic')
+
+    expect(runIsMoving()).toBe(false)
   })
 })

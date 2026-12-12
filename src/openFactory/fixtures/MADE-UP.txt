@@ -1,4 +1,5 @@
 The folders beside this file are factory folders that were invented for the tests of
-Superglass. They are written in the Open Factory Spec, version 0.1. No organisation,
+Superglass. They are written after the Open Factory Spec, version 0.1; the spec
+refuses some of them in places, on purpose or by their age, and the tests say where. No organisation,
 repository, person or address in them is real, nothing in them was copied from another
 project, and nothing in them is ever run.

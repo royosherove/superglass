@@ -31,6 +31,13 @@ describe('the third-party notices', () => {
     expect(notices, carriesNoLonger(licence)).toContain(text.join('\n\n').trimEnd())
   })
 
+  it('name the schemas of the Open Factory Spec where they lie and carry their copyright line and licence to the letter, as the file beside the schemas has them', () => {
+    const folder = 'src/openFactory/schema/spec-0.1/'
+    const [inTheRepository, inABuiltCopy = ''] = notices.split('\n## In a built copy\n')
+    expect(inTheRepository).toContain(`The nine schema files under \`${folder}\``)
+    expect(inABuiltCopy, carriesNoLonger(`${folder}LICENSE`)).toContain(read(`${folder}LICENSE`).trimEnd())
+  })
+
   it("the file beside the font holds both parts of the DejaVu licence: Bitstream's and the Arev fonts'", () => {
     const licence = read('src/assets/fonts/dejavu-sans-mono/LICENSE.txt')
     expect(licence).toContain('Copyright (c) 2003 by Bitstream, Inc. All Rights Reserved.')

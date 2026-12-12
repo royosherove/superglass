@@ -1,0 +1,111 @@
+import type { RoutedEdge } from '../../geometry/routeTypes'
+import { flowOf } from '../../hoverFlow/rule'
+import type { ArchDocument, Color, ID, NodeItem } from '../../model/types'
+import { edgeLook, leastLinePx, ownWidth } from '../edges/look'
+import { routeTable, sampleRoute } from '../flow/routeTable'
+import type { RouteTable } from '../flow/routeTable'
+import { DOT_PER_LINE, DOT_PX, MOST_A_LINE, ROOM, SPACE_PX } from './figures'
+
+/*
+ * The dots that show on the drawing which way a shape's connectors carry, as numbers: which connectors get a
+ * row of dots, how far apart its dots stand for a camera, and where each stands at a moment of the beat. No
+ * WebGL and no React: everything is handed in. Which connectors carry is the rule's (src/hoverFlow/rule.ts); a
+ * route begins at the shape its connector leaves, so a row that runs from the start of its route to the end
+ * moves toward the shape on what comes in and away from it on what goes out.
+ */
+
+/** One connector that carries, with the row of its dots. The list makes it; `spaceDots` writes its last four fields. */
+export interface FlowLine {
+  id: ID
+  /** Its route as it is drawn, sampled. */
+  table: RouteTable
+  /** The colour its line is drawn in. */
+  color: Color
+  /** How wide its line is, in units of the drawing. */
+  width: number
+  /** The table its dots are placed by: the route by its true length, or as seen from straight above; null where it has no length to be seen. */
+  along: RouteTable | null
+  /** From one dot to the next, in units of the drawing. */
+  space: number
+  /** How wide each dot is, in pixels of the stage. */
+  px: number
+  /** Its first slot among the dots of all lines, and how many it has: the most dots that stand on it at once. */
+  first: number
+  slots: number
+}
+
+const AT_REST = { selected: false, hovered: false }
+
+/**
+ * The connectors of `shape` that get dots, in the document's order: those that carry (`flowOf`), but for one
+ * that wears the sign of what work waits for and one that has no route to be drawn on.
+ */
+export function flowLines(doc: ArchDocument, shape: ID, routes: ReadonlyMap<ID, RoutedEdge>, onStage: (shape: NodeItem) => boolean, wearsWait: (connector: ID) => boolean): FlowLine[] {
+  const lines: FlowLine[] = []
+  for (const { connector } of flowOf(doc, shape, onStage)) {
+    const route = routes.get(connector.id)
+    if (!route || wearsWait(connector.id)) continue
+    const table = routeTable(route)
+    if (table.segments === 0) continue
+    lines.push({ id: connector.id, table, color: edgeLook(connector, doc.settings.background, AT_REST).line, width: ownWidth(connector), along: null, space: 0, px: 0, first: 0, slots: 0 })
+  }
+  return lines
+}
+
+const middle = new Float32Array(3)
+
+/**
+ * Spaces the dots of every line for a camera: `perPixel` answers how many units of the drawing a pixel of the
+ * stage covers at a point, and `plan` says that the camera looks straight down, where a line is spaced by the
+ * ground it covers so that no dot stands still on a riser. A line shorter than two spaces on the screen gets
+ * none, a long line spaces its dots wider and keeps to the most, and a line that the room of the mesh has no
+ * place for gets none. Answers how many slots the lines have together. Makes nothing.
+ */
+export function spaceDots(lines: readonly FlowLine[], perPixel: (x: number, y: number, z: number) => number, plan: boolean): number {
+  let taken = 0
+  for (const line of lines) {
+    const along = plan ? line.table.plan : line.table
+    line.along = along
+    line.first = taken
+    line.slots = 0
+    if (!along) continue
+    sampleRoute(along, 0.5, middle, 0)
+    const pixel = perPixel(middle[0], middle[1], middle[2])
+    if (!(pixel > 0) || along.length < 2 * SPACE_PX * pixel) continue
+    line.space = Math.max(SPACE_PX * pixel, along.length / MOST_A_LINE)
+    line.px = Math.max(DOT_PX, DOT_PER_LINE * Math.max(line.width / pixel, leastLinePx(line.width, true)))
+    const slots = Math.min(MOST_A_LINE, Math.ceil(along.length / line.space))
+    if (taken + slots > ROOM) continue
+    line.slots = slots
+    taken += slots
+  }
+  return taken
+}
+
+/**
+ * Writes where every dot stands at `phase` (how far the beat has gone, from 0 up to 1) into `out`, sixteen
+ * numbers a slot as a matrix: its size in pixels on the diagonal, its place in the last column. The dots of a
+ * line stand at `phase` spaces from its start and every space after: a dot leaves the start when a beat
+ * begins and goes on by one space a beat until it is at the end, so none jumps. A slot whose dot would stand
+ * past the end has no size. Answers how many dots stand. Makes nothing.
+ */
+export function placeDots(lines: readonly FlowLine[], phase: number, out: Float32Array): number {
+  let standing = 0
+  for (const line of lines) {
+    const along = line.along
+    for (let k = 0; k < line.slots; k++) {
+      const at = (line.first + k) * 16
+      const reached = (k + phase) * line.space
+      const stands = along !== null && reached < along.length
+      const size = stands ? line.px : 0
+      out[at] = size
+      out[at + 5] = size
+      out[at + 10] = size
+      out[at + 15] = 1
+      if (!stands) continue
+      sampleRoute(along, reached / along.length, out, at + 12)
+      standing++
+    }
+  }
+  return standing
+}

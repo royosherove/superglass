@@ -525,10 +525,17 @@ export function playbackIsAnimating(): boolean {
     syncLit()
     return litProgress < 1 || watch - lastStrike < GLOW_SECONDS
   }
-  if (state.playing) return true
-  if (state.motion === 'beats' && head.progress < 1 && !runInternals.isTravelling()) return true
+  if (runIsMoving()) return true
   syncLit()
   return litProgress < 1 || watch - lastStrike < GLOW_SECONDS
+}
+
+/** True while the run itself moves: it plays, or a step of it glides. What is lit easing and a live event's glow fading are not the run moving. */
+export function runIsMoving(): boolean {
+  if (useUI.getState().appMode !== 'factory') return false
+  const state = useRun.getState()
+  if (!state.run) return false
+  return state.playing || (state.motion === 'beats' && head.progress < 1 && !runInternals.isTravelling())
 }
 
 /** A number that changes whenever the picture may have: skip rebuilding buffers on frames drawn for another reason. */

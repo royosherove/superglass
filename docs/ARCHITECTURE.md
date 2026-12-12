@@ -3445,13 +3445,27 @@ diagram inside, and for a shape or a connector that shows an explanation or that
   beat: `wayOf` and `wayTogether` judge whether a connector carries and which way (a use and a relation carry
   nothing; arrows at both ends carry both ways), `flowingPlace` makes a place that answers for which shape the way
   is shown now, and `BEAT_MS` is how long one beat lasts. The place of the page is made once, in
-  `src/ui/neighbours/flowPlace.ts`. Its one writer is `useHoverFlow` (`src/ui/neighbours/useHoverFlow.ts`), which
+  `src/ui/neighbours/flowPlace.ts`. The card writes it through `useHoverFlow` (`src/ui/neighbours/useHoverFlow.ts`), which
   the map of a card calls: it tells the place whether a run plays and whether less motion is asked, then the shape
   of the card, and nothing for the card that is open or for a shape with no map. The box of the map wears
   `data-flow` as the place answers (`travel`, or `still` where less motion is asked), and a stroke wears
   `data-way` (`one` or `both`, from `src/ui/neighbours/ways.ts`). The mark is painted by
   `src/ui/neighbours/flow.css` alone: a dot that crosses the stroke once a beat, or a still arrowhead; a test
   holds the sheet's time equal to `BEAT_MS`.
+- **The same way is shown on the drawing.** While the card of a shape is up, `HoverFlow`
+  (`src/scene/hoverFlow/HoverFlow.tsx`) moves a row of small dots along each connector of the shape that
+  carries, from the shape the connector leaves to the shape it arrives at, in the flat view and in 3D. It judges
+  nothing: which connectors carry is `flowOf`, for which shape and since when is the place of the page, and how
+  far the beat has gone is `phaseAt`, so the dots of the drawing and of the card are in step. Whether the shape
+  at a connector's other end is on the stage it asks `onStageOf` (`src/ui/neighbours/ways.ts`), which reads
+  what the card keeps on its tiles; a connector that wears the sign of what work waits for gets no dots.
+  `HoverFlow` also tells the place whether the run moves (`runIsMoving` of `src/factory`: the run plays or a
+  step of it glides), so the dots and the marks of the card are gone meanwhile. The dots are one instanced mesh
+  named `hover-flow` (`dotMesh.ts`); `dots.ts` works out where each dot stands and `figures.ts` holds the
+  sizes. The list of connectors is made only when the shape, the routes as they are drawn or the picture of a
+  run changes, and the dots are spaced anew only when the camera moves. While no card is up the mesh is not
+  visible, costs no draw call and asks for no frame. Nothing is drawn with reduced motion, in a saved picture
+  or in Basic.
 - **Tests**: `when.test.ts`, `hands.test.ts`, `place.test.ts`, `WhatIsCard.test.tsx`, `mount.test.ts` and
   `panelSentence.test.ts` beside the code.
 

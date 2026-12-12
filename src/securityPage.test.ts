@@ -155,6 +155,7 @@ const FOLDER_BOUNDS = [
   `${counted(FACTORY_DRAWING_LIMITS.lines)} lines`,
   `${counted(LONGEST_SHOWN)} characters of it at the most`,
   `cut after ${counted(FACTORY_FOLDER_LIMITS.path)} characters`,
+  `no more than ${counted(FACTORY_FOLDER_LIMITS.path)} characters together`,
 ]
 
 /** Each bound of a pack as the page says it, with the figure read from the constant that holds it. */
@@ -192,6 +193,10 @@ describe('what SECURITY.md says of a factory folder from somebody else', () => {
   it('names no figure but those bounds: a new figure comes with the constant that holds it', () => {
     // The 8 of the name UTF-8 is no bound.
     expect(figuresIn(part.replaceAll('UTF-8', 'UTF'))).toEqual(FOLDER_BOUNDS.flatMap(figuresIn))
+  })
+
+  it('names each word of a file that a dry run says of the spec: a key that it does not know, a fixed value with its key, and the keys above them and above a key that is missing', () => {
+    expect(part).toContain('With `--dry-run`, so are a key that the spec does not know and a value where the spec fixes another, with its key. So are the keys above them and above a key that is missing, such as the name of a stage or a gate. The files are judged against a copy of the spec\'s schemas, and no schema is read from a folder. No other text of a file is said.')
   })
 
   it.each(['No other file is opened.', 'No link is followed', 'Nothing in the folder is run or fetched, and nothing is written into it.', 'No prompt, rubric, condition of a transition, input, output, description, setup command or text of a skill is drawn', 'Every id in the drawing is made by Superglass, never from a word of a file.', 'A folder is drawn whole or not at all', 'A value that holds a line break is left out', 'a block after `>-` that YAML reads as one line is drawn as that line', 'The answer counts them by their kind where Superglass looks for each', 'it is not a count of everything that stays. No other value of a file is drawn either, and none of those is counted.', "is made from the diagram's name as for every new diagram", "A factory's name is never taken as the path of a file."])('says what the look never does: "%s"', (said) => {

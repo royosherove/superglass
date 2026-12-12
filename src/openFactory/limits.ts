@@ -28,6 +28,20 @@ export const FACTORY_FOLDER_LIMITS: FactoryFolderLimits = {
 }
 
 /**
+ * How much is said of what the Open Factory Spec refuses in the keys of a folder's files. One file may hold a
+ * hundred thousand keys that the spec does not know: all are counted, the first are kept for --json, and the
+ * first of those are printed.
+ */
+export interface SpecFindingsLimits {
+  /** Things that are printed, a line each. */
+  printed: number
+  /** Things that are kept, for --json. */
+  kept: number
+}
+
+export const SPEC_FINDINGS_LIMITS: SpecFindingsLimits = { printed: 20, kept: 1_000 }
+
+/**
  * How much a factory folder is drawn with. A folder that would need more is not drawn in part: nothing is made of
  * it. The figures keep the command within about ten seconds for a folder at the bound: arranging the lines takes
  * most of that time, and it grows faster than their count.

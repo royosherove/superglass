@@ -154,7 +154,7 @@ describe('why a factory folder is not looked at', () => {
   })
 
   it('says why nothing was made: the folder was only looked at, it could not be read whole, or it needs more than a drawing has', () => {
-    expect(NOTHING_MADE.dryRun).toBe('Nothing was made: --dry-run only says what the folder holds. It does not check the folder against the spec.')
+    expect(NOTHING_MADE.dryRun).toBe('Nothing was made: --dry-run reads the folder and writes nothing.')
     expect(NOTHING_MADE.notWhole).toBe('Nothing was made: a factory folder is drawn whole or not at all.')
     expect(tooLargeSaid(1204, 1, { shapes: 1000, lines: 4000 })).toBe('Nothing was made: this folder needs 1,204 shapes and 1 line, and a factory folder is drawn with 1,000 shapes and 4,000 lines at the most.')
   })

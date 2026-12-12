@@ -1,7 +1,7 @@
 import type { ArchDocument } from '../../model/types'
 import { linkSpec, startDiagram } from '../builder'
-import type { LinkSpec, Point } from '../builder'
-import { background, layerTint } from '../palette'
+import type { LinkSpec, Point, ShapeSpec } from '../builder'
+import { background, fill, layerTint, lineColor } from '../palette'
 
 /**
  * "A release, rolled out in steps": a city's bike share brings a new version of its rentals service into use
@@ -14,8 +14,8 @@ import { background, layerTint } from '../palette'
  *
  * A phase moves nothing, so a new server is a shape of its own, straight below the old one it replaces. With
  * all phases at once the drawing still reads as one picture: the old servers are the row north of the middle
- * line, the new ones the row south of it. Only the servers say a phase: a connector comes and goes with the
- * shapes it joins.
+ * line, the new ones the row south of it, green like the requests to and from them. Only the servers say a
+ * phase: a connector comes and goes with the shapes it joins.
  *
  * Requests go out on the outside and end in the middle: the old servers are reached along a line north of their
  * row, the new ones along a line south of theirs, and every server reaches the database along the middle line.
@@ -52,6 +52,10 @@ const REPLACED_IN = ['canary', 'midway', 'after', 'after'] as const
 const request: LinkSpec = { style: { dash: 'solid' } }
 /** What the monitor reads: dotted, and nothing travels along it. */
 const watched: LinkSpec = { style: { dash: 'dotted' }, flow: { enabled: false } }
+/** A server of the new version is green; a server of the old one keeps the colour the Library gives it. */
+const newVersion: Pick<ShapeSpec, 'style'> = { style: { fill: fill('green') } }
+/** A request to or from a server of the new version is green as well. */
+const toOrFromNew: LinkSpec = linkSpec(request, { style: { color: lineColor('green') } })
 
 export function releaseInSteps(theme?: string): ArchDocument {
   const d = startDiagram('A release, rolled out in steps', { background: background('blueprint'), shapeTheme: theme, picture: true })
@@ -80,12 +84,12 @@ export function releaseInSteps(theme?: string): ArchDocument {
     /** The lanes west and east of this pair of servers. */
     const [west, east] = [x - PITCH / 2, x + PITCH / 2]
     d.shape('rentals', `old_${n}`, { concept: 'service', label: `Old server ${n}`, at: [x, Z.old], until: phase })
-    d.shape('rentals', `new_${n}`, { concept: 'service', label: `New server ${n}`, at: [x, Z.fresh], phase })
+    d.shape('rentals', `new_${n}`, { ...newVersion, concept: 'service', label: `New server ${n}`, at: [x, Z.fresh], phase })
     d.link('balancer', `old_${n}`, linkSpec(request, { from: 'n', to: 'n', via: [[col(1), Z.above], [x, Z.above]] }))
-    d.link('balancer', `new_${n}`, linkSpec(request, { from: 'e', to: 'w', via: toNewServer(west) }))
+    d.link('balancer', `new_${n}`, linkSpec(toOrFromNew, { from: 'e', to: 'w', via: toNewServer(west) }))
     // On to the database: from an old server down the lane east of it, from a new server straight up, both onto the middle line.
     d.link(`old_${n}`, 'database', linkSpec(request, { from: 'e', to: 'w', via: [[east, Z.old], [east, Z.line]] }))
-    d.link(`new_${n}`, 'database', linkSpec(request, { from: 'n', to: 'w', via: [[x, Z.line]] }))
+    d.link(`new_${n}`, 'database', linkSpec(toOrFromNew, { from: 'n', to: 'w', via: [[x, Z.line]] }))
   })
 
   return d.build()

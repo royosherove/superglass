@@ -54,7 +54,7 @@ import { noteLive, noteWork, workingAt, workStill } from './workShown'
  * the moment of the three beats at rest (`restBeatsFrom`): at the foot of this file.
  */
 
-export { pictureRevision } from './playback'
+export { pictureRevision, runIsMoving } from './playback'
 
 /**
  * Moves the playhead by one frame. Call it from one `useFrame` with that frame's delta, and nowhere else.
