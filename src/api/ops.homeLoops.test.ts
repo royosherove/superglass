@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { HOME_LOOP_COLORS, homeLoopsOf, putHomeLoop } from '../model/homeLoop'
-import { withManyHomeLoops } from '../model/testing/homeLoops'
+import { dropHomeLoops, HOME_LOOP_COLORS, homeLoopsOf, putHomeLoop } from '../model/homeLoop'
+import { withLoopedDiagrams, withManyHomeLoops } from '../model/testing/homeLoops'
 import { liveDiagrams } from '../model/insideEnds'
 import type { ArchDocument } from '../model/types'
 import { LIMITS, parseDocument, serializeDocument } from '../model/validate'
@@ -292,5 +292,153 @@ describe('what the three operations leave in a drawing', () => {
     expect(homeLoopsOf(doc)).toHaveLength(LIMITS.loops)
     expect(parseDocument(serializeDocument(doc)).warnings).toEqual([])
     expect(refusal(doc, [{ op: 'addLoop', home: 's45', end: 's44' }])).toBe('ops[0] (addLoop): no more loops fit: a diagram keeps 2,000 and a document 20,000.')
+  })
+})
+
+const FULL = 'no more loops fit: a diagram keeps 2,000 and a document 20,000.'
+
+/** The sample with shapes s0 to s45 and loops among them (m0, m1, ...): its main diagram is this many loops short of full. */
+const shortOfFull = (short: number): ArchDocument => withManyHomeLoops(homeLoops(), LIMITS.loops - 3 - short)
+
+/** The document with as many full diagrams inside as leave room for one more diagram's loops, each opened from a shape of the main diagram: the end of a batch keeps them. */
+function besideFullDiagrams(doc: ArchDocument): ArchDocument {
+  withLoopedDiagrams(doc, LIMITS.loopsInAll / LIMITS.loops - 1, LIMITS.loops)
+  Object.keys(doc.diagrams ?? {}).forEach((id, at) => (doc.nodes[`s${at}`].explodesTo = id))
+  return doc
+}
+
+/** How many loops all the diagrams of a document hold. */
+const loopsInAll = (doc: ArchDocument): number => liveDiagrams(doc).reduce((sum, { content }) => sum + homeLoopsOf(content).length, 0)
+
+/** A loop from East, which wears the first colour, to a shape of the many. */
+const toMany = (end: string) => ({ op: 'addLoop', home: 'n_east', end })
+
+/** The loop that the sample lays as the nth new one from East: the colours go round from the second. */
+const fromEast = (nth: number, end: string) => ({ id: `h${nth}`, home: 'n_east', end, color: HOME_LOOP_COLORS[nth % HOME_LOOP_COLORS.length] })
+
+describe('a batch of loops answers as the same loops one batch each', () => {
+  it('a batch of four at a diagram three short of full lays three and is refused at its fourth', () => {
+    const doc = shortOfFull(3)
+    const four = ['s0', 's1', 's2', 's3'].map(toMany)
+    const three = homeLoopsOf(applyOps(doc, four.slice(0, 3)).doc)
+    expect(three).toHaveLength(LIMITS.loops)
+    expect(three.slice(-3)).toEqual([fromEast(1, 's0'), fromEast(2, 's1'), fromEast(3, 's2')])
+    expect(refusal(doc, four)).toBe(`ops[3] (addLoop): ${FULL}`)
+  })
+
+  it('a batch into the main diagram and into one inside a shape, at a document three short of full, is refused at its fourth', () => {
+    const doc = applyOps(besideFullDiagrams(shortOfFull(3)), [{ op: 'createSubDiagram', shape: 'n_home', name: 'Within' }, { op: 'addShape', label: 'In', id: 'n_in', diagram: 'Within' }, { op: 'addShape', label: 'Out', id: 'n_out', diagram: 'Within' }]).doc
+    expect(loopsInAll(doc)).toBe(LIMITS.loopsInAll - 3)
+    const four = [{ op: 'addLoop', home: 'In', end: 'Out', diagram: 'Within' }, toMany('s0'), { op: 'addLoop', home: 'Out', end: 'In', diagram: 'Within' }, toMany('s1')]
+    const three = applyOps(doc, four.slice(0, 3)).doc
+    expect(loopsInAll(three)).toBe(LIMITS.loopsInAll)
+    expect(homeLoopsOf(three).at(-1)).toEqual({ id: 'h2', home: 'n_east', end: 's0', color: HOME_LOOP_COLORS[1] })
+    expect(homeLoopsOf(three.diagrams![doc.nodes.n_home.explodesTo!])).toEqual([
+      { id: 'h1', home: 'n_in', end: 'n_out', color: HOME_LOOP_COLORS[0] },
+      { id: 'h3', home: 'n_out', end: 'n_in', color: HOME_LOOP_COLORS[1] },
+    ])
+    expect(refusal(doc, four)).toBe(`ops[3] (addLoop): ${FULL}`)
+  })
+
+  it('a loop that the batch removes makes room for one more', () => {
+    const doc = shortOfFull(2)
+    const ops = [toMany('s0'), toMany('s1'), { op: 'removeLoop', loop: 'm0' }, toMany('s2')]
+    const left = homeLoopsOf(applyOps(doc, ops).doc)
+    expect(left).toHaveLength(LIMITS.loops)
+    expect(left.slice(-3)).toEqual([fromEast(1, 's0'), fromEast(2, 's1'), fromEast(3, 's2')])
+    expect(refusal(doc, [...ops, toMany('s3')])).toBe(`ops[4] (addLoop): ${FULL}`)
+  })
+
+  it('the loops that went with a removed shape make room for as many', () => {
+    const doc = shortOfFull(2)
+    // s45 is the end of a loop from each of s0 to s43: 44 loops go with it.
+    const after = [...Array.from({ length: 43 }, (_, at) => toMany(`s${at + 2}`)), { op: 'addLoop', home: 'n_southwest', end: 's0' }]
+    const ops = [toMany('s0'), toMany('s1'), { op: 'removeShape', shape: 's45' }, ...after]
+    const { doc: out, results } = applyOps(doc, ops)
+    expect((results[2] as { removedLoops?: string[] }).removedLoops).toHaveLength(44)
+    const left = homeLoopsOf(out)
+    expect(left).toHaveLength(LIMITS.loops)
+    expect(left.slice(-46)).toEqual([...Array.from({ length: 45 }, (_, at) => fromEast(at + 1, `s${at}`)), { id: 'h46', home: 'n_southwest', end: 's0', color: HOME_LOOP_COLORS[0] }])
+    expect(refusal(doc, [...ops, { op: 'addLoop', home: 'n_southwest', end: 's1' }])).toBe(`ops[${ops.length}] (addLoop): ${FULL}`)
+  })
+
+  it('shapes that are wrapped take their loops out of the count', () => {
+    const { doc } = applyOps(shortOfFull(2), [toMany('s2'), toMany('s3'), { op: 'wrapShapes', shapes: ['s0', 's1'], label: 'Both', id: 'n_both' }, toMany('s4')])
+    expect(homeLoopsOf(doc).slice(-3)).toEqual([fromEast(1, 's2'), fromEast(2, 's3'), fromEast(3, 's4')])
+  })
+
+  it('a diagram that the batch makes counts into the document', () => {
+    const doc = besideFullDiagrams(shortOfFull(3))
+    const within = { diagram: 'Within' }
+    const ops = [toMany('s0'), toMany('s1'), { op: 'createSubDiagram', shape: 'n_home', name: 'Within' }, { op: 'addShape', label: 'In', id: 'n_in', ...within }, { op: 'addShape', label: 'Out', id: 'n_out', ...within }, { op: 'addLoop', home: 'In', end: 'Out', ...within }]
+    const { doc: out, results } = applyOps(doc, ops)
+    expect(loopsInAll(out)).toBe(LIMITS.loopsInAll)
+    expect(homeLoopsOf(out).slice(-2)).toEqual([fromEast(1, 's0'), fromEast(2, 's1')])
+    expect(homeLoopsOf(out.diagrams![results[2].id!])).toEqual([{ id: 'h3', home: 'n_in', end: 'n_out', color: HOME_LOOP_COLORS[0] }])
+    expect(refusal(doc, [...ops, { op: 'addLoop', home: 'Out', end: 'In', ...within }])).toBe(`ops[6] (addLoop): ${FULL}`)
+  })
+
+  it('hundreds of loops into two diagrams wear the colours they wear sent one batch each', () => {
+    const shapes = Array.from({ length: 14 }, (_, at) => `q${at}`)
+    const drawn = applyOps(homeLoops(), [{ op: 'createSubDiagram', shape: 'n_home' }, ...shapes.flatMap((id) => [{ op: 'addShape', id, label: id }, { op: 'addShape', id: `${id}_in`, label: `${id} inside`, diagram: 'g1' }])]).doc
+    const pairs = shapes.flatMap((home) => shapes.filter((end) => end !== home).map((end) => ({ home, end })))
+    const loops = pairs.flatMap(({ home, end }) => [{ op: 'addLoop', home, end }, { op: 'addLoop', home: `${home}_in`, end: `${end}_in`, diagram: 'g1' }])
+    const together = applyOps(drawn, loops).doc
+    const apart = loops.reduce((doc, loop) => applyOps(doc, [loop]).doc, drawn)
+    expect(homeLoopsOf(together)).toEqual(homeLoopsOf(apart))
+    expect(homeLoopsOf(together.diagrams!.g1)).toEqual(homeLoopsOf(apart.diagrams!.g1))
+    expect(homeLoopsOf(together.diagrams!.g1)).toHaveLength(pairs.length)
+    expect(new Set(homeLoopsOf(together).map((loop) => loop.color)).size).toBe(HOME_LOOP_COLORS.length)
+  })
+})
+
+describe('a batch leaves no more loops than a file keeps', () => {
+  const REFUSED = `ops[0] (batch): ${FULL}`
+
+  /** Wraps shapes into one: their loops are out of sight until the shape is unwrapped. */
+  const wrap = (shapes: string[]) => ({ op: 'wrapShapes', shapes, label: 'Both', id: 'n_both' })
+  const unwrap = { op: 'unwrapShape', shape: 'n_both' }
+
+  /** The sample with ten more shapes, each opening a diagram inside it, and as many loops in all as a document keeps. */
+  function fullDocument(): ArchDocument {
+    const doc = withLoopedDiagrams(withManyHomeLoops(homeLoops(), 90), LIMITS.loopsInAll / LIMITS.loops, LIMITS.loops)
+    const inside = Object.values(doc.diagrams ?? {})
+    inside.forEach((diagram, at) => (doc.nodes[`s${at}`].explodesTo = diagram.id))
+    dropHomeLoops(inside[0], homeLoopsOf(inside[0]).slice(0, homeLoopsOf(doc).length).map((loop) => loop.id))
+    return doc
+  }
+
+  it('wrapping shapes, adding loops and unwrapping at a full diagram is refused whole', () => {
+    const full = shortOfFull(0)
+    expect(homeLoopsOf(full)).toHaveLength(LIMITS.loops)
+    expect(refusal(full, [wrap(['s0', 's1']), ...['s2', 's3', 's4', 's5', 's6', 's7'].map(toMany), unwrap])).toBe(REFUSED)
+  })
+
+  it('wrapping shapes, adding loops and unwrapping at a full document is refused whole', () => {
+    const full = fullDocument()
+    expect(loopsInAll(full)).toBe(LIMITS.loopsInAll)
+    const two = [{ op: 'addLoop', home: 'n_north', end: 'n_southwest' }, { op: 'addLoop', home: 'n_southwest', end: 'n_north' }]
+    expect(refusal(full, two)).toBe(`ops[0] (addLoop): ${FULL}`)
+    expect(refusal(full, [wrap(['n_home', 'n_east']), ...two, unwrap])).toBe(REFUSED)
+  })
+
+  it('what is in order at a full diagram stays in order: a changed loop, one off and one on, a wrap and its unwrap', () => {
+    const full = shortOfFull(0)
+    const offAndOn = [{ op: 'removeLoop', loop: 'm100' }, toMany('s2')]
+    for (const ops of [[{ op: 'updateLoop', loop: 'm0', color: 'red' }], offAndOn, [wrap(['s0', 's1']), unwrap], [wrap(['s0', 's1']), ...offAndOn, unwrap]]) {
+      const { doc } = applyOps(full, ops)
+      expect(homeLoopsOf(doc)).toHaveLength(LIMITS.loops)
+      expect(parseDocument(serializeDocument(doc)).warnings).toEqual([])
+    }
+  })
+
+  it('a drawing that came with more loops than a diagram keeps is not locked: a batch that adds none is applied', () => {
+    const over = withManyHomeLoops(homeLoops(), LIMITS.loops)
+    const came = homeLoopsOf(over).length
+    expect(came).toBeGreaterThan(LIMITS.loops)
+    expect(homeLoopsOf(applyOps(over, [{ op: 'updateShape', shape: 'n_home', label: 'Home again' }]).doc)).toHaveLength(came)
+    expect(homeLoopsOf(applyOps(over, [wrap(['s0', 's1']), unwrap]).doc)).toHaveLength(came)
+    expect(homeLoopsOf(applyOps(over, [{ op: 'removeLoop', loop: 'm0' }]).doc)).toHaveLength(came - 1)
+    expect(refusal(over, [toMany('s0')])).toBe(`ops[0] (addLoop): ${FULL}`)
   })
 })

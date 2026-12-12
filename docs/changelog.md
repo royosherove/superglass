@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- The marker on what is selected can appear only after you go to an item: in Settings, under Look, set Appears
+  to After going to an item. It then appears when Go to, Go back, Go forward or a key that selects the next
+  shape took you there, not at every click.
 - The red flag on a changed shape now looks for a free place: it keeps clear of the red count of changes, of
   names and of a breakpoint's sign wherever there is room on its shape. Its pole is red, so it shows on a dark
   canvas too.

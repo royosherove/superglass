@@ -388,13 +388,13 @@ test('Settings, by keys alone: the switch beside the heading turns the marker of
   expect(JSON.parse((await kept()) ?? '{}')).toMatchObject({ shape: 'arrow', colour: '#cc79a7', pulses: 'off', size: 'large' })
 
   await toMarker(page)
-  // Enter opens the rows; the reset is the sixth stop behind the heading: the switch, the four rows, then the reset.
-  for (const key of ['Enter', 'Tab', 'Tab', 'Tab', 'Tab', 'Tab', 'Tab']) await page.keyboard.press(key)
+  // Enter opens the rows; the reset is the seventh stop behind the heading: the switch, the five rows, then the reset.
+  for (const key of ['Enter', 'Tab', 'Tab', 'Tab', 'Tab', 'Tab', 'Tab', 'Tab']) await page.keyboard.press(key)
   await expect(page.getByRole('button', { name: 'Reset the marker' })).toBeFocused()
   await page.keyboard.press('Enter')
   await expect.poll(kept).toBeNull()
   await expect(markerPart(page).shown).toBeChecked()
-  await expect(page.locator('section[data-settings-part="marker"] .k-select__value')).toHaveText(['Drop', 'When it arrives', 'Medium'])
+  await expect(page.locator('section[data-settings-part="marker"] .k-select__value')).toHaveText(['Drop', 'When it arrives', 'Medium', 'On every selection'])
 })
 
 /** How far the picture of the marker is lifted over its place now, in pixels: the plate's shift against where the marker stands, read from the scene. */
@@ -439,5 +439,49 @@ test('with Pulses kept at Always the marker still hops ten seconds after it came
   await page.mouse.click(at.x, at.y)
   await expect.poll(async () => (await read(page, other)).selected).toEqual([other])
   expect((await threeReadings(page)).lifts).toEqual([0, 0, 0])
+  expect(errors).toEqual([])
+})
+
+/** The marker has come to the shape and stands at it, once it has hopped. */
+async function standsAt(page: Page, id: string): Promise<void> {
+  await expect.poll(async () => (await read(page, id)).marker, `a marker is drawn on ${id}`).not.toBeNull()
+  const { marker, stage, selected } = await atRest(page, id)
+  expect(selected).toEqual([id])
+  const shape = await shapeAsDrawn(page, id)
+  expect(Math.hypot(stage.left + marker!.tip.x - shape.x, stage.top + marker!.tip.y - shape.y), `the marker of ${id} stands away from its shape`).toBeLessThan(AT_ITS_SHAPE)
+}
+
+test('with Appears kept at After going to an item a click on a shape draws no marker and the bar stands as with the marker off; Go to and the key that selects the next shape each draw the marker on the shape gone to; a click on another shape takes it away', async ({ page }) => {
+  await keeps(page, '{"shown":"always","appears":"going"}')
+  const errors = await openApp(page, EXAMPLE)
+  await clickShape(page)
+  await expect.poll(async () => (await read(page, SHAPE)).selected).toEqual([SHAPE])
+  await expect.poll(async () => (await read(page, SHAPE)).bar).not.toBeNull()
+  const { marker, bar, stage, zoom, depth } = await atRest(page)
+  const centre = await shapeOnPage(page, SHAPE)
+  expect(marker).toBeNull()
+  expect(Math.abs(centre.y - stage.top - (depth / 2) * zoom - OVER_THE_SHAPE - (bar ? bar.y + bar.height : 0))).toBeLessThan(9)
+  expect(await picturesUnderTheBar(page)).toBe(0)
+
+  // The dialog "Go to", from the menu Edit: a name typed, and Enter goes there.
+  const [goneTo] = await idsOf(page, ['Client app'])
+  const title = await page.evaluate(() => (window.__app.allCommands() as Array<{ id: string; title: string }>).find((command) => command.id === 'select.byName')!.title)
+  await page.getByRole('menubar').getByRole('menuitem', { name: 'Edit', exact: true }).click()
+  await page.getByRole('menuitem', { name: title }).click()
+  await expect(page.getByRole('dialog', { name: 'Go to' })).toBeVisible()
+  await page.keyboard.type('Client app')
+  await page.keyboard.press('Enter')
+  await standsAt(page, goneTo)
+
+  await page.keyboard.press('Tab')
+  await expect.poll(async () => (await read(page, goneTo)).selected[0]).not.toBe(goneTo)
+  const [next] = (await read(page, goneTo)).selected
+  await standsAt(page, next)
+
+  const another = next === SHAPE ? goneTo : SHAPE
+  const at = await shapeOnPage(page, another)
+  await page.mouse.click(at.x, at.y)
+  await expect.poll(async () => (await read(page, another)).selected).toEqual([another])
+  await expect.poll(async () => (await read(page, another)).marker).toBeNull()
   expect(errors).toEqual([])
 })

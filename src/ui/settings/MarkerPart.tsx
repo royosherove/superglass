@@ -1,6 +1,6 @@
-import { areDefaults, PULSES, SHAPES, SIZES } from '../../hereMarker/choice'
+import { APPEARS, areDefaults, PULSES, SHAPES, SIZES } from '../../hereMarker/choice'
 import { colourOn, READY_COLOURS } from '../../hereMarker/colours'
-import { COLOUR_ROW, COLOUR_SAYS, MARKER_TITLE, MARKER_WHOSE, PULSES_NAMES, PULSES_ROW, RESET_MARKER, SHAPE_NAMES, SHAPE_ROW, SIZE_NAMES, SIZE_ROW, STANDS_STILL } from '../../hereMarker/words'
+import { AFTER_GOING, APPEARS_NAMES, APPEARS_ROW, COLOUR_ROW, COLOUR_SAYS, MARKER_TITLE, MARKER_WHOSE, PULSES_NAMES, PULSES_ROW, RESET_MARKER, SHAPE_NAMES, SHAPE_ROW, SIZE_NAMES, SIZE_ROW, STANDS_STILL } from '../../hereMarker/words'
 import { useDoc } from '../../store/docStore'
 import { Button, ColorField, Field, Select } from '../kit'
 import { useLessMotionAsked } from './lessMotion'
@@ -20,7 +20,8 @@ function MarkerShown() {
 
 /**
  * The rows of the part "Marker on what is selected" of Settings, behind its heading (how the marker looks is a
- * person's own to choose): its form, its colour, when it pulses and how large it is. A choice holds at once.
+ * person's own to choose): its form, its colour, when it pulses, how large it is and when it appears. A choice
+ * holds at once.
  * While the marker is not shown the rows are greyed and keep their values. The last line says where the marker
  * never shows, and ends in the part's own reset, greyed while every choice is its default.
  */
@@ -58,6 +59,9 @@ export function MarkerPart() {
         </Field>
         <Field label={SIZE_ROW} className="settings__flag-row">
           <Select value={marker.size} disabled={off} options={SIZES.map((size) => ({ value: size, label: SIZE_NAMES[size] }))} onChange={(size) => chooseMarker('size', size)} />
+        </Field>
+        <Field label={APPEARS_ROW} hint={marker.appears === 'going' ? AFTER_GOING : undefined} className="settings__flag-row">
+          <Select value={marker.appears} disabled={off} options={APPEARS.map((appears) => ({ value: appears, label: APPEARS_NAMES[appears] }))} onChange={(appears) => chooseMarker('appears', appears)} />
         </Field>
       </div>
       <div className="settings__part-end">

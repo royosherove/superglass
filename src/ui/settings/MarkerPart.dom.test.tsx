@@ -3,10 +3,12 @@ import { act } from 'react'
 import type { Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DEFAULT_MARKER } from '../../hereMarker/choice'
-import { COLOUR_SAYS, MARKER_TITLE, MARKER_WHOSE, RESET_MARKER, STANDS_STILL } from '../../hereMarker/words'
+import { AFTER_GOING, COLOUR_SAYS, MARKER_TITLE, MARKER_WHOSE, RESET_MARKER, STANDS_STILL } from '../../hereMarker/words'
 import { memoryStorage } from '../../store/testkit'
 import { useUI } from '../../store/uiStore'
+import { TITLE } from '../../visited/words'
 import { countWhatIsInThePageAsOnScreen, placeInPage, takeOutOfPage } from '../agent/testing/panelDom'
+import { BY_NAME_DIALOG } from '../connectTo/words'
 import { chooseGesture, gesturesInUse, resetGestures } from './choices'
 import { chooseMarker, markerInUse, resetMarker } from './markerChoices'
 import { MARKER_PART } from './MarkerPart'
@@ -17,7 +19,7 @@ import { RESET } from './words'
 
 /**
  * The part "Marker on what is selected" as Settings draws it: one line as the dialog opens, its heading the
- * button that opens its rows and beside it the switch that shows or hides the marker; behind the line its four
+ * button that opens its rows and beside it the switch that shows or hides the marker; behind the line its five
  * rows in plain words, a choice that holds at once and is kept, the line that ends the rows, and the reset.
  */
 
@@ -48,7 +50,7 @@ function open(): void {
   if (rows().hidden) press(line())
 }
 
-/** Picks a choice of a row that is a list: 0 is "Shape", 1 is "Pulses", 2 is "Size". */
+/** Picks a choice of a row that is a list: 0 is "Shape", 1 is "Pulses", 2 is "Size", 3 is "Appears". */
 function pick(row: number, name: string): void {
   open()
   press(selects()[row])
@@ -122,9 +124,9 @@ describe('the part "Marker on what is selected" of Settings', () => {
     expect([line().getAttribute('aria-expanded'), rows().hidden]).toEqual(['false', true])
   })
 
-  it('has four rows behind its heading, and opens on a medium drop in the colour of the selection that is shown and pulses when it arrives', () => {
-    expect(rowNames()).toEqual(['Shape', 'Colour', 'Pulses', 'Size'])
-    expect([shown().checked, ...chosen()]).toEqual([true, 'Drop', 'When it arrives', 'Medium'])
+  it('has five rows behind its heading, and opens on a medium drop in the colour of the selection that is shown, pulses when it arrives and appears whenever something is selected', () => {
+    expect(rowNames()).toEqual(['Shape', 'Colour', 'Pulses', 'Size', 'Appears'])
+    expect([shown().checked, ...chosen()]).toEqual([true, 'Drop', 'When it arrives', 'Medium', 'On every selection'])
     expect(colour().getAttribute('aria-label')).toBe('Colour: Auto')
     expect(colour().querySelector('.k-colorfield__text')?.textContent).toBe('Auto')
   })
@@ -138,10 +140,10 @@ describe('the part "Marker on what is selected" of Settings', () => {
     press(shown())
     expect(markerInUse().shown).toBe('never')
     expect(kept()).toEqual({ ...DEFAULT_MARKER, shown: 'never', shape: 'arrow' })
-    expect([...selects().map((list) => list.disabled), colour().disabled]).toEqual([true, true, true, true])
-    expect(chosen()).toEqual(['Arrow', 'When it arrives', 'Medium'])
+    expect([...selects().map((list) => list.disabled), colour().disabled]).toEqual([true, true, true, true, true])
+    expect(chosen()).toEqual(['Arrow', 'When it arrives', 'Medium', 'On every selection'])
     press(shown())
-    expect([...selects().map((list) => list.disabled), colour().disabled]).toEqual([false, false, false, false])
+    expect([...selects().map((list) => list.disabled), colour().disabled]).toEqual([false, false, false, false, false])
   })
 
   it('offers a drop, a pin and an arrow under "Shape", each with its picture, and no "None"', () => {
@@ -206,6 +208,25 @@ describe('the part "Marker on what is selected" of Settings', () => {
     expect(chosen()[2]).toBe('Large')
   })
 
+  it('offers "On every selection" and "After going to an item" under "Appears", the last row, and holds a pick at once and keeps it', () => {
+    open()
+    press(selects()[3])
+    expect(offered().map((one) => one.textContent)).toEqual(['On every selection', 'After going to an item'])
+    press(offered()[1])
+    expect(markerInUse().appears).toBe('going')
+    expect(kept()).toEqual({ ...DEFAULT_MARKER, appears: 'going' })
+    expect(chosen()[3]).toBe('After going to an item')
+  })
+
+  it('says under "Appears" what a going is, by the names the app has for each way, only while "After going to an item" is chosen', () => {
+    expect(hints()).toEqual([COLOUR_SAYS])
+    pick(3, 'After going to an item')
+    expect(hints()).toEqual([COLOUR_SAYS, AFTER_GOING])
+    for (const name of [BY_NAME_DIALOG, TITLE.back, TITLE.forward]) expect(AFTER_GOING).toContain(name)
+    pick(3, 'On every selection')
+    expect(hints()).toEqual([COLOUR_SAYS])
+  })
+
   it('ends its rows with one line: where the marker never shows at the left, the part’s reset at the right; no sentence stands over the rows', () => {
     const end = rows().lastElementChild!
     expect([...end.children].map((one) => `${one.tagName}: ${one.textContent}`)).toEqual([`P: ${MARKER_WHOSE}`, `BUTTON: ${RESET_MARKER}`])
@@ -228,13 +249,14 @@ describe('the part "Marker on what is selected" of Settings', () => {
       chooseMarker('colour', '#cc79a7')
       chooseMarker('pulses', 'off')
       chooseMarker('size', 'large')
+      chooseMarker('appears', 'going')
       chooseGesture('pan', 'modDrag')
     })
     open()
     press(button(RESET_MARKER))
     expect(markerInUse()).toEqual(DEFAULT_MARKER)
     expect(localStorage.getItem(KEY)).toBeNull()
-    expect([shown().checked, ...chosen()]).toEqual([true, 'Drop', 'When it arrives', 'Medium'])
+    expect([shown().checked, ...chosen()]).toEqual([true, 'Drop', 'When it arrives', 'Medium', 'On every selection'])
     expect(gesturesInUse().pan).toBe('modDrag')
   })
 

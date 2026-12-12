@@ -42,6 +42,25 @@ describe('which item bears the marker', () => {
     expect(bearerOf({ pointedOut: null, ringed: null, nodeIds: [], edgeIds: [] })).toBeNull()
   })
 
+  it('is what is selected only while a going selected it, where the marker appears after going to an item', () => {
+    const asked = { pointedOut: null, ringed: null, ...selection, appears: 'going' as const }
+    expect(bearerOf(asked)).toBeNull()
+    expect(bearerOf({ ...asked, byGoing: false })).toBeNull()
+    expect(bearerOf({ ...asked, byGoing: true })).toEqual({ id: 'c', kind: 'shape', by: 'selected' })
+    expect(bearerOf({ ...asked, nodeIds: [], byGoing: true })).toEqual({ id: 'f', kind: 'connector', by: 'selected' })
+  })
+
+  it('is what is selected, whether a going selected it or not, where the marker appears whenever something is selected', () => {
+    for (const byGoing of [true, false]) expect(bearerOf({ pointedOut: null, ringed: null, ...selection, appears: 'selecting', byGoing })).toEqual({ id: 'c', kind: 'shape', by: 'selected' })
+  })
+
+  it('is a shape pointed out, or shown by a going that selected nothing, as ever: whatever selected what is selected', () => {
+    for (const byGoing of [true, false]) {
+      expect(bearerOf({ pointedOut: null, ringed: 'gone-to', ...selection, appears: 'going', byGoing })).toEqual({ id: 'gone-to', kind: 'shape', by: 'ringed' })
+      expect(bearerOf({ pointedOut: 'neighbour', ringed: 'gone-to', ...selection, appears: 'going', byGoing })).toEqual({ id: 'neighbour', kind: 'shape', by: 'pointed' })
+    }
+  })
+
   it('counts the shapes and the connectors that are selected', () => {
     expect(countOf({ id: 'c', kind: 'shape', by: 'selected' }, selection.nodeIds, selection.edgeIds)).toBe(5)
   })

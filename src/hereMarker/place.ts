@@ -1,5 +1,6 @@
 import type { ID, Vec3 } from '../model/types'
-import type { Pulses } from './choice'
+import { DEFAULT_MARKER } from './choice'
+import type { Appears, Pulses } from './choice'
 
 /**
  * Where the marker on what is selected stands: a drop above the item, as a map marks "you are here", so that
@@ -34,12 +35,15 @@ export interface Bearer {
 /**
  * THE ACTIVE ITEM: the shape another part of the app points out; else the shape a going has just shown (while
  * presenting, or a shape out of hand: such a going selects nothing and leaves the old selection as it was, so
- * it comes before the selection); else the shape selected last; else the connector selected last.
+ * it comes before the selection); else the shape selected last; else the connector selected last. Where a
+ * person chose that the marker appears after a going (`appears`), what is selected bears it only while a going
+ * selected it (`byGoing`).
  */
-export function bearerOf(asked: { pointedOut: ID | null; ringed: ID | null; nodeIds: readonly ID[]; edgeIds: readonly ID[] }): Bearer | null {
-  const { pointedOut, ringed, nodeIds, edgeIds } = asked
+export function bearerOf(asked: { pointedOut: ID | null; ringed: ID | null; nodeIds: readonly ID[]; edgeIds: readonly ID[]; appears?: Appears; byGoing?: boolean }): Bearer | null {
+  const { pointedOut, ringed, nodeIds, edgeIds, appears = DEFAULT_MARKER.appears, byGoing = false } = asked
   if (pointedOut !== null) return { id: pointedOut, kind: 'shape', by: 'pointed' }
   if (ringed !== null) return { id: ringed, kind: 'shape', by: 'ringed' }
+  if (appears === 'going' && !byGoing) return null
   if (nodeIds.length > 0) return { id: nodeIds[nodeIds.length - 1], kind: 'shape', by: 'selected' }
   if (edgeIds.length > 0) return { id: edgeIds[edgeIds.length - 1], kind: 'connector', by: 'selected' }
   return null

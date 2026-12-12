@@ -2775,8 +2775,9 @@ Tutorials get a person who is new to the app started, one feature at a time.
   and the readable names, the tutorials' own key and the welcome card's); every reader of the browser's
   storage is answered alike).
   `superglass.marker` (src/ui/settings/markerChoices.ts): the marker on what is selected; rules in src/hereMarker
-  (pure), the stage's plate in src/scene/hereMarker; its box is the book's owner `'here'`, in no answer of
-  `textBoxes()`.
+  (pure), the stage's plate in src/scene/hereMarker; what is selected bears it always, or only while a going
+  selected it (`selectedByGoing`, src/commands/selectedByGoing.ts); its box is the book's owner `'here'`, in
+  no answer of `textBoxes()`.
   The size of the interface text is a person's own choice of Settings: one of four steps
   (src/ui/settings/textSizeChoice.ts, the one list of the sizes) kept under `superglass.textSize`. The kept choice
   (textSizeChoices.ts) writes the five `--text-*` properties in whole px and `data-text-size` on the page's root

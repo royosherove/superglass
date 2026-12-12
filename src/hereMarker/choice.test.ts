@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { areDefaults, DEFAULT_MARKER, PULSES, read, SHAPES, SHOWN, SIZES, withChoice } from './choice'
+import { APPEARS, areDefaults, DEFAULT_MARKER, PULSES, read, SHAPES, SHOWN, SIZES, withChoice } from './choice'
 import type { Marker } from './choice'
 
-const CHOSEN: Marker = { shown: 'never', shape: 'arrow', colour: '#cc79a7', size: 'large', pulses: 'off' }
+const CHOSEN: Marker = { shown: 'never', shape: 'arrow', colour: '#cc79a7', size: 'large', pulses: 'off', appears: 'going' }
 
 describe('the marker as a person chose it', () => {
   it('is, until a person chooses, a drop of the middle size in the colour of the selection that shows always and hops as it arrives', () => {
-    expect(DEFAULT_MARKER).toEqual({ shown: 'always', shape: 'drop', colour: 'auto', size: 'medium', pulses: 'arriving' })
+    expect(DEFAULT_MARKER).toEqual({ shown: 'always', shape: 'drop', colour: 'auto', size: 'medium', pulses: 'arriving', appears: 'selecting' })
     expect(areDefaults(DEFAULT_MARKER)).toBe(true)
   })
 
@@ -14,11 +14,20 @@ describe('the marker as a person chose it', () => {
     expect(PULSES).toEqual(['arriving', 'showing', 'off'])
   })
 
+  it('offers two moments to appear: whenever something is selected, and after a going', () => {
+    expect(APPEARS).toEqual(['selecting', 'going'])
+  })
+
+  it('reads a choice kept before the marker could wait for a going whole, with that field at its default', () => {
+    expect(read({ shown: 'never', shape: 'arrow', colour: '#cc79a7', size: 'large', pulses: 'off' })).toEqual({ ...CHOSEN, appears: 'selecting' })
+  })
+
   it('reads every value each field offers', () => {
     for (const shown of SHOWN) expect(read({ shown }).shown).toBe(shown)
     for (const shape of SHAPES) expect(read({ shape }).shape).toBe(shape)
     for (const size of SIZES) expect(read({ size }).size).toBe(size)
     for (const pulses of PULSES) expect(read({ pulses }).pulses).toBe(pulses)
+    for (const appears of APPEARS) expect(read({ appears }).appears).toBe(appears)
     expect(read({ colour: 'auto' }).colour).toBe('auto')
   })
 
@@ -32,7 +41,7 @@ describe('the marker as a person chose it', () => {
   })
 
   it('gives a field with an unknown value its default, and the other fields keep theirs', () => {
-    const unknown: Record<keyof Marker, unknown> = { shown: 'going', shape: 'ring', colour: 'red', size: 'huge', pulses: 'always' }
+    const unknown: Record<keyof Marker, unknown> = { shown: 'going', shape: 'ring', colour: 'red', size: 'huge', pulses: 'always', appears: 'never' }
     for (const field of Object.keys(unknown) as (keyof Marker)[]) {
       const kept = read({ ...CHOSEN, [field]: unknown[field] })
       expect(kept).toEqual({ ...CHOSEN, [field]: DEFAULT_MARKER[field] })

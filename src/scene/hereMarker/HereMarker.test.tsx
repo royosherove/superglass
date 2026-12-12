@@ -14,6 +14,7 @@ vi.mock('../../ui/find/go', () => ({ ringedForTheRoom: () => going.ringed }))
 
 import { HOP_MS, HOP_PX, HOPS, TIP_GAP } from '../../hereMarker/place'
 import type { Box } from '../../hereMarker/place'
+import { selectWhereTheyStand } from '../../commands/context'
 import { createDocument, createEdge, createLayer, createNode } from '../../model/defaults'
 import { nodeStandingTopY } from '../../model/geometry'
 import type { ArchDocument } from '../../model/types'
@@ -262,6 +263,33 @@ describe('where no marker is drawn', () => {
     frame()
     expect(marker()).toBeNull()
     act(() => chooseMarker('shown', 'always'))
+    frame()
+    expect(marker()).not.toBeNull()
+  })
+
+  it('is none, and no box is said, on what the store selected where the marker appears after going to an item; a going draws it and says its box', () => {
+    chooseMarker('appears', 'going')
+    mount()
+    select(['b'])
+    expect(marker()).toBeNull()
+    expect(textBoxesOf('here')).toEqual([])
+    act(() => selectWhereTheyStand(['b']))
+    frame()
+    expect(textBoxesOf('here')).toEqual([stands().box])
+    select(['c'])
+    expect(marker()).toBeNull()
+    expect(textBoxesOf('here')).toEqual([])
+  })
+
+  it('comes and goes at once with the choice of when it appears, which asks the stage for a frame', () => {
+    mount()
+    select(['b'])
+    vi.mocked(invalidate).mockClear()
+    act(() => chooseMarker('appears', 'going'))
+    expect(invalidate).toHaveBeenCalled()
+    frame()
+    expect(marker()).toBeNull()
+    act(() => chooseMarker('appears', 'selecting'))
     frame()
     expect(marker()).not.toBeNull()
   })

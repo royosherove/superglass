@@ -28,7 +28,7 @@ describe('the marker a person chose, as this browser keeps it', () => {
 
   it('is what the browser kept, read once: the same object at every asking', async () => {
     const page = await pageWith('{"shown":"never","shape":"arrow","colour":"#cc79a7","size":"large","pulses":"off"}')
-    expect(page.markerInUse()).toEqual({ shown: 'never', shape: 'arrow', colour: '#cc79a7', size: 'large', pulses: 'off' })
+    expect(page.markerInUse()).toEqual({ shown: 'never', shape: 'arrow', colour: '#cc79a7', size: 'large', pulses: 'off', appears: 'selecting' })
     localStorage.setItem(KEY, '{"shape":"pin"}')
     expect(page.markerInUse()).toBe(page.markerInUse())
     expect(page.markerInUse().shape).toBe('arrow')

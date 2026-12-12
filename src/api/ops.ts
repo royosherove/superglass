@@ -49,8 +49,9 @@ import { keepSheet } from '../model/layerSheet'
 import { applyWrap, planWrap, wrapShape } from '../model/wrap'
 import { applyUnwrap, planUnwrap, unwrapRefusal, wayOutFor } from '../model/unwrap'
 import { EXPLAIN_TITLES, explainItems, explanationOf, sameWords, withoutUnshown } from '../model/explanation'
-import { createHomeLoop, dropHomeLoops, homeLoopsOf, patchedHomeLoop, putHomeLoop, whyNoHomeLoop, withoutLostHomeLoops } from '../model/homeLoop'
-import { insideShape } from '../model/insideEnds'
+import { countHomeLoops, createHomeLoop, dropHomeLoops, homeLoopsOf, patchedHomeLoop, putHomeLoop, whyNoHomeLoop, withoutLostHomeLoops } from '../model/homeLoop'
+import type { HomeLoopCounts } from '../model/homeLoop'
+import { insideShape, liveDiagrams } from '../model/insideEnds'
 import { reversedInPlace } from '../model/reverse'
 import { markStartView, startViewOf } from '../model/startView'
 import { readingOrder } from '../commands/navigate'
@@ -115,7 +116,7 @@ import { removeDecisionNamed, setDecision as setDecisionBy } from './decisions'
 import type { DecisionDoor } from './decisions'
 import { explanationField, heldByHandAlone } from './explanationField'
 import { didYouMean, distance, Fields, insideCurlyMarks, isRecord, isUsableId, LONGEST_SHOWN, OpError, show, showLines, showWhole } from './fields'
-import { homeLoopAdded, homeLoopListed, homeLoopRefused, homeLoopRemoved, homeLoopUpdated, noHomeLoopBetween, noHomeLoopCalled, noHomeLoopRef, NOTHING_TO_CHANGE, REVERSE_BESIDE_AN_END } from './homeLoopSaid'
+import { homeLoopAdded, homeLoopListed, homeLoopRefused, homeLoopRemoved, homeLoopUpdated, noHomeLoopBetween, noHomeLoopCalled, noHomeLoopRef, NO_MORE_LOOPS_FIT, NOTHING_TO_CHANGE, REVERSE_BESIDE_AN_END } from './homeLoopSaid'
 import type { LoopShapesSaid } from './homeLoopSaid'
 import { oneLine, quoted, saidApart, sayShape } from './labelSaid'
 import type { Fail, Roads } from './fields'
@@ -1213,6 +1214,8 @@ interface Context {
   unexplained: Map<ID, Explanation>
   /** How many explanations this batch has written so far: no batch writes more than a drawing holds. */
   written: { explanations: number }
+  /** The loops of the working copy counted once, while one addLoop follows another; absent, a loop is counted as it comes. Only addLoop reads it. */
+  loopCounts?: HomeLoopCounts
   /** The interface the batch draws for: what `connect` gives a new connector, and what `reverse` lays and says of a run (12.1). */
   interface: 'factory' | 'basic'
   warnings: string[]
@@ -3189,9 +3192,9 @@ const addLoop: Handler = (c, f, scope) => {
   const id = idFor(c, f, 'h')
   f.finish()
   // The model decides, and answers no loop without a reason: it is asked why only then.
-  const loop = createHomeLoop(scope.content, { id, home: home.id, end: end.id, color }, c.doc)
-  if (!loop) return c.fail(homeLoopRefused(whyNoHomeLoop(scope.content, home.id, end.id, undefined, c.doc), loopShapes(home, end)))
-  putHomeLoop(scope.content, loop)
+  const loop = createHomeLoop(scope.content, { id, home: home.id, end: end.id, color }, c.doc, c.loopCounts)
+  if (!loop) return c.fail(homeLoopRefused(whyNoHomeLoop(scope.content, home.id, end.id, undefined, c.doc, c.loopCounts), loopShapes(home, end)))
+  putHomeLoop(scope.content, loop, c.loopCounts)
   return { op: 'addLoop', id, say: homeLoopAdded(id, sayShape(home), sayShape(end)) }
 }
 
@@ -4988,6 +4991,30 @@ function withoutLayersLeft(c: Context, stood: ReadonlyMap<Stack, Record<ID, numb
   return said.length === 0 ? result : { ...result, say: [result.say, ...said].filter(Boolean).join(' ') }
 }
 
+/** How many loops stand in each diagram of a document, by the diagram's id (null: the main diagram). */
+function loopsStanding(doc: ArchDocument): Map<ID | null, number> {
+  return new Map(liveDiagrams(doc).map(({ id, content }) => [id, homeLoopsOf(content).length]))
+}
+
+const inAll = (standing: Map<ID | null, number>): number => [...standing.values()].reduce((sum, held) => sum + held, 0)
+
+/**
+ * Whether a batch left more loops than a file keeps, in one diagram or in all of them together, and more than
+ * stood there before it: the next reading of the file would leave the rest out. What stood before is counted
+ * only where a bound is passed; a drawing that came with more than a bound is not locked.
+ */
+function leftTooManyLoops(before: ArchDocument, left: ArchDocument): boolean {
+  const { loops: aDiagramKeeps, loopsInAll: aDocumentKeeps } = LIMITS
+  const now = loopsStanding(left)
+  const over = [...now].filter(([, held]) => held > aDiagramKeeps)
+  if (over.length === 0 && inAll(now) <= aDocumentKeeps) return false
+  const stood = loopsStanding(before)
+  return over.some(([id, held]) => held > (stood.get(id) ?? 0)) || (inAll(now) > aDocumentKeeps && inAll(now) > inAll(stood))
+}
+
+/** The name of an operation as it was sent, or '' where it has none. */
+const opName = (raw: unknown): string => (isRecord(raw) && typeof raw.op === 'string' ? raw.op : '')
+
 /**
  * Applies a batch of operations to a document and returns the new document. Pure: the document passed in is not
  * changed, and nothing is applied when any op fails.
@@ -5016,9 +5043,10 @@ export function applyOps(doc: ArchDocument, ops: readonly unknown[], opts: Apply
   const scenariosSet = new Set<ID>()
   const unexplained = new Map<ID, Explanation>()
   const written = { explanations: 0 }
+  let loopCounts: HomeLoopCounts | undefined
 
   ops.forEach((raw, index) => {
-    const name = isRecord(raw) && typeof raw.op === 'string' ? raw.op : ''
+    const name = opName(raw)
     const fail: Fail = (message) => {
       throw new OpError(index, name || 'unknown', message)
     }
@@ -5027,7 +5055,12 @@ export function applyOps(doc: ArchDocument, ops: readonly unknown[], opts: Apply
       // A text of more than a message says back is no slip of a name: it is not measured against the operations' names.
       fail(`${name ? `there is no operation called ${show(name)}.${name.length > LONGEST_SHOWN ? '' : didYouMean(name, OP_NAMES)}` : 'the "op" field is missing.'} Operations: ${OP_NAMES.join(', ')}.`)
     }
-    const c: Context = { doc: work, ids, placedForYou, scenariosSet, unexplained, written, interface: drawsFor, warnings, index, fail, several: fail, warn: (message) => warnings.push(`ops[${index}] (${name}): ${message}`) }
+    // Counts of the loops are true only while nothing but addLoop ran since they were made: any other operation
+    // may bring or take a shape, a loop or a diagram. They are made where a second addLoop follows: one count costs
+    // more than one loop counted as it comes, so a loop alone among other operations asks for none.
+    if (name !== 'addLoop') loopCounts = undefined
+    else if (opName(ops[index + 1]) === 'addLoop') loopCounts ??= countHomeLoops(work)
+    const c: Context = { doc: work, ids, placedForYou, scenariosSet, unexplained, written, loopCounts, interface: drawsFor, warnings, index, fail, several: fail, warn: (message) => warnings.push(`ops[${index}] (${name}): ${message}`) }
     const f = new Fields(raw as Record<string, unknown>, fail, '', name === 'setScenario' ? SCENARIO_ROADS : ROADS)
     f.peek('op')
     const stood = thingsStanding(work)
@@ -5057,6 +5090,8 @@ export function applyOps(doc: ArchDocument, ops: readonly unknown[], opts: Apply
   if (explanations > LIMITS.explanations && explanations > Object.keys(doc.explanations ?? {}).length) {
     throw new OpError(0, 'batch', `this batch would leave the drawing with ${counted(explanations)} explanations, and a drawing holds ${counted(LIMITS.explanations)} at the most: the rest would be left out when its file is next read. ${SHARE_ONE_EXPLANATION}`)
   }
+  // Nor does a file keep more loops than so many: a batch may not leave more than stood before it.
+  if (leftTooManyLoops(start, left)) throw new OpError(0, 'batch', NO_MORE_LOOPS_FIT)
   // And a decision keeps the name that each thing it is about has now, as it does after every edit on the page.
   return { doc: followDecisions(start, left), results, warnings }
 }

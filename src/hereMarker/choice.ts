@@ -3,7 +3,7 @@ import type { AutoColor } from '../model/types'
 
 /**
  * The marker on what is selected, as a person chose it in the settings: which shape it has, whether it
- * pulses, and its colours. The choice is the person's and
+ * pulses, when it appears, and its colours. The choice is the person's and
  * is kept in their browser: nothing of it is in a drawing, and no agent sees it.
  */
 
@@ -12,11 +12,14 @@ export const SHAPES = ['drop', 'pin', 'arrow'] as const
 export const SIZES = ['small', 'medium', 'large'] as const
 /** A list from its first day, so that "for as long as it shows" came as one more value and no new control. */
 export const PULSES = ['arriving', 'showing', 'off'] as const
+/** When what is selected bears the marker: whenever it is selected, or only after a going selected it. */
+export const APPEARS = ['selecting', 'going'] as const
 
 export type Shown = (typeof SHOWN)[number]
 export type MarkerShape = (typeof SHAPES)[number]
 export type MarkerSize = (typeof SIZES)[number]
 export type Pulses = (typeof PULSES)[number]
+export type Appears = (typeof APPEARS)[number]
 
 export interface Marker {
   shown: Shown
@@ -26,9 +29,11 @@ export interface Marker {
   size: MarkerSize
   /** `'arriving'`: it hops when it comes to an item, then stands. `'showing'`: it hops for as long as it shows. */
   pulses: Pulses
+  /** `'selecting'`: on what is selected, however it was selected. `'going'`: only on what a going selected (Go to, Go back, a key that walks to the next item), until the selection changes. */
+  appears: Appears
 }
 
-export const DEFAULT_MARKER: Marker = { shown: 'always', shape: 'drop', colour: 'auto', size: 'medium', pulses: 'arriving' }
+export const DEFAULT_MARKER: Marker = { shown: 'always', shape: 'drop', colour: 'auto', size: 'medium', pulses: 'arriving', appears: 'selecting' }
 
 const FIELDS = Object.keys(DEFAULT_MARKER) as ReadonlyArray<keyof Marker>
 
@@ -54,6 +59,7 @@ export function read(kept: unknown): Marker {
     colour: colourKept(fields.colour),
     size: oneOf(SIZES, fields.size, DEFAULT_MARKER.size),
     pulses: oneOf(PULSES, fields.pulses, DEFAULT_MARKER.pulses),
+    appears: oneOf(APPEARS, fields.appears, DEFAULT_MARKER.appears),
   }
 }
 

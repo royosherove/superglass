@@ -5,8 +5,10 @@ const going = vi.hoisted(() => ({ ringed: null as string | null }))
 vi.mock('../../ui/find/go', () => ({ ringedForTheRoom: () => going.ringed }))
 vi.mock('../bridge', () => ({ invalidate: vi.fn() }))
 
+import { goingSelected } from '../../commands/selectedByGoing'
 import { useUI } from '../../store/uiStore'
 import type { GestureKind } from '../../store/uiStore'
+import { chooseMarker, resetMarker } from '../../ui/settings/markerChoices'
 import { bearerNow, STANDS_BACK, strengthNow } from './bearing'
 import { pointOut } from './pointOut'
 
@@ -15,6 +17,7 @@ const select = (nodeIds: string[], edgeIds: string[] = []): void => useUI.setSta
 afterEach(() => {
   going.ringed = null
   pointOut(null)
+  resetMarker()
   useUI.setState({ selection: { nodeIds: [], edgeIds: [] }, gesture: null, editing: null })
 })
 
@@ -45,6 +48,25 @@ describe('the item that bears the marker now', () => {
     expect(bearerNow()).toEqual({ id: 'neighbour', kind: 'shape', by: 'pointed' })
     pointOut(null)
     expect(bearerNow()?.id).toBe('task-board')
+  })
+
+  it('is what is selected only while a going selected it, where a person chose that the marker appears after going to an item', () => {
+    chooseMarker('appears', 'going')
+    select(['bedrock'])
+    expect(bearerNow()).toBeNull()
+    goingSelected(useUI.getState().selection)
+    expect(bearerNow()).toEqual({ id: 'bedrock', kind: 'shape', by: 'selected' })
+    select(['bedrock'])
+    expect(bearerNow()).toBeNull()
+  })
+
+  it('is a shape that a going shows without selecting it, or that is pointed out, also where the marker appears after going to an item', () => {
+    chooseMarker('appears', 'going')
+    select(['bedrock'])
+    going.ringed = 'task-board'
+    expect(bearerNow()).toEqual({ id: 'task-board', kind: 'shape', by: 'ringed' })
+    pointOut('neighbour')
+    expect(bearerNow()).toEqual({ id: 'neighbour', kind: 'shape', by: 'pointed' })
   })
 })
 

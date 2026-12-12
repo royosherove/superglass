@@ -21,6 +21,11 @@ const OUT_AND_BACK = 'a loop goes from one shape out to another and back'
 
 const counted = (limit: number): string => limit.toLocaleString('en-US')
 
+const { loops: IN_A_DIAGRAM, loopsInAll: IN_A_DOCUMENT } = LIMITS
+
+/** A diagram or a document holds as many loops as a file keeps: said of one loop more, and of a batch that would leave more. */
+export const NO_MORE_LOOPS_FIT = `no more loops fit: a diagram keeps ${counted(IN_A_DIAGRAM)} and a document ${counted(IN_A_DOCUMENT)}.`
+
 /**
  * Why an operation lays no loop: the reason of the model (`whyNoHomeLoop`) as the one sentence of every door.
  * Null is a loop that the model made none of without naming a rule: what it was given as a colour is none.
@@ -36,10 +41,8 @@ export function homeLoopRefused(no: NoHomeLoop | { why: 'full' } | null, { home,
       return selfConnects ? `${OUT_AND_BACK}. To connect ${home} to itself, use "connect" with "from" and "to" the same.` : `${OUT_AND_BACK}: "home" and "end" are both ${home}.`
     case 'taken':
       return `there is already a loop from ${home} to ${end} (${no.by}).`
-    case 'full': {
-      const { loops: inADiagram, loopsInAll: inADocument } = LIMITS
-      return `no more loops fit: a diagram keeps ${counted(inADiagram)} and a document ${counted(inADocument)}.`
-    }
+    case 'full':
+      return NO_MORE_LOOPS_FIT
   }
 }
 

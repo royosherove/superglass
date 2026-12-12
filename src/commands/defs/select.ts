@@ -2,7 +2,7 @@ import { layerById } from '../../model/layers'
 import type { ID } from '../../model/types'
 import { isLayerInert, isNodeShown } from '../../store/selectors'
 import { useUI } from '../../store/uiStore'
-import { currentDoc, keyHint, reachableEdges, reachableNodes, selectFromKeyboard, toast } from '../context'
+import { currentDoc, keyHint, reachableEdges, reachableNodes, selectFromKeyboard, selectWhereTheyStand, toast } from '../context'
 import { holdSelection, isHoldingSelection } from '../hold'
 import { inFactory } from '../interface'
 import type { CommandDef } from '../meta'
@@ -65,7 +65,7 @@ function cycle(direction: 1 | -1): void {
   if (nodeIds.length === 0 && edgeIds.length > 0) {
     const edges = edgeReadingOrder(currentDoc(), reachableEdges())
     const next = stepIn(edges, edgeIds[edgeIds.length - 1], direction)
-    if (next) ui.select({ edgeIds: [next.id] })
+    if (next) selectWhereTheyStand([], [next.id])
     return
   }
   const stops = tabStops()

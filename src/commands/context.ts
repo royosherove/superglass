@@ -13,6 +13,7 @@ import { useUI } from '../store/uiStore'
 import { NAME_ROOM_ALONE, shortName } from '../ui/phases/words'
 import { heldSelection, holdingSelection } from './hold'
 import { shortcutLabel } from './registry'
+import { goingSelected } from './selectedByGoing'
 
 /**
  * What commands need to know about "right now": the document, the selection, where new things go.
@@ -113,6 +114,8 @@ export function reachableEdges(): EdgeItem[] {
  *
  * While the selection is being added to (`select.add`, ./hold.ts) a single shape arrived at this way joins what
  * is kept instead of replacing it, and comes last: it is the one the next step is taken from.
+ *
+ * Every going to an item selects through here, and here alone it is said that a going selected (./selectedByGoing.ts).
  */
 export function selectWhereTheyStand(nodeIds: readonly ID[], edgeIds: readonly ID[] = []): void {
   const ui = useUI.getState()
@@ -127,6 +130,7 @@ export function selectWhereTheyStand(nodeIds: readonly ID[], edgeIds: readonly I
   }
   const last = currentDoc().nodes[nodeIds[nodeIds.length - 1]]
   if (last && last.layerId !== ui.activeLayerId) ui.setActiveLayer(last.layerId)
+  goingSelected(useUI.getState().selection)
 }
 
 /** Selects shapes from the keyboard (`selectWhereTheyStand`) and follows them: the view pans if they are off the stage. */
