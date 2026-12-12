@@ -1,5 +1,5 @@
 import { X } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import type { ClipboardEvent, FocusEvent, KeyboardEvent, ReactNode } from 'react'
 import type { Need } from '../../definition/map'
 import { FACT, asKey, needFact } from '../../definition/words'
@@ -13,10 +13,10 @@ import { Button, Field, IconButton, MenuButton, NumberField, Segmented, Select, 
 import type { MenuItem, SelectOption } from '../kit'
 import { HOW_MANY_ANSWERS, WHO_DECIDES_ANSWERS } from './answers'
 import { FLAG, MOST_COUNT, countPasted, countSaid, needsShown } from './needs'
-import type { NeedRow } from './needs'
+import type { AmountEntry, NeedRow } from './needs'
 import { isToSay, sayToSlots } from './say'
 import { useMap } from './useMap'
-import { ADD, ADD_A_NEED, ANOTHER_NEED, DO_NOT_ADD, HOW_MANY, KEY, KEY_NAME, MORE_NEEDS, NO, VALUE, VALUE_NAME, WHO_DECIDES_MEANS, YES, fullSays, removeNeed } from './words'
+import { ADD, ADD_A_NEED, ANOTHER_NEED, DO_NOT_ADD, HOW_MANY, KEY, KEY_NAME, MORE_NEEDS, NO, VALUE, VALUE_NAME, WHO_DECIDES_MEANS, YES, fullSays, removeNeed, unitWord } from './words'
 
 /**
  * THE FIELDS OF THE PART "What it needs" (the list of what a shape has: ../inspector/shapeParts.tsx), for slots
@@ -24,7 +24,7 @@ import { ADD, ADD_A_NEED, ANOTHER_NEED, DO_NOT_ADD, HOW_MANY, KEY, KEY_NAME, MOR
  * ./needs.ts's; a row writes a fact of the slots as "About it" writes one (./say.ts): every other fact stays.
  * Every row stands under its name: the longest word of a list, and most of what a field says in grey of how a
  * value is stated, are then read whole in the right bar. A need is entered by its kind: a flag and a word are
- * picked, a count is a number, every other kind is typed as text.
+ * picked, a count is a number, an amount is a number with its unit beside it, every other kind is typed as text.
  */
 
 /** The menu "Add a need", as `data-menu` names it. */
@@ -36,8 +36,16 @@ const KEY_ROOM = FACTORY_LIMITS.factName - needFact('').length
 /** Lets a list take the room beside the cross at its row's end. */
 const GROWS = { flex: '1 1 auto', minWidth: 0 } as const
 
-/** A count's field with the words that may stand in its place beside it. */
+/** A number's field with what stands beside it: the words that may stand in its place. */
 const BESIDE = { display: 'flex', alignItems: 'center', gap: 'var(--sp-2)' } as const
+
+/** An amount's row: the words that may stand in the number's place go to a second line where the row has no room. */
+const AMOUNT_ROW = { ...BESIDE, flexWrap: 'wrap' } as const
+/** The number with its unit, which never leaves its side: together they keep room for the example that the field shows in grey. */
+const AMOUNT_VALUE = { ...BESIDE, flex: '1 1 12em', minWidth: 0 } as const
+const AMOUNT_NUMBER = { flex: '1 1 0', minWidth: '4em' } as const
+/** The list of units is as wide as its longest word and no wider: the kit's list alone would take the whole row. */
+const AMOUNT_UNIT = { flex: '0 0 auto' } as const
 
 /** The answers of a flag: what a file writes, and what the screen says for it. */
 const FLAG_ANSWERS = [
@@ -53,6 +61,9 @@ const oneLine = (text: string): string => text.replace(/\s+/g, ' ').trim().slice
 
 /** Says a fact to the selected slots; an empty text takes it back. */
 type Say = (fact: string, text: string) => void
+
+/** Says to each selected slot what `next` makes of what it says, in one undo step; a slot of which it makes nothing keeps what it says. */
+type SayEach = (fact: string, next: (said: string) => string | undefined) => void
 
 /** The cross at the end of a need that is said. */
 function Cross({ row, say }: { row: NeedRow; say: Say }) {
@@ -223,8 +234,71 @@ function NeedCount({ say, row, instead }: NeedCountProps) {
   )
 }
 
+interface NeedAmountProps {
+  say: Say
+  sayEach: SayEach
+  row: NeedRow
+  amount: AmountEntry
+}
+
+/**
+ * A need that is an amount: a field for its number and, beside it, the list of the units that it takes, or the
+ * one unit in words; then the words that may stand in the number's place. What is handed over in the field is
+ * read whole, as a definition file is read: a number alone is said with the unit that the list shows.
+ */
+function NeedAmount({ say, sayEach, row, amount }: NeedAmountProps) {
+  const fact = needFact(row.key)
+  const unitId = useId()
+  const [draft, setDraft] = useState<string | null>(null)
+  /** The unit that was last picked in this row: it shows where the slots say none, and waits for the number that comes. */
+  const [lastPicked, setLastPicked] = useState<string>()
+  const unit = amount.unit ?? lastPicked ?? amount.usual
+  const alone = amount.units.length === 1
+  const hand = (text: string) => {
+    setDraft(null)
+    const next = amount.typed(text, unit)
+    if (next !== undefined && next !== row.said) say(fact, next)
+  }
+  const pick = (next: string) => {
+    setLastPicked(next)
+    sayEach(fact, (said) => amount.repicked(said, next))
+  }
+  return (
+    <div style={AMOUNT_ROW}>
+      <div style={AMOUNT_VALUE}>
+        <div style={AMOUNT_NUMBER}>
+          <TextField
+            value={draft ?? amount.number}
+            placeholder={isMixed(row.said) ? MIXED_WORD : row.stated}
+            maxLength={FACTORY_LIMITS.factValue}
+            autoCapitalize="off"
+            spellCheck={false}
+            aria-describedby={alone ? unitId : undefined}
+            onChange={setDraft}
+            // Only what was typed is handed over: leaving a field that reads "Mixed" untouched must say nothing.
+            onCommit={(text) => {
+              if (draft !== null) hand(text)
+            }}
+            // The kit hands nothing over where the text is what Enter handed over last: what was not taken then must not stay in the field.
+            onBlur={() => setDraft(null)}
+          />
+        </div>
+        {alone ? (
+          <span id={unitId}>{unitWord(amount.units[0])}</span>
+        ) : (
+          <div style={AMOUNT_UNIT}>
+            <Select value={unit} options={amount.units.map((each) => ({ value: each, label: unitWord(each) }))} onChange={pick} />
+          </div>
+        )}
+      </div>
+      {amount.instead.length > 0 && <Segmented size="sm" value={amount.word} options={amount.instead.map(asWritten)} onChange={(word) => say(fact, word)} />}
+    </div>
+  )
+}
+
 interface NeedValueProps {
   say: Say
+  sayEach: SayEach
   row: NeedRow
   /** The row was just picked from the list: its control takes the keyboard. */
   picked: boolean
@@ -234,9 +308,9 @@ interface NeedValueProps {
   rests: boolean
 }
 
-/** A need's value, entered by its kind (./needs.ts): picked, a number, or typed as text. What is picked or typed is said to every selected slot. */
-function NeedValue({ say, row, picked, onSettled, rests }: NeedValueProps) {
-  /** The keyboard is in the row's text field: the field is not replaced under it when what is typed there makes a count, or when the map comes. */
+/** A need's value, entered by its kind (./needs.ts): picked, a number, a number with its unit, or typed as text. What is picked or typed is said to every selected slot. */
+function NeedValue({ say, sayEach, row, picked, onSettled, rests }: NeedValueProps) {
+  /** The keyboard is in the row's text field: the field is not replaced under it when what is typed there makes a count or an amount, or when the map comes. */
   const [typing, setTyping] = useState(false)
   const { control } = row
   if (typing || control === undefined) return <NeedText say={say} row={row} picked={picked} onSettled={onSettled} onKeyboard={setTyping} />
@@ -249,6 +323,8 @@ function NeedValue({ say, row, picked, onSettled, rests }: NeedValueProps) {
     <Held picked={picked} onSettled={onSettled}>
       {control.kind === 'count' ? (
         <NeedCount say={sayAndSettle} row={row} instead={control.instead} />
+      ) : control.kind === 'amount' ? (
+        <NeedAmount say={sayAndSettle} sayEach={sayEach} row={row} amount={control} />
       ) : (
         <Pick say={sayAndSettle} fact={needFact(row.key)} words={control.kind === 'flag' ? FLAG_ANSWERS : control.words.map(asWritten)} said={row.said} rests={rests} />
       )}
@@ -314,6 +390,21 @@ function listRows(list: { own: readonly Need[]; more: readonly Need[] }, pick: (
 export function NeedsBody({ nodes }: { nodes: NodeItem[] }) {
   const map = useMap()
   const say: Say = (fact, text) => sayToSlots(nodes, map, fact, text)
+  const sayEach: SayEach = (fact, next) => {
+    const says = nodes.flatMap((node) => {
+      const text = next(node.factory?.facts?.[fact] ?? '')
+      return text === undefined ? [] : [{ node, text }]
+    })
+    if (says.length === 0) return
+    const store = useDoc.getState()
+    const opened = !store.inGesture()
+    if (opened) store.begin()
+    try {
+      for (const { node, text } of says) sayToSlots([node], map, fact, text)
+    } finally {
+      if (opened) useDoc.getState().commit()
+    }
+  }
   /** The need that was picked from the list and has no value yet. */
   const [picked, setPicked] = useState<string>()
   /** A row gives up only itself: the field of another need, left for the row that was just picked, must not take that row away. */
@@ -353,7 +444,7 @@ export function NeedsBody({ nodes }: { nodes: NodeItem[] }) {
       {rows.map((row) => (
         <Field key={row.key} label={row.name} stack>
           <div className="bf-fact">
-            <NeedValue say={say} row={row} picked={row.key === picked} onSettled={() => settle(row.key)} rests={rests(needFact(row.key))} />
+            <NeedValue say={say} sayEach={sayEach} row={row} picked={row.key === picked} onSettled={() => settle(row.key)} rests={rests(needFact(row.key))} />
             <Cross say={say} row={row} />
           </div>
         </Field>

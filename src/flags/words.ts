@@ -4,8 +4,8 @@ import type { Stands } from './flagRules'
 
 /**
  * Every word a person reads about a flag: on the chip at the top of the stage, in the two commands, in the
- * message for what was removed, and in what "Go to the next flag" says of a change that has no place on the
- * stage. Pure.
+ * message for what was removed, in what "Go to the next flag" says of a change that has no place on the
+ * stage, and on the tab of a diagram that is not in front. Pure.
  */
 
 export const CLEAR_TITLE = 'Clear flags'
@@ -38,6 +38,11 @@ function plural(count: number, one: string): string {
 /** The chip's count: "1 change", "3 changes", and how many of them the stage cannot show: "3 changes, 1 not on the stage". */
 export function countSaid(count: number, away: number): string {
   return away > 0 ? `${plural(count, 'change')}, ${away} not on the stage` : plural(count, 'change')
+}
+
+/** The tab of a diagram that is not in front, under a resting pointer and to a screen reader: how many flags its diagram still has. */
+export function tabSaid(count: number): string {
+  return `${countSaid(count, 0)} by others ${count === 1 ? 'is' : 'are'} flagged in this diagram.`
 }
 
 /** The count's own button, to a screen reader and under a resting pointer: what a press does. */

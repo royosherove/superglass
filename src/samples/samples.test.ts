@@ -535,10 +535,14 @@ describe('the C4 examples of the bike share', () => {
         const drawn = doc.diagrams?.[id]
         return { drawn, says: [...Object.values(drawn?.nodes ?? {}), ...Object.values(drawn?.edges ?? {})].map((item) => doc.explanations?.[item.explainedBy ?? '']) }
       }
+      // The containers open eight of the model's diagrams. The example in layers also draws the people and the systems of others,
+      // so it opens every diagram of the model but the one of the containers, which are a layer there.
+      const ofContainers = Object.values(model.diagrams?.g_containers.nodes ?? {}).filter((node) => node.explodesTo).length
+      const opens: Record<string, number> = { 'c4-deployment': ofContainers, 'c4-in-layers': Object.keys(model.diagrams ?? {}).length - 1 }
       for (const id of C4_TWINS) {
         const twin = load(id, theme)
         const opened = Object.keys(twin.diagrams ?? {}).filter((diagram) => IN_C4_MODEL.has(diagram))
-        expect(opened, id).toHaveLength(8)
+        expect(opened, id).toHaveLength(opens[id])
         for (const diagram of opened) expect(inside(twin, diagram), `${id}, ${diagram}, in the ${theme} theme`).toEqual(inside(model, diagram))
       }
     }

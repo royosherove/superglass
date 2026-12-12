@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest'
-import { asData, asText } from './kinds'
+import { asData, asText, unitsTaken } from './kinds'
 import type { Value } from './kinds'
 import { AMOUNT, NEED_TYPE, allowedNeeds, loadMap } from './map'
 import type { AmountKind, DefinitionMap, Need } from './map'
@@ -448,6 +448,25 @@ describe('what a text is taken as', () => {
   })
 })
 
+describe('the units that an amount takes, in the map’s order', () => {
+  it.each([
+    ['time', UNITS.time],
+    ['payment', ['USD']],
+    ['money', ['USD per GB']],
+    ['moneyOverThree', ['USD per task', 'USD per day', 'USD per month']],
+    ['shareAlone', ['percent']],
+    ['size', [...UNITS.size, ...UNITS.time]],
+    ['rate', ['tasks per day']],
+    ['budget', ['tasks per day', 'USD per day']],
+  ] as const)('%s: %j', (made, units) => {
+    expect(unitsTaken(NEEDS[made], UNITS)).toEqual(units)
+  })
+
+  it('a need that is no amount takes none', () => {
+    expect([unitsTaken(NEEDS.count, UNITS), unitsTaken(NEEDS.text, UNITS)]).toEqual([[], []])
+  })
+})
+
 describe('a number that no file can write is a mistake of the caller', () => {
   it.each([Number.NaN, -1, 1.5, 1e21, Number.POSITIVE_INFINITY])('a count of %s', (count) => {
     expect(() => asText({ kind: 'count', count })).toThrow(RangeError)
@@ -522,6 +541,17 @@ describe('the needs of the map', () => {
       const need: Need = { key: 'made-up', name: 'Made up', stated: 'made up', type: NEED_TYPE.amount, kind: [kind] }
       expect(map.form.units[kind].map((unit) => written(`3 ${unit}`, need))).toEqual(map.form.units[kind].map((unit) => `3 ${unit}`))
     }
+  })
+
+  it('each unit that an amount takes, after a number, is taken and written back to the letter, and the unit of its example is one of them', () => {
+    const amounts = needs.filter((need) => need.type === NEED_TYPE.amount)
+    expect(amounts.length).toBeGreaterThan(200)
+    const wrong = amounts.filter((need) => {
+      const units = unitsTaken(need, map.form.units)
+      const taken = units.every((unit) => written(`3 ${unit}`, need) === `3 ${unit}`)
+      return units.length === 0 || !taken || (need.example !== undefined && !units.some((unit) => need.example?.endsWith(` ${unit}`)))
+    })
+    expect(wrong.map((need) => need.key)).toEqual([])
   })
 
   const oneWord: ReadonlyArray<readonly [is: string, key: string, word: string]> = [

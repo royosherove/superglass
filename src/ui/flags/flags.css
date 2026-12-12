@@ -1,5 +1,6 @@
 /*
- * The flags on what others changed, in the page (./FlagCount.tsx, ./StepFlag.tsx, ./Pennant.tsx).
+ * The flags on what others changed, in the page (./FlagCount.tsx, ./StepFlag.tsx, ./Pennant.tsx), and the two
+ * colours of the number on a tab that is not in front (../docTabs/FlagPlate.tsx).
  *
  * THE CHIP stands at the top of the stage in the middle: one red plate that a room reads from the back, the
  * same in the dark and the light theme (white on the flag's red, 5.3 to 1). It is in the page only while the
@@ -11,13 +12,14 @@
  * colours in its paint, which is not on main as this is written: one place for both is the second sitting's).
  */
 .flag-count,
-.step-flag {
+.step-flag,
+.doc-tabs__flags {
   --flag-red: #c9271e;
   --flag-edge: #8f1410;
+  --flag-ink: #ffffff;
 }
 
 .app__overlay .flag-count {
-  --flag-ink: #ffffff;
   --pennant-pole: var(--flag-ink);
   --pennant-cloth: var(--flag-ink);
   /* The kit's key caps, in the chip's ink. */

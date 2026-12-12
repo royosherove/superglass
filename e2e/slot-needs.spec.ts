@@ -4,7 +4,7 @@ import type { Locator, Page } from '@playwright/test'
 import { createServer } from 'vite'
 import { FIRST_DRAWING } from '../src/definition/kept/firstDrawing.ts'
 import { SAVE_HINT, SAVE_TITLE } from '../src/ui/definition/saveWords.ts'
-import { ADD_A_NEED, ANOTHER_NEED, HOW_MANY, KEY, KEY_NAME, MORE_NEEDS, NO, YES, removeNeed } from '../src/ui/definition/words.ts'
+import { ADD_A_NEED, ANOTHER_NEED, HOW_MANY, KEY, KEY_NAME, MORE_NEEDS, NO, TIME_WORDS, YES, removeNeed } from '../src/ui/definition/words.ts'
 import { PART, PART_TITLE } from '../src/ui/inspector/partNames.ts'
 import { openApp, shapeOnPage, ui } from './helpers.ts'
 
@@ -173,6 +173,62 @@ for (const { name, app } of INTERFACES) {
     await count.press('ControlOrMeta+a')
     await count.press('ControlOrMeta+v')
     await expect(count).toHaveValue('10000')
+  })
+
+  test(`${name}: an amount is a number with its unit beside it: a number typed is kept with the unit that the list shows, a unit picked is kept with the number, an amount typed whole is kept as a file writes it, 1,000 is not taken, and the definition file says what the row shows`, async ({ page }) => {
+    await openWithSlots(page, `app=${app}`)
+    await pressOn(page, STORE)
+    const view = bar(page)
+    const point = row(view, 'Recovery point')
+    const number = point.getByRole('textbox')
+    const kept = (amount: string) => expect.poll(async () => (await facts(page, STORE))?.['needs.recovery-point']).toBe(amount)
+    /** Types over what the number's field holds and hands it over. */
+    const typeOver = async (text: string) => {
+      await number.click()
+      await number.press('ControlOrMeta+a')
+      await page.keyboard.type(text)
+      await page.keyboard.press('Enter')
+    }
+    await pickNeed(view, 'Recovery point')
+    // The keyboard is in the number's field, and the list reads the unit of the need's example.
+    await expect(number).toBeFocused()
+    await expect(point.getByRole('combobox')).toHaveText(TIME_WORDS.s)
+    // The list stands beside the number, on its line.
+    const [field, list] = [await number.boundingBox(), await point.getByRole('combobox').boundingBox()]
+    expect(list!.x).toBeGreaterThanOrEqual(field!.x + field!.width)
+    expect(Math.abs(list!.y - field!.y)).toBeLessThan(field!.height)
+    await page.keyboard.type('45')
+    await page.keyboard.press('Enter')
+    await kept('45 s')
+    await pick(view, 'Recovery point', TIME_WORDS.min)
+    await kept('45 min')
+    await expect(number).toHaveValue('45')
+    await point.getByRole('radio', { name: 'none' }).click()
+    await kept('none')
+    await expect(number).toHaveValue('')
+    await typeOver('2')
+    await kept('2 min')
+    await typeOver('0.5 h')
+    await kept('0.5 h')
+    await expect(point.getByRole('combobox')).toHaveText(TIME_WORDS.h)
+    // What is no amount is not taken: the field shows what stood.
+    await typeOver('1,000')
+    await expect(number).toHaveValue('0.5')
+    await kept('0.5 h')
+    // A need of one unit has no list: the unit stands in words after the number.
+    await pickNeed(view, 'Egress cost')
+    const cost = row(view, 'Egress cost')
+    await expect(cost.getByRole('textbox')).toBeFocused()
+    await expect(cost.getByRole('combobox')).toHaveCount(0)
+    await expect(cost).toContainText('USD per GB')
+    await page.keyboard.type('0.1')
+    if (app === 'factory') {
+      // The key of the list of commands hands the typed number over, as Enter does: the file says what the rows show.
+      const { text } = await saveDefinitionByKeys(page)
+      expect(text).toContain('recovery-point: 0.5 h')
+      expect(text).toContain('egress-cost: 0.1 USD per GB')
+    } else await page.keyboard.press('Enter')
+    await expect.poll(() => facts(page, STORE)).toEqual({ is: 'durable-store', 'needs.recovery-point': '0.5 h', 'needs.egress-cost': '0.1 USD per GB' })
   })
 
   test(`${name}: "${ADD_A_NEED}" lists a gate's own needs, then "${MORE_NEEDS}" and "${ANOTHER_NEED}"; a word under "${MORE_NEEDS}" is picked from its list, by the pointer and by keys alone`, async ({ page }) => {

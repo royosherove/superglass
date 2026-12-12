@@ -1,10 +1,11 @@
 import { beforeAll, describe, expect, it } from 'vitest'
-import { CARD_SHAPE, loadMap, sharedNeeds } from '../../definition/map'
+import { CARD_SHAPE, NEED_TYPE, loadMap, sharedNeeds } from '../../definition/map'
 import type { DefinitionMap } from '../../definition/map'
 import { createNode } from '../../model/defaults'
 import type { NodeItem } from '../../model/types'
 import { MIXED } from '../inspector/mixed'
 import { allSlots, countPasted, needsHasRow, needsShown } from './needs'
+import { TIME_WORDS, unitWord } from './words'
 
 /*
  * What the part "What it needs" shows for the selected slots (./needs.ts): the rule alone, on the map as it
@@ -53,7 +54,8 @@ describe('the rows of a slot’s needs', () => {
 
   it('a need that the slot says is a row under the map’s name for that kind of slot, with how a value is stated, and leaves the list', () => {
     const shown = needsShown([store('a', { 'needs.egress-cost': 'none', team: 'Platform' })], map)
-    expect(shown.rows).toEqual([{ key: 'egress-cost', name: 'Egress cost', stated: 'such as 0.1 USD per GB, or none', said: 'none' }])
+    expect(shown.rows).toMatchObject([{ key: 'egress-cost', name: 'Egress cost', stated: 'such as 0.1 USD per GB, or none', said: 'none' }])
+    expect(shown.rows).toHaveLength(1)
     expect(keys(shown.list?.own)).not.toContain('egress-cost')
   })
 
@@ -83,9 +85,9 @@ describe('the rows of a slot’s needs', () => {
 describe('how a need is entered', () => {
   const control = (slot: NodeItem, key: string) => needsShown([slot], map).rows.find((row) => row.key === key)?.control
 
-  it('a flag is picked of two, a word of the list that the map closes at that place, a count is a number; every other kind is typed as text, and so is a need that the map does not know for the slot', () => {
+  it('a flag is picked of two, a word of the list that the map closes at that place, a count is a number, an amount is a number with its unit; every other kind is typed as text, and so is a need that the map does not know for the slot', () => {
     const said = gate('g', { 'needs.audit-trail': 'true', 'needs.quorum': '2', 'needs.max-wait': '8 h', 'needs.approver': 'x', 'needs.exception-rule': '[]', 'needs.never-heard-of': 'x' })
-    expect(['audit-trail', 'quorum', 'max-wait', 'approver', 'exception-rule', 'never-heard-of'].map((key) => control(said, key))).toEqual([{ kind: 'flag' }, { kind: 'count', instead: [] }, undefined, undefined, undefined, undefined])
+    expect(['audit-trail', 'quorum', 'max-wait', 'approver', 'exception-rule', 'never-heard-of'].map((key) => control(said, key))).toEqual([{ kind: 'flag' }, { kind: 'count', instead: [] }, expect.objectContaining({ kind: 'amount' }), undefined, undefined, undefined])
     expect(control(store('a', { 'needs.copy-isolation': 'offline' }), 'copy-isolation')).toEqual({ kind: 'word', words: ['same-account', 'cross-account', 'cross-region', 'other-provider', 'offline'] })
     expect(control(store('a', { 'needs.api-compat': '[s3]' }), 'api-compat')).toBeUndefined()
     // A word for which the map closes no list is typed.
@@ -104,6 +106,83 @@ describe('how a need is entered', () => {
   it('a pasted count is its digits: alone, or in groups of three with a comma, a blank or a thin blank between them; any other text, and more than fifteen digits, is none', () => {
     expect(['42', ' 42\n', '10,000', '1 000 000', '1\u00a0000', '12\u2009500', '1\u202f000,000'].map(countPasted)).toEqual(['42', '42', '10000', '1000000', '1000', '12500', '1000000'])
     expect(['10.5', '1,5', 'ten', '1,0000', '1,00', ',000', '10,000 runs', '', '1234567890123456', '1,234,567,890,123,456'].map(countPasted)).toEqual(Array.from({ length: 10 }, () => undefined))
+  })
+})
+
+describe('an amount is a number with its unit', () => {
+  /** How the amount of a slot's need is entered; `adding`: the need was just picked and nothing is said yet. */
+  const amount = (slots: NodeItem | NodeItem[], key: string, adding = false) => {
+    const control = needsShown([slots].flat(), map, adding ? key : undefined).rows.find((row) => row.key === key)?.control
+    if (control?.kind !== 'amount') throw new Error(`${key} is entered as ${JSON.stringify(control)}`)
+    return control
+  }
+  const control = (slot: NodeItem, key: string) => needsShown([slot], map).rows.find((row) => row.key === key)?.control
+  const waits = (said: string) => gate('g', { 'needs.max-wait': said })
+  const TIME = ['ms', 's', 'min', 'h', 'd', 'w', 'month', 'y']
+
+  it('a need that was just picked shows no number, the units that it takes, the words that may stand in the number’s place and, as its unit, the unit of the map’s example', () => {
+    expect(amount(gate('g'), 'max-wait', true)).toMatchObject({ units: TIME, instead: [], number: '', word: '', unit: undefined, usual: 'h' })
+    expect(amount(store('a'), 'egress-cost', true)).toMatchObject({ units: ['USD per GB'], instead: ['none'], usual: 'USD per GB' })
+    expect(amount(store('a'), 'durability', true)).toMatchObject({ units: ['nines'], instead: [], usual: 'nines' })
+    expect(amount(store('a'), 'recovery-point', true)).toMatchObject({ units: TIME, instead: ['none'], usual: 's' })
+    expect(amount(shape('m', { is: 'media-processing' }), 'max-input-size', true)).toMatchObject({ units: ['MB', 'GB', 'TB', ...TIME], usual: 'MB' })
+  })
+
+  it('what a slot says shows as its number and its unit, however it is spelled; a word in the number’s place shows as the word, with no number and no unit', () => {
+    const shown = (said: string) => {
+      const { number, unit, word } = amount(waits(said), 'max-wait')
+      return [number, unit, word]
+    }
+    expect(['8 h', '8h', '8 hours', '08.50 hrs', '45 min'].map(shown)).toEqual([['8', 'h', ''], ['8', 'h', ''], ['8', 'h', ''], ['8.5', 'h', ''], ['45', 'min', '']])
+    expect(amount(store('a', { 'needs.egress-cost': 'None' }), 'egress-cost')).toMatchObject({ number: '', unit: undefined, word: 'none' })
+  })
+
+  it('what is said and is no amount of the need is typed as text, so that it shows as written', () => {
+    const written = ['half an hour', '1,000 h', '30 GB', '8', '-1 h', '1e309 h', '1234567890123456 h', '0.0000001 h', '٣٠ h', '8 h\u200b', '{ fast: 8 h }', 'x'.repeat(200)]
+    expect(written.map((said) => control(waits(said), 'max-wait'))).toEqual(written.map(() => undefined))
+  })
+
+  it('an amount that may also be yes or no, or a bare count, and one that is said for each form, stay typed as text, said or not: for every such need of the map', () => {
+    const others = Object.entries(map.is).flatMap(([is, entry]) => (entry.needs ?? []).filter((need) => need.type === NEED_TYPE.amount && (need.beside !== undefined || need.each !== undefined)).map((need) => [is, need] as const))
+    expect(others.length).toBeGreaterThan(10)
+    for (const [is, need] of others) {
+      expect([control(shape('s', { is, [`needs.${need.key}`]: need.example ?? '' }), need.key), needsShown([shape('s', { is })], map, need.key).rows[0].control], `${is} ${need.key}`).toEqual([undefined, undefined])
+    }
+  })
+
+  it('what is typed whole is kept as a file writes it, and a number alone with the unit beside it', () => {
+    const { typed } = amount(gate('g'), 'max-wait', true)
+    expect([typed('30', 'h'), typed('45 min', 'h'), typed('0.5 h', 'min'), typed('8 hours', 's'), typed(' 030 ', 'min'), typed('2.50', 'd'), typed('8h', 'd')]).toEqual(['30 h', '45 min', '0.5 h', '8 h', '30 min', '2.5 d', '8 h'])
+    const store1 = amount(store('a'), 'egress-cost', true)
+    expect([store1.typed('0.1', 'USD per GB'), store1.typed('0.1 USD / GB', 'USD per GB'), store1.typed('none', 'USD per GB'), store1.typed('None', 'USD per GB')]).toEqual(['0.1 USD per GB', '0.1 USD per GB', 'none', 'none'])
+    expect(amount(store('a'), 'durability', true).typed('11', 'nines')).toBe('11 nines')
+  })
+
+  it('what is no amount of the need is not taken: a comma, words, a unit that the need does not take, a number that no file writes, nothing', () => {
+    const { typed } = amount(gate('g'), 'max-wait', true)
+    const refused = ['1,000', '1,000 h', 'half an hour', '30 GB', '30 minn', 'none', '-1', '1e3', '0.0000001', '1234567890123456', '٣٠', '', '   ']
+    expect(refused.map((text) => typed(text, 'h'))).toEqual(refused.map(() => undefined))
+  })
+
+  it('a unit that is picked keeps the number that a slot says, to the letter; a slot that says a word or nothing says nothing new', () => {
+    const { repicked } = amount(store('a'), 'recovery-point', true)
+    expect([repicked('45 s', 'min'), repicked('8 hours', 'd'), repicked('0.5 h', 'ms'), repicked('none', 'min'), repicked('', 'min')]).toEqual(['45 min', '8 d', '0.5 ms', undefined, undefined])
+  })
+
+  it('each of the eight words of time, after a number, is taken as its unit: the word that a person reads is a word that they may type; every other unit reads as a file writes it', () => {
+    const { typed } = amount(gate('g'), 'max-wait', true)
+    expect(Object.keys(TIME_WORDS)).toEqual(map.form.units.time)
+    expect(Object.values(TIME_WORDS).map((word) => typed(`3 ${word}`, 's'))).toEqual(map.form.units.time.map((unit) => `3 ${unit}`))
+    expect(['h', 'month', 'GB', 'percent', 'USD per GB', 'merges per hour'].map(unitWord)).toEqual(['hours', 'months', 'GB', 'percent', 'USD per GB', 'merges per hour'])
+  })
+
+  it('several slots: the number where they say one amount, the unit where they say one unit; where one of them says what is no amount the row is typed as text', () => {
+    const both = (first: string, second: string) => amount([waits(first), gate('h', { 'needs.max-wait': second })], 'max-wait')
+    expect(both('8 h', '8 hours')).toMatchObject({ number: '8', unit: 'h' })
+    expect(both('8 h', '30 h')).toMatchObject({ number: '', unit: 'h' })
+    expect(both('8 h', '8 min')).toMatchObject({ number: '', unit: undefined, usual: 'h' })
+    expect(both('8 h', '')).toMatchObject({ number: '', unit: undefined })
+    expect(needsShown([waits('8 h'), gate('h', { 'needs.max-wait': 'soon' })], map).rows[0].control).toBeUndefined()
   })
 })
 

@@ -874,7 +874,9 @@ Exports in the AI factory interface (§4.20):
   `RUN_FILE_EXTENSION` (`.superglass-run.json`). `startNewDocument()` also goes to the Build view.
 - **Diagrams in tabs** (`src/docTabs`, pure; `src/ui/docTabs`). Several diagrams are open at once, each in a
   tab of the strip under the top bar, in the simple UI under its top line; the strip stands with one diagram
-  open too (`Strip.tsx`). One rule says where an opening lands, and it never costs changes and never asks
+  open too (`Strip.tsx`). A tab that is not in front shows how many flags the page keeps for its drawing, a
+  red number after its name (`FlagPlate.tsx`), read from `src/store/flags.ts` by the drawing's id
+  (`flagCount`). One rule says where an opening lands, and it never costs changes and never asks
   (`src/docTabs/landing.ts`): a diagram that is opened takes the tab in front unless that one has changes that
   are not saved, and a diagram of the person's own (a file, a recent diagram, a pasted or a dropped one) gets a
   tab of its own unless the one in front is blank. The browser remembers which diagrams were open, in their

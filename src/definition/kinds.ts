@@ -300,6 +300,15 @@ function unitFor(kind: AmountKind, said: string, need: Need, units: Units): stri
   return listed === undefined ? undefined : `${unit} per ${listed}`
 }
 
+/** Every unit that may follow the number of an amount of this need, each as a file writes it, in the map's order: the units of each of its kinds, money with each thing it may be counted over, a rate as what it counts. */
+export function unitsTaken(need: Need, units: Units): string[] {
+  return (need.kind ?? []).flatMap((kind) => {
+    if (kind === AMOUNT.rate) return need.counted === undefined ? [] : [need.counted]
+    const over = kind === AMOUNT.money ? need.over : undefined
+    return over === undefined ? units[kind] : units[kind].flatMap((unit) => over.map((counted) => `${unit} per ${counted}`))
+  })
+}
+
 function sameLetters(one: string, other: string): boolean {
   return one.toLowerCase() === other.toLowerCase()
 }

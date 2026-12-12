@@ -53,4 +53,22 @@ describe('a tab of the strip', () => {
   it('marks changes that are in the page’s memory alone in the warning colour of the top bar’s badge', () => {
     expect(declarations(own, ".doc-tabs__tab .doc-tabs__dot[data-mark='pageOnly']").get('background')).toBe('var(--danger)')
   })
+
+  it('wears the number of flagged changes on a plate that keeps its width, in the two colours of the count on the stage, each declared once for both', () => {
+    const plate = declarations(own, '.doc-tabs__flags')
+    expect([plate.get('flex'), plate.get('background'), plate.get('color')]).toEqual(['none', 'var(--flag-red)', 'var(--flag-ink)'])
+    expect(own).not.toMatch(/#[0-9a-f]{3,8}\b/i)
+    const flags = sheet('ui/flags/flags.css')
+    const forBoth = (name: string): boolean => declarations(flags, '.doc-tabs__flags').has(name) && declarations(flags, '.flag-count').has(name)
+    expect([forBoth('--flag-red'), forBoth('--flag-ink')]).toEqual([true, true])
+    expect([flags.split('--flag-red:').length, flags.split('--flag-ink:').length]).toEqual([2, 2])
+  })
+
+  it('keeps 20px of the name beside the plate: in a tab with no room for both the plate goes to a second line, which is not shown', () => {
+    const name = declarations(own, '.doc-tabs__name:has(.doc-tabs__flags)')
+    expect([name.get('flex-wrap'), name.get('overflow')]).toEqual(['wrap', 'hidden'])
+    expect(declarations(own, '.doc-tabs__name:has(.doc-tabs__flags) .doc-tabs__label').get('flex')).toBe('1 1 20px')
+    // The first line is as tall as the tab, so the name stands where it stands without a plate.
+    expect(declarations(own, '.doc-tabs__name:has(.doc-tabs__flags)::before').get('height')).toBe('100%')
+  })
 })

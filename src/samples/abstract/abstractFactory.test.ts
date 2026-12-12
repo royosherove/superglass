@@ -55,9 +55,9 @@ const PRODUCT_NAMES = PRODUCTS.map((product) => product.name)
 /** The rows of the table that this drawing shows: its one way to fill the slots. */
 const SHOWN = PRODUCTS.filter((product) => product.way === 'picked')
 
-describe('a factory before its products', () => {
+describe('abstract factories with phases', () => {
   it('is named for what it shows and marked as a picture: it has no scenario and is no factory to run', () => {
-    expect(drawing.name).toBe('A factory before its products')
+    expect(drawing.name).toBe('Abstract factories with phases')
     expect(notMeantToRun(drawing)).toBe(true)
     expect(drawing.factory?.scenarios).toEqual([])
   })
@@ -330,8 +330,9 @@ describe('a factory before its products', () => {
     expect(sentence).not.toMatch(/\bphases/i)
   })
 
-  it('is found by "phases" too, by what its card says of it: 2 phases, 3 layers, 34 shapes', () => {
+  it('is found by "phases" too, by its name, and its card says: 2 phases, 3 layers, 34 shapes', () => {
     const card = findExamples('phases').find((one) => one.id === ID)
+    expect(card?.name).toMatch(/ phases$/)
     expect(card?.meta).toMatch(/2 phases, 3 layers, 34 shapes/)
   })
 
@@ -344,7 +345,7 @@ describe('a factory before its products', () => {
   })
 })
 
-describe.each(THEMES)('a factory before its products, in the %s theme', (theme) => {
+describe.each(THEMES)('abstract factories with phases, in the %s theme', (theme) => {
   it('leaves the check of a drawing nothing to say: no two lines read as one, and no label is hidden', () => {
     expect(checkDocument(doc(theme)).map((finding) => finding.message)).toEqual([])
   })

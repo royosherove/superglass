@@ -5,7 +5,7 @@ import { after, idOf, ticketLine } from '../flags/testing'
 import { LAYER_LOOK, SETTINGS_LOOK, whatChanged } from '../flags/whatChanged'
 import { LOOK } from '../persistence/look'
 import { openAlong } from '../remote/glide'
-import { clearFlag, clearFlags, dropFlagsOfGone, dropUndoneFlags, flagsOf, noteOutsideChange, useFlags } from './flags'
+import { clearFlag, clearFlags, dropFlagsOfGone, dropUndoneFlags, flagCount, flagsOf, noteOutsideChange, useFlags } from './flags'
 import { useUI } from './uiStore'
 
 const base = ticketLine()
@@ -34,6 +34,17 @@ describe('the page’s memory of what others changed', () => {
     expect(told()).toEqual(['added Deploy'])
     expect(clearFlags(base.id)).toBe(1)
     expect(useFlags.getState().runs).toEqual({})
+  })
+
+  it('counts the flags that stand on a drawing, whatever wears them and what was removed alike, and none for a drawing nobody changed', () => {
+    const changed = after(base, [{ op: 'updateShape', shape: 'Reviewer', label: 'Senior reviewer' }, { op: 'removeShape', shapes: ['Merged'] }])
+    noteOutsideChange(base, changed, AGENT)
+    const counted = (): number => flagCount(useFlags.getState().runs, base.id)
+    expect(counted()).toBe(flagsOf(base.id).length)
+    expect(counted()).toBeGreaterThan(1)
+    expect(flagCount(useFlags.getState().runs, 'another drawing')).toBe(0)
+    clearFlags(base.id)
+    expect(counted()).toBe(0)
   })
 
   it('says what a run removed once, by name, when the run has been quiet, and counts it until it is cleared', () => {

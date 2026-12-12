@@ -5,7 +5,7 @@ import { AGENT_SAYS, MODEL_SAYS, SANDBOX_SAYS, SPEC_GATE_SAYS } from './sharedWo
 import type { SlotSays } from './sharedWords'
 
 /**
- * The words of "A factory before its products": its phases, what every shape and every line with words of its own
+ * The words of "Abstract factories with phases": its phases, what every shape and every line with words of its own
  * says when a person asks about it, and what its row of products says.
  *
  * A station says what comes in, what leaves, what goes wrong without it, and last what it needs, by the names of

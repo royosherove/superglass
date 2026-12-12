@@ -50,6 +50,14 @@ export function flagsOf(drawing: ID): readonly Flag[] {
   return flagsIn(runsOf(drawing))
 }
 
+/**
+ * How many flags stand on a drawing: the one number the page says of it, wherever it says it. Asked with the
+ * store's `runs`, so that who draws the number follows them as they change.
+ */
+export function flagCount(runs: FlagsState['runs'], drawing: ID): number {
+  return flagsIn(runs[drawing]).length
+}
+
 const quiet = new Map<ID, ReturnType<typeof setTimeout>>()
 
 /** Says what the drawing's runs removed, once, when they have been quiet for `QUIET_MS`: the names gathered in one message. */

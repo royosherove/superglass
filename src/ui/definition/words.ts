@@ -28,6 +28,11 @@ export const fullSays = (shapes: number, most: number): string =>
 export const YES = 'Yes'
 export const NO = 'No'
 
+/** The units of time in words, by the unit that a file writes: each is a word that a person may type after a number. */
+export const TIME_WORDS: Readonly<Record<string, string>> = { ms: 'milliseconds', s: 'seconds', min: 'minutes', h: 'hours', d: 'days', w: 'weeks', month: 'months', y: 'years' }
+/** A unit as the screen says it: a unit of time in a word, every other as a file writes it. */
+export const unitWord = (unit: string): string => (Object.hasOwn(TIME_WORDS, unit) ? TIME_WORDS[unit] : unit)
+
 export const HOW_MANY = 'How many products'
 
 /** Under the row of who decides at a gate: what the answer means. */

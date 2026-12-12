@@ -9,8 +9,10 @@ import { diagram, edit, labels, recordToasts } from '../../persistence/testing/a
 import { useRemote } from '../../remote/status'
 import { disconnectFromWorkspace, openWorkspaceDiagram } from '../../remote/sync'
 import { useDoc } from '../../store/docStore'
+import { flagsOf, noteOutsideChange, useFlags } from '../../store/flags'
 import { useUI } from '../../store/uiStore'
 import { saveToWorkspace } from '../agent/workspace'
+import { listenWhileFlagged } from '../flags/listen'
 import { closeTab, keptOnPageOnly, landNext } from './openTabs'
 import { useDocTabs } from './store'
 import { bringToFront } from './swap'
@@ -174,5 +176,30 @@ describe('the browser’s drawing that a workspace diagram took the stage from',
     await closeTab(keyOf('Untitled diagram'))
     expect(tabNames()).toEqual(['Plan*'])
     expect(toasts.messages()).toEqual([closedWithChanges('Untitled diagram')])
+  })
+})
+
+describe('the flags on what others changed in a workspace diagram whose tab goes behind', () => {
+  afterEach(() => useFlags.setState({ runs: {} }))
+
+  it('stand as the tab comes back with the diagram as the workspace has it now, but for the flag of a shape that is gone from it by then', async () => {
+    listenWhileFlagged()
+    expect(await openWorkspaceDiagram('plan')).toBe(true)
+    const plan = useDoc.getState().doc
+    const renamed = { ...plan, nodes: Object.fromEntries(Object.values(plan.nodes).map((node) => [node.id, { ...node, label: `${node.label} again` }])) }
+    workspace.doc = renamed
+    noteOutsideChange(plan, renamed, { by: 'mcp' })
+    useDoc.setState((state) => ({ doc: renamed, revision: state.revision + 1 }))
+    expect(flagsOf(plan.id)).toHaveLength(2)
+    landNext('tab')
+    startNewDocument()
+    await settled()
+    expect(tabNames()).toEqual(['Plan', 'Untitled diagram*'])
+    expect(flagsOf(plan.id)).toHaveLength(2)
+    const { n_db: _gone, ...left } = renamed.nodes
+    workspace.doc = { ...renamed, nodes: left, edges: {} }
+    expect(await bringToFront(keyOf('Plan'))).toBe(true)
+    expect(labels()).toEqual(['API again'])
+    expect(flagsOf(plan.id).map((flag) => flag.changed.name)).toEqual(['API again'])
   })
 })

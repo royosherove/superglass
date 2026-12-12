@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- In "What it needs", a need that is an amount is a number with its unit beside it: type the number and pick
+  the unit, such as 15 and minutes. The definition file writes it as 15 min.
+- When you go to another tab while changes by an agent or another window are still flagged in a diagram, its
+  tab shows how many: a red number after its name. Go back to that tab to see them.
+- In the example "A bike share in layers" under "C4", the rider, the mechanic, the payment provider and the map
+  service each open a diagram, as they do in "A bike share in three levels".
+- The example "A factory before its products" (File, Browse examples, AI factories) is now named "Abstract
+  factories with phases".
 - Press / or Ctrl+K (Cmd+K on a Mac) and type: when the list finds more than three shapes inside other
   shapes, pick the last row under "Inside shapes", such as "All 7…", to list them all in the same list.
 - Settings, Ctrl+Comma (Cmd+Comma on a Mac), now shows the gestures that move the view. Under Mouse, point at
@@ -82,7 +90,7 @@
 - `superglass pack list` lists the packs installed in a workspace, and `superglass pack remove <id>` takes
   one out. A removed pack is moved to `packs/.removed/`, never deleted: install it again from there to bring
   it back.
-- The example "A factory before its products" (File, Browse examples, AI factories) now has two phases. It opens
+- The example "Abstract factories with phases" (File, Browse examples, AI factories) now has two phases. It opens
   on its design with no product named; "Next phase" puts a real product on a name plate under each of its ten
   slots. The card of a name plate says that it is a product.
 - A pack of shapes for BPMN in `examples/extra-shapes/bpmn`: events, tasks, gateways, pools, lanes and data. A

@@ -62,9 +62,10 @@
 }
 
 .doc-tabs__name {
+  --doc-tab-gap: 6px;
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--doc-tab-gap);
   flex: 1 1 auto;
   min-width: 0;
   height: 100%;
@@ -98,6 +99,46 @@
 /* Changes that are in the page's memory alone: the warning colour, in front or not. */
 .doc-tabs__tab .doc-tabs__dot[data-mark='pageOnly'] {
   background: var(--danger);
+}
+
+/*
+ * How many changes by others are still flagged in the diagram of a tab that is not in front (./FlagPlate.tsx):
+ * the red and the white of the count on the stage, which ../flags/flags.css declares for both, the same in the
+ * dark and the light theme. It says a state, so it does not move; it keeps its width, and the name is cut.
+ */
+.doc-tabs__flags {
+  flex: none;
+  box-sizing: border-box;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 8px;
+  background: var(--flag-red);
+  color: var(--flag-ink);
+  font: 700 var(--text-xs) / 16px var(--font-label);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+/*
+ * The name never gives way to the plate: it keeps 20px. In a tab with no room for both, the plate goes to a
+ * second line of the tab's button, which is not shown; the tab's sentence still says the number. An empty
+ * first item makes the first line as tall as the tab, so the name stands where it stands without a plate.
+ */
+.doc-tabs__name:has(.doc-tabs__flags) {
+  flex-wrap: wrap;
+  overflow: hidden;
+}
+
+.doc-tabs__name:has(.doc-tabs__flags)::before {
+  content: '';
+  height: 100%;
+  /* The gap after it is no room of the tab's. */
+  margin-right: calc(-1 * var(--doc-tab-gap));
+}
+
+.doc-tabs__name:has(.doc-tabs__flags) .doc-tabs__label {
+  flex: 1 1 20px;
 }
 
 .doc-tabs__close,

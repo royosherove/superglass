@@ -14,7 +14,7 @@ import { partsShown } from '../inspector/shapeParts'
 import type { PartSelection } from '../inspector/shapeParts'
 import { ADD_MENU } from './NeedsPart'
 import { forgetMap } from './useMap'
-import { ADD, ADD_A_NEED, ANOTHER_NEED, DO_NOT_ADD, HOW_MANY, KEY_NAME, MORE_NEEDS, NO, VALUE_NAME, WHO_DECIDES_MEANS, YES, fullSays, removeNeed } from './words'
+import { ADD, ADD_A_NEED, ANOTHER_NEED, DO_NOT_ADD, HOW_MANY, KEY_NAME, MORE_NEEDS, NO, TIME_WORDS, VALUE_NAME, WHO_DECIDES_MEANS, YES, fullSays, removeNeed } from './words'
 
 /*
  * The fields of the part "What it needs" (./NeedsPart.tsx), mounted as a view mounts a part of what a shape has,
@@ -190,14 +190,14 @@ describe('a need', () => {
 
   it('that is picked and left with no value is given up; a row that is emptied takes its need off', async () => {
     await show('store')
-    pickFromList('Retention')
-    expect(cross('Retention')).toBeNull()
-    leave(text('Retention'))
+    pickFromList('Data residency')
+    expect(cross('Data residency')).toBeNull()
+    leave(text('Data residency'))
     expect(labels()).toEqual([HOW_MANY])
     expect(facts('store')).toEqual({ is: 'durable-store', team: 'Platform' })
-    pickFromList('Retention')
-    enter(text('Retention'), '30 days')
-    enter(text('Retention'), '')
+    pickFromList('Data residency')
+    enter(text('Data residency'), 'eu')
+    enter(text('Data residency'), '')
     expect(facts('store')).toEqual({ is: 'durable-store', team: 'Platform' })
   })
 
@@ -317,10 +317,10 @@ describe('a need', () => {
 
   it('whose value is over 200 characters is kept as its first 200, as a fact is', async () => {
     await show('store')
-    pickFromList('Egress cost')
-    expect(text('Egress cost').maxLength).toBe(FACTORY_LIMITS.factValue)
-    enter(text('Egress cost'), 'x'.repeat(250))
-    expect(facts('store')?.['needs.egress-cost']).toBe('x'.repeat(FACTORY_LIMITS.factValue))
+    pickFromList('Data residency')
+    expect(text('Data residency').maxLength).toBe(FACTORY_LIMITS.factValue)
+    enter(text('Data residency'), 'x'.repeat(250))
+    expect(facts('store')?.['needs.data-residency']).toBe('x'.repeat(FACTORY_LIMITS.factValue))
   })
 
   it('cannot be added to a slot that holds as many facts as a file keeps', async () => {
@@ -471,12 +471,115 @@ describe('a need is entered by its kind', () => {
     expect([text('Approvers needed').value, text('Approvers needed').getAttribute('role')]).toEqual(['3', 'spinbutton'])
   })
 
-  it('an amount, a list, a text and a gate’s conditions are typed as text, as is a word for which the map closes no list', async () => {
-    act(() => useDoc.getState().updateNodes(['gate'], () => ({ factory: { facts: { is: 'gate-merge', 'needs.max-wait': '8 h', 'needs.approver': 'a code owner', 'needs.exception-rule': '[{ when: change-risk, at-least: medium }]' } } })))
+  it('an amount is a field for its number and, beside it, the list of its units: just picked it has the keyboard, says in grey how a value is stated, and the list reads the unit of the map’s example; a number typed is kept with that unit, a unit picked is kept with the number', async () => {
+    await show('gate')
+    pickFromList('Longest wait')
+    const field = text('Longest wait')
+    expect(document.activeElement).toBe(field)
+    expect([field.value, field.placeholder, picked('Longest wait')]).toEqual(['', 'such as 8 h: hours or days (d) before the wait escalates, then expires', TIME_WORDS.h])
+    expect(entries(list('Longest wait'))).toEqual(Object.values(TIME_WORDS))
+    const before = undoSteps()
+    enter(field, '30')
+    expect([facts('gate')?.['needs.max-wait'], field.value, document.activeElement]).toEqual(['30 h', '30', field])
+    choose(list('Longest wait'), TIME_WORDS.min)
+    expect([facts('gate')?.['needs.max-wait'], text('Longest wait').value, picked('Longest wait')]).toEqual(['30 min', '30', TIME_WORDS.min])
+    expect(undoSteps() - before).toBe(2)
+    // Emptied, the field takes no need off and shows what stood: the cross does. Just picked and left with nothing said, the row is given up.
+    enter(text('Longest wait'), '')
+    expect([facts('gate')?.['needs.max-wait'], text('Longest wait').value]).toEqual(['30 min', '30'])
+    click(cross('Longest wait')!)
+    pickFromList('Longest wait')
+    leave(text('Longest wait'))
+    expect(labels()).toEqual(['Who decides', HOW_MANY])
+  })
+
+  it('an amount typed whole into the number’s field is kept as a file writes it, and the list follows; what is no amount of the need is not taken and the field shows what stood: by Enter and by leaving the field', async () => {
+    act(() => useDoc.getState().updateNodes(['gate'], () => ({ factory: { facts: { is: 'gate-merge', 'needs.max-wait': '30 h' } } })))
+    await show('gate')
+    const field = text('Longest wait')
+    const shown = () => [facts('gate')?.['needs.max-wait'], field.value, picked('Longest wait')]
+    enter(field, '45 min')
+    expect(shown()).toEqual(['45 min', '45', TIME_WORDS.min])
+    enter(field, '0.5 h')
+    expect(shown()).toEqual(['0.5 h', '0.5', TIME_WORDS.h])
+    type(field, '8 hours')
+    leave(field)
+    expect(shown()).toEqual(['8 h', '8', TIME_WORDS.h])
+    // Beside "hours", 30 min is thirty minutes, never 30 h.
+    type(field, '30 min')
+    leave(field)
+    expect(shown()).toEqual(['30 min', '30', TIME_WORDS.min])
+    for (const refused of ['1,000', 'half an hour', '30 GB', '1e3']) {
+      enter(field, refused)
+      expect(shown(), refused).toEqual(['30 min', '30', TIME_WORDS.min])
+      type(field, refused)
+      leave(field)
+      expect(shown(), refused).toEqual(['30 min', '30', TIME_WORDS.min])
+    }
+  })
+
+  it('a unit picked while no number is said says nothing: the row stays and keeps the unit for the number that comes', async () => {
+    await show('gate')
+    pickFromList('Longest wait')
+    const before = undoSteps()
+    choose(list('Longest wait'), TIME_WORDS.d)
+    expect([facts('gate')?.['needs.max-wait'], labels(), picked('Longest wait'), undoSteps() - before]).toEqual([undefined, ['Who decides', 'Longest wait', HOW_MANY], TIME_WORDS.d, 0])
+    enter(text('Longest wait'), '3')
+    expect(facts('gate')?.['needs.max-wait']).toBe('3 d')
+  })
+
+  it('an amount that takes one unit alone has no list: the unit stands in words after the number; a word that may stand in the number’s place stands beside: pressed, the word is kept and the field is empty; a number typed takes its place', async () => {
+    await show('store')
+    pickFromList('Egress cost')
+    const field = text('Egress cost')
+    expect(fieldOf('Egress cost').querySelector('.k-select')).toBeNull()
+    expect(document.getElementById(field.getAttribute('aria-describedby') ?? '')?.textContent).toBe('USD per GB')
+    expect(beside('Egress cost').map((word) => [word.textContent, word.getAttribute('aria-checked')])).toEqual([['none', 'false']])
+    enter(field, '0.1')
+    expect(facts('store')?.['needs.egress-cost']).toBe('0.1 USD per GB')
+    click(beside('Egress cost')[0])
+    expect([facts('store')?.['needs.egress-cost'], beside('Egress cost')[0].getAttribute('aria-checked'), text('Egress cost').value]).toEqual(['none', 'true', ''])
+    enter(text('Egress cost'), '2')
+    expect([facts('store')?.['needs.egress-cost'], beside('Egress cost')[0].getAttribute('aria-checked')]).toEqual(['2 USD per GB', 'false'])
+  })
+
+  it('an amount that a slot says, however it is spelled, shows as its number and its unit and nothing is kept anew; what is no amount shows as written in a text field, until an amount is typed there and the field is left', async () => {
+    act(() => useDoc.getState().updateNodes(['gate'], () => ({ factory: { facts: { is: 'gate-merge', 'needs.max-wait': '8 hours' } } })))
+    const before = undoSteps()
+    await show('gate')
+    expect([text('Longest wait').value, picked('Longest wait'), facts('gate')?.['needs.max-wait'], undoSteps() - before]).toEqual(['8', TIME_WORDS.h, '8 hours', 0])
+    unmountAll()
+    act(() => useDoc.getState().updateNodes(['gate'], () => ({ factory: { facts: { is: 'gate-merge', 'needs.max-wait': 'half an hour' } } })))
+    await show('gate')
+    expect([text('Longest wait').value, fieldOf('Longest wait').querySelector('.k-select')]).toEqual(['half an hour', null])
+    enter(text('Longest wait'), '30 min')
+    expect([facts('gate')?.['needs.max-wait'], fieldOf('Longest wait').querySelector('.k-select'), document.activeElement]).toEqual(['30 min', null, text('Longest wait')])
+    leave(text('Longest wait'))
+    expect([text('Longest wait').value, picked('Longest wait')]).toEqual(['30', TIME_WORDS.min])
+  })
+
+  it('several slots whose amounts differ read "Mixed" in the number’s field: left untouched nothing is said; a unit picked keeps each slot’s own number, a number typed is said to each with the unit of the list, each in one undo step', async () => {
+    act(() => useDoc.getState().updateNodes(['gate'], () => ({ factory: { facts: { is: 'gate-merge', 'needs.max-wait': '8 h' } } })))
+    act(() => useDoc.getState().updateNodes(['second'], () => ({ factory: { facts: { is: 'gate-merge', 'needs.max-wait': '30 h' } } })))
+    await show('gate', 'second')
+    const waits = () => ['gate', 'second'].map((id) => facts(id)?.['needs.max-wait'])
+    expect([text('Longest wait').value, text('Longest wait').placeholder, picked('Longest wait')]).toEqual(['', MIXED_WORD, TIME_WORDS.h])
+    act(() => text('Longest wait').focus())
+    leave(text('Longest wait'))
+    expect(waits()).toEqual(['8 h', '30 h'])
+    const before = undoSteps()
+    choose(list('Longest wait'), TIME_WORDS.d)
+    expect([waits(), undoSteps() - before]).toEqual([['8 d', '30 d'], 1])
+    enter(text('Longest wait'), '5')
+    expect([waits(), undoSteps() - before]).toEqual([['5 d', '5 d'], 2])
+  })
+
+  it('a list, a text and a gate’s conditions are typed as text, as is a word for which the map closes no list', async () => {
+    act(() => useDoc.getState().updateNodes(['gate'], () => ({ factory: { facts: { is: 'gate-merge', 'needs.approver': 'a code owner', 'needs.exception-rule': '[{ when: change-risk, at-least: medium }]' } } })))
     act(() => useDoc.getState().updateNodes(['store'], () => ({ factory: { facts: { is: 'durable-store', 'needs.api-compat': '[s3]' } } })))
     act(() => useDoc.getState().updateNodes(['second'], () => ({ factory: { facts: { is: 'work-tracking', 'needs.exit-path': 'json' } } })))
     for (const [id, names] of [
-      ['gate', ['Longest wait', 'Approver', 'When a person is asked']],
+      ['gate', ['Approver', 'When a person is asked']],
       ['store', ['API contract']],
       ['second', ['Exit path']],
     ] as const) {

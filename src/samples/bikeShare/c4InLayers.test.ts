@@ -90,24 +90,33 @@ describe('a bike share in layers', () => {
     ])
   })
 
-  it('opens each of the eight containers into the diagram that it opens in “A bike share in three levels”; no copy, no machine and no shape around the system opens', () => {
+  it('opens each of the eight containers, the two people and the two systems of others into the diagram that it opens in “A bike share in three levels”; no copy and no machine opens', () => {
     const drawing = doc()
-    const inModel = Object.values(c4Model().diagrams?.g_containers.nodes ?? {}).map((node) => [node.label, node.explodesTo])
-    expect(inModel.filter(([, opens]) => opens)).toHaveLength(8)
+    const model = c4Model()
+    const opens = (nodes: Record<string, NodeItem> = {}) => Object.values(nodes).filter((node) => node.explodesTo).map((node) => [node.label, node.explodesTo])
+    const ofContainers = opens(model.diagrams?.g_containers.nodes)
+    expect(ofContainers).toHaveLength(KEYS.length)
+    // The model's box of the whole bike share opens the diagram of the containers: they are the middle layer here.
+    const inModel = [...ofContainers, ...opens(model.nodes).filter(([, diagram]) => diagram !== 'g_containers')]
     const opening = Object.values(drawing.nodes).filter((node) => node.explodesTo)
-    expect(opening).toEqual(on(drawing, 'What it is made of'))
+    expect(opening).toEqual([...on(drawing, 'What it is made of'), ...on(drawing, 'What is around it')])
     expect(opening.map((node) => [node.label, node.explodesTo]).sort()).toEqual(inModel.sort())
     expect(Object.keys(drawing.diagrams ?? {}).sort()).toEqual(inModel.map(([, opens]) => opens).sort())
   })
 
-  it('says of each call between two containers the shape inside that it comes out of and the one that it goes in at, as the model says them; the rider’s line goes in at the Map screen, and no other line says a shape inside', () => {
+  it('says of each call between two containers the shape inside that it comes out of and the one that it goes in at, as the model says them; the rider’s line goes in at the Map screen, the line of the charge at the box of the payment provider that the model names, and no other line says a shape inside', () => {
     const drawing = doc()
     const ends = (edge: EdgeItem | undefined) => [edge?.source.inside, edge?.target.inside]
     const inModel = c4Model().diagrams?.g_containers.edges ?? {}
     const calls = CALLS.map((call) => `${call.from}_to_${call.to}`)
     for (const call of calls) expect(ends(drawing.edges[`e_${call}`]), call).toEqual(ends(inModel[`e_containers_${call}`]))
     const others = Object.values(drawing.edges).filter((edge) => !calls.includes(edge.id.slice('e_'.length)) && (edge.source.inside || edge.target.inside))
-    expect(others.map((edge) => [edge.id, ...ends(edge)])).toEqual([['e_rider_to_riders_app', undefined, 'n_c_riders_app_map_screen']])
+    const charge = c4Model().edges.e_bike_share_to_payment_provider.target.inside
+    expect(charge).toBe('n_x_payments_payments')
+    expect(others.map((edge) => [edge.id, ...ends(edge)])).toEqual([
+      ['e_rider_to_riders_app', undefined, 'n_c_riders_app_map_screen'],
+      ['e_payments_to_payment_provider', undefined, charge],
+    ])
   })
 
   it('draws the eight containers of the cast on the middle layer, and on the bottom layer a copy of each with the same shape, words and size', () => {
@@ -151,9 +160,9 @@ describe('a bike share in layers', () => {
     const inside = model.diagrams?.g_containers.nodes ?? {}
     const outline = (from: ArchDocument, node: NodeItem) => [node.label, node.concept, wordsOf(explanationOf(from, node.explainedBy)?.blocks ?? [])]
     const outside = on(drawing, 'What is around it')
-    // The payment provider is a service here, as the map service is: the model still calls it a company.
-    const asHere = (row: ReturnType<typeof outline>) => (row[0] === PROVIDER.label ? [row[0], row[1], PROVIDER.says] : row)
-    expect(outside.map((node) => outline(drawing, node)).sort()).toEqual(Object.values(model.nodes).filter((node) => node.concept !== 'c4-software-system').map((node) => asHere(outline(model, node))).map(([label, concept, says]) => [label, concept, says?.replace(/ Open it to see [^.]+\.$/, '')]).sort())
+    // The payment provider is a service here, as the map service is: the model still calls it a company in its first sentence.
+    const asHere = ([label, concept, says]: ReturnType<typeof outline>) => [label, concept, label === PROVIDER.label ? says?.replace(/^[^.]+\./, PROVIDER.says) : says]
+    expect(outside.map((node) => outline(drawing, node)).sort()).toEqual(Object.values(model.nodes).filter((node) => node.concept !== 'c4-software-system').map((node) => asHere(outline(model, node))).sort())
 
     /** A line of the context as it is told where the system is drawn open: the system's end is the container that the line names inside it. */
     const inModel = Object.values(model.edges).map((edge) => {
@@ -213,6 +222,17 @@ describe('a bike share in layers', () => {
       'Takes every request from the phones, the laptops and the docks and hands it to the gateway.',
     ])
     expect(drawing.nodes.n_dock.label).toBe('Dock\n[Container: C]')
+  })
+
+  it('says of each person and each system of others what it is or does and, after it, what a person sees who opens it', () => {
+    const drawing = doc()
+    const says = (id: string): string => wordsOf(explanationOf(drawing, drawing.nodes[id].explainedBy)?.blocks ?? [])
+    expect(['n_rider', 'n_mechanic', 'n_maps', 'n_payment_provider'].map(says)).toEqual([
+      'Rents a bike with the app, rides it and leaves it at a dock. Open it to see how a rider takes a bike.',
+      'Repairs the bikes that riders report as broken. Open it to see how a mechanic finds broken bikes.',
+      'A service outside the bike share that draws the street map in the app. Open it to see the parts that the bike share uses.',
+      "A service outside the bike share that charges a rider's card. Open it to see the parts that the bike share uses.",
+    ])
   })
 
   it('keeps three saved views, the view of the whole first, and its card says what it shows and opens it in 3D on that view', () => {

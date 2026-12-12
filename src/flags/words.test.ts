@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { changeSaid, clearLabel, clearedSaid, countSaid, nextLabel, removedSaid, whoSaid } from './words'
+import { changeSaid, clearLabel, clearedSaid, countSaid, nextLabel, removedSaid, tabSaid, whoSaid } from './words'
 import type { Changed } from './whatChanged'
 
 const shape = (name: string, more: Partial<Changed> = {}): Changed => ({ kind: 'shape', id: 'n1', how: 'changed', which: ['renamed'], name, way: [], ...more })
@@ -14,6 +14,14 @@ describe('the words of the flags', () => {
     expect(nextLabel(3, 0)).toBe('3 changes. Go to the next flag')
     expect(clearLabel(3)).toBe('Clear flags, 3')
     expect([clearedSaid(1), clearedSaid(4)]).toEqual(['Cleared 1 flag', 'Cleared 4 flags'])
+  })
+
+  it('says on a tab that is not in front how many changes are flagged in its diagram, the number whole', () => {
+    expect([tabSaid(1), tabSaid(3), tabSaid(120)]).toEqual([
+      '1 change by others is flagged in this diagram.',
+      '3 changes by others are flagged in this diagram.',
+      '120 changes by others are flagged in this diagram.',
+    ])
   })
 
   it('says what was removed once, by name, and counts beyond two names', () => {

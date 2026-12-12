@@ -6,13 +6,16 @@ import { formatChord, getCommand, isEnabled, runCommand } from '../../commands/r
 import { hasOtherTabs, namesOnStrip, TABS_WITH_A_KEY } from '../../docTabs/tabs'
 import type { Tab } from '../../docTabs/tabs'
 import { closeLabel, goesToIt, KEPT, landingRule, STRIP_KEYS, STRIP_NAME, TITLE } from '../../docTabs/words'
+import { tabSaid } from '../../flags/words'
 import { useKeeping } from '../../persistence/status'
 import { useRemote } from '../../remote/status'
 import { useDoc } from '../../store/docStore'
+import { flagCount, useFlags } from '../../store/flags'
 import { useUI } from '../../store/uiStore'
 import { Tooltip } from '../kit'
 import { goToId, MOD_KEY, TABS } from './commands'
 import './docTabs.css'
+import { FlagPlate } from './FlagPlate'
 import { keepNextDeleteOut } from './lastDelete'
 import { closeTab, keptOnPageOnly } from './openTabs'
 import { useDocTabs } from './store'
@@ -27,9 +30,11 @@ import { hasChangesToLose } from './taken'
  *
  * Cards, not the views' tabs: no icon, no accent underline. In a tab: a dot where the diagram has changes the
  * tabs keep (`hasChangesToLose`, the keeper's own rule, for the tab in front as for the others; in the warning
- * colour where they are in the page's memory alone), its name, and beside it a cross, which the only tab does
- * not have (the last tab never closes); after the last tab, "+".
- * The dot is drawn; a screen reader is given the tooltip's sentence of where the diagram is kept.
+ * colour where they are in the page's memory alone), its name, on a tab that is not in front the number of
+ * changes by others that are still flagged in its diagram (./FlagPlate.tsx; in front the count on the stage says
+ * it), and beside it a cross, which the only tab does not have (the last tab never closes); after the last tab, "+".
+ * The dot and the number are drawn; a screen reader is given the tooltip's sentences of where the diagram is
+ * kept and of how many changes are flagged.
  *
  * A press by the pointer never takes the keyboard: Delete and the arrows stay the selected shape's. Reached by
  * the keyboard the strip is one Tab stop: Left and Right go to the next tab (and to "+"), Delete closes: one press, one tab,
@@ -44,6 +49,8 @@ interface Shown {
   /** `'none'`, `'changes'` (not saved to a file, kept by the browser) or `'pageOnly'` (kept until the page goes). */
   mark: 'none' | 'changes' | 'pageOnly'
   kept: string
+  /** How many changes by others are still flagged in its diagram; always 0 for the tab in front. */
+  flags: number
 }
 
 export function ofKept(kept: Kept): Pick<Shown, 'mark' | 'kept'> {
@@ -76,13 +83,14 @@ export function DocTabs() {
   const linked = useRemote((s) => s.documentId !== null)
   // Read so that a tab's mark follows the list of recent diagrams as it changes.
   useKeeping((s) => s.recent)
+  const runs = useFlags((s) => s.runs)
   const stops = useRef<Array<HTMLButtonElement | null>>([])
 
   const names = namesOnStrip(strip.tabs.map((tab) => (tab.key === strip.front ? frontName : (kept[tab.key]?.doc.name ?? ''))))
   const shown: Shown[] = strip.tabs.map((tab, i) => {
-    if (tab.key !== strip.front && kept[tab.key]) return { tab, name: names[i], ...ofKept(kept[tab.key]) }
-    if (linked) return { tab, name: names[i], mark: 'none', kept: KEPT.workspace }
-    return { tab, name: names[i], mark: frontHasChanges ? 'changes' : 'none', kept: frontHasChanges ? KEPT.inFront : KEPT.noChanges }
+    if (tab.key !== strip.front && kept[tab.key]) return { tab, name: names[i], ...ofKept(kept[tab.key]), flags: flagCount(runs, kept[tab.key].doc.id) }
+    if (linked) return { tab, name: names[i], mark: 'none', kept: KEPT.workspace, flags: 0 }
+    return { tab, name: names[i], mark: frontHasChanges ? 'changes' : 'none', kept: frontHasChanges ? KEPT.inFront : KEPT.noChanges, flags: 0 }
   })
   const closes = hasOtherTabs(strip)
   const newTab = getCommand(TABS.new)
@@ -111,8 +119,9 @@ export function DocTabs() {
 
   return (
     <div className="doc-tabs" role="tablist" aria-label={STRIP_NAME}>
-      {shown.map(({ tab, name, mark, kept: where }, i) => {
+      {shown.map(({ tab, name, mark, kept: where, flags }, i) => {
         const inFront = tab.key === strip.front
+        const flagged = flags > 0 ? tabSaid(flags) : ''
         const key = i < TABS_WITH_A_KEY ? getCommand(goToId(i + 1))?.keys?.[0] : undefined
         return (
           <div key={tab.key} className="doc-tabs__tab" data-front={inFront || undefined}>
@@ -122,6 +131,7 @@ export function DocTabs() {
                 <span className="doc-tabs__tip">
                   <strong>{name}</strong>
                   <span>{where}</span>
+                  {flagged && <span>{flagged}</span>}
                   <span>{[key && !inFront ? goesToIt(formatChord(key)) : '', STRIP_KEYS].filter(Boolean).join(' ')}</span>
                 </span>
               }
@@ -134,7 +144,7 @@ export function DocTabs() {
                 role="tab"
                 className="doc-tabs__name"
                 aria-selected={inFront}
-                aria-description={where}
+                aria-description={flagged ? `${where} ${flagged}` : where}
                 tabIndex={inFront ? 0 : -1}
                 onMouseDown={keepFocus}
                 onClick={() => void bringToFront(tab.key)}
@@ -145,6 +155,7 @@ export function DocTabs() {
               >
                 {mark !== 'none' && <span className="doc-tabs__dot" data-mark={mark} aria-hidden="true" />}
                 <span className="doc-tabs__label">{name}</span>
+                {flags > 0 && <FlagPlate count={flags} />}
               </button>
             </Tooltip>
             {closes && (

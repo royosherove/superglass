@@ -7,14 +7,18 @@ import { splitDefs } from '../../commands/meta'
 import { registerCommands, runCommand, unregisterCommands } from '../../commands/registry'
 import { MAX_TABS } from '../../docTabs/tabs'
 import { KEPT, STRIP_NAME, TITLE, WHY_NOT } from '../../docTabs/words'
+import { tabSaid } from '../../flags/words'
 import { shutdownPersistence } from '../../persistence'
 import { removeRecent } from '../../persistence/recent'
 import { diagram, edit } from '../../persistence/testing/app'
 import { useDoc } from '../../store/docStore'
+import { clearFlag, clearFlags, flagsOf, noteOutsideChange, useFlags } from '../../store/flags'
 import { useUI } from '../../store/uiStore'
+import { listenWhileFlagged } from '../flags/listen'
 import { docTabCommands, TABS } from './commands'
-import { DocTabs } from './Strip'
-import { freshPage, open, openChanged, settled, tabNames } from './testkit'
+import { useDocTabs } from './store'
+import { DocTabs, ofKept } from './Strip'
+import { freshPage, keyOf, open, openChanged, settled, tabNames } from './testkit'
 
 vi.mock('../../samples', async () => (await import('../../persistence/testing/app')).fakeSamplesModule())
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
@@ -265,5 +269,100 @@ describe('the strip of open diagrams', () => {
       open(diagram('Example'))
     })
     expect(crosses().map((cross) => cross.getAttribute('aria-label'))).toEqual(['Close “Mine”', 'Close “Example”'])
+  })
+})
+
+/** Somebody else renames these shapes of the diagram in front, as the link to the workspace lays such a change. */
+function renamedOutside(ids: readonly string[]): void {
+  const before = useDoc.getState().doc
+  const nodes = { ...before.nodes }
+  for (const id of ids) nodes[id] = { ...nodes[id], label: `${nodes[id].label} again` }
+  const after = { ...before, nodes }
+  noteOutsideChange(before, after, { by: 'mcp' })
+  useDoc.setState((state) => ({ doc: after, revision: state.revision + 1 }))
+}
+
+describe('the flags on what others changed in a diagram whose tab is not in front', () => {
+  beforeEach(listenWhileFlagged)
+  afterEach(() => useFlags.setState({ runs: {} }))
+
+  it('stand while a diagram of the browser’s own is behind, and as it comes back to the front', async () => {
+    await doing(() => void openChanged('Mine'))
+    const mine = useDoc.getState().doc.id
+    await doing(() => renamedOutside(['n_api', 'n_db']))
+    await doing(() => void open(diagram('Example')))
+    expect(tabNames()).toEqual(['Mine', 'Example*'])
+    expect(flagsOf(mine)).toHaveLength(2)
+    await doing(() => void pressOn(tabs()[0]))
+    expect(tabNames()).toEqual(['Mine*', 'Example'])
+    expect(flagsOf(mine)).toHaveLength(2)
+  })
+})
+
+describe('the number of flagged changes on a tab that is not in front', () => {
+  afterEach(() => useFlags.setState({ runs: {} }))
+
+  /** What each tab's plate says; '' for a tab that wears none. */
+  const plates = () => tabs().map((tab) => tab.querySelector('.doc-tabs__flags')?.textContent ?? '')
+  /** Where the diagram called `name` is kept, as its tab behind says it with no flag. */
+  const keptOf = (name: string): string => ofKept(useDocTabs.getState().kept[keyOf(name)]).kept
+  /** "Mine", with two shapes that somebody else renamed, behind "Example". */
+  const flaggedBehind = async (): Promise<string> => {
+    await doing(() => void openChanged('Mine'))
+    const mine = useDoc.getState().doc.id
+    await doing(() => renamedOutside(['n_api', 'n_db']))
+    expect(plates()).toEqual([''])
+    await doing(() => void open(diagram('Example')))
+    return mine
+  }
+
+  it('stands on a plate after the tab’s name, which is drawn and not read out; the tab in front wears none', async () => {
+    await flaggedBehind()
+    expect(plates()).toEqual(['2', ''])
+    const plate = tabs()[0].querySelector('.doc-tabs__flags')
+    expect(plate?.previousElementSibling?.className).toBe('doc-tabs__label')
+    expect(plate?.nextElementSibling).toBeNull()
+    expect(plate?.getAttribute('aria-hidden')).toBe('true')
+  })
+
+  it('is said in one sentence after where the diagram is kept, to a screen reader', async () => {
+    await flaggedBehind()
+    expect(keptWhere()).toEqual([`${keptOf('Mine')} ${tabSaid(2)}`, KEPT.noChanges])
+  })
+
+  it('takes no press of its own: a press on the plate brings its tab to the front and leaves the keyboard where it was, and in front the tab wears no number', async () => {
+    const mine = await flaggedBehind()
+    let press = { tookFocus: true }
+    await doing(() => void (press = pressOn(tabs()[0].querySelector('.doc-tabs__flags') as Element)))
+    expect(press.tookFocus).toBe(false)
+    expect(tabNames()).toEqual(['Mine*', 'Example'])
+    expect(plates()).toEqual(['', ''])
+    expect(flagsOf(mine)).toHaveLength(2)
+  })
+
+  it('follows the flags as they go while the tab is behind, and with none left the tab is as it is without flags', async () => {
+    const mine = await flaggedBehind()
+    await doing(() => clearFlag(mine, [flagsOf(mine)[0].key]))
+    expect(plates()).toEqual(['1', ''])
+    expect(keptWhere()[0]).toBe(`${keptOf('Mine')} ${tabSaid(1)}`)
+    await doing(() => void clearFlags(mine))
+    expect(plates()).toEqual(['', ''])
+    expect(keptWhere()[0]).toBe(keptOf('Mine'))
+    expect(names()).toEqual(['Mine', 'Example*'])
+  })
+
+  it('says “99+” on the plate beyond 99 flags, and the whole number in the sentence', async () => {
+    const big = diagram('Big')
+    const ids = Array.from({ length: 120 }, (_, at) => `n_${at}`)
+    big.nodes = Object.fromEntries(ids.map((id) => [id, { ...big.nodes.n_api, id }]))
+    big.edges = {}
+    await doing(() => {
+      open(big)
+      edit()
+    })
+    await doing(() => renamedOutside(ids))
+    await doing(() => void open(diagram('Example')))
+    expect(plates()).toEqual(['99+', ''])
+    expect(keptWhere()[0]).toBe(`${keptOf('Big')} ${tabSaid(120)}`)
   })
 })

@@ -6,7 +6,7 @@ import type { Explained } from '../explain'
 import { background, layerTint } from '../palette'
 import { BALANCER, boxed, CALLS, CAST, NODES } from './cast'
 import type { ContainerKey, NodeKey } from './cast'
-import { openContainers, SEEN_INSIDE } from './containersOpen'
+import { openInsides, SEEN_INSIDE } from './containersOpen'
 import { ENDS } from './insides'
 
 /**
@@ -21,9 +21,9 @@ import { ENDS } from './insides'
  * uses another, between two layers as on one. A dotted line without words runs from a container to its copy
  * and says where the container runs: nothing travels over it.
  *
- * Each container of the middle layer opens the diagram that it opens in "A bike share in three levels", and a
- * call between two containers says the same shape inside that it comes out of or goes in at. A copy opens
- * nothing.
+ * Each container of the middle layer, each person and each system of others opens the diagram that it opens in
+ * "A bike share in three levels", and a call between two containers says the same shape inside that it comes
+ * out of or goes in at. A copy and a machine open nothing.
  *
  * Nothing stands over anything, so the drawing reads in the flat view too. The containers stand in the middle,
  * the people and the systems of others north and west of them. A device's copy stands west of its container,
@@ -79,7 +79,7 @@ function node(key: NodeKey, west: number, east: number, north: number, south: nu
 /** A device out in the city: a node round the one copy that stands at `z`. */
 const device = (key: NodeKey, z: number): ShapeSpec => node(key, X.device - 120, X.device + 120, z - 120, z + 80)
 
-/** The people and the systems of others, north and west of the containers, and the lines that go down to the container each one meets. The rider's line goes in at the screen of the app where a rider finds a dock. */
+/** The people and the systems of others, north and west of the containers, and the lines that go down to the container each one meets. The rider's line goes in at the screen of the app where a rider finds a dock, and the line of the charge at the part of the payment provider that takes it. */
 function addOutside(d: ContentBuilder): void {
   d.shape('outside', 'rider', { concept: 'c4-person', label: boxed('Rider', 'Person'), at: [-1000, -640] })
   d.shape('outside', 'mechanic', { concept: 'c4-person', label: boxed('Mechanic', 'Person'), at: [-1000, 300] })
@@ -88,7 +88,7 @@ function addOutside(d: ContentBuilder): void {
 
   d.link('rider', 'riders_app', { ...uses, label: 'Finds and rents bikes', from: 'e', to: 'n', toOffset: -0.5, toInside: 'map_screen' })
   d.link('mechanic', 'workshop_page', { ...uses, label: 'Finds bikes to repair', from: 'e', to: 's', via: [[X.asks, 300]] })
-  d.link('payments', 'payment_provider', { ...uses, label: 'Orders each charge', from: 'n', to: 's' })
+  d.link('payments', 'payment_provider', { ...uses, label: 'Orders each charge', from: 'n', to: 's', toInside: 'payments' })
   d.link('riders_app', 'maps', { ...uses, label: 'Gets the street map', from: 'n', fromOffset: 0.5, to: 'w' })
 }
 
@@ -149,13 +149,16 @@ const RUNS: Readonly<Record<ContainerKey, string>> = {
   payments: 'The payments service runs on the payments server.',
 }
 
-/** What each shape is or does, a container last with what it opens, and what each dotted line says. */
+/** What a shape that opens a diagram is or does, and after it what a person sees inside. */
+const opening = (shape: string, says: string): Explained => ({ shapes: [shape], says: [`${says} ${SEEN_INSIDE[shape]}`] })
+
+/** What each shape is or does, a shape that opens a diagram last with what it opens, and what each dotted line says. */
 const EXPLAINED: readonly Explained[] = [
-  { shapes: ['rider'], says: ['Rents a bike with the app, rides it and leaves it at a dock.'] },
-  { shapes: ['mechanic'], says: ['Repairs the bikes that riders report as broken.'] },
-  { shapes: ['maps'], says: ['A service outside the bike share that draws the street map in the app.'] },
-  { shapes: ['payment_provider'], says: ["A service outside the bike share that charges a rider's card."] },
-  ...(Object.keys(CAST) as ContainerKey[]).map((key): Explained => ({ shapes: [key], says: [`${CAST[key].says} ${SEEN_INSIDE[key]}`] })),
+  opening('rider', 'Rents a bike with the app, rides it and leaves it at a dock.'),
+  opening('mechanic', 'Repairs the bikes that riders report as broken.'),
+  opening('maps', 'A service outside the bike share that draws the street map in the app.'),
+  opening('payment_provider', "A service outside the bike share that charges a rider's card."),
+  ...(Object.keys(CAST) as ContainerKey[]).map((key) => opening(key, CAST[key].says)),
   { shapes: ['phone'], says: ["A rider's own phone, which runs the app."] },
   { shapes: ['street'], says: ['The computer of one dock, the stand in the street that holds the bikes.'] },
   { shapes: ['laptop'], says: ["The laptop on a mechanic's bench, which shows the workshop page in its browser."] },
@@ -188,6 +191,7 @@ export function c4InLayers(theme?: string): ArchDocument {
   // As steep as the whole, for the same reason: Rentals, its dotted line, its copy in the cluster, and the database and its server.
   d.view('rentals', 'Where Rentals runs', orbitPose([440, 0, 300], 8, 70, 2500))
 
-  const inside = openContainers(d)
+  // Every shape of the three sheets is explained, so the explanations name them all: each that a row of the list names opens its diagram.
+  const inside = openInsides(d, EXPLAINED.flatMap((one) => one.shapes ?? []))
   return explain(d.build(), [...EXPLAINED, ...inside])
 }

@@ -1,28 +1,26 @@
 import type { DiagramBuilder } from '../builder'
 import type { Explained } from '../explain'
 import { CAST } from './cast'
-import type { ContainerKey } from './cast'
-import { INSIDES } from './insides'
+import { INSIDES, openRows } from './insides'
 
 /**
- * What the containers of the bike share open, for a drawing that stands them on its main diagram. The diagrams
- * inside are rows of the one list, so a container opens the same diagram in every drawing of the bike share.
+ * What the shapes of the bike share open, for a drawing that stands the containers on its main diagram. The
+ * diagrams inside are rows of the one list, so a shape opens the same diagram in every drawing of the bike share.
  */
 
-/** The rows that a container opens. */
-const ROWS = INSIDES.filter((row) => row.opens.every((shape) => Object.hasOwn(CAST, shape)))
-
-/** The sentence that ends the explanation of each container: what a person sees inside it. */
-export const SEEN_INSIDE = Object.fromEntries(ROWS.flatMap((row) => row.opens.map((shape) => [shape, row.opensWith]))) as Readonly<Record<ContainerKey, string>>
+/** The sentence that ends the explanation of each shape that opens a diagram: what a person sees inside it. */
+export const SEEN_INSIDE: Readonly<Record<string, string>> = Object.fromEntries(INSIDES.flatMap((row) => row.opens.map((shape) => [shape, row.opensWith])))
 
 /**
- * Draws each diagram that a container opens and makes the container open it. Gives what a person reads of the
- * shapes inside: the drawing lays it once it is built.
+ * Draws each diagram that one of the shapes `drawn` opens and makes the shape open it: a row of the list is built
+ * where the drawing holds every shape that the row names. Gives what a person reads of the shapes inside: the
+ * drawing lays it once it is built.
  */
-export function openContainers(d: DiagramBuilder): Explained[] {
-  for (const row of ROWS) {
-    row.add(d.diagram(row.key, row.name))
-    d.explode(row.opens, row.key)
-  }
-  return ROWS.flatMap((row) => row.explained.map((one): Explained => ({ ...one, in: row.key })))
+export function openInsides(d: DiagramBuilder, drawn: readonly string[]): Explained[] {
+  const rows = INSIDES.filter((row) => row.opens.every((shape) => drawn.includes(shape)))
+  openRows(d, rows)
+  return rows.flatMap((row) => row.explained.map((one): Explained => ({ ...one, in: row.key })))
 }
+
+/** The same for a drawing whose only shapes that open one of these diagrams are the containers. */
+export const openContainers = (d: DiagramBuilder): Explained[] => openInsides(d, Object.keys(CAST))

@@ -176,7 +176,7 @@ for (const { ui, query, says } of STARTS.filter(({ start }) => start === 'Build'
   })
 }
 
-const FACTORY = 'A factory before its products'
+const FACTORY = 'Abstract factories with phases'
 /** The ten products that "As services" brings to the whole factory, west to east, each after the slot that it fills. */
 const FILLED = [
   ['Work tracker', 'GitHub Issues'],

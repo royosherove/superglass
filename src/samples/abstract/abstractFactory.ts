@@ -10,7 +10,7 @@ import type { WayLaid } from './kit'
 import { needsWords, slotWords } from './sharedWords'
 
 /**
- * "A factory before its products": a whole software factory designed with the pack "Abstract bindings" alone,
+ * "Abstract factories with phases": a whole software factory designed with the pack "Abstract bindings" alone,
  * then filled with real products.
  *
  * It stands on three layers. "The line" holds what happens to a piece of work, step by step, and who decides: the
@@ -92,7 +92,7 @@ const NEEDS: readonly (readonly [OnTheLine, Slot])[] = [
 ]
 
 export function abstractFactory(theme?: string): ArchDocument {
-  const d = startDiagram('A factory before its products', { background: background('blueprint'), shapeTheme: theme, picture: true })
+  const d = startDiagram('Abstract factories with phases', { background: background('blueprint'), shapeTheme: theme, picture: true })
   const rows = rowsFor(WAYS.length)
   const street = (key: OnTheLine): number => x(column(key)) + HALF
   const slots = SLOTS.map((one) => ({ ...one, x: x(slotColumn(one.key)) }))

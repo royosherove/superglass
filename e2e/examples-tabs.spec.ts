@@ -257,9 +257,9 @@ for (const { ui, query } of INTERFACES) {
     await expect(field).toBeFocused()
     await expect(tabs(page)).toHaveCount(0)
     const found = await cardNames(page)
-    expect(found.slice(0, 2)).toEqual(['Ticket to pull request in three phases', 'A release, rolled out in steps'])
+    expect(found.slice(0, 2)).toEqual(['Ticket to pull request in three phases', 'Abstract factories with phases'])
     await expect(count).toHaveText(`${found.length} examples match`)
-    expect((await page.locator(`${DIALOG} .ex-card__meta`).allTextContents()).slice(0, 2)).toEqual([expect.stringMatching(/^AI factories\. 3 phases, /), expect.stringMatching(/^Operations\. 4 phases, /)])
+    expect((await page.locator(`${DIALOG} .ex-card__meta`).allTextContents()).slice(0, 2)).toEqual([expect.stringMatching(/^AI factories\. 3 phases, /), expect.stringMatching(/^AI factories\. 2 phases, /)])
     expect((await places(page)).cards!.top, 'where the cards begin under the count').toBe(before.cards!.top)
     await expect(legend).toContainText('Clear')
     const ruleUnderCount = () => count.evaluate((sentence) => getComputedStyle(sentence).borderBottomWidth)
@@ -492,14 +492,14 @@ test('the card “Delivery workflow” on the tab “Process” opens its drawin
   expect(errors).toEqual([])
 })
 
-test('the card “A factory before its products” under “AI factories” opens on “Design”, phase 1 of 2, with no product named on the screen; where the pointer rests on the slot “Model gateway” its card asks three questions for a product', async ({ page }) => {
+test('the card “Abstract factories with phases” under “AI factories” opens on “Design”, phase 1 of 2, with no product named on the screen; where the pointer rests on the slot “Model gateway” its card asks three questions for a product', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   const errors = await openApp(page, 'sample=tiny')
   await page.keyboard.press('ControlOrMeta+Alt+o')
   await tabs(page).filter({ hasText: 'AI factories' }).click()
-  await page.locator(`${DIALOG} .ex-card`).filter({ hasText: 'A factory before its products' }).click()
+  await page.locator(`${DIALOG} .ex-card`).filter({ hasText: 'Abstract factories with phases' }).click()
   await expect(page.locator(DIALOG)).toHaveCount(0)
-  await expect.poll(() => drawingName(page)).toBe('A factory before its products')
+  await expect.poll(() => drawingName(page)).toBe('Abstract factories with phases')
 
   await expect(win(page).locator('[role="radio"][aria-checked="true"]')).toHaveText('Design')
   await expect(win(page).locator('[data-testid="phase-named"] .ph-plate__at')).toHaveText('1 of 2')
