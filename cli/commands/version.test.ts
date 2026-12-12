@@ -8,7 +8,7 @@ import { arch3d, homeOf, testServer } from '../host/testing'
 import type { Io } from '../io'
 import { packageVersion } from '../paths'
 import { topHelp } from '../run'
-import { drawn, sayVersion, splash, versionLine } from './version'
+import { drawn, forms, greet, sayVersion, splash, versionLine } from './version'
 
 let root: string
 
@@ -67,17 +67,64 @@ describe('the name drawn for a terminal', () => {
     expect(drawn(`${NAME.display} 2`)).toBeUndefined()
   })
 
-  it('is at most 6 lines of at most 60 columns', () => {
-    expect(lines.length).toBeLessThanOrEqual(6)
-    for (const line of lines) expect(line.length, line).toBeLessThanOrEqual(60)
+  it('has a large form and a small one, each at most 9 rows of at most 72 columns and as wide as it says', () => {
+    const all = forms(NAME.display)
+    expect(all.map((form) => [form.width, form.rows.length])).toEqual([
+      [72, 9],
+      [60, 5],
+    ])
+    for (const form of all) expect(Math.max(...form.rows.map((row) => row.length))).toBe(form.width)
   })
 
-  it('holds plain ASCII alone, 32 to 126, so that every terminal and font shows it alike', () => {
-    for (const line of lines) expect(line).toMatch(/^[\x20-\x7e]*$/)
+  it.each(forms(NAME.display))('holds plain ASCII alone, 32 to 126, so that every terminal and font shows it alike: the form of $width columns', ({ rows }) => {
+    for (const row of rows) expect(row).toMatch(/^[\x20-\x7e]*$/)
   })
 
-  it('ends no line with a space', () => {
-    for (const line of lines) expect(line).toBe(line.trimEnd())
+  it.each(forms(NAME.display))('ends no line with a space: the form of $width columns', ({ rows }) => {
+    for (const row of rows) expect(row).toBe(row.trimEnd())
+  })
+
+  it('parts two letters of the large form by a free column in every row: no shadow reaches the next letter', () => {
+    const [six, gap] = [6, 1]
+    for (const row of lines.slice(0, 6)) for (let at = 2 + six; at < row.length; at += six + gap) expect(row[at], row).toBe(' ')
+  })
+
+  it('is the large form where nothing bounds it: bold letters that cast a shadow, standing on three sheets', () => {
+    expect(lines).toEqual([
+      '   ##### ##  ## #####  ###### #####   ##### ##      ####   #####  #####',
+      '  ##.... ##. ## ##..## ##.... ##..## ##.... ##.    ##..## ##.... ##....',
+      '   ####  ##. ## #####. ####   #####. ##.### ##.    ######  ####   ####',
+      '    ..## ##. ## ##.... ##...  ##.##. ##. ## ##.    ##..##   ..##   ..##',
+      '  #####.  ####. ##.    ###### ##. ##  ##### ###### ##. ## #####. #####.',
+      '   .....   ....  ..     .....  ..  .   ....  .....  ..  .  .....  .....',
+      '  /____________________________________________________________________/',
+      ' /____________________________________________________________________/',
+      '/____________________________________________________________________/',
+    ])
+  })
+
+  it('is the small form in a terminal that the large one does not fit: the sheets beside thin letters', () => {
+    expect(drawn(NAME.display, 72)?.split('\n')).toEqual([
+      '   ______   ### #  # ###  #### ###   ### #     ##   ###  ###',
+      '  /_____/  #    #  # #  # #    #  # #    #    #  # #    #',
+      ' /_____/    ##  #  # ###  ###  ###  # ## #    ####  ##   ##',
+      '/_____/       # #  # #    #    # #  #  # #    #  #    #    #',
+      '           ###   ##  #    #### #  #  ### #### #  # ###  ###',
+    ])
+  })
+
+  it('never fills or passes the last column: every row is narrower than the terminal, whatever its width', () => {
+    for (let columns = 1; columns <= 200; columns++) for (const row of (drawn(NAME.display, columns) ?? '').split('\n')) expect(row.length, `${columns}`).toBeLessThan(Math.max(columns, 1))
+  })
+
+  it.each([
+    [73, 72],
+    [72, 60],
+    [61, 60],
+    [60, undefined],
+    [1, undefined],
+  ])('in a terminal of %i columns is the form of %s columns', (columns, width) => {
+    expect(drawn(NAME.display, columns)).toBe(forms(NAME.display).find((form) => form.width === width)?.rows.join('\n'))
   })
 })
 
@@ -94,7 +141,15 @@ describe('the splash', () => {
     expect(await arch3d(root, args)).toMatchObject({ out: topHelp(), err: '' })
   })
 
-  it.each([[['--help', '--json']], [['help', 'start']], [['start', '--help']], [['version']], [['--version']], [['mcp', '--config']], [['catalogue']]])(
+  it('in a terminal too narrow for a drawing is the version and an empty line, as for a name that cannot be drawn', () => {
+    expect(splash(60)).toBe(`${NAME.display} ${packageVersion()}\n\n`)
+  })
+
+  it('stands above the version that superglass version prints at a terminal, without the line of the version: the output is as it was', async () => {
+    expect(await atATerminal(['version'])).toMatchObject({ code: EXIT.ok, out: packageVersion(), err: drawn(NAME.display) })
+  })
+
+  it.each([[['--help', '--json']], [['help', 'start']], [['start', '--help']], [['version', '--json']], [['--version']], [['mcp', '--config']], [['catalogue']]])(
     'is not shown at a terminal by a line that asks for JSON, for the help of one command or for anything a script reads: %j',
     async (args: string[]) => {
       expect((await atATerminal(args)).err).toBe('')
@@ -127,9 +182,9 @@ describe('the version where the app starts', () => {
   })
 
   /** Streams that keep what is written to standard error. */
-  function streams(terminal: boolean): { io: Io; err: string[] } {
+  function streams(terminal: boolean, errColumns?: () => number | undefined): { io: Io; err: string[] } {
     const err: string[] = []
-    return { io: { out: () => {}, err: (text) => err.push(text), outBytes: () => {}, readStdin: async () => '', env: {}, cwd: root, home: root, terminal }, err }
+    return { io: { out: () => {}, err: (text) => err.push(text), outBytes: () => {}, readStdin: async () => '', env: {}, cwd: root, home: root, terminal, errColumns }, err }
   }
 
   it('is said once on one command line, however many of its commands start the app', () => {
@@ -150,5 +205,26 @@ describe('the version where the app starts', () => {
     const seen = streams(true)
     sayVersion(seen.io, false)
     expect(seen.err).toEqual([splash()])
+  })
+
+  it.each([[120], [73], [72], [61], [60], [40]])('is the splash that fits the columns of standard error, at the start and above the list of commands: %i', (columns) => {
+    const [started, helped] = [streams(true, () => columns), streams(true, () => columns)]
+    sayVersion(started.io, false)
+    greet(helped.io, false)
+    expect(started.err).toEqual([splash(columns)])
+    expect(helped.err).toEqual([splash(columns)])
+  })
+
+  it.each([[undefined], [0]])('takes a terminal that says %s columns as 80 wide, the usual width', (columns) => {
+    const seen = streams(true, () => columns)
+    sayVersion(seen.io, false)
+    expect(seen.err).toEqual([splash(80)])
+    expect(splash()).toBe(splash(80))
+  })
+
+  it('never reads the columns for a pipe: the plain line, whatever the width', () => {
+    const piped = streams(false, () => 200)
+    sayVersion(piped.io, false)
+    expect(piped.err).toEqual([versionLine()])
   })
 })

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- The name that `superglass --help` and `superglass start` draw in a terminal is larger: bold letters with a
+  shadow, standing on three sheets. `superglass version` now shows it too. A terminal under 73 columns wide
+  gets the earlier, smaller drawing; a pipe, a script and `--json` get what they got before.
 - The command palette is faster as you type: it lists the same commands in the same order, with less
   waiting at each key.
 - When an agent works in another diagram, for example the new one that `superglass describe` draws, the

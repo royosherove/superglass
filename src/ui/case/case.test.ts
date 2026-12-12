@@ -6,6 +6,7 @@ import type { TodayNumber } from '../../model/today'
 import { random } from '../../persistence/testing/documents'
 import { FACTORY_ONLY } from '../../commands/interface'
 import { useUI } from '../../store/uiStore'
+import { fileOf, importsOf } from '../../testing/imports'
 import { CASE_OPEN, CASE_SAVE, caseCommands } from './commands'
 import { caseOf, ranFor, scenariosFor, withToday } from './make'
 import { caseFileName } from './save'
@@ -51,6 +52,11 @@ describe('the two commands of the business case', () => {
   it('the page is saved under the drawing\'s name, with what it is', () => {
     expect(caseFileName('AI software factory')).toBe('AI software factory - business case.pdf')
     expect(caseFileName('A/B: plan?')).not.toMatch(/[/:?]/)
+  })
+
+  it('save.ts asks for the PDF maker by `import()` alone: it comes with the first save, not with the app', () => {
+    const save = 'src/ui/case/save.ts'
+    expect(importsOf(save).filter(({ from }) => fileOf(from, save) === 'src/export/case/pdf.ts').map(({ takes }) => takes)).toEqual([''])
   })
 })
 

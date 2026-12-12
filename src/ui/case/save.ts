@@ -1,5 +1,4 @@
 import { currentDoc, toast } from '../../commands/context'
-import { buildCasePdf } from '../../export/case/pdf'
 import { downloadBlob, safeFileName } from '../../export/download'
 import { openScenario } from '../../factory'
 import { caseText } from '../../factory/case'
@@ -17,6 +16,7 @@ export function caseFileName(drawing: string): string {
 /** Saves a page as one PDF page, made in the window, and says what was saved. */
 export async function savePage(doc: ArchDocument, page: CasePage): Promise<void> {
   const file = caseFileName(doc.name)
+  const { buildCasePdf } = await import('../../export/case/pdf')
   downloadBlob(await buildCasePdf(page, doc.settings.background), file)
   toast(savedSays(file), 'success')
 }
