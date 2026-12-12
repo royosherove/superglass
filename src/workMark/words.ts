@@ -12,6 +12,14 @@ export type Travels = 'work' | 'data'
 export const ROW_TITLE = 'What leaves here looks like'
 export const AS_IT_COMES = 'As it comes'
 export const ONE_COLOUR = 'One colour all the way'
+/** What the first choice of the row is called in Basic: where data starts at two or more shapes, a starting point with no mark colours what leaves it by itself (./auto.ts). */
+export const AUTO = 'Auto'
+/** The line under the row where Auto colours what leaves the shapes in hand. */
+export const AUTO_HINT = `Data starts at more than one shape of this diagram, so what starts here gets this colour and keeps it all the way, except on a connector that has a packet colour of its own. Choose ${ONE_COLOUR} to pick the colour yourself.`
+/** What the dot beside "Auto" is called, for a person who cannot see it: `colour` is the colour's name. */
+export function autoColourNamed(colour: string): string {
+  return `Auto colour: ${colour}`
+}
 /** What the colour field of the row is called. */
 export const COLOUR_LABEL = 'Colour of what leaves here'
 /** What stands before the two lists under the colour. */

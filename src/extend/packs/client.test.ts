@@ -18,15 +18,40 @@ function serverAnswers(answer: unknown, ok = true): string[] {
   return asked
 }
 
+/** A server that never answers: a request ends only where its own signal ends it. The signal of each request is kept. */
+function serverNeverAnswers(): (AbortSignal | undefined)[] {
+  const signals: (AbortSignal | undefined)[] = []
+  vi.stubGlobal('fetch', (_: string, init: RequestInit) => {
+    signals.push(init.signal ?? undefined)
+    return new Promise((_, refuse) => init.signal?.addEventListener('abort', () => refuse(init.signal?.reason)))
+  })
+  return signals
+}
+
 const HELLO = { id: 'hello', name: 'Hello pack', about: 'Three icons.', release: '1.0.0', from: null, mark: 'm1', icons: ['router', 'queue'], shapes: [], left: [], faults: [] }
 
-afterEach(() => vi.unstubAllGlobals())
+afterEach(() => {
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+})
 
 describe('the list of packs', () => {
   it('is not asked for on a page without the mark', async () => {
     const asked = serverAnswers({ folder: '/w/packs', packs: [HELLO] })
     expect(await askPacks()).toBeNull()
     expect(asked).toEqual([])
+  })
+
+  it('is null once its request has waited 15 seconds, as a list that failed is', async () => {
+    markThePage()
+    serverNeverAnswers()
+    // The wait is stood in by a signal that the row ends itself: no clock is waited for.
+    const waited = new AbortController()
+    const waits = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(waited.signal)
+    const list = askPacks()
+    expect(waits.mock.calls).toEqual([[15_000]])
+    waited.abort()
+    expect(await list).toBeNull()
   })
 
   it('is asked once on a page with the mark, and holds of each pack what the list shows', async () => {
@@ -177,12 +202,7 @@ describe('the shapes of a pack', () => {
   })
 
   it('are null once a request that says how long it waits has waited that long; one that says nothing waits as it did', async () => {
-    const signals: (AbortSignal | undefined)[] = []
-    // A server that never answers: the request ends only where its signal ends it.
-    vi.stubGlobal('fetch', (_: string, init: RequestInit) => {
-      signals.push(init.signal ?? undefined)
-      return new Promise((_, refuse) => init.signal?.addEventListener('abort', () => refuse(init.signal?.reason)))
-    })
+    const signals = serverNeverAnswers()
     expect(await askShapes('hello', ['a'], 30)).toBeNull()
     void askShapes('hello', ['a'])
     expect(signals.map((signal) => signal?.aborted)).toEqual([true, undefined])

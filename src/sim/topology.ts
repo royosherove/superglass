@@ -4,6 +4,7 @@ import { resolvePacketColor } from '../model/colors'
 import { DEFAULT_EDGE_FLOW, DEFAULT_NODE_SIM, DEFAULT_SETTINGS, resolveEdgeFlow, resolveNodeSim } from '../model/defaults'
 import { visibleEdges } from '../model/layers'
 import type { ArchDocument, Color, EdgeItem, ID, NodeRole, NodeRouting, ShapeKind } from '../model/types'
+import { autoColours } from '../workMark/auto'
 
 /**
  * The flow graph the simulation runs on: the visible, flow-enabled connectors and the shapes they touch,
@@ -29,6 +30,11 @@ export interface FlowNode {
   in: ID[]
   /** The colour of what leaves this shape, on every connector from here on, where the shape is marked (`NodeItem.mark`). */
   mark: Color | null
+  /**
+   * The colour Auto gives what leaves this shape: a starting point with no mark, where data starts at two or
+   * more shapes (workMark/auto.ts). Null for every other shape.
+   */
+  auto: Color | null
 }
 
 export interface FlowEdge {
@@ -43,6 +49,8 @@ export interface FlowEdge {
   weight: number
   /** Packet colour, already resolved. */
   color: Color
+  /** True where a person set this connector's packet colour: a dot has it here, whatever colour Auto gave it. */
+  ownColor: boolean
   /** Packet radius in world units. */
   size: number
 }
@@ -99,6 +107,8 @@ export interface FlowEdgeSpec {
   speed?: number
   weight?: number
   color?: Color
+  /** A person set `color` for this connector's packets. */
+  ownColor?: boolean
   size?: number
 }
 
@@ -139,6 +149,7 @@ export function assembleTopology(
       speed: Math.min(speed, FLOW_LIMITS.maxEdgeSpeed),
       weight: bounded(spec.weight, DEFAULT_EDGE_FLOW.weight, 0, 1e6),
       color: spec.color ?? '#ffffff',
+      ownColor: spec.ownColor === true,
       size: bounded(spec.size, DEFAULT_EDGE_FLOW.size, FLOW_LIMITS.minPacketSize, FLOW_LIMITS.maxPacketSize),
     })
     touched.add(spec.from)
@@ -157,6 +168,7 @@ export function assembleTopology(
       out: [],
       in: [],
       mark: spec.mark ?? null,
+      auto: null,
     })
   }
   for (const edge of edges.values()) {
@@ -183,6 +195,13 @@ export function assembleTopology(
   for (const node of nodes.values()) {
     if (node.role === 'source' && node.rate > 0 && node.out.length > 0) sources.push(node.id)
   }
+  // Where data starts at two or more shapes, each starting point with no mark colours what leaves it by itself;
+  // not where every connector has a packet colour of its own, since no dot could wear such a colour there.
+  let plain = false
+  for (const edge of edges.values()) plain ||= !edge.ownColor
+  const marks = new Map<ID, Color>()
+  for (const node of nodes.values()) if (node.mark !== null) marks.set(node.id, node.mark)
+  if (plain) for (const [id, colour] of autoColours(sources, marks)) nodes.get(id)!.auto = colour
 
   return {
     nodes,
@@ -358,6 +377,7 @@ export function buildTopology(
     const flow = resolveEdgeFlow(edge)
     const route = routes.get(edge.id)
     if (!flow.enabled || !route || (carries && !carries(edge))) continue
+    const color = resolvePacketColor(edge, doc)
     edgeSpecs.push({
       id: edge.id,
       from: edge.source.nodeId,
@@ -365,7 +385,9 @@ export function buildTopology(
       length: route.length,
       speed: flow.speed,
       weight: flow.weight,
-      color: resolvePacketColor(edge, doc),
+      color,
+      // The packet colour is the one a person set where it is the connector's own value, not the line's colour.
+      ownColor: color === edge.flow?.color,
       size: flow.size,
     })
     touched.add(edge.source.nodeId)

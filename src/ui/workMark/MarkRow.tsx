@@ -1,10 +1,10 @@
 import { MARK_FORMS } from '../../model/choices'
-import type { ID, MarkForm, WorkMark } from '../../model/types'
+import type { Color, ID, MarkForm, WorkMark } from '../../model/types'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { MARK_COLOURS, nextColour } from '../../workMark/colours'
 import { countMarks } from '../../workMark/marked'
-import { AS_IT_COMES, COLOUR_LABEL, FORM_LABEL, FORM_NAMES, FORM_WORD, ICON_LABEL, ICON_WORD, KIND_ICON, ONE_COLOUR, ROW_TITLE, rowHint, USUAL_FORM } from '../../workMark/words'
+import { AS_IT_COMES, AUTO, AUTO_HINT, autoColourNamed, COLOUR_LABEL, FORM_LABEL, FORM_NAMES, FORM_WORD, ICON_LABEL, ICON_WORD, KIND_ICON, ONE_COLOUR, ROW_TITLE, rowHint, USUAL_FORM } from '../../workMark/words'
 import { FIRST_GLYPH } from '../factory/build/panel/factoryRows'
 import { MIXED_WORD } from '../factory/build/panel/fields'
 import { glyphOptions } from '../factory/build/panel/glyphOptions'
@@ -12,6 +12,7 @@ import { colorProps, oneUndoStep } from '../inspector/bind'
 import { common, isMixed, unmix } from '../inspector/mixed'
 import { ColorField, Field, Row, Select } from '../kit'
 import type { SelectOption } from '../kit'
+import { useAutoColour } from './autoShown'
 import { setMark } from './edits'
 import { sayMarked } from './inRun'
 import { MarkTile } from './MarkTile'
@@ -22,10 +23,18 @@ export const MARK_ROW = 'work-mark-row'
 
 type Choice = 'none' | 'colour'
 
-const CHOICES: Array<SelectOption<Choice>> = [
-  { value: 'none', label: AS_IT_COMES },
-  { value: 'colour', label: ONE_COLOUR },
-]
+/** The two choices of the row. The first leaves the shape with no mark: work then comes as it is, and in Basic Auto may colour the data. */
+function choicesFor(travels: 'work' | 'data'): Array<SelectOption<Choice>> {
+  return [
+    { value: 'none', label: travels === 'data' ? AUTO : AS_IT_COMES },
+    { value: 'colour', label: ONE_COLOUR },
+  ]
+}
+
+/** A colour by its name in the list of mark colours, for a person who cannot see it. */
+function nameOf(colour: Color): string {
+  return MARK_COLOURS.find((each) => each.color === colour)?.name ?? colour
+}
 
 const SWATCHES = [...MARK_COLOURS]
 
@@ -61,7 +70,8 @@ function MarkLook({ nodeIds, marks }: { nodeIds: readonly ID[]; marks: readonly 
 
 /**
  * The row "What leaves here looks like" of the selected shapes' properties, in both interfaces: "As it comes"
- * (no mark, as every shape starts) or one colour all the way, with the colour beside it; and in AI factory,
+ * (no mark, as every shape starts; "Auto" in Basic, with a dot of the colour that Auto gives what leaves the
+ * shape where it gives one) or one colour all the way, with the colour beside it; and in AI factory,
  * under what that does, the icon and the form of the tile. Several shapes that do not agree read "Mixed", and
  * what is chosen next is set on all of them that are marked.
  */
@@ -75,24 +85,33 @@ export function MarkRow({ nodeIds }: { nodeIds: readonly ID[] }) {
   /** The colour they all have; '' where none of them is marked. */
   const colour = common(shapes, (node) => node.mark?.color ?? '')
   const choice: Choice | null = isMixed(colour) ? null : colour === '' ? 'none' : 'colour'
+  const autoOf = useAutoColour()
+  /** The one colour that Auto gives what leaves these shapes, none of them marked; '' where it gives none, or not one. */
+  const auto = choice === 'none' ? unmix(common(shapes, (node) => autoOf(node.id) ?? ''), '') : ''
   // Handed no shape that anything leaves (a budget alone): there is nothing to set.
   if (shapes.length === 0) return null
 
   const choose = (next: Choice): void => {
     if (next === 'none') setMark(nodeIds, null)
-    // A colour that no mark of the diagram has yet, so that these shapes are told from those marked before.
+    // The colour that Auto gave them, so that nothing on the stage changes; else
+    // a colour that no mark of the diagram has yet, so that these shapes are told from those marked before.
     // Several in hand get that one colour, and the row says how many it marked and how many it left out.
     else if (choice !== 'colour') {
-      setMark(nodeIds, { color: nextColour(Object.values(nodes).flatMap((node) => node.mark?.color ?? [])) })
+      setMark(nodeIds, { color: auto || nextColour(Object.values(nodes).flatMap((node) => node.mark?.color ?? [])) })
       sayMarked(nodeIds)
     }
   }
 
   return (
     <div className={MARK_ROW}>
-      <Field label={ROW_TITLE} stack hint={rowHint(choice === null ? null : choice === 'colour', travels, others)}>
+      <Field label={ROW_TITLE} stack hint={auto === '' ? rowHint(choice === null ? null : choice === 'colour', travels, others) : AUTO_HINT}>
         <Row gap={1}>
-          <Select aria-label={ROW_TITLE} value={choice} options={CHOICES} placeholder={MIXED_WORD} onChange={choose} />
+          <Select aria-label={ROW_TITLE} value={choice} options={choicesFor(travels)} placeholder={MIXED_WORD} onChange={choose} />
+          {auto !== '' && (
+            <span className="work-mark-row__auto" role="img" aria-label={autoColourNamed(nameOf(auto))}>
+              <MarkTile mark={{ color: auto, form: 'dot' }} />
+            </span>
+          )}
           {marks.length > 0 && (
             <ColorField
               label={COLOUR_LABEL}

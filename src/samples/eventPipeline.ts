@@ -34,9 +34,12 @@ const FLOW = { speed: 260, size: 8 } as const
 /** Into the stream: chalk lines, packets in the colour of the stream. */
 const PUBLISH: LinkSpec = { routing: 'curved', from: 'e', to: 'w', flow: { ...FLOW, color: fill('orange') } }
 
-/** Out of the stream: line and packets in the colour of the branch. */
+/**
+ * Out of the stream: line and packets in the colour of the branch. The packet colour is said, not left to follow
+ * the line: a dot then shows the branch it took, whichever producer it came from.
+ */
 function branch(color: Color): LinkSpec {
-  return { routing: 'curved', from: 'e', to: 'w', style: { color }, flow: FLOW }
+  return { routing: 'curved', from: 'e', to: 'w', style: { color }, flow: { ...FLOW, color } }
 }
 
 /** Who publishes, top row first, and how many events a second each sends. */
@@ -173,7 +176,7 @@ export function whenAnEventFails(theme?: string): ArchDocument {
       fromOffset: FAILS_LEAVES,
       toOffset: FAILS_ARRIVES[row],
       style: { color },
-      flow: { ...FLOW, weight: SHARE.fails },
+      flow: { ...FLOW, weight: SHARE.fails, color },
     })
   })
   d.link('dead_letters', 'replay', linkSpec(POINTS, { label: 'after a fix', from: 'w', to: 'e' }))

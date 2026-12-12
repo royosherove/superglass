@@ -21,8 +21,23 @@ const NAME_MOST = 40
 /** How many of them are the end of a folder's name that is longer: the others are its beginning and the mark of the cut. */
 const FOLDER_END = 20
 
-/** What a pack is called: its own name as one line of what a person sees, 40 characters at the most. */
-export const packNameOf = (pack: Pack): string => cutTo(seenLine(pack.name), NAME_MOST) || 'Unnamed pack'
+/**
+ * A text of which nothing shows: each of its signs is one that Unicode says is ignored where it stands (the
+ * sign that joins signs, the fillers of Hangul, the selectors of variation, the tags), a blank, or the Braille
+ * pattern with no dot (U+2800), which is a sign and no blank and draws nothing. Asked of a text as a whole: a
+ * sign that joins two signs that show stays with them.
+ */
+const SHOWS_NOTHING = /^[\p{Default_Ignorable_Code_Point}\p{White_Space}\u2800]*$/u
+
+/** A text as it is, or none where nothing of it shows. */
+const shown = (text: string): string => (SHOWS_NOTHING.test(text) ? '' : text)
+
+/**
+ * What a pack is called: its own name as one line of what a person sees, 40 characters at the most. A name of
+ * which nothing shows is no name: the pack then goes by its folder's name, as the server says a pack that gives
+ * none, and is "Unnamed pack" only where nothing of the folder's name shows either.
+ */
+export const packNameOf = (pack: Pack): string => shown(cutTo(seenLine(pack.name), NAME_MOST)) || folderShown(shown(seenLine(pack.id))) || 'Unnamed pack'
 
 /**
  * A folder's name as it is shown: whole where it has `NAME_MOST` characters or fewer; a longer one by its

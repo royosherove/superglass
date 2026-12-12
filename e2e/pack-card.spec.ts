@@ -6,7 +6,8 @@ import { openApp, stageCentre } from './helpers.ts'
  * The card "New pack installed": a pack comes into the workspace while the app is open, and the app shows it by
  * itself when its window comes forward. The server's mark on the page and its routes are stood in by the page's
  * own routes, as e2e/packs-my-shapes.spec.ts stands them in, so these cases run with no server behind the page
- * and ask no network. The ten seconds of the card are moved by the page's clock: no case waits for them.
+ * and ask no network. The ten seconds of the card, and the second that the page leaves between two looks for
+ * packs, are moved by the page's clock: no case waits for them.
  */
 
 test.use({ viewport: { width: 1280, height: 720 } })
@@ -53,13 +54,22 @@ async function markedForPacks(page: Page): Promise<void> {
   )
 }
 
-/** The two things a browser raises when a window comes forward: the page is seen again, and the window takes the keyboard again. */
+/** The page looks for packs once a second at the most. */
+const A_SECOND = 1_000
+
+/**
+ * The two things a browser raises when a window comes forward: the page is seen again, and the window takes the
+ * keyboard again. The page's clock is moved on by `later` first: by a second where nothing else is said, so that
+ * the page looks.
+ */
 type Forward = 'seen' | 'keyboard' | 'both'
-const comesForward = (page: Page, by: Forward): Promise<void> =>
-  page.evaluate((how) => {
+async function comesForward(page: Page, by: Forward, later = A_SECOND): Promise<void> {
+  await page.clock.fastForward(later)
+  await page.evaluate((how) => {
     if (how !== 'keyboard') document.dispatchEvent(new Event('visibilitychange'))
     if (how !== 'seen') window.dispatchEvent(new Event('focus'))
   }, by)
+}
 
 const card = (page: Page): Locator => page.locator('.pack-card')
 /** What the card says, a line each. */
@@ -71,7 +81,7 @@ const holdTheClock = async (page: Page): Promise<void> => page.clock.pauseAt((aw
 
 for (const { where, query } of INTERFACES) {
   test.describe(`The card New pack installed, in ${where}`, () => {
-    test('a pack that comes while the app is open shows a card New pack installed when the window comes forward; a press opens My shapes at that pack; the card goes after ten seconds and waits while the pointer rests on it', async ({ page }) => {
+    test('a pack that comes while the app is open shows a card New pack installed when the window comes forward; a press opens My shapes at that pack; the card goes after ten seconds and waits while the pointer rests on it; a window that comes forward three times in a second asks for the packs once', async ({ page }) => {
       const served = { packs: [HELLO] as unknown[] }
       await markedForPacks(page)
       const asked = await packRoutes(page, served)
@@ -93,10 +103,10 @@ for (const { where, query } of INTERFACES) {
       await expect(card(page)).toHaveCount(0)
       await page.keyboard.press('Escape')
 
-      // The card says its three things, the name as the text it is, and is one button and a second that closes it.
-      expect(await lines(page)).toEqual(['New pack installed', MARKUP, '2 icons, 1 shape', 'Show in My shapes'])
+      // The card says its three things, the name as the text it is inside its marks, and is one button and a second that closes it.
+      expect(await lines(page)).toEqual(['New pack installed', `Pack “${MARKUP}”`, '2 icons, 1 shape', 'Show in My shapes'])
       await expect(card(page).locator('b, img, a, [href], [src]')).toHaveCount(0)
-      await expect(card(page).getByRole('button')).toHaveText([`New pack installed ${MARKUP} 2 icons, 1 shape Show in My shapes`, ''])
+      await expect(card(page).getByRole('button')).toHaveText([`New pack installed Pack “${MARKUP}” 2 icons, 1 shape Show in My shapes`, ''])
       await expect(card(page).getByRole('button', { name: 'Close', exact: true })).toBeVisible()
 
       // The pointer rests on the card past its tenth second: the card stands, and its bar with it.
@@ -115,18 +125,21 @@ for (const { where, query } of INTERFACES) {
       expect(await barWidth(page)).toBeLessThan(running)
       await page.clock.runFor(10_000)
       await expect(card(page)).toHaveCount(0)
-      await page.clock.resume()
 
-      // The window comes forward with the same packs, both events at once: one request, no card.
+      // The window comes forward with the same packs, both events at once: one request, no card. It comes forward
+      // twice more inside that second of the page's clock, which the case still holds: nothing more is asked.
       await comesForward(page, 'both')
       await expect.poll(() => asked.length).toBe(4)
+      await comesForward(page, 'seen', 400)
+      await comesForward(page, 'keyboard', 400)
+      await page.clock.resume()
 
       // A third pack comes and the window takes the keyboard again: one request more, and the card.
       served.packs = [HELLO, SECOND, THIRD]
       await comesForward(page, 'keyboard')
       await expect(card(page)).toBeVisible()
       expect(asked.slice(3)).toEqual(['/api/packs', '/api/packs'])
-      expect(await lines(page)).toEqual(['New pack installed', 'Third pack', '2 icons', 'Show in My shapes'])
+      expect(await lines(page)).toEqual(['New pack installed', 'Pack “Third pack”', '2 icons', 'Show in My shapes'])
 
       // A press opens My shapes with the group of that pack open and its tiles in sight, the others closed; the card is gone.
       await card(page).locator('.pack-card__show').click()

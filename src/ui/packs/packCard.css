@@ -50,7 +50,7 @@
   font-size: var(--text-sm);
 }
 
-/* A stranger's name: one line of 83 characters at the most, broken wherever it must be, never wider than the card. */
+/* The line of the names: a stranger's text inside its marks, broken wherever it must be, never wider than the card. */
 .pack-card__names {
   font-weight: 600;
   overflow-wrap: anywhere;

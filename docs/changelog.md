@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- In Basic, when data starts at two or more shapes, the dots from each starting shape now have their own
+  colour and keep it all the way, so you can see where data came from when you press Play. There is nothing
+  to set up, and older diagrams get it too. A connector that has a packet colour of its own still shows that
+  colour. To pick a colour yourself, select the shape and choose One colour all the way under What leaves
+  here looks like.
 - The tab "Loop engineering" (File, Browse examples) has a second example: "The inner loop" shows the checks
   a coding agent runs in its own session, each on a loop that answers within seconds, beside the slower
   loops out to CI and to a person.
@@ -47,8 +52,8 @@
 - Play now moves the small arrowheads along loops in the 3D view too: out along the floor under the arch and
   back over it. A diagram that has loops and no connectors plays in both views.
 - When you install a pack with `superglass pack install` while the app is open, go back to the app: a card says
-  New pack installed with the name of the pack. Click it to see the pack in My shapes. The card goes after 10
-  seconds.
+  New pack installed and names the pack in quotation marks. Click it to see the pack in My shapes. When several
+  packs are new, the card says how many and a click shows the first. The card goes after 10 seconds.
 - Six named services have shapes of their own: GitHub Issues, Notion, E2B, Claude Platform, Octopus Deploy and
   Datadog. Type "/" and the name to add one; in the Library each stands with its kind (Work and code, Context,
   Tools, Models, CI/CD). The pictures of named services are our own drawings, not logos.

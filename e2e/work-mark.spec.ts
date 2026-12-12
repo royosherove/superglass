@@ -15,6 +15,13 @@ const EXAMPLE = 'sample=review-bottleneck&mode=2d'
 const SOURCE = 'New ticket'
 /** The colour the first mark of a drawing gets: the first of the list (src/workMark/colours.ts). */
 const FIRST_COLOUR = '#cc79a7'
+/**
+ * The colour that "Rounded box" gives its data by itself in the drawing of every shape, where data starts at three
+ * shapes (src/workMark/auto.ts): "One colour all the way" keeps it.
+ */
+const ROUNDED_BOX_COLOUR = '#009e73'
+/** The six colours of a mark (src/workMark/colours.ts). */
+const MARK_TABLE = ['#cc79a7', '#009e73', '#56b4e9', '#d55e00', '#0072b2', '#e69f00']
 /** The colour of a pull request, which the work would have after the second shape with no mark. */
 const PULL_REQUEST = '#2fc55e'
 
@@ -168,7 +175,7 @@ test.describe('a mark for what leaves a shape', () => {
 
     // By the words “dot colour” the list of commands leads to the row, with the keyboard on it; the arrow keys choose.
     await markByKeys(page, 'dot colour')
-    await expect.poll(() => marks(page)).toEqual({ 'Rounded box': FIRST_COLOUR })
+    await expect.poll(() => marks(page)).toEqual({ 'Rounded box': ROUNDED_BOX_COLOUR })
 
     // Played: on the blue connector two shapes on, the dots that left the marked shape are still its colour.
     await page.keyboard.press('Escape')
@@ -187,7 +194,7 @@ test.describe('a mark for what leaves a shape', () => {
       null,
       { timeout: 60_000 },
     )
-    expect(await firstOnTheBlueConnector.jsonValue()).toEqual([FIRST_COLOUR])
+    expect(await firstOnTheBlueConnector.jsonValue()).toEqual([ROUNDED_BOX_COLOUR])
     expect(errors).toEqual([])
   })
 
@@ -282,6 +289,71 @@ test.describe('a mark for what leaves a shape', () => {
       return card.scrollHeight - card.clientHeight
     })).toBe(0)
     await expect(page.getByTestId('legend-waits')).toBeVisible()
+    expect(errors).toEqual([])
+  })
+
+  test('in Basic a drawing with three starting points colours the dots of each by itself: each keeps its colour to the end, the block says which colour is from which shape while data flows, the row reads Auto with that colour, and the drawing gets no word of it', async ({ page }) => {
+    const QUERY = 'app=basic&sample=c4-deployment&mode=2d'
+    const errors = await openApp(page, QUERY)
+    /** The starting points of the drawing by their names, each with the colour that the flow gives what leaves it. */
+    const colourOfStarts = async (): Promise<Record<string, string>> => {
+      const read = await page.waitForFunction(() => {
+        const { useDoc, sim } = window.__app
+        const topology = sim.flowEngine.topology
+        const { nodes } = useDoc.getState().doc
+        return topology.sources.length === 0 ? null : Object.fromEntries(topology.sources.map((id: string) => [nodes[id].label, topology.nodes.get(id).auto]))
+      })
+      return (await read.jsonValue()) as Record<string, string>
+    }
+    const undoSteps = () => page.evaluate(() => window.__app.useDoc.getState().past.length)
+
+    // At rest: no block on the stage, and the row of a starting point reads "Auto" with the colour its data gets.
+    const colours = await colourOfStarts()
+    const names = Object.keys(colours)
+    expect(names).toHaveLength(3)
+    expect(new Set(Object.values(colours)).size).toBe(3)
+    for (const name of names) expect(MARK_TABLE, name).toContain(colours[name])
+    await expect(page.getByTestId('flow-marks')).toHaveCount(0)
+    const steps = await undoSteps()
+    await tabTo(page, names[0])
+    await expect(page.locator('.work-mark-row .k-select')).toContainText('Auto')
+    await expect(page.locator('.work-mark-row__auto')).toHaveAttribute('aria-label', /^Auto colour: /)
+    expect(await page.locator('.work-mark-row__auto svg > g').first().getAttribute('fill')).toBe(colours[names[0]])
+    await page.keyboard.press('Escape')
+
+    // Played: the page itself looks in every frame it draws and keeps the colours of the dots it finds, on the
+    // connectors that leave each starting point and on the later ones. A wait for a state, not for a time.
+    await page.keyboard.press(PLAY_KEY)
+    const seen = await page.waitForFunction(
+      () => {
+        const { useDoc, sim } = window.__app
+        const { doc } = useDoc.getState()
+        const topology = sim.flowEngine.topology
+        const kept = ((window as unknown as { dotsSeen?: Record<string, string[]> }).dotsSeen ??= {})
+        for (const packet of sim.flowEngine.packets as Array<{ edgeId: string; color: string }>) {
+          const from = doc.edges[packet.edgeId].source.nodeId
+          const where = topology.sources.includes(from) ? doc.nodes[from].label : 'later'
+          if (!(kept[where] ??= []).includes(packet.color)) kept[where].push(packet.color)
+        }
+        return Object.keys(kept).length === topology.sources.length + 1 && kept.later.length >= 2 ? kept : null
+      },
+      null,
+      { timeout: 60_000 },
+    )
+    const dots = (await seen.jsonValue()) as Record<string, string[]>
+    for (const name of names) expect(dots[name], name).toEqual([colours[name]])
+    for (const colour of dots.later) expect(Object.values(colours)).toContain(colour)
+
+    // While data flows the block says which colour is from which shape.
+    const block = page.getByTestId('flow-marks')
+    await expect(block.getByRole('listitem')).toHaveText(names.map((name) => `from ${name.replace(/\s+/g, ' ')}`))
+    expect(await block.locator('svg > g:first-child').evaluateAll((tiles) => tiles.map((tile) => tile.getAttribute('fill')))).toEqual(names.map((name) => colours[name]))
+
+    // Nobody set anything: no shape holds a mark and Undo has no step more. Opened again, the same shapes have the same colours.
+    expect(await marks(page)).toEqual({})
+    expect(await undoSteps()).toBe(steps)
+    await openApp(page, QUERY)
+    expect(await colourOfStarts()).toEqual(colours)
     expect(errors).toEqual([])
   })
 })

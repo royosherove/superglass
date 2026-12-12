@@ -5,10 +5,11 @@ import type { Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createDocument, createNode } from '../../model/defaults'
 import type { ArchDocument } from '../../model/types'
+import { docOf } from '../../sim/testkit'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { MARK_COLOURS } from '../../workMark/colours'
-import { AS_IT_COMES, COLOUR_LABEL, FORM_LABEL, FORM_NAMES, ICON_LABEL, KIND_ICON, ONE_COLOUR, ROW_TITLE, rowHint, shapesMarked, USUAL_FORM } from '../../workMark/words'
+import { AS_IT_COMES, AUTO, AUTO_HINT, autoColourNamed, COLOUR_LABEL, FORM_LABEL, FORM_NAMES, ICON_LABEL, KIND_ICON, ONE_COLOUR, ROW_TITLE, rowHint, shapesMarked, USUAL_FORM } from '../../workMark/words'
 import { MARK_ROW, MarkRow } from './MarkRow'
 
 /** The row "What leaves here looks like", on three shapes of one diagram, wired to the real stores. */
@@ -193,5 +194,89 @@ describe('the row "What leaves here looks like"', () => {
     choose(ONE_COLOUR)
     expect(node('a').mark).toEqual(node('b').mark)
     expect(node('b').mark).toBeDefined()
+  })
+})
+
+describe('the row in Basic, where data starts at two or more shapes', () => {
+  const [, GREEN, SKY] = MARK_COLOURS.map(({ color }) => color)
+
+  /** a and b each send to h. The ids a and b wish green and sky blue (workMark/auto.ts). */
+  function twoStarts(): ArchDocument {
+    return docOf(
+      [
+        { id: 'a', kind: 'box', x: 0, z: 0 },
+        { id: 'b', kind: 'box', x: 0, z: 200 },
+        { id: 'h', kind: 'box', x: 240, z: 0 },
+      ],
+      [
+        { id: 'ah', source: 'a', target: 'h' },
+        { id: 'bh', source: 'b', target: 'h' },
+      ],
+    )
+  }
+
+  const autoDot = () => row().querySelector<HTMLElement>('.work-mark-row__auto')
+  const dotColour = () => autoDot()?.querySelector('svg > g')?.getAttribute('fill')
+
+  beforeEach(() => {
+    useDoc.getState().setDocument(twoStarts())
+    useUI.setState({ appMode: 'basic' })
+  })
+
+  it('reads "Auto" with a dot of the colour that Auto gives what leaves the shape, named for who cannot see it, and says why', () => {
+    show(['a'])
+    expect(chosen().textContent).toContain(AUTO)
+    expect(dotColour()).toBe(GREEN)
+    expect(autoDot()?.getAttribute('aria-label')).toBe(autoColourNamed('Green'))
+    expect(colourField()).toBeNull()
+    expect(hint()).toBe(AUTO_HINT)
+    expect(hint()).toContain(ONE_COLOUR)
+  })
+
+  it('reads "Auto" with no dot and the line of every day for a shape that Auto gives no colour', () => {
+    show(['h'])
+    expect(chosen().textContent).toContain(AUTO)
+    expect(autoDot()).toBeNull()
+    expect(hint()).toBe(rowHint(false, 'data', false))
+  })
+
+  it('shows no dot for two starting points in hand: Auto gives them two colours', () => {
+    show(['a', 'b'])
+    expect(chosen().textContent).toContain(AUTO)
+    expect(autoDot()).toBeNull()
+    expect(hint()).toBe(rowHint(false, 'data', false))
+  })
+
+  it('"One colour all the way" writes the colour that Auto gave as one undo step, and "Auto" takes the mark away again', () => {
+    show(['a'])
+    const before = steps()
+    choose(ONE_COLOUR)
+    expect(node('a').mark).toEqual({ color: GREEN })
+    expect(steps()).toBe(before + 1)
+    expect(autoDot()).toBeNull()
+    expect(colourField()).not.toBeNull()
+    // The other starting point keeps the colour that Auto gave it.
+    show(['b'])
+    expect(dotColour()).toBe(SKY)
+    show(['a'])
+    choose(AUTO)
+    expect('mark' in node('a')).toBe(false)
+    expect(dotColour()).toBe(GREEN)
+  })
+
+  it('hears a connector that goes: with one starting point left there is no dot', () => {
+    show(['a'])
+    expect(dotColour()).toBe(GREEN)
+    act(() => useDoc.setState((s) => ({ doc: { ...s.doc, edges: { ah: s.doc.edges.ah } } })))
+    expect(autoDot()).toBeNull()
+    expect(hint()).toBe(rowHint(false, 'data', false))
+  })
+
+  it('in AI factory reads "As it comes" with no dot for the same shape', () => {
+    act(() => useUI.setState({ appMode: 'factory' }))
+    show(['a'])
+    expect(chosen().textContent).toContain(AS_IT_COMES)
+    expect(autoDot()).toBeNull()
+    expect(hint()).toBe(rowHint(false, 'work', false))
   })
 })

@@ -34,8 +34,8 @@ export function FlowBar() {
 
   return (
     <div className="flowbar">
-      {/* Which colour is from which shape, where shapes are marked (ui/workMark); nothing where none is. */}
-      <FlowMarks />
+      {/* Which colour is from which shape: where shapes are marked, and while data flows where it starts at several (ui/workMark). */}
+      <FlowMarks flowing={canStop} />
       {readout && (
         // Not a live region: it changes four times a second, which no one wants read out.
         // `data-stage-bar` tells the selection toolbar, which keeps off whatever floats on the stage, that this does.

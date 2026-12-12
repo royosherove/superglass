@@ -153,8 +153,8 @@ describe('what a pack is called in the list', () => {
     expect(title).toHaveLength(40)
   })
 
-  it('a pack with no name left is said to have none', () => {
-    expect(titleAlone(pack({ name: ' \u200f ' }))).toBe('Unnamed pack')
+  it("a pack with no name left is said by its folder's name", () => {
+    expect(titleAlone(pack({ name: ' \u200f ' }))).toBe('hello')
   })
 
   it('its folder after its name where another listed pack shows the same name, capitals aside', () => {
@@ -165,9 +165,9 @@ describe('what a pack is called in the list', () => {
     expect(packTitle(twin, [twin, other])).toBe('Twin pack')
   })
 
-  it('"Unnamed pack" twice is told apart by the folders too', () => {
+  it('two packs with no name are each said by their folder', () => {
     const listed = [pack({ id: 'one', name: '' }), pack({ id: 'two', name: '\u200b' })]
-    expect(listed.map((one) => packTitle(one, listed))).toEqual(['Unnamed pack (one)', 'Unnamed pack (two)'])
+    expect(listed.map((one) => packTitle(one, listed))).toEqual(['one', 'two'])
   })
 
   it("a name that is the folder's own is said once, beside a twin that says its folder", () => {
@@ -307,8 +307,48 @@ describe('what the list says of packs', () => {
   })
 })
 
-describe("a pack's name that holds nothing a person sees", () => {
-  it('is said as "Unnamed pack"', () => {
-    expect(packNameOf({ id: 'p', name: '\u200b\u2060\ufeff', byHand: true, icons: [], shapes: [], mark: '', left: [], faults: [] })).toBe('Unnamed pack')
+describe("a pack's name of which nothing shows", () => {
+  const named = (name: string, id = 'quiet'): string => packNameOf(pack({ id, name }))
+  const JOINER = '\u200d'
+  const FILLER = '\u3164'
+  const NO_DOT = '\u2800'
+
+  it("is said as the folder's name where it is letters that a line leaves out", () => {
+    expect(named('\u200b\u2060\ufeff')).toBe('quiet')
+  })
+
+  it.each([
+    ['the sign that joins signs (U+200D)', JOINER],
+    ['the filler of Hangul (U+3164)', FILLER],
+    ['the Braille pattern with no dot (U+2800)', NO_DOT],
+  ])("is said as the folder's name where it is %s, once or repeated", (_, sign) => {
+    expect(named(sign)).toBe('quiet')
+    expect(named(sign.repeat(5))).toBe('quiet')
+  })
+
+  it("is said as the folder's name where it is a mix of them with blanks", () => {
+    expect(named(` ${JOINER} ${FILLER}${NO_DOT}\u00a0${JOINER}\u3000 `)).toBe('quiet')
+  })
+
+  it("is said as the folder's name where it is other signs that are ignored where they stand: fillers, joiners, separators, a selector of variation, a tag", () => {
+    for (const sign of [0x115f, 0x1160, 0xffa0, 0x034f, 0x2063, 0x180e, 0xfe0f, 0xe0100, 0xe0041]) expect(named(String.fromCodePoint(sign).repeat(3))).toBe('quiet')
+  })
+
+  it("is said as the folder's name where the 40 characters that are shown of it draw nothing", () => {
+    expect(named(`${FILLER.repeat(40)}Late letters`)).toBe('quiet')
+  })
+
+  it('is said as it is where one sign of it shows, a sign that joins signs kept', () => {
+    expect(named(`a${JOINER}b`)).toBe(`a${JOINER}b`)
+    expect(named(`${FILLER}x${NO_DOT}`)).toBe(`${FILLER}x${NO_DOT}`)
+  })
+
+  it("is said as a folder is shown beside a twin: a long folder's name by its beginning and its end, 40 characters in all", () => {
+    expect(named(FILLER, 'f'.repeat(60))).toBe(`${'f'.repeat(19)}\u2026${'f'.repeat(20)}`)
+  })
+
+  it('is "Unnamed pack" only where nothing of the folder\'s name shows either', () => {
+    expect(named(JOINER, FILLER.repeat(3))).toBe('Unnamed pack')
+    expect(named('', ' ')).toBe('Unnamed pack')
   })
 })

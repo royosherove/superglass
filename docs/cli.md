@@ -576,7 +576,8 @@ workspace. The folder is one pack, or holds several. Start its path with `./`, `
     Type y and Enter (anything else: nothing is installed).
 
 After y it writes each pack whole and says so. If the app is open, go back to its window: a card names the new
-pack, and its shapes are in the list of commands.
+pack, and its shapes are in the list of commands. When several packs are new, the card says how many and names
+the first two; a click shows the first in My shapes.
 
     superglass pack install ./examples/packs/hello --dir ./diagrams
 
@@ -592,6 +593,9 @@ pack, and its shapes are in the list of commands.
   is. To bring it back, install it from there:
 
       superglass pack install ./diagrams/packs/.removed/<time>-<4 hex>/hello --dir ./diagrams --replace
+
+  The card is for a new pack: after `--replace`, go back to the window of the open app and the shapes of the
+  replaced pack are up to date in the list of commands.
 
 - A workspace holds 20 packs: a 21st is not installed. To make room, take one out with
   `superglass pack remove`.

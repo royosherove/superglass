@@ -690,7 +690,8 @@ behaviour: `role` `auto | source | process | sink`, `rate` packets per second, `
 `random | all | roundRobin`), `mark` (how what leaves the shape is drawn from there on, through every later shape,
 unless it left a marked shape before, whose mark it keeps: `color`, which a mark always has; `glyph`, an icon on its tile in place of
 its kind's; `form`, `dot | diamond | triangle`, in place of the usual tile. In Basic the dot takes the
-colour), `locked`, `explanation` (below), `image` (for kind `image`: a `data:image/…;base64,` URL), `artSvg`, `id`.
+colour; where data starts at two or more shapes, a starting shape with no `mark` colours its dots by itself and the
+file says nothing of it), `locked`, `explanation` (below), `image` (for kind `image`: a `data:image/…;base64,` URL), `artSvg`, `id`.
 
 `explanation` is words of your own about the shape: what its card shows when the pointer rests on it, under the
 sentence of its kind, and what the side panel shows under "Explanation". By hand it is "Add an explanation…"

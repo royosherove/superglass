@@ -130,6 +130,11 @@ interface Traits {
    * packet and its copies on every connector from there on, in place of `tint` and of each connector's own.
    */
   mark: Color | null
+  /**
+   * Auto's colour of the starting point it left first (`FlowNode.auto`), where it has left one: it travels with
+   * the packet and its copies, and gives way to `mark`, to `tint` and to a connector's own packet colour.
+   */
+  auto: Color | null
 }
 
 /** Everything a paused or parked run needs to carry on later exactly where it stopped (see `snapshot`). */
@@ -144,7 +149,16 @@ export interface FlowSnapshot {
   readonly numbers: Readonly<Record<string, number>>
 }
 
-const TRAFFIC: Traits = { free: false, tint: null, fixedSize: null, mark: null }
+const TRAFFIC: Traits = { free: false, tint: null, fixedSize: null, mark: null, auto: null }
+
+/**
+ * The colour of a packet on a connector, in its one place, first to last: the mark of the first marked shape
+ * it left; the colour it was sent in; the packet colour a person gave this connector; Auto's colour of the
+ * starting point it left first; the connector's own.
+ */
+function colourOn(edge: FlowEdge, carried: Pick<Traits, 'mark' | 'tint' | 'auto'>): Color {
+  return carried.mark ?? carried.tint ?? (edge.ownColor ? edge.color : (carried.auto ?? edge.color))
+}
 
 /** The list of a packet that has not been anywhere it cannot leave (see `Flight.seen`). */
 const NOWHERE: readonly ID[] = []
@@ -220,6 +234,7 @@ function injectedTraits(opts: InjectOptions): Traits {
     tint: opts.color ?? null,
     fixedSize: typeof size === 'number' && Number.isFinite(size) && size > 0 ? size : null,
     mark: null,
+    auto: null,
   }
 }
 
@@ -378,7 +393,7 @@ export class FlowEngine {
         this.stale = true
         continue
       }
-      flight.color = flight.mark ?? flight.tint ?? edge.color
+      flight.color = colourOn(edge, flight)
       flight.size = flight.fixedSize ?? edge.size
     }
     for (const wait of this.waits) {
@@ -725,6 +740,7 @@ export class FlowEngine {
       tint: flight.tint,
       fixedSize: flight.fixedSize,
       mark: flight.mark,
+      auto: flight.auto,
       reverse: false,
       terminal: false,
       gone: false,
@@ -819,12 +835,15 @@ export class FlowEngine {
   ): void {
     // What leaves a marked shape has that shape's colour from there on (`NodeItem.mark`), whatever colour it
     // came in and whatever its connectors' own are, unless it left a marked shape before: the first mark stays.
-    const mark = markOnLeaving(traits.mark, this.topo.nodes.get(reverse ? edge.to : edge.from)?.mark ?? null)
+    const left = this.topo.nodes.get(reverse ? edge.to : edge.from)
+    const mark = markOnLeaving(traits.mark, left?.mark ?? null)
+    // Auto's colour of the first starting point it left stays with it too, under every colour set by hand.
+    const auto = traits.auto ?? left?.auto ?? null
     const flight: Flight = {
       id,
       edgeId: edge.id,
       t: reverse ? 1 : 0,
-      color: mark ?? traits.tint ?? edge.color,
+      color: colourOn(edge, { mark, tint: traits.tint, auto }),
       size: traits.fixedSize ?? edge.size,
       reverse,
       progress: 0,
@@ -835,6 +854,7 @@ export class FlowEngine {
       tint: traits.tint,
       fixedSize: traits.fixedSize,
       mark,
+      auto,
       terminal,
       gone: false,
     }
@@ -868,6 +888,7 @@ export class FlowEngine {
       tint: traits.tint,
       fixedSize: traits.fixedSize,
       mark: traits.mark,
+      auto: traits.auto,
       reverse,
       terminal,
       gone: false,

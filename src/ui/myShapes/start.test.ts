@@ -13,7 +13,7 @@ const pack = (id: string, shapes: string[] = []) => ({ id, name: `${id} pack`, f
 /** What the server lists now, every address that was asked, and the answers that a row holds back. */
 let listed: unknown[] = []
 let asked: string[] = []
-let answers: 'at once' | 'held' | 'fail' = 'at once'
+let answers: 'at once' | 'held' | 'fail' | 'never' = 'at once'
 /** Lets the answers go that a row held back. */
 let letGo: Array<() => void> = []
 /** The listeners that the start laid, taken off again after each row. */
@@ -30,11 +30,23 @@ const seen = (state: string): void => {
 const takesTheKeyboard = (): boolean => window.dispatchEvent(new Event('focus'))
 /** The first look loads the laying with all it reads: a row waits this long for a request at the most. */
 const WAIT = { timeout: 25_000 }
-/** Waits until the list was asked for `count` times and what it brought is laid. */
-async function laid(count: number): Promise<void> {
+/** The clock that the page reads, in ms. Only `passes` moves it: no row waits for a real one. */
+let clock = 0
+const passes = (ms: number): void => {
+  clock += ms
+}
+/** The page looks once a second at the most. */
+const A_SECOND = 1_000
+/** Waits until the list was asked for `count` times and what it brought is laid. The clock stands. */
+async function answered(count: number): Promise<void> {
   await vi.waitFor(() => expect(lists()).toBe(count), WAIT)
   await vi.dynamicImportSettled()
   await new Promise((resolve) => setTimeout(resolve, 0))
+}
+/** The same, and a second passes: the next coming forward of the row is a look. */
+async function laid(count: number): Promise<void> {
+  await answered(count)
+  passes(A_SECOND)
 }
 
 beforeEach(() => {
@@ -43,6 +55,9 @@ beforeEach(() => {
   answers = 'at once'
   letGo = []
   heard = []
+  // A row begins a second after the row before it: the look remembers when it last began.
+  passes(A_SECOND)
+  vi.spyOn(Date, 'now').mockImplementation(() => clock)
   for (const target of [document, window]) {
     const add = target.addEventListener.bind(target)
     vi.spyOn(target, 'addEventListener').mockImplementation((type, listener, options) => {
@@ -50,9 +65,11 @@ beforeEach(() => {
       add(type, listener, options)
     })
   }
-  vi.stubGlobal('fetch', (address: string) => {
+  vi.stubGlobal('fetch', (address: string, init?: RequestInit) => {
     asked.push(address)
     if (answers === 'fail') return Promise.reject(new TypeError('Failed to fetch'))
+    // A server that never answers: the request ends only where its own signal ends it.
+    if (answers === 'never') return new Promise((_, refuse) => init?.signal?.addEventListener('abort', () => refuse(init.signal?.reason)))
     const body = address === '/api/packs' ? { folder: '/w/packs', packs: listed, left: [], unread: null } : { shapes: [{ id: 'router', text: ROUTER, svg: null }] }
     const answer = { ok: true, json: async () => body }
     return answers === 'held' ? new Promise((resolve) => letGo.push(() => resolve(answer))) : Promise.resolve(answer)
@@ -140,6 +157,48 @@ describe('the look for the packs of the workspace', () => {
     await laid(2)
   })
 
+  it('asks the list once for the comings forward of one second, each after the look before was laid, and again at the first one after that second', async () => {
+    const quiet = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 20))
+    mark()
+    layCopiedPacksAtStart()
+    await answered(1)
+    for (const later of [300, 300, 399]) {
+      passes(later)
+      seen('visible')
+      takesTheKeyboard()
+      await quiet()
+      expect(lists()).toBe(1)
+    }
+    // Nothing was kept for later: the second ends and nothing is asked until the window comes forward again.
+    passes(1)
+    await quiet()
+    expect(lists()).toBe(1)
+    takesTheKeyboard()
+    await laid(2)
+  })
+
+  it('counts that second from the moment the look before began: a look that was answered late is followed at once', async () => {
+    mark()
+    answers = 'held'
+    layCopiedPacksAtStart()
+    await vi.waitFor(() => expect(lists()).toBe(1), WAIT)
+    passes(A_SECOND)
+    answers = 'at once'
+    for (const answer of letGo) answer()
+    await answered(1)
+    takesTheKeyboard()
+    await laid(2)
+  })
+
+  it('still asks where the clock was set back since the look before', async () => {
+    mark()
+    layCopiedPacksAtStart()
+    await answered(1)
+    passes(-3_600 * A_SECOND)
+    takesTheKeyboard()
+    await laid(2)
+  })
+
   it('asks nothing when the page is no longer seen', async () => {
     mark()
     layCopiedPacksAtStart()
@@ -164,13 +223,31 @@ describe('the look for the packs of the workspace', () => {
     await laid(3)
   })
 
+  it('gives up a list that never answers once it has waited as long as it may: the next coming forward asks again and shows the pack that came meanwhile', async () => {
+    await started()
+    // The wait of the list's request is stood in by a signal that the row ends itself: no clock is waited for.
+    const waited = new AbortController()
+    vi.spyOn(AbortSignal, 'timeout').mockReturnValue(waited.signal)
+    answers = 'never'
+    takesTheKeyboard()
+    await vi.waitFor(() => expect(lists()).toBe(2), WAIT)
+    answers = 'at once'
+    listed = [pack('one'), pack('late')]
+    waited.abort()
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    passes(15 * A_SECOND)
+    takesTheKeyboard()
+    await laid(3)
+    await vi.waitFor(() => expect(useNewPacks.getState().card).toMatchObject({ heading: 'New pack installed', names: 'Pack “late pack”' }))
+  })
+
   it('raises one card for the packs that came since the list before', async () => {
     listed = [pack('one'), pack('early')]
     await started()
     listed = [pack('one'), pack('early'), pack('hello', ['router']), pack('late')]
     takesTheKeyboard()
     await laid(2)
-    await vi.waitFor(() => expect(useNewPacks.getState().card).toEqual({ heading: '2 new packs installed', names: 'hello pack, late pack', brings: null, press: 'Show in My shapes', folder: 'hello' }))
+    await vi.waitFor(() => expect(useNewPacks.getState().card).toEqual({ heading: '2 new packs installed', names: 'Packs “hello pack”, “late pack”', brings: null, press: 'Show in My shapes', folder: 'hello' }))
   })
 
   it('raises no card at a look that finds the packs of the look before', async () => {

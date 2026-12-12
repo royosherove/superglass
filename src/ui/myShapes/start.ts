@@ -4,15 +4,27 @@ import { listedFolders } from './packsListed'
 /** Whether a look is on its way: no second one begins beside it. */
 let looking = false
 
+/** The least time from the beginning of one look to the beginning of the next, in ms: a window that comes forward many times in a second asks its server once. */
+const LOOKS_APART = 1_000
+
+/** When the last look began, by the page's clock; null before the first. */
+let began: number | null = null
+
+/** Whether the look before began long enough before `now`. A clock that was set back since holds no look back. */
+const longEnoughSince = (now: number): boolean => began === null || now < began || now - began >= LOOKS_APART
+
 /**
  * One look: the workspace's packs are asked for and their shapes laid, and the packs that are new since the list
- * before are shown on a card. Nothing while another look is on its way. A list that did not come, a script that
- * did not load and a list that could not be laid say nothing: the app goes on with the packs' shapes as they
- * were, and the next look asks again.
+ * before are shown on a card. Nothing while another look is on its way, and nothing within `LOOKS_APART` of the
+ * beginning of the look before: that coming forward is dropped, not kept, and the next one asks. A list that did
+ * not come, a script that did not load and a list that could not be laid say nothing: the app goes on with the
+ * packs' shapes as they were, and the next look asks again.
  */
 function look(): void {
-  if (looking) return
+  const now = Date.now()
+  if (looking || !longEnoughSince(now)) return
   looking = true
+  began = now
   void Promise.all([import('../../extend/packs/client'), import('./copiedShapes'), import('../packs/raise')])
     .then(async ([client, shapes, card]) => {
       const list = await client.askPacks()

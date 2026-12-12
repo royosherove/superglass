@@ -75,7 +75,7 @@ to a bound and shown as text. A page built before this form shows these events a
 | `from`, `to` | string | The two shapes, for a hop. Both are needed. |
 | `node` | string | The shape, for an emission. Used when `from` / `to` are not both given. |
 | `count` | number | How many packets, 1 to 200, sent as a short train. Default 1. |
-| `color` | string | Packet colour: `#rrggbb` or `#rgb`, or a palette name (`red`, `orange`, `yellow`, `green`, `teal`, `sky`, `blue`, `violet`, `pink`, `slate`, `ink`, `white`, `smoke`). Default: the connector's own packet colour. |
+| `color` | string | Packet colour: `#rrggbb` or `#rgb`, or a palette name (`red`, `orange`, `yellow`, `green`, `teal`, `sky`, `blue`, `violet`, `pink`, `slate`, `ink`, `white`, `smoke`). Default: the connector's own packet colour, or the colour of the shape the packet leaves where that shape colours what leaves it. |
 
 **Naming shapes.** A name is matched against shape ids first, then against the text written on the shapes.
 Capitalisation and extra spaces do not matter, and a label that spans several lines matches its words on one line

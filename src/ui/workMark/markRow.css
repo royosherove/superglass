@@ -7,3 +7,10 @@
   gap: var(--sp-2);
   min-width: 0;
 }
+
+/* The dot of the colour that Auto gives, beside the choice, where the colour field of a mark stands. It takes no press. */
+.work-mark-row__auto {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+}

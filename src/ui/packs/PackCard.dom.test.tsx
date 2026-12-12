@@ -13,7 +13,7 @@ import type { NewPacksCard } from './raised'
 
 /** The card "New pack installed" drawn in a page, its ten seconds moved by the test runner's timers: no row waits. */
 
-const HELLO: NewPacksCard = { heading: 'New pack installed', names: 'Hello pack', brings: '3 icons, 2 shapes', press: 'Show in My shapes', folder: 'hello' }
+const HELLO: NewPacksCard = { heading: 'New pack installed', names: 'Pack “Hello pack”', brings: '3 icons, 2 shapes', press: 'Show in My shapes', folder: 'hello' }
 
 let host: HTMLDivElement
 let root: Root
@@ -87,8 +87,8 @@ describe('the card New pack installed', () => {
   it('says its three things, is one button named by them in that order and a second named Close, and is said politely', async () => {
     await raised()
     expect(card()!.getAttribute('role')).toBe('status')
-    expect([...card()!.querySelectorAll('button')].map((button) => button.getAttribute('aria-label') ?? button.textContent)).toEqual(['New pack installed Hello pack 3 icons, 2 shapes Show in My shapes', 'Close'])
-    expect([...show().children].map((line) => line.textContent!.trim())).toEqual(['New pack installed', 'Hello pack', '3 icons, 2 shapes', 'Show in My shapes'])
+    expect([...card()!.querySelectorAll('button')].map((button) => button.getAttribute('aria-label') ?? button.textContent)).toEqual(['New pack installed Pack “Hello pack” 3 icons, 2 shapes Show in My shapes', 'Close'])
+    expect([...show().children].map((line) => line.textContent!.trim())).toEqual(['New pack installed', 'Pack “Hello pack”', '3 icons, 2 shapes', 'Show in My shapes'])
   })
 
   it('holds nothing but its words, its bar and its two buttons: no picture, no address, no tip of the browser', async () => {
@@ -227,9 +227,9 @@ describe('the card New pack installed', () => {
   it('gives its place to a card that comes while it stands, whose ten seconds begin anew', async () => {
     await raised()
     pass(9000)
-    await raised({ ...HELLO, heading: '2 new packs installed', names: 'Hello pack, Other pack', brings: null })
+    await raised({ ...HELLO, heading: '2 new packs installed', names: 'Packs “Hello pack”, “Other pack”', brings: null })
     expect(document.querySelectorAll('.pack-card')).toHaveLength(1)
-    expect([...show().children].map((line) => line.textContent!.trim())).toEqual(['2 new packs installed', 'Hello pack, Other pack', 'Show in My shapes'])
+    expect([...show().children].map((line) => line.textContent!.trim())).toEqual(['2 new packs installed', 'Packs “Hello pack”, “Other pack”', 'Show in My shapes'])
     pass(CARD_STAYS_MS - 1)
     expect(card()).not.toBeNull()
     pass(1)

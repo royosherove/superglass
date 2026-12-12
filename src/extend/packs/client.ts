@@ -17,6 +17,9 @@ import { boundedTo } from './sentence'
 
 export const PACKS_ADDRESS = '/api/packs'
 
+/** How long the list of packs is waited for, in ms. A list that has not come by then is given up, so that whoever asks next is answered. */
+const PACKS_WITHIN = 15_000
+
 /** How many icons one request names at the most: the server reads no more. */
 export const ICONS_A_REQUEST = 24
 /** And how many shapes. */
@@ -124,10 +127,10 @@ async function answerAt(address: string, within?: number): Promise<unknown> {
 
 /**
  * The workspace's packs as they are now. Null on a page without the mark, where nothing is asked, and where no
- * list came. What in the list is no pack is left out.
+ * list came, or none within `PACKS_WITHIN`. What in the list is no pack is left out.
  */
 export async function askPacks(): Promise<PackList | null> {
-  return packsAreMarked() ? readPackList(await answerAt(PACKS_ADDRESS)) : null
+  return packsAreMarked() ? readPackList(await answerAt(PACKS_ADDRESS, PACKS_WITHIN)) : null
 }
 
 /** What the server lists under `kind` for the names asked of a pack, as it parsed; null where no such list came. `pictures` asks for the shapes' own pictures too. */
