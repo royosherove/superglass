@@ -5,6 +5,7 @@ import { BASIC_SAYS, CONTINUE, EXAMPLE_IN_FRONT, FIND, FIT, LAYER_SHEETS, NOT_RE
 import { SIGN_SAYS } from '../src/ui/agentSign/words.ts'
 import { NOW_CLASSIC, NOW_SIMPLE, NOW_SIMPLE_AGAIN, TO_CLASSIC, TO_SIMPLE } from '../src/factory/words/shellSwitch.ts'
 import { openApp, settled, shapeOnPage, viewAtRest } from './helpers.ts'
+import { PLAY_KEY } from './keys.ts'
 import { madeMicrophone, openOnWorkspaceDiagram, standInServer } from './voice/standIn.ts'
 
 /*
@@ -218,8 +219,8 @@ async function playToTheStop(page: Page): Promise<void> {
     useUI.getState().select({ nodeIds: [shape.id], edgeIds: [] })
   })
   await page.keyboard.press('Alt+p')
-  await toNextStop(page, 'p')
-  await toNextStop(page, 'p')
+  await toNextStop(page, PLAY_KEY)
+  await toNextStop(page, PLAY_KEY)
   await expect(page.getByText(STOP).first()).toBeVisible()
   await viewAtRest(page)
 }
@@ -1001,7 +1002,7 @@ test('the foot line, control by control: “Fit” says the zoom, keeps its box 
 
   // Observe after Play: the bar on the drawing says the run's place, the foot line does not; the classic bar does.
   await park()
-  await page.keyboard.press('p')
+  await page.keyboard.press(PLAY_KEY)
   await expect(page.locator(`${PLACE} [data-testid="run-chip-headline"]`)).toHaveText(/^Done in /, { timeout: 60_000 })
   await page.keyboard.press('Shift+4')
   await page.waitForFunction(() => window.__app.useUI.getState().factoryView === 'observe')
@@ -1450,7 +1451,7 @@ test('the way back never gives way, and no control of the two lines lies on anot
   // Observe after Play: the run's long words stand on the line.
   errors.push(...(await opened(page, LEAN)))
   await page.mouse.move(640, 360)
-  await page.keyboard.press('p')
+  await page.keyboard.press(PLAY_KEY)
   await expect(page.locator(`${PLACE} [data-testid="run-chip-headline"]`)).toHaveText(/^Done in /, { timeout: 60_000 })
   await page.keyboard.press('Shift+4')
   await page.waitForFunction(() => window.__app.useUI.getState().factoryView === 'observe')
@@ -1488,7 +1489,7 @@ test('the way back never gives way, and no control of the two lines lies on anot
     useUI.getState().select({ nodeIds: [shape.id], edgeIds: [] })
   })
   await page.keyboard.press('Alt+p')
-  await page.keyboard.press('p')
+  await page.keyboard.press(PLAY_KEY)
   await expect(page.locator(chip('stop'))).toBeVisible({ timeout: 100_000 })
   await viewAtRest(page)
   await page.evaluate(() => {

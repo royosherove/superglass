@@ -228,7 +228,7 @@ describe('“Set a breakpoint”, on the selected shapes and on nothing else', (
     select(['b'])
     runCommand(BREAKPOINT)
     expect(enabled(TO_BREAKPOINT)).toBe(false)
-    expect(commandUnavailable(TO_BREAKPOINT)).toBe('In Basic press P: the data flow pauses at the next breakpoint')
+    expect(commandUnavailable(TO_BREAKPOINT)).toBe('In Basic press Space: the data flow pauses at the next breakpoint')
     expect(commandMeta(TO_BREAKPOINT)?.only).toBe('factory')
   })
 })

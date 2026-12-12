@@ -4,6 +4,7 @@ import { AGENT, AI_FACTORY, BASIC, BASIC_SAYS, bringsItBack, EXAMPLE_IN_FRONT, I
 import { NOW_SIMPLE, NOW_SIMPLE_AGAIN, SIMPLE_DID_NOT_LOAD, TO_CLASSIC, TO_SIMPLE, USE_CLASSIC } from '../src/factory/words/shellSwitch.ts'
 import { keeping } from '../src/ui/chrome/keeping.ts'
 import { openApp, settled, shapeOnPage, viewAtRest } from './helpers.ts'
+import { PLAY_KEY } from './keys.ts'
 
 /*
  * The two lines of words of the simple UI, UI-v2 (an interface made around what a person does, which a
@@ -259,7 +260,7 @@ test('before the first Play the run chip holds no headline, in the classic strip
   await expect(more).toHaveText(MORE)
   const stood = await box(more)
   expect(stood[0] + stood[2], '“More” is whole inside the window').toBeLessThanOrEqual(1280)
-  await page.keyboard.press('p')
+  await page.keyboard.press(PLAY_KEY)
   await expect(headline(PLACE)).toHaveText(/^Done in /, { timeout: 60_000 })
   expect(await box(more), '“More” beside a headline stands where it stood beside none').toEqual(stood)
   expect(errors).toEqual([])

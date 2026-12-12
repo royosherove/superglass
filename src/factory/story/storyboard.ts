@@ -151,7 +151,7 @@ export function restOn(text: string): number {
  * (`startCaption`: what the story shows, and where it says nothing of that, how many steps there are: "12
  * steps."), then for each stop its glide and the rest the playback takes for its caption. The clip holds its
  * title for the same words and the export dialog says its length from them, so the three are one number, with
- * an `about` and without. (P pressed on the title in the app lets the first step leave at once: it plays for
+ * an `about` and without. (Play pressed on the title in the app lets the first step leave at once: it plays for
  * `seconds` less the hold on the title.)
  */
 export function buildStoryboard(doc: ArchDocument, graph: FactoryGraph, run: FactoryRun, reader: RunReader, beats: readonly Beat[]): Storyboard {

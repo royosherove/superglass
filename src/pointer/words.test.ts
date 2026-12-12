@@ -72,10 +72,10 @@ describe('the sentences, in each of the four arrangements', () => {
   })
 
   it.each([
-    [DEFAULT_GESTURES, 'Ctrl-drag on empty space', 'Drag on empty space, or Space-drag', 'Right-drag, Alt-drag, middle-drag, or Shift and right-drag'],
-    [BOX_ON_DRAG, 'Drag on empty space', 'Ctrl-drag on empty space, or Space-drag', 'Right-drag, Alt-drag, middle-drag, or Shift and right-drag'],
-    [PAN_ON_RIGHT, 'Ctrl-drag on empty space', 'Right-drag, or Space-drag', 'Drag on empty space, Alt-drag, middle-drag, or Shift and right-drag'],
-    [ORBIT_ON_MOD, 'Drag on empty space', 'Right-drag, or Space-drag', 'Ctrl-drag on empty space, Alt-drag, middle-drag, or Shift and right-drag'],
+    [DEFAULT_GESTURES, 'Ctrl-drag on empty space', 'Drag on empty space', 'Right-drag, Alt-drag, middle-drag, or Shift and right-drag'],
+    [BOX_ON_DRAG, 'Drag on empty space', 'Ctrl-drag on empty space', 'Right-drag, Alt-drag, middle-drag, or Shift and right-drag'],
+    [PAN_ON_RIGHT, 'Ctrl-drag on empty space', 'Right-drag', 'Drag on empty space, Alt-drag, middle-drag, or Shift and right-drag'],
+    [ORBIT_ON_MOD, 'Drag on empty space', 'Right-drag', 'Ctrl-drag on empty space, Alt-drag, middle-drag, or Shift and right-drag'],
   ])('name the three rows of the shortcuts sheet, no two alike: %j', (gestures, box, pan, orbit) => {
     expect(boxOnSheet(gestures, 'Ctrl')).toBe(box)
     expect(panOnSheet(gestures, 'Ctrl')).toBe(pan)
@@ -136,6 +136,7 @@ describe('the words in Settings', () => {
     expect(lines).not.toContain('A mouse wheel or a pinch zooms.')
     expect(lines).not.toContain('Two fingers sliding on a track pad pan.')
     expect(lines).toContain('Option + drag, the middle button and Shift + right-drag rotate the 3D view.')
+    expect(lines[6]).toBe('The Hand tool pans.')
     expect(lines).toContain('The flat view never turns: a gesture that rotates pans there.')
   })
 })

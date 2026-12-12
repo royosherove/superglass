@@ -423,6 +423,9 @@ for a great deal of drawing.
   of a drawing, the server first counts what the pages would draw: every shape, every connector with its
   bends and every loop, once for each page it is on. A drawing that counts more than 50,000, or that holds
   more than that before any page is laid out, is refused with a sentence that says so, and nothing is drawn.
+  The server spends at most 15 seconds of work on laying out the pages: a drawing that needs more is refused
+  in the same way. That time covers laying out the pages alone: drawing the pictures of shapes made of parts
+  is not counted in it.
   An export that you make in the app is drawn by your own browser and is not counted.
   A deck that opens with a picture of the 3D view, or that tells a story in slides, is drawn by a browser that
   the server starts, and is not counted either.

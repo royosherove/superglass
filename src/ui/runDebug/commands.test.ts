@@ -202,10 +202,10 @@ describe('a step with no piece of work in hand', () => {
 describe('what cannot be done says why, to the command, the button and the list of commands alike', () => {
   const says = (id: string): string | undefined => (enabled(id) ? undefined : commandUnavailable(id))
 
-  it('with no run: “Play a run first: press P”', () => {
+  it('with no run: “Play a run first: press Space”', () => {
     resetApp(theDoorway())
-    for (const id of [STEP_OVER, STEP_INTO, STEP_OUT, STEP_BACK, STEP_CARD, POV]) expect(says(id), id).toBe(playFirst('P'))
-    expect(playFirst('P')).toBe('Play a run first: press P')
+    for (const id of [STEP_OVER, STEP_INTO, STEP_OUT, STEP_BACK, STEP_CARD, POV]) expect(says(id), id).toBe(playFirst('Space'))
+    expect(playFirst('Space')).toBe('Play a run first: press Space')
   })
 
   it('Step out on the main diagram: there is nothing to step out of', () => {

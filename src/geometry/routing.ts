@@ -2438,16 +2438,31 @@ const routesByDocument = new WeakMap<ArchDocument, Map<ID, RoutedEdge>>()
  * Routes for every edge whose two end nodes exist, memoised per document object
  * (documents are immutable snapshots, so a new edit yields a new document and a fresh map).
  * Unchanged connectors keep the very same route object from one document to the next.
+ *
+ * `whileWorking`, where one is handed, is asked before each connector of each walk: for an asker that must not
+ * work past a bound. What it throws ends the routing, and nothing that was worked out on the way is kept.
  */
-export function getRoutes(doc: ArchDocument): Map<ID, RoutedEdge> {
+export function getRoutes(doc: ArchDocument, whileWorking?: () => void): Map<ID, RoutedEdge> {
   const known = routesByDocument.get(doc)
   if (known) return known
 
   const elevations = layerElevations(doc)
   const around = surroundingsOf(doc)
   const routed: Array<{ edge: EdgeItem; entry: Entry }> = []
+  // A stop leaves these connectors as if they had never been routed: no entry half worked out, and none that holds its field.
+  const ask =
+    whileWorking &&
+    ((): void => {
+      try {
+        whileWorking()
+      } catch (stop) {
+        for (const { edge } of routed) entries.delete(edge)
+        throw stop
+      }
+    })
   const groupSizes = new Map<string, number>()
   for (const edge of Object.values(doc.edges)) {
+    ask?.()
     const entry = entryFor(doc, edge, elevations, around)
     if (!entry) continue
     routed.push({ edge, entry })
@@ -2461,6 +2476,7 @@ export function getRoutes(doc: ArchDocument): Map<ID, RoutedEdge> {
   const taken = new Map<string, number>()
   const lanes: Lane[] = []
   for (const { edge, entry } of routed) {
+    ask?.()
     let lane = SOLO
     if (entry.group) {
       const count = groupSizes.get(entry.group) ?? 1
@@ -2479,6 +2495,7 @@ export function getRoutes(doc: ArchDocument): Map<ID, RoutedEdge> {
   const routes = new Map<ID, RoutedEdge>()
   const runs: Runs = new Map()
   routed.forEach(({ edge, entry }, i) => {
+    ask?.()
     const lane = lanes[i]
     const laneKey = lane === SOLO ? SOLO_KEY : `${lane.index}/${lane.count}`
     const field = fieldFor(entry)

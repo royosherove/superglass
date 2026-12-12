@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test'
 import type { Locator, Page } from '@playwright/test'
 import { at, holds as boxHolds, lieOn } from '../src/stageRoom/tries/judge.ts'
 import { openApp, viewAtRest } from './helpers.ts'
+import { PLAY_KEY } from './keys.ts'
 import { selected, stageBox, win, zoomSaid } from './phasesWindow.ts'
 import { readRoom, withReader } from './stage-room/read.ts'
 
@@ -484,10 +485,10 @@ async function throughStory(page: Page): Promise<void> {
 }
 const ROADS: Record<string, (page: Page) => Promise<void>> = {
   'after a visit to the tab “Story”': throughStory,
-  'after P in the view and P again': async (page) => {
-    await page.keyboard.press('p')
+  'after Space in the view and Space again': async (page) => {
+    await page.keyboard.press(PLAY_KEY)
     await runOnStage(page)
-    await page.keyboard.press('p')
+    await page.keyboard.press(PLAY_KEY)
   },
 }
 

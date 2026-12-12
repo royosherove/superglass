@@ -62,7 +62,7 @@ const CONNECT_TOOL = 'tool.connect'
 const TEXT_IN_HAND = 'insert.text'
 const SELECT_TOOL = 'tool.select'
 const CANCEL = 'tool.cancel'
-/** The command of the key P, which “Play” runs. */
+/** The command of the key of Play, which “Play” runs. */
 const PLAY_OR_PAUSE = 'run.toggle'
 let page: { host: HTMLDivElement; root: Root }
 const line = () => page.host.querySelector<HTMLElement>('[data-testid="lean-tools"]')
@@ -439,10 +439,10 @@ describe('“Play” on the tool line of the simple UI', () => {
     expect([greyWith(fromA), greyWith(before), greyWith(fromA)]).toEqual([false, true, false])
   })
 
-  it('with two connected shapes is live and says its command’s title, its second line and the key P; a press plays, by the command of that key, and the button is lit under the same word; a second press pauses, and it stands unlit and live', () => {
+  it('with two connected shapes is live and says its command’s title, its second line and the key Space; a press plays, by the command of that key, and the button is lit under the same word; a second press pauses, and it stands unlit and live', () => {
     act(() => page.root.render(<ToolLine />))
     drawn(...CONNECTED)
-    expect([grey(), isLit(), atRest(play()!), tipOf(PLAY_OR_PAUSE).split(' | ')[1]]).toEqual([false, false, tipOf(PLAY_OR_PAUSE), 'P'])
+    expect([grey(), isLit(), atRest(play()!), tipOf(PLAY_OR_PAUSE).split(' | ')[1]]).toEqual([false, false, tipOf(PLAY_OR_PAUSE), 'Space'])
     press(play()!)
     expect([run().playing, run().run !== null, isLit(), grey(), allWords()[3], ran, said()]).toEqual([true, true, true, false, PLAY, [PLAY_OR_PAUSE], []])
     press(play()!)

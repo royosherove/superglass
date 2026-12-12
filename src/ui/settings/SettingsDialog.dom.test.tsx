@@ -213,7 +213,7 @@ describe('what never changes', () => {
       'On a track pad, the right button is a press with two fingers, or Ctrl + press on a Mac.',
       'A right click opens the menu.',
       'Alt + drag, the middle button and Shift + right-drag rotate the 3D view.',
-      'Space + drag and the Hand tool pan.',
+      'The Hand tool pans.',
       'The flat view never turns: a gesture that rotates pans there.',
     ])
     press(same())

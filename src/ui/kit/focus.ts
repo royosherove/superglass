@@ -2,7 +2,7 @@
  * Focus and key policy shared by every kit control.
  *
  * Superglass binds bare keys to the stage (Tab = select next shape, Enter = its options, arrows = nudge / pan,
- * Space = pan, letters = tools), all handled by one listener on `window` (commands/registry.ts). Chrome must
+ * Space = play, letters = tools), all handled by one listener on `window` (commands/registry.ts). Chrome must
  * not get in the way of that, and must still be fully usable from the keyboard. So:
  *
  * 1. POINTER FOCUS IS RELEASED. A docked control (button, switch, segment, slider… anything outside a popover,
@@ -17,6 +17,8 @@
  *
  * Inside a floating layer (popover, menu, dialog) the browser's normal focus rules apply.
  */
+
+import { handsSpaceOn } from '../../commands/registry'
 
 /** Spread onto the focusable element of every non-text kit control: `<button {...control} />`. */
 export const control = { 'data-k-control': '' } as const
@@ -166,7 +168,7 @@ function onKeyDown(e: KeyboardEvent): void {
   if (!el.matches(CONTROL)) return
   if (e.shiftKey) {
     return
-  } else if (e.key === 'Enter' || e.key === ' ') {
+  } else if (e.key === 'Enter' || (e.key === ' ' && !handsSpaceOn(el))) {
     e.stopPropagation()
   } else if (e.key === 'Escape' && !el.closest(LAYER) && !hasOpenPopup(el)) {
     // A press that began on this control is still going on and the control is not tracking it itself (a shape

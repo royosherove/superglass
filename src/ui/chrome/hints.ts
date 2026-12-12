@@ -52,8 +52,6 @@ export interface HintContext {
   viewMode: ViewMode
   /** A label is being typed on the stage. */
   editing: boolean
-  /** Space is held, so dragging pans whatever the tool is. */
-  panHeld: boolean
   placing: PlacingSpec | null
   /**
    * The armed shape stays armed after it is dropped (ARCHITECTURE.md section 4.18: its tile was pressed with
@@ -220,8 +218,8 @@ function gestureHint(gesture: GestureKind, ctx: HintContext, keys: KeyNames): st
     case 'lift':
       return `Drag up or down to lift it off its layer. Hold ${keys.mod} to ignore the grid. Esc cancels.`
     case 'pan':
-      // The Hand tool and Space pan wherever the press lands and draw no box: there the sentence is whole.
-      if (ctx.tool === 'hand' || ctx.panHeld) return PAN_BY_DRAG
+      // The Hand tool pans wherever the press lands and draws no box: there the sentence is whole.
+      if (ctx.tool === 'hand') return PAN_BY_DRAG
       // The hand that wanted a box is told where the box is, as the view moves.
       return whilePanning(gesturesOf(ctx), keys.mod)
     case 'orbit':
@@ -387,7 +385,7 @@ function addingHint(ctx: HintContext, keys: KeyNames): string {
 }
 
 /**
- * What the hands are doing, when they are doing something: a drag, typing a label, Space held, adding to the
+ * What the hands are doing, when they are doing something: a drag, typing a label, adding to the
  * selection, a tool that is armed. Null at rest (the Select tool, nothing in hand).
  */
 function busyHint(ctx: HintContext, keys: KeyNames): string | null {
@@ -396,7 +394,6 @@ function busyHint(ctx: HintContext, keys: KeyNames): string | null {
   // A drag in progress wins: the modifiers that matter are the ones for that drag.
   if (ctx.gesture) return gestureHint(ctx.gesture, ctx, keys)
   if (ctx.editing) return 'Type the text. Enter finishes, Shift+Enter starts a new line.'
-  if (ctx.panHeld) return 'Drag to pan. Let go of Space to get your tool back.'
   if (ctx.adding && ctx.tool === 'select') return addingHint(ctx, keys)
 
   switch (ctx.tool) {
@@ -513,7 +510,7 @@ function afterPhases(phases: string | null, sentence: string | null): string | n
  * The hint of the AI factory interface (docs/design/ai-factory-spec.md, 2.2): the first of these that has
  * something to say.
  *
- * 1. What the hands are doing: a drag, typing, Space held, adding to the selection, an armed tool; then what a
+ * 1. What the hands are doing: a drag, typing, adding to the selection, an armed tool; then what a
  *    plate at the rim of an open diagram would do if it were let go now, while one is dragged (`drag`).
  * 2. A notice that stands for a few seconds (live events, said once in a session).
  * 3. What work waits for at what is selected: the sentence of the selected shape that carries a sign, or of the

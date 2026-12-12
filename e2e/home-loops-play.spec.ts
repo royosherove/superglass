@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { homeLoopCount, homeLoopHeights, homeLoopReach, homeLoopTravellers, openApp, viewAtRest } from './helpers.ts'
+import { PLAY_KEY } from './keys.ts'
 
 /**
  * While it plays, a loop shows which way it runs: small arrowheads travel along it, round it in the flat view,
@@ -33,11 +34,11 @@ test('while the data flow plays, small arrowheads go round a loop; paused, the l
   expect(reach).not.toBeNull()
   expect(await travellers(page)).toBe(0)
 
-  await page.keyboard.press('p')
+  await page.keyboard.press(PLAY_KEY)
   await expect.poll(playing).toBe(true)
   await seeThemMove(page)
 
-  await page.keyboard.press('p')
+  await page.keyboard.press(PLAY_KEY)
   await expect.poll(playing).toBe(false)
   await expect.poll(() => travellers(page)).toBe(0)
   expect(await homeLoopCount(page)).toBe(5)
@@ -45,11 +46,11 @@ test('while the data flow plays, small arrowheads go round a loop; paused, the l
 
   // With less motion asked of the system the data flow still plays, and nothing travels round a loop.
   await page.emulateMedia({ reducedMotion: 'reduce' })
-  await page.keyboard.press('p')
+  await page.keyboard.press(PLAY_KEY)
   await expect.poll(playing).toBe(true)
   await expect.poll(() => page.evaluate(() => window.__app.sim.useSim.getState().stats.emitted)).toBeGreaterThan(1)
   expect(await travellers(page)).toBe(0)
-  await page.keyboard.press('p')
+  await page.keyboard.press(PLAY_KEY)
   expect(errors).toEqual([])
 })
 
@@ -58,16 +59,16 @@ test('while a run plays in AI factory the arrowheads go round too', async ({ pag
   const errors = await openApp(page, 'mode=2d&sample=loops-play')
   await viewAtRest(page)
   const playing = () => page.evaluate(() => window.__app.factory.useRun.getState().playing)
-  // Build says which part of the scenario P plays; a P pressed before it has loaded plays the whole load, which Build pauses as it comes.
+  // Build says which part of the scenario Space plays; a Space pressed before it has loaded plays the whole load, which Build pauses as it comes.
   await page.waitForFunction(() => !!window.__app.factory.build)
   expect(await homeLoopCount(page)).toBe(5)
   expect(await travellers(page)).toBe(0)
 
-  await page.keyboard.press('p')
+  await page.keyboard.press(PLAY_KEY)
   await expect.poll(playing).toBe(true)
   await seeThemMove(page)
 
-  await page.keyboard.press('p')
+  await page.keyboard.press(PLAY_KEY)
   await expect.poll(playing).toBe(false)
   await expect.poll(() => travellers(page)).toBe(0)
   expect(errors).toEqual([])
@@ -112,12 +113,12 @@ for (const { opening, query, lit, button } of LOOPS_ALONE) {
     expect(await travellers(page)).toBe(0)
     await nothingElse()
 
-    await page.keyboard.press('p')
+    await page.keyboard.press(PLAY_KEY)
     await seeThemMove(page)
     for (const plays of lit) await expect(page.locator(plays)).toBeVisible()
     await nothingElse()
 
-    await page.keyboard.press('p')
+    await page.keyboard.press(PLAY_KEY)
     await expect.poll(() => travellers(page)).toBe(0)
     for (const plays of lit) await expect(page.locator(plays)).toHaveCount(0)
     expect(await homeLoopReach(page, 'h_east')).toEqual(reach)
@@ -133,7 +134,7 @@ for (const { opening, query, lit, button } of LOOPS_ALONE) {
     // In the 3D view it plays too: the arrowheads travel, Play is lit and nothing is said.
     await page.evaluate(() => window.__app.useUI.getState().setViewMode('3d'))
     await viewAtRest(page)
-    await page.keyboard.press('p')
+    await page.keyboard.press(PLAY_KEY)
     await seeThemMove(page)
     for (const plays of lit) await expect(page.locator(plays)).toBeVisible()
     await nothingElse()
@@ -150,7 +151,7 @@ for (const { opening, query, lit, button } of LOOPS_ALONE) {
       })
       await viewAtRest(page)
       await page.emulateMedia({ reducedMotion: 'reduce' })
-      await page.keyboard.press('p')
+      await page.keyboard.press(PLAY_KEY)
       await expect.poll(said).toEqual(['Motion is reduced on this computer, so nothing travels round a loop.'])
       expect([await playing(), await travellers(page)]).toEqual([false, 0])
     }
@@ -190,7 +191,7 @@ test('in the 3D view a diagram of loops alone plays: the arrowheads go out on th
   }
   expect(await travellers(page)).toBe(0)
 
-  await page.keyboard.press('p')
+  await page.keyboard.press(PLAY_KEY)
   await seeThemMove(page)
   await lit(true)
   await expect.poll(outAndBack).toBe(true)
@@ -211,11 +212,11 @@ test('in the 3D view a diagram of loops alone plays: the arrowheads go out on th
   await expect.poll(outAndBack).toBe(true)
   await nothingElse()
 
-  await page.keyboard.press('p')
+  await page.keyboard.press(PLAY_KEY)
   await expect.poll(() => travellers(page)).toBe(0)
   await lit(false)
 
-  await page.keyboard.press('p')
+  await page.keyboard.press(PLAY_KEY)
   await seeThemMove(page)
   await page.keyboard.press('Shift+p')
   await expect.poll(() => travellers(page)).toBe(0)

@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { drag, openApp, ui } from './helpers.ts'
+import { PLAY_KEY } from './keys.ts'
 
 /*
  * "Present" in both interfaces, on slides: a button "Present" stands in AI factory and in Basic alike, and
@@ -158,7 +159,7 @@ test('AI factory, then the switch to Basic: each presents its own slides, steps 
   const beat = () => page.evaluate(() => window.__app.factory.useRun.getState().beat)
 
   await pressPresent(page)
-  await expect(page.locator('.chrome-toast', { hasText: 'Presenting. Right click or → for the next step, ← to go back, P plays by itself, Esc ends.' })).toBeVisible()
+  await expect(page.locator('.chrome-toast', { hasText: 'Presenting. Right click or → for the next step, ← to go back, Space plays by itself, Esc ends.' })).toBeVisible()
   await page.keyboard.press('ArrowRight')
   await expect.poll(beat).toBe(0)
   await lineComes(page)
@@ -260,7 +261,7 @@ test('Basic, by a clicker’s keys with the pointer at rest: the count is seen w
 
   // A view of the person's own, flat and saved nowhere; the data flow plays.
   await page.mouse.move(640, 400)
-  await page.keyboard.press('p')
+  await page.keyboard.press(PLAY_KEY)
   await expect.poll(flowPlays).toBe(true)
   const before = await stageShows()
   const start = await drawing(page)
@@ -317,13 +318,13 @@ test('Basic, by a clicker’s keys with the pointer at rest: the count is seen w
   }
   await expect.poll(givenBack, { message: 'the view that was on the stage before presenting is given back, flat as it was', timeout: 10_000 }).toBe(true)
   await expect.poll(flowPlays, { message: 'the data flow plays again' }).toBe(true)
-  await page.keyboard.press('p')
+  await page.keyboard.press(PLAY_KEY)
   expect(errors).toEqual([])
 })
 
-// Three things more: what the browser lays on the drawing by itself, the presenter's own P,
+// Three things more: what the browser lays on the drawing by itself, the presenter's own Space,
 // and Esc while a control of the line has the keyboard.
-test('Basic, before a room: Shift+Insert pastes nothing of what is on the clipboard, the presenter’s own P plays and pauses the data flow and it is left so, and the first Esc ends presenting from a control of the line', async ({ page }) => {
+test('Basic, before a room: Shift+Insert pastes nothing of what is on the clipboard, the presenter’s own Space plays and pauses the data flow and it is left so, and the first Esc ends presenting from a control of the line', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 })
   await page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
   const errors = await openApp(page, 'app=basic&sample=layered-system&mode=2d&theme=dark')
@@ -342,10 +343,10 @@ test('Basic, before a room: Shift+Insert pastes nothing of what is on the clipbo
   await arrivesAt(page, 'Services close-up')
   expect(await drawing(page), 'the drawing after Shift+Insert').toBe(start)
 
-  await page.keyboard.press('p')
-  await expect.poll(flowPlays, { message: 'P plays the data flow before the room' }).toBe(true)
-  await page.keyboard.press('p')
-  await expect.poll(flowPlays, { message: 'and P again pauses it' }).toBe(false)
+  await page.keyboard.press(PLAY_KEY)
+  await expect.poll(flowPlays, { message: 'Space plays the data flow before the room' }).toBe(true)
+  await page.keyboard.press(PLAY_KEY)
+  await expect.poll(flowPlays, { message: 'and Space again pauses it' }).toBe(false)
 
   // Esc ends presenting before it does anything else, also where the kit would have it only leave a control.
   await page.keyboard.press('Tab')

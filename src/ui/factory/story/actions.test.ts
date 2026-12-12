@@ -1089,7 +1089,7 @@ describe('going to a step', () => {
   it('goToSteps needs a run', () => {
     goToSteps()
     expect(story().focus).toBeNull()
-    expect(toasts()).toEqual(["Press ' or P first: this scenario has not been worked out yet."])
+    expect(toasts()).toEqual(["Press ' or Space first: this scenario has not been worked out yet."])
   })
 })
 
@@ -2104,7 +2104,7 @@ describe('can and whyNot, for each command of the view', () => {
 
   it('a told story before its first run, at the start', () => {
     expect(able()).toEqual(['addStep', 'wayOn.first', 'note', 'nameWork', 'new', 'dim', 'nameTag', 'copy', 'record', 'camera', 'export'])
-    expect(whyNot('steps')).toBe("Press ' or P first: this scenario has not been worked out yet")
+    expect(whyNot('steps')).toBe("Press ' or Space first: this scenario has not been worked out yet")
     expect(whyNot('caption')).toBe("Go to a step first: press ' for the first one")
     expect(whyNot('shows')).toBe("Go to a step first: press ' for the first one")
     expect(whyNot('fold')).toBe("Go to a step first: press ' for the first one")
@@ -2682,7 +2682,7 @@ describe('an enabled command runs, and a refused one says what to do', () => {
     const layerId = doc().groundLayerId
     for (const [concept, x] of [['chat-message', 0], ['agent', 300], ['ci-pipeline', 600]] as const) useDoc.getState().addNode({ concept, layerId, x, z: 0 })
     // Before anything is worked out, a key is what it takes.
-    expect(whyNot('steps')).toBe("Press ' or P first: this scenario has not been worked out yet")
+    expect(whyNot('steps')).toBe("Press ' or Space first: this scenario has not been worked out yet")
     run().stepForward()
     expect(run().run).not.toBeNull()
     expect(run().beats).toBe(0)

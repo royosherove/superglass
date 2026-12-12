@@ -61,9 +61,11 @@ function fitScale(flat: FlatDiagram, room: PageRoom): number {
 /**
  * The pages of one diagram (or of one layer of it): one when it can be read on one, else the whole of it
  * followed by its parts. `room` is the area of a page a diagram is fitted into, and `pointsPerUnit` says how
- * many points one of the page's units is (72 for a deck measured in inches, 1 for a PDF).
+ * many points one of the page's units is (72 for a deck measured in inches, 1 for a PDF). `whileWorking` is
+ * asked before the diagram is fitted and by the parts as they are made (`readableParts`): what it throws ends the pages.
  */
-export function planPages(flat: FlatDiagram, title: string, room: PageRoom, pointsPerUnit: number, chip?: Color): PagePlan[] {
+export function planPages(flat: FlatDiagram, title: string, room: PageRoom, pointsPerUnit: number, chip?: Color, whileWorking?: () => void): PagePlan[] {
+  whileWorking?.()
   const typical = typicalNameSize(flat) * pointsPerUnit
   const minScale = MIN_NAME_POINTS / typical
   const maxScale = MAX_NAME_POINTS / typical
@@ -72,7 +74,7 @@ export function planPages(flat: FlatDiagram, title: string, room: PageRoom, poin
 
   const whole = fitScale(flat, room)
   if (whole >= tolerable) return [page(flat, title, Math.min(whole, maxScale))]
-  const parts = readableParts(flat, room, minScale, WHOLE_TOLERANCE)
+  const parts = readableParts(flat, room, minScale, WHOLE_TOLERANCE, whileWorking)
   // One part: the diagram framed on what it draws (a layer's page starts out in the frame of the whole diagram).
   if (parts.length === 1) return [page(parts[0], title, Math.min(fitScale(parts[0], room), maxScale))]
   // Every part at the scale of the one that has the least room, as long as that one can be read (a part that
@@ -87,12 +89,12 @@ export function planPages(flat: FlatDiagram, title: string, room: PageRoom, poin
 }
 
 /** The pages of one diagram's section: the whole of it, then its layers from the top down. */
-export function planSection(section: DiagramSection, perLayer: boolean, room: PageRoom, pointsPerUnit: number, flat: FlatDiagram = section.flat): PagePlan[] {
+export function planSection(section: DiagramSection, perLayer: boolean, room: PageRoom, pointsPerUnit: number, flat: FlatDiagram = section.flat, whileWorking?: () => void): PagePlan[] {
   const { parent, title } = section
-  const plans = planPages(flat, title, room, pointsPerUnit)
+  const plans = planPages(flat, title, room, pointsPerUnit, undefined, whileWorking)
   for (const layer of layerPages(flat, perLayer).reverse()) {
     const name = layer.name || 'Layer'
-    plans.push(...planPages(isolateLayer(flat, layer.id), parent ? `${title}, ${name}` : name, room, pointsPerUnit, layer.color))
+    plans.push(...planPages(isolateLayer(flat, layer.id), parent ? `${title}, ${name}` : name, room, pointsPerUnit, layer.color, whileWorking))
   }
   return plans
 }

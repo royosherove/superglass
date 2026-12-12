@@ -11,7 +11,6 @@ import { useVisuals } from '../visuals'
 export function useStageCursor(): void {
   const exporting = useUI((s) => s.exporting)
   const tool = useUI((s) => s.tool)
-  const panHeld = useUI((s) => s.panHeld)
   const gesture = useUI((s) => s.gesture)
   const hovering = useUI((s) => s.hoveredNodeId !== null || s.hoveredEdgeId !== null)
   const pressed = useVisuals((s) => s.stagePressed)
@@ -19,7 +18,7 @@ export function useStageCursor(): void {
   const overEnd = useVisuals((s) => s.hotEnd !== null)
   const onWork = useVisuals((s) => s.onWork)
   const pull = useVisuals((s) => s.pullCursor)
-  const cursor = cursorFor({ exporting, tool, panHeld, gesture, hovering, pressed, overDot, overEnd, onWork, pull })
+  const cursor = cursorFor({ exporting, tool, gesture, hovering, pressed, overDot, overEnd, onWork, pull })
 
   useEffect(() => {
     stageElement()?.style.setProperty('cursor', cursor)

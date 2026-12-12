@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { TECH } from '../src/name.mjs'
 import { openApp, viewAtRest } from './helpers.ts'
+import { PLAY_KEY } from './keys.ts'
 
 test.use({ viewport: { width: 1280, height: 720 } })
 
@@ -90,7 +91,7 @@ for (const [ui, shell] of [
     const errors = await openApp(page, `sample=ticket-to-pull-request&mode=2d&shell=${shell}`)
     // The handle names the factory's side as soon as one part of it has loaded: the run's store comes with the runtime.
     await page.waitForFunction(() => !!window.__app.factory?.useRun)
-    await page.keyboard.press('p')
+    await page.keyboard.press(PLAY_KEY)
     // The command saves a whole run: one that is there and worked out.
     await page.waitForFunction(() => window.__app.factory.useRun.getState().run !== null && window.__app.factory.useRun.getState().status === 'ready', null, { timeout: 60_000 })
     const scenario = await page.evaluate(() => window.__app.factory.useRun.getState().run.scenario.name as string)

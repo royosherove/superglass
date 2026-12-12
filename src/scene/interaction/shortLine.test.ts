@@ -71,7 +71,6 @@ beforeEach(() => {
     diagramTransition: null,
     editing: null,
     gesture: null,
-    panHeld: false,
     exporting: false,
     toasts: [],
   })

@@ -543,7 +543,7 @@ describe('the pointer map', () => {
   it('names the gestures that select with a box, pan and orbit by the person’s table: with the defaults, Mod + drag, a plain drag and a right drag', () => {
     const rows = Object.fromEntries(POINTER_MAP.map((row) => [row.result, row.input]))
     expect(rows['Selects everything the box touches. Shift adds to the selection.']).toMatch(/^(Cmd|Ctrl)-drag on empty space$/)
-    expect(rows['Pans the view.']).toBe('Drag on empty space, or Space-drag')
+    expect(rows['Pans the view.']).toBe('Drag on empty space')
     expect(rows['Orbits the 3D view. Pans the 2D view.']).toBe('Right-drag, Alt-drag, middle-drag, or Shift and right-drag')
   })
 
@@ -600,20 +600,18 @@ describe('the pointer map', () => {
     for (const words of ['layer', 'another layer', 'new layer', 'shift drag', 'storey']) expect(found(words), words).toContain(carry)
   })
 
-  it('says what the mouse’s two buttons and Space do while presenting, right after the plain right click, and is found by “present”, “right click” and “space”', () => {
+  it('says what the mouse’s two buttons do while presenting, right after the plain right click, and is found by “present” and “right click”; Space, which plays there as everywhere, has no row of its own', () => {
     const next = 'Right-click, while presenting'
     const nothing = 'Click or drag, while presenting'
-    const space = 'Space, while presenting'
     const rows = Object.fromEntries(POINTER_MAP.map((row) => [row.input, row.result]))
     expect(rows[next]).toBe('Goes to the next slide. The menu comes back when presenting ends.')
     expect(rows[nothing]).toBe('Changes nothing in the drawing.')
-    expect(rows[space]).toBe('Goes to the next slide, as the right arrow and Enter do. On a button that has the keyboard, it presses the button.')
     const inputs = POINTER_MAP.map((row) => row.input)
-    expect(inputs.slice(inputs.indexOf('Right-click') + 1, inputs.indexOf('Right-click') + 4)).toEqual([next, nothing, space])
+    expect(inputs.slice(inputs.indexOf('Right-click') + 1, inputs.indexOf('Right-click') + 3)).toEqual([next, nothing])
+    expect(inputs.filter((input) => input.startsWith('Space'))).toEqual([])
     const found = (query: string) => filterPointerMap(POINTER_MAP, query).map((row) => row.input)
-    for (const words of ['present', 'presenting', 'slideshow']) expect(found(words), words).toEqual([next, nothing, space])
+    for (const words of ['present', 'presenting', 'slideshow']) expect(found(words), words).toEqual([next, nothing])
     for (const words of ['right click', 'right-click', 'next slide']) expect(found(words), words).toContain(next)
-    for (const words of ['space', 'spacebar', 'next slide']) expect(found(words), words).toContain(space)
   })
 
   it('says what a click with the key held does on a layer since the layers panel has ticks: it ticks, and no longer adds to the focus', () => {
@@ -736,19 +734,17 @@ describe('the pointer map', () => {
   })
 
   it('says the person’s table as it stands when the sheet is drawn: a choice made in Settings shows with no reload', () => {
-    const inputs = () => POINTER_MAP.map((row) => row.input)
-    expect(inputs()).toContain('Drag on empty space, or Space-drag')
+    const pans = () => POINTER_MAP.find((row) => row.result === 'Pans the view.')?.input
+    expect(pans()).toBe('Drag on empty space')
     chooseGesture('box', 'drag')
     try {
-      expect(inputs()).toContain('Drag on empty space')
-      expect(inputs()).toContain('Ctrl-drag on empty space, or Space-drag')
-      expect(inputs()).not.toContain('Drag on empty space, or Space-drag')
+      expect(pans()).toBe('Ctrl-drag on empty space')
       // A row that the filter found before the choice says the new gesture too: it is read as it is drawn.
-      expect(filterPointerMap(POINTER_MAP, 'pans the view').map((row) => row.input)).toContain('Ctrl-drag on empty space, or Space-drag')
+      expect(filterPointerMap(POINTER_MAP, 'pans the view').map((row) => row.input)).toContain('Ctrl-drag on empty space')
     } finally {
       resetGestures()
     }
-    expect(inputs()).toContain('Drag on empty space, or Space-drag')
+    expect(pans()).toBe('Drag on empty space')
   })
 
   it('says how the view zooms by the choice of scrolling as it stands when the sheet is drawn', () => {

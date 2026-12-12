@@ -138,7 +138,7 @@ function cancelAndTell(): void | Promise<void> {
 export function toolCommands(): CommandDef[] {
   return [
     tool('tool.select', 'Select tool', 'select', 'V', 'pointer arrow move pick', 'Click and drag shapes, select several with a box'),
-    tool('tool.hand', 'Hand tool', 'hand', 'H', 'pan grab drag view scroll space', 'Drag to pan the view, or hold Space with any tool'),
+    tool('tool.hand', 'Hand tool', 'hand', 'H', 'pan grab drag view scroll', 'Drag to pan the view'),
     // The rail calls it "Connect" and the Insert menu "Connector": either word typed out is this tool, ahead of
     // the commands that merely begin with it ("Connect a live feed" used to take Enter, keyboard-18).
     tool('tool.connect', 'Connector tool', 'connect', 'C', 'arrow line link edge connect draw', 'Drag from one shape to another', ['Connect', 'Connector']),

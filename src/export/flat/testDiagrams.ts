@@ -145,3 +145,17 @@ export function crowdedDocument(connectors: number, loops: number): ArchDocument
   }
   return doc
 }
+
+/**
+ * A plain drawing made from numbers: `shapes` shapes laid as a grid on one layer, each joined to the next by a
+ * connector, as far as `connectors` go.
+ */
+export function gridDocument(shapes: number, connectors: number): ArchDocument {
+  const doc = createDocument('Grid')
+  const wide = Math.ceil(Math.sqrt(shapes))
+  for (let at = 0; at < shapes; at++) {
+    doc.nodes[`n_${at}`] = createNode({ id: `n_${at}`, layerId: doc.layers[0].id, x: (at % wide) * 260, z: Math.floor(at / wide) * 200, label: `S${at}` })
+  }
+  for (let at = 0; at < connectors; at++) doc.edges[`e_${at}`] = createEdge({ id: `e_${at}`, source: `n_${at % shapes}`, target: `n_${(at + 1) % shapes}` })
+  return doc
+}

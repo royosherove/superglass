@@ -101,7 +101,7 @@ the shape where work waits longest. Each number is held against the phase before
 ## Present and export
 
 - **"Present"** in the window (Shift+5 in the view "Phases"), from two phases on, shows the phases one by one on a
-  bare stage, from the phase in hand, or the first when none is: the Right arrow or Space shows the next, the Left
+  bare stage, from the phase in hand, or the first when none is: the Right arrow shows the next, the Left
   arrow the one before, Escape ends. A plate names each phase with its place ("2 of 3") and its one number, and
   after the last phase comes the roadmap's table. From every other view Present tells the story in hand.
 - **An export** made with a phase in hand in the view "Phases" is of the drawing as of that phase, and its name

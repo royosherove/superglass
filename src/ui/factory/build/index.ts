@@ -26,7 +26,7 @@ import { findings, useBuild } from './store'
  * The Build view of the AI factory interface (docs/design/ai-factory-spec.md, section 8; its files, 8.10): what
  * puts its pieces on the screen. Loading this file registers the view's places (the dock "To fix" and its one
  * card, the invitation on an empty diagram), how its dock starts, that it plays the lead and waits for the
- * first press of P, its sentence for the status bar, what the Agent tab offers while it is open, what happens
+ * first press of Play, its sentence for the status bar, what the Agent tab offers while it is open, what happens
  * when the view opens and closes, the sections and the quick controls that edit what the selection does in a
  * run (the properties panel and the floating toolbar show them in every view), and the view's commands. It also
  * hands the runtime the one list of what to fix, so that the strip's count and the marks on shapes say what the
@@ -115,7 +115,7 @@ registerFactoryView('build', {
   enter: enterBuild,
   leave: leaveBuild,
   // Build plays the lead alone: one piece of work (docs/design/ai-factory-spec.md, 2.3). It says no `needsRun`:
-  // nothing is worked out until the first press of P (5.3).
+  // nothing is worked out until the first press of Play (5.3).
   part: 'lead',
 })
 registerInspectorSections({ Shape: ShapeRunSections, Connector: ConnectorRunSections, Diagram: FactorySections, ShapeQuick, ConnectorQuick })

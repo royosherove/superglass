@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { EXPLAIN_AND_PLAY } from '../src/scene/overlay/shapeMenuWords.ts'
 import { drawnInSoftware, openApp, shapeOnPage, viewAtRest } from './helpers.ts'
+import { PLAY_KEY } from './keys.ts'
 import { openUnder } from './shape-menu.ts'
 
 /**
@@ -9,7 +10,7 @@ import { openUnder } from './shape-menu.ts'
  * run plays; a right click on an item sets a breakpoint, clears it, or clears every breakpoint.
  * By a real right click and real keys: a sign stands over the north-west corner of the shape and
  * moves only when the shape moves (it must not wander while a person moves the drawing
- * around"), what plays pauses as work arrives there and says so for as long as it stands, and P goes on. In AI
+ * around"), what plays pauses as work arrives there and says so for as long as it stands, and Space goes on. In AI
  * factory's Story and Simulate, and in Basic's data flow.
  */
 
@@ -76,12 +77,12 @@ const runIsReady = (page: Page) =>
   page.waitForFunction(() => window.__app.factory.useRun.getState().status === 'ready' && window.__app.factory.useRun.getState().run !== null, null, { timeout: 75_000 })
 
 /**
- * P, and then the moment the run stands again somewhere else: looked for in every frame, so that the playhead
+ * Space, and then the moment the run stands again somewhere else: looked for in every frame, so that the playhead
  * is read where it stopped (at 16x a run is at its first stop within two frames of the key).
  */
 async function playToStop(page: Page): Promise<number> {
   const from = await run(page)
-  await page.keyboard.press('p')
+  await page.keyboard.press(PLAY_KEY)
   const stopped = await page.waitForFunction(
     (before) => {
       const state = window.__app.factory.useRun.getState()
@@ -286,8 +287,8 @@ test.describe('a breakpoint on a shape', () => {
     await expect(menuRow(page, 'Clear all breakpoints')).toBeVisible()
     await page.keyboard.press('Escape')
 
-    // P goes on: the sentence goes, and the telling does not stop there again.
-    await page.keyboard.press('p')
+    // Space goes on: the sentence goes, and the telling does not stop there again.
+    await page.keyboard.press(PLAY_KEY)
     await expect(message(page, 'Paused at Coding agent')).toHaveCount(0)
     await expect.poll(async () => (await run(page)).beat, { timeout: 30_000 }).toBeGreaterThan(0)
     expect(errors).toEqual([])
@@ -329,7 +330,7 @@ test.describe('a breakpoint on a shape', () => {
     expect(errors).toEqual([])
   })
 
-  test('at 16x a load stops at the very moment the first piece of work arrives, and after P at the next arrival', async ({ page }) => {
+  test('at 16x a load stops at the very moment the first piece of work arrives, and after Space at the next arrival', async ({ page }) => {
     const errors = await openApp(page, `${TICKET}&view=simulate`)
     await runIsReady(page)
     await take(page, 'Reviewer')
@@ -356,7 +357,7 @@ test.describe('a breakpoint on a shape', () => {
     await expect.poll(() => marks(page)).toEqual(['break:0'])
 
     const flowPlays = () => page.evaluate(() => window.__app.sim.useSim.getState().playing as boolean)
-    await page.keyboard.press('p')
+    await page.keyboard.press(PLAY_KEY)
     await expect.poll(flowPlays).toBe(true)
     // Looked for in every frame: the flow stands in the very step that carried a packet to the shape.
     const stopped = await page.waitForFunction(
@@ -372,11 +373,11 @@ test.describe('a breakpoint on a shape', () => {
     await expect(message(page, 'Paused at Analytics: a packet arrived.').first()).toBeVisible()
     await expect.poll(() => marks(page)).toEqual(['break:stopped'])
 
-    // "Clear all breakpoints" by its key: the sentence goes with the sign; then P goes on, and with none set the flow pauses for nothing.
+    // "Clear all breakpoints" by its key: the sentence goes with the sign; then Space goes on, and with none set the flow pauses for nothing.
     await page.keyboard.press('ControlOrMeta+Shift+F9')
     await expect(message(page, 'Cleared the breakpoint.').first()).toBeVisible()
     await expect.poll(() => marks(page)).toEqual([])
-    await page.keyboard.press('p')
+    await page.keyboard.press(PLAY_KEY)
     await expect(message(page, 'Paused at Analytics')).toHaveCount(0)
     await page.waitForTimeout(3000)
     expect(await flowPlays()).toBe(true)
@@ -459,7 +460,7 @@ test.describe('a breakpoint on a shape', () => {
     expect(errors).toEqual([])
   })
 
-  test('a breakpoint on the first step of the flow stops the run at its start, once: F9 says what it set in the stage’s status line and in no message on the page, and P goes on from the stop', async ({ page }) => {
+  test('a breakpoint on the first step of the flow stops the run at its start, once: F9 says what it set in the stage’s status line and in no message on the page, and Space goes on from the stop', async ({ page }) => {
     const errors = await openApp(page, `${TICKET}&view=simulate`)
     await runIsReady(page)
     // The first ticket is at "Coding agent" from the run's first moment.
@@ -471,11 +472,11 @@ test.describe('a breakpoint on a shape', () => {
     await expect(message(page, 'Breakpoint set on')).toHaveCount(0)
     await expect(page.locator('.chrome-toast')).toHaveCount(0)
 
-    await page.keyboard.press('p')
+    await page.keyboard.press(PLAY_KEY)
     await expect.poll(() => marks(page)).toEqual(['break:stopped'])
     expect(await run(page)).toMatchObject({ playing: false, time: 0 })
     await expect(message(page, ' Coding agent: ').first()).toBeVisible()
-    // P at that stop moves the clock: the run goes on, and stands next at a later moment.
+    // Space at that stop moves the clock: the run goes on, and stands next at a later moment.
     expect(await playToStop(page)).toBeGreaterThan(0)
     expect(errors).toEqual([])
   })
@@ -521,7 +522,7 @@ test.describe('a breakpoint on a shape', () => {
     await page.setViewportSize({ width: 1280, height: 720 })
     const errors = await openApp(page, 'sample=ai-software-factory&mode=2d&view=observe')
     await runIsReady(page)
-    // By keys, so that the pointer has been nowhere on the stage when the run stops: the shape in hand, the chord of its breakpoint, P.
+    // By keys, so that the pointer has been nowhere on the stage when the run stops: the shape in hand, the chord of its breakpoint, Space.
     const { id } = await shapeNamed(page, 'Review agent')
     await page.evaluate((shape) => window.__app.useUI.getState().select({ nodeIds: [shape], edgeIds: [] }), id)
     await page.keyboard.press('Alt+p')
@@ -945,7 +946,7 @@ test.describe('the breakpoint’s row in the list of commands, and the clears', 
   }
 
   /**
-   * The road on which the fault was met: “AI software factory” in Observe, “All the work”, a press on “Review agent”, Option+P, and P twice:
+   * The road on which the fault was met: “AI software factory” in Observe, “All the work”, a press on “Review agent”, Option+P, and Space twice:
    * the run stands at its second pause there.
    */
   async function toTheSecondPauseAtReviewAgent(page: Page): Promise<string[]> {

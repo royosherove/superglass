@@ -8,6 +8,7 @@ import { cutAfter, insertSteps, linkOfHop, moveStep as stepMoved, noteStep, remo
 import type { StepContext } from '../../../factory/story/path'
 import { stepAlong, stepsFromRun } from '../../../factory/story/steps'
 import { otherWays, samePlace } from '../../../factory/story/ways'
+import { PLAY_KEY } from '../../../factory/words/playKey'
 import { factoryOf, isTour, kindsOf, scenariosOf } from '../../../model/factory'
 import { newId } from '../../../model/ids'
 import type { ID, NodeRef, Scenario, ScenarioStart, ScenarioStep, WorkKindId } from '../../../model/types'
@@ -544,7 +545,7 @@ const NOTHING_TO_RUN = 'Draw a factory first: there is nothing to tell yet'
 const NO_SHAPE = 'Draw a shape first: a story follows work from shape to shape'
 const NO_STEP = "Go to a step first: press ' for the first one"
 const NO_STORY = `${KEEP_PATH_TITLE} first`
-const NO_RUN = "Press ' or P first: this scenario has not been worked out yet"
+const NO_RUN = `Press ' or ${PLAY_KEY} first: this scenario has not been worked out yet`
 const GOES_NOWHERE = 'Connect the shapes first: the work goes nowhere yet'
 const OTHER_WORK = "Follow the story's own work first: this is another piece of work"
 const NO_OTHER_WAY = 'No other story starts with the same steps as this one'

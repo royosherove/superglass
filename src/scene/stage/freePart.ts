@@ -15,7 +15,7 @@ import type { StagePart, Viewport } from './math'
  *     selection near the left edge), and a box that touches no edge takes nothing;
  *   - a card along a side that stands at the foot of the stage, on the row of the bars, takes nothing either.
  *     That is the legend, in the corner over the playback bar: it is another size at every lens and when a run
- *     comes, and a framing that followed it would move the drawing at a press of 9 or of P. It is a corner,
+ *     comes, and a framing that followed it would move the drawing at a press of 9 or of Play. It is a corner,
  *     like the view bars at the bottom right, not a column.
  * No side gives up more than 45% of the stage, and two opposite sides no more than 60% between them: on a stage
  * too small for its cards the content matters more, and nothing is ever framed into a slit.

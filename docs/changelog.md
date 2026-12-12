@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Space now plays and pauses, where P did: the data flow in Basic and the scenario in AI factory, also while
+  presenting. Holding Space no longer pans the view: drag on empty space, or take the Hand tool with H.
+- The server and `superglass export` now stop an SVG or PowerPoint export whose pages take more than 15
+  seconds of work to lay out, and say what to export instead. Exporting in the app has no such limit.
 - The AWS shapes now include AWS Continuum, as its six parts: Continuum for code vulnerabilities, Continuum for
   penetration testing, Continuum for software supply chain, Continuum for agents, Continuum for threats and
   Continuum web app. Press `/` and type continuum, or open AWS services and look under Security & Identity. AWS

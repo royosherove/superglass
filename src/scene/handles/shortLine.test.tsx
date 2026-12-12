@@ -97,7 +97,7 @@ function taker(x: number, z: number): string | null {
 beforeEach(() => {
   globalThis.IS_REACT_ACT_ENVIRONMENT = true
   time = 0
-  useUI.setState({ viewMode: '2d', panHeld: false, selection: { nodeIds: [], edgeIds: ['ab'] } })
+  useUI.setState({ viewMode: '2d', selection: { nodeIds: [], edgeIds: ['ab'] } })
   useHandleState.setState({ hovered: null, pressed: null, dragging: false, endPreview: null, inHand: null, givenBack: null })
   root = createRoot(document.createElement('canvas'))
   const renderer = {

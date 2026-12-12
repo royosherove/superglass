@@ -5,8 +5,9 @@ import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { RunningServer } from '../server'
 import { CONFIG_FILE } from '../server/agent/harnesses'
+import { EXPORT_LAYS_OUT_AT_MOST_MS } from '../server/render'
 import { variableWritten } from '../src/api/variables.mjs'
-import { createDocument } from '../src/model/defaults'
+import { createDocument, createEdge, createNode } from '../src/model/defaults'
 import { TECH } from '../src/name.mjs'
 import { exportLocally } from './render'
 
@@ -14,12 +15,20 @@ import { exportLocally } from './render'
 let whileItRuns: (running: RunningServer) => Promise<void>
 /** True: the server of the next export does not start. */
 let serverFails = false
+/** A clock for the exporter that the next export makes by itself: the work done so far, in milliseconds. Null: the exporter's own. */
+let workedSoFar: (() => number) | null = null
 
 // The real server, started as the export asks for it. Only its exporter is stood in for, so that no browser starts.
 vi.mock('../server', async (importOriginal) => {
   const real = await importOriginal<typeof import('../server')>()
   return {
     ...real,
+    // The real exporter, with the clock of a case where it has one.
+    Exporter: class extends real.Exporter {
+      constructor(options: ConstructorParameters<typeof real.Exporter>[0]) {
+        super(workedSoFar ? { ...options, worked: workedSoFar } : options)
+      }
+    },
     startServer: async (options: Parameters<typeof real.startServer>[0]) => {
       if (serverFails) throw new Error('The server did not start.')
       const running = await real.startServer(options)
@@ -58,6 +67,7 @@ beforeEach(async () => {
   vi.stubEnv('HOME', path.join(root, 'home'))
   vi.stubEnv('PATH', path.join(root, 'no-programs'))
   serverFails = false
+  workedSoFar = null
 })
 
 afterEach(async () => {
@@ -122,5 +132,32 @@ describe('an export from a file that the app draws in a browser', () => {
     serverFails = true
     await expect(exportLocally(createDocument('Plain'), 'png')).rejects.toThrow('The server did not start.')
     expect(await readdir(temporary)).toEqual([])
+  })
+})
+
+describe('an export from a file that the command lays out by itself', () => {
+  /** A drawing of three shapes in a row, each joined to the next. */
+  function row(): ReturnType<typeof createDocument> {
+    const doc = createDocument('Row')
+    for (const [at, id] of ['a', 'b', 'c'].entries()) doc.nodes[id] = createNode({ id, layerId: doc.layers[0].id, label: id, x: at * 300 })
+    doc.edges.ab = createEdge({ id: 'ab', source: 'a', target: 'b' })
+    doc.edges.bc = createEdge({ id: 'bc', source: 'b', target: 'c' })
+    return doc
+  }
+
+  const seconds = EXPORT_LAYS_OUT_AT_MOST_MS / 1000
+  it.each([
+    ['svg', `This drawing is too large to export as SVG here: laying out its picture took more than ${seconds} seconds of work. Try one diagram inside it, or export it in the app.`],
+    ['pptx', `This drawing is too large to export as PowerPoint here: laying out its slides took more than ${seconds} seconds of work. Try one diagram inside it, or export it in the app.`],
+  ])('refuses a %s whose laying out works past the bound in a sentence that names no server and no layer', async (format, says) => {
+    // Each reading of the clock is the bound and one millisecond of work after the one before.
+    let work = 0
+    workedSoFar = () => (work += EXPORT_LAYS_OUT_AT_MOST_MS + 1)
+    await expect(exportLocally(row(), format)).rejects.toMatchObject({ name: 'ExportError', status: 400, message: says })
+  })
+
+  it('makes the same drawing where the work stays within the bound', async () => {
+    workedSoFar = () => 0
+    expect((await exportLocally(row(), 'svg')).filename).toBe('Row.svg')
   })
 })

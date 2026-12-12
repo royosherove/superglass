@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
 import type { Locator, Page } from '@playwright/test'
 import { nodeCount, openApp } from './helpers.ts'
+import { PLAY_KEY } from './keys.ts'
 
 /**
  * Building a story has to be plain to a person who is new to the app: where the steps go, where each is
@@ -566,9 +567,9 @@ test('the tutorial that builds a story after an Undo at each task, the whole pat
   await expect(amiss).toHaveCount(0)
   await expect(lesson).toHaveAttribute('data-phase', 'task')
   await expect(count).toHaveText('5 of 6')
-  await page.keyboard.press('p')
+  await page.keyboard.press(PLAY_KEY)
   await expect.poll(() => page.evaluate(() => window.__app.factory.useRun.getState().playing)).toBe(true)
-  await page.keyboard.press('p')
+  await page.keyboard.press(PLAY_KEY)
   await expect(count).toHaveText('6 of 6')
   expect(await page.evaluate(() => Object.keys(window.__app.useDoc.getState().doc.nodes).length)).toBe(4)
 })

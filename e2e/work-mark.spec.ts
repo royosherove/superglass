@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { openApp } from './helpers.ts'
+import { PLAY_KEY } from './keys.ts'
 
 /**
  * What leaves a marked shape keeps one colour all the way: the dots of work changed their colour as they
@@ -111,9 +112,9 @@ test.describe('a mark for what leaves a shape', () => {
     const marked = await marks(page)
 
     // Played until the work that left the source has become a pull request, past the second shape.
-    await page.keyboard.press('p')
+    await page.keyboard.press(PLAY_KEY)
     await expect.poll(() => kindsOnStage(page), { timeout: 60_000 }).toContain('pull-request')
-    await page.keyboard.press('p')
+    await page.keyboard.press(PLAY_KEY)
     await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
     expect(await kindsOnStage(page)).toContain('pull-request')
 
@@ -171,7 +172,7 @@ test.describe('a mark for what leaves a shape', () => {
 
     // Played: on the blue connector two shapes on, the dots that left the marked shape are still its colour.
     await page.keyboard.press('Escape')
-    await page.keyboard.press('p')
+    await page.keyboard.press(PLAY_KEY)
     // A dot is on that short connector for a third of a second, and comes two or three times a minute: so the page
     // itself looks, in every frame it draws (`waitForFunction` asks in each animation frame), and answers with the
     // colours of the first dots it finds there. A poll from here looks once a second and misses them more often
@@ -213,7 +214,7 @@ test.describe('a mark for what leaves a shape', () => {
     await page.keyboard.press('Escape')
 
     // Played: every tile on the stage left the source, and is a diamond (the form's number rides with the ring's).
-    await page.keyboard.press('p')
+    await page.keyboard.press(PLAY_KEY)
     const forms = () =>
       page.evaluate(() => {
         const found = new Set<number>()
@@ -251,7 +252,7 @@ test.describe('a mark for what leaves a shape', () => {
       })
       useUI.getState().setScenario(useDoc.getState().addScenario({ name: 'Work from three shapes', starts }))
     }, MARKED)
-    await page.keyboard.press('p')
+    await page.keyboard.press(PLAY_KEY)
 
     /**
      * Each mark of the legend by its shape's name, and whether its line is whole: drawn, and cut by nothing

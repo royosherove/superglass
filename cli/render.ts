@@ -19,7 +19,7 @@ import { appDir } from './paths'
 export async function exportLocally(document: ArchDocument, format: string, options: ExportRequestOptions = {}): Promise<ExportedFile> {
   if (!isExportFormat(format) || !Exporter.needsBrowser(format, options)) {
     // An unknown format is refused by the exporter itself, with the list of the ones there are.
-    return new Exporter({ appUrl: () => null }).export(document, format, options)
+    return new Exporter({ appUrl: () => null, alone: true }).export(document, format, options)
   }
   // The server's workspace is a folder of this export's own: made for this user alone, under a name that nobody
   // can lay beforehand, so the server reads nothing that another account put in the system's temporary folder.

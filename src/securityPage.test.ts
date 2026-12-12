@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { EXIT } from '../cli/errors'
 import { LOOK_LIMITS } from '../server/packInstall/look'
-import { EXPORT_DRAWS_AT_MOST } from '../server/render'
+import { EXPORT_DRAWS_AT_MOST, EXPORT_LAYS_OUT_AT_MOST_MS } from '../server/render'
 import { LONGEST_SHOWN } from './api/fields'
 import { REMEMBERED, SHARP_SIDE } from './art/drawn'
 import { MOST_SIDE } from './art/drawnSize'
@@ -52,6 +52,7 @@ const BOUNDS = [
   `A photo that the picture draws more than once, as copies of one element or under one address, counts as ${counted(PHOTO_DRAWN_AGAIN)} photos of its size, however many the copies`,
   `no more than ${counted(MOST_SIDE)} pixels a side`,
   `A drawing that counts more than ${counted(EXPORT_DRAWS_AT_MOST)}, or that holds more than that before any page is laid out, is refused`,
+  `The server spends at most ${counted(EXPORT_LAYS_OUT_AT_MOST_MS / 1000)} seconds of work on laying out the pages`,
 ]
 
 /**
@@ -133,6 +134,20 @@ describe('what SECURITY.md and docs/pictures-from-others.md say of pictures and 
 
   it('names no figure but those bounds and the frame\'s: a new figure comes with the constant that holds it', () => {
     expect(figuresIn(part)).toEqual([...BOUNDS, ...FRAME].flatMap(figuresIn))
+  })
+})
+
+describe('what the pages say of the time that the server has for laying out an export', () => {
+  const seconds = `${counted(EXPORT_LAYS_OUT_AT_MOST_MS / 1000)} seconds of work`
+  const covers = 'That time covers laying out the pages alone: drawing the pictures of shapes made of parts is not counted in it.'
+
+  it.each(['../SECURITY.md', '../docs/api.md'])('%s says what the time covers, right after the sentence that names it', (path) => {
+    const page = pageAt(path).replace(/\s+/g, ' ')
+    const named = page.indexOf(seconds)
+    expect(named).toBeGreaterThan(-1)
+    // The sentence of the seconds ends, and the next one says what they cover.
+    const next = page.indexOf('. ', named) + 2
+    expect(page.slice(next, next + covers.length)).toBe(covers)
   })
 })
 

@@ -16,7 +16,7 @@ import * as words from './words'
  * the stage is named ON the stage, large enough for the back of a room: its name, its place among the phases,
  * its one fact where a teller is registered (./barParts.ts: the roadmap's number with what it was, or why there
  * is none) and, WHILE THE STORY IS TOLD (a step of it is in hand, or it plays) and has steps that cannot happen as
- * of the phase, the bar's own line that says so: a walk through the phases tells no story until P is pressed, and
+ * of the phase, the bar's own line that says so: a walk through the phases tells no story until Play is pressed, and
  * then the room is told. Where no phase holds the stage there is no plate: the picture is of every phase. After the last phase
  * of a walk (./walk.ts) the closing slide stands in its place, over the last phase's drawing.
  *

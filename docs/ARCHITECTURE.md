@@ -324,7 +324,7 @@ Read `src/model/types.ts` first: it is the vocabulary of the whole app.
 | stage | `src/scene/Stage.tsx`, `src/scene/stage/*`, `src/scene/LayerSheets.tsx` | camera rig (`bridge.camera`), lights, background, view cube, layer sheets + grid |
 | nodes | `src/scene/NodesView.tsx`, `src/scene/nodes/*`, `src/geometry/shapes3d.ts` | node meshes, outlines, labels |
 | edges | `src/geometry/routing.ts`, `src/geometry/path.ts`, `src/scene/EdgesView.tsx`, `src/scene/edges/*` | router, connector meshes, arrowheads, edge labels |
-| interaction | `src/scene/interaction/*` (incl. `InteractionOverlay.tsx`), `src/scene/InteractionLayer.tsx` | pointer behaviour: select, move, marquee, connect, place, snapping + guides, connection dots, placement ghost, Space-to-pan, cursors |
+| interaction | `src/scene/interaction/*` (incl. `InteractionOverlay.tsx`), `src/scene/InteractionLayer.tsx` | pointer behaviour: select, move, marquee, connect, place, snapping + guides, connection dots, placement ghost, cursors |
 | handles | `src/scene/handles/*` | `<Handles />`: resize / rotate / lift / height handles, axis gizmo, connector end + bend handles |
 | overlay | `src/scene/SceneOverlay.tsx`, `src/scene/overlay/*` | inline label editor, context menu (in AI factory it leads with other entries, §4.20), dropping image / document files on the stage, first-run hints, the show-only bar (§4.17) |
 | chrome | `src/ui/TopBar.tsx`, `src/ui/StatusBar.tsx`, `src/ui/ViewBar.tsx`, `src/ui/Toasts.tsx`, `src/ui/chrome/*` | menu bar, document title, view controls, status bar, toasts |
@@ -558,7 +558,7 @@ for no frame itself.
 | Click a shape / connector | Select it. Shift-click adds or removes. Over a shape, and over the name written under one, a connector takes the pointer only where it is drawn (within 3 px of its line, as wide as its arrowhead, all of its label) and in front of the shape; anywhere else the press, the double-click and the hover are the shape's. A connector's end is therefore taken from outside the shape, or on the line itself where it is drawn in front of a wall. |
 | Drag a shape | Move it (and the rest of the selection) on its layer. Snaps to grid and to other shapes' edges / centres with guides. Shift constrains to one axis; in the 3D view Shift and a drag up or down the screen carries the shape, and all that is selected with it, to another layer instead (§4.9), and the two are told apart by where the pointer goes first, 12 px from the press (`alongTheStack` in `scene/layerCarry/carry.ts`). Alt-drag duplicates in the flat view; in the 3D view Alt + drag orbits wherever the press lands (shape, connector or empty space), and there, as in the flat view, holding Alt once the drag is under way turns it into a copy. Connectors between shapes that move together keep their hand-placed bends. Dragging a zone moves the shapes inside it too (Alt moves the zone alone); a selected zone is dragged by anywhere on its inside, an unselected one by its border or title. On a layer seen edge-on (under about 15 degrees) the shape slides along the layer axis that runs across the screen only, and a toast says so; under about 6 degrees no shape can be added to the layer, and a toast says why. |
 | Drag on empty space, Cmd/Ctrl + drag on empty space, right-drag | What the person chose under "Mouse and track pad" in Settings (`pointer/gestures.ts`; kept in the browser, never in a file): one of the three pans, one orbits the 3D view and one selects with a box (Shift adds), and the box is never on the right-drag. The default: a drag on empty space pans, a right-drag orbits, Cmd/Ctrl + drag on empty space selects with a box. In the flat view a gesture that orbits pans. |
-| Click a piece of work (AI factory, Select tool) | Follows that piece of work; the press starts no marquee, no move and no pan, and selects nothing. The tile that stands for the work inside a shape selects that shape. With another tool, or with Space held, the press is the tool's (§4.20). |
+| Click a piece of work (AI factory, Select tool) | Follows that piece of work; the press starts no marquee, no move and no pan, and selects nothing. The tile that stands for the work inside a shape selects that shape. With another tool the press is the tool's (§4.20). |
 | Double-click a shape or a connector | Opens its options (a text and a note: their words in place). In the simple UI, in Build and on a plain diagram, a shape opens its options all the same, and the one pressed connector opens its label in place, as Enter does there (`edit.name`, §6). |
 | Double-click empty space | Drop a rounded box there and start typing. |
 | Press while typing a label | Finishes the text and acts as the press it is (select, drag, marquee, double-click to add the next box). |
@@ -569,7 +569,7 @@ for no frame itself.
 | Selected shape handles | Corner / side handles resize (Shift on a corner keeps the proportions; the corners of a picture and of artwork, which has corners only, keep them unless Shift is held); the round knob just outside its north-east corner rotates; in 3D a vertical arrow lifts it off the layer, an upright capsule with an arrowhead up and one down sets its height and the gizmo moves it along one axis. The 3D controls stand beside the shape, never on it, level with its top face: the arrow and the gizmo 24 px outside the corner of its bounds that is furthest left on screen (the south-west one as the 3D view opens; `gizmoStand` in `scene/handles/crowding.ts`), the height's handle at the corner opposite, the one furthest right (`scene/handles/heightStand.ts`). On a touch screen a finger on a handle leaves the camera listening until it drags; a second finger before that is a pinch and the handle lets go. |
 | Scroll up and down over the diagram, no key held | What the person chose under "Scrolling on the diagram" in Settings (`pointer/scroll.ts`; kept in the browser under `superglass.scroll`, never in a file), in both views. **Zooms** (the default): zoom about the pointer, whatever the device. **Pans, as on a track pad**: pan, a mouse wheel too. **Mouse zooms, track pad pans**: the stage tells a trackpad from a mouse wheel by the shape of the wheel events (`wheelKind` in `scene/stage/input.ts`, which asks `notchesOf` whether an event is a wheel's notch, at any zoom of the page and on any screen). No field of a wheel event tells a Magic Mouse or a wheel made smooth by its driver from a trackpad, which is why the default zooms. Where a scroll zooms, a sideways one (a tilt wheel, a sideways swipe) pans sideways; `scrollDoes` gives the verdict for one event. |
 | Pinch, Cmd/Ctrl + scroll; Shift + scroll | Under every choice a pinch and Cmd/Ctrl + scroll zoom about the pointer, and Shift + scroll pans (a mouse wheel sideways). |
-| Space + drag, the Hand tool | Pan, in both views, under every choice (the diagram moves under the hand). |
+| The Hand tool | Pans, in both views, under every choice (the diagram moves under the hand). |
 | Alt + left-drag, middle-drag, Shift + right-drag | 3D: orbit. 2D: pan. |
 | Right-click (no drag), or a finger or pen held still | Context menu for what is under the pointer; on the empty stage it has the canvas's own rows (§4.27). Alt+Shift+Enter, Shift+F10 or the keyboard's menu key opens it for what is selected, or for the canvas when nothing is. |
 | Drop or paste an image file | Adds it as an image shape. An SVG file becomes an artwork shape (Alt while dropping: a flat picture). A dropped file that no shape is drawn from, up to 32 MB (2 MB where no server is), becomes a file shape that holds it (§4.8). A dropped picture steps aside to the nearest free spot, so it never covers a shape that is already drawn or the name under one. |
@@ -643,7 +643,7 @@ dotted line that is whole again shares every dotted line's program.
   packet and no counter is drawn and no frame steps the engine; the flow bar is not mounted (the playback bar
   of a scenario stands in its place); a live event lights the drawing and sends no packet (`liveFeed.ts`,
   below); and the `flow.*` commands are disabled, all but `flow.liveFeed` (`onlyIn('basic', …)` in
-  `src/commands/defs/flow.ts`), their keys P, Shift+P, E, . and , running the playback of a scenario instead
+  `src/commands/defs/flow.ts`), their keys Space, Shift+P, E, . and , running the playback of a scenario instead
   (`run.*`, section 6).
   Leaving Basic pauses the run and keeps it: it is back in Basic as it was paused. Packets, packet counters
   and the flow bar are Basic's alone.
@@ -2160,7 +2160,7 @@ paper: a working note that is not published ([CONTRIBUTING.md](../CONTRIBUTING.m
 
 - **Two interfaces** (`useUI.appMode`): AI factory, the default, and Basic, plain diagramming with a data flow. In
   Basic nothing of the AI factory is mounted but the switch back; in AI factory Basic's data flow stands down
-  (§4.5): no packets, no flow bar, `flow.*` disabled but for the live feed, P and its neighbours play the
+  (§4.5): no packets, no flow bar, `flow.*` disabled but for the live feed, Space and its neighbours play the
   scenario. URL: `?app=`.
 - **Seven views** of the same editable stage (`useUI.factoryView`, `?view=`): Build, Story, Simulate, Observe,
   Bottleneck, Movie and Phases (`FACTORY_VIEWS` in `store/uiStore.ts`); a view that is added while the app runs
@@ -2202,8 +2202,8 @@ paper: a working note that is not published ([CONTRIBUTING.md](../CONTRIBUTING.m
   over a diagram this browser brought back, when it was not seen before, and remembered the moment it appears
   (`WELCOME_KEY`); counted as shown at a first run, where it is not shown; neither shown nor remembered for
   an example from a link. It takes the keyboard the first time it appears in a page load and not again
-  (`welcomeTakesKeyboard`). Space is the stage's key and presses no button of the card: a person whose first
-  move is to hold Space and drag pans their diagram. Either of its buttons, Esc on it, an edit of the diagram that
+  (`welcomeTakesKeyboard`). Space is the key of Play and presses no button of the card: the keyboard goes
+  back to the stage and the scenario plays. Either of its buttons, Esc on it, an edit of the diagram that
   undo takes back or another diagram on the stage dismisses it for good (`dismissWelcome`). Where it stands is
   `placeWelcome`, which the tutorials' card asks as well (§4.22): pushed over by a card on one side, it keeps 20 px
   from the stage's other side (`WELCOME_SIDE` in `src/ui/factory/welcomeOnce.ts`), so that the fit frames the
@@ -2339,7 +2339,7 @@ paper: a working note that is not published ([CONTRIBUTING.md](../CONTRIBUTING.m
     which give way to them, are laid out after them in the same drawing: a picture exported in one frame has
     no second drawing to put a tag right in.
   - **interaction**: a piece of work takes a press with `interaction.takePress(e, onClick?)`, under the Select
-    tool only (with the Hand tool, Space, an armed shape or the Connect tool the press is the tool's, and a
+    tool only (with the Hand tool, an armed shape or the Connect tool the press is the tool's, and a
     finger dragged from it pans); a click follows that piece of work, and a double-click with a taken press
     in it is nobody's. Whoever draws the work says where it is with `interaction.setWorkProbe(probe)`
     (`RunItems` does). Where the probe says work is under the pointer, a connector is only as big as it
@@ -3786,7 +3786,7 @@ keyboard marks them.
 The registry holds more commands than the ids below: in the running app
 `window.__app.allCommands()` gives every one. An id with no chord after it has none.
 
-**Tools** `tool.select` V · `tool.hand` H (hold Space = temporary) · `tool.connect` C · `tool.cancel` Escape
+**Tools** `tool.select` V · `tool.hand` H · `tool.connect` C · `tool.cancel` Escape
 (one press gets out of one thing, in this order: text selected on the page, which the press lets go of and
 does nothing more, §4.8; the selected shape that an armed one would join, the gesture or armed shape, a
 tool other than Select, adding to the selection, the selection, "show only" while it is the person's and not a
@@ -3952,8 +3952,8 @@ factory alone, greyed in Basic; neither has its key in Basic, and both are greye
 set: Pictograms") · `theme.next` Shift+T (step through the icon sets) · `view.reveal` (lower layers
 appear as you zoom in, §4.9) · `view.showOnlySelection` Alt+Q · `view.showAll` Alt+Shift+Q (§4.17)
 
-**Flow** (the data flow of the Basic interface, §4.5: in AI factory the first six are disabled, and P, Shift+P,
-E, . and , are the playback keys of **Factory**) `flow.toggle` P · `flow.stop` Shift+P · `flow.burst` E ·
+**Flow** (the data flow of the Basic interface, §4.5: in AI factory the first six are disabled, and Space, Shift+P,
+E, . and , are the playback keys of **Factory**) `flow.toggle` Space · `flow.stop` Shift+P · `flow.burst` E ·
 `flow.faster` . · `flow.slower` , · `flow.counters` Shift+N · `flow.liveFeed` (runs in both interfaces: in
 AI factory it turns the feed on and off, §4.5)
 
@@ -3978,7 +3978,7 @@ signs a run draws on the stage; this browser's switch) · `factory.waits.next` A
 the playhead's moment, the bottleneck first; again the next) · `factory.waits.previous` (the one before) ·
 `factory.stream` (plays the whole stream: opens Bottleneck with the load at its start; greyed while the
 scenario in hand has no load) ·
-`run.toggle` P · `run.restart` Shift+P · `run.stepForward` ' · `run.stepForward.page` PageDown (hidden: the same
+`run.toggle` Space · `run.restart` Shift+P · `run.stepForward` ' · `run.stepForward.page` PageDown (hidden: the same
 while nothing is selected) · `run.stepBack` ; · `run.stepBack.page` PageUp (hidden, likewise) · `run.faster` . ·
 `run.slower` , · `run.sendOne` E · `run.follow` 8 · `run.compare` Shift+M · `run.again` · `run.keep` · `run.save` ·
 `run.luck.worst` · `run.luck.typical` · `run.luck.best` · `run.luck.own` (which of the forty lucks of Simulate's
@@ -3993,7 +3993,7 @@ The commands that are heard first while presenting (the keys of a clicker, and E
 of their own at the head of `commandDefs()` (`src/commands/defs/index.ts`), before the tools, so that they are heard
 first (Rules, below). They are hidden, and they are
 `presentCommands()` of `src/commands/present.ts`: `factory.present.end` Escape ("Stop presenting": it ends
-presenting before Escape does anything else) · `run.stepForward.present` → ↓ Enter PageDown Space ·
+presenting before Escape does anything else) · `run.stepForward.present` → ↓ Enter PageDown ·
 `run.stepBack.present` ← ↑ Backspace PageUp · `run.restart.present` Home (these three run only while presenting,
 whatever is selected, once for each press).
 
@@ -4115,7 +4115,9 @@ and friends): `src/commands/browserKeys.ts` lists them for a Mac and for Windows
 The hotkey dispatcher (`installHotkeys` in the registry) also holds to these:
 
 - A focused control (button, slider, menu item…) keeps Tab, Enter, Space, the arrows, Home, End, the Page keys,
-  Backspace and Delete for itself, unless Mod or Alt is held.
+  Backspace and Delete for itself, unless Mod or Alt is held. Space, which plays everywhere else, stays with a
+  control only where the keyboard reached it: after a press of the pointer it plays and presses nothing. A list
+  whose rows have no use for Space hands it on (`spaceGoesOn`), and it plays from there too.
 - `help.singleKeys` turns the shortcuts that are a single character off (V, R, 3, /, Shift+L…) and is
   remembered in this browser; chords with Mod, Alt or Ctrl and the named keys work either way.
   `singleKeysEnabled()` / `setSingleKeysEnabled(on)`; `isSingleKey(chord)` is exported for whatever lists chords

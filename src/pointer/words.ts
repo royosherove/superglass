@@ -41,7 +41,7 @@ export function boxAtRest(gestures: Gestures, mod: string): string {
   return `${gestureName(gestures.box, mod)} to select several.`
 }
 
-/** Said while a drag pans the view where no box could have been meant: the Hand tool's drag, Space's. */
+/** Said while a drag pans the view where no box could have been meant: the Hand tool's drag. */
 export const PAN_BY_DRAG = 'Drag to pan the view.'
 
 /**
@@ -81,9 +81,9 @@ export function boxOnSheet(gestures: Gestures, mod: string): string {
   return gestureName(gestures.box, mod)
 }
 
-/** The sheet's row for the pan: the table's gesture, and Space, which pans under every arrangement. */
+/** The sheet's row for the pan: the table's gesture. */
 export function panOnSheet(gestures: Gestures, mod: string): string {
-  return `${gestureName(gestures.pan, mod)}, or Space-drag`
+  return gestureName(gestures.pan, mod)
 }
 
 /** The sheet's row for the orbit: the table's gesture in front of the three that orbit under every arrangement. `alt` is that key's word on the person's keyboard. */
@@ -136,7 +136,7 @@ export function alwaysTheSame(alt: string, mod: string): readonly string[] {
     'On a track pad, the right button is a press with two fingers, or Ctrl + press on a Mac.',
     'A right click opens the menu.',
     `${alt} + drag, the middle button and Shift + right-drag rotate the 3D view.`,
-    'Space + drag and the Hand tool pan.',
+    'The Hand tool pans.',
     'The flat view never turns: a gesture that rotates pans there.',
   ]
 }

@@ -42,7 +42,7 @@ let unfollow: () => void
 beforeEach(() => {
   ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
   vi.useFakeTimers()
-  useUI.setState({ appMode: 'factory', tool: 'select', gesture: null, panHeld: false, exporting: false, waitCard: null })
+  useUI.setState({ appMode: 'factory', tool: 'select', gesture: null, exporting: false, waitCard: null })
   unfollow = followPointer()
   host = document.createElement('div')
   document.body.append(host)

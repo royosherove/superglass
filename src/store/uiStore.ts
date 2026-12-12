@@ -231,8 +231,6 @@ export interface UIState {
   renamingDiagram: boolean
   /** The pointer gesture in progress on the stage, if any. */
   gesture: GestureKind | null
-  /** True while Space is held: left-drag pans the view regardless of the current tool. */
-  panHeld: boolean
   /** Current zoom as a percentage, published by the camera rig for display. */
   zoomPercent: number
   theme: Theme
@@ -314,7 +312,6 @@ export interface UIState {
   setRenamingDocument: (on: boolean) => void
   setRenamingDiagram: (on: boolean) => void
   setGesture: (gesture: GestureKind | null) => void
-  setPanHeld: (held: boolean) => void
   setZoomPercent: (percent: number) => void
   setTheme: (theme: Theme) => void
   setShowUI: (show: boolean) => void
@@ -516,7 +513,6 @@ export const useUI = create<UIState>()((set, get) => ({
   activeLayerId: '',
   diagramTransition: null,
   gesture: null,
-  panHeld: false,
   zoomPercent: 100,
   theme: initialTheme(),
   exporting: false,
@@ -698,9 +694,6 @@ export const useUI = create<UIState>()((set, get) => ({
   setRenamingDiagram: (renamingDiagram) => set({ renamingDiagram }),
   setGesture: (gesture) => {
     if (get().gesture !== gesture) set({ gesture })
-  },
-  setPanHeld: (panHeld) => {
-    if (get().panHeld !== panHeld) set({ panHeld })
   },
   setZoomPercent: (zoomPercent) => {
     const rounded = Math.round(zoomPercent)

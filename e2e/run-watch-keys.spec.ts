@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
-import { shapeOnPage } from './helpers.ts'
-import { cornerAndWidth, dragBy, drawingAsText, PAUSES, reviewAgent, rowsOfList, stopMark, toNextStop, toTheStop, toTheStopInside, typed, watchThisStop, win, winBox } from './run-watch-road.ts'
+import { PLAY_KEY } from './keys.ts'
+import { cornerAndWidth, dragBy, drawingAsText, PAUSES, rowsOfList, toNextStop, toTheStop, toTheStopInside, typed, watchThisStop, win, winBox } from './run-watch-road.ts'
 
 /**
  * The watch window keeps its keys, and says whose they are. By real keys
@@ -40,7 +40,7 @@ async function keyboardToTheBars(page: Page): Promise<void> {
   throw new Error('nine presses of the key did not bring the keyboard to the bars on the stage')
 }
 
-test('IT KEEPS ITS KEYS: after a press on a row the arrow keys and their chords, the Page keys, Backspace, Delete and Enter leave the drawing, Undo and the selection as they were, the rows hold the keyboard and the status bar says the keys; Space held and a drag still pans the view; after a press on the fold the keys are the window’s too', async ({ page }) => {
+test('IT KEEPS ITS KEYS: after a press on a row the arrow keys and their chords, the Page keys, Backspace, Delete and Enter leave the drawing, Undo and the selection as they were, the rows hold the keyboard and the status bar says the keys; after a press on the fold the keys are the window’s too; with the keyboard on the rows Space plays and pauses, and the rows do not scroll', async ({ page }) => {
   const errors = await toTheStop(page, '2d')
   await watchThisStop(page)
   const [drawn, chosen] = [await drawingAsText(page), await selectedIds(page)]
@@ -62,22 +62,6 @@ test('IT KEEPS ITS KEYS: after a press on a row the arrow keys and their chords,
   await untouched('the arrows and their chords, the Page keys, Backspace, Delete and Enter')
   await expect(rowsBox(page)).toBeFocused()
 
-  // A GUARD, green on main's build too: Space in the window is the stage's. Held, a drag that begins on the selected shape pans the view and moves no shape.
-  await pressOnARow(page)
-  const shape = await shapeOnPage(page, await reviewAgent(page))
-  expect(await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.tagName, shape), 'what is on top at the middle of “Review agent”').toBe('CANVAS')
-  const sign = (await stopMark(page))!
-  await page.mouse.move(shape.x - 30, shape.y + 40, { steps: 4 })
-  await page.mouse.move(shape.x, shape.y, { steps: 6 })
-  await page.keyboard.down('Space')
-  await page.mouse.down()
-  await page.mouse.move(shape.x + 60, shape.y, { steps: 8 })
-  await page.mouse.up()
-  await page.keyboard.up('Space')
-  await expect.poll(async () => ((await stopMark(page))?.x ?? sign.x) - sign.x, 'the view panned: the stop’s sign went with the drag').toBeGreaterThan(30)
-  await untouched('Space held and a drag that began on the selected shape')
-  expect(await page.evaluate(() => window.__app.useUI.getState().panHeld), 'the view is let go with the key').toBe(false)
-
   // A press on the fold by the pointer leaves the keyboard on the rows; and a press on the folded window's one line puts it there.
   const stood = cornerAndWidth(await winBox(page))
   await win(page).getByRole('button', { name: 'Fold the watch window' }).click()
@@ -94,6 +78,20 @@ test('IT KEEPS ITS KEYS: after a press on a row the arrow keys and their chords,
   await page.keyboard.press('ControlOrMeta+ArrowDown')
   await untouched('the arrows after a press on the folded window’s line')
   expect(cornerAndWidth(await winBox(page)), 'the window’s corner and width').toEqual(stood)
+
+  // Space is no key of the window: with the keyboard on the rows it plays on from the stop, and pressed again it pauses. The rows are not scrolled by it.
+  await expect(rowsBox(page)).toBeFocused()
+  await rowsBox(page).evaluate((rows) => {
+    const counter = window as unknown as { scrolls: number }
+    counter.scrolls = 0
+    rows.parentElement!.addEventListener('scroll', () => counter.scrolls++)
+  })
+  const playing = () => page.evaluate(() => window.__app.factory.useRun.getState().playing as boolean)
+  await page.keyboard.press(PLAY_KEY)
+  await expect.poll(playing, 'Space on the rows plays on from the stop').toBe(true)
+  await page.keyboard.press(PLAY_KEY)
+  await expect.poll(playing, 'and Space again pauses').toBe(false)
+  expect(await page.evaluate(() => (window as unknown as { scrolls: number }).scrolls), 'the rows were not scrolled').toBe(0)
   expect(errors).toEqual([])
 })
 
@@ -179,7 +177,7 @@ test('Escape GIVES THE KEYBOARD BACK AND KEEPS THE SELECTION; THE KEY TO THE NEX
   await toNextStop(page, 'Alt+j')
   await expect(win(page).locator('.k-window__held')).toHaveText(PAUSES[1].piece)
   await expect(rowsBox(page)).toBeFocused()
-  await toNextStop(page, 'p')
+  await toNextStop(page, PLAY_KEY)
   await expect(win(page).locator('.k-window__held')).toHaveText(PAUSES[2].piece)
   await expect(rowsBox(page)).toBeFocused()
   await page.keyboard.press('ArrowDown')
@@ -436,7 +434,7 @@ test('A PRESS OR A DRAG OF THE POINTER ON ITS HEAD GIVES THE ROWS THE KEYBOARD F
   await toThePage()
   await pressOnTheName()
   await expect(rowsBox(page)).toBeFocused()
-  await toNextStop(page, 'p')
+  await toNextStop(page, PLAY_KEY)
   await expect(win(page).locator('.k-window__held')).toHaveText(PAUSES[2].piece)
   await expect(rowsBox(page)).toBeFocused()
   await page.keyboard.press('ArrowDown')

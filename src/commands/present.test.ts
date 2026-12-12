@@ -95,7 +95,7 @@ describe('starting to present', () => {
     vi.useFakeTimers()
     try {
       startPresenting()
-      expect(PRESENTING).toBe('Presenting. Right click or → for the next step, ← to go back, P plays by itself, Esc ends.')
+      expect(PRESENTING).toBe('Presenting. Right click or → for the next step, ← to go back, Space plays by itself, Esc ends.')
       expect(toasts()).toEqual([PRESENTING])
       vi.advanceTimersByTime(2500)
       expect(toasts()).toEqual([PRESENTING])

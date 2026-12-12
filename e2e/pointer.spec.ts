@@ -314,15 +314,13 @@ test('a left drag on a shape moves the shape and not the view', async ({ page })
   expect(await drawing(page)).not.toBe(before)
 })
 
-test('every old way still works in 3D: Alt + drag, the middle button and Shift + right drag turn; Space and the Hand tool pan', async ({ page }) => {
+test('every old way still works in 3D: Alt + drag, the middle button and Shift + right drag turn; the Hand tool pans', async ({ page }) => {
   const home = await openReference(page)
   const turns: Drag[] = [{ keys: ['Alt'] }, { button: 'middle' }, { button: 'right', keys: ['Shift'] }]
   for (const way of turns) {
     await backTo(page, home)
     expectTurned(home, await dragFrom(page, BARE, way))
   }
-  await backTo(page, home)
-  expectPanned(home, await dragFrom(page, BARE, { keys: ['Space'] }))
   await page.keyboard.press('h')
   await backTo(page, home)
   expectPanned(home, await dragFrom(page, SHAPE))
@@ -589,7 +587,7 @@ test.describe('Settings: which gesture pans, rotates and selects with a box', ()
 
     await page.keyboard.press('Shift+/')
     await page.getByRole('textbox', { name: 'Filter shortcuts' }).fill('pans the view')
-    await expect(page.locator('.cheatsheet__row--pointer .cheatsheet__input').first()).toHaveText('Ctrl-drag on empty space, or Space-drag')
+    await expect(page.locator('.cheatsheet__row--pointer .cheatsheet__input').first()).toHaveText('Ctrl-drag on empty space')
     await page.keyboard.press('Escape')
 
     await page.reload()

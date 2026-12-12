@@ -41,7 +41,7 @@ import { createHoldGesture, createTapGesture, withTap } from './gestures/hold'
 import { createMarqueeGesture, emptyPressIsClick } from './gestures/marquee'
 import { createMoveGesture } from './gestures/move'
 import { createPlaceGesture, dropArmedShape } from './gestures/place'
-import { isModifierKey, spaceMeansPan } from './keys'
+import { isModifierKey } from './keys'
 import { frontmostHover, rayToPolyline, shapeInFrontOf, shapeKeepsPointer } from './pick'
 import { dragThreshold, isPrimaryPress, modsOf, planePoint, pressOf, rayAt, sampleOf, travelled } from './pointer'
 import type { Mods, PointerSample, PressInfo } from './pointer'
@@ -302,13 +302,13 @@ function connectable(id: ID): boolean {
 }
 
 function hoverAllowed(ui: UIState): boolean {
-  if (active || ui.gesture !== null || stageBusy(ui) || ui.panHeld) return false
+  if (active || ui.gesture !== null || stageBusy(ui)) return false
   return ui.tool === 'select' || ui.tool === 'connect'
 }
 
 function dotsAllowed(ui: UIState): boolean {
   // A name being typed is no reason, on its own shape either (`offersDots`).
-  if (active || ui.tool !== 'select' || ui.gesture !== null || stageBusy(ui) || ui.panHeld || ui.presenting) return false
+  if (active || ui.tool !== 'select' || ui.gesture !== null || stageBusy(ui) || ui.presenting) return false
   // On a piece of work the work is what is pointed at, and on an arrow from outside the arrow: a dot there
   // would take the press meant for it.
   return !dotsStepAside(useVisuals.getState())
@@ -330,7 +330,7 @@ function connectorMarksAllowed(ui: UIState): boolean {
  */
 function refreshOnWork(): void {
   const ui = useUI.getState()
-  const asked = pointer.known && !active && ui.tool === 'select' && !ui.panHeld && !stageBusy(ui)
+  const asked = pointer.known && !active && ui.tool === 'select' && !stageBusy(ui)
   const on = asked && workUnderPointer()
   if (on === useVisuals.getState().onWork) return
   useVisuals.setState({ onWork: on })
@@ -527,7 +527,7 @@ function refreshHotEnd(): void {
 function refreshPull(ui: UIState, onEnd: boolean): void {
   let cursor: string | null = null
   const edgeId = ui.hoveredEdgeId
-  if (edgeId && !onEnd && pointer.known && connectorMarksAllowed(ui) && ui.tool === 'select' && !stageBusy(ui) && !ui.panHeld && !covered(edgeId)) {
+  if (edgeId && !onEnd && pointer.known && connectorMarksAllowed(ui) && ui.tool === 'select' && !stageBusy(ui) && !covered(edgeId)) {
     const at = connectorUnder(edgeId, pointer.x, pointer.y)
     const edge = at?.doc.edges[edgeId]
     if (at && edge && !onLabel(edge, at.fromLabel) && !endUnder(edgeId, pointer.x, pointer.y) && !orbitsNow(ui)) {
@@ -616,8 +616,8 @@ export function nodePointerDown(e: ThreeEvent<PointerEvent>, nodeId: ID): void {
   const ui = useUI.getState()
   const doc = getDoc()
   const node = doc.nodes[nodeId]
-  // Not ours to take: the camera pans (Hand tool, Space) or the press drops the armed shape wherever it lands.
-  if (!node || stageBusy(ui) || ui.tool === 'hand' || ui.tool === 'place' || ui.panHeld) return
+  // Not ours to take: the camera pans (the Hand tool) or the press drops the armed shape wherever it lands.
+  if (!node || stageBusy(ui) || ui.tool === 'hand' || ui.tool === 'place') return
   // Content that does not react (its layer is locked, out of focus or a ghost, or it is not shown) lets the
   // press through to whatever is behind it: a shape that does react, a layer's name tab, or empty space.
   if (!nodeReacts(doc, node)) return
@@ -669,7 +669,7 @@ export function edgePointerDown(e: ThreeEvent<PointerEvent>, edgeId: ID): void {
   const ui = useUI.getState()
   const doc = getDoc()
   const edge = doc.edges[edgeId]
-  if (!edge || stageBusy(ui) || ui.tool !== 'select' || ui.panHeld) return
+  if (!edge || stageBusy(ui) || ui.tool !== 'select') return
   // Not there for the pointer, or under a shape or a piece of work where the pointer is: the press goes on to
   // what is behind.
   if (!edgeReacts(doc, edge) || workCovers(edgeId) || shapeCovers(edgeId, native.clientX, native.clientY)) return
@@ -798,7 +798,7 @@ export function nodeDoubleClick(e: ThreeEvent<MouseEvent>, nodeId: ID): void {
   const ui = useUI.getState()
   const doc = getDoc()
   const node = doc.nodes[nodeId]
-  if (!node || stageBusy(ui) || ui.tool !== 'select' || ui.panHeld || !nodeReacts(doc, node)) return
+  if (!node || stageBusy(ui) || ui.tool !== 'select' || !nodeReacts(doc, node)) return
   e.stopPropagation()
   claim(native)
   if (ui.editing || active) return
@@ -845,7 +845,7 @@ export function edgeDoubleClick(e: ThreeEvent<MouseEvent>, edgeId: ID): void {
   const ui = useUI.getState()
   const doc = getDoc()
   const edge = doc.edges[edgeId]
-  if (!edge || stageBusy(ui) || ui.tool !== 'select' || ui.panHeld || !edgeReacts(doc, edge)) return
+  if (!edge || stageBusy(ui) || ui.tool !== 'select' || !edgeReacts(doc, edge)) return
   if (workCovers(edgeId) || shapeCovers(edgeId, native.clientX, native.clientY)) return
   e.stopPropagation()
   claim(native)
@@ -951,7 +951,7 @@ export function setOnRimArrow(on: boolean): void {
  *
  * Pointing at work belongs to the Select tool, as selecting a connector does. False, with nothing done, when the
  * press is not there for the taking, and the caller then leaves the event alone so that it carries on to what
- * is behind: any button but the main one, a second finger; the Hand tool or Space (the camera pans wherever the
+ * is behind: any button but the main one, a second finger; the Hand tool (the camera pans wherever the
  * press lands); a shape armed for placing (it is dropped wherever the press lands); the Connect tool (it joins
  * the shapes the work stands on); a stage that takes no input; a press that a handle in front has claimed.
  *
@@ -963,7 +963,7 @@ export function takePress(e: ThreeEvent<PointerEvent> | PointerEvent, onClick: (
   const native = 'nativeEvent' in e ? e.nativeEvent : e
   if (native === claimedOutside || !isPrimaryPress(native)) return false
   const ui = useUI.getState()
-  if (stageBusy(ui) || ui.tool !== 'select' || ui.panHeld) return false
+  if (stageBusy(ui) || ui.tool !== 'select') return false
   // A drag that an earlier press began still has the pointer: this press is nobody's.
   if (active && !active.pending && startedBy !== native) return false
   // Among the objects of the scene the press stops here. The event itself goes on: the page still hears of it.
@@ -1019,7 +1019,7 @@ function selectedZoneUnder(ui: UIState, clientX: number, clientY: number): ID | 
 function onStagePointerDown(e: PointerEvent): void {
   if (e === claimed || !isPrimaryPress(e)) return
   const ui = useUI.getState()
-  if (stageBusy(ui) || ui.tool === 'hand' || ui.panHeld) return
+  if (stageBusy(ui) || ui.tool === 'hand') return
   if (active) {
     if (active.pending) pressAgain(e)
     return
@@ -1055,7 +1055,7 @@ function onStagePointerDown(e: PointerEvent): void {
 function onStageDoubleClick(e: MouseEvent): void {
   if (e === claimed || e.button !== 0 || !emptyPresses[0] || !emptyPresses[1] || doubledOnWork()) return
   const ui = useUI.getState()
-  if (active || stageBusy(ui) || ui.editing || ui.tool !== 'select' || ui.panHeld) return
+  if (active || stageBusy(ui) || ui.editing || ui.tool !== 'select') return
   const at = layerPointAt(e.clientX, e.clientY, ui.activeLayerId, modsOf(e))
   if (at) addBoxAt(at)
   else sayNoSpot(e.clientX, e.clientY, ui.activeLayerId)
@@ -1287,7 +1287,6 @@ function onBlur(): void {
   interrupt()
   setStagePressed(false)
   endKeepingPress()
-  useUI.getState().setPanHeld(false)
 }
 
 /**
@@ -1327,7 +1326,7 @@ function onKeyCapture(e: KeyboardEvent): void {
 }
 
 /**
- * Escape and Space with no pointer down. Registered on the document, bubbling: a menu, a dialog or the label
+ * Escape with no pointer down. Registered on the document, bubbling: a menu, a dialog or the label
  * editor gets the key first and can keep it, while the hotkey dispatcher (on the window) comes after us.
  */
 function onKeyDown(e: KeyboardEvent): void {
@@ -1342,20 +1341,7 @@ function onKeyDown(e: KeyboardEvent): void {
     // Handled: the Escape command must not go on to clear the selection as well.
     e.preventDefault()
     e.stopPropagation()
-    return
   }
-  // While presenting Space is the next slide (the shared command's key, as Esc above): the view is not held for a drag.
-  if (!useUI.getState().presenting && spaceMeansPan(e, useUI.getState().dialog !== null)) {
-    // Also keeps the page from scrolling and a mouse-focused button from being pressed by the key.
-    e.preventDefault()
-    if (!e.repeat) useUI.getState().setPanHeld(true)
-  }
-}
-
-function onKeyUp(e: KeyboardEvent): void {
-  if (e.code !== 'Space' || !useUI.getState().panHeld) return
-  e.preventDefault()
-  useUI.getState().setPanHeld(false)
 }
 
 /* ------------------------------------------------------- store changes */
@@ -1380,7 +1366,6 @@ function onUIChange(ui: UIState, prev: UIState): void {
   // pointer rests on a shape, so the shape under it starts or stops reacting without the pointer moving.
   const scopeChanged =
     ui.tool !== prev.tool ||
-    ui.panHeld !== prev.panHeld ||
     ui.gesture !== prev.gesture ||
     ui.exporting !== prev.exporting ||
     ui.diagramTransition !== prev.diagramTransition ||
@@ -1424,7 +1409,6 @@ export function attachInteraction(stage: HTMLElement): () => void {
   window.addEventListener('keyup', onKeyCapture, capture)
   window.addEventListener('blur', onBlur)
   document.addEventListener('keydown', onKeyDown)
-  document.addEventListener('keyup', onKeyUp)
   stage.addEventListener('pointerdown', onStagePointerDown)
   stage.addEventListener('dblclick', onStageDoubleClick)
   stage.addEventListener('pointerleave', onStagePointerLeave)
@@ -1444,7 +1428,6 @@ export function attachInteraction(stage: HTMLElement): () => void {
     window.removeEventListener('keyup', onKeyCapture, capture)
     window.removeEventListener('blur', onBlur)
     document.removeEventListener('keydown', onKeyDown)
-    document.removeEventListener('keyup', onKeyUp)
     stage.removeEventListener('pointerdown', onStagePointerDown)
     stage.removeEventListener('dblclick', onStageDoubleClick)
     stage.removeEventListener('pointerleave', onStagePointerLeave)
@@ -1468,6 +1451,5 @@ export function attachInteraction(stage: HTMLElement): () => void {
       stagePressed: false,
       onWork: false,
     })
-    useUI.getState().setPanHeld(false)
-  }
+    }
 }

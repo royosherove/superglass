@@ -276,9 +276,9 @@ describe('over time, on a run of the engine (3.6, 3.8, 3.9, 3.10)', () => {
     act(() => useDoc.getState().setDocument(lineWithReviewer()))
     show()
     expect(useRun.getState().run).toBeNull()
-    expect(words(q('[data-testid="sim-dock-nothing"]'))).toBe('There is no run yet. Press P to play this scenario.')
+    expect(words(q('[data-testid="sim-dock-nothing"]'))).toBe('There is no run yet. Press Space to play this scenario.')
     // Said by the kit's empty state.
-    expect(words(q('[data-testid="sim-dock-nothing"] .k-empty__title'))).toBe('There is no run yet. Press P to play this scenario.')
+    expect(words(q('[data-testid="sim-dock-nothing"] .k-empty__title'))).toBe('There is no run yet. Press Space to play this scenario.')
     expect(all('.sim-dock-chart')).toHaveLength(0)
     expect(all('.sim-dock-body svg')).toHaveLength(0)
     expect(q('[data-testid="sim-dock-foot"]')).toBeNull()
@@ -450,7 +450,7 @@ describe('over time, on a run of the engine (3.6, 3.8, 3.9, 3.10)', () => {
     act(() => useDoc.getState().setDocument({ ...lineWithReviewer(), id: 'another', name: 'Another factory' }))
     expect(useRun.getState().run).toBeNull()
     expect(all('.sim-dock-chart')).toHaveLength(0)
-    expect(words(q('[data-testid="sim-dock-nothing"]'))).toBe('There is no run yet. Press P to play this scenario.')
+    expect(words(q('[data-testid="sim-dock-nothing"]'))).toBe('There is no run yet. Press Space to play this scenario.')
     // While its first run is worked out the charts of the document that is gone do not come back.
     act(() => useRun.setState({ run: first, status: 'working' }))
     expect(all('.sim-dock-chart')).toHaveLength(0)

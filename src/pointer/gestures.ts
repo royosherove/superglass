@@ -7,7 +7,7 @@
  * arrangements are valid, and what is kept in a browser is read back as one of them or as the defaults whole.
  *
  * What is NOT in the table stays as it is under every arrangement: Alt + drag, the middle button and Shift +
- * right-drag orbit, Space and the Hand tool pan, the wheel zooms (src/scene/stage/StageControls.ts).
+ * right-drag orbit, the Hand tool pans, the wheel zooms (src/scene/stage/StageControls.ts).
  */
 
 export type Action = 'pan' | 'orbit' | 'box'

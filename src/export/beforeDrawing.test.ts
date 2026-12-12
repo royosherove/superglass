@@ -5,7 +5,7 @@ import { withManyHomeLoops } from '../model/testing/homeLoops'
 import type { ArchDocument } from '../model/types'
 import { buildFlatDiagram } from './flat/build'
 import { drawnOnPages, heldByDiagrams } from './flat/drawn'
-import { nestedDocument } from './flat/testDiagrams'
+import { gridDocument, nestedDocument } from './flat/testDiagrams'
 import { buildPptx, heldByDeck } from './pptx'
 import type { PptxOptions } from './pptx'
 import { heldBySvg, renderSvg } from './svg'
@@ -90,5 +90,66 @@ describe('how much an export holds, asked before anything is laid out', () => {
     expect(heldByDeck(doc)).toBe(heldByDiagrams(doc, undefined, true))
     expect(heldByDeck(doc)).toBeGreaterThan(heldBySvg(doc))
     expect(heldByDeck(doc, { includeSubDiagrams: false })).toBe(heldBySvg(doc))
+  })
+})
+
+/** A function that counts how often it is asked, and throws `STOP` at the asking `stopAt`. */
+const STOP = new Error('stop here')
+function asker(stopAt = 0): { asked: number; whileWorking: () => void } {
+  const asker = {
+    asked: 0,
+    whileWorking: (): void => {
+      asker.asked++
+      if (asker.asked === stopAt) throw STOP
+    },
+  }
+  return asker
+}
+
+/** The two files that are laid out before they are written, each made from a drawing with these options. */
+const WRITERS = [
+  ['an SVG', async (doc: ArchDocument, opts: Pick<PptxOptions, 'beforeDrawing' | 'whileWorking'> = {}): Promise<unknown> => renderSvg(doc, opts).svg],
+  ['a deck', (doc: ArchDocument, opts: Pick<PptxOptions, 'beforeDrawing' | 'whileWorking'> = {}): Promise<unknown> => slidesOf(doc, opts)],
+] as const
+
+describe('whileWorking: an export asks before each thing that it lays out', () => {
+  /** How often the function is asked before the count of the pages is said, and after it. */
+  async function askings(make: (typeof WRITERS)[number][1], doc: ArchDocument): Promise<{ before: number; after: number }> {
+    const counted = asker()
+    let before = -1
+    await make(doc, { whileWorking: counted.whileWorking, beforeDrawing: () => (before = counted.asked) })
+    return { before, after: counted.asked - before }
+  }
+
+  it.each(WRITERS)('%s asks while its pages are laid out, more often for more, and no more once they are counted', async (_, make) => {
+    const few = await askings(make, gridDocument(200, 200))
+    expect(few.before).toBeGreaterThanOrEqual(200)
+    expect(few.after).toBe(0)
+    expect((await askings(make, gridDocument(400, 400))).before).toBeGreaterThan(few.before)
+  })
+
+  it.each(WRITERS)('%s is not made when the function throws, and what it threw comes out as it is', async (_, make) => {
+    const doc = drawing()
+    const whole = (await askings(make, structuredClone(doc))).before
+    for (const at of [1, Math.ceil(whole / 2), whole]) {
+      await expect(make(structuredClone(doc), { whileWorking: asker(at).whileWorking })).rejects.toBe(STOP)
+    }
+  })
+
+  it.each(WRITERS)('%s of a drawing that is laid out to its end is the file of a drawing that asked nothing', async (_, make) => {
+    const doc = drawing()
+    expect(await make(doc, { whileWorking: (): void => undefined })).toEqual(await make(structuredClone(doc)))
+  })
+
+  // A deck that is stopped has routed some of its diagrams whole, and those are not routed again: each stop gets a drawing of its own.
+  it.each(WRITERS)('%s of a drawing that was stopped at its first asking, in the middle or at its last is, built again, the file of one that never was', async (_, make) => {
+    const doc = drawing()
+    const neverStopped = await make(structuredClone(doc))
+    const whole = (await askings(make, structuredClone(doc))).before
+    for (const at of [1, Math.ceil(whole / 2), whole]) {
+      const stopped = structuredClone(doc)
+      await expect(make(stopped, { whileWorking: asker(at).whileWorking })).rejects.toBe(STOP)
+      expect(await make(stopped)).toEqual(neverStopped)
+    }
   })
 })

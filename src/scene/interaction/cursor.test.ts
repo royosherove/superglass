@@ -5,7 +5,6 @@ import type { CursorState } from './cursor'
 const idle: CursorState = {
   exporting: false,
   tool: 'select',
-  panHeld: false,
   gesture: null,
   pressed: false,
   hovering: false,
@@ -28,7 +27,6 @@ describe('cursorFor', () => {
     expect(cursor({ onWork: true, hovering: true })).toBe('pointer')
     // What a press there would do comes first: the Hand tool pans, an armed shape is dropped, Connect connects.
     expect(cursor({ onWork: true, tool: 'hand' })).toBe('grab')
-    expect(cursor({ onWork: true, panHeld: true })).toBe('grab')
     expect(cursor({ onWork: true, tool: 'place' })).toBe('crosshair')
     expect(cursor({ onWork: true, tool: 'connect' })).toBe('crosshair')
     expect(cursor({ onWork: true, gesture: 'marquee' })).toBe('default')
@@ -56,11 +54,9 @@ describe('cursorFor', () => {
     expect(cursor({ overDot: true, hovering: true })).toBe('crosshair')
   })
 
-  it('is an open hand for the Hand tool and Space, closed while the button is down', () => {
+  it('is an open hand for the Hand tool, closed while the button is down', () => {
     expect(cursor({ tool: 'hand' })).toBe('grab')
-    expect(cursor({ panHeld: true, hovering: true })).toBe('grab')
     expect(cursor({ tool: 'hand', pressed: true })).toBe('grabbing')
-    expect(cursor({ panHeld: true, gesture: 'pan' })).toBe('grabbing')
     expect(cursor({ gesture: 'pan' })).toBe('grabbing')
   })
 

@@ -71,6 +71,8 @@ export interface PptxOptions {
   fontFace?: string
   /** Asked once with how much the slides draw (`drawnOnPages`, flat/drawn.ts), before the first slide is made. What it throws ends the export. */
   beforeDrawing?: (drawn: number) => void
+  /** Asked again and again while the slides are laid out (`FlatOptions.whileWorking`, and by the pages of each diagram), and no more once `beforeDrawing` has been asked. What it throws ends the export. */
+  whileWorking?: () => void
 }
 
 export const PPTX_MIME = 'application/vnd.openxmlformats-officedocument.presentationml.presentation'
@@ -315,11 +317,11 @@ export async function buildPptx(doc: ArchDocument, opts: PptxOptions = {}): Prom
   const shown = shownSet(opts.shownNodeIds)
   const modelsInHand = await modelPictures(doc)
   const flatOf = (diagram: ArchDocument, isMain: boolean) =>
-    buildFlatDiagram(diagram, { layerIds: isMain ? layerIds : undefined, shownNodeIds: isMain ? opts.shownNodeIds : null, background, modelPictures: modelsInHand })
+    buildFlatDiagram(diagram, { layerIds: isMain ? layerIds : undefined, shownNodeIds: isMain ? opts.shownNodeIds : null, background, modelPictures: modelsInHand, whileWorking: opts.whileWorking })
   const sections = collectSections(doc, title, flatOf, opts.includeSubDiagrams !== false)
   const [main] = sections
   const counts = countDiagram(doc, main.flat.layers.map((l) => l.id), shown)
-  const plans = new Map(sections.map((section) => [section, planSection(section, perLayer, CONTENT, POINTS_PER_INCH)]))
+  const plans = new Map(sections.map((section) => [section, planSection(section, perLayer, CONTENT, POINTS_PER_INCH, section.flat, opts.whileWorking)]))
   // Slide 1 is the title slide; links are made before the slides they lead to.
   const starts = sectionStarts(sections, (section) => (plans.get(section) as PagePlan[]).length, 1)
   opts.beforeDrawing?.(drawnOnPages([...plans.values()].flatMap((pages) => pages.map((page) => page.flat))))

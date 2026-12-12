@@ -3,6 +3,7 @@ import type { JSHandle, Page } from '@playwright/test'
 import { MENU } from '../src/factory/words/leanLines.ts'
 import { NOW_CLASSIC, NOW_SIMPLE, TO_CLASSIC, TO_SIMPLE, TO_SIMPLE_SAYS, TUTORIAL_IS_CLASSIC, USE_CLASSIC, USE_SIMPLE } from '../src/factory/words/shellSwitch.ts'
 import { openApp, viewAtRest } from './helpers.ts'
+import { PLAY_KEY } from './keys.ts'
 
 /*
  * The switch between the classic UI and the simple one, UI-v2 (a second interface that a person can switch
@@ -282,8 +283,8 @@ async function playToTheStop(page: Page): Promise<void> {
   await runIsReady(page)
   await selectByName(page, 'Review agent')
   await page.keyboard.press('Alt+p')
-  await toNextStop(page, 'p')
-  await toNextStop(page, 'p')
+  await toNextStop(page, PLAY_KEY)
+  await toNextStop(page, PLAY_KEY)
   await expect(page.getByText(/^Paused at Review agent: pull request 10\./).first()).toBeVisible()
   await expect.poll(async () => (await seven(page)).stopped).toBe(true)
   await viewAtRest(page)
@@ -587,7 +588,7 @@ test('there and back by the button with a shape selected, after one change: the 
 test('there and back by the button while a run plays: it plays on', { tag: '@smoke' }, async ({ page }) => {
   const errors = await openApp(page, OBSERVE)
   await runIsReady(page)
-  await page.keyboard.press('p')
+  await page.keyboard.press(PLAY_KEY)
   await page.waitForFunction(() => window.__app.factory.useRun.getState().playing === true)
   const was = await before(page, { playing: true })
   expect(was.seven.playing).toBe(true)

@@ -358,7 +358,7 @@ export const LINE_LOOK_HOLDS = 'Path, colour and width, dashes, arrowheads, opac
 export const CONNECT = 'Connect'
 export const TEXT = 'Text'
 
-/** Build's own button of the line, apart from the three: it plays one piece of work through the drawing, by the command of the key P, and is lit while the work plays. */
+/** Build's own button of the line, apart from the three: it plays one piece of work through the drawing, by the command of the key of Play, and is lit while the work plays. */
 export const PLAY = 'Play'
 /** What that button says while it is grey, after its name at a rest of the pointer and at a press: no connector that work travels along joins two shapes yet, so a run would have no step, and no loop is drawn. The classic interface says the same words. */
 export { NOTHING_TO_PLAY } from './nothingPlays.ts'

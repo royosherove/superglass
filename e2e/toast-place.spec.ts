@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { drawnInSoftware, openApp, viewAtRest } from './helpers.ts'
+import { PLAY_KEY } from './keys.ts'
 
 /**
  * Two things a message never lies on (src/ui/Toasts.tsx), seen on the running app at 1280 x 720: the presenting
@@ -220,7 +221,7 @@ test('the message of a stop is off the page as the run plays on, however long th
   const STOP = 'Paused at Review agent: pull request 3.'
   await watchMessage(page, STOP)
   await page.keyboard.press('Alt+p')
-  await page.keyboard.press('p')
+  await page.keyboard.press(PLAY_KEY)
   const said = page.locator('.chrome-toast:not([data-leaving])', { hasText: STOP })
   const card = page.locator('.run-debug__card')
   // The run's own time to its first stop, not a drawing's.
@@ -230,7 +231,7 @@ test('the message of a stop is off the page as the run plays on, however long th
   // The sentence has stood for longer than the store keeps a message that is said once (3.2 s), and is well inside
   // the time it takes to read (4 s and more): taken for a message whose time ran out, it stood on while the run played.
   await page.waitForFunction(() => performance.now() - ((window as unknown as Watched).messageWatch.saidAt ?? Infinity) >= 3200, null, patient)
-  await page.keyboard.press('p')
+  await page.keyboard.press(PLAY_KEY)
   const after = await (await page.waitForFunction(() => (window as unknown as Watched).messageWatch.afterKey, null, patient)).jsonValue()
   expect(after?.stood, 'the sentence still stood when the key came: without that this case holds nothing').toBe(true)
   expect(after?.ms, 'how long the sentence of the stop stood on after the key, in milliseconds of the page').toBeLessThanOrEqual(500)

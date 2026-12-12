@@ -6,7 +6,7 @@ import { carriedEndHint, rimHint } from './useInsideHint'
 
 /** The status bar inside a shape with nothing selected, as `src/ui/chrome/hints.test.ts` builds it. */
 function inside(patch: Partial<HintContext> = {}): HintContext {
-  return { tool: 'select', gesture: null, viewMode: '2d', editing: false, panHeld: false, placing: null, selection: { nodes: 0, edges: 0 }, empty: false, keys: keyNames(false), inside: 'Inside CI', ...patch }
+  return { tool: 'select', gesture: null, viewMode: '2d', editing: false, placing: null, selection: { nodes: 0, edges: 0 }, empty: false, keys: keyNames(false), inside: 'Inside CI', ...patch }
 }
 
 describe('the status bar and the arrows at the rim of an open diagram', () => {

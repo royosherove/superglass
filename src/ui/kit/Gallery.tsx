@@ -226,7 +226,7 @@ export default function Gallery() {
         <footer className="g-status">
           <span>Select tool</span>
           <span className="g-status__hint">
-            Hold <Kbd chord="Space" /> and drag to pan
+            <Kbd chord="H" /> for the Hand tool
           </span>
           <span className="g-status__hint">
             <Kbd chord="Mod+K" /> for every command
@@ -347,7 +347,7 @@ function arrangeMenu(run: Run): MenuItem[] {
 
 function flowMenu(run: Run): MenuItem[] {
   return [
-    { id: 'play', label: 'Play data flow', icon: <Play />, shortcut: 'P', onSelect: run('Play data flow') },
+    { id: 'play', label: 'Play data flow', icon: <Play />, shortcut: 'Space', onSelect: run('Play data flow') },
     { id: 'stop', label: 'Stop', shortcut: 'Shift+P', onSelect: run('Stop data flow') },
     { id: 'burst', label: 'Send a burst', shortcut: 'E', onSelect: run('Send a burst') },
     { type: 'separator' },
@@ -605,7 +605,7 @@ function Stage({
             <IconButton
               icon={playing ? <Pause /> : <Play />}
               label={playing ? 'Pause data flow' : 'Play data flow'}
-              shortcut="P"
+              shortcut="Space"
               active={playing}
               onClick={() => setPlaying(!playing)}
             />

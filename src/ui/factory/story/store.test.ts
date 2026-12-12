@@ -496,7 +496,7 @@ describe('the step on the stage', () => {
 
   describe('the hint of the status bar (9.10)', () => {
     it('says the keys while a story is told', () => {
-      expect(app.hint.storyHint()).toBe("' next step, ; back, P plays by itself")
+      expect(app.hint.storyHint()).toBe("' next step, ; back, Space plays by itself")
     })
 
     it('says what to click while recording: where the work starts for a story that has not begun, else where it goes next', () => {
@@ -587,7 +587,7 @@ describe('the step on the stage', () => {
       expect(app.hint.storyHint()).toMatch(/^Choose where the work goes: /)
       press('story.wayOn.first')
       expect(app.factory.openScenario().steps).toHaveLength(1)
-      expect(app.hint.storyHint()).toBe("' next step, ; back, P plays by itself")
+      expect(app.hint.storyHint()).toBe("' next step, ; back, Space plays by itself")
     })
 
     it('says nothing when there is nothing to step through, in another view and in Basic', () => {

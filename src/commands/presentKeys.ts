@@ -23,7 +23,7 @@ import { END_PRESENTING_COMMAND, FIRST_SLIDE, NEXT_SLIDE, OUT_OF_DIAGRAM, SAVE_V
  */
 const HEARD: ReadonlySet<string> = new Set([
   // The slides' own keys and the ways out (./present.ts, src/commands/defs/factory.ts): Esc; the arrows, Enter,
-  // Space, Backspace, the Page keys and Home; Shift+5; and out of a diagram a person went into by a shape's
+  // Backspace, the Page keys and Home; Shift+5; and out of a diagram a person went into by a shape's
   // chip, which the line offers as a button with this key on it.
   END_PRESENTING_COMMAND,
   NEXT_SLIDE,
@@ -31,9 +31,9 @@ const HEARD: ReadonlySet<string> = new Set([
   FIRST_SLIDE,
   'factory.present',
   OUT_OF_DIAGRAM,
-  // What plays, by the presenter's own P. AI factory's telling plays by itself, as the keys' sentence says, and
+  // What plays, by the presenter's own key of Play, Space. AI factory's telling plays by itself, as the keys' sentence says, and
   // ' and ; are the playback's own steps. Basic's data flow, which presenting paused, plays
-  // and pauses: nothing moves before a room unasked, and a stray P changes no drawing.
+  // and pauses: nothing moves before a room unasked, and a stray Space changes no drawing.
   'run.toggle',
   'run.stepForward',
   'run.stepBack',
@@ -58,7 +58,7 @@ const HEARD: ReadonlySet<string> = new Set([
   'run.follow',
   'factory.waits.next',
   // A breakpoint that was prepared stops what is presented (src/factory/breakStop.ts): the way on to the next
-  // one, and the way to be rid of them all without leaving the room. The presenter's own P goes on, as ever.
+  // one, and the way to be rid of them all without leaving the room. The presenter's own key of Play goes on, as ever.
   TO_BREAKPOINT,
   CLEAR_ALL,
   // The list of commands: the door to everything else, by a person's own choice.

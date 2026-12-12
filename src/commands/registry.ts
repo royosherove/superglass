@@ -666,9 +666,32 @@ const WIDGET_SELECTOR =
   '[role="menuitemcheckbox"], [role="option"], [role="tab"], [role="slider"], [role="radio"], [role="checkbox"], [role="switch"]'
 
 /** True when the event target is a focused control that handles navigation keys itself. */
-export function isWidget(target: EventTarget | null): boolean {
+export function isWidget(target: EventTarget | null): target is HTMLElement {
   if (!(target instanceof HTMLElement) || target === document.body) return false
   return target.matches(WIDGET_SELECTOR)
+}
+
+/**
+ * Spread onto a control, or onto a box of controls, that has no use for Space (the rows of a list that the arrows
+ * walk): with the keyboard there, Space runs its command as from anywhere else on the page.
+ */
+export const spaceGoesOn = { 'data-space-goes-on': '' } as const
+
+/** Whether a control says, by `spaceGoesOn` on itself or on a box around it, that Space is not its own key. */
+export function handsSpaceOn(control: Element): boolean {
+  return control.closest('[data-space-goes-on]') !== null
+}
+
+/**
+ * Whether a key of `WIDGET_KEYS` stays with the control it was pressed on. Space is the one key of them that is
+ * also a command's everywhere (it plays), so it stays only where the keyboard reached the control (the control
+ * shows its focus ring) and the control does not hand it on. A control that merely kept the focus after a press
+ * of the pointer is not pressed a second time by it.
+ */
+function keepsKey(target: EventTarget | null, keyName: string): boolean {
+  if (!isWidget(target)) return false
+  if (keyName !== 'Space') return true
+  return target.matches(':focus-visible') && !handsSpaceOn(target)
 }
 
 /**
@@ -737,7 +760,8 @@ function runsByKey(cmd: Command): boolean {
  * - While a dialog is open only commands marked `allowInDialogs` fire.
  * - When a control (button, slider, menu item…) has keyboard focus, Tab / Enter / Space / arrows / Home / End /
  *   Page keys / Backspace / Delete without Mod or Alt belong to that control, so keyboard users can operate the
- *   chrome normally.
+ *   chrome normally. Space, which plays everywhere else, belongs to it only where the keyboard reached the
+ *   control and the control does not hand the key on (`keepsKey`): this is the one rule of who has Space.
  * - While single-character shortcuts are off (`setSingleKeysEnabled`) a character on its own is no shortcut.
  * - While the stage is being presented a key runs only what ./presentKeys.ts lists (`silentBeforeARoom`). Every
  *   other chord of the app is swallowed and does nothing, the chord of a `passthrough` command too: a paste does
@@ -830,7 +854,7 @@ export function installHotkeys(target: Window = window): () => void {
     const parts = chord.split('+')
     const keyName = parts[parts.length - 1]
     const strongModifier = parts.includes('Mod') || parts.includes('Alt') || parts.includes('Ctrl')
-    if (!strongModifier && WIDGET_KEYS.has(keyName) && isWidget(e.target)) return
+    if (!strongModifier && WIDGET_KEYS.has(keyName) && keepsKey(e.target, keyName)) return
     if (!singleKeys && !strongModifier && keyName.length === 1) return
 
     const dialogOpen = useUI.getState().dialog !== null

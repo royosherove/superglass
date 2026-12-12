@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { drawnInSoftware, openApp, shapeOnPage, viewAtRest } from './helpers.ts'
+import { PLAY_KEY } from './keys.ts'
 
 /**
  * The hover of a paused breakpoint: once a run is paused at a breakpoint, hovering over the breakpoint shows
@@ -86,7 +87,7 @@ async function toTheStop(page: Page, mode: '2d' | '3d', pauses: 1 | 2 = 2): Prom
   const id = await reviewAgent(page)
   await page.evaluate((node) => window.__app.useUI.getState().select({ nodeIds: [node], edgeIds: [] }), id)
   await page.keyboard.press('Alt+p')
-  for (let pause = 0; pause < pauses; pause++) await toNextStop(page, 'p')
+  for (let pause = 0; pause < pauses; pause++) await toNextStop(page, PLAY_KEY)
   await expect(page.getByText(pauses === 2 ? 'Paused at Review agent: pull request 10.' : 'Paused at Review agent').first()).toBeVisible()
   // Nobody has seen the values in this visit of the page: the stop's own message ends with how they are found.
   // Where the card that steps a piece of work is on the stage its first line says the stop and no message is said.
@@ -212,9 +213,9 @@ for (const mode of ['2d', '3d'] as const) {
     if (await drawnInSoftware(page)) test.setTimeout(270_000)
     for (const [stop, { piece, rows: whole }] of PAUSES.entries()) {
       if (stop > 0) {
-        // The usual road: P plays on to the next pause; the sign is rested on anew where it then stands.
+        // The usual road: Space plays on to the next pause; the sign is rested on anew where it then stands.
         await page.mouse.move(40, 300, { steps: 4 })
-        await toNextStop(page, 'p')
+        await toNextStop(page, PLAY_KEY)
         await viewAtRest(page)
         await page.waitForTimeout(2200)
       }
@@ -402,7 +403,7 @@ test('Basic has no hover: its data flow stops at a breakpoint, the pointer rests
   await page.evaluate((node) => window.__app.useUI.getState().select({ nodeIds: [node], edgeIds: [] }), id)
   await page.keyboard.press('Alt+p')
   await page.mouse.move(30, 300, { steps: 2 })
-  await page.keyboard.press('p')
+  await page.keyboard.press(PLAY_KEY)
   await expect(page.getByText('Paused at Review agent: a packet arrived.')).toBeVisible({ timeout: 60_000 })
   await expect.poll(() => stopMark(page)).not.toBeNull()
   await viewAtRest(page)
@@ -502,7 +503,7 @@ async function playedToAStopBeforeARoom(page: Page): Promise<void> {
   await page.keyboard.press('Shift+5')
   await expect.poll(() => page.evaluate(() => window.__app.useUI.getState().presenting as boolean)).toBe(true)
   await viewAtRest(page)
-  await toNextStop(page, 'p')
+  await toNextStop(page, PLAY_KEY)
   await expect.poll(() => stopMark(page)).not.toBeNull()
   await viewAtRest(page)
   await page.waitForTimeout(2200)

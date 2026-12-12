@@ -56,7 +56,7 @@ export function createModelPress(nodeId: ID, says: (onModel: boolean) => void): 
   return {
     handlers: {
       onPointerDown(e) {
-        // A press the stage does not hand over (the Hand tool, Space, a busy stage) goes on to what is behind.
+        // A press the stage does not hand over (the Hand tool, a busy stage) goes on to what is behind.
         if (interaction.takePress(e, () => void goInsideByPress(nodeId, { create: false }))) own = e.nativeEvent
       },
       onClick: (e) => e.stopPropagation(),

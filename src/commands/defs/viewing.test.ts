@@ -304,7 +304,7 @@ describe('flow', () => {
       expect(commandUnavailable(id), id).toBe('Data flow belongs to the Basic interface')
       expect(runCommand(id), id).toBe(false)
     }
-    for (const chord of ['P', 'Shift+P', 'E', '.', ',', 'Shift+N']) press(chord)
+    for (const chord of ['Space', 'Shift+P', 'E', '.', ',', 'Shift+N']) press(chord)
     expect(sim.toggle).not.toHaveBeenCalled()
     expect(sim.stop).not.toHaveBeenCalled()
     expect(sim.burst).not.toHaveBeenCalled()
@@ -322,7 +322,7 @@ describe('flow', () => {
   })
 
   it('plays, stops and bursts through the simulation', () => {
-    press('P')
+    press('Space')
     expect(sim.toggle).toHaveBeenCalledTimes(1)
     press('Shift+P')
     expect(sim.stop).toHaveBeenCalledTimes(1)

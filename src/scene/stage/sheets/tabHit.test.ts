@@ -8,7 +8,7 @@ import { fadeDistances, isLayerGhosted, isLayerUnrevealed, resetDive, stepDive }
 import { showAndActivate, HIT_SLOP, hitReach, onAnotherPlate, onTab, registerPlate, tabResponds, tabsRespond } from './tabHit'
 import type { TabScope } from './tabHit'
 
-const free: TabScope = { tool: 'select', panHeld: false, gesture: null, exporting: false, presenting: false, diagramTransition: null }
+const free: TabScope = { tool: 'select', gesture: null, exporting: false, presenting: false, diagramTransition: null }
 
 /** Three layers, 240 apart: base (ground), middle, top. */
 function stack(): ArchDocument {
@@ -33,9 +33,8 @@ describe('when name tabs take the pointer', () => {
     expect(tabsRespond({ ...free, tool: 'connect' })).toBe(true)
   })
 
-  it('not with the Hand tool or Space held (the press pans), nor with a shape armed (the click drops it)', () => {
+  it('not with the Hand tool (the press pans), nor with a shape armed (the click drops it)', () => {
     expect(tabsRespond({ ...free, tool: 'hand' })).toBe(false)
-    expect(tabsRespond({ ...free, panHeld: true })).toBe(false)
     expect(tabsRespond({ ...free, tool: 'place' })).toBe(false)
   })
 

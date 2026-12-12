@@ -45,7 +45,7 @@ import { ShapeList } from './ShapeList'
 const CONNECT_TOOL = 'tool.connect'
 const TEXT_IN_HAND = 'insert.text'
 const SELECT_TOOL = 'tool.select'
-/** The command of the key P, which plays one piece of work through the drawing and pauses it (src/commands/defs/factory.ts). */
+/** The command of the key of Play, which plays one piece of work through the drawing and pauses it (src/commands/defs/factory.ts). */
 const PLAY_OR_PAUSE = 'run.toggle'
 
 /**

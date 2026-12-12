@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import { keyWord, shortcutLabel } from '../../../commands/registry'
 import { factoryGraph, openScenario } from '../../../factory'
+import { PLAY_KEY } from '../../../factory/words/playKey'
 import { leanInUse } from '../../../store/shellChoice'
 import { useUI } from '../../../store/uiStore'
 import { nextStepNow } from './nextStepNow'
@@ -75,7 +76,7 @@ export function storyHint(): string | null {
   }
   const question = questionNow()
   if (question !== null) return asks(question)
-  if (scenario.steps.length > 0) return "' next step, ; back, P plays by itself"
+  if (scenario.steps.length > 0) return `' next step, ; back, ${PLAY_KEY} plays by itself`
   if (factoryGraph().entries.length === 0) return null
   return `This scenario has no steps yet.${firstPress()}`
 }

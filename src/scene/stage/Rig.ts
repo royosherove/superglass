@@ -371,7 +371,7 @@ export class Rig implements InputHost {
       useUI.subscribe((s, prev) => {
         if (s.viewMode !== prev.viewMode) this.setMode(s.viewMode, true)
         if (s.projection !== prev.projection) this.setProjection(s.projection, true)
-        if (s.tool !== prev.tool || s.panHeld !== prev.panHeld) this.configure()
+        if (s.tool !== prev.tool) this.configure()
         // Nothing in the scene re-renders for these switches, and the layers have to fade back in (or out):
         // a layer that was pinned, picked or put in focus comes back, and stays while it is worked on.
         if (
@@ -884,7 +884,7 @@ export class Rig implements InputHost {
    * For a view a person placed, where the shapes named are kept and no other, they are kept out of the legend's
    * corner and of the view cube's too (`legendCornerOf`, `cubeCornerOf`). While the framing is the automatic
    * one neither counts, as in the fit of everything that such a framing is: a drawing that moved for the legend
-   * would move at a press of 9 or of P, and one that moved off the cube would be fitted back under it.
+   * would move at a press of 9 or of Play, and one that moved off the cube would be fitted back under it.
    */
   private leastMoveFor(what: 'all' | readonly ID[], view: Placement, into?: StagePart): Framing | null {
     const ui = useUI.getState()
@@ -1292,7 +1292,7 @@ export class Rig implements InputHost {
     configureControls(this.controls, {
       spatial: this.mode === '3d',
       parallel: this.camera.kind === 'orthographic',
-      hand: ui.tool === 'hand' || ui.panHeld,
+      hand: ui.tool === 'hand',
       alt: this.alt,
       shift: this.shift,
       leftDrag: this.leftDrag,

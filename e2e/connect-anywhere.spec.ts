@@ -3,6 +3,7 @@ import type { Page } from '@playwright/test'
 import type { Object3D } from 'three'
 import { drag, edgeCount, nodeCount, nodePosition, openApp, shapeOnPage, ui, viewAtRest } from './helpers.ts'
 import { RENDER_ORDER } from '../src/scene/interaction/view/screen.ts'
+import { PLAY_KEY } from './keys.ts'
 
 /**
  * A connector's end stays where it is let go on a shape, and a connection dot takes an end let go on it: real
@@ -900,7 +901,7 @@ test.describe('a press on a shape beside a lit dot of its neighbour', () => {
       await page.addInitScript(() => window.localStorage.setItem('superglass.marker', '{"shown":"always"}'))
       const errors = await openApp(page, 'sample=ai-software-factory&mode=2d&theme=dark&view=simulate')
       await viewAtRest(page)
-      await page.keyboard.press('p')
+      await page.keyboard.press(PLAY_KEY)
       await page.waitForFunction(() => window.__app.factory.useRun.getState().playing === true)
       await page.waitForTimeout(600)
       await viewAtRest(page)

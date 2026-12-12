@@ -1,6 +1,7 @@
 import { measure } from '../../factory/engine'
 import type { FactoryGraph, RunReader, Station } from '../../factory/engine'
 import { formatCount, formatMeasure, formatShare, formatSpan, formatTokens } from '../../factory/words'
+import { PLAY_KEY } from '../../factory/words/playKey'
 import { conceptById } from '../../model/defaults'
 import { flattenToRoot } from '../../model/diagrams'
 import type { ArchDocument, FactoryRun, MeasureId, Scenario, Seconds, StationId, StationTotals } from '../../model/types'
@@ -405,7 +406,7 @@ export function fill(content: ViewContent, input: FillInput): Filled {
   const empty: Filled['empty'] = !takesPart
     ? { title: 'Nothing here takes part in a run.', hint: 'Draw a shape that sends work, and one it goes to.' }
     : run === null
-      ? { title: 'There is no run to read yet.', hint: 'Press P to play the scenario in hand.' }
+      ? { title: 'There is no run to read yet.', hint: `Press ${PLAY_KEY} to play the scenario in hand.` }
       : run.totals.started === 0
         ? { title: 'No work entered in this run.', hint: 'The scenario in hand sends nothing here: choose another, or give it a start.' }
         : null

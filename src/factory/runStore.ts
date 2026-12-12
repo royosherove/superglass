@@ -3906,7 +3906,7 @@ export function takeRunOff(): void {
 
 /**
  * Asks for a run as `ensure()` does, for a while only: for presenting, which needs one also under a view that
- * shows none by itself (Build, before the first P). The answer puts back what was found, when that while is
+ * shows none by itself (Build, before the first Play). The answer puts back what was found, when that while is
  * over: a stage that had no run, under a view that had asked for none, has none again and asks for none, so
  * that a document that comes onto it next gets none either. Where a run was there, where the view shows one the
  * moment it opens, or where another view is open by then, nothing is taken: that run is the view's.

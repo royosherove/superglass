@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { openApp, stageCentre } from './helpers.ts'
+import { PLAY_KEY } from './keys.ts'
 
 /**
  * A shape that is working on something wears a ring that beats: after Play, when a dot goes into a shape
@@ -105,8 +106,8 @@ test('in Basic a shape that holds a dot wears the ring: while the flow plays, pa
   await page.mouse.move(centre.x, centre.y)
   expect(await ids(page)).toEqual([])
 
-  // P: the flow plays. For three seconds, in every frame: each shape that holds a dot wears a whole ring.
-  await page.keyboard.press('p')
+  // Space: the flow plays. For three seconds, in every frame: each shape that holds a dot wears a whole ring.
+  await page.keyboard.press(PLAY_KEY)
   await page.waitForFunction(() => window.__app.sim.useSim.getState().playing)
   await page.waitForFunction(() => window.__app.sim.flowEngine.dwelling().size > 0, null, { polling: 'raf' })
   const seen = await page.evaluate(
@@ -139,9 +140,9 @@ test('in Basic a shape that holds a dot wears the ring: while the flow plays, pa
   expect(seen.bare).toBe(0)
   expect(seen.faintOnly).toBeGreaterThan(0)
 
-  // P again, at a moment a shape holds a dot: the flow rests, and the ringed shapes are the shapes that hold a dot.
+  // Space again, at a moment a shape holds a dot: the flow rests, and the ringed shapes are the shapes that hold a dot.
   await page.waitForFunction(() => window.__app.sim.flowEngine.dwelling().size > 0, null, { polling: 'raf' })
-  await page.keyboard.press('p')
+  await page.keyboard.press(PLAY_KEY)
   await page.waitForFunction(() => !window.__app.sim.useSim.getState().playing)
   await page.waitForTimeout(400)
   const held = await holdingADot(page)

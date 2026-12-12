@@ -75,7 +75,7 @@ function signsKey(): string {
 /** A drawing that finds another count than the plate was painted with asks for one more, and not for ever. */
 const AGAIN_MOST = 3
 
-/** Whether the run plays right now (P): for an audience the plate keeps its size for as long as it does. */
+/** Whether the run plays right now: for an audience the plate keeps its size for as long as it does. */
 function runPlays(): boolean {
   return (useRun.getState() as { playing?: unknown }).playing === true
 }

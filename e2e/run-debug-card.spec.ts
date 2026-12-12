@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { openApp } from './helpers.ts'
+import { PLAY_KEY } from './keys.ts'
 
 /**
  * The card that steps a piece of work through a run as a debugger steps through code: over, into the diagram
@@ -40,11 +41,11 @@ const run = (page: Page) =>
 const runIsReady = (page: Page) =>
   page.waitForFunction(() => window.__app.factory.useRun.getState().status === 'ready' && window.__app.factory.useRun.getState().run !== null, null, { timeout: 75_000 })
 
-/** P, and P again once the run plays: the card is on the stage and the run stands. */
+/** Play, and Play again once the run plays: the card is on the stage and the run stands. */
 async function playAndPause(page: Page) {
-  await page.keyboard.press('p')
+  await page.keyboard.press(PLAY_KEY)
   await page.waitForFunction(() => window.__app.factory.useRun.getState().playing === true)
-  await page.keyboard.press('p')
+  await page.keyboard.press(PLAY_KEY)
   await page.waitForFunction(() => window.__app.factory.useRun.getState().playing === false)
 }
 

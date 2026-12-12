@@ -251,7 +251,7 @@ const keyboard = create<{ inCaption: boolean }>()(() => ({ inCaption: false }))
 
 /**
  * True while the keyboard is in the caption of the step just recorded because recording put it there (rule 13):
- * what is typed replaces the caption, so P, Shift+5 and the step keys are characters there, not commands, until
+ * what is typed replaces the caption, so Space, Shift+5 and the step keys are characters there, not commands, until
  * Enter, Escape or a click gives the keyboard back to the stage.
  */
 export function keysInCaption(): boolean {
@@ -291,7 +291,7 @@ function tookCaption(): void {
  * its own to take back, and the last thing the person did was the click that recorded the step). That one is
  * the stage's, as the card's "Undo step" shows it and as every recorded step is one undo step (9.3): the field
  * lets go of the cursor, so that the keyboard is the stage's from then on (Mod+Z again takes the step before,
- * P plays), and the step is taken back. Once something is typed the chord takes the typing back, as in any field.
+ * Space plays), and the step is taken back. Once something is typed the chord takes the typing back, as in any field.
  */
 function keyInCaption(e: globalThis.KeyboardEvent): void {
   const field = captionField
@@ -599,7 +599,7 @@ export function addSelection(): void {
  * A way chosen of "Which way?" is a row of a list, as a row of "Ways on" is: the caption of the new step may take
  * the cursor. An answer given with a button ("Add them", "Connect them", "Replace them") leaves the keyboard
  * where the answer left it, with the stage after a click on the button, so that the next key is the stage's:
- * Mod+Z takes the connector and the step back (walk 2, step 6), P plays the story and ends recording.
+ * Mod+Z takes the connector and the step back (walk 2, step 6), Space plays the story and ends recording.
  */
 export function answer(choice: number | 'connect' | 'add' | 'replace' | 'cancel'): void {
   const { asking } = useStory.getState()

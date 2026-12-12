@@ -28,7 +28,7 @@ test.setTimeout(240_000)
 
 const EXAMPLE = 'sample=ai-software-factory&view=story&mode=2d'
 const SWITCH = 'button.chrome-status__shell'
-const STEPPING = "' next step, ; back, P plays by itself"
+const STEPPING = "' next step, ; back, Space plays by itself"
 
 const root = (page: Page) => page.locator('.app')
 const card = (page: Page) => page.getByTestId('work-card')

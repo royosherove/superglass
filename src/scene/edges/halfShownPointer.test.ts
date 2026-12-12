@@ -18,7 +18,7 @@ import { halfShownHandlers, pointedHalfShown } from './halfShownPointer'
 const PRESS = {} as ThreeEvent<PointerEvent>
 const ab = halfShownHandlers('ab', 'b')
 const cd = halfShownHandlers('cd', 'd')
-const AT_REST = { hoveredNodeId: null, tool: 'select', gesture: null, panHeld: false } as const
+const AT_REST = { hoveredNodeId: null, tool: 'select', gesture: null } as const
 
 let taken: Array<() => void>
 
@@ -63,9 +63,9 @@ describe('the half-shown connector the pointer is on', () => {
     expect(pointedHalfShown()).toBe('ab')
   })
 
-  it('is none while a press there would not be a click of its own: another tool, a drag in hand, a held pan', () => {
+  it('is none while a press there would not be a click of its own: another tool, a drag in hand', () => {
     ab.enter()
-    for (const busy of [{ tool: 'connect' }, { gesture: 'marquee' }, { panHeld: true }] as const) {
+    for (const busy of [{ tool: 'connect' }, { gesture: 'marquee' }] as const) {
       useUI.setState(busy)
       expect(pointedHalfShown()).toBeNull()
       useUI.setState(AT_REST)

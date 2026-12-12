@@ -193,7 +193,7 @@ export function RimArrows() {
   const doc = useDoc((s) => s.doc)
   const factory = useUI((s) => s.appMode === 'factory')
   const activeLayerId = useUI((s) => s.activeLayerId)
-  const live = useUI((s) => s.tool === 'select' && !s.panHeld)
+  const live = useUI((s) => s.tool === 'select')
   const arrows = drawnRim(doc, factory, activeLayerId)
   // The connectors that the stage draws fading from their shapes: the rim draws no line of its own to those.
   // An arrow in the hand: its line is drawn where it would be let go.
@@ -597,7 +597,7 @@ interface RimArrowViewProps {
   y: number
   background: Color
   hot: boolean
-  /** The plate takes presses: the Select tool, Space not held. */
+  /** The plate takes presses: with the Select tool. */
   live: boolean
   factory: boolean
   /** Its connector is drawn fading from its shape (`edges/leavesInside.ts`): that is its arrow, and the rim draws none of its own. */

@@ -3,6 +3,7 @@ import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import type { Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { handsSpaceOn } from '../../../../commands/registry'
 import { outcomeWords, useRun } from '../../../../factory'
 import { batchWithInbox, splitAndJoin } from '../../../../factory/engine/testcases'
 import type { CaseSpec } from '../../../../factory/engine/testcases'
@@ -105,7 +106,6 @@ beforeEach(() => {
     selection: { nodeIds: [], edgeIds: [] },
     shownNodeIds: null,
     diagramTransition: null,
-    panHeld: false,
   })
   useObserve.setState(observeStart(), true)
 })
@@ -459,12 +459,11 @@ describe('the keys of the table of 11.3, on a row of a trace', () => {
     expect(document.activeElement).toBe(rowEl(workRowId(caseId)))
   })
 
-  it('Space is the stage’s too: held, the pointer pans the view; the bars are not zoomed and nothing is picked', async () => {
+  it('Space is the page’s too: the rows hand it on, and it plays; the bars are not zoomed and nothing is picked', async () => {
     await traceWithKeyboard()
     const was = picked()
-    const { reachedStage } = await press(' ')
-    expect(reachedStage).toBe(true)
-    expect(useUI.getState().panHeld).toBe(true)
+    expect(await press(' ')).toEqual({ cancelled: false, reachedStage: true })
+    expect(handsSpaceOn(document.activeElement!)).toBe(true)
     expect(useObserve.getState().zoom).toBe(1)
     expect(useObserve.getState().offset).toBe(0)
     expect(picked()).toEqual(was)

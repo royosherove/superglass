@@ -228,7 +228,7 @@ describe('the two interfaces and the four views', () => {
     const field = document.createElement('input')
     document.body.append(field)
     field.focus()
-    for (const chord of ['Shift+0', 'Shift+2', 'P', "'", ';', 'E', 'Y', '9', '8', '\\', "Shift+'", 'Shift+J', 'Shift+M']) {
+    for (const chord of ['Shift+0', 'Shift+2', 'Space', "'", ';', 'E', 'Y', '9', '8', '\\', "Shift+'", 'Shift+J', 'Shift+M']) {
       expect(press(chord, field).defaultPrevented, chord).toBe(false)
     }
     press('PageDown', field)
@@ -240,15 +240,15 @@ describe('the two interfaces and the four views', () => {
 })
 
 describe('one key, two interfaces', () => {
-  it('plays the scenario with P in AI factory and the data flow with P in Basic, never both', () => {
-    press('P')
+  it('plays the scenario with Space in AI factory and the data flow with Space in Basic, never both', () => {
+    press('Space')
     expect(run().playing).toBe(true)
     expect(checked('run.toggle')).toBe(true)
     expect(sim.toggle).not.toHaveBeenCalled()
-    press('P')
+    press('Space')
     expect(run().playing).toBe(false)
     basic()
-    press('P')
+    press('Space')
     expect(sim.toggle).toHaveBeenCalledTimes(1)
     expect(run().playing).toBe(false)
   })
@@ -361,7 +361,7 @@ describe('stepping', () => {
 
   it('still steps with Page Down and Page Up when single-key shortcuts are switched off', () => {
     setSingleKeysEnabled(false)
-    for (const chord of ["'", ';', 'P', 'E', 'Y', '9', '8', '\\', 'Shift+1', "Shift+'", 'Shift+J']) press(chord)
+    for (const chord of ["'", ';', 'E', 'Y', '9', '8', '\\', 'Shift+1', "Shift+'", 'Shift+J']) press(chord)
     expect(run()).toMatchObject({ run: null, beat: -1, playing: false })
     expect(ui()).toMatchObject({ factoryView: 'build', sidePanel: 'design' })
     press('PageDown')
@@ -544,9 +544,9 @@ describe('the playback while the stage swaps diagrams', () => {
     expect(run().beat).toBe(1)
     press('PageUp')
     expect(run().beat).toBe(0)
-    press('P')
+    press('Space')
     expect(run().playing).toBe(true)
-    press('P')
+    press('Space')
     expect(run().playing).toBe(false)
     press('.')
     expect(run().speed).toBe(2)
@@ -573,7 +573,7 @@ describe('the playback while the stage swaps diagrams', () => {
     try {
       press("'")
       press('PageDown')
-      press('P')
+      press('Space')
       expect(run()).toMatchObject({ beat: 0, playing: false })
     } finally {
       release()
@@ -596,7 +596,7 @@ describe('the playback while the stage swaps diagrams', () => {
 describe('following, comparing and keeping a run', () => {
   it('waits for a run before it follows anything', () => {
     expect(enabled('run.follow')).toBe(false)
-    expect(commandUnavailable('run.follow')).toMatch(/^There is no run yet\. Play the scenario first \(P\)$/)
+    expect(commandUnavailable('run.follow')).toMatch(/^There is no run yet\. Play the scenario first \(Space\)$/)
     press('8')
     expect(run().followCase).toBeNull()
   })
@@ -1002,7 +1002,7 @@ describe('following, comparing and keeping a run', () => {
 
   it('keeps a run in the diagram and says under which name; with no run there is nothing to keep', () => {
     expect(enabled('run.keep')).toBe(false)
-    expect(commandUnavailable('run.keep')).toMatch(/^There is no run yet\. Play the scenario first \(P\)$/)
+    expect(commandUnavailable('run.keep')).toMatch(/^There is no run yet\. Play the scenario first \(Space\)$/)
     press("'")
     expect(runCommand('run.keep')).toBe(true)
     expect(factoryOf(doc()).kept.map((kept) => kept.name)).toEqual(['Run 1'])
@@ -1094,7 +1094,7 @@ describe('the lens, the panel and the dock', () => {
   it('greys a lens that reads a run while none is on the stage, and says what it waits for', () => {
     const waits = FACTORY_LENSES.filter((lens) => !enabled(`factory.lens.${lens}`))
     expect(waits).toEqual(['waiting', 'load', 'cost', 'time', 'outcomes'])
-    for (const lens of waits) expect(commandUnavailable(`factory.lens.${lens}`), lens).toBe('This is read from a run. Play the scenario first (P)')
+    for (const lens of waits) expect(commandUnavailable(`factory.lens.${lens}`), lens).toBe('This is read from a run. Play the scenario first (Space)')
     expect(runCommand('factory.lens.cost')).toBe(false)
     expect(ui().lens.build).toBe('none')
     // The lens a view starts on stays ticked while it waits: Observe opens on time.
@@ -2225,7 +2225,7 @@ describe('presenting (the specification’s 2.8): the shared command', () => {
   })
 
   it('pauses what plays', () => {
-    press('P')
+    press('Space')
     expect(run().playing).toBe(true)
     expect(runCommand('factory.present')).toBe(true)
     expect(run().playing).toBe(false)
@@ -2283,7 +2283,7 @@ describe('the keyboard in Basic', () => {
     // presents in Basic too.
     expect(commandsForChord('Shift+7')).toEqual([])
     expect(commandsForChord('Shift+5').map((command) => command.id)).toEqual(['factory.present'])
-    expect(commandsForChord('P').map((command) => command.id)).toEqual(['flow.toggle'])
+    expect(commandsForChord('Space').map((command) => command.id)).toEqual(['flow.toggle'])
     // The clicker's keys of presenting stand first on their chords and cannot run at rest: the keyboard
     // passes over them, and each key does what it did.
     expect(commandsForChord('PageDown').map((command) => command.id)).toEqual(['run.stepForward.present', 'arrange.liftDown'])
@@ -2299,7 +2299,7 @@ describe('the keyboard in Basic', () => {
     useUI.setState({ appMode: 'factory' })
     expect(allCommands().map((command) => command.id)).toEqual(order)
     expect(getCommand('run.stepForward')?.keys).toEqual(["'"])
-    expect(commandsForChord('P').map((command) => command.id)).toEqual(['flow.toggle', 'run.toggle'])
+    expect(commandsForChord('Space').map((command) => command.id)).toEqual(['flow.toggle', 'run.toggle'])
     expect(commandsForChord('PageDown').map((command) => command.id)).toEqual(['run.stepForward.present', 'arrange.liftDown', 'run.stepForward.page'])
     press("'")
     expect(run().beat).toBe(0)
@@ -2596,7 +2596,7 @@ describe('a view’s own commands', () => {
   it('refuses a chord that is not one of the six a view may use, and registers nothing of that list', () => {
     expect(VIEW_CHORDS).toEqual(['Shift+6', 'Shift+8', 'Shift+9', 'Shift+Y', 'Shift+Z', 'Shift+Q'])
     // Shift+5 and Shift+7 are shared commands in every view (2.6): no view may take them.
-    for (const chord of ['Shift+5', 'Shift+7', 'P', 'Shift+1', 'Shift+J', 'Mod+5', 'Y', '5', 'Alt+Shift+5', 'Escape', 'PageDown']) {
+    for (const chord of ['Shift+5', 'Shift+7', 'Space', 'Shift+1', 'Shift+J', 'Mod+5', 'Y', '5', 'Alt+Shift+5', 'Escape', 'PageDown']) {
       expect(
         () =>
           registerViewCommands('observe', [
@@ -2683,7 +2683,7 @@ describe('a view’s own commands', () => {
     press('Shift+9')
     expect(ran).toEqual(['build.fresh', 'build.stays, the new one', 'build.old'])
     // A list that is refused changes nothing: the view keeps what it had.
-    expect(() => registerViewCommands('build', [{ id: 'build.wrong', title: 'Wrong', keys: ['P'], run: () => {} }])).toThrow()
+    expect(() => registerViewCommands('build', [{ id: 'build.wrong', title: 'Wrong', keys: ['Space'], run: () => {} }])).toThrow()
     expect(enabled('build.old')).toBe(true)
     // Another view's commands are never touched by it.
     expect(getCommand('story.record')).toBeDefined()
@@ -2823,7 +2823,7 @@ describe('the cheat sheet', () => {
       // What work waits for (ai-factory-toc.md, T7.1): the switch of the signs, and the way to what holds work up now.
       ['factory.waits', ['Alt+W']],
       ['factory.waits.next', ['Alt+G']],
-      ['run.toggle', ['P']],
+      ['run.toggle', ['Space']],
       ['run.restart', ['Shift+P']],
       ['run.stepForward', ["'", 'PageDown']],
       ['run.stepBack', [';', 'PageUp']],
@@ -2858,7 +2858,7 @@ describe('the cheat sheet', () => {
     ])
     // No key is listed twice with two meanings.
     const all = sections.flatMap((section) => section.rows)
-    expect(all.filter((row) => row.chords.includes('P')).map((row) => row.key)).toEqual(['run.toggle'])
+    expect(all.filter((row) => row.chords.includes('Space')).map((row) => row.key)).toEqual(['run.toggle'])
   })
 
   it('lists a view’s own commands only while that view is open', () => {
@@ -2897,6 +2897,8 @@ describe('the cheat sheet', () => {
       // Two chords of "What work waits for" have Alt in them: they are no single keys, and stay.
       ['factory.waits', ['Alt+W']],
       ['factory.waits.next', ['Alt+G']],
+      // Space is a named key, and no single letter: Play keeps it.
+      ['run.toggle', ['Space']],
       ['run.stepForward', ['PageDown']],
       ['run.stepBack', ['PageUp']],
       // A breakpoint's keys are no single keys either: the chords with Alt and Mod stay, and after them F9.

@@ -3,15 +3,16 @@ import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import type { Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { installHotkeys, registerCommands, unregisterCommands } from '../../../../commands/registry'
 import { useRun } from '../../../../factory'
 import type { CaseSummary } from '../../../../factory/engine/types'
 import { cells } from '../../../../factory/observe'
 import type { SayContext, Trace, TraceRow, WorkRow } from '../../../../factory/observe'
-import { useUI } from '../../../../store/uiStore'
 import type { Listing, Reading } from '../reading'
 import { useObserve } from '../store'
 import { QUIET_MS, REST_MS, Rows, ROWS_HINT } from './Rows'
 import { dockColumns } from './window'
+import { PLAY_KEY } from '../../../../factory/words/playKey'
 
 /**
  * The rows of the Trace dock on a listing written by hand, in a DOM without layout: what each key and each
@@ -190,6 +191,17 @@ const tips = () => [...document.querySelectorAll('[role="tooltip"]')].map((el) =
 /** Lets that much time go by, under `vi.useFakeTimers()`. */
 const wait = (ms: number) => act(() => void vi.advanceTimersByTime(ms))
 
+/** Space pressed on whatever has the keyboard, through the page's hotkeys with one command on the key: how often it ran. */
+function spacePlays(init: KeyboardEventInit = {}): { cancelled: boolean; played: number } {
+  let played = 0
+  registerCommands([{ id: 'test.play', title: 'Play', group: 'Factory', keys: [PLAY_KEY], run: () => void played++ }])
+  const uninstall = installHotkeys(window)
+  const cancelled = [press(' ', { code: 'Space', ...init }), press(' ', { code: 'Space', repeat: true, ...init })].every((key) => key.cancelled)
+  uninstall()
+  unregisterCommands(['test.play'])
+  return { cancelled, played }
+}
+
 /** Presses a key on whatever has the focus. Answers whether it was cancelled and whether it reached the window (the stage's hotkeys). */
 function press(key: string, init: KeyboardEventInit = {}): { cancelled: boolean; reachedStage: boolean } {
   let reachedStage = false
@@ -225,7 +237,6 @@ beforeEach(() => {
   bars.broken = false
   bars.props = null
   useObserve.setState({ picked: null, bars: 'time' })
-  useUI.setState({ panHeld: false })
   for (const spy of [...Object.values(actions), ...Object.values(zoom)]) spy.mockClear()
 })
 
@@ -502,18 +513,13 @@ describe('the keys, with the keyboard on a row of a trace', () => {
     expect(actions.pick).not.toHaveBeenCalled()
   })
 
-  it('Space does not zoom: it is the stage\u2019s, which holds the view for the pointer to pan, and the list is not scrolled', () => {
-    const { cancelled, reachedStage } = press(' ')
+  it('Space does not zoom and is no key of the list: the list hands it on to the page, where it plays once for a held key, and the list is not scrolled', () => {
+    // Left alone here, so that the page\u2019s hotkeys hear it.
+    expect(press(' ')).toEqual({ cancelled: false, reachedStage: true })
     expect(zoom.zoomRow).not.toHaveBeenCalled()
     for (const spy of Object.values(actions)) expect(spy).not.toHaveBeenCalled()
-    expect(useUI.getState().panHeld).toBe(true)
-    // Cancelled so that the browser does not scroll the list a page, and not stopped: it goes on.
-    expect(cancelled).toBe(true)
-    expect(reachedStage).toBe(true)
-    // A key that repeats while it is held asks nothing again.
-    act(() => useUI.setState({ panHeld: false }))
-    press(' ', { repeat: true })
-    expect(useUI.getState().panHeld).toBe(false)
+    // The hotkeys run the command of the key and cancel it, the repeat of a held key too: the browser scrolls nothing.
+    expect(spacePlays()).toEqual({ cancelled: true, played: 1 })
   })
 
   it.each(['p', '9', '&', "'", 'Delete', 'z'])('%s goes on to the stage and does nothing here', (key) => {

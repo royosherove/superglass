@@ -212,8 +212,28 @@ export class ExportError extends Error {
  */
 export const EXPORT_DRAWS_AT_MOST = 50_000
 
+/**
+ * The most that the server works on laying out the pages of one SVG file or one PowerPoint deck, in milliseconds
+ * of this process's own work: its processor time, which a busy machine stretches far less than the time on the
+ * wall. It is counted from the first time the laying out asks until its pages are counted. Nothing else is
+ * under it: not the pictures of shapes of parts, which an SVG draws before its laying out and a deck after it,
+ * and not the writing of the file, of which `EXPORT_DRAWS_AT_MOST` bounds the count of shapes and lines but not
+ * the artwork of a shape nor those pictures. Measured on a busy machine: a deck just under the count's bound is laid
+ * out in 2.5 seconds of work and an SVG just under it (17,000 connectors among 400 shapes) in 7.5 to 9.5, so
+ * the bound leaves it a third of room; a plain drawing of 3,800 shapes and as many connectors on one layer is
+ * laid out in 12.5 and one of 4,600 is refused, because the router's work grows with the square of the shapes
+ * of a layer. The longest ask is refused within a tenth of a second of work after the bound. Nothing moves
+ * the bound: no variable, option or flag. The app's own export is laid out by a person's browser and is not
+ * timed.
+ */
+export const EXPORT_LAYS_OUT_AT_MOST_MS = 15_000
+
 /** The two kinds of file that the server draws in Node: how each is named and what its pages are called. */
 const DRAWN_IN_NODE = { svg: { name: 'SVG', pages: 'picture' }, pptx: { name: 'PowerPoint', pages: 'slides' } } as const
+
+/** How the refusal of such a file begins and what it tells a person to try instead (one layer may still be too much: the router routes the whole diagram): the two bounds say both alike. */
+const tooLargeAs = (kind: keyof typeof DRAWN_IN_NODE): string => `This drawing is too large for the server to export as ${DRAWN_IN_NODE[kind].name}`
+const EXPORT_LESS = 'Try one layer or one diagram inside it, or export it in the app.'
 
 /**
  * Refuses an SVG or a deck that is past `EXPORT_DRAWS_AT_MOST`: the one place that decides, and the one sentence.
@@ -223,12 +243,29 @@ const DRAWN_IN_NODE = { svg: { name: 'SVG', pages: 'picture' }, pptx: { name: 'P
  */
 export function drawnWithinBound(kind: keyof typeof DRAWN_IN_NODE, count: number, counted: 'holds' | 'draws'): void {
   if (count <= EXPORT_DRAWS_AT_MOST) return
+  // What a drawing holds counts each bend point of a connector; what its pages draw counts a bend as part of its line.
+  const things = counted === 'holds' ? `it holds ${formatCount(count)} shapes, lines and bend points` : `its ${DRAWN_IN_NODE[kind].pages} would draw ${formatCount(count)} shapes and lines`
+  throw new ExportError(`${tooLargeAs(kind)}: ${things}, and the server draws ${formatCount(EXPORT_DRAWS_AT_MOST)} at the most. ${EXPORT_LESS}`)
+}
+
+/**
+ * Refuses an SVG or a deck whose pages took more work to lay out than `EXPORT_LAYS_OUT_AT_MOST_MS`: the one place
+ * that decides, and the one sentence. `worked` is the work since the laying out first asked, in milliseconds. The
+ * sentence names nothing of the drawing and does not say how far the laying out came. `alone`: a command lays
+ * out a file by itself, and the sentence names no server and no layer.
+ * @throws ExportError
+ */
+export function laidOutWithinBound(kind: keyof typeof DRAWN_IN_NODE, worked: number, alone = false): void {
+  if (worked <= EXPORT_LAYS_OUT_AT_MOST_MS) return
   const { name, pages } = DRAWN_IN_NODE[kind]
-  const things = `${formatCount(count)} shapes and lines`
-  throw new ExportError(
-    `This drawing is too large for the server to export as ${name}: ${counted === 'holds' ? `it holds ${things}` : `its ${pages} would draw ${things}`}, ` +
-      `and the server draws ${formatCount(EXPORT_DRAWS_AT_MOST)} at the most. Export one layer or one diagram inside it, or export it in the app.`,
-  )
+  const took = `laying out its ${pages} took more than ${formatCount(EXPORT_LAYS_OUT_AT_MOST_MS / 1000)} seconds of work`
+  throw new ExportError(alone ? `This drawing is too large to export as ${name} here: ${took}. Try one diagram inside it, or export it in the app.` : `${tooLargeAs(kind)}: ${took}, and the server stops there. ${EXPORT_LESS}`)
+}
+
+/** The work that this process has done so far, in milliseconds: the processor time of all its threads, which stands still while the process waits. */
+function workOfProcess(): number {
+  const { user, system } = process.cpuUsage()
+  return (user + system) / 1000
 }
 
 const PRESET_VIEWS = ['iso', 'top', 'front', 'side']
@@ -695,11 +732,17 @@ export interface ExporterOptions {
   appUrl: () => string | null
   /** The workspace's folder, whose store holds the pictures a diagram names (./files); absent where an export is made with no workspace. */
   files?: string
+  /** The clock of `EXPORT_LAYS_OUT_AT_MOST_MS`: the work done so far, in milliseconds. Default: the processor time of this process; a test hands a clock of its own. */
+  worked?: () => number
+  /** True where a command exports a file by itself, with no server: the refusal of `EXPORT_LAYS_OUT_AT_MOST_MS` then names none. */
+  alone?: boolean
 }
 
 export class Exporter {
   private readonly appUrl: () => string | null
   private readonly files: string | undefined
+  private readonly worked: () => number
+  private readonly alone: boolean
   private browser: Promise<Browser> | null = null
   /** Browser exports run one at a time: each one has the GPU to itself. */
   private line: Promise<unknown> = Promise.resolve()
@@ -707,6 +750,8 @@ export class Exporter {
   constructor(options: ExporterOptions) {
     this.appUrl = options.appUrl
     this.files = options.files
+    this.worked = options.worked ?? workOfProcess
+    this.alone = options.alone === true
   }
 
   /** True when this format is (or, with these options, has to be) rendered in the browser. */
@@ -795,6 +840,13 @@ export class Exporter {
     const number = (value: unknown): number | undefined => (typeof value === 'number' && Number.isFinite(value) ? value : undefined)
     if (format === 'json') return new TextEncoder().encode(serializeDocument(doc))
     // A drawing past the bound is refused twice over: by what it holds, before anything is built, and by what its pages would draw, before a letter is written.
+    // Between the two the laying out is bounded by the work it takes, counted from its first asking until the pages are counted:
+    // nothing is awaited in between, so the work that is counted is this export's own and not that of another ask.
+    let began: number | undefined
+    const whileWorking = (kind: 'svg' | 'pptx') => (): void => {
+      began ??= this.worked()
+      laidOutWithinBound(kind, this.worked() - began, this.alone)
+    }
     const layerIds = layersAsked(doc, options)
     // Nothing is drawn with an official picture's square that lacks its sign: here the pictures are a file beside this one.
     await loadOfficialArt()
@@ -806,7 +858,7 @@ export class Exporter {
       if (embedFont) await loadSvgFonts()
       const wanted = text(options.background)
       const background = wanted === 'transparent' ? null : wanted === 'document' ? undefined : wanted
-      const { svg } = renderSvg(doc, { layerIds, background, embedFont, solidPictures: await solidPictures(doc), padding: number(options.padding), scale: number(options.scale), beforeDrawing })
+      const { svg } = renderSvg(doc, { layerIds, background, embedFont, solidPictures: await solidPictures(doc), padding: number(options.padding), scale: number(options.scale), beforeDrawing, whileWorking: whileWorking('svg') })
       return new TextEncoder().encode(svg)
     }
     const { buildPptx, heldByDeck } = await import('../src/export/pptx')
@@ -820,6 +872,7 @@ export class Exporter {
       background: text(options.background),
       title: text(options.title),
       beforeDrawing: (drawn) => drawnWithinBound('pptx', drawn, 'draws'),
+      whileWorking: whileWorking('pptx'),
     })
     return new Uint8Array(await blob.arrayBuffer())
   }

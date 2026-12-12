@@ -144,7 +144,7 @@ let giveRunBack: (() => void) | null = null
 
 const steps: Maker = {
   rest: () => useRun.getState().pause(),
-  /** Where no run has been made yet (Build, before the first P) the first one is made, and the camera is held on the step (6.7). */
+  /** Where no run has been made yet (Build, before the first Play) the first one is made, and the camera is held on the step (6.7). */
   begin: () => {
     wentInto.clear()
     heldBefore = useRun.getState().cameraHeld
@@ -208,7 +208,7 @@ const inHand = new Map<ID, ID>()
 
 /**
  * True while presenting owes Basic's data flow a "play": it played when presenting paused it, and nobody has
- * played or paused it since. The presenter's own P (./presentKeys.ts) ends the debt: what they started or stopped
+ * played or paused it since. The presenter's own key of Play (./presentKeys.ts) ends the debt: what they started or stopped
  * before the room is left as they left it.
  */
 let flowOwed = false

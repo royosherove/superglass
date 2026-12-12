@@ -44,7 +44,7 @@ describe('the commands that are heard first while presenting', () => {
     expect(allCommands().slice(0, 5).map((command) => command.id)).toEqual([...FIRST, 'tool.select'])
     expect(FIRST.map((id) => getCommand(id)!.keys)).toEqual([
       ['Escape'],
-      ['ArrowRight', 'ArrowDown', 'Enter', 'PageDown', 'Space'],
+      ['ArrowRight', 'ArrowDown', 'Enter', 'PageDown'],
       ['ArrowLeft', 'ArrowUp', 'Backspace', 'PageUp'],
       ['Home'],
     ])
@@ -130,7 +130,7 @@ describe('the commands that are heard first while presenting', () => {
     keysDoWhatTheyDid('after presenting')
   })
 
-  it('step with →, ↓, Enter, PageDown and Space, go back with ←, ↑, Backspace and PageUp, and to the start with Home', () => {
+  it('step with →, ↓, Enter and PageDown, go back with ←, ↑, Backspace and PageUp, and to the start with Home; Space is no key of the slides: it plays', () => {
     startPresenting()
     for (const chord of ['ArrowRight', 'ArrowDown', 'Enter', 'PageDown']) {
       expect(press(chord).defaultPrevented, chord).toBe(true)
@@ -152,10 +152,10 @@ describe('the commands that are heard first while presenting', () => {
     expect(playhead.stepForward).toHaveBeenCalledTimes(5)
     press(';')
     expect(playhead.stepBack).toHaveBeenCalledTimes(5)
-    // Space, as a clicker and every slide program have it, as a keyboard sends it.
+    // Space, as a keyboard sends it, is the key of Play in front of a room too: it goes to no next step.
     expect(press('Space', document.body, { key: ' ' }).defaultPrevented).toBe(true)
-    expect(playhead.stepForward).toHaveBeenCalledTimes(6)
-    expect(commandsForChord('Space').map((c) => c.id)).toEqual(['run.stepForward.present'])
+    expect(playhead.stepForward).toHaveBeenCalledTimes(5)
+    expect(commandsForChord('Space').map((c) => c.id)).not.toContain('run.stepForward.present')
   })
 
   it('are the slides’ whatever a person selects: a selection is taken back at once and hands them to no editor, and Esc ends presenting first', () => {
@@ -259,7 +259,7 @@ describe('the commands that are heard first while presenting', () => {
   it('keep their keys in Basic, where they run while someone presents and at rest leave every key what it was', () => {
     useUI.setState({ appMode: 'basic' })
     const keys = () => FIRST.map((id) => getCommand(id)!.keys?.length)
-    expect(keys()).toEqual([1, 5, 4, 1])
+    expect(keys()).toEqual([1, 4, 4, 1])
     for (const id of FIRST) {
       expect(enabled(id), id).toBe(false)
       expect(commandUnavailable(id), id).toBe('Only while presenting')
@@ -280,9 +280,9 @@ describe('the commands that are heard first while presenting', () => {
     expect(ui()).toMatchObject({ presenting: false, showUI: true })
     // A change of interface registers the commands of AI factory again: these keep their keys through it.
     useUI.setState({ appMode: 'factory' })
-    expect(keys()).toEqual([1, 5, 4, 1])
+    expect(keys()).toEqual([1, 4, 4, 1])
     useUI.setState({ appMode: 'basic' })
-    expect(keys()).toEqual([1, 5, 4, 1])
+    expect(keys()).toEqual([1, 4, 4, 1])
   })
 
   it('leave a field and a focused control their own keys', () => {
@@ -293,6 +293,8 @@ describe('the commands that are heard first while presenting', () => {
     try {
       for (const chord of ['ArrowRight', 'Enter', 'Space', 'Backspace', 'Home']) {
         expect(press(chord, field).defaultPrevented, `${chord} in a field`).toBe(false)
+        // The keyboard is on the button, as it is wherever a key goes down on one.
+        button.focus()
         expect(press(chord, button).defaultPrevented, `${chord} on a button`).toBe(false)
       }
       expect(playhead.stepForward).not.toHaveBeenCalled()
@@ -352,13 +354,13 @@ describe('the keys while presenting: in front of a room a key runs only what sta
     expect(ranBy(['L', 'G'])).toEqual(['layer.addAbove', 'view.grid'])
   })
 
-  it('leaves Basic’s data flow to the presenter’s own P, which plays and pauses it; the full stop, the comma and its other keys change nothing of what plays', () => {
+  it('leaves Basic’s data flow to the presenter’s own Space, which plays and pauses it; the full stop, the comma and its other keys change nothing of what plays', () => {
     useUI.setState({ appMode: 'basic' })
     startPresenting()
     const speed = doc().settings.sim.speed
-    expect(ranBy(['P', 'Shift+P', 'E', '.', ','])).toEqual(['flow.toggle'])
+    expect(ranBy(['Space', 'Shift+P', 'E', '.', ','])).toEqual(['flow.toggle'])
     expect(useSim.getState().playing).toBe(true)
-    expect(ranBy(['P'])).toEqual(['flow.toggle'])
+    expect(ranBy(['Space'])).toEqual(['flow.toggle'])
     expect(useSim.getState().playing).toBe(false)
     expect(doc().settings.sim.speed).toBe(speed)
   })

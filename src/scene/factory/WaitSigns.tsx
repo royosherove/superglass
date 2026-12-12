@@ -207,7 +207,7 @@ function routesOf(doc: ArchDocument): ReadonlyMap<ID, RoutedEdge> {
  */
 function signAnswering(clientX: number, clientY: number): SignPart | null {
   const ui = useUI.getState()
-  if (ui.tool !== 'select' || ui.gesture !== null || ui.panHeld) return null
+  if (ui.tool !== 'select' || ui.gesture !== null) return null
   const { left, top } = stageOrigin()
   return signPartAt(clientX - left, clientY - top)
 }

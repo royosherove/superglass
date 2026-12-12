@@ -3,6 +3,7 @@ import path from 'node:path'
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { drag, edgeCount, lastNodeIds, nodeCount, nodePosition, openApp, shapeOnPage, stageCentre, viewAtRest } from './helpers.ts'
+import { PLAY_KEY } from './keys.ts'
 
 /**
  * The packs of extra shapes (examples/extra-shapes), each in a workspace. The server's mark on the page and its
@@ -255,7 +256,7 @@ async function runOnStage(page: Page): Promise<{ started: number | null; done: n
 /**
  * A lane is laid in the pool and a task in the lane, each by a press inside: a press on the task selects the task
  * alone, the lane dragged by its edge takes the task along, and the pool takes both. Then a start event, a task,
- * an exclusive gateway and two end events are joined with the Connect tool. Where the interface plays by P, P
+ * an exclusive gateway and two end events are joined with the Connect tool. Where the interface plays by Space, Space
  * plays them with no number set: one piece of work starts and comes to its end.
  */
 async function processInAPool(page: Page, pack: Pack, playsByP: boolean): Promise<void> {
@@ -282,11 +283,11 @@ async function processInAPool(page: Page, pack: Pack, playsByP: boolean): Promis
   if (!playsByP) return
 
   await letGo(page)
-  // Build says which part P plays: one piece of work. It can load after the run's store, and a P pressed before it plays the whole load.
+  // Build says which part Space plays: one piece of work. It can load after the run's store, and a Space pressed before it plays the whole load.
   await page.waitForFunction(() => !!window.__app.factory?.build)
-  await page.keyboard.press('p')
+  await page.keyboard.press(PLAY_KEY)
   expect(await runOnStage(page)).toEqual({ started: 1, done: 1 })
-  await page.keyboard.press('p')
+  await page.keyboard.press(PLAY_KEY)
   // Nothing was written into the drawing to make it run.
   expect(await page.evaluate(() => window.__app.useDoc.getState().doc.factory)).toBeUndefined()
 }
@@ -303,7 +304,7 @@ interface PackCase {
   leads: string[]
   /** Where each shape is pressed onto the drawing, in the order of the pack's shapes. */
   places: (page: Page, shapes: Pack['shapes']) => Promise<Place[]>
-  /** What this pack alone holds once its shapes have landed; `playsByP` says whether the interface plays a run by the key P. */
+  /** What this pack alone holds once its shapes have landed; `playsByP` says whether the interface plays a run by the key of Play. */
   alsoHolds?: (page: Page, pack: Pack, playsByP: boolean) => Promise<void>
   /** What the row of the pack says it brings in My shapes. */
   brings: string

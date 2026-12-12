@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { EXPLAIN_AND_PLAY } from '../src/scene/overlay/shapeMenuWords.ts'
 import { openApp, shapeOnPage, viewAtRest } from './helpers.ts'
+import { PLAY_KEY } from './keys.ts'
 import { aRest, asGrouped, cornerAndWidth, dragBy, drawingAsText, GROUPS, hover, KEY, lieOn, messageInside, ontoMark, PAUSES, playToTheStop, reviewAgent, rowsOfList, runIsReady, said, stageBox, stopMark, toNextStop, toTheStop, toTheStopInside, typed, watchThisStop, win, winBox } from './run-watch-road.ts'
 import { openUnder } from './shape-menu.ts'
 
@@ -85,7 +86,7 @@ test('WHILE THE RUN PLAYS THERE IS NO WINDOW, AND AT THE NEXT STOP IT IS BACK: f
   const errors = await toTheStop(page, '2d', 1)
   await watchThisStop(page)
   const first = cornerAndWidth(await winBox(page))
-  // Watched in the page, in every frame from before P: whether the run plays and whether the window is in the page.
+  // Watched in the page, in every frame from before Play: whether the run plays and whether the window is in the page.
   await page.evaluate(() => {
     const frames: Array<[boolean, boolean]> = []
     ;(window as unknown as { watchFrames: typeof frames }).watchFrames = frames
@@ -96,13 +97,13 @@ test('WHILE THE RUN PLAYS THERE IS NO WINDOW, AND AT THE NEXT STOP IT IS BACK: f
     requestAnimationFrame(look)
   })
   await page.waitForTimeout(300)
-  await toNextStop(page, 'p')
+  await toNextStop(page, PLAY_KEY)
   await expect(win(page)).toBeVisible()
   const frames = await page.evaluate(() => (window as unknown as { watchFrames: Array<[boolean, boolean]> }).watchFrames)
   const playing = frames.filter(([plays]) => plays)
   expect(playing.length, 'the frames in which the run played').toBeGreaterThan(10)
   expect(playing.slice(1).filter(([, shown]) => shown).length, `frames that held the window while the run played, of ${playing.length}`).toBe(0)
-  expect(frames[0], 'before P the run stood and the window was in the page').toEqual([false, true])
+  expect(frames[0], 'before Space the run stood and the window was in the page').toEqual([false, true])
   await expect(win(page).locator('.k-window__held')).toHaveText(PAUSES[1].piece)
   expect(cornerAndWidth(await winBox(page)), 'the corner and the width at the next stop').toEqual(first)
   expect(errors).toEqual([])
@@ -254,7 +255,7 @@ test('NEVER IN BASIC: its data flow stops at a breakpoint in a browser that want
   await page.evaluate((node) => window.__app.useUI.getState().select({ nodeIds: [node], edgeIds: [] }), id)
   await page.keyboard.press('Alt+p')
   await page.mouse.move(30, 300, { steps: 2 })
-  await page.keyboard.press('p')
+  await page.keyboard.press(PLAY_KEY)
   await expect(page.getByText('Paused at Review agent: a packet arrived.')).toBeVisible({ timeout: 60_000 })
   await expect.poll(() => stopMark(page)).not.toBeNull()
   await viewAtRest(page)
@@ -265,7 +266,7 @@ test('NEVER IN BASIC: its data flow stops at a breakpoint in a browser that want
   expect(errors).toEqual([])
 })
 
-test('A TELLING IN STEPS: a breakpoint set by the right click’s row on "Coding agent", P: the window has no "The run so far" and its rows are the hover’s there', async ({ page }) => {
+test('A TELLING IN STEPS: a breakpoint set by the right click’s row on "Coding agent", Space: the window has no "The run so far" and its rows are the hover’s there', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 })
   const errors = await openApp(page, 'sample=ticket-to-pull-request&mode=2d&view=story')
   await runIsReady(page)
@@ -275,7 +276,7 @@ test('A TELLING IN STEPS: a breakpoint set by the right click’s row on "Coding
   await page.mouse.move(at.x, at.y)
   await page.mouse.click(at.x, at.y, { button: 'right' })
   await (await openUnder(page, EXPLAIN_AND_PLAY)).locator('.k-menu__item', { hasText: 'Set a breakpoint' }).click()
-  await page.keyboard.press('p')
+  await page.keyboard.press(PLAY_KEY)
   await expect(page.getByText(/^Paused at Coding agent/).first()).toBeVisible({ timeout: 60_000 })
   await expect.poll(() => stopMark(page)).not.toBeNull()
   await viewAtRest(page)

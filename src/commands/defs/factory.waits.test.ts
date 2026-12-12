@@ -198,8 +198,8 @@ describe('where a person finds them: the palette, the cheat sheet and the Factor
     expect(paletteRow('factory.waits')).toMatchObject({ enabled: true, checked: false })
     runCommand('factory.waits')
     // With no run on the stage the way there is greyed and says what it waits for.
-    expect(paletteRow('factory.waits.next')).toMatchObject({ enabled: false, blocked: true, hint: 'Play a scenario first (P)' })
-    expect(paletteRow('factory.waits.previous')).toMatchObject({ enabled: false, blocked: true, hint: 'Play a scenario first (P)' })
+    expect(paletteRow('factory.waits.next')).toMatchObject({ enabled: false, blocked: true, hint: 'Play a scenario first (Space)' })
+    expect(paletteRow('factory.waits.previous')).toMatchObject({ enabled: false, blocked: true, hint: 'Play a scenario first (Space)' })
   })
 
   it('in Basic the palette finds them greyed, saying whose they are; the sheet and the menus there have none of them', () => {
@@ -254,7 +254,7 @@ describe('where a person finds them: the palette, the cheat sheet and the Factor
       title: 'Go to what holds work up now',
       chord: 'Alt+G',
       enabled: false,
-      reason: 'Play a scenario first (P)',
+      reason: 'Play a scenario first (Space)',
     })
     // Nowhere else in the bar, and each once.
     const all = menuCommands(menusFor('factory'))
@@ -292,7 +292,7 @@ describe('factory.waits.next and factory.waits.previous: to what holds work up n
     expect(run().run).toBeNull()
     for (const id of ['factory.waits.next', 'factory.waits.previous']) {
       expect(enabled(id), id).toBe(false)
-      expect(commandUnavailable(id), id).toBe('Play a scenario first (P)')
+      expect(commandUnavailable(id), id).toBe('Play a scenario first (Space)')
     }
     const selection = ui().selection
     runCommand('factory.waits.next')
@@ -308,11 +308,11 @@ describe('factory.waits.next and factory.waits.previous: to what holds work up n
     // The chord is the app's: the browser does not get it, and nothing is selected.
     expect(pressed.defaultPrevented).toBe(true)
     expect(ui().selection).toBe(selection)
-    expect(toasts()).toEqual(['Play a scenario first (P).'])
+    expect(toasts()).toEqual(['Play a scenario first (Space).'])
     // Held down, the key says it once; pressed again, the sentence takes the place of itself.
     press('Alt+G', document.body, { repeat: true })
     press('Alt+G')
-    expect(toasts()).toEqual(['Play a scenario first (P).'])
+    expect(toasts()).toEqual(['Play a scenario first (Space).'])
     await stageTheLoad()
     press('Alt+G')
     expect(toasts()).toEqual(['Nothing waits at this moment.'])
@@ -617,7 +617,7 @@ describe('factory.waits.next and factory.waits.previous: to what holds work up n
 })
 
 describe('in steps the moment that is asked about is the one the signs are of, not the playhead’s', () => {
-  /** The reference with one of its scenarios in hand: its lead in steps in Build, as P plays it there. */
+  /** The reference with one of its scenarios in hand: its lead in steps in Build, as Space plays it there. */
   async function stageTheLead(name: string): Promise<void> {
     const doc = loadSample('agent-platform-2027', CLASSIC_THEME)
     if (!doc) throw new Error('the reference ships with the app')
@@ -651,11 +651,11 @@ describe('in steps the moment that is asked about is the one the signs are of, n
     expect(stageMoment()).toBeNull()
     for (const id of ['factory.waits.next', 'factory.waits.previous']) {
       expect(enabled(id), id).toBe(false)
-      expect(commandUnavailable(id), id).toBe('Play a scenario first (P)')
+      expect(commandUnavailable(id), id).toBe('Play a scenario first (Space)')
     }
     const selection = ui().selection
     press('Alt+G')
-    expect(toasts()).toEqual(['Play a scenario first (P).'])
+    expect(toasts()).toEqual(['Play a scenario first (Space).'])
     expect(ui().selection).toBe(selection)
     expect(waitingAt).not.toHaveBeenCalled()
   })
@@ -717,7 +717,7 @@ describe('in steps the moment that is asked about is the one the signs are of, n
     expect(stageMoment()).not.toBeNull()
     // A tour, in which nothing travels: so at every one of its steps.
     await stageTheLead('The platform, part by part')
-    expect(commandUnavailable('factory.waits.next')).toBe('Play a scenario first (P)')
+    expect(commandUnavailable('factory.waits.next')).toBe('Play a scenario first (Space)')
     for (let step = 0; step < runBeats().length; step++) {
       run().seekBeat(step)
       expect(stageMoment(), `step ${step + 1}`).toBeNull()

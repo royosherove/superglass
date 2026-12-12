@@ -4,6 +4,7 @@ import { Card } from './Card'
 import { filmInHand, filmMoves, picturesASecond, poseAt, secondNow } from './driver'
 import { enter, leave } from './lifecycle'
 import { movieInHand } from './store'
+import { PLAY_KEY } from '../../../factory/words/playKey'
 
 /**
  * The Movie view of the AI factory interface: a story filmed by camera marks.
@@ -18,7 +19,7 @@ import { movieInHand } from './store'
 /** The status bar's sentence: what a person does next in this view. */
 function hint(): string | null {
   if (!movieInHand()) return null
-  return useRun.getState().playing ? 'P pauses the movie.' : 'P plays the movie here. Paused, turn the stage and press "Add this view".'
+  return useRun.getState().playing ? `${PLAY_KEY} pauses the movie.` : `${PLAY_KEY} plays the movie here. Paused, turn the stage and press "Add this view".`
 }
 
 /**

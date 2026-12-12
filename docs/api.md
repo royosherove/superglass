@@ -2559,7 +2559,9 @@ such export, reused, and closed with the server. It needs `npm run build` to hav
 installed (`npx playwright install chromium`); otherwise the answer is `503` and says which of the two is
 missing. `json`, `svg` and `pptx` need neither. The response header `X-Superglass-Renderer` says `node` or
 `browser`. An `svg` or a `pptx` whose pages would draw more than 50,000 shapes and lines is refused with `400`
-before anything is drawn; the sentence says the count and what to ask for instead. A `pptx` with
+before anything is drawn; the sentence says the count and what to ask for instead. One whose pages take more
+than 15 seconds of work to lay out is refused in the same way, with a sentence that says so. That time covers
+laying out the pages alone: drawing the pictures of shapes made of parts is not counted in it. A `pptx` with
 `includeView` and the slides of a `story` are drawn by the browser and are not counted.
 
 **Options for every format**

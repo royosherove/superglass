@@ -1743,7 +1743,7 @@ describe('the block that ends the list of steps: "Add a step", its line, and the
     expect(document.activeElement).toBe(waysList())
     expect(storyHint()).toBe('Choose where the work goes: CI pipeline or a call to Model. Enter takes CI pipeline.')
     go(() => (document.activeElement as HTMLElement).blur())
-    expect(storyHint()).toBe("' next step, ; back, P plays by itself")
+    expect(storyHint()).toBe("' next step, ; back, Space plays by itself")
   })
 
   it('the question names the way that Enter takes, by the words of its row, and follows the ring: never "the first" while the ring stands elsewhere', () => {
@@ -1766,7 +1766,7 @@ describe('the block that ends the list of steps: "Add a step", its line, and the
     click(addButton())
     expect(storyHint()).toBe('Choose where the work goes: CI pipeline or a call to Model. Enter takes CI pipeline.')
     act(() => root.render(null))
-    expect(storyHint()).toBe("' next step, ; back, P plays by itself")
+    expect(storyHint()).toBe("' next step, ; back, Space plays by itself")
   })
 
   it('the question stands where the press itself brings the tab to the front, also in a tab that is drawn twice as while developing', () => {
@@ -1789,7 +1789,7 @@ describe('the block that ends the list of steps: "Add a step", its line, and the
   })
 
   describe('the question on the stage card, where the press was made (the look of 5 December 2026: the press changed no pixel of the card)', () => {
-    const STEPPING = "' next step, ; back, P plays by itself"
+    const STEPPING = "' next step, ; back, Space plays by itself"
     const ask = () => host.querySelector<HTMLElement>('[data-testid="work-ask"]')
     const offered = () => [...(ask()?.querySelectorAll<HTMLButtonElement>('button') ?? [])]
     const says = (button: HTMLElement) => button.querySelector('.k-btn__label')?.textContent

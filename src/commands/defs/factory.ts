@@ -8,6 +8,7 @@ import { NO_LUCK, NO_LUCK_IN_A_TOUR } from '../../factory/lucks'
 import { stepsFromRun, stepsFromSelection } from '../../factory/story'
 import { waitingAt } from '../../factory/waits'
 import type { Stop } from '../../factory/waits'
+import { PLAY_KEY } from '../../factory/words/playKey'
 import { factoryOf, hasLoad, isTour, scenariosOf } from '../../model/factory'
 import type { FactoryRun, ID, Scenario, ScenarioChange, ScenarioStart, ScenarioStep, Selection, StationId } from '../../model/types'
 import { FACTORY_LIMITS, LIMITS } from '../../model/validate'
@@ -1034,7 +1035,7 @@ function keepPath(): void {
 
 /**
  * The path the run took, as a scenario's steps. A path needs a run (5.3): with none on the stage (Build, before
- * the first P) the press makes it first, and one that an edit made old is worked out again. A run that takes
+ * the first Play) the press makes it first, and one that an edit made old is worked out again. A run that takes
  * more than its first slice is waited for, as long as the same document and scenario are in hand.
  */
 function scenarioFromPath(): void {
@@ -1435,7 +1436,7 @@ function shellCommands(): CommandDef[] {
 }
 
 /**
- * Play or pause, the key P: what plays is paused, the run and the loops alike. Where nothing plays, the run plays
+ * Play or pause, the key Space: what plays is paused, the run and the loops alike. Where nothing plays, the run plays
  * as always wherever a piece of work would take a step (../../factory/playable.ts). Where it would take none, a
  * run would have nothing to show: there the loops play alone if one would travel (../../sim/loopsPlay.ts), with
  * no run made; a loop that is held says what holds it; and with no loop the run's own Play answers.
@@ -1470,12 +1471,12 @@ function runCommands(): CommandDef[] {
       id: 'run.toggle',
       title: 'Play or pause the scenario',
       group: 'Factory',
-      keys: ['P'],
+      keys: [PLAY_KEY],
       keywords: 'start stop run simulate simulation animate work playback resume halt story',
       duringSwap: true,
       run: playOrPause,
       checked: () => useRun.getState().playing || useLoopsAlone.getState().playing,
-      // "play" typed whole is this command, the key P's, as before "Play all the work from the start" came with its shorter title.
+      // "play" typed whole is this command, the key Space's, as before "Play all the work from the start" came with its shorter title.
       meta: { hint: () => `“${openScenario().name}”`, names: ['Play'] },
     },
     {

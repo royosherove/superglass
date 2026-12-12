@@ -535,7 +535,7 @@ describe('what work waits for, and the fifth view, on the sheet (ai-factory-toc.
 })
 
 describe('the sheet while single-key shortcuts are off', () => {
-  it('has no row of the grammar and no section of the view: the Page keys stay, and the three chords that have Alt in them', () => {
+  it('has no row of the grammar and no section of the view: Space and the Page keys stay, and the three chords that have Alt in them', () => {
     for (const view of loaded()) {
       const sections = sheet(inView(view), false)
       expect(allRows(sections).filter(isGrammarRow), view).toEqual([])
@@ -545,6 +545,8 @@ describe('the sheet while single-key shortcuts are off', () => {
         // What work waits for (ai-factory-toc.md, T7.1): the switch of the signs, and the way to what holds work up now.
         ['factory.waits', ['Alt+W']],
         ['factory.waits.next', ['Alt+G']],
+        // The key of Play is a named key, and no single letter any more.
+        ['run.toggle', ['Space']],
         ['run.stepForward', ['PageDown']],
         ['run.stepBack', ['PageUp']],
         // A breakpoint's keys (src/ui/breakpoints/commands.ts) are no single keys either: they stay, the chord a Mac reaches without fn first.

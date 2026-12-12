@@ -95,17 +95,17 @@ export function onAnotherPlate(layerId: ID, raycaster: Raycaster): boolean {
 }
 
 /** The parts of the editor's state that decide whether name tabs react to the pointer. */
-export type TabScope = Pick<UIState, 'tool' | 'panHeld' | 'gesture' | 'exporting' | 'presenting' | 'diagramTransition'>
+export type TabScope = Pick<UIState, 'tool' | 'gesture' | 'exporting' | 'presenting' | 'diagramTransition'>
 
 /**
  * Whether name tabs take the pointer right now. They do while the pointer is free to select things; they step
- * aside for an armed shape (the click drops it), for the Hand tool and Space (the press pans), and for
+ * aside for an armed shape (the click drops it), for the Hand tool (the press pans), and for
  * whatever gesture or transition is already under way. In front of a room they take none: a press on a name
  * changes the layer in hand, and while presenting the pointer changes nothing (the tab's eye and pin are not
  * drawn then either: ./TabEye.tsx, ./TabPin.tsx).
  */
 export function tabsRespond(scope: TabScope): boolean {
-  if (scope.exporting || scope.presenting || scope.panHeld || scope.gesture !== null || scope.diagramTransition !== null) return false
+  if (scope.exporting || scope.presenting || scope.gesture !== null || scope.diagramTransition !== null) return false
   return scope.tool === 'select' || scope.tool === 'connect'
 }
 

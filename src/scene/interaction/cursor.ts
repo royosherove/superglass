@@ -4,8 +4,6 @@ import type { GestureKind, Tool } from '../../store/uiStore'
 export interface CursorState {
   exporting: boolean
   tool: Tool
-  /** Space is held: dragging pans. */
-  panHeld: boolean
   gesture: GestureKind | null
   /** A pointer is held down on the stage. */
   pressed: boolean
@@ -36,7 +34,7 @@ export function cursorFor(s: CursorState): string {
   if (s.gesture === 'marquee') return 'default'
   // Resizing, rotating, lifting: whoever runs that gesture owns the cursor.
   if (s.gesture) return ''
-  if (s.tool === 'hand' || s.panHeld) return s.pressed ? 'grabbing' : 'grab'
+  if (s.tool === 'hand') return s.pressed ? 'grabbing' : 'grab'
   if (s.tool === 'place' || s.tool === 'connect') return 'crosshair'
   if (s.overDot) return 'crosshair'
   // The cursor of the handle that appears on that end once it is held.

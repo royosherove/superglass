@@ -78,7 +78,7 @@ export function heldByDiagrams(doc: ArchDocument, layerIds: readonly ID[] | unde
     seen.add(id)
     const one = heldByOne(diagrams[id])
     held += one.held
-    reached.push(...one.inside)
+    for (const next of one.inside) reached.push(next)
   }
   return held
 }

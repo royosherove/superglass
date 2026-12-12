@@ -545,7 +545,7 @@ const KEYS: Record<string, string[]> = {
   'agent.chooseModel': [],
   'agent.chooseEffort': [],
   'agent.chooseFolder': [],
-  'flow.toggle': ['P'],
+  'flow.toggle': ['Space'],
   'flow.stop': ['Shift+P'],
   'flow.burst': ['E'],
   'flow.faster': ['.'],
@@ -565,7 +565,7 @@ const KEYS: Record<string, string[]> = {
   'factory.present': ['Shift+5'],
   // Heard first while presenting (the specification's 2.8): hidden commands with keys of their own.
   'factory.present.end': ['Escape'],
-  'run.stepForward.present': ['ArrowRight', 'ArrowDown', 'Enter', 'PageDown', 'Space'],
+  'run.stepForward.present': ['ArrowRight', 'ArrowDown', 'Enter', 'PageDown'],
   'run.stepBack.present': ['ArrowLeft', 'ArrowUp', 'Backspace', 'PageUp'],
   'run.restart.present': ['Home'],
   'factory.lens.next': ['9'],
@@ -587,7 +587,7 @@ const KEYS: Record<string, string[]> = {
   'factory.waits.next': ['Alt+G'],
   'factory.waits.previous': [],
   'factory.stream': [],
-  'run.toggle': ['P'],
+  'run.toggle': ['Space'],
   'run.restart': ['Shift+P'],
   'run.stepForward': ["'"],
   'run.stepForward.page': ['PageDown'],
@@ -792,7 +792,7 @@ describe('default keys', () => {
       // One key, two interfaces (ai-factory-core.md, 1.5): Basic's data flow runs only in Basic and the playback
       // of a scenario only in AI factory, so the two of a pair are never enabled together. Named pair by pair:
       // any other command that lands on one of these keys fails this test like any other clash.
-      P: ['flow.toggle', 'run.toggle'],
+      Space: ['flow.toggle', 'run.toggle'],
       'Shift+P': ['flow.stop', 'run.restart'],
       E: ['flow.burst', 'run.sendOne'],
       '.': ['flow.faster', 'run.faster'],
@@ -811,7 +811,7 @@ describe('default keys', () => {
     const pairs = chordConflicts()
       .map((c) => ({ chord: c.chord, ids: c.ids.filter((id) => !id.endsWith('.present')) }))
       .filter((c) => c.ids.some((id) => /^(run|flow)\./.test(id)))
-    expect(pairs.map((c) => c.chord).sort()).toEqual([',', '.', 'E', 'P', 'PageDown', 'PageUp', 'Shift+P'])
+    expect(pairs.map((c) => c.chord).sort()).toEqual([',', '.', 'E', 'PageDown', 'PageUp', 'Shift+P', 'Space'])
     const was = useUI.getState()
     const doc = useDoc.getState().doc
     const someShape = Object.keys(doc.nodes)[0]
@@ -950,7 +950,7 @@ const CORE_ROWS: readonly CoreRow[] = [
   { id: 'factory.waits', title: WAITS_TITLE, chords: ['Alt+W'] },
   { id: 'factory.waits.next', title: 'Go to what holds work up now', chords: ['Alt+G'] },
   { id: 'factory.stream', title: PLAY_ALL_TITLE, chords: [] },
-  { id: 'run.toggle', title: 'Play or pause the scenario', chords: ['P'] },
+  { id: 'run.toggle', title: 'Play or pause the scenario', chords: ['Space'] },
   { id: 'run.restart', title: 'Back to the start', chords: ['Shift+P'] },
   { id: 'run.stepForward', title: 'Next step', chords: ["'", 'PageDown'] },
   { id: 'run.stepBack', title: 'Previous step', chords: [';', 'PageUp'] },

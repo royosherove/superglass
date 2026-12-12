@@ -110,7 +110,6 @@ function load(nodes: NodeSpec[], edges: Array<[string, string, string]> = []): v
     diagramTransition: null,
     editing: null,
     gesture: null,
-    panHeld: false,
     exporting: false,
     toasts: [],
   })
@@ -1878,17 +1877,14 @@ describe('a press on a piece of work of a run', () => {
       expect(followed).not.toHaveBeenCalled()
     }
 
-    it('with the Hand tool, or with Space held: the view pans wherever the press lands', () => {
+    it('with the Hand tool: the view pans wherever the press lands', () => {
       const setInputEnabled = watchCamera()
       ui().setTool('hand')
       scene = under(work, shape('b'))
       pressAndDrag(300, 0, 380, 80)
       fire('pointerup', 380, 80)
-      useUI.setState({ tool: 'select', panHeld: true })
-      pressAndDrag(300, 0, 380, 80)
-      fire('pointerup', 380, 80)
       leftAlone()
-      expect(took).toHaveLength(2)
+      expect(took).toHaveLength(1)
       expect(setInputEnabled).not.toHaveBeenCalled()
       expect(pos('b')).toEqual({ x: 300, z: 0 })
     })
@@ -2275,27 +2271,6 @@ describe('the connection dots while a name is being typed', () => {
     fire('pointerup', 0, 0)
     expect(Object.values(doc().edges).some((e) => e.source.nodeId === 'b' && e.target.nodeId === 'a')).toBe(true)
     expect(shapeCount()).toBe(3)
-  })
-})
-
-describe('Space while presenting', () => {
-  afterEach(() => useUI.setState({ presenting: false, panHeld: false }))
-
-  /** Space pressed with nothing in focus and no pointer down, as a keyboard sends it. */
-  function space(): KeyboardEvent {
-    const event = new KeyboardEvent('keydown', { key: ' ', code: 'Space', bubbles: true, cancelable: true })
-    document.body.dispatchEvent(event)
-    return event
-  }
-
-  it('is left to the command that turns the slide: the view is not held for a drag, and is again when presenting is over', () => {
-    useUI.setState({ presenting: true })
-    // Not prevented: the commands hear it on the window, where "next" stands on Space.
-    expect(space().defaultPrevented).toBe(false)
-    expect(ui().panHeld).toBe(false)
-    useUI.setState({ presenting: false })
-    expect(space().defaultPrevented).toBe(true)
-    expect(ui().panHeld).toBe(true)
   })
 })
 
@@ -2973,12 +2948,9 @@ describe('a press on an empty place, by the person’s table of gestures', () =>
       useUI.setState({ exporting: false })
     })
 
-    it('the Hand tool and Space: the camera pans by its own map', () => {
+    it('the Hand tool: the camera pans by its own map', () => {
       ui().setTool('hand')
       still(() => pressAndDrag(-100, -60, 20, 60))
-      useUI.setState({ tool: 'select', panHeld: true })
-      still(() => pressAndDrag(-100, -60, 20, 60))
-      useUI.setState({ panHeld: false })
     })
 
     it('the Connect tool', () => {

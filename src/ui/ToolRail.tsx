@@ -41,7 +41,6 @@ export function ToolRail() {
   useRegistryVersion()
   const tool = useUI((s) => s.tool)
   const placing = useUI((s) => s.placing)
-  const panHeld = useUI((s) => s.panHeld)
   // The pictures are the diagram's: a theme switch (from the library, a hotkey, undo) redraws the rail.
   const themeId = useShapeTheme()
   const used = useLastUsed()
@@ -95,8 +94,7 @@ export function ToolRail() {
             icon={<MousePointer2 />}
             label="Select. Pick, move and resize things"
             shortcut={chordOf('tool.select')}
-            // While Space is held the hand is in charge, whatever tool is chosen.
-            active={tool === 'select' && !panHeld}
+            active={tool === 'select'}
             tooltipSide="right"
             data-rail="select"
             onClick={() => chooseTool('select')}
@@ -106,7 +104,7 @@ export function ToolRail() {
             icon={<Hand />}
             label="Hand. Drag to move around the diagram"
             shortcut={chordOf('tool.hand')}
-            active={tool === 'hand' || panHeld}
+            active={tool === 'hand'}
             tooltipSide="right"
             data-rail="hand"
             onClick={() => chooseTool('hand')}
@@ -116,7 +114,7 @@ export function ToolRail() {
             icon={<MoveUpRight />}
             label="Connect. Drag from one shape to another"
             shortcut={chordOf('tool.connect')}
-            active={tool === 'connect' && !panHeld}
+            active={tool === 'connect'}
             tooltipSide="right"
             data-rail="connect"
             onClick={() => chooseTool('connect')}

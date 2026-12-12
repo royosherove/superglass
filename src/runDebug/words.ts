@@ -91,7 +91,7 @@ export const SET_ONE_FIRST = 'Set a breakpoint first: right click a shape'
 export const NONE_AHEAD = 'No work arrives at a breakpoint after this moment.'
 /**
  * Why "Go on to the next breakpoint" is greyed in Basic: its data flow keeps no record to look ahead in, so it
- * is played to the next one. `key`: the key that plays it, as a key is written ("P"); undefined while it has
+ * is played to the next one. `key`: the key that plays it, as a key is written ("Space"); undefined while it has
  * none (single-key shortcuts are off), where a sentence that names a key would send a person to a dead one.
  */
 export function inBasicPlay(key: string | undefined): string {

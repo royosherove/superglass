@@ -1,4 +1,5 @@
 import { clipLength } from '../../../export/dialog/settings'
+import { PLAY_KEY } from '../../../factory/words/playKey'
 import type { Movie } from '../../../model/movie'
 
 /**
@@ -18,8 +19,8 @@ export const EXPORT = 'Export'
 export const BACK_TO_PATH = 'Back to the path'
 export const NOT_NOW = 'Not now'
 /** Under the buttons: what Play does to the page and the keys that hold while the interface is away. */
-export const PLAY_SAYS = 'Play hides everything but the film. P pauses, Esc ends.'
-export const PAUSE_TO_MOVE = 'Pause (P) to move the camera.'
+export const PLAY_SAYS = `Play hides everything but the film. ${PLAY_KEY} pauses, Esc ends.`
+export const PAUSE_TO_MOVE = `Pause (${PLAY_KEY}) to move the camera.`
 export const CAMERA_YOURS = 'The camera is yours. Add this view, or play to go back to the path.'
 
 /** What a new movie of a story is called: the story's name, then what it is. */

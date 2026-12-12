@@ -197,7 +197,7 @@ export function ConnectionDots() {
   const hostId = useVisuals((s) => s.dotHostId)
   const carriedId = useVisuals((s) => s.carriedTo?.nodeId ?? null)
   const selectedId = useUI((s) => (s.selection.nodeIds.length === 1 ? s.selection.nodeIds[0] : null))
-  const atRest = useUI((s) => s.tool === 'select' && s.gesture === null && !s.panHeld && s.diagramTransition === null)
+  const atRest = useUI((s) => s.tool === 'select' && s.gesture === null && s.diagramTransition === null)
   if (!atRest && !carriedId) return null
   const atHandOrSelected = [hostId, selectedId].filter((id): id is ID => id !== null)
   const ids = carriedId ? [carriedId] : [...new Set(atHandOrSelected)]

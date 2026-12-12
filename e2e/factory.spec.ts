@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { openApp, ui } from './helpers.ts'
+import { PLAY_KEY } from './keys.ts'
 
 /** The run on the stage, as the runtime has it. */
 const run = (page: Page) =>
@@ -79,19 +80,19 @@ test.describe('the AI factory interface', () => {
     expect(errors).toEqual([])
   })
 
-  test('P plays the scenario and the piece of work comes to an end; the apostrophe steps', { tag: '@smoke' }, async ({ page }) => {
+  test('Space plays the scenario and the piece of work comes to an end; the apostrophe steps', { tag: '@smoke' }, async ({ page }) => {
     const errors = await openApp(page, 'sample=ticket-to-pull-request&mode=2d')
     await factoryReady(page)
-    // Build says which part of the scenario P plays: the lead, one piece of work. Build can load after the run's
-    // store, and a P pressed before it plays the whole load, which Build pauses as it comes.
+    // Build says which part of the scenario Space plays: the lead, one piece of work. Build can load after the run's
+    // store, and a Space pressed before it plays the whole load, which Build pauses as it comes.
     await page.waitForFunction(() => !!window.__app.factory.build)
-    await page.keyboard.press('p')
+    await page.keyboard.press(PLAY_KEY)
     await factoryReady(page, true)
     const playing = await run(page)
     expect(playing.started).toBe(1)
     expect(playing.done).toBe(1)
     expect(playing.beats).toBeGreaterThan(5)
-    await page.keyboard.press('p')
+    await page.keyboard.press(PLAY_KEY)
     await page.waitForTimeout(300)
     expect((await run(page)).playing).toBe(false)
 
@@ -114,9 +115,9 @@ test.describe('the AI factory interface', () => {
   test('an old diagram with nothing set runs as it is, and changing a number works the run out again', async ({ page }) => {
     const errors = await openApp(page, 'sample=tiny&mode=2d')
     await factoryReady(page)
-    await page.keyboard.press('p')
+    await page.keyboard.press(PLAY_KEY)
     await factoryReady(page, true)
-    await page.keyboard.press('p')
+    await page.keyboard.press(PLAY_KEY)
     const before = await run(page)
     expect(before.done).toBe(1)
     // Nothing was written into the document to make it run.

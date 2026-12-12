@@ -81,7 +81,7 @@ Tokens the kit added to `tokens.css`: `--control-h-sm` (24px) and `--danger-soft
 
 ## 2. Keyboard and focus contract
 
-The app binds bare keys to the stage (Tab selects the next shape, Enter opens the options of the selected shape or connector, arrows nudge or pan, Space pans,
+The app binds bare keys to the stage (Tab selects the next shape, Enter opens the options of the selected shape or connector, arrows nudge or pan, Space plays,
 letters pick tools) in one listener on `window`. The kit makes chrome coexist with that. You get all of this for
 free by using kit controls; you only need to know it.
 
@@ -135,7 +135,7 @@ field's.
 - **From the keyboard** (Tab to the button, then Enter, Space or an arrow): after Esc, focus is on the trigger again,
   ring visible. The next Esc returns the keyboard to the stage.
 - **With the mouse, or by a hotkey while nothing had focus:** after Esc the keyboard is back with the stage at once.
-  The clicked button never had keyboard focus (rule 1), so it does not get it now: arrows nudge, Space pans, Enter
+  The clicked button never had keyboard focus (rule 1), so it does not get it now: arrows nudge, Space plays, Enter
   edits.
 
 This holds for `Dialog`, `Popover`, `Flyout`, `ColorField`, `MenuButton` and `Select`. A `Select` inside a popover,
@@ -288,7 +288,7 @@ tooltip takes it for the long press and keeps the browser's page menu from openi
 A chord as key caps: ⇧ ⌘ Z on macOS, Ctrl Shift Z elsewhere. Props: `chord` (required), `className`.
 
 ```tsx
-<span>Hold <Kbd chord="Space" /> and drag to pan</span>
+<span><Kbd chord="H" /> for the Hand tool</span>
 ```
 
 ### MenuButton, MenuBar, ContextMenu

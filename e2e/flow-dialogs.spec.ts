@@ -1,12 +1,13 @@
 import { expect, test } from '@playwright/test'
 import { TECH } from '../src/name.mjs'
 import { openApp, ui } from './helpers.ts'
+import { PLAY_KEY } from './keys.ts'
 
 test.describe('data flow and dialogs', () => {
-  test('P plays the data flow and Shift+P stops it', { tag: '@smoke' }, async ({ page }) => {
+  test('Space plays the data flow and Shift+P stops it', { tag: '@smoke' }, async ({ page }) => {
     // Data flow belongs to the Basic interface; in AI factory the same keys play the scenario.
     const errors = await openApp(page, 'app=basic&sample=kitchen&mode=3d')
-    await page.keyboard.press('p')
+    await page.keyboard.press(PLAY_KEY)
     await page.waitForTimeout(2500)
     const playing = await page.evaluate(() => {
       const s = window.__app.sim.useSim.getState()

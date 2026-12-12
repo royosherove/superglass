@@ -5,6 +5,7 @@ import { saidName } from '../src/drop/words.ts'
 import { BASIC, CLASSIC_BARS_HERE, CONNECT, EXAMPLE_IN_FRONT, landsConnected, landsInTheMiddle, MORE_ROWS, NOTHING_TO_PLAY, nothingToPlayFrom, PLACE_SAYS, PLAY, scenarioIs, SHAPE, TEXT, TOOLS } from '../src/factory/words/leanLines.ts'
 import { TO_CLASSIC, TO_SIMPLE } from '../src/factory/words/shellSwitch.ts'
 import { ALONE_KEY, byCategory, drag, edgeCount, ENTER_WORD, lastNodeIds, nodeCount, openApp, settled, shapeOnPage, ui, viewAtRest } from './helpers.ts'
+import { PLAY_KEY } from './keys.ts'
 
 /*
  * THE TOOL LINE OF THE SIMPLE UI (UI-v2; the owner's request 122, step 6 of its design): one line of worded
@@ -886,7 +887,7 @@ test('the classic UI is what it was (a guard): no tool line, the class never on 
 
 /*
  * "PLAY" ON THE TOOL LINE, AND BUILD's RUN BAR. In Build the line's fourth button plays one piece of work, by the
- * command of the key P: grey, and saying why, until a connector that work travels along leads on from the shape
+ * command of the key Space: grey, and saying why, until a connector that work travels along leads on from the shape
  * at which the work would start. With it there the classic run bar is not on Build's drawing until a run is on
  * the stage; where Build has its classic bars, and in the classic UI, the bar stands at rest as it did.
  */
@@ -972,7 +973,7 @@ test('“Play” is grey where the one piece of work would start at a shape that
   expect(errors).toEqual([])
 })
 
-test('no run bar lies on Build’s drawing before the first Play, on the example, flat and in 3D; where Build has its classic bars the run bar stands at rest, and is gone again with them; a press on “Play” plays: the button is lit under the same word and the run bar comes; a second press pauses, and the button stands, live; the key P does the same; “Play” is whole on the line at 150 per cent in a window 1,024 px wide', async ({ page }) => {
+test('no run bar lies on Build’s drawing before the first Play, on the example, flat and in 3D; where Build has its classic bars the run bar stands at rest, and is gone again with them; a press on “Play” plays: the button is lit under the same word and the run bar comes; a second press pauses, and the button stands, live; the key Space does the same; “Play” is whole on the line at 150 per cent in a window 1,024 px wide', async ({ page }) => {
   const errors = await opened(page, LEAN.replace('mode=2d', 'mode=3d'))
   const atRest = async (where: string) => expect([await page.locator(RUN_BAR).count(), await runNow(page), await playIsGrey(page)], `${where}: no run bar, no run, and “Play” is live`).toEqual([0, [false, false], false])
   await atRest('the example, in 3D')
@@ -1001,11 +1002,11 @@ test('no run bar lies on Build’s drawing before the first Play, on the example
   await playing(false)
   await expect(play).toHaveAttribute('aria-pressed', 'false')
   expect([await playIsGrey(page), await play.locator('.k-btn__label').innerText(), await page.locator(RUN_BAR).count()], 'paused: the button stands under its word, live, and the run bar stays').toEqual([false, PLAY, 1])
-  // The key P does what it did, and the button follows it.
-  await page.keyboard.press('p')
+  // The key Space does what it did, and the button follows it.
+  await page.keyboard.press(PLAY_KEY)
   await playing(true)
   await expect(play).toHaveAttribute('aria-pressed', 'true')
-  await page.keyboard.press('p')
+  await page.keyboard.press(PLAY_KEY)
   await playing(false)
   await expect(play).toHaveAttribute('aria-pressed', 'false')
 

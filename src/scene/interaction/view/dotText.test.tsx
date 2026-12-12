@@ -114,7 +114,6 @@ beforeEach(() => {
     diagramTransition: null,
     editing: null,
     gesture: null,
-    panHeld: false,
   })
   root = createRoot(document.createElement('canvas'))
   const renderer = {

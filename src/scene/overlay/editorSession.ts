@@ -256,7 +256,7 @@ export function runEditorSession(target: EditingTarget, box: HTMLElement, input:
       close()
       return
     }
-    // Plain typing never reaches the stage's single-key shortcuts or its Space-to-pan.
+    // Plain typing never reaches the stage's single-key shortcuts or the key of Play.
     e.stopPropagation()
   }
   const onKeyUp = (e: KeyboardEvent) => {

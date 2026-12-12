@@ -4,7 +4,7 @@ import type { FactoryGraph, Station } from './engine/types'
 import type { Scenario } from '../model/types'
 
 /*
- * WHETHER A PIECE OF WORK CAN BE PLAYED: what Play asks before it plays a run (the tool line's “Play”, and the key P).
+ * WHETHER A PIECE OF WORK CAN BE PLAYED: what Play asks before it plays a run (the tool line's “Play”, and the key of Play).
  * Work travels along a hand-off, the connector of the role "flow": a call, a resource in use and a plain
  * relationship carry none. “Play” plays one piece of work, and the engine starts it at one shape: where the
  * scenario in hand says, else where the drawing says that work starts (`leadEnters`). So a drawing can play

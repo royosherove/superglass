@@ -38,7 +38,7 @@ function subscribe(listener: () => void): () => void {
  * or panned.
  */
 function pressIsFree(ui: UIState): boolean {
-  return ui.hoveredNodeId === null && ui.tool === 'select' && ui.gesture === null && !ui.panHeld
+  return ui.hoveredNodeId === null && ui.tool === 'select' && ui.gesture === null
 }
 
 /** The half-shown connector the pointer is on, or null: none while a press there would not be its own. */

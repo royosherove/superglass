@@ -1,6 +1,7 @@
 import { expect } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { drawnInSoftware, openApp, viewAtRest } from './helpers.ts'
+import { PLAY_KEY } from './keys.ts'
 
 /**
  * THE ROAD TO A PAUSED BREAKPOINT WHERE THE WATCH WINDOW STANDS, and what stands on it: read by the window’s two browser
@@ -87,7 +88,7 @@ export async function playToTheStop(page: Page, pauses: 1 | 2): Promise<void> {
   const id = await reviewAgent(page)
   await page.evaluate((node) => window.__app.useUI.getState().select({ nodeIds: [node], edgeIds: [] }), id)
   await page.keyboard.press('Alt+p')
-  for (let pause = 0; pause < pauses; pause++) await toNextStop(page, 'p')
+  for (let pause = 0; pause < pauses; pause++) await toNextStop(page, PLAY_KEY)
   await expect(page.getByText(pauses === 2 ? /^Paused at Review agent: pull request 10\./ : /^Paused at Review agent/).first()).toBeVisible()
   await expect.poll(() => stopMark(page)).not.toBeNull()
   // The shape comes into view by the least move and the mark beats as the run stops: what is read of the stage is read after that.
@@ -171,7 +172,7 @@ export async function toTheStopInside(page: Page, mode: '2d' | '3d'): Promise<st
   await page.setViewportSize({ width: 1280, height: 720 })
   const errors = await openApp(page, `${FACTORY}&mode=${mode}`)
   await runIsReady(page)
-  // Inside as a person goes: “Review agent” selected, the “Open” of its tools; then a press on the shape there, its breakpoint by the key, P.
+  // Inside as a person goes: “Review agent” selected, the “Open” of its tools; then a press on the shape there, its breakpoint by the key, Space.
   const outside = await reviewAgent(page)
   await page.evaluate((node) => window.__app.useUI.getState().select({ nodeIds: [node], edgeIds: [] }), outside)
   await page.getByTestId('selection-toolbar').locator('button', { hasText: 'Open' }).first().click()
@@ -183,7 +184,7 @@ export async function toTheStopInside(page: Page, mode: '2d' | '3d'): Promise<st
   await page.mouse.move(at.x, at.y, { steps: 6 })
   await page.mouse.click(at.x, at.y)
   await page.keyboard.press('Alt+p')
-  await toNextStop(page, 'p')
+  await toNextStop(page, PLAY_KEY)
   await expect(messageInside(page)).toBeVisible()
   await expect.poll(() => stopMark(page)).not.toBeNull()
   await viewAtRest(page)

@@ -2,6 +2,7 @@ import { useCallback, useLayoutEffect, useMemo, useRef, useState, useSyncExterna
 import type { FocusEvent, RefObject } from 'react'
 import { baselineReader, engine, factoryGraph, formatClock, runReader, useRun } from '../../../../factory'
 import type { FactoryGraph, Station } from '../../../../factory/engine/types'
+import { PLAY_KEY } from '../../../../factory/words/playKey'
 import { subDiagramsOf, trailOf } from '../../../../model/diagrams'
 import { TONE_COLORS } from '../../../../model/factory'
 import type { ArchDocument, DiagramContent, FactoryRun, ID, Seconds } from '../../../../model/types'
@@ -27,7 +28,7 @@ import { selectStation } from '../session'
 
 const DAY = 86_400
 
-const NO_RUN = 'There is no run yet. Press P to play this scenario.'
+const NO_RUN = `There is no run yet. Press ${PLAY_KEY} to play this scenario.`
 const WORKING = 'Working it out…'
 
 interface Drawn {

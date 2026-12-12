@@ -349,7 +349,7 @@ export interface EmptyWords {
   hint: string
   /** The one action offered: try the factory (`run.toggle`), or open the examples (`file.examples`). */
   action: 'try' | 'examples'
-  /** The hint goes on with the key that tries the factory ("Press P to try it."): work has somewhere to start. */
+  /** The hint goes on with the key that tries the factory ("Press Space to try it."): work has somewhere to start. */
   invites: boolean
 }
 

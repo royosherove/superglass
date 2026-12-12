@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { nodeCount, openApp, shapeOnPage, stageKnowsOfPointer, viewAtRest } from './helpers.ts'
+import { PLAY_KEY } from './keys.ts'
 
 /*
  * A name keeps its place under its shape when "Shapes show" changes. Before, a change of "Shapes show" from
@@ -254,7 +255,7 @@ async function handsOff(page: Page): Promise<void> {
  */
 async function runAtItsStartWithItsCard(page: Page): Promise<void> {
   const card = page.getByTestId('run-debug-card')
-  await page.keyboard.press('p')
+  await page.keyboard.press(PLAY_KEY)
   await page.waitForFunction(() => window.__app.factory.useRun.getState().playing === true)
   // Back at its start the run has no card: the card's own key brings it to the run that stands there.
   await page.keyboard.press('Shift+P')
@@ -395,12 +396,12 @@ for (const shell of ['classic', 'simple'] as const) {
 
 test('the five choices that need a run move no name either: the classic UI, flat, after P', async ({ page }) => {
   await closeRow(page, 'classic')
-  await page.keyboard.press('p')
+  await page.keyboard.press(PLAY_KEY)
   await page.waitForFunction(() => {
     const run = window.__app.factory.useRun.getState()
     return run.status === 'ready' && run.run !== null
   })
-  if (await page.evaluate(() => window.__app.factory.useRun.getState().playing)) await page.keyboard.press('p')
+  if (await page.evaluate(() => window.__app.factory.useRun.getState().playing)) await page.keyboard.press(PLAY_KEY)
   await expect.poll(() => page.evaluate(() => window.__app.factory.useRun.getState().playing)).toBe(false)
   const nothing = await atRest(page, 'none')
   const met: string[] = []
@@ -545,7 +546,7 @@ test('with Numbers chosen a run moves no name that it does not move with nothing
     const before = numbers ? await nextChoice(page) : nothing
     expect(before.names).toEqual(nothing.names)
     const from = await stretchInHand(page)
-    await page.keyboard.press('p')
+    await page.keyboard.press(PLAY_KEY)
     await page.waitForFunction(() => window.__app.factory.useRun.getState().playing === true)
     await page.waitForFunction(
       () => {

@@ -292,7 +292,7 @@ describe('the buttons of the card', () => {
 
   it('each shows the key that works, read from its command', () => {
     const keys = (command: string) => button(command).getAttribute('aria-keyshortcuts')
-    expect([STEP_BACK, 'run.toggle', STEP_OVER, STEP_INTO, STEP_OUT, 'debug.pov'].map(keys)).toEqual(['Alt+,', 'P', 'Alt+.', 'Alt+Shift+.', 'Alt+Shift+,', 'Alt+V'])
+    expect([STEP_BACK, 'run.toggle', STEP_OVER, STEP_INTO, STEP_OUT, 'debug.pov'].map(keys)).toEqual(['Alt+,', 'Space', 'Alt+.', 'Alt+Shift+.', 'Alt+Shift+,', 'Alt+V'])
     // The caps are of the chord a Mac reaches without fn; F8 steps over as before and is not the key shown.
     expect([...button(STEP_OVER).querySelectorAll('.k-kbd__key')].map((cap) => cap.textContent)).toEqual(['Alt', '.'])
   })

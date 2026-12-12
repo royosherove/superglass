@@ -90,10 +90,10 @@ describe('what is told of the tutorial in hand', () => {
   })
 
   it('reads a key as the card reads it at this moment: another with single-key shortcuts off', () => {
-    expect(lineOf(at(firstSteps, 5), '6. ')).toContain('press P (“')
+    expect(lineOf(at(firstSteps, 6), '7. ')).toContain('press 3 (“')
     setSingleKeysEnabled(false)
-    const off = lineOf(at(firstSteps, 5), '6. ')
-    expect(off).not.toContain('press P (“')
+    const off = lineOf(at(firstSteps, 6), '7. ')
+    expect(off).not.toContain('press 3 (“')
     expect(off).toMatch(/Keys: (press \S+ \(“|choose “)/)
   })
 

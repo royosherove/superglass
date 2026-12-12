@@ -43,7 +43,7 @@ beforeEach(() => {
   vi.useFakeTimers()
   page.stands = true
   page.onStage = true
-  useUI.setState({ appMode: 'factory', tool: 'select', gesture: null, panHeld: false, exporting: false, waitCard: null })
+  useUI.setState({ appMode: 'factory', tool: 'select', gesture: null, exporting: false, waitCard: null })
   stop = followPointer()
   told = vi.fn<() => void>()
   untold = onBreakMark(told)
@@ -96,8 +96,8 @@ describe('the pointer at the mark of a stop', () => {
     page.onStage = false
     quiet()
     page.onStage = true
-    for (const patch of [{ tool: 'connect' }, { gesture: { kind: 'pan' } }, { panHeld: true }, { waitCard: { node: 'review' } }, { appMode: 'basic' }] as const) {
-      useUI.setState({ appMode: 'factory', tool: 'select', gesture: null, panHeld: false, waitCard: null })
+    for (const patch of [{ tool: 'connect' }, { gesture: { kind: 'pan' } }, { waitCard: { node: 'review' } }, { appMode: 'basic' }] as const) {
+      useUI.setState({ appMode: 'factory', tool: 'select', gesture: null, waitCard: null })
       useUI.setState(patch as never)
       quiet()
     }

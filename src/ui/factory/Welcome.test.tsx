@@ -3,12 +3,12 @@ import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import type { Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { allCommands } from '../../commands/registry'
+import { allCommands, installHotkeys, registerCommands, unregisterCommands } from '../../commands/registry'
+import { PLAY_KEY } from '../../factory/words/playKey'
 import { createDocument } from '../../model/defaults'
 import { useKeeping } from '../../persistence/status'
 import { FIRST_RUN_SAMPLE, loadSample } from '../../samples'
 import { openSample } from '../../samples/browser/open'
-import { spaceMeansPan } from '../../scene/interaction/keys'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { registerFactoryView } from './slots'
@@ -69,16 +69,15 @@ function key(el: Element, name: string, more: KeyboardEventInit = {}): KeyboardE
   return event
 }
 
-/** Space pressed on `el`, with what the stage makes of it: it listens on the document, after the card. */
-function space(el: Element, more: KeyboardEventInit = {}): { event: KeyboardEvent; pans: boolean | null } {
-  let pans: boolean | null = null
-  const stage = (e: KeyboardEvent) => {
-    pans = !e.defaultPrevented && spaceMeansPan(e, false)
-  }
-  document.addEventListener('keydown', stage)
+/** Space pressed on `el`, with what the page's hotkeys make of it: they listen on the window, after the card. */
+function space(el: Element, more: KeyboardEventInit = {}): { event: KeyboardEvent; plays: boolean } {
+  let plays = false
+  registerCommands([{ id: 'test.play', title: 'Play', group: 'Factory', keys: [PLAY_KEY], run: () => void (plays = true) }])
+  const uninstall = installHotkeys(window)
   const event = key(el, ' ', { code: 'Space', ...more })
-  document.removeEventListener('keydown', stage)
-  return { event, pans }
+  uninstall()
+  unregisterCommands(['test.play'])
+  return { event, plays }
 }
 
 beforeEach(() => {
@@ -181,14 +180,14 @@ describe('what the card says', () => {
     expect(card()?.querySelector('h2')?.textContent).toBe('AI factory')
     expect(card()?.querySelector('p')?.textContent).toBe(
       'Seven views of this diagram: Build, Story, Simulate, Observe, Bottleneck, Movie, Phases. Shift+1 to Shift+4 and Alt+Shift+5 move between the first five; Movie and Phases are in the strip of tabs and in Factory, Views. ' +
-        'Shift+0 is Basic. P plays one piece of work through what you drew.',
+        'Shift+0 is Basic. Space plays one piece of work through what you drew.',
     )
     expect(openButton().querySelector('.k-btn__label')?.textContent).toBe('Open Agent platform 2027')
     expect(notNow().querySelector('.k-btn__label')?.textContent).toBe('Not now')
   })
 
   it('says the same five whatever the fifth view registers or takes back', () => {
-    const FIVE = `${viewsSentence(['build', 'story', 'simulate', 'observe', 'bottleneck', 'movie', 'phases'])} Shift+0 is Basic. P plays one piece of work through what you drew.`
+    const FIVE = `${viewsSentence(['build', 'story', 'simulate', 'observe', 'bottleneck', 'movie', 'phases'])} Shift+0 is Basic. Space plays one piece of work through what you drew.`
     let takeBack = () => {}
     act(() => {
       takeBack = registerFactoryView('bottleneck', { Card: () => null })
@@ -208,7 +207,7 @@ describe('what the card says', () => {
       load('restored')
       const FOUR =
         'Six views of this diagram: Build, Story, Simulate, Observe, Movie, Phases. Shift+1 to Shift+4 move between the first four; Movie and Phases are in the strip of tabs and in Factory, Views. ' +
-        'Shift+0 is Basic. P plays one piece of work through what you drew.'
+        'Shift+0 is Basic. Space plays one piece of work through what you drew.'
       expect(card()?.querySelector('p')?.textContent).toBe(FOUR)
       let takeBack = () => {}
       act(() => {
@@ -216,7 +215,7 @@ describe('what the card says', () => {
       })
       expect(card()?.querySelector('p')?.textContent).toBe(
         'Seven views of this diagram: Build, Story, Simulate, Observe, Bottleneck, Movie, Phases. Shift+1 to Shift+4 and Alt+Shift+5 move between the first five; Movie and Phases are in the strip of tabs and in Factory, Views. ' +
-          'Shift+0 is Basic. P plays one piece of work through what you drew.',
+          'Shift+0 is Basic. Space plays one piece of work through what you drew.',
       )
       // And four again when the card is taken back.
       act(() => takeBack())
@@ -292,35 +291,37 @@ describe('the keyboard', () => {
     expect(card()).not.toBeNull()
   })
 
-  it('leaves Space to the stage: it presses no button, the keyboard goes back to the stage and the card stays', () => {
+  it('leaves Space to Play: it presses no button, the keyboard goes back to the stage, the card stays and Play turns', () => {
     load('restored')
-    const { event, pans } = space(openButton())
+    const { event, plays } = space(openButton())
     // No button has the focus when the key comes up, so none is pressed: the person's diagram stays.
     expect(document.activeElement).toBe(document.body)
     expect(card()).not.toBeNull()
     expect(useDoc.getState().doc.name).toBe('My own diagram')
-    // Not cancelled by the card: the stage takes this very press as the key that holds the view for panning.
-    expect(event.defaultPrevented).toBe(false)
-    expect(pans).toBe(true)
+    // The page's hotkeys take this very press, from a button that no longer has the keyboard, and swallow it.
+    expect(plays).toBe(true)
+    expect(event.defaultPrevented).toBe(true)
   })
 
-  it('leaves Space to the stage on "Not now" too, and with Shift held', () => {
+  it('leaves Space to Play on "Not now" too; with Shift held nothing plays and no button is pressed', () => {
     load('restored')
     act(() => notNow().focus())
-    const { pans } = space(notNow(), { shiftKey: true })
+    expect(space(notNow()).plays).toBe(true)
+    act(() => notNow().focus())
+    const { plays } = space(notNow(), { shiftKey: true })
     expect(document.activeElement).toBe(document.body)
-    expect(pans).toBe(true)
+    expect(plays).toBe(false)
     expect(card()).not.toBeNull()
   })
 
-  it('lets no Space press a button with Control, Alt or Meta held either, where the stage has no use for the key', () => {
+  it('lets no Space press a button with Control, Alt or Meta held either, where no command has a use for the key', () => {
     load('restored')
     for (const held of [{ ctrlKey: true }, { altKey: true }, { metaKey: true }]) {
       act(() => openButton().focus())
-      const { event, pans } = space(openButton(), held)
+      const { event, plays } = space(openButton(), held)
       // Cancelled, so the browser does not press the button it was on; and off the button when the key comes up.
       expect(event.defaultPrevented).toBe(true)
-      expect(pans).toBe(false)
+      expect(plays).toBe(false)
       expect(document.activeElement).toBe(document.body)
       expect(card()).not.toBeNull()
     }

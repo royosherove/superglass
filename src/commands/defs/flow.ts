@@ -1,3 +1,4 @@
+import { PLAY_KEY } from '../../factory/words/playKey'
 import { liveMark } from '../../sim/bar/feedText'
 import { HANDLE } from '../../sim/handle'
 import { useLiveFeed } from '../../sim/liveFeed'
@@ -104,7 +105,7 @@ function basicFlowCommands(): CommandDef[] {
       id: 'flow.toggle',
       title: 'Play data flow',
       group: 'Flow',
-      keys: ['P'],
+      keys: [PLAY_KEY],
       keywords: 'pause start run simulate simulation animate packets traffic toggle',
       run: () => useSim.getState().toggle(),
       checked: () => useSim.getState().playing,

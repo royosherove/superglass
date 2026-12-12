@@ -70,6 +70,11 @@ export interface FlatOptions {
    * the hearer of whoever makes the drawing's text. Default: whoever makes an export now, as an export's drawer asks.
    */
   tell?: Hears
+  /**
+   * Asked before each shape and each connector is built, and by the router before each connector that it routes:
+   * for a builder that must not work past a bound. What it throws ends the build.
+   */
+  whileWorking?: () => void
 }
 
 export const DEFAULT_PADDING = 40
@@ -505,6 +510,7 @@ export function buildFlatDiagram(doc: ArchDocument, options: FlatOptions = {}): 
 
   const nodes = new Map<ID, NodeItem>()
   for (const raw of Object.values(doc.nodes)) {
+    options.whileWorking?.()
     const layer = byId.get(raw.layerId)
     if (!layer || (shown && !shown.has(raw.id))) continue
     const node = soundNode(raw)
@@ -516,7 +522,7 @@ export function buildFlatDiagram(doc: ArchDocument, options: FlatOptions = {}): 
   // Zones are backgrounds: they go under everything else on their layer (the sort is stable).
   for (const layer of layers) layer.shapes.sort((a, b) => Number(b.kind === 'zone') - Number(a.kind === 'zone'))
 
-  const routes = getRoutes(doc)
+  const routes = getRoutes(doc, options.whileWorking)
   // The connectors of which one end is on the page, each with that end: the layer of the other is hidden on the
   // drawing. Layers that were asked for stand alone: a line that fades toward a layer nobody hid leads a reader nowhere.
   const halfShown = options.layerIds ? [] : halfShownEdges(doc, (layer) => byId.has(layer.id))
@@ -524,6 +530,7 @@ export function buildFlatDiagram(doc: ArchDocument, options: FlatOptions = {}): 
   /** The shape at the end that is not on the page stands in from the document, only to end the path where it met its outline: nothing of it is drawn. */
   const standIn = (id: ID): NodeItem | undefined => (!shown || shown.has(id) ? soundNode(doc.nodes[id]) : undefined)
   for (const edge of Object.values(doc.edges)) {
+    options.whileWorking?.()
     // Only shapes that are drawn are in `nodes`, so this also drops connectors between layers that are not
     // included and, with "show only" on, connectors to shapes that are not shown.
     const shownEnd = halves.get(edge.id)

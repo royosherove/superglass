@@ -153,7 +153,6 @@ function useHintContext(): HintContext {
   const gesture = useUI((s) => s.gesture)
   const viewMode = useUI((s) => s.viewMode)
   const editing = useUI((s) => s.editing !== null)
-  const panHeld = useUI((s) => s.panHeld)
   const placing = useUI((s) => s.placing)
   const selection = useUI((s) => s.selection)
   // The handle stays pressed for the whole drag, so this is known before the gesture is and until after it.
@@ -210,7 +209,6 @@ function useHintContext(): HintContext {
     gesture,
     viewMode,
     editing,
-    panHeld,
     placing,
     // Asked at each render: the interaction module marks the spec as the store takes it, before this runs.
     staysArmed: staysArmed(placing),

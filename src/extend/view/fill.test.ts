@@ -316,7 +316,7 @@ describe('the example "Costs"', () => {
   it('with no run says so, has an empty table and no plates, and does not throw', () => {
     const ran = ranOnExample('ticket-to-pull-request')
     const filled = fill(content, inputOf(ran, { run: null, reader: null }))
-    expect(filled.empty).toEqual({ title: 'There is no run to read yet.', hint: 'Press P to play the scenario in hand.' })
+    expect(filled.empty).toEqual({ title: 'There is no run to read yet.', hint: 'Press Space to play the scenario in hand.' })
     expect(tableOf(filled).rows).toEqual([])
     expect(tableOf(filled).count).toBe(0)
     expect(tableOf(filled).columns).toHaveLength(6)
@@ -346,7 +346,7 @@ describe('the example "Costs"', () => {
     expect(filled.empty?.title).toBe('Nothing here takes part in a run.')
     expect(tableOf(filled).rows).toEqual([])
     expect(filled.plates).toEqual([])
-    // And with no run at all: the same sentence, since no press of P would bring one.
+    // And with no run at all: the same sentence, since no press of Play would bring one.
     expect(fill(content, { run: null, reader: null, graph, doc, scenario: scenariosOf(doc)[0], at: 0 }).empty).toEqual({ title: 'Nothing here takes part in a run.', hint: 'Draw a shape that sends work, and one it goes to.' })
   })
 })

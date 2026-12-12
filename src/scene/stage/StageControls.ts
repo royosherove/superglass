@@ -82,7 +82,7 @@ export interface ControlState {
   spatial: boolean
   /** The orthographic camera is drawing (2D, or 3D with the orthographic projection). */
   parallel: boolean
-  /** Hand tool, or Space held: left-drag pans. */
+  /** The Hand tool: left-drag pans. */
   hand: boolean
   alt: boolean
   shift: boolean
@@ -102,7 +102,7 @@ export interface ControlState {
  * on every pointer move, so a change takes effect mid-drag.
  *
  * The pointer map (docs/ARCHITECTURE.md §4.4), whose buttons are `cameraButtons`:
- *   left     nothing (the interaction module owns it) · Alt: orbit · Hand / Space: pan · a press on an empty
+ *   left     nothing (the interaction module owns it) · Alt: orbit · Hand: pan · a press on an empty
  *            place that the stage handed over: what the person's table of gestures says, pan by default
  *   middle   orbit
  *   right    what the table says, orbit by default · Shift: orbit

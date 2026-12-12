@@ -136,7 +136,7 @@ describe('what a run is of, in the status line', () => {
   })
 
   it('is said before the view’s own sentence and before the keys’ where the keyboard is, and takes the place of nothing', () => {
-    const ctx: HintContext = { tool: 'select', gesture: null, viewMode: '2d', editing: false, panHeld: false, placing: null, selection: { nodes: 0, edges: 0 }, empty: false, keys: keyNames(true) }
+    const ctx: HintContext = { tool: 'select', gesture: null, viewMode: '2d', editing: false, placing: null, selection: { nodes: 0, edges: 0 }, empty: false, keys: keyNames(true) }
     const keys = 'Space plays, the arrows step'
     expect(statusHint(ctx, { view: keys, phases: IN_SHORT })).toBe(`${IN_SHORT} ${keys}`)
     expect(statusHint(ctx, { view: keys })).toBe(keys)

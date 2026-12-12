@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { drag, homeLoopCount, homeLoopPoint, homeLoopTravellers, nodeCount, nodePosition, openApp, ui, viewAtRest } from './helpers.ts'
+import { PLAY_KEY } from './keys.ts'
 
 /**
  * A loop is picked by a click on its line, in the flat view: Backspace removes the picked loop and keeps both its
@@ -106,7 +107,7 @@ test('a picked loop keeps its travellers while it plays, and Backspace takes the
   const travellers = async (): Promise<number> => (await homeLoopTravellers(page)).count
   await drawn(page, 5)
 
-  await page.keyboard.press('p')
+  await page.keyboard.press(PLAY_KEY)
   await expect.poll(() => page.evaluate(() => window.__app.sim.useSim.getState().playing)).toBe(true)
   await expect.poll(travellers).toBeGreaterThan(0)
 

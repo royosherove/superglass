@@ -8,6 +8,9 @@ import type { Page } from '@playwright/test'
 
 export type Platform = 'windows' | 'mac'
 
+/** The key that plays and pauses, by the name Playwright presses it: the app's own word for it, declared once. */
+export { PLAY_KEY } from '../src/factory/words/playKey.ts'
+
 const NAVIGATOR_PLATFORM: Record<Platform, string> = { windows: 'Win32', mac: 'MacIntel' }
 
 /** Tells the page, before it loads, which computer it is on. */

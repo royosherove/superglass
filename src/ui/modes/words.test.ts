@@ -11,8 +11,8 @@ describe('the sentences that say how to leave a mode', () => {
     expect(presentTip('Ticket to merged pull request')).toBe('Present “Ticket to merged pull request”')
   })
 
-  it('says the keys of presenting for the slides of each interface: steps that P plays by itself, views that nothing plays', () => {
-    expect(presentingKeys('step')).toBe('Presenting. Right click or → for the next step, ← to go back, P plays by itself, Esc ends.')
+  it('says the keys of presenting for the slides of each interface: steps that Space plays by itself, views that nothing plays', () => {
+    expect(presentingKeys('step')).toBe('Presenting. Right click or → for the next step, ← to go back, Space plays by itself, Esc ends.')
     expect(presentingKeys('view')).toBe('Presenting. Right click or → for the next view, ← to go back, Esc ends.')
   })
 

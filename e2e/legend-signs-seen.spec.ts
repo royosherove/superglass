@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { openApp } from './helpers.ts'
+import { PLAY_KEY } from './keys.ts'
 
 /**
  * The legend lists a sign for waiting work only once one has been on the board in this run. Before, it listed
@@ -82,8 +83,8 @@ for (const shell of ['classic', 'simple'] as const) {
     await expect(legend(page)).not.toContainText('at work')
     const before = (await legend(page).boundingBox())!
 
-    // P plays the run from its start: a shape works, wears its ring, and the legend says what the ring means.
-    await page.keyboard.press('P')
+    // Space plays the run from its start: a shape works, wears its ring, and the legend says what the ring means.
+    await page.keyboard.press(PLAY_KEY)
     await expect(page.getByTestId('legend-work')).toHaveText('at work')
     await expect(listed(page)).toHaveCount(0)
     await expect(eye(page)).toHaveCount(0)
@@ -107,10 +108,10 @@ for (const shell of ['classic', 'simple'] as const) {
     await expect(page.getByTestId('legend-waits')).toHaveCount(0)
     await expect(eye(page)).toHaveCount(0)
 
-    // P plays it from the start: the legend lists a sign once the stage shows one, and only then.
-    await page.keyboard.press('P')
+    // Space plays it from the start: the legend lists a sign once the stage shows one, and only then.
+    await page.keyboard.press(PLAY_KEY)
     await expect(listed(page).first()).toBeVisible({ timeout: 60_000 })
-    await page.keyboard.press('P')
+    await page.keyboard.press(PLAY_KEY)
     await page.waitForFunction(() => window.__app.factory.useRun.getState().playing === false)
     // The run rests: the legend lists as many signs as the stage has shown in it (it asks the stage four times a second).
     const shown = await page.evaluate(() => (window.__app.factory.stage.stageWaits().seen as string[]).filter((one) => one !== 'work').length)
@@ -234,12 +235,12 @@ test('in the classic UI with the table open the legend is in its short form from
   await expect(page.getByTestId('legend-waits')).toHaveCount(0)
 
   await readEveryFrame(page)
-  await page.keyboard.press('P')
+  await page.keyboard.press(PLAY_KEY)
   // Until all three signs have been on the stage, and the legend has asked the stage once more.
   await page.waitForFunction(() => (window.__app.factory.stage.stageWaits().seen as string[]).length === 4, null, { timeout: 100_000 })
   await expect(listed(page)).toHaveText(SHORT)
   await expect(page.getByTestId('legend-work')).toHaveText('at work')
-  await page.keyboard.press('P')
+  await page.keyboard.press(PLAY_KEY)
   const frames = await framesRead(page)
 
   expect(stumbles(frames)).toEqual([])
@@ -264,9 +265,9 @@ test('in Simulate, where the stage leaves the legend its title’s line and thre
   await expect(listed(page)).toHaveCount(0)
 
   await readEveryFrame(page)
-  await page.keyboard.press('P')
+  await page.keyboard.press(PLAY_KEY)
   await expect(listed(page).first()).toBeVisible({ timeout: 60_000 })
-  await page.keyboard.press('P')
+  await page.keyboard.press(PLAY_KEY)
   const frames = await framesRead(page)
 
   expect(stumbles(frames)).toEqual([])
@@ -284,10 +285,10 @@ test('in Simulate on the reference in a window 750 px high, where the room does 
   const said = fallen(page)
   const errors = await openApp(page, 'sample=agent-platform-2027&mode=2d&view=simulate')
   await runIsReady(page)
-  await page.keyboard.press('P')
+  await page.keyboard.press(PLAY_KEY)
   const says = page.getByTestId('legend-waits-says')
   await expect(says).toBeVisible({ timeout: 60_000 })
-  await page.keyboard.press('P')
+  await page.keyboard.press(PLAY_KEY)
   // Whole: not cut to the rows that fit, and two rows tall.
   await expect(says).not.toHaveAttribute('data-rows')
   const box = (await says.boundingBox())!
@@ -304,7 +305,7 @@ test('in Simulate on the reference in a window 775 px high, where the room leave
   const said = fallen(page)
   const errors = await openApp(page, 'sample=agent-platform-2027&mode=2d&view=simulate')
   await runIsReady(page)
-  await page.keyboard.press('P')
+  await page.keyboard.press(PLAY_KEY)
   const says = page.getByTestId('legend-waits-says')
   await expect(says).toBeVisible({ timeout: 60_000 })
   const names = page.locator('[data-testid="legend-signs"] [role="listitem"]')
@@ -314,7 +315,7 @@ test('in Simulate on the reference in a window 775 px high, where the room leave
   await page.waitForFunction(() => (window.__app.factory.stage.stageWaits().seen as string[]).length === 4, null, { timeout: 100_000 })
   const then = (await says.textContent())!
   await expect(says).not.toHaveText(then, { timeout: 60_000 })
-  await page.keyboard.press('P')
+  await page.keyboard.press(PLAY_KEY)
   // Whole: not cut to one row under two rows of names, as the app itself says it there.
   await expect(says).not.toHaveAttribute('data-rows')
   const box = (await says.boundingBox())!

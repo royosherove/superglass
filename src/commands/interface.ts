@@ -6,7 +6,7 @@ import type { CommandDef } from './meta'
  * The two interfaces, as commands see them (docs/design/ai-factory-core.md, 1.5 and 7.1).
  *
  * Basic's data flow commands run only in Basic and the AI factory's commands only in AI factory, and the two
- * sets share their keys: P plays the data flow in Basic and the scenario in AI factory. The registry runs the
+ * sets share their keys: Space plays the data flow in Basic and the scenario in AI factory. The registry runs the
  * first enabled command bound to a chord, so all it takes is that the two are never enabled together, which is
  * what `onlyIn` sees to.
  */

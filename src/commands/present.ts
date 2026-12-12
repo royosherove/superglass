@@ -26,7 +26,7 @@ import { beginSlides, endSlides, nextSlide, restBeforeSlides, slidesNow } from '
  * ended it, once.
  *
  * While presenting, and before every other command (`presentCommands()`): Esc ends it, and the arrows, Enter,
- * Space, Backspace, the Page keys and Home are a clicker's keys, whatever is selected. A key of the editor does
+ * Backspace, the Page keys and Home are a clicker's keys, whatever is selected. Space plays and pauses, as everywhere. A key of the editor does
  * nothing meanwhile: ./presentKeys.ts lists the few commands a key still runs in front of a room.
  *
  * The pointer points and changes nothing in the drawing (./presentPointer.ts holds it and the editor at rest for
@@ -185,12 +185,10 @@ const NOT_PRESENTING = 'Only while presenting'
 /**
  * The commands that are heard before every other while presenting (2.8), in both interfaces:
  * `factory.present.end` on Esc, which ends presenting before Esc does anything else, and the clicker's keys as
- * hidden commands of their own, which run while presenting WHATEVER IS SELECTED: → ↓ Enter PageDown Space the
- * next slide (Space as a clicker and every slide program have it; a control that has
- * the keyboard keeps Space and Enter to press it, as everywhere: `WIDGET_KEYS` of ./registry.ts; and the stage,
- * which holds the view for a drag while Space is down, leaves the key alone while presenting:
- * src/scene/interaction/controller.ts), ← ↑ Backspace PageUp the one before, Home the first (./slides.ts says
- * what a slide is). A click that
+ * hidden commands of their own, which run while presenting WHATEVER IS SELECTED: → ↓ Enter PageDown the
+ * next slide (a control that has the keyboard keeps Enter to press it, as everywhere: `WIDGET_KEYS` of
+ * ./registry.ts; Space is the key of Play in front of a room too, and no key of the slides),
+ * ← ↑ Backspace PageUp the one before, Home the first (./slides.ts says what a slide is). A click that
  * selected a shape in front of a room does not hand the arrows and Enter to the editor. `commandDefs()` puts
  * them at its head, before the tools, the nudging, the panning, the text and the delete commands that share
  * their keys, since the first enabled command on a chord wins (`presentingBlock` in ./defs/factory.ts).
@@ -219,7 +217,7 @@ export function presentCommands(): CommandDef[] {
       id: NEXT_SLIDE,
       title: 'Next step while presenting',
       group: 'Factory',
-      keys: ['ArrowRight', 'ArrowDown', 'Enter', 'PageDown', 'Space'],
+      keys: ['ArrowRight', 'ArrowDown', 'Enter', 'PageDown'],
       hidden: true,
       duringSwap: true,
       run: nextSlide,

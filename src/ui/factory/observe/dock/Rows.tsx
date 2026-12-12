@@ -1,7 +1,7 @@
 import { Component, createElement, memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { CSSProperties, FocusEvent, KeyboardEvent, MouseEvent, ReactNode, Ref } from 'react'
 import { flushSync } from 'react-dom'
-import { getCommand, isEnabled } from '../../../../commands/registry'
+import { getCommand, isEnabled, spaceGoesOn } from '../../../../commands/registry'
 import { outcomeWords, stageScope, useRun } from '../../../../factory'
 import { recordEnd } from '../../../../factory/engine/measures'
 import type { CaseSummary, FactoryGraph, Station } from '../../../../factory/engine/types'
@@ -651,17 +651,9 @@ export function Rows({ list, read, columns, marked, old }: RowsProps) {
       quiet()
       return
     }
-    if (e.key === ' ') {
-      // Space is the stage's, as every key the table of 11.3 does not name: held, the pointer pans the view. The
-      // stage leaves Space to whatever has the keyboard and a role, so the rows hand it on themselves; the
-      // stage lets go of the view when the key comes up, wherever the keyboard is then. The list is not scrolled.
-      e.preventDefault()
-      if (!e.repeat) useUI.getState().setPanHeld(true)
-      return
-    }
     const act = KEYS[e.key]
     if (!act) return
-    // Every other key goes on to the stage's hotkeys: P still plays.
+    // Every other key goes on to the page's hotkeys. Space is one of them: the list hands it on (`spaceGoesOn`) and it plays.
     e.preventDefault()
     e.stopPropagation()
     here.current = true
@@ -764,6 +756,7 @@ export function Rows({ list, read, columns, marked, old }: RowsProps) {
       tabIndex={pickedAt === -1 ? 0 : -1}
       data-k-control=""
       data-observe-rows=""
+      {...spaceGoesOn}
       data-status-hint={ROWS_HINT}
       onScroll={(e) => {
         // Drawn before this frame is painted: a fast scroll never shows a part of the list without its rows.

@@ -13,7 +13,7 @@ export { useDotsWords, useDotsWordsOf } from './view/dotsHeldBack'
  * Node and edge meshes forward their pointer events here; they contain no interaction logic themselves.
  *
  * The behaviour lives in this folder:
- *   controller.ts   listeners, the one active gesture, hover, Space / Escape, Option in the 3D view
+ *   controller.ts   listeners, the one active gesture, hover, Escape, Option in the 3D view
  *   gestures/       move (with duplicate, zones, snapping, bends, layers seen edge-on), marquee, connect, place
  *   snapping.ts, marquee.ts, zones.ts, pick.ts, dots.ts, ends.ts, edgeBody.ts, rules.ts, cursor.ts   the pure rules, unit-tested
  *   reach.ts        what the pointer can reach right now: the layer rules plus "show only"
@@ -50,7 +50,7 @@ export interface InteractionApi {
    * on the shape behind and drops no box. `onClick` runs when it is let go where it went down.
    *
    * False, with nothing done, when the press is not there for the taking (another button, a second finger, a
-   * tool other than Select, Space held, a stage that takes no input, a press a handle has claimed): the caller
+   * tool other than Select, a stage that takes no input, a press a handle has claimed): the caller
    * then leaves the event alone, and it carries on to what is behind. See `controller.takePress`.
    */
   takePress: (e: ThreeEvent<PointerEvent> | PointerEvent, onClick?: (at: PointerSample) => void) => boolean

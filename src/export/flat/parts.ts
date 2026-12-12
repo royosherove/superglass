@@ -347,6 +347,7 @@ function gridParts(
   rows: number,
   fits: Fits,
   readable: (content: Box) => boolean,
+  whileWorking: (() => void) | undefined,
   nearly?: (content: Box) => boolean,
 ): FlatDiagram[] {
   const cellWidth = (content.maxX - content.minX) / columns
@@ -377,7 +378,12 @@ function gridParts(
     }
   }
   // Reading order: rows from the top, each from the left.
-  return [...cells.keys()].sort((a, b) => a - b).map((key) => partOf(flat, cells.get(key) as Item[], ownZones.get(key) ?? new Set(), fits))
+  return [...cells.keys()]
+    .sort((a, b) => a - b)
+    .map((key) => {
+      whileWorking?.()
+      return partOf(flat, cells.get(key) as Item[], ownZones.get(key) ?? new Set(), fits)
+    })
 }
 
 /** The point of a path nearest to `at`, kept `clear` away from the path's two ends (or at its middle when it is shorter than that). */
@@ -407,11 +413,12 @@ function spotOn(points: readonly Pt[], at: Pt, clear: number): Pt {
  * stretch of its connector that runs nearest to the spot, and away from the cut by the label's own size where
  * the stretch is long enough, so that it lies in the frame.
  */
-function withEveryLabel(flat: FlatDiagram, parts: readonly FlatDiagram[]): FlatDiagram[] {
+function withEveryLabel(flat: FlatDiagram, parts: readonly FlatDiagram[], whileWorking?: () => void): FlatDiagram[] {
   const moved = new Map<FlatConnector, FlatLabel>()
   for (const connector of flat.layers.flatMap((layer) => layer.connectors)) {
     const { label } = connector
     if (!label) continue
+    whileWorking?.()
     const pieces = parts.flatMap((part) => part.layers.flatMap((layer) => layer.connectors.filter((piece) => piece.id === connector.id)))
     if (pieces.length === 0 || pieces.some((piece) => piece.label)) continue
     const at = { x: label.x, y: label.y }
@@ -440,8 +447,11 @@ function holdsFew(part: FlatDiagram): boolean {
  * `tolerance` (1 or more) is for the shape or two that would still be left on a part of their own: they join
  * a neighbour when the two can be read together at `minScale / tolerance`, so such a part alone may come out
  * that much under `minScale`. A page for one shape says less than slightly smaller names cost.
+ *
+ * `whileWorking` is asked before each part is made and before each connector's label is looked for among the
+ * parts: what it throws ends the work.
  */
-export function readableParts(flat: FlatDiagram, room: PageRoom, minScale: number, tolerance = 1): FlatDiagram[] {
+export function readableParts(flat: FlatDiagram, room: PageRoom, minScale: number, tolerance = 1, whileWorking?: () => void): FlatDiagram[] {
   const readable = (part: FlatDiagram) => scaleOf(part.bounds, room) >= minScale * (1 - 1e-6)
   if (!(minScale > 0) || readable(flat)) return [flat]
   const items: Item[] = flat.layers.flatMap((layer) => layer.shapes.filter((shape) => shape.kind !== 'zone').map((shape) => ({ shape, extent: shapeExtent(shape) })))
@@ -461,7 +471,7 @@ export function readableParts(flat: FlatDiagram, room: PageRoom, minScale: numbe
   const together = togetherAt(minScale)
   let columns = cellsFor(box.maxX - box.minX, room.width)
   let rows = cellsFor(box.maxY - box.minY, room.height)
-  let parts = gridParts(flat, items, box, columns, rows, fits, together)
+  let parts = gridParts(flat, items, box, columns, rows, fits, together, whileWorking)
   // A part is framed on its shapes, which reach past their cell: refine the grid until every part can be read.
   for (let step = 0; step < 2 * MAX_CELLS; step++) {
     const moreColumns = columns < MAX_CELLS && parts.some((part) => room.width / part.bounds.width < minScale)
@@ -469,12 +479,12 @@ export function readableParts(flat: FlatDiagram, room: PageRoom, minScale: numbe
     if (!moreColumns && !moreRows) break
     if (moreColumns) columns++
     if (moreRows) rows++
-    parts = gridParts(flat, items, box, columns, rows, fits, together)
+    parts = gridParts(flat, items, box, columns, rows, fits, together, whileWorking)
   }
   // The grid is settled. A shape or two that no neighbour can be read with are given the tolerance: the part
   // they make with a neighbour is not refined any further, it is as large as it gets.
   if (tolerance > 1 && parts.length > 1 && parts.some(holdsFew)) {
-    parts = gridParts(flat, items, box, columns, rows, fits, together, togetherAt(minScale / tolerance))
+    parts = gridParts(flat, items, box, columns, rows, fits, together, whileWorking, togetherAt(minScale / tolerance))
   }
-  return withEveryLabel(flat, parts)
+  return withEveryLabel(flat, parts, whileWorking)
 }

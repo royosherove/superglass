@@ -39,7 +39,6 @@ describe('the status bar while a cut stands', () => {
     gesture: null,
     viewMode: '3d',
     editing: false,
-    panHeld: false,
     placing: null,
     selection: { nodes: 0, edges: 0 },
     empty: false,

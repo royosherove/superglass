@@ -26,7 +26,7 @@ const PLAY_COMMAND = { factory: 'run.toggle', basic: 'flow.toggle' } as const
 
 /**
  * What the Play button says it plays: its tooltip (`label`) and its accessible name (`name`). One button and
- * one key (P) in both interfaces; the words say which of the two it is.
+ * one key (Space) in both interfaces; the words say which of the two it is.
  *
  * In Basic the data flow, as it always did. In AI factory the scenario in hand, as a run on the stage, in the
  * very words of the playback bar's own Play button, which is on the same screen and runs the same command:

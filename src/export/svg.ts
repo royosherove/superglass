@@ -81,6 +81,8 @@ export interface SvgOptions {
   tell?: Hears
   /** Asked once with how much the picture draws (`drawnOnPages`, flat/drawn.ts), before a letter of the text is made. What it throws ends the export. */
   beforeDrawing?: (drawn: number) => void
+  /** Asked again and again while the picture is laid out (`FlatOptions.whileWorking`), and no more once `beforeDrawing` has been asked. What it throws ends the export. */
+  whileWorking?: () => void
 }
 
 export interface SvgResult {
@@ -110,6 +112,7 @@ export function renderSvg(doc: ArchDocument, opts: SvgOptions = {}): SvgResult {
     padding: opts.padding,
     modelPictures: opts.solidPictures,
     tell,
+    whileWorking: opts.whileWorking,
   })
   opts.beforeDrawing?.(drawnOnPages([flat]))
   let fontCss = ''

@@ -217,7 +217,7 @@ export function syncViewLifecycle(): void {
     useRun.getState().wantPart(partOf(now.parts))
     call('enter', now)
     // A view that shows a run the moment it opens gets one now, when there is none. The others wait for the
-    // first press of P.
+    // first press of Play.
     if (now.parts.needsRun) useRun.getState().ensure()
   }
 }

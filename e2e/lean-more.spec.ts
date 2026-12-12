@@ -35,6 +35,7 @@ import { HOW_IT_IS_TOLD } from '../src/ui/factory/story/storyWords.ts'
 import { TEXT_STEPS, USUAL } from '../src/ui/settings/textSizeChoice.ts'
 import { DRAWINGS_OWN_LOOK } from '../src/ui/settings/words.ts'
 import { drawnInSoftware, openApp, settled, shapeOnPage, toSettingsTab, viewAtRest } from './helpers.ts'
+import { PLAY_KEY } from './keys.ts'
 
 /*
  * More, and the ladder, of the simple UI, UI-v2 (an interface that lets a person go as deep as they need and
@@ -521,7 +522,7 @@ test('in each of the seven places and in Basic one press on “More” opens its
   await closeList(page)
   await goTo(page, 'observe')
   await page.waitForFunction(() => window.__app.factory?.useRun?.getState().status === 'ready', null, { timeout: 30_000 })
-  await page.keyboard.press('p')
+  await page.keyboard.press(PLAY_KEY)
   await page.waitForFunction(() => window.__app.factory.useRun.getState().playing === true)
   await openMore(page)
   await holdsItsRows(page, 'observe', ' while a run plays')

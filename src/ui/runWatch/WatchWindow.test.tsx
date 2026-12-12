@@ -4,10 +4,11 @@ import { act, createElement, Profiler } from 'react'
 import { createRoot } from 'react-dom/client'
 import type { Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { getCommand, isEnabled, isWidget, registerCommands, runCommand } from '../../commands/registry'
+import { getCommand, installHotkeys, isEnabled, isWidget, registerCommands, runCommand, unregisterCommands } from '../../commands/registry'
 import { useRun } from '../../factory'
 import { lineWithReviewer } from '../../factory/engine/testcases'
 import { DAY, factoryDoc, scenario } from '../../factory/engine/testkit'
+import { PLAY_KEY } from '../../factory/words/playKey'
 import { WATCH_KEYS, WATCH_KEYS_HERE, WATCH_SAYS } from '../../factory/words/watch'
 import { useUI } from '../../store/uiStore'
 import type { WindowFrame } from '../kit'
@@ -407,7 +408,7 @@ describe('it keeps its keys: with the keyboard on its rows the arrows and the Pa
     ['Escape', {}],
   ]
 
-  /** What a listener on `window` hears as the key bubbles: where the commands' own stands (src/commands/registry.ts). No hotkeys are installed in this file. */
+  /** What a listener on `window` hears as the key bubbles: where the commands' own stands (src/commands/registry.ts). One row installs the hotkeys for itself. */
   let heard: string[] = []
   const hears = (event: KeyboardEvent): void => void heard.push(event.key)
   beforeEach(() => {
@@ -416,7 +417,6 @@ describe('it keeps its keys: with the keyboard on its rows the arrows and the Pa
   })
   afterEach(() => {
     window.removeEventListener('keydown', hears)
-    act(() => useUI.getState().setPanHeld(false))
     vi.restoreAllMocks()
   })
 
@@ -463,16 +463,20 @@ describe('it keeps its keys: with the keyboard on its rows the arrows and the Pa
     expect(box.scrollTop).toBe(40)
   })
 
-  it.each([[false], [true]])('Space on the rows is the stage’s (with Shift: %s): prevented, heard where the commands listen, the view held for a pan, nothing scrolled; a repeat holds no pan', (shift) => {
+  it('Space on the rows is no key of the window: left alone here, heard where the commands listen, and handed on by the rows, so that it plays once for a held key and nothing is scrolled', () => {
     act(() => void runCommand(WATCH))
     const box = sized(248, 318)
-    expect(press(rows(), ' ', { shift }, 'Space').defaultPrevented).toBe(true)
+    act(() => rows().focus())
+    expect(press(rows(), ' ', {}, 'Space').defaultPrevented).toBe(false)
     expect(heard).toEqual([' '])
-    expect(useUI.getState().panHeld).toBe(true)
-    expect(box.scrollTop).toBe(0)
-    act(() => useUI.getState().setPanHeld(false))
-    expect(press(rows(), ' ', { shift, repeat: true }, 'Space').defaultPrevented).toBe(true)
-    expect(useUI.getState().panHeld).toBe(false)
+    // Through the page's hotkeys, with one command on the key: it runs once, and the key and its repeat are cancelled.
+    let played = 0
+    registerCommands([{ id: 'test.play', title: 'Play', group: 'Factory', keys: [PLAY_KEY], run: () => void played++ }])
+    const uninstall = installHotkeys(window)
+    const keys = [press(rows(), ' ', {}, 'Space'), press(rows(), ' ', { repeat: true }, 'Space')]
+    uninstall()
+    unregisterCommands(['test.play'])
+    expect([played, keys.map((key) => key.defaultPrevented), box.scrollTop]).toEqual([1, [true, true], 0])
   })
 
   it('Escape with the keyboard on the rows gives it back to the stage; the window stands, whole', () => {

@@ -275,8 +275,8 @@ export interface SheetPlace {
 
 /**
  * True for a command whose keys do what the sheet would say, in that place. A command that belongs to the other
- * interface is left out (P plays the data flow in Basic and the scenario in AI factory: the sheet names the one
- * that P runs), and so is a command of an AI factory view that is not the open one.
+ * interface is left out (Space plays the data flow in Basic and the scenario in AI factory: the sheet names the one
+ * that Space runs), and so is a command of an AI factory view that is not the open one.
  */
 function worksIn(command: Command, place: SheetPlace): boolean {
   const meta = commandMeta(command.id)
@@ -526,12 +526,6 @@ export const POINTER_MAP: PointerRow[] = [
     input: 'Click or drag, while presenting',
     result: 'Changes nothing in the drawing.',
     search: 'left click present presentation slideshow slide select move safe audience',
-  },
-  // A clicker's key, and every slide program's: src/commands/present.ts binds it.
-  {
-    input: 'Space, while presenting',
-    result: 'Goes to the next slide, as the right arrow and Enter do. On a button that has the keyboard, it presses the button.',
-    search: 'spacebar space bar key present presentation slideshow next step view clicker advance',
   },
   { input: 'Drop or paste an image', result: 'Adds it as an image shape.' },
   {

@@ -54,7 +54,7 @@ function open(): void {
 beforeEach(() => {
   globalThis.IS_REACT_ACT_ENVIRONMENT = true
   time = 0
-  useUI.setState({ viewMode: '2d', tool: 'select', panHeld: false, editing: null, gesture: null, exporting: false, diagramTransition: null })
+  useUI.setState({ viewMode: '2d', tool: 'select', editing: null, gesture: null, exporting: false, diagramTransition: null })
   useHandleState.setState({ ...IDLE })
   root = createRoot(document.createElement('canvas'))
   const renderer = {

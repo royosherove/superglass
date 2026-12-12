@@ -45,7 +45,7 @@ export interface FactoryViewParts {
 
   /** Which part of the scenario plays when the view opens (2.3). Absent: 'lead'. */
   part?: 'lead' | 'load' | 'keep'
-  /** True when the view shows a run the moment it opens: the run is made then (5.3). Absent: it waits for the first press of P. Story, Simulate and Observe say true. */
+  /** True when the view shows a run the moment it opens: the run is made then (5.3). Absent: it waits for the first press of Play. Story, Simulate and Observe say true. */
   needsRun?: boolean
   /** What the Agent tab offers under its message box while this view is open: five at most. */
   suggestions?: readonly string[]

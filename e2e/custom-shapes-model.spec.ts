@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { BICYCLE, LEGO_PERSON } from '../src/solid/testing/figures.ts'
 import { drag, handle, openApp, shapeOnPage } from './helpers.ts'
+import { PLAY_KEY } from './keys.ts'
 
 /**
  * A shape of parts: an agent asked for a diagram with a custom shape, such as a toy figure or a bicycle, can
@@ -237,7 +238,7 @@ test('a figure that is see-through is drawn faint, as any shape is', async ({ pa
 
 test('a figure flashes when the flow reaches it', async ({ page }) => {
   await drawing(page, '3d', 'basic')
-  await page.keyboard.press('p')
+  await page.keyboard.press(PLAY_KEY)
   // Looked for in every frame: a flash lasts a moment.
   await page.waitForFunction(() => {
     let glow = 0
@@ -247,7 +248,7 @@ test('a figure flashes when the flow reaches it', async ({ page }) => {
     })
     return glow > 0
   }, undefined, { timeout: 15_000 })
-  await page.keyboard.press('p')
+  await page.keyboard.press(PLAY_KEY)
 })
 
 test('Basic shows a figure the same way: standing in 3D on the same base', async ({ page }) => {

@@ -1,4 +1,5 @@
 import type { Slides } from '../../commands/slides'
+import { PLAY_KEY } from '../../factory/words/playKey'
 
 /**
  * The words of the modes a person can put the window in (the factory on the whole screen, presenting, and
@@ -63,11 +64,11 @@ type SlideWord = Slides['word']
 /**
  * What is said for three seconds when presenting starts: the right button and the keys, for the slides of the
  * interface that is presented. The chrome tells this message by its first word (`saysPresentingKeys` in
- * src/ui/chrome/toastList.ts): it must go on beginning "Presenting. ". P plays a run by itself; a row of saved
+ * src/ui/chrome/toastList.ts): it must go on beginning "Presenting. ". The key of Play plays a run by itself; a row of saved
  * views has nothing to play.
  */
 export function presentingKeys(slide: SlideWord): string {
-  const plays = slide === 'step' ? ' P plays by itself,' : ''
+  const plays = slide === 'step' ? ` ${PLAY_KEY} plays by itself,` : ''
   return `Presenting. Right click or → for the next ${slide}, ← to go back,${plays} Esc ends.`
 }
 

@@ -149,4 +149,15 @@ describe('heldByDiagrams: how much the diagrams of an export hold, before anythi
     doc.edges.lost = createEdge({ id: 'lost', source: 'gone', target: 'nowhere' })
     expect(heldByDiagrams(doc, undefined, false)).toBe(4 + 3 + 1 + 2)
   })
+
+  it('counts a diagram inside whose shapes lead on to more diagrams than one call takes arguments', () => {
+    const doc = createDocument('Leads on')
+    const inside = newSubDiagram('Many', 'd_many')
+    const shape = createNode({ id: 'm', layerId: inside.layers[0].id, x: 0, z: 0, label: 'M' })
+    const MANY = 130_000
+    for (let at = 0; at < MANY; at++) inside.nodes[`m_${at}`] = { ...shape, id: `m_${at}`, explodesTo: 'd_nowhere' }
+    doc.nodes.holder = { ...createNode({ id: 'holder', layerId: doc.layers[0].id, x: 0, z: 0, label: 'Holder' }), explodesTo: inside.id }
+    doc.diagrams = { [inside.id]: inside }
+    expect(heldByDiagrams(doc, undefined, true)).toBe(1 + MANY)
+  })
 })

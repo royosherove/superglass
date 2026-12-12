@@ -48,7 +48,7 @@ const listeners = new Set<() => void>()
  */
 function answers(): boolean {
   const ui = useUI.getState()
-  return ui.appMode === 'factory' && ui.tool === 'select' && ui.gesture === null && !ui.panHeld && !ui.exporting && ui.waitCard === null
+  return ui.appMode === 'factory' && ui.tool === 'select' && ui.gesture === null && !ui.exporting && ui.waitCard === null
 }
 
 /**

@@ -2,9 +2,9 @@ import { ChevronDown, ChevronRight } from 'lucide-react'
 import { useEffect, useMemo, useRef, useSyncExternalStore } from 'react'
 import type { KeyboardEvent, MouseEvent, RefObject } from 'react'
 import { flushSync } from 'react-dom'
+import { spaceGoesOn } from '../../commands/registry'
 import { MOVE_WATCH, WATCH_FOLD, WATCH_KEYS, WATCH_KEYS_HERE, WATCH_SAYS, WATCH_WINDOW, watchTitle } from '../../factory/words/watch'
 import { stageOnPage } from '../../scene/bridge'
-import { useUI } from '../../store/uiStore'
 import { Boundary } from '../Boundary'
 import { FloatWindow, IconButton } from '../kit'
 import type { WindowFrame } from '../kit'
@@ -70,10 +70,9 @@ function scrollByKey(box: HTMLElement, event: KeyboardEvent): void {
  *   and goes no further.
  * - Tab goes no further either and is left to the browser, which moves the keyboard on: no shape is selected.
  * - Escape gives the keyboard back to the stage, as on every bar: the selection stays.
- * - Space is the stage's: held, the pointer pans the view. The stage leaves Space to whatever has the keyboard
- *   and a role, so it is handed on here as Observe's dock hands it on (src/ui/factory/observe/dock/Rows.tsx),
- *   and the stage lets go of the view when the key comes up. The rows are not paged by it.
- * - Every other key runs as from the page: P, Option+J, Cmd+K, Cmd+Z.
+ * - Space is no key of the window: the rows hand it on (`spaceGoesOn`), as Observe's dock does
+ *   (src/ui/factory/observe/dock/Rows.tsx), and it plays and pauses as from the page. The rows are not paged by it.
+ * - Every other key runs as from the page: Option+J, Cmd+K, Cmd+Z.
  * The keys of the head (the grip, the fold, the x) are the kit's and never come here.
  */
 function keysOfRows(event: KeyboardEvent, rows: HTMLElement | null): void {
@@ -82,11 +81,6 @@ function keysOfRows(event: KeyboardEvent, rows: HTMLElement | null): void {
   if (!box || !(on instanceof HTMLElement) || !box.contains(on)) return
   const arrow = event.key.startsWith('Arrow')
   if (!arrow && (event.metaKey || event.ctrlKey || event.altKey)) return
-  if (event.key === ' ' || event.code === 'Space') {
-    event.preventDefault()
-    if (!event.repeat) useUI.getState().setPanHeld(true)
-    return
-  }
   const escape = event.key === 'Escape' && !event.shiftKey
   if (event.key !== 'Tab' && !arrow && !escape && !KEPT.has(event.key)) return
   event.stopPropagation()
@@ -244,7 +238,7 @@ function Shown({ list, frame, within, again }: { list: WatchList; frame: WindowF
       >
         {/* THE SAME ELEMENT whole and folded: Tab stops at it, and a press on any line of the window puts the keyboard on it. Where the window holds nothing it is not laid. */}
         {says && (
-          <div ref={rows} className="watch-window__rows" tabIndex={0} role="group" aria-label={WATCH_SAYS} data-status-hint={WATCH_KEYS}>
+          <div ref={rows} className="watch-window__rows" tabIndex={0} role="group" aria-label={WATCH_SAYS} data-status-hint={WATCH_KEYS} {...spaceGoesOn}>
             {says}
           </div>
         )}

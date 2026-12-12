@@ -103,7 +103,7 @@ export function LayersFooter() {
               setChoice({ ...choice, [viewMode]: !open })
               // The kit leaves the keyboard on a control that says it is expanded, as on one whose menu is
               // open. This is a fold, not a menu: after a click with the pointer the keyboard goes back to
-              // the stage, as it does from any docked control (Space pans, Enter edits). From the keyboard
+              // the stage, as it does from any docked control (Space plays, Enter edits). From the keyboard
               // the focus stays, so Enter folds again and Tab goes on to the settings.
               if (e.detail > 0 && !e.currentTarget.matches(':focus-visible')) e.currentTarget.blur()
             }}

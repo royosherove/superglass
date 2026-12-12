@@ -2,7 +2,6 @@ import { useThree } from '@react-three/fiber'
 import type { ThreeEvent } from '@react-three/fiber'
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
-import { useUI } from '../../store/uiStore'
 import type { Ray3 } from './axisMath'
 import { hitRank, insideReach } from './crowding'
 import { setHoverCursor } from './cursor'
@@ -58,15 +57,13 @@ const COARSE_POINTER = typeof window !== 'undefined' && window.matchMedia?.('(po
 
 export function HitArea({ id, geometry, radius, drawn, priority, cursor, overBody, onPress, onDoubleClick }: HitAreaProps) {
   const get = useThree((s) => s.get)
-  // Space held means "pan": presses belong to the camera, wherever they land.
-  const panHeld = useUI((s) => s.panHeld)
   const reach = radius + (COARSE_POINTER ? HIT_PAD_COARSE : HIT_PAD)
 
   // The ray test and the registry outlive renders; they read the latest props through this.
   const tight = insideReach(drawn ?? radius)
-  const latest = useRef({ geometry, reach, tight, overBody, priority, disabled: panHeld })
+  const latest = useRef({ geometry, reach, tight, overBody, priority })
   useLayoutEffect(() => {
-    latest.current = { geometry, reach, tight, overBody, priority, disabled: panHeld }
+    latest.current = { geometry, reach, tight, overBody, priority }
   })
 
   const raycast = useMemo(() => {
@@ -76,7 +73,7 @@ export function HitArea({ id, geometry, radius, drawn, priority, cursor, overBod
     return function (this: THREE.Object3D, raycaster: THREE.Raycaster, hits: THREE.Intersection[]): void {
       const now = latest.current
       const camera = raycaster.camera
-      if (now.disabled || !camera) return
+      if (!camera) return
       const viewportHeight = get().size.height
       const where = now.geometry(camera, viewportHeight)
       if (!where) return

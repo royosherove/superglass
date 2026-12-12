@@ -12,7 +12,6 @@ function ctx(patch: Partial<HintContext> = {}): HintContext {
     gesture: null,
     viewMode: '2d',
     editing: false,
-    panHeld: false,
     placing: null,
     selection: { nodes: 0, edges: 0 },
     empty: false,
@@ -38,11 +37,11 @@ describe('a picked loop in the status line', () => {
     // What speaks with nothing selected is silent: the open diagram inside a shape, "show only", the view at rest.
     expect(contextHint(ctx({ homeLoop: loop, commandKeys: keys, inside: 'Inside' }))).toBe(said)
     expect(contextHint(ctx({ homeLoop: loop, commandKeys: keys, showing: { shown: 2, total: 5 } }))).toBe(said)
-    const voices = { wait: 'Waits for a reviewer.', inside: 'Goes into "Inside".', view: 'Press P to play.', dots: 'Zoom in.', watch: 'Open the values.', phases: 'Scale.', viewRests: true }
+    const voices = { wait: 'Waits for a reviewer.', inside: 'Goes into "Inside".', view: 'Press Space to play.', dots: 'Zoom in.', watch: 'Open the values.', phases: 'Scale.', viewRests: true }
     expect(statusHint(ctx({ homeLoop: loop, commandKeys: keys, inside: 'Inside' }), voices)).toBe(said)
     // What the hands are doing and where the keyboard is still come first.
     expect(statusHint(ctx({ homeLoop: loop, commandKeys: keys }), { focus: 'Enter opens the row.' })).toBe('Enter opens the row.')
-    expect(contextHint(ctx({ homeLoop: loop, commandKeys: keys, panHeld: true }))).not.toBe(said)
+    expect(contextHint(ctx({ homeLoop: loop, commandKeys: keys, editing: true }))).not.toBe(said)
     // Without a pick the line says what it said.
     expect(contextHint(ctx({ commandKeys: keys, inside: 'Inside' }))).not.toContain('Loop')
   })
@@ -157,9 +156,8 @@ describe('contextHint', () => {
       expect(with_({ gesture: 'orbit', viewMode: '3d' })).toBe(orbiting)
     })
 
-    it('says no more than that the view pans where the Hand tool or Space pans it: no box is drawn there', () => {
+    it('says no more than that the view pans where the Hand tool pans it: no box is drawn there', () => {
       expect(contextHint(ctx({ gesture: 'pan', tool: 'hand' }))).toBe('Drag to pan the view.')
-      expect(contextHint(ctx({ gesture: 'pan', panHeld: true }))).toBe('Drag to pan the view.')
     })
   })
 
@@ -375,16 +373,13 @@ describe('contextHint', () => {
   })
 
   it('lets a drag in progress win over the tool, the selection and text editing', () => {
-    const busy = ctx({ tool: 'place', placing: { kind: 'box' }, editing: true, panHeld: true, gesture: 'orbit' })
+    const busy = ctx({ tool: 'place', placing: { kind: 'box' }, editing: true, gesture: 'orbit' })
     expect(contextHint(busy)).toBe('Drag to orbit around the diagram. Drag on empty space pans.')
   })
 
-  it('puts text editing ahead of the tool, and held Space ahead of the tool', () => {
-    expect(contextHint(ctx({ editing: true, selection: { nodes: 1, edges: 0 } }))).toBe(
+  it('puts text editing ahead of the tool', () => {
+    expect(contextHint(ctx({ editing: true, tool: 'connect', selection: { nodes: 1, edges: 0 } }))).toBe(
       'Type the text. Enter finishes, Shift+Enter starts a new line.',
-    )
-    expect(contextHint(ctx({ panHeld: true, tool: 'connect' }))).toBe(
-      'Drag to pan. Let go of Space to get your tool back.',
     )
   })
 
@@ -459,7 +454,6 @@ describe('contextHint', () => {
       expect(contextHint(ctx({ ...inside, tool: 'hand' }))).toBe('Drag to pan. Scroll to zoom.')
       expect(contextHint(ctx({ ...inside, gesture: 'marquee' }))).toContain('Drag across the shapes')
       expect(contextHint(ctx({ ...inside, editing: true }))).toContain('Type the text')
-      expect(contextHint(ctx({ ...inside, panHeld: true }))).toContain('Let go of Space')
     })
 
     it('says nothing of the kind while the root diagram is open', () => {
@@ -647,7 +641,6 @@ describe('statusHint: who speaks in the status bar of the AI factory interface',
       { gesture: 'marquee' },
       { gesture: 'pan' },
       { editing: true },
-      { panHeld: true },
       { adding: true, selection: selected },
       { tool: 'place', placing: { kind: 'box' } },
       { tool: 'connect' },
@@ -786,7 +779,7 @@ describe('statusHint: who speaks in the status bar of the AI factory interface',
     const rests = [{}, { viewMode: '3d' as const }]
     const chosen = [{ selection: selected }, { selection: { nodes: 0, edges: 1 } }, { selection: { nodes: 3, edges: 0 } }]
     const esc = [{ inside: 'Checkout' }, { showing: { shown: 2, total: 9 } }]
-    const busy = [{ gesture: 'move' as const, selection: selected }, { editing: true }, { panHeld: true }, { tool: 'connect' as const }, { tool: 'hand' as const }]
+    const busy = [{ gesture: 'move' as const, selection: selected }, { editing: true }, { tool: 'connect' as const }, { tool: 'hand' as const }]
     for (const patch of [...rests, ...chosen, ...esc, ...busy, { empty: true }]) expect(statusHint(ctx(patch), { dots: null }), JSON.stringify(patch)).toBe(contextHint(ctx(patch)))
     // Where a dot is held back the sentence takes the place of the bar's sentence of rest, and of nothing that is selected, that a hand is doing or that changes Esc.
     for (const patch of rests) expect(statusHint(ctx(patch), { dots: DOTS }), JSON.stringify(patch)).toBe(DOTS)

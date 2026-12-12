@@ -1,6 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import type { KeyboardEvent as ReactKeyboardEvent, RefObject } from 'react'
 import { isTextInput } from '../../commands/registry'
+import { PLAY_KEY } from '../../factory/words/playKey'
 import { FIRST_RUN_SAMPLE, SAMPLES } from '../../samples'
 import { openSample } from '../../samples/browser/open'
 import { useUI } from '../../store/uiStore'
@@ -29,8 +30,8 @@ import './welcome.css'
  * focus, which is "Open …" unless Tab moved on, and Esc is "Not now". No command is registered for either, so
  * with the keyboard elsewhere Enter still types into the selected shape and Esc still does what it did. A press
  * anywhere else gives the keyboard back to the stage, or to what was pressed, and leaves the card where it is.
- * So does Space, which is the stage's key and presses no button of the card: the card took the keyboard by
- * itself, and a person whose first move is to hold Space and drag pans their diagram.
+ * So does Space, which is the key of Play and presses no button of the card: the card took the keyboard by
+ * itself, and a person whose first move is to play what they drew plays it.
  */
 export function Welcome() {
   const due = useWelcomeDue()
@@ -185,13 +186,13 @@ function WelcomeCard() {
   const onKeyDown = (e: ReactKeyboardEvent<HTMLDivElement>) => {
     if (isImeKey(e.nativeEvent)) return
     if (e.code === 'Space' || e.key === ' ') {
-      // Space is the stage's key (hold it and drag to pan), and no key of the card: a button would be pressed
-      // when the key comes up, and the person's diagram swapped for the reference. So the keyboard goes back to
-      // the stage, as on a press there, and the card stays. The key itself is left to go on: the stage, which
-      // listens after the card, holds the view for panning on this very press.
+      // Space is the key of Play, and no key of the card: a button would be pressed when the key comes up, and
+      // the person's diagram swapped for the reference. So the keyboard goes back to the stage, as on a press
+      // there, and the card stays. The key itself is left to go on: it comes from no control that has the
+      // keyboard any more, so the page's hotkeys play on this very press.
       const holder = document.activeElement
       if (holder instanceof HTMLElement && card.current?.contains(holder)) holder.blur()
-      // With Control, Alt or Meta held the stage has no use for it: the browser is kept from pressing the button.
+      // With Control, Alt or Meta held no command has a use for it: the browser is kept from pressing the button.
       if (e.metaKey || e.ctrlKey || e.altKey) e.preventDefault()
       return
     }
@@ -219,8 +220,7 @@ function WelcomeCard() {
         AI factory
       </h2>
       <p id={text} className="factory-welcome__text">
-        {views} Shift+0 is Basic. P plays one piece of
-        work through what you drew.
+        {views} Shift+0 is Basic. {PLAY_KEY} plays one piece of work through what you drew.
       </p>
       <div className="factory-welcome__actions">
         <Button ref={first} variant="primary" shortcut="Enter" data-testid="factory-welcome-open" onClick={openReference}>
