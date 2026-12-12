@@ -265,12 +265,21 @@ export async function say(page: Page, server: StandIn, words: string): Promise<v
   await page.evaluate(() => (window as unknown as WithMic).__mic.say(1200))
 }
 
-/** The example in the workspace, by the Agent tab's own button, with the box ready and the made microphone in place. */
-export async function openOnWorkspaceDiagram(page: Page, size: { width: number; height: number } = { width: 1280, height: 720 }, theme: 'dark' | 'light' = 'dark', sample = 'ticket-to-pull-request'): Promise<string[]> {
+/** Where a page opens: a plain diagram (Basic) or AI factory, in the classic interface or the simple one. */
+export interface OpensIn {
+  app: 'basic' | 'factory'
+  shell: 'full' | 'lean'
+}
+
+/**
+ * The example in the workspace, by the Agent tab's own button, with the box ready and the made microphone in place.
+ * With `opensIn` the address names the app and the interface; the simple interface opens the chat by "Agent" of its top line.
+ */
+export async function openOnWorkspaceDiagram(page: Page, size: { width: number; height: number } = { width: 1280, height: 720 }, theme: 'dark' | 'light' = 'dark', sample = 'ticket-to-pull-request', opensIn?: OpensIn): Promise<string[]> {
   await page.setViewportSize(size)
-  const errors = await openApp(page, `sample=${sample}&mode=2d&theme=${theme}`)
+  const errors = await openApp(page, `sample=${sample}&mode=2d&theme=${theme}${opensIn ? `&app=${opensIn.app}&shell=${opensIn.shell}` : ''}`)
   await noRealRecogniser(page)
-  await sideTab(page, 'Agent').click()
+  await (opensIn?.shell === 'lean' ? page.locator('button.chrome-agent[data-command="agent.chat"]') : sideTab(page, 'Agent')).click()
   await page.getByRole('button', { name: 'Save to the workspace and continue' }).click()
   await expect(page.locator('[data-agent-message]')).toBeVisible()
   await expect.poll(() => new URL(page.url()).searchParams.get('doc')).toBe(DIAGRAM.id)

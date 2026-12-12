@@ -1976,10 +1976,11 @@ const THE_PHASES_WINDOWS_MOVE: FirstRows[] = [
 ]
 
 /**
- * Talking to the agent (`voice.listen`, of AI factory alone). “microphone” leads with it (nothing was found).
+ * Talking to the agent (`voice.listen`, on a plain diagram as in AI factory). “microphone” leads with it (nothing was found).
  * “dictate”, “speak”, “speech”, “say”, “hands free” and its title lead with it WHILE IT CAN RUN (a pair of ./stepsAside.ts held off by its own command;
  * ./order.test.ts holds that half); in these states no microphone is at hand, it is greyed, and the row that led leads, the command right under it.
- * “talk” is the shape that led, whether or not it can run; “stop” and “agent” are what they were. In Basic nothing changes.
+ * “talk” is the shape that led, whether or not it can run; “stop” and “agent” are what they were. Under “speech” stands
+ * the command that says how the app hears, found by its own keyword. Basic (the state BASIC) is as AI factory, typing for typing.
  */
 const THE_VOICES_OWN_WORD = 'the word of the microphone, for which nothing else is found, leads with the command that talks to the agent'
 const UNDER_WHAT_LED_FOR_THE_VOICE = 'steps aside for the row under it while it cannot run: what led before the command that talks to the agent came leads'
@@ -1988,18 +1989,23 @@ const TALKING_TO_THE_AGENT: FirstRows[] = [
   { typed: 'microphone', state: 'SIM', first: ['voice.listen'], greyed: ['voice.listen'], rule: THE_VOICES_OWN_WORD },
   { typed: 'talk', state: 'B0', first: [c('slack'), 'voice.listen'], greyed: ['voice.listen'], rule: 'steps aside for the row under it, up to “talk”: the shape that led leads' },
   { typed: 'talk', state: 'SIM', first: [c('slack'), 'voice.listen'], greyed: ['voice.listen'], rule: 'steps aside for the row under it, up to “talk”: the shape that led leads' },
-  { typed: 'talk', state: 'BASIC', first: [c('slack')], rule: AS_IT_WAS },
+  { typed: 'talk', state: 'BASIC', first: [c('slack'), 'voice.listen'], greyed: ['voice.listen'], rule: 'steps aside for the row under it, up to “talk”: the shape that led leads' },
   { typed: 'dictate', state: 'B0', first: ['help.singleKeys', 'voice.listen'], greyed: ['voice.listen'], rule: UNDER_WHAT_LED_FOR_THE_VOICE },
   { typed: 'speak', state: 'B0', first: [c('aws-aurora'), 'voice.listen'], greyed: ['voice.listen'], rule: UNDER_WHAT_LED_FOR_THE_VOICE },
-  { typed: 'speech', state: 'B0', first: ['help.singleKeys', 'voice.listen'], greyed: ['voice.listen'], rule: UNDER_WHAT_LED_FOR_THE_VOICE },
+  { typed: 'speech', state: 'B0', first: ['voice.hearing', 'voice.listen'], greyed: ['voice.listen'], rule: UNDER_WHAT_LED_FOR_THE_VOICE },
   { typed: 'talk to the agent', state: 'B0', first: ['agent.chat', 'voice.listen'], greyed: ['voice.listen'], rule: UNDER_WHAT_LED_FOR_THE_VOICE },
   { typed: 'talk to the agent', state: 'SIM', first: ['agent.chat', 'voice.listen'], greyed: ['voice.listen'], rule: UNDER_WHAT_LED_FOR_THE_VOICE },
   { typed: 'stop', state: 'B0', first: ['agent.stop'], greyed: ['agent.stop'], rule: AS_IT_WAS },
-  { typed: 'dictate', state: 'BASIC', first: ['help.singleKeys'], rule: AS_IT_WAS },
+  { typed: 'dictate', state: 'BASIC', first: ['help.singleKeys', 'voice.listen'], greyed: ['voice.listen'], rule: UNDER_WHAT_LED_FOR_THE_VOICE },
+  { typed: 'microphone', state: 'BASIC', first: ['voice.listen'], greyed: ['voice.listen'], rule: THE_VOICES_OWN_WORD },
+  { typed: 'speak', state: 'BASIC', first: [c('aws-aurora'), 'voice.listen'], greyed: ['voice.listen'], rule: UNDER_WHAT_LED_FOR_THE_VOICE },
+  { typed: 'speech', state: 'BASIC', first: ['voice.hearing', 'voice.listen'], greyed: ['voice.listen'], rule: UNDER_WHAT_LED_FOR_THE_VOICE },
+  { typed: 'talk to the agent', state: 'BASIC', first: ['agent.chat', 'voice.listen'], greyed: ['voice.listen'], rule: UNDER_WHAT_LED_FOR_THE_VOICE },
 ]
 
 /**
- * The words of hearing, in AI factory: Basic has neither command.
+ * The words of hearing, on a plain diagram as in AI factory, but for the three wordings, which are AI factory's alone: in Basic “voice” and “listen”
+ * keep the shape that led with no command under it, and “hear” finds the command that says how the app hears alone.
  *   “hearing”, “sound”, “send it”   lead with the command that says how the app hears, by its own keywords (the rows they moved were nobody's phrase).
  *                        PINNED here; no rule of the list is behind them.
  *   “voice”, “listen”    keep the shape of the library that led; “hear” the command that says how the app hears: the microphone's command right under each
@@ -2031,6 +2037,12 @@ const THE_WORDS_OF_HEARING: FirstRows[] = [
   { typed: 'hear', state: 'STORY', first: ['voice.hearing', 'voice.listen'], greyed: ['voice.listen'], rule: UNDER_WHAT_LED_FOR_THE_MICROPHONE },
   { typed: 'hear', state: 'OBSERVE', first: ['voice.hearing', 'voice.listen'], greyed: ['voice.listen'], rule: UNDER_WHAT_LED_FOR_THE_MICROPHONE },
   { typed: 'hear', state: 'BOTTLENECK', first: ['voice.hearing', 'voice.listen'], greyed: ['voice.listen'], rule: UNDER_WHAT_LED_FOR_THE_MICROPHONE },
+  { typed: 'hearing', state: 'BASIC', first: ['voice.hearing'], rule: BY_THE_SEATS_OWN_KEYWORDS },
+  { typed: 'sound', state: 'BASIC', first: ['voice.hearing'], rule: BY_THE_SEATS_OWN_KEYWORDS },
+  { typed: 'send it', state: 'BASIC', first: ['voice.hearing'], rule: BY_THE_SEATS_OWN_KEYWORDS },
+  { typed: 'hear', state: 'BASIC', first: ['voice.hearing'], rule: BY_THE_SEATS_OWN_KEYWORDS },
+  { typed: 'voice', state: 'BASIC', first: [c('voice')], rule: AS_IT_WAS },
+  { typed: 'listen', state: 'BASIC', first: [c('listener')], rule: AS_IT_WAS },
 ]
 
 /**
@@ -2040,6 +2052,7 @@ const THE_WORDS_OF_HEARING: FirstRows[] = [
  *   the microphone OFF                   none of the three finds the command: with a message box to talk into (BOX: the command can run; “microphone” leads with it)
  *                                        and without one (B0: it is greyed) the first two find NOTHING and “mute” what its letters found before the command came
  *                                        (a shape of the library). Enter never turns on what a person asked to turn off.
+ *   Basic (BASIC)                        as with the microphone off: the three wordings are AI factory's alone.
  */
 const WHILE_THE_MICROPHONE_IS_ON = 'a wording that counts while its command is ticked leads with the command that turns the microphone off'
 const NOTHING_TURNS_THE_MICROPHONE_ON = 'a wording that counts only while its command is ticked finds nothing of it while the microphone is off'
@@ -2054,6 +2067,9 @@ const STOPPING_THE_MICROPHONE: FirstRows[] = [
   { typed: 'mute', state: 'BOX', first: [c('computer')], rule: NOTHING_TURNS_THE_MICROPHONE_ON },
   { typed: 'mute', state: 'B0', first: [c('computer')], rule: NOTHING_TURNS_THE_MICROPHONE_ON },
   { typed: 'microphone', state: 'BOX', first: ['voice.listen'], rule: NOTHING_TURNS_THE_MICROPHONE_ON },
+  { typed: 'stop listening', state: 'BASIC', first: [], whole: true, rule: NOTHING_TURNS_THE_MICROPHONE_ON },
+  { typed: 'microphone off', state: 'BASIC', first: [], whole: true, rule: NOTHING_TURNS_THE_MICROPHONE_ON },
+  { typed: 'mute', state: 'BASIC', first: [c('computer')], rule: NOTHING_TURNS_THE_MICROPHONE_ON },
 ]
 
 /**

@@ -12,7 +12,7 @@ import { voiceCommands } from '../commands'
 import { sendWay, setSendWay } from '../sendWay'
 import { HearingDialog } from './HearingDialog'
 import { HearingRows } from './HearingRows'
-import { STEPS } from './steps'
+import { AGENT_PROMPT, MAC_SCRIPT, STEPS } from './steps'
 import * as say from './words'
 
 let host: HTMLDivElement
@@ -32,6 +32,8 @@ async function draw(what: React.ReactNode): Promise<void> {
 
 const rows = (): HTMLElement => document.querySelector<HTMLElement>('[data-hearing]')!
 const steps = (): HTMLElement[] => [...document.querySelectorAll<HTMLElement>('[data-hearing-step]')]
+/** The names of the buttons that copy, in the order of the page. */
+const copyNames = (): (string | null)[] => [...rows().querySelectorAll('.k-copyline button')].map((button) => button.getAttribute('aria-label'))
 
 beforeEach(() => {
   about = { way: 'whisper', where: 'this machine', answers: false }
@@ -106,6 +108,7 @@ describe('"How the app hears"', () => {
     about = { way: 'whisper', where: 'the server', answers: true }
     await draw(<HearingRows />)
     expect(steps()).toEqual([])
+    expect(copyNames()).toEqual([])
     expect(rows().textContent).toContain(say.SERVER_HEARS)
     takeOutOfPage({ host, root })
     ;({ host, root } = placeInPage())
@@ -121,6 +124,7 @@ describe('"How the app hears"', () => {
     await draw(<HearingRows />)
     expect(rows().dataset.hearing).toBe('no-server')
     expect(steps()).toEqual([])
+    expect(copyNames()).toEqual([`Copy: ${SERVE_COMMAND}`])
     expect(rows().querySelector('code.k-copyline__text')?.textContent).toBe(SERVE_COMMAND)
   })
 
@@ -148,5 +152,92 @@ describe('"How the app hears"', () => {
     expect(document.querySelector('[role="dialog"]')?.textContent).toContain(say.DIALOG_TITLE)
     expect(document.querySelector('[data-hearing-trial] button')?.textContent).toBe(say.TRY_IT)
     expect(document.querySelector('.hearing__keys')?.textContent).toBe('The arrow keys choose under “Send”.')
+  })
+})
+
+describe('the script and the prompt of "How the app hears"', () => {
+  /** What the clipboard was handed, press by press. */
+  let handed: string[]
+  beforeEach(() => {
+    handed = []
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async (text: string) => void handed.push(text) } })
+  })
+  afterEach(() => {
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: undefined })
+  })
+
+  /** What the part says from its head down to the first step, paragraph by paragraph, a text to copy by the name of its Copy. */
+  const beforeTheSteps = (): (string | null)[] =>
+    [...rows().querySelectorAll('[data-hearing-steps] > :not([data-hearing-step])')]
+      .map((child) => (child.matches('.k-copyline') ? child.querySelector('button')!.getAttribute('aria-label') : child.textContent))
+      .slice(0, -say.AFTER_STEPS.length)
+
+  /** The text to copy whose Copy has this name, and that Copy. */
+  const toCopy = (name: string): { text: string | null; press: () => Promise<void> } => {
+    const line = [...rows().querySelectorAll('[data-hearing-steps] > .k-copyline')].find((own) => own.querySelector('button')?.getAttribute('aria-label') === name)!
+    return {
+      text: line.querySelector('code')!.textContent,
+      press: () =>
+        act(async () => {
+          line.querySelector('button')!.click()
+          for (let i = 0; i < 4; i++) await Promise.resolve()
+        }),
+    }
+  }
+
+  it('the part "Start Whisper on this computer" begins with one script and its Copy, then one prompt for a coding agent and its Copy, then the sentence about the agent of the chat; the two sentences of the steps stand under "Or step by step, on a Mac:" as before', async () => {
+    await draw(<HearingRows />)
+    expect(say.STEPS_HEAD).toBe('Start Whisper on this computer')
+    expect(beforeTheSteps()).toEqual([say.STEPS_HEAD, say.SCRIPT_LEAD, say.COPY_SCRIPT, say.SCRIPT_DOES, say.PROMPT_LEAD, say.COPY_PROMPT, say.CHAT_AGENT_CANNOT, say.STEP_BY_STEP, say.STEPS_LEAD, say.NOBODY_RAN])
+    expect(toCopy(say.COPY_SCRIPT).text).toBe(MAC_SCRIPT)
+    expect(toCopy(say.COPY_PROMPT).text).toBe(AGENT_PROMPT)
+    expect(say.PROMPT_LEAD).toBe('Or give this to a coding agent on your own computer:')
+    // The two lines that open another way stand out as the labels of a step do.
+    expect([...rows().querySelectorAll('[data-hearing-steps] > p.hearing__label')].map((line) => line.textContent)).toEqual([say.PROMPT_LEAD, say.STEP_BY_STEP])
+    expect(say.SCRIPT_LEAD).toBe('One script does it all: copy it, paste it into the Terminal and run it. Read it first: nobody at Superglass has run it yet.')
+    expect(say.SCRIPT_DOES).toBe('It puts whisper.cpp into the folder whisper.cpp in your home folder, downloads the model (1.5 GiB), builds it and starts it. It asks for no password and removes nothing. Whisper runs in that window: leave it open.')
+    expect(say.STEP_BY_STEP).toBe('Or step by step, on a Mac:')
+  })
+
+  it('each Copy hands the clipboard its text to the letter, and its name says what it copies, never the text', async () => {
+    await draw(<HearingRows />)
+    expect([say.COPY_SCRIPT, say.COPY_PROMPT]).toEqual(['Copy the script for a Mac or Linux', 'Copy the prompt for a coding agent'])
+    await toCopy(say.COPY_SCRIPT).press()
+    await toCopy(say.COPY_PROMPT).press()
+    expect(handed).toEqual([MAC_SCRIPT, AGENT_PROMPT])
+  })
+
+  it('says in one sentence that the agent of the chat cannot install it: what the app gives that agent and what it does not, with no word of files, of a shell or of one agent', async () => {
+    await draw(<HearingRows />)
+    const sentence = rows().querySelector('[data-hearing-chat-agent]')?.textContent
+    expect(sentence).toBe('The agent in the Agent tab cannot do this for you: Superglass gives it tools that change diagrams, and none that installs a program on your computer.')
+    expect(sentence).not.toMatch(/file|shell|command|Claude|Codex|Kiro|Gemini|--/)
+  })
+
+  /** Tells the page which computer its browser is on, until the row ends. */
+  const tell = (platform: string): void => void Object.defineProperty(navigator, 'platform', { configurable: true, get: () => platform })
+  afterEach(() => void Reflect.deleteProperty(navigator, 'platform'))
+
+  it('on a Windows browser one sentence stands in the place of the script and sends a person to the prompt, which keeps its Copy: no script is drawn', async () => {
+    tell('Win32')
+    await draw(<HearingRows />)
+    expect(beforeTheSteps()).toEqual([say.STEPS_HEAD, say.ON_WINDOWS, say.COPY_PROMPT, say.CHAT_AGENT_CANNOT, say.STEP_BY_STEP, say.STEPS_LEAD, say.NOBODY_RAN])
+    expect(say.ON_WINDOWS).toBe('On Windows, give the prompt below to a coding agent on your own computer.')
+    expect(rows().textContent).not.toContain('set -e')
+    await toCopy(say.COPY_PROMPT).press()
+    expect(handed).toEqual([AGENT_PROMPT])
+  })
+
+  it.each(['MacIntel', 'Linux x86_64'])('on a browser that says %s the script stands first', async (platform) => {
+    tell(platform)
+    await draw(<HearingRows />)
+    expect(beforeTheSteps().slice(0, 4)).toEqual([say.STEPS_HEAD, say.SCRIPT_LEAD, say.COPY_SCRIPT, say.SCRIPT_DOES])
+  })
+
+  it('moves with the steps: after "Send" once a Whisper answers', async () => {
+    about = { way: 'whisper', where: 'this machine', answers: true }
+    await draw(<HearingRows />)
+    const marks = [...rows().querySelectorAll('[data-hearing-send], [data-hearing-steps] > .k-copyline, [data-hearing-chat-agent], [data-hearing-step]')].map((part) => (part.matches('[data-hearing-send]') ? 'send' : part.matches('.k-copyline') ? 'copy' : part.matches('[data-hearing-step]') ? 'step' : 'sentence'))
+    expect(marks.slice(0, 5)).toEqual(['send', 'copy', 'copy', 'sentence', 'step'])
   })
 })

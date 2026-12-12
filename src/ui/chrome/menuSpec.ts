@@ -780,7 +780,7 @@ const AGENT: MenuSpec = {
     named('agent.chat', 'Chat with an agent'),
     named('agent.newChat', 'Start a new chat'),
     named('agent.history', 'Chat history…'),
-    // The microphone of the chat, after the chat's own three rows, where the interface offers it: not there until its command is.
+    // The microphone of the chat, after the chat's own three rows, on a plain diagram as in AI factory: not there until its command is.
     later('voice.listen', LISTEN_TITLE),
     later('voice.hearing', HEARING_TITLE),
     later('agent.chooseAgent', 'Choose the agent, model and effort'),

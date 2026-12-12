@@ -788,7 +788,8 @@ export const STEPS_ASIDE: readonly StepsAside[] = [
     for: THE_ROW_UNDER_IT,
     when: 'whether or not the other can run',
     upTo: ['talk'],
-    why: 'The command that lets a person speak to the agent, of AI factory alone, cannot run where no microphone is at hand. Its title begins with "talk", and the word led with a shape of the library before it came: that shape leads again and the command stands right under it; its title typed further leads with it.',
+    inBasicToo: true,
+    why: 'The command that lets a person speak to the agent cannot run where no microphone is at hand. Its title begins with "talk", and the word led with a shape of the library before it came: that shape leads again and the command stands right under it; its title typed further leads with it. In Basic too: the command is in its list as well.',
   },
   {
     aside: 'voice.listen',
@@ -796,7 +797,8 @@ export const STEPS_ASIDE: readonly StepsAside[] = [
     when: 'whether or not the other can run',
     upTo: ['dictate', 'speak', 'speech', 'say', 'hands free', 'talk to the agent'],
     unless: 'voice.listen',
-    why: 'The command that lets a person speak to the agent, of AI factory alone, cannot run where no microphone is at hand. Its own words ("dictate", "speak", "speech", "say", "hands free", its title) lead with it WHILE IT CAN RUN; while it cannot, Enter on it would do nothing where a row that can run led: that row leads and the command stands right under it. The pair is held off by its own command while that can run.',
+    inBasicToo: true,
+    why: 'The command that lets a person speak to the agent cannot run where no microphone is at hand. Its own words ("dictate", "speak", "speech", "say", "hands free", its title) lead with it WHILE IT CAN RUN; while it cannot, Enter on it would do nothing where a row that can run led: that row leads and the command stands right under it. The pair is held off by its own command while that can run. In Basic too: the command is in its list as well.',
   },
   {
     aside: 'voice.listen',

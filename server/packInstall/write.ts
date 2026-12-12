@@ -3,6 +3,7 @@ import { mkdirSync, renameSync, rmdirSync, unlinkSync, writeFileSync } from 'nod
 import path from 'node:path'
 import { setTimeout as wait } from 'node:timers/promises'
 import { describe, inMarks } from '../../src/extend/format'
+import { CARD_SAYS, notWrittenAs, passedOver } from '../../src/extend/packs/card'
 import { PACK_LIMITS } from '../../src/extend/packs/manifest'
 import type { PackRow } from '../../src/extend/packs/manifest'
 import { BYTES_MOST, ICONS, onADisk, SHAPES } from '../../src/extend/packs/packPath'
@@ -10,7 +11,7 @@ import { formatCount } from '../../src/factory/words'
 import { sha256Of } from '../linkedCopies'
 import { bytesOf, entriesOf, PACKS_FOLDER, readPack, standingAt, standingIn } from '../packs'
 import { cardOf, listedBytes, LOOK_LIMITS } from './look'
-import type { LookedFile, LookedPack } from './look'
+import type { LookedFile, LookedPack, LookEntry, MemoryPack } from './look'
 
 /**
  * Writes the packs that a look showed into `packs/` of a workspace: the only code that writes there.
@@ -23,6 +24,9 @@ import type { LookedFile, LookedPack } from './look'
  *   (their SHA-256); the bytes that were read count
  *   toward the bytes of one look. The written folder is then read as the app reads a pack, and where its row
  *   or its card is not the one that was shown, nothing moves.
+ * - A PACK OF MEMORY IS WRITTEN AS A PACK OF A FOLDER. Its bytes are asked again of the one place that the look
+ *   asked (`listedBytes`) and held to the same bound and the same SHA-256. It has no folder, so nothing of a
+ *   disk is asked where it lies; every path that is made for it is one of this workspace.
  * - NOTHING IS MADE THROUGH A LINK, AND NO PATH COMES FROM A TEXT. `packs`, `.removed` and a pack's folder are
  *   asked what they are before they are used, and a folder is made by a call that fails where its name stands.
  *   A path is the workspace's folder, a fixed name, an id that the look listed and a name that the judge of a
@@ -31,6 +35,9 @@ import type { LookedFile, LookedPack } from './look'
  *   `packs/.removed/<time>-<4 hex>/` under its own folder's name.
  * - TWO NAMES THAT ONE DISK HOLDS AS ONE (`onADisk`) ARE ONE PACK: a pack is held against every name that
  *   stands in `packs/` before a byte is written, and lands only where the list said what it does there.
+ * - AN ID IS THE NAME OF ONE FOLDER IN `packs/`, and the writer asks that itself, whoever made the pack that it
+ *   is handed: an id that a list of packs passes over, or that not every disk keeps, is left out by the plan
+ *   and stops a write before anything is made.
  */
 
 const REMOVED = '.removed'
@@ -60,6 +67,9 @@ export const WRITE_SAYS = {
   diskKept: (code: string): string => refusedByDisk('move', code),
   aside: (where: string): string => `The old pack could not be put back: it is in ${inMarks(where)}.`,
 } as const
+
+/** A pack that a look showed: of a folder of this computer, or of memory. */
+export type ShownPack = LookedPack | MemoryPack
 
 /** What an install does with one pack of a look. */
 export type Planned = { does: 'install' } | { does: 'replace'; replaces: string } | { does: 'same' } | { does: 'left-out'; why: string }
@@ -102,19 +112,31 @@ function namesLike(packs: string, id: string): string[] | null {
   return cut ? null : entries.filter(({ name }) => onADisk(name) === onADisk(id)).map(({ name }) => name)
 }
 
+/**
+ * Why no pack is written under this id; null where it is a name that a look gives a pack. The folder is held to
+ * lie directly in `packs/` besides, so that it does whatever the rules of a name become.
+ */
+function notAnId(packs: string, id: string): string | null {
+  const word = passedOver(id) ?? notWrittenAs(id)
+  if (word !== null) return word
+  const folder = path.join(packs, id)
+  return path.dirname(folder) === packs && path.basename(folder) === id ? null : CARD_SAYS.noName
+}
+
 /** The path of a file inside a pack's folder: the judge's own folder word and name. */
 const inside = (folder: string, as: string): string => path.join(folder, ...as.split('/'))
 
 /** The bytes of a file of the look, read again; null where it is not the file that the look read any more: by what its listing said of it, or by its bytes. */
-function again(file: LookedFile): Buffer | null {
+function again(file: LookedFile<LookEntry>): Buffer | null {
   const bytes = listedBytes(file)
   return bytes !== null && sha256Of(bytes) === file.sha256 ? bytes : null
 }
 
 /** Whether the pack that stands under the id is the pack of the look: every file that would be written, byte for byte, and the same row. */
-function standsAlready(packs: string, pack: LookedPack): boolean {
+function standsAlready(packs: string, pack: ShownPack): boolean {
   const folder = path.join(packs, pack.row.id)
-  const sameBytes = pack.files.every((file) => {
+  const files: readonly LookedFile<LookEntry>[] = pack.files
+  const sameBytes = files.every((file) => {
     const there = bytesOf(inside(folder, file.as), BYTES_MOST[file.kind])
     const here = again(file)
     return there !== null && here !== null && there.equals(here)
@@ -124,16 +146,22 @@ function standsAlready(packs: string, pack: LookedPack): boolean {
 
 /**
  * What an install into this workspace does with each pack of a look, in their order; or why nothing can be
- * installed there. Nothing is written. A pack with a fault is left out; so is one under a name that is taken
- * by something else than one folder, and one that would stand past the packs that a workspace reads.
+ * installed there. Nothing is written. A pack with a fault is left out; so is one whose id is no folder's name,
+ * one under a name that is taken by something else than one folder, and one that would stand past the packs
+ * that a workspace reads.
  */
-export function planInstall(workspace: string, packs: readonly LookedPack[]): Planned[] | { refused: string } {
+export function planInstall(workspace: string, packs: readonly ShownPack[]): Planned[] | { refused: string } {
   const folder = path.join(workspace, PACKS_FOLDER)
   if (whatIs(folder) === 'other') return { refused: WRITE_SAYS.notOwn(PACKS_FOLDER) }
   let read = standingIn(folder).read
   const planned: Planned[] = []
   for (const pack of packs) {
     const { id, faults } = pack.row
+    const unwritable = notAnId(folder, id)
+    if (unwritable !== null) {
+      planned.push({ does: 'left-out', why: unwritable })
+      continue
+    }
     const like = namesLike(folder, id)
     if (like === null) return { refused: WRITE_SAYS.crowded }
     if (faults.length > 0) planned.push({ does: 'left-out', why: faults.join(' ') })
@@ -191,12 +219,17 @@ function sweep(packs: string, now: Date): void {
 }
 
 /** The pack's files, read again and written into a new folder; `made` gets every name as it is made, the folder first. */
-function writeFiles(into: Installing, packs: string, pack: LookedPack, made: string[]): string {
-  const from = [pack.folder, ...[ICONS, SHAPES].filter((kind) => pack.files.some(({ as }) => as.startsWith(`${kind}/`))).map((kind) => path.join(pack.folder, kind))]
-  if (from.some((folder) => whatIs(folder) !== 'folder')) throw new Stopped(WRITE_SAYS.changed)
+function writeFiles(into: Installing, packs: string, pack: ShownPack, made: string[]): string {
+  const files: readonly LookedFile<LookEntry>[] = pack.files
+  // Whether the folder of the pack still stands is asked of a pack of a disk alone: a pack of memory has none.
+  const { folder } = pack
+  if (folder !== null) {
+    const from = [folder, ...[ICONS, SHAPES].filter((kind) => files.some(({ as }) => as.startsWith(`${kind}/`))).map((kind) => path.join(folder, kind))]
+    if (from.some((held) => whatIs(held) !== 'folder')) throw new Stopped(WRITE_SAYS.changed)
+  }
   const incoming = make(path.join(packs, `.incoming-${randomBytes(6).toString('hex')}`))
   made.push(incoming)
-  for (const file of pack.files) {
+  for (const file of files) {
     const bytes = again(file)
     if (bytes === null || into.bytes + bytes.length > LOOK_LIMITS.bytes) throw new Stopped(WRITE_SAYS.changed)
     into.bytes += bytes.length
@@ -242,7 +275,9 @@ function takeAway(made: readonly string[]): void {
  * where it showed none. The pack stands whole under its id afterwards, or `packs/` is as it was but for the
  * empty folders `packs` and `packs/.removed` that this may have made.
  */
-export async function writePack(into: Installing, pack: LookedPack, replaces: string | null, now = new Date()): Promise<Written> {
+export async function writePack(into: Installing, pack: ShownPack, replaces: string | null, now = new Date()): Promise<Written> {
+  const unwritable = notAnId(path.join(into.workspace, PACKS_FOLDER), pack.row.id)
+  if (unwritable !== null) return { ok: false, said: unwritable }
   const made: string[] = []
   let aside: { folder: string; from: string; to: string } | null = null
   try {

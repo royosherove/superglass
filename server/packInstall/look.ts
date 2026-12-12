@@ -1,6 +1,7 @@
 import path from 'node:path'
 import { describe } from '../../src/extend/format'
 import { notWrittenAs, packCard, passedOver } from '../../src/extend/packs/card'
+import type { ArchiveEntry } from '../../src/extend/packs/archive'
 import type { CardShape, PackCard } from '../../src/extend/packs/card'
 import { LEFT_SAYS } from '../../src/extend/packs/leftSays'
 import { COPIED_SHAPE_LISTS } from '../../src/extend/packs/lists'
@@ -25,6 +26,12 @@ import type { FolderEntry, FolderHeld } from './folder'
  * - A LOOK WRITES NOTHING, starts no program and asks no network. It follows no link and waits on no file: what
  *   a name is comes from `lstat` (`entriesOfFolder`), and a file is opened only where that said a plain file
  *   within its bound (`bytesOf` looks again at what it opened).
+ * - ONE PLACE SAYS WHERE THE BYTES OF A FILE COME FROM (`bytesOfEntry`): of a folder of this computer the file,
+ *   of a pack that was unpacked into memory the bytes in hand. The look and the writer of packs ask it alone.
+ * - ONE LOOK FOR A DISK AND FOR MEMORY (`lookIn`): what is one pack and what a folder of packs, which folders
+ *   are entered, the judge, the card, the bytes of one install and every sentence are the same lines for a
+ *   folder of this computer (`lookAt`) and for the folders of a repository zip (`lookAtZip`). A pack of memory
+ *   has no folder: its type says so, and no path is made for it.
  * - EVERY FILE THAT WOULD BE WRITTEN IS READ ONCE, and the SHA-256 of those bytes is kept with it: what the card
  *   says is made from the very bytes that the writer holds a file to. A picture is read only as the listing said
  *   it, so no more of it than was counted; one that cannot be read so is left out and said.
@@ -50,28 +57,50 @@ export const LOOK_LIMITS = {
   bytes: PACK_LIMITS.packBytes,
 } as const
 
+/** One name of a pack that is looked at: of a folder of this computer, or of memory as the reader of a repository zip hands it. */
+export type LookEntry = FolderEntry | ArchiveEntry
+
 /** A file that would be written, with where it was listed and the SHA-256 of the bytes that the look read of it. */
-export type LookedFile = JudgedFile<FolderEntry> & { sha256: string }
+export type LookedFile<E extends LookEntry = FolderEntry> = JudgedFile<E> & { sha256: string }
+
+/**
+ * The bytes of one name of a look, no more of them than `most`; null where there are none to take.
+ * - Of a folder of this computer: the file, opened as the reader of a pack opens one; `asListed` holds it to
+ *   what its listing said, so that another file under its name, or one written since, is not read.
+ * - Of memory: a copy of the bytes in hand. A file that was not unpacked, or is past its bound, has none.
+ */
+export function bytesOfEntry(entry: LookEntry, most: number, asListed = false): Buffer | null {
+  if ('data' in entry) return entry.data !== null && entry.data.length <= most ? Buffer.from(entry.data) : null
+  if (!asListed) return bytesOf(entry.file, most)
+  return entry.info ? bytesOf(entry.file, most, entry.info) : null
+}
 
 /** The bytes of a file as its listing said it; null where it is another file now, or was written or changed since. */
-export const listedBytes = ({ kind, entry }: JudgedFile<FolderEntry>): Buffer | null => (entry.info ? bytesOf(entry.file, BYTES_MOST[kind], entry.info) : null)
+export const listedBytes = ({ kind, entry }: JudgedFile<LookEntry>): Buffer | null => bytesOfEntry(entry, BYTES_MOST[kind], true)
 
-export interface LookedPack {
+/** A pack as a look shows it. `E` is where its files lie, and `F` the folder that was listed for it. */
+interface LookedOf<E extends LookEntry, F extends string | null> {
   /** The pack as the app's list says it once these files stand in a workspace under this id. */
   row: PackRow
   card: PackCard
-  /** The folder that was listed for it: where its files lie. */
-  folder: string
+  /** The folder that was listed for it: where its files lie. Null for a pack of memory: it has no path. */
+  folder: F
   /** True where its folder holds a small file. */
   small: boolean
   /** The files that would be written; none where the pack has a fault. */
-  files: LookedFile[]
+  files: LookedFile<E>[]
 }
 
-export interface Looked {
+/** A pack of a folder of this computer. */
+export type LookedPack = LookedOf<FolderEntry, string>
+
+/** A pack whose files are in memory. It has no folder, so no path is made from one. */
+export type MemoryPack = LookedOf<ArchiveEntry, null>
+
+export interface Looked<P = LookedPack> {
   /** True where the folder holds packs in folders of its own; false where the folder itself is the one pack. */
   several: boolean
-  packs: LookedPack[]
+  packs: P[]
   /** Folders that may hold a pack and were not looked at: past the packs of one look, or past its bytes. */
   notLookedAt: number
   /** Folders whose names no pack can have: they were passed over. */
@@ -90,19 +119,41 @@ const SAYS = {
   cutAtTop: `This folder holds more than ${formatCount(PACK_LIMITS.names)} names at its top, so it was not looked at.`,
   twin: (first: string): string => `Another pack of this folder, ${describe(first)}, has the same name on a disk that does not tell capitals or two forms of a letter apart, so this pack is not taken.`,
   stopped: (count: number): string => `One install reads ${LOOK_LIMITS.bytes / MB} MB: ${formatCount(count)} ${count === 1 ? 'folder was' : 'folders were'} not read.`,
+  /** Of memory a file past its bound is handed as one byte over, whatever it weighs: the sentence names the bound alone. */
+  smallHeavy: (file: string): string => `${file} is more than ${formatCount(PACK_LIMITS.manifestBytes)} bytes; that is the most the small file may be.`,
 } as const
 
-/** The bytes a look has taken so far. */
-interface Spent {
+/** What one install has taken so far, over every folder that it looks at: its bytes, and each pack without a fault by the name that a disk holds it under. */
+export interface Taken {
   bytes: number
+  names: Map<string, string>
 }
 
+export const nothingTaken = (): Taken => ({ bytes: 0, names: new Map() })
+
 /** Whether `more` bytes are still within one look; they are counted where they are. */
-function within(spent: Spent, more: number): boolean {
-  if (spent.bytes + more > LOOK_LIMITS.bytes) return false
-  spent.bytes += more
+function within(taken: Taken, more: number): boolean {
+  if (taken.bytes + more > LOOK_LIMITS.bytes) return false
+  taken.bytes += more
   return true
 }
+
+/** What a look is handed of one folder: its names for the judge, and whether its listing was whole. */
+type Handed<E extends LookEntry> = Pick<FolderHeld, 'unlisted' | 'cut' | 'cutAtTop'> & { entries: E[] }
+
+/** A folder that a look enters, on a disk or in memory. */
+export interface Entered<E extends LookEntry, F extends string | null> extends Handed<E> {
+  /** Where it lies; null in memory. */
+  folder: F
+  /** The folders at its top that may hold a pack: each by its name, with where it lies and what a look is handed of it once it enters it. */
+  inside: { name: string; folder: F; enter: () => Handed<E> }[]
+}
+
+/** What a listing said of a name; nothing of a name of memory, which has no listing. */
+const infoOf = (entry: LookEntry | null): FolderEntry['info'] => (entry && 'info' in entry ? entry.info : null)
+
+/** What the reader of a pack is told of the folder of a pack of memory: a text that no disk takes for a path. That reading is let go once the row and the card are made of it. */
+const NO_FOLDER = '\0'
 
 /** The SHA-256 of the bytes that were read of a file; of no file at all where none were: such a file is never written. */
 const hashOf = (bytes: Buffer | null): string => (bytes === null ? '' : sha256Of(bytes))
@@ -120,8 +171,8 @@ export function cardOf({ row, said, shapes }: Pick<ReadPack, 'row' | 'said' | 's
 }
 
 /** A pack of which nothing is taken, with why; `small` is what stands where its small file should, where its folder was listed. */
-function refusedPack(id: string, folder: string, small: FolderEntry | null, ...faults: string[]): LookedPack {
-  const read = leftWhole(id, folder, small?.info ?? null, ...faults)
+function refusedPack<E extends LookEntry, F extends string | null>(id: string, folder: F, small: E | null, ...faults: string[]): LookedOf<E, F> {
+  const read = leftWhole(id, folder ?? NO_FOLDER, infoOf(small), ...faults)
   return { row: read.row, card: cardOf(read), folder, small: small !== null, files: [] }
 }
 
@@ -129,20 +180,21 @@ function refusedPack(id: string, folder: string, small: FolderEntry | null, ...f
  * The pack in a folder that was listed, under `id`; null where it would take the look past its bytes, asked
  * before a file of the pack is read. A pack with a fault brings nothing, as in the app's list.
  */
-function packIn(folder: string, id: string, held: FolderHeld, spent: Spent): LookedPack | null {
+function packIn<E extends LookEntry, F extends string | null>(folder: F, id: string, held: Handed<E>, taken: Taken): LookedOf<E, F> | null {
   const small = smallFileOf(held.entries)
-  const made = (read: ReadPack, files: LookedFile[]): LookedPack => ({ row: read.row, card: cardOf(read), folder, small: small !== null, files: read.row.faults.length > 0 ? [] : files })
-  const refused = (...faults: string[]): LookedPack => refusedPack(id, folder, small, ...faults)
+  const made = (read: ReadPack, files: LookedFile<E>[]): LookedOf<E, F> => ({ row: read.row, card: cardOf(read), folder, small: small !== null, files: read.row.faults.length > 0 ? [] : files })
+  const refused = (...faults: string[]): LookedOf<E, F> => refusedPack(id, folder, small, ...faults)
   const unwritable = notWrittenAs(id)
   if (unwritable !== null) return refused(unwritable)
   if (held.cutAtTop) return refused(SAYS.cutAtTop)
+  if (small && 'data' in small && small.bytes !== null && small.bytes > PACK_LIMITS.manifestBytes) return refused(SAYS.smallHeavy(small.path))
 
   let said: Omit<PackSaid, 'brings'> = { name: '', about: NO_MANIFEST, release: '', left: [] }
   let brings = SERVED_KINDS
   let smallSha256 = hashOf(null)
   if (small && small.kind === 'file' && small.bytes !== null && small.bytes <= PACK_LIMITS.manifestBytes) {
-    if (!within(spent, small.bytes)) return null
-    const bytes = bytesOf(small.file, PACK_LIMITS.manifestBytes)
+    if (!within(taken, small.bytes)) return null
+    const bytes = bytesOfEntry(small, PACK_LIMITS.manifestBytes)
     if (bytes === null) return refused(LEFT_SAYS.unread(small.name))
     smallSha256 = hashOf(bytes)
     const read = readManifest(textIn(bytes), SERVED_KINDS, small.name)
@@ -154,16 +206,17 @@ function packIn(folder: string, id: string, held: FolderHeld, spent: Spent): Loo
   // A drawing keeps a shape under its pack's id: where the id cannot stand in one, no shape is read, as in the app's list.
   const nameless = brings.includes('shapes') && !canNameShapes(id)
   const files = judged.files.filter((file) => file.kind !== 'manifest' && !(nameless && (file.kind === 'shape' || file.kind === 'shapePicture'))).sort(byWrittenName)
-  if (!within(spent, files.reduce((sum, file) => sum + (file.entry.bytes ?? 0), 0))) return null
+  if (!within(taken, files.reduce((sum, file) => sum + (file.entry.bytes ?? 0), 0))) return null
 
+  const lies = folder ?? NO_FOLDER
   const pictures = new Map<string, { file: string; bytes: number; changed: number }>()
   const shapes = new Map<string, { text: string; picture: { file: string; bytes: number; changed: number } | null }>()
   const notes: string[] = nameless ? [LEFT_SAYS.nameKeepsNoShape] : []
-  const written: LookedFile[] = judged.files.filter((file) => file.kind === 'manifest').map((file) => ({ ...file, sha256: smallSha256 }))
-  const pictureOf = ({ entry }: JudgedFile<FolderEntry>): { file: string; bytes: number; changed: number } => ({ file: entry.name, bytes: entry.bytes ?? 0, changed: entry.info?.mtimeMs ?? 0 })
+  const written: LookedFile<E>[] = judged.files.filter((file) => file.kind === 'manifest').map((file) => ({ ...file, sha256: smallSha256 }))
+  const pictureOf = ({ entry }: JudgedFile<E>): { file: string; bytes: number; changed: number } => ({ file: entry.name, bytes: entry.bytes ?? 0, changed: infoOf(entry)?.mtimeMs ?? 0 })
   for (const file of files.filter(({ kind }) => kind === 'shape')) {
     const where = describe(`${SHAPES}/${file.name}.json`)
-    const bytes = bytesOf(file.entry.file, PACK_LIMITS.shapeBytes)
+    const bytes = bytesOfEntry(file.entry, PACK_LIMITS.shapeBytes)
     const shape = shapeIn(file.name, bytes)
     if ('fault' in shape) notes.push(LEFT_SAYS.shapeLeft(where, shape.fault))
     else {
@@ -190,56 +243,91 @@ function packIn(folder: string, id: string, held: FolderHeld, spent: Spent): Loo
   }
   const left = { ...judged.left, ...(stray > 0 && { stray: (judged.left.stray ?? 0) + stray }) }
   const about = [...said.left, ...(held.unlisted ? [LEFT_SAYS.unlisted] : []), ...(held.cut ? [LEFT_SAYS.cut] : []), ...notes, ...leftSaid(left)]
-  return made(packOf(id, { ...said, left: about }, small?.info ?? null, { folder, pictures, shapes: { folder, files: shapes } }), written)
+  return made(packOf(id, { ...said, left: about }, infoOf(small), { folder: lies, pictures, shapes: { folder: lies, files: shapes } }), written)
 }
 
-const isLoosePicture = ({ path: inPack, kind }: FolderEntry): boolean => kind === 'file' && !inPack.includes('/') && !inPack.startsWith('.') && /\.svg$/i.test(inPack)
+/**
+ * The pack of a folder under `id`, unless this install has taken a pack that a disk would hold under the same
+ * name (`onADisk`): then it is refused before a file of it is read. Null where it would take the look past its bytes.
+ */
+function packOnce<E extends LookEntry, F extends string | null>(folder: F, id: string, held: () => Handed<E>, taken: Taken): LookedOf<E, F> | null {
+  const first = taken.names.get(onADisk(id))
+  const pack = first === undefined ? packIn(folder, id, held(), taken) : refusedPack<E, F>(id, folder, null, SAYS.twin(first))
+  if (pack?.row.faults.length === 0) taken.names.set(onADisk(id), id)
+  return pack
+}
+
+const isLoosePicture = ({ path: inPack, kind }: LookEntry): boolean => kind === 'file' && !inPack.includes('/') && !inPack.startsWith('.') && /\.svg$/i.test(inPack)
+
+/** Of the folders at the top of a folder: those that a list of packs does not pass over, and the first `most` of them by name, which a look enters. */
+export function enteredOf<T extends { name: string }>(folders: readonly T[], most: number): { named: T[]; entered: T[] } {
+  const named = folders.filter(({ name }) => passedOver(name) === null)
+  return { named, entered: named.slice(0, most) }
+}
 
 /**
  * The packs in the folders of a folder that was listed, by name, as many as one look takes. Two of them that a
  * disk would hold as one folder (`onADisk`) are never both taken: the first by name that has no fault is, and
  * the other is refused before a file of it is read.
  */
-function packsInside(held: FolderHeld): Omit<Looked, 'several'> {
-  const named = held.folders.filter(({ name }) => passedOver(name) === null)
-  const entered = named.slice(0, LOOK_LIMITS.packs)
-  const spent: Spent = { bytes: 0 }
-  const packs: LookedPack[] = []
-  const taken = new Map<string, string>()
-  for (const { name, file } of entered) {
-    const first = taken.get(onADisk(name))
-    const pack = first === undefined ? packIn(file, name, entriesOfFolder(file), spent) : refusedPack(name, file, null, SAYS.twin(first))
+function packsInside<E extends LookEntry, F extends string | null>(held: Entered<E, F>, most: number, taken: Taken): Omit<Looked<LookedOf<E, F>>, 'several'> & { stopped: number; twinsOfEarlier: number } {
+  const { named, entered } = enteredOf(held.inside, most)
+  const earlier = new Set(taken.names.keys())
+  const packs: LookedOf<E, F>[] = []
+  for (const { name, folder, enter } of entered) {
+    const pack = packOnce(folder, name, enter, taken)
     if (!pack) break
-    if (pack.row.faults.length === 0) taken.set(onADisk(name), name)
     packs.push(pack)
   }
+  const twinsOfEarlier = packs.filter(({ row }) => earlier.has(onADisk(row.id))).length
   const links = held.entries.filter(({ kind }) => kind === 'link').length
   const stopped = entered.length - packs.length
   const more = named.length - entered.length
   const said = [...(links > 0 ? [LEFT_SAYS.links(links)] : []), ...(stopped > 0 ? [SAYS.stopped(stopped)] : []), ...(more > 0 ? [SAYS.more(more)] : [])]
-  return { packs, notLookedAt: stopped + more, passed: held.folders.length - named.length, said }
+  return { packs, notLookedAt: stopped + more, passed: held.inside.length - named.length, said, stopped, twinsOfEarlier }
+}
+
+/** A folder that one install has no place left for: said as the folders past the packs of one look are. */
+export function notRead<P>(): Looked<P> {
+  return { several: false, packs: [], notLookedAt: 1, passed: 0, said: [SAYS.more(1)] }
 }
 
 /**
- * What a folder holds for an install. A folder with a small file is one pack. Without one it is a folder of
- * packs where a folder inside holds a small file, or brings a picture while no picture lies at the top; in every
+ * What a folder that was listed holds for an install, on a disk or in memory, under `id`; of its folders inside
+ * `most` are entered at the most. A folder with a small file is one pack. Without one it is a folder of packs
+ * where a folder inside holds a small file, or brings a picture while no picture lies at the top; in every
  * other case it is one pack, as the app reads a folder in packs/.
  */
+export function lookIn<E extends LookEntry, F extends string | null>(held: Entered<E, F>, id: string, most: number, taken: Taken): Looked<LookedOf<E, F>> {
+  if (smallFileOf(held.entries) === null) {
+    const before: Taken = { bytes: taken.bytes, names: new Map(taken.names) }
+    const { stopped, twinsOfEarlier, ...inside } = packsInside(held, most, taken)
+    const loose = held.entries.some(isLoosePicture)
+    // A folder inside that is refused for the name of a pack of a folder looked at before was not read: it is taken for a pack.
+    if (twinsOfEarlier > 0 || inside.packs.some((pack) => pack.small || (!loose && pack.row.icons.length > 0))) return { several: true, ...inside }
+    // Folders that were looked at before took the bytes of this install, so no folder inside was read: what this folder is cannot be said.
+    if (before.bytes > 0 && stopped > 0 && inside.packs.length === 0) return { several: false, packs: [], notLookedAt: 1, passed: 0, said: [SAYS.stopped(1)] }
+    // The folder is one pack: what was looked at inside it is not taken.
+    Object.assign(taken, before)
+  }
+  const passed = passedOver(id)
+  if (passed !== null) return { several: false, packs: [], notLookedAt: 0, passed: 1, said: [passed] }
+  const own = packOnce(held.folder, id, () => held, taken)
+  return own ? { several: false, packs: [own], notLookedAt: 0, passed: 0, said: [] } : { several: false, packs: [], notLookedAt: 1, passed: 0, said: [SAYS.stopped(1)] }
+}
+
+/** A folder of this computer as a look enters it. */
+function onDisk(folder: string): Entered<FolderEntry, string> {
+  const held = entriesOfFolder(folder)
+  return { ...held, folder, inside: held.folders.map(({ name, file }) => ({ name, folder: file, enter: () => entriesOfFolder(file) })) }
+}
+
+/** What a folder of this computer holds for an install. */
 export function lookAt(typed: string): Look {
   // The folder by its own name: asked with a slash at its end a link answers as the folder it points at, and "." is no folder's name.
   const folder = path.resolve(typed)
   const there = standingAt(folder)
   if (!there) return { refused: 'missing' }
   if (!there.isDirectory()) return { refused: there.isSymbolicLink() ? 'link' : 'file' }
-  const held = entriesOfFolder(folder)
-  if (smallFileOf(held.entries) === null) {
-    const inside = packsInside(held)
-    const loose = held.entries.some(isLoosePicture)
-    if (inside.packs.some((pack) => pack.small || (!loose && pack.row.icons.length > 0))) return { several: true, ...inside }
-  }
-  const id = path.basename(folder)
-  const passed = passedOver(id)
-  if (passed !== null) return { several: false, packs: [], notLookedAt: 0, passed: 1, said: [passed] }
-  const own = packIn(folder, id, held, { bytes: 0 })
-  return own ? { several: false, packs: [own], notLookedAt: 0, passed: 0, said: [] } : { several: false, packs: [], notLookedAt: 1, passed: 0, said: [SAYS.stopped(1)] }
+  return lookIn(onDisk(folder), path.basename(folder), LOOK_LIMITS.packs, nothingTaken())
 }

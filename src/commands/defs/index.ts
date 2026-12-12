@@ -149,7 +149,7 @@ export function commandDefs(): CommandDef[] {
     // A mark for what leaves a shape: one colour all the way, to see where it came from.
     ...workMarkCommands(),
     ...agentCommands(),
-    // "Talk to the agent": the microphone of the chat; AI factory's alone.
+    // "Talk to the agent": the microphone of the chat, on a plain diagram as in AI factory.
     ...voiceCommands(),
     ...connectCommands(),
     ...flowCommands(),

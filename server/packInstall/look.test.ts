@@ -3,6 +3,7 @@ import { syncBuiltinESMExports } from 'node:module'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import type { ArchiveEntry } from '../../src/extend/packs/archive'
 import { CARD_SAYS } from '../../src/extend/packs/card'
 import { PACK_FILES_READ, PACK_LIMITS } from '../../src/extend/packs/manifest'
 import type { PackRow } from '../../src/extend/packs/manifest'
@@ -10,7 +11,8 @@ import { NAME } from '../../src/name.mjs'
 import { sha256Of } from '../linkedCopies'
 import { readPack } from '../packs'
 import type { ReadPack } from '../packs'
-import { lookAt, LOOK_LIMITS } from './look'
+import { entriesOfFolder } from './folder'
+import { bytesOfEntry, lookAt, LOOK_LIMITS } from './look'
 import type { Looked, LookedPack } from './look'
 import { HELLO, lay, opened, readsEverything, smallFile, SVG } from './testing/laid'
 import type { Laid } from './testing/laid'
@@ -410,5 +412,26 @@ describe('a look at a folder of packs', () => {
     expect(look?.packs.map(({ row }) => row.id)).toEqual(['a', 'b'])
     expect({ notLookedAt: look?.notLookedAt, said: look?.said }).toEqual({ notLookedAt: 2, said: ['One install reads 16 MB: 2 folders were not read.'] })
     expect(files.map(({ file }) => path.relative(folder, file))).not.toContain(path.join('d', SMALL))
+  })
+})
+
+describe('the bytes of a file of a look come from one place', () => {
+  it('of a folder of this computer the file is opened, within its bound; held to its listing, a file that was written since is not read', () => {
+    const folder = folderOf('loose', { 'a.svg': SVG })
+    const [entry] = entriesOfFolder(folder).entries
+    expect([bytesOfEntry(entry, SVG.length)?.toString(), bytesOfEntry(entry, SVG.length, true)?.toString()]).toEqual([SVG, SVG])
+    expect(bytesOfEntry(entry, SVG.length - 1)).toBeNull()
+
+    fs.writeFileSync(path.join(folder, 'a.svg'), `${SVG} `)
+    expect([bytesOfEntry(entry, SVG.length + 1)?.toString(), bytesOfEntry(entry, SVG.length + 1, true)]).toEqual([`${SVG} `, null])
+  })
+
+  it('of memory the bytes in hand, as a copy of them; none past the bound, and none of a file that was not unpacked', () => {
+    const data = new TextEncoder().encode(SVG)
+    const entry: ArchiveEntry = { path: 'icons/a.svg', kind: 'file', bytes: data.length, name: 'a.svg', data }
+    const bytes = bytesOfEntry(entry, data.length, true)
+    data[0] = 0
+    expect([bytes?.toString(), bytesOfEntry(entry, data.length)?.toString() === SVG]).toEqual([SVG, false])
+    expect([bytesOfEntry(entry, data.length - 1), bytesOfEntry({ ...entry, data: null }, data.length)]).toEqual([null, null])
   })
 })

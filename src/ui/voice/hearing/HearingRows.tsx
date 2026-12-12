@@ -11,7 +11,8 @@ import type { SendWay } from '../sendWay'
 import { aboutHearing } from '../server'
 import { beforeTheQuestion, GO_ON, NOT_NOW, soundGoesWords, WRITING } from '../words'
 import { trial } from './here'
-import { STEPS } from './steps'
+import { onWindows } from './onWindows'
+import { AGENT_PROMPT, MAC_SCRIPT, STEPS } from './steps'
 import type { HearingStep } from './steps'
 import * as say from './words'
 import '../voice.css'
@@ -63,6 +64,19 @@ function Steps() {
   return (
     <section className="hearing__part" data-hearing-steps="">
       <h3 className="hearing__head">{say.STEPS_HEAD}</h3>
+      {onWindows() ? (
+        <p>{say.ON_WINDOWS}</p>
+      ) : (
+        <>
+          <p>{say.SCRIPT_LEAD}</p>
+          <CopyLine text={MAC_SCRIPT} label={say.COPY_SCRIPT} />
+          <p className="hearing__quiet">{say.SCRIPT_DOES}</p>
+          <p className="hearing__label">{say.PROMPT_LEAD}</p>
+        </>
+      )}
+      <CopyLine text={AGENT_PROMPT} label={say.COPY_PROMPT} />
+      <p data-hearing-chat-agent="">{say.CHAT_AGENT_CANNOT}</p>
+      <p className="hearing__label">{say.STEP_BY_STEP}</p>
       <p>{say.STEPS_LEAD}</p>
       <p className="hearing__plain" data-hearing-nobody-ran="">
         {say.NOBODY_RAN}
@@ -147,9 +161,9 @@ function SendRow() {
 
 /**
  * The rows of "How the app hears" (a dialog draws them today, the tab "Connections" of Settings later): the
- * way in use and where the sound goes, whether a Whisper program answers, the steps that start one on a
- * person's own Mac, "Try it", and when a spoken message is sent. What a person does next stands first: the
- * steps while nothing answers, "Try it" once something does.
+ * way in use and where the sound goes, whether a Whisper program answers, the script, the prompt and the steps
+ * that start one on a person's own computer, "Try it", and when a spoken message is sent. What a person does next stands
+ * first: the script and the steps while nothing answers, "Try it" once something does.
  */
 export function HearingRows() {
   /** What the server says of hearing: undefined while it is asked, null where no server answers. */

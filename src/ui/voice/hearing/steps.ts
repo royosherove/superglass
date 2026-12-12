@@ -1,9 +1,12 @@
+import { NAME } from '../../../name.mjs'
+
 /**
  * The steps that start Whisper on a person's own Mac, in ONE table: every line a person copies, the line that
  * checks it and what they see when it worked, each as the page named beside it says it (the pages were
  * read on 27 November 2026). What a page gives to the letter
- * is `prints`, what it says in words is `sees`; a step whose pages say neither has no such row. NOBODY RAN
- * THESE STEPS ON A MAC: the dialog says that too.
+ * is `prints`, what it says in words is `sees`; a step whose pages say neither has no such row. Under the table,
+ * the same lines as one script to paste and as one prompt for a coding agent. NOBODY RAN THESE STEPS OR THE
+ * SCRIPT ON A MAC: the dialog says that too.
  */
 
 export interface HearingStep {
@@ -26,6 +29,10 @@ export interface HearingStep {
 
 /** Whisper large, the fast one: 1.5 GiB (whisper.cpp's models page). */
 const MODEL = 'large-v3-turbo'
+export const MODEL_SIZE = '1.5 GiB'
+const REPOSITORY = 'https://github.com/ggml-org/whisper.cpp.git'
+/** Where this app's server looks for whisper.cpp unless it is told another address. */
+const WHISPER_AT = 'http://127.0.0.1:8080/inference'
 const README = 'github.com/ggml-org/whisper.cpp, “Quick start”'
 const SERVER = 'github.com/ggml-org/whisper.cpp, examples/server'
 const MODELS = 'github.com/ggml-org/whisper.cpp, models'
@@ -52,14 +59,15 @@ export const STEPS: readonly HearingStep[] = [
   {
     id: 'get',
     title: 'Step 1. Get whisper.cpp',
-    lines: ['git clone https://github.com/ggml-org/whisper.cpp.git', 'cd whisper.cpp'],
+    // './' so that a CDPATH of the person's shell cannot lead to another folder of that name.
+    lines: [`git clone ${REPOSITORY}`, 'cd ./whisper.cpp'],
     check: 'ls models/download-ggml-model.sh',
     note: 'The next step runs that file, so it must be there. Every step from here on is run inside the folder whisper.cpp.',
     pages: [README],
   },
   {
     id: 'model',
-    title: 'Step 2. Download the model: 1.5 GiB',
+    title: `Step 2. Download the model: ${MODEL_SIZE}`,
     lines: [`sh ./models/download-ggml-model.sh ${MODEL}`],
     prints: `Done! Model '${MODEL}' saved in 'models/ggml-${MODEL}.bin'`,
     note: 'This is Whisper large, the fast one. The slower “large-v3” is 2.9 GiB and about an eighth as fast.',
@@ -82,3 +90,33 @@ export const STEPS: readonly HearingStep[] = [
     pages: [SERVER],
   },
 ]
+
+const [GIT, CMAKE, GET, DOWNLOAD, BUILD, START] = STEPS
+
+/**
+ * The steps as ONE text to paste into the Terminal of a Mac or of Linux, made of the table's own lines. It is a
+ * constant: nothing that arrives is ever laid into it. The round brackets make a shell of its own, so the first
+ * thing that fails ends the script and never the person's Terminal. A missing program is said, with the line
+ * that installs it, and never installed. No line begins with a comment sign: zsh reads none at its prompt.
+ * It stops at once where the shell knows no home folder, and steps into the folder by its own name.
+ */
+export const MAC_SCRIPT = [
+  '(',
+  'set -e',
+  'cd "${HOME:?}"',
+  `if ! ${GIT.lines[0]} >/dev/null; then echo "git is missing. On a Mac run: ${GIT.orElse}"; exit 1; fi`,
+  `if ! ${CMAKE.lines[0]} >/dev/null; then echo "CMake is missing. On a Mac run: ${CMAKE.orElse}"; exit 1; fi`,
+  `if [ ! -d whisper.cpp ]; then ${GET.lines[0]}; fi`,
+  ...GET.lines.slice(1),
+  ...DOWNLOAD.lines,
+  ...BUILD.lines,
+  `echo "Whisper starts now. Leave this window open, then press Check again and Try it in ${NAME.display}."`,
+  ...START.lines,
+  ')',
+].join('\n')
+
+/**
+ * The same steps as one paragraph for a coding agent on a person's own computer: what to get, build and start,
+ * where the app looks for it, and what the agent must not do. A constant, as the script is.
+ */
+export const AGENT_PROMPT = `Set up speech recognition for ${NAME.display} on this computer. Get whisper.cpp from its official repository, ${REPOSITORY}, into the folder whisper.cpp in my home folder (keep the folder if it is already there). Inside it, download the model ${MODEL} (about ${MODEL_SIZE}) with the repository's own script (${DOWNLOAD.lines[0]}; on Windows models\\download-ggml-model.cmd ${MODEL}), build it (${BUILD.lines.join(', then ')}) and start its server with that model (${START.lines[0]}). ${NAME.display} looks for it at ${WHISPER_AT}, which is where whisper-server answers when it is started with no other option: do not change the host, the port or the path. Do not use sudo, download nothing from any other place and remove nothing. If git, CMake or a C++ compiler is missing, stop and tell me what to install. Leave the server running and tell me when it prints "${START.prints}".`

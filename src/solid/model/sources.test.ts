@@ -56,7 +56,8 @@ describe('what is under testing/ is for tests alone', () => {
   const TESTING = 'src/solid/model/testing/'
 
   it.each(['src', 'server', 'cli', 'mcp'])('no source of %s imports it', (folder) => {
-    const importers = sourcesOf(folder).filter((file) => !file.startsWith(TESTING) && importsOf(file).some(({ from }) => fileOf(from, file)?.startsWith(TESTING)))
+    // A file under any folder named testing is itself for tests alone: it may read what is here.
+    const importers = sourcesOf(folder).filter((file) => !file.startsWith(TESTING) && !file.includes('/testing/') && importsOf(file).some(({ from }) => fileOf(from, file)?.startsWith(TESTING)))
     expect(importers).toEqual([])
   })
 })

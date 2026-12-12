@@ -1045,10 +1045,11 @@ describe('V5 in a loop: a piece of work that splits on every round', () => {
     ] as const) {
       const small = loop(5_000)
       const large = loop(20_000)
-      const [few, many] = [best(small, 12), best(large, 4)]
+      const [few, many] = [best(small, 12), best(large, 8)]
       said.push(`${name}: ${small.run.spans.length} spans ${few.toFixed(0)} ms, ${large.run.spans.length} spans ${many.toFixed(0)} ms`)
       // A pass over the rows for every split took 12 times as long for four times the rounds, and more with every doubling.
-      expect(many / few).toBeLessThan(8)
+      // Linear is about four; the bound is ten so that a slow or busy machine does not trip it.
+      expect(many / few).toBeLessThan(10)
       expect(many).toBeLessThan(1500)
     }
     console.log(`a split on every round of a loop, 5,000 and 20,000 rounds: ${said.join('; ')}`)

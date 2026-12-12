@@ -77,7 +77,8 @@ export const ALSO_ASKED: Readonly<Record<string, readonly string[]>> = {
   // Basic as well (`ASKED_IN_BASIC_TOO`).
   'diagram.goOutside': ['exit', 'leave', 'leave the diagram'],
   // The microphone: “voice”, “listen” and “hear” ask for the command that turns it on and off too. The row that
-  // led each keeps its place and the command stands right under it (a pair of ./stepsAside.ts). AI factory alone: Basic has not got the command.
+  // led each keeps its place and the command stands right under it (a pair of ./stepsAside.ts). AI factory alone: Basic has the command, found by its
+  // title and its own keywords, and not these wordings.
   'voice.listen': ['voice', 'listen', 'hear'],
   // What scrolling on the diagram does: “mouse wheel”, “zoom with mouse” and “magic mouse” ask for the
   // command that makes scrolling zoom (the two that name a mouse in their titles led them), “two fingers” for the one that goes by the device. In Basic as well

@@ -3,6 +3,7 @@ import type { HearingAbout } from '../../../voice/about'
 import { HOLD_MS, TRIAL_AT_MOST_MS } from '../../../voice/pause'
 import type { HearingFault } from '../../../voice/recogniser'
 import { FAULT, PAUSED } from '../words'
+import { MODEL_SIZE } from './steps'
 
 /** Every sentence of the dialog "How the app hears" but the steps' own (./steps.ts). */
 
@@ -20,7 +21,18 @@ export const CHECKING = 'Checking…'
 export const SERVER_HEARS = 'This app’s server hears for you: there is nothing to set up.'
 export const SERVER_CANNOT = `This server has no recogniser: its operator starts one (see “Running ${NAME.display} on your own computer”).`
 
-export const STEPS_HEAD = 'Start Whisper on this Mac'
+export const STEPS_HEAD = 'Start Whisper on this computer'
+/** Over the script: what to do with it, and that it is read before it is run, because nobody has run it yet. */
+export const SCRIPT_LEAD = `One script does it all: copy it, paste it into the Terminal and run it. Read it first: nobody at ${NAME.display} has run it yet.`
+export const COPY_SCRIPT = 'Copy the script for a Mac or Linux'
+export const SCRIPT_DOES = `It puts whisper.cpp into the folder whisper.cpp in your home folder, downloads the model (${MODEL_SIZE}), builds it and starts it. It asks for no password and removes nothing. Whisper runs in that window: leave it open.`
+/** On Windows, in the place of the script and of the line over the prompt: there is no script for Windows. */
+export const ON_WINDOWS = 'On Windows, give the prompt below to a coding agent on your own computer.'
+export const PROMPT_LEAD = 'Or give this to a coding agent on your own computer:'
+export const COPY_PROMPT = 'Copy the prompt for a coding agent'
+/** True of every agent that the app starts: it says what the app gives the agent, and nothing of an agent's own tools. */
+export const CHAT_AGENT_CANNOT = `The agent in the Agent tab cannot do this for you: ${NAME.display} gives it tools that change diagrams, and none that installs a program on your computer.`
+export const STEP_BY_STEP = 'Or step by step, on a Mac:'
 export const STEPS_LEAD = 'Run each line in the Terminal, in this order. “Copy” takes a line; under it is the line that checks it and what you should see.'
 /** Said plainly: the steps are written from the programs' own pages and were run by nobody here. */
 export const NOBODY_RAN = `Nobody at ${NAME.display} has run these steps on a Mac: they are written from the pages named under each step. If a step does not do what it says here, the page it names is right.`

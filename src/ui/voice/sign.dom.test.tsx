@@ -339,7 +339,8 @@ describe('the sign of the microphone', () => {
 describe('the microphone in the chat’s box', () => {
   const box = (tutorial = false) => <Composer diagram="checkout" tutorial={tutorial} working={false} blocked={null} />
 
-  it('stands beside Send in AI factory, lit while the microphone is on, and the hint says so', () => {
+  it.each(['factory', 'basic'] as const)('stands beside Send where the app is %s, lit while the microphone is on, and the hint says so', (appMode) => {
+    act(() => useUI.setState({ appMode }))
     draw(box())
     const mic = host.querySelector('[data-voice-mic]')
     expect(mic?.getAttribute('aria-label')).toBe('Talk to the agent')
@@ -360,30 +361,27 @@ describe('the microphone in the chat’s box', () => {
     expect(host.querySelector('#agent-composer-hint')?.textContent).toBe('Enter sends. Shift+Enter makes a new line.')
   })
 
-  it('is not in Basic’s box nor in a tutorial’s, which are what they were', () => {
+  it('is not in a tutorial’s box, which is what it was', () => {
     draw(box(true))
-    expect(host.querySelector('[data-voice-mic]')).toBeNull()
-    act(() => useUI.setState({ appMode: 'basic' }))
-    draw(box())
     set({ mic: 'on' })
     expect(host.querySelector('[data-voice-mic]')).toBeNull()
-    expect(host.querySelector('#agent-composer-hint')?.textContent).toBe('Enter sends. Shift+Enter makes a new line.')
+    expect(host.querySelector('#agent-composer-hint')?.textContent).toBe('Enter sends. Esc goes back to the drawing.')
     expect(host.querySelector('[data-voice-heard]')).toBeNull()
   })
 })
 
 describe('the command "Talk to the agent"', () => {
-  it('is registered in AI factory alone: Basic’s list has no such command, and a microphone that was on goes off there', () => {
+  it('is registered on a plain diagram as in AI factory, and a microphone that is on stays on from one to the other', () => {
     registerCommands(splitDefs(voiceCommands()))
-    expect(getCommand(LISTEN)?.title).toBe('Talk to the agent')
     set({ mic: 'asking' })
-    expect(getCommand(LISTEN)?.checked?.()).toBe(true)
-    act(() => useUI.setState({ appMode: 'basic' }))
-    expect(allCommands().some((command) => command.id === LISTEN)).toBe(false)
-    expect(voice.store.getState().mic).toBe('off')
-    expect(voiceCommands()).toEqual([])
-    act(() => useUI.setState({ appMode: 'factory' }))
-    expect(getCommand(LISTEN)?.title).toBe('Talk to the agent')
+    for (const appMode of ['basic', 'factory'] as const) {
+      act(() => useUI.setState({ appMode }))
+      expect(voiceCommands().map((command) => command.id)).toEqual([LISTEN, 'voice.hearing'])
+      expect(allCommands().filter((command) => command.id.startsWith('voice.'))).toHaveLength(2)
+      expect(getCommand(LISTEN)?.title).toBe('Talk to the agent')
+      expect(getCommand(LISTEN)?.checked?.()).toBe(true)
+      expect(voice.store.getState().mic).toBe('asking')
+    }
   })
 
   it('is greyed with the Agent tab’s own reason where there is no box to talk into', () => {

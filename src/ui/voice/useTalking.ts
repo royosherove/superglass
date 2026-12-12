@@ -3,7 +3,6 @@ import { useStore } from 'zustand'
 import { sendWay } from './sendWay'
 import type { ComposerHands } from './store'
 import { useVoice, voice } from './voice'
-import { useOffered } from './where'
 import { LISTENING_HINT } from './words'
 
 /**
@@ -14,14 +13,13 @@ import { LISTENING_HINT } from './words'
  * the microphone is not for.
  */
 export function useTalking(hands: ComposerHands, here: boolean): string | null {
-  const talking = useOffered() && here
   const on = useVoice((s) => s.mic === 'on')
   const way = useStore(sendWay, (s) => s.way)
   // Laid anew at every drawing: `send` and `canSend` are the ones of the box as it stands.
   useEffect(() => {
-    if (!talking) return
+    if (!here) return
     voice.composer(hands)
     return () => voice.composer(null)
   })
-  return talking && on ? LISTENING_HINT[way] : null
+  return here && on ? LISTENING_HINT[way] : null
 }

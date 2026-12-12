@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- The microphone beside Send in the agent chat is now there on a plain diagram (Basic) too, not only in AI
+  factory, so the simple UI shows it without a switch to AI factory. "Talk to the agent" and "How the app
+  hears…" are in the list of commands and in the Agent menu there as well.
+- "How the app hears" now starts with one script to copy that gets, builds and starts Whisper on your own Mac
+  or Linux computer. Under it is a prompt that you can give to a coding agent on your computer instead; on
+  Windows, use the prompt. Find "How the app hears" in the list of commands.
 - Space now plays and pauses, where P did: the data flow in Basic and the scenario in AI factory, also while
   presenting. Holding Space no longer pans the view: drag on empty space, or take the Hand tool with H.
 - The server and `superglass export` now stop an SVG or PowerPoint export whose pages take more than 15

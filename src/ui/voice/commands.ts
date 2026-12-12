@@ -1,11 +1,8 @@
 import type { CommandDef } from '../../commands/meta'
-import { splitDefs } from '../../commands/meta'
-import { registerCommands, unregisterCommands } from '../../commands/registry'
-import { useUI } from '../../store/uiStore'
 import { openHearing } from './hearing/open'
 import { sendWay } from './sendWay'
 import { voice } from './voice'
-import { micIsLit, noBoxHere, offeredIn } from './where'
+import { micIsLit, noBoxHere } from './where'
 import { HEARING_HINT, HEARING_KEYWORDS, HEARING_TITLE, LISTEN_KEYWORDS, LISTEN_TITLE, listenHint } from './words'
 
 /**
@@ -16,8 +13,8 @@ import { HEARING_HINT, HEARING_KEYWORDS, HEARING_TITLE, LISTEN_KEYWORDS, LISTEN_
  * "How the app hears…" opens the dialog with the steps that start Whisper, "Try it" and the row "Send"; never
  * greyed: the dialog says where things stand.
  *
- * Both are registered where the microphone is offered (`offeredIn`) and nowhere else, so that the list and the
- * menu of an interface that has no microphone are word for word what they were.
+ * Both are in the list and the menu on a plain diagram as in AI factory: the microphone stands wherever the
+ * message box of a diagram stands.
  */
 
 export const LISTEN = 'voice.listen'
@@ -42,17 +39,6 @@ const hearing: CommandDef = {
   meta: { hint: HEARING_HINT },
 }
 
-const COMMANDS = [listen, hearing]
-
 export function voiceCommands(): CommandDef[] {
-  return offeredIn(useUI.getState()) ? COMMANDS : []
+  return [listen, hearing]
 }
-
-// The interface changes while the page is open: the commands come and go with it, and a microphone that was
-// on goes off where it is no longer offered.
-useUI.subscribe((ui, before) => {
-  if (offeredIn(ui) === offeredIn(before)) return
-  if (offeredIn(ui)) return registerCommands(splitDefs(COMMANDS))
-  voice.off()
-  unregisterCommands(COMMANDS.map((command) => command.id))
-})

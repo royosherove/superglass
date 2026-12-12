@@ -72,9 +72,9 @@ describe('the commands of extensions', () => {
     const inFactory = allCommands().length
     startInBasic()
     expect([extendCommands().map((def) => def.id), there()]).toEqual([['extend.manage', 'extend.addFile'], ['extend.manage', 'extend.addFile']])
-    // Nineteen leave with AI factory: "Put in…" (src/ui/putIn), the sixteen of the phases (src/ui/phases): the twelve,
-    // and the four of their window; and "Talk to the agent" and "How the app hears…" (src/ui/voice).
-    expect(allCommands().length).toBe(inFactory - 19)
+    // Seventeen leave with AI factory: "Put in…" (src/ui/putIn) and the sixteen of the phases (src/ui/phases): the
+    // twelve, and the four of their window.
+    expect(allCommands().length).toBe(inFactory - 17)
     expect(runCommand('extend.manage')).toBe(true)
     expect(useUI.getState().dialog).toBe('extensions')
   })
@@ -86,8 +86,7 @@ describe('the commands of extensions', () => {
     // After them come the commands that come with AI factory: the one of src/ui/putIn.
     // And after those the sixteen of the phases (src/ui/phases), the four of their window last.
     const phases = ['phase.start', 'phase.next', 'phase.back', 'phase.everything', 'phase.add', 'phase.comesIn', 'phase.leaves', 'phase.always', 'phase.rename', 'phase.earlier', 'phase.later', 'phase.remove', 'phase.window', 'phase.windowHide', 'phase.windowMove', 'phase.windowHome']
-    // Between them and those, "Talk to the agent" and "How the app hears…" (src/ui/voice), which come with AI factory too.
-    expect(allCommands().slice(-21).map((command) => command.id)).toEqual(['extend.manage', 'extend.addFile', 'voice.listen', 'voice.hearing', 'shape.putIn', ...phases])
+    expect(allCommands().slice(-19).map((command) => command.id)).toEqual(['extend.manage', 'extend.addFile', 'shape.putIn', ...phases])
   })
 
   it('File names the row once, as a row that waits for its command', () => {

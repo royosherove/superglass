@@ -149,7 +149,9 @@ It needs the local server: run `npx superglass start` in the Superglass folder. 
   are the app's own: stop listening, stop, send it, scratch that, undo, redo. Say “make a new diagram”: the
   agent makes it, it comes onto the stage and the sign says “Now on “\<its name>”: a new chat.” “How the app
   hears…” (the list of commands; the button where nothing can hear) shows the steps that start Whisper on
-  your own Mac, each line with Copy and what the Terminal prints when it worked; “Try it” hears one sentence
+  your own Mac, each line with Copy and what the Terminal prints when it worked, and above them one script
+  to copy that does all the steps on a Mac or Linux, or a prompt to give to a coding agent on your own
+  computer; “Try it” hears one sentence
   and shows its words and how long it took; “Send” chooses whether your words go when you stop talking or
   only when you say “send it”. While the page is hidden the microphone pauses. Before a room the sign's
   words are as large as a slide's. “Sent a second and a half later” is the way “When I stop talking” of the

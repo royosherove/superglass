@@ -1,9 +1,11 @@
 import { expect, test } from '@playwright/test'
 import type { Locator, Page } from '@playwright/test'
-import { openApp, shapeOnPage, sideTab, ui, viewAtRest } from './helpers.ts'
+import { AI_FACTORY, BASIC, MENU, ROW_OF_INTERFACES } from '../src/factory/words/leanLines.ts'
+import { shapeOnPage, ui, viewAtRest } from './helpers.ts'
 import { goInside, picked, settled } from './stage-room/bring.ts'
 import { readRoom, withReader } from './stage-room/read.ts'
 import { answerTo, madeMicrophone, microphone, noRealRecogniser, openOnWorkspaceDiagram, press, say, standInServer, turnOn } from './voice/standIn.ts'
+import type { OpensIn } from './voice/standIn.ts'
 
 /*
  * Talking to the agent: a person speaks with their agent in the app, and on a person's own machine the app
@@ -70,7 +72,7 @@ test('where nothing can hear a press asks for no microphone: the sign and the bo
   await expect(start.locator('code.k-copyline__text')).toHaveText('./build/bin/whisper-server -m models/ggml-large-v3-turbo.bin')
   await expect(start.locator('[data-hearing-sees]')).toHaveText('When it worked the Terminal prints: whisper server listening at http://127.0.0.1:8080')
   // Step 1 has a line that checks it; its pages say nothing of what shows, and neither does the step.
-  await expect(rows(page).locator('[data-hearing-step="get"] code.k-copyline__text')).toHaveText(['git clone https://github.com/ggml-org/whisper.cpp.git', 'cd whisper.cpp', 'ls models/download-ggml-model.sh'])
+  await expect(rows(page).locator('[data-hearing-step="get"] code.k-copyline__text')).toHaveText(['git clone https://github.com/ggml-org/whisper.cpp.git', 'cd ./whisper.cpp', 'ls models/download-ggml-model.sh'])
   await expect(rows(page).locator('[data-hearing-step="get"] [data-hearing-sees]')).toHaveCount(0)
   // "Copy" by the keyboard: the button says how it went (a browser that refuses its clipboard has the line selected).
   const copy = start.getByRole('button', { name: 'Copy: ./build/bin/whisper-server -m models/ggml-large-v3-turbo.bin' })
@@ -947,16 +949,161 @@ test('the sign of nothing that can hear stays, with the side panel hidden too, u
   expect(errors).toEqual([])
 })
 
-test('Basic is what it was: no microphone beside Send and no command of talking in its list', async ({ page }) => {
-  await standInServer(page)
-  await page.setViewportSize({ width: 1280, height: 720 })
-  const errors = await openApp(page, 'app=basic&sample=ticket-to-pull-request&mode=2d&theme=dark')
-  await noRealRecogniser(page)
-  await sideTab(page, 'Agent').click()
-  await page.getByRole('button', { name: 'Save to the workspace and continue' }).click()
-  await expect(box(page)).toBeVisible()
-  await expect(page.locator('[data-voice-mic]')).toHaveCount(0)
-  expect(await page.evaluate(() => (window.__app.allCommands() as Array<{ id: string }>).filter((command) => command.id.startsWith('voice.')).length)).toBe(0)
+const PLAIN: OpensIn = { app: 'basic', shell: 'full' }
+const SIMPLE_AND_PLAIN: OpensIn = { app: 'basic', shell: 'lean' }
+const SIZE = { width: 1280, height: 720 }
+const SAID = 'add a gate after the builder'
+
+/** The commands of talking that the list of commands has, by their ids. */
+const commandsOfTalking = (page: Page) => page.evaluate(() => (window.__app.allCommands() as Array<{ id: string }>).flatMap((command) => (command.id.startsWith('voice.') ? [command.id] : [])))
+
+/** The rows of the two commands of talking in the menu that is open; a row that leads to the menu Agent is pressed first. */
+async function bothRowsOfTheMenu(page: Page): Promise<void> {
+  const row = (command: string) => page.locator(`.k-menu__item[data-menu-command="${command}"]`)
+  const leads = page.locator('.k-menu__item[data-menu-command~="voice.listen"]:not([data-menu-command="voice.listen"])')
+  if ((await row('voice.listen').count()) === 0) await leads.first().click()
+  await expect(row('voice.listen').locator('.k-menu__label')).toHaveText('Talk to the agent')
+  await expect(row('voice.hearing').locator('.k-menu__label')).toHaveText('How the app hears…')
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('Escape')
+}
+
+/** The chat's foot: the hint, the microphone and Send, the row they stand in and the chat they must stay inside, each as left, top, right, bottom. */
+const footOfTheChat = (page: Page) =>
+  page.locator('.agent__composer').evaluate((composer) => {
+    const sides = (element: Element): number[] => {
+      const b = element.getBoundingClientRect()
+      return [b.left, b.top, b.right, b.bottom].map((v) => Math.round(v * 100) / 100)
+    }
+    return { chat: sides(composer), hint: sides(composer.querySelector('#agent-composer-hint')!), mic: sides(composer.querySelector('[data-voice-mic]')!), send: sides(composer.querySelector('[data-agent-send]')!), wide: window.innerWidth }
+  })
+
+/** Whether two boxes lie on each other. */
+const meet = (a: number[], b: number[]): boolean => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1]
+
+/** Whether the sign is whole in sight (nothing lies over the middle of any of its edges), and on how many parts of Basic's flow bar it lies. */
+const signBesideTheFlowBar = (page: Page) =>
+  page.evaluate(() => {
+    const place = document.querySelector('[data-voice-sign]')!
+    const sign = place.getBoundingClientRect()
+    const across = (sign.left + sign.right) / 2
+    const down = (sign.top + sign.bottom) / 2
+    const edges = [
+      [sign.left + 3, down],
+      [sign.right - 3, down],
+      [across, sign.top + 3],
+      [across, sign.bottom - 3],
+    ]
+    const parts = [...document.querySelectorAll('.flowbar__bar, .flowbar__readout')].map((part) => part.getBoundingClientRect())
+    return {
+      whole: sign.width > 0 && edges.every(([x, y]) => place.contains(document.elementFromPoint(x, y))),
+      bars: parts.length > 0,
+      onTheBar: parts.filter((part) => part.left < sign.right && part.right > sign.left && part.top < sign.bottom && part.bottom > sign.top).length,
+    }
+  })
+
+test('on a plain diagram the microphone stands before Send and a spoken sentence goes as the message a person would have typed; the list of commands and the menu Agent have both commands', async ({ page }) => {
+  const server = await standInServer(page)
+  const errors = await openOnWorkspaceDiagram(page, SIZE, 'dark', undefined, PLAIN)
+  expect(await ui<string>(page, 'appMode')).toBe('basic')
+  // The button stands before Send in its row, and the two are whole in the chat.
+  const foot = await footOfTheChat(page)
+  expect(foot.mic[2], 'the microphone ends before Send begins').toBeLessThanOrEqual(foot.send[0])
+  expect(meet(foot.mic, foot.hint) || meet(foot.send, foot.hint), 'neither lies on the hint').toBe(false)
+
+  // The sentence before the browser's question, "Go on" by its key, the sign.
+  expect((await microphone(page)).calls).toBe(0)
+  await turnOn(page)
+  await expect(page.locator('[data-voice-mic]')).toHaveAttribute('aria-pressed', 'true')
+  await signAtRest(page)
+  expect(await signBesideTheFlowBar(page)).toEqual({ whole: true, bars: true, onTheBar: 0 })
+
+  // One sentence goes once, word for word, and the agent answers in the chat.
+  await say(page, server, SAID)
+  await expect.poll(() => server.asked, { timeout: 30_000 }).toEqual([SAID])
+  await expect(page.locator('[data-agent-turn] .agent__said-text').last()).toHaveText(SAID)
+  await expect(page.locator('[data-agent-turn] .agent__answer').last()).toContainText(answerTo(SAID), { timeout: 20_000 })
+  await say(page, server, 'Stop listening.')
+  await expect(sign(page)).toHaveCount(0, { timeout: 20_000 })
+  expect(await microphone(page)).toEqual({ calls: 1, open: 0 })
+  expect(server.asked).toHaveLength(1)
+
+  expect(await commandsOfTalking(page)).toEqual(['voice.listen', 'voice.hearing'])
+  await page.getByRole('menubar').getByRole('menuitem', { name: 'Agent', exact: true }).click()
+  await bothRowsOfTheMenu(page)
   await noRealRecogniser(page)
   expect(errors).toEqual([])
 })
+
+test('in the simple interface on a plain diagram the chat has its microphone: a spoken sentence stands in the sign and in the box and is sent; the microphone stays on to AI factory and back', async ({ page }) => {
+  const server = await standInServer(page)
+  const errors = await openOnWorkspaceDiagram(page, SIZE, 'dark', undefined, SIMPLE_AND_PLAIN)
+  expect(await ui<string>(page, 'appMode')).toBe('basic')
+  await turnOn(page)
+  await say(page, server, SAID)
+  await page.waitForFunction(
+    (said) => document.querySelector('[data-voice-sign] .voice-sign__words')?.textContent === `“${said}”` && document.querySelector<HTMLTextAreaElement>('[data-agent-message]')?.value === said,
+    SAID,
+    { timeout: 30_000 },
+  )
+  await expect.poll(() => server.asked, { timeout: 20_000 }).toEqual([SAID])
+
+  // To AI factory and back by the top line: the sign says "Listening" through each, and the one track stays open.
+  const interfaces = page.getByRole('tablist', { name: ROW_OF_INTERFACES, exact: true })
+  for (const [name, app] of [[AI_FACTORY, 'factory'], [BASIC, 'basic']] as const) {
+    await interfaces.getByRole('tab', { name, exact: true }).click()
+    await expect.poll(() => ui<string>(page, 'appMode')).toBe(app)
+    await expect(sign(page).locator('.voice-sign__state')).toHaveText('Listening')
+    expect(await microphone(page)).toEqual({ calls: 1, open: 1 })
+  }
+  // What is said next goes into the same chat.
+  await expect(box(page)).toBeVisible()
+  await say(page, server, 'name it review')
+  await expect.poll(() => server.asked, { timeout: 30_000 }).toEqual([SAID, 'name it review'])
+  await expect(page.locator('[data-agent-turn] .agent__said-text')).toHaveText([SAID, 'name it review'])
+
+  await page.locator('[data-testid="lean-top"]').getByRole('button', { name: MENU, exact: true }).click()
+  await bothRowsOfTheMenu(page)
+  await noRealRecogniser(page)
+  expect(errors).toEqual([])
+})
+
+test('in the simple interface on a plain diagram where nothing can hear, a press asks for no microphone: the sentence under the box and the sign say why, and How the app hears opens the dialog', async ({ page }) => {
+  const server = await standInServer(page)
+  server.answers = false
+  const errors = await openOnWorkspaceDiagram(page, SIZE, 'dark', undefined, SIMPLE_AND_PLAIN)
+  await press(page, '[data-voice-mic]')
+  await expect(sign(page)).toContainText('Nothing can hear yet')
+  await expect(page.locator('.voice-fault [data-voice-fault]')).toContainText('Nothing can hear yet')
+  await expect(page.locator('[data-voice-asking]')).toHaveCount(0)
+  expect((await microphone(page)).calls).toBe(0)
+  // The button of the sign opens the dialog, and the sentence leaves the sign and the box.
+  await press(page, '[data-voice-sign] [data-voice-hearing]')
+  await expect(rows(page)).toHaveAttribute('data-hearing', 'no-answer')
+  await expect(sign(page)).toHaveCount(0)
+  await expect(page.locator('.voice-fault')).toHaveCount(0)
+  expect(server.asked).toEqual([])
+  await noRealRecogniser(page)
+  expect(errors).toEqual([])
+})
+
+for (const opensIn of [PLAIN, SIMPLE_AND_PLAIN, { app: 'factory', shell: 'full' }, { app: 'factory', shell: 'lean' }] satisfies OpensIn[]) {
+  test(`at 1,024 px wide and the largest text the microphone and Send stand whole inside the chat, on neither each other nor the hint (${opensIn.app}, ${opensIn.shell})`, async ({ page }) => {
+    await standInServer(page)
+    await page.addInitScript(() => window.localStorage.setItem('superglass.textSize', JSON.stringify({ step: '150' })))
+    const errors = await openOnWorkspaceDiagram(page, { width: 1024, height: 768 }, 'dark', undefined, opensIn)
+    await page.evaluate(() => document.fonts.ready)
+    await viewAtRest(page)
+    const foot = await footOfTheChat(page)
+    for (const [name, part] of [['the microphone', foot.mic], ['Send', foot.send]] as const) {
+      expect(part[0], `${name} begins inside the chat`).toBeGreaterThanOrEqual(foot.chat[0])
+      expect(part[2], `${name} ends inside the chat`).toBeLessThanOrEqual(Math.min(foot.chat[2], foot.wide))
+      expect(part[2] - part[0], `${name} has its width`).toBeGreaterThanOrEqual(24)
+      expect(meet(part, foot.hint), `${name} lies on the hint`).toBe(false)
+    }
+    expect(meet(foot.mic, foot.send), 'the microphone lies on Send').toBe(false)
+    await viewAtRest(page)
+    expect(await footOfTheChat(page), 'read twice the same').toEqual(foot)
+    expect(errors).toEqual([])
+  })
+}

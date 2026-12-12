@@ -3,12 +3,14 @@ import * as fs from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import { CARD_SAYS, notWrittenAs, passedOver } from '../../src/extend/packs/card'
 import { PACK_LIMITS } from '../../src/extend/packs/manifest'
 import type { PackRow } from '../../src/extend/packs/manifest'
 import { sha256Of } from '../linkedCopies'
 import { readPack } from '../packs'
 import { LOOK_LIMITS, lookAt } from './look'
 import type { LookedFile, LookedPack } from './look'
+import { lies } from './testing/trees'
 import { planInstall, removePack, startInstall, WRITE_SAYS, writePack } from './write'
 
 /** The writer of packs: what a look showed lands whole in `packs/` of a workspace, or nothing of it does. */
@@ -17,6 +19,10 @@ import { planInstall, removePack, startInstall, WRITE_SAYS, writePack } from './
 vi.mock('node:fs', async (original) => {
   const actual = await original<typeof import('node:fs')>()
   return { ...actual, renameSync: vi.fn(actual.renameSync), writeFileSync: vi.fn(actual.writeFileSync) }
+})
+vi.mock('../../src/extend/packs/card', async (original) => {
+  const actual = await original<typeof import('../../src/extend/packs/card')>()
+  return { ...actual, notWrittenAs: vi.fn(actual.notWrittenAs), passedOver: vi.fn(actual.passedOver) }
 })
 vi.mock('node:crypto', async (original) => {
   const actual = await original<typeof import('node:crypto')>()
@@ -69,14 +75,6 @@ function looked(folder: string): LookedPack {
 
 /** A file of a look with what a listing says of it now: what a change leaves that moves neither the size nor a time of the file. */
 const listedNow = (file: LookedFile): LookedFile => ({ ...file, entry: { ...file.entry, info: fs.lstatSync(file.entry.file) } })
-
-/** Every name under a folder: a file with its bytes, a link with where it points. */
-function lies(folder: string): string[] {
-  return (fs.readdirSync(folder, { recursive: true }) as string[]).sort().map((name) => {
-    const info = fs.lstatSync(path.join(folder, name))
-    return info.isSymbolicLink() ? `${name} -> ${fs.readlinkSync(path.join(folder, name))}` : info.isDirectory() ? `${name}/` : `${name} ${info.size}`
-  })
-}
 
 const shown = ({ id, name, about, release, icons, shapes, faults }: PackRow): Partial<PackRow> => ({ id, name, about, release, icons, shapes, faults })
 const planOf = (workspace: string, ...packs: LookedPack[]): unknown => planInstall(workspace, packs)
@@ -390,6 +388,46 @@ function workspaceWith(...ids: string[]): string {
 
 const yes = async (): Promise<boolean> => true
 const NO_HELLO = 'There is no pack "hello" in the folder "packs" of this workspace.'
+
+describe('no pack is written under an id that is not the name of one folder in packs/', () => {
+  /** The example pack as a look shows it, handed on under another id, in a workspace that lies alone in a folder. */
+  function handedAs(id: string): { pack: LookedPack; around: string; workspace: string } {
+    const pack = looked(copyOfHello())
+    const around = fresh('around')
+    const workspace = path.join(around, 'ws')
+    fs.mkdirSync(workspace)
+    return { pack: { ...pack, row: { ...pack.row, id } }, around, workspace }
+  }
+
+  it.each([
+    ['climbs out of the workspace', 'x/../../../beside', CARD_SAYS.signs],
+    ['holds a backslash', 'x\\beside', CARD_SAYS.signs],
+    ['is a letter and a colon', 'C:', CARD_SAYS.signs],
+    ['ends in a dot', 'hello.', CARD_SAYS.ending],
+    ['ends in a blank', 'hello ', CARD_SAYS.ending],
+    ['begins with a dot', '.hello', CARD_SAYS.dot],
+    ['is no name at all', '', CARD_SAYS.noName],
+  ])('an id that %s is left out by the plan, and the writer makes nothing for it', async (_, id, why) => {
+    const { pack, around, workspace } = handedAs(id)
+    expect(planOf(workspace, pack)).toEqual([{ does: 'left-out', why }])
+    expect(await write(workspace, pack)).toEqual({ ok: false, said: why })
+    expect(lies(around)).toEqual(['ws/'])
+  })
+
+  it('holds the folder of a pack directly in packs/ whatever the rules of a name say', async () => {
+    const { pack, around, workspace } = handedAs('x/../../../beside')
+    vi.mocked(notWrittenAs).mockReturnValue(null)
+    vi.mocked(passedOver).mockReturnValue(null)
+    try {
+      expect(planOf(workspace, pack)).toEqual([{ does: 'left-out', why: CARD_SAYS.noName }])
+      expect(await write(workspace, pack)).toEqual({ ok: false, said: CARD_SAYS.noName })
+      expect(lies(around)).toEqual(['ws/'])
+    } finally {
+      vi.mocked(notWrittenAs).mockRestore()
+      vi.mocked(passedOver).mockRestore()
+    }
+  })
+})
 
 describe('a pack is taken out of packs/ of a workspace', () => {
   it('moves the folder whole by one rename to packs/.removed under its own name: every file is there with its bytes, and nothing else changed', async () => {
