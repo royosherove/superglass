@@ -19,7 +19,7 @@ export const shapesSay = (count: number): string => counted(count, 'shape')
 /** The line that folds the packs of shapes: "217 shapes in 21 packs". */
 export const shapesInPacks = (shapes: number, packs: number): string => `${shapesSay(shapes)} in ${counted(packs, 'pack')}`
 
-/** The heading over the packs that a person copied into the workspace. */
+/** The heading over the packs of the workspace. */
 export const YOUR_PACKS = 'Your packs'
 
 /** The name of the button that copies their folder's whole path. */

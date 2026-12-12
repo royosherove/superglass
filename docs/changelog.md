@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Insert > My shapes lists each of your packs by its name alone, whether you copied its folder into `packs/` or
+  installed it with `superglass pack install`. The words "copied by hand" after the name are gone.
+- Zoomed out, the title of a zone that opens a diagram stays clear of the mark in the zone's corner: a long
+  line breaks before the mark, in the flat view and in 3D. Try the example Where a bike share runs.
+- In the 3D view, each loop has a thin dashed line on the floor under its arch. A loop between two layers also
+  has a thin dashed line from the end of its way out up or down to the shape it reaches. When you zoom out in
+  the 3D view, the lines of loops stay thicker than before, so they are easier to see.
 - The marker on what is selected can appear only after you go to an item: in Settings, under Look, set Appears
   to After going to an item. It then appears when Go to, Go back, Go forward or a key that selects the next
   shape took you there, not at every click.

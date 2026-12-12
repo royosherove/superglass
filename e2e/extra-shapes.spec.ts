@@ -402,7 +402,7 @@ for (const { pack, title, shapes, typedBefore, leads, places, alsoHolds, brings,
       await page.keyboard.type(myShapes)
       await page.keyboard.press('Enter')
       const dialog = page.getByRole('dialog', { name: 'My shapes' })
-      const group = dialog.getByRole('region', { name: `${pack.small.name} · copied by hand` })
+      const group = dialog.getByRole('region', { name: pack.small.name, exact: true })
       const packRow = group.getByRole('button', { name: new RegExp(`^${pack.small.name}`) })
       await expect(packRow).toContainText(brings)
       await packRow.click()

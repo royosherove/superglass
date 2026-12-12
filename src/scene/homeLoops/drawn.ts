@@ -1,10 +1,12 @@
-import { archPoints } from '../../geometry/homeLoopArch'
+import { archMiddle, archPoints } from '../../geometry/homeLoopArch'
 import type { ArchHeights } from '../../geometry/homeLoopArch'
 import { ringPoint, shownSpans } from '../../geometry/homeLoopLayout'
 import type { HomeLoopSpan, LaidHomeLoop } from '../../geometry/homeLoopLayout'
+import { mix } from '../../model/colors'
 import type { Color, NodeItem, Vec3 } from '../../model/types'
 import type { HeadPlacement } from '../edges/layout'
-import { arrowSize, headThickness } from '../edges/look'
+import { arrowSize, dashPattern, headThickness } from '../edges/look'
+import type { DashPattern } from '../edges/look'
 import { tintOn } from '../edges/tint'
 
 /** How a loop is drawn on its layer: a line along what of its ellipse is shown and two arrowheads, in world units. */
@@ -21,7 +23,30 @@ export const HOME_LOOP_LOOK = {
   headAhead: 8,
   /** A loop shorter than this (half its length) has no arrowheads: they would cover it. */
   leastHeadRx: 32,
+  /** Where its way back stands up as an arch, the line is never thinner on the screen than this many pixels. */
+  leastArchPx: 2,
 } as const
+
+/**
+ * Under its arch a loop has a shadow: one thin dashed line where the flat view draws the way back, and upright
+ * from there to the middle of the arch; between two layers also upright from where the way out ends to the
+ * height of the base of the end. In world units.
+ */
+export const HOME_LOOP_SHADOW = {
+  /** The line's width. */
+  width: 1.2,
+  /** How far the colour of its loop is mixed toward the background: a colour of its own, which no floor hides as it would a see-through line. */
+  toBackground: 0.55,
+} as const
+
+/** The house fits the dashes of a line to its length (edges/look.ts). Over this many widths it stretches them by less than a millionth of a millionth. */
+const TOO_LONG_TO_STRETCH = 1e12
+
+/**
+ * The dash and the gap of a shadow for each unit of the width that it is drawn at: those of the house's dashed
+ * line, which has a pattern always (a solid line has none).
+ */
+export const SHADOW_DASHES = dashPattern('dashed', 1, TOO_LONG_TO_STRETCH) as DashPattern
 
 /**
  * While it plays, small arrowheads travel round a loop and show which way it runs: out along the way out, back
@@ -146,6 +171,14 @@ export interface DrawnHomeLoop {
   color: Color
   shown: HomeLoopSpan[]
   height: number
+  /** Where its way back stands up as an arch: what is drawn under it. A loop that lies flat has none. */
+  shadow?: LoopShadow
+}
+
+/** The shadow of a loop: the straight pieces of its one dashed line as pairs of points, and their colour. */
+export interface LoopShadow {
+  pieces: Vec3[]
+  color: Color
 }
 
 /**
@@ -174,19 +207,46 @@ function landingHead(laid: LaidHomeLoop, arch: readonly Vec3[]): HeadPlacement[]
 }
 
 /**
+ * What lies under an arch at height `y`: the way back as the flat view draws it (`wayBack`: its stretches, with
+ * the gaps at the names), and one upright piece from the middle of the arch down to it. Nothing where no way back
+ * is drawn.
+ */
+function underArch(laid: LaidHomeLoop, wayBack: readonly HomeLoopSpan[], middle: Vec3 | null, y: number): Vec3[] {
+  if (wayBack.length === 0 || !middle) return []
+  return [...spanSegments(laid, wayBack, y), middle, { x: middle.x, y, z: middle.z }]
+}
+
+/**
+ * Between two layers, the upright piece from where the drawn way out ends (`wayOut`: its pieces) to the height of
+ * the base of the end: it says which shape the loop reaches. None on one layer, and none where no way out is drawn.
+ */
+function uprightToEnd(home: NodeItem, end: NodeItem, wayOut: readonly Vec3[], endBase: number): Vec3[] {
+  const last = wayOut.at(-1)
+  if (!last || home.layerId === end.layerId) return []
+  return [last, { x: last.x, y: endBase, z: last.z }]
+}
+
+/**
  * What the 3D view draws of a laid loop between its two shapes. Its way out lies where the flat view draws it,
  * with its arrowhead. Its way back stands up as an arch from the top of its end to the top of its home
- * (geometry/homeLoopArch.ts), cut where the flat way back is cut, with its arrowhead where it lands.
+ * (geometry/homeLoopArch.ts), cut where the flat way back is cut, with its arrowhead where it lands. Under the
+ * arch lies its shadow, in the colour of the loop mixed toward the background.
  */
 export function archedHomeLoop(laid: LaidHomeLoop, home: NodeItem, end: NodeItem, color: Color, background: Color, level: number, heights: ArchHeights): DrawnHomeLoop {
   const y = level + HOME_LOOP_LOOK.lift
   const spans = shownSpans(laid, home, end)
   const arch = archPoints(laid, home, end, heights, Math.PI / piecesOfHalf(laid))
+  const wayOut = spanSegments(laid, spans.wayOut, y)
+  const tint = tintOn(color, background)
   return {
-    segments: [...spanSegments(laid, spans.wayOut, y), ...arch.slice(1).flatMap((point, at) => [arch[at], point])],
+    segments: [...wayOut, ...arch.slice(1).flatMap((point, at) => [arch[at], point])],
     heads: [...ringHeads(laid, { wayOut: spans.wayOut, wayBack: [] }, y), ...landingHead(laid, arch)],
-    color: tintOn(color, background),
+    color: tint,
     shown: [...spans.wayOut, ...spans.wayBack],
     height: y,
+    shadow: {
+      pieces: [...underArch(laid, spans.wayBack, archMiddle(laid, home, end, heights), y), ...uprightToEnd(home, end, wayOut, heights.endBase)],
+      color: mix(tint, background, HOME_LOOP_SHADOW.toBackground),
+    },
   }
 }

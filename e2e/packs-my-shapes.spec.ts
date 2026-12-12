@@ -212,8 +212,8 @@ for (const { where, query } of INTERFACES) {
       await expect.poll(() => asked).toEqual(['/api/packs'])
 
       const dialog = await openMyShapes(page)
-      const group = dialog.getByRole('region', { name: 'Hello pack · copied by hand' })
-      const row = group.getByRole('button', { name: /^Hello pack · copied by hand/ })
+      const group = dialog.getByRole('region', { name: 'Hello pack', exact: true })
+      const row = group.getByRole('button', { name: /^Hello pack/ })
       await expect(row).toContainText('3 icons')
       await expect(row).toHaveAttribute('aria-expanded', 'false')
       // The only pack is closed like any other: the list was asked again at this opening, and no picture.
@@ -254,11 +254,11 @@ for (const { where, query } of INTERFACES) {
       const errors = await openApp(page, query)
       const before = await nodeCount(page)
       const dialog = await openMyShapes(page)
-      const many = dialog.getByRole('region', { name: 'Many · copied by hand' })
-      const manyRow = many.getByRole('button', { name: /^Many · copied by hand/ })
+      const many = dialog.getByRole('region', { name: 'Many', exact: true })
+      const manyRow = many.getByRole('button', { name: /^Many/ })
       await expect(manyRow).toHaveAttribute('aria-expanded', 'false')
       await expect(manyRow).toContainText('30 icons')
-      await expect(dialog.getByRole('region', { name: 'Hello pack · copied by hand' })).toContainText('3 icons')
+      await expect(dialog.getByRole('region', { name: 'Hello pack', exact: true })).toContainText('3 icons')
       // No picture is asked for while every row is closed: the list alone, when the page started and when this list opened.
       expect(asked).toEqual(['/api/packs', '/api/packs'])
       // Where the next pack goes stays in sight under the rows.
@@ -274,7 +274,7 @@ for (const { where, query } of INTERFACES) {
       expect(asked.slice(2).map((address) => new URL(address, 'http://127.0.0.1').searchParams.getAll('name').length)).toEqual([24, 6])
 
       // A name that holds markup is words. The closed row says in one clause why the pack is not read; open, the server's sentence says it whole.
-      const broken = dialog.getByRole('region', { name: '<b>Broken</b> · copied by hand' })
+      const broken = dialog.getByRole('region', { name: '<b>Broken</b>', exact: true })
       const brokenRow = broken.getByRole('button', { name: /Broken/ })
       await expect(brokenRow).toHaveAttribute('aria-expanded', 'false')
       await expect(brokenRow).toContainText('not read: “superglass-pack.json” is not JSON')
@@ -313,7 +313,7 @@ for (const { where, query } of INTERFACES) {
       await packRoutes(page, [HELLO], [LOOSE])
       const errors = await openApp(page, query)
       const beside = await openMyShapes(page)
-      await expect(beside.getByRole('region', { name: 'Hello pack · copied by hand' })).toContainText('3 icons')
+      await expect(beside.getByRole('region', { name: 'Hello pack', exact: true })).toContainText('3 icons')
       await expect(beside).toContainText(READ_FROM)
       await expect(beside).toContainText(LOOSE)
       await page.keyboard.press('Escape')
@@ -332,7 +332,7 @@ for (const { where, query } of INTERFACES) {
       await packRoutes(page, [HELLO, SOUNDS])
       const errors = await openApp(page, query)
       const dialog = await openMyShapes(page)
-      const sounds = dialog.getByRole('region', { name: 'Sounds · copied by hand' })
+      const sounds = dialog.getByRole('region', { name: 'Sounds', exact: true })
       const row = sounds.getByRole('button', { name: /Sounds/ })
       await expect(row).toContainText('nothing taken: This pack brings "sounds"')
       await expect(row).not.toContainText('0 icons')
@@ -356,7 +356,7 @@ for (const { where, query } of INTERFACES) {
       await packRoutes(page, [{ ...HELLO, shapes: ['router', 'crate'] }])
       const errors = await openApp(page, query)
       const dialog = await openMyShapes(page)
-      const hello = dialog.getByRole('region', { name: 'Hello pack · copied by hand' })
+      const hello = dialog.getByRole('region', { name: 'Hello pack', exact: true })
       const row = hello.getByRole('button', { name: /Hello pack/ })
       await expect(row).toContainText('3 icons, 2 shapes')
       await row.click()
@@ -639,7 +639,7 @@ for (const { where, query } of INTERFACES) {
       await expect(page.getByRole('listbox', { name: 'Commands' })).toHaveCount(0)
 
       const dialog = await openMyShapes(page)
-      for (const folder of ['twin-a', 'twin-b']) await expect(dialog.getByRole('region', { name: `Twin pack (${folder}) · copied by hand`, exact: true })).toContainText('1 icon, 1 shape')
+      for (const folder of ['twin-a', 'twin-b']) await expect(dialog.getByRole('region', { name: `Twin pack (${folder})`, exact: true })).toContainText('1 icon, 1 shape')
       await page.keyboard.press('Escape')
       await expect(page.getByRole('dialog', { name: 'My shapes' })).toHaveCount(0)
 
@@ -647,7 +647,7 @@ for (const { where, query } of INTERFACES) {
       await page.unroute((url) => url.pathname.startsWith('/api/packs'))
       await packRoutes(page, twins.slice(0, 1))
       const again = await openMyShapes(page)
-      await expect(again.getByRole('region', { name: 'Twin pack · copied by hand', exact: true })).toContainText('1 icon, 1 shape')
+      await expect(again.getByRole('region', { name: 'Twin pack', exact: true })).toContainText('1 icon, 1 shape')
       await expect.poll(() => laidShapes(page)).toEqual(['x-twin-a.crate'])
       await page.keyboard.press('Escape')
       await expect(page.getByRole('dialog', { name: 'My shapes' })).toHaveCount(0)
@@ -664,7 +664,7 @@ for (const { where, query } of INTERFACES) {
       await packRoutes(page, folders.map((folder) => pack(folder, 'Twin pack', ['router'])))
       const errors = await openApp(page, query)
       const dialog = await openMyShapes(page)
-      for (const end of ['east', 'west']) await expect(dialog.getByRole('region', { name: `Twin pack (icons-of-my-team-fo…warehouse-floor-${end}) · copied by hand`, exact: true })).toContainText('1 icon')
+      for (const end of ['east', 'west']) await expect(dialog.getByRole('region', { name: `Twin pack (icons-of-my-team-fo…warehouse-floor-${end})`, exact: true })).toContainText('1 icon')
       expect(errors).toEqual([])
     })
 

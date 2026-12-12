@@ -4,10 +4,14 @@ import { homeLoopCount, homeLoopHeights, openApp, viewAtRest } from './helpers.t
 
 /**
  * Loops in the 3D view: the way out of each lies on the floor of its home's layer and its way back stands up as
- * an arch from the top of its end to the top of its home. The example is five loops inside each other at one home.
+ * an arch from the top of its end to the top of its home, over its shadow: a thin dashed line on that floor. The
+ * example is five loops inside each other at one home.
  */
 
 const LOOPS = ['h_checks', 'h_ci', 'h_review', 'h_ticket', 'h_approver']
+
+/** No line of the app is thinner on the screen than this many pixels: `MIN_LINE_PX` of src/scene/edges/look.ts, which only the page can load. */
+const MIN_LINE_PX = 1.15
 
 interface Rgb {
   red: number
@@ -31,6 +35,74 @@ const colourOf = (page: Page, id: string): Promise<Rgb> =>
     // The stage holds a colour as linear numbers; a picture shows it as the screen does.
     const [red, green, blue] = Array.from(linear, (part) => Math.round(255 * (part <= 0.0031308 ? 12.92 * part : 1.055 * part ** (1 / 2.4) - 0.055)))
     return { red, green, blue }
+  }, id)
+
+/** A home on the first layer and its end on a layer above, with the loop `h_up` between them, in the 3D view. Says how far apart the layers stand, and the lift and the top of a shape over its layer. */
+const layTwoLayers = (page: Page) =>
+  page.evaluate(() => {
+    const { useDoc, useUI, runCommand } = window.__app
+    const { doc } = useDoc.getState()
+    const [like] = Object.values(doc.nodes as Record<string, { lift: number; size: { height: number } }>)
+    const upper = { ...doc.layers[0], id: 'l_upper', name: 'Upper' }
+    const nodes = {
+      n_low: { ...like, id: 'n_low', label: 'Low', layerId: doc.layers[0].id, position: { x: 0, z: 0 } },
+      n_high: { ...like, id: 'n_high', label: 'High', layerId: upper.id, position: { x: 400, z: 0 } },
+    }
+    useDoc.getState().setDocument({ ...doc, layers: [doc.layers[0], upper], nodes, edges: {}, loops: { h_up: { id: 'h_up', home: 'n_low', end: 'n_high', color: '#41e0ff' } } })
+    useUI.getState().setViewMode('3d')
+    runCommand('view.fit')
+    return { spread: doc.settings.layerSpacing, lift: like.lift, top: like.lift + like.size.height }
+  })
+
+interface ShadowLine {
+  material: { dashed: boolean; linewidth: number; dashSize: number; gapSize: number }
+  geometry: { attributes: { instanceStart: { data: { array: Float32Array } } } }
+}
+interface LoopsWithShadows {
+  userData: { homeLoopsDrawn: Map<string, { sheaf: string; firstPiece: number; pieces: number; firstShadow: number; shadows: number }> }
+  children: { name: string }[]
+  getObjectByName(name: string): ShadowLine | undefined
+}
+
+/** The lines of shadows that the stage holds, by their names. */
+const shadowLines = (page: Page): Promise<string[]> =>
+  page.evaluate(() => {
+    const loops = (window.__app.bridge.root!.scene as unknown as { getObjectByName(name: string): LoopsWithShadows }).getObjectByName('home-loops')
+    return loops.children.map(({ name }) => name).filter((name) => name.startsWith('home-loop-shadows:'))
+  })
+
+/**
+ * What the stage draws of the shadow of a loop: its pieces, each from one point [x, y, z] to another; where the
+ * drawn way out of the loop ends; and how the one dashed line of its sheaf is drawn, with its width in pixels of
+ * the page where the stage measures the lines of a sheaf, at the first point of its line of loops.
+ */
+const shadowOf = (page: Page, id: string) =>
+  page.evaluate((loopId) => {
+    const { bridge } = window.__app
+    const loops = (bridge.root!.scene as unknown as { getObjectByName(name: string): LoopsWithShadows }).getObjectByName('home-loops')
+    const stands = loops.userData.homeLoopsDrawn.get(loopId)!
+    const line = loops.getObjectByName(`home-loop-shadows:${stands.sheaf}`)!
+    const ofLoops = loops.getObjectByName(`home-loop-lines:${stands.sheaf}`)!.geometry.attributes.instanceStart.data.array
+    // A piece is six numbers: where it begins and where it ends.
+    const piecesOf = (all: Float32Array, first: number, count: number) =>
+      Array.from({ length: count }, (_, at) => ({ from: Array.from(all.slice((first + at) * 6, (first + at) * 6 + 3)), to: Array.from(all.slice((first + at) * 6 + 3, (first + at + 1) * 6)) }))
+    const pieces = piecesOf(line.geometry.attributes.instanceStart.data.array, stands.firstShadow, stands.shadows)
+    // The way out lies at the lowest height of the loop: it ends where its last piece at that height ends.
+    const ofLoop = piecesOf(ofLoops, stands.firstPiece, stands.pieces)
+    const floor = Math.min(...ofLoop.map(({ from }) => from[1]))
+    const wayOutEnd = ofLoop.filter(({ from, to }) => from[1] === floor && to[1] === floor).at(-1)!.to
+    const camera = bridge.root!.camera
+    camera.updateMatrixWorld()
+    const rect = bridge.root!.gl.domElement.getBoundingClientRect()
+    const onPage = (x: number, y: number, z: number) => {
+      const v = camera.position.clone().set(x, y, z).project(camera)
+      return { x: ((v.x + 1) / 2) * rect.width, y: ((1 - v.y) / 2) * rect.height }
+    }
+    // How many pixels a unit of the diagram covers there, across the view.
+    const across = camera.position.clone().setFromMatrixColumn(camera.matrixWorld, 0)
+    const [at, beside] = [onPage(ofLoops[0], ofLoops[1], ofLoops[2]), onPage(ofLoops[0] + across.x, ofLoops[1] + across.y, ofLoops[2] + across.z)]
+    const { dashed, linewidth, dashSize, gapSize } = line.material
+    return { pieces, wayOutEnd, dashed, width: linewidth, dash: dashSize, gap: gapSize, widthOnPage: linewidth * Math.hypot(beside.x - at.x, beside.y - at.y) }
   }, id)
 
 /** The whole stage as one picture, read point by point: the colour of the page at each of the places asked. */
@@ -88,25 +160,61 @@ test('the 3D view draws each loop with its way back as an arch, a longer loop hi
   }
 
   // A home on the first layer and its end on a layer above: the arch reaches the top of the end, and the way out lies on the home's floor.
-  const { spread, top: endTop } = await page.evaluate(() => {
-    const { useDoc, useUI, runCommand } = window.__app
-    const { doc } = useDoc.getState()
-    const [like] = Object.values(doc.nodes as Record<string, { lift: number; size: { height: number } }>)
-    const upper = { ...doc.layers[0], id: 'l_upper', name: 'Upper' }
-    const nodes = {
-      n_low: { ...like, id: 'n_low', label: 'Low', layerId: doc.layers[0].id, position: { x: 0, z: 0 } },
-      n_high: { ...like, id: 'n_high', label: 'High', layerId: upper.id, position: { x: 400, z: 0 } },
-    }
-    useDoc.getState().setDocument({ ...doc, layers: [doc.layers[0], upper], nodes, edges: {}, loops: { h_up: { id: 'h_up', home: 'n_low', end: 'n_high', color: '#41e0ff' } } })
-    useUI.getState().setViewMode('3d')
-    runCommand('view.fit')
-    return { spread: doc.settings.layerSpacing, top: like.lift + like.size.height }
-  })
+  const { spread, top: endTop } = await layTwoLayers(page)
   await viewAtRest(page)
   await expect.poll(() => homeLoopCount(page)).toBe(1)
   const between = await homeLoopHeights(page, 'h_up')
   expect(between!.highest).toBeGreaterThanOrEqual(spread + endTop)
   expect(between!.lowest).toBeLessThan(endTop)
+  expect(errors).toEqual([])
+})
+
+test('in the 3D view each arch stands over its dashed shadow, a loop between two layers has a line from the end of its way out to its end, and the flat view has none', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  const errors = await openApp(page, 'sample=loops-nested&mode=3d')
+  await viewAtRest(page)
+  await expect.poll(() => homeLoopCount(page)).toBe(LOOPS.length)
+
+  // One line of shadows for each sheaf of the five loops.
+  const sheaves = await page.evaluate(() => {
+    const drawn = (window.__app.bridge.root!.scene as unknown as { getObjectByName(name: string): LoopsWithShadows }).getObjectByName('home-loops')
+    return Array.from(new Set(Array.from(drawn.userData.homeLoopsDrawn.values(), ({ sheaf }) => sheaf)))
+  })
+  expect((await shadowLines(page)).sort()).toEqual(sheaves.map((sheaf) => `home-loop-shadows:${sheaf}`).sort())
+
+  for (const id of LOOPS) {
+    const heights = await homeLoopHeights(page, id)
+    const shadow = await shadowOf(page, id)
+    // The shadow lies at the height of the way out, but for one piece: it stands upright from the arch down to the shadow.
+    const risen = shadow.pieces.filter(({ from, to }) => from[1] !== heights!.lowest || to[1] !== heights!.lowest)
+    expect(shadow.pieces.length, `the shadow of ${id}`).toBeGreaterThan(2)
+    expect(risen, `the upright piece of ${id}`).toHaveLength(1)
+    const [{ from: top, to: foot }] = risen
+    expect([foot[0], foot[1], foot[2]]).toEqual([top[0], heights!.lowest, top[2]])
+    // Its top is the middle of the arch: the arch is drawn in straight pieces, which pass within a unit under it.
+    expect(top[1]).toBeGreaterThan(heights!.lowest + 20)
+    expect(top[1]).toBeLessThan(heights!.highest + 1)
+    // A dashed line, on the page no thinner than any line, with a dash of four and a gap of three of its widths.
+    expect(shadow.dashed).toBe(true)
+    expect(shadow.widthOnPage).toBeGreaterThan(MIN_LINE_PX - 0.05)
+    expect(shadow.dash / shadow.width).toBeCloseTo(4, 3)
+    expect(shadow.gap / shadow.width).toBeCloseTo(3, 3)
+  }
+
+  // A home on the first layer and its end on the layer above: one piece stands upright where the drawn way out ends, up to the base of the end.
+  const { spread, lift } = await layTwoLayers(page)
+  await viewAtRest(page)
+  await expect.poll(() => homeLoopCount(page)).toBe(1)
+  const between = await shadowOf(page, 'h_up')
+  const way = await homeLoopHeights(page, 'h_up')
+  expect(between.wayOutEnd[1]).toBe(way!.lowest)
+  expect(between.pieces.at(-1)).toEqual({ from: between.wayOutEnd, to: [between.wayOutEnd[0], spread + lift, between.wayOutEnd[2]] })
+
+  // The flat view has no line of shadows.
+  await page.evaluate(() => window.__app.useUI.getState().setViewMode('2d'))
+  await viewAtRest(page)
+  await expect.poll(() => homeLoopCount(page)).toBe(1)
+  expect(await shadowLines(page)).toEqual([])
   expect(errors).toEqual([])
 })
 

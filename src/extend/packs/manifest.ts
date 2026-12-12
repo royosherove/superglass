@@ -123,7 +123,7 @@ export interface PackRow {
   name: string
   about: string
   release: string
-  /** Where it came from; null for a pack that was copied by hand. */
+  /** Where it came from; null for a pack whose folder a person copied in or the install command wrote. */
   from: null
   /** Moves when a file of the pack changes. */
   mark: string

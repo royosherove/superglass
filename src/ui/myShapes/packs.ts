@@ -50,12 +50,11 @@ export function packNameAmong(pack: Pack, listed: readonly Pack[]): string {
 }
 
 /**
- * What a pack's group is called: its name among the listed packs, and where it came from. The name is the pack's
- * own word; where it came from is the app's.
+ * What a pack's group is called: its name among the listed packs, and no more. The server tells the page of no
+ * pack where it came from, so the group says nothing of it.
  */
 export function packTitle(pack: Pack, listed: readonly Pack[]): string {
-  const name = packNameAmong(pack, listed)
-  return pack.byHand ? `${name} · copied by hand` : name
+  return packNameAmong(pack, listed)
 }
 
 /** "1 icon", "2,000 shapes". */

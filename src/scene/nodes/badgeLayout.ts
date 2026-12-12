@@ -126,6 +126,23 @@ export function badgeAnchor(kind: ShapeKind): Vec2 {
   return kind === 'pipe' ? { x: 1, z: 0 } : { x: 1, z: -1 }
 }
 
+/** The chip as it is drawn: its centre in the shape's own frame, and half its side. */
+export interface BadgeDrawn {
+  x: number
+  z: number
+  half: number
+}
+
+/**
+ * The chip at `spot` as it is drawn when a world unit is `pixels` screen pixels: grown (`badgeGrowth`) from the
+ * corner it is tucked into (`badgeAnchor`). What keeps clear of the chip keeps clear of it as it is seen.
+ */
+export function badgeDrawn(kind: ShapeKind, spot: BadgeSpot, pixels: number): BadgeDrawn {
+  const anchor = badgeAnchor(kind)
+  const grown = spot.half * (badgeGrowth(spot, pixels) - 1)
+  return { x: spot.x - anchor.x * grown, z: spot.z - anchor.z * grown, half: spot.half + grown }
+}
+
 /** Space between the chip and the edge of the face: clear of the rounded edge and the border. */
 function badgeGap(half: number): number {
   return Math.max(1.5, Math.min(4, half * 0.45))

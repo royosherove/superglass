@@ -3,12 +3,12 @@ import type { ArchHeights } from '../../geometry/homeLoopArch'
 import type { HomeLoopSpan, LaidHomeLoop } from '../../geometry/homeLoopLayout'
 import { homeLoopsOf } from '../../model/homeLoop'
 import { layerElevation } from '../../model/layers'
-import type { ArchDocument, Color, ID, NodeItem } from '../../model/types'
+import type { ArchDocument, Color, ID, NodeItem, Vec3 } from '../../model/types'
 import type { HeadPlacement } from '../edges/layout'
 import type { EdgeLayers } from '../edges/rules'
 import { linearColor } from '../flow/packetBuffers'
 import { archedHomeLoop, drawnHomeLoop, HOME_LOOP_LOOK, HOME_LOOP_TRAVEL, travellerAt } from './drawn'
-import type { DrawnHomeLoop } from './drawn'
+import type { DrawnHomeLoop, LoopShadow } from './drawn'
 
 /**
  * Many loops drawn by few meshes, as numbers: this half knows no mesh (HomeLoopSheaf.tsx draws what it packs).
@@ -25,6 +25,11 @@ import type { DrawnHomeLoop } from './drawn'
  *
  * The loop that is picked wears the editor's mark: the colour of the selection, written over its own room. It is
  * drawn once, by the line and the meshes that draw every loop, where it lay.
+ *
+ * Where the loops stand as arches, a sheaf also holds the shadow of each, for one dashed line more: its pieces,
+ * their colour (the shadow's own, whatever mark its loop wears), and how far along its own stretch each piece
+ * begins and ends, so that the dashes of a stretch begin where it begins. A shadow has a room of its own, apart
+ * from the pieces of its loop. While the loops lie flat these arrays have no length.
  */
 
 /**
@@ -81,6 +86,10 @@ export const TRAVELLERS_ROOM = HOME_LOOP_TRAVEL.travellers
 export const TRAVELLER_NUMBERS = 16
 /** The numbers of a piece: where it begins and where it ends. Its two colours are as many. */
 export const PIECE_NUMBERS = 6
+/** The pieces of its shadow a loop has room for: a way back as the flat view draws it, and two upright pieces. */
+export const SHADOW_ROOM = PIECES_ROOM / 2 + 2
+/** The numbers that say how far along its stretch a piece of a shadow begins and ends. */
+export const DISTANCE_NUMBERS = 2
 /** The numbers of an arrowhead: its tip, the way it points, then how wide, how long and how thick it is. A head that is not there is all zeros. */
 export const HEAD_NUMBERS = 9
 const COLOUR_NUMBERS = 3
@@ -110,18 +119,30 @@ export interface LoopSheaf {
   heads: Float32Array
   headColours: Float32Array
   travellerColours: Float32Array
+  /**
+   * The shadows of its loops where they stand as arches: their pieces, the colours of those, and how far along
+   * its own stretch each piece begins and ends. Of no length while its loops lie flat.
+   */
+  shadows: Float32Array
+  shadowColours: Float32Array
+  shadowDistances: Float32Array
   /** One more whenever a place was written or the count of its loops changed, and whenever a colour was. */
   written: number
   tinted: number
 }
 
-/** Where a drawn loop stands: its sheaf, its first piece there and how many it has, its first arrowhead and how many. */
+/**
+ * Where a drawn loop stands: its sheaf, its first piece there and how many it has, its first arrowhead and how
+ * many, and the first piece of its shadow and how many.
+ */
 export interface LoopStanding {
   sheaf: string
   firstPiece: number
   pieces: number
   firstHead: number
   heads: number
+  firstShadow: number
+  shadows: number
 }
 
 export interface HomeLoopSheaves {
@@ -147,50 +168,70 @@ const ARRAYS = [
   ['travellerColours', TRAVELLERS_ROOM * COLOUR_NUMBERS],
 ] as const
 
+const SHADOW_ARRAYS = [
+  ['shadows', SHADOW_ROOM * PIECE_NUMBERS],
+  ['shadowColours', SHADOW_ROOM * PIECE_NUMBERS],
+  ['shadowDistances', SHADOW_ROOM * DISTANCE_NUMBERS],
+] as const
+
 /** How many loops the arrays of a sheaf have room for. */
 export const roomOf = (sheaf: Pick<LoopSheaf, 'points'>): number => sheaf.points.length / (PIECES_ROOM * PIECE_NUMBERS)
 
-function grow(sheaf: LoopSheaf): void {
-  for (const [name, numbers] of ARRAYS) {
-    const longer = new Float32Array(2 * sheaf.ids.length * numbers)
+/** Whether a sheaf holds the shadows of its loops: it does where they stand as arches. */
+export const holdsShadows = (sheaf: Pick<LoopSheaf, 'shadows'>): boolean => sheaf.shadows.length > 0
+
+/** Gives these arrays of a sheaf the room of this many loops: what stands in them stays. */
+function lengthen(sheaf: LoopSheaf, arrays: typeof ARRAYS | typeof SHADOW_ARRAYS, loops: number): void {
+  for (const [name, numbers] of arrays) {
+    const longer = new Float32Array(loops * numbers)
     longer.set(sheaf[name])
     sheaf[name] = longer
   }
 }
 
+function grow(sheaf: LoopSheaf): void {
+  lengthen(sheaf, ARRAYS, 2 * sheaf.ids.length)
+  if (holdsShadows(sheaf)) lengthen(sheaf, SHADOW_ARRAYS, 2 * sheaf.ids.length)
+}
+
 /** Moves what stands in one room of a sheaf's arrays into another. */
 function carry(sheaf: LoopSheaf, from: number, to: number): void {
-  for (const [name, numbers] of ARRAYS) sheaf[name].copyWithin(to * numbers, from * numbers, (from + 1) * numbers)
+  for (const [name, numbers] of [...ARRAYS, ...SHADOW_ARRAYS]) sheaf[name].copyWithin(to * numbers, from * numbers, (from + 1) * numbers)
 }
 
 const held = (value: number) => Number.isFinite(Math.fround(value))
+const heldPoint = (point: Vec3) => held(point.x) && held(point.y) && held(point.z)
 
 /** Whether every number drawn of a loop can stand in the arrays: one that cannot would spoil the bounds of all. */
-function finite({ segments, heads }: DrawnHomeLoop): boolean {
+function finite({ segments, heads, shadow }: DrawnHomeLoop): boolean {
   return (
-    segments.every((point) => held(point.x) && held(point.y) && held(point.z)) &&
+    segments.every(heldPoint) &&
+    (shadow?.pieces.every(heldPoint) ?? true) &&
     heads.every(({ at, direction, width, length, thickness }) => [at.x, at.y, at.z, direction.x, direction.y, direction.z, width, length, thickness].every(held))
   )
 }
 
 const NOWHERE = { x: 0, y: 0, z: 0 }
 
+/** Writes a piece into an array from `at`: where it begins and where it ends. */
+function writePiece(array: Float32Array, at: number, from: Vec3, to: Vec3): void {
+  array[at] = from.x
+  array[at + 1] = from.y
+  array[at + 2] = from.z
+  array[at + 3] = to.x
+  array[at + 4] = to.y
+  array[at + 5] = to.z
+}
+
 /** Writes the pieces and the arrowheads of a loop into its room. Returns how many pieces it has there. */
 function writePlaces(sheaf: LoopSheaf, seat: number, { segments, heads }: DrawnHomeLoop): number {
-  const { points } = sheaf
   const pieces = Math.min(segments.length / 2, PIECES_ROOM)
   // A spare piece begins and ends at one point, the loop's first: a piece of no length draws nothing.
   const rest = segments[0] ?? NOWHERE
-  let at = seat * PIECES_ROOM * PIECE_NUMBERS
+  const first = seat * PIECES_ROOM
   for (let piece = 0; piece < PIECES_ROOM; piece++) {
-    const from = piece < pieces ? segments[2 * piece] : rest
-    const to = piece < pieces ? segments[2 * piece + 1] : rest
-    points[at++] = from.x
-    points[at++] = from.y
-    points[at++] = from.z
-    points[at++] = to.x
-    points[at++] = to.y
-    points[at++] = to.z
+    const drawn = piece < pieces
+    writePiece(sheaf.points, (first + piece) * PIECE_NUMBERS, drawn ? segments[2 * piece] : rest, drawn ? segments[2 * piece + 1] : rest)
   }
   for (let head = 0; head < HEADS_ROOM; head++) {
     const first = (seat * HEADS_ROOM + head) * HEAD_NUMBERS
@@ -212,6 +253,49 @@ function writeColours(sheaf: LoopSheaf, seat: number, color: Color): void {
   paint(sheaf.headColours, seat * HEADS_ROOM * COLOUR_NUMBERS, HEADS_ROOM)
   paint(sheaf.travellerColours, seat * TRAVELLERS_ROOM * COLOUR_NUMBERS, TRAVELLERS_ROOM)
   sheaf.tinted++
+}
+
+const NO_SHADOWS = new Float32Array(0)
+
+/**
+ * Writes the shadow of a loop into its room: its pieces, their colour, and how far along its stretch each piece
+ * begins and ends. A piece that begins where the piece before it ended goes on along that stretch; every other
+ * begins a stretch of its own at 0, so the dashes of a stretch begin where it begins, whatever was written
+ * before it. The first shadow of a sheaf makes the room of all; a loop that lies flat has none, and its sheaf
+ * lets the room go. Returns how many pieces the shadow has there.
+ */
+function writeShadow(sheaf: LoopSheaf, seat: number, shadow: LoopShadow | undefined): number {
+  if (!shadow) {
+    for (const [name] of SHADOW_ARRAYS) sheaf[name] = NO_SHADOWS
+    return 0
+  }
+  if (!holdsShadows(sheaf)) lengthen(sheaf, SHADOW_ARRAYS, roomOf(sheaf))
+  const { shadows, shadowColours, shadowDistances } = sheaf
+  const pieces = Math.min(shadow.pieces.length / 2, SHADOW_ROOM)
+  const rest = shadow.pieces[0] ?? NOWHERE
+  const [red, green, blue] = linearColor(shadow.color)
+  const first = seat * SHADOW_ROOM
+  let before = NOWHERE
+  let along = 0
+  for (let piece = 0; piece < SHADOW_ROOM; piece++) {
+    const drawn = piece < pieces
+    const from = drawn ? shadow.pieces[2 * piece] : rest
+    const to = drawn ? shadow.pieces[2 * piece + 1] : rest
+    const goesOn = piece > 0 && from.x === before.x && from.y === before.y && from.z === before.z
+    const begins = goesOn ? along : 0
+    along = begins + Math.hypot(to.x - from.x, to.y - from.y, to.z - from.z)
+    before = to
+    const at = (first + piece) * PIECE_NUMBERS
+    writePiece(shadows, at, from, to)
+    for (let end = 0; end < PIECE_NUMBERS; end += COLOUR_NUMBERS) {
+      shadowColours[at + end] = red
+      shadowColours[at + end + 1] = green
+      shadowColours[at + end + 2] = blue
+    }
+    shadowDistances[(first + piece) * DISTANCE_NUMBERS] = begins
+    shadowDistances[(first + piece) * DISTANCE_NUMBERS + 1] = along
+  }
+  return pieces
 }
 
 /** The one arrowhead that every traveller is stood as, one after another, before its matrix is written. */
@@ -255,9 +339,10 @@ export interface HomeLoopMark {
   color: Color
 }
 
-/** Whether two arches stand as high as each other, or neither loop has one. */
+/** Whether two arches stand as high as each other, over ends whose bases stand as high, or neither loop has one. */
 const sameArch = (one: ArchHeights | null, other: ArchHeights | null): boolean =>
-  one === other || (one !== null && other !== null && one.endTop === other.endTop && one.homeTop === other.homeTop && one.rise === other.rise)
+  one === other ||
+  (one !== null && other !== null && one.endTop === other.endTop && one.homeTop === other.homeTop && one.rise === other.rise && one.endBase === other.endBase)
 
 /** What was last drawn of a loop, and from what; `wears`: the colour of the mark it was written in, null for its own. */
 interface Kept extends LoopToDraw {
@@ -276,8 +361,8 @@ export function createHomeLoopSheaves(): HomeLoopSheaves {
   const kept = new Map<ID, Kept>()
   const writes = { points: 0, colours: 0 }
 
-  const stand = (sheaf: LoopSheaf, id: ID, seat: number, pieces: number, heads: number) =>
-    standing.set(id, { sheaf: sheaf.key, firstPiece: seat * PIECES_ROOM, pieces, firstHead: seat * HEADS_ROOM, heads })
+  const stand = (sheaf: LoopSheaf, id: ID, seat: number, { pieces, heads, shadows }: Pick<LoopStanding, 'pieces' | 'heads' | 'shadows'>) =>
+    standing.set(id, { sheaf: sheaf.key, firstPiece: seat * PIECES_ROOM, pieces, firstHead: seat * HEADS_ROOM, heads, firstShadow: seat * SHADOW_ROOM, shadows })
 
   const seatOf = (id: ID): number => (standing.get(id)?.firstPiece ?? 0) / PIECES_ROOM
 
@@ -293,7 +378,7 @@ export function createHomeLoopSheaves(): HomeLoopSheaves {
       carry(sheaf, last, seat)
       sheaf.ids[seat] = moved
       sheaf.travelled[seat] = sheaf.travelled[last]
-      if (was) stand(sheaf, moved, seat, was.pieces, was.heads)
+      if (was) stand(sheaf, moved, seat, was)
       sheaf.tinted++
     }
     sheaf.ids.pop()
@@ -317,6 +402,9 @@ export function createHomeLoopSheaves(): HomeLoopSheaves {
       heads: new Float32Array(HEADS_ROOM * HEAD_NUMBERS),
       headColours: new Float32Array(HEADS_ROOM * COLOUR_NUMBERS),
       travellerColours: new Float32Array(TRAVELLERS_ROOM * COLOUR_NUMBERS),
+      shadows: NO_SHADOWS,
+      shadowColours: NO_SHADOWS,
+      shadowDistances: NO_SHADOWS,
       written: 0,
       tinted: 0,
     }
@@ -361,7 +449,9 @@ export function createHomeLoopSheaves(): HomeLoopSheaves {
       if (colours) writes.colours++
       const pieces = places ? writePlaces(sheaf, seat, drawn) : (was?.pieces ?? 0)
       if (colours) writeColours(sheaf, seat, wears ?? drawn.color)
-      stand(sheaf, loop.id, seat, pieces, Math.min(drawn.heads.length, HEADS_ROOM))
+      // The shadow is in its own colour whatever its loop wears, and is written with either: its colour is of both.
+      const shadows = writeShadow(sheaf, seat, drawn.shadow)
+      stand(sheaf, loop.id, seat, { pieces, heads: Math.min(drawn.heads.length, HEADS_ROOM), shadows })
       sheaf.travelled[seat] = { laid: loop.laid, shown: drawn.shown, height: drawn.height }
       kept.set(loop.id, { ...loop, drawn, sheaf, wears })
     }

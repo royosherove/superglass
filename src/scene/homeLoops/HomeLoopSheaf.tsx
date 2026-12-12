@@ -1,8 +1,9 @@
 import { Line } from '@react-three/drei'
 import { useFrame, useThree } from '@react-three/fiber'
 import { memo, useLayoutEffect, useMemo, useRef } from 'react'
-import { InstancedBufferAttribute, Matrix4, Quaternion, Vector3 } from 'three'
-import type { BufferGeometry, InstancedMesh, InterleavedBufferAttribute, MeshBasicMaterial } from 'three'
+import type { RefObject } from 'react'
+import { InstancedBufferAttribute, InstancedInterleavedBuffer, InterleavedBufferAttribute, Matrix4, Quaternion, Vector3 } from 'three'
+import type { BufferGeometry, InstancedMesh, MeshBasicMaterial } from 'three'
 import { coneGeometry, orientation } from '../edges/EdgeHead'
 import { DEPTH_STEP } from '../edges/EdgeMesh'
 import { FADED_ORDER, fadedOut, fadeMaterial, fadeNow } from '../edges/fade'
@@ -13,8 +14,8 @@ import { DIMMED_OPACITY, MIN_HEAD_PX, MIN_LINE_PX } from '../edges/look'
 import { useEdgeOutOfFocus } from '../edges/rules'
 import { pixelGrowth, worldPerPixel } from '../edges/screen'
 import { noRaycast } from '../interaction/view/screen'
-import { HOME_LOOP_LOOK, HOME_LOOP_TRAVEL } from './drawn'
-import { HEAD_NUMBERS, HEADS_ROOM, PIECE_NUMBERS, PIECES_ROOM, placeTravellers, roomOf, TRAVELLERS_ROOM } from './sheaves'
+import { HOME_LOOP_LOOK, HOME_LOOP_SHADOW, HOME_LOOP_TRAVEL, SHADOW_DASHES } from './drawn'
+import { DISTANCE_NUMBERS, HEAD_NUMBERS, HEADS_ROOM, holdsShadows, PIECE_NUMBERS, PIECES_ROOM, placeTravellers, roomOf, SHADOW_ROOM, TRAVELLERS_ROOM } from './sheaves'
 import type { LoopSheaf } from './sheaves'
 import type { TravelClock } from './travelClock'
 
@@ -83,6 +84,71 @@ const noLeast = () => 0
 /** A traveller is never shorter on the screen than this many pixels: the same share of an arrowhead's least as its size is of an arrowhead's. */
 const MIN_TRAVELLER_PX = HOME_LOOP_TRAVEL.size * MIN_HEAD_PX
 
+interface HomeLoopShadowsProps {
+  sheaf: LoopSheaf
+  /** Its array of shadows, and how often its places and its colours were written: the part renders again when one is another. */
+  shadows: Float32Array
+  written: number
+  tinted: number
+  depthBias: number
+  /** Where the line is kept for the frame of its sheaf, which makes it as faint as the loops and sizes its dashes. */
+  line: RefObject<EdgeLineObject | null>
+}
+
+/** What the card is sent again of the line of shadows when a shadow was written: its places, its colours and how far along its stretch each piece lies. */
+const SHADOW_NUMBERS = ['instanceStart', 'instanceColorStart', 'instanceDistanceStart'] as const
+
+/**
+ * The shadows of the loops of one sheaf, where they stand as arches: ONE dashed line of all their pieces, each
+ * shadow in its own colour, drawn from the arrays of the sheaf (sheaves.ts). It takes no pointer.
+ */
+const HomeLoopShadows = memo(function HomeLoopShadows({ sheaf, shadows, written, tinted, depthBias, line }: HomeLoopShadowsProps) {
+  const invalidate = useThree((s) => s.invalidate)
+  const noPoints = useMemo<[number, number, number][]>(() => [0, 0].map(() => [shadows[0], shadows[1], shadows[2]]), [shadows])
+
+  useLayoutEffect(() => {
+    const object = line.current
+    if (!object) return
+    tuneLineMaterial(object.material)
+    object.geometry.setPositions(sheaf.shadows)
+    object.geometry.setColors(sheaf.shadowColours)
+    // The library measures dashes along the whole line; the sheaf measures them along each stretch of each shadow.
+    const distances = new InstancedInterleavedBuffer(sheaf.shadowDistances, DISTANCE_NUMBERS)
+    object.geometry.setAttribute('instanceDistanceStart', new InterleavedBufferAttribute(distances, 1, 0))
+    object.geometry.setAttribute('instanceDistanceEnd', new InterleavedBufferAttribute(distances, 1, 1))
+    object.frustumCulled = false
+  }, [sheaf, noPoints, line])
+
+  useLayoutEffect(() => {
+    const object = line.current
+    if (!object) return
+    object.geometry.instanceCount = sheaf.ids.length * SHADOW_ROOM
+    for (const numbers of SHADOW_NUMBERS) (object.geometry.attributes[numbers] as InterleavedBufferAttribute).data.needsUpdate = true
+    invalidate()
+  }, [sheaf, noPoints, written, tinted, line, invalidate])
+
+  return (
+    <Line
+      ref={line}
+      name={`home-loop-shadows:${sheaf.key}`}
+      segments
+      points={noPoints}
+      vertexColors={NO_COLOURS}
+      lineWidth={HOME_LOOP_SHADOW.width}
+      worldUnits
+      dashed
+      dashSize={SHADOW_DASHES.dash * HOME_LOOP_SHADOW.width}
+      gapSize={SHADOW_DASHES.gap * HOME_LOOP_SHADOW.width}
+      alphaToCoverage
+      toneMapped={false}
+      polygonOffset
+      polygonOffsetFactor={0}
+      polygonOffsetUnits={depthBias}
+      raycast={noRaycast}
+    />
+  )
+})
+
 /**
  * The loops of one sheaf on the stage: ONE line of all their pieces and ONE mesh of all their arrowheads, each
  * loop in its own colour, drawn from the arrays of the sheaf (sheaves.ts). The line and the arrowhead are the
@@ -92,6 +158,9 @@ const MIN_TRAVELLER_PX = HOME_LOOP_TRAVEL.size * MIN_HEAD_PX
  * While it plays, ONE more mesh draws the small arrowheads that travel round its loops; it is not drawn while
  * nothing plays, and a frame only writes the matrices that stand (`placeTravellers`).
  *
+ * Where its loops stand as arches, ONE dashed line more draws their shadows: as faint as the loops in every
+ * frame, hidden with them, and far out never thinner than any line, its dashes growing with its width.
+ *
  * A loop that lies otherwise is written into the arrays that stand; nothing is made anew for it. Only when the
  * sheaf needs more room are its arrays, and with them the line's geometry and the mesh of arrowheads, made anew.
  */
@@ -99,6 +168,7 @@ export const HomeLoopSheaf = memo(function HomeLoopSheaf({ sheaf, points, writte
   const line = useRef<EdgeLineObject>(null)
   const cones = useRef<InstancedMesh<BufferGeometry, MeshBasicMaterial>>(null)
   const travelling = useRef<InstancedMesh<BufferGeometry, MeshBasicMaterial>>(null)
+  const shadows = useRef<EdgeLineObject>(null)
   // The stage draws on demand and cannot see a change of the arrays behind its back: every one asks for a frame.
   const invalidate = useThree((s) => s.invalidate)
   const outOfFocus = useEdgeOutOfFocus(sheaf.layers)
@@ -172,6 +242,8 @@ export const HomeLoopSheaf = memo(function HomeLoopSheaf({ sheaf, points, writte
     object.visible = !fadedOut(alpha)
     heads.visible = object.visible
     travellers.visible = object.visible && lap !== null
+    const under = shadows.current
+    if (under) under.visible = object.visible
     if (!object.visible) return
     // Faint, a line is see-through: its pieces must then not overlap, and it is drawn after the arrowheads, which
     // keep writing depth, so that under a head the line fails the depth test instead of showing through.
@@ -180,13 +252,24 @@ export const HomeLoopSheaf = memo(function HomeLoopSheaf({ sheaf, points, writte
     object.renderOrder = faded ? FADED_ORDER.line : 0
     fadeMaterial(heads.material, alpha, true)
     heads.renderOrder = faded ? FADED_ORDER.head : 0
-    // Far out a line stays a pixel or so wide and an arrowhead five pixels long. Without a lens a pixel covers as
-    // much of the world everywhere; under a lens the line is measured at its first point and each head at its tip.
+    // Far out a line stays a pixel or so wide, two where its loops stand as arches, and an arrowhead five pixels
+    // long. Without a lens a pixel covers as much of the world everywhere; under a lens the line is measured at its
+    // first point and each head at its tip.
     spot.x = sheaf.points[0]
     spot.y = sheaf.points[1]
     spot.z = sheaf.points[2]
     const pixel = worldPerPixel(camera, height, spot)
-    object.material.linewidth = Math.max(HOME_LOOP_LOOK.width, MIN_LINE_PX * pixel)
+    object.material.linewidth = Math.max(HOME_LOOP_LOOK.width, (holdsShadows(sheaf) ? HOME_LOOP_LOOK.leastArchPx : MIN_LINE_PX) * pixel)
+    if (under) {
+      // A shadow is as faint as its loops and is drawn with their line. Its dashes grow with the width it is drawn at.
+      fadeMaterial(under.material, alpha)
+      setSquareJoints(under.material, faded)
+      under.renderOrder = object.renderOrder
+      const width = Math.max(HOME_LOOP_SHADOW.width, MIN_LINE_PX * pixel)
+      under.material.linewidth = width
+      under.material.dashSize = SHADOW_DASHES.dash * width
+      under.material.gapSize = SHADOW_DASHES.gap * width
+    }
     const least =
       pixelGrowth(camera, height) === 0
         ? () => MIN_HEAD_PX * pixel
@@ -224,6 +307,7 @@ export const HomeLoopSheaf = memo(function HomeLoopSheaf({ sheaf, points, writte
         polygonOffsetUnits={depthBias}
         raycast={noRaycast}
       />
+      {holdsShadows(sheaf) && <HomeLoopShadows sheaf={sheaf} shadows={sheaf.shadows} written={written} tinted={tinted} depthBias={depthBias} line={shadows} />}
       <instancedMesh ref={cones} name={`home-loop-heads:${sheaf.key}`} args={[undefined, undefined, room * HEADS_ROOM]} raycast={noRaycast}>
         <primitive object={coneGeometry()} attach="geometry" />
         <meshBasicMaterial toneMapped={false} polygonOffset polygonOffsetFactor={0} polygonOffsetUnits={depthBias} />

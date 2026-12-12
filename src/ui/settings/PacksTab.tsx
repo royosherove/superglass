@@ -178,7 +178,7 @@ function PackRow({ pack }: { pack: Pack }) {
 }
 
 /**
- * The packs a person copied into the workspace: their folder as a line to copy, then a row a pack, or in the
+ * The packs of the workspace: their folder as a line to copy, then a row a pack, or in the
  * rows' place why the server reads none; under them what the server says lies loose in the folder. "My shapes…",
  * where their icons are placed from, is offered only while a pack is listed.
  */

@@ -1,15 +1,17 @@
 import { describe, expect, it } from 'vitest'
-import { archHeights, archPoints, HOME_LOOP_ARCH } from '../../geometry/homeLoopArch'
+import { archHeights, archMiddle, archPoints, HOME_LOOP_ARCH } from '../../geometry/homeLoopArch'
 import { layoutHomeLoops, ringPoint, shownSpans } from '../../geometry/homeLoopLayout'
 import type { HomeLoopSpan, LaidHomeLoop } from '../../geometry/homeLoopLayout'
 import { drawingOf } from '../../geometry/testing/homeLoops'
+import { mix } from '../../model/colors'
 import { createDocument, createNode } from '../../model/defaults'
 import { putHomeLoop } from '../../model/homeLoop'
+import { layerElevation } from '../../model/layers'
 import { arrowSize, headThickness } from '../edges/look'
 import { tintOn } from '../edges/tint'
 import type { HeadPlacement } from '../edges/layout'
 import { clipVolume } from '../stage/bounds'
-import { archedHomeLoop, drawnHomeLoop, HOME_LOOP_LOOK, HOME_LOOP_TRAVEL, piecesOfHalf, ringHeads, spanSegments, travellerAt } from './drawn'
+import { archedHomeLoop, drawnHomeLoop, HOME_LOOP_LOOK, HOME_LOOP_SHADOW, HOME_LOOP_TRAVEL, piecesOfHalf, ringHeads, spanSegments, travellerAt } from './drawn'
 
 type Spans = ReturnType<typeof shownSpans>
 
@@ -240,12 +242,14 @@ describe('all that is drawn of a loop', () => {
 })
 
 describe('a loop as the 3D view draws it', () => {
-  /** A loop from a box 28 high at the middle to such a box at this place, on the layer above where told, as it lies and as the 3D view draws it. */
-  function standing(x: number, z: number, endAbove = false) {
-    const doc = drawingOf([{ id: 'h', x: 0, z: 0, height: 28 }, { id: 'e', x, z, height: 28, ...(endAbove ? { layer: 'upper' } : {}) }], [['h', 'e']])
+  /** A loop from a box 28 high at the middle to such a box at this place, either on the layer above where told, as it lies and as the 3D view draws it. */
+  function standing(x: number, z: number, endAbove = false, homeAbove = false) {
+    const on = (above: boolean) => (above ? { layer: 'upper' } : {})
+    const doc = drawingOf([{ id: 'h', x: 0, z: 0, height: 28, ...on(homeAbove) }, { id: 'e', x, z, height: 28, ...on(endAbove) }], [['h', 'e']])
     const laid = layoutHomeLoops(doc).get('h>e') as LaidHomeLoop
     const heights = archHeights(doc, laid)
-    return { doc, laid, heights, drawn: archedHomeLoop(laid, doc.nodes.h, doc.nodes.e, '#41e0ff', '#101820', 0, heights) }
+    const level = layerElevation(doc, doc.nodes.h.layerId)
+    return { doc, laid, heights, level, drawn: archedHomeLoop(laid, doc.nodes.h, doc.nodes.e, '#41e0ff', '#101820', level, heights) }
   }
 
   it('between two layers the arch joins the two tops and the way out lies on the home\'s floor', () => {
@@ -286,6 +290,64 @@ describe('a loop as the 3D view draws it', () => {
     expect(laid.rx).toBeLessThan(HOME_LOOP_LOOK.leastHeadRx)
     expect(drawn.heads).toEqual([])
     expect(Math.max(...drawn.segments.map((point) => point.y))).toBeGreaterThan(28)
+  })
+
+  it('the shadow of an arch is the way back of the flat view at the height of the way out, with its gaps at the names', () => {
+    // A home of the house with its name under it and an end below it, to its right or to its left: the way back of one of the two runs through the name.
+    const cut = [150, -150]
+      .map((x) => {
+        const doc = drawingOf([{ id: 'h', x: 0, z: 0 }, { id: 'e', x, z: 400 }], [['h', 'e']])
+        doc.nodes.h = createNode({ id: 'h', layerId: doc.layers[0].id, concept: 'ephemeral-agent', x: 0, z: 0, label: 'Coding agent' })
+        const laid = layoutHomeLoops(doc).get('h>e') as LaidHomeLoop
+        return { doc, laid, wayBack: shownSpans(laid, doc.nodes.h, doc.nodes.e).wayBack }
+      })
+      .find(({ wayBack }) => wayBack.length > 1)!
+    expect(cut).toBeDefined()
+    const { doc, laid, wayBack } = cut
+    const drawn = archedHomeLoop(laid, doc.nodes.h, doc.nodes.e, '#41e0ff', '#101820', 0, archHeights(doc, laid))
+    const flat = spanSegments(laid, wayBack, HOME_LOOP_LOOK.lift)
+    expect(drawn.shadow?.pieces.slice(0, flat.length)).toEqual(flat)
+    expect(flat.every((point) => point.y === HOME_LOOP_LOOK.lift)).toBe(true)
+    // Nothing of it stands among the pieces of the loop: the way out and the arch are what they were.
+    const arch = archPoints(laid, doc.nodes.h, doc.nodes.e, archHeights(doc, laid), Math.PI / piecesOfHalf(laid))
+    expect(drawn.segments).toHaveLength(spanSegments(laid, shownSpans(laid, doc.nodes.h, doc.nodes.e).wayOut, 0).length + 2 * (arch.length - 1))
+  })
+
+  it('one upright piece joins the middle of the arch to its shadow', () => {
+    const { doc, laid, heights, drawn } = standing(400, 0)
+    const flat = spanSegments(laid, shownSpans(laid, doc.nodes.h, doc.nodes.e).wayBack, HOME_LOOP_LOOK.lift)
+    const middle = archMiddle(laid, doc.nodes.h, doc.nodes.e, heights)!
+    expect(drawn.shadow?.pieces.slice(flat.length)).toEqual([middle, { x: middle.x, y: HOME_LOOP_LOOK.lift, z: middle.z }])
+    expect(middle.y).toBeGreaterThan(28)
+  })
+
+  it('between two layers one upright piece joins the end of the drawn way out to the height of the base of its end, up where the end stands above and down where it stands below, and on one layer there is none', () => {
+    for (const [endAbove, homeAbove, from, to] of [[true, false, HOME_LOOP_LOOK.lift, 240], [false, true, 240 + HOME_LOOP_LOOK.lift, 0]] as const) {
+      const { doc, laid, level, drawn } = standing(400, 0, endAbove, homeAbove)
+      const last = spanSegments(laid, shownSpans(laid, doc.nodes.h, doc.nodes.e).wayOut, level + HOME_LOOP_LOOK.lift).at(-1)!
+      expect(last.y).toBe(from)
+      expect(drawn.shadow?.pieces.slice(-2)).toEqual([last, { x: last.x, y: to, z: last.z }])
+    }
+    // On one layer the last piece is the one under the middle of the arch, also where the end is lifted.
+    const { doc, laid, heights, drawn } = standing(400, 0)
+    expect(drawn.shadow?.pieces.at(-2)).toEqual(archMiddle(laid, doc.nodes.h, doc.nodes.e, heights))
+  })
+
+  it('a loop whose way back never comes out has no shadow and no upright piece, and the flat loop has neither', () => {
+    const under = standing(10, 0)
+    expect(archPoints(under.laid, under.doc.nodes.h, under.doc.nodes.e, under.heights, Math.PI / 16)).toEqual([])
+    expect(under.drawn.shadow?.pieces).toEqual([])
+    const { doc, laid } = standing(400, 0)
+    expect(drawnHomeLoop(laid, doc.nodes.h, doc.nodes.e, '#41e0ff', '#101820', 0).shadow).toBeUndefined()
+  })
+
+  it('the shadow has the colour of its loop mixed 0.55 toward the background', () => {
+    expect(HOME_LOOP_SHADOW.toBackground).toBe(0.55)
+    const { doc, laid, heights, drawn } = standing(400, 0)
+    expect(drawn.shadow?.color).toBe(mix('#41e0ff', '#101820', 0.55))
+    const light = archedHomeLoop(laid, doc.nodes.h, doc.nodes.e, '#41e0ff', '#f3f5f9', 0, heights)
+    expect(light.shadow?.color).toBe(mix(tintOn('#41e0ff', '#f3f5f9'), '#f3f5f9', 0.55))
+    expect(light.shadow?.color).not.toBe(light.color)
   })
 
   it('the room over the top layer is no more than what the stage keeps in view over a drawing', () => {

@@ -33,13 +33,13 @@ import { loadSample } from '../../samples'
 import { useSim } from '../../sim/simStore'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
-import { DIMMED_OPACITY } from '../edges/look'
+import { DIMMED_OPACITY, MIN_LINE_PX } from '../edges/look'
 import { tintOn } from '../edges/tint'
 import { linearColor } from '../flow/packetBuffers'
 import { interaction } from '../interaction'
 import { HOME_LOOP_LOOK } from './drawn'
 import { HomeLoopsView } from './HomeLoopsView'
-import { PIECE_NUMBERS, PIECES_ROOM, TRAVELLERS_ROOM } from './sheaves'
+import { PIECE_NUMBERS, PIECES_ROOM, SHADOW_ROOM, TRAVELLERS_ROOM } from './sheaves'
 import type { LoopStanding } from './sheaves'
 
 /** Which loops the scene holds on a frame, with no graphics card behind it: the testing example of one home and three ends. */
@@ -63,6 +63,9 @@ const standing = (): Map<string, LoopStanding> => (group()?.userData.homeLoopsDr
 const names = (): string[] => [...standing()].filter(([, { sheaf }]) => lineOf(sheaf) !== undefined).map(([id]) => id)
 
 const lineOf = (sheaf: string) => group()?.getObjectByName(`home-loop-lines:${sheaf}`) as THREE.Mesh | undefined
+/** The one dashed line of the shadows of a sheaf, where the scene has one. */
+const shadowsOf = (sheaf: string) => group()?.getObjectByName(`home-loop-shadows:${sheaf}`) as (THREE.Mesh<THREE.InstancedBufferGeometry, DashedLine> & { visible: boolean }) | undefined
+type DashedLine = THREE.Material & { linewidth: number; dashed: boolean; dashSize: number; gapSize: number }
 const headsOf = (sheaf: string) => group()?.getObjectByName(`home-loop-heads:${sheaf}`) as THREE.InstancedMesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>
 
 /** The points of the pieces that the scene draws of a loop: six numbers a piece, where it begins and where it ends. */
@@ -231,10 +234,93 @@ describe('the loops on the stage', () => {
     })
     mount()
     const few = count()
-    expect(few).toEqual({ meshes: 36, materials: 36, geometries: 13 })
+    // As the flat view, and for each of the twelve depth slots one dashed line more: the shadows of its loops.
+    expect(few).toEqual({ meshes: 48, materials: 48, geometries: 25 })
     act(() => useDoc.getState().setDocument(homeWithMany(LIMITS.loops)))
     expect(names()).toHaveLength(LIMITS.loops)
     expect(count()).toEqual(few)
+  })
+
+  it('the flat view mounts no line of shadows; the 3D view mounts one a sheaf, as faint as the line of its sheaf, and none on a layer not yet shown', () => {
+    const upper = createLayer('Upper', 1, 'l_upper')
+    act(() => {
+      const { doc } = useDoc.getState()
+      useDoc.getState().setDocument({ ...doc, layers: [...doc.layers, upper], nodes: { ...doc.nodes, n_north: { ...doc.nodes.n_north, layerId: upper.id } } })
+    })
+    mount()
+    const sheaves = () => [...new Set([...standing().values()].map(({ sheaf }) => sheaf))]
+    expect(sheaves()).toHaveLength(3)
+    expect(sheaves().map(shadowsOf)).toEqual([undefined, undefined, undefined])
+    act(() => useUI.setState({ viewMode: '3d' }))
+    frame()
+    const [east, north] = ['h_east', 'h_north'].map((id) => (standing().get(id) as LoopStanding).sheaf)
+    // One dashed line a sheaf, of as many pieces as its loops have room for; it takes no pointer and stands in the depth slot of its sheaf.
+    for (const sheaf of sheaves()) {
+      const shadows = shadowsOf(sheaf)!
+      expect(shadows.material.dashed).toBe(true)
+      expect(shadows.geometry.instanceCount).toBe(SHADOW_ROOM)
+      expect(shadows.material.polygonOffsetUnits).toBe((lineOf(sheaf) as THREE.Mesh<THREE.BufferGeometry, THREE.Material>).material.polygonOffsetUnits)
+      const hits: THREE.Intersection[] = []
+      shadows.raycast(new THREE.Raycaster(new THREE.Vector3(0, 500, 0), new THREE.Vector3(0, -1, 0)), hits)
+      expect(hits).toEqual([])
+    }
+    const faint = (mesh: { material: THREE.Material } | undefined) => (mesh?.material.transparent ? mesh.material.blendAlpha : 1)
+    const seen = (sheaf: string) => [lineOf(sheaf) as THREE.Mesh<THREE.BufferGeometry, THREE.Material> | undefined, shadowsOf(sheaf)].map((mesh) => [mesh?.visible, faint(mesh)])
+    expect([seen(east), seen(north)]).toEqual([[[true, 1], [true, 1]], [[true, 1], [true, 1]]])
+    try {
+      // The ground layer alone in focus: the shadow of the loop that ends on the upper layer is as faint as its loop.
+      act(() => useUI.setState({ focusLayerIds: [useDoc.getState().doc.groundLayerId] }))
+      frame()
+      expect([seen(east), seen(north)]).toEqual([[[true, 1], [true, 1]], [[true, DIMMED_OPACITY], [true, DIMMED_OPACITY]]])
+      // The upper layer is not shown yet: its loop is not drawn, and neither is its shadow.
+      dive.presence.set(upper.id, 0)
+      frame()
+      expect([seen(east).map(([visible]) => visible), seen(north).map(([visible]) => visible)]).toEqual([[true, true], [false, false]])
+    } finally {
+      dive.presence.delete(upper.id)
+    }
+    act(() => useUI.setState({ viewMode: '2d' }))
+    expect(sheaves().map(shadowsOf)).toEqual([undefined, undefined, undefined])
+  })
+
+  it('far out the shadow is never under a pixel or so wide, and its dash and its gap are four and three times its width', () => {
+    act(() => useUI.setState({ viewMode: '3d' }))
+    mount()
+    frame()
+    const { material } = shadowsOf((standing().get('h_east') as LoopStanding).sheaf)!
+    const drawn = () => [material.linewidth, material.dashSize, material.gapSize]
+    const near = drawn()
+    expect(near[0]).toBe(1.2)
+    expect(near[1]).toBeCloseTo(4.8, 5)
+    expect(near[2]).toBeCloseTo(3.6, 5)
+    // A tenth of the zoom: a pixel covers ten units of the diagram.
+    act(() => {
+      const { camera } = store.getState()
+      camera.zoom = 0.1
+      camera.updateProjectionMatrix()
+    })
+    frame()
+    const far = drawn()
+    expect(far[0]).toBeCloseTo(10 * MIN_LINE_PX, 5)
+    expect(far[0]).toBeCloseTo(11.5, 5)
+    expect(far[1]).toBeCloseTo(46, 5)
+    expect(far[2]).toBeCloseTo(34.5, 5)
+  })
+
+  it('far out in the 3D view the line of a loop is never under two pixels wide', () => {
+    act(() => useUI.setState({ viewMode: '3d' }))
+    mount()
+    frame()
+    const { material } = lineOf((standing().get('h_east') as LoopStanding).sheaf) as THREE.Mesh<THREE.BufferGeometry, DashedLine>
+    expect(material.linewidth).toBe(HOME_LOOP_LOOK.width)
+    // A tenth of the zoom: a pixel covers ten units of the diagram.
+    act(() => {
+      const { camera } = store.getState()
+      camera.zoom = 0.1
+      camera.updateProjectionMatrix()
+    })
+    frame()
+    expect(material.linewidth).toBeCloseTo(20, 5)
   })
 
   it('every loop a colour of its own makes no mesh more', () => {
@@ -415,17 +501,25 @@ describe('the loops on the stage', () => {
       }
     }
     watch()
+    // In 3D each sheaf has one line more, of the shadows of its loops: a mesh, a material and a geometry.
+    const sheaves = [...new Set([...standing().values()].map(({ sheaf }) => sheaf))]
+    const standingUp = { meshes: first.meshes + sheaves.length, materials: first.materials + sheaves.length, geometries: first.geometries + sheaves.length }
+    const ofShadows = new Set<object>()
     for (let change = 0; change < 10; change++) {
       act(() => useUI.setState({ viewMode: '3d' }))
-      expect(count()).toEqual(first)
+      expect(count()).toEqual(standingUp)
+      watch()
+      for (const sheaf of sheaves) ofShadows.add(shadowsOf(sheaf)!.geometry).add(shadowsOf(sheaf)!.material)
       act(() => useUI.setState({ viewMode: '2d' }))
       watch()
     }
     expect(count()).toEqual(first)
-    // What was made for a view that went is freed, but for the cone that every arrowhead of the stage shares.
+    // What was made for a view that went is freed, each line of shadows among it, but for the cone that every arrowhead of the stage shares.
     const { materials, geometries } = held()
     const kept = [...made].filter((thing) => !freed.has(thing))
     expect(kept.filter((thing) => !materials.has(thing as THREE.Material) && !geometries.has(thing as THREE.BufferGeometry))).toEqual([])
+    expect(ofShadows.size).toBe(10 * 2 * sheaves.length)
+    expect([...ofShadows].every((thing) => freed.has(thing))).toBe(true)
     const cone = headsOf((standing().get('h_east') as LoopStanding).sheaf).geometry
     expect(freed.has(cone)).toBe(false)
   })

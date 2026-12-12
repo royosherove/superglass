@@ -3,14 +3,16 @@ import { describe, expect, it } from 'vitest'
 import { layoutHomeLoops, ringPoint } from '../../geometry/homeLoopLayout'
 import { drawingOf, movedTo } from '../../geometry/testing/homeLoops'
 import type { Placed } from '../../geometry/testing/homeLoops'
+import { mix } from '../../model/colors'
 import { createLayer } from '../../model/defaults'
 import type { ArchDocument } from '../../model/types'
 import { LIMITS } from '../../model/validate'
 import { quickestOf } from '../../testing/time'
 import { orientation } from '../edges/EdgeHead'
+import { tintOn } from '../edges/tint'
 import { linearColor } from '../flow/packetBuffers'
-import { HOME_LOOP_LOOK } from './drawn'
-import { createHomeLoopSheaves, HEAD_NUMBERS, HEADS_ROOM, loopsToDraw, PIECE_NUMBERS, PIECES_ROOM, placeTravellers, TRAVELLER_NUMBERS, TRAVELLERS_ROOM } from './sheaves'
+import { HOME_LOOP_LOOK, HOME_LOOP_SHADOW } from './drawn'
+import { createHomeLoopSheaves, DISTANCE_NUMBERS, HEAD_NUMBERS, HEADS_ROOM, loopsToDraw, PIECE_NUMBERS, PIECES_ROOM, placeTravellers, SHADOW_ROOM, TRAVELLER_NUMBERS, TRAVELLERS_ROOM } from './sheaves'
 import type { HomeLoopSheaves, LoopSheaf } from './sheaves'
 
 /** Many loops packed into the arrays that a few meshes draw, with no mesh and no graphics card: what is written when. */
@@ -55,6 +57,21 @@ function roomOf(drawn: HomeLoopSheaves, id: string): number[] {
     ...sheaf.heads.slice(firstHead * HEAD_NUMBERS, (firstHead + HEADS_ROOM) * HEAD_NUMBERS),
     ...sheaf.headColours.slice(firstHead * 3, (firstHead + HEADS_ROOM) * 3),
   ]
+}
+
+/** The arrays of a sheaf that hold the shadows of its loops. */
+const shadowArraysOf = (sheaf: LoopSheaf) => [sheaf.shadows, sheaf.shadowColours, sheaf.shadowDistances]
+
+/** Every number that the arrays hold of the shadow of a loop: its whole room of pieces, their colours, and how far along its stretch each piece begins and ends. */
+function shadowOf(drawn: HomeLoopSheaves, id: string): { pieces: number[]; colours: number[]; distances: number[] } {
+  const { firstShadow } = drawn.standing.get(id) as { firstShadow: number }
+  const sheaf = sheafOf(drawn, id)
+  const pieces = [firstShadow * PIECE_NUMBERS, (firstShadow + SHADOW_ROOM) * PIECE_NUMBERS] as const
+  return {
+    pieces: [...sheaf.shadows.slice(...pieces)],
+    colours: [...sheaf.shadowColours.slice(...pieces)],
+    distances: [...sheaf.shadowDistances.slice(firstShadow * DISTANCE_NUMBERS, (firstShadow + SHADOW_ROOM) * DISTANCE_NUMBERS)],
+  }
 }
 
 const arraysOf = (drawn: HomeLoopSheaves) => [...drawn.sheaves.values()].flatMap((sheaf) => [sheaf.points, sheaf.colours, sheaf.heads, sheaf.headColours, sheaf.travellerColours])
@@ -179,6 +196,113 @@ describe('loops packed into the arrays of their sheaves', () => {
     expect(roomOf(drawn, 'h1>e1')).not.toEqual(open)
     takeStanding(drawn, { ...roofed, name: 'Named once more' })
     expect(drawn.writes).toEqual({ points: 6, colours: 3 })
+  })
+
+  it('in the flat view nothing of a shadow is written', () => {
+    const doc = homeOf(5)
+    const drawn = createHomeLoopSheaves()
+    const lengths = () => [...drawn.sheaves.values()].map((sheaf) => shadowArraysOf(sheaf).map((array) => array.length))
+    take(drawn, doc)
+    expect(lengths()).toEqual(Array.from({ length: 5 }, () => [0, 0, 0]))
+    expect([...drawn.standing.values()].map(({ shadows }) => shadows)).toEqual([0, 0, 0, 0, 0])
+    // In 3D each loop has the room of its shadow, and back in the flat view the room is let go.
+    takeStanding(drawn, doc)
+    expect(lengths()).toEqual(Array.from({ length: 5 }, () => [SHADOW_ROOM * PIECE_NUMBERS, SHADOW_ROOM * PIECE_NUMBERS, SHADOW_ROOM * DISTANCE_NUMBERS]))
+    expect([...drawn.standing.values()].every(({ shadows }) => shadows > 1)).toBe(true)
+    take(drawn, doc)
+    expect(lengths()).toEqual(Array.from({ length: 5 }, () => [0, 0, 0]))
+  })
+
+  it('in 3D one end moved among 2,000 loops: no number of the shadow of a loop that lies as it lay changes', () => {
+    const doc = pairsOf(LIMITS.loops)
+    const drawn = createHomeLoopSheaves()
+    takeStanding(drawn, doc)
+    const arrays = [...drawn.sheaves.values()].flatMap(shadowArraysOf)
+    const others = ['h6>e6', 'h8>e8', 'h19>e19', `h${LIMITS.loops - 1}>e${LIMITS.loops - 1}`]
+    const before = others.map((id) => shadowOf(drawn, id))
+    const moved = shadowOf(drawn, 'h7>e7')
+    takeStanding(drawn, movedTo(doc, 'e7', doc.nodes.e7.position.x + 30, doc.nodes.e7.position.z + 40))
+    expect(shadowOf(drawn, 'h7>e7').pieces).not.toEqual(moved.pieces)
+    expect(others.map((id) => shadowOf(drawn, id))).toEqual(before)
+    // Nothing is made anew: the shadows stand in the arrays that stood.
+    expect([...drawn.sheaves.values()].flatMap(shadowArraysOf).every((array, at) => array === arrays[at])).toBe(true)
+  })
+
+  it('a loop that goes leaves every other loop its own shadow', () => {
+    const doc = homeOf(2 * SLOTS)
+    const drawn = createHomeLoopSheaves()
+    takeStanding(drawn, doc)
+    const shadows = new Map(Object.keys(doc.loops ?? {}).map((id) => [id, shadowOf(drawn, id)]))
+    // The first of a sheaf of two: the other takes its room, and every later loop stands in the slot before.
+    const { 'home>e0': gone, ...left } = doc.loops ?? {}
+    takeStanding(drawn, { ...doc, loops: left })
+    expect(drawn.standing.has(gone.id)).toBe(false)
+    expect(Object.keys(left)).toHaveLength(2 * SLOTS - 1)
+    for (const id of Object.keys(left)) expect(shadowOf(drawn, id)).toEqual(shadows.get(id))
+    // The arrays of a shadow grow as the others grow: a sheaf has the room of as many shadows as of loops.
+    for (const sheaf of drawn.sheaves.values()) expect(sheaf.shadows.length / (SHADOW_ROOM * PIECE_NUMBERS)).toBe(sheaf.points.length / (PIECES_ROOM * PIECE_NUMBERS))
+  })
+
+  it('a loop that wears the mark keeps its shadow in its own colour', () => {
+    const doc = homeOf(3)
+    const loops = loopsToDraw(doc, layoutHomeLoops(doc), SLOTS, true)
+    const drawn = createHomeLoopSheaves()
+    drawn.take(loops)
+    const ids = ['home>e0', 'home>e1', 'home>e2']
+    const atRest = ids.map((id) => shadowOf(drawn, id))
+    const own = linearColor(mix(tintOn('#41e0ff', doc.settings.background), doc.settings.background, HOME_LOOP_SHADOW.toBackground)).map(Math.fround)
+    expect(atRest[1].colours.slice(0, 6)).toEqual([...own, ...own])
+    const mark = '#ffcc00'
+    drawn.take(loops, { id: 'home>e1', color: mark })
+    // The line of the loop is in the colour of the mark; its shadow, and the shadows of the others, are as they were.
+    expect([...sheafOf(drawn, 'home>e1').colours.slice(0, 3)]).toEqual(linearColor(mark).map(Math.fround))
+    expect(ids.map((id) => shadowOf(drawn, id))).toEqual(atRest)
+    drawn.take(loops)
+    expect(ids.map((id) => shadowOf(drawn, id))).toEqual(atRest)
+  })
+
+  it('a shadow with a number that is no number leaves its loop out, and the others are drawn', () => {
+    // The second end stands on the layer above: its loop has a piece that reaches the height of the base of that end.
+    const doc = drawingOf(
+      [{ id: 'home', x: 0, z: 0 }, { id: 'e0', x: 500, z: 0 }, { id: 'e1', x: 0, z: 500, layer: 'upper' }, { id: 'e2', x: -500, z: 0 }],
+      ['e0', 'e1', 'e2'].map((end) => ['home', end] as const),
+    )
+    const drawn = createHomeLoopSheaves()
+    const loops = loopsToDraw(doc, layoutHomeLoops(doc), SLOTS, true)
+    drawn.take(loops.map((loop) => (loop.id === 'home>e1' && loop.arch ? { ...loop, arch: { ...loop.arch, endBase: Number.MAX_VALUE } } : loop)))
+    expect([...drawn.standing.keys()]).toEqual(['home>e0', 'home>e2'])
+    expect([...drawn.sheaves.values()].flatMap(shadowArraysOf).every((array) => array.every(Number.isFinite))).toBe(true)
+    // And it is drawn again once its numbers can be written.
+    drawn.take(loops)
+    expect([...drawn.standing.keys()].sort()).toEqual(['home>e0', 'home>e1', 'home>e2'])
+  })
+
+  it('the dashes of each stretch of a shadow begin at its own beginning: a loop written before it moves none', () => {
+    const doc = pairsOf(2)
+    const laid = layoutHomeLoops(doc)
+    // Both loops in one sheaf, the second after the first; and the second alone.
+    const both = createHomeLoopSheaves()
+    both.take(loopsToDraw(doc, laid, 1, true))
+    const alone = createHomeLoopSheaves()
+    alone.take(loopsToDraw(doc, laid, 1, true).filter(({ id }) => id === 'h1>e1'))
+    expect(both.sheaves.size).toBe(1)
+    const { pieces, distances } = shadowOf(both, 'h1>e1')
+    expect(distances).toEqual(shadowOf(alone, 'h1>e1').distances)
+    const { shadows } = both.standing.get('h1>e1') as { shadows: number }
+    const point = (at: number) => pieces.slice(3 * at, 3 * at + 3)
+    let stretches = 0
+    for (let piece = 0; piece < shadows; piece++) {
+      const [from, to] = [point(2 * piece), point(2 * piece + 1)]
+      // A piece that begins where the piece before it ended goes on along its stretch; every other begins one.
+      const goesOn = piece > 0 && point(2 * piece - 1).every((value, at) => value === from[at])
+      const begins = goesOn ? distances[2 * piece - 1] : 0
+      if (!goesOn) stretches++
+      expect(distances[2 * piece]).toBe(begins)
+      expect(distances[2 * piece + 1]).toBeCloseTo(begins + Math.hypot(to[0] - from[0], to[1] - from[1], to[2] - from[2]), 2)
+    }
+    // The way back under the arch, and the upright piece to the middle of the arch.
+    expect(stretches).toBe(2)
+    expect(distances[2 * shadows - 1]).toBeGreaterThan(28)
   })
 
   it('the home of 200 loops moved: 200 are written into the buffers that stood', () => {

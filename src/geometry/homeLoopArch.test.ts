@@ -4,7 +4,7 @@ import { layerElevation } from '../model/layers'
 import { ROOM_AIR } from '../model/layerRoom'
 import type { ArchDocument, Vec3 } from '../model/types'
 import { EXTENT } from '../model/validate'
-import { archHeights, archPoints, archRise, HOME_LOOP_ARCH } from './homeLoopArch'
+import { archHeights, archMiddle, archPoints, archRise, HOME_LOOP_ARCH } from './homeLoopArch'
 import { layoutHomeLoops, ringPoint, shownSpans, wayBackOutside } from './homeLoopLayout'
 import type { LaidHomeLoop } from './homeLoopLayout'
 import { drawingOf } from './testing/homeLoops'
@@ -102,17 +102,43 @@ describe('the arch of a loop', () => {
     // The end on the layer above its home, which is the top layer: the room is the open room over the end's layer.
     const up = eastOf({}, { x: 400, layer: 'upper' })
     const laid = laidTo(up)
-    expect(archHeights(up, laid)).toEqual({ endTop: 268, homeTop: 28, rise: archRise(2 * laid.rx, HOME_LOOP_ARCH.openRoom, 28) })
+    expect(archHeights(up, laid)).toEqual({ endTop: 268, homeTop: 28, rise: archRise(2 * laid.rx, HOME_LOOP_ARCH.openRoom, 28), endBase: 240 })
     const arch = archTo(up)
     expect(arch[0].y).toBe(268)
     expect(arch.at(-1)!.y).toBeCloseTo(28, 9)
     expect(highest(arch)).toBeGreaterThan(268)
     // The end on the layer below its home: the same rise, over the home's layer.
     const down = eastOf({ layer: 'upper' }, { x: 400 })
-    expect(archHeights(down, laidTo(down))).toEqual({ endTop: 28, homeTop: 268, rise: archRise(2 * laidTo(down).rx, HOME_LOOP_ARCH.openRoom, 28) })
+    expect(archHeights(down, laidTo(down))).toEqual({ endTop: 28, homeTop: 268, rise: archRise(2 * laidTo(down).rx, HOME_LOOP_ARCH.openRoom, 28), endBase: 0 })
     // Under a third layer that is shown, the room is what stands over the higher of the two.
     const under = eastOf({}, { x: 400, layer: 'upper' }, { id: 'roof', x: 0, z: 400, layer: 'top' })
     expect(archHeights(under, laidTo(under)).rise).toBe(archRise(2 * laidTo(under).rx, 240, 28))
+  })
+
+  it('the middle of an arch stands over the middle of its way back, at the middle between its two tops and higher by the rise', () => {
+    const doc = eastOf({ height: 40 }, { x: 400, height: 12, lift: 6 })
+    const laid = laidTo(doc)
+    const heights = archHeights(doc, laid)
+    const outside = wayBackOutside(laid, doc.nodes.h, doc.nodes.e0)!
+    const middle = archMiddle(laid, doc.nodes.h, doc.nodes.e0, heights)!
+    expect({ x: middle.x, z: middle.z }).toEqual(ringPoint(laid, (outside.from + outside.to) / 2))
+    expect(middle.y).toBeCloseTo((18 + 40) / 2 + heights.rise, 9)
+    // No arch stands higher than at its middle between two tops of one height.
+    const level = eastOf({}, { x: 400 })
+    const top = archMiddle(laidTo(level), level.nodes.h, level.nodes.e0, archHeights(level, laidTo(level)))!
+    expect(top.y).toBeGreaterThanOrEqual(highest(archTo(level)))
+    // A way back that never comes out from under its shapes has no arch, and so no middle of one.
+    const under = eastOf({}, { x: 10 })
+    expect(archMiddle(laidTo(under), under.nodes.h, under.nodes.e0, archHeights(under, laidTo(under)))).toBeNull()
+  })
+
+  it('the heights of an arch say the base of its end', () => {
+    const lifted = eastOf({}, { x: 400, height: 12, lift: 6 })
+    expect(archHeights(lifted, laidTo(lifted)).endBase).toBe(6)
+    const up = eastOf({}, { x: 400, layer: 'upper' })
+    expect(archHeights(up, laidTo(up)).endBase).toBe(240)
+    const down = eastOf({ layer: 'upper' }, { x: 400 })
+    expect(archHeights(down, laidTo(down)).endBase).toBe(0)
   })
 
   it('every number of an arch is finite: at Spread 0, for a shape of no height, for a lift and a height as large as a file may bring', () => {

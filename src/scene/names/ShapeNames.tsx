@@ -28,6 +28,7 @@ import { captionIsBare, selectionBarRead, setTextBoxes, stageBars, textBoxesOf }
 import { whichBeats } from '../factory/waitRules'
 import { signPlace } from '../factory/waitSource'
 import { GHOST_THRESHOLD, layerPresence } from '../layerDive'
+import { badgeDrawn, badgeSpot as chipSpot } from '../nodes/badgeLayout'
 import { CAPTION_GAP, captionWidth, CORNER_INSET, cornerLabelWidth, faceLabelBox } from '../nodes/labelLayout'
 import { displayText, wrapLines } from '../nodes/labelText'
 import { litNameClear } from '../nodes/ring'
@@ -46,6 +47,7 @@ import type { NameBars, StageStood } from './nameBars'
 import { linkSaid, nameBlocks } from './nameLink'
 import { loadNameFonts, measureName, NAME_BLEED, paintName, plateOffset } from './namePaint'
 import type { NameWords } from './namePaint'
+import { roomBeforeMark, titleLines } from './titleMark'
 import { atRest, awaitsSize, cameraTaken, captureIsClip, choiceSeen, forcedNames, isSmall, layOutNames, lineWidth, lingers, NAME_GONE, NO_CHOICE, NAME_ORDER, NAME_REFRESH, NAME_REST, NO_STAGE, nameDrawOrder, nameFades, nameGround, nameOrder, namesAlone, namesInHand, nameStageKey, nameTie, ownSize, readableSize, restsAsOpened, seenAcross, sizeWaited, stageRemembered, stepClock, stepName, whoseLine } from './nameRules'
 import type { ChoiceKept, NameAsk, NameClock, NameLayout, NamePlace, NameRank, NameShown, NameSign, NameSpot, NameStage, NameTie, Pt } from './nameRules'
 import { notesStoodOn, textAndNoteBoxes } from './textsAndNotes'
@@ -131,6 +133,13 @@ interface Named {
   lines: string[]
   width: number
   height: number
+  /**
+   * Its lines as the document breaks them, with the block they take: what the title of a zone that opens a
+   * diagram is measured by before the mark of its zone, and what it goes back to.
+   */
+  drawn: { own: string[]; width: number; height: number }
+  /** What its lines were last looked at for before the mark of its zone (`breakBeforeMark`): the room there, and where it was drawn. */
+  beforeMark: string
   /**
    * Its second block, for where its lines find no free place (`nameBlocks`): its words on two lines, or for a
    * name that says a link its own lines without the link's; null for a name that has none.
@@ -375,6 +384,8 @@ function gather(doc: ArchDocument, links: WorkspaceNames, before: ReadonlyMap<ID
       lines: [],
       width: 0,
       height: 0,
+      drawn: { own: [], width: 0, height: 0 },
+      beforeMark: '',
       two: null,
       onTwo: sameBlocks && was.onTwo,
       plate: was?.plate ?? null,
@@ -415,15 +426,50 @@ function makeBlock(named: Named, drawnAt: number): void {
   const wrapAt = named.lies === 'under' ? captionWidth(node.size) : named.lies === 'corner' ? cornerLabelWidth(node.size, fontSize) : faceLabelBox(node.kind, node.size, fontSize).maxWidth
   const variant = fontVariant(named.bold, named.italic)
   const own = wrapLines(named.text, wrapAt, (text) => lineWidth(text, drawnAt, variant))
-  const size = readableSize(drawnAt)
-  const widthOf = (line: string): number => measureName(line, size, named.bold, named.italic) || lineWidth(line, size, variant)
-  const { first, second } = nameBlocks(own, named.link, named.lies, size, widthOf)
+  named.madeFor = drawnAt
+  const blocks = blocksOf(named, own)
+  named.drawn = { own, width: blocks.first.width, height: blocks.first.height }
+  named.beforeMark = ''
+  takeBlocks(named, blocks)
+}
+
+/** How wide a line of a name is at the size its readable words are painted at. */
+function floorWidth(named: Named): (line: string) => number {
+  const size = readableSize(named.madeFor)
+  const variant = fontVariant(named.bold, named.italic)
+  return (line) => measureName(line, size, named.bold, named.italic) || lineWidth(line, size, variant)
+}
+
+/** The two blocks a name is asked by at the floor's size, for its own words on these lines. */
+function blocksOf(named: Named, own: readonly string[]): ReturnType<typeof nameBlocks> {
+  return nameBlocks(own, named.link, named.lies, readableSize(named.madeFor), floorWidth(named))
+}
+
+/** A name stands by these blocks from now on, and its plate is painted anew. */
+function takeBlocks(named: Named, { first, second }: ReturnType<typeof nameBlocks>): void {
   named.lines = first.lines
   named.width = first.width
   named.height = first.height
   named.two = second
-  named.madeFor = drawnAt
   named.plate?.forget()
+}
+
+/**
+ * The title of a zone that opens a diagram, where its block may be `room` wide in its corner before the mark of
+ * its zone: its lines are those that `titleLines` gives it for where it is drawn now. Looked at only when the
+ * room or where it is drawn has changed, and made anew only when its lines have: zooming paints a title once
+ * for each change of its lines.
+ */
+function breakBeforeMark(named: Named, room: number): void {
+  const drawn = named.shown.put?.place ?? null
+  const lookedAt = drawn === null || drawn === 'corner' ? `${drawn} ${room}` : 'away'
+  if (lookedAt === named.beforeMark) return
+  named.beforeMark = lookedAt
+  const own = titleLines(named.drawn.own, room, drawn, readableSize(named.madeFor), floorWidth(named))
+  if (own === null) return
+  const blocks = blocksOf(named, own)
+  const { lines } = blocks.first
+  if (lines.length !== named.lines.length || lines.some((line, at) => line !== named.lines[at])) takeBlocks(named, blocks)
 }
 
 /**
@@ -810,6 +856,39 @@ function Names() {
       })
       return { size: { width: size.x, height: size.y }, box: spot ? badgeBox(pinUnder(spot, clears), { width: size.x, height: size.y }) : null }
     }
+    /** How many pixels one unit of the drawing takes across the screen at a point of it, which is seen at `at`. */
+    const unitSeen = (x: number, y: number, z: number, at: Pt): number => {
+      point.set(x, y, z).applyMatrix4(root.matrixWorld)
+      other.setFromMatrixColumn(camera.matrixWorld, 0).multiplyScalar(Math.hypot(root.matrixWorld.elements[0], root.matrixWorld.elements[1], root.matrixWorld.elements[2]))
+      point.add(other).project(camera)
+      return Math.hypot((point.x * 0.5 + 0.5) * width - at.x, (0.5 - point.y * 0.5) * height - at.y)
+    }
+    /** The mark of a zone that opens a diagram as it is drawn at the height `y` and seen: grown where the view is far out. Undefined where it is behind the camera. */
+    const markSeen = (node: NodeItem, y: number): Box | undefined => {
+      const spot = chipSpot(node.kind, node.size)
+      const middle = rotateLocal(node, spot.x, spot.z)
+      const middleX = node.position.x + middle.x
+      const middleZ = node.position.z + middle.z
+      const at = seenAt(point.set(middleX, y, middleZ), root, camera, width, height)
+      if (!at) return undefined
+      const chip = badgeDrawn(node.kind, spot, unitSeen(middleX, y, middleZ, at))
+      let west = Number.POSITIVE_INFINITY
+      let east = Number.NEGATIVE_INFINITY
+      let north = Number.POSITIVE_INFINITY
+      let south = Number.NEGATIVE_INFINITY
+      for (const dx of [-chip.half, chip.half]) {
+        for (const dz of [-chip.half, chip.half]) {
+          const from = rotateLocal(node, chip.x + dx, chip.z + dz)
+          const seen = seenAt(point.set(node.position.x + from.x, y, node.position.z + from.z), root, camera, width, height)
+          if (!seen) return undefined
+          west = Math.min(west, seen.x)
+          east = Math.max(east, seen.x)
+          north = Math.min(north, seen.y)
+          south = Math.max(south, seen.y)
+        }
+      }
+      return { x: west, y: north, width: east - west, height: south - north }
+    }
     /** The shapes that wear their line only because a person has them in hand. */
     const lent = new Set<ID>()
     let othersBack = false
@@ -888,10 +967,7 @@ function Names() {
       const along = seenAt(point.set(px + east.x, lyingY, pz + east.z), root, camera, width, height)
       const up = seenAt(point.set(px + north.x, lyingY, pz + north.z), root, camera, width, height)
       // And one unit across the screen at that depth: what a name that faces the camera is measured by.
-      point.set(px, lyingY, pz).applyMatrix4(root.matrixWorld)
-      other.setFromMatrixColumn(camera.matrixWorld, 0).multiplyScalar(Math.hypot(root.matrixWorld.elements[0], root.matrixWorld.elements[1], root.matrixWorld.elements[2]))
-      point.add(other).project(camera)
-      const facing = Math.hypot((point.x * 0.5 + 0.5) * width - here.x, (0.5 - point.y * 0.5) * height - here.y)
+      const facing = unitSeen(px, lyingY, pz, here)
       const across = along && up ? seenAcross({ x: along.x - here.x, y: along.y - here.y }, { x: up.x - here.x, y: up.y - here.y }) : facing
       const own = ownSize(small.drawnAt, { facing, seen: small.lies ? across : facing })
       // At rest the plain test. While the camera moves a name turns small only a quarter of a pixel under its
@@ -913,13 +989,20 @@ function Names() {
       // choice of "Shapes show": there those names stand by the order, as when the drawing opened.
       const byTheOrder = seen.fresh || choice.back !== null
       if (byTheOrder) named.homeOnTwo = null
+      const title = { id, lies: named.lies, shape: box, corners: zone && corners.length === 4 ? corners : undefined }
+      // A zone that opens a diagram wears its mark in the corner its title runs to: the title breaks before it.
+      const chip = title.corners && node.explodesTo ? markSeen(node, lyingY) : undefined
+      const mark = chip && { box: chip, drawn: named.drawn }
+      if (mark) {
+        breakBeforeMark(named, roomBeforeMark({ ...title, width: named.drawn.width, height: named.drawn.height, mark }))
+        // A title that goes from another place tries its corner once it has gone, by the lines of its corner: one drawing more.
+        if (named.place === null && named.shown.put && named.shown.put.place !== 'corner') invalidate()
+      }
       const ask: NameAsk = {
-        id,
+        ...title,
         width: named.width,
         height: named.height,
-        lies: named.lies,
-        shape: box,
-        corners: zone && corners.length === 4 ? corners : undefined,
+        mark,
         top: named.lies === 'under' && small.lies ? here.y : undefined,
         // Lit in front of a room its shape wears a ring: the name begins outside it, by as much as the shape is lit.
         clear: look.lit ? litNameClear(width) * look.lit : undefined,

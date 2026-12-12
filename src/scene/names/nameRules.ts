@@ -43,6 +43,8 @@ export const NAMES_MOST = 60
 export const NAME_CLEAR = 3
 /** The air a name keeps from what stands before it. */
 export const NAME_AIR = 2
+/** A zone's title stands this far in from the west or the east edge of its zone. */
+export const TITLE_IN = 4
 /** The air a name needs to come while the camera moves. */
 export const NAME_AIR_MOVING = 6
 /** While the camera moves without rest the names are laid out afresh this often, in seconds. */
@@ -267,6 +269,13 @@ export interface NameAsk {
   shape: Box
   /** A zone's corners as they are seen: north-west, north-east, south-east, south-west. */
   corners?: readonly Pt[]
+  /**
+   * For the title of a zone that opens a diagram, which wears a mark in its north-east corner: the mark's `box`
+   * as it is drawn and seen, which the title keeps the names' air from, and the block of its lines as the
+   * document breaks them (`drawn`). In its corner the title is asked by `width` and `height`, which may be of
+   * its lines broken again before the mark; at its other places it has the document's lines.
+   */
+  mark?: { box: Box; drawn: { width: number; height: number } }
   /** Where today's name has its top, for a name that lies under its shape. */
   top?: number
   /**
@@ -354,15 +363,17 @@ export function besideSign(over: Box, room: Box): Array<{ box: Box; out: number 
  */
 export function namePlaces(ask: NameAsk, stack = false, room: Box | null = null, stands = false): Array<{ place: NamePlace; box: Box }> {
   const { width, height, shape } = ask
-  const at = (x: number, y: number): Box => ({ x: Math.round(x), y: Math.round(y), width, height })
+  const at = (x: number, y: number, block: { width: number; height: number } = ask): Box => ({ x: Math.round(x), y: Math.round(y), width: block.width, height: block.height })
   if (ask.lies === 'corner' && ask.corners && ask.corners.length === 4) {
     const [northWest, northEast, , southWest] = ask.corners
-    return [
-      { place: 'corner', box: at(northWest.x + 4, northWest.y + NAME_CLEAR) },
-      { place: 'above', box: at(northWest.x - width / 2, northWest.y - NAME_CLEAR - height) },
-      { place: 'north-east', box: at(northEast.x - 4 - width, northEast.y + NAME_CLEAR) },
-      { place: 'south-west', box: at(southWest.x + 4, southWest.y + NAME_CLEAR) },
-    ]
+    const away = ask.mark?.drawn ?? ask
+    const corner = { place: 'corner' as const, box: at(northWest.x + TITLE_IN, northWest.y + NAME_CLEAR) }
+    const above = { place: 'above' as const, box: at(northWest.x - away.width / 2, northWest.y - NAME_CLEAR - away.height, away) }
+    const south = { place: 'south-west' as const, box: at(southWest.x + TITLE_IN, southWest.y + NAME_CLEAR, away) }
+    // The north-east corner of a zone that opens a diagram is its mark's: its title never stands there, nor in
+    // its own corner where it would not keep the names' air from the mark.
+    if (ask.mark) return boxesMeet(corner.box, ask.mark.box, NAME_AIR) ? [above, south] : [corner, above, south]
+    return [corner, above, { place: 'north-east', box: at(northEast.x - TITLE_IN - width, northEast.y + NAME_CLEAR) }, south]
   }
   const middleX = shape.x + shape.width / 2
   const middleY = shape.y + shape.height / 2

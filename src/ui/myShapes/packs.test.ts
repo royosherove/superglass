@@ -141,8 +141,8 @@ describe('what a pack is called in the list', () => {
   /** What the one pack of a list is called. */
   const titleAlone = (one: Pack): string => packTitle(one, [one])
 
-  it('its name, and that it was copied by hand where the server says no more of it', () => {
-    expect(titleAlone(pack())).toBe('Hello pack · copied by hand')
+  it('its name alone, whatever the server says of where it came from', () => {
+    expect(titleAlone(pack())).toBe('Hello pack')
     expect(titleAlone(pack({ byHand: false }))).toBe('Hello pack')
   })
 
@@ -154,30 +154,30 @@ describe('what a pack is called in the list', () => {
   })
 
   it('a pack with no name left is said to have none', () => {
-    expect(titleAlone(pack({ name: ' \u200f ' }))).toBe('Unnamed pack · copied by hand')
+    expect(titleAlone(pack({ name: ' \u200f ' }))).toBe('Unnamed pack')
   })
 
   it('its folder after its name where another listed pack shows the same name, capitals aside', () => {
     const twin = pack({ id: 'twin-a', name: 'Twin pack' })
     const other = pack({ id: 'other', name: 'Other' })
     const listed = [twin, pack({ id: 'twin-b', name: 'TWIN PACK', byHand: false }), other]
-    expect(listed.map((one) => packTitle(one, listed))).toEqual(['Twin pack (twin-a) · copied by hand', 'TWIN PACK (twin-b)', 'Other · copied by hand'])
-    expect(packTitle(twin, [twin, other])).toBe('Twin pack · copied by hand')
+    expect(listed.map((one) => packTitle(one, listed))).toEqual(['Twin pack (twin-a)', 'TWIN PACK (twin-b)', 'Other'])
+    expect(packTitle(twin, [twin, other])).toBe('Twin pack')
   })
 
   it('"Unnamed pack" twice is told apart by the folders too', () => {
     const listed = [pack({ id: 'one', name: '' }), pack({ id: 'two', name: '\u200b' })]
-    expect(listed.map((one) => packTitle(one, listed))).toEqual(['Unnamed pack (one) · copied by hand', 'Unnamed pack (two) · copied by hand'])
+    expect(listed.map((one) => packTitle(one, listed))).toEqual(['Unnamed pack (one)', 'Unnamed pack (two)'])
   })
 
   it("a name that is the folder's own is said once, beside a twin that says its folder", () => {
     const listed = [pack({ id: 'acme', name: 'acme' }), pack({ id: 'acme-v2', name: 'acme' })]
-    expect(listed.map((one) => packTitle(one, listed))).toEqual(['acme · copied by hand', 'acme (acme-v2) · copied by hand'])
+    expect(listed.map((one) => packTitle(one, listed))).toEqual(['acme', 'acme (acme-v2)'])
   })
 
   it("a folder's name is shown as a pack's name is: one line of 40 characters at the most, with no mark that turns the text after it", () => {
     const listed = [pack({ id: 'tw\u202ein\nof a very long name that goes on and on and on and on', name: 'Twin pack' }), pack({ id: 'twin-b', name: 'Twin pack' })]
-    expect(packTitle(listed[0], listed)).toBe('Twin pack (twin of a very long…and on and on and on) · copied by hand')
+    expect(packTitle(listed[0], listed)).toBe('Twin pack (twin of a very long…and on and on and on)')
   })
 
   describe('in a folder with a name of more than 40 characters', () => {
@@ -188,27 +188,27 @@ describe('what a pack is called in the list', () => {
     it('two packs of one name whose folders begin alike are told apart: each shows the beginning and the end of its folder, 40 characters in all, with the mark of a cut between them', () => {
       const listed = twins('Twin pack')
       expect(listed.map((one) => packTitle(one, listed))).toEqual([
-        'Twin pack (icons-of-my-team-fo…warehouse-floor-east) · copied by hand',
-        'Twin pack (icons-of-my-team-fo…warehouse-floor-west) · copied by hand',
+        'Twin pack (icons-of-my-team-fo…warehouse-floor-east)',
+        'Twin pack (icons-of-my-team-fo…warehouse-floor-west)',
       ])
     })
 
     it("the folder is said also where the pack's name is the folder's first 40 characters, as the server names a folder of pictures alone: the whole folder is held against the name", () => {
       const listed = twins(BEGIN)
       expect(listed.map((one) => packTitle(one, listed))).toEqual([
-        `${BEGIN} (icons-of-my-team-fo…warehouse-floor-east) · copied by hand`,
-        `${BEGIN} (icons-of-my-team-fo…warehouse-floor-west) · copied by hand`,
+        `${BEGIN} (icons-of-my-team-fo…warehouse-floor-east)`,
+        `${BEGIN} (icons-of-my-team-fo…warehouse-floor-west)`,
       ])
     })
 
     it('no half of a sign of two units stands beside the mark of a cut', () => {
       const listed = [pack({ id: `${'a'.repeat(18)}😀${'b'.repeat(10)}😀${'c'.repeat(19)}`, name: 'Twin pack' }), pack({ id: 'twin-b', name: 'Twin pack' })]
-      expect(packTitle(listed[0], listed)).toBe(`Twin pack (${'a'.repeat(18)}…${'c'.repeat(19)}) · copied by hand`)
+      expect(packTitle(listed[0], listed)).toBe(`Twin pack (${'a'.repeat(18)}…${'c'.repeat(19)})`)
     })
 
     it('a folder of exactly 40 characters is shown whole, with no mark', () => {
       const listed = [pack({ id: BEGIN, name: 'Twin pack' }), pack({ id: 'twin-b', name: 'Twin pack' })]
-      expect(packTitle(listed[0], listed)).toBe(`Twin pack (${BEGIN}) · copied by hand`)
+      expect(packTitle(listed[0], listed)).toBe(`Twin pack (${BEGIN})`)
     })
   })
 
