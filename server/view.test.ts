@@ -168,6 +168,52 @@ describe('the view of a diagram: /api/diagrams/:id/ui', () => {
     await expect.poll(async () => (await call('GET', '/api/diagrams/factory/ui')).body.view).toBeNull()
   })
 
+  it('shows only the shapes that a rule matches: the action is sent on with their ids, in the diagram on the stage', async () => {
+    const tab = await listen('/api/diagrams/factory/events?client=browser-rule01')
+    await tab.next()
+    const sent = await call('POST', '/api/diagrams/factory/ui', { actions: [{ type: 'showOnly', where: { family: 'Agents' } }, { type: 'view', fit: 'all' }] })
+    expect(sent.status).toBe(200)
+    expect(sent.body.actions).toEqual([{ type: 'showOnly', shapes: ['n1', 'n2'] }, { type: 'view', fit: 'all' }])
+    expect((await tab.next()).data.actions).toEqual([{ type: 'showOnly', shapes: ['n1', 'n2'] }, { type: 'view', fit: 'all' }])
+    // In the diagram that is named, and in the one that an action before it opened: never a shape of another diagram.
+    const inside = await call('POST', '/api/diagrams/factory/ui', { actions: [{ type: 'showOnly', where: { concept: 'service' } }], diagram: 'Inside planner' })
+    expect(inside.body.actions).toHaveLength(1)
+    expect(inside.body.actions[0].shapes).toHaveLength(1)
+    await tab.next()
+    const opened = await call('POST', '/api/diagrams/factory/ui', { actions: [{ type: 'openDiagram', shape: 'Planner' }, { type: 'showOnly', where: { concept: 'service' } }] })
+    expect(opened.body.actions[1]).toEqual(inside.body.actions[0])
+    await tab.next()
+    tab.close()
+    await expect.poll(async () => (await call('GET', '/api/diagrams/factory/ui')).body.view).toBeNull()
+  })
+
+  it('refuses a rule that it cannot read or that matches nothing with 400, and sends no page anything', async () => {
+    const tab = await listen('/api/diagrams/factory/events?client=browser-rule02')
+    await tab.next()
+    const refused = async (action: unknown): Promise<string> => {
+      const answer = await call('POST', '/api/diagrams/factory/ui', { actions: [{ type: 'toast', message: 'Never shown' }, action] })
+      expect(answer.status, JSON.stringify(action).slice(0, 80)).toBe(400)
+      return answer.body.error as string
+    }
+    expect(await refused({ type: 'showOnly', shapes: ['Planner'], where: { family: 'Agents' } })).toMatch(/actions\[1\] \(showOnly\): give "shapes" or "where", not both/)
+    expect(await refused({ type: 'showOnly' })).toMatch(/give "shapes" \(a list of shape ids or labels\) or "where"/)
+    expect(await refused({ type: 'showOnly', where: { label: 'Planner' } })).toMatch(/"where\.label" is not a field of this rule\. It takes "concept", "kind", "family" and "does"/)
+    expect(await refused({ type: 'showOnly', where: {} })).toMatch(/"where" is empty/)
+    expect(await refused({ type: 'showOnly', where: { family: 'Robots' } })).toMatch(/"where\.family" "Robots" is not one of/)
+    expect(await refused({ type: 'showOnly', where: { family: 'Models' } })).toMatch(/the rule matched no shape in the diagram, so the view was left as it is/)
+    for (const where of [['Agents'], 'Agents', 7, null]) expect(await refused({ type: 'showOnly', where })).toMatch(/"where" must be a rule such as/)
+    expect(await refused(JSON.parse('{ "type": "showOnly", "where": { "__proto__": { "family": "Agents" } } }'))).toMatch(/"where\.__proto__" is not a field of this rule/)
+    expect(await refused({ type: 'showOnly', where: { constructor: 'Agents' } })).toMatch(/"where\.constructor" is not a field of this rule/)
+    expect(await refused({ type: 'showOnly', where: { family: Array.from({ length: 201 }, () => 'Agents') } })).toMatch(/holds 201 texts/)
+    expect(await refused({ type: 'showOnly', where: { concept: 'x'.repeat(201) } })).toMatch(/is too long \(201 characters/)
+    expect(await refused({ type: 'showOnly', where: { not: { family: 'Agents' } } })).toMatch(/"where\.not" is not a field of this rule/)
+    // The page heard nothing of the eleven lists: the next thing it is sent is the list that was taken.
+    await call('POST', '/api/diagrams/factory/ui', { actions: [{ type: 'showAll' }] })
+    expect((await tab.next()).data.actions).toEqual([{ type: 'showAll' }])
+    tab.close()
+    await expect.poll(async () => (await call('GET', '/api/diagrams/factory/ui')).body.view).toBeNull()
+  })
+
   it('refuses what it cannot read, saying which action and what would do', async () => {
     const refused = async (actions: unknown): Promise<string> => {
       const answer = await call('POST', '/api/diagrams/factory/ui', { actions })

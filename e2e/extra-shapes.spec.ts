@@ -362,6 +362,18 @@ const CASES: PackCase[] = [
     brings: '1 icon, 2 shapes',
     marks: ['Star'],
   },
+  {
+    pack: packOnDisk('kitchen'),
+    title: 'the Kitchen line pack in a workspace: each of its eight shapes lands by / as its file says; a stove laid in a kitchen line is picked apart from it and moves with it',
+    shapes: 8,
+    // Table alone brings so many rows of the app's own that the pack's row is not drawn.
+    typedBefore: 'kitchen ',
+    leads: [],
+    places: placesOnSheet,
+    alsoHolds: lineInAFrame('line', 'stove', 'kitchen Stove'),
+    brings: '8 shapes',
+    marks: [],
+  },
 ]
 
 test('every folder of examples/extra-shapes has a case of its own', () => {

@@ -132,6 +132,43 @@ describe('superglass view', () => {
     expect((await arch3d(['view', 'checkout', 'zoom', ...server])).code).toBe(EXIT.usage)
   })
 
+  it('shows only what a rule matches: show-only with --concept, --kind, --family or --does and no shape', async () => {
+    expect(viewActions('show-only', [], { where: { family: ['Agents'] } })).toEqual([{ type: 'showOnly', where: { family: ['Agents'] } }, { type: 'view', fit: 'all' }])
+    expect(viewActions('show-only', [], { where: { concept: ['service', 'database'], does: ['code'] }, keepView: true })).toEqual([{ type: 'showOnly', where: { concept: ['service', 'database'], does: ['code'] } }])
+    const stop = new AbortController()
+    const stream = await fetch(`${running.url}/api/diagrams/checkout/events?client=browser-cli002`, { signal: stop.signal })
+    const reader = (stream.body as ReadableStream<Uint8Array>).getReader()
+    await reader.read()
+    const sent = await arch3d(['view', 'checkout', 'show-only', '--concept', 'service', '--concept', 'Database', ...server])
+    expect(sent.code).toBe(EXIT.ok)
+    expect(sent.out).toBe('Showing only the 2 shapes that match the rule: n1, n2.\nDone in the tab that has "checkout" open.')
+    const one = await arch3d(['view', 'checkout', 'show-only', '--concept', 'database', '--keep-view', ...server, '--json'])
+    expect(one.json()).toMatchObject({ id: 'checkout', tabs: 1, actions: [{ type: 'showOnly', shapes: ['n2'] }] })
+    expect(one.json().actions).toHaveLength(1)
+    stop.abort()
+    await expect.poll(async () => (await arch3d(['view', 'checkout', ...server, '--json'])).json().tabs).toBe(0)
+    const unseen = await arch3d(['view', 'checkout', 'show-only', '--concept', 'database', ...server])
+    expect(unseen.code).toBe(EXIT.unavailable)
+    expect(unseen.out).toMatch(/^Showing only the 1 shape that matches the rule: n2\.\nNobody has "checkout" open in the app, so nobody saw it\./)
+  })
+
+  it('refuses a rule that matches nothing with the code of a refusal, and a rule beside a shape or another verb as a usage error', async () => {
+    const none = await arch3d(['view', 'checkout', 'show-only', '--family', 'Agents', ...server])
+    expect(none.code).toBe(EXIT.refused)
+    expect(none.err).toMatch(/the rule matched no shape in the diagram, so the view was left as it is/)
+    const unknown = await arch3d(['view', 'checkout', 'show-only', '--family', 'Robots', ...server])
+    expect(unknown.code).toBe(EXIT.refused)
+    expect(unknown.err).toMatch(/"where\.family" "Robots" is not one of/)
+    const both = await arch3d(['view', 'checkout', 'show-only', 'Orders', '--family', 'Agents', ...server])
+    expect(both.code).toBe(EXIT.usage)
+    expect(both.err).toMatch(/"view show-only" takes shapes or a rule, not both: name the shapes \(ids or labels\), or give --concept, --kind, --family or --does and no shape\./)
+    for (const line of [['select', '--family', 'Agents'], ['--does', 'agent'], ['frame', '--kind', 'cylinder'], ['--concept', 'service', '--actions', '[{"type":"showAll"}]']]) {
+      const wrong = await arch3d(['view', 'checkout', ...line, ...server])
+      expect(wrong.code, line.join(' ')).toBe(EXIT.usage)
+      expect(wrong.err, line.join(' ')).toMatch(/(--concept|--kind|--family|--does) goes with show-only and no shape after it: npx superglass view <diagram> show-only --family Agents/)
+    }
+  })
+
   it('is in the help, with every verb', async () => {
     const help = await arch3d(['view', '--help'])
     expect(help.code).toBe(EXIT.ok)

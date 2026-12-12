@@ -36,7 +36,8 @@ import { EXTENSION_WORDS } from '../src/api/extensions'
 import { idToCopy, isRecord, LONGEST_FOUND_ID, show, showBare, showId, showLines, showWhole } from '../src/api/fields'
 import { LIVE_MOST_EVENTS, passedOn } from '../src/api/liveMessage'
 import { NAMES_SAID } from '../src/api/pictureNames'
-import { droppedSaid, isAddedViewId, PAN_WAYS, toldBack, ZOOM_PERCENT } from '../src/api/view'
+import { droppedSaid, isAddedViewId, matchedSaid, PAN_WAYS, toldBack, ZOOM_PERCENT } from '../src/api/view'
+import type { ShapeIsField } from '../src/api/view'
 import { hasImportEnding, IMPORT_WORDS, importRun, readImportRequest, STANDARD_INPUT, traceFileName } from '../src/api/traces'
 import { partWhileMarked } from '../src/factory/picture'
 import { CAPTION_LIMIT } from '../src/factory/story/captionFit'
@@ -550,6 +551,15 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
       }),
   )
 
+  const oneOrAnyOf = z.union([z.string(), z.array(z.string())]).optional()
+  /** The fields of a rule that say what a shape is, described once for the two tools that take them: update_where and show_only. */
+  const shapeIs = {
+    concept: oneOrAnyOf.describe('Concept ids, such as "database" or ["queue", "work-queue"].'),
+    kind: oneOrAnyOf.describe('Shape kinds, such as "cylinder".'),
+    family: oneOrAnyOf.describe('Sections of the catalogue: "Agents", "Harnesses", "Models", "Architecture"… Matches every shape whose concept is in that section.'),
+    does: oneOrAnyOf.describe('Who does the work at the shape in a run: "agent", "code", "person" or "system", one or a list. Matches no shape that takes no part in a run.'),
+  } satisfies Record<ShapeIsField, z.ZodType>
+
   server.registerTool(
     'update_where',
     {
@@ -561,10 +571,7 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
         id: diagramId,
         shapes: z
           .looseObject({
-            concept: z.union([z.string(), z.array(z.string())]).optional().describe('Concept ids, such as "database" or ["queue", "work-queue"].'),
-            kind: z.union([z.string(), z.array(z.string())]).optional().describe('Shape kinds, such as "cylinder".'),
-            family: z.union([z.string(), z.array(z.string())]).optional().describe('Sections of the catalogue: "Agents", "Harnesses", "Models", "Architecture"… Matches every shape whose concept is in that section.'),
-            does: z.union([z.string(), z.array(z.string())]).optional().describe('Who does the work at the shape in a run: "agent", "code", "person" or "system", one or a list. Matches no shape that takes no part in a run.'),
+            ...shapeIs,
             layer: z.union([z.string(), z.array(z.string())]).optional().describe('Layer names or ids.'),
             label: z.string().optional().describe('The whole label, case ignored, * for any text: "*DB", "Order*", "*queue*".'),
             labelMatches: z.string().optional().describe('A regular expression the label must match somewhere (case ignored).'),
@@ -612,15 +619,18 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
       }),
   )
 
-  /** Sends view actions to the tabs showing a diagram, asks what the page did with them, and says what happened and what the person now sees. */
-  const sendView = (id: string, actions: UiAction[] | Array<Record<string, unknown>>, diagram: string | undefined, done: string): Promise<CallToolResult> =>
+  /**
+   * Sends view actions to the tabs showing a diagram, asks what the page did with them, and says what happened and what the person now sees.
+   * `done` is the first sentence of the answer, or makes it from the actions as the server sent them on, with shapes by id.
+   */
+  const sendView = (id: string, actions: UiAction[] | Array<Record<string, unknown>>, diagram: string | undefined, done: string | ((sent: readonly UiAction[]) => string)): Promise<CallToolResult> =>
     onDiagram(id, async (client, name) => {
       const sent = await client.sendUi(name, actions, diagram, true)
       // A list that the person's busy hand dropped changed nothing: that is all there is to say of it.
       const dropped = droppedSaid(sent)
       if (dropped !== null) return say(dropped)
       const told = toldBack(sent)
-      return say(`${done}\n${seenBy(sent, client.urlOf(name))}${told ? `\n${told}` : ''}`)
+      return say(`${typeof done === 'string' ? done : done(sent.actions)}\n${seenBy(sent, client.urlOf(name))}${told ? `\n${told}` : ''}`)
     })
 
   server.registerTool(
@@ -667,19 +677,22 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
     {
       title: 'Show only some shapes',
       description:
-        'Show only the shapes you name, and the connectors between them, in the user\'s app; everything else is hidden from view until show_all. For "only show me the agents", "hide everything except the data path", "just the things that talk to the queue": read the diagram, pick the shapes, call this. Nothing is deleted or changed, and the user can bring everything back themselves. The view is framed on what is shown unless "frame" is false.',
+        'Show only some shapes, and the connectors between them, in the user\'s app; everything else is hidden from view until show_all. Give "where" when the request says what the shapes are: "only show me the agents" is { "family": "Agents" }, and the answer says which shapes matched. Give "shapes" for anything else ("hide everything except the data path", "just the things that talk to the queue"): read the diagram, pick the shapes, name them. Nothing is deleted or changed, and the user can bring everything back themselves. The view is framed on what is shown unless "frame" is false.',
       inputSchema: z.strictObject({
         id: diagramId,
-        shapes: shapeRefs('The shapes to keep on screen').min(1),
+        shapes: shapeRefs('The shapes to keep on screen').min(1).optional(),
+        where: z.looseObject(shapeIs).optional().describe('In the place of "shapes": a rule, and every shape of the diagram that matches it is kept on screen. Every field given must hold; a list means any of its values. { "family": "Agents" } keeps the agents.'),
         frame: z.boolean().optional().describe('false: leave the view where it is. Default true: frame what is shown.'),
         diagram: viewDiagram,
       }),
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     },
-    async ({ id, shapes, frame, diagram }) => {
-      const actions: Array<Record<string, unknown>> = [{ type: 'showOnly', shapes }]
-      if (frame !== false) actions.push({ type: 'view', fit: shapes })
-      return sendView(id, actions, diagram, `Showing only ${shapes.length} ${shapes.length === 1 ? 'shape' : 'shapes'}; show_all brings the rest back.`)
+    async ({ id, shapes, where, frame, diagram }) => {
+      const actions: Array<Record<string, unknown>> = [{ type: 'showOnly', ...(shapes !== undefined && { shapes }), ...(where !== undefined && { where }) }]
+      // The shapes of a rule are known only to the server: a fit of everything frames what is shown alone.
+      if (frame !== false) actions.push({ type: 'view', fit: shapes ?? 'all' })
+      const shown = shapes === undefined ? (sent: readonly UiAction[]) => matchedSaid(sent.flatMap((action) => (action.type === 'showOnly' ? action.shapes : []))) : `${shapes.length} ${shapes.length === 1 ? 'shape' : 'shapes'}`
+      return sendView(id, actions, diagram, typeof shown === 'string' ? `Showing only ${shown}; show_all brings the rest back.` : (sent) => `Showing only ${shown(sent)}; show_all brings the rest back.`)
     },
   )
 

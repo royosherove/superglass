@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- The server now says when a drawing is too large for it to export as SVG or PowerPoint: more than 50,000
+  shapes, connectors and loops across its pages. Exporting in the app has no such limit.
+- Show only one kind of shape in one step: `superglass view <diagram> show-only --family Agents` shows the
+  agents and hides everything else. Agents get the same from the MCP tool `show_only` with `where`, by
+  `concept`, `kind`, `family` or `does`.
+- A pack of shapes for a restaurant kitchen in `examples/extra-shapes/kitchen`: order tickets, a prep board, a
+  stove, an oven, a grill, the pass and tables. A kitchen drawn with it runs in AI factory, and the run says
+  where work waits. To install it, run `superglass pack install ./examples/extra-shapes/kitchen`.
+- In AI factory, a new LLM gateway offers a model and a new Tool gateway offers tools, beside the shape: one
+  click adds it, connected. For a shape that is already on the diagram, select it and press Alt+R (Option+R on
+  a Mac); for an Approval gate that list adds its inbox.
 - In the 3D view too, select two shapes and add a loop between them: right-click either one and choose "Add a
   loop", or press Alt+Shift+L (Option+Shift+L on a Mac). Click a loop there, on its arch or on its line on the
   floor, to pick it; Backspace or Delete removes it.

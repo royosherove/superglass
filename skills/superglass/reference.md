@@ -122,7 +122,7 @@ A failure prints `{ "error": "…", "exit": 4, "opIndex": 1 }` on standard error
 | `open_in_browser` | `id`, `view?`, `launch?` | the address of the app showing it (and opens the browser unless `launch: false`) |
 | `get_view` | `id` | what the person has on screen: 2D / 3D, the open inner diagram, the selection, what is shown, layers in focus |
 | `select` | `id`, `shapes?`, `connectors?`, `frame?`, `diagram?` | selects them in the app (nothing: clears) |
-| `show_only` | `id`, `shapes`, `frame?`, `diagram?` | only these shapes are shown, until `show_all` |
+| `show_only` | `id`, `shapes` or `where` (`concept`, `kind`, `family`, `does`), `frame?`, `diagram?` | only these shapes are shown, until `show_all`; `where: { "family": "Agents" }` shows the agents |
 | `show_all` | `id`, `layers?`, `frame?` | everything shown again |
 | `focus_layers` | `id`, `layers` (empty: off), `diagram?` | these layers bright, the others dimmed |
 | `set_view` | `id`, `mode?` (`2d`, `3d`), `viewpoint?` (`iso`, `top`, `front`, `side`), `frame?` (`all`, `selection`, shapes), `diagram?` | moves their camera |

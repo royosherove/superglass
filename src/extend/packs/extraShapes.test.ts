@@ -224,3 +224,33 @@ describe('the BPMN pack (examples/extra-shapes/bpmn)', () => {
     }
   })
 })
+
+describe('the Kitchen line pack (examples/extra-shapes/kitchen)', () => {
+  const pack = PACKS.find(({ id }) => id === 'kitchen') as PackOnDisk
+
+  it('an order ticket is a source, a table makes a result, and the pass sends a plate on or back', () => {
+    expect(shapeOf('kitchen', 'order-ticket').taken).toMatchObject({ run: { role: 'source' }, sim: { role: 'source' } })
+    expect(shapeOf('kitchen', 'table').taken?.run).toMatchObject({ makes: 'result' })
+    expect(Object.keys(shapeOf('kitchen', 'pass').taken?.run?.outcomes ?? {})).toEqual(['sent', 'sent back'])
+  })
+
+  it('an order ticket, a prep board, a stove, an oven, a grill, a pass and a table run: plates reach the table, and the report names a stove, an oven or a grill as the place where work waits', async () => {
+    const stations = ['stove', 'oven', 'grill']
+    const shapes = ['order-ticket', 'prep', ...stations, 'pass', 'table']
+    const arrows = [['order-ticket', 'prep'], ...stations.flatMap((station) => [['prep', station], [station, 'pass']]), ['pass', 'table']]
+    const ops: Op[] = [...shapes.map((id): Op => ({ op: 'addShape', id, concept: copiedShapeId(pack.id, id) ?? undefined })), ...arrows.map(([from, to]): Op => ({ op: 'connect', from, to }))]
+    await layCopiedShapes(listed(pack), roadsTo(pack))
+    try {
+      // No number is set and no arrow says a word: the run is what the seven files say, over the working day that the app runs a drawing for.
+      const { totals, stations: ran, problems } = runScenario(applyOps(createDocument('A kitchen'), ops).doc, {}, '2026-01-01T00:00:00.000Z')
+      expect(totals.started).toBeGreaterThan(0)
+      expect(ran.table.finished).toBeGreaterThan(0)
+      // Every plate that the pass lets go arrives at the table, whichever of its two outcomes it had, and the report asks for no fix.
+      expect({ atTheTable: ran.table.arrived, done: totals.done, problems }).toEqual({ atTheTable: ran.pass.finished, done: ran.table.finished, problems: [] })
+      expect(stations).toContain(totals.bottleneck)
+    } finally {
+      // What this row laid into the model is taken out again: no other row sees a pack.
+      await layCopiedShapes(listed(), roadsTo(pack))
+    }
+  })
+})

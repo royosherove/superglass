@@ -88,10 +88,10 @@ describe('what a button that adds a shape says of it', () => {
 describe('what a shape usually goes with', () => {
   const saysWith = ROWS.filter(({ made }) => helpWords(made).with !== undefined)
 
-  it('is said for exactly the kinds the table has rows for: 35 rows, all in Agents, Harnesses and Workflows', () => {
-    expect(named(saysWith)).toEqual(named(ROWS.filter(({ made }) => goesWithKind(made).length > 0)))
-    expect(saysWith).toHaveLength(35)
-    expect(new Set(saysWith.map((row) => row.group.name))).toEqual(new Set(['Agents', 'Workflows', 'Harnesses']))
+  it('is said for exactly the kinds that something is offered beside: 37 rows, all in Agents, Harnesses, Workflows, Models and Extensions', () => {
+    expect(named(saysWith)).toEqual(named(ROWS.filter(({ made }) => goesWithKind(made).some((row) => row.first))))
+    expect(saysWith).toHaveLength(37)
+    expect(new Set(saysWith.map((row) => row.group.name))).toEqual(new Set(['Agents', 'Workflows', 'Harnesses', 'Models', 'Extensions']))
   })
 
   it('names the five that are offered beside a new shape, in the table\'s order', () => {

@@ -69,7 +69,7 @@ export interface PackFacts {
   shapes: ShapeFacts[]
   /** The categories its shapes are of, in the Library's order. */
   groups: ConceptGroup[]
-  /** What usually goes with a shape of it, in the order the app offers them: with an agent, and in the pack Open Factory Spec with a worker and with a stage; empty where the app offers nothing beside any of its shapes. */
+  /** What usually goes with a shape of it, in the order the app offers them: with an agent, with an LLM gateway, with a Tool gateway, and in the pack Open Factory Spec with a worker and with a stage; empty where the app offers nothing beside any of its shapes. */
   goesWith: GoesWithFact[]
   /** The other packs that have shapes of its categories, in the order of their folders' names. */
   alike: { id: string; name: string }[]

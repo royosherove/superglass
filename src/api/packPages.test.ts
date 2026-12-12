@@ -100,8 +100,8 @@ describe('the pages of the packs of shapes', () => {
     expect(carried.filter((text) => /[<>[\]`*_|#\\]/.test(text))).toEqual([])
   })
 
-  it('says of each row beside a new shape what kind of shape it goes with: an agent, or the workers or the stage of the pack Open Factory Spec', () => {
-    expect([...new Set(GOES_WITH.filter((row) => row.first).map((row) => row.host.called))]).toEqual(['An agent', 'A Foreman or a Factory worker', 'A Blueprint stage'])
+  it('says of each row beside a new shape what kind of shape it goes with: an agent, the workers or the stage of the pack Open Factory Spec, an LLM gateway or a Tool gateway', () => {
+    expect([...new Set(GOES_WITH.filter((row) => row.first).map((row) => row.host.called))]).toEqual(['An agent', 'A Foreman or a Factory worker', 'A Blueprint stage', 'An LLM gateway', 'A Tool gateway'])
   })
 })
 
@@ -159,6 +159,14 @@ describe('what a page says of a pack, from the files that ship', () => {
       { host: 'A Blueprint stage', says: 'Worker', concept: 'open-factory-worker', oneOfSeveral: false },
       { host: 'A Blueprint stage', says: 'Human gate', concept: 'open-factory-gate', oneOfSeveral: false },
     ])
+  })
+
+  it('says what goes with an LLM gateway in the pack Models and with a Tool gateway in the pack Extensions, and nothing of an approval gate, whose inbox is in the menu alone', () => {
+    expect(pack('models').goesWith).toEqual([{ host: 'An LLM gateway', says: 'Model', concept: 'llm-inference', oneOfSeveral: false }])
+    expect(pack('extensions').goesWith).toEqual([{ host: 'A Tool gateway', says: 'Tools', concept: 'mcp-server', oneOfSeveral: false }])
+    expect(pack('decisions').goesWith).toEqual([])
+    expect(packPage(pack('models'))).toContain('- An LLM gateway here usually goes with: Model (`llm-inference`).')
+    expect(packPage(pack('extensions'))).toContain('- A Tool gateway here usually goes with: Tools (`mcp-server`).')
   })
 
   it('says of the C4 model that its shapes look the same in every icon set: the plain ones are outlines, and no set has a picture of the zones', () => {

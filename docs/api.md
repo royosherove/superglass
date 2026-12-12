@@ -2558,7 +2558,9 @@ the app's own exporter, so the file is what the export dialog would give. One br
 such export, reused, and closed with the server. It needs `npm run build` to have been run and Chromium to be
 installed (`npx playwright install chromium`); otherwise the answer is `503` and says which of the two is
 missing. `json`, `svg` and `pptx` need neither. The response header `X-Superglass-Renderer` says `node` or
-`browser`.
+`browser`. An `svg` or a `pptx` whose pages would draw more than 50,000 shapes and lines is refused with `400`
+before anything is drawn; the sentence says the count and what to ask for instead. A `pptx` with
+`includeView` and the slides of a `story` are drawn by the browser and are not counted.
 
 **Options for every format**
 
@@ -3166,7 +3168,7 @@ that has the diagram open:
 | action | does |
 | --- | --- |
 | `{ "type": "select", "shapes": [..], "connectors": [..] }` | selects them (both empty: clears the selection) |
-| `{ "type": "showOnly", "shapes": [..] }` | shows only these shapes and the connectors between them |
+| `{ "type": "showOnly", "shapes": [..] }` | shows only these shapes and the connectors between them. In the place of `shapes`, `"where": { "family": "Agents" }` shows every shape that matches a rule with `concept`, `kind`, `family` or `does`, as in the table of rules for shapes under [`updateWhere`](#updatewhere). The `actions` of the answer name the shapes that matched; a rule that matches no shape is refused and the view stays as it is |
 | `{ "type": "showAll" }` | shows everything again, a layer that `focusLayers.hide` took off the screen too |
 | `{ "type": "focusLayers", "layers": [..], "hide": [..] }` | `layers`: puts these layers in focus, the others dimmed (empty: focus off). `hide`: takes these layers off the screen of every tab that has the diagram open at that moment, with nothing saved (empty: they are back); `layers` may be left out then. See [A layer hidden on the screen](#a-layer-hidden-on-the-screen-and-a-layer-hidden-for-good) |
 | `{ "type": "view", "mode": "2d" \| "3d", "preset": "iso" \| "top" \| "front" \| "side", "fit": "all" \| "selection" \| [..], "layers": [..], "keepZoom": true, "zoom": "in" \| "out" \| 100, "pan": "left" \| "right" \| "up" \| "down" }` | the flat or the 3D view, a viewpoint, and what to frame (any of them, applied in this order). `layers` (names or ids): the shapes of those layers are framed, with the shapes of `fit` when both are given; a layer with no shapes, a hidden one and one hidden on the screen are left out and said. A zone is a shape: name it in `fit`. `keepZoom`: the least move that brings the shapes or layers named into the window, at the zoom the person has (nothing moves when they are in sight). A shape in `fit` (or in `select`) that is on a layer hidden on the screen is left out and said. `"saved": "Overview"`: a saved view of the diagram, by its name or id: the person's camera goes there as their own press on it does, in the 2D or 3D view it was saved in (alone, or with `zoom` or `pan`; one that is not there is refused with the saved views that are; one from which the stage would show nothing of the diagram is dropped, the page says so, and the person's camera stays). So "keep this view as Overview" is `GET …/ui`, then the operation `saveView` with its `camera`, and "back to Overview" is `saved`. `zoom`: one step closer or further out, as the person's own key, or a percent as the status bar shows it (5 to 800; anything else is refused with the range); after a `fit` it leaves what was framed in the middle. `pan`: one step sideways, as the person's arrow key |

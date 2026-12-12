@@ -6,6 +6,7 @@ import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { Backend } from './backend'
+import { SHAPE_IS_FIELDS } from '../src/api/view'
 import { createMcpServer } from './server'
 
 /**
@@ -109,6 +110,46 @@ describe('the view tools', () => {
     expect(await sent('open_inner_diagram', { shape: 'Planner' })).toEqual([{ type: 'openDiagram', shape: 'n1' }])
     expect(await sent('say', { message: 'Showing the agents', tone: 'success' })).toEqual([{ type: 'toast', message: 'Showing the agents', tone: 'success' }])
     page.close()
+  })
+
+  it('show_only takes a rule in the place of a list: one call shows the agents and says which shapes matched', async () => {
+    const page = await tab('factory')
+    const agents = await call('show_only', { id: 'factory', where: { family: 'Agents' } })
+    expect(agents.isError, agents.text).toBeFalsy()
+    expect(agents.text).toMatch(/^Showing only the 3 shapes that match the rule: n1, n2, n3; show_all brings the rest back\.\nDone in the tab that has the diagram open\./)
+    expect((await page.next('ui')).actions).toEqual([{ type: 'showOnly', shapes: ['n1', 'n2', 'n3'] }, { type: 'view', fit: 'all' }])
+    const one = await call('show_only', { id: 'factory', where: { concept: ['queue', 'Queue'], does: ['code', 'system'] }, frame: false })
+    expect(one.text).toMatch(/^Showing only the 1 shape that matches the rule: n5; show_all brings the rest back\./)
+    expect((await page.next('ui')).actions).toEqual([{ type: 'showOnly', shapes: ['n5'] }])
+    page.close()
+  })
+
+  it('show_only answers a rule that the server refuses as an error, in the sentence of the server', async () => {
+    const error = async (args: Record<string, unknown>): Promise<string> => {
+      const answer = await call('show_only', { id: 'factory', ...args })
+      expect(answer.isError, answer.text).toBe(true)
+      return answer.text
+    }
+    expect(await error({ where: { family: 'Models' } })).toMatch(/the rule matched no shape in the diagram, so the view was left as it is/)
+    expect(await error({ where: { layer: 'Agents' } })).toMatch(/"where\.layer" is not a field of this rule\. It takes "concept", "kind", "family" and "does"; name any other shape in "shapes"/)
+    expect(await error({ shapes: ['Planner'], where: { family: 'Agents' } })).toMatch(/give "shapes" or "where", not both/)
+    expect(await error({})).toMatch(/give "shapes" \(a list of shape ids or labels\) or "where"/)
+    expect(await error({ where: { family: 'Robots' } })).toMatch(/"where\.family" "Robots" is not one of/)
+  })
+
+  it('describes the four fields of a rule in one text for show_only and update_where', async () => {
+    const { tools } = await client.listTools()
+    const fieldsOf = (name: string, field: string): Record<string, { description?: string }> => {
+      const schema = tools.find((tool) => tool.name === name)?.inputSchema.properties?.[field] as { properties: Record<string, { description?: string }> }
+      return schema.properties
+    }
+    const where = fieldsOf('show_only', 'where')
+    expect(Object.keys(where)).toEqual([...SHAPE_IS_FIELDS])
+    for (const field of SHAPE_IS_FIELDS) {
+      expect(where[field].description, field).toBeTruthy()
+      expect(where[field].description, field).toBe(fieldsOf('update_where', 'shapes')[field].description)
+    }
+    expect(tools.find((tool) => tool.name === 'show_only')?.inputSchema.required).toEqual(['id'])
   })
 
   it('get_view says what the tab reported, in words with labels', async () => {

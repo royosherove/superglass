@@ -1,10 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import { TRIGGER_CHOICES } from '../factory/advice/fixes'
-import { AWS_CONCEPTS, CONCEPTS, conceptById, createDocument, createEdge, createNode } from './defaults'
+import { readFactory } from '../factory/engine/graph'
+import { PROBLEM_TITLES } from '../factory/engine/problems'
+import { loadSample, SAMPLES } from '../samples'
+import { AWS_CONCEPTS, CONCEPTS, conceptById, createDocument, createEdge, createNode, runsLike } from './defaults'
+import { subDiagramsOf } from './diagrams'
 import { resolveEdgeFactory, resolveNodeFactory } from './factory'
 import { COMMON_TRIGGERS, GOES_WITH, goesWithKind, offersFor, opensList, runsAs, startedBy } from './goesWith'
-import type { ItemOffer, ListOffer, Offer, Row } from './goesWith'
-import type { ArchDocument, NodeItem } from './types'
+import type { ItemOffer, ItemRow, ListOffer, Offer, Row } from './goesWith'
+import type { ArchDocument, DiagramContent, NodeItem } from './types'
 
 /** A drawing with one shape of each concept named, 400 units apart on one layer: none is close to another. */
 function drawingOf(...concepts: string[]): { doc: ArchDocument; shapes: NodeItem[] } {
@@ -38,6 +42,13 @@ const AGENTS = ['agent', 'claude-code', 'ephemeral-agent', AWS_AGENT, 'agent-ste
 /** The two of the pack Open Factory Spec that run as agents, and the stage that one of them does. */
 const FACTORY_WORKERS = ['open-factory-foreman', 'open-factory-worker']
 const STAGE = 'open-factory-stage'
+/** The shapes that pass a call or a question on, and an AWS shape that runs like each gateway. */
+const GATEWAYS = ['llm-gateway', 'tool-gateway']
+const GATE = 'approval-gate'
+const AWS_GATEWAYS = GATEWAYS.map((like) => AWS_CONCEPTS.find((concept) => concept.aws?.like === like)!.id)
+
+/** Each row in short: its word, what it makes, how it is joined, what a run reads, whether it stands beside the shape. */
+const how = (rows: readonly Row[]): unknown[] => rows.map((row) => ('opens' in row ? row.opens : [row.says, row.concept, row.way, row.reads, row.first]))
 
 /** The rows of a lone shape of a concept, in the table's order. */
 function rowsOf(concept: string): Row[] {
@@ -61,7 +72,7 @@ describe('the table of what goes with a shape', () => {
     }
   })
 
-  it.each([...AGENTS, ...FACTORY_WORKERS, STAGE])('is read by a run as each row says, with nothing stored on the connector: %s', (host) => {
+  it.each([...AGENTS, ...FACTORY_WORKERS, STAGE, ...GATEWAYS, GATE, ...AWS_GATEWAYS])('is read by a run as each row says, with nothing stored on the connector: %s', (host) => {
     const rows = rowsOf(host)
     expect(rows.length).toBeGreaterThan(0)
     for (const row of rows) {
@@ -110,8 +121,6 @@ describe('the table of what goes with a shape', () => {
 })
 
 describe('what goes with a shape of the pack Open Factory Spec', () => {
-  const how = (rows: readonly Row[]): unknown[] => rows.map((row) => ('opens' in row ? row.opens : [row.says, row.concept, row.way, row.reads, row.first]))
-
   it.each(FACTORY_WORKERS)('offers %s the runner it runs on and the automation that starts it beside it, and a skill in the menu: nothing that goes with another agent', (worker) => {
     expect(how(rowsOf(worker))).toEqual([
       ['Runner', 'open-factory-runner', 'out', 'uses', true],
@@ -141,13 +150,135 @@ describe('what goes with a shape of the pack Open Factory Spec', () => {
     expect(itemOf(offersFor(doc, stage), 'gate').has).toBeNull()
   })
 
-  it('offers every other shape of the catalogue what goes with an agent, all ten, or nothing', () => {
+  it('offers every shape of the catalogue but the workers, the stage, the two gateways and the approval gate what goes with an agent, all ten, or nothing', () => {
     const ten = said(rowsOf('agent').map((row) => ({ row }) as Offer))
-    const others = CONCEPTS.filter((concept) => concept.kind !== 'zone' && ![...FACTORY_WORKERS, STAGE].includes(concept.id))
+    const others = CONCEPTS.filter((concept) => concept.kind !== 'zone' && ![...FACTORY_WORKERS, STAGE, ...GATEWAYS, GATE].includes(concept.id))
     const offered = others.map((concept) => said(rowsOf(concept.id).map((row) => ({ row }) as Offer)))
     expect(ten).toHaveLength(10)
     expect(offered.filter((rows) => rows.length > 0 && rows.join() !== ten.join())).toEqual([])
     expect(offered.filter((rows) => rows.length > 0).length).toBeGreaterThan(20)
+  })
+})
+
+describe('what goes with a gateway and with an approval gate', () => {
+  /** The one row of a host, which makes one item. */
+  const rowOf = (host: string): ItemRow => rowsOf(host)[0] as ItemRow
+
+  /** Every drawing of the examples that ship: each example and the diagrams inside its shapes. */
+  const drawn: { example: string; content: DiagramContent }[] = SAMPLES.flatMap(({ id }) => {
+    const doc = loadSample(id)!
+    return [doc, ...Object.values(subDiagramsOf(doc))].map((content) => ({ example: id, content }))
+  })
+
+  const oneLine = (node: NodeItem): string => node.label.replace(/\s+/g, ' ')
+
+  /** For each shape of the examples that runs like `host`: its name and the shape that counts as its item, with how. */
+  function inExamples(host: string): string[] {
+    return drawn.flatMap(({ example, content }) =>
+      Object.values(content.nodes)
+        .filter((node) => node.concept !== undefined && runsLike(node.concept) === host)
+        .map((node) => {
+          const { has } = offersFor(content, node)[0] as ItemOffer
+          return `${example}: ${oneLine(node)} has ${has ? `${oneLine(has.shape)}, ${has.by}` : 'none'}`
+        }),
+    )
+  }
+
+  it('offers an LLM gateway a model and a Tool gateway its tools, beside them, and an Approval gate an inbox in the menu alone', () => {
+    expect(how(rowsOf('llm-gateway'))).toEqual([['Model', 'llm-inference', 'out', 'call', true]])
+    expect(how(rowsOf('tool-gateway'))).toEqual([['Tools', 'mcp-server', 'out', 'call', true]])
+    expect(how(rowsOf(GATE))).toEqual([['Inbox', 'inbox', 'out', 'call', false]])
+  })
+
+  it('offers an AWS shape that runs like a gateway what goes with that gateway', () => {
+    expect(AWS_GATEWAYS.map(rowsOf)).toEqual(GATEWAYS.map(rowsOf))
+  })
+
+  it('counts every shape of the catalogue that runs as a model as a gateway\'s model, but not another gateway', () => {
+    const models = CONCEPTS.filter((concept) => concept.kind !== 'zone' && concept.id !== 'llm-gateway' && runsAs({ concept: concept.id, kind: 'box' }) === 'Models').map((concept) => concept.id)
+    expect(models).toEqual(expect.arrayContaining(['llm-inference', 'bedrock', 'openrouter', 'inference-endpoint', 'model']))
+    for (const concept of models) {
+      const { doc, shapes } = drawingOf('llm-gateway', concept)
+      join(doc, shapes[0], shapes[1])
+      expect(itemOf(offersFor(doc, shapes[0]), 'gateway-model').has, concept).toEqual({ shape: shapes[1], by: 'joined' })
+    }
+  })
+
+  it('counts a model that is joined to a gateway or stands beside it; a gateway that calls a gateway is still offered a model', () => {
+    const { doc, shapes } = drawingOf('llm-gateway', 'llm-gateway', 'bedrock', 'llm-gateway', 'llm-gateway')
+    const [first, second, bedrock, third, lone] = shapes
+    const model = createNode({ concept: 'model', layerId: doc.layers[0].id, x: third.position.x, z: 100 })
+    doc.nodes[model.id] = model
+    join(doc, first, second)
+    join(doc, second, bedrock)
+
+    expect(itemOf(offersFor(doc, first), 'gateway-model').has).toBeNull()
+    expect(itemOf(offersFor(doc, second), 'gateway-model').has).toEqual({ shape: bedrock, by: 'joined' })
+    expect(itemOf(offersFor(doc, third), 'gateway-model').has).toEqual({ shape: model, by: 'near' })
+    expect(itemOf(offersFor(doc, lone), 'gateway-model').has).toBeNull()
+  })
+
+  it('counts the MCP server that a tool gateway calls and the inbox that an approval gate asks through', () => {
+    const { doc, shapes } = drawingOf('tool-gateway', 'mcp-server', GATE, 'inbox')
+    join(doc, shapes[0], shapes[1])
+    join(doc, shapes[2], shapes[3])
+
+    expect(itemOf(offersFor(doc, shapes[0]), 'gateway-tools').has).toEqual({ shape: shapes[1], by: 'joined' })
+    expect(itemOf(offersFor(doc, shapes[2]), 'gate-inbox').has).toEqual({ shape: shapes[3], by: 'joined' })
+  })
+
+  it('greys the row at each gateway and gate of the examples that has what counts: every LLM gateway, one tool gateway of three, one approval gate of six', () => {
+    expect(inExamples('llm-gateway')).toEqual([
+      'agent-platform-2027: LLM gateway has AWS Bedrock, joined',
+      'ticket-to-pull-request: LLM gateway has AWS Bedrock, joined',
+      'workflow-3d: LLM gateway has AWS Bedrock, joined',
+      'dev-workflow: LLM gateway has AWS Bedrock, joined',
+      'factory-pack: LLM gateway has OpenRouter, near',
+      'ai-software-factory: LLM gateway has AWS Bedrock, joined',
+      'ai-software-factory: LLM gateway has AWS Bedrock, joined',
+      'whiteboard-workflow: LLM gateway has AWS Bedrock, joined',
+      'line-to-finish: LLM gateway has AWS Bedrock, joined',
+    ])
+    expect(inExamples('tool-gateway')).toEqual(['agent-platform-2027: Tool gateway has Tools, joined', 'agentcore-on-aws: Tools gateway has none', 'factory-pack: Tool gateway has none'])
+    expect(inExamples(GATE)).toEqual([
+      'agent-platform-2027: Reviewer approves has Inbox, joined',
+      'workflow-3d: Approval has none',
+      'dev-workflow: Approval has none',
+      'factory-pack: Approval has none',
+      'ai-software-factory: Approval has none',
+      'whiteboard-workflow: Approval has none',
+    ])
+  })
+
+  it.each([...GATEWAYS, GATE])('leaves the new shape with a way in, and at %s nothing that Build did not name before', (host) => {
+    const { doc, shapes } = drawingOf(host)
+    const named = (id: string): string[] => readFactory(doc).problems.filter((problem) => 'node' in problem.at && problem.at.node === id).map((problem) => problem.code)
+    const before = named(shapes[0].id)
+    const made = createNode({ concept: rowOf(host).concept, layerId: doc.layers[0].id, x: 0, z: 200 })
+    doc.nodes[made.id] = made
+    join(doc, shapes[0], made)
+
+    expect(named(made.id)).toEqual([])
+    expect(named(shapes[0].id)).toEqual(before)
+  })
+
+  it('leaves the call into a new inbox as one that nobody answers yet: Build says so until a hand-off leads on from the inbox', () => {
+    const { doc, shapes } = drawingOf(GATE, 'inbox', 'agent')
+    const [gate, inbox, agent] = shapes
+    join(doc, gate, inbox)
+    const atConnectors = (): string[] => readFactory(doc).problems.filter((problem) => 'edge' in problem.at).map((problem) => PROBLEM_TITLES[problem.code])
+    expect(atConnectors()).toEqual(['Calls nothing'])
+
+    join(doc, inbox, agent)
+    expect(atConnectors()).toEqual([])
+  })
+
+  it('says beside "Inbox" what the inbox is to the gate, and names beside "Model" and "Tools" the shape that each adds', () => {
+    const [model, tools, inbox] = [...GATEWAYS, GATE].map(rowOf)
+
+    expect([model.adds, tools.adds, inbox.adds]).toEqual([undefined, undefined, 'where the question waits'])
+    expect([model, tools].map((row) => conceptById(row.concept)?.label)).toEqual(['LLM inference', 'MCP server'])
+    for (const word of inbox.says.toLowerCase().split(' ')) expect(inbox.adds?.toLowerCase().split(/[^a-z]+/)).not.toContain(word)
   })
 })
 

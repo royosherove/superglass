@@ -1,0 +1,22 @@
+{
+  "name": "Grill",
+  "hint": "Fast and hot: one cook, one order at a time",
+  "group": "Flow",
+  "kind": "roundedBox",
+  "style": {
+    "fill": "#e4572e"
+  },
+  "size": {
+    "width": 120,
+    "depth": 90,
+    "height": 16
+  },
+  "words": "kitchen barbecue broil char grate",
+  "run": {
+    "by": "person",
+    "workers": 1,
+    "takes": 360,
+    "varies": 0.5
+  },
+  "order": 50
+}

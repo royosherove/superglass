@@ -1,0 +1,25 @@
+{
+  "name": "Order ticket",
+  "hint": "An order as it comes in from a table",
+  "group": "Flow",
+  "kind": "note",
+  "style": {
+    "fill": "#ffffff"
+  },
+  "size": {
+    "width": 70,
+    "depth": 90,
+    "height": 12
+  },
+  "sim": {
+    "role": "source"
+  },
+  "words": "kitchen docket chit slip check order",
+  "run": {
+    "role": "source",
+    "every": 180,
+    "varies": 1,
+    "makes": "request"
+  },
+  "order": 10
+}

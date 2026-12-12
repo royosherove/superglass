@@ -1,0 +1,18 @@
+{
+  "name": "Kitchen line",
+  "hint": "One part of the kitchen: lay its stations in it",
+  "group": "Architecture",
+  "kind": "zone",
+  "style": {
+    "fill": "#e4572e"
+  },
+  "size": {
+    "width": 460,
+    "depth": 440
+  },
+  "words": "kitchen station section area hot cold pastry",
+  "run": {
+    "role": "none"
+  },
+  "order": 80
+}

@@ -12,7 +12,7 @@ import { traceText } from '../src/factory/observe'
 import { resultsText, verdict } from '../src/factory/simulate'
 import { buildStoryboard, storyScript } from '../src/factory/story'
 import { constraintOf } from '../src/factory/waits'
-import { nameNow } from '../src/factory/words'
+import { formatCount, nameNow } from '../src/factory/words'
 import { diagramAsDocument, flattenToRoot } from '../src/model/diagrams'
 import { fileEndWritten } from '../src/model/fileEnds'
 import { hasLoad, isTour } from '../src/model/factory'
@@ -201,6 +201,34 @@ export class ExportError extends Error {
     this.steps = details.steps
     this.following = details.following
   }
+}
+
+/**
+ * The most that the server draws into one SVG file or one PowerPoint deck, in the count of
+ * src/export/flat/drawn.ts: shapes, connectors with their bends and the stretches of loops, each once for every
+ * page that it is on. A deck at the bound is about 50 MB and takes about 4 seconds and 0.6 GB of memory on one
+ * core; ten times that ends a process of Node. Nothing moves the bound: no variable, option or flag. The app's
+ * own export is drawn by a person's browser and is not counted.
+ */
+export const EXPORT_DRAWS_AT_MOST = 50_000
+
+/** The two kinds of file that the server draws in Node: how each is named and what its pages are called. */
+const DRAWN_IN_NODE = { svg: { name: 'SVG', pages: 'picture' }, pptx: { name: 'PowerPoint', pages: 'slides' } } as const
+
+/**
+ * Refuses an SVG or a deck that is past `EXPORT_DRAWS_AT_MOST`: the one place that decides, and the one sentence.
+ * `counted` says what the count is of: what the drawing `holds` (asked before anything is built) or what its
+ * pages would `draw`. The sentence names nothing of the drawing itself.
+ * @throws ExportError
+ */
+export function drawnWithinBound(kind: keyof typeof DRAWN_IN_NODE, count: number, counted: 'holds' | 'draws'): void {
+  if (count <= EXPORT_DRAWS_AT_MOST) return
+  const { name, pages } = DRAWN_IN_NODE[kind]
+  const things = `${formatCount(count)} shapes and lines`
+  throw new ExportError(
+    `This drawing is too large for the server to export as ${name}: ${counted === 'holds' ? `it holds ${things}` : `its ${pages} would draw ${things}`}, ` +
+      `and the server draws ${formatCount(EXPORT_DRAWS_AT_MOST)} at the most. Export one layer or one diagram inside it, or export it in the app.`,
+  )
 }
 
 const PRESET_VIEWS = ['iso', 'top', 'front', 'side']
@@ -766,25 +794,32 @@ export class Exporter {
     const text = (value: unknown): string | undefined => (typeof value === 'string' ? value : undefined)
     const number = (value: unknown): number | undefined => (typeof value === 'number' && Number.isFinite(value) ? value : undefined)
     if (format === 'json') return new TextEncoder().encode(serializeDocument(doc))
+    // A drawing past the bound is refused twice over: by what it holds, before anything is built, and by what its pages would draw, before a letter is written.
+    const layerIds = layersAsked(doc, options)
     // Nothing is drawn with an official picture's square that lacks its sign: here the pictures are a file beside this one.
     await loadOfficialArt()
     if (format === 'svg') {
-      const { loadSvgFonts, renderSvg, solidPictures } = await import('../src/export/svg')
+      const { heldBySvg, loadSvgFonts, renderSvg, solidPictures } = await import('../src/export/svg')
+      drawnWithinBound('svg', heldBySvg(doc, { layerIds }), 'holds')
+      const beforeDrawing = (drawn: number): void => drawnWithinBound('svg', drawn, 'draws')
       const embedFont = options.embedFont !== false
       if (embedFont) await loadSvgFonts()
       const wanted = text(options.background)
       const background = wanted === 'transparent' ? null : wanted === 'document' ? undefined : wanted
-      const { svg } = renderSvg(doc, { layerIds: layersAsked(doc, options), background, embedFont, solidPictures: await solidPictures(doc), padding: number(options.padding), scale: number(options.scale) })
+      const { svg } = renderSvg(doc, { layerIds, background, embedFont, solidPictures: await solidPictures(doc), padding: number(options.padding), scale: number(options.scale), beforeDrawing })
       return new TextEncoder().encode(svg)
     }
-    const { buildPptx } = await import('../src/export/pptx')
+    const { buildPptx, heldByDeck } = await import('../src/export/pptx')
+    // The same option the browser path passes on, so a deck is the same wherever it is rendered.
+    const includeSubDiagrams = typeof options.includeSubDiagrams === 'boolean' ? options.includeSubDiagrams : undefined
+    drawnWithinBound('pptx', heldByDeck(doc, { layerIds, includeSubDiagrams }), 'holds')
     const blob = await buildPptx(doc, {
-      layerIds: layersAsked(doc, options),
+      layerIds,
       perLayer: typeof options.perLayer === 'boolean' ? options.perLayer : undefined,
-      // The same option the browser path passes on, so a deck is the same wherever it is rendered.
-      includeSubDiagrams: typeof options.includeSubDiagrams === 'boolean' ? options.includeSubDiagrams : undefined,
+      includeSubDiagrams,
       background: text(options.background),
       title: text(options.title),
+      beforeDrawing: (drawn) => drawnWithinBound('pptx', drawn, 'draws'),
     })
     return new Uint8Array(await blob.arrayBuffer())
   }

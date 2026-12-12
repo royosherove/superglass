@@ -42,8 +42,8 @@ afterEach(() => {
 const FAMILIES = factoryFamilies()
 const familyOf = (group: string): Family => FAMILIES.find((family) => family.group === group)!
 const AGENTS = familyOf('Agents')
-/** The three groups that hold shapes the table has rows for. */
-const WITH_GROUPS = ['Agents', 'Workflows', 'Harnesses']
+/** The five groups that hold shapes which something is offered beside. */
+const WITH_GROUPS = ['Agents', 'Workflows', 'Harnesses', 'Models', 'Extensions']
 
 const render = (node: ReactNode) => act(() => root.render(node))
 /** A group's button as the rail mounts it in a diagram that shows pictures. */

@@ -4,6 +4,7 @@ import { tellLeftOut, tellNobody } from '../art/drawn'
 import type { Hears } from '../art/drawn'
 import type { ArchDocument, ID } from '../model/types'
 import { artBox, buildFlatDiagram } from './flat/build'
+import { drawnOnPages, heldByDiagrams } from './flat/drawn'
 import { dashPattern, endDirections, headPath, headSize, shortenPolyline } from './flat/connectors'
 import { insideTitle } from './flat/deck'
 import type { PageBackground } from './flat/deck'
@@ -78,6 +79,8 @@ export interface SvgOptions {
    * written out.
    */
   tell?: Hears
+  /** Asked once with how much the picture draws (`drawnOnPages`, flat/drawn.ts), before a letter of the text is made. What it throws ends the export. */
+  beforeDrawing?: (drawn: number) => void
 }
 
 export interface SvgResult {
@@ -92,6 +95,11 @@ export async function loadSvgFonts(): Promise<void> {
   await loadLabelFonts()
 }
 
+/** How much the diagram of an SVG holds, read from the document alone before anything is laid out: the open diagram, on the layers that are drawn. */
+export function heldBySvg(doc: ArchDocument, opts: Pick<SvgOptions, 'layerIds'> = {}): number {
+  return heldByDiagrams(doc, Array.isArray(opts.layerIds) ? opts.layerIds : undefined, false)
+}
+
 /** Renders the document's flat view as SVG. Pure and synchronous; works without a DOM. */
 export function renderSvg(doc: ArchDocument, opts: SvgOptions = {}): SvgResult {
   const tell = opts.tell ?? tellLeftOut
@@ -103,6 +111,7 @@ export function renderSvg(doc: ArchDocument, opts: SvgOptions = {}): SvgResult {
     modelPictures: opts.solidPictures,
     tell,
   })
+  opts.beforeDrawing?.(drawnOnPages([flat]))
   let fontCss = ''
   if (opts.embedFont) {
     const fonts = loadedLabelFonts()

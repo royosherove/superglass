@@ -182,7 +182,7 @@ echo '[{"op":"saveView","name":"Overview","start":true}]' | superglass apply che
 | --- | --- |
 | `superglass view <diagram>` | what the person who has the diagram open in the app is looking at: 2D or 3D, the inner diagram that is open, what is selected, what is shown, the layers in focus |
 | `superglass view <diagram> select [<shape>…] [--connector <id>]` | select these shapes (none: clear the selection) |
-| `superglass view <diagram> show-only <shape>… [--keep-view]` | show only these shapes and the connectors between them, and frame them |
+| `superglass view <diagram> show-only <shape>… [--keep-view]` | show only these shapes and the connectors between them, and frame them. With no shape, `show-only --family Agents` shows the shapes that match a rule and prints their ids: `--concept`, `--kind`, `--family` and `--does`, each of which may be repeated |
 | `superglass view <diagram> show-all` | show everything again, a layer taken off the screen with `hide` too |
 | `superglass view <diagram> focus [<layer>…]` | put these layers in focus, the others dimmed (none: focus off) |
 | `superglass view <diagram> hide [<layer>…]` | take these layers off the screen of every tab that has the diagram open, with nothing saved (none, `show-all` or a reload: they are back). For good: `superglass apply` with `{ "op": "updateLayer", "layer": "…", "visible": false }` |

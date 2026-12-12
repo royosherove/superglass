@@ -7,6 +7,7 @@ on your own computer. Install a pack, or use this repository as a template to pu
 | --- | --- | --- |
 | [BPMN](bpmn/README.md) | `bpmn` | Business processes that you can run: events, tasks, gateways, pools and lanes |
 | [Entity relationship](er/README.md) | `er` | Data models: entities, attributes, relationships and tables |
+| [Kitchen line](kitchen/README.md) | `kitchen` | A restaurant kitchen that you can run: order tickets, stations, the pass and tables |
 | [Starter](starter/README.md) | `starter` | A small pack to copy when you make your own |
 | [UML](uml/README.md) | `uml` | Classes, use cases, components, states and sequences |
 

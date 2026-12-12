@@ -8,7 +8,9 @@ import { hasLoad, isTour, scenarioIdFromOutside, scenariosOf } from '../model/fa
 import type { ArchDocument, DiagramContent, ID, NodeItem, Scenario, Seconds } from '../model/types'
 import { partWhileMarked } from '../factory/picture'
 import { NAME } from '../name.mjs'
-import { closest, isRecord, show } from './fields'
+import { shapeTest } from '../model/shapeFilter'
+import { closest, Fields, isRecord, show } from './fields'
+import { readShapeFilter } from './filterRead'
 
 /**
  * The VIEW of a diagram in an open tab, as an agent sees and steers it (docs/ARCHITECTURE.md §4.16): the
@@ -205,6 +207,18 @@ export const MAX_UI_ACTIONS = 50
 /** Longest message a toast shows. */
 export const MAX_TOAST = 300
 const MAX_IDS = 5000
+
+/**
+ * The fields of a rule that say what a shape is, in whatever drawing it stands: what "where" of `showOnly`
+ * takes. The refusal here, the schema of the MCP tool and the options of the command line read this list.
+ */
+export const SHAPE_IS_FIELDS = ['concept', 'kind', 'family', 'does'] as const
+export type ShapeIsField = (typeof SHAPE_IS_FIELDS)[number]
+
+const SHAPE_IS_SAID = `${SHAPE_IS_FIELDS.slice(0, -1)
+  .map((field) => `"${field}"`)
+  .join(', ')} and "${SHAPE_IS_FIELDS[SHAPE_IS_FIELDS.length - 1]}"`
+const RULE_LIKE = '{ "family": "Agents" }'
 
 /** What a tab says a person is looking at. Ids are of the diagram that is on the stage. */
 export interface ViewState {
@@ -487,6 +501,19 @@ export function resolveUiActions(document: ArchDocument, input: unknown, options
       if (!written) return fail(`"${field}" must be a list of shape ids or labels, not ${show(value)}.`)
       return [...new Set(written.map((reference, i) => shape(reference, `${field}[${i}]`).id))]
     }
+    /** The shapes of the diagram on the stage that the rule in "where" matches, as ids: at least one, and no more than a list may name. */
+    const matching = (rule: unknown): ID[] => {
+      if (raw.shapes !== undefined) return fail(`give "shapes" or "where", not both: "shapes" names the shapes one by one, "where" is a rule such as ${RULE_LIKE}.`)
+      if (!isRecord(rule)) return fail(`"where" must be a rule such as ${RULE_LIKE}, not ${show(rule)}.`)
+      const other = Object.keys(rule).find((key) => !(SHAPE_IS_FIELDS as readonly string[]).includes(key))
+      if (other !== undefined) return fail(`${show(`where.${other}`)} is not a field of this rule. It takes ${SHAPE_IS_SAID}; name any other shape in "shapes".`)
+      const filter = readShapeFilter(new Fields(rule, fail, 'where.'), fail, 'where.')
+      if (Object.keys(filter).length === 0) return fail(`"where" is empty: give at least one of ${SHAPE_IS_SAID}. A rule with no field would show everything: that is { "type": "showAll" }.`)
+      const ids = Object.values(content.nodes).filter(shapeTest(content, filter)).map((node) => node.id)
+      if (ids.length === 0) return fail(`the rule matched no shape in ${where}, so the view was left as it is. Read the outline for the concepts and kinds that are there.`)
+      if (ids.length > MAX_IDS) return fail(`the rule matched ${ids.length} shapes, and one action shows ${MAX_IDS} at most. Narrow the rule: add a field, or name a concept.`)
+      return ids
+    }
     /** The layers a list names, by id or by name, as ids; `empty` says what a list with nothing in it does. */
     const layersNamed = (value: unknown, field: string, empty: string): ID[] => {
       const written = strings(value)
@@ -509,7 +536,9 @@ export function resolveUiActions(document: ArchDocument, input: unknown, options
         return { type: 'select', shapes: raw.shapes === undefined ? [] : shapes(raw.shapes, 'shapes'), connectors, ...even() }
       }
       case 'showOnly': {
-        known(['shapes', 'evenPresenting'])
+        known(['shapes', 'where', 'evenPresenting'])
+        if (raw.where !== undefined) return { type: 'showOnly', shapes: matching(raw.where), ...even() }
+        if (raw.shapes === undefined) return fail(`give "shapes" (a list of shape ids or labels) or "where" (a rule such as ${RULE_LIKE}). { "type": "showAll" } shows everything again.`)
         const ids = shapes(raw.shapes, 'shapes')
         if (ids.length === 0) return fail('"shapes" is empty: name the shapes to show, or use { "type": "showAll" } to show everything again.')
         return { type: 'showOnly', shapes: ids, ...even() }
@@ -905,8 +934,13 @@ function reachLines(view: ViewState, shapeName: (id: ID) => string, layerName: (
   return lines
 }
 
-function named(items: string[], limit = 12): string {
+function named(items: readonly string[], limit = 12): string {
   return items.length > limit ? `${items.slice(0, limit).join(', ')} and ${items.length - limit} more` : items.join(', ')
+}
+
+/** What the rule of a `showOnly` matched, for whoever says it back: how many shapes, and their ids (the first twelve). */
+export function matchedSaid(ids: readonly ID[]): string {
+  return `the ${ids.length} ${ids.length === 1 ? 'shape that matches' : 'shapes that match'} the rule: ${named(ids)}`
 }
 
 /**

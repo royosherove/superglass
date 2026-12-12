@@ -318,6 +318,59 @@ test('the pack Open Factory Spec: a new stage is offered the worker that does it
   await expect(page.getByText('Added “Human gate”: “Stage” calls it.')).toBeVisible()
 })
 
+test('a new LLM gateway and a new Tool gateway are each offered what goes with them: one press adds it, connected, and the app says so; an Approval gate has its inbox in the menu alone', async ({ page }) => {
+  for (const [what, host, row, word, made] of [
+    ['llm gateway', 'LLM gateway', 'gateway-model', 'Model', 'LLM inference'],
+    ['tool gateway', 'Tool gateway', 'gateway-tools', 'Tools', 'MCP server'],
+  ] as const) {
+    // Each on a drawing of its own: no shape of one counts as close to the next.
+    await newDrawing(page)
+    await put(page, what)
+    await expect.poll(() => offered(page)).toEqual([row, 'more'])
+    await expect(offer(page, row)).toHaveText(`+${word}`)
+
+    await offer(page, row).click()
+    await expect.poll(() => labels(page)).toEqual([host, made])
+    const built = await drawing(page)
+    expect(built.connectors).toEqual([`${host} > ${made}`])
+    expect(built.selected).toEqual([host])
+    await expect(page.getByText(`Added “${made}”: “${host}” calls it.`)).toBeVisible()
+    await pointerAway(page)
+    await expect.poll(() => offered(page)).toEqual([])
+
+    // The menu has the one row, greyed now, and names the shape that counts.
+    await page.keyboard.press('Alt+r')
+    await expect(rows(page)).toHaveCount(1)
+    await expect(rows(page).first()).toHaveAttribute('aria-disabled', 'true')
+    await expect(rows(page).first()).toContainText(`“${made}” is connected already`)
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('menu')).toHaveCount(0)
+
+    await page.keyboard.press('ControlOrMeta+z')
+    await expect.poll(() => labels(page)).toEqual([host])
+    expect((await drawing(page)).connectors).toEqual([])
+    await expect.poll(() => offered(page)).toEqual([row, 'more'])
+  }
+
+  // An approval gate: its one row is in the menu, where it says what the inbox is to the gate.
+  await newDrawing(page)
+  await put(page, 'approval gate')
+  await page.keyboard.press('Enter')
+  await expect.poll(async () => (await drawing(page)).typing).toBe(false)
+  await page.keyboard.press('Alt+r')
+  await expect(rows(page)).toHaveCount(1)
+  await expect(rows(page).first()).toContainText('Inbox')
+  await expect(rows(page).first()).toContainText('where the question waits')
+  await page.keyboard.press('Enter')
+  await expect.poll(() => labels(page)).toEqual(['Approval', 'Inbox'])
+  const asked = await drawing(page)
+  expect(asked.connectors).toEqual(['Approval > Inbox'])
+  expect(asked.selected).toEqual(['Approval'])
+  await expect(page.getByText('Added “Inbox”: “Approval” calls it.')).toBeVisible()
+  // Nothing stood beside the gate, and nothing stands beside it now.
+  expect(await offered(page)).toEqual([])
+})
+
 for (const [where, query] of [
   ['AI factory', 'app=factory&view=build'],
   ['Basic', 'app=basic'],

@@ -1,6 +1,7 @@
 import { FACTORY_LENS_IDS, FACTORY_VIEW_IDS } from '../../src/api'
 import { LONGEST_FOUND_ID, show, showId, showSome } from '../../src/api/fields'
-import { droppedSaid, isAddedViewId, PAN_WAYS, toldBack, ZOOM_PERCENT } from '../../src/api/view'
+import { droppedSaid, isAddedViewId, matchedSaid, PAN_WAYS, SHAPE_IS_FIELDS, toldBack, ZOOM_PERCENT } from '../../src/api/view'
+import type { ShapeIsField } from '../../src/api/view'
 import { jsonOf } from '../../src/model/line'
 import { NAME } from '../../src/name.mjs'
 import { ServerError } from '../client'
@@ -27,6 +28,12 @@ const TONES = ['info', 'success', 'error']
 const PARTS = ['lead', 'load']
 /** The pieces of work a run can be asked for by a word; a number names one too. "first" is the older word for the lead. */
 export const WORK_WORDS = ['lead', 'slowest', 'costliest', 'failed'] as const
+
+/** A rule for show-only as its options hold it: the values of each option that was given. */
+type ShapeRule = Partial<Record<ShapeIsField, string[]>>
+
+/** The options of a rule, as a sentence names them: "--concept, --kind, --family or --does". */
+const RULE_OPTIONS = SHAPE_IS_FIELDS.map((field) => `--${field}`).join(', ').replace(/, (?=[^,]*$)/, ' or ')
 
 /** The line that says how a diagram is opened in the app, for a person to copy: it names the diagram only where a shell hands its id on as it is. */
 export const openItWith = (id: string): string => `Open it with: ${commandName()} open ${toCopy(id, '<the diagram>', LONGEST_FOUND_ID)}`
@@ -122,6 +129,7 @@ export function viewActions(
     frame?: string
     tone?: string
     keepView?: boolean
+    where?: ShapeRule
     layers?: readonly string[]
     keepZoom?: boolean
     saved?: string
@@ -162,9 +170,12 @@ export function viewActions(
     case 'select':
       return [{ type: 'select', shapes: [...rest], connectors: [...(options.connectors ?? [])] }]
     case 'show-only': {
-      needs('the shapes to show (ids or labels)')
-      const actions: Array<Record<string, unknown>> = [{ type: 'showOnly', shapes: [...rest] }]
-      if (!options.keepView) actions.push({ type: 'view', fit: [...rest] })
+      const rule = options.where !== undefined && Object.keys(options.where).length > 0 ? options.where : undefined
+      if (rule && rest.length > 0) usage(`"view show-only" takes shapes or a rule, not both: name the shapes (ids or labels), or give ${RULE_OPTIONS} and no shape.`)
+      if (!rule) needs(`the shapes to show (ids or labels), or a rule: ${RULE_OPTIONS}`)
+      const actions: Array<Record<string, unknown>> = [rule ? { type: 'showOnly', where: rule } : { type: 'showOnly', shapes: [...rest] }]
+      // The shapes of a rule are known only to the server: a fit of everything frames what is shown alone.
+      if (!options.keepView) actions.push({ type: 'view', fit: rule ? 'all' : [...rest] })
       return actions
     }
     case 'show-all':
@@ -263,7 +274,8 @@ turn the view or have a dialog open, the command waits for their hand; after thr
 dropped whole and says so.
 
   select [<shape>...]        select these shapes (ids or labels); none clears the selection
-  show-only <shape>...       show only these shapes and the connectors between them, and frame them
+  show-only <shape>...       show only these shapes and the connectors between them, and frame them;
+                             with no shape: the shapes that match ${RULE_OPTIONS}
   show-all                   show everything again, a layer taken off the screen with "hide" too
   focus [<layer>...]         put these layers in focus (the others are dimmed); none turns focus off
   hide [<layer>...]          take these layers off the screen in every tab, with nothing saved; none (or
@@ -290,6 +302,14 @@ Options
   --viewpoint <name>     with 3d or frame: look from iso, top, front or side
   --frame <what>         with 2d or 3d: also frame all, selection, or shapes separated by commas
   --keep-view            with show-only: do not frame what is shown
+  --concept <concept>    with show-only and no shape: the shapes of this concept, by id or name
+  --kind <kind>          with show-only and no shape: the shapes of this kind, such as cylinder
+  --family <family>      with show-only and no shape: the shapes of this section of the catalogue,
+                         such as Agents or Models
+  --does <who>           with show-only and no shape: the shapes where agent, code, person or system
+                         does the work in a run
+                         (repeat one of the four for any of its values; where several of them are
+                         given, a shape must match each)
   --layer <layer>        with frame: go to this layer, by name or id: its shapes are framed (repeat for more)
   --keep-zoom            with frame and shapes or --layer: the least move that brings them into the
                          window, at the zoom the person has
@@ -327,6 +347,7 @@ ${GLOBAL_HELP}
 Examples
   ${NAME.command} view checkout
   ${NAME.command} view checkout show-only "API gateway" Orders "Orders DB"
+  ${NAME.command} view checkout show-only --family Agents
   ${NAME.command} view checkout 3d --viewpoint iso --frame all
   ${NAME.command} view checkout focus Data
   ${NAME.command} view checkout frame --layer Data
@@ -341,6 +362,7 @@ Examples
     viewpoint: { type: 'string' },
     frame: { type: 'string' },
     'keep-view': { type: 'boolean' },
+    ...Object.fromEntries(SHAPE_IS_FIELDS.map((field) => [field, { type: 'string' as const, multiple: true }])),
     layer: { type: 'string', multiple: true },
     'keep-zoom': { type: 'boolean' },
     saved: { type: 'string' },
@@ -363,6 +385,9 @@ Examples
   verbs: { at: 1, names: VERBS },
   run: async (ctx, args) => {
     const [diagram, verb, ...rest] = args.positionals
+    const rule: ShapeRule = Object.fromEntries(SHAPE_IS_FIELDS.map((field) => [field, list(args, field)]).filter(([, values]) => values.length > 0))
+    const [misplaced] = verb === 'show-only' ? [] : Object.keys(rule)
+    if (misplaced !== undefined) throw new UsageError(`--${misplaced} goes with show-only and no shape after it: ${commandName()} view <diagram> show-only --family Agents`, 'view')
     const where = await resolveWhere(ctx.globals, ctx.io)
     if (where.kind !== 'server') {
       throw new CliError(
@@ -400,6 +425,7 @@ Examples
         frame: text(args, 'frame'),
         tone: text(args, 'tone'),
         keepView: flag(args, 'keep-view') === true,
+        where: rule,
         layers: list(args, 'layer'),
         keepZoom: flag(args, 'keep-zoom') === true,
         saved: text(args, 'saved'),
@@ -438,10 +464,12 @@ Examples
     // What the page did with it, where a page said so: a list its person's busy hand dropped changed nothing.
     const dropped = droppedSaid(sent)
     const told = toldBack(sent)
+    // After a rule: which shapes it matched, as the server sent them on.
+    const matched = Object.keys(rule).length === 0 ? '' : `Showing only ${matchedSaid(sent.actions.flatMap((action) => (action.type === 'showOnly' ? action.shapes : [])))}.\n`
     const reported = sent.did === undefined ? {} : { did: sent.did, ...(sent.view === undefined ? {} : { view: sent.view }), ...(sent.sees === undefined ? {} : { sees: sent.sees }) }
     return {
       json: { id: sent.id, server: client.url, actions: sent.actions, tabs: sent.tabs, ...followed, ...(sent.diagram === undefined ? {} : { diagram: sent.diagram, moved: sent.moved === true }), ...reported },
-      text: dropped ?? (told && sent.tabs > 0 ? `${seen}\n${told}` : seen),
+      text: dropped ?? `${matched}${told && sent.tabs > 0 ? `${seen}\n${told}` : seen}`,
       exit: sent.tabs === 0 || dropped !== null ? EXIT.unavailable : EXIT.ok,
     }
   },

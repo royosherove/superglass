@@ -1,0 +1,22 @@
+{
+  "name": "Oven",
+  "hint": "Slow and steady: what goes in comes out later",
+  "group": "Flow",
+  "kind": "roundedBox",
+  "style": {
+    "fill": "#e4572e"
+  },
+  "size": {
+    "width": 120,
+    "depth": 100,
+    "height": 16
+  },
+  "words": "kitchen bake roast",
+  "run": {
+    "by": "person",
+    "workers": 4,
+    "takes": 900,
+    "varies": 0.2
+  },
+  "order": 40
+}

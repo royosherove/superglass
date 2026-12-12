@@ -2,6 +2,7 @@ import { registerShapeTheme } from '../../art'
 import ROBOT from '../../art/testing/robot.svg?raw'
 import { createDocument, createEdge, createLayer, createNode } from '../../model/defaults'
 import { newSubDiagram } from '../../model/diagrams'
+import { HOME_LOOP_COLORS, putHomeLoop } from '../../model/homeLoop'
 import type { ArchDocument, EdgeItem, NodeItem, SubDiagram } from '../../model/types'
 
 /** Documents for the exporters' own tests (nothing in the app uses this file). */
@@ -121,5 +122,26 @@ export function artworkDocument(): ArchDocument {
       createEdge({ id: 'e_agent', source: 'agent', target: 'robot' }),
     ],
   )
+  return doc
+}
+
+/**
+ * A crowded drawing made from numbers: 400 shapes laid as a grid on ten layers, with `connectors` connectors and
+ * `loops` loops among them (15,600 of each at the most), each between two shapes of one layer. A deck draws it
+ * in parts, and again layer by layer.
+ */
+export function crowdedDocument(connectors: number, loops: number): ArchDocument {
+  const doc = createDocument('Crowded')
+  for (let at = 1; at < 10; at++) doc.layers.push(createLayer(`Layer ${at + 1}`, at, `l_crowded_${at}`))
+  for (let at = 0; at < 400; at++) {
+    doc.nodes[`n_${at}`] = createNode({ id: `n_${at}`, layerId: doc.layers[at % 10].id, x: (at % 20) * 400, z: Math.floor(at / 20) * 400, label: `S${at}` })
+  }
+  // Each pair of shapes is met once: every shape with the shape 10, 20, ... 390 places on.
+  const ends = (at: number): { source: string; target: string } => ({ source: `n_${at % 400}`, target: `n_${((at % 400) + 10 * (1 + Math.floor(at / 400))) % 400}` })
+  for (let at = 0; at < connectors; at++) doc.edges[`e_${at}`] = createEdge({ id: `e_${at}`, ...ends(at) })
+  for (let at = 0; at < loops; at++) {
+    const { source, target } = ends(at)
+    putHomeLoop(doc, { id: `h_${at}`, home: source, end: target, color: HOME_LOOP_COLORS[0] })
+  }
   return doc
 }

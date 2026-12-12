@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { EXIT } from '../cli/errors'
 import { LOOK_LIMITS } from '../server/packInstall/look'
+import { EXPORT_DRAWS_AT_MOST } from '../server/render'
 import { LONGEST_SHOWN } from './api/fields'
 import { REMEMBERED, SHARP_SIDE } from './art/drawn'
 import { MOST_SIDE } from './art/drawnSize'
@@ -50,6 +51,7 @@ const BOUNDS = [
   `an SVG picture whose photos have more than ${counted((PAINT_BOUNDS.paints * PIXELS_A_PAINT) / 1_000_000)} million pixels together, or one photo of more than ${counted(MOST_PIXELS / 1_000_000)} million, is refused`,
   `A photo that the picture draws more than once, as copies of one element or under one address, counts as ${counted(PHOTO_DRAWN_AGAIN)} photos of its size, however many the copies`,
   `no more than ${counted(MOST_SIDE)} pixels a side`,
+  `A drawing that counts more than ${counted(EXPORT_DRAWS_AT_MOST)}, or that holds more than that before any page is laid out, is refused`,
 ]
 
 /**

@@ -415,6 +415,13 @@ for a great deal of drawing.
   is made for it can still hold the page for seconds, or end its tab. A drawing's file from a stranger may
   hold such a picture, and that drawing then cannot be opened in that browser until the picture is taken out
   of the file.
+- **Before the server draws a drawing.** When a program asks the server for an SVG file or a PowerPoint deck
+  of a drawing, the server first counts what the pages would draw: every shape, every connector with its
+  bends and every loop, once for each page it is on. A drawing that counts more than 50,000, or that holds
+  more than that before any page is laid out, is refused with a sentence that says so, and nothing is drawn.
+  An export that you make in the app is drawn by your own browser and is not counted.
+  A deck that opens with a picture of the 3D view, or that tells a story in slides, is drawn by a browser that
+  the server starts, and is not counted either.
 - **Where a picture of a drawing is drawn.** The stage draws an SVG picture of a drawing in a hidden frame
   of the page, and the page is handed the finished pixels. An SVG file that you insert, drop or paste is
   drawn in such a frame before it is added, and the page makes no image of the file: one that the frame

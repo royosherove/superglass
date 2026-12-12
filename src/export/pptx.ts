@@ -3,6 +3,7 @@ import { inkFor, mix, selectionColor } from '../model/colors'
 import type { ArchDocument, Color, ID } from '../model/types'
 import { NAME } from '../name.mjs'
 import { buildFlatDiagram, shownSet } from './flat/build'
+import { drawnOnPages, heldByDiagrams } from './flat/drawn'
 import { countDiagram, diagramNotes, fitInside, heroName, isImageDataUrl, resolvePageBackground, shownDiagramName, summaryLine } from './flat/deck'
 import type { HeroImage, PageBackground, Rect } from './flat/deck'
 import { addShape } from './flat/pptxShapes'
@@ -68,6 +69,8 @@ export interface PptxOptions {
    * label. Arial Narrow ships with Office and with macOS and has nearly the same widths.
    */
   fontFace?: string
+  /** Asked once with how much the slides draw (`drawnOnPages`, flat/drawn.ts), before the first slide is made. What it throws ends the export. */
+  beforeDrawing?: (drawn: number) => void
 }
 
 export const PPTX_MIME = 'application/vnd.openxmlformats-officedocument.presentationml.presentation'
@@ -292,6 +295,11 @@ function addTitleSlide(deck: Deck, title: string, summary: string, hero: HeroIma
 
 /* -------------------------------------------------------------------- build */
 
+/** How much the diagrams of a deck hold, read from the document alone before anything is laid out: the open diagram on the layers that are drawn and, unless they are left out, the diagrams inside its shapes. */
+export function heldByDeck(doc: ArchDocument, opts: Pick<PptxOptions, 'layerIds' | 'includeSubDiagrams'> = {}): number {
+  return heldByDiagrams(doc, Array.isArray(opts.layerIds) ? opts.layerIds : undefined, opts.includeSubDiagrams !== false)
+}
+
 /** Builds the deck and returns it as a `.pptx` blob. Works in the browser and in Node. */
 export async function buildPptx(doc: ArchDocument, opts: PptxOptions = {}): Promise<Blob> {
   const PptxGen = await loadPptxGen()
@@ -314,6 +322,7 @@ export async function buildPptx(doc: ArchDocument, opts: PptxOptions = {}): Prom
   const plans = new Map(sections.map((section) => [section, planSection(section, perLayer, CONTENT, POINTS_PER_INCH)]))
   // Slide 1 is the title slide; links are made before the slides they lead to.
   const starts = sectionStarts(sections, (section) => (plans.get(section) as PagePlan[]).length, 1)
+  opts.beforeDrawing?.(drawnOnPages([...plans.values()].flatMap((pages) => pages.map((page) => page.flat))))
 
   const pptx = new PptxGen()
   pptx.layout = 'LAYOUT_WIDE'

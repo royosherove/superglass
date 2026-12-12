@@ -57,6 +57,18 @@ describe('"Add what goes with this shape…"', () => {
     expect(useOffers.getState().menu).toMatchObject({ nodeId: 'agent', byKey: true, listOf: null })
   })
 
+  it.each(['factory', 'basic'] as const)('opens for an LLM gateway in hand (%s)', (appMode) => {
+    const drawing = createDocument()
+    drawing.nodes.gateway = createNode({ id: 'gateway', concept: 'llm-gateway', layerId: drawing.layers[0].id, x: 0, z: 0 })
+    resetApp(drawing)
+    useUI.setState({ appMode })
+    select(['gateway'])
+
+    expect(why()).toBeUndefined()
+    expect(runCommand(SUGGEST_OPEN)).toBe(true)
+    expect(useOffers.getState().menu).toMatchObject({ nodeId: 'gateway', listOf: null })
+  })
+
   it('is greyed with its reason: no one shape in hand, a shape nothing goes with; a shape on a locked layer is let go of', () => {
     expect(runCommand(SUGGEST_OPEN)).toBe(false)
     expect(why()).toBe('Select one shape first')

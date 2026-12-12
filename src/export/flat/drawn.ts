@@ -1,0 +1,84 @@
+import { subDiagramsOf } from '../../model/diagrams'
+import { homeLoopsOf } from '../../model/homeLoop'
+import type { ArchDocument, DiagramContent, ID } from '../../model/types'
+import { piecesOf } from './halfShown'
+import type { FlatConnector, FlatDiagram } from './types'
+
+/**
+ * The most points that one corner of a line brings: a corner is drawn as an arc of 24 chords at the most
+ * (`roundCorners`, geometry/path.ts), so a bend counts as one however finely it is rounded.
+ */
+const POINTS_A_BEND = 25
+
+/** A connector as a writer lays it: one for its line and one more for each bend, reckoned from the points between its two ends. */
+function lineDrawn(connector: FlatConnector): number {
+  // With one end on the page it is drawn as its pieces (./halfShown.ts): each is a line of its own.
+  if (connector.pieces) return piecesOf(connector).reduce((sum, piece) => sum + lineDrawn(piece), 0)
+  return 1 + Math.ceil(Math.max(0, connector.points.length - 2) / POINTS_A_BEND)
+}
+
+/**
+ * How much the pages of an export draw, as one whole number: on every layer of every page one for each shape,
+ * one for each connector and one more for each of its bends, and one for each stretch of a loop. Something
+ * that stands on several pages (the page of all layers, the page of its layer, the parts of a large diagram)
+ * counts once on each.
+ */
+export function drawnOnPages(pages: readonly FlatDiagram[]): number {
+  let drawn = 0
+  for (const page of pages) {
+    for (const layer of page.layers) {
+      drawn += layer.shapes.length
+      for (const connector of layer.connectors) drawn += lineDrawn(connector)
+      for (const loop of layer.homeLoops) drawn += loop.stretches.length
+    }
+  }
+  return drawn
+}
+
+/**
+ * What one diagram holds on the layers that are drawn, and the diagrams that its shapes there lead into. Layers
+ * that are asked for are drawn alone: a connector counts when both its ends are there. With none asked the
+ * visible layers are drawn, and a connector toward a hidden one is drawn too, fading.
+ */
+function heldByOne(diagram: Pick<DiagramContent, 'layers' | 'nodes' | 'edges' | 'loops'>, layerIds?: readonly ID[]): { held: number; inside: ID[] } {
+  const layers = new Set(layerIds ?? diagram.layers.filter((layer) => layer.visible).map((layer) => layer.id))
+  const isDrawn = (id: ID): boolean => Object.hasOwn(diagram.nodes, id) && layers.has(diagram.nodes[id].layerId)
+  let held = 0
+  const inside: ID[] = []
+  for (const node of Object.values(diagram.nodes)) {
+    if (!layers.has(node.layerId)) continue
+    held++
+    if (typeof node.explodesTo === 'string') inside.push(node.explodesTo)
+  }
+  for (const edge of Object.values(diagram.edges)) {
+    const ends = [edge.source.nodeId, edge.target.nodeId].filter(isDrawn).length
+    if (ends === 2 || (ends === 1 && !layerIds)) held += 1 + (edge.waypoints?.length ?? 0)
+  }
+  return { held: held + homeLoopsOf(diagram).filter((loop) => isDrawn(loop.home)).length, inside }
+}
+
+/**
+ * How much the diagrams of an export hold, read from the document alone: one for each shape of the layers that
+ * are drawn, one for each connector that is drawn among them and one more for each of its bend points, and one
+ * for each loop whose home is among them. With `inside`, the diagrams that those shapes lead into are counted
+ * too, each once. Nothing is measured, routed or laid out, so it is asked before anything is built; a page may
+ * draw a little less than its diagram holds, and several pages draw more.
+ */
+export function heldByDiagrams(doc: ArchDocument, layerIds: readonly ID[] | undefined, inside: boolean): number {
+  const diagrams = subDiagramsOf(doc)
+  const first = heldByOne(doc, layerIds)
+  if (!inside) return first.held
+  let held = first.held
+  const seen = new Set<ID>()
+  // The list grows while it is walked: every diagram that can be reached, once.
+  const reached = first.inside
+  for (let at = 0; at < reached.length; at++) {
+    const id = reached[at]
+    if (seen.has(id) || !Object.hasOwn(diagrams, id)) continue
+    seen.add(id)
+    const one = heldByOne(diagrams[id])
+    held += one.held
+    reached.push(...one.inside)
+  }
+  return held
+}

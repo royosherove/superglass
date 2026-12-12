@@ -11,7 +11,8 @@ import type { DiagramContent, LinkRole, NodeItem } from './types'
  * What usually goes with a shape: the ONE table of the offers beside a new shape and of the menu
  * "Add what goes with this shape…". The items that are commonly attached to a shape of its kind,
  * such as a memory or a sandbox, are offered next to it where it has none close by, and so is what
- * commonly starts an agent. Pure: the window draws the offers and makes the shapes (src/ui/suggest).
+ * commonly starts an agent. A gateway is offered what it passes its calls to, an approval gate the inbox
+ * where its question waits. Pure: the window draws the offers and makes the shapes (src/ui/suggest).
  */
 
 /** How the new item is joined: a connector from the shape to it, one from it into the shape, or a zone round the shape and no connector. */
@@ -103,6 +104,11 @@ export function startedBy(concept: string | undefined): string {
   return concept !== undefined && (concept === 'open-factory-start' || FACTORY_WORKERS.includes(concept) || BLUEPRINT_STAGE.concepts.includes(concept)) ? 'an automation' : 'a trigger'
 }
 
+/** The shapes that pass a call or a question on. An AWS shape that runs like one is offered the same. */
+const LLM_GATEWAY: Host = { ...NOTHING_MORE, called: 'An LLM gateway', concepts: ['llm-gateway'] }
+const TOOL_GATEWAY: Host = { ...NOTHING_MORE, called: 'A Tool gateway', concepts: ['tool-gateway'] }
+const APPROVAL_GATE: Host = { ...NOTHING_MORE, called: 'An Approval gate', concepts: ['approval-gate'] }
+
 /**
  * "AI agent", every harness, AWS's agents through what each runs as, and a workflow's agent step. "Custom agent"
  * apart: it is drawn with the Extensions, and the model's rules read a connector INTO an extension as a call, so
@@ -143,6 +149,12 @@ export const GOES_WITH: readonly Row[] = [
   { ...item(FACTORY_WORKER, 'worker-skill', 'Skill', 'skill', 'out', 'call', false), adds: 'what it can do' },
   { ...item(BLUEPRINT_STAGE, 'stage-worker', 'Worker', 'open-factory-worker', 'out', 'uses', true, { concepts: ['open-factory-foreman'] }), adds: 'does this stage' },
   { ...item(BLUEPRINT_STAGE, 'gate', 'Human gate', 'open-factory-gate', 'out', 'call', true), adds: 'a person must answer' },
+  // All 9 LLM gateways of the examples have a model: 8 call AWS Bedrock, one stands beside OpenRouter. Whatever runs as a model counts, but not another gateway.
+  item(LLM_GATEWAY, 'gateway-model', 'Model', 'llm-inference', 'out', 'call', true, { families: ['Models'], apart: ['llm-gateway'] }),
+  // 1 of 3 tool gateways of the examples calls an MCP server.
+  item(TOOL_GATEWAY, 'gateway-tools', 'Tools', 'mcp-server', 'out', 'call', true),
+  // 1 of 6 approval gates of the examples asks through an inbox. In the menu alone: nobody answers the call until a hand-off leads on from the inbox.
+  { ...item(APPROVAL_GATE, 'gate-inbox', 'Inbox', 'inbox', 'out', 'call', false), adds: 'where the question waits' },
 ]
 
 /** The concept a shape runs like; undefined for a shape that was made from none. */

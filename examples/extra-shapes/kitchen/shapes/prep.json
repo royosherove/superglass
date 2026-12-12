@@ -1,0 +1,22 @@
+{
+  "name": "Prep board",
+  "hint": "Washing, cutting and weighing before the heat",
+  "group": "Flow",
+  "kind": "roundedBox",
+  "style": {
+    "fill": "#ffffff"
+  },
+  "size": {
+    "width": 130,
+    "depth": 80,
+    "height": 12
+  },
+  "words": "kitchen preparation cutting chopping knife mise",
+  "run": {
+    "by": "person",
+    "workers": 2,
+    "takes": 120,
+    "varies": 0.5
+  },
+  "order": 20
+}
