@@ -5,7 +5,7 @@ import { PLAY_KEY, pressChord } from './keys.ts'
 
 /**
  * While it plays, a loop shows which way it runs: small arrowheads travel along it, round it in the flat view,
- * and in the 3D view out along the floor under its arch and back over the arch. The testing example of loops on a
+ * and in the 3D view out along the floor beside its arch and back over the arch. The testing example of loops on a
  * drawing that plays: five loops, and a connector from each shape to the next. What is read is what the stage
  * draws.
  */
@@ -419,7 +419,7 @@ test('in the 3D view the arrowheads that travel the loops stay slim from the ope
     return bridge.camera.setPose({ ...pose, target, position } as never, { animate: false })
   })
   await viewAtRest(page)
-  // The five go out on one line on the floor, which points at the eye here: twelve pixels of the page cover most of it, so no count is held.
+  // The five go out on five curves on the floor, which lie close together seen from so low: twelve pixels of the page cover most of them, so no count is held.
   await slim()
 
   // The key 2: in the flat view they leave the shape one after another too, and each is as wide for its length as at its own size.

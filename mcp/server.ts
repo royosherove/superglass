@@ -7,7 +7,7 @@ import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js'
 import { z } from 'zod'
 import { openInBrowser } from '../cli/browser'
 import { ServerError } from '../cli/client'
-import type { ArchClient } from '../cli/client'
+import type { ArchClient, CheckedDiagram, FetchedDiagram } from '../cli/client'
 import { findPack, listPacks, selectCatalogue } from '../cli/commands/catalogue'
 import { isNone, scenarioActions } from '../cli/commands/view'
 import { writeOutput } from '../cli/files'
@@ -128,6 +128,88 @@ export function stepCloseIn(document: ArchDocument, asked: { scenario?: string; 
   const taken = lit.slice(0, SHAPES_ASKED_MOST)
   const them = lit.length === 1 ? 'it' : taken.length < lit.length ? `the first ${taken.length} of them` : 'them'
   return `Step ${asked.beat} lights ${said}${small}: add "shapes": [${taken.map((node) => JSON.stringify(node.id)).join(', ')}] to close in on ${them}.`
+}
+
+/** What the picture tool was asked of a diagram as it stands: its arguments but the diagram's id, the size and the two of a film. */
+interface PictureAsked {
+  view?: '3d' | '2d'
+  camera?: string
+  layer?: string
+  shapes?: string[]
+  labels?: (typeof LABELS_ASKED)[number]
+  diagram?: string
+  scenario?: string
+  beat?: number
+  time?: number
+  part?: 'lead' | 'load'
+  whatIf?: string
+  lens?: UiFactoryLens
+  work?: z.infer<typeof workRef>
+}
+
+/** The size of a picture in pixels. */
+interface PictureSize {
+  width: number
+  height: number
+}
+
+/**
+ * What the picture tool asks the server to draw. A picture of a run (`staged`) asks for a step also where no beat
+ * was given, counted from 0 as the server counts; the work "first" is asked as the lead and the what-if "none" is
+ * not asked. The flat view alone has no label mode.
+ */
+export function pictureOptions(asked: PictureAsked, size: PictureSize, staged: boolean): ExportRequestOptions {
+  const { view, camera, layer, shapes, labels, diagram, scenario, beat, time, part, whatIf, lens, work } = asked
+  const exportOptions: ExportRequestOptions = { ...size, mode: view ?? '3d' }
+  if (camera !== undefined) exportOptions.view = camera
+  if (diagram !== undefined) exportOptions.diagram = diagram
+  if (layer !== undefined) exportOptions.layer = layer
+  if (shapes !== undefined) exportOptions.shapes = shapes
+  if (view !== '2d') exportOptions.labelMode = labels ?? 'billboard'
+  if (staged) {
+    if (scenario !== undefined) exportOptions.scenario = scenario
+    if (time !== undefined) exportOptions.time = time
+    else exportOptions.beat = (beat ?? 1) - 1
+    if (part !== undefined) exportOptions.part = part
+    if (whatIf !== undefined && !isNone(whatIf)) exportOptions.whatIf = whatIf
+    if (lens !== undefined) exportOptions.lens = lens
+    if (work !== undefined) exportOptions.work = work === 'first' ? 'lead' : work
+  }
+  return exportOptions
+}
+
+/**
+ * What the picture tool says under a picture, a line each: which diagram it is of and how it was taken, that a
+ * wide diagram has small labels, what the check finds in that diagram, what the picture does to names, and the
+ * shapes that a step lights.
+ */
+export function pictureLines(name: string, asked: PictureAsked, size: PictureSize, staged: boolean, exportOptions: Pick<ExportRequestOptions, 'labelMode'>, checked: Pick<CheckedDiagram, 'findings' | 'checked' | 'notChecked'>, fetched: Pick<FetchedDiagram, 'document'>): string[] {
+  const { view, camera, layer, shapes, labels, diagram, scenario, beat, time, part, whatIf, lens, work } = asked
+  const running = staged ? workOfPictureText({ scenario, time, beat, part, whatIf, lens, work }) : ''
+  const closeUp = layer !== undefined ? `, layer ${show(layer)} alone` : shapes !== undefined ? `, closed in on ${shapes.length} ${shapes.length === 1 ? 'shape' : 'shapes'}` : ''
+  const shown = diagram === undefined ? undefined : [...checked.checked, ...checked.notChecked].find((row) => row.diagram === diagram || row.name === diagram)
+  const lines = [
+    `${pictureOfText(name, shown)} in the ${view === '2d' ? '2D view, from above' : `3D view${camera ? ` (${camera})` : ''}`}${closeUp}${running}, ${size.width} x ${size.height}. To keep a picture as a file, use export_diagram.`,
+  ]
+  if (staged) lines.push(...leadSaid(fetched.document, part))
+  const inside = shown?.diagram ? (fetched.document.diagrams?.[shown.diagram] ?? fetched.document) : fetched.document
+  const xs = Object.values(inside.nodes).flatMap((node) => [node.position.x - node.size.width / 2, node.position.x + node.size.width / 2])
+  if (layer === undefined && shapes === undefined && xs.length > 0 && Math.max(...xs) - Math.min(...xs) > READABLE_SPAN) {
+    lines.push('This diagram is wide, so labels are small here: look closer with "layer" (one layer at a time) or "shapes".')
+    if (namesShownLying(exportOptions.labelMode, { mode: view, camera, views: inside.views }, fetched.document)) lines.push(LYING_NAMES_ARE_SMALL)
+  }
+  const findings = checked.findings.filter((finding) => (finding.diagram ?? null) === (shown?.diagram ?? null))
+  lines.push(findings.length === 0 ? 'The check finds nothing wrong with how it is drawn.' : `The check finds:\n${findings.slice(0, 12).map((finding) => `- ${finding.message}`).join('\n')}${findings.length > 12 ? `\n- and ${findings.length - 12} more (check_diagram lists them all).` : ''}`)
+  if (checked.findings.length > findings.length) lines.push(`${checked.findings.length - findings.length} more in other diagrams: check_diagram.`)
+  // The names in THIS picture: small ones drawn again beside their shapes (flat), or standing on plates (3D). No finding: said with the picture.
+  const plain = (words: string): string => words.replace(/\s+/g, ' ').trim().toLowerCase()
+  const named = (node: { id: string; label: string; layerId: string }): boolean =>
+    shapes !== undefined ? shapes.some((one) => one === node.id || plain(one) === plain(node.label)) : inside.layers.some((one) => one.id === node.layerId && (one.id === layer || one.name === layer))
+  const names = staged ? null : pictureNames(fetched.document, { diagram: shown?.diagram ?? null, ...size, flat: view === '2d', facing: view !== '2d' && (labels ?? 'billboard') === 'billboard', ...(shapes !== undefined || layer !== undefined ? { framed: named } : {}) })
+  if (names) lines.push(names)
+  const litStep = staged && time === undefined && part !== 'load' && layer === undefined && shapes === undefined ? stepCloseIn(fetched.document, { scenario, beat: beat ?? 1, diagram: shown?.diagram ?? null }) : null
+  if (litStep) lines.push(litStep)
+  return lines
 }
 
 export const INSTRUCTIONS = `${NAME.display} draws software-architecture, workflow and AI-software-factory diagrams that can be walked around in 3D: shapes on layers that stack in space, connectors within and between layers.
@@ -1323,23 +1405,9 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
           }
         }
         const size = { width: width ?? SCREENSHOT.width, height: height ?? SCREENSHOT.height }
-        const exportOptions: ExportRequestOptions = { ...size, mode: view ?? '3d' }
-        if (camera !== undefined) exportOptions.view = camera
-        if (diagram !== undefined) exportOptions.diagram = diagram
-        if (layer !== undefined) exportOptions.layer = layer
-        if (shapes !== undefined) exportOptions.shapes = shapes
-        if (view !== '2d') exportOptions.labelMode = labels ?? 'billboard'
         const staged = [scenario, beat, time, part, whatIf, lens, work].some((given) => given !== undefined)
-        if (staged) {
-          if (scenario !== undefined) exportOptions.scenario = scenario
-          if (time !== undefined) exportOptions.time = time
-          else exportOptions.beat = (beat ?? 1) - 1
-          if (part !== undefined) exportOptions.part = part
-          if (whatIf !== undefined && !isNone(whatIf)) exportOptions.whatIf = whatIf
-          if (lens !== undefined) exportOptions.lens = lens
-          if (work !== undefined) exportOptions.work = work === 'first' ? 'lead' : work
-        }
-        const running = staged ? workOfPictureText({ scenario, time, beat, part, whatIf, lens, work }) : ''
+        const asked = { view, camera, layer, shapes, labels, diagram, scenario, beat, time, part, whatIf, lens, work }
+        const exportOptions = pictureOptions(asked, size, staged)
         let file
         try {
           file = await client.export(name, 'png', exportOptions)
@@ -1348,31 +1416,9 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
           if (beat === undefined || !(error instanceof ServerError) || error.steps === undefined) throw error
           throw new Error(noSuchStep('"beat"', beat, error.steps, scenario ? show(scenario) : 'the first scenario', ' Leave "beat" out for a picture of the stage.', error.following), { cause: error })
         }
-        const closeUp = layer !== undefined ? `, layer ${show(layer)} alone` : shapes !== undefined ? `, closed in on ${shapes.length} ${shapes.length === 1 ? 'shape' : 'shapes'}` : ''
         // What the picture cannot be trusted to show at this size, in words: which diagram it is of, the check of THAT diagram, and what this picture does to names.
         const [checked, fetched] = await Promise.all([client.check(name), client.get(name)])
-        const shown = diagram === undefined ? undefined : [...checked.checked, ...checked.notChecked].find((row) => row.diagram === diagram || row.name === diagram)
-        const lines = [
-          `${pictureOfText(name, shown)} in the ${view === '2d' ? '2D view, from above' : `3D view${camera ? ` (${camera})` : ''}`}${closeUp}${running}, ${size.width} x ${size.height}. To keep a picture as a file, use export_diagram.`,
-        ]
-        if (staged) lines.push(...leadSaid(fetched.document, part))
-        const inside = shown?.diagram ? (fetched.document.diagrams?.[shown.diagram] ?? fetched.document) : fetched.document
-        const xs = Object.values(inside.nodes).flatMap((node) => [node.position.x - node.size.width / 2, node.position.x + node.size.width / 2])
-        if (layer === undefined && shapes === undefined && xs.length > 0 && Math.max(...xs) - Math.min(...xs) > READABLE_SPAN) {
-          lines.push('This diagram is wide, so labels are small here: look closer with "layer" (one layer at a time) or "shapes".')
-          if (namesShownLying(exportOptions.labelMode, { mode: view, camera, views: inside.views }, fetched.document)) lines.push(LYING_NAMES_ARE_SMALL)
-        }
-        const findings = checked.findings.filter((finding) => (finding.diagram ?? null) === (shown?.diagram ?? null))
-        lines.push(findings.length === 0 ? 'The check finds nothing wrong with how it is drawn.' : `The check finds:\n${findings.slice(0, 12).map((finding) => `- ${finding.message}`).join('\n')}${findings.length > 12 ? `\n- and ${findings.length - 12} more (check_diagram lists them all).` : ''}`)
-        if (checked.findings.length > findings.length) lines.push(`${checked.findings.length - findings.length} more in other diagrams: check_diagram.`)
-        // The names in THIS picture: small ones drawn again beside their shapes (flat), or standing on plates (3D). No finding: said with the picture.
-        const plain = (words: string): string => words.replace(/\s+/g, ' ').trim().toLowerCase()
-        const named = (node: { id: string; label: string; layerId: string }): boolean =>
-          shapes !== undefined ? shapes.some((one) => one === node.id || plain(one) === plain(node.label)) : inside.layers.some((one) => one.id === node.layerId && (one.id === layer || one.name === layer))
-        const names = staged ? null : pictureNames(fetched.document, { diagram: shown?.diagram ?? null, ...size, flat: view === '2d', facing: view !== '2d' && (labels ?? 'billboard') === 'billboard', ...(shapes !== undefined || layer !== undefined ? { framed: named } : {}) })
-        if (names) lines.push(names)
-        const litStep = staged && time === undefined && part !== 'load' && layer === undefined && shapes === undefined ? stepCloseIn(fetched.document, { scenario, beat: beat ?? 1, diagram: shown?.diagram ?? null }) : null
-        if (litStep) lines.push(litStep)
+        const lines = pictureLines(name, asked, size, staged, exportOptions, checked, fetched)
         return {
           content: [
             { type: 'image', data: Buffer.from(file.bytes).toString('base64'), mimeType: 'image/png' },

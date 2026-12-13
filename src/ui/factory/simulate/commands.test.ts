@@ -1641,15 +1641,16 @@ describe('the two chords of the card, pressed (ai-factory-toc.md, T4.4 and check
 })
 
 describe('the very first opening (a fresh copy of the view: “the first time” is its own memory)', () => {
+  let openings = 0
+
   it('brings the view’s tab forward only in place of Design, and never takes the agent’s chat away', async () => {
     for (const [showing, then] of [['agent', 'agent'], ['design', 'view'], ['view', 'view']] as const) {
-      // A fresh copy of the view, with the stores it then reads. Nothing after this test uses the old copies' registrations.
-      vi.resetModules()
-      const fresh = await import('./enter')
-      const freshUI = (await import('../../../store/uiStore')).useUI
-      freshUI.setState({ appMode: 'factory', factoryView: 'simulate', sidePanel: showing })
+      // A fresh copy of the view's own module, taken by a query of its own: what it imports is what this file has.
+      const fresh = (await import(/* @vite-ignore */ `./enter?opening=${++openings}`)) as typeof import('./enter')
+      // The side panel on the screen with both parts of Design: a panel that is put away would answer for the tab.
+      useUI.setState({ appMode: 'factory', factoryView: 'simulate', showUI: true, panels: { layers: true, inspector: true }, sidePanel: showing })
       fresh.enter()
-      expect(freshUI.getState().sidePanel, showing).toBe(then)
+      expect(ui().sidePanel, showing).toBe(then)
       fresh.leave()
     }
   })

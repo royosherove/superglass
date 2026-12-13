@@ -1,12 +1,13 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
-import { homeLoopCount, homeLoopHeights, openApp, ui, viewAtRest } from './helpers.ts'
-import { pressChord } from './keys.ts'
+import { homeLoopCount, homeLoopHeights, homeLoopTravellers, openApp, ui, viewAtRest } from './helpers.ts'
+import { PLAY_KEY, pressChord } from './keys.ts'
 
 /**
  * Loops in the 3D view: each is its arch, from the top of its end to the top of its home, and its shadow: a thin
- * dashed line on the floor of its home's layer, straight under the arch. An arrowhead lies at the end of the
- * dashed line and one stands where the arch lands. The example is five loops inside each other at one home.
+ * dashed curve on the floor of its home's layer, the arch laid on its side, where the flat view draws the way out.
+ * An arrowhead lies at the end of the dashed curve and one stands where the arch lands. The example is five loops
+ * inside each other at one home.
  */
 
 const LOOPS = ['h_checks', 'h_ci', 'h_review', 'h_ticket', 'h_approver']
@@ -74,7 +75,7 @@ const shadowLines = (page: Page): Promise<string[]> =>
 
 /**
  * What the stage draws of the shadow of a loop: its pieces, each from one point [x, y, z] to another; where the
- * loop goes out to on the floor: the first point of its dashed line, which begins on the side of its end; and how
+ * loop goes out to on the floor: the last point of its dashed curve, which runs from its home to its end; and how
  * the one dashed line of its sheaf is drawn, with its width in pixels of the page where the stage measures the
  * lines of a sheaf, at the first point of its line of loops.
  */
@@ -89,7 +90,8 @@ const shadowOf = (page: Page, id: string) =>
     const piecesOf = (all: Float32Array, first: number, count: number) =>
       Array.from({ length: count }, (_, at) => ({ from: Array.from(all.slice((first + at) * 6, (first + at) * 6 + 3)), to: Array.from(all.slice((first + at) * 6 + 3, (first + at + 1) * 6)) }))
     const pieces = piecesOf(line.geometry.attributes.instanceStart.data.array, stands.firstShadow, stands.shadows)
-    const wayOutEnd = pieces[0].from
+    const floor = pieces[0].from[1]
+    const wayOutEnd = pieces.filter(({ from, to }) => from[1] === floor && to[1] === floor).at(-1)!.to
     const camera = bridge.root!.camera
     camera.updateMatrixWorld()
     const rect = bridge.root!.gl.domElement.getBoundingClientRect()
@@ -168,7 +170,7 @@ test('the 3D view draws each loop with its way back as an arch, a longer loop hi
   expect(errors).toEqual([])
 })
 
-test('in the 3D view each arch stands over its dashed shadow, a loop between two layers has a line from the end of its dashed line to its end, and the flat view has none', async ({ page }) => {
+test('in the 3D view each arch has its dashed shadow on the floor, a loop between two layers has a line from the end of its dashed line to its end, and the flat view has none', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 })
   const errors = await openApp(page, 'sample=loops-nested&mode=3d')
   await viewAtRest(page)
@@ -184,17 +186,11 @@ test('in the 3D view each arch stands over its dashed shadow, a loop between two
   for (const id of LOOPS) {
     const heights = await homeLoopHeights(page, id)
     const shadow = await shadowOf(page, id)
-    // The shadow lies on the floor, under every piece of the arch, but for one piece: it stands upright from the arch down to the shadow.
+    // The shadow lies on the floor, lower than every piece of the arch: on one layer no piece of it stands upright.
     const floor = shadow.wayOutEnd[1]
     expect(floor).toBeLessThan(heights!.lowest)
-    const risen = shadow.pieces.filter(({ from, to }) => from[1] !== floor || to[1] !== floor)
     expect(shadow.pieces.length, `the shadow of ${id}`).toBeGreaterThanOrEqual(2)
-    expect(risen, `the upright piece of ${id}`).toHaveLength(1)
-    const [{ from: top, to: foot }] = risen
-    expect([foot[0], foot[1], foot[2]]).toEqual([top[0], floor, top[2]])
-    // Its top is the middle of the arch: the arch is drawn in straight pieces, which pass within a unit under it.
-    expect(top[1]).toBeGreaterThan(floor + 20)
-    expect(top[1]).toBeLessThan(heights!.highest + 1)
+    expect(shadow.pieces.filter(({ from, to }) => from[1] !== floor || to[1] !== floor), `the upright pieces of ${id}`).toEqual([])
     // A dashed line, on the page no thinner than any line, with a dash of four and a gap of three of its widths.
     expect(shadow.dashed).toBe(true)
     expect(shadow.widthOnPage).toBeGreaterThan(MIN_LINE_PX - 0.05)
@@ -202,7 +198,7 @@ test('in the 3D view each arch stands over its dashed shadow, a loop between two
     expect(shadow.gap / shadow.width).toBeCloseTo(3, 3)
   }
 
-  // A home on the first layer and its end on the layer above, to the east: one piece stands upright where the dashed line ends on the side of the end, up to the base of the end.
+  // A home on the first layer and its end on the layer above, to the east: one piece stands upright from the middle of the arch down to the floor, and one where the dashed line ends on the side of the end, up to the base of the end.
   const { spread, lift } = await layTwoLayers(page)
   await viewAtRest(page)
   await expect.poll(() => homeLoopCount(page)).toBe(1)
@@ -210,6 +206,9 @@ test('in the 3D view each arch stands over its dashed shadow, a loop between two
   expect(between.wayOutEnd[0]).toBeGreaterThan(200)
   expect(between.wayOutEnd[1]).toBeLessThan((await homeLoopHeights(page, 'h_up'))!.lowest)
   expect(between.pieces.at(-1)).toEqual({ from: between.wayOutEnd, to: [between.wayOutEnd[0], spread + lift, between.wayOutEnd[2]] })
+  const [underMiddle, ...others] = between.pieces.slice(0, -1).filter(({ from, to }) => from[1] !== to[1])
+  expect(others).toEqual([])
+  expect([underMiddle.to[0], underMiddle.to[1], underMiddle.to[2]]).toEqual([underMiddle.from[0], between.wayOutEnd[1], underMiddle.from[2]])
 
   // The flat view has no line of shadows.
   await page.evaluate(() => window.__app.useUI.getState().setViewMode('2d'))
@@ -248,10 +247,13 @@ const archOf = (page: Page, id: string) =>
     return { points: points as Point[], middle: [x, y, z] as Point, middleOnPage: onPage(x, y, z) }
   }, id)
 
-/** How far a place is beside the straight line between two others, seen from above. */
-function beside([x, , z]: Point, [fromX, , fromZ]: Point, [toX, , toZ]: Point): number {
-  return Math.abs((x - fromX) * (toZ - fromZ) - (z - fromZ) * (toX - fromX)) / Math.hypot(toX - fromX, toZ - fromZ)
+/** How far a place is beside the straight line between two others, seen from above: more than nothing on one side of it, less on the other. */
+function aside([x, , z]: Point, [fromX, , fromZ]: Point, [toX, , toZ]: Point): number {
+  return ((x - fromX) * (toZ - fromZ) - (z - fromZ) * (toX - fromX)) / Math.hypot(toX - fromX, toZ - fromZ)
 }
+
+/** How far a place is beside the straight line between two others, seen from above, on either side. */
+const beside = (place: Point, from: Point, to: Point): number => Math.abs(aside(place, from, to))
 
 /** How far a place is from the nearest straight piece of a line of points. */
 function offLine(place: Point, line: Point[]): number {
@@ -319,7 +321,7 @@ test('in the 3D view the arch of a loop stands upright on its layer, in the exam
     return id
   }
 
-  /** The arch of the loop stands upright, its shadow lies straight under it, and a click finds it where it stands. */
+  /** The arch of the loop stands upright, its shadow lies beside it as a curve, and a click finds it where it stands. */
   const standsUpright = async (id: string, tops: 'level' | 'unlike') => {
     const { points, middle, middleOnPage } = await archOf(page, id)
     const shadow = await shadowOf(page, id)
@@ -333,18 +335,20 @@ test('in the 3D view the arch of a loop stands upright on its layer, in the exam
     expect(Math.abs(leaves[1] - lands[1]) > 100).toBe(tops === 'unlike')
     expect(Math.min(leaves[1], lands[1])).toBeGreaterThan(floor)
 
-    // Seen from above the shadow lies on the line between the two feet. One upright piece stands half-way between them and ends on the arch, which is drawn in straight pieces that pass within a unit of it.
+    // Between two layers one upright piece stands half-way between the two feet and ends on the arch, which is drawn in straight pieces that pass within a unit of it; on one layer there is none.
     const halfWay = [(leaves[0] + lands[0]) / 2, (leaves[2] + lands[2]) / 2]
     const upright = shadow.pieces.filter(({ from, to }) => from[0] === to[0] && from[2] === to[2] && Math.hypot(from[0] - halfWay[0], from[2] - halfWay[1]) < 0.01)
-    expect(upright).toHaveLength(1)
-    expect(upright[0].to[1]).toBe(floor)
-    expect(offLine(upright[0].from as Point, points)).toBeLessThan(1)
-    const lying = shadow.pieces.filter(({ from, to }) => from[1] === to[1])
-    expect(lying.length).toBeGreaterThan(0)
-    for (const { from, to } of lying) {
-      expect(beside(from as Point, leaves, lands)).toBeLessThan(0.01)
-      expect(beside(to as Point, leaves, lands)).toBeLessThan(0.01)
+    expect(upright).toHaveLength(tops === 'level' ? 0 : 1)
+    for (const { from, to } of upright) {
+      expect(to[1]).toBe(floor)
+      expect(offLine(from as Point, points)).toBeLessThan(1)
     }
+    // Seen from above the shadow is a curve on one side of the line between the two feet, and bows out further than five units.
+    const lying = shadow.pieces.filter(({ from, to }) => from[1] === to[1])
+    expect(lying.length).toBeGreaterThan(8)
+    const sides = lying.flatMap(({ from, to }) => [aside(from as Point, leaves, lands), aside(to as Point, leaves, lands)])
+    expect(sides.every((side) => side * sides[0] > 0)).toBe(true)
+    expect(Math.max(...sides.map(Math.abs))).toBeGreaterThan(5)
 
     // A click on the middle of the arch picks the loop; a click over it, further off than the reach of a click, picks none.
     await page.mouse.click(middleOnPage.x, middleOnPage.y)
@@ -364,14 +368,18 @@ test('in the 3D view the arch of a loop stands upright on its layer, in the exam
   expect(errors).toEqual([])
 })
 
-/** Where each piece of the line that the stage draws of a loop begins, [x, y, z]. */
-const lineOf = (page: Page, id: string) =>
+/** The pieces of the line that the stage draws of a loop, each from one point [x, y, z] to another. */
+const linePieces = (page: Page, id: string) =>
   page.evaluate((loopId) => {
     const loops = (window.__app.bridge.root!.scene as unknown as { getObjectByName(name: string): LoopsWithShadows }).getObjectByName('home-loops')
     const stands = loops.userData.homeLoopsDrawn.get(loopId)!
     const all = loops.getObjectByName(`home-loop-lines:${stands.sheaf}`)!.geometry.attributes.instanceStart.data.array
-    return Array.from({ length: stands.pieces }, (_, at) => Array.from(all.slice((stands.firstPiece + at) * 6, (stands.firstPiece + at) * 6 + 3)) as Point)
+    const point = (at: number) => Array.from(all.slice(at, at + 3)) as Point
+    return Array.from({ length: stands.pieces }, (_, at): [Point, Point] => [point((stands.firstPiece + at) * 6), point((stands.firstPiece + at) * 6 + 3)])
   }, id)
+
+/** Where each piece of the line that the stage draws of a loop begins, [x, y, z]. */
+const lineOf = async (page: Page, id: string) => (await linePieces(page, id)).map(([from]) => from)
 
 /** Where the tip of each arrowhead that the stage draws on a loop stands, [x, y, z]. */
 const headTips = (page: Page, id: string) =>
@@ -387,7 +395,7 @@ const headTips = (page: Page, id: string) =>
     return Array.from({ length: stands.heads }, (_, at) => Array.from(placed.slice((stands.firstHead + at) * 16 + 12, (stands.firstHead + at) * 16 + 15)) as Point)
   }, id)
 
-test('in the 3D view a loop is its arch and the dashed line on the floor under it, with an arrowhead at each end, and the flat view draws the whole ring again', async ({ page }) => {
+test('in the 3D view a loop is its arch and the dashed line on the floor beside it, with an arrowhead at each end, and the flat view draws the whole ring again', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 })
   const errors = await openApp(page, 'sample=loops-nested&mode=3d')
   await viewAtRest(page)
@@ -406,7 +414,7 @@ test('in the 3D view a loop is its arch and the dashed line on the floor under i
     // The dashed line lies on the floor, and each piece of it there has a length.
     const lying = shadow.pieces.filter(({ from, to }) => from[1] === floor && to[1] === floor)
     expect(lying.length, `the dashed line of ${id}`).toBeGreaterThan(0)
-    for (const { from, to } of lying) expect(apart(from, to)).toBeGreaterThan(1)
+    for (const { from, to } of lying) expect(apart(from, to)).toBeGreaterThan(0)
     // Two arrowheads: one lies at the end of the dashed line, on the side of the end, and one stands where the arch lands on the home.
     const tips = await headTips(page, id)
     expect(tips, `the arrowheads of ${id}`).toHaveLength(2)
@@ -415,7 +423,7 @@ test('in the 3D view a loop is its arch and the dashed line on the floor under i
     expect(apart(tips[1], lands)).toBeLessThan(0.01)
   }
 
-  // The flat view: each loop is its whole ring again, at one height, with a half on either side of where its dashed line lay.
+  // The flat view: each loop is its whole ring again, at one height, with a half on either side of the line between the two feet of its arch.
   await page.evaluate(() => window.__app.useUI.getState().setViewMode('2d'))
   await viewAtRest(page)
   await expect.poll(() => homeLoopCount(page)).toBe(LOOPS.length)
@@ -476,5 +484,57 @@ test('in the 3D view two hundred loops at one shape take no more draw calls than
   const few = await callsWith(24)
   const many = await callsWith(200)
   expect(many).toBeLessThanOrEqual(few)
+  expect(errors).toEqual([])
+})
+
+test('in the 3D view the dashed line of an arch is the arch laid on its side: a curve on the floor that the way out of the flat view covers, and the arrowheads that travel go out along it', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  const errors = await openApp(page, 'app=basic&sample=five-loops&mode=3d')
+  await viewAtRest(page)
+  await expect.poll(() => homeLoopCount(page)).toBe(5)
+  const ids = await page.evaluate(() => [...(window.__app.bridge.root!.scene as unknown as { getObjectByName(name: string): LoopsWithShadows }).getObjectByName('home-loops').userData.homeLoopsDrawn.keys()])
+  const curves: Record<string, { points: Point[]; side: number; feet: [Point, Point] }> = {}
+  let floor = 0
+
+  for (const id of ids) {
+    const { points } = await archOf(page, id)
+    const shadow = await shadowOf(page, id)
+    const feet: [Point, Point] = [points[0], points[points.length - 1]]
+    floor = shadow.wayOutEnd[1]
+    // The loop stands on one layer: every piece of its shadow lies on the floor and has a length, and none stands upright.
+    expect(shadow.pieces.every(({ from, to }) => from[1] === floor && to[1] === floor), `the shadow of ${id}`).toBe(true)
+    for (const { from, to } of shadow.pieces) expect(Math.hypot(to[0] - from[0], to[2] - from[2])).toBeGreaterThan(0)
+    // A curve on one side of the straight line between the two feet of the arch, which bows out further than five units.
+    const curve = shadow.pieces.flatMap(({ from, to }) => [from as Point, to as Point])
+    const sides = curve.map((point) => aside(point, ...feet))
+    expect(sides.every((side) => side * sides[0] > 0), `the curve of ${id} on one side`).toBe(true)
+    expect(Math.max(...sides.map(Math.abs)), `how far the curve of ${id} bows out`).toBeGreaterThan(5)
+    // The arrowhead on the floor has its tip where the curve ends.
+    const [onFloor] = await headTips(page, id)
+    expect(Math.hypot(onFloor[0] - shadow.wayOutEnd[0], onFloor[1] - shadow.wayOutEnd[1], onFloor[2] - shadow.wayOutEnd[2])).toBeLessThan(0.01)
+    curves[id] = { points: curve, side: Math.sign(sides[0]), feet }
+  }
+
+  // Play: the arrowheads that travel at the height of the dashed lines lie on the curve of one of the five loops.
+  const dashed = Object.values(curves).map(({ points }) => points)
+  const offCurves = ({ x, y, z }: { x: number; y: number; z: number }): number =>
+    Math.min(...dashed.flatMap((points) => points.flatMap((from, at) => (at % 2 ? [] : [offLine([x, y, z], [from, points[at + 1]])]))))
+  const onTheFloor = async () => (await homeLoopTravellers(page)).tips.filter(({ y }) => y === floor)
+  await page.keyboard.press(PLAY_KEY)
+  await expect.poll(async () => (await onTheFloor()).length).toBeGreaterThan(0)
+  for (const tip of await onTheFloor()) expect(offCurves(tip)).toBeLessThan(1)
+  await page.keyboard.press(PLAY_KEY)
+  await expect.poll(async () => (await homeLoopTravellers(page)).count).toBe(0)
+
+  // The key 2: no line of shadows, and the flat loop covers every point that the dashed line had, on the half that is its way out.
+  await page.keyboard.press('2')
+  await viewAtRest(page)
+  await expect.poll(() => homeLoopCount(page)).toBe(5)
+  expect(await shadowLines(page)).toEqual([])
+  for (const id of ids) {
+    const { points, side, feet } = curves[id]
+    const wayOut = (await linePieces(page, id)).filter((piece) => piece.every((point) => aside(point, ...feet) * side > 0))
+    for (const [x, , z] of points) expect(Math.min(...wayOut.map((piece) => offLine([x, piece[0][1], z], piece))), `a point of the dashed line of ${id} on the flat loop`).toBeLessThan(0.5)
+  }
   expect(errors).toEqual([])
 })

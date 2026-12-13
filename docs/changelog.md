@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- In the 3D view, the dashed line on the floor of a loop is now a curve beside its arch: the arch laid on its
+  side. It lies where the 2D view draws the way out of the loop, so Play runs out along the same curve in both
+  views and comes back over the arch. The curve wears the colour of its arch, a little quieter. To see it, open
+  "One change, five loops" from File, Browse examples and switch to 3D.
 - The microphone now goes on by itself after the list of commands: open the list with Ctrl+K (Cmd+K on a Mac) or /
   while the app is listening, and it listens again when the list closes, unless the row you chose opens a dialog or
   the browser would ask you again for the microphone. Then, and after any other dialog, press the microphone to go on.
@@ -90,7 +94,7 @@
   follow it.
 - A drawing made with `superglass new --from-open-factory` shows the stages in one row from left to right,
   what starts the work above them, and the workers and the factory below.
-- In the 3D view, a loop is drawn as its arch and the thin dashed line on the floor under it. An arrowhead at
+- In the 3D view, a loop is drawn as its arch and the thin dashed line on the floor beside it. An arrowhead at
   each end shows which way it runs, and a click on the arch or on the dashed line picks the loop.
 - The microphone beside Send in the agent chat is now there on a plain diagram (Basic) too, not only in AI
   factory, so the simple UI shows it without a switch to AI factory. "Talk to the agent" and "How the app
@@ -111,7 +115,7 @@
   the drawing. Open an example with phases, such as "A release, rolled out in steps", and press Next phase: the
   new shapes are in sight at once.
 - In the 3D view, the arch of a loop stands straight up from its layer, however far apart its two shapes are,
-  with its dashed line on the floor right under it.
+  with its dashed line on the floor beside it.
 - File, Browse examples has a new tab, "Factory specs", right after "AI factories". The two examples of the
   Abstract bindings pack, "One station, filled two ways" and "Abstract factories with phases", moved there
   from "AI factories".
@@ -121,7 +125,7 @@
   like the first one appears there with a loop to it, ready for you to type its name, and one Undo takes both
   away. Without the key, the same drop still opens the list of shapes and joins the one you choose with a
   connector.
-- Play now moves the small arrowheads along loops in the 3D view too: out along the floor under the arch and
+- Play now moves the small arrowheads along loops in the 3D view too: out along the floor beside the arch and
   back over it. A diagram that has loops and no connectors plays in both views.
 - When you install a pack with `superglass pack install` while the app is open, go back to the app: a card says
   New pack installed and shows the name of the pack in a small box of its own. Click it to see the pack in My
@@ -191,7 +195,7 @@
   installed it with `superglass pack install`. The words "copied by hand" after the name are gone.
 - Zoomed out, the title of a zone that opens a diagram stays clear of the mark in the zone's corner: a long
   line breaks before the mark, in the flat view and in 3D. Try the example Where a bike share runs.
-- In the 3D view, each loop has a thin dashed line on the floor under its arch. A loop between two layers also
+- In the 3D view, each loop has a thin dashed line on the floor beside its arch. A loop between two layers also
   has a thin dashed line from the end of that line up or down to the shape it reaches. When you zoom out in
   the 3D view, the lines of loops stay thicker than before, so they are easier to see.
 - The marker on what is selected can appear only after you go to an item: in Settings, under Look, set Appears

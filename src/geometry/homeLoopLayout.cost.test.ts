@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { unrotateLocal } from '../model/geometry'
 import type { ArchDocument, NodeItem, ShapeKind, Vec2 } from '../model/types'
 import { LIMITS } from '../model/validate'
-import { quickestOf } from '../testing/time'
+import { quickestOf, steadyMs } from '../testing/time'
 import { HOME_LOOP_RULES as RULES, layoutHomeLoops } from './homeLoopLayout'
 import { nodeFootprint, outlineExit, pointInOutline } from './outline'
 import { drawingOf, movedTo, sameNumbers } from './testing/homeLoops'
@@ -190,14 +190,14 @@ describe('the widths of loops', () => {
 /** The same drawing with every shape a new object: nothing that was kept of it answers. */
 const afresh = (doc: ArchDocument): ArchDocument => ({ ...doc, nodes: Object.fromEntries(Object.entries(doc.nodes).map(([id, node]) => [id, { ...node }])) })
 
-/** How long the layout takes: the quickest of these runs in ms, each on a drawing of its own that was made before the clock began. */
-const quickest = (drawings: ArchDocument[]): number => quickestOf(drawings.length, (run) => void layoutHomeLoops(drawings[run]))
+/** How long the layout takes: the quickest of these runs in ms, each on a drawing of its own that was made before the clock began; on the wall's clock where none is named. */
+const quickest = (drawings: ArchDocument[], clock?: () => number): number => quickestOf(drawings.length, (run) => void layoutHomeLoops(drawings[run]), clock)
 
 /** How long the layout takes after one shape moved: the drawing laid once, then the quickest of this many moves, each to a place of its own. */
-function quickestMove(doc: ArchDocument, shape: string, moves = 5): number {
+function quickestMove(doc: ArchDocument, shape: string, moves = 5, clock?: () => number): number {
   layoutHomeLoops(doc)
   const { x, z } = doc.nodes[shape].position
-  return quickest(Array.from({ length: moves }, (_, run) => movedTo(doc, shape, x + 7 * (run + 1), z - 5 * (run + 1))))
+  return quickest(Array.from({ length: moves }, (_, run) => movedTo(doc, shape, x + 7 * (run + 1), z - 5 * (run + 1))), clock)
 }
 
 /** One home with this many ends round it, a loop to each. */
@@ -249,14 +249,19 @@ describe('what laying loops costs', () => {
     expect(quickestMove(doc, 's500')).toBeLessThan(16)
   })
 
-  // The move takes about 20 ms where it was measured; the bound is three times that, and the least of twelve
-  // moves is read, so that a slower or a busy machine does not turn the row red.
-  it('the worst that a file can bring is laid in under 400 ms, and in under 64 ms after its busiest shape moved', () => {
-    const busiest: [ArchDocument, string][] = [[fan(LIMITS.loops), 'h'], [row(LIMITS.loops), 'h'], [hubs(LIMITS.loops), 'h0']]
-    for (const [doc, shape] of busiest) {
-      expect(Object.keys(doc.loops ?? {})).toHaveLength(LIMITS.loops)
-      expect(quickest([afresh(doc), afresh(doc), afresh(doc)])).toBeLessThan(400)
-      expect(quickestMove(doc, shape, 12)).toBeLessThan(64)
+  // Held: how the time grows with the number of loops, the worst that a file can bring against a tenth of it, both
+  // on the processor's clock. Where it was measured the worst took about 200 ms to lay and 20 ms after a move.
+  it('ten times the loops take under 25 times as long to lay, and to lay again after the busiest shape moved', () => {
+    const copies = (doc: ArchDocument, runs: number): ArchDocument[] => Array.from({ length: runs }, () => afresh(doc))
+    const busiest: [(loops: number) => ArchDocument, string][] = [[fan, 'h'], [row, 'h'], [hubs, 'h0']]
+    for (const [drawing, shape] of busiest) {
+      const [many, few] = [drawing(LIMITS.loops), drawing(LIMITS.loops / 10)]
+      expect(Object.keys(many.loops ?? {})).toHaveLength(LIMITS.loops)
+      const laid = [quickest(copies(many, 5), steadyMs), quickest(copies(few, 12), steadyMs)]
+      const moved = [quickestMove(many, shape, 12, steadyMs), quickestMove(few, shape, 12, steadyMs)]
+      for (const [what, [ofMany, ofFew]] of [['laid', laid], ['after a move', moved]] as const) {
+        expect(ofMany / ofFew, `${drawing.name}, ${what}: ${ofMany.toFixed(1)} ms against ${ofFew.toFixed(2)} ms`).toBeLessThan(25)
+      }
     }
   })
 })

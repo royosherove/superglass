@@ -2,7 +2,7 @@ import { nodeBaseY, nodeTopY } from '../model/geometry'
 import { gapAbove, ROOM_AIR } from '../model/layerRoom'
 import { isLayerVisible, layerElevation } from '../model/layers'
 import type { ArchDocument, ID, NodeItem, Vec3 } from '../model/types'
-import { goesRoundItsPair, ringPoint, shownSpans, wayBackOutside, withoutName } from './homeLoopLayout'
+import { goesRoundItsPair, ringPoint, wayBackOutside } from './homeLoopLayout'
 import type { HomeLoopSpan, LaidHomeLoop } from './homeLoopLayout'
 
 /**
@@ -80,8 +80,8 @@ const alongArch = (turn: number): number => (1 - Math.cos(turn)) / 2
  * turn goes, slowly at the feet and fastest half-way (`alongArch`): seen from the side the arch is then half an
  * ellipse on its two feet, and of two arches from one shape the longer and higher one stays outside the other.
  * An arch that winds round its pair stands over its ring instead. The place is written into `at`, and what it
- * gains for a unit of the angle into `gains`: x and z alone. The one place for it: the arch, the line on the
- * floor under it and whoever looks for either read it here.
+ * gains for a unit of the angle into `gains`: x and z alone. The one place for it: the arch and whoever looks
+ * for it read it here.
  */
 export function underArchAt(laid: LaidHomeLoop, { from, to, winds }: ArchSpan, angle: number, at: Vec3, gains: Vec3): void {
   if (winds) {
@@ -151,27 +151,4 @@ export function archPoints(laid: LaidHomeLoop, home: NodeItem, end: NodeItem, he
 export function archMiddle(laid: LaidHomeLoop, home: NodeItem, end: NodeItem, heights: ArchHeights): Vec3 | null {
   const outside = archSpan(laid, home, end)
   return outside && onArch(laid, outside, heights, (outside.from + outside.to) / 2)
-}
-
-/** The two tips of a loop, as the angles of a ring: a straight line from its end to its home is a ring of no width between them. */
-const FROM_END_TO_HOME: HomeLoopSpan = { from: 2 * Math.PI, to: 3 * Math.PI }
-
-/**
- * The stretches of the line on the floor under an arch that are drawn, as angles of its way back: the straight
- * line from foot to foot, less where it would cross the name under either shape. Under an arch that winds round
- * its pair: the way back as the flat view draws it.
- */
-export function underArchSpans(laid: LaidHomeLoop, home: NodeItem, end: NodeItem, outside: ArchSpan): HomeLoopSpan[] {
-  if (outside.winds) return shownSpans(laid, home, end).wayBack
-  const [leaves, lands] = [ringPoint(laid, outside.from), ringPoint(laid, outside.to)]
-  const rx = Math.hypot(leaves.x - lands.x, leaves.z - lands.z) / 2
-  if (!(rx > 0)) return []
-  const along = { x: (leaves.x - lands.x) / (2 * rx), z: (leaves.z - lands.z) / (2 * rx) }
-  const line = { centre: { x: (leaves.x + lands.x) / 2, z: (leaves.z + lands.z) / 2 }, along, across: { x: -along.z, z: along.x }, rx, ry: 0 }
-  // A ring of no width is as far along its line at an angle as the arch is at the same part of its half turn.
-  const angleOver = (turn: number): number => {
-    const share = Math.acos(Math.cos(turn)) / Math.PI
-    return (1 - share) * outside.from + share * outside.to
-  }
-  return withoutName(withoutName([FROM_END_TO_HOME], line, home), line, end).map(({ from, to }) => ({ from: angleOver(from), to: angleOver(to) }))
 }

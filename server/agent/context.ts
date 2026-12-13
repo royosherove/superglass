@@ -360,6 +360,60 @@ function buildFinds(doc: ArchDocument, scenario: Scenario, ui: FactoryUi | null)
   return { toFix: counted.toFix, hints: counted.hints ?? read?.hints ?? 0, say: read !== null && read.toFix === counted.toFix ? read.say : [] }
 }
 
+/** Where the playhead of the person's stage is, as the sentence of their stage ends; nothing where their tab has no run. */
+function playheadSaid(ui: FactoryUi, inHand: Scenario): string {
+  // Where the playhead is, in the words of the app's status bar: the clock counts whole minutes, so within
+  // the first hour the time in does too ("Mon 09:41, 41 min in"). Without a run there is no playhead to tell.
+  let playhead = ''
+  if (ui.run.status !== 'none') {
+    const told = ui.time >= 60 && ui.time < 3600 ? Math.floor(ui.time / 60) * 60 : ui.time
+    // A step is a hop of a told scenario. A scenario that is not told stops at the hops of the piece of work
+    // being followed. Either is where the playhead rests only where stepping is the motion: Build and Story.
+    // Where it moves in time (Simulate, Observe, Bottleneck) the moment is all there is to say, as the
+    // read-out on the person's screen and get_view say it there: a load has no steps, and the number a tab
+    // still reports is of the lead's step that moment has passed ("step 7", five days into a week's load).
+    let stop = ''
+    if (ui.beat >= 0 && inSteps(ui)) stop = inHand.steps.length > 0 ? ` (step ${ui.beat + 1})` : ` (hop ${ui.beat + 1} of the piece of work being followed)`
+    const where = ui.beat < 0 && ui.time < 0.5 ? 'the start' : `${formatClock(inHand.clock, ui.time)}, ${formatSpan(told)} in${stop}`
+    playhead = `: ${ui.playing ? 'playing, now' : 'paused'} at ${where}`
+  }
+  return playhead
+}
+
+/** How many things Build finds to fix, and the first of them in Build's words; nothing where they could not be read. */
+function buildFindsSaid(found: BuildFinds | null): string {
+  let finds = ''
+  if (found !== null) {
+    // Advice's lowest level reads "Ideas" in Build's dock and in get_factory's text (3.2, 8.6): the same word here.
+    const ideas = found.hints > 0 ? ` and has ${things(found.hints, 'idea')}` : ''
+    finds = `Build finds ${found.toFix > 0 ? `${things(found.toFix, 'thing')} to fix` : 'nothing to fix'}${ideas}`
+    // Which they are, the first three in Build's words: get_factory lists them all, with
+    // their fixes by name. In quotes, as every name out of a document is: a sentence of Build's has the labels of
+    // shapes in it.
+    const said = found.say.slice(0, MOST_FINDINGS).map((sentence, index) => (found.say.length > 1 ? `(${index + 1}) ` : '') + quoted(sentence.trim().replace(/[.:;]+$/, ''), MOST_SENTENCE))
+    if (found.say.length > MOST_FINDINGS) said.push(`and ${found.say.length - MOST_FINDINGS} more`)
+    finds += said.length > 0 ? `: ${said.join('; ')}.` : '.'
+  }
+  return finds
+}
+
+/** The run on the person's stage, by what their tab says of it; nothing for a tab that is not in the AI factory interface. */
+function runOnStageSaid(ui: FactoryUi | null, inFactory: boolean): string {
+  let run = ''
+  if (ui && inFactory) {
+    const said = ui.run.headline.replace(/[.…\s]+$/, '')
+    const headline = said ? `: ${said}.` : '.'
+    // A recorded run is somebody's real system: the tab says that one is there and nothing of it (docs/traces.md),
+    // and the agent is told as much, in place of a headline.
+    if (said === IMPORT_WORDS.headline) run = IMPORT_WORDS.onStage
+    else if (ui.run.status === 'ready') run = `Run on their stage${headline}`
+    else if (ui.run.status === 'old') run = `Run on their stage, out of date since the factory or the scenario changed${headline}`
+    else if (ui.run.status === 'working') run = 'The run on their stage is being worked out.'
+    else run = 'No run is on their stage yet.'
+  }
+  return run
+}
+
 /**
  * The lines about the diagram as a factory (docs/design/ai-factory-core.md, 7.6; docs/design/ai-factory-spec.md,
  * 12.4), at most seven: its scenarios by name; the view, the scenario in hand with the part of it, the what-if and
@@ -391,21 +445,7 @@ function factoryLines(document: ArchDocument, ui: FactoryUi | null): string[] {
     if (ui && inFactory) {
       const builtIn = BUILT_IN_SCENARIOS.some((scenario) => scenario.id === inHand.id)
       const which = builtIn ? `the built-in scenario ${quoted(inHand.name)}${own.length === 0 ? ' (this diagram has no scenario of its own yet)' : ''}` : `the scenario ${scenarioNamed(inHand)}`
-      // Where the playhead is, in the words of the app's status bar: the clock counts whole minutes, so within
-      // the first hour the time in does too ("Mon 09:41, 41 min in"). Without a run there is no playhead to tell.
-      let playhead = ''
-      if (ui.run.status !== 'none') {
-        const told = ui.time >= 60 && ui.time < 3600 ? Math.floor(ui.time / 60) * 60 : ui.time
-        // A step is a hop of a told scenario. A scenario that is not told stops at the hops of the piece of work
-        // being followed. Either is where the playhead rests only where stepping is the motion: Build and Story.
-        // Where it moves in time (Simulate, Observe, Bottleneck) the moment is all there is to say, as the
-        // read-out on the person's screen and get_view say it there: a load has no steps, and the number a tab
-        // still reports is of the lead's step that moment has passed ("step 7", five days into a week's load).
-        let stop = ''
-        if (ui.beat >= 0 && inSteps(ui)) stop = inHand.steps.length > 0 ? ` (step ${ui.beat + 1})` : ` (hop ${ui.beat + 1} of the piece of work being followed)`
-        const where = ui.beat < 0 && ui.time < 0.5 ? 'the start' : `${formatClock(inHand.clock, ui.time)}, ${formatSpan(told)} in${stop}`
-        playhead = `: ${ui.playing ? 'playing, now' : 'paused'} at ${where}`
-      }
+      const playhead = playheadSaid(ui, inHand)
       // What is on their stage, each only when there is something to say (12.4): the part of the scenario, the
       // what-if, the lens, the piece of work that is followed, and whether they present.
       const tour = isTour(inHand) && ui.part !== 'load'
@@ -442,35 +482,13 @@ function factoryLines(document: ArchDocument, ui: FactoryUi | null): string[] {
     }
 
     const found = buildFinds(doc, inHand, ui)
-    let finds = ''
-    if (found !== null) {
-      // Advice's lowest level reads "Ideas" in Build's dock and in get_factory's text (3.2, 8.6): the same word here.
-      const ideas = found.hints > 0 ? ` and has ${things(found.hints, 'idea')}` : ''
-      finds = `Build finds ${found.toFix > 0 ? `${things(found.toFix, 'thing')} to fix` : 'nothing to fix'}${ideas}`
-      // Which they are, the first three in Build's words: get_factory lists them all, with
-      // their fixes by name. In quotes, as every name out of a document is: a sentence of Build's has the labels of
-      // shapes in it.
-      const said = found.say.slice(0, MOST_FINDINGS).map((sentence, index) => (found.say.length > 1 ? `(${index + 1}) ` : '') + quoted(sentence.trim().replace(/[.:;]+$/, ''), MOST_SENTENCE))
-      if (found.say.length > MOST_FINDINGS) said.push(`and ${found.say.length - MOST_FINDINGS} more`)
-      finds += said.length > 0 ? `: ${said.join('; ')}.` : '.'
-    }
+    const finds = buildFindsSaid(found)
     // The runs kept in the diagram, by name: what a run can be compared with, and how full the list is
     // (get_factory names them too, and not how many places are left). A run the agent keeps past the last place
     // takes the oldest away.
     const held = factoryOf(doc).kept.slice(-FACTORY_LIMITS.kept)
     const kept = held.length > 0 ? `Runs kept in this diagram (${held.length} of ${FACTORY_LIMITS.kept} at most): ${held.map((entry) => quoted(entry.name, LIMITS.name)).join(', ')}.` : ''
-    let run = ''
-    if (ui && inFactory) {
-      const said = ui.run.headline.replace(/[.…\s]+$/, '')
-      const headline = said ? `: ${said}.` : '.'
-      // A recorded run is somebody's real system: the tab says that one is there and nothing of it (docs/traces.md),
-      // and the agent is told as much, in place of a headline.
-      if (said === IMPORT_WORDS.headline) run = IMPORT_WORDS.onStage
-      else if (ui.run.status === 'ready') run = `Run on their stage${headline}`
-      else if (ui.run.status === 'old') run = `Run on their stage, out of date since the factory or the scenario changed${headline}`
-      else if (ui.run.status === 'working') run = 'The run on their stage is being worked out.'
-      else run = 'No run is on their stage yet.'
-    }
+    const run = runOnStageSaid(ui, inFactory)
     const last = [run, kept, finds].filter(Boolean).join(' ')
     if (last) lines.push(last)
     return lines

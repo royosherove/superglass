@@ -40,13 +40,14 @@ function piecesOf(drawn: HomeLoopSheaves, id: string): [Vec3, Vec3][] {
   return Array.from({ length: pieces }, (_, piece) => [end((firstPiece + piece) * PIECE_NUMBERS), end((firstPiece + piece) * PIECE_NUMBERS + 3)])
 }
 
-/** The middle of the highest piece of a loop's arch, and a place of its dashed line on the floor: a quarter of the way along its first piece. */
+/** The middle of the highest piece of a loop's arch, and a place of its dashed line on the floor: the middle of its middle piece, where the curve runs along the line between its two shapes. */
 function onArch(drawn: HomeLoopSheaves, id: string): { apex: Vec3; floor: Vec3 } {
   const middle = ([from, to]: [Vec3, Vec3]): Vec3 => ({ x: (from.x + to.x) / 2, y: (from.y + to.y) / 2, z: (from.z + to.z) / 2 })
   const middles = piecesOf(drawn, id).map(middle)
   const { shadows } = sheafOf(drawn, id)
-  const first = (drawn.standing.get(id) as { firstShadow: number }).firstShadow * PIECE_NUMBERS
-  const along = (at: number): number => shadows[first + at] + (shadows[first + 3 + at] - shadows[first + at]) / 4
+  const stands = drawn.standing.get(id) as { firstShadow: number; shadows: number }
+  const first = (stands.firstShadow + Math.floor(stands.shadows / 2)) * PIECE_NUMBERS
+  const along = (at: number): number => (shadows[first + at] + shadows[first + 3 + at]) / 2
   return { apex: middles.reduce((highest, one) => (one.y > highest.y ? one : highest)), floor: { x: along(0), y: along(1), z: along(2) } }
 }
 
@@ -188,7 +189,7 @@ describe('the loop that a slanted line of sight passes, as the 3D view draws it'
     expect(onTheFloor?.id).toBe('home>end')
     // The answer names the piece of the dashed line, where it lies.
     expect(onTheFloor?.piece.every((end) => end.y === floor.y)).toBe(true)
-    // The dashed line runs east to west: a sight line that passes beside it is found within the reach and not beyond.
+    // About its middle the dashed curve runs east to west: a sight line that passes beside it is found within the reach and not beyond.
     const south = { x: 0, y: -0.6, z: -0.8 }
     const off = (by: number): Vec3 => ({ x: floor.x, y: floor.y + by / 0.8, z: floor.z })
     expect(homeLoopAt(drawn, through(off(6), 7, south), all)?.id).toBe('home>end')
@@ -198,12 +199,15 @@ describe('the loop that a slanted line of sight passes, as the 3D view draws it'
     const up = (by: number): Vec3 => ({ x: apex.x, y: apex.y + by / 0.6, z: apex.z })
     expect(homeLoopAt(drawn, through(up(6), 7, steep), all)?.id).toBe('home>end')
     expect(homeLoopAt(drawn, through(up(8.5), 7, steep), all)).toBeNull()
-    // Where the flat view draws the way out nothing of the loop is drawn: seen at a slant from the far side and straight down, that place is far from its lines.
+    // The curve lies where the flat view draws the way out, far to one side of the line between the two feet of the arch.
     const wayOut = ringPoint(layoutHomeLoops(pair()).get('home>end')!, 1.5 * Math.PI)
-    expect(Math.abs(wayOut.z - floor.z)).toBeGreaterThan(50)
-    expect(homeLoopAt(drawn, through({ x: wayOut.x, y: floor.y, z: wayOut.z }, 7, { x: 0, y: -0.6, z: 0.8 }), all)).toBeNull()
-    expect(homeLoopAt(drawn, over(wayOut.x, wayOut.z), all)).toBeNull()
-    // Straight down that place is under the arch, and the arch over it answers.
+    expect(Math.hypot(wayOut.x - floor.x, wayOut.z - floor.z)).toBeLessThan(10)
+    expect(Math.abs(floor.z - apex.z)).toBeGreaterThan(50)
+    // On the floor between the curve and that line nothing of the loop is drawn: seen at a slant that comes over the curve and passes no arch, and straight down.
+    const between = { x: floor.x, y: floor.y, z: (floor.z + apex.z) / 2 }
+    expect(homeLoopAt(drawn, through(between, 7, { x: 0, y: -0.6, z: 0.8 * Math.sign(apex.z - floor.z) }), all)).toBeNull()
+    expect(homeLoopAt(drawn, over(between.x, between.z), all)).toBeNull()
+    // Straight down onto the line between the two feet the arch over it answers.
     expect(homeLoopAt(drawn, over(apex.x, apex.z), all)?.id).toBe('home>end')
     expect(homeLoopAt(drawn, through(apex), () => false)).toBeNull()
   })

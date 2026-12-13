@@ -10,7 +10,8 @@ import { ELEMENTS, quoted, withoutComments } from './testing/quotedTexts'
  * A connector from a shape to itself is not called a loop where a person or an agent reads: its button says
  * "Logic", and a sentence says "a connector from a shape to itself". The word "loop" belongs to the loop that a
  * person pulls out of a shape. Held by the sources: the word in a text of the app, the server, the command line,
- * the MCP process, a page or the skill is red, but in a file of the list below, which says what its word means.
+ * the MCP process, a page or the skill is red, but in a file of the list below, which says what its word means,
+ * and in an example of the loops, which says it of the loop itself.
  *
  * What is read: the texts between quotation marks of a source file (a .tsx file whole, for the text of its
  * elements), and every line of any other file. Not read: comments, tests, and a word that is part of an id
@@ -77,8 +78,15 @@ const KEPT: Record<string, Kept> = Object.fromEntries([
     'src/samples/testing.ts',
   ]),
   ...kept('the loop itself, the line from a shape out to another and back: what it is called in a saved SVG, PDF or deck', ['src/export/flat/homeLoops.ts'], /Loop from /),
-  ...kept('the loop itself, the line from a shape out to another and back: the tab and the examples that show it', ['src/samples/categories.ts', 'src/samples/loops/failedRun.ts', 'src/samples/loops/fiveLoops.ts', 'src/samples/loops/fromProduction.ts', 'src/samples/loops/innerLoop.ts', 'src/samples/loops/kit.ts', 'src/samples/loops/reviewByRisk.ts']),
+  ...kept('the loop itself, the line from a shape out to another and back: the tab that shows it', ['src/samples/categories.ts']),
 ])
+
+/** The folder of the loop examples: a file there may say the word of the loop itself, and adds no line to the list above. Still red there: a line that also says "to itself" or "to themselves", the words of a connector from a shape to itself. */
+const LOOP_EXAMPLES = { under: 'src/samples/loops/', why: 'the loop itself, the line from a shape out to another and back: the examples that show it, and their kit', never: /\bto (?:itself|themselves)\b/i }
+const inLoopExamples = (file: string) => file.startsWith(LOOP_EXAMPLES.under)
+
+/** Whether a line of a file that says the word is red. */
+const isRed = (file: string, says: string): boolean => (file in KEPT ? KEPT[file].only?.test(says) === false : !inLoopExamples(file) || LOOP_EXAMPLES.never.test(says))
 
 /** Where a file says the word: the line's number and the line. */
 function saidIn(file: string, text: string): { line: number; says: string }[] {
@@ -117,15 +125,24 @@ describe('the word loop', () => {
   it('no sentence that a person or an agent reads calls a connector from a shape to itself a loop: a file that says the word of something else is in the list with what it means', () => {
     // Reading nothing is no pass: the walk holds the app, the server, the command line, the MCP process, a page and the skill.
     expect([...SAID.keys()]).toEqual(expect.arrayContaining(['src/api/ops.ts', 'server/agent/context.ts', 'cli/vocabulary.ts', 'mcp/server.ts', 'docs/api.md', 'README.md', 'skills/superglass/reference.md']))
-    const red = [...SAID].flatMap(([file, said]) => said.filter(({ says }) => !(file in KEPT) || KEPT[file].only?.test(says) === false).map(({ line, says }) => `${file}:${line}: ${says.slice(0, 200)}`))
+    const red = [...SAID].flatMap(([file, said]) => said.filter(({ says }) => isRed(file, says)).map(({ line, says }) => `${file}:${line}: ${says.slice(0, 200)}`))
     expect(red).toEqual([])
+  })
+
+  it('an example of the loops may say the word with no line of the list, but not of a connector from a shape to itself, and not from one folder up', () => {
+    const text = "export const title = 'The loop that runs the tests again'\nexport const wrong = 'a loop from a shape to itself'"
+    const redLines = (file: string) => saidIn(file, text).filter(({ says }) => isRed(file, says)).map(({ line }) => line)
+    expect(redLines('src/samples/loops/madeUp.ts')).toEqual([2])
+    expect(redLines('src/samples/madeUp.ts')).toEqual([1, 2])
   })
 
   it('the button of a connector from a shape to itself does not say the word', () => {
     expect(LOOP_WORD).not.toMatch(/loop/i)
   })
 
-  it('every file of the list still says the word: a file that has left it leaves the list', () => {
-    expect(Object.keys(KEPT).filter((file) => (SAID.get(file) ?? []).length === 0)).toEqual([])
+  it('every file of the list still says the word, and so does a file of the folder of the loop examples: what has left the word leaves the list', () => {
+    const silent = (file: string) => (SAID.get(file) ?? []).length === 0
+    expect(Object.keys(KEPT).filter(silent)).toEqual([])
+    expect([...SAID.keys()].filter((file) => inLoopExamples(file) && !silent(file))).not.toEqual([])
   })
 })

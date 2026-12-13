@@ -349,6 +349,60 @@ export function importInFlags(message: string): string {
     .replace(/^"trace": "costliest" has/, '--trace costliest has')
 }
 
+/**
+ * The request that the flags of run ask for, read before a diagram is opened. Of two flags that are both wrong,
+ * the one that is read first here is the one refused.
+ */
+export function runWritten(args: Parsed, scenario: string | undefined): Record<string, unknown> {
+  // The request as the API takes it; the one reader of run requests checks it, wherever the run is worked out.
+  const written: Record<string, unknown> = {}
+  if (scenario !== undefined) written.scenario = scenario
+  const part = oneOf(text(args, 'part'), '--part', ['lead', 'load'] as const)
+  if (part !== undefined) written.part = part
+  const whatIf = text(args, 'what-if')
+  if (whatIf !== undefined) {
+    if (whatIf.trim() === '') throw new UsageError('--what-if needs the name of one of the scenario\'s what-ifs, or none.', 'run')
+    written.whatIf = isNone(whatIf) ? 'none' : whatIf
+  }
+  const seed = number(text(args, 'seed'), '--seed', { integer: true })
+  if (seed !== undefined) written.seed = seed
+  const phase = text(args, 'phase')
+  if (phase !== undefined) written.phase = phase
+  // How many lucks to count over: a whole number, as the API takes it. One that is out of range is refused by
+  // the one reader of run requests, in its sentence; what is no whole number at all, here, in the same words.
+  const lucks = text(args, 'lucks')
+  if (lucks !== undefined) {
+    const count = lucks.trim() === '' ? Number.NaN : Number(lucks)
+    if (!Number.isInteger(count)) throw new UsageError(`--lucks must be a whole number from 2 to 200, not ${show(lucks)}.`, 'run')
+    written.lucks = count
+  }
+  if (flag(args, 'as-drawn')) written.asDrawn = true
+  const compare = text(args, 'compare')
+  if (compare !== undefined) written.compare = /^as[\s-]?drawn$/i.test(compare.trim()) ? 'asDrawn' : /^no[\s-]?what[\s-]?if$/i.test(compare.trim()) ? 'noWhatIf' : compare
+  const keep = text(args, 'keep')
+  if (keep !== undefined) {
+    if (keep.trim() === '') throw new UsageError('--keep needs a name to keep the run under.', 'run')
+    written.keep = keep
+  }
+  const trace = text(args, 'trace')
+  if (trace !== undefined) {
+    const work = workNamed(trace)
+    if (work === undefined) throw new UsageError(`--trace must be one of ${WORK_WORDS.join(', ')}, or the number of a piece of work; got ${show(trace)}.`, 'run')
+    written.trace = work
+  }
+  // The three of the bottleneck: as the API takes them; a moment is seconds, or the word.
+  if (flag(args, 'plays')) written.plays = true
+  if (flag(args, 'prove')) written.prove = true
+  const at = text(args, 'at')
+  if (at !== undefined) {
+    const moment = at.trim().toLowerCase()
+    const seconds = moment === '' || moment === 'worst' ? Number.NaN : Number(moment)
+    if (moment !== 'worst' && !(Number.isFinite(seconds) && seconds >= 0)) throw new UsageError(`--at must be a moment of the run in seconds (0 or more), or worst; got ${show(at)}.`, 'run')
+    written.at = moment === 'worst' ? 'worst' : seconds
+  }
+  return written
+}
+
 const runCommand: Command = {
   name: 'run',
   group: 'Factory',
@@ -464,52 +518,7 @@ Examples
   positionals: [1, 2],
   run: async (ctx, args) => {
     const [diagram, scenario] = args.positionals
-    // The request as the API takes it; the one reader of run requests checks it, wherever the run is worked out.
-    const written: Record<string, unknown> = {}
-    if (scenario !== undefined) written.scenario = scenario
-    const part = oneOf(text(args, 'part'), '--part', ['lead', 'load'] as const)
-    if (part !== undefined) written.part = part
-    const whatIf = text(args, 'what-if')
-    if (whatIf !== undefined) {
-      if (whatIf.trim() === '') throw new UsageError('--what-if needs the name of one of the scenario\'s what-ifs, or none.', 'run')
-      written.whatIf = isNone(whatIf) ? 'none' : whatIf
-    }
-    const seed = number(text(args, 'seed'), '--seed', { integer: true })
-    if (seed !== undefined) written.seed = seed
-    const phase = text(args, 'phase')
-    if (phase !== undefined) written.phase = phase
-    // How many lucks to count over: a whole number, as the API takes it. One that is out of range is refused by
-    // the one reader of run requests, in its sentence; what is no whole number at all, here, in the same words.
-    const lucks = text(args, 'lucks')
-    if (lucks !== undefined) {
-      const count = lucks.trim() === '' ? Number.NaN : Number(lucks)
-      if (!Number.isInteger(count)) throw new UsageError(`--lucks must be a whole number from 2 to 200, not ${show(lucks)}.`, 'run')
-      written.lucks = count
-    }
-    if (flag(args, 'as-drawn')) written.asDrawn = true
-    const compare = text(args, 'compare')
-    if (compare !== undefined) written.compare = /^as[\s-]?drawn$/i.test(compare.trim()) ? 'asDrawn' : /^no[\s-]?what[\s-]?if$/i.test(compare.trim()) ? 'noWhatIf' : compare
-    const keep = text(args, 'keep')
-    if (keep !== undefined) {
-      if (keep.trim() === '') throw new UsageError('--keep needs a name to keep the run under.', 'run')
-      written.keep = keep
-    }
-    const trace = text(args, 'trace')
-    if (trace !== undefined) {
-      const work = workNamed(trace)
-      if (work === undefined) throw new UsageError(`--trace must be one of ${WORK_WORDS.join(', ')}, or the number of a piece of work; got ${show(trace)}.`, 'run')
-      written.trace = work
-    }
-    // The three of the bottleneck: as the API takes them; a moment is seconds, or the word.
-    if (flag(args, 'plays')) written.plays = true
-    if (flag(args, 'prove')) written.prove = true
-    const at = text(args, 'at')
-    if (at !== undefined) {
-      const moment = at.trim().toLowerCase()
-      const seconds = moment === '' || moment === 'worst' ? Number.NaN : Number(moment)
-      if (moment !== 'worst' && !(Number.isFinite(seconds) && seconds >= 0)) throw new UsageError(`--at must be a moment of the run in seconds (0 or more), or worst; got ${show(at)}.`, 'run')
-      written.at = moment === 'worst' ? 'worst' : seconds
-    }
+    const written = runWritten(args, scenario)
     // A recorded run (docs/traces.md): the trace file is read by this command, on this machine, and the run is
     // read here too (`importRun`), also where the diagram lives on a server: the trace never goes through
     // `handle.run`. It is named by its base name, never by its path.

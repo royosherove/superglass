@@ -29,16 +29,19 @@ import { countRuns, SLICE_EVENTS } from './work'
  * row's other half, that no frame is held up while forty are worked out, is a browser's to say: it is measured
  * on a build of the app (the feature's brief, "For the checker", 7).
  *
- * A time measured while the machine is full proves nothing against anybody, and a unit
- * suite runs a test worker on every core. So the loop's three times are held at TWICE the row's (`SLACK`: 10 s,
- * 16 s and 24 s), and each test prints what it measured beside the row's own number and
- * the load average. Alone on the test machine the three take about 3 s, 5.5 s and 8 s; with a worker on each of
- * 64 cores of a machine that other work shared they took 7 to 8 s, 9 to 10 s and 12 to 14 s. The row itself is
+ * What is held here of the loop's three times is how much work the forty are, counted in slices: the loop gives
+ * way once after each slice that did not end its run and once after each run, so its pauses are its slices, the
+ * same number at every run. At `SLICE_MS` a slice the row's 5 s, 8 s and 12 s have room for 333, 533 and 800
+ * slices. How long the forty take is the machine's: each test prints it, with the time that a slice took and the
+ * load average, and holds none of it. The row itself is
  * held where it is promised: in a browser, on a build of the app (the feature's brief, "For the checker", 7).
  */
 
-/** How many times the row's number a time of the worker's loop may take in a unit suite. */
-const SLACK = 2
+/** How long a slice is reckoned to take, in ms: what work.ts says of `SLICE_EVENTS`, a slice of the heaviest shipped load. */
+const SLICE_MS = 15
+
+/** How many slices have room in this many ms of the row. */
+const slicesIn = (ms: number): number => Math.floor(ms / SLICE_MS)
 
 const load = (): string => `at a load of ${loadavg()[0].toFixed(0)}`
 
@@ -51,18 +54,32 @@ function loadOf(sample: string, scenarioName: string, whatIfName?: string): { do
   return { doc, graph: readFactory(doc), scenario, whatIf }
 }
 
-/** The forty asks of a load as the page sends them, and how long the worker's loop takes for them, in milliseconds. */
-async function forty(graph: FactoryGraph, scenario: Scenario, whatIf?: string): Promise<{ ms: number; summaries: Map<number, LuckSummary> }> {
+/** What the worker's loop took for forty runs: its slices, and its time in milliseconds. */
+interface Took {
+  slices: number
+  ms: number
+}
+
+/** What a test prints of forty runs: their slices beside the row's room, and their time with what a slice took. */
+const tookWords = ({ slices, ms }: Took, rowMs: number): string => `${slices} slices of ${slicesIn(rowMs)}; ${(ms / 1000).toFixed(2)} s, ${(ms / slices).toFixed(1)} ms a slice`
+
+/** The forty asks of a load as the page sends them, and what the worker's loop takes for them. */
+async function forty(graph: FactoryGraph, scenario: Scenario, whatIf?: string): Promise<Took & { summaries: Map<number, LuckSummary> }> {
   const first = scenario.clock.seed
   const asks: RunAsk[] = Array.from({ length: LUCKS }, (_, index) => ({ key: first + index, options: whatIf === undefined ? { seed: first + index } : { seed: first + index, whatIf } }))
   const summaries = new Map<number, LuckSummary>()
-  const from = performance.now()
+  let slices = 0
   // The worker's own pause between two slices is a message to itself: here, a turn of the microtask queue.
-  const whole = await countRuns(graph, scenario, asks, { each: (key, summary) => void (summary && summaries.set(key as number, summary)), pause: () => Promise.resolve() })
+  const pause = (): Promise<void> => {
+    slices++
+    return Promise.resolve()
+  }
+  const from = performance.now()
+  const whole = await countRuns(graph, scenario, asks, { each: (key, summary) => void (summary && summaries.set(key as number, summary)), pause })
   const ms = performance.now() - from
   expect(whole).toBe(true)
   expect(summaries.size).toBe(LUCKS)
-  return { ms, summaries }
+  return { slices, ms, summaries }
 }
 
 describe('the budget of forty runs: the worker\'s loop', () => {
@@ -70,23 +87,24 @@ describe('the budget of forty runs: the worker\'s loop', () => {
     expect(SLICE_EVENTS).toBe(2000)
   })
 
-  it('forty runs of the reference\'s largest load, "A thousand agents on a hundred computers", are in within twice the row\'s 5 s', async () => {
+  it(`forty runs of the reference's largest load, "A thousand agents on a hundred computers", are at most the ${slicesIn(5000)} slices that fit in the row's 5 s`, async () => {
     const { graph, scenario } = loadOf('agent-platform-2027', 'A thousand agents on a hundred computers')
     // A later ask: the engine has worked a run of this load out before (the first ask also starts the worker).
     summaryOf(graph, scenario, { seed: scenario.clock.seed })
-    const { ms } = await forty(graph, scenario)
-    console.info(`forty runs of the swarm: ${(ms / 1000).toFixed(2)} s of 5 s, ${load()}`)
-    expect(ms, `${(ms / 1000).toFixed(2)} s, ${load()}`).toBeLessThan(SLACK * 5000)
+    const swarm = await forty(graph, scenario)
+    console.info(`forty runs of the swarm: ${tookWords(swarm, 5000)}, ${load()}`)
+    expect(swarm.slices).toBeLessThanOrEqual(slicesIn(5000))
   }, 120_000)
 
-  it('forty of the heaviest shipped load, the tickets with "Twice the tickets", are in within twice the row\'s 8 s, and the forty with no what-if beside them within twice its 12 s', async () => {
+  it(`forty of the heaviest shipped load, the tickets with "Twice the tickets", are at most the ${slicesIn(8000)} slices that fit in the row's 8 s, and with the forty with no what-if beside them the ${slicesIn(12_000)} slices that fit in its 12 s`, async () => {
     const { graph, scenario, whatIf } = loadOf('ticket-to-pull-request', 'A ticket becomes a merged pull request', 'Twice the tickets')
     summaryOf(graph, scenario, { seed: scenario.clock.seed, whatIf })
     const withIt = await forty(graph, scenario, whatIf)
     const without = await forty(graph, scenario)
-    console.info(`forty runs of twice the tickets: ${(withIt.ms / 1000).toFixed(2)} s of 8 s; with the forty with no what-if: ${((withIt.ms + without.ms) / 1000).toFixed(2)} s of 12 s, ${load()}`)
-    expect(withIt.ms, `${(withIt.ms / 1000).toFixed(2)} s, ${load()}`).toBeLessThan(SLACK * 8000)
-    expect(withIt.ms + without.ms, `${((withIt.ms + without.ms) / 1000).toFixed(2)} s, ${load()}`).toBeLessThan(SLACK * 12_000)
+    const both: Took = { slices: withIt.slices + without.slices, ms: withIt.ms + without.ms }
+    console.info(`forty runs of twice the tickets: ${tookWords(withIt, 8000)}; with the forty with no what-if: ${tookWords(both, 12_000)}, ${load()}`)
+    expect(withIt.slices).toBeLessThanOrEqual(slicesIn(8000))
+    expect(both.slices).toBeLessThanOrEqual(slicesIn(12_000))
     // What the page holds of them: summaries, under 2 KB a luck, and nothing of a record.
     for (const summary of [...withIt.summaries.values(), ...without.summaries.values()]) {
       expect(JSON.stringify(summary).length).toBeLessThan(2048)

@@ -49,8 +49,9 @@ function offUprightArch(laid: TravelledLoop['laid'], arch: ArchedWayBack | undef
 
 /**
  * Whether the line of sight passes the whole loop by, further than its reach, by one sum. Seen from above the
- * drawn line is straight pieces inside the ring of the loop, at most `sag` off it, and, where its way back stands
- * up as an upright arch, on the straight line between the two feet of the arch; all of it between the height of
+ * drawn line is straight pieces inside the ring of the loop, at most `sag` off it (its dashed curve on the floor
+ * too), and, where its way back stands up as an upright arch, on the straight line between the two feet of the
+ * arch; all of it between the height of
  * its floor and its top. Seen from above, what of the line of sight runs between those two heights is a stretch,
  * a point where the sight is straight down: its middle is held against the ring on the ring's own axes, which
  * never measures more than how far the middle is from the ring, and against the line between the feet. A place
@@ -125,7 +126,7 @@ const nearest: NearestPiece = { gap: Infinity, points: new Float32Array(0), firs
 
 /**
  * The drawn loop whose line the pointer's line of sight passes nearest, within its reach, or null: in the flat
- * view, where the sight is straight down, and in the 3D view, on the arch and on the dashed line under it alike.
+ * view, where the sight is straight down, and in the 3D view, on the arch and on its dashed line on the floor alike.
  * It reads what the sheaves keep of each drawn loop (how it lies, its two heights, the pieces of its line and of
  * its shadow as they are drawn) and asks no outline: so a loop is found only on the stretches that are drawn of
  * it, not under its two shapes and not in the gap at a name. The reach is asked at the piece that passes nearest. A loop that `reacts` says

@@ -277,20 +277,24 @@ describe('a loop as the 3D view draws it', () => {
     }
   })
 
-  it('the arrowhead of the arch stands at its last point, on the home, along its last piece, and the other lies on the floor at the end of the dashed line, pointing at the end', () => {
-    const { drawn } = standing(400, 0)
+  it('the arrowhead of the arch stands at its last point, on the home, along its last piece, and the other lies on the floor with its tip where the dashed curve ends at the end, pointing along the curve into the end', () => {
+    const { doc, laid, drawn } = standing(400, 0)
     expect(drawn.heads).toHaveLength(2)
     const size = arrowSize(HOME_LOOP_LOOK.width)
-    // The dashed line begins at the end of the loop, which stands to the east: its first piece runs from there toward the home.
-    const [atEnd, towardHome] = drawn.shadow!.pieces
-    const along = Math.hypot(atEnd.x - towardHome.x, atEnd.z - towardHome.z)
+    // The dashed curve runs from the home to the end, which stands to the east: its last piece ends on the outline of the end.
+    const [towardEnd, atEnd] = drawn.shadow!.pieces.slice(-2)
+    const along = Math.hypot(atEnd.x - towardEnd.x, atEnd.z - towardEnd.z)
     const out = drawn.heads[0]
     expect(out.at).toEqual(atEnd)
     expect(out.at.y).toBe(HOME_LOOP_LOOK.lift)
-    expect(out.direction.x).toBeCloseTo((atEnd.x - towardHome.x) / along, 9)
+    // It points the way the ring runs at its tip: nearly along the last piece, and into the end.
+    const [ahead, behind] = [ringPoint(laid, drawn.arch!.floor.at(-1)!.to + 1e-6), ringPoint(laid, drawn.arch!.floor.at(-1)!.to - 1e-6)]
+    const runs = Math.hypot(ahead.x - behind.x, ahead.z - behind.z)
+    expect(out.direction.x).toBeCloseTo((ahead.x - behind.x) / runs, 5)
     expect(out.direction.y).toBe(0)
-    expect(out.direction.z).toBeCloseTo((atEnd.z - towardHome.z) / along, 9)
-    expect(out.direction.x).toBeGreaterThan(0.9)
+    expect(out.direction.z).toBeCloseTo((ahead.z - behind.z) / runs, 5)
+    expect((out.direction.x * (atEnd.x - towardEnd.x) + out.direction.z * (atEnd.z - towardEnd.z)) / along).toBeGreaterThan(0.99)
+    expect(out.direction.x * (doc.nodes.e.position.x - atEnd.x) + out.direction.z * (doc.nodes.e.position.z - atEnd.z)).toBeGreaterThan(0)
     expect(out).toMatchObject({ kind: 'arrow', length: size.length, width: size.width, thickness: headThickness(size.width, 0) })
     const [before, last] = drawn.segments.slice(-2)
     const landing = drawn.heads[1]
@@ -304,22 +308,24 @@ describe('a loop as the 3D view draws it', () => {
     expect(landing).toMatchObject({ kind: 'arrow', length: size.length, width: size.width, thickness: headThickness(size.width, Math.abs(landing.direction.y)) })
   })
 
-  it('every number of the arrowhead on the dashed line is finite, and none stands on a piece shorter than the arrowhead, so none on a piece of no length', () => {
-    // Two shapes side by side, from nearly touching to far apart: between near ones the dashed line from foot to foot is shorter than an arrowhead.
+  it('every number of the arrowhead on the dashed line is finite, and none stands where the last stretch of the curve is shorter than the arrowhead', () => {
+    // Two shapes side by side, from nearly touching to far apart: between near ones the curve from outline to outline is shorter than an arrowhead.
     const { length } = arrowSize(HOME_LOOP_LOOK.width)
     let [short, long] = [0, 0]
     for (let x = 122; x <= 400; x += 2) {
       const { laid, drawn } = standing(x, 0)
       for (const { at, direction } of drawn.heads) expect([at.x, at.y, at.z, direction.x, direction.y, direction.z].every(Number.isFinite)).toBe(true)
-      if (!drawn.arch || laid.rx < HOME_LOOP_LOOK.leastHeadRx) continue
-      const [atEnd, towardHome] = drawn.shadow!.pieces
+      const last = drawn.arch?.floor.at(-1)
+      if (!last || laid.rx < HOME_LOOP_LOOK.leastHeadRx) continue
       const lying = drawn.heads.filter(({ at }) => at.y === HOME_LOOP_LOOK.lift)
-      if (Math.hypot(atEnd.x - towardHome.x, atEnd.z - towardHome.z) < length) {
+      const stretch = spanSegments(laid, [last], HOME_LOOP_LOOK.lift)
+      const runs = stretch.reduce((sum, point, at) => (at % 2 ? sum + Math.hypot(point.x - stretch[at - 1].x, point.z - stretch[at - 1].z) : sum), 0)
+      if (runs < length) {
         short++
         expect(lying).toEqual([])
-      } else {
+      } else if (runs > 1.1 * length) {
         long++
-        expect(lying.map(({ at }) => at)).toEqual([atEnd])
+        expect(lying.map(({ at }) => at)).toEqual([stretch.at(-1)])
       }
     }
     expect(short).toBeGreaterThan(0)
@@ -333,66 +339,71 @@ describe('a loop as the 3D view draws it', () => {
     expect(Math.max(...drawn.segments.map((point) => point.y))).toBeGreaterThan(28)
   })
 
-  it('the shadow of an arch lies straight under it at the height of the way out, with its gaps at the names', () => {
-    // A home of the house with its name under it and an end south of it: the straight line from foot to foot runs through the name.
-    const cut = [0, 60, -60, 150, -150]
-      .map((x) => {
-        const doc = drawingOf([{ id: 'h', x: 0, z: 0 }, { id: 'e', x, z: 400 }], [['h', 'e']])
+  it('the shadow of an arch is the arch laid on its side: it lies on the floor where the flat view draws the way out, from the home to the end, with its gaps at the names', () => {
+    // A home of the house with its name under it and an end beside or below it: the way out of one of them runs through the name.
+    const cut = [0, 60, -60, 150, -150, 400, -400]
+      .flatMap((x) => [400, 150, 0].map((z) => ({ x, z })))
+      .filter(({ x, z }) => x !== 0 || z !== 0)
+      .map(({ x, z }) => {
+        const doc = drawingOf([{ id: 'h', x: 0, z: 0 }, { id: 'e', x, z }], [['h', 'e']])
         doc.nodes.h = createNode({ id: 'h', layerId: doc.layers[0].id, concept: 'ephemeral-agent', x: 0, z: 0, label: 'Coding agent' })
         const laid = layoutHomeLoops(doc).get('h>e') as LaidHomeLoop
         return { doc, laid, drawn: archedHomeLoop(laid, doc.nodes.h, doc.nodes.e, '#41e0ff', '#101820', 0, archHeights(doc, laid)) }
       })
-      .find(({ drawn }) => drawn.arch !== undefined && (drawn.arch.under.length !== 1 || drawn.arch.under[0].to < drawn.arch.outside.to))!
+      .find(({ drawn }) => drawn.arch !== undefined && drawn.arch.floor.length > 1)!
     expect(cut).toBeDefined()
     const { doc, laid, drawn } = cut
+    // Point for point what the flat view draws of the way out, at the same height: the half of the ring that the arch is not.
+    const flat = drawnHomeLoop(laid, doc.nodes.h, doc.nodes.e, '#41e0ff', '#101820', 0)
+    const wayOut = shownSpans(laid, doc.nodes.h, doc.nodes.e).wayOut
+    const line = spanSegments(laid, wayOut, HOME_LOOP_LOOK.lift)
+    expect(drawn.arch!.floor).toEqual(wayOut)
+    expect(drawn.shadow!.pieces).toEqual(line)
+    expect(flat.segments.slice(0, line.length)).toEqual(line)
+    expect(line.every((point) => point.y === HOME_LOOP_LOOK.lift)).toBe(true)
+    // It bows out to one side of the straight line between the two feet of the arch, further than a few units, and never lies on it.
     const arch = archPoints(laid, doc.nodes.h, doc.nodes.e, archHeights(doc, laid), Math.PI / piecesOfHalf(laid))
     const [leaves, lands] = [arch[0], arch.at(-1)!]
     const apart = Math.hypot(lands.x - leaves.x, lands.z - leaves.z)
-    // All of the shadow but its one upright piece: straight pieces at the height of the way out, each on the line from foot to foot.
-    const line = drawn.shadow!.pieces.slice(0, -2)
-    expect(line.length).toBeGreaterThan(0)
-    expect(line.every((point) => point.y === HOME_LOOP_LOOK.lift)).toBe(true)
-    for (const point of line) expect(Math.abs((point.x - leaves.x) * (lands.z - leaves.z) - (point.z - leaves.z) * (lands.x - leaves.x)) / apart).toBeLessThan(1e-9)
-    expect(line[0]).toEqual({ x: leaves.x, y: HOME_LOOP_LOOK.lift, z: leaves.z })
-    // The name under the home cuts it: it is shorter than from foot to foot, and no place of it lies in the room of the name.
+    const aside = line.map((point) => ((point.x - leaves.x) * (lands.z - leaves.z) - (point.z - leaves.z) * (lands.x - leaves.x)) / apart)
+    expect(Math.max(...aside.map(Math.abs))).toBeGreaterThan(5)
+    expect(aside.every((by) => by * aside[0] > 0)).toBe(true)
+    // The name under the home cuts it, and no place of it lies in the room of the name.
     const room = nameRoom(doc.nodes.h, 0)!
     // A piece may end on the very edge of the room: a place counts as in it from a millionth inside.
     const inRoom = ({ x, z }: { x: number; z: number }) => Math.abs(x) < room.halfWidth - 1e-6 && z > room.top + 1e-6 && z < room.bottom - 1e-6
-    let length = 0
     for (let at = 0; at < line.length; at += 2) {
       const [from, to] = [line[at], line[at + 1]]
-      length += Math.hypot(to.x - from.x, to.z - from.z)
       for (let share = 0; share <= 1; share += 0.05) expect(inRoom({ x: from.x + share * (to.x - from.x), z: from.z + share * (to.z - from.z) })).toBe(false)
     }
-    expect(length).toBeLessThan(apart - 10)
     // Nothing of it stands among the pieces of the loop: they are the arch.
     expect(drawn.segments).toHaveLength(2 * (arch.length - 1))
   })
 
-  it('one upright piece joins the middle of the arch to its shadow', () => {
-    const { doc, laid, heights, drawn } = standing(400, 0)
+  it('on one layer no upright piece stands under the middle of an arch; between two layers one stands from the middle of the arch straight down to the floor', () => {
+    const level = standing(400, 0)
+    expect(level.drawn.shadow!.pieces).toEqual(spanSegments(level.laid, level.drawn.arch!.floor, HOME_LOOP_LOOK.lift))
+    expect(level.drawn.shadow!.pieces.every((point) => point.y === HOME_LOOP_LOOK.lift)).toBe(true)
+    const { doc, laid, heights, drawn } = standing(400, 0, true)
     const middle = archMiddle(laid, doc.nodes.h, doc.nodes.e, heights)!
-    // No name lies between these two: the shadow is one piece from foot to foot, and the upright piece meets it half-way.
-    const [from, to, ...upright] = drawn.shadow!.pieces
-    expect(upright).toEqual([middle, { x: middle.x, y: HOME_LOOP_LOOK.lift, z: middle.z }])
-    expect(middle.x).toBeCloseTo((from.x + to.x) / 2, 9)
-    expect(middle.z).toBeCloseTo((from.z + to.z) / 2, 9)
+    const curve = spanSegments(laid, drawn.arch!.floor, HOME_LOOP_LOOK.lift)
+    // After the curve, and before the piece to the base of the end.
+    expect(drawn.shadow!.pieces.slice(curve.length, curve.length + 2)).toEqual([middle, { x: middle.x, y: HOME_LOOP_LOOK.lift, z: middle.z }])
     expect(middle.y).toBeGreaterThan(28)
   })
 
   it('between two layers one upright piece joins the end of the dashed line to the height of the base of its end, up where the end stands above and down where it stands below, and on one layer there is none', () => {
     for (const [endAbove, homeAbove, from, to] of [[true, false, HOME_LOOP_LOOK.lift, 240], [false, true, 240 + HOME_LOOP_LOOK.lift, 0]] as const) {
-      const { drawn } = standing(400, 0, endAbove, homeAbove)
-      // The dashed line begins at the end of the loop: there the arrowhead on the floor has its tip, and there the upright piece starts.
-      const atEnd = drawn.shadow!.pieces[0]
+      const { laid, drawn } = standing(400, 0, endAbove, homeAbove)
+      // The dashed curve ends at the end of the loop: there the arrowhead on the floor has its tip, and there the upright piece starts.
+      const atEnd = spanSegments(laid, drawn.arch!.floor, from).at(-1)!
       expect(atEnd.y).toBe(from)
       expect(atEnd.x).toBeGreaterThan(200)
       expect(drawn.heads[0].at).toEqual(atEnd)
       expect(drawn.shadow?.pieces.slice(-2)).toEqual([atEnd, { x: atEnd.x, y: to, z: atEnd.z }])
     }
-    // On one layer the last piece is the one under the middle of the arch, also where the end is lifted.
-    const { doc, laid, heights, drawn } = standing(400, 0)
-    expect(drawn.shadow?.pieces.at(-2)).toEqual(archMiddle(laid, doc.nodes.h, doc.nodes.e, heights))
+    // On one layer every piece lies on the floor.
+    expect(standing(400, 0).drawn.shadow!.pieces.every((point) => point.y === HOME_LOOP_LOOK.lift)).toBe(true)
   })
 
   it('a loop whose way back never comes out has no shadow and no upright piece, and the flat loop has neither', () => {
@@ -432,30 +443,30 @@ describe('a loop as the 3D view draws it', () => {
     expect(drawn.heads[0]).toEqual(ringHeads(laid, { wayOut: spans.wayOut, wayBack: [] }, HOME_LOOP_LOOK.lift)[0])
     expect(drawn.heads[1].at).toEqual(arch.at(-1))
     // Its dashed line lies under the arch as the ring is cut, and the upright piece to its end starts where the way out ends.
-    const under = spanSegments(laid, drawn.arch!.under, HOME_LOOP_LOOK.lift)
+    const under = spanSegments(laid, drawn.arch!.floor, HOME_LOOP_LOOK.lift)
     expect(under.length).toBeGreaterThan(0)
     expect(drawn.shadow!.pieces.slice(0, under.length)).toEqual(under)
     const last = wayOut.at(-1)!
     expect(drawn.shadow!.pieces.slice(-2)).toEqual([last, { x: last.x, y: heights.endBase, z: last.z }])
   })
 
-  it('an arch hands on the one stretch of its way back outside both shapes, its heights and the stretches of the line under it; a way back that never comes out hands on none, and neither does the flat loop', () => {
+  it('an arch hands on the one stretch of its way back outside both shapes, its heights and the stretches of its dashed line on the floor; a way back that never comes out hands on none, and neither does the flat loop', () => {
     const { doc, laid, heights, drawn } = standing(400, 0, true)
-    // No name lies between these two: the line under the arch is drawn whole, from foot to foot.
+    // The dashed line of an upright arch is the way out as the flat view draws it.
     const outside = wayBackOutside(laid, doc.nodes.h, doc.nodes.e)
-    expect(drawn.arch).toEqual({ outside, heights, under: [outside] })
-    expect(drawn.arch?.under.length).toBeGreaterThan(0)
+    expect(drawn.arch).toEqual({ outside, heights, floor: shownSpans(laid, doc.nodes.h, doc.nodes.e).wayOut })
+    expect(drawn.arch?.floor.length).toBeGreaterThan(0)
     expect(drawn.arch?.outside).not.toBeNull()
     expect('arch' in standing(10, 0).drawn).toBe(false)
     expect('arch' in drawnHomeLoop(laid, doc.nodes.h, doc.nodes.e, '#41e0ff', '#101820', 0)).toBe(false)
   })
 
-  it('the shadow has the colour of its loop mixed 0.55 toward the background', () => {
-    expect(HOME_LOOP_SHADOW.toBackground).toBe(0.55)
+  it('the shadow has the colour of its loop mixed 0.3 toward the background: nearer to its arch than to the floor', () => {
+    expect(HOME_LOOP_SHADOW.toBackground).toBe(0.3)
     const { doc, laid, heights, drawn } = standing(400, 0)
-    expect(drawn.shadow?.color).toBe(mix('#41e0ff', '#101820', 0.55))
+    expect(drawn.shadow?.color).toBe(mix('#41e0ff', '#101820', 0.3))
     const light = archedHomeLoop(laid, doc.nodes.h, doc.nodes.e, '#41e0ff', '#f3f5f9', 0, heights)
-    expect(light.shadow?.color).toBe(mix(tintOn('#41e0ff', '#f3f5f9'), '#f3f5f9', 0.55))
+    expect(light.shadow?.color).toBe(mix(tintOn('#41e0ff', '#f3f5f9'), '#f3f5f9', 0.3))
     expect(light.shadow?.color).not.toBe(light.color)
   })
 

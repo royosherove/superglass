@@ -1,13 +1,15 @@
 import { writeFile } from 'node:fs/promises'
 import path from 'node:path'
-import { afterAll, describe, expect, it } from 'vitest'
+import { afterAll, describe, expect, it, vi } from 'vitest'
+import { ArchClient } from '../cli/client'
 import { LABELS_NEVER_REACH, LABELS_WAYS } from '../server/pictureNames'
 import type { ArchDocument } from '../src/model/types'
+import { checkReport } from '../src/api/check'
 import { applyOps } from '../src/api/ops'
 import { createDocument } from '../src/model/defaults'
 import { serializeDocument } from '../src/model/validate'
 import { LEGO_PERSON } from '../src/solid/testing/figures'
-import { stepCloseIn } from './server'
+import { pictureLines, pictureOptions, stepCloseIn } from './server'
 import { byApi, byCli, byMcp, closeThreeDoors, DIAGRAM, documentIn, freshWorkspace, SCENARIO, threeDoors, toolsOfMcp } from './threeDoors'
 import type { Answered, Asked } from './threeDoors'
 
@@ -184,6 +186,11 @@ describe('the words an agent and a person read', () => {
   })
 })
 
+/** What a picture is asked in when no size is given, and two sentences under every picture of the ticket line. */
+const SIZE = { width: 1600, height: 1000 }
+const KEEP = 'To keep a picture as a file, use export_diagram.'
+const NOTHING_WRONG = 'The check finds nothing wrong with how it is drawn.'
+
 describe('the answer of a picture of a step taken of the whole drawing (the sentence, held pure: the tests of mcp/ take no picture)', () => {
   it('names the shapes the step lights, small in a wide drawing, and the call that closes in on them', async () => {
     const document = await documentIn(await freshWorkspace())
@@ -271,5 +278,103 @@ describe('the answer of a picture of a step taken of the whole drawing (the sent
     const document = await documentIn(await freshWorkspace())
     expect(stepCloseIn(document, { beat: 99, diagram: null })).toBeNull()
     expect(stepCloseIn(document, { scenario: 'builtin:day', beat: 1, diagram: null })).toBeNull()
+  })
+})
+
+describe('the words under a picture and what a picture asks the server for (held pure: no picture is taken)', () => {
+  type Checked = Parameters<typeof pictureLines>[5]
+  const finding = (message: string, diagram?: string): Checked['findings'][number] => ({ kind: 'overlap', message, shapes: [], connectors: [], ...(diagram === undefined ? {} : { diagram }) })
+
+  /** The lines under a picture of the document in 3D with nothing of a run asked: by the check of the document itself, or by the findings given. */
+  const linesOf = (document: ArchDocument, asked: Parameters<typeof pictureLines>[1], findings?: Checked['findings']): string[] => {
+    const checked = checkReport(document)
+    return pictureLines(DIAGRAM, asked, SIZE, false, { labelMode: 'billboard' }, findings ? { ...checked, findings } : checked, { document })
+  }
+
+  it('says the close-up of a layer and of shapes in the first line, and that the check finds nothing wrong where there is no finding', async () => {
+    const document = await documentIn(await freshWorkspace())
+    expect(linesOf(document, { layer: 'Layer 1' })).toEqual([`"ticket-line" in the 3D view, layer "Layer 1" alone, 1600 x 1000. ${KEEP}`, NOTHING_WRONG])
+    expect(linesOf(document, { shapes: ['n2'] })).toEqual([`"ticket-line" in the 3D view, closed in on 1 shape, 1600 x 1000. ${KEEP}`, NOTHING_WRONG])
+    expect(linesOf(document, { shapes: ['n2', 'CI'], camera: 'top' })).toEqual([`"ticket-line" in the 3D view (top), closed in on 2 shapes, 1600 x 1000. ${KEEP}`, NOTHING_WRONG])
+  })
+
+  it('says that labels are small in a diagram wider than a picture shows readably, where no layer and no shapes were named', async () => {
+    const document = await documentIn(await freshWorkspace())
+    document.nodes.n1.position.x -= 5000
+    const wide = 'This diagram is wide, so labels are small here: look closer with "layer" (one layer at a time) or "shapes".'
+    expect(linesOf(document, {}, [])).toEqual([`"ticket-line" in the 3D view, 1600 x 1000. ${KEEP}`, wide, NOTHING_WRONG])
+    expect(linesOf(document, { layer: 'Layer 1' }, [])).not.toContain(wide)
+    expect(linesOf(document, { shapes: ['n2'] }, [])).not.toContain(wide)
+  })
+
+  it('says that names stand on plates only where a shape in the picture has its name on its face: in a close-up, a shape asked by its id or its label, or one of the layer asked by its name or its id', async () => {
+    const document = await documentIn(await freshWorkspace([{ op: 'addShape', id: 'B', label: 'Plain box' }]))
+    const plates = 'Names written on their shapes stand on plates above them in this picture; a name under a picture shape lies on its layer. For names on the faces: "labels": "flat" or "view": "2d".'
+    for (const asked of [{}, { shapes: ['B'] }, { shapes: ['plain  BOX'] }, { layer: 'Layer 1' }, { layer: 'l1' }]) expect(linesOf(document, asked, []).slice(1)).toEqual([NOTHING_WRONG, plates])
+    // Every other shape of the ticket line is a picture with its name under it, and a layer that is not there holds no shape.
+    for (const asked of [{ shapes: ['n2'] }, { layer: 'No such layer' }]) expect(linesOf(document, asked, []).slice(1)).toEqual([NOTHING_WRONG])
+  })
+
+  it('says twelve of thirteen findings and counts the last', async () => {
+    const document = await documentIn(await freshWorkspace())
+    const thirteen = Array.from({ length: 13 }, (_, index) => finding(`Finding ${index + 1}.`))
+    expect(linesOf(document, {}, thirteen)[1]).toBe(`The check finds:\n${thirteen.slice(0, 12).map((one) => `- ${one.message}`).join('\n')}\n- and 1 more (check_diagram lists them all).`)
+    expect(linesOf(document, {}, thirteen.slice(0, 12))[1]).toBe(`The check finds:\n${thirteen.slice(0, 12).map((one) => `- ${one.message}`).join('\n')}`)
+  })
+
+  it('counts the findings of other diagrams and does not list them', async () => {
+    const document = await documentIn(await freshWorkspace())
+    const lines = linesOf(document, {}, [finding('Inside one.', 'g1'), finding('Inside two.', 'g1')])
+    expect(lines.slice(1)).toEqual([NOTHING_WRONG, '2 more in other diagrams: check_diagram.'])
+    expect(linesOf(document, {}, [finding('Here.'), finding('Inside one.', 'g1')]).slice(1)).toEqual(['The check finds:\n- Here.', '1 more in other diagrams: check_diagram.'])
+  })
+
+  it('asks for step 0 of a run whose beat was left out, for the step before the one that was named, and for no step at a moment', () => {
+    expect(pictureOptions({ scenario: SCENARIO }, SIZE, true)).toStrictEqual({ ...SIZE, mode: '3d', labelMode: 'billboard', scenario: SCENARIO, beat: 0 })
+    expect(pictureOptions({ beat: 3, part: 'load', lens: 'cost' }, SIZE, true)).toStrictEqual({ ...SIZE, mode: '3d', labelMode: 'billboard', beat: 2, part: 'load', lens: 'cost' })
+    expect(pictureOptions({ scenario: SCENARIO, time: 90, beat: 3 }, SIZE, true)).toStrictEqual({ ...SIZE, mode: '3d', labelMode: 'billboard', scenario: SCENARIO, time: 90 })
+  })
+
+  it('asks for the lead where the work was given as first, and for any other work as it was given', () => {
+    expect(pictureOptions({ work: 'first' }, SIZE, true)).toStrictEqual({ ...SIZE, mode: '3d', labelMode: 'billboard', beat: 0, work: 'lead' })
+    expect(pictureOptions({ work: 3 }, SIZE, true)).toStrictEqual({ ...SIZE, mode: '3d', labelMode: 'billboard', beat: 0, work: 3 })
+  })
+
+  it('asks for no what-if where none was given, and for a what-if that was named', () => {
+    expect(pictureOptions({ whatIf: 'none' }, SIZE, true)).toStrictEqual({ ...SIZE, mode: '3d', labelMode: 'billboard', beat: 0 })
+    expect(pictureOptions({ whatIf: 'Twice the tickets' }, SIZE, true)).toStrictEqual({ ...SIZE, mode: '3d', labelMode: 'billboard', beat: 0, whatIf: 'Twice the tickets' })
+  })
+
+  it('leaves the label mode out for the flat view alone', () => {
+    expect(pictureOptions({ view: '2d', labels: 'flat' }, SIZE, false)).toStrictEqual({ ...SIZE, mode: '2d' })
+    expect(pictureOptions({}, SIZE, false)).toStrictEqual({ ...SIZE, mode: '3d', labelMode: 'billboard' })
+    expect(pictureOptions({ view: '3d', labels: 'flat', camera: 'top', diagram: 'g1', layer: 'Layer 1' }, SIZE, false)).toStrictEqual({ ...SIZE, mode: '3d', view: 'top', diagram: 'g1', layer: 'Layer 1', labelMode: 'flat' })
+  })
+})
+
+describe('screenshot_diagram with the drawing of the picture stood in: what it asks the server to draw and what it says under the picture', () => {
+  const STEP_1 = 'Step 1 lights "Ticket" and "Coding agent", small in a picture of the whole drawing: add "shapes": ["n1", "n2"] to close in on them.'
+
+  /** The tool's answer on a fresh ticket line: the one call that draws is answered by three bytes, so no picture is taken. */
+  async function pictured(args: Record<string, unknown>): Promise<{ options: unknown; said: string }> {
+    const drawn = vi.spyOn(ArchClient.prototype, 'export').mockResolvedValue({ bytes: new Uint8Array([1, 2, 3]), mime: 'image/png', filename: 'stood-in.png', renderer: 'node' })
+    try {
+      const answer = await byMcp(await freshWorkspace(), { tool: 'screenshot_diagram', args })
+      expect(drawn.mock.calls.map(([id, format]) => [id, format])).toEqual([[DIAGRAM, 'png']])
+      return { options: drawn.mock.calls[0][2], said: answer.text }
+    } finally {
+      drawn.mockRestore()
+    }
+  }
+
+  it.each([
+    ['one layer alone', { layer: 'Layer 1' }, { ...SIZE, mode: '3d', layer: 'Layer 1', labelMode: 'billboard' }, `"ticket-line" in the 3D view, layer "Layer 1" alone, 1600 x 1000. ${KEEP}\n${NOTHING_WRONG}`],
+    ['a close-up of shapes', { shapes: ['n2', 'CI'] }, { ...SIZE, mode: '3d', shapes: ['n2', 'CI'], labelMode: 'billboard' }, `"ticket-line" in the 3D view, closed in on 2 shapes, 1600 x 1000. ${KEEP}\n${NOTHING_WRONG}`],
+    ['step 0 of a run whose beat was left out', { scenario: SCENARIO }, { ...SIZE, mode: '3d', labelMode: 'billboard', scenario: SCENARIO, beat: 0 }, `"ticket-line" in the 3D view, with the work of "${SCENARIO}" at step 1, 1600 x 1000. ${KEEP}\n${NOTHING_WRONG}\n${STEP_1}`],
+    ['the lead where the work was given as first', { work: 'first' }, { ...SIZE, mode: '3d', labelMode: 'billboard', beat: 0, work: 'lead' }, `"ticket-line" in the 3D view, with the work of the first scenario at step 1 (following lead), 1600 x 1000. ${KEEP}\n${NOTHING_WRONG}\n${STEP_1}`],
+    ['no what-if where none was given', { scenario: SCENARIO, whatIf: 'none' }, { ...SIZE, mode: '3d', labelMode: 'billboard', scenario: SCENARIO, beat: 0 }, `"ticket-line" in the 3D view, with the work of "${SCENARIO}" at step 1, 1600 x 1000. ${KEEP}\n${NOTHING_WRONG}\n${STEP_1}`],
+    ['the flat view with no label mode', { view: '2d' }, { ...SIZE, mode: '2d' }, `"ticket-line" in the 2D view, from above, 1600 x 1000. ${KEEP}\n${NOTHING_WRONG}`],
+  ])('asks for %s, and says it under the picture', async (_what, args, options, said) => {
+    expect(await pictured(args)).toStrictEqual({ options, said })
   })
 })

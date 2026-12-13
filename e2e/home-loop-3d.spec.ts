@@ -86,9 +86,9 @@ interface DashedLines {
 }
 
 /**
- * A place on the floor by the dashed line of a drawn loop, on the page: a quarter of the way along its longest
- * piece on the floor, from the home's side; with `aside`, moved across that piece by this share of its length, to
- * the left as the loop goes out, and to the right where the share is under nothing.
+ * A place on the floor on the dashed curve of a drawn loop, on the page: the middle of its middle piece there;
+ * with `aside`, moved by this many units of the drawing out of the ring that the curve is a half of, away from
+ * the arch.
  */
 async function onFloor(page: Page, id: string, aside = 0): Promise<{ x: number; y: number }> {
   const at = await page.evaluate(
@@ -98,18 +98,23 @@ async function onFloor(page: Page, id: string, aside = 0): Promise<{ x: number; 
       const stands = loops?.userData.homeLoopsDrawn?.get(loopId)
       const line = stands && loops?.getObjectByName(`home-loop-shadows:${stands.sheaf}`)
       if (!stands || !line || stands.shadows === 0) return null
-      // A piece is six numbers: where it begins and where it ends. The line begins on the side of the end, on the floor, and each piece of it there runs toward the home; a name cuts it into pieces.
+      // A piece is six numbers: where it begins and where it ends. The curve runs on the floor from the side of the home to the side of the end; a name cuts it into stretches.
       const all = line.geometry.attributes.instanceStart.data.array
       const floor = all[stands.firstShadow * 6 + 1]
-      let [fromX, fromZ, toX, toZ] = [0, 0, 0, 0]
+      const lying: number[][] = []
       for (let piece = stands.firstShadow; piece < stands.firstShadow + stands.shadows; piece++) {
         const [x, y, z, endX, endY, endZ] = all.slice(piece * 6, piece * 6 + 6)
-        if (y === floor && endY === floor && Math.hypot(endX - x, endZ - z) > Math.hypot(toX - fromX, toZ - fromZ)) [fromX, fromZ, toX, toZ] = [x, z, endX, endZ]
+        if (y === floor && endY === floor) lying.push([x, z, endX, endZ])
       }
-      const [runX, runZ] = [fromX - toX, fromZ - toZ]
+      const [fromX, fromZ, toX, toZ] = lying[Math.floor(lying.length / 2)]
+      const [onX, onZ] = [(fromX + toX) / 2, (fromZ + toZ) / 2]
+      // The middle of all its points lies inside the ring: the way from there to the curve leads out of it.
+      const insideX = lying.reduce((sum, [x]) => sum + x, 0) / lying.length
+      const insideZ = lying.reduce((sum, [, z]) => sum + z, 0) / lying.length
+      const out = aside / Math.hypot(onX - insideX, onZ - insideZ)
       const camera = bridge.root!.camera
       camera.updateMatrixWorld()
-      const v = (camera.position as unknown as Spot).clone().set(toX + runX / 4 + runZ * aside, floor, toZ + runZ / 4 - runX * aside).project(camera)
+      const v = (camera.position as unknown as Spot).clone().set(onX + (onX - insideX) * out, floor, onZ + (onZ - insideZ) * out).project(camera)
       const rect = bridge.root!.gl.domElement.getBoundingClientRect()
       return { x: rect.left + ((v.x + 1) / 2) * rect.width, y: rect.top + ((1 - v.y) / 2) * rect.height }
     },
@@ -180,8 +185,8 @@ test('in the 3D view a click on the arch of a loop picks it, a click on its line
     const floor = await onFloor(page, 'h_approver')
     await page.mouse.click(floor.x, floor.y)
     await picked(page, 'h_approver')
-    // On the floor beside it, where the flat view draws the ring and further off than the reach of a click, there is nothing of the loop: no arch stands between that place and the eye.
-    const beside = await onFloor(page, 'h_approver', -0.4)
+    // On the floor beside the curve, out of its ring and further off than the reach of a click, there is nothing of the loop: no arch stands between that place and the eye.
+    const beside = await onFloor(page, 'h_approver', 60)
     expect(Math.hypot(beside.x - floor.x, beside.y - floor.y)).toBeGreaterThan(20)
     await page.mouse.click(beside.x, beside.y)
     await picked(page, null)

@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { JSDOM } from 'jsdom'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import type { Command } from '../cli/command'
 import { NAME, nameForms, TECH, techForms, type NameWords } from './name.mjs'
 
@@ -43,8 +43,8 @@ async function startAndDoctor(): Promise<string[]> {
  * them, and no letter of today's name outside a spelling that outlives the name.
  *
  * To add a module: one row. Its `texts` imports the module inside the function, so that the module is loaded
- * after the made-up name stands, and returns what the module says to a person: a help text, the sentences of a
- * words file, what a function answers.
+ * after the made-up name stands (once for a name: its rows share what was loaded), and returns what the module
+ * says to a person: a help text, the sentences of a words file, what a function answers.
  */
 const READERS: { module: string; texts: () => Promise<string[]> }[] = [
   // The command line: its whole top help, then the help of each command, a row for each module that holds some.
@@ -82,14 +82,6 @@ const todayIn = (texts: string[]) =>
   )
 
 describe('a made-up name in the declaration’s place', () => {
-  beforeEach(() => {
-    vi.resetModules()
-  })
-
-  afterEach(() => {
-    vi.doUnmock('./name.mjs')
-  })
-
   it('is told from today’s name by the guard’s own reading: a kept spelling stands, the name and the command do not', () => {
     expect(todayIn([`Set SUPERGLASS_PORT, then start ${NAME.display} with ${NAME.npx} serve.`])).toEqual([expect.stringContaining(NAME.display), expect.stringContaining(`${NAME.npx} serve`)])
   })
@@ -102,8 +94,20 @@ describe('a made-up name in the declaration’s place', () => {
   ])('%s', (_what, words) => {
     const madeUp = nameForms(words)
 
-    it.each(READERS)('is what $module says, with no letter of today’s name', async ({ texts }) => {
+    // The first loading reads every module of the command line, and how long that takes is the machine's:
+    // it stands here, once for a name and before its rows, under a bound of its own.
+    beforeAll(async () => {
+      vi.resetModules()
       vi.doMock('./name.mjs', () => ({ NAME: madeUp, EARLIER: [], nameForms, TECH, techForms }))
+      await import('../cli/run')
+    }, 120_000)
+
+    afterAll(() => {
+      vi.doUnmock('./name.mjs')
+      vi.resetModules()
+    })
+
+    it.each(READERS)('is what $module says, with no letter of today’s name', async ({ texts }) => {
       const said = await texts()
       expect(said.filter((text) => text.includes(madeUp.display) || text.includes(madeUp.command))).not.toEqual([])
       expect(todayIn(said)).toEqual([])
@@ -120,7 +124,7 @@ const linesWith = (endings: readonly string[], texts: readonly string[]) =>
  * answers an empty diagram argument, and the help of each command. The made-up words lie over the declaration's
  * own, so every spelling that is read today is still read, and `notYet` names the forms that wait.
  */
-async function commandLineSays(notYet: readonly string[]) {
+async function commandLineWith(notYet: readonly string[]) {
   vi.resetModules()
   const tech = techForms({ word: 'kit', earlier: ['quib', TECH.word, ...TECH.earlier], notYet })
   vi.doMock('./name.mjs', () => ({ NAME, EARLIER: [], nameForms, TECH: tech, techForms }))
@@ -136,6 +140,17 @@ async function commandLineSays(notYet: readonly string[]) {
   const helps = new Map(COMMANDS.map((command) => [command.name, commandHelp(command)]))
   const help = (command: string): string => helps.get(command) ?? ''
   return { ending: tech.drawing.written, head: tech.variable.written, skill: tech.skill.written, note: tech.startNote.written, extensionEnd: tech.extension.written, top, refusal, show: help('show'), start: help('start'), stop: help('stop'), extension: help('extension'), texts: [top, refusal, ...helps.values()] }
+}
+
+/** What the command line said under each declaration that was asked, by its forms that wait. */
+const saidUnder = new Map<string, ReturnType<typeof commandLineWith>>()
+
+/** `commandLineWith`, loaded once for a declaration: one that is asked again answers from its first loading. */
+function commandLineSays(notYet: readonly string[]): ReturnType<typeof commandLineWith> {
+  const forms = notYet.join(' ')
+  const said = saidUnder.get(forms) ?? commandLineWith(notYet)
+  saidUnder.set(forms, said)
+  return said
 }
 
 describe('made-up technical words in the declaration’s place', () => {

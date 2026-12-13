@@ -4,6 +4,7 @@ import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { startServer } from '../server'
 import type { RunningServer } from '../server'
+import { runWritten } from './commands/factory'
 import { viewActions } from './commands/view'
 import { EXIT } from './errors'
 import type { Io } from './io'
@@ -198,6 +199,33 @@ describe('superglass run', () => {
     expect(unknown.code).toBe(EXIT.refused)
     expect(unknown.err).toContain('"scenario" "Nope" is not the id or the name of a scenario of this diagram.')
     expect((await arch3d(['run', 'ticket-line', '--seed', 'lucky', '--dir', dir])).code).toBe(EXIT.usage)
+  })
+
+  it('refuses --what-if= and --keep= with nothing after the sign, and of two wrong flags the one that is read first: --part, then --lucks, --keep, --trace, --at', async () => {
+    const refusal = async (...flags: string[]): Promise<string> => {
+      const ran = await arch3d(['run', 'ticket-line', ...flags, '--dir', dir])
+      expect(ran.code).toBe(EXIT.usage)
+      expect(ran.out).toBe('')
+      return ran.err
+    }
+    const said = (sentence: string): string => `superglass: ${sentence}\nRun "npx superglass run --help" for its options.`
+    expect(await refusal('--what-if=')).toBe(said("--what-if needs the name of one of the scenario's what-ifs, or none."))
+    expect(await refusal('--keep=')).toBe(said('--keep needs a name to keep the run under.'))
+    // Each pair is typed with the flag that is read later in front: the answer goes by the order of reading, not of typing.
+    expect(await refusal('--lucks', 'x', '--part', 'x')).toBe(said('--part must be one of lead, load; got "x".'))
+    expect(await refusal('--keep=', '--lucks', 'x')).toBe(said('--lucks must be a whole number from 2 to 200, not "x".'))
+    expect(await refusal('--trace', 'x', '--keep=')).toBe(said('--keep needs a name to keep the run under.'))
+    expect(await refusal('--at', 'x', '--trace', 'x')).toBe(said('--trace must be one of lead, slowest, costliest, failed, or the number of a piece of work; got "x".'))
+    expect(await refusal('--at', 'x')).toBe(said('--at must be a moment of the run in seconds (0 or more), or worst; got "x".'))
+  })
+
+  it('reads the flags of run into the request with no diagram opened: none stays none, a moment is the word worst or a number of seconds, and a count of lucks that is no whole number is refused', () => {
+    const flags = (values: Parameters<typeof runWritten>[0]['values']): Parameters<typeof runWritten>[0] => ({ values, positionals: ['ticket-line'] })
+    expect(runWritten(flags({}), undefined)).toEqual({})
+    expect(runWritten(flags({ 'what-if': 'none' }), 'Strict')).toEqual({ scenario: 'Strict', whatIf: 'none' })
+    expect(runWritten(flags({ at: 'worst' }), undefined)).toEqual({ at: 'worst' })
+    expect(runWritten(flags({ at: '90' }), undefined)).toEqual({ at: 90 })
+    expect(() => runWritten(flags({ lucks: '2.5' }), undefined)).toThrow(/^--lucks must be a whole number from 2 to 200, not "2\.5"\.$/)
   })
 
   it('works on a file of its own, with no workspace and no server', async () => {

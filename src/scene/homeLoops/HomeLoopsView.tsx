@@ -38,7 +38,7 @@ import { createTravelClock } from './travelClock'
  * changes; a loop that lies as it lay is not worked out or written again.
  *
  * While the data flow, a run or the loops alone play, small arrowheads travel along each loop and show which way
- * it runs (travelClock.ts): round it in the flat view, and in the 3D view out along the floor under its arch and
+ * it runs (travelClock.ts): round it in the flat view, and in the 3D view out along the floor beside its arch and
  * back over the arch. A turn of the view keeps them at their place of the lap. They are gone in the frame in
  * which it pauses or ends.
  */
