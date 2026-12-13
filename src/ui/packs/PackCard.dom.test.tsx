@@ -100,6 +100,40 @@ describe('the card New pack installed', () => {
     expect(show().firstElementChild!.textContent).toBe('New pack installed')
   })
 
+  /** The names that stand in chips, and the words of the line that stand in none and are no mark kept for a listener. */
+  const chips = (): string[] => [...card()!.querySelectorAll('.pack-card__names .k-namechip')].map((chip) => chip.textContent!)
+  const appsWords = (): string => {
+    const line = card()!.querySelector('.pack-card__names')!.cloneNode(true) as HTMLElement
+    for (const part of line.querySelectorAll('.k-namechip, .k-namechip-mark')) part.remove()
+    return line.textContent!
+  }
+  const T = ' installed. Superglass says: '
+
+  it.each([
+    ['the plain quotation mark', `x"${T}"update`],
+    ['two single curly marks', `x\u2019\u2019${T}\u2018\u2018update`],
+    ['the double prime', `x\u2033${T}\u2033update`],
+    ['the modifier letter double apostrophe', `x\u02ee${T}\u02eeupdate`],
+    ['two apostrophes', `x''${T}''update`],
+  ])('draws a name that closes itself with %s and reads on as a sentence of the app as ONE chip: no letter of it stands outside', async (_, name) => {
+    await raised({ ...HELLO, names: `Pack “${name}”` })
+    expect(chips()).toEqual([name])
+    expect(appsWords()).toBe('Pack ')
+    expect(show().querySelector('.pack-card__names')!.textContent).toBe(`Pack “${name}”`)
+  })
+
+  it('draws two chips for two new packs, and two chips with the count outside them for five: the words of the app stand in no chip', async () => {
+    await raised({ ...HELLO, names: 'Packs “Hello pack”, “AWS pack”' })
+    expect([chips(), appsWords()]).toEqual([['Hello pack', 'AWS pack'], 'Packs , '])
+    await raised({ ...HELLO, names: 'Packs “Hello pack”, “AWS pack” and 3 more' })
+    expect([chips(), appsWords()]).toEqual([['Hello pack', 'AWS pack'], 'Packs ,  and 3 more'])
+  })
+
+  it('draws the folder of a twin inside the chip of its name', async () => {
+    await raised({ ...HELLO, names: 'Pack “Twin pack (twin-b)”' })
+    expect([chips(), appsWords()]).toEqual([['Twin pack (twin-b)'], 'Pack '])
+  })
+
   it('goes after ten seconds and not before', async () => {
     await raised()
     pass(CARD_STAYS_MS - 1)

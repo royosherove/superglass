@@ -62,6 +62,15 @@ describe('where the repository lives', () => {
     expect(read('README.md')).toContain(`\ngit clone ${address}.git\ncd ${address.split('/').at(-1)}\nnpm install\n`)
   })
 
+  it('is the address that the README and the changelog give for the packs of extra shapes, with -extra-shapes after it', () => {
+    const given = (page: string) => read(page).match(/https?:\/\/[^\s()[\]`<>"']*extra-shapes[^\s()[\]`<>"']*/g) ?? []
+    for (const page of ['README.md', 'docs/changelog.md']) {
+      // As `git clone` takes it, an address may end with .git; the full stop of a sentence is not part of it.
+      const written = new Set(given(page).map((url) => url.replace(/[.,;:]+$/, '').replace(/\.git$/, '')))
+      expect([...written], page).toEqual([`${address}-extra-shapes`])
+    }
+  })
+
   it('names as its author the holder of the licence, and no mailbox', () => {
     const holders = read('LICENSE').split('\n').filter((line) => line.startsWith('Copyright'))
     expect(holders).toEqual([expect.stringMatching(/^Copyright \(c\) [0-9]{4} /)])

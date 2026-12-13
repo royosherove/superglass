@@ -20,7 +20,7 @@ import { toast, untoast } from '../../commands/context'
 import { layCopiedShapeCommands } from '../../commands/defs/packs'
 import type { CopiedShape } from '../../commands/defs/packs'
 import { describe } from '../../extend/format'
-import { askShapes, SHAPES_A_REQUEST } from '../../extend/packs/client'
+import { askShapes, PACKS_WITHIN, SHAPES_A_REQUEST } from '../../extend/packs/client'
 import type { Pack, PackList } from '../../extend/packs/client'
 import { COPIED_SHAPE_LISTS } from '../../extend/packs/lists'
 import { conceptById, layCopiedConcepts } from '../../model/defaults'
@@ -142,12 +142,12 @@ function owes(shape: Laid, pack: string, file: string, roads: ShapeRoads): void 
 /**
  * The shapes of one pack, read anew, each named with `name`, the pack's: one request for `SHAPES_A_REQUEST` at
  * the most, one after another. No picture is asked for here: the server says of each shape whether it has one,
- * and that is all that is kept. Null where a request brought no answer.
+ * and that is all that is kept. Null where a request brought no answer, or none within `PACKS_WITHIN`.
  */
 async function shapesOf(pack: Pack, name: string, roads: ShapeRoads): Promise<Laid[] | null> {
   const shapes: Laid[] = []
   for (let from = 0; from < pack.shapes.length; from += SHAPES_A_REQUEST) {
-    const files = await roads.ask(pack.id, pack.shapes.slice(from, from + SHAPES_A_REQUEST))
+    const files = await roads.ask(pack.id, pack.shapes.slice(from, from + SHAPES_A_REQUEST), PACKS_WITHIN)
     if (!files) return null
     for (const file of files) {
       const id = copiedShapeId(pack.id, file.id)

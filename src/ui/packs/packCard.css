@@ -50,10 +50,16 @@
   font-size: var(--text-sm);
 }
 
-/* The line of the names: a stranger's text inside its marks, broken wherever it must be, never wider than the card. */
-.pack-card__names {
-  font-weight: 600;
-  overflow-wrap: anywhere;
+/*
+ * A name on the line of the names: its chip (../kit/nameChip.css) and the comma that the app sets after it are
+ * one piece, so the comma never begins a line. The chip is cut where it would leave the comma no room on the line.
+ */
+.pack-card__name {
+  white-space: nowrap;
+}
+
+.pack-card__name .k-namechip {
+  max-width: calc(100% - 0.5em);
 }
 
 .pack-card__brings {

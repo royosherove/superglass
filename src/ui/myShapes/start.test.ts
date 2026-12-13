@@ -13,7 +13,7 @@ const pack = (id: string, shapes: string[] = []) => ({ id, name: `${id} pack`, f
 /** What the server lists now, every address that was asked, and the answers that a row holds back. */
 let listed: unknown[] = []
 let asked: string[] = []
-let answers: 'at once' | 'held' | 'fail' | 'never' = 'at once'
+let answers: 'at once' | 'held' | 'fail' | 'never' | 'no shapes' = 'at once'
 /** Lets the answers go that a row held back. */
 let letGo: Array<() => void> = []
 /** The listeners that the start laid, taken off again after each row. */
@@ -43,6 +43,16 @@ async function answered(count: number): Promise<void> {
   await vi.dynamicImportSettled()
   await new Promise((resolve) => setTimeout(resolve, 0))
 }
+/**
+ * From here on the row holds the page's timers: a look that the page owes for the end of a second begins only when
+ * the row says that the second has ended. The clock that the page reads stays the row's own.
+ */
+const holdsTheTimers = (): void => void vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+/** The second ends by the row's hand: what the page owes begins now, and the waits of the row are real ones again. */
+const theSecondEnds = (): void => {
+  vi.runOnlyPendingTimers()
+  vi.useRealTimers()
+}
 /** The same, and a second passes: the next coming forward of the row is a look. */
 async function laid(count: number): Promise<void> {
   await answered(count)
@@ -69,7 +79,7 @@ beforeEach(() => {
     asked.push(address)
     if (answers === 'fail') return Promise.reject(new TypeError('Failed to fetch'))
     // A server that never answers: the request ends only where its own signal ends it.
-    if (answers === 'never') return new Promise((_, refuse) => init?.signal?.addEventListener('abort', () => refuse(init.signal?.reason)))
+    if (answers === 'never' || (answers === 'no shapes' && address !== '/api/packs')) return new Promise((_, refuse) => init?.signal?.addEventListener('abort', () => refuse(init.signal?.reason)))
     const body = address === '/api/packs' ? { folder: '/w/packs', packs: listed, left: [], unread: null } : { shapes: [{ id: 'router', text: ROUTER, svg: null }] }
     const answer = { ok: true, json: async () => body }
     return answers === 'held' ? new Promise((resolve) => letGo.push(() => resolve(answer))) : Promise.resolve(answer)
@@ -77,6 +87,10 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  // A look that a row left owed ends here, on a page that is not seen, where it asks nothing: no row begins the look of another.
+  Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true })
+  if (vi.isFakeTimers()) theSecondEnds()
+  Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true })
   for (const [target, type, listener] of heard) target.removeEventListener(type, listener)
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
@@ -157,24 +171,57 @@ describe('the look for the packs of the workspace', () => {
     await laid(2)
   })
 
-  it('asks the list once for the comings forward of one second, each after the look before was laid, and again at the first one after that second', async () => {
-    const quiet = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 20))
+  it('asks the list once for the comings forward of one second, each after the look before was laid, and once more by itself when that second ends: one look is owed for all of them', async () => {
     mark()
     layCopiedPacksAtStart()
     await answered(1)
+    holdsTheTimers()
     for (const later of [300, 300, 399]) {
       passes(later)
       seen('visible')
       takesTheKeyboard()
-      await quiet()
       expect(lists()).toBe(1)
     }
-    // Nothing was kept for later: the second ends and nothing is asked until the window comes forward again.
+    expect(vi.getTimerCount()).toBe(1)
+    // The second ends: the one look that is owed begins, with no further coming forward.
     passes(1)
-    await quiet()
-    expect(lists()).toBe(1)
+    theSecondEnds()
+    await answered(2)
+    // A second more: nothing else was owed.
+    passes(A_SECOND)
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(lists()).toBe(2)
+  })
+
+  it('owes nothing where the page is no longer seen when that second ends: the next coming forward asks', async () => {
+    mark()
+    layCopiedPacksAtStart()
+    await answered(1)
+    holdsTheTimers()
+    passes(300)
     takesTheKeyboard()
+    seen('hidden')
+    passes(700)
+    theSecondEnds()
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(lists()).toBe(1)
+    seen('visible')
     await laid(2)
+  })
+
+  it('owes no look for a coming forward while a look is on its way', async () => {
+    mark()
+    answers = 'held'
+    layCopiedPacksAtStart()
+    await vi.waitFor(() => expect(lists()).toBe(1), WAIT)
+    holdsTheTimers()
+    seen('visible')
+    takesTheKeyboard()
+    expect(vi.getTimerCount()).toBe(0)
+    vi.useRealTimers()
+    answers = 'at once'
+    for (const answer of letGo) answer()
+    await laid(1)
   })
 
   it('counts that second from the moment the look before began: a look that was answered late is followed at once', async () => {
@@ -239,6 +286,25 @@ describe('the look for the packs of the workspace', () => {
     takesTheKeyboard()
     await laid(3)
     await vi.waitFor(() => expect(useNewPacks.getState().card).toMatchObject({ heading: 'New pack installed', names: 'Pack “late pack”' }))
+  })
+
+  it('gives up the shapes of a pack that never come once they have waited as long as the list may: the look ends, and the next coming forward asks again and lays them', async () => {
+    await started()
+    // The wait of each request is stood in by a signal that the row ends itself: no clock is waited for.
+    const waited = new AbortController()
+    vi.spyOn(AbortSignal, 'timeout').mockReturnValue(waited.signal)
+    answers = 'no shapes'
+    listed = [pack('one'), pack('slow', ['router'])]
+    takesTheKeyboard()
+    await vi.waitFor(() => expect(asked.at(-1)).toMatch(/^\/api\/packs\/slow\/shapes/), WAIT)
+    answers = 'at once'
+    waited.abort()
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    passes(15 * A_SECOND)
+    takesTheKeyboard()
+    await laid(3)
+    await vi.waitFor(() => expect(getCommand('insert.concept.x-slow.router')?.title).toBe('Router · slow pack'))
+    expect(useNewPacks.getState().card).toMatchObject({ heading: 'New pack installed', names: 'Pack “slow pack”' })
   })
 
   it('raises one card for the packs that came since the list before', async () => {

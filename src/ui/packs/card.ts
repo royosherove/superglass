@@ -11,10 +11,27 @@ const count = (packs: number): string => packs.toLocaleString('en-US')
 
 /**
  * A pack's name as the card says it: what "My shapes…" calls the pack among the listed ones, whole, between
- * curly quotation marks that it cannot close. The name is a stranger's text: inside the marks it reads as a
- * name and never as a sentence of the app.
+ * curly quotation marks that it cannot close. The name is a stranger's text: a listener hears it between the
+ * marks, and by them the card finds it and draws it in a chip of its own (`namesInParts`).
  */
 const inMarks = (pack: Pack, listed: readonly Pack[]): string => `“${insideCurlyMarks(packNameAmong(pack, listed))}”`
+
+/** A part of the line of the names: words of the app, or the name of a pack with the comma that the app sets right after it, if it sets one. */
+export type NamesPart = { says: string } | { name: string; then: string }
+
+/**
+ * The line of the names in its parts, in order: what stands between a pair of curly marks is a name, whole, and
+ * everything else is the app's. A name holds no such mark (`inMarks`), so no letter of it is among the app's words.
+ */
+export function namesInParts(names: string): NamesPart[] {
+  const parts: NamesPart[] = []
+  const texts = names.split(/“([^“”]*)”(,?)/)
+  for (let at = 0; at < texts.length; at += 3) {
+    if (texts[at] !== '') parts.push({ says: texts[at] })
+    if (at + 1 < texts.length) parts.push({ name: texts[at + 1], then: texts[at + 2] })
+  }
+  return parts
+}
 
 /**
  * The words of the card for the packs that are new, among the packs listed with them. One pack: the word Pack

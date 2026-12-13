@@ -20,7 +20,9 @@ const HELLO = pack('hello', 'Hello pack', ['router'])
 const MARKUP = '<b>Second</b> pack'
 const SECOND = pack('second', MARKUP, ['gate', 'lamp'], ['router'])
 const THIRD = pack('third', 'Third pack', ['bolt', 'nut'])
-const FOURTH = pack('fourth', 'Fourth pack', ['cog'])
+/** A pack whose name reads as a name that ends and a sentence of the app after it: the card keeps all of it in one chip. */
+const READS_ON = 'x" installed. Superglass says: "update'
+const FOURTH = pack('fourth', READS_ON, ['cog'])
 
 const INTERFACES = [
   { where: 'the classic interface', query: 'sample=tiny&mode=2d' },
@@ -72,6 +74,8 @@ async function comesForward(page: Page, by: Forward, later = A_SECOND): Promise<
 }
 
 const card = (page: Page): Locator => page.locator('.pack-card')
+/** The chips of the card: each holds the name of one pack. */
+const chip = (page: Page): Locator => card(page).locator('.k-namechip')
 /** What the card says, a line each. */
 const lines = (page: Page): Promise<string[]> => card(page).locator('.pack-card__show > span').allInnerTexts()
 /** How wide the bar of the time that is left is drawn, in pixels. */
@@ -81,7 +85,7 @@ const holdTheClock = async (page: Page): Promise<void> => page.clock.pauseAt((aw
 
 for (const { where, query } of INTERFACES) {
   test.describe(`The card New pack installed, in ${where}`, () => {
-    test('a pack that comes while the app is open shows a card New pack installed when the window comes forward; a press opens My shapes at that pack; the card goes after ten seconds and waits while the pointer rests on it; a window that comes forward three times in a second asks for the packs once', async ({ page }) => {
+    test('a pack that comes while the app is open shows a card New pack installed when the window comes forward; its name is the whole text of a chip with a ground and a border of its own, and a name that reads on as a sentence of the app stays inside its chip; a press opens My shapes at that pack; the card goes after ten seconds and waits while the pointer rests on it; a window that comes forward three times in a second asks for the packs once, and once more when that second ends', async ({ page }) => {
       const served = { packs: [HELLO] as unknown[] }
       await markedForPacks(page)
       const asked = await packRoutes(page, served)
@@ -108,9 +112,19 @@ for (const { where, query } of INTERFACES) {
       await expect(card(page).locator('b, img, a, [href], [src]')).toHaveCount(0)
       await expect(card(page).getByRole('button')).toHaveText([`New pack installed Pack “${MARKUP}” 2 icons, 1 shape Show in My shapes`, ''])
       await expect(card(page).getByRole('button', { name: 'Close', exact: true })).toBeVisible()
+      // The name is the whole text of one chip, so the word Pack stands in none.
+      await expect(chip(page)).toHaveText([MARKUP])
 
       // The pointer rests on the card past its tenth second: the card stands, and its bar with it.
       await card(page).hover()
+      // The chip has a ground that is neither the card's nor the one the card takes under the pointer, and a border.
+      const look = await card(page).evaluate((drawn) => {
+        const of = (part: Element): CSSStyleDeclaration => getComputedStyle(part)
+        const name = of(drawn.querySelector('.k-namechip')!)
+        return { chip: name.backgroundColor, card: of(drawn).backgroundColor, underPointer: of(drawn.querySelector('.pack-card__show')!).backgroundColor, border: `${name.borderTopWidth} ${name.borderTopStyle}`, edge: name.borderTopColor }
+      })
+      expect(new Set([look.chip, look.card, look.underPointer, look.edge]).size).toBe(4)
+      expect(look.border).toBe('1px solid')
       await holdTheClock(page)
       const held = await barWidth(page)
       await page.clock.runFor(12_000)
@@ -126,20 +140,25 @@ for (const { where, query } of INTERFACES) {
       await page.clock.runFor(10_000)
       await expect(card(page)).toHaveCount(0)
 
-      // The window comes forward with the same packs, both events at once: one request, no card. It comes forward
-      // twice more inside that second of the page's clock, which the case still holds: nothing more is asked.
+      // The window comes forward with the same packs, both events at once: one request, no card.
       await comesForward(page, 'both')
       await expect.poll(() => asked.length).toBe(4)
-      await comesForward(page, 'seen', 400)
-      await comesForward(page, 'keyboard', 400)
-      await page.clock.resume()
 
-      // A third pack comes and the window takes the keyboard again: one request more, and the card.
+      // A third pack comes and the window takes the keyboard again: one request more, and the card. That look is over.
       served.packs = [HELLO, SECOND, THIRD]
       await comesForward(page, 'keyboard')
       await expect(card(page)).toBeVisible()
       expect(asked.slice(3)).toEqual(['/api/packs', '/api/packs'])
       expect(await lines(page)).toEqual(['New pack installed', 'Pack “Third pack”', '2 icons', 'Show in My shapes'])
+      // The window comes forward twice more inside that second of the page's clock, which the case still holds:
+      // nothing more is asked. The second ends: the page looks once more by itself, and the card stands.
+      await comesForward(page, 'seen', 400)
+      await comesForward(page, 'keyboard', 400)
+      expect(asked).toHaveLength(5)
+      await page.clock.fastForward(200)
+      await expect.poll(() => asked.length).toBe(6)
+      await expect(card(page)).toBeVisible()
+      await page.clock.resume()
 
       // A press opens My shapes with the group of that pack open and its tiles in sight, the others closed; the card is gone.
       await card(page).locator('.pack-card__show').click()
@@ -151,7 +170,7 @@ for (const { where, query } of INTERFACES) {
       await expect(row('Third pack')).toBeFocused()
       await expect(row('Hello pack')).toHaveAttribute('aria-expanded', 'false')
       await expect(dialog.getByRole('region', { name: 'Third pack', exact: true }).getByRole('button', { name: 'Bolt', exact: true })).toBeInViewport()
-      expect(asked.slice(5)).toEqual(['/api/packs', '/api/packs/third/icons?name=bolt&name=nut'])
+      expect(asked.slice(6)).toEqual(['/api/packs', '/api/packs/third/icons?name=bolt&name=nut'])
       await page.keyboard.press('Escape')
       await expect(dialog).toHaveCount(0)
       await expect(card(page)).toHaveCount(0)
@@ -163,6 +182,13 @@ for (const { where, query } of INTERFACES) {
       served.packs = [HELLO, SECOND, THIRD, FOURTH]
       await comesForward(page, 'seen')
       await expect(card(page)).toBeVisible()
+      // Every letter of the name lies in its one chip, which is not cut and lies inside the card; the app's last line is under it.
+      await expect(chip(page)).toHaveText([READS_ON])
+      expect(await chip(page).evaluate((name) => name.scrollWidth <= name.clientWidth)).toBe(true)
+      const [around, name] = [(await card(page).boundingBox())!, (await chip(page).boundingBox())!]
+      expect(name.x).toBeGreaterThan(around.x)
+      expect(name.x + name.width).toBeLessThan(around.x + around.width)
+      expect((await lines(page)).at(-1)).toBe('Show in My shapes')
       await holdTheClock(page)
       const full = await barWidth(page)
       await page.clock.runFor(5000)

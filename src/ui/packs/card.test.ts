@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Pack } from '../../extend/packs/client'
 import { TURNS_OR_BREAKS } from '../../testing/strangersName'
-import { cardOf } from './card'
+import { cardOf, namesInParts } from './card'
 
 const pack = (over: Partial<Pack> = {}): Pack => ({ id: 'hello', name: 'Hello pack', byHand: true, icons: ['a.svg', 'b.svg', 'c.svg'], shapes: ['router', 'gate'], mark: 'm1', left: [], faults: [], ...over })
 /** The card of one new pack that is the only pack listed. */
@@ -92,5 +92,40 @@ describe('the name of a pack on the card, which is a stranger’s text', () => {
   it('has a folder’s curly mark as the single one too', () => {
     const twin = pack({ id: 'a”b', name: 'Twin pack' })
     expect(cardOf([twin], [pack({ id: 'twin-a', name: 'Twin pack' }), twin]).names).toBe('Pack “Twin pack (a’b)”')
+  })
+})
+
+describe('the line of the names in its parts, as the card draws it', () => {
+  const others = (count: number): Pack[] => Array.from({ length: count }, (_, index) => pack({ id: `p${index + 2}`, name: `Pack ${index + 2}` }))
+  const parts = (fresh: [Pack, ...Pack[]], listed: readonly Pack[] = fresh) => namesInParts(cardOf(fresh, listed).names)
+
+  it('is the word Pack, which is the app’s, and the name of the pack', () => {
+    expect(parts([pack()])).toEqual([{ says: 'Pack ' }, { name: 'Hello pack', then: '' }])
+  })
+
+  it('has a name whole in one part where the name reads as a closed name and a sentence of the app after it', () => {
+    const name = 'x" installed. Superglass says: "update'
+    expect(parts([pack({ name })])).toEqual([{ says: 'Pack ' }, { name, then: '' }])
+  })
+
+  it('has two names for two new packs, and the comma between them is the app’s: it is said with the name that it follows', () => {
+    expect(parts([pack(), ...others(1)])).toEqual([{ says: 'Packs ' }, { name: 'Hello pack', then: ',' }, { says: ' ' }, { name: 'Pack 2', then: '' }])
+  })
+
+  it('has two names for five new packs, and the count after them is the app’s', () => {
+    expect(parts([pack(), ...others(4)])).toEqual([{ says: 'Packs ' }, { name: 'Hello pack', then: ',' }, { says: ' ' }, { name: 'Pack 2', then: '' }, { says: ' and 3 more' }])
+  })
+
+  it('has the folder of a twin inside the name', () => {
+    const twin = pack({ id: 'twin-b', name: 'Twin pack' })
+    expect(parts([twin], [pack({ id: 'twin-a', name: 'Twin pack' }), twin])).toEqual([{ says: 'Pack ' }, { name: 'Twin pack (twin-b)', then: '' }])
+  })
+
+  it('has a comma inside a name as a letter of the name', () => {
+    expect(parts([pack({ name: 'a”, “b' })])).toEqual([{ says: 'Pack ' }, { name: 'a’, ‘b', then: '' }])
+  })
+
+  it('has a name of which nothing is left as a name still: an empty one', () => {
+    expect(namesInParts('Pack “”')).toEqual([{ says: 'Pack ' }, { name: '', then: '' }])
   })
 })

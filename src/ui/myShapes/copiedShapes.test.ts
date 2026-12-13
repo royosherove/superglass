@@ -6,6 +6,7 @@ import type { Op } from '../../api/ops'
 import { shapeAsPicked } from '../../commands/connectedShape'
 import { toasts } from '../../commands/defs/testkit'
 import { getCommand } from '../../commands/registry'
+import { PACKS_WITHIN } from '../../extend/packs/client'
 import type { Pack, PackList, PackShape } from '../../extend/packs/client'
 import { conceptById, CONCEPTS, createDocument, createNode, layCopiedConcepts, runsLike } from '../../model/defaults'
 import { factoryGraph } from '../../factory/runStore'
@@ -387,14 +388,14 @@ describe('the pictures of a copied pack', () => {
     expect([asked.slice(1), read]).toEqual([[['s1']], ['picture of s1']])
   })
 
-  it('are asked for with a bound of five seconds at a pick, and with none when the pack is laid', async () => {
+  it('are asked for with a bound of five seconds at a pick, and with the bound of the list of packs when the pack is laid', async () => {
     const { files, ids, pictures } = pictured(1)
     const { roads } = standIns(files, pictures)
     const bounds: unknown[] = []
     const bounded: ShapeRoads = { ...roads, ask: (id, names, within) => (bounds.push(within), roads.ask(id, names)) }
     await layCopiedShapes(list(pack({ shapes: ids })), bounded)
     await armed('s0')
-    expect(bounds).toEqual([undefined, 5_000])
+    expect(bounds).toEqual([PACKS_WITHIN, 5_000])
   })
 
   it('are asked for as text at a pick alone: a pack is laid from a server that says only which shape has a picture', async () => {

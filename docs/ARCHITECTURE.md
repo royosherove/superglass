@@ -2724,12 +2724,15 @@ the command line, the bounds and the contract of each kind in full. The app regi
   a repository's listing and by a build. Where a pack holds two such files, the first one found is its small
   file and the other is not read. A sentence about a small file names the file that is there. The page asks for
   the list again when its window comes forward (it is seen again, or takes the keyboard again:
-  `src/ui/myShapes/start.ts`), once a second at the most, and lays what changed; a list that has not come
-  after 15 seconds is given up, and the next time the window comes forward the page asks again. A pack whose
+  `src/ui/myShapes/start.ts`), once a second at the most, and lays what changed. Where the window came
+  forward inside that second, the page asks once more by itself when the second ends, if it is still seen
+  then. A list that has not come after 15 seconds is given up, and so is a request for the shapes of a pack;
+  the next time the window comes forward the page asks again. A pack whose
   folder the list before did not hold, that is read and brings an icon or a shape, raises one card, New pack
-  installed (`src/ui/packs`): it says the word Pack and the pack's name in curly quotation marks, goes after
-  ten seconds, and a press opens the pack in My shapes. Several new packs are one card that says how many, and
-  a press opens the first. A pack whose folder stood raises no card and is laid anew. A name of which nothing
+  installed (`src/ui/packs`): it says the word Pack and then the pack's name in a chip of its own
+  (`src/ui/kit/NameChip.tsx`), which a screen reader hears between curly quotation marks, goes after ten
+  seconds, and a press opens the pack in My shapes. Several new packs are one card that says how many and
+  names the first two, each in a chip of its own, and a press opens the first. A pack whose folder stood raises no card and is laid anew. A name of which nothing
   shows is said as the folder's name (`packNameOf` of `src/ui/myShapes/packs.ts`).
 
 ### 4.22 Tutorials

@@ -76,8 +76,9 @@
 - Play now moves the small arrowheads along loops in the 3D view too: out along the floor under the arch and
   back over it. A diagram that has loops and no connectors plays in both views.
 - When you install a pack with `superglass pack install` while the app is open, go back to the app: a card says
-  New pack installed and names the pack in quotation marks. Click it to see the pack in My shapes. When several
-  packs are new, the card says how many and a click shows the first. The card goes after 10 seconds.
+  New pack installed and shows the name of the pack in a small box of its own. Click it to see the pack in My
+  shapes. When several packs are new, the card says how many and a click shows the first. The card goes after
+  10 seconds.
 - Six named services have shapes of their own: GitHub Issues, Notion, E2B, Claude Platform, Octopus Deploy and
   Datadog. Type "/" and the name to add one; in the Library each stands with its kind (Work and code, Context,
   Tools, Models, CI/CD). The pictures of named services are our own drawings, not logos.
@@ -127,9 +128,11 @@
 - Show only one kind of shape in one step: `superglass view <diagram> show-only --family Agents` shows the
   agents and hides everything else. Agents get the same from the MCP tool `show_only` with `where`, by
   `concept`, `kind`, `family` or `does`.
-- A pack of shapes for a restaurant kitchen in `examples/extra-shapes/kitchen`: order tickets, a prep board, a
-  stove, an oven, a grill, the pass and tables. A kitchen drawn with it runs in AI factory, and the run says
-  where work waits. To install it, run `superglass pack install ./examples/extra-shapes/kitchen`.
+- A pack of shapes for a restaurant kitchen, `kitchen` in
+  [superglass-extra-shapes](https://github.com/royosherove/superglass-extra-shapes): order tickets, a prep board, a
+  stove, an oven, a grill, the pass and tables. A kitchen drawn with it runs in AI factory, and the run says where
+  work waits. To install it, run `git clone https://github.com/royosherove/superglass-extra-shapes.git`, then
+  `superglass pack install ./superglass-extra-shapes/kitchen`.
 - In AI factory, a new LLM gateway offers a model and a new Tool gateway offers tools, beside the shape: one
   click adds it, connected. For a shape that is already on the diagram, select it and press Alt+R (Option+R on
   a Mac); for an Approval gate that list adds its inbox.
@@ -196,9 +199,11 @@
 - The example "Abstract factories with phases" (File, Browse examples, Factory specs) now has two phases. It opens
   on its design with no product named; "Next phase" puts a real product under each of its ten slots. The card
   of a product says that it is a product.
-- A pack of shapes for BPMN in `examples/extra-shapes/bpmn`: events, tasks, gateways, pools, lanes and data. A
-  process drawn with it runs in AI factory: a start event sends work, a task takes time and a gateway splits
-  the flow. To install it, run `superglass pack install ./examples/extra-shapes/bpmn`.
+- A pack of shapes for BPMN, `bpmn` in
+  [superglass-extra-shapes](https://github.com/royosherove/superglass-extra-shapes): events, tasks, gateways, pools,
+  lanes and data. A process drawn with it runs in AI factory: a start event sends work, a task takes time and a
+  gateway splits the flow. To install it, run `git clone https://github.com/royosherove/superglass-extra-shapes.git`,
+  then `superglass pack install ./superglass-extra-shapes/bpmn`.
 - The C4 external system box is a darker grey (#667085), so the words on it are easier to read. Boxes in
   drawings you saved keep their colour.
 - In the 2D view, Play also plays a diagram that has loops and no connectors: the small arrowheads travel
@@ -223,9 +228,10 @@
   model has gone.
 - While the data flow or a run plays, small arrowheads travel round each loop in the 2D view and show which
   way it runs. They carry no work: a run does not read a loop. With reduced motion they stay away.
-- The folder `examples/extra-shapes` is laid out as a repository of packs: its README says how to install a
-  pack and how to make your own, each pack has a README, and the new pack `starter` is a small one to copy.
-  `superglass pack check examples/extra-shapes` checks them all.
+- The packs of extra shapes are in a repository of their own,
+  [superglass-extra-shapes](https://github.com/royosherove/superglass-extra-shapes): its README says how to install a
+  pack and how to make your own, each pack has a README, and the new pack `starter` is a small one to copy. After
+  `git clone`, `superglass pack check superglass-extra-shapes` checks them all.
 - In the 3D view, the small 3D model of the diagram inside a shape pops up into place and then turns slowly.
   With the pointer on it, the model grows to twice its size, or as large as the stage has room for.
 - In the 3D view, the card beside the pointer no longer shows the small flat picture of the diagram inside a
@@ -283,9 +289,9 @@ five fixes that close a way in for a file, a web page or an address that someone
 - The pack "Cloud": seven zones for where a system runs, from "Cloud account" and "Region" down to "Public
   subnet", "Private subnet" and "Security group". Find them in the Library under the pack's name or after
   `/` by name. Tick the pack under "Show on left bar…" to have it on the left bar.
-- Two packs of shapes to copy into `packs/` of your workspace: entity relationship diagrams in
-  `examples/extra-shapes/er` and UML in `examples/extra-shapes/uml`. A column laid inside a table, or a
-  member laid inside a class, is selected on its own and moves with it.
+- Two packs of shapes to copy into `packs/` of your workspace: entity relationship diagrams (`er`) and UML (`uml`), in
+  [superglass-extra-shapes](https://github.com/royosherove/superglass-extra-shapes). A column laid inside a table, or
+  a member laid inside a class, is selected on its own and moves with it.
 - New command `superglass pack check <folder>`: it prints what a pack of shapes holds and says whether
   Superglass takes it. It installs nothing and writes nothing. `--page` prints a README for the pack, made
   from the pack's own files. A pack's `superglass-pack.json` can name its `author`, its `license` and up to

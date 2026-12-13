@@ -4,7 +4,9 @@ import type { FocusEvent, KeyboardEvent, MouseEvent } from 'react'
 import { useUI } from '../../store/uiStore'
 import { usePageSeen } from '../agentSign/tail'
 import { IconButton } from '../kit'
+import { NameChip } from '../kit/NameChip'
 import { useReducedMotion } from '../tutorials/useReducedMotion'
+import { namesInParts } from './card'
 import { cardClock } from './clock'
 import type { CardClock } from './clock'
 import './packCard.css'
@@ -59,6 +61,16 @@ function Bar({ clock }: { clock: CardClock }) {
     return () => cancelAnimationFrame(frame)
   }, [clock, still])
   return <span className="pack-card__bar" aria-hidden="true" ref={bar} />
+}
+
+/** The name of a pack in its chip, one piece of the line with the comma that the app sets after it: the comma never begins a line. */
+function Named({ name, then }: { name: string; then: string }) {
+  return (
+    <span className="pack-card__name">
+      <NameChip name={name} />
+      {then}
+    </span>
+  )
 }
 
 /** A press of the pointer on the card takes the keyboard from nothing: no ring is left behind on the stage. */
@@ -121,7 +133,8 @@ function Card({ card }: { card: NewPacksCard }) {
       onKeyDown={onKey}
     >
       <button type="button" className="pack-card__show" onMouseDown={keepTheKeyboard} onClick={show}>
-        <span className="pack-card__head">{card.heading}</span> <span className="pack-card__names">{card.names}</span>{' '}
+        <span className="pack-card__head">{card.heading}</span>{' '}
+        <span className="pack-card__names">{namesInParts(card.names).map((part, at) => ('name' in part ? <Named key={at} name={part.name} then={part.then} /> : part.says))}</span>{' '}
         {card.brings !== null && <span className="pack-card__brings">{card.brings} </span>}
         <span className="pack-card__press">{card.press}</span>
       </button>
