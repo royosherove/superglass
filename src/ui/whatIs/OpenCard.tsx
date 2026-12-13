@@ -23,7 +23,9 @@ import { cardSizes, labelOnScreen, shapeOnScreen, stageOnScreen } from './onStag
 import { closeCard, useOpenCard } from './open'
 import { openSpot } from './place'
 import type { Corner } from './place'
+import { ProductSays } from './ProductSays'
 import { stageButtons } from './stageButtons'
+import { productOf } from './when'
 import type { WhatIsAt, WhatIsItem } from './when'
 import './whatIs.css'
 
@@ -139,6 +141,7 @@ function Opened({ item, name, by, close, onSize }: { item: WhatIsItem; name: str
   const factory = useUI((s) => s.appMode === 'factory')
   const presenting = useUI((s) => s.presenting)
   const head = shape ? headOf(shape, factory) : { name, sentence: '' }
+  const product = productOf(shape)
   // In front of a room every card is the pointer's, whoever opened this one.
   const hand = presenting ? 'pointer' : by
   // A right click on it closes it and is the stage's at that point (its menu; the next slide in front of a
@@ -149,7 +152,7 @@ function Opened({ item, name, by, close, onSize }: { item: WhatIsItem; name: str
     // It can hold the keyboard itself: a click on its words leaves the keys with the card, not with the panel around it.
     <div ref={face} className="whatis-face whatis-open__card" tabIndex={-1} data-audience={presenting ? '' : undefined} style={cardSizes(presenting)} {...buttons} {...(presenting ? thePointersAlone(close) : { onKeyDown: keepPlainKeys })}>
       <strong className="whatis__name">{head.name}</strong>
-      {head.sentence !== '' && <span className="whatis__sentence">{head.sentence}</span>}
+      {product ? <ProductSays product={product} /> : head.sentence !== '' && <span className="whatis__sentence">{head.sentence}</span>}
       {'connector' in item && <LineSays connector={item.connector} />}
       <AllWords shows={shows} keyboard={presenting ? 'none' : hand === 'pointer' ? 'starts' : 'stops'} />
       <DecisionsWhole item={item} />

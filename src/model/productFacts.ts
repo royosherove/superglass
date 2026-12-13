@@ -1,8 +1,9 @@
 /**
  * What the app says of a shape that is a named product, beside the shape's hint: what the product is, in two
  * sentences that say only what its maker's own page says, and the address of that page. By the id of the shape.
- * The page of the shape's pack prints both (src/api/packPage.ts); nothing in the app opens the address, and no
- * file of a pack can say one. One more product joins by one row.
+ * The page of the shape's pack prints both (src/api/packPage.ts), and the card of a laid shape says the sentences
+ * and links to the address (src/ui/whatIs/ProductSays.tsx); no file of a pack can say one. One more product joins
+ * by one row.
  */
 export interface ProductFacts {
   /** What the product is, in two sentences. */
@@ -10,6 +11,9 @@ export interface ProductFacts {
   /** The address of its maker's own page. */
   page: string
 }
+
+/** The words that name the link to a maker's page, wherever the app says the address. */
+export const MAKERS_PAGE = "Its maker's page"
 
 const PRODUCTS: Readonly<Record<string, ProductFacts>> = {
   openclaw: {

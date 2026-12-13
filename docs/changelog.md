@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Rest the pointer on OpenClaw, Claude Duet or another of the nine named agents on a drawing: its card says in two
+  sentences what the product is and links to its maker's page, which opens in a new tab. With the keyboard, select
+  the shape and run "What is this shape?" from the list of commands, Ctrl+K (Cmd+K on a Mac).
 - The example "Abstract factories with phases" (File, Browse examples, Factory specs) now has four phases. After
   "As services", Next phase shows "One cloud", where eight slots take a service of one large cloud and two keep
   the product they had, and then "On your machines", where all ten take software that a team can run itself.

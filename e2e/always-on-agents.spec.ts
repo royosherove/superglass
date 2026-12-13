@@ -1,7 +1,8 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
+import { MAKERS_PAGE, productFacts } from '../src/model/productFacts.ts'
 import { ALWAYS_ON, NAMED_AGENTS } from '../src/testing/namedAgents.ts'
-import { lastNodeIds, nodeCount, openApp, stageCentre } from './helpers.ts'
+import { lastNodeIds, nodeCount, openApp, shapeOnPage, stageCentre } from './helpers.ts'
 
 /**
  * The named agents that have a shape of their own (../src/testing/namedAgents.ts) are found after "/" by their
@@ -94,3 +95,71 @@ test('AI factory, Icon tiles: OpenClaw and Meta Muse beside Always-on agent are 
   expect(await pictureOf(page, museLaid.art)).toContain('#0668e1')
   expect(errors).toEqual([])
 })
+
+/** Where the card of a named agent is tried: in the default interface with every panel, and in Basic as the simple UI opens. */
+const CARD_PLACES = [
+  { name: 'AI factory, the classic UI', query: 'sample=tiny&mode=2d&shell=full', factory: true },
+  { name: 'Basic, the simple UI', query: 'app=basic&sample=tiny&mode=2d&shell=lean', factory: false },
+]
+
+for (const { name, query, factory } of CARD_PLACES) {
+  test(`${name}: the card of a named agent says what the product is in two sentences and has a link to its maker's page that opens a new tab with no referrer; by keys the open card reaches the link`, async ({ page, context, baseURL }) => {
+    // No maker's site is asked: every request to another host than the app's own is answered here, and counted.
+    const elsewhere: string[] = []
+    await context.route(
+      (url) => url.host !== new URL(baseURL!).host,
+      (route) => {
+        elsewhere.push(route.request().url())
+        return route.fulfill({ status: 204, body: '' })
+      },
+    )
+    const errors = await openApp(page, query)
+    const openclaw = NAMED_AGENTS[0]
+    const product = productFacts(openclaw.id)!
+    await takeByTyping(page, openclaw.name.toLowerCase(), openclaw.name, openclaw.id)
+    const id = await layAt(page, 260, 220)
+
+    // After a press no card comes until the hand has left the shape: it leaves, and comes to rest on it.
+    const at = await shapeOnPage(page, id)
+    await page.mouse.move(at.x - 120, at.y - 8, { steps: 4 })
+    await page.mouse.move(at.x, at.y, { steps: 8 })
+    const card = page.locator('.whatis')
+    const said = card.locator('.whatis__product p')
+    await expect(said).toHaveText([product.is, `${MAKERS_PAGE} (${new URL(product.page).hostname})`])
+    if (factory) await expect(card.locator('.whatis__sentence')).toHaveCount(0)
+    await expect(card.getByRole('link')).toHaveCount(1)
+    const link = card.getByRole('link', { name: MAKERS_PAGE, exact: true })
+    await expect(link).toHaveAttribute('href', product.page)
+    await expect(link).toHaveAttribute('target', '_blank')
+    await expect(link).toHaveAttribute('rel', 'noopener noreferrer')
+
+    // The card takes the pointer: the hand goes from the shape onto the link, and the card still stands.
+    await expect(card).toHaveCSS('pointer-events', 'auto')
+    const onLink = (await link.boundingBox())!
+    await page.mouse.move(onLink.x + onLink.width / 2, onLink.y + onLink.height / 2, { steps: 12 })
+    await expect.poll(() => link.evaluate((it) => it.matches(':hover'))).toBe(true)
+    await expect(said.first()).toHaveText(product.is)
+
+    // By keys: the shape selected, the command run from the list of commands, and the link holds the keyboard.
+    await page.keyboard.press('Escape')
+    await page.mouse.click(at.x, at.y)
+    await expect.poll(() => page.evaluate(() => window.__app.useUI.getState().selection.nodeIds)).toEqual([id])
+    const title = await page.evaluate(() => window.__app.allCommands().find((command: { id: string }) => command.id === 'whatIs.open')!.title as string)
+    await page.keyboard.press('ControlOrMeta+k')
+    await expect(page.locator('input:focus')).toBeVisible()
+    await page.keyboard.type(title)
+    await page.keyboard.press('Enter')
+    const open = page.getByRole('dialog', { name: `What ${openclaw.name} is` })
+    await expect(open.locator('.whatis__product p').first()).toHaveText(product.is)
+    await expect(open.getByRole('link', { name: MAKERS_PAGE, exact: true })).toBeFocused()
+    await page.keyboard.press('Tab')
+    await page.keyboard.press('Shift+Tab')
+    await expect(open.getByRole('link', { name: MAKERS_PAGE, exact: true })).toBeFocused()
+    await page.keyboard.press('Escape')
+    await expect(open).toHaveCount(0)
+
+    expect(elsewhere).toEqual([])
+    expect(context.pages()).toHaveLength(1)
+    expect(errors).toEqual([])
+  })
+}

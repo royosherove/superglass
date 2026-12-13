@@ -10,6 +10,8 @@ const SHAPES = {
   words: createNode({ id: 'words', layerId, kind: 'text' }),
   sticky: createNode({ id: 'sticky', layerId, kind: 'note' }),
   picture: createNode({ id: 'picture', layerId, kind: 'image' }),
+  product: createNode({ id: 'product', layerId, concept: 'openclaw' }),
+  copied: createNode({ id: 'copied', layerId, concept: 'x-mine.openclaw' }),
 }
 
 /** The shapes that hold a diagram inside, for a test that says so. */
@@ -98,6 +100,16 @@ describe('when the card says what a shape is', () => {
   it('Basic has no card for a shape that shows no explanation and holds no diagram inside, by the pointer or by keys', () => {
     expect(pointingAt('agent', { factory: false })).toBeNull()
     expect(walkedTo('agent', { factory: false })).toBeNull()
+  })
+
+  it('Basic has the card of a shape that is a named product, by the pointer and by keys, and none for a shape of a copied pack that is named alike', () => {
+    expect(pointingAt('product', { factory: false })).toEqual({ node: 'product', by: 'pointer' })
+    expect(walkedTo('product', { factory: false })).toEqual({ node: 'product', by: 'keys' })
+    expect(pointingAt('copied', { factory: false })).toBeNull()
+  })
+
+  it('comes where the card of a wait speaks for a shape that is a named product, in both interfaces: under that card, without its head', () => {
+    for (const factory of [true, false]) expect(pointingAt('product', { factory, waitSpeaksFor: () => true })).toEqual({ node: 'product', by: 'pointer', underWait: true })
   })
 
   it('Basic has the card of a shape that shows an explanation, by the pointer and by keys, and of no other', () => {

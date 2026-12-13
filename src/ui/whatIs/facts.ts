@@ -65,7 +65,8 @@ export function factsNow(): WhatIsFacts {
 /**
  * How the card of a shape is headed: by the name of its kind over the kind's one sentence, where the kind has a
  * sentence in this interface; else by the shape's own name alone, whole (a name of two lines on one). Basic says
- * no kind's sentence anywhere, and a text, a sticky note and a picture have none.
+ * no kind's sentence anywhere, and a text, a sticky note and a picture have none. A named product says its two
+ * sentences in the place of that one sentence, under the same name (./ProductSays.tsx).
  */
 export function headOf(shape: NodeItem, factory: boolean): { name: string; sentence: string } {
   const sentence = factory ? kindSentence(shape) : ''

@@ -1,4 +1,5 @@
 import type { GoesWithFact, PackFacts, SetFacts, ShapeFacts } from '../model/packFacts'
+import { MAKERS_PAGE } from '../model/productFacts'
 import { asSentence } from '../model/shapeWords'
 import { NAME, TECH } from '../name.mjs'
 
@@ -213,7 +214,7 @@ function shapeLines(shape: ShapeFacts, severalCategories: boolean, once: readonl
     ...(shape.words.length > 0 ? [`Also found in the app by: ${shape.words.join(' ')}.`] : []),
   ]
   // The address ends its item, so that no full stop and no next word stands against it.
-  const product = shape.product === undefined ? '' : `${shape.product.is} Its maker's page: ${shape.product.page}`
+  const product = shape.product === undefined ? '' : `${shape.product.is} ${MAKERS_PAGE}: ${shape.product.page}`
   return [...wrapped(`**${shape.name}** (\`${shape.id}\`): ${asSentence(shape.hint)}`, '- ', '  '), ...wrapped(product, '  - ', '    '), ...wrapped(more.join(' '), '  - ', '    ')]
 }
 

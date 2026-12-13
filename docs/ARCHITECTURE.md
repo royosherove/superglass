@@ -3405,11 +3405,14 @@ interfaces, the card also shows a row with a small picture of that diagram, and 
 (`InsideRow.tsx`, `src/ui/diagramPicture`); in the 3D view the pointer's card shows the row without the picture,
 because the small 3D model next to the shape shows the diagram, and keeps the picture only while someone presents
 or a run plays, when no model comes (`showsPicture` of `when.ts`). Basic has a card for a shape that holds a
-diagram inside, and for a shape or a connector that shows an explanation or that a decision names.
+diagram inside, for a shape that is a named product, and for a shape or a connector that shows an explanation or
+that a decision names.
 
 - **Where it lives** (`src/ui/whatIs`, mounted by `src/App.tsx`). The words are `kindName` and `kindSentence`
   of `src/model/shapeWords.ts`, their one place; the side panel's header reads its sentence from the same
-  file. The card is of the page and not of the scene, so it is in no picture and no clip; it never takes the
+  file. A shape that is a named product says, in the place of the kind's sentence, the two sentences of
+  `src/model/productFacts.ts` and links to its maker's page (`ProductSays.tsx`, drawn by the renderer of an
+  explanation). The card is of the page and not of the scene, so it is in no picture and no clip; it never takes the
   keyboard, and it takes the pointer only where it has something to press (a link or a button, `PRESSED` of
   `stageButtons.ts`: the whole card then takes the pointer, `useGoneInto` of `WhatIsCard.tsx`, a press on
   its plate is the stage's, and it stays while the pointer comes nearer to it, `onItsWay` of `hands.ts`);
@@ -3421,10 +3424,12 @@ diagram inside, and for a shape or a connector that shows an explanation or that
   or the connector the pointer has rested on, or the shape a walk by keys arrived at (Tab, Shift+Tab, Alt
   with an arrow), the keys first. Nothing for an item that has nothing to say (`saysSomething`): a card
   comes for a shape whose kind has a sentence (not a text, a sticky note or a picture; no shape of Basic),
-  for a shape that holds a diagram inside (`holdsDiagram`), for a shape or a connector that shows an
+  for a shape that holds a diagram inside (`holdsDiagram`), for a shape that is a named product (`productOf`),
+  for a shape or a connector that shows an
   explanation (`explains`) or that a decision names (`decided`), and in AI factory for every connector that
   joins two shapes (`joins`); where the card of a wait (§4.24) speaks for the shape, a card under it for what the
-  shape has of its own alone (`underWait`: a diagram inside, a person's own words, a map of its neighbours),
+  shape has of its own alone (`underWait`: a diagram inside, a person's own words, what a named product is, a
+  map of its neighbours),
   else none, and nothing while the person is doing
   something else: a tool in hand, a drag, a name being typed, a menu, a dialog or the list of commands open,
   a picture or a clip being made. `hands.ts` holds the three facts the store does not keep: `letGoAt` (after a

@@ -77,6 +77,17 @@ describe('"What is this shape?" in the list of commands', () => {
     expect(opened()).toEqual({ connector: 'ab' })
   })
 
+  it('in Basic opens the card of a shape that is a named product', () => {
+    useUI.setState({ appMode: 'basic' })
+    useDoc.setState(({ doc }) => ({ doc: { ...doc, nodes: { ...doc.nodes, a: { ...doc.nodes.a, concept: 'openclaw' } } } }))
+    select(['a'])
+
+    expect(enabled()).toBe(true)
+    runCommand(WHAT_IS_OPEN)
+
+    expect(opened()).toEqual({ node: 'a' })
+  })
+
   it('opens the card of a shape of Basic that shows an explanation', () => {
     useUI.setState({ appMode: 'basic' })
     useDoc.getState().explain(['a'], [], { id: 'x_1', blocks: [{ block: 'text', runs: [{ text: 'Sends the request.' }] }] })

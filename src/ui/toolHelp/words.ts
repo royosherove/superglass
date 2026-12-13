@@ -44,7 +44,8 @@ function catalogueLine(made: Made): string {
 }
 
 /**
- * What the shape is, in one sentence: the very sentence the stage's card "What … is" says. A text, a sticky note
+ * What the shape is, in one sentence: the very sentence the stage's card "What … is" says of every shape but a
+ * named product, whose card says two (src/model/productFacts.ts). A text, a sticky note
  * and a picture speak for themselves on the stage and say nothing there; on a button they say the catalogue's line.
  */
 function isSentence(made: Made): string | undefined {

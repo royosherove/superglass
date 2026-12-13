@@ -54,8 +54,9 @@ import { openCard, useOpenCard } from './open'
 import { OpenCard } from './OpenCard'
 import { givenWay, standsStill, steadyPlace } from './place'
 import type { Nearness, PlaceOrder, Seen } from './place'
+import { ProductSays } from './ProductSays'
 import { PRESSED, stageButtons, wheelIsTheStages } from './stageButtons'
-import { sameAt, showsPicture, whatIsFor } from './when'
+import { productOf, sameAt, showsPicture, whatIsFor } from './when'
 import type { ConnectorAt, PictureFacts, ShapeAt, WhatIsAt, WhatIsItem } from './when'
 import './whatIs.css'
 
@@ -463,13 +464,14 @@ function Card({ at }: { at: ShapeAt }) {
   const dots = useDotsWordsOf(at.node)
   if (!shape) return null
   const head = headOf(shape, factory)
+  const product = productOf(shape)
   return (
     <Portal>
       <div ref={ref} className="whatis" data-by={at.by} data-audience={presenting ? '' : undefined} style={{ ...style, ...cardSizes(presenting, lowered) }} {...goneInto}>
         <StopRows node={at.node} />
         {/* The card of a wait says what the shape is: the kind's sentence is said once. */}
         {!at.underWait && <strong className="whatis__name">{head.name}</strong>}
-        {!at.underWait && head.sentence !== '' && <span className="whatis__sentence">{head.sentence}</span>}
+        {product ? <ProductSays product={product} /> : !at.underWait && head.sentence !== '' && <span className="whatis__sentence">{head.sentence}</span>}
         <Words shows={shape.explainedBy} item={item} by={at.by} />
         <DecisionLines item={item} />
         <InsideRow shape={shape} by={at.by} picture={picture} />
@@ -485,7 +487,9 @@ function Card({ at }: { at: ShapeAt }) {
  * and asks "what is that?"). In AI factory, in every view: where the pointer has rested on a shape for as long
  * as a tooltip waits, a small card beside it says the name of the shape's kind and the one sentence about it;
  * a person who walks the shapes by keys (Tab, Alt with an arrow) gets the same card under the shape they
- * arrived at. While someone presents it is as large as a caption. A shape that holds a diagram inside shows a
+ * arrived at. While someone presents it is as large as a caption. A shape that is a named product says, in the
+ * place of that sentence, what the product is in two sentences and links to its maker's page, in Basic too
+ * (./ProductSays.tsx). A shape that holds a diagram inside shows a
  * row for it in its card, in Basic too (there the card is headed by the shape's own name), with a small picture
  * of it where `showsPicture` says so (./when.ts), and a click on that row goes inside (./InsideRow.tsx). A shape
  * that shows an explanation says the person's own words under

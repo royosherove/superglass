@@ -1,7 +1,8 @@
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { conceptById } from './defaults'
 import { linkOf } from './explanationRead'
-import { productFacts, productIds } from './productFacts'
+import { MAKERS_PAGE, productFacts, productIds } from './productFacts'
 
 /** The named products that the page of a pack says more of than a hint: two sentences and the address of the maker's own page. No row asks the network. */
 const PRODUCTS = productIds().map((id) => ({ id, ...productFacts(id)! }))
@@ -20,6 +21,13 @@ describe('what the app says of a shape that is a named product', () => {
 
   it.each(PRODUCTS)('$id is a shape of the catalogue, and what is said of it begins with the name of that shape', ({ id, is }) => {
     expect(is.startsWith(`${conceptById(id)?.name} is `)).toBe(true)
+  })
+
+  it('names the link to a maker\'s page once: the page of the Agents pack prints those words before the address of OpenClaw', () => {
+    const page = readFileSync(new URL('../../builtin/agents/README.md', import.meta.url), 'utf8').replace(/\s+/g, ' ')
+
+    expect(MAKERS_PAGE).toBe('Its maker\'s page')
+    expect(page).toContain(`${MAKERS_PAGE}: ${productFacts('openclaw')?.page}`)
   })
 
   it('says nothing of a shape that is no named product, nor of a word that every object knows', () => {

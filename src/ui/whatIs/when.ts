@@ -1,3 +1,5 @@
+import { productFacts } from '../../model/productFacts'
+import type { ProductFacts } from '../../model/productFacts'
 import { kindSentence } from '../../model/shapeWords'
 import type { ID, NodeItem } from '../../model/types'
 import type { Facts as ModelFacts } from '../../scene/miniature/when'
@@ -16,7 +18,7 @@ export type WhatIsItem = { node: ID } | { connector: ID }
 
 /** The facts of the moment the card is asked over. */
 export interface WhatIsFacts {
-  /** The AI factory interface is in use: Basic says no kind's sentence, so its card is for a diagram inside or an explanation alone. */
+  /** The AI factory interface is in use: Basic says no kind's sentence, so its card is for what a shape has of its own alone (`showsItsOwn`). */
   factory: boolean
   /** The shape the pointer is on. */
   pointedAt: ID | null
@@ -118,14 +120,21 @@ function byPointer(facts: WhatIsFacts): WhatIsAt | null {
   return facts.pointedAtConnector !== null && facts.pointedAtConnector !== facts.letGoAt ? { connector: facts.pointedAtConnector, by: 'pointer' } : null
 }
 
-/** True for a shape that has something of its own to show: a diagram inside, a person's own words. */
-function showsItsOwn(facts: Pick<WhatIsFacts, 'holdsDiagram' | 'explains'>, shape: { node: ID }): boolean {
-  return facts.holdsDiagram(shape.node) || facts.explains(shape)
+/**
+ * What the app says of the named product that a shape is (src/model/productFacts.ts), or undefined. Asked by the
+ * shape's concept alone: nothing of its label, of a pack's file or of the drawing is read.
+ */
+export const productOf = (shape: Pick<NodeItem, 'concept'> | undefined): ProductFacts | undefined => (shape?.concept === undefined ? undefined : productFacts(shape.concept))
+
+/** True for a shape that has something of its own to show: a diagram inside, a person's own words, what a named product is. */
+function showsItsOwn(facts: Pick<WhatIsFacts, 'holdsDiagram' | 'explains' | 'shape'>, shape: { node: ID }): boolean {
+  return facts.holdsDiagram(shape.node) || facts.explains(shape) || productOf(facts.shape(shape.node)) !== undefined
 }
 
 /**
  * True for an item that has something to say: a shape of a kind that has a sentence (in AI factory; a text, a
- * sticky note, a picture and every shape of Basic have none), a shape that holds a diagram inside, a shape or a
+ * sticky note, a picture and every shape of Basic have none), a shape that holds a diagram inside, a shape that
+ * is a named product (its card says what the product is and links to its maker's page), a shape or a
  * connector that shows an explanation, and in AI factory every connector that joins two shapes of the drawing:
  * its card says what it is and shows the two shapes (src/ui/lineCard). Basic's connector has a card for an
  * explanation alone, as Basic's shape has. The ONE answer to "has it a card": for the pointer, for the keys and
@@ -148,7 +157,7 @@ export function saysSomething(facts: Pick<WhatIsFacts, 'factory' | 'shape' | 'ho
  * shapes it joins and holds a person's words, none of which a wait says;
  * where it speaks for a shape the kind's sentence is said once, by that card,
  * and this one comes for what the shape has of its own alone (`underWait`): a diagram inside, a person's own
- * words, a map of its neighbours. A hover shows everything its item has.
+ * words, what a named product is, a map of its neighbours. A hover shows everything its item has.
  */
 export function whatIsFor(facts: WhatIsFacts): WhatIsAt | null {
   if (facts.capturing || facts.moving || facts.layerOpen || facts.typing || facts.armed || facts.dragging) return null
