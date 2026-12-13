@@ -2142,7 +2142,9 @@ of its tool line shows the same families (4.28), and "Classic bars here" brings 
   id. Of the catalogue's concepts that match equally well, one that names a product comes after the general
   shapes unless a word of the query is the product's own: `src/model/productShapes.ts` holds each product with
   its own words, and `findConcepts`, the Library (`src/ui/rail/library.ts`) and the list of commands
-  (`src/commands/palette/stepsAside.ts`) all read it. No operation turns AWS's icon: `keepUpright` in `src/api/ops.ts` refuses a rotation other than 0 on a
+  (`src/commands/palette/stepsAside.ts`) all read it, and so does `findConcept` (`src/api/conceptNamed.ts`) for
+  the shapes it suggests where it refuses a name; where that name names one cloud maker it suggests no shape of
+  another, and `cloudMakers` (`src/model/cloudMakers.ts`) says which packs are a maker's. No operation turns AWS's icon: `keepUpright` in `src/api/ops.ts` refuses a rotation other than 0 on a
   shape drawn with it and stands a turned shape upright when an operation makes it one. Tests:
   `src/model/aws.test.ts` holds the table (a list of its own, three texts a concept, what each is in a
   factory, how it is drawn); the tests of `src/art/official` the files as they are committed, the one rule of

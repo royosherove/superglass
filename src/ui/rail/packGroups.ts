@@ -1,4 +1,5 @@
 import { packArtwork, serializeArtwork } from '../../art'
+import { cloudMakers } from '../../model/cloudMakers'
 import { CONCEPT_GROUPS, conceptLook, CONCEPTS, SHIPPED_PACKS } from '../../model/defaults'
 import type { ConceptSpec } from '../../model/defaults'
 import { GENERAL_GROUPS } from './families'
@@ -82,13 +83,11 @@ export function barPacks(chosen: Readonly<Record<string, boolean>> = {}): PackGr
     .map(asGroup)
 }
 
-/**
- * The packs of the services of one cloud maker each: every pack that comes with the app and whose small file says that it
- * stays off the left bar (`"bar": false`), in the order in which they join the bar. The Library lists them last, after AWS.
- */
+/** The packs of the services of one cloud maker each (`cloudMakers`), in the order in which they join the bar. The Library lists them last, after AWS. */
 export function cloudMakerPacks(): PackGroup[] {
+  const makers = cloudMakers()
   return besideRelatives(shipped())
-    .filter((pack) => pack.bar === false)
+    .filter((pack) => makers.includes(pack))
     .map(asGroup)
 }
 

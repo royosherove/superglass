@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- When an operation names a shape that is not in the catalogue, the shapes it suggests now list a general shape
+  before a named product (for `claude` it now suggests `claude-code`, not `claude-duet`), and a name that names one
+  cloud maker (it begins with AWS, or holds Azure, Google or Cloudflare) is suggested only shapes of that maker or
+  of none.
 - `superglass version --json` now also says `package`: the name under which the release workflow publishes
   Superglass to npm, `@inceptionstack/superglass`. `name` is still the command.
 - In Basic, when you press Play in a diagram inside a shape, data that comes in from outside now keeps the colours

@@ -1,8 +1,10 @@
 import { awsNameBefore, awsOwnWords } from '../model/aws'
 import { cfnTypes } from '../model/cfn'
 import { namesCfnType } from '../model/cfnFind'
+import { cloudMakers } from '../model/cloudMakers'
 import { AWS_CONCEPTS, AWS_RESOURCE_CONCEPTS, conceptById, CONCEPTS } from '../model/defaults'
 import type { ConceptSpec } from '../model/defaults'
+import { aProductGivesWay } from '../model/productShapes'
 import { nameKey } from '../model/shapeFilter'
 import { NAME } from '../name.mjs'
 import { packOfCopiedShape } from '../packs/id'
@@ -112,7 +114,21 @@ export function findConcept(fail: Fail, written: string): ConceptSpec {
   if (types.length > 0) return fail(notInCatalogue(written, types))
   // One suggestion per concept: its id, which is what an op takes (the name differs only in case and spaces).
   // One of AWS's is also compared by what people call it ("S3") and by its label ("AWS S3"), which no op takes.
-  const all = [...CONCEPTS, ...AWS_CONCEPTS]
+  // A text is read by its words, without the vendor's ("aws-s3", "amazon-sqs" and "Amazon S3" all say "s3").
+  // Where the vendor's word was written the list that is asked for is AWS's, else the catalogue's.
+  const said = wordsOf(written)
+  const plain = said.join(' ')
+  const vendor = /^\s*(?:aws|amazon)(?![a-z0-9])/i.test(written)
+  // A text that names exactly one maker is answered with no shape of another: the steps read the rest. AWS is named
+  // by the vendor's word, and a pack of one cloud maker's services by a word that is its folder or the first word
+  // of its name. A shape of no maker is always read, and a text that names no maker, or two, reads every shape.
+  const makers = cloudMakers()
+  const makerOf = new Map(makers.flatMap((pack) => pack.shapes.map((shape) => [shape.id, pack] as const)))
+  const makersNamed = makers.filter((pack) => [pack.id, wordsOf(pack.name)[0]].some((word) => said.includes(word)))
+  const oneMaker = makersNamed.length + Number(vendor) === 1
+  const ofNamedMaker = (spec: ConceptSpec): boolean => (vendor ? spec.aws !== undefined : makerOf.get(spec.id) === makersNamed[0])
+  const mayBeNamed = (spec: ConceptSpec): boolean => !oneMaker || ofNamedMaker(spec) || (spec.aws === undefined && !makerOf.has(spec.id))
+  const all = [...CONCEPTS, ...AWS_CONCEPTS].filter(mayBeNamed)
   const textsOf = (spec: ConceptSpec): string[] => (spec.aws ? [spec.id, spec.name, spec.label, spec.aws.short ?? spec.name] : [spec.id, spec.name])
   const specOf = new Map<string, ConceptSpec>()
   for (const spec of all) {
@@ -122,11 +138,6 @@ export function findConcept(fail: Fail, written: string): ConceptSpec {
   }
   const texts = [...specOf.keys()]
   const specsOf = (found: readonly string[]): ConceptSpec[] => found.flatMap((text) => specOf.get(text) ?? [])
-  // A text is read by its words, without the vendor's ("aws-s3", "amazon-sqs" and "Amazon S3" all say "s3").
-  // Where the vendor's word was written the list that is asked for is AWS's, else the catalogue's.
-  const said = wordsOf(written)
-  const plain = said.join(' ')
-  const vendor = /^\s*(?:aws|amazon)(?![a-z0-9])/i.test(written)
   const ofCatalogue = (spec: ConceptSpec): boolean => CONCEPTS.includes(spec)
   const asked = (spec: ConceptSpec): boolean => (vendor ? spec.aws !== undefined : ofCatalogue(spec))
   const askedFirst = (specs: ConceptSpec[]): ConceptSpec[] => [...specs.filter(asked), ...specs.filter((spec) => !asked(spec))]
@@ -200,11 +211,12 @@ export function findConcept(fail: Fail, written: string): ConceptSpec {
     const icon = readings.length > 0 ? awsResourceDrawn(written, readings) : undefined
     return icon ? [icon] : []
   }
-  const icons = called.length > 0 || exact.length > 0 ? called : drawn()
-  const found =
-    exact.length > 0
-      ? [...exact, ...icons, ...nearly, ...(exact.some(asked) ? [] : holding.filter(asked))]
-      : [...icons, ...nearly, ...holding, ...(holding.length > 0 ? [] : [...specsOf(lettered), ...worded])]
-  const ids = [...new Set(found.map((spec) => spec.id))].slice(0, 3)
+  const icons = (called.length > 0 || exact.length > 0 ? called : drawn()).filter(mayBeNamed)
+  const steps = exact.length > 0 ? [exact, icons, nearly, exact.some(asked) ? [] : holding.filter(asked)] : [icons, nearly, holding, ...(holding.length > 0 ? [] : [specsOf(lettered), worded])]
+  // Among the concepts that one step finds, a shape that names a product stands after those that name none, unless a
+  // word that was written is the product's own (`aProductGivesWay`): "claude" names Claude Code before Claude Duet.
+  const givesWay = new Set(all.filter((spec) => said.every((word) => aProductGivesWay(spec.id, word))))
+  const generalFirst = (step: ConceptSpec[]): ConceptSpec[] => [...step.filter((spec) => !givesWay.has(spec)), ...step.filter((spec) => givesWay.has(spec))]
+  const ids = [...new Set(steps.flatMap(generalFirst).map((spec) => spec.id))].slice(0, 3)
   return fail(notInCatalogue(written, ids))
 }

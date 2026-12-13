@@ -1,0 +1,146 @@
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { cloudMakers } from '../model/cloudMakers'
+import { MAKER_SHAPES, NAMED_AGENTS, NAMED_SERVICES } from '../model/productShapes'
+import { findConcept } from './conceptNamed'
+
+/**
+ * Which shapes an operation suggests for a shape kind that the catalogue does not hold, and in which order: a general
+ * shape before a shape that names a product, and no shape of another maker where the text names one maker.
+ */
+
+class Refused extends Error {}
+
+function refuse(message: string): never {
+  throw new Refused(message)
+}
+
+/** What a written text is answered with: the shape it is taken as, or the ids that its refusal suggests, in their order. */
+function answerOf(written: string, find = findConcept): { taken?: string; suggested: string[] } {
+  try {
+    return { taken: find(refuse, written).id, suggested: [] }
+  } catch (error) {
+    if (!(error instanceof Refused)) throw error
+    return { suggested: [...(error.message.match(/Did you mean ([^?]*)\?/)?.[1] ?? '').matchAll(/"([^"]+)"/g)].map((hit) => hit[1]) }
+  }
+}
+
+const suggested = (written: string): string[] => answerOf(written).suggested
+
+const PRODUCTS = new Set([...NAMED_SERVICES, ...MAKER_SHAPES, ...NAMED_AGENTS].map(([shape]) => shape))
+
+describe('a shape that names a product is suggested after a general shape that the same words find', () => {
+  it('"claude" suggests Claude Code, and no shape that names a product before it', () => {
+    const ids = suggested('claude')
+    expect(ids).toContain('claude-code')
+    expect(ids.slice(0, ids.indexOf('claude-code')).filter((id) => PRODUCTS.has(id))).toEqual([])
+  })
+
+  it('"Kubernetes service" suggests the service of AWS before the one of Azure', () => {
+    const ids = suggested('Kubernetes service')
+    expect(ids).toContain('azure-kubernetes-service')
+    expect(ids.indexOf('aws-elastic-kubernetes-service')).toBeLessThan(ids.indexOf('azure-kubernetes-service'))
+    expect(ids.indexOf('aws-elastic-kubernetes-service')).toBeGreaterThanOrEqual(0)
+  })
+
+  it.each(['duet', 'duet claude'])('"%s" holds a word of Claude Duet\'s own and suggests it first', (written) => {
+    expect(suggested(written)[0]).toBe('claude-duet')
+  })
+
+  it.each([
+    ['Load balancer', 'azure-load-balancer'],
+    ['App Service', 'azure-app-service'],
+  ])('"%s" finds a product alone and suggests it', (written, product) => {
+    expect(suggested(written)).toEqual([product])
+  })
+
+  describe('a product that comes to the catalogue later', () => {
+    /** A made-up product at the head of the catalogue: its name begins with the own word of Hermes Agent and holds a word of Claude Code. It has no word of its own. */
+    const MADE_UP = 'hermes-claude-bridge'
+
+    afterEach(() => {
+      vi.doUnmock('../model/defaults')
+      vi.doUnmock('../model/productShapes')
+      vi.resetModules()
+    })
+
+    it('takes no suggestion from the shapes that are there: "claude" still suggests Claude Code and "hermes" Hermes Agent first', async () => {
+      vi.resetModules()
+      vi.doMock('../model/defaults', async (importOriginal) => {
+        const real = await importOriginal<typeof import('../model/defaults')>()
+        return { ...real, CONCEPTS: [{ ...real.conceptById('always-on-agent')!, id: MADE_UP, name: 'Hermes Claude Bridge', label: 'Hermes Claude Bridge' }, ...real.CONCEPTS] }
+      })
+      vi.doMock('../model/productShapes', async (importOriginal) => {
+        const real = await importOriginal<typeof import('../model/productShapes')>()
+        return { ...real, aProductGivesWay: (shape: string, word: string) => shape === MADE_UP || real.aProductGivesWay(shape, word) }
+      })
+      const withIt = await import('./conceptNamed')
+      const ids = (written: string): string[] => answerOf(written, withIt.findConcept).suggested
+      expect(ids('claude')).toContain('claude-code')
+      expect(ids('claude')).not.toContain(MADE_UP)
+      expect(ids('hermes').slice(0, 2)).toEqual(['hermes-agent', MADE_UP])
+    })
+  })
+})
+
+describe('a text that names one maker is suggested no shape of another maker', () => {
+  /** The words that name the maker of a pack: its folder and the first word of its name. */
+  const wordsOf = (pack: { id: string; name: string }): string[] => [...new Set([pack.id, pack.name.split(' ')[0].toLowerCase()])]
+  const AWS_WORDS = ['aws', 'amazon']
+
+  it('there is a pack of a cloud maker to hold this against, and each is named by words of its own', () => {
+    const words = cloudMakers().flatMap(wordsOf)
+    expect(words.length).toBeGreaterThan(0)
+    expect(new Set([...words, ...AWS_WORDS]).size).toBe(words.length + AWS_WORDS.length)
+  })
+
+  it('the label of a shape of a maker, written behind the word of another maker, is suggested no shape of its pack', () => {
+    for (const pack of cloudMakers()) {
+      const own = new Set(pack.shapes.map((shape) => shape.id))
+      const others = [...AWS_WORDS, ...cloudMakers().filter((other) => other !== pack).flatMap(wordsOf)]
+      for (const shape of pack.shapes) {
+        for (const word of others) {
+          const { taken, suggested: ids } = answerOf(`${word} ${shape.label}`)
+          expect([taken, ...ids].filter((id) => id !== undefined && own.has(id)), `${word} ${shape.label}`).toEqual([])
+        }
+      }
+    }
+  })
+
+  it('the label of a shape of a maker, written behind a word of its own maker, is that shape where the text is its name, and else suggests it first', () => {
+    for (const pack of cloudMakers()) {
+      for (const shape of pack.shapes) {
+        for (const word of wordsOf(pack)) {
+          const { taken, suggested: ids } = answerOf(`${word} ${shape.label}`)
+          expect(taken ?? ids[0], `${word} ${shape.label}`).toBe(shape.id)
+        }
+      }
+    }
+  })
+
+  it.each([
+    ['AWS load balancer', []],
+    ['aws load balancing', ['aws-elastic-load-balancing']],
+    ['google load balancer', ['gcp-cloud-load-balancing']],
+    ['cloudflare load balancer', ['cloudflare-load-balancing']],
+  ])('"%s" suggests %j', (written, ids) => {
+    expect(suggested(written)).toEqual(ids)
+  })
+
+  it('a shape of no maker is suggested whatever maker the text names', () => {
+    expect(suggested('aws SQL Database')).toEqual(['database'])
+    expect(suggested('gcp API Gateway')).toEqual(['gateway'])
+  })
+
+  it('a text that names two makers is suggested shapes of both', () => {
+    expect(suggested('cloudflare gcp cdn')).toEqual(['cloudflare-cdn', 'gcp-cloud-cdn'])
+    expect(suggested('amazon azure kubernetes')).toContain('azure-kubernetes-service')
+  })
+})
+
+describe('the shapes of the packs of cloud makers', () => {
+  it('are the shapes that the table of products names as a maker\'s, each once', () => {
+    const ofThePacks = cloudMakers().flatMap((pack) => pack.shapes.map((shape) => shape.id))
+    expect(MAKER_SHAPES.map(([shape]) => shape).sort()).toEqual(ofThePacks.sort())
+    expect(new Set(ofThePacks).size).toBe(ofThePacks.length)
+  })
+})

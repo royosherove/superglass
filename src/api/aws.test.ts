@@ -411,7 +411,7 @@ describe('an operation takes an AWS concept', () => {
     expect(suggested('guardrails')).toEqual(['aws-bedrock-guardrails', 'guardrail'])
     expect(suggested('Budgets')).toEqual(['aws-budgets', 'budget'])
     // And the catalogue's concepts that hold the word.
-    expect(suggested('claude')).toEqual(['aws-bedrock-anthropic-claude', 'claude-duet', 'claude-code'])
+    expect(suggested('claude')).toEqual(['aws-bedrock-anthropic-claude', 'claude-code', 'claude-desktop'])
     // A word of three letters or fewer is another service one letter on, and so is a sister in AWS's own list.
     for (const [written, id] of [
       ['S3', 'aws-simple-storage-service'],
@@ -423,8 +423,9 @@ describe('an operation takes an AWS concept', () => {
     ] as const) {
       expect(suggested(written), written).toEqual([id])
     }
-    // Where nothing is called so: one letter away first, then the concepts that hold the word, the catalogue's first.
-    expect(suggested('agents')).toEqual(['agent', 'spawn-sub-agents', 'cloudflare-agents'])
+    // Where nothing is called so: one letter away first, then the concepts that hold the word, the catalogue's first
+    // and a shape that names a product after AWS's.
+    expect(suggested('agents')).toEqual(['agent', 'spawn-sub-agents', 'aws-bedrock-agents'])
     expect(suggested('runtime')).toEqual(['agent-runtime', 'aws-bedrock-agentcore-runtime'])
     expect(suggested('titan')).toEqual(['aws-bedrock-titan-text-embeddings'])
   })
@@ -505,7 +506,7 @@ describe('an operation takes an AWS concept', () => {
     ['RDS Postgres', ['aws-rds']],
     ['EFS file system', ['aws-efs']],
     ['Notification service', ['aws-simple-notification-service']],
-    ['Kubernetes service', ['azure-kubernetes-service', 'aws-elastic-kubernetes-service']],
+    ['Kubernetes service', ['aws-elastic-kubernetes-service', 'azure-kubernetes-service']],
     ['Database service', ['aws-database-migration-service']],
     ['the service', ['service']],
     ['a database', ['database', 'c4-database']],
@@ -546,7 +547,7 @@ describe('an operation takes an AWS concept', () => {
     expect(suggested('Amazon Elastic IP address')).toEqual(['aws-res-ec2-elastic-ip-address'])
     // One word behind the vendor's word is a part too; a part that is not said whole is not.
     expect(suggested('aws-bucket')).toEqual(['aws-res-simple-storage-service-bucket', 'aws-braket', 'aws-budgets'])
-    expect(suggested('AWS load balancer')).toEqual(['azure-load-balancer'])
+    expect(suggested('AWS load balancer')).toEqual([])
     // Nor is a part with a word left over that is no word of it: a message of SQS is no "message queue".
     expect(suggested('aws-message-queue')).toEqual(['event-message', 'c4-queue'])
     expect(suggested('SQS message queue')).toEqual(['aws-simple-queue-service'])

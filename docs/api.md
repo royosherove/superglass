@@ -236,7 +236,8 @@ drew one; `"aws-bedrock-nova-pro"`: `"aws-nova-pro"`;
 are named, from both lists: beside an AWS word that was written exactly, the catalogue's own concept that is one
 letter away or holds the word (`"guardrails"`: `"aws-bedrock-guardrails" or "guardrail"`; `"claude"`:
 `"aws-bedrock-anthropic-claude" or "claude-code" or "claude-desktop"`). Nothing is named for an empty text or for
-`"aws"` alone.
+`"aws"` alone. Where a general shape and a named product fit alike the general shape is named first, and a text
+that names one maker (AWS, Azure, Google Cloud, Cloudflare) is answered with no shape of another.
 
 An operation also takes a resource type of AWS CloudFormation by AWS's own name of it, written exactly:
 `"concept": "AWS::S3::Bucket"`. The app carries the list of them (1,843 types of 274 services, as AWS's
