@@ -130,6 +130,14 @@ function onArch(laid: LaidHomeLoop, outside: ArchSpan, heights: ArchHeights, ang
   return point
 }
 
+/** The angles at which an arch over this stretch is cut: its two feet, and the even steps of the angle from the loop's tip that lie between them. */
+export function archAngles(outside: HomeLoopSpan, step: number): number[] {
+  const angles = [outside.from]
+  for (let cut = Math.floor(outside.from / step) + 1; cut * step < outside.to; cut++) angles.push(cut * step)
+  angles.push(outside.to)
+  return angles
+}
+
 /**
  * The points of the arch of a laid loop, from the outline of its end to the outline of its home: one stretch,
  * over the names too. It is cut where the way back of the flat view is cut: at even steps of the angle from the
@@ -138,10 +146,7 @@ function onArch(laid: LaidHomeLoop, outside: ArchSpan, heights: ArchHeights, ang
 export function archPoints(laid: LaidHomeLoop, home: NodeItem, end: NodeItem, heights: ArchHeights, step: number): Vec3[] {
   const outside = archSpan(laid, home, end)
   if (!outside) return []
-  const angles = [outside.from]
-  for (let cut = Math.floor(outside.from / step) + 1; cut * step < outside.to; cut++) angles.push(cut * step)
-  angles.push(outside.to)
-  return angles.map((angle) => onArch(laid, outside, heights, angle))
+  return archAngles(outside, step).map((angle) => onArch(laid, outside, heights, angle))
 }
 
 /**

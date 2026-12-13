@@ -16,7 +16,7 @@ import { pixelGrowth, worldPerPixel } from '../edges/screen'
 import { noRaycast } from '../interaction/view/screen'
 import { HOME_LOOP_LOOK, HOME_LOOP_SHADOW, SHADOW_DASHES } from './drawn'
 import type { LeastLength } from './drawn'
-import { DISTANCE_NUMBERS, HEAD_NUMBERS, HEADS_ROOM, holdsShadows, PIECE_NUMBERS, PIECES_ROOM, placeTravellers, roomOf, SHADOW_ROOM, TRAVELLERS_ROOM } from './sheaves'
+import { DISTANCE_NUMBERS, HEAD_NUMBERS, HEADS_ROOM, holdsShadows, PIECE_NUMBERS, PIECES_ROOM, placeTravellers, roomOf, SHADOW_ROOM, stoodUp, TRAVELLERS_ROOM } from './sheaves'
 import type { LoopSheaf } from './sheaves'
 import type { TravelClock } from './travelClock'
 
@@ -81,6 +81,23 @@ function sizeHeads(mesh: InstancedMesh, sheaf: LoopSheaf, { turned, grown }: Hea
 }
 
 const noLeast = () => 0
+
+/**
+ * Sends the places of a sheaf to the card as they stand in its arrays: the pieces of its line, and its
+ * arrowheads, each turned the way it points and yet to be sized.
+ */
+function sendPlaces(object: EdgeLineObject, sheaf: LoopSheaf, headsDrawn: HeadsDrawn): void {
+  const count = sheaf.ids.length
+  const places = (object.geometry.attributes.instanceStart as InterleavedBufferAttribute).data
+  places.clearUpdateRanges()
+  places.addUpdateRange(0, count * PIECES_ROOM * PIECE_NUMBERS)
+  places.needsUpdate = true
+  for (let head = 0; head < count * HEADS_ROOM; head++) {
+    const first = head * HEAD_NUMBERS
+    orientation({ x: sheaf.heads[first + 3], y: sheaf.heads[first + 4], z: sheaf.heads[first + 5] }).toArray(headsDrawn.turned, head * 4)
+  }
+  headsDrawn.grown.fill(-1)
+}
 
 interface HomeLoopShadowsProps {
   sheaf: LoopSheaf
@@ -161,6 +178,11 @@ const HomeLoopShadows = memo(function HomeLoopShadows({ sheaf, shadows, written,
  *
  * A loop that lies otherwise is written into the arrays that stand; nothing is made anew for it. Only when the
  * sheaf needs more room are its arrays, and with them the line's geometry and the mesh of arrowheads, made anew.
+ *
+ * While the view switches between the flat view and the 3D view the arrays are written in every frame
+ * (`turn` of sheaves.ts) and sent in that frame, and the dashed line goes from the solid line of the flat view to
+ * its own look by how far the loops have stood up: thinner, and its gaps opening at the end of each dash, while a
+ * dash and its gap together stay as long as they are in the 3D view, so that no dash moves along the line.
  */
 export const HomeLoopSheaf = memo(function HomeLoopSheaf({ sheaf, points, written, tinted, travel }: HomeLoopSheafProps) {
   const line = useRef<EdgeLineObject>(null)
@@ -176,6 +198,8 @@ export const HomeLoopSheaf = memo(function HomeLoopSheaf({ sheaf, points, writte
   // The library makes the line's geometry anew whenever its points are another list: so it does when the arrays are.
   const noPoints = useMemo<[number, number, number][]>(() => [0, 0].map(() => [points[0], points[1], points[2]]), [points])
   const headsDrawn = useMemo<HeadsDrawn>(() => ({ turned: new Float64Array(room * HEADS_ROOM * 4), grown: new Float64Array(room * HEADS_ROOM) }), [room])
+  // How often the places of the sheaf had been written when they were last sent to the card.
+  const sent = useRef(-1)
 
   useLayoutEffect(() => {
     const object = line.current
@@ -202,17 +226,10 @@ export const HomeLoopSheaf = memo(function HomeLoopSheaf({ sheaf, points, writte
     if (!object || !heads || !travellers) return
     const count = sheaf.ids.length
     object.geometry.instanceCount = count * PIECES_ROOM
-    const places = (object.geometry.attributes.instanceStart as InterleavedBufferAttribute).data
-    places.clearUpdateRanges()
-    places.addUpdateRange(0, count * PIECES_ROOM * PIECE_NUMBERS)
-    places.needsUpdate = true
     heads.count = count * HEADS_ROOM
     travellers.count = count * TRAVELLERS_ROOM
-    for (let head = 0; head < heads.count; head++) {
-      const first = head * HEAD_NUMBERS
-      orientation({ x: sheaf.heads[first + 3], y: sheaf.heads[first + 4], z: sheaf.heads[first + 5] }).toArray(headsDrawn.turned, head * 4)
-    }
-    headsDrawn.grown.fill(-1)
+    sendPlaces(object, sheaf, headsDrawn)
+    sent.current = sheaf.written
     sizeHeads(heads, sheaf, headsDrawn, noLeast)
     heads.instanceMatrix.needsUpdate = true
     invalidate()
@@ -242,8 +259,16 @@ export const HomeLoopSheaf = memo(function HomeLoopSheaf({ sheaf, points, writte
     heads.visible = object.visible
     travellers.visible = object.visible && plays
     const under = shadows.current
-    if (under) under.visible = object.visible
+    const stood = stoodUp(sheaf)
+    // In the frame in which the camera arrives in the flat view the way out is the solid line of the loop again.
+    if (under) under.visible = object.visible && stood > 0
     if (!object.visible) return
+    // A frame of the switch between the views wrote the arrays behind the back of the part: they are sent now.
+    if (sent.current !== sheaf.written) {
+      sendPlaces(object, sheaf, headsDrawn)
+      if (under) for (const numbers of SHADOW_NUMBERS) (under.geometry.attributes[numbers] as InterleavedBufferAttribute).data.needsUpdate = true
+      sent.current = sheaf.written
+    }
     // Faint, a line is see-through: its pieces must then not overlap, and it is drawn after the arrowheads, which
     // keep writing depth, so that under a head the line fails the depth test instead of showing through.
     const faded = fadeMaterial(object.material, alpha)
@@ -251,23 +276,25 @@ export const HomeLoopSheaf = memo(function HomeLoopSheaf({ sheaf, points, writte
     object.renderOrder = faded ? FADED_ORDER.line : 0
     fadeMaterial(heads.material, alpha, true)
     heads.renderOrder = faded ? FADED_ORDER.head : 0
-    // Far out a line stays a pixel or so wide, two where its loops stand as arches, and an arrowhead five pixels
-    // long. Without a lens a pixel covers as much of the world everywhere; under a lens the line is measured at its
-    // first point and each head at its tip.
+    // Far out a line stays a pixel or so wide, two where its loops stand as arches (between the two while they
+    // stand up), and an arrowhead five pixels long. Without a lens a pixel covers as much of the world everywhere;
+    // under a lens the line is measured at its first point and each head at its tip.
     spot.x = sheaf.points[0]
     spot.y = sheaf.points[1]
     spot.z = sheaf.points[2]
     const pixel = worldPerPixel(camera, height, spot)
-    object.material.linewidth = Math.max(HOME_LOOP_LOOK.width, (holdsShadows(sheaf) ? HOME_LOOP_LOOK.leastArchPx : MIN_LINE_PX) * pixel)
+    object.material.linewidth = Math.max(HOME_LOOP_LOOK.width, (HOME_LOOP_LOOK.leastArchPx * stood + MIN_LINE_PX * (1 - stood)) * pixel)
     if (under) {
-      // A shadow is as faint as its loops and is drawn with their line. Its dashes grow with the width it is drawn at.
+      // A shadow is as faint as its loops and is drawn with their line. Its dashes grow with the width it is drawn at
+      // in the 3D view. On the way there from the solid line of the flat view it thins and its gaps open, each at
+      // the end of its dash: a dash and its gap together are as long as they will be.
       fadeMaterial(under.material, alpha)
       setSquareJoints(under.material, faded)
       under.renderOrder = object.renderOrder
       const width = Math.max(HOME_LOOP_SHADOW.width, MIN_LINE_PX * pixel)
-      under.material.linewidth = width
-      under.material.dashSize = SHADOW_DASHES.dash * width
-      under.material.gapSize = SHADOW_DASHES.gap * width
+      under.material.linewidth = Math.max(HOME_LOOP_SHADOW.width * stood + HOME_LOOP_LOOK.width * (1 - stood), MIN_LINE_PX * pixel)
+      under.material.dashSize = SHADOW_DASHES.dash * width + SHADOW_DASHES.gap * width * (1 - stood)
+      under.material.gapSize = SHADOW_DASHES.gap * width * stood
     }
     const least =
       pixelGrowth(camera, height) === 0

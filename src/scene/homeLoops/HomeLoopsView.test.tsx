@@ -40,6 +40,7 @@ import { worldPerPixel } from '../edges/screen'
 import { tintOn } from '../edges/tint'
 import { linearColor } from '../flow/packetBuffers'
 import { interaction } from '../interaction'
+import { stageView } from '../stage/viewState'
 import { HOME_LOOP_LOOK, HOME_LOOP_TRAVEL, lapSecondsOf } from './drawn'
 import { HomeLoopsView } from './HomeLoopsView'
 import { PIECE_NUMBERS, PIECES_ROOM, SHADOW_ROOM, TRAVELLERS_ROOM } from './sheaves'
@@ -142,7 +143,16 @@ function mount(): void {
 /** One frame of the stage: what a part does a frame, it does now. */
 const frame = (): void => act(() => advance(performance.now()))
 
+/**
+ * No camera rig is mounted in these rows. The number that says how far the switch between the views has come goes
+ * with the mode at once, as the rig writes it where it places the camera with no travel.
+ */
+let placedWithTheMode = (): void => {}
+
 beforeEach(() => {
+  placedWithTheMode = useUI.subscribe(({ viewMode }) => {
+    stageView.flat = viewMode === '2d' ? 1 : 0
+  })
   globalThis.IS_REACT_ACT_ENVIRONMENT = true
   root = createRoot(document.createElement('canvas'))
   const renderer = {
@@ -162,6 +172,8 @@ beforeEach(() => {
 
 afterEach(() => {
   act(() => root.unmount())
+  placedWithTheMode()
+  stageView.flat = 1
   globalThis.IS_REACT_ACT_ENVIRONMENT = undefined
 })
 
@@ -302,6 +314,8 @@ describe('the loops on the stage', () => {
       dive.presence.delete(upper.id)
     }
     act(() => useUI.setState({ viewMode: '2d' }))
+    // The arrays keep the form of the 3D view until a frame finds the camera arrived in the flat view.
+    frame()
     expect(sheaves().map(shadowsOf)).toEqual([undefined, undefined, undefined])
   })
 
@@ -343,6 +357,76 @@ describe('the loops on the stage', () => {
     })
     frame()
     expect(material.linewidth).toBeCloseTo(20, 5)
+  })
+
+  it('through the switch the dashed line goes one way only from the solid line of the flat view to its own look: it thins, and its gaps open while a dash and its gap together stay as long as in the 3D view', () => {
+    act(() => useUI.setState({ viewMode: '3d' }))
+    mount()
+    frame()
+    const { sheaf } = standing().get('h_east') as LoopStanding
+    const shadows = shadowsOf(sheaf)!
+    const drawn = () => [shadows.material.linewidth, shadows.material.dashSize, shadows.material.gapSize]
+    const atRest = drawn()
+    let before = [HOME_LOOP_LOOK.width, atRest[1] + atRest[2], 0]
+    // The camera on its way: the number is between the two views, whichever way the switch goes.
+    for (const flat of [0.75, 0.5, 0.25]) {
+      stageView.flat = flat
+      frame()
+      const now = drawn()
+      expect(shadows.visible).toBe(true)
+      expect(now[0]).toBeCloseTo(flat * HOME_LOOP_LOOK.width + (1 - flat) * atRest[0], 9)
+      expect(now[0]).toBeLessThan(before[0])
+      expect(now[2]).toBeGreaterThan(before[2])
+      expect(now[2]).toBeLessThan(atRest[2])
+      expect(now[1] + now[2]).toBeCloseTo(atRest[1] + atRest[2], 9)
+      before = now
+    }
+    // Far out the least width of the line of the loops is between that of the flat view and that of the 3D view.
+    act(() => {
+      const { camera } = store.getState()
+      camera.zoom = 0.1
+      camera.updateProjectionMatrix()
+    })
+    stageView.flat = 0.5
+    frame()
+    expect((lineOf(sheaf) as THREE.Mesh<THREE.BufferGeometry, DashedLine>).material.linewidth).toBeCloseTo(10 * (HOME_LOOP_LOOK.leastArchPx + MIN_LINE_PX) * 0.5, 5)
+    act(() => {
+      const { camera } = store.getState()
+      camera.zoom = 1
+      camera.updateProjectionMatrix()
+    })
+    stageView.flat = 0
+    frame()
+    expect(drawn()).toEqual(atRest)
+  })
+
+  it('with less motion asked no frame draws a loop between the two views: where the camera is placed at once the loops are as its view draws them at rest in the very next frame, for a picture too', () => {
+    mount()
+    frame()
+    const lying = piecesOf('h_east')
+    act(() => useUI.setState({ viewMode: '3d' }))
+    frame()
+    const arched = piecesOf('h_east')
+    const { sheaf } = standing().get('h_east') as LoopStanding
+    expect(arched).not.toEqual(lying)
+    expect(shadowsOf(sheaf)?.visible).toBe(true)
+    // A picture places the camera in the flat view and draws one frame, with the mode as it was: the loops lie, and no dashed line is drawn.
+    stageView.flat = 1
+    frame()
+    expect(piecesOf('h_east')).toEqual(lying)
+    expect(shadowsOf(sheaf)?.visible ?? false).toBe(false)
+    stageView.flat = 0
+    frame()
+    expect(piecesOf('h_east')).toEqual(arched)
+    expect(shadowsOf(sheaf)?.visible).toBe(true)
+    // The keys, with the camera placed at once: every frame draws the one view or the other.
+    for (const viewMode of ['2d', '3d', '2d', '3d'] as const) {
+      act(() => useUI.setState({ viewMode }))
+      frame()
+      expect(piecesOf('h_east')).toEqual(viewMode === '2d' ? lying : arched)
+      frame()
+      expect(piecesOf('h_east')).toEqual(viewMode === '2d' ? lying : arched)
+    }
   })
 
   it('every loop a colour of its own makes no mesh more', () => {

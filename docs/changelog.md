@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Switching between the 2D and the 3D view (the keys 2 and 3) now moves the loops with the view: the way back of
+  a loop rises from the floor into its arch, and its way out fades into the dashed line on the floor. Back in 2D
+  the arch comes down again. If your system is set to reduce motion, the loops change at once.
 - While Play runs, the small arrowheads go round a short loop sooner and faster than round a long one, in the 2D
   view and in the 3D view: a short loop answers sooner. To see it, open "One change, five loops" from File, Browse
   examples and press Space.

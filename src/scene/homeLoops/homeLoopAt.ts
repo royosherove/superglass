@@ -57,9 +57,11 @@ function offUprightArch(laid: TravelledLoop['laid'], arch: ArchedWayBack | undef
  * never measures more than how far the middle is from the ring, and against the line between the feet. A place
  * of the drawn line within the reach of the sight is, at its own height, no further from the sight than the
  * reach over the slope of the sight. Where the sight runs level the sum is no number, and the loop is not passed
- * by.
+ * by. Neither is a loop whose way back is turning between the floor and its arch while the view switches: its
+ * line is then neither on the ring nor on the line between the feet, and its pieces are asked as they are drawn.
  */
 function passesBy({ laid, height, top, arch }: TravelledLoop, { ray, reach }: LineOfSight): boolean {
+  if (arch?.rising) return false
   const { origin, direction } = ray
   const low = (height - origin.y) / direction.y
   const high = (top - origin.y) / direction.y

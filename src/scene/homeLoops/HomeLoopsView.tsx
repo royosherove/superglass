@@ -14,6 +14,7 @@ import { pixelScale } from '../handles/pointer'
 import { interaction } from '../interaction'
 import { rayAt } from '../interaction/pointer'
 import { homeLoopReacts } from '../interaction/reach'
+import { stageView } from '../stage/viewState'
 import { loopsStandArched } from './arched'
 import { HOME_LOOP_LOOK } from './drawn'
 import { homeLoopAt } from './homeLoopAt'
@@ -41,7 +42,15 @@ import { createTravelClock } from './travelClock'
  * it runs (travelClock.ts): round it in the flat view, and in the 3D view out along the floor beside its arch and
  * back over the arch. A short loop is round sooner than a long one, in the same seconds in both views. A turn of
  * the view keeps them at their place of the lap. They are gone in the frame in which it pauses or ends.
+ *
+ * While the camera travels between the two views the loops move with it, by the number that moves the camera
+ * (`stageView.flat`): the way back of each rises from the floor into its arch or comes down from it, and its way
+ * out stays where it lies and goes between the solid line and the dashed one (`turn` of sheaves.ts). Where the
+ * system asks for less motion the camera is placed at once, and so are the loops.
  */
+
+/** After the camera rig has said how far the switch between the views has come (-0.5), and before the sheaves draw by it (0). */
+const AFTER_THE_RIG = -0.25
 
 /**
  * The line of sight of a pointer position (client pixels), with the reach of a loop's line at a place: a
@@ -61,13 +70,21 @@ function reactsNow(id: ID): boolean {
 
 export function HomeLoopsView() {
   const doc = useDoc((s) => s.doc)
-  const arched = useUI((s) => loopsStandArched(s.viewMode))
+  const stands = useUI((s) => loopsStandArched(s.viewMode))
+  // On the way to the flat view the arrays keep the form of the 3D view until the camera has arrived: the loops come down with it.
+  const [landed, setLanded] = useState(() => stageView.flat === 1)
+  const arched = stands || !landed
   const shown = useShapesShown()
   const [drawn] = useState(createHomeLoopSheaves)
   const [travel] = useState(createTravelClock)
   // After the data flow and the run were moved on, which may end one in this very frame (-2), and before the loops
   // place what travels on them (0). A negative priority leaves the drawing of the stage to the library.
   useFrame((_, delta) => travel.step(somethingPlays() && !lessMotionHolds(), speedInUse(), delta), -1)
+  // The one place that reads how far the switch between the views has come: the loops are drawn by that number.
+  useFrame(() => {
+    setLanded(stageView.flat === 1)
+    drawn.turn(stageView.flat)
+  }, AFTER_THE_RIG)
   // The stage asks here which drawn loop lies under a press that nothing claimed, in both views.
   useEffect(() => {
     interaction.setHomeLoopProbe((clientX, clientY) => {

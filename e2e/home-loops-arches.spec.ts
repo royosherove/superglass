@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
-import { homeLoopCount, homeLoopHeights, homeLoopTravellers, openApp, ui, viewAtRest } from './helpers.ts'
+import { homeLoopCount, homeLoopHeights, homeLoopReach, homeLoopTravellers, openApp, ui, viewAtRest } from './helpers.ts'
 import { PLAY_KEY, pressChord } from './keys.ts'
 
 /**
@@ -198,7 +198,7 @@ test('in the 3D view each arch has its dashed shadow on the floor, a loop betwee
     expect(shadow.gap / shadow.width).toBeCloseTo(3, 3)
   }
 
-  // A home on the first layer and its end on the layer above, to the east: one piece stands upright from the middle of the arch down to the floor, and one where the dashed line ends on the side of the end, up to the base of the end.
+  // A home on the first layer and its end on the layer above, to the east: one piece stands upright where the dashed line ends on the side of the end, up to the base of the end, and none under the middle of the arch.
   const { spread, lift } = await layTwoLayers(page)
   await viewAtRest(page)
   await expect.poll(() => homeLoopCount(page)).toBe(1)
@@ -206,9 +206,7 @@ test('in the 3D view each arch has its dashed shadow on the floor, a loop betwee
   expect(between.wayOutEnd[0]).toBeGreaterThan(200)
   expect(between.wayOutEnd[1]).toBeLessThan((await homeLoopHeights(page, 'h_up'))!.lowest)
   expect(between.pieces.at(-1)).toEqual({ from: between.wayOutEnd, to: [between.wayOutEnd[0], spread + lift, between.wayOutEnd[2]] })
-  const [underMiddle, ...others] = between.pieces.slice(0, -1).filter(({ from, to }) => from[1] !== to[1])
-  expect(others).toEqual([])
-  expect([underMiddle.to[0], underMiddle.to[1], underMiddle.to[2]]).toEqual([underMiddle.from[0], between.wayOutEnd[1], underMiddle.from[2]])
+  expect(between.pieces.slice(0, -1).filter(({ from, to }) => from[1] !== to[1])).toEqual([])
 
   // The flat view has no line of shadows.
   await page.evaluate(() => window.__app.useUI.getState().setViewMode('2d'))
@@ -335,14 +333,9 @@ test('in the 3D view the arch of a loop stands upright on its layer, in the exam
     expect(Math.abs(leaves[1] - lands[1]) > 100).toBe(tops === 'unlike')
     expect(Math.min(leaves[1], lands[1])).toBeGreaterThan(floor)
 
-    // Between two layers one upright piece stands half-way between the two feet and ends on the arch, which is drawn in straight pieces that pass within a unit of it; on one layer there is none.
+    // No upright piece stands half-way between the two feet, under the middle of the arch: on one layer and between two layers alike.
     const halfWay = [(leaves[0] + lands[0]) / 2, (leaves[2] + lands[2]) / 2]
-    const upright = shadow.pieces.filter(({ from, to }) => from[0] === to[0] && from[2] === to[2] && Math.hypot(from[0] - halfWay[0], from[2] - halfWay[1]) < 0.01)
-    expect(upright).toHaveLength(tops === 'level' ? 0 : 1)
-    for (const { from, to } of upright) {
-      expect(to[1]).toBe(floor)
-      expect(offLine(from as Point, points)).toBeLessThan(1)
-    }
+    expect(shadow.pieces.filter(({ from, to }) => from[0] === to[0] && from[2] === to[2] && Math.hypot(from[0] - halfWay[0], from[2] - halfWay[1]) < 0.01)).toEqual([])
     // Seen from above the shadow is a curve on one side of the line between the two feet, and bows out further than five units.
     const lying = shadow.pieces.filter(({ from, to }) => from[1] === to[1])
     expect(lying.length).toBeGreaterThan(8)
@@ -535,6 +528,111 @@ test('in the 3D view the dashed line of an arch is the arch laid on its side: a 
     const { points, side, feet } = curves[id]
     const wayOut = (await linePieces(page, id)).filter((piece) => piece.every((point) => aside(point, ...feet) * side > 0))
     for (const [x, , z] of points) expect(Math.min(...wayOut.map((piece) => offLine([x, piece[0][1], z], piece))), `a point of the dashed line of ${id} on the flat loop`).toBeLessThan(0.5)
+  }
+  expect(errors).toEqual([])
+})
+
+/** What the page keeps while the heights of a loop are noted. */
+interface NotedHeights {
+  heights: number[]
+  end(): number[]
+}
+
+/**
+ * Notes, in the page, the highest point of the line of a loop in every frame that the stage draws from now on: the
+ * numbers that `homeLoopHeights` reads, read right after the frame is drawn. `notedHeights` ends it.
+ */
+const noteHeights = (page: Page, id: string): Promise<void> =>
+  page.evaluate((loopId) => {
+    interface Lines {
+      userData: { homeLoopsDrawn: Map<string, { sheaf: string; firstPiece: number; pieces: number }> }
+      getObjectByName(name: string): { geometry: { attributes: { instanceStart: { data: { array: Float32Array } } } } } | undefined
+    }
+    const root = window.__app.bridge.root!
+    const heights: number[] = []
+    const draw = root.gl.render
+    root.gl.render = function (this: typeof root.gl, ...frame: Parameters<typeof draw>) {
+      draw.apply(this, frame)
+      const loops = (root.scene as unknown as { getObjectByName(name: string): Lines }).getObjectByName('home-loops')
+      const stands = loops.userData.homeLoopsDrawn.get(loopId)
+      const pieces = stands && loops.getObjectByName(`home-loop-lines:${stands.sheaf}`)?.geometry.attributes.instanceStart.data.array
+      if (!stands || !pieces) return
+      let top = -Infinity
+      for (let at = stands.firstPiece * 6 + 1; at < (stands.firstPiece + stands.pieces) * 6; at += 3) top = Math.max(top, pieces[at])
+      heights.push(top)
+    }
+    const noted: NotedHeights = {
+      heights,
+      end: () => {
+        root.gl.render = draw
+        return heights
+      },
+    }
+    ;(window as unknown as { __notedHeights: NotedHeights }).__notedHeights = noted
+  }, id)
+
+const notedHeights = (page: Page): Promise<number[]> => page.evaluate(() => (window as unknown as { __notedHeights: NotedHeights }).__notedHeights.end())
+
+test('the switch to the 3D view raises the way back of a loop from the floor to the height of its arch, the switch back lowers it, and with less motion asked nothing lies between', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  const errors = await openApp(page, 'app=basic&sample=five-loops')
+  await viewAtRest(page)
+  await expect.poll(() => homeLoopCount(page)).toBe(5)
+  // The longest of the five: the one that reaches furthest from west to east.
+  const ids = await page.evaluate(() => [...(window.__app.bridge.root!.scene as unknown as { getObjectByName(name: string): LoopsWithShadows }).getObjectByName('home-loops').userData.homeLoopsDrawn.keys()])
+  const reaches = await Promise.all(ids.map(async (id) => (await homeLoopReach(page, id))!.width))
+  const longest = ids[reaches.indexOf(Math.max(...reaches))]
+  const lying = (await homeLoopHeights(page, longest))!
+  const floor = lying.highest
+  expect(lying.lowest).toBe(floor)
+
+  /** The heights noted from one frame of the view at rest, through the press of a key, until the view rests again. */
+  const through = async (key: string): Promise<number[]> => {
+    await noteHeights(page, longest)
+    await page.evaluate(
+      () =>
+        new Promise<void>((drawn) => {
+          window.__app.bridge.root!.invalidate()
+          requestAnimationFrame(() => requestAnimationFrame(() => drawn()))
+        }),
+    )
+    await page.keyboard.press(key)
+    await viewAtRest(page)
+    await expect.poll(() => homeLoopCount(page)).toBe(5)
+    return notedHeights(page)
+  }
+  const near = (one: number, other: number): boolean => Math.abs(one - other) < 1e-3
+
+  // The key 3: from the floor up to the arch, never down, with frames between the two.
+  const up = await through('3')
+  const arch = (await homeLoopHeights(page, longest))!.highest
+  expect(arch).toBeGreaterThan(floor + 20)
+  expect(near(up[0], floor), `the first height noted after the key 3, ${up[0]}, is the floor`).toBe(true)
+  expect(near(up.at(-1)!, arch), `the last height noted after the key 3, ${up.at(-1)}, is the arch`).toBe(true)
+  up.forEach((height, at) => expect(height, `the height of frame ${at} after the key 3`).toBeGreaterThanOrEqual((up[at - 1] ?? floor) - 1e-3))
+  const rising = up.filter((height) => !near(height, floor) && !near(height, arch))
+  expect(rising.length, 'fewer than three frames of the switch were drawn: the machine was slow, run the case once more alone').toBeGreaterThanOrEqual(3)
+  const moments = (heights: number[]): number[] => [0.25, 0.5, 0.75].map((share) => heights[Math.floor(share * heights.length)])
+  const [quarter, half, threeQuarters] = moments(rising)
+  expect(floor < quarter && quarter < half && half < threeQuarters && threeQuarters < arch, `a quarter, a half and three quarters of the way up: ${quarter}, ${half}, ${threeQuarters}`).toBe(true)
+
+  // The key 2: from the arch down to the floor, never up.
+  const down = await through('2')
+  expect(near(down[0], arch), `the first height noted after the key 2, ${down[0]}, is the arch`).toBe(true)
+  expect(near(down.at(-1)!, floor), `the last height noted after the key 2, ${down.at(-1)}, is the floor`).toBe(true)
+  down.forEach((height, at) => expect(height, `the height of frame ${at} after the key 2`).toBeLessThanOrEqual((down[at - 1] ?? arch) + 1e-3))
+  const falling = down.filter((height) => !near(height, floor) && !near(height, arch))
+  expect(falling.length, 'fewer than three frames of the switch were drawn: the machine was slow, run the case once more alone').toBeGreaterThanOrEqual(3)
+  const [first, second, third] = moments(falling)
+  expect(arch > first && first > second && second > third && third > floor, `a quarter, a half and three quarters of the way down: ${first}, ${second}, ${third}`).toBe(true)
+
+  // With less motion asked the camera is placed at once, and so are the loops: every frame draws the floor or the arch.
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  for (const key of ['3', '2']) {
+    const noted = await through(key)
+    expect(noted.length).toBeGreaterThan(0)
+    expect(noted.filter((height) => !near(height, floor) && !near(height, arch)), `heights between the floor and the arch after the key ${key}`).toEqual([])
+    expect(near(noted.at(-1)!, key === '3' ? arch : floor)).toBe(true)
   }
   expect(errors).toEqual([])
 })

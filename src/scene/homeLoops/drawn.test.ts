@@ -383,15 +383,20 @@ describe('a loop as the 3D view draws it', () => {
     expect(drawn.segments).toHaveLength(2 * (arch.length - 1))
   })
 
-  it('on one layer no upright piece stands under the middle of an arch; between two layers one stands from the middle of the arch straight down to the floor', () => {
+  it('no upright piece stands under the middle of an upright arch, on one layer or between two; under an arch that winds round its pair one stands from its middle straight down to the floor', () => {
     const level = standing(400, 0)
     expect(level.drawn.shadow!.pieces).toEqual(spanSegments(level.laid, level.drawn.arch!.floor, HOME_LOOP_LOOK.lift))
     expect(level.drawn.shadow!.pieces.every((point) => point.y === HOME_LOOP_LOOK.lift)).toBe(true)
-    const { doc, laid, heights, drawn } = standing(400, 0, true)
+    // Between two layers the curve is followed by the piece to the base of the end alone.
+    const between = standing(400, 0, true)
+    const curve = spanSegments(between.laid, between.drawn.arch!.floor, HOME_LOOP_LOOK.lift)
+    expect(between.drawn.shadow!.pieces).toHaveLength(curve.length + 2)
+    expect(between.drawn.shadow!.pieces.slice(0, curve.length)).toEqual(curve)
+    const { doc, laid, heights, drawn } = standing(0, 0, true)
     const middle = archMiddle(laid, doc.nodes.h, doc.nodes.e, heights)!
-    const curve = spanSegments(laid, drawn.arch!.floor, HOME_LOOP_LOOK.lift)
-    // After the curve, and before the piece to the base of the end.
-    expect(drawn.shadow!.pieces.slice(curve.length, curve.length + 2)).toEqual([middle, { x: middle.x, y: HOME_LOOP_LOOK.lift, z: middle.z }])
+    const under = spanSegments(laid, drawn.arch!.floor, HOME_LOOP_LOOK.lift)
+    // After the line under the arch, and before the piece to the base of the end.
+    expect(drawn.shadow!.pieces.slice(under.length, under.length + 2)).toEqual([middle, { x: middle.x, y: HOME_LOOP_LOOK.lift, z: middle.z }])
     expect(middle.y).toBeGreaterThan(28)
   })
 
