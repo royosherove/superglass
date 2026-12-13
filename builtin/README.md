@@ -60,6 +60,8 @@ How a shape is added, how two are joined, how one is put inside a zone and what 
   and custom agents.
 - [Flow](flow/README.md) (`flow`, 8 shapes): Shapes for any process: steps by people, systems, automation or an AI agent, a decision, a result and a linked
   diagram.
+- [Google Cloud services](gcp/README.md) (`gcp`, 12 shapes): Google Cloud's services as shapes drawn by Superglass: code, where it keeps things and what stands
+  in front.
 - [Harnesses](harnesses/README.md) (`harnesses`, 13 shapes): The programs that an agent runs in: named products for the terminal, the desktop and the editor,
   and general ones.
 - [Kiro](kiro/README.md) (`kiro`, 9 shapes): Kiro's interfaces as shapes: the IDE, the CLI, web and mobile sessions, a crew, Kiro inside other editors and a
@@ -96,6 +98,9 @@ not Microsoft's icons. Superglass is not affiliated with Microsoft or endorsed b
 Cloudflare®, Cloudflare Workers®, Cloudflare Pages™, Durable Objects™, Cloudflare Tunnel™, Cloudflare Access™, Cloudflare Gateway™, Cloudflare Stream™,
 Hyperdrive®, Argo Smart Routing™ and Cloudflare WAN® are trademarks and/or registered trademarks of Cloudflare, Inc. in the United States and other
 jurisdictions. The shapes in this pack are Superglass's own drawings, not Cloudflare's icons. Superglass is not affiliated with Cloudflare or endorsed by it.
+
+Google Cloud and the names of its services are trademarks of Google. The shapes in this pack are Superglass's own drawings, not Google's icons. Superglass is
+not affiliated with Google or endorsed by it.
 <!-- packs:end -->
 
 ## A pack of shapes

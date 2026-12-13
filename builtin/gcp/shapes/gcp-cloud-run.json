@@ -1,0 +1,10 @@
+{
+  "name": "Google Cloud Run",
+  "label": "Cloud Run",
+  "hint": "Containers that Google Cloud runs and scales when requests come in",
+  "like": "service",
+  "glyph": "package",
+  "style": { "fill": "#a55091" },
+  "words": "gcp",
+  "order": 4120
+}

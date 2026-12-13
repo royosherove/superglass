@@ -16,6 +16,7 @@ import { lastNodeIds, nodeCount, openApp, stageCentre } from './helpers.ts'
 const FOLDERS: readonly { folder: string; stillLit: Readonly<Record<string, string>> }[] = [
   { folder: 'cloudflare', stillLit: { worker: 'Factory worker', queue: 'Queue', cache: 'Cache' } },
   { folder: 'azure', stillLit: { function: 'Function', storage: 'Storage', database: 'Database' } },
+  { folder: 'gcp', stillLit: { cloud: 'Cloud', storage: 'Storage', function: 'Function' } },
 ]
 
 const INTERFACES = [

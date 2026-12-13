@@ -1,0 +1,10 @@
+{
+  "name": "Google Cloud BigQuery",
+  "label": "BigQuery",
+  "hint": "A data warehouse on Google Cloud for queries over very large tables",
+  "like": "database",
+  "glyph": "sigma",
+  "style": { "fill": "#a55091" },
+  "words": "gcp",
+  "order": 4190
+}

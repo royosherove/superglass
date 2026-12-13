@@ -19,10 +19,11 @@ export const NAMED_SERVICES: ReadonlyArray<readonly [service: string, ownWord: s
 ]
 
 /**
- * The shapes of the packs that name one cloud maker's services (builtin/cloudflare, builtin/azure), in each pack's own order, each with the words that are its own:
+ * The shapes of the packs that name one cloud maker's services (builtin/cloudflare, builtin/azure, builtin/gcp), in each pack's own order, each with the words that are its own:
  * its label, where that word typed alone found nothing before the shape came ("pages", "r2", "d1", "queues") or found a row that no word of its
  * own names ("workers", "cdn"). The other shapes have none: a label such as "KV", "DNS", "WAF" or "Tunnel" leads with what it led with, and the shape
- * follows. No shape of builtin/azure has one: its one label of a single word, "Functions", found AWS Step Functions.
+ * follows. No shape of builtin/azure has one: its one label of a single word, "Functions", found AWS Step Functions. Two of builtin/gcp have one:
+ * "firestore" and "bigquery" found nothing.
  */
 export const MAKER_SHAPES: ReadonlyArray<readonly [shape: string, ownWords: readonly string[]]> = [
   ['cloudflare-workers', ['workers']],
@@ -61,6 +62,18 @@ export const MAKER_SHAPES: ReadonlyArray<readonly [shape: string, ownWords: read
   ['azure-load-balancer', []],
   ['azure-api-management', []],
   ['azure-key-vault', []],
+  ['gcp-cloud-run', []],
+  ['gcp-cloud-run-functions', []],
+  ['gcp-kubernetes-engine', []],
+  ['gcp-compute-engine', []],
+  ['gcp-cloud-storage', []],
+  ['gcp-cloud-sql', []],
+  ['gcp-firestore', ['firestore']],
+  ['gcp-bigquery', ['bigquery']],
+  ['gcp-pubsub', []],
+  ['gcp-cloud-load-balancing', []],
+  ['gcp-cloud-cdn', []],
+  ['gcp-cloud-dns', []],
 ]
 
 /**

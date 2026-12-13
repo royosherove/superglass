@@ -23,7 +23,7 @@ const PACKS = [
   'Workflows',
 ]
 /** The packs of cloud makers' services, in the order in which they join the left bar: their sections end the list either way. */
-const MAKERS = ['Cloudflare services', 'Azure services']
+const MAKERS = ['Cloudflare services', 'Azure services', 'Google Cloud services']
 /** The index beside `sections`: their names, then "AWS" and the cloud makers' packs under it. */
 const indexOf = (sections: readonly string[]) => [...sections, 'AWS', ...MAKERS]
 

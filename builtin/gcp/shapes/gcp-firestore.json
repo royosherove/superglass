@@ -1,0 +1,10 @@
+{
+  "name": "Google Cloud Firestore",
+  "label": "Firestore",
+  "hint": "A database of documents on Google Cloud, kept in collections",
+  "like": "database",
+  "glyph": "scroll-text",
+  "style": { "fill": "#a55091" },
+  "words": "gcp",
+  "order": 4180
+}

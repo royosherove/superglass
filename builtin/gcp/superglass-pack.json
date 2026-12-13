@@ -1,0 +1,12 @@
+{
+  "format": "superglass-pack",
+  "version": 1,
+  "name": "Google Cloud services",
+  "about": "Google Cloud's services as shapes drawn by Superglass: code, where it keeps things and what stands in front.",
+  "use": "When a system runs on Google Cloud. For the frames round it, see Cloud; for the general shapes, see Architecture.",
+  "together": "A request comes through Cloud DNS, Cloud Load Balancing and Cloud CDN to Cloud Run, Kubernetes Engine or Compute Engine. The code uses Cloud Storage, Cloud SQL and Firestore and sends messages by Pub/Sub. BigQuery holds data for reports.",
+  "bar": false,
+  "notice": "Google Cloud and the names of its services are trademarks of Google. The shapes in this pack are Superglass's own drawings, not Google's icons. Superglass is not affiliated with Google or endorsed by it.",
+  "release": "1.0.0",
+  "brings": { "shapes": { "contract": 1 } }
+}

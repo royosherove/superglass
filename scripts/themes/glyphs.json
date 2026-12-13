@@ -302,5 +302,18 @@
   "azure-front-door": { "glyph": "satellite-dish", "why": "one way in, reached from everywhere" },
   "azure-load-balancer": { "glyph": "scale", "why": "a balance: traffic weighed out among servers" },
   "azure-api-management": { "glyph": "sliders-horizontal", "why": "the rules of every API, set in one place" },
-  "azure-key-vault": { "glyph": "lock", "why": "secrets and keys locked away" }
+  "azure-key-vault": { "glyph": "lock", "why": "secrets and keys locked away" },
+
+  "gcp-cloud-run": { "glyph": "package", "why": "what you packed runs when a request comes" },
+  "gcp-cloud-run-functions": { "glyph": "code", "why": "code that runs when something calls it" },
+  "gcp-kubernetes-engine": { "glyph": "network", "why": "machines joined in one cluster" },
+  "gcp-compute-engine": { "glyph": "cpu", "why": "a machine that computes" },
+  "gcp-cloud-storage": { "glyph": "folder-open", "why": "files kept in buckets" },
+  "gcp-cloud-sql": { "glyph": "square-kanban", "why": "a table read by its columns" },
+  "gcp-firestore": { "glyph": "scroll-text", "why": "documents kept in collections" },
+  "gcp-bigquery": { "glyph": "sigma", "why": "sums over very large tables" },
+  "gcp-pubsub": { "glyph": "rss", "why": "a feed that every subscriber follows" },
+  "gcp-cloud-load-balancing": { "glyph": "waypoints", "why": "traffic led on to one of several servers" },
+  "gcp-cloud-cdn": { "glyph": "truck", "why": "content delivered near the people who ask" },
+  "gcp-cloud-dns": { "glyph": "book", "why": "the book in which a name is looked up" }
 }

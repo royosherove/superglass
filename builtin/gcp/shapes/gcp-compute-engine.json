@@ -1,0 +1,10 @@
+{
+  "name": "Google Cloud Compute Engine",
+  "label": "Compute Engine",
+  "hint": "A virtual machine on Google Cloud",
+  "like": "computer",
+  "glyph": "cpu",
+  "style": { "fill": "#a55091" },
+  "words": "gcp",
+  "order": 4150
+}

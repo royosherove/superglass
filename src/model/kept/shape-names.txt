@@ -652,3 +652,15 @@ Azure Front Door	azure-front-door
 Azure Load Balancer	azure-load-balancer
 Azure API Management	azure-api-management
 Azure Key Vault	azure-key-vault
+Google Cloud Run	gcp-cloud-run
+Google Cloud Run functions	gcp-cloud-run-functions
+Google Kubernetes Engine	gcp-kubernetes-engine
+Google Cloud Compute Engine	gcp-compute-engine
+Google Cloud Storage	gcp-cloud-storage
+Google Cloud SQL	gcp-cloud-sql
+Google Cloud Firestore	gcp-firestore
+Google Cloud BigQuery	gcp-bigquery
+Google Cloud Pub/Sub	gcp-pubsub
+Google Cloud Load Balancing	gcp-cloud-load-balancing
+Google Cloud CDN	gcp-cloud-cdn
+Google Cloud DNS	gcp-cloud-dns

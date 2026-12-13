@@ -1,0 +1,10 @@
+{
+  "name": "Google Kubernetes Engine",
+  "label": "Kubernetes Engine",
+  "hint": "A Kubernetes cluster that Google Cloud runs: containers on a group of machines",
+  "like": "service",
+  "glyph": "network",
+  "style": { "fill": "#a55091" },
+  "words": "gke gcp",
+  "order": 4140
+}

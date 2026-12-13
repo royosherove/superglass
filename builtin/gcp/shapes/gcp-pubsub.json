@@ -1,0 +1,10 @@
+{
+  "name": "Google Cloud Pub/Sub",
+  "label": "Pub/Sub",
+  "hint": "Topics on Google Cloud that send each message to every subscriber",
+  "like": "queue",
+  "glyph": "rss",
+  "style": { "fill": "#a55091" },
+  "words": "gcp",
+  "order": 4200
+}

@@ -1,0 +1,55 @@
+# Google Cloud services
+
+Google Cloud's services as shapes drawn by Superglass: code, where it keeps things and what stands in front.
+
+**When to use it.** When a system runs on Google Cloud. For the frames round it, see Cloud; for the general shapes, see Architecture.
+
+**How the shapes go together.** A request comes through Cloud DNS, Cloud Load Balancing and Cloud CDN to Cloud Run, Kubernetes Engine or Compute Engine. The
+code uses Cloud Storage, Cloud SQL and Firestore and sends messages by Pub/Sub. BigQuery holds data for reports.
+
+- Pack `gcp`: 12 shapes, in the categories Environments (`superglass catalogue --group Environments`) and Architecture (`--group Architecture`).
+- In the app: the Library, under Google Cloud services.
+- From a terminal: `superglass catalogue --pack gcp` prints this page.
+- By id: `superglass add-shape <diagram> --concept gcp-cloud-run`, or [the operation](../../docs/api.md#operations)
+  `{ "op": "addShape", "concept": "gcp-cloud-run" }`.
+- What can be set on one: `superglass add-shape --help` (label, layer, place, zone, size, colour).
+- To join two shapes or put one inside a zone: [Drawing](../../docs/cli.md#drawing) for the command line, [connect](../../docs/api.md#connect) and
+  [addShape](../../docs/api.md#addshape) for an operation.
+- Packs with shapes of the same categories: [Abstract bindings](../abstract/README.md), [Architecture](../architecture/README.md),
+  [Azure services](../azure/README.md), [C4 model](../c4/README.md), [Cloud](../cloud/README.md), [Cloudflare services](../cloudflare/README.md),
+  [Environments](../environments/README.md), [Open Factory Spec](../open-factory/README.md).
+- All packs: [The packs](../README.md#the-packs).
+
+## Shapes
+
+Every shape here but Google Cloud Compute Engine is in the category Architecture.
+
+- **Google Cloud Run** (`gcp-cloud-run`): Containers that Google Cloud runs and scales when requests come in.
+  - Outline: rounded box. Label: Cloud Run. Also found in the app by: gcp.
+- **Google Cloud Run functions** (`gcp-cloud-run-functions`): Code that runs on Google Cloud when an event or a request comes in.
+  - Outline: rounded box. Label: Cloud Run functions. Also found in the app by: gcp.
+- **Google Kubernetes Engine** (`gcp-kubernetes-engine`): A Kubernetes cluster that Google Cloud runs: containers on a group of machines.
+  - Outline: rounded box. Label: Kubernetes Engine. Also found in the app by: gke gcp.
+- **Google Cloud Compute Engine** (`gcp-compute-engine`): A virtual machine on Google Cloud.
+  - Outline: box. Category: Environments. Label: Compute Engine. Also found in the app by: gcp.
+- **Google Cloud Storage** (`gcp-cloud-storage`): Object storage on Google Cloud: files of any size kept in buckets.
+  - Outline: box. Label: Cloud Storage. Also found in the app by: gcp.
+- **Google Cloud SQL** (`gcp-cloud-sql`): A relational database on Google Cloud, queried with SQL.
+  - Outline: cylinder. Label: Cloud SQL. Also found in the app by: gcp.
+- **Google Cloud Firestore** (`gcp-firestore`): A database of documents on Google Cloud, kept in collections.
+  - Outline: cylinder. Label: Firestore. Also found in the app by: gcp.
+- **Google Cloud BigQuery** (`gcp-bigquery`): A data warehouse on Google Cloud for queries over very large tables.
+  - Outline: cylinder. Label: BigQuery. Also found in the app by: gcp.
+- **Google Cloud Pub/Sub** (`gcp-pubsub`): Topics on Google Cloud that send each message to every subscriber.
+  - Outline: pipe. Label: Pub/Sub. Also found in the app by: gcp.
+- **Google Cloud Load Balancing** (`gcp-cloud-load-balancing`): Spreads incoming traffic on Google Cloud over several servers.
+  - Outline: hexagon. Label: Cloud Load Balancing. Also found in the app by: gcp.
+- **Google Cloud CDN** (`gcp-cloud-cdn`): Copies of your content kept near the people who ask for it, on Google's network.
+  - Outline: hexagon. Label: Cloud CDN. Also found in the app by: gcp.
+- **Google Cloud DNS** (`gcp-cloud-dns`): Domain names on Google Cloud, answered as addresses.
+  - Outline: hexagon. Label: Cloud DNS. Also found in the app by: gcp.
+
+Google Cloud and the names of its services are trademarks of Google. The shapes in this pack are Superglass's own drawings, not Google's icons. Superglass is
+not affiliated with Google or endorsed by it.
+
+<!-- Made from this pack's files (superglass-pack.json, shapes/): change those, then `npx vitest run src/api/packPages.test.ts -u` writes this page. -->

@@ -66,6 +66,15 @@ const KU = `ku: ${c('c4-deployment-node')} -> ${c('azure-kubernetes-service')}`
 /** A WHOLE LABEL and two typings on the way to it, in the classic UI's list of Basic alone, where a resource of AWS led that is named with the same words: Classic Load Balancer. */
 const LOAD_BALANCER = ['balancer', 'load balance', 'load balancer'].map((typed) => `${typed}: ${c('aws-res-elastic-load-balancing-classic-load-balancer')} -> ${c('azure-load-balancer')}`)
 
+/** A WHOLE LABEL of Google Cloud services, “Cloud CDN”, where the C4 deployment node led, found by a word of its hint and letters of its name: Cloudflare CDN leads, as for “cdn”. */
+const CLOUD_CDN = `cloud cdn: ${c('c4-deployment-node')} -> ${c('cloudflare-cdn')}`
+/** ON THE WAY TO “cloud dns”, where the C4 deployment node led, found by a word of its hint and letters of its name. */
+const CLOUD_DN = `cloud dn: ${c('c4-deployment-node')} -> ${c('gcp-cloud-dns')}`
+/** ON THE WAY TO “cloud pub/sub”, where Public subnet led, found by the name of its pack and its own begun name. */
+const CLOUD_PUB = `cloud pub: ${c('cloud-public-subnet')} -> ${c('gcp-pubsub')}`
+/** ON THE WAY TO “kubernetes engine”, where the C4 deployment node led, found by two of its everyday words, the second begun: “kubernetes environment”. */
+const KUBERNETES_EN = `kubernetes en: ${c('c4-deployment-node')} -> ${c('gcp-kubernetes-engine')}`
+
 /** ON THE WAY TO “argo”, where Larger text led, found by letters inside a word. */
 const ARG = `arg: settings.textLarger -> ${c('cloudflare-argo-smart-routing')}`
 /** ON THE WAY TO “ddos”, where AWS Shield led, found by a word of its hint. */
@@ -79,10 +88,10 @@ const WAN_THEN_CLOUD_WAN = [c('cloudflare-wan'), c('aws-cloud-wan')]
 
 /** What is said of each list, opened by “/” or by any other door: the typings that lead to a shape of a maker's pack where another row led, each with what led. */
 const SAID_OF: Record<string, readonly string[]> = {
-  'full B0': [ARG, CDN, DDO, DN, KU, NETWORK_INT, WAN, WORKERS],
-  'full BASIC': [ARG, CDN, DDO, DN, LOAD_BA, ...LOAD_BALANCER, NETWORK_INT, WAN],
-  'lean B0': [ARG, CDN, DDO, DN, KU, NETWORK_INT, WAN, WORKERS],
-  'lean BASIC': [ARG, CDN, DDO, DN, LOAD_BA, NETWORK_INT, WAN, WORKERS],
+  'full B0': [ARG, CDN, CLOUD_CDN, CLOUD_DN, CLOUD_PUB, DDO, DN, KU, KUBERNETES_EN, NETWORK_INT, WAN, WORKERS],
+  'full BASIC': [ARG, CDN, CLOUD_CDN, CLOUD_DN, CLOUD_PUB, DDO, DN, LOAD_BA, ...LOAD_BALANCER, NETWORK_INT, WAN],
+  'lean B0': [ARG, CDN, CLOUD_CDN, CLOUD_DN, CLOUD_PUB, DDO, DN, KU, KUBERNETES_EN, NETWORK_INT, WAN, WORKERS],
+  'lean BASIC': [ARG, CDN, CLOUD_CDN, CLOUD_DN, CLOUD_PUB, DDO, DN, KUBERNETES_EN, LOAD_BA, NETWORK_INT, WAN, WORKERS],
 }
 
 /** The command that each of these words leads to, typed whole, in every list, opened by “/” and by any other door. */
@@ -112,6 +121,13 @@ const STILL_LEADS: Record<string, string> = {
   front: 'view.front',
   door: 'insert.aws',
   azure: c('azure-devops'),
+  compute: c('computer'),
+  engine: c('on-call'),
+  functions: c('aws-step-functions'),
+  cdn: c('cloudflare-cdn'),
+  topic: 'insert.pipe',
+  cluster: c('aws-parallel-cluster'),
+  machine: c('computer'),
 }
 /**
  * The same for the words that lead with another row in a list of Basic than in the other lists: in the classic UI's list (`fullBasic`) and, where it
@@ -126,6 +142,9 @@ const STILL_LEADS_BY_LIST: Record<string, { fullBasic: string | null; leanBasic?
   db: { fullBasic: c('rag-db'), elsewhere: c('database') },
   blob: { fullBasic: null, elsewhere: c('storage') },
   bus: { fullBasic: 'insert.pipe', leanBasic: 'insert.pipe', elsewhere: 'deliver.case' },
+  google: { fullBasic: null, elsewhere: c('gemini-cli') },
+  run: { fullBasic: c('manual-run'), leanBasic: c('manual-run'), elsewhere: 'run.toggle' },
+  pubsub: { fullBasic: null, elsewhere: c('queue') },
 }
 
 describe('the list of commands with the shapes of a cloud maker’s services', () => {
@@ -187,6 +206,16 @@ const STILL_LEADS_IN_THE_LIBRARY: Record<string, string> = {
   front: 'client',
   door: 'llm-gateway',
   azure: 'azure-devops',
+  google: 'gemini-cli',
+  compute: 'computer',
+  engine: 'on-call',
+  run: 'manual-run',
+  functions: 'azure-functions',
+  cdn: 'cloudflare-cdn',
+  pubsub: 'queue',
+  topic: 'queue',
+  cluster: 'c4-deployment-node',
+  machine: 'computer',
 }
 
 describe('the Library with the shapes of a cloud maker’s services', () => {
@@ -203,54 +232,71 @@ describe('the Library with the shapes of a cloud maker’s services', () => {
 })
 
 /*
- * AMONG THE SHAPES OF ONE PACK a begun name moves from an earlier shape to a later one: every name of Cloudflare services begins with the maker's word.
- * The later set is the shapes of the table of twins from Cloudflare Containers on. Each typing that led to an earlier shape of the pack and leads to
- * a later one is named here, under the shape that led: in the list of commands, the same in all four lists and by both doors, and in the Library, where
- * the shape of the earlier section leads among those that are found alike.
+ * AMONG THE SHAPES OF THE MAKERS' PACKS a begun name moves from an earlier shape to a later one: every name of Cloudflare services begins with the maker's
+ * word, and “cloud” begins it too. The shapes came in sets: the first twelve of Cloudflare services, its later set (the shapes of the table of twins from
+ * Cloudflare Containers on), then one pack after another. Each typing that led to a shape of a maker's pack and leads to a shape of a later set is named
+ * here, under the shape that led: in the list of commands, the same in all four lists and by both doors, and in the Library, where the shape of the
+ * earlier section leads among those that are found alike.
  */
 /** The shapes of the pack Cloudflare services, by the beginning of their ids. */
 const OF_CLOUDFLARE = (id: string): boolean => id.startsWith('cloudflare-')
 const LATER_SET: ReadonlySet<string> = new Set(
   MAKER_SHAPES.slice(MAKER_SHAPES.findIndex((shape) => shape.id === 'cloudflare-containers')).map((shape) => shape.id).filter(OF_CLOUDFLARE),
 )
-/** The shapes of the packs that came after Cloudflare services: they are left out of what stood before, and a typing that one of them takes is named below. */
-const LATER_PACKS: ReadonlySet<string> = new Set(MAKER_SHAPES.map((shape) => shape.id).filter((id) => !OF_CLOUDFLARE(id)))
-const ofTheLaterSet = (command: Command): boolean => LATER_SET.has(command.id.replace('insert.concept.', ''))
-/** A list of before that leaves out the later set alone. */
-const NOTHING_ELSE = (): boolean => false
-const WITHIN_THE_PACK: Record<'inTheLists' | 'inTheLibrary', Record<string, readonly string[]>> = {
+/** The sets that came after the first twelve shapes, in the order in which they came: the later set, then the shapes of each later pack by the beginning of their ids. One more pack joins by one word. */
+const LATER_SETS: readonly ReadonlySet<string>[] = [LATER_SET, ...['azure-', 'gcp-'].map((maker) => new Set(MAKER_SHAPES.map((shape) => shape.id).filter((id) => id.startsWith(maker))))]
+/** Whether a shape came after the set at this place: such a shape is left out of what stood before that set came. */
+const cameAfterSet = (at: number) => (shape: string): boolean => LATER_SETS.slice(at + 1).some((set) => set.has(shape))
+const shapeOf = (command: Command): string => command.id.replace('insert.concept.', '')
+const WITHIN_THE_PACK: Record<'inTheLists' | 'inBasicToo' | 'inTheLibrary', Record<string, readonly string[]>> = {
+  // Every typing that begins with “cloud ” is on the way to a shape of Google Cloud services, which came later.
   inTheLists: {
     'cloudflare-pages': ['cloudflare ag', 'cloudflare age', 'cloudflare g'],
     'cloudflare-r2': ['cloudflare ar', 'cloudflare con', 'cloudflare st'],
     'cloudflare-kv': ['cloudflare a', 'cloudflare v'],
     'cloudflare-durable-objects': ['cloudflare co'],
-    'cloudflare-dns': ['cloudflare n', 'cloudflare s'],
-    'cloudflare-load-balancing': ['cloudflare i'],
-    'cloudflare-waf': ['cloudflare ac', 'cloudflare acc', 'cloudflare acce', 'cloudflare acces', 'cloudflare access'],
+    'cloudflare-d1': ['cloud sq', 'cloud sql'],
+    'cloudflare-dns': ['cloud dn', 'cloud dns', 'cloudflare n', 'cloudflare s'],
+    'cloudflare-load-balancing': [
+      ...['cloud loa', 'cloud load', 'cloud load b', 'cloud load ba', 'cloud load bal', 'cloud load bala', 'cloud load balan', 'cloud load balanc'],
+      ...['cloud load balanci', 'cloud load balancin', 'cloud load balancing', 'cloudflare i'],
+    ],
+    'cloudflare-waf': ['cloud fir', 'cloud fire', 'cloudflare ac', 'cloudflare acc', 'cloudflare acce', 'cloudflare acces', 'cloudflare access'],
     'cloudflare-tunnel': [
       ...['cloudflare ne', 'cloudflare net', 'cloudflare netw', 'cloudflare netwo', 'cloudflare networ', 'cloudflare network'],
       ...['cloudflare network i', 'cloudflare network in', 'cloudflare network int', 'cloudflare network inte', 'cloudflare network inter'],
     ],
   },
+  // In the two lists of Basic alone, on the way to “load balancer”: Azure Load Balancer, a shape of a pack that came later, leads.
+  inBasicToo: { 'cloudflare-load-balancing': ['load ba'] },
+  // Here too every typing that begins with “cloud ” is on the way to a shape of Google Cloud services, and so is “run functions”.
   inTheLibrary: {
     'cloudflare-workers': ['cloudflare ar', 'cloudflare co', 'cloudflare i'],
     'cloudflare-pages': ['cloudflare p', 'cloudflare s'],
-    'cloudflare-r2': ['cloudflare st'],
-    'cloudflare-d1': ['cloudflare d'],
+    'cloudflare-r2': ['cloud sto', 'cloud stor', 'cloud stora', 'cloud storag', 'cloud storage', 'cloudflare st'],
+    'cloudflare-d1': ['cloud sq', 'cloud sql', 'cloudflare d'],
     // "key v" and "key va" are on the way to Key Vault, a shape of Azure services, which came later.
     'cloudflare-kv': ['cloudflare v', 'key v', 'key va'],
     'cloudflare-cdn': ['cloudflare n', 'cloudflare ne'],
     'cloudflare-load-balancing': ['cloudflare ac'],
-    'cloudflare-waf': ['cloudflare a', 'cloudflare acc', 'cloudflare acce', 'cloudflare acces', 'cloudflare access', 'cloudflare h'],
+    'cloudflare-waf': ['cloud fir', 'cloud fire', 'cloudflare a', 'cloudflare acc', 'cloudflare acce', 'cloudflare acces', 'cloudflare access', 'cloudflare h'],
     'cloudflare-tunnel': [
       ...['cloudflare net', 'cloudflare netw', 'cloudflare netwo', 'cloudflare networ', 'cloudflare network'],
       ...['cloudflare network i', 'cloudflare network in', 'cloudflare network int', 'cloudflare network inte', 'cloudflare network inter'],
     ],
+    // Cloudflare DDoS Protection led for “cloud sto” once it had come, and Azure Functions for “run functions”.
+    'cloudflare-ddos-protection': ['cloud sto'],
+    'azure-functions': ['run functions'],
   },
 }
-/** What led, of a maker's pack alone, with its typings in the order of the letters. */
-const ofAMakersPack = (led: Record<string, readonly string[]>): Record<string, string[]> =>
-  Object.fromEntries(Object.entries(led).filter(([shape]) => IDS.has(shape)).map(([shape, typings]) => [shape, [...typings].sort()]))
+/** What led, of a maker's pack alone, with its typings in the order of the letters, each once: what several sets moved is said as one. */
+function ofAMakersPack(...moved: Record<string, readonly string[]>[]): Record<string, string[]> {
+  const led: Record<string, Set<string>> = {}
+  for (const [shape, typings] of moved.flatMap((one) => Object.entries(one))) {
+    if (IDS.has(shape)) for (const typed of typings) (led[shape] ??= new Set()).add(typed)
+  }
+  return Object.fromEntries(Object.entries(led).map(([shape, typings]) => [shape, [...typings].sort()]))
+}
 /** The lines of `ledElsewhere`, each typing under the shape that led. */
 function underWhatLed(lines: readonly string[]): Record<string, string[]> {
   const led: Record<string, string[]> = {}
@@ -261,19 +307,19 @@ function underWhatLed(lines: readonly string[]): Record<string, string[]> {
   return led
 }
 
-describe('the shapes of one maker’s pack among themselves', () => {
+describe('the shapes of the makers’ packs among themselves', () => {
   it('lead in the list of commands with a later shape where an earlier one led only for the typings said, in all four lists, opened by “/” and by any other door', () => {
     for (const [shell, state] of LISTS) {
       for (const toAddAShape of [false, true]) {
-        const moved = ledElsewhere(TYPED, ofTheLaterSet, shell, state, toAddAShape, NOTHING_ELSE)
-        expect(ofAMakersPack(underWhatLed(moved)), `${shell} ${state}${toAddAShape ? ' after “/”' : ''}`).toEqual(WITHIN_THE_PACK.inTheLists)
+        const moved = LATER_SETS.flatMap((set, at) => ledElsewhere(TYPED, (command) => set.has(shapeOf(command)), shell, state, toAddAShape, (command) => cameAfterSet(at)(shapeOf(command))))
+        const said = state === 'BASIC' ? ofAMakersPack(WITHIN_THE_PACK.inTheLists, WITHIN_THE_PACK.inBasicToo) : WITHIN_THE_PACK.inTheLists
+        expect(ofAMakersPack(underWhatLed(moved)), `${shell} ${state}${toAddAShape ? ' after “/”' : ''}`).toEqual(said)
       }
     }
   }, AS_LONG_AS_IT_TAKES)
 
   it('lead in the Library with a later shape where an earlier one led only for the typings said', () => {
-    // The packs that came later are left out of what stood before: this row is of one pack alone.
-    const moved = ledInTheLibrary(TYPED_INTO_THE_LIBRARY, (shape) => LATER_SET.has(shape), (shape) => LATER_PACKS.has(shape))
-    expect(ofAMakersPack(moved)).toEqual(WITHIN_THE_PACK.inTheLibrary)
+    const moved = LATER_SETS.map((set, at) => ledInTheLibrary(TYPED_INTO_THE_LIBRARY, (shape) => set.has(shape), cameAfterSet(at)))
+    expect(ofAMakersPack(...moved)).toEqual(WITHIN_THE_PACK.inTheLibrary)
   })
 })

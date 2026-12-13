@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- New built-in pack, Google Cloud services, with twelve shapes: Cloud Run, Cloud Run functions, Kubernetes Engine, Compute Engine,
+  Cloud Storage, Cloud SQL, Firestore, BigQuery, Pub/Sub, Cloud Load Balancing, Cloud CDN and Cloud DNS. Type "/"
+  and a name such as Google Cloud Run, or open the Library: the pack stands at the foot of the list of sections,
+  under AWS, after Azure services. To put the pack on the left bar, tick it in the Library's list On the left bar.
+  The shapes are our own drawings.
 - A pack of shapes for a garden plot, `garden` in
   [superglass-extra-shapes](https://github.com/royosherove/superglass-extra-shapes): garden beds, a greenhouse,
   paths, crops, flowers, bulbs, trees, shrubs, herb pots, compost, a water butt and a pond. Make a phase for each

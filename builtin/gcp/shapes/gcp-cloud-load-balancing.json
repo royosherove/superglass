@@ -1,0 +1,10 @@
+{
+  "name": "Google Cloud Load Balancing",
+  "label": "Cloud Load Balancing",
+  "hint": "Spreads incoming traffic on Google Cloud over several servers",
+  "like": "gateway",
+  "glyph": "waypoints",
+  "style": { "fill": "#a55091" },
+  "words": "gcp",
+  "order": 4210
+}

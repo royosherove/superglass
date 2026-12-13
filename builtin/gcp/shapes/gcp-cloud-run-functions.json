@@ -1,0 +1,10 @@
+{
+  "name": "Google Cloud Run functions",
+  "label": "Cloud Run functions",
+  "hint": "Code that runs on Google Cloud when an event or a request comes in",
+  "like": "function",
+  "glyph": "code",
+  "style": { "fill": "#a55091" },
+  "words": "gcp",
+  "order": 4130
+}

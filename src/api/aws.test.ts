@@ -71,7 +71,7 @@ describe('the catalogue with AWS\'s set', () => {
       return { id, name, group, kind, label, hint, size: { ...made.size }, picture: made.kind === 'art', fill: made.style.fill }
     })
     expect(full.concepts).toEqual(was)
-    expect(full.concepts).toHaveLength(311)
+    expect(full.concepts).toHaveLength(323)
     expect(full.groups).toEqual([...CONCEPT_GROUPS])
     expect(full.groups).toHaveLength(19)
     expect(full.concepts.some(isAwsConcept)).toBe(false)
@@ -520,7 +520,7 @@ describe('an operation takes an AWS concept', () => {
     ['Virtual machine', []],
     ['Table storage', ['storage']],
     ['App Service', ['azure-app-service']],
-    ['Cloud Functions', ['azure-functions', 'aws-step-functions']],
+    ['Cloud Functions', ['gcp-cloud-run-functions']],
     ['the bucket', []],
     ['a bucket', []],
   ] as const)('names no icon of AWS\'s for "%s": AWS was not named, or it drew no such part of the service', (written, named) => {

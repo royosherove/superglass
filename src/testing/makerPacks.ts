@@ -1,5 +1,5 @@
 /**
- * The shapes of the packs that name one cloud maker's services (builtin/cloudflare, builtin/azure), each by its id with the name
+ * The shapes of the packs that name one cloud maker's services (builtin/cloudflare, builtin/azure, builtin/gcp), each by its id with the name
  * a person types and the AWS shape that is its twin: it does in a run what its twin does. `twin` is null for a
  * service that AWS has no twin of. The one table that the rows about them read: one more shape joins by one line.
  */
@@ -40,6 +40,18 @@ export const MAKER_SHAPES: readonly { id: string; name: string; twin: string | n
   { id: 'azure-load-balancer', name: 'Azure Load Balancer', twin: 'aws-elastic-load-balancing' },
   { id: 'azure-api-management', name: 'Azure API Management', twin: 'aws-api-gateway' },
   { id: 'azure-key-vault', name: 'Azure Key Vault', twin: 'aws-key-management-service' },
+  { id: 'gcp-cloud-run', name: 'Google Cloud Run', twin: 'aws-elastic-container-service' },
+  { id: 'gcp-cloud-run-functions', name: 'Google Cloud Run functions', twin: 'aws-lambda' },
+  { id: 'gcp-kubernetes-engine', name: 'Google Kubernetes Engine', twin: 'aws-elastic-kubernetes-service' },
+  { id: 'gcp-compute-engine', name: 'Google Cloud Compute Engine', twin: 'aws-ec2' },
+  { id: 'gcp-cloud-storage', name: 'Google Cloud Storage', twin: 'aws-simple-storage-service' },
+  { id: 'gcp-cloud-sql', name: 'Google Cloud SQL', twin: 'aws-rds' },
+  { id: 'gcp-firestore', name: 'Google Cloud Firestore', twin: 'aws-dynamodb' },
+  { id: 'gcp-bigquery', name: 'Google Cloud BigQuery', twin: 'aws-redshift' },
+  { id: 'gcp-pubsub', name: 'Google Cloud Pub/Sub', twin: 'aws-simple-notification-service' },
+  { id: 'gcp-cloud-load-balancing', name: 'Google Cloud Load Balancing', twin: 'aws-elastic-load-balancing' },
+  { id: 'gcp-cloud-cdn', name: 'Google Cloud CDN', twin: 'aws-cloudfront' },
+  { id: 'gcp-cloud-dns', name: 'Google Cloud DNS', twin: 'aws-route-53' },
 ]
 
 /**
@@ -49,4 +61,5 @@ export const MAKER_SHAPES: readonly { id: string; name: string; twin: string | n
 export const PACKS_OFF_THE_BAR: readonly { folder: string; name: string; first: string }[] = [
   { folder: 'cloudflare', name: 'Cloudflare services', first: 'cloudflare-workers' },
   { folder: 'azure', name: 'Azure services', first: 'azure-app-service' },
+  { folder: 'gcp', name: 'Google Cloud services', first: 'gcp-cloud-run' },
 ]

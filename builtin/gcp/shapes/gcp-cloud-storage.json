@@ -1,0 +1,10 @@
+{
+  "name": "Google Cloud Storage",
+  "label": "Cloud Storage",
+  "hint": "Object storage on Google Cloud: files of any size kept in buckets",
+  "like": "storage",
+  "glyph": "folder-open",
+  "style": { "fill": "#a55091" },
+  "words": "gcp",
+  "order": 4160
+}

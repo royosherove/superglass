@@ -26,6 +26,7 @@ const NAMES = [
   'Environments',
   'Extensions',
   'Flow',
+  'Google Cloud services',
   'Harnesses',
   'Kiro',
   'Models',
@@ -40,6 +41,8 @@ const NAMES = [
 ]
 
 const letters = (text: string) => text.toLowerCase().replace(/[^a-z0-9]/g, '')
+/** The one folder that is named by the short name of its maker's cloud: its pack's name begins with the words that the short name stands for. */
+const STANDS_FOR: Record<string, string> = { gcp: 'Google Cloud' }
 
 describe('the packs as the Library groups them', () => {
   const packs = packGroups()
@@ -51,7 +54,7 @@ describe('the packs as the Library groups them', () => {
   it('say the folder of each pack and its own sentence', () => {
     expect(packs.map((pack) => pack.pack)).toEqual([
       'abstract', 'access-and-safety', 'agent-processes', 'agents', 'architecture', 'azure', 'c4', 'channels', 'ci-cd', 'cloud', 'cloudflare', 'context', 'decisions',
-      'environments', 'extensions', 'flow', 'harnesses', 'kiro', 'models', 'open-factory', 'people', 'strands', 'tests', 'tools', 'triggers', 'work-and-code',
+      'environments', 'extensions', 'flow', 'gcp', 'harnesses', 'kiro', 'models', 'open-factory', 'people', 'strands', 'tests', 'tools', 'triggers', 'work-and-code',
       'workflows',
     ])
     for (const pack of packs) expect(pack.about.trim(), pack.group).not.toBe('')
@@ -65,11 +68,11 @@ describe('the packs as the Library groups them', () => {
       const own = new Set(pack.concepts.map((concept) => concept.id))
       expect(pack.concepts, pack.group).toEqual(CONCEPTS.filter((concept) => own.has(concept.id)))
     }
-    expect(packs.map((pack) => pack.concepts.length)).toEqual([14, 7, 13, 20, 12, 12, 10, 15, 20, 7, 24, 11, 6, 8, 9, 8, 13, 9, 8, 12, 9, 9, 12, 5, 18, 14, 6])
+    expect(packs.map((pack) => pack.concepts.length)).toEqual([14, 7, 13, 20, 12, 12, 10, 15, 20, 7, 24, 11, 6, 8, 9, 8, 12, 13, 9, 8, 12, 9, 9, 12, 5, 18, 14, 6])
   })
 
-  it('have names that begin with the letters of their folders, and none that another section of the Library has', () => {
-    for (const pack of packs) expect(letters(pack.group).startsWith(letters(pack.pack)), pack.group).toBe(true)
+  it('have names that begin with the letters of their folders, or with the words that a folder’s short name stands for, and none that another section of the Library has', () => {
+    for (const pack of packs) expect(letters(pack.group).startsWith(letters(STANDS_FOR[pack.pack] ?? pack.pack)), pack.group).toBe(true)
     expect(new Set(packs.map((pack) => pack.group)).size).toBe(packs.length)
     for (const taken of [RECENT_SECTION, AWS_SECTION, BASIC_SHAPES]) expect(NAMES).not.toContain(taken)
   })

@@ -1,0 +1,10 @@
+{
+  "name": "Google Cloud CDN",
+  "label": "Cloud CDN",
+  "hint": "Copies of your content kept near the people who ask for it, on Google's network",
+  "like": "gateway",
+  "glyph": "truck",
+  "style": { "fill": "#a55091" },
+  "words": "gcp",
+  "order": 4220
+}
