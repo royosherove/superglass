@@ -7,8 +7,8 @@ import * as words from './words'
 
 /**
  * THE PHASES TO CHOOSE FROM, BETWEEN TWO ARROWS, "‹" and "›" (the phase before, the phase after): by name, side
- * by side, where the names fit (`fits`), each cut to the letters it has room for (`letters`) with its whole name
- * in its tip; else one name with its place ("‹ Pilot, 2 of 6 ›"). The window shows whichever fits its width; the
+ * by side, where the names fit (`fits`), each whole where the row has room, else cut to the letters it has room
+ * for (`letters`) with its whole name in its tip; else one name with its place ("‹ Pilot, 2 of 6 ›"). The window shows whichever fits its width; the
  * chip that stays while the window is away shows the second, always. Either way the arrow keys, Home and End move
  * the phase while it has the keyboard, Shift+Enter (F2 too, on a keyboard that has it) and a double press on a
  * name rename, and Escape gives the keyboard back to the stage.

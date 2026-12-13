@@ -13,9 +13,11 @@ import { phasesOf } from '../../model/phases'
 import { FIXTURE_INSIDE, FIXTURE_PHASES, phasesFixture } from '../../model/phasesFixture'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
+import { USUAL } from '../settings/textSizeChoice'
 import { phaseFactChanged, registerBarPart, registerPhaseFact } from './barParts'
 import { PhaseRows } from './marks'
 import { PhaseBar } from './PhaseBar'
+import { windowWidth } from './barMath'
 import { Picker } from './Picker'
 import { askRemoval, rename, showFirstCard, usePhaseBar } from './store'
 import { atTheEnd, firstCard, firstCardFromTheFirst } from './words'
@@ -223,11 +225,12 @@ describe('what the bar does', () => {
     expect(ui().toasts.at(-1)?.message).toBe(atTheEnd('Today', -1))
   })
 
-  it('stands three long names side by side, each cut to the letters it has room for and told whole to a screen reader; a press on each picks its phase', () => {
+  it('stands three long names side by side, whole where the row has room, each cut to the letters it has room for where it has not, and told whole to a screen reader; a press on each picks its phase', () => {
     const long = ['Today as the teams work it now', 'Pilot with two teams in Europe', 'Scale to every team everywhere']
     const ids = [TODAY, PILOT, SCALE]
     act(() => void useDoc.getState().setPhases(ids.map((id, at) => ({ id, name: long[at] }))))
-    expect(radios().map((radio) => radio.textContent)).toEqual(['Today as the te…', 'Pilot with two…', 'Scale to every…'])
+    // No layout: the row has all the room.
+    expect(radios().map((radio) => radio.textContent)).toEqual(long)
     expect(radios().map((radio) => radio.getAttribute('aria-label'))).toEqual(long)
     for (const at of [2, 1, 0]) {
       act(() => radios()[at].click())
@@ -268,9 +271,31 @@ describe('what the bar does', () => {
     expect(find('phase-story-fits')).toBeNull()
   })
 
-  it('cuts a long name on the bar and keeps it whole for its tooltip', () => {
-    act(() => void useDoc.getState().setPhases([{ id: SCALE, name: 'Scale to every team in Europe' }]))
+  it('shows a long name whole on the bar where the row has room; where it is cut, it stays whole for its tooltip and for a screen reader', () => {
+    const long = 'Scale to every team in Europe'
+    act(() => void useDoc.getState().setPhases([{ id: SCALE, name: long }]))
+    expect(radios()[2].textContent).toBe(long)
+    const phases = phasesOf(doc())
+    act(() => root.render(<Picker phases={phases} inHand={phases[0]} fits letters={16} />))
     expect(radios()[2].textContent).toBe('Scale to every…')
+    expect(radios()[2].getAttribute('aria-label')).toBe(long)
+  })
+
+  it('is as wide as its names need whole and never narrower than 640 px: the same with a phase in hand, with a selection and while a name is typed, and wider once a longer name is taken', () => {
+    const width = () => find('phase-bar')!.style.width
+    expect(width()).toBe('640px')
+    act(() => radios()[1].click())
+    act(() => select(['n_reviewer_agent']))
+    expect(width()).toBe('640px')
+    act(() => rename(SCALE))
+    typeName('Scale to every team in every country')
+    expect(width()).toBe('640px')
+    key(nameField(), 'Enter')
+    const asked = windowWidth(names(), USUAL.step)
+    expect(asked).toBeGreaterThan(640)
+    expect(width()).toBe(`${asked}px`)
+    act(() => radios()[0].click())
+    expect(width()).toBe(`${asked}px`)
   })
 
   it('renames on Shift+Enter, on F2 and on a double click on a name; Enter takes the name, Escape leaves it', () => {

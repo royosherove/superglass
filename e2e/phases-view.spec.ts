@@ -671,7 +671,7 @@ test('with Pilot in hand a shape of Today renamed by typing: the status line say
   expect(errors).toEqual([])
 })
 
-test('at the largest size of text the window’s menu “Change phases” stands as its sign beside the three names, and a press on the sign opens the menu’s rows', async ({ page }) => {
+test('at the largest size of text, in a browser window that has no room for the menu’s words, the window’s menu “Change phases” stands as its sign beside the three names, and a press on the sign opens the menu’s rows', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 })
   const errors = await openApp(page, `${EXAMPLE}&mode=2d`)
   await toPhases(page)
@@ -681,6 +681,11 @@ test('at the largest size of text the window’s menu “Change phases” stands
   }
   await viewAtRest(page)
   const menu = bar(page).getByRole('button', { name: 'Change phases', exact: true })
+  await expect(menu, 'where the stage has room the window grows with the text and the menu keeps its words').toHaveText('Change phases')
+  // A browser window in which the stage is 640 px wide: the three names keep their room, the menu gives its words up.
+  const stage = (await page.getByTestId('stage').boundingBox())!
+  await page.setViewportSize({ width: 1280 - Math.round(stage.width) + 640, height: 720 })
+  await viewAtRest(page)
   await expect(menu, 'the sign shows no words').toHaveText('')
   await expect(bar(page).getByRole('radio'), 'the three names beside it').toHaveCount(3)
   await menu.click()

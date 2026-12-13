@@ -2,9 +2,10 @@ import { resolveNodeFactory } from '../../model/factory'
 import { lettersOf } from '../../model/letters'
 import { planSetPhaseOf } from '../../model/phases'
 import type { ArchDocument, ID, Selection } from '../../model/types'
+import { LIMITS } from '../../model/validate'
 import { inLetters } from '../settings/textSizeChoice'
 import type { TextStep } from '../settings/textSizeChoice'
-import { NAME_ROOM, shortName } from './words'
+import { shortName } from './words'
 
 /** What the bar reckons: how the phases' names stand side by side, what the selected things have in common, which shapes are marked planned. */
 
@@ -29,6 +30,11 @@ const OPTION_PADDING = 18
 const CHARACTER = 7
 /** The fewest letters a name keeps where the names stand side by side: six and the mark of the cut. */
 const FEWEST_LETTERS = 7
+/** The most letters a name stands with on the bar: all that a phase's name can have. */
+const WHOLE_NAME = LIMITS.phaseName
+/** The window at its narrowest, in pixels, and what its frame takes of its width: a row then has 638 px. */
+const NARROWEST = 640
+const FRAME = 2
 
 /** How the names stand side by side: the letters each keeps (the mark of a cut is one), and whether the menu gave its words up for them. */
 export interface NamesRow {
@@ -38,14 +44,14 @@ export interface NamesRow {
 
 /**
  * How the names stand side by side on a bar this wide, at the size of text in use (`step`). A name that has no
- * room is cut (`shortName`), all to one count of letters: from the sixteen the bar shows of a name down to six and
- * the mark. Where even those have no room beside the menu's words, the menu stands as its sign and the names take
+ * room is cut (`shortName`), all to one count of letters: from whole (the forty letters a name can have) down to
+ * six and the mark. Where even those have no room beside the menu's words, the menu stands as its sign and the names take
  * the room of its words. Null where they have none even so: the bar then shows one name with its place ("Pilot, 2
  * of 6"). Letters and words grow with the size of text, padding and gaps do not.
  */
 export function namesRow(names: readonly string[], barWidth: number, step: TextStep): NamesRow | null {
   for (const menuAsSign of [false, true]) {
-    for (let letters = NAME_ROOM; letters >= FEWEST_LETTERS; letters--) {
+    for (let letters = WHOLE_NAME; letters >= FEWEST_LETTERS; letters--) {
       if (rowWidth(names, letters, menuAsSign, step) <= barWidth) return { letters, menuAsSign }
     }
   }
@@ -57,6 +63,16 @@ function rowWidth(names: readonly string[], letters: number, menuAsSign: boolean
   const beside = menuAsSign ? BESIDE_NAMES_AND_SIGN : BESIDE_NAMES
   const shown = names.reduce((sum, name) => sum + [...lettersOf(shortName(name, letters))].length, 0)
   return inLetters(shown * CHARACTER + beside.words, step) + names.length * OPTION_PADDING + beside.room
+}
+
+/**
+ * How wide the window is, in pixels: as wide as its first row needs for every name whole beside the menu's words,
+ * and never narrower than `NARROWEST`. It is reckoned from the names and the size of text alone, so a drawing's
+ * window is one width whatever phase is in hand and whatever its other rows say. The stage may have less room:
+ * the sheet bounds the window by it (./phases.css), and `namesRow` then says how the names stand.
+ */
+export function windowWidth(names: readonly string[], step: TextStep): number {
+  return Math.max(NARROWEST, rowWidth(names, WHOLE_NAME, false, step) + FRAME)
 }
 
 /**

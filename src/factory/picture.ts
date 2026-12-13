@@ -1,5 +1,5 @@
 import { notMeantToRun } from '../model/notMeantToRun'
-import type { ArchDocument, EdgeRef } from '../model/types'
+import type { ArchDocument, EdgeRef, NodeFactory } from '../model/types'
 import type { BuildCode, Finding } from './advice/types'
 import type { ProblemCode } from './engine/types'
 
@@ -90,9 +90,18 @@ export function playStartsNoRun(doc: Pick<ArchDocument, 'factory'>, runOnStage: 
 }
 
 /**
+ * True where the shape itself stores a number that the line of its numbers prints (`fields`): the person's own.
+ * Every other number of the line is the usual one for what the shape is.
+ */
+export function setsNumberOfLine(stored: Partial<NodeFactory> | undefined, fields: ReadonlyArray<keyof NodeFactory>): boolean {
+  return stored !== undefined && fields.some((field) => stored[field] !== undefined)
+}
+
+/**
  * THE ONE ANSWER to "does this shape say the line of its numbers under its name": every shape of a drawing that
  * is not marked; on a marked one only a shape that stores a number of that line (`setOnShape`: somebody set it).
- * The usual numbers of a kind of shape say how a factory would run, which a marked drawing does not claim.
+ * The usual numbers of a kind of shape say how a factory would run, which a marked drawing does not claim. The
+ * text of the factory asks the same of each part, and of the drawing's office hours.
  */
 export function saysNumbersUnderName(doc: Pick<ArchDocument, 'factory'>, setOnShape: boolean): boolean {
   return setOnShape || !notMeantToRun(doc)
@@ -115,6 +124,12 @@ export function markedOpening(resting: number): string {
   const count = resting === 1 ? '1 finding rests' : `${resting} findings rest`
   return `${MARKED}: nothing is worked out about running it (${count}); what a story cannot do is still said, and check_diagram still checks how it is drawn. To run it as a factory: ${TAKE_OFF}.`
 }
+
+/**
+ * What an agent is told of a playback in the tab that would make the first run of a marked drawing, where the
+ * view in hand shows none as it opens: nothing is played, where its stories play, and how the mark is taken off.
+ */
+export const PLAYS_NO_RUN_WHILE_MARKED = `${MARKED}, so nothing is played or stepped in Build or Phases: its stories play in the Story view, and ${TAKE_OFF} runs it as a factory.`
 
 /**
  * THE ONE ANSWER to "which part of a scenario is worked out" for a drawing that may be marked, for every door

@@ -20,7 +20,7 @@ import type { AnyView, FactoryLens, FactoryView } from '../../store/uiStore'
 import { shownSideTab, sideViewTab } from '../../ui/agent/sideTabs'
 import { sidePanelOnScreen, toggleSidePanel } from '../../ui/sidePanel/away'
 import { legendTitle } from '../../ui/factory/legendContent'
-import { playFirstOrInStory, playStartsNoRunHere } from '../../ui/factory/picture/actions'
+import { playFirstOrInStory, playStartsNoRunHere, unlessFirstRunOfPicture } from '../../ui/factory/picture/actions'
 import { PLAY_STARTS_NO_RUN } from '../../ui/factory/picture/words'
 import { isBuiltInScenario, openScenarioPicker, renameScenarioInHand } from '../../ui/factory/shell'
 import { NO_LOAD_TO_PLAY, PLAY_ALL_TITLE } from '../../factory/words/loadTitles'
@@ -232,6 +232,9 @@ function lensAfter(lens: FactoryLens): FactoryLens {
   }
   return lens
 }
+
+const nextStep = unlessFirstRunOfPicture(() => useRun.getState().stepForward())
+const previousStep = unlessFirstRunOfPicture(() => useRun.getState().stepBack())
 
 /** How a person gets a run where a command waits for one: the key of Play, or on a picture where its stories play. */
 function playTheScenarioFirst(): string {
@@ -1066,13 +1069,16 @@ function scenarioFromPath(): void {
   })
 }
 
+/** The same as the command runs it: on a picture no first run is made for a path. */
+const pathOfRun = unlessFirstRunOfPicture(scenarioFromPath)
+
 /** Why Shift+7 can make nothing right now; undefined when it can. */
 function fromHereWaitsFor(): string | undefined {
   return nothingSelected() ? pathWaitsFor() : selectionWaitsFor()
 }
 
 function scenarioFromHere(): void {
-  if (nothingSelected()) scenarioFromPath()
+  if (nothingSelected()) pathOfRun()
   else scenarioFromSelection()
 }
 
@@ -1509,7 +1515,7 @@ function runCommands(): CommandDef[] {
       keywords: 'forward advance hop beat scenario run playback one on',
       repeat: true,
       duringSwap: true,
-      run: () => useRun.getState().stepForward(),
+      run: nextStep,
       meta: { hint: 'The next hop of the scenario, or the next thing that happens' },
     },
     {
@@ -1523,7 +1529,7 @@ function runCommands(): CommandDef[] {
       keys: ['PageDown'],
       hidden: true,
       duringSwap: true,
-      run: () => useRun.getState().stepForward(),
+      run: nextStep,
       enabled: nothingSelected,
     },
     {
@@ -1534,7 +1540,7 @@ function runCommands(): CommandDef[] {
       keywords: 'backward back hop beat scenario run playback one before',
       repeat: true,
       duringSwap: true,
-      run: () => useRun.getState().stepBack(),
+      run: previousStep,
       meta: { hint: 'The hop before, or the last thing that happened' },
     },
     {
@@ -1545,7 +1551,7 @@ function runCommands(): CommandDef[] {
       keys: ['PageUp'],
       hidden: true,
       duringSwap: true,
-      run: () => useRun.getState().stepBack(),
+      run: previousStep,
       enabled: nothingSelected,
     },
     {
@@ -1576,7 +1582,7 @@ function runCommands(): CommandDef[] {
       group: 'Factory',
       keys: ['E'],
       keywords: 'emit fire inject add request task enter start another scenario run',
-      run: () => useRun.getState().sendOne(),
+      run: unlessFirstRunOfPicture(() => useRun.getState().sendOne()),
       enabled: () => handedSays('send') === undefined,
       meta: { hint: 'From the selected source, or from the first one', unavailable: () => handedSays('send') },
     },
@@ -1614,7 +1620,7 @@ function runCommands(): CommandDef[] {
       title: RUN_AGAIN_TITLE,
       group: 'Factory',
       keywords: 'rerun reseed seed random chance dice another scenario',
-      run: () => useRun.getState().rerun({ reseed: true }),
+      run: unlessFirstRunOfPicture(() => useRun.getState().rerun({ reseed: true })),
       // A single piece of work goes the main way everywhere (4.3): another seed would give the same run.
       enabled: () => !luckPlaysNoPart(),
       meta: { hint: 'Every time and every outcome is drawn again', unavailable: noLuckBecause },

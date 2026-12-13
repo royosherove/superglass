@@ -1,6 +1,6 @@
 import { adviseFactory, findingsAtRest, fixesFor, GROUP_WORDS, intendedWords, readDrawing } from '../factory/advice'
 import { callAloneOps } from '../factory/advice/callAlone'
-import { markedOpening, whileMarked } from '../factory/picture'
+import { markedOpening, saysNumbersUnderName, setsNumberOfLine, whileMarked } from '../factory/picture'
 import { notMeantToRun } from '../model/notMeantToRun'
 import type { FactoryAsked } from './asked'
 import type { Finding, Fix } from '../factory/advice'
@@ -18,7 +18,7 @@ import type { Waiting } from '../factory/waits'
 import { chipWords, doerWords, formatClock, formatCount, formatMeasure, formatMoney, formatShare, formatSpan, formatTokens, kindName, linkTags, outcomeName, outcomeWords, setupLine, SIMULATED, startsWorkWords } from '../factory/words'
 import { CONCEPT_GROUPS } from '../model/defaults'
 import { flattenToRoot } from '../model/diagrams'
-import { BUILT_IN_SCENARIOS, factoryOf, isTour, kindsOf, loadWords, nodeFactoryDefaults, resolveEdgeFactory, WORK_KINDS } from '../model/factory'
+import { BUILT_IN_SCENARIOS, DEFAULT_FACTORY_DOC, factoryOf, isTour, kindsOf, loadWords, nodeFactoryDefaults, resolveEdgeFactory, WORK_KINDS } from '../model/factory'
 import type {
   ArchDocument,
   DiagramContent,
@@ -426,18 +426,23 @@ function doer(station: Station): string {
  * graph, so that a shape lends its units when a use ends at it, as on the stage; of a shape with a diagram
  * inside it says "work goes inside", and nothing here says that a second time), every way it
  * can end when there are several, what it costs, and, marked "set", what was set on the shape that differs
- * from the usual.
+ * from the usual. Of a drawing marked as not meant to run only the numbers that were set are said, as under the
+ * name on the stage (`saysNumbersUnderName`): the line where the shape stores one of its numbers, and what is
+ * marked "set".
  */
 function partLine(doc: ArchDocument, graph: FactoryGraph, station: Station): string {
   const content = contentOf(doc, station.diagram)
   const node = content?.nodes[station.nodeId]
   const said = [doer(station)]
-  const numbers = setupLine(station, graph)?.text ?? ''
+  const line = setupLine(station, graph)
+  const numbers = line && saysNumbersUnderName(doc, setsNumberOfLine(node?.factory, line.fields)) ? line.text : ''
   if (numbers) said.push(numbers)
-  if (Object.keys(station.outcomes).length > 1) said.push(nodeWord('outcomes', station.outcomes, doc))
-  // What it costs, but for what the numbers under the shape have said already (a computer's price an hour).
-  const costs = [station.cost > 0 ? nodeWord('cost', station.cost, doc) : '', station.costPerHour > 0 ? nodeWord('costPerHour', station.costPerHour, doc) : '', station.tokens > 0 ? nodeWord('tokens', station.tokens, doc) : ''].filter((words) => words !== '' && !numbers.includes(words))
-  if (costs.length > 0) said.push(costs.join(', '))
+  if (saysNumbersUnderName(doc, false)) {
+    if (Object.keys(station.outcomes).length > 1) said.push(nodeWord('outcomes', station.outcomes, doc))
+    // What it costs, but for what the numbers under the shape have said already (a computer's price an hour).
+    const costs = [station.cost > 0 ? nodeWord('cost', station.cost, doc) : '', station.costPerHour > 0 ? nodeWord('costPerHour', station.costPerHour, doc) : '', station.tokens > 0 ? nodeWord('tokens', station.tokens, doc) : ''].filter((words) => words !== '' && !numbers.includes(words))
+    if (costs.length > 0) said.push(costs.join(', '))
+  }
   const set = content && node ? setOnShape(doc, content, node, false) : ''
   if (set) said.push(`set: ${set}`)
   return `${stationName(station, station.id)}${station.concept ? ` [${station.concept}]` : ''}: ${said.join(' · ')}`
@@ -573,9 +578,12 @@ export function describeFactory(document: ArchDocument, told: FactoryTold = {}):
     `Kinds of work: ${own.length > 0 ? `the document's own: ${own.map((kind) => `${kind.name} (${kind.id})`).join(', ')}; ` : ''}built in: ${WORK_KINDS.filter((kind) => !own.some((mine) => mine.id === kind.id))
       .map((kind) => kind.id)
       .join(', ')}`,
-    // As Build says them under "Works" for every shape that keeps office hours: "Mon to Fri, 9 to 17".
-    `Office hours: ${officeWords(graph.office)}`,
   )
+  // As Build says them under "Works" for every shape that keeps office hours: "Mon to Fri, 9 to 17". A drawing
+  // stores its hours whole, so the ones that were set are the ones that differ from the usual.
+  const usual = DEFAULT_FACTORY_DOC.office
+  const hoursSet = graph.office.from !== usual.from || graph.office.to !== usual.to || graph.office.weekends !== usual.weekends
+  if (saysNumbersUnderName(doc, hoursSet)) lines.push(`Office hours: ${officeWords(graph.office)}`)
   if (told.scenario) lines.push('', FOR_LESS)
   return textSaid(`${lines.join('\n')}\n`)
 }

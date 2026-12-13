@@ -241,6 +241,45 @@ describe('the fifth view’s id in the address (ai-factory-toc.md, T3.1)', () =>
   })
 })
 
+describe('a step, a moment or Play in the address, on an example that is marked as a picture, not a factory', () => {
+  /** Starts the page and says whether a run was on the stage at any moment until the view had opened and settled. */
+  async function runsMade(address: string): Promise<{ made: boolean; view: string; step: number; said: string[] }> {
+    const page = await load(address, { lifecycle: true })
+    const { useRun } = await import('../factory')
+    const { factoryViewParts } = await import('../ui/factory/slots')
+    let made = useRun.getState().run !== null
+    const unwatch = useRun.subscribe((state) => {
+      if (state.run !== null) made = true
+    })
+    await vi.waitFor(() => expect(Object.keys(factoryViewParts(page.where().view))).not.toHaveLength(0), { timeout: 20_000, interval: 10 })
+    await vi.dynamicImportSettled()
+    await new Promise((settled) => setTimeout(settled, 50))
+    unwatch()
+    return { made, view: page.where().view, step: useRun.getState().beat, said: page.useUI.getState().toasts.map((toast) => toast.message) }
+  }
+
+  it.each(['beat=1', 'at=5'])('?%s makes no run in Build, at no moment of the start, and says nothing', async (asked) => {
+    expect(await runsMade(`/?sample=open-factory-ticket-line&${asked}`)).toMatchObject({ made: false, view: 'build', said: [] })
+  })
+
+  it('?play=1 makes no run in Build and says what the key of Play says there', async () => {
+    const { PLAY_STARTS_NO_RUN } = await import('../ui/factory/picture/words')
+    expect(await runsMade('/?sample=open-factory-ticket-line&play=1')).toMatchObject({ made: false, view: 'build', said: [PLAY_STARTS_NO_RUN] })
+  })
+
+  it('?view=phases&beat=1 makes no run in Phases', async () => {
+    expect(await runsMade('/?sample=open-factory-ticket-line&view=phases&beat=1')).toMatchObject({ made: false, view: 'phases' })
+  })
+
+  it('?view=story&beat=1 stands on that step of the story, whether the view or the address is read first', async () => {
+    expect(await runsMade('/?sample=open-factory-ticket-line&view=story&beat=1')).toEqual({ made: true, view: 'story', step: 1, said: [] })
+  })
+
+  it('?beat=1 on an example that runs as a factory makes its run in Build, as it always did', async () => {
+    expect(await runsMade('/?sample=ticket-to-pull-request&beat=1')).toMatchObject({ made: true, view: 'build' })
+  })
+})
+
 describe('a what-if in the address (?whatif=)', () => {
   it('is put on the stage by a name the app gave it before, however it is typed: a link written before the names changed still works', async () => {
     await load('/?sample=emails-filtered&view=simulate&scenario=A%20reply%20that%20waits%20over%20the%20weekend&whatif=%20LET%20go%20%20while%20it%20waits')

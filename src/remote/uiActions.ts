@@ -7,6 +7,7 @@ import { isTaken } from '../extend/taking'
 import { workspaceLabel } from '../extend/workspace'
 import { cardSentence, inLineAt, triedRows } from '../factory/bottleneck'
 import { recordEnd } from '../factory/engine/measures'
+import { PLAYS_NO_RUN_WHILE_MARKED } from '../factory/picture'
 import { baselineReader, factoryGraph, openScenario, pickScenario, runReader, useRun } from '../factory/runStore'
 import { chainOfCard, stageWaits, waitCard } from '../factory/stage'
 import { chipWords, nameNow, workName } from '../factory/words'
@@ -23,6 +24,7 @@ import type { ArchDocument, ID, NodeItem } from '../model/types'
 import { useDoc } from '../store/docStore'
 import { FACTORY_LENSES, FACTORY_VIEWS, isAddedView, isBuiltInView, useUI } from '../store/uiStore'
 import type { AddedView, AppMode, FactoryLens, FactoryView, UIState, ViewMode, ViewPreset } from '../store/uiStore'
+import { playStartsNoRunHere } from '../ui/factory/picture/actions'
 import { goToView } from '../ui/inspector/views'
 
 /**
@@ -678,13 +680,24 @@ async function applyFactory(a: Record<string, unknown>, doc: ArchDocument, ui: U
   return true
 }
 
-/** Plays a `playback` action on the run of this tab: the piece of work to follow, the step or the moment, the verb and, last, the shape picked. False for a verb that is not one. */
-async function applyPlayback(a: Record<string, unknown>): Promise<boolean> {
+/** The verbs of a `playback` action that make a run where none stands; to pause and to go back to the start make none. */
+const MAKES_A_RUN: readonly unknown[] = ['play', 'step', 'back']
+
+/**
+ * Plays a `playback` action on the run of this tab: the piece of work to follow, the step or the moment, the verb
+ * and, last, the shape picked. False for a verb that is not one. On a picture, where the action would make the
+ * first run (../factory/picture.ts), it makes none and answers the sentence that says so.
+ */
+async function applyPlayback(a: Record<string, unknown>): Promise<boolean | string> {
   // Playback belongs to the AI factory interface: in Basic there is no run to play.
   if (useUI.getState().appMode !== 'factory') return true
   const pick = typeof a.pick === 'string' && a.pick.trim() !== '' ? a.pick : null
   // `'first'` is the lead by the name it had before (12.3).
   const follow = readFollow(a.follow)
+  const beat = typeof a.beat === 'number' && Number.isInteger(a.beat) && a.beat >= 0 ? a.beat : null
+  const time = typeof a.time === 'number' && Number.isFinite(a.time) && a.time >= 0 ? a.time : null
+  const makesRun = follow !== undefined || beat !== null || time !== null || MAKES_A_RUN.includes(a.do)
+  if (makesRun && playStartsNoRunHere()) return PLAYS_NO_RUN_WHILE_MARKED
   if (follow !== undefined) {
     // The piece of work is found in the run: one that is not there yet is made first, and waited for.
     useRun.getState().ensure()
@@ -697,8 +710,6 @@ async function applyPlayback(a: Record<string, unknown>): Promise<boolean> {
     else if (follow === 'lead') useRun.getState().follow(null)
   }
   const run = useRun.getState()
-  const beat = typeof a.beat === 'number' && Number.isInteger(a.beat) && a.beat >= 0 ? a.beat : null
-  const time = typeof a.time === 'number' && Number.isFinite(a.time) && a.time >= 0 ? a.time : null
   // A step or a moment that comes with the verb is where it starts from: "play from step 3", "pause at 10 min".
   // A step past the last one is the last one: what the tab reports says where the playhead is.
   if (beat !== null) run.seekBeat(beat)

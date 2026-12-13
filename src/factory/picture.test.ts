@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { DEFAULT_FACTORY_DOC } from '../model/factory'
 import type { ArchDocument } from '../model/types'
-import { playStartsNoRun, runHasNoPlace, saysNumbersUnderName } from './picture'
+import { playStartsNoRun, runHasNoPlace, saysNumbersUnderName, setsNumberOfLine } from './picture'
 
 const MARKED: Pick<ArchDocument, 'factory'> = { factory: { ...DEFAULT_FACTORY_DOC, picture: true } }
 const RUNS: Pick<ArchDocument, 'factory'> = { factory: { ...DEFAULT_FACTORY_DOC } }
@@ -49,5 +49,17 @@ describe('whether a shape says the line of its numbers under its name', () => {
   it('is so on a marked drawing only where a number of the line was set on the shape', () => {
     expect(saysNumbersUnderName(MARKED, true)).toBe(true)
     expect(saysNumbersUnderName(MARKED, false)).toBe(false)
+  })
+})
+
+describe('whether a number of the line under a shape was set on the shape', () => {
+  it('is so where the shape stores one of the numbers that the line prints', () => {
+    expect(setsNumberOfLine({ takes: 300 }, ['workers', 'takes'])).toBe(true)
+  })
+
+  it('is not so where the shape stores nothing, or only numbers that the line does not print', () => {
+    expect(setsNumberOfLine(undefined, ['workers', 'takes'])).toBe(false)
+    expect(setsNumberOfLine({ cost: 2 }, ['workers', 'takes'])).toBe(false)
+    expect(setsNumberOfLine({ takes: 300 }, [])).toBe(false)
   })
 })

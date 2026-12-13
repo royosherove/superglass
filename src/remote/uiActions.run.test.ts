@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { describeView, workToFollow } from '../api/view'
+import { describeView, DID, toldBack, workToFollow } from '../api/view'
 import { startPresenting } from '../commands/present'
 import { registerCommands, unregisterCommands } from '../commands/registry'
 import type { CaseSummary } from '../factory/engine'
@@ -9,6 +9,7 @@ import { recordEnd } from '../factory/engine/measures'
 import { batchWithInbox, doorway, lineWithReviewer } from '../factory/engine/testcases'
 import { factoryDoc, scenario as scenarioOf } from '../factory/engine/testkit'
 import { factoryGraph, openScenario, runReader, useRun } from '../factory/runStore'
+import { PLAYS_NO_RUN_WHILE_MARKED } from '../factory/picture'
 import { advancePlayback } from '../factory/stage'
 import { chipWords, FREE_THEIR_PLACE_FOR_PEOPLE, workName } from '../factory/words'
 import { createLayer } from '../model/defaults'
@@ -22,7 +23,7 @@ import { startViewLifecycle } from '../ui/factory/lifecycle'
 import { orderCases } from '../ui/factory/observe/reading'
 import { calloutsFor } from '../ui/factory/observe/stageLink'
 import { registerFactoryView } from '../ui/factory/slots'
-import { applyUiAction, applyUiActions, currentViewState, showDiagram } from './uiActions'
+import { applyAndTell, applyUiAction, applyUiActions, currentViewState, showDiagram } from './uiActions'
 
 /**
  * The two actions of the AI factory interface applied in a tab (docs/design/ai-factory-spec.md, 12.3), on the
@@ -281,6 +282,54 @@ describe('presenting', () => {
     expect([presented, ui().presenting]).toEqual([0, false])
     await applyUiAction({ type: 'factory', mode: 'factory', present: true })
     expect([presented, ui().presenting]).toEqual([1, true])
+  })
+})
+
+describe('playback on a drawing that is marked as not meant to run as a factory', () => {
+  const marked = (): void => useDoc.getState().updateFactory({ picture: true })
+  /** Build and Phases wait for the first press of Play; Story shows a run as it opens. */
+  const withViews = async (): Promise<void> => {
+    undo.push(registerFactoryView('build', { part: 'lead' }), registerFactoryView('phases', { part: 'lead' }), registerFactoryView('story', { part: 'lead', needsRun: true }), startViewLifecycle())
+    await Promise.resolve()
+  }
+
+  it.each([{ do: 'play' }, { do: 'step' }, { do: 'back' }, { do: 'seek', beat: 1 }, { do: 'seek', time: 5 }, { do: 'pause', follow: 'lead' }])('$do makes no run in Build or in Phases, and the answer says so in one sentence', async (asked) => {
+    await withViews()
+    marked()
+    for (const view of ['build', 'phases'] as const) {
+      ui().setFactoryView(view)
+      await Promise.resolve()
+      const [told] = await applyAndTell([{ type: 'playback', ...asked }])
+      expect([view, told, run().run]).toEqual([view, { understood: true, did: PLAYS_NO_RUN_WHILE_MARKED }, null])
+    }
+  })
+
+  it('says the sentence to an agent whole: the mark, where the stories play and the operation that takes the mark off', () => {
+    expect(PLAYS_NO_RUN_WHILE_MARKED).toBe('This drawing is marked as not meant to run as a factory, so nothing is played or stepped in Build or Phases: its stories play in the Story view, and { "op": "setFactory", "picture": false } runs it as a factory.')
+    expect(toldBack({ did: [PLAYS_NO_RUN_WHILE_MARKED] })).toBe(`What became of it: ${PLAYS_NO_RUN_WHILE_MARKED}`)
+  })
+
+  it('pause and restart, which make no run, answer as on every drawing', async () => {
+    await withViews()
+    marked()
+    expect(await applyAndTell([{ type: 'playback', do: 'pause' }, { type: 'playback', do: 'restart' }])).toEqual([{ understood: true, did: DID.done }, { understood: true, did: DID.done }])
+    expect(run().run).toBeNull()
+  })
+
+  it('steps in Story where the same call opens it: the view shows a run as it opens', async () => {
+    await withViews()
+    marked()
+    const told = await applyAndTell([{ type: 'factory', view: 'story' }, { type: 'playback', do: 'step' }])
+    expect(told.map((one) => one.did)).toEqual([DID.done, DID.done])
+    expect([run().run !== null, run().beat]).toEqual([true, 0])
+  })
+
+  it('plays again in Build the moment the mark is taken off', async () => {
+    await withViews()
+    marked()
+    useDoc.getState().updateFactory({ picture: false })
+    expect((await applyAndTell([{ type: 'playback', do: 'step' }]))[0].did).toBe(DID.done)
+    expect(run().run).not.toBeNull()
   })
 })
 

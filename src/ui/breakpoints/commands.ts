@@ -31,6 +31,7 @@ import {
 import { useDoc } from '../../store/docStore'
 import { breakpointsNow, breakpointsToPutBack, clearAllBreakpoints, MOST_BREAKPOINTS, putBackBreakpoints, setBreakpoints, takesBreakpoint, useRunDebug } from '../../store/runDebug'
 import { useUI } from '../../store/uiStore'
+import { unlessFirstRunOfPicture } from '../factory/picture/actions'
 import { BREAKPOINT, CLEAR_ALL, TO_BREAKPOINT } from './ids'
 
 /**
@@ -224,9 +225,9 @@ export function breakpointCommands(): CommandDef[] {
       group,
       keys: ['Shift+F9', 'Alt+J'],
       keywords: NEXT_KEYWORDS,
-      run: () => {
+      run: unlessFirstRunOfPicture(() => {
         if (!goToNextBreak()) toast(NONE_AHEAD)
-      },
+      }),
       enabled: () => whyNoNext() === undefined,
       // AI factory's alone: the sheet of keys leaves it out in Basic, and the list of commands says there what to do.
       meta: { hint: NEXT_HINT, only: 'factory', unavailable: whyNoNext },

@@ -743,7 +743,7 @@ async function addPhase(page: Page, plus: Locator, name: string): Promise<void> 
 }
 
 for (const { ui } of INTERFACES) {
-  test(`in the ${ui} UI at 1280 x 720 one press on the “+” after the last name adds a phase with its name ready to type; Return takes the name, it stands last and in hand, and all four names are still names to press on a row that holds everything whole; where the names give way to one name between two arrows the “+” stands after the second arrow`, async ({ page }) => {
+  test(`in the ${ui} UI at 1280 x 720 one press on the “+” after the last name adds a phase with its name ready to type; Return takes the name, it stands last and in hand, and all four names are still names to press on a row that holds everything whole, as are nine; in a narrower browser window, where the names give way to one name between two arrows, the “+” stands after the second arrow`, async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 720 })
     const errors = await openApp(page, EXAMPLE)
     await inInterface(page, ui)
@@ -766,14 +766,17 @@ for (const { ui } of INTERFACES) {
       await expect(inHead(page)).toHaveText(name)
     }
 
-    // More phases than the row holds by name: as long as the names stand side by side the row holds them whole;
-    // then one name with its place stands between two arrows, and the “+” after the second.
-    const one = win(page).getByTestId('phase-compact')
-    const more = ['Wider', 'Whole', 'Final', 'Ninth', 'Tenth']
-    while ((await one.count()) === 0 && more.length > 0) {
+    // More phases: the window grows for their names, and the row holds them whole side by side.
+    for (const name of ['Wider', 'Whole', 'Final', 'Ninth', 'Tenth']) {
+      await addPhase(page, plus, name)
       expect(await rowSpills(page), `the row with ${await names(page).count()} names: past its end or cut, px`).toBe(0)
-      await addPhase(page, plus, more.shift()!)
     }
+    await expect(names(page)).toHaveCount(9)
+    // A browser window in which the stage is 700 px wide has no room for nine names:
+    // one name with its place stands between two arrows, and the “+” after the second.
+    const one = win(page).getByTestId('phase-compact')
+    await page.setViewportSize({ width: 1280 - Math.round((await stageBox(page)).width) + 700, height: 720 })
+    await viewAtRest(page)
     await expect(one).toBeVisible()
     await expect(names(page)).toHaveCount(0)
     expect(await afterIt(one.getByRole('button', { name: await titleOf(page, 'phase.next'), exact: true }), plus), 'from the second arrow to the “+”, px').toBeGreaterThanOrEqual(0)
@@ -908,7 +911,7 @@ async function largerText(page: Page, step: (typeof LARGER_TEXT)[number]): Promi
 }
 
 for (const { ui } of INTERFACES) {
-  test(`in the ${ui} UI at 1280 x 720, at each larger size of text chosen by the status bar’s “A+”, the window’s first row holds everything whole; at the largest the three names still stand side by side, the menu “Change phases” as its sign, and the “+” after them still adds a phase`, async ({ page }) => {
+  test(`in the ${ui} UI at 1280 x 720, at each larger size of text chosen by the status bar’s “A+”, the window’s first row holds everything whole; the window grows with the text, so at the largest the three names still stand side by side beside the menu “Change phases” in words, and the “+” after them still adds a phase`, async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 720 })
     const errors = await openApp(page, EXAMPLE)
     await inInterface(page, ui)
@@ -916,7 +919,7 @@ for (const { ui } of INTERFACES) {
     for (const step of LARGER_TEXT) {
       await largerText(page, step)
       await expect(names(page), `at ${step} %: the three names side by side`).toHaveText(PHASES)
-      await expect(menu(page), `at ${step} %: the menu in words up to 130 %, its sign at the largest`).toHaveText(step === '150' ? '' : 'Change phases')
+      await expect(menu(page), `at ${step} %: the menu in words`).toHaveText('Change phases')
       expect(await rowSpills(page), `at ${step} %: the row past its end or cut, px`).toBe(0)
     }
     await addPhase(page, win(page).getByRole('button', { name: await titleOf(page, 'phase.add'), exact: true }), 'Later')
@@ -926,17 +929,28 @@ for (const { ui } of INTERFACES) {
   })
 }
 
-/** Three names of thirty letters each, and what the window shows of each at every size of text: cut where a word ends, never on a space. */
+/**
+ * Three names of thirty letters each, and what the window shows of each at every size of text where it is as wide
+ * as the stage of each UI lets it be at 1280 x 720: whole where the row has room, else cut alike, never on a space.
+ */
 const LONG_NAMES = ['Today as the teams work it now', 'Pilot with two teams in Europe', 'Scale to every team everywhere']
-const LONG_NAMES_CUT = {
-  '100': ['Today as…', 'Pilot wit…', 'Scale to…'],
-  '115': ['Today a…', 'Pilot w…', 'Scale t…'],
-  '130': ['Today as…', 'Pilot wit…', 'Scale to…'],
-  '150': ['Today…', 'Pilot…', 'Scale…'],
+const LONG_NAMES_SHOWN = {
+  classic: {
+    '100': ['Today as the teams wor…', 'Pilot with two teams i…', 'Scale to every team ev…'],
+    '115': ['Today as the team…', 'Pilot with two te…', 'Scale to every te…'],
+    '130': ['Today as the te…', 'Pilot with two…', 'Scale to every…'],
+    '150': ['Today as th…', 'Pilot with…', 'Scale to ev…'],
+  },
+  simple: {
+    '100': LONG_NAMES,
+    '115': LONG_NAMES,
+    '130': ['Today as the teams work it…', 'Pilot with two teams in Eur…', 'Scale to every team everywh…'],
+    '150': ['Today as the teams wor…', 'Pilot with two teams i…', 'Scale to every team ev…'],
+  },
 } as const
 
 for (const { ui } of INTERFACES) {
-  test(`in the ${ui} UI at 1280 x 720 three phases named with thirty letters each stand side by side at every size of text: each name cut, told whole to a screen reader, with nothing of the row spilt and both arrows 24 px wide at the least; from 130 % the menu “Change phases” is its sign; at the largest the third name shows its whole name in its tip and a press on it picks it`, async ({ page }) => {
+  test(`in the ${ui} UI at 1280 x 720 three phases named with thirty letters each stand side by side at every size of text, in a window that has grown for them as far as the stage has room: each name whole or cut alike, told whole to a screen reader, with nothing of the row spilt, the menu “Change phases” in words and both arrows 24 px wide at the least; at the largest the third name shows its whole name in its tip and a press on it picks it`, async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 720 })
     const errors = await openApp(page, EXAMPLE)
     await inInterface(page, ui)
@@ -947,9 +961,9 @@ for (const { ui } of INTERFACES) {
     }, LONG_NAMES)
     for (const step of ['100', ...LARGER_TEXT] as const) {
       if (step !== '100') await largerText(page, step)
-      await expect(names(page), `at ${step} %: the three names side by side, cut`).toHaveText(LONG_NAMES_CUT[step])
+      await expect(names(page), `at ${step} %: the three names side by side`).toHaveText(LONG_NAMES_SHOWN[ui][step])
       for (const [at, name] of LONG_NAMES.entries()) await expect(names(page).nth(at), `at ${step} %: what a screen reader is told`).toHaveAccessibleName(name)
-      await expect(menu(page), `at ${step} %: the menu in words up to 115 %, its sign from 130 %`).toHaveText(step === '100' || step === '115' ? 'Change phases' : '')
+      await expect(menu(page), `at ${step} %: the menu in words`).toHaveText('Change phases')
       expect(await rowSpills(page), `at ${step} %: the row past its end or cut, px`).toBe(0)
       for (const arrow of await win(page).locator('.ph-step').all()) expect((await arrow.boundingBox())!.width, `at ${step} %: an arrow’s width, px`).toBeGreaterThanOrEqual(24)
     }
@@ -1083,6 +1097,139 @@ for (const { ui } of INTERFACES) {
     await viewAtRest(page)
     expect((await newsRead(page)).scrolls, '“Scale” at the largest text: how far the news is cut, px').toBeGreaterThan(0)
     expect(await newsRowPastWindow(page), '“Scale” at the largest text: the row past the window’s edge, px').toBeLessThanOrEqual(0)
+    expect(errors).toEqual([])
+  })
+}
+
+/** The example “Abstract factories with phases” in the view Phases, flat, and its four phases by name. */
+const ABSTRACT = 'sample=abstract-factory&mode=2d&view=phases'
+const ABSTRACT_PHASES = ['Design', 'As services', 'One cloud', 'On your machines']
+/**
+ * How large the page draws that example with each of its phases in hand, in per cent, as it did while the window
+ * was 640 px wide whatever its names (measured on the development server, drawn on a graphics card): a window
+ * that is wider for its names makes no phase smaller.
+ */
+const ABSTRACT_SIZES = [
+  { size: '1280 x 720', viewport: { width: 1280, height: 720 }, fit: { classic: [30, 30, 27, 22], simple: [42, 41, 31, 25] } },
+  { size: '1440 x 900', viewport: { width: 1440, height: 900 }, fit: { classic: [36, 36, 29, 24], simple: [47, 47, 47, 40] } },
+] as const
+
+/** The window's box on the page, once the view rests. */
+async function boxAtRest(page: Page) {
+  await viewAtRest(page)
+  return (await win(page).boundingBox())!
+}
+
+/** How far the window's middle stands from the middle of the stage, in px. */
+async function offCentre(page: Page): Promise<number> {
+  const [stage, box] = [await stageBox(page), await boxAtRest(page)]
+  return Math.abs(box.x + box.width / 2 - (stage.x + stage.width / 2))
+}
+
+/** Where the camera stands, as one text, to a thousandth of a unit. */
+const pose = (page: Page) => page.evaluate(() => JSON.stringify(window.__app.bridge.camera!.getPose(), (_, value) => (typeof value === 'number' ? Math.round(value * 1000) / 1000 : value)))
+
+for (const { ui } of INTERFACES) {
+  for (const { size, viewport, fit } of ABSTRACT_SIZES) {
+    test(`in the ${ui} UI at ${size} the four names of Abstract factories with phases stand whole side by side beside the words of the menu, on one line, with nothing of the row spilt; the window is inside the stage, centred, in one box whatever phase is in hand, and as tall as with three short names`, async ({ page }) => {
+      await page.setViewportSize(viewport)
+      await openApp(page, EXAMPLE)
+      await inInterface(page, ui)
+      const withThreeShortNames = await boxAtRest(page)
+      const errors = await openApp(page, ABSTRACT)
+      // The browser keeps the simple UI: the second drawing opens in it.
+      await expect(page.locator('.app')).toHaveClass(ui === 'simple' ? /app--lean/ : /app/)
+      await expect(names(page)).toHaveText(ABSTRACT_PHASES)
+      await expect(menu(page)).toHaveText('Change phases')
+      expect(await rowSpills(page), 'the row past its end or cut, px').toBe(0)
+      const [stage, box] = [await stageBox(page), await boxAtRest(page)]
+      expect(box.x, 'the window’s left edge, inside the stage').toBeGreaterThanOrEqual(stage.x)
+      expect(box.x + box.width, 'the window’s right edge, inside the stage').toBeLessThanOrEqual(stage.x + stage.width)
+      expect(await offCentre(page), 'from the middle of the stage, px').toBeLessThanOrEqual(1)
+      expect(box.height, 'as tall as with three short names').toBe(withThreeShortNames.height)
+      expect(box.width, 'wider than with three short names').toBeGreaterThan(withThreeShortNames.width)
+      for (const [at, name] of ABSTRACT_PHASES.entries()) {
+        await names(page).nth(at).click()
+        await expect(inHead(page)).toHaveText(name)
+        expect(await boxAtRest(page), `with “${name}” in hand: the window’s box`).toEqual(box)
+        expect(await zoomSaid(page), `with “${name}” in hand: how large the drawing is, per cent`).toBe(fit[ui][at])
+      }
+      expect(errors).toEqual([])
+    })
+  }
+}
+
+/** Ten names of thirty letters each with no blank in them: cut to a count of letters, each shows that many. */
+const TEN_LONG_NAMES = Array.from({ length: 10 }, (_, at) => `Phase-${String(at + 1).padStart(2, '0')}-of-our-ten-phase-plan`)
+
+for (const { ui } of INTERFACES) {
+  test(`in the ${ui} UI at 1280 x 720 ten phases named with thirty letters each: the window is as wide as its room and inside the stage, the names are cut alike or one name stands with its place, nothing of the row is spilt, each cut name is told whole to a screen reader and in its tip, a press picks it, and the arrows step on`, async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 720 })
+    const errors = await openApp(page, EXAMPLE)
+    await inInterface(page, ui)
+    await page.evaluate((long) => {
+      const store = window.__app.useDoc.getState() as unknown as { doc: { phases: Array<{ id: string }> }; setPhases: (inputs: Array<{ id?: string; name: string }>) => unknown }
+      store.setPhases(long.map((name, at) => (store.doc.phases[at] ? { id: store.doc.phases[at].id, name } : { name })))
+    }, TEN_LONG_NAMES)
+    const [stage, box] = [await stageBox(page), await boxAtRest(page)]
+    expect(Math.round(box.x - stage.x), 'from the stage’s left edge to the window, px').toBe(12)
+    expect(Math.round(stage.x + stage.width - box.x - box.width), 'from the window to the stage’s right edge, px').toBe(12)
+    expect(await rowSpills(page), 'the row past its end or cut, px').toBe(0)
+    // The classic UI's stage has no room for ten names of six letters and the mark; the simple UI's has.
+    const one = win(page).getByTestId('phase-compact')
+    expect(await one.count(), 'one name with its place').toBe(ui === 'classic' ? 1 : 0)
+    if (ui === 'simple') {
+      const shown = await names(page).allInnerTexts()
+      expect(new Set(shown.map((name) => name.length)).size, 'the names are cut alike').toBe(1)
+      expect(shown[0].length, 'six letters and the mark at the least').toBeGreaterThanOrEqual(7)
+      for (const [at, name] of TEN_LONG_NAMES.entries()) {
+        expect(shown[at], 'a name’s first letters and the mark').toBe(`${name.slice(0, shown[at].length - 1)}…`)
+        await expect(names(page).nth(at), 'what a screen reader is told').toHaveAccessibleName(name)
+      }
+      await names(page).nth(9).hover()
+      await expect(page.getByRole('tooltip')).toHaveText(TEN_LONG_NAMES[9])
+      await names(page).nth(9).click()
+      await expect(inHead(page)).toHaveText(TEN_LONG_NAMES[9])
+      await names(page).nth(0).click()
+    }
+    const next = win(page).getByRole('button', { name: await titleOf(page, 'phase.next'), exact: true })
+    await next.click()
+    const stepped = TEN_LONG_NAMES.indexOf(await inHead(page).innerText())
+    expect(stepped, 'the arrow went to a phase').toBeGreaterThanOrEqual(0)
+    await next.click()
+    await expect(inHead(page)).toHaveText(TEN_LONG_NAMES[stepped + 1])
+    if (ui === 'classic') await expect(one).toContainText(`${stepped + 2} of 10`)
+    expect(await boxAtRest(page), 'the window’s box after the steps').toEqual(box)
+    expect(errors).toEqual([])
+  })
+
+  test(`in the ${ui} UI at 1280 x 720 the last phase of Abstract factories with phases renamed to a name of twenty letters: the window keeps its box while the letters are typed and is wider once Return took the name, as tall as before and centred, with nothing of the row spilt; a view that a drag had moved stays where it was`, async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 720 })
+    const errors = await openApp(page, ABSTRACT)
+    await inInterface(page, ui)
+    const stage = await stageBox(page)
+    const framed = await pose(page)
+    const from = { x: stage.x + stage.width - 40, y: stage.y + stage.height - 60 }
+    await page.mouse.move(from.x, from.y)
+    await page.mouse.down()
+    for (const step of [1, 2, 3, 4]) await page.mouse.move(from.x - 20 * step, from.y - 10 * step)
+    await page.mouse.up()
+    const box = await boxAtRest(page)
+    const placed = await pose(page)
+    expect(placed, 'the drag moved the view').not.toBe(framed)
+
+    await names(page).last().dblclick()
+    await expect(win(page).getByRole('textbox')).toBeFocused()
+    await page.keyboard.type('On your own machines')
+    expect(await boxAtRest(page), 'the window’s box while the letters are typed').toEqual(box)
+    await page.keyboard.press('Enter')
+    await expect(names(page)).toHaveText([...ABSTRACT_PHASES.slice(0, 3), 'On your own machines'])
+    const wider = await boxAtRest(page)
+    expect(wider.width, 'the window with the longer name, px').toBeGreaterThan(box.width)
+    expect(wider.height, 'as tall as before').toBe(box.height)
+    expect(await offCentre(page), 'from the middle of the stage, px').toBeLessThanOrEqual(1)
+    expect(await rowSpills(page), 'the row past its end or cut, px').toBe(0)
+    expect(await pose(page), 'the view where the drag put it').toBe(placed)
     expect(errors).toEqual([])
   })
 }

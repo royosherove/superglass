@@ -6,6 +6,7 @@ import { layLeanRoom } from '../commands/shellSwitch'
 import * as exportApi from '../export'
 import { readTheWorkspace, startExtensions } from '../extend/start'
 import type { WaitSign } from '../factory'
+import { playStartsNoRun } from '../factory/picture'
 import { nameNow } from '../factory/words'
 import { initPersistence, inPractice, useKeeping } from '../persistence'
 import { startRemoteSync } from '../remote'
@@ -26,6 +27,7 @@ import { FACTORY_LENSES, isAddedView, isBuiltInView, useUI, withView } from '../
 import type { FactoryLens } from '../store/uiStore'
 import { honourStartViews } from '../ui/canvas/startView'
 import { layCopiedPacksAtStart } from '../ui/myShapes/start'
+import { playStartsNoRunHere } from '../ui/factory/picture/actions'
 import { factoryViewParts, onFactoryViewsChanged } from '../ui/factory/slots'
 import { viewName } from '../ui/factory/views'
 
@@ -252,17 +254,28 @@ export function boot(): void {
       }
       const beat = Number(params.get('beat'))
       const at = Number(params.get('at'))
-      if (params.get('beat') !== null && Number.isFinite(beat)) useRun.getState().seekBeat(Math.max(0, Math.round(beat)))
-      else if (params.get('at') !== null && Number.isFinite(at)) useRun.getState().seek(Math.max(0, at))
       const play = params.get('play') === '1'
-      if (play) useRun.getState().play()
+      const standAndPlay = (): void => {
+        if (params.get('beat') !== null && Number.isFinite(beat)) useRun.getState().seekBeat(Math.max(0, Math.round(beat)))
+        else if (params.get('at') !== null && Number.isFinite(at)) useRun.getState().seek(Math.max(0, at))
+        if (play) useRun.getState().play()
+      }
+      // On a picture each of the three would make the first run where the view in hand waits for Play
+      // (../factory/picture.ts), and a view says whether it does only once it is open: the address waits for it.
+      // Where it does wait no run is made, and `play=1` asks what the key of Play asks.
+      if (!playStartsNoRun(useDoc.getState().doc, useRun.getState().run !== null, true)) standAndPlay()
+      else
+        onceViewIsOpen(() => {
+          if (!playStartsNoRunHere()) standAndPlay()
+          else if (play) runCommand('run.toggle')
+        })
       const present = params.get('present') === '1'
       if (wantedPart || present) {
         onceViewIsOpen(() => {
           // A view says which part it plays as it opens (useRun.wantPart): the address has the last word for this load.
           if (wantedPart) useRun.getState().setPart(wantedPart)
           // Presenting pauses what plays: with ?play=1 it plays on, on the bare stage.
-          if (present && !useUI.getState().presenting && runCommand('factory.present') && play) useRun.getState().play()
+          if (present && !useUI.getState().presenting && runCommand('factory.present') && play && !playStartsNoRunHere()) useRun.getState().play()
         })
       }
     },

@@ -13,7 +13,7 @@ import { Button, Dialog, FloatWindow, MenuButton, TextField, Tooltip } from '../
 import { useTextSize } from '../settings/textSizeChoices'
 import type { MenuItem } from '../kit'
 import { comeInWith, keepFresh, nameIt, removePhase, showPhase, takeBackFresh } from './actions'
-import { namesRow, plannedFromTheFirst } from './barMath'
+import { namesRow, plannedFromTheFirst, windowWidth } from './barMath'
 import { barParts, onBarPartsChanged } from './barParts'
 import { useFactDrawn } from './factDrawn'
 import { phaseHoldsIn } from './hold'
@@ -36,7 +36,8 @@ import './phases.css'
  * name, the phase in hand by name with its place and its one number (`PhaseNamed` of ./Plate.tsx, at the app's
  * own sizes: ./phases.css), and the x at its right, which puts the window away (./windowKept.ts: the view's chip
  * "Show phases" stays and brings it back; Escape never puts it away). ITS BODY: the phases by name between their
- * two arrows (./Picker.tsx; press a name: the stage shows the drawing as of it; a name that has no room is cut, and
+ * two arrows (./Picker.tsx; press a name: the stage shows the drawing as of it; the window is as wide as its names
+ * need whole, up to the stage's room (`windowWidth` of ./barMath.ts); where that room ends a name is cut, and
  * before the names give way to one name the menu gives its words up and stands as its sign: `namesRow` of
  * ./barMath.ts) and a "+" after them, which adds
  * a phase with its name ready to type (Escape there takes the new phase back; with its name it is one step of
@@ -108,7 +109,8 @@ function Bar({ phases, renaming }: { phases: readonly Phase[]; renaming: Phase |
   const bar = useRef<HTMLDivElement>(null)
   const barWidth = useWidth(bar)
   const textStep = useTextSize().step
-  const row = namesRow(phases.map((phase) => phase.name), barWidth, textStep)
+  const names = phases.map((phase) => phase.name)
+  const row = namesRow(names, barWidth, textStep)
   useKeyboardAsked(bar)
   useHeightTold(bar, moved === null)
   return (
@@ -124,6 +126,7 @@ function Bar({ phases, renaming }: { phases: readonly Phase[]; renaming: Phase |
         at={moved}
         onPlace={placeWindow}
         within={within}
+        style={{ width: windowWidth(names, textStep) }}
         data-testid="phase-bar"
       >
         <div className="ph-row">

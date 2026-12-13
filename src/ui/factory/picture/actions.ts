@@ -43,6 +43,19 @@ export function playFirstOrInStory(playFirst: string): string {
   return playStartsNoRunHere() ? A_PICTURE_PLAYS_IN_STORY : playFirst
 }
 
+/**
+ * A door that makes a run where none stands (a step, work sent by hand, other chances, a path kept as a story, the
+ * next breakpoint), as its command runs it. On a picture, where it would make the first run, it makes none and
+ * one sentence says where the stories play: the answer that the key of Play asks. A message that still stands is
+ * not said again, so a held key says it once.
+ */
+export function unlessFirstRunOfPicture(door: () => void): () => void {
+  return () => {
+    if (playStartsNoRunHere()) toast(`${A_PICTURE_PLAYS_IN_STORY}.`)
+    else door()
+  }
+}
+
 /** True while `view` rests: it works a load out and the open document is marked as not meant to run. Its panel and its card on the stage give way to the one card that says why. */
 export function useViewRests(view: string): boolean {
   return useNotMeantToRun() && VIEWS_THAT_RUN.includes(view)

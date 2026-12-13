@@ -27,7 +27,7 @@ import type { Beat, Cursor, FactoryGraph, LinkNow, RunFrame, RunReader, Station,
 import { stationIdOf } from './engine/stationId'
 import { THRESHOLDS } from './findings'
 import { lensBadgeOn } from './lenses'
-import { saysNumbersUnderName } from './picture'
+import { saysNumbersUnderName, setsNumberOfLine } from './picture'
 import { CAUSE_WORD, groundOf, heldLongest, sayLegend, sayPace, sayStop, sayTie, sayWait, sayWorkWaits, signWords, WAIT_WORDS, waitingAt } from './waits'
 import type { SayContext, Stop, TriedRun, Wait, WaitCard, WaitCause, Waiting } from './waits'
 import { advancePlayback as advanceClock, playbackIsAnimating as clockIsAnimating, pictureRevision, playbackInternals } from './playback'
@@ -1265,8 +1265,7 @@ function lineOf(nodeId: ID): Badge | null {
       if (words && words.text !== '') {
         const { doc } = useDoc.getState()
         // A number is the person's own when the shape itself stores it; else it is the usual for what the shape is.
-        const stored = doc.nodes[nodeId]?.factory as Partial<NodeFactory> | undefined
-        const own = stored !== undefined && words.fields.some((field) => stored[field] !== undefined)
+        const own = setsNumberOfLine(doc.nodes[nodeId]?.factory, words.fields)
         if (saysNumbersUnderName(doc, own)) {
           line = { text: words.text, tone: 'plain', fill: null }
           if (own) line.set = true

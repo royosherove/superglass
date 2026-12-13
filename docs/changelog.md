@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- In the view "Phases", the window of the phases is now as wide as the names of its phases need, up to the width
+  of the stage, so each name stands whole where there is room. Open "Abstract factories with phases" (File,
+  Browse examples, "Factory specs") to see its four names whole.
+- In AI factory, on a drawing marked "A picture, not a factory", the step keys and the other run commands start no
+  run in Build or Phases and say why in one line; its stories still play in Story. Its factory text lists the shapes
+  and connectors with only the numbers that were set.
 - With `--json`, `superglass pack install` now lists under `originNotKept` the packs that it installed without
   keeping where they came from. `POST /api/pack-install` answers the same list.
 - The Agent tab now starts with how to connect your own agent: one row for the skill and one for the MCP

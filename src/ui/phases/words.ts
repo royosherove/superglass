@@ -109,7 +109,10 @@ export function atTheEnd(name: string, by: 1 | -1): string {
   return by === 1 ? `“${name}” is the last phase. “${TITLES.add}” makes the next one.` : `“${name}” is the first phase.`
 }
 
-/** The room of a name on the bar, and in a message that holds two names: sixteen letters as a person sees them. */
+/**
+ * The room of a name where it stands with its place (“Pilot, 2 of 6”) and in a message that holds two names:
+ * sixteen letters as a person sees them. Side by side on the bar a name has the room of its row (./barMath.ts).
+ */
 export const NAME_ROOM = 16
 /** The room of a name in a message of the page that says one name: forty letters. */
 export const NAME_ROOM_ALONE = 40

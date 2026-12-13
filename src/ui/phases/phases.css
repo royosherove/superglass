@@ -2,8 +2,9 @@
  * The phases' window (./PhaseBar.tsx): the kit's window (`.k-window` of src/styles/kit.css: its frame, its head,
  * its body) with the class `.ph-bar`. It stands in the band at the top of the stage that the "Show only" bar has
  * (src/scene/overlay/overlay.css), centred: it is drawn in the view Phases alone, while a person has not put it
- * away. The window is one width whatever it says, so that no control moves under the pointer when a line comes
- * or goes. What stands under it (the "Show only" bar, the app's floating bars) starts where it ends, whatever it
+ * away. The window is one width for a drawing whatever it says (as wide as the names of its phases need whole,
+ * never wider than the stage less its air: `windowWidth` of ./barMath.ts), so that no control moves under the
+ * pointer when a line comes or goes. What stands under it (the "Show only" bar, the app's floating bars) starts where it ends, whatever it
  * holds: the window tells the stage its height as it is drawn (`--ph-h`, `useHeightTold` of ./PhaseBar.tsx).
  *
  * MOVED BY A PERSON, the window keeps this seat and is drawn from it where they put it (the kit's `FloatWindow`),
@@ -17,13 +18,13 @@
   right: 0;
   left: 0;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, auto) minmax(var(--sp-3), 1fr);
+  grid-template-columns: minmax(var(--sp-3), 1fr) minmax(0, auto) minmax(var(--sp-3), 1fr);
   pointer-events: none;
 }
 
+/* The window says its own width (./PhaseBar.tsx); the band's middle column bounds it: the stage less the air at each side. */
 .ph-bar {
   grid-column: 2;
-  width: 640px;
   max-width: 100%;
   font-size: var(--text-md);
   pointer-events: auto;
