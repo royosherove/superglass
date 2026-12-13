@@ -3,7 +3,8 @@ import { createDocument } from '../model/defaults'
 import { phasesFixture } from '../model/phasesFixture'
 import type { ArchDocument } from '../model/types'
 import { LIMITS, parseDocument, serializeDocument } from '../model/validate'
-import { FactoryRequestError, runScenario, withKeptRun } from './factory'
+import { FactoryRequestError, withKeptRun } from './factory'
+import { runScenario } from '../testing/workedRun'
 import { createFromOps } from './ops'
 
 /**

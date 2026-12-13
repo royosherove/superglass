@@ -131,6 +131,15 @@ export function markedOpening(resting: number): string {
  */
 export const PLAYS_NO_RUN_WHILE_MARKED = `${MARKED}, so nothing is played or stepped in Build or Phases: its stories play in the Story view, and ${TAKE_OFF} runs it as a factory.`
 
+/** How the part that is still told is asked for, and how the mark is taken off: what a door that works nothing out ends with. */
+const ASK_THE_LEAD = `For the scenario's first piece of work alone: "part": "lead". To run it as a factory: ${TAKE_OFF}.`
+
+/**
+ * The one line a run is answered with where no part was asked of a marked drawing: no run is worked out, so no
+ * time and no cost is said. The lead is still told to whoever asks for it by name.
+ */
+export const NO_RUN_WHILE_MARKED = `${MARKED}, so no run is worked out and no time or cost is said. ${ASK_THE_LEAD}`
+
 /**
  * THE ONE ANSWER to "which part of a scenario is worked out" for a drawing that may be marked, for every door
  * that asks one. Null: the drawing is not marked, or the lead was asked: the door goes on as it always did.
@@ -139,6 +148,6 @@ export const PLAYS_NO_RUN_WHILE_MARKED = `${MARKED}, so nothing is played or ste
  */
 export function partWhileMarked(doc: ArchDocument, asked: 'lead' | 'load' | null | undefined): { refused: string } | { lead: string } | null {
   if (!notMeantToRun(doc) || asked === 'lead') return null
-  if (asked === 'load') return { refused: `${MARKED}, so no load is worked out for it. For the scenario's first piece of work alone: "part": "lead". To run it as a factory: ${TAKE_OFF}.` }
+  if (asked === 'load') return { refused: `${MARKED}, so no load is worked out for it. ${ASK_THE_LEAD}` }
   return { lead: `${MARKED}: this is the scenario's lead alone, no load is worked out. To run it as a factory: ${TAKE_OFF}.` }
 }

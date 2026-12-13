@@ -1,7 +1,9 @@
+import { readdir, readFile } from 'node:fs/promises'
 import path from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
 import type { Io } from '../cli/io'
 import { run } from '../cli/run'
+import { NO_RUN_WHILE_MARKED } from '../src/factory/picture'
 import { CAPTION_LIMIT, CAPTION_RULE } from '../src/factory/story/captionFit'
 import { byApi, byMcp, closeThreeDoors, DIAGRAM, exportAsked, freshWorkspace, runAsked, SCENARIO, threeDoors, toolsOfMcp } from './threeDoors'
 import type { Asked } from './threeDoors'
@@ -279,6 +281,8 @@ describe('the factory\'s answer in parts, by all three doors', () => {
 
 describe('a drawing marked as not meant to run as a factory, by all three doors', () => {
   const MARKED = [...WITH_CALL, { op: 'setFactory', picture: true }]
+  /** What only a run that was worked out says: its headline's time or cost, and the lines of its text. */
+  const FIGURE_OF_A_RUN = /Done in|\$\d|Worth a look|Waited most|Simulated in/
 
   it('the factory\'s answer opens with the mark at every door and still says what the story cannot do', async () => {
     const doors = await threeDoors(factoryAsked({ only: 'findings' }), MARKED)
@@ -290,18 +294,51 @@ describe('a drawing marked as not meant to run as a factory, by all three doors'
     expect(doors.api.body.problems.every((problem: { at: object }) => 'scenario' in problem.at)).toBe(true)
   })
 
-  it('a load is refused in the same words at every door that runs one, and with no part asked the lead is told with the line that says why', async () => {
+  it('a load is refused in the same words at every door that runs one, and with no part asked no run is worked out: one line and no figure', async () => {
     const load = await threeDoors(runAsked({ part: 'load' }, ['--part', 'load']), MARKED)
     for (const door of [load.api, load.cli, load.mcp]) {
       expect(door.ok).toBe(false)
       expect(door.text).toContain('This drawing is marked as not meant to run as a factory, so no load is worked out for it.')
       expect(door.text).toContain('{ "op": "setFactory", "picture": false }')
     }
-    const lead = await threeDoors(runAsked({}, []), MARKED)
+    const none = await threeDoors(runAsked({}, []), MARKED)
+    for (const door of [none.api, none.cli, none.mcp]) {
+      expect(door.ok).toBe(true)
+      expect(door.text.split('\n')[0]).toBe(NO_RUN_WHILE_MARKED)
+      expect(door.text).not.toMatch(FIGURE_OF_A_RUN)
+    }
+    expect(Object.keys(none.api.body).sort()).toEqual(['id', 'picture', 'problems', 'revision', 'scenario', 'text'])
+    expect(none.api.body.picture).toBe(true)
+  })
+
+  it('the lead asked for by name is worked out at every door, with its headline and no word of the mark', async () => {
+    const lead = await threeDoors(runAsked({ part: 'lead' }, ['--part', 'lead']), MARKED)
     for (const door of [lead.api, lead.cli, lead.mcp]) {
       expect(door.ok).toBe(true)
-      expect(door.text).toContain('This drawing is marked as not meant to run as a factory: this is the scenario\'s lead alone, no load is worked out.')
+      expect(door.text).toMatch(FIGURE_OF_A_RUN)
+      expect(door.text).not.toContain('marked as not meant to run')
     }
+    expect(lead.api.body).not.toHaveProperty('picture')
+    expect(lead.api.body.part).toBe('lead')
+  })
+
+  it('every option beside a run of a picture changes nothing of the answer at any door, and the revision stays', async () => {
+    const plain = await threeDoors(runAsked({}, []), MARKED)
+    const options = { keep: 'baseline', seed: 7, lucks: 40, trace: 'lead', plays: true, at: 5, compare: 'asDrawn' }
+    const flags = ['--keep', 'baseline', '--seed', '7', '--lucks', '40', '--trace', 'lead', '--plays', '--at', '5', '--compare', 'as-drawn']
+    const asked = await threeDoors(runAsked(options, flags), MARKED)
+    expect(asked.api.body).toEqual(plain.api.body)
+    for (const door of ['api', 'cli', 'mcp'] as const) expect(asked[door].text).toBe(plain[door].text)
+  })
+
+  it('--keep on a picture writes nothing: the file is the same byte for byte, the command ends with 0 and prints the answer as data', async () => {
+    const dir = await freshWorkspace(MARKED)
+    const file = path.join(dir, (await readdir(dir)).find((name) => name.startsWith(DIAGRAM))!)
+    const before = await readFile(file, 'utf8')
+    const ran = await arch3d(dir, ['run', DIAGRAM, SCENARIO, '--keep', 'baseline', '--json'])
+    expect(ran.code).toBe(0)
+    expect(Object.keys(JSON.parse(ran.out)).sort()).toEqual(['file', 'id', 'picture', 'problems', 'scenario', 'text'])
+    expect(await readFile(file, 'utf8')).toBe(before)
   })
 
   it('the texts of a run and the view refuse a load in the same words: export_diagram, POST …/export, superglass export, show_scenario', async () => {

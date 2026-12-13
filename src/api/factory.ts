@@ -17,7 +17,7 @@ import { docAsOf, noSuchPhase, phaseNamed } from '../model/phases'
 import { BUILT_IN_SCENARIOS, DEFAULT_FACTORY_DOC, factoryOf, hasLoad, isTour, scenariosOf } from '../model/factory'
 import { scenarioMeant } from '../model/scenarioNamed'
 import type { ArchDocument, FactoryDoc, FactoryRun, MeasureId, NodeFactory, RunSummary, RunTotals, Scenario, Seconds, StationTotals, WhatIf } from '../model/types'
-import { MARKED_LINE, partWhileMarked } from '../factory/picture'
+import { MARKED_LINE, NO_RUN_WHILE_MARKED, partWhileMarked } from '../factory/picture'
 import { notMeantToRun } from '../model/notMeantToRun'
 import type { FactoryAsked } from './asked'
 import { closest, insideCurlyMarks, isRecord, show, showBare, showSome } from './fields'
@@ -525,6 +525,28 @@ export interface RunReport {
   text: string
 }
 
+/**
+ * What a run is answered where no part was asked of a drawing that is marked as not meant to run as a factory:
+ * no run is worked out, so the answer holds no field of a run, not one that is null or zero. `picture` stands in
+ * this answer alone and tells the two apart.
+ */
+export interface PictureAnswer {
+  picture: true
+  scenario: RunReport['scenario']
+  /** What about the scenario cannot happen on the drawing, as advice says it. */
+  problems: string[]
+  /** The line that says why no run is worked out and how to ask for the lead, then what the scenario cannot do. */
+  text: string
+}
+
+/** What `runScenario` answers: a run, or for a marked drawing asked for no part the answer that holds none. */
+export type RunAnswer = RunReport | PictureAnswer
+
+/** True where no run was worked out: asked before a figure of a run is read. */
+export function isPictureAnswer(answer: RunAnswer): answer is PictureAnswer {
+  return 'picture' in answer
+}
+
 const AS_DRAWN = /^as[\s-]?drawn$/i
 const NO_WHAT_IF = /^no[\s-]?what[\s-]?if$/i
 const NONE = /^none$/i
@@ -778,6 +800,17 @@ function setBeside(
   return { comparison, compare, was }
 }
 
+/** The block of a run's text that says what about the scenario cannot happen on the drawing, each with its fixes by name; empty where nothing is in its way. */
+function aboutScenario(findings: ReturnType<typeof scenarioFindings>): string {
+  if (findings.length === 0) return ''
+  const lines = findings.flatMap((finding) => {
+    const fixes = finding.fixes.map((fix) => JSON.stringify(fix.label)).join(' · ')
+    return [`  - ${finding.say.replace(/\s+/g, ' ').trim()}`, ...(fixes ? [`    Fixes: ${fixes}`] : [])]
+  })
+  // Advice's own sentences name a shape bare: said as the run's other sentences are (`textSaid`).
+  return textSaid(`\nAbout the scenario:\n${lines.join('\n')}\n`)
+}
+
 /**
  * Works a scenario out on a document and says what it came to (docs/design/ai-factory-spec.md, 12.3). `part`:
  * the scenario's lead alone, or everything it sends (the default when it has a load). `whatIf`: one of the
@@ -794,10 +827,16 @@ function setBeside(
  *
  * A tour asked for its lead has no run: the answer says "A tour in N steps: nothing travels".
  *
+ * Of a drawing that is marked as not meant to run as a factory a load is refused, the lead is worked out for
+ * whoever asks for it by name ("part": "lead"), and with no part asked nothing is worked out: the answer is a
+ * `PictureAnswer`, whatever else the request holds, once everything that is refused of any drawing was refused.
+ *
  * @throws FactoryRequestError for a request that cannot be read (a part that is not one, an unknown field) and
  * for a scenario, a what-if or a kept run that is not there, each time saying what would have been accepted
  */
-export function runScenario(document: ArchDocument, asked: RunRequest = {}, now: string = new Date().toISOString()): RunReport {
+export function runScenario(document: ArchDocument, asked: RunRequest & { part: RunPart }, now?: string): RunReport
+export function runScenario(document: ArchDocument, asked?: RunRequest, now?: string): RunAnswer
+export function runScenario(document: ArchDocument, asked: RunRequest = {}, now: string = new Date().toISOString()): RunAnswer {
   // Read here too, so that whoever calls this without `readRunRequest` is refused the same way, in the same words.
   const request = readRunRequest(asked)
   if (request.import !== undefined) throw new FactoryRequestError('This request has "import": a recorded run is read by importRun, which works nothing out, and not by runScenario.')
@@ -810,10 +849,10 @@ export function runScenario(document: ArchDocument, asked: RunRequest = {}, now:
   const scenario = scenarioNamed(doc, request.scenario)
   const graph = readFactory(doc)
   const asDrawn = request.asDrawn === true
-  // A drawing marked as not meant to run has no load worked out: one asked is refused, and with none asked the lead is taken (src/factory/picture.ts).
+  // A drawing marked as not meant to run has no load worked out: one asked is refused, and with no part asked no run is worked out at all (src/factory/picture.ts).
   const marked = partWhileMarked(doc, request.part)
   if (marked && 'refused' in marked) throw new FactoryRequestError(marked.refused)
-  const part: RunPart = marked ? 'lead' : (request.part ?? (hasLoad(scenario) ? 'load' : 'lead'))
+  const part: RunPart = request.part ?? (hasLoad(scenario) ? 'load' : 'lead')
   const whatIf = whatIfNamed(scenario, request.whatIf)
   if (asDrawn && whatIf) {
     throw new FactoryRequestError(`"asDrawn" leaves out the scenario's changes and every what-if, so a run as drawn has no what-if: send "asDrawn" or "whatIf": ${JSON.stringify(whatIf.name)}, not both. To see the two side by side, send "whatIf" with "compare": "asDrawn".`)
@@ -829,6 +868,10 @@ export function runScenario(document: ArchDocument, asked: RunRequest = {}, now:
       `"prove" tries the scenario with no what-if (each trial is one change alone, set beside the run with no what-if), so it is not answered together with "whatIf": ${JSON.stringify(whatIf.name)}. Ask the two one at a time: the trials with no what-if, and the run with that what-if without the trials.`,
     )
   }
+  const told = { id: scenario.id, name: scenario.name, builtIn: BUILT_IN_SCENARIOS.some((builtIn) => builtIn.id === scenario.id) }
+  const findings = scenarioFindings(doc, graph, scenario)
+  const problems = findings.map((finding) => finding.say)
+  if (marked) return { picture: true, scenario: told, problems, text: `${NO_RUN_WHILE_MARKED}\n${aboutScenario(findings)}` }
   const options = simulateOptions(part, whatIf, asDrawn, request.seed)
   const run = simulate(graph, scenario, options)
   // A moment asked for is a moment of this run (ai-factory-toc.md, T8.2): nothing is said of one the record does not hold.
@@ -847,7 +890,6 @@ export function runScenario(document: ArchDocument, asked: RunRequest = {}, now:
 
   const stations: RunReport['stations'] = {}
   for (const [id, row] of Object.entries(run.stations)) stations[id] = { ...row, label: graph.stations.get(id)?.label ?? id }
-  const findings = scenarioFindings(doc, graph, scenario)
   // The results of a load say "was" of a run they are given whole; a kept run has only its totals, and a lead has
   // no card: those two are compared as rows.
   const whole = was !== null && part === 'load'
@@ -882,17 +924,9 @@ export function runScenario(document: ArchDocument, asked: RunRequest = {}, now:
     // Of a lead nothing is tried: the text then says why the answer has no trials.
     ...(read && wants.prove ? { prove: true } : {}),
   })
-  if (findings.length > 0) {
-    const lines = findings.flatMap((finding) => {
-      const fixes = finding.fixes.map((fix) => JSON.stringify(fix.label)).join(' · ')
-      return [`  - ${finding.say.replace(/\s+/g, ' ').trim()}`, ...(fixes ? [`    Fixes: ${fixes}`] : [])]
-    })
-    // Advice's own sentences name a shape bare: said as the run's other sentences are (`textSaid`).
-    text += textSaid(`\nAbout the scenario:\n${lines.join('\n')}\n`)
-  }
-  if (marked) text += `\n${marked.lead}\n`
+  text += aboutScenario(findings)
   const report: RunReport = {
-    scenario: { id: scenario.id, name: scenario.name, builtIn: BUILT_IN_SCENARIOS.some((builtIn) => builtIn.id === scenario.id) },
+    scenario: told,
     part,
     whatIf: whatIf && !asDrawn ? whatIf.name : null,
     seed: run.seed,
@@ -904,7 +938,7 @@ export function runScenario(document: ArchDocument, asked: RunRequest = {}, now:
     totals: run.totals,
     stations,
     checks: summary.checks,
-    problems: findings.map((finding) => finding.say),
+    problems,
     cases: reader
       ? reader
           .cases()

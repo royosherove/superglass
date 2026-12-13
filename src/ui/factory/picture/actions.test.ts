@@ -5,7 +5,8 @@ import { useDoc } from '../../../store/docStore'
 import { useUI } from '../../../store/uiStore'
 import type { FactoryView } from '../../../store/uiStore'
 import { registerFactoryView } from '../slots'
-import { playStartsNoRunHere } from './actions'
+import { playStartsNoRunHere, sayOfPicture } from './actions'
+import { A_PICTURE_PLAYS_IN_STORY, PLAY_STARTS_NO_RUN } from './words'
 
 /*
  * Whether a press of Play would start the first run of a picture, read from the stage as it stands: the open
@@ -20,6 +21,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  useUI.setState({ toasts: [] })
   takeRunOff()
   for (const take of takeBack) take()
   useUI.setState({ appMode: 'basic', factoryView: 'build' })
@@ -52,5 +54,19 @@ describe('whether Play would start the first run of a picture, on the stage as i
   it('is never so on a drawing that is not marked', () => {
     const views: FactoryView[] = ['build', 'phases', 'story']
     expect(views.flatMap((view) => [stage('not marked', view, 'no run'), stage('not marked', view, 'a run')])).toEqual([false, false, false, false, false, false])
+  })
+})
+
+describe('the two sentences that a picture answers a press with', () => {
+  it('never stand together: saying one takes the other back, and one that still stands is not said a second time', () => {
+    const stand = () => useUI.getState().toasts.map((up) => up.message)
+    const storiesPlay = `${A_PICTURE_PLAYS_IN_STORY}.`
+    sayOfPicture(PLAY_STARTS_NO_RUN)
+    sayOfPicture(PLAY_STARTS_NO_RUN)
+    expect(stand()).toEqual([PLAY_STARTS_NO_RUN])
+    sayOfPicture(storiesPlay)
+    expect(stand()).toEqual([storiesPlay])
+    sayOfPicture(PLAY_STARTS_NO_RUN)
+    expect(stand()).toEqual([PLAY_STARTS_NO_RUN])
   })
 })

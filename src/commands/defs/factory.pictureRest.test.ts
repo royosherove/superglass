@@ -12,6 +12,7 @@ import type { FactoryView } from '../../store/uiStore'
 import { startViewLifecycle } from '../../ui/factory/lifecycle'
 import { setRunsAsFactory } from '../../ui/factory/picture/actions'
 import { A_PICTURE_PLAYS_IN_STORY, PLAY_STARTS_NO_RUN } from '../../ui/factory/picture/words'
+import { STEP_INTO, STEP_OVER } from '../../ui/runDebug/ids'
 import { registerFactoryView } from '../../ui/factory/slots'
 import { commandUnavailable } from '../meta'
 import { allCommands, installHotkeys, isEnabled, shortcutLabel } from '../registry'
@@ -97,6 +98,9 @@ describe('the key Space back in Build or Phases, after Story put a run on the st
   })
 })
 
+/** The steps that go on, as "Next step" does. */
+const GO_ON = [STEP_OVER, STEP_INTO]
+
 /** What every greyed command says now, by its id. */
 function greyedSay(): Map<string, string> {
   const said = new Map<string, string>()
@@ -123,10 +127,12 @@ describe('the commands that wait for a run, in Build with no run on the stage', 
 
   it('name the Story view on a picture where they named the key of Play: after their first sentence, or alone', () => {
     const before = waitingForPlay()
-    expect([...before.keys()]).toEqual(expect.arrayContaining(['run.keep', 'run.save', 'run.follow', 'factory.waits.next', 'factory.waits.previous']))
+    expect([...before.keys()]).toEqual(expect.arrayContaining(['run.keep', 'run.save', 'run.follow', 'factory.waits.next', 'factory.waits.previous', ...GO_ON]))
     drawing('marked')
     const said = greyedSay()
     expect(sendToPlay(said)).toEqual([])
+    // The two steps that go on are not grey on a picture, as "Next step" is: their press says where its stories play.
+    for (const id of GO_ON) expect([said.has(id), before.delete(id)], id).toEqual([false, true])
     for (const [id, was] of before) {
       const first = /^(There is no run yet\. |This is read from a run\. )/.exec(was)?.[0] ?? ''
       expect(said.get(id), id).toBe(`${first}${A_PICTURE_PLAYS_IN_STORY}`)

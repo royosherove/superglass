@@ -6,6 +6,7 @@ import type { Move } from '../../runDebug/moves'
 import { runOnStage } from '../factory/readout'
 import { POV, STEP_BACK, STEP_CARD, STEP_INTO, STEP_OUT, STEP_OVER } from './ids'
 import { cardOnStage, lessonLeads, toggleCard } from './shown'
+import { unlessFirstRunOfPicture } from '../factory/picture/actions'
 import { canTakeOne, pieceNow, playFirstNow, step, whyNot } from './step'
 import { CARD_AWAY_TITLE, CARD_HINT, CARD_KEYWORDS, CARD_TITLE, LESSON_LEADS, NO_PIECE, POV_HINT, POV_KEYWORDS, POV_OFF_TITLE, POV_TITLE, STEP_HINTS, STEP_KEYWORDS, STEP_TITLES } from './words'
 
@@ -36,6 +37,7 @@ const MOVES: readonly Move[] = ['over', 'into', 'out', 'back']
 /**
  * One step. It moves the playhead and edits nothing, so it runs while the stage swaps one diagram for another,
  * as the run's own commands do: a second press made while the stage is on its way into a diagram is not lost.
+ * On a picture, where it would make the first run, it makes none and says where its stories play.
  */
 function stepCommand(move: Move): CommandDef {
   return {
@@ -45,7 +47,7 @@ function stepCommand(move: Move): CommandDef {
     keys: STEP_KEYS[move],
     keywords: STEP_KEYWORDS[move],
     duringSwap: true,
-    run: () => step(move),
+    run: unlessFirstRunOfPicture(() => step(move)),
     enabled: () => whyNot(move) === undefined,
     meta: { hint: STEP_HINTS[move], unavailable: () => whyNot(move) },
   }

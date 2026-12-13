@@ -209,12 +209,21 @@ describe('what cannot be done says why, to the command, the button and the list 
     expect(playFirst('Space')).toBe('Play a run first: press Space')
   })
 
-  it('with no run on a drawing marked as a picture: where its stories play, and no key of Play', () => {
+  it('with no run on a drawing marked as a picture: Step over and Step into are not grey, as Next step is; the others say where its stories play, with no key of Play', () => {
     resetApp(theDoorway())
     useDoc.getState().updateFactory({ picture: true })
-    for (const id of [STEP_OVER, STEP_INTO, STEP_OUT, STEP_BACK, STEP_CARD, POV]) expect(says(id), id).toBe(A_PICTURE_PLAYS_IN_STORY)
+    for (const id of [STEP_OVER, STEP_INTO]) expect(says(id), id).toBeUndefined()
+    for (const id of [STEP_OUT, STEP_BACK, STEP_CARD, POV]) expect(says(id), id).toBe(A_PICTURE_PLAYS_IN_STORY)
     useDoc.getState().updateFactory({ picture: false })
     expect(says(STEP_OVER)).toBe(playFirst('Space'))
+  })
+
+  it('a press of Step over or Step into on such a drawing makes no run and says once, in one message, where its stories play', () => {
+    resetApp(theDoorway())
+    useDoc.getState().updateFactory({ picture: true })
+    for (const id of [STEP_OVER, STEP_INTO, STEP_OVER]) runCommand(id)
+    expect(run().run).toBeNull()
+    expect(toasts()).toEqual([`${A_PICTURE_PLAYS_IN_STORY}.`])
   })
 
   it('Step out on the main diagram: there is nothing to step out of', () => {

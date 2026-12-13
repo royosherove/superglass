@@ -1,13 +1,15 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { A_PICTURE_PLAYS_IN_STORY, PLAY_STARTS_NO_RUN } from '../src/ui/factory/picture/words.ts'
+import { STEP_INTO, STEP_OVER } from '../src/ui/runDebug/ids.ts'
 import { openApp, viewAtRest } from './helpers.ts'
-import { pressChord, tellPlatform } from './keys.ts'
+import { PLAY_KEY, pressChord, tellPlatform } from './keys.ts'
 
 /**
  * The doors of a run other than Space on a drawing that is marked as a picture, not a factory. In Build, with no
  * run on the stage, the step keys, Page Down, work sent by hand and "Next step" of the bar make none, and one
- * sentence says where the stories play. In Story the same keys step the story.
+ * sentence says where the stories play. "Step over" and "Step into" are as "Next step" is, in the list of commands
+ * too, and after Space and a step key one message stands. In Story the same keys step the story.
  */
 
 const SENTENCE = `${A_PICTURE_PLAYS_IN_STORY}.`
@@ -15,6 +17,10 @@ const CARDS = ['abstract-one-station', 'abstract-factory', 'open-factory-ticket-
 const RUN_BAR = '[data-testid="playback-bar"]'
 /** The keys of "Next step", "Previous step", Page Down and "Send one piece of work now", as the commands have them. */
 const KEYS = ["'", ';', 'PageDown', 'E']
+/** The keys of "Step over" and "Step into", as the commands have them. */
+const STEPS_OF_A_PIECE = ['Alt+.', 'Alt+Shift+.']
+/** The rows of the list of commands that step on: none of them is grey on a picture. */
+const ROWS_THAT_STEP_ON = ['run.stepForward', STEP_OVER, STEP_INTO]
 
 const run = (page: Page) =>
   page.evaluate(() => {
@@ -38,12 +44,12 @@ async function saidOnceAndNoRun(page: Page, bar: boolean): Promise<void> {
   await unsay(page)
 }
 
-// The simple interface shows no bar of a run and no tabs of the views: there the keys are the doors.
+// The simple UI shows no bar of a run and no tabs of the views: there the keys are the doors.
 for (const [shell, query, bar] of [
-  ['the classic interface', '', true],
-  ['the simple interface', '&shell=lean', false],
+  ['the advanced UI', '', true],
+  ['the simple UI', '&shell=lean', false],
 ] as const) {
-  test(`on a drawing marked as a picture no door makes a run in Build, in ${shell}: the step keys, Page Down, Send one piece of work and the bar say why in one sentence and make none, on each of the four cards of Factory specs; in Story the same keys step the story`, async ({ page }) => {
+  test(`on a drawing marked as a picture no door makes a run in Build, in ${shell}: the step keys, Step over and Step into, Page Down, Send one piece of work and the bar say why in one sentence and make none, on each of the four cards of Factory specs; Space and a step key leave one message; in Story the same keys step the story`, async ({ page }) => {
     test.setTimeout(180_000)
     await tellPlatform(page, 'mac')
     await page.setViewportSize({ width: 1280, height: 800 })
@@ -75,11 +81,57 @@ for (const [shell, query, bar] of [
     await pressChord(page, "'", 'mac')
     await expect.poll(async () => (await run(page)).step).toBe(from + 1)
     expect(await said(page)).toEqual([])
+    // Where a run stands the key of "Step over" steps the piece of work and says nothing of a picture.
+    await pressChord(page, STEPS_OF_A_PIECE[0], 'mac')
+    await viewAtRest(page)
+    expect((await said(page)).filter((message) => message === SENTENCE || message === PLAY_STARTS_NO_RUN)).toEqual([])
+    await unsay(page)
     await openView(page, 'build', bar)
     await page.waitForFunction(() => window.__app.factory.useRun.getState().run === null)
     await viewAtRest(page)
     await pressChord(page, "'", 'mac')
     await saidOnceAndNoRun(page, bar)
+
+    // "Step over" and "Step into" are as "Next step" is: each key says the sentence once and makes no run.
+    for (const key of STEPS_OF_A_PIECE) {
+      await pressChord(page, key, 'mac')
+      await saidOnceAndNoRun(page, bar)
+    }
+    // Space and then the key of "Next step", the first message still up: one message stands, what the last
+    // press says; and the other way round.
+    await pressChord(page, PLAY_KEY, 'mac')
+    await expect.poll(() => said(page)).toEqual([PLAY_STARTS_NO_RUN])
+    await pressChord(page, "'", 'mac')
+    await expect.poll(() => said(page)).toEqual([SENTENCE])
+    await pressChord(page, PLAY_KEY, 'mac')
+    await expect.poll(() => said(page)).toEqual([PLAY_STARTS_NO_RUN])
+    expect((await run(page)).made).toBe(false)
+    await unsay(page)
+    if (bar) {
+      // In the list of commands the three rows that step on are alike: none is grey.
+      await pressChord(page, 'Mod+K', 'mac')
+      // The word is typed once the list has the keyboard: a letter pressed before that would go to the stage.
+      await expect(page.locator('.palette__search input')).toBeFocused()
+      await page.keyboard.type('step')
+      for (const id of ROWS_THAT_STEP_ON) {
+        const row = page.locator(`.palette__row[data-command="${id}"]`)
+        await expect(row).toBeVisible()
+        await expect(row).not.toHaveAttribute('aria-disabled', 'true')
+      }
+      await page.keyboard.press('Escape')
+    }
+
+    // The same two keys as Windows presses them.
+    const windows = await page.context().newPage()
+    await tellPlatform(windows, 'windows')
+    await windows.setViewportSize({ width: 1280, height: 800 })
+    await openApp(windows, `sample=open-factory-ticket-line&mode=2d${query}`)
+    await viewAtRest(windows)
+    for (const key of STEPS_OF_A_PIECE) {
+      await pressChord(windows, key, 'windows')
+      await saidOnceAndNoRun(windows, bar)
+    }
+    await windows.close()
 
     // The address: Play in Build makes no run and says what the key of Play says; Story at a step stands on it.
     await openApp(page, `sample=open-factory-ticket-line&mode=2d&play=1${query}`)

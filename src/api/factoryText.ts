@@ -481,8 +481,14 @@ function linkLine(doc: ArchDocument, graph: FactoryGraph, link: Link): string {
   return `${link.id}${label}: ${stationName(graph.stations.get(link.from), link.from)} -> ${stationName(graph.stations.get(link.to), link.to)}: ${said.join(', ')}`
 }
 
-/** The scenarios by name, each with its load in words: the document's own, then the one every document has. */
-function scenarioNames(doc: ArchDocument): string[] {
+/** What stands under "Scenarios" for a marked drawing that has none of its own. */
+const NO_SCENARIO_OF_ITS_OWN = '  none of its own'
+
+/**
+ * The scenarios by name, each with its load in words: the document's own, then the one every document has. Of a
+ * marked drawing (`picture`) the built-in one is left out: its words are a load that nobody set.
+ */
+function scenarioNames(doc: ArchDocument, picture: boolean): string[] {
   const own = factoryOf(doc).scenarios
   const line = (scenario: Scenario, builtIn: boolean): string => {
     const steps = (scenario.steps ?? []).length
@@ -490,7 +496,9 @@ function scenarioNames(doc: ArchDocument): string[] {
     const tried = (scenario.whatIfs ?? []).length
     return `  ${quoted(scenario.name)} (${scenario.id}${builtIn ? ', built in' : ''}): ${loadWords(doc, scenario)}${told}${tried > 0 ? `, ${plural(tried, 'what-if')}` : ''}`
   }
-  return [...own.map((scenario) => line(scenario, false)), ...BUILT_IN_SCENARIOS.map((scenario) => line(scenario, true))]
+  const told = own.map((scenario) => line(scenario, false))
+  if (picture) return told.length > 0 ? told : [NO_SCENARIO_OF_ITS_OWN]
+  return [...told, ...BUILT_IN_SCENARIOS.map((scenario) => line(scenario, true))]
 }
 
 /** What the factory's text was asked to hold (src/api/asked.ts), with the scenario its word names. */
@@ -532,16 +540,18 @@ function findingsPart(doc: ArchDocument, graph: FactoryGraph, scenario: Scenario
 export function describeFactory(document: ArchDocument, told: FactoryTold = {}): string {
   const doc = flattenToRoot(document)
   const graph = readFactory(doc)
-  // A drawing that is marked as not meant to run says so first, in the whole answer and before its findings.
-  const marked = notMeantToRun(doc) ? [markedOpening(restingFindings(doc, graph)), ''] : []
+  // A drawing that is marked as not meant to run says so first, in the whole answer and before its findings, and
+  // nothing after it reads the drawing as a factory: not how it runs, and no scenario with a load that nobody set.
+  const picture = notMeantToRun(doc)
+  const marked = picture ? [markedOpening(restingFindings(doc, graph)), ''] : []
   const findings = findingsPart(doc, graph, told.scenario)
-  const scenarios = told.scenario ? toldWhole(doc, graph, told.scenario) : ['Scenarios', ...scenarioNames(doc)]
+  const scenarios = told.scenario ? toldWhole(doc, graph, told.scenario) : ['Scenarios', ...scenarioNames(doc, picture)]
   if (told.only === 'findings') return textSaid(`${[...marked, ...findings].join('\n')}\n`)
   if (told.only === 'scenarios') return textSaid(`${scenarios.join('\n')}\n`)
   const stations = [...graph.stations.values()]
   const taking = stations.filter((station) => station.role !== 'none')
   const apart = stations.filter((station) => station.role === 'none')
-  const lines: string[] = [...marked, ...readDrawing(doc, graph)]
+  const lines: string[] = picture ? marked.slice(0, 1) : readDrawing(doc, graph)
 
   lines.push('', 'Parts')
   if (taking.length === 0) lines.push('  none take part')

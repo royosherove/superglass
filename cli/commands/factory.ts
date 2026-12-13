@@ -1,7 +1,7 @@
 import { stat } from 'node:fs/promises'
 import path from 'node:path'
 import { readRunAsked } from '../../server'
-import { AskedError, FactoryRequestError, IMPORT_WORDS, importRun, readFactoryAsked, readImportRequest, STANDARD_INPUT, traceFileName } from '../../src/api'
+import { AskedError, FactoryRequestError, IMPORT_WORDS, importRun, isPictureAnswer, readFactoryAsked, readImportRequest, STANDARD_INPUT, traceFileName } from '../../src/api'
 import { CAPTION_LIMIT } from '../../src/factory/story/captionFit'
 import type { OpResult } from '../../src/api'
 import { show, showSome } from '../../src/api/fields'
@@ -423,6 +423,8 @@ first piece of work it sends, as the Build and Story views play it) and a load (
 Simulate plays it): --part chooses; without it, the load when the scenario has one.
 
 Exits with 0, and with 4 when one of the scenario's checks ("expects") failed, so a script can stop on it.
+A drawing marked "A picture, not a factory" is not run unless --part lead asks for its story: one line
+says so, and the command exits with 0.
 
 With --import nothing is simulated. The file is a trace of a run that really happened (OpenTelemetry's
 traces as JSON, or what AWS X-Ray's BatchGetTraces answers; docs/traces.md says how to come by one), and
@@ -482,7 +484,9 @@ Options
 ${GLOBAL_HELP}
                          (with --json: { scenario, part, whatIf, seed, asDrawn, stopped, ended, headline,
                          totals, stations, checks, problems, cases, comparison, kept, bottleneck, plays,
-                         waiting, trials, text }; with --import: no comparison, kept, bottleneck, plays,
+                         waiting, trials, text }; of a drawing marked as a picture, without --part:
+                         { picture: true, scenario, problems, text } alone;
+                         with --import: no comparison, kept, bottleneck, plays,
                          waiting or trials, and recorded: { startedAt, from, file, traces, spans, placed,
                          shapes, tokens, names: [{ what, name, spans, shape, how }], noConnector, unknown,
                          cut, lines }; with --lucks: lucks: { of, from, to, same, digest, verdict: [{ group,
@@ -555,7 +559,8 @@ Examples
       if (error instanceof FactoryRequestError || (error instanceof ServerError && error.status === 400)) throw new CliError(inFlags(error.message), EXIT.refused)
       throw error
     }
-    const failed = report.checks.some((check) => check.passed === false)
+    // Where no run was worked out no check is failed: a picture asked for no part ends with 0.
+    const failed = !isPictureAnswer(report) && report.checks.some((check) => check.passed === false)
     return { json: { ...identity(handle), ...report }, text: report.text.trimEnd(), exit: failed ? EXIT.refused : EXIT.ok }
   },
 }

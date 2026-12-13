@@ -1,4 +1,4 @@
-import { toast } from '../../../commands/context'
+import { toast, untoast } from '../../../commands/context'
 import { findingsAtRest } from '../../../factory/advice'
 import type { FactoryGraph } from '../../../factory/engine/types'
 import { playStartsNoRun } from '../../../factory/picture'
@@ -8,7 +8,7 @@ import { notMeantToRun } from '../../../model/notMeantToRun'
 import { useDoc } from '../../../store/docStore'
 import { useUI } from '../../../store/uiStore'
 import { factoryViewParts, useFactoryViewParts } from '../slots'
-import { A_PICTURE_PLAYS_IN_STORY, NOW_A_FACTORY, NOW_A_PICTURE, restWords } from './words'
+import { A_PICTURE_PLAYS_IN_STORY, NOW_A_FACTORY, NOW_A_PICTURE, PLAY_STARTS_NO_RUN, restWords } from './words'
 
 /** The views that work a load out: Story plays one piece of work and Build draws, so neither rests. */
 const VIEWS_THAT_RUN: readonly string[] = ['simulate', 'bottleneck', 'observe']
@@ -43,15 +43,29 @@ export function playFirstOrInStory(playFirst: string): string {
   return playStartsNoRunHere() ? A_PICTURE_PLAYS_IN_STORY : playFirst
 }
 
+/** What a door that would make the first run of a picture says, as a message: the commands' clause with its full stop. */
+const STORIES_PLAY_SAID = `${A_PICTURE_PLAYS_IN_STORY}.`
+
+/** The two sentences a picture answers a press with: what Play says, and what every other door of a run says. */
+const SAID_OF_A_PICTURE = [PLAY_STARTS_NO_RUN, STORIES_PLAY_SAID] as const
+
+/**
+ * Says one of the two sentences and takes the other back, so that the answer to the last press stands alone. A
+ * message that still stands is not said again: a held key says it once.
+ */
+export function sayOfPicture(sentence: (typeof SAID_OF_A_PICTURE)[number]): void {
+  for (const other of SAID_OF_A_PICTURE) if (other !== sentence) untoast(other)
+  toast(sentence)
+}
+
 /**
  * A door that makes a run where none stands (a step, work sent by hand, other chances, a path kept as a story, the
- * next breakpoint), as its command runs it. On a picture, where it would make the first run, it makes none and
- * one sentence says where the stories play: the answer that the key of Play asks. A message that still stands is
- * not said again, so a held key says it once.
+ * next breakpoint, a run set beside another), as its command runs it. On a picture, where it would make the first
+ * run, it makes none and one sentence says where the stories play: the answer that the key of Play asks.
  */
 export function unlessFirstRunOfPicture(door: () => void): () => void {
   return () => {
-    if (playStartsNoRunHere()) toast(`${A_PICTURE_PLAYS_IN_STORY}.`)
+    if (playStartsNoRunHere()) sayOfPicture(STORIES_PLAY_SAID)
     else door()
   }
 }

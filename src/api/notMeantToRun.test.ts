@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { adviseFactory, findingsAtRest } from '../factory/advice'
 import { readFactory } from '../factory/engine'
-import { MARKED_LINE } from '../factory/picture'
+import { MARKED_LINE, NO_RUN_WHILE_MARKED } from '../factory/picture'
 import { createDocument } from '../model/defaults'
 import { notMeantToRun } from '../model/notMeantToRun'
 import type { ArchDocument } from '../model/types'
@@ -107,17 +107,60 @@ describe('a drawing marked as not meant to run as a factory', () => {
     expect(codes(gone)).toContain('insideNamesNothing')
   })
 
-  it('a load is refused with the mark, how to take it off and the lead; with no part asked the lead is taken and one line says why', () => {
+  it('a load is refused with the mark, how to take it off and the lead; with no part asked no run is worked out and one line says why', () => {
     const doc = drawn([STORY, MARK])
     expect(() => runScenario(doc, { scenario: 'An order', part: 'load' })).toThrow(FactoryRequestError)
     expect(() => runScenario(doc, { scenario: 'An order', part: 'load' })).toThrow(
       'This drawing is marked as not meant to run as a factory, so no load is worked out for it. For the scenario\'s first piece of work alone: "part": "lead". To run it as a factory: { "op": "setFactory", "picture": false }.',
     )
     const told = runScenario(doc, { scenario: 'An order' })
-    expect(told.part).toBe('lead')
-    expect(told.text).toContain('This drawing is marked as not meant to run as a factory: this is the scenario\'s lead alone, no load is worked out.')
+    expect(told).not.toHaveProperty('part')
+    expect(told.text.split('\n')[0]).toBe(NO_RUN_WHILE_MARKED)
     expect(runScenario(doc, { scenario: 'An order', part: 'lead' }).text).not.toContain('marked as not meant to run')
     expect(runScenario(drawn([STORY]), { scenario: 'An order' }).text).not.toContain('marked as not meant to run')
+  })
+
+  it('with no part asked the answer says that it is a picture and holds the scenario, what it cannot do and the text: no field of a run', () => {
+    const answer = runScenario(drawn([STORY, MARK]), { scenario: 'An order' })
+    expect(Object.keys(answer).sort()).toEqual(['picture', 'problems', 'scenario', 'text'])
+    expect(answer).toMatchObject({ picture: true, scenario: { name: 'An order', builtIn: false } })
+    expect(answer.problems).toHaveLength(1)
+    expect(answer.text).toBe(`${NO_RUN_WHILE_MARKED}\n\nAbout the scenario:\n  - ${answer.problems[0]}\n    Fixes: "Open the step in Story" · "Remove the step"\n`)
+    // With nothing in the scenario's way the text is the line alone, and the built-in scenario is named as built in.
+    expect(runScenario(drawn([MARK]))).toEqual({ picture: true, scenario: { id: 'builtin:day', name: 'A working day', builtIn: true }, problems: [], text: `${NO_RUN_WHILE_MARKED}\n` })
+  })
+
+  it('no option beside it changes the answer of a picture, and nothing is handed back to keep', () => {
+    const doc = drawn([STORY, MARK])
+    const plain = runScenario(doc, { scenario: 'An order' })
+    const options = [{ whatIf: 'none' }, { compare: 'asDrawn' }, { trace: 'lead' as const }, { plays: true }, { at: 5 }, { prove: true }, { seed: 7 }, { lucks: 40 }, { asDrawn: true }, { keep: 'baseline' }]
+    for (const option of options) expect(runScenario(doc, { scenario: 'An order', ...option }), JSON.stringify(option)).toEqual(plain)
+    // All of them at once, but for the pairs that are refused of every drawing ("asDrawn" beside "plays" or "prove").
+    expect(runScenario(doc, Object.assign({ scenario: 'An order' }, ...options.filter((option) => !('asDrawn' in option))))).toEqual(plain)
+  })
+
+  it('what is refused of every drawing is refused of a picture in the same words, before the line is said', () => {
+    const asked: Array<Record<string, unknown>> = [{ part: 'both' }, { speed: 2 }, { scenario: 'No such story' }, { scenario: 'An order', whatIf: 'No such what-if' }, { scenario: 'An order', phase: 'No such phase' }, { scenario: 'An order', asDrawn: true, plays: true }]
+    for (const request of asked) {
+      const refusal = (doc: ArchDocument): string => {
+        try {
+          runScenario(doc, request)
+        } catch (error) {
+          if (error instanceof FactoryRequestError) return error.message
+        }
+        return 'not refused'
+      }
+      expect(refusal(drawn([STORY, MARK])), JSON.stringify(request)).toBe(refusal(drawn([STORY])))
+      expect(refusal(drawn([STORY, MARK])), JSON.stringify(request)).not.toBe('not refused')
+    }
+  })
+
+  it('the lead asked for by name is worked out as before and gains no field, and so is every run of a drawing that is not marked', () => {
+    const lead = runScenario(drawn([STORY, MARK]), { scenario: 'An order', part: 'lead' })
+    const unmarked = runScenario(drawn([STORY]), { scenario: 'An order', part: 'lead' })
+    expect(lead).not.toHaveProperty('picture')
+    expect({ ...lead, basis: '' }).toEqual({ ...unmarked, basis: '' })
+    expect(runScenario(drawn([STORY]), { scenario: 'An order' })).not.toHaveProperty('picture')
   })
 
   it('a file saved with the mark opens with it, the outline says it, and a drawing without it says nothing of it', () => {

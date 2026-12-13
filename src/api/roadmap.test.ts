@@ -5,7 +5,7 @@ import { docAsOf, phasesOf } from '../model/phases'
 import { FIXTURE_PHASES, phasesFixture } from '../model/phasesFixture'
 import { createDocument } from '../model/defaults'
 import type { ArchDocument } from '../model/types'
-import { runScenario } from './factory'
+import { runScenario } from '../testing/workedRun'
 import { planRoadmap, readRoadmap } from './roadmap'
 
 const { today: TODAY, pilot: PILOT, scale: SCALE } = FIXTURE_PHASES

@@ -20,7 +20,7 @@ import type { AnyView, FactoryLens, FactoryView } from '../../store/uiStore'
 import { shownSideTab, sideViewTab } from '../../ui/agent/sideTabs'
 import { sidePanelOnScreen, toggleSidePanel } from '../../ui/sidePanel/away'
 import { legendTitle } from '../../ui/factory/legendContent'
-import { playFirstOrInStory, playStartsNoRunHere, unlessFirstRunOfPicture } from '../../ui/factory/picture/actions'
+import { playFirstOrInStory, playStartsNoRunHere, sayOfPicture, unlessFirstRunOfPicture } from '../../ui/factory/picture/actions'
 import { PLAY_STARTS_NO_RUN } from '../../ui/factory/picture/words'
 import { isBuiltInScenario, openScenarioPicker, renameScenarioInHand } from '../../ui/factory/shell'
 import { NO_LOAD_TO_PLAY, PLAY_ALL_TITLE } from '../../factory/words/loadTitles'
@@ -462,8 +462,14 @@ function compareWaitsFor(): string | undefined {
 function toggleCompare(): void {
   const run = useRun.getState()
   if (run.comparing) run.compare(null)
-  else run.compare(run.whatIf !== null ? 'noWhatIf' : 'asDrawn')
+  else setBeside()
 }
+
+/** Sets the other run beside: it asks for a run where none stands, so on a picture it makes none and says where its stories play. */
+const setBeside = unlessFirstRunOfPicture(() => {
+  const run = useRun.getState()
+  run.compare(run.whatIf !== null ? 'noWhatIf' : 'asDrawn')
+})
 
 /** What `run.compare` is called with a what-if on the stage, where the key turns the comparison with "No what-if" off and on (5.3); else `COMPARE_AS_DRAWN_TITLE`. */
 const COMPARE_NO_WHAT_IF = 'Compare with no what-if'
@@ -720,7 +726,8 @@ useDoc.subscribe((state, prev) => {
   const keepsPart = factoryViewParts(useUI.getState().factoryView).part === 'keep'
   if (keepsPart && useRun.getState().part !== entry.part) useRun.getState().setPart(entry.part)
   const playback = useRun.getState()
-  if (entry.beat >= 0 && playback.motion === 'beats') playback.seekBeat(entry.beat)
+  // Going to the step asks for a run where none stands: on a picture none is made, and the undo did what was asked.
+  if (entry.beat >= 0 && playback.motion === 'beats' && !playStartsNoRunHere()) playback.seekBeat(entry.beat)
 })
 
 /** What Story makes of a selection: a scenario told along it, and how many of its steps cannot happen as drawn. */
@@ -1467,7 +1474,7 @@ function playOrPause(): void {
     const loops = picture || !playable(factoryGraph(), openScenario()).can ? whyNoLoopTravels() : 'none'
     if (loops === null) playLoopsAlone(true)
     else if (loops === 'lessMotion') toast(LESS_MOTION_HOLDS_LOOPS)
-    else if (picture) toast(PLAY_STARTS_NO_RUN)
+    else if (picture) sayOfPicture(PLAY_STARTS_NO_RUN)
     else run.play()
   }
 }

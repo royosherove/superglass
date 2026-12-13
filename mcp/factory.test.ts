@@ -146,7 +146,7 @@ describe('the factory tools', () => {
     // The text is the API's own, whole: the headline the strip shows first, and that it is simulated last.
     const report = await backend.call((client) => client.run('ticket-line'))
     expect(ran.text).toBe(`${report.text.trimEnd()}\n(id "ticket-line")`)
-    expect(ran.text.split('\n')[0]).toBe(report.headline)
+    expect(report).toHaveProperty('headline', ran.text.split('\n')[0])
     expect(ran.text).toContain('Simulated in Superglass, run 1.')
     const day = await call('run_scenario', { id: 'ticket-line', scenario: 'A working day', keep: 'baseline', trace: 'first' })
     expect(day.isError).toBeFalsy()

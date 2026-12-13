@@ -3,8 +3,8 @@ import path from 'node:path'
 import { diagramFile, refuseLyingTwice, slugify, Workspace } from '../server'
 import { recall, remember } from '../server/history'
 import type { ExportedFile, ExportRequestOptions } from '../server'
-import { applyOps, checkReport, factoryReport, runScenario, scenarioList, summarize, withKeptRun, withKeptRunsOf, withLucks } from '../src/api'
-import type { CheckAsked, CheckReport, DocumentSummary, FactoryAsked, FactoryPart, OpResult, RunReport, RunRequest, ScenarioInfo } from '../src/api'
+import { applyOps, checkReport, factoryReport, isPictureAnswer, runScenario, scenarioList, summarize, withKeptRun, withKeptRunsOf, withLucks } from '../src/api'
+import type { CheckAsked, CheckReport, DocumentSummary, FactoryAsked, FactoryPart, OpResult, RunAnswer, RunRequest, ScenarioInfo } from '../src/api'
 import { showId } from '../src/api/fields'
 import { variableSet, variableValue, variableWritten } from '../src/api/variables.mjs'
 import { fileNameParts } from '../src/model/fileEnds'
@@ -160,8 +160,8 @@ export interface DiagramHandle {
   factory: (asked?: FactoryAsked) => Promise<FactoryPart>
   /** Its scenarios: its own first, then the built-in ones. */
   scenarios: () => Promise<{ scenarios: ScenarioInfo[]; text: string }>
-  /** Works a scenario out (no browser needed) and says what it came to. A run that is kept is written to the diagram. */
-  run: (request: RunRequest) => Promise<RunReport>
+  /** Works a scenario out (no browser needed) and says what it came to. A run that is kept is written to the diagram. Of a picture asked for no part no run is worked out and nothing is written. */
+  run: (request: RunRequest) => Promise<RunAnswer>
   /** Takes back the last change made through Superglass. Returns how many more steps back are kept. */
   undo: () => Promise<{ summary: DocumentSummary; revision: number | null; remaining: number }>
   export: (format: string, options?: ExportRequestOptions) => Promise<ExportedFile>
@@ -279,6 +279,7 @@ function folderHandle(workspace: Workspace, written: string, cwd: string): Diagr
     scenarios: () => id.run(async (name) => scenarioList((await workspace.get(name)).document)),
     run: (request) => id.run(async (name) => {
       const report = runScenario((await workspace.get(name)).document, request)
+      if (isPictureAnswer(report)) return report
       if (report.kept) await workspace.keepRun(name, report.kept, { by: 'cli' })
       // The count over many lucks comes after the kept run is written, and writes nothing.
       return withLucks(report, request.lucks)
@@ -354,6 +355,7 @@ function fileHandle(file: string, cwd: string): DiagramHandle {
     run: async (request) => {
       const { document } = await readDiagramFile(file)
       const report = runScenario(document, request)
+      if (isPictureAnswer(report)) return report
       // A kept run is a record of what was seen, not design: it is written, and it is not a step to undo.
       if (report.kept) await writeDiagramFile(file, withKeptRun(document, report.kept))
       // The count over many lucks comes after the kept run is written, and writes nothing.

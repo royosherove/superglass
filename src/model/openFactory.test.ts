@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { findConcepts } from '../api/catalogue'
-import { runScenario } from '../api/factory'
+import { runScenario } from '../testing/workedRun'
 import { describeFactory } from '../api/factoryText'
 import { applyOps } from '../api/ops'
 import type { Op } from '../api/ops'

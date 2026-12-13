@@ -1739,7 +1739,9 @@ connector is gone), and so is a connector's end that names a shape inside that i
 still made, told, shown, pictured and exported. NO LOAD IS WORKED OUT: `POST …/runs`, `run_scenario` and
 `superglass run`, and `show_scenario`, `export_diagram` and `screenshot_diagram` with `"part": "load"`, refuse it
 in one sentence that names the mark, `"part": "lead"` and the operation that takes the mark off; with no
-`part` the lead is told and one line says why; a recorded run brought in (`import`) is still read. The
+`part`, `POST …/runs`, `run_scenario` and `superglass run` work no run out and answer one line that says why,
+with no time and no cost, and the other three tell the lead and one line says why; a recorded run brought in
+(`import`) is still read. The
 outline (`get_diagram`) and `superglass check` say the mark in one line, so that whoever comes later learns of it.
 The file holds `"factory": { "picture": true, … }` only while the mark stands.
 
@@ -2088,7 +2090,10 @@ the work ended), `timeUp`, `stalled` or `tooBig`; `basis` (not shown) is the fin
 on; `totals` and `stations` (by the shape's id; `waited`, `longestWait`, `longestLine`, `worked`, `busy`,
 `cost`, `tokens`, `caught`) are `RunTotals` and `StationTotals` of `src/model/types.ts`; `checks` are the
 scenario's expectations (`expects`) with what was measured; `cases` the numbers of the pieces of work that entered (for
-`trace`). `text` says it for a reader, **the headline first**:
+`trace`). Of a drawing that is marked as not meant to run as a factory, asked with no `part`, no run is worked
+out: the answer is `{ id, revision, picture: true, scenario, problems, text }` with status 200 and holds no
+other field, `text` is one line that says why and names `"part": "lead"`, and nothing is kept. `text` says it
+for a reader, **the headline first**:
 
 ```
 Done in 1.2 h, $1.80

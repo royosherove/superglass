@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- On a drawing marked "A picture, not a factory", superglass run and the run_scenario tool work out no run and
+  print no time or cost: one line says why. Ask for a story with --part lead. In the app, Step over and Step into
+  say the same line as Next step.
 - In Basic, while data flows from several starting points, click a line of the small list above the play bar to see
   only the dots of that colour. Click it again, or Show all, to see every colour. Hold a line to look for a moment,
   and use Shift+click or Ctrl+click (Cmd+click on a Mac) to pick several.

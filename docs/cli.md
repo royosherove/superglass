@@ -249,7 +249,9 @@ What the flags of `superglass run` do:
 
 `superglass run` exits with 0, with 4 when one of the scenario's expectations is not met (so a script can stop on
 it) or when a what-if, a scenario or a kept run is not there (the message lists the names that are), and with 2
-for a part or a trace that is not one.
+for a part or a trace that is not one. A drawing marked "A picture, not a factory" is not run unless
+`--part lead` asks for its story: one line says so, the exit is 0, and `--json` prints
+`{ picture: true, scenario, problems, text }` with the diagram's `id` or `file`.
 
 **Movies.** Two operations of `superglass apply` make and change a movie, a film of a story with its camera:
 `{ "op": "setMovie", "movie": "Launch film", "story": "<a story>", "make": "auto" }` makes one as the app's one

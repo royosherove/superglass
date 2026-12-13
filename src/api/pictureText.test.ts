@@ -50,6 +50,30 @@ describe('the text of the factory, of a drawing marked as not meant to run as a 
     expect(describeFactory(drawn([MARK, { op: 'setFactory', office: { from: 8, to: 20, weekends: true } }]))).toContain('\nOffice hours: Every day, 8 to 20\n')
   })
 
+  it('goes from the mark to its parts: no line reads the drawing as a factory, and no blank line stands double', () => {
+    const text = describeFactory(drawn([MARK]))
+    expect(text).not.toMatch(/This drawing runs as|Work starts at|Nothing starts work yet|No shape takes part in a run yet/)
+    expect(text.split('\n').slice(0, 3)).toEqual([expect.stringMatching(/^This drawing is marked as not meant to run as a factory: /), '', 'Parts'])
+    expect(text).not.toContain('\n\n\n')
+    expect(describeFactory(drawn())).toMatch(/^This drawing runs as 3 shapes that take part and 2 hand-offs\.\nWork starts at Intake and ends at Review\.\n\nParts\n/)
+  })
+
+  it('lists under "Scenarios" its own scenarios and not the built-in one, whose load nobody set; with none of its own one line says so', () => {
+    const scenarios = (doc: ArchDocument, only?: 'scenarios'): string[] => {
+      const lines = describeFactory(doc, only ? { only } : {}).split('\n')
+      const from = lines.indexOf('Scenarios')
+      return lines.slice(from + 1, lines.indexOf('', from))
+    }
+    const STORY = { op: 'setScenario', scenario: 'A ticket', starts: ['Intake'], steps: [{ hop: 'Intake -> Triage' }] }
+    expect(scenarios(drawn([MARK]))).toEqual(['  none of its own'])
+    expect(scenarios(drawn([MARK]), 'scenarios')).toEqual(['  none of its own'])
+    expect(scenarios(drawn([STORY, MARK]))).toEqual([expect.stringMatching(/^  "A ticket" \(\w+\): /)])
+    expect(scenarios(drawn([STORY, MARK]), 'scenarios')).toEqual(scenarios(drawn([STORY, MARK])))
+    // A drawing that is not marked lists the one every drawing has, after its own.
+    expect(scenarios(drawn([STORY]))).toEqual([expect.stringMatching(/^  "A ticket" /), '  "A working day" (builtin:day, built in): a stream for a working day'])
+    expect(scenarios(drawn())).toEqual(['  "A working day" (builtin:day, built in): a stream for a working day'])
+  })
+
   it('says every number and the office hours again the moment the mark is taken off', () => {
     const runs = drawn()
     expect(describeFactory(drawn([MARK, { op: 'setFactory', picture: false }]))).toBe(describeFactory(runs))

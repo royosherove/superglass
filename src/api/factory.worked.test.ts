@@ -6,7 +6,7 @@ import { FREE_ITS_PLACE } from '../factory/words'
 import { scenariosOf } from '../model/factory'
 import type { ArchDocument } from '../model/types'
 import { loadSample } from '../samples'
-import { runScenario } from './factory'
+import { runScenario } from '../testing/workedRun'
 import type { RunReport } from './factory'
 
 /*

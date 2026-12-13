@@ -69,6 +69,14 @@ describe('every example that is marked as a picture, not a factory', () => {
     }
   })
 
+  it('says in its text no line that reads it as a factory and lists no built-in scenario', () => {
+    for (const { id, doc } of MARKED) {
+      const text = describeFactory(doc)
+      expect(text, id).not.toMatch(/This drawing runs as|Work starts at|Nothing starts work yet|No shape takes part in a run yet|built in\): /)
+      expect(text, id).not.toContain('\n\n\n')
+    }
+  })
+
   it('makes no run in Build by a key of a run, and says once where its stories play', () => {
     for (const { id, doc } of MARKED) {
       resetApp(doc)

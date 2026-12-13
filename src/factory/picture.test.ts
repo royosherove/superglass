@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { DEFAULT_FACTORY_DOC } from '../model/factory'
 import type { ArchDocument } from '../model/types'
-import { playStartsNoRun, runHasNoPlace, saysNumbersUnderName, setsNumberOfLine } from './picture'
+import { NO_RUN_WHILE_MARKED, partWhileMarked, playStartsNoRun, runHasNoPlace, saysNumbersUnderName, setsNumberOfLine } from './picture'
 
 const MARKED: Pick<ArchDocument, 'factory'> = { factory: { ...DEFAULT_FACTORY_DOC, picture: true } }
 const RUNS: Pick<ArchDocument, 'factory'> = { factory: { ...DEFAULT_FACTORY_DOC } }
@@ -61,5 +61,19 @@ describe('whether a number of the line under a shape was set on the shape', () =
     expect(setsNumberOfLine(undefined, ['workers', 'takes'])).toBe(false)
     expect(setsNumberOfLine({ cost: 2 }, ['workers', 'takes'])).toBe(false)
     expect(setsNumberOfLine({ takes: 300 }, [])).toBe(false)
+  })
+})
+
+describe('what a run is answered where no part is asked of a marked drawing', () => {
+  it('says the mark, that no run is worked out and no time or cost is said, how the lead is asked for and how the mark is taken off', () => {
+    expect(NO_RUN_WHILE_MARKED).toBe(
+      'This drawing is marked as not meant to run as a factory, so no run is worked out and no time or cost is said. For the scenario\'s first piece of work alone: "part": "lead". To run it as a factory: { "op": "setFactory", "picture": false }.',
+    )
+  })
+
+  it('ends as the refusal of a load ends', () => {
+    const refused = partWhileMarked(MARKED as ArchDocument, 'load')
+    const ending = NO_RUN_WHILE_MARKED.slice(NO_RUN_WHILE_MARKED.indexOf('For the scenario'))
+    expect(refused).toEqual({ refused: `This drawing is marked as not meant to run as a factory, so no load is worked out for it. ${ending}` })
   })
 })

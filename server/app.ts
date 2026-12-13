@@ -14,6 +14,7 @@ import {
   factoryReport,
   FactoryRequestError,
   importRun,
+  isPictureAnswer,
   readCheckAsked,
   readFactoryAsked,
   readImportRequest,
@@ -607,6 +608,8 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
         if (error instanceof FactoryRequestError) throw new HttpError(400, error.message)
         throw error
       }
+      // Of a picture asked for no part no run was worked out: nothing is kept and nothing is counted.
+      if (isPictureAnswer(report)) return send(res, 200, { id, revision: stored.revision, ...report }, { ETag: `"${stored.revision}"` })
       // Keeping a run adds its summary to the document: a new revision, and not a step to undo.
       const revision = report.kept ? (await workspace.keepRun(id, report.kept, { by: clientOf(req) })).revision : stored.revision
       // A count over many runs ("lucks": 40) is worked out after the kept run is written, a slice of a run at a

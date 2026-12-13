@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { takeRunOff, useRun } from '../../factory/runStore'
+import { factoryOf } from '../../model/factory'
 import type { ArchDocument } from '../../model/types'
 import { docOf } from '../../sim/testkit'
 import { useDoc } from '../../store/docStore'
@@ -10,7 +11,7 @@ import type { FactoryView } from '../../store/uiStore'
 import { startViewLifecycle } from '../../ui/factory/lifecycle'
 import { TO_BREAKPOINT } from '../../ui/breakpoints/ids'
 import { setRunsAsFactory } from '../../ui/factory/picture/actions'
-import { A_PICTURE_PLAYS_IN_STORY } from '../../ui/factory/picture/words'
+import { A_PICTURE_PLAYS_IN_STORY, PLAY_STARTS_NO_RUN } from '../../ui/factory/picture/words'
 import { registerFactoryView } from '../../ui/factory/slots'
 import { getCommand, installHotkeys, runCommand } from '../registry'
 import { registerAllCommands } from './index'
@@ -32,6 +33,8 @@ const SENTENCE = `${A_PICTURE_PLAYS_IN_STORY}.`
 const DOORS: ReadonlyArray<readonly [string, () => void]> = [
   ['the key of "Next step"', () => press("'")],
   ['the key of "Previous step"', () => press(';')],
+  ['the key of "Step over"', () => press('Alt+.')],
+  ['the key of "Step into"', () => press('Alt+Shift+.')],
   ['Page Down', () => press('PageDown')],
   ['Page Up', () => press('PageUp')],
   ['the key of "Send one piece of work now"', () => press('E')],
@@ -46,6 +49,9 @@ const DOORS: ReadonlyArray<readonly [string, () => void]> = [
     },
   ],
 ]
+
+/** The doors that make their run at a press wherever the drawing runs: the two steps of a piece of work wait for a run there, greyed. */
+const RUN_AT_ONCE = DOORS.filter(([name]) => /Next step|Previous step|Page|Send one/.test(name))
 
 let uninstall = () => {}
 let takeBack: Array<() => void> = []
@@ -113,6 +119,42 @@ describe('on a drawing marked as a picture, with no run on the stage', () => {
     expect(toasts()).toEqual([SENTENCE])
   })
 
+  it('the key that sets a run beside another makes no run while a what-if is on the stage, and says the sentence', () => {
+    drawing('marked')
+    const id = useDoc.getState().addScenario({ name: 'With a what-if', whatIfs: [{ id: 'w1', name: 'A second pair of hands', changes: [{ target: { node: 'b' }, set: { workers: 2 } }] }] })
+    useUI.getState().setScenario(id)
+    run().setWhatIf('w1')
+    expect([run().run, run().whatIf]).toEqual([null, 'w1'])
+    press('Shift+M')
+    expect([run().run, run().comparing, toasts()]).toEqual([null, null, [SENTENCE]])
+  })
+
+  it('an undo that puts a person back on the scenario they came from makes no run in Build and says nothing', async () => {
+    drawing('marked')
+    await open('story')
+    press("'")
+    expect(run().beat).toBeGreaterThanOrEqual(0)
+    runCommand('scenario.fromHere')
+    expect(useUI.getState().scenarioId).not.toBe('builtin:day')
+    await open('build')
+    useUI.setState({ toasts: [] })
+    expect(run().run).toBeNull()
+    useDoc.getState().undo()
+    expect([factoryOf(useDoc.getState().doc).scenarios, run().run, toasts()]).toEqual([[], null, []])
+  })
+
+  it('Space and then a step key leave one message, what the last press says; and the other way round', () => {
+    drawing('marked')
+    press('Space')
+    expect(toasts()).toEqual([PLAY_STARTS_NO_RUN])
+    press("'")
+    expect(toasts()).toEqual([SENTENCE])
+    press('Alt+.')
+    expect(toasts()).toEqual([SENTENCE])
+    press('Space')
+    expect(toasts()).toEqual([PLAY_STARTS_NO_RUN])
+  })
+
   it('says the sentence with its full stop, in 120 letters at the most', () => {
     expect(SENTENCE.endsWith('Story.')).toBe(true)
     expect(SENTENCE.length).toBeLessThanOrEqual(120)
@@ -142,7 +184,7 @@ describe('on a drawing marked as a picture, where a run stands', () => {
 })
 
 describe('the moment the mark is taken off, and on a drawing that is not marked', () => {
-  it.each(DOORS.slice(0, 5))('%s makes a run again once the mark is off', (_name, door) => {
+  it.each(RUN_AT_ONCE)('%s makes a run again once the mark is off', (_name, door) => {
     drawing('marked')
     setRunsAsFactory(true)
     useUI.setState({ toasts: [] })
@@ -150,7 +192,7 @@ describe('the moment the mark is taken off, and on a drawing that is not marked'
     expect([run().run !== null, toasts()]).toEqual([true, []])
   })
 
-  it.each(DOORS.slice(0, 5))('%s makes its run in Build as it always did', (_name, door) => {
+  it.each(RUN_AT_ONCE)('%s makes its run in Build as it always did', (_name, door) => {
     drawing('not marked')
     door()
     expect([run().run !== null, toasts()]).toEqual([true, []])

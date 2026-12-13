@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it } from 'vitest'
-import { runScenario } from '../../api/factory'
+import { runScenario } from '../../testing/workedRun'
 import { applyOps } from '../../api/ops'
 import type { Op } from '../../api/ops'
 import { shapeAsPicked } from '../../commands/connectedShape'
