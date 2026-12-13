@@ -8,7 +8,9 @@
 //                                                numbers, in place of the summary: > a file to keep it
 //   SCHEMATIC_OUT=<folder> ...                   writes there instead: to try a change without touching the pack
 //
-// Nothing is drawn by hand and no file is written when a check fails. A picture is made of four answers:
+// Nothing is drawn by hand and no file is written when a check fails. The pictures that these rules do not make are
+// the rows of drawn-as.mjs: each is the picture that this file makes for another shape, with the line of its frame
+// in the shape's own colour. A picture is made of four answers:
 //
 //   FRAME   what the thing is     the catalogue's kind where it says so (a store is a drum in any family),
 //                                 else the family's frame; the few exceptions are written down in FRAME_OF
@@ -27,6 +29,7 @@ import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { TECH } from '../../src/name.mjs'
 import { loadArt } from '../lib/art.mjs'
+import { copies, drawnAsWords, drawnByRules } from './drawn-as.mjs'
 import { squint, apartIn, ZOOM, ICON } from './schematic-squint.mjs'
 import { styleOf } from './schematic-style.mjs'
 
@@ -1004,8 +1007,8 @@ const pensApart = { lightness: Infinity }
 
 const signs = JSON.parse(fs.readFileSync(path.join(ROOT, 'src/art/signs.json'), 'utf8'))
 const art = await loadArt()
-// What every built-in folder holds: a shape that wears another's picture (src/art/wears.ts) is not drawn here until this set has rows for it.
-const held = new Set(art.check.builtInFolderConcepts().map((concept) => concept.id))
+// What every built-in folder holds: a shape that wears another's picture (src/art/wears.ts) is not drawn here until this set has rows for it, and a shape of drawn-as.mjs is never drawn by these rules.
+const held = drawnByRules(art.check)
 const concepts = art.defaults.CONCEPTS.filter((concept) => tileSize(concept.id) && held.has(concept.id))
 const known = new Set(art.defaults.CONCEPTS.map((concept) => concept.id))
 const listed = (ids) => Object.fromEntries(ids.map((id) => [id, true]))
@@ -1042,6 +1045,10 @@ for (const concept of concepts) {
   if (LETTERS.has(read.sign)) fail(`${concept.id}: "${read.sign}" draws a letter or a digit: give it a line in SIGNS_BY_RULE`)
   pictures.push({ concept, read, ...drawn })
 }
+// The rows of drawn-as.mjs: the part that turns is the LINE of the frame, every place of the other shape's pen.
+const PEN_TURNS = (other) => `"${PENS[pictures.find((p) => p.concept.id === other).read.who].line}"`
+const drawnAs = copies({ ...art, problems: failures, made: (other) => pictures.find((p) => p.concept.id === other)?.svg, part: PEN_TURNS })
+const written = [...pictures.map(({ concept, svg }) => [concept.id, svg]), ...drawnAs]
 await art.close()
 
 // The agent's mark is the agent's alone: no sign of its outline in a frame where a concept carries it.
@@ -1151,15 +1158,15 @@ if (failures.length) {
 }
 
 fs.mkdirSync(OUT, { recursive: true })
-const wanted = new Set(pictures.map((p) => `${p.concept.id}.svg`))
+const wanted = new Set(written.map(([id]) => `${id}.svg`))
 for (const file of fs.readdirSync(OUT)) if (file.endsWith('.svg') && !wanted.has(file)) fs.rmSync(path.join(OUT, file))
 let bytes = 0
-for (const { concept, svg } of pictures) {
-  fs.writeFileSync(path.join(OUT, `${concept.id}.svg`), svg)
+for (const [id, svg] of written) {
+  fs.writeFileSync(path.join(OUT, `${id}.svg`), svg)
   bytes += Buffer.byteLength(svg)
 }
 fs.writeFileSync(MANIFEST_FILE, JSON.stringify(MANIFEST, null, 2) + '\n')
-say(`\nwrote ${pictures.length} pictures (${Math.round(bytes / 1024)} KB) to ${path.relative(ROOT, OUT)} and ${path.relative(ROOT, MANIFEST_FILE)}`)
+say(`\nwrote ${written.length} pictures (${Math.round(bytes / 1024)} KB) to ${path.relative(ROOT, OUT)} and ${path.relative(ROOT, MANIFEST_FILE)}`)
 
 if (STYLE) {
   // Every picture's nearest neighbour among all the others, for each way of looking: the least, the median and the closest pairs.
@@ -1187,6 +1194,7 @@ if (STYLE) {
       pensApart,
       squint: { zoom: neighbours('zoom'), icon: neighbours('icon') },
       bytes,
+      drawnAs: { files: drawnAs.length, words: drawnAsWords(art.defaults, 'the line of its window') },
     }),
   )
 }

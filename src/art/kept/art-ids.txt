@@ -222,6 +222,7 @@ notation/ci-pipeline
 notation/cicd-system
 notation/claude-code
 notation/claude-desktop
+notation/claude-platform
 notation/client
 notation/cloud-session
 notation/code-push
@@ -601,6 +602,7 @@ schematic/ci-pipeline
 schematic/cicd-system
 schematic/claude-code
 schematic/claude-desktop
+schematic/claude-platform
 schematic/client
 schematic/cloud-session
 schematic/code-push
@@ -980,6 +982,7 @@ slate/ci-pipeline
 slate/cicd-system
 slate/claude-code
 slate/claude-desktop
+slate/claude-platform
 slate/client
 slate/cloud-session
 slate/code-push

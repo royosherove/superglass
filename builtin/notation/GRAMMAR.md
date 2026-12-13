@@ -40,7 +40,7 @@ Three things the outlines do not say, so that nobody reads them in:
 - **A stage is a step of a pipeline, a diamond is a gate of its own.** Lint and Security scan pass or stop a change as a test does, and they are chevrons because a pipeline runs them among its stages; a suite of tests and a decision are diamonds because a diagram draws them as a gate the flow goes through.
 - **Size is not rank.** A container has its one size (section 7 has the few steps); rank is said by height.
 
-Zones (the 12 regions of the catalogue) have no file: the app keeps a zone a region.
+Zones (the 19 regions of the catalogue) have no file: the app keeps a zone a region.
 
 ## 2. The colour: which side of the factory (`SIDES`)
 
@@ -60,6 +60,8 @@ A side has a hue and a chroma; its lightness is found, not chosen: the lightest 
 **Colour is a second reading, never the only one.** It mostly repeats what the outline says (a hexagon is green, a bust is rose) and adds something only for a step, a gate and a trigger, where it says who does it, who decides, or **which side the event comes from** (a circle is amber when the factory's own machinery fires it, rose when a person does, teal when it comes from the delivery line, green from an agent, blue from the files an agent reads). It cannot be the only thing that tells two concepts apart: teal and slate, violet and blue, amber and red are one colour to a red-green colour-blind reader (about one man in twelve), and all of them are one grey in print. For that reader the outline, the sign and the name carry everything. So the run stops on two concepts that are **one picture but for the colour**, whether the sign is the same or two signs that are one drawing at 40% (section 5). Allowed (`TWINS`): llm-inference and model, the hosted model of the Models family and the general-purpose one of Architecture.
 
 A picture has two colours: its side's and white. There is no shade, no tint, no outline.
+
+One picture is not made by these rules: Claude Platform is the picture of Claude Code with its face in the colour of its own shape.
 
 ## 3. Which outline a concept gets
 

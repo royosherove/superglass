@@ -18,7 +18,8 @@
 // (src/model/defaults.ts: the concept's family and its basic shape) by the rules below; the sign comes from
 // scripts/themes/glyphs.json, which every generated theme shares; the footprint starts from the concept's
 // picture in `tiles`, which existing diagrams are laid out for. The glyphs are lucide's (ISC License,
-// (c) Lucide Contributors).
+// (c) Lucide Contributors). The pictures that these rules do not make are the rows of drawn-as.mjs: each is the
+// picture that this file makes for another shape, with its face in the shape's own colour.
 //
 // The grammar in words is GRAMMAR.md in the pack, beside the pictures it explains: what each outline and each
 // colour says (the legend a reader learns once), then every rule and every row with its reason. This file
@@ -44,6 +45,7 @@ import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { TECH } from '../../src/name.mjs'
 import { loadArt } from '../lib/art.mjs'
+import { copies, drawnAsWords, drawnByRules } from './drawn-as.mjs'
 import { grammar } from './notation-grammar.mjs'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
@@ -955,8 +957,8 @@ const named = (name, list) => list.some((item) => (item.endsWith('*') ? name.sta
 
 const colours = Object.fromEntries(Object.entries(SIDES).map(([side, tone]) => [side, sideColour(tone)]))
 
-// What every built-in folder holds: a shape that wears another's picture (src/art/wears.ts) is not drawn here until this set has rows for it.
-const held = new Set(check.builtInFolderConcepts().map((concept) => concept.id))
+// What every built-in folder holds: a shape that wears another's picture (src/art/wears.ts) is not drawn here until this set has rows for it, and a shape of drawn-as.mjs is never drawn by these rules.
+const held = drawnByRules(check)
 const concepts = []
 for (const concept of defaults.CONCEPTS) {
   const tile = path.join(tilesDir, `${concept.id}.svg`)
@@ -1161,6 +1163,9 @@ for (const c of concepts) {
   if (!read.artwork || read.problems.length) problems.push(`${c.id}: not sound artwork: ${read.problems.join(' ')}`)
   files.set(`${PICTURES}/${c.id}.svg`, text)
 }
+// The rows of drawn-as.mjs: the part that turns is the FACE, in the colour of the other shape's side.
+const FACE_TURNS = (other) => `fill="${colours[concepts.find((c) => c.id === other).side]}" data-raise="1"`
+for (const [id, text] of copies({ defaults, parse, problems, made: (other) => files.get(`${PICTURES}/${other}.svg`), part: FACE_TURNS })) files.set(`${PICTURES}/${id}.svg`, text)
 files.set(MANIFEST_FILE, JSON.stringify(MANIFEST, null, 2) + '\n')
 if (process.env.NOTATION_ALIKE) {
   // To choose a sign before the run stops on it: the weight of each name, and how alike every two are at 40%.
@@ -1296,6 +1301,7 @@ try {
       pictures: PICTURES,
       concepts,
       zones,
+      drawnAs: drawnAsWords(defaults, 'its face'),
       table,
       colours: colourFacts,
       tables: { SIDES, FAMILIES, KIND_SAYS, ROWS, OWN, NEVER_DRAWN, TURNED, SIGNS, SAME_SIGN, TWINS, HARNESS_KINDS, CONTAINERS, LADDER },

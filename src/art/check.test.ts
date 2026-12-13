@@ -3,7 +3,6 @@ import { builtInFolderConcepts, checkIconSet, readIconSet, SET_RULES, setCounts 
 import { drawableConcepts } from './grammar'
 import { parseArtwork, ROOT_SAYS, serializeArtwork } from './parse'
 import { packArtwork, registerShapeTheme, shapeThemes } from './registry'
-import { hasDrawnClaudePlatform } from '../testing/namedServices'
 import { filesOfSet } from './testing/setFiles'
 import { wearsPictureOf } from './wears'
 
@@ -31,18 +30,18 @@ describe('the files a built-in folder holds', () => {
   it('are those of the concepts a set can draw, but for the ones that wear another\'s picture, and the four that are kept and never shown, in the catalogue\'s order', () => {
     const ids = builtInFolderConcepts().map((concept) => concept.id)
     const drawable = drawableConcepts().map((concept) => concept.id)
-    expect(ids).toHaveLength(193)
+    expect(ids).toHaveLength(194)
     expect(ids.filter((id) => !drawable.includes(id)).sort()).toEqual(['aws-context', 'bedrock', 'codepipeline', 'sagemaker-endpoint'])
     expect(ids.filter((id) => drawable.includes(id))).toEqual(drawable.filter((id) => wearsPictureOf(id) === undefined))
     expect(Object.keys(filesOfSet('slate')).sort()).toEqual([...ids].sort())
   })
 
-  it('are, in Icon tiles, those and one more for each shape of Kiro, of Strands, of the abstract bindings and of the Open Factory Spec, and for Claude Platform: shapes that it has drawn and that wear another\'s picture in a set that has not drawn them', () => {
+  it('are, in Icon tiles, those and one more for each shape of Kiro, of Strands, of the abstract bindings and of the Open Factory Spec: shapes that it has drawn and that wear another\'s picture in a set that has not drawn them', () => {
     const ids = builtInFolderConcepts().map((concept) => concept.id)
     const files = Object.keys(filesOfSet('tiles'))
     expect(ids.filter((id) => !files.includes(id))).toEqual([])
     const more = files.filter((id) => !ids.includes(id)).sort()
-    expect(more).toEqual(['abstract-definition', 'abstract-gate-binding-change', 'abstract-gate-deploy', 'abstract-gate-merge', 'abstract-gate-production-action', 'abstract-gate-spec', 'abstract-slot', 'abstract-station-accept', 'abstract-station-build', 'abstract-station-intake', 'abstract-station-learn', 'abstract-station-release', 'abstract-station-specify', 'abstract-station-verify', 'claude-platform', 'kiro-acp', 'kiro-crew', 'kiro-headless', 'kiro-mobile', 'kiro-vscode', 'open-factory-automation', 'open-factory-benchmark', 'open-factory-configuration', 'open-factory-end', 'open-factory-foreman', 'open-factory-gate', 'open-factory-runner', 'open-factory-scorer', 'open-factory-stage', 'open-factory-start', 'open-factory-webhook', 'open-factory-worker', 'strands-decider', 'strands-evals', 'strands-factory', 'strands-harness', 'strands-harness-sdk', 'strands-labs', 'strands-shell', 'strands-stash'])
+    expect(more).toEqual(['abstract-definition', 'abstract-gate-binding-change', 'abstract-gate-deploy', 'abstract-gate-merge', 'abstract-gate-production-action', 'abstract-gate-spec', 'abstract-slot', 'abstract-station-accept', 'abstract-station-build', 'abstract-station-intake', 'abstract-station-learn', 'abstract-station-release', 'abstract-station-specify', 'abstract-station-verify', 'kiro-acp', 'kiro-crew', 'kiro-headless', 'kiro-mobile', 'kiro-vscode', 'open-factory-automation', 'open-factory-benchmark', 'open-factory-configuration', 'open-factory-end', 'open-factory-foreman', 'open-factory-gate', 'open-factory-runner', 'open-factory-scorer', 'open-factory-stage', 'open-factory-start', 'open-factory-webhook', 'open-factory-worker', 'strands-decider', 'strands-evals', 'strands-factory', 'strands-harness', 'strands-harness-sdk', 'strands-labs', 'strands-shell', 'strands-stash'])
     for (const id of more) expect(wearsPictureOf(id), id).toBeDefined()
   })
 })
@@ -50,11 +49,11 @@ describe('the files a built-in folder holds', () => {
 describe('the seven sets the app ships', () => {
   const sets = shapeThemes().filter((theme) => theme.id !== 'classic')
 
-  it('pass the check an added set passes: Icon tiles with its 233 files, a set that has drawn Claude Platform with 194, every other set with 193', () => {
+  it('pass the check an added set passes: Icon tiles with its 233 files, every other set with 194', () => {
     expect(sets.map((theme) => theme.id)).toEqual(['tiles', 'notation', 'schematic', 'slate', 'pictograms', 'factory-floor', 'silhouettes'])
     for (const theme of sets) {
       const pictures = filesOfSet(theme.id)
-      expect(Object.keys(pictures), theme.id).toHaveLength(theme.id === 'tiles' ? 233 : hasDrawnClaudePlatform(theme.id) ? 194 : 193)
+      expect(Object.keys(pictures), theme.id).toHaveLength(theme.id === 'tiles' ? 233 : 194)
       expect(checkIconSet({ pictures }, { builtIn: true }), theme.id).toEqual([])
     }
   })

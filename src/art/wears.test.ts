@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { CONCEPTS, conceptById, conceptLook } from '../model/defaults'
-import { CLAUDE_PLATFORM_DRAWN, TILE_NOT_DRAWN_YET } from '../testing/namedServices'
+import { TILE_NOT_DRAWN_YET } from '../testing/namedServices'
 import { builtInFolderConcepts } from './check'
 import { drawableConcepts } from './grammar'
 import { CLASSIC_THEME, packArtIds, packArtwork, registerShapeTheme, shapeThemes, themeArtId } from './registry'
@@ -24,7 +24,7 @@ const SETS = shapeThemes().filter((theme) => theme.id !== CLASSIC_THEME)
 registerShapeTheme({ id: 'wears-few', name: 'Few', description: '' }, { 'kiro-web': picture('#112233') })
 
 describe('a concept that not every set has drawn yet', () => {
-  it('is one of sixty-three, each a concept a set can draw that wears the picture of one a set has drawn', () => {
+  it('is one of sixty-two, each a concept a set can draw that wears the picture of one a set has drawn', () => {
     expect(WEARERS.map((concept) => `${concept.id} wears ${wearsPictureOf(concept.id)}`)).toEqual([
       'openclaw wears always-on-agent',
       'nemoclaw wears always-on-agent',
@@ -39,7 +39,6 @@ describe('a concept that not every set has drawn yet', () => {
       'strands-factory wears cloud-session',
       'strands-harness wears terminal-agent',
       'strands-harness-sdk wears terminal-agent',
-      'claude-platform wears llm-inference',
       'strands-decider wears decision-model',
       'strands-stash wears file-context',
       'notion wears spec',
@@ -133,11 +132,10 @@ describe('a concept that not every set has drawn yet', () => {
     expect(themeArtId('x-wears-away', 'strands-box')).toBeNull()
   })
 
-  it('has a file of its own in Icon tiles where it is a shape of Kiro, of Strands, of the abstract bindings or of the Open Factory Spec, or Claude Platform; Claude Platform has one in each other set that has drawn it, and no other shape has', () => {
+  it('has a file of its own in Icon tiles where it is a shape of Kiro, of Strands, of the abstract bindings or of the Open Factory Spec, and no other shape has', () => {
     const own = packArtIds().filter((id) => WEARERS.some((concept) => id.endsWith(`/${concept.id}`)))
     const inIconTiles = WEARERS.filter((concept) => concept.id !== 'linked-diagram' && !TILE_NOT_DRAWN_YET.includes(concept.id)).map((concept) => `tiles/${concept.id}`)
-    const inOtherSets = CLAUDE_PLATFORM_DRAWN.filter(({ set }) => set !== 'tiles').map(({ set }) => `${set}/claude-platform`)
-    expect(own.sort()).toEqual([...inIconTiles, ...inOtherSets].sort())
+    expect(own.sort()).toEqual(inIconTiles.sort())
     for (const id of own) {
       const [set, concept] = id.split('/')
       expect(packArtwork(id), id).not.toEqual(packArtwork(`${set}/${wearsPictureOf(concept)}`))

@@ -41,7 +41,7 @@ const tally = (items, key) => {
 }
 
 /** The text. `facts`: the generator's constants (`is`), its tables (`tables`), its pictures and what it measured. */
-export function styleOf({ is, tables, pictures, pens, pensApart, squint, bytes }) {
+export function styleOf({ is, tables, pictures, pens, pensApart, squint, bytes, drawnAs }) {
   const { FAMILY, KIND_FRAME, FRAME_OF, WHO_OF, TRANSIENT, HEIGHT, KINDS, SAME_THING, NEVER_DRAWN, PLAIN, SIGNS_BY_RULE, ALIKE } = tables
   const byId = new Map(pictures.map((p) => [p.id, p]))
   const frames = Object.keys(FRAME_WORDS)
@@ -69,7 +69,7 @@ export function styleOf({ is, tables, pictures, pens, pensApart, squint, bytes }
     '| **Line** (solid or dashed) | how long it lives | a written list (`TRANSIENT`) |',
     "| **Sign** (the symbol inside) | which one it is | `scripts/themes/glyphs.json`, shared by every generated set; this set's own rules where it draws another (`KINDS`, `NEVER_DRAWN`, `SIGNS_BY_RULE`) |",
     '',
-    `Made by \`scripts/themes/schematic.mjs\` into \`builtin/schematic/iconSet/\` (${pictures.length} files, ${Math.round(bytes / 1024)} KB; ${files === pictures.length ? 'no two files are the same' : `${files} different files`},`,
+    `Made by \`scripts/themes/schematic.mjs\` into \`builtin/schematic/iconSet/\` (${pictures.length + drawnAs.files} files, ${Math.round(bytes / 1024)} KB; ${files === pictures.length ? 'no two files are the same' : `${files} different files`},`,
     `and ${distinct} pictures differ by frame, pen, line or sign); no file is drawn by hand. A new concept needs a line in`,
     'glyphs.json and nothing in the generator, unless one of the checks below stops the run and says which rule its',
     'sign breaks.',
@@ -147,6 +147,7 @@ export function styleOf({ is, tables, pictures, pens, pensApart, squint, bytes }
     const ids = Object.entries(WHO_OF).filter(([, [w]]) => w === who).map(([id]) => id)
     say(`| ${pen.name} | \`${pen.line}\` | \`${pen.plate}\` | ${pen.means} | ${count(who)} | ${families.length > 6 ? 'every other family' : list(families) || 'none'} | ${list(ids) || 'none'} |`)
   }
+  say('', drawnAs.words)
   const range = (key) => {
     const values = Object.values(pens).map((pen) => pen.seen[key])
     return `${fixed(Math.min(...values))} to ${fixed(Math.max(...values))}`

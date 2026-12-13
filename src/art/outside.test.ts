@@ -8,7 +8,6 @@ import type { ArchDocument, NodeItem } from '../model/types'
 import { parseDocument, serializeDocument } from '../model/validate'
 import { loadSample } from '../samples'
 import { useDoc } from '../store/docStore'
-import { hasDrawnClaudePlatform } from '../testing/namedServices'
 import {
   isFormerFill,
   isOfficialArt,
@@ -312,10 +311,10 @@ describe('the seven sets come in through the same call', () => {
     expect(shapeThemes().map((theme) => theme.name)).toEqual([
       'Icon tiles', 'Notation', 'Schematic', 'Slate', 'Pictograms', 'Factory floor', 'Silhouettes', 'Classic shapes',
     ])
-    // 233 files in Icon tiles, 194 in a set that has drawn Claude Platform, 193 in every other; four of a set's are never shown (AWS's own picture is drawn in their place).
+    // 233 files in Icon tiles, 194 in every other set; four of a set's are never shown (AWS's own picture is drawn in their place).
     const ids = packArtIds()
-    for (const theme of shapeThemes().slice(0, -1)) expect(ids.filter((id) => id.startsWith(`${theme.id}/`)), theme.id).toHaveLength(theme.id === 'tiles' ? 229 : hasDrawnClaudePlatform(theme.id) ? 190 : 189)
-    expect(ids).toHaveLength(1366)
+    for (const theme of shapeThemes().slice(0, -1)) expect(ids.filter((id) => id.startsWith(`${theme.id}/`)), theme.id).toHaveLength(theme.id === 'tiles' ? 229 : 190)
+    expect(ids).toHaveLength(1369)
   })
 })
 

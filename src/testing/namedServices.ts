@@ -17,21 +17,20 @@ export const NAMED_SERVICES: readonly { id: string; name: string; like: string; 
 ]
 
 /**
- * The icon sets that have drawn Claude Platform, each by its folder: the picture is that set's own picture of
- * Claude Code in other colours. `turns` is the value of Claude Code's file that takes Claude Platform's own colour.
+ * How each icon set draws Claude Platform, by the set's folder: the picture is that set's own picture of
+ * Claude Code in other colours. `turns` is the words of Claude Code's file whose colour becomes Claude Platform's own, at every place they stand.
  * `frame`, where a set has one, is one more part, named by the words that begin its outline, whose value `turns`
- * takes the colour of Claude Code. A set that is not here shows the picture of Icon tiles. One more set joins by
- * one line.
+ * takes the colour of Claude Code. Every icon set has its line.
  */
 export const CLAUDE_PLATFORM_DRAWN: readonly { set: string; turns: string; frame?: { part: string; turns: string } }[] = [
   { set: 'tiles', turns: 'fill="#0d1626"' },
   { set: 'factory-floor', turns: 'fill="#d97757"', frame: { part: 'd="M1 4.5', turns: 'fill="#2b303b"' } },
   { set: 'pictograms', turns: 'fill="#d97757"' },
   { set: 'silhouettes', turns: 'fill="#b5522f"', frame: { part: 'd="M1.25 21', turns: 'fill="#863d23"' } },
+  { set: 'notation', turns: 'fill="#8760ca" data-raise="1"' },
+  { set: 'schematic', turns: '"#048254"' },
+  { set: 'slate', turns: 'fill="#eab3ff"' },
 ]
-
-/** Whether an icon set has drawn Claude Platform: its folder then holds one file more than the folder of a set that has not. */
-export const hasDrawnClaudePlatform = (set: string): boolean => CLAUDE_PLATFORM_DRAWN.some((drawn) => drawn.set === set)
 
 
 /**

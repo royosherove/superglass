@@ -26,7 +26,7 @@ function grouped(items, key) {
   return groups
 }
 
-export function grammar({ manifest, pictures, concepts, zones, table, colours, tables, limits, median, asItIs, alike, twoNames, wide, narrow }) {
+export function grammar({ manifest, pictures, concepts, zones, drawnAs, table, colours, tables, limits, median, asItIs, alike, twoNames, wide, narrow }) {
   const { SIDES, FAMILIES, KIND_SAYS, ROWS, OWN, NEVER_DRAWN, TURNED, SIGNS, SAME_SIGN, TWINS, HARNESS_KINDS, CONTAINERS, LADDER } = tables
   const L = limits
   const byId = new Map(concepts.map((c) => [c.id, c]))
@@ -111,6 +111,7 @@ export function grammar({ manifest, pictures, concepts, zones, table, colours, t
     }`,
   )
   say("A picture has two colours: its side's and white. There is no shade, no tint, no outline.")
+  say(drawnAs)
 
   /* ------------------------------------------------- 3. which outline */
 

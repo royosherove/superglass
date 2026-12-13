@@ -10,7 +10,7 @@ a picture, and each has one channel of its own:
 | **Line** (solid or dashed) | how long it lives | a written list (`TRANSIENT`) |
 | **Sign** (the symbol inside) | which one it is | `scripts/themes/glyphs.json`, shared by every generated set; this set's own rules where it draws another (`KINDS`, `NEVER_DRAWN`, `SIGNS_BY_RULE`) |
 
-Made by `scripts/themes/schematic.mjs` into `builtin/schematic/iconSet/` (193 files, 180 KB; no two files are the same,
+Made by `scripts/themes/schematic.mjs` into `builtin/schematic/iconSet/` (194 files, 181 KB; no two files are the same,
 and 192 pictures differ by frame, pen, line or sign); no file is drawn by hand. A new concept needs a line in
 glyphs.json and nothing in the generator, unless one of the checks below stops the run and says which rule its
 sign breaks.
@@ -93,6 +93,8 @@ family for what it is used with, not for what it is, has the frame of what it is
 | green | `#048254` | `#cff2de` | a model or an agent does it | 52 | Agents, Agent processes, Harnesses, Models | agent-step, custom-agent, agent, model, decision-model, evaluator, agent-handoff |
 | orchid | `#a94dc3` | `#ebd8f1` | a person does it | 15 | People | approval-gate, human-step, manual-run, chat-message, incoming-email, kill-switch |
 | red | `#cb3904` | `#fed7bd` | something is wrong | 3 | none | failed-build, alarm, production-issue |
+
+One picture is not made by these rules: Claude Platform is the picture of Claude Code with the line of its window in the colour of its own shape.
 
 **One rule for the exceptions:** a step, a gate, a trigger or a safeguard takes the pen of who does it, decides
 it, fires it or works it. So `incoming-email` is a person's as `chat-message` is (someone writes it), `kill-switch`

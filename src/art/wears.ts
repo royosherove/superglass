@@ -51,7 +51,6 @@ const WEARS: ReadonlyMap<string, string> = new Map([
   ['github-issues', 'task-board'],
   ['notion', 'spec'],
   ['e2b', 'computer'],
-  ['claude-platform', 'llm-inference'],
   ['octopus-deploy', 'deploy'],
   ['datadog', 'monitoring'],
   ['cloudflare-workers', 'function'],

@@ -530,6 +530,9 @@ test('the card “Abstract factories with phases” is the second of three under
   expect(errors).toEqual([])
 })
 
+/** The cards of the tab “Loop engineering”, by their names, in their order. */
+const LOOP_CARDS = ['One change, five loops', 'The inner loop', 'Who fixes a failed run', 'Which changes wait for a person']
+
 test('the card “One change, five loops” stands first under “Loop engineering”, the tab after “Factory specs”; it opens its drawing in the flat view by itself from a stage in 3D, with five loops drawn', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 })
   const errors = await openApp(page, 'sample=tiny&mode=3d')
@@ -538,7 +541,7 @@ test('the card “One change, five loops” stands first under “Loop engineeri
   await expect(tabs(page).nth(3)).toHaveText('Loop engineering')
   await tabs(page).nth(3).click()
   const cards = page.locator(`${DIALOG} .ex-card`)
-  await expect(cards.locator('.ex-card__name')).toHaveText(['One change, five loops', 'The inner loop', 'Who fixes a failed run'])
+  await expect(cards.locator('.ex-card__name')).toHaveText(LOOP_CARDS)
   const card = cards.filter({ hasText: 'One change, five loops' })
   await expect(card.locator('.ex-card__meta')).toHaveText('1 layer, 10 shapes')
   await card.click()
@@ -556,7 +559,7 @@ test('the card “The inner loop” stands second under “Loop engineering”; 
   await page.keyboard.press('ControlOrMeta+Alt+o')
   await tabs(page).filter({ hasText: 'Loop engineering' }).click()
   const cards = page.locator(`${DIALOG} .ex-card`)
-  await expect(cards.locator('.ex-card__name')).toHaveText(['One change, five loops', 'The inner loop', 'Who fixes a failed run'])
+  await expect(cards.locator('.ex-card__name')).toHaveText(LOOP_CARDS)
   const card = cards.filter({ hasText: 'The inner loop' })
   await expect(card.locator('.ex-card__meta')).toHaveText('1 layer, 12 shapes')
   await card.click()
@@ -574,7 +577,7 @@ test('the card “Who fixes a failed run” stands third under “Loop engineeri
   await page.keyboard.press('ControlOrMeta+Alt+o')
   await tabs(page).filter({ hasText: 'Loop engineering' }).click()
   const cards = page.locator(`${DIALOG} .ex-card`)
-  await expect(cards.locator('.ex-card__name')).toHaveText(['One change, five loops', 'The inner loop', 'Who fixes a failed run'])
+  await expect(cards.locator('.ex-card__name')).toHaveText(LOOP_CARDS)
   const card = cards.filter({ hasText: 'Who fixes a failed run' })
   await expect(card.locator('.ex-card__meta')).toHaveText('2 phases, 1 layer, 11 shapes')
   await card.click()
@@ -596,6 +599,24 @@ test('the card “Who fixes a failed run” stands third under “Loop engineeri
   await expect.poll(phase).toBe('By an agent')
   await viewAtRest(page)
   await expect.poll(() => homeLoopCount(page)).toBe(3)
+  expect(errors).toEqual([])
+})
+
+test('the card “Which changes wait for a person” stands fourth under “Loop engineering”; it opens its drawing in the flat view by itself from a stage in 3D, with two loops drawn', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  const errors = await openApp(page, 'sample=tiny&mode=3d')
+  await page.keyboard.press('ControlOrMeta+Alt+o')
+  await tabs(page).filter({ hasText: 'Loop engineering' }).click()
+  const cards = page.locator(`${DIALOG} .ex-card`)
+  await expect(cards.locator('.ex-card__name')).toHaveText(LOOP_CARDS)
+  const card = cards.filter({ hasText: 'Which changes wait for a person' })
+  await expect(card.locator('.ex-card__meta')).toHaveText('1 layer, 9 shapes')
+  await card.click()
+  await expect(page.locator(DIALOG)).toHaveCount(0)
+  await expect.poll(() => drawingName(page)).toBe('Which changes wait for a person')
+  await expect.poll(() => page.evaluate(() => window.__app.useUI.getState().viewMode as string)).toBe('2d')
+  await viewAtRest(page)
+  await expect.poll(() => homeLoopCount(page)).toBe(2)
   expect(errors).toEqual([])
 })
 

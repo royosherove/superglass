@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- The tab "Loop engineering" (File, Browse examples) has a fourth example: "Which changes wait for a person" shows a
+  reviewer agent that answers every pull request within minutes, and a rule that sends a low-risk change straight on
+  to the merge queue and any other change to a person, which can take hours.
 - When a dialog opens while the app is listening, the microphone pauses and the sign says why. Close the dialog and
   press the microphone to go on.
 - In AI factory, on a drawing marked "A picture, not a factory", Space moves the loops and starts no run: no piece
@@ -41,8 +44,8 @@
 - The tab "Loop engineering" (File, Browse examples) has a second example: "The inner loop" shows the checks
   a coding agent runs in its own session, each on a loop that answers within seconds, beside the slower
   loops out to CI and to a person.
-- In the icon sets Factory floor, Pictograms and Silhouettes, Claude Platform is drawn like Claude Code in other
-  colours, as in Icon tiles, so you can tell the two apart at a glance. Choose a set in the Library under Icon set.
+- In every icon set, Claude Platform is drawn like Claude Code in other colours, so you can tell the two apart at a
+  glance. Choose a set in the Library under Icon set.
 - In the example "A bike share in three levels" under "C4", open Bike share to see its containers: the rider's
   app, the workshop page, the gateway, the queue, the two services and the database are now drawn with the
   picture of their kind from the Architecture pack, each with its C4 words. Choose another icon set and they

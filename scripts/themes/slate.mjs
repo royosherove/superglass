@@ -1,5 +1,7 @@
 #!/usr/bin/env node
-// Slate: quiet slate tiles with one white line sign, made from rules. Nothing here is drawn by hand.
+// Slate: quiet slate tiles with one white line sign, made from rules. Nothing here is drawn by hand. The pictures
+// that these rules do not make are the rows of drawn-as.mjs: each is the picture that this file makes for another
+// shape, with its band in the shape's own colour.
 //
 //   node scripts/themes/slate.mjs [--list]     writes builtin/slate/iconSet/<concept id>.svg and builtin/slate/superglass-pack.json
 //
@@ -31,6 +33,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { TECH } from '../../src/name.mjs'
 import { loadArt } from '../lib/art.mjs'
+import { copies, drawnByRules } from './drawn-as.mjs'
 import { GLYPH, LINE, glyph } from './slate-glyph.mjs'
 import { SIGHTS, apart, contrast, lab, likeness, sampled } from './slate-measure.mjs'
 
@@ -590,8 +593,8 @@ for (const d of distances) {
 const pictured = new Set(fs.readdirSync(TILES).filter((f) => f.endsWith('.svg')).map((f) => f.slice(0, -4)))
 const files = new Map()
 const rows = []
-// What every built-in folder holds: a shape that wears another's picture (src/art/wears.ts) is not drawn here until this set has rows for it.
-const held = new Set(check.builtInFolderConcepts().map((concept) => concept.id))
+// What every built-in folder holds: a shape that wears another's picture (src/art/wears.ts) is not drawn here until this set has rows for it, and a shape of drawn-as.mjs is never drawn by these rules.
+const held = drawnByRules(check)
 for (const concept of defaults.CONCEPTS) {
   if (!pictured.has(concept.id) || !held.has(concept.id)) continue // a region: Icon tiles does not draw it, and it stays a region in the app
   const id = concept.id
@@ -650,6 +653,9 @@ for (const concept of defaults.CONCEPTS) {
     grows: Math.max(W / was.width - 1, D / was.depth - 1),
   })
 }
+// The rows of drawn-as.mjs: the part that turns is the BAND, in the colour that the other shape's band has.
+const BAND_TURNS = (other) => `fill="${PALETTE[rows.find((r) => r.id === other).colour]}" data-role="body"`
+for (const [id, text] of copies({ defaults, parse, problems, made: (other) => files.get(`${other}.svg`), part: BAND_TURNS })) files.set(`${id}.svg`, text)
 await close()
 
 /* ------------------------------------------------------------------ the rules about signs */
@@ -815,4 +821,4 @@ console.log(`  ${faces.map((f) => `${f.group}: ${f.face.sign}`).join(' · ')}`)
 console.log(`\nGlyphs taken otherwise than the shared table says (${Object.keys(GLYPH_OF).length}):`)
 table(Object.entries(GLYPH_OF).map(([id, [to, from, why]]) => [id, `${from} → ${to}`, why]))
 console.log(`\nThe description: ${MANIFEST.about.length} characters (at most ${DESCRIPTION_MOST}, which is two lines where a theme is chosen)`)
-console.log(`\n${rows.length} pictures in ${path.relative(ROOT, OUT)} and ${path.relative(ROOT, MANIFEST_FILE)}: ${(bytes / 1024).toFixed(0)} KB, ${written} written, ${removed} removed`)
+console.log(`\n${files.size} pictures in ${path.relative(ROOT, OUT)} and ${path.relative(ROOT, MANIFEST_FILE)}: ${(bytes / 1024).toFixed(0)} KB, ${written} written, ${removed} removed`)

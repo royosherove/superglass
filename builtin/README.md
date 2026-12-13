@@ -255,9 +255,9 @@ by hand.
 
 1. Make `builtin/<id>/` (lower-case letters, digits and hyphens) with a small file, `superglass-pack.json`, like the
    one above, and give `order` the place the set takes in the list.
-2. Draw `builtin/<id>/iconSet/<concept id>.svg`. The sets here each hold the same 193 files: `slate/iconSet/`
-   shows which. Some hold more, for shapes that wear another's picture in a set that has not drawn them:
-   `tiles/iconSet/` holds 40 more, and `factory-floor/`, `pictograms/` and `silhouettes/` hold one more each.
+2. Draw `builtin/<id>/iconSet/<concept id>.svg`. The sets here each hold the same 194 files: `slate/iconSet/`
+   shows which. `tiles/iconSet/` holds 39 more, for shapes that wear another's picture in a set that has not
+   drawn them.
 3. `node scripts/art-check.mjs builtin/<id>/iconSet` holds the files to the artwork format, and
    `node scripts/art-sheet.mjs builtin/<id>/iconSet --out tmp/<id>.png` draws them all on one sheet, as the app
    draws them.

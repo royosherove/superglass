@@ -26,6 +26,7 @@ import { layeredSystem } from './layeredSystem'
 import { failedRun } from './loops/failedRun'
 import { fiveLoops } from './loops/fiveLoops'
 import { innerLoop } from './loops/innerLoop'
+import { reviewByRisk } from './loops/reviewByRisk'
 import { TICKET_LINE_NAME, ticketLine } from './openFactory/ticketLine'
 import { aiSoftwareFactory } from './softwareFactory'
 import { homeLoops, kitchen, nestedHomeLoops, playingHomeLoops, tiny } from './testing'
@@ -354,6 +355,15 @@ const REGISTRY: Sample[] = [
     // Loops on one sheet are read from above: it opens in the flat view.
     opens: { mode: '2d' },
     build: failedRun,
+  },
+  {
+    id: 'review-by-risk',
+    name: 'Which changes wait for a person',
+    description: 'A reviewer agent answers every pull request within minutes, and only a change that is not low in risk waits for a person, which can take hours.',
+    category: 'loop-engineering',
+    // Loops on one sheet are read from above: it opens in the flat view.
+    opens: { mode: '2d' },
+    build: reviewByRisk,
   },
   {
     id: 'line-to-finish',

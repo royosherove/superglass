@@ -3,7 +3,7 @@ import { startDiagram } from '../builder'
 import type { LinkSpec } from '../builder'
 import { explain } from '../explain'
 import { background, layerTint } from '../palette'
-import { credit, creditSaid, rings, textLine } from './kit'
+import { credit, creditSaid, READS, rings, textLine } from './kit'
 
 /**
  * "Who fixes a failed run": one row from the push to the merge queue and, in two phases, the loops that fix a
@@ -39,8 +39,8 @@ const FIXERS = [
   ['checker', 'verifier-agent', 'Checker agent', 360],
 ] as const
 
-/** The fixer agent reads the runbook: a dotted connector, and nothing travels along it. */
-const reads: LinkSpec = { from: 'e', to: 'w', style: { dash: 'dotted' }, flow: { enabled: false }, phase: WITH_FIXER }
+/** The fixer agent reads the runbook, from the phase that brings them. */
+const reads: LinkSpec = { ...READS, phase: WITH_FIXER }
 
 export function failedRun(theme?: string): ArchDocument {
   const d = startDiagram('Who fixes a failed run', { background: background('blueprint'), shapeTheme: theme, picture: true })

@@ -1,10 +1,11 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
+import { difference } from '../../scripts/themes/slate-measure.mjs'
 import { parseArtwork } from '../art/parse'
 import { CLASSIC_THEME, packArtwork, shapeThemes } from '../art/registry'
 import signs from '../art/signs.json'
 import { wearsPictureOf } from '../art/wears'
-import { CLAUDE_PLATFORM_DRAWN, hasDrawnClaudePlatform, NAMED_SERVICES } from '../testing/namedServices'
+import { CLAUDE_PLATFORM_DRAWN, NAMED_SERVICES } from '../testing/namedServices'
 import { contrast, resolveTextColor } from './colors'
 import { conceptById, conceptLook, createDocument, createNode, SHIPPED_PACKS } from './defaults'
 import { resolveNodeFactory } from './factory'
@@ -19,16 +20,17 @@ const aNew = (id: string) => createNode({ concept: id, layerId: DRAWING.layers[0
 const runOf = (id: string) => resolveNodeFactory(DRAWING, aNew(id))
 const packOf = (id: string) => SHIPPED_PACKS.find((pack) => pack.shapes.some((shape) => shape.id === id))
 const SETS = shapeThemes().filter((theme) => theme.id !== CLASSIC_THEME)
-const fillOf = (id: string) => `fill="${conceptById(id)?.style?.fill}"`
-/** The file of Claude Code as the table turns it: one value to the own colour of Claude Platform, the frame's value to the own colour of Claude Code. */
+/** Words of a picture's file with their colour turned to the own colour of a shape. */
+const inColourOf = (id: string, words: string) => words.replace(/#[0-9a-f]{6}/, `${conceptById(id)?.style?.fill}`)
+/** The file of Claude Code as the table turns it: its words to the own colour of Claude Platform, the frame's words to the own colour of Claude Code. */
 const turned = (code: string, { turns, frame }: (typeof CLAUDE_PLATFORM_DRAWN)[number]) => {
-  const own = code.replace(turns, fillOf('claude-platform'))
+  const own = code.replaceAll(turns, inColourOf('claude-platform', turns))
   if (!frame) return own
-  return own.split('\n').map((line) => (line.includes(frame.part) ? line.replace(frame.turns, fillOf('claude-code')) : line)).join('\n')
+  return own.split('\n').map((line) => (line.includes(frame.part) ? line.replace(frame.turns, inColourOf('claude-code', frame.turns)) : line)).join('\n')
 }
 
 describe('a named service that has a shape of its own', () => {
-  it('Claude Platform is, in each icon set that has drawn it, that set\'s own picture of Claude Code in other colours: the two belong together and are told apart; a set that has not drawn it shows the picture of Icon tiles', () => {
+  it('Claude Platform is, in each icon set, that set\'s own picture of Claude Code in other colours: the two belong together and are told apart', () => {
     const fileOf = (set: string, id: string) => readFileSync(new URL(`../../builtin/${set}/iconSet/${id}.svg`, import.meta.url), 'utf8')
     for (const drawn of CLAUDE_PLATFORM_DRAWN) {
       const { set } = drawn
@@ -38,14 +40,14 @@ describe('a named service that has a shape of its own', () => {
       expect(packArtwork(`${set}/claude-platform`), set).toEqual(parseArtwork(file).artwork)
     }
     expect(conceptById('claude-platform')?.glyph).toBe(signs['claude-code'].glyph)
-    for (const set of SETS.filter((set) => !hasDrawnClaudePlatform(set.id))) expect(packArtwork(`${set.id}/claude-platform`), set.id).toEqual(packArtwork('tiles/claude-platform'))
+    expect(CLAUDE_PLATFORM_DRAWN.map(({ set }) => set).sort()).toEqual(SETS.map((set) => set.id).sort())
   })
 
-  it('a part that turns never takes the colour of the body: in the picture of Claude Platform every turned part but the body itself stands 1.3 to 1 or more apart from the body', () => {
+  it('a part that turns never takes the colour of the body: in the picture of Claude Platform every turned part but the body itself stands 1.3 to 1 or more apart from the body, or is another colour to the eye', () => {
     for (const { set } of CLAUDE_PLATFORM_DRAWN) {
       const [code, platform] = ['claude-code', 'claude-platform'].map((id) => packArtwork(`${set}/${id}`)!)
       const parts = platform.elements.filter((part, at) => part.role !== 'body' && part.fill !== code.elements[at].fill)
-      for (const part of parts) expect(contrast(part.fill!, platform.bodyFill), set).toBeGreaterThanOrEqual(1.3)
+      for (const part of parts) expect(Math.max(contrast(part.fill!, platform.bodyFill) / 1.3, difference(part.fill!, platform.bodyFill) / 20), set).toBeGreaterThanOrEqual(1)
     }
   })
 

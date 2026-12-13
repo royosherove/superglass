@@ -44,14 +44,14 @@ describe('which pictures have a mark', () => {
     expect([mark?.elements.length, mark?.plates.length, mark?.onPlate.size]).toEqual([1, 1, 1])
   })
 
-  // name: [the sign's ink, the pictures with a sign]. "Schematic": all 193; the four whose edge is a dashed line of
+  // name: [the sign's ink, the pictures with a sign]. "Schematic": all 194; the four whose edge is a dashed line of
   // its own beside a body with no line (two sessions, a preview, a short memory) have the navy sign as the rest.
-  const SIGNED: Record<string, [string, number]> = { notation: ['#ffffff', 190], slate: ['#ffffff', 193], schematic: ['#10233f', 193] }
+  const SIGNED: Record<string, [string, number]> = { notation: ['#ffffff', 191], slate: ['#ffffff', 194], schematic: ['#10233f', 194] }
 
   it.each(Object.entries(SIGNED))('"%s": the sign in the theme\'s one ink is the mark, and the whole tile beside it the ground', (pack, [ink, signed]) => {
     const marks = filesOf(pack).map((file) => ({ file, mark: markOf({ kind: 'art', art: `${pack}/a-picture-of-the-pack` }, file.artwork) }))
-    expect(marks).toHaveLength(193)
-    expect(marks.filter(({ mark }) => mark !== null)).toHaveLength(193)
+    expect(marks).toHaveLength(194)
+    expect(marks.filter(({ mark }) => mark !== null)).toHaveLength(194)
     expect(marks.filter(({ mark }) => mark !== null && mark.elements.length > 0)).toHaveLength(signed)
     for (const { file, mark } of marks) {
       if (!mark) continue

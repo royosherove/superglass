@@ -1,7 +1,7 @@
 import { explainItems } from '../../model/explanation'
 import { createHomeLoop, HOME_LOOP_COLORS, putHomeLoop } from '../../model/homeLoop'
 import type { ArchDocument, Color } from '../../model/types'
-import type { ContentBuilder, Point } from '../builder'
+import type { ContentBuilder, LinkSpec, Point } from '../builder'
 
 /**
  * What the examples of the tab "Loop engineering" share: who answers through a loop and in which colour, the
@@ -46,6 +46,12 @@ export function rings(doc: ArchDocument, loops: readonly Ring[]): ArchDocument {
   }
   return doc
 }
+
+/**
+ * One shape reads another, west to east: a dotted connector, and nothing travels along it. Reading sends nothing
+ * back, so it is no loop.
+ */
+export const READS: LinkSpec = { from: 'e', to: 'w', style: { dash: 'dotted' }, flow: { enabled: false } }
 
 /** A letter's width as a share of the size of its font, on average: enough room for a line of text to fit whole. */
 const LETTER = 0.62

@@ -4,7 +4,6 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { checkIconSet } from '../../art/check'
 import { isOutsideSet, packArtIds, packArtwork, shapeThemes, shapeThemesVersion } from '../../art/registry'
 import { filesOfSet } from '../../art/testing/setFiles'
-import { hasDrawnClaudePlatform } from '../../testing/namedServices'
 import { applyShapeTheme } from '../../model/themes'
 import { parseDocument, serializeDocument } from '../../model/validate'
 import { loadSample } from '../../samples'
@@ -206,8 +205,8 @@ describe('the mechanism\'s test kit over the kind', () => {
       builtIn: () => {
         for (const set of BUILT_IN_SETS.filter((member) => member.id !== 'classic')) {
           const pictures = filesOfSet(set.id)
-          // Icon tiles holds a file for every shape it has drawn; a set that has drawn Claude Platform holds one more than a set that has not.
-          const files = set.id === 'tiles' ? 233 : hasDrawnClaudePlatform(set.id) ? 194 : 193
+          // Icon tiles holds a file for every shape it has drawn; every other set holds the same 194.
+          const files = set.id === 'tiles' ? 233 : 194
           if (Object.keys(pictures).length !== files) throw new Error(`The set "${set.id}" has ${Object.keys(pictures).length} files, not ${files}.`)
           const problems = checkIconSet({ pictures }, { builtIn: true })
           if (problems.length > 0) throw new Error(`The set "${set.id}" does not pass the check: ${problems.join(' ')}`)

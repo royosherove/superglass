@@ -111,6 +111,9 @@ name the usual doer where the catalogue leaves it open: `approval-gate` ("someon
 rose and `evaluator` ("tests, evals or a model acting as judge") is green; whoever draws the other case
 recolours the shape, and the band follows.
 
+One picture is not made by these rules: Claude Platform is the picture of Claude Code with its band in the
+colour of its own shape.
+
 **Cut.** How the band is cut says how the element holds things:
 
 | Band | Meaning | From |
