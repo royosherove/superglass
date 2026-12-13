@@ -1,6 +1,6 @@
 import fs from 'node:fs'
 import { execFileSync } from 'node:child_process'
-import { chmod, cp, lstat, mkdir, mkdtemp, readdir, readFile, rm, stat, symlink, utimes, writeFile } from 'node:fs/promises'
+import { chmod, cp, lstat, mkdir, mkdtemp, readdir, readFile, rename, rm, stat, symlink, utimes, writeFile } from 'node:fs/promises'
 import { request } from 'node:http'
 import { syncBuiltinESMExports } from 'node:module'
 import { tmpdir } from 'node:os'
@@ -1157,12 +1157,73 @@ describe('where a pack came from: `from` of GET /api/packs', () => {
     // One question for the pack with no note; for the one with a note, that question and what packs/.origin is. None for the link.
     expect(ofNotes(names)).toEqual(['.origin', '.origin/hello.json', '.origin/plain.json'])
 
+    // The list above summed the pictures of the pack with a note; this one opens of each pack what a list opens of a pack with no note.
     const files = (await opened(() => listing())).map(inPacks)
-    const taken = (await noted()).files.map((file) => file.path)
-    expect(files.filter((file) => file.startsWith('hello/')).sort()).toEqual(taken.map((file) => `hello/${file}`).sort())
+    expect(files.filter((file) => file.startsWith('hello/')).sort()).toEqual(['hello/shapes/crate.json', 'hello/shapes/router.json', 'hello/superglass-pack.json'])
     expect(files.filter((file) => file.startsWith('.origin'))).toEqual(['.origin/hello.json'])
     // The pack with no note: the files that a list opened before, the small file and the shapes, and no picture.
     expect(files.filter((file) => file.startsWith('plain/')).sort()).toEqual(['plain/shapes/crate.json', 'plain/shapes/router.json', 'plain/superglass-pack.json'])
+  })
+
+  /** What one list opens of the pack `hello` and of its note, as paths in packs/, with where the list says the pack came from. */
+  async function listOpens(): Promise<{ files: string[]; from: PackRow['from'] }> {
+    let rows: PackRow[] = []
+    const files = await opened(async () => void (rows = (await listing()).packs))
+    const ofHello = files.map((file) => path.relative(packs, file)).filter((file) => file.startsWith('hello/') || file.startsWith('.origin'))
+    return { files: ofHello.sort(), from: rows.find((row) => row.id === 'hello')?.from ?? null }
+  }
+  /** What a list opens of a pack with a note whose pictures it summed before: the note, the small file and the shapes. */
+  const NO_PICTURE = ['.origin/hello.json', 'hello/shapes/crate.json', 'hello/shapes/router.json', 'hello/superglass-pack.json']
+  const CRATE = 'hello/icons/crate.svg'
+  const everyFile = async (): Promise<string[]> => ['.origin/hello.json', ...(await noted()).files.map((file) => `hello/${file.path}`)].sort()
+
+  it('opens no picture of a pack with a note at a second list; opens a picture again once it was written over with its size kept, and answers null; and opens it once more when its bytes are laid back, and answers the parts again', async () => {
+    await installed()
+    expect(await listOpens()).toEqual({ files: await everyFile(), from: FROM })
+    expect(await listOpens()).toEqual({ files: NO_PICTURE, from: FROM })
+
+    // Each write lays the time of writing to a value of its own: no row leans on the clock for files.
+    const file = path.join(packs, CRATE)
+    const [bytes, was] = [await readFile(file), await stat(file)]
+    const other = Buffer.from(bytes)
+    other[other.length - 3] ^= 1
+    await writeFile(file, other)
+    await utimes(file, was.atime, new Date(was.mtimeMs + 5_000))
+    expect(await listOpens()).toEqual({ files: [...NO_PICTURE, CRATE].sort(), from: null })
+    expect(await listOpens()).toEqual({ files: NO_PICTURE, from: null })
+
+    await writeFile(file, bytes)
+    await utimes(file, was.atime, new Date(was.mtimeMs + 10_000))
+    expect(await listOpens()).toEqual({ files: [...NO_PICTURE, CRATE].sort(), from: FROM })
+    expect(await listOpens()).toEqual({ files: NO_PICTURE, from: FROM })
+  })
+
+  it('opens a picture again that is another file of the same size, with the same time of writing, under the same name', async () => {
+    await installed()
+    await listOpens()
+    expect(await listOpens()).toEqual({ files: NO_PICTURE, from: FROM })
+
+    const file = path.join(packs, CRATE)
+    const [another, was] = [path.join(root, 'another.svg'), await stat(file)]
+    await writeFile(another, await readFile(file))
+    await utimes(another, was.atime, was.mtime)
+    await rename(another, file)
+
+    expect(await listOpens()).toEqual({ files: [...NO_PICTURE, CRATE].sort(), from: FROM })
+  })
+
+  it('keeps no sum of a pack that a list did not name: once the pack is back in packs/ with the same files, a list opens its pictures again', async () => {
+    await installed()
+    await listOpens()
+    expect(await listOpens()).toEqual({ files: NO_PICTURE, from: FROM })
+
+    const away = path.join(root, 'away')
+    await rm(away, { recursive: true, force: true })
+    await rename(path.join(packs, 'hello'), away)
+    expect((await listing()).packs).toEqual([])
+    await rename(away, path.join(packs, 'hello'))
+
+    expect(await listOpens()).toEqual({ files: await everyFile(), from: FROM })
   })
 
   it('asks no note where one pack is asked for its pictures or its shapes, whatever lies under packs/.origin', async () => {

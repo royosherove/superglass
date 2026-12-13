@@ -147,6 +147,9 @@ export function standingAt(file: string): Stats | null {
   }
 }
 
+/** Whether the system says of two looks at a file what it says of one file that was neither written nor changed between them: its two numbers, its size and its two times. */
+const sameFile = (a: Stats, b: Stats): boolean => a.dev === b.dev && a.ino === b.ino && a.size === b.size && a.mtimeMs === b.mtimeMs && a.ctimeMs === b.ctimeMs
+
 /**
  * The bytes of a plain file of `most` bytes at the most; null for anything else. With `seen`, what a listing
  * said of the file: null too where what is opened is another file than the one that was listed, or was written
@@ -160,7 +163,7 @@ export function bytesOf(file: string, most: number, seen?: Stats): Buffer | null
     opened = openSync(file, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK)
     const info = fstatSync(opened)
     if (!info.isFile() || info.size > most) return null
-    if (seen && (info.dev !== seen.dev || info.ino !== seen.ino || info.size !== seen.size || info.mtimeMs !== seen.mtimeMs || info.ctimeMs !== seen.ctimeMs)) return null
+    if (seen && !sameFile(info, seen)) return null
     const bytes = Buffer.alloc(info.size)
     let read = 0
     while (read < bytes.length) {
@@ -521,29 +524,84 @@ function namesIn(folder: string): string[] | null {
   return names
 }
 
+/** How many bytes a file has, and their SHA-256. */
+interface Sum {
+  bytes: number
+  sha256: string
+}
+
+const sumOf = (bytes: Buffer | null): Sum | null => bytes && { bytes: bytes.length, sha256: sha256Of(bytes) }
+
+/** The sum of a picture, with what the system said of its file when it was read. */
+type KeptSum = Sum & { seen: Stats }
+
+/**
+ * The sums of the pictures of the packs that a list held against their notes, by the folder of the pack and
+ * then by the file: kept in the memory of this process and nowhere else. A pack keeps the files that its note
+ * names now, `ORIGIN_LIMITS.rows` at the most, and a list of the server keeps the packs that it reads,
+ * `PACK_LIMITS.packs` at the most (`keepSumsOf`).
+ */
+const pictureSums = new Map<string, Map<string, KeptSum>>()
+
+/** Drops the kept sums of every pack that a list of packs does not read. */
+function keepSumsOf(packsFolder: string, packs: readonly Standing[]): void {
+  const named = new Set(packs.filter(({ fault }) => fault === null).map(({ id }) => path.join(packsFolder, id)))
+  for (const folder of pictureSums.keys()) if (!named.has(folder)) pictureSums.delete(folder)
+}
+
+/** The kept sums of one pack: those of the files that its note names now, by the files' paths on the disk. */
+function keptSumsOf(folder: string, files: readonly string[]): Map<string, KeptSum> {
+  const before = pictureSums.get(folder)
+  const kept = new Map(files.flatMap((file) => { const sum = before?.get(file); return sum ? [[file, sum] as const] : [] }))
+  pictureSums.set(folder, kept)
+  return kept
+}
+
+/**
+ * The sum of a picture of `most` bytes at the most; null where it cannot be read. The kept sum is taken while a
+ * question that follows no link says of the file what it said when the file was read; else the file is read,
+ * and its sum is kept where the file is the one that was asked and did not change while it was read.
+ */
+function pictureSum(file: string, most: number, kept: Map<string, KeptSum>): Sum | null {
+  const seen = standingAt(file)
+  const before = kept.get(file)
+  if (seen && before && sameFile(before.seen, seen)) return before
+  kept.delete(file)
+  const sum = seen && sumOf(bytesOf(file, most, seen))
+  const after = sum && standingAt(file)
+  if (seen && sum && after && sameFile(seen, after)) kept.set(file, { ...sum, seen })
+  return sum
+}
+
 /**
  * Whether a pack is the one that its note says was installed: it has no fault, its folder holds the files of
  * the note's rows and no other name, the app takes as many files of it as there are rows, and each file has
  * the row's count of bytes and their SHA-256. `read` holds the bytes that the reader of the pack read, by
- * their paths: no file is read a second time, and a file that was not read is read no further than its row says.
+ * their paths: they are summed at every list. A file that the reader did not read, a picture, is read for its
+ * sum no further than its row says, the first time and again once its file moved (`pictureSum`): bytes of a
+ * picture that change while the two numbers, the size and both times of its file stay are taken for unchanged
+ * until the server starts again.
  */
 function asInstalled(pack: ReadPack, folder: string, files: readonly OriginFile[], read: ReadonlyMap<string, Buffer | null>): boolean {
   const taken = (pack.small ? 1 : 0) + pack.pictures.size + [...pack.shapes.files.values()].reduce((sum, { picture }) => sum + (picture ? 2 : 1), 0)
   const names = pack.row.faults.length > 0 || taken !== files.length ? null : namesIn(folder)
   const rows = new Set(files.map((file) => file.path))
+  const onDisk = (named: string): string => path.join(folder, ...named.split('/'))
   if (names === null || names.length !== rows.size || !names.every((name) => rows.has(name))) return false
+  const kept = keptSumsOf(folder, files.map((file) => onDisk(file.path)))
   return files.every(({ path: named, bytes, sha256 }) => {
-    const file = path.join(folder, ...named.split('/'))
-    const there = read.has(file) ? read.get(file) : bytesOf(file, bytes)
-    return there != null && there.length === bytes && sha256Of(there) === sha256
+    const file = onDisk(named)
+    const sum = read.has(file) ? sumOf(read.get(file) ?? null) : pictureSum(file, bytes, kept)
+    return sum !== null && sum.bytes === bytes && sum.sha256 === sha256
   })
 }
 
 /**
  * A pack of a list of packs: read anew, with where it came from. `from` is the parts of the note beside the
- * packs (`packs/.origin/<id>.json`) only while the pack is the one that was installed (`asInstalled`), else
- * null. Only a folder that is read as a pack is asked for its note, and only a list asks: a pack that is asked
- * for its pictures or its shapes, and a folder that is looked at for an install, are read without one.
+ * packs (`packs/.origin/<id>.json`) only while the pack is the one that was installed (`asInstalled`: the note,
+ * the names in its folder, the small file and the shapes are asked anew at every list), else null. Only a
+ * folder that is read as a pack is asked for its note, and only a list asks: a pack that is asked for its
+ * pictures or its shapes, and a folder that is looked at for an install, are read without one.
  */
 export function readListed(packsFolder: string, standing: Standing): ReadPack {
   const note = standing.fault === null ? noteOf(packsFolder, standing.id) : null
@@ -568,6 +626,7 @@ function shippedFolder(): string | null {
 function listPacks(dir: string): PackListing {
   const folder = path.join(dir, PACKS_FOLDER)
   const { packs, left, unread } = standingIn(folder)
+  keepSumsOf(folder, packs)
   return { folder, shipped: shippedFolder(), extensions: path.join(dir, EXTENSIONS_FOLDER), packs: packs.map((standing) => readListed(folder, standing).row), left, unread }
 }
 

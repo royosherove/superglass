@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto'
-import { createReadStream, fstatSync } from 'node:fs'
+import { constants, createReadStream, fstatSync } from 'node:fs'
 import type { Stats } from 'node:fs'
 import { lstat, mkdir, realpath, rename, rm, stat, writeFile } from 'node:fs/promises'
 import path from 'node:path'
@@ -137,19 +137,30 @@ export async function writeDiagramFile(file: string, document: ArchDocument): Pr
   }
 }
 
+/** Opens a file to replace what it holds, or makes it, and follows no link at its name; a system without that flag (Windows) reads it as nothing. */
+const REPLACING = constants.O_WRONLY | constants.O_CREAT | constants.O_TRUNC | constants.O_NOFOLLOW
+
+/** Said of an export whose file is a link, at every door that writes one to a name that was given. */
+const throughALink = (target: string): CliError =>
+  new CliError(`${pathSaid(target)} is a link to another place, and an export is not written through a link, so nothing was written: give the path of the real file.`, EXIT.refused)
+
 /**
  * Writes exported bytes, creating the folder when needed. Returns the absolute path.
  * `replace: false` is for a name that the person did not type: the file is only ever made new.
- * @throws CliError (exit 4) when `replace` is false and something is there already: nothing is written
+ * @throws CliError (exit 4) when `replace` is false and something is there already, or when the name is a link, to a file, a folder or nothing: nothing is written
  */
 export async function writeOutput(file: string, bytes: Uint8Array, { replace }: { replace: boolean } = { replace: true }): Promise<string> {
   const target = path.resolve(file)
   await mkdir(path.dirname(target), { recursive: true })
+  // The look is all that a system without the flag has; elsewhere the open refuses a link that appears after it.
+  if (replace && (await lstat(target).then((found) => found.isSymbolicLink(), () => false))) throw throughALink(target)
   try {
     // 'wx' makes the file or fails in one step, so a file that appears after any look is not written over either.
-    await writeFile(target, bytes, replace ? {} : { flag: 'wx' })
+    await writeFile(target, bytes, { flag: replace ? REPLACING : 'wx' })
   } catch (error) {
-    if (replace || (error as NodeJS.ErrnoException).code !== 'EEXIST') throw error
+    const { code } = error as NodeJS.ErrnoException
+    if (replace && code === 'ELOOP') throw throughALink(target)
+    if (replace || code !== 'EEXIST') throw error
     const there = await lstat(target).then((found) => (found.isDirectory() ? 'folder' : 'file'), () => 'file')
     throw new CliError(`There is already a ${there} at ${pathSaid(target)}, so nothing was written: use --out <file> to name the file yourself (--out replaces a file that is there).`, EXIT.refused)
   }

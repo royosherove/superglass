@@ -9,6 +9,8 @@ import { Button, EmptyState, IconButton, StatusLine } from '../kit'
 import { focusAgentChat, leaveAgentChat } from './actions'
 import { agent, useAgent } from './agent'
 import { useKeyboardStays } from './keyboardStays'
+import { OwnAgentLine, OwnAgentPart } from './OwnAgent'
+import { putOwnAgentAway } from './ownAgentRows'
 import { useWorkingChord } from './run'
 import { canAnswer, harnessInUse } from './store'
 import { putInMessageBox, useViewSuggestions } from './suggestions'
@@ -543,7 +545,9 @@ export function HarnessMissing({ harness, fallback }: { harness: AgentHarness; f
  * Where the open view of the AI factory interface offers its own under the box, that row is the one list
  * (12.4 gives one place), and the empty chat keeps its title and its sentence. Who answers is the header's to
  * say, in its three selects. An agent that cannot answer is said so here as well, at the end, under the things
- * to ask: the line comes and goes under everything else, so choosing an agent moves nothing above it.
+ * to ask: the line comes and goes under everything else, so choosing an agent moves nothing above it. How an
+ * agent of the person's own connects stands first (./OwnAgent.tsx), and as one line above that last line once it
+ * stepped back.
  */
 export function Suggestions() {
   const selected = useUI((s) => s.selection.nodeIds.length + s.selection.edgeIds.length)
@@ -555,6 +559,7 @@ export function Suggestions() {
   const cannot = inUse && !canAnswer(inUse) ? cannotAnswerLine(inUse.name) : null
   return (
     <div className="agent__start">
+      <OwnAgentPart putAway={<PutAway toBox onPutAway={putOwnAgentAway} />} />
       <h3 className="agent__start-title">Build with an agent</h3>
       <p className="agent__start-hint">
         The agent sees the diagram, what you have selected and what you change as you go, and you can keep working
@@ -571,6 +576,7 @@ export function Suggestions() {
           ))}
         </ul>
       )}
+      <OwnAgentLine />
       {/* Last, and cut after three lines: the whole of it for a resting pointer. */}
       {cannot !== null && (
         <p className="agent__start-who" data-agent-who="" title={cannot}>

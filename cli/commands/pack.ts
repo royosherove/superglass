@@ -359,10 +359,11 @@ async function install(ctx: Context, args: Parsed, words: readonly string[]): Pr
   const notInstalled = packs.flatMap((pack, at) => { const planned = does[at]; return planned.does === 'left-out' ? [{ id: pack.row.id, why: planned.why }] : [] })
   const installed: string[] = []
   const replaced: { id: string; to: string }[] = []
+  const originNotKept: string[] = []
   // The files that an install of a pack writes are those that the writer is handed; none of a pack that is not written.
   const written = new Map(toWrite.map(({ pack }) => [pack, pack.files.length]))
   const answer = (asked: 'yes' | 'no' | 'no-terminal' | 'dry-run', last: readonly string[], exit: Outcome['exit']): Outcome => ({
-    json: { ...source.from, folder: into, asked, said, packs: packs.map((pack, at) => ({ ...pack.card, ...does[at], files: written.get(pack) ?? 0 })), installed, replaced, notInstalled },
+    json: { ...source.from, folder: into, asked, said, packs: packs.map((pack, at) => ({ ...pack.card, ...does[at], files: written.get(pack) ?? 0 })), installed, replaced, notInstalled, originNotKept },
     text: last.join('\n'),
     exit,
   })
@@ -412,6 +413,7 @@ async function install(ctx: Context, args: Parsed, words: readonly string[]): Pr
     }
     installed.push(id)
     if (written.moved !== null) replaced.push({ id, to: written.moved })
+    if (written.originNotKept) originNotKept.push(id)
     last.push(INSTALL_SAYS.installed(id), ...(written.moved === null ? [] : [INSTALL_SAYS.replaced(written.moved)]), ...(written.originNotKept ? [INSTALL_SAYS.originNotKept] : []))
   }
   // A folder that was passed over because nobody can be shown its name ends the command 4, unless --only named the packs: the reason is said once more, last.

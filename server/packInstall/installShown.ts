@@ -130,16 +130,16 @@ export function stillAsShown(wanted: readonly Offered[], now: readonly Offer[]):
   return wanted.every(asShown) ? now.filter(({ said }) => wanted.some(({ id }) => id === said.id)) : null
 }
 
-/** What an install wrote, in the three lists of `superglass pack install --json`, and the writer's sentence where it stopped. */
+/** What an install wrote, in the four lists of `superglass pack install --json`, and the writer's sentence where it stopped. */
 export interface Installed {
-  lists: { installed: string[]; replaced: { id: string; to: string }[]; notInstalled: { id: string; why: string }[] }
+  lists: { installed: string[]; replaced: { id: string; to: string }[]; notInstalled: { id: string; why: string }[]; originNotKept: string[] }
   stopped: string | null
 }
 
 /** Writes the packs one after another, each with the note of where it came from. The first that the writer refuses ends the install: the packs after it are not tried. */
 export async function install(workspace: string, offers: readonly Offer[], cameFrom: CameFrom): Promise<Installed> {
   const installing = startInstall(workspace)
-  const lists: Installed['lists'] = { installed: [], replaced: [], notInstalled: [] }
+  const lists: Installed['lists'] = { installed: [], replaced: [], notInstalled: [], originNotKept: [] }
   for (const [at, { pack, said }] of offers.entries()) {
     const written = await writePack(installing, pack, said.replaces, new Date(), cameFrom)
     if (!written.ok) {
@@ -148,6 +148,7 @@ export async function install(workspace: string, offers: readonly Offer[], cameF
     }
     lists.installed.push(said.id)
     if (written.moved !== null) lists.replaced.push({ id: said.id, to: written.moved })
+    if (written.originNotKept) lists.originNotKept.push(said.id)
   }
   return { lists, stopped: null }
 }

@@ -35,6 +35,8 @@ const pictures = vi.hoisted(() => ({ loaded: null as Promise<unknown> | null }))
 vi.mock('../../art/registry', () => (pictures.loaded ??= vi.importActual('../../art/registry')))
 
 const WELCOME_KEY = 'superglass.factoryWelcome'
+/** The key that remembers the card that says the app is agent native: a browser that has shown it is offered the tutorials at a first run. */
+const AGENT_CARD_KEY = 'superglass.agent.nativeCard'
 const TUTORIALS_KEY = 'superglass.tutorials'
 const REFERENCE = 'agent-platform-2027'
 
@@ -52,11 +54,14 @@ interface Page {
   app?: 'factory' | 'basic'
   /** The open view has not said what it puts in its places yet: the app's start is not over. */
   viewStillToSay?: boolean
+  /** The browser has never shown the card that says the app is agent native. */
+  agentCardNew?: boolean
 }
 
 /** The modules of the app as a page load has them, with the page started as the test says; then the mount, and its layer on the page. */
-async function load({ address = '/', start = 'firstRun', app = 'factory', viewStillToSay = false }: Page = {}) {
+async function load({ address = '/', start = 'firstRun', app = 'factory', viewStillToSay = false, agentCardNew = false }: Page = {}) {
   vi.resetModules()
+  if (!agentCardNew) window.localStorage.setItem(AGENT_CARD_KEY, 'on')
   window.history.replaceState(null, '', address)
   const { useKeeping } = await import('../../persistence/status')
   const { useDoc } = await import('../../store/docStore')
@@ -92,13 +97,19 @@ async function load({ address = '/', start = 'firstRun', app = 'factory', viewSt
       </div>,
     )
   })
-  // The offer is a chunk of its own: loaded the moment it is due.
+  // The offer is a chunk of its own: loaded the moment it is due. So is the other card of a first run.
   await act(async () => {
     await import('./Offer')
+    await import('../agentNative/Card')
     for (let i = 0; i < 4; i++) await Promise.resolve()
   })
   const offer = () => document.querySelector<HTMLElement>('[data-tutorial-offer]')
+  const agentCard = () => document.querySelector<HTMLElement>('[data-agent-native]')
   return {
+    agentCard,
+    agentCardSays: () => [agentCard()?.querySelector('h2')?.textContent ?? null, ...[...(agentCard()?.querySelectorAll('p > span') ?? [])].map((line) => line.textContent), ...[...(agentCard()?.querySelectorAll('button') ?? [])].map((button) => button.textContent)],
+    pressOnAgentCard: (name: string) => act(() => agentCard()!.querySelector<HTMLButtonElement>(`[data-agent-native-button="${name}"]`)!.click()),
+    agentCardKept: () => window.localStorage.getItem(AGENT_CARD_KEY),
     useDoc,
     useUI,
     ran,
@@ -235,6 +246,92 @@ describe('the offer of a first run', () => {
     const other = await load()
     act(() => other.useDoc.setState({ doc: { ...other.useDoc.getState().doc, id: 'd_other' }, past: [], future: [] }))
     expect([other.offer(), other.due()]).toEqual([null, null])
+  })
+})
+
+describe('the card that says the app is agent native', () => {
+  it('is the one card of a first run in a browser that has not shown it: three lines and two buttons, the keyboard where it was, and the offer of tutorials waits for the next load', async () => {
+    const page = await load({ agentCardNew: true })
+    expect(page.agentCardSays()).toEqual([
+      'Superglass is agent native',
+      'Command line: your agent runs superglass commands.',
+      'MCP server: your agent gets the Superglass tools.',
+      'Skill: it teaches your agent when and how to use them.',
+      'Connect your agent',
+      'Close',
+    ])
+    const card = page.agentCard()!
+    expect([card.getAttribute('role'), card.hasAttribute('data-stage-bar'), card.hasAttribute('data-tutorial-card')]).toEqual(['region', true, false])
+    expect(document.activeElement).toBe(document.body)
+    // Remembered the moment it appears; nothing is noted as offered in this load.
+    expect([page.agentCardKept(), page.offer(), page.due(), page.offered()]).toEqual(['on', null, null, false])
+    act(() => root?.unmount())
+    // The next load of that browser: the offer of tutorials, and no second card.
+    const next = await load({ agentCardNew: true })
+    expect([next.agentCard(), next.due(), next.words()[0]]).toEqual([null, 'firstRun', 'Tutorials'])
+  })
+
+  it('"Close" closes it for good and moves nothing; "Connect your agent" closes it and shows the Agent tab', async () => {
+    const first = await load({ agentCardNew: true })
+    first.useUI.setState({ sidePanel: 'design' })
+    await first.pressOnAgentCard('close')
+    expect([first.agentCard(), first.useUI.getState().sidePanel, first.ran]).toEqual([null, 'design', []])
+    act(() => root?.unmount())
+    window.localStorage.clear()
+    const second = await load({ agentCardNew: true })
+    second.useUI.setState({ sidePanel: 'design' })
+    await second.pressOnAgentCard('connect')
+    expect([second.agentCard(), second.useUI.getState().sidePanel]).toEqual([null, 'agent'])
+  })
+
+  it('goes for good on an edit of the drawing and on another diagram', async () => {
+    const edited = await load({ agentCardNew: true })
+    act(() => {
+      const { doc, past } = edited.useDoc.getState()
+      edited.useDoc.setState({ doc: { ...doc, name: 'Edited' }, past: [...past, doc] })
+    })
+    expect(edited.agentCard()).toBeNull()
+    act(() => root?.unmount())
+    window.localStorage.clear()
+    const other = await load({ agentCardNew: true })
+    act(() => other.useDoc.setState({ doc: { ...other.useDoc.getState().doc, id: 'another' } }))
+    expect(other.agentCard()).toBeNull()
+  })
+
+  it('shows in Basic as in AI factory, and on a person’s own drawing once neither the welcome card nor the offer of tutorials is due', async () => {
+    const basic = await load({ agentCardNew: true, app: 'basic' })
+    expect(basic.agentCardSays()[0]).toBe('Superglass is agent native')
+    act(() => root?.unmount())
+    window.localStorage.clear()
+    // A browser with a drawing of its own: the welcome card first, then the offer, then this card, each in its own load.
+    const welcomed = await load({ agentCardNew: true, start: 'own' })
+    expect([welcomed.agentCard(), welcomed.offer()]).toEqual([null, null])
+    act(() => root?.unmount())
+    window.localStorage.setItem(WELCOME_KEY, 'shown')
+    const offered = await load({ agentCardNew: true, start: 'own' })
+    expect([offered.agentCard(), offered.due()]).toEqual([null, 'own'])
+    act(() => root?.unmount())
+    const third = await load({ agentCardNew: true, start: 'own' })
+    expect([third.agentCardSays()[0], third.offer(), third.agentCardKept()]).toEqual(['Superglass is agent native', null, 'on'])
+  })
+
+  it('shows nothing on an example from a link, with ?sample=, ?doc=, ?ui=0 or ?present=1, and nothing is remembered there', async () => {
+    for (const page of [{ start: 'example' as const }, { address: '/?sample=tiny' }, { address: '/?doc=abc' }, { address: '/?ui=0' }, { address: '/?present=1' }]) {
+      const seen = await load({ ...page, agentCardNew: true })
+      expect([seen.agentCard(), seen.offer(), seen.agentCardKept()], JSON.stringify(page)).toEqual([null, null, null])
+      act(() => root?.unmount())
+      root = null
+    }
+  })
+
+  it('shows at ?agent=native whatever was remembered and takes that word out of the address; where the address asks for the offer of tutorials, the offer is the card', async () => {
+    const asked = await load({ address: '/?agent=native&theme=dark' })
+    expect(asked.agentCardSays()[0]).toBe('Superglass is agent native')
+    expect(window.location.search).toBe('?theme=dark')
+    act(() => root?.unmount())
+    window.localStorage.clear()
+    const both = await load({ address: '/?tutorial=offer&agent=native', agentCardNew: true })
+    expect([both.agentCard(), both.words()[0], both.agentCardKept()]).toEqual([null, 'Tutorials', null])
   })
 })
 

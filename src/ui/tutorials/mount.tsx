@@ -10,29 +10,47 @@ import { startUnderWay, useRunning } from '../../tutorials/running'
 import { Boundary } from '../Boundary'
 import { factoryViewParts, onFactoryViewsChanged } from '../factory/slots'
 import { welcomeDue } from '../factory/welcomeOnce'
+import { AGENT_CARD_WORD, agentCardDue, agentCardShown, noteAgentCardShown } from '../agentNative/due'
 
 /**
  * What the app mounts of the tutorials, and what it loads of them at the start: next to nothing. The card, the
  * ring, the list, the offer, the engine and the lessons are chunks of their own, loaded when a tutorial is first
  * asked for: by the address (`?tutorial=<id>`), by the first press of one of its doors, or where the offer of a
- * first run is due.
+ * first run is due. The card that says the app is agent native stands where the offer stands, one of the two in
+ * a page load, and is a chunk of its own as well.
  */
 
 const Layer = lazy(() => import('./TutorialLayer'))
 const List = lazy(() => import('./TutorialsList'))
 const Offer = lazy(() => import('./Offer'))
+const AgentNative = lazy(() => import('../agentNative/Card'))
 
-/* ------------------------------------------------------------------ the offer of a first run, once a page load */
+/* ------------------------------------------------------------------ the card of a first run, once a page load */
 
-/** Which offer is due in this page load; null before it is decided, with none, and once it has gone for good. */
-let offer: OfferKind | null = null
-/** The offer has been on the page in this page load. */
+/** The one card of a first run that a page load shows: an offer of tutorials, or the card that says the app is agent native. */
+type FirstCard = OfferKind | 'agentNative'
+
+/** The word of the address that shows the offer whatever was remembered: `?tutorial=offer`. */
+const OFFER_WORD = { name: 'tutorial', value: 'offer' } as const
+
+/** Which card is due in this page load; null before it is decided, with none, and once it has gone for good. */
+let offer: FirstCard | null = null
+/** The card has been on the page in this page load. */
 let offerShown = false
 let stopWatchingEdits: (() => void) | null = null
 const offerListeners = new Set<() => void>()
 
-function offerNow(): OfferKind | null {
+function offerNow(): FirstCard | null {
   return offer
+}
+
+/** Whether the address says a word: `?tutorial=offer`, `?agent=native`. */
+const addressSays = (params: URLSearchParams, word: { name: string; value: string }): boolean => params.get(word.name)?.trim() === word.value
+
+/** How the page started: on a person's own drawing, on the first-run example, or otherwise. */
+function startOfThisLoad(): 'own' | 'firstRun' | 'other' {
+  const keeping = useKeeping.getState()
+  return keeping.restored ? 'own' : keeping.firstRunSample !== null ? 'firstRun' : 'other'
 }
 
 function onOfferChanged(listener: () => void): () => void {
@@ -40,7 +58,7 @@ function onOfferChanged(listener: () => void): () => void {
   return () => offerListeners.delete(listener)
 }
 
-function setOffer(next: OfferKind | null): void {
+function setOffer(next: FirstCard | null): void {
   if (offer === next) return
   offer = next
   for (const listener of [...offerListeners]) listener()
@@ -58,16 +76,17 @@ function dismissOffer(): void {
  * remembers that it was offered, `?tutorial=offer` leaves the address (a reload, and the way back from a
  * tutorial, do not bring the offer again), and from then on an edit of the drawing or another diagram on the
  * stage takes the offer away, whether or not the card is on the page at that moment. An edit is a change that
- * undo takes back.
+ * undo takes back. So it is for the card that says the app is agent native, with its own key and its own word.
  */
 function offerAppeared(): void {
   if (offerShown || offer === null) return
   offerShown = true
-  noteOffered()
+  const [note, word] = offer === 'agentNative' ? [noteAgentCardShown, AGENT_CARD_WORD] : [noteOffered, OFFER_WORD]
+  note()
   try {
     const url = new URL(window.location.href)
-    if (url.searchParams.get('tutorial')?.trim() === 'offer') {
-      url.searchParams.delete('tutorial')
+    if (addressSays(url.searchParams, word)) {
+      url.searchParams.delete(word.name)
       window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`)
     }
   } catch {
@@ -82,10 +101,11 @@ function offerAppeared(): void {
  * Shows the offer that is due once the open view has said what it puts in its places. The app's start then
  * tells the run's store what that view plays (src/ui/factory/lifecycle.ts), and a run that is on the stage by
  * then is made anew, still: a key of Play pressed the moment the card is placed would start a run that the
- * start stops again. The card comes after the start's last step, beside the view's own card.
+ * start stops again. The card comes after the start's last step, beside the view's own card. Basic has no
+ * views that say anything: there the card comes at once.
  */
-function showOnceViewHasSaid(due: OfferKind): void {
-  const said = (): boolean => Object.keys(factoryViewParts(useUI.getState().factoryView)).length > 0
+function showOnceViewHasSaid(due: FirstCard): void {
+  const said = (): boolean => useUI.getState().appMode !== 'factory' || Object.keys(factoryViewParts(useUI.getState().factoryView)).length > 0
   if (said()) {
     setOffer(due)
     return
@@ -97,27 +117,47 @@ function showOnceViewHasSaid(due: OfferKind): void {
   })
 }
 
-/** Decides, once for this page load, whether the offer of a first run is due (`offerDue`, pure). */
+/**
+ * Decides, once for this page load, which card of a first run is due (`agentCardDue` and `offerDue`, pure): one
+ * at the most. At a first run it is the card that says the app is agent native, and the offer of tutorials
+ * waits for the next load; on a person's own drawing the welcome card and the offer go first.
+ */
 function decideOffer(): void {
   const params = new URLSearchParams(window.location.search)
-  const keeping = useKeeping.getState()
-  const due = offerDue({
-    asked: params.get('tutorial')?.trim() === 'offer',
-    factory: useUI.getState().appMode === 'factory',
-    start: keeping.restored ? 'own' : keeping.firstRunSample !== null ? 'firstRun' : 'other',
+  const factory = useUI.getState().appMode === 'factory'
+  const start = startOfThisLoad()
+  const quiet = params.has('sample') || params.has('doc') || params.get('ui') === '0' || params.get('present') === '1'
+  const scripted = navigator.webdriver === true
+  const offerFacts = {
+    asked: addressSays(params, OFFER_WORD),
+    factory,
+    start,
     // Asked only on a person's own drawing in AI factory with the interface shown, where the welcome card
     // itself asks in this same load: nothing is decided for it earlier or otherwise than it would be.
     welcome: welcomeDue,
     offered: readProgress().offered,
-    quiet: params.has('sample') || params.has('doc') || params.get('ui') === '0' || params.get('present') === '1',
-    scripted: navigator.webdriver === true,
+    quiet,
+    scripted,
+  }
+  const agentCard = agentCardDue({
+    asked: addressSays(params, AGENT_CARD_WORD),
+    offerAsked: offerFacts.asked,
+    start,
+    shown: agentCardShown(),
+    quiet,
+    scripted,
+    // The welcome card is AI factory's: Basic has none to wait for.
+    welcome: () => factory && welcomeDue(),
+    offer: () => offerDue({ ...offerFacts, agentCard: false }) !== null,
   })
+  const due = offerDue({ ...offerFacts, agentCard }) ?? (agentCard ? 'agentNative' : null)
   if (due !== null) showOnceViewHasSaid(due)
 }
 
 /**
  * The card and the ring of the tutorial in hand, or the offer of a first run where that is due: nothing until
- * there is one. First inside the stage's overlay. The offer is AI factory's: nothing of it shows in Basic.
+ * there is one. First inside the stage's overlay. The offer is AI factory's: nothing of it shows in Basic. The
+ * card that says the app is agent native shows in both.
  */
 export function TutorialLayer() {
   const on = useRunning()
@@ -130,10 +170,14 @@ export function TutorialLayer() {
       </Suspense>
     )
   }
-  if (offered === null || !factory) return null
+  if (offered === null || (!factory && offered !== 'agentNative')) return null
   return (
     <Suspense fallback={null}>
-      <Offer kind={offered} onAppear={offerAppeared} onGone={dismissOffer} />
+      {offered === 'agentNative' ? (
+        <AgentNative firstRun={startOfThisLoad() === 'firstRun'} onAppear={offerAppeared} onGone={dismissOffer} />
+      ) : (
+        <Offer kind={offered} onAppear={offerAppeared} onGone={dismissOffer} />
+      )}
     </Suspense>
   )
 }
@@ -174,7 +218,7 @@ const handle: TutorialsHandle = {
     Object.assign(handle, await wholeHandle())
     return handle
   },
-  offer: offerNow,
+  offer: () => (offer === 'agentNative' ? null : offer),
 }
 
 /** The task the address asks for (`&task=<n>`, 1 is the first); undefined with none, or with what is no number of a task. */

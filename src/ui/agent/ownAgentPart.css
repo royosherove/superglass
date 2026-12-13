@@ -1,0 +1,78 @@
+/*
+ * How an agent of the person's own connects, first in the empty chat: short, and closed off from what follows
+ * by one line. Each row's button stands beside its title; the mark of a step that nobody tried is quiet there.
+ */
+.agent__own {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  /* Tight on purpose: the title and the whole first row are in sight where the empty chat is lowest. */
+  gap: var(--sp-1);
+  padding-bottom: var(--sp-3);
+  border-bottom: 1px solid var(--line);
+}
+
+.agent__own-row {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  align-items: stretch;
+}
+
+.agent__own-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-1) var(--sp-2);
+  align-items: center;
+  justify-content: space-between;
+}
+
+.agent__own-step {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--sp-2);
+  align-items: baseline;
+  margin: 0;
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.agent__own-mark {
+  color: var(--text-muted);
+  font-weight: 400;
+}
+
+.agent__own-says {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  line-height: 1.45;
+}
+
+.agent__own-doors {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-1) var(--sp-2);
+  align-items: center;
+  justify-content: space-between;
+}
+
+/* The line at the end: quiet, and plainly a door. */
+.agent__own-line {
+  flex: none;
+  align-self: flex-start;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  line-height: 1.45;
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: default;
+}
+
+.agent__own-line:hover {
+  color: var(--text);
+}

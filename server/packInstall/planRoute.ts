@@ -34,8 +34,8 @@ import type { Planned } from './write'
  * field: packs of that answer, each with the `does` that it showed, install or replace. It names no address and
  * no commit. The server asks for the zip of the commit that the answer showed, plans again, and writes the
  * packs named with the writer of the command, only where the new plan says of each what the answer said. It
- * answers `200 { from, folder, commit, into, installed, replaced, notInstalled }`, the three lists as
- * `superglass pack install --json` names them.
+ * answers `200 { from, folder, commit, into, installed, replaced, notInstalled, originNotKept }`, the four
+ * lists as `superglass pack install --json` names them.
  *
  * Who is answered: the app's own page, on a server that answers this computer alone (`pressRefusal`). A program
  * that writes a browser's headers is taken for the page, so the route holds itself to limits of its own, whoever
@@ -56,7 +56,7 @@ import type { Planned } from './write'
  * - 502 with the word and the sentence of the look (./lookAddress.ts): what the way out answered in place of a
  *   zip, why the zip was not read, what it does not hold, or that it is of another commit than the one shown.
  * - 409 `not-as-shown`: what an install would do with a pack named has changed since it was shown.
- * - 409 `not-written` with the three lists: the writer stopped at a pack, in its own sentence. What was
+ * - 409 `not-written` with the four lists: the writer stopped at a pack, in its own sentence. What was
  *   written before it stays, and the packs after it are not tried.
  * - 500 `failed`: something nobody foresaw, and no word of it.
  *

@@ -362,10 +362,14 @@ Notes on a few of them:
   written: inside the workspace folder the folders under it count, and a path that leaves the workspace folder
   is judged from the folder it climbs to. A path on which a link stands is refused too ("A Markdown export is
   not written through a link, and the file of this path or a folder on the way to it is a link to another
-  place: give the path of the real folder, or no path."). With no path, an export of any kind is refused
+  place: give the path of the real folder, or no path."). An export of any other kind is refused where the
+  file of its path is a link ("An export is not written through a link, and the file of this path is a link to
+  another place: give the path of the real file, or another name."). With no path, an export of any kind is refused
   where `exports` or the file in it is a link ("An export with no path is not written through a link, and
   exports in the workspace folder or the file that would be written in it is a link to another place: give a
-  path.").
+  path."). Where a pipe, a device or a socket stands at the name of the file, with a path or with none, the
+  export is refused ("An export is written only to a plain file, and what stands at the name of this file is a
+  pipe, a device or a socket: give a path with another name.").
   A path that would give a
   diagram of the workspace a second file is refused before anything is written, and the answer names the file
   that is there. Where the workspace is not a folder on the MCP server's own computer (the app runs on another

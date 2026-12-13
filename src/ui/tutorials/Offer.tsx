@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef } from 'react'
+import type { ReactNode } from 'react'
 import { runCommand, shortcutLabel } from '../../commands/registry'
 import type { CameraPose } from '../../model/types'
 import { useKeeping } from '../../persistence/status'
@@ -170,6 +171,57 @@ function useRoomOverFirstRun(firstRun: boolean): void {
   }, [firstRun])
 }
 
+export interface FirstRunCardProps {
+  /** The card stands over the first-run example: the example is framed for it once. */
+  firstRun: boolean
+  title: string
+  /** What the card says under its title. */
+  text: ReactNode
+  /** What marks the card as the one it is, for whoever looks for it on the page. */
+  mark: Record<`data-${string}`, string>
+  /** The card is on the page: the browser remembers that it was shown. */
+  onAppear: () => void
+  /** The card's buttons. */
+  children: ReactNode
+}
+
+/**
+ * The frame of a card of a first run, which the offer of tutorials and the card that says the app is agent
+ * native share: where it stands (`OFFER_PLACING`), that it says so to the stage, and the room over the
+ * first-run example. It hears no key and never takes the keyboard.
+ */
+export function FirstRunCard({ firstRun, title, text, mark, onAppear, children }: FirstRunCardProps) {
+  const card = useRef<HTMLDivElement>(null)
+  const titleId = useId()
+  const textId = useId()
+  const place = usePlace(card, OFFER_PLACING)
+
+  useEffect(() => onAppear(), [onAppear])
+  useRoomOverFirstRun(firstRun)
+
+  return (
+    <div
+      ref={card}
+      className="tutorial-card tutorial-offer"
+      role="region"
+      aria-labelledby={titleId}
+      aria-describedby={textId}
+      data-stage-bar=""
+      {...mark}
+      data-placed={place ? '' : undefined}
+      style={place ? { left: place.left, top: place.top, width: place.width } : undefined}
+    >
+      <h2 id={titleId} className="tutorial-card__title">
+        {title}
+      </h2>
+      <p id={textId} className="tutorial-offer__text">
+        {text}
+      </p>
+      <div className="tutorial-card__foot">{children}</div>
+    </div>
+  )
+}
+
 export interface OfferProps {
   kind: OfferKind
   /** The card is on the page: the browser remembers that it was offered. */
@@ -179,16 +231,8 @@ export interface OfferProps {
 }
 
 export default function Offer({ kind, onAppear, onGone }: OfferProps) {
-  const card = useRef<HTMLDivElement>(null)
-  const title = useId()
-  const text = useId()
-  const place = usePlace(card, OFFER_PLACING)
   const offered = offeredDoor()
-  const said = offerText(kind, offered)
   const startCommand = `help.tutorial.${offered.id}`
-
-  useEffect(() => onAppear(), [onAppear])
-  useRoomOverFirstRun(kind === 'firstRun')
 
   /** The offered tutorial starts: in this tab where it holds nothing of a person's, else in a tab beside. Where it is not offered, the list. */
   const start = (): void => {
@@ -202,34 +246,16 @@ export default function Offer({ kind, onAppear, onGone }: OfferProps) {
   }
 
   return (
-    <div
-      ref={card}
-      className="tutorial-card tutorial-offer"
-      role="region"
-      aria-labelledby={title}
-      aria-describedby={text}
-      data-stage-bar=""
-      data-tutorial-offer={kind}
-      data-placed={place ? '' : undefined}
-      style={place ? { left: place.left, top: place.top, width: place.width } : undefined}
-    >
-      <h2 id={title} className="tutorial-card__title">
-        {OFFER_TITLE}
-      </h2>
-      <p id={text} className="tutorial-offer__text">
-        {said}
-      </p>
-      <div className="tutorial-card__foot">
-        <Button size="sm" variant="primary" data-tutorial-button="start" data-command={startCommand} onClick={start}>
-          Start {offered.title}
-        </Button>
-        <Button size="sm" shortcut={shortcutLabel('help.tutorials')} data-tutorial-button="all" data-command="help.tutorials" onClick={all}>
-          All tutorials
-        </Button>
-        <Button size="sm" data-tutorial-button="notNow" onClick={onGone}>
-          Not now
-        </Button>
-      </div>
-    </div>
+    <FirstRunCard firstRun={kind === 'firstRun'} title={OFFER_TITLE} text={offerText(kind, offered)} mark={{ 'data-tutorial-offer': kind }} onAppear={onAppear}>
+      <Button size="sm" variant="primary" data-tutorial-button="start" data-command={startCommand} onClick={start}>
+        Start {offered.title}
+      </Button>
+      <Button size="sm" shortcut={shortcutLabel('help.tutorials')} data-tutorial-button="all" data-command="help.tutorials" onClick={all}>
+        All tutorials
+      </Button>
+      <Button size="sm" data-tutorial-button="notNow" onClick={onGone}>
+        Not now
+      </Button>
+    </FirstRunCard>
   )
 }

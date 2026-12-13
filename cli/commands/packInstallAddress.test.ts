@@ -604,7 +604,7 @@ describe('superglass pack install <address>', () => {
 
     await serveRepository({ uml: treeOf(HELLO) })
     const json = await install([UML, '--dir', fresh('ws'), '--dry-run', '--json'])
-    expect([json.err, json.out.includes('exactly'), json.out.includes('in place of'), Object.keys(JSON.parse(json.out) as object).sort()]).toEqual(['', false, false, ['asked', 'commit', 'folder', 'from', 'installed', 'notInstalled', 'packs', 'replaced', 'said']])
+    expect([json.err, json.out.includes('exactly'), json.out.includes('in place of'), Object.keys(JSON.parse(json.out) as object).sort()]).toEqual(['', false, false, ['asked', 'commit', 'folder', 'from', 'installed', 'notInstalled', 'originNotKept', 'packs', 'replaced', 'said']])
   })
 
   it('makes the line and the sentence of fixed words, of what the reader of addresses took and of the digits of the commit: no text of --dir or --only and no name of a pack of the zip reaches either', async () => {
@@ -862,7 +862,7 @@ describe('superglass pack install <address> keeps where a pack came from', () =>
     expect(noteOf(workspace)).toMatchObject({ from: { owner: 'octo', repo: 'shapes', ref: 'main' }, folder: 'uml', commit: COMMIT })
   })
 
-  it('installs the pack and says in one line that where it came from was not kept, where packs/.origin is no folder of its own: the command ends 0, --json says nothing of it, and the list says no line', async () => {
+  it('installs the pack and says in one line that where it came from was not kept, where packs/.origin is no folder of its own: the command ends 0, --json lists its id under originNotKept, and the list says no line', async () => {
     const workspace = fresh('ws')
     fs.mkdirSync(path.join(workspace, 'packs'))
     fs.writeFileSync(origin(workspace), 'a file')
@@ -878,6 +878,18 @@ describe('superglass pack install <address> keeps where a pack came from', () =>
     fs.mkdirSync(path.join(notKept, 'packs'))
     fs.writeFileSync(origin(notKept), 'a file')
     const [asKept, asNotKept] = [kept, notKept].map(async (dir) => JSON.parse((await install([UML, '--dir', dir, '--yes', '--json'])).out) as Record<string, unknown>)
-    expect({ ...(await asNotKept), folder: '' }).toEqual({ ...(await asKept), folder: '' })
+    expect([(await asKept).originNotKept, (await asNotKept).originNotKept]).toEqual([[], ['uml']])
+    expect({ ...(await asNotKept), folder: '', originNotKept: [] }).toEqual({ ...(await asKept), folder: '' })
+  })
+
+  it('lists no pack under originNotKept after a dry run, and none for a pack of a folder of this computer where packs/.origin is no folder of its own', async () => {
+    const said = async (...line: string[]): Promise<Record<string, unknown>> => JSON.parse((await install([...line, '--json'])).out) as Record<string, unknown>
+    expect((await said(UML, '--dir', fresh('ws'), '--dry-run')).originNotKept).toEqual([])
+
+    const workspace = fresh('ws')
+    fs.mkdirSync(path.join(workspace, 'packs'))
+    fs.writeFileSync(origin(workspace), 'a file')
+    const byFolder = await said(HELLO, '--dir', workspace, '--yes')
+    expect([byFolder.installed, byFolder.originNotKept]).toEqual([['hello'], []])
   })
 })

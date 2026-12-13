@@ -1702,7 +1702,10 @@ animation.
 
 A person builds with an agent in the chat of the side panel: the local server starts an agent program that is
 installed on the person's own computer, and the agent reads the diagram on the stage and changes it through
-the app's MCP tools.
+the app's MCP tools. An empty chat starts with how to connect an agent of the person's own
+(`src/ui/agent/OwnAgent.tsx`): the steps `skill` and `tools` of `connectSteps` for the agent in use, and one
+line at its end once the server says both are there (`skill.found`, `mcp.found` of `GET /api/connect`) or the
+person put them away.
 
 How it fits together:
 
@@ -2816,7 +2819,10 @@ Tutorials get a person who is new to the app started, one feature at a time.
   tutorial's practice session); the offer of a first run (`Offer.tsx`): one card at the welcome card's place,
   due once in a browser and decided once in a page load by the pure `offerDue` (`src/tutorials/progress.ts`):
   in AI factory alone, never to a script, never beside the welcome card, never where the address asks for
-  something else; `?tutorial=offer` shows it whatever was remembered, to a script too. The commands are of the Help
+  something else; `?tutorial=offer` shows it whatever was remembered, to a script too. At a first run the offer
+  waits one page load for the card that says the app is agent native (`src/ui/agentNative`: the pure
+  `agentCardDue`, in Basic too, `?agent=native`), which stands in the offer's own frame (`FirstRunCard`): one
+  card a page load. The commands are of the Help
   group (`commands.ts`): `help.tutorials` opens the list, `help.learnView` starts the first tutorial about the open
   view that is not finished, and each tutorial has a command of its own (section 6). All of it is loaded when a
   tutorial is first asked for (`mount.tsx`). What this browser remembers of a person's way through the

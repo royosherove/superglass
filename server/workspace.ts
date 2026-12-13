@@ -10,8 +10,9 @@ import { isPlainId, LONGEST_FOUND_ID, LONGEST_ID, show, showId, showLines } from
 import { flattenToRoot } from '../src/model/diagrams'
 import { fileNameParts, fileNameWritten, fileNamesRead } from '../src/model/fileEnds'
 import type { ArchDocument, RunSummary } from '../src/model/types'
-import { LIMITS, parseDocument, serializeDocument } from '../src/model/validate'
+import { parseDocument, serializeDocument } from '../src/model/validate'
 import { NAME } from '../src/name.mjs'
+import { DIAGRAM_FILE_BYTES } from './diagramBytes'
 import { depth, forget, recall, remember } from './history'
 
 /**
@@ -170,11 +171,7 @@ export function diagramFile(dir: string, id: string): string {
   return path.join(dir, lyingIn(dir, id)[0] ?? fileNameWritten('drawing', id))
 }
 
-/**
- * The most bytes that a diagram's file holds. The model holds a diagram's text to a count of characters, and a
- * character takes three bytes of UTF-8 at the most: a file of more bytes holds no text that the model takes.
- */
-export const DIAGRAM_FILE_BYTES = LIMITS.text * 3
+export { DIAGRAM_FILE_BYTES }
 
 /** Why a diagram's file is not opened, said of a file that holds more than `DIAGRAM_FILE_BYTES`. */
 const TOO_LARGE = `it holds more than ${DIAGRAM_FILE_BYTES / 1024 / 1024} MB, too much to be ${NAME.withArticle} diagram.`

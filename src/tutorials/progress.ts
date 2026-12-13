@@ -100,15 +100,18 @@ export interface OfferFacts {
   quiet: boolean
   /** A script drives the browser (`navigator.webdriver`). */
   scripted: boolean
+  /** The card that says the app is agent native is this page load's card: the offer waits for the next load. */
+  agentCard: boolean
 }
 
 /**
  * Whether the offer of a first run is due in this page load, and which. Pure. In AI factory alone; once in a
  * browser; never to a script; never beside the welcome card (two cards at once); never where the address asks
- * for something else. `?tutorial=offer` shows it whatever was remembered, to a script too.
+ * for something else; never beside the card that says the app is agent native, which goes first at a first run.
+ * `?tutorial=offer` shows it whatever was remembered, to a script too.
  */
 export function offerDue(facts: OfferFacts): OfferKind | null {
-  if (!facts.factory || facts.quiet) return null
+  if (!facts.factory || facts.quiet || facts.agentCard) return null
   if (!facts.asked && (facts.offered || facts.scripted)) return null
   if (facts.start === 'firstRun') return 'firstRun'
   // THE OWNER'S TO TURN: without this line the offer is shown at a first run alone, and never in a browser

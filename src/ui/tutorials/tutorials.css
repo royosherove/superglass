@@ -227,6 +227,11 @@
   overflow-wrap: break-word;
 }
 
+/* A card of a first run that says several things says each on a line of its own. */
+.tutorial-offer__line {
+  display: block;
+}
+
 /* The keyboard is brought into the card by a key: where it is must show however the person pointed last. */
 .tutorial-card .k-btn:focus {
   outline: none;

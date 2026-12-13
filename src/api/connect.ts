@@ -18,6 +18,17 @@ export const AGENT_KINDS = {
 
 export type AgentKind = keyof typeof AGENT_KINDS
 
+/**
+ * The kind of an agent of the chat's list, by its id: Claude Code, Kiro and Codex are kinds by their own ids, and
+ * every other agent (one of a person's own `agent.json`, none) is "Another agent".
+ */
+export function agentKindOf(id: string | null | undefined): AgentKind {
+  return id != null && Object.hasOwn(AGENT_KINDS, id) ? (id as AgentKind) : 'agents'
+}
+
+/** What a server says is there for a kind of agent: true, false, or no word where it did not look. */
+export type FoundByKind = Partial<Record<AgentKind, boolean>>
+
 /** What an MCP client is given to start this installation's MCP server (`.mcp.json`). */
 export interface McpEntry {
   mcpServers: Record<string, { command: string; args: string[] }>
@@ -59,7 +70,9 @@ export interface ConnectFacts {
   /** The MCP entry that attaches to THIS server. */
   entry: McpEntry
   /** The skill: its folder in the installation, where the server hands its files out, and (second sitting) where it was found. */
-  skill: { folder: string; address?: string; found?: Partial<Record<AgentKind, boolean>> }
+  skill: { folder: string; address?: string; found?: FoundByKind }
+  /** The entry of this app's tools in an agent's own MCP settings: whether the server found it there. */
+  mcp?: { found?: FoundByKind }
   open: OpenDiagram[]
   /** The server takes live events (`POST /api/diagrams/<id>/live`). */
   live?: true
@@ -91,6 +104,20 @@ function isOpenDiagram(value: unknown): value is OpenDiagram {
   return isRecord(value) && isText(value.id) && isText(value.name) && typeof value.tabs === 'number'
 }
 
+/** A word on what is there, by kind: anything but true or false for a kind is no word, and so is anything that is no such table. */
+function readFound(value: unknown): FoundByKind {
+  const found: FoundByKind = {}
+  if (!isRecord(value)) return found
+  for (const kind of Object.keys(AGENT_KINDS) as AgentKind[]) {
+    const there = value[kind]
+    if (typeof there === 'boolean') found[kind] = there
+  }
+  return found
+}
+
+/** A part of the answer with its word on what is there read; a part that has none stays as it is. */
+const withFound = (part: Record<string, unknown>): Record<string, unknown> => ('found' in part ? { ...part, found: readFound(part.found) } : part)
+
 /** The route's answer as `ConnectFacts`, or null where it is something else (an older server, another program's page). */
 export function readConnectFacts(value: unknown): ConnectFacts | null {
   if (!isRecord(value) || !isText(value.address) || !isText(value.workspace) || !isText(value.home)) return null
@@ -99,7 +126,8 @@ export function readConnectFacts(value: unknown): ConnectFacts | null {
   if (!isRecord(command) || !isText(command.script) || typeof command.built !== 'boolean') return null
   if (!isRecord(skill) || !isText(skill.folder) || !isEntry(value.entry)) return null
   if (!Array.isArray(open) || !open.every(isOpenDiagram)) return null
-  return value as unknown as ConnectFacts
+  const { mcp, ...rest } = value
+  return { ...rest, skill: withFound(skill), ...(isRecord(mcp) ? { mcp: withFound(mcp) } : {}) } as unknown as ConnectFacts
 }
 
 /** The command of this installation as a shell takes it from any folder: `node "/…/cli/bin.js"`. */
@@ -299,7 +327,7 @@ function toolsLine(entry: McpEntry, kind: AgentKind): { line: string; tried: boo
  * Where an entry goes, said under every entry that is no command to run. No page of this repository names the
  * settings file of Kiro, of Codex or of another agent (docs/mcp.md names Claude Code's alone), so none is named.
  */
-const entryGoes = (kind: AgentKind): string => (kind === 'claude' ? '' : "Put this entry in your agent's MCP settings. ")
+export const entryGoes = (kind: AgentKind): string => (kind === 'claude' ? '' : "Put this entry in your agent's MCP settings. ")
 
 /** What sets an agent of one kind up, once: the skill, the tools, the command line, the API. */
 export function connectSteps(facts: ConnectFacts, kind: AgentKind): ConnectStep[] {

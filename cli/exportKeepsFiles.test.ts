@@ -41,6 +41,9 @@ async function standingPlace(): Promise<string> {
 const alreadyThere = (file: string, what = 'file'): string =>
   `There is already a ${what} at ${file}, so nothing was written: use --out <file> to name the file yourself (--out replaces a file that is there).`
 
+/** The sentence of an export whose file, named by the person, is a link. */
+const throughALink = (file: string): string => `${file} is a link to another place, and an export is not written through a link, so nothing was written: give the path of the real file.`
+
 /** A stand-in server that says it is well and answers every export with these headers. */
 async function serverNaming(disposition: string): Promise<string> {
   const health = JSON.stringify({ ok: true, name: TECH.healthName.read[0], api: 1, workspace: dir, diagrams: 1, app: true })
@@ -88,6 +91,20 @@ describe('the writer of an export', () => {
     await symlink(elsewhere, link)
     await expect(writeOutput(link, Buffer.from('x'), { replace: false })).rejects.toMatchObject({ message: alreadyThere(link), exit: EXIT.refused })
     expect(existsSync(elsewhere)).toBe(false)
+  })
+
+  it.skipIf(process.platform === 'win32')('writes nothing where it may replace a file and the name is a link: the file behind the link is as it was, and none is made where a link leads', async () => {
+    const place = await standingPlace()
+    const theirs = path.join(place, 'theirs.txt')
+    await writeFile(theirs, MINE)
+    await symlink(theirs, path.join(place, 'linked.svg'))
+    await symlink(path.join(place, 'not-yet.txt'), path.join(place, 'nowhere.svg'))
+    for (const link of [path.join(place, 'linked.svg'), path.join(place, 'nowhere.svg')]) {
+      await expect(writeOutput(link, Buffer.from('x')), link).rejects.toMatchObject({ message: throughALink(link), exit: EXIT.refused })
+      await expect(writeOutput(link, Buffer.from('x'), { replace: true }), link).rejects.toMatchObject({ message: throughALink(link), exit: EXIT.refused })
+    }
+    expect(await readFile(theirs, 'utf8')).toBe(MINE)
+    expect((await readdir(place)).sort()).toEqual(['linked.svg', 'nowhere.svg', 'theirs.txt'])
   })
 })
 
@@ -151,6 +168,15 @@ describe('an export with no --out', () => {
     const written = await commandLine(root, ['export', 'AGENTS', '--what', 'factory', '--format', 'md', '--dir', dir, '--out', 'AGENTS.md'], { cwd })
     expect(written.code).toBe(EXIT.ok)
     expect(await readFile(path.join(cwd, 'AGENTS.md'), 'utf8')).not.toBe(MINE)
+  })
+
+  it.skipIf(process.platform === 'win32')('writes nothing where the name that --out gives is a link: the file behind the link is as it was, and the command ends with 4', async () => {
+    const cwd = await standingPlace()
+    await writeFile(path.join(cwd, 'theirs.txt'), MINE)
+    await symlink(path.join(cwd, 'theirs.txt'), path.join(cwd, 'linked.svg'))
+    const refused = await commandLine(root, ['export', 'AGENTS', '--format', 'svg', '--dir', dir, '--out', 'linked.svg'], { cwd })
+    expect(refused).toMatchObject({ code: EXIT.refused, err: `${NAME.command}: ${throughALink(path.join(cwd, 'linked.svg'))}` })
+    expect(await readFile(path.join(cwd, 'theirs.txt'), 'utf8')).toBe(MINE)
   })
 
   /** The ending of a drawing's file that is read and never written. */

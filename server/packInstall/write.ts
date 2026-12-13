@@ -327,7 +327,8 @@ function keepOrigin(packs: string, id: string, origin: PackOrigin): boolean {
 /**
  * Writes one pack as the plan said: `replaces` is the folder in `packs/` that the list showed as replaced, null
  * where it showed none. The pack stands whole under its id afterwards, or `packs/` is as it was but for the
- * empty folders `packs` and `packs/.removed` that this may have made. `cameFrom` is handed for a pack of an
+ * empty folders `packs` and `packs/.removed` that this may have made and for what could not be put back, which
+ * lies in a folder of `packs/.removed`. `cameFrom` is handed for a pack of an
  * address alone: its note is written once the pack stands, at the moment `now`.
  */
 export async function writePack(into: Installing, pack: ShownPack, replaces: string | null, now = new Date(), cameFrom: CameFrom | null = null): Promise<Written> {
@@ -370,25 +371,36 @@ export async function writePack(into: Installing, pack: ShownPack, replaces: str
     takeAway(made)
     if (aside === null) return { ok: false, said }
     notesBack(aside.notes, aside.folder)
-    try {
-      if (aside.pack !== null) renameSync(aside.pack.to, aside.pack.from)
-      rmdirSync(aside.folder)
-      return { ok: false, said }
-    } catch {
-      // A note that could not be put back stays aside, beside no pack: it says nothing, so only a pack is said.
-      return { ok: false, said: aside.pack === null ? said : `${said} ${WRITE_SAYS.aside(aside.pack.to)}` }
+    const { folder, pack: old } = aside
+    if (old !== null) {
+      try {
+        renameSync(old.to, old.from)
+      } catch {
+        // Only a pack that lies aside is said: a note there says nothing.
+        return { ok: false, said: `${said} ${WRITE_SAYS.aside(old.to)}` }
+      }
     }
+    emptyAway(folder)
+    return { ok: false, said }
   }
 }
 
-/** Puts the notes that one step moved aside back, the last first, and takes the folder that held them away where it is empty. */
+/** Takes a folder that one step made away where it stands empty; what holds something stays, under a name that no reader of packs looks at. */
+function emptyAway(folder: string): void {
+  if (whatIs(folder) === 'folder') takeAway([folder])
+}
+
+/**
+ * Puts the notes that one step moved aside back, the last first, each only where nothing stands under its name:
+ * a note is never laid over another. Takes the folder that was made for them away where it is empty.
+ */
 function notesBack(notes: readonly Moved[], aside: string): void {
   try {
-    for (const { from, to } of notes.toReversed()) renameSync(to, from)
+    for (const { from, to } of notes.toReversed()) if (whatIs(from) === 'nothing') renameSync(to, from)
   } catch {
     // What cannot be put back stays in `packs/.removed`.
   }
-  takeAway(notes.length > 0 ? [path.join(aside, ORIGIN_FOLDER)] : [])
+  emptyAway(path.join(aside, ORIGIN_FOLDER))
 }
 
 /** The note of a pack that moved aside follows it. Where it cannot, it stays beside no pack and says nothing, and moves before a pack lands under its name. */

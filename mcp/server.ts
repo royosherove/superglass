@@ -1332,10 +1332,15 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
         const judgedIn = standsIn ? await ownExportsSaid() : connection.workspace
         refuseAgentInstructions(judgedIn, wanted, format)
         // With no path the file is written to `exports` in the workspace folder: a link is asked for on the way to that file.
+        // With a path the file itself is asked, for every format. A file in the folder of this server's own is made new, whatever stood at its name.
         const refuseALink = async (): Promise<void> => {
           await refuseThroughALink(judgedIn, wanted, format)
-          const unasked = !standsIn && (wanted ?? '').trim() === ''
-          if (unasked && (await aLinkStandsOn(judgedIn, exportPath(judgedIn, wanted, filename, format)))) throw new Error(EXPORT_NOT_THROUGH_A_LINK_AT_EXPORTS)
+          if (standsIn) return
+          const where = exportPath(judgedIn, wanted, filename, format)
+          if ((wanted ?? '').trim() !== '') {
+            if (await isALink(where)) throw new Error(EXPORT_NOT_THROUGH_A_LINK_AT_ITS_FILE)
+          } else if (await aLinkStandsOn(judgedIn, where)) throw new Error(EXPORT_NOT_THROUGH_A_LINK_AT_EXPORTS)
+          if (await isNoFile(where)) throw new Error(EXPORT_ONLY_TO_A_PLAIN_FILE)
         }
         await refuseALink()
         const first = await judged()
@@ -1724,16 +1729,31 @@ export async function refuseThroughALink(folder: string, wanted: string | undefi
 /** Said of an export with no path, of any format, where a link stands on the way to the file that it writes. */
 export const EXPORT_NOT_THROUGH_A_LINK_AT_EXPORTS = 'An export with no path is not written through a link, and exports in the workspace folder or the file that would be written in it is a link to another place: give a path.'
 
-/** True where the file at `target` is a link, or a folder that stands on the way to it is one, as `refuseThroughALink` asks it. */
+/** Said of an export of any format to a path whose file is a link. */
+export const EXPORT_NOT_THROUGH_A_LINK_AT_ITS_FILE = 'An export is not written through a link, and the file of this path is a link to another place: give the path of the real file, or another name.'
+
+/** True where a link stands under this name, whatever it leads to. */
+const isALink = (at: string): Promise<boolean> => lstat(at).then((found) => found.isSymbolicLink(), () => false)
+
+/** Said of an export, with a path or with none, where a pipe, a device or a socket stands at the name of its file. */
+export const EXPORT_ONLY_TO_A_PLAIN_FILE = 'An export is written only to a plain file, and what stands at the name of this file is a pipe, a device or a socket: give a path with another name.'
+
+/** True where something stands under this name that is no file, no link and no folder. The look opens nothing: a pipe would make the opening wait. */
+const isNoFile = (at: string): Promise<boolean> => lstat(at).then((found) => !found.isFile() && !found.isSymbolicLink() && !found.isDirectory(), () => false)
+
+/** True where the file at `target` is a link, or a folder that stands on the way to it is one, also a link that leads nowhere, as `refuseThroughALink` asks it. */
 async function aLinkStandsOn(folder: string, target: string): Promise<boolean> {
   const from = judgedFrom(folder, target)
   const under = from === folder ? folder : path.join(from, path.relative(from, target).split(path.sep)[0])
   let stands = path.dirname(target)
-  while (!existsSync(stands) && stands !== path.dirname(stands)) stands = path.dirname(stands)
+  // The name itself is asked: a link that leads nowhere stands too, and the climb ends at it.
+  const nothingAt = (at: string): Promise<boolean> => lstat(at).then(() => false, () => true)
+  while ((await nothingAt(stands)) && stands !== path.dirname(stands)) stands = path.dirname(stands)
   const down = path.relative(under, stands)
-  const real = (at: string): Promise<string> => realpath(at).catch(() => at)
-  const isLink = await lstat(target).then((found) => found.isSymbolicLink(), () => false)
-  return isLink || (!down.startsWith('..') && path.relative(await real(under), await real(stands)) !== down)
+  const real = (at: string): Promise<string | null> => realpath(at).catch(() => null)
+  const [top, deepest] = [await real(under), await real(stands)]
+  // What stands and has no real path is a link that leads nowhere.
+  return (await isALink(target)) || (!down.startsWith('..') && (deepest === null || path.relative(top ?? under, deepest) !== down))
 }
 
 /** Said of a relative path of an export that leads out of the folder of this process's own, where the workspace is no folder on this computer. */

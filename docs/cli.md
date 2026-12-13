@@ -459,7 +459,7 @@ overwritten: if a file or a folder already has that name, the command writes not
 The same happens if a server names the file and the name does not end with the format's extension, holds an
 invisible or control character, ends with a space or a dot, or, for a Markdown export, is a name that agent
 programs read as their instructions, such as `CLAUDE.md` or `AGENTS.md`. With `--out` the file you name is written,
-replacing one that exists. A file that would be a diagram's second one in its folder is not written: the command
+replacing one that exists; where that name is a link, nothing is written and the command exits with 4. A file that would be a diagram's second one in its folder is not written: the command
 says which file is there and exits with 4.
 
 | Flag | [Export option](api.md#exports) | |
@@ -660,7 +660,8 @@ under Icon packs, as "Your packs". It prints the folder it read, then one line f
 - A line starts with the pack's id, which is its folder's name: `hello` here. Then come its name, its release,
   and how many shapes and pictures it brings.
 - A pack that you installed from a GitHub address has one more line: the repository, the folder, the commit and
-  the day.
+  the day. The line repeats what the small file `packs/.origin/<id>.json` says: it is a record, not proof of
+  where the pack came from.
 - A pack that the app does not read has the reason under its line.
 - `--json` prints the list as `GET /api/packs` answers it: `folder`, `packs`, `left` and `unread`
   ([api.md](api.md), "Packs").

@@ -93,7 +93,7 @@ describe('what is remembered as a tutorial goes on', () => {
 
 describe('offerDue: whether the offer of a first run is due in a page load, and which', () => {
   /** A browser that never ran the app, not scripted, in AI factory, on the first-run example. */
-  const fresh: OfferFacts = { asked: false, factory: true, start: 'firstRun', welcome: () => false, offered: false, quiet: false, scripted: false }
+  const fresh: OfferFacts = { asked: false, factory: true, start: 'firstRun', welcome: () => false, offered: false, quiet: false, scripted: false, agentCard: false }
   const due = (facts: Partial<OfferFacts>) => offerDue({ ...fresh, ...facts })
 
   it('is due to a newcomer on the first-run example, and once in a browser', () => {
@@ -121,6 +121,14 @@ describe('offerDue: whether the offer of a first run is due in a page load, and 
     expect(due({ scripted: true })).toBeNull()
     expect(due({ start: 'other' })).toBeNull()
     expect(due({ quiet: true })).toBeNull()
+  })
+
+  it('waits for the next load where the card that says the app is agent native is this load’s card: never two cards at once', () => {
+    expect(due({ agentCard: true })).toBeNull()
+    expect(due({ agentCard: true, start: 'own' })).toBeNull()
+    let asked = 0
+    due({ agentCard: true, start: 'own', welcome: () => (asked++, false) })
+    expect(asked).toBe(0)
   })
 
   it('is shown at ?tutorial=offer whatever was remembered, to a script too, and still never beside the welcome card, in Basic or over a bare stage', () => {

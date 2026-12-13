@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+- With `--json`, `superglass pack install` now lists under `originNotKept` the packs that it installed without
+  keeping where they came from. `POST /api/pack-install` answers the same list.
+- The Agent tab now starts with how to connect your own agent: one row for the skill and one for the MCP
+  server, each with a button that copies its command or its entry. The first time the app opens, a short card
+  says that an agent can use Superglass by the command line, the MCP server and a skill.
+- `export_diagram` of the MCP server writes an export only where nothing or a plain file stands at the name of its
+  file. Where a pipe, a device or a socket stands there, it refuses at once and says to give a path with another
+  name.
+- Undo reads an earlier state of a diagram only from a plain file in `.history`. A link, a folder or anything else
+  under such a name is left as it is and is not counted: undo goes back to the newest state that is a plain file,
+  or says that there is nothing to undo.
+- `superglass export --out` and `superglass screenshot --out`, and `export_diagram` of the MCP server with a
+  `path`, write no export of any kind where the name of the file is a link: nothing is written, the command exits
+  with 4, and the answer says to give the path of the real file.
 - New built-in pack, Google Cloud services, with twelve shapes: Cloud Run, Cloud Run functions, Kubernetes Engine, Compute Engine,
   Cloud Storage, Cloud SQL, Firestore, BigQuery, Pub/Sub, Cloud Load Balancing, Cloud CDN and Cloud DNS. Type "/"
   and a name such as Google Cloud Run, or open the Library: the pack stands at the foot of the list of sections,

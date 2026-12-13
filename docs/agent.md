@@ -53,6 +53,10 @@ It needs the local server: run `npx superglass start` in the Superglass folder. 
   with it: press outside the tab to work on the drawing. A picture pasted before there is a message box lands
   on the drawing.
 
+- **Your own agent first.** While the chat is empty, the tab starts with how to connect an agent of your own:
+  one row for the skill (`superglass skill install`) and one for the MCP server (`superglass mcp --config`),
+  each with a button that copies it; "Put away" takes the rows off, and one line at the end of the empty chat
+  still opens the dialog "Connect your own agent".
 - **New chat and History.** At the top right of the chat stand two buttons with their words. **New chat** clears
   the chat: the agent starts again without what was said before, what you typed in the message box stays, and
   an agent that is working is stopped (the app says so). The chat you leave is kept
@@ -597,8 +601,10 @@ sees the diagram and no files.
   answers: an agent's own session is taken up only in the folder it was made in. A turn that is running keeps
   the folder it was started with.
 - **An agent you start yourself** in your checkout (a terminal, your editor) can draw into the open diagram
-  today, with every tool it has of its own: the dialog "Connect your own agent" in the app (the plug on the
-  top bar; [mcp.md](mcp.md)).
+  today, with every tool it has of its own. The Agent tab shows how to connect it: `superglass skill install`
+  installs the skill and `superglass mcp --config` prints the entry that connects the MCP server. The dialog
+  "Connect your own agent" in the app (the plug on the top bar; [mcp.md](mcp.md)) has the rest: the other
+  agents, the prompt, the command line and the API.
 - **From the command line.** `superglass describe <folder>` makes a new, empty diagram and sends the agent one
   message with that folder, the request of the button "Describe repo" worded for a diagram that is already
   made: "Draw the current architecture of the product in this folder. This diagram is new and empty: draw it

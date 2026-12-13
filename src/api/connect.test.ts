@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { TECH } from '../name.mjs'
 import {
   AGENT_KINDS,
+  agentKindOf,
   agentReach,
   commandLine,
   CONNECT_KEYWORDS,
@@ -396,6 +397,30 @@ describe('the sentences the dialog and the command line share', () => {
     expect(LIKE_THE_CHAT).toContain('every tool the chat in this app has')
     // The four tools the chat inside is denied (DENIED_TOOLS of server/agent/harnesses.ts), in a person's words.
     expect(LIKE_THE_CHAT).toContain('can also export, delete a diagram, open a window and send live events.')
+  })
+})
+
+describe('agentKindOf', () => {
+  it('takes Claude Code, Kiro and Codex by their own ids, and every other agent or none for another agent', () => {
+    expect(['claude', 'kiro', 'codex'].map(agentKindOf)).toEqual(['claude', 'kiro', 'codex'])
+    for (const id of ['agents', 'gemini', 'stand-in', '', 'toString', null, undefined]) expect(agentKindOf(id), String(id)).toBe('agents')
+  })
+})
+
+describe('what a server says is already there, by kind of agent', () => {
+  const answered = (over: Record<string, unknown>): ConnectFacts | null => readConnectFacts(JSON.parse(JSON.stringify({ ...facts(), ...over })))
+
+  it('reads true and false for a kind, of the skill and of the entry of the tools, and takes anything else for no word', () => {
+    const read = answered({ skill: { ...facts().skill, found: { claude: true, kiro: false, codex: 'yes', agents: 1, other: true } }, mcp: { found: { claude: false, kiro: null } } })
+    expect(read?.skill.found).toEqual({ claude: true, kiro: false })
+    expect(read?.mcp?.found).toEqual({ claude: false })
+  })
+
+  it.each(['yes', 7, null, ['claude']])('takes a word that is no table by kind for no word: %j', (word) => {
+    const read = answered({ skill: { ...facts().skill, found: word }, mcp: word })
+    expect(read?.skill.found).toEqual({})
+    expect(read?.mcp).toBeUndefined()
+    expect(answered({ mcp: { found: word } })?.mcp?.found).toEqual({})
   })
 })
 

@@ -15,7 +15,7 @@ import { LOOK_LIMITS, lookAt } from './look'
 import type { LookedFile, LookedPack } from './look'
 import { lies } from './testing/trees'
 import { planInstall, removePack, startInstall, WRITE_SAYS, writePack } from './write'
-import type { CameFrom } from './write'
+import type { CameFrom, Written } from './write'
 
 /** The writer of packs: what a look showed lands whole in `packs/` of a workspace, or nothing of it does. */
 
@@ -741,6 +741,92 @@ describe('a pack of an address keeps a note of where it came from, beside the pa
     }
     expect(lies(workspace)).toEqual([...stood, 'packs/.removed/'].sort())
     expect(noteOf(workspace)).toBe(old)
+  })
+
+  /** Runs an install while a rename fails with the code that `refuses` answers for it; every other rename is the system's own. */
+  const whileRenames = async (refuses: (from: string, to: string) => string | null, run: () => Promise<Written>): Promise<Written> => {
+    const actual = await vi.importActual<typeof import('node:fs')>('node:fs')
+    vi.mocked(fs.renameSync).mockImplementation((from, to) => {
+      const code = refuses(String(from), String(to))
+      if (code !== null) throw Object.assign(new Error(code), { code })
+      return actual.renameSync(from, to)
+    })
+    try {
+      return await run()
+    } finally {
+      vi.mocked(fs.renameSync).mockImplementation(actual.renameSync)
+    }
+  }
+  const lastRename = (from: string): string | null => (from.includes('.incoming-') ? 'EBUSY' : null)
+  const again = (): LookedPack => looked(copyOfHello('hello', { name: 'Hello again' }))
+
+  it('answers the refusal of the disk and nothing after it where the note of the pack that is replaced cannot be moved aside: the pack and its note stand with their bytes, and packs/.removed holds no name', async () => {
+    const workspace = fresh('ws')
+    expect((await install(workspace, looked(copyOfHello()))).ok).toBe(true)
+    const stood = holds(workspace)
+
+    const answer = await whileRenames((from) => (from.startsWith(origin(workspace)) ? 'EACCES' : null), () => install(workspace, again(), 'hello'))
+
+    expect(answer).toEqual({ ok: false, said: WRITE_SAYS.disk('EACCES') })
+    expect(holds(workspace)).toEqual([...stood, 'packs/.removed/'].sort())
+  })
+
+  it('answers the refusal alone where no pack stands and the note under its name cannot be moved aside: packs/.removed holds no name', async () => {
+    const workspace = fresh('ws')
+    fs.mkdirSync(origin(workspace), { recursive: true })
+    fs.writeFileSync(path.join(origin(workspace), 'hello.json'), 'an old note')
+    const stood = holds(workspace)
+
+    const answer = await whileRenames((from) => (from.startsWith(origin(workspace)) ? 'EACCES' : null), () => install(workspace, looked(copyOfHello())))
+
+    expect(answer).toEqual({ ok: false, said: WRITE_SAYS.disk('EACCES') })
+    expect(holds(workspace)).toEqual([...stood, 'packs/.removed/'].sort())
+  })
+
+  it('answers the refusal alone where the last rename fails and the note that moved aside cannot be put back: the pack stands as before, and the note lies with its bytes in the one folder of packs/.removed', async () => {
+    const workspace = fresh('ws')
+    expect((await install(workspace, looked(copyOfHello()))).ok).toBe(true)
+    const old = noteOf(workspace)
+    const pack = holds(path.join(workspace, 'packs', 'hello'))
+
+    const answer = await whileRenames((from, to) => lastRename(from) ?? (to.startsWith(origin(workspace)) ? 'EACCES' : null), () => install(workspace, again(), 'hello'))
+
+    expect(answer).toEqual({ ok: false, said: WRITE_SAYS.inUse })
+    expect(holds(path.join(workspace, 'packs', 'hello'))).toEqual(pack)
+    expect(fs.readdirSync(origin(workspace))).toEqual([])
+    expect(holds(asideOf(workspace))).toEqual(['.origin/', `.origin/hello.json ${sha256Of(Buffer.from(old))}`])
+  })
+
+  it('ends its answer with where the old pack is, where the pack itself cannot be put back: the pack lies whole at that path', async () => {
+    const workspace = fresh('ws')
+    expect((await install(workspace, looked(copyOfHello()))).ok).toBe(true)
+    const standing = path.join(workspace, 'packs', 'hello')
+    const pack = holds(standing)
+
+    const answer = await whileRenames((from, to) => lastRename(from) ?? (to === standing ? 'EACCES' : null), () => install(workspace, again(), 'hello'))
+
+    const moved = path.join(asideOf(workspace), 'hello')
+    expect(answer).toEqual({ ok: false, said: `${WRITE_SAYS.inUse} ${WRITE_SAYS.aside(moved)}` })
+    expect(holds(moved)).toEqual(pack)
+    expect(fs.existsSync(standing)).toBe(false)
+  })
+
+  it('leaves another note that came to stand under the name where it is: the note that moved aside stays with its bytes in packs/.removed, and the answer is the refusal alone', async () => {
+    const workspace = fresh('ws')
+    const note = path.join(origin(workspace), 'hello.json')
+    fs.mkdirSync(origin(workspace), { recursive: true })
+    fs.writeFileSync(note, 'an old note')
+
+    // Another note is written under the name after the old one moved aside, before the last rename fails.
+    const answer = await whileRenames((from) => {
+      if (lastRename(from) !== null && !fs.existsSync(note)) fs.writeFileSync(note, 'another note')
+      return lastRename(from)
+    }, () => install(workspace, looked(copyOfHello())))
+
+    expect(answer).toEqual({ ok: false, said: WRITE_SAYS.inUse })
+    expect(fs.readFileSync(note, 'utf8')).toBe('another note')
+    expect(holds(asideOf(workspace))).toEqual(['.origin/', `.origin/hello.json ${sha256Of(Buffer.from('an old note'))}`])
+    expect(fs.existsSync(path.join(workspace, 'packs', 'hello'))).toBe(false)
   })
 
   it('lets the pack stand and says that the note was not kept where packs/.origin is a link or a file, where the disk refuses the note, and where a part is not as a note writes it', async () => {

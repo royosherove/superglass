@@ -616,7 +616,7 @@ describe('POST /api/pack-install installs what its own answer showed', () => {
   it('writes a new pack with the files that the look listed, asks GitHub once more for the commit that was shown, and says what it installed', async () => {
     const { word, ticks } = await shown()
     const { status, body, headers } = await write(word, ticks)
-    expect([status, body]).toEqual([200, { ...where(), installed: ['uml'], replaced: [], notInstalled: [] }])
+    expect([status, body]).toEqual([200, { ...where(), installed: ['uml'], replaced: [], notInstalled: [], originNotKept: [] }])
     expect(headers).toMatchObject(BROWSER_SAFE)
     expect(requests()).toEqual({ lookedUp: [HOST, HOST], dialled: 2, got: [ZIP_PATH, AT_COMMIT] })
     expect(holds(path.join(packs, 'uml'))).toEqual(holds(HELLO))
@@ -682,7 +682,7 @@ describe('POST /api/pack-install installs what its own answer showed', () => {
     writer.stopsAt = 'b'
     const { status, body } = await write(word, ticks)
     const notInstalled = [{ id: 'b', why: writer.said }, { id: 'c', why: 'Not tried: the pack before it was not installed.' }]
-    expect([status, body]).toEqual([409, { error: writer.said, code: 'not-written', ...where('sets'), installed: ['a'], replaced: [], notInstalled }])
+    expect([status, body]).toEqual([409, { error: writer.said, code: 'not-written', ...where('sets'), installed: ['a'], replaced: [], notInstalled, originNotKept: [] }])
     expect(standing()).toEqual(['a'])
     expect(logged.at(-1)).toBe(`Pack install: ${HOST}: wrote 1 of 3 packs.`)
   })
@@ -709,6 +709,16 @@ describe('POST /api/pack-install installs what its own answer showed', () => {
     expect(standIn.got).toHaveLength(3)
     letGo()
     expect((await writing).status).toBe(200)
+  })
+
+  it('lists under originNotKept the pack that it wrote while packs/.origin was no folder of its own: its id and nothing else', async () => {
+    fs.mkdirSync(packs, { recursive: true })
+    fs.writeFileSync(path.join(packs, '.origin'), 'a file')
+    const { word, ticks } = await shown()
+    const { status, body } = await write(word, ticks)
+    expect([status, body]).toEqual([200, { ...where(), installed: ['uml'], replaced: [], notInstalled: [], originNotKept: ['uml'] }])
+    expect(standing()).toEqual(['uml'])
+    expect(fs.readFileSync(path.join(packs, '.origin'), 'utf8')).toBe('a file')
   })
 })
 
