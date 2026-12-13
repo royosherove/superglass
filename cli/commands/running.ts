@@ -17,13 +17,13 @@ import { statusCommand } from './diagrams'
 import { sayVersion } from './version'
 import { CliError, EXIT, UsageError } from '../errors'
 import { sameFolder } from '../files'
-import { jsonSaid, plural } from '../format'
+import { jsonSaid } from '../format'
 import { serverLookedAt } from '../host/found'
 import { commandName } from '../host/installed'
 import { stopLine } from '../host/words'
 import { LONGEST_PATH, pathSaid } from '../pathSaid'
 import { appDir, cliScript, packageRoot, skillDir } from '../paths'
-import { earlierSaid, installSkill, localNotes, SKILL_NAME, SKILL_TARGETS, skillDestination } from '../skill'
+import { earlierPlaceSaid, earlierSaid, installedSaid, installSkill, localNotes, NEW_SESSION, SKILL_NAME, SKILL_TARGETS, skillDestination } from '../skill'
 import { toCopy } from '../toCopy'
 import { expandHome } from '../where'
 import { earlierEntrySaid, mcpEntry } from '../../src/api/connect'
@@ -308,7 +308,7 @@ with the MCP tools when it has them, with this command line otherwise.
 Options
   --target <where>       claude (default): ~/.claude/skills/${SKILL_NAME}
                          kiro:             ~/.kiro/skills/${SKILL_NAME}
-                         codex:            ~/.codex/skills/${SKILL_NAME}
+                         codex:            ~/.agents/skills/${SKILL_NAME}, where Codex reads skills
                          agents:           ~/.agents/skills/${SKILL_NAME}
                          or a folder: the skill goes into <folder>/${SKILL_NAME} (for a project's own skills,
                          use for example --target .claude/skills)
@@ -343,16 +343,17 @@ Examples
     // alone, and starts a server of its own where nothing answers there.
     const config = mcpConfig(packageRoot(), undefined, ctx.globals.server)
     const installed = await installSkill(source, destination.dir, flag(args, 'force') === true, localNotes(packageRoot(), config))
-    const who = destination.harness ? ` for ${SKILL_TARGETS[destination.harness].name}` : ''
     const earlier = earlierEntrySaid()
     const earlierCopy = earlierSaid(installed)
+    const earlierPlace = await earlierPlaceSaid(destination.harness, ctx.io.home)
     return {
       json: { ...installed, target: destination.harness ?? 'path', mcpConfig: config },
       text:
-        `${installed.replaced ? 'Updated' : 'Installed'} the ${NAME.display} skill${who} in ${pathSaid(installed.dir)} (${plural(installed.files.length, 'file')})\n` +
+        `${installedSaid(installed, destination.harness)}\n` +
         `${installed.files.map((file) => `  ${file}`).join('\n')}\n\n` +
         (earlierCopy === undefined ? '' : `${earlierCopy}\n`) +
-        'Start a new agent session for it to be picked up.\n' +
+        (earlierPlace === undefined ? '' : `${earlierPlace}\n`) +
+        `${NEW_SESSION}\n` +
         `To give the agent the ${NAME.display} tools as well, add the MCP server to its configuration (.mcp.json):\n` +
         `${jsonSaid(config, 2)}\n` +
         (earlier === undefined ? '' : `${earlier}\n`) +

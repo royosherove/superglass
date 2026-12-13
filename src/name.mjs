@@ -174,6 +174,8 @@ const TECH_SPELLINGS = {
   run: (word) => `.${word}-run.json`,
   /** The name of the note that `start` leaves in a workspace: where its app answers. */
   startNote: (word) => `.${word}-started.json`,
+  /** The app's own settings of a person, as a path under their home folder: a folder of the app there, and the file in it. */
+  homeSettings: (word) => `.${word}/settings.json`,
   /** The ending of the file of one extension. */
   extension: (word) => `.${word}-ext.json`,
   /** The word in the app's own names in a trace: a name on a span begins with it and a dot, and the word of a span that stands on no shape with it and a colon. */

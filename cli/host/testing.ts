@@ -12,25 +12,30 @@ interface Ran {
   code: number
   out: string
   err: string
+  /** Both streams, in the order in which they were written. */
+  all: string
   json: () => any
 }
 
-/** Runs one command line with a home of its own under `root`, in a pipe unless `terminal` says that a person reads both streams. Nothing listens on port 1, so no test finds a server it was not pointed at. */
+/** Runs one command line with a home of its own under `root`, in a pipe unless `terminal` says that a person reads both streams and types at the keyboard. Nothing listens on port 1, so no test finds a server it was not pointed at. */
 export async function arch3d(root: string, args: string[], options: { cwd?: string; env?: NodeJS.ProcessEnv; terminal?: boolean } = {}): Promise<Ran> {
   const out: string[] = []
   const err: string[] = []
+  const all: string[] = []
   const io: Io = {
-    out: (text) => out.push(text),
-    err: (text) => err.push(text),
+    out: (text) => void (out.push(text), all.push(text)),
+    err: (text) => void (err.push(text), all.push(text)),
     outBytes: (bytes) => out.push(Buffer.from(bytes).toString('utf8')),
     readStdin: async () => '',
     env: { SUPERGLASS_NO_BROWSER: '1', SUPERGLASS_PORT: '1', ...options.env },
     cwd: options.cwd ?? root,
     home: homeOf(root),
     terminal: options.terminal === true,
+    inIsTerminal: options.terminal === true,
+    errIsTerminal: options.terminal === true,
   }
   const code = await run(args, io)
-  return { code, out: out.join('\n'), err: err.join('\n'), json: () => JSON.parse(out.join('\n')) }
+  return { code, out: out.join('\n'), err: err.join('\n'), all: all.join('\n'), json: () => JSON.parse(out.join('\n')) }
 }
 
 export function homeOf(root: string): string {
@@ -43,19 +48,27 @@ export const ABSENT = { id: 'absent', name: 'Absent agent', note: 'Install the a
 /** The stand-in agent of the server's own tests: it plays a script and asks no model. */
 const FAKE = fileURLToPath(new URL('../../server/agent/fake-harness.mjs', import.meta.url))
 
+/** Which stand-ins a server of a test finds installed among the agents that keep skills (none unless a row asks), and which agent its chat starts with. */
+interface AgentsFound {
+  found?: readonly string[]
+  first?: string
+}
+
 /**
  * A file of agents that names a stand-in as the first one and puts it in the place of every built-in agent, so
  * that a server of a test never looks for, lists or starts a real agent of the machine it runs on; and one
- * agent whose program is nowhere.
+ * agent whose program is nowhere. The stand-ins for the agents that keep skills (claude, kiro, codex) are
+ * installed only where `found` names them: a row that is not about the skill is offered none.
  */
-async function standInAgents(root: string): Promise<string> {
+async function standInAgents(root: string, { found = [], first = STAND_IN.id }: AgentsFound): Promise<string> {
   const standIn = { program: process.execPath, args: [FAKE, '--system', '{systemPrompt}', '--session-id', '{session}'], stdin: 'prompt', output: 'claude-stream-json' }
+  const nowhere = path.join(root, 'no-such-agent')
   const config = {
-    default: STAND_IN.id,
+    default: first,
     harnesses: [
       { ...STAND_IN, ...standIn },
-      ...['claude', 'kiro', 'codex', 'gemini'].map((id) => ({ id, name: `Stand-in for ${id}`, ...standIn })),
-      { ...ABSENT, ...standIn, program: path.join(root, 'no-such-agent') },
+      ...['claude', 'kiro', 'codex', 'gemini'].map((id) => ({ id, name: `Stand-in for ${id}`, ...standIn, ...(id === 'gemini' || found.includes(id) ? {} : { program: nowhere }) })),
+      { ...ABSENT, ...standIn, program: nowhere },
     ],
   }
   const file = path.join(root, 'agents-ready.json')
@@ -64,11 +77,11 @@ async function standInAgents(root: string): Promise<string> {
 }
 
 /** A server of the test's own on a free port, with a page that counts as built and the stand-in agents. */
-export async function testServer(root: string, dir: string, options: { page?: boolean; startedBy?: string } = {}): Promise<RunningServer> {
+export async function testServer(root: string, dir: string, options: { page?: boolean; startedBy?: string } & AgentsFound = {}): Promise<RunningServer> {
   const appDir = path.join(root, options.page === false ? 'no-page' : 'page')
   await mkdir(appDir, { recursive: true })
   if (options.page !== false) await writeFile(path.join(appDir, 'index.html'), '<!doctype html><title>Superglass</title>')
   // A server a person starts makes its workspace folder at once (it watches it); one that does not watch makes it at the first diagram.
   await mkdir(dir, { recursive: true })
-  return startServer({ dir, port: 0, watch: false, appDir, agentConfig: await standInAgents(root), startedBy: options.startedBy })
+  return startServer({ dir, port: 0, watch: false, appDir, agentConfig: await standInAgents(root, options), startedBy: options.startedBy })
 }

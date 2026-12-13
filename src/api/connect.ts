@@ -12,9 +12,13 @@ import { NAME, TECH } from '../name.mjs'
 export const AGENT_KINDS = {
   claude: { name: 'Claude Code', folder: ['.claude', 'skills'] },
   kiro: { name: 'Kiro', folder: ['.kiro', 'skills'] },
-  codex: { name: 'Codex', folder: ['.codex', 'skills'] },
+  // Codex reads a person's skills from the folder that the kind `agents` names: one copy there serves both.
+  codex: { name: 'Codex', folder: ['.agents', 'skills'] },
   agents: { name: 'Another agent', folder: ['.agents', 'skills'] },
 } as const
+
+/** Where the skill was written for a kind of agent before, under the home folder: a copy there is left as it is and counts no longer. */
+export const EARLIER_SKILL_FOLDERS: Partial<Record<keyof typeof AGENT_KINDS, readonly string[]>> = { codex: ['.codex', 'skills'] }
 
 export type AgentKind = keyof typeof AGENT_KINDS
 
@@ -28,6 +32,21 @@ export function agentKindOf(id: string | null | undefined): AgentKind {
 
 /** What a server says is there for a kind of agent: true, false, or no word where it did not look. */
 export type FoundByKind = Partial<Record<AgentKind, boolean>>
+
+/**
+ * The agents of the server's list (`GET /api/agent/harnesses`, by their ids there) that keep skills in a folder
+ * of the home, in the order in which one of them is offered the skill. An agent of that list that is not here
+ * keeps no skills that the app knows of.
+ */
+export const SKILL_AGENTS = ['claude', 'codex', 'kiro'] as const satisfies readonly AgentKind[]
+
+export type SkillAgent = (typeof SKILL_AGENTS)[number]
+
+/** The agents of `SKILL_AGENTS` among the installed ones: the agent that the chat starts with (`first`) first where it is one of them, then that order. */
+export function skillAgentsFound(first: string, installed: readonly string[]): SkillAgent[] {
+  const found = SKILL_AGENTS.filter((id) => installed.includes(id))
+  return [...found.filter((id) => id === first), ...found.filter((id) => id !== first)]
+}
 
 /** What an MCP client is given to start this installation's MCP server (`.mcp.json`). */
 export interface McpEntry {
@@ -69,7 +88,7 @@ export interface ConnectFacts {
   command: { script: string; built: boolean }
   /** The MCP entry that attaches to THIS server. */
   entry: McpEntry
-  /** The skill: its folder in the installation, where the server hands its files out, and (second sitting) where it was found. */
+  /** The skill: its folder in the installation, where the server hands its files out, and for an agent of `SKILL_AGENTS` whether it stands in that agent's folder of the home (absent where that is not known). */
   skill: { folder: string; address?: string; found?: FoundByKind }
   /** The entry of this app's tools in an agent's own MCP settings: whether the server found it there. */
   mcp?: { found?: FoundByKind }

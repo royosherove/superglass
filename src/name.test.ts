@@ -211,6 +211,7 @@ describe('the forms of the technical word', () => {
       starterMark: { written: '.kit-starter.json', read: ['.kit-starter.json'] },
       run: { written: '.kit-run.json', read: ['.kit-run.json'] },
       startNote: { written: '.kit-started.json', read: ['.kit-started.json'] },
+      homeSettings: { written: '.kit/settings.json', read: ['.kit/settings.json'] },
       extension: { written: '.kit-ext.json', read: ['.kit-ext.json'] },
       traceWord: { written: 'kit', read: ['kit'] },
       pageHandle: { written: 'kit', read: ['kit'] },
@@ -371,7 +372,7 @@ describe('the forms of the technical word', () => {
     expect(made({ word: '3kit' })).toThrow(`"3kit" ${NO_WORD}`)
     expect(made({ earlier: ['quib', 'Zed'] })).toThrow(`"Zed" ${NO_WORD}`)
     expect(made({ earlier: ['quib', 'kit'] })).toThrow(`"kit" is today's technical word, so it is no earlier one.`)
-    expect(made({ notYet: ['homeFolder', 'ending'] })).toThrow('`notYet` names "ending", and the technical word has no such form: its forms are homeFolder, drawing, healthName, header, pageMark, fileMark, browserPrefix, variable, mcpKey, skill, starterMark, run, startNote, extension, traceWord, pageHandle, packFile and temporary.')
+    expect(made({ notYet: ['homeFolder', 'ending'] })).toThrow('`notYet` names "ending", and the technical word has no such form: its forms are homeFolder, drawing, healthName, header, pageMark, fileMark, browserPrefix, variable, mcpKey, skill, starterMark, run, startNote, homeSettings, extension, traceWord, pageHandle, packFile and temporary.')
     expect(made({ earlier: [], notYet: ['homeFolder'] })).toThrow("`notYet` names a form while there is no earlier word: a form that waits is written with the word before today's.")
     expect(made({ earlier: ['quib', 'zed'], notYet: ['homeFolder'], notYetWord: 'nib' })).toThrow('`notYetWord` is "nib", which is not one of the earlier words: the forms that `notYet` names are written with an earlier technical word.')
   })

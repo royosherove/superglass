@@ -4,6 +4,9 @@ import { defaultServerUrl } from '../client'
 import { plural } from '../format'
 import { startedIn } from '../io'
 import { addChromiumLine, commandLine, isRelease, PICTURES_IN_A_RELEASE } from './installed'
+import { pathSaid } from '../pathSaid'
+import { SKILL_NAME } from '../skillFiles'
+import type { SkillThere } from '../skillFiles'
 import { quoted } from './shellWord'
 
 /**
@@ -163,7 +166,60 @@ export const doctorWords = {
   reachedElsewhere: `Reached from: not known from here, because this server does not run on this computer. ${WARNING}`,
 }
 
+/** The commands that a line of `start` gives for an agent, by the agent's id: typed as they stand, each does what the line says. */
+export const commandOf = {
+  /** Installs the skill; `update`: writes it over the one that is there. */
+  skill: (agent: string, update: boolean): string => `${RUN} skill install --target ${agent}${update ? ' --force' : ''}`,
+  /** Prints how the agent is given the tools. */
+  tools: (agent: string): string => `${RUN} connect-agent --kind ${agent}`,
+}
+
+const SKILL = `${NAME.display} skill`
+/** How every question of the command line ends: only y and Enter is a yes. */
+const Y_AND_ENTER = 'Type y and Enter (anything else: nothing is written).'
+const OWN_FILE_STAYS = 'A file of your own there stays, and nothing is deleted.'
+
+/**
+ * What `start` says under its own lines of the skill for ONE agent that the server found. `agent` is the app's
+ * own name for it, `id` its id in the server's list; `update`: the skill is there and is not the one of this version.
+ */
+export const offerWords = {
+  /** The three lines of the question: who, what a yes writes and where, and the question itself. */
+  question: (agent: string, there: SkillThere, folder: string, files: number): string[] => {
+    const over = `write the ${plural(files, 'file')} of this version over the skill's files`
+    if (there.is === 'earlier') {
+      return [
+        `${agent} is on this computer and has the ${SKILL} under an earlier name, in ${pathSaid(there.copy)}: it is not the one of this version.`,
+        `It would rename that folder to ${SKILL_NAME} and ${over} in it. ${OWN_FILE_STAYS}`,
+        `Update it? ${Y_AND_ENTER}`,
+      ]
+    }
+    if (there.is === 'changed') {
+      return [`${agent} is on this computer, and the ${SKILL} in ${pathSaid(folder)} is not the one of this version.`, `It would ${over} there. ${OWN_FILE_STAYS}`, `Update it? ${Y_AND_ENTER}`]
+    }
+    return [`${agent} is on this computer and does not have the ${SKILL}, which teaches it to draw here.`, `It would copy ${plural(files, 'file')} to ${pathSaid(folder)}.`, `Install it? ${Y_AND_ENTER}`]
+  },
+  /** After a no. `kept`: the no was written to the file of the home, so no later start asks; where it could not be written, the line ends with the command. */
+  saidNo: (id: string, update: boolean, kept: boolean): string => `Nothing was written. To ${update ? 'update' : 'install'} it later: ${commandOf.skill(id, update)}${kept ? '. This question will not come again.' : ''}`,
+  /** Under either answer: `start` writes nothing into an agent's configuration. */
+  tools: (id: string): string => `For its tools (MCP): ${commandOf.tools(id)}`,
+  others: (without: readonly { name: string; id: string; update: boolean }[]): string => `Also on this computer without it: ${without.map(({ name, id, update }) => `${name} (${commandOf.skill(id, update)})`).join(', ')}.`,
+  /** With nobody to ask: what is missing and the two commands, in one line. */
+  noTerminal: (agent: string, id: string, update: boolean): string =>
+    `${update ? `The ${SKILL} of ${agent} is not the one of this version. To update it` : `${agent} does not have the ${SKILL}. To install it`}: ${commandOf.skill(id, update)}. ${offerWords.tools(id)}`,
+  noAgent: 'No agent that takes the skill was found on this computer (Claude Code, Codex CLI or Kiro CLI). Nothing was written.',
+  alreadyThere: (agent: string, folder: string): string => `${agent} has the ${SKILL} of this version in ${pathSaid(folder)}. Nothing was written.`,
+  notTheSkill: (folder: string): string => `${pathSaid(folder)} is not as it was shown, or holds something that is not the ${SKILL}. Nothing was written.`,
+  /** After a yes: the system refused a write in the agent's folder. `part`: something of the skill stands there, so the command for later writes over it. */
+  notWritten: (folder: string, id: string, part: boolean): string =>
+    part
+      ? `Could not write every file to ${pathSaid(folder)}, so the skill there may be incomplete. To write it again later: ${commandOf.skill(id, true)}`
+      : `Could not write to ${pathSaid(folder)}, so nothing was written. To install it later: ${commandOf.skill(id, false)}`,
+}
+
 export const startWords = {
+  /** Said at every start, under its own lines: the three ways an agent drives the app, and the command that says how to connect one. */
+  agentNative: `${NAME.display} is agent-native: an agent drives it by the command line, the MCP server or the skill. To connect yours: ${RUN} connect-agent`,
   /**
    * The first case: the folder the command was run in has diagrams of its own. It is said only where
    * the app that shows now is on another folder, so the line to copy stops that app first: typed as it stands,

@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- `superglass skill install --target codex` now installs the skill in `~/.agents/skills/superglass`, the folder
+  where Codex CLI reads your skills. A copy in `~/.codex/skills` stays as it is; the command says that you can
+  delete it.
+- At a terminal, `superglass start` now offers to install the Superglass skill for a coding agent it finds
+  on your computer: Claude Code, Codex CLI or Kiro CLI, the first one without the skill. It shows what it
+  would write and where, and writes only after you type y and Enter. If you say no, it does not ask again.
+  `--connect` installs it without a question, at a terminal and without one, and `--no-connect` skips the
+  offer. Every start also says in one line that an agent drives Superglass by the command line, the MCP
+  server or the skill, with the command that connects yours.
 - When you hold Ctrl (Cmd on a Mac) and drag a dot of a shape over empty space to make a loop, an outline in the
   colour of the loop now shows the shape that letting go will add, and where. It works in the 2D and in the 3D view.
 - In the view "Phases", the window of the phases is now as wide as the names of its phases need, up to the width
@@ -340,7 +349,7 @@
 - In the 2D view, click the line of a loop to pick it. Backspace or Delete removes the loop and keeps both its
   shapes, and Undo brings it back. Escape lets it go.
 - `superglass pack install` installs a pack only if every file is the same as when it showed the pack.
-  On Linux, a y typed before its question is shown does not count.
+  A line typed before its question is shown is not taken as the answer.
 - In the simple UI, a hint names the Enter key as your keyboard does: Enter on Windows and Linux, Return on a
   Mac. The legend under "What leaves a record" says Enter on every keyboard.
 - In the 3D view, the card beside the pointer no longer covers the small 3D model next to a shape, so you can

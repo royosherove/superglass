@@ -11,12 +11,15 @@ import { EXIT, UsageError } from '../errors'
 import { sameFolder } from '../files'
 import type { Io } from '../io'
 import { noteStarted, serverLookedAt, startedApp } from '../host/found'
-import { doctorReport, diagramsIn } from '../host/look'
+import { doctorReport, diagramsIn, reportWithAgents } from '../host/look'
 import { missingText } from '../host/missing'
+import { offerSkill } from '../host/offer'
 import { homeWorkspace, otherHomes, ownFolder, startWorkspace } from '../host/place'
 import { reportText } from '../host/report'
 import { doctorWords, portAgain, startAgain, startWords, stopLine, withDiagrams } from '../host/words'
-import { runningCommands } from './running'
+import { packageRoot } from '../paths'
+import { localNotes } from '../skillFiles'
+import { mcpConfig, runningCommands } from './running'
 import { sayVersion } from './version'
 
 /** The two commands of running the app on one's own machine: `start` (the sure road) and `doctor` (does it work). */
@@ -70,24 +73,41 @@ function otherHomeOf(workspace: string, home: string): { folder: string; diagram
     .find(({ diagrams }) => diagrams > 0)
 }
 
+/** What the two forms of the option ask, however often and in whatever order they stand: `--no-connect` wins over `--connect`. */
+function connectAsked(args: Parsed): boolean | undefined {
+  const typed = args.values.connect
+  const forms = Array.isArray(typed) ? typed : [typed]
+  return forms.includes(false) ? false : forms.includes(true) ? true : undefined
+}
+
 /**
  * What `start` says once an app is there to show: the lines so far with how many diagrams that app's workspace
  * holds, the browser, then what `doctor`'s report of that app says is missing. `--json` carries the whole report.
+ * Under those lines, never with `--json`: that an agent drives the app, and, where this app is the one that
+ * was asked for (`refused` is not set), the offer of the skill. A question of the offer is asked only once
+ * those lines are on the screen; no answer and no write changes how `start` ends.
  */
-async function shown(url: string, lines: readonly string[], json: object, ctx: Context, args: Parsed, exit?: Outcome['exit']): Promise<Outcome> {
-  const { opened, says } = openApp(url, ctx.io, args)
+async function shown(url: string, lines: readonly string[], json: object, ctx: Context, args: Parsed, refused?: typeof EXIT.refused): Promise<Outcome> {
+  const { io } = ctx
+  const { opened, says } = openApp(url, io, args)
   const client = new ArchClient(url)
-  const report = await doctorReport(client, ctx.io.env)
+  const { report, agents } = await reportWithAgents(client, io.env)
   const health = await client.health()
   const own = [...lines, says].join('\n')
-  return { json: { ...json, opened, report }, text: [health ? withDiagrams(own, health.diagrams) : own, '', missingText(report)].join('\n'), exit: exit ?? report.exit }
+  const today = [health ? withDiagrams(own, health.diagrams) : own, '', missingText(report), ...(ctx.json ? [] : ['', startWords.agentNative])].join('\n')
+  // With `--json` nobody is asked and no line is said: only `--connect` does anything there.
+  const asked = connectAsked(args)
+  const connect = refused || (ctx.json && asked !== true) ? false : asked
+  const offered = await offerSkill({ io, agents, connect, local: localNotes(packageRoot(), mcpConfig(packageRoot())), sayFirst: () => io.out(today) })
+  const under = offered.asked ? offered.lines : offered.lines.length === 0 ? [today] : [today, '', ...offered.lines]
+  return { json: { ...json, opened, report, ...(offered.connected ? { connect: offered.connected } : {}) }, text: under.join('\n'), exit: refused ?? report.exit }
 }
 
 const startCommand: Command = {
   name: 'start',
   group: 'Running',
   summary: 'start the app and open it: one workspace in your home, then say what is missing',
-  usage: `${NAME.command} start [--dir <folder>] [--port <n>] [--no-open] [options]`,
+  usage: `${NAME.command} start [--dir <folder>] [--port <n>] [--no-open] [--connect | --no-connect] [options]`,
   help: `Starts ${NAME.display} on this computer, opens it in your browser and says what is missing. It is "${NAME.command} serve" with the
 sure choices: the server runs in the background, and your diagrams are kept in ONE folder, whichever folder
 you run this from: --dir, else ${variableWritten('DIR')}, else ${TECH.homeFolder.written} in your home, or the folder
@@ -113,15 +133,27 @@ folder they are typed in (or --dir, or ${variableWritten('DIR')}), then in the w
 
 After its own lines "start" prints only what is missing or not known: a line that begins "no" for a part
 the app needs or for an error in the agents' settings, a line that begins "?" for a thing that is not known,
-and the first agent's line while no agent is installed and signed in. The last line says who can reach the
-app. "${NAME.command} doctor" prints the whole report. "start" exits with 0 when the app is there and whole, and
-with 1 when a part the app needs is missing.
+and the first agent's line while no agent is installed and signed in. The last of these lines says who can
+reach the app. Under them one line says that an agent drives ${NAME.display} by the command line, the MCP server
+or the skill, with the command that connects one. "${NAME.command} doctor" prints the whole report. "start" exits
+with 0 when the app is there and whole, and with 1 when a part the app needs is missing.
+
+Where Claude Code, Codex CLI or Kiro CLI is on this computer and does not have the ${NAME.display} skill of this
+version, "start" then offers at a terminal to install it for the first of them that lacks it (the agent the
+chat starts with is looked at first): it shows what it would write and where, and writes only after you
+type y and Enter. One line names the others that lack it. A no is kept in your home (the file
+~/${TECH.homeSettings.written}) and the question does not come again. With no terminal and no --connect it
+asks nothing and writes nothing: one line names the command that installs the skill. With --connect it
+installs the skill without a question, at a terminal and without one. No answer changes how "start" exits.
 
 Options
   -d, --dir <folder>     the workspace folder (default: ${variableWritten('DIR')}, else ~/${TECH.homeFolder.written},
                          or the folder of an earlier name where you have one)
   -p, --port <n>         port to listen on (default: ${variableWritten('PORT')}, else 4317; 0 picks a free one)
   --no-open              do not open the browser (--open, the default, opens it)
+  --connect              install or update the skill for the first agent found that lacks it, without a
+                         question, at a terminal and without one
+  --no-connect           do not offer the skill at this run; it wins over --connect
   --host <address>       address to listen on (default 127.0.0.1: only this computer)
   --app <folder>         the built web app to serve (default: dist/ of this installation)
   --max-body <MB>        largest request body, in megabytes (default 64)
@@ -130,17 +162,20 @@ Options
                          ${variableWritten('AGENT_CONFIG')}, else agent.json in the workspace folder)
   --background           always on: "start" returns as soon as the app answers ("${NAME.command} stop" stops it)
   --json                 print { url, workspace, app, started, opened, report } as JSON, with pid and log
-                         where a server was started, ownDiagrams (how many) where the folder has
-                         diagrams in ./diagrams, otherHome ({ folder, diagrams }) where the folder
-                         of an earlier name in your home holds diagrams beside the one that is
-                         open, and asked (the workspace asked for) where the app shows another folder
+                         where a server was started, connect ({ agent, name, skill, dir, files, tools };
+                         { agent: null } where none is found) with --connect, ownDiagrams (how many)
+                         where the folder has diagrams in ./diagrams, otherHome ({ folder, diagrams })
+                         where the folder of an earlier name in your home holds diagrams beside the
+                         one that is open, and asked (the workspace asked for) where the app shows
+                         another folder
   -h, --help             show this help
 
 Examples
   ${NAME.command} start
   ${NAME.command} start --dir ./diagrams
   ${NAME.command} start --port 5000 --no-open`,
-  options: serve.options,
+  // Both forms may stand on one line: each is kept, so that `--no-connect` wins wherever it stands.
+  options: { ...serve.options, connect: { type: 'boolean', multiple: true } },
   positionals: [0, 0],
   run: async (ctx, args) => {
     const { io } = ctx

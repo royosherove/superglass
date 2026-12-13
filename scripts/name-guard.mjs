@@ -397,6 +397,9 @@ const ENDS_A_STARTERS_DRAWING = new RegExp(`^${ENDS_AS_JSON}`, 'i')
 /** What stands behind the word in the name of the note that `start` leaves. */
 const ENDS_THE_NOTE_OF_START = new RegExp(`^-started${ENDS_AS_JSON}`, 'i')
 
+/** What stands behind the word in the path of the app's own settings in a person's home. */
+const ENDS_THE_HOME_SETTINGS = /^\/settings\.json(?![\w-])/i
+
 /** What stands behind the word in the name of a pack's small file. */
 const ENDS_A_PACKS_SMALL_FILE = new RegExp(`^-pack${ENDS_AS_JSON}`, 'i')
 
@@ -504,6 +507,8 @@ const KEPT_SHAPES = [
   // The note that `start` leaves in a workspace: a dot, a technical word and `-started.json`, in any capitals and
   // inside a pattern.
   { form: 'the note of start', tech: 'startNote', is: ({ word, before, after }, tech) => isTechWord(word.toLowerCase(), tech) && before.endsWith('.') && ENDS_THE_NOTE_OF_START.test(after) },
+  // The app's own settings in a person's home: a dot, a technical word and `/settings.json`, in any capitals.
+  { form: "the app's settings in the home", tech: 'homeSettings', is: ({ word, before, after }, tech) => isTechWord(word.toLowerCase(), tech) && before.endsWith('.') && ENDS_THE_HOME_SETTINGS.test(after) },
   // An extension's file ends with a dot, a technical word, `-ext` and `.json`. In any capitals, inside a pattern and before a second ending.
   { form: "an extension's ending", tech: 'extension', is: ({ word, before, after }, tech) => isTechWord(word.toLowerCase(), tech) && before.endsWith('.') && afterADotOf(tech).extension.test(after) },
   // A pack's small file: a technical word, `-pack` and `.json`, in any capitals and inside a pattern.

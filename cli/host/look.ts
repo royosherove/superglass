@@ -115,11 +115,13 @@ export function diagramsIn(dir: string): number {
 }
 
 /**
- * `doctor`'s report of the server behind `client`. This machine's disk is read only for a server that is this
- * machine's: one that says it is hosted, or whose workspace is no folder here, is described by its own answers.
- * `env` is the terminal's that asked: a line of the report that stops the server is one that runs there.
+ * `doctor`'s report of the server behind `client`, and beside it the agents as that server listed them where it
+ * runs on this computer (null where it does not, and where it did not say). This machine's disk is read only
+ * for a server that is this machine's: one that says it is hosted, or whose workspace is no folder here, is
+ * described by its own answers. `env` is the terminal's that asked: a line of the report that stops the server
+ * is one that runs there.
  */
-export async function doctorReport(client: ArchClient, env: NodeJS.ProcessEnv): Promise<Report> {
+export async function reportWithAgents(client: ArchClient, env: NodeJS.ProcessEnv): Promise<{ report: Report; agents: AgentList | null }> {
   const said = await client.ask(5000)
   const health = said === 'sign-in' ? null : said
   const agents = health ? await agentList(client) : null
@@ -128,5 +130,11 @@ export async function doctorReport(client: ArchClient, env: NodeJS.ProcessEnv): 
   const mine = here && runsThisInstallation(health)
   const local: Local | null = here ? { writable: canWrite(health.workspace), tools: mine ? toolsAreBuilt() : null, pictures: mine ? await picturesHere() : null } : null
   const network = here && (await listensBeyond(client))
-  return examine({ version: packageVersion(), node: process.versions.node, nodeAsked: nodeAsked(), address: client.url, stop: stopLine(client.url, env), port: portAgain(client.url, env), health, agents, local, network, ...(said === 'sign-in' ? { signIn: client.signInSaid() } : {}) })
+  const report = examine({ version: packageVersion(), node: process.versions.node, nodeAsked: nodeAsked(), address: client.url, stop: stopLine(client.url, env), port: portAgain(client.url, env), health, agents, local, network, ...(said === 'sign-in' ? { signIn: client.signInSaid() } : {}) })
+  return { report, agents: here ? agents : null }
+}
+
+/** `doctor`'s report alone. */
+export async function doctorReport(client: ArchClient, env: NodeJS.ProcessEnv): Promise<Report> {
+  return (await reportWithAgents(client, env)).report
 }

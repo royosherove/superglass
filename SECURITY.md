@@ -178,6 +178,13 @@ folders that were written last.
 **Your agent's own folder.** The agent program keeps its own record of each chat (Claude Code: under
 `~/.claude/projects/`). Superglass does not write it, and deleting a chat in the app does not remove it.
 
+**Your home folder.** `superglass start` keeps one small file there, `.superglass/settings.json`. It holds
+that you said no when `start` offered to install the skill, so that you are not asked again, and nothing else.
+To say whether the skill is installed, the server looks into the folders where Claude Code, Codex and Kiro
+keep skills (`~/.claude/skills`, `~/.agents/skills`, `~/.kiro/skills`): it reads the names there and the files
+of the Superglass skill, and writes nothing. `superglass start` writes the skill there only after you type `y`
+and Enter, or with `--connect`.
+
 **Only when you type the command.** A command writes the file or the folder you name in it
 (`superglass export --out <file>`, `superglass scaffold --out <folder>`,
 `superglass agent bench --out <file>`, `superglass describe --out <file>`).
@@ -193,7 +200,9 @@ as their instructions (the names listed below for the MCP server): name the file
 `superglass skill install` copies the Superglass skill to where an agent program looks for skills:
 `~/.claude/skills/superglass` by default, or the folder for Kiro or Codex, `~/.agents/skills/superglass`
 (`--target agents`), or one you name. With `--force` it renames a copy of the skill that lies there under an
-earlier name, and overwrites the skill's files in it; it deletes nothing. An export through the MCP server
+earlier name, and overwrites the skill's files in it; it deletes nothing. `superglass start` installs the
+skill the same way for the agent it finds, and only after you type `y` and Enter at a terminal or pass
+`--connect`. An export through the MCP server
 is written into the workspace's `exports` folder, or to the path the agent names; the file always gets the
 extension of the export's own kind. A Markdown export is not written to a path the agent names where agent
 programs would read it as their instructions: a file named `CLAUDE.md`, `CLAUDE.local.md`, `AGENTS.md`,

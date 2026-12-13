@@ -152,6 +152,7 @@ describe('the shape of a place', () => {
     ['monday.arch3d-run.json', "a run's ending"],
     ['costs.arch3d-ext.json', "an extension's ending"],
     ['.arch3d-started.json', 'the note of start'],
+    ['~/.arch3d/settings.json', "the app's settings in the home"],
     ['.arch3d-starter.json', "a starter's mark file"],
     ['docs/drawing.arch3d.json', "a starter's drawing"],
     ['arch3d-pack.json', "a pack's small file"],

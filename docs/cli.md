@@ -617,8 +617,8 @@ does not have one of the folders, the command names it and installs nothing.
 - A folder of packs may hold folders that are not read as packs, such as `.git`. The list says how many
   were passed over.
 - Nothing is written before your yes. With no terminal to ask at, nothing is installed unless you add
-  `--yes`: a "y" from a pipe does not count. On Linux, a "y" typed before the question is shown does not
-  count either.
+  `--yes`: a "y" from a pipe does not count. A line typed before the question is shown is not taken as its
+  answer either.
 - A pack whose files are already there is left alone: "Installed already: nothing would change."
 - A pack that would replace one in `packs/` is left out unless you add `--replace`. The old pack then moves
   to `packs/.removed/<time>-<4 hex>/` under its own name. It is never deleted. The command prints where it
@@ -700,7 +700,7 @@ is. If the app is open, go back to its window: it no longer lists the pack.
 
 | Command | |
 | --- | --- |
-| `superglass start [--dir <folder>] [--port <n>] [--no-open]` | start the app the sure way and open it: `serve` in the background on ONE workspace (`--dir`, else `SUPERGLASS_DIR`, else `~/superglass-diagrams`), then say what is missing (`doctor` prints the whole report). See [Start it and check it](#start-it-and-check-it-superglass-start-superglass-doctor). |
+| `superglass start [--dir <folder>] [--port <n>] [--no-open] [--connect \| --no-connect]` | start the app the sure way and open it: `serve` in the background on ONE workspace (`--dir`, else `SUPERGLASS_DIR`, else `~/superglass-diagrams`), then say what is missing (`doctor` prints the whole report). See [Start it and check it](#start-it-and-check-it-superglass-start-superglass-doctor). |
 | `superglass doctor [--server <url>]` | say what is here and what is missing, one line each (`ok`, `no` or `?`), and who can reach the app. Exit 0 when the server, the page and the agent's tools are there and the workspace can be written, 5 when no server answers, 1 when a needed part is missing. |
 | `superglass serve [--dir <folder>] [--port <n>] [--host <address>] [--open] [--background] [--app <folder>] [--max-body <MB>] [--agent-config <file>]` | start the [server](api.md#start-the-server). `--open` opens the app. `--background` starts it as a process of its own, returns when it answers, and prints how to stop it. When one is already running on the port and serves the same folder, says so and exits with 0; when it is another session's and serves another folder, exits with 4 and says how to run both. |
 | `superglass status` | is a server answering, where, on which folder, its process, when the server and the web app were built, and whether commands in this folder use it. Exit 0 when one is, 5 when none is. |
@@ -740,6 +740,20 @@ After its own lines `start` prints only these lines of `doctor`'s report: a line
 or for an error in the agents' settings, every line `?`, and the first agent's line while no agent is
 installed and signed in. Then, after an empty line, who can reach the app. It prints no line `ok` and no line
 about pictures: `doctor` prints the whole report. Its line `Workspace` says how many diagrams the folder holds.
+Under these lines, one line says that Superglass is agent-native: an agent drives it by the command line, the
+MCP server or the skill, and `npx superglass connect-agent` says how to connect yours.
+
+- At a terminal, after all of these lines, `start` offers to install the Superglass skill for one coding agent
+  that it finds on this computer: the first one without this version's skill. It looks at the agent the chat
+  starts with, then at Claude Code, Codex CLI and Kiro CLI, and asks one question a start. One line names the
+  other agents without the skill. It shows what it would write and where, and writes only after you type `y`
+  and Enter. Where it cannot write to the agent's folder, it says so in one line with the command to run later.
+  If you say no, it keeps that in `~/.superglass/settings.json` and does not ask again; where it cannot write
+  that file, it asks again at the next start. With no terminal (a pipe, a script) and no `--connect`, it asks
+  nothing and writes nothing: one line names the command that installs the skill. `--connect` installs the
+  skill without a question, at a terminal and without one (a pipe, a script). `--no-connect` skips the offer
+  for that run, and wins where both are given. For the agent's tools (MCP) it prints the command that says how
+  to add them.
 
 - Run in a folder that has diagrams in `./diagrams`, it says how many and gives the line that runs the app on them
   (`npx superglass stop`, then `npx superglass start --dir ./diagrams`: an app is showing another folder whenever it is said), then the line that shows one (`npx superglass open <diagram>`). It looks and counts: it never moves or copies a diagram.
@@ -762,7 +776,8 @@ about pictures: `doctor` prints the whole report. Its line `Workspace` says how 
 
 Otherwise it exits as its report does: 0 when the app is whole, 1 when a needed part is missing. `--json`
 prints `{ url, workspace, app, started, opened, report }`, with `pid` and `log` where a server was started,
-`ownDiagrams` (how many) where the folder has diagrams in `./diagrams`, `otherHome` (`{ folder, diagrams }`)
+`connect` (`{ agent, name, skill, dir, files, tools }`: what `--connect` did for the skill, or `{ agent: null }`
+where no agent was found) with `--connect`, `ownDiagrams` (how many) where the folder has diagrams in `./diagrams`, `otherHome` (`{ folder, diagrams }`)
 where the folder of an earlier name in your home holds diagrams beside the one that is open, and `asked` (the
 workspace that was asked for) where the app on the port shows another.
 
@@ -945,7 +960,7 @@ that has it installed uses the MCP tools when it has them and this command line 
 ```bash
 superglass skill install                    # ~/.claude/skills/superglass   (Claude Code)
 superglass skill install --target kiro      # ~/.kiro/skills/superglass
-superglass skill install --target codex     # ~/.codex/skills/superglass
+superglass skill install --target codex     # ~/.agents/skills/superglass   (where Codex reads skills)
 superglass skill install --target agents    # ~/.agents/skills/superglass
 superglass skill install --target .claude/skills    # a folder: the skill goes into <folder>/superglass
 superglass skill path                       # where the skill is, to copy or link it yourself
@@ -954,10 +969,14 @@ superglass skill path                       # where the skill is, to copy or lin
 - It copies the files and adds `LOCAL.md` to the copy: the exact command that runs this installation
   (`node /path/to/superglass/cli/bin.js …`) and its MCP configuration, which a skill cannot know in general.
 - **Nothing is overwritten or renamed without `--force`.** When the skill is already there the command says so,
-  names its folder and exits with 4. With `--force` the skill's files are overwritten in place, and a copy that
-  lies there under an earlier name of the skill is renamed first; nothing is ever deleted. Where that copy
+  names its folder and exits with 4. With `--force` the skill's files are replaced by this version's, and a copy
+  that lies there under an earlier name of the skill is renamed first; nothing is ever deleted. Where that copy
   cannot be renamed, or the skill is there under both names, the earlier copy is left as it is and the command
   names it.
+- Each file is written as a new file and renamed into its place. A link at the name of a file of the skill or
+  of `LOCAL.md` is replaced by the file, and what the link led to stays as it is. Only `SKILL.md` is not
+  replaced: a folder whose `SKILL.md` is a link is left alone, with `--force` too (exit 4), and `start` passes
+  that agent over. A file of your own in the folder stays too.
 - A folder that exists and is not a Superglass skill (it has no `SKILL.md` that names the skill) is never
   written into, with or without `--force`.
 - It prints what it did: the folder, every file, and the MCP configuration.

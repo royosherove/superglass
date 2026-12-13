@@ -69,7 +69,9 @@ describe('start where the app already runs on its workspace', () => {
       expect(lines[4]).toBe('')
       expect(lines.filter((line) => line.startsWith('ok'))).toEqual([])
       expect(ran.out).not.toMatch(/Agent:|Pictures/)
-      expect(lines.at(-1)).toMatch(/^Reached from: this computer only\./)
+      expect(lines.at(-3)).toMatch(/^Reached from: this computer only\./)
+      // Under who can reach it, and an empty line: that an agent drives the app.
+      expect(lines.slice(-2)).toEqual(['', startWords.agentNative])
       const json = (await arch3d(root, ['start', '--json'], { cwd: elsewhere, env })).json()
       expect(json).toMatchObject({ url: server.url, workspace: homeWorkspace, started: false, opened: false, report: { running: true, here: true } })
       // It exits as its report does: 0 when the app is whole.

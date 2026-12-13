@@ -1,14 +1,17 @@
-import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { execFileSync } from 'node:child_process'
+import { closeSync, constants, openSync } from 'node:fs'
+import { appendFile, link, lstat, mkdir, mkdtemp, readdir, readFile, readlink, rename, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
+import { setTimeout as wait } from 'node:timers/promises'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { TECH } from '../src/name.mjs'
 import { EXIT } from './errors'
 import type { Io } from './io'
 import { packageRoot, skillDir } from './paths'
 import { run } from './run'
-import { installSkill, listFiles, LOCAL_FILE, localNotes, skillDestination } from './skill'
-import { isArch3dSkill } from './skillFiles'
+import { earlierPlaceSaid, installSkill, listFiles, LOCAL_FILE, localNotes, skillDestination } from './skill'
+import { isArch3dSkill, skillThere } from './skillFiles'
 
 let root: string
 
@@ -27,7 +30,8 @@ describe('skillDestination', () => {
     expect(to()).toEqual({ dir: '/home/ada/.claude/skills/superglass', harness: 'claude' })
     expect(to('claude')).toEqual({ dir: '/home/ada/.claude/skills/superglass', harness: 'claude' })
     expect(to('Kiro')).toEqual({ dir: '/home/ada/.kiro/skills/superglass', harness: 'kiro' })
-    expect(to('codex')).toEqual({ dir: '/home/ada/.codex/skills/superglass', harness: 'codex' })
+    // Codex reads a person's skills from the folder that every agent of the kind "agents" reads.
+    expect(to('codex')).toEqual({ dir: '/home/ada/.agents/skills/superglass', harness: 'codex' })
     expect(to('agents')).toEqual({ dir: '/home/ada/.agents/skills/superglass', harness: 'agents' })
   })
 
@@ -194,6 +198,259 @@ describe('installSkill', () => {
   })
 })
 
+describe('skillThere: what stands of the skill in the folder an agent keeps it in', () => {
+  const source = skillDir()
+  const earlierName = TECH.skill.read.find((name) => name !== TECH.skill.written)
+  let places = 0
+
+  /** The folder that the skill is written to, in a skills folder of the row's own that holds nothing. */
+  async function place(): Promise<string> {
+    const skills = path.join(root, `there-${places++}`, 'skills')
+    await mkdir(skills, { recursive: true })
+    return path.join(skills, TECH.skill.written)
+  }
+
+  it('says missing where the folder is not there and where it holds nothing', async () => {
+    const dir = await place()
+    expect(await skillThere(source, dir)).toEqual({ is: 'missing' })
+    await mkdir(dir)
+    expect(await skillThere(source, dir)).toEqual({ is: 'missing' })
+  })
+
+  it('says current after an installation: LOCAL.md and a file of the person beside the skill are not held against anything', async () => {
+    const dir = await place()
+    await installSkill(source, dir, false, 'notes of this machine')
+    await writeFile(path.join(dir, 'my-notes.md'), 'mine')
+    expect(await skillThere(source, dir)).toEqual({ is: 'current' })
+  })
+
+  it('says changed where a file of the skill differs, in its bytes at the same size too, and where one is missing', async () => {
+    const longer = await place()
+    await installSkill(source, longer, false)
+    await appendFile(path.join(longer, 'reference.md'), '\nA line of my own.')
+    expect(await skillThere(source, longer)).toEqual({ is: 'changed' })
+
+    const sameSize = await place()
+    await installSkill(source, sameSize, false)
+    const head = await readFile(path.join(sameSize, 'SKILL.md'), 'utf8')
+    await writeFile(path.join(sameSize, 'SKILL.md'), `${head.slice(0, -2)}!\n`)
+    expect((await readFile(path.join(sameSize, 'SKILL.md'))).length).toBe((await readFile(path.join(source, 'SKILL.md'))).length)
+    expect(await skillThere(source, sameSize)).toEqual({ is: 'changed' })
+
+    const without = await place()
+    await installSkill(source, without, false)
+    await rename(path.join(without, 'reference.md'), path.join(path.dirname(without), 'moved-away.md'))
+    expect(await skillThere(source, without)).toEqual({ is: 'changed' })
+  })
+
+  it('says earlier, with that folder, where the skill lies under a name it had before beside a folder that holds nothing; beside the skill of this version such a copy changes nothing', async () => {
+    expect(earlierName).toBeDefined()
+    const dir = await place()
+    const copy = path.join(path.dirname(dir), earlierName ?? '')
+    await installSkill(source, copy, false)
+    expect(await skillThere(source, dir)).toEqual({ is: 'earlier', copy })
+
+    const whole = await place()
+    await installSkill(source, whole, false)
+    await installSkill(source, path.join(path.dirname(whole), earlierName ?? ''), false)
+    expect(await skillThere(source, whole)).toEqual({ is: 'current' })
+  })
+
+  it('says other of a folder that holds something else, and of a file that stands where the folder would', async () => {
+    const dir = await place()
+    await mkdir(dir)
+    await writeFile(path.join(dir, 'README.md'), 'not a skill')
+    expect(await skillThere(source, dir)).toEqual({ is: 'other' })
+    const file = await place()
+    await writeFile(file, 'a file')
+    expect(await skillThere(source, file)).toEqual({ is: 'other' })
+  })
+
+  it('follows no link: a link at the folder, at SKILL.md, at a file of the skill, at a folder inside it and at a copy under an earlier name is other', async () => {
+    const installed = await place()
+    await installSkill(source, installed, false)
+
+    const linked = await place()
+    await symlink(installed, linked)
+    expect(await skillThere(source, linked)).toEqual({ is: 'other' })
+
+    for (const name of ['SKILL.md', 'reference.md', 'examples']) {
+      const dir = await place()
+      await installSkill(source, dir, false)
+      await rename(path.join(dir, name), path.join(path.dirname(dir), `kept-${name}`))
+      await symlink(path.join(path.dirname(dir), `kept-${name}`), path.join(dir, name))
+      expect(await skillThere(source, dir), name).toEqual({ is: 'other' })
+    }
+
+    const beside = await place()
+    await symlink(installed, path.join(path.dirname(beside), earlierName ?? ''))
+    expect(await skillThere(source, beside)).toEqual({ is: 'other' })
+  })
+})
+
+/** A named pipe: a program that opens it waits until another one opens its other end. */
+const pipeAt = (file: string): void => void execFileSync('mkfifo', [file])
+
+/** Lets go of a program that waits at a named pipe to read it: a writer comes and leaves. False where nobody opened the pipe: nobody waits, and no writer gets in. */
+function someoneWaitedAt(pipe: string): boolean {
+  try {
+    closeSync(openSync(pipe, constants.O_WRONLY | constants.O_NONBLOCK))
+    return true
+  } catch {
+    return false
+  }
+}
+
+/** What is answered, or `hangs` where no answer has come within two seconds. */
+const within = <T>(answer: Promise<T>): Promise<T | 'hangs'> => Promise.race([answer, wait(2000).then(() => 'hangs' as const)])
+
+describe('the look opens nothing but a plain file of at most 1 MiB', () => {
+  const source = skillDir()
+  const earlierName = TECH.skill.read.find((name) => name !== TECH.skill.written) ?? ''
+  let places = 0
+
+  /** A home of the row's own, and in it the folder where Claude Code keeps the skill: nothing is there yet. */
+  async function home(): Promise<{ home: string; dir: string; outside: string }> {
+    const own = path.join(root, `look-${places++}`)
+    const skills = path.join(own, '.claude', 'skills')
+    await mkdir(skills, { recursive: true })
+    // A file of the person's elsewhere in the home whose head names the skill: read, it would count as the skill.
+    const outside = path.join(own, 'outside.md')
+    await writeFile(outside, `---\nname: ${earlierName}\ndescription: a file of my own\n---\n`)
+    return { home: own, dir: path.join(skills, TECH.skill.written), outside }
+  }
+
+  /** What may stand where a SKILL.md is looked for and is no plain file of the folder's own: each lays it at `file`, and hands back the pipe that a reader would wait at. */
+  const strange: [string, (file: string, outside: string) => Promise<string | undefined>][] = [
+    ['a named pipe', async (file) => (pipeAt(file), file)],
+    ['a link to a file outside', async (file, outside) => void (await symlink(outside, file))],
+    ['a link to a named pipe outside', async (file, outside) => (pipeAt(`${outside}.pipe`), await symlink(`${outside}.pipe`, file), `${outside}.pipe`)],
+  ]
+  const tooLarge: (typeof strange)[number] = ['a file of 2 MiB', async (file) => void (await writeFile(file, `---\nname: ${earlierName}\n---\n${'x'.repeat(2 * 1024 * 1024)}`))]
+
+  it.each(['SKILL.md', 'reference.md'])('a named pipe at %s of the skill is other, at once, and is not opened', async (name) => {
+    const { dir } = await home()
+    await installSkill(source, dir, false)
+    await rename(path.join(dir, name), path.join(path.dirname(dir), `kept-${name}`))
+    pipeAt(path.join(dir, name))
+    const answer = await within(skillThere(source, dir))
+    const waited = someoneWaitedAt(path.join(dir, name))
+    expect(answer).toEqual({ is: 'other' })
+    expect(waited).toBe(false)
+  })
+
+  it.each([...strange, tooLarge])('SKILL.md of a folder beside the skill under an earlier name is passed over where it is %s: the skill is missing, at once', async (_, lay) => {
+    const { dir, outside } = await home()
+    const beside = path.join(path.dirname(dir), earlierName)
+    await mkdir(beside)
+    const pipe = await lay(path.join(beside, 'SKILL.md'), outside)
+    const answers = [await within(skillThere(source, dir)), await within(isArch3dSkill(beside))]
+    const waited = pipe !== undefined && someoneWaitedAt(pipe)
+    expect(answers).toEqual([{ is: 'missing' }, false])
+    expect(waited).toBe(false)
+  })
+
+  it.each(strange)('the copy in the folder that was written for Codex before is not said where its SKILL.md is %s, at once', async (_, lay) => {
+    const { home: own, outside } = await home()
+    const before = path.join(own, '.codex', 'skills', TECH.skill.written)
+    await mkdir(before, { recursive: true })
+    const pipe = await lay(path.join(before, 'SKILL.md'), outside)
+    const answer = await within(earlierPlaceSaid('codex', own))
+    const waited = pipe !== undefined && someoneWaitedAt(pipe)
+    expect(answer).toBeUndefined()
+    expect(waited).toBe(false)
+  })
+
+  it.each(strange)('the installer takes a folder whose SKILL.md is %s for no skill: it stops at once and writes nothing', async (_, lay) => {
+    const { dir, outside } = await home()
+    await mkdir(dir)
+    const pipe = await lay(path.join(dir, 'SKILL.md'), outside)
+    const before = await readFile(outside, 'utf8')
+    const said = await within(installSkill(source, dir, true, 'notes of this machine').then(() => 'installed', (error: Error) => error.message))
+    const waited = pipe !== undefined && someoneWaitedAt(pipe)
+    expect(said).toContain('is not a Superglass skill')
+    expect(await readdir(dir)).toEqual(['SKILL.md'])
+    expect(await readFile(outside, 'utf8')).toBe(before)
+    expect(waited).toBe(false)
+  })
+})
+
+describe('installSkill writes each file as a new file and renames it into its place', () => {
+  const source = skillDir()
+  let places = 0
+
+  /** The skill installed in a folder of the row's own, and a file of the person outside it. */
+  async function installed(): Promise<{ dir: string; outside: string }> {
+    const own = path.join(root, `write-${places++}`)
+    const dir = path.join(own, 'skills', TECH.skill.written)
+    await installSkill(source, dir, false, 'the notes of an earlier installation')
+    const outside = path.join(own, 'mine.txt')
+    await writeFile(outside, 'a file of my own, outside the skill')
+    return { dir, outside }
+  }
+
+  /** Where a row puts a file of the copy away, outside the skill. */
+  const putAway = (dir: string): string => path.join(path.dirname(dir), 'put-away')
+
+  /** The names in the folder that the installer made on its way and did not take away again. */
+  const leftOver = async (dir: string): Promise<string[]> => (await readdir(dir, { recursive: true })).filter((name) => name.endsWith('.new'))
+
+  it('a link at LOCAL.md is replaced by the notes as a file of the skill: the file that the link led to is unchanged', async () => {
+    const { dir, outside } = await installed()
+    await rename(path.join(dir, LOCAL_FILE), putAway(dir))
+    await symlink(outside, path.join(dir, LOCAL_FILE))
+    await installSkill(source, dir, true, 'the notes of this machine')
+    expect(await readFile(outside, 'utf8')).toBe('a file of my own, outside the skill')
+    expect((await lstat(path.join(dir, LOCAL_FILE))).isFile()).toBe(true)
+    expect(await readFile(path.join(dir, LOCAL_FILE), 'utf8')).toBe('the notes of this machine')
+    expect(await leftOver(dir)).toEqual([])
+  })
+
+  it('a file of the skill that shares its bytes with a file outside (a hard link) is replaced: the file outside is unchanged', async () => {
+    const { dir, outside } = await installed()
+    await rename(path.join(dir, 'reference.md'), putAway(dir))
+    await link(outside, path.join(dir, 'reference.md'))
+    await installSkill(source, dir, true)
+    expect(await readFile(outside, 'utf8')).toBe('a file of my own, outside the skill')
+    expect((await lstat(outside)).nlink).toBe(1)
+    expect(await readFile(path.join(dir, 'reference.md'), 'utf8')).toBe(await readFile(path.join(source, 'reference.md'), 'utf8'))
+    expect(await leftOver(dir)).toEqual([])
+  })
+
+  it.each([LOCAL_FILE, 'reference.md'])('a named pipe at %s is replaced by the file, at once: nothing waits at the pipe', async (name) => {
+    const { dir } = await installed()
+    await rename(path.join(dir, name), putAway(dir))
+    pipeAt(path.join(dir, name))
+    const answer = await within(installSkill(source, dir, true, 'the notes of this machine').then(() => 'installed'))
+    const now = await lstat(path.join(dir, name))
+    // A writer that waits at the pipe is let go: a reader comes and leaves.
+    if (now.isFIFO()) closeSync(openSync(path.join(dir, name), constants.O_RDONLY | constants.O_NONBLOCK))
+    expect(answer).toBe('installed')
+    expect(now.isFile()).toBe(true)
+    expect(await leftOver(dir)).toEqual([])
+  })
+
+  it('a file and a link of the person that are no file of the skill stay as they are', async () => {
+    const { dir, outside } = await installed()
+    await writeFile(path.join(dir, 'my-notes.md'), 'mine')
+    await symlink(outside, path.join(dir, 'my-link.md'))
+    await installSkill(source, dir, true, 'the notes of this machine')
+    expect(await readFile(path.join(dir, 'my-notes.md'), 'utf8')).toBe('mine')
+    expect(await readlink(path.join(dir, 'my-link.md'))).toBe(outside)
+    expect(await readFile(outside, 'utf8')).toBe('a file of my own, outside the skill')
+  })
+
+  it('where a folder stands at the name of a file of the skill the installation stops there, and no file of its own making is left beside it', async () => {
+    const { dir } = await installed()
+    await rename(path.join(dir, 'reference.md'), putAway(dir))
+    await mkdir(path.join(dir, 'reference.md'))
+    await writeFile(path.join(dir, 'reference.md', 'kept.txt'), 'mine')
+    await expect(installSkill(source, dir, true)).rejects.toThrow()
+    expect(await readFile(path.join(dir, 'reference.md', 'kept.txt'), 'utf8')).toBe('mine')
+    expect(await leftOver(dir)).toEqual([])
+  })
+})
+
 describe('superglass skill', () => {
   async function arch3d(args: string[], home = path.join(root, 'home')): Promise<{ code: number; out: string; err: string }> {
     const out: string[] = []
@@ -203,6 +460,31 @@ describe('superglass skill', () => {
     const code = await run(args, io)
     return { code, out: out.join('\n'), err: err.join('\n') }
   }
+
+  it('a link at SKILL.md of an installed skill leaves the folder alone: install stops with exit 4, with --force too, nothing in the folder changes, and the page of the command line says so', async () => {
+    const home = path.join(root, 'home-with-a-link')
+    const dir = path.join(home, '.claude', 'skills', TECH.skill.written)
+    expect((await arch3d(['skill', 'install'], home)).code).toBe(EXIT.ok)
+    // The person keeps SKILL.md elsewhere, true to this version, and a link to it in the folder.
+    const kept = path.join(home, 'my-SKILL.md')
+    await rename(path.join(dir, 'SKILL.md'), kept)
+    await symlink(kept, path.join(dir, 'SKILL.md'))
+    const names = (await readdir(dir)).sort()
+    for (const args of [['skill', 'install'], ['skill', 'install', '--force']]) {
+      const refused = await arch3d(args, home)
+      expect(refused.code).toBe(EXIT.refused)
+      expect(refused.code).toBe(4)
+      expect(refused.out).toBe('')
+      expect(refused.err).toContain(`${dir} exists and is not a Superglass skill`)
+      expect(refused.err).toContain('so it is left alone. Nothing was written.')
+    }
+    expect(await readlink(path.join(dir, 'SKILL.md'))).toBe(kept)
+    expect(await readFile(kept, 'utf8')).toBe(await readFile(path.join(skillDir(), 'SKILL.md'), 'utf8'))
+    expect((await readdir(dir)).sort()).toEqual(names)
+    expect((await readdir(dir, { recursive: true })).filter((name) => name.endsWith('.new'))).toEqual([])
+    const page = (await readFile(path.join(packageRoot(), 'docs', 'cli.md'), 'utf8')).replace(/\s+/g, ' ')
+    expect(page).toContain('Only `SKILL.md` is not replaced: a folder whose `SKILL.md` is a link is left alone, with `--force` too (exit 4), and `start` passes that agent over.')
+  })
 
   it('path prints where the skill is', async () => {
     expect((await arch3d(['skill', 'path'])).out).toBe(skillDir())

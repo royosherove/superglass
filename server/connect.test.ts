@@ -1,4 +1,6 @@
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { execFileSync } from 'node:child_process'
+import { closeSync, constants, openSync } from 'node:fs'
+import { appendFile, cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { homedir, tmpdir } from 'node:os'
 import path from 'node:path'
@@ -9,7 +11,7 @@ import { cliScript, skillDir } from '../cli/paths'
 import { LOCAL_FILE } from '../cli/skillFiles'
 import { Backend } from '../mcp/backend'
 import { createMcpServer } from '../mcp/server'
-import { connectPrompt, connectSteps, mcpEntry, readConnectFacts } from '../src/api/connect'
+import { AGENT_KINDS, connectPrompt, connectSteps, mcpEntry, readConnectFacts } from '../src/api/connect'
 import type { ConnectFacts } from '../src/api/connect'
 import { TECH } from '../src/name.mjs'
 import { startServer } from './app'
@@ -64,11 +66,64 @@ describe('GET /api/connect', () => {
       home: homedir(),
       command: { script: cliScript(), built: expect.any(Boolean) },
       entry: mcpEntry(cliScript(), { server: base }, TECH.mcpKey.read.at(-1)),
-      skill: { folder: skillDir(), address: `${base}/api/skill` },
+      // Where the skill was found is of the home that the server runs in: the row under this one holds it in a home of its own.
+      skill: expect.objectContaining({ folder: skillDir(), address: `${base}/api/skill` }),
       open: [],
       // The way in for live events stands on this server (server/live.ts).
       live: true,
     })
+  })
+
+  it('says for Claude Code, Kiro and Codex whether the skill stands in their folder of the home: true where it does, also with a file that differs, false where the agent has a folder without it, and nothing where the agent has no folder or what stands there is not the skill', async () => {
+    const home = path.join(root, 'home-of-agents')
+    const skillOf = (agent: 'claude' | 'kiro' | 'codex'): string => path.join(home, ...AGENT_KINDS[agent].folder, TECH.skill.written)
+    await cp(skillDir(), skillOf('claude'), { recursive: true })
+    await mkdir(path.join(home, AGENT_KINDS.kiro.folder[0]), { recursive: true })
+    await mkdir(skillOf('codex'), { recursive: true })
+    await writeFile(path.join(skillOf('codex'), 'README.md'), 'not the skill')
+    const found = async (): Promise<unknown> => ((await (await get('/api/connect?fresh')).json()) as { skill: { found?: unknown } }).skill.found
+    const before = process.env.HOME
+    process.env.HOME = home
+    try {
+      expect(await found()).toEqual({ claude: true, kiro: false })
+      await appendFile(path.join(skillOf('claude'), 'reference.md'), '\nA line of my own.')
+      expect(await found()).toEqual({ claude: true, kiro: false })
+    } finally {
+      process.env.HOME = before
+      await found()
+    }
+  })
+
+  it('answers in its usual time where a named pipe stands at SKILL.md of a folder under an earlier name in an agent\'s skill folder: the pipe is not opened, and the files of the skill are listed as ever', async () => {
+    const home = path.join(root, 'home-with-a-pipe')
+    const earlier = TECH.skill.read.find((name) => name !== TECH.skill.written) ?? ''
+    const beside = path.join(home, ...AGENT_KINDS.codex.folder, earlier)
+    await mkdir(beside, { recursive: true })
+    const pipe = path.join(beside, 'SKILL.md')
+    execFileSync('mkfifo', [pipe])
+    const asked = (pathname: string): Promise<Response> => fetch(base + pathname, { signal: AbortSignal.timeout(3000) })
+    const before = process.env.HOME
+    process.env.HOME = home
+    let waited = false
+    try {
+      const began = Date.now()
+      const answer = (await (await asked('/api/connect?fresh')).json()) as { skill: { found?: unknown } }
+      expect(Date.now() - began).toBeLessThan(2000)
+      expect(answer.skill.found).toEqual({ codex: false })
+      expect((await asked('/api/skill?fresh')).status).toBe(200)
+      expect((await asked('/api/health')).status).toBe(200)
+    } finally {
+      // A look that waits at the pipe is let go: a writer comes and leaves. Where nobody opened it, no writer gets in.
+      try {
+        closeSync(openSync(pipe, constants.O_WRONLY | constants.O_NONBLOCK))
+        waited = true
+      } catch {
+        // Nobody waits.
+      }
+      process.env.HOME = before
+      await get('/api/connect?fresh')
+    }
+    expect(waited).toBe(false)
   })
 
   it('answers its entry under the earliest key of the declaration, whatever key is written: a page and a command line of every version read it', async () => {
@@ -103,7 +158,9 @@ describe('GET /api/connect', () => {
     expect(made).not.toContain(path.basename(config))
     expect(Object.keys(JSON.parse(text) as object).sort()).toEqual(['address', 'command', 'entry', 'home', 'live', 'open', 'reach', 'skill', 'workspace'])
     expect(Object.keys(read.command).sort()).toEqual(['built', 'script'])
-    expect(Object.keys(read.skill).sort()).toEqual(['address', 'folder'])
+    expect(Object.keys(read.skill).sort()).toEqual(['address', 'folder', 'found'])
+    // Of the home it says a yes or a no for an agent, and no path.
+    expect(Object.values(read.skill.found ?? {}).every((there) => typeof there === 'boolean')).toBe(true)
   })
 
   it('answers a program and its own page, and refuses a page of another local port', async () => {

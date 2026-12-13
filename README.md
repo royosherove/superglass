@@ -99,7 +99,9 @@ text. `export` takes the format from the file extension.
 
 ## Use it from an AI agent (MCP)
 
-Install Superglass globally or link it first, as above. Then, in any folder:
+Superglass is agent-native: an agent drives it by the command line, the MCP server or the skill. Install
+Superglass globally or link it first, as above. At a terminal, `superglass start` offers to install the skill
+for the agent it finds on your computer. To do it yourself, in any folder:
 
 ```bash
 superglass mcp --config

@@ -1,14 +1,16 @@
-import { copyFile, mkdir, readdir, realpath, rename, stat, writeFile } from 'node:fs/promises'
+import { constants } from 'node:fs'
+import { copyFile, mkdir, readdir, rename, stat, unlink, writeFile } from 'node:fs/promises'
 import path from 'node:path'
-import { AGENT_KINDS } from '../src/api/connect'
+import { AGENT_KINDS, EARLIER_SKILL_FOLDERS } from '../src/api/connect'
 import type { AgentKind } from '../src/api/connect'
-import { NAME, TECH } from '../src/name.mjs'
+import { NAME } from '../src/name.mjs'
 import { CliError, EXIT } from './errors'
+import { plural } from './format'
 import { pathSaid } from './pathSaid'
-import { isArch3dSkill, listFiles, LOCAL_FILE } from './skillFiles'
+import { EARLIER_NAMES, earlierCopy, isArch3dSkill, listFiles, LOCAL_FILE, real, SKILL_NAME } from './skillFiles'
 import { expandHome } from './where'
 
-export { listFiles, LOCAL_FILE, localNotes } from './skillFiles'
+export { listFiles, LOCAL_FILE, localNotes, SKILL_NAME } from './skillFiles'
 
 /**
  * Installing the agent skill: copying `skills/superglass/` to where an agent harness looks for skills.
@@ -16,13 +18,9 @@ export { listFiles, LOCAL_FILE, localNotes } from './skillFiles'
  * Careful by design, because the destination is someone's home folder: nothing is ever deleted, an existing
  * skill is only overwritten when asked to (`--force`), and a folder that is not a Superglass skill is never
  * written into at all. A copy of the skill that lies beside the destination under a name that the skill had
- * before is renamed to the name that is written, on that same `--force` and never without it.
+ * before is renamed to the name that is written, on that same `--force` and never without it. Each file is
+ * written as a new file and renamed into its place: nothing is written through a link.
  */
-
-export const SKILL_NAME = TECH.skill.written
-
-/** The names that the skill had before the one that is written, the newest first. */
-const EARLIER_NAMES = TECH.skill.read.slice(TECH.skill.read.indexOf(SKILL_NAME) + 1)
 
 const target = (kind: AgentKind, name: string = AGENT_KINDS[kind].name): { folder: string; name: string } => ({ folder: path.join(...AGENT_KINDS[kind].folder), name })
 
@@ -75,21 +73,6 @@ export interface InstalledSkill {
   left?: string
 }
 
-/** A folder as the system finds it through every link, or as it is written where nothing is there. */
-const real = (dir: string): Promise<string> => realpath(dir).catch(() => path.resolve(dir))
-
-/**
- * The first folder beside the destination, under a name that the skill had before, that holds the skill. The
- * destination itself is no such copy, by whatever path or link it is reached.
- */
-async function earlierCopy(destination: string): Promise<string | undefined> {
-  for (const name of EARLIER_NAMES) {
-    const folder = path.join(path.dirname(destination), name)
-    if ((await isArch3dSkill(folder)) && (await real(folder)) !== (await real(destination))) return folder
-  }
-  return undefined
-}
-
 /** What is said of a folder that is this installation's own skill: nothing is copied onto it or through it. */
 const ownFolderSaid = (folder: string): string => `${pathSaid(folder)} is the skill folder of this ${NAME.display} installation itself: there is nothing to copy. Point --target somewhere else.`
 
@@ -100,8 +83,51 @@ export function earlierSaid({ renamed, left, replaced }: InstalledSkill): string
   return `${pathSaid(left)} ${replaced ? 'is' : 'could not be renamed and is'} left as it is. It still teaches the earlier names: to keep only one skill, delete that folder yourself.`
 }
 
+/** The first line of an installation: what was done, for which agents where one was named (every kind that keeps its skills in that same folder), where, and with how many files. */
+export function installedSaid(installed: Pick<InstalledSkill, 'dir' | 'files' | 'replaced'>, harness: SkillTarget | null): string {
+  const served = harness ? Object.values(SKILL_TARGETS).filter(({ folder }) => folder === SKILL_TARGETS[harness].folder) : []
+  const who = harness ? ` for ${served.map(({ name }) => name).join(' and ')}` : ''
+  return `${installed.replaced ? 'Updated' : 'Installed'} the ${NAME.display} skill${who} in ${pathSaid(installed.dir)} (${plural(installed.files.length, 'file')})`
+}
+
+/**
+ * The line of a copy of the skill in the folder that was written for this kind of agent before: the agent reads
+ * its skills elsewhere, and the copy is left as it is. Nothing where the kind had no other folder, or no copy is there.
+ */
+export async function earlierPlaceSaid(harness: SkillTarget | null, home: string): Promise<string | undefined> {
+  const before = harness === null ? undefined : EARLIER_SKILL_FOLDERS[harness]
+  if (harness === null || before === undefined) return undefined
+  const copy = path.join(home, ...before, SKILL_NAME)
+  if (!(await isArch3dSkill(copy))) return undefined
+  return `${SKILL_TARGETS[harness].name} reads its skills from ~/${AGENT_KINDS[harness].folder.join('/')}. The earlier copy in ${pathSaid(copy)} is left as it is: you can delete that folder yourself.`
+}
+
+/** When an agent reads a skill that was written. */
+export const NEW_SESSION = 'Start a new agent session for it to be picked up.'
+
+/**
+ * Puts one file of an installation in its place: `write` makes it as a new file beside that place, and the new
+ * file is renamed into the place. What stood at the name (an earlier file of the skill, a link, a named pipe)
+ * is replaced and never written through, so no file that it leads to, or shares its bytes with, changes. Where
+ * the file cannot be put, the new file is taken away again; a file of that name that was there already is not
+ * written over and stays.
+ */
+async function putInPlace(target: string, write: (fresh: string) => Promise<void>): Promise<void> {
+  const fresh = `${target}.${process.pid}.new`
+  let made = false
+  try {
+    await write(fresh)
+    made = true
+    await rename(fresh, target)
+  } catch (error) {
+    if (made || (error as NodeJS.ErrnoException).code !== 'EEXIST') await unlink(fresh).catch(() => undefined)
+    throw error
+  }
+}
+
 /**
  * Copies the skill from `source` into `destination`, and adds `LOCAL.md` with the text of `local` when given.
+ * Every file is put by `putInPlace`: a file of the skill and `LOCAL.md` replace what stands at their names.
  * A copy of the skill under an earlier name, beside a destination that holds nothing, is renamed to the
  * destination with `force` and written over; where `move` cannot rename it, and where the destination holds the
  * skill already, that copy is left as it was.
@@ -162,10 +188,10 @@ export async function installSkill(source: string, destination: string, force: b
   for (const file of files) {
     const target = path.join(destination, file)
     await mkdir(path.dirname(target), { recursive: true })
-    await copyFile(path.join(source, file), target)
+    await putInPlace(target, (fresh) => copyFile(path.join(source, file), fresh, constants.COPYFILE_EXCL))
   }
   if (local !== undefined) {
-    await writeFile(path.join(destination, LOCAL_FILE), local, 'utf8')
+    await putInPlace(path.join(destination, LOCAL_FILE), (fresh) => writeFile(fresh, local, { encoding: 'utf8', flag: 'wx' }))
     files = [...files, LOCAL_FILE]
   }
   return { dir: destination, files, replaced: holdsSomething || renamed, ...earlier }

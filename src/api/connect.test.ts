@@ -20,6 +20,8 @@ import {
   openHere,
   reachOf,
   readConnectFacts,
+  SKILL_AGENTS,
+  skillAgentsFound,
   shownPath,
   whoSpoke,
 } from './connect'
@@ -436,4 +438,19 @@ describe('readConnectFacts', () => {
       expect(readConnectFacts(answer)).toBeNull()
     },
   )
+})
+
+describe('the agents that take the skill', () => {
+  it('are Claude Code, Codex and Kiro by their ids of the server’s list, in the order in which one of them is offered the skill, each with a skills folder in the home', () => {
+    expect(SKILL_AGENTS).toEqual(['claude', 'codex', 'kiro'])
+    for (const id of SKILL_AGENTS) expect(AGENT_KINDS[id].folder.at(-1)).toBe('skills')
+  })
+
+  it('found: the agent that the chat starts with comes first where it is installed and takes the skill, then the order of the table; an agent that is not installed or keeps no skills is never among them', () => {
+    expect(skillAgentsFound('fake', ['gemini', 'kiro', 'claude', 'codex'])).toEqual(['claude', 'codex', 'kiro'])
+    expect(skillAgentsFound('kiro', ['kiro', 'claude'])).toEqual(['kiro', 'claude'])
+    expect(skillAgentsFound('codex', ['kiro', 'claude'])).toEqual(['claude', 'kiro'])
+    expect(skillAgentsFound('gemini', ['gemini', 'codex'])).toEqual(['codex'])
+    expect(skillAgentsFound('claude', ['gemini', 'fake'])).toEqual([])
+  })
 })
