@@ -247,6 +247,59 @@ describe('searchLibrary', () => {
   })
 })
 
+describe('searchLibrary, when a shape that names a product is found by a word of its hint', () => {
+  // A named service, a service of a cloud maker and a named agent: each stands in a category before the general shape.
+  const PRODUCTS = ['datadog', 'cloudflare-workers', 'hermes-agent']
+  const product = (id: string, name: string, hint: string, group: ConceptSpec['group'] = 'Agents'): ConceptSpec => ({ ...FIXTURE[0], id, name, label: name, group, hint })
+  const general = (id: string, name: string, hint: string, group: ConceptSpec['group'] = 'Workflows'): ConceptSpec => ({ ...FIXTURE[0], id, name, label: name, group, hint })
+  const hermes = product('hermes-agent', 'Hermes Agent', 'An agent that takes tasks from a chat')
+  const queue = general('a-queue', 'Work queue', 'Where tasks wait')
+  const found = (list: ConceptSpec[], query: string, groups = ['Agents', 'Workflows']) => searchLibrary(libraryEntries(list, groups), query)
+  const bestOf = (list: ConceptSpec[], query: string, groups?: string[]) => {
+    const result = found(list, query, groups)
+    return result.entries[result.best]?.id
+  }
+
+  it.each(PRODUCTS)('lights the general shape that its own hint finds, though the product stands in an earlier category (%s)', (id) => {
+    const list = [product(id, 'Made product', 'Takes tasks all day'), queue]
+    for (const typed of ['t', 'task', 'tasks']) expect(bestOf(list, typed), typed).toBe('a-queue')
+    // The product is still found by that word, in its place: only the lit row moves.
+    expect(found(list, 'tasks').entries.map((entry) => entry.id)).toEqual([id, 'a-queue'])
+  })
+
+  it.each(PRODUCTS)('lights the product for its name, begun or whole, and for a later word of its name (%s)', (id) => {
+    const list = [general('a-maker', 'Maker of things', 'Made by hand', 'Agents'), product(id, 'Made product', 'Takes tasks all day', 'Workflows')]
+    for (const typed of ['made p', 'made product', 'prod', 'product']) expect(bestOf(list, typed), typed).toBe(id)
+  })
+
+  it('lights the product where no other shape is found by its hint', () => {
+    expect(bestOf([hermes, general('a-note', 'Note', 'Words on a drawing')], 'chat')).toBe('hermes-agent')
+  })
+
+  it('lights the product before a shape that only the name of its section found', () => {
+    expect(bestOf([general('a-note', 'Note', 'Words on a drawing', 'Decisions'), product('hermes-agent', 'Hermes Agent', 'Takes decisions', 'Workflows')], 'decisions', ['Decisions', 'Workflows'])).toBe('hermes-agent')
+  })
+
+  it('lights the product before a shape that only the name of its pack found, in a list by pack', () => {
+    const [note, agent] = libraryEntries([general('a-note', 'Note', 'Words on a drawing'), product('hermes-agent', 'Hermes Agent', 'Takes tasks', 'Workflows')], ['Workflows'])
+    const byPack = [{ ...note, under: 'Tasks pack', rank: 0 }, { ...agent, under: 'Other pack', rank: 1 }]
+    const result = searchLibrary(byPack, 'tasks')
+    expect(result.entries[result.best]?.id).toBe('hermes-agent')
+  })
+
+  it('keeps the order of the list among products that their hints find', () => {
+    expect(bestOf([hermes, product('nanoclaw', 'NanoClaw', 'Runs tasks on a small computer', 'Workflows')], 'tasks')).toBe('hermes-agent')
+  })
+
+  it('gives way for a typing of several words where one of them is only in the product’s hint', () => {
+    const openClaw = product('openclaw', 'OpenClaw', 'Works from a chat')
+    const openCode = general('a-harness', 'OpenCode', 'A harness for the terminal')
+    expect(bestOf([openClaw, openCode], 'open f')).toBe('a-harness')
+    // Every word in the name: the product leads as its place says.
+    expect(bestOf([openClaw, openCode], 'open')).toBe('openclaw')
+  })
+})
+
 describe('sections', () => {
   it('groups rows and numbers them in flat order', () => {
     const result = sections(fixture)

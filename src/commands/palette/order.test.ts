@@ -191,6 +191,14 @@ describe('a service of AWS typed by its own name', () => {
     expect(found([shape('factory-engineer', 'Factory engineer', { meta: { hint: 'Keeps the budgets' } }), budgets], 'budgets')[0]).toBe('insert.concept.aws-budgets')
   })
 
+  it('leads though a shape of a family that stands behind is named with the word, and gives way to a shape named with it that does not stand behind', () => {
+    const waf = shape('aws-waf', 'AWS WAF', { meta: { names: ['WAF'] } })
+    const arriving = command('view.work.arriving', 'Work arriving for a day')
+    // Cloudflare WAF is of a family that stands behind (./stepsAside.ts): it follows, as the command found by its letters does.
+    expect(found([arriving, waf, shape('cloudflare-waf', 'Cloudflare WAF')], 'waf')[0]).toBe('insert.concept.aws-waf')
+    expect(found([arriving, waf, shape('edge-waf', 'Edge WAF')], 'waf')[0]).toBe('insert.concept.edge-waf')
+  })
+
   it('does not lead by a name of one letter', () => {
     const q = shape('aws-q', 'Amazon Q', { meta: { names: ['Q'] } })
     expect(found([q, shape('queue', 'Queue')], 'q')[0]).toBe('insert.concept.queue')

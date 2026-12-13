@@ -387,13 +387,16 @@ const NAME_LETTERS = 2
  * A service of AWS typed by its own name leads, unless a row is named with the word or a command of the app holds
  * it. "s3" and Enter arms S3, where a greyed row found by its initials stood first. Without the second half the
  * list would jump on the last letter: "inspecto" is the properties panel, and so "inspector" stays the panel.
+ * A row of a family that stands behind is no such row: it takes no lead from a typing that led before it came, so
+ * "waf" is AWS WAF though Cloudflare WAF is named with the word.
+ * @param said the words of what was typed, folded
  * @returns true when the services that were typed whole stand on the first shelf
  */
-function awsNameLeads(found: readonly Found<Listed>[], typed: string): boolean {
+function awsNameLeads(found: readonly Found<Listed>[], typed: string, said: ReadonlySet<string>): boolean {
   if (!readsWhatIsMeant() || typed.trim().length < NAME_LETTERS) return false
   if (!found.some((f) => f.is.kind === 'aws' && !f.is.resource && f.typedWhole)) return false
   return !found.some((f) => {
-    if (f.is.kind === 'aws' || f.everyday || waitsElsewhere(f)) return false
+    if (f.is.kind === 'aws' || f.everyday || waitsElsewhere(f) || standsBehind(f, said)) return false
     return isNamed(f.match) || (f.is.kind === 'command' && f.row.enabled && holdsWhole(f.match))
   })
 }
@@ -460,8 +463,8 @@ function shapeWhileBuilding(a: Found<Listed>, b: Found<Listed>): number {
  * of the registry (the sort keeps it), never in the order they were used last.
  */
 export function inOrder<Row extends Listed>(found: readonly Found<Row>[], typed: string): Found<Row>[] {
-  const awsLeads = awsNameLeads(found, typed)
   const said = new Set(typedWords(fold(typed)))
+  const awsLeads = awsNameLeads(found, typed, said)
   const shelved = found.map((f) => ({ found: f, shelf: shelfOf(f, awsLeads, said), score: f.match.score - penaltyOf(f) }))
   const led = shelved.some((place) => place.shelf === FIRST_SHELF)
   const placed = shelved.map((place) => (led && place.found.row.enabled && standsBehind(place.found, said) ? { ...place, shelf: BEHIND_WHAT_LEADS } : place))

@@ -1,3 +1,4 @@
+import { conceptById } from '../../model/defaults'
 import { chooseShell } from '../../store/shellChoice'
 import type { Shell } from '../../store/shellChoice'
 import { MAKER_SHAPES } from '../../testing/makerPacks'
@@ -31,6 +32,16 @@ export const beginningsOf = (said: string): string[] => Array.from({ length: sai
 export const fromEachWord = (said: string): string[] => fold(said).split(' ').map((_, at, words) => words.slice(at).join(' '))
 /** Each typing once: every beginning of everything said and of each of its later words alone. */
 export const typingsOf = (said: readonly string[]): string[] => [...new Set(said.flatMap(fromEachWord).flatMap(beginningsOf))]
+
+/** Every beginning of every word of the hints of these shapes, each once: the Library searches a hint too. */
+export const hintTypingsOf = (shapes: readonly string[]): string[] => [
+  ...new Set(
+    shapes
+      .flatMap((shape) => fold(conceptById(shape)?.hint ?? '').split(/[^\p{L}\p{N}]+/u))
+      .filter((word) => word !== '')
+      .flatMap(beginningsOf),
+  ),
+]
 
 /** What a typing leads to: the first row, or the first row that can run where the first is greyed; nothing where only scattered letters found it. */
 export function leadsTo(commands: readonly Command[], typed: string, toAddAShape: boolean): { first?: Command; to?: Command } {

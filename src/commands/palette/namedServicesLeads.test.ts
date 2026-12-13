@@ -8,7 +8,7 @@ import { registerEveryCommand } from '../defs/everyCommand'
 import type { Command } from '../registry'
 import type { ListState } from './firstRows'
 import { listOpened } from './openedFor'
-import { AS_LONG_AS_IT_TAKES, ledElsewhere, ledInTheLibrary, leadsTo, typingsOf } from './packLeads'
+import { AS_LONG_AS_IT_TAKES, hintTypingsOf, ledElsewhere, ledInTheLibrary, leadsTo, typingsOf } from './packLeads'
 import { enter, offered } from './tableStates'
 
 /*
@@ -91,9 +91,12 @@ describe('the list of commands with the shapes of named services', () => {
 })
 
 /*
- * THE LIBRARY has no table of who steps aside: a name that is begun leads before a shape that an everyday word or a hint finds (`searchLibrary`). Each
- * typing for which an older shape led and a named service leads is named here, under that older shape.
+ * THE LIBRARY has one rule of who gives way (`searchLibrary`): a name that is begun leads before a shape that an everyday word or a hint finds, and the
+ * hint of a shape that names a product is found after the hint of every other shape. Each typing for which an older shape led and a named service leads
+ * is named here, under that older shape: each is on the way to a name. Every beginning of every word of a hint is typed too, and none leads to a named
+ * service where an older shape led.
  */
+const TYPED_INTO_THE_LIBRARY = [...new Set([...TYPED, ...hintTypingsOf([...IDS])])]
 const IN_THE_LIBRARY: Record<string, readonly string[]> = {
   'c4-infrastructure-node': ['no'],
   'inbox': ['not', 'noti'],
@@ -106,7 +109,7 @@ const IN_THE_LIBRARY: Record<string, readonly string[]> = {
 
 describe('the Library with the shapes of named services', () => {
   it('leads with a named service only where nothing led before and for the typings said, each with the older shape that led', () => {
-    expect(ledInTheLibrary(TYPED, (shape) => IDS.has(shape))).toEqual(IN_THE_LIBRARY)
+    expect(ledInTheLibrary(TYPED_INTO_THE_LIBRARY, (shape) => IDS.has(shape))).toEqual(IN_THE_LIBRARY)
   })
 
   it('leads with GitHub for “github” and with Claude Code for “claude”', () => {

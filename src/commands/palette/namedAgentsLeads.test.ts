@@ -89,9 +89,9 @@ describe('the list of commands with the shapes of named always-on agents', () =>
 })
 
 /*
- * THE LIBRARY has no table of who steps aside: a name that is begun leads before a shape that an everyday word or a hint finds (`searchLibrary`), and of
- * two shapes that fit alike the one of the earlier category leads; Agents is the first. Each typing for which an older shape led and a named agent leads is
- * named here, under that older shape.
+ * THE LIBRARY has one rule of who gives way (`searchLibrary`): a name that is begun leads before a shape that an everyday word or a hint finds, and the
+ * hint of a shape that names a product is found after the hint of every other shape. Of two names begun alike the one of the earlier category leads;
+ * Agents is the first. Each typing for which an older shape led and a named agent leads is named here, under that older shape.
  */
 
 /** On the way to a name of a named agent. */
@@ -106,21 +106,8 @@ const ON_THE_WAY_TO_A_NAME: Record<string, readonly string[]> = {
   'new-ticket': ['n'],
   'opencode': ['op', 'ope', 'open', 'openc'],
 }
-/** By a word of the hint of a named agent, where the hint of a shape of a later category led. */
-const BY_A_WORD_OF_A_HINT: Record<string, readonly string[]> = {
-  'app-container': ['apps'],
-  'developer': ['wri', 'writ', 'write', 'writes'],
-  'kiro-crew': ['acts'],
-  'kiro-vscode': ['insi', 'insid', 'inside'],
-  'llm-inference': ['suc', 'such'],
-  'long-term-memory': ['reme', 'remem', 'rememb', 'remembe', 'remember', 'remembers'],
-  'memory-index': ['sma', 'smal', 'small'],
-  'planning': ['bef', 'befo', 'befor', 'before'],
-  'risk-router': ['ea', 'eac', 'each'],
-  'self-learning-loop': ['skills'],
-  'strands-harness-sdk': ['y', 'yo', 'you', 'your'],
-  'work-queue': ['tasks'],
-}
+/** By a word of the hint of a named agent: none, and none may be laid here. The hint of a shape that names a product is found after every other hint. */
+const BY_A_WORD_OF_A_HINT: Record<string, readonly string[]> = {}
 const IN_THE_LIBRARY = { ...ON_THE_WAY_TO_A_NAME, ...BY_A_WORD_OF_A_HINT }
 
 /** What each of these typings leads to in the Library. */

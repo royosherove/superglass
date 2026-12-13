@@ -1,4 +1,5 @@
 import { CLASSIC_THEME } from '../../art'
+import { namesAProduct } from '../../commands/palette/stepsAside'
 import { CONCEPT_GROUPS, conceptById, CONCEPTS, conceptLook, KINDS } from '../../model/defaults'
 import type { ConceptSpec } from '../../model/defaults'
 import type { Color, ShapeKind } from '../../model/types'
@@ -123,6 +124,12 @@ const IN_NAME = 1
  */
 const REGION_GIVES_WAY = 0.5
 
+/**
+ * What the hint of a shape that names a product gives way by: less than a whole step, so that it follows the hint of every other shape and still comes
+ * before a shape that only the name of its section or of its pack found.
+ */
+const A_PRODUCT_GIVES_WAY = 0.25
+
 /** The fit of a term that begins a word of the title an entry stands under, and of nothing else of it. */
 const BY_TITLE = 5
 
@@ -135,7 +142,7 @@ function termScore(entry: LibraryEntry, term: string): number {
   if (entry.name.toLowerCase().startsWith(term)) return 0
   if (words(entry.name).some((w) => w.startsWith(term))) return 1
   if (words(entry.aliases).some((w) => w.startsWith(term))) return 2
-  if (words(entry.hint).some((w) => w.startsWith(term))) return 3
+  if (words(entry.hint).some((w) => w.startsWith(term))) return namesAProduct(entry.id) ? 3 + A_PRODUCT_GIVES_WAY : 3
   // The section's own name comes last: "tests" lists the whole Tests section, behind anything named for it.
   if (words(entry.group).some((w) => w.startsWith(term))) return 4
   // By pack the pack's name is a search word too, the last one: "c4 model" lists the whole pack.
@@ -174,6 +181,9 @@ export interface LibrarySearch {
  * loop), the shape is. A shape is what is added far more often, and Enter on a region drops a boundary
  * several shapes wide. A region found by any other word of its own keeps its place, and so does one whose own
  * whole label is what was typed: "stage" is Factory stage, which a drawing shows as "Stage".
+ *
+ * A shape that names a product (`namesAProduct`) is found by its hint after every other shape that a hint finds, whatever their categories: "tasks" is
+ * Work queue, which says so of itself, though the hint of Hermes Agent holds the word too. By its name the product leads as any shape does.
  *
  * In a list by pack a row found only by its pack's name stands behind every row found without it, and rows
  * that fit alike go by their place by category: so the closest match is the row that the list by category

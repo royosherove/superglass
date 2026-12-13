@@ -967,13 +967,6 @@ export const STEPS_ASIDE: readonly StepsAside[] = [
       why: 'Four parts of AWS Continuum are named with a word that led with another row before the names came, in Basic too: "vulnerabilities" with AWS Inspector, "testing" (from "testi" on) with the part "Shadow Testing" of AWS SageMaker AI, "software su" with AWS Launch Wizard, "threat" and "threats" with AWS GuardDuty. For those typings the part steps aside and stands under what led; for its whole name and every other word of it, it stands where its name puts it.',
     }),
   ),
-  {
-    aside: 'scenario.new.day',
-    for: 'insert.concept.aws-waf',
-    when: 'whether or not the other can run',
-    upTo: ['waf'],
-    why: '"waf" is the short name of AWS WAF, which led for it. Since "Cloudflare WAF" is named with the same word, the list no longer reads "waf" as the name of one service of AWS, and the command that starts a scenario, found by its letters, would lead. It steps aside: AWS WAF leads as it did, and Cloudflare WAF follows.',
-  },
 ]
 
 /**
@@ -1084,6 +1077,14 @@ const NAMED_AGENTS: ReadonlyArray<readonly [agent: string, ownWord: string]> = [
   ['hermes-agent', 'hermes'],
   ['instinct', 'instinct'],
 ]
+
+const NAME_A_PRODUCT: ReadonlySet<string> = new Set([...NAMED_SERVICES, ...MAKER_SHAPES, ...NAMED_AGENTS].map(([shape]) => shape))
+
+/**
+ * True for a shape that names a product: a named service, a service of a cloud maker, a named agent. Such a shape came to lists that already answered the
+ * words it is found by: here it stands behind while its name is typed, and in the Library its hint is found after the hint of every other shape.
+ */
+export const namesAProduct = (shape: string): boolean => NAME_A_PRODUCT.has(shape)
 
 export const STANDS_BEHIND: readonly StandsBehind[] = [
   {
