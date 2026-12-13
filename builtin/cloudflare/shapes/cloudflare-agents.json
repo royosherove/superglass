@@ -1,0 +1,9 @@
+{
+  "name": "Cloudflare Agents",
+  "label": "Agents",
+  "hint": "Agents that run on Cloudflare and keep their state between requests",
+  "like": "service",
+  "glyph": "brain-cog",
+  "style": { "fill": "#b15507" },
+  "order": 3530
+}

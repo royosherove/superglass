@@ -1,7 +1,7 @@
 import { CLASSIC_THEME } from '../../art'
-import { aProductGivesWay } from '../../commands/palette/stepsAside'
 import { CONCEPT_GROUPS, conceptById, CONCEPTS, conceptLook, KINDS } from '../../model/defaults'
 import type { ConceptSpec } from '../../model/defaults'
+import { aProductGivesWay } from '../../model/productShapes'
 import type { Color, ShapeKind } from '../../model/types'
 import { isCopiedShapeId } from '../../packs/id'
 

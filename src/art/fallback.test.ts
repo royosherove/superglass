@@ -31,6 +31,9 @@ const MAKER_GLYPHS: Record<string, string> = {
   'cloudflare-workers': 'file-code', 'cloudflare-pages': 'app-window', 'cloudflare-r2': 'archive', 'cloudflare-d1': 'table',
   'cloudflare-kv': 'key-round', 'cloudflare-durable-objects': 'box', 'cloudflare-queues': 'layers-2', 'cloudflare-dns': 'compass',
   'cloudflare-cdn': 'globe', 'cloudflare-load-balancing': 'split', 'cloudflare-waf': 'shield', 'cloudflare-tunnel': 'cable',
+  'cloudflare-containers': 'ship', 'cloudflare-agents': 'brain-cog', 'cloudflare-vectorize': 'share-2', 'cloudflare-hyperdrive': 'database-zap',
+  'cloudflare-images': 'image', 'cloudflare-stream': 'play', 'cloudflare-access': 'id-card', 'cloudflare-gateway': 'scan-search',
+  'cloudflare-ddos-protection': 'waves', 'cloudflare-argo-smart-routing': 'shuffle', 'cloudflare-wan': 'combine', 'cloudflare-network-interconnect': 'link',
 }
 
 /** The sign of each named always-on agent that has a shape of its own: what the product does. */
@@ -64,9 +67,9 @@ const WITH_GLYPH = CONCEPTS.filter((concept) => concept.glyph !== undefined)
 const GLYPH_NAMES = JSON.parse(readFileSync(fileURLToPath(new URL('../glyphs/names.json', import.meta.url)), 'utf8')) as string[]
 
 describe('the glyph of a concept', () => {
-  it('is set for the forty-five new parts that are not zones and for "External system", as the specification names them, for the six named services, for the five named always-on agents and for the twelve services of Cloudflare, each of those with a sign that no other of its pack has', () => {
+  it('is set for the forty-five new parts that are not zones and for "External system", as the specification names them, for the six named services, for the five named always-on agents and for the twenty-four services of Cloudflare, each of those with a sign that no other of its pack has', () => {
     expect(Object.fromEntries(WITH_GLYPH.map((concept) => [concept.id, concept.glyph]))).toEqual(GLYPHS)
-    expect(WITH_GLYPH).toHaveLength(69)
+    expect(WITH_GLYPH).toHaveLength(81)
     expect(Object.keys(MAKER_GLYPHS)).toEqual(MAKER_SHAPES.map((shape) => shape.id))
     expect(new Set(Object.values(MAKER_GLYPHS)).size).toBe(MAKER_SHAPES.length)
   })

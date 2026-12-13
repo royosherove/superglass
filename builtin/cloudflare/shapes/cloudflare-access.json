@@ -1,0 +1,9 @@
+{
+  "name": "Cloudflare Access",
+  "label": "Access",
+  "hint": "Checks who a person is before they reach a private app",
+  "like": "gateway",
+  "glyph": "id-card",
+  "style": { "fill": "#b15507" },
+  "order": 3580
+}

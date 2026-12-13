@@ -1,0 +1,9 @@
+{
+  "name": "Cloudflare Vectorize",
+  "label": "Vectorize",
+  "hint": "A vector database on Cloudflare: finds what is nearest in meaning",
+  "like": "database",
+  "glyph": "share-2",
+  "style": { "fill": "#b15507" },
+  "order": 3540
+}

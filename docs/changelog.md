@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Cloudflare services has twelve more shapes: Containers, Agents, Vectorize, Hyperdrive, Images, Stream, Access,
+  Gateway, DDoS Protection, Argo Smart Routing, WAN and Network Interconnect. Type "/" and a name such as Cloudflare
+  Access, or open the Library by pack.
 - The tab "Loop engineering" (File, Browse examples) has a fifth example: "What production sends back" opens in 3D,
   with the steps that build a change on one layer and production on the layer under it. Five loops run between the
   two: a rollout answers within minutes, a request from users can take weeks.

@@ -273,5 +273,17 @@
   "cloudflare-cdn": { "glyph": "globe", "why": "copies near people everywhere" },
   "cloudflare-load-balancing": { "glyph": "split", "why": "one stream to several servers" },
   "cloudflare-waf": { "glyph": "shield", "why": "requests are checked before they pass" },
-  "cloudflare-tunnel": { "glyph": "cable", "why": "a private line out of your network" }
+  "cloudflare-tunnel": { "glyph": "cable", "why": "a private line out of your network" },
+  "cloudflare-containers": { "glyph": "ship", "why": "containers carried and run" },
+  "cloudflare-agents": { "glyph": "brain-cog", "why": "a program that reasons and keeps its state" },
+  "cloudflare-vectorize": { "glyph": "share-2", "why": "points joined to their nearest" },
+  "cloudflare-hyperdrive": { "glyph": "database-zap", "why": "a database reached fast" },
+  "cloudflare-images": { "glyph": "image", "why": "a picture" },
+  "cloudflare-stream": { "glyph": "play", "why": "video that plays" },
+  "cloudflare-access": { "glyph": "id-card", "why": "who a person is, checked at the door" },
+  "cloudflare-gateway": { "glyph": "scan-search", "why": "traffic looked into before it leaves" },
+  "cloudflare-ddos-protection": { "glyph": "waves", "why": "a flood of requests held off" },
+  "cloudflare-argo-smart-routing": { "glyph": "shuffle", "why": "the faster path is taken" },
+  "cloudflare-wan": { "glyph": "combine", "why": "offices and sites joined in one network" },
+  "cloudflare-network-interconnect": { "glyph": "link", "why": "a direct link between two networks" }
 }

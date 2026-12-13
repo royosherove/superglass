@@ -153,7 +153,7 @@ describe('the Library by pack and by category', () => {
     expect(sections()).toEqual(PACKS)
     expect(sections()).toHaveLength(26)
     expect(index()).toEqual([...PACKS, AWS_SECTION])
-    expect(library()?.querySelectorAll('[data-pick]')).toHaveLength(283)
+    expect(library()?.querySelectorAll('[data-pick]')).toHaveLength(295)
     expect(localStorage.getItem(KEY)).toBeNull()
   })
 
@@ -163,7 +163,7 @@ describe('the Library by pack and by category', () => {
     expect([chosen(), localStorage.getItem(KEY)]).toEqual(['By category', 'category'])
     expect(sections()).toEqual([...CONCEPT_GROUPS])
     expect(index()).toEqual([...CONCEPT_GROUPS, AWS_SECTION])
-    expect(library()?.querySelectorAll('[data-pick]')).toHaveLength(283)
+    expect(library()?.querySelectorAll('[data-pick]')).toHaveLength(295)
     // Closed and opened again, it is as it was left.
     act(() => root.unmount())
     root = createRoot(host)

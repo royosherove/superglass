@@ -1,0 +1,9 @@
+{
+  "name": "Cloudflare Hyperdrive",
+  "label": "Hyperdrive",
+  "hint": "Lets Workers reach a database of your own through a pool that stays open and a cache",
+  "like": "service",
+  "glyph": "database-zap",
+  "style": { "fill": "#b15507" },
+  "order": 3550
+}

@@ -1,0 +1,9 @@
+{
+  "name": "Cloudflare Containers",
+  "label": "Containers",
+  "hint": "Containers that a Worker starts and sends requests to",
+  "like": "service",
+  "glyph": "ship",
+  "style": { "fill": "#b15507" },
+  "order": 3520
+}

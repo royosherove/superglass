@@ -1,0 +1,77 @@
+/**
+ * The shapes that name a product, each with the words that are its own: a named service, a service of a cloud maker, a named always-on agent. Such
+ * a shape came to lists that already answered the words it is found by, so in each list it gives way until a word of its own is typed whole. The
+ * list of commands (src/commands/palette/stepsAside.ts) and the Library (src/ui/rail/library.ts) read these tables and no other: one more shape
+ * that names a product joins by one line here. No import: the tables are words.
+ */
+
+/**
+ * The six named services that have a shape of their own, each with the word that is its own: a word of its name that, typed whole, must lead with the
+ * shape. On the way to that word the shape stands behind what led before it came.
+ */
+export const NAMED_SERVICES: ReadonlyArray<readonly [service: string, ownWord: string]> = [
+  ['github-issues', 'issues'],
+  ['notion', 'notion'],
+  ['e2b', 'e2b'],
+  ['claude-platform', 'platform'],
+  ['octopus-deploy', 'octopus'],
+  ['datadog', 'datadog'],
+]
+
+/**
+ * The shapes of the packs that name one cloud maker's services (builtin/cloudflare), in each pack's own order, each with the words that are its own:
+ * its label, where that word typed alone found nothing before the shape came ("pages", "r2", "d1", "queues") or found a row that no word of its
+ * own names ("workers", "cdn"). The other shapes have none: a label such as "KV", "DNS", "WAF" or "Tunnel" leads with what it led with, and the shape
+ * follows.
+ */
+export const MAKER_SHAPES: ReadonlyArray<readonly [shape: string, ownWords: readonly string[]]> = [
+  ['cloudflare-workers', ['workers']],
+  ['cloudflare-pages', ['pages']],
+  ['cloudflare-r2', ['r2']],
+  ['cloudflare-d1', ['d1']],
+  ['cloudflare-kv', []],
+  ['cloudflare-durable-objects', []],
+  ['cloudflare-queues', ['queues']],
+  ['cloudflare-dns', []],
+  ['cloudflare-cdn', ['cdn']],
+  ['cloudflare-load-balancing', []],
+  ['cloudflare-waf', []],
+  ['cloudflare-tunnel', []],
+  ['cloudflare-containers', []],
+  ['cloudflare-agents', []],
+  ['cloudflare-vectorize', ['vectorize']],
+  ['cloudflare-hyperdrive', ['hyperdrive']],
+  ['cloudflare-images', []],
+  ['cloudflare-stream', []],
+  ['cloudflare-access', []],
+  ['cloudflare-gateway', []],
+  ['cloudflare-ddos-protection', []],
+  ['cloudflare-argo-smart-routing', ['argo smart routing']],
+  ['cloudflare-wan', []],
+  ['cloudflare-network-interconnect', []],
+]
+
+/**
+ * The named always-on agents that have a shape of their own, each with the word that is its own: the word of its name that, typed whole, must lead with
+ * the shape. On the way to that word the shape stands behind what led before it came.
+ */
+export const NAMED_AGENTS: ReadonlyArray<readonly [agent: string, ownWord: string]> = [
+  ['openclaw', 'openclaw'],
+  ['nemoclaw', 'nemoclaw'],
+  ['nanoclaw', 'nanoclaw'],
+  ['hermes-agent', 'hermes'],
+  ['instinct', 'instinct'],
+]
+
+/** Each shape that names a product (a named service, a service of a cloud maker, a named agent) with the words that are its own. */
+const OWN_WORDS_OF_A_PRODUCT: ReadonlyMap<string, readonly string[]> = new Map([...NAMED_SERVICES, ...MAKER_SHAPES, ...NAMED_AGENTS].map(([shape, own]) => [shape, [own].flat()]))
+
+/**
+ * True where a shape that names a product gives way for a typed word: for every word but one of its own, typed whole. Such a shape came to lists that
+ * already answered the words it is found by: in the list of commands it stands behind until a word of its own is typed, and in the Library it follows every shape that
+ * names no product and is found by the same word.
+ */
+export function aProductGivesWay(shape: string, word: string): boolean {
+  const own = OWN_WORDS_OF_A_PRODUCT.get(shape)
+  return own !== undefined && !own.includes(word)
+}

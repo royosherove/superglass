@@ -1,0 +1,9 @@
+{
+  "name": "Cloudflare Images",
+  "label": "Images",
+  "hint": "Stores images and serves each in the size and format a page asks for",
+  "like": "service",
+  "glyph": "image",
+  "style": { "fill": "#b15507" },
+  "order": 3560
+}

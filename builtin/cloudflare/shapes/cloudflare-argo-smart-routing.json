@@ -1,0 +1,9 @@
+{
+  "name": "Cloudflare Argo Smart Routing",
+  "label": "Argo Smart Routing",
+  "hint": "Sends each request over the path that is fastest at that moment",
+  "like": "gateway",
+  "glyph": "shuffle",
+  "style": { "fill": "#b15507" },
+  "order": 3610
+}

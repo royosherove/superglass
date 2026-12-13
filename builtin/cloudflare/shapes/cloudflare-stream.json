@@ -1,0 +1,9 @@
+{
+  "name": "Cloudflare Stream",
+  "label": "Stream",
+  "hint": "Stores video, encodes it and plays it in apps and on the web",
+  "like": "service",
+  "glyph": "play",
+  "style": { "fill": "#b15507" },
+  "order": 3570
+}

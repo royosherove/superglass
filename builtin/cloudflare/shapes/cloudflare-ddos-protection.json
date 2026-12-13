@@ -1,0 +1,9 @@
+{
+  "name": "Cloudflare DDoS Protection",
+  "label": "DDoS Protection",
+  "hint": "Stops floods of traffic before they reach an app or a network",
+  "like": "egress-gateway",
+  "glyph": "waves",
+  "style": { "fill": "#b15507" },
+  "order": 3600
+}

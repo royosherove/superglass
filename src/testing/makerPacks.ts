@@ -16,6 +16,18 @@ export const MAKER_SHAPES: readonly { id: string; name: string; twin: string | n
   { id: 'cloudflare-load-balancing', name: 'Cloudflare Load Balancing', twin: 'aws-elastic-load-balancing' },
   { id: 'cloudflare-waf', name: 'Cloudflare WAF', twin: 'aws-waf' },
   { id: 'cloudflare-tunnel', name: 'Cloudflare Tunnel', twin: 'aws-site-to-site-vpn' },
+  { id: 'cloudflare-containers', name: 'Cloudflare Containers', twin: 'aws-elastic-container-service' },
+  { id: 'cloudflare-agents', name: 'Cloudflare Agents', twin: 'aws-bedrock-agentcore-runtime' },
+  { id: 'cloudflare-vectorize', name: 'Cloudflare Vectorize', twin: 'aws-opensearch-service' },
+  { id: 'cloudflare-hyperdrive', name: 'Cloudflare Hyperdrive', twin: 'aws-res-rds-proxy-instance' },
+  { id: 'cloudflare-images', name: 'Cloudflare Images', twin: null },
+  { id: 'cloudflare-stream', name: 'Cloudflare Stream', twin: 'aws-interactive-video-service' },
+  { id: 'cloudflare-access', name: 'Cloudflare Access', twin: 'aws-verified-access' },
+  { id: 'cloudflare-gateway', name: 'Cloudflare Gateway', twin: 'aws-network-firewall' },
+  { id: 'cloudflare-ddos-protection', name: 'Cloudflare DDoS Protection', twin: 'aws-shield' },
+  { id: 'cloudflare-argo-smart-routing', name: 'Cloudflare Argo Smart Routing', twin: 'aws-global-accelerator' },
+  { id: 'cloudflare-wan', name: 'Cloudflare WAN', twin: 'aws-cloud-wan' },
+  { id: 'cloudflare-network-interconnect', name: 'Cloudflare Network Interconnect', twin: 'aws-direct-connect' },
 ]
 
 /**

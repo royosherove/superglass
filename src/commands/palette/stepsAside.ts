@@ -1,9 +1,11 @@
+import { MAKER_SHAPES, NAMED_AGENTS, NAMED_SERVICES } from '../../model/productShapes'
+
 /**
  * THE PAIRS: a command can step aside for another, each pair with its reason. `steppedAside` of ./order.ts reads
  * them: where the first row of the list is the `aside` of a pair that holds, and the command the pair names is in
  * the list and takes the place, the named one goes first and the row is second; no other row moves. The first
  * pair that holds decides. By id, so a rename turns no row, and a pair whose command is not registered does
- * nothing. ./firstRows.ts holds what each must bring first. No import: the table is words.
+ * nothing. ./firstRows.ts holds what each must bring first. One import, the shapes that name a product: the rest is words.
  *
  * A pair for WORDS has an end (`upTo`): it holds while those words are being typed and for them whole, and no
  * further. A word typed after them, or other words that list both rows, are on their way elsewhere, and a longer
@@ -1031,65 +1033,6 @@ const CLOUD_ZONES: ReadonlyArray<readonly [zone: string, ownWords: readonly stri
   ['private-subnet', []],
   ['security-group', []],
 ]
-
-/**
- * The six named services that have a shape of their own, each with the word that is its own: a word of its name that, typed whole, must lead with the
- * shape. On the way to that word the shape stands behind what led before it came.
- */
-const NAMED_SERVICES: ReadonlyArray<readonly [service: string, ownWord: string]> = [
-  ['github-issues', 'issues'],
-  ['notion', 'notion'],
-  ['e2b', 'e2b'],
-  ['claude-platform', 'platform'],
-  ['octopus-deploy', 'octopus'],
-  ['datadog', 'datadog'],
-]
-
-/**
- * The shapes of the packs that name one cloud maker's services (builtin/cloudflare), in each pack's own order, each with the words that are its own:
- * its label, where that word typed alone found nothing before the shape came ("pages", "r2", "d1", "queues") or found a row that no word of its
- * own names ("workers", "cdn"). The other shapes have none: a label such as "KV", "DNS", "WAF" or "Tunnel" leads with what it led with, and the shape
- * follows.
- */
-const MAKER_SHAPES: ReadonlyArray<readonly [shape: string, ownWords: readonly string[]]> = [
-  ['cloudflare-workers', ['workers']],
-  ['cloudflare-pages', ['pages']],
-  ['cloudflare-r2', ['r2']],
-  ['cloudflare-d1', ['d1']],
-  ['cloudflare-kv', []],
-  ['cloudflare-durable-objects', []],
-  ['cloudflare-queues', ['queues']],
-  ['cloudflare-dns', []],
-  ['cloudflare-cdn', ['cdn']],
-  ['cloudflare-load-balancing', []],
-  ['cloudflare-waf', []],
-  ['cloudflare-tunnel', []],
-]
-
-/**
- * The named always-on agents that have a shape of their own, each with the word that is its own: the word of its name that, typed whole, must lead with
- * the shape. On the way to that word the shape stands behind what led before it came.
- */
-const NAMED_AGENTS: ReadonlyArray<readonly [agent: string, ownWord: string]> = [
-  ['openclaw', 'openclaw'],
-  ['nemoclaw', 'nemoclaw'],
-  ['nanoclaw', 'nanoclaw'],
-  ['hermes-agent', 'hermes'],
-  ['instinct', 'instinct'],
-]
-
-/** Each shape that names a product (a named service, a service of a cloud maker, a named agent) with the words that are its own. */
-const OWN_WORDS_OF_A_PRODUCT: ReadonlyMap<string, readonly string[]> = new Map([...NAMED_SERVICES, ...MAKER_SHAPES, ...NAMED_AGENTS].map(([shape, own]) => [shape, [own].flat()]))
-
-/**
- * True where a shape that names a product gives way for a typed word: for every word but one of its own, typed whole. Such a shape came to lists that
- * already answered the words it is found by: here it stands behind until a word of its own is typed, and in the Library it follows every shape that
- * names no product and is found by the same word.
- */
-export function aProductGivesWay(shape: string, word: string): boolean {
-  const own = OWN_WORDS_OF_A_PRODUCT.get(shape)
-  return own !== undefined && !own.includes(word)
-}
 
 export const STANDS_BEHIND: readonly StandsBehind[] = [
   {

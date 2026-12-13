@@ -1,0 +1,9 @@
+{
+  "name": "Cloudflare Network Interconnect",
+  "label": "Network Interconnect",
+  "hint": "A direct line between your network and Cloudflare's",
+  "like": "service",
+  "glyph": "link",
+  "style": { "fill": "#b15507" },
+  "order": 3630
+}

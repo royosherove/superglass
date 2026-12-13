@@ -16,10 +16,10 @@ const ticket = loadSample('ticket-to-pull-request')!
 describe('what a set would show, for an agent\'s try', () => {
   it('says how much of the catalogue was drawn by hand, by name, and what draws the rest', () => {
     const [drawn] = showsOfSet(content('blueprint'), ticket)
-    expect(drawn).toMatch(/^12 of 252 concepts drawn by hand: .*; the grammar draws 240\.$/)
+    expect(drawn).toMatch(/^12 of 264 concepts drawn by hand: .*; the grammar draws 252\.$/)
     for (const concept of Object.keys(content('blueprint').pictures)) expect(drawn, concept).toContain(concept)
-    expect(showsOfSet(content('blueprint-grammar'), ticket)[0]).toBe('0 of 252 concepts drawn by hand; the grammar draws 252.')
-    expect(showsOfSet(content('blueprint-pictures'), ticket)[0]).toMatch(/^12 of 252 concepts drawn by hand: .*; Icon tiles stand in for 240\.$/)
+    expect(showsOfSet(content('blueprint-grammar'), ticket)[0]).toBe('0 of 264 concepts drawn by hand; the grammar draws 264.')
+    expect(showsOfSet(content('blueprint-pictures'), ticket)[0]).toMatch(/^12 of 264 concepts drawn by hand: .*; Icon tiles stand in for 252\.$/)
   })
 
   it('says what the shapes of the diagram would be drawn with: by hand, by the grammar or Icon tiles, and by AWS\'s own icon', () => {

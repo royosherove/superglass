@@ -51,11 +51,11 @@ export function leadsTo(commands: readonly Command[], typed: string, toAddAShape
 }
 
 /** The typings that lead to a new shape in the list of commands where another row led before it came, each with what led. */
-export function ledElsewhere(typings: readonly string[], isNew: (command: Command) => boolean, shell: Shell, state: ListState, toAddAShape: boolean): string[] {
+export function ledElsewhere(typings: readonly string[], isNew: (command: Command) => boolean, shell: Shell, state: ListState, toAddAShape: boolean, cameAfter = cameLater): string[] {
   chooseShell(shell)
   enter(state)
   const now = offered()
-  const before = now.filter((command) => !isNew(command) && !cameLater(command))
+  const before = now.filter((command) => !isNew(command) && !cameAfter(command))
   return typings.flatMap((typed) => {
     const leads = leadsTo(now, typed, toAddAShape).to
     if (leads === undefined || !isNew(leads)) return []
@@ -67,9 +67,9 @@ export function ledElsewhere(typings: readonly string[], isNew: (command: Comman
 }
 
 /** The typings for which the Library leads with another shape than it led with before the new shapes came, under the older shape that led. */
-export function ledInTheLibrary(typings: readonly string[], isNew: (shape: string) => boolean): Record<string, string[]> {
+export function ledInTheLibrary(typings: readonly string[], isNew: (shape: string) => boolean, cameAfter = (shape: string): boolean => CAME_LATER.has(shape)): Record<string, string[]> {
   const now = libraryEntries()
-  const before = now.filter((entry) => !isNew(entry.id) && !CAME_LATER.has(entry.id))
+  const before = now.filter((entry) => !isNew(entry.id) && !cameAfter(entry.id))
   const best = (entries: typeof now, typed: string): string | undefined => {
     const found = searchLibrary(entries, typed)
     return found.entries[found.best]?.id

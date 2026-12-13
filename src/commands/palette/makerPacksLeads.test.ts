@@ -12,6 +12,7 @@ import type { ListState } from './firstRows'
 import { listOpened } from './openedFor'
 import { AS_LONG_AS_IT_TAKES, hintTypingsOf, ledElsewhere, ledInTheLibrary, leadsTo, typingsOf } from './packLeads'
 import { enter, offered } from './tableStates'
+import { listed } from './testkit'
 
 /*
  * WHAT LEADS FOR THE WORDS OF A CLOUD MAKER'S SERVICES STILL LEADS WHEN THE SERVICES GET SHAPES OF THEIR OWN. Walked on the real registry: every beginning
@@ -61,12 +62,23 @@ const DN = `dn: ${c('c4-deployment-node')} -> ${c('cloudflare-dns')}`
 /** ON THE WAY TO “load balancing”, in Basic alone: a command that cannot run there stood first and Elastic Load Balancing led; from “load bal” on it leads as it did. */
 const LOAD_BA = `load ba: ${c('aws-elastic-load-balancing')} -> ${c('cloudflare-load-balancing')}`
 
+/** ON THE WAY TO “argo”, where Larger text led, found by letters inside a word. */
+const ARG = `arg: settings.textLarger -> ${c('cloudflare-argo-smart-routing')}`
+/** ON THE WAY TO “ddos”, where AWS Shield led, found by a word of its hint. */
+const DDO = `ddo: ${c('aws-shield')} -> ${c('cloudflare-ddos-protection')}`
+/** ON THE WAY TO “network interconnect”, where Public subnet led, found by two words of its hint. */
+const NETWORK_INT = `network int: ${c('cloud-public-subnet')} -> ${c('cloudflare-network-interconnect')}`
+/** A WHOLE LABEL, where AWS Cloud WAN led by the last word of its name; “wa” leads as it did. */
+const WAN = `wan: ${c('aws-cloud-wan')} -> ${c('cloudflare-wan')}`
+/** “wan” whole: AWS Cloud WAN stands directly under the shape of the pack. */
+const WAN_THEN_CLOUD_WAN = [c('cloudflare-wan'), c('aws-cloud-wan')]
+
 /** What is said of each list, opened by “/” or by any other door: the typings that lead to a shape of a maker's pack where another row led, each with what led. */
 const SAID_OF: Record<string, readonly string[]> = {
-  'full B0': [CDN, DN, WORKERS],
-  'full BASIC': [CDN, DN, LOAD_BA],
-  'lean B0': [CDN, DN, WORKERS],
-  'lean BASIC': [CDN, DN, LOAD_BA, WORKERS],
+  'full B0': [ARG, CDN, DDO, DN, NETWORK_INT, WAN, WORKERS],
+  'full BASIC': [ARG, CDN, DDO, DN, LOAD_BA, NETWORK_INT, WAN],
+  'lean B0': [ARG, CDN, DDO, DN, NETWORK_INT, WAN, WORKERS],
+  'lean BASIC': [ARG, CDN, DDO, DN, LOAD_BA, NETWORK_INT, WAN, WORKERS],
 }
 
 /** The command that each of these words leads to, typed whole, in every list, opened by “/” and by any other door. */
@@ -115,6 +127,8 @@ describe('the list of commands with the shapes of a cloud maker’s services', (
   it.each(LISTS)('leads with a shape of a maker’s pack only where nothing led before and for the typings said, opened by “/” and by any other door (the %s UI, %s)', (shell, state) => {
     for (const toAddAShape of [false, true]) {
       expect(ledElsewhere(TYPED, ofAMaker, shell, state, toAddAShape).sort(), toAddAShape ? 'after “/”' : 'by any other door').toEqual([...SAID_OF[`${shell} ${state}`]].sort())
+      const forWan = listed(offered(), 'wan', [], toAddAShape).map((row) => row.command.id)
+      expect(forWan.slice(forWan.indexOf(WAN_THEN_CLOUD_WAN[0])).slice(0, 2), toAddAShape ? '/wan' : 'wan').toEqual(WAN_THEN_CLOUD_WAN)
     }
   }, AS_LONG_AS_IT_TAKES)
 
@@ -180,5 +194,73 @@ describe('the Library with the shapes of a cloud maker’s services', () => {
       const found = searchLibrary(libraryEntries(), typed)
       expect(found.entries[found.best]?.id, typed).toBe(shape)
     }
+  })
+})
+
+/*
+ * AMONG THE SHAPES OF ONE PACK a begun name moves from an earlier shape to a later one: every name of Cloudflare services begins with the maker's word.
+ * The later set is the shapes of the table of twins from Cloudflare Containers on. Each typing that led to an earlier shape of the pack and leads to
+ * a later one is named here, under the shape that led: in the list of commands, the same in all four lists and by both doors, and in the Library, where
+ * the shape of the earlier section leads among those that are found alike.
+ */
+const LATER_SET: ReadonlySet<string> = new Set(MAKER_SHAPES.slice(MAKER_SHAPES.findIndex((shape) => shape.id === 'cloudflare-containers')).map((shape) => shape.id))
+const ofTheLaterSet = (command: Command): boolean => LATER_SET.has(command.id.replace('insert.concept.', ''))
+/** A list of before that leaves out the later set alone. */
+const NOTHING_ELSE = (): boolean => false
+const WITHIN_THE_PACK: Record<'inTheLists' | 'inTheLibrary', Record<string, readonly string[]>> = {
+  inTheLists: {
+    'cloudflare-pages': ['cloudflare ag', 'cloudflare age', 'cloudflare g'],
+    'cloudflare-r2': ['cloudflare ar', 'cloudflare con', 'cloudflare st'],
+    'cloudflare-kv': ['cloudflare a', 'cloudflare v'],
+    'cloudflare-durable-objects': ['cloudflare co'],
+    'cloudflare-dns': ['cloudflare n', 'cloudflare s'],
+    'cloudflare-load-balancing': ['cloudflare i'],
+    'cloudflare-waf': ['cloudflare ac', 'cloudflare acc', 'cloudflare acce', 'cloudflare acces', 'cloudflare access'],
+    'cloudflare-tunnel': [
+      ...['cloudflare ne', 'cloudflare net', 'cloudflare netw', 'cloudflare netwo', 'cloudflare networ', 'cloudflare network'],
+      ...['cloudflare network i', 'cloudflare network in', 'cloudflare network int', 'cloudflare network inte', 'cloudflare network inter'],
+    ],
+  },
+  inTheLibrary: {
+    'cloudflare-workers': ['cloudflare ar', 'cloudflare co', 'cloudflare i'],
+    'cloudflare-pages': ['cloudflare p', 'cloudflare s'],
+    'cloudflare-r2': ['cloudflare st'],
+    'cloudflare-d1': ['cloudflare d'],
+    'cloudflare-kv': ['cloudflare v'],
+    'cloudflare-cdn': ['cloudflare n', 'cloudflare ne'],
+    'cloudflare-load-balancing': ['cloudflare ac'],
+    'cloudflare-waf': ['cloudflare a', 'cloudflare acc', 'cloudflare acce', 'cloudflare acces', 'cloudflare access', 'cloudflare h'],
+    'cloudflare-tunnel': [
+      ...['cloudflare net', 'cloudflare netw', 'cloudflare netwo', 'cloudflare networ', 'cloudflare network'],
+      ...['cloudflare network i', 'cloudflare network in', 'cloudflare network int', 'cloudflare network inte', 'cloudflare network inter'],
+    ],
+  },
+}
+/** What led, of a maker's pack alone, with its typings in the order of the letters. */
+const ofAMakersPack = (led: Record<string, readonly string[]>): Record<string, string[]> =>
+  Object.fromEntries(Object.entries(led).filter(([shape]) => IDS.has(shape)).map(([shape, typings]) => [shape, [...typings].sort()]))
+/** The lines of `ledElsewhere`, each typing under the shape that led. */
+function underWhatLed(lines: readonly string[]): Record<string, string[]> {
+  const led: Record<string, string[]> = {}
+  for (const line of lines) {
+    const [, typed, was] = /^(.*): insert\.concept\.(\S+) -> /.exec(line) ?? []
+    if (was !== undefined) (led[was] ??= []).push(typed)
+  }
+  return led
+}
+
+describe('the shapes of one maker’s pack among themselves', () => {
+  it('lead in the list of commands with a later shape where an earlier one led only for the typings said, in all four lists, opened by “/” and by any other door', () => {
+    for (const [shell, state] of LISTS) {
+      for (const toAddAShape of [false, true]) {
+        const moved = ledElsewhere(TYPED, ofTheLaterSet, shell, state, toAddAShape, NOTHING_ELSE)
+        expect(ofAMakersPack(underWhatLed(moved)), `${shell} ${state}${toAddAShape ? ' after “/”' : ''}`).toEqual(WITHIN_THE_PACK.inTheLists)
+      }
+    }
+  }, AS_LONG_AS_IT_TAKES)
+
+  it('lead in the Library with a later shape where an earlier one led only for the typings said', () => {
+    const moved = ledInTheLibrary(TYPED_INTO_THE_LIBRARY, (shape) => LATER_SET.has(shape), NOTHING_ELSE)
+    expect(ofAMakersPack(moved)).toEqual(WITHIN_THE_PACK.inTheLibrary)
   })
 })

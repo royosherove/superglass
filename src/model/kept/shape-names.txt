@@ -624,3 +624,15 @@ NVIDIA NemoClaw	nemoclaw
 NanoClaw	nanoclaw
 Hermes Agent	hermes-agent
 Instinct	instinct
+Cloudflare Containers	cloudflare-containers
+Cloudflare Agents	cloudflare-agents
+Cloudflare Vectorize	cloudflare-vectorize
+Cloudflare Hyperdrive	cloudflare-hyperdrive
+Cloudflare Images	cloudflare-images
+Cloudflare Stream	cloudflare-stream
+Cloudflare Access	cloudflare-access
+Cloudflare Gateway	cloudflare-gateway
+Cloudflare DDoS Protection	cloudflare-ddos-protection
+Cloudflare Argo Smart Routing	cloudflare-argo-smart-routing
+Cloudflare WAN	cloudflare-wan
+Cloudflare Network Interconnect	cloudflare-network-interconnect

@@ -1,0 +1,9 @@
+{
+  "name": "Cloudflare WAN",
+  "label": "WAN",
+  "hint": "Joins offices, data centres and clouds over Cloudflare's network",
+  "like": "service",
+  "glyph": "combine",
+  "style": { "fill": "#b15507" },
+  "order": 3620
+}

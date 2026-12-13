@@ -24,7 +24,7 @@ const SETS = shapeThemes().filter((theme) => theme.id !== CLASSIC_THEME)
 registerShapeTheme({ id: 'wears-few', name: 'Few', description: '' }, { 'kiro-web': picture('#112233') })
 
 describe('a concept that not every set has drawn yet', () => {
-  it('is one of sixty-two, each a concept a set can draw that wears the picture of one a set has drawn', () => {
+  it('is one of seventy-four, each a concept a set can draw that wears the picture of one a set has drawn', () => {
     expect(WEARERS.map((concept) => `${concept.id} wears ${wearsPictureOf(concept.id)}`)).toEqual([
       'openclaw wears always-on-agent',
       'nemoclaw wears always-on-agent',
@@ -88,6 +88,18 @@ describe('a concept that not every set has drawn yet', () => {
       'cloudflare-load-balancing wears gateway',
       'cloudflare-waf wears egress-gateway',
       'cloudflare-tunnel wears service',
+      'cloudflare-containers wears service',
+      'cloudflare-agents wears service',
+      'cloudflare-vectorize wears database',
+      'cloudflare-hyperdrive wears service',
+      'cloudflare-images wears service',
+      'cloudflare-stream wears service',
+      'cloudflare-access wears gateway',
+      'cloudflare-gateway wears egress-gateway',
+      'cloudflare-ddos-protection wears egress-gateway',
+      'cloudflare-argo-smart-routing wears gateway',
+      'cloudflare-wan wears service',
+      'cloudflare-network-interconnect wears service',
     ])
     const inFolders = builtInFolderConcepts().map((concept) => concept.id)
     for (const concept of WEARERS) {

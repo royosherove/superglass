@@ -39,7 +39,7 @@ describe('the shapes of a cloud maker’s services', () => {
 
   it('one with no twin is named as such in the table and runs as the general shape that its file names', () => {
     const alone = LAID.filter((shape) => shape.twin === null)
-    expect(alone.map((shape) => shape.id)).toEqual(LAID.length === 0 ? [] : ['cloudflare-durable-objects'])
+    expect(alone.map((shape) => shape.id)).toEqual(LAID.length === 0 ? [] : ['cloudflare-durable-objects', 'cloudflare-images'])
     for (const { id } of alone) {
       expect(general(runsLike(id)), id).toBe(true)
       expect(runOf(id), id).toEqual(runOf(runsLike(id)))

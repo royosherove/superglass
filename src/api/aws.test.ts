@@ -71,7 +71,7 @@ describe('the catalogue with AWS\'s set', () => {
       return { id, name, group, kind, label, hint, size: { ...made.size }, picture: made.kind === 'art', fill: made.style.fill }
     })
     expect(full.concepts).toEqual(was)
-    expect(full.concepts).toHaveLength(283)
+    expect(full.concepts).toHaveLength(295)
     expect(full.groups).toEqual([...CONCEPT_GROUPS])
     expect(full.groups).toHaveLength(19)
     expect(full.concepts.some(isAwsConcept)).toBe(false)
@@ -424,7 +424,7 @@ describe('an operation takes an AWS concept', () => {
       expect(suggested(written), written).toEqual([id])
     }
     // Where nothing is called so: one letter away first, then the concepts that hold the word, the catalogue's first.
-    expect(suggested('agents')).toEqual(['agent', 'spawn-sub-agents', 'aws-bedrock-agents'])
+    expect(suggested('agents')).toEqual(['agent', 'spawn-sub-agents', 'cloudflare-agents'])
     expect(suggested('runtime')).toEqual(['agent-runtime', 'aws-bedrock-agentcore-runtime'])
     expect(suggested('titan')).toEqual(['aws-bedrock-titan-text-embeddings'])
   })

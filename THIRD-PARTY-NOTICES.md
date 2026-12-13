@@ -8,7 +8,7 @@ Superglass is under the MIT licence: see [LICENSE](LICENSE). A few things in it 
 - **AWS Architecture Icons.** The icons under `src/art/official/aws/` are AWS's, not under the MIT licence: see `NOTICE.md` in that folder.
 - **The font DejaVu Sans Mono.** The two font files under `src/assets/fonts/dejavu-sans-mono/` keep their own licence: see `LICENSE.txt` in that folder. Its text is also below, under "In a built copy".
 - **The schemas of the Open Factory Spec.** The nine schema files under `src/openFactory/schema/spec-0.1/` are copied unchanged from the [Open Factory Spec](https://github.com/warpdotdev/open-factory-spec), version 0.1. They are under the MIT licence: see `LICENSE` in that folder. Its text is also below, under "In a built copy".
-- **Cloudflare® names.** The pack in `builtin/cloudflare/` names services in words: Cloudflare, Cloudflare Workers®, Cloudflare Pages™, Durable Objects™ and Cloudflare Tunnel™ are trademarks and/or registered trademarks of Cloudflare, Inc. in the United States and other jurisdictions; the shapes are Superglass's own drawings, not Cloudflare's icons, and Superglass is not affiliated with Cloudflare or endorsed by it.
+- **Cloudflare® names.** The pack in `builtin/cloudflare/` names services in words: Cloudflare, Cloudflare Workers®, Cloudflare Pages™, Durable Objects™, Cloudflare Tunnel™, Cloudflare Access™, Cloudflare Gateway™, Cloudflare Stream™, Hyperdrive®, Argo Smart Routing™ and Cloudflare WAN® are trademarks and/or registered trademarks of Cloudflare, Inc. in the United States and other jurisdictions; the shapes are Superglass's own drawings, not Cloudflare's icons, and Superglass is not affiliated with Cloudflare or endorsed by it.
 
 ### The licence of the Lucide icons
 

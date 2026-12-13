@@ -1,13 +1,13 @@
 # Cloudflare services
 
-Cloudflare's services as shapes drawn by Superglass: code, the stores it uses and what stands in front of an origin.
+Cloudflare's services as shapes drawn by Superglass: code, stores, media, the edge in front of an origin and networks.
 
 **When to use it.** When a system runs on Cloudflare or stands behind it. For the frames round it, see Cloud; for the general shapes, see Architecture.
 
 **How the shapes go together.** A request comes by DNS, through the CDN and the WAF, to a Worker, or through a Tunnel to an origin. A Worker reads and writes
 R2, D1, KV and Queues.
 
-- Pack `cloudflare`: 12 shapes, in the categories Access and safety (`superglass catalogue --group "Access and safety"`) and Architecture
+- Pack `cloudflare`: 24 shapes, in the categories Access and safety (`superglass catalogue --group "Access and safety"`) and Architecture
   (`--group Architecture`).
 - In the app: the Library, under Cloudflare services.
 - From a terminal: `superglass catalogue --pack cloudflare` prints this page.
@@ -24,35 +24,57 @@ R2, D1, KV and Queues.
 
 ## Shapes
 
-Every shape here but Cloudflare WAF is in the category Architecture.
-
 - **Cloudflare Workers** (`cloudflare-workers`): Code that runs on Cloudflare when a request comes in.
-  - Outline: rounded box. Label: Workers.
+  - Outline: rounded box. Category: Architecture. Label: Workers.
 - **Cloudflare Pages** (`cloudflare-pages`): A website built from a repository and served by Cloudflare.
-  - Outline: rounded box. Label: Pages.
+  - Outline: rounded box. Category: Architecture. Label: Pages.
 - **Cloudflare R2** (`cloudflare-r2`): Object storage on Cloudflare: buckets of files of any size.
-  - Outline: box. Label: R2.
+  - Outline: box. Category: Architecture. Label: R2.
 - **Cloudflare D1** (`cloudflare-d1`): A SQL database on Cloudflare that Workers read and write.
-  - Outline: cylinder. Label: D1.
+  - Outline: cylinder. Category: Architecture. Label: D1.
 - **Cloudflare KV** (`cloudflare-kv`): A key-value store on Cloudflare.
-  - Outline: cylinder. Label: KV.
+  - Outline: cylinder. Category: Architecture. Label: KV.
 - **Cloudflare Durable Objects** (`cloudflare-durable-objects`): Objects on Cloudflare that each keep their own state.
-  - Outline: rounded box. Label: Durable Objects.
+  - Outline: rounded box. Category: Architecture. Label: Durable Objects.
 - **Cloudflare Queues** (`cloudflare-queues`): A queue of messages between Workers.
-  - Outline: pipe. Label: Queues.
+  - Outline: pipe. Category: Architecture. Label: Queues.
 - **Cloudflare DNS** (`cloudflare-dns`): The DNS records of a domain, answered by Cloudflare.
-  - Outline: hexagon. Label: DNS.
+  - Outline: hexagon. Category: Architecture. Label: DNS.
 - **Cloudflare CDN** (`cloudflare-cdn`): Keeps copies of a site near the people who ask for it.
-  - Outline: hexagon. Label: CDN.
+  - Outline: hexagon. Category: Architecture. Label: CDN.
 - **Cloudflare Load Balancing** (`cloudflare-load-balancing`): Spreads incoming requests across several servers.
-  - Outline: hexagon. Label: Load Balancing.
+  - Outline: hexagon. Category: Architecture. Label: Load Balancing.
 - **Cloudflare WAF** (`cloudflare-waf`): A web application firewall: checks requests by rules before they reach an app.
   - Outline: hexagon. Category: Access and safety. Label: WAF. Ends as allowed or denied when a diagram runs.
 - **Cloudflare Tunnel** (`cloudflare-tunnel`): Lets Cloudflare reach a server in your own network without opening it to the internet.
-  - Outline: rounded box. Label: Tunnel.
+  - Outline: rounded box. Category: Architecture. Label: Tunnel.
+- **Cloudflare Containers** (`cloudflare-containers`): Containers that a Worker starts and sends requests to.
+  - Outline: rounded box. Category: Architecture. Label: Containers.
+- **Cloudflare Agents** (`cloudflare-agents`): Agents that run on Cloudflare and keep their state between requests.
+  - Outline: rounded box. Category: Architecture. Label: Agents.
+- **Cloudflare Vectorize** (`cloudflare-vectorize`): A vector database on Cloudflare: finds what is nearest in meaning.
+  - Outline: cylinder. Category: Architecture. Label: Vectorize.
+- **Cloudflare Hyperdrive** (`cloudflare-hyperdrive`): Lets Workers reach a database of your own through a pool that stays open and a cache.
+  - Outline: rounded box. Category: Architecture. Label: Hyperdrive.
+- **Cloudflare Images** (`cloudflare-images`): Stores images and serves each in the size and format a page asks for.
+  - Outline: rounded box. Category: Architecture. Label: Images.
+- **Cloudflare Stream** (`cloudflare-stream`): Stores video, encodes it and plays it in apps and on the web.
+  - Outline: rounded box. Category: Architecture. Label: Stream.
+- **Cloudflare Access** (`cloudflare-access`): Checks who a person is before they reach a private app.
+  - Outline: hexagon. Category: Architecture. Label: Access.
+- **Cloudflare Gateway** (`cloudflare-gateway`): Filters the traffic that leaves your devices and networks by rules.
+  - Outline: hexagon. Category: Access and safety. Label: Gateway. Ends as allowed or denied when a diagram runs.
+- **Cloudflare DDoS Protection** (`cloudflare-ddos-protection`): Stops floods of traffic before they reach an app or a network.
+  - Outline: hexagon. Category: Access and safety. Label: DDoS Protection. Ends as allowed or denied when a diagram runs.
+- **Cloudflare Argo Smart Routing** (`cloudflare-argo-smart-routing`): Sends each request over the path that is fastest at that moment.
+  - Outline: hexagon. Category: Architecture. Label: Argo Smart Routing.
+- **Cloudflare WAN** (`cloudflare-wan`): Joins offices, data centres and clouds over Cloudflare's network.
+  - Outline: rounded box. Category: Architecture. Label: WAN.
+- **Cloudflare Network Interconnect** (`cloudflare-network-interconnect`): A direct line between your network and Cloudflare's.
+  - Outline: rounded box. Category: Architecture. Label: Network Interconnect.
 
-Cloudflare®, Cloudflare Workers®, Cloudflare Pages™, Durable Objects™ and Cloudflare Tunnel™ are trademarks and/or registered trademarks of Cloudflare, Inc. in
-the United States and other jurisdictions. The shapes in this pack are Superglass's own drawings, not Cloudflare's icons. Superglass is not affiliated with
-Cloudflare or endorsed by it.
+Cloudflare®, Cloudflare Workers®, Cloudflare Pages™, Durable Objects™, Cloudflare Tunnel™, Cloudflare Access™, Cloudflare Gateway™, Cloudflare Stream™,
+Hyperdrive®, Argo Smart Routing™ and Cloudflare WAN® are trademarks and/or registered trademarks of Cloudflare, Inc. in the United States and other
+jurisdictions. The shapes in this pack are Superglass's own drawings, not Cloudflare's icons. Superglass is not affiliated with Cloudflare or endorsed by it.
 
 <!-- Made from this pack's files (superglass-pack.json, shapes/): change those, then `npx vitest run src/api/packPages.test.ts -u` writes this page. -->

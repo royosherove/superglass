@@ -1,0 +1,9 @@
+{
+  "name": "Cloudflare Gateway",
+  "label": "Gateway",
+  "hint": "Filters the traffic that leaves your devices and networks by rules",
+  "like": "egress-gateway",
+  "glyph": "scan-search",
+  "style": { "fill": "#b15507" },
+  "order": 3590
+}
