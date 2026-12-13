@@ -118,8 +118,9 @@ function placeOf(address: unknown): Place | null {
 
 /**
  * What the one request is made with, or null where the address is not taken. A connection of its own, never
- * one from a pool. The certificate is checked whatever the environment says of certificates. The user agent is
- * the product's technical word alone.
+ * one from a pool. The certificate is checked against the roots that Node trusts: NODE_TLS_REJECT_UNAUTHORIZED=0
+ * does not loosen the check, and a root that NODE_EXTRA_CA_CERTS adds is trusted, as for every program of Node.
+ * The user agent is the product's technical word alone.
  */
 export function dialOptions(address: string | undefined): RequestOptions | null {
   const place = placeOf(address)
@@ -193,10 +194,14 @@ export function askLatest({ address, dial: begin, atMostMs, gone }: AskParts): P
     const end = (came: Latest): void => {
       clearTimeout(bound)
       gone?.removeEventListener('abort', callOff)
-      going?.destroy()
-      // After a whole answer Node ends the connection softly, and waits until its own writing has finished: a
-      // host could keep that from finishing, and the connection open. So the connection is destroyed here.
-      going?.socket?.destroy()
+      try {
+        going?.destroy()
+        // After a whole answer Node ends the connection softly, and waits until its own writing has finished: a
+        // host could keep that from finishing, and the connection open. So the connection is destroyed here.
+        going?.socket?.destroy()
+      } catch {
+        // A dial that hands back a thing that is no request: there is nothing to destroy, and the answer stands.
+      }
       give(came)
     }
     const callOff = (): void => end(unknown('called-off'))
@@ -207,6 +212,9 @@ export function askLatest({ address, dial: begin, atMostMs, gone }: AskParts): P
       going = begin(options)
       going.on('error', () => end(unknown('not-reached')))
       going.once('response', (response) => read(response, end))
+      // A request that closes before an answer was heard: the host said what Node hands on as no answer, a switch
+      // to another protocol among it.
+      going.once('close', () => end(unknown('not-reached')))
       going.end()
     } catch {
       end(unknown('not-reached'))

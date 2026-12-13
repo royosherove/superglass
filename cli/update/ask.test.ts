@@ -201,7 +201,7 @@ describe('dialOptions: what the request to the registry is made with', () => {
     expect(options).toMatchObject({ protocol: 'https:', method: 'GET', host: 'registry.npmjs.org', port: 443, path: PATH, agent: false })
   })
 
-  it('checks the certificate, whatever the environment says of certificates', () => {
+  it('checks the certificate against the roots that Node trusts, whatever the environment says of leaving the check out', () => {
     expect(options.rejectUnauthorized).toBe(true)
   })
 

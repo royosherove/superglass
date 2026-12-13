@@ -20,6 +20,8 @@ vi.mock('../../persistence', () => ({ openFromFile: vi.fn(async () => {}) }))
 vi.mock('../../commands/images', () => ({ addImageFromFile: vi.fn(async () => null) }))
 // The tabs' keeper would bring the playback's listener with it, which gives a story's set back while no story is told.
 vi.mock('../../ui/docTabs/openTabs', () => ({ inNewTab: (open: () => unknown) => open() }))
+// So would the commands of the view, of which the list of layers hidden here needs two lengths alone, by the reach that brings a layer back.
+vi.mock('../../commands/defs/view', () => ({ PAN_STEP: 0, ZOOM_STEP: 0 }))
 
 let host: HTMLDivElement
 let root: Root
@@ -392,5 +394,52 @@ describe('the bar of "show only" and the place line of the simple UI', () => {
     act(() => startShell('lean'))
     expect(find('show-only-bar')?.querySelector('[role="status"]')?.textContent).toBe('Showing 1 of 4 shapes')
     expect(find('show-everything')?.textContent).toMatch(/^Show everything/)
+  })
+})
+
+describe('the list of layers hidden here on the stage', () => {
+  const list = () => find('layers-hidden')
+  const hideTheLayer = () => act(() => ui().setLayersAside([layer]))
+
+  afterEach(() => {
+    act(() => {
+      ui().setLayersAside([])
+      startShell(null)
+      asWhereNoFolderCame()
+    })
+  })
+
+  it('is not in the page while no layer is hidden here: the stage draws nothing of it', () => {
+    expect(list()).toBeNull()
+    expect(host.innerHTML).not.toContain('layers-hidden')
+  })
+
+  it('stands for as long as a layer is hidden here, with a row that brings the layer back', () => {
+    hideTheLayer()
+    expect(words('layers-hidden')).toBe(`Layers hidden here${store().doc.layers[0].name}`)
+    act(() => list()!.querySelector('button')!.click())
+    expect([ui().asideLayerIds, list()]).toEqual([[], null])
+  })
+
+  it('steps aside during a capture and while one diagram is swapped for another, and is back after each', () => {
+    hideTheLayer()
+    act(() => useUI.setState({ exporting: true }))
+    expect(list()).toBeNull()
+    act(() => useUI.setState({ exporting: false }))
+    expect(list()).not.toBeNull()
+    act(() => ui().setDiagramTransition('leaving'))
+    expect(list()).toBeNull()
+    act(() => ui().setDiagramTransition(null))
+    expect(list()).not.toBeNull()
+  })
+
+  it('stands in the simple UI too, where the place line takes the bar of “show only” away', () => {
+    act(() => {
+      startShell('lean')
+      folderHasCome()
+    })
+    act(() => ui().showOnly([store().addNode({ layerId: layer, kind: 'box', label: 'Shape' })]))
+    hideTheLayer()
+    expect([find('show-only-bar'), list() !== null]).toEqual([null, true])
   })
 })

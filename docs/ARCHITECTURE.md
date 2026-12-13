@@ -1977,6 +1977,12 @@ A person, by a command or through the agent, shows only the shapes they want to 
   src/ui/phases/hold.ts alone, which asks the model's `thereIn`; a phase holds the stage in AI factory's view
   Phases and nowhere else. A bar, a status line or Esc speaks of "show only" only when
   `shownBy` is `'person'`.
+- Layers hidden here: while a layer is hidden in this window with nothing saved (`useUI.asideLayerIds`),
+  `LayersHiddenList` (`src/ui/layersHidden`) lists those layers at the top right of the stage, under the view
+  cube in the 3D view. Each row is a button that brings its layer back by `bringLayerBack`. Whether the list
+  stands is answered in one place, `layersListed`: a layer of the drawing is hidden here, the interface is
+  shown, nobody presents and no picture is being made. The list, the status bar and the chip of the simple UI
+  read that answer, so while the list stands it alone says which layers are hidden here.
 
 ### 4.18 The tool rail: factory families first
 

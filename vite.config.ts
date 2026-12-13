@@ -5,7 +5,7 @@ import react from '@vitejs/plugin-react'
 import net from 'node:net'
 import type { Plugin } from 'vite'
 import { defineConfig } from 'vitest/config'
-import { variableValue } from './src/api/variables.mjs'
+import { variableValue, variableWritten } from './src/api/variables.mjs'
 import { isCarriedWithoutSpaces, withoutSpaces } from './src/packs/carried.ts'
 
 // Automation (docs/api.md): where `npm run serve` listens, so that `npm run dev` can be used next to it.
@@ -119,6 +119,8 @@ export default defineConfig({
   build: { chunkSizeWarningLimit: 2500 },
   test: {
     environment: 'node',
+    // No test asks npm's registry for a newer version.
+    env: { [variableWritten('NO_UPDATE_CHECK')]: '1' },
     include: ['src/**/*.test.ts', 'src/**/*.test.tsx'],
     // A test has thirty seconds, not five: a run takes a worker for every core, and the tests that work a whole
     // example out on the engine after every step of its story took over five seconds each beside seventeen

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { placeRoom } from './place'
 import { READ_AS_FIXED } from './ranks'
-import { BAR, BAR_PASSES_OVER, barOf, build, checkedRoom, diagonalRoom, emptyRoom, fixed, fromWindow, LOW_WINDOWS, lowPhasesRoom, lowStage, middleOf, middlesUnder, onALink, PHASES_BAR, phasesRoom, picturesUnder, plain, plate, selected, SHAPES, SIGN, touched, WINDOWS, withASign } from './testkit'
+import { BAR, BAR_PASSES_OVER, barOf, build, checkedRoom, diagonalRoom, emptyRoom, fixed, fromWindow, LOW_WINDOWS, lowPhasesRoom, lowStage, middleOf, middlesUnder, onALink, PHASES_BAR, phasesRoom, picturesUnder, plain, plate, ROOMS, selected, SHAPES, SIGN, touched, WINDOWS, withASign } from './testkit'
 import type { LowWindow } from './testkit'
 import type { Declared, FixedBox, Placed, RoomBox, RoomInput, RoomPlaces, RoomPoint, RoomSelection } from './types'
 
@@ -635,5 +635,15 @@ describe("the read things of main that the bar over a selection passes over, as 
     expect(tools.gave).not.toBe('')
     expect(tools.hidden).toBe(false)
     expect(touched(tools.box, input)).toEqual([])
+  })
+})
+
+describe('the list of layers hidden here and what a fit frames', () => {
+  it('leaves the room of a fit to the px in every room: the view frames the drawing as if the list were not there', () => {
+    const row = READ_AS_FIXED.find((one) => one.id === 'layers-hidden')!
+    for (const [name, room] of ROOMS) {
+      const list = fixed('layers-hidden', { x: room.stage.width - 168, y: 120, width: 156, height: 87 }, { fit: row.fit, names: row.names, pressable: row.pressable })
+      expect(placeRoom({ ...room, fixed: [...room.fixed, list] }).fit, name).toEqual(placeRoom(room).fit)
+    }
   })
 })

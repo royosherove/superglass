@@ -25,6 +25,7 @@ import { outputCommands } from './commands/output'
 import { patternCommand } from './commands/patterns'
 import { runningCommands } from './commands/running'
 import { scaffoldCommand } from './commands/scaffold'
+import { updateCommand } from './commands/update'
 import { greet, versionCommand, versionSaid } from './commands/version'
 import { viewCommand } from './commands/view'
 import { EXIT, toCliError, UsageError } from './errors'
@@ -50,7 +51,7 @@ import { isPath } from './pathSaid'
  */
 export const LONGEST_ARGUMENT = 65_536
 
-export const COMMANDS: readonly Command[] = [...diagramCommands, exampleCommand, ...fileCommands, ...drawingCommands, viewCommand, liveCommand, ...factoryCommands, ...outputCommands, catalogueCommand, ...extendCommands, ...packCommands, ...hostCommands, ...runningCommands, versionCommand, connectAgentCommand, agentCommand, patternCommand, scaffoldCommand, drawFromCommand, describeCommand]
+export const COMMANDS: readonly Command[] = [...diagramCommands, exampleCommand, ...fileCommands, ...drawingCommands, viewCommand, liveCommand, ...factoryCommands, ...outputCommands, catalogueCommand, ...extendCommands, ...packCommands, ...hostCommands, ...runningCommands, versionCommand, updateCommand, connectAgentCommand, agentCommand, patternCommand, scaffoldCommand, drawFromCommand, describeCommand]
 
 const GROUPS: ReadonlyArray<{ group: CommandGroup; title: string }> = [
   { group: 'Diagrams', title: 'Diagrams' },

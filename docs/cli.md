@@ -711,6 +711,7 @@ is. If the app is open, go back to its window: it no longer lists the pack.
 | `superglass skill install [--target claude\|kiro\|codex\|agents\|<folder>] [--force] [--server <url>]` | install [the agent skill](#the-agent-skill) |
 | `superglass skill path` | where the skill is in this installation |
 | `superglass version` | print the version of Superglass, as `superglass --version` does; with `--json`, `{ name, package, version, installed }`: `package` is the name to give npm, `name` is the command, `installed` is how this copy came to your computer (`release`, `source`, `global`, `local`, `npx` or `other`) |
+| `superglass update --check` | say whether a newer version of Superglass is out, and the command that updates your copy. It asks npm's registry, `registry.npmjs.org`, only when you type it, and installs nothing. Exit 0 when your copy is the newest or a newer one is out, 5 when the registry did not answer. `SUPERGLASS_NO_UPDATE_CHECK=1` switches it off: it then asks nothing and exits 0. |
 
 `start` and `serve` print the version on standard error when they start; standard output is unchanged. In a
 terminal the version comes under the name drawn in large ASCII letters; `superglass --help` and
@@ -751,11 +752,33 @@ MCP server or the skill, and `npx superglass connect-agent` says how to connect 
   other agents without the skill. It shows what it would write and where, and writes only after you type `y`
   and Enter. Where it cannot write to the agent's folder, it says so in one line with the command to run later.
   If you say no, it keeps that in `~/.superglass/settings.json` and does not ask again; where it cannot write
-  that file, it asks again at the next start. With no terminal (a pipe, a script) and no `--connect`, it asks
+  that file, it asks again at the next start. A question that nobody answered is not a no: after Ctrl+D or a
+  closed terminal nothing is kept, and it asks again at the next start. With no terminal (a pipe, a script) and no `--connect`, it asks
   nothing and writes nothing: one line names the command that installs the skill. `--connect` installs the
   skill without a question, at a terminal and without one (a pipe, a script). `--no-connect` skips the offer
-  for that run, and wins where both are given. For the agent's tools (MCP) it prints the command that says how
-  to add them.
+  for that run, and wins where both are given.
+- Then `start` offers the Superglass tools (MCP) for Kiro CLI and for Codex CLI: one question for each that it
+  finds without them. Kiro CLI keeps its MCP servers in `~/.kiro/settings/mcp.json`, Codex CLI in
+  `~/.codex/config.toml`. The question shows the file and the one entry that it would add
+  (`mcpServers.superglass` for Kiro CLI, `[mcp_servers.superglass]` for Codex CLI). After you type `y` and
+  Enter it adds that entry. Every other entry in the file stays as it is, in its order; blanks inside an empty
+  `{}` of `mcp.json` may go. Where the file is not there, the question says that a yes makes it; for Kiro CLI a
+  yes makes the folder `~/.kiro/settings` too. If you say no, it keeps that for this agent and does not ask
+  again; a question that nobody answered (Ctrl+D, a closed terminal) is not a no.
+  While it adds, `start` keeps a small file of its own in the agent's folder (`~/.kiro` or `~/.codex`; its name
+  begins with a number and ends in `-adds`), and for Kiro CLI it writes the new text to a second file beside
+  `mcp.json` (`mcp.json.<letters>.new`), which then takes its place. Both are gone when it is done.
+  A file that it cannot add to safely stays as it is: a link, a read-only file, a file larger than 1 MiB, or a
+  file where it cannot tell how the MCP servers are set (an `mcp.json` that is not JSON, say). So does a file
+  that already has an entry under that key that does not run this app's command. One line says so and gives
+  the command that shows the entry. That line comes at every start, at a terminal and with `--connect`, until
+  the file is put right; at a terminal it does not come once you have said no for that agent.
+  Where `KIRO_HOME` or `CODEX_HOME` is set, `start` offers nothing for that agent.
+  With no terminal it asks nothing and writes nothing. `--connect` adds the entries without a question and
+  without showing them first: the lines it prints name each file. For Claude Code it writes nothing and prints
+  the command that adds the tools for every folder: `claude mcp add` with `--scope user`.
+- Where no home folder is known (`HOME` is empty or is not a full path), `start` looks at nothing, asks nothing
+  and writes nothing for an agent, with `--connect` too: one line says so.
 
 - Run in a folder that has diagrams in `./diagrams`, it says how many and gives the line that runs the app on them
   (`npx superglass stop`, then `npx superglass start --dir ./diagrams`: an app is showing another folder whenever it is said), then the line that shows one (`npx superglass open <diagram>`). It looks and counts: it never moves or copies a diagram.
@@ -778,8 +801,10 @@ MCP server or the skill, and `npx superglass connect-agent` says how to connect 
 
 Otherwise it exits as its report does: 0 when the app is whole, 1 when a needed part is missing. `--json`
 prints `{ url, workspace, app, started, opened, report }`, with `pid` and `log` where a server was started,
-`connect` (`{ agent, name, skill, dir, files, tools }`: what `--connect` did for the skill, or `{ agent: null }`
-where no agent was found) with `--connect`, `ownDiagrams` (how many) where the folder has diagrams in `./diagrams`, `otherHome` (`{ folder, diagrams }`)
+`connect` (`{ agent, name, skill, dir, files, tools, mcp }`: what `--connect` did for the skill and, in `mcp`,
+for the tools of each agent; or `{ agent: null }` where no agent was found, with the line in `said` where no home
+folder is known) with `--connect`, `offer` without it (for each agent found: what is there of the skill and of the
+tools, and what a yes would write and where; nothing is written; not there where no home folder is known), `ownDiagrams` (how many) where the folder has diagrams in `./diagrams`, `otherHome` (`{ folder, diagrams }`)
 where the folder of an earlier name in your home holds diagrams beside the one that is open, and `asked` (the
 workspace that was asked for) where the app on the port shows another.
 
@@ -908,6 +933,7 @@ $ superglass apply checkout ops.json --json
 | `run` | `{ id \| file, scenario, part, whatIf, seed, asDrawn, stopped, ended, basis, headline, totals, stations, checks, problems, cases, text }`, with `comparison` when the run was compared, `kept` when it was kept, `bottleneck` for a load, and `plays`, `waiting`, `trials` when `--plays`, `--at`, `--prove` asked for them ([POST …/runs](api.md#post-apidiagramsidruns)); with `--import`: none of those six, and `recorded` ([a recorded run](api.md#a-recorded-run-import)) |
 | `open` | `{ id, url, opened }` |
 | `status` | `{ running, url, workspace, diagrams, app }` or `{ running: false, url, folder }` |
+| `update --check` | `{ package, version, installed, check, state, latest, asked, registry, line }`: `state` is `current`, `newer` or `unknown` (no answer); `line` is the command that updates your copy, or `null`; `folder` is where to type it, when it runs in one folder only. With the check switched off: `check` is `off`, `why` is `variable` and `state` is `null`. |
 | `catalogue` | `{ kinds, concepts, groups, categories }` (`categories`: AWS's categories of the AWS concepts listed); with no filter [the whole catalogue](api.md#get-apicatalogue): also AWS's services under `aws`, the named colours, enumerated values and operation names. With `--packs`: `{ packs, sets }`, each with its `id` (the folder), `name` and `about`, a pack with its count of `shapes`. With `--pack`: `{ pack }`, or `{ set }` for an icon set: what its page says, as fields |
 | `skill install` | `{ dir, files, replaced, target, mcpConfig }`, and `renamed` or `left`, the folder of a copy that was there under an earlier name |
 
@@ -979,6 +1005,8 @@ superglass skill install --target .claude/skills    # a folder: the skill goes i
 superglass skill path                       # where the skill is, to copy or link it yourself
 ```
 
+- Where no home folder is known (`HOME` is empty or is not a full path), an agent's name or a path that begins
+  with `~` names no folder: the command writes nothing and exits with 5. Name the folder: `--target <folder>`.
 - It copies the files and adds `LOCAL.md` to the copy: the exact command that runs this installation
   (`node /path/to/superglass/cli/bin.js …`) and its MCP configuration, which a skill cannot know in general.
 - **Nothing is overwritten or renamed without `--force`.** When the skill is already there the command says so,

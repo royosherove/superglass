@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- `superglass update --check` says whether a newer version of Superglass is out and gives the command that updates
+  your copy. It asks npm's registry, only when you type it. To switch it off, set `SUPERGLASS_NO_UPDATE_CHECK=1`.
+  SECURITY.md says what is sent.
+- When an agent hides a layer in your window, a small list named Layers hidden here now stands at the top right of
+  the drawing. Click a layer in it to bring that layer back; Show everything still brings back all of them.
+- At a terminal, `superglass start` now also offers to add the Superglass tools (MCP) for Kiro CLI and Codex CLI.
+  It shows the file and the entry, and writes only after you type y and Enter. For Claude Code it prints the
+  command to run.
+- When the agent in the chat ends a turn without an answer, the chat now says so under its steps: how many steps the
+  agent took, how many did not work and whether anything was changed. Where nothing was changed, press Try again to
+  send your message once more.
 - Close tab now has a key: Alt+Shift+W (Option+Shift+W on a Mac). New tab is Ctrl+Alt+T (Option+Cmd+T on a
   Mac). Your browser keeps Ctrl+T, Ctrl+N and Ctrl+W (Cmd+T, Cmd+N and Cmd+W on a Mac) for its own tabs.
 - Pin a tab from its right-click menu: it moves to the left, gets narrow and has no cross, and Close other tabs

@@ -178,11 +178,15 @@ describe('superglass connect-agent', () => {
     expect(wrong.err).toContain('Run "npx superglass connect-agent --help" for its options.')
   })
 
-  it.each(['kiro', 'codex', 'agents'] as const)('--kind %s says under the entry of the tools where it goes, and names no file for it', async (kind) => {
+  it.each([
+    ['kiro', 'Put this entry in ~/.kiro/settings/mcp.json. '],
+    ['codex', 'Put this entry in ~/.codex/config.toml. '],
+    ['agents', "Put this entry in your agent's MCP settings. "],
+  ] as const)('--kind %s says under the entry of the tools where it goes: the file of that agent, and no file for another agent', async (kind, goes) => {
     const facts = serverSays([CHECKOUT])
     const note = connectSteps(facts, kind).find((step) => step.id === 'tools')?.note ?? ''
-    expect(note.startsWith("Put this entry in your agent's MCP settings. ")).toBe(true)
-    expect(note).not.toMatch(/\.(json|toml)\b|~/)
+    expect(note.startsWith(goes)).toBe(true)
+    expect(note.slice(goes.length)).not.toMatch(/\.(json|toml)\b|~/)
     expect((await connectAgent('--kind', kind)).lines).toContain(`    ${note}`)
   })
 
@@ -192,8 +196,19 @@ describe('superglass connect-agent', () => {
     expect(tools?.note).not.toContain('MCP settings')
   })
 
-  it.each(['docs/mcp.md', 'docs/cli.md', 'skills/superglass/reference.md'])('%s names no settings file for Kiro or Codex: where a page comes to name one, the entry names it too', async (file) => {
+  it.each(['docs/mcp.md', 'skills/superglass/reference.md'])('%s names no settings file for Kiro or Codex: where a page comes to name one, the entry names it too', async (file) => {
     expect(await readFile(path.join(packageRoot(), file), 'utf8')).not.toMatch(/(Kiro|Codex)[^.\n]*`[^`\n]*\.(json|toml)`/)
+  })
+
+  it('docs/cli.md names the file of Kiro CLI and of Codex CLI, and the note under the entry of each names the same file', async () => {
+    const page = await readFile(path.join(packageRoot(), 'docs/cli.md'), 'utf8')
+    for (const [kind, file] of [
+      ['kiro', '~/.kiro/settings/mcp.json'],
+      ['codex', '~/.codex/config.toml'],
+    ] as const) {
+      expect(page).toContain(`\`${file}\``)
+      expect(connectSteps(serverSays([CHECKOUT]), kind).find((step) => step.id === 'tools')?.note).toContain(`Put this entry in ${file}. `)
+    }
   })
 
   it('--prompt prints the prompt of the one open diagram and nothing else, to the letter', async () => {

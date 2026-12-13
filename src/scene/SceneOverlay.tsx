@@ -6,6 +6,7 @@ import { useDoc } from '../store/docStore'
 import { useUI } from '../store/uiStore'
 import { CanvasColourLayer } from '../ui/canvas/mount'
 import { usePlaceLineStands } from '../ui/chrome/leanStands'
+import { LayersHiddenList } from '../ui/layersHidden/LayersHiddenList'
 import { PhaseBar } from '../ui/phases/PhaseBar'
 import { FileDrop } from './overlay/FileDrop'
 import { FirstRunHints } from './overlay/FirstRunHints'
@@ -17,8 +18,8 @@ import { trackPresses } from './overlay/stageDom'
 /**
  * HTML drawn over the canvas by the overlay module: the inline label editor, the context menu, the panel for
  * the canvas's colour that the menu leads to, the hint shown while files are dragged over the stage, the hints
- * on an empty diagram (Basic's: in AI factory the open view's card is the invitation), and the bar that says a
- * person's "show only" is on.
+ * on an empty diagram (Basic's: in AI factory the open view's card is the invitation), the bar that says a
+ * person's "show only" is on, and the list of the layers that are hidden here, each with its way back.
  *
  * Lives inside `.app__overlay`. Its root covers the stage but takes no pointer events, so the stage keeps
  * receiving them; the pieces inside listen on the stage themselves. Nothing here is drawn during a capture,
@@ -50,6 +51,7 @@ export function SceneOverlay() {
       {/* The note about files being held takes the same place at the top of the stage for as long as they are. */}
       <PhaseBar hidden={exporting || swapping || filesHeld} />
       <ShowOnlyBar hidden={exporting || swapping || filesHeld || saidByLine} />
+      <LayersHiddenList hidden={swapping || filesHeld} />
       <FileDrop host={root} onHeldChange={setFilesHeld} />
       <LabelEditor />
       <StageContextMenu host={root} />

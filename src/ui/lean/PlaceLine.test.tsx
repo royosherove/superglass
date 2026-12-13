@@ -198,11 +198,12 @@ describe('the place line of the simple UI', () => {
     act(() => {
       useDoc.getState().createSubDiagram('a')
       useDoc.getState().enterDiagram('a')
-      // A layer an agent set aside on this page: the chip of what is not shown.
-      useUI.setState({ asideLayerIds: [useDoc.getState().doc.layers[0].id] })
+      // One of two shapes shown alone on this page: the chip of what is not shown.
+      const [shown] = ['Shown', 'Not shown'].map((label) => useDoc.getState().addNode({ layerId: useDoc.getState().doc.layers[0].id, label }))
+      useUI.getState().showOnly([shown])
     })
     act(() => useUI.getState().toast('Copied.'))
-    expect(parts()).toEqual(['lean-place__says', 'lean-place__inside', 'lean-chip', 'lean-place__run', 'lean-place__voice', 'chrome-sr-only', 'chrome-sr-only', 'lean-place__end'])
+    expect(parts()).toEqual(['lean-place__says', 'lean-place__counts', 'lean-place__inside', 'lean-chip', 'lean-place__run', 'lean-place__voice', 'chrome-sr-only', 'chrome-sr-only', 'lean-place__end'])
     expect([...row.querySelector('.lean-place__voice')!.children].map((part) => part.getAttribute('data-testid'))).toEqual(['lean-said', 'lean-said-earlier'])
     // The whole sentence is in the page, whatever the line has room for.
     expect(row.querySelector('.lean-said__words')?.textContent).toBe('Copied.')

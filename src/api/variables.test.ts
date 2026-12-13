@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { CHECKS_VARIABLES, VARIABLES } from './variables.mjs'
+import { CHECKS_VARIABLES, VARIABLES, variableValue } from './variables.mjs'
 
 /**
  * The reader of the variables that a person sets, over a made-up declaration: today's technical word is `kit`,
@@ -90,11 +90,15 @@ describe('a variable that a person sets', () => {
     expect(names.map((name) => turned.variableWritten(name))).toEqual(['KIT_DIR', 'KIT_ROOM', 'KIT_LAUNCHER_NODE_OPTIONS'])
   })
 
-  it('holds the twelve variables that a person sets, as its types name them, and lets the list not be changed', () => {
+  it('holds the thirteen variables that a person sets, as its types name them, and lets the list not be changed', () => {
     // The type checker holds this list to the reader's types, and the row holds the reader's own list to it.
-    const twelve: typeof VARIABLES = ['SERVER', 'DIR', 'PORT', 'NO_BROWSER', 'AGENT_CONFIG', 'AGENT_THROUGH', 'HOSTED', 'HOSTED_ADD', 'MAX_FILES', 'CHROMIUM_ARGS', 'HEAR_URL', 'HEAR_MODEL']
-    expect(VARIABLES).toEqual(twelve)
+    const thirteen: typeof VARIABLES = ['SERVER', 'DIR', 'PORT', 'NO_BROWSER', 'AGENT_CONFIG', 'AGENT_THROUGH', 'HOSTED', 'HOSTED_ADD', 'MAX_FILES', 'CHROMIUM_ARGS', 'HEAR_URL', 'HEAR_MODEL', 'NO_UPDATE_CHECK']
+    expect(VARIABLES).toEqual(thirteen)
     expect(Object.isFrozen(VARIABLES)).toBe(true)
+  })
+
+  it('a run of these tests has the check for a newer version switched off', () => {
+    expect(variableValue(process.env, 'NO_UPDATE_CHECK')).toBe('1')
   })
 })
 

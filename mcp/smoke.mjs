@@ -86,7 +86,7 @@ async function main() {
     command: process.execPath,
     // Its own workspace and a free port: the test never touches a server someone has running.
     args: [bin, 'mcp', '--dir', workspace, '--port', '0'],
-    env: { ...getDefaultEnvironment(), SUPERGLASS_NO_BROWSER: '1' },
+    env: { ...getDefaultEnvironment(), SUPERGLASS_NO_BROWSER: '1', SUPERGLASS_NO_UPDATE_CHECK: '1' },
     stderr: 'pipe',
   })
   let serverLog = ''

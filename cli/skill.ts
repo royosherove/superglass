@@ -6,6 +6,7 @@ import type { AgentKind } from '../src/api/connect'
 import { NAME } from '../src/name.mjs'
 import { CliError, EXIT } from './errors'
 import { plural } from './format'
+import { isHome, NO_HOME } from './io'
 import { pathSaid } from './pathSaid'
 import { EARLIER_NAMES, earlierCopy, isArch3dSkill, listFiles, LOCAL_FILE, real, SKILL_NAME } from './skillFiles'
 import { expandHome } from './where'
@@ -46,11 +47,16 @@ export interface SkillDestination {
  * Where `--target` points. A harness name gives that harness's skills folder; anything else is a path: a
  * skills folder to put the skill's own folder into, or that folder itself when the path already ends in its name.
  * A path that ends in a name that the skill had before is the skill's own folder too: the skill goes beside it
- * under the name that is written, never inside it.
+ * under the name that is written, never inside it. Where no home folder is known, a harness name and a path
+ * that begins with `~` name no folder: nothing is installed into the folder that the command runs in.
+ * @throws CliError where the target is empty, or names a folder of a home that is not known
  */
 export function skillDestination(target: string | undefined, home: string, cwd: string): SkillDestination {
   const written = (target ?? 'claude').trim()
   if (written === '') throw new CliError('--target is empty: give claude, kiro, codex, agents, or a folder.', EXIT.usage)
+  if (!isHome(home) && (Object.hasOwn(SKILL_TARGETS, written.toLowerCase()) || /^~(?:[\\/]|$)/.test(written))) {
+    throw new CliError(`${NO_HOME}, so there is no folder to install the skill into. Name one: --target <folder>`, EXIT.unavailable)
+  }
   if (Object.hasOwn(SKILL_TARGETS, written.toLowerCase())) {
     const harness = written.toLowerCase() as SkillTarget
     return { dir: path.join(home, SKILL_TARGETS[harness].folder, SKILL_NAME), harness }

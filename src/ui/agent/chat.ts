@@ -1,3 +1,4 @@
+import { stepsWords } from '../../api/agentAnswer'
 import type { PictureCard } from '../../api/chatPictures.mjs'
 import type { AgentChatRecord, AgentEvent, AgentTurnPart } from '../../remote/agent'
 import { answeredBy, folderInBrief, withPictures, WORKS_IN_NONE, worksIn, worksInAnother } from './words'
@@ -536,7 +537,7 @@ export const ACTIVITY_FOLD = 3
 /** The one line that stands for a run of things the agent did: "6 steps", with the latest of them beside it. */
 export function activitySummary(lines: readonly ActivityLine[]): { count: number; label: string; latest: string } {
   const count = lines.length
-  return { count, label: count === 1 ? '1 step' : `${count} steps`, latest: lines[count - 1]?.line ?? '' }
+  return { count, label: stepsWords(count), latest: lines[count - 1]?.line ?? '' }
 }
 
 /** "40 s", "2 min", "2 min 10 s": how long the agent has been at it, in words short enough for a status line. */

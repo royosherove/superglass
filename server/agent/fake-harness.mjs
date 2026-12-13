@@ -8,7 +8,7 @@
 //                                                                                  is the argument after --text
 //
 // The script is the word after "fake:" in the person's message: hello (the default), slow, add, echo, started,
-// crash, fail, toolerror, hang, stubborn, flood, subagent, background, bottleneck, everything, stuck, extend, tutorial, create, pictures, explain, link, leaks. `add` changes the diagram through the
+// crash, fail, toolerror, hang, stubborn, flood, subagent, background, bottleneck, everything, stuck, extend, tutorial, create, pictures, explain, link, leaks, wordless. `add` changes the diagram through the
 // server's API, the way an agent's tools would; `explain` writes an explanation on each shape named after the word
 // ("fake:explain API, Orders DB") in one apply_ops, as an agent asked to explain shapes does; `bottleneck` reports the four calls an agent makes for "What holds
 // this factory back, and what would you try first?" and makes none of them (what is tried is the chat's line for
@@ -30,7 +30,9 @@
 // each address in the message, and fetches none; `link refused` reports each as refused. `rewrite` asks the server
 // to make the person's style guide the words after it on its line ("fake:rewrite Blue for every store."), as the
 // tool set_style_guide would, for the chat it was told with --chat-id: the server's answer is the call's result,
-// and what the agent says. Words on both sides of " | " are two calls, one after the other.
+// and what the agent says. Words on both sides of " | " are two calls, one after the other. `wordless` reports five
+// calls, of which one only tries a change and three are refused, and ends its turn without a word to the person;
+// `wordless changed` reports one more, a change that goes well.
 //
 // `leaks` says the value of the variable that SUPERGLASS_FAKE_LEAKS names, cut across two chunks, as a program does
 // that prints its own key. Where SUPERGLASS_FAKE_WRITES names a file, it writes there what it was started with: its
@@ -423,6 +425,21 @@ const play = async () => {
       toolUse('t1', tool('connect_shapes'), { id: diagram, connections: [{ from: 'A', to: 'Nowhere' }] })
       toolResult('t1', 'connections[0]: there is no shape called "Nowhere".', true)
       say('I could not connect them.')
+      done()
+      break
+    case 'wordless':
+      toolUse('t1', tool('get_diagram'), { id: diagram })
+      toolResult('t1', 'One shape.')
+      toolUse('t2', tool('apply_ops'), { id: diagram, dryRun: true, ops: [{ op: 'addShape', concept: 'service', label: 'Orders' }] })
+      toolResult('t2', 'Nothing was changed: 1 operation would be applied.')
+      for (const [index, to] of ['Nowhere', 'Elsewhere', 'Nobody'].entries()) {
+        toolUse(`r${index}`, tool('connect_shapes'), { id: diagram, connections: [{ from: 'API', to }] })
+        toolResult(`r${index}`, `connections[0]: there is no shape called "${to}".`, true)
+      }
+      if (/fake:wordless\s+changed\b/.test(message)) {
+        toolUse('t3', tool('add_shapes'), { id: diagram, shapes: [{ concept: 'service', label: 'Orders' }] })
+        toolResult('t3', 'Added 1 shape.')
+      }
       done()
       break
     case 'subagent':

@@ -1,7 +1,10 @@
 import { existsSync } from 'node:fs'
 import { availableParallelism } from 'node:os'
 import { defineConfig } from '@playwright/test'
-import { variableSet, variableValue } from './src/api/variables.mjs'
+import { variableDefault, variableSet, variableValue } from './src/api/variables.mjs'
+
+// No browser case, and no server that this config starts, asks npm's registry for a newer version.
+variableDefault(process.env, 'NO_UPDATE_CHECK', '1')
 
 const port = Number(variableValue(process.env, 'E2E_PORT') ?? 5199)
 // The ANGLE backend that draws WebGL in headless Chromium: "metal", what a Mac has, unless SUPERGLASS_ANGLE names

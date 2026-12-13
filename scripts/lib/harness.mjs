@@ -13,11 +13,14 @@ import net from 'node:net'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createServer } from 'vite'
-import { variableSet, variableValue } from '../../src/api/variables.mjs'
+import { variableDefault, variableSet, variableValue } from '../../src/api/variables.mjs'
 import { TECH } from '../../src/name.mjs'
 import { takeSlot } from './slots.mjs'
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
+
+// No walk, and nothing that a walk starts, asks npm's registry for a newer version.
+variableDefault(process.env, 'NO_UPDATE_CHECK', '1')
 
 // The ANGLE backend that draws WebGL: "metal", what a Mac has, unless SUPERGLASS_ANGLE names another (the same rule as
 // playwright.config.ts). Linux has no Metal, so with nothing set Chromium draws in software there, which is all a

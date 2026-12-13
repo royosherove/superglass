@@ -77,16 +77,27 @@ afterEach(() => {
 })
 
 describe('the chips of the place line', () => {
-  it('says that shapes are not shown in its three forms, to the letter: a person’s “show only”, the layers an agent set aside, and both; none while a story or a phase holds the set; “See all” is the button over “Show everything”, and its press ends it', () => {
+  it('says that shapes are not shown, to the letter: a person’s “show only”; the layers an agent set aside are left to the list “Layers hidden here” for as long as it stands, and said by the chip, alone and with the shapes, where it does not; none while a story or a phase holds the set; “See all” is the button over “Show everything”, and its press ends it', () => {
     expect(page.host.textContent).toBe('')
     act(() => useUI.getState().showOnly(['a']))
     expect([words('not-shown'), button('not-shown')?.textContent, button('not-shown')?.getAttribute('data-command'), getCommand('view.showAll')?.title]).toEqual(['3 of 4 shapes not shown', SEE_ALL, 'view.showAll', 'Show everything'])
     act(() => useUI.setState({ asideLayerIds: ['mid'] }))
+    expect(words('not-shown')).toBe('3 of 4 shapes not shown')
+    // No list while a picture of the stage is made: the chip says the layers then.
+    act(() => useUI.setState({ exporting: true }))
     expect(words('not-shown')).toBe('3 of 4 shapes and 1 layer not shown')
+    act(() => useUI.setState({ exporting: false }))
     act(() => useUI.getState().showOnly(null))
-    expect(words('not-shown')).toBe('1 layer not shown')
+    expect(chip('not-shown')).toBeNull()
     act(() => useUI.setState({ asideLayerIds: ['mid', 'base'] }))
+    expect(chip('not-shown')).toBeNull()
+    act(() => useUI.setState({ exporting: true }))
     expect(words('not-shown')).toBe('2 layers not shown')
+    act(() => useUI.setState({ exporting: false, asideLayerIds: ['mid'] }))
+    expect(chip('not-shown')).toBeNull()
+    act(() => useUI.setState({ exporting: true }))
+    expect(words('not-shown')).toBe('1 layer not shown')
+    act(() => useUI.setState({ exporting: false }))
     act(() => useUI.setState({ asideLayerIds: [], shownNodeIds: ['a'], shownBy: 'story' }))
     expect(chip('not-shown')).toBeNull()
     act(() => useUI.setState({ shownBy: 'phase' }))
@@ -97,7 +108,7 @@ describe('the chips of the place line', () => {
     expect([useUI.getState().shownNodeIds, chip('not-shown')]).toEqual([null, null])
   })
 
-  it('counts the shapes of a layer whose eye is closed and names the layer; two layers by their names; with “show only” standing too every shape is counted once; a layer an agent set aside beside them is said after it; and a hidden layer that holds no shape makes no chip', () => {
+  it('counts the shapes of a layer whose eye is closed and names the layer; two layers by their names; with “show only” standing too every shape is counted once; a layer an agent set aside beside them is left to the list “Layers hidden here”, and said after it where that list does not stand; and a hidden layer that holds no shape makes no chip', () => {
     const hide = (id: string, hidden = true) => act(() => useDoc.getState().updateLayer(id, { visible: !hidden }))
     hide('top')
     expect(chip('not-shown')).toBeNull()
@@ -110,7 +121,10 @@ describe('the chips of the place line', () => {
     expect(words('not-shown')).toBe('4 of 4 shapes not shown: the layers Base and Mid are hidden')
     hide('base', false)
     act(() => useUI.setState({ asideLayerIds: ['top', 'mid'] }))
+    expect(words('not-shown')).toBe('1 of 4 shapes not shown: the layer Mid is hidden')
+    act(() => useUI.setState({ exporting: true }))
     expect(words('not-shown')).toBe('1 of 4 shapes not shown: the layer Mid is hidden, and 1 more layer is not shown')
+    act(() => useUI.setState({ exporting: false }))
   })
 
   it('keeps “See all” one button: over “Show all layers” where an eye alone is closed; over “Show everything” where “show only” stands, and where both do its one press ends “show only” and opens the eyes', () => {

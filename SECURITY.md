@@ -179,11 +179,31 @@ folders that were written last.
 `~/.claude/projects/`). Superglass does not write it, and deleting a chat in the app does not remove it.
 
 **Your home folder.** `superglass start` keeps one small file there, `.superglass/settings.json`. It holds
-that you said no when `start` offered to install the skill, so that you are not asked again, and nothing else.
+that you said no when `start` offered to install the skill or to add the tools for an agent, so that you are
+not asked again, and nothing else. A question that nobody answered (Ctrl+D, a closed terminal) is not kept as a
+no.
 To say whether the skill is installed, the server looks into the folders where Claude Code, Codex and Kiro
 keep skills (`~/.claude/skills`, `~/.agents/skills`, `~/.kiro/skills`): it reads the names there and the files
 of the Superglass skill, and writes nothing. `superglass start` writes the skill there only after you type `y`
 and Enter, or with `--connect`.
+To say whether an agent has the Superglass tools (MCP), the server reads the file where Kiro CLI and Codex CLI
+keep their MCP servers (`~/.kiro/settings/mcp.json`, `~/.codex/config.toml`). It says yes or no and writes
+nothing. `superglass start` adds one entry, for the Superglass tools, to such a file only after you type `y`
+and Enter, or with `--connect`. At a terminal it shows the file and the entry first; `--connect` writes without
+showing them. Every other entry in the file stays as it is, in its order; blanks inside an empty `{}` of
+`mcp.json` may go. Where the file is not there, it is made, and for Kiro CLI the folder `~/.kiro/settings` with
+it.
+While it adds the entry, `start` keeps a small file of its own in that agent's folder (`~/.kiro` or `~/.codex`;
+its name begins with a number and ends in `-adds`). For Kiro CLI it writes the new text to a second file beside
+`mcp.json` (`mcp.json.<letters>.new`), which then takes its place. Both are gone when it is done.
+It leaves a file as it is, and says so in one line, where the file is not a plain file of your own (a link,
+say), is read-only, is larger than 1 MiB, sets its MCP servers in a way that `start` cannot tell, or already
+holds, under the key of that entry, something that does not run this app's command.
+Where `KIRO_HOME` or `CODEX_HOME` is set, `start` offers nothing for that agent, and the server says nothing of
+it. Where no home folder is known (`HOME` is empty or is not a full path), `start` and the server look at none
+of these files and folders of an agent, and `start` writes none.
+In your home, `start` writes nothing else: the small file above, the skill, and that one entry. It reads and
+writes nothing of Claude Code's settings.
 
 **Only when you type the command.** A command writes the file or the folder you name in it
 (`superglass export --out <file>`, `superglass scaffold --out <folder>`,
@@ -229,7 +249,18 @@ folder is yours alone.
 
 ## What it calls outside your computer
 
-- **No telemetry.** Superglass sends no analytics and no crash reports, and it does not look for updates.
+- **No telemetry.** Superglass sends no analytics and no crash reports.
+- **New versions.** When you run `superglass update --check`, Superglass asks `registry.npmjs.org` one question:
+  which version of `@inceptionstack/superglass` is the latest. The request holds that name and that Superglass
+  asks, and nothing else: no version, no login, no token, no cookie, nothing of you, your drawings or your
+  computer. The whole request is one `GET` of that name with `/latest` after it, and five headers: `host`,
+  `accept: application/json`, `accept-encoding: identity`, `connection: close` and `user-agent`, which holds the
+  app's name in small letters. npm sees your network address, as with any request. The request goes straight to
+  that host, not through a proxy: where only a proxy reaches the network, the command gets no answer. The host's
+  certificate is checked against the certificates that Node trusts, and one that you add with
+  `NODE_EXTRA_CA_CERTS` is trusted too. With no network or no answer, the command says so, and the app works
+  the same. Nothing is installed by this. To switch it off, set `SUPERGLASS_NO_UPDATE_CHECK=1`: the command then
+  asks nothing. No other command asks, and the app does not ask by itself.
 - **No font host.** The page's own fonts are bundled, and a character they lack (an arrow, Greek, Hebrew,
   Chinese, an emoji) is painted with your computer's own fonts.
 - **Speech.** When you dictate, the server sends the sound to a Whisper program of your own: at

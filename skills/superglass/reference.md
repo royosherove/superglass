@@ -31,9 +31,11 @@ sees the diagram change while an agent works on it.
 | `superglass serve` | start it in the foreground (Ctrl+C stops it) |
 | `superglass serve --background` | start it as a process of its own, return when it answers; prints the pid to stop it with |
 | `superglass serve --dir <folder> --port <n>` | another workspace folder; another port (0 picks a free one) |
+| `superglass update --check --json` | is a newer version out: asks npm's registry, `registry.npmjs.org`; read `state` (`current`, `newer`, `unknown`), `latest` and `line`, the command that updates this copy (exit 0 answered, 5 no answer) |
 
 Environment: `SUPERGLASS_SERVER` (the server to talk to), `SUPERGLASS_DIR` (the workspace folder),
-`SUPERGLASS_PORT` (the port, default 4317), `SUPERGLASS_NO_BROWSER=1` (never open a browser).
+`SUPERGLASS_PORT` (the port, default 4317), `SUPERGLASS_NO_BROWSER=1` (never open a browser),
+`SUPERGLASS_NO_UPDATE_CHECK=1` (`superglass update --check` asks nothing).
 
 **Where a command works**, in this order: `--server <url>`; `--dir <folder>` (the folder itself, no server);
 `SUPERGLASS_SERVER`; the server on `http://127.0.0.1:4317` when it answers; else the folder `SUPERGLASS_DIR` or

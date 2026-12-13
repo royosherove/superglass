@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { onOneRow, processIo } from './io'
+import { isHome, onOneRow, processIo } from './io'
 
 const mark = (point: number): string => String.fromCodePoint(point)
 
@@ -87,5 +87,14 @@ describe('the line that takes one row, at the streams of the process', () => {
   it('when the list is over, writes nothing at a terminal whose TERM is dumb and nothing where standard error is no terminal', () => {
     expect(writesAtTheEnd(true, 'dumb')).toEqual([])
     expect(writesAtTheEnd(false, 'xterm-256color')).toEqual([])
+  })
+})
+
+describe('the home folder', () => {
+  it('is known only where it is named by a whole path: an empty text, and a path that begins in the folder a command runs in, name none', () => {
+    expect(isHome('/home/ada')).toBe(true)
+    expect(isHome('')).toBe(false)
+    expect(isHome('ada')).toBe(false)
+    expect(isHome('./ada')).toBe(false)
   })
 })

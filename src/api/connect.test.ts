@@ -10,8 +10,10 @@ import {
   connectPrompt,
   connectSteps,
   entryForms,
+  entryGoes,
   LIKE_THE_CHAT,
   liveWords,
+  MCP_FILES,
   mcpEntry,
   NO_SERVER,
   NOT_TRIED,
@@ -69,6 +71,30 @@ describe('entryForms', () => {
 
   it('quotes a folder with a space in it', () => {
     expect(entryForms(mcpEntry(SCRIPT, { dir: '/my diagrams' })).claude).toContain('--dir "/my diagrams"')
+  })
+
+  it('gives the command of Claude Code for every folder where the scope is the user, and the command with no scope stays to the letter', () => {
+    const entry = mcpEntry(SCRIPT)
+    expect(entryForms(entry, 'user').claude).toBe(`claude mcp add --scope user superglass -- node ${JSON.stringify(SCRIPT)} mcp`)
+    expect(entryForms(entry).claude).toBe(`claude mcp add superglass -- node ${JSON.stringify(SCRIPT)} mcp`)
+    expect(entryForms(entry, 'user').json).toBe(entryForms(entry).json)
+  })
+})
+
+describe('where an agent keeps its MCP servers', () => {
+  it('is one table: Kiro CLI in settings/mcp.json of .kiro as JSON, Codex CLI in config.toml of .codex as TOML, each with the variable that moves its folder; Claude Code has no file in it', () => {
+    expect(MCP_FILES).toEqual({
+      kiro: { file: ['.kiro', 'settings', 'mcp.json'], form: 'json', moved: 'KIRO_HOME' },
+      codex: { file: ['.codex', 'config.toml'], form: 'toml', moved: 'CODEX_HOME' },
+    })
+    expect(Object.keys(MCP_FILES)).not.toContain('claude')
+  })
+
+  it('is where an entry goes: the sentence under an entry names the file of the table, your agent\'s MCP settings for another agent, and nothing for Claude Code', () => {
+    expect(entryGoes('kiro')).toBe('Put this entry in ~/.kiro/settings/mcp.json. ')
+    expect(entryGoes('codex')).toBe('Put this entry in ~/.codex/config.toml. ')
+    expect(entryGoes('agents')).toBe("Put this entry in your agent's MCP settings. ")
+    expect(entryGoes('claude')).toBe('')
   })
 })
 

@@ -1,16 +1,19 @@
 import { lstatSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
+import type { McpFileAgent } from '../../src/api/connect'
 import { TECH } from '../../src/name.mjs'
+import { isHome } from '../io'
 import { NOTE_MOST } from './found'
 
 /**
- * The no that a person gave to a question of `start`, kept for that person and not for a workspace: one small
+ * The no that a person typed at a question of `start`, kept for that person and not for a workspace: one small
  * file of the app in their home, a JSON object in which each piece of the app has a key of its own. A yes
- * keeps nothing here: what stands on the disk says it. `start` never fails by this file.
+ * keeps nothing here: what stands on the disk says it. `start` never fails by this file. Where no home folder
+ * is known, nothing is read and nothing is kept.
  */
 
-/** The questions of `start` that a no is kept for. */
-export type Question = 'skill'
+/** The questions of `start` that a no is kept for: the skill, and the tools of each agent that is asked for them. */
+export type Question = 'skill' | `tools-${McpFileAgent}`
 
 /** The key of this piece in the file: an object with a `true` under each question that was answered with a no. */
 const DECLINED = 'declined'
@@ -43,6 +46,7 @@ function settingsRead(file: string): Record<string, unknown> | null {
 
 /** Whether the person of this home said no to the question at an earlier start. */
 export function saidNo(home: string, question: Question): boolean {
+  if (!isHome(home)) return false
   const declined = settingsRead(settingsFile(home))?.[DECLINED]
   return isObject(declined) && declined[question] === true
 }
@@ -54,6 +58,7 @@ export function saidNo(home: string, question: Question): boolean {
  * not kept (false), and the question comes again.
  */
 export function keepNo(home: string, question: Question): boolean {
+  if (!isHome(home)) return false
   const file = settingsFile(home)
   const folder = path.dirname(file)
   try {

@@ -124,6 +124,7 @@ export const READ_AS_FIXED = [
   { id: 'legend', rank: 2, name: 'the legend', read: { selector: '.factory-legend' }, pressable: true, fit: 'out', names: 'keepOff', moves: 'never', shownBy: build },
   { id: 'welcome', rank: 2, name: 'the welcome card', read: { selector: '.factory-welcome' }, pressable: true, fit: 'out', names: 'keepOff', moves: 'hops', shownBy: brought('the welcome') },
   { id: 'picture-viewer', rank: 2, name: 'the picture viewer', read: { selector: '.explain-viewer' }, pressable: true, fit: 'over', names: 'pass', bar: 'pass', moves: 'never', shownBy: brought('the picture viewer') },
+  { id: 'layers-hidden', rank: 2, name: 'the list of layers hidden here', read: { selector: '.layers-hidden' }, pressable: true, fit: 'over', names: 'keepOff', moves: 'never', shownBy: brought('a layer hidden here') },
   // A link's plate is declared by the drawing and stood by the room before anything is placed (./drawn.ts); its book says where it was drawn, and is read only while no declaration stands.
   { id: 'rim-plate', rank: 4, name: "a link's plate and its arrow", read: { book: 'doors' }, pressable: true, fit: 'over', names: 'keepOff', moves: 'hops', shownBy: inside },
   { id: 'layer-eyes', rank: 4, name: "a layer's eye and pin", read: { selector: '[data-layer-eyes] button' }, pressable: true, fit: 'over', names: 'pass', bar: 'pass', moves: 'hops', shownBy: { axis: 'flat or 3D', value: '3D' } },

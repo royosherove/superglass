@@ -48,6 +48,21 @@ export function skillAgentsFound(first: string, installed: readonly string[]): S
   return [...found.filter((id) => id === first), ...found.filter((id) => id !== first)]
 }
 
+/**
+ * The file in which an agent keeps a person's MCP servers for every folder: its path from the home, how the
+ * servers are written in it (`json`: one key for each under `mcpServers`; `toml`: one table
+ * `[mcp_servers.<name>]` for each), and the variable that moves the agent's folder away from the home. An agent
+ * that is not here has no such file that the app reads or writes: Claude Code takes a server by its own command.
+ */
+export const MCP_FILES = {
+  kiro: { file: ['.kiro', 'settings', 'mcp.json'], form: 'json', moved: 'KIRO_HOME' },
+  codex: { file: ['.codex', 'config.toml'], form: 'toml', moved: 'CODEX_HOME' },
+} as const satisfies Partial<Record<SkillAgent, { file: readonly string[]; form: 'json' | 'toml'; moved: string }>>
+
+export type McpFileAgent = keyof typeof MCP_FILES
+
+export const hasMcpFile = (id: string): id is McpFileAgent => Object.hasOwn(MCP_FILES, id)
+
 /** What an MCP client is given to start this installation's MCP server (`.mcp.json`). */
 export interface McpEntry {
   mcpServers: Record<string, { command: string; args: string[] }>
@@ -190,8 +205,9 @@ const shellWord = (word: string): string => (/^[\w@%+=:,./-]+$/.test(word) ? wor
 /**
  * One entry, the three ways agents take it: `.mcp.json`, Claude Code's own command, Codex's TOML keys. Each is
  * made anew under the key that is written, whichever key of the declaration the entry holds its server under.
+ * `scope`: where Claude Code keeps the server; `user` is for every folder, and with none it chooses itself.
  */
-export function entryForms(entry: McpEntry): { json: string; claude: string; codex: string } {
+export function entryForms(entry: McpEntry, scope?: 'user'): { json: string; claude: string; codex: string } {
   const server = entryServer(entry.mcpServers)
   if (server === undefined) throw new Error('This entry holds the MCP server under no key that is read.')
   const key = TECH.mcpKey.written
@@ -199,7 +215,7 @@ export function entryForms(entry: McpEntry): { json: string; claude: string; cod
   const [script = '', ...rest] = args
   return {
     json: JSON.stringify({ mcpServers: { [key]: server } }, null, 2),
-    claude: [`claude mcp add ${key} --`, command, JSON.stringify(script), ...rest.map(shellWord)].join(' '),
+    claude: [`claude mcp add${scope === undefined ? '' : ` --scope ${scope}`} ${key} --`, command, JSON.stringify(script), ...rest.map(shellWord)].join(' '),
     codex: [`[mcp_servers.${key}]`, `command = ${JSON.stringify(command)}`, `args = [${args.map((arg) => JSON.stringify(arg)).join(', ')}]`].join('\n'),
   }
 }
@@ -343,10 +359,10 @@ function toolsLine(entry: McpEntry, kind: AgentKind): { line: string; tried: boo
 }
 
 /**
- * Where an entry goes, said under every entry that is no command to run. No page of this repository names the
- * settings file of Kiro, of Codex or of another agent (docs/mcp.md names Claude Code's alone), so none is named.
+ * Where an entry goes, said under every entry that is no command to run: the file of `MCP_FILES` for an agent
+ * that has one, as a path from the home; for another agent no file is named.
  */
-export const entryGoes = (kind: AgentKind): string => (kind === 'claude' ? '' : "Put this entry in your agent's MCP settings. ")
+export const entryGoes = (kind: AgentKind): string => (kind === 'claude' ? '' : `Put this entry in ${hasMcpFile(kind) ? `~/${MCP_FILES[kind].file.join('/')}` : "your agent's MCP settings"}. `)
 
 /** What sets an agent of one kind up, once: the skill, the tools, the command line, the API. */
 export function connectSteps(facts: ConnectFacts, kind: AgentKind): ConnectStep[] {

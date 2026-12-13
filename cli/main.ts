@@ -2,13 +2,15 @@ import { NAME } from '../src/name.mjs'
 import { sayTheNewCommand } from './host/earlierCommand'
 import { processIo } from './io'
 import { run } from './run'
+import { REGISTRY, dial } from './update/ask'
 
 /**
  * The `superglass` command, as a program: `node dist-server/cli.js …`, which is what `cli/bin.js` (the `superglass`
  * bin of package.json) starts. docs/cli.md is the reference.
  */
 sayTheNewCommand(process.argv, (line) => process.stderr.write(line))
-run(process.argv.slice(2), processIo()).then(
+// The one place that hands a command the registry of npm and the dial that reaches a network.
+run(process.argv.slice(2), { ...processIo(), registry: { address: REGISTRY, dial } }).then(
   (code) => {
     // Commands that started a server or a headless browser have closed them by now; whatever is still open
     // (keep-alive sockets, timers) must not keep the command from ending. Output is flushed first: a pipe

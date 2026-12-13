@@ -5,7 +5,7 @@ import { Duplex } from 'node:stream'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { NPM_PACKAGE } from '../../src/name.mjs'
 import { AT_MOST_MS, MOST_BYTES, REGISTRY, askLatest, boundOf, dialOptions, latestPath } from './ask'
-import type { AskParts, Latest, Why } from './ask'
+import type { AskParts, Dial, Latest, Why } from './ask'
 import { deafDial, drips, says, silent, startRegistry } from './registryStandIn'
 import type { Answer, Registry } from './registryStandIn'
 
@@ -322,9 +322,9 @@ describe('askLatest: a registry that is not reached is no answer', () => {
     expect(await ask()).toEqual(unknown('not-reached'))
   })
 
-  it('takes no version from a host that switches to another way of speaking: it ends when the time is up', async () => {
+  it('takes no version from a host that switches to another way of speaking: it says at once that it did not reach it', async () => {
     registry.answerWith(raw('HTTP/1.1 101 Switching Protocols\r\nupgrade: other\r\nconnection: upgrade\r\n\r\n{"version":"1.2.3"}'))
-    expect(await ask({ atMostMs: SHORT_MS })).toEqual(unknown('timed-out'))
+    expect(await ask()).toEqual(unknown('not-reached'))
   })
 
   it('answers that it did not reach where the dial throws', async () => {
@@ -332,6 +332,17 @@ describe('askLatest: a registry that is not reached is no answer', () => {
       throw new Error('no dial today')
     }
     expect(await askLatest({ address: registry.address, dial: throws })).toEqual(unknown('not-reached'))
+  })
+
+  it('answers that it did not reach where the dial hands back a thing that is no request', async () => {
+    const noRequest = (() => ({})) as unknown as Dial
+    expect(await askLatest({ address: registry.address, dial: noRequest })).toEqual(unknown('not-reached'))
+  })
+
+  it('answers when the time is up where the dial hands back a thing that hears and ends and cannot be destroyed', async () => {
+    const hears = { on: () => hears, once: () => hears, end: () => hears }
+    const neverDestroyed = (() => hears) as unknown as Dial
+    expect(await askLatest({ address: registry.address, dial: neverDestroyed, atMostMs: SHORT_MS })).toEqual(unknown('timed-out'))
   })
 
   it('answers that it did not reach where the connection fails', async () => {

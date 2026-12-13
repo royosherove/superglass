@@ -1866,6 +1866,9 @@ that are not served from this machine. On top of that:
 
 ## When something goes wrong
 
+- **"The agent gave no answer: …"** under a turn: the agent ended the turn without saying anything. The
+  chat says so under its steps: how many steps it took, how many did not work and whether anything was
+  changed. Where nothing was changed, **Try again** sends your message once more.
 - **"… is not installed on this machine"**: install the harness (the sentence says how) or pick another. To
   add an agent of your own, edit `agent.json`: [Adding a harness](#adding-a-harness) (the chat names the file
   under that sentence and links to `docs/agent.md` as plain text).

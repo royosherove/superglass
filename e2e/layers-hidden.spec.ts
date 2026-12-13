@@ -1,0 +1,186 @@
+import { expect, test } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
+import { HEADING } from '../src/ui/layersHidden/words.ts'
+import { openApp, settled, ui, viewAtRest } from './helpers.ts'
+import { pressChord } from './keys.ts'
+
+/**
+ * The list "Layers hidden here": while a layer is hidden in this window with nothing saved, the stage lists it
+ * at its top right, and a press on a row brings that layer back alone. A layer is hidden as an agent hides it:
+ * the page takes the list of actions exactly as the server relays it, and no server stands behind these cases.
+ */
+
+test.use({ viewport: { width: 1280, height: 800 } })
+
+const REFERENCE = 'sample=agent-platform-2027&mode=3d'
+const INTERFACES = [
+  { name: 'the advanced UI', query: REFERENCE },
+  { name: 'the simple UI', query: `${REFERENCE}&shell=lean` },
+] as const
+const [PEOPLE, RECORDS] = ['People and surfaces', 'Systems of record']
+/** How far down the view cube keeps the top right corner of the stage (`CUBE_CORNER` of src/scene/stage/constants.ts, which a browser file cannot import). */
+const CUBE_CORNER = { height: 120 }
+/** The list stands this near the right edge of the stage, at the most, and this near its top in the flat view. */
+const MARGIN = 16
+
+/** Sends a list to the page as the server relays it, and waits until the page is done with it. */
+async function agentSends(page: Page, actions: unknown[]): Promise<void> {
+  await page.evaluate((list) => window.__app.remote.applyUiActions(list), actions)
+}
+const layerId = (page: Page, name: string) => page.evaluate((text) => (window.__app.useDoc.getState().doc.layers as Array<{ id: string; name: string }>).find((l) => l.name === text)!.id, name)
+const hiddenHere = (page: Page): Promise<string[]> => page.evaluate(() => window.__app.remote.currentViewState().hiddenHere)
+const pose = (page: Page) => page.evaluate(() => JSON.stringify(window.__app.bridge.camera.getPose()))
+/** The key of a command as the app registers it. */
+const keyOf = (page: Page, id: string) => page.evaluate((command) => (window.__app.allCommands() as Array<{ id: string; keys?: string[] }>).find((one) => one.id === command)!.keys![0], id)
+/** What a press must leave as it was: the drawing to the letter, the steps of Undo, and the keys that the browser keeps. */
+const kept = (page: Page) =>
+  page.evaluate(() => ({
+    drawing: JSON.stringify(window.__app.useDoc.getState().doc),
+    undo: window.__app.useDoc.getState().past.length,
+    keys: [...Object.keys(window.localStorage), ...Object.keys(window.sessionStorage)].sort(),
+  }))
+const boxOf = async (part: Locator) => {
+  const box = (await part.boundingBox())!
+  return { left: box.x, top: box.y, right: box.x + box.width, bottom: box.y + box.height }
+}
+/** Hides the named layers as an agent does, and waits for the view to rest. */
+async function hide(page: Page, names: string[]): Promise<string[]> {
+  const ids = await Promise.all(names.map((name) => layerId(page, name)))
+  await agentSends(page, [{ type: 'focusLayers', hide: ids }])
+  await expect.poll(async () => (await hiddenHere(page)).sort()).toEqual([...ids].sort())
+  await viewAtRest(page)
+  return ids
+}
+
+for (const { name, query } of INTERFACES) {
+  test(`a layer that an agent hid has a row in the list Layers hidden here at the top right of the stage; a press on the row brings that layer back alone; the list is gone when nothing is hidden (${name})`, async ({ page }) => {
+    const errors = await openApp(page, query)
+    await viewAtRest(page)
+    const list = page.locator('.layers-hidden')
+    const rows = list.getByRole('button')
+    await expect(list).toHaveCount(0)
+
+    const [, records] = await hide(page, [PEOPLE, RECORDS])
+    await expect(page.getByRole('group', { name: HEADING })).toBeVisible()
+    await expect(list.locator('.layers-hidden__heading')).toHaveText(HEADING)
+    // The top layer first.
+    await expect(rows).toHaveText([PEOPLE, RECORDS])
+    const [stage, box] = [await boxOf(page.locator('.scene-overlay')), await boxOf(list)]
+    expect(box.left, 'whole inside the stage').toBeGreaterThanOrEqual(stage.left)
+    expect(box.bottom, 'whole inside the stage').toBeLessThanOrEqual(stage.bottom)
+    expect(stage.right - box.right, 'at the right of the stage').toBeGreaterThanOrEqual(0)
+    expect(stage.right - box.right, 'at the right of the stage').toBeLessThanOrEqual(MARGIN)
+    expect(box.top - stage.top, 'under the corner of the view cube').toBeGreaterThanOrEqual(CUBE_CORNER.height)
+    // The list is the one sign of the state: neither the status bar nor the place line counts those layers.
+    await expect(page.locator(name === 'the simple UI' ? '.lean-place' : '.chrome-status__counts')).toBeVisible()
+    await expect(page.locator('.chrome-status__aside, [data-testid="lean-chip-not-shown"]')).toHaveCount(0)
+
+    // A press of the pointer on a row: that layer comes back, and no other; nothing of the drawing changes.
+    const before = await kept(page)
+    await rows.filter({ hasText: PEOPLE }).click()
+    await expect.poll(() => hiddenHere(page)).toEqual([records])
+    await expect(rows).toHaveText([RECORDS])
+    expect(await kept(page)).toEqual(before)
+
+    // By keys: the chord that moves the keyboard to the next part of the window reaches the bars on the stage,
+    // of which the list is one; Tab reaches the row from there; Enter presses it.
+    const onRow = () => rows.first().evaluate((row) => row === document.activeElement)
+    const next = await keyOf(page, 'focus.next')
+    let presses = 0
+    for (; presses < 12 && !(await page.evaluate(() => document.activeElement?.closest('.app__overlay') != null)); presses++) {
+      await pressChord(page, next, 'windows')
+      await settled(page)
+    }
+    for (; presses < 60 && !(await onRow()); presses++) await page.keyboard.press('Tab')
+    expect(await onRow(), `the keyboard is on the row after ${presses} presses`).toBe(true)
+    await page.keyboard.press('Enter')
+    await expect.poll(() => hiddenHere(page)).toEqual([])
+    await expect(list).toHaveCount(0)
+    // The next key is the stage's own: Tab selects a shape.
+    expect(await page.evaluate(() => document.activeElement === document.body)).toBe(true)
+    await page.keyboard.press('Tab')
+    await expect.poll(async () => (await ui<{ nodeIds: string[] }>(page, 'selection')).nodeIds.length).toBe(1)
+    expect(errors).toEqual([])
+  })
+}
+
+test('the list does not move the view, is not drawn while presenting, with the interface off or in a picture of the stage, and stands in the corner in the flat view', async ({ page }) => {
+  const errors = await openApp(page, REFERENCE)
+  await viewAtRest(page)
+  const list = page.locator('.layers-hidden')
+  const opened = await pose(page)
+
+  // The same hide with the list kept out of the page by a style of this case's own, then with the list: one pose.
+  const out = await page.addStyleTag({ content: '.layers-hidden { display: none !important; }' })
+  await hide(page, [PEOPLE])
+  const without = await pose(page)
+  await out.evaluate((style) => (style as HTMLStyleElement).remove())
+  await expect(list).toBeVisible()
+  await viewAtRest(page)
+  expect([await pose(page), without]).toEqual([opened, opened])
+
+  // The interface off, by the command's own key, and back.
+  const interfaceKey = await keyOf(page, 'view.ui')
+  await pressChord(page, interfaceKey, 'windows')
+  await expect(list).toHaveCount(0)
+  await pressChord(page, interfaceKey, 'windows')
+  await expect(list).toBeVisible()
+
+  // Presenting, by the command's own key; Escape ends it, and the layer is still hidden.
+  await pressChord(page, await keyOf(page, 'factory.present'), 'windows')
+  await expect.poll(() => ui<boolean>(page, 'presenting')).toBe(true)
+  await expect(list).toHaveCount(0)
+  await page.keyboard.press('Escape')
+  await expect.poll(() => ui<boolean>(page, 'presenting')).toBe(false)
+  await expect(list).toBeVisible()
+  expect(await hiddenHere(page)).toHaveLength(1)
+
+  // A picture of the stage: the list leaves the page while it is made, and the hidden layer is not in it.
+  const picture = await page.evaluate(async () => {
+    let away = false
+    const watch = new MutationObserver(() => {
+      if (document.querySelector('.layers-hidden') === null) away = true
+    })
+    watch.observe(document.body, { childList: true, subtree: true })
+    const pixels = async () => {
+      const bitmap = await createImageBitmap((await window.__app.exportApi.exportDiagram('png', { width: 1280, height: 800, scale: 1 })).blob)
+      const canvas = document.createElement('canvas')
+      canvas.width = bitmap.width
+      canvas.height = bitmap.height
+      const pen = canvas.getContext('2d', { willReadFrequently: true })!
+      pen.drawImage(bitmap, 0, 0)
+      return pen.getImageData(0, 0, canvas.width, canvas.height).data
+    }
+    const hidden = await pixels()
+    watch.disconnect()
+    // The same picture with every layer back, as an agent brings them back, and the layer hidden again after it.
+    const frames = () => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done())))
+    const set = window.__app.remote.currentViewState().hiddenHere
+    await window.__app.remote.applyUiActions([{ type: 'focusLayers', hide: [] }])
+    await frames()
+    const whole = await pixels()
+    await window.__app.remote.applyUiActions([{ type: 'focusLayers', hide: set }])
+    await frames()
+    let apart = 0
+    for (let at = 0; at < hidden.length; at += 4) if ([0, 1, 2].some((channel) => Math.abs(hidden[at + channel] - whole[at + channel]) > 24)) apart++
+    return { away, apart }
+  })
+  expect(picture.away, 'the list left the page while the picture was made').toBe(true)
+  expect(picture.apart, 'pixels of the hidden layer that the picture does not hold').toBeGreaterThan(2000)
+  await expect(list).toBeVisible()
+
+  // "Show everything" by its key: every layer is back and the list is gone.
+  await pressChord(page, await keyOf(page, 'view.showAll'), 'windows')
+  await expect.poll(() => hiddenHere(page)).toEqual([])
+  await expect(list).toHaveCount(0)
+
+  // The flat view: no cube, and the list stands in the corner of the stage itself.
+  await openApp(page, 'sample=agent-platform-2027&mode=2d')
+  await viewAtRest(page)
+  await hide(page, [PEOPLE])
+  const [stage, box] = [await boxOf(page.locator('.scene-overlay')), await boxOf(list)]
+  expect(box.top - stage.top, 'at the top of the stage').toBeGreaterThanOrEqual(0)
+  expect(box.top - stage.top, 'at the top of the stage').toBeLessThanOrEqual(MARGIN)
+  expect(stage.right - box.right, 'at the right of the stage').toBeLessThanOrEqual(MARGIN)
+  expect(errors).toEqual([])
+})

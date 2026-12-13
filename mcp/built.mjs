@@ -64,7 +64,7 @@ async function askAfterBuild(scratch) {
       new StdioClientTransport({
         command: process.execPath,
         args: [path.join(copy, 'mcp.js'), '--dir', workspace, '--port', '0'],
-        env: { ...getDefaultEnvironment(), ...agents, SUPERGLASS_NO_BROWSER: '1' },
+        env: { ...getDefaultEnvironment(), ...agents, SUPERGLASS_NO_BROWSER: '1', SUPERGLASS_NO_UPDATE_CHECK: '1' },
         stderr: 'ignore',
       }),
     )

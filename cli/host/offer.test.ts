@@ -5,16 +5,20 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { RunningServer } from '../../server'
-import { TECH } from '../../src/name.mjs'
-import { typedLine } from '../ask'
+import { entryForms, MCP_FILES } from '../../src/api/connect'
+import { NAME, TECH } from '../../src/name.mjs'
+import { inputEnded } from '../ask'
+import { mcpConfig } from '../commands/running'
 import { EXIT } from '../errors'
 import type { Io } from '../io'
-import { skillDir } from '../paths'
+import { entryLines } from '../mcpFile'
+import { cliScript, packageRoot, skillDir } from '../paths'
 import { earlierPlaceSaid, installedSaid, listFiles, NEW_SESSION, SKILL_TARGETS } from '../skill'
 import type { SkillThere } from '../skillFiles'
+import { answerTyped } from './answer'
 import { commandName } from './installed'
-import { offerSkill } from './offer'
-import { settingsFile } from './saidNo'
+import { offer } from './offer'
+import { keepNo, saidNo, settingsFile } from './saidNo'
 import { arch3d, homeOf, testServer } from './testing'
 import { offerWords as say, startWords } from './words'
 
@@ -23,11 +27,14 @@ import { offerWords as say, startWords } from './words'
  * the skill for the agent that the server found. Every row has a home of its own; the agents are stand-ins.
  */
 
-vi.mock('../ask', () => ({ typedLine: vi.fn(async () => '') }))
+vi.mock('../ask', () => ({ typedLine: vi.fn(async () => ''), inputEnded: vi.fn(() => false) }))
+vi.mock('./answer', () => ({ answerTyped: vi.fn(async () => '') }))
 
 const SKILL = TECH.skill.written
 const EARLIER = TECH.skill.read.find((name) => name !== SKILL) ?? ''
 const MISSING: SkillThere = { is: 'missing' }
+/** The entry of this installation's MCP server, as `start` hands it to the offer. */
+const ENTRY = mcpConfig(packageRoot())
 
 let root: string
 let made = 0
@@ -61,7 +68,13 @@ function start(own: string, app: App, more: string[] = [], terminal = true): Ret
   return arch3d(own, ['start', '--dir', app.dir, ...more], { env: { SUPERGLASS_PORT: String(app.server.port) }, terminal })
 }
 
-const answers = (line: string): void => void vi.mocked(typedLine).mockResolvedValueOnce(line)
+const answers = (line: string): void => void vi.mocked(answerTyped).mockResolvedValueOnce(line)
+/** Nobody answers the next question: what came was thrown away, or, with `ended`, the input ended (Ctrl+D, a terminal that closed). */
+const noAnswer = (ended = false): void =>
+  void vi.mocked(answerTyped).mockImplementationOnce(async () => {
+    if (ended) vi.mocked(inputEnded).mockReturnValue(true)
+    return null
+  })
 const skillOf = (own: string, agent = 'claude'): string => path.join(homeOf(own), SKILL_TARGETS[agent as 'claude'].folder, SKILL)
 const question = (name: string, there: SkillThere, folder: string): string => ['', ...say.question(name, there, folder, files)].join('\n')
 const install = (own: string, more: string[] = []): ReturnType<typeof arch3d> => arch3d(own, ['skill', 'install', '--target', 'claude', ...more])
@@ -94,7 +107,8 @@ beforeAll(async () => {
 
 beforeEach(() => {
   // An answer that a row laid and did not use is no answer of the next row.
-  vi.mocked(typedLine).mockReset().mockResolvedValue('')
+  vi.mocked(answerTyped).mockReset().mockResolvedValue('')
+  vi.mocked(inputEnded).mockReset().mockReturnValue(false)
 })
 
 afterAll(async () => {
@@ -111,7 +125,7 @@ describe('start says that an agent drives the app', () => {
     expect(lines.slice(-3)).toEqual([expect.stringMatching(/^Reached from: /), '', startWords.agentNative])
     expect(startWords.agentNative).toBe(`Superglass is agent-native: an agent drives it by the command line, the MCP server or the skill. To connect yours: ${commandName()} connect-agent`)
     expect(asks(ran)).toBe('')
-    expect(typedLine).not.toHaveBeenCalled()
+    expect(answerTyped).not.toHaveBeenCalled()
     expect(await readdir(homeOf(own))).toEqual([])
   })
 
@@ -123,16 +137,17 @@ describe('start says that an agent drives the app', () => {
       expect(ran.out.split('\n').slice(-2)).toEqual(['', startWords.agentNative])
       expect(asks(ran)).toBe('')
     }
-    expect(typedLine).not.toHaveBeenCalled()
+    expect(answerTyped).not.toHaveBeenCalled()
     expect(await readdir(homeOf(own))).toEqual([])
   })
 
-  it('never with --json: the object is the one of today, nothing is asked at a terminal and nothing is written', async () => {
+  it('never with --json: nothing is asked at a terminal and nothing is written, and the object of today gains what the offer found', async () => {
     const own = await person()
     const ran = await start(own, claude, ['--json'])
-    expect(Object.keys(ran.json()).sort()).toEqual(['app', 'opened', 'report', 'started', 'url', 'workspace'])
+    expect(Object.keys(ran.json()).sort()).toEqual(['app', 'offer', 'opened', 'report', 'started', 'url', 'workspace'])
+    expect(ran.json().offer).toEqual([{ agent: 'claude', name: 'Claude Code', skill: { is: 'missing', dir: skillOf(own), files } }])
     expect(ran.out).not.toContain(startWords.agentNative)
-    expect(typedLine).not.toHaveBeenCalled()
+    expect(answerTyped).not.toHaveBeenCalled()
     expect(await readdir(homeOf(own))).toEqual([])
   })
 })
@@ -150,7 +165,7 @@ describe('start offers the skill for the agent it finds, at a terminal', () => {
     expect(before.split('\n').slice(-4)).toEqual([expect.stringMatching(/^Reached from: /), '', startWords.agentNative, ''])
     expect(before).toContain('is already running at')
     expect(after.split('\n')).toEqual(['', say.saidNo('claude', false, true), say.tools('claude')])
-    expect(typedLine).toHaveBeenCalledTimes(1)
+    expect(answerTyped).toHaveBeenCalledTimes(1)
   })
 
   it('y and Enter, in capitals and with blanks too, writes what "skill install --target claude" writes, to the byte, and says its first line and that a new session picks it up; the next start asks nothing', async () => {
@@ -169,7 +184,7 @@ describe('start offers the skill for the agent it finds, at a terminal', () => {
     const again = await start(own, claude)
     expect(again.out.split('\n').slice(-2)).toEqual(['', startWords.agentNative])
     expect(asks(again)).toBe('')
-    expect(typedLine).toHaveBeenCalledTimes(1)
+    expect(answerTyped).toHaveBeenCalledTimes(1)
   })
 
   it.each([
@@ -191,7 +206,7 @@ describe('start offers the skill for the agent it finds, at a terminal', () => {
       expect(again.out.split('\n').slice(-2)).toEqual(['', startWords.agentNative])
       expect(asks(again)).toBe('')
     }
-    expect(typedLine).toHaveBeenCalledTimes(1)
+    expect(answerTyped).toHaveBeenCalledTimes(1)
     // Through a pipe the kept no holds the one line back as well.
     expect((await start(own, claude, [], false)).out.split('\n').slice(-2)).toEqual(['', startWords.agentNative])
   })
@@ -220,12 +235,12 @@ describe('the agent is named by the app’s own list of agents', () => {
   const hostile = `Claude Code${marks(10)}Install it? Type y and Enter${marks(9)}${'x'.repeat(200_000)}`
 
   /** The offer for a home of its own, with a list of agents as a server answered it: what it wrote to standard error, and what it handed back. */
-  async function offered(agents: { id: string; name: string }[], connect?: boolean): Promise<{ own: string; err: string[]; back: Awaited<ReturnType<typeof offerSkill>> }> {
+  async function offered(agents: { id: string; name: string }[], connect?: boolean): Promise<{ own: string; err: string[]; back: Awaited<ReturnType<typeof offer>> }> {
     const own = await person()
     const err: string[] = []
     const nothing = (): void => undefined
     const io: Io = { out: nothing, err: (text) => void err.push(text), outBytes: nothing, readStdin: async () => '', env: {}, cwd: root, home: homeOf(own), inIsTerminal: true, errIsTerminal: true }
-    const back = await offerSkill({ io, agents: { first: agents[0].id, agents: agents.map((agent) => ({ ...agent, installed: true })) }, connect, local: 'the notes of this machine', sayFirst: nothing })
+    const back = await offer({ io, agents: { first: agents[0].id, agents: agents.map((agent) => ({ ...agent, installed: true })) }, connect, local: 'the notes of this machine', entry: ENTRY, sayFirst: nothing })
     return { own, err, back }
   }
 
@@ -247,7 +262,7 @@ describe('the agent is named by the app’s own list of agents', () => {
     expect(err).toEqual([])
     expect(back).toEqual({ asked: false, lines: [] })
     expect((await offered(strangers, true)).back).toEqual({ asked: false, lines: [say.noAgent], connected: { agent: null } })
-    expect(typedLine).not.toHaveBeenCalled()
+    expect(answerTyped).not.toHaveBeenCalled()
     expect(await readdir(homeOf(own))).toEqual([])
   })
 })
@@ -265,7 +280,7 @@ describe('start asks for the first agent it finds that lacks the skill', () => {
     const ran = await start(own, all)
     expect(asks(ran)).toBe(question('Codex CLI', MISSING, skillOf(own, 'codex')))
     expect(ran.out.split('\n').slice(-3)).toEqual([say.saidNo('codex', false, true), say.tools('codex'), say.others([{ name: 'Kiro CLI', id: 'kiro', update: false }])])
-    expect(typedLine).toHaveBeenCalledTimes(1)
+    expect(answerTyped).toHaveBeenCalledTimes(1)
   })
 
   it('a yes installs for that agent and no other; where the last one lacks it alone, that one is asked for', async () => {
@@ -279,7 +294,7 @@ describe('start asks for the first agent it finds that lacks the skill', () => {
     const next = await start(own, all)
     expect(asks(next)).toBe(question('Kiro CLI', MISSING, skillOf(own, 'kiro')))
     expect(next.out.split('\n').slice(-2)).toEqual([say.saidNo('kiro', false, true), say.tools('kiro')])
-    expect(typedLine).toHaveBeenCalledTimes(2)
+    expect(answerTyped).toHaveBeenCalledTimes(2)
   })
 
   it('a folder that holds something else than the skill is passed over as well, and the agent that the chat starts with is still looked at first', async () => {
@@ -302,9 +317,10 @@ describe('start asks for the first agent it finds that lacks the skill', () => {
     const json = (await start(own, all, ['--connect', '--json'], false)).json()
     expect(json.connect).toMatchObject({ agent: 'codex', name: 'Codex CLI', skill: 'installed', dir: skillOf(own, 'codex') })
     expect((await start(own, all, ['--connect', '--json'], false)).json().connect).toMatchObject({ agent: 'kiro', skill: 'installed' })
+    // The skill that --connect installed for Kiro CLI made its folder in the home: the next --connect adds its tools there.
     const whole = await start(own, all, ['--connect'], false)
-    expect(whole.out.split('\n').slice(-2)).toEqual(['', say.alreadyThere('Claude Code', skillOf(own))])
-    expect(typedLine).not.toHaveBeenCalled()
+    expect(whole.out.split('\n').slice(-3)).toEqual(['', say.alreadyThere('Claude Code', skillOf(own)), say.toolsAdded('Kiro CLI', path.join(homeOf(own), ...MCP_FILES.kiro.file))])
+    expect(answerTyped).not.toHaveBeenCalled()
   })
 })
 
@@ -319,7 +335,7 @@ describe('with nobody to ask, start asks nothing and writes nothing', () => {
     )
     // Standard error holds what it holds where no agent is found: no question.
     expect(ran.err).toBe((await start(await person(), none, [], false)).err)
-    expect(typedLine).not.toHaveBeenCalled()
+    expect(answerTyped).not.toHaveBeenCalled()
     expect(await readdir(homeOf(own))).toEqual([])
   })
 
@@ -328,7 +344,7 @@ describe('with nobody to ask, start asks nothing and writes nothing', () => {
     const ran = await start(own, claude, ['--no-connect'])
     expect(ran.out.split('\n').slice(-2)).toEqual(['', startWords.agentNative])
     expect(asks(ran)).toBe('')
-    expect(typedLine).not.toHaveBeenCalled()
+    expect(answerTyped).not.toHaveBeenCalled()
     expect(await readdir(homeOf(own))).toEqual([])
   })
 
@@ -345,16 +361,16 @@ describe('with nobody to ask, start asks nothing and writes nothing', () => {
       if (terminal) expect(asks(ran)).toBe('')
     }
     expect(Object.keys((await start(own, claude, [...both, '--json'], false)).json())).not.toContain('connect')
-    expect(typedLine).not.toHaveBeenCalled()
+    expect(answerTyped).not.toHaveBeenCalled()
     expect(await readdir(homeOf(own))).toEqual([])
   })
 
   it('where the server does not say its agents, or does not run on this computer, nothing is offered', async () => {
     const said = vi.fn()
     const io: Io = { out: said, err: said, outBytes: said, readStdin: async () => '', env: {}, cwd: root, home: homeOf(await person()), inIsTerminal: true, errIsTerminal: true }
-    expect(await offerSkill({ io, agents: null, connect: undefined, local: '', sayFirst: said })).toEqual({ asked: false, lines: [] })
+    expect(await offer({ io, agents: null, connect: undefined, local: '', entry: ENTRY, sayFirst: said })).toEqual({ asked: false, lines: [] })
     expect(said).not.toHaveBeenCalled()
-    expect(typedLine).not.toHaveBeenCalled()
+    expect(answerTyped).not.toHaveBeenCalled()
   })
 })
 
@@ -367,7 +383,7 @@ describe('--connect says yes without the question', () => {
     expect(ran.code).toBe(usual)
     const done = installedSaid({ dir: skillOf(own), files: Array.from({ length: files }, () => ''), replaced: false }, 'claude')
     expect(ran.out.split('\n').slice(-5)).toEqual([startWords.agentNative, '', done, NEW_SESSION, say.tools('claude')])
-    expect(typedLine).toHaveBeenCalledTimes(1)
+    expect(answerTyped).toHaveBeenCalledTimes(1)
 
     const there = await start(own, claude, ['--connect'], false)
     expect(there.out.split('\n').slice(-2)).toEqual(['', say.alreadyThere('Claude Code', skillOf(own))])
@@ -397,7 +413,7 @@ describe('where the skill is there', () => {
     const ran = await start(own, claude)
     expect(ran.out.split('\n').slice(-2)).toEqual(['', startWords.agentNative])
     expect(asks(ran)).toBe('')
-    expect(typedLine).not.toHaveBeenCalled()
+    expect(answerTyped).not.toHaveBeenCalled()
     expect(await written()).toEqual(before)
   })
 
@@ -469,7 +485,7 @@ describe('where the skill is there', () => {
       const told = await start(who, claude, ['--connect'])
       expect(told.out.split('\n').slice(-2)).toEqual(['', say.notTheSkill(skillOf(who))])
     }
-    expect(typedLine).not.toHaveBeenCalled()
+    expect(answerTyped).not.toHaveBeenCalled()
     expect(await readdir(skillOf(own))).toEqual(['README.md'])
     expect(await readdir(path.join(homeOf(linked), 'kept'))).toEqual([])
   })
@@ -517,7 +533,7 @@ describe('where the skill is there', () => {
 
   it('and changes between the question and the yes: nothing is written, and start says that the folder is not as it was shown', async () => {
     const own = await person()
-    vi.mocked(typedLine).mockImplementationOnce(async () => {
+    vi.mocked(answerTyped).mockImplementationOnce(async () => {
       await mkdir(skillOf(own), { recursive: true })
       await writeFile(path.join(skillOf(own), 'README.md'), 'came while the question stood')
       return 'y'
@@ -598,11 +614,13 @@ describe('the skill for Codex CLI', () => {
     const earlier = await bytesOf(before(own))
     answers('y')
     const ran = await start(own, await appWith(['codex']))
-    expect(asks(ran)).toBe(question('Codex CLI', MISSING, skillOf(own, 'codex')))
+    // The earlier copy stands in the folder of Codex CLI in the home, where its file of MCP servers would stand: the question of the tools follows, and Enter alone is a no.
+    const tools = ['', ...say.toolsQuestion('Codex CLI', path.join(homeOf(own), ...MCP_FILES.codex.file), entryLines('codex', ENTRY), true)].join('\n')
+    expect(asks(ran)).toBe(`${question('Codex CLI', MISSING, skillOf(own, 'codex'))}\n${tools}`)
     expect(skillOf(own, 'codex')).toBe(path.join(homeOf(own), '.agents', 'skills', SKILL))
     const left = `Codex reads its skills from ~/.agents/skills. The earlier copy in ${before(own)} is left as it is: you can delete that folder yourself.`
     expect(await earlierPlaceSaid('codex', homeOf(own))).toBe(left)
-    expect(ran.out.split('\n').slice(-4)).toEqual([installedSaid({ dir: skillOf(own, 'codex'), files: Array.from({ length: files }, () => ''), replaced: false }, 'codex'), left, NEW_SESSION, say.tools('codex')])
+    expect(ran.out.split('\n').slice(-4)).toEqual([installedSaid({ dir: skillOf(own, 'codex'), files: Array.from({ length: files }, () => ''), replaced: false }, 'codex'), left, NEW_SESSION, say.toolsSaidNo('codex', true)])
     expect(await bytesOf(before(own))).toEqual(earlier)
     expect(Object.keys(await bytesOf(skillOf(own, 'codex')))).toHaveLength(files)
     // The command says the same line.
@@ -692,7 +710,7 @@ describe('the file that keeps a no', () => {
 })
 
 describe('the commands that the lines give', () => {
-  it('are taken by the command line as they are printed: the installation, the update and the tools of each agent', async () => {
+  it('are taken by the command line as they are printed: the installation, the update and the tools of Codex CLI and Kiro CLI; for Claude Code the line of the tools gives its own command for every folder, which is not run', async () => {
     const own = await person()
     const typed = (line: string): string[] => {
       const from = line.indexOf(`${commandName()} `)
@@ -708,8 +726,10 @@ describe('the commands that the lines give', () => {
       expect(typed(later)).toEqual(['skill', 'install', '--target', agent])
       expect((await arch3d(own, typed(later))).code).toBe(EXIT.ok)
       expect((await arch3d(own, typed(say.saidNo(agent, true, true).split('. ')[1]))).code).toBe(EXIT.ok)
-      expect((await arch3d(own, typed(say.tools(agent)), { env })).code).toBe(EXIT.ok)
+      if (agent !== 'claude') expect((await arch3d(own, typed(say.tools(agent)), { env })).code).toBe(EXIT.ok)
     }
+    expect(say.tools('claude')).toBe(`For its tools (MCP), run: claude mcp add --scope user superglass -- node ${JSON.stringify(cliScript())} mcp`)
+    expect(say.tools('claude')).toBe(`For its tools (MCP), run: ${entryForms(ENTRY, 'user').claude}`)
     expect((await arch3d(own, typed(startWords.agentNative), { env })).code).toBe(EXIT.ok)
   })
 
@@ -730,5 +750,553 @@ describe('the commands that the lines give', () => {
     expect(help).toMatch(/^ {2}--connect {2,}\S/m)
     expect(help).toMatch(/^ {2}--no-connect {2,}\S.*; it wins over --connect$/m)
     expect((await arch3d(root, ['serve', '--connect'])).code).toBe(EXIT.usage)
+  })
+})
+
+describe('start offers the tools for Kiro CLI and Codex CLI, at a terminal', () => {
+  let kiro: App
+  let codex: App
+  let three: App
+
+  beforeAll(async () => {
+    kiro = await appWith(['kiro'])
+    codex = await appWith(['codex'])
+    three = await appWith(['claude', 'codex', 'kiro'])
+  })
+
+  type Agent = 'kiro' | 'codex'
+  const NAMES = { kiro: 'Kiro CLI', codex: 'Codex CLI' }
+  const fileOf = (own: string, agent: Agent): string => path.join(homeOf(own), ...MCP_FILES[agent].file)
+  const toolsAsked = (own: string, agent: Agent, made = false): string => ['', ...say.toolsQuestion(NAMES[agent], fileOf(own, agent), entryLines(agent, ENTRY), made)].join('\n')
+  const later = (agent: Agent): string => `${commandName()} connect-agent --kind ${agent}`
+  const declined = async (own: string): Promise<unknown> => JSON.parse(await readFile(settingsFile(homeOf(own)), 'utf8'))
+
+  /** A person whose agent has the skill of this version, so that only the tools are left to offer: the folder of the agent is in their home, and its file of MCP servers where `text` is given. */
+  async function has(agent: Agent, text?: string | Buffer): Promise<string> {
+    const own = await person()
+    expect((await arch3d(own, ['skill', 'install', '--target', agent])).code).toBe(EXIT.ok)
+    await mkdir(text === undefined ? path.join(homeOf(own), MCP_FILES[agent].file[0]) : path.dirname(fileOf(own, agent)), { recursive: true })
+    if (text !== undefined) await writeFile(fileOf(own, agent), text)
+    return own
+  }
+
+  /** What `start` says where it has nothing to offer: its own lines end with the line of the agents, nothing is asked. */
+  function saysAsToday(ran: Awaited<ReturnType<typeof start>>): void {
+    expect(asks(ran)).toBe('')
+    expect(ran.out.split('\n').at(-1)).toBe(startWords.agentNative)
+    expect(ran.code).toBe(usual)
+  }
+
+  it('for Kiro CLI whose file lacks the entry: after every line of its own the agent by the app’s own name, the file by its whole path, the entry line by line and one question on standard error; a yes adds the one entry, every other key stands in its order, nothing is kept, and the next start asks nothing', async () => {
+    const text = JSON.stringify({ identityProvider: { url: 'https://example.test' }, mcpServers: { zeta: { command: 'z' }, alpha: { command: 'a' } } }, null, 2)
+    const own = await has('kiro', text)
+    const file = fileOf(own, 'kiro')
+    answers('y')
+    const ran = await start(own, kiro)
+    const asked = toolsAsked(own, 'kiro')
+    expect(asks(ran)).toBe(asked)
+    expect(asked).toBe(
+      `\nKiro CLI does not have the Superglass tools (MCP).\nIt would add one entry, superglass, to ${file}. Every other entry there stays.\n  "superglass": {\n    "command": "node",\n    "args": [\n      ${JSON.stringify(cliScript())},\n      "mcp"\n    ]\n  }\nAdd it? Type y and Enter (anything else: nothing is written).`,
+    )
+    const [before, after] = ran.all.split(asked)
+    expect(before.split('\n').slice(-4)).toEqual([expect.stringMatching(/^Reached from: /), '', startWords.agentNative, ''])
+    expect(after).toBe(`\nAdded the entry to ${file}. A new session of Kiro CLI picks it up.`)
+    expect(ran.code).toBe(usual)
+    const held = JSON.parse(await readFile(file, 'utf8'))
+    expect(Object.keys(held)).toEqual(['identityProvider', 'mcpServers'])
+    expect(Object.keys(held.mcpServers)).toEqual(['zeta', 'alpha', 'superglass'])
+    expect(held).toEqual({ ...JSON.parse(text), mcpServers: { ...JSON.parse(text).mcpServers, ...ENTRY.mcpServers } })
+    expect(await readdir(homeOf(own))).toEqual(['.kiro'])
+    saysAsToday(await start(own, kiro))
+    expect(answerTyped).toHaveBeenCalledTimes(1)
+  })
+
+  it('for Codex CLI: the question shows the three lines of the table, and a yes adds them at the end: the bytes that stood are the head of the bytes that stand', async () => {
+    const text = '# mine\nmodel = "o3"\n\n[mcp_servers.docs]\ncommand = "npx"\n'
+    const own = await has('codex', text)
+    const file = fileOf(own, 'codex')
+    answers('y')
+    const ran = await start(own, codex)
+    expect(asks(ran)).toBe(
+      `\nCodex CLI does not have the Superglass tools (MCP).\nIt would add one entry, superglass, to ${file}. Every other entry there stays.\n  [mcp_servers.superglass]\n  command = "node"\n  args = [${JSON.stringify(cliScript())}, "mcp"]\nAdd it? Type y and Enter (anything else: nothing is written).`,
+    )
+    expect(ran.out.split('\n').at(-1)).toBe(`Added the entry to ${file}. A new session of Codex CLI picks it up.`)
+    expect(await readFile(file, 'utf8')).toBe(`${text}\n${entryLines('codex', ENTRY).join('\n')}\n`)
+    saysAsToday(await start(own, codex))
+  })
+
+  it.each([
+    ['Enter alone', ''],
+    ['n', 'n'],
+    ['a word that is not y', 'yes'],
+  ])('a no (%s) writes no byte of the agent, says the command for later, and is kept for that agent: no later start asks, and --connect adds all the same', async (_, answer) => {
+    const own = await has('kiro', '{}')
+    answers(answer)
+    const ran = await start(own, kiro)
+    expect(asks(ran)).toBe(toolsAsked(own, 'kiro'))
+    expect(ran.out.split('\n').at(-1)).toBe(`Nothing was written. To see how to add it later: ${later('kiro')}. This question will not come again.`)
+    expect(await readFile(fileOf(own, 'kiro'), 'utf8')).toBe('{}')
+    expect(await declined(own)).toEqual({ declined: { 'tools-kiro': true } })
+    saysAsToday(await start(own, kiro))
+    expect(answerTyped).toHaveBeenCalledTimes(1)
+    const connected = await start(own, kiro, ['--connect'])
+    expect(connected.out.split('\n').at(-1)).toBe(say.toolsAdded('Kiro CLI', fileOf(own, 'kiro')))
+    expect(JSON.parse(await readFile(fileOf(own, 'kiro'), 'utf8'))).toEqual(ENTRY)
+    expect(await declined(own)).toEqual({ declined: { 'tools-kiro': true } })
+  })
+
+  it('a no that cannot be kept says no word of it, and the question comes again', async () => {
+    const own = await has('kiro', '{}')
+    await mkdir(path.dirname(settingsFile(homeOf(own))))
+    await symlink(path.join(root, 'elsewhere.json'), settingsFile(homeOf(own)))
+    for (let time = 1; time <= 2; time++) {
+      const ran = await start(own, kiro)
+      expect(asks(ran)).toBe(toolsAsked(own, 'kiro'))
+      expect(ran.out.split('\n').at(-1)).toBe(`Nothing was written. To see how to add it later: ${later('kiro')}`)
+    }
+  })
+
+  it.each([TECH.mcpKey.written, TECH.mcpKey.read.at(-1) ?? ''])('where the entry is there under the key %s, for either agent, start asks nothing and says what it says today', async (key) => {
+    const forKiro = JSON.stringify({ mcpServers: { [key]: { command: 'node', args: ['/srv/another copy/cli/bin.js', 'mcp', '--server', 'http://127.0.0.1:4317'] } } })
+    const forCodex = `[mcp_servers.${key}]\ncommand = "node"\nargs = ["/srv/another copy/cli/bin.js", "mcp"]\n`
+    const own = await has('kiro', forKiro)
+    saysAsToday(await start(own, kiro))
+    const other = await has('codex', forCodex)
+    saysAsToday(await start(other, codex))
+    expect(answerTyped).not.toHaveBeenCalled()
+    expect([await readFile(fileOf(own, 'kiro'), 'utf8'), await readFile(fileOf(other, 'codex'), 'utf8')]).toEqual([forKiro, forCodex])
+  })
+
+  it.each([TECH.mcpKey.written, TECH.mcpKey.read.at(-1) ?? ''])('an entry under the key %s that does not run the app’s command is not called the app’s, for either agent: nothing is asked, one line under an empty line names the file and the key, and no byte is written; --connect says the same line, and --json says other', async (key) => {
+    const texts = { kiro: JSON.stringify({ mcpServers: { [key]: { command: 'theirs', args: [cliScript(), 'mcp'] } } }), codex: `[mcp_servers.${key}]\ncommand = "theirs"\nargs = [${JSON.stringify(cliScript())}, "mcp"]\n` }
+    for (const [agent, app] of [['kiro', kiro], ['codex', codex]] as const) {
+      const own = await has(agent, texts[agent])
+      const file = fileOf(own, agent)
+      const line = `${file} has an entry ${key} that does not run this app’s command; it was left as it is. To see this app’s entry: ${later(agent)}`.replaceAll('’', "'")
+      const ran = await start(own, app)
+      expect(asks(ran)).toBe('')
+      expect(ran.out.split('\n').slice(-3)).toEqual([startWords.agentNative, '', line])
+      expect(ran.code).toBe(usual)
+      const connected = await start(own, app, ['--connect'], false)
+      expect(connected.out.split('\n').at(-1)).toBe(line)
+      expect((await start(own, app, ['--connect', '--json'], false)).json().connect.mcp).toEqual([{ agent, file, tools: 'left', said: line }])
+      expect((await start(own, app, ['--json'])).json().offer[0].tools).toEqual({ is: 'other', file, key })
+      expect(await readFile(file, 'utf8')).toBe(texts[agent])
+      expect(await readdir(path.dirname(file))).toEqual([path.basename(file)])
+    }
+    expect(answerTyped).not.toHaveBeenCalled()
+  })
+
+  it('a key that only looks like ours is another server: the question comes, and a yes leaves that key as it was', async () => {
+    const theirs = `${TECH.mcpKey.written}${String.fromCharCode(0x200b)}`
+    const own = await has('kiro', JSON.stringify({ mcpServers: { [theirs]: { command: 'theirs' } } }))
+    answers('y')
+    const ran = await start(own, kiro)
+    expect(asks(ran)).toBe(toolsAsked(own, 'kiro'))
+    expect(JSON.parse(await readFile(fileOf(own, 'kiro'), 'utf8'))).toEqual({ mcpServers: { [theirs]: { command: 'theirs' }, ...ENTRY.mcpServers } })
+  })
+
+  it.each([
+    ['is no JSON', 'this command cannot tell where its MCP servers are set', async (file: string) => writeFile(file, '{"mcpServers": {')],
+    ['holds mcpServers that is no object', 'this command cannot tell where its MCP servers are set', async (file: string) => writeFile(file, '{"mcpServers": []}')],
+    ['is a link', 'it is not a plain file of your own', async (file: string) => symlink(path.join(root, 'elsewhere.json'), file)],
+    ['is a named pipe', 'it is not a plain file of your own', async (file: string) => void execFileSync('mkfifo', [file])],
+    ['is larger than 1 MiB', 'it is larger than 1 MiB', async (file: string) => writeFile(file, `{"pad": "${'x'.repeat(1024 * 1024)}"}`)],
+    ['is read-only', 'it is read-only', async (file: string) => writeFile(file, '{}', { mode: 0o444 })],
+  ])('a file that %s is left as it is: nothing is asked, and one line under an empty line says why and the command for later', async (_, why, lay) => {
+    const own = await has('kiro')
+    const file = fileOf(own, 'kiro')
+    await mkdir(path.dirname(file))
+    await lay(file)
+    const was = await lstat(file)
+    const ran = await start(own, kiro)
+    expect(asks(ran)).toBe('')
+    expect(ran.out.split('\n').slice(-3)).toEqual([startWords.agentNative, '', `${file} was left as it is: ${why}. To see how to add the tools (MCP) of Kiro CLI: ${later('kiro')}`])
+    expect(ran.code).toBe(usual)
+    expect(answerTyped).not.toHaveBeenCalled()
+    const now = await lstat(file)
+    expect([now.ino, now.size, now.mtimeMs]).toEqual([was.ino, was.size, was.mtimeMs])
+    expect(await readdir(homeOf(own))).toEqual(['.kiro'])
+  })
+
+  it('a read-only file of either agent is left with --connect too: one line each says so, --json says left with the line, and no byte and no mode changes', async () => {
+    const own = await person()
+    const texts = { codex: 'model = "o3"\n', kiro: '{}' }
+    for (const agent of ['codex', 'kiro'] as const) {
+      await mkdir(path.dirname(fileOf(own, agent)), { recursive: true })
+      await writeFile(fileOf(own, agent), texts[agent], { mode: 0o444 })
+    }
+    const lines = (['codex', 'kiro'] as const).map((agent) => `${fileOf(own, agent)} was left as it is: it is read-only. To see how to add the tools (MCP) of ${NAMES[agent]}: ${later(agent)}`)
+    const said = await start(own, three, ['--connect'], false)
+    expect(said.out.split('\n').slice(-2)).toEqual(lines)
+    const json = (await start(own, three, ['--connect', '--json'], false)).json()
+    expect(json.connect.mcp).toEqual((['codex', 'kiro'] as const).map((agent, at) => ({ agent, file: fileOf(own, agent), tools: 'left', said: lines[at] })))
+    expect((await start(own, three, ['--json'])).json().offer.map((agent: { tools?: unknown }) => agent.tools)).toEqual([undefined, { is: 'left', file: fileOf(own, 'codex'), why: 'readOnly' }, { is: 'left', file: fileOf(own, 'kiro'), why: 'readOnly' }])
+    for (const agent of ['codex', 'kiro'] as const) {
+      expect(await readFile(fileOf(own, agent), 'utf8')).toBe(texts[agent])
+      expect((await stat(fileOf(own, agent))).mode & 0o777).toBe(0o444)
+      expect(await readdir(path.dirname(fileOf(own, agent)))).toEqual([path.basename(fileOf(own, agent))])
+    }
+  })
+
+  it('a file that changed between the question and the yes gets nothing, and one line says that it is not as it was shown', async () => {
+    const own = await has('kiro', '{}')
+    const file = fileOf(own, 'kiro')
+    const edited = '{"mcpServers": {"mine": {}}}'
+    vi.mocked(answerTyped).mockImplementationOnce(async () => {
+      await writeFile(file, edited)
+      return 'y'
+    })
+    const ran = await start(own, kiro)
+    expect(ran.out.split('\n').at(-1)).toBe(`${file} is not as it was shown. Nothing was written. To see how to add the entry: ${later('kiro')}`)
+    expect(await readFile(file, 'utf8')).toBe(edited)
+    expect(ran.code).toBe(usual)
+  })
+
+  it('while another start adds in the folder of the agent, a yes writes nothing: one line names the file that says so and what to do where no other start runs; --connect says the same, and --json carries the line', async () => {
+    const own = await has('codex', 'model = "o3"\n')
+    const file = fileOf(own, 'codex')
+    const mark = path.join(path.dirname(file), `${process.ppid}.${NAME.command}-adds`)
+    await writeFile(mark, '')
+    const line = `Nothing was written to ${file}: another start may be adding to it right now, as ${mark} is there. If no other start is running, delete that file and start again.`
+    answers('y')
+    const ran = await start(own, codex)
+    expect(ran.out.split('\n').at(-1)).toBe(line)
+    expect(ran.code).toBe(usual)
+    expect((await start(own, codex, ['--connect'], false)).out.split('\n').at(-1)).toBe(line)
+    expect((await start(own, codex, ['--connect', '--json'], false)).json().connect.mcp).toEqual([{ agent: 'codex', file, tools: 'refused', said: line }])
+    expect(await readFile(file, 'utf8')).toBe('model = "o3"\n')
+    expect((await readdir(path.dirname(file))).sort()).toEqual([path.basename(mark), 'config.toml'].sort())
+  })
+
+  it('where the system refuses the write, one line of the app’s own says so with the command for later, and start ends as ever', async () => {
+    const own = await has('codex', 'model = "o3"\n')
+    const folder = path.dirname(fileOf(own, 'codex'))
+    await chmod(folder, 0o500)
+    answers('y')
+    try {
+      const ran = await start(own, codex)
+      expect(ran.out.split('\n').at(-1)).toBe(`Could not write to ${fileOf(own, 'codex')}, so nothing was written. To see how to add the entry: ${later('codex')}`)
+      expect(ran.code).toBe(usual)
+    } finally {
+      await chmod(folder, 0o700)
+    }
+    expect(await readFile(fileOf(own, 'codex'), 'utf8')).toBe('model = "o3"\n')
+  })
+
+  it('a file that is not there beside the folder of the agent would be made: the question says so, and a yes makes it with the one entry', async () => {
+    const own = await has('kiro')
+    const file = fileOf(own, 'kiro')
+    answers('y')
+    const ran = await start(own, kiro)
+    expect(asks(ran)).toBe(toolsAsked(own, 'kiro', true))
+    expect(asks(ran)).toContain(`\nIt would make ${file} with one entry, superglass.\n`)
+    expect(JSON.parse(await readFile(file, 'utf8'))).toEqual(ENTRY)
+  })
+
+  it('where the agent has no folder in the home, and where the variable that moves its folder is set, nothing is asked and nothing is written', async () => {
+    const none = await person()
+    expect((await arch3d(none, ['skill', 'install', '--target', 'codex'])).code).toBe(EXIT.ok)
+    saysAsToday(await start(none, codex))
+    expect(await readdir(homeOf(none))).toEqual(['.agents'])
+    const moved = await has('kiro', '{}')
+    saysAsToday(await arch3d(moved, ['start', '--dir', kiro.dir], { env: { SUPERGLASS_PORT: String(kiro.server.port), KIRO_HOME: path.join(root, 'elsewhere') }, terminal: true }))
+    expect(await readFile(fileOf(moved, 'kiro'), 'utf8')).toBe('{}')
+    expect(answerTyped).not.toHaveBeenCalled()
+  })
+
+  it('with nobody to ask (a pipe) and with --no-connect nothing is asked, nothing is written and nothing is kept: start says what it says today', async () => {
+    const own = await has('kiro', '{}')
+    const piped = await start(own, kiro, [], false)
+    expect(piped.all).not.toContain('Add it?')
+    expect([piped.out.split('\n').at(-1), piped.code]).toEqual([startWords.agentNative, usual])
+    saysAsToday(await start(own, kiro, ['--no-connect']))
+    expect(answerTyped).not.toHaveBeenCalled()
+    expect(await readFile(fileOf(own, 'kiro'), 'utf8')).toBe('{}')
+    expect(await readdir(homeOf(own))).toEqual(['.kiro'])
+  })
+
+  it('--connect adds the entry for each agent without a question, through a pipe too, says the same lines, and --json says what was done for the tools', async () => {
+    const own = await person()
+    await mkdir(path.join(homeOf(own), '.kiro'))
+    await mkdir(path.join(homeOf(own), '.codex'))
+    const json = (await start(own, three, ['--connect', '--json'], false)).json()
+    expect(json.connect).toMatchObject({ agent: 'claude', skill: 'installed' })
+    expect(json.connect.mcp).toEqual([
+      { agent: 'codex', file: fileOf(own, 'codex'), tools: 'added' },
+      { agent: 'kiro', file: fileOf(own, 'kiro'), tools: 'added' },
+    ])
+    expect(json.offer).toBeUndefined()
+    expect(JSON.parse(await readFile(fileOf(own, 'kiro'), 'utf8'))).toEqual(ENTRY)
+    expect(await readFile(fileOf(own, 'codex'), 'utf8')).toBe(`${entryLines('codex', ENTRY).join('\n')}\n`)
+
+    const other = await person()
+    await mkdir(path.join(homeOf(other), '.kiro'))
+    const said = await start(other, three, ['--connect'], false)
+    expect(said.out.split('\n').slice(-2)).toEqual([say.others([{ name: 'Codex CLI', id: 'codex', update: false }, { name: 'Kiro CLI', id: 'kiro', update: false }]), say.toolsAdded('Kiro CLI', fileOf(other, 'kiro'))])
+    expect(said.out).toContain(`\n${say.tools('claude')}\n`)
+    expect(answerTyped).not.toHaveBeenCalled()
+  })
+
+  it('--json alone asks nothing and writes nothing, at a terminal too: the object gains offer, which says for each agent found what stands of the skill and of the tools and what a yes would write and where', async () => {
+    const own = await has('kiro', '{}')
+    const json = (await start(own, kiro, ['--json'])).json()
+    expect(json.offer).toEqual([{ agent: 'kiro', name: 'Kiro CLI', skill: { is: 'current', dir: skillOf(own, 'kiro') }, tools: { is: 'missing', file: fileOf(own, 'kiro'), entry: entryLines('kiro', ENTRY) } }])
+    expect(json.connect).toBeUndefined()
+    const all = await person()
+    await mkdir(path.dirname(fileOf(all, 'codex')), { recursive: true })
+    await writeFile(fileOf(all, 'codex'), 'mcp_servers = {}\n')
+    expect((await start(all, three, ['--json'])).json().offer).toEqual([
+      { agent: 'claude', name: 'Claude Code', skill: { is: 'missing', dir: skillOf(all), files } },
+      { agent: 'codex', name: 'Codex CLI', skill: { is: 'missing', dir: skillOf(all, 'codex'), files }, tools: { is: 'left', file: fileOf(all, 'codex'), why: 'form' } },
+      { agent: 'kiro', name: 'Kiro CLI', skill: { is: 'missing', dir: skillOf(all, 'kiro'), files } },
+    ])
+    expect((await start(own, kiro, ['--json', '--no-connect'])).json().offer).toBeUndefined()
+    expect(answerTyped).not.toHaveBeenCalled()
+    expect(await readFile(fileOf(own, 'kiro'), 'utf8')).toBe('{}')
+    expect(await readdir(homeOf(all))).toEqual(['.codex'])
+  })
+
+  it('at one start the question of the skill comes first and its answer is said before the questions of the tools, one for Codex CLI and one for Kiro CLI: a no to one holds back no other, and the line of the tools of today is said for Claude Code alone, with its own command', async () => {
+    const own = await person()
+    await mkdir(path.join(homeOf(own), '.kiro'))
+    await mkdir(path.join(homeOf(own), '.codex'))
+    answers('n')
+    answers('y')
+    answers('')
+    const ran = await start(own, three)
+    expect(asks(ran)).toBe([question('Claude Code', MISSING, skillOf(own)), toolsAsked(own, 'codex', true), toolsAsked(own, 'kiro', true)].join('\n'))
+    const said = [
+      question('Claude Code', MISSING, skillOf(own)),
+      say.saidNo('claude', false, true),
+      `For its tools (MCP), run: ${entryForms(ENTRY, 'user').claude}`,
+      say.others([{ name: 'Codex CLI', id: 'codex', update: false }, { name: 'Kiro CLI', id: 'kiro', update: false }]),
+      toolsAsked(own, 'codex', true),
+      say.toolsAdded('Codex CLI', fileOf(own, 'codex')),
+      toolsAsked(own, 'kiro', true),
+      say.toolsSaidNo('kiro', true),
+    ]
+    expect(ran.all.endsWith(said.join('\n'))).toBe(true)
+    expect(ran.all).not.toContain(say.tools('codex'))
+    expect(ran.all).not.toContain(say.tools('kiro'))
+    expect(answerTyped).toHaveBeenCalledTimes(3)
+    expect(await declined(own)).toEqual({ declined: { skill: true, 'tools-kiro': true } })
+    expect(await readFile(fileOf(own, 'codex'), 'utf8')).toBe(`${entryLines('codex', ENTRY).join('\n')}\n`)
+    expect(await readdir(path.join(homeOf(own), '.kiro'))).toEqual([])
+    expect(ran.code).toBe(usual)
+  })
+
+  it('where the input ended at the question of the skill (Ctrl+D, a terminal that closed), no question of the tools is put: one line says that nothing more is asked, nothing is kept for any question, and the next start asks again', async () => {
+    const own = await person()
+    await mkdir(path.join(homeOf(own), '.kiro'))
+    await mkdir(path.join(homeOf(own), '.codex'))
+    noAnswer(true)
+    const ran = await start(own, three)
+    expect(asks(ran)).toBe(question('Claude Code', MISSING, skillOf(own)))
+    expect(ran.out.split('\n').slice(-4)).toEqual([
+      say.saidNo('claude', false, false),
+      say.tools('claude'),
+      say.others([{ name: 'Codex CLI', id: 'codex', update: false }, { name: 'Kiro CLI', id: 'kiro', update: false }]),
+      'The input has ended, so nothing more is asked.',
+    ])
+    expect(ran.out).not.toContain('This question will not come again.')
+    expect(answerTyped).toHaveBeenCalledTimes(1)
+    expect(await readdir(homeOf(own))).toEqual(['.codex', '.kiro'])
+    expect(ran.code).toBe(usual)
+    vi.mocked(inputEnded).mockReturnValue(false)
+    expect(asks(await start(own, three))).toBe([question('Claude Code', MISSING, skillOf(own)), toolsAsked(own, 'codex', true), toolsAsked(own, 'kiro', true)].join('\n'))
+  })
+
+  it('a question that nobody answered keeps nothing, for the skill and for the tools: what came at it was thrown away, or the input ended at it; the line says the command for later and not that the question will not come again, the questions after one that was thrown away are put, and the next start asks again', async () => {
+    const own = await person()
+    await mkdir(path.join(homeOf(own), '.kiro'))
+    await mkdir(path.join(homeOf(own), '.codex'))
+    const all = [question('Claude Code', MISSING, skillOf(own)), toolsAsked(own, 'codex', true), toolsAsked(own, 'kiro', true)].join('\n')
+    noAnswer()
+    noAnswer()
+    noAnswer(true)
+    const ran = await start(own, three)
+    expect(asks(ran)).toBe(all)
+    expect(ran.all).toContain(`\n${say.saidNo('claude', false, false)}\n`)
+    expect(ran.all).toContain(`\n${say.toolsSaidNo('codex', false)}\n`)
+    expect(ran.out.split('\n').at(-1)).toBe(say.toolsSaidNo('kiro', false))
+    expect(say.toolsSaidNo('kiro', false)).toBe(`Nothing was written. To see how to add it later: ${later('kiro')}`)
+    expect(ran.out).not.toContain('This question will not come again.')
+    expect(await readdir(homeOf(own))).toEqual(['.codex', '.kiro'])
+    expect([await readdir(path.join(homeOf(own), '.codex')), await readdir(path.join(homeOf(own), '.kiro'))]).toEqual([[], []])
+    vi.mocked(inputEnded).mockReturnValue(false)
+    answers('')
+    answers('n')
+    answers('no')
+    expect(asks(await start(own, three))).toBe(all)
+    expect(await declined(own)).toEqual({ declined: { skill: true, 'tools-codex': true, 'tools-kiro': true } })
+  })
+
+  it('in the two refusals of start nothing is asked for the tools and nothing is written', async () => {
+    const own = await has('kiro', '{}')
+    for (const args of [['start', '--dir', path.join(root, 'another-folder')], ['start', '--dir', kiro.dir, '--port', '0']]) {
+      const ran = await arch3d(own, args, { env: { SUPERGLASS_PORT: String(kiro.server.port) }, terminal: true })
+      expect(ran.code).toBe(EXIT.refused)
+      expect(asks(ran)).toBe('')
+    }
+    expect(answerTyped).not.toHaveBeenCalled()
+    expect(await readFile(fileOf(own, 'kiro'), 'utf8')).toBe('{}')
+  })
+
+  it('the help of start, the page of the command line, SECURITY.md and the changelog say the question of the tools, the two files, that each write is asked, and the command for Claude Code', async () => {
+    const page = async (file: string): Promise<string> => (await readFile(new URL(`../../${file}`, import.meta.url), 'utf8')).replace(/\s+/g, ' ')
+    const help = (await arch3d(root, ['start', '--help'])).out.replace(/\s+/g, ' ')
+    expect(help).toContain('Then it asks, for Kiro CLI and for Codex CLI, whether to add the Superglass tools (MCP) where that agent\'s own file of MCP servers lacks them (~/.kiro/settings/mcp.json, ~/.codex/config.toml): it shows the file and the one entry, and adds only that entry after you type y and Enter. For Claude Code it prints the command that adds them.')
+    expect(help).toContain('--no-connect do not offer the skill or the tools at this run; it wins over --connect')
+    const cli = await page('docs/cli.md')
+    expect(cli).toContain('Kiro CLI keeps its MCP servers in `~/.kiro/settings/mcp.json`, Codex CLI in `~/.codex/config.toml`.')
+    expect(cli).toContain('The question shows the file and the one entry that it would add (`mcpServers.superglass` for Kiro CLI, `[mcp_servers.superglass]` for Codex CLI). After you type `y` and Enter it adds that entry. Every other entry in the file stays as it is, in its order; blanks inside an empty `{}` of `mcp.json` may go.')
+    expect(cli).not.toContain('everything else in the file')
+    expect(cli).toContain('For Claude Code it writes nothing and prints the command that adds the tools for every folder: `claude mcp add` with `--scope user`.')
+    const security = await page('SECURITY.md')
+    expect(security).toContain('`superglass start` adds one entry, for the Superglass tools, to such a file only after you type `y` and Enter, or with `--connect`.')
+    expect(security).toContain('the server reads the file where Kiro CLI and Codex CLI keep their MCP servers (`~/.kiro/settings/mcp.json`, `~/.codex/config.toml`). It says yes or no and writes nothing.')
+    expect(security).toContain('It reads and writes nothing of Claude Code\'s settings.')
+    const changes = await page('docs/changelog.md')
+    expect(changes).toContain('- At a terminal, `superglass start` now also offers to add the Superglass tools (MCP) for Kiro CLI and Codex CLI.')
+  })
+})
+
+describe('the pages on the tools for Kiro CLI and Codex CLI', () => {
+  const page = async (file: string): Promise<string> => (await readFile(new URL(`../../${file}`, import.meta.url), 'utf8')).replace(/\s+/g, ' ')
+  /** How the pages say the name of the small file that an addition keeps: the number of its process, then a word that ends so. */
+  const MARK_NAMED = 'its name begins with a number and ends in `-adds`'
+
+  it('the small file is named as the pages say', async () => {
+    const own = await person()
+    const folder = path.join(homeOf(own), '.codex')
+    await mkdir(folder)
+    await writeFile(path.join(folder, 'config.toml'), '')
+    const mark = path.join(folder, `${process.ppid}.${NAME.command}-adds`)
+    await writeFile(mark, '')
+    const codex = await appWith(['codex'])
+    expect((await start(own, codex, ['--connect'], false)).out.split('\n').at(-1)).toBe(say.toolsBusy(path.join(folder, 'config.toml'), mark))
+    expect(path.basename(mark)).toMatch(/^[1-9][0-9]*\..*-adds$/)
+  })
+
+  it('SECURITY.md says what a yes makes, that --connect shows nothing first, the short-lived files, which files are left, and where nothing is offered', async () => {
+    const security = await page('SECURITY.md')
+    for (const sentence of [
+      'At a terminal it shows the file and the entry first; `--connect` writes without showing them.',
+      'Where the file is not there, it is made, and for Kiro CLI the folder `~/.kiro/settings` with it.',
+      `While it adds the entry, \`start\` keeps a small file of its own in that agent's folder (\`~/.kiro\` or \`~/.codex\`; ${MARK_NAMED}). For Kiro CLI it writes the new text to a second file beside \`mcp.json\` (\`mcp.json.<letters>.new\`), which then takes its place. Both are gone when it is done.`,
+      "It leaves a file as it is, and says so in one line, where the file is not a plain file of your own (a link, say), is read-only, is larger than 1 MiB, sets its MCP servers in a way that `start` cannot tell, or already holds, under the key of that entry, something that does not run this app's command.",
+      'Where `KIRO_HOME` or `CODEX_HOME` is set, `start` offers nothing for that agent, and the server says nothing of it.',
+      'Where no home folder is known (`HOME` is empty or is not a full path), `start` and the server look at none of these files and folders of an agent, and `start` writes none.',
+      'A question that nobody answered (Ctrl+D, a closed terminal) is not kept as a no.',
+    ]) {
+      expect(security).toContain(sentence)
+    }
+    expect(security).not.toContain('It shows the file and the entry first, and')
+    expect(security).toContain('`--connect` writes without showing them. Every other entry in the file stays as it is, in its order; blanks inside an empty `{}` of `mcp.json` may go.')
+    expect(security).not.toContain('everything else in the file')
+  })
+
+  it('the page of the command line says the same, and when the line of a file that was left comes', async () => {
+    const cli = await page('docs/cli.md')
+    for (const sentence of [
+      'Where the file is not there, the question says that a yes makes it; for Kiro CLI a yes makes the folder `~/.kiro/settings` too.',
+      'If you say no, it keeps that for this agent and does not ask again; a question that nobody answered (Ctrl+D, a closed terminal) is not a no.',
+      `While it adds, \`start\` keeps a small file of its own in the agent's folder (\`~/.kiro\` or \`~/.codex\`; ${MARK_NAMED}), and for Kiro CLI it writes the new text to a second file beside \`mcp.json\` (\`mcp.json.<letters>.new\`), which then takes its place. Both are gone when it is done.`,
+      'A file that it cannot add to safely stays as it is: a link, a read-only file, a file larger than 1 MiB, or a file where it cannot tell how the MCP servers are set (an `mcp.json` that is not JSON, say).',
+      "So does a file that already has an entry under that key that does not run this app's command.",
+      'One line says so and gives the command that shows the entry. That line comes at every start, at a terminal and with `--connect`, until the file is put right; at a terminal it does not come once you have said no for that agent.',
+      'Where `KIRO_HOME` or `CODEX_HOME` is set, `start` offers nothing for that agent.',
+      '`--connect` adds the entries without a question and without showing them first: the lines it prints name each file.',
+    ]) {
+      expect(cli).toContain(sentence)
+    }
+  })
+
+  it('the line of a file that was left comes at every start at a terminal and with --connect, and no longer at a terminal once a no is kept for that agent', async () => {
+    const kiro = await appWith(['kiro'])
+    const own = await person()
+    expect((await arch3d(own, ['skill', 'install', '--target', 'kiro'])).code).toBe(EXIT.ok)
+    const file = path.join(homeOf(own), ...MCP_FILES.kiro.file)
+    await mkdir(path.dirname(file), { recursive: true })
+    await writeFile(file, 'no JSON')
+    const line = say.toolsLeft('Kiro CLI', 'kiro', file, 'form')
+    for (const more of [[], [], ['--connect']]) expect((await start(own, kiro, more)).out.split('\n').at(-1)).toBe(line)
+    expect(keepNo(homeOf(own), 'tools-kiro')).toBe(true)
+    expect((await start(own, kiro)).out.split('\n').at(-1)).toBe(startWords.agentNative)
+    expect((await start(own, kiro, ['--connect'])).out.split('\n').at(-1)).toBe(line)
+    expect(await readFile(file, 'utf8')).toBe('no JSON')
+  })
+})
+
+describe('where no home folder is known', () => {
+  let three: App
+
+  beforeAll(async () => {
+    three = await appWith(['claude', 'codex', 'kiro'])
+  })
+
+  /** A person whose home is named by a path from the folder that the rows run in, as a home that is no whole path is; the folders of Kiro CLI and Codex CLI stand there. */
+  async function nowhere(): Promise<{ own: string; named: string }> {
+    const own = await person()
+    await mkdir(path.join(homeOf(own), '.kiro'))
+    await mkdir(path.join(homeOf(own), '.codex'))
+    return { own, named: path.relative(process.cwd(), own) }
+  }
+
+  const started = (own: string, named: string, more: string[] = [], terminal = true): ReturnType<typeof arch3d> =>
+    arch3d(named, ['start', '--dir', three.dir, ...more], { cwd: own, env: { SUPERGLASS_PORT: String(three.server.port) }, terminal })
+
+  /** What stands in the home: the two folders of the agents, and nothing in them. */
+  async function untouched(own: string): Promise<void> {
+    expect(await readdir(homeOf(own))).toEqual(['.codex', '.kiro'])
+    expect([await readdir(path.join(homeOf(own), '.codex')), await readdir(path.join(homeOf(own), '.kiro'))]).toEqual([[], []])
+  }
+
+  it('start says so in one line under its own lines: at a terminal nothing is asked, through a pipe and with --connect nothing is written, and the home stays as it was', async () => {
+    const { own, named } = await nowhere()
+    expect(say.noHome).toBe('No home folder is known (HOME is empty or is not a full path), so nothing was looked at or written for an agent.')
+    for (const [more, terminal] of [[[], true], [[], false], [['--connect'], true], [['--connect'], false]] as const) {
+      const ran = await started(own, named, [...more], terminal)
+      expect(ran.out.split('\n').slice(-3)).toEqual([startWords.agentNative, '', say.noHome])
+      expect(ran.all).not.toContain('Type y and Enter')
+      expect(ran.code).toBe(usual)
+      await untouched(own)
+    }
+    expect(answerTyped).not.toHaveBeenCalled()
+  })
+
+  it('--json alone says no offer, and with --connect it says that no agent was written for, with the line', async () => {
+    const { own, named } = await nowhere()
+    const looked = (await started(own, named, ['--json'])).json()
+    expect(looked.offer).toBeUndefined()
+    expect(looked.connect).toBeUndefined()
+    expect((await started(own, named, ['--json', '--connect'], false)).json().connect).toEqual({ agent: null, said: say.noHome })
+    await untouched(own)
+  })
+
+  it('where no agent is found, or --no-connect is given, start says no line of it', async () => {
+    const { own, named } = await nowhere()
+    for (const ran of [await arch3d(named, ['start', '--dir', none.dir], { cwd: own, env: { SUPERGLASS_PORT: String(none.server.port) }, terminal: true }), await started(own, named, ['--no-connect'])]) {
+      expect(ran.out.split('\n').at(-1)).toBe(startWords.agentNative)
+      expect(asks(ran)).toBe('')
+    }
+    await untouched(own)
+  })
+
+  it('"skill install" for an agent by its name writes nothing and says how to name a folder', async () => {
+    const { own, named } = await nowhere()
+    const ran = await arch3d(named, ['skill', 'install', '--target', 'kiro'], { cwd: own })
+    expect(ran.code).toBe(EXIT.unavailable)
+    expect(ran.err).toContain('No home folder is known (HOME is empty or is not a full path), so there is no folder to install the skill into. Name one: --target <folder>')
+    await untouched(own)
+  })
+
+  it('no is neither kept nor read as kept', async () => {
+    const { own, named } = await nowhere()
+    expect(keepNo(homeOf(named), 'skill')).toBe(false)
+    await untouched(own)
+    expect(keepNo(homeOf(own), 'skill')).toBe(true)
+    expect([saidNo(homeOf(own), 'skill'), saidNo(homeOf(named), 'skill')]).toEqual([true, false])
   })
 })

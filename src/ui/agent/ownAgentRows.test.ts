@@ -81,7 +81,7 @@ describe('the three faces of a row', () => {
       'Teaches your agent when and how to use Superglass. If it is already installed, the command says so and changes nothing.',
       "Gives your agent the Superglass tools while this app runs. Put this entry in your agent's MCP settings. To check, ask your agent which Superglass tools it has.",
     ])
-    expect(ownAgentRows(found('kiro', false, false), 'kiro')[1].says).toBe("Gives Kiro the Superglass tools while this app runs. Put this entry in your agent's MCP settings.")
+    expect(ownAgentRows(found('kiro', false, false), 'kiro')[1].says).toBe('Gives Kiro the Superglass tools while this app runs. Put this entry in ~/.kiro/settings/mcp.json.')
     expect(ownAgentRows(found('agents', true, true), 'agents').map((row) => row.says)).toEqual(['The skill is installed for your agent.', 'Your agent has the Superglass tools.'])
   })
 

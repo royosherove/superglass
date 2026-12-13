@@ -1,3 +1,5 @@
+import { noAnswerWords } from '../../src/api/agentAnswer'
+import type { TurnCounts } from '../../src/api/agentAnswer'
 import { TECH } from '../../src/name.mjs'
 import { brief, describeFailure, describeToolCall, diagramMade, lookOf, makesDiagram } from './activity'
 import type { Activity, ActivityKind, Look } from './activity'
@@ -53,6 +55,11 @@ function subAgentEnded(started: Activity, how: string): string {
   return started.line.replace(/^(A sub-agent: )?started a sub-agent(?: in the background)?/i, (_match, nested: string | undefined) => (nested ? `${nested}its sub-agent ${how}` : `The sub-agent ${how}`))
 }
 
+/** Whether a text holds anything that a person can read: blanks, line breaks and marks of no width are not. */
+function canBeRead(text: string): boolean {
+  return /[^\s\p{Z}\p{C}]/u.test(text)
+}
+
 /**
  * Claude Code's `--output-format stream-json` (one JSON object per line):
  * `system/init` carries the session id; `stream_event` the answer as it is written (with
@@ -64,11 +71,16 @@ function subAgentEnded(started: Activity, how: string): string {
  * background is different: its call returns at once ("launched") while it works on, and its end comes later
  * as `system/task_notification` with the id of the call. Which kind it is shows in the call's input
  * (`run_in_background`) and in `system/task_started` (`is_backgrounded`).
+ *
+ * A turn that ends well without a word that a person can read is answered by the app's own sentence of what it
+ * did: the lines this parser gave the chat, counted, and nothing of their words. Where the turn changed nothing
+ * the sentence is the reason it did not finish; where it changed something the sentence is its answer.
  */
 function claudeParser(sink: Sink): StreamParser {
   let buffer = ''
   let partial = false
   let wrote = false
+  let answered = false
   let endsLine = true
   let pendingBreak = false
   const calls = new Map<string, Activity>()
@@ -78,6 +90,15 @@ function claudeParser(sink: Sink): StreamParser {
   const creating = new Set<string>()
   /** The calls for a message's pictures, the agent's own and a sub-agent's, by id: which message each asked for. */
   const looks = new Map<string, Look>()
+  const counts: TurnCounts = { steps: 0, failed: 0, changed: false }
+
+  /** One line for the chat, counted: a line that says a thing did not work changes nothing. */
+  const step = (line: string, kind: ActivityKind, worked: boolean, diagram?: string, look?: Look): void => {
+    counts.steps += 1
+    if (!worked) counts.failed += 1
+    else if (kind === 'add' || kind === 'change' || kind === 'remove') counts.changed = true
+    sink.activity(line, kind, diagram, look)
+  }
 
   const write = (text: string): void => {
     if (text === '') return
@@ -85,6 +106,7 @@ function claudeParser(sink: Sink): StreamParser {
     const lead = pendingBreak && wrote && !endsLine ? '\n\n' : ''
     pendingBreak = false
     wrote = true
+    answered ||= canBeRead(text)
     endsLine = text.endsWith('\n')
     sink.text(lead + text)
   }
@@ -107,7 +129,7 @@ function claudeParser(sink: Sink): StreamParser {
           if (described.kind === 'agent' && isRecord(block.input) && block.input.run_in_background === true) background.add(block.id)
         }
         // A sub-agent takes a while: say that it started. Everything else is said once it is done.
-        if (described.kind === 'agent') sink.activity(call.line, call.kind)
+        if (described.kind === 'agent') step(call.line, call.kind, true)
       } else if (block.type === 'tool_result' && typeof block.tool_use_id === 'string') {
         const call = calls.get(block.tool_use_id)
         if (!call) continue
@@ -122,14 +144,14 @@ function claudeParser(sink: Sink): StreamParser {
           // The chat already has this sub-agent's "started" line, so its failing is said as its end is said
           // everywhere else, with the reason it gave: "The sub-agent did not finish: … (…)".
           const why = brief(resultText(block.content), 200)
-          sink.activity(`${subAgentEnded(call, 'did not finish')}${why ? ` (${why})` : ''}`, 'agent')
+          step(`${subAgentEnded(call, 'did not finish')}${why ? ` (${why})` : ''}`, 'agent', false)
         } else if (block.is_error === true) {
           const failed = describeFailure(call, resultText(block.content))
-          sink.activity(failed.line, failed.kind, undefined, look)
+          step(failed.line, failed.kind, false, undefined, look)
         } else if (call.kind === 'agent') {
-          sink.activity(subAgentEnded(call, 'finished'), 'agent')
+          step(subAgentEnded(call, 'finished'), 'agent', true)
         } else {
-          sink.activity(call.line, call.kind, made, look)
+          step(call.line, call.kind, true, made, look)
         }
       }
     }
@@ -148,7 +170,7 @@ function claudeParser(sink: Sink): StreamParser {
       if (typeof event.session_id === 'string') sink.session(event.session_id)
       const servers = Array.isArray(event.mcp_servers) ? event.mcp_servers.filter(isRecord) : []
       const tools = servers.find((server) => typeof server.name === 'string' && TECH.mcpKey.read.includes(server.name))
-      if (tools && tools.status !== 'connected') sink.activity(`${TOOLS_NOT_STARTED} (${brief(tools.status, 30)})`, 'other')
+      if (tools && tools.status !== 'connected') step(`${TOOLS_NOT_STARTED} (${brief(tools.status, 30)})`, 'other', false)
     } else if (event.type === 'system' && event.subtype === 'task_started' && typeof event.tool_use_id === 'string') {
       if (event.is_backgrounded === true) background.add(event.tool_use_id)
     } else if (event.type === 'system' && event.subtype === 'task_notification' && typeof event.tool_use_id === 'string') {
@@ -157,7 +179,7 @@ function claudeParser(sink: Sink): StreamParser {
       if (!call || !background.has(event.tool_use_id)) return
       calls.delete(event.tool_use_id)
       background.delete(event.tool_use_id)
-      sink.activity(subAgentEnded(call, event.status === 'completed' ? 'finished' : event.status === 'stopped' ? 'was stopped' : 'did not finish'), 'agent')
+      step(subAgentEnded(call, event.status === 'completed' ? 'finished' : event.status === 'stopped' ? 'was stopped' : 'did not finish'), 'agent', event.status === 'completed')
     } else if (event.type === 'stream_event' && isRecord(event.event)) {
       partial = true
       if (fromSubAgent) return
@@ -171,7 +193,11 @@ function claudeParser(sink: Sink): StreamParser {
       const failed = event.is_error === true || (typeof event.subtype === 'string' && event.subtype !== 'success')
       if (!failed) {
         if (!wrote && said) write(said)
-        sink.result(true)
+        // Where nothing was changed the person can ask again; where something was, asking again would do it twice.
+        const unanswered = !answered && !canBeRead(said)
+        if (unanswered && counts.changed) write(noAnswerWords(counts))
+        if (unanswered && !counts.changed) sink.result(false, noAnswerWords(counts))
+        else sink.result(true)
         return
       }
       const reason = event.subtype === 'error_max_turns' ? 'it took more steps than it is allowed in one turn' : said || (typeof event.subtype === 'string' ? event.subtype.replace(/_/g, ' ') : 'it did not say why')

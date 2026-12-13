@@ -3137,7 +3137,8 @@ curl http://127.0.0.1:4317/api/connect
   "home": "/path/to/home",
   "command": { "script": "/path/to/superglass/cli/bin.js", "built": true },
   "entry": { "mcpServers": { "arch3d": { "command": "node", "args": ["/path/to/superglass/cli/bin.js", "mcp", "--server", "http://127.0.0.1:4317"] } } },
-  "skill": { "folder": "/path/to/superglass/skills/superglass", "address": "http://127.0.0.1:4317/api/skill" },
+  "skill": { "folder": "/path/to/superglass/skills/superglass", "address": "http://127.0.0.1:4317/api/skill", "found": { "claude": true, "kiro": false } },
+  "mcp": { "found": { "kiro": true, "codex": false } },
   "open": [{ "id": "checkout", "name": "Checkout", "tabs": 1 }],
   "live": true
 }
@@ -3150,7 +3151,8 @@ curl http://127.0.0.1:4317/api/connect
 | `workspace`, `home` | the workspace folder; the home folder of the user the server runs as (the app draws a folder under it from `~`) |
 | `command` | the command line of this installation (`node "<script>" …` runs it from any folder) and whether it has been built |
 | `entry` | the MCP entry that attaches to this server: its `args` carry `--server` and the address. It stands under the key that every version of the app reads; the dialog, `superglass connect-agent` and `superglass mcp --config` give it under `mcpServers.superglass` |
-| `skill` | the folder of [the agent skill](cli.md#the-agent-skill) in the installation, and where this server hands its files out |
+| `skill` | the folder of [the agent skill](cli.md#the-agent-skill) in the installation, and where this server hands its files out. `skill.found` says for Claude Code, Kiro and Codex whether the skill is in that agent's folder of the home: `true` where it is, `false` where the agent has its folder there with no skill in it, and no word where the agent has no folder there or something else stands in the skill's place |
+| `mcp` | `mcp.found` says for Kiro and Codex whether the entry of the Superglass tools is in the file where that agent keeps its MCP servers (`~/.kiro/settings/mcp.json`, `~/.codex/config.toml`): `true` where it is, `false` where it is not and the file can take it, or where the entry under that key does not run the app's command (`node`, a path that ends in `cli/bin.js`, `mcp`), and no word where the agent has no folder in the home or the file is left as it is (a link, a file that is not JSON, a read-only file without the entry). Nothing else of the file is said |
 | `open` | the diagrams that a tab of the app has open now: id, name and how many tabs. A diagram that lives only in a browser is not among them: it has no id until it is saved to the workspace |
 | `live` | `true` where this server takes live events for a diagram (`POST /api/diagrams/<id>/live`) and passes them on to the tabs that have it open; an older server has no such field |
 

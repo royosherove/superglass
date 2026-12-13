@@ -1,7 +1,9 @@
 import { homedir } from 'node:os'
+import path from 'node:path'
 import { showLines } from '../src/api/fields'
 import { NAME } from '../src/name.mjs'
 import { EXIT } from './errors'
+import type { Dial } from './update/ask'
 
 /**
  * Everything the commands touch outside their arguments: the two output streams, standard input, the
@@ -34,6 +36,11 @@ export interface Io {
    * the system drop what the terminal has not read yet, and the second switch of a line may be among it.
    */
   errRowsOver?: () => void
+  /**
+   * Whom the check for a newer version asks: the address of a registry, and the dial that reaches it. Unset,
+   * nothing is asked. The program's own start alone hands the registry of npm; a test hands a stand-in.
+   */
+  registry?: { address: string; dial: Dial }
 }
 
 /**
@@ -45,6 +52,18 @@ export interface Io {
 export function inLettersAlone(io: Io): Io {
   return { ...io, out: (text) => io.out(showLines(text)), err: (text) => io.err(showLines(text)) }
 }
+
+/**
+ * Whether a home folder is known: the system names one by a whole path. Where the variable that names it is set
+ * to an empty text, or to a path that is not whole, a path made from it leads into the folder that a command
+ * runs in. There is no home then: whatever looks into the home or writes there asks here first, and does neither.
+ */
+export function isHome(home: string): boolean {
+  return path.isAbsolute(home)
+}
+
+/** How a sentence begins that says there is no home, with the variable that names the home on this system. */
+export const NO_HOME = `No home folder is known (${process.platform === 'win32' ? 'USERPROFILE' : 'HOME'} is empty or is not a full path)`
 
 /** Tells a terminal to draw a line on one row and drop what is wider than itself (ESC [ ? 7 l), and to wrap its lines again (ESC [ ? 7 h). */
 const [WRAP_OFF, WRAP_ON] = ['\u001b[?7l', '\u001b[?7h']

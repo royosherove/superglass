@@ -42,6 +42,15 @@ describe('skillDestination', () => {
     expect(to('/opt/skills/superglass')).toEqual({ dir: '/opt/skills/superglass', harness: null })
     expect(() => to(' ')).toThrow(/--target is empty/)
   })
+
+  it('names no folder in the home where no home folder is known: it says so and how to name a folder; a folder that is named is taken as ever', () => {
+    const said = 'No home folder is known (HOME is empty or is not a full path), so there is no folder to install the skill into. Name one: --target <folder>'
+    for (const home of ['', 'ada']) {
+      for (const target of [undefined, 'claude', 'Kiro', 'codex', 'agents', '~', '~/my-skills']) expect(() => skillDestination(target, home, '/work')).toThrow(said)
+      expect(skillDestination('.claude/skills', home, '/work')).toEqual({ dir: '/work/.claude/skills/superglass', harness: null })
+      expect(skillDestination('/opt/skills', home, '/work')).toEqual({ dir: '/opt/skills/superglass', harness: null })
+    }
+  })
 })
 
 describe('the skill that ships', () => {

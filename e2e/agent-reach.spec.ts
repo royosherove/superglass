@@ -246,14 +246,16 @@ test.describe('an agent sets a layer aside with nothing saved', () => {
     expect(errors).toEqual([])
   })
 
-  test('the status bar’s corner says that a layer is hidden here for as long as it is, whatever the person selects', async ({ page }) => {
+  test('the list of layers hidden here stands for as long as a layer is hidden, whatever the person selects, and the corner of the status bar no longer counts it', async ({ page }) => {
     await openApp(page, REFERENCE)
     const corner = page.locator('.chrome-status__aside')
-    await expect(corner).toHaveCount(0)
+    const rows = page.locator('.layers-hidden').getByRole('button')
+    await expect(rows).toHaveCount(0)
     await agentSends(page, [{ type: 'focusLayers', hide: [await layerId(page, 'People and surfaces')] }])
     await agentDone(page)
-    await expect(corner).toHaveText('1 layer hidden here')
-    // A real click on a shape that is on the stage, at once: the bar's sentence is the selection's now, the corner
+    await expect(rows).toHaveText(['People and surfaces'])
+    await expect(corner).toHaveCount(0)
+    // A real click on a shape that is on the stage, at once: the bar's sentence is the selection's now, the list
     // stays. The shape stands in the middle of the stage: at its foot the agent's own message comes in over the
     // shapes there, and what a press on a message does is the messages' to hold, not this case's.
     const lead = await idOf(page, 'Lead agent')
@@ -262,10 +264,11 @@ test.describe('an agent sets a layer aside with nothing saved', () => {
     await page.mouse.click(at.x, at.y)
     await expect.poll(async () => ((await ui(page, 'selection')) as { nodeIds: string[] }).nodeIds).toEqual([lead])
     await expect(page.locator('.chrome-status__hint')).not.toContainText('hidden here')
-    await expect(corner).toHaveText('1 layer hidden here')
-    await page.keyboard.press('Escape')
-    await page.keyboard.press('Escape')
+    await expect(rows).toHaveText(['People and surfaces'])
     await expect(corner).toHaveCount(0)
+    await page.keyboard.press('Escape')
+    await page.keyboard.press('Escape')
+    await expect(rows).toHaveCount(0)
   })
 
   test('a plain “show all” of the agent brings it back, and so does a reload', async ({ page }) => {

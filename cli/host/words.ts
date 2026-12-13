@@ -1,10 +1,13 @@
+import { entryForms, mcpEntry } from '../../src/api/connect'
 import { variableValue } from '../../src/api/variables.mjs'
-import { NAME } from '../../src/name.mjs'
+import { NAME, TECH } from '../../src/name.mjs'
 import { defaultServerUrl } from '../client'
 import { plural } from '../format'
-import { startedIn } from '../io'
+import { NO_HOME, startedIn } from '../io'
 import { A_FILE_IS_MISSING, chromiumLine, commandLine, installedAs, PICTURES_IN_A_RELEASE } from './installed'
+import type { Left } from '../mcpFile'
 import { pathSaid } from '../pathSaid'
+import { cliScript } from '../paths'
 import { SKILL_NAME } from '../skillFiles'
 import type { SkillThere } from '../skillFiles'
 import { quoted } from './shellWord'
@@ -175,13 +178,26 @@ export const commandOf = {
 }
 
 const SKILL = `${NAME.display} skill`
+/** The command of the app that says how an agent is given the tools. */
+const toolsLater = (id: string): string => `For its tools (MCP): ${commandOf.tools(id)}`
 /** How every question of the command line ends: only y and Enter is a yes. */
 const Y_AND_ENTER = 'Type y and Enter (anything else: nothing is written).'
 const OWN_FILE_STAYS = 'A file of your own there stays, and nothing is deleted.'
+/** The command of Claude Code that adds this installation's MCP server for every folder: `start` writes and reads nothing of Claude Code's configuration. */
+const CLAUDE_ADDS = entryForms(mcpEntry(cliScript()), 'user').claude
+/** Why the file of an agent's MCP servers is left as it is. */
+const LEFT: Record<Left, string> = {
+  notPlain: 'it is not a plain file of your own',
+  large: 'it is larger than 1 MiB',
+  form: 'this command cannot tell where its MCP servers are set',
+  readOnly: 'it is read-only',
+}
 
 /**
- * What `start` says under its own lines of the skill for ONE agent that the server found. `agent` is the app's
- * own name for it, `id` its id in the server's list; `update`: the skill is there and is not the one of this version.
+ * What `start` says under its own lines of the skill for ONE agent that the server found, and of the tools for
+ * each agent whose file of MCP servers lacks the entry. `agent` is the app's own name for it, `id` its id in
+ * the server's list; `update`: the skill is there and is not the one of this version; `file`: the agent's file
+ * of MCP servers.
  */
 export const offerWords = {
   /** The three lines of the question: who, what a yes writes and where, and the question itself. */
@@ -199,14 +215,38 @@ export const offerWords = {
     }
     return [`${agent} is on this computer and does not have the ${SKILL}, which teaches it to draw here.`, `It would copy ${plural(files, 'file')} to ${pathSaid(folder)}.`, `Install it? ${Y_AND_ENTER}`]
   },
-  /** After a no. `kept`: the no was written to the file of the home, so no later start asks; where it could not be written, the line ends with the command. */
+  /** After a no. `kept`: the no was written to the file of the home, so no later start asks; where it could not be written, or nobody answered the question, the line ends with the command. */
   saidNo: (id: string, update: boolean, kept: boolean): string => `Nothing was written. To ${update ? 'update' : 'install'} it later: ${commandOf.skill(id, update)}${kept ? '. This question will not come again.' : ''}`,
-  /** Under either answer: `start` writes nothing into an agent's configuration. */
-  tools: (id: string): string => `For its tools (MCP): ${commandOf.tools(id)}`,
+  /** How an agent gets the tools where `start` asks no question for it: for Claude Code its own command, which adds them for every folder; for another agent the command of the app that says how. */
+  tools: (id: string): string => (id === 'claude' ? `For its tools (MCP), run: ${CLAUDE_ADDS}` : toolsLater(id)),
+  /** The question of the tools: who, the one entry that a yes adds and to which file, the entry line by line, and the question itself. `made`: the file is not there, and a yes makes it. */
+  toolsQuestion: (agent: string, file: string, entry: readonly string[], made: boolean): string[] => [
+    `${agent} does not have the ${NAME.display} tools (MCP).`,
+    made ? `It would make ${pathSaid(file)} with one entry, ${TECH.mcpKey.written}.` : `It would add one entry, ${TECH.mcpKey.written}, to ${pathSaid(file)}. Every other entry there stays.`,
+    ...entry.map((line) => `  ${line}`),
+    `Add it? ${Y_AND_ENTER}`,
+  ],
+  /** In the place of a question, where standard input ended at an earlier one. */
+  noMoreAsked: 'The input has ended, so nothing more is asked.',
+  toolsAdded: (agent: string, file: string): string => `Added the entry to ${pathSaid(file)}. A new session of ${agent} picks it up.`,
+  /** After a no to the question of the tools; `kept` as in `saidNo`. */
+  toolsSaidNo: (id: string, kept: boolean): string => `Nothing was written. To see how to add it later: ${commandOf.tools(id)}${kept ? '. This question will not come again.' : ''}`,
+  /** A file that cannot take the entry safely: nothing is asked, and it stays as it is. */
+  toolsLeft: (agent: string, id: string, file: string, why: Left): string => `${pathSaid(file)} was left as it is: ${LEFT[why]}. To see how to add the tools (MCP) of ${agent}: ${commandOf.tools(id)}`,
+  /** An entry under a key of the app that does not run the app's command: nothing is asked, and it is never written over. */
+  toolsOther: (file: string, key: string, id: string): string => `${pathSaid(file)} has an entry ${key} that does not run this app's command; it was left as it is. To see this app's entry: ${commandOf.tools(id)}`,
+  /** After a yes: the file is not as it was shown, or the system refused the write. */
+  toolsNotAdded: (file: string, id: string, why: 'changed' | 'refused'): string =>
+    `${why === 'changed' ? `${pathSaid(file)} is not as it was shown. Nothing was written` : `Could not write to ${pathSaid(file)}, so nothing was written`}. To see how to add the entry: ${commandOf.tools(id)}`,
+  /** After a yes: another start may be adding in the agent's folder now. `mark`: the file there that says so. */
+  toolsBusy: (file: string, mark: string): string =>
+    `Nothing was written to ${pathSaid(file)}: another start may be adding to it right now, as ${pathSaid(mark)} is there. If no other start is running, delete that file and start again.`,
   others: (without: readonly { name: string; id: string; update: boolean }[]): string => `Also on this computer without it: ${without.map(({ name, id, update }) => `${name} (${commandOf.skill(id, update)})`).join(', ')}.`,
   /** With nobody to ask: what is missing and the two commands, in one line. */
   noTerminal: (agent: string, id: string, update: boolean): string =>
-    `${update ? `The ${SKILL} of ${agent} is not the one of this version. To update it` : `${agent} does not have the ${SKILL}. To install it`}: ${commandOf.skill(id, update)}. ${offerWords.tools(id)}`,
+    `${update ? `The ${SKILL} of ${agent} is not the one of this version. To update it` : `${agent} does not have the ${SKILL}. To install it`}: ${commandOf.skill(id, update)}. ${toolsLater(id)}`,
+  /** In the place of the whole offer, where no home folder is known: nothing of an agent is looked at, asked or written. */
+  noHome: `${NO_HOME}, so nothing was looked at or written for an agent.`,
   noAgent: 'No agent that takes the skill was found on this computer (Claude Code, Codex CLI or Kiro CLI). Nothing was written.',
   alreadyThere: (agent: string, folder: string): string => `${agent} has the ${SKILL} of this version in ${pathSaid(folder)}. Nothing was written.`,
   notTheSkill: (folder: string): string => `${pathSaid(folder)} is not as it was shown, or holds something that is not the ${SKILL}. Nothing was written.`,

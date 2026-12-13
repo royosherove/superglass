@@ -13,6 +13,7 @@ import { CommandButton } from '../chrome/CommandButton'
 import { useCommand } from '../chrome/useCommand'
 import { useCounts } from '../chrome/useStatus'
 import { Tooltip } from '../kit'
+import { useListStands } from '../layersHidden/stands'
 import { onBreakMark } from '../runWatch/follow'
 import { notShownNow } from './layerRows'
 
@@ -68,22 +69,27 @@ function StopChip() {
   )
 }
 
+/** No layer set aside: what the chip counts of them while the list "Layers hidden here" says them on the stage. */
+const NONE_ASIDE: readonly string[] = []
+
 /**
  * Shapes that are not shown: a person's "show only", the layers whose eye is closed (each shape counted once,
- * the layers named), and the layers an agent set aside on this page. Never while a story holds the set; while
- * a phase holds the stage no eye is counted. "See all" is one button: "Show everything" where that can run,
- * which then opens the eyes too; "Show all layers" where an eye alone is closed.
+ * the layers named), and the layers an agent set aside on this page, unless the list on the stage says those.
+ * Never while a story holds the set; while a phase holds the stage no eye is counted. "See all" is one button:
+ * "Show everything" where that can run, which then opens the eyes too; "Show all layers" where an eye alone is
+ * closed.
  */
 function NotShownChip() {
   const layers = useDoc((s) => s.doc.layers)
   const nodes = useDoc((s) => s.doc.nodes)
   const shownIds = useUI((s) => (s.shownBy === 'person' ? s.shownNodeIds : null))
   const asideIds = useUI((s) => s.asideLayerIds)
+  const listed = useListStands()
   const eyes = useUI((s) => !s.phaseHolds)
   const total = useCounts().nodes
   const everything = useCommand(SHOW_ALL)
   const allLayers = useCommand(SHOW_ALL_LAYERS)
-  const { shown, hidden, aside } = useMemo(() => notShownNow({ layers, nodes, shownIds, aside: asideIds, eyes }), [layers, nodes, shownIds, asideIds, eyes])
+  const { shown, hidden, aside } = useMemo(() => notShownNow({ layers, nodes, shownIds, aside: listed ? NONE_ASIDE : asideIds, eyes }), [layers, nodes, shownIds, asideIds, listed, eyes])
   if (shown === null && aside === 0) return null
   const press = everything.enabled ? everything : allLayers
   const eyeClosed = eyes && layers.some((layer) => !layer.visible)

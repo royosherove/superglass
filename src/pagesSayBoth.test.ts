@@ -32,6 +32,8 @@ const NAMED: Record<string, string> = { ',': 'Comma', '.': 'Period' }
 const ALLOWED = [
   { file: 'docs/cli.md', text: 'Ctrl+C stops the agent', why: 'the key that stops a program in a terminal, on a Mac too' },
   { file: 'docs/running.md', text: 'Ctrl+C while `start` is still starting', why: 'the key that stops a program in a terminal, on a Mac too' },
+  { file: 'docs/cli.md', text: 'after Ctrl+D or a', why: 'the key that ends the input of a terminal, on a Mac too' },
+  { file: 'docs/cli.md', text: '(Ctrl+D, a closed terminal) is not a no', why: 'the key that ends the input of a terminal, on a Mac too' },
   { file: 'docs/agent.md', text: 'on a Mac Shift+Cmd+Ctrl+4 for an area', why: 'the screenshot key of a Mac: no other computer has it' },
   { file: 'docs/agent.md', text: 'Option+Space on a Mac', why: 'how a Mac types a no-break space: no other computer has it' },
 ]

@@ -11,7 +11,7 @@ import { cliScript, skillDir } from '../cli/paths'
 import { LOCAL_FILE } from '../cli/skillFiles'
 import { Backend } from '../mcp/backend'
 import { createMcpServer } from '../mcp/server'
-import { AGENT_KINDS, connectPrompt, connectSteps, mcpEntry, readConnectFacts } from '../src/api/connect'
+import { AGENT_KINDS, connectPrompt, connectSteps, MCP_FILES, mcpEntry, readConnectFacts } from '../src/api/connect'
 import type { ConnectFacts } from '../src/api/connect'
 import { TECH } from '../src/name.mjs'
 import { startServer } from './app'
@@ -68,6 +68,7 @@ describe('GET /api/connect', () => {
       entry: mcpEntry(cliScript(), { server: base }, TECH.mcpKey.read.at(-1)),
       // Where the skill was found is of the home that the server runs in: the row under this one holds it in a home of its own.
       skill: expect.objectContaining({ folder: skillDir(), address: `${base}/api/skill` }),
+      mcp: { found: expect.any(Object) },
       open: [],
       // The way in for live events stands on this server (server/live.ts).
       live: true,
@@ -91,6 +92,71 @@ describe('GET /api/connect', () => {
     } finally {
       process.env.HOME = before
       await found()
+    }
+  })
+
+  it('says for Kiro and Codex whether the entry of the tools stands in their file of the home: true where it does, false where the file can take it or is not there beside the folder of the agent, and nothing where the file is left, where the agent has no folder or its variable moves the folder, and for Claude Code; of the file it says nothing else', async () => {
+    const home = path.join(root, 'home-of-mcp-files')
+    const kiro = path.join(home, ...MCP_FILES.kiro.file)
+    const codex = path.join(home, ...MCP_FILES.codex.file)
+    const said = async (): Promise<{ text: string; found: unknown }> => {
+      const text = await (await get('/api/connect?fresh')).text()
+      return { text, found: (JSON.parse(text) as { mcp?: { found?: unknown } }).mcp?.found }
+    }
+    await mkdir(path.join(home, '.claude'), { recursive: true })
+    await writeFile(path.join(home, '.claude.json'), JSON.stringify({ mcpServers: { [TECH.mcpKey.written]: {} } }))
+    const before = process.env.HOME
+    process.env.HOME = home
+    try {
+      expect((await said()).found).toEqual({})
+      await mkdir(path.dirname(kiro), { recursive: true })
+      await mkdir(path.dirname(codex), { recursive: true })
+      expect((await said()).found).toEqual({ kiro: false, codex: false })
+      const ours = { command: 'node', args: ['/srv/a-copy-of-the-app/cli/bin.js', 'mcp'] }
+      await writeFile(kiro, JSON.stringify({ mcpServers: { 'my-own-server': { command: 'mine' }, [TECH.mcpKey.written]: ours } }))
+      await writeFile(codex, 'model = "my-own-model"\n')
+      const one = await said()
+      expect(one.found).toEqual({ kiro: true, codex: false })
+      expect(one.text).not.toMatch(/my-own-(server|model)|a-copy-of-the-app/)
+      await appendFile(codex, `\n[mcp_servers.${TECH.mcpKey.read.at(-1)}]\ncommand = "node"\nargs = ${JSON.stringify(ours.args)}\n`)
+      process.env.KIRO_HOME = path.join(root, 'elsewhere')
+      expect((await said()).found).toEqual({ codex: true })
+      delete process.env.KIRO_HOME
+      // An entry under our key that does not run the app's command is not the app's: false, and no letter of it.
+      await writeFile(kiro, JSON.stringify({ mcpServers: { [TECH.mcpKey.written]: { command: 'my-own-program', args: ours.args } } }))
+      await writeFile(codex, `[mcp_servers.${TECH.mcpKey.written}]\ncommand = "my-own-program"\nargs = ${JSON.stringify(ours.args)}\n`)
+      const other = await said()
+      expect(other.found).toEqual({ kiro: false, codex: false })
+      expect(other.text).not.toMatch(/my-own-program/)
+      await writeFile(kiro, 'no JSON')
+      await writeFile(codex, 'mcp_servers = {}\n')
+      expect((await said()).found).toEqual({})
+    } finally {
+      delete process.env.KIRO_HOME
+      process.env.HOME = before
+      await get('/api/connect?fresh')
+    }
+  })
+
+  it('says no word of the skill and of the tools where the home is named by no whole path, though the path leads to the folders of the agents', async () => {
+    const home = path.join(root, 'home-by-no-whole-path')
+    await mkdir(path.join(home, AGENT_KINDS.claude.folder[0]), { recursive: true })
+    await mkdir(path.join(home, MCP_FILES.kiro.file[0]), { recursive: true })
+    const found = async (): Promise<unknown> => {
+      const facts = (await (await get('/api/connect?fresh')).json()) as { skill: { found?: unknown }; mcp?: { found?: unknown } }
+      return [facts.skill.found, facts.mcp?.found]
+    }
+    const before = process.env.HOME
+    try {
+      process.env.HOME = home
+      expect(await found()).toEqual([{ claude: false, kiro: false }, { kiro: false }])
+      process.env.HOME = path.relative(process.cwd(), home)
+      expect(await found()).toEqual([{}, {}])
+      process.env.HOME = ''
+      expect(await found()).toEqual([{}, {}])
+    } finally {
+      process.env.HOME = before
+      await get('/api/connect?fresh')
     }
   })
 
@@ -156,7 +222,7 @@ describe('GET /api/connect', () => {
     expect(made).not.toContain(SECRET)
     expect(made).not.toContain(config)
     expect(made).not.toContain(path.basename(config))
-    expect(Object.keys(JSON.parse(text) as object).sort()).toEqual(['address', 'command', 'entry', 'home', 'live', 'open', 'reach', 'skill', 'workspace'])
+    expect(Object.keys(JSON.parse(text) as object).sort()).toEqual(['address', 'command', 'entry', 'home', 'live', 'mcp', 'open', 'reach', 'skill', 'workspace'])
     expect(Object.keys(read.command).sort()).toEqual(['built', 'script'])
     expect(Object.keys(read.skill).sort()).toEqual(['address', 'folder', 'found'])
     // Of the home it says a yes or a no for an agent, and no path.

@@ -27,10 +27,10 @@ export async function listFiles(dir: string, prefix = ''): Promise<string[]> {
 }
 
 /** The most bytes of one file in a person's folder that are read: a larger file is not opened. */
-const BYTES_MOST = 1024 * 1024
+export const BYTES_MOST = 1024 * 1024
 
 /** What stands at a path, itself and not what a link there leads to: undefined where nothing does, null where it cannot be asked. */
-const looked = (file: string): Promise<Stats | undefined | null> => lstat(file).catch((error: NodeJS.ErrnoException) => (error.code === 'ENOENT' ? undefined : null))
+export const looked = (file: string): Promise<Stats | undefined | null> => lstat(file).catch((error: NodeJS.ErrnoException) => (error.code === 'ENOENT' ? undefined : null))
 
 /** A plain file that is small enough to be read. */
 const isRead = (at: Stats | undefined | null): at is Stats => at?.isFile() === true && at.size <= BYTES_MOST
@@ -40,7 +40,7 @@ const isRead = (at: Stats | undefined | null): at is Stats => at?.isFile() === t
  * itself. Undefined for a link, a named pipe, a folder, a device, a larger file, nothing, and what cannot be
  * read: the path is asked first, and none of those is opened. It never waits for another program.
  */
-async function plainFile(file: string): Promise<Buffer | undefined> {
+export async function plainFile(file: string): Promise<Buffer | undefined> {
   if (!isRead(await looked(file))) return undefined
   let handle: FileHandle | undefined
   try {

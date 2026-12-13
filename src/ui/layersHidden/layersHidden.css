@@ -1,0 +1,57 @@
+/* The list "Layers hidden here". Top right of the stage: the component moves it down where something has that
+   corner. A floating surface of the interface, as the bar "Show only" (../../scene/overlay/overlay.css):
+   it takes the app's theme, not the diagram's. */
+.layers-hidden {
+  position: absolute;
+  top: var(--sp-3);
+  right: var(--sp-3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  box-sizing: border-box;
+  max-width: min(240px, calc(100% - 2 * var(--sp-3)));
+  padding: var(--sp-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--bg-panel);
+  color: var(--text);
+  font-size: var(--text-md);
+  box-shadow: var(--shadow-pop);
+  pointer-events: auto;
+  animation: so-appear var(--dur) var(--ease);
+}
+
+.layers-hidden__heading {
+  padding-inline: var(--sp-2);
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+}
+
+.layers-hidden__rows {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* A row is as wide as the list, its name at the left; a name too long for the list ends in an ellipsis, and the tip says it whole. */
+.layers-hidden__row {
+  justify-content: flex-start;
+  width: 100%;
+  min-width: 0;
+}
+
+.layers-hidden__row .k-btn__label {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+
+.layers-hidden__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

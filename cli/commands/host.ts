@@ -1,4 +1,5 @@
 import { existsSync } from 'node:fs'
+import { MCP_FILES } from '../../src/api/connect'
 import { variableWritten } from '../../src/api/variables.mjs'
 import { NAME, TECH } from '../../src/name.mjs'
 import { flag, number, text } from '../args'
@@ -13,7 +14,7 @@ import type { Io } from '../io'
 import { noteStarted, serverLookedAt, startedApp } from '../host/found'
 import { doctorReport, diagramsIn, reportWithAgents } from '../host/look'
 import { missingText } from '../host/missing'
-import { offerSkill } from '../host/offer'
+import { offer, offerLooked } from '../host/offer'
 import { homeWorkspace, otherHomes, ownFolder, startWorkspace } from '../host/place'
 import { reportText } from '../host/report'
 import { doctorWords, portAgain, startAgain, startWords, stopLine, withDiagrams } from '../host/words'
@@ -84,8 +85,9 @@ function connectAsked(args: Parsed): boolean | undefined {
  * What `start` says once an app is there to show: the lines so far with how many diagrams that app's workspace
  * holds, the browser, then what `doctor`'s report of that app says is missing. `--json` carries the whole report.
  * Under those lines, never with `--json`: that an agent drives the app, and, where this app is the one that
- * was asked for (`refused` is not set), the offer of the skill. A question of the offer is asked only once
- * those lines are on the screen; no answer and no write changes how `start` ends.
+ * was asked for (`refused` is not set), the offer: the skill, then the tools for Kiro CLI and Codex CLI. A
+ * question of the offer is asked only once those lines are on the screen; no answer and no write changes how
+ * `start` ends. With `--json` alone the object says what the offer found and what a yes would write.
  */
 async function shown(url: string, lines: readonly string[], json: object, ctx: Context, args: Parsed, refused?: typeof EXIT.refused): Promise<Outcome> {
   const { io } = ctx
@@ -98,9 +100,12 @@ async function shown(url: string, lines: readonly string[], json: object, ctx: C
   // With `--json` nobody is asked and no line is said: only `--connect` does anything there.
   const asked = connectAsked(args)
   const connect = refused || (ctx.json && asked !== true) ? false : asked
-  const offered = await offerSkill({ io, agents, connect, local: localNotes(packageRoot(), mcpConfig(packageRoot())), sayFirst: () => io.out(today) })
+  // The entry as an agent's own configuration takes it: it starts this installation's MCP server, at no one address.
+  const entry = mcpConfig(packageRoot())
+  const offered = await offer({ io, agents, connect, entry, local: localNotes(packageRoot(), entry), sayFirst: () => io.out(today) })
+  const looked = ctx.json && !refused && asked === undefined ? await offerLooked({ io, agents, entry }) : undefined
   const under = offered.asked ? offered.lines : offered.lines.length === 0 ? [today] : [today, '', ...offered.lines]
-  return { json: { ...json, opened, report, ...(offered.connected ? { connect: offered.connected } : {}) }, text: under.join('\n'), exit: refused ?? report.exit }
+  return { json: { ...json, opened, report, ...(looked ? { offer: looked } : {}), ...(offered.connected ? { connect: offered.connected } : {}) }, text: under.join('\n'), exit: refused ?? report.exit }
 }
 
 const startCommand: Command = {
@@ -141,10 +146,14 @@ with 0 when the app is there and whole, and with 1 when a part the app needs is 
 Where Claude Code, Codex CLI or Kiro CLI is on this computer and does not have the ${NAME.display} skill of this
 version, "start" then offers at a terminal to install it for the first of them that lacks it (the agent the
 chat starts with is looked at first): it shows what it would write and where, and writes only after you
-type y and Enter. One line names the others that lack it. A no is kept in your home (the file
-~/${TECH.homeSettings.written}) and the question does not come again. With no terminal and no --connect it
-asks nothing and writes nothing: one line names the command that installs the skill. With --connect it
-installs the skill without a question, at a terminal and without one. No answer changes how "start" exits.
+type y and Enter. One line names the others that lack it. Then it asks, for Kiro CLI and for Codex CLI,
+whether to add the ${NAME.display} tools (MCP) where that agent's own file of MCP servers lacks them
+(~/${MCP_FILES.kiro.file.join('/')}, ~/${MCP_FILES.codex.file.join('/')}): it shows the file and the one entry, and adds
+only that entry after you type y and Enter. For Claude Code it prints the command that adds them. A no is
+kept in your home (the file ~/${TECH.homeSettings.written}) and that question does not come again. With no
+terminal and no --connect it asks nothing and writes nothing: one line names the command that installs
+the skill. With --connect it installs the skill without a question, at a terminal and without one. It
+adds those entries too. No answer changes how "start" exits.
 
 Options
   -d, --dir <folder>     the workspace folder (default: ${variableWritten('DIR')}, else ~/${TECH.homeFolder.written},
@@ -152,8 +161,8 @@ Options
   -p, --port <n>         port to listen on (default: ${variableWritten('PORT')}, else 4317; 0 picks a free one)
   --no-open              do not open the browser (--open, the default, opens it)
   --connect              install or update the skill for the first agent found that lacks it, without a
-                         question, at a terminal and without one
-  --no-connect           do not offer the skill at this run; it wins over --connect
+                         question, at a terminal and without one; add the tools for Kiro CLI and Codex CLI
+  --no-connect           do not offer the skill or the tools at this run; it wins over --connect
   --host <address>       address to listen on (default 127.0.0.1: only this computer)
   --app <folder>         the built web app to serve (default: dist/ of this installation)
   --max-body <MB>        largest request body, in megabytes (default 64)
@@ -162,8 +171,9 @@ Options
                          ${variableWritten('AGENT_CONFIG')}, else agent.json in the workspace folder)
   --background           always on: "start" returns as soon as the app answers ("${NAME.command} stop" stops it)
   --json                 print { url, workspace, app, started, opened, report } as JSON, with pid and log
-                         where a server was started, connect ({ agent, name, skill, dir, files, tools };
-                         { agent: null } where none is found) with --connect, ownDiagrams (how many)
+                         where a server was started, connect ({ agent, name, skill, dir, files, tools, mcp };
+                         { agent: null } where none is found) with --connect, else offer (for each agent
+                         found: the skill and the tools, and what a yes would write), ownDiagrams (how many)
                          where the folder has diagrams in ./diagrams, otherHome ({ folder, diagrams })
                          where the folder of an earlier name in your home holds diagrams beside the
                          one that is open, and asked (the workspace asked for) where the app shows
