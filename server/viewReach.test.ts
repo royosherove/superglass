@@ -154,11 +154,25 @@ describe('POST /api/diagrams/:id/ui with "report": true', () => {
     page.close()
   })
 
-  it('refuses a zoom out of range with the range, lists the fields of the two actions, and adds no action type', async () => {
+  it('refuses a zoom out of range with the range, lists the fields of the two actions, and has eleven action types', async () => {
     expect((await post({ actions: [{ type: 'view', zoom: 9000 }] })).body.error).toMatch(/"zoom" must be "in" or "out" .* or a percent from 5 to 800 .*, not 9000/)
     expect((await post({ actions: [{ type: 'view', tilt: 3 }] })).body.error).toContain('Fields here: "mode", "preset", "fit", "layers", "keepZoom", "saved", "zoom", "pan", "evenPresenting".')
     expect((await post({ actions: [{ type: 'focusLayers', dim: [] }] })).body.error).toContain('Fields here: "layers", "hide", "evenPresenting".')
-    expect(UI_ACTION_TYPES).toHaveLength(10)
+    expect(UI_ACTION_TYPES).toHaveLength(11)
+  })
+
+  it('names every action type where a request holds no action, and passes the action of the data flow on with its names as they were written', async () => {
+    const none = await post({ nothing: true })
+    expect(none.status).toBe(400)
+    expect(none.body.error).toBe(`Send { "actions": [ { "type": "showOnly", "shapes": ["n1", "n2"] }, … ] }. Actions: ${UI_ACTION_TYPES.join(', ')}.`)
+    expect(none.body.error).toContain('factory, playback, flow.')
+    const flow = { type: 'flow', do: 'play', only: ['Rider [Person]', ' nobody here '] }
+    const sent = await post({ actions: [flow] })
+    expect(sent.status).toBe(200)
+    expect(sent.body.actions).toEqual([flow])
+    const refused = await post({ actions: [{ type: 'flow', do: 'stop', only: ['Rider'] }] })
+    expect(refused.status).toBe(400)
+    expect(refused.body.error).toBe('actions[0] (flow): "stop" shows every colour again: send "only" empty or leave it out.')
   })
 
   it('says so where no page said what it did in time', () => {

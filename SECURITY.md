@@ -63,7 +63,7 @@ no more, and it starts no other program.
 | --- | --- |
 | `superglass start` | The server, as a background process of its own. |
 | A command that opens the app (`superglass start`, `superglass open`, `superglass serve --open`), and the MCP tool `open_in_browser` | Your system's opener for the browser (`open`, `xdg-open` or `cmd /c start`), with a web address and nothing else. It is handed the environment without the variables that end as a key does or that a built-in agent's recipe lists. |
-| The page, or `superglass doctor`, asks which agents are installed | `<program> --version` for each of `claude`, `kiro-cli`, `codex` and `gemini` that is found, and `kiro-cli whoami`. Each has five seconds. Both are asked with the server's environment without the keys in it, and where an agent's own key is set the server does not ask who is signed in. A program that an `agent.json` names is asked the same way, with the arguments the file gives for its version and for who is signed in. |
+| The page, `superglass start` or `superglass doctor` asks which agents are installed | `<program> --version` for each of `claude`, `kiro-cli`, `codex` and `gemini` that is found, and `kiro-cli whoami`. Each has five seconds. Both are asked with the server's environment without the keys in it, and where an agent's own key is set the server does not ask who is signed in. A program that an `agent.json` names is asked the same way, with the arguments the file gives for its version and for who is signed in. |
 | Each chat message, the questions of `superglass agent bench`, and the one message of `superglass describe` | The agent program you chose: Claude Code, unless you chose another. |
 | While the agent works | The agent program starts the Superglass MCP server (`node`), which talks to the local API. On Windows, `taskkill` ends the agent's processes when a message stops, and is handed the same environment as the opener. |
 | The folder button of the chat ("Choose a folder…") | The folder dialog of your own computer: `osascript` on macOS, `powershell` with one fixed script on Windows, `zenity` or `kdialog` elsewhere. It is handed the same environment as the opener. |
@@ -129,7 +129,8 @@ None of the three has been tried with a whole message.
 The chat's list of agents can be changed by a file: the one `--agent-config` names, else the one
 `SUPERGLASS_AGENT_CONFIG` names, else `agent.json` in the workspace folder. Such a file names a program and its
 arguments. The server starts that program to ask its version and, where the file says how (`signedOut`), who
-is signed in, when the page asks which agents are installed, and again at each chat message. So whoever can
+is signed in, when the page, `superglass start` or `superglass doctor` asks which agents are installed, and
+again at each chat message. So whoever can
 write into your workspace folder can make Superglass start a
 program as you. Keep the workspace folder yours alone, and read the `agent.json` of a workspace that came
 from somebody else before you start Superglass on it. Superglass writes no such file itself, and its shelf of
@@ -179,8 +180,9 @@ folders that were written last.
 `~/.claude/projects/`). Superglass does not write it, and deleting a chat in the app does not remove it.
 
 **Your home folder.** `superglass start` keeps one small file there, `.superglass/settings.json`. It holds
-that you said no when `start` offered to install the skill or to add the tools for an agent, so that you are
-not asked again, and nothing else. A question that nobody answered (Ctrl+D, a closed terminal) is not kept as a
+one line for each thing you said no to when `start` offered it (the skill of an agent, the tools of an
+agent), so that you are not asked for that thing again, and nothing else. A question that nobody answered
+(Ctrl+D, a closed terminal) is not kept as a
 no.
 To say whether the skill is installed, the server looks into the folders where Claude Code, Codex and Kiro
 keep skills (`~/.claude/skills`, `~/.agents/skills`, `~/.kiro/skills`): it reads the names there and the files

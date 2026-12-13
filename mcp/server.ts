@@ -39,7 +39,7 @@ import { idToCopy, isRecord, LONGEST_FOUND_ID, show, showBare, showId, showLines
 import { LIVE_MOST_EVENTS, passedOn } from '../src/api/liveMessage'
 import { noPhasesSaid } from '../src/api/phasesSaid'
 import { NAMES_SAID } from '../src/api/pictureNames'
-import { droppedSaid, isAddedViewId, matchedSaid, PAN_WAYS, toldBack, ZOOM_PERCENT } from '../src/api/view'
+import { droppedSaid, FLOW_VERBS, isAddedViewId, LONGEST_FLOW_NAME, matchedSaid, MAX_FLOW_ONLY, PAN_WAYS, refusedSaid, toldBack, ZOOM_PERCENT } from '../src/api/view'
 import type { ShapeIsField } from '../src/api/view'
 import { hasImportEnding, IMPORT_WORDS, importRun, readImportRequest, STANDARD_INPUT, traceFileName } from '../src/api/traces'
 import { partWhileMarked } from '../src/factory/picture'
@@ -234,7 +234,7 @@ What a drawing says in its own words (a label, a caption, a fact, an explanation
 
 Changing what is there: read it first (get_diagram). One thing: apply_ops with updateShape / updateConnector. Many things by a rule ("every database", "all the agents on the Workers layer", "connectors into a queue"): update_where, which changes all that match in one step and says how many did. The look of the whole diagram: the shape theme (apply_ops setSettings shapeTheme).
 
-The view. The user usually has the diagram open in the app, and what you change appears there as you change it. The view tools change what they SEE and never the diagram: get_view (what they have selected and are looking at; "this", "these", "the selected ones" mean the selection), select, show_only / show_all (hide everything but some shapes: for "only show me…"), focus_layers (dim all but some layers, or "hide" a layer on their screen with nothing saved), set_view (2D or 3D, a viewpoint, what to frame, a layer to go to, zoom in, out or to a percent, a step sideways; its answer says what they now see, and it waits while their hand is busy), open_inner_diagram / close_inner_diagram, say (a short message on their screen). To answer "show me…" or "where is…", use these; do not delete or restyle shapes to hide them.
+The view. The user usually has the diagram open in the app, and what you change appears there as you change it. The view tools change what they SEE and never the diagram: get_view (what they have selected and are looking at; "this", "these", "the selected ones" mean the selection), select, show_only / show_all (hide everything but some shapes: for "only show me…"), focus_layers (dim all but some layers, or "hide" a layer on their screen with nothing saved), set_view (2D or 3D, a viewpoint, what to frame, a layer to go to, zoom in, out or to a percent, a step sideways; in the Basic interface also play, pause or stop the data flow and show only the data that some shapes send; its answer says what they now see, and it waits while their hand is busy), open_inner_diagram / close_inner_diagram, say (a short message on their screen). To answer "show me…" or "where is…", use these; do not delete or restyle shapes to hide them.
 
 Factories. A diagram is also a factory that runs: work (a request, a task, a pull request) enters at a source and travels the connectors, and every shape has run properties that come from its concept.
 - To say how a factory behaves, set "factory" on shapes and connectors (add_shapes, connect_shapes, update_where, apply_ops), not labels: who works there, how many at once, how long, how a visit can end; whether a connector is a hand-off, a call, uses or a relation. get_factory says how the diagram will run and what is left to fix, each finding with its fixes by name.
@@ -736,6 +736,9 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
       const dropped = droppedSaid(sent)
       if (dropped !== null) return say(dropped)
       const told = toldBack(sent)
+      // What the page refused is an error, in the page's sentence; beside actions that were done, with what became of each.
+      const refused = sent.tabs === 0 ? null : refusedSaid(sent)
+      if (refused !== null) throw new Error(sent.did?.length === 1 ? refused : told)
       return say(`${typeof done === 'string' ? done : done(sent.actions)}\n${seenBy(sent, client.urlOf(name))}${told ? `\n${told}` : ''}`)
     })
 
@@ -744,7 +747,7 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
     {
       title: 'What the user is looking at',
       description:
-        'What the user has in front of them in the app right now: which shapes and connectors are selected, whether only some shapes are shown, which layers are in focus, which inner diagram is open, whether they are in the 2D or the 3D view, the zoom and where they look from, how many shapes are in their window, the layers hidden on their screen, and whether their hand is busy. Use it when the request says "this", "these", "the selected ones" or "what I am looking at", and before changing the view. It reads only; it says so when nobody has the diagram open.',
+        'What the user has in front of them in the app right now: which shapes and connectors are selected, whether only some shapes are shown, which layers are in focus, which inner diagram is open, whether they are in the 2D or the 3D view, the zoom and where they look from, how many shapes are in their window, the layers hidden on their screen, whether their hand is busy, and in the Basic interface whether the data flow is playing, paused or stopped and, when only some of its data is shown, which shapes send it. Use it when the request says "this", "these", "the selected ones" or "what I am looking at", and before changing the view. It reads only; it says so when nobody has the diagram open.',
       inputSchema: z.strictObject({ id: diagramId }),
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
@@ -851,7 +854,7 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
     {
       title: 'Change how the diagram is looked at',
       description:
-        'Change the user\'s view of the diagram: the flat 2D view or the 3D view, a viewpoint in 3D (iso, top, front, side), and what fills the view (everything, the selection, or the shapes you name). For "show it in 3D", "look from the top", "zoom to the payment services", "fit everything", "zoom in", "go to the Data layer", "move a bit to the left". A zone is a shape: name it in "frame" to go to it and what stands in it. Give any of them: the view and the viewpoint come first, then what is framed, then "zoom" and "pan". The answer ends with what the person now sees; while they drag, type or turn the view themselves, the command waits for their hand, and while they present their view is left alone and the answer says so (show_scenario drives a talk). This moves their camera, not the diagram; to keep a camera position in the diagram use the operation saveView.',
+        'Change the user\'s view of the diagram: the flat 2D view or the 3D view, a viewpoint in 3D (iso, top, front, side), and what fills the view (everything, the selection, or the shapes you name). For "show it in 3D", "look from the top", "zoom to the payment services", "fit everything", "zoom in", "go to the Data layer", "move a bit to the left". A zone is a shape: name it in "frame" to go to it and what stands in it. Give any of them: the view and the viewpoint come first, then what is framed, then "zoom" and "pan". The answer ends with what the person now sees; while they drag, type or turn the view themselves, the command waits for their hand, and while they present their view is left alone and the answer says so (show_scenario drives a talk). This moves their camera, not the diagram; to keep a camera position in the diagram use the operation saveView. In the Basic interface it also drives the data flow: "flow" plays, pauses or stops it, and "flowOnly" shows only the data that the shapes you name send, like a click on their rows in the colour legend above the play bar.',
       inputSchema: z.strictObject({
         id: diagramId,
         mode: z.enum(['2d', '3d']).optional().describe('"2d": flat, from above, like a classic diagram. "3d": the layers stacked in space.'),
@@ -866,11 +869,17 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
           .optional()
           .describe(`"in" or "out": one step, as the person's own key. A number: that percent, as their status bar shows it (${ZOOM_PERCENT.least} to ${ZOOM_PERCENT.most}). With "frame": the shape in the middle at that percent, its neighbours in sight.`),
         pan: z.enum(PAN_WAYS).optional().describe('One step sideways, as the person\'s arrow key.'),
+        flow: z.enum(FLOW_VERBS).optional().describe('The data flow of the Basic interface: "play", "pause" or "stop" it, like the buttons of its play bar. get_view says whether it is playing, paused or stopped.'),
+        flowOnly: z
+          .array(z.string().min(1).max(LONGEST_FLOW_NAME))
+          .max(MAX_FLOW_ONLY)
+          .optional()
+          .describe('Show only the data that these shapes send. Name each by its label in the colour legend above the play bar ("Rider [Person]") or by its id. An empty list shows every colour again. If the flow is stopped, also pass "flow": "play". A name that matches no legend row changes nothing: the error lists the rows that exist.'),
         diagram: viewDiagram,
       }),
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     },
-    async ({ id, mode, viewpoint, frame, layers, keepZoom, saved, zoom, pan, diagram }) => {
+    async ({ id, mode, viewpoint, frame, layers, keepZoom, saved, zoom, pan, flow, flowOnly, diagram }) => {
       const action: Record<string, unknown> = { type: 'view' }
       if (mode !== undefined) action.mode = mode
       if (viewpoint !== undefined) action.preset = viewpoint
@@ -891,7 +900,22 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
         zoom === undefined ? '' : typeof zoom === 'number' ? `zoomed to ${zoom} %` : `one step ${zoom === 'in' ? 'closer' : 'further out'}`,
         pan ? `one step to the ${pan === 'up' ? 'top' : pan === 'down' ? 'bottom' : pan}` : '',
       ].filter(Boolean)
-      return sendView(id, [action], diagram, `The view is now: ${said.join(', ') || 'unchanged (give mode, viewpoint, frame, layers, saved, zoom or pan)'}.`)
+      const viewSaid = `The view is now: ${said.join(', ') || 'unchanged (give mode, viewpoint, frame, layers, saved, zoom or pan)'}.`
+      if (flow === undefined && flowOnly === undefined) return sendView(id, [action], diagram, viewSaid)
+      if (flow === 'stop' && flowOnly !== undefined && flowOnly.length > 0) throw new Error('"flow": "stop" shows every colour again: send "flowOnly" empty or leave it out.')
+      // The data flow has an action of its own: sent alone where nothing of the view was asked, else after the view.
+      const flowAction = { type: 'flow', ...(flow === undefined ? {} : { do: flow }), ...(flowOnly === undefined ? {} : { only: flowOnly }) }
+      const flowSaid = [
+        flow === undefined ? '' : { play: 'playing', pause: 'paused', stop: 'stopped' }[flow],
+        flowOnly === undefined ? '' : flowOnly.length === 0 ? 'every colour shown' : `showing only the data from ${flowOnly.map((name) => show(name)).join(', ')}`,
+      ].filter(Boolean)
+      try {
+        return await sendView(id, said.length > 0 ? [action, flowAction] : [flowAction], diagram, `${said.length > 0 ? `${viewSaid} ` : ''}The data flow is now: ${flowSaid.join(', ')}.`)
+      } catch (error) {
+        // The server names the fields of the action; whoever called the tool is told its arguments.
+        if (error instanceof ServerError && error.status === 400) throw new Error(error.message.replace(/^(actions\[\d+\] \(flow\): )"only/, '$1"flowOnly').replace(/^(actions\[\d+\] \(flow\): )"do"/, '$1"flow"'), { cause: error })
+        throw error
+      }
     },
   )
 

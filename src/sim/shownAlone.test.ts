@@ -10,7 +10,7 @@ import { useDoc } from '../store/docStore'
 import { useUI } from '../store/uiStore'
 import { twoAbove } from './insideKit'
 import * as runtime from './runtime'
-import { addOrTake, colourShown, lookAt, showAll, shownOnStage, showOnly, someShownAlone, useShownAlone } from './shownAlone'
+import { addOrTake, colourShown, lookAt, showAll, showExactly, shownOnStage, showOnly, someShownAlone, useShownAlone } from './shownAlone'
 import { advanceFlow, flowEngine, reportPacketsNotShown, useSim } from './simStore'
 import { docOf, snapshot } from './testkit'
 
@@ -27,6 +27,18 @@ describe('the colours of the data flow that are shown alone', () => {
     expect(someShownAlone()).toBe(false)
     expect(shown()).toEqual([RIDER, MECHANIC, DOCK])
     expect(colourShown(null)).toBe(true)
+  })
+
+  it('shows exactly the colours it is handed, each once, whatever was picked before, and every colour for none', () => {
+    showOnly(DOCK)
+    showExactly([RIDER, MECHANIC, RIDER])
+    expect(useShownAlone.getState().picked).toEqual([RIDER, MECHANIC])
+    expect(shown()).toEqual([RIDER, MECHANIC])
+    showExactly([RIDER])
+    showExactly([RIDER])
+    expect(shown()).toEqual([RIDER])
+    showExactly([])
+    expect(someShownAlone()).toBe(false)
   })
 
   it('shows one colour alone, moves to another, and shows all again at a second press on the only one shown', () => {

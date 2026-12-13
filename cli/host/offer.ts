@@ -18,11 +18,12 @@ import { commandOf, offerWords as say } from './words'
 
 /**
  * What `start` offers after its own lines. First the skill, for ONE agent that the server found on this
- * computer, the first in the order of the offer that lacks it. Then the tools, for each found agent that keeps
- * its MCP servers in a file of the home (`MCP_FILES`: Kiro CLI, Codex CLI) and lacks the entry of this app
- * there: one question each. It looks at the folders where those agents keep the skill and at that one file,
- * and writes only after a yes that a person typed at a terminal, or with `--connect`. It looks for no program
- * and starts none, and of Claude Code's configuration it reads and writes nothing: it says the command to run.
+ * computer: the first in the order of the offer that lacks it and has no kept no. Then the tools, for each
+ * found agent that keeps its MCP servers in a file of the home (`MCP_FILES`: Kiro CLI, Codex CLI) and lacks
+ * the entry of this app there: one question each. It looks at the folders where those agents keep the skill
+ * and at that one file, and writes only after a yes that a person typed at a terminal, or with `--connect`.
+ * It looks for no program and starts none, and of Claude Code's configuration it reads and writes nothing:
+ * it says the command to run.
  */
 
 export interface OfferAsked {
@@ -118,11 +119,13 @@ async function install(agent: SkillAgent, looked: SkillThere, source: string, di
 /** The skill half of the offer. `toolsFollow`: the agents of whose tools the other half speaks, so the line of the tools is not said for them here. */
 async function offerSkill({ io, connect, local, sayFirst }: OfferAsked, all: readonly Found[], toolsFollow: ReadonlySet<string>): Promise<Offered> {
   const source = skillDir()
-  // One question a start: for the first found agent that lacks the skill. Where none lacks it, `--connect` speaks of the first found one.
-  const agent = all.find(({ there }) => lacks(there)) ?? (connect ? all[0] : undefined)
+  // A no that was kept for an agent leaves that agent out, and is read before the terminal is looked at. `--connect` passes over every kept no.
+  const open = connect ? all : all.filter(({ id }) => !saidNo(io.home, { skill: id }))
+  // One question a start: for the first of them that lacks the skill. Where none lacks it, `--connect` speaks of the first found one.
+  const agent = open.find(({ there }) => lacks(there)) ?? (connect ? all[0] : undefined)
   if (agent === undefined) return connect ? { asked: false, lines: [say.noAgent], connected: { agent: null } } : NOTHING
   const { id, name, dir, there } = agent
-  const others = othersSaid(all.filter((other) => other !== agent && lacks(other.there)))
+  const others = othersSaid(open.filter((other) => other !== agent && lacks(other.there)))
   const update = there.is !== 'missing'
   const tools = commandOf.tools(id)
   const toolsLine = toolsFollow.has(id) ? [] : [say.tools(id)]
@@ -134,7 +137,6 @@ async function offerSkill({ io, connect, local, sayFirst }: OfferAsked, all: rea
 
   let asked = false
   if (!connect) {
-    if (saidNo(io.home, 'skill')) return NOTHING
     // A line that a pipe hands is nobody's yes, and a question is asked only where a person reads it.
     if (io.inIsTerminal !== true || io.errIsTerminal !== true) return { asked, lines: [say.noTerminal(name, id, update)] }
     const files = (await listFiles(source)).length + [LOCAL_FILE].length
@@ -144,7 +146,7 @@ async function offerSkill({ io, connect, local, sayFirst }: OfferAsked, all: rea
     const answer = await answerTyped()
     if (answer?.trim().toLowerCase() !== 'y') {
       // Only a line that a person typed at the question is a no that is kept: where nobody answered, the next start asks again.
-      const kept = answer !== null && keepNo(io.home, 'skill')
+      const kept = answer !== null && keepNo(io.home, { skill: id })
       return { asked, lines: [say.saidNo(id, update, kept), ...toolsLine, ...others] }
     }
   }
@@ -168,7 +170,7 @@ async function toolsToSay(all: readonly Found[], { io, connect }: OfferAsked): P
   const read = io.inIsTerminal === true && io.errIsTerminal === true
   const said: Tools[] = []
   for (const { id, name } of all) {
-    if (!hasMcpFile(id) || !(connect || (read && !saidNo(io.home, `tools-${id}`)))) continue
+    if (!hasMcpFile(id) || !(connect || (read && !saidNo(io.home, { tools: id })))) continue
     const there = await mcpEntryThere(id, io.home, io.env)
     if (there.is === 'missing' || there.is === 'left' || there.is === 'other') said.push({ id, name, there })
   }
@@ -230,7 +232,7 @@ async function offerTools(asked: OfferAsked, skill: Offered, tools: readonly Too
       questioned = true
       const answer = await answerTyped()
       if (answer?.trim().toLowerCase() !== 'y') {
-        lines.push(say.toolsSaidNo(id, answer !== null && keepNo(io.home, `tools-${id}`)))
+        lines.push(say.toolsSaidNo(id, answer !== null && keepNo(io.home, { tools: id })))
         continue
       }
     }

@@ -1,7 +1,7 @@
 import { FACTORY_LENS_IDS, FACTORY_VIEW_IDS } from '../../src/api'
 import { LONGEST_FOUND_ID, show, showId, showSome } from '../../src/api/fields'
 import { noPhasesSaid } from '../../src/api/phasesSaid'
-import { droppedSaid, isAddedViewId, matchedSaid, PAN_WAYS, SHAPE_IS_FIELDS, toldBack, ZOOM_PERCENT } from '../../src/api/view'
+import { droppedSaid, FLOW_VERBS, isAddedViewId, matchedSaid, PAN_WAYS, refusedSaid, SHAPE_IS_FIELDS, toldBack, ZOOM_PERCENT } from '../../src/api/view'
 import type { ShapeIsField } from '../../src/api/view'
 import { jsonOf } from '../../src/model/line'
 import { NAME } from '../../src/name.mjs'
@@ -21,7 +21,7 @@ import { forgivingId, resolveWhere } from '../where'
  * this touches the diagram; it is sent to the tabs that have it open, so it needs the server.
  */
 
-const VERBS = ['select', 'show-only', 'show-all', 'focus', 'hide', '2d', '3d', 'frame', 'zoom', 'pan', 'open', 'close', 'say', 'scenario'] as const
+const VERBS = ['select', 'show-only', 'show-all', 'focus', 'hide', '2d', '3d', 'frame', 'zoom', 'pan', 'open', 'close', 'say', 'scenario', 'flow'] as const
 type Verb = (typeof VERBS)[number]
 
 const VIEWPOINTS = ['iso', 'top', 'front', 'side']
@@ -117,6 +117,14 @@ export function scenarioRefusalInFlags(message: string): string {
     .replace(/; null for none\.$/, '; none takes the what-if off.')
 }
 
+/**
+ * A refusal of "view … flow" in the words of the command line: the server names the field of the action
+ * ('actions[0] (flow): "only" …'); whoever typed options is told the option.
+ */
+export function flowRefusalInFlags(message: string): string {
+  return message.replace(/^actions\[\d+\] \(flow\): /, '').replace(/^"only(?:\[\d+\])?" /, '--only ')
+}
+
 /** True for what --actions holds as the actions themselves: a list, or one action, begins with a bracket. Anything else names a file. */
 const typedHere = (written: string): boolean => ['[', '{', ''].includes(written.trimStart().charAt(0))
 
@@ -145,6 +153,8 @@ export function viewActions(
     work?: string
     pick?: string
     present?: boolean
+    only?: readonly string[]
+    all?: boolean
   } = {},
 ): Array<Record<string, unknown>> {
   const usage = (message: string): never => {
@@ -252,6 +262,17 @@ export function viewActions(
         present: options.present,
       })
     }
+    case 'flow': {
+      const [verb, ...more] = rest
+      const does = FLOW_VERBS.find((one) => one === verb)
+      if (more.length > 0 || (verb !== undefined && does === undefined)) usage(`"view flow" takes one of ${FLOW_VERBS.join(', ')} after it, not ${showSome(rest)}.`)
+      const only = options.only ?? []
+      if (only.some((name) => name.trim() === '')) usage('--only needs a shape: its label in the colour legend above the play bar, or its id.')
+      if (options.all && only.length > 0) usage('Give either --only (the shapes whose data to show alone) or --all (every colour again), not both.')
+      if (does === 'stop' && only.length > 0) usage('"view flow stop" shows every colour again: leave --only out.')
+      if (does === undefined && only.length === 0 && !options.all) usage(`"view flow" needs one of ${FLOW_VERBS.join(', ')}, or --only <shape>, or --all.`)
+      return [{ type: 'flow', ...(does === undefined ? {} : { do: does }), ...(only.length > 0 ? { only: [...only] } : options.all ? { only: [] } : {}) }]
+    }
     default: {
       needs('the message')
       const message = rest.join(' ')
@@ -264,7 +285,7 @@ export const viewCommand: Command = {
   name: 'view',
   group: 'Drawing',
   summary: 'see what is on screen in the app, or change it: select, show only, focus, hide a layer, frame, zoom, 2D / 3D',
-  usage: `${NAME.command} view <diagram> [select|show-only|show-all|focus|hide|2d|3d|frame|zoom|pan|open|close|say|scenario] [arguments] [options]`,
+  usage: `${NAME.command} view <diagram> [select|show-only|show-all|focus|hide|2d|3d|frame|zoom|pan|open|close|say|scenario|flow] [arguments] [options]`,
   help: `With nothing after the diagram: says what the person who has it open in the app is looking at (the view,
 the inner diagram that is open, what is selected, what is shown, the layers in focus).
 
@@ -294,6 +315,9 @@ dropped whole and says so.
                              options also open a view, choose the part that plays, put a what-if or a lens
                              on the stage, play it, go to a step, follow a piece of work, point at a shape,
                              or present
+  flow [play|pause|stop]     play, pause or stop the data flow of the Basic interface; with --only, show
+                             only the data that those shapes send, like a click on their rows in the
+                             colour legend above the play bar; with --all, every colour again
 
 Arguments
 ${DIAGRAM_ARGUMENT}
@@ -336,6 +360,9 @@ ${wrapped(FACTORY_LENS_IDS, 25, 100)}
                          framed with it, where work waits for it; while presenting it is not left
                          selected)
   --present              with scenario: present (the interface hidden); --no-present leaves presenting
+  --only <shape>         with flow: show only the data that this shape sends; name it by its label in
+                         the colour legend above the play bar, or by its id (repeat for more shapes)
+  --all                  with flow: show every colour again
   --in <sub-diagram>     the inner diagram the shapes belong to, when it is not the one that is open
   --actions <json|file|->
                          send these actions as they are: a JSON list (docs/api.md, "The view").
@@ -356,6 +383,8 @@ Examples
   ${NAME.command} view checkout frame "Orders DB" --zoom 100
   ${NAME.command} view checkout hide "People and surfaces"
   ${NAME.command} view checkout say "Showing the order path" --tone success
+  ${NAME.command} view bike-share flow play --only "Rider [Person]"
+  ${NAME.command} view bike-share flow --all
   ${NAME.command} view ticket-line scenario "Ticket to pull request" --view story --play
   ${NAME.command} view ticket-line scenario "A busy day" --view observe --work slowest --pick Reviewer --lens people`,
   options: {
@@ -379,6 +408,8 @@ Examples
     work: { type: 'string' },
     pick: { type: 'string' },
     present: { type: 'boolean' },
+    only: { type: 'string', multiple: true },
+    all: { type: 'boolean' },
     in: { type: 'string' },
     actions: { type: 'string' },
   },
@@ -389,6 +420,7 @@ Examples
     const rule: ShapeRule = Object.fromEntries(SHAPE_IS_FIELDS.map((field) => [field, list(args, field)]).filter(([, values]) => values.length > 0))
     const [misplaced] = verb === 'show-only' ? [] : Object.keys(rule)
     if (misplaced !== undefined) throw new UsageError(`--${misplaced} goes with show-only and no shape after it: ${commandName()} view <diagram> show-only --family Agents`, 'view')
+    if (verb !== 'flow' && (list(args, 'only').length > 0 || flag(args, 'all') === true)) throw new UsageError(`--only and --all go with flow: ${commandName()} view <diagram> flow play --only <shape>`, 'view')
     const where = await resolveWhere(ctx.globals, ctx.io)
     if (where.kind !== 'server') {
       throw new CliError(
@@ -441,6 +473,8 @@ Examples
         work: text(args, 'work'),
         pick: text(args, 'pick'),
         present: flag(args, 'present'),
+        only: list(args, 'only'),
+        all: flag(args, 'all') === true,
       })
     }
     let sent
@@ -453,6 +487,7 @@ Examples
         // Anything else the server refuses of a scenario's options (a what-if, a shape, a piece of work that is
         // not there): it names the action's field, the command line its option.
         if (verb === 'scenario' && error.status === 400) throw new CliError(scenarioRefusalInFlags(error.message), EXIT.refused)
+        if (verb === 'flow' && error.status === 400) throw new CliError(flowRefusalInFlags(error.message), EXIT.refused)
         throw error
       }
       throw new CliError(noSuchStep('--beat', beat, error.steps, show(rest[0]), '', error.following), EXIT.refused, { steps: error.steps, ...(error.following === undefined ? {} : { following: error.following }) })
@@ -464,6 +499,8 @@ Examples
     const followed = sent.following === undefined ? {} : { following: sent.following, ...(sent.note === undefined ? {} : { note: sent.note }) }
     // What the page did with it, where a page said so: a list its person's busy hand dropped changed nothing.
     const dropped = droppedSaid(sent)
+    // What a page refused (a name that matches no row of its colour legend): nothing of that action was done there.
+    const refused = sent.tabs === 0 ? null : refusedSaid(sent)
     const told = toldBack(sent)
     // After a rule: which shapes it matched, as the server sent them on.
     const matched = Object.keys(rule).length === 0 ? '' : `Showing only ${matchedSaid(sent.actions.flatMap((action) => (action.type === 'showOnly' ? action.shapes : [])))}.\n`
@@ -472,8 +509,8 @@ Examples
     const reported = sent.did === undefined ? {} : { did: sent.did, ...(sent.view === undefined ? {} : { view: sent.view }), ...(sent.sees === undefined ? {} : { sees: sent.sees }) }
     return {
       json: { id: sent.id, server: client.url, actions: sent.actions, tabs: sent.tabs, ...followed, ...(sent.diagram === undefined ? {} : { diagram: sent.diagram, moved: sent.moved === true }), ...reported },
-      text: dropped ?? `${matched}${told && sent.tabs > 0 ? `${seen}\n${told}` : seen}${noPhases}`,
-      exit: sent.tabs === 0 || dropped !== null ? EXIT.unavailable : EXIT.ok,
+      text: dropped ?? refused ?? `${matched}${told && sent.tabs > 0 ? `${seen}\n${told}` : seen}${noPhases}`,
+      exit: sent.tabs === 0 || dropped !== null ? EXIT.unavailable : refused !== null ? EXIT.refused : EXIT.ok,
     }
   },
 }

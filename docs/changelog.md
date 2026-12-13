@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- At `superglass start`, a no to the Superglass skill is kept for that one agent: the next start asks for the
+  next agent that does not have it.
+- An agent can now play, pause and stop the data flow in Basic and show only the data that some shapes send, as
+  you do by clicking a row of the colour legend, the small list above the play bar:
+  `superglass view <diagram> flow play --only <shape>` on the command line, or the tool set_view over MCP.
 - The catalogue that an agent reads now shows which concepts are drawn as zones: the overview of `get_catalogue`
   says `(zone)` after their ids. Adding such a concept with no `kind` answers that it was drawn as a zone and that
   `kind` draws a plain shape.
@@ -108,10 +113,10 @@
   delete it.
 - At a terminal, `superglass start` now offers to install the Superglass skill for a coding agent it finds
   on your computer: Claude Code, Codex CLI or Kiro CLI, the first one without the skill. It shows what it
-  would write and where, and writes only after you type y and Enter. If you say no, it does not ask again.
-  `--connect` installs it without a question, at a terminal and without one, and `--no-connect` skips the
-  offer. Every start also says in one line that an agent drives Superglass by the command line, the MCP
-  server or the skill, with the command that connects yours.
+  would write and where, and writes only after you type y and Enter. If you say no, it does not ask again
+  for that agent. `--connect` installs it without a question, at a terminal and without one, and
+  `--no-connect` skips the offer. Every start also says in one line that an agent drives Superglass by the
+  command line, the MCP server or the skill, with the command that connects yours.
 - When you hold Ctrl (Cmd on a Mac) and drag a dot of a shape over empty space to make a loop, an outline in the
   colour of the loop now shows the shape that letting go will add, and where. It works in the 2D and in the 3D view.
 - In the view "Phases", the window of the phases is now as wide as the names of its phases need, up to the width

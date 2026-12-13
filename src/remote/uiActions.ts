@@ -1,5 +1,5 @@
 import { show } from '../api/fields'
-import { DID, FACTORY_VIEW_NAMES, HELD_PRESENTING, HELD_WHILE_PRESENTING, MAX_TOAST, PAN_WAYS, readFollow, wayToDiagram, workToFollow } from '../api/view'
+import { DID, FACTORY_VIEW_NAMES, FLOW_VERBS, HELD_PRESENTING, HELD_WHILE_PRESENTING, MAX_TOAST, PAN_WAYS, readFollow, refusedBecause, wayToDiagram, workToFollow } from '../api/view'
 import type { UiFactoryLens, UiFactoryView, UiFollow, UiViewMode, UiViewpoint, ViewState } from '../api/view'
 import { duringAScriptsPick } from '../commands/presentPointer'
 import { runCommand } from '../commands/registry'
@@ -16,6 +16,9 @@ import { hasLoad, scenarioIdFromOutside, scenariosOf } from '../model/factory'
 import { bridge } from '../scene/bridge'
 import { closeDiagram, openDiagramOf } from '../scene/diagramTransition'
 import { stageShowsFrom } from '../scene/poseShows'
+import { flowStandsDown } from '../sim/runtime'
+import { showExactly, useShownAlone } from '../sim/shownAlone'
+import { BASIC_ONLY, flowAtRest, linesWhileFlowing, sourcesToShow, useSim, whyNoPlay } from '../sim/simStore'
 import { programBegins } from './byProgram'
 import { FREE_HAND, handBusySaid, waitsForHand, whenHandFree } from './hand'
 import type { HandAnswer } from './hand'
@@ -143,6 +146,18 @@ function waitingWords(): string | null {
   return stageWaits().says?.replace(/\s+/g, ' ').trim() || null
 }
 
+/**
+ * How the data flow of this page stands: whether it is playing, paused or stopped, and the labels of the rows of
+ * its colour legend that are shown alone, each on one line. Null in AI factory, where the data flow stands down.
+ */
+function flowWords(): NonNullable<ViewState['flow']> | null {
+  if (flowStandsDown()) return null
+  const { picked } = useShownAlone.getState()
+  const alone = picked.length === 0 ? [] : linesWhileFlowing().filter((line) => picked.includes(line.color))
+  const only = alone.map((line) => line.name.replace(/\s+/g, ' ').trim() || (line.shapeId ?? '')).filter((name) => name !== '')
+  return { state: useSim.getState().playing ? 'playing' : flowAtRest() ? 'stopped' : 'paused', only: [...new Set(only)] }
+}
+
 /** What a tab says of a recorded run on its stage, in place of its headline: that there is one, and nothing of it. */
 const RECORDED_RUN = 'A recorded run'
 
@@ -156,6 +171,7 @@ export function currentViewState(): ViewState {
   const recorded = run.run?.source === 'recorded'
   const bottleneck = recorded ? null : bottleneckWords()
   const waiting = recorded ? null : waitingWords()
+  const flow = flowWords()
   return {
     selection: { shapes: [...ui.selection.nodeIds], connectors: [...ui.selection.edgeIds] },
     shown: ui.shownNodeIds ? [...ui.shownNodeIds] : null,
@@ -182,6 +198,7 @@ export function currentViewState(): ViewState {
     toFix: run.advice.filter((finding) => finding.level !== 'hint').length,
     ...(bottleneck === null ? {} : { bottleneck }),
     ...(waiting === null ? {} : { waiting }),
+    ...(flow === null ? {} : { flow }),
     ...viewSeen(),
   }
 }
@@ -538,7 +555,7 @@ function told(result: boolean | string, waited: boolean): Applied {
 function stateNow(): string {
   const ui = useUI.getState()
   const run = useRun.getState()
-  return JSON.stringify([ui.selection, ui.shownNodeIds, ui.focusLayerIds, ui.asideLayerIds, ui.viewMode, ui.appMode, ui.factoryView, ui.scenarioId, ui.lens, ui.presenting, useDoc.getState().doc.openDiagramId ?? null, run.playing, run.time, run.beat, run.part, run.whatIf, run.followCase])
+  return JSON.stringify([ui.selection, ui.shownNodeIds, ui.focusLayerIds, ui.asideLayerIds, ui.viewMode, ui.appMode, ui.factoryView, ui.scenarioId, ui.lens, ui.presenting, useDoc.getState().doc.openDiagramId ?? null, run.playing, run.time, run.beat, run.part, run.whatIf, run.followCase, flowWords()])
 }
 
 /** True for an action that moves the camera or says something: it is done whatever the stores hold afterwards. */
@@ -741,6 +758,26 @@ async function applyPlayback(a: Record<string, unknown>): Promise<boolean | stri
   return understood
 }
 
+/**
+ * Obeys a `flow` action on the data flow of Basic, as the buttons of its bar and a press on its list of colours
+ * do: the verb first, then the sources shown alone. Where a part of it cannot be done nothing of it is, and the
+ * answer is the refusal with its sentence; nothing is shown to the person. False for a form that is none.
+ */
+function applyFlow(a: Record<string, unknown>): boolean | string {
+  const verb = FLOW_VERBS.find((one) => one === a.do)
+  const names = Array.isArray(a.only) ? a.only.filter((name): name is string => typeof name === 'string') : null
+  if ((a.do !== undefined && verb === undefined) || (a.only !== undefined && names === null) || (verb === undefined && names === null)) return false
+  if (flowStandsDown()) return refusedBecause(BASIC_ONLY)
+  const sim = useSim.getState()
+  const sources = names === null ? null : sourcesToShow(names, verb === 'play' || (verb !== 'stop' && !flowAtRest()))
+  if (sources !== null && 'refused' in sources) return refusedBecause(sources.refused)
+  const nothingPlays = verb === 'play' && !sim.playing ? whyNoPlay() : null
+  if (nothingPlays !== null) return refusedBecause(nothingPlays)
+  if (verb !== undefined) sim[verb]()
+  if (sources !== null) showExactly(sources.colours)
+  return true
+}
+
 /** True when it was done, false when it was not understood, and a sentence where the action has something of its own to say. */
 async function applyOne(action: unknown): Promise<boolean | string> {
   if (typeof action !== 'object' || action === null) return false
@@ -788,6 +825,8 @@ async function applyOne(action: unknown): Promise<boolean | string> {
       return applyFactory(a, doc, ui)
     case 'playback':
       return applyPlayback(a)
+    case 'flow':
+      return applyFlow(a)
     default:
       return false
   }

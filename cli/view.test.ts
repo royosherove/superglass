@@ -4,6 +4,7 @@ import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { startServer } from '../server'
 import type { RunningServer } from '../server'
+import { answeringPage } from '../server/testing/answeringPage'
 import { viewActions } from './commands/view'
 import { EXIT, UsageError } from './errors'
 import type { Io } from './io'
@@ -78,7 +79,69 @@ describe('viewActions: a command line as view actions', () => {
   })
 })
 
+describe('viewActions: the verb of the data flow', () => {
+  const refused = (rest: string[], options: Parameters<typeof viewActions>[2] = {}): string => {
+    try {
+      viewActions('flow', rest, options)
+    } catch (error) {
+      if (error instanceof UsageError) return error.message
+      throw error
+    }
+    return ''
+  }
+
+  it('turns flow into the action of the data flow: its verb, the sources of --only, an empty list for --all', () => {
+    expect(viewActions('flow', ['play'], { only: ['Rider [Person]', 'n2'] })).toEqual([{ type: 'flow', do: 'play', only: ['Rider [Person]', 'n2'] }])
+    expect(viewActions('flow', ['pause'])).toEqual([{ type: 'flow', do: 'pause' }])
+    expect(viewActions('flow', [], { only: ['Rider [Person]'] })).toEqual([{ type: 'flow', only: ['Rider [Person]'] }])
+    expect(viewActions('flow', [], { all: true })).toEqual([{ type: 'flow', only: [] }])
+    expect(viewActions('flow', ['stop'], { all: true })).toEqual([{ type: 'flow', do: 'stop', only: [] }])
+  })
+
+  it('says what is wrong with a line it cannot read, by the option that was typed', () => {
+    expect(refused(['fly'])).toBe('"view flow" takes one of play, pause, stop after it, not "fly".')
+    expect(refused(['play', 'now'])).toMatch(/^"view flow" takes one of play, pause, stop after it, not /)
+    expect(refused([])).toBe('"view flow" needs one of play, pause, stop, or --only <shape>, or --all.')
+    expect(refused(['play'], { only: ['Rider'], all: true })).toBe('Give either --only (the shapes whose data to show alone) or --all (every colour again), not both.')
+    expect(refused(['stop'], { only: ['Rider'] })).toBe('"view flow stop" shows every colour again: leave --only out.')
+    expect(refused(['play'], { only: ['  '] })).toBe('--only needs a shape: its label in the colour legend above the play bar, or its id.')
+  })
+})
+
 describe('superglass view', () => {
+  it('plays the data flow and shows a source alone, says what the page says of its flow, and ends a refusal of the page as a refusal', async () => {
+    const page = await answeringPage(running.url, 'checkout', { client: 'browser-cliflow1', shows: { appMode: 'basic', flow: { state: 'playing', only: ['Orders'] } } })
+    const [sent] = await Promise.all([arch3d(['view', 'checkout', 'flow', 'play', '--only', 'Orders', ...server, '--json']), page.takes()])
+    expect(sent.code).toBe(EXIT.ok)
+    expect(sent.json()).toMatchObject({ actions: [{ type: 'flow', do: 'play', only: ['Orders'] }], did: ['done'], view: { flow: { state: 'playing', only: ['Orders'] } } })
+    const [all] = await Promise.all([arch3d(['view', 'checkout', 'flow', '--all', ...server, '--json']), page.takes()])
+    expect(all.json().actions).toEqual([{ type: 'flow', only: [] }])
+
+    const sentence = 'The data flow legend has no row named "Order". Rows: "Orders". Did you mean "Orders"?'
+    const [refused] = await Promise.all([arch3d(['view', 'checkout', 'flow', '--only', 'Order', ...server]), page.takes(() => [`refused: ${sentence}`])])
+    expect(refused.code).toBe(EXIT.refused)
+    expect(refused.out).toBe(sentence)
+    const [inJson] = await Promise.all([arch3d(['view', 'checkout', 'flow', '--only', 'Order', ...server, '--json']), page.takes(() => [`refused: ${sentence}`])])
+    expect(inJson.code).toBe(EXIT.refused)
+    expect(inJson.json().did).toEqual([`refused: ${sentence}`])
+
+    expect((await arch3d(['view', 'checkout', ...server])).out).toContain('\nData flow: playing, showing only the data from "Orders"\n')
+    expect((await arch3d(['view', 'checkout', ...server, '--json'])).json().view.flow).toEqual({ state: 'playing', only: ['Orders'] })
+    page.close()
+  })
+
+  it('refuses the form of the data flow by the option that was typed, and --only or --all beside another verb as a usage error', async () => {
+    const many = await arch3d(['view', 'checkout', 'flow', 'play', ...Array.from({ length: 51 }, () => ['--only', 'Orders']).flat(), ...server])
+    expect(many.code).toBe(EXIT.refused)
+    expect(many.err).toContain('--only names 51 shapes: one action may name 50.')
+    expect(many.err).not.toContain('actions[0]')
+    const beside = await arch3d(['view', 'checkout', 'select', 'Orders', '--only', 'Orders', ...server])
+    expect(beside.code).toBe(EXIT.usage)
+    expect(beside.err).toContain('--only and --all go with flow: npx superglass view <diagram> flow play --only <shape>')
+    expect((await arch3d(['view', 'checkout', 'show-all', '--all', ...server])).code).toBe(EXIT.usage)
+    expect((await arch3d(['view', 'checkout', 'flow', 'fly', ...server])).code).toBe(EXIT.usage)
+  })
+
   it('says nobody is looking when no tab has the diagram open, and exits with 5 when asked to change that view', async () => {
     const seen = await arch3d(['view', 'checkout', ...server])
     expect(seen.code).toBe(EXIT.ok)
@@ -172,7 +235,7 @@ describe('superglass view', () => {
   it('is in the help, with every verb', async () => {
     const help = await arch3d(['view', '--help'])
     expect(help.code).toBe(EXIT.ok)
-    for (const verb of ['select', 'show-only', 'show-all', 'focus', 'frame', 'open', 'close', 'say']) expect(help.out).toContain(`  ${verb}`)
+    for (const verb of ['select', 'show-only', 'show-all', 'focus', 'frame', 'open', 'close', 'say', 'flow']) expect(help.out).toContain(`  ${verb}`)
     expect((await arch3d(['--help'])).out).toMatch(/\n {2}view +see what is on screen in the app/)
   })
 })

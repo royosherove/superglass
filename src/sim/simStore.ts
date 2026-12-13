@@ -5,11 +5,16 @@ import { NOTHING_TO_PLAY } from '../factory/words/nothingPlays'
 import type { ID } from '../model/types'
 import { useDoc } from '../store/docStore'
 import { useUI } from '../store/uiStore'
+import { flowReadout } from './bar/readout'
 import type { FlowSnapshot, FlowStats } from './engine'
 import { shapesNamed } from './flowEvents'
+import { flowLines } from './flowLines'
+import type { FlowLine } from './flowLines'
+import { sourcesNamed } from './flowNamed'
+import type { SourcesNamed } from './flowNamed'
 import { layHandle } from './handle'
 import { playRefused } from './loopsPlay'
-import { showAll } from './shownAlone'
+import { showAll, showExactly } from './shownAlone'
 import {
   connectLiveFeed,
   DEFAULT_FEED_URL,
@@ -206,6 +211,13 @@ function nothingToPlay(): string | null {
 /** What `nothingToPlay` says of a drawing with no connector at all. */
 const NO_CONNECTORS = 'Connect some shapes first: data flows along connectors.'
 
+/** Why Play would start nothing, in the sentence that it says then; null where it plays. */
+export function whyNoPlay(): string | null {
+  const problem = nothingToPlay()
+  // With no connector at all the sentence names both ways to something that plays; else it is the data flow's own.
+  return problem && playRefused(problem === NO_CONNECTORS ? NOTHING_TO_PLAY : problem)
+}
+
 export const useSim = create<SimState>()((set, get) => ({
   playing: false,
   stats: readStats(false),
@@ -213,9 +225,7 @@ export const useSim = create<SimState>()((set, get) => ({
 
   play: () => {
     if (get().playing) return
-    const problem = nothingToPlay()
-    // With no connector at all the sentence names both ways to something that plays; else it is the data flow's own.
-    const refused = problem && playRefused(problem === NO_CONNECTORS ? NOTHING_TO_PLAY : problem)
+    const refused = whyNoPlay()
     if (refused) {
       say(refused)
       return
@@ -580,6 +590,29 @@ function flowIsUp(): boolean {
   return false
 }
 
+/** What is said of shapes whose data to show alone while the data flow is stopped: its colour legend takes no press then either. */
+export const PLAY_FIRST = 'The data flow is stopped, so the data of one shape cannot be shown alone. Play it first, or play it and name the shapes in the same command.'
+
+/** True while the data flow neither plays nor holds anything of a run: its bar has nothing to stop, and the list of colours above it takes no press. */
+export function flowAtRest(): boolean {
+  const { playing, stats } = useSim.getState()
+  return !playing && flowReadout(playing, stats) === null
+}
+
+/** The lines that the list of colours has while data flows, for the diagram on the stage. */
+export function linesWhileFlowing(): FlowLine[] {
+  return flowLines(useDoc.getState().doc.nodes, syncFlowTopology(), true).lines
+}
+
+/**
+ * The colours to show alone for the sources named (./flowNamed.ts), or the sentence of why none is: a name that
+ * is no line, and names while nothing flows. `flowing`: whether data flows at the moment they are shown.
+ */
+export function sourcesToShow(names: readonly string[], flowing = !flowAtRest()): SourcesNamed {
+  const sources = sourcesNamed(linesWhileFlowing(), names)
+  return 'colours' in sources && sources.colours.length > 0 && !flowing ? { refused: PLAY_FIRST } : sources
+}
+
 /** A burst from shapes a script names by label or id. Says so when none of the names is a shape. */
 function burstFrom(names: readonly string[]): void {
   const { doc } = useDoc.getState()
@@ -591,7 +624,7 @@ function burstFrom(names: readonly string[]): void {
 /**
  * `window.superglass.flow`: drive the data flow from the console, a test or a page script.
  *
- * It drives the Basic interface's data flow. While the AI factory interface is up, `play` and `burst` do
+ * It drives the Basic interface's data flow. While the AI factory interface is up, `play`, `burst` and `only` do
  * nothing and say so; `emit` lights what each event names (the shape pulses, the connector glows) and sends no
  * packet; `pause`, `stop`, `connect`, `disconnect` and `status` work as always.
  */
@@ -612,6 +645,16 @@ export const flowApi = {
     if (!flowIsUp()) return
     if (names && names.length > 0) burstFrom(names)
     else useSim.getState().burst()
+  },
+  /**
+   * Shows only the data that these shapes send, each named by its label in the colour legend above the play bar or
+   * by its id; an empty list shows every colour again. A name that matches no row of the legend changes nothing and says so.
+   */
+  only: (names: readonly string[]): void => {
+    if (!flowIsUp()) return
+    const sources = sourcesToShow(Array.isArray(names) ? names.map(String) : [])
+    if ('refused' in sources) say(sources.refused)
+    else showExactly(sources.colours)
   },
   connect: (url: string): void => connectLiveFeed(url),
   disconnect: (): void => disconnectLiveFeed(),

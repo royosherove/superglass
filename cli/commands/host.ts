@@ -144,16 +144,16 @@ or the skill, with the command that connects one. "${NAME.command} doctor" print
 with 0 when the app is there and whole, and with 1 when a part the app needs is missing.
 
 Where Claude Code, Codex CLI or Kiro CLI is on this computer and does not have the ${NAME.display} skill of this
-version, "start" then offers at a terminal to install it for the first of them that lacks it (the agent the
-chat starts with is looked at first): it shows what it would write and where, and writes only after you
-type y and Enter. One line names the others that lack it. Then it asks, for Kiro CLI and for Codex CLI,
-whether to add the ${NAME.display} tools (MCP) where that agent's own file of MCP servers lacks them
-(~/${MCP_FILES.kiro.file.join('/')}, ~/${MCP_FILES.codex.file.join('/')}): it shows the file and the one entry, and adds
-only that entry after you type y and Enter. For Claude Code it prints the command that adds them. A no is
-kept in your home (the file ~/${TECH.homeSettings.written}) and that question does not come again. With no
-terminal and no --connect it asks nothing and writes nothing: one line names the command that installs
-the skill. With --connect it installs the skill without a question, at a terminal and without one. It
-adds those entries too. No answer changes how "start" exits.
+version, "start" then offers at a terminal to install it for the first of them that lacks it and that you
+have not said no for (the agent the chat starts with is looked at first): it shows what it would write and
+where, and writes only after you type y and Enter. One line names the others that lack it. Then it asks,
+for Kiro CLI and for Codex CLI, whether to add the ${NAME.display} tools (MCP) where that agent's own file of
+MCP servers lacks them (~/${MCP_FILES.kiro.file.join('/')}, ~/${MCP_FILES.codex.file.join('/')}): it shows the file and the one
+entry, and adds only that entry after you type y and Enter. For Claude Code it prints the command that
+adds them. A no is kept in your home (the file ~/${TECH.homeSettings.written}) and that question does not
+come again. With no terminal and no --connect it asks nothing and writes nothing: one line names the
+command that installs the skill. With --connect it installs the skill without a question, at a terminal
+and without one. It adds those entries too. No answer changes how "start" exits.
 
 Options
   -d, --dir <folder>     the workspace folder (default: ${variableWritten('DIR')}, else ~/${TECH.homeFolder.written},

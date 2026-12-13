@@ -183,7 +183,7 @@ echo '[{"op":"saveView","name":"Overview","start":true}]' | superglass apply che
 
 | Command | |
 | --- | --- |
-| `superglass view <diagram>` | what the person who has the diagram open in the app is looking at: 2D or 3D, the inner diagram that is open, what is selected, what is shown, the layers in focus |
+| `superglass view <diagram>` | what the person who has the diagram open in the app is looking at: 2D or 3D, the inner diagram that is open, what is selected, what is shown, the layers in focus, and in the Basic interface whether the data flow is playing, paused or stopped and, when only some of its data is shown, which shapes send it |
 | `superglass view <diagram> select [<shape>…] [--connector <id>]` | select these shapes (none: clear the selection) |
 | `superglass view <diagram> show-only <shape>… [--keep-view]` | show only these shapes and the connectors between them, and frame them. With no shape, `show-only --family Agents` shows the shapes that match a rule and prints their ids: `--concept`, `--kind`, `--family` and `--does`, each of which may be repeated |
 | `superglass view <diagram> show-all` | show everything again, a layer taken off the screen with `hide` too |
@@ -198,6 +198,7 @@ echo '[{"op":"saveView","name":"Overview","start":true}]' | superglass apply che
 | `superglass view <diagram> say <message> [--tone info\|success\|error]` | show a short message on screen |
 | `superglass live <diagram> < events` | pass [live events](live-feed.md) on to every tab that has the diagram open: one JSON value a line on standard input, an event (`{"from":"A","to":"B"}` or `{"node":"A"}`, shapes by the name written on them) or a list of events. The shapes and the connector an event names light up for a moment. Up to 500 events go in one message, at the most 50 messages a second for one diagram; the events are sent when standard input has ended. Prints `Passed 3 events on to 1 tab.`; exit 0 when a tab got events, 5 when none did, 2 when standard input held no event |
 | `superglass view <diagram> scenario <name> [--view build\|story\|simulate\|observe\|bottleneck\|movie\|phases] [--part lead\|load] [--what-if <name>\|none] [--lens <lens>] [--work lead\|<n>\|slowest\|costliest\|failed] [--pick <shape>] [--play \| --beat <n> \| --time <s>] [--present \| --no-present]` | go to the AI factory interface and take this scenario in hand; open that view; choose the part on the stage (the lead, or the load); put a what-if on the stage (`none` takes it off) and a lens (what the shapes show and what is lit: `none`, `setup`, `by`, `memory`, `unattended`, `record`, `people`, `teams`, and with a run `waiting`, `load`, `cost`, `time`, `outcomes`); follow a piece of work; select a shape by what is written on it and bring it into view (in Observe its first row is picked; in the other views what waits for it is lit and framed with it, where work waits for it); play it, or go to step `n` (1 is the first) or to a moment and stop there; present, or leave presenting. With `--work` the answer says which piece of work is followed (`Following "Task 12".`), and `superglass view <diagram>` then says all of it in words. Exit 4 for a what-if, a step, a shape or a piece of work that is not there (with what is), 2 for a part, a lens or a `--work` that is not one |
+| `superglass view <diagram> flow [play \| pause \| stop] [--only <shape>]… [--all]` | play, pause or stop the data flow of the Basic interface. `--only "Rider [Person]"` shows only the data that shape sends, like clicking its row in the colour legend above the play bar. Use the label shown in the legend or the shape's id. Repeat `--only` for more shapes. `--all` shows every colour again. If the name matches no row of the legend, nothing changes: the command lists the rows that exist and exits with code 4 |
 
 These change what is on screen in every tab that has the diagram open and **never the diagram**: nothing is saved
 and there is nothing to undo ([the view](api.md#the-view-what-a-person-is-looking-at-and-changing-it)). They need
@@ -753,8 +754,9 @@ MCP server or the skill, and `npx superglass connect-agent` says how to connect 
   starts with, then at Claude Code, Codex CLI and Kiro CLI, and asks one question a start. One line names the
   other agents without the skill. It shows what it would write and where, and writes only after you type `y`
   and Enter. Where it cannot write to the agent's folder, it says so in one line with the command to run later.
-  If you say no, it keeps that in `~/.superglass/settings.json` and does not ask again; where it cannot write
-  that file, it asks again at the next start. A question that nobody answered is not a no: after Ctrl+D or a
+  If you say no, it keeps that for that agent in `~/.superglass/settings.json` and leaves that agent out from
+  then on: the next start asks about the next agent without the skill. Where it cannot write that file, it
+  asks about the same agent again at the next start. A question that nobody answered is not a no: after Ctrl+D or a
   closed terminal nothing is kept, and it asks again at the next start. With no terminal (a pipe, a script) and no `--connect`, it asks
   nothing and writes nothing: one line names the command that installs the skill. `--connect` installs the
   skill without a question, at a terminal and without one (a pipe, a script). `--no-connect` skips the offer
@@ -817,7 +819,9 @@ server and where it answers; the page; the workspace folder and how many diagram
 workspace can be written; the agent's tools (the MCP server); one line for each agent the server offers
 (installed and which version, or the server's own line of how to install it, or that nobody is signed in where
 the server knows); pictures (PNG, PDF): whether Chromium is here, or what still exports and the line that adds
-it. The last line, in every state: who can reach the app.
+it. The last line, in every state: who can reach the app. `superglass start` asks the server the same three
+questions, and to answer which agents are installed the server runs each agent program it finds with
+`--version` ([Programs it starts](../SECURITY.md#programs-it-starts)).
 
 ```text
 ok   Superglass 0.1.0 on Node 22.12.0

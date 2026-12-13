@@ -51,6 +51,11 @@ export function addOrTake(color: Color): void {
   useShownAlone.setState({ picked: picked.includes(color) ? picked.filter((one) => one !== color) : [...picked, color] })
 }
 
+/** Shows exactly these colours alone, each once, whatever was picked before; none: every colour again. A colour that a held press looks at stays looked at. */
+export function showExactly(colours: readonly Color[]): void {
+  useShownAlone.setState({ picked: [...new Set(colours)] })
+}
+
 /** Looks at this colour alone until `lookAt(null)`, which shows again what was picked before. */
 export function lookAt(color: Color | null): void {
   useShownAlone.setState({ look: color })

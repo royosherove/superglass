@@ -311,7 +311,7 @@ function tomlHolds(text: string): Holds | null {
 }
 
 /** A file or folder of the person's own, where the system says whose a file is. */
-const own = (at: Stats): boolean => typeof process.getuid !== 'function' || at.uid === process.getuid()
+export const own = (at: Stats): boolean => typeof process.getuid !== 'function' || at.uid === process.getuid()
 
 /** The folder of an agent in a home: the first step of its file's path. */
 const agentFolder = (agent: McpFileAgent, home: string): string => path.join(home, MCP_FILES[agent].file[0])

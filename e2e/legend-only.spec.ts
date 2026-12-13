@@ -310,3 +310,79 @@ for (const platform of ['windows', 'mac'] as const satisfies readonly Platform[]
     expect(errors).toEqual([])
   })
 }
+
+/** A list of view actions as the server relays it, handed to the page: whether each was understood, once the page is done with it. */
+const agentSends = (page: Page, actions: unknown[]) => page.evaluate((list) => window.__app.remote.applyUiActions(list) as Promise<boolean[]>, actions)
+/** What the page reports of its data flow: whether it plays, and the sources that are shown alone. */
+const flowSaid = (page: Page) => page.evaluate(() => window.__app.remote.currentViewState().flow as { state: string; only: string[] } | undefined)
+
+test('an agent plays the data flow and shows one colour alone: the list of colours shows that line pressed and the others grey, Show all of the page brings every colour back, and a name that is no line changes nothing', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  const errors = await openApp(page, QUERY)
+  await viewAtRest(page)
+  const undoSteps = () => page.evaluate(() => window.__app.useDoc.getState().past.length)
+  const browserKeys = () => page.evaluate(() => Object.keys(window.localStorage).sort())
+  const messages = () => page.evaluate(() => (window.__app.useUI.getState().toasts as unknown[]).length)
+  const [steps, kept] = [await undoSteps(), await browserKeys()]
+  expect(await flowSaid(page)).toEqual({ state: 'stopped', only: [] })
+
+  // The agent plays and names the line of Rider by its whole name; once dots of both colours are on the way, it pauses.
+  expect(await agentSends(page, [{ type: 'flow', do: 'play', only: ['Rider [Person]'] }])).toEqual([true])
+  await expect.poll(() => playing(page)).toBe(true)
+  await expect
+    .poll(async () => {
+      const dots = await carried(page)
+      return (dots[VIOLET] ?? 0) >= 2 && (dots[ORANGE_RED] ?? 0) >= 2
+    }, { timeout: 60_000 })
+    .toBe(true)
+  expect(await agentSends(page, [{ type: 'flow', do: 'pause' }])).toEqual([true])
+  await expect.poll(() => playing(page)).toBe(false)
+  await expect(line(page, 'Rider')).toHaveAttribute('aria-pressed', 'true')
+  await expect(line(page, 'Mechanic')).toHaveAttribute('aria-pressed', 'false')
+  await expect(line(page, 'Mechanic')).toHaveClass(/is-grey/)
+  await expect(showAll(page)).toBeVisible()
+  const dots = await carried(page)
+  const alone = await drawn(page, 1)
+  expect(alone.count).toBe(dots[VIOLET])
+  expect(await flowSaid(page)).toEqual({ state: 'paused', only: ['Rider [Person]'] })
+
+  // The person presses "Show all" by the pointer: no line is pressed, every dot is back and the page names no source.
+  await showAll(page).click()
+  await expect(showAll(page)).toHaveCount(0)
+  await expect(line(page, 'Rider')).toHaveAttribute('aria-pressed', 'false')
+  await expect(line(page, 'Mechanic')).toHaveAttribute('aria-pressed', 'false')
+  const written = await writtenFor(page)
+  const all = await drawn(page, 2)
+  expect(all.count).toBe(dots[VIOLET] + dots[ORANGE_RED])
+  expect(alone.colours).toEqual([written[VIOLET]])
+  expect(await flowSaid(page)).toEqual({ state: 'paused', only: [] })
+
+  // The agent names Mechanic by the id of its shape, then sends the empty list: every colour again.
+  expect(await agentSends(page, [{ type: 'flow', only: [await idOf(page, 'Mechanic')] }])).toEqual([true])
+  await expectAlone(page, 'Mechanic', 'Rider', ORANGE_RED, written)
+  expect(await flowSaid(page)).toEqual({ state: 'paused', only: ['Mechanic [Person]'] })
+  expect(await agentSends(page, [{ type: 'flow', only: [] }])).toEqual([true])
+  await expect(showAll(page)).toHaveCount(0)
+  expect(await drawn(page, 2)).toEqual(all)
+
+  // A name that matches no row of the legend ("Rider" alone matches none): nothing of the list and of the stage changed, and the page shows no message.
+  expect(await agentSends(page, [{ type: 'flow', do: 'play', only: ['Rider'] }])).toEqual([true])
+  expect(await playing(page)).toBe(false)
+  await expect(showAll(page)).toHaveCount(0)
+  await expect(line(page, 'Rider')).toHaveAttribute('aria-pressed', 'false')
+  await expect(line(page, 'Mechanic')).toHaveAttribute('aria-pressed', 'false')
+  expect(await drawn(page, 2)).toEqual(all)
+  expect(await flowSaid(page)).toEqual({ state: 'paused', only: [] })
+  expect(await messages()).toBe(0)
+
+  // A look and nothing more: no shape holds a mark, Undo has no step more and the browser keeps no key more.
+  const marked = await page.evaluate(() => {
+    const { doc } = window.__app.useDoc.getState()
+    const shapes = [doc.nodes, ...Object.values((doc.diagrams ?? {}) as Record<string, { nodes: object }>).map((diagram) => diagram.nodes)]
+    return shapes.flatMap((nodes) => Object.values(nodes as Record<string, { mark?: unknown }>)).filter((node) => node.mark !== undefined).length
+  })
+  expect(marked).toBe(0)
+  expect(await undoSteps()).toBe(steps)
+  expect(await browserKeys()).toEqual(kept)
+  expect(errors).toEqual([])
+})

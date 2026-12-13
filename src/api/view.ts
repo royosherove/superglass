@@ -11,6 +11,7 @@ import { NAME } from '../name.mjs'
 import { shapeTest } from '../model/shapeFilter'
 import { closest, Fields, isRecord, show } from './fields'
 import { readShapeFilter } from './filterRead'
+import { textSaid } from './labelSaid'
 
 /**
  * The VIEW of a diagram in an open tab, as an agent sees and steers it (docs/ARCHITECTURE.md §4.16): the
@@ -156,8 +157,30 @@ export type UiAction =
    */
   | { type: 'playback'; do: UiPlayback; beat?: number; time?: Seconds;
       follow?: UiFollow; pick?: string }
+  /**
+   * The data flow of Basic, as the buttons of its play bar and the colour legend above it: plays, pauses or stops
+   * it (`do`), then shows only the data that these shapes send (`only`: each by its label in that legend, or by
+   * its id; an empty list shows every colour). The page matches the names: a name that matches no row of the
+   * legend changes nothing and is said back as a refusal (`DID.refused`).
+   */
+  | { type: 'flow'; do?: UiFlowVerb; only?: string[] }
 
-export const UI_ACTION_TYPES = ['select', 'showOnly', 'showAll', 'focusLayers', 'view', 'openDiagram', 'closeDiagram', 'toast', 'factory', 'playback'] as const
+export const UI_ACTION_TYPES = ['select', 'showOnly', 'showAll', 'focusLayers', 'view', 'openDiagram', 'closeDiagram', 'toast', 'factory', 'playback', 'flow'] as const
+
+/** What a `flow` action does to the data flow of Basic: the three buttons of its bar. */
+export const FLOW_VERBS = ['play', 'pause', 'stop'] as const
+export type UiFlowVerb = (typeof FLOW_VERBS)[number]
+/** How a page in Basic says its data flow stands: stopped, nothing is on the way and nothing was sent. */
+export const FLOW_STATES = ['playing', 'paused', 'stopped'] as const
+/** Most shapes that one `flow` action names, and that a page says are shown alone. */
+export const MAX_FLOW_ONLY = 50
+/** The longest name of one shape in a `flow` action, in UTF-16 units. */
+export const LONGEST_FLOW_NAME = 200
+
+/** What a longer name is refused with, by the form of the action and by the page alike. `what`: how the sentence names it. */
+export function flowNameTooLong(what: string, length: number): string {
+  return `${what} is ${length} characters long: a name may be ${LONGEST_FLOW_NAME} at the most.`
+}
 
 /** A zoom an action asks for: one step of the person's key, or the percent the status bar shows. */
 export type UiZoom = 'in' | 'out' | number
@@ -193,7 +216,13 @@ export const DID = {
   waited: 'waited then done',
   busy: 'dropped: the hand was busy',
   held: 'held back',
+  refused: 'refused',
 } as const
+
+/** `did` of an action that a page refused: nothing of it was done, and the sentence says why. */
+export function refusedBecause(sentence: string): string {
+  return `${DID.refused}: ${sentence}`
+}
 
 /** The actions that are held back while a page presents, unless they carry `evenPresenting: true`: the ones that change the person's view. A scenario, the playback and a message are how an agent drives a talk, and are obeyed. */
 export const HELD_WHILE_PRESENTING: ReadonlyArray<UiAction['type']> = ['view', 'select', 'showOnly', 'focusLayers', 'openDiagram', 'closeDiagram']
@@ -204,6 +233,48 @@ export const HELD_PRESENTING = `${DID.held}: ${HELD_FOR_TALK_SAID}`
 
 /** Most actions one request may carry. */
 export const MAX_UI_ACTIONS = 50
+
+/** The longest word of a page for one action that is passed on, in UTF-16 units, before the mark of a cut. A refusal that names a dozen long names with their marks written out is under 6,000. */
+export const LONGEST_DID = 8000
+/** What stands for the sentence of a refusal for which a page gave none. */
+const NO_REASON_SAID = 'The page gave no reason.'
+/** What stands for the sentence of a list that a busy hand dropped where a page gave none. */
+const HAND_WAS_BUSY_SAID = "The person's hand was busy: nothing was changed. Try again."
+/** What breaks a line or sets a text apart: a run of them is said as one blank. */
+const LINE_BREAKS = /[\t\n\v\f\r\u0085\u2028\u2029]+/g
+
+/** The first units of a text, `most` at the most, never ending in the first half alone of a mark that has two. */
+function headOf(text: string, most: number): string {
+  if (text.length <= most) return text
+  const last = text.charCodeAt(most - 1)
+  return text.slice(0, last >= 0xd800 && last <= 0xdbff ? most - 1 : most)
+}
+
+/** One word of a page as it is passed on (`readDid`). What stands past the longest word is not read. */
+function didSaid(word: string): string {
+  const said = textSaid(headOf(word, LONGEST_DID).replace(LINE_BREAKS, ' ').trim())
+  // Written out, a mark takes six units: the cut never leaves a part of one.
+  const one = word.length > LONGEST_DID || said.length > LONGEST_DID ? `${headOf(said, LONGEST_DID).replace(/\\u[0-9a-f]{0,3}$/, '')}…` : said
+  if (one === DID.refused || one === `${DID.refused}:`) return refusedBecause(NO_REASON_SAID)
+  if (one === DID.busy || one === `${DID.busy}.`) return `${DID.busy}. ${HAND_WAS_BUSY_SAID}`
+  return one
+}
+
+/**
+ * What a page said became of each action of a numbered request (`did` of its answer), as the server passes it
+ * on to whoever asked: the texts alone, one an action at the most, each on one line, with every mark that a
+ * terminal or a reader obeys or that nobody sees written out (`textSaid`), and cut at `LONGEST_DID` with the
+ * mark of a cut. A text with nothing in it is left out, as a value that is no text is. A refusal and a dropped
+ * list that say nothing more are given one sentence. The words of the app are kept as they are. Never throws.
+ */
+export function readDid(input: unknown): string[] {
+  if (!Array.isArray(input)) return []
+  return input
+    .filter((one): one is string => typeof one === 'string')
+    .slice(0, MAX_UI_ACTIONS)
+    .map(didSaid)
+    .filter((one) => one !== '')
+}
 /** Longest message a toast shows. */
 export const MAX_TOAST = 300
 const MAX_IDS = 5000
@@ -275,6 +346,12 @@ export interface ViewState {
   hand?: HandSaid
   /** Whether a person can see the page: it is shown and its window has the keyboard. */
   seen?: boolean
+  /**
+   * The data flow of Basic: whether it is playing, paused or stopped, and the labels of the rows of its colour
+   * legend that are shown alone (none: every colour). Said by a page in Basic; absent in AI factory and from a
+   * tab of a build before it.
+   */
+  flow?: { state: (typeof FLOW_STATES)[number]; only: string[] }
 }
 
 /** A camera as a page reports it and as `saveView` takes it: where it stands, what it looks at, its lens and zoom. */
@@ -762,6 +839,30 @@ export function resolveUiActions(document: ArchDocument, input: unknown, options
         }
         return action
       }
+      case 'flow': {
+        known(['do', 'only'])
+        if (raw.do === undefined && raw.only === undefined) return fail('give at least one of "do" ("play", "pause" or "stop") and "only" (the shapes whose data to show alone; an empty list shows every colour).')
+        const action: Extract<UiAction, { type: 'flow' }> = { type: 'flow' }
+        if (raw.do !== undefined) {
+          const verb = FLOW_VERBS.find((id) => id === raw.do)
+          if (!verb) return fail(`"do" must be one of ${FLOW_VERBS.map((id) => `"${id}"`).join(', ')}, not ${show(raw.do)}.`)
+          action.do = verb
+        }
+        if (raw.only !== undefined) {
+          const names: unknown = raw.only
+          if (!Array.isArray(names)) return fail(`"only" must be a list of shapes, each named by its label in the colour legend of the data flow or by its id, not ${show(names)}. An empty list shows every colour.`)
+          if (names.length > MAX_FLOW_ONLY) return fail(`"only" names ${names.length} shapes: one action may name ${MAX_FLOW_ONLY}.`)
+          const odd = names.findIndex((name) => typeof name !== 'string' || name.trim() === '')
+          if (odd >= 0) return fail(`"only[${odd}]" must be the label of a shape in the colour legend of the data flow, or its id, not ${show(names[odd])}.`)
+          const written = names.map((name) => String(name))
+          const long = written.findIndex((name) => name.length > LONGEST_FLOW_NAME)
+          if (long >= 0) return fail(flowNameTooLong(`"only[${long}]"`, written[long].length))
+          if (action.do === 'stop' && names.length > 0) return fail('"stop" shows every colour again: send "only" empty or leave it out.')
+          // As they were written: the page that plays the flow knows its legend, and matches them.
+          action.only = written
+        }
+        return action
+      }
       default: {
         known(['message', 'tone'])
         if (typeof raw.message !== 'string' || raw.message.trim() === '') return fail(`"message" must be a short text, not ${show(raw.message)}.`)
@@ -792,6 +893,9 @@ export function readViewState(input: unknown): ViewState {
   const count = (value: unknown): number | undefined => (typeof value === 'number' && Number.isInteger(value) && value >= 0 ? value : undefined)
   const [shapes, of] = [count(within?.shapes), count(within?.of)]
   const hand = HAND_SAID.find((id) => id === raw.hand)
+  const flowSaid = isRecord(raw.flow) ? raw.flow : {}
+  const flowState = FLOW_STATES.find((id) => id === flowSaid.state)
+  const flowOnly = (Array.isArray(flowSaid.only) ? flowSaid.only : []).flatMap((name) => line(name, 120) ?? []).slice(0, MAX_FLOW_ONLY)
   // Said only by a tab that says them: an older tab's report reads as it did.
   const reach: Partial<ViewState> = {
     ...(zoom === undefined ? {} : { zoom }),
@@ -801,6 +905,7 @@ export function readViewState(input: unknown): ViewState {
     ...(shapes === undefined || of === undefined ? {} : { inWindow: { shapes, of, ...(Array.isArray(within?.ids) ? { ids: list(within.ids).slice(0, NAMED_IN_WINDOW) } : {}) } }),
     ...(hand === undefined ? {} : { hand }),
     ...(typeof raw.seen === 'boolean' ? { seen: raw.seen } : {}),
+    ...(flowState === undefined ? {} : { flow: { state: flowState, only: flowOnly } }),
   }
   return {
     ...reach,
@@ -908,6 +1013,13 @@ export function droppedSaid(report: ViewReport): string | null {
   return busy === undefined ? null : busy.slice(DID.busy.length).replace(/^\.\s*/, '')
 }
 
+/** The sentences of the actions that a page refused (`DID.refused`), one after another; null where it refused none. */
+export function refusedSaid(report: ViewReport): string | null {
+  const start = refusedBecause('')
+  const refused = (report.did ?? []).filter((one) => one.startsWith(start)).map((one) => one.slice(start.length))
+  return refused.length > 0 ? refused.join(' ') : null
+}
+
 /**
  * How the answer of a view command ends, by the MCP server and the command line alike: that it waited for the
  * person's hand, or what became of the actions where that is more than "done"; then what the person now sees.
@@ -917,7 +1029,7 @@ export function toldBack(report: ViewReport): string {
   const did = report.did ?? []
   const lines: string[] = []
   if (did.length > 0 && did.every((one) => one === DID.waited)) lines.push("Waited for the person's hand, then done.")
-  else if (did.some((one) => one !== DID.done)) lines.push(`What became of it: ${did.join('; ').replace(/\.$/, '')}.`)
+  else if (did.some((one) => one !== DID.done)) lines.push(`What became of it: ${did.join('; ').replace(/(?<![.?!])$/, '.')}`)
   if (report.sees) lines.push(report.sees)
   if (report.note) lines.push(report.note)
   return lines.join('\n')
@@ -934,7 +1046,8 @@ function reachLines(view: ViewState, shapeName: (id: ID) => string, layerName: (
   return lines
 }
 
-function named(items: readonly string[], limit = 12): string {
+/** A list as a sentence says it: its first dozen, and how many more there are. */
+export function named(items: readonly string[], limit = 12): string {
   return items.length > limit ? `${items.slice(0, limit).join(', ')} and ${items.length - limit} more` : items.join(', ')
 }
 
@@ -1042,9 +1155,11 @@ export function describeView(view: ViewState | null, document?: ArchDocument): s
     if (view.bottleneck) lines.push(`${view.factoryView === 'bottleneck' ? 'The bottleneck on their card' : 'The bottleneck'}: ${view.bottleneck}`)
     if (view.waiting) lines.push(`Waiting at the playhead: ${view.waiting}`)
     lines.push(view.toFix > 0 ? `To fix: ${view.toFix} (what will not run and what is worth fixing; ideas are not counted)` : 'To fix: nothing')
-  } else if (view.presenting) {
+  } else {
     // Basic says nothing of its interface at rest; while it presents (the drawing's saved views, one after another) it says so.
-    lines.push(`Interface: Basic${PRESENTING_SAID}`)
+    if (view.presenting) lines.push(`Interface: Basic${PRESENTING_SAID}`)
+    // The names are a tab's words: said as a message says any text.
+    if (view.flow) lines.push(`Data flow: ${view.flow.state}${view.flow.only.length > 0 ? `, showing only the data from ${named(view.flow.only.map((name) => show(name)))}` : ''}`)
   }
   return lines.join('\n')
 }

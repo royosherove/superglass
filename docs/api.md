@@ -3262,6 +3262,7 @@ A tab also says what is being watched in the AI factory interface. `view` has:
 | `whatIf` | the name of the what-if on the stage, or `null` |
 | `lens` | the lens of the open view (the thirteen ids of the `factory` action below) |
 | `playing`, `time`, `beat`, `steps` | whether it plays, the seconds into the run, the step (-1 before the first) and how many steps the run on the stage has |
+| `flow` | in the Basic interface, the data flow: `state` (`"playing"`, `"paused"` or `"stopped"`) and `only`, the labels of the shapes whose data is shown alone (empty: every colour is shown). Absent in AI factory |
 | `run` | `status` (`none`, `working`, `ready` or `old`) and `headline`, the sentence the strip shows ("Done in 1.2 h, $1.80"; for a tour "A tour in 8 steps: nothing travels") |
 | `presenting` | whether the tab is presenting (the interface hidden, only the stage shown): in AI factory the steps of the run, in Basic the drawing's saved views, one after another |
 | `following` | the name of the piece of work that is followed, or `null` |
@@ -3341,6 +3342,7 @@ that has the diagram open:
 | `{ "type": "toast", "message": "…", "tone": "info" \| "success" \| "error" }` | shows a short message (300 characters at most) |
 | `{ "type": "factory", "mode": "factory" \| "basic", "view": "build" \| "story" \| "simulate" \| "observe" \| "bottleneck" \| "movie" \| "phases", "scenario": "…", "part": "lead" \| "load", "whatIf": "…" \| null, "lens": "none" \| "setup" \| "by" \| "memory" \| "unattended" \| "record" \| "people" \| "teams" \| "waiting" \| "load" \| "cost" \| "time" \| "outcomes", "present": true \| false }` | the interface (AI factory or Basic), the AI factory view, the scenario in hand (its id or name), the part of it on the stage, the what-if on the stage (its name or id; `null` or `"none"` takes it off), the lens (what the shapes show and what is lit: nothing, the numbers, who does the work, memory and context, what runs by itself, what leaves a record, people, teams, and with a run where work waits, how busy, cost, time, outcomes) and presenting (any of the eight) |
 | `{ "type": "playback", "do": "play" \| "pause" \| "restart" \| "step" \| "back" \| "seek", "beat": n, "time": seconds, "follow": "lead" \| "slowest" \| "costliest" \| "failed" \| n, "pick": "…" }` | plays, pauses or steps the scenario in hand; `beat` (a step, 0 the first) or `time` (seconds into the run) is where to go, alone with `seek` (which leaves it playing or paused as it was) or before the verb ("play from step 3", "pause at step 3"); `follow` a piece of work: the scenario's lead, the first of the list of all work by "Slowest first", "Costliest first" or "Failures first", or the one with that number in its name (1 is the first that entered; "Pull request 27" is 27); `pick` a shape by what is written on it or by its id: it is selected and brought into view (its diagram opened, its layer shown), and in Observe its first row is picked; in the other views what waits for it is lit, where work waits for it, and the camera frames it together with the shape; while the tab presents the shape is brought into view and nothing is left selected. In Basic there is nothing to play: send `factory` first |
+| `{ "type": "flow", "do": "play" \| "pause" \| "stop", "only": ["…"] }` | the data flow of the Basic interface, like the buttons of its play bar and a click on the colour legend above it: `do` plays, pauses or stops it, and `only` then shows only the data that these shapes send. Name each shape by its label in the legend (`"Rider [Person]"`; capitals and spacing do not matter) or by its id. A name is 200 characters at the most, and one action names up to 50. An empty list shows every colour again, and so does Stop. Give `do`, `only` or both. The browser tab matches the names. If a name matches no legend row, the tab does nothing and answers `refused: …`, listing the rows that exist. It also refuses names while the flow is stopped (send `"do": "play"` in the same action), and it always refuses in the AI factory interface. Nothing is written into the diagram |
 
 What was written against the first version still reads: `"overlay"` in the `factory` action means `lens`, and
 `"follow": "first"` means `"lead"`. Refused, with what is there: a what-if the scenario does not have (the
@@ -3398,12 +3400,15 @@ that changed nothing; when the view is still otherwise; after 4.5 seconds at the
 ```
 
 `did` has a word for each action: `done`; `nothing to do`; `waited then done` (it waited for the person's hand);
-`done; left out: "Archive" has no shapes`; `dropped: the hand was busy. The person's hand was busy (dragging):
+`done; left out: "Archive" has no shapes`; `refused: …` and the reason (nothing of that action was done:
+a name that matches no row of the data flow's colour legend, for one); `dropped: the hand was busy. The person's hand was busy (dragging):
 nothing was changed. Try again.`; `dropped: that diagram cannot be shown here`; `held back: The person is
 presenting: their view was left alone. Use show_scenario to drive the talk.`; with `(waited behind an
-earlier request)` after it where it did. WHILE A PERSON PRESENTS, `view`, `select`, `showOnly`, `focusLayers`,
+earlier request)` after it where it did. Each word is one line of 8,000 characters at the most (a longer one is
+cut and ends with `…`), and a control character or a character that cannot be seen is written out in it, as
+`\u001b`. WHILE A PERSON PRESENTS, `view`, `select`, `showOnly`, `focusLayers`,
 `openDiagram` and `closeDiagram` are held back so, and so is a whole list sent with a `diagram` the stage does
-not show: the room's screen is the presenter's. `factory`, `playback` and `toast` are obeyed, which is how a
+not show: the room's screen is the presenter's. `factory`, `playback`, `flow` and `toast` are obeyed, which is how a
 talk is driven; an action that carries `"evenPresenting": true` is obeyed too (`{ "type": "view", "mode":
 "3d", "evenPresenting": true }`). The command line and the MCP server answer a list that was held back whole
 with that one sentence. `view` and `text` are what `GET …/ui` gives; `sees` is the same in one

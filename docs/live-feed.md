@@ -13,7 +13,7 @@ glows, with no packet sent and no work drawn, and the status bar says once in a 
 drawing here. Basic (Shift+0) plays them as packets." An event names the same shapes and the same connector in both
 interfaces and is ignored for the same reasons, in the same words; `count`, `color` and the packet limit are not
 read in AI factory, since nothing is put on the diagram. `emit` returns how many events were lit and
-`status().feed.shown` counts them; `play()` and `burst()` do nothing there and say so. The flow bar and its popover
+`status().feed.shown` counts them; `play()`, `burst()` and `only()` do nothing there and say so. The flow bar and its popover
 are Basic's, so in AI factory the *Connect a live feed* command turns the connection itself on, at the address this
 browser used last, and off again. Every run says which in a toast ("Live feed on, at ws://localhost:8787. Choose
 another address in Basic (Shift+0)." or "Live feed off.") and takes down what the feed said before, so the last
@@ -126,6 +126,7 @@ app's earlier name still works: both names are the same object.
 | `emit(event)` or `emit([event, …])` | Shows one event or several. Returns how many could be shown. |
 | `play()`, `pause()`, `stop()` | The transport: stop also clears the packets and resets the counters. |
 | `burst()` or `burst(['Web app', …])` | One packet now from every source, or from the shapes named (by label or id). |
+| `only(['Rider [Person]', …])` | Shows only the data from these shapes. Name each by its label in the colour legend above the play bar, or by its shape id. `only([])` shows every colour again. |
 | `connect(url)`, `disconnect()` | Open or close the WebSocket feed. |
 | `status()` | `{ playing, stats, feed }`: the transport state, the counters (`emitted`, `delivered`, `inFlight`, `throughput`, `perNode`, …) and the feed connection (`state`, `messages`, `shown`, `ignored`, `lastIgnored`, `problem`). |
 

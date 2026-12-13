@@ -126,12 +126,12 @@ A failure prints `{ "error": "…", "exit": 4, "opIndex": 1 }` on standard error
 | `screenshot_diagram` | `id`, `view?` (`3d`, `2d`), `camera?`, `width?`, `height?`, `diagram?` | the picture, as an image you can see |
 | `delete_diagram` | `id` | |
 | `open_in_browser` | `id`, `view?`, `launch?` | the address of the app showing it (and opens the browser unless `launch: false`) |
-| `get_view` | `id` | what the person has on screen: 2D / 3D, the open inner diagram, the selection, what is shown, layers in focus |
+| `get_view` | `id` | what the person has on screen: 2D / 3D, the open inner diagram, the selection, what is shown, layers in focus; in Basic, whether the data flow is playing, paused or stopped and which shapes' data is shown alone |
 | `select` | `id`, `shapes?`, `connectors?`, `frame?`, `diagram?` | selects them in the app (nothing: clears) |
 | `show_only` | `id`, `shapes` or `where` (`concept`, `kind`, `family`, `does`), `frame?`, `diagram?` | only these shapes are shown, until `show_all`; `where: { "family": "Agents" }` shows the agents |
 | `show_all` | `id`, `layers?`, `frame?` | everything shown again |
 | `focus_layers` | `id`, `layers` (empty: off), `diagram?` | these layers bright, the others dimmed |
-| `set_view` | `id`, `mode?` (`2d`, `3d`), `viewpoint?` (`iso`, `top`, `front`, `side`), `frame?` (`all`, `selection`, shapes), `diagram?` | moves their camera |
+| `set_view` | `id`, `mode?` (`2d`, `3d`), `viewpoint?` (`iso`, `top`, `front`, `side`), `frame?` (`all`, `selection`, shapes), `flow?` (`play`, `pause`, `stop`), `flowOnly?` (shapes), `diagram?` | moves their camera; in Basic, `flow` plays, pauses or stops the data flow and `flowOnly` shows only the data that those shapes send (`[]`: every colour again) |
 | `open_inner_diagram` | `id`, `shape` | opens the diagram inside a shape |
 | `close_inner_diagram` | `id` | goes back one level |
 | `say` | `id`, `message`, `tone?` | a short message on their screen |
@@ -148,7 +148,7 @@ operations `setScenario`, `adoptWhatIf`, `removeScenario`, `setWorkKind`, `remov
 connectors are described in `factories.md`, with a worked example (`setFactory` with `"picture": true` marks a drawing that is
 not meant to run as a factory: the findings about running it rest and no load is worked out; `false` takes the mark off); `screenshot_diagram` also takes `scenario` with `beat` or `time`, and
 with it `part`, `whatIf`, `lens` and `work`; `export_diagram` takes `what` (`story`, `results`, `trace`, `factory`, `bottleneck`, or `document` for the design document as text) and the format `md`.
-The command line has them as `superglass view <diagram> [select|show-only|show-all|focus|2d|3d|frame|open|close|say] …`
+The command line has them as `superglass view <diagram> [select|show-only|show-all|focus|2d|3d|frame|open|close|say|flow] …`
 (`superglass view <diagram>` alone reads the view).
 
 **Many runs at once** (one run is one draw of the chances): `superglass run <diagram> [<scenario>] --lucks 40`, `run_scenario` with `lucks: 40`, or
@@ -411,6 +411,7 @@ change their VIEW and leave the diagram alone:
 | show only some shapes; everything again | `show_only`, `show_all` | `… show-only <shape>…`, `… show-all` |
 | dim all layers but some | `focus_layers` | `… focus <layer>…` |
 | 2D or 3D, a viewpoint, what fills the view | `set_view` | `… 3d --viewpoint iso --frame all`, `… frame <shape>…` |
+| play, pause or stop the data flow of Basic; show only the data that some shapes send (each by its label in the colour legend above the play bar, or by its id); every colour again | `set_view` with `flow`, `flowOnly` | `… flow play --only "Rider [Person]"`, `… flow pause`, `… flow --all` |
 | open the diagram inside a shape; go back | `open_inner_diagram`, `close_inner_diagram` | `… open <shape>`, `… close` |
 | a short message on their screen | `say` | `… say "<message>"` |
 

@@ -31,7 +31,7 @@ import {
   workToFollow,
 } from '../src/api'
 import type { UiAction, UiFactoryView, UiFollow, ViewState } from '../src/api'
-import { MAX_UI_ACTIONS, addedViewPlays, addedViewRefused, isAddedViewId, personNowSees } from '../src/api/view'
+import { UI_ACTION_TYPES, addedViewPlays, addedViewRefused, isAddedViewId, personNowSees, readDid } from '../src/api/view'
 import type { UiView } from '../src/api/view'
 import { variableValue } from '../src/api/variables.mjs'
 import { headerNames, headersSaying, healthNameWritten, sentHeader } from '../src/api/wire.mjs'
@@ -680,14 +680,14 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
         // page nobody looks at while a page that is looked at has just reported (./viewReach.ts).
         const view = readViewState(isRecord(body) && body.view !== undefined ? body.view : body)
         if (!keptReportStays(views.get(id), view, clientOf(req), Date.now())) views.set(id, { view, at: new Date().toISOString(), by: clientOf(req) })
-        // And its last word for a numbered request: what became of each action there.
+        // And its last word for a numbered request: what became of each action there, each on one line, in letters alone and cut to a length.
         if (isRecord(body) && typeof body.request === 'number' && Array.isArray(body.did)) {
-          viewAnswers.heard(body.request, { view, did: body.did.filter((one): one is string => typeof one === 'string').slice(0, MAX_UI_ACTIONS) })
+          viewAnswers.heard(body.request, { view, did: readDid(body.did) })
         }
         return send(res, 200, { id, ok: true })
       }
       const written = Array.isArray(body) ? body : isRecord(body) ? (body.actions ?? (body.type !== undefined ? [body] : undefined)) : undefined
-      if (written === undefined) throw new HttpError(400, 'Send { "actions": [ { "type": "showOnly", "shapes": ["n1", "n2"] }, … ] }. Actions: select, showOnly, showAll, focusLayers, view, openDiagram, closeDiagram, toast, factory, playback.')
+      if (written === undefined) throw new HttpError(400, `Send { "actions": [ { "type": "showOnly", "shapes": ["n1", "n2"] }, … ] }. Actions: ${UI_ACTION_TYPES.join(', ')}.`)
       // Ids are those of the diagram on the tab's stage: the one named, else the one the tab last said it has open.
       const reported = views.get(id)?.view.openDiagram ?? null
       const open = reported !== null && stored.document.diagrams?.[reported] ? reported : null

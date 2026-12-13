@@ -196,16 +196,16 @@ taken with a warning that says so.
 have open: their tab is taken to that diagram first, and the answer says that it was. While the person
 PRESENTS, `select`, `show_only`, `focus_layers`, `set_view`, `open_inner_diagram` and `close_inner_diagram` leave
 their screen alone and answer "The person is presenting: their view was left alone. Use show_scenario to drive
-the talk."; `show_scenario` and `say` are obeyed.
+the talk."; `show_scenario`, `say`, and the `flow` and `flowOnly` arguments of `set_view` still work.
 
 | Tool | Arguments | For |
 | --- | --- | --- |
-| `get_view` | `id` | what they are looking at: 2D or 3D, the inner diagram that is open, the selection (with labels), what is shown, the layers in focus. For "this", "these", "the selected ones" |
+| `get_view` | `id` | what they are looking at: 2D or 3D, the inner diagram that is open, the selection (with labels), what is shown, the layers in focus, and in the Basic interface whether the data flow is playing, paused or stopped and, when only some of its data is shown, which shapes send it. For "this", "these", "the selected ones" |
 | `select` | `id`; `shapes?`; `connectors?`; `frame?`; `diagram?` | pointing at things, or handing over a set; an empty call clears the selection |
 | `show_only` | `id`; `shapes`, or `where` (a rule by `concept`, `kind`, `family` or `does`); `frame?` (default true); `diagram?` | "only show me the agents" is `where: { "family": "Agents" }`: everything else is hidden from view until `show_all`, and the answer says which shapes matched |
 | `show_all` | `id`; `layers?`; `frame?` | everything shown again, a layer that `focus_layers` hid on the screen too; `layers: true` also turns layer focus off |
 | `focus_layers` | `id`; `layers?` (empty: focus off); `hide?` (empty: nothing hidden); `diagram?` | the layers named stay bright, the others are dimmed. `hide`: "hide the People layer": the layers go from every window that has the diagram open, with nothing saved; `show_all`, the person's "Show everything" or a reload brings them back. For good (saved, one undo): `apply_ops` with `updateLayer` `visible: false` |
-| `set_view` | `id`; `mode?`: `2d` or `3d`; `viewpoint?`: `iso`, `top`, `front`, `side`; `frame?`: `all`, `selection` or shapes; `layers?`: layers to go to; `keepZoom?`; `saved?`: a saved view to go to, by name or id; `zoom?`: `in`, `out` or a percent (5 to 800); `pan?`: `left`, `right`, `up`, `down`; `diagram?` | "show it in 3D", "look from the top", "zoom to the payment services", "zoom in", "go to the Data layer", "bring the Lead agent into view" (`frame` with `keepZoom`: the least move, the zoom stays), "a bit to the left". A zone is a shape: name it in `frame` |
+| `set_view` | `id`; `mode?`: `2d` or `3d`; `viewpoint?`: `iso`, `top`, `front`, `side`; `frame?`: `all`, `selection` or shapes; `layers?`: layers to go to; `keepZoom?`; `saved?`: a saved view to go to, by name or id; `zoom?`: `in`, `out` or a percent (5 to 800); `pan?`: `left`, `right`, `up`, `down`; `flow?`: `play`, `pause` or `stop`; `flowOnly?`: the shapes whose data to show alone; `diagram?` | "show it in 3D", "look from the top", "zoom to the payment services", "zoom in", "go to the Data layer", "bring the Lead agent into view" (`frame` with `keepZoom`: the least move, the zoom stays), "a bit to the left". A zone is a shape: name it in `frame`. In the Basic interface also "play the data flow" (`flow`) and "show only what comes from the Rider" (`flowOnly`: each shape by its label in the colour legend above the play bar, or by its id; an empty list shows every colour again) |
 | `open_inner_diagram` | `id`; `shape` (or the sub-diagram's id or name) | open the diagram inside a shape |
 | `close_inner_diagram` | `id` | back out, one level |
 | `say` | `id`; `message`; `tone?` | one short sentence on their screen |

@@ -1,8 +1,10 @@
-import { lstatSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { constants, lstatSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import type { Stats } from 'node:fs'
 import path from 'node:path'
-import type { McpFileAgent } from '../../src/api/connect'
+import type { McpFileAgent, SkillAgent } from '../../src/api/connect'
 import { TECH } from '../../src/name.mjs'
 import { isHome } from '../io'
+import { own } from '../mcpFile'
 import { NOTE_MOST } from './found'
 
 /**
@@ -12,11 +14,17 @@ import { NOTE_MOST } from './found'
  * is known, nothing is read and nothing is kept.
  */
 
-/** The questions of `start` that a no is kept for: the skill, and the tools of each agent that is asked for them. */
-export type Question = 'skill' | `tools-${McpFileAgent}`
+/** A thing that `start` offers and that a no is kept for: the skill for one agent, or the tools of one agent that is asked for them. */
+export type Question = { skill: SkillAgent } | { tools: McpFileAgent }
 
-/** The key of this piece in the file: an object with a `true` under each question that was answered with a no. */
+/** The key of this piece in the file: an object with a `true` under the key of each thing that was answered with a no. */
 const DECLINED = 'declined'
+
+/** The key of a thing under `declined`, made here alone from the id of its agent. */
+const keyOf = (question: Question): string => ('skill' in question ? `skill-${question.skill}` : `tools-${question.tools}`)
+
+/** The key of a no to the skill from before each agent had a key of its own: it is read as a no to the skill for every agent, and is never written. */
+const EVERY_SKILL = 'skill'
 
 export function settingsFile(home: string): string {
   return path.join(home, TECH.homeSettings.written)
@@ -24,49 +32,60 @@ export function settingsFile(home: string): string {
 
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value)
 
-/** Whether a plain file or folder of its own stands at a path: undefined where nothing does, false for a link and for anything else. */
-function standsThere(at: string, kind: 'isFile' | 'isDirectory'): boolean | undefined {
+/** What stands at a path, a link not followed: undefined where nothing does, null where the system does not say. */
+function at(place: string): Stats | undefined | null {
   try {
-    return lstatSync(at)[kind]()
+    return lstatSync(place)
   } catch (error) {
-    return (error as NodeJS.ErrnoException).code === 'ENOENT' ? undefined : false
+    return (error as NodeJS.ErrnoException).code === 'ENOENT' ? undefined : null
   }
 }
 
-/** The object that the file holds, where it is a plain file of its own of at most `NOTE_MOST` bytes in a plain folder; null for anything else. */
-function settingsRead(file: string): Record<string, unknown> | null {
+/** Whether a plain file or folder of the person's own stands there: no link, and nothing of another owner. */
+const plain = (stands: Stats | undefined | null, kind: 'isFile' | 'isDirectory'): stands is Stats => stands != null && stands[kind]() && own(stands)
+
+/**
+ * The app's own file as it stands: the object that it holds, and whether the person may write it. Null where
+ * no such file stands and for a file that is left as it is: a link at the file or at its folder, a file or a
+ * folder of another owner, anything else that is no plain file, more than `NOTE_MOST` bytes, no JSON object.
+ */
+function settingsRead(file: string): { held: Record<string, unknown>; writable: boolean } | null {
   try {
-    if (standsThere(path.dirname(file), 'isDirectory') !== true || standsThere(file, 'isFile') !== true || lstatSync(file).size > NOTE_MOST) return null
+    const stands = at(file)
+    if (!plain(at(path.dirname(file)), 'isDirectory') || !plain(stands, 'isFile') || stands.size > NOTE_MOST) return null
     const held: unknown = JSON.parse(readFileSync(file, 'utf8'))
-    return isObject(held) ? held : null
+    return isObject(held) ? { held, writable: (stands.mode & constants.S_IWUSR) !== 0 } : null
   } catch {
     return null
   }
 }
 
-/** Whether the person of this home said no to the question at an earlier start. */
+/** Whether the person of this home said no to that thing at an earlier start. */
 export function saidNo(home: string, question: Question): boolean {
   if (!isHome(home)) return false
-  const declined = settingsRead(settingsFile(home))?.[DECLINED]
-  return isObject(declined) && declined[question] === true
+  const declined = settingsRead(settingsFile(home))?.held[DECLINED]
+  return isObject(declined) && (declined[keyOf(question)] === true || ('skill' in question && declined[EVERY_SKILL] === true))
 }
 
 /**
- * Keeps a no, and says whether it is kept. Every other key of the file stays. The file is written whole, as a
- * new file that takes the place of the old one. A file that is there and cannot be read as the app's own (a
- * link, another shape, too large) is left as it is, and so is a home that cannot be written: the no is then
- * not kept (false), and the question comes again.
+ * Keeps a no to each of these things by one write, and says whether they are kept: all of them, or none. Every
+ * other key of the file stays. The file is written whole, as a new file that takes the place of the old one. A
+ * file that is there and is not the app's own to write (a link, a file of another owner, a file that the person
+ * made read-only, another shape, too large) is left as it is, and so is a home that cannot be written: no no
+ * is then kept (false), and the question comes again.
  */
-export function keepNo(home: string, question: Question): boolean {
+export function keepNo(home: string, ...questions: [Question, ...Question[]]): boolean {
   if (!isHome(home)) return false
   const file = settingsFile(home)
   const folder = path.dirname(file)
   try {
-    if (standsThere(folder, 'isDirectory') === undefined) mkdirSync(folder)
-    const held = settingsRead(file)
-    if (standsThere(folder, 'isDirectory') !== true || (held === null && standsThere(file, 'isFile') !== undefined)) return false
-    const declined = held?.[DECLINED]
-    const next = { ...held, [DECLINED]: { ...(isObject(declined) ? declined : {}), [question]: true } }
+    if (at(folder) === undefined) mkdirSync(folder)
+    const stands = settingsRead(file)
+    // Written is the app's own file that the person may write, or a new file in a plain folder of their own.
+    if (stands === null ? at(file) !== undefined || !plain(at(folder), 'isDirectory') : !stands.writable) return false
+    const declined = stands?.held[DECLINED]
+    const noes = Object.fromEntries(questions.map((question) => [keyOf(question), true]))
+    const next = { ...stands?.held, [DECLINED]: { ...(isObject(declined) ? declined : {}), ...noes } }
     const fresh = `${file}.${process.pid}.new`
     writeFileSync(fresh, `${JSON.stringify(next, null, 2)}\n`, { flag: 'wx', mode: 0o600 })
     renameSync(fresh, file)

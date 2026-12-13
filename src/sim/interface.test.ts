@@ -42,7 +42,8 @@ import { connectLiveFeed, DEFAULT_FEED_URL, disconnectLiveFeed, emitFlowEvent, r
 import type { FeedSocket } from './liveFeed'
 import { flowIsAnimating, nodePulse } from './pulse'
 import { flowStandsDown } from './runtime'
-import { advanceFlow, BASIC_ONLY, flowApi, flowEngine, LIVE_FEED_OFF, liveFeedOnWords, useSim } from './simStore'
+import { useShownAlone } from './shownAlone'
+import { advanceFlow, BASIC_ONLY, flowApi, flowEngine, LIVE_FEED_OFF, linesWhileFlowing, liveFeedOnWords, PLAY_FIRST, useSim } from './simStore'
 import { docOf, snapshot } from './testkit'
 
 /**
@@ -890,3 +891,64 @@ describe('the live feed command', () => {
 function normalized(url: string): string {
   return new URL(url).toString()
 }
+
+describe('a script shows sources of the data flow alone', () => {
+  /** Alpha and Beta each send to Store: two starting points, so data flows in two colours. */
+  const twoStarts = () =>
+    docOf(
+      [
+        { id: 'a', x: 0, label: 'Alpha', sim: { rate: 4 } },
+        { id: 'b', x: 0, z: 240, label: 'Beta', sim: { rate: 3 } },
+        { id: 'c', x: 240, label: 'Store' },
+      ],
+      [
+        { id: 'ac', source: 'a', target: 'c' },
+        { id: 'bc', source: 'b', target: 'c' },
+      ],
+    )
+  const colourOf = (id: string) => linesWhileFlowing().find((line) => line.shapeId === id)?.color
+  const picked = () => useShownAlone.getState().picked
+
+  beforeEach(() => {
+    useDoc.getState().setDocument(twoStarts())
+    useSim.getState().stop()
+    useUI.setState({ toasts: [] })
+  })
+
+  it('shows the sources it names alone through the state of the list of colours, by name or by id, and every colour for an empty list', () => {
+    flowApi.play()
+    flowApi.only(['alpha'])
+    expect(picked()).toEqual([colourOf('a')])
+    flowApi.only(['b', 'Alpha'])
+    expect(picked()).toEqual([colourOf('b'), colourOf('a')])
+    flowApi.only([])
+    expect(picked()).toEqual([])
+    expect(toasts()).toEqual([])
+  })
+
+  it('changes nothing for a name that matches no row of the legend, and while nothing flows, and says why', () => {
+    flowApi.only(['Alpha'])
+    expect(toasts()).toEqual([PLAY_FIRST])
+    flowApi.play()
+    flowApi.only(['Beta'])
+    flowApi.only(['Gamma'])
+    expect(picked()).toEqual([colourOf('b')])
+    expect(toasts()).toEqual([PLAY_FIRST, 'The data flow legend has no row named "Gamma". Rows: "Alpha", "Beta".'])
+  })
+
+  it('changes nothing for a name that is longer than a name may be, and says the bound', () => {
+    flowApi.play()
+    flowApi.only(['Beta'])
+    flowApi.only(['Alpha', 'x'.repeat(201)])
+    expect(picked()).toEqual([colourOf('b')])
+    expect(toasts()).toEqual([`"${'x'.repeat(60)}…" is 201 characters long: a name may be 200 at the most.`])
+  })
+
+  it('does nothing in AI factory and says why', () => {
+    flowApi.play()
+    use('factory')
+    flowApi.only(['Alpha'])
+    expect(picked()).toEqual([])
+    expect(toasts()).toEqual([BASIC_ONLY])
+  })
+})
