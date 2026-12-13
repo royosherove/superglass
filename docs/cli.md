@@ -592,11 +592,30 @@ from `codeload.github.com`. Then it prints the repository, the folder and the co
 pack's card and the same question. The zip file is not kept on your disk, git is not needed, and only the
 folder you named is installed. The options below work for an address as for a folder.
 
+To install several folders of one repository, write an address for each, one after the other. The
+repository is still downloaded once, and you get one list, with a line such as `Folder "uml":` over the
+packs of each folder, and one question. The addresses must name the same repository and the same branch: if
+one has `@` and a branch, write the same after each. One line takes up to 12 addresses. If the repository
+does not have one of the folders, the command names it and installs nothing.
+
+    superglass pack install royosherove/superglass-extra-shapes/uml royosherove/superglass-extra-shapes/bpmn --dir ./diagrams
+
 - A name that is also a folder or a file where you run the command is not asked of GitHub: put `./` before
   it to install the folder, or paste the address from GitHub.
 - `--dry-run` prints the list and installs nothing. `--yes` installs without the question. `--only a,b`
   installs only the packs in the folders `a` and `b`. `--json` prints one object, and needs `--yes` or
   `--dry-run`.
+- A dry run of an address that would install something ends with how to install the commit you were
+  shown. If you gave none of `--dir`, `--only` and `--server`, it is a command to copy: the same addresses
+  with `@` and the commit's 40 digits, and `--yes`. If you gave one of them, it is those addresses alone:
+  run your own line again without `--dry-run` and with them in place of yours. The command then shows its
+  list and asks.
+- Under each pack that will be installed, the list says how many files it writes and where:
+  `Writes 24 files into "packs/uml".`
+- A pack may have the name of a pack that comes with Superglass, such as `cloud`. It is installed beside
+  that one, in `packs/`, and changes nothing of it. The list says so.
+- A folder of packs may hold folders that are not read as packs, such as `.git`. The list says how many
+  were passed over.
 - Nothing is written before your yes. With no terminal to ask at, nothing is installed unless you add
   `--yes`: a "y" from a pipe does not count. On Linux, a "y" typed before the question is shown does not
   count either.
@@ -612,8 +631,8 @@ folder you named is installed. The options below work for an address as for a fo
 
 - A workspace holds 20 packs: a 21st is not installed. To make room, take one out with
   `superglass pack remove`.
-- One install takes the first 12 packs of a folder, by name, and 16 MB. Install the others from their own
-  folders.
+- One install takes 12 packs and 16 MB, for all the folders of one line together. Of a folder with more
+  packs it takes the first by name. Install the others from their own folders.
 - Install, list and remove work on the workspace that every command uses
   ([Where a command works](#where-a-command-works-server-folder-or-file)): the folder of `--dir`, else the
   workspace of the app that runs on this computer, else `./diagrams`. A server on another computer is
@@ -621,12 +640,12 @@ folder you named is installed. The options below work for an address as for a fo
 - Exit codes:
   - 0: every pack you asked for is installed, or it was a dry run.
   - 1: a write failed, or the folder is a link or a file.
-  - 2: the command line is wrong, or what you typed is neither a path that starts with `./`, `/` or `~` nor
-    the address of a folder on GitHub.
+  - 2: the command line is wrong, what you typed is neither a path that starts with `./`, `/` or `~` nor
+    the address of a folder on GitHub, or the addresses name more than one repository or branch.
   - 3: the folder, the workspace or a pack of `--only` is not there, or GitHub has no such repository, branch
     or folder.
-  - 4: you said no, nobody could be asked, a pack was left out, the app is on another computer, or what
-    GitHub sent was not taken.
+  - 4: you said no, nobody could be asked, a pack was left out, a folder was passed over because its name
+    cannot be shown on one line, the app is on another computer, or what GitHub sent was not taken.
   - 5: GitHub was not reached, did not answer in time, or answered with an error.
 - Installing packs was tested on Linux only.
 

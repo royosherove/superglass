@@ -111,9 +111,8 @@ export function shownPicture(href: string, pictures: ReadonlyMap<string, string 
   return href.startsWith(KEY) ? null : asTheAppWrites(href)
 }
 
-/** What a key of `solidMark` says: the solid of its parts, the fill and the base it stands on. Null for a `href` that is no such key, and for parts that build no solid. */
+/** What a key of `solidMark` says: the solid of its parts, the fill and the base it stands on. Null for parts that build no solid. */
 function standingOf(href: string): { solid: SolidArrays; fill: Color; base: Size3 } | null {
-  if (!href.startsWith(KEY)) return null
   const [size, fill, ...text] = href.slice(KEY.length).split('|')
   const [width, depth, height] = size.split(',').map(Number)
   const read = readParts(text.join('|'))
@@ -127,13 +126,22 @@ function baseInUnits(solid: BodyBox, base: Size3): { width: number; depth: numbe
   return { width: base.width / scale, depth: base.depth / scale }
 }
 
-/** The PNG of a solid's front on its base, as a data URL, by the key of `solidMark`. Null for a `href` that is no such key. */
-export async function solidPicture(href: string): Promise<string | null> {
+/**
+ * The PNG of a solid's front on its base, as a data URL, by the key of `solidMark`. Null for a `href` that is no
+ * such key. `whilePainting` is asked for a key alone: before its solid is built, again and again while its front
+ * is painted, and for the last time when the picture lies on its sheet, before the PNG is written. What it
+ * throws ends the painting.
+ */
+export async function solidPicture(href: string, whilePainting?: () => void): Promise<string | null> {
+  if (!href.startsWith(KEY)) return null
+  whilePainting?.()
   const standing = standingOf(href)
   if (!standing) return null
   const { solid, fill, base } = standing
   const { width, depth } = baseInUnits(solid, base)
-  return pngUrl(centred(frontPicture(solid, fill), solid.width, width, depth))
+  const sheet = centred(frontPicture(solid, fill, whilePainting), solid.width, width, depth)
+  whilePainting?.()
+  return pngUrl(sheet)
 }
 
 /** The pixels of a solid's front picture before it is painted: as the painter reckons them (`paintFront` of src/solid/front.ts). */
@@ -142,17 +150,23 @@ function frontPixels(solid: BodyBox): Sheet {
   return { width: Math.max(1, Math.round(solid.width * perUnit)), height: Math.max(1, Math.round(solid.height * perUnit)) }
 }
 
+/** What of a shape says whether it carries a picture of its parts, and which. */
+type Figure = Pick<NodeItem, 'kind' | 'parts' | 'size' | 'style'>
+
 /**
- * What the picture of one key of `solidMark` counts for: one where its sheet is no larger than a usual picture
+ * What the picture of a shape of parts counts for: one where its sheet is no larger than a usual picture
  * (`FRONT_PIXELS` a side), and as many such squares as the sheet holds where it is larger, because a sheet is
- * as long as the shape's base and a long shallow base makes one picture as dear as many. Nothing for a key
+ * as long as the shape's base and a long shallow base makes one picture as dear as many. Nothing for a shape
  * that no picture is painted for, and more than any number for a sheet that is none (a base with no height).
+ * The solid is the one that the shape already has (`solidOf` finds it by the shape's own parts): none is built
+ * to be weighed.
  */
-function sheetsOf(href: string): number {
-  const standing = standingOf(href)
-  if (!standing) return 0
-  const { solid, base } = standing
-  const { width, depth } = baseInUnits(solid, base)
+function sheetsOf(shape: Figure): number {
+  const parts = bodyParts(shape)
+  const built = parts ? solidOf(parts) : null
+  if (!built?.ok) return 0
+  const { solid } = built
+  const { width, depth } = baseInUnits(solid, shape.size)
   const sheet = sheetOf(frontPixels(solid), solid.width, width, depth)
   const squares = (sheet.width * sheet.height) / FRONT_PIXELS ** 2
   return Number.isFinite(squares) ? Math.max(1, Math.ceil(squares)) : Infinity
@@ -161,19 +175,19 @@ function sheetsOf(href: string): number {
 /**
  * How much the pictures of these shapes count before one is painted: each DIFFERENT picture of a shape of parts
  * once, by the key that the painter keeps pictures by (`solidMark`), and each for what its sheet costs
- * (`sheetsOf`). It is what an export asks before it paints, to refuse a drawing whose pictures would keep it at
- * work for minutes. Where there are more different pictures than `weighUpTo`, their number is the answer and no
- * sheet is weighed: a sheet is known only from the solid, and thousands of solids are not built to say no.
+ * (`sheetsOf`, asked of the first shape that carries the picture). It is what an export asks before it paints,
+ * to refuse a drawing whose pictures would keep it at work for minutes. Where there are more different pictures
+ * than `weighUpTo`, their number is the answer and no sheet is weighed.
  */
-export function picturesCounted(shapes: Iterable<Pick<NodeItem, 'kind' | 'parts' | 'size' | 'style'>>, weighUpTo: number): number {
-  const keys = new Set<string>()
+export function picturesCounted(shapes: Iterable<Figure>, weighUpTo: number): number {
+  const carriers = new Map<string, Figure>()
   for (const shape of shapes) {
     const mark = solidMark(shape)
-    if (mark) keys.add(mark.href)
+    if (mark && !carriers.has(mark.href)) carriers.set(mark.href, shape)
   }
-  if (keys.size > weighUpTo) return keys.size
+  if (carriers.size > weighUpTo) return carriers.size
   let counted = 0
-  for (const key of keys) counted += sheetsOf(key)
+  for (const shape of carriers.values()) counted += sheetsOf(shape)
   return counted
 }
 
@@ -181,13 +195,17 @@ export function picturesCounted(shapes: Iterable<Pick<NodeItem, 'kind' | 'parts'
  * The pictures of the shapes of the open diagram that have a body of their own, by their keys: the shapes of
  * parts, and the 3D models that the page has in hand. What an export that is drawn at once (the SVG) is handed
  * by its caller, which can wait for them. `shapes`: the shapes to paint for, where not every shape of the
- * diagram is drawn.
+ * diagram is drawn. `whilePainting`: asked while the pictures of the shapes of parts are painted (`solidPicture`).
  */
-export async function solidPictures(doc: Pick<ArchDocument, 'nodes' | 'files'>, shapes: readonly NodeItem[] = Object.values(doc.nodes)): Promise<Map<string, string | null>> {
+export async function solidPictures(
+  doc: Pick<ArchDocument, 'nodes' | 'files'>,
+  shapes: readonly NodeItem[] = Object.values(doc.nodes),
+  whilePainting?: () => void,
+): Promise<Map<string, string | null>> {
   const pictures = new Map<string, string | null>(await picturesOfModels(shapes, doc.files))
   for (const node of shapes) {
     const mark = solidMark(node)
-    if (mark && !pictures.has(mark.href)) pictures.set(mark.href, await solidPicture(mark.href))
+    if (mark && !pictures.has(mark.href)) pictures.set(mark.href, await solidPicture(mark.href, whilePainting))
   }
   return pictures
 }

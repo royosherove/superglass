@@ -216,6 +216,7 @@ describe('sample registry', () => {
       'abstract-one-station',
       'abstract-factory',
       'open-factory-ticket-line',
+      'open-factory-page-line',
       'whiteboard-workflow',
       'layered-system',
       'event-pipeline',
@@ -274,12 +275,12 @@ describe('sample registry', () => {
     expect(loadSample(FIRST_RUN_SAMPLE)).not.toBeNull()
   })
 
-  it('says how an example opens where the stage it finds would say little: the reference, the delivery workflow in layers, the one station, the failed event, the threats in layers, the bike share in layers and what production sends back in 3D, each on its saved view of the whole, and the four flat bike share drawings and the four examples of loop engineering in the flat view; the flat delivery workflow opens in the flat view too; the ticket line of a factory folder opens in 3D, where the stage frames its four sheets', () => {
+  it('says how an example opens where the stage it finds would say little: the reference, the delivery workflow in layers, the one station, the failed event, the threats in layers, the bike share in layers and what production sends back in 3D, each on its saved view of the whole, and the four flat bike share drawings and the four examples of loop engineering in the flat view; the flat delivery workflow opens in the flat view too; the ticket line and the page line, each the drawing of a factory folder, open in 3D, where the stage frames their four sheets', () => {
     for (const id of [FIRST_RUN_SAMPLE, 'workflow-3d', 'abstract-one-station', 'when-an-event-fails', 'threats-in-layers', 'c4-in-layers', 'from-production']) expect(SAMPLES.find((s) => s.id === id)?.opens, id).toEqual({ mode: '3d', view: 'Overview' })
     for (const id of ['dev-workflow', 'release-in-steps', 'threats-and-fixes', 'c4-three-levels', 'c4-deployment', 'five-loops', 'inner-loop', 'failed-run', 'review-by-risk']) expect(SAMPLES.find((s) => s.id === id)?.opens, id).toEqual({ mode: '2d' })
     // The drawing of a factory folder is its reader's and has no saved view: the stage frames it.
-    expect(SAMPLES.find((s) => s.id === 'open-factory-ticket-line')?.opens).toEqual({ mode: '3d' })
-    expect(SAMPLES.filter((s) => s.opens).map((s) => s.id)).toEqual(['agent-platform-2027', 'workflow-3d', 'dev-workflow', 'abstract-one-station', 'open-factory-ticket-line', 'when-an-event-fails', 'release-in-steps', 'threats-and-fixes', 'threats-in-layers', 'c4-three-levels', 'c4-deployment', 'c4-in-layers', 'five-loops', 'inner-loop', 'failed-run', 'review-by-risk', 'from-production'])
+    for (const id of ['open-factory-ticket-line', 'open-factory-page-line']) expect(SAMPLES.find((s) => s.id === id)?.opens, id).toEqual({ mode: '3d' })
+    expect(SAMPLES.filter((s) => s.opens).map((s) => s.id)).toEqual(['agent-platform-2027', 'workflow-3d', 'dev-workflow', 'abstract-one-station', 'open-factory-ticket-line', 'open-factory-page-line', 'when-an-event-fails', 'release-in-steps', 'threats-and-fixes', 'threats-in-layers', 'c4-three-levels', 'c4-deployment', 'c4-in-layers', 'five-loops', 'inner-loop', 'failed-run', 'review-by-risk', 'from-production'])
     // A view an example opens on is one its document has, by that name.
     for (const sample of SAMPLES) {
       if (sample.opens?.view === undefined) continue

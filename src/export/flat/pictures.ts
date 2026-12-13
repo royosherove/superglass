@@ -314,13 +314,16 @@ export async function artPicture(art: Artwork, fill: Color): Promise<string | nu
   }
 }
 
-/** The pictures of every image shape and every artwork shape of the diagrams, by data URL and by `artPictureKey`. */
-export async function collectPictures(flats: readonly FlatDiagram[]): Promise<Map<string, string | null>> {
+/**
+ * The pictures of every image shape and every artwork shape of the diagrams, by data URL and by `artPictureKey`.
+ * `whilePainting`: asked while the pictures of the shapes of parts are painted (`solidPicture`).
+ */
+export async function collectPictures(flats: readonly FlatDiagram[], whilePainting?: () => void): Promise<Map<string, string | null>> {
   const pictures = new Map<string, string | null>()
   for (const flat of flats) {
     for (const layer of flat.layers) {
       for (const shape of layer.shapes) {
-        if (shape.image && !pictures.has(shape.image.href)) pictures.set(shape.image.href, (await solidPicture(shape.image.href)) ?? (await deckPicture(shape.image.href)))
+        if (shape.image && !pictures.has(shape.image.href)) pictures.set(shape.image.href, (await solidPicture(shape.image.href, whilePainting)) ?? (await deckPicture(shape.image.href)))
         const key = artPictureKey(shape)
         if (key && shape.art && !pictures.has(key)) pictures.set(key, await artPicture(shape.art, shape.fill))
       }

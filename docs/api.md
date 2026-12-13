@@ -2568,7 +2568,8 @@ before anything is drawn; the sentence says the count and what to ask for instea
 than 15 seconds of work to lay out is refused in the same way, with a sentence that says so. That time covers
 laying out the pages alone: drawing the pictures of shapes made of parts is not counted in it. An `svg` or a
 `pptx` whose shapes made of parts need more than 500 different pictures is refused in the same way; a picture on
-a very long base counts as more than one. A `pptx` with
+a very long base counts as more than one. One whose pictures take more than 15 seconds of work to draw is
+refused in the same way. A `pptx` with
 `includeView` and the slides of a `story` are drawn by the browser and are not counted.
 
 **Options for every format**

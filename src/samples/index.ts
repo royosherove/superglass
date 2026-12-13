@@ -28,7 +28,7 @@ import { fiveLoops } from './loops/fiveLoops'
 import { fromProduction } from './loops/fromProduction'
 import { innerLoop } from './loops/innerLoop'
 import { reviewByRisk } from './loops/reviewByRisk'
-import { TICKET_LINE_NAME, ticketLine } from './openFactory/ticketLine'
+import { FACTORY_FOLDER_EXAMPLES } from './openFactory/ticketLine'
 import { aiSoftwareFactory } from './softwareFactory'
 import { homeLoops, kitchen, nestedHomeLoops, playingHomeLoops, tiny } from './testing'
 import { whiteboardWorkflow } from './whiteboard'
@@ -236,14 +236,24 @@ const REGISTRY: Sample[] = [
   },
   {
     id: 'open-factory-ticket-line',
-    name: TICKET_LINE_NAME,
+    name: FACTORY_FOLDER_EXAMPLES.ticketLine.name,
     description:
       "A help desk's ticket line, drawn from a factory folder in the Open Factory Spec, an open format that describes a software factory as files: stages, a gate, workers and what starts the work.",
     category: 'factory-specs',
     // Four sheets one over the other: in 3D all four are whole in view, so it opens there. The drawing is its reader's and has no saved view: the stage frames it.
     opens: { mode: '3d' },
     // Kept as a diagram file, so it has no shapes of the builder to re-skin.
-    build: inTheme(ticketLine),
+    build: inTheme(FACTORY_FOLDER_EXAMPLES.ticketLine.build),
+  },
+  {
+    id: 'open-factory-page-line',
+    name: FACTORY_FOLDER_EXAMPLES.pageLine.name,
+    description:
+      "A handbook team's page line, drawn from a factory folder in the Open Factory Spec: five stages, two gates, four workers, a scorer and a benchmark.",
+    category: 'factory-specs',
+    // Four sheets and a kept diagram file, as the ticket line: it opens in 3D for the same reasons.
+    opens: { mode: '3d' },
+    build: inTheme(FACTORY_FOLDER_EXAMPLES.pageLine.build),
   },
   {
     id: 'whiteboard-workflow',

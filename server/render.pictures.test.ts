@@ -7,7 +7,9 @@ import { renderSvg, solidPictures } from '../src/export/svg'
 import { formatCount } from '../src/factory/words'
 import { createDocument, createLayer, createNode } from '../src/model/defaults'
 import type { ArchDocument } from '../src/model/types'
+import { parseDocument, serializeDocument } from '../src/model/validate'
 import { loadSample, SAMPLES } from '../src/samples'
+import { buildSolid } from '../src/solid/build'
 import { LEGO_PERSON } from '../src/solid/testing/figures'
 import { EXPORT_PAINTS_AT_MOST, Exporter, ExportError, picturesWithinBound } from './render'
 import type { ExportRequestOptions } from './render'
@@ -21,6 +23,11 @@ import type { ExportRequestOptions } from './render'
 vi.mock('../src/export/flat/artRaster', async (original) => {
   const real = await original<typeof import('../src/export/flat/artRaster')>()
   return { ...real, encodePng: vi.fn(real.encodePng) }
+})
+
+vi.mock('../src/solid/build', async (original) => {
+  const real = await original<typeof import('../src/solid/build')>()
+  return { ...real, buildSolid: vi.fn(real.buildSolid) }
 })
 
 /** How many times the one encoder of PNGs was asked. */
@@ -98,6 +105,19 @@ describe('the one place that decides whether the server paints the pictures of a
     expect(() => picturesWithinBound('svg', Number.NaN)).toThrow(refusal('SVG', 'more than can be counted'))
     expect(() => picturesWithinBound('pptx', Number.POSITIVE_INFINITY)).toThrow(refusal('PowerPoint', 'more than can be counted'))
   })
+
+  it.each([
+    ['svg', 'SVG'],
+    ['pptx', 'PowerPoint'],
+  ] as const)('says more than can be counted as %s for a count too large to be written as a whole number', (kind, name) => {
+    expect(() => picturesWithinBound(kind, 1.27001953125e22)).toThrow(refusal(name, 'more than can be counted'))
+    expect(() => picturesWithinBound(kind, Number.MAX_SAFE_INTEGER + 1)).toThrow(refusal(name, 'more than can be counted'))
+  })
+
+  it('still writes a count that is large and whole as its number', () => {
+    expect(() => picturesWithinBound('svg', 9_922_027_588)).toThrow(refusal('SVG', '9,922,027,588'))
+    expect(() => picturesWithinBound('pptx', Number.MAX_SAFE_INTEGER)).toThrow(refusal('PowerPoint', formatCount(Number.MAX_SAFE_INTEGER)))
+  })
 })
 
 describe('an SVG or a deck whose pictures of shapes made of parts count past the bound, asked of the exporter', () => {
@@ -122,6 +142,28 @@ describe('an SVG or a deck whose pictures of shapes made of parts count past the
     const flat = oneShape(120, 120, 0)
     expect(await asked(exporter, flat, 'svg')).toEqual({ status: 400, says: refusal('SVG', 'more than can be counted') })
     expect(await asked(exporter, flat, 'pptx')).toEqual({ status: 400, says: refusal('PowerPoint', 'more than can be counted') })
+    expect(painted()).toBe(0)
+  })
+
+  it('says more than can be counted for one shape on a base that is next to no height', async () => {
+    const exporter = new Exporter({ appUrl: () => null })
+    const thin = oneShape(120, 120, 0.000000001)
+    expect(await asked(exporter, thin, 'svg')).toEqual({ status: 400, says: refusal('SVG', 'more than can be counted') })
+    expect(await asked(exporter, thin, 'pptx')).toEqual({ status: 400, says: refusal('PowerPoint', 'more than can be counted') })
+    expect(painted()).toBe(0)
+  })
+
+  it('builds no solid again for a drawing read from its text that the count refuses', async () => {
+    const written = createDocument('A hundred on long bases')
+    // From 400 on: figures that no other row has built. Each on a base far wider than deep: together they count past the bound.
+    for (let at = 0; at < 100; at++) written.nodes[`n_${at}`] = onBase(shapeOf(`n_${at}`, written.layers[0].id, figure(400 + at)), 3_000, 30)
+    const { doc } = parseDocument(serializeDocument(written))
+    expect(Object.keys(doc.nodes)).toHaveLength(100)
+    vi.mocked(buildSolid).mockClear()
+    const exporter = new Exporter({ appUrl: () => null })
+    expect(await asked(exporter, doc, 'svg')).toMatchObject({ status: 400 })
+    expect(await asked(exporter, doc, 'pptx')).toMatchObject({ status: 400 })
+    expect(vi.mocked(buildSolid)).not.toHaveBeenCalled()
     expect(painted()).toBe(0)
   })
 

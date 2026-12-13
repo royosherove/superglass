@@ -16,6 +16,9 @@ export function counted(count: number, one: string): string {
 
 export const was = (count: number): string => (count === 1 ? 'was' : 'were')
 
+/** What a look at a folder of packs says of the folders whose names no pack can have: how many it passed over. */
+export const foldersPassedSaid = (count: number): string => `${formatCount(count)} ${count === 1 ? 'folder was' : 'folders were'} passed over: a name that begins with a dot, or that cannot be said on one line, is not read as a pack.`
+
 const MB = 1024 * 1024
 
 export const LEFT_SAYS = {

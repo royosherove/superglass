@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- The server and `superglass export` now stop an SVG or PowerPoint export when drawing the pictures of its shapes made
+  of parts takes more than 15 seconds of work, and say what to export instead. Exporting in the app has no such limit.
+- The tab "Factory specs" (File, Browse examples) has a fourth example: "A handbook team's page line" is a second
+  factory folder in the Open Factory Spec, drawn as `superglass new --from-open-factory` draws one: five stages, two
+  gates, four workers, a scorer and a benchmark.
+- `superglass pack install` takes several folders of one repository in one line, such as
+  `superglass pack install royosherove/superglass-extra-shapes/uml royosherove/superglass-extra-shapes/bpmn`, and
+  still downloads the repository once. A dry run of an address now ends with how to install the commit it
+  showed: a line to copy, or after `--dir`, `--only` or `--server` the addresses to put into your own line. The
+  list also says how many files each pack writes.
 - The Agents pack has four more shapes for named products: Claude Duet, Grok Bot, Meta Muse and OpenAI dots.
   Press `/` and type a name, or open the Library and look under Agents. The pack's page
   (builtin/agents/README.md) says what each one is and where its maker's page is. The pictures are our own

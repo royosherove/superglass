@@ -8,13 +8,13 @@ import { MOST_BYTES } from '../outside'
 import type { OutsideAnswer } from '../outside'
 import { startStandIn } from '../outsideStandIn'
 import type { StandIn } from '../outsideStandIn'
-import { lookAtAddress, namesOneFolder } from './lookAddress'
-import type { OneFolder } from './lookAddress'
+import { lookAtAddress, namesFolders } from './lookAddress'
+import type { FoldersNamed } from './lookAddress'
 import { HELLO } from './testing/laid'
 import { treeOf } from './testing/trees'
 
 /**
- * A look at one folder of a repository by its address: the one request goes through the way out, to a stand-in
+ * A look at the folders of a repository by their addresses: the one request goes through the way out, to a stand-in
  * for the internet (../outsideStandIn.ts). No case here reaches a network.
  */
 
@@ -59,21 +59,21 @@ function serve(status: number, headers: Record<string, string>, body: string | B
   })
 }
 
-/** The address of one folder, as the reader of addresses answers it. */
-function asked(typed: string): OneFolder {
-  const download = readPackAddresses([typed])
-  if ('refused' in download || !namesOneFolder(download)) throw new Error('not the address of one folder')
+/** The addresses of folders of one repository, as the reader of addresses answers them. */
+function asked(typed: readonly string[]): FoldersNamed {
+  const download = readPackAddresses(typed)
+  if ('refused' in download || !namesFolders(download)) throw new Error('not the addresses of folders')
   return download
 }
 
-const look = (typed = 'octo/shapes/uml@main') => lookAtAddress(asked(typed), never)
+const look = (...typed: string[]) => lookAtAddress(asked(typed.length > 0 ? typed : ['octo/shapes/uml@main']), never)
 
 describe('lookAtAddress', () => {
   it('asks the host of the zip once, through the way out, and hands back the commit and the look of the folder', async () => {
     const answer = await look()
     if ('refused' in answer) throw new Error(answer.said)
     expect(answer.commit).toBe(COMMIT)
-    expect(answer.look.packs.map((pack) => [pack.row.id, pack.card.name, pack.folder])).toEqual([['uml', 'Hello pack', null]])
+    expect(answer.looks.map(({ packs }) => packs.map((pack) => [pack.row.id, pack.card.name, pack.folder]))).toEqual([[['uml', 'Hello pack', null]]])
 
     expect(standIn.lookedUp).toEqual([HOST])
     expect(standIn.dialled).toHaveLength(1)
@@ -151,12 +151,29 @@ describe('lookAtAddress', () => {
     expect('refused' in unnamed ? unnamed.said : unnamed.commit).toBe(longer)
   })
 
-  it('is handed an address of one folder alone: the top of a repository and two folders are not one', () => {
-    const one = (typed: string[]): boolean => {
+  it('is handed addresses that name a folder or several: the top of a repository names none, alone or beside a folder', () => {
+    const some = (typed: string[]): boolean => {
       const download = readPackAddresses(typed)
-      return !('refused' in download) && namesOneFolder(download)
+      return !('refused' in download) && namesFolders(download)
     }
-    expect([one(['octo/shapes/uml']), one(['octo/shapes']), one(['https://github.com/octo/shapes/tree/main']), one(['octo/shapes/uml', 'octo/shapes/er'])]).toEqual([true, false, false, false])
+    expect([some(['octo/shapes/uml']), some(['octo/shapes/uml', 'octo/shapes/er']), some(['octo/shapes']), some(['https://github.com/octo/shapes/tree/main']), some(['octo/shapes/uml', 'octo/shapes'])]).toEqual([true, true, false, false, false])
+  })
+
+  it('looks at every folder that was named with one request for one zip, and answers in the order they were named', async () => {
+    serve(200, { 'content-type': 'application/zip' }, Buffer.from(await (await repositoryZip({ uml: treeOf(HELLO), bpmn: treeOf(HELLO), sets: { er: treeOf(HELLO) } })).arrayBuffer()))
+    const answer = await look('octo/shapes/sets@main', 'octo/shapes/uml@main', 'octo/shapes/bpmn@main', 'octo/shapes/uml@main')
+    if ('refused' in answer) throw new Error(answer.said)
+    expect(answer.commit).toBe(COMMIT)
+    expect(answer.looks.map(({ several, packs }) => [several, packs.map((pack) => pack.row.id)])).toEqual([[true, ['er']], [false, ['uml']], [false, ['bpmn']]])
+    expect([standIn.dialled.length, standIn.got.map((got) => got.path), outside.handed.length]).toEqual([1, ['/octo/shapes/zip/main'], 1])
+  })
+
+  it('names every folder that the repository does not have and looks at none of the others', async () => {
+    const WHERE_A_SLASH = 'Where the name of a branch has a slash in it, write owner/repo/folder@branch.'
+    expect(await look('octo/shapes/uml@main', 'octo/shapes/x@main')).toEqual({ refused: 'missing', said: `The repository octo/shapes has no folder "x" at main. Check the folder's name on GitHub. ${WHERE_A_SLASH}` })
+    expect(await look('octo/shapes/x', 'octo/shapes/uml', 'octo/shapes/deep/y')).toEqual({ refused: 'missing', said: `The repository octo/shapes has no folders "x" and "deep/y". Check the folders' names on GitHub. ${WHERE_A_SLASH}` })
+    expect(await look('octo/shapes/x@main', 'octo/shapes/y@main', 'octo/shapes/z@main')).toEqual({ refused: 'missing', said: `The repository octo/shapes has no folders "x", "y" and "z" at main. Check the folders' names on GitHub. ${WHERE_A_SLASH}` })
+    expect(outside.handed).toHaveLength(3)
   })
 })
 

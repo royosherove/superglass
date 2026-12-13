@@ -848,7 +848,7 @@ Exports in the AI factory interface (§4.20):
   `agentcore-on-aws` and `ticket-in-three-phases` (and, on one grid, `built-the-old-way` and
   `built-the-fast-lane`: `docs/how-superglass-is-built.md`);
   `workflow-3d`, `dev-workflow`, `factory-pack`, `ai-software-factory`, `abstract-one-station`,
-  `abstract-factory` and `open-factory-ticket-line` (the three examples of the tab "Factory specs"), `whiteboard-workflow`, `layered-system`, `event-pipeline`, `when-an-event-fails`,
+  `abstract-factory`, `open-factory-ticket-line` and `open-factory-page-line` (the four examples of the tab "Factory specs"), `whiteboard-workflow`, `layered-system`, `event-pipeline`, `when-an-event-fails`,
   `release-in-steps`, `threats-and-fixes`, `threats-in-layers`, `c4-three-levels`, `c4-deployment` and
   `c4-in-layers`; `five-loops`, `inner-loop`, `failed-run`, `review-by-risk` and `from-production`, the five examples of the tab "Loop engineering";
   `line-to-finish` ("A line to finish", a drawing with three things left to fix on purpose, which ships with no

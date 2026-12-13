@@ -6,9 +6,9 @@ import { formatCount } from '../src/factory/words'
 import { createDocument, createEdge, createNode } from '../src/model/defaults'
 import type { ArchDocument } from '../src/model/types'
 import { loadSample, SAMPLES } from '../src/samples'
-import { LEGO_PERSON } from '../src/solid/testing/figures'
+import { BICYCLE, LEGO_PERSON } from '../src/solid/testing/figures'
 import { partsOf } from '../src/solid/testing/partsOf'
-import { drawnWithinBound, EXPORT_DRAWS_AT_MOST, EXPORT_LAYS_OUT_AT_MOST_MS, Exporter, ExportError, laidOutWithinBound } from './render'
+import { drawnWithinBound, EXPORT_DRAWS_AT_MOST, EXPORT_LAYS_OUT_AT_MOST_MS, EXPORT_PAINTS_AT_MOST_MS, Exporter, ExportError, laidOutWithinBound } from './render'
 import type { ExportRequestOptions } from './render'
 
 /**
@@ -222,22 +222,31 @@ describe('an SVG or a deck whose pages are not laid out within the bound, asked 
   /**
    * An ask beside a neighbour. The clock is the work of the whole process: whenever the ask waits and gives the
    * thread away, the neighbour works `LEAP` on it. The ask's own laying out works `own`, all of it right after
-   * the clock is read for the first time. Answers what the ask was answered and how much the neighbour worked.
+   * the laying out reads the clock for the first time: that is the first reading of a deck, and of an SVG the
+   * first after the neighbour had the thread again, because an SVG paints its one picture before it is laid out
+   * and waits for it. Answers what the ask was answered and how much the neighbour worked.
    */
   async function askedBesideANeighbour(doc: ArchDocument, format: string, own: number): Promise<{ answer: Awaited<ReturnType<typeof asked>>; neighbour: number }> {
     let work = 0
     let neighbour = 0
     let read = false
     let waiting = true
+    // How many times the ask has read the clock after the neighbour had the thread, the first reading of all among them.
+    let stretches = 0
+    let theirs = true
     const turn = (): void => {
       if (!waiting) return
       work += LEAP
       neighbour += LEAP
+      theirs = true
       setImmediate(turn)
     }
     const worked = (): number => {
       const now = work
-      if (!read) work += own
+      if (theirs) stretches++
+      theirs = false
+      if (read || stretches < (format === 'svg' ? 2 : 1)) return now
+      work += own
       read = true
       return now
     }
@@ -270,6 +279,15 @@ describe('an SVG or a deck whose pages are not laid out within the bound, asked 
     const { answer } = await askedBesideANeighbour(waitsForAPicture(), format, PAST)
     expect(answer).toMatchObject({ status: 400 })
     expect('says' in answer && answer.says).toContain(says)
+  })
+
+  it.each(['svg', 'pptx'])('makes a drawing of two figures as %s though a neighbour works past the bound of the painting in every wait for a picture', async (format) => {
+    const doc = waitsForAPicture()
+    doc.nodes.bicycle = createNode({ id: 'bicycle', layerId: doc.layers[0].id, parts: partsOf(BICYCLE), x: 600 })
+    const { answer, neighbour } = await askedBesideANeighbour(doc, format, 0)
+    expect(neighbour).toBeGreaterThan(EXPORT_PAINTS_AT_MOST_MS)
+    expect(answer).not.toHaveProperty('says')
+    expect('bytes' in answer && answer.bytes.length).toBeGreaterThan(1_000)
   })
 
   it('answers the JSON of a drawing with the work past the bound', async () => {

@@ -73,6 +73,12 @@ export interface PptxOptions {
   beforeDrawing?: (drawn: number) => void
   /** Asked again and again while the slides are laid out (`FlatOptions.whileWorking`, and by the pages of each diagram), and no more once `beforeDrawing` has been asked. What it throws ends the export. */
   whileWorking?: () => void
+  /**
+   * Asked again and again while the pictures of the shapes made of parts are painted, which is after
+   * `beforeDrawing` has been asked: before each picture, inside it, and when it lies on its sheet
+   * (`solidPicture`, flat/solid.ts). What it throws ends the export.
+   */
+  whilePainting?: () => void
 }
 
 export const PPTX_MIME = 'application/vnd.openxmlformats-officedocument.presentationml.presentation'
@@ -352,7 +358,7 @@ export async function buildPptx(doc: ArchDocument, opts: PptxOptions = {}): Prom
     ink,
     muted: mix(ink, background, 0.38),
     fontFace,
-    pictures: await collectPictures(sections.map((section) => section.flat)),
+    pictures: await collectPictures(sections.map((section) => section.flat), opts.whilePainting),
     starts,
     links: linkTargets(starts),
   }

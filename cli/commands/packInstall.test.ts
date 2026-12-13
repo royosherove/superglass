@@ -5,6 +5,9 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import { startServer } from '../../server/app'
 import { WRITE_SAYS } from '../../server/packInstall/write'
 import { PACK_LIMITS } from '../../src/extend/packs/manifest'
+import { packFacts } from '../../src/model/packFacts'
+import { NAME } from '../../src/name.mjs'
+import { copiedShapeId, isCopiedShapeId } from '../../src/packs/id'
 import { typedLine } from '../ask'
 import { EXIT } from '../errors'
 import { onThisComputer } from '../host/found'
@@ -89,6 +92,81 @@ async function install(args: string[], typed?: string, errIsTerminal = true): Pr
 }
 
 describe('superglass pack install', () => {
+  it('says under a pack whose name a pack that comes with the app has too that it is installed beside that one, and installs it: the shapes of the two never share an id', async () => {
+    const OWN = `  ${NAME.display} comes with a pack "cloud" of its own. This one is installed beside it, in packs/, and changes nothing of it.`
+    const under = fresh('from')
+    const workspace = fresh('ws')
+    const ran = await install([copyOfHello('cloud', {}, under), '--dir', workspace, '--yes'])
+    expect([ran.code, ran.said[0].split('\n').slice(-2), fs.readdirSync(path.join(workspace, 'packs'))]).toEqual([EXIT.ok, ['  Writes 7 files into "packs/cloud".', OWN], ['cloud']])
+    // The name as a disk holds it: capitals make no other pack. A pack that is installed already, and one of another name, get no such line.
+    expect((await install([copyOfHello('Cloud'), '--dir', fresh('ws'), '--dry-run'])).out.split('\n')).toContain(OWN)
+    expect((await install([path.join(under, 'cloud'), '--dir', workspace, '--dry-run'])).out).not.toContain('comes with a pack')
+    expect((await install([copyOfHello('hello', {}, under), '--dir', workspace, '--dry-run'])).out).not.toContain('comes with a pack')
+
+    // A drawing keeps a shape of an installed pack under an id of a kind that no shape of the app has.
+    expect(copiedShapeId('cloud', 'crate')).toBe('x-cloud.crate')
+    const own = packFacts()
+    expect([own.some(({ id }) => id === 'cloud'), own.flatMap(({ shapes }) => shapes).filter(({ id }) => isCopiedShapeId(id))]).toEqual([true, []])
+  })
+
+  it('says under the card of a pack that it installs or replaces how many files it writes and where, and in --json for each pack: the count is the files that are written', async () => {
+    const workspace = fresh('ws')
+    const from = copyOfHello()
+    fs.writeFileSync(path.join(from, 'README.md'), 'a page that is not installed')
+    const WRITES = '  Writes 7 files into "packs/hello".'
+    const dry = async (...options: string[]): Promise<string[]> => (await install([from, '--dir', workspace, '--dry-run', ...options])).out.split('\n')
+    const files = async (...options: string[]): Promise<unknown> => (JSON.parse((await install([from, '--dir', workspace, '--dry-run', '--json', ...options])).out) as { packs: { id: string; files: number }[] }).packs.map((pack) => [pack.id, pack.files])
+
+    expect([(await dry()).slice(-2), await files()]).toEqual([[WRITES, 'Nothing was installed: this was a dry run.'], [['hello', 7]]])
+    expect((await install([from, '--dir', workspace, '--yes'])).out.split('\n')).toContain(WRITES)
+    expect(lies(path.join(workspace, 'packs', 'hello')).filter((name) => !name.endsWith('/'))).toHaveLength(7)
+
+    // Installed already, and a pack of the name that holds other bytes without --replace: nothing is written, so no line and no file.
+    expect([(await dry()).some((line) => line.includes('Writes ')), await files()]).toEqual([false, [['hello', 0]]])
+    fs.appendFileSync(path.join(from, 'icons', 'crate.svg'), ' ')
+    expect([(await dry()).some((line) => line.includes('Writes ')), await files()]).toEqual([false, [['hello', 0]]])
+    const replacing = await dry('--replace')
+    expect(replacing.slice(-3)).toEqual(['  Replaces the pack "hello" in packs/. That one is moved to packs/.removed.', WRITES, 'Nothing was installed: this was a dry run.'])
+    expect(await files('--replace')).toEqual([['hello', 7]])
+
+    const pictures = path.join(fresh('from'), 'one-picture')
+    fs.mkdirSync(pictures)
+    fs.writeFileSync(path.join(pictures, 'dot.svg'), SVG)
+    expect((await install([pictures, '--dir', fresh('ws'), '--dry-run'])).out.split('\n').at(-2)).toBe('  Writes 1 file into "packs/one-picture".')
+  })
+
+  it('says the id of a pack on the line of its files as its card says it: a mark of quotation in a folder\'s name is an apostrophe on both', async () => {
+    const tick = String.fromCharCode(96)
+    const packs = fresh('from')
+    copyOfHello(`b${tick}id${tick}`, {}, packs)
+    const ran = await install([packs, '--dir', fresh('ws'), '--dry-run'])
+    const lines = ran.out.split('\n')
+    expect([ran.code, lines[1].slice(0, 7), lines.filter((line) => line.startsWith('  Writes ')), ran.out.includes(tick)]).toEqual([EXIT.ok, `"b'id'"`, [`  Writes 4 files into "packs/b'id'".`], false])
+  })
+
+  it('says how many folders of a folder of packs it passed over, as pack check says it: a name that begins with a dot leaves the exit code 0, and one that cannot be shown on a line ends 4 after the others were installed', async () => {
+    const PASSED = (count: number): string => `${count} ${count === 1 ? 'folder was' : 'folders were'} passed over: a name that begins with a dot, or that cannot be said on one line, is not read as a pack.`
+    const escape = String.fromCharCode(27)
+    const packs = fresh('from')
+    for (const id of ['alpha', 'beta', '.git']) copyOfHello(id, {}, packs)
+    const cloned = fresh('ws')
+    const dotted = await install([packs, '--dir', cloned, '--yes'])
+    expect([dotted.code, dotted.out.includes(PASSED(1)), fs.readdirSync(path.join(cloned, 'packs')).sort()]).toEqual([EXIT.ok, true, ['alpha', 'beta']])
+    expect((JSON.parse((await install([packs, '--dir', fresh('ws'), '--dry-run', '--json'])).out) as { said: string[] }).said).toEqual([PASSED(1)])
+
+    copyOfHello(`two${escape}[2Jlines`, {}, packs)
+    const workspace = fresh('ws')
+    const ran = await install([packs, '--dir', workspace, '--yes'])
+    expect([ran.code, ran.out.includes(PASSED(2)), `${ran.out}${ran.err}`.includes(escape), fs.readdirSync(path.join(workspace, 'packs')).sort()]).toEqual([EXIT.refused, true, false, ['alpha', 'beta']])
+    expect(ran.out.split('\n').at(-1)).toBe('2 packs installed. If the app is open, go back to its window: it shows the packs.')
+    // Why it ends 4 is the last thing said, on standard error; the folder whose name begins with a dot is not counted.
+    expect([dotted.err, ran.said.at(-1)]).toEqual(['', 'err Warning: 1 folder was passed over because its name cannot be shown on one line, so the command ends with exit code 4.'])
+    // The packs that --only names are all installed, and a dry run ends as every dry run.
+    expect([(await install([packs, '--dir', fresh('ws'), '--yes', '--only', 'alpha'])).code, (await install([packs, '--dir', fresh('ws'), '--dry-run'])).code]).toEqual([EXIT.ok, EXIT.ok])
+    // Once every pack stands, the folder that was passed over still keeps the line from a 0.
+    expect((await install([packs, '--dir', workspace, '--yes'])).code).toBe(EXIT.refused)
+  })
+
   it('shows the list before the question, and after a typed y writes the pack whole and says that an open app shows it', async () => {
     const workspace = fresh('ws')
     const from = copyOfHello()

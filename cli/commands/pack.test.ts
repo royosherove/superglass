@@ -210,6 +210,18 @@ describe('superglass pack check', () => {
     }
   })
 
+  it('takes one folder, and remove one id: a second word is refused as one too many, said cut and in letters alone', async () => {
+    const escape = String.fromCharCode(27)
+    const ran = await check('./a', `second${escape}[2J${'x'.repeat(60)}`)
+    expect([ran.code, ran.out, ran.err.includes(escape)]).toEqual([EXIT.usage, '', false])
+    expect(ran.err.replaceAll('\\"', '"')).toMatch(/"pack check" takes one folder: ".*second.*" is one too many\./)
+
+    const said: string[] = []
+    const io: Io = { out: () => undefined, err: (text) => said.push(text), outBytes: () => undefined, readStdin: async () => '', env: {}, cwd: root, home: root }
+    expect(await run(['pack', 'remove', 'hello', 'more', '--dir', root, '--yes'], io)).toBe(EXIT.usage)
+    expect(said.join('\n').replaceAll('\\"', '"')).toContain('"pack remove" takes one id: "more" is one too many.')
+  })
+
   it('shows the end of a long path in a refusal: the folder that is meant', async () => {
     const long = `${'far/'.repeat(12)}the-one-that-is-meant`
     expect((await check(long)).err).toBe('superglass: There is no folder "…/the-one-that-is-meant".')

@@ -220,7 +220,7 @@ describe('the bounds of one install are one, however many folders were named', (
   it('two packs of one install whose names a disk holds as one are never both taken, also where they lie in two named folders', async () => {
     const looks = await zipLook({ x: { Pack: pack('Upper') }, y: { pack: pack('Lower') } }, ['x/Pack', 'y/pack'])
     expect(looks.map(idsOf)).toEqual([['Pack'], ['pack']])
-    expect(looks.map(faultsOf)).toEqual([[[]], [['Another pack of this folder, "Pack", has the same name on a disk that does not tell capitals or two forms of a letter apart, so this pack is not taken.']]])
+    expect(looks.map(faultsOf)).toEqual([[[]], [['Another folder that was named holds a pack "Pack", which a disk keeps under the same name, so this pack is not taken.']]])
   })
 
   it('a folder of packs whose packs all have the names of packs that were taken before is still a folder of packs', async () => {

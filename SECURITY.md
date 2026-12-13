@@ -438,7 +438,8 @@ for a great deal of drawing.
   in the same way. That time covers laying out the pages alone: drawing the pictures of shapes made of parts
   is not counted in it. Those pictures have a count of their own: a drawing whose shapes made of parts need
   more than 500 different pictures is refused in the same way, before one is drawn; a picture on a very long
-  base counts as more than one.
+  base counts as more than one. The server also spends at most 15 seconds of work on drawing those pictures: a
+  drawing that needs more is refused in the same way.
   An export that you make in the app is drawn by your own browser and is not counted.
   A deck that opens with a picture of the 3D view, or that tells a story in slides, is drawn by a browser that
   the server starts, and is not counted either.

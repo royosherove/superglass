@@ -217,7 +217,7 @@ export const EXPORT_DRAWS_AT_MOST = 50_000
  * of this process's own work: its processor time, which a busy machine stretches far less than the time on the
  * wall. It is counted from the first time the laying out asks until its pages are counted. Nothing else is
  * under it: not the pictures of shapes of parts, which an SVG draws before its laying out and a deck after it
- * (`EXPORT_PAINTS_AT_MOST` bounds those by their count),
+ * (`EXPORT_PAINTS_AT_MOST` bounds those by their count and `EXPORT_PAINTS_AT_MOST_MS` by the work of drawing them),
  * and not the writing of the file, of which `EXPORT_DRAWS_AT_MOST` bounds the count of shapes and lines but not
  * the artwork of a shape nor those pictures. Measured on a busy machine: a deck just under the count's bound is laid
  * out in 2.5 seconds of work and an SVG just under it (17,000 connectors among 400 shapes) in 7.5 to 9.5, so
@@ -233,7 +233,8 @@ export const EXPORT_LAYS_OUT_AT_MOST_MS = 15_000
  * The most that the pictures of the shapes made of parts of one SVG file or one PowerPoint deck may count, in
  * the count of `picturesCounted` (src/export/flat/solid.ts): each different picture once, and a picture on a
  * long base for as many usual pictures as its sheet holds. Each such picture is a PNG that the server paints
- * itself, before an SVG is laid out and after a deck is counted, and no other bound is over them. Measured on a
+ * itself, before an SVG is laid out and after a deck is counted, and `EXPORT_PAINTS_AT_MOST_MS` bounds the work
+ * of painting them. Measured on a
  * busy machine: 500 different figures of three parts are painted in 5 to 6 seconds of work (an SVG of 0.6 MB, a
  * deck of 1.5 MB), a third of the time that the laying out has, and 2,000 in 13 to 14; one picture on a base a
  * thousand times as wide as deep took 1.3 seconds and 300 MB of memory, and a file may say a base a hundred
@@ -241,6 +242,21 @@ export const EXPORT_LAYS_OUT_AT_MOST_MS = 15_000
  * by a person's browser and is not counted.
  */
 export const EXPORT_PAINTS_AT_MOST = 500
+
+/**
+ * The most that the server works on painting the pictures of the shapes made of parts of one SVG file or one
+ * PowerPoint deck, in milliseconds of this process's own work, as `EXPORT_LAYS_OUT_AT_MOST_MS` counts it. Under
+ * it is the painting alone, added up over its stretches: building the solid of a picture, painting its front and
+ * laying it on its sheet. Not under it: the writing of each PNG, for which the painting waits and whose sheet
+ * `EXPORT_PAINTS_AT_MOST` bounds, the count of the pictures, and the opening of the file. It is a time of its
+ * own beside the time of the laying out: the painter and the router cost apart, and a drawing that each makes
+ * within its own time is made. Measured on a busy machine: 500 different figures of three parts are painted in
+ * 5 to 6.5 seconds of work, so the bound leaves them more than half of room; one figure of 200 boxes that each
+ * fill the picture takes 6 to 9 seconds, and twenty such figures are refused 0.12 seconds of work after the
+ * bound. Nothing moves the bound: no variable, option or flag. The app's own export is painted by a person's
+ * browser and is not timed.
+ */
+export const EXPORT_PAINTS_AT_MOST_MS = 15_000
 
 /** The two kinds of file that the server draws in Node: how each is named and what its pages are called. */
 const DRAWN_IN_NODE = { svg: { name: 'SVG', pages: 'picture' }, pptx: { name: 'PowerPoint', pages: 'slides' } } as const
@@ -263,6 +279,18 @@ export function drawnWithinBound(kind: keyof typeof DRAWN_IN_NODE, count: number
 }
 
 /**
+ * Refuses an SVG or a deck when one part of its making (`doing`) has worked more than `atMost` milliseconds: the
+ * one form of the sentences of the two times. Work that is no number is refused. `aloneTry`: what the sentence
+ * tells a person to try where a command makes the file by itself; it then names no server.
+ * @throws ExportError
+ */
+function workedWithinBound(kind: keyof typeof DRAWN_IN_NODE, doing: string, worked: number, atMost: number, aloneTry: string | null): void {
+  if (worked <= atMost) return
+  const took = `${doing} took more than ${formatCount(atMost / 1000)} seconds of work`
+  throw new ExportError(aloneTry === null ? `${tooLargeAs(kind)}: ${took}, and the server stops there. ${EXPORT_LESS}` : `This drawing is too large to export as ${DRAWN_IN_NODE[kind].name} here: ${took}. ${aloneTry}`)
+}
+
+/**
  * Refuses an SVG or a deck whose pages took more work to lay out than `EXPORT_LAYS_OUT_AT_MOST_MS`: the one place
  * that decides, and the one sentence. `worked` is the work since the laying out first asked, in milliseconds. The
  * sentence names nothing of the drawing and does not say how far the laying out came. `alone`: a command lays
@@ -270,21 +298,31 @@ export function drawnWithinBound(kind: keyof typeof DRAWN_IN_NODE, count: number
  * @throws ExportError
  */
 export function laidOutWithinBound(kind: keyof typeof DRAWN_IN_NODE, worked: number, alone = false): void {
-  if (worked <= EXPORT_LAYS_OUT_AT_MOST_MS) return
-  const { name, pages } = DRAWN_IN_NODE[kind]
-  const took = `laying out its ${pages} took more than ${formatCount(EXPORT_LAYS_OUT_AT_MOST_MS / 1000)} seconds of work`
-  throw new ExportError(alone ? `This drawing is too large to export as ${name} here: ${took}. Try one diagram inside it, or export it in the app.` : `${tooLargeAs(kind)}: ${took}, and the server stops there. ${EXPORT_LESS}`)
+  workedWithinBound(kind, `laying out its ${DRAWN_IN_NODE[kind].pages}`, worked, EXPORT_LAYS_OUT_AT_MOST_MS, alone ? 'Try one diagram inside it, or export it in the app.' : null)
+}
+
+/**
+ * Refuses an SVG or a deck whose pictures of shapes made of parts took more work to paint than
+ * `EXPORT_PAINTS_AT_MOST_MS`: the one place that decides, and the one sentence. `worked` is the work of the
+ * painting so far, in milliseconds. The sentence names nothing of the drawing and does not say how far the
+ * painting came. `alone`: a command paints for a file by itself, and the sentence names no server. One layer is
+ * true advice either way: a picture is painted only for a shape that is drawn.
+ * @throws ExportError
+ */
+export function paintedWithinBound(kind: keyof typeof DRAWN_IN_NODE, worked: number, alone = false): void {
+  workedWithinBound(kind, 'drawing the pictures of its shapes made of parts', worked, EXPORT_PAINTS_AT_MOST_MS, alone ? EXPORT_LESS : null)
 }
 
 /**
  * Refuses an SVG or a deck whose pictures of shapes made of parts count more than `EXPORT_PAINTS_AT_MOST`: the
  * one place that decides, and the one sentence. It is asked before one picture is painted. A count that is no
- * number (a picture whose sheet has no size) is refused too. The sentence names nothing of the drawing itself.
+ * number (a picture whose sheet has no size), or too large to be written as a whole number, is refused too, as
+ * more than can be counted. The sentence names nothing of the drawing itself.
  * @throws ExportError
  */
 export function picturesWithinBound(kind: keyof typeof DRAWN_IN_NODE, count: number): void {
   if (count <= EXPORT_PAINTS_AT_MOST) return
-  const counted = Number.isFinite(count) ? formatCount(count) : 'more than can be counted'
+  const counted = Number.isSafeInteger(count) ? formatCount(count) : 'more than can be counted'
   throw new ExportError(`${tooLargeAs(kind)}: the pictures of its shapes made of parts count ${counted}, and the server draws ${formatCount(EXPORT_PAINTS_AT_MOST)} at the most. ${EXPORT_LESS}`)
 }
 
@@ -758,9 +796,9 @@ export interface ExporterOptions {
   appUrl: () => string | null
   /** The workspace's folder, whose store holds the pictures a diagram names (./files); absent where an export is made with no workspace. */
   files?: string
-  /** The clock of `EXPORT_LAYS_OUT_AT_MOST_MS`: the work done so far, in milliseconds. Default: the processor time of this process; a test hands a clock of its own. */
+  /** The clock of `EXPORT_LAYS_OUT_AT_MOST_MS` and of `EXPORT_PAINTS_AT_MOST_MS`: the work done so far, in milliseconds. Default: the processor time of this process; a test hands a clock of its own. */
   worked?: () => number
-  /** True where a command exports a file by itself, with no server: the refusal of `EXPORT_LAYS_OUT_AT_MOST_MS` then names none. */
+  /** True where a command exports a file by itself, with no server: the refusals of `EXPORT_LAYS_OUT_AT_MOST_MS` and of `EXPORT_PAINTS_AT_MOST_MS` then name none. */
   alone?: boolean
 }
 
@@ -873,6 +911,22 @@ export class Exporter {
       began ??= this.worked()
       laidOutWithinBound(kind, this.worked() - began, this.alone)
     }
+    // The painting of the pictures of shapes made of parts is bounded by its own work too, added up over its stretches. It waits for
+    // each PNG, and another ask may work in such a wait: so the clock is read at the painter's askings alone, and only the work
+    // between two askings of one stretch is added. The painter asks first and last thing in each stretch; the microtask runs when
+    // it gives the thread away, before it can ask again, and says that the stretch is over.
+    let painted = 0
+    let lastAsked: number | undefined
+    const whilePainting = (kind: 'svg' | 'pptx') => (): void => {
+      const now = this.worked()
+      if (lastAsked === undefined) {
+        queueMicrotask(() => {
+          lastAsked = undefined
+        })
+      } else painted += now - lastAsked
+      lastAsked = now
+      paintedWithinBound(kind, painted, this.alone)
+    }
     const layerIds = layersAsked(doc, options)
     // Nothing is drawn with an official picture's square that lacks its sign: here the pictures are a file beside this one.
     await loadOfficialArt()
@@ -887,7 +941,7 @@ export class Exporter {
       if (embedFont) await loadSvgFonts()
       const wanted = text(options.background)
       const background = wanted === 'transparent' ? null : wanted === 'document' ? undefined : wanted
-      const { svg } = renderSvg(doc, { layerIds, background, embedFont, solidPictures: await solidPictures(doc, drawn), padding: number(options.padding), scale: number(options.scale), beforeDrawing, whileWorking: whileWorking('svg') })
+      const { svg } = renderSvg(doc, { layerIds, background, embedFont, solidPictures: await solidPictures(doc, drawn, whilePainting('svg')), padding: number(options.padding), scale: number(options.scale), beforeDrawing, whileWorking: whileWorking('svg') })
       return new TextEncoder().encode(svg)
     }
     const { buildPptx, heldByDeck, picturesCounted, shapesOfDeck } = await import('../src/export/pptx')
@@ -903,6 +957,7 @@ export class Exporter {
       title: text(options.title),
       beforeDrawing: (drawn) => drawnWithinBound('pptx', drawn, 'draws'),
       whileWorking: whileWorking('pptx'),
+      whilePainting: whilePainting('pptx'),
     })
     return new Uint8Array(await blob.arrayBuffer())
   }

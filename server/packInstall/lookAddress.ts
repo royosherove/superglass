@@ -8,7 +8,7 @@ import type { Looked, MemoryPack } from './look'
 import { lookAtZip } from './lookZip'
 
 /**
- * A look at one folder of a repository on GitHub, for an install by its address.
+ * A look at folders of one repository on GitHub, for an install by their addresses.
  *
  * - ONE REQUEST: the zip of the repository is asked once, of the address that the reader of addresses wrote
  *   (`zipAddress`), through the server's one way out (../outside.ts). Whatever comes, nothing is asked again.
@@ -19,21 +19,22 @@ import { lookAtZip } from './lookZip'
  *   sentence holds the digits of a status and nothing else.
  */
 
-/** An address that names one folder of its repository: neither its top nor several folders. */
-export type OneFolder = PackDownload & { folders: readonly [string] }
+/** Addresses that name a folder of their repository, or several: not its top, which leaves no folder to take. */
+export type FoldersNamed = PackDownload & { folders: readonly [string, ...string[]] }
 
-export const namesOneFolder = (download: PackDownload): download is OneFolder => download.folders.length === 1
+export const namesFolders = (download: PackDownload): download is FoldersNamed => download.folders.length > 0
 
 /** The address of a folder of a repository as it can be typed again, written from the names that the reader of addresses took. */
 export const addressOf = ({ owner, repo, ref }: PackDownload, folder: string): string => `${owner}/${repo}/${folder}${ref === null ? '' : `@${ref}`}`
 
-/** What is said of an address that names a repository and no folder in it. */
-export const noFolderSaid = (download: PackDownload): string => `This address names a repository and no folder in it. Add the pack's folder: ${addressOf(download, '<folder>')}, or paste the address that GitHub shows for the folder.`
+/** What is said of an address that names a repository and no folder in it, alone or among several that were typed. */
+export const noFolderSaid = (download: PackDownload, several = false): string => `${several ? 'One of these addresses' : 'This address'} names a repository and no folder in it. Add the pack's folder: ${addressOf(download, '<folder>')}, or paste the address that GitHub shows for the folder.`
 
 /** Why nothing was looked at: what the way out answered in place of a zip, why the zip was not read, or what it does not hold. */
 export type DownloadRefusal = Exclude<OutsideAnswer['came'], 'body'> | 'not-found' | ArchiveRefusal | 'missing' | 'other-commit'
 
-export type AddressLook = { commit: string; look: Looked<MemoryPack> } | { refused: DownloadRefusal; said: string }
+/** The commit that the zip was made of and a look for each folder, in the order the folders were named; or why nothing was looked at. */
+export type AddressLook = { commit: string; looks: Looked<MemoryPack>[] } | { refused: DownloadRefusal; said: string }
 
 /** The id of a pack at the top of a repository. No address that is looked at here names the top, so no pack gets it. */
 const NO_TOP = ''
@@ -44,6 +45,8 @@ const ASKED_TOO_OFTEN: ReadonlySet<number> = new Set([403, 429])
 const repositoryOf = ({ owner, repo }: PackDownload): string => `${owner}/${repo}`
 /** An address pasted with /tree/ is read as ONE name of a branch and a folder: a branch with a slash is written after "@". */
 const WHERE_A_SLASH = 'Where the name of a branch has a slash in it, write owner/repo/folder@branch.'
+/** Names in one sentence: "a", "b" and "c". */
+const inMarks = (names: readonly string[]): string => [names.slice(0, -1).map((name) => `"${name}"`).join(', '), `"${names.at(-1)}"`].filter((part) => part !== '').join(' and ')
 
 /** Each refusal that is not the zip reader's own, in one sentence for the person who asked, with what to do next. */
 const DOWNLOAD_SAYS = {
@@ -59,7 +62,8 @@ const DOWNLOAD_SAYS = {
   // One sentence for a body past the bound, whether the way out or the zip reader refuses it.
   'too-large': ARCHIVE_SAYS['too-large'],
   'too-many-pieces': 'GitHub sent the file in too many small pieces, so the download was stopped. Try again.',
-  missing: (download: OneFolder): string => `The repository ${repositoryOf(download)} has no folder "${download.folders[0]}"${download.ref === null ? '' : ` at ${download.ref}`}. Check the folder's name on GitHub. ${WHERE_A_SLASH}`,
+  missing: (download: PackDownload, folders: readonly string[]): string =>
+    `The repository ${repositoryOf(download)} has no ${folders.length === 1 ? 'folder' : 'folders'} ${inMarks(folders)}${download.ref === null ? '' : ` at ${download.ref}`}. Check the ${folders.length === 1 ? 'folder\'s name' : 'folders\' names'} on GitHub. ${WHERE_A_SLASH}`,
   'other-commit': (sent: string, named: string): string => `GitHub sent the commit ${sent}, not the commit ${named} that the address names, so nothing was installed.`,
 } as const
 
@@ -72,11 +76,11 @@ function notHandedOver(came: Exclude<OutsideAnswer, { came: 'body' }>, download:
 }
 
 /**
- * Asks GitHub once for the zip of the repository that an address names and looks at the one folder named: the
- * commit that the zip says and what an install would take of the folder, or why not. `gone` ends the request
- * early: whoever asked has left.
+ * Asks GitHub once for the zip of the repository that the addresses name and looks at every folder named: the
+ * commit that the zip says and what an install would take of each folder, or why not. One folder that the
+ * repository does not have refuses them all. `gone` ends the request early: whoever asked has left.
  */
-export async function lookAtAddress(download: OneFolder, gone: AbortSignal): Promise<AddressLook> {
+export async function lookAtAddress(download: FoldersNamed, gone: AbortSignal): Promise<AddressLook> {
   const target = readLinkAddress(download.zipAddress)
   // The reader of addresses writes what the way out takes. An address that it does not take is asked nowhere.
   if ('refused' in target) return refused('not-reached', DOWNLOAD_SAYS['not-reached'])
@@ -86,6 +90,7 @@ export async function lookAtAddress(download: OneFolder, gone: AbortSignal): Pro
   const zip = await lookAtZip(new Blob([new Uint8Array(came.bytes)]), download.folders, NO_TOP)
   if ('refused' in zip) return refused(zip.refused, ARCHIVE_SAYS[zip.refused])
   if (download.refIs === 'commit' && download.ref !== null && zip.commit !== download.ref) return refused('other-commit', DOWNLOAD_SAYS['other-commit'](zip.commit, download.ref))
-  const [look] = zip.folders
-  return 'refused' in look ? refused('missing', DOWNLOAD_SAYS.missing(download)) : { commit: zip.commit, look }
+  const looks = zip.folders.flatMap((look) => ('refused' in look ? [] : [look]))
+  const missing = download.folders.filter((_folder, at) => 'refused' in zip.folders[at])
+  return missing.length > 0 ? refused('missing', DOWNLOAD_SAYS.missing(download, missing)) : { commit: zip.commit, looks }
 }

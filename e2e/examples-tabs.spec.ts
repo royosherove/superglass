@@ -1,9 +1,11 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { CATEGORIES } from '../src/samples/categories.ts'
+import { CHIP, STORIES_PLAY_IN_STORY } from '../src/ui/factory/picture/words.ts'
 import { TEXT_STEPS } from '../src/ui/settings/textSizeChoice.ts'
 import { exampleCard } from './exampleCard.ts'
 import { edgeCount, homeLoopCount, layerCount, nodeCount, openApp, shapeOnPage, viewAtRest } from './helpers.ts'
+import { pressChord } from './keys.ts'
 import { win } from './phasesWindow.ts'
 
 /**
@@ -492,14 +494,17 @@ test('the card “Delivery workflow” on the tab “Process” opens its drawin
   expect(errors).toEqual([])
 })
 
-test('the card “Abstract factories with phases” is the second of three under “Factory specs”, the tab after “AI factories”; it opens on “Design”, phase 1 of 2, with no product named on the screen; where the pointer rests on the slot “Model gateway” its card asks three questions for a product', async ({ page }) => {
+/** The cards of the tab “Factory specs”, in their order. */
+const FACTORY_SPEC_CARDS = ['One station, filled two ways', 'Abstract factories with phases', "A help desk's ticket line", "A handbook team's page line"]
+
+test('the card “Abstract factories with phases” is the second of four under “Factory specs”, the tab after “AI factories”; it opens on “Design”, phase 1 of 2, with no product named on the screen; where the pointer rests on the slot “Model gateway” its card asks three questions for a product', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   const errors = await openApp(page, 'sample=tiny')
   await page.keyboard.press('ControlOrMeta+Alt+o')
   await expect(tabs(page).nth(1)).toHaveText('AI factories')
   await expect(tabs(page).nth(2)).toHaveText('Factory specs')
   await tabs(page).nth(2).click()
-  await expect(page.locator(`${DIALOG} .ex-card__name`)).toHaveText(['One station, filled two ways', 'Abstract factories with phases', "A help desk's ticket line"])
+  await expect(page.locator(`${DIALOG} .ex-card__name`)).toHaveText(FACTORY_SPEC_CARDS)
   await page.locator(`${DIALOG} .ex-card`).filter({ hasText: 'Abstract factories with phases' }).click()
   await expect(page.locator(DIALOG)).toHaveCount(0)
   await expect.poll(() => drawingName(page)).toBe('Abstract factories with phases')
@@ -651,24 +656,44 @@ test('the card “What production sends back” stands fifth under “Loop engin
   expect(errors).toEqual([])
 })
 
-test('the card “A help desk’s ticket line” is the third of three under “Factory specs” and no card of the tab is cut; it opens the drawing of its factory folder in 3D by itself from a stage in 2D, four layers with 17 shapes and 17 lines, with no error of the page', async ({ page }) => {
-  const name = "A help desk's ticket line"
-  await page.setViewportSize({ width: 1280, height: 800 })
-  const errors = await openApp(page, 'sample=tiny&mode=2d')
-  await page.keyboard.press('ControlOrMeta+Alt+o')
-  await tabs(page).filter({ hasText: 'Factory specs' }).click()
-  const cards = page.locator(`${DIALOG} .ex-card`)
-  await expect(cards.locator('.ex-card__name')).toHaveText(['One station, filled two ways', 'Abstract factories with phases', name])
-  const card = cards.nth(2)
-  await expect(card.locator('.ex-card__meta')).toHaveText('4 layers, 17 shapes')
-  // Once the dialog has come up: it grows into its place.
-  await page.locator(DIALOG).evaluate((dialog) => Promise.all(dialog.getAnimations().map((one) => one.finished)))
-  expect((await places(page)).cut).toEqual([])
-  await card.click()
-  await expect(page.locator(DIALOG)).toHaveCount(0)
-  await expect.poll(() => drawingName(page)).toBe(name)
-  await expect.poll(() => page.evaluate(() => window.__app.useUI.getState().viewMode as string)).toBe('3d')
-  await viewAtRest(page)
-  await expect.poll(async () => [await layerCount(page), await nodeCount(page), await edgeCount(page)]).toEqual([4, 17, 17])
-  expect(errors).toEqual([])
-})
+/** The cards that are the drawing of a factory folder: the line of facts of each, and the layers, shapes and lines of its drawing. */
+const FOLDER_CARDS = [
+  { name: "A help desk's ticket line", facts: '4 layers, 17 shapes', layers: 4, shapes: 17, lines: 17 },
+  { name: "A handbook team's page line", facts: '4 layers, 22 shapes', layers: 4, shapes: 22, lines: 22 },
+]
+const PLACES = ['first', 'second', 'third', 'fourth']
+
+for (const { name, facts, layers, shapes, lines } of FOLDER_CARDS) {
+  const place = FACTORY_SPEC_CARDS.indexOf(name)
+
+  test(`the card “${name.replace("'", '’')}” is the ${PLACES[place]} of four under “Factory specs” and no card of the tab is cut; it opens the drawing of its factory folder in 3D by itself from a stage in 2D, four layers with ${shapes} shapes and ${lines} lines, a picture on which Build has nothing to fix, with no error of the page`, async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 })
+    const errors = await openApp(page, 'sample=tiny&mode=2d')
+    await page.keyboard.press('ControlOrMeta+Alt+o')
+    await tabs(page).filter({ hasText: 'Factory specs' }).click()
+    const cards = page.locator(`${DIALOG} .ex-card`)
+    await expect(cards.locator('.ex-card__name')).toHaveText(FACTORY_SPEC_CARDS)
+    const card = cards.nth(place)
+    await expect(card.locator('.ex-card__meta')).toHaveText(facts)
+    // Once the dialog has come up: it grows into its place.
+    await page.locator(DIALOG).evaluate((dialog) => Promise.all(dialog.getAnimations().map((one) => one.finished)))
+    expect((await places(page)).cut).toEqual([])
+    await card.click()
+    await expect(page.locator(DIALOG)).toHaveCount(0)
+    await expect.poll(() => drawingName(page)).toBe(name)
+    await expect.poll(() => page.evaluate(() => window.__app.useUI.getState().viewMode as string)).toBe('3d')
+    await viewAtRest(page)
+    await expect.poll(async () => [await layerCount(page), await nodeCount(page), await edgeCount(page)]).toEqual([layers, shapes, lines])
+
+    // The drawing of a factory folder is marked as a picture: the list of what to fix in Build is empty and says where its stories play.
+    const dock = page.getByTestId('build-dock')
+    if (!(await dock.isVisible())) {
+      const key = await page.evaluate(() => (window.__app.allCommands() as Array<{ id: string; keys?: string[] }>).find((one) => one.id === 'factory.dock')!.keys![0])
+      await pressChord(page, key, 'windows')
+    }
+    await expect(dock).toContainText(`${CHIP}: `)
+    await expect(dock.locator('.build-fix__empty .k-empty__title')).toHaveText('Nothing to fix')
+    await expect(dock.locator('.build-fix__empty .k-empty__hint')).toHaveText(STORIES_PLAY_IN_STORY)
+    expect(errors).toEqual([])
+  })
+}

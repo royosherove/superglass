@@ -336,7 +336,7 @@ describe('a look at a folder of packs', () => {
   it('gives a pack after a pack by name, each as its own folder reads, and passes over a name that no pack can have', () => {
     const folder = folderOf('root', { 'README.md': 'a page', beta: pack('Beta'), alpha: pack('Alpha'), '.git': pack('Hidden'), 'a:b': pack('Drive'), [`two${BREAK}lines`]: pack('Lines'), plain: { 'notes.txt': 'no pack' } })
     const look = looked(folder)
-    expect(look).toMatchObject({ several: true, notLookedAt: 0, passed: 2, said: [] })
+    expect(look).toMatchObject({ several: true, notLookedAt: 0, passed: 2, unseen: 1, said: ['2 folders were passed over: a name that begins with a dot, or that cannot be said on one line, is not read as a pack.'] })
     expect(look.packs.map(({ row }) => [row.id, row.name, row.faults])).toEqual([
       ['a:b', 'a:b', [CARD_SAYS.signs]],
       ['alpha', 'Alpha', []],
@@ -363,7 +363,7 @@ describe('a look at a folder of packs', () => {
   })
 
   it('gives no row to a typed folder whose name a list of packs passes over, and says why in the list\'s own sentence', () => {
-    const none = (sentence: string): Looked => ({ several: false, packs: [], notLookedAt: 0, passed: 1, said: [sentence] })
+    const none = (sentence: string): Looked => ({ several: false, packs: [], notLookedAt: 0, passed: 1, unseen: 0, said: [sentence] })
     expect(looked(folderOf('.hidden', pack('Hidden')))).toEqual(none(CARD_SAYS.dot))
     expect(looked(folderOf(`S${UNSEEN}hapes`, { 'a.svg': SVG }))).toEqual(none(CARD_SAYS.unseen))
     expect(looked(folderOf(`two${BREAK}lines`, pack('Lines')))).toEqual(none(CARD_SAYS.unseen))

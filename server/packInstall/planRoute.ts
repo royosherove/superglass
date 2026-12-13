@@ -5,8 +5,8 @@ import { AT_MOST, MOST_REQUEST, bodyOf, saysJson } from '../linked'
 import type { LinkedRequest } from '../linked'
 import { pressRefusal } from '../ownPage'
 import { JSON_AND_NOTHING_ELSE, PACKS_FOLDER } from '../packs'
-import { lookAtAddress, namesOneFolder, noFolderSaid } from './lookAddress'
-import type { OneFolder } from './lookAddress'
+import { lookAtAddress, namesFolders, noFolderSaid } from './lookAddress'
+import type { FoldersNamed } from './lookAddress'
 import { planInstall } from './write'
 
 /**
@@ -113,12 +113,13 @@ function notNow(dir: string, now: number): Told | null {
 }
 
 /** One look that goes out, and the plan for what it found. It never throws, and the route is free when it has answered. */
-async function planOf(download: OneFolder, dir: string, gone: AbortSignal): Promise<Answer> {
+async function planOf(download: FoldersNamed, dir: string, gone: AbortSignal): Promise<Answer> {
   busy = true
   try {
     const looked = await lookAtAddress(download, gone)
     if ('refused' in looked) return { ...told(502, looked.refused, looked.said), said: looked.refused }
-    const { commit, look } = looked
+    // One address names one folder, so the look of that folder is the only one.
+    const { commit, looks: [look] } = looked
     const plan = planInstall(dir, look.packs)
     if ('refused' in plan) return { ...noPlan(plan.refused), said: 'no plan' }
     const packs = look.packs.map((pack, at) => ({ ...pack.card, ...plan[at] }))
@@ -148,7 +149,7 @@ export async function packInstallRoute({ req, res, parts, thisComputerOnly, dir,
   if (address === null) return tell(told(400, 'bad-request', WHAT_TO_SEND))
   const download = readPackAddresses([address])
   if ('refused' in download) return tell(told(422, 'refused-address', download.said, { rule: download.refused }))
-  if (!namesOneFolder(download)) return tell(told(422, 'no-folder', noFolderSaid(download)))
+  if (!namesFolders(download)) return tell(told(422, 'no-folder', noFolderSaid(download)))
 
   const log = (said: string): void => console.error(`Pack install: ${new URL(download.zipAddress).host}: ${said}.`)
   const now = Date.now()

@@ -174,8 +174,19 @@ const labelled = (label: string, words: string | undefined): string[] => (words 
  * line. Of a pack with a fault: its faults and what was left out, which may be why it brings nothing.
  */
 export function cardLines(card: PackCard): string[] {
-  return linesOf(card).map((line) => line.replace(DRAWN_AS_NOTHING, (mark) => `\\u${mark.charCodeAt(0).toString(16).padStart(4, '0')}`))
+  return linesOf(card).map(byNumber)
 }
+
+/**
+ * A pack's id as the first line of its card says it: between marks that it cannot close, cut where a card cuts
+ * a text, and what a terminal draws as nothing by its number. `under` is a folder of the app's own that is said
+ * before the id, inside the marks: so a sentence names the pack's folder as the card over it names the pack.
+ */
+export function idSaid(id: string, under = ''): string {
+  return byNumber(`"${under}${describe(id).slice(1)}`)
+}
+
+const byNumber = (line: string): string => line.replace(DRAWN_AS_NOTHING, (mark) => `\\u${mark.charCodeAt(0).toString(16).padStart(4, '0')}`)
 
 /**
  * The joiner, the blank of braille and the selector of an emoji, each by its number: a command line lets them
@@ -184,7 +195,7 @@ export function cardLines(card: PackCard): string[] {
 const DRAWN_AS_NOTHING = /\u200d|\u2800|\ufe0f/g
 
 function linesOf(card: PackCard): string[] {
-  const head = `${describe(card.id)}: ${inMarks(card.name)}${card.release ? `, release ${describe(card.release)}` : ''}`
+  const head = `${idSaid(card.id)}: ${inMarks(card.name)}${card.release ? `, release ${describe(card.release)}` : ''}`
   const left = card.left.map((sentence) => `  Left out: ${sentence}`)
   if (card.faults.length > 0) return [head, ...card.faults.map((fault) => `  Fault: ${fault}`), ...left]
   return [

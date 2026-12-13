@@ -2,7 +2,7 @@ import { lstatSync, statSync } from 'node:fs'
 import path from 'node:path'
 import { cardOf, lookAt } from '../../server/packInstall/look'
 import type { Looked } from '../../server/packInstall/look'
-import { addressOf, lookAtAddress, namesOneFolder, noFolderSaid } from '../../server/packInstall/lookAddress'
+import { addressOf, lookAtAddress, namesFolders, noFolderSaid } from '../../server/packInstall/lookAddress'
 import type { DownloadRefusal } from '../../server/packInstall/lookAddress'
 import { planInstall, removePack, startInstall, writePack } from '../../server/packInstall/write'
 import type { Planned, ShownPack } from '../../server/packInstall/write'
@@ -13,15 +13,17 @@ import type { PageShape } from '../../src/api/copiedPackPage'
 import { show } from '../../src/api/fields'
 import { describe } from '../../src/extend/format'
 import { ADDRESS_SAYS as FOLDER_SAYS, readPackAddress } from '../../src/extend/packs/address'
-import { cardLines } from '../../src/extend/packs/card'
+import { cardLines, idSaid } from '../../src/extend/packs/card'
 import type { PackCard } from '../../src/extend/packs/card'
-import { counted } from '../../src/extend/packs/leftSays'
+import { counted, foldersPassedSaid } from '../../src/extend/packs/leftSays'
 import { COPIED_SHAPE_LISTS } from '../../src/extend/packs/lists'
 import { PACK_LIMITS, PACK_ROWS_MOST } from '../../src/extend/packs/manifest'
+import { onADisk } from '../../src/extend/packs/packPath'
 import { readPackAddresses, sourceSaid } from '../../src/extend/packs/source'
 import type { AddressRule } from '../../src/extend/packs/source'
 import { formatCount } from '../../src/factory/words'
 import { fileEndWritten } from '../../src/model/fileEnds'
+import { packFacts } from '../../src/model/packFacts'
 import { NAME as PRODUCT_NAME } from '../../src/name.mjs'
 import { readCopiedShape } from '../../src/packs/copied'
 import type { Parsed } from '../args'
@@ -44,10 +46,11 @@ import { expandHome, resolveWhere } from '../where'
  * terminal, nothing is read from it and nothing is installed unless `--yes` is given. A pack that would replace
  * one that stands is left out unless `--replace` is given. The command writes on this computer only.
  *
- * `superglass pack install <address>`: the same for one folder of a repository on GitHub, by its address. It is
- * the one thing here that asks a network: one request for the zip of the repository (`lookAtAddress`), after
+ * `superglass pack install <address> ...`: the same for one folder of a repository on GitHub, by its address, or
+ * for several folders of one repository at one branch, an address each. It is the one thing here that asks a
+ * network: one request for the zip of the repository however many folders are named (`lookAtAddress`), after
  * every refusal that needs none, and never for a name that stands in the folder where the command runs. The zip
- * stays in memory, and what is shown, asked and written goes the road of a folder.
+ * stays in memory, and what is shown, asked and written goes the road of a folder: one list, one question.
  *
  * `superglass pack list`: the packs in `packs/` of the workspace, a line each, as the app's own list reads
  * them. Nothing is written.
@@ -94,7 +97,6 @@ function folderTyped(typed: string, cwd: string): string {
 const SAYS = {
   more: (count: number): string => `${formatCount(count)} more ${count === 1 ? 'folder was' : 'folders were'} not looked at: a workspace holds ${PACK_LIMITS.packs} packs.`,
   onePage: (packs: number): string => `"--page" makes the page of one pack, and this folder holds ${packs}. Give the folder of one of them.`,
-  passed: (count: number): string => `${formatCount(count)} ${count === 1 ? 'folder was' : 'folders were'} passed over: a name that begins with a dot, or that cannot be said on one line, is not read as a pack.`,
 } as const
 
 /**
@@ -105,7 +107,7 @@ function packsInside(folder: string): { packs: ReadPack[]; loose: number; more: 
   const { packs, left, loose, passed, beyond } = standingIn(folder)
   const looked = packs.filter((standing) => !standing.past)
   const more = packs.length - looked.length + beyond
-  return { packs: looked.map((standing) => readStanding(folder, standing)), loose, more, said: [...left, ...(more > 0 ? [SAYS.more(more)] : []), ...(passed > 0 ? [SAYS.passed(passed)] : [])] }
+  return { packs: looked.map((standing) => readStanding(folder, standing)), loose, more, said: [...left, ...(more > 0 ? [SAYS.more(more)] : []), ...(passed > 0 ? [foldersPassedSaid(passed)] : [])] }
 }
 
 /** The shapes of a pack that were taken, as its page lists them. */
@@ -154,15 +156,29 @@ type Standing = 'folder' | 'file' | 'link'
 const INSTALL_SAYS = {
   from: (folder: string): string => `From ${pathInMarks(folder)}:`,
   fromAddress: (repository: string, folder: string, commit: string): string => `From ${repository}, folder ${pathInMarks(folder)}, commit ${commit}:`,
+  fromAddresses: (repository: string, commit: string): string => `From ${repository}, commit ${commit}:`,
+  /** The line over the packs and the sentences of one folder, where several were named. */
+  folder: (folder: string): string => `Folder ${pathInMarks(folder)}:`,
   downloading: (repository: string, host: string): string => `Downloading ${repository} as one zip file from ${host}.`,
   standsHere: (typed: string, standing: Standing): string => `${shown(typed)} is the name of a ${standing} in this folder. For a folder of this computer, put ./ before its path. For a pack on GitHub, paste the address that GitHub shows for the folder.`,
   neither: `${FOLDER_SAYS.noFolder} For a pack on GitHub, write owner/repo/folder, or paste the address that GitHub shows for the folder.`,
+  sameBranch: 'Where one address has @ and a branch, write the same after every address.',
+  folderBeside: (typed: string): string => `${shown(typed)} is a folder of this computer, and the other words are addresses on GitHub. Run the command once for the folder and once for the addresses.`,
+  twoFolders: (one: string, other: string): string => `One install takes one folder of this computer, and ${shown(one)} and ${shown(other)} are two. Run the command once for each.`,
   same: 'Installed already: nothing would change.',
   replaces: (stands: string): string => `Replaces the pack ${describe(stands)} in ${PACKS_FOLDER}/. That one is moved to ${PACKS_FOLDER}/.removed.`,
   stands: (stands: string): string => `A pack ${describe(stands)} is already in ${PACKS_FOLDER}/. Add --replace to replace it.`,
+  /** The pack's folder is named as the card over the line names the pack: no sign of the id reaches the line that the card does not show. */
+  writes: (files: number, id: string): string => `Writes ${counted(files, 'file')} into ${idSaid(id, `${PACKS_FOLDER}/`)}.`,
+  /** A pack of a workspace and a pack of the app never meet: they lie in two folders, and a drawing keeps their shapes under ids of two kinds. */
+  besideOwn: (own: string): string => `${PRODUCT_NAME.display} comes with a pack ${describe(own)} of its own. This one is installed beside it, in ${PACKS_FOLDER}/, and changes nothing of it.`,
   question: (count: number, into: string): string => `Install ${count === 1 ? 'this pack' : `these ${count} packs`} into ${pathInMarks(into)}?\nType y and Enter (anything else: nothing is installed).`,
   nothing: 'Nothing was installed.',
   dryRun: 'Nothing was installed: this was a dry run.',
+  /** A line for a shell: fixed words, addresses that the reader of addresses wrote, and no text of an option or of a pack. */
+  exactly: (addresses: readonly string[], replace: boolean): string => `To install exactly this: ${PRODUCT_NAME.command} pack install ${addresses.join(' ')}${replace ? ' --replace' : ''} --yes`,
+  /** A sentence for a person, and no command: the same addresses, to put into the line that was typed, which then shows its list and asks. */
+  inPlace: (addresses: readonly string[]): string => `To install from the commit that was shown, run your line again without --dry-run and with ${addresses.length === 1 ? 'this address' : 'these addresses'} in place of yours: ${addresses.join(' ')}`,
   noTerminal: noTerminalSays('installed', 'install'),
   allStand: 'Nothing to install: every pack is installed already.',
   installed: (id: string): string => `Installed ${describe(id)}.`,
@@ -171,9 +187,11 @@ const INSTALL_SAYS = {
   notTried: (ids: readonly string[]): string => `Not tried after it: ${ids.map(describe).join(', ')}.`,
   afterFailure: 'Not tried: the pack before it was not installed.',
   done: (count: number): string => `${counted(count, 'pack')} installed. If the app is open, go back to its window: it shows the ${count === 1 ? 'pack' : 'packs'}.`,
+  /** Why the command ends 4 after it installed the packs of the list: said last, on standard error. */
+  unseen: (count: number): string => `${counted(count, 'folder')} ${count === 1 ? 'was passed over because its name' : 'were passed over because their names'} cannot be shown on one line, so the command ends with exit code 4.`,
   elsewhere: (address: string): string => `The app at ${address} keeps its workspace on another computer. Run the command there, or give a workspace folder with --dir.`,
   noWorkspace: (folder: string): string => `There is no workspace folder ${pathInMarks(folder)}.`,
-  noSuchPack: (id: string, held: readonly string[]): string => `This folder holds no pack ${describe(id)}.${held.length > 0 ? ` It holds: ${held.map(describe).join(', ')}.` : ''}`,
+  noSuchPack: (id: string, held: readonly string[], several: boolean): string => `${several ? 'These folders hold' : 'This folder holds'} no pack ${describe(id)}.${held.length > 0 ? ` ${several ? 'They hold' : 'It holds'}: ${held.map(describe).join(', ')}.` : ''}`,
 } as const
 
 /** Whether a folder stands under a path, also where the path is a link to one: a workspace may be. */
@@ -201,16 +219,17 @@ async function workspaceHere(ctx: Context): Promise<string> {
 }
 
 /**
- * The packs of a look that `--only` names, in the look's order; all of them without the option. An id is looked
- * up among the ids that the look listed: where it is not one of them, the refusal ends with what the look did not read.
+ * The packs that `--only` names of those that were looked at, in the order of the list; all of them without the
+ * option. An id is looked up among the ids that the list holds: where it is not one of them, the refusal ends
+ * with what was not read. `several` says that more than one folder was looked at.
  */
-function packsAsked<P extends ShownPack>({ packs, said }: Looked<P>, only: unknown): readonly P[] {
+function packsAsked<P extends ShownPack>({ packs, said }: Pick<Looked<P>, 'packs' | 'said'>, only: unknown, several: boolean): readonly P[] {
   if (typeof only !== 'string') return packs
   const ids = only.split(',').map((id) => id.trim()).filter((id) => id !== '')
   if (ids.length === 0) usage(`"--only" needs the ids of packs, with commas between them: --only uml,bpmn`)
   const held = packs.map((pack) => pack.row.id)
   const unknown = ids.find((id) => !held.includes(id))
-  if (unknown !== undefined) throw new CliError([INSTALL_SAYS.noSuchPack(unknown, held), ...said].join(' '), EXIT.notFound)
+  if (unknown !== undefined) throw new CliError([INSTALL_SAYS.noSuchPack(unknown, held, several), ...said].join(' '), EXIT.notFound)
   return packs.filter((pack) => ids.includes(pack.row.id))
 }
 
@@ -223,13 +242,16 @@ function planSaid(pack: ShownPack, planned: Planned, replace: boolean): string |
 
 /** Where the packs of one install come from. */
 interface Source {
-  look: Looked<ShownPack>
+  /** What was looked at: one folder, or each folder that was named, in the order of the list. `under` is the line over a folder's packs where there are several. */
+  parts: readonly { look: Looked<ShownPack>; under?: string }[]
   /** The line over the list. */
   head: string
   /** What `--json` says of where the packs come from. */
   from: { from: string; commit?: string }
   /** The workspace, where it was asked for before the look. */
   workspace?: string
+  /** The addresses that name the commit that was looked at, as they can be typed: only of addresses, and only where the zip named a commit by its 40 digits. */
+  exactly?: readonly string[]
 }
 
 /** The packs of a folder of this computer. */
@@ -237,7 +259,7 @@ function fromFolder(typed: string, folder: string, io: Context['io']): Source {
   const from = folderTyped(expandHome(folder, io.home), io.cwd)
   const look = lookAt(from)
   if ('refused' in look) throw new CliError(`There is no folder ${shown(typed)}.`, EXIT.notFound)
-  return { look, head: INSTALL_SAYS.from(from), from: { from } }
+  return { parts: [{ look }], head: INSTALL_SAYS.from(from), from: { from } }
 }
 
 /** What stands under a typed name in the folder that the command runs in, asked without following a link; null where nothing does. */
@@ -257,40 +279,69 @@ const SAID_HERE: readonly AddressRule[] = ['local-path', 'form']
 /** How the command ends where a look by an address is refused. A refusal that is not named here ends as everything that was refused. */
 const DOWNLOAD_EXIT: Partial<Record<DownloadRefusal, ExitCode>> = { 'not-found': EXIT.notFound, missing: EXIT.notFound, 'not-reached': EXIT.unavailable, 'not-public': EXIT.unavailable, 'host-said': EXIT.unavailable }
 
+/** What the command says where the reader of addresses refuses the words: the reader's sentence, but for the rules that the command says itself. */
+function addressRefusal(typed: readonly string[], rule: AddressRule, said: string): string {
+  if (rule === 'mixed') return `${said} ${INSTALL_SAYS.sameBranch}`
+  if (!SAID_HERE.includes(rule)) return said
+  // The reader names no word for these rules: the first word that it refuses so when it stands alone is the one.
+  const refused = typed.find((word) => { const alone = readPackAddresses([word]); return 'refused' in alone && alone.refused === rule })
+  return `${shown(refused ?? typed[0])}: ${INSTALL_SAYS.neither}`
+}
+
 /**
- * The packs of one folder of a repository on GitHub. Before the one request: a name that stands in the folder
- * where the command runs is never asked of GitHub, the address is read, and the workspace is asked for, so that
- * no request leaves for a line that is refused anyway. What is asked, printed and written is made of what the
- * reader of addresses answered, never of the text that was typed.
+ * The packs of the folders of one repository on GitHub that the typed addresses name. Before the one request:
+ * a name that stands in the folder where the command runs is never asked of GitHub, the addresses are read
+ * together, and the workspace is asked for, so that no request leaves for a line that is refused anyway. What
+ * is asked, printed and written is made of what the reader of addresses answered, never of a text that was typed.
  */
-async function fromAddress(ctx: Context, typed: string): Promise<Source> {
-  const standing = standingHere(typed, ctx.io.cwd)
-  if (standing !== null) usage(INSTALL_SAYS.standsHere(typed, standing))
-  const download = readPackAddresses([typed])
-  if ('refused' in download) usage(SAID_HERE.includes(download.refused) ? `${shown(typed)}: ${INSTALL_SAYS.neither}` : download.said)
-  if (!namesOneFolder(download)) usage(noFolderSaid(download))
+async function fromAddress(ctx: Context, typed: readonly string[]): Promise<Source> {
+  for (const word of typed) {
+    const standing = standingHere(word, ctx.io.cwd)
+    if (standing !== null) usage(INSTALL_SAYS.standsHere(word, standing))
+  }
+  const download = readPackAddresses(typed)
+  if ('refused' in download) usage(addressRefusal(typed, download.refused, download.said))
+  if (!namesFolders(download)) usage(noFolderSaid(download, typed.length > 1))
   const workspace = await workspaceHere(ctx)
-  const [folder] = download.folders
+  const { folders } = download
+  const repository = sourceSaid(download)
   // With `--json` standard error holds a failure alone, as one object: the line is for a person who reads.
-  if (!ctx.json) ctx.io.err(INSTALL_SAYS.downloading(sourceSaid(download), new URL(download.zipAddress).host))
+  if (!ctx.json) ctx.io.err(INSTALL_SAYS.downloading(repository, new URL(download.zipAddress).host))
   // Nobody ends the request early: the command ends as any command ends, and nothing is written before the answer.
   const answer = await lookAtAddress(download, new AbortController().signal)
   if ('refused' in answer) throw new CliError(answer.said, DOWNLOAD_EXIT[answer.refused] ?? EXIT.refused)
-  return { look: answer.look, head: INSTALL_SAYS.fromAddress(sourceSaid(download), folder, answer.commit), from: { from: addressOf(download, folder), commit: answer.commit }, workspace }
+  const several = folders.length > 1
+  // The commit is the zip's word: it is written into a line only where the reader of addresses takes it for the 40 digits of a commit.
+  const pinned = readPackAddresses(folders.map((folder) => addressOf({ ...download, ref: answer.commit }, folder)))
+  return {
+    parts: answer.looks.map((look, at) => ({ look, ...(several && { under: INSTALL_SAYS.folder(folders[at]) }) })),
+    head: several ? INSTALL_SAYS.fromAddresses(repository, answer.commit) : INSTALL_SAYS.fromAddress(repository, folders[0], answer.commit),
+    from: { from: folders.map((folder) => addressOf(download, folder)).join(' '), commit: answer.commit },
+    workspace,
+    ...(!('refused' in pinned) && pinned.refIs === 'commit' && { exactly: pinned.folders.map((folder) => addressOf(pinned, folder)) }),
+  }
 }
 
-async function install(ctx: Context, args: Parsed, typed: string | undefined): Promise<Outcome> {
+async function install(ctx: Context, args: Parsed, words: readonly string[]): Promise<Outcome> {
+  const [typed] = words
   if (typed === undefined) usage(`"pack install" needs the folder of a pack, a folder of packs, or the address of a folder on GitHub: ${PRODUCT_NAME.command} pack install ./my-pack`)
   const [dryRun, yes, replace] = [args.values['dry-run'] === true, args.values.yes === true, args.values.replace === true]
   if (ctx.json && !yes && !dryRun) usage('"--json" needs --yes or --dry-run.')
-  const address = readPackAddress(typed)
+  const read = words.map((word) => readPackAddress(word))
   // Only a text that is no folder's path is read as an address: a path that is refused for another reason stays refused.
-  if ('refused' in address && address.refused !== FOLDER_SAYS.noFolder) usage(`${shown(typed)}: ${address.refused}`)
-  const source = 'folder' in address ? fromFolder(typed, address.folder, ctx.io) : await fromAddress(ctx, typed)
-  const { look } = source
-  const packs = packsAsked(look, args.values.only)
-  // Every pack that was asked for: with no `--only`, the folder's packs, also those that one look does not take.
-  const allLookedAt = args.values.only !== undefined || look.notLookedAt === 0
+  for (const [at, address] of read.entries()) if ('refused' in address && address.refused !== FOLDER_SAYS.noFolder) usage(`${shown(words[at])}: ${address.refused}`)
+  // One install is of one folder of this computer, or of addresses: a folder never stands beside another word.
+  const folders = words.filter((_word, at) => 'folder' in read[at])
+  if (folders.length > 1) usage(INSTALL_SAYS.twoFolders(folders[0], folders[1]))
+  if (folders.length === 1 && words.length > 1) usage(INSTALL_SAYS.folderBeside(folders[0]))
+  const [address] = read
+  const source = 'folder' in address ? fromFolder(typed, address.folder, ctx.io) : await fromAddress(ctx, words)
+  const { parts } = source
+  const said = parts.flatMap(({ look }) => look.said)
+  const packs = packsAsked({ packs: parts.flatMap(({ look }) => look.packs), said }, args.values.only, parts.length > 1)
+  // Every pack that was asked for: with no `--only`, the packs of every folder, also those that one look does not
+  // take, and a folder that was passed over for a name that cannot be shown: nobody saw what it is.
+  const allLookedAt = args.values.only !== undefined || parts.every(({ look }) => look.notLookedAt === 0 && look.unseen === 0)
   const workspace = source.workspace ?? (await workspaceHere(ctx))
   const into = path.join(workspace, PACKS_FOLDER)
   const plan = planInstall(workspace, packs)
@@ -302,15 +353,37 @@ async function install(ctx: Context, args: Parsed, typed: string | undefined): P
   const notInstalled = packs.flatMap((pack, at) => { const planned = does[at]; return planned.does === 'left-out' ? [{ id: pack.row.id, why: planned.why }] : [] })
   const installed: string[] = []
   const replaced: { id: string; to: string }[] = []
+  // The files that an install of a pack writes are those that the writer is handed; none of a pack that is not written.
+  const written = new Map(toWrite.map(({ pack }) => [pack, pack.files.length]))
   const answer = (asked: 'yes' | 'no' | 'no-terminal' | 'dry-run', last: readonly string[], exit: Outcome['exit']): Outcome => ({
-    json: { ...source.from, folder: into, asked, said: look.said, packs: packs.map((pack, at) => ({ ...pack.card, ...does[at] })), installed, replaced, notInstalled },
+    json: { ...source.from, folder: into, asked, said, packs: packs.map((pack, at) => ({ ...pack.card, ...does[at], files: written.get(pack) ?? 0 })), installed, replaced, notInstalled },
     text: last.join('\n'),
     exit,
   })
   // The list stands on the screen before the question: it is printed here, and what the command says after the answer is its result.
-  if (!ctx.json) ctx.io.out([source.head, ...packs.flatMap((pack, at) => { const said = planSaid(pack, plan[at], replace); return [...cardLines(pack.card), ...(said === null ? [] : [`  ${said}`])] }), ...look.said].join('\n'))
+  // The packs that come with the app, each by the name that a disk holds it under: read only where a pack is written.
+  const ofTheApp = new Map(written.size > 0 ? packFacts().map(({ id }) => [onADisk(id), id]) : [])
+  const listed = (pack: ShownPack): string[] => {
+    const planned = planSaid(pack, plan[packs.indexOf(pack)], replace)
+    const files = written.get(pack)
+    const own = files === undefined ? undefined : ofTheApp.get(onADisk(pack.row.id))
+    return [...cardLines(pack.card), ...(planned === null ? [] : [`  ${planned}`]), ...(files === undefined ? [] : [`  ${INSTALL_SAYS.writes(files, pack.row.id)}`]), ...(own === undefined ? [] : [`  ${INSTALL_SAYS.besideOwn(own)}`])]
+  }
+  // Each folder's packs with its sentences under them; a folder of which nothing is shown gets no line of its own.
+  const listOf = ({ look, under }: Source['parts'][number]): string[] => {
+    const lines = [...look.packs.filter((pack) => packs.includes(pack)).flatMap(listed), ...look.said]
+    return under !== undefined && lines.length > 0 ? [under, ...lines] : lines
+  }
+  if (!ctx.json) ctx.io.out([source.head, ...parts.flatMap(listOf)].join('\n'))
 
-  if (dryRun) return answer('dry-run', [INSTALL_SAYS.dryRun], EXIT.ok)
+  if (dryRun) {
+    // After a dry run of addresses that would write a pack: how to install the commit that was shown. The line for a shell
+    // holds no option that chooses the packs or the workspace, so it is said only where none was given: it installs what
+    // was shown, where it was shown for. After --server, --dir or --only the addresses are said for the line that was typed.
+    const given = [ctx.globals.server, ctx.globals.dir, args.values.only].some((option) => option !== undefined)
+    const again = source.exactly === undefined || toWrite.length === 0 ? [] : [given ? INSTALL_SAYS.inPlace(source.exactly) : INSTALL_SAYS.exactly(source.exactly, replace)]
+    return answer('dry-run', [INSTALL_SAYS.dryRun, ...again], EXIT.ok)
+  }
   if (toWrite.length === 0) return notInstalled.length === 0 && packs.length > 0 && allLookedAt ? answer(yes ? 'yes' : 'no', [INSTALL_SAYS.allStand], EXIT.ok) : answer(yes ? 'yes' : 'no', [INSTALL_SAYS.nothing], EXIT.refused)
   if (!yes) {
     // Standard input that is no terminal is not read: a line that a pipe hands is nobody's yes. And the question is
@@ -334,7 +407,9 @@ async function install(ctx: Context, args: Parsed, typed: string | undefined): P
     if (written.moved !== null) replaced.push({ id, to: written.moved })
     last.push(INSTALL_SAYS.installed(id), ...(written.moved === null ? [] : [INSTALL_SAYS.replaced(written.moved)]))
   }
-  return answer('yes', [...last, INSTALL_SAYS.done(installed.length)], notInstalled.length === 0 && allLookedAt ? EXIT.ok : EXIT.refused)
+  // A folder that was passed over because nobody can be shown its name ends the command 4, unless --only named the packs: the reason is said once more, last.
+  const unseen = args.values.only === undefined ? parts.reduce((sum, { look }) => sum + look.unseen, 0) : 0
+  return { ...answer('yes', [...last, INSTALL_SAYS.done(installed.length)], notInstalled.length === 0 && allLookedAt ? EXIT.ok : EXIT.refused), ...(unseen > 0 && { warnings: [INSTALL_SAYS.unseen(unseen)] }) }
 }
 
 const LIST_SAYS = {
@@ -399,12 +474,14 @@ async function remove(ctx: Context, args: Parsed, typed: string | undefined): Pr
 }
 
 async function run(ctx: Context, args: Parsed): Promise<Outcome> {
-  const [verb, typed] = args.positionals
+  const [verb, ...words] = args.positionals
+  const [typed] = words
   if (!VERBS.some((known) => known === verb)) usage(`"pack" needs ${VERBS.join(', ')}, not ${show(verb)}.`)
   const other = Object.keys(GOES_WITH).find((option) => args.values[option] !== undefined && !GOES_WITH[option].some((goes) => goes === verb))
   if (other !== undefined) usage(`"--${other}" goes with ${GOES_WITH[other].map((goes) => `"pack ${goes}"`).join(' and ')}.`)
-  if (verb === 'install') return install(ctx, args, typed)
+  if (verb === 'install') return install(ctx, args, words)
   if (verb === 'list') return list(ctx, typed)
+  if (words.length > 1) usage(`"pack ${verb}" takes one ${verb === 'remove' ? 'id' : 'folder'}: ${shown(words[1])} is one too many.`)
   if (verb === 'remove') return remove(ctx, args, typed)
   if (typed === undefined) usage(`"pack check" needs the folder of a pack, or a folder of packs: ${PRODUCT_NAME.command} pack check ./my-pack`)
   const folder = folderTyped(typed, ctx.io.cwd)
@@ -440,8 +517,9 @@ folder of a repository on GitHub, and lists or removes the packs of a workspace.
                          would when the folder is copied into packs/ of a workspace. Nothing is written.
   install <folder>       prints the card of each pack, asks once, and writes each pack whole into packs/ of the
                          workspace. An open app shows them when you go back to its window.
-  install <address>      does the same for a folder of a repository on GitHub. It downloads the repository
-                         once, as one zip file, and installs only the folder you name. It needs no git.
+  install <address>...   does the same for a folder of a repository on GitHub, or for several folders of one
+                         repository, an address each. It downloads the repository once, as one zip file, and
+                         installs only the folders you name. It needs no git.
   list                   prints the packs in packs/ of the workspace, a line each: the pack's id, its name and
                          release, and how many shapes and pictures it brings. Nothing is written.
   remove <id>            asks once, then moves the pack out of packs/ into packs/.removed/. It is never deleted.
@@ -449,13 +527,16 @@ folder of a repository on GitHub, and lists or removes the packs of a workspace.
 <folder> is the folder of one pack, or a folder that holds several. For install, start its path with ./, / or ~
 (./my-pack, not my-pack). <address> is owner/repo/folder, or the address that GitHub shows for the folder. To
 name a branch, a tag or a commit, add @ and its name or the commit's 40 digits: owner/repo/folder@v2.
+One line takes up to 12 addresses of one repository. If one names a branch, write the same after each.
 <id> is the first word of a pack's line in the list: its folder's name.
 
 Options of check
   --page                 print the pack's page in place of its card: a README in Markdown, made from the pack's files
 
 Options of install
-  --dry-run              print the list and install nothing
+  --dry-run              print the list and install nothing; for an address that would install something,
+                         it ends with how to install the commit that was shown: a line to copy, or after
+                         --dir, --only or --server the addresses to put into your own line
   --yes                  install without the question
   --only <ids>           install only these packs, by their folders' names, with commas between them
   --replace              replace a pack of the same name in packs/: the old one is moved to packs/.removed/,
@@ -478,8 +559,8 @@ at, or when the folder is a link or a file, 3 when the folder is not there.
 Exit code of install: 0 when every pack you asked for is installed, and after a dry run; 1 when a write failed,
 or the folder is a link or a file; 2 when the command line is wrong; 3 when the folder, the workspace or a pack
 of --only is not there, or GitHub has no such repository, branch or folder; 4 when you said no, nobody could be
-asked, a pack was left out, or what GitHub sent was not taken; 5 when GitHub was not reached or answered with
-an error.
+asked, a pack was left out, a folder was passed over because its name cannot be shown on one line, or what
+GitHub sent was not taken; 5 when GitHub was not reached or answered with an error.
 Exit code of list: 0 when packs/ was read, also with no pack in it; 1 when packs/ is a link or a file, or
 cannot be listed; 3 when the workspace is not there.
 Exit code of remove: 0 when the pack was moved; 1 when the disk refused; 2 when the command line is wrong; 3
@@ -491,6 +572,7 @@ Examples
   ${PRODUCT_NAME.command} pack check examples/packs/hello --page > README.md
   ${PRODUCT_NAME.command} pack install ./examples/packs/hello --dir ./diagrams
   ${PRODUCT_NAME.command} pack install royosherove/superglass-extra-shapes/uml --dir ./diagrams
+  ${PRODUCT_NAME.command} pack install royosherove/superglass-extra-shapes/uml royosherove/superglass-extra-shapes/bpmn
   ${PRODUCT_NAME.command} pack list --dir ./diagrams
   ${PRODUCT_NAME.command} pack remove hello --dir ./diagrams`
 
@@ -498,10 +580,11 @@ const packCommand: Command = {
   name: NAME,
   group: 'Reference',
   summary: 'packs of shapes: check one in a folder, install it, list the packs of a workspace, remove one',
-  usage: `${PRODUCT_NAME.command} pack <check|install|list|remove> [<folder>|<address>|<id>] [options]`,
+  usage: `${PRODUCT_NAME.command} pack <check|install|list|remove> [<folder>|<address>...|<id>] [options]`,
   help: HELP,
   options: { page: { type: 'boolean' }, only: { type: 'string' }, 'dry-run': { type: 'boolean' }, yes: { type: 'boolean' }, replace: { type: 'boolean' } },
-  positionals: [1, 2],
+  // The verb and the words after it. An install reads up to 13, so that one address over the 12 of one install is answered by the reader of addresses.
+  positionals: [1, 14],
   verbs: { at: 0, names: VERBS },
   run,
 }

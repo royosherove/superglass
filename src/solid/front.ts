@@ -25,20 +25,26 @@ const SAMPLES = 3
 /** The one light: from the front, above and a little to the left. A face that looks at the reader is its own colour. */
 const LIGHT = [-0.3, 0.55, 0.78]
 const SHADE = 0.52
+/** The painter asks once for about this many samples that it walks: the work between two askings is small, whatever the triangles are. */
+const ASKS_EVERY = 1 << 16
 
 const painted = new WeakMap<SolidArrays, Map<string, FrontPicture>>()
 
-/** The front picture of a solid in a shape's fill, painted once for each fill that changes it. */
-export function frontPicture(solid: SolidArrays, fill: Color): FrontPicture {
+/**
+ * The front picture of a solid in a shape's fill, painted once for each fill that changes it. `whilePainting` is
+ * asked again and again while a picture is painted, and what it throws ends the painting. A painting that was
+ * ended keeps nothing: the picture is painted anew when it is next asked for.
+ */
+export function frontPicture(solid: SolidArrays, fill: Color, whilePainting?: () => void): FrontPicture {
   let known = painted.get(solid)
   if (!known) painted.set(solid, (known = new Map()))
   const key = fillKey(solid, fill)
   let picture = known.get(key)
-  if (!picture) known.set(key, (picture = paintFront(solid, paintedColours(solid, fill))))
+  if (!picture) known.set(key, (picture = paintFront(solid, paintedColours(solid, fill), whilePainting)))
   return picture
 }
 
-function paintFront(solid: SolidArrays, colours: Uint8Array): FrontPicture {
+function paintFront(solid: SolidArrays, colours: Uint8Array, whilePainting?: () => void): FrontPicture {
   const perUnit = FRONT_PIXELS / Math.max(solid.width, solid.height)
   const width = Math.max(1, Math.round(solid.width * perUnit))
   const height = Math.max(1, Math.round(solid.height * perUnit))
@@ -48,6 +54,7 @@ function paintFront(solid: SolidArrays, colours: Uint8Array): FrontPicture {
   const { positions, normals } = solid
   const toX = (x: number): number => (x / solid.width + 0.5) * across
   const toY = (y: number): number => (1 - y / solid.height) * down
+  let walked = 0
 
   for (let corner = 0; corner < positions.length / 3; corner += 3) {
     const at = corner * 3
@@ -65,6 +72,11 @@ function paintFront(solid: SolidArrays, colours: Uint8Array): FrontPicture {
     const fromY = Math.max(0, Math.floor(Math.min(y0, y1, y2)))
     const toYEnd = Math.min(down - 1, Math.ceil(Math.max(y0, y1, y2)))
     for (let py = fromY; py <= toYEnd; py++) {
+      walked += toXEnd - fromX + 1
+      if (walked >= ASKS_EVERY) {
+        walked = 0
+        whilePainting?.()
+      }
       for (let px = fromX; px <= toXEnd; px++) {
         const [sx, sy] = [px + 0.5, py + 0.5]
         const w0 = ((x1 - sx) * (y2 - sy) - (y1 - sy) * (x2 - sx)) / area

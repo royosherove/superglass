@@ -1,9 +1,9 @@
 import path from 'node:path'
 import { describe } from '../../src/extend/format'
-import { notWrittenAs, packCard, passedOver } from '../../src/extend/packs/card'
+import { CARD_SAYS, notWrittenAs, packCard, passedOver } from '../../src/extend/packs/card'
 import type { ArchiveEntry } from '../../src/extend/packs/archive'
 import type { CardShape, PackCard } from '../../src/extend/packs/card'
-import { LEFT_SAYS } from '../../src/extend/packs/leftSays'
+import { foldersPassedSaid, LEFT_SAYS } from '../../src/extend/packs/leftSays'
 import { COPIED_SHAPE_LISTS } from '../../src/extend/packs/lists'
 import { NO_MANIFEST, PACK_LIMITS, readManifest, SERVED_KINDS } from '../../src/extend/packs/manifest'
 import type { PackRow, PackSaid } from '../../src/extend/packs/manifest'
@@ -105,6 +105,8 @@ export interface Looked<P = LookedPack> {
   notLookedAt: number
   /** Folders whose names no pack can have: they were passed over. */
   passed: number
+  /** Of the folders inside that were passed over, those whose names cannot be shown on a line: nobody was shown which they are. */
+  unseen: number
   /** What the look has no pack for, a sentence each. */
   said: string[]
 }
@@ -118,6 +120,7 @@ const SAYS = {
   more: (count: number): string => `${formatCount(count)} more ${count === 1 ? 'folder was' : 'folders were'} not read: one install takes ${LOOK_LIMITS.packs} packs. Install ${count === 1 ? 'it from its own folder' : 'them from their own folders'}.`,
   cutAtTop: `This folder holds more than ${formatCount(PACK_LIMITS.names)} names at its top, so it was not looked at.`,
   twin: (first: string): string => `Another pack of this folder, ${describe(first)}, has the same name on a disk that does not tell capitals or two forms of a letter apart, so this pack is not taken.`,
+  twinElsewhere: (first: string): string => `Another folder that was named holds a pack ${describe(first)}, which a disk keeps under the same name, so this pack is not taken.`,
   stopped: (count: number): string => `One install reads ${LOOK_LIMITS.bytes / MB} MB: ${formatCount(count)} ${count === 1 ? 'folder was' : 'folders were'} not read.`,
   /** Of memory a file past its bound is handed as one byte over, whatever it weighs: the sentence names the bound alone. */
   smallHeavy: (file: string): string => `${file} is more than ${formatCount(PACK_LIMITS.manifestBytes)} bytes; that is the most the small file may be.`,
@@ -248,11 +251,13 @@ function packIn<E extends LookEntry, F extends string | null>(folder: F, id: str
 
 /**
  * The pack of a folder under `id`, unless this install has taken a pack that a disk would hold under the same
- * name (`onADisk`): then it is refused before a file of it is read. Null where it would take the look past its bytes.
+ * name (`onADisk`): then it is refused before a file of it is read. `elsewhere` holds the names that folders
+ * looked at before this one took. Null where it would take the look past its bytes.
  */
-function packOnce<E extends LookEntry, F extends string | null>(folder: F, id: string, held: () => Handed<E>, taken: Taken): LookedOf<E, F> | null {
+function packOnce<E extends LookEntry, F extends string | null>(folder: F, id: string, held: () => Handed<E>, taken: Taken, elsewhere: ReadonlySet<string>): LookedOf<E, F> | null {
   const first = taken.names.get(onADisk(id))
-  const pack = first === undefined ? packIn(folder, id, held(), taken) : refusedPack<E, F>(id, folder, null, SAYS.twin(first))
+  const twin = elsewhere.has(onADisk(id)) ? SAYS.twinElsewhere : SAYS.twin
+  const pack = first === undefined ? packIn(folder, id, held(), taken) : refusedPack<E, F>(id, folder, null, twin(first))
   if (pack?.row.faults.length === 0) taken.names.set(onADisk(id), id)
   return pack
 }
@@ -275,7 +280,7 @@ function packsInside<E extends LookEntry, F extends string | null>(held: Entered
   const earlier = new Set(taken.names.keys())
   const packs: LookedOf<E, F>[] = []
   for (const { name, folder, enter } of entered) {
-    const pack = packOnce(folder, name, enter, taken)
+    const pack = packOnce(folder, name, enter, taken, earlier)
     if (!pack) break
     packs.push(pack)
   }
@@ -283,13 +288,18 @@ function packsInside<E extends LookEntry, F extends string | null>(held: Entered
   const links = held.entries.filter(({ kind }) => kind === 'link').length
   const stopped = entered.length - packs.length
   const more = named.length - entered.length
-  const said = [...(links > 0 ? [LEFT_SAYS.links(links)] : []), ...(stopped > 0 ? [SAYS.stopped(stopped)] : []), ...(more > 0 ? [SAYS.more(more)] : [])]
-  return { packs, notLookedAt: stopped + more, passed: held.inside.length - named.length, said, stopped, twinsOfEarlier }
+  const passed = held.inside.length - named.length
+  const unseen = held.inside.filter(({ name }) => passedOver(name) === CARD_SAYS.unseen).length
+  const said = [...(links > 0 ? [LEFT_SAYS.links(links)] : []), ...(stopped > 0 ? [SAYS.stopped(stopped)] : []), ...(more > 0 ? [SAYS.more(more)] : []), ...(passed > 0 ? [foldersPassedSaid(passed)] : [])]
+  return { packs, notLookedAt: stopped + more, passed, unseen, said, stopped, twinsOfEarlier }
 }
+
+/** A look that found no pack and passed nothing over: what every answer for a folder that is not a folder of packs begins as. */
+const NO_PACK = { several: false, packs: [], notLookedAt: 0, passed: 0, unseen: 0, said: [] }
 
 /** A folder that one install has no place left for: said as the folders past the packs of one look are. */
 export function notRead<P>(): Looked<P> {
-  return { several: false, packs: [], notLookedAt: 1, passed: 0, said: [SAYS.more(1)] }
+  return { ...NO_PACK, notLookedAt: 1, said: [SAYS.more(1)] }
 }
 
 /**
@@ -306,14 +316,16 @@ export function lookIn<E extends LookEntry, F extends string | null>(held: Enter
     // A folder inside that is refused for the name of a pack of a folder looked at before was not read: it is taken for a pack.
     if (twinsOfEarlier > 0 || inside.packs.some((pack) => pack.small || (!loose && pack.row.icons.length > 0))) return { several: true, ...inside }
     // Folders that were looked at before took the bytes of this install, so no folder inside was read: what this folder is cannot be said.
-    if (before.bytes > 0 && stopped > 0 && inside.packs.length === 0) return { several: false, packs: [], notLookedAt: 1, passed: 0, said: [SAYS.stopped(1)] }
+    if (before.bytes > 0 && stopped > 0 && inside.packs.length === 0) return { ...NO_PACK, notLookedAt: 1, said: [SAYS.stopped(1)] }
     // The folder is one pack: what was looked at inside it is not taken.
     Object.assign(taken, before)
   }
   const passed = passedOver(id)
-  if (passed !== null) return { several: false, packs: [], notLookedAt: 0, passed: 1, said: [passed] }
-  const own = packOnce(held.folder, id, () => held, taken)
-  return own ? { several: false, packs: [own], notLookedAt: 0, passed: 0, said: [] } : { several: false, packs: [], notLookedAt: 1, passed: 0, said: [SAYS.stopped(1)] }
+  // The folder that was asked for is said in its own sentence, and is none of the folders inside that were passed over.
+  if (passed !== null) return { ...NO_PACK, passed: 1, said: [passed] }
+  // The folder is one pack: every name that this install holds was taken by a folder before it.
+  const own = packOnce(held.folder, id, () => held, taken, new Set(taken.names.keys()))
+  return own ? { ...NO_PACK, packs: [own] } : { ...NO_PACK, notLookedAt: 1, said: [SAYS.stopped(1)] }
 }
 
 /** A folder of this computer as a look enters it. */

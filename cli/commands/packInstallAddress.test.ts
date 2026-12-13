@@ -7,9 +7,10 @@ import { MOST_BYTES } from '../../server/outside'
 import { startStandIn } from '../../server/outsideStandIn'
 import type { StandIn } from '../../server/outsideStandIn'
 import { treeOf } from '../../server/packInstall/testing/trees'
+import { variableWritten } from '../../src/api/variables.mjs'
 import { ARCHIVE_SAYS } from '../../src/extend/packs/archive'
 import { readPackAddresses } from '../../src/extend/packs/source'
-import { TECH } from '../../src/name.mjs'
+import { NAME, TECH } from '../../src/name.mjs'
 import { COMMIT, repositoryZip } from '../../src/solid/model/testing/repositoryZip'
 import type { Held } from '../../src/solid/model/testing/repositoryZip'
 import { typedLine } from '../ask'
@@ -19,8 +20,8 @@ import { run } from '../run'
 import { packCommands } from './pack'
 
 /**
- * `superglass pack install <address>`: one folder of a repository on GitHub is downloaded once, shown, asked for
- * and written as a folder of this computer is. A stand-in for the internet answers in GitHub's place
+ * `superglass pack install <address> ...`: one folder of a repository on GitHub, or several of one repository,
+ * are downloaded once, shown, asked for and written as a folder of this computer is. A stand-in for the internet answers in GitHub's place
  * (server/outsideStandIn.ts): no row here reaches a network.
  */
 
@@ -121,13 +122,29 @@ interface Ran {
 }
 
 /** Runs `pack install` with these arguments; `typed` is the line of a person at a terminal, and without it nobody can be asked. */
-async function install(args: string[], typed?: string, cwd = here): Promise<Ran> {
+async function install(args: string[], typed?: string, cwd = here, env: NodeJS.ProcessEnv = {}): Promise<Ran> {
   const said: string[] = []
   if (typed !== undefined) vi.mocked(typedLine).mockResolvedValueOnce(typed)
-  const io: Io = { out: (text) => said.push(`out ${text}`), err: (text) => said.push(`err ${text}`), outBytes: () => undefined, readStdin: async () => 'y\n', env: {}, cwd, home, ...(typed !== undefined && { inIsTerminal: true, errIsTerminal: true }) }
+  const io: Io = { out: (text) => said.push(`out ${text}`), err: (text) => said.push(`err ${text}`), outBytes: () => undefined, readStdin: async () => 'y\n', env, cwd, home, ...(typed !== undefined && { inIsTerminal: true, errIsTerminal: true }) }
   const code = await run(['pack', 'install', ...args], io)
   const of = (stream: string): string => said.filter((text) => text.startsWith(stream)).map((text) => text.slice(4)).join('\n')
   return { code, out: of('out'), err: of('err'), said }
+}
+
+/**
+ * An app that answers on this computer while `body` runs, on a workspace of its own or on the one that is handed.
+ * `held` is what its workspace holds once it answers, and `found` an environment of a command by which the command
+ * finds that app with neither --dir nor --server.
+ */
+async function withApp<T>(body: (app: { url: string; dir: string; held: string[]; found: NodeJS.ProcessEnv }) => Promise<T>, dir = fresh('served')): Promise<T> {
+  const appDir = fresh('app')
+  fs.writeFileSync(path.join(appDir, 'index.html'), '<!doctype html><title>test app</title>')
+  const server = await startServer({ dir, port: 0, appDir })
+  try {
+    return await body({ url: server.url, dir, held: lies(dir), found: { [variableWritten('SERVER')]: server.url } })
+  } finally {
+    await server.close()
+  }
 }
 
 /** A workspace in which the example pack stands under each of these ids, installed from a folder. */
@@ -295,7 +312,7 @@ describe('superglass pack install <address>', () => {
     const workspace = fresh('ws')
     const held = [lies(home), lies(temporary)]
     const dry = await install([UML, '--dir', workspace, '--dry-run'])
-    expect([dry.code, dry.out.split('\n')[0], dry.out.split('\n').at(-1)]).toEqual([EXIT.ok, HEAD, 'Nothing was installed: this was a dry run.'])
+    expect([dry.code, dry.out.split('\n')[0], dry.out.split('\n').slice(-2)]).toEqual([EXIT.ok, HEAD, ['Nothing was installed: this was a dry run.', `${IN_PLACE(1)}octo/shapes/uml@${COMMIT}`]])
     for (const answer of ['n', '', 'yes']) {
       const no = await install([UML, '--dir', workspace], answer)
       expect([answer, no.code, no.out.split('\n').at(-1)]).toEqual([answer, EXIT.refused, 'Nothing was installed.'])
@@ -372,6 +389,281 @@ describe('superglass pack install <address>', () => {
     }
   })
 
+  const EXACTLY = `To install exactly this: ${NAME.command} pack install `
+  /** What a dry run ends with where --dir, --only or --server was given: these words, then the addresses. */
+  const IN_PLACE = (addresses: number): string => `To install from the commit that was shown, run your line again without --dry-run and with ${addresses === 1 ? 'this address' : 'these addresses'} in place of yours: `
+  const DRY_RUN = 'Nothing was installed: this was a dry run.'
+  const SEVERAL = { uml: treeOf(HELLO), bpmn: treeOf(HELLO), sets: { er: treeOf(HELLO), flow: treeOf(HELLO) } }
+  const CARD = (id: string): string => `"${id}": "Hello pack", release "1.0.0"`
+  /** The lines of a list that begin at the margin: the line over a folder and the first line of each card. */
+  const atTheMargin = (list: string): string[] => list.split('\n').slice(1).filter((line) => !line.startsWith(' '))
+  /** The packs that a list shows: the first line of each card. */
+  const shown = (list: string): string[] => atTheMargin(list).filter((line) => line.endsWith(', release "1.0.0"'))
+
+  it('takes several folders of one repository in one line: one request for one zip, one list with a line over the packs of each folder in the order typed, one question, and each pack written as from a folder', async () => {
+    await serveRepository(SEVERAL)
+    const workspace = fresh('ws')
+    const typed = ['octo/shapes/sets@main', 'https://github.com/octo/shapes/tree/main/uml', 'octo/shapes/bpmn@main', 'octo/shapes/uml@main', 'OCTO/Shapes/sets/er@main']
+    const ran = await install([...typed, '--dir', workspace], 'y')
+
+    expect([ran.code, requests(), outside.handed]).toEqual([EXIT.ok, ONE_REQUEST, [[{ address: `https://${HOST}${ZIP_PATH}`, host: HOST }, expect.any(AbortSignal), undefined, 'zip']]])
+    expect(ran.said.map((text) => text.slice(0, 3))).toEqual(['err', 'out', 'err', 'out'])
+    expect(ran.said[0]).toBe(`err ${DOWNLOADING}`)
+    const list = ran.said[1].slice(4)
+    expect(list.split('\n')[0]).toBe(`From github.com/octo/shapes@main, commit ${COMMIT}:`)
+    expect(atTheMargin(list)).toEqual(['Folder "sets":', CARD('er'), CARD('flow'), 'Folder "uml":', CARD('uml'), 'Folder "bpmn":', CARD('bpmn')])
+    expect(ran.said[2]).toBe(`err Install these 4 packs into "${path.join(workspace, 'packs')}"?\nType y and Enter (anything else: nothing is installed).`)
+    expect(ran.said[3].slice(4).split('\n')).toEqual(['Installed "er".', 'Installed "flow".', 'Installed "uml".', 'Installed "bpmn".', '4 packs installed. If the app is open, go back to its window: it shows the packs.'])
+    expect(lies(path.join(workspace, 'packs'))).toEqual(lies(path.join(await workspaceWith('bpmn', 'er', 'flow', 'uml'), 'packs')))
+  })
+
+  it.each<[string, string[], number]>([
+    ['a dry run', ['--dry-run'], EXIT.ok],
+    ['--yes', ['--yes'], EXIT.ok],
+    ['--yes --replace --only', ['--yes', '--replace', '--only', 'bpmn,er'], EXIT.ok],
+    ['--json --dry-run', ['--json', '--dry-run'], EXIT.ok],
+    ['nobody to ask', [], EXIT.refused],
+  ])('asks once for several folders with %s', async (_, options, code) => {
+    await serveRepository(SEVERAL)
+    const ran = await install(['octo/shapes/uml@main', 'octo/shapes/sets@main', 'octo/shapes/bpmn@main', '--dir', fresh('ws'), ...options])
+    expect([ran.code, requests(), outside.handed.length]).toEqual([code, ONE_REQUEST, 1])
+  })
+
+  it('takes a folder that is typed twice once, and a folder inside another that was typed with the outer one: the list is that of the one folder, to the letter', async () => {
+    await serveRepository(SEVERAL)
+    const dry = async (...typed: string[]): Promise<string> => (await install([...typed, '--dir', fresh('ws'), '--dry-run'])).out
+    expect(await dry('octo/shapes/uml@main', 'octo/shapes/uml@main')).toBe(await dry('octo/shapes/uml@main'))
+    expect(await dry('octo/shapes/sets/er@main', 'octo/shapes/sets@main', 'octo/shapes/sets/flow@main')).toBe(await dry('octo/shapes/sets@main'))
+  })
+
+  it('refuses the whole line for one folder that the repository does not have: a sentence names each, no card is shown and nothing is written', async () => {
+    const workspace = fresh('ws')
+    const ran = await install([UML, 'octo/shapes/nope@main', 'octo/shapes/bpmn@main', '--dir', workspace, '--yes'])
+    expect([ran.code, ran.out, requests(), lies(workspace)]).toEqual([EXIT.notFound, '', ONE_REQUEST, []])
+    expect(ran.err).toContain(`The repository octo/shapes has no folders "nope" and "bpmn" at main. Check the folders' names on GitHub. ${WHERE_A_SLASH}`)
+  })
+
+  const MIXED = 'These addresses name more than one repository or branch. One install takes folders of one repository at one branch. Where one address has @ and a branch, write the same after every address.'
+
+  it.each<[string, string[], string]>([
+    ['two repositories', ['octo/shapes/uml', 'octo/other/uml'], MIXED],
+    ['a branch after one address and none after the other', [UML, 'octo/shapes/bpmn'], MIXED],
+    ['a pasted address of a branch beside a short one with no branch', ['https://github.com/octo/shapes/tree/main/uml', 'octo/shapes/bpmn'], MIXED],
+    ['thirteen addresses', Array.from({ length: 13 }, (_, nth) => `octo/shapes/pack-${nth}`), 'One install takes 12 addresses at the most.'],
+    ['a repository with no folder beside a folder of it', ['octo/shapes/uml', 'octo/shapes'], "One of these addresses names a repository and no folder in it. Add the pack's folder: octo/shapes/<folder>, or paste the address that GitHub shows for the folder."],
+    ['a folder of this computer beside an address', ['octo/shapes/uml', './a'], '"./a" is a folder of this computer, and the other words are addresses on GitHub. Run the command once for the folder and once for the addresses.'],
+    ['two folders of this computer', ['./a', '~/b'], 'One install takes one folder of this computer, and "./a" and "~/b" are two. Run the command once for each.'],
+    ['a word among several that is no address', ['octo/shapes/uml', 'hello'], `"hello": ${NEITHER}`],
+    ['a path among several that is too long for one', ['octo/shapes/uml', `./${'m'.repeat(5000)}`], "Write the folder's path on one line of 4,096 characters at the most"],
+  ])('refuses %s with no request and nothing written, and says what to type', async (_, typed, said) => {
+    const workspace = fresh('ws')
+    const ran = await install([...typed, '--dir', workspace, '--yes'])
+    expect([ran.code, ran.out]).toEqual([EXIT.usage, ''])
+    expect(ran.err.replaceAll('\\"', '"')).toContain(said)
+    expect([requests(), outside.handed, lies(workspace)]).toEqual([NO_REQUEST, [], []])
+  })
+
+  it('asks every word of several against the folder where the command runs: one name that stands there refuses the line with no request', async () => {
+    const folder = fresh('cwd')
+    fs.mkdirSync(path.join(folder, 'octo/shapes/bpmn'), { recursive: true })
+    const workspace = fresh('ws')
+    const ran = await install(['octo/shapes/uml', 'octo/shapes/bpmn', '--dir', workspace, '--yes'], undefined, folder)
+    expect([ran.code, ran.out, ran.err.includes(`"octo/shapes/bpmn" ${STANDS('folder')}`)]).toEqual([EXIT.usage, '', true])
+    expect([requests(), outside.handed, lies(workspace)]).toEqual([NO_REQUEST, [], []])
+  })
+
+  it('looks an id of --only up in every folder that was named, and says of one that is in none what they hold', async () => {
+    await serveRepository(SEVERAL)
+    const workspace = fresh('ws')
+    const typed = ['octo/shapes/sets@main', 'octo/shapes/uml@main', 'octo/shapes/bpmn@main', '--dir', workspace, '--yes']
+    const none = await install([...typed, '--only', 'nope'])
+    expect([none.code, none.out, lies(workspace)]).toEqual([EXIT.notFound, '', []])
+    expect(none.err.replaceAll('\\"', '"')).toContain('These folders hold no pack "nope". They hold: "er", "flow", "uml", "bpmn".')
+
+    const two = await install([...typed, '--only', 'bpmn,er'])
+    expect([two.code, atTheMargin(two.said[1].slice(4))]).toEqual([EXIT.ok, ['Folder "sets":', CARD('er'), 'Folder "bpmn":', CARD('bpmn')]])
+    expect(fs.readdirSync(path.join(workspace, 'packs')).sort()).toEqual(['bpmn', 'er'])
+  })
+
+  it('takes a pack once where two folders that were named each hold one of its name, and says under the second which folder took it', async () => {
+    await serveRepository({ uml: treeOf(HELLO), sets: { uml: treeOf(HELLO) } })
+    const workspace = fresh('ws')
+    const ran = await install(['octo/shapes/uml@main', 'octo/shapes/sets@main', '--dir', workspace, '--yes'])
+    expect(ran.out).toContain('Another folder that was named holds a pack "uml", which a disk keeps under the same name, so this pack is not taken.')
+    expect([ran.code, fs.readdirSync(path.join(workspace, 'packs'))]).toEqual([EXIT.refused, ['uml']])
+  })
+
+  it('says the addresses of several folders in --json as they can be typed again, with one blank between them, and the commit', async () => {
+    await serveRepository(SEVERAL)
+    const workspace = fresh('ws')
+    const ran = await install(['https://github.com/octo/shapes/tree/main/sets', 'octo/shapes/uml@main', '--dir', workspace, '--json', '--dry-run'])
+    const said = JSON.parse(ran.out) as { from: string; commit: string; asked: string; said: string[]; packs: { id: string; does: string }[] }
+    expect([ran.code, ran.err]).toEqual([EXIT.ok, ''])
+    expect({ ...said, packs: said.packs.map(({ id, does }) => [id, does]) }).toMatchObject({ from: 'octo/shapes/sets@main octo/shapes/uml@main', commit: COMMIT, asked: 'dry-run', said: [], packs: [['er', 'install'], ['flow', 'install'], ['uml', 'install']] })
+    expect(readPackAddresses(said.from.split(' '))).toMatchObject({ owner: 'octo', repo: 'shapes', ref: 'main', folders: ['sets', 'uml'] })
+  })
+
+  it('ends a dry run of addresses with neither --dir, --only nor --server with the line that installs exactly the commit it showed: its addresses name that commit and those folders, and the line run installs what the dry run listed, where it was listed for', async () => {
+    await serveRepository(SEVERAL)
+    await withApp(async (app) => {
+      const dry = await install(['https://github.com/octo/shapes/tree/main/sets', 'octo/shapes/uml@main', '--dry-run'], undefined, here, app.found)
+      const [before, line] = dry.out.split('\n').slice(-2)
+      expect([before, line.startsWith(EXACTLY), shown(dry.out)]).toEqual([DRY_RUN, true, [CARD('er'), CARD('flow'), CARD('uml')]])
+      const words = line.slice(EXACTLY.length).split(' ')
+      expect(words).toEqual([`octo/shapes/sets@${COMMIT}`, `octo/shapes/uml@${COMMIT}`, '--yes'])
+      expect(readPackAddresses(words.slice(0, -1))).toMatchObject({ owner: 'octo', repo: 'shapes', ref: COMMIT, refIs: 'commit', folders: ['sets', 'uml'] })
+      // The dry run asked once, and the line itself asked nothing.
+      expect([requests(), outside.handed.length, lies(app.dir)]).toEqual([ONE_REQUEST, 1, app.held])
+
+      const ran = await install(words, undefined, here, app.found)
+      expect([ran.code, fs.readdirSync(path.join(app.dir, 'packs')).sort(), standIn.got.at(-1)?.path]).toEqual([EXIT.ok, ['er', 'flow', 'uml'], `/octo/shapes/zip/${COMMIT}`])
+    })
+  })
+
+  it.each<[string, string[]]>([
+    ['--only', ['--only']],
+    ['--dir', ['--dir']],
+    ['--server', ['--server']],
+    ['--dir and --only', ['--dir', '--only']],
+    ['--server and --only', ['--server', '--only']],
+    ['--server and --dir', ['--server', '--dir']],
+    ['--server, --dir and --only', ['--server', '--dir', '--only']],
+  ])('prints no line that holds --yes after a dry run with %s: one sentence ends it, whose addresses name the commit and the folders of the dry run', async (_, given) => {
+    await serveRepository(SEVERAL)
+    await withApp(async (app) => {
+      const workspace = fresh('ws')
+      const options = [...(given.includes('--server') ? ['--server', app.url] : []), ...(given.includes('--dir') ? ['--dir', workspace] : []), ...(given.includes('--only') ? ['--only', 'er'] : [])]
+      // With --only alone the command finds the app as a command with neither --dir nor --server does.
+      const dry = await install(['https://github.com/octo/shapes/tree/main/sets', 'octo/shapes/uml@main', ...options, '--dry-run'], undefined, here, given.length === 1 && given[0] === '--only' ? app.found : {})
+      expect([dry.code, `${dry.out}\n${dry.err}`.split('\n').filter((line) => line.includes('--yes'))]).toEqual([EXIT.ok, []])
+      const [before, sentence] = dry.out.split('\n').slice(-2)
+      expect([before, sentence.slice(0, IN_PLACE(2).length)]).toEqual([DRY_RUN, IN_PLACE(2)])
+      const addresses = sentence.slice(IN_PLACE(2).length).split(' ')
+      // A pasted address is said in the form that the command reads with a commit after it.
+      expect(addresses).toEqual([`octo/shapes/sets@${COMMIT}`, `octo/shapes/uml@${COMMIT}`])
+      expect(readPackAddresses(addresses)).toMatchObject({ owner: 'octo', repo: 'shapes', ref: COMMIT, refIs: 'commit', folders: ['sets', 'uml'] })
+      expect(shown(dry.out)).toEqual(given.includes('--only') ? [CARD('er')] : [CARD('er'), CARD('flow'), CARD('uml')])
+      expect([requests(), lies(workspace), lies(app.dir)]).toEqual([ONE_REQUEST, [], app.held])
+    })
+  })
+
+  it('installs only what the dry run showed where the addresses of the sentence stand in the typed line in place of its own: the line shows its list and asks, and without a yes it installs nothing', async () => {
+    await serveRepository(SEVERAL)
+    const typed = (addresses: string[], workspace: string): string[] => [...addresses, '--dir', workspace, '--only', 'er']
+    const dry = await install([...typed(['https://github.com/octo/shapes/tree/main/sets', 'octo/shapes/uml@main'], fresh('ws')), '--dry-run'])
+    const sentence = dry.out.split('\n').at(-1) ?? ''
+    expect([dry.code, shown(dry.out), sentence.slice(0, IN_PLACE(2).length)]).toEqual([EXIT.ok, [CARD('er')], IN_PLACE(2)])
+    const addresses = sentence.slice(IN_PLACE(2).length).split(' ')
+
+    const workspace = fresh('ws')
+    const nobody = await install(typed(addresses, workspace))
+    expect([nobody.code, shown(nobody.out), nobody.out.split('\n').slice(-2), lies(workspace)]).toEqual([EXIT.refused, [CARD('er')], ['Nothing was installed: there is no terminal to ask at.', 'Run it again with --yes to install without the question.'], []])
+    const ran = await install(typed(addresses, workspace), 'y')
+    expect(ran.said[2]).toBe(`err Install this pack into "${path.join(workspace, 'packs')}"?\nType y and Enter (anything else: nothing is installed).`)
+    expect([ran.code, shown(ran.said[1].slice(4)), fs.readdirSync(path.join(workspace, 'packs')), standIn.got.at(-1)?.path]).toEqual([EXIT.ok, [CARD('er')], ['er'], `/octo/shapes/zip/${COMMIT}`])
+  })
+
+  it('says the line or the sentence only where an install would write a pack and the zip names a commit of 40 digits, the line with --replace where it was given, and --json says nothing of either', async () => {
+    const stands = await workspaceWith('uml')
+    await withApp(async (app) => {
+      // The last line of a dry run with none of the three options, and of one with --dir.
+      const lastOf = async (commit: string | undefined, ...options: string[]): Promise<(string | undefined)[]> => {
+        await serveRepository({ uml: treeOf(HELLO) }, commit)
+        const alone = await install([UML, ...options, '--dry-run'], undefined, here, app.found)
+        const withDir = await install([UML, '--dir', stands, ...options, '--dry-run'])
+        return [alone.out.split('\n').at(-1), withDir.out.split('\n').at(-1)]
+      }
+      expect(await lastOf(undefined)).toEqual([DRY_RUN, DRY_RUN])
+      // A pack of the same name that holds other bytes: written only with --replace, which the typed line holds already.
+      fs.appendFileSync(path.join(stands, 'packs', 'uml', 'icons', 'crate.svg'), ' ')
+      expect(await lastOf(undefined)).toEqual([DRY_RUN, DRY_RUN])
+      expect(await lastOf(undefined, '--replace')).toEqual([`${EXACTLY}octo/shapes/uml@${COMMIT} --replace --yes`, `${IN_PLACE(1)}octo/shapes/uml@${COMMIT}`])
+      // A repository that counts by SHA-256 names a commit by 64 digits, which no address takes after @.
+      expect(await lastOf(`${COMMIT}${'0'.repeat(24)}`, '--replace')).toEqual([DRY_RUN, DRY_RUN])
+    }, stands)
+
+    await serveRepository({ uml: treeOf(HELLO) })
+    const json = await install([UML, '--dir', fresh('ws'), '--dry-run', '--json'])
+    expect([json.err, json.out.includes('exactly'), json.out.includes('in place of'), Object.keys(JSON.parse(json.out) as object).sort()]).toEqual(['', false, false, ['asked', 'commit', 'folder', 'from', 'installed', 'notInstalled', 'packs', 'replaced', 'said']])
+  })
+
+  it('makes the line and the sentence of fixed words, of what the reader of addresses took and of the digits of the commit: no text of --dir or --only and no name of a pack of the zip reaches either', async () => {
+    const [dollar, tick, semicolon] = [36, 96, 59].map((sign) => String.fromCharCode(sign))
+    const shell = `${dollar}(touch x)${semicolon}${tick}y${tick}`
+    await serveRepository({ sets: { [shell]: treeOf(HELLO), good: treeOf(HELLO) } })
+    const workspace = path.join(fresh('ws'), `with ${shell}`)
+    fs.mkdirSync(workspace)
+    const dry = await install(['octo/shapes/sets@main', '--dir', workspace, '--only', `good,${shell}`, '--dry-run'])
+    expect([dry.code, dry.out.split('\n').slice(-2)]).toEqual([EXIT.ok, [DRY_RUN, `${IN_PLACE(1)}octo/shapes/sets@${COMMIT}`]])
+    await withApp(async (app) => {
+      const alone = await install(['octo/shapes/sets@main', '--dry-run'], undefined, here, app.found)
+      expect([alone.code, alone.out.split('\n').slice(-2)]).toEqual([EXIT.ok, [DRY_RUN, `${EXACTLY}octo/shapes/sets@${COMMIT} --yes`]])
+    })
+  })
+
+  it('says how many folders of a folder of packs of the repository it passed over, and ends 4 where one of their names cannot be shown on a line', async () => {
+    const escape = String.fromCharCode(27)
+    await serveRepository({ sets: { alpha: treeOf(HELLO), '.github': { 'notes.txt': 'a note' } } })
+    const dotted = await install(['octo/shapes/sets@main', '--dir', fresh('ws'), '--yes'])
+    expect([dotted.code, dotted.out.includes('1 folder was passed over: a name that begins with a dot, or that cannot be said on one line, is not read as a pack.')]).toEqual([EXIT.ok, true])
+
+    await serveRepository({ sets: { alpha: treeOf(HELLO), '.hidden': treeOf(HELLO), [`two${escape}[2Jlines`]: treeOf(HELLO) } })
+    const workspace = fresh('ws')
+    const ran = await install(['octo/shapes/sets@main', '--dir', workspace, '--yes'])
+    expect([ran.code, ran.out.includes('2 folders were passed over: a name that begins with a dot, or that cannot be said on one line, is not read as a pack.'), `${ran.out}${ran.err}`.includes(escape), fs.readdirSync(path.join(workspace, 'packs'))]).toEqual([EXIT.refused, true, false, ['alpha']])
+  })
+
+  it('says last, on standard error, why it ends 4 after it installed packs where a folder was passed over for a name that cannot be shown: not with --json, after a dry run, with --only, or for a name that begins with a dot', async () => {
+    const escape = String.fromCharCode(27)
+    const WHY = (count: number): string => `err Warning: ${count} ${count === 1 ? 'folder was passed over because its name' : 'folders were passed over because their names'} cannot be shown on one line, so the command ends with exit code 4.`
+    const DONE = (count: number): string => `${count} ${count === 1 ? 'pack' : 'packs'} installed. If the app is open, go back to its window: it shows the ${count === 1 ? 'pack' : 'packs'}.`
+    await serveRepository({ sets: { alpha: treeOf(HELLO), '.hidden': treeOf(HELLO), [`two${escape}[2Jlines`]: treeOf(HELLO) }, more: { beta: treeOf(HELLO), [`x${escape}y`]: treeOf(HELLO), [`z${escape}`]: treeOf(HELLO) }, plain: { gamma: treeOf(HELLO), '.github': { 'notes.txt': 'a note' } } })
+    const lastOf = async (...words: string[]): Promise<unknown[]> => {
+      const ran = await install([...words, '--dir', fresh('ws')])
+      expect(`${ran.out}${ran.err}`.includes(escape)).toBe(false)
+      return [ran.code, ran.out.split('\n').at(-1), ran.said.at(-1)?.startsWith('err ') === true ? ran.said.at(-1) : null]
+    }
+    expect(await lastOf('octo/shapes/sets@main', '--yes')).toEqual([EXIT.refused, DONE(1), WHY(1)])
+    expect(await lastOf('octo/shapes/sets@main', 'octo/shapes/more@main', 'octo/shapes/plain@main', '--yes')).toEqual([EXIT.refused, DONE(3), WHY(3)])
+    // Every pack that --only names is installed, a dry run installs nothing, and a name that begins with a dot can be shown: each ends 0 and says nothing more.
+    expect(await lastOf('octo/shapes/sets@main', '--yes', '--only', 'alpha')).toEqual([EXIT.ok, DONE(1), null])
+    expect(await lastOf('octo/shapes/sets@main', '--dry-run')).toEqual([EXIT.ok, `${IN_PLACE(1)}octo/shapes/sets@${COMMIT}`, null])
+    expect(await lastOf('octo/shapes/plain@main', '--yes')).toEqual([EXIT.ok, DONE(1), null])
+    // As JSON the object says the folders that were passed over, and standard error holds nothing.
+    const json = await install(['octo/shapes/sets@main', '--dir', fresh('ws'), '--yes', '--json'])
+    expect([json.code, json.err, (JSON.parse(json.out) as { said: string[] }).said]).toEqual([EXIT.refused, '', ['2 folders were passed over: a name that begins with a dot, or that cannot be said on one line, is not read as a pack.']])
+  })
+
+  it('says the files that it writes under each pack of an address as under a pack of a folder, and writes that many', async () => {
+    await serveRepository({ uml: { ...treeOf(HELLO), 'README.md': 'a page that is not installed', LICENSE: 'a licence' } })
+    const workspace = fresh('ws')
+    const ran = await install([UML, '--dir', workspace, '--yes'])
+    expect([ran.code, ran.said[1].split('\n').at(-1)]).toEqual([EXIT.ok, '  Writes 7 files into "packs/uml".'])
+    expect(lies(path.join(workspace, 'packs', 'uml')).filter((name) => !name.endsWith('/'))).toHaveLength(7)
+  })
+
+  it('says the id of a pack on the line of its files as the first line of its card says it: a mark of quotation as an apostrophe, a joiner by its number, a long name cut after the same letter', async () => {
+    const [tick, joiner] = [96, 0x200d].map((sign) => String.fromCodePoint(sign))
+    const ids = [`b${tick}id${tick}`, `a${joiner}b`, 'n'.repeat(38), 'm'.repeat(60)]
+    await serveRepository({ sets: Object.fromEntries(ids.map((id) => [id, treeOf(HELLO)])) })
+    const workspace = fresh('ws')
+    const ran = await install(['octo/shapes/sets@main', '--dir', workspace, '--yes'])
+    const lines = ran.said[1].slice(4).split('\n')
+    const onCards = lines.flatMap((line) => (line.endsWith(', release "1.0.0"') ? [line.slice(0, line.indexOf(': "Hello pack"'))] : []))
+    const onLines = lines.flatMap((line) => /^ {2}Writes \d+ files? into "packs\/(.*)\.$/.exec(line)?.slice(1) ?? []).map((id) => `"${id}`)
+    expect(onCards).toEqual([`"a\\u200db"`, `"b'id'"`, `"${'m'.repeat(40)}\u2026"`, `"${'n'.repeat(38)}"`])
+    expect(onLines).toEqual(onCards)
+    // The list holds neither mark as it is, and each pack is written under its own name.
+    expect([[...ran.said[1]].filter((sign) => sign === tick || sign === joiner), fs.readdirSync(path.join(workspace, 'packs')).sort()]).toEqual([[], [...ids].sort()])
+  })
+
+  it('says of a pack of an address whose name a pack that comes with the app has too that it is installed beside that one', async () => {
+    await serveRepository({ cloud: treeOf(HELLO) })
+    const workspace = fresh('ws')
+    const ran = await install(['octo/shapes/cloud', '--dir', workspace, '--yes'])
+    expect([ran.code, ran.said[1].split('\n').at(-1), fs.readdirSync(path.join(workspace, 'packs'))]).toEqual([EXIT.ok, `  ${NAME.display} comes with a pack "cloud" of its own. This one is installed beside it, in packs/, and changes nothing of it.`, ['cloud']])
+  })
+
   it('gives one example in its help, docs/cli.md, the README and the changelog: the folder uml of the repository of extra shapes, which it installs', async () => {
     const { repository } = JSON.parse(fs.readFileSync(path.join(CHECKOUT, 'package.json'), 'utf8')) as { repository: { url: string } }
     const [owner, repo] = repository.url.replace(/\.git$/, '').split('/').slice(-2)
@@ -385,6 +677,21 @@ describe('superglass pack install <address>', () => {
     // The repository that every row is served holds a folder of that name.
     const ran = await install([example, '--dir', fresh('ws'), '--yes'])
     expect([ran.code, ran.out.split('\n').at(-2)]).toEqual([EXIT.ok, 'Installed "uml".'])
+  })
+
+  it('gives one line of several folders in its help, docs/cli.md and the changelog: uml and bpmn of the repository of extra shapes, which it installs with one request', async () => {
+    const pages = [packCommands[0].help, ...['docs/cli.md', 'docs/changelog.md'].map((page) => fs.readFileSync(path.join(CHECKOUT, page), 'utf8'))]
+    // Every line of a page that hands the command two addresses.
+    const lines = pages.map((page) => [...new Set([...page.matchAll(/pack install ([A-Za-z0-9]\S* [A-Za-z0-9][^\s`]*)/g)].map(([, addresses]) => addresses))])
+    const [[line]] = lines
+    expect(lines).toEqual(pages.map(() => [line]))
+    expect(readPackAddresses(line.split(' '))).toMatchObject({ ref: null, folders: ['uml', 'bpmn'] })
+
+    // A made-up repository with a pack in each of the two folders that the line names.
+    await serveRepository({ uml: treeOf(HELLO), bpmn: treeOf(HELLO) })
+    const workspace = fresh('ws')
+    const ran = await install([...line.split(' '), '--dir', workspace, '--yes'])
+    expect([ran.code, fs.readdirSync(path.join(workspace, 'packs')).sort(), standIn.got.length, outside.handed.length]).toEqual([EXIT.ok, ['bpmn', 'uml'], 1, 1])
   })
 
   it('writes into the workspace of the app that answers on this computer, whose list of packs then holds the pack, and says nothing of where it came from', async () => {
