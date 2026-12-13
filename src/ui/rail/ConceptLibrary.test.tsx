@@ -3,16 +3,17 @@ import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import type { Root } from 'react-dom/client'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { CONCEPT_GROUPS, createDocument } from '../../model/defaults'
+import { CONCEPT_GROUPS, CONCEPTS, createDocument } from '../../model/defaults'
 import { packFacts } from '../../model/packFacts'
 import { useDoc } from '../../store/docStore'
 import { chooseShapeGrouping } from '../../store/shapeGrouping'
 import { useUI } from '../../store/uiStore'
+import { MAKER_SHAPES, PACKS_OFF_THE_BAR } from '../../testing/makerPacks'
 import { armedConcept } from './arm'
-import { AWS_SECTION } from './aws'
+import { AWS_SECTION, awsForLibrary, awsTypesFound, searchWithAws, withTypes } from './aws'
 import { ConceptLibrary } from './ConceptLibrary'
 import type { ConceptLibraryProps } from './ConceptLibrary'
-import { RECENT_SECTION } from './library'
+import { libraryEntries, RECENT_SECTION } from './library'
 import { packGroups } from './packGroups'
 import { forgetRecentConcepts, rememberConcept } from './recent'
 
@@ -23,6 +24,12 @@ import { forgetRecentConcepts, rememberConcept } from './recent'
 
 const KEY = 'superglass.shapeGrouping'
 const PACKS = packGroups().map((pack) => pack.group)
+/** The packs of cloud makers' services, in the order in which they join the left bar: the Library lists them last. */
+const MAKERS = PACKS_OFF_THE_BAR.map((pack) => pack.name)
+/** The sections by pack: the other packs from A to Z, then those of the cloud makers. */
+const BY_PACK = [...PACKS.filter((pack) => !MAKERS.includes(pack)), ...MAKERS]
+/** The index: the sections, with “AWS” before those of the cloud makers. */
+const indexOf = (sections: readonly string[]) => [...sections.filter((section) => !MAKERS.includes(section)), AWS_SECTION, ...MAKERS]
 
 let host: HTMLDivElement
 let root: Root
@@ -147,28 +154,28 @@ function type(text: string): void {
 }
 
 describe('the Library by pack and by category', () => {
-  it('lists by pack in a browser that never chose: a section for each of the 27 packs under its name, and “AWS” as the 28th row of the index', () => {
+  it('lists by pack in a browser that never chose: a section for each of the 27 packs under its name, those of cloud makers last, and an index that ends with “AWS” and their names', () => {
     open()
     expect(chosen()).toBe('By pack')
-    expect(sections()).toEqual(PACKS)
+    expect(sections()).toEqual(BY_PACK)
     expect(sections()).toHaveLength(27)
-    expect(index()).toEqual([...PACKS, AWS_SECTION])
+    expect(index()).toEqual(indexOf(BY_PACK))
     expect(library()?.querySelectorAll('[data-pick]')).toHaveLength(311)
     expect(localStorage.getItem(KEY)).toBeNull()
   })
 
-  it('lists by category as before once “By category” is pressed: 19 sections and 20 rows of the index; the choice is kept until “By pack” is pressed', () => {
+  it('lists by category once “By category” is pressed: the 19 categories and then the cloud makers’ packs, with an index that ends with “AWS” and their names; the choice is kept until “By pack” is pressed', () => {
     open()
     choose('By category')
     expect([chosen(), localStorage.getItem(KEY)]).toEqual(['By category', 'category'])
-    expect(sections()).toEqual([...CONCEPT_GROUPS])
-    expect(index()).toEqual([...CONCEPT_GROUPS, AWS_SECTION])
+    expect(sections()).toEqual([...CONCEPT_GROUPS, ...MAKERS])
+    expect(index()).toEqual(indexOf([...CONCEPT_GROUPS, ...MAKERS]))
     expect(library()?.querySelectorAll('[data-pick]')).toHaveLength(311)
     // Closed and opened again, it is as it was left.
     act(() => root.unmount())
     root = createRoot(host)
     open()
-    expect([chosen(), sections().length, index().length]).toEqual(['By category', 19, 20])
+    expect([chosen(), sections().length, index().length]).toEqual(['By category', 19 + MAKERS.length, 20 + MAKERS.length])
     choose('By pack')
     expect([chosen(), localStorage.getItem(KEY), sections().length, index().length]).toEqual(['By pack', 'pack', 27, 28])
   })
@@ -182,13 +189,13 @@ describe('the Library by pack and by category', () => {
     expect(pair()?.parentElement).toBe(field().closest('.rail-flyout__head'))
   })
 
-  it('adds nothing by category but the two words: no title is a button, no title and no name of the index says anything on hover, the index has no row more', () => {
+  it('adds nothing by category but the two words: no title is a button, no title and no name of the index says anything on hover, the index has no row but the categories, “AWS” and the cloud makers’ packs', () => {
     open()
     choose('By category')
-    expect(titles()).toHaveLength(19)
+    expect(titles()).toHaveLength(19 + MAKERS.length)
     for (const title of titles()) expect([title.tagName, title.querySelector('button'), title.getAttribute('title'), title.getAttribute('role')]).toEqual(['DIV', null, null, null])
     for (const row of indexRows()) expect([row.getAttribute('title'), row.getAttribute('aria-describedby')]).toEqual([null, null])
-    expect(index()).toEqual([...CONCEPT_GROUPS, AWS_SECTION])
+    expect(index()).toEqual(indexOf([...CONCEPT_GROUPS, ...MAKERS]))
   })
 
   it('says by pack what each of the 27 packs is to a pointer at rest on its name in the index and on its title: its sentence and its count', () => {
@@ -200,7 +207,7 @@ describe('the Library by pack and by category', () => {
       // A screen reader hears it as what the section is.
       expect(library()?.querySelector(`[data-section="${pack.group}"]`)?.getAttribute('aria-description'), pack.group).toBe(says)
     }
-    expect(saidAtRest(indexRows().at(-1)), 'AWS is no pack').toBeNull()
+    expect(saidAtRest(indexRows().find((row) => row.getAttribute('data-section-jump') === AWS_SECTION)), 'AWS is no pack').toBeNull()
     expect(document.querySelectorAll('[title]')).toHaveLength(0)
   })
 
@@ -302,17 +309,116 @@ describe('the Library by pack and by category', () => {
   })
 })
 
+describe('the packs of cloud makers’ services, in one area that ends the index', () => {
+  const nameOf = (section: string | null) => indexRows().find((row) => row.getAttribute('data-section-jump') === section) ?? null
+  const countOf = (section: string | null) => nameOf(section)?.querySelector('.rail-library__count')?.textContent ?? null
+  const shapesOf = (section: string) => [...(library()?.querySelectorAll(`[data-section="${section}"] [data-pick]`) ?? [])].map((shape) => shape.getAttribute('data-pick'))
+  const area = () => [...(indexBar()?.querySelectorAll('.rail-library__area') ?? [])]
+  const LISTINGS = ['By pack', 'By category'] as const
+  const makerShapes = new Set(MAKER_SHAPES.map((shape) => shape.id))
+
+  it('ends the index with “AWS” and then each cloud maker’s pack, in the order in which they join the left bar, by pack and by category; each shows the count of its shapes, and no other name shows a count', () => {
+    open()
+    for (const listing of LISTINGS) {
+      choose(listing)
+      expect(index().slice(-1 - MAKERS.length), listing).toEqual([AWS_SECTION, ...MAKERS])
+      for (const pack of packGroups().filter((one) => MAKERS.includes(one.group))) expect(countOf(pack.group), `${listing}: ${pack.group}`).toBe(String(pack.concepts.length))
+      expect(index().filter((name) => countOf(name) !== null), listing).toEqual([AWS_SECTION, ...MAKERS])
+    }
+  })
+
+  it('lists no cloud maker’s pack among the other packs, and by category no shape of one under a category: their sections are the last of the list, each with all its shapes in the catalogue’s order', () => {
+    open()
+    expect(sections()).toEqual(BY_PACK)
+    choose('By category')
+    expect(sections()).toEqual([...CONCEPT_GROUPS, ...MAKERS])
+    for (const category of CONCEPT_GROUPS) expect(shapesOf(category).filter((shape) => makerShapes.has(shape ?? '')), category).toEqual([])
+    for (const listing of LISTINGS) {
+      choose(listing)
+      for (const pack of packGroups().filter((one) => MAKERS.includes(one.group))) expect(shapesOf(pack.group), `${listing}: ${pack.group}`).toEqual(pack.concepts.map((shape) => shape.id))
+      expect(library()?.querySelectorAll('[data-pick]'), listing).toHaveLength(CONCEPTS.length)
+    }
+  })
+
+  it('lights the name of a cloud maker’s pack and its first shape when its row is pressed, by pack and by category', () => {
+    open()
+    for (const listing of LISTINGS) {
+      choose(listing)
+      for (const { name, first } of PACKS_OFF_THE_BAR) {
+        press(nameOf(name))
+        expect([litName(), lit(), library() !== null], `${listing}: ${name}`).toEqual([name, first, true])
+      }
+    }
+  })
+
+  it('lists a typed word’s matches in a cloud maker’s pack under the pack’s name after those of AWS, which stay one section; the index counts each and greys a name with none', () => {
+    open()
+    for (const listing of LISTINGS) {
+      choose(listing)
+      type('queue')
+      const listed = sections()
+      const found = MAKERS.filter((name) => listed.includes(name))
+      expect(found.length, listing).toBeGreaterThan(0)
+      expect(listed.filter((name) => name === AWS_SECTION), listing).toEqual([AWS_SECTION])
+      expect(listed.slice(listed.indexOf(AWS_SECTION)), listing).toEqual([AWS_SECTION, ...found])
+      expect(index().slice(-1 - MAKERS.length), listing).toEqual([AWS_SECTION, ...MAKERS])
+      for (const name of [AWS_SECTION, ...MAKERS]) {
+        const matches = shapesOf(name).length
+        expect([countOf(name), nameOf(name)?.disabled], `${listing}: ${name}`).toEqual(matches > 0 ? [String(matches), false] : [null, true])
+      }
+      for (const name of found) expect(shapesOf(name).every((shape) => makerShapes.has(shape ?? '')), `${listing}: ${name}`).toBe(true)
+      type('')
+    }
+  })
+
+  it('says one quiet word over “AWS”, by pack and by category and while a word is typed; the word is no row of the index and no stop of the keys', () => {
+    open()
+    const rows = indexBar()?.querySelectorAll('button').length
+    for (const listing of LISTINGS) {
+      choose(listing)
+      for (const typed of ['', 'queue']) {
+        type(typed)
+        const [mark, ...more] = area()
+        expect([more.length, mark?.textContent, mark?.nextElementSibling], `${listing} “${typed}”`).toEqual([0, 'Cloud services', nameOf(AWS_SECTION)])
+        expect([mark?.tagName, mark?.getAttribute('tabindex'), mark?.getAttribute('role'), mark?.querySelector('button, [tabindex]')], `${listing} “${typed}”`).toEqual(['DIV', null, null, null])
+      }
+    }
+    choose('By pack')
+    expect(indexBar()?.querySelectorAll('button').length).toBe(rows)
+  })
+
+  it('lights for a typed word the shape that the list by category lit before the cloud makers’ packs stood apart, by pack and by category', () => {
+    const EVERYDAY = ['worker', 'queue', 'cache', 'durable', 'cloud', 'function', 'lambda', 's3', 'bucket', 'load balancer', 'gateway', 'service', 'storage', 'database', 'sql', 'db', 'blob', 'bus', 'vault', 'key', 'container', 'app', 'api', 'kubernetes', 'front', 'door', 'azure', 'waf', 'dns']
+    const labels = MAKER_SHAPES.map((shape) => CONCEPTS.find((concept) => concept.id === shape.id)?.label ?? '')
+    const typings = [...new Set([...MAKER_SHAPES.map((shape) => shape.name), ...labels, ...EVERYDAY])].filter((typed) => typed !== '')
+    const plain = libraryEntries(CONCEPTS, CONCEPT_GROUPS, 'tiles')
+    const litBefore = (typed: string) => {
+      const found = withTypes(searchWithAws(plain, awsForLibrary('tiles'), typed), awsTypesFound(typed, 'tiles', AWS_SECTION))
+      return found.entries[found.best]?.id ?? null
+    }
+    open()
+    for (const listing of LISTINGS) {
+      choose(listing)
+      for (const typed of typings) {
+        type(typed)
+        expect(lit(), `${listing}: “${typed}”`).toBe(litBefore(typed))
+      }
+      type('')
+    }
+  })
+})
+
 describe('the row “Show on left bar…” at the foot of the index, and the list that it opens', () => {
   const firstTick = () => packsForBar()?.querySelector<HTMLInputElement>('input[type="checkbox"]') ?? null
   const shapes = () => library()?.querySelectorAll('[data-pick]').length ?? 0
 
-  it('ends the index by pack, under “AWS”, and is no name of a section; by category it is not there', () => {
+  it('ends the index by pack, under “AWS” and the cloud makers’ packs, and is no name of a section; by category it is not there', () => {
     open()
     const buttons = [...(indexBar()?.querySelectorAll('button') ?? [])]
     expect(barRow()?.textContent).toBe('Show on left bar…')
     expect(buttons[buttons.length - 1]).toBe(barRow())
     expect(barRow()?.hasAttribute('data-section-jump')).toBe(false)
-    expect(index()).toEqual([...PACKS, AWS_SECTION])
+    expect(index()).toEqual(indexOf(BY_PACK))
     choose('By category')
     expect(barRow()).toBeNull()
     choose('By pack')
@@ -413,7 +519,7 @@ describe('a pack’s page, in place of the shapes', () => {
   it('makes the title of every pack a button named “About <pack>” by pack, and no other title: “Recently used” and every title by category are as they were', () => {
     rememberConcept('merge-queue')
     open()
-    expect(titles().map((title) => title.querySelector('button')?.getAttribute('aria-label') ?? title.textContent)).toEqual([RECENT_SECTION, ...PACKS.map((pack) => `About ${pack}`)])
+    expect(titles().map((title) => title.querySelector('button')?.getAttribute('aria-label') ?? title.textContent)).toEqual([RECENT_SECTION, ...BY_PACK.map((pack) => `About ${pack}`)])
     choose('By category')
     expect(titles().filter((title) => title.querySelector('button') !== null)).toEqual([])
   })

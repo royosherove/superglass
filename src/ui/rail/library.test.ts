@@ -13,6 +13,7 @@ import {
   groupedEntries,
   groupsOf,
   hasArtwork,
+  laidLast,
   libraryEntries,
   RECENT_SECTION,
   recentEntries,
@@ -23,6 +24,7 @@ import {
   sections,
   sectionStart,
   stepIndex,
+  withLast,
 } from './library'
 import type { LibraryEntry } from './library'
 import { packGroups } from './packGroups'
@@ -1062,5 +1064,61 @@ describe('the library by pack', () => {
   it('lights, of rows that fit alike, the one that stands first by category; with no such place the first in the list, as before', () => {
     expect(searchLibrary([row('later', 'Gate one', { rank: 5 }), row('earlier', 'Gate two', { rank: 2 })], 'gate').best).toBe(1)
     expect(searchLibrary([row('first', 'Gate one'), row('second', 'Gate two')], 'gate').best).toBe(0)
+  })
+})
+
+describe('a list with some packs laid last', () => {
+  const packs = [
+    { group: 'Second maker', concepts: [{ id: 'queue' }, { id: 'no-such-shape' }] },
+    { group: 'First maker', concepts: [{ id: 'gateway' }, { id: 'agent' }] },
+  ]
+  const apart = ['queue', 'gateway', 'agent']
+  const laid = laidLast(fixture, packs)
+
+  it('takes the shapes of those packs from their places and lays them last: pack after pack in the order given, each under its pack’s name, in the pack’s own order', () => {
+    const others = fixture.filter((entry) => !apart.includes(entry.id))
+    expect(others.length).toBeGreaterThan(0)
+    expect(laid.map((entry) => entry.id)).toEqual([...others.map((entry) => entry.id), ...apart])
+    expect(laid.slice(others.length).map((entry) => entry.under)).toEqual(['Second maker', 'First maker', 'First maker'])
+    expect(groupsOf(laid).slice(-2)).toEqual(['Second maker', 'First maker'])
+    expect(laid.slice(0, others.length).map((entry) => [entry.under, entry.group])).toEqual(others.map((entry) => [undefined, entry.group]))
+  })
+
+  it('lets every row know its place in the list it came from, and keeps a place that a row knew already', () => {
+    expect(laid.map((entry) => entry.rank)).toEqual(laid.map((entry) => fixture.findIndex((one) => one.id === entry.id)))
+    const ranked = fixture.map((entry) => ({ ...entry, rank: 100 }))
+    expect(laidLast(ranked, packs).every((entry) => entry.rank === 100)).toBe(true)
+  })
+
+  it('lights for a typed word the row that the list lit before the packs were laid last', () => {
+    for (const typed of ['agent', 'queue', 'a', 'api', 'architecture', 'stream']) {
+      const before = searchLibrary(fixture, typed)
+      const after = searchLibrary(laid, typed)
+      expect(after.entries[after.best]?.id, typed).toBe(before.entries[before.best]?.id)
+      expect(after.entries.map((entry) => entry.id).sort(), typed).toEqual(before.entries.map((entry) => entry.id).sort())
+    }
+  })
+
+  it('finds the rows of such a pack by a word of its name too, behind every row found without it', () => {
+    const found = searchLibrary(laid, 'first')
+    expect(found.entries.map((entry) => entry.id)).toEqual(['gateway', 'agent'])
+    expect(searchLibrary(fixture, 'first').entries).toEqual([])
+  })
+})
+
+describe('a search’s matches with those of some titles last', () => {
+  const laid = laidLast(fixture, [{ group: 'First maker', concepts: [{ id: 'agent' }] }])
+  const after: LibraryEntry = { ...fixture[0], id: 'after', name: 'After', group: 'Door' }
+
+  it('stand in the order they had, those under the titles after all the others, with the same closest match', () => {
+    const found = { entries: [...laid, after], best: laid.length - 1, more: 3 }
+    const ordered = withLast(found, ['First maker'])
+    expect(ordered.entries.map((entry) => entry.id)).toEqual([...laid.slice(0, -1).map((entry) => entry.id), 'after', 'agent'])
+    expect([ordered.entries[ordered.best].id, ordered.more]).toEqual(['agent', 3])
+    expect(withLast({ entries: [...laid, after], best: 0 }, ['First maker']).best).toBe(0)
+  })
+
+  it('say that nothing is closest where nothing was', () => {
+    expect(withLast({ entries: [], best: -1 }, ['First maker'])).toEqual({ entries: [], best: -1 })
   })
 })

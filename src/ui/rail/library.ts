@@ -91,9 +91,33 @@ export function groupedEntries(
   )
 }
 
+/**
+ * `entries` with the rows of `groups` taken from their places and laid last: group after group, each row under its
+ * group's name, in the group's own order. Every row knows its place in `entries`, so that a search lights the row
+ * that it lights there.
+ */
+export function laidLast(entries: readonly LibraryEntry[], groups: ReadonlyArray<{ group: string; concepts: ReadonlyArray<{ id: string }> }>): LibraryEntry[] {
+  const placed = new Map(entries.map((entry, place) => [entry.id, { ...entry, rank: entry.rank ?? place }]))
+  const last = groups.flatMap(({ group, concepts }) =>
+    concepts.flatMap(({ id }) => {
+      const entry = placed.get(id)
+      placed.delete(id)
+      return entry ? [{ ...entry, under: group }] : []
+    }),
+  )
+  return [...placed.values(), ...last]
+}
+
 /** The title an entry stands under: its pack's name in a list by pack, else its group. */
 function titleOf(entry: LibraryEntry): string {
   return entry.under ?? entry.group
+}
+
+/** A search's matches with those that stand under one of `titles` after all the others, each in the order it had; the closest match stays the closest. */
+export function withLast<Found extends { entries: LibraryEntry[]; best: number }>(found: Found, titles: readonly string[]): Found {
+  const isLast = (entry: LibraryEntry) => titles.includes(titleOf(entry))
+  const entries = [...found.entries.filter((entry) => !isLast(entry)), ...found.entries.filter(isLast)]
+  return { ...found, entries, best: entries.indexOf(found.entries[found.best]) }
 }
 
 /** True when the theme draws at least one of the entries with artwork: the library then shows pictures in a grid. */

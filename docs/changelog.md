@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- In the Library, Cloudflare services and Azure services now stand at the foot of the list of sections, right under
+  AWS, each with its count of shapes. A typed word lists their matches there too, after those of AWS.
 - Switching between the 2D and the 3D view (the keys 2 and 3) now moves the loops with the view: the way back of
   a loop rises from the floor into its arch, and its way out fades into the dashed line on the floor. Back in 2D
   the arch comes down again. If your system is set to reduce motion, the loops change at once.

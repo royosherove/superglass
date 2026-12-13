@@ -1,5 +1,5 @@
 import { History, Library, Search } from 'lucide-react'
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { KeyboardEvent } from 'react'
 import { shapeThemes } from '../../art'
 import { CONCEPT_GROUPS, CONCEPTS } from '../../model/defaults'
@@ -19,6 +19,7 @@ import {
   groupedEntries,
   groupsOf,
   hasArtwork,
+  laidLast,
   libraryEntries,
   RECENT_SECTION,
   recentEntries,
@@ -29,9 +30,10 @@ import {
   sections,
   sectionStart,
   stepIndex,
+  withLast,
 } from './library'
 import type { LibraryEntry } from './library'
-import { packGroups } from './packGroups'
+import { cloudMakerPacks, packGroups } from './packGroups'
 import { PackPage } from './PackPage'
 import { packSentenceWithCount } from './packSays'
 import { BREAK, pickRowId } from './pick'
@@ -106,12 +108,15 @@ function toPick(entry: LibraryEntry): PickEntry {
   return { id: entry.id, name: entry.name, hint: entry.hint, kind: entry.kind, fill: entry.fill, art: entry.art }
 }
 
+/** The word over the area that ends the index: AWS, then each pack of a cloud maker's services. */
+const CLOUD_AREA = 'Cloud services'
+
 /**
- * What a typing finds in the Library: the catalogue's matches, then in one last section "AWS" the services of AWS
- * and their parts, and after them the resource types of AWS CloudFormation.
+ * What a typing finds in the Library: the catalogue's matches, then in one section "AWS" the services of AWS
+ * and their parts with the resource types of AWS CloudFormation after them, and last the matches under each of `makers`.
  */
-function searchEverything(all: readonly LibraryEntry[], themeId: string, query: string) {
-  return withTypes(searchWithAws(all, awsForLibrary(themeId), query), awsTypesFound(query, themeId, AWS_SECTION))
+function searchEverything(all: readonly LibraryEntry[], themeId: string, query: string, makers: readonly string[]) {
+  return withLast(withTypes(searchWithAws(all, awsForLibrary(themeId), query), awsTypesFound(query, themeId, AWS_SECTION)), makers)
 }
 
 function LibraryPanel({ armed, close }: { armed: string | null; close: () => void }) {
@@ -121,13 +126,17 @@ function LibraryPanel({ armed, close }: { armed: string | null; close: () => voi
   // The library shows the diagram's shape theme, and follows it when it changes (from here, a hotkey, undo).
   const themeId = useShapeTheme()
   const grouping = useShapeGrouping()
+  /** The packs of cloud makers' services, which stand last either way: their sections end the list and their names the index, after AWS. */
+  const makerPacks = useMemo(() => cloudMakerPacks(), [])
+  const makers = useMemo(() => makerPacks.map((pack) => pack.group), [makerPacks])
   const all = useMemo(
-    () => (grouping === 'pack' ? groupedEntries(packGroups(), themeId) : libraryEntries(CONCEPTS, CONCEPT_GROUPS, themeId)),
-    [grouping, themeId],
+    () => laidLast(grouping === 'pack' ? groupedEntries(packGroups(), themeId) : libraryEntries(CONCEPTS, CONCEPT_GROUPS, themeId), makerPacks),
+    [grouping, themeId, makerPacks],
   )
   /** Pictures deserve room: a theme with artwork is laid out as a grid of tiles, the basic shapes as a list. */
   const grid = useMemo(() => hasArtwork(all), [all])
-  const groups = useMemo(() => groupsOf(all), [all])
+  /** The sections of the catalogue, without those that the area lists. */
+  const groups = useMemo(() => groupsOf(all).filter((group) => !makers.includes(group)), [all, makers])
   /**
    * What was picked lately, as it stood when the library opened. A pick is remembered the moment a row is
    * pressed; taking it in right away would shuffle the rows under the pointer that is still pressing.
@@ -138,10 +147,13 @@ function LibraryPanel({ armed, close }: { armed: string | null; close: () => voi
   const [query, setQuery] = useState('')
   const searching = query.trim() !== ''
   /**
-   * A search looks through AWS's services too: their matches stand in one last section, "AWS". Until something
-   * is typed the library is the catalogue alone, and nothing of AWS's is made or drawn.
+   * A search looks through AWS's services too: their matches stand in one section, "AWS", before those of the cloud
+   * makers' packs. Until something is typed the library is the catalogue alone, and nothing of AWS's is made or drawn.
    */
-  const found = useMemo(() => (searching ? searchEverything(all, themeId, query) : { ...searchLibrary(all, query), moreTypes: 0 }), [all, query, searching, themeId])
+  const found = useMemo(
+    () => (searching ? searchEverything(all, themeId, query, makers) : { ...searchLibrary(all, query), moreTypes: 0 }),
+    [all, query, searching, themeId, makers],
+  )
   /** The list as shown. A search does not repeat the recent picks: they are in the catalogue anyway. */
   const shown = useMemo(() => sections(found.entries, searching ? [] : recent), [found, recent, searching])
   const rows = useMemo(() => shown.flatMap((section) => section.rows.map((row) => row.entry)), [shown])
@@ -158,13 +170,16 @@ function LibraryPanel({ armed, close }: { armed: string | null; close: () => voi
       })),
     [shown, found, says],
   )
-  /** The index ends with "AWS": the door's count until something is typed (the row opens the door), then AWS's matches. */
+  /**
+   * The index ends with one area: "AWS", with the door's count until something is typed (the row opens the door) and
+   * then AWS's matches, and under it each cloud maker's pack.
+   */
   const index = useMemo(
     () =>
       searching
-        ? sectionIndex([...groups, AWS_SECTION], shown, recent.length > 0)
-        : [...sectionIndex(groups, shown, recent.length > 0), { group: AWS_SECTION, count: awsListed().length }],
-    [groups, shown, recent, searching],
+        ? sectionIndex([...groups, AWS_SECTION, ...makers], shown, recent.length > 0)
+        : [...sectionIndex(groups, shown, recent.length > 0), { group: AWS_SECTION, count: awsListed().length }, ...sectionIndex(makers, shown, false)],
+    [groups, makers, shown, recent, searching],
   )
 
   // Open on the armed concept when there is one (as a rule the latest pick, so the first row), else at the top.
@@ -235,7 +250,7 @@ function LibraryPanel({ armed, close }: { armed: string | null; close: () => voi
     setInstead(null)
     setQuery(text)
     // The closest match while searching; back at the top once the field is empty again.
-    highlight(text.trim() === '' ? (all.length > 0 ? 0 : -1) : searchEverything(all, themeId, text).best)
+    highlight(text.trim() === '' ? (all.length > 0 ? 0 : -1) : searchEverything(all, themeId, text, makers).best)
   }
 
   /** Brings a section to the top of the list and highlights its first row, ready for Enter. */
@@ -402,39 +417,42 @@ function LibraryPanel({ armed, close }: { armed: string | null; close: () => voi
           onScroll={indexGoesOn.measure}
         >
           {index.map((entry) => (
-            <Tooltip key={entry.group} content={says.get(entry.group)} side="right">
-              <Button
-                variant="ghost"
-                size="sm"
-                className={cx('rail-library__section', entry.group === current && 'is-current')}
-                icon={entry.group === RECENT_SECTION ? <History /> : undefined}
-                aria-current={entry.group === current ? 'true' : undefined}
-                // A section the search left empty has nowhere to jump to.
-                disabled={entry.count === 0}
-                data-section-jump={entry.group}
-                onKeyDown={(e) => {
-                  // The Right arrow on a pack's name asks for the pack's page. (Up and Down are the index's own.)
-                  if (e.key !== 'ArrowRight' || e.shiftKey || e.metaKey || e.ctrlKey || e.altKey || !says.has(entry.group)) return
-                  e.preventDefault()
-                  e.stopPropagation()
-                  openPage(entry.group, true)
-                }}
-                onClick={(e) => {
-                  if (entry.group === AWS_SECTION && !searching) {
-                    // AWS's services have a door of their own on the rail: the row opens it.
-                    close()
-                    openAwsDoor()
-                    return
-                  }
-                  jump(entry.group)
-                  // Chosen with the keyboard: carry on in the list, from the search field that drives it.
-                  if (e.detail === 0) field.current?.focus()
-                }}
-              >
-                <span className="rail-library__name">{entry.group}</span>
-                {(searching || entry.group === AWS_SECTION) && entry.count > 0 && <span className="rail-library__count">{entry.count}</span>}
-              </Button>
-            </Tooltip>
+            <Fragment key={entry.group}>
+              {entry.group === AWS_SECTION && <div className="rail-library__area">{CLOUD_AREA}</div>}
+              <Tooltip content={says.get(entry.group)} side="right">
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className={cx('rail-library__section', entry.group === current && 'is-current')}
+                  icon={entry.group === RECENT_SECTION ? <History /> : undefined}
+                  aria-current={entry.group === current ? 'true' : undefined}
+                  // A section the search left empty has nowhere to jump to.
+                  disabled={entry.count === 0}
+                  data-section-jump={entry.group}
+                  onKeyDown={(e) => {
+                    // The Right arrow on a pack's name asks for the pack's page. (Up and Down are the index's own.)
+                    if (e.key !== 'ArrowRight' || e.shiftKey || e.metaKey || e.ctrlKey || e.altKey || !says.has(entry.group)) return
+                    e.preventDefault()
+                    e.stopPropagation()
+                    openPage(entry.group, true)
+                  }}
+                  onClick={(e) => {
+                    if (entry.group === AWS_SECTION && !searching) {
+                      // AWS's services have a door of their own on the rail: the row opens it.
+                      close()
+                      openAwsDoor()
+                      return
+                    }
+                    jump(entry.group)
+                    // Chosen with the keyboard: carry on in the list, from the search field that drives it.
+                    if (e.detail === 0) field.current?.focus()
+                  }}
+                >
+                  <span className="rail-library__name">{entry.group}</span>
+                  {(searching || entry.group === AWS_SECTION || makers.includes(entry.group)) && entry.count > 0 && <span className="rail-library__count">{entry.count}</span>}
+                </Button>
+              </Tooltip>
+            </Fragment>
           ))}
           {grouping === 'pack' && (
             <div className="rail-library__foot">

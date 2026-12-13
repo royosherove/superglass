@@ -11,6 +11,7 @@ import { createDocument } from '../../model/defaults'
 import { useDoc } from '../../store/docStore'
 import { chooseShapeGrouping } from '../../store/shapeGrouping'
 import { useUI } from '../../store/uiStore'
+import { PACKS_OFF_THE_BAR } from '../../testing/makerPacks'
 import { ToolRail } from '../ToolRail'
 import { AWS_SECTION, awsIndex, awsSearched, searchAws, TYPES_DRAWN } from './aws'
 import { setAwsDoorOpen } from './awsDoorOpen'
@@ -301,7 +302,7 @@ describe('the door “AWS” in the rail', () => {
     act(() => setAwsDoorOpen(false))
     // The Library opens with no “Recently used”: nothing was picked from its own list.
     click(railButton('library'))
-    expect(libraryHeads()).toHaveLength(19)
+    expect(libraryHeads()).toHaveLength(19 + PACKS_OFF_THE_BAR.length)
     expect(library()?.querySelectorAll('[data-pick]')).toHaveLength(311)
     // Picked there, the same concept is one of the recent ones, as before.
     click(library()?.querySelector('[data-pick="bedrock"]'))
@@ -309,7 +310,7 @@ describe('the door “AWS” in the rail', () => {
     expect(recentConcepts()).toEqual(['bedrock'])
     act(() => useUI.getState().setTool('select'))
     click(railButton('library'))
-    expect(libraryHeads()).toHaveLength(20)
+    expect(libraryHeads()).toHaveLength(20 + PACKS_OFF_THE_BAR.length)
     expect(library()?.querySelectorAll('[data-pick]')).toHaveLength(312)
   })
 
@@ -337,19 +338,20 @@ describe('the Library beside the door', () => {
   const library = () => document.querySelector<HTMLElement>('.rail-library:not(.rail-library--aws)')
   const rows = () => [...(library()?.querySelectorAll<HTMLButtonElement>('[data-section-jump]') ?? [])]
 
-  it('is what it was when it opens, with one last index row “AWS” that opens the door', () => {
+  it('is what it was when it opens, with an index row “AWS” that opens the door, before the names of the cloud makers’ packs', () => {
     click(railButton('library'))
     expect(library()).not.toBeNull()
     expect(library()?.querySelectorAll('[data-pick]')).toHaveLength(311)
-    expect(library()?.querySelectorAll('[data-section]')).toHaveLength(19)
+    expect(library()?.querySelectorAll('[data-section]')).toHaveLength(19 + PACKS_OFF_THE_BAR.length)
     expect([...(library()?.querySelectorAll('[data-pick]') ?? [])].filter((tile) => /^aws-(?!context$)/.test(tile.getAttribute('data-pick') ?? ''))).toHaveLength(0)
-    const last = rows()[rows().length - 1]
-    expect(last.getAttribute('data-section-jump')).toBe(AWS_SECTION)
-    expect(last.textContent).toBe('AWS345')
-    expect(rows()).toHaveLength(20)
+    const aws = rows()[rows().length - 1 - PACKS_OFF_THE_BAR.length]
+    expect(aws.getAttribute('data-section-jump')).toBe(AWS_SECTION)
+    expect(aws.textContent).toBe('AWS345')
+    expect(rows().slice(-PACKS_OFF_THE_BAR.length).map((row) => row.getAttribute('data-section-jump'))).toEqual(PACKS_OFF_THE_BAR.map((pack) => pack.name))
+    expect(rows()).toHaveLength(20 + PACKS_OFF_THE_BAR.length)
     // The Library made its own 311 and not one look of AWS's.
     expect(asked).toEqual({ forLibrary: 0, forDoor: 0 })
-    click(last)
+    click(aws)
     // The door opens a moment later, once the Library is out of the way.
     return new Promise<void>((done) => {
       setTimeout(() => {

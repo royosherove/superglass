@@ -473,6 +473,16 @@
   color: inherit;
 }
 
+/* The index ends with one area, AWS and the packs of cloud makers' services under it: one line and a quiet word over it. */
+.rail-library__area {
+  flex: none;
+  margin-top: var(--sp-1);
+  padding: var(--sp-2) var(--sp-2) 2px;
+  border-top: 1px solid var(--line);
+  color: var(--text-faint);
+  font-size: var(--text-xs);
+}
+
 /*
  * By pack the index ends with a row that is no section, "Show on left bar…". It keeps the foot of the index's
  * room while the names roll under it, on the flyout's own colour with a line over it. It takes the index's

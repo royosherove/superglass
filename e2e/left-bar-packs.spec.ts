@@ -17,6 +17,10 @@ const GENERAL = ['Architecture', 'Flow']
 /** The packs that are no icon of the bar until they are ticked: the two general ones, Cloud, which holds only zones, and Azure services and Cloudflare services, which say that they stay off. */
 const OFF_AT_FIRST = ['Architecture', 'Azure services', 'Cloud', 'Cloudflare services', 'Flow']
 
+/** Names from A to Z, capitals and marks not counted: the order of the ticks. */
+const letters = (name: string) => name.toLowerCase().replace(/[^a-z0-9]/g, '')
+const fromAToZ = (names: readonly string[]) => [...names].sort((one, other) => (letters(one) < letters(other) ? -1 : 1))
+
 const library = (page: Page) => page.locator('.rail-library')
 const libraryButton = (page: Page) => page.locator('[data-rail="library"]')
 const icon = (page: Page, name: string) => page.locator(`[data-rail="family"][data-family="${name}"]`)
@@ -81,8 +85,8 @@ for (const { name, query } of INTERFACES) {
     await row(page).click()
     await expect(list(page).getByRole('heading', { name: 'On the left bar', exact: true })).toBeVisible()
     await expect(shapes(page)).toHaveCount(0)
-    // A tick for each pack of the index, in its order; the packs on the bar are the ticked ones.
-    expect(await ticks(page)).toEqual(packs.map((pack) => [pack, before.includes(pack)]))
+    // A tick for each pack of the index, from A to Z whatever the order of the index; the packs on the bar are the ticked ones.
+    expect(await ticks(page)).toEqual(fromAToZ(packs).map((pack) => [pack, before.includes(pack)]))
     expect((await ticks(page)).flatMap(([pack, ticked]) => (ticked ? [] : [pack]))).toEqual(OFF_AT_FIRST)
 
     await tick(page, 'Agents').uncheck()
@@ -246,7 +250,7 @@ test.describe('at 1280 by 720, where the bar and the index have more than they s
     // a part of a pixel higher: the index is not a whole number of pixels tall, and the browser rolls by whole ones.
     const rolled = await foot(page).boundingBox()
     expect(Math.round(rolled?.y ?? Number.NaN)).toBe(Math.round(stood?.y ?? 0))
-    expect(await bottom(library(page).locator('[data-section-jump="AWS"]'))).toBeLessThanOrEqual(rolled?.y ?? 0)
+    expect(await bottom(library(page).locator('[data-section-jump]').last())).toBeLessThanOrEqual(rolled?.y ?? 0)
 
     // Up from the first shape is the last one: its pack's name is brought into sight, clear of the row.
     await indexBar.evaluate((el) => (el.scrollTop = 0))
@@ -337,7 +341,9 @@ test('by category the index has no such row, the bar shows the categories whatev
   await expect(list(page)).toHaveCount(0)
   await expect(row(page)).toHaveCount(0)
   await expect(shapes(page).first()).toBeVisible()
-  const categories = (await index(page)).filter((section) => section !== 'AWS' && !GENERAL.includes(section))
+  // The names of the index above “AWS”: under it stand the packs of cloud makers, which are no categories.
+  const names = await index(page)
+  const categories = names.slice(0, names.indexOf('AWS')).filter((section) => !GENERAL.includes(section))
   expect(await icons(page)).toEqual(categories)
   expect(categories).toContain('Agents')
   await expect(page.locator('.rail__families')).toHaveAttribute('aria-label', 'Factory shapes')

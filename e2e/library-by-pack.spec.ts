@@ -18,10 +18,14 @@ const CATEGORIES = [
   'Work and code', 'CI/CD', 'Tests', 'Environments', 'Access and safety', 'Flow', 'Architecture',
 ]
 const PACKS = [
-  'Abstract bindings', 'Access and safety', 'Agent processes', 'Agents', 'Architecture', 'Azure services', 'C4 model', 'Channels', 'CI/CD', 'Cloud', 'Cloudflare services', 'Context', 'Decisions',
+  'Abstract bindings', 'Access and safety', 'Agent processes', 'Agents', 'Architecture', 'C4 model', 'Channels', 'CI/CD', 'Cloud', 'Context', 'Decisions',
   'Environments', 'Extensions', 'Flow', 'Harnesses', 'Kiro', 'Models', 'Open Factory Spec', 'People', 'Strands', 'Tests', 'Tools', 'Triggers', 'Work and code',
   'Workflows',
 ]
+/** The packs of cloud makers' services, in the order in which they join the left bar: their sections end the list either way. */
+const MAKERS = ['Cloudflare services', 'Azure services']
+/** The index beside `sections`: their names, then "AWS" and the cloud makers' packs under it. */
+const indexOf = (sections: readonly string[]) => [...sections, 'AWS', ...MAKERS]
 
 /** The left bar's icons by category: every category but the two general ones. */
 const BAR_CATEGORIES = CATEGORIES.filter((name) => name !== 'Architecture' && name !== 'Flow')
@@ -59,25 +63,25 @@ for (const { name, query } of INTERFACES) {
     await expect(words(page), 'the two words are no part of the window while the Library is closed').toHaveCount(0)
     await openLibrary(page)
     await expect(word(page, 'By pack')).toBeChecked()
-    expect(await sections(page)).toEqual(PACKS)
-    expect(await index(page)).toEqual([...PACKS, 'AWS'])
+    expect(await sections(page)).toEqual([...PACKS, ...MAKERS])
+    expect(await index(page)).toEqual(indexOf(PACKS))
     for (const pack of ['Kiro', 'Strands', 'C4 model', 'Open Factory Spec', 'Abstract bindings']) expect(CATEGORIES, pack).not.toContain(pack)
 
     await word(page, 'By category').click()
     await expect(word(page, 'By category')).toBeChecked()
     await expect(field(page), 'the keys go on in the list').toBeFocused()
-    expect(await sections(page)).toEqual(CATEGORIES)
-    expect(await index(page)).toEqual([...CATEGORIES, 'AWS'])
+    expect(await sections(page)).toEqual([...CATEGORIES, ...MAKERS])
+    expect(await index(page)).toEqual(indexOf(CATEGORIES))
 
     await reloaded(page)
     await expect(word(page, 'By category')).toBeChecked()
-    expect(await index(page)).toEqual([...CATEGORIES, 'AWS'])
+    expect(await index(page)).toEqual(indexOf(CATEGORIES))
 
     await word(page, 'By pack').click()
-    expect(await index(page)).toEqual([...PACKS, 'AWS'])
+    expect(await index(page)).toEqual(indexOf(PACKS))
     await reloaded(page)
     await expect(word(page, 'By pack')).toBeChecked()
-    expect(await sections(page)).toEqual(PACKS)
+    expect(await sections(page)).toEqual([...PACKS, ...MAKERS])
     expect(errors).toEqual([])
   })
 
@@ -133,7 +137,7 @@ test.describe('at 1280 by 720, where the index by pack has more names than room'
       expect(await indexBar(page).evaluate((el) => [el.scrollHeight, el.querySelectorAll('[data-section-jump]').length])).toEqual(rows)
 
       await word(page, 'By category').click()
-      expect(await index(page)).toEqual([...CATEGORIES, 'AWS'])
+      expect(await index(page)).toEqual(indexOf(CATEGORIES))
       expect(await goesOn(page)).toEqual([[false, false], [false, false]])
       expect(errors).toEqual([])
     })
@@ -155,7 +159,7 @@ test.describe('in a window 1200 px high, with room for the icons of the 17 categ
       await openLibrary(page)
       await word(page, 'By category').click()
       expect(await icons(page)).toEqual(BAR_CATEGORIES)
-      expect(await index(page)).toEqual([...CATEGORIES, 'AWS'])
+      expect(await index(page)).toEqual(indexOf(CATEGORIES))
       await expect(page.locator('.rail__pager')).toHaveCount(0)
       await word(page, 'By pack').click()
       expect(await icons(page)).toEqual(BAR_PACKS)
@@ -241,7 +245,7 @@ test('by keys alone: Tab goes from the search field to the two words, an arrow c
   await page.keyboard.press('ArrowRight')
   await expect(word(page, 'By category')).toBeChecked()
   await expect(field(page)).toBeFocused()
-  expect(await index(page)).toEqual([...CATEGORIES, 'AWS'])
+  expect(await index(page)).toEqual(indexOf(CATEGORIES))
   expect(errors).toEqual([])
 })
 
@@ -250,14 +254,14 @@ test('a browser that chose "By category" opens the Library by category, and its 
   const errors = await openApp(page, INTERFACES[0].query)
   await openLibrary(page)
   await expect(word(page, 'By category')).toBeChecked()
-  expect(await sections(page)).toEqual(CATEGORIES)
+  expect(await sections(page)).toEqual([...CATEGORIES, ...MAKERS])
 
   await word(page, 'By pack').click()
   await library(page).locator('[data-section-jump="Abstract bindings"]').click()
   // Up from the first row is the last one: its name is under the fold of the index until it is lit.
   await field(page).press('ArrowUp')
   const current = library(page).locator('[data-section-jump][aria-current="true"]')
-  await expect(current).toHaveAttribute('data-section-jump', 'Workflows')
+  await expect(current).toHaveAttribute('data-section-jump', MAKERS[MAKERS.length - 1])
   await expect(current).toBeInViewport({ ratio: 1 })
   expect(errors).toEqual([])
 })

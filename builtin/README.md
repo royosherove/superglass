@@ -115,7 +115,8 @@ The small file may also say `use`, when to use the pack (one line of 160 charact
 shapes go together (one line of 240). The pack's page shows both.
 
 A pack here may also say `"bar": false`: it then stays off the left bar until a person ticks it in the Library's
-list "On the left bar". And it may say `notice`, one line of 600 characters about the names of others that the
+list "On the left bar", and the Library lists it at the foot of its sections, after AWS. And it may say `notice`,
+one line of 600 characters about the names of others that the
 pack uses: the pack's page ends with it, and so does the list under [The packs](#the-packs). A pack in a
 workspace cannot say either.
 

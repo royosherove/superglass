@@ -82,6 +82,16 @@ export function barPacks(chosen: Readonly<Record<string, boolean>> = {}): PackGr
     .map(asGroup)
 }
 
+/**
+ * The packs of the services of one cloud maker each: every pack that comes with the app and whose small file says that it
+ * stays off the left bar (`"bar": false`), in the order in which they join the bar. The Library lists them last, after AWS.
+ */
+export function cloudMakerPacks(): PackGroup[] {
+  return besideRelatives(shipped())
+    .filter((pack) => pack.bar === false)
+    .map(asGroup)
+}
+
 const CATEGORIES: readonly string[] = CONCEPT_GROUPS
 
 /** Whether a pack is named as a category of the catalogue, as Agents and Harnesses are; Kiro and "C4 model" are not. */

@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { CLASSIC_THEME, shapeThemes } from '../../art'
+import { readManifest } from '../../extend/packs/manifest'
 import { CONCEPTS, SHIPPED_PACKS } from '../../model/defaults'
 import { PACKS_OFF_THE_BAR } from '../../testing/makerPacks'
 import { AWS_SECTION } from './aws'
 import { BASIC_SHAPES, factoryFamilies } from './families'
 import { RECENT_SECTION } from './library'
-import { barPacks, isGeneralPack, packGroups, packOfConcept, shownBeforeUse } from './packGroups'
+import { barPacks, cloudMakerPacks, isGeneralPack, packGroups, packOfConcept, shownBeforeUse } from './packGroups'
 
 /** The packs that ship shapes, as the Library lists them: each under its name, from A to Z. */
 const NAMES = [
@@ -201,5 +202,35 @@ describe('the packs on the left bar', () => {
       ['Architecture', 'service'],
       ['Three', 'c4-software-system'],
     ])
+  })
+})
+
+describe('the packs of cloud makers’ services, which the Library lists last', () => {
+  it('are the packs whose small file says that they stay off the left bar, in the order in which they join it, each with its shapes in the catalogue’s order', () => {
+    const makers = cloudMakerPacks()
+    expect(makers.map((pack) => [pack.pack, pack.group])).toEqual(PACKS_OFF_THE_BAR.map((pack) => [pack.folder, pack.name]))
+    expect(makers.length).toBeGreaterThan(0)
+    for (const maker of makers) expect(maker, maker.group).toEqual(packGroups().find((pack) => pack.pack === maker.pack))
+    expect(barPacks(Object.fromEntries(makers.map((pack) => [pack.pack, true]))).slice(-makers.length)).toEqual(makers)
+  })
+
+  it('gain a pack the moment its small file says so, where it would join the bar, and lose it again', () => {
+    const before = cloudMakerPacks().map((pack) => pack.group)
+    const kiro = SHIPPED_PACKS.find((pack) => pack.id === 'kiro')!
+    kiro.bar = false
+    try {
+      expect(cloudMakerPacks().map((pack) => pack.group)).toEqual(['Kiro', ...before])
+    } finally {
+      delete kiro.bar
+    }
+    expect(cloudMakerPacks().map((pack) => pack.group)).toEqual(before)
+  })
+
+  it('hold only packs that come with the app: in the small file of a pack that a person installed "bar" is a property the app does not know, and nothing is taken of it', () => {
+    const read = readManifest(JSON.stringify({ format: 'superglass-pack', version: 1, name: 'Hello pack', about: 'Three pictures to try a pack with.', release: '1.0.0', brings: { icons: { contract: 1 } }, bar: false }))
+    if (!read.ok) throw new Error(read.faults.join(' '))
+    expect([Object.keys(read.said).includes('bar'), read.said.left]).toEqual([false, ['Ignored the unknown property "bar".']])
+    const shipped = SHIPPED_PACKS.map((pack) => pack.id)
+    for (const maker of cloudMakerPacks()) expect(shipped, maker.group).toContain(maker.pack)
   })
 })

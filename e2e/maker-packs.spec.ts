@@ -10,12 +10,12 @@ import { lastNodeIds, nodeCount, openApp, stageCentre } from './helpers.ts'
  */
 
 /**
- * Each pack by its folder: the sections that stand before and after it in the Library by pack, and what three
- * everyday words lit before the pack came (the title of each row). One more pack joins by one line.
+ * Each pack by its folder, in the order in which the packs join the left bar, which is their order under "AWS" in
+ * the Library: what three everyday words lit before the pack came (the title of each row). One more pack joins by one line.
  */
-const FOLDERS: readonly { folder: string; between: readonly [string, string]; stillLit: Readonly<Record<string, string>> }[] = [
-  { folder: 'cloudflare', between: ['Cloud', 'Context'], stillLit: { worker: 'Factory worker', queue: 'Queue', cache: 'Cache' } },
-  { folder: 'azure', between: ['Architecture', 'C4 model'], stillLit: { function: 'Function', storage: 'Storage', database: 'Database' } },
+const FOLDERS: readonly { folder: string; stillLit: Readonly<Record<string, string>> }[] = [
+  { folder: 'cloudflare', stillLit: { worker: 'Factory worker', queue: 'Queue', cache: 'Cache' } },
+  { folder: 'azure', stillLit: { function: 'Function', storage: 'Storage', database: 'Database' } },
 ]
 
 const INTERFACES = [
@@ -34,11 +34,13 @@ const shapesOf = (folder: string) =>
     .map((file) => ({ id: file.replace(/\.json$/, ''), ...builtin<{ name: string; label: string; hint: string; order: number }>(`${folder}/shapes/${file}`) }))
     .sort((one, other) => one.order - other.order)
 /** Each pack with what it says of itself in the small file of its folder, its shapes and the first of them, once for each interface. */
-const CASES = FOLDERS.flatMap(({ folder, between, stillLit }) => {
+const CASES = FOLDERS.flatMap(({ folder, stillLit }) => {
   const PACK = builtin<{ name: string; about: string; use: string; together: string }>(`${folder}/superglass-pack.json`)
   const SHAPES = shapesOf(folder)
-  return INTERFACES.map((ui) => ({ ...ui, PACK, SHAPES, FIRST: SHAPES[0], STILL_LIT: stillLit, between }))
+  return INTERFACES.map((ui) => ({ ...ui, PACK, SHAPES, FIRST: SHAPES[0], STILL_LIT: stillLit }))
 })
+/** The packs in their order, each by its name with its shapes. */
+const MAKERS = FOLDERS.map(({ folder }) => ({ name: builtin<{ name: string }>(`${folder}/superglass-pack.json`).name, shapes: shapesOf(folder) }))
 
 const inHand = (page: Page): Promise<string | null> => page.evaluate(() => window.__app.useUI.getState().placing?.concept ?? null)
 const litRow = (page: Page) => page.locator('[role="dialog"] [role="option"][aria-selected="true"]')
@@ -80,7 +82,7 @@ async function typeAfterSlash(page: Page, typed: string): Promise<void> {
   await page.keyboard.type(typed)
 }
 
-for (const { name, query, PACK, SHAPES, FIRST, STILL_LIT, between } of CASES) {
+for (const { name, query, PACK, SHAPES, FIRST, STILL_LIT } of CASES) {
   for (const { name: ui, shell } of SHELLS) {
     test(`${name}, ${ui}: each shape of ${PACK.name} is taken in hand by its whole name typed after the slash, and one that is laid is its own shape under the service's name; the everyday words still light the rows that they lit`, async ({ page }) => {
       const errors = await openApp(page, `${query}&shell=${shell}`)
@@ -127,7 +129,8 @@ for (const { name, query, PACK, SHAPES, FIRST, STILL_LIT, between } of CASES) {
 
     await openLibrary(page)
     const index = await library(page).locator('[data-section-jump]').evaluateAll((rows) => rows.map((row) => row.getAttribute('data-section-jump')))
-    expect(index.slice(index.indexOf(between[0]), index.indexOf(between[1]) + 1)).toEqual([between[0], PACK.name, between[1]])
+    // The index ends with “AWS” and then the packs of cloud makers in their order: none stands above “AWS”.
+    expect(index.slice(index.indexOf('AWS'))).toEqual(['AWS', ...MAKERS.map((maker) => maker.name)])
     await library(page).locator(`[data-section-jump="${PACK.name}"]`).click()
     expect(await library(page).locator(`[data-section="${PACK.name}"] [data-pick]`).evaluateAll((tiles) => tiles.map((tile) => tile.getAttribute('data-pick')))).toEqual(SHAPES.map((shape) => shape.id))
 
@@ -163,3 +166,78 @@ for (const { name, query, PACK, SHAPES, FIRST, STILL_LIT, between } of CASES) {
     expect(errors).toEqual([])
   })
 }
+
+test('the index of the Library ends with AWS and then each cloud maker’s pack with its count, by pack and by category; by keys alone a maker’s name brings its section with its first shape lit, and a typed word lists its matches after those of AWS', async ({ page }) => {
+  const errors = await openApp(page, 'sample=tiny&mode=2d&shell=full')
+  // The one press of the pointer: every step after it is a key.
+  await openLibrary(page)
+  const names = MAKERS.map((maker) => maker.name)
+  const word = (listing: string) => page.getByRole('radiogroup', { name: 'Group shapes' }).getByRole('radio', { name: listing, exact: true })
+  /** The names of the index from “AWS” on, each with the count that it shows. */
+  const area = async () => {
+    const rows = await library(page).locator('[data-section-jump]').evaluateAll((all) => all.map((row) => [row.getAttribute('data-section-jump'), row.querySelector('.rail-library__count')?.textContent ?? null]))
+    return rows.slice(rows.findIndex(([section]) => section === 'AWS'))
+  }
+  /** The sections of the list from “AWS” on, each with the count of its shapes. */
+  const fromAws = async () => {
+    const all = await library(page).locator('[data-section]').evaluateAll((sections) => sections.map((section) => [section.getAttribute('data-section'), String(section.querySelectorAll('[data-pick]').length)]))
+    return all.slice(all.findIndex(([section]) => section === 'AWS'))
+  }
+  /** The keys from the search field to the name of the pack at `at`: Shift+Tab is on the index, End on its last row, Up walks the names. */
+  const toName = async (at: number, rowsUnder: number) => {
+    await field(page).press('Shift+Tab')
+    await page.keyboard.press('End')
+    for (let up = 0; up < names.length - 1 - at + rowsUnder; up++) await page.keyboard.press('ArrowUp')
+    await expect(library(page).locator(`[data-section-jump="${names[at]}"]`)).toBeFocused()
+  }
+
+  for (const listing of ['By pack', 'By category']) {
+    if (listing === 'By category') {
+      await page.keyboard.press('Tab')
+      await page.keyboard.press('ArrowRight')
+      await expect(word(listing)).toBeChecked()
+      await expect(field(page)).toBeFocused()
+    }
+    // By pack one row stands under the names: “Show on left bar…”.
+    const rowsUnder = listing === 'By pack' ? 1 : 0
+    const [aws, ...makers] = await area()
+    expect([aws[0], Number(aws[1]) > 0], listing).toEqual(['AWS', true])
+    expect(makers, listing).toEqual(MAKERS.map((maker) => [maker.name, String(maker.shapes.length)]))
+
+    for (const [at, maker] of MAKERS.entries()) {
+      await toName(at, rowsUnder)
+      await page.keyboard.press('Enter')
+      await expect(field(page)).toBeFocused()
+      await expect(library(page).locator('[data-section-jump][aria-current="true"]')).toHaveAttribute('data-section-jump', maker.name)
+      await expect(library(page).locator('[data-pick][data-active]')).toHaveAttribute('data-pick', maker.shapes[0].id)
+      await expect(library(page).locator(`[data-section="${maker.name}"] [data-pick]`).first()).toBeInViewport()
+      if (listing !== 'By pack') continue
+      // By pack the Right arrow on the name opens the pack's page, and Esc brings the shapes back.
+      await toName(at, rowsUnder)
+      await page.keyboard.press('ArrowRight')
+      await expect(packPage(page).getByRole('heading', { level: 3 })).toHaveText(maker.name)
+      await page.keyboard.press('Escape')
+      await expect(packPage(page)).toHaveCount(0)
+      await expect(field(page)).toBeFocused()
+    }
+
+    await page.keyboard.type('queue')
+    // The counts of the index once they stand still.
+    let last = ''
+    await expect.poll(async () => {
+      const now = JSON.stringify(await area())
+      const still = now === last
+      last = now
+      return still
+    }).toBe(true)
+    const listed = await fromAws()
+    expect(listed.map(([section]) => section), listing).toEqual(['AWS', ...names.filter((name) => listed.some(([section]) => section === name))])
+    expect(listed.length, listing).toBeGreaterThan(1)
+    const counts = new Map(listed.map(([section, count]) => [section, count]))
+    expect(await area(), listing).toEqual(['AWS', ...names].map((name) => [name, counts.get(name) ?? null]))
+    // The first Esc clears what was typed.
+    await page.keyboard.press('Escape')
+    await expect(field(page)).toHaveValue('')
+  }
+  expect(errors).toEqual([])
+})

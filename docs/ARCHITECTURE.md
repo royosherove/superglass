@@ -2074,7 +2074,9 @@ of its tool line shows the same families (4.28), and "Classic bars here" brings 
   "agent" and Enter is Agent loop, not the zone Agent runtime.
   Its sections are the packs that ship shapes, each under its name (`packGroups.ts`: from A to Z by their names,
   capitals and marks not counted), or the categories: "By pack" and "By category" beside the search field
-  choose, and the browser keeps the choice (`src/store/shapeGrouping.ts`). By pack a pack's name is a search
+  choose, and the browser keeps the choice (`src/store/shapeGrouping.ts`). Either way the packs of cloud makers'
+  services, those whose small file says `"bar": false`, stand last, after AWS (`cloudMakerPacks`), under one line
+  and the words Cloud services. By pack a pack's name is a search
   word too, the weakest one. Where the list by category finds a shape, both lists highlight the same row; a
   shape found only by its pack's name is highlighted only where no shape is found without one (`rank` and
   `closer` in `library.ts`). By pack, a pack says what it is where its name is met: the kit's tooltip on its
