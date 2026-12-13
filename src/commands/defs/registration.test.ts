@@ -656,8 +656,12 @@ const KEYS: Record<string, string[]> = {
   'settings.scrollByDevice': [],
   'file.openInTab': ['Shift+Mod+O'],
   'tabs.new': ['Alt+Mod+T'],
-  // No key until one is tried on a Mac: there the browser's chord with Alt closes the browser's other tabs.
-  'tabs.close': [],
+  // Not the browser's chord with Alt: on a Mac that one closes every window of the app.
+  'tabs.close': ['Alt+Shift+W'],
+  'tabs.closeOthers': [],
+  'tabs.closeRight': [],
+  'tabs.pin': [],
+  'tabs.unpin': [],
   'tabs.next': ['Alt+Mod+PageDown'],
   'tabs.previous': ['Alt+Mod+PageUp'],
   // AltGr and a digit reaches the app as Alt+Mod+<digit>: these nine are never allowed in a text field (src/ui/docTabs/commands.test.ts).

@@ -2,9 +2,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { artworkFor } from '../art/registry'
 import { Rng } from '../sim/rng'
 import { createDocument, createLayer, createNode } from './defaults'
+import { nodeBaseY, shapeBoxes } from './geometry'
 import { gapAbove, layerHeights, ROOM_AIR, ROOM_FULL_FROM, USUAL_REACH } from './layerRoom'
 import { layerElevation, layerStorey } from './layers'
 import { nodeStandingHeight } from './nodeStanding'
+import { asDrawn, withStageGaps } from './stageGaps'
 import type { ArchDocument, ID, NodeItem } from './types'
 
 vi.mock('../art/registry', async (original) => {
@@ -323,5 +325,96 @@ describe('the storey of a layer', () => {
 
   it('is 0 for a layer that is not there', () => {
     expect(layerStorey(layered(), 'nowhere')).toBe(0)
+  })
+})
+
+/* ------------------------------------------------------------------------------- room that a stack carries */
+
+/** The drawing at another Spread. */
+const spreadTo = (doc: ArchDocument, spread: number): ArchDocument => ({ ...doc, settings: { ...doc.settings, layerSpacing: spread } })
+
+describe('the room under a layer that a stack carries', () => {
+  it('raises that layer and every layer above it by the same, and leaves every layer beneath where it stood', () => {
+    expect(stands(withStageGaps(layered(), { services: 120 }))).toEqual([-240, 120, 360])
+    expect(stands(withStageGaps(layered(), { experience: 50 }))).toEqual([-240, 0, 290])
+    expect(stands(withStageGaps(layered(), { services: 120, experience: 50 }))).toEqual([-240, 120, 410])
+  })
+
+  it('is none under the lowest layer, whichever layer is the ground layer, and none in a stack of one layer', () => {
+    const doc = withStageGaps(layered(), { services: 120 })
+    const [data, services, experience] = doc.layers
+    expect(stands({ ...doc, layers: [services, data, experience] })).toEqual([0, 240, 480])
+    expect(stands({ ...doc, layers: [services] })).toEqual([0])
+    expect(stands({ ...doc, groundLayerId: 'data' })).toEqual([0, 360, 600])
+    expect(stands(withStageGaps(layered(), { data: 500 }))).toEqual([-240, 0, 240])
+  })
+
+  it('adds to the room that a tall shape beneath it needs', () => {
+    const doc = tall(layered(), 'cache', 300)
+    expect(stands(doc)).toEqual([-240, 84, 324])
+    expect(stands(withStageGaps(doc, { services: 100 }))).toEqual([-240, 184, 424])
+    expect(stands(withStageGaps(doc, { experience: 100 }))).toEqual([-240, 84, 424])
+  })
+
+  it('counts in full from a Spread of 80 up, in proportion under it and not at all at 0, and is there again when the Spread is back', () => {
+    const doc = withStageGaps(layered(), { services: 200 })
+    expect(stands(doc)).toEqual([-240, 200, 440])
+    expect(stands(spreadTo(doc, ROOM_FULL_FROM))).toEqual([-80, 200, 280])
+    expect(stands(spreadTo(doc, 40))).toEqual([-40, 100, 140])
+    expect(stands(spreadTo(doc, 0)).every((height) => height === 0)).toBe(true)
+    expect(stands(doc)).toEqual([-240, 200, 440])
+  })
+
+  it('stays under the id of its layer through a reorder, and under a layer whose eye is closed and that is locked', () => {
+    const doc = withStageGaps(layered(), { experience: 100 })
+    const [data, services, experience] = doc.layers
+    expect(stands({ ...doc, layers: [data, experience, services] })).toEqual([-480, -140, 100])
+    expect(stands({ ...doc, layers: [experience, data, services] })).toEqual([-480, -240, 0])
+    expect(stands({ ...doc, layers: [data, services, { ...experience, visible: false, locked: true }] })).toEqual([-240, 0, 340])
+  })
+
+  it('counts nothing for a layer that is not in the stack', () => {
+    const doc = withStageGaps(layered(), { experience: 100 })
+    expect(stands({ ...doc, layers: doc.layers.slice(0, 2) })).toEqual([-240, 0])
+  })
+
+  it('answers one list of shapes without room, with it, with other room and without again, each time by its own heights', () => {
+    const doc = layered()
+    expect(stands(doc)).toEqual([-240, 0, 240])
+    expect(stands(withStageGaps(doc, { services: 120 }))).toEqual([-240, 120, 360])
+    expect(stands(withStageGaps(doc, { services: 300 }))).toEqual([-240, 300, 540])
+    expect(stands(asDrawn(withStageGaps(doc, { services: 300 })))).toEqual([-240, 0, 240])
+    expect(stands(doc)).toEqual([-240, 0, 240])
+  })
+
+  it('asks no shape again when the room changes', () => {
+    const { doc, walks } = watched(layered())
+    Object.freeze(doc.nodes)
+    expect(stands(doc)).toEqual([-240, 0, 240])
+    for (const room of [120, 300, 0]) stands(withStageGaps(doc, { services: room }))
+    expect(stands(withStageGaps(doc, { services: 120 }))).toEqual([-240, 120, 360])
+    expect(walks()).toBe(1)
+  })
+
+  it('shares one table between two documents with equal room in two records', () => {
+    const doc = layered()
+    const one = withStageGaps(doc, { services: 120 })
+    const other = withStageGaps(doc, { services: 120, data: 7 })
+    expect(layerHeights(one, 240)).toBe(layerHeights(other, 240))
+    expect(layerHeights(one, 240)).not.toBe(layerHeights(doc, 240))
+  })
+
+  it('is in what layerElevation, nodeBaseY and shapeBoxes answer', () => {
+    const doc = withStageGaps(layered(), { experience: 100 })
+    expect(layerElevation(doc, 'experience')).toBe(340)
+    expect(nodeBaseY(doc, doc.nodes.shopper)).toBe(340)
+    expect(shapeBoxes(doc, [doc.nodes.api, doc.nodes.shopper]).map((box) => box.min.y)).toEqual([0, 340])
+  })
+
+  it('leaves the gap above a layer, which the shapes and the Spread make, as it is', () => {
+    const doc = tall(layered(), 'cache', 300)
+    const raised = withStageGaps(doc, { services: 100, experience: 100 })
+    for (const { id } of doc.layers) expect(gapAbove(raised, id)).toBe(gapAbove(doc, id))
+    expect(gapAbove(raised, 'data')).toBe(324)
   })
 })

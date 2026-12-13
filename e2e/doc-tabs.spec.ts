@@ -487,8 +487,8 @@ test('by the keyboard alone: F6 and Tab reach the strip, Left and Right go to th
       const el = document.activeElement
       return { inTop: el !== document.body && el?.closest('.app__top') !== null, onTab: el?.getAttribute('role') === 'tab' && el.closest('.doc-tabs') !== null, says: (el?.getAttribute('aria-label') ?? el?.textContent ?? '').slice(0, 30) }
     })
-  // From the stage ONE F6 is the menu bar. It moves the keyboard a moment after the key, so the case waits for it
-  // to land: a second F6 pressed meanwhile goes on to the next part of the window, past the strip.
+  // From the stage ONE F6 is the menu bar: the case sees the keyboard there, as a person does, before it walks on
+  // with Tab. A second F6 goes on to the next part of the window, past the strip.
   await page.keyboard.press('F6')
   await expect.poll(async () => (await keyboardIs()).inTop).toBe(true)
   const walked: string[] = []

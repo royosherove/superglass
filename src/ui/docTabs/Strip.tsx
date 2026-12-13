@@ -1,18 +1,20 @@
-import { Plus, X } from 'lucide-react'
-import { useRef } from 'react'
+import { Pin, Plus, X } from 'lucide-react'
+import { useRef, useState } from 'react'
 import type { KeyboardEvent, MouseEvent } from 'react'
 import { commandUnavailable } from '../../commands/meta'
 import { formatChord, getCommand, isEnabled, runCommand } from '../../commands/registry'
 import { hasOtherTabs, namesOnStrip, TABS_WITH_A_KEY } from '../../docTabs/tabs'
 import type { Tab } from '../../docTabs/tabs'
-import { closeLabel, goesToIt, KEPT, landingRule, STRIP_KEYS, STRIP_NAME, TITLE } from '../../docTabs/words'
+import { closeLabel, goesToIt, KEPT, landingRule, PINNED, STRIP_KEYS, STRIP_NAME, TAB_MENU, TITLE } from '../../docTabs/words'
 import { tabSaid } from '../../flags/words'
 import { useKeeping } from '../../persistence/status'
 import { useRemote } from '../../remote/status'
 import { useDoc } from '../../store/docStore'
 import { flagCount, useFlags } from '../../store/flags'
 import { useUI } from '../../store/uiStore'
-import { Tooltip } from '../kit'
+import { ContextMenu, Tooltip } from '../kit'
+import type { Box } from '../kit/placement'
+import { boxOf } from '../kit/useFloating'
 import { goToId, MOD_KEY, TABS } from './commands'
 import './docTabs.css'
 import { FlagPlate } from './FlagPlate'
@@ -21,6 +23,7 @@ import { closeTab, keptOnPageOnly } from './openTabs'
 import { useDocTabs } from './store'
 import type { Kept } from './store'
 import { bringToFront } from './swap'
+import { tabMenuItems } from './tabMenu'
 import { hasChangesToLose } from './taken'
 
 /**
@@ -33,6 +36,7 @@ import { hasChangesToLose } from './taken'
  * colour where they are in the page's memory alone), its name, on a tab that is not in front the number of
  * changes by others that are still flagged in its diagram (./FlagPlate.tsx; in front the count on the stage says
  * it), and beside it a cross, which the only tab does not have (the last tab never closes); after the last tab, "+".
+ * A pinned tab is as wide as a tab at its narrowest, shows the sign of a pin before its name and has no cross.
  * The dot and the number are drawn; a screen reader is given the tooltip's sentences of where the diagram is
  * kept and of how many changes are flagged.
  *
@@ -40,6 +44,9 @@ import { hasChangesToLose } from './taken'
  * the keyboard the strip is one Tab stop: Left and Right go to the next tab (and to "+"), Delete closes: one press, one tab,
  * and where that leaves the one tab that never closes, the keyboard is the stage's again and the same hand's
  * next Delete deletes no shape (./lastDelete.ts).
+ *
+ * A right click on a tab opens that tab's menu (./tabMenu.ts) under it, and the tab stays where it is. With the
+ * keyboard on a tab the keys that open the stage's right-click menu open it: they ask what has the keyboard first.
  */
 
 /** What the strip shows of one tab. */
@@ -85,6 +92,7 @@ export function DocTabs() {
   useKeeping((s) => s.recent)
   const runs = useFlags((s) => s.runs)
   const stops = useRef<Array<HTMLButtonElement | null>>([])
+  const [menu, setMenu] = useState<{ key: string; x: number; y: number; tab: Box | null } | null>(null)
 
   const names = namesOnStrip(strip.tabs.map((tab) => (tab.key === strip.front ? frontName : (kept[tab.key]?.doc.name ?? ''))))
   const shown: Shown[] = strip.tabs.map((tab, i) => {
@@ -119,12 +127,23 @@ export function DocTabs() {
 
   return (
     <div className="doc-tabs" role="tablist" aria-label={STRIP_NAME}>
-      {shown.map(({ tab, name, mark, kept: where, flags }, i) => {
+      {shown.map(({ tab, name, mark, kept: keptWhere, flags }, i) => {
         const inFront = tab.key === strip.front
+        const pinned = tab.pinned === true
+        const where = pinned ? `${keptWhere} ${PINNED}` : keptWhere
         const flagged = flags > 0 ? tabSaid(flags) : ''
         const key = i < TABS_WITH_A_KEY ? getCommand(goToId(i + 1))?.keys?.[0] : undefined
         return (
-          <div key={tab.key} className="doc-tabs__tab" data-front={inFront || undefined}>
+          <div
+            key={tab.key}
+            className="doc-tabs__tab"
+            data-front={inFront || undefined}
+            data-pinned={pinned || undefined}
+            onContextMenu={(event) => {
+              event.preventDefault()
+              setMenu({ key: tab.key, x: event.clientX, y: event.clientY, tab: boxOf(event.currentTarget) })
+            }}
+          >
             <Tooltip
               side="bottom"
               content={
@@ -153,12 +172,13 @@ export function DocTabs() {
                 }}
                 onKeyDown={(event) => onKeyDown(event, i)}
               >
+                {pinned && <Pin className="doc-tabs__pin" size={12} aria-hidden="true" />}
                 {mark !== 'none' && <span className="doc-tabs__dot" data-mark={mark} aria-hidden="true" />}
                 <span className="doc-tabs__label">{name}</span>
                 {flags > 0 && <FlagPlate count={flags} />}
               </button>
             </Tooltip>
-            {closes && (
+            {closes && !pinned && (
               <button
                 type="button"
                 className="doc-tabs__close"
@@ -200,6 +220,7 @@ export function DocTabs() {
           <Plus size={14} aria-hidden="true" />
         </button>
       </Tooltip>
+      <ContextMenu items={menu ? tabMenuItems(menu.key) : []} position={menu} onClose={() => setMenu(null)} label={TAB_MENU.name} clearOf={menu?.tab} />
     </div>
   )
 }

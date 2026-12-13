@@ -1340,3 +1340,114 @@ test('a row carried in 3D lands on the layer in hand', async ({ page }) => {
   expect([await ui<string>(page, 'viewMode'), await page.evaluate((id) => window.__app.useDoc.getState().doc.nodes[id].layerId as string, landed), await handAndMenus(page)], 'in 3D, on the layer in hand, and nothing is left in the hand').toEqual(['3d', layer, ['select', null, null, 0]])
   expect(errors).toEqual([])
 })
+
+/*
+ * A TEXT ON A DRAWING THAT IS SEEN WHOLE. A free text is nothing but its words, drawn at their size in the
+ * drawing's units, and the field they are typed in is never under 11 px: so a text lands as large as its words
+ * read where it is dropped (src/scene/interaction/newText.ts), and what was typed in the field stands on the
+ * drawing at that size when the field closes. By “Text” and by the key T, with a real press on the drawing and
+ * real keys, in a window as large as a laptop's: on the example as a first visit opens it (in 3D, the whole of
+ * it in sight) and flat, and on an empty drawing flat and in 3D; and by the key in the classic UI, which drops
+ * a text by the same rule.
+ */
+const WORDS_TYPED = 'Hello there'
+/** How tall the words of a text that was just dropped stand on the page at the least, in px (`NEW_TEXT_PX` of src/scene/interaction/newText.ts). */
+const NEW_TEXT_PX = 16
+/** The two ways a text comes into the hand where the tool line stands. */
+const BOTH_ROADS = ['“Text”', 'the key T'] as const
+/** The field of a shape's words on the drawing, around what is typed in it. */
+const WORDS_FIELD = '[data-testid="label-editor"]'
+const selected = (page: Page) => page.evaluate(() => window.__app.useUI.getState().selection.nodeIds as string[])
+const wordsOf = (page: Page, id: string) => page.evaluate((nodeId) => (window.__app.useDoc.getState().doc.nodes[nodeId] as { label: string } | undefined)?.label ?? null, id)
+
+/**
+ * How tall the words of a text stand on the page, in px: the size of its font in the drawing's units, by the px
+ * that one unit facing the reader takes where the stage draws the text.
+ */
+const lettersOnPage = (page: Page, id: string): Promise<number> =>
+  page.evaluate((nodeId) => {
+    const { useDoc, bridge } = window.__app
+    const node = useDoc.getState().doc.nodes[nodeId] as { style: { fontSize: number } }
+    const { camera, scene, gl } = bridge.root!
+    camera.updateMatrixWorld()
+    const rect = gl.domElement.getBoundingClientRect()
+    const at = scene.getObjectByName(`node:${nodeId}`)!.getWorldPosition(camera.position.clone())
+    const above = camera.position.clone().set(0, 1, 0).applyQuaternion(camera.quaternion).add(at)
+    const [a, b] = [at.project(camera), above.project(camera)]
+    return node.style.fontSize * Math.hypot(((b.x - a.x) / 2) * rect.width, ((b.y - a.y) / 2) * rect.height)
+  }, id)
+
+test.describe('a text on a drawing that is seen whole', () => {
+  test.use({ viewport: { width: 1440, height: 900 } })
+
+  for (const [drawing, query, empty, roads] of [
+    ['the example as it opens, in 3D', 'shell=lean', false, BOTH_ROADS],
+    ['the example, flat', 'shell=lean&mode=2d', false, BOTH_ROADS],
+    ['an empty drawing, flat', 'shell=lean&mode=2d', true, BOTH_ROADS],
+    ['an empty drawing in 3D', 'shell=lean&mode=3d', true, BOTH_ROADS],
+    // The classic UI has no tool line: there the key alone, on the example as it opens.
+    ['the example in the classic UI', 'shell=full', false, ['the key T']],
+  ] as const)
+    for (const road of roads)
+      test(`${road} and a press on ${drawing}: one text more, alone selected, its field open; the words typed read in the field and stand as tall on the drawing after Return; two Undos take the words and then the text`, async ({ page }, testInfo) => {
+        const errors = await opened(page, query)
+        if (empty) await emptied(page)
+        const shapes = await nodeCount(page)
+        const spot = await spotOf(page, 0.22, 0.3)
+        await page.mouse.move(spot.x - 60, spot.y - 40, { steps: 3 })
+        if (road === 'the key T') await page.keyboard.press('t')
+        else await press(page, tool(page, TEXT))
+        await expect.poll(() => ui<{ kind?: string } | null>(page, 'placing'), { message: 'a text is in the hand' }).toEqual({ kind: 'text' })
+
+        await page.mouse.move(spot.x, spot.y, { steps: 5 })
+        await page.mouse.down()
+        await page.mouse.up()
+        await expect.poll(() => nodeCount(page), { message: 'the press lands one shape' }).toBe(shapes + 1)
+        const [landed] = await lastNodeIds(page, 1)
+        await expect(page.locator(NAME)).toBeFocused()
+        expect(
+          [await page.evaluate((id) => window.__app.useDoc.getState().doc.nodes[id].kind as string, landed), await selected(page), (await ui<{ id: string } | null>(page, 'editing'))?.id, await inHand(page)],
+          'a text, alone selected, its field open, and the hand is empty',
+        ).toEqual(['text', [landed], landed, 'select'])
+
+        await page.keyboard.type(WORDS_TYPED)
+        await expect(page.locator(NAME)).toHaveValue(WORDS_TYPED)
+        await viewAtRest(page)
+        const field = await page.locator(WORDS_FIELD).evaluate((box) => ({ small: box.hasAttribute('data-cramped'), px: Number.parseFloat(getComputedStyle(box).fontSize) }))
+        // The three sizes are read to the end, so that a failure says all of them.
+        expect.soft(field.small, 'the field is the text’s own size, not a small field that stands in for it').toBe(false)
+        expect.soft(field.px, 'the letters of the field, in px').toBeGreaterThanOrEqual(NEW_TEXT_PX)
+
+        await page.keyboard.press('Enter')
+        await expect.poll(() => wordsOf(page, landed), { message: 'Return keeps the words' }).toBe(WORDS_TYPED)
+        await viewAtRest(page)
+        expect.soft(await lettersOnPage(page, landed), 'the letters on the drawing, in px').toBeGreaterThanOrEqual(NEW_TEXT_PX)
+        expect([await selected(page), await ui<unknown>(page, 'editing')], 'the text is still selected and its field is closed').toEqual([[landed], null])
+        await page.screenshot({ path: testInfo.outputPath(`text-landed-${road === 'the key T' ? 'by-key' : 'by-button'}-${drawing.replace(/[^a-z0-9]+/gi, '-')}.png`) })
+
+        await page.keyboard.press('ControlOrMeta+z')
+        await expect.poll(() => wordsOf(page, landed), { message: 'the first Undo takes the words' }).not.toBe(WORDS_TYPED)
+        expect(await nodeCount(page)).toBe(shapes + 1)
+        await page.keyboard.press('ControlOrMeta+z')
+        await expect.poll(() => nodeCount(page), { message: 'the second Undo takes the text' }).toBe(shapes)
+        expect(errors).toEqual([])
+      })
+
+  test('Esc with a text in the hand puts it down: no button of the line is lit, and a press on the drawing lands nothing', async ({ page }) => {
+    const errors = await opened(page, 'shell=lean')
+    const shapes = await nodeCount(page)
+    const spot = await spotOf(page, 0.22, 0.3)
+    await page.mouse.move(spot.x - 60, spot.y - 40, { steps: 3 })
+    await page.keyboard.press('t')
+    await expect.poll(() => lit(page), { message: 'T lights “Text”' }).toEqual([false, false, true])
+    await page.keyboard.press('Escape')
+    await expect.poll(() => handAndMenus(page), { message: 'Esc puts the text down' }).toEqual(['select', null, null, 0])
+    expect(await lit(page)).toEqual([false, false, false])
+    await page.mouse.move(spot.x, spot.y, { steps: 5 })
+    await page.mouse.down()
+    await page.mouse.up()
+    await settled(page)
+    expect([await nodeCount(page), await ui<unknown>(page, 'editing')], 'nothing landed and no field is open').toEqual([shapes, null])
+    expect(errors).toEqual([])
+  })
+})

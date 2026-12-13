@@ -26,6 +26,7 @@ import { PUT_IN } from '../../ui/putIn/commands'
 import { EDIT_OPTIONS } from '../../ui/shapeOptions/commands'
 import { TURN_INTO } from '../../ui/turnInto/commands'
 import { screenToPlane } from '../bridge'
+import { newTextLook } from '../interaction/newText'
 import { canvasRows } from './canvasRows'
 import { diagramPlace, quoteName } from './diagramPlace'
 import { connectorsOf, LINK_ROLES, roleInForce, writeRole } from './linkRole'
@@ -341,7 +342,9 @@ export function addShapeAt(kind: ShapeKind, at: Point): ID | null {
     return null
   }
   const grid = doc.settings.snapToGrid ? doc.settings.gridSize : 0
-  const id = useDoc.getState().addNode({ kind, layerId: layer.id, x: snap(hit.x, grid), z: snap(hit.z, grid) })
+  const spot = { x: snap(hit.x, grid), z: snap(hit.z, grid) }
+  // A free text is as large as its words read at that spot, as one dropped with the place tool is.
+  const id = useDoc.getState().addNode({ kind, layerId: layer.id, ...spot, ...newTextLook({ kind }, layer.id, spot) })
   // As when a shape is dropped any other way: an armed tool has done its job.
   if (ui.tool !== 'select') ui.setTool('select')
   ui.select({ nodeIds: [id] })

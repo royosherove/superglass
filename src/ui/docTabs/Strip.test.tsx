@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { splitDefs } from '../../commands/meta'
 import { registerCommands, runCommand, unregisterCommands } from '../../commands/registry'
 import { MAX_TABS } from '../../docTabs/tabs'
-import { KEPT, STRIP_NAME, TITLE, WHY_NOT } from '../../docTabs/words'
+import { KEPT, PINNED, STRIP_NAME, TAB_MENU, TITLE, WHY_NOT } from '../../docTabs/words'
 import { tabSaid } from '../../flags/words'
 import { shutdownPersistence } from '../../persistence'
 import { removeRecent } from '../../persistence/recent'
@@ -14,6 +14,7 @@ import { diagram, edit } from '../../persistence/testing/app'
 import { useDoc } from '../../store/docStore'
 import { clearFlag, clearFlags, flagsOf, noteOutsideChange, useFlags } from '../../store/flags'
 import { useUI } from '../../store/uiStore'
+import { holderAnswers } from '../../scene/overlay/menuByKey'
 import { listenWhileFlagged } from '../flags/listen'
 import { docTabCommands, TABS } from './commands'
 import { useDocTabs } from './store'
@@ -364,5 +365,127 @@ describe('the number of flagged changes on a tab that is not in front', () => {
     await doing(() => void open(diagram('Example')))
     expect(plates()).toEqual(['99+', ''])
     expect(keptWhere()[0]).toBe(`${keptOf('Big')} ${tabSaid(120)}`)
+  })
+})
+
+describe('a right click on a tab', () => {
+  const menuRows = () => [...document.querySelectorAll<HTMLElement>('[role="menu"] [data-menu-command]')]
+  const rowOf = (command: string) => menuRows().find((row) => row.getAttribute('data-menu-command') === command)
+  /** The right button's event as the browser sends it; says whether the app took it from the browser. */
+  const rightClick = (target: Element): boolean => {
+    const event = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 40, clientY: 12 })
+    act(() => void target.dispatchEvent(event))
+    return event.defaultPrevented
+  }
+  const three = async () => {
+    await doing(() => void open(diagram('First')))
+    for (const name of ['Plan', 'Costs', 'Roadmap']) {
+      await doing(() => {
+        useDocTabs.setState({ next: 'tab' })
+        open(diagram(name))
+      })
+    }
+    expect(names()).toEqual(['First', 'Plan', 'Costs', 'Roadmap*'])
+  }
+
+  it('opens the menu of that tab in place of the browser’s, on its name and on its cross alike, and the tab in front stays in front', async () => {
+    await three()
+    expect(rightClick(tabs()[1])).toBe(true)
+    expect(menuRows().map((row) => row.getAttribute('data-menu-command'))).toEqual([TABS.new, TABS.pin, TABS.close, TABS.closeOthers, TABS.closeRight])
+    expect(document.querySelector('[role="menu"]')?.getAttribute('aria-label')).toBe(TAB_MENU.name)
+    expect(names()).toEqual(['First', 'Plan', 'Costs', 'Roadmap*'])
+    expect(rightClick(crosses()[2])).toBe(true)
+    await doing(() => rowOf(TABS.closeRight)?.click())
+    expect(names()).toEqual(['First', 'Plan', 'Costs*'])
+  })
+
+  it('closes the tab it was opened on by its row “Close”, and the menu has gone', async () => {
+    await three()
+    rightClick(tabs()[1])
+    await doing(() => rowOf(TABS.close)?.click())
+    expect(names()).toEqual(['First', 'Costs', 'Roadmap*'])
+    expect(menuRows()).toEqual([])
+  })
+
+  it('is the browser’s own on “+” and on the strip’s empty room: no menu of the app opens there', async () => {
+    await three()
+    expect(rightClick(plus()!)).toBe(false)
+    expect(rightClick(strip()!)).toBe(false)
+    expect(menuRows()).toEqual([])
+  })
+
+  it('opens by the keys of the stage’s right-click menu for the tab that has the keyboard: the tab answers the question that those keys ask first', async () => {
+    await three()
+    act(() => tabs()[3].focus())
+    let answered = false
+    act(() => {
+      answered = holderAnswers(document.activeElement)
+    })
+    expect(answered).toBe(true)
+    await doing(() => rowOf(TABS.closeOthers)?.click())
+    expect(names()).toEqual(['Roadmap*'])
+  })
+
+  it('gives the keyboard back to the tab whose menu the keys opened once Escape closes it, also where the strip drew that tab anew while the menu stood open; a row that pins the tab leaves the keyboard on it', async () => {
+    await three()
+    const menu = () => document.querySelector<HTMLElement>('[role="menu"]')
+    act(() => tabs()[3].focus())
+    act(() => void holderAnswers(document.activeElement))
+    expect(document.activeElement).toBe(menu())
+    // The diagram in front gets its first change: its tab is drawn anew, with the dot.
+    await doing(() => void edit())
+    expect(marks()).toEqual(['none', 'none', 'none', 'changes'])
+    act(() => void key(menu()!, 'Escape'))
+    expect(menu()).toBeNull()
+    expect(document.activeElement).toBe(tabs()[3])
+    act(() => void holderAnswers(document.activeElement))
+    await doing(() => rowOf(TABS.pin)?.click())
+    expect(names()).toEqual(['Roadmap*', 'First', 'Plan', 'Costs'])
+    expect(document.activeElement).toBe(tabs()[0])
+  })
+
+  it('greys the rows that close on the only tab, each with its reason', () => {
+    rightClick(tabs()[0])
+    for (const command of [TABS.close, TABS.closeOthers, TABS.closeRight]) {
+      expect(rowOf(command)?.getAttribute('aria-disabled'), command).toBe('true')
+      expect(rowOf(command)?.textContent, command).toContain(WHY_NOT.oneTab)
+    }
+    expect(rowOf(TABS.new)?.getAttribute('aria-disabled')).toBeNull()
+  })
+})
+
+describe('a pinned tab', () => {
+  const pinSigns = () => tabs().map((tab) => tab.querySelector('.doc-tabs__pin') !== null)
+  const boxes = () => [...host.querySelectorAll<HTMLElement>('.doc-tabs__tab')]
+  const two = async () => {
+    await doing(() => void open(diagram('First')))
+    await doing(() => {
+      useDocTabs.setState({ next: 'tab' })
+      openChanged('Plan')
+    })
+    expect(names()).toEqual(['First', 'Plan*'])
+  }
+
+  it('stands first with the sign of a pin before its name and no cross, keeps its dot of changes, and says “Pinned.” after where its diagram is kept', async () => {
+    await two()
+    await doing(() => void runCommand(TABS.pin))
+    expect(names()).toEqual(['Plan*', 'First'])
+    expect(pinSigns()).toEqual([true, false])
+    expect(boxes().map((box) => box.getAttribute('data-pinned'))).toEqual(['true', null])
+    expect(boxes().map((box) => box.querySelector('.doc-tabs__close') !== null)).toEqual([false, true])
+    expect(marks()).toEqual(['changes', 'none'])
+    expect(keptWhere()).toEqual([`${KEPT.inFront} ${PINNED}`, KEPT.noChanges])
+    // The sign is drawn, not read out: the tab's sentence says it.
+    expect(tabs()[0].querySelector('.doc-tabs__pin')?.getAttribute('aria-hidden')).toBe('true')
+  })
+
+  it('closes as any tab does by a middle click and by Delete on the strip, and has its cross again once it is let go', async () => {
+    await two()
+    await doing(() => void runCommand(TABS.pin))
+    await doing(() => void runCommand(TABS.unpin))
+    expect(crosses()).toHaveLength(2)
+    await doing(() => void runCommand(TABS.pin))
+    await doing(() => void tabs()[0].dispatchEvent(new MouseEvent('auxclick', { bubbles: true, cancelable: true, button: 1 })))
+    expect(names()).toEqual(['First*'])
   })
 })

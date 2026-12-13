@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { afterClosing, hasOtherTabs, isFull, MAX_TABS, namesOnStrip, oneTab, stripWith, tabBeside, tabOf, withDrawingInFront, withFront, withNewTab, withoutTab, withTabAt } from './tabs'
+import { afterClosing, closedWith, hasOtherTabs, isFull, isPinned, MAX_TABS, namesOnStrip, oneTab, stripWith, tabBeside, tabOf, withDrawingInFront, withFront, withNewTab, withoutTab, withPin, withTabAt } from './tabs'
 import type { Strip } from './tabs'
 import { dice, frontTab } from './testing'
 
@@ -88,20 +88,113 @@ describe('the tabs of the open diagrams', () => {
     expect(isFull(withNewTab(seven, 'h'))).toBe(true)
   })
 
-  it('stay one strip with one tab in front through any walk of new tabs, closings and switches', () => {
+  it('stay one strip with one tab in front, every pinned tab left of every tab that is not, through any walk of new tabs, closings, switches and pins', () => {
     const roll = dice(7)
+    // The dice's last digits come round quickly: each draw is read from the digits before them.
+    const draw = (n: number): number => Math.floor(roll(n * 1000) / 1000)
     let strip = oneTab('d0')
-    for (let step = 1; step <= 400; step++) {
-      const at = strip.tabs[roll(strip.tabs.length)].key
-      const act = roll(4)
+    let pins = 0
+    let most = 1
+    for (let step = 1; step <= 600; step++) {
+      const at = strip.tabs[draw(strip.tabs.length)].key
+      const act = draw(6)
       if (act === 0 && !isFull(strip)) strip = withNewTab(strip, `d${step}`)
       else if (act === 1) strip = withoutTab(strip, at)
       else if (act === 2) strip = withFront(strip, at)
-      else strip = withDrawingInFront(strip, `d${step}`)
+      else if (act === 3) strip = withDrawingInFront(strip, `d${step}`)
+      else strip = withPin(strip, at, act === 4)
       expect(strip.tabs.length).toBeGreaterThan(0)
       expect(strip.tabs.filter((tab) => tab.key === strip.front)).toHaveLength(1)
       expect(new Set(strip.tabs.map((tab) => tab.key)).size).toBe(strip.tabs.length)
+      const pinned = strip.tabs.map((tab) => tab.pinned === true)
+      expect(pinned.lastIndexOf(true), JSON.stringify(pinned)).toBeLessThan(pinned.includes(false) ? pinned.indexOf(false) : pinned.length)
+      pins += pinned.filter(Boolean).length
+      most = Math.max(most, strip.tabs.length)
     }
+    // The walk met a full strip and pinned tabs: the rule was held of something.
+    expect(most).toBe(MAX_TABS)
+    expect(pins).toBeGreaterThan(200)
+  })
+})
+
+describe('the tabs that one press closes beside a tab', () => {
+  const strip = stripOf('a', 'b', 'c', 'd')
+  const key = (drawing: string): string => tabOf(strip, drawing)?.key ?? ''
+  const closed = (drawing: string, which: 'others' | 'right'): string[] => closedWith(strip, key(drawing), which).map((one) => strip.tabs.find((tab) => tab.key === one)?.drawing ?? '')
+
+  it('are every other tab, left to right', () => {
+    expect(closed('b', 'others')).toEqual(['a', 'c', 'd'])
+    expect(closed('d', 'others')).toEqual(['a', 'b', 'c'])
+  })
+
+  it('are the tabs right of it, and none for the last tab', () => {
+    expect(closed('b', 'right')).toEqual(['c', 'd'])
+    expect(closed('a', 'right')).toEqual(['b', 'c', 'd'])
+    expect(closed('d', 'right')).toEqual([])
+  })
+
+  it('are none for a tab that is not on the strip', () => {
+    expect(closedWith(strip, 'no such tab', 'others')).toEqual([])
+    expect(closedWith(strip, 'no such tab', 'right')).toEqual([])
+  })
+})
+
+describe('a pinned tab', () => {
+  const strip = stripOf('a', 'b', 'c', 'd')
+  const key = (drawing: string, of = strip): string => tabOf(of, drawing)?.key ?? ''
+  const pin = (of: Strip, ...pinned: string[]): Strip => pinned.reduce((laid, drawing) => withPin(laid, key(drawing, laid), true), of)
+
+  it('moves to the end of the pinned tabs, in the order of pinning, and who is in front does not change', () => {
+    const pinned = pin(strip, 'c', 'a')
+    expect(drawings(pinned)).toEqual(['c', 'a', 'b', 'd'])
+    expect(frontTab(pinned).drawing).toBe('d')
+    expect(['a', 'b', 'c', 'd'].map((drawing) => isPinned(pinned, key(drawing, pinned)))).toEqual([true, false, true, false])
+    expect(withPin(pinned, key('c', pinned), true)).toBe(pinned)
+  })
+
+  it('that is let go is the first of the tabs that are not pinned', () => {
+    const pinned = pin(strip, 'c', 'a', 'd')
+    const loose = withPin(pinned, key('c', pinned), false)
+    expect(drawings(loose)).toEqual(['a', 'd', 'c', 'b'])
+    expect(isPinned(loose, key('c', loose))).toBe(false)
+    expect(frontTab(loose).drawing).toBe('d')
+    expect(withPin(strip, key('b'), false)).toBe(strip)
+    expect(withPin(strip, 'no such tab', true)).toBe(strip)
+  })
+
+  it('never has a new tab among the pinned: with a pinned tab in front the new one is the first after them', () => {
+    const pinned = withFront(pin(strip, 'a', 'b'), key('a'))
+    const laid = withNewTab(pinned, 'e')
+    expect(drawings(laid)).toEqual(['a', 'b', 'e', 'c', 'd'])
+    expect(frontTab(laid).drawing).toBe('e')
+    expect(drawings(withTabAt(pinned, 'f', 0))).toEqual(['a', 'b', 'f', 'c', 'd'])
+    expect(drawings(withTabAt(pinned, 'g', 4, true))).toEqual(['a', 'b', 'g', 'c', 'd'])
+    expect(drawings(withTabAt(pinned, 'h', 1, true))).toEqual(['a', 'h', 'b', 'c', 'd'])
+  })
+
+  it('stays pinned where an opening takes its tab', () => {
+    const pinned = withFront(pin(strip, 'b'), key('b'))
+    const taken = withDrawingInFront(pinned, 'z')
+    expect(drawings(taken)).toEqual(['z', 'a', 'c', 'd'])
+    expect(isPinned(taken, taken.front)).toBe(true)
+  })
+
+  it('is passed by where one press closes every other tab or the tabs to the right', () => {
+    const pinned = pin(strip, 'c', 'a')
+    const closed = (drawing: string, which: 'others' | 'right'): string[] => closedWith(pinned, key(drawing, pinned), which).map((one) => pinned.tabs.find((tab) => tab.key === one)?.drawing ?? '')
+    expect(closed('b', 'others')).toEqual(['d'])
+    expect(closed('c', 'right')).toEqual(['b', 'd'])
+    expect(closed('a', 'others')).toEqual(['b', 'd'])
+    const all = pin(strip, 'a', 'b', 'c', 'd')
+    expect(closedWith(all, key('a', all), 'right')).toEqual([])
+    expect(closedWith(all, key('a', all), 'others')).toEqual([])
+  })
+
+  it('stands first where a session begins with the tabs that were open, whatever order they were kept in', () => {
+    const begun = stripWith(['a', 'b', 'c'], 'b', ['c', 'no such drawing'])
+    expect(drawings(begun)).toEqual(['c', 'a', 'b'])
+    expect(frontTab(begun).drawing).toBe('b')
+    expect(begun.tabs.map((tab) => tab.pinned === true)).toEqual([true, false, false])
   })
 })
 

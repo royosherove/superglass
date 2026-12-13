@@ -54,6 +54,15 @@
   color: var(--text);
 }
 
+/* A pinned tab is as wide as a tab at its narrowest, whatever room the strip has: no room of its own, so its least width is its width. */
+.doc-tabs__tab[data-pinned] {
+  flex: 0 0 0px;
+}
+
+.doc-tabs__pin {
+  flex: none;
+}
+
 /* The one in front has the colour of what it shows, and its name in the full text colour. */
 .doc-tabs__tab[data-front] {
   background: var(--bg-panel);

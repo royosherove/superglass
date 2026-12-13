@@ -19,6 +19,7 @@ import { isLayerCutAway, isLayerSetAside, layerCut, unrevealedLayerIds } from '.
 import { overlapsSource, sideAnchor } from './dots'
 import type { DotSide } from './dots'
 import { knownImageFootprint } from './imageSize'
+import { newTextLook } from './newText'
 import { planeMiss, planePoint } from './pointer'
 import type { Mods } from './pointer'
 import { layerBlockedReason } from './rules'
@@ -123,12 +124,14 @@ export function previewNode(spec: PlacingSpec, theme: string = shapeThemeOf(getD
  * instead of running single-key shortcuts, and Enter, Escape or a press elsewhere finish. A picture carries no
  * text. While several are being dropped in a row (`keepArmed`) only the kinds that are for writing in (free
  * text, sticky notes) open: the others would otherwise each have to be closed before the next drop.
+ *
+ * A free text lands as large as its words read at that spot of the view (./newText.ts).
  */
 export function placeShape(spec: PlacingSpec, at: Vec2, keepArmed: boolean): ID | null {
   const ui = useUI.getState()
   const layerId = ui.activeLayerId
   if (refuse(layerId)) return null
-  const id = useDoc.getState().addNode({ ...inputFor(spec), layerId, x: at.x, z: at.z })
+  const id = useDoc.getState().addNode({ ...inputFor(spec), ...newTextLook(spec, layerId, at), layerId, x: at.x, z: at.z })
   ui.select({ nodeIds: [id] })
   if (!keepArmed) ui.setTool('select')
   const kind = getDoc().nodes[id]?.kind

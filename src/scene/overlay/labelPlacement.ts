@@ -92,11 +92,15 @@ function smoothstep(from: number, to: number, value: number): number {
   return t * t * (3 - 2 * t)
 }
 
-export function placeLabel(frame: LabelFrame, project: Projector, box: EditorBox): Placement | null {
-  const a = frame.anchor
-  const anchor = project(a)
-  if (!anchor) return null
+/** How the view draws the drawing around a point: where each world axis goes on screen, and the scale of what faces the camera there. */
+interface Local {
+  jx: P2
+  jy: P2
+  jz: P2
+  scale: number
+}
 
+function localAt(a: Vec3, project: Projector): Local | null {
   // Screen movement per world unit along each world axis: the columns of the projection's local 2×3 Jacobian.
   const column = (dx: number, dy: number, dz: number): P2 | null => {
     const fore = project({ x: a.x + dx * PROBE, y: a.y + dy * PROBE, z: a.z + dz * PROBE })
@@ -118,6 +122,24 @@ export function placeLabel(frame: LabelFrame, project: Projector, box: EditorBox
   const sxy = jx.x * jx.y + jy.x * jy.y + jz.x * jz.y
   const scale = Math.sqrt(Math.max(0, (sxx + syy) / 2 - Math.hypot((sxx - syy) / 2, sxy)))
   if (!Number.isFinite(scale) || scale < 1e-6) return null
+  return { jx, jy, jz, scale }
+}
+
+/**
+ * Pixels per world unit of something that faces the camera at a point of the drawing: the scale the editor of a
+ * label there is sized by (`placeLabel`). Null where the view cannot say.
+ */
+export function viewScale(at: Vec3, project: Projector): number | null {
+  return localAt(at, project)?.scale ?? null
+}
+
+export function placeLabel(frame: LabelFrame, project: Projector, box: EditorBox): Placement | null {
+  const a = frame.anchor
+  const anchor = project(a)
+  if (!anchor) return null
+  const local = localAt(a, project)
+  if (!local) return null
+  const { jx, jy, jz, scale } = local
 
   // The editor is placed by its centre, so it stays on the text block from any angle and however tall it grows.
   const spanX = (0.5 - frame.alignX) * (box.width - box.padX * 2)

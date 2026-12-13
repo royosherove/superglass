@@ -1,4 +1,6 @@
 import { nodeStandingHeight } from './nodeStanding'
+import { stageGapsOf } from './stageGaps'
+import type { StageGaps } from './stageGaps'
 import type { ID, Layer, NodeItem } from './types'
 
 /**
@@ -15,7 +17,8 @@ import type { ID, Layer, NodeItem } from './types'
  * tall shape move for it, and its own layer stays under the hand that makes it taller. Nothing of this is
  * stored: it follows from the layers' order, the ground layer, the Spread and each shape's layer, lift and
  * height. Every shape that names a layer counts, whether its layer is shown or not: one layer has one height
- * whatever the view shows.
+ * whatever the view shows. A stack may also carry room UNDER a layer (./stageGaps): that layer and every layer
+ * above it stand higher by it, and it is no part of the gap above a layer, which the shapes and the Spread make.
  */
 
 /** The clear space kept between the top of a layer's tallest shape and the layer above. */
@@ -53,6 +56,8 @@ interface Table {
   ids: readonly ID[]
   groundLayerId: ID
   spread: number
+  /** The room under layers that counted. */
+  gaps: StageGaps
   heights: ReadonlyMap<ID, number>
 }
 
@@ -119,14 +124,20 @@ function walkOf(nodes: LayerStack['nodes']): Walk {
   return kept
 }
 
-/** The gap above a layer with that need, at that Spread. One expression for every Spread: at 0 it is 0. */
-function gapFor(need: number, spread: number): number {
-  return Math.max(spread, need * Math.min(1, spread / ROOM_FULL_FROM))
+/** How much of a need, and of the room under a layer, counts at a Spread: all of it from `ROOM_FULL_FROM` up, none at 0. */
+function share(spread: number): number {
+  return Math.min(1, spread / ROOM_FULL_FROM)
 }
 
-function sameStack(table: Table, stack: LayerStack, spread: number): boolean {
+/** The gap above a layer with that need, at that Spread. One expression for every Spread: at 0 it is 0. */
+function gapFor(need: number, spread: number): number {
+  return Math.max(spread, need * share(spread))
+}
+
+/** Whether a table was summed for this stack: the room under its layers is held by its numbers, not by the record. */
+function sameStack(table: Table, stack: LayerStack, spread: number, gaps: StageGaps): boolean {
   if (table.spread !== spread || table.groundLayerId !== stack.groundLayerId || table.ids.length !== stack.layers.length) return false
-  return stack.layers.every((layer, index) => layer.id === table.ids[index])
+  return stack.layers.every((layer, index) => layer.id === table.ids[index] && gaps[layer.id] === table.gaps[layer.id])
 }
 
 /**
@@ -142,24 +153,31 @@ export function storeyOf(stack: Pick<LayerStack, 'layers' | 'groundLayerId'>, la
 
 /**
  * Each layer stands where the Spread alone puts it (its storey times the Spread), higher by what the layers
- * beneath it need beyond the Spread. Where none needs more the answer is that product itself, to the bit.
+ * beneath it need beyond the Spread, and by the room under it and under the layers beneath it. Where none needs
+ * more and there is no such room the answer is that product itself, to the bit.
  */
-function summed(needs: Walk['needs'], stack: LayerStack, spread: number): Table {
+function summed(needs: Walk['needs'], stack: LayerStack, spread: number, gaps: StageGaps): Table {
   const ids = stack.layers.map((layer) => layer.id)
   const heights = new Map<ID, number>()
   let risen = 0
   ids.forEach((id) => {
+    const under = gaps[id]
+    if (under !== undefined) risen += under * share(spread)
     const usual = storeyOf(stack, id) * spread
     heights.set(id, risen > 0 ? usual + risen : usual)
     risen += gapFor(needs.get(id) ?? 0, spread) - spread
   })
-  return { ids, groundLayerId: stack.groundLayerId, spread, heights }
+  return { ids, groundLayerId: stack.groundLayerId, spread, gaps, heights }
 }
 
-/** The height of every layer of a stack at a Spread, by the layer's id. Walks the shapes once for a list of them. */
+/**
+ * The height of every layer of a stack at a Spread, by the layer's id, with the room that the stack carries
+ * under its layers. Walks the shapes once for a list of them.
+ */
 export function layerHeights(stack: LayerStack, spread: number): ReadonlyMap<ID, number> {
   const kept = walkOf(stack.nodes)
-  if (!kept.table || !sameStack(kept.table, stack, spread)) kept.table = summed(kept.needs, stack, spread)
+  const gaps = stageGapsOf(stack)
+  if (!kept.table || !sameStack(kept.table, stack, spread, gaps)) kept.table = summed(kept.needs, stack, spread, gaps)
   return kept.table.heights
 }
 

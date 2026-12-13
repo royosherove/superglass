@@ -1,4 +1,4 @@
-import { asRemembered, placeInWorkspace, rememberedOf, standingAgain, withTabAtItsPlace } from '../../docTabs/remembered'
+import { asRemembered, placeInWorkspace, rememberedOf, standingAgain, wasPinned, withTabAtItsPlace } from '../../docTabs/remembered'
 import type { Asked, Remembered, Standing } from '../../docTabs/remembered'
 import { withFront } from '../../docTabs/tabs'
 import type { Strip, Tab } from '../../docTabs/tabs'
@@ -22,8 +22,8 @@ import { linkedAs } from './taken'
 /**
  * THE OPEN TABS BEYOND THE PAGE. The browser remembers which diagrams were open in tabs, in their order, and
  * which was in front, so that a page that is loaded anew, or opened again after the browser was closed, begins
- * with them, and the name of each diagram, so that a tab that does not come back is said by it. Nothing else is
- * kept here. The diagram in front comes back as the app's start brings it. Every other tab of the browser's own
+ * with them, pinned as they were, and the name of each diagram, so that a tab that does not come back is said by
+ * it. Nothing else is kept here. The diagram in front comes back as the app's start brings it. Every other tab of the browser's own
  * is read from the copy the list of recent diagrams keeps of it, with its changes and without what the page
  * alone held: its Undo steps, the camera, the selection, its file. A tab of a workspace diagram is remembered by
  * the id the workspace knows the diagram by, and the workspace is asked for it as the page begins: its tab
@@ -56,6 +56,8 @@ interface Waiting {
   names: Names
   /** The tabs that are left out by now. */
   notAgain: LeftOut[]
+  /** What was remembered: a tab that comes late is pinned where it was. */
+  remembered: Remembered
 }
 
 /** Null: no tab is waited for. */
@@ -168,7 +170,7 @@ function hearAnswer(begun: Waiting, { drawing, at, place }: Asked, answer: Works
     return
   }
   const { strip, kept } = useDocTabs.getState()
-  const laid = withTabAtItsPlace(strip, begun.standing, at, drawing)
+  const laid = withTabAtItsPlace(strip, begun.standing, at, drawing, wasPinned(begun.remembered, drawing))
   begun.standing = laid.standing
   useDocTabs.setState({ strip: laid.strip, kept: { ...kept, [laid.key]: keptAsRead(answer, { dirty: false, workspace: place, picturesUnder: null }) } })
 }
@@ -198,7 +200,7 @@ export function inFrontAtItsPlace(strip: Strip, drawing: ID): Strip | null {
   const at = waiting?.places.get(drawing)
   if (waiting === null || at === undefined) return null
   waiting.places.delete(drawing)
-  const laid = withTabAtItsPlace(strip, waiting.standing, at, drawing)
+  const laid = withTabAtItsPlace(strip, waiting.standing, at, drawing, wasPinned(waiting.remembered, drawing))
   waiting.standing = laid.standing
   return withFront(laid.strip, laid.key)
 }
@@ -230,5 +232,5 @@ export function standAgain(): void {
   useDocTabs.setState({ strip, kept })
   const notAgain = leftOut.map((drawing): LeftOut => ({ at: remembered.drawings.indexOf(drawing), why: 'browser', name: names.get(drawing) }))
   if (asked.length === 0) sayNotAgain(notAgain)
-  else askWorkspace(asked, { standing, places: new Map(asked.map(({ drawing, at }) => [drawing, at])), names, notAgain })
+  else askWorkspace(asked, { standing, places: new Map(asked.map(({ drawing, at }) => [drawing, at])), names, notAgain, remembered })
 }

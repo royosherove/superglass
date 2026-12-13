@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { asRemembered, rememberedOf, standingAgain, withTabAtItsPlace } from './remembered'
 import type { Remembered } from './remembered'
-import { oneTab, withDrawingInFront, withFront, withNewTab } from './tabs'
+import { oneTab, withDrawingInFront, withFront, withNewTab, withPin } from './tabs'
 import type { Strip } from './tabs'
 
 const three = withFront(['b', 'c'].reduce(withNewTab, oneTab('a')), 'tab-2')
@@ -31,6 +31,37 @@ describe('what the browser remembers of the open tabs', () => {
     expect(asRemembered(written)).toEqual({ drawings: ['a', 'b', 'c'], front: 'b', workspace: { a: 'plan-2' } })
     for (const other of [null, 'a', 7, [], {}, { drawings: 'a', front: 'a' }, { drawings: ['a'] }, { drawings: ['a'], front: 'z' }]) expect(asRemembered(other), JSON.stringify(other)).toBeNull()
     expect(asRemembered({ drawings: ['a', 3, 'a', 'b'], front: 'b' })).toEqual({ drawings: ['a', 'b'], front: 'b', workspace: {} })
+  })
+
+  it('keeps which tabs are pinned by their drawings, and writes nothing of pins where no tab is pinned', () => {
+    const pinned = withPin(three, 'tab-3', true)
+    expect(rememberedOf(pinned, all, own)).toEqual({ drawings: ['c', 'a', 'b'], front: 'b', workspace: {}, pinned: ['c'] })
+    expect(rememberedOf(pinned, (tab) => tab.drawing !== 'c', own)).toEqual({ drawings: ['a', 'b'], front: 'b', workspace: {} })
+    expect(Object.keys(rememberedOf(three, all, own))).toEqual(['drawings', 'front', 'workspace'])
+  })
+
+  it('reads a row that was written before tabs could be pinned as no tab pinned, and pins a tab only by a text that is one of the row’s own drawings', () => {
+    const row = { drawings: ['a', 'b', 'c'], front: 'b' }
+    expect(asRemembered(row)).toEqual({ ...row, workspace: {} })
+    expect(asRemembered({ ...row, pinned: ['c', 'a'] })).toEqual({ ...row, workspace: {}, pinned: ['a', 'c'] })
+    for (const pinned of ['c', 7, null, {}, { c: true }, [], ['z'], [3, null, ['c'], { id: 'c' }, '__proto__']]) {
+      expect(asRemembered({ ...row, pinned }), JSON.stringify(pinned)).toEqual({ ...row, workspace: {} })
+    }
+    expect(asRemembered({ ...row, pinned: ['z', 3, 'b'] })).toEqual({ ...row, workspace: {}, pinned: ['b'] })
+  })
+
+  it('reads the pinned texts of a row once, however many they are: a long row is read in a time that grows with its length', () => {
+    const drawings = Array.from({ length: 2_000 }, (_, at) => `d${at}`)
+    let reads = 0
+    const pinned = new Proxy([...drawings], {
+      get: (list, key, receiver) => {
+        reads++
+        return Reflect.get(list, key, receiver) as unknown
+      },
+    })
+    expect(asRemembered({ drawings, front: 'd0', pinned })?.pinned).toHaveLength(drawings.length)
+    // Each text is looked at once or twice; looked up one by one in the list it would be a thousand times each.
+    expect(reads).toBeLessThan(4 * drawings.length)
   })
 
   it('does not remember a drawing whose place in the workspace is not an id a workspace gives: nothing else is ever asked of a server', () => {
@@ -153,5 +184,36 @@ describe('the tabs of workspace diagrams as a page begins', () => {
   it('never ask the workspace for the diagram on the stage, and take no place from a name that every object has', () => {
     expect(standingAgain(remembered, 'a', all).asked.map((tab) => tab.drawing)).toEqual(['b', 'c'])
     expect(standingAgain({ drawings: ['constructor', 'b'], front: 'b', workspace: {} }, 'b', all).asked).toEqual([])
+  })
+})
+
+describe('the pinned tabs of a page loaded anew', () => {
+  const pinned = (strip: Strip): string[] => strip.tabs.filter((tab) => tab.pinned).map((tab) => tab.drawing)
+
+  it('stand first and pinned as they were, and a tab that does not come back takes its pin with it', () => {
+    const remembered: Remembered = { drawings: ['a', 'b', 'c', 'd'], front: 'c', workspace: {}, pinned: ['a', 'b'] }
+    const again = standingAgain(remembered, 'c', (drawing) => drawing !== 'b')
+    expect(drawingsOf(again.strip)).toEqual(['a', 'c', 'd'])
+    expect(pinned(again.strip)).toEqual(['a'])
+    expect(again.leftOut).toEqual(['b'])
+  })
+
+  it('keep the pin of the tab in front where the page begins on another drawing in its place', () => {
+    const again = standingAgain({ drawings: ['a', 'b'], front: 'a', workspace: {}, pinned: ['a'] }, 'z', all)
+    expect(drawingsOf(again.strip)).toEqual(['z', 'b'])
+    expect(pinned(again.strip)).toEqual(['z'])
+    expect(inFront(again.strip)).toBe('z')
+  })
+
+  it('have a workspace drawing that comes late among them where it was pinned, and after them where it was not', () => {
+    const remembered: Remembered = { drawings: ['a', 'w', 'b', 'v'], front: 'b', workspace: { w: 'plan', v: 'map' }, pinned: ['a', 'w'] }
+    const begun = standingAgain(remembered, 'b', all)
+    expect(drawingsOf(begun.strip)).toEqual(['a', 'b'])
+    const late = withTabAtItsPlace(begun.strip, begun.standing, 3, 'v', false)
+    expect(drawingsOf(late.strip)).toEqual(['a', 'b', 'v'])
+    const laid = withTabAtItsPlace(late.strip, late.standing, 1, 'w', true)
+    expect(drawingsOf(laid.strip)).toEqual(['a', 'w', 'b', 'v'])
+    expect(pinned(laid.strip)).toEqual(['a', 'w'])
+    expect(laid.strip.tabs.find((tab) => tab.key === laid.key)?.drawing).toBe('w')
   })
 })

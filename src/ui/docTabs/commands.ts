@@ -1,11 +1,12 @@
 import type { CommandDef } from '../../commands/meta'
 import { keyWord } from '../../commands/registry'
-import { hasOtherTabs, isFull, tabBeside, TABS_WITH_A_KEY } from '../../docTabs/tabs'
+import { closedWith, hasOtherTabs, isFull, isPinned, tabBeside, TABS_WITH_A_KEY, withPin } from '../../docTabs/tabs'
+import type { Several } from '../../docTabs/tabs'
 import { FAMILY_TITLE, goToTitle, KEYWORDS, LANDING_IN_PRACTICE, landingRule, TITLE, WHY_NOT } from '../../docTabs/words'
 import { openFromFile, startNewDocument } from '../../persistence'
 import { inPractice } from '../../persistence/practice'
 import { useUI } from '../../store/uiStore'
-import { closeTab, inNewTab, landNext } from './openTabs'
+import { closeTab, closeTabs, inNewTab, landNext } from './openTabs'
 import { useDocTabs } from './store'
 import { bringToFront, handIsBusy } from './swap'
 
@@ -15,12 +16,20 @@ import { bringToFront, handIsBusy } from './swap'
  * presenting (src/commands/presentKeys.ts names what is heard there, and none of these).
  *
  * The keys are the browser's own for its tabs with Alt added, since the browser keeps the plain ones. "Close
- * tab" has no key: nobody has tried one on a Mac, where the likely chord closes the browser's other tabs.
+ * tab" has a chord of its own (`CLOSE_KEY`), not the browser's with Alt: on a Mac that one closes every window
+ * of the app.
  */
+
+/** The key of "Close tab", the same on both keyboards. Never heard in a field, where a Mac types a sign with it, nor again while it is held. */
+const CLOSE_KEY = 'Alt+Shift+W'
 
 export const TABS = {
   new: 'tabs.new',
   close: 'tabs.close',
+  closeOthers: 'tabs.closeOthers',
+  closeRight: 'tabs.closeRight',
+  pin: 'tabs.pin',
+  unpin: 'tabs.unpin',
   next: 'tabs.next',
   previous: 'tabs.previous',
   openInTab: 'file.openInTab',
@@ -48,9 +57,23 @@ export function noNewTab(): string | undefined {
 }
 
 /** Why there is no other tab to go to or to close; undefined where there is. */
-function noOtherTab(): string | undefined {
+export function noOtherTab(): string | undefined {
   if (inPractice()) return WHY_NOT.practice
   return hasOtherTabs(useDocTabs.getState().strip) ? undefined : WHY_NOT.oneTab
+}
+
+const front = (): string => useDocTabs.getState().strip.front
+
+const NONE_TO_CLOSE: Record<Several, string> = { others: WHY_NOT.othersPinned, right: WHY_NOT.noneToRight }
+
+/** Why closing `which` of the tab `key` would close nothing; undefined where it closes a tab. */
+export function noneToClose(which: Several, key = front()): string | undefined {
+  return noOtherTab() ?? (closedWith(useDocTabs.getState().strip, key, which).length > 0 ? undefined : NONE_TO_CLOSE[which])
+}
+
+/** Closes `which` of the tab `key` by one press: the tab itself stays open. */
+export function closeSeveral(which: Several, key = front()): Promise<void> {
+  return closeTabs(closedWith(useDocTabs.getState().strip, key, which), key)
 }
 
 /**
@@ -90,6 +113,47 @@ function goTo(n: number): CommandDef {
     enabled: () => missing() === undefined,
     run: () => void bringToFront(useDocTabs.getState().strip.tabs[n - 1].key),
     meta: { family: FAMILY, unavailable: missing },
+  }
+}
+
+/** Why the tab `key` cannot be pinned (`pinned`) or let go (not `pinned`); undefined where it can. */
+export function noPin(pinned: boolean, key = front()): string | undefined {
+  if (inPractice()) return WHY_NOT.practice
+  if (isPinned(useDocTabs.getState().strip, key) !== pinned) return undefined
+  return pinned ? WHY_NOT.pinned : WHY_NOT.notPinned
+}
+
+/** Pins the tab `key`, or lets it go. Nothing of a diagram changes: it is no step of Undo and nothing to save. */
+export function setPinned(pinned: boolean, key = front()): void {
+  if (handIsBusy()) return
+  useDocTabs.setState({ strip: withPin(useDocTabs.getState().strip, key, pinned) })
+}
+
+/** "Pin tab" and "Unpin tab", of the tab in front: the one that cannot run is greyed and says why. */
+function pinning(pinned: boolean): CommandDef {
+  const name = pinned ? 'pin' : 'unpin'
+  return {
+    id: TABS[name],
+    title: TITLE[name],
+    group: 'File',
+    keywords: KEYWORDS[name],
+    enabled: () => noPin(pinned) === undefined,
+    run: () => setPinned(pinned),
+    meta: { unavailable: () => noPin(pinned) },
+  }
+}
+
+/** "Close other tabs" and "Close tabs to the right", of the tab in front. */
+function closing(which: Several): CommandDef {
+  const name = which === 'others' ? 'closeOthers' : 'closeRight'
+  return {
+    id: TABS[name],
+    title: TITLE[name],
+    group: 'File',
+    keywords: KEYWORDS[name],
+    enabled: () => noneToClose(which) === undefined,
+    run: () => closeSeveral(which),
+    meta: { unavailable: () => noneToClose(which) },
   }
 }
 
@@ -133,11 +197,16 @@ export function docTabCommands(): CommandDef[] {
       id: TABS.close,
       title: TITLE.close,
       group: 'File',
+      keys: [CLOSE_KEY],
       keywords: KEYWORDS.close,
       enabled: () => noOtherTab() === undefined,
-      run: () => closeTab(useDocTabs.getState().strip.front),
+      run: () => closeTab(front()),
       meta: { unavailable: noOtherTab },
     },
+    closing('others'),
+    closing('right'),
+    pinning(true),
+    pinning(false),
     beside(1),
     beside(-1),
     ...Array.from({ length: TABS_WITH_A_KEY }, (_, i) => goTo(i + 1)),

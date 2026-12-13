@@ -898,7 +898,11 @@ Exports in the AI factory interface (§4.20):
   of `src/remote/sync.ts`): its tab stands at the place it had when the answer has come, with the diagram as
   the workspace has it. A tab whose diagram is gone or cannot be had is left out, and one message says so when
   every answer has come. An example opened by its link and a tutorial's practice are not told of, and nothing
-  stands again there.
+  stands again there. A right click on a tab, or the menu key with the keyboard on it, opens the tab's menu
+  (`tabMenu.ts`). "Close other tabs" and "Close tabs to the right" close tab by tab on the one road that
+  closes a tab (`closeOne` of `openTabs.ts`) and say one message for the press. A pinned tab (`Tab.pinned`)
+  stands before every tab that is not, narrow and with no cross, and is passed by where several close; the pins
+  are remembered with the open tabs of this browser, and no drawing, file or address holds one.
 
 ### 4.8 Clipboard and images (commands module)
 

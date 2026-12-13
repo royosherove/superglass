@@ -13,6 +13,11 @@ import type { Place } from '../visited/history'
 export interface Tab extends Pick<Place, 'drawing' | 'way'> {
   /** What tells this tab from every other for as long as the page lives: never shown. */
   key: string
+  /**
+   * Set on a pinned tab: it stands before every tab that is not pinned, and what closes several tabs passes it
+   * by. The pin is the tab's and this browser's: no drawing, no file and no step of Undo holds it.
+   */
+  pinned?: true
 }
 
 export interface Strip {
@@ -36,9 +41,17 @@ export const TABS_WITH_A_KEY = 9
 
 const keyOf = (made: number): string => `tab-${made}`
 
-/** A tab for each of `drawings`, in their order, with the tab of `front` in front: how a session begins where tabs were open before it. */
-export function stripWith(drawings: readonly ID[], front: ID): Strip {
-  const tabs = drawings.map((drawing, at) => ({ key: keyOf(at + 1), drawing, way: [] }))
+/** A tab as it is made: at the top of its drawing, pinned or not. */
+const newTab = (made: number, drawing: ID, pinned: boolean): Tab => ({ key: keyOf(made), drawing, way: [], ...(pinned ? { pinned: true } : {}) })
+
+/**
+ * A tab for each of `drawings`, in their order but those of `pinned` first, with the tab of `front` in front:
+ * how a session begins where tabs were open before it.
+ */
+export function stripWith(drawings: readonly ID[], front: ID, pinned: readonly ID[] = []): Strip {
+  const pins = new Set(pinned)
+  const made = drawings.map((drawing, at) => newTab(at + 1, drawing, pins.has(drawing)))
+  const tabs = [...made.filter((tab) => tab.pinned), ...made.filter((tab) => !tab.pinned)]
   return { tabs, front: keyOf(drawings.indexOf(front) + 1), made: tabs.length }
 }
 
@@ -61,18 +74,43 @@ export function hasOtherTabs(strip: Strip): boolean {
   return strip.tabs.length > 1
 }
 
-/** A new tab for `drawing` at the place `at` of the strip, behind the one in front. */
-export function withTabAt(strip: Strip, drawing: ID, at: number): Strip {
-  const made = strip.made + 1
-  const tab: Tab = { key: keyOf(made), drawing, way: [] }
-  return { ...strip, tabs: [...strip.tabs.slice(0, at), tab, ...strip.tabs.slice(at)], made }
+/** How many tabs are pinned: the first ones of the strip, in the order they were pinned. */
+function pinnedCount(tabs: readonly Tab[]): number {
+  return tabs.filter((tab) => tab.pinned).length
 }
 
-/** A new tab for `drawing`, directly right of the one in front, and in front itself. */
+export function isPinned(strip: Strip, key: string): boolean {
+  return strip.tabs.some((tab) => tab.key === key && tab.pinned === true)
+}
+
+/**
+ * A new tab for `drawing` at the place `at` of the strip, behind the one in front. Never among the pinned
+ * tabs: it is then the first after them; a tab that is `pinned` itself is never after them.
+ */
+export function withTabAt(strip: Strip, drawing: ID, at: number, pinned = false): Strip {
+  const made = strip.made + 1
+  const first = pinnedCount(strip.tabs)
+  const place = pinned ? Math.min(at, first) : Math.max(at, first)
+  return { ...strip, tabs: [...strip.tabs.slice(0, place), newTab(made, drawing, pinned), ...strip.tabs.slice(place)], made }
+}
+
+/** A new tab for `drawing`, directly right of the one in front (after the pinned tabs where that one is pinned), and in front itself. */
 export function withNewTab(strip: Strip, drawing: ID): Strip {
-  const at = strip.tabs.findIndex((candidate) => candidate.key === strip.front) + 1
-  const laid = withTabAt(strip, drawing, at)
-  return { ...laid, front: laid.tabs[at].key }
+  const laid = withTabAt(strip, drawing, strip.tabs.findIndex((candidate) => candidate.key === strip.front) + 1)
+  return { ...laid, front: keyOf(laid.made) }
+}
+
+/**
+ * The tab `key` pinned, or no longer: pinned it moves to the end of the pinned tabs, let go it is the first of
+ * the tabs that are not. Who is in front does not change.
+ */
+export function withPin(strip: Strip, key: string, pinned: boolean): Strip {
+  const tab = strip.tabs.find((candidate) => candidate.key === key)
+  if (!tab || (tab.pinned === true) === pinned) return strip
+  const others = strip.tabs.filter((candidate) => candidate !== tab)
+  const first = pinnedCount(others)
+  const moved: Tab = { key: tab.key, drawing: tab.drawing, way: tab.way, ...(pinned ? { pinned: true } : {}) }
+  return { ...strip, tabs: [...others.slice(0, first), moved, ...others.slice(first)] }
 }
 
 /** The tab in front shows another drawing from here on: an opening took its place. */
@@ -100,6 +138,16 @@ export function withoutTab(strip: Strip, key: string): Strip {
   const next = afterClosing(strip, key)
   if (next === null) return strip
   return { ...strip, tabs: strip.tabs.filter((tab) => tab.key !== key), front: strip.front === key ? next : strip.front }
+}
+
+/** Which tabs one press closes beside the tab it is asked of: every other one, or those to its right. */
+export type Several = 'others' | 'right'
+
+/** The keys of the tabs that closing `which` of the tab `key` closes, left to right: never a pinned one; none where there is no such tab. */
+export function closedWith(strip: Strip, key: string, which: Several): string[] {
+  const at = strip.tabs.findIndex((tab) => tab.key === key)
+  if (at < 0) return []
+  return strip.tabs.filter((tab, place) => !tab.pinned && (which === 'right' ? place > at : place !== at)).map((tab) => tab.key)
 }
 
 /** The key of the tab `by` places from the one in front, round the ends. */

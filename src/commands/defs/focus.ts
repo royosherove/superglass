@@ -1,5 +1,5 @@
 import { PANEL_UNDER_DRAWING } from '../../factory/words/shellNames'
-import { SHOWN } from '../../scene/overlay/keepKeyboard'
+import { keepingKeyboard, SHOWN } from '../../scene/overlay/keepKeyboard'
 import { tabbables } from '../../ui/kit/focus'
 import { KEYBOARD_ENTRY } from '../../ui/kit/keyboardEntry'
 import { useUI } from '../../store/uiStore'
@@ -86,31 +86,61 @@ function showInterface(): void {
   if (!ui.showUI) ui.setShowUI(true)
 }
 
-/** F6 / Shift+F6: on to the next part that has something to focus; after the last one, back to the stage. */
-function cycle(step: 1 | -1): void {
-  showInterface()
-  // After the current event, and after a panel that was just brought back has been drawn.
-  window.setTimeout(() => {
-    const count = REGIONS.length
-    let at = currentRegion()
-    for (let tries = 0; tries < count; tries++) {
-      at += step
-      if (at < -1) at = count - 1
-      if (at >= count || at === -1) {
-        focusStage()
-        toast('The keyboard is back on the stage.')
-        return
-      }
-      const entry = entryOf(REGIONS[at])
-      if (entry) {
-        // Seen where it lands: after a pointer's press a browser draws no ring by itself on a focus that a
-        // chord with Ctrl or Cmd gives (it counts no such chord as the keyboard's).
-        entry.focus(SHOWN)
-        return
-      }
+/** On to the next part that has something to focus, from where the keyboard is now; after the last one, back to the stage. */
+function moveOn(step: 1 | -1): void {
+  const count = REGIONS.length
+  let at = currentRegion()
+  for (let tries = 0; tries < count; tries++) {
+    at += step
+    if (at < -1) at = count - 1
+    if (at >= count || at === -1) {
+      focusStage()
+      toast('The keyboard is back on the stage.')
+      return
     }
-    focusStage()
+    const entry = entryOf(REGIONS[at])
+    if (entry) {
+      // Seen where it lands: after a pointer's press a browser draws no ring by itself on a focus that a
+      // chord with Ctrl or Cmd gives (it counts no such chord as the keyboard's).
+      entry.focus(SHOWN)
+      return
+    }
+  }
+  focusStage()
+}
+
+/** Runs `move` a timer's turn from now, unless a key or a pointer is pressed before that: the person has moved on. */
+function afterThisTurn(move: () => void): void {
+  let movedOn = false
+  const stop = (): void => {
+    movedOn = true
+    window.removeEventListener('keydown', stop, true)
+    window.removeEventListener('pointerdown', stop, true)
+  }
+  window.addEventListener('keydown', stop, true)
+  window.addEventListener('pointerdown', stop, true)
+  window.setTimeout(() => {
+    if (movedOn) return
+    stop()
+    move()
   }, 0)
+}
+
+/**
+ * F6 / Shift+F6. The keyboard moves within the press, so the next key, however soon it comes, finds it where
+ * this one put it, and nothing moves it again afterwards (a browser hears a key before it gives a timer its
+ * turn). Chosen with the pointer, the control it lands on keeps the keyboard through the end of the click
+ * (`keepingKeyboard`). Only where the interface was hidden are the parts drawn first: the keyboard then moves a
+ * turn later, and stays where it is once the person has pressed something else.
+ */
+function cycle(step: 1 | -1): void {
+  const move = (): void => keepingKeyboard(() => moveOn(step))
+  if (useUI.getState().showUI) {
+    move()
+    return
+  }
+  showInterface()
+  afterThisTurn(move)
 }
 
 /** Straight to one part of the window, bringing its panel back when it was closed. */

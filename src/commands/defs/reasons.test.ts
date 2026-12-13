@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { artworkFor } from '../../art'
-import { isFull, TABS_WITH_A_KEY } from '../../docTabs/tabs'
+import { isFull, isPinned, TABS_WITH_A_KEY } from '../../docTabs/tabs'
 import { factoryGraph, openScenario, RUN_SPEEDS, runReader, stageLeast, stageMoment, stageScope, useRun } from '../../factory'
 import { useLucks } from '../../factory/lucks/live'
 import { waitingAt } from '../../factory/waits'
@@ -138,6 +138,10 @@ const TRUE_WHEN: Array<[sentence: RegExp, holds: () => boolean]> = [
   [/^Nothing to go forward to until you go back$/, () => useVisited.getState().visited.at === useVisited.getState().visited.places.length - 1],
   // The diagrams' tabs (src/ui/docTabs/commands.ts): going to another tab or closing one takes a second diagram open, "Go to tab {n}" a tab of that number; a new tab a free place; a practice drawing has no tabs.
   [/^Only one diagram is open$/, () => useDocTabs.getState().strip.tabs.length < 2],
+  [/^No tab to the right can be closed$/, () => useDocTabs.getState().strip.tabs.at(-1)?.key === useDocTabs.getState().strip.front],
+  [/^The other tabs are pinned$/, () => useDocTabs.getState().strip.tabs.every((tab) => tab.pinned || tab.key === useDocTabs.getState().strip.front)],
+  [/^This tab is pinned already$/, () => isPinned(useDocTabs.getState().strip, useDocTabs.getState().strip.front)],
+  [/^This tab is not pinned$/, () => !isPinned(useDocTabs.getState().strip, useDocTabs.getState().strip.front)],
   [/^There is no tab \d$/, () => useDocTabs.getState().strip.tabs.length < TABS_WITH_A_KEY],
   [/^\d+ tabs are open, the most there can be: close one first$/, () => isFull(useDocTabs.getState().strip)],
   [/^A practice drawing has no tabs$/, () => inPractice()],

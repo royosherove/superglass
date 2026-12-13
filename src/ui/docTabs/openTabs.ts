@@ -1,7 +1,7 @@
 import { findsEveryTabTaken, landingOf, landsBeside, wordForOwnDiagram } from '../../docTabs/landing'
 import type { Word } from '../../docTabs/landing'
 import { afterClosing, hasOtherTabs, tabOf, withDrawingInFront, withFront, withNewTab, withoutTab } from '../../docTabs/tabs'
-import { closedWithChanges, EVERY_TAB_TAKEN } from '../../docTabs/words'
+import { closedSeveral, closedWithChanges, EVERY_TAB_TAKEN } from '../../docTabs/words'
 import type { ArchDocument, ID } from '../../model/types'
 import { inPractice } from '../../persistence/practice'
 import { takesNoPlace } from '../../persistence/recent'
@@ -166,26 +166,69 @@ function forget(key: string, drawing: string): void {
   })
 }
 
+/** A tab that was closed: its diagram's name, and whether it had changes, which this browser keeps. */
+interface Closed {
+  name: string
+  changed: boolean
+}
+
 /**
- * Closes the tab `key`. Nothing is asked and nothing is lost: a tab that is not in front has its diagram on the
- * list of recent diagrams already; the tab in front closes by a switch to its neighbour, which puts its diagram
- * there as any replacement does; and a tab whose changes are in the page's memory alone is brought to the front
- * first and closed from there. Where the diagram had changes, one message says where they are kept. The last
- * tab does not close.
+ * The one road by which a tab leaves the strip. Nothing is asked and nothing is lost: a tab that is not in front
+ * has its diagram on the list of recent diagrams already; the tab in front closes by a switch to its neighbour,
+ * which puts its diagram there as any replacement does; and a tab whose changes are in the page's memory alone is
+ * brought to the front first and closed from there. The last tab does not close. Null where the tab stays open.
  */
-export async function closeTab(key: string): Promise<void> {
+async function closeOne(key: string): Promise<Closed | null> {
   const before = useDocTabs.getState()
-  if (!hasOtherTabs(before.strip) || handIsBusy()) return
+  if (!hasOtherTabs(before.strip) || handIsBusy()) return null
   const waiting = before.kept[key]
-  if (waiting && keptOnPageOnly(waiting) && !(await bringToFront(key))) return
+  if (waiting && keptOnPageOnly(waiting) && !(await bringToFront(key))) return null
   const { strip, kept } = useDocTabs.getState()
   const closing: Stood & { workspace?: string | null } = key === strip.front ? useDoc.getState() : kept[key]
-  if (!closing) return
+  if (!closing) return null
   if (key === strip.front) {
     const neighbour = afterClosing(strip, key)
-    if (neighbour === null || !(await bringToFront(neighbour))) return
+    if (neighbour === null || !(await bringToFront(neighbour))) return null
   }
   forget(key, closing.doc.id)
-  // Said only where it is so: a full list may leave off a diagram that differs from its file or its example by its look alone.
-  if (hasChangesToLose(closing) && browserKeeps(closing.doc.id)) sayTogether((closed) => closedWithChanges(closing.doc.name, closed))
+  // Changed only where it is so: a full list may leave off a diagram that differs from its file or its example by its look alone.
+  return { name: closing.doc.name, changed: hasChangesToLose(closing) && browserKeeps(closing.doc.id) }
+}
+
+/**
+ * One message for one press, where a closed diagram had changes: where they are kept. Of one tab by its
+ * diagram's name, said together with the closings before it; of several by how many they are.
+ */
+function sayClosed(closed: readonly Closed[]): void {
+  const changed = closed.filter((one) => one.changed)
+  if (changed.length === 0) return
+  if (closed.length === 1) sayTogether((together) => closedWithChanges(changed[0].name, together))
+  else useUI.getState().toast(closedSeveral(closed.length, changed.length))
+}
+
+/** Closes the tab `key`, and says where its diagram's changes are kept where it had some. */
+export async function closeTab(key: string): Promise<void> {
+  const closed = await closeOne(key)
+  if (closed) sayClosed([closed])
+}
+
+/**
+ * Closes the tabs `keys` for the tab `beside`, which stays open: each by the road that closes one, so that
+ * closing several loses nothing that closing one does not. Where the tab in front is among them, `beside` comes
+ * to the front first and the others close behind it; else the one in front is in front when all have closed. A
+ * tab that does not close stays open and is not counted.
+ */
+export async function closeTabs(keys: readonly string[], beside: string): Promise<void> {
+  if (handIsBusy()) return
+  const front = useDocTabs.getState().strip.front
+  const stays = keys.includes(front) ? beside : front
+  if (stays !== front && !(await bringToFront(stays))) return
+  const closed: Closed[] = []
+  for (const key of keys) {
+    const one = await closeOne(key)
+    if (one) closed.push(one)
+  }
+  // A tab whose changes the page alone kept came to the front to close, and left its neighbour there.
+  if (useDocTabs.getState().strip.front !== stays) await bringToFront(stays)
+  sayClosed(closed)
 }

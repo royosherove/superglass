@@ -1,6 +1,7 @@
 import { createNode } from '../model/defaults'
 import type { ID, NodeItem } from '../model/types'
 import { staysArmed } from '../scene/interaction/armed'
+import { newTextLook } from '../scene/interaction/newText'
 import { useDoc } from '../store/docStore'
 import { useUI } from '../store/uiStore'
 import type { PlacingSpec } from '../store/uiStore'
@@ -176,7 +177,8 @@ export function dropArmedShape(): boolean {
     void dropPicture(spec, layer.id, at, keepArmed)
     return true
   }
-  const shape: NodeItem = { ...picked, position: at }
+  // A free text is as large as its words read where it lands (scene/interaction/newText.ts), as after a click.
+  const shape: NodeItem = { ...picked, position: at, ...newTextLook(spec, layer.id, at) }
   const phase = phaseForNew()
   if (phase) shape.phase = phase
   useDoc.getState().apply((draft) => {

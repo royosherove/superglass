@@ -2,7 +2,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { FakeCamera } from '../../commands/defs/testkit'
 import { MAX_TABS } from '../../docTabs/tabs'
-import { closedWithChanges, EVERY_TAB_TAKEN, shownAsKept } from '../../docTabs/words'
+import { closedSeveral, closedWithChanges, EVERY_TAB_TAKEN, shownAsKept } from '../../docTabs/words'
+import { reworded } from '../../factory/words/reworded'
 import { newSubDiagram } from '../../model/diagrams'
 import type { CameraPose } from '../../model/types'
 import { openFromText, openRecent, recentDiagrams, reopenPrevious, shutdownPersistence, startNewDocument } from '../../persistence'
@@ -16,7 +17,7 @@ import { serializeDocument } from '../../model/validate'
 import { openWorkspaceDiagram, sayNothingOf } from '../../remote/sync'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
-import { closeTab, inNewTab, keptOnPageOnly, landNext } from './openTabs'
+import { closeTab, closeTabs, inNewTab, keptOnPageOnly, landNext } from './openTabs'
 import { useDocTabs } from './store'
 import { bringToFront } from './swap'
 import { fillTheList, freshPage, keyOf, open, openChanged, settled, tabNames } from './testkit'
@@ -414,6 +415,113 @@ describe('closing a tab', () => {
     await closeTab(keyOf('Mine'))
     expect(tabNames()).toEqual(['Example*'])
     expect(hasRecent(mine.id)).toBe(true)
+  })
+})
+
+describe('a pinned tab', () => {
+  it('stays pinned where an opening takes its tab, and where its diagram is closed and another is in front', async () => {
+    open(diagram('Plan'))
+    const { setPinned } = await import('./commands')
+    setPinned(true)
+    open(diagram('Example'))
+    expect(tabNames()).toEqual(['Example*'])
+    expect(useDocTabs.getState().strip.tabs[0].pinned).toBe(true)
+  })
+
+  it('is passed by where several close, and closes by its own “Close” as any tab does', async () => {
+    const mine = openChanged('Mine')
+    const { setPinned, closeSeveral } = await import('./commands')
+    setPinned(true)
+    for (const name of ['Two', 'Three']) {
+      landNext('tab')
+      open(diagram(name))
+    }
+    await closeSeveral('others')
+    expect(tabNames()).toEqual(['Mine', 'Three*'])
+    toasts.clear()
+    await closeTab(keyOf('Mine'))
+    expect(tabNames()).toEqual(['Three*'])
+    expect(hasRecent(mine.id)).toBe(true)
+    expect(toasts.messages()).toEqual([closedWithChanges('Mine')])
+  })
+})
+
+describe('closing several tabs by one press', () => {
+  /** Five tabs: “One” and “Three” have changes, “Two”, “Four” and “Example” have none; “Example” is in front. */
+  const five = () => {
+    const changed = [openChanged('One')]
+    open(diagram('Two'))
+    landNext('tab')
+    changed.push(openChanged('Three'))
+    for (const name of ['Four', 'Example']) {
+      landNext('tab')
+      open(diagram(name))
+    }
+    expect(tabNames()).toEqual(['One', 'Two', 'Three', 'Four', 'Example*'])
+    toasts.clear()
+    return changed
+  }
+  const keys = (...names: string[]): string[] => names.map(keyOf)
+
+  it('closes each of them with nothing asked, keeps the changes of each where closing one keeps them, and says one message for the press: how many are closed and of how many the changes are kept', async () => {
+    const changed = five()
+    await closeTabs(keys('One', 'Two', 'Three', 'Four'), keyOf('Example'))
+    expect(tabNames()).toEqual(['Example*'])
+    for (const mine of changed) expect(hasRecent(mine.id)).toBe(true)
+    expect(toasts.messages()).toEqual([closedSeveral(4, 2)])
+    expect(toasts.messages()).toEqual(['4 diagrams are closed. The changes of 2 are kept: File, Recent diagrams.'])
+  })
+
+  it('leaves the tab in front in front, as it stood, where it stays open', async () => {
+    five()
+    edit('In hand')
+    const before = stage().doc
+    await closeTabs(keys('Three', 'Four'), keyOf('Two'))
+    expect(tabNames()).toEqual(['One', 'Two', 'Example*'])
+    expect(stage().doc).toBe(before)
+    expect(stage().past).toHaveLength(1)
+  })
+
+  it('brings the tab that was asked to the front first where the tab in front is among those closed, and closes the others behind it', async () => {
+    const [, three] = five()
+    edit('In hand')
+    const front = stage().doc
+    await closeTabs(keys('One', 'Three', 'Four', 'Example'), keyOf('Two'))
+    expect(tabNames()).toEqual(['Two*'])
+    expect(hasRecent(front.id)).toBe(true)
+    expect(hasRecent(three.id)).toBe(true)
+    expect(toasts.messages()).toEqual([closedSeveral(4, 3)])
+  })
+
+  it('closes a tab whose changes the page alone keeps from the front, as closing one does, and the tab that was in front is in front again', async () => {
+    const [one] = five()
+    const { removeRecent } = await import('../../persistence/recent')
+    removeRecent(one.id)
+    expect(keptOnPageOnly(useDocTabs.getState().kept[keyOf('One')])).toBe(true)
+    await closeTabs(keys('One', 'Two'), keyOf('Three'))
+    expect(tabNames()).toEqual(['Three', 'Four', 'Example*'])
+    expect(hasRecent(one.id)).toBe(true)
+  })
+
+  it('says nothing where no closed diagram had changes, and of one closed tab what closing one says', async () => {
+    five()
+    await closeTabs(keys('Two', 'Four'), keyOf('Example'))
+    expect(toasts.all).toEqual([])
+    await closeTabs(keys('Three'), keyOf('Example'))
+    expect(toasts.messages()).toEqual([closedWithChanges('Three')])
+  })
+
+  it('closes nothing while a name is typed', async () => {
+    five()
+    useUI.setState({ editing: { type: 'node', id: 'any' } })
+    await closeTabs(keys('One', 'Two'), keyOf('Example'))
+    useUI.setState({ editing: null })
+    expect(tabNames()).toEqual(['One', 'Two', 'Three', 'Four', 'Example*'])
+  })
+
+  it('says its message in the simple UI by that interface’s own road to the recent drawings', () => {
+    const handed = { menu: 'Menu', name: 'the drawing’s name', recent: 'Recent', back: '', chat: '', properties: '', more: '', shape: '', hand: '', enter: '', does: '', look: '' }
+    expect(reworded(closedSeveral(5, 2), handed)).toBe('5 diagrams are closed. The changes of 2 are kept: the drawing’s name, Recent.')
   })
 })
 

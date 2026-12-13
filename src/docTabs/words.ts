@@ -16,7 +16,14 @@ export const TITLE = {
   next: 'Next tab',
   previous: 'Previous tab',
   openInTab: 'Open diagram in a new tab',
+  closeOthers: 'Close other tabs',
+  closeRight: 'Close tabs to the right',
+  pin: 'Pin tab',
+  unpin: 'Unpin tab',
 } as const
+
+/** The menu of one tab: its name for speech, and its row that closes the tab it was opened on. */
+export const TAB_MENU = { name: 'Tab options', close: 'Close' } as const
 
 export const goToTitle = (n: number): string => `Go to tab ${n}`
 
@@ -27,6 +34,10 @@ export const KEYWORDS = {
   previous: 'tab switch other diagram left back cycle',
   go: 'tab switch other diagram number',
   openInTab: 'tab load file import browse document json beside another',
+  closeOthers: 'tab shut remove leave all but this except rest diagram',
+  closeRight: 'tab shut remove leave after following rest diagram',
+  pin: 'tab keep hold stick left first narrow diagram',
+  unpin: 'tab release free loose diagram',
 } as const
 
 /** Where an opening lands, said at the foot of the examples, on "+" and with "New tab". */
@@ -47,6 +58,10 @@ const MOST_ARE_OPEN = `${MAX_TABS} tabs are open, the most there can be`
 /** Why a command of the tabs cannot run, without a full stop: a greyed row says it. */
 export const WHY_NOT = {
   oneTab: 'Only one diagram is open',
+  noneToRight: 'No tab to the right can be closed',
+  othersPinned: 'The other tabs are pinned',
+  pinned: 'This tab is pinned already',
+  notPinned: 'This tab is not pinned',
   full: `${MOST_ARE_OPEN}: close one first`,
   practice: 'A practice drawing has no tabs',
   noSuchTab: (n: number): string => `There is no tab ${n}`,
@@ -55,14 +70,24 @@ export const WHY_NOT = {
 /** Said of an opening that asked for a tab of its own and took the one in front, since every tab is taken. */
 export const EVERY_TAB_TAKEN = `${MOST_ARE_OPEN}, so this diagram took the tab in front.`
 
+/** Where the changes of a closed diagram are: how every sentence of a closing ends. */
+const ARE_KEPT = 'are kept: File, Recent diagrams.'
+
+const severalClosed = (closed: number, whose: string): string => `${closed} diagrams are closed. ${whose} ${ARE_KEPT}`
+
 /**
  * Said of a tab closed with changes: of one by its name, and of several closed while that message still stood
  * together, by how many they are.
  */
 export const closedWithChanges = (name: string, closed = 1): string =>
-  closed === 1
-    ? `${saidName(name, 'A diagram')} is closed. Its changes are kept: File, Recent diagrams.`
-    : `${closed} diagrams are closed. Their changes are kept: File, Recent diagrams.`
+  closed === 1 ? `${saidName(name, 'A diagram')} is closed. Its changes ${ARE_KEPT}` : severalClosed(closed, 'Their changes')
+
+/**
+ * Said once of several tabs that one press closed, where `changed` of them (one at the least) had changes: how
+ * many are closed, and of how many the changes are kept.
+ */
+export const closedSeveral = (closed: number, changed: number): string =>
+  severalClosed(closed, changed === closed ? 'Their changes' : `The changes of ${changed === 1 ? 'one' : changed}`)
 
 /**
  * Why a tab that was open before the page was loaded anew is not open again: the browser no longer has its
@@ -121,6 +146,9 @@ export const KEPT = {
   pageOnly: 'Changes are not saved to a file, and are kept only until this page is reloaded or closed. Save it to a file.',
   workspace: 'The workspace has every change.',
 } as const
+
+/** Said of a pinned tab after where its diagram is kept: in its tooltip, and to a screen reader. */
+export const PINNED = 'Pinned.'
 
 /** What the keyboard does on the strip: said in every tab's tooltip. */
 export const STRIP_KEYS = 'On the strip: Left and Right go to the next tab, Delete closes it.'

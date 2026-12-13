@@ -19,7 +19,7 @@ export async function tellPlatform(page: Page, platform: Platform): Promise<void
 }
 
 /** What a US Mac keyboard types for Option with a letter: the key's event carries this sign, not the letter. */
-const OPTION_TYPES: Record<string, string> = { U: 'Dead', X: '≈', C: 'ç' }
+const OPTION_TYPES: Record<string, string> = { U: 'Dead', X: '≈', C: 'ç', W: '„' }
 /** The held keys as the browser's own protocol counts them. */
 const HELD_BIT: Record<string, number> = { Alt: 1, Control: 2, Meta: 4, Shift: 8 }
 

@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- Close tab now has a key: Alt+Shift+W (Option+Shift+W on a Mac). New tab is Ctrl+Alt+T (Option+Cmd+T on a
+  Mac). Your browser keeps Ctrl+T, Ctrl+N and Ctrl+W (Cmd+T, Cmd+N and Cmd+W on a Mac) for its own tabs.
+- Pin a tab from its right-click menu: it moves to the left, gets narrow and has no cross, and Close other tabs
+  and Close tabs to the right leave it open. A pinned tab is still pinned after you reload the page.
+- Right-click a tab of an open diagram for a menu: New tab, Close, Close other tabs and Close tabs to the right.
+  With the keyboard on the tabs, Alt+Shift+Enter (Option+Shift+Enter on a Mac) opens the same menu. Closing
+  several tabs asks nothing and loses nothing: one message says where their changes are kept.
+- A text that you add to a drawing that you see whole now lands at a size you can read. Press Text under the
+  drawing in the simple UI, or the T key in either UI, click where you want it and type: the words stay as
+  large as they were while you typed. Larger text and Smaller text change its size.
 - When an agent hides a layer on your screen (`superglass view <diagram> hide <layer>`), a connector from a shape you
   still see to a shape on that layer now stays: it leaves its shape and fades out in the air toward the hidden layer,
   so you can tell that the shape is joined to something. What you had selected on that layer is no longer selected.

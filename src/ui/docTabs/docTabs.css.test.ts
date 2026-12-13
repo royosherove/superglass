@@ -38,6 +38,12 @@ describe('a tab of the strip', () => {
     expect(declarations(own, '.doc-tabs').get('overflow-x')).toBe('auto')
   })
 
+  it('is as wide as a tab at its narrowest where it is pinned, whatever room the strip has: it takes and gives no room, and no width of its own is declared', () => {
+    const pinned = declarations(own, '.doc-tabs__tab[data-pinned]')
+    expect(pinned.get('flex')).toBe('0 0 0px')
+    expect([pinned.has('width'), pinned.has('min-width'), pinned.has('max-width')]).toEqual([false, false, false])
+  })
+
   it('leaves room for every tab at its narrowest and “+” in a window 1,024px wide', () => {
     const px = (selector: string, property: string): number => Number.parseFloat(declarations(own, selector).get(property) ?? '')
     const row = MAX_TABS * px('.doc-tabs__tab', 'min-width') + px('.doc-tabs__new', 'width') + MAX_TABS * px('.doc-tabs', 'gap')

@@ -11,6 +11,7 @@ import { previewNode } from '../create'
 import { outlineOf } from '../footprint'
 import { knownImageFootprint, loadImageFootprint } from '../imageSize'
 import type { Footprint } from '../imageSize'
+import { newTextLook } from '../newText'
 import { useVisuals } from '../visuals'
 import { FatLine } from './FatLine'
 import { noRaycast, RENDER_ORDER } from './screen'
@@ -166,6 +167,9 @@ function Ghost({ node }: { node: NodeItem }) {
  * An armed concept is shown the way the diagram's shape theme draws it: where the theme has artwork for it,
  * the ghost is that artwork (its picture, outline, size and colour) instead of the basic shape.
  * Built from footprint outlines and artwork alone, so it needs nothing from the module that draws real shapes.
+ *
+ * A free text is shown as large as it will land at the spot the ghost stands on (../newText.ts): on a drawing
+ * that is seen whole its box is the box the words will have, not the few px of a text as it is made.
  */
 export function PlacementGhost() {
   const at = useVisuals((s) => s.ghost)
@@ -179,10 +183,19 @@ export function PlacementGhost() {
     const preview = previewNode(placing, theme)
     return picture ? { ...preview, size: { ...preview.size, ...picture } } : preview
   }, [placing, theme, picture])
-  if (!at || !node) return null
+  // The size changes by the steps of the ladder alone, so the ghost is made anew at a step and not at every move.
+  const look = placing && at ? newTextLook(placing, layerId, at) : undefined
+  const words = look?.style.fontSize
+  const width = look?.size.width
+  const depth = look?.size.depth
+  const shown = useMemo(
+    () => (node && words !== undefined && width !== undefined && depth !== undefined ? { ...node, size: { ...node.size, width, depth }, style: { ...node.style, fontSize: words } } : node),
+    [node, words, width, depth],
+  )
+  if (!at || !shown) return null
   return (
     <group position={[at.x, elevation, at.z]}>
-      <Ghost node={node} />
+      <Ghost node={shown} />
     </group>
   )
 }

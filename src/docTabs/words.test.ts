@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { saidName } from '../drop/words'
 import { MAX_TABS } from './tabs'
-import { closedWithChanges, closeLabel, EVERY_TAB_TAKEN, goToTitle, KEPT, LANDING_IN_PRACTICE, landingRule, notOpenAgain, shownAsKept, STRIP_KEYS, STRIP_NAME, TITLE, WHY_NOT } from './words'
+import { closedSeveral, closedWithChanges, closeLabel, EVERY_TAB_TAKEN, goToTitle, KEPT, LANDING_IN_PRACTICE, landingRule, notOpenAgain, shownAsKept, PINNED, STRIP_KEYS, STRIP_NAME, TAB_MENU, TITLE, WHY_NOT } from './words'
 
-const said = [STRIP_NAME, ...Object.values(TITLE), goToTitle(2), landingRule('Ctrl'), landingRule('Cmd'), LANDING_IN_PRACTICE, WHY_NOT.oneTab, WHY_NOT.full, WHY_NOT.practice, WHY_NOT.noSuchTab(3), EVERY_TAB_TAKEN, closedWithChanges('Plan'), shownAsKept('Plan'), notOpenAgain(['browser']), notOpenAgain(['workspace', 'unanswered', 'unanswered']), ...Object.values(KEPT), STRIP_KEYS]
+const said = [STRIP_NAME, ...Object.values(TITLE), goToTitle(2), landingRule('Ctrl'), landingRule('Cmd'), LANDING_IN_PRACTICE, WHY_NOT.oneTab, WHY_NOT.full, WHY_NOT.practice, WHY_NOT.noSuchTab(3), WHY_NOT.noneToRight, WHY_NOT.othersPinned, WHY_NOT.pinned, WHY_NOT.notPinned, PINNED, ...Object.values(TAB_MENU), EVERY_TAB_TAKEN, closedWithChanges('Plan'), closedSeveral(5, 2), shownAsKept('Plan'), notOpenAgain(['browser']), notOpenAgain(['workspace', 'unanswered', 'unanswered']), ...Object.values(KEPT), STRIP_KEYS]
 
 describe('the words of the diagrams’ tabs', () => {
   it('say where an opening lands, with the key as each platform names it', () => {
@@ -77,7 +77,7 @@ describe('the words of the diagrams’ tabs', () => {
   })
 
   it('say why a command is greyed, without a full stop, as a greyed row does', () => {
-    for (const why of [WHY_NOT.oneTab, WHY_NOT.full, WHY_NOT.practice, WHY_NOT.noSuchTab(5)]) expect(why).not.toMatch(/[.!?]$/)
+    for (const why of [WHY_NOT.oneTab, WHY_NOT.full, WHY_NOT.practice, WHY_NOT.noSuchTab(5), WHY_NOT.noneToRight, WHY_NOT.othersPinned, WHY_NOT.pinned, WHY_NOT.notPinned]) expect(why).not.toMatch(/[.!?]$/)
     expect(WHY_NOT.full).toContain(String(MAX_TABS))
   })
 
@@ -85,6 +85,24 @@ describe('the words of the diagrams’ tabs', () => {
     expect(closedWithChanges('Plan')).toBe('“Plan” is closed. Its changes are kept: File, Recent diagrams.')
     expect(closedWithChanges('Plan', 2)).toBe('2 diagrams are closed. Their changes are kept: File, Recent diagrams.')
     expect(closedWithChanges('Plan', 3)).toBe('3 diagrams are closed. Their changes are kept: File, Recent diagrams.')
+  })
+
+  it('call the commands that close several tabs as a browser does, and the row of a tab’s own menu “Close”', () => {
+    expect(TITLE).toMatchObject({ closeOthers: 'Close other tabs', closeRight: 'Close tabs to the right' })
+    expect(TAB_MENU.close).toBe('Close')
+    expect(WHY_NOT.noneToRight).toBe('No tab to the right can be closed')
+  })
+
+  it('call pinning a tab “Pin tab” and “Unpin tab”, say why each cannot run, and say “Pinned.” of a pinned tab', () => {
+    expect(TITLE).toMatchObject({ pin: 'Pin tab', unpin: 'Unpin tab' })
+    expect([WHY_NOT.pinned, WHY_NOT.notPinned, WHY_NOT.othersPinned]).toEqual(['This tab is pinned already', 'This tab is not pinned', 'The other tabs are pinned'])
+    expect(PINNED).toBe('Pinned.')
+  })
+
+  it('say of several tabs closed by one press how many are closed and of how many the changes are kept', () => {
+    expect(closedSeveral(5, 2)).toBe('5 diagrams are closed. The changes of 2 are kept: File, Recent diagrams.')
+    expect(closedSeveral(3, 1)).toBe('3 diagrams are closed. The changes of one are kept: File, Recent diagrams.')
+    expect(closedSeveral(3, 3)).toBe(closedWithChanges('', 3))
   })
 
   it('say a closed diagram by its name as a sentence says a name: a double mark of the name’s own becomes the single one and closes nothing, a long name is cut, and a diagram whose name shows nothing is “A diagram”', () => {

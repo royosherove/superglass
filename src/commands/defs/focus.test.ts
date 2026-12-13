@@ -49,7 +49,7 @@ const at = () => (document.activeElement === document.body ? 'stage' : (document
 /** One press of F6 (1) or Shift+F6 (-1), and where the keyboard is after it. */
 function f6(step: 1 | -1 = 1): string {
   expect(runCommand(step > 0 ? 'focus.next' : 'focus.previous')).toBe(true)
-  // The command moves the keyboard after the current event.
+  // Where the interface was hidden the keyboard moves a timer's turn later; otherwise it has moved by now.
   vi.advanceTimersByTime(1)
   return at()
 }
@@ -137,6 +137,56 @@ describe('F6 and the dock', () => {
     f6()
     f6()
     expect(ui().dock.build.open).toBe(false)
+  })
+})
+
+/*
+ * The round moves the keyboard within the press. A person's next key, however soon it comes, finds the keyboard
+ * where F6 put it, and nothing moves it again afterwards: a browser hears keys before it gives timers their turn.
+ */
+describe('F6 moves the keyboard at the press', () => {
+  const press = (kind: 'keydown' | 'pointerdown') => window.dispatchEvent(new Event(kind))
+
+  it('lands in the next part before the command returns, and no later turn moves the keyboard from where the person walked on to', () => {
+    shell(DOCK)
+    expect(runCommand('focus.next')).toBe(true)
+    expect(at()).toBe('menu')
+    press('keydown')
+    document.getElementById('layer')!.focus()
+    vi.runAllTimers()
+    expect(at()).toBe('layer')
+    expect(runCommand('focus.previous')).toBe(true)
+    expect(at()).toBe('row')
+  })
+
+  it('takes the keyboard back where the end of a click let it go: a row chosen with the pointer lands as one chosen with a key', () => {
+    shell(DOCK)
+    expect(runCommand('focus.next')).toBe(true)
+    document.getElementById('menu')!.blur()
+    vi.advanceTimersByTime(1)
+    expect(at()).toBe('menu')
+  })
+
+  it('with the interface hidden brings it back and lands once it is drawn, a turn later', () => {
+    shell(DOCK)
+    ui().setShowUI(false)
+    expect(runCommand('focus.next')).toBe(true)
+    expect(ui().showUI).toBe(true)
+    expect(at()).toBe('stage')
+    vi.advanceTimersByTime(1)
+    expect(at()).toBe('menu')
+  })
+
+  it.each(['keydown', 'pointerdown'] as const)('with the interface hidden, a %s before it is drawn keeps the keyboard where the person put it', (kind) => {
+    shell(DOCK)
+    ui().setShowUI(false)
+    expect(runCommand('focus.next')).toBe(true)
+    press(kind)
+    document.getElementById('layer')!.focus()
+    vi.runAllTimers()
+    expect(at()).toBe('layer')
+    // The next press of F6 goes on from there.
+    expect(f6()).toBe('status')
   })
 })
 

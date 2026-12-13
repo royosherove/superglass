@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { MAX_TABS } from '../../docTabs/tabs'
+import { MAX_TABS, withPin } from '../../docTabs/tabs'
 import { notOpenAgain } from '../../docTabs/words'
 import { createDocument } from '../../model/defaults'
 import type { ArchDocument } from '../../model/types'
@@ -76,6 +76,23 @@ describe('the open tabs after a reload', () => {
     expect(keptOf('One').dirty).toBe(true)
     expect(keptOf('Three').dirty).toBe(false)
     expect(toasts.messages()).toEqual([])
+  })
+
+  it('are pinned again as they were, first on the strip, by one field of the row that the browser keeps of the open tabs and by no other key of its memory', async () => {
+    await threeTabs()
+    const keysBefore = Object.keys(localStorage).sort()
+    useDocTabs.setState({ strip: withPin(useDocTabs.getState().strip, keyOf('Three'), true) })
+    await settled()
+    expect(JSON.parse(localStorage.getItem(ROW) ?? '{}').pinned).toEqual([useDocTabs.getState().kept[keyOf('Three')].doc.id])
+    expect(Object.keys(localStorage).sort()).toEqual(keysBefore)
+    await reload()
+    expect(tabNames()).toEqual(['Three', 'One', 'Two*'])
+    expect(useDocTabs.getState().strip.tabs.map((tab) => tab.pinned === true)).toEqual([true, false, false])
+    useDocTabs.setState({ strip: withPin(useDocTabs.getState().strip, keyOf('Three'), false) })
+    await settled()
+    expect('pinned' in JSON.parse(localStorage.getItem(ROW) ?? '{}')).toBe(false)
+    await reload()
+    expect(useDocTabs.getState().strip.tabs.some((tab) => tab.pinned)).toBe(false)
   })
 
   it('come to the front as any tab does, without the Undo steps the page alone held, and their copy leaves the list', async () => {

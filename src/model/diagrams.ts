@@ -1,5 +1,6 @@
 import { createLayer } from './defaults'
 import { newId } from './ids'
+import { asDrawn } from './stageGaps'
 import type { ArchDocument, DiagramContent, DiagramFrame, ID, NodeItem, SubDiagram } from './types'
 
 /**
@@ -87,7 +88,8 @@ export function canEnter(doc: ArchDocument, nodeId: ID): boolean {
 /**
  * The document with the root diagram open: what gets written to files and what a fresh load starts from.
  * The open sub-diagram's live content is stored back into `diagrams`, the root content returns to the top level,
- * and the navigation fields are cleared. Returns the same object when the root is already open.
+ * and the navigation fields are cleared. Returns the same object when the root is already open; a document that
+ * it makes carries no room under layers, which was the open diagram's.
  */
 export function flattenToRoot(doc: ArchDocument): ArchDocument {
   const trail = trailOf(doc)
@@ -101,7 +103,7 @@ export function flattenToRoot(doc: ArchDocument): ArchDocument {
     live = contentOf(trail[i])
     liveId = trail[i].diagramId
   }
-  const { trail: _trail, openDiagramId: _open, ...rest } = doc
+  const { trail: _trail, openDiagramId: _open, ...rest } = asDrawn(doc)
   const out: ArchDocument = { ...rest, ...live }
   if (Object.keys(diagrams).length > 0) out.diagrams = diagrams
   else delete out.diagrams
@@ -110,13 +112,14 @@ export function flattenToRoot(doc: ArchDocument): ArchDocument {
 
 /**
  * A stand-alone document that shows one sub-diagram as if it were the root (for exporters and thumbnails).
- * Uses the live content when that sub-diagram is the open one. Null when the id is unknown.
+ * Uses the live content when that sub-diagram is the open one, and never carries the room under layers of the
+ * diagram on the stage. Null when the id is unknown.
  */
 export function diagramAsDocument(doc: ArchDocument, diagramId: ID): ArchDocument | null {
   const flat = flattenToRoot(doc)
   const sub = subDiagramsOf(flat)[diagramId]
   if (!sub) return null
-  return { ...flat, ...contentOf(sub), id: sub.id, name: sub.name }
+  return { ...asDrawn(flat), ...contentOf(sub), id: sub.id, name: sub.name }
 }
 
 export interface PlacedNode {

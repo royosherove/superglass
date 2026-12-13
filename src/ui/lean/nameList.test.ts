@@ -125,7 +125,7 @@ describe('the list that the drawing’s name opens', () => {
     expect(others().map((one) => one.label)).toEqual(['Plan', 'Costs', 'Roadmap'])
   })
 
-  it('holds “Close this drawing” only while another drawing is open, between two rules of its own, the first parting it from “Hand over a document…”, over the command of “Close tab” with no key of its own: a press closes the drawing in front, the other comes to the front, and the row has gone with both rules', async () => {
+  it('holds “Close this drawing” only while another drawing is open, between two rules of its own, the first parting it from “Hand over a document…”, over the command of “Close tab” with that command’s key: a press closes the drawing in front, the other comes to the front, and the row has gone with both rules', async () => {
     expect(shape(nameList())).toEqual(Object.values(ALWAYS))
     await doing(() => {
       open(diagram('Plan'))
@@ -134,7 +134,7 @@ describe('the list that the drawing’s name opens', () => {
     })
     expect(tabNames()).toEqual(['Plan', 'Costs*'])
     expect(shape(nameList())).toEqual([...Object.values(ALWAYS), '—', CLOSE, '—', 'Plan'])
-    expect([row(CLOSE).command, row(CLOSE).shortcut, row(CLOSE).disabled]).toEqual([TABS.close, undefined, false])
+    expect([row(CLOSE).command, row(CLOSE).shortcut, row(CLOSE).disabled]).toEqual([TABS.close, 'Alt+Shift+W', false])
     await doing(() => row(CLOSE).onSelect?.())
     expect(tabNames()).toEqual(['Plan*'])
     expect(shape(nameList())).toEqual(Object.values(ALWAYS))

@@ -4,7 +4,7 @@ import { fileCommands } from '../../commands/defs/file'
 import { press } from '../../commands/defs/testkit'
 import { commandMeta, commandUnavailable, splitDefs } from '../../commands/meta'
 import { heardWhilePresenting } from '../../commands/presentKeys'
-import { getCommand, installHotkeys, registerCommands, runCommand, unregisterCommands } from '../../commands/registry'
+import { getCommand, installHotkeys, keysOn, registerCommands, runCommand, unregisterCommands } from '../../commands/registry'
 import { MAX_TABS, TABS_WITH_A_KEY } from '../../docTabs/tabs'
 import { EVERY_TAB_TAKEN, LANDING_IN_PRACTICE, landingRule, WHY_NOT } from '../../docTabs/words'
 import { serializeDocument } from '../../model/validate'
@@ -115,6 +115,118 @@ describe('going to a tab and closing one', () => {
   })
 })
 
+describe('closing several tabs', () => {
+  const four = () => {
+    open(diagram('One'))
+    for (const name of ['Two', 'Three', 'Four']) {
+      useDocTabs.setState({ next: 'tab' })
+      open(diagram(name))
+    }
+    expect(tabNames()).toEqual(['One', 'Two', 'Three', 'Four*'])
+  }
+
+  it('“Close other tabs” closes every tab but the one in front', async () => {
+    four()
+    await run(goToId(3))
+    expect(await run(TABS.closeOthers)).toBe(true)
+    await settled()
+    expect(tabNames()).toEqual(['Three*'])
+  })
+
+  it('“Close tabs to the right” closes the tabs right of the one in front, and is greyed with its reason on the last tab', async () => {
+    four()
+    expect(runCommand(TABS.closeRight)).toBe(false)
+    expect(commandUnavailable(TABS.closeRight)).toBe(WHY_NOT.noneToRight)
+    await run(goToId(2))
+    expect(await run(TABS.closeRight)).toBe(true)
+    await settled()
+    expect(tabNames()).toEqual(['One', 'Two*'])
+  })
+
+  it('are greyed with one tab, and say that only one diagram is open', () => {
+    for (const id of [TABS.closeOthers, TABS.closeRight]) {
+      expect(runCommand(id), id).toBe(false)
+      expect(commandUnavailable(id), id).toBe(WHY_NOT.oneTab)
+    }
+  })
+
+  it('have no key, and are no row of the sheet of keys', () => {
+    for (const id of [TABS.closeOthers, TABS.closeRight]) expect(getCommand(id)?.keys, id).toBeUndefined()
+  })
+
+  it('pass the pinned tabs by, and say that the other tabs are pinned where every other one is', async () => {
+    four()
+    for (const n of [1, 2, 3]) {
+      await run(goToId(n))
+      await run(TABS.pin)
+    }
+    await run(goToId(4))
+    expect(runCommand(TABS.closeOthers)).toBe(false)
+    expect(commandUnavailable(TABS.closeOthers)).toBe(WHY_NOT.othersPinned)
+    await run(goToId(1))
+    expect(await run(TABS.closeRight)).toBe(true)
+    await settled()
+    expect(tabNames()).toEqual(['One*', 'Two', 'Three'])
+    expect(commandUnavailable(TABS.closeRight)).toBe(WHY_NOT.noneToRight)
+  })
+})
+
+describe('“Pin tab” and “Unpin tab”', () => {
+  const pinned = (): string[] => {
+    const { strip, kept } = useDocTabs.getState()
+    return strip.tabs.filter((tab) => tab.pinned).map((tab) => (tab.key === strip.front ? useDoc.getState().doc.name : kept[tab.key].doc.name))
+  }
+  beforeEach(() => {
+    open(diagram('One'))
+    for (const name of ['Two', 'Three']) {
+      useDocTabs.setState({ next: 'tab' })
+      open(diagram(name))
+    }
+  })
+
+  it('pin the tab in front, which moves to the left and stays in front, and let it go again: the first of the tabs that are not pinned', async () => {
+    expect(await run(TABS.pin)).toBe(true)
+    expect(tabNames()).toEqual(['Three*', 'One', 'Two'])
+    expect(pinned()).toEqual(['Three'])
+    await run(goToId(3))
+    await run(TABS.pin)
+    expect(tabNames()).toEqual(['Three', 'Two*', 'One'])
+    await run(goToId(1))
+    expect(await run(TABS.unpin)).toBe(true)
+    expect(tabNames()).toEqual(['Two', 'Three*', 'One'])
+    expect(pinned()).toEqual(['Two'])
+  })
+
+  it('are greyed each where it cannot run, and say why: “Pin tab” on a pinned tab, “Unpin tab” on one that is not', async () => {
+    expect(runCommand(TABS.unpin)).toBe(false)
+    expect(commandUnavailable(TABS.unpin)).toBe(WHY_NOT.notPinned)
+    await run(TABS.pin)
+    expect(runCommand(TABS.pin)).toBe(false)
+    expect(commandUnavailable(TABS.pin)).toBe(WHY_NOT.pinned)
+    expect(commandUnavailable(TABS.unpin)).toBeUndefined()
+  })
+
+  it('change nothing of the diagram: no step of Undo, and no change that is not saved', async () => {
+    await run(TABS.pin)
+    expect(useDoc.getState().past).toHaveLength(0)
+    expect(useDoc.getState().dirty).toBe(false)
+    expect(toasts.all).toEqual([])
+  })
+
+  it('do nothing while a label is typed', () => {
+    useUI.setState({ editing: { type: 'node', id: 'any' } })
+    runCommand(TABS.pin)
+    useUI.setState({ editing: null })
+    expect(pinned()).toEqual([])
+  })
+
+  it('work with one tab too: the only tab can be pinned', async () => {
+    freshPage()
+    expect(await run(TABS.pin)).toBe(true)
+    expect(pinned()).toHaveLength(1)
+  })
+})
+
 describe('“Open diagram”', () => {
   const OPEN = 'file.open'
 
@@ -190,12 +302,13 @@ describe('“Open diagram”', () => {
 })
 
 describe('the keys', () => {
-  it('are the browser’s own for its tabs with Alt, a digit for each of the first nine, and none for “Close tab”', () => {
+  it('are the browser’s own for its tabs with Alt, a digit for each of the first nine, and Alt+Shift+W for “Close tab” on both keyboards', () => {
     expect(getCommand(TABS.new)?.keys).toEqual(['Alt+Mod+T'])
     expect(getCommand(TABS.openInTab)?.keys).toEqual(['Shift+Mod+O'])
     expect(getCommand(TABS.next)?.keys).toEqual(['Alt+Mod+PageDown'])
     expect(getCommand(TABS.previous)?.keys).toEqual(['Alt+Mod+PageUp'])
-    expect(getCommand(TABS.close)?.keys).toBeUndefined()
+    expect(keysOn(TABS.close, 'mac')).toEqual(['Alt+Shift+W'])
+    expect(keysOn(TABS.close, 'other')).toEqual(['Alt+Shift+W'])
     for (let n = 1; n <= TABS_WITH_A_KEY; n++) expect(getCommand(goToId(n))?.keys).toEqual([`Alt+Mod+${n}`])
   })
 
@@ -209,6 +322,25 @@ describe('the keys', () => {
     press('Alt+Mod+PageDown')
     await settled()
     expect(tabNames()).toEqual(['Plan', 'Untitled diagram*'])
+  })
+
+  it('close the tab in front by the key of “Close tab”: one press, one tab, and none from a text field, where a Mac types a sign with it', async () => {
+    for (const name of ['One', 'Two', 'Three']) {
+      useDocTabs.setState({ next: 'tab' })
+      open(diagram(name))
+    }
+    const field = document.body.appendChild(document.createElement('input'))
+    press('Alt+Shift+W', field)
+    await settled()
+    field.remove()
+    expect(tabNames()).toHaveLength(4)
+    press('Alt+Shift+W')
+    await settled()
+    expect(tabNames().at(-1)).toBe('Two*')
+    // What the keyboard repeats of a key that is held closes no second tab.
+    press('Alt+Shift+W', document.body, { repeat: true })
+    await settled()
+    expect(tabNames()).toHaveLength(3)
   })
 
   it('never switch tabs from a text field: AltGr and a digit types a bracket there', async () => {
@@ -235,7 +367,7 @@ describe('a practice drawing', () => {
     edit()
     open(diagram('Next lesson'))
     expect(tabNames()).toEqual(['Next lesson*'])
-    for (const id of [TABS.new, TABS.openInTab, TABS.close, TABS.next, goToId(1)]) expect(commandUnavailable(id), id).toBe(WHY_NOT.practice)
+    for (const id of [TABS.new, TABS.openInTab, TABS.close, TABS.closeOthers, TABS.closeRight, TABS.pin, TABS.unpin, TABS.next, goToId(1)]) expect(commandUnavailable(id), id).toBe(WHY_NOT.practice)
     vi.restoreAllMocks()
   })
 
