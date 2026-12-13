@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { isNotPublished } from '../scripts/public-guard.mjs'
+import { isHistory } from '../scripts/public-guard.mjs'
 import { NAME } from './name.mjs'
 
 /**
@@ -35,10 +35,10 @@ const PAGE = /\.md$/
 const SOURCE = /^(?:src|server|cli|mcp)\/.*\.[cm]?[jt]sx?$/
 const TEST = /\.test\.[cm]?[jt]sx?$/
 
-/** The pages and the sources that are published and are no test, by git's own list. */
+/** The pages and the sources that are no history and no test, by git's own list. */
 function walkedFiles(): string[] {
   const listed = execFileSync('git', ['ls-files', '-z', '--', '*.md', 'src', 'server', 'cli', 'mcp'], { cwd: ROOT, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })
-  return listed.split('\0').filter((file) => (PAGE.test(file) || SOURCE.test(file)) && !TEST.test(file) && !isNotPublished(file))
+  return listed.split('\0').filter((file) => (PAGE.test(file) || SOURCE.test(file)) && !TEST.test(file) && !isHistory(file))
 }
 
 /**

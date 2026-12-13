@@ -49,14 +49,28 @@ export function trackedFiles(folder: string): string[] | null
 export function textBytes(folder: string, path: string): Buffer | null
 
 /**
- * What the project's working repository holds and does not publish: two notes of its builders, and the folder of
- * its design papers. An entry that ends in "/" is a folder, and stands for every file under it. The guard reads
- * none of it.
+ * The history of the working repository: two notes of its builders, and the folder of its design papers. Not
+ * published, and not read.
+ */
+export const HISTORY: readonly string[]
+
+/**
+ * Packs that are published in a repository of their own, with the tests that hold them: not published with this
+ * repository, and read here as every other file.
+ */
+export const PUBLISHED_ELSEWHERE: readonly string[]
+
+/**
+ * What the working repository holds and does not publish: the history, then what is published elsewhere. An
+ * entry that ends in "/" is a folder, and stands for every file under it.
  */
 export const NOT_PUBLISHED: readonly string[]
 
 /** Whether a path is not published: whether the list names it, or a folder above it. */
 export function isNotPublished(path: string): boolean
+
+/** Whether a path is history: not published, and not read. */
+export function isHistory(path: string): boolean
 
 /**
  * The files that a page sends its reader to: each `](target)` and each `src="target"` or `href="target"` that is
@@ -68,9 +82,9 @@ export function linkedFiles(page: string, text: string): string[]
 export interface Walked {
   /** Every file that git tracks. */
   tracked: string[]
-  /** The files that git tracks here and `NOT_PUBLISHED` names, by themselves or by their folder: none, in the public repository. */
+  /** The files that git tracks here and `HISTORY` names, by themselves or by their folder: none, in the public repository. */
   notPublished: string[]
-  /** Those that were read: the text files, but for those of `NOT_PUBLISHED`. */
+  /** Those that were read: the text files, but for those of `HISTORY`. */
   read: string[]
   /** The bytes of the files that were read. */
   bytes: number
@@ -88,21 +102,21 @@ export interface NotWalked {
 }
 
 /**
- * Reads every tracked text file of a checkout (this one, where no folder is named) but those of `NOT_PUBLISHED`,
+ * Reads every tracked text file of a checkout (this one, where no folder is named) but those of `HISTORY`,
  * and holds each page of it (`*.md`) to the four kinds, by this repository's allowed sentences where no rules
  * are given. A page that lists its parts at its head (list items before its first `## ` heading that begin with
  * a link to a place on the page) is held to its `## ` headings, each once, in the page's order; and
  * `docs/README.md`, where the checkout has it, to a link for every page under `docs/`. A file that is no page
  * fails where it imports a path of `NOT_PUBLISHED` or hands one to a reader of files, as a quoted path; a page
- * fails where it links one, or names one outside an allowed sentence. A folder that is no git checkout is not
- * walked. A checkout in which git names no file throws.
+ * fails where it links one, or names one outside an allowed sentence; a page of `PUBLISHED_ELSEWHERE` only
+ * where the one is of `HISTORY`. A folder that is no git checkout is not walked. A checkout in which git names no file throws.
  */
 export function walkTracked(folder?: string, rules?: PageRules): Walked | NotWalked
 
 /** Names as a sentence lists them: "one", "one and two", "one, two and three". */
 export function withAnd(names: readonly string[]): string
 
-/** How much a walk read, and what it left out: each entry of `NOT_PUBLISHED` that held a file, a folder by its own name. */
+/** How much a walk read, and what it left out: each entry of `HISTORY` that held a file, a folder by its own name. */
 export function whatWasRead(walked: Walked): string
 
 /** A line that a diff adds: its file, its number there, and its text. */
@@ -127,7 +141,7 @@ export interface WalkedAdded {
 
 /**
  * Reads the lines that the commits from `base` to HEAD add (in this checkout, where no folder is named), but for
- * the files of `NOT_PUBLISHED`: where `base` is no ancestor of HEAD, the lines added since the two parted. Throws
+ * the files of `HISTORY`: where `base` is no ancestor of HEAD, the lines added since the two parted. Throws
  * where `base` is not a commit's hexadecimal digits or git cannot show the diff.
  */
 export function walkAdded(base: string, folder?: string): WalkedAdded

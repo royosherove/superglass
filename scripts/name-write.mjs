@@ -17,7 +17,7 @@
 // keeps today's there as the newest of the earlier words, and leaves a form that `notYet` names written with
 // the word that it has. A spelling that it cannot tell by its shape (the health's name, which a row of
 // scripts/name-bare-words.tsv rules) it leaves and counts: a person turns it. It never turns a row of the guard's allowed list, code that runs,
-// a link, a file that has a second name, a file that is not published, or a person's own diagram (`diagrams/`).
+// a link, a file that has a second name, a file that is history, or a person's own diagram (`diagrams/`).
 // A new name may be its own command, letter for letter. Its letters then tell no place of the name from one of
 // the command, so the command reads its own result as the guard will read it, and lays a row of the list of bare
 // words wherever the shape of a place that it turned would say otherwise than the place is; before it writes it
@@ -67,7 +67,7 @@ import { basename, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { nameForms, techForms } from '../src/name.mjs'
 import { anchorsOf, asDeclared, BARE_WORDS, besideTheDeclaration, besideWord, BETWEEN_WORDS, commandWords, DECLARATION, handTurns, isNotRead, isOneWord, KEPT_WORD, linksOf, listsOf, nameFailures, namesLeft, pageOfLink, placesOf, RULED_EITHER, RULED_THE_COMMAND, RULED_THE_NAME, spellingTurns, writerTurns } from './name-guard.mjs'
-import { linesOf, NOT_PUBLISHED, textBytes, trackedFiles, withAnd } from './public-guard.mjs'
+import { HISTORY, linesOf, textBytes, trackedFiles, withAnd } from './public-guard.mjs'
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
 
@@ -219,7 +219,7 @@ function filesIn(folder, under = '') {
   })
 }
 
-/** The text files that the command reads in a folder, by their paths: those that git tracks, or every file where the folder is no checkout. Not those that are not published, and not a person's own diagrams. */
+/** The text files that the command reads in a folder, by their paths: those that git tracks, or every file where the folder is no checkout. Not those that are history, and not a person's own diagrams. */
 export function textsIn(folder) {
   const texts = new Map()
   for (const path of trackedFiles(folder) ?? filesIn(folder)) {
@@ -460,8 +460,8 @@ function renamesOf(left, word) {
 /** The widest line that a page's hand wraps its sentences to. */
 export const WRAP = 120
 
-/** What the command says of what is not published, which it never reads. */
-const HISTORY_SAID = `${withAnd(NOT_PUBLISHED)} are history: this command never turns them, and they keep the names of their time.`
+/** What the command says of the history, which it never reads. */
+const HISTORY_SAID = `${withAnd(HISTORY)} are history: this command never turns them, and they keep the names of their time.`
 
 /** The pages whose files are named with an earlier command's letters, each with the pages that name it: a person meets such a name as a link's text and in an address. */
 function pagesCarrying(texts, earlier) {

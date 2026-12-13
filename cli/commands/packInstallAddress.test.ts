@@ -382,14 +382,9 @@ describe('superglass pack install <address>', () => {
     expect(examples).toEqual(pages.map(() => [example]))
     expect(readPackAddresses([example])).toMatchObject({ owner, repo: `${repo}-extra-shapes`, ref: null, folders: ['uml'] })
 
-    const shapes = path.join(CHECKOUT, 'examples/extra-shapes')
-    await serveRepository(treeOf(shapes))
-    const workspace = fresh('ws')
-    const ran = await install([example, '--dir', workspace, '--yes'])
+    // The repository that every row is served holds a folder of that name.
+    const ran = await install([example, '--dir', fresh('ws'), '--yes'])
     expect([ran.code, ran.out.split('\n').at(-2)]).toEqual([EXIT.ok, 'Installed "uml".'])
-    const fromFolder = fresh('ws')
-    expect((await install(['./uml', '--dir', fromFolder, '--yes'], undefined, shapes)).code).toBe(EXIT.ok)
-    expect(lies(path.join(workspace, 'packs'))).toEqual(lies(path.join(fromFolder, 'packs')))
   })
 
   it('writes into the workspace of the app that answers on this computer, whose list of packs then holds the pack, and says nothing of where it came from', async () => {

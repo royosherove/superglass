@@ -244,8 +244,8 @@
   model has gone.
 - While the data flow or a run plays, small arrowheads travel round each loop in the 2D view and show which
   way it runs. They carry no work: a run does not read a loop. With reduced motion they stay away.
-- The packs of extra shapes are in a repository of their own,
-  [superglass-extra-shapes](https://github.com/royosherove/superglass-extra-shapes): its README says how to install a
+- The packs of extra shapes are in a repository of their own and not in this one:
+  [superglass-extra-shapes](https://github.com/royosherove/superglass-extra-shapes). Its README says how to install a
   pack and how to make your own, each pack has a README, and the new pack `starter` is a small one to copy. After
   `git clone`, `superglass pack check superglass-extra-shapes` checks them all.
 - In the 3D view, the small 3D model of the diagram inside a shape pops up into place and then turns slowly.

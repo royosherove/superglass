@@ -307,9 +307,10 @@ function pagesHeldTo({ allowed }) {
   const idle = new Set(allowed)
   return {
     read(path, page) {
-      const { sentences, excusing } = sentencesLeft(page, allowed.filter((row) => row.page === path), HELD_IN_A_PAGE)
+      const barred = barredIn(path)
+      const { sentences, excusing } = sentencesLeft(page, allowed.filter((row) => row.page === path), barred.held)
       for (const row of excusing) idle.delete(row)
-      return [...new Set([...sentences.map(({ kind, line, instead }) => `${path}:${line}  ${kind}: ${instead}`), ...linkedNotPublished(path, page)])]
+      return [...new Set([...sentences.map(({ kind, line, instead }) => `${path}:${line}  ${kind}: ${instead}`), ...linkedNotPublished(path, page, barred.leadsTo)])]
     },
     rest: () => [...idle].map(({ page, letters }) => `${page}  an allowed sentence that excuses nothing, "${letters}": take its row out of \`ALLOWED_SENTENCES\` in scripts/public-guard.mjs`),
   }
@@ -445,25 +446,43 @@ function indexHeld() {
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
 
 /**
- * What the project's working repository holds and does not publish: two notes of its builders, and the folder
- * of its design papers. An entry that ends in "/" is a folder, and stands for every file under it. Where a
- * checkout tracks any of it, the guard does not read it, and says so.
+ * The history of the working repository: two notes of its builders, and the folder of its design papers. Not
+ * published, and not read: where a checkout tracks any of it, the guard says so.
  */
-export const NOT_PUBLISHED = ['HANDOVER.md', 'CHANGELOG.md', 'docs/design/']
+export const HISTORY = ['HANDOVER.md', 'CHANGELOG.md', 'docs/design/']
 
-/** Whether an entry of the list holds a path: a file by its whole path, a folder by every path under it. */
+/**
+ * Packs that are published in a repository of their own, with the tests that hold them: not published with this
+ * repository, and read here as every other file.
+ */
+export const PUBLISHED_ELSEWHERE = ['examples/extra-shapes/', 'src/extend/packs/extraShapes.test.ts', 'src/extend/packs/extraShapesReadme.test.ts', 'cli/commands/extraShapes.test.ts', 'e2e/extra-shapes.spec.ts']
+
+/**
+ * What the working repository holds and does not publish: the history, then what is published elsewhere. An
+ * entry that ends in "/" is a folder, and stands for every file under it.
+ */
+export const NOT_PUBLISHED = [...HISTORY, ...PUBLISHED_ELSEWHERE]
+
+/** Whether an entry of a list holds a path: a file by its whole path, a folder by every path under it. */
 const holds = (entry, path) => (entry.endsWith('/') ? path.startsWith(entry) : path === entry)
 
-/** Whether a path is not published: whether the list names it, or a folder above it. */
-export const isNotPublished = (path) => NOT_PUBLISHED.some((entry) => holds(entry, path))
+/** Whether a list names a path, or a folder above it. */
+const among = (entries) => (path) => entries.some((entry) => holds(entry, path))
+
+/** Whether a path is not published. */
+export const isNotPublished = among(NOT_PUBLISHED)
+
+/** Whether a path is history: not published, and not read. */
+export const isHistory = among(HISTORY)
 
 // A published checkout holds no file of the list. There a file that imports or opens one breaks, and a page
 // that names or links one sends its reader to nothing. The guard knows the shapes of these four and no meaning:
 // a path put together from parts passes it, and so does a paper named in other words. A comment that cites a
 // section of a paper passes too: a citation has none of the shapes.
 
-/** Whether a path is one of the list, lies under a folder of it, or is that folder. */
-const leadsToNotPublished = (path) => isNotPublished(path) || isNotPublished(`${path}/`)
+/** Whether a path is one of a list, lies under a folder of it, or is that folder. */
+const leadsTo = (entries) => (path) => among(entries)(path) || among(entries)(`${path}/`)
+const leadsToNotPublished = leadsTo(NOT_PUBLISHED)
 
 /**
  * Whether a path that a file quotes is not published: without its `?…` and its `#…`, read from the file's own
@@ -507,16 +526,20 @@ function importedOrOpened(path, text) {
  * a folder with or without its last slash; not after a letter, a digit, `_`, `-`, `.` or a folder's name and its
  * slash, and not before more letters of a name. So `docs/changelog.md` and `docs/design.md` name nothing of it.
  */
-const NAMED = {
+const namedOf = (entries) => ({
   kind: OF_WHAT_IS_NOT_PUBLISHED,
   instead: LEAVE_IT_OUT,
-  shape: new RegExp(`(?<![\\w.-])(?<![\\w-]/)(?:${NOT_PUBLISHED.map((entry) => (entry.endsWith('/') ? lettersOf(entry.slice(0, -1)) : `${lettersOf(entry)}(?!/)`)).join('|')})(?!\\.?[\\w-])`, 'g'),
-}
-/** What a page is held to, sentence by sentence: the four kinds, and a name of what is not published. */
-const HELD_IN_A_PAGE = [...SENTENCES, NAMED]
+  shape: new RegExp(`(?<![\\w.-])(?<![\\w-]/)(?:${entries.map((entry) => (entry.endsWith('/') ? lettersOf(entry.slice(0, -1)) : `${lettersOf(entry)}(?!/)`)).join('|')})(?!\\.?[\\w-])`, 'g'),
+})
+/** What a list bars to a page: `held`, the four kinds and a name of an entry, sentence by sentence; `leadsTo`, whether a link leads to an entry. */
+const barredBy = (entries) => ({ held: [...SENTENCES, namedOf(entries)], leadsTo: leadsTo(entries) })
+const NOTHING_NOT_PUBLISHED = barredBy(NOT_PUBLISHED)
+const NO_HISTORY = barredBy(HISTORY)
+/** What a page may not name or link: nothing that is not published; a page that is published elsewhere names and links its own files, and none of the history. */
+const barredIn = (page) => (among(PUBLISHED_ELSEWHERE)(page) ? NO_HISTORY : NOTHING_NOT_PUBLISHED)
 
-/** One line for each line of a page that links what is not published. A link's target stands on one line, so `linkedFiles` is handed the page line by line. */
-const linkedNotPublished = (path, page) => page.split(/\r?\n/).flatMap((text, nth) => (linkedFiles(path, text).some(leadsToNotPublished) ? [notPublishedAt(path, nth + 1)] : []))
+/** One line for each line of a page that links what is barred to it. A link's target stands on one line, so `linkedFiles` is handed the page line by line. */
+const linkedNotPublished = (path, page, barred) => page.split(/\r?\n/).flatMap((text, nth) => (linkedFiles(path, text).some(barred) ? [notPublishedAt(path, nth + 1)] : []))
 
 /** The files git tracks in a folder, or null where the folder holds no `.git`: a downloaded archive, not a checkout. */
 export function trackedFiles(folder) {
@@ -546,21 +569,22 @@ export function textBytes(folder, path) {
 }
 
 /**
- * Reads every tracked text file of a checkout but those of `NOT_PUBLISHED`, and says which of those the checkout
+ * Reads every tracked text file of a checkout but those of `HISTORY`, and says which of those the checkout
  * tracks. Each page that it reads (a file whose name ends in `.md`) is held to the four kinds as well, by this
  * repository's allowed sentences where a caller gives no others, and to its own list of parts; the index of
  * `docs/` is held to the pages under it. No file that it reads imports or opens what is not published, and no
- * page names or links it. A folder that is no git checkout is not walked, and the answer says why. A checkout
- * in which git names no file throws: reading nothing is no pass.
+ * page names or links it: a page that is published elsewhere may name and link its own files. A folder that is
+ * no git checkout is not walked, and the answer says why. A checkout in which git names no file throws: reading
+ * nothing is no pass.
  */
 export function walkTracked(folder = ROOT, rules = OWN_RULES) {
   const tracked = trackedFiles(folder)
   if (!tracked) return { skipped: 'This folder is not a git checkout, so there are no tracked files to read.' }
-  const walked = { tracked, notPublished: tracked.filter(isNotPublished), read: [], bytes: 0, refusals: [] }
+  const walked = { tracked, notPublished: tracked.filter(isHistory), read: [], bytes: 0, refusals: [] }
   const pages = pagesHeldTo(rules)
   const index = indexHeld()
   for (const path of tracked) {
-    const bytes = isNotPublished(path) ? null : textBytes(folder, path)
+    const bytes = isHistory(path) ? null : textBytes(folder, path)
     if (!bytes) continue
     walked.read.push(path)
     walked.bytes += bytes.length
@@ -582,9 +606,9 @@ const count = (number) => number.toLocaleString('en-US')
 /** Names as a sentence lists them: "one", "one and two", "one, two and three". */
 export const withAnd = (names) => (names.length < 3 ? names.join(' and ') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`)
 
-/** How much a walk read, and what it left out: each entry of the list that held a file, a folder by its own name. */
+/** How much a walk read, and what it left out: each entry of `HISTORY` that held a file, a folder by its own name. */
 export function whatWasRead({ tracked, notPublished, read, bytes }) {
-  const named = NOT_PUBLISHED.filter((entry) => notPublished.some((path) => holds(entry, path)))
+  const named = HISTORY.filter((entry) => notPublished.some((path) => holds(entry, path)))
   const leftOut = named.length === 0 ? '' : `, and ${withAnd(named)}, which ${named.length === 1 ? 'is' : 'are'} not published`
   return `Read ${count(read.length)} of ${count(tracked.length)} tracked files (${count(bytes)} bytes). Not read: files that are not text${leftOut}.`
 }
@@ -618,7 +642,7 @@ export function addedLines(diff) {
 
 /**
  * Reads the lines that the commits from `base` to HEAD add, by git's own diff of two trees (HEAD's, and that of
- * the commit where the two part), but for the files of `NOT_PUBLISHED`. `base` is taken only as a commit's
+ * the commit where the two part), but for the files of `HISTORY`. `base` is taken only as a commit's
  * hexadecimal digits. It throws where `base` is no such text, and where git cannot show the diff.
  */
 export function walkAdded(base, folder = ROOT) {
@@ -626,7 +650,7 @@ export function walkAdded(base, folder = ROOT) {
   const command = ['-c', 'core.quotePath=false', 'diff', '--no-color', '--no-ext-diff', '--no-textconv', '--find-renames', '--unified=0', '--src-prefix=a/', '--dst-prefix=b/', `${base}...HEAD`, '--', '.']
   let diff
   try {
-    diff = execFileSync('git', [...command, ...NOT_PUBLISHED.map((path) => `:(exclude)${path}`)], { cwd: folder, encoding: 'utf8', maxBuffer: 1024 * 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'] })
+    diff = execFileSync('git', [...command, ...HISTORY.map((path) => `:(exclude)${path}`)], { cwd: folder, encoding: 'utf8', maxBuffer: 1024 * 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'] })
   } catch {
     throw new Error(`Git could not show what the commits from ${base} to HEAD add.`)
   }

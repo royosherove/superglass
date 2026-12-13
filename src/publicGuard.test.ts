@@ -10,12 +10,16 @@ import {
   addedLines,
   ALLOWED_SENTENCES,
   buildersNotes,
+  HISTORY,
+  isHistory,
   isNotPublished,
   linkedFiles,
   NOT_PUBLISHED,
   privateLooking,
+  PUBLISHED_ELSEWHERE,
   refusals,
   sentencesOfAKind,
+  textBytes,
   walkAdded,
   walkTracked,
   whatWasRead,
@@ -109,6 +113,10 @@ const ROOT = fileURLToPath(new URL('..', import.meta.url))
 
 /** The folder of the list of what is not published: an entry that ends in "/" stands for every file under it. */
 const [FOLDER] = NOT_PUBLISHED.filter((entry) => entry.endsWith('/'))
+
+/** A folder that is published elsewhere, and a file that is. */
+const [ELSEWHERE] = PUBLISHED_ELSEWHERE.filter((entry) => entry.endsWith('/'))
+const [ELSEWHERE_FILE] = PUBLISHED_ELSEWHERE.filter((entry) => !entry.endsWith('/'))
 
 /** A path and every folder above it, as git names them. */
 const withFolders = (path: string) => path.split('/').map((_, depth, parts) => parts.slice(0, depth + 1).join('/'))
@@ -242,12 +250,14 @@ describe('the guard on the files that git tracks', () => {
     expect(walked.read).toContain('README.md')
   })
 
-  it('reads no file that is not published, and names each entry of the list only where this checkout tracks it', (context) => {
+  it('lists the history first and then what is published elsewhere, reads no file of the history, and names each entry of it only where this checkout tracks it', (context) => {
     const walked = walkedOrSkip(context)
-    expect(NOT_PUBLISHED).toEqual(['HANDOVER.md', 'CHANGELOG.md', 'docs/design/'])
-    expect(walked.read.filter(isNotPublished)).toEqual([])
+    expect(HISTORY).toEqual(['HANDOVER.md', 'CHANGELOG.md', 'docs/design/'])
+    expect(PUBLISHED_ELSEWHERE).toEqual(['examples/extra-shapes/', 'src/extend/packs/extraShapes.test.ts', 'src/extend/packs/extraShapesReadme.test.ts', 'cli/commands/extraShapes.test.ts', 'e2e/extra-shapes.spec.ts'])
+    expect(NOT_PUBLISHED).toEqual([...HISTORY, ...PUBLISHED_ELSEWHERE])
+    expect(walked.read.filter(isHistory)).toEqual([])
     const named = NOT_PUBLISHED.filter((entry) => whatWasRead(walked).includes(entry))
-    expect(named).toEqual(NOT_PUBLISHED.filter((entry) => walked.notPublished.some((path) => path.startsWith(entry))))
+    expect(named).toEqual(HISTORY.filter((entry) => walked.notPublished.some((path) => path.startsWith(entry))))
   })
 
   it.each<[path: string, listed: boolean]>([
@@ -284,6 +294,27 @@ describe('the guard on the files that git tracks', () => {
     const walked = walkOf(context, { 'README.md': 'Draw.\n', 'notes.md': 'More.\n' })
     expect(walked.read).toEqual(['README.md', 'notes.md'])
     expect(whatWasRead(walked)).toBe('Read 2 of 2 tracked files (12 bytes). Not read: files that are not text.')
+  })
+
+  it('reads what is published elsewhere where a checkout tracks it, and says nothing of it among what was not read', (context) => {
+    const [kind, sample] = SAMPLES[2]
+    const walked = walkOf(context, { 'README.md': 'Draw.\n', [`${ELSEWHERE}one/notes.txt`]: `${sample}\n`, [ELSEWHERE_FILE]: 'export {}\n' })
+    expect(walked).toMatchObject({ read: ['README.md', `${ELSEWHERE}one/notes.txt`, ELSEWHERE_FILE], notPublished: [] })
+    expect(walked.refusals).toEqual([expect.stringContaining(`${ELSEWHERE}one/notes.txt:1  ${kind}: `)])
+    expect(whatWasRead(walked)).toMatch(/^Read 3 of 3 tracked files \(\d+ bytes\)\. Not read: files that are not text\.$/)
+  })
+
+  it('spells a folder that is published elsewhere in no published file but the guard and this test', (context) => {
+    const folders = PUBLISHED_ELSEWHERE.filter((entry) => entry.endsWith('/')).map((entry) => entry.slice(0, -1))
+    const mayDeclare = ['scripts/public-guard.mjs', 'src/publicGuard.test.ts']
+    const published = walkedOrSkip(context).read.filter((path) => !isNotPublished(path) && !mayDeclare.includes(path))
+    const spelled = published.flatMap((path) => {
+      const text = textBytes(ROOT, path)?.toString('utf8') ?? ''
+      if (!folders.some((folder) => text.includes(folder))) return []
+      const lines = text.split('\n').flatMap((line, nth) => (folders.some((folder) => line.includes(folder)) ? [nth + 1] : []))
+      return lines.map((line) => `${path}:${line}  spells a folder that this repository does not publish: read files that the test makes up, or files of examples/packs/hello`)
+    })
+    expect(spelled).toEqual([])
   })
 
   it('sends the reader of a page to no file that the public repository does not hold', (context) => {
@@ -587,6 +618,13 @@ describe('the guard on what is not published', () => {
     expect(walked.refusals).toEqual([])
   })
 
+  it('lets a page that is published elsewhere link and name its own files but not the history, and refuses a published page that links or names them', (context) => {
+    const own = `# Packs\n\nRead [one](one/README.md) and the [licence](LICENSE).\nThe file ${ELSEWHERE_FILE} holds ${ELSEWHERE}one.\nSee ${NOTES} too.\n`
+    const published = `# Guide\n\nRead [the packs](../${ELSEWHERE}README.md).\nThe packs stand under ${ELSEWHERE}, held by ${ELSEWHERE_FILE}.\n`
+    const walked = walkOf(context, { [`${ELSEWHERE}README.md`]: own, [`${ELSEWHERE}one/README.md`]: 'One.\n', [`${ELSEWHERE}LICENSE`]: 'MIT\n', 'docs/guide.md': published })
+    expect(walked.refusals).toEqual([refused('docs/guide.md', 3), refused('docs/guide.md', 4), refused(`${ELSEWHERE}README.md`, 5)])
+  })
+
   it('lets a page name what is not published inside the letters of an allowed row, and outside them not', (context) => {
     const page = `Comments name sections of papers under\n\`${FOLDER}\`. Those are working notes.\n\nRead ${FOLDER}paper.md too.\n`
     const allowed = [{ page: 'CONTRIBUTING.md', kind: KIND, letters: `sections of papers under ${FOLDER}.` }]
@@ -743,6 +781,23 @@ describe('the guard on the lines that a landing adds', () => {
   it('reads from where the two part, where the commit named is beside the landing: what that commit took away is not added', (context) => {
     const { folder, beside } = landing(context)
     expect(walkAdded(beside, folder)).toEqual(ADDED)
+  })
+
+  it('reads a line that a landing adds to a file that is published elsewhere', (context) => {
+    const folder = emptyFolder(context)
+    const git = gitIn(folder)
+    const commit = (path: string, text: string) => {
+      mkdirSync(dirname(join(folder, path)), { recursive: true })
+      writeFileSync(join(folder, path), text)
+      git('add', '-A')
+      git('commit', '-q', '-m', 'a file')
+      return git('rev-parse', 'HEAD')
+    }
+    git('init', '-q')
+    const [kind, sample] = SAMPLES[2]
+    const base = commit('README.md', 'Draw.\n')
+    commit(`${ELSEWHERE}one/notes.txt`, `${sample}\n`)
+    expect(walkAdded(base, folder)).toEqual({ files: 1, lines: 1, refusals: [expect.stringContaining(`${ELSEWHERE}one/notes.txt:1  ${kind}: `)] })
   })
 
   it('does not hold the lines that a landing adds to the four kinds: a page is read whole, by the walk', (context) => {

@@ -130,10 +130,10 @@ const guardSaid = (places = 0, at = '') => (places === 0 ? [] : [`Once this chan
 /** What the command says of the guard, if anything: its last line. */
 const ofTheGuard = (said: string[]) => said.filter((line) => line.startsWith('Once this change is written the guard fails'))
 
-/** What the command says of what is not published: it never turns it. */
+/** What the command says of the history: it never turns it. */
 const HISTORY_SAID = 'HANDOVER.md, CHANGELOG.md and docs/design/ are history: this command never turns them, and they keep the names of their time.'
 
-/** What the command says last: what it left, that what is not published is never turned, and the list by hand. */
+/** What the command says last: what it left, that the history is never turned, and the list by hand. */
 const closingSaid = (command: string, wrap: string) => [...LEFT_SAID, HISTORY_SAID, ...byHandSaid(command, wrap)]
 
 /** What the command says last in a tree that never had another name: no word was left, and no command. */

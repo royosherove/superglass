@@ -98,7 +98,7 @@ export interface NameLeft {
   places: NamePlace[]
 }
 
-/** The files among these paths whose own names spell such a form with an earlier word (the declaration's names and technical words, where none are given). A file that is not published and a person's own diagram are not read. */
+/** The files among these paths whose own names spell such a form with an earlier word (the declaration's names and technical words, where none are given). A file that is history and a person's own diagram are not read. */
 export function namesLeft(paths: readonly string[], names?: readonly Pick<NameWords, 'display' | 'command'>[], tech?: TechWords): NameLeft[]
 
 /** What a change of the technical word left to a hand in a walk, one line each: the tracked files that are named with an earlier word, then the lines that name such a file by its letters. */
@@ -142,16 +142,16 @@ export function pageOfLink(from: string, page: string): string | undefined
 /** What the links of some pages to headings find: `pages` are the pages' texts by their paths. */
 export function linksToHeadings(pages: ReadonlyMap<string, string>): LinksFound
 
-/** Whether the guard and the command that changes the name leave a file unread, its name and its text: one that is not published, and a person's own diagram (the folder `diagrams/` of a checkout). */
+/** Whether the guard and the command that changes the name leave a file unread, its name and its text: one that is history, and a person's own diagram (the folder `diagrams/` of a checkout). */
 export function isNotRead(path: string): boolean
 
 /** What a walk of a checkout's tracked files read and found. */
 export interface NamesWalked {
   /** Every file that git tracks. */
   tracked: string[]
-  /** The files that are not published and that git tracks here: not read. */
+  /** The files that are history and that git tracks here: not read. */
   notPublished: string[]
-  /** Those that were read: the text files, but for those that are not published and a person's own diagrams. */
+  /** Those that were read: the text files, but for those that are history and a person's own diagrams. */
   read: string[]
   /** The bytes of the files that were read. */
   bytes: number
@@ -169,7 +169,7 @@ export interface NamesWalked {
   links: LinksFound
 }
 
-/** Reads every tracked text file of a checkout (this one, where no folder is named) but those that are not published, and holds its places to the technical words `tech` (the declaration's, where none are given). A folder that is no git checkout is not walked. */
+/** Reads every tracked text file of a checkout (this one, where no folder is named) but those that are history, and holds its places to the technical words `tech` (the declaration's, where none are given). A folder that is no git checkout is not walked. */
 export function walkNames(folder?: string, tech?: TechWords): NamesWalked | NotWalked
 
 /**

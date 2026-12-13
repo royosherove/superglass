@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Holds the product's name to its one declaration, src/name.mjs. `node scripts/name-guard.mjs` reads every text
-// file that git tracks, but those that are not published and a person's own diagrams under `diagrams/` (a film,
+// file that git tracks, but those that are history and a person's own diagrams under `diagrams/` (a film,
 // a font and a picture are no text: it does not read them), and names each place where the name and the command
 // stand, in any capitals: by the kind of place (the declaration, code that runs, a copy, the allowed list) and
 // by its shape (the name in a sentence, the command in a line to type, a heading's anchor, a spelling that
@@ -68,7 +68,7 @@ import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, posix } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { EARLIER, NAME, TECH } from '../src/name.mjs'
-import { isNotPublished, linesOf, textBytes, trackedFiles, whatWasRead } from './public-guard.mjs'
+import { isHistory, linesOf, textBytes, trackedFiles, whatWasRead } from './public-guard.mjs'
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
 
@@ -87,8 +87,8 @@ const DECLARED = [NAME, ...EARLIER]
 /** The folder in which a person keeps their own diagrams in a checkout: git may track it, and its files keep the names and the text that they have. */
 const OWN_DIAGRAMS = 'diagrams/'
 
-/** Whether the guard and the command that changes the name leave a file unread, its name and its text: one that is not published, and a person's own diagram. */
-export const isNotRead = (path) => isNotPublished(path) || path.startsWith(OWN_DIAGRAMS)
+/** Whether the guard and the command that changes the name leave a file unread, its name and its text: one that is history, and a person's own diagram. */
+export const isNotRead = (path) => isHistory(path) || path.startsWith(OWN_DIAGRAMS)
 
 const inPattern = (text) => text.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&')
 
@@ -1013,8 +1013,8 @@ function lineOfNul(folder, path) {
 }
 
 /**
- * Reads every tracked text file of a checkout (this one, where no folder is named) but those that are not
- * published and a person's own diagrams, and names every place of the name in them. `unread` are the files of
+ * Reads every tracked text file of a checkout (this one, where no folder is named) but those that are history
+ * and a person's own diagrams, and names every place of the name in them. `unread` are the files of
  * running code that the reader of comments could not read to their end, each with the line where it lost its
  * place; `notText` the files with a source's ending that are there and are no text, each with the line of its
  * first NUL; `halves` where running code puts the name together from two halves, `lists` the checkout's list of
@@ -1026,7 +1026,7 @@ export function walkNames(folder = ROOT, tech = TECH) {
   if (!tracked) return { skipped: 'This folder is not a git checkout, so there are no tracked files to read.' }
   const words = commandWords(folder)
   const lists = listsOf(readIn(folder))
-  const walked = { tracked, notPublished: tracked.filter(isNotPublished), read: [], bytes: 0, places: [], unread: [], notText: [], halves: [], lists, links: { sum: 0, broken: [] } }
+  const walked = { tracked, notPublished: tracked.filter(isHistory), read: [], bytes: 0, places: [], unread: [], notText: [], halves: [], lists, links: { sum: 0, broken: [] } }
   const pages = new Map()
   for (const path of tracked) {
     const bytes = isNotRead(path) ? null : textBytes(folder, path)
@@ -1075,7 +1075,7 @@ export const handTurns = (place) => Boolean(place.left) && place.kind === 'the a
 /** What a file's own name is read as: the text of a copy that is no page, no source and no test, under a path that no row of the allowed list names. */
 const A_FILES_NAME = 'the name of a file'
 
-/** The files among these paths whose own names spell a form that follows the technical word with an earlier word, each with the form of its first such place and those places. A file that is not published and a person's own diagram are not read. */
+/** The files among these paths whose own names spell a form that follows the technical word with an earlier word, each with the form of its first such place and those places. A file that is history and a person's own diagram are not read. */
 export function namesLeft(paths, names = DECLARED, tech = TECH) {
   return paths.flatMap((path) => {
     if (isNotRead(path)) return []

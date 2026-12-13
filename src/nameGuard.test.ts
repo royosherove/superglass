@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, it, type TestContext } from 'vitest'
 import { COMMANDS } from '../cli/run'
 import { anchorsOf, besideWord, byHandFailures, commandWords, commentsOf, copyFailures, handTurns, idleAllowed, KEPT_WORD, linksToHeadings, listsOf, nameFailures, namesLeft, placeLine, placesOf, putTogetherIn, recounted, spellingTurns, totals, walkNames, writerTurns, type NamesWalked } from '../scripts/name-guard.mjs'
-import { isNotPublished, type NotWalked } from '../scripts/public-guard.mjs'
+import { isHistory, PUBLISHED_ELSEWHERE, type NotWalked } from '../scripts/public-guard.mjs'
 import { EARLIER, NAME, nameForms, TECH, techForms } from './name.mjs'
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
@@ -1780,9 +1780,9 @@ describe('the guard on the files that git tracks', () => {
     expect(links.broken).toEqual([])
   })
 
-  it('reads no file that is not published', (context) => {
+  it('reads no file of the history', (context) => {
     const { places, read } = walkedOrSkip(context)
-    expect([...read, ...places.map((place) => place.path)].filter(isNotPublished)).toEqual([])
+    expect([...read, ...places.map((place) => place.path)].filter(isHistory)).toEqual([])
   })
 
   it('reads no file of a made checkout that is not published: the name in a note or under the folder is no place', (context) => {
@@ -1797,6 +1797,22 @@ describe('the guard on the files that git tracks', () => {
       const walked = walkNames(folder) as NamesWalked
       expect(walked).toMatchObject({ read: ['page.md'], notPublished: ['HANDOVER.md', 'docs/design/paper.md'] })
       expect([...new Set(walked.places.map((place) => place.path))]).toEqual(['page.md'])
+    } finally {
+      rmSync(folder, { recursive: true, force: true })
+    }
+  })
+
+  it('reads a file of a made checkout that is published elsewhere: the name in it is a place', (context) => {
+    const folder = mkdtempSync(join(tmpdir(), 'name-guard-'))
+    try {
+      const [packs] = PUBLISHED_ELSEWHERE.filter((entry) => entry.endsWith('/'))
+      mkdirSync(join(folder, packs), { recursive: true })
+      writeFileSync(join(folder, packs, 'README.md'), `Draw with ${NAME.display}.\n`)
+      const git = (...asked: string[]) => spawnSync('git', asked, { cwd: folder }).status === 0
+      if (!git('init', '--quiet') || !git('add', '.')) context.skip('git made no checkout to walk')
+      const walked = walkNames(folder) as NamesWalked
+      expect(walked).toMatchObject({ read: [`${packs}README.md`], notPublished: [] })
+      expect(walked.places.map((place) => place.path)).toEqual([`${packs}README.md`])
     } finally {
       rmSync(folder, { recursive: true, force: true })
     }
