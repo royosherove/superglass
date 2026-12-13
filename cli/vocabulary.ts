@@ -2,6 +2,7 @@ import type { OpName } from '../src/api'
 import { EXPLANATION_MOST } from '../src/api/explanationField'
 import { didYouMean, LONGEST_SHOWN, show } from '../src/api/fields'
 import { LOOP_LOGIC_KINDS } from '../src/model/loopLogic'
+import { LIMITS } from '../src/model/validate'
 import { PARTS_MARK } from '../src/solid/words'
 
 /**
@@ -38,6 +39,11 @@ const LOOP_LOGIC = LOOP_LOGIC_KINDS.join('|')
 /** The words a card shows: one field, the same for a shape and a connector, by the name a person knows it by. */
 const EXPLANATION = `explanation (words of your own that show on its card when the pointer rests on it, and in the side panel under "Explanation": a text of ${EXPLANATION_MOST.toLocaleString('en-US')} characters at the most, written as a person types it there: **strong**, *emphasis*, \`code\`, "# " a heading, "- " or "1. " a list, an empty line between paragraphs; a table is not drawn, its lines show as written: use sentences or a list; a link is kept as plain words; the mark of a picture is refused; facts and notes show on no card)`
 
+/** The two fields that say the phases of a shape or a connector, as the signature of the operation that draws one lists them. */
+const ITEM_PHASES = 'phase (the id or the name of the phase it comes in with; left out: it is there from the first phase), until (the phase it is gone from, a later one; left out: it stays)'
+/** The same two fields on an operation that changes what is drawn. */
+const ITEM_PHASES_CHANGED = 'phase, until (the phase it comes in with and the phase it is gone from, as in addShape; null takes one off)'
+
 export const OPS: readonly OpDoc[] = [
   {
     op: 'addLayer',
@@ -71,15 +77,15 @@ export const OPS: readonly OpDoc[] = [
   {
     op: 'addShape',
     does: 'add a shape, from a concept or as a bare kind',
-    fields: ['kind', 'concept', 'label', 'layer', 'position', 'in', 'size', 'style', 'lift', 'rotation', 'flow', 'factory', 'mark', 'locked', 'explanation', 'image', 'file', 'artSvg', 'parts', 'id'],
-    signature: `concept (catalogue id; drawn the way the document's shape theme draws it) and / or kind, label, layer (default: the ground layer), position {x, z} or "auto" (default), in (a zone to put it inside: its label or id), size {width, depth, height}, ${SHAPE_STYLE}, lift, rotation, ${SHAPE_FLOW}, ${SHAPE_FACTORY}, ${SHAPE_MARK}, locked, ${EXPLANATION}, image (data URL, for kind image), file (for kind image, in place of image: a stored file, as an id of the document's files or the card an upload answered: { "hash", "bytes", "type", "name" }), artSvg (a picture of your own as SVG text: a viewBox and plain filled shapes), parts (a shape of your own that stands in 3D, in place of a concept and a kind: { ${PARTS_MARK}: "shape/1", "parts": [ { "is": "box" | "cylinder" | "cone" | "sphere" | "rod" | "outline", "at": [x, y, z], "size": [..], "colour": "#rrggbb" } ] }; the answer says its size), id`,
+    fields: ['kind', 'concept', 'label', 'layer', 'position', 'in', 'size', 'style', 'lift', 'rotation', 'flow', 'factory', 'mark', 'locked', 'explanation', 'image', 'file', 'artSvg', 'parts', 'phase', 'until', 'id'],
+    signature: `concept (catalogue id; drawn the way the document's shape theme draws it) and / or kind, label, layer (default: the ground layer), position {x, z} or "auto" (default), in (a zone to put it inside: its label or id), size {width, depth, height}, ${SHAPE_STYLE}, lift, rotation, ${SHAPE_FLOW}, ${SHAPE_FACTORY}, ${SHAPE_MARK}, locked, ${EXPLANATION}, image (data URL, for kind image), file (for kind image, in place of image: a stored file, as an id of the document's files or the card an upload answered: { "hash", "bytes", "type", "name" }), artSvg (a picture of your own as SVG text: a viewBox and plain filled shapes), parts (a shape of your own that stands in 3D, in place of a concept and a kind: { ${PARTS_MARK}: "shape/1", "parts": [ { "is": "box" | "cylinder" | "cone" | "sphere" | "rod" | "outline", "at": [x, y, z], "size": [..], "colour": "#rrggbb" } ] }; the answer says its size), ${ITEM_PHASES}, id`,
     example: { op: 'addShape', concept: 'claude-code', label: 'Coding agent', layer: 'Agents' },
   },
   {
     op: 'updateShape',
     does: 'change a shape, or several the same way; "layer" moves it, "in" puts it in a zone, "concept" turns it into something else',
-    fields: ['shape', 'shapes', 'label', 'artSvg', 'parts', 'kind', 'concept', 'position', 'size', 'style', 'lift', 'rotation', 'flow', 'factory', 'mark', 'locked', 'explanation', 'layer', 'in'],
-    signature: `shape or shapes [..] or shapes: "all", label, artSvg (a new picture for ONE shape that is artwork, judged as addShape's: the shape keeps its id, its connectors and its steps in the scenarios, and takes the picture's size unless its size was set by hand), parts (new parts for ONE shape that is a picture or a figure of its own, judged as addShape's: the shape keeps its id, its connectors and its steps, and the figure is fitted into the size the shape has), kind (takes the new kind's size and look where the old kind's were untouched), concept (becomes that concept as the shape theme draws it, keeping what was changed by hand; null clears the tag), position {x, z} (either or both), size {width, depth, height}, ${SHAPE_STYLE}, lift, rotation, ${SHAPE_FLOW}, factory (run properties, as in addShape: the fields given are merged in; null for a field, or for all of it, goes back to the defaults), ${SHAPE_MARK}; the parts given are set, null for glyph or form takes it off, null for all of it takes the mark away, locked, explanation (as in addShape; several shapes named here share the one explanation; null takes it off), layer, in (a zone; null takes it out)`,
+    fields: ['shape', 'shapes', 'label', 'artSvg', 'parts', 'kind', 'concept', 'position', 'size', 'style', 'lift', 'rotation', 'flow', 'factory', 'mark', 'locked', 'explanation', 'layer', 'in', 'phase', 'until'],
+    signature: `shape or shapes [..] or shapes: "all", label, artSvg (a new picture for ONE shape that is artwork, judged as addShape's: the shape keeps its id, its connectors and its steps in the scenarios, and takes the picture's size unless its size was set by hand), parts (new parts for ONE shape that is a picture or a figure of its own, judged as addShape's: the shape keeps its id, its connectors and its steps, and the figure is fitted into the size the shape has), kind (takes the new kind's size and look where the old kind's were untouched), concept (becomes that concept as the shape theme draws it, keeping what was changed by hand; null clears the tag), position {x, z} (either or both), size {width, depth, height}, ${SHAPE_STYLE}, lift, rotation, ${SHAPE_FLOW}, factory (run properties, as in addShape: the fields given are merged in; null for a field, or for all of it, goes back to the defaults), ${SHAPE_MARK}; the parts given are set, null for glyph or form takes it off, null for all of it takes the mark away, locked, explanation (as in addShape; several shapes named here share the one explanation; null takes it off), layer, in (a zone; null takes it out), ${ITEM_PHASES_CHANGED}`,
     example: { op: 'updateShape', shape: 'Ledger', label: 'General ledger', style: { fill: 'violet' } },
   },
   {
@@ -89,7 +95,7 @@ export const OPS: readonly OpDoc[] = [
     signature:
       'shapes {concept, kind, family (a catalogue section), does (who works there: agent, code, person or system), layer, label ("*db", * is any text), labelMatches (a regular expression), fill, in (a zone), connected, hasSubDiagram, locked, among [..], not {..}} ' +
       'or connectors {label, labelMatches, from, to, touches (a shape, or a shape rule), routing, dash, color, crossLayer, not {..}}; every field given must hold, a list means any of its values, {} matches all. ' +
-      'set! (shapes: kind, concept, size, style, lift, rotation, flow, factory, mark, locked, layer; connectors: label, routing, fromSide, toSide, fromOffset, toOffset, style, flow, factory), everywhere: true (every diagram of the document, not one)',
+      'set! (shapes: kind, concept, size, style, lift, rotation, flow, factory, mark, locked, layer, phase, until; connectors: label, routing, fromSide, toSide, fromOffset, toOffset, style, flow, factory, phase, until), everywhere: true (every diagram of the document, not one)',
     example: { op: 'updateWhere', shapes: { concept: 'service' }, set: { style: { fill: 'teal' } } },
   },
   {
@@ -109,15 +115,15 @@ export const OPS: readonly OpDoc[] = [
   {
     op: 'connect',
     does: 'draw a connector between two shapes (on the same layer or across layers); the same shape as "from" and "to" connects that shape to itself (a zone is refused)',
-    fields: ['from', 'to', 'label', 'labelAlong', 'routing', 'fromSide', 'toSide', 'fromOffset', 'toOffset', 'style', 'flow', 'factory', 'waypoints', 'explanation', 'logic', 'fromInside', 'toInside', 'id'],
-    signature: `from!, to!, label, labelAlong: 0..1 (where the label stands along the line: 0 its start, 1 its end; left out: where the router puts it), routing: orthogonal|straight|curved, fromSide, toSide: ${SIDES}, fromOffset, toOffset: -1..1 (where along a side of n, s, e or w the end attaches; 0 is the middle, -1 the west or north end), ${LINE_STYLE}, ${LINE_FLOW}, ${LINE_FACTORY}; for a person who works in AI factory the connector gets the look of what it is read as (a call thinner, uses dashed with a dot, a relation dotted) and no data flow along a use or a relation, with or without a role, and style and flow given here win; in Basic only a role given here brings a look, waypoints [{x, z}], ${EXPLANATION}, logic: ${LOOP_LOGIC} (only where "from" and "to" are one shape: what the connector says, "while" for again and again while something holds, "recursive" for a shape that calls itself; in AI factory "while" also makes a run go round it, as in updateConnector), fromInside, toInside (a shape of the diagram inside "from" or "to", by id or label: the shape inside that the connector comes out of, or goes in at; without it a run goes in where the app chooses and leaves when the inside is done), id`,
+    fields: ['from', 'to', 'label', 'labelAlong', 'routing', 'fromSide', 'toSide', 'fromOffset', 'toOffset', 'style', 'flow', 'factory', 'waypoints', 'explanation', 'logic', 'fromInside', 'toInside', 'phase', 'until', 'id'],
+    signature: `from!, to!, label, labelAlong: 0..1 (where the label stands along the line: 0 its start, 1 its end; left out: where the router puts it), routing: orthogonal|straight|curved, fromSide, toSide: ${SIDES}, fromOffset, toOffset: -1..1 (where along a side of n, s, e or w the end attaches; 0 is the middle, -1 the west or north end), ${LINE_STYLE}, ${LINE_FLOW}, ${LINE_FACTORY}; for a person who works in AI factory the connector gets the look of what it is read as (a call thinner, uses dashed with a dot, a relation dotted) and no data flow along a use or a relation, with or without a role, and style and flow given here win; in Basic only a role given here brings a look, waypoints [{x, z}], ${EXPLANATION}, logic: ${LOOP_LOGIC} (only where "from" and "to" are one shape: what the connector says, "while" for again and again while something holds, "recursive" for a shape that calls itself; in AI factory "while" also makes a run go round it, as in updateConnector), fromInside, toInside (a shape of the diagram inside "from" or "to", by id or label: the shape inside that the connector comes out of, or goes in at; without it a run goes in where the app chooses and leaves when the inside is done), ${ITEM_PHASES}, id`,
     example: { op: 'connect', from: 'Web shop', to: 'API gateway', label: 'HTTPS' },
   },
   {
     op: 'updateConnector',
     does: 'change a connector: its label, look, route, where its ends attach, which shapes it joins, or the logic that a connector from a shape to itself says',
-    fields: ['connector', 'from', 'to', 'label', 'labelAlong', 'routing', 'fromSide', 'toSide', 'fromOffset', 'toOffset', 'style', 'flow', 'factory', 'waypoints', 'explanation', 'logic', 'fromInside', 'toInside', 'reverse'],
-    signature: `connector! (id, label or {from, to}), from, to (re-attach that end to another shape), label, labelAlong: 0..1 (as in connect; null gives the label's place back to the router), routing, fromSide, toSide, fromOffset, toOffset: -1..1 (null lets the router place the end again), ${LINE_STYLE}, ${LINE_FLOW}, factory (what it is in a run, as in connect: merged in; null for a field, or for all of it, goes back to the defaults; the look stays), waypoints (null removes them), explanation (as in connect; null takes it off), logic: ${LOOP_LOGIC} (only on a connector whose two ends are one shape when the operation is done: what it says; null takes it off; for a person who works in AI factory "while" makes it a hand-off for the first way its shape ends that says no, a shape with none is given "failed" at 10%, and the shape gives up after 3 laps where it had no number, and the result says what was laid; what was set by hand stays: a call, a use, or a hand-off with an outcome that says yes, a share or a kind of work keeps all of it and gets the word, and the laps where the shape had none; any other value, on a connector that said "while", takes off only a hand-off that is to the letter what "while" lays (its factory is the role and the outcome "while" asks for, nothing more), and the result says what went and what stays; in Basic the word alone is laid), fromInside, toInside (the shape inside that it comes out of or goes in at, as in connect; null takes it off, and an end that is given another shape lets go of it), reverse: true (swaps the ends whole: a way in becomes a way out; in AI factory the result says what the turn did to a run)`,
+    fields: ['connector', 'from', 'to', 'label', 'labelAlong', 'routing', 'fromSide', 'toSide', 'fromOffset', 'toOffset', 'style', 'flow', 'factory', 'waypoints', 'explanation', 'logic', 'fromInside', 'toInside', 'reverse', 'phase', 'until'],
+    signature: `connector! (id, label or {from, to}), from, to (re-attach that end to another shape), label, labelAlong: 0..1 (as in connect; null gives the label's place back to the router), routing, fromSide, toSide, fromOffset, toOffset: -1..1 (null lets the router place the end again), ${LINE_STYLE}, ${LINE_FLOW}, factory (what it is in a run, as in connect: merged in; null for a field, or for all of it, goes back to the defaults; the look stays), waypoints (null removes them), explanation (as in connect; null takes it off), logic: ${LOOP_LOGIC} (only on a connector whose two ends are one shape when the operation is done: what it says; null takes it off; for a person who works in AI factory "while" makes it a hand-off for the first way its shape ends that says no, a shape with none is given "failed" at 10%, and the shape gives up after 3 laps where it had no number, and the result says what was laid; what was set by hand stays: a call, a use, or a hand-off with an outcome that says yes, a share or a kind of work keeps all of it and gets the word, and the laps where the shape had none; any other value, on a connector that said "while", takes off only a hand-off that is to the letter what "while" lays (its factory is the role and the outcome "while" asks for, nothing more), and the result says what went and what stays; in Basic the word alone is laid), fromInside, toInside (the shape inside that it comes out of or goes in at, as in connect; null takes it off, and an end that is given another shape lets go of it), reverse: true (swaps the ends whole: a way in becomes a way out; in AI factory the result says what the turn did to a run), ${ITEM_PHASES_CHANGED}`,
     example: { op: 'updateConnector', connector: { from: 'Orders', to: 'Orders DB' }, label: 'SQL', style: { dash: 'dashed' } },
   },
   {
@@ -310,14 +316,30 @@ export const OPS: readonly OpDoc[] = [
     signature: 'decision (its tag, as in "D2", or its id)',
     example: { op: 'removeDecision', decision: 'D1' },
   },
+  {
+    op: 'setPhase',
+    does: 'make a phase of the drawing (a step of a plan: the drawing as of today, as of the pilot, as of the goal), after the last one or at "index"; or with "phase" rename the one of that id or name, move it or say what it is. A name that a phase has already finds that phase. The answer gives its id, p1, p2 … (takes no "diagram")',
+    fields: ['phase', 'name', 'index', 'about'],
+    signature:
+      `name (of a new phase, or with "phase" its new name: ${LIMITS.phaseName} characters at the most, and no two phases have the same), phase (the id or the name of the one to change), ` +
+      `index (its place in the order, 0 is the first; left out: a new phase goes last), about (one sentence on what it is, ${LIMITS.phaseAbout} characters at the most; "" takes it off). A drawing has ${LIMITS.phases} phases at the most`,
+    example: { op: 'setPhase', name: 'Pilot' },
+  },
+  {
+    op: 'removePhase',
+    does: 'take a phase away. Nothing of the drawing is deleted: what came in with the phase comes in with the next one. With "into" it is merged into the phase before or after it, and what is then in no phase is deleted; the answer names it (takes no "diagram")',
+    fields: ['phase', 'into'],
+    signature: 'phase! (its id or its name), into: before|after (left out: nothing is deleted)',
+    example: { op: 'removePhase', phase: 'Pilot' },
+  },
 ]
 
 /** The rules that hold for every operation, in the fewest words that are still exact. */
 export const OPS_RULES = [
   'A shape is named by its id (n4) or its label ("API gateway"); a layer by its id (l2) or its name; a connector by its id (e3), its label, or { "from": …, "to": … }. A reference must fit exactly one thing.',
-  'New ids come back in the results: n1, n2… shapes, e1… connectors, l1… layers, g1… sub-diagrams, v1… saved views. An id that an earlier operation of the same batch removed (a shape, a connector, a layer, an unwrapped shape) stays in use until the batch has ended, and a new thing under it is refused: to change the picture of a shape and keep the shape, updateShape with artSvg; to put another thing under the id, send a second batch.',
+  'New ids come back in the results: n1, n2… shapes, e1… connectors, l1… layers, g1… sub-diagrams, v1… saved views, p1… phases. An id that an earlier operation of the same batch removed (a shape, a connector, a layer, an unwrapped shape) stays in use until the batch has ended, and a new thing under it is refused: to change the picture of a shape and keep the shape, updateShape with artSvg; to put another thing under the id, send a second batch.',
   'A batch is applied as a whole or not at all; the message of a refused batch names the operation by its position.',
-  'Every operation except setSettings (and removeScenario, setMovie, removeMovie, adoptWhatIf, setWorkKind, removeWorkKind, setFactory, which are about the whole document) takes "diagram": "<sub-diagram id or name>" to work inside the diagram a shape explodes into.',
+  'Every operation except setSettings (and removeScenario, setMovie, removeMovie, adoptWhatIf, setWorkKind, removeWorkKind, setFactory, setPhase, removePhase, which are about the whole document) takes "diagram": "<sub-diagram id or name>" to work inside the diagram a shape explodes into.',
   'Colours are #rrggbb or a name: white, smoke, slate, ink, red, orange, yellow, green, teal, sky, blue, violet, pink (fills); ink, white, slate, red, orange, yellow, green, teal, blue, violet, pink or auto (lines, outlines, text).',
   'Positions are the centre of a shape on its layer: x runs right, z runs down the page. One unit is about a pixel; a box is 160 x 80; the grid is 20. The catalogue gives the size of every kind and concept.',
   'A zone holds the shapes whose centre is inside it: put a shape in with "in": "<zone>" on addShape or updateShape. layout keeps a zone and its shapes together.',

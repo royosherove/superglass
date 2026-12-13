@@ -1,6 +1,7 @@
 /**
  * The shapes that name a product, each with the words that are its own: a named service, a service of a cloud maker, a named always-on agent. Such
- * a shape came to lists that already answered the words it is found by, so in each list it gives way until a word of its own is typed whole. The
+ * a shape came to lists that already answered the words it is found by, so in each list it gives way until a word of its own is typed whole, or
+ * until its label of several words is typed whole where one of those words is another product's own (`aWholeLabelLeads`). The
  * list of commands (src/commands/palette/stepsAside.ts), the Library (src/ui/rail/library.ts), the search of the API (`findConcepts` of
  * src/api/catalogue.ts) and the shapes that an operation suggests for a name it does not know (`findConcept` of src/api/conceptNamed.ts) read these
  * tables and no other: one more shape that names a product joins by one line here. No import: the tables are words.
@@ -104,4 +105,26 @@ const OWN_WORDS_OF_A_PRODUCT: ReadonlyMap<string, readonly string[]> = new Map([
 export function aProductGivesWay(shape: string, word: string): boolean {
   const own = OWN_WORDS_OF_A_PRODUCT.get(shape)
   return own !== undefined && !own.includes(word)
+}
+
+/** The words of a label or of what was typed, in small letters, whatever blanks stand around and between them. */
+const wordsOf = (text: string): string[] => text.toLowerCase().split(/\s+/).filter(Boolean)
+
+/** True where a word is the own word of a product that is not this shape. */
+const isOwnWordOfAnother = (word: string, shape: string): boolean => [...OWN_WORDS_OF_A_PRODUCT].some(([other, own]) => other !== shape && own.includes(word))
+
+/**
+ * For what was typed, the question whether a product leads by its label: true where the typing is, whole, the label that the shape starts with, a
+ * label of several words of which one is another product's own. "cloud cdn" is the label of Google Cloud CDN and "cdn" is Cloudflare CDN's own
+ * word: with the label typed whole, the shape whose label it is does not give way and comes before the product that the one word finds. A typing
+ * on the way to the label or with a word more, a label of one word and a label that holds no other product's own word change nothing.
+ *
+ * The typing is read once, here, and the answer is then asked for each shape: a typing of one word is answered without a look at any label.
+ * @param labelOf the label that a shape starts with, as the reader's catalogue has it
+ */
+export function aWholeLabelLeads(typed: string, labelOf: (shape: string) => string | undefined): (shape: string) => boolean {
+  const words = wordsOf(typed)
+  if (words.length < 2) return () => false
+  const whole = words.join(' ')
+  return (shape) => OWN_WORDS_OF_A_PRODUCT.has(shape) && wordsOf(labelOf(shape) ?? '').join(' ') === whole && words.some((word) => isOwnWordOfAnother(word, shape))
 }

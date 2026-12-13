@@ -1,0 +1,196 @@
+import { layPhases, layRemoval, noSuchPhase, phaseNamed, phasesOf, planRemovePhase, planSetPhaseOf, planSetPhases } from '../model/phases'
+import type { MergeInto, PhaseInput, PhaseNewsItem, PhaseRemoval } from '../model/phases'
+import type { ArchDocument, ID, Phase } from '../model/types'
+import { LIMITS } from '../model/validate'
+import { didYouMean, insideCurlyMarks, LONGEST_SHOWN, show, showBare } from './fields'
+import type { Fail, Fields } from './fields'
+import { oneLine, quoted, saidBare, textSaid } from './labelSaid'
+
+/**
+ * The operations on a drawing's phases (src/model/phases.ts): "setPhase" makes a phase or renames, moves and
+ * describes one, "removePhase" takes one away, and the fields "phase" and "until" of a shape and a connector
+ * say the phase it comes in with and the phase it is gone from. Thin doors on the model's plans
+ * (`planSetPhases`, `planRemovePhase`, `planSetPhaseOf`), laid as the page lays them (`layPhases`,
+ * `layRemoval`): what a phase is, its bounds, its order, what is there as of one and what a removal does to
+ * the things that name it are the model's, and a plan that the model refuses is refused here in the model's
+ * sentence.
+ *
+ * A PHASE's NAME IS A STRANGER's: whoever sends it may be an agent. An answer says a phase by its id and its
+ * name, the name whole between curly marks that it cannot close, with every mark that nobody sees written out,
+ * so that two names that look alike never pass for one another.
+ */
+
+/** What these operations are handed by the file that carries operations out: this file imports nothing of it. */
+export interface PhaseDoor {
+  /** The working copy of the document. */
+  doc: ArchDocument
+  fail: Fail
+  warn: (message: string) => void
+  /** The id of a new phase: p1, p2 … */
+  newId: () => ID
+}
+
+/** What an operation on a phase did: the phase, whether it is new, the one answer in words, and what a removal deleted. */
+export interface PhaseDone {
+  id: ID
+  created?: boolean
+  say: string
+  removedShapes?: ID[]
+  removedConnectors?: ID[]
+}
+
+/** THE WAY TO A FIRST PHASE, said once: a word that names no phase is answered with it on a drawing that has none. */
+export const ADD_A_PHASE = 'To add one, apply the operation setPhase with a "name".'
+
+/** What is said of a word that is no operation and no field, and by which the phases were meant: the operation that makes them. */
+export const PHASES_BY_SET_PHASE = 'A phase is made, renamed and moved by the operation setPhase, as in { "op": "setPhase", "name": "Pilot" }; a shape or a connector says its own in "phase" and "until".'
+
+/** A phase's name as an answer says it: whole, on one line, between curly marks that it cannot close. */
+const nameSaid = (name: string): string => `“${insideCurlyMarks(saidBare(oneLine(name, Number.POSITIVE_INFINITY)))}”`
+
+/** A phase as an answer names it: its id, then its name. */
+const named = (phase: Phase): string => `${saidBare(oneLine(phase.id, Number.POSITIVE_INFINITY))} ${nameSaid(phase.name)}`
+
+/**
+ * What is said of a word that names no phase: the model's sentence with the phases there are, then the names
+ * and the ids that the word is near, and on a drawing with no phases how to add one. A word of more letters
+ * than a message says back is said cut and is measured against no name.
+ */
+export function noPhaseSays(doc: Pick<ArchDocument, 'phases'>, word: string): string {
+  const phases = phasesOf(doc)
+  const near = word.length > LONGEST_SHOWN ? '' : didYouMean(word, phases.flatMap((phase) => [phase.name, phase.id]))
+  return `${textSaid(noSuchPhase(doc, insideCurlyMarks(showBare(word))))}${near}${phases.length === 0 ? ` ${ADD_A_PHASE}` : ''}`
+}
+
+/**
+ * THE ONE READER OF A WORD THAT NAMES A PHASE, for every field that takes one: the model's reader (an id first,
+ * then a name, letter case aside), refused in `noPhaseSays`.
+ */
+export function phaseMeant(doc: Pick<ArchDocument, 'phases'>, word: string, refuse: Fail): Phase {
+  return phaseNamed(doc, word) ?? refuse(noPhaseSays(doc, word))
+}
+
+/** The phase that a field of an operation names. Where the word is the id of one phase and the name of another, a warning says which was meant. */
+function phaseOfField(door: PhaseDoor, field: string, word: string): Phase {
+  const phase = phaseMeant(door.doc, word, (why) => door.fail(`"${field}": ${why}`))
+  const other = phase.id === word ? phaseNamed({ phases: phasesOf(door.doc).filter((one) => one !== phase) }, word) : undefined
+  if (other) door.warn(`"${field}" ${show(word)} is the id of ${named(phase)} and the name of ${named(other)}: an id is read first, so ${named(phase)} was meant.`)
+  return phase
+}
+
+/** The two fields of a shape or a connector as an operation wrote them: a phase's id, null where the field takes the mark off, absent where it was not sent. */
+export interface PhaseMarks {
+  phase?: ID | null
+  until?: ID | null
+}
+
+/** How a refusal names the two fields at this door. */
+const FIELDS_SAID = { comes: '"phase"', goes: '"until"' }
+
+/** Reads "phase" and "until" where an operation takes them, each the id or the name of a phase or null; null where neither was written. */
+export function readPhaseMarks(f: Fields, door: PhaseDoor): PhaseMarks | null {
+  const read = (key: 'phase' | 'until'): ID | null | undefined => {
+    if (f.isNull(key)) return null
+    const word = f.text(key, { empty: false })
+    return word === undefined ? undefined : phaseOfField(door, f.path(key), word).id
+  }
+  const marks = { phase: read('phase'), until: read('until') }
+  return marks.phase === undefined && marks.until === undefined ? null : marks
+}
+
+/** Lays the two fields on shapes and connectors of one diagram, as one plan for all of them: the first phase is never written, and a thing is gone from a later phase than the one it comes in with. */
+export function layPhaseMarks(door: PhaseDoor, marks: PhaseMarks, items: { nodes: readonly ID[]; edges: readonly ID[] }, diagram: ID | null): void {
+  const plan = planSetPhaseOf(door.doc, items, marks, { diagram, says: FIELDS_SAID })
+  if (!plan.ok) return door.fail(textSaid(plan.why))
+  layPhases(door.doc, plan)
+}
+
+/** Makes a phase, or changes the one that "phase" names, or that "name" finds: a field that is left out stays. */
+export function setPhase(f: Fields, door: PhaseDoor): PhaseDone {
+  const reference = f.text('phase', { empty: false })
+  const name = f.text('name')
+  const index = f.integer('index', 0, LIMITS.phases - 1)
+  const about = f.text('about')
+  f.finish()
+  const target = reference === undefined ? undefined : phaseOfField(door, f.path('phase'), reference)
+  if (!target && name === undefined) door.fail(`"${f.path('name')}" is required: the name of the new phase, as in { "op": "setPhase", "name": "Pilot" }. To change a phase that is there, name it in "phase" by its id or its name.`)
+  if (target && name === undefined && index === undefined && about === undefined) door.fail(`"${f.path('phase')}" names ${named(target)} and nothing of it is changed: give "name", "index" or "about".`)
+
+  const before = phasesOf(door.doc)
+  const input: PhaseInput = { id: target?.id, name, index, about }
+  const plan = planSetPhases(door.doc, [input], door.newId)
+  if (!plan.ok) return door.fail(textSaid(plan.why))
+  layPhases(door.doc, plan)
+
+  const [id] = plan.ids
+  const was = before.find((phase) => phase.id === id)
+  const at = plan.phases.findIndex((phase) => phase.id === id)
+  const now = plan.phases[at]
+  const place = `phase ${at + 1} of ${plan.phases.length}`
+  if (!was) return { id, created: true, say: `Added the phase ${named(now)}: it is ${place}.` }
+  if (JSON.stringify(before) === JSON.stringify(plan.phases)) return { id, created: false, say: `The phase ${named(now)} is there already, as ${place}: nothing is changed.` }
+  return { id, created: false, say: `Changed the phase ${named(now)}: it is ${place}${was.name === now.name ? '' : `, and was called ${nameSaid(was.name)}`}.` }
+}
+
+/** The two ways of the page's question: merged into the phase before, or into the phase after. */
+const WAYS: readonly MergeInto[] = ['before', 'after']
+
+/** The most deleted things that an answer names one by one; every id is in the answer's lists. */
+const DELETED_NAMED = 12
+
+/** "1 shape or connector", "3 shapes and connectors": the model counts the two together. */
+const things = (count: number): string => (count === 1 ? '1 shape or connector' : `${count} shapes and connectors`)
+
+/** A deleted shape or connector as an answer names it: its id, its name as a sentence says one, and its diagram where that is not the main one. */
+const deletedSaid = (item: PhaseNewsItem): string => `${item.id} ${quoted(item.name)}${item.diagram === null ? '' : ` in ${item.diagram}`}`
+
+/**
+ * What came of a removal, of the plan's own counts: what now comes in with or is gone from which phase, how
+ * many changed numbers were lost, and what was deleted, by name. The page asks before (its question says what
+ * will happen, by the names of the phase's news) and counts after; an answer here is read by whoever sees no
+ * page, so it says each phase by its id and names what went.
+ */
+function removalSaid(removed: Phase, plan: PhaseRemoval, around: { before?: Phase; after?: Phase }, into: MergeInto | undefined, left: number): string {
+  const says = [`Removed the phase ${named(removed)}.`]
+  if (left === 0) says.push('The drawing has no phases now.')
+  if (into !== undefined && !around[into]) says.push(`There is no phase ${into} it: nothing was merged.`)
+  if (into !== undefined && around[into]) says.push(`It was merged into ${named(around[into])}.`)
+  const moved = (count: number, came: boolean, heir: Phase | undefined): void => {
+    if (count === 0 || !heir) return
+    const one = count === 1
+    says.push(came ? `${things(count)} that came in with it ${one ? 'comes' : 'come'} in with ${named(heir)} now.` : `${things(count)} that ${one ? 'was' : 'were'} gone from it ${one ? 'is' : 'are'} gone from ${named(heir)} now.`)
+  }
+  moved(plan.comeLater, true, around.after)
+  moved(plan.comeSooner, true, around.before)
+  moved(plan.leaveLater, false, around.after)
+  moved(plan.leaveSooner, false, around.before)
+  if (plan.noLongerLeave > 0) says.push(`${things(plan.noLongerLeave)} ${plan.noLongerLeave === 1 ? 'is' : 'are'} gone from no phase any more.`)
+  if (plan.changesGone > 0) says.push(`${plan.changesGone} changed ${plan.changesGone === 1 ? 'number of it was' : 'numbers of it were'} lost.`)
+  const deleted = [...plan.deleted.shapes, ...plan.deleted.connectors]
+  if (deleted.length === 0) says.push('Nothing was deleted.')
+  else {
+    const more = deleted.length - DELETED_NAMED
+    says.push(`Deleted with it, being in no other phase: ${deleted.slice(0, DELETED_NAMED).map(deletedSaid).join(', ')}${more > 0 ? ` and ${more} more (every id is in "removedShapes" and "removedConnectors")` : ''}.`)
+  }
+  return says.join(' ')
+}
+
+/**
+ * Takes the phase that "phase" names away. With no "into" nothing of the drawing is ever deleted (the model's
+ * plan with no way); with "into" it is removed as the page's question removes it, merged into that neighbour,
+ * and what is then in no phase at all is deleted and named.
+ */
+export function removePhase(f: Fields, door: PhaseDoor): PhaseDone {
+  const reference = f.requiredText('phase', 'the id or the name of the phase to remove')
+  const into = f.oneOf('into', WAYS)
+  f.finish()
+  const removed = phaseOfField(door, f.path('phase'), reference)
+  const phases = phasesOf(door.doc)
+  const at = phases.indexOf(removed)
+  const around = { before: phases[at - 1], after: phases[at + 1] }
+  const plan = planRemovePhase(door.doc, removed.id, into)
+  if (!plan.ok) return door.fail(textSaid(plan.why))
+  layRemoval(door.doc, plan)
+  const gone = { removedShapes: plan.deleted.shapes.map((shape) => shape.id), removedConnectors: plan.deleted.connectors.map((connector) => connector.id) }
+  return { id: removed.id, say: removalSaid(removed, plan, around, into, plan.phases.length), ...(gone.removedShapes.length + gone.removedConnectors.length > 0 ? gone : {}) }
+}

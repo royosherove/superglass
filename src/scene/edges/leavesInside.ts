@@ -1,7 +1,7 @@
 import type { RoutedEdge } from '../../geometry/routeTypes'
 import { getRoutes, routeToPoint } from '../../geometry/routing'
 import { trailOf } from '../../model/diagrams'
-import { edgeAttachY, footprintCorners, rotateLocal, unrotateLocal } from '../../model/geometry'
+import { edgeAttachY, footprintBounds, footprintCorners } from '../../model/geometry'
 import type { EdgeEnd as EndName } from '../../model/halfShown'
 import { isLayerVisible, layerElevation } from '../../model/layers'
 import type { ArchDocument, EdgeEnd, EdgeItem, ID, InsidePlace, NodeItem, Vec3 } from '../../model/types'
@@ -87,7 +87,7 @@ export const SAID_LEAST = 24
 /** How far to either side of its way a shape still stands in it: the room an arrowhead takes. */
 const SAID_LANE = 10
 
-/** The way out of a shape through each of its sides, in the shape's own frame. */
+/** The way out of a shape through each of its sides: sides of the stage, however the shape is rotated. */
 const OUT = { n: { x: 0, z: -1 }, e: { x: 1, z: 0 }, s: { x: 0, z: 1 }, w: { x: -1, z: 0 } } as const
 
 /**
@@ -99,7 +99,7 @@ const OUT = { n: { x: 0, z: -1 }, e: { x: 1, z: 0 }, s: { x: 0, z: 1 }, w: { x: 
 function farPoint(doc: ArchDocument, { arrow, shape, atShape }: Tied, stays: EdgeEnd): { x: number; z: number } {
   if (!atShape || stays.side === 'auto' || stays.side === 'up' || stays.side === 'down') return arrow.outer
   const at = attachmentPoint(shape, stays.side, stays.offset ?? 0)
-  const out = rotateLocal(shape, OUT[stays.side].x, OUT[stays.side].z)
+  const out = OUT[stays.side]
   const reach = 2 * Math.max(SAID_LEAST, Math.min(SAID_REACH / 2, roomOutOf(doc, shape, at, out) - SAID_CLEAR))
   return { x: at.x + out.x * reach, z: at.z + out.z * reach }
 }
@@ -126,10 +126,10 @@ const APART = 8
 
 /** Where along the side `side` of `shape` a point of that side lies, from -1 to 1 (`EdgeEnd.offset`). */
 function alongSide(shape: NodeItem, side: RimArrow['side'], at: { x: number; z: number }): number {
-  const local = unrotateLocal(shape, at.x - shape.position.x, at.z - shape.position.z)
   const across = side === 'n' || side === 's'
-  const half = (across ? shape.size.width : shape.size.depth) / 2
-  return half > 0 ? Math.max(-1, Math.min(1, (across ? local.x : local.z) / half)) : 0
+  const room = footprintBounds(shape)
+  const half = (across ? room.maxX - room.minX : room.maxZ - room.minZ) / 2
+  return half > 0 ? Math.max(-1, Math.min(1, (across ? at.x - shape.position.x : at.z - shape.position.z) / half)) : 0
 }
 
 /** An arrow that has a shape inside, with that shape. */

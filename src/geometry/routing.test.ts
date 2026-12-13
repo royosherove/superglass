@@ -388,20 +388,55 @@ describe('attach points', () => {
     expect(first(slanted).x).toBeCloseTo(69, 6)
   })
 
-  it('follow a rotated shape: the side middles turn with it', () => {
+  it('stay on their side of the stage when the shape is rotated: east is still east of a box turned a quarter', () => {
     const { r, a } = route({ ...BOX, rotation: 90 }, { x: 300, z: 0 }, { sourceSide: 'e', targetSide: 'w' })
-    // East side of a box turned a quarter clockwise now faces south.
-    expect(first(r).x).toBeCloseTo(0, 6)
-    expect(first(r).z).toBeCloseTo(80, 6)
+    // Turned a quarter the box stands 80 wide and 160 deep: its east side is 40 from its centre.
+    expect(first(r).x).toBeCloseTo(40, 6)
+    expect(first(r).z).toBeCloseTo(0, 6)
     expect(gapToOutline(a, first(r))).toBeLessThan(1e-6)
-    const leave = r.tangentAt(0)
-    expect(leave.z).toBeCloseTo(1, 9)
+    expect(r.tangentAt(0).x).toBeCloseTo(1, 9)
+    expect(r.points).toHaveLength(2)
   })
 
-  it('pick the side that faces the other shape after a rotation', () => {
+  it('stay on their line of the stage through a whole turn of the shape, and move no further than its outline did', () => {
+    let before: Vec3 | null = null
+    for (let rotation = 0; rotation <= 360; rotation += 15) {
+      const { r, a } = route({ ...BOX, rotation }, { x: 400, z: 0 }, { sourceSide: 'e', targetSide: 'w' })
+      const at = first(r)
+      expect(r.sourceSide, `${rotation}°`).toBe('e')
+      expect(at.z, `${rotation}°`).toBeCloseTo(0, 6)
+      expect(gapToOutline(a, at), `${rotation}°`).toBeLessThan(1e-6)
+      expect(r.tangentAt(0).x, `${rotation}°`).toBeCloseTo(1, 9)
+      // A corner of the box, 89.5 from the centre, travels 23.5 in a step of 15°: nothing of its outline moves further.
+      if (before) expect(Math.abs(at.x - before.x), `${rotation}°`).toBeLessThan(23.5)
+      before = at
+    }
+  })
+
+  it('meet a shape turned 45° where the level line through its centre first meets it, and leave along the stage', () => {
+    // A box 160 by 80 is met on the long edge that has come to face north-east; a square one at its east corner.
+    const wide = route({ ...BOX, kind: 'box', rotation: 45 }, { x: 400, z: 0 }, { sourceSide: 'e', targetSide: 'w' })
+    const square = route({ ...BOX, kind: 'box', size: { width: 80, depth: 80 }, rotation: 45 }, { x: 400, z: 0 }, { sourceSide: 'e', targetSide: 'w' })
+    for (const { r } of [wide, square]) {
+      expect(first(r).x).toBeCloseTo(40 * Math.SQRT2, 6)
+      expect(first(r).z).toBeCloseTo(0, 6)
+      expectOrthogonal(r.points)
+    }
+  })
+
+  it('keep the place a person gave them along a side, on the shape as it stands', () => {
+    // A third of the way down the east side: of the 80 the box is deep, and of the 160 it is deep after a quarter turn.
+    const flat = route(BOX, { x: 400, z: 0 }, { sourceSide: 'e', sourceOffset: 1 / 3, targetSide: 'w' })
+    const turned = route({ ...BOX, rotation: 90 }, { x: 400, z: 0 }, { sourceSide: 'e', sourceOffset: 1 / 3, targetSide: 'w' })
+    expect(plan(first(flat.r)).x).toBeCloseTo(80, 6)
+    expect(plan(first(flat.r)).z).toBeCloseTo((40 * 0.98) / 3, 6)
+    expect(plan(first(turned.r)).x).toBeCloseTo(40, 6)
+    expect(plan(first(turned.r)).z).toBeCloseTo((80 * 0.98) / 3, 6)
+  })
+
+  it('pick the side of the stage that faces the other shape, however the shape is rotated', () => {
     const { r, a } = route({ ...BOX, rotation: 90 }, { x: 300, z: 0 })
-    // The side that now looks east is the one that was north.
-    expect(r.sourceSide).toBe('n')
+    expect(r.sourceSide).toBe('e')
     expect(first(r).x).toBeCloseTo(40, 9)
     expect(first(r).z).toBeCloseTo(0, 9)
     expect(gapToOutline(a, first(r))).toBeLessThan(1e-6)
@@ -452,12 +487,11 @@ describe('curved connectors', () => {
     expect(r.length).toBeCloseTo(140, 9)
   })
 
-  it('leaves square to a rotated side', () => {
+  it('leaves a rotated shape along the stage, not square to its slanted side', () => {
     const { r } = route({ ...BOX, rotation: 30 }, { x: 400, z: 0 }, { routing: 'curved', sourceSide: 'e', targetSide: 'w' })
-    // The first piece of the drawn curve is a short chord, so it is square to the side to within a degree or so.
     const t = r.tangentAt(0)
-    expect(Math.abs(t.x - Math.cos(Math.PI / 6))).toBeLessThan(0.02)
-    expect(Math.abs(t.z - Math.sin(Math.PI / 6))).toBeLessThan(0.02)
+    expect(t.x).toBeGreaterThan(0.99)
+    expect(Math.abs(t.z)).toBeLessThan(0.02)
   })
 
   it('goes round the shapes, still smoothly, when the target is not out in front', () => {
@@ -1267,10 +1301,10 @@ describe('artwork shapes', () => {
     }
   })
 
-  it('follow a turned picture: the side middles turn with it and stay on its outline', () => {
+  it('meet a turned picture on its outline as it stands, from the side of the stage that faces the other shape', () => {
     // Turned a quarter clockwise, the kite's long east tip points south.
     const turned = route({ ...BOX, artSvg: KITE, rotation: 90 }, { x: 0, z: 300 })
-    expect(turned.r.sourceSide).toBe('e')
+    expect(turned.r.sourceSide).toBe('s')
     expect(plan(first(turned.r)).x).toBeCloseTo(0, 9)
     expect(plan(first(turned.r)).z).toBeCloseTo(44, 9)
     for (let rotation = 0; rotation < 360; rotation += 15) {

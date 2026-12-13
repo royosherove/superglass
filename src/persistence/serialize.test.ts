@@ -154,8 +154,10 @@ describe('serializeDocument', () => {
     expect(pretty.endsWith('}\n')).toBe(true)
     expect(compact).not.toMatch(/\n/)
     expect(compact.length).toBeLessThan(pretty.length * 0.75)
-    expect(JSON.parse(pretty)).toEqual(FULL)
-    expect(JSON.parse(compact)).toEqual(FULL)
+    // What is written is the document, and on a connector with a side on a rotated shape the word that its sides are of the stage.
+    expect(parseDocument(JSON.parse(pretty)).doc).toEqual(FULL)
+    expect(parseDocument(JSON.parse(compact)).doc).toEqual(FULL)
+    expect(pretty).toContain('"sides": "stage"')
     // Same key order in both: the compact text is the laid-out text minus its layout.
     expect(JSON.stringify(JSON.parse(pretty))).toBe(compact)
   })

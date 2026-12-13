@@ -4,6 +4,7 @@ import { registerShapeTheme } from '../art/registry'
 import { LIMITS, parseDocument, serializeDocument } from '../model/validate'
 import { TECH } from '../name.mjs'
 import { useDoc } from '../store/docStore'
+import { boxWithALine, savedBefore, STOOD_AFTER_A_QUARTER } from '../testing/savedBefore'
 import { STRANGERS_NAME_ALONE, strangersName } from '../testing/strangersName'
 import { keeping } from '../ui/chrome/keeping'
 import { keepingFacts } from '../ui/chrome/useKeeping'
@@ -380,6 +381,14 @@ describe('opening a file', () => {
     expect(openDocument()).toEqual(payments)
     expect(useDoc.getState().dirty).toBe(false)
     expect(toasts.all).toEqual([expect.objectContaining({ message: 'Opened “Payments.superglass.json”.', tone: 'success' })])
+  })
+
+  it('a drawing saved while the sides of an end turned with its shape opens with its lines where they stood, with nothing to save and nothing to undo', async () => {
+    await openFromFile(jsonFile('Before.superglass.json', savedBefore(boxWithALine(90))))
+    expect(openDocument().edges.line.source).toEqual(STOOD_AFTER_A_QUARTER)
+    expect(useDoc.getState().dirty).toBe(false)
+    expect(useDoc.getState().past).toEqual([])
+    expect(toasts.all).toEqual([expect.objectContaining({ message: 'Opened “Before.superglass.json”.', tone: 'success' })])
   })
 
   it('reads a file saved by Windows tools: a byte-order mark and CRLF line ends', async () => {

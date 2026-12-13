@@ -293,7 +293,8 @@ words are, whole, its short word, its label, its name or its id, ignoring case a
 come the concepts of the catalogue that match every word, AWS's that match every word, and those that match some.
 Of the concepts of the catalogue that match equally well, one that names a product (`openclaw`, `datadog`,
 `cloudflare-workers`) comes after the general shapes, unless a word of the search is the product's own (`openclaw`,
-`workers`).
+`workers`). A product whose whole label of several words is the search comes before a product that has one of those
+words as its own (`cloud cdn` lists `gcp-cloud-cdn`, then `cloudflare-cdn`).
 "Amazon" and "AWS" find no AWS concept: with other words they are passed over (`aws queue` is AWS SQS first),
 and alone they find the concepts of the catalogue that are named so (`aws`: `bedrock`, `aws-context` and
 `codepipeline`, then the two whose hint says it; `amazon`, the word people learned for it, the first three). The set is larger than the catalogue and its names share their words,
@@ -347,7 +348,11 @@ Body: `{ "name"?, "id"?, "document"?, "ops"? }`, all optional.
 - nothing: an empty diagram;
 - `document`: a full Superglass document (what `GET /api/diagrams/:id` returns as `document`, or the contents of a
   `.superglass.json` file). It is validated and repaired where possible; repairs are listed in `warnings`. A bare
-  document is accepted as the whole body, too;
+  document is accepted as the whole body, too. A document posted whole is read as it says, the sides of its
+  connectors as sides of the stage, so the contents of a file saved by a copy of Superglass from before
+  13 December 2026 (0.3.0 or earlier) are opened by the app or the command line first, which tie each
+  connector to the side where it stood, and then posted: `superglass show old.superglass.json --json` answers
+  such a file as `document`;
 - `ops`: [operations](#operations) applied to a new diagram, or to `document` when both are given.
 
 A new diagram starts with one empty layer, "Layer 1" (its id is `l1`). When your ops add layers of their own
@@ -407,7 +412,11 @@ things with [operations](#operations).
 
 ### PUT /api/diagrams/:id
 
-Replaces the diagram with the document in the body (the document itself, or `{ "document": … }`).
+Replaces the diagram with the document in the body (the document itself, or `{ "document": … }`). The
+document is read as it says, the sides of its connectors as sides of the stage, so the contents of a file saved
+by a copy of Superglass from before 13 December 2026 (0.3.0 or earlier) are opened by the app or the command
+line first, which tie each connector to the side where it stood, and then put: `superglass show
+old.superglass.json --json` answers such a file as `document`.
 
 ```bash
 curl -X PUT http://127.0.0.1:4317/api/diagrams/agent-flow \
@@ -707,7 +716,13 @@ behaviour: `role` `auto | source | process | sink`, `rate` packets per second, `
 unless it left a marked shape before, whose mark it keeps: `color`, which a mark always has; `glyph`, an icon on its tile in place of
 its kind's; `form`, `dot | diamond | triangle`, in place of the usual tile. In Basic the dot takes the
 colour; where data starts at two or more shapes, a starting shape with no `mark` colours its dots by itself and the
-file says nothing of it), `locked`, `explanation` (below), `image` (for kind `image`: a `data:image/…;base64,` URL), `artSvg`, `id`.
+file says nothing of it), `locked`, `explanation` (below), `image` (for kind `image`: a `data:image/…;base64,` URL), `artSvg`,
+`phase`, `until` (below), `id`.
+
+`phase` and `until` say the [phases](phases.md) of the shape: the phase it comes in with and the phase it is gone
+from, each by the id or the name of a phase ([`setPhase`](#setphase) makes one). Left out, the shape is there
+from the first phase and stays. `until` takes a later phase than `phase`. A word that names no phase is refused
+with the phases there are and the nearest name.
 
 `explanation` is words of your own about the shape: what its card shows when the pointer rests on it, under the
 sentence of its kind, and what the side panel shows under "Explanation". By hand it is "Add an explanation…"
@@ -797,7 +812,7 @@ or `z`), `size`, `style`, `lift`, `rotation`, `flow`, `mark` (as in [`addShape`]
 rest of the mark stays; `null` for `glyph` or `form` takes that part off again, `null` for `mark` takes the mark
 away; a shape with no mark needs `color`), `locked`, `explanation` (as in [`addShape`](#addshape): the words
 its card shows; several shapes named here share the one, `null` takes it off), `layer` (moves it), `in` (a zone;
-`null` takes it out).
+`null` takes it out), `phase`, `until` (as in [`addShape`](#addshape); `null` takes one off).
 
 Changing what a shape **is** leaves it consistent, the way "Change shape" in the app does:
 
@@ -877,9 +892,9 @@ A rule for **connectors**: `label`, `labelMatches` (`""` as a label matches conn
 
 A rule holds rules (a `not`, the shape rule at a connector's end) three deep and no deeper.
 
-`set` takes, for shapes: `style`, `size`, `concept`, `kind`, `layer`, `lift`, `rotation`, `flow`, `mark`, `locked` (what
+`set` takes, for shapes: `style`, `size`, `concept`, `kind`, `layer`, `lift`, `rotation`, `flow`, `mark`, `locked`, `phase`, `until` (what
 [`updateShape`](#updateshape) takes for several shapes; `concept` and `kind` leave each shape consistent). For
-connectors: `label`, `routing`, `fromSide`, `toSide`, `fromOffset`, `toOffset`, `style`, `flow`.
+connectors: `label`, `routing`, `fromSide`, `toSide`, `fromOffset`, `toOffset`, `style`, `flow`, `phase`, `until`.
 
 `"everywhere": true` applies the rule in the main diagram and every sub-diagram at once (a layer or zone named in
 the rule then simply matches nothing where it does not exist); otherwise it works in one diagram, the main one or
@@ -924,7 +939,8 @@ operation's `say` counts them: `1 connector no longer says where it goes in.` So
 (a `bar` is a short line across the end, lying against the shape),
 `opacity`), `flow` (`enabled`, `speed`, `weight`, `color`, `size`), `waypoints` (bend points, `[{ "x", "z" }]`),
 `explanation` (the words the connector's card shows, as in [`addShape`](#addshape)), `fromInside`, `toInside`
-(below), `id`. The two shapes may be on different layers. Result: `id`.
+(below), `phase`, `until` (the phase the connector comes in with and the phase it is gone from, as in
+[`addShape`](#addshape)), `id`. The two shapes may be on different layers. Result: `id`.
 
 **What it looks like follows what it is, in AI factory.** A new connector gets the look and the data flow of
 what the rules read it as ([what a connector is](#run-properties-factory-on-addshape-updateshape-connect-updateconnector-and-updatewhere)):
@@ -941,9 +957,11 @@ connector, the look of a role only when `factory.role` is given, and the data fl
 
 `fromOffset` and `toOffset` (-1 … 1) say **where along its side** an end attaches, when the side is `n`, `s`, `e`
 or `w`: 0 is the middle; on the north and south sides -1 is the west end and 1 the east end; on the east and west
-sides -1 is the north end and 1 the south end (in the shape's own frame: they turn with it). The router honours
+sides -1 is the north end and 1 the south end (sides of the stage, however the shape is rotated: `rotation`
+turns the look of a shape alone). The router honours
 them exactly; an end without an offset sits in the middle, or in a lane of its own when several connectors share
-the side. An offset without a compass side is refused.
+the side. Connectors that join the same two shapes at the very same places get a lane each beside that place, so
+that no line lies under another. An offset without a compass side is refused.
 
 `labelAlong` (0 … 1) says **where the label stands along the line**: 0 is the line's start, 1 its end, a share of
 the line's length, so the label keeps its place when shapes move and the line takes another way. Left out, the
@@ -1069,7 +1087,8 @@ run: a run goes in where the app chooses.` On the example "AI software factory":
 
 `connector` (required), then any of `label`, `labelAlong`, `routing`, `fromSide`, `toSide`, `fromOffset`, `toOffset` (`null`
 lets the router place that end again), `style`, `flow`, `waypoints` (`null` or `[]` removes them), `explanation`
-(the words its card shows, as in [`addShape`](#addshape); `null` takes it off), `logic` (what a connector from a shape to itself says, as in
+(the words its card shows, as in [`addShape`](#addshape); `null` takes it off), `phase`, `until` (as in
+[`addShape`](#addshape); `null` takes one off), `logic` (what a connector from a shape to itself says, as in
 [`connect`](#connect): `"while"`, `"recursive"`, or `null` to take it off), `reverse: true`
 (swap the ends), and `from` / `to`: **re-attach** that end to another shape. An end that is re-attached lets go of
 the side and the place it had on the old shape (unless the same operation names a side for it), and of bend
@@ -1815,6 +1834,36 @@ file gave another decision that very word as its id, the operation is refused an
 `D2 "Two gateways, one a region" is removed.` Its number
 is not given again, and a decision that it had replaced stays `replaced` and names none. It takes no `"diagram"`.
 
+### setPhase
+
+```json
+{ "op": "setPhase", "name": "Pilot" }
+```
+
+Makes a [phase](phases.md) of the drawing, or changes one. `name` alone makes a new phase: the last one, or at
+the place that `index` says (0 is the first). `phase` names a phase that is there, by its id or its name: `name`
+then renames it, `index` moves it and `about` says in one sentence what it is (`""` takes the sentence off). A
+`name` that a phase has already, letter case aside, finds that phase and changes it in the fields given, so a
+batch that is sent twice makes each phase once. A drawing has 12 phases at the most, a name has 40 characters at
+the most and `about` 200; a move that would leave a shape or a connector gone before it comes in is refused. It
+takes no `"diagram"`. Result: `id` (`p1`, `p2` …), `created` (`false` where the phase was there) and `say`:
+`Added the phase p2 “Pilot”: it is phase 2 of 2.`
+
+### removePhase
+
+```json
+{ "op": "removePhase", "phase": "Pilot" }
+```
+
+Takes a phase away, named by its id or its name. Without `into` nothing of the drawing is deleted: what came in
+with the phase comes in with the next one, and what was gone from it is gone from the next one. Of the last
+phase, what came in with it comes in with the one before, and what was gone from it stays. With
+`"into": "before"` or `"into": "after"` the phase is merged into that neighbour, as the question of the view
+Phases removes it, and a shape or a connector that is then in no phase is deleted; where there is no such
+neighbour nothing is merged and nothing is deleted. `say` tells what came of the shapes and connectors that named
+the phase and names each one that was deleted, and `removedShapes` and `removedConnectors` list their ids. With
+`"dryRun": true` the answer says the same and the drawing stays as it is. It takes no `"diagram"`.
+
 ---
 
 ## Factories and scenarios
@@ -2466,6 +2515,7 @@ reader in `src/factory/traces`.
 Diagram "Checkout" (document d_9w851231)
 3 layers, 8 shapes, 7 connectors, 1 sub-diagram
 Settings: shape theme tiles, background #0f2440, grid 20, layer spacing 240
+Phases: none. To add one, apply the operation setPhase with a "name".
 
 Layer "Clients" (l2) top, 2 shapes
   n1 "Shopper" [user, actor] at -40,-280
@@ -2496,12 +2546,12 @@ Sub-diagram "Inside Orders" (g1), opened from n4 "Orders"
 ```
 
 - Three header lines: name and document id; counts; settings.
-- `Phases:` on the line after them, where the drawing has [phases](phases.md): each by its id and its name, in
+- `Phases:` on the line after them: the drawing's [phases](phases.md), each by its id and its name, in
   their order (`Phases: p1 "Today", p2 "Pilot"`), and no more of a phase: what it is about and what it changes
-  are in the document. A shape or a connector that is not there in every phase says which it comes in with and
+  are in the document. A drawing with no phases says there how to add one, as above. A shape or a connector that is not there in every phase says which it comes in with and
   which it is gone from, by the phase's id: `comes in with p2`, `gone from p3` (on a connector, among what stands
   in its brackets). The id, or the name as this line says it (a run of blanks as one), is what
-  [a run](#post-apidiagramsidruns) takes as `phase`.
+  [a run](#post-apidiagramsidruns) takes as `phase`, and what an operation takes where it names a phase.
 - Layers from the top of the stack down. After the name and id: `top`, `ground`, `hidden`, `locked` where they
   apply, then the number of shapes (or `empty`).
 - A shape line: `id "label" [concept, kind] at x,z`, then only what differs from a fresh shape of its sort:
@@ -2539,8 +2589,8 @@ Scenarios:
 …
 ```
 
-Every id in the outline can be used in an operation, except a phase's (no operation names a phase yet) and the
-concept of a shape from a [pack](#packs), such as `x-hello.router`.
+Every id in the outline can be used in an operation, except the concept of a shape from a [pack](#packs), such
+as `x-hello.router`.
 
 A name in the outline (its block of scenarios too) and in the list of what changed stands whole and on one line,
 as JSON writes a text: a quotation mark or a backslash of the name has a backslash before it, and a mark that is
@@ -3576,6 +3626,7 @@ curl http://127.0.0.1:4317/api/diagrams/checkout/outline
 Diagram "Checkout" (document d_9w851231)
 3 layers, 8 shapes, 7 connectors
 Settings: shape theme tiles, background #0f2440, grid 20, layer spacing 240
+Phases: none. To add one, apply the operation setPhase with a "name".
 
 Layer "Clients" (l2) top, 2 shapes
   n1 "Shopper" [user, actor] at -40,-280

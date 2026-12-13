@@ -38,9 +38,12 @@ function expectSettled(text: string): void {
   expect(serializeDocument(again.doc)).toBe(text)
 }
 
+/** The one example whose loops pass a third shape: it is made to hold lists. */
+const THROUGH = 'loops-through'
+
 describe('a drawing of today', () => {
-  it('no loop of an example or of the whole fixture holds a list, its file says none, and the file reads back and writes the same', () => {
-    const drawings = [...SAMPLES.map(({ id }) => loadSample(id) as ArchDocument), parseDocument(full()).doc]
+  it('no loop of an example or of the whole fixture holds a list, the one example of loops through a third shape apart; its file says none, and the file reads back and writes the same, that example\'s too', () => {
+    const drawings = [...SAMPLES.filter(({ id }) => id !== THROUGH).map(({ id }) => loadSample(id) as ArchDocument), parseDocument(full()).doc]
     expect(drawings.length).toBeGreaterThan(20)
     let loops = 0
     for (const doc of drawings) {
@@ -56,6 +59,7 @@ describe('a drawing of today', () => {
       expectSettled(text)
     }
     expect(loops).toBeGreaterThan(10)
+    expectSettled(serializeDocument(loadSample(THROUGH) as ArchDocument))
   })
 
   it('the format stays at version 1 with lists in the file', () => {

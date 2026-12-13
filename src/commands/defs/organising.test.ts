@@ -445,6 +445,19 @@ describe('arrange', () => {
     expect(node('a').size.height).toBe(KINDS.roundedBox.size.height)
   })
 
+  it('changes no connector when a shape is rotated or straightened: its ends keep their sides and their places', () => {
+    const lines = JSON.stringify(doc().edges)
+    select(['a'])
+    for (const id of ['arrange.rotateCw', 'arrange.rotateCw', 'arrange.rotateCcw', 'arrange.resetRotation']) {
+      runCommand(id)
+      expect(JSON.stringify(doc().edges), id).toBe(lines)
+    }
+    // What the knob and the field "Rotation" write.
+    useDoc.getState().updateNode('a', { rotation: 75 })
+    expect(JSON.stringify(doc().edges)).toBe(lines)
+    expect(Object.keys(doc().edges).length).toBeGreaterThan(0)
+  })
+
   it('leaves locked shapes alone', () => {
     useDoc.getState().updateNode('a', { locked: true })
     select(['a'])

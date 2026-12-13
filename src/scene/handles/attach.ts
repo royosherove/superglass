@@ -1,6 +1,6 @@
-import { clampOffset, nearestAnchor, nodeFootprint, pointInOutline, sideAnchor } from '../../geometry/outline'
+import { anchorOnSide, nearestAnchor, pointInOutline, sideAnchor, standingOutline } from '../../geometry/outline'
 import type { CompassSide, NearestAnchor } from '../../geometry/outline'
-import { rotateLocal, unrotateLocal } from '../../model/geometry'
+import { rotateLocal } from '../../model/geometry'
 import type { EdgeEnd, NodeItem, Vec2 } from '../../model/types'
 import { DOT_SIDES } from '../interaction/dots'
 import { MIDDLE_PART } from './metrics'
@@ -12,6 +12,9 @@ import { MIDDLE_PART } from './metrics'
  *   anywhere else on the shape  on the outline beside the point, and it stays there: `{ side, offset }`
  *   close to the middle of a side, along the outline   on that middle, where the side's dot points: `{ side, offset: 0 }`
  *   close to an end of the side it would stand on      on that end, a corner of the shape: `{ side, offset: -1 }` or `1`
+ *
+ * The sides are sides of the stage (north is the top of the page), read on the outline of the shape as it stands
+ * (`standingOutline`): a shape that is rotated is met where its outline now is, and its ends keep their sides.
  *
  * One rule for every way of putting an end somewhere: dragging the handle on the end of a selected connector
  * (edgeDrags.ts) and dropping a new connector pulled out of a connection dot (the interaction module). Pure: it
@@ -67,18 +70,6 @@ const KEEP_PX = 1
 /** Positions along a side are kept to a thousandth: fine enough to be invisible, tidy in a file. */
 function tidyOffset(offset: number): number {
   return Math.round(offset * 1000) / 1000 + 0
-}
-
-/** The attachment point of one given side that is nearest to `p`: what `nearestAnchor` weighs for each side. */
-export function anchorOnSide(outline: readonly Vec2[], side: CompassSide, p: Vec2): NearestAnchor {
-  const alongSide = side === 'n' || side === 's'
-  const along = alongSide ? p.x : p.z
-  // The far end of that half of the side, as `sideAnchor` places it: positions along the side run evenly up to it.
-  const end = sideAnchor(outline, side, along >= 0 ? 1 : -1)
-  const reach = Math.abs(alongSide ? end.x : end.z)
-  const offset = reach > 1e-9 ? clampOffset(along / reach) : 0
-  const point = sideAnchor(outline, side, offset)
-  return { side, offset, point, distance: Math.hypot(p.x - point.x, p.z - point.z) }
 }
 
 /** `nearestAnchor`, staying on the side the end is on when that side is as near as the nearest. */
@@ -168,17 +159,22 @@ function overMiddle(outline: readonly Vec2[], local: Vec2): boolean {
   return pointInOutline(outline, { x: local.x / MIDDLE_PART, z: local.z / MIDDLE_PART })
 }
 
-/**
- * The rule for a point given in the shape's own frame (footprint-local: centred, unrotated), for callers that
- * already have it there.
- */
-export function attachmentAtLocal(node: NodeItem, local: Vec2, options: AttachOptions): Attachment {
-  const outline = nodeFootprint(node)
-  if (outline.length < 3 || overMiddle(outline, local)) return { side: 'auto' }
+/** The rule for a point given from the shape's centre, along the stage. */
+function attachmentFromCentre(node: NodeItem, at: Vec2, options: AttachOptions): Attachment {
+  const outline = standingOutline(node)
+  if (outline.length < 3 || overMiddle(outline, at)) return { side: 'auto' }
   const scale = scaleOf(options)
-  const place = nearestKeeping(outline, local, options.keep, KEEP_PX * scale)
+  const place = nearestKeeping(outline, at, options.keep, KEEP_PX * scale)
   const held = options.snap ? holdNear(outline, place, DOT_SIDES, options.keep, scale) : null
   return held ?? { side: place.side, offset: tidyOffset(place.offset) }
+}
+
+/**
+ * The rule for a point given in the shape's own frame (footprint-local: centred, unrotated), for callers that
+ * already have it there: where the pointer's ray meets a shape is found in that frame.
+ */
+export function attachmentAtLocal(node: NodeItem, local: Vec2, options: AttachOptions): Attachment {
+  return attachmentFromCentre(node, rotateLocal(node, local.x, local.z), options)
 }
 
 /**
@@ -188,9 +184,9 @@ export function attachmentAtLocal(node: NodeItem, local: Vec2, options: AttachOp
  * means its south side (`underName` in dropTarget.ts).
  */
 export function attachmentOnSide(node: NodeItem, side: CompassSide, local: Vec2, options: AttachOptions): Attachment {
-  const outline = nodeFootprint(node)
+  const outline = standingOutline(node)
   if (outline.length < 3) return { side: 'auto' }
-  const place = anchorOnSide(outline, side, local)
+  const place = anchorOnSide(outline, side, rotateLocal(node, local.x, local.z))
   const held = options.snap ? holdNear(outline, place, [side], undefined, scaleOf(options)) : null
   return held ?? { side, offset: tidyOffset(place.offset) }
 }
@@ -202,8 +198,7 @@ export function attachmentOnSide(node: NodeItem, side: CompassSide, local: Vec2,
  * count at all is the caller's business.
  */
 export function attachmentAt(node: NodeItem, worldPoint: { x: number; z: number }, options: AttachOptions): Attachment {
-  const local = unrotateLocal(node, worldPoint.x - node.position.x, worldPoint.z - node.position.z)
-  return attachmentAtLocal(node, local, options)
+  return attachmentFromCentre(node, { x: worldPoint.x - node.position.x, z: worldPoint.z - node.position.z }, options)
 }
 
 /** The connector end that an attachment to `node` makes. `offset` is always spelled out, so a patch clears an old one. */
@@ -222,7 +217,6 @@ export function sameEnd(a: EdgeEnd, b: EdgeEnd): boolean {
 
 /** The point of the layer plane where a side of a shape is met `offset` along it (`sideAnchor`, in world x / z). */
 export function attachmentPoint(node: NodeItem, side: CompassSide, offset: number): Vec2 {
-  const p = sideAnchor(nodeFootprint(node), side, offset)
-  const turned = rotateLocal(node, p.x, p.z)
-  return { x: node.position.x + turned.x, z: node.position.z + turned.z }
+  const p = sideAnchor(standingOutline(node), side, offset)
+  return { x: node.position.x + p.x, z: node.position.z + p.z }
 }

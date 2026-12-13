@@ -860,7 +860,7 @@ Exports in the AI factory interface (§4.20):
   `c4-in-layers`; `five-loops`, `inner-loop`, `failed-run`, `review-by-risk` and `from-production`, the five examples of the tab "Loop engineering";
   `line-to-finish` ("A line to finish", a drawing with three things left to fix on purpose, which ships with no
   scenario of its own); and for tests and screenshots `tiny`, `kitchen`, `art-test`, `loops`,
-  `loops-nested` and `loops-play` (the examples browser leaves those six out). The examples browser shows its
+  `loops-nested`, `loops-play` and `loops-through` (the examples browser leaves those seven out). The examples browser shows its
   cards in tabs (`tabsOf` in
   `samples/browser/catalog.ts`): "Start here", with the first example of each category that says `startHere`
   and "Blank diagram", then a tab for each category of `samples/categories.ts` that an example names
@@ -1061,6 +1061,16 @@ layers could not be edited close up; `src/scene/layerDive.test.ts` holds these r
   and the click follow that stretch. A new reader asks `archedTrip` or takes the stretch that it is handed, and
   never decides a trip itself. Tests: `scene/homeLoops/trips.test.ts`, `geometry/homeLoopTrips.test.ts`,
   `src/ui/settings/loopArchChoices.test.ts`, and `e2e/home-loop-trips.spec.ts`.
+- **A loop can pass more shapes than its two, and one place bends its line to them: `ringPoint` of
+  `geometry/homeLoopLayout.ts`.** The loop is sized among its neighbours as the same ellipse. Its laid entry then
+  keeps how wide the ring is at each angle (`bend`): each half goes through the middle of every shape that its
+  trip passes (`ringOf` of `model/homeLoop.ts`), wherever that shape stands, and is cut at its outline and at its
+  name as at its two ends. `ringPoint` says where the line is at an angle and `ringRun` which way it runs there:
+  the 2D view, the dashed line on the floor, Play, a saved picture of the 2D view and a click read those two, so
+  none of them knows how a shape bends a line. In the 3D view the trip that stands is one arch over whatever it
+  passes. Tests: `geometry/homeLoopLayout.test.ts` and `scene/homeLoops/drawn.test.ts` (their rows of a loop that
+  passes more shapes than its two), `src/samples/loopsAsTheyWere.test.ts` (every loop of two shapes on the
+  examples, to the number), and `e2e/home-loop-through.spec.ts`.
 - **What a layer keeps of its sheet has one writer** (`src/model/layerSheet.ts`, pure). A layer keeps a
   number (`Layer.solid`, above 0: how solid its sheet is), or that it is outline only (`Layer.outlineOnly`: no
   surface, a striped edge and its name tag), or nothing, the see-through sheet every layer starts with.
@@ -1520,14 +1530,33 @@ A person moves an end of a connector to another point of its shape, or to anothe
 end, which takes it in hand, and a drag.
 
 - Model: an `EdgeEnd` holds `nodeId`, `side` and `offset?` (and the `inside` and `insideAt` of §4.10).
-  `side` is `auto`, a compass side (`n`, `e`, `s`, `w`, in the
-  shape's own frame: they turn with it) or `up` / `down` between layers. `offset` (-1 … 1) is where along a
+  `side` is `auto`, a compass side (`n`, `e`, `s`, `w`: sides of the stage, north being the top of the page,
+  however the shape is rotated) or `up` / `down` between layers. `offset` (-1 … 1) is where along a
   compass side the end attaches: 0 the middle, -1 the west end of the north and south sides and the north end
   of the east and west sides, 1 the other end. Absent means the middle, or a lane of its own where the router
   spreads ends apart: connectors that join the same two shapes, and a connector that arrives on a side where
-  another leaves. An end with an offset stays where it was put and takes no part in the lanes. The store drops
-  `offset` when the side is not a compass side.
-- One source of truth for the point: `sideAnchor(outline, side, offset)` in `geometry/outline.ts` (footprint-local;
+  another leaves. An end with an offset stays where it was put and takes no part in the lanes, but for
+  connectors that join the same two shapes at the very same places: they would lie on one line from end to
+  end, so each gets a lane beside that place. The store drops
+  `offset` when the side is not a compass side. In a file, a connector with such an end on a rotated shape
+  carries `"sides": "stage"`; without it the file is an older one, and the end is read once in the shape's own
+  frame and tied to the side of the stage where it stood (`tiedToStage` in `geometry/stageSides.ts`). That
+  reading changes nothing a person has to save. Only a saved text can be an older file: a drawing handed over
+  as an object (a server's answer, the result of an operation) says sides of the stage. A whole drawing that
+  a door answers as an object (`GET /api/diagrams/:id`, `show --json`, `get_diagram` with `json`) carries the
+  mark on the same connectors as its file (`documentAnswered` in `model/validate.ts`), so an answer that is
+  written down as it came is a file of now. An earlier copy of the
+  app does not know the mark and draws such an end on the shape's own side. A file that it saved without the
+  mark opens here as that copy showed it; one in which it kept the mark opens here with the end on its side of
+  the stage, wherever that copy showed it. The reading of an older file has three limits. At a turn that is
+  no quarter turn, connectors that joined the same two shapes side by side open side by side, each in its
+  lane, and a lane may stand a few units from where it stood; where one connector arrived on a side by which
+  another left, the two stand at one place of that side. An end with no side of its own (`auto`) on a rotated
+  shape has nothing to tie: the stage plans it anew, and it may leave by another side. On a person and an
+  actor an end may stand up to 29 units from where it stood, and at the tip of a diamond or of a hexagon up
+  to 3.
+- One source of truth for the point: `sideAnchor(outline, side, offset)` in `geometry/outline.ts`, asked of
+  `standingOutline(node)`, the outline of the shape as it stands (about its centre;
   where a line coming straight in from that side at that position first meets the outline, so it lies on the
   slanted edge of a diamond and on the picture of an artwork shape; offset 0 is `outlineExit` straight out of
   the centre). `nearestAnchor(outline, point)` is its inverse: the side and offset nearest to a point.
@@ -2150,7 +2179,9 @@ of its tool line shows the same families (4.28), and "Advanced bars here" brings
   time because `src/api` imports nothing of `src/ui`: a concept of the catalogue that the words name leads,
   else one of AWS's when the query is, whole, its short word, its label, its name or its
   id. Of the catalogue's concepts that match equally well, one that names a product comes after the general
-  shapes unless a word of the query is the product's own: `src/model/productShapes.ts` holds each product with
+  shapes unless a word of the query is the product's own, or the query is its whole label of several words of
+  which one is another product's own (`aWholeLabelLeads`, which the list of commands asks in
+  `src/commands/palette/order.ts`): `src/model/productShapes.ts` holds each product with
   its own words, and `findConcepts`, the Library (`src/ui/rail/library.ts`) and the list of commands
   (`src/commands/palette/stepsAside.ts`) all read it, and so does `findConcept` (`src/api/conceptNamed.ts`) for
   the shapes it suggests where it refuses a name; where that name names one cloud maker it suggests no shape of
@@ -3563,8 +3594,8 @@ and `until` are dropped. The file's version does not move.
 **Changing the list.** Only removing a phase can delete a shape or a connector, and it says which before it does:
 
 - A new phase goes last, or where it is put. A phase cannot be moved to where a thing would be gone before it
-  comes in; the refusal says which: "3 shapes come in with Pilot and are gone from Scale: Scale cannot go before
-  Pilot."
+  comes in; the refusal says which, each name between curly marks: "3 shapes come in with “Pilot” and are gone
+  from “Scale”: “Scale” cannot go before “Pilot”."
 - Removing a phase merges its changes into the phase before it or into the phase after it
   (`planRemovePhase(doc, id, into)`). Each phase is the whole drawing at its time, so a removal never changes
   the drawing as of a phase that stays, but for one: merged INTO THE PHASE BEFORE, that phase becomes what the
@@ -3625,7 +3656,10 @@ drawing of such a document says so in words.
 
 A word for a phase is read in one way everywhere (`phaseNamed`: an id first, then a name, letter case and blanks
 aside) and refused in one sentence that names the phases there are (`noSuchPhase`): No phase “Pilto”. The phases
-are “Today”, “Pilot”, “Scale”.
+are “Today”, “Pilot”, “Scale”. A run and an operation add the nearest name and, on a drawing with no phases, how
+to add one (`phaseMeant` of src/api/phases.ts). The operations `setPhase` and `removePhase` and the fields `phase`
+and `until` of a shape and a connector are thin doors on these plans (src/api/phases.ts): they lay
+`planSetPhases`, `planRemovePhase` and `planSetPhaseOf` as the page does and add no rule of their own.
 
 The roadmap is a reading, not a view: `readRoadmap` of src/api/roadmap.ts runs the engine once on the model's
 `docAsOf` for each phase and keeps nothing in the document; src/api/roadmapText.ts is the one writer of its

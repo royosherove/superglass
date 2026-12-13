@@ -34,6 +34,8 @@ function fixture() {
     { op: 'setWorkKind', id: 'parcel' },
     { op: 'setMovie', movie: 'Launch film', story: 'Checkout', make: 'auto' },
     { op: 'setDecision', title: 'Orders are kept for seven years' },
+    { op: 'setPhase', name: 'Today' },
+    { op: 'setPhase', name: 'Pilot' },
   ]).doc
 }
 

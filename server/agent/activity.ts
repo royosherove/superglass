@@ -235,6 +235,7 @@ export function describeOps(ops: unknown): Activity {
   if (count('removeScenario') > 0) removed.push(plural(count('removeScenario'), 'scenario'))
   if (count('removeMovie') > 0) removed.push(plural(count('removeMovie'), 'movie'))
   if (count('removeDecision') > 0) removed.push(plural(count('removeDecision'), 'decision'))
+  if (count('removePhase') > 0) removed.push(plural(count('removePhase'), 'phase'))
   if (count('removeWorkKind') > 0) removed.push(plural(count('removeWorkKind'), 'kind of work', 'kinds of work'))
 
   // linkSubDiagram makes no diagram: it gives shapes one that is there already, or with "to": null takes theirs
@@ -249,7 +250,7 @@ export function describeOps(ops: unknown): Activity {
   // Made or changed: the operation is the same for both, so the line says neither. One that adds a what-if
   // ("addWhatIf") leaves the rest of its scenario as it was: it wrote a what-if, not the scenario.
   const whatIfs = list.filter((op) => op.op === 'setScenario' && isRecord(op.addWhatIf)).length
-  const wrote = [...(count('setScenario') > whatIfs ? [plural(count('setScenario') - whatIfs, 'scenario')] : []), ...(whatIfs > 0 ? [plural(whatIfs, 'what-if')] : []), ...(count('setMovie') > 0 ? [plural(count('setMovie'), 'movie')] : []), ...(count('setDecision') > 0 ? [plural(count('setDecision'), 'decision')] : [])]
+  const wrote = [...(count('setScenario') > whatIfs ? [plural(count('setScenario') - whatIfs, 'scenario')] : []), ...(whatIfs > 0 ? [plural(whatIfs, 'what-if')] : []), ...(count('setMovie') > 0 ? [plural(count('setMovie'), 'movie')] : []), ...(count('setDecision') > 0 ? [plural(count('setDecision'), 'decision')] : []), ...(count('setPhase') > 0 ? [plural(count('setPhase'), 'phase')] : [])]
   if (wrote.length > 0) other.push(`wrote ${listed(wrote)}`)
   // "Write the what-if into the drawing", the app's command: said here in the words the command line has for it.
   if (count('adoptWhatIf') > 0) other.push(count('adoptWhatIf') === 1 ? 'wrote a what-if into the drawing' : `wrote ${count('adoptWhatIf')} what-ifs into the drawing`)
@@ -261,7 +262,7 @@ export function describeOps(ops: unknown): Activity {
   const known = [
     ...['addLayer', 'addShape', 'connect', 'createSubDiagram', 'linkSubDiagram', 'saveView', 'updateShape', 'moveToLayer', 'updateWhere', 'updateConnector', 'updateLayer', 'setSettings'],
     ...['setScenario', 'setWorkKind', 'setFactory', 'removeShape', 'removeConnector', 'removeLayer', 'removeView', 'removeScenario', 'removeWorkKind', 'rename', 'layout', 'wrapShapes', 'unwrapShape'],
-    ...['mergeLayers', 'adoptWhatIf', 'setMovie', 'removeMovie', 'setDecision', 'removeDecision', 'addLoop', 'updateLoop', 'removeLoop'],
+    ...['mergeLayers', 'adoptWhatIf', 'setMovie', 'removeMovie', 'setDecision', 'removeDecision', 'addLoop', 'updateLoop', 'removeLoop', 'setPhase', 'removePhase'],
   ]
   const rest = list.filter((op) => !known.includes(String(op.op))).length
   if (rest > 0) other.push(`made ${plural(rest, 'other change')}`)

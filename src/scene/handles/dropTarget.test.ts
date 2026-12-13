@@ -568,13 +568,14 @@ describe('an end on a wall at the back of its shape', () => {
     doc.layers[1].visible = false
     doc.nodes.box.rotation = 30
     doc.nodes.round = createNode({ id: 'round', layerId: doc.layers[0].id, kind: 'cylinder', x: -300, z: -200 })
-    for (const [id, side] of [['box', 'n'], ['box', 'w'], ['round', 'n'], ['round', 'w']] as const) {
+    // Of the box as it stands, turned, the north side east of its middle and the west side north of its middle are walls at the back.
+    for (const [id, side, offset] of [['box', 'n', 0.3], ['box', 'w', -0.3], ['round', 'n', 0.3], ['round', 'w', 0.3]] as const) {
       const node = doc.nodes[id]
-      const at = attachmentPoint(node, side, 0.3)
+      const at = attachmentPoint(node, side, offset)
       const y = edgeAttachY(doc, node)
       const found = findSlide(doc, toward(eye, { x: at.x, y, z: at.z }), node, y, { ...slide, current: { nodeId: id, side } })
       expect(found?.attachment.side).toBe(side)
-      expect(found?.attachment.side === 'auto' ? NaN : found?.attachment.offset).toBeCloseTo(0.3, 2)
+      expect(found?.attachment.side === 'auto' ? NaN : found?.attachment.offset).toBeCloseTo(offset, 2)
     }
   })
 })

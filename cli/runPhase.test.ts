@@ -4,6 +4,7 @@ import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { startServer } from '../server'
 import type { RunningServer } from '../server'
+import { createDocument } from '../src/model/defaults'
 import { runScenario } from '../src/testing/workedRun'
 import { FIXTURE_PHASES, phasesFixture } from '../src/model/phasesFixture'
 import { serializeDocument } from '../src/model/validate'
@@ -13,6 +14,7 @@ import { run } from './run'
 /**
  * A run as of a phase by two of the doors: `superglass run <diagram> --phase <name>`, worked out in the command's own
  * process, and `POST /api/diagrams/:id/runs` with "phase" (the MCP tool `run_scenario` sends its keys to that route).
+ * And the phases of a drawing made, read back, refused and tried by `superglass apply` and `superglass outline`.
  */
 
 let root: string
@@ -31,6 +33,7 @@ beforeAll(async () => {
   dir = path.join(root, 'ws')
   await mkdir(dir, { recursive: true })
   await writeFile(path.join(dir, 'three-phases.superglass.json'), serializeDocument(phasesFixture()))
+  await writeFile(path.join(dir, 'no-phases.superglass.json'), serializeDocument(createDocument('No phases')))
   running = await startServer({ dir, port: 0, appDir: path.join(root, 'no-app') })
 })
 
@@ -56,6 +59,7 @@ describe('superglass run --phase <name>', () => {
     const none = await arch3d(['run', 'three-phases', '--phase', 'Never', '--dir', dir])
     expect(none.code).not.toBe(EXIT.ok)
     expect(none.err).toContain('No phase “Never”. The phases are “Today”, “Pilot”, “Scale”.')
+    expect((await arch3d(['run', 'three-phases', '--phase', 'Pilto', '--dir', dir])).err).toContain('The phases are “Today”, “Pilot”, “Scale”. Did you mean "Pilot"?')
     const kept = await arch3d(['run', 'three-phases', '--phase', 'Pilot', '--keep', 'pilot', '--dir', dir])
     expect(kept.code).not.toBe(EXIT.ok)
     expect(kept.err).toContain('A run as of a phase is not kept yet')
@@ -92,5 +96,57 @@ describe('POST /api/diagrams/:id/runs with "phase"', () => {
     const none = await runs({ phase: 'Never' })
     expect(none.status).toBe(400)
     expect(none.body.error).toBe('No phase “Never”. The phases are “Today”, “Pilot”, “Scale”.')
+  })
+})
+
+describe('superglass apply with the operations and the fields of phases', () => {
+  const NO_PHASES = 'Phases: none. To add one, apply the operation setPhase with a "name".'
+  /** Applies a list of operations from a file, as a person at a terminal does. */
+  const apply = async (diagram: string, ops: unknown[], ...flags: string[]): Promise<{ code: number; out: string; err: string }> => {
+    const file = path.join(root, 'ops.json')
+    await writeFile(file, JSON.stringify(ops))
+    return arch3d(['apply', diagram, file, '--dir', dir, ...flags])
+  }
+  const outline = async (diagram: string): Promise<string> => (await arch3d(['outline', diagram, '--dir', dir])).out
+
+  it('the outline of a drawing with no phases says in one line how to add one', async () => {
+    expect((await outline('no-phases')).split('\n')[3]).toBe(NO_PHASES)
+  })
+
+  it('a word that is no phase and a name that is no operation are refused with the way: the nearest name, and setPhase', async () => {
+    const off = await apply('three-phases', [{ op: 'addShape', label: 'Late', phase: 'Pilto' }])
+    expect(off.code).not.toBe(EXIT.ok)
+    expect(off.err).toContain('"phase": No phase “Pilto”. The phases are “Today”, “Pilot”, “Scale”. Did you mean "Pilot"?')
+    const none = await apply('no-phases', [{ op: 'addShape', label: 'Late', phase: 'Pilot' }])
+    expect(none.err).toContain('This drawing has no phases. To add one, apply the operation setPhase with a "name".')
+    const wrongName = await apply('no-phases', [{ op: 'addPhase', name: 'Pilot' }])
+    expect(wrongName.code).not.toBe(EXIT.ok)
+    expect(wrongName.err).toContain('there is no operation called "addPhase". A phase is made, renamed and moved by the operation setPhase')
+    expect((await outline('no-phases')).split('\n')[3]).toBe(NO_PHASES)
+  })
+
+  it('a dry run of removePhase with "into" names what would be deleted, and the drawing is unchanged', async () => {
+    const tried = await apply('three-phases', [{ op: 'removePhase', phase: 'Pilot', into: 'after' }], '--dry-run')
+    expect(tried.code).toBe(EXIT.ok)
+    expect(tried.out).toContain('It was merged into p_scale “Scale”.')
+    expect(tried.out).toContain('Deleted with it, being in no other phase: n_reviewer_agent_checklist "Checklist" in g_reviewer_agent')
+    const after = await outline('three-phases')
+    expect(after.split('\n')[3]).toBe(`Phases: ${FIXTURE_PHASES.today} "Today", ${FIXTURE_PHASES.pilot} "Pilot", ${FIXTURE_PHASES.scale} "Scale"`)
+    expect(after).toContain('n_reviewer_agent_checklist "Checklist"')
+  })
+
+  it('one batch makes the phases and the shapes in them, and the outline reads them back', async () => {
+    const made = await apply('no-phases', [
+      { op: 'setPhase', name: 'Usual way' },
+      { op: 'setPhase', name: 'Software factory' },
+      { op: 'addShape', label: 'Developer', until: 'Software factory' },
+      { op: 'addShape', label: 'Coding agent', phase: 'software factory' },
+    ])
+    expect(made.code).toBe(EXIT.ok)
+    expect(made.out).toContain('Added the phase p2 “Software factory”: it is phase 2 of 2')
+    const read = await outline('no-phases')
+    expect(read.split('\n')[3]).toBe('Phases: p1 "Usual way", p2 "Software factory"')
+    expect(read).toMatch(/n1 "Developer" [^\n]*, gone from p2/)
+    expect(read).toMatch(/n2 "Coding agent" [^\n]*, comes in with p2/)
   })
 })

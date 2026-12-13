@@ -6,6 +6,7 @@ import type { RisingWayBack } from '../../geometry/homeLoopRise'
 import { homeLoopsOf } from '../../model/homeLoop'
 import { layerElevation } from '../../model/layers'
 import type { ArchDocument, Color, ID, NodeItem, Vec3 } from '../../model/types'
+import { LIMITS } from '../../model/validate'
 import type { HeadPlacement } from '../edges/layout'
 import type { EdgeLayers } from '../edges/rules'
 import { linearColor } from '../flow/packetBuffers'
@@ -104,10 +105,13 @@ export function loopsToDraw(doc: ArchDocument, laid: ReadonlyMap<ID, LaidHomeLoo
 }
 
 /**
- * The room of a name is a rectangle, which a ring enters four times at the most: so a half of a loop is at most
- * this many stretches, its own and one more for each time the name under either shape cuts it.
+ * The stretches a half of a loop has room for. The room of a name is a rectangle, which an ellipse enters four
+ * times at the most: a half between two shapes is at most nine stretches, its own and one more for each time the
+ * name under either shape cuts it. Each shape that a loop may pass between its two is given three more: one where
+ * the line goes under it and two at its name. Of a line that is bent to such shapes nothing is proven: whoever
+ * writes a loop into its room cuts what does not fit, so the end of its line is lost and no other loop is written over.
  */
-const MOST_STRETCHES = 9
+const MOST_STRETCHES = 9 + 3 * LIMITS.loopMembers
 /** The straight pieces a loop has room for: each half cut as finely as a half is, and one piece more for each stretch. */
 export const PIECES_ROOM = 2 * (HOME_LOOP_LOOK.mostPieces - 1 + MOST_STRETCHES)
 /** The arrowheads a loop has room for. */
@@ -490,7 +494,8 @@ function switchedOf({ laid, home, end, color, background, level, drawn, trip }: 
   return {
     lying: drawnHomeLoop(laid, home, end, color, background, level),
     rising,
-    archFrom: rising ? segments.length / 2 - risenPieces(rising) : 0,
+    // The line that turns is the last of its pieces, and of pieces that did not all fit, the last of its room.
+    archFrom: rising ? Math.min(segments.length / 2, PIECES_ROOM) - risenPieces(rising) : 0,
     heads: switchHeads(laid, home, end, arch, trip),
     uprights,
     shadow: linearColor(drawn.shadow?.color ?? drawn.color),

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { layoutHomeLoops, ringPoint } from '../../geometry/homeLoopLayout'
-import { drawingOf } from '../../geometry/testing/homeLoops'
+import { drawingOf, passing } from '../../geometry/testing/homeLoops'
 import type { Placed } from '../../geometry/testing/homeLoops'
 import { createNode } from '../../model/defaults'
 import { pointInFootprint } from '../../model/geometry'
@@ -297,5 +297,57 @@ describe('the loop that a slanted line of sight passes, as the 3D view draws it 
     expect(found.every((id) => id !== undefined)).toBe(true)
     expect(found.filter((id, run) => id === asked[run]).length).toBeGreaterThanOrEqual(9)
     expect(ms).toBeLessThan(8)
+  })
+})
+
+describe('a loop that passes a third shape, under a point', () => {
+  /** Two boxes 560 apart with a loop that passes one box on its trip out and one on its trip back, each 120 off its ellipse. */
+  const bent = (): ArchDocument => {
+    const off = 0.58 * 244 + 120
+    const doc = drawingOf([{ id: 'home', x: 0, z: 0 }, { id: 'end', x: 560, z: 0 }, { id: 't', x: 280, z: -off }, { id: 'v', x: 280, z: off }], [['home', 'end']])
+    return passing(passing(doc, 'home>end', 'home', ['t']), 'home>end', 'end', ['v'])
+  }
+  /** The pieces of the dashed line of a loop, each by its two ends. */
+  function dashedOf(drawn: HomeLoopSheaves, id: string): [Vec3, Vec3][] {
+    const { firstShadow, shadows } = drawn.standing.get(id) as { firstShadow: number; shadows: number }
+    const points = sheafOf(drawn, id).shadows
+    const end = (at: number): Vec3 => ({ x: points[at], y: points[at + 1], z: points[at + 2] })
+    return Array.from({ length: shadows }, (_, piece) => [end((firstShadow + piece) * PIECE_NUMBERS), end((firstShadow + piece) * PIECE_NUMBERS + 3)])
+  }
+  /** How far a place is, seen from above, from a piece. */
+  const fromAbove = ({ x, z }: { x: number; z: number }, [from, to]: [Vec3, Vec3]): number => {
+    const [runX, runZ] = [to.x - from.x, to.z - from.z]
+    const length = runX * runX + runZ * runZ
+    const share = length > 0 ? Math.max(0, Math.min(1, ((x - from.x) * runX + (z - from.z) * runZ) / length)) : 0
+    return Math.hypot(x - from.x - runX * share, z - from.z - runZ * share)
+  }
+
+  it('a sight straight down and a slanted sight on every drawn piece find the loop, in the flat view and in the 3D view on its arch and on its dashed line; a sight straight down 3 beyond the reach of every piece finds none', () => {
+    for (const arched of [false, true]) {
+      const drawn = drawnOf(bent(), arched)
+      const pieces = [...piecesOf(drawn, 'home>end'), ...(arched ? dashedOf(drawn, 'home>end') : [])]
+      expect(pieces.length).toBeGreaterThan(50)
+      // Some of the line lies further from the ellipse of the loop than a pointer reaches.
+      const plain = layoutHomeLoops(drawingOf([{ id: 'home', x: 0, z: 0 }, { id: 'end', x: 560, z: 0 }], [['home', 'end']])).get('home>end')!
+      const ellipse = Array.from({ length: 400 }, (_, at) => ringPoint(plain, Math.PI + (Math.PI * at) / 200))
+      const farOff = pieces.filter(([from]) => from.y < 10 && Math.min(...ellipse.map(({ x, z }) => Math.hypot(from.x - x, from.z - z))) > 60)
+      expect(farOff.length).toBeGreaterThan(10)
+      let beyond = 0
+      for (const [from, to] of pieces) {
+        const middle = { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2, z: (from.z + to.z) / 2 }
+        expect(homeLoopAt(drawn, over(middle.x, middle.z), all)?.id).toBe('home>end')
+        expect(homeLoopAt(drawn, through(middle), all)?.id).toBe('home>end')
+        // Beside the piece, 3 further than the pointer reaches: found there only where another piece is in reach.
+        const length = Math.hypot(to.x - from.x, to.z - from.z)
+        if (length < 1) continue
+        for (const side of [-1, 1]) {
+          const beside = { x: middle.x + (side * 10 * (to.z - from.z)) / length, z: middle.z - (side * 10 * (to.x - from.x)) / length }
+          if (pieces.some((piece) => fromAbove(beside, piece) < 10 - 1e-6)) continue
+          beyond++
+          expect(homeLoopAt(drawn, over(beside.x, beside.z), all)).toBeNull()
+        }
+      }
+      expect(beyond).toBeGreaterThan(pieces.length)
+    }
   })
 })

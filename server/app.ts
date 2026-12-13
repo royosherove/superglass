@@ -38,6 +38,7 @@ import { headerNames, headersSaying, healthNameWritten, sentHeader } from '../sr
 import { hasLoad } from '../src/model/factory'
 import type { ArchDocument } from '../src/model/types'
 import { isMark } from '../src/model/formatMarks'
+import { documentAnswered } from '../src/model/validate'
 import { NAME } from '../src/name.mjs'
 import { createAgentService } from './agent'
 import { noAgents } from './agent/none'
@@ -518,7 +519,8 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
       allow('GET', 'PUT', 'DELETE')
       if (method === 'GET') {
         const stored = await workspace.get(id)
-        return send(res, 200, { ...stored, name: stored.document.name }, { ETag: `"${stored.revision}"` })
+        // The whole drawing leaves as an object that somebody may write down: it says what a file says (`documentAnswered`).
+        return send(res, 200, { ...stored, document: documentAnswered(stored.document), name: stored.document.name }, { ETag: `"${stored.revision}"` })
       }
       if (method === 'DELETE') {
         const removed = await workspace.remove(id, { ifRevision: ifMatch(req), by: clientOf(req) })

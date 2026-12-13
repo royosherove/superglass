@@ -1,4 +1,4 @@
-import { mkdtemp, rm } from 'node:fs/promises'
+import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
@@ -120,6 +120,15 @@ describe.each(['an agent outside', 'the chat'] as const)('the description of a t
     expect(inside).toContain('takes "diagram": "<sub-diagram id or name>" to work inside the diagram a shape explodes into')
     expect(description).toContain('When an operation is refused the answer says which one, which field and what would have been accepted, and nothing is changed')
     expect(description.endsWith('"dryRun": true tries a batch and changes nothing.')).toBe(true)
+  })
+})
+
+describe('the page of the MCP server', () => {
+  it('says the two bounds as they are held here, and of no tool more than they hold', async () => {
+    const page = (await readFile(new URL('../docs/mcp.md', import.meta.url), 'utf8')).replace(/\s+/g, ' ')
+    const [most, applyOpsMost] = [DESCRIPTION_MOST, APPLY_OPS_MOST].map((bound) => bound.toLocaleString('en-US'))
+    expect(page).toContain(`The description of a tool is ${most} characters at the most, and that of \`apply_ops\` ${applyOpsMost} at the most`)
+    expect(page).not.toContain('reads every tool whole')
   })
 })
 

@@ -1,15 +1,18 @@
 import { describe, expect, it } from 'vitest'
 import { createNode } from '../model/defaults'
 import type { ArchDocument, NodeItem, Vec2 } from '../model/types'
-import { HOME_LOOP_LOOK } from '../scene/homeLoops/drawn'
+import { drawnHomeLoop, HOME_LOOP_LOOK } from '../scene/homeLoops/drawn'
 import { nameRoom } from '../scene/nodes/labelLayout'
 import { rotateLocal, unrotateLocal } from '../model/geometry'
 import { LIMITS } from '../model/validate'
-import { archHeights, archPoints } from './homeLoopArch'
-import { crowdedHomeLoops, HOME_LOOP_DRAFT, HOME_LOOP_RULES, homeLoopByHand, homeLoopCrossings, layoutHomeLoops, ringPoint, shownSpans, wayBackOutside } from './homeLoopLayout'
+import { quickestOf } from '../testing/time'
+import { archHeights, archPoints, archSpan } from './homeLoopArch'
+import type { LoopTrip } from './homeLoopArch'
+import { crowdedHomeLoops, HOME_LOOP_DRAFT, HOME_LOOP_RULES, homeLoopByHand, homeLoopCrossings, layoutHomeLoops, ringPoint, ringRun, shownSpans, wayBackOutside, wayOutOutside } from './homeLoopLayout'
 import type { HomeLoopSpan, LaidHomeLoop } from './homeLoopLayout'
 import { nodeFootprint, outlineExit, pointInOutline } from './outline'
-import { drawingOf, insideOf, movedTo, sameNumbers } from './testing/homeLoops'
+import { risingWayBack } from './homeLoopRise'
+import { drawingOf, insideOf, movedTo, passing, sameNumbers } from './testing/homeLoops'
 import type { Placed } from './testing/homeLoops'
 
 /** A diagram of these shapes with a loop from the first, named `h` in every row, to each of the others. */
@@ -740,5 +743,241 @@ describe('what is drawn of a loop that is drawn out to a place', () => {
       const { x, z } = ringPoint(laid, a)
       expect(Math.max(Math.abs(x) / 60, Math.abs(z) / 40)).toBeCloseTo(1, 1)
     }
+  })
+})
+
+describe('a loop that passes more shapes than its two', () => {
+  // Two boxes of 160 by 80 that stand 560 apart: half the length of their loop is 232 and half its width 134.56.
+  const H: Placed = { id: 'h', x: 0, z: 0, width: 160, depth: 80 }
+  const E: Placed = { id: 'e', x: 560, z: 0, width: 160, depth: 80 }
+  const RY = 0.58 * 232
+  const TIPS = [Math.PI, 2 * Math.PI, 3 * Math.PI]
+
+  /** The two boxes with a loop from the first to the second that passes these shapes on its trip out, and those on its trip back. */
+  const through = (out: Placed[], back: Placed[] = []): ArchDocument => {
+    const doc = drawingOf([H, E, ...out, ...back], [['h', 'e']])
+    passing(doc, 'h>e', 'h', out.map(({ id }) => id))
+    return passing(doc, 'h>e', 'e', back.map(({ id }) => id))
+  }
+  const plain = laidTo(drawingOf([H, E], [['h', 'e']]), 'e')
+  /** How near the line of a laid loop comes to a place. */
+  const offLine = (laid: LaidHomeLoop, { x, z }: Vec2): number => Math.min(...ringOf(laid, 6000).map((point) => Math.hypot(point.x - x, point.z - z)))
+  /** By how many degrees the way the line runs turns between two angles a thousandth of a half turn apart, about `a`. */
+  const turnAt = (laid: LaidHomeLoop, a: number): number => {
+    const [from, to] = [ringRun(laid, a - Math.PI / 2000), ringRun(laid, a + Math.PI / 2000)]
+    return (Math.abs(Math.atan2(from.x * to.z - from.z * to.x, from.x * to.x + from.z * to.z)) * 180) / Math.PI
+  }
+  const under = (shape: NodeItem, point: Vec2, deeper = 0): boolean => {
+    const { x, z } = inFrameOf(shape, point)
+    const grown = 1 + (2 * deeper) / Math.min(shape.size.width, shape.size.depth)
+    return pointInOutline(nodeFootprint(shape), { x: x * grown, z: z * grown })
+  }
+  const inRoom = (shape: NodeItem, point: Vec2, deeper = 0): boolean => {
+    const room = nameRoom(shape, 4)
+    const { x, z } = inFrameOf(shape, point)
+    return room !== null && Math.abs(x) < room.halfWidth - deeper && z > room.top + deeper && z < room.bottom - deeper
+  }
+
+  it('is sized among its neighbours as the same loop without the shapes it passes: its ellipse, its tips, its length, and whether it is crowded or unseen', () => {
+    const shapes: Placed[] = [H, E, { id: 'n', x: 0, z: -300 }, { id: 'ne', x: 420, z: -260 }, { id: 't', x: 280, z: -200 }]
+    const pairs = [['h', 'e'], ['h', 'n'], ['h', 'ne']] as const
+    const two = layoutHomeLoops(drawingOf(shapes, [...pairs]))
+    const three = layoutHomeLoops(passing(drawingOf(shapes, [...pairs]), 'h>e', 'h', ['t']))
+    expect(two.get('h>e')?.ry).toBeLessThan(RY)
+    for (const [id, entry] of two) {
+      const { bend, ...rest } = three.get(id) as LaidHomeLoop
+      expect(rest).toEqual(entry)
+      expect(bend === undefined).toBe(id !== 'h>e')
+    }
+  })
+
+  it('its line goes through the middle of each shape that it passes, wherever the shape stands: on the ellipse, outside it, inside it, on the line between the two, beyond that line, and two on one trip; a shape of the way out bends no point of the way back', () => {
+    const places: [x: number, z: number][] = [[280, -RY], [280, -RY - 60], [280, -RY + 60], [280, 0], [280, 90], [400, -160], [160, -100]]
+    for (const [x, z] of places) {
+      const laid = laidTo(through([{ id: 't', x, z }]), 'e')
+      expect(offLine(laid, { x, z }), `${x}, ${z}`).toBeLessThan(0.5)
+      for (let at = 0; at <= 24; at++) expect(ringPoint(laid, 2 * Math.PI + (Math.PI * at) / 24)).toEqual(ringPoint(plain, 2 * Math.PI + (Math.PI * at) / 24))
+    }
+    // Against the order of the list: the line meets the second of the list first, and goes through both.
+    const both = laidTo(through([{ id: 't', x: 400, z: -160 }, { id: 'u', x: 160, z: -100 }], [{ id: 'v', x: 300, z: 170 }]), 'e')
+    for (const point of [{ x: 400, z: -160 }, { x: 160, z: -100 }, { x: 300, z: 170 }]) expect(offLine(both, point)).toBeLessThan(0.5)
+    expect(both.bend?.out.map(({ id }) => id)).toEqual(['t', 'u'])
+  })
+
+  it('where every shape that it passes stands on its ellipse, its line is that ellipse to a millionth, and as long', () => {
+    const on = (id: string, a: number): Placed => ({ id, ...ringPoint(plain, a) })
+    const laid = laidTo(through([on('t', 1.5 * Math.PI), on('u', 1.3 * Math.PI)], [on('v', 2.4 * Math.PI)]), 'e')
+    expect(laid.bend?.out).toHaveLength(2)
+    ringOf(laid, 400).forEach((point, at) => {
+      const { x, z } = ringPoint(plain, Math.PI + (2 * Math.PI * at) / 400)
+      expect(Math.hypot(point.x - x, point.z - z)).toBeLessThan(1e-6)
+    })
+    expect(Math.abs((laid.bend?.longer ?? 0) - 1)).toBeLessThan(1e-6)
+  })
+
+  it('a half is one smooth curve from tip to tip: at twenty places, at each shape and at each tip the way the line runs turns by less than a degree between two angles a thousandth of a half turn apart', () => {
+    const laid = laidTo(through([{ id: 't', x: 200, z: -RY - 60 }, { id: 'u', x: 400, z: -150 }], [{ id: 'v', x: 280, z: 190 }]), 'e')
+    const places = [...Array.from({ length: 20 }, (_, at) => Math.PI + (2 * Math.PI * (at + 0.5)) / 20), ...(laid.bend?.knots ?? []).map(({ a }) => a), ...TIPS]
+    expect(places.length).toBeGreaterThan(30)
+    for (const a of places) expect(turnAt(laid, a), `at ${a}`).toBeLessThan(1)
+    // The way it runs is the way its point moves.
+    for (const a of places) {
+      const [from, to, run] = [ringPoint(laid, a - 1e-5), ringPoint(laid, a + 1e-5), ringRun(laid, a)]
+      expect(Math.hypot((to.x - from.x) / 2e-5 - run.x, (to.z - from.z) / 2e-5 - run.z)).toBeLessThan(0.05)
+    }
+  })
+
+  it('a shape beyond a tip bends the line no further than 45 degrees before that tip, and one that stands 2,000 away no further than four times half the length of the loop', () => {
+    const beyond = laidTo(through([{ id: 't', x: 700, z: -100 }]), 'e')
+    const at = 2 * Math.PI - HOME_LOOP_RULES.bendEase
+    expect(beyond.bend?.knots.map(({ a }) => a)).toContain(at)
+    expect(ringPoint(beyond, at).z).toBeCloseTo(-100, 6)
+    const far = laidTo(through([{ id: 't', x: 280, z: -2000 }]), 'e')
+    expect(Math.min(...ringOf(far, 400).map(({ z }) => z))).toBeCloseTo(-HOME_LOOP_RULES.bendReach * 232, 6)
+  })
+
+  it('no jump: a shape moved in steps of 1 across the loop, from 300 outside it to 300 beyond its other side, and along it from beyond one tip to beyond the other, moves no point of the ring by more than 2', () => {
+    const paths: Vec2[][] = [
+      Array.from({ length: Math.ceil(2 * RY) + 601 }, (_, step) => ({ x: 280, z: -RY - 300 + step })),
+      Array.from({ length: Math.ceil(2 * RY) + 601 }, (_, step) => ({ x: 110, z: -RY - 300 + step })),
+      Array.from({ length: 1161 }, (_, step) => ({ x: -300 + step, z: -RY })),
+      Array.from({ length: 1161 }, (_, step) => ({ x: -300 + step, z: -60 })),
+    ]
+    let most = 0
+    for (const path of paths) {
+      let before: Vec2[] | null = null
+      for (const { x, z } of path) {
+        const ring = ringOf(laidTo(through([{ id: 't', x, z }]), 'e'), 192)
+        if (before) ring.forEach((point, at) => (most = Math.max(most, Math.hypot(point.x - before![at].x, point.z - before![at].z))))
+        before = ring
+      }
+    }
+    expect(most).toBeGreaterThan(0.9)
+    expect(most).toBeLessThan(2)
+  })
+
+  it('every number is finite: a shape at the middle of the home, on a tip, two shapes at one place, and a shape whose place is no number, which bends nothing', () => {
+    const odd: Placed[][] = [
+      [{ id: 't', x: 0, z: 0 }],
+      [{ id: 't', x: plain.endTip.x, z: plain.endTip.z }],
+      [{ id: 't', x: 280, z: -100 }, { id: 'u', x: 280, z: -100 }],
+      [{ id: 't', x: 280, z: -100 }, { id: 'u', x: 280, z: -200 }],
+      [{ id: 't', x: Number.NaN, z: 0 }],
+      [{ id: 't', x: 280, z: Number.NEGATIVE_INFINITY }],
+    ]
+    for (const [at, out] of odd.entries()) {
+      const doc = through(out, [{ id: 'v', x: 250, z: 150 }])
+      const laid = laidTo(doc, 'e')
+      const spans = shownSpans(laid, doc.nodes.h, doc.nodes.e)
+      const numbers = [
+        ...numbersOf(laid),
+        ...(laid.bend?.knots ?? []).flatMap(({ a, width }) => [a, width]),
+        laid.bend?.longer ?? Number.NaN,
+        ...ringOf(laid, 300).flatMap(({ x, z }) => [x, z]),
+        ...Array.from({ length: 300 }, (_, step) => ringRun(laid, Math.PI + (2 * Math.PI * step) / 300)).flatMap(({ x, z }) => [x, z]),
+        ...[...spans.wayOut, ...spans.wayBack].flatMap(({ from, to }) => [from, to]),
+      ]
+      expect(numbers.every(Number.isFinite), `case ${at}`).toBe(true)
+      if (at >= 4) for (let step = 0; step <= 24; step++) expect(ringPoint(laid, Math.PI + (Math.PI * step) / 24)).toEqual(ringPoint(plain, Math.PI + (Math.PI * step) / 24))
+    }
+  })
+
+  it('a shape that it passes and that is not shown bends nothing and cuts nothing: the loop is laid as without it', () => {
+    const doc = through([{ id: 't', x: 280, z: -RY - 60 }], [{ id: 'v', x: 250, z: 60 }])
+    expect(layoutHomeLoops(doc, { shown: new Set(['h', 'e']) }).get('h>e')).toEqual(plain)
+    const one = layoutHomeLoops(doc, { shown: new Set(['h', 'e', 'v']) }).get('h>e') as LaidHomeLoop
+    expect([one.bend?.out.length, one.bend?.back.map(({ id }) => id)]).toEqual([0, ['v']])
+    for (let at = 0; at <= 24; at++) expect(ringPoint(one, Math.PI + (Math.PI * at) / 24)).toEqual(ringPoint(plain, Math.PI + (Math.PI * at) / 24))
+  })
+
+  it('the line is cut at a shape that it passes as at its two ends: with the third shape at forty places, as a box, a diamond, a turned shape and a shape with its name under it, no drawn piece has an end or its middle under a shape or in the room of a name, and the line is drawn to within 1 of each outline', () => {
+    const places: Vec2[] = [
+      ...Array.from({ length: 10 }, (_, at) => ringPoint(plain, (1.2 + 0.06 * at) * Math.PI)),
+      ...Array.from({ length: 10 }, (_, at) => ({ x: 130 + 30 * at, z: -RY - 70 })),
+      ...Array.from({ length: 10 }, (_, at) => ({ x: 130 + 30 * at, z: -50 - 4 * at })),
+      ...Array.from({ length: 10 }, (_, at) => ({ x: 150 + 28 * at, z: 0 })),
+    ]
+    const kinds: Partial<Placed>[] = [{}, { kind: 'diamond' }, { rotation: 30 }, {}]
+    let cuts = 0
+    for (const [which, kind] of kinds.entries()) {
+      for (const { x, z } of places) {
+        const doc = drawingOf([H, E, { id: 't', x, z, ...kind }], [['h', 'e']])
+        if (which === 3) doc.nodes.t = createNode({ id: 't', layerId: doc.layers[0].id, concept: 'ephemeral-agent', x, z, label: 'Coding agent' })
+        passing(doc, 'h>e', 'h', ['t'])
+        const laid = laidTo(doc, 'e')
+        const shapes = [doc.nodes.h, doc.nodes.e, doc.nodes.t]
+        const hidden = (point: Vec2, deeper: number) => shapes.some((shape) => under(shape, point, deeper) || inRoom(shape, point, deeper))
+        const said = `${Object.values(kind)[0] ?? (which === 3 ? 'named' : 'box')} at ${x}, ${z}`
+        const { segments } = drawnHomeLoop(laid, doc.nodes.h, doc.nodes.e, '#41e0ff', '#0f2440', 0)
+        expect(segments.length).toBeGreaterThan(20)
+        for (let piece = 0; piece < segments.length; piece += 2) {
+          const [from, to] = [segments[piece], segments[piece + 1]]
+          expect([hidden(from, 0.01), hidden(to, 0.01), hidden({ x: (from.x + to.x) / 2, z: (from.z + to.z) / 2 }, 0.5)], said).toEqual([false, false, false])
+        }
+        const { wayOut, wayBack } = shownSpans(laid, doc.nodes.h, doc.nodes.e)
+        expect(wayBack).toHaveLength(1)
+        for (const { from, to } of [...wayOut, ...wayBack]) {
+          cuts += 2
+          const beyond = (a: number, way: number) => ringPoint(laid, a + way / Math.hypot(ringRun(laid, a).x, ringRun(laid, a).z))
+          expect([hidden(beyond(from, -1), 0), hidden(beyond(to, 1), 0)], said).toEqual([true, true])
+        }
+      }
+    }
+    // Most of the forty places lie between the two shapes: the way out has a stretch on either side of the third.
+    expect(cuts).toBeGreaterThan(4 * 40 * 5)
+  })
+
+  it('the way out and the way back outside its two shapes are still one stretch each, from where the line leaves its first shape to where it goes under its last', () => {
+    for (const [x, z] of [[280, -RY - 60], [280, 0], [120, -150], [700, -100], [0, 0]]) {
+      const doc = through([{ id: 't', x, z }], [{ id: 'v', x: 300, z: 190 }])
+      const laid = laidTo(doc, 'e')
+      for (const span of [wayOutOutside(laid, doc.nodes.h, doc.nodes.e), wayBackOutside(laid, doc.nodes.h, doc.nodes.e)]) {
+        expect(span === null || span.to > span.from, `${x}, ${z}`).toBe(true)
+      }
+      const out = wayOutOutside(laid, doc.nodes.h, doc.nodes.e)
+      if (out) expect([under(doc.nodes.h, ringPoint(laid, out.from - 1e-4)), under(doc.nodes.e, ringPoint(laid, out.to + 1e-4))]).toEqual([true, true])
+    }
+  })
+
+  it('the arch of the 3D view over a loop of three, with either trip standing: every number of its heights, its points and of the line that turns in the switch is finite, and its stretch ends after it begins', () => {
+    const trips: LoopTrip[] = ['wayOut', 'wayBack']
+    for (const [x, z] of [[280, -RY - 60], [280, 0], [280, 90], [700, -100]]) {
+      const doc = through([{ id: 't', x, z }], [{ id: 'v', x: 300, z: 190 }])
+      const laid = laidTo(doc, 'e')
+      const heights = archHeights(doc, laid)
+      for (const trip of trips) {
+        const outside = archSpan(laid, doc.nodes.h, doc.nodes.e, trip)
+        expect(outside && outside.to > outside.from, `${trip} by ${x}, ${z}`).toBe(true)
+        const arch = archPoints(laid, doc.nodes.h, doc.nodes.e, heights, Math.PI / 24, trip)
+        expect(arch.length).toBeGreaterThan(2)
+        const rising = outside ? risingWayBack(laid, outside, heights, 4, Math.PI / 24) : null
+        expect([...Object.values(heights), ...arch.flatMap((point) => [point.x, point.y, point.z]), ...(rising ? Array.from(rising.cuts) : [Number.NaN])].every(Number.isFinite)).toBe(true)
+      }
+    }
+  })
+
+  it('what did not change keeps its very entry: its third shape moved lays that loop anew and no other, and a shape of no loop moved lays none', () => {
+    const shapes: Placed[] = [H, E, { id: 'n', x: 0, z: -400 }, { id: 't', x: 280, z: -200 }, { id: 'x', x: 900, z: 600 }, { id: 'y', x: 1300, z: 600 }, { id: 'lone', x: 900, z: -300 }]
+    const doc = passing(drawingOf(shapes, [['h', 'e'], ['h', 'n'], ['x', 'y']]), 'h>e', 'h', ['t'])
+    const before = layoutHomeLoops(doc)
+    for (const [id, one] of layoutHomeLoops(doc)) expect(before.get(id)).toBe(one)
+    for (const [id, one] of layoutHomeLoops(movedTo(doc, 'lone', 950, -300))) expect(before.get(id)).toBe(one)
+    const after = layoutHomeLoops(movedTo(doc, 't', 300, -220))
+    expect(after.get('h>e')).not.toBe(before.get('h>e'))
+    expect(offLine(after.get('h>e') as LaidHomeLoop, { x: 300, z: -220 })).toBeLessThan(0.5)
+    expect([after.get('h>n'), after.get('x>y')]).toEqual([before.get('h>n'), before.get('x>y')])
+    expect(after.get('h>n')).toBe(before.get('h>n'))
+    expect(after.get('x>y')).toBe(before.get('x>y'))
+    // Laid again as it lay before the move, it is another entry that says the same.
+    expect(layoutHomeLoops(doc).get('h>e')).toEqual(before.get('h>e'))
+  })
+
+  it('the third shape of a loop among ten loops at one home is dragged: no move takes over 8 ms of layout', () => {
+    const ends: Placed[] = Array.from({ length: 10 }, (_, at) => ({ id: `e${at}`, x: Math.round(700 * Math.cos((at * Math.PI) / 5)), z: Math.round(700 * Math.sin((at * Math.PI) / 5)) }))
+    const doc = passing(drawingOf([H, ...ends, { id: 't', x: 350, z: -80 }], ends.map((end) => ['h', end.id] as const)), 'h>e0', 'h', ['t'])
+    const moves = Array.from({ length: 12 }, (_, run) => movedTo(doc, 't', 350 + run, -80 - 2 * run))
+    layoutHomeLoops(doc)
+    expect(quickestOf(moves.length, (run) => void layoutHomeLoops(moves[run]))).toBeLessThan(8)
+    expect(layoutHomeLoops(moves[11]).get('h>e0')?.bend?.out[0]).toBe(moves[11].nodes.t)
   })
 })

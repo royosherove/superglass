@@ -21,7 +21,7 @@ describe('parseDocument is not fooled by hostile files', () => {
 
   it('ignores prototype-polluting keys at every level of a file', () => {
     // Built as text: only JSON.parse creates an own property that is really called "__proto__".
-    const text = JSON.stringify(FULL)
+    const text = serializeDocument(FULL, { compact: true })
       .replace('{"format"', `{"__proto__": ${POLLUTION}, "constructor": {"prototype": ${POLLUTION}}, "format"`)
       .replace('"nodes":{', `"nodes":{"__proto__": ${POLLUTION}, "constructor": ${POLLUTION}, "prototype": ${POLLUTION}, `)
       .replace('"edges":{', `"edges":{"__proto__": {"id": "e_evil", "source": {"nodeId": "n_a"}, "target": {"nodeId": "n_b"}}, `)

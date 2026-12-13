@@ -8,6 +8,7 @@ import { catalogue, findConcepts } from './catalogue'
 import { describeChanges } from './diff'
 import { applyOps } from './ops'
 import { describeDocument, summarize } from './outline'
+import { ADD_A_PHASE } from './phases'
 
 function sample(): ArchDocument {
   const doc = createDocument('Checkout')
@@ -36,6 +37,7 @@ describe('describeDocument', () => {
         'Diagram "Checkout" (document d_test)',
         '2 layers, 3 shapes, 2 connectors, 1 sub-diagram',
         'Settings: shape theme tiles, background #0f2440, grid 20, layer spacing 240',
+        'Phases: none. To add one, apply the operation setPhase with a "name".',
         '',
         'Layer "Services" (l2) top, 2 shapes',
         '  n1 "API gateway" [gateway, art] at 0,0',
@@ -83,7 +85,7 @@ describe('describeDocument', () => {
     doc.layers[0].id = 'l1'
     doc.groundLayerId = 'l1'
     expect(describeDocument(doc)).toBe(
-      ['Diagram "Empty" (document d_empty)', '1 layer, 0 shapes, 0 connectors', 'Settings: shape theme tiles, background #0f2440, grid 20, layer spacing 240', '', 'Layer "Layer 1" (l1) ground, empty', ''].join('\n'),
+      ['Diagram "Empty" (document d_empty)', '1 layer, 0 shapes, 0 connectors', 'Settings: shape theme tiles, background #0f2440, grid 20, layer spacing 240', 'Phases: none. To add one, apply the operation setPhase with a "name".', '', 'Layer "Layer 1" (l1) ground, empty', ''].join('\n'),
     )
   })
 
@@ -193,6 +195,13 @@ describe('describeDocument, of a drawing with phases', () => {
       '  n3 "Support lead" [person, art] at 560,0',
       '',
     ])
+  })
+
+  it('says on a drawing with no phases, in one line where the phases stand, how to add one: the sentence that answers a word that names no phase', () => {
+    const line = describeDocument(createDocument('Empty')).split('\n')[3]
+    expect(line).toBe(`Phases: none. ${ADD_A_PHASE}`)
+    expect(line.length).toBeLessThanOrEqual(120)
+    expect(describeDocument(twoPhases())).not.toContain('Phases: none')
   })
 
   it('says both of a shape and of a connector of a diagram inside that come in with one phase and are gone from a later one', () => {

@@ -1,6 +1,7 @@
 import { asTyped, BY_A_BEGINNING, nameRung } from '../../find/find'
 import type { Rung } from '../../find/find'
 import { conceptById, KINDS } from '../../model/defaults'
+import { aWholeLabelLeads } from '../../model/productShapes'
 import type { ShapeKind } from '../../model/types'
 import { leanInUse } from '../../store/shellChoice'
 import { useUI } from '../../store/uiStore'
@@ -383,16 +384,24 @@ const foundByWholeWords = (match: QueryMatch) => saidWhole(match, () => true)
 /** A service's short name of one letter ("Q") is no reason to pass a row: a name counts from two letters on. */
 const NAME_LETTERS = 2
 
+/** What was typed, read once for a list: its words, folded, and whether it is the whole label by which a product leads (`aWholeLabelLeads`). */
+interface Said {
+  words: ReadonlySet<string>
+  itsLabelLeads: (shape: string) => boolean
+}
+
+const saidOf = (typed: string): Said => ({ words: new Set(typedWords(fold(typed))), itsLabelLeads: aWholeLabelLeads(typed, (shape) => conceptById(shape)?.label) })
+
 /**
  * A service of AWS typed by its own name leads, unless a row is named with the word or a command of the app holds
  * it. "s3" and Enter arms S3, where a greyed row found by its initials stood first. Without the second half the
  * list would jump on the last letter: "inspecto" is the properties panel, and so "inspector" stays the panel.
  * A row of a family that stands behind is no such row: it takes no lead from a typing that led before it came, so
  * "waf" is AWS WAF though Cloudflare WAF is named with the word.
- * @param said the words of what was typed, folded
+ * @param said what was typed (`saidOf`)
  * @returns true when the services that were typed whole stand on the first shelf
  */
-function awsNameLeads(found: readonly Found<Listed>[], typed: string, said: ReadonlySet<string>): boolean {
+function awsNameLeads(found: readonly Found<Listed>[], typed: string, said: Said): boolean {
   if (!readsWhatIsMeant() || typed.trim().length < NAME_LETTERS) return false
   if (!found.some((f) => f.is.kind === 'aws' && !f.is.resource && f.typedWhole)) return false
   return !found.some((f) => {
@@ -406,16 +415,19 @@ function awsNameLeads(found: readonly Found<Listed>[], typed: string, said: Read
  * family's own words is typed whole: it stands on the last shelf, after everything else that was found, so that a
  * typing that does not ask for the family leads with the rows it led with before the family came. In both
  * interfaces, and whether or not the command can run, but for a family that says it waits only while it cannot:
- * Basic's list is, to the row, what it was.
- * @param said the words of what was typed, folded
+ * Basic's list is, to the row, what it was. A product whose label of several words is, whole, what was typed does
+ * not stand behind either, where one of those words is another product's own (`aWholeLabelLeads` of
+ * ../../model/productShapes.ts): “cloud cdn” is Google Cloud CDN, with Cloudflare CDN under it.
+ * @param said what was typed (`saidOf`)
  */
-function standsBehind(found: Found<Listed>, said: ReadonlySet<string>): boolean {
+function standsBehind(found: Found<Listed>, said: Said): boolean {
   const family = STANDS_BEHIND.find((one) => one.commands.includes(found.row.command.id))
   // A family that waits only while it cannot run (a selection it needs) stands where its name puts it once it can.
   if (family === undefined || (family.whileItCannotRun && found.row.enabled)) return false
   // A family that waits for its own word and also while it cannot run: greyed, a command of it stands behind even with that word typed.
   if (family.alsoWhileItCannotRun && !found.row.enabled) return true
-  return !family.words.some((word) => said.has(word))
+  if (family.words.some((word) => said.words.has(word))) return false
+  return found.is.concept === undefined || !said.itsLabelLeads(found.is.concept)
 }
 
 /** “AWS” and “Amazon” say whose a service is, not which one. */
@@ -430,10 +442,10 @@ function vendorWordAlone(found: Found<Listed>, said: ReadonlySet<string>): boole
   return said.size > 0 && [...said].every((word) => VENDOR_WORDS.has(word)) && conceptById(found.is.concept)?.aws !== undefined
 }
 
-function shelfOf(found: Found<Listed>, awsLeads: boolean, said: ReadonlySet<string>): number {
+function shelfOf(found: Found<Listed>, awsLeads: boolean, said: Said): number {
   if (found.is.resource) return RESOURCE_SHELF
   if (waitsElsewhere(found) || standsBehind(found, said)) return LAST_SHELF
-  if (found.everyday || vendorWordAlone(found, said)) return AWS_SHELF
+  if (found.everyday || vendorWordAlone(found, said.words)) return AWS_SHELF
   return found.is.kind === 'aws' && !(awsLeads && found.typedWhole) ? AWS_SHELF : FIRST_SHELF
 }
 
@@ -463,7 +475,7 @@ function shapeWhileBuilding(a: Found<Listed>, b: Found<Listed>): number {
  * of the registry (the sort keeps it), never in the order they were used last.
  */
 export function inOrder<Row extends Listed>(found: readonly Found<Row>[], typed: string): Found<Row>[] {
-  const said = new Set(typedWords(fold(typed)))
+  const said = saidOf(typed)
   const awsLeads = awsNameLeads(found, typed, said)
   const shelved = found.map((f) => ({ found: f, shelf: shelfOf(f, awsLeads, said), score: f.match.score - penaltyOf(f) }))
   const led = shelved.some((place) => place.shelf === FIRST_SHELF)
@@ -592,7 +604,7 @@ export function steppedAside<Row extends Listed>(found: Found<Row>[], typed: str
       const came = (f: Found<Row>) => cameLater(f.row.command.id, typed, meant, found)
       // A command of a family that stands behind led nothing before the commands came (a family command that can run stands right behind the first shelf,
       // `inOrder`): it is passed over, and stays behind the row that leads and behind those that step aside for it.
-      const said = new Set(typedWords(fold(typed)))
+      const said = saidOf(typed)
       const led = found.findIndex((f) => came(f) < 0 && !standsBehind(f, said))
       if (led < 1 || !takesThePlace(found[led], first, pair)) continue
       let end = led + 1

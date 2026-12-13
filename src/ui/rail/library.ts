@@ -1,7 +1,7 @@
 import { CLASSIC_THEME } from '../../art'
 import { CONCEPT_GROUPS, conceptById, CONCEPTS, conceptLook, KINDS } from '../../model/defaults'
 import type { ConceptSpec } from '../../model/defaults'
-import { aProductGivesWay } from '../../model/productShapes'
+import { aProductGivesWay, aWholeLabelLeads } from '../../model/productShapes'
 import type { Color, ShapeKind } from '../../model/types'
 import { isCopiedShapeId } from '../../packs/id'
 
@@ -178,10 +178,13 @@ function foundBy(entry: LibraryEntry, term: string): number {
   return NO_MATCH
 }
 
-/** How well one search term fits an entry: where it is found, and later than that for a shape that names a product and gives way for the term. */
-function termScore(entry: LibraryEntry, term: string): number {
+/**
+ * How well one search term fits an entry: where it is found, and later than that for a shape that names a product and gives way for the term.
+ * @param byItsLabel true where what was typed is the whole label by which the entry's product leads (`aWholeLabelLeads`): it gives way for no term
+ */
+function termScore(entry: LibraryEntry, term: string, byItsLabel: boolean): number {
   const fit = foundBy(entry, term)
-  return fit < BY_SECTION && aProductGivesWay(entry.id, term) ? BY_SECTION - (BY_SECTION - fit) * A_PRODUCT_KEEPS : fit
+  return fit < BY_SECTION && !byItsLabel && aProductGivesWay(entry.id, term) ? BY_SECTION - (BY_SECTION - fit) * A_PRODUCT_KEEPS : fit
 }
 
 /** How an entry fits what was typed: whether only by the title it stands under, how well, and where it stands by category. */
@@ -219,6 +222,8 @@ export interface LibrarySearch {
  * A shape that names a product (`aProductGivesWay`) follows every shape that names none and that its name, a label, an everyday word or its hint finds,
  * whatever their categories: "open" is OpenCode though OpenClaw begins so too, and "tasks" is Work queue, which says so of itself, though the hint of
  * GitHub Issues holds the word. Its whole name lights the product, and so does the word that is its own, typed whole: "openclaw", "workers".
+ * So does its whole label of several words where one of them is another product's own (`aWholeLabelLeads`): "cloud cdn" lights Google Cloud CDN,
+ * though "cdn" is Cloudflare CDN's own word.
  *
  * In a list by pack a row found only by its pack's name stands behind every row found without it, and rows
  * that fit alike go by their place by category: so the closest match is the row that the list by category
@@ -228,6 +233,7 @@ export function searchLibrary(entries: readonly LibraryEntry[], query: string): 
   const terms = words(query)
   if (terms.length === 0) return { entries: [...entries], best: entries.length > 0 ? 0 : -1 }
   const typed = query.trim().toLowerCase()
+  const itsLabelLeads = aWholeLabelLeads(query, (shape) => conceptById(shape)?.label)
   const matches: LibraryEntry[] = []
   let best = -1
   let closest: Fit | null = null
@@ -235,8 +241,9 @@ export function searchLibrary(entries: readonly LibraryEntry[], query: string): 
     let score = 0
     let named = true
     let byTitle = false
+    const byItsLabel = itsLabelLeads(entry.id)
     for (const term of terms) {
-      const fit = termScore(entry, term)
+      const fit = termScore(entry, term, byItsLabel)
       if (fit > IN_NAME) named = false
       if (fit === BY_TITLE) byTitle = true
       score += fit

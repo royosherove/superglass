@@ -1169,6 +1169,9 @@ describe('the factory tools of the chat\'s agent', () => {
     expect(describeOps([{ op: 'addLoop', home: 'Coding agent', end: 'Tests' }])).toEqual({ line: 'Added 1 loop', kind: 'add' })
     expect(describeOps([{ op: 'addShape' }, { op: 'addLoop' }, { op: 'addLoop' }, { op: 'updateLoop' }, { op: 'removeLoop' }]).line).toBe('Added 1 shape and 2 loops, changed 1 loop, removed 1 loop')
     expect(describeOps([{ op: 'removeLoop', loop: 'h1' }])).toEqual({ line: 'Removed 1 loop', kind: 'remove' })
+    // A phase is counted as a scenario is: written (made or changed, the operation is the same for both) and removed.
+    expect(describeOps([{ op: 'setPhase', name: 'Today' }, { op: 'setPhase', name: 'Pilot' }, { op: 'addShape', phase: 'Pilot' }]).line).toBe('Added 1 shape and wrote 2 phases')
+    expect(describeOps([{ op: 'removePhase', phase: 'Pilot' }])).toEqual({ line: 'Removed 1 phase', kind: 'remove' })
     // None of the server's operations is "another change", and none says nothing: a new one needs its words here.
     for (const op of OP_NAMES) {
       const { line } = describeOps([{ op }])

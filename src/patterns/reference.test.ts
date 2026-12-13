@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { marksRead, markWritten } from '../model/formatMarks'
-import { serializeDocument } from '../model/validate'
+import { documentAnswered, serializeDocument } from '../model/validate'
+import { boxWithALine, savedBefore, STOOD_AFTER_A_QUARTER } from '../testing/savedBefore'
 import { readReference } from './reference'
 import { made } from './testing'
 import type { ReferenceOfDrawing } from './types'
@@ -24,6 +25,21 @@ describe('readReference', () => {
     expect(reference.id).toBe('our-own')
     expect(reference.notes).toEqual(signed.notes)
     expect(reference.document).toEqual(drawing)
+  })
+
+  it('reads the drawing of a reference as a file is read: one saved while the sides of an end turned with its shape has that end where it stood', () => {
+    const before = JSON.parse(savedBefore(boxWithALine(90))) as unknown
+    const reference = read({ ...signed, document: before }) as ReferenceOfDrawing
+    expect(reference.document.edges.line.source).toEqual(STOOD_AFTER_A_QUARTER)
+  })
+
+  it('leaves the drawing of a reference as it is where it says its sides: the contents of a file of now, and an answer of now written down', () => {
+    const turned = boxWithALine(90)
+    const ofNow = { 'a file': JSON.parse(serializeDocument(turned)) as unknown, 'an answer': JSON.parse(JSON.stringify(documentAnswered(turned))) as unknown }
+    for (const [what, document] of Object.entries(ofNow)) {
+      const reference = read({ ...signed, document }) as ReferenceOfDrawing
+      expect(reference.document.edges.line, what).toEqual(turned.edges.line)
+    }
   })
 
   it.each([

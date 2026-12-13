@@ -24,8 +24,10 @@ import type { ExportFormat, ExportRequestOptions, ExportWhat } from '../server'
 import { CLOSE_IN_ON_STEP, LABELS_ASKED, LABELS_NEVER_REACH, LABELS_WAYS, LYING_NAMES_ARE_SMALL, namesShownLying } from '../server/pictureNames'
 import { fileEndsRead } from '../src/model/fileEnds'
 import { LOOP_LOGIC_KINDS } from '../src/model/loopLogic'
+import { phasesOf } from '../src/model/phases'
 import type { LoopLogic } from '../src/model/loopLogic'
 import type { ArchDocument, NodeItem } from '../src/model/types'
+import { documentAnswered } from '../src/model/validate'
 import { catalogue, FACTORY_LENS_IDS, FACTORY_PARTS, FACTORY_VIEW_IDS, isTooLongToSearch, listKinds, LONGEST_SEARCH, MAX_OPS, OP_NAMES, PICTURE_SIZE, pictureNames, SEARCH_TOO_LONG } from '../src/api'
 import type { UiAction, UiFactoryLens } from '../src/api'
 import { MOST_STYLE, STYLE_ADDRESS, STYLE_TOOL } from '../src/api/agentStyle'
@@ -35,6 +37,7 @@ import { EXPLANATION_MOST } from '../src/api/explanationField'
 import { EXTENSION_WORDS } from '../src/api/extensions'
 import { idToCopy, isRecord, LONGEST_FOUND_ID, show, showBare, showId, showLines, showWhole } from '../src/api/fields'
 import { LIVE_MOST_EVENTS, passedOn } from '../src/api/liveMessage'
+import { noPhasesSaid } from '../src/api/phasesSaid'
 import { NAMES_SAID } from '../src/api/pictureNames'
 import { droppedSaid, isAddedViewId, matchedSaid, PAN_WAYS, toldBack, ZOOM_PERCENT } from '../src/api/view'
 import type { ShapeIsField } from '../src/api/view'
@@ -515,7 +518,7 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
     {
       title: 'Read a diagram',
       description:
-        'Read a diagram. Returns a compact text outline by default: the phases of a drawing that has them, each by its id and name, then the layers from the top down, each shape with its id, label, [concept, kind] and position, the connectors that leave it, and on a shape or a connector that is not there in every phase the id of the phase it comes in with or is gone from, then the diagrams inside shapes, then its scenarios with their numbered steps, then its decisions with their tags. Every id in the outline can be used in an operation, but a phase\'s: run_scenario takes that one as "phase". Read the outline before changing a diagram you did not just make. Ask for "json" only when you need the whole document: it is large. Where the diagram holds look properties that this version does not know and keeps, a last line names the first 50 of them and counts the rest.',
+        'Read a diagram. Returns a compact text outline by default: the phases of the drawing, each by its id and name (a drawing with none says there how to add one), then the layers from the top down, each shape with its id, label, [concept, kind] and position, the connectors that leave it, and on a shape or a connector that is not there in every phase the id of the phase it comes in with or is gone from, then the diagrams inside shapes, then its scenarios with their numbered steps, then its decisions with their tags. Every id in the outline can be used in an operation; a phase\'s is also what run_scenario takes as "phase". Read the outline before changing a diagram you did not just make. Ask for "json" only when you need the whole document: it is large, and its "phases" is the list of the phases, empty on a drawing with none. Where the diagram holds look properties that this version does not know and keeps, a last line names the first 50 of them and counts the rest.',
       inputSchema: z.strictObject({
         id: diagramId,
         format: z.enum(['outline', 'json']).optional().describe(`"outline" (default): the diagram as text. "json": the full ${NAME.display} document.`),
@@ -528,7 +531,9 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
         if (format === 'json') {
           const fetched = await client.get(name)
           const kept = keptSaid(fetched)
-          return say(`${showId(fetched.id)} at revision ${fetched.revision}, as ${NAME.withArticle} document:`, JSON.stringify(fetched.document), ...(kept === undefined ? [] : [kept]))
+          // The key "phases" is there on every drawing, an empty list on one with none: whoever reads the JSON sees where phases stand.
+          // The connectors say their sides as a file does (documentAnswered), so an answer written down as it came is a file of now.
+          return say(`${showId(fetched.id)} at revision ${fetched.revision}, as ${NAME.withArticle} document:`, JSON.stringify({ ...documentAnswered(fetched.document), phases: phasesOf(fetched.document) }), ...(kept === undefined ? [] : [kept]))
         }
         const read = await client.outline(name)
         return say(withKept(`${read.outline}\n(id ${showId(read.id)}, revision ${read.revision})`, read))
@@ -1227,7 +1232,8 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
                 : sent.following === null
                   ? ''
                   : ` That is ${JSON.stringify(sent.following)}.`
-        const why = leadSaid((await client.get(name)).document, part).map((line) => `\n${line}`).join('')
+        const { document } = await client.get(name)
+        const why = [...leadSaid(document, part), ...(view === 'phases' ? noPhasesSaid(document) : [])].map((line) => `\n${line}`).join('')
         return say(`${showing}${await inView(client)}${did.length > 0 ? `, ${did.join(', ')}` : ''}.${followed}${why}\n${seenBy(sent, client.urlOf(name))}`)
       })
     },

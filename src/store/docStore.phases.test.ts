@@ -52,7 +52,7 @@ describe('the phases of a drawing in the store', () => {
     expect(phasesOf(s().doc)[1]).toMatchObject({ id: PILOT, name: 'Trial' })
     undone(before)
     const steps = s().past.length
-    expect(s().setPhases([{ id: SCALE, index: 1 }])).toEqual({ ok: false, why: expect.stringContaining('Scale cannot go before Pilot.') })
+    expect(s().setPhases([{ id: SCALE, index: 1 }])).toEqual({ ok: false, why: expect.stringContaining('“Scale” cannot go before “Pilot”.') })
     expect(s().setPhases([{ id: PILOT, name: 'today' }])).toEqual({ ok: false, why: expect.stringContaining('There is a phase “today” already') })
     expect(s().doc).toBe(before)
     expect(s().past.length).toBe(steps)
@@ -163,7 +163,7 @@ describe('giving shapes and connectors a phase in the store', () => {
     const steps = s().past.length
     expect(s().setPhaseOf({ nodes: ['n_reviewer_agent'], edges: [] }, { until: PILOT })).toEqual({
       ok: false,
-      why: 'Nothing changed: 1 shape comes in with Pilot and cannot be gone from Pilot. “Gone from” takes a later phase than “Comes in with”.',
+      why: 'Nothing changed: 1 shape comes in with “Pilot” and cannot be gone from “Pilot”. “Gone from” takes a later phase than “Comes in with”.',
     })
     expect(s().doc).toBe(before)
     expect(s().past.length).toBe(steps)

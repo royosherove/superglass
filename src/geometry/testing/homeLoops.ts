@@ -1,5 +1,5 @@
 import { createDocument, createLayer, createNode } from '../../model/defaults'
-import { putHomeLoop } from '../../model/homeLoop'
+import { homeLoopsOf, putHomeLoop, withMember } from '../../model/homeLoop'
 import type { ArchDocument, ShapeKind, Vec2, Vec3 } from '../../model/types'
 import type { LaidHomeLoop } from '../homeLoopLayout'
 
@@ -27,6 +27,22 @@ export function drawingOf(shapes: Placed[], pairs: (readonly [home: string, end:
     doc.nodes[id] = createNode({ id, layerId: layer ?? doc.layers[0].id, kind, x, z, label: id, size: { width, depth, ...(height === undefined ? {} : { height }) }, rotation, lift })
   }
   for (const [home, end] of pairs) putHomeLoop(doc, { id: `${home}>${end}`, home, end, color: '#41e0ff' })
+  return doc
+}
+
+/**
+ * The drawing with these shapes put into its loop `id`, one after another from the shape `after` on: after the
+ * loop's home they are on its trip out, after its end on its trip back. The drawing itself is changed and handed back.
+ */
+export function passing(doc: ArchDocument, id: string, after: string, shapes: readonly string[]): ArchDocument {
+  let loop = homeLoopsOf(doc).find((one) => one.id === id)
+  if (!loop) throw new Error(`${id} is not in the drawing.`)
+  let before = after
+  for (const shape of shapes) {
+    loop = withMember(loop, shape, before)
+    before = shape
+  }
+  putHomeLoop(doc, loop)
   return doc
 }
 

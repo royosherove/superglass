@@ -59,9 +59,10 @@ function offUprightArch(laid: TravelledLoop['laid'], arch: ArchedWayBack | undef
  * reach over the slope of the sight. Where the sight runs level the sum is no number, and the loop is not passed
  * by. Neither is a loop with a trip that is turning between the floor and its arch while the view switches: its
  * line is then neither on the ring nor on the line between the feet, and its pieces are asked as they are drawn.
+ * Nor is a loop that passes more shapes than its two: its line is bent off its ellipse to them.
  */
 function passesBy({ laid, height, top, arch }: TravelledLoop, { ray, reach }: LineOfSight): boolean {
-  if (arch?.rising) return false
+  if (arch?.rising || laid.bend) return false
   const { origin, direction } = ray
   const low = (height - origin.y) / direction.y
   const high = (top - origin.y) / direction.y

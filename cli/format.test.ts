@@ -93,6 +93,9 @@ describe('resultLine', () => {
       'removed n2 (and 1 connector: e2)',
       'removed layer l2 (with 1 shape and 0 connectors)',
     ])
+    // A phase's operation says itself, and without its sentence the line still names the phase.
+    expect(resultLine({ op: 'setPhase', id: 'p2', created: true, say: 'Added the phase p2 “Pilot”: it is phase 2 of 2.' })).toBe('Added the phase p2 “Pilot”: it is phase 2 of 2')
+    expect([{ op: 'setPhase', id: 'p2' }, { op: 'setPhase', id: 'p2', created: false }, { op: 'removePhase', id: 'p2' }].map((result) => resultLine(result as OpResult))).toEqual(['added phase p2', 'changed phase p2', 'removed phase p2'])
     // Nothing falls through to the bare operation name.
     for (const op of OP_NAMES) expect(resultLine({ op } as OpResult)).not.toBe(op)
   })

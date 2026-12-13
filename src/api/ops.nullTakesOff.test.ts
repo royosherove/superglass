@@ -24,6 +24,9 @@ function factory(): ArchDocument {
   return applyOps(loadSample('ai-software-factory') as ArchDocument, [
     { op: 'addShape', kind: 'zone', label: 'Team', size: { width: 400, depth: 300 } },
     { op: 'connect', from: 'CI pipeline', to: 'Deploy pipeline', id: TRIAL, label: 'Ready', fromSide: 'e', toSide: 'w' },
+    { op: 'setPhase', name: 'Today' },
+    { op: 'setPhase', name: 'Pilot' },
+    { op: 'setPhase', name: 'Scale' },
   ]).doc
 }
 
@@ -31,8 +34,8 @@ const insideDeploy = (doc: ArchDocument): NodeItem => Object.values(doc.diagrams
 
 /** For each field of the list, a value that lays the thing its null takes off. */
 const laid = (doc: ArchDocument): Record<Update, Record<string, unknown>> => ({
-  updateShape: { concept: 'developer', factory: { workers: 2 }, mark: { color: '#cc79a7' }, in: 'Team' },
-  updateConnector: { fromOffset: 0.5, toOffset: -0.5, factory: { share: 2 }, fromInside: 'Ready for review', toInside: insideDeploy(doc).id, labelAlong: 0.3, waypoints: [{ x: 40, z: 40 }] },
+  updateShape: { concept: 'developer', factory: { workers: 2 }, mark: { color: '#cc79a7' }, in: 'Team', phase: 'Pilot', until: 'Scale' },
+  updateConnector: { fromOffset: 0.5, toOffset: -0.5, factory: { share: 2 }, fromInside: 'Ready for review', toInside: insideDeploy(doc).id, labelAlong: 0.3, waypoints: [{ x: 40, z: 40 }], phase: 'Pilot', until: 'Scale' },
 })
 
 /** The shape or the connector the update is of, as the drawing holds it. */

@@ -1,5 +1,6 @@
 import { describeChanges, describeDocument } from '../../src/api'
 import { STYLE_FILE, STYLE_TOOL } from '../../src/api/agentStyle'
+import { FACTORY_THINGS_SAID } from '../../src/api/phasesSaid'
 import { picturesBlock, placesSaid } from '../../src/api/chatPictures.mjs'
 import type { ToldPicture } from '../../src/api/chatPictures.mjs'
 import { factoryChanged } from '../../src/api/diff'
@@ -573,7 +574,7 @@ export function systemPrompt(inFolder = false, web: WebGiven = NO_WEB, key: stri
     `- ${EXTENSION_WORDS.standing('person')}`,
     '',
     'Drawing well',
-    '- Prefer concepts from the catalogue to bare shapes: a concept brings its picture, colour and size. Name one the outline already shows on a shape, or one you know by its plain name: a concept that does not exist is refused with the nearest ones, which costs one call. Search the catalogue (get_catalogue with "search") only for a kind you cannot name.',
+    '- Prefer concepts from the catalogue to bare shapes: a concept brings its picture, colour and size. Name one the outline already shows on a shape, or one you know by its plain name: a concept that does not exist is refused with the nearest ones, which costs one call. Search the catalogue (get_catalogue with "search") only for a kind you cannot name. When you do not know the fields of an operation, ask for them in one call (get_catalogue with "operation": its name): that is not the reading "Act at once" forbids.',
     '- When the person draws on AWS or names one of its services, use the AWS concepts (get_catalogue with group "AWS", a category such as "Artificial Intelligence", or search): each is drawn with AWS\'s own icon, the parts of Bedrock and AgentCore (Runtime, Memory, Gateway…) and the models Bedrock serves are concepts of their own, and such a shape takes no fill and no rotation. The parts of a service have icons too: a search finds them ("s3 bucket").',
     '- Shapes are named by id (n4) or by label, layers by id (l2) or name, connectors by id (e3). Keep labels short and unique.',
     '- Layers are tiers or concerns (People / Agents / Tools), not steps; a left-to-right flow belongs on one layer. Connect neighbouring layers. About 15 shapes read at a glance; past 25 give a shape a diagram of its own (createSubDiagram).',
@@ -588,6 +589,7 @@ export function systemPrompt(inFolder = false, web: WebGiven = NO_WEB, key: stri
     '- Showing only some shapes hides the rest without removing anything. Say so in your line, and how to get everything back.',
     '',
     'Factories and scenarios',
+    ...FACTORY_THINGS_SAID.map((line) => `- ${line}`),
     '- A diagram is also a factory that runs: work enters at a source and travels the connectors, and every shape has run properties that come from its concept (who works there, how many at once, how long a visit takes, how it can end, what it costs). get_factory says how the diagram will run, with every number, and what is left to fix. Read it when the person asks how the factory runs or what is left to fix; a change they spell out needs no reading first.',
     '- To say how a factory behaves, set "factory" on shapes and connectors, not labels (add_shapes, connect_shapes, update_where, apply_ops), and not notes either. On a shape: who works there and how ("by", "workers", "takes" in seconds, "outcomes" such as { "approved": 0.8, "changed": 0.2 }, "cost"). On a connector: what it is ("role": "flow" for a hand-off, "call", "uses", or "link" for a relation) and the outcome that sends work along it ("on": "failed"). A shape you put in the way of the work needs a hand-off in and a hand-off out for each of its outcomes that should lead somewhere.',
     '- A connector from a shape to itself can say its logic with "logic": "while" (again while something holds: in AI factory the app then lays, where it can, what makes a run go round it for the visits of its shape that end in a way that says no; the answer says what was laid, what was kept and where no run goes round) or "recursive" (the shape calls itself), on connect_shapes or with updateConnector in apply_ops, where null takes it off.',

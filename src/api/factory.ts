@@ -13,14 +13,15 @@ import { changedShape, constraintOf, groundOf } from '../factory/waits'
 import type { Constraint, TriedRun } from '../factory/waits'
 import { flattenToRoot } from '../model/diagrams'
 import { cleanText } from '../model/line'
-import { docAsOf, noSuchPhase, phaseNamed } from '../model/phases'
+import { docAsOf } from '../model/phases'
 import { BUILT_IN_SCENARIOS, DEFAULT_FACTORY_DOC, factoryOf, hasLoad, isTour, scenariosOf } from '../model/factory'
 import { scenarioMeant } from '../model/scenarioNamed'
 import type { ArchDocument, FactoryDoc, FactoryRun, MeasureId, NodeFactory, RunSummary, RunTotals, Scenario, Seconds, StationTotals, WhatIf } from '../model/types'
 import { MARKED_LINE, NO_RUN_WHILE_MARKED, partWhileMarked } from '../factory/picture'
 import { notMeantToRun } from '../model/notMeantToRun'
 import type { FactoryAsked } from './asked'
-import { closest, insideCurlyMarks, isRecord, show, showBare, showSome } from './fields'
+import { closest, isRecord, show, showSome } from './fields'
+import { phaseMeant } from './phases'
 import { PHASE_NOT_KEPT, runOfPhaseSaid } from './roadmapText'
 import { describeFactory, describeRun, describeScenario, factoryProblems, fixOps, kindList, LINK_ROLE_WORDS, scenarioFindings, stripWords, waitingLines } from './factoryText'
 import { textSaid } from './labelSaid'
@@ -734,11 +735,6 @@ export function whatWasTried(document: ArchDocument, scenario: Scenario, run: Fa
   return triedOn(graph, scenario, run, constraint, { part: 'load', whatIf: given.whatIf, seed: undefined, now: given.now ?? new Date().toISOString(), more: true, prove: false, held })
 }
 
-/**
- * A caller's word for a sentence of the model that says it between curly marks: named as a message names any
- * text, without the quotation marks, and a curly mark in it made the single one, so that it closes nothing.
- */
-const inCurlyMarks = (word: string): string => insideCurlyMarks(showBare(word))
 
 /** What a run is set beside: the rows of the comparison, what the text says of the other run, and that run whole where it was worked out here. */
 interface Beside {
@@ -840,10 +836,11 @@ export function runScenario(document: ArchDocument, asked: RunRequest = {}, now:
   // Read here too, so that whoever calls this without `readRunRequest` is refused the same way, in the same words.
   const request = readRunRequest(asked)
   if (request.import !== undefined) throw new FactoryRequestError('This request has "import": a recorded run is read by importRun, which works nothing out, and not by runScenario.')
-  // A run as of a phase is a run of the drawing as of it; the word is read and refused by the model's one reader and sentence,
-  // which names the drawing's phases: an agent reads their unseen marks written out.
-  const phase = request.phase === undefined ? undefined : phaseNamed(document, request.phase)
-  if (request.phase !== undefined && !phase) throw new FactoryRequestError(textSaid(noSuchPhase(document, inCurlyMarks(request.phase))))
+  // A run as of a phase is a run of the drawing as of it; the word is read and refused by the one reader of a phase's word
+  // (./phases.ts), as an operation's is: the drawing's phases, the nearest name, and on a drawing with none how to add one.
+  const phase = request.phase === undefined ? undefined : phaseMeant(document, request.phase, (why) => {
+    throw new FactoryRequestError(why)
+  })
   if (phase && request.keep !== undefined) throw new FactoryRequestError(PHASE_NOT_KEPT)
   const doc = flattenToRoot(docAsOf(document, phase?.id ?? null))
   const scenario = scenarioNamed(doc, request.scenario)

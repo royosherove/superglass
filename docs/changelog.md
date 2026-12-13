@@ -2,6 +2,24 @@
 
 ## Unreleased
 
+- Typing cloud cdn in the list of commands, in the Library or in a search of the catalogue now leads to Google Cloud
+  CDN.
+- A loop can pass through more shapes than the two it runs between. Where a drawing lists such a shape, the 2D
+  view draws the loop through it, and in 3D so does the dashed line on the floor, while the arch crosses over it
+  in one span. Move the shape and the loop follows; Play runs through it without a stop.
+- Rotate a shape and its connectors stay where they were: each line still arrives from the same side, at the
+  same place. Rotate with the round knob at the corner of a selected shape, or with Shift+R and Alt+Shift+R
+  (Option+Shift+R on a Mac). A drawing saved before opens with its connectors on the sides where they stood.
+- Two connectors between the same two shapes that are put at the very same places now stand side by side, each
+  in a lane of its own, so both are seen.
+- Ask the agent in the chat for phases and it makes phases. It now says at the end of every turn what it did or
+  what it could not do, and reads back what it built. For agents that use the MCP server, the description of
+  `apply_ops` is 2,048 characters at the most and no tool's is over 4,096: `get_catalogue` answers the fields of
+  one operation.
+- An agent can now make phases. The operations `setPhase` and `removePhase` add, rename, reorder and remove the
+  phases of a drawing, and `phase` and `until` on a shape or a connector say which phase it comes in with and which
+  it is gone from. They work through the API, `superglass apply` and the MCP tool `apply_ops`, and the outline of a
+  drawing with no phases says how to add one.
 - `superglass update --check` says whether a newer version of Superglass is out and gives the command that updates
   your copy. It asks npm's registry, only when you type it. To switch it off, set `SUPERGLASS_NO_UPDATE_CHECK=1`.
   SECURITY.md says what is sent.

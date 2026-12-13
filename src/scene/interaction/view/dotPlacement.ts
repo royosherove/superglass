@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { facedOnStage } from '../../../geometry/stageSides'
 import { zoneWallTop } from '../../../geometry/zoneWall'
 import { zoneWallsInUse } from '../../../ui/settings/zoneWallChoices'
 import { nodeBaseY, nodeTopY } from '../../../model/geometry'
@@ -88,16 +89,16 @@ export function placeDot(
   viewport: { width: number; height: number },
   out: THREE.Vector3,
 ): number {
-  const { point, normal, belowName } = sideAnchor(node, side)
+  const { point, normal, faces, belowName, standOff } = sideAnchor(node, side)
   anchor.set(point.x, belowName ? nodeBaseY(doc, node) : nodeTopY(doc, node), point.z)
-  if (node.kind === 'zone' && seenFromWithin(camera, viewport, anchor, normal.x, normal.z)) anchor.y = nodeBaseY(doc, node) + zoneWallTop(node.size, zoneWallsInUse())
+  if (node.kind === 'zone' && seenFromWithin(camera, viewport, anchor, faces.x, faces.z)) anchor.y = nodeBaseY(doc, node) + zoneWallTop(node.size, zoneWallsInUse())
   if (node.kind !== 'zone' && !belowName && standsTall(node)) {
     // Asked at the foot, where the dot would stand: to a camera lower than the shape's top the same question at the top has the opposite answer.
     anchor.y = nodeBaseY(doc, node)
-    if (seenFromWithin(camera, viewport, anchor, normal.x, normal.z)) anchor.y = nodeTopY(doc, node)
+    if (seenFromWithin(camera, viewport, anchor, faces.x, faces.z)) anchor.y = nodeTopY(doc, node)
   }
   const scale = unitsPerPixel(camera, viewport.height, anchor)
-  const named = side === 's' && viewport.width > 0 && viewport.height > 0 ? readableNameBox(node.id) : null
+  const named = side === facedOnStage(node, 's') && viewport.width > 0 && viewport.height > 0 ? readableNameBox(node.id) : null
   if (named) {
     a.copy(anchor).project(camera)
     b.set(anchor.x + normal.x * scale * 10, anchor.y, anchor.z + normal.z * scale * 10).project(camera)
@@ -109,9 +110,9 @@ export function placeDot(
     }
   }
   const along = pixelsPerUnitAlong(camera, viewport, anchor, normal.x, normal.z, scale * 10)
-  const furthest = DOT_OFFSET_PX * scale * MAX_STRETCH
+  const furthest = DOT_OFFSET_PX * standOff * scale * MAX_STRETCH
   // `along` is not a number when the side is behind the camera: fall back to the furthest the dot may go.
-  const offset = along > 1e-9 ? Math.min(DOT_OFFSET_PX / along, furthest) : furthest
+  const offset = along > 1e-9 ? Math.min((DOT_OFFSET_PX * standOff) / along, furthest) : furthest
   out.set(anchor.x + normal.x * offset, anchor.y, anchor.z + normal.z * offset)
   return unitsPerPixel(camera, viewport.height, out)
 }

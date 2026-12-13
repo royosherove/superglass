@@ -85,8 +85,8 @@ export const ARROW_HEADS: Choice<ArrowHead>[] = [
 
 /**
  * The sides a connector can attach to, in words that mean one thing in both views. The four sides of the
- * footprint are compass sides (north is the top of the page in the 2D view and the back of the layer in 3D, and
- * they turn with the shape); the two that reach to the layers above and below are faces. "Top" and "Bottom" are
+ * footprint are compass sides: sides of the stage (north is the top of the page in the 2D view and the back of the
+ * layer in 3D), however the shape is rotated; the two that reach to the layers above and below are faces. "Top" and "Bottom" are
  * never used for a side: in the 3D view they are the view cube's words for the faces.
  */
 export const ANCHOR_SIDES: Choice<AnchorSide>[] = [
@@ -101,7 +101,7 @@ export const ANCHOR_SIDES: Choice<AnchorSide>[] = [
 
 /** Says where north is, once, wherever a side is chosen. */
 export const SIDES_EXPLAINED =
-  'North is the top of the page in the 2D view and the back of the layer in 3D. Sides turn with the shape.'
+  'North is the top of the page in the 2D view and the back of the layer in 3D.'
 
 /** What a side is called, everywhere it is named. */
 export function sideName(side: AnchorSide): string {

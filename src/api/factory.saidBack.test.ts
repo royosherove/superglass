@@ -6,6 +6,7 @@ import { LIMITS, parseDocument, serializeDocument } from '../model/validate'
 import { FactoryRequestError, withKeptRun } from './factory'
 import { runScenario } from '../testing/workedRun'
 import { createFromOps } from './ops'
+import { ADD_A_PHASE } from './phases'
 
 /**
  * What a run says of a text that its request was handed: a word that names no phase, and the name that a run is
@@ -40,23 +41,23 @@ function refusal(run: () => unknown): string {
 
 describe('a word that names no phase, in the refusal of a run', () => {
   it('is said by its first sixty units, on one line, between the sentence’s own marks', () => {
-    expect(refusal(() => runScenario(createDocument(), { phase: HOSTILE }))).toBe(`No phase “${HOSTILE_SAID}”. This drawing has no phases.`)
+    expect(refusal(() => runScenario(createDocument(), { phase: HOSTILE }))).toBe(`No phase “${HOSTILE_SAID}”. This drawing has no phases. ${ADD_A_PHASE}`)
   })
 
   it('has its escapes and its unseen marks written out, beside the phases as the drawing names them', () => {
-    expect(refusal(() => runScenario(createDocument(), { phase: MARKS }))).toBe(`No phase “${MARKS_SAID}”. This drawing has no phases.`)
+    expect(refusal(() => runScenario(createDocument(), { phase: MARKS }))).toBe(`No phase “${MARKS_SAID}”. This drawing has no phases. ${ADD_A_PHASE}`)
     expect(refusal(() => runScenario(phasesFixture(), { phase: MARKS }))).toBe(`No phase “${MARKS_SAID}”. The phases are “Today”, “Pilot”, “Scale”.`)
   })
 
   it('cannot close the sentence’s marks: a curly mark in it is the single one', () => {
-    expect(refusal(() => runScenario(createDocument(), { phase: 'x”. The phases are “Real' }))).toBe('No phase “x’. The phases are ‘Real”. This drawing has no phases.')
+    expect(refusal(() => runScenario(createDocument(), { phase: 'x”. The phases are “Real' }))).toBe(`No phase “x’. The phases are ‘Real”. This drawing has no phases. ${ADD_A_PHASE}`)
   })
 
   it('reads to the letter where it is an honest name of sixty units or fewer', () => {
     const sixty = 'Pilot with the first ten customers'.padEnd(60, 'x')
     expect(sixty).toHaveLength(60)
-    expect(refusal(() => runScenario(createDocument(), { phase: sixty }))).toBe(`No phase “${sixty}”. This drawing has no phases.`)
-    expect(refusal(() => runScenario(phasesFixture(), { phase: 'Pilto' }))).toBe('No phase “Pilto”. The phases are “Today”, “Pilot”, “Scale”.')
+    expect(refusal(() => runScenario(createDocument(), { phase: sixty }))).toBe(`No phase “${sixty}”. This drawing has no phases. ${ADD_A_PHASE}`)
+    expect(refusal(() => runScenario(phasesFixture(), { phase: 'Pilto' }))).toBe('No phase “Pilto”. The phases are “Today”, “Pilot”, “Scale”. Did you mean "Pilot"?')
   })
 })
 

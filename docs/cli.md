@@ -171,6 +171,8 @@ echo '[{"op":"updateShape","shape":"Sessions","concept":"rag-db"},{"op":"updateC
 # (an unwrap's line says what the app's toast says, and ends "1 story has steps that cannot happen now" where a scenario's story went through the shape in one step)
 echo '[{"op":"wrapShapes","shapes":["Orders","Payments"],"label":"Ordering"}]' | superglass apply checkout -
 echo '[{"op":"unwrapShape","shape":"Ordering"}]' | superglass apply checkout -
+# make two phases and say that a shape comes in with the second (superglass outline names the phases at its head)
+echo '[{"op":"setPhase","name":"Today"},{"op":"setPhase","name":"Pilot"},{"op":"updateShape","shape":"Web shop","phase":"Pilot"}]' | superglass apply checkout -
 # make a saved view the start view, the view the drawing opens with: it keeps its camera, and the line says
 # "Overview" (v1) is the start view; "start":false takes the mark off; superglass outline marks it "(v1, start view)";
 # with "diagram":"g1" it is the start view of that diagram inside a shape: a person who goes inside is shown it from there

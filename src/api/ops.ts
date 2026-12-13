@@ -18,6 +18,7 @@ import { keptFile } from './files'
 import type { SentFile } from './files'
 import { callAloneWords } from '../factory/advice/callAlone'
 import { markNotMeantToRun } from '../model/notMeantToRun'
+import { phasesOf } from '../model/phases'
 import { markPatch } from '../model/shapeColours'
 import { cutWarnings } from '../factory/story/captionFit'
 import { checkScenario, MEASURES, readFactory } from '../factory/engine'
@@ -123,6 +124,8 @@ import type { Fail, Roads } from './fields'
 import { readConnectorFilter, readShapeFilter } from './filterRead'
 import { layoutDiagram, ZONE_PADDING, ZONE_TITLE } from './layout'
 import { farEndSaid, isLoop } from './loopSaid'
+import { layPhaseMarks, PHASES_BY_SET_PHASE, readPhaseMarks, removePhase as removePhaseBy, setPhase as setPhaseBy } from './phases'
+import type { PhaseDoor } from './phases'
 import { chooseSides } from './reroute'
 import { layOneAtATime, readOneAtATime, withNamesToSay } from './steps'
 import type { StepRef } from './steps'
@@ -918,6 +921,33 @@ export interface RemoveDecisionOp {
   decision: string
 }
 
+/**
+ * Makes a phase of the drawing (src/model/phases.ts) after the last one, or at the place that `index` says; or
+ * with `phase` changes the one of that id or name: `name` renames it, `index` moves it, `about` says what it is.
+ * A name that a phase has already finds that phase.
+ */
+export interface SetPhaseOp {
+  op: 'setPhase'
+  /** The id or the name of the phase to change. Left out: `name` makes a phase, or finds the one of that name. */
+  phase?: string
+  name?: string
+  /** Its place in the order: 0 is the first. */
+  index?: number
+  /** One sentence on what the phase is; "" takes it off. */
+  about?: string
+}
+
+/**
+ * Takes a phase away, by its id or its name. With no `into` nothing of the drawing is deleted: what came in with
+ * the phase comes in with the one after it. With `into` it is merged into that neighbour, as the page's question
+ * does it, and what is then in no phase at all is deleted.
+ */
+export interface RemovePhaseOp {
+  op: 'removePhase'
+  phase: string
+  into?: 'before' | 'after'
+}
+
 export type Op =
   | AddLayerOp
   | UpdateLayerOp
@@ -953,6 +983,8 @@ export type Op =
   | SetFactoryOp
   | SetDecisionOp
   | RemoveDecisionOp
+  | SetPhaseOp
+  | RemovePhaseOp
 
 export type OpName = Op['op']
 
@@ -967,13 +999,13 @@ export interface OpResult {
   position?: Vec2
   /** addShape and updateShape of a shape of parts: the size the shape keeps, which is the base its figure stands on. */
   size?: Size3
-  /** createSubDiagram: false when the shape already had a diagram. setScenario, setWorkKind, setDecision: false when it was there and was changed. */
+  /** createSubDiagram: false when the shape already had a diagram. setScenario, setWorkKind, setDecision, setPhase: false when it was there and was changed. */
   created?: boolean
-  /** removeShape / removeLayer: connectors that went with the shapes. */
+  /** removeShape / removeLayer: connectors that went with the shapes. removePhase with "into": the connectors that were in no other phase and were deleted. */
   removedConnectors?: ID[]
   /** removeShape / removeLayer: loops that went with the shapes; absent where none went. */
   removedLoops?: ID[]
-  /** removeLayer: shapes that were on it. */
+  /** removeLayer: shapes that were on it. removePhase with "into": the shapes that were in no other phase and were deleted. */
   removedShapes?: ID[]
   /** layout: the layers that were arranged. */
   layers?: ID[]
@@ -1006,7 +1038,8 @@ export interface OpResult {
    * "addStep", "setStep", "removeSteps" or "removeWhatIf": what was done, in the story's numbers after the
    * change, and the ids of all its steps in order (src/api/steps.ts). addShape and updateShape: only for a shape of
    * "parts": what was built, how large it stands and how to look at it (src/api/sentParts.ts). addLoop, updateLoop
-   * and removeLoop: always, the loop by its two shapes (src/api/homeLoopSaid.ts).
+   * and removeLoop: always, the loop by its two shapes (src/api/homeLoopSaid.ts). setPhase and removePhase: always,
+   * the phase by its id and its name, and what came of the things that named a removed one (src/api/phases.ts).
    */
   say?: string
 }
@@ -1066,6 +1099,8 @@ export const OP_NAMES: readonly OpName[] = [
   'setFactory',
   'setDecision',
   'removeDecision',
+  'setPhase',
+  'removePhase',
 ]
 
 export { SHAPE_KINDS }
@@ -1169,6 +1204,7 @@ class Ids {
     }
     for (const movie of doc.factory?.movies ?? []) this.taken.add(movie.id)
     for (const id of Object.keys(doc.explanations ?? {})) this.taken.add(id)
+    for (const phase of phasesOf(doc)) this.taken.add(phase.id)
     const scenarios = doc.factory?.scenarios
     if (Array.isArray(scenarios)) {
       for (const scenario of scenarios) {
@@ -1192,7 +1228,7 @@ class Ids {
     this.taken.add(id)
   }
 
-  make(prefix: 'n' | 'e' | 'l' | 'h' | 'g' | 'v' | 's' | 'w' | 'm' | 'x'): ID {
+  make(prefix: 'n' | 'e' | 'l' | 'h' | 'g' | 'v' | 's' | 'w' | 'm' | 'x' | 'p'): ID {
     let n = this.next[prefix] ?? 1
     while (this.taken.has(`${prefix}${n}`)) n++
     this.next[prefix] = n + 1
@@ -2006,7 +2042,8 @@ const EXPLANATION_IS_A_FIELD = 'On a shape or a connector, the words its card sh
  * which is one where it is taken. Not "text", "caption", "title" or "about": those mean other things.
  */
 const WORDS_FOR_AN_EXPLANATION = ['explanation', 'explainedBy', 'explain', 'description', 'desc', 'comment', 'comments', 'tooltip', 'note', 'notes', 'summary', 'details', 'info', 'annotation', 'remark', 'remarks', 'documentation']
-const ROADS: Roads = Object.fromEntries(WORDS_FOR_AN_EXPLANATION.map((word) => [word, EXPLANATION_IS_A_FIELD]))
+/** And "phases" is no field of any operation: the phases of a drawing are made one by one, by an operation of their own. */
+const ROADS: Roads = { ...Object.fromEntries(WORDS_FOR_AN_EXPLANATION.map((word) => [word, EXPLANATION_IS_A_FIELD])), phases: PHASES_BY_SET_PHASE }
 /** At the top of setScenario "notes" means a step's, which that operation takes one level down: the road is to the step, not to a shape's card. */
 const SCENARIO_ROADS: Roads = {
   ...ROADS,
@@ -2273,6 +2310,17 @@ const mergeLayers: Handler = (c, f, scope) => {
   }
 }
 
+/** What the operations on phases are handed (./phases.ts): the document, and the maker of a new phase's id (p1, p2 …). */
+function phaseDoor(c: Context): PhaseDoor {
+  return { doc: c.doc, fail: c.fail, warn: c.warn, newId: () => c.ids.make('p') }
+}
+
+/** The fields "phase" and "until" where an operation takes them: what lays them on shapes and connectors of its diagram as one plan, or null where neither was written. */
+function readPhases(c: Context, f: Fields, scope: Scope): ((nodes: readonly ID[], edges: readonly ID[]) => void) | null {
+  const marks = readPhaseMarks(f, phaseDoor(c))
+  return marks && ((nodes, edges) => layPhaseMarks(phaseDoor(c), marks, { nodes, edges }, scope.diagramId))
+}
+
 const addShape: Handler = (c, f, scope) => {
   const kind = f.oneOf('kind', SHAPE_KINDS)
   const conceptName = f.text('concept')
@@ -2311,6 +2359,7 @@ const addShape: Handler = (c, f, scope) => {
   if (artSvg === undefined && parts === undefined && kind === 'art') {
     c.fail('a shape of kind "art" needs its picture: give "artSvg" (SVG text), or use a concept, which the shape theme draws.')
   }
+  const phases = readPhases(c, f, scope)
   const id = idFor(c, f, 'n')
   f.finish()
 
@@ -2338,6 +2387,7 @@ const addShape: Handler = (c, f, scope) => {
   if (twin) c.warn(`a shape labelled ${quoted(node.label)} already exists (${twin.id}), so the label no longer says which one: refer to these two by id (${twin.id}, ${id}).`)
   scope.content.nodes[id] = node
   explain?.([id], [])
+  phases?.([id], [])
   const built = builtParts(node)
   return { op: 'addShape', id, position: { ...node.position }, ...(built && { size: built.size, say: built.note }) }
 }
@@ -2395,12 +2445,12 @@ function layMark(c: Context, node: NodeItem, change: MarkChange): void {
  * written. For whoever says in a line what an update did (server/agent/activity.ts).
  */
 export const NULL_TAKES_OFF: Readonly<Record<'updateShape' | 'updateConnector', readonly string[]>> = {
-  updateShape: ['concept', 'factory', 'mark', 'in'],
-  updateConnector: ['fromOffset', 'toOffset', 'factory', 'fromInside', 'toInside', 'labelAlong', 'waypoints'],
+  updateShape: ['concept', 'factory', 'mark', 'in', 'phase', 'until'],
+  updateConnector: ['fromOffset', 'toOffset', 'factory', 'fromInside', 'toInside', 'labelAlong', 'waypoints', 'phase', 'until'],
 }
 
 /** The fields that change the look or the place of any number of shapes at once (updateShape, updateWhere). */
-const SHAPE_CHANGE_FIELDS = 'kind, concept, size, style, lift, rotation, flow, factory, mark, locked, layer'
+const SHAPE_CHANGE_FIELDS = 'kind, concept, size, style, lift, rotation, flow, factory, mark, locked, layer, phase, until'
 
 /** Reads those fields and returns what they do to one shape, or null when none of them was given. `on` gives the shapes it is for. */
 function readShapeChange(c: Context, f: Fields, scope: Scope, on: () => readonly NodeItem[]): ((node: NodeItem) => void) | null {
@@ -2541,6 +2591,7 @@ const updateShape: Handler = (c, f, scope) => {
   position?.finish()
   const change = readShapeChange(c, f, scope, () => nodes)
   const explain = readExplained(c, f, scope)
+  const phases = readPhases(c, f, scope)
   const layerReference = f.peek('layer')
   const layer = layerReference === undefined ? undefined : resolveLayer(c, scope, layerReference, 'layer')
   const leaveZone = f.isNull('in')
@@ -2577,6 +2628,7 @@ const updateShape: Handler = (c, f, scope) => {
     }
   }
   explain?.(nodes.map((node) => node.id), [])
+  phases?.(nodes.map((node) => node.id), [])
   const built = nodes.length === 1 && (parts !== undefined || sized) ? builtParts(nodes[0]) : null
   return nodes.length === 1 && !every ? { op: 'updateShape', id: nodes[0].id, ...(built && { size: built.size, say: built.note }) } : { op: 'updateShape', ids: nodes.map((n) => n.id) }
 }
@@ -2619,13 +2671,17 @@ const updateWhere: Handler = (c, f, scope) => {
       let matches: NodeItem[] | undefined
       const matched = (): NodeItem[] => (matches ??= Object.values(each.content.nodes).filter(shapeTest(each.content, rule, everywhere ? undefined : strictIn(c, each, 'shapes.'), patterns)))
       const change = readShapeChange(c, fields, each, matched)
+      const phases = readPhases(c, fields, each)
       fields.finish()
-      if (!change) return c.fail(`"set" changes nothing. For shapes it takes: ${SHAPE_CHANGE_FIELDS}.`)
+      if (!change && !phases) return c.fail(`"set" changes nothing. For shapes it takes: ${SHAPE_CHANGE_FIELDS}.`)
       for (const node of matched()) {
-        change(node)
-        sayColumns(c, node)
+        if (change) {
+          change(node)
+          sayColumns(c, node)
+        }
         ids.push(node.id)
       }
+      phases?.(matched().map((node) => node.id), [])
     }
   } else if (connectors) {
     const rule = readConnectorFilter(connectors, c.fail, 'connectors.')
@@ -2634,14 +2690,16 @@ const updateWhere: Handler = (c, f, scope) => {
     const way = ['fromInside', 'toInside'].find((field) => Object.hasOwn(set.source(), field))
     if (way) c.fail(`"set.${way}" says the shape inside that one connector ${way === 'toInside' ? 'goes in at' : 'comes out of'}, so a rule cannot set it: use { "op": "updateConnector", "connector": …, "${way}": … } for each connector.`)
     const change = readConnectorChange(c, set)
+    const marks = readPhaseMarks(set, phaseDoor(c))
     set.finish()
-    if (!change) return c.fail(`"set" changes nothing. For connectors it takes: ${CONNECTOR_CHANGE_FIELDS}.`)
+    if (!change && !marks) return c.fail(`"set" changes nothing. For connectors it takes: ${CONNECTOR_CHANGE_FIELDS}.`)
     for (const each of scopes) {
       const matches = Object.values(each.content.edges).filter(connectorTest(each.content, rule, everywhere ? undefined : strictIn(c, each, 'connectors.'), patterns))
       for (const edge of matches) {
-        change(edge, each.content)
+        change?.(edge, each.content)
         ids.push(edge.id)
       }
+      if (marks) layPhaseMarks(phaseDoor(c), marks, { nodes: [], edges: matches.map((edge) => edge.id) }, each.diagramId)
     }
   }
   if (ids.length === 0) {
@@ -2689,7 +2747,7 @@ function alongWritten(edge: EdgeItem, wrote: boolean): { labelAlong?: number } {
 }
 
 /** The fields that change any number of connectors at once (updateConnector, updateWhere). */
-const CONNECTOR_CHANGE_FIELDS = 'label, routing, fromSide, toSide, fromOffset, toOffset, style, flow, factory'
+const CONNECTOR_CHANGE_FIELDS = 'label, routing, fromSide, toSide, fromOffset, toOffset, style, flow, factory, phase, until'
 
 /** Reads those fields and returns what they do to one connector of a diagram, or null when none of them was given. */
 function readConnectorChange(c: Context, f: Fields): ((edge: EdgeItem, content: DiagramContent) => void) | null {
@@ -3026,6 +3084,7 @@ const connect: Handler = (c, f, scope) => {
   if (logic && from.id !== to.id) c.fail(logicNeedsALoop(`"from" and "to" are two shapes (${nameShape(from)} and ${nameShape(to)})`, 'Name one shape as both, or leave "logic" out.'))
   const id = idFor(c, f, 'e')
   const ways = readWays(c, f, { source: from, target: to })
+  const phases = readPhases(c, f, scope)
   f.finish()
   const twin = Object.values(scope.content.edges).find((e) => e.source.nodeId === from.id && e.target.nodeId === to.id)
   if (twin) {
@@ -3041,6 +3100,7 @@ const connect: Handler = (c, f, scope) => {
   const before = c.interface === 'factory' ? asItStands(scope.content) : undefined
   scope.content.edges[id] = edge
   explain?.([], [id])
+  phases?.([], [id])
   if (factory && factoryFields) shareFits(c, scope.content, edge, edge.factory?.share, undefined, factoryFields.path('share'))
   if (c.interface === 'factory') {
     // In AI factory a connector that is made gets, once, the look of what the rules read it as and no data flow
@@ -3083,6 +3143,7 @@ const updateConnector: Handler = (c, f, scope) => {
   const explain = readExplained(c, f, scope)
   const logic = readLogic(f)
   const ways = readWays(c, f, { source: from ?? scope.content.nodes[edge.source.nodeId], target: to ?? scope.content.nodes[edge.target.nodeId] }, edge)
+  const phases = readPhases(c, f, scope)
   f.finish()
   // What the connector is and says before an end moves: only a loop says a logic.
   const wasLoop = isLoop(edge)
@@ -3125,6 +3186,7 @@ const updateConnector: Handler = (c, f, scope) => {
   if (clearWaypoints || waypoints?.length === 0) delete edge.waypoints
   else if (waypoints) edge.waypoints = waypoints
   explain?.([], [edge.id])
+  phases?.([], [edge.id])
   const ofARun = reverse ? turnRound(c, scope, edge) : ''
   const told = writeWays(c, scope, edge, ways, reverse === true, false, called).say ?? (called !== undefined || ofARun !== '' ? `${updatedHead(scope, edge, called)}.` : undefined)
   const ofTheLoop = told === undefined || called === undefined ? told : round === '' ? loopSays(c, scope, edge, told) : `${told} ${round}`
@@ -4857,6 +4919,16 @@ const removeDecision: Handler = (c, f, scope) => {
   return { op: 'removeDecision', ...removeDecisionNamed(f, decisionDoor(c, scope)) }
 }
 
+const setPhase: Handler = (c, f, scope) => {
+  wholeDocument(c, scope, 'phases')
+  return { op: 'setPhase', ...setPhaseBy(f, phaseDoor(c)) }
+}
+
+const removePhase: Handler = (c, f, scope) => {
+  wholeDocument(c, scope, 'phases')
+  return { op: 'removePhase', ...removePhaseBy(f, phaseDoor(c)) }
+}
+
 const HANDLERS: Record<OpName, Handler> = {
   addLayer,
   updateLayer,
@@ -4892,6 +4964,21 @@ const HANDLERS: Record<OpName, Handler> = {
   setFactory,
   setDecision,
   removeDecision,
+  setPhase,
+  removePhase,
+}
+
+/**
+ * Names that are no operation and by which one is asked for: each says the operation that does it, where the
+ * nearest name by its letters would lead away ("addPhase" is two letters from addShape).
+ */
+const OPERATION_ROADS: Roads = Object.fromEntries(['addPhase', 'setPhases', 'renamePhase', 'movePhase'].map((name) => [name, PHASES_BY_SET_PHASE]))
+
+/** What is said after "there is no operation called …": the road of that name, or the nearest names of operations; nothing for a text that is no slip of a name. */
+function operationMeant(name: string): string {
+  if (Object.hasOwn(OPERATION_ROADS, name)) return ` ${OPERATION_ROADS[name]}`
+  // A text of more than a message says back is no slip of a name: it is not measured against the operations' names.
+  return name.length > LONGEST_SHOWN ? '' : didYouMean(name, OP_NAMES)
 }
 
 /* ------------------------------------------------------------------- apply */
@@ -5052,8 +5139,7 @@ export function applyOps(doc: ArchDocument, ops: readonly unknown[], opts: Apply
     }
     if (!isRecord(raw)) fail(`an operation is an object like { "op": "addShape", … }, not ${show(raw)}.`)
     if (!Object.hasOwn(HANDLERS, name)) {
-      // A text of more than a message says back is no slip of a name: it is not measured against the operations' names.
-      fail(`${name ? `there is no operation called ${show(name)}.${name.length > LONGEST_SHOWN ? '' : didYouMean(name, OP_NAMES)}` : 'the "op" field is missing.'} Operations: ${OP_NAMES.join(', ')}.`)
+      fail(`${name ? `there is no operation called ${show(name)}.${operationMeant(name)}` : 'the "op" field is missing.'} Operations: ${OP_NAMES.join(', ')}.`)
     }
     // Counts of the loops are true only while nothing but addLoop ran since they were made: any other operation
     // may bring or take a shape, a loop or a diagram. They are made where a second addLoop follows: one count costs

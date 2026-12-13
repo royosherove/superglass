@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { archHeights, archMiddle, archPoints, HOME_LOOP_ARCH } from '../../geometry/homeLoopArch'
-import { layoutHomeLoops, ringPoint, shownSpans, wayBackOutside } from '../../geometry/homeLoopLayout'
+import { layoutHomeLoops, ringPoint, ringRun, shownSpans, wayBackOutside } from '../../geometry/homeLoopLayout'
 import type { HomeLoopSpan, LaidHomeLoop } from '../../geometry/homeLoopLayout'
-import { drawingOf } from '../../geometry/testing/homeLoops'
+import { drawingOf, passing } from '../../geometry/testing/homeLoops'
+import type { Placed } from '../../geometry/testing/homeLoops'
 import { mix } from '../../model/colors'
+import type { ArchDocument, NodeItem, Vec2, Vec3 } from '../../model/types'
+import { pointInFootprint } from '../../model/geometry'
 import { createDocument, createNode } from '../../model/defaults'
 import { putHomeLoop } from '../../model/homeLoop'
 import { layerElevation } from '../../model/layers'
@@ -553,5 +556,156 @@ describe('the seconds that a lap of a loop takes', () => {
     const [shortest, longest] = [examples[0][0], examples[0].at(-1)!]
     expect(alongASecond(shortest) / alongASecond(longest)).toBeGreaterThan(1.6)
     expect(lapSecondsOf(longest) / lapSecondsOf(shortest)).toBeGreaterThan(5)
+  })
+})
+
+describe('what is drawn of a loop that passes more shapes than its two', () => {
+  // Two boxes of 160 by 80 that stand 560 apart: half the length of their loop is 232 and half its width 134.56.
+  const H: Placed = { id: 'h', x: 0, z: 0, width: 160, depth: 80 }
+  const E: Placed = { id: 'e', x: 560, z: 0, width: 160, depth: 80 }
+  const RY = 0.58 * 232
+  const HEAD = arrowSize(HOME_LOOP_LOOK.width)
+
+  /** The two boxes with a loop from the first to the second that passes these shapes on its trip out and those on its trip back: the drawing, the loop as it lies and what of it is shown. */
+  function through(out: Placed[], back: Placed[] = []): { doc: ArchDocument; laid: LaidHomeLoop; spans: Spans } {
+    const doc = drawingOf([H, E, ...out, ...back], [['h', 'e']])
+    passing(doc, 'h>e', 'h', out.map(({ id }) => id))
+    passing(doc, 'h>e', 'e', back.map(({ id }) => id))
+    const laid = layoutHomeLoops(doc).get('h>e') as LaidHomeLoop
+    return { doc, laid, spans: shownSpans(laid, doc.nodes.h, doc.nodes.e) }
+  }
+  const lengthOfRun = (laid: LaidHomeLoop, a: number): number => Math.hypot(ringRun(laid, a).x, ringRun(laid, a).z)
+  /** By how many degrees a direction on the floor is off the way the line is drawn at an angle: the way from a little before it to a little after. */
+  const offLine = (laid: LaidHomeLoop, a: number, direction: Vec3): number => {
+    const [from, to] = [ringPoint(laid, a - 1e-4), ringPoint(laid, a + 1e-4)]
+    const [x, z] = [to.x - from.x, to.z - from.z]
+    return (Math.abs(Math.atan2(direction.x * z - direction.z * x, direction.x * x + direction.z * z)) * 180) / Math.PI
+  }
+  const under = (shape: NodeItem, { x, z }: Vec2): boolean => pointInFootprint(shape, { x, z })
+
+  it('each half keeps one arrowhead: a half that passes a shape has it about the middle of its last stretch, its tip 8 past that middle, and a half that passes none has it where it was, to the number', () => {
+    const { laid, spans } = through([{ id: 't', x: 280, z: -RY - 60 }])
+    const two = through([])
+    const heads = ringHeads(laid, spans, Y)
+    expect([heads.length, spans.wayOut.length, spans.wayBack.length]).toEqual([2, 2, 1])
+    const last = spans.wayOut[1]
+    const middle = (last.from + last.to) / 2
+    const tip = ringPoint(laid, middle + HOME_LOOP_LOOK.headAhead / lengthOfRun(laid, middle))
+    expect([heads[0].at.x, heads[0].at.z]).toEqual([tip.x, tip.z])
+    expect(heads[1]).toEqual(ringHeads(two.laid, two.spans, Y)[1])
+  })
+
+  it('where the last stretch of a half is shorter than two arrowheads its arrowhead stands on the stretch before, and none stands where no stretch has the room', () => {
+    // The third box ends 8 before the end of the loop: what runs between them is shorter than two arrowheads.
+    const near = through([{ id: 't', x: 412, z: -60 }])
+    expect(near.spans.wayOut).toHaveLength(2)
+    const heads = ringHeads(near.laid, near.spans, Y)
+    expect(heads).toHaveLength(2)
+    const [before, last] = near.spans.wayOut
+    expect(last.to - last.from).toBeLessThan((2 * HEAD.length) / lengthOfRun(near.laid, (last.from + last.to) / 2))
+    const middle = (before.from + before.to) / 2
+    const tip = ringPoint(near.laid, middle + HOME_LOOP_LOOK.headAhead / lengthOfRun(near.laid, middle))
+    expect([heads[0].at.x, heads[0].at.z]).toEqual([tip.x, tip.z])
+    // Three boxes that fill the way from the home to the end but for gaps of 10: no stretch has room for an arrowhead.
+    const full = through([{ id: 't', x: 150, z: -60 }, { id: 'u', x: 280, z: -60 }, { id: 'v', x: 410, z: -60 }])
+    expect(full.spans.wayOut.length).toBeGreaterThan(2)
+    const left = ringHeads(full.laid, full.spans, Y)
+    expect(left).toHaveLength(1)
+    expect(left[0].at.z).toBeGreaterThan(0)
+  })
+
+  it('an arrowhead that stands and a small one that travels point along the line as it is drawn there, to a degree, where the line is bent to a shape 80 off its ellipse', () => {
+    const { laid, spans } = through([{ id: 't', x: 200, z: -RY - 80 }], [{ id: 'v', x: 330, z: RY - 80 }])
+    for (const head of ringHeads(laid, spans, Y)) {
+      const a = Array.from({ length: 20001 }, (_, at) => Math.PI + (2 * Math.PI * at) / 20000).reduce((best, one) => (Math.hypot(ringPoint(laid, one).x - head.at.x, ringPoint(laid, one).z - head.at.z) < Math.hypot(ringPoint(laid, best).x - head.at.x, ringPoint(laid, best).z - head.at.z) ? one : best))
+      expect(offLine(laid, a, head.direction)).toBeLessThan(1)
+    }
+    const head: HeadPlacement = { kind: 'arrow', at: { x: 0, y: 0, z: 0 }, direction: { x: 0, y: 0, z: 0 }, length: 0, width: 0, thickness: 0 }
+    let drawn = 0
+    for (let at = 0; at < 200; at++) {
+      const place = (at + 0.5) / 200
+      if (!travellerAt(laid, all(spans), place, Y, head)) continue
+      drawn++
+      expect(offLine(laid, Math.PI * (1 + 2 * place), head.direction), `at ${place} of the lap`).toBeLessThan(1)
+      expect(Math.hypot(head.direction.x, head.direction.z)).toBeCloseTo(1, 9)
+    }
+    // Drawn at most places of the lap: not under the four shapes, and not where its foot would be.
+    expect(drawn).toBeGreaterThan(90)
+  })
+
+  it('while it plays a small arrowhead does not rest at a shape that its loop passes: it is at the same angle of the ring as on a loop of two, drawn up to the near outline of the shape and again from its far one, never under it', () => {
+    const { doc, laid, spans } = through([{ id: 't', x: 280, z: -RY - 60 }])
+    const head: HeadPlacement = { kind: 'arrow', at: { x: 0, y: 0, z: 0 }, direction: { x: 0, y: 0, z: 0 }, length: 0, width: 0, thickness: 0 }
+    const traveller = arrowSize(HOME_LOOP_LOOK.width).length * HOME_LOOP_TRAVEL.size
+    const seen: boolean[] = []
+    for (let at = 0; at < 1000; at++) {
+      const place = at / 2000
+      const a = Math.PI * (1 + 2 * place)
+      const foot = a - traveller / lengthOfRun(laid, a)
+      const whole = spans.wayOut.some((span) => span.from <= foot && a <= span.to)
+      expect(travellerAt(laid, all(spans), place, Y, head), `at ${place} of the lap`).toBe(whole)
+      seen.push(whole)
+      if (!whole) continue
+      expect([head.at.x, head.at.z]).toEqual([ringPoint(laid, a).x, ringPoint(laid, a).z])
+      expect(under(doc.nodes.t, head.at)).toBe(false)
+    }
+    // Seen, then not under the shape, then seen again: once on each side of it.
+    const changes = seen.filter((one, at) => at > 0 && one !== seen[at - 1]).length
+    expect(changes).toBe(4)
+  })
+
+  it('a lap goes by the length of the line as it lies: a shape on the ellipse changes no lap to a millionth, the lap grows evenly as the shape is moved off, and the length of a loop of two is the outline of its ellipse to the last digit', () => {
+    const two = through([]).laid
+    expect(two.bend).toBeUndefined()
+    expect(ringLength(two)).toBe(2 * Math.PI * Math.sqrt((two.rx * two.rx + two.ry * two.ry) / 2))
+    const on = through([{ id: 't', ...ringPoint(two, 1.4 * Math.PI) }]).laid
+    expect(on.bend?.out).toHaveLength(1)
+    expect(Math.abs(lapSecondsOf(on) - lapSecondsOf(two))).toBeLessThan(1e-6)
+    const laps = Array.from({ length: 11 }, (_, at) => lapSecondsOf(through([{ id: 't', x: 280, z: -RY - 20 * at }]).laid))
+    const gains = laps.slice(1).map((lap, at) => lap - laps[at])
+    expect(Math.abs(laps[0] - lapSecondsOf(two))).toBeLessThan(1e-6)
+    for (const [at, gain] of gains.entries()) {
+      expect(gain).toBeGreaterThan(0)
+      if (at > 0) expect(gain / gains[at - 1]).toBeLessThan(1.6)
+    }
+    const bent = through([{ id: 't', x: 280, z: -RY - 200 }]).laid
+    expect(ringLength(bent)).toBe(ringLength(two) * (bent.bend?.longer ?? 0))
+    // The least and the most hold a line however short or long it lies.
+    const { leastLap, mostLap } = HOME_LOOP_TRAVEL
+    const as = (longer: number): LaidHomeLoop => ({ ...bent, bend: { ...bent.bend!, longer } })
+    expect([lapSecondsOf(as(0.001)), lapSecondsOf(as(1000))]).toEqual([leastLap, mostLap])
+  })
+
+  it('in the 3D view the half that lies on the floor is the bent line of the flat view, dashed, cut at the foot of the shape it passes, with its arrowhead at its end, and the half that stands is one arch over whatever it passes: with either trip as the arch', () => {
+    const { doc, laid, spans } = through([{ id: 't', x: 280, z: -RY - 60 }], [{ id: 'v', x: 280, z: RY + 60 }])
+    const heights = archHeights(doc, laid)
+    for (const trip of ['wayOut', 'wayBack'] as const) {
+      const drawn = archedHomeLoop(laid, doc.nodes.h, doc.nodes.e, '#41e0ff', '#0f2440', 0, heights, trip)
+      const [lies, passed] = trip === 'wayOut' ? [spans.wayBack, doc.nodes.v] : [spans.wayOut, doc.nodes.t]
+      const floor = drawn.shadow?.pieces ?? []
+      expect(lies).toHaveLength(2)
+      expect(floor).toEqual(spanSegments(laid, lies, drawn.height))
+      // One gap, at the shape: every other piece begins where the piece before it ended.
+      const breaks = floor.filter((point, at) => at >= 2 && at % 2 === 0 && (point.x !== floor[at - 1].x || point.z !== floor[at - 1].z))
+      expect(breaks).toHaveLength(1)
+      for (let piece = 0; piece < floor.length; piece += 2) {
+        const [from, to] = [floor[piece], floor[piece + 1]]
+        expect(under(passed, { x: (from.x + to.x) / 2, z: (from.z + to.z) / 2 })).toBe(false)
+      }
+      expect(under(passed, ringPoint(laid, (lies[0].to + lies[1].from) / 2))).toBe(true)
+      // The arch is one line from foot to foot that rises once and comes down once.
+      const arch = drawn.segments
+      expect(arch.length).toBeGreaterThan(20)
+      for (let at = 2; at < arch.length; at += 2) expect(arch[at]).toBe(arch[at - 1])
+      const tops = arch.filter((point, at) => at % 2 === 1 && at + 2 < arch.length && point.y > arch[at - 1].y && point.y >= arch[at + 2].y)
+      expect(tops).toHaveLength(1)
+      expect(tops[0].y).toBeGreaterThan(drawn.height + 60)
+      // Its arrowheads: one flat at the end of the dashed line, one where the arch lands.
+      const end = ringPoint(laid, lies[1].to)
+      expect(drawn.heads).toHaveLength(2)
+      expect([drawn.heads[0].at.x, drawn.heads[0].at.z, drawn.heads[0].direction.y]).toEqual([end.x, end.z, 0])
+      expect(drawn.heads[1].at).toBe(arch.at(-1))
+      expect(HEAD.length).toBe(drawn.heads[0].length)
+    }
   })
 })

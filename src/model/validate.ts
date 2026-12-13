@@ -2,6 +2,7 @@ import { ART_LIMITS, parseArtwork, serializeArtwork } from '../art/parse'
 import type { Artwork } from '../art/parse'
 import { CLASSIC_THEME, packArtwork, themeArtId } from '../art/registry'
 import { NAME } from '../name.mjs'
+import { sideOnRotatedShape, tiedToStage } from '../geometry/stageSides'
 import { readParts } from '../solid/parts'
 import type { ShapeParts } from '../solid/parts'
 import { baseOf, boxOfModel, solidOf } from '../solid/solid'
@@ -1588,8 +1589,72 @@ function buildEdgeFlow(r: Reader): Partial<EdgeFlow> | undefined {
   return flow
 }
 
+/**
+ * The sides of a connector's end are sides of the stage: north is the top of the page, however the shape is
+ * rotated. A drawing saved before that was so holds them as sides of the shape itself, which turned with it.
+ * The two differ only for an end with a side on a rotated shape, so a connector with such an end is SAVED with
+ * this mark, and one that is read from a saved text without it is of before: its end is tied once to the side
+ * of the stage where it stood (`tiedToStage`).
+ *
+ * The mark is of a saved text alone. Nothing in memory holds it, a turn changes no connector, and a drawing that
+ * is handed over as an object (the app's own, a server's answer, what an operation built) says sides of the
+ * stage and is read as it is: only a text is a file that an earlier copy may have written. A whole drawing that
+ * a door hands out as an object carries the mark too (`documentAnswered`): whoever writes it down has a file.
+ */
+const SIDES_KEY = 'sides'
+const SIDES_OF_STAGE = 'stage'
+
+/**
+ * True for a connector that carries the mark: one with an end that has a side on a rotated shape of its diagram.
+ * The writer of a file and the answer of a door both ask here, so a drawing says the same in both.
+ */
+function carriesSidesMark(nodes: Readonly<Record<ID, NodeItem>>, edge: EdgeItem): boolean {
+  if (!isRecord(nodes) || !isRecord(edge)) return false
+  return [edge.source, edge.target].some((end) => {
+    const node = isRecord(end) ? nodes[end.nodeId] : undefined
+    return isRecord(node) && sideOnRotatedShape(node, end)
+  })
+}
+
+/** One diagram with the mark on the connectors that carry it: the diagram itself where none does, or all do already. */
+function sidesSaid<T extends Pick<DiagramContent, 'nodes' | 'edges'>>(content: T): T {
+  if (!isRecord(content) || !isRecord(content.edges)) return content
+  const held: Raw = content.edges
+  const saying = Object.keys(held).filter((id) => carriesSidesMark(content.nodes, content.edges[id]) && own(held[id] as Raw, SIDES_KEY) !== SIDES_OF_STAGE)
+  if (saying.length === 0) return content
+  const edges: Raw = { ...held }
+  for (const id of saying) edges[id] = { ...(held[id] as Raw), [SIDES_KEY]: SIDES_OF_STAGE }
+  return { ...content, edges }
+}
+
+/**
+ * A drawing as a door hands it out whole as an object: the answer of the server, `--json` of the command line,
+ * the MCP server's document. It is the drawing with the mark of `SIDES_KEY` on every connector that a file
+ * carries it on, in every diagram, and nothing else is changed: so an answer that is written down as it came is
+ * a file of now, and its connectors open where they are. The reader takes the mark from an object as from a
+ * text and keeps it on nothing. A drawing in which no connector says the mark is handed out as it is.
+ */
+export function documentAnswered(doc: ArchDocument): ArchDocument {
+  if (!isRecord(doc)) return doc
+  const out = sidesSaid(doc)
+  const diagrams = isRecord(doc.diagrams) ? Object.entries(doc.diagrams).map(([id, diagram]) => [id, sidesSaid(diagram)] as const) : []
+  const trail = Array.isArray(doc.trail) ? doc.trail.map(sidesSaid) : []
+  const inside = diagrams.some(([id, diagram]) => diagram !== doc.diagrams?.[id])
+  const under = trail.some((frame, i) => frame !== doc.trail?.[i])
+  return inside || under ? { ...out, ...(inside ? { diagrams: Object.fromEntries(diagrams) } : {}), ...(under ? { trail } : {}) } : out
+}
+
 /** Null when the connector cannot be kept: an end is missing. Both ends may be the same shape: a loop. */
-function buildEdge(report: Report, raw: Raw, id: ID, resolveNode: Resolve, kinds: Resolve, explanations: FoundExplanations): EdgeItem | null {
+function buildEdge(
+  report: Report,
+  raw: Raw,
+  id: ID,
+  nodes: Readonly<Record<ID, NodeItem>>,
+  saved: boolean,
+  resolveNode: Resolve,
+  kinds: Resolve,
+  explanations: FoundExplanations,
+): EdgeItem | null {
   const r = new Reader(report, `Connector ${quote(id)}${report.within}`, 'a connector', raw)
   r.peek('id')
 
@@ -1648,6 +1713,10 @@ function buildEdge(report: Report, raw: Raw, id: ID, resolveNode: Resolve, kinds
   const shows = explanations.namedBy(r)
   if (shows !== undefined) edge.explainedBy = shows
   readItemPhases(r, edge)
+  if (r.optional(SIDES_KEY, choice([SIDES_OF_STAGE])) === undefined && saved) {
+    edge.source = tiedToStage(nodes[edge.source.nodeId], edge.source)
+    edge.target = tiedToStage(nodes[edge.target.nodeId], edge.target)
+  }
 
   style.finish(edge.style)
   r.finish(edge)
@@ -3033,6 +3102,8 @@ interface Whole {
   drawn: Map<ID | null, Drawn>
   /** The part of one diagram's `loops` that is read: the diagrams share what a document keeps (`loopsToRead`). */
   loops: (written: unknown) => unknown
+  /** True for a document that came as a text, which is a saved file; false for one handed over as an object (`SIDES_KEY`). */
+  saved: boolean
 }
 
 /**
@@ -3066,7 +3137,7 @@ function buildDrawing(report: Report, r: Reader, diagramId: ID | null, whole: Wh
   const foundEdges = collect(report, r.need('edges'), EDGES)
   const edges: Record<ID, EdgeItem> = {}
   for (const item of foundEdges.items) {
-    const edge = buildEdge(report, item.raw, item.id, foundNodes.resolve, whole.kinds, whole.explanations)
+    const edge = buildEdge(report, item.raw, item.id, nodes, whole.saved, foundNodes.resolve, whole.kinds, whole.explanations)
     if (edge) edges[item.id] = edge
   }
   whole.drawn.set(diagramId, {
@@ -3310,7 +3381,7 @@ function parse(input: unknown): ParsedDocument {
   const decisions = readDecisions(top.peek('decisions'), (note) => top.warn(note))
   const cover = readCover(top.peek('cover'), (note) => top.warn(note))
   const loops = loopsToRead(report, raw, foundDiagrams.items)
-  const whole: Whole = { resolveDiagram: foundDiagrams.resolve, artworks: new ArtworkTexts(), files, kinds, explanations, drawn: new Map(), loops }
+  const whole: Whole = { resolveDiagram: foundDiagrams.resolve, artworks: new ArtworkTexts(), files, kinds, explanations, drawn: new Map(), loops, saved: typeof input === 'string' }
   const drawing = buildDrawing(report, top, null, whole)
   const settings = buildSettings(report, top)
   const views = buildViews(report, top)
@@ -4048,12 +4119,34 @@ function orderedView(view: SavedView): SavedView {
   return out
 }
 
+/**
+ * Lays the mark of `SIDES_KEY` on every connector of a diagram that needs it, in place (`out` holds copies that
+ * `ordered` has just made): after the keys this build knows and before those it only keeps.
+ */
+function saySidesOfStage(out: DiagramContent): void {
+  if (!isRecord(out.nodes) || !isRecord(out.edges)) return
+  const known: readonly string[] = EDGE_KEYS
+  for (const [id, edge] of Object.entries(out.edges)) {
+    if (!isRecord(edge)) continue
+    const needs = carriesSidesMark(out.nodes, edge)
+    // A connector in memory holds no mark; one that was laid on it past the types is not written as a kept property.
+    if (!needs && !Object.hasOwn(edge, SIDES_KEY)) continue
+    const names = Object.keys(edge).filter((name) => name !== SIDES_KEY)
+    const said: Raw = {}
+    for (const name of names.filter((one) => known.includes(one))) said[name] = edge[name]
+    if (needs) said[SIDES_KEY] = SIDES_OF_STAGE
+    for (const name of names.filter((one) => !known.includes(one))) said[name] = edge[name]
+    ;(out.edges as Raw)[id] = said
+  }
+}
+
 /** Puts the content of a diagram in order, in place: `out` is a copy that `ordered` has just made. */
 function orderContent(out: DiagramContent): void {
   out.layers = each(out.layers, (layer) => orderedKeeping(layer, LAYER_KEYS))
   out.views = each(out.views, orderedView)
   out.nodes = eachValue(out.nodes, orderedNode)
   out.edges = eachValue(out.edges, orderedEdge)
+  saySidesOfStage(out)
   // Written only where a loop exists, and only the loops whose two shapes are there, each with only the shapes it
   // may pass: a drawing without loops is the file it always was, and nothing is handed to the reader to remove.
   const loops = isRecord(out.nodes) && isRecord(out.loops) ? homeLoopsOf(out) : []

@@ -8,7 +8,8 @@ import { nameRoom } from '../scene/nodes/labelLayout'
 import type { NameRoom } from '../scene/nodes/labelLayout'
 import { keptBesideMoved, movedEndLoopPlaces } from './loops'
 import type { BentLine } from './loops'
-import { clampOffset, nodeFootprint, outlineExit, pointInOutline, sideAnchor } from './outline'
+import { clampOffset, outlineExit, pointInOutline, sideAnchor, standingOutline } from './outline'
+import { facedOnStage } from './stageSides'
 import {
   add,
   densify,
@@ -54,7 +55,8 @@ import type { RoutedEdge } from './routeTypes'
  * under it.
  *
  * An end that was put somewhere along its side (`EdgeEnd.offset`, docs/ARCHITECTURE.md §4.14) attaches at
- * `sideAnchor` and stays there: it takes no part in the lanes. A shape whose name is written under it keeps
+ * `sideAnchor` and stays there: it takes no part in the lanes, but for connectors that join the same two shapes
+ * at the very same places, which get a lane each beside that place. A shape whose name is written under it keeps
  * that name readable: a connector on its south side starts below the name, and an automatic end takes the
  * south side only when it is clearly the best.
  *
@@ -116,20 +118,13 @@ type PlanSide = 'n' | 's' | 'e' | 'w'
 /** Order in which sides are tried, so ties always fall the same way. */
 const PLAN_SIDES: readonly PlanSide[] = ['e', 's', 'w', 'n']
 
-/** Outward direction of each side of an unrotated footprint. */
-const LOCAL_NORMAL: Record<PlanSide, Vec2> = {
+/** Outward direction of each side. The sides of an end are sides of the stage, however its shape is rotated. */
+const SIDE_NORMAL: Record<PlanSide, Vec2> = {
   e: { x: 1, z: 0 },
   s: { x: 0, z: 1 },
   w: { x: -1, z: 0 },
   n: { x: 0, z: -1 },
 }
-
-const WORLD_AXES: readonly Vec2[] = [
-  { x: 1, z: 0 },
-  { x: 0, z: 1 },
-  { x: -1, z: 0 },
-  { x: 0, z: -1 },
-]
 
 const UP: Vec3 = { x: 0, y: 1, z: 0 }
 const DOWN: Vec3 = { x: 0, y: -1, z: 0 }
@@ -172,12 +167,12 @@ function shifted(p: Vec2, dir: Vec2, by: number): Vec2 {
 /** A node as the router sees it: its outline, its bounds, and numbers that are safe to compute with. */
 interface Shape {
   node: NodeItem
-  /** Footprint outline in footprint-local coordinates. For artwork: the outline of the picture. */
-  outline: Vec2[]
+  /** The outline as the shape stands (`standingOutline`), about its centre. For artwork: the outline of the picture. */
+  outline: readonly Vec2[]
   /** Bounds of the rotated footprint on the layer plane. */
   rect: Rect2
   centre: Vec2
-  /** Width and depth of the footprint about its centre, along the shape's own axes: how much side there is to slide along. */
+  /** Width and depth of the shape as it stands, about its centre: how much side there is to slide along. */
   span: { width: number; depth: number }
   /** The artwork a shape of kind 'art' is made of. Null for every other shape. */
   art: Artwork | null
@@ -240,11 +235,10 @@ function pictureExtent(node: NodeItem, outline: readonly Vec2[]): Pick<Shape, 'r
     local.maxX = Math.max(local.maxX, p.x)
     local.minZ = Math.min(local.minZ, p.z)
     local.maxZ = Math.max(local.maxZ, p.z)
-    const turned = rotateLocal(node, p.x, p.z)
-    rect.minX = Math.min(rect.minX, node.position.x + turned.x)
-    rect.maxX = Math.max(rect.maxX, node.position.x + turned.x)
-    rect.minZ = Math.min(rect.minZ, node.position.z + turned.z)
-    rect.maxZ = Math.max(rect.maxZ, node.position.z + turned.z)
+    rect.minX = Math.min(rect.minX, node.position.x + p.x)
+    rect.maxX = Math.max(rect.maxX, node.position.x + p.x)
+    rect.minZ = Math.min(rect.minZ, node.position.z + p.z)
+    rect.maxZ = Math.max(rect.maxZ, node.position.z + p.z)
   }
   // Connectors slide either way from the middle of a side, so the nearer end of the picture is the limit.
   return {
@@ -286,13 +280,19 @@ function captionOf(node: NodeItem, rect: Rect2): Caption | null {
   return { ...room, rect: union, block: name }
 }
 
+/** The room a shape takes on the stage: after a quarter turn its width and its depth have changed places. */
+function standingExtent(node: NodeItem): Pick<Shape, 'rect' | 'span'> {
+  const rect = footprintBounds(node)
+  return { rect, span: node.rotation === 0 ? node.size : { width: rect.maxX - rect.minX, depth: rect.maxZ - rect.minZ } }
+}
+
 function shapeOf(node: NodeItem): Shape {
   let shape = shapes.get(node)
   if (!shape) {
     const n = usable(node)
-    const outline = nodeFootprint(n)
+    const outline = standingOutline(n)
     const art = n.kind === 'art' ? artworkFor(n) : null
-    const extent = art && outline.length >= 3 ? pictureExtent(n, outline) : { rect: footprintBounds(n), span: n.size }
+    const extent = art && outline.length >= 3 ? pictureExtent(n, outline) : standingExtent(n)
     shape = {
       node: n,
       outline,
@@ -319,8 +319,7 @@ function endOf(doc: ArchDocument, node: NodeItem): End {
 }
 
 function contains(shape: Shape, p: Vec2): boolean {
-  const local = unrotateLocal(shape.node, p.x - shape.centre.x, p.z - shape.centre.z)
-  return pointInOutline(shape.outline, local)
+  return pointInOutline(shape.outline, { x: p.x - shape.centre.x, z: p.z - shape.centre.z })
 }
 
 /**
@@ -345,8 +344,7 @@ function topAt(end: End, at: Vec2): number {
 }
 
 /** The point of the outline that lies furthest along a direction (the middle of the edge, when a whole edge does). */
-function furthestAlong(shape: Shape, dir: Vec2): Vec2 {
-  const d = unrotateLocal(shape.node, dir.x, dir.z)
+function furthestAlong(shape: Shape, d: Vec2): Vec2 {
   let reach = -Infinity
   for (const p of shape.outline) reach = Math.max(reach, p.x * d.x + p.z * d.z)
   let x = 0
@@ -359,17 +357,15 @@ function furthestAlong(shape: Shape, dir: Vec2): Vec2 {
     count++
   }
   if (count === 0) return shape.centre
-  const world = rotateLocal(shape.node, x / count, z / count)
-  return { x: shape.centre.x + world.x, z: shape.centre.z + world.z }
+  return onStage(shape, { x: x / count, z: z / count })
 }
 
 /**
  * Where the line through `origin` along `dir` (world plan coordinates) leaves the shape for the last time,
  * or null when the line misses the shape. With the shape's centre as origin this is `outlineExit`.
  */
-function lineExit(shape: Shape, origin: Vec2, dir: Vec2): Vec2 | null {
-  const o = unrotateLocal(shape.node, origin.x - shape.centre.x, origin.z - shape.centre.z)
-  const d = unrotateLocal(shape.node, dir.x, dir.z)
+function lineExit(shape: Shape, origin: Vec2, d: Vec2): Vec2 | null {
+  const o = { x: origin.x - shape.centre.x, z: origin.z - shape.centre.z }
   const outline = shape.outline
   let best = -Infinity
   for (let i = 0; i < outline.length; i++) {
@@ -385,14 +381,12 @@ function lineExit(shape: Shape, origin: Vec2, dir: Vec2): Vec2 | null {
     if (s >= -1e-9 && s <= 1 + 1e-9 && t > best) best = t
   }
   if (best === -Infinity) return null
-  const world = rotateLocal(shape.node, o.x + d.x * best, o.z + d.z * best)
-  return { x: shape.centre.x + world.x, z: shape.centre.z + world.z }
+  return onStage(shape, { x: o.x + d.x * best, z: o.z + d.z * best })
 }
 
-/** Outward direction of a side in the world, the node's rotation applied. */
-function sideNormal(shape: Shape, side: PlanSide): Vec2 {
-  const local = LOCAL_NORMAL[side]
-  return rotateLocal(shape.node, local.x, local.z)
+/** A point of the shape's standing outline, which is laid about its centre, on the layer plane. */
+function onStage(shape: Shape, p: Vec2): Vec2 {
+  return { x: shape.centre.x + p.x, z: shape.centre.z + p.z }
 }
 
 /**
@@ -400,39 +394,26 @@ function sideNormal(shape: Shape, side: PlanSide): Vec2 {
  * the edge of its picture): where the outline is crossed going straight out of the centre.
  */
 function sideMiddle(shape: Shape, side: PlanSide): Vec2 {
-  const local = LOCAL_NORMAL[side]
-  const exit = outlineExit(shape.outline, local.x, local.z)
+  const out = SIDE_NORMAL[side]
+  const exit = outlineExit(shape.outline, out.x, out.z)
   // A picture drawn in one corner of its frame is not crossed that way at all: its far end on that side is.
-  if (exit.x === 0 && exit.z === 0) return furthestAlong(shape, sideNormal(shape, side))
-  const world = rotateLocal(shape.node, exit.x, exit.z)
-  return { x: shape.centre.x + world.x, z: shape.centre.z + world.z }
+  return exit.x === 0 && exit.z === 0 ? furthestAlong(shape, out) : onStage(shape, exit)
 }
 
 /**
- * The world axis nearest to a direction. Orthogonal routes stay axis-aligned however a shape is turned, so
- * they leave a rotated side along the axis it mostly faces. At exactly 45° each side keeps the axis it had
- * before the turn, so the four sides never share one.
+ * The side of the stage under which the shape's name lies. The name is written under the shape's own south
+ * side and still turns with the shape: under a shape turned a quarter to the right it lies to the west.
  */
-function snapToAxis(d: Vec2): Vec2 {
-  const quarter = Math.round(Math.atan2(d.z, d.x) / (Math.PI / 2) - 1e-9)
-  return WORLD_AXES[((quarter % 4) + 4) % 4]
+function nameSide(shape: Shape): PlanSide {
+  return facedOnStage(shape.node, 's')
 }
 
-/** The side of a shape that leaves along the given world axis. */
-function sideAlongAxis(shape: Shape, axis: Vec2): PlanSide {
-  for (const side of PLAN_SIDES) {
-    const snapped = snapToAxis(sideNormal(shape, side))
-    if (snapped.x === axis.x && snapped.z === axis.z) return side
-  }
-  return 'e'
-}
-
-/** The side of a shape that faces a direction most squarely. */
-function sideNearest(shape: Shape, dir: Vec2): PlanSide {
+/** The side that faces a direction most squarely. */
+function sideNearest(dir: Vec2): PlanSide {
   let best: PlanSide = 'e'
   let bestDot = -Infinity
   for (const side of PLAN_SIDES) {
-    const n = sideNormal(shape, side)
+    const n = SIDE_NORMAL[side]
     const d = n.x * dir.x + n.z * dir.z
     if (d > bestDot + 1e-9) {
       best = side
@@ -448,7 +429,8 @@ function sideRoom(shape: Shape, side: PlanSide): number {
   return 0.3 * Math.max(1, side === 'e' || side === 'w' ? depth : width)
 }
 
-function toWorld(shape: Shape, local: Vec2): Vec2 {
+/** A point of the shape's own frame, in which its name is laid and with which the name turns, on the layer plane. */
+function nameOnStage(shape: Shape, local: Vec2): Vec2 {
   const turned = rotateLocal(shape.node, local.x, local.z)
   return { x: shape.centre.x + turned.x, z: shape.centre.z + turned.z }
 }
@@ -467,7 +449,8 @@ function alongOf(end: EdgeEnd): Along {
 /**
  * A point on the way out of a shape, moved clear of the name written under the shape: when the ray from
  * `from` along `dir` (both in the world) runs through the name, the point where it comes out of it again.
- * A connector that leaves the south side straight down therefore starts just below the name.
+ * A connector that leaves the south side straight down therefore starts just below the name. The name lies in
+ * the shape's own frame and turns with the shape, so the ray is read there.
  */
 function clearOfCaption(shape: Shape, from: Vec2, dir: Vec2): Vec2 {
   const caption = shape.caption
@@ -496,7 +479,7 @@ function clearOfCaption(shape: Shape, from: Vec2, dir: Vec2): Vec2 {
   // Only a ray that actually reaches the text counts, not one that leaves through the gap above it.
   const reach = o.z + d.z * leave
   if (reach < caption.top - 1e-6) return from
-  return toWorld(shape, { x: o.x + d.x * leave, z: o.z + d.z * leave })
+  return nameOnStage(shape, { x: o.x + d.x * leave, z: o.z + d.z * leave })
 }
 
 /** How far along the ray from `origin` the bounds begin: 0 from inside them, Infinity when the ray misses them. */
@@ -533,7 +516,7 @@ function belowName(shape: Shape, from: Vec2, dir: Vec2, other: Shape | null): Ve
 }
 
 /**
- * True when a connector on the south side of `shape` would have no room below the shape's name: `other`,
+ * True when a connector on the side under the name of `shape` would have no room below that name: `other`,
  * the shape it goes to, stands under the name, or under any part of it, and begins less than a stub beyond
  * it. An automatic end then takes another side. (Measured on the name's bounds on the layer plane, along
  * the axis the connector leaves by: under a turned shape they reach further than the point it starts at.)
@@ -541,7 +524,7 @@ function belowName(shape: Shape, from: Vec2, dir: Vec2, other: Shape | null): Ve
 function cramped(shape: Shape, other: Shape): boolean {
   const caption = shape.caption
   if (!caption || shape === other) return false
-  const axis = snapToAxis(sideNormal(shape, 's'))
+  const axis = SIDE_NORMAL[nameSide(shape)]
   const N = caption.block
   const R = other.rect
   const room = ROUTE_METRICS.stub
@@ -563,21 +546,21 @@ function attachPoint(shape: Shape, side: PlanSide, along: Along = null, other: S
   if (along !== null) {
     const local = sideAnchor(shape.outline, side, along)
     // An outline with nothing to meet answers with the centre: the middle of the side will have to do.
-    if ((local.x !== 0 || local.z !== 0) && Number.isFinite(local.x) && Number.isFinite(local.z)) at = toWorld(shape, local)
+    if ((local.x !== 0 || local.z !== 0) && Number.isFinite(local.x) && Number.isFinite(local.z)) at = onStage(shape, local)
   }
   at ??= sideMiddle(shape, side)
-  return side === 's' ? belowName(shape, at, sideNormal(shape, side), other) : at
+  return side === nameSide(shape) ? belowName(shape, at, SIDE_NORMAL[side], other) : at
 }
 
 /** True when a connector on that side of the shape starts below the shape's name instead of on its outline. */
 function underCaption(shape: Shape, side: PlanSide): boolean {
-  return side === 's' && shape.caption !== null
+  return shape.caption !== null && side === nameSide(shape)
 }
 
 function orthogonalEnd(shape: Shape, side: PlanSide, along: Along = null, other: Shape | null = null): PlanEnd {
   return {
     point: attachPoint(shape, side, along, other),
-    dir: snapToAxis(sideNormal(shape, side)),
+    dir: SIDE_NORMAL[side],
     // Below its name, the route keeps clear of the name as it does of the shape.
     rect: underCaption(shape, side) ? shape.caption!.rect : shape.rect,
   }
@@ -946,16 +929,13 @@ function facingSides(a: Shape, b: Shape): [PlanSide, PlanSide] {
   const gapZ = Math.max(B.minZ - A.maxZ, A.minZ - B.maxZ)
   const dirX = b.centre.x >= a.centre.x ? 1 : -1
   const dirZ = b.centre.z >= a.centre.z ? 1 : -1
-  const across: [PlanSide, PlanSide] = [
-    sideAlongAxis(a, { x: dirX, z: 0 }),
-    sideAlongAxis(b, { x: -dirX, z: 0 }),
-  ]
-  const down: [PlanSide, PlanSide] = [sideAlongAxis(a, { x: 0, z: dirZ }), sideAlongAxis(b, { x: 0, z: -dirZ })]
+  const across: [PlanSide, PlanSide] = dirX > 0 ? ['e', 'w'] : ['w', 'e']
+  const down: [PlanSide, PlanSide] = dirZ > 0 ? ['s', 'n'] : ['n', 's']
   const bends = (pair: [PlanSide, PlanSide], gap: number, lateral: (p: Vec2) => number): number => {
     // The side under a shape's name is taken only when it saves two bends: straight down, or nothing else fits.
     const reluctance = (underCaption(a, pair[0]) ? RELUCTANCE : 0) + (underCaption(b, pair[1]) ? RELUCTANCE : 0)
     // No room below the name is no gap at all.
-    if (gap < 0 || (pair[0] === 's' && cramped(a, b)) || (pair[1] === 's' && cramped(b, a))) return 4 + reluctance
+    if (gap < 0 || (pair[0] === nameSide(a) && cramped(a, b)) || (pair[1] === nameSide(b) && cramped(b, a))) return 4 + reluctance
     return (Math.abs(lateral(sideMiddle(a, pair[0])) - lateral(sideMiddle(b, pair[1]))) <= 0.5 ? 0 : 2) + reluctance
   }
   const bendsAcross = bends(across, gapX, (p) => p.z)
@@ -984,7 +964,7 @@ function bestSideFor(
   const toward = planDirection(free.centre, fixedEnd.point, { x: 1, z: 0 })
   const noRoom = cramped(free, fixed)
   const facing = (side: PlanSide) => {
-    const n = sideNormal(free, side)
+    const n = SIDE_NORMAL[side]
     return n.x * toward.x + n.z * toward.z
   }
   // Squarest-facing first, so a tie goes to the side that looks at the other shape.
@@ -995,7 +975,7 @@ function bestSideFor(
     const reluctance =
       (underCaption(free, side) ? RELUCTANCE : 0) +
       (taken.has(side + (freeIsSource ? '<' : '>')) ? RELUCTANCE : 0) +
-      (side === 's' && noRoom ? NO_ROOM : 0)
+      (side === nameSide(free) && noRoom ? NO_ROOM : 0)
     let corners: Vec2[] | null
     if (field) {
       // A side is looked into only as far as it could still beat the best one so far.
@@ -1060,8 +1040,8 @@ function sidesRound(a: Shape, b: Shape, facing: [PlanSide, PlanSide], field: Fie
     const extra =
       ((underCaption(a, source) ? RELUCTANCE : 0) +
         (underCaption(b, target) ? RELUCTANCE : 0) +
-        (source === 's' && noRoomA ? NO_ROOM : 0) +
-        (target === 's' && noRoomB ? NO_ROOM : 0)) *
+        (source === nameSide(a) && noRoomA ? NO_ROOM : 0) +
+        (target === nameSide(b) && noRoomB ? NO_ROOM : 0)) *
       1e6
     const pair: SidePair = {
       sides: [source, target],
@@ -1141,7 +1121,7 @@ function sideOpposite(free: End, fixed: End, fixedSide: 'up' | 'down'): Side {
     if (fixedSide === 'up' && fixedBelow) return 'down'
     if (fixedSide === 'down' && !fixedBelow) return 'up'
   }
-  return sideNearest(free.shape, planDirection(free.shape.centre, fixed.shape.centre, { x: 1, z: 0 }))
+  return sideNearest(planDirection(free.shape.centre, fixed.shape.centre, { x: 1, z: 0 }))
 }
 
 function waypointsOf(edge: EdgeItem): Vec2[] {
@@ -1210,7 +1190,7 @@ function resolveSides(edge: EdgeItem, a: End, b: End, field: Field, around: Surr
       const fromSource = planDirection(a.shape.centre, via[0] ?? b.shape.centre, { x: 1, z: 0 })
       const fromTarget = planDirection(b.shape.centre, via[via.length - 1] ?? a.shape.centre, { x: -1, z: 0 })
       return {
-        ...fixed(sideNearest(a.shape, fromSource), sideNearest(b.shape, fromTarget)),
+        ...fixed(sideNearest(fromSource), sideNearest(fromTarget)),
         floatSource: true,
         floatTarget: true,
       }
@@ -1234,7 +1214,7 @@ function resolveSides(edge: EdgeItem, a: End, b: End, field: Field, around: Surr
   } else if (straight) {
     const heldAt = attachPoint(held.shape, heldSide, freeIsSource ? targetAlong : sourceAlong, free.shape)
     const aim = (freeIsSource ? via[0] : via[via.length - 1]) ?? heldAt
-    freeSide = sideNearest(free.shape, planDirection(free.shape.centre, aim, { x: 1, z: 0 }))
+    freeSide = sideNearest(planDirection(free.shape.centre, aim, { x: 1, z: 0 }))
     floats = true
   } else {
     freeSide = bestSideFor(
@@ -1257,8 +1237,8 @@ function resolveSides(edge: EdgeItem, a: End, b: End, field: Field, around: Surr
 /* --------------------------------------------------------------------------------- lanes */
 
 /**
- * Connectors that join the same two shapes on the same sides would lie on top of each other, so each gets
- * a lane: a small sideways offset. `sign` makes the offset the same for both directions of travel, so a
+ * Connectors that join the same two shapes on the same sides, at the same places of them (the middle, for an
+ * end that was put nowhere), would lie on top of each other, so each gets a lane: a small sideways offset. `sign` makes the offset the same for both directions of travel, so a
  * request and its reply never share a lane.
  */
 interface Lane {
@@ -1478,7 +1458,7 @@ function buildStraight(edge: EdgeItem, a: End, b: End, resolved: Resolved, lane:
 
   const plan = [start, ...via, end]
   const points = sloped(plan, a.attach, b.attach)
-  const outward = sideNormal(a.shape, sourceSide)
+  const outward = SIDE_NORMAL[sourceSide]
   return {
     points,
     samples: points,
@@ -1597,8 +1577,8 @@ function buildOrthogonal(
 function buildCurved(edge: EdgeItem, a: End, b: End, resolved: Resolved, lane: Lane, field: Field): Built {
   const sourceSide = resolved.sourceSide as PlanSide
   const targetSide = resolved.targetSide as PlanSide
-  const leave = sideNormal(a.shape, sourceSide)
-  const outward = sideNormal(b.shape, targetSide)
+  const leave = SIDE_NORMAL[sourceSide]
+  const outward = SIDE_NORMAL[targetSide]
   let start = attachPoint(a.shape, sourceSide, resolved.sourceAlong, b.shape)
   let end = attachPoint(b.shape, targetSide, resolved.targetAlong, a.shape)
   const via = waypointsOf(edge)
@@ -1673,12 +1653,11 @@ interface FaceEnd {
   vertical: boolean
 }
 
-function faceEnd(end: End, side: Side, along: Along, snap: boolean): FaceEnd {
+function faceEnd(end: End, side: Side, along: Along): FaceEnd {
   const { centre } = end.shape
   if (side === 'up') return { point: raise(centre, topAt(end, centre)), dir: UP, vertical: true }
   if (side === 'down') return { point: raise(centre, end.base), dir: DOWN, vertical: true }
-  const normal = sideNormal(end.shape, side)
-  const dir = snap ? snapToAxis(normal) : normal
+  const dir = SIDE_NORMAL[side]
   return { point: raise(attachPoint(end.shape, side, along), end.attach), dir: vec(dir.x, 0, dir.z), vertical: false }
 }
 
@@ -1752,9 +1731,8 @@ function faceCorners(source: FaceEnd, target: FaceEnd, via: readonly Vec2[], tar
 
 /** A connector with an explicit top or bottom face at one or both ends. */
 function buildWithFaces(edge: EdgeItem, a: End, b: End, resolved: Resolved): Built {
-  const orthogonal = edge.routing === 'orthogonal'
-  const source = faceEnd(a, resolved.sourceSide, resolved.sourceAlong, orthogonal)
-  const target = faceEnd(b, resolved.targetSide, resolved.targetAlong, orthogonal)
+  const source = faceEnd(a, resolved.sourceSide, resolved.sourceAlong)
+  const target = faceEnd(b, resolved.targetSide, resolved.targetAlong)
   const via = waypointsOf(edge)
   const sides = { sourceSide: resolved.sourceSide, targetSide: resolved.targetSide, heading: source.dir }
   const through = sloped([flatten(source.point), ...via, flatten(target.point)], source.point.y, target.point.y)
@@ -2299,11 +2277,11 @@ function groupOf(edge: EdgeItem, resolved: Resolved): string | null {
   const a = edge.source.nodeId
   const b = edge.target.nodeId
   if (a === b || waypointsOf(edge).length > 0) return null
-  // An end that was put somewhere stays there: such a connector takes no part in the lanes.
-  if (resolved.sourceAlong !== null || resolved.targetAlong !== null) return null
-  return a < b
-    ? `${a}\u0000${b}\u0000${resolved.sourceSide}\u0000${resolved.targetSide}`
-    : `${b}\u0000${a}\u0000${resolved.targetSide}\u0000${resolved.sourceSide}`
+  // An end that was put somewhere stays there, and its connector shares its sides with those alone that were
+  // put at the very same places: they would lie on one line from end to end, so each gets a lane beside it.
+  const source = `${resolved.sourceSide}\u0000${resolved.sourceAlong ?? ''}`
+  const target = `${resolved.targetSide}\u0000${resolved.targetAlong ?? ''}`
+  return a < b ? `${a}\u0000${b}\u0000${source}\u0000${target}` : `${b}\u0000${a}\u0000${target}\u0000${source}`
 }
 
 function sideKey(edge: EdgeItem, node: NodeItem, side: Side, along: Along): string | null {
@@ -2582,8 +2560,8 @@ function inTheAir(left: End, point: Vec3): End {
 }
 
 /**
- * The place along a side (-1 … 1) whose attachment point lies level with `local`, a point in the shape's own
- * coordinates: `sideAnchor` read backwards for the ONE side that is asked about, by its own answer for the far
+ * The place along a side (-1 … 1) whose attachment point lies level with `local`, a point from the shape's centre
+ * along the stage: `sideAnchor` read backwards for the ONE side that is asked about, by its own answer for the far
  * end of that side. (Which side a point of an outline belongs to is not asked of the point: the tip region of a
  * diamond and every point of a round outline are places of two sides at once.)
  */
@@ -2609,7 +2587,7 @@ function heldInLane(doc: ArchDocument, edge: EdgeItem, stays: 'source' | 'target
   if (edge.routing !== 'orthogonal' || !was || !isPlanSide(side)) return resolved
   if ((atSource ? resolved.sourceAlong : resolved.targetAlong) !== null || side !== (atSource ? was.sourceSide : was.targetSide)) return resolved
   const at = atSource ? was.points[0] : was.points[was.points.length - 1]
-  const along = levelWith(shape.outline, side, unrotateLocal(shape.node, at.x - shape.centre.x, at.z - shape.centre.z))
+  const along = levelWith(shape.outline, side, { x: at.x - shape.centre.x, z: at.z - shape.centre.z })
   return atSource ? { ...resolved, sourceAlong: along } : { ...resolved, targetAlong: along }
 }
 

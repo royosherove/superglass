@@ -112,9 +112,13 @@ the shape where work waits longest. Each number is held against the phase before
 
 The phases and the two fields of every shape and connector are part of the drawing's file. So are a phase's
 sentence of what it is about and the numbers it changes, as the example's "Scale" gives "Review" six at once: you
-write them in the file, and the app shows them under the roadmap's table (the sentence beside the phase's name,
-the changes under "Changed"). The fields and the rule: [Phases](ARCHITECTURE.md#430-phases) in ARCHITECTURE.md.
+write them in the file (the sentence also as `about` of the operation `setPhase`), and the app shows them under
+the roadmap's table (the sentence beside the phase's name, the changes under "Changed"). The fields and the rule:
+[Phases](ARCHITECTURE.md#430-phases) in ARCHITECTURE.md.
 
 The [outline](api.md#the-outline) names a drawing's phases, and a run takes one: `--phase` on the
-[command line](cli.md#factories-and-scenarios), `phase` on the [MCP server](mcp.md#tools). No operation names a
-phase: what an operation draws is there from the first phase.
+[command line](cli.md#factories-and-scenarios), `phase` on the [MCP server](mcp.md#tools). The operations
+[`setPhase`](api.md#setphase) and [`removePhase`](api.md#removephase) make, rename, reorder and remove phases, and
+`phase` and `until` on a shape or a connector say which phase it comes in with and which it is gone from: through
+the API, `superglass apply` and the MCP tool `apply_ops` alike. What an operation draws with neither is there
+from the first phase.

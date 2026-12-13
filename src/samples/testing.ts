@@ -1,5 +1,5 @@
 import { BASIC_KINDS, createDocument, createEdge, createLayer, createNode, KINDS } from '../model/defaults'
-import { HOME_LOOP_COLORS, putHomeLoop } from '../model/homeLoop'
+import { HOME_LOOP_COLORS, putHomeLoop, withMember } from '../model/homeLoop'
 import type { ArchDocument } from '../model/types'
 
 /**
@@ -88,6 +88,51 @@ export function playingHomeLoops(): ArchDocument {
     const edge = createEdge({ id: `e_${target.slice(2)}`, source: row[at], target })
     doc.edges[edge.id] = edge
   })
+  return doc
+}
+
+/**
+ * Four loops that each pass a third shape, between two shapes that stand 560 apart, and one loop of two shapes.
+ * Half-way along, the ring of such a loop lies about 135 from the line between its two shapes. "Check" stands on
+ * the ring of its loop, on the trip out (to a fiftieth of a unit, on the grid of 10); "Estimate" about 55 outside
+ * the ring of its loop, on the trip back; "Scan", a shape of the house with its name under it, about 65 inside, on
+ * the trip out; "Search" in a row with its two, on the trip back. Two connectors and a shape that starts work, so
+ * that the drawing plays.
+ */
+export function loopsThroughShapes(): ArchDocument {
+  const doc = createDocument('A loop through three shapes')
+  const ground = createLayer('Layer 1', 0, 'l_ground')
+  doc.layers = [ground]
+  doc.groundLayerId = ground.id
+  const shapes = [
+    ['n_write', 'Write', 0, 0],
+    ['n_check', 'Check', 340, -130],
+    ['n_merge', 'Merge', 560, 0],
+    ['n_plan', 'Plan', 900, 0],
+    ['n_estimate', 'Estimate', 1180, 190],
+    ['n_approve', 'Approve', 1460, 0],
+    ['n_build', 'Build', 0, 520],
+    ['n_scan', 'Scan', 280, 450, 'unit-tests'],
+    ['n_ship', 'Ship', 560, 520],
+    ['n_ask', 'Ask', 900, 520],
+    ['n_search', 'Search', 1180, 520],
+    ['n_answer', 'Answer', 1460, 520],
+  ] as const
+  for (const [id, label, x, z, concept] of shapes) doc.nodes[id] = createNode({ id, layerId: ground.id, x, z, label, ...(concept && { concept }) })
+  // Each loop with the shape that it passes right after its home, on the trip out, or right after its end, on the trip back.
+  const passing = [
+    ['h_merge', 'n_write', 'n_merge', 'n_check', 'n_write'],
+    ['h_approve', 'n_plan', 'n_approve', 'n_estimate', 'n_approve'],
+    ['h_ship', 'n_build', 'n_ship', 'n_scan', 'n_build'],
+    ['h_answer', 'n_ask', 'n_answer', 'n_search', 'n_answer'],
+  ] as const
+  passing.forEach(([id, home, end, passed, after], at) => putHomeLoop(doc, withMember({ id, home, end, color: HOME_LOOP_COLORS[at] }, passed, after)))
+  putHomeLoop(doc, { id: 'h_between', home: 'n_approve', end: 'n_answer', color: HOME_LOOP_COLORS[4] })
+  doc.nodes.n_merge.sim = { role: 'source', rate: 0.5 }
+  for (const [source, target] of [['n_merge', 'n_plan'], ['n_ship', 'n_ask']]) {
+    const edge = createEdge({ id: `e_${target.slice(2)}`, source, target })
+    doc.edges[edge.id] = edge
+  }
   return doc
 }
 

@@ -2,7 +2,7 @@ import { Matrix4, PerspectiveCamera, Vector3 } from 'three'
 import { describe, expect, it } from 'vitest'
 import { archAt, archHeights } from '../../geometry/homeLoopArch'
 import { layoutHomeLoops, ringPoint, shownSpans, wayBackOutside } from '../../geometry/homeLoopLayout'
-import { drawingOf, movedTo } from '../../geometry/testing/homeLoops'
+import { drawingOf, movedTo, passing } from '../../geometry/testing/homeLoops'
 import type { Placed } from '../../geometry/testing/homeLoops'
 import { mix } from '../../model/colors'
 import { createLayer, createNode } from '../../model/defaults'
@@ -1229,5 +1229,76 @@ describe('what travels round the loops of a sheaf while it plays', () => {
       })
     // About twice on a quiet machine: two points through the camera for a traveller.
     expect(frameOf(seen)).toBeLessThan(8 * frameOf(() => 0))
+  })
+})
+
+describe('the room of a loop that passes more shapes than its two', () => {
+  /** As many shapes as a loop may pass, each with its name under it, standing in turn far north of the line between its two and close to it: the line winds. */
+  const passed = Array.from({ length: LIMITS.loopMembers }, (_, at) => ({ id: `t${at}`, x: 200 + 160 * at, z: at % 2 === 0 ? -330 : -60 }))
+  const build = (through: boolean): ArchDocument => {
+    const doc = drawingOf(
+      [{ id: 'a', x: 0, z: -900 }, { id: 'b', x: 500, z: -900 }, { id: 'h', x: 0, z: 0 }, { id: 'e', x: 1300, z: 0 }, { id: 'c', x: 0, z: 900 }, { id: 'd', x: 500, z: 900 }, ...passed],
+      [['a', 'b'], ['h', 'e'], ['c', 'd']],
+    )
+    for (const { id, x, z } of passed) doc.nodes[id] = createNode({ id, layerId: doc.layers[0].id, concept: 'ephemeral-agent', x, z, label: 'Coding agent' })
+    return through ? passing(doc, 'h>e', 'h', passed.map(({ id }) => id)) : doc
+  }
+
+  it('a loop that passes as many shapes as a loop may on one trip, each with its name under it and standing so that the line winds, is written into its own room between two other loops of its sheaf: its line fits, nothing of it is written outside that room, and its two neighbours are to the number what they are beside a loop of two', () => {
+    for (const arched of [false, true]) {
+      const winding = build(true)
+      const [two, six] = [build(false), winding].map((doc) => {
+        const drawn = createHomeLoopSheaves()
+        drawn.take(loopsToDraw(doc, layoutHomeLoops(doc), 1, arched))
+        return drawn
+      })
+      expect([...six.sheaves.values()].map((sheaf) => sheaf.ids)).toEqual([['a>b', 'h>e', 'c>d']])
+      const stands = six.standing.get('h>e') as { firstPiece: number; pieces: number; shadows: number }
+      expect(stands.firstPiece).toBe(PIECES_ROOM)
+      // The line winds through six shapes and their names: its way out is a stretch more for each of them, and every piece is in its room.
+      const { wayOut } = shownSpans(layoutHomeLoops(winding).get('h>e')!, winding.nodes.h, winding.nodes.e)
+      expect(wayOut.length).toBeGreaterThan(LIMITS.loopMembers)
+      expect(stands.pieces).toBeGreaterThan(40)
+      expect(stands.pieces).toBeLessThan(PIECES_ROOM)
+      expect(stands.shadows).toBeLessThan(SHADOW_ROOM)
+      const sheaf = sheafOf(six, 'h>e')
+      // The arrays are whole rooms, and the loop after it begins where its room ends.
+      expect([sheaf.points.length % (PIECES_ROOM * PIECE_NUMBERS), sheaf.shadows.length % (SHADOW_ROOM * PIECE_NUMBERS), six.standing.get('c>d')?.firstPiece]).toEqual([0, 0, 2 * PIECES_ROOM])
+      expect(sheaf.shadows.length > 0).toBe(arched)
+      for (const id of ['a>b', 'c>d']) {
+        expect(roomOf(six, id)).toEqual(roomOf(two, id))
+        if (arched) expect(shadowOf(six, id)).toEqual(shadowOf(two, id))
+      }
+    }
+  })
+
+  it('through the switch between the views that loop stays in its room: at three moments of it, with either trip as the arch, every number of its sheaf is finite and its two neighbours are to the number what they are beside a loop of two', () => {
+    try {
+      for (const trip of ['wayOut', 'wayBack'] as const) {
+        standAsArch(trip)
+        for (const flat of [0.8, 0.5, 0.2]) {
+          const [two, six] = [build(false), build(true)].map((doc) => {
+            const drawn = createHomeLoopSheaves()
+            drawn.take(loopsToDraw(doc, layoutHomeLoops(doc), 1, true))
+            drawn.turn(flat)
+            return drawn
+          })
+          const sheaf = sheafOf(six, 'h>e')
+          expect([sheaf.points, sheaf.heads, sheaf.shadows, sheaf.shadowDistances].every((numbers) => numbers.every(Number.isFinite)), `${trip} at ${flat}`).toBe(true)
+          // The loop is turning: its line is higher than it lies and lower than it will stand.
+          expect(Math.max(...roomOf(six, 'h>e').slice(0, PIECES_ROOM * PIECE_NUMBERS).filter((_, at) => at % 3 === 1))).toBeGreaterThan(HOME_LOOP_LOOK.lift + 5)
+          for (const id of ['a>b', 'c>d']) {
+            expect(roomOf(six, id)).toEqual(roomOf(two, id))
+            expect(shadowOf(six, id)).toEqual(shadowOf(two, id))
+          }
+        }
+      }
+    } finally {
+      standAsArch('wayBack')
+    }
+  })
+
+  it('a loop has room for nine stretches a half and three more for each shape that it may pass, and its shadow for one half and two upright pieces', () => {
+    expect([PIECES_ROOM, SHADOW_ROOM]).toEqual([2 * (HOME_LOOP_LOOK.mostPieces - 1 + 9 + 3 * LIMITS.loopMembers), HOME_LOOP_LOOK.mostPieces - 1 + 9 + 3 * LIMITS.loopMembers + 2])
   })
 })

@@ -191,7 +191,7 @@ export interface EdgeEnd {
   /**
    * Where along the side the connector attaches, from -1 to 1 (see `sideAnchor` in geometry/outline.ts): 0 is
    * the middle; on the north and south sides -1 is the west end and 1 the east end; on the east and west sides
-   * -1 is the north end and 1 the south end, all in the shape's own frame (they turn with it).
+   * -1 is the north end and 1 the south end. The sides are those of the stage, however the shape is rotated.
    * Absent = the middle, or a lane of its own when several connectors share the side (the router spreads them).
    * Only read when `side` is n, s, e or w; the store drops it otherwise.
    */

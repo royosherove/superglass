@@ -2,17 +2,17 @@ import { archAt, archMiddle, archPoints, archSpan } from '../../geometry/homeLoo
 import type { ArchHeights, ArchSpan, LoopTrip } from '../../geometry/homeLoopArch'
 import { risenAt } from '../../geometry/homeLoopRise'
 import type { RisingWayBack } from '../../geometry/homeLoopRise'
-import { ringPoint, shownSpans } from '../../geometry/homeLoopLayout'
+import { ringPoint, ringRun, shownSpans } from '../../geometry/homeLoopLayout'
 import type { HomeLoopSpan, LaidHomeLoop } from '../../geometry/homeLoopLayout'
 import { mix } from '../../model/colors'
-import type { Color, NodeItem, Vec3 } from '../../model/types'
+import type { Color, NodeItem, Vec2, Vec3 } from '../../model/types'
 import type { HeadPlacement } from '../edges/layout'
 import { arrowSize, dashPattern, headThickness } from '../edges/look'
 import type { DashPattern } from '../edges/look'
 import { tintOn } from '../edges/tint'
 import { archedTrip } from './arched'
 
-/** How a loop is drawn on its layer: a line along what of its ellipse is shown and two arrowheads, in world units. */
+/** How a loop is drawn on its layer: a line along what of it is shown and two arrowheads, in world units. */
 export const HOME_LOOP_LOOK = {
   /** The line's width. */
   width: 2.5,
@@ -81,22 +81,31 @@ export const HOME_LOOP_TRAVEL = {
   longestFrame: 0.1,
 } as const
 
-/** The length of the ring of a loop as the flat view draws it, both halves: near enough the outline of its ellipse. */
-export function ringLength(laid: Pick<LaidHomeLoop, 'rx' | 'ry'>): number {
-  return 2 * Math.PI * Math.sqrt((laid.rx * laid.rx + laid.ry * laid.ry) / 2)
+/** What says how long the line of a loop is: its ellipse, and how it is bent where it passes more shapes than its two. */
+type Measured = Pick<LaidHomeLoop, 'rx' | 'ry' | 'bend'>
+
+/**
+ * The length of the line of a loop as the flat view draws it, both halves: near enough the outline of its ellipse,
+ * and of a loop that passes more shapes than its two as many times that as its line is longer for going to them
+ * (`bend.longer`).
+ */
+export function ringLength(laid: Measured): number {
+  const ellipse = 2 * Math.PI * Math.sqrt((laid.rx * laid.rx + laid.ry * laid.ry) / 2)
+  return laid.bend ? ellipse * laid.bend.longer : ellipse
 }
 
 /** The straight pieces of one half of the loop. */
-export function piecesOfHalf(laid: Pick<LaidHomeLoop, 'rx' | 'ry'>): number {
+export function piecesOfHalf(laid: Measured): number {
   return Math.max(HOME_LOOP_LOOK.leastPieces, Math.min(HOME_LOOP_LOOK.mostPieces, Math.round(ringLength(laid) / 2 / HOME_LOOP_LOOK.pieceLength)))
 }
 
 /**
- * The seconds that a lap of a loop takes at speed 1, by the length of its ring alone, the same in both views. A
- * shorter loop is round sooner and its arrowheads run faster along their line. Only a ring so short or so long
- * that the least or the most holds its lap may run slower along its line than a longer one.
+ * The seconds that a lap of a loop takes at speed 1, by the length of its line alone (`ringLength`: as it lies
+ * through the shapes that it passes), the same in both views. A shorter loop is round sooner and its arrowheads
+ * run faster along their line. Only a line so short or so long that the least or the most holds its lap may run
+ * slower along its line than a longer one.
  */
-export function lapSecondsOf(laid: Pick<LaidHomeLoop, 'rx' | 'ry'>): number {
+export function lapSecondsOf(laid: Measured): number {
   const { lapSeconds, lapLength, lapPower, leastLap, mostLap } = HOME_LOOP_TRAVEL
   const seconds = lapSeconds * (ringLength(laid) / lapLength) ** lapPower
   // A length that is no number takes the least, as one of no length.
@@ -123,14 +132,16 @@ export function spanSegments(laid: LaidHomeLoop, spans: readonly HomeLoopSpan[],
   })
 }
 
+/** Where the way the line runs is written for the arrowhead that is being stood: a frame makes nothing. */
+const running: Vec2 = { x: 0, z: 0 }
+
 /**
  * Stands an arrowhead with its tip on the loop at the angle `a`, at height `y`, pointing the way the loop runs
  * there: the direction its point moves in as the angle grows. Returns how far the line runs there for each unit
  * of the angle.
  */
 function standOnRing(head: HeadPlacement, laid: LaidHomeLoop, a: number, y: number): number {
-  const dx = -laid.along.x * laid.rx * Math.sin(a) + laid.across.x * laid.ry * Math.cos(a)
-  const dz = -laid.along.z * laid.rx * Math.sin(a) + laid.across.z * laid.ry * Math.cos(a)
+  const { x: dx, z: dz } = ringRun(laid, a, running)
   const run = Math.hypot(dx, dz)
   const point = ringPoint(laid, a)
   head.at.x = point.x
@@ -156,14 +167,49 @@ const MIDDLE_BACK = 2.5 * Math.PI
 /**
  * The angle at which the arrowhead of a half of the ring has its tip: a little past the middle of the half
  * (`middle`), so that the head lies about the middle. Null where the line is not drawn under the whole of it
- * (`shown`: the stretches of that half), and on a loop too short for arrowheads.
+ * (`shown`: the stretches of that half), and on a loop too short for arrowheads. A half that passes more shapes
+ * than its two has it on its last stretch (`lastStretchHeadAngle`).
  */
 function ringHeadAngle(laid: LaidHomeLoop, middle: number, shown: readonly HomeLoopSpan[]): number | null {
   if (laid.rx < HOME_LOOP_LOOK.leastHeadRx) return null
+  const passed = middle === MIDDLE_OUT ? laid.bend?.out : laid.bend?.back
+  if (passed && passed.length > 0) return lastStretchHeadAngle(laid, shown)
   const a = middle + HOME_LOOP_LOOK.headAhead / laid.rx
   // About the middle of a half the line runs `rx` for each unit of the angle: the head's foot is its length back.
   const foot = a - HEAD.length / laid.rx
   return shown.some((span) => span.from <= foot && a <= span.to) ? a : null
+}
+
+/** How far the line of a loop runs over a stretch of it, along a few straight pieces. */
+function stretchLength(laid: LaidHomeLoop, { from, to }: HomeLoopSpan): number {
+  const PIECES = 8
+  let length = 0
+  let before = ringPoint(laid, from)
+  for (let piece = 1; piece <= PIECES; piece++) {
+    const point = ringPoint(laid, from + ((to - from) * piece) / PIECES)
+    length += Math.hypot(point.x - before.x, point.z - before.z)
+    before = point
+  }
+  return length
+}
+
+/**
+ * The angle at which the arrowhead of a half that passes more shapes than its two has its tip: a little past the
+ * middle of its last stretch, the one that runs into the shape where the half ends, so that one arrowhead still
+ * says which way the whole half runs. Where that stretch is shorter than two arrowheads it stands on the stretch
+ * before; null where no stretch has the room.
+ */
+function lastStretchHeadAngle(laid: LaidHomeLoop, shown: readonly HomeLoopSpan[]): number | null {
+  for (let at = shown.length - 1; at >= 0; at--) {
+    const stretch = shown[at]
+    if (stretchLength(laid, stretch) < 2 * HEAD.length) continue
+    const middle = (stretch.from + stretch.to) / 2
+    const { x, z } = ringRun(laid, middle, running)
+    const run = Math.hypot(x, z)
+    const a = middle + HOME_LOOP_LOOK.headAhead / run
+    if (stretch.from <= a - HEAD.length / run && a <= stretch.to) return a
+  }
+  return null
 }
 
 /** An arrowhead that lies flat on the ring with its tip at this angle, at height `y`; none where the angle is null. */

@@ -66,8 +66,8 @@ const KU = `ku: ${c('c4-deployment-node')} -> ${c('azure-kubernetes-service')}`
 /** A WHOLE LABEL and two typings on the way to it, in the classic UI's list of Basic alone, where a resource of AWS led that is named with the same words: Classic Load Balancer. */
 const LOAD_BALANCER = ['balancer', 'load balance', 'load balancer'].map((typed) => `${typed}: ${c('aws-res-elastic-load-balancing-classic-load-balancer')} -> ${c('azure-load-balancer')}`)
 
-/** A WHOLE LABEL of Google Cloud services, “Cloud CDN”, where the C4 deployment node led, found by a word of its hint and letters of its name: Cloudflare CDN leads, as for “cdn”. */
-const CLOUD_CDN = `cloud cdn: ${c('c4-deployment-node')} -> ${c('cloudflare-cdn')}`
+/** A WHOLE LABEL of Google Cloud services, “Cloud CDN”, where the C4 deployment node led, found by a word of its hint and letters of its name: the label leads to its own shape, Google Cloud CDN, though “cdn” is Cloudflare CDN's own word. */
+const CLOUD_CDN = `cloud cdn: ${c('c4-deployment-node')} -> ${c('gcp-cloud-cdn')}`
 /** ON THE WAY TO “cloud dns”, where the C4 deployment node led, found by a word of its hint and letters of its name. */
 const CLOUD_DN = `cloud dn: ${c('c4-deployment-node')} -> ${c('gcp-cloud-dns')}`
 /** ON THE WAY TO “cloud pub/sub”, where Public subnet led, found by the name of its pack and its own begun name. */
@@ -257,6 +257,8 @@ const WITHIN_THE_PACK: Record<'inTheLists' | 'inBasicToo' | 'inTheLibrary', Reco
     'cloudflare-durable-objects': ['cloudflare co'],
     'cloudflare-d1': ['cloud sq', 'cloud sql'],
     'cloudflare-dns': ['cloud dn', 'cloud dns', 'cloudflare n', 'cloudflare s'],
+    // “cloud cdn” is the whole label of Google Cloud CDN: it leads to its own shape, where Cloudflare CDN led by the word that is its own.
+    'cloudflare-cdn': ['cloud cdn'],
     'cloudflare-load-balancing': [
       ...['cloud loa', 'cloud load', 'cloud load b', 'cloud load ba', 'cloud load bal', 'cloud load bala', 'cloud load balan', 'cloud load balanc'],
       ...['cloud load balanci', 'cloud load balancin', 'cloud load balancing', 'cloudflare i'],
@@ -277,7 +279,8 @@ const WITHIN_THE_PACK: Record<'inTheLists' | 'inBasicToo' | 'inTheLibrary', Reco
     'cloudflare-d1': ['cloud sq', 'cloud sql', 'cloudflare d'],
     // "key v" and "key va" are on the way to Key Vault, a shape of Azure services, which came later.
     'cloudflare-kv': ['cloudflare v', 'key v', 'key va'],
-    'cloudflare-cdn': ['cloudflare n', 'cloudflare ne'],
+    // “cloud cdn” is the whole label of Google Cloud CDN: the Library lights that shape, where it lit Cloudflare CDN by the word that is its own.
+    'cloudflare-cdn': ['cloud cdn', 'cloudflare n', 'cloudflare ne'],
     'cloudflare-load-balancing': ['cloudflare ac'],
     'cloudflare-waf': ['cloud fir', 'cloud fire', 'cloudflare a', 'cloudflare acc', 'cloudflare acce', 'cloudflare acces', 'cloudflare access', 'cloudflare h'],
     'cloudflare-tunnel': [

@@ -63,6 +63,8 @@ const DRAWING: ArchDocument = applyOps(createDocument('Plain'), [
   { op: 'setWorkKind', id: 'tax-form', name: 'Tax form' },
   { op: 'setDecision', title: 'Kept', why: 'It was agreed.', shapes: ['a'] },
   { op: 'setDecision', title: 'Later' },
+  { op: 'setPhase', name: 'Pilot' },
+  { op: 'setPhase', name: 'Scale' },
   { op: 'setScenario', scenario: 'A day', steps: [{ hop: 'ab', say: 'one' }], whatIfs: [{ name: 'Two at B', changes: [{ shape: 'b', set: { workers: 2 } }] }] },
   { op: 'setMovie', movie: 'Film', run: 'A day', make: 'auto' },
 ]).doc
@@ -74,19 +76,21 @@ const EXAMPLES: Record<OpName, Sent[]> = {
   removeLayer: [{ layer: 'top' }],
   mergeLayers: [{ layers: ['top', 'Layer 1'], into: 'Layer 1' }],
   addShape: [
+    { label: 'Comes later', phase: 'Scale' }, { label: 'Leaves', until: 'Scale' },
     { id: 'd', label: 'D', factory: { facts: { model: 'small' }, outcomes: { passed: 0.9, failed: 0.1 } }, style: {}, flow: {}, mark: { color: '#cc79a7' }, position: { x: 1, z: 1 }, size: {} },
     // No label: the figure's name is the shape's label.
     { id: 'p', parts: FIGURE },
   ],
   updateShape: [
+    { shape: 'a', phase: 'Scale' }, { shape: 'b', until: 'Scale' },
     { shape: 'a', label: 'Again', factory: { facts: { model: 'small' }, outcomes: { passed: 0.9, failed: 0.1 } }, style: {}, flow: {}, mark: { color: '#cc79a7' }, position: { x: 1, z: 1 }, size: {} },
     { shape: 'g', parts: FIGURE },
   ],
-  updateWhere: [{ shapes: { label: 'A', among: ['a', 'b'], not: { among: ['b'], not: { among: ['c'] } } }, set: { locked: true, factory: { facts: { model: 'small' }, outcomes: { passed: 0.9, failed: 0.1 } }, flow: {}, mark: { color: '#cc79a7' }, size: {}, style: {} } }],
+  updateWhere: [{ shapes: { label: 'A', among: ['a', 'b'], not: { among: ['b'], not: { among: ['c'] } } }, set: { phase: 'Scale', locked: true, factory: { facts: { model: 'small' }, outcomes: { passed: 0.9, failed: 0.1 } }, flow: {}, mark: { color: '#cc79a7' }, size: {}, style: {} } }],
   removeShape: [{ shape: 'a' }],
   moveToLayer: [{ shapes: ['a'], layer: 'top' }],
-  connect: [{ id: 'ba', from: 'b', to: 'a', label: 'back', factory: {}, flow: {}, style: {}, waypoints: [{ x: 1, z: 1 }] }],
-  updateConnector: [{ connector: 'ab', label: 'on', factory: {}, flow: {}, style: {}, waypoints: [{ x: 1, z: 1 }] }],
+  connect: [{ from: 'b', to: 'a', phase: 'Scale' }, { id: 'ba', from: 'b', to: 'a', label: 'back', factory: {}, flow: {}, style: {}, waypoints: [{ x: 1, z: 1 }] }],
+  updateConnector: [{ connector: 'ab', until: 'Scale' }, { connector: 'ab', label: 'on', factory: {}, flow: {}, style: {}, waypoints: [{ x: 1, z: 1 }] }],
   removeConnector: [{ connector: 'ab' }],
   addLoop: [{ id: 'hba', home: 'b', end: 'a', color: '#cc79a7' }],
   updateLoop: [{ loop: 'hab', color: '#cc79a7' }, { loop: { home: 'a', end: 'b' }, reverse: true }],
@@ -137,6 +141,8 @@ const EXAMPLES: Record<OpName, Sent[]> = {
     { decision: 'D1', state: 'replaced', replacedBy: 'D2' },
   ],
   removeDecision: [{ decision: 'D1' }],
+  setPhase: [{ name: 'Trial', about: 'Ten customers try it.', index: 0 }, { phase: 'Pilot', name: 'First customers' }, { name: 'pilot' }],
+  removePhase: [{ phase: 'Pilot' }, { phase: 'Scale', into: 'before' }],
 }
 
 /** Fields that the walk does not enter, each with its reason. */
@@ -171,6 +177,8 @@ const KEPT: readonly string[] = [
   'setDecision why',
   'setMovie movie',
   'setMovie name',
+  'setPhase about',
+  'setPhase name',
   'setScenario about',
   'setScenario addStep.hops[].label',
   'setScenario addStep.notes',
@@ -214,7 +222,7 @@ const KEPT: readonly string[] = [
  * The walk's figures. A field is a place where the marked text was laid: a field that an operation looked at, a
  * text that an example sends, or the names of a map inside an example; the place in a list is left out.
  */
-const FIGURES = { found: 770, refused: 707, nothingKept: 6, kept: KEPT.length }
+const FIGURES = { found: 798, refused: 733, nothingKept: 6, kept: KEPT.length }
 
 const peeked = vi.spyOn(Fields.prototype, 'peek')
 const asked = vi.spyOn(Fields.prototype, 'wrote')

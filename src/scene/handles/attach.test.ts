@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { nodeFootprint, pointInOutline, sideAnchor } from '../../geometry/outline'
+import { nodeFootprint, pointInOutline, sideAnchor, standingOutline } from '../../geometry/outline'
 import type { CompassSide } from '../../geometry/outline'
 import { getRoutes, ROUTE_METRICS } from '../../geometry/routing'
 import { createDocument, createEdge, createNode } from '../../model/defaults'
@@ -253,23 +253,25 @@ describe('the two ends of a side hold an end as its middle does', () => {
   })
 })
 
+/** The way out of each side. */
+const OUT = { n: { x: 0, z: -1 }, e: { x: 1, z: 0 }, s: { x: 0, z: 1 }, w: { x: -1, z: 0 } } as const
+
 describe('rotated shapes', () => {
-  it('reads the point in the shape\'s own frame: sides turn with the shape', () => {
-    // A quarter turn clockwise: the shape's own north side now faces east, its east side south.
+  it('reads the shape as it stands: a side is a side of the stage, however the shape is rotated', () => {
     const turned = box({ rotation: 90 })
-    // On screen it is 120 wide and 200 deep: x 240 … 360, z 0 … 200.
+    // After a quarter turn it stands 120 wide and 200 deep: x 240 … 360, z 0 … 200.
     const east = attachmentAt(turned, { x: 355, z: 150 }, SNAP)
-    expect(east).toEqual({ side: 'n', offset: 0.51 })
+    expect(east).toEqual({ side: 'e', offset: 0.51 })
     const south = attachmentAt(turned, { x: 330, z: 195 }, SNAP)
-    expect(south).toEqual({ side: 'e', offset: -0.51 })
+    expect(south).toEqual({ side: 's', offset: 0.51 })
     const west = attachmentAt(turned, { x: 245, z: 40 }, SNAP)
-    expect(west).toEqual({ side: 's', offset: -0.612 })
+    expect(west).toEqual({ side: 'w', offset: -0.612 })
     const north = attachmentAt(turned, { x: 270, z: 5 }, SNAP)
-    expect(north).toEqual({ side: 'w', offset: 0.51 })
+    expect(north).toEqual({ side: 'n', offset: -0.51 })
     expect(attachmentAt(turned, { x: 300, z: 100 }, SNAP)).toEqual({ side: 'auto' })
-    // Outside the unturned box but inside the turned one, 20 in from its edge at z = 0 (its own west side, which
-    // faces north now): it is the turned one that counts, and the end stands on that side.
-    expect(attachmentAt(turned, { x: 300, z: 20 }, SNAP)).toEqual({ side: 'w', offset: 0 })
+    // Outside the unturned box but inside the turned one, 20 in from its edge at z = 0: it is the box as it
+    // stands that counts, and the end stands on its north side.
+    expect(attachmentAt(turned, { x: 300, z: 20 }, SNAP)).toEqual({ side: 'n', offset: 0 })
     expect(landsAt(turned, east, { x: 360, z: 150 })).toBeLessThan(0.11)
     expect(landsAt(turned, south, { x: 330, z: 200 })).toBeLessThan(0.11)
   })
@@ -286,11 +288,16 @@ describe('rotated shapes', () => {
         const world = rotateLocal(turned, lx, lz)
         const point = { x: turned.position.x + world.x, z: turned.position.z + world.z }
         const found = attachmentAt(turned, point, FREE)
-        expect(found.side).toBe(want)
-        // The end lands on the outline straight out from the pointer.
-        const along = want === 'n' || want === 's'
-        const onEdge = rotateLocal(turned, along ? lx : Math.sign(lx) * 100, along ? Math.sign(lz) * 60 : lz)
-        expect(landsAt(turned, found, { x: turned.position.x + onEdge.x, z: turned.position.z + onEdge.z })).toBeLessThan(0.11)
+        // The side of the stage is one that this edge of the turned box faces.
+        const edgeFaces = rotateLocal(turned, OUT[want].x, OUT[want].z)
+        expect(found.side).not.toBe('auto')
+        if (found.side !== 'auto') expect(OUT[found.side].x * edgeFaces.x + OUT[found.side].z * edgeFaces.z).toBeGreaterThan(0)
+        if (found.side === 'auto') continue
+        // The end lands on that edge of the turned box, level with the pointer or straight above or below it.
+        const lands = attachmentPoint(turned, found.side, found.offset)
+        const own = unrotateLocal(turned, lands.x - turned.position.x, lands.z - turned.position.z)
+        expect(want === 'n' || want === 's' ? Math.abs(own.z) : Math.abs(own.x)).toBeCloseTo(want === 'n' || want === 's' ? 60 : 100, 6)
+        expect(Math.abs(found.side === 'n' || found.side === 's' ? lands.x - point.x : lands.z - point.z)).toBeLessThan(0.11)
       }
       expect(attachmentAt(turned, turned.position, SNAP)).toEqual({ side: 'auto' })
     }
@@ -389,11 +396,12 @@ describe('shapes that are not rectangles', () => {
     expect(pointInOutline(outline, { x: 44, z: -44 })).toBe(false)
     expect(side(attachmentAt(robot, { x: 44, z: -44 }, SNAP))).not.toBe('auto')
 
-    // Turned a quarter, the picture's east side faces south.
+    // Turned a quarter, the side of the picture that was east faces south: the same place of it is on the south
+    // side of the stage now, as far towards the west as it was towards the south.
     const turned = createNode({ id: 't', layerId: 'l', artSvg: ROBOT, x: 200, z: 0, rotation: 90 })
     const turnedEast = attachmentAt(turned, { x: 200 - 14, z: east.x - 4 }, FREE)
-    expect(turnedEast).toEqual(onEast)
-    const world = attachmentPoint(turned, 'e', offsetOf(turnedEast))
+    expect(turnedEast).toEqual({ side: 's', offset: -offsetOf(onEast) })
+    const world = attachmentPoint(turned, 's', offsetOf(turnedEast))
     const back = unrotateLocal(turned, world.x - 200, world.z)
     expect(back.x).toBeCloseTo(at.x, 6)
     expect(back.z).toBeCloseTo(at.z, 6)
@@ -460,15 +468,14 @@ describe('the local form and the helpers around the rule', () => {
     }
   })
 
-  it('attachmentPoint is sideAnchor put into the world', () => {
-    const outline = nodeFootprint(node)
+  it('attachmentPoint is sideAnchor of the shape as it stands, at its place on the stage', () => {
+    const outline = standingOutline(node)
     for (const s of ['n', 'e', 's', 'w'] as CompassSide[]) {
       for (const offset of [-1, -0.4, 0, 0.75, 1]) {
-        const local = sideAnchor(outline, s, offset)
-        const turned = rotateLocal(node, local.x, local.z)
+        const stands = sideAnchor(outline, s, offset)
         const world = attachmentPoint(node, s, offset)
-        expect(world.x).toBeCloseTo(node.position.x + turned.x, 9)
-        expect(world.z).toBeCloseTo(node.position.z + turned.z, 9)
+        expect(world.x).toBeCloseTo(node.position.x + stands.x, 9)
+        expect(world.z).toBeCloseTo(node.position.z + stands.z, 9)
       }
     }
   })
@@ -492,7 +499,7 @@ describe('the local form and the helpers around the rule', () => {
 
 describe('the name written under a shape', () => {
   /** A picture with its name underneath, a box to connect it to, and a connector whose target end is on the picture. */
-  function named(end: { side: 's'; offset: number }, patch: Partial<Parameters<typeof createNode>[0]> = {}) {
+  function named(end: { side: 's' | 'w'; offset: number }, patch: Partial<Parameters<typeof createNode>[0]> = {}) {
     const doc = createDocument('t')
     const layerId = doc.layers[0].id
     const robot = createNode({ id: 'robot', layerId, artSvg: ROBOT, x: 60, z: 0, label: 'Robot', ...patch })
@@ -518,8 +525,8 @@ describe('the name written under a shape', () => {
     }
   })
 
-  it('turns with the shape', () => {
-    const { robot, local } = named({ side: 's', offset: 0.2 }, { rotation: 90 })
+  it('still turns with its shape: under a shape turned a quarter it lies to the west, and an end on the west starts beyond it', () => {
+    const { robot, local } = named({ side: 'w', offset: 0.2 }, { rotation: 90 })
     expect(local.z).toBeCloseTo(nameRoom(robot, ROUTE_METRICS.captionClear)!.bottom, 6)
   })
 

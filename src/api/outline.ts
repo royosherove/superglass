@@ -19,6 +19,7 @@ import { connectorRunNotes, scenarioOutline, shapeRunNotes } from './factoryText
 import { homeLoopLine } from './homeLoopSaid'
 import { quotedWhole, sayShapeInside } from './labelSaid'
 import { farEndSaid, logicNoted } from './loopSaid'
+import { ADD_A_PHASE } from './phases'
 
 /**
  * A document as text: compact enough to hand to a language model, plain enough to read in a terminal.
@@ -26,6 +27,7 @@ import { farEndSaid, logicNoted } from './loopSaid'
  *   Diagram "Checkout" (document d_k3x9q2ab)
  *   2 layers, 3 shapes, 2 connectors
  *   Settings: shape theme tiles, background #0f2440, grid 20, layer spacing 240
+ *   Phases: none. To add one, apply the operation setPhase with a "name".
  *
  *   Layer "Services" (l2) top, 2 shapes
  *     n1 "API gateway" [gateway, hexagon] at 0,0
@@ -48,8 +50,9 @@ import { farEndSaid, logicNoted } from './loopSaid'
  * properties were set (`in a run: 6 at once, 50 min`), a connector that is not a plain hand-off (`call x8`,
  * `on failed`), and at the end the document's scenarios with their numbered steps.
  *
- * A drawing with phases names them behind its settings, in their order, each by its id and its name; a shape
- * or a connector that is not there in every phase says which it comes in with and which it is gone from:
+ * A drawing with phases names them behind its settings, in their order, each by its id and its name, where a
+ * drawing with none says how to add one; a shape or a connector that is not there in every phase says which it
+ * comes in with and which it is gone from:
  *
  *   Phases: p1 "Today", p2 "Pilot"
  *     n4 "Reviewer agent" [agent, roundedBox] at 280,0, comes in with p2
@@ -61,8 +64,8 @@ import { farEndSaid, logicNoted } from './loopSaid'
  *       led to from outside by e12 from n3 "Source control" (through n7 "CI pipeline")
  *       leads outside by e15 to n9 "Unit tests" (through n7 "CI pipeline")
  *
- * Layers are listed top to bottom, the way the stack looks. Every id shown can be used in an operation, but a
- * phase's: a run takes that one as its `phase`.
+ * Layers are listed top to bottom, the way the stack looks. Every id shown can be used in an operation; a
+ * phase's is also what a run takes as its `phase`.
  * Positions are the centre of a shape on its layer (x to the right, z down the page).
  */
 
@@ -264,7 +267,7 @@ export function describeDocument(doc: ArchDocument): string {
     counts.join(', '),
     `Settings: shape theme ${shapeThemeOf(flat)}, background ${flat.settings.background}, grid ${number(flat.settings.gridSize)}, layer spacing ${number(flat.settings.layerSpacing)}`,
     // At the head: whoever reads the outline cut at a bound loses what stands last.
-    ...(phases.length > 0 ? [`Phases: ${phases.map((phase) => `${phase.id} ${quotedWhole(phase.name)}`).join(', ')}`] : []),
+    phases.length > 0 ? `Phases: ${phases.map((phase) => `${phase.id} ${quotedWhole(phase.name)}`).join(', ')}` : `Phases: none. ${ADD_A_PHASE}`,
     // Whoever comes later learns of the mark here: the findings about running the drawing rest (src/factory/picture.ts).
     ...(notMeantToRun(flat) ? [MARKED_LINE] : []),
     '',

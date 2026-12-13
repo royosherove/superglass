@@ -176,7 +176,9 @@ describe('parseDocument leaves a sound document alone', () => {
   })
 
   it('the same document as JSON text, with or without a byte-order mark', () => {
-    for (const text of [JSON.stringify(FULL), `\ufeff${JSON.stringify(FULL)}`, `\n  ${JSON.stringify(FULL, null, 4)}\n`]) {
+    // As a file holds it: a text that this build saved says of which kind the sides of its connectors are.
+    const saved = JSON.parse(serializeDocument(FULL)) as unknown
+    for (const text of [JSON.stringify(saved), `\ufeff${JSON.stringify(saved)}`, `\n  ${JSON.stringify(saved, null, 4)}\n`]) {
       const result = parseDocument(text)
       expect(result.warnings).toEqual([])
       expect(result.doc).toEqual(FULL)

@@ -91,6 +91,8 @@ const PLAIN: ArchDocument = (() => {
     { op: 'setWorkKind', id: 'tax-form', name: 'Tax form' },
     { op: 'setDecision', title: 'Kept', why: 'It was agreed.', shapes: ['a'] },
     { op: 'setDecision', title: 'Later' },
+    { op: 'setPhase', name: 'Pilot' },
+    { op: 'setPhase', name: 'Scale' },
     { op: 'setScenario', scenario: 'A day', about: 'An ordinary day', steps: [{ hop: 'ab', say: 'one', title: 'One', notes: 'aside' }], starts: [{ at: 'a', label: 'Morning' }], whatIfs: [{ name: 'Two at B', about: 'why', changes: [{ shape: 'b', set: { workers: 2 }, say: 'more hands' }] }] },
   ])
   // The run is kept before the movie is made: keeping a run writes the drawing's factory part anew.
@@ -110,6 +112,7 @@ const EXAMPLES: Record<OpName, Sent[]> = {
   removeLayer: [{ layer: 'top' }],
   mergeLayers: [{ layers: ['top', 'Layer 1'], into: 'Layer 1' }],
   addShape: [
+    { label: 'Comes later', phase: 'Scale' }, { label: 'Leaves', until: 'Scale' },
     { id: 'd', label: 'D', factory: { facts: { model: 'small' }, outcomes: { passed: 0.9, failed: 0.1 } }, style: {}, flow: {}, mark: { color: '#cc79a7' }, position: { x: 1, z: 1 }, size: {} },
     // No label: the figure's name is the shape's label.
     { id: 'p', parts: FIGURE },
@@ -118,15 +121,16 @@ const EXAMPLES: Record<OpName, Sent[]> = {
     { id: 'd', label: 'D', in: 'Zone' },
   ],
   updateShape: [
+    { shape: 'a', phase: 'Scale' }, { shape: 'b', until: 'Scale' },
     { shape: 'a', label: 'Again', factory: { facts: { model: 'small' }, outcomes: { passed: 0.9, failed: 0.1 } }, style: {}, flow: {}, mark: { color: '#cc79a7' }, position: { x: 1, z: 1 }, size: {} },
     { shape: 'g', parts: FIGURE },
     { shape: 'b', in: 'Zone' },
   ],
-  updateWhere: [{ shapes: { label: 'A', among: ['a', 'b'], not: { among: ['b'], not: { among: ['c'] } } }, set: { locked: true, factory: { facts: { model: 'small' }, outcomes: { passed: 0.9, failed: 0.1 } }, flow: {}, mark: { color: '#cc79a7' }, size: {}, style: {} } }],
+  updateWhere: [{ shapes: { label: 'A', among: ['a', 'b'], not: { among: ['b'], not: { among: ['c'] } } }, set: { phase: 'Scale', locked: true, factory: { facts: { model: 'small' }, outcomes: { passed: 0.9, failed: 0.1 } }, flow: {}, mark: { color: '#cc79a7' }, size: {}, style: {} } }],
   removeShape: [{ shape: 'a' }, { shape: 'c' }],
   moveToLayer: [{ shapes: ['a'], layer: 'top' }],
-  connect: [{ id: 'ba', from: 'b', to: 'a', label: 'back', factory: {}, flow: {}, style: {}, waypoints: [{ x: 1, z: 1 }] }],
-  updateConnector: [{ connector: 'ab', label: 'on', factory: {}, flow: {}, style: {}, waypoints: [{ x: 1, z: 1 }] }],
+  connect: [{ from: 'b', to: 'a', phase: 'Scale' }, { id: 'ba', from: 'b', to: 'a', label: 'back', factory: {}, flow: {}, style: {}, waypoints: [{ x: 1, z: 1 }] }],
+  updateConnector: [{ connector: 'ab', until: 'Scale' }, { connector: 'ab', label: 'on', factory: {}, flow: {}, style: {}, waypoints: [{ x: 1, z: 1 }] }],
   removeConnector: [{ connector: 'ab' }],
   addLoop: [{ id: 'hba', home: 'b', end: 'a', color: '#cc79a7' }],
   updateLoop: [{ loop: 'hab', color: '#cc79a7' }, { loop: { home: 'a', end: 'b' }, reverse: true }],
@@ -180,6 +184,8 @@ const EXAMPLES: Record<OpName, Sent[]> = {
     { decision: 'D1', state: 'replaced', replacedBy: 'D2' },
   ],
   removeDecision: [{ decision: 'D1' }],
+  setPhase: [{ name: 'Trial', about: 'Ten customers try it.', index: 0 }, { phase: 'Pilot', name: 'First customers' }, { name: 'pilot' }],
+  removePhase: [{ phase: 'Pilot' }, { phase: 'Scale', into: 'before' }],
 }
 
 /**
@@ -432,11 +438,12 @@ const NAMES: readonly string[] = [
   'layers[].name',
   'name',
   'nodes.{}.label',
+  'phases[].name',
   'views[].name',
 ]
 
 /** How many fields the walk finds: a field that an operation looked at, a text that an example sends, or the names of a map inside an example. */
-const FIELDS = 771
+const FIELDS = 799
 
 /**
  * The sentences that the walk finds breaking the rule, each told by words of its own: where it is written, the

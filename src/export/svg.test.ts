@@ -1,9 +1,8 @@
 // @vitest-environment jsdom
 import { beforeAll, describe, expect, it } from 'vitest'
 import { parseArtwork } from '../art'
-import { nodeFootprint, sideAnchor } from '../geometry/outline'
+import { sideAnchor, standingOutline } from '../geometry/outline'
 import { createDocument, createEdge, createLayer, createNode, KINDS } from '../model/defaults'
-import { rotateLocal } from '../model/geometry'
 import type { ArchDocument } from '../model/types'
 import { loadSample } from '../samples'
 import { useDoc } from '../store/docStore'
@@ -712,12 +711,11 @@ describe('connector ends put somewhere along a side', () => {
     source.edges.ac = createEdge({ id: 'ac', source: 'a', sourceSide: 's', sourceOffset: -0.6, target: 'c', targetSide: 'w', targetOffset: 0.5, style: { arrowEnd: 'none' } })
     const flat = buildFlatDiagram(source)
     const connector = (id: string) => flat.layers[0].connectors.find((c) => c.id === id)!
-    /** Where an end attaches on the page: the anchor in the shape's own frame, turned and moved with the shape. */
+    /** Where an end attaches on the page: on the outline of the shape as it stands, from its side of the page. */
     const anchor = (id: string, side: 'n' | 'e' | 's' | 'w', offset: number) => {
       const node = source.nodes[id]
-      const local = sideAnchor(nodeFootprint(node), side, offset)
-      const turned = rotateLocal(node, local.x, local.z)
-      return { x: node.position.x + turned.x, y: node.position.z + turned.z }
+      const stands = sideAnchor(standingOutline(node), side, offset)
+      return { x: node.position.x + stands.x, y: node.position.z + stands.z }
     }
     const near = (p: { x: number; y: number }, q: { x: number; y: number }) => Math.hypot(p.x - q.x, p.y - q.y)
 

@@ -62,20 +62,27 @@ describe('sideAnchor', () => {
     expect(sideAnchor(unnamed, 's').belowName).toBe(false)
   })
 
-  it('turns with the shape, and so does the spot below its name', () => {
+  it('stands beyond the name where the name lies: under a shape turned a quarter that is its west side', () => {
     const quarter = createNode({ layerId: 'base', kind: 'person', x: 0, z: 0, rotation: 90 })
     const room = nameRoom(quarter)!
-    // Rotated a quarter turn clockwise (seen from above) its south side faces west.
-    close(sideAnchor(quarter, 's').point, { x: -room.bottom, z: 0 })
-    close(sideAnchor(quarter, 's').normal, { x: -1, z: 0 })
+    // The name still turns with its shape: after a quarter turn clockwise (seen from above) it lies to the west.
+    close(sideAnchor(quarter, 'w').point, { x: -room.bottom, z: 0 })
+    close(sideAnchor(quarter, 'w').normal, { x: -1, z: 0 })
+    expect(sideAnchor(quarter, 'w').belowName).toBe(true)
+    expect(sideAnchor(quarter, 's').belowName).toBe(false)
   })
 
-  it('turns with the shape', () => {
+  it('stays on its side of the stage when the shape is rotated, on the outline as the shape stands', () => {
     const turned = createNode({ layerId: 'base', kind: 'box', x: 0, z: 0, size: { width: 160, depth: 80 }, rotation: 90 })
-    // Rotated a quarter turn clockwise (seen from above) its east side faces south.
-    close(sideAnchor(turned, 'e').point, { x: 0, z: 80 })
-    close(sideAnchor(turned, 'e').normal, { x: 0, z: 1 })
-    close(sideAnchor(turned, 'n').point, { x: 40, z: 0 })
+    // Turned a quarter the box stands 80 wide and 160 deep.
+    close(sideAnchor(turned, 'e').point, { x: 40, z: 0 })
+    close(sideAnchor(turned, 'e').normal, { x: 1, z: 0 })
+    close(sideAnchor(turned, 'n').point, { x: 0, z: -80 })
+    close(sideAnchor(turned, 'n').normal, { x: 0, z: -1 })
+    const slanted = createNode({ layerId: 'base', kind: 'box', x: 0, z: 0, size: { width: 80, depth: 80 }, rotation: 45 })
+    // A square turned 45° is met at its corners.
+    close(sideAnchor(slanted, 'e').point, { x: 40 * Math.SQRT2, z: 0 })
+    close(sideAnchor(slanted, 's').point, { x: 0, z: 40 * Math.SQRT2 })
   })
 
   it('sits on the outline around the picture of a shape made of artwork', () => {

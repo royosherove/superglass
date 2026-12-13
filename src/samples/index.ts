@@ -30,7 +30,7 @@ import { innerLoop } from './loops/innerLoop'
 import { reviewByRisk } from './loops/reviewByRisk'
 import { FACTORY_FOLDER_EXAMPLES } from './openFactory/ticketLine'
 import { aiSoftwareFactory } from './softwareFactory'
-import { homeLoops, kitchen, nestedHomeLoops, playingHomeLoops, tiny } from './testing'
+import { homeLoops, kitchen, loopsThroughShapes, nestedHomeLoops, playingHomeLoops, tiny } from './testing'
 import { whiteboardWorkflow } from './whiteboard'
 import { workflowFlat, workflowInLayers } from './workflow'
 
@@ -441,6 +441,14 @@ const REGISTRY: Sample[] = [
     testing: true,
     unlisted: true,
     build: inTheme(playingHomeLoops),
+  },
+  {
+    id: 'loops-through',
+    name: 'A loop through three shapes',
+    description: 'Four loops that each pass a third shape, on their ring, outside it, inside it and in a row, and one loop of two shapes.',
+    testing: true,
+    unlisted: true,
+    build: inTheme(loopsThroughShapes),
   },
 ]
 

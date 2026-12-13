@@ -1,5 +1,6 @@
 import { artworkFor } from '../art/registry'
 import { artFootprint } from '../art/relief'
+import { rotateLocal } from '../model/geometry'
 import type { NodeItem, ShapeKind, Vec2 } from '../model/types'
 
 /**
@@ -162,6 +163,17 @@ export function nodeFootprint(node: Pick<NodeItem, 'kind' | 'size' | 'art' | 'ar
   return footprintOutline(node.kind, node.size.width, node.size.depth)
 }
 
+/**
+ * The outline of a shape as it stands on the stage: its footprint turned by its rotation about its centre, x to
+ * the east and z to the south of the stage. The sides of a connector's end are sides of the stage (north is the
+ * top of the page), so the router, the handles, the dots and the exporters ask `sideAnchor` of THIS outline: a
+ * turn of the shape changes where its outline is met and never the side an end is on. For a shape that is not
+ * rotated it is `footprint` itself, which a caller that keeps its own may hand in.
+ */
+export function standingOutline(node: NodeItem, footprint: readonly Vec2[] = nodeFootprint(node)): readonly Vec2[] {
+  return node.rotation ? footprint.map((p) => rotateLocal(node, p.x, p.z)) : footprint
+}
+
 /** SVG path data (`M … L … Z`) for a closed polygon; x → x, z → y. */
 export function outlineToPath(points: readonly Vec2[], precision = 2): string {
   if (points.length === 0) return ''
@@ -291,6 +303,18 @@ export interface NearestAnchor {
   point: Vec2
   /** How far the asked-for point is from it. */
   distance: number
+}
+
+/** The attachment point of one given side that is nearest to `p`: what `nearestAnchor` weighs for each side. */
+export function anchorOnSide(outline: readonly Vec2[], side: CompassSide, p: Vec2): NearestAnchor {
+  const alongSide = side === 'n' || side === 's'
+  const along = alongSide ? p.x : p.z
+  // The far end of that half of the side, as `sideAnchor` places it: positions along the side run evenly up to it.
+  const end = sideAnchor(outline, side, along >= 0 ? 1 : -1)
+  const reach = Math.abs(alongSide ? end.x : end.z)
+  const offset = reach > 1e-9 ? clampOffset(along / reach) : 0
+  const point = sideAnchor(outline, side, offset)
+  return { side, offset, point, distance: Math.hypot(p.x - point.x, p.z - point.z) }
 }
 
 /**

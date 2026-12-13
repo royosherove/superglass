@@ -1459,7 +1459,11 @@ to draw well (concepts from the catalogue, layers as tiers, place new shapes nea
 the picture), that it can change what the person sees (select, show only, view), how a factory is told and
 tried (below), when to use sub-agents and how to split the work, and how to answer: short, plain, saying what
 changed, in the words the app uses (work that waits stands in a line, not in a queue; an outcome, a hand-off,
-a what-if, a lens, the lead and the load of a scenario, a finding and its fixes). And what
+a what-if, a lens, the lead and the load of a scenario, a finding and its fixes). They say in one line each what
+phases, a scenario, a story and a movie are, with what makes each and the view that shows it, and that a request
+for phases is answered with phases, not with a story. Every turn ends with words to the person: what was done, or
+what could not be done and why. After a whole new drawing, phases, a story or a movie the agent reads the result
+once and says what differs from what was asked. And what
 [the style guide](#the-style-guide) in the context block is: the person's style for drawing, under these
 instructions.
 

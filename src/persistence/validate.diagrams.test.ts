@@ -360,7 +360,7 @@ describe('parseDocument is not fooled by a hostile collection of diagrams', () =
 
   it('ignores prototype-polluting keys among the diagrams and at every level inside them', () => {
     // Built as text: only JSON.parse creates an own property that is really called "__proto__".
-    const text = JSON.stringify(FULL)
+    const text = serializeDocument(FULL, { compact: true })
       .replace('"diagrams":{', `"diagrams":{"__proto__": ${POLLUTION}, "constructor": ${POLLUTION}, "prototype": {"nodes": {"n_x": {}}}, `)
       .replace('"g_inside":{', `"g_inside":{"__proto__": ${POLLUTION}, "constructor": {"prototype": ${POLLUTION}}, `)
       .replace('"n_c":{', `"__proto__": ${POLLUTION}, "constructor": ${POLLUTION}, "n_c":{"__proto__": ${POLLUTION}, `)

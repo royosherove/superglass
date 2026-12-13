@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
@@ -6,7 +6,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { applyOps } from '../src/api/ops'
 import { createDocument } from '../src/model/defaults'
 import type { ArchDocument } from '../src/model/types'
-import { serializeDocument } from '../src/model/validate'
+import { documentAnswered, serializeDocument } from '../src/model/validate'
+import { boxWithALine, savedBefore, STOOD_AFTER_A_QUARTER } from '../src/testing/savedBefore'
 import { Workspace } from './workspace'
 
 /**
@@ -55,6 +56,25 @@ describe('a save that changes nothing', () => {
     const held = await workspace.get('stored-repaired')
     expect(held.warnings).toEqual([LEFT_OUT])
     expect(await workspace.replace('stored-repaired', held.document)).toMatchObject({ revision: 1, changed: false, warnings: [] })
+  })
+
+  it('a drawing saved while the sides of an end turned with its shape is read without being written, and sent back as it was answered it changes nothing', async () => {
+    // The workspace names the file; what it holds is then laid as a copy of the app saved it before.
+    await workspace.replace('before', boxWithALine(0))
+    const file = path.join(dir, readdirSync(dir).find((name) => name.startsWith('before.'))!)
+    const before = savedBefore(boxWithALine(90))
+    writeFileSync(file, before)
+    const held = await workspace.get('before')
+    expect(held.document.edges.line.source).toEqual(STOOD_AFTER_A_QUARTER)
+    expect(held.warnings).toEqual([])
+    expect(readFileSync(file, 'utf8')).toBe(before)
+    // The drawing as the server holds it is an object with no mark: its sides are of the stage already.
+    expect(await workspace.replace('before', JSON.parse(JSON.stringify(held.document)))).toMatchObject({ changed: false, warnings: [] })
+    // As GET answers it, it carries the mark: sent back so, it changes nothing either.
+    const answered = JSON.parse(JSON.stringify(documentAnswered(held.document))) as { edges: { line: Record<string, unknown> } }
+    expect(answered.edges.line.sides).toBe('stage')
+    expect(await workspace.replace('before', answered)).toMatchObject({ changed: false, warnings: [] })
+    expect(readFileSync(file, 'utf8')).toBe(before)
   })
 
   it('the page of the API says whose sentences the answer carries, and what a tab of the app does with them', () => {

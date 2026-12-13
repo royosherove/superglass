@@ -1,11 +1,12 @@
-import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { checkDocument } from '../../src/api/check'
-import { parseDocument } from '../../src/model/validate'
+import { parseDocument, serializeDocument } from '../../src/model/validate'
 import { usualAnswers } from '../../src/patterns/answers'
 import { PATTERNS } from '../../src/patterns/registry'
+import { boxWithALine, savedBefore, STOOD_AFTER_A_QUARTER } from '../../src/testing/savedBefore'
 import { EXIT } from '../errors'
 import type { Io } from '../io'
 import { run } from '../run'
@@ -31,6 +32,9 @@ async function pattern(...args: string[]): Promise<{ code: number; out: string; 
   const code = await run(['pattern', ...args, '--dir', dir], io)
   return { code, out: out.join('\n'), err: err.join('\n'), json: () => JSON.parse(out.join('\n')) }
 }
+
+/** What every reference of these rows says of itself. */
+const SIGNED = { superglass: 'reference', version: 1, industry: 'Testing', size: 'Small', about: 'A reference of this test.', signedBy: 'The test', signedOn: '2026-11-27' }
 
 const kept = async (): Promise<string[]> => (await readdir(dir).catch(() => [])).filter((file) => file.endsWith('.superglass.json')).sort()
 
@@ -128,6 +132,28 @@ describe('superglass pattern make', () => {
     const refused = await pattern('make', '--reference', file)
     expect(refused.code).toBe(EXIT.failed)
     expect(refused.err).toContain('This is not a reference factory: nobody signed it ("signedBy").')
+  })
+
+  it('makes from a reference whose drawing was saved while the sides of an end turned with its shape: the end is where it stood', async () => {
+    const file = path.join(root, 'before.reference.json')
+    await writeFile(file, JSON.stringify({ ...SIGNED, name: 'Saved before', document: JSON.parse(savedBefore(boxWithALine(90))) }))
+    expect((await pattern('make', '--reference', file, '--id', 'from-before', '--json')).json()).toMatchObject({ id: 'from-before' })
+    const made = parseDocument(await readFile(path.join(dir, 'from-before.superglass.json'), 'utf8')).doc
+    expect(made.edges.line.source).toEqual(STOOD_AFTER_A_QUARTER)
+  })
+
+  it('makes from a reference that holds what show --json answered: the drawing as it is', async () => {
+    const turned = boxWithALine(90)
+    await mkdir(dir, { recursive: true })
+    await writeFile(path.join(dir, 'turned.superglass.json'), serializeDocument(turned))
+    const out: string[] = []
+    const io: Io = { out: (text) => out.push(text), err: () => undefined, outBytes: () => undefined, readStdin: async () => '', env: { SUPERGLASS_NO_BROWSER: '1', SUPERGLASS_PORT: '1' }, cwd: root, home: root }
+    expect(await run(['show', 'turned', '--json', '--dir', dir], io)).toBe(EXIT.ok)
+    const file = path.join(root, 'answered.reference.json')
+    await writeFile(file, JSON.stringify({ ...SIGNED, name: 'Answered now', document: JSON.parse(out.join('\n')).document }))
+    expect((await pattern('make', '--reference', file, '--id', 'from-answer', '--json')).json()).toMatchObject({ id: 'from-answer' })
+    const made = parseDocument(await readFile(path.join(dir, 'from-answer.superglass.json'), 'utf8')).doc
+    expect(made.edges.line).toEqual(turned.edges.line)
   })
 
   it('asks for a pattern or a reference, once, and knows its three verbs', async () => {

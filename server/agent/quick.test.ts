@@ -6,6 +6,7 @@ import { footprintBounds, rectsIntersect } from '../../src/model/geometry'
 import type { ArchDocument, EdgeItem, NodeItem } from '../../src/model/types'
 import { agentPlatform } from '../../src/samples/factory/agentPlatform'
 import { ticketToPullRequest } from '../../src/samples/factory/ticketToPullRequest'
+import { FACTORY_THINGS_SAID } from '../../src/api/phasesSaid'
 import { systemPrompt } from './context'
 import { firstTurn, toolsNamed } from './testkit'
 
@@ -95,6 +96,24 @@ describe('the standing instructions put the rule of acting at once first', () =>
     const work = part('How you work')
     expect(work[1].startsWith('- Work only through the Superglass tools')).toBe(true)
     expect(work[2]).toBe('- The tools\' own descriptions were written for an agent outside the app, which cannot see the page: where one says to read first, to check afterwards, to take a picture and look, or to add with add_shapes and connect_shapes, that is not for you. This text goes before them.')
+  })
+})
+
+describe('the standing instructions say what phases, scenarios, stories and movies are', () => {
+  const factories = part('Factories and scenarios')
+
+  it('first under "Factories and scenarios", in six lines and 900 characters at the most, with the order to make phases when phases are asked for', () => {
+    const said = FACTORY_THINGS_SAID.map((line) => `- ${line}`)
+    expect(factories.slice(1, 1 + said.length)).toEqual(said)
+    expect(said.length).toBeLessThanOrEqual(6)
+    expect(said.join('\n').length).toBeLessThanOrEqual(900)
+    expect(said.at(-1)).toContain('never a story with a step for each phase.')
+  })
+
+  it('say outside "Act at once" where the fields of an operation are read, and that the call is no reading it forbids', () => {
+    const clause = 'When you do not know the fields of an operation, ask for them in one call (get_catalogue with "operation": its name): that is not the reading "Act at once" forbids.'
+    expect(part('Drawing well')[1].endsWith(clause)).toBe(true)
+    expect(part('Act at once').join('\n')).not.toContain('get_catalogue')
   })
 })
 

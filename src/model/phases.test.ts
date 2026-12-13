@@ -458,8 +458,8 @@ describe('changing the list of phases', () => {
 
   it('refuses a move by which a thing would be gone before it comes in', () => {
     const doc = phasesFixture()
-    expect(planSetPhases(doc, [{ name: 'Scale', index: 1 }])).toEqual({ ok: false, why: '1 shape and 1 connector come in with Pilot and are gone from Scale: Scale cannot go before Pilot.' })
-    expect(planSetPhases(doc, [{ name: 'Pilot', index: 0 }])).toEqual({ ok: false, why: '1 connector is gone from Pilot: Pilot cannot be the first phase.' })
+    expect(planSetPhases(doc, [{ name: 'Scale', index: 1 }])).toEqual({ ok: false, why: '1 shape and 1 connector come in with “Pilot” and are gone from “Scale”: “Scale” cannot go before “Pilot”.' })
+    expect(planSetPhases(doc, [{ name: 'Pilot', index: 0 }])).toEqual({ ok: false, why: '1 connector is gone from “Pilot”: “Pilot” cannot be the first phase.' })
   })
 
   it('a phase that becomes the first is no longer written on what comes in with it', () => {
@@ -757,12 +757,12 @@ describe('giving shapes and connectors a phase', () => {
     const doc = phasesFixture()
     expect(planSetPhaseOf(doc, { nodes: ['n_reviewer_agent', 'n_build'], edges: [] }, { until: PILOT })).toEqual({
       ok: false,
-      why: 'Nothing changed: 1 shape comes in with Pilot and cannot be gone from Pilot. “Gone from” takes a later phase than “Comes in with”.',
+      why: 'Nothing changed: 1 shape comes in with “Pilot” and cannot be gone from “Pilot”. “Gone from” takes a later phase than “Comes in with”.',
     })
     expect(planSetPhaseOf(doc, some, { phase: SCALE, until: PILOT })).toMatchObject({ ok: false })
     expect(planSetPhaseOf(doc, some, { until: TODAY })).toEqual({
       ok: false,
-      why: 'Nothing changed: 2 shapes and 1 connector come in with Today and cannot be gone from Today. “Gone from” takes a later phase than “Comes in with”.',
+      why: 'Nothing changed: 2 shapes and 1 connector come in with “Today” and cannot be gone from “Today”. “Gone from” takes a later phase than “Comes in with”.',
     })
     expect(planSetPhaseOf(doc, some, { phase: 'p_none' })).toEqual({ ok: false, why: noSuchPhase(doc, 'p_none') })
   })
@@ -906,5 +906,33 @@ describe('said to an agent', () => {
       expect(describeChanges(doc, after).length > 0).toBe(changes)
       expect(whatChanged(doc, after).length > 0).toBe(changes)
     }
+  })
+})
+
+describe('the id of a new phase', () => {
+  it('is its maker’s where one is passed, and a phase that is there keeps its own', () => {
+    let made = 0
+    const plan = planSetPhases(phasesFixture(), [{ name: 'Later' }, { name: 'pilot', about: 'Ten customers.' }, { name: 'Last' }], () => `p${++made}`)
+    expect(plan).toMatchObject({ ok: true, ids: ['p1', PILOT, 'p2'] })
+  })
+})
+
+describe('marks asked for by a diagram’s id, in the asker’s words for the two marks', () => {
+  const CHECKLIST = { nodes: ['n_reviewer_agent_checklist'], edges: [] }
+  const asked = { diagram: FIXTURE_INSIDE, says: { comes: '"phase"', goes: '"until"' } }
+
+  it('are written on a shape of that diagram, which is not found where nobody says the diagram', () => {
+    const doc = phasesFixture()
+    expect(planSetPhaseOf(doc, CHECKLIST, { until: null })).toMatchObject({ ok: true, changed: 0 })
+    const plan = planSetPhaseOf(doc, CHECKLIST, { until: null }, asked)
+    expect(plan).toMatchObject({ ok: true, changed: 1 })
+    expect(laid(doc, plan as PhasePlan).diagrams![FIXTURE_INSIDE].nodes.n_reviewer_agent_checklist.until).toBeUndefined()
+    expect(planSetPhaseOf(doc, { nodes: ['n_build'], edges: [] }, { until: SCALE }, { ...asked, diagram: null })).toMatchObject({ ok: true, changed: 1 })
+  })
+
+  it('are refused in those words, and in the page’s where nobody asks', () => {
+    const doc = phasesFixture()
+    expect(planSetPhaseOf(doc, CHECKLIST, { until: PILOT }, asked)).toEqual({ ok: false, why: 'Nothing changed: 1 shape comes in with “Pilot” and cannot be gone from “Pilot”. "until" takes a later phase than "phase".' })
+    expect(planSetPhaseOf(doc, { nodes: ['n_build'], edges: [] }, { until: TODAY })).toMatchObject({ ok: false, why: expect.stringContaining('“Gone from” takes a later phase than “Comes in with”.') })
   })
 })

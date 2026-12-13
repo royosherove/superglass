@@ -1,5 +1,6 @@
 import { FACTORY_LENS_IDS, FACTORY_VIEW_IDS } from '../../src/api'
 import { LONGEST_FOUND_ID, show, showId, showSome } from '../../src/api/fields'
+import { noPhasesSaid } from '../../src/api/phasesSaid'
 import { droppedSaid, isAddedViewId, matchedSaid, PAN_WAYS, SHAPE_IS_FIELDS, toldBack, ZOOM_PERCENT } from '../../src/api/view'
 import type { ShapeIsField } from '../../src/api/view'
 import { jsonOf } from '../../src/model/line'
@@ -466,10 +467,12 @@ Examples
     const told = toldBack(sent)
     // After a rule: which shapes it matched, as the server sent them on.
     const matched = Object.keys(rule).length === 0 ? '' : `Showing only ${matchedSaid(sent.actions.flatMap((action) => (action.type === 'showOnly' ? action.shapes : [])))}.\n`
+    // Who opens the view Phases of a drawing with none is told what a phase is and how one is added.
+    const noPhases = verb === 'scenario' && text(args, 'view') === 'phases' ? noPhasesSaid((await id.run((name) => client.get(name))).document).map((line) => `\n${line}`).join('') : ''
     const reported = sent.did === undefined ? {} : { did: sent.did, ...(sent.view === undefined ? {} : { view: sent.view }), ...(sent.sees === undefined ? {} : { sees: sent.sees }) }
     return {
       json: { id: sent.id, server: client.url, actions: sent.actions, tabs: sent.tabs, ...followed, ...(sent.diagram === undefined ? {} : { diagram: sent.diagram, moved: sent.moved === true }), ...reported },
-      text: dropped ?? `${matched}${told && sent.tabs > 0 ? `${seen}\n${told}` : seen}`,
+      text: dropped ?? `${matched}${told && sent.tabs > 0 ? `${seen}\n${told}` : seen}${noPhases}`,
       exit: sent.tabs === 0 || dropped !== null ? EXIT.unavailable : EXIT.ok,
     }
   },

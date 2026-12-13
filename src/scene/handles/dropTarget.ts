@@ -1,4 +1,5 @@
-import { isCompassSide, nodeFootprint, pointInOutline } from '../../geometry/outline'
+import { anchorOnSide, isCompassSide, nodeFootprint, pointInOutline } from '../../geometry/outline'
+import { facedOnStage } from '../../geometry/stageSides'
 import type { CompassSide } from '../../geometry/outline'
 import { ROUTE_METRICS } from '../../geometry/routing'
 import { edgeAttachY, nodeBaseY, nodeStandingHeight, rotateLocal, unrotateLocal } from '../../model/geometry'
@@ -8,7 +9,7 @@ import { DOT_SIDES } from '../interaction/dots'
 import type { DotSide } from '../interaction/dots'
 import { nameRoom } from '../nodes/labelLayout'
 import { floorAlong } from '../stage/sheets/solid'
-import { ATTACH_PX, anchorOnSide, attachmentAtLocal, attachmentOnSide } from './attach'
+import { ATTACH_PX, attachmentAtLocal, attachmentOnSide } from './attach'
 import type { Attachment } from './attach'
 import type { Ray3 } from './axisMath'
 import { SLIDE_REACH_PX } from './metrics'
@@ -373,7 +374,7 @@ function landingOnShape(doc: ArchDocument, ray: Ray3, options: LandingOptions, k
     // Through the south wall of a shape with its name underneath, lower down than connectors attach: on that
     // level the ray is still in front of the shape, under it, and the place along the side is taken there, as
     // it is all the way down to the name. So the end does not shift as the pointer crosses the foot of the wall.
-    if (attachment.side === 's') {
+    if (attachment.side === facedOnStage(hit.node, 's')) {
       const under = underNameOf(doc, ray, hit.node, options)
       if (under && passesFirst(ray, hit.node, under.local, hit.local)) return southSide(under, snap) ?? { node: hit.node, attachment }
     }
@@ -515,9 +516,12 @@ function underNameOf(
   return { node, local, scale, away, onName: !name || !inRoom || local.z >= name.top }
 }
 
-/** The landing for a pointer under a shape with its name underneath: its south side, level with the pointer. */
+/**
+ * The landing for a pointer under a shape with its name underneath: the side the name lies under, level with the
+ * pointer. That is the south side, and for a rotated shape the side of the stage its own south has come to face.
+ */
 function southSide(under: UnderName, snap: boolean): Landing | null {
-  const attachment = attachmentOnSide(under.node, 's', under.local, { snap, scale: under.scale })
+  const attachment = attachmentOnSide(under.node, facedOnStage(under.node, 's'), under.local, { snap, scale: under.scale })
   return attachment.side === 'auto' ? null : { node: under.node, attachment }
 }
 

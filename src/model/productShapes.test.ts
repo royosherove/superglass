@@ -3,7 +3,7 @@ import { MAKER_SHAPES as MAKER_SHAPES_NAMED } from '../testing/makerPacks'
 import { NAMED_AGENTS as NAMED_AGENTS_NAMED } from '../testing/namedAgents'
 import { NAMED_SERVICES as NAMED_SERVICES_NAMED } from '../testing/namedServices'
 import { conceptById, CONCEPTS } from './defaults'
-import { aProductGivesWay, MAKER_SHAPES, NAMED_AGENTS, NAMED_SERVICES } from './productShapes'
+import { aProductGivesWay, aWholeLabelLeads, MAKER_SHAPES, NAMED_AGENTS, NAMED_SERVICES } from './productShapes'
 
 const wordsOf = (text: string): string[] => text.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean)
 const PRODUCTS = [...NAMED_SERVICES, ...MAKER_SHAPES, ...NAMED_AGENTS].map(([shape]) => shape)
@@ -31,6 +31,44 @@ describe('a shape that names a product gives way until a word of its own is type
     for (const concept of CONCEPTS.filter((each) => !products.has(each.id))) {
       for (const word of [...wordsOf(`${concept.id} ${concept.name} ${concept.label}`), 'workers', 'issues']) expect(aProductGivesWay(concept.id, word), `${concept.id}: ${word}`).toBe(false)
     }
+  })
+})
+
+describe('a product whose whole label of several words was typed leads before the product that has one of those words as its own', () => {
+  const labelOf = (shape: string): string | undefined => conceptById(shape)?.label
+
+  it.each(['cloud cdn', 'CLOUD CDN', 'Cloud  CDN', ' cloud\tcdn '])('says yes for Google Cloud CDN with “%s” typed: “cdn” is Cloudflare CDN’s own word', (typed) => {
+    expect(labelOf('gcp-cloud-cdn')).toBe('Cloud CDN')
+    expect(aWholeLabelLeads(typed, labelOf)('gcp-cloud-cdn')).toBe(true)
+  })
+
+  it.each(['cloud cd', 'cloud cdn x', 'google cloud cdn', 'cdn', 'cloud'])('says no for a typing on the way to the label, or with a word more or a word less: “%s”', (typed) => {
+    expect(aWholeLabelLeads(typed, labelOf)('gcp-cloud-cdn')).toBe(false)
+  })
+
+  it('says no for a label of one word, though it is typed whole', () => {
+    expect(labelOf('cloudflare-cdn')).toBe('CDN')
+    expect(aWholeLabelLeads('cdn', labelOf)('cloudflare-cdn')).toBe(false)
+    expect(aWholeLabelLeads('cdn', () => 'cdn')('gcp-cloud-cdn')).toBe(false)
+  })
+
+  it('says no for a label that holds no word that is another product’s own', () => {
+    expect(labelOf('gcp-cloud-dns')).toBe('Cloud DNS')
+    expect(aWholeLabelLeads('cloud dns', labelOf)('gcp-cloud-dns')).toBe(false)
+  })
+
+  it('says no for a product whose label holds a word of its own and none of another product', () => {
+    expect(labelOf('github-issues')).toBe('GitHub Issues')
+    expect(aWholeLabelLeads('github issues', labelOf)('github-issues')).toBe(false)
+  })
+
+  it('says no for a shape that names no product, whatever its label', () => {
+    expect(aWholeLabelLeads('cloud cdn', () => 'Cloud CDN')('a-shape-of-a-copied-pack')).toBe(false)
+    expect(aWholeLabelLeads('cloud cdn', () => 'Cloud CDN')('cloud-session')).toBe(false)
+  })
+
+  it('over the whole catalogue, says yes for its own label typed whole for Google Cloud CDN alone', () => {
+    expect(CONCEPTS.filter((concept) => aWholeLabelLeads(concept.label, labelOf)(concept.id)).map((concept) => concept.id)).toEqual(['gcp-cloud-cdn'])
   })
 })
 

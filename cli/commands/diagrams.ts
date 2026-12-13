@@ -8,7 +8,7 @@ import { runningAt } from '../../src/api/runningAt.mjs'
 import { variableValue, variableWritten } from '../../src/api/variables.mjs'
 import { fileNameParts } from '../../src/model/fileEnds'
 import { cutTo } from '../../src/model/line'
-import { cleanText, LIMITS, serializeDocument } from '../../src/model/validate'
+import { cleanText, documentAnswered, LIMITS, serializeDocument } from '../../src/model/validate'
 import { NAME, TECH } from '../../src/name.mjs'
 import { factoryDrawing } from '../../src/api/openFactory'
 import { FACTORY_FILE, FACTORY_WITH_NO_NAME, factoryHolds, factorySummed, filesRefusedSaid, folderNamed, folderSaid, linesLeftSaid, notListedSaid, NOTHING_MADE, notWhole, readFactory, refusedSaid, staysSaid, tooLargeSaid, unreadable, USAGE, warningsSaid, withoutUnread, wordDrawn } from '../../src/openFactory'
@@ -300,7 +300,8 @@ Examples
     const handle = await openDiagram(args.positionals[0], ctx.globals, ctx.io)
     const read = await handle.read()
     return {
-      json: { ...identity(handle), revision: read.revision, warnings: read.warnings, ...read.kept, document: read.document },
+      // As an object the drawing says what its file says, so that the answer written down is a file (`documentAnswered`).
+      json: { ...identity(handle), revision: read.revision, warnings: read.warnings, ...read.kept, document: documentAnswered(read.document) },
       text: jsonPrinted(serializeDocument(read.document)),
       warnings: read.warnings,
       kept: read.kept,
@@ -315,8 +316,8 @@ const outlineCommand: Command = {
   usage: `${NAME.command} outline <diagram> [options]`,
   help: `Prints the diagram as text: its layers from the top down, the shapes on each with their ids, labels and
 positions, the connectors that leave each shape, then the diagrams inside shapes. Every id shown can be used in
-an operation, but a phase's: a drawing's phases stand behind its name, its counts and its settings, by id and
-name. This is the way to read a diagram.
+an operation, a phase's too: a drawing's phases stand behind its name, its counts and its settings, by id and
+name. A drawing with none says there how to add one. This is the way to read a diagram.
 
 Arguments
 ${DIAGRAM_ARGUMENT}

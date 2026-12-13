@@ -1,6 +1,6 @@
 import { useEffect, useMemo } from 'react'
-import { nodeFootprint } from '../../geometry/outline'
-import { edgeAttachY, nodeTopY, rotateLocal } from '../../model/geometry'
+import { standingOutline } from '../../geometry/outline'
+import { edgeAttachY, nodeTopY } from '../../model/geometry'
 import type { ArchDocument, ID, NodeItem, Vec3 } from '../../model/types'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
@@ -39,12 +39,9 @@ const OVER_SHAPE_WIDTH = 3
 /** The outline of a shape's footprint at its top face, as a closed path: marks the shape a dragged end is over. */
 function outlinePath(doc: ArchDocument, node: NodeItem): number[] {
   const y = nodeTopY(doc, node)
-  const outline = nodeFootprint(node)
+  const outline = standingOutline(node)
   const path: number[] = []
-  for (const p of [...outline, outline[0]]) {
-    const o = rotateLocal(node, p.x, p.z)
-    path.push(node.position.x + o.x, y, node.position.z + o.z)
-  }
+  for (const p of [...outline, outline[0]]) path.push(node.position.x + p.x, y, node.position.z + p.z)
   return path
 }
 

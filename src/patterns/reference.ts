@@ -65,7 +65,10 @@ export function readReference(text: string): Reference | Refused {
   if (ofAnswers === (raw.document !== undefined)) return refuse(ofAnswers ? 'it has answers and a drawing: a reference is one or the other' : 'it has neither answers ("pattern" and "answers") nor a drawing ("document")')
   if (!ofAnswers) {
     try {
-      return { ...signed, document: parseDocument(raw.document).doc }
+      // A reference is a file that a person keeps, so its drawing is read as a saved text is: one that was saved
+      // while the side of an end turned with its shape has that end tied to where it stood, and one that says
+      // its sides (a file of now, a door's answer of now) is read as it is.
+      return { ...signed, document: parseDocument(typeof raw.document === 'string' ? raw.document : JSON.stringify(raw.document)).doc }
     } catch (error) {
       if (error instanceof DocumentError) return refuse(`its drawing cannot be read. ${error.message.replace(/\.$/, '')}`)
       throw error

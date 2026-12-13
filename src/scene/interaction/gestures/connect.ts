@@ -1,6 +1,7 @@
 import { isCompassSide } from '../../../geometry/outline'
 import type { CompassSide } from '../../../geometry/outline'
 import { ROUTE_METRICS } from '../../../geometry/routing'
+import { facedOnStage } from '../../../geometry/stageSides'
 import { edgeAttachY, rotateLocal, unrotateLocal } from '../../../model/geometry'
 import { layerElevation } from '../../../model/layers'
 import type { EdgeEnd, ID, NodeItem, Vec2, Vec3 } from '../../../model/types'
@@ -40,7 +41,8 @@ export interface ConnectSource {
  */
 function endOnSide(node: NodeItem, side: CompassSide, offset: number): Vec2 {
   const onOutline = attachmentPoint(node, side, offset)
-  const name = side === 's' ? nameRoom(node, ROUTE_METRICS.captionClear) : null
+  // The name is written under the shape's own south side and still turns with a rotated shape.
+  const name = side === facedOnStage(node, 's') ? nameRoom(node, ROUTE_METRICS.captionClear) : null
   if (!name) return onOutline
   const local = unrotateLocal(node, onOutline.x - node.position.x, onOutline.z - node.position.z)
   // Beside the name, or already below it, the connector starts on the outline as anywhere else.

@@ -49,6 +49,12 @@ describe('a word of its own, typed whole, keeps a product where it stood', () =>
     expect(before('cdn dns', 'cloudflare-cdn', 'cloudflare-dns')).toBe(true)
   })
 
+  it('"cloud cdn", the whole label of Google Cloud CDN, lists it first and Cloudflare CDN second, though "cdn" is Cloudflare CDN\'s own word', () => {
+    for (const typed of ['cloud cdn', 'Cloud CDN', ' CLOUD  cdn ']) expect(found(typed).slice(0, 2), typed).toEqual(['gcp-cloud-cdn', 'cloudflare-cdn'])
+    expect(found('cdn').slice(0, 2)).toEqual(['cloudflare-cdn', 'gcp-cloud-cdn'])
+    expect(found('cloud cd').slice(0, 2)).toEqual(['cloudflare-cdn', 'gcp-cloud-cdn'])
+  })
+
   it.each([...NAMED_SERVICES, ...MAKER_SHAPES, ...NAMED_AGENTS])('the whole name of $name and its id list it first', ({ id, name }) => {
     expect(found(name)[0]).toBe(id)
     expect(found(id)[0]).toBe(id)
@@ -79,5 +85,22 @@ describe('a product that comes to the catalogue later takes no word from the sha
     const listed = (words: string): string[] => withIt.findConcepts(words).map((concept) => concept.id)
     expect(listed('hermes').slice(0, 2)).toEqual(['hermes-agent', MADE_UP])
     expect(listed('claude').slice(0, 3)).toEqual(['claude-code', 'claude-desktop', MADE_UP])
+  })
+
+  it('a product whose whole label is the one word "cdn" takes nothing from Cloudflare CDN, and "cloud cdn" still lists Google Cloud CDN first', async () => {
+    const ONE_WORD = 'edge-cdn'
+    vi.resetModules()
+    vi.doMock('../model/defaults', async (importOriginal) => {
+      const real = await importOriginal<typeof import('../model/defaults')>()
+      return { ...real, CONCEPTS: [{ ...real.conceptById('cloudflare-cdn')!, id: ONE_WORD, name: 'Edge CDN', label: 'CDN' }, ...real.CONCEPTS] }
+    })
+    vi.doMock('../model/productShapes', async (importOriginal) => {
+      const real = await importOriginal<typeof import('../model/productShapes')>()
+      return { ...real, aProductGivesWay: (shape: string, word: string) => shape === ONE_WORD || real.aProductGivesWay(shape, word) }
+    })
+    const withIt = await import('./catalogue')
+    const listed = (words: string): string[] => withIt.findConcepts(words).map((concept) => concept.id)
+    expect(listed('cdn').slice(0, 2)).toEqual(['cloudflare-cdn', ONE_WORD])
+    expect(listed('cloud cdn').slice(0, 2)).toEqual(['gcp-cloud-cdn', 'cloudflare-cdn'])
   })
 })

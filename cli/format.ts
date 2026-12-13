@@ -189,6 +189,11 @@ export function resultLine(result: OpResult): string {
       return said(result) ?? `${result.created === false ? 'changed' : 'recorded'} decision ${result.id}`
     case 'removeDecision':
       return said(result) ?? `removed decision ${result.id}`
+    // A phase's operation says the phase by its id and its name, and what came of the things that named a removed one.
+    case 'setPhase':
+      return said(result) ?? `${result.created === false ? 'changed' : 'added'} phase ${result.id}`
+    case 'removePhase':
+      return said(result) ?? `removed phase ${result.id}`
     // These two say what they did in a sentence of their own, where the ids alone do not: it is quoted.
     case 'mergeLayers':
       return said(result) ?? `merged ${plural((result.removedLayers?.length ?? 0) + 1, 'layer')} into ${result.id ?? 'one'}${result.ids ? ` (${plural(result.ids.length, 'shape')} moved)` : ''}`

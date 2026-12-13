@@ -281,9 +281,12 @@ export function phaseNamed(doc: Pick<ArchDocument, 'phases'>, word: string): Pha
   return phases.find((phase) => phase.id === word) ?? phases.find((phase) => sameName(phase.name, word)) ?? phases.find((phase) => nameKey(phase.name) === said)
 }
 
+/** A phase's name as a sentence says it: between curly marks that it cannot close. */
+const nameSaid = (name: string): string => `“${insideCurlyMarks(name)}”`
+
 /** THE ONE SENTENCE for a word that names no phase: it says the phases that are there, each name between curly marks that it cannot close. */
 export function noSuchPhase(doc: Pick<ArchDocument, 'phases'>, word: string): string {
-  const names = phasesOf(doc).map((phase) => `“${insideCurlyMarks(phase.name)}”`)
+  const names = phasesOf(doc).map((phase) => nameSaid(phase.name))
   return `No phase “${word}”. ${names.length === 0 ? 'This drawing has no phases.' : `The phases are ${names.join(', ')}.`}`
 }
 
@@ -644,14 +647,14 @@ export interface PhaseInput {
 const WHOLE_RUN_ONLY = 'A phase\'s change holds for the whole run: take out "from" and "until".'
 
 /** The list with one input laid: the phase it names changed in the fields it gives, or a new phase made. */
-function withInput(doc: Pick<ArchDocument, 'phases'>, phases: readonly Phase[], input: PhaseInput): { phases: Phase[]; id: ID } | string {
+function withInput(doc: Pick<ArchDocument, 'phases'>, phases: readonly Phase[], input: PhaseInput, makeId: () => ID): { phases: Phase[]; id: ID } | string {
   if (input.id !== undefined && !phases.some((phase) => phase.id === input.id)) return noSuchPhase(doc, input.id)
   const name = input.name === undefined ? undefined : nameRead(input.name)
   const at = phases.findIndex((phase) => (input.id !== undefined ? phase.id === input.id : name !== undefined && sameName(phase.name, name)))
   const was = at < 0 ? undefined : phases[at]
   if (name === '' || (!was && name === undefined)) return 'A phase needs a name.'
   if (name !== undefined && name.length > LIMITS.phaseName) return `A phase's name has at most ${LIMITS.phaseName} characters.`
-  if (name !== undefined && phases.some((phase) => phase !== was && sameName(phase.name, name))) return `There is a phase “${name}” already: no two phases have the same name.`
+  if (name !== undefined && phases.some((phase) => phase !== was && sameName(phase.name, name))) return `There is a phase ${nameSaid(name)} already: no two phases have the same name.`
   if (!was && phases.length >= LIMITS.phases) return `A drawing has at most ${LIMITS.phases} phases.`
   const about = input.about === undefined ? was?.about : aboutRead(input.about)
   if (about !== undefined && about.length > LIMITS.phaseAbout) return `What a phase is about has at most ${LIMITS.phaseAbout} characters.`
@@ -660,7 +663,7 @@ function withInput(doc: Pick<ArchDocument, 'phases'>, phases: readonly Phase[], 
   if (input.changes?.some(holdsForAWhile)) return WHOLE_RUN_ONLY
   // A name that only found the phase does not rename it: "pilot" finds "Pilot" and leaves its letters as they are.
   const called = was && input.id === undefined ? was.name : (name ?? was?.name ?? '')
-  const phase = phaseWith(was?.id ?? newId('p'), called, about, changes)
+  const phase = phaseWith(was?.id ?? makeId(), called, about, changes)
   const rest = phases.filter((other) => other !== was)
   const index = input.index === undefined || !Number.isFinite(input.index) ? (was ? at : rest.length) : Math.max(0, Math.min(rest.length, Math.round(input.index)))
   return { phases: [...rest.slice(0, index), phase, ...rest.slice(index)], id: phase.id }
@@ -691,13 +694,14 @@ export type PhasesPlanned = ({ ok: true; ids: ID[] } & PhasePlan) | Refused
  * MAKE, CHANGE AND MOVE, as one plan for any number of inputs (rule 7): each input changes the phase it names by
  * id or by name, in the fields it gives, or makes a new phase (last unless `index` says where). Refused in words
  * when a name is taken or a limit is passed, and when a thing would then be gone before it comes in. A phase
- * that becomes the first is no longer written on what comes in with it. Nothing is ever deleted.
+ * that becomes the first is no longer written on what comes in with it. Nothing is ever deleted. `makeId` gives a
+ * new phase its id: whoever hands out ids of its own (an operation: p1, p2 …) passes its maker.
  */
-export function planSetPhases(doc: ArchDocument, inputs: readonly PhaseInput[]): PhasesPlanned {
+export function planSetPhases(doc: ArchDocument, inputs: readonly PhaseInput[], makeId: () => ID = () => newId('p')): PhasesPlanned {
   let phases: readonly Phase[] = phasesOf(doc)
   const ids: ID[] = []
   for (const input of inputs) {
-    const laid = withInput(doc, phases, input)
+    const laid = withInput(doc, phases, input, makeId)
     if (typeof laid === 'string') return refused(laid)
     phases = laid.phases
     ids.push(laid.id)
@@ -721,8 +725,10 @@ export function planSetPhases(doc: ArchDocument, inputs: readonly PhaseInput[]):
   const count = stuck.shapes + stuck.connectors
   if (count === 0) return { ok: true, phases: [...phases], marks, ids }
   const things = thingsSaid(stuck.shapes, stuck.connectors)
-  if (stuck.first) return refused(`${things} ${count === 1 ? 'is' : 'are'} gone from ${stuck.goes}: ${stuck.goes} cannot be the first phase.`)
-  return refused(`${things} ${count === 1 ? 'comes' : 'come'} in with ${stuck.comes} and ${count === 1 ? 'is' : 'are'} gone from ${stuck.goes}: ${stuck.goes} cannot go before ${stuck.comes}.`)
+  // The two names are compared as they are kept (two that differ by one mark are two phases) and said between marks.
+  const [comes, goes] = [nameSaid(stuck.comes), nameSaid(stuck.goes)]
+  if (stuck.first) return refused(`${things} ${count === 1 ? 'is' : 'are'} gone from ${goes}: ${goes} cannot be the first phase.`)
+  return refused(`${things} ${count === 1 ? 'comes' : 'come'} in with ${comes} and ${count === 1 ? 'is' : 'are'} gone from ${goes}: ${goes} cannot go before ${comes}.`)
 }
 
 /** What removing a phase does to the things that named it, in counts of shapes and connectors together, and what it deletes. */
@@ -869,20 +875,33 @@ export function planRemovePhase(doc: ArchDocument, id: ID, into?: MergeInto): Re
 
 export type MarksPlanned = ({ ok: true; changed: number } & PhasePlan) | Refused
 
+/** Who asks for marks in a diagram that it names itself, with its own names for the two marks (an operation: its two fields). */
+export interface MarksAsked {
+  /** The diagram the shapes and connectors are in: null for the main one. */
+  diagram: ID | null
+  /** How a refusal names the phase a thing comes in with and the phase it is gone from. */
+  says: { comes: string; goes: string }
+}
+
+/** The names of the two marks on the page. */
+const ON_THE_PAGE: MarksAsked['says'] = { comes: '“Comes in with”', goes: '“Gone from”' }
+
 /**
  * Gives shapes and connectors of the OPEN diagram a phase to come in with (`phase`; null and the first phase:
  * from the first) and one to be gone from (`until`; null: they stay); a field that is not given stays as it is.
  * Refused, with nothing changed, when a word is no phase's id and when a thing would be gone from a phase that
- * is not after the one it comes in with.
+ * is not after the one it comes in with. With `asked` the shapes and connectors are those of the diagram it
+ * names, and the refusal names the two marks in its words.
  */
-export function planSetPhaseOf(doc: ArchDocument, items: { nodes: readonly ID[]; edges: readonly ID[] }, set: { phase?: ID | null; until?: ID | null }): MarksPlanned {
+export function planSetPhaseOf(doc: ArchDocument, items: { nodes: readonly ID[]; edges: readonly ID[] }, set: { phase?: ID | null; until?: ID | null }, asked?: MarksAsked): MarksPlanned {
   const phases = phasesOf(doc)
   const ranks = ranksOf(phases)
   for (const word of [set.phase, set.until]) if (typeof word === 'string' && !ranks.has(word)) return refused(noSuchPhase(doc, word))
-  const diagram = doc.openDiagramId ?? null
+  const diagram = asked ? asked.diagram : (doc.openDiagramId ?? null)
+  const content: Content = (asked ? diagramsById(doc).get(diagram) : doc) ?? { nodes: {}, edges: {} }
   const chosen: Found[] = [
-    ...items.nodes.filter((id) => Object.hasOwn(doc.nodes, id)).map((id) => ({ diagram, kind: 'shape' as const, id, item: doc.nodes[id] })),
-    ...items.edges.filter((id) => Object.hasOwn(doc.edges, id)).map((id) => ({ diagram, kind: 'connector' as const, id, item: doc.edges[id] })),
+    ...items.nodes.filter((id) => Object.hasOwn(content.nodes, id)).map((id) => ({ diagram, kind: 'shape' as const, id, item: content.nodes[id] })),
+    ...items.edges.filter((id) => Object.hasOwn(content.edges, id)).map((id) => ({ diagram, kind: 'connector' as const, id, item: content.edges[id] })),
   ]
   const marks: MarkWrite[] = []
   const stuck = { shapes: 0, connectors: 0, comes: '', goes: '' }
@@ -900,8 +919,9 @@ export function planSetPhaseOf(doc: ArchDocument, items: { nodes: readonly ID[];
   }
   const count = stuck.shapes + stuck.connectors
   if (count === 0) return { ok: true, phases: [...phases], marks, changed: marks.length }
+  const says = asked?.says ?? ON_THE_PAGE
   return refused(
-    `Nothing changed: ${thingsSaid(stuck.shapes, stuck.connectors)} ${count === 1 ? 'comes' : 'come'} in with ${stuck.comes} and cannot be gone from ${stuck.goes}. “Gone from” takes a later phase than “Comes in with”.`,
+    `Nothing changed: ${thingsSaid(stuck.shapes, stuck.connectors)} ${count === 1 ? 'comes' : 'come'} in with ${nameSaid(stuck.comes)} and cannot be gone from ${nameSaid(stuck.goes)}. ${says.goes} takes a later phase than ${says.comes}.`,
   )
 }
 

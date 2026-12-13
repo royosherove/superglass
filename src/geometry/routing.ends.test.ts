@@ -3,10 +3,10 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { createDocument, createEdge, createNode } from '../model/defaults'
 import type { NewEdgeInput, NewNodeInput } from '../model/defaults'
-import { rotateLocal, unrotateLocal } from '../model/geometry'
+import { unrotateLocal } from '../model/geometry'
 import type { ArchDocument, EdgeRouting, NodeItem, ShapeKind, Vec2, Vec3 } from '../model/types'
 import { captionBlock } from '../scene/nodes/labelLayout'
-import { nodeFootprint, sideAnchor } from './outline'
+import { nodeFootprint, sideAnchor, standingOutline } from './outline'
 import type { CompassSide } from './outline'
 import type { RoutedEdge } from './routeTypes'
 import { getRoutes, ROUTE_METRICS, routeEdge } from './routing'
@@ -49,9 +49,8 @@ const last = (r: RoutedEdge): Vec3 => r.points[r.points.length - 1]
 
 /** `sideAnchor` for a node, in the world: the one place an end with that side and offset may be. */
 function anchorOf(node: NodeItem, side: CompassSide, offset: number): Vec2 {
-  const local = sideAnchor(nodeFootprint(node), side, offset)
-  const turned = rotateLocal(node, local.x, local.z)
-  return { x: node.position.x + turned.x, z: node.position.z + turned.z }
+  const at = sideAnchor(standingOutline(node), side, offset)
+  return { x: node.position.x + at.x, z: node.position.z + at.z }
 }
 
 function expectAt(p: Vec3, at: Vec2, what: string): void {
@@ -119,7 +118,7 @@ describe('ends put at a point of a side', () => {
     expect(at.z).toBeLessThan(-20)
   })
 
-  it('turn with the shape', () => {
+  it('stand on the outline of a rotated shape as it stands, on their side of the stage', () => {
     for (const rotation of [30, 45, 90, 135, 200, -70]) {
       for (const side of SIDES) {
         for (const routing of ROUTINGS) {
@@ -247,6 +246,49 @@ describe('ends put at a point of a side', () => {
     expect(getRoutes(alone).get('one')!.points).toEqual(routes.get('one')!.points)
   })
 
+  it('put at the very same places as those of another connector between the same two shapes, each gets a lane beside that place', () => {
+    const shapes = [
+      { id: 'a', x: 0, z: 0 },
+      { id: 'b', x: 400, z: 0 },
+    ]
+    const put = { sourceSide: 'e', sourceOffset: 0.5, targetSide: 'w', targetOffset: -0.25 } as const
+    const back = { source: 'b', target: 'a', sourceSide: 'w', targetSide: 'e' } as const
+    const doc = makeDoc(shapes, [
+      { id: 'one', ...put },
+      { id: 'two', ...put },
+      { id: 'back', ...back, sourceOffset: -0.25, targetOffset: 0.5 },
+      { id: 'elsewhere', ...put, sourceOffset: -0.5 },
+    ])
+    const routes = getRoutes(doc)
+    const from = anchorOf(doc.nodes.a, 'e', 0.5)
+    const to = anchorOf(doc.nodes.b, 'w', -0.25)
+    /** Where the three stand on the side of `a` and on the side of `b`, from north to south. */
+    const lanes = (of: ArchDocument) => {
+      const r = getRoutes(of)
+      const sorted = (zs: number[]) => zs.sort((p, q) => p - q)
+      return {
+        a: sorted([first(r.get('one')!).z, first(r.get('two')!).z, last(r.get('back')!).z]),
+        b: sorted([last(r.get('one')!).z, last(r.get('two')!).z, first(r.get('back')!).z]),
+      }
+    }
+    // Three lines would lie on one from end to end. They stand in the lanes that the same three have about the
+    // middle of a side when none of them was put anywhere: about the place they were put at, at both ends.
+    const plain = lanes(makeDoc(shapes, [{ id: 'one', sourceSide: 'e', targetSide: 'w' }, { id: 'two', sourceSide: 'e', targetSide: 'w' }, { id: 'back', ...back }]))
+    const stand = lanes(doc)
+    expect(plain.a[1] - plain.a[0]).toBeGreaterThan(ROUTE_METRICS.laneSpacing / 2)
+    for (const i of [0, 1, 2]) {
+      expect(stand.a[i]).toBeCloseTo(from.z + plain.a[i], 6)
+      expect(stand.b[i]).toBeCloseTo(to.z + plain.b[i], 6)
+    }
+    // One that was put at a place of its own at either end stays exactly there.
+    expectAt(first(routes.get('elsewhere')!), anchorOf(doc.nodes.a, 'e', -0.5), 'elsewhere')
+    expectAt(last(routes.get('elsewhere')!), to, 'elsewhere, far end')
+    // And so does each of them once it is the only one at its places.
+    const alone = getRoutes(makeDoc(shapes, [{ id: 'one', ...put }])).get('one')!
+    expectAt(first(alone), from, 'alone')
+    expectAt(last(alone), to, 'alone, far end')
+  })
+
   it('are cheap enough to route on every frame of a drag', () => {
     const { doc } = route({ x: 0, z: 0, kind: 'cloud', rotation: 15 }, { x: 420, z: 260, artSvg: ROBOT })
     const started = performance.now()
@@ -297,8 +339,8 @@ describe('the name under a shape', () => {
     }
   })
 
-  it('turns with the shape', () => {
-    const { r, a } = route({ x: 0, z: 0, ...NAMED, rotation: 90 }, { x: -500, z: 0 }, { sourceSide: 's' })
+  it('still turns with its shape: under a shape turned a quarter it lies to the west, and an end on the west starts beyond it', () => {
+    const { r, a } = route({ x: 0, z: 0, ...NAMED, rotation: 90 }, { x: -500, z: 0 }, { sourceSide: 'w' })
     const local = unrotateLocal(a, first(r).x, first(r).z)
     expect(local.x).toBeCloseTo(0, 6)
     expect(local.z).toBeCloseTo(captionLocal(a)!.maxZ + ROUTE_METRICS.captionClear, 6)
