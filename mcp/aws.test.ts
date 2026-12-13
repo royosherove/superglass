@@ -264,6 +264,10 @@ describe('get_catalogue with "search" looks through both', () => {
     expect(await search('lambda')).not.toContain('Colours')
   })
 
+  it('lists a general shape before a named product that matches the words equally well', async () => {
+    expect(found((await call('get_catalogue', { search: 'openc' })).text).slice(0, 2)).toEqual(['opencode', 'openclaw'])
+  })
+
   it('within AWS\'s set or one category of it; and "aws" alone names the set in the one line instead of listing it', async () => {
     const inSet = (await call('get_catalogue', { group: 'AWS', search: 'queue' })).text
     expect(found(inSet)[0]).toBe('aws-simple-queue-service')

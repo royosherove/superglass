@@ -6,6 +6,7 @@ import { cfnTypesByName, namesCfnType, soughtCfnTypes } from '../model/cfnFind'
 import { AWS_CATEGORIES, AWS_CONCEPTS, BACKGROUNDS, CONCEPT_GROUPS, conceptById, CONCEPTS, createNode, KINDS, LINE_COLORS, PALETTE } from '../model/defaults'
 import { MARK_FORMS } from '../model/choices'
 import type { ConceptSpec } from '../model/defaults'
+import { aProductGivesWay } from '../model/productShapes'
 import type { ShapeKind, Size3 } from '../model/types'
 import { awsResourcesNamed } from './awsResourceIcons'
 import { show } from './fields'
@@ -453,7 +454,10 @@ function typedWhole(query: string): string | undefined {
  * 2. Else one of AWS's leads when the query is, whole, its short word, its label, its name or its id, ignoring
  *    case, "Amazon" and "AWS": "s3", "lambda", "agentcore runtime".
  * 3. Then, as it always was: the concepts of the catalogue that match every word, AWS's that match every word,
- *    and those that match some, the catalogue's first. Among AWS's of one score the order is the library's.
+ *    and those that match some, the catalogue's first. Among the catalogue's of one score a concept that names a
+ *    product comes after the others, unless a word of the query is the product's own (`aProductGivesWay`: "openc"
+ *    lists `opencode`, then `openclaw`); else the order is the catalogue's. Among AWS's of one score the order is
+ *    the library's.
  *
  * An AWS concept comes as an `AwsConceptInfo` (`isAwsConcept`). An empty query lists the catalogue alone. A query
  * of more than `LONGEST_SEARCH` letters is not read: it is refused (a `RangeError` that says `SEARCH_TOO_LONG`).
@@ -471,11 +475,11 @@ export function findConcepts(query: string, theme?: string): ConceptInfo[] {
       // and names nothing). An id typed with its hyphens is taken as it stands.
       const own = title.split(/[^a-z0-9]+/)
       const named = words.every((word) => (word.includes('-') ? title.includes(word) : own.some((part) => part.startsWith(word))))
-      return { concept, named, ...scoreOf(words, title, rest) }
+      return { concept, named, givesWay: words.every((word) => aProductGivesWay(concept.id, word)), ...scoreOf(words, title, rest) }
     })
     .filter((entry) => entry.score > 0)
-  // Array.prototype.sort is stable, so equal scores keep catalogue order (and AWS's the library's).
-  own.sort((a, b) => b.score - a.score)
+  // Of one score a product that gives way comes after the others. Array.prototype.sort is stable, so the rest keeps catalogue order (and AWS's the library's).
+  own.sort((a, b) => b.score - a.score || Number(a.givesWay) - Number(b.givesWay))
   const named = own.some((entry) => entry.named)
 
   // AWS's own concepts (the three the catalogue has are found above, as they always were). An id that was

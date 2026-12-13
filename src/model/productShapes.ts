@@ -1,8 +1,8 @@
 /**
  * The shapes that name a product, each with the words that are its own: a named service, a service of a cloud maker, a named always-on agent. Such
  * a shape came to lists that already answered the words it is found by, so in each list it gives way until a word of its own is typed whole. The
- * list of commands (src/commands/palette/stepsAside.ts) and the Library (src/ui/rail/library.ts) read these tables and no other: one more shape
- * that names a product joins by one line here. No import: the tables are words.
+ * list of commands (src/commands/palette/stepsAside.ts), the Library (src/ui/rail/library.ts) and the search of the API (`findConcepts` of
+ * src/api/catalogue.ts) read these tables and no other: one more shape that names a product joins by one line here. No import: the tables are words.
  */
 
 /**

@@ -141,6 +141,10 @@ describe('superglass catalogue', () => {
     expect((await arch3d(['catalogue', '--search', 'zzzz'])).code).toBe(EXIT.notFound)
   })
 
+  it('--search lists a general shape before a named product that matches the words equally well', async () => {
+    expect(rows((await arch3d(['catalogue', '--search', 'openc'])).out).slice(0, 2)).toEqual(['opencode', 'openclaw'])
+  })
+
   it('a group that is neither a section nor "AWS" nor a category is refused with all three named', async () => {
     const unknown = await arch3d(['catalogue', '--group', 'nothing'])
     expect(unknown.code).toBe(EXIT.usage)

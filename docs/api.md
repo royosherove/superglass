@@ -289,6 +289,9 @@ name (each begins a word of its id, name or label) leads (`bedrock`, `queue`, `c
 words are, whole, its short word, its label, its name or its id, ignoring case and the words "Amazon" and "AWS":
 `s3` lists `aws-simple-storage-service` and then `storage`, `lambda` lists `aws-lambda` and then `function`. Then
 come the concepts of the catalogue that match every word, AWS's that match every word, and those that match some.
+Of the concepts of the catalogue that match equally well, one that names a product (`openclaw`, `datadog`,
+`cloudflare-workers`) comes after the general shapes, unless a word of the search is the product's own (`openclaw`,
+`workers`).
 "Amazon" and "AWS" find no AWS concept: with other words they are passed over (`aws queue` is AWS SQS first),
 and alone they find the concepts of the catalogue that are named so (`aws`: `bedrock`, `aws-context` and
 `codepipeline`, then the two whose hint says it; `amazon`, the word people learned for it, the first three). The set is larger than the catalogue and its names share their words,

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- `superglass catalogue --search` and the `search` of the `get_catalogue` tool now list a general shape before a named
+  product when both match the words equally well: `--search openc` lists `opencode` first, then `openclaw`. Type a
+  product's own name, such as `openclaw` or `datadog`, and it comes first.
 - Cloudflare services has twelve more shapes: Containers, Agents, Vectorize, Hyperdrive, Images, Stream, Access,
   Gateway, DDoS Protection, Argo Smart Routing, WAN and Network Interconnect. Type "/" and a name such as Cloudflare
   Access, or open the Library by pack.

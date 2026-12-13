@@ -2116,7 +2116,10 @@ of its tool line shows the same families (4.28), and "Classic bars here" brings 
   `findConcepts` there looks through both, and who leads is the rule of the app's library, written a second
   time because `src/api` imports nothing of `src/ui`: a concept of the catalogue that the words name leads,
   else one of AWS's when the query is, whole, its short word, its label, its name or its
-  id. No operation turns AWS's icon: `keepUpright` in `src/api/ops.ts` refuses a rotation other than 0 on a
+  id. Of the catalogue's concepts that match equally well, one that names a product comes after the general
+  shapes unless a word of the query is the product's own: `src/model/productShapes.ts` holds each product with
+  its own words, and `findConcepts`, the Library (`src/ui/rail/library.ts`) and the list of commands
+  (`src/commands/palette/stepsAside.ts`) all read it. No operation turns AWS's icon: `keepUpright` in `src/api/ops.ts` refuses a rotation other than 0 on a
   shape drawn with it and stands a turned shape upright when an operation makes it one. Tests:
   `src/model/aws.test.ts` holds the table (a list of its own, three texts a concept, what each is in a
   factory, how it is drawn); the tests of `src/art/official` the files as they are committed, the one rule of
