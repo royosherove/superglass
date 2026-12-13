@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- When Superglass is started from inside an agent session (a terminal that Claude Code opened, a task that it
+  ran), the agent in the chat is no longer handed the variables by which that session marks itself. Everything
+  else that you set for your agent still reaches it.
+- The agent in the chat is told the real path of the folder it works in, letter for letter, also when the
+  folder's name holds two spaces or ends in one. A link, a `~` and dots in the field Folder are told as the
+  folder they lead to. On macOS and Linux the agent's program finds the folder it is started in in `PWD`.
+- Installed with npm, Superglass now looks for a newer release about a minute after it starts and then at most
+  once a day. It asks `registry.npmjs.org` for the newest version number and sends nothing about you or your
+  drawings. To switch it off, add `--no-update-check` to `superglass start`. To read what it found, open
+  `/api/update` on the address of your app.
 - At `superglass start`, a no to the Superglass skill is kept for that one agent: the next start asks for the
   next agent that does not have it.
 - An agent can now play, pause and stop the data flow in Basic and show only the data that some shapes send, as

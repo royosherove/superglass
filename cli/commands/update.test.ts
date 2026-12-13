@@ -85,9 +85,9 @@ describe('superglass update --check', () => {
     expect(JSON.parse(none.out)).toMatchObject({ check: 'on', state: 'unknown', latest: null, line: null })
   })
 
-  it('dials nothing where the streams hand it nobody to ask: it says that no answer came and ends with 5', async () => {
+  it('dials nothing where the streams hand it nobody to ask: it says that nothing was asked and ends with 5', async () => {
     const said = await typed(['update', '--check'], { asks: false })
-    expect(said).toEqual({ code: EXIT.unavailable, out: 'registry.npmjs.org did not answer.', err: '' })
+    expect(said).toEqual({ code: EXIT.unavailable, out: 'Nothing was asked: this run was handed no registry.', err: '' })
     expect(registry.got).toEqual([])
   })
 

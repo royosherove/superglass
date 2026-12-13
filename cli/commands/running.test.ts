@@ -4,12 +4,17 @@ import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
-import { variableNames } from '../../src/api/variables.mjs'
-import { TECH } from '../../src/name.mjs'
+import { startServer } from '../../server'
+import { variableNames, variableWritten } from '../../src/api/variables.mjs'
+import { NPM_PACKAGE, TECH } from '../../src/name.mjs'
 import { EXIT } from '../errors'
 import { arch3d as commandLine, homeOf } from '../host/testing'
 import type { Io } from '../io'
+import { packageVersion } from '../paths'
 import { run } from '../run'
+import { checkForNewer } from '../update/check'
+import { startRegistry } from '../update/registryStandIn'
+import { backgroundWords, serverCheck } from './running'
 import { versionLine } from './version'
 
 /** `superglass serve` in the foreground, run in this process: how it ends. */
@@ -49,12 +54,166 @@ function serving(folder: string[] = ['--dir', path.join(root, 'diagrams')], env:
     },
     outBytes: () => undefined,
     readStdin: async () => '',
-    env: { SUPERGLASS_NO_BROWSER: '1', SUPERGLASS_PORT: '1', ...env },
+    // No row's server asks a registry: the variable that switches every such request off is in what the command is handed.
+    env: { SUPERGLASS_NO_BROWSER: '1', SUPERGLASS_PORT: '1', [variableWritten('NO_UPDATE_CHECK')]: '1', ...env },
     cwd: root,
     home: homeOf(root),
   }
   return { served: run(['serve', '--port', '0', ...folder], io), up, printed, errors }
 }
+
+/**
+ * A clock and a wait for a server that asks: the minute after it listens is over at once, with the clock past it,
+ * and no later wait ends.
+ */
+function minuteOver(): { now: () => number; wait: (ms: number, wake: () => void) => () => void } {
+  let at = Date.parse('2026-12-13T21:40:00.000Z')
+  let waited = false
+  return {
+    now: () => at,
+    wait: (ms, wake) => {
+      if (!waited) {
+        waited = true
+        at += ms
+        setImmediate(wake)
+      }
+      return () => undefined
+    },
+  }
+}
+
+describe('the look for a newer release of a server that serve starts', () => {
+  const FLAG = "  --no-update-check      do not ask npm's registry whether a newer release is out\n"
+  const person = { noCheck: false, served: {} }
+
+  it('asks in a copy that npm installed, with no switch: the server is handed the asker of the program, and its one question is the request of update --check to the letter', async () => {
+    const registry = await startRegistry()
+    registry.latestIs('9999.0.0')
+    const whom = { address: registry.address, dial: registry.dial }
+    const check = serverCheck({ env: {}, registry: whom }, person, 'global')
+    expect(check).toMatchObject({ registry: `127.0.0.1:${registry.port}`, installed: 'global' })
+    expect('ask' in check).toBe(true)
+    const server = await startServer({ dir: path.join(root, 'asks'), port: 0, watch: false, appDir: path.join(root, 'no-app'), agents: false, updateCheck: { ...check, ...minuteOver() } })
+    try {
+      await vi.waitFor(async () => expect(await (await fetch(`${server.url}/api/update`)).json()).toMatchObject({ check: 'on', state: 'newer', latest: '9999.0.0', line: `npm install -g ${NPM_PACKAGE}@9999.0.0` }))
+      expect(registry.got).toHaveLength(1)
+      await checkForNewer({ io: { env: {}, err: () => undefined, registry: whom }, json: true, copy: { version: packageVersion(), installed: 'global', root } })
+      expect(registry.got[0]).toEqual(registry.got[1])
+    } finally {
+      await server.close()
+      await registry.close()
+    }
+  })
+
+  it.each([undefined, '127.0.0.1', 'localhost', '::1'])('asks where the host that serve hands the server is %j: this computer alone', async (host) => {
+    const registry = await startRegistry()
+    registry.latestIs('9999.0.0')
+    const check = serverCheck({ env: {}, registry: { address: registry.address, dial: registry.dial } }, { noCheck: false, served: { host } }, 'global')
+    // The host is a value of the row: its server listens on 127.0.0.1.
+    const server = await startServer({ dir: path.join(root, 'here'), port: 0, watch: false, appDir: path.join(root, 'no-app'), agents: false, updateCheck: { ...check, ...minuteOver() } })
+    try {
+      await vi.waitFor(async () => expect(await (await fetch(`${server.url}/api/update`)).json()).toMatchObject({ check: 'on', state: 'newer', latest: '9999.0.0' }))
+      expect(registry.got).toHaveLength(1)
+    } finally {
+      await server.close()
+      await registry.close()
+    }
+  })
+
+  it.each(['0.0.0.0', '::', '192.168.1.20', 'diagrams.example'])('asks nobody where the host that serve hands the server is %s, and the route says why: listening', async (host) => {
+    const registry = await startRegistry()
+    registry.latestIs('9999.0.0')
+    const check = serverCheck({ env: {}, registry: { address: registry.address, dial: registry.dial } }, { noCheck: false, served: { host } }, 'global')
+    expect(check).toEqual({ registry: `127.0.0.1:${registry.port}`, installed: 'global', off: 'listening' })
+    // The host is a value of the row: its server listens on 127.0.0.1.
+    const server = await startServer({ dir: path.join(root, 'beyond'), port: 0, watch: false, appDir: path.join(root, 'no-app'), agents: false, updateCheck: check })
+    try {
+      expect(await (await fetch(`${server.url}/api/update`)).json()).toMatchObject({ check: 'off', why: 'listening', state: null, latest: null, asked: null, line: null })
+      expect(registry.got).toHaveLength(0)
+    } finally {
+      await server.close()
+      await registry.close()
+    }
+  })
+
+  it.each<[why: string, env: NodeJS.ProcessEnv, facts: { noCheck: boolean; served: { host?: string; startedBy?: string; agents?: boolean } }, installed: 'global' | undefined]>([
+    ['variable', { [variableWritten('NO_UPDATE_CHECK')]: '1' }, person, 'global'],
+    ['flag', {}, { ...person, noCheck: true }, 'global'],
+    ['ci', { CI: 'true' }, person, 'global'],
+    ['ci', { CI: 'true' }, { ...person, served: { host: '0.0.0.0' } }, 'global'],
+    ['listening', {}, { ...person, served: { host: '0.0.0.0' } }, 'global'],
+    ['listening', { [variableWritten('HOSTED')]: 'team' }, { ...person, served: { host: '::', startedBy: 'mcp' } }, 'global'],
+    ['hosted', { [variableWritten('HOSTED')]: 'team' }, person, 'global'],
+    ['program', {}, { ...person, served: { startedBy: 'mcp' } }, 'global'],
+    ['installed', {}, person, undefined],
+  ])('hands the server a check that is off and says %s', (why, env, facts, installed) => {
+    expect(serverCheck({ env, registry: undefined }, facts, installed)).toEqual({ registry: null, installed: installed ?? 'source', off: why })
+  })
+
+  it('says at the route of a server in the foreground that the check is off, with and without the flag, and prints the lines that it printed before', async () => {
+    for (const [folder, words] of [['plain', []], ['flagged', ['--no-update-check']]] as const) {
+      const { served, up, printed, errors } = serving(['--dir', path.join(root, folder), ...words])
+      await up
+      const [address] = printed.join('\n').match(/http:\/\/127\.0\.0\.1:\d+/) ?? []
+      expect(await (await fetch(`${address}/api/update`)).json()).toMatchObject({ check: 'off', why: 'variable', state: null, latest: null })
+      // Four lines, and a fifth where this checkout has no built app to serve.
+      const { app } = (await (await fetch(`${address}/api/health`)).json()) as { app: boolean }
+      process.emit('SIGINT', 'SIGINT')
+      expect(await served).toBe(EXIT.ok)
+      expect(printed.map((said) => said.split('\n').length)).toEqual([app ? 4 : 5])
+      expect(errors).toEqual([versionLine()])
+    }
+  })
+
+  it('leaves the check off where --no-update-check stands anywhere among the words, before --update-check or after it', async () => {
+    // The variable is handed as 0, which is not set, so that the route says the flag: this copy is a clone, which asks nobody with or without it.
+    const unset = { [variableWritten('NO_UPDATE_CHECK')]: '0' }
+    const typed: Array<[words: string[], why: string]> = [
+      [['--no-update-check', '--update-check'], 'flag'],
+      [['--update-check', '--no-update-check'], 'flag'],
+      [['--no-update-check', '--update-check', '--update-check'], 'flag'],
+      [['--no-update-check'], 'flag'],
+      [['--update-check'], 'installed'],
+      [[], 'installed'],
+    ]
+    for (const [words, why] of typed) {
+      const { served, up, printed } = serving(['--dir', path.join(root, `typed-${typed.findIndex(([one]) => one === words)}`), ...words], unset)
+      await up
+      const [address] = printed.join('\n').match(/http:\/\/127\.0\.0\.1:\d+/) ?? []
+      const said = (await (await fetch(`${address}/api/update`)).json()) as { check: string; why: string }
+      process.emit('SIGINT', 'SIGINT')
+      expect(await served).toBe(EXIT.ok)
+      expect([words.join(' '), said.check, said.why]).toEqual([words.join(' '), 'off', why])
+    }
+  })
+
+  it('takes --no-update-check on serve and on start: each comes as far as the next thing that it refuses', async () => {
+    for (const name of ['serve', 'start']) {
+      const ran = await commandLine(root, [name, '--no-update-check', '--port', 'x'])
+      expect([name, ran.code]).toEqual([name, EXIT.usage])
+      expect(ran.err).toContain('--port')
+      expect(ran.err).not.toContain('update-check')
+    }
+  })
+
+  it('starts a server in the background with the flag where it was typed, and without it where it was not', () => {
+    expect(backgroundWords({ values: { port: '0', 'update-check': false }, positionals: [] }, '/a folder')).toEqual(['serve', '--port=0', '--no-update-check', '--dir=/a folder'])
+    expect(backgroundWords({ values: { port: '0', 'update-check': true }, positionals: [] }, undefined)).toEqual(['serve', '--port=0'])
+    // Both forms on one line, as the parser hands them: the one that says no is handed on, wherever it stood.
+    expect(backgroundWords({ values: { 'update-check': [false, true] }, positionals: [] }, undefined)).toEqual(['serve', '--no-update-check'])
+    expect(backgroundWords({ values: { 'update-check': [true, false, true] }, positionals: [] }, undefined)).toEqual(['serve', '--no-update-check'])
+    expect(backgroundWords({ values: { 'update-check': [true, true] }, positionals: [] }, undefined)).toEqual(['serve'])
+    expect(backgroundWords({ values: {}, positionals: [] }, undefined)).toEqual(['serve'])
+    // The host goes with it: the server in the background decides for itself, from the host that it is started with.
+    expect(backgroundWords({ values: { host: '0.0.0.0', 'update-check': false }, positionals: [] }, undefined)).toEqual(['serve', '--host=0.0.0.0', '--no-update-check'])
+  })
+
+  it.each(['serve', 'start'])('%s --help says the flag in one line under Options', async (name) => {
+    const { out } = await commandLine(root, [name, '--help'])
+    expect(out.slice(out.indexOf('\nOptions\n'))).toContain(FLAG)
+    expect(out.split('update-check')).toHaveLength(2)
+  })
+})
 
 describe('a server in the foreground', () => {
   it('closes at the hang-up a closed terminal window sends, as it does at Ctrl+C', async () => {

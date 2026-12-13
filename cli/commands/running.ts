@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { runMcpServer } from '../../mcp/run'
 import { startServer } from '../../server'
+import type { ServerOptions, UpdateCheck } from '../../server'
 import { addressSaid, runningAt } from '../../src/api/runningAt.mjs'
 import { setTwiceSaid, variableValue, variableWritten } from '../../src/api/variables.mjs'
 import { NAME, TECH } from '../../src/name.mjs'
@@ -13,18 +14,22 @@ import { openInBrowser } from '../browser'
 import { ArchClient, defaultServerUrl } from '../client'
 import { GLOBAL_HELP } from '../command'
 import type { Command, Context, Outcome } from '../command'
+import type { Io } from '../io'
 import { statusCommand } from './diagrams'
 import { sayVersion } from './version'
 import { CliError, EXIT, UsageError } from '../errors'
 import { sameFolder } from '../files'
 import { jsonSaid } from '../format'
 import { serverLookedAt } from '../host/found'
-import { commandName, webAppWords } from '../host/installed'
+import { commandName, installedAs, webAppWords } from '../host/installed'
+import type { Installed } from '../host/installed'
 import { stopLine } from '../host/words'
 import { LONGEST_PATH, pathSaid } from '../pathSaid'
 import { appDir, cliScript, packageRoot, skillDir } from '../paths'
 import { earlierPlaceSaid, earlierSaid, installedSaid, installSkill, localNotes, NEW_SESSION, SKILL_NAME, SKILL_TARGETS, skillDestination } from '../skill'
 import { toCopy } from '../toCopy'
+import { askerOf, hostOf } from '../update/check'
+import { asksByItself } from '../update/daily'
 import { expandHome } from '../where'
 import { earlierEntrySaid, mcpEntry } from '../../src/api/connect'
 import type { McpEntry } from '../../src/api/connect'
@@ -76,14 +81,37 @@ function newLog(): { log: string; out: number } {
   throw new CliError(`The server was not started, because its log could not be made: ${pathSaid(named(first))} and the ${LOG_NAMES - 1} names after it are taken.`)
 }
 
-async function serveInBackground(ctx: Context, args: Parsed): Promise<Outcome> {
+/** `--no-update-check` was typed: it wins over `--update-check` however often and in whatever order the two stand. */
+function noUpdateCheck(args: Parsed): boolean {
+  const typed = args.values['update-check']
+  return (Array.isArray(typed) ? typed : [typed]).includes(false)
+}
+
+/** The words that a server in the background is started with: what this command was given, handed on. */
+export function backgroundWords(args: Parsed, dir: string | undefined): string[] {
   const passed = ['serve']
   for (const name of ['port', 'host', 'app', 'max-body', 'max-files', 'agent-config'] as const) {
     const value = text(args, name)
     if (value !== undefined) passed.push(`--${name}=${value}`)
   }
-  const dir = workspaceOption(ctx)
+  if (noUpdateCheck(args)) passed.push('--no-update-check')
   if (dir !== undefined) passed.push(`--dir=${dir}`)
+  return passed
+}
+
+/**
+ * What a server that this command starts is handed for its look for a newer release: the asker that the
+ * program's own start made, or why the server does not ask. The one place that decides it. Who started the
+ * server and the host that it listens on are read from what this command hands the server.
+ */
+export function serverCheck(io: Pick<Io, 'env' | 'registry'>, { noCheck, served }: { noCheck: boolean; served: Pick<ServerOptions, 'host' | 'startedBy' | 'agents'> }, installed: Installed = installedAs()): UpdateCheck {
+  const daily = asksByItself({ installed, flag: noCheck, env: io.env, host: served.host, startedBy: served.startedBy, agents: served.agents })
+  const said = { registry: hostOf(io.registry), installed }
+  return daily.asks ? { ...said, ask: askerOf(io.registry) } : { ...said, off: daily.why }
+}
+
+async function serveInBackground(ctx: Context, args: Parsed): Promise<Outcome> {
+  const passed = backgroundWords(args, workspaceOption(ctx))
   const { log, out } = newLog()
   const child = spawn(process.execPath, [process.argv[1], ...passed], { cwd: ctx.io.cwd, env: ctx.io.env, detached: true, stdio: ['ignore', out, out] })
   let exited: number | null = null
@@ -143,6 +171,7 @@ Options
   --max-files <MB>       how much the workspace's store of files may hold, in megabytes (default 2048)
   --agent-config <file>  harnesses for the agent chat in the app (docs/agent.md; default:
                          ${variableWritten('AGENT_CONFIG')}, else agent.json in the workspace folder)
+  --no-update-check      do not ask npm's registry whether a newer release is out
   --json                 print { url, port, workspace, app } as one line of JSON
   -h, --help             show this help
 
@@ -159,6 +188,8 @@ Examples
     'max-body': { type: 'string' },
     'max-files': { type: 'string' },
     'agent-config': { type: 'string' },
+    // Both forms may stand on one line: each is kept, so that `--no-update-check` wins wherever it stands.
+    'update-check': { type: 'boolean', multiple: true },
   },
   positionals: [0, 0],
   run: async (ctx, args) => {
@@ -205,7 +236,7 @@ Examples
 
     const appFolder = text(args, 'app')
     const folderSet = variableValue(ctx.io.env, 'DIR')
-    const running = await startServer({
+    const served: ServerOptions = {
       port,
       host,
       dir: dir ?? (folderSet ? path.resolve(ctx.io.cwd, expandHome(folderSet, ctx.io.home)) : path.resolve(ctx.io.cwd, 'diagrams')),
@@ -214,7 +245,8 @@ Examples
       maxFiles: storeMegabytes === undefined ? undefined : storeMegabytes * 1024 * 1024,
       // An empty value (`--agent-config=$UNSET`) names nothing, exactly as an empty SUPERGLASS_AGENT_CONFIG does.
       agentConfig: text(args, 'agent-config') ? path.resolve(ctx.io.cwd, expandHome(text(args, 'agent-config') as string, ctx.io.home)) : undefined,
-    })
+    }
+    const running = await startServer({ ...served, updateCheck: serverCheck(ctx.io, { noCheck: noUpdateCheck(args), served }) })
     const health = await new ArchClient(running.url).health()
     // Said once the server stands: a server that fails to start says what it said before, and the log of one in the background begins with its version.
     sayVersion(ctx.io, ctx.json)

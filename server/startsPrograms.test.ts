@@ -8,6 +8,8 @@ import { describe, expect, it } from 'vitest'
  * stands in the server's environment is meant for one agent's program (agent/childEnv.ts) and for no other
  * program: so a place that is not on this list turns the case red, and whoever adds one says here what its
  * program is handed, which is the environment without the keys (`withoutKeys`) unless it is an agent's own.
+ * A program that is started for an agent (a turn's, and the two checks of the list) is handed no mark of an
+ * agent session either (agent/sessionMarks.ts).
  */
 
 const SERVER = path.dirname(fileURLToPath(import.meta.url))
@@ -22,10 +24,10 @@ interface Place {
 }
 
 const PLACES: Place[] = [
-  { file: 'agent/process.ts', call: 'const child = spawn(program, [...args], {', handed: 'env: options.env,', rule: "an agent's program: the environment made for its recipe, with its own keys and no other recipe's" },
+  { file: 'agent/process.ts', call: 'const child = spawn(program, [...args], {', handed: 'env: standingIn(options.cwd, options.env),', rule: "an agent's program: the environment made for its recipe (agent/childEnv.ts), with its own keys, no other recipe's and no mark of an agent session; PWD names the folder it is started in" },
   { file: 'agent/startInFolder.ts', call: 'process.execve?.(file, argv, environment)', handed: 'environment', rule: "the launcher becomes that agent's program, with the environment it was started with" },
   { file: 'agent/process.ts', call: "else spawn('taskkill', ['/pid', String(pid), '/T', '/F'], {", handed: 'env: withoutKeys(process.env)', rule: "the system's program that ends a tree of processes on Windows: no key" },
-  { file: 'agent/harnesses.ts', call: 'execFile(file, args, {', handed: 'windowsHide: true, env }', rule: "the two checks of the list of agents, a program's version and who is signed in: no key; who is signed in is not asked where the recipe's own key is set" },
+  { file: 'agent/harnesses.ts', call: 'execFile(file, args, {', handed: 'windowsHide: true, env }', rule: "the two checks of the list of agents, a program's version and who is signed in: no key and no mark of an agent session; who is signed in is not asked where the recipe's own key is set" },
   { file: 'agent/folderDialog.ts', call: 'const child = spawn(program, [...args], {', handed: 'env: withoutKeys(process.env)', rule: "the computer's own folder dialog: no key" },
   { file: 'render.ts', call: 'return await chromium.launch({', handed: 'env: withoutKeys(process.env)', rule: 'the headless browser of an export: no key' },
   { file: 'render.ts', call: 'const browser = await this.launch()', handed: '', rule: "the exporter's own method, which holds the place above" },

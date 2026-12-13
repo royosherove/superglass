@@ -918,7 +918,7 @@ one file, the first of these that is given:
 | `stdin` | `"prompt"` to write the prompt to standard input instead of passing it as the argument `{prompt}`. |
 | `output` | `"text"` (default): what it prints is the answer. `"claude-stream-json"`: Claude Code's streamed JSON. |
 | `files` | Files written into the chat's working folder before it starts: `{ "path", "text" }` or `{ "path", "json" }`. |
-| `env` | Extra environment variables (a name: letters, digits and `_`, 200 characters at the most). In the workspace's own `agent.json` none that is named as a key is (below). |
+| `env` | Extra environment variables (a name: letters, digits and `_`, 200 characters at the most). In the workspace's own `agent.json` none that is named as a key is (below). `PWD` and `OLDPWD` are not taken from it on macOS and Linux (below). |
 | `versionArgs` | Arguments that print its version (default `--version`). |
 | `note` | One line on how to get it, shown when it is not installed. |
 | `signedOut` | How to tell that nobody is signed in to it: `{ "args", "says", "note" }`: the arguments that ask it who is signed in, words of its answer when nobody is (compared without regard to capitals), and the note to show then. The server runs the program with these arguments when the list of agents is read and before a message (it remembers the answer for 30 seconds). |
@@ -1012,12 +1012,26 @@ So a key that you set in the terminal that starts the server reaches the agent w
 other agent's program. One that no recipe lists (`GITHUB_TOKEN`) reaches none of them, until a recipe of a
 file you name says `"keyEnv": "GITHUB_TOKEN"` or sets it in its own `env`. A recipe of a file that takes a
 built-in agent's id stands in that agent's place and is not handed its keys: in a file you name it says
-`keyEnv` itself. Everything else of the server's environment reaches every agent's program: a login,
-a proxy, and a cloud role. Two variables of a role end as a key does and are let through, because neither is
+`keyEnv` itself. Everything else of the server's environment reaches every agent's program, a login,
+a proxy and a cloud role among it, but for the marks of another agent session. A server that was started from
+inside a session of an agent program (a terminal that the agent opened, a task that it ran) holds the
+variables by which that program knows a session of its own, and a program that the server starts for an agent
+is handed none of them: `CLAUDECODE`, `CLAUDE_CODE_CHILD_SESSION`, `CLAUDE_CODE_SESSION_ID`,
+`CLAUDE_CODE_SESSION_KIND`, `CLAUDE_CODE_SESSION_ATTENDED`, `CLAUDE_CODE_ENTRYPOINT`, `CLAUDE_CODE_EXECPATH`,
+`CLAUDE_CODE_MESSAGING_SOCKET`, `CLAUDE_CODE_CHILD_NOTES_DIR`, `CLAUDE_JOB_DIR`, `CLAUDE_PID`,
+`CLAUDE_RUNNER_START_FOLDER`, `CLAUDE_PROJECT_DIR`, every name that begins `CLAUDE_BG_`, and two variables
+by which other tools name a folder, `INIT_CWD` and `OLDPWD`. The list is closed, and it stands in
+`server/agent/sessionMarks.ts`. What sets an agent up is not on it and passes: `CLAUDE_CONFIG_DIR`,
+`CLAUDE_CODE_USE_BEDROCK`, `CLAUDE_EFFORT`. A recipe that sets one of the listed names in its own `env` is
+followed: its program is handed the recipe's value. On macOS and Linux the program of a turn is also told
+where it stands: its `PWD` names the folder it is started in and it has no `OLDPWD`, and a recipe that sets
+`PWD` or `OLDPWD` in its `env` is not followed there. Two variables of a role end as a key does and are let
+through, because neither is
 a key by itself: `AWS_SESSION_TOKEN`, the third of a role's three variables (with `AWS_ACCESS_KEY_ID` and
 `AWS_SECRET_ACCESS_KEY`), and `AWS_CONTAINER_AUTHORIZATION_TOKEN`, by which a program in a container asks
 for its role's credentials. A secret under any other name is no key to this rule either, and reaches every
-agent's program. The list's two checks, a program's version and who is signed in, are handed no key; where an
+agent's program. The list's two checks, a program's version and who is signed in, are handed no key and no
+mark of another agent session, and are started where the server runs, with the server's own `PWD`; where an
 agent's own key is set in the server's environment, the server does not ask who is signed in, and says of
 nobody that they are signed out.
 The computer's folder dialog, the system's opener of the browser, `taskkill` on Windows and the headless
@@ -1025,7 +1039,8 @@ browser of an export need no key, and are handed the environment without every v
 does or that a built-in recipe lists. What is no key to the rule reaches the checks and these four programs
 as it reaches an agent's: a cloud role's variables, and a secret under another name. A variable that only a
 recipe of a file you name lists, under a name that does not end as a key's does, reaches these four too: they
-do not know the recipes of that file.
+do not know the recipes of that file. The marks of another agent session reach these four as well: none of
+them is an agent's program.
 
 Where a program prints a key of eight characters or more that it was handed, the chat shows "(the key)" in its
 place: in the answer, in a line of what the agent did and in a failing sentence, before any of it is streamed

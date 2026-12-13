@@ -5,6 +5,7 @@ import { variableWritten } from '../../src/api/variables.mjs'
 import { NAME, NPM_PACKAGE } from '../../src/name.mjs'
 import { REGISTRY, latestPath } from './ask'
 import { checkForNewer } from './check'
+import { asksByItself, FIRST_MS } from './daily'
 import { startRegistry } from './registryStandIn'
 import type { Asked, Registry } from './registryStandIn'
 
@@ -37,7 +38,7 @@ describe('the pages on the check for a newer version', () => {
   })
 
   it('SECURITY.md says the request as it is sent: the method, the path by its two parts, and every header, and the request has no body', () => {
-    const text = page('SECURITY.md')
+    const text = page('SECURITY.md').replace(/\s+/g, ' ')
     expect(text).toContain(`one \`${asked.method}\` of that name with \`/latest\` after it`)
     expect(asked.path).toBe(latestPath(NPM_PACKAGE))
     expect(asked.headers.map(([name]) => name)).toEqual(['host', 'accept', 'accept-encoding', 'user-agent', 'connection'])
@@ -49,6 +50,28 @@ describe('the pages on the check for a newer version', () => {
     }
     expect(text).toContain('and five headers:')
     expect(asked.bodyBytes).toBe(0)
+  })
+
+  // One why of the code stands for a kind of server that no page of this repository describes: the page leaves it out.
+  it('docs/cli.md says every why of a check that is off that a page describes, and the pages name the hosts that are this computer alone as the code holds them', () => {
+    const [keys = ''] = page('docs/cli.md').split('\n').filter((line) => line.startsWith('| `update --check` |'))
+    for (const why of ['variable', 'flag', 'ci', 'listening', 'program', 'installed']) expect(keys, why).toContain(`\`${why}\``)
+    expect(keys).toContain('`program` (`superglass mcp` or an export started the server for itself)')
+    const here = ['127.0.0.1', 'localhost', '::1']
+    const named = `\`--host\` with anything but \`${here[0]}\`, \`${here[1]}\` or \`${here[2]}\``
+    for (const file of ['docs/cli.md', 'docs/api.md', 'SECURITY.md']) expect(page(file).replace(/\s+/g, ' '), file).toContain(named)
+    expect(page('docs/api.md').replace(/\s+/g, ' ')).toContain(`A server that listens beyond this computer (${named}) never looks: \`why\` is \`listening\`.`)
+    // The hosts that the pages name, and none given, ask; one that they do not name does not.
+    const person = { installed: 'global', flag: false, env: {}, startedBy: undefined, agents: undefined } as const
+    for (const host of [undefined, ...here]) expect(asksByItself({ ...person, host }), String(host)).toEqual({ asks: true })
+    expect(asksByItself({ ...person, host: '0.0.0.0' })).toEqual({ asks: false, why: 'listening' })
+  })
+
+  it.each(['README.md', 'SECURITY.md', 'docs/cli.md', 'docs/api.md', 'docs/changelog.md'])('%s says that a server first asks about a minute after it starts, as the code waits, and nowhere that it asks when it starts', (file) => {
+    const text = page(file).replace(/\s+/g, ' ')
+    expect(FIRST_MS).toBe(60 * 1000)
+    expect(text).toMatch(/about a minute after (its server|the server|it) starts/)
+    expect(text).not.toMatch(/once when (its server|the server|it) starts/)
   })
 
   it('the changelog says the command and the switch in its newest part', () => {

@@ -42,6 +42,8 @@ import { documentAnswered } from '../src/model/validate'
 import { NAME } from '../src/name.mjs'
 import { createAgentService } from './agent'
 import { noAgents } from './agent/none'
+import { newerRelease } from './updateCheck'
+import type { UpdateCheck } from './updateCheck'
 import { createVoiceService } from './voice'
 import { NO_PAGE_SAID, createViewAnswers, keptOfSaid, keptReportStays, pagesSaid } from './viewReach'
 import { connectRoutes } from './connect'
@@ -108,6 +110,11 @@ export interface ServerOptions {
    * a server someone runs on purpose (and wants everything drawn into) from one that belongs to another session.
    */
   startedBy?: string
+  /**
+   * The check for a newer release that this server makes by itself (./updateCheck.ts): the asker that it asks
+   * with, or why it does not ask. Unset, the server asks nobody, ever: it has no asker of its own.
+   */
+  updateCheck?: UpdateCheck
 }
 
 export interface RunningServer {
@@ -481,6 +488,11 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
       const builds = { built: await modified(fileURLToPath(import.meta.url)), appBuilt: appBuilt ? await modified(path.join(appDir, 'index.html')) : null }
       return send(res, 200, { ok: true, name: healthNameWritten(), api: API_VERSION, workspace: workspace.dir, diagrams: diagrams.length, app: appBuilt, pid: process.pid, ...builds, ...owner })
     }
+    if (first === 'update' && parts.length === 1) {
+      allow('GET')
+      // From memory: no request makes the server ask.
+      return send(res, 200, newer.says())
+    }
     if (first === 'catalogue' && parts.length === 1) {
       allow('GET')
       // Sizes are those of a shape theme: the one named, or the one a diagram is drawn in.
@@ -793,6 +805,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
     }
   }
 
+  const newer = newerRelease(options.updateCheck)
   const server = createServer(answeringAlways(handle))
   /** The port that was asked for: the one the server listens on, and the one a refusal names. */
   const askedPort = options.port ?? Number(variableValue(process.env, 'PORT') ?? DEFAULT_PORT)
@@ -813,10 +826,13 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
     // The workspace's folder stands now: the folder a person copies a pack into is made in it.
     makePacksFolder(workspace.dir)
   }
+  // The server stands: the wait for its first question is begun, and nothing waits for the answer.
+  newer.start()
 
   let closing: Promise<void> | null = null
   const close = (): Promise<void> => {
     closing ??= (async () => {
+      newer.close()
       await agent.close()
       workspace.close()
       for (const stream of streams) stream.end()

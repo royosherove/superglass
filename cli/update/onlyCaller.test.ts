@@ -33,6 +33,16 @@ function takers(module: string, name: string): string[] {
   return SOURCES.filter(([file, text]) => taken(file, text, module).some(({ names, types }) => !types && names.includes(name))).map(([file]) => file)
 }
 
+/** The files of the asker's own folder that name its module, in any form of an import or an export. */
+function namingInFolder(sources: Array<[file: string, text: string]>): string[] {
+  return sources.filter(([file, text]) => file.startsWith('cli/update/') && file !== `${ASKER}.ts` && /['"`]\.\/ask(\.ts)?['"`]/.test(text)).map(([file]) => file)
+}
+
+/** The files that name the stand-in registry of the tests, the stand-in itself apart. */
+function namingStandIn(sources: Array<[file: string, text: string]>): string[] {
+  return sources.filter(([file, text]) => file !== 'cli/update/registryStandIn.ts' && /registryStandIn/.test(text)).map(([file]) => file)
+}
+
 describe('who asks the registry of npm', () => {
   it('reads the sources: reading nothing is no pass', () => {
     expect(SOURCES.length).toBeGreaterThan(1000)
@@ -48,9 +58,25 @@ describe('who asks the registry of npm', () => {
     expect(takers(CHECK, 'checkForNewer')).toEqual(['cli/commands/update.ts'])
   })
 
+  it('only serve takes the asker of the check for a server: the one place that hands a server whom to ask', () => {
+    expect(takers(CHECK, 'askerOf')).toEqual(['cli/commands/running.ts'])
+  })
+
+  it('inside its own folder the asker is named by the check and by the stand-in of the tests alone, in any form: a re-export, a whole module and an import when asked hand the dial on unseen', () => {
+    expect(namingInFolder(SOURCES)).toEqual(['cli/update/check.ts', 'cli/update/registryStandIn.ts'])
+    for (const road of ["export { dial } from './ask'", "import * as ask from './ask'", 'const { dial } = await import("./ask")']) {
+      expect(namingInFolder([...SOURCES, ['cli/update/road.ts', road]])).toContain('cli/update/road.ts')
+    }
+  })
+
+  it('no file that is no test names the stand-in registry: the dial that it hands out is the system’s own', () => {
+    expect(namingStandIn(SOURCES)).toEqual([])
+    expect(namingStandIn([...SOURCES, ['cli/commands/road.ts', "import { startRegistry } from '../update/registryStandIn'"]])).toEqual(['cli/commands/road.ts'])
+  })
+
   it('no file names the asker or the check in another way than a plain import, and none of the server names them at all', () => {
     const naming = SOURCES.filter(([file, text]) => !file.startsWith('cli/update/') && /update\/(ask|check)\b/.test(text)).map(([file]) => file)
-    expect(naming).toEqual(['cli/commands/update.ts', 'cli/io.ts', 'cli/main.ts'])
+    expect(naming).toEqual(['cli/commands/running.ts', 'cli/commands/update.ts', 'cli/io.ts', 'cli/main.ts'])
     for (const file of naming) {
       const text = SOURCES.find(([one]) => one === file)![1]
       expect(text.match(/update\/(ask|check)\b/g)).toHaveLength(taken(file, text, ASKER).length + taken(file, text, CHECK).length)

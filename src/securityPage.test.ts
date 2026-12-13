@@ -1,6 +1,9 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { EXIT } from '../cli/errors'
+import { REGISTRY_HOST } from '../cli/update/check'
+import { asksByItself, DAY_MS, FIRST_MS } from '../cli/update/daily'
+import type { ServerFacts } from '../cli/update/daily'
 import { AT_MOST } from '../server/linked'
 import { MOST_BYTES, ZIP_AT_MOST_MS } from '../server/outside'
 import { SHOWN_AT_MOST, SHOWN_FOR_MS } from '../server/packInstall/installShown'
@@ -8,6 +11,7 @@ import { LOOK_LIMITS } from '../server/packInstall/look'
 import { EXPORT_DRAWS_AT_MOST, EXPORT_LAYS_OUT_AT_MOST_MS, EXPORT_PAINTS_AT_MOST, EXPORT_PAINTS_AT_MOST_MS } from '../server/render'
 import { DIAGRAM_FILE_BYTES } from '../server/workspace'
 import { LONGEST_SHOWN } from './api/fields'
+import { variableWritten } from './api/variables.mjs'
 import { REMEMBERED, SHARP_SIDE } from './art/drawn'
 import { MOST_SIDE } from './art/drawnSize'
 import { PIXELS_A_PAINT } from './art/imageText'
@@ -202,6 +206,49 @@ describe('what SECURITY.md says of a pack from somebody else', () => {
     expect(part).toContain('is left out unless you add `--replace`')
     expect(part).toContain('Installing packs was tested on Linux only.')
     expect(part).toContain('takes only the id of a pack that `superglass pack list` shows')
+  })
+})
+
+describe('what SECURITY.md says of the look for a newer version that a server makes by itself', () => {
+  const part = partUnder('\n## What it calls outside your computer\n') ?? ''
+  const [, point = ''] = part.replace(/\s+/g, ' ').split('- **New versions.**')
+  const said = point.split(' - **')[0]
+  const SWITCH = `\`${variableWritten('NO_UPDATE_CHECK')}=1\``
+  const person = { installed: 'global', flag: false, env: {}, host: undefined, startedBy: undefined, agents: undefined } as const
+
+  it('begins with what asks by itself, when, what is sent and both switches: all in the first three lines of the point', () => {
+    const lines = part.split('\n')
+    const first = lines.findIndex((line) => line.startsWith('- **New versions.**'))
+    expect(first).toBeGreaterThanOrEqual(0)
+    const begins = lines.slice(first, first + 3)
+    for (const line of begins) expect(line.length).toBeLessThanOrEqual(112)
+    const head = begins.join(' ').replace(/\s+/g, ' ')
+    expect(head).toContain(`- **New versions.** A copy installed with npm asks \`${REGISTRY_HOST}\` by itself which version is the latest: about a minute after its server starts, then at most once every ${DAY_MS / (60 * 60 * 1000)} hours.`)
+    expect(FIRST_MS).toBe(60 * 1000)
+    expect(head).toContain("It sends the package's name and nothing about you.")
+    expect(head).toContain(`To switch it off, start it with \`--no-update-check\` or set ${SWITCH}.`)
+  })
+
+  it('says where the flag goes, what is kept, and the typed command after the server', () => {
+    expect(said).toContain('The flag goes on `superglass start` or `superglass serve`.')
+    expect(said).toContain('The server keeps the version number in memory until it stops and writes nothing. A server that stops in its first minute has asked nothing.')
+    expect(said).toContain('`superglass update --check` asks the same question when you type it.')
+    expect(said).toContain('With the variable set, the command asks nothing too. No other command asks.')
+    expect(said.indexOf('by itself')).toBeLessThan(said.indexOf('`superglass update --check`'))
+  })
+
+  it('says who never asks, each as the code decides it: a server that the MCP command or an export starts for itself is one of them', () => {
+    expect(said).toContain(
+      'These do not ask by themselves: a copy from a clone or a release archive, a server that listens beyond this computer (`--host` with anything but `127.0.0.1`, `localhost` or `::1`), a server where `CI` is set, and a server that `superglass mcp` or an export starts for itself.',
+    )
+    const never: Array<Partial<ServerFacts>> = [{ installed: 'source' }, { installed: 'release' }, { host: '0.0.0.0' }, { env: { [variableWritten('HOSTED')]: 'team' } }, { env: { CI: '1' } }, { startedBy: 'mcp' }, { agents: false }]
+    for (const facts of never) expect(asksByItself({ ...person, ...facts }), JSON.stringify(facts)).toMatchObject({ asks: false })
+  })
+
+  it('says plainly that a server which an agent starts by typing the command asks like any other: nothing of an agent’s session switches it off', () => {
+    expect(said).toContain('A server that an agent starts by typing `superglass start` or `superglass serve` is a server like any other: in a copy installed with npm it asks.')
+    expect(said).not.toContain('agent session')
+    expect(asksByItself({ ...person, env: { CLAUDECODE: '1', CODEX_SANDBOX: 'seatbelt', AGENT: '1', TERM: 'dumb' } })).toEqual({ asks: true })
   })
 })
 

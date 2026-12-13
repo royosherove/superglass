@@ -866,7 +866,7 @@ export function createAgentService(context: AgentContext): AgentService {
    * What the agent is told before the person's message. Of a diagram: the document as the workspace holds it now,
    * and what changed since the chat's last turn. Of a tutorial: what the tab said of it, and no diagram is read.
    */
-  const accountOf = async (chat: Chat, turn: Turn, subject: Subject, ui: UiState, earlier: EarlierTurn[], pictures: TurnPictures | null): Promise<string> => {
+  const accountOf = async (chat: Chat, turn: Turn, subject: Subject, ui: UiState, earlier: EarlierTurn[], pictures: TurnPictures | null, folder: string | null): Promise<string> => {
     if (subject.sort === 'tutorial') return tutorialPrompt({ lines: subject.lines, ui, earlier, message: turn.message })
     const stored = await workspace.get(subject.id)
     const style = await readStyle(workspace.dir)
@@ -884,7 +884,7 @@ export function createAgentService(context: AgentContext): AgentService {
       editedMeanwhile: chat.editedMeanwhile,
       earlier,
       message: turn.message,
-      folder: turn.folder?.real ?? null,
+      folder,
       pictures,
       style: style.text,
     })
@@ -935,13 +935,14 @@ export function createAgentService(context: AgentContext): AgentService {
       await scratchFolder()
       // A session is taken up by the agent that made it, in the folder it was made in: a harness keeps what it
       // was told at a session's start, and files its sessions by the folder it stands in.
+      // The turn's folder is read once, here: the context names this value, and the program is started in it.
       const folder = turn.folder?.real ?? null
       const resuming = recipe.resumeArgs !== undefined && chat.session !== null && chat.session.harness === recipe.id && chat.session.folder === folder
       const session = resuming && chat.session ? chat.session.id : randomUUID()
       // A session that is not taken up now will not know this turn: it is let go, so that its agent, asked again, is told the conversation.
       if (!resuming) chat.session = null
       const earlier = resuming ? [] : chat.turns.filter((other) => other !== turn && other.done).map((other) => retold(chat.chatId, other, recipe.id))
-      const account = await accountOf(chat, turn, subject, ui, earlier, pictures)
+      const account = await accountOf(chat, turn, subject, ui, earlier, pictures, folder)
       const system = systemPrompt(folder !== null, turn.web, toolsKey(recipe))
       // A harness with no place for standing instructions gets them at the top of the prompt.
       const prompt = uses(recipe, 'systemPrompt') ? account : `${system}\n\n${account}`

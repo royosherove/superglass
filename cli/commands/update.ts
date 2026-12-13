@@ -13,8 +13,8 @@ export const updateCommand: Command = {
   summary: `say whether a newer version of ${NAME.display} is out`,
   usage: `${NAME.command} update --check [--json]`,
   help: `Says whether a newer version of ${NAME.display} is out, and the command that updates this copy.
-It asks npm's registry, ${REGISTRY_HOST}, which version is the latest: once, and only when you
-run this command. Nothing is installed.
+It asks npm's registry, ${REGISTRY_HOST}, which version is the latest: once each time you run
+this command. Nothing is installed.
 
 Options
   --check                ask and say the answer: this copy is the newest, or a newer version is out

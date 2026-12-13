@@ -265,8 +265,17 @@ export function readTutorial(value: unknown): string[] | null {
   return value.lines.slice(0, MOST_TUTORIAL_LINES).flatMap((said: string) => line(said.replace(CONTROL_CHARACTER, ''), MOST_TUTORIAL_LINE) ?? [])
 }
 
-/** The longest path a turn's folder can have (./folder.ts): the agent is told it whole. */
-const MOST_FOLDER = 4096
+/** A break of the line that JSON leaves as it is: written as JSON writes the others, so that a quoted text is one line. */
+const LINE_BREAK_LEFT = /[\u0085\u2028\u2029]/g
+
+/**
+ * A folder's path as the agent is told it: in quotes, on one line, and to the letter. Two spaces stay two, a
+ * space at its end stays, and a break of the line is written as JSON writes one (`\n`): read back as JSON, the
+ * text is the very path the agent's program stands in.
+ */
+function quotedPath(folder: string): string {
+  return JSON.stringify(folder).replace(LINE_BREAK_LEFT, (character) => `\\u${character.charCodeAt(0).toString(16).padStart(4, '0')}`)
+}
 
 /** Words out of a document (a name, a label), as the data they are: one line, cut to a length, in quotes. */
 function quoted(text: string, most = 80): string {
@@ -785,8 +794,8 @@ export function turnPrompt(context: TurnContext): string {
   const lines: string[] = [CONTEXT_HEAD]
 
   lines.push(`On the stage: the diagram ${quoted(document.name)}. Its id is "${context.id}": pass that as "id" to the tools.`)
-  // A folder's name is a stranger's text, as a shape's is: in quotes, whole.
-  if (context.folder) lines.push(`You were started in the folder ${quoted(context.folder, MOST_FOLDER)} of the person's computer.`)
+  // A folder's name is a stranger's text, as a shape's is: in quotes, on one line. Unlike a shape's it is told to the letter: the agent reads files by it.
+  if (context.folder) lines.push(`You were started in the folder ${quotedPath(context.folder)} of the person's computer.`)
   if (inner && ui.openDiagram !== null) {
     lines.push(`The person has the inner diagram ${ui.openDiagram} ${quoted(inner.name)} open: work inside it with "diagram": "${ui.openDiagram}" (a field of the tool call; in apply_ops, of each operation) unless they mean the main diagram.`)
   }

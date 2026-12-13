@@ -117,7 +117,9 @@ MCP server keeps its diagrams in `./diagrams`, in the folder where your MCP clie
 Superglass listens on `127.0.0.1:4317`. Only your own computer can reach it. There is no password, so do not
 open that port to a network. Superglass sends no telemetry. When you run `superglass update --check`, it asks
 npm's registry, `registry.npmjs.org`, which version of Superglass is the latest. Nothing is installed. To switch
-that off, set `SUPERGLASS_NO_UPDATE_CHECK=1`. [SECURITY.md](SECURITY.md) lists what it writes, which programs it
+that off, set `SUPERGLASS_NO_UPDATE_CHECK=1`. A copy installed with npm also asks by itself, about a minute
+after the server starts and then at most once a day: the same variable, or `--no-update-check` on
+`superglass start`, switches that off. [SECURITY.md](SECURITY.md) lists what it writes, which programs it
 starts and how to report a security problem.
 
 ## Documentation

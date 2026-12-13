@@ -44,7 +44,8 @@ npm run serve      # node dist-server/server.js
 ```
 
 `npx superglass serve` (the [command line](cli.md)) starts the same server, and adds `--open` (open the app in the
-browser) and `--background` (start it and return). Type `npx superglass …` in the Superglass folder. In any other
+browser) and `--background` (start it and return), and it is the server that looks for a newer release
+([GET /api/update](#get-apiupdate)). Type `npx superglass …` in the Superglass folder. In any other
 folder npx asks the npm registry for whatever package has that name, which is not this app: the release workflow
 (`.github/workflows/release.yml`) publishes the app to npm under the name `@inceptionstack/superglass`. There,
 write `node /path/to/superglass/cli/bin.js` in the place of `npx superglass` (in a release: its `superglass` launcher).
@@ -126,6 +127,7 @@ All bodies are JSON (`Content-Type: application/json` is welcome, not required).
 | | | |
 | --- | --- | --- |
 | `GET` | `/api/health` | is it there |
+| `GET` | `/api/update` | is a newer release out, as far as the server knows |
 | `GET` | `/api/catalogue` | shape kinds, concepts, named colours, shape themes, op names (`?theme=` or `?diagram=`: sized for that theme) |
 | `GET` | `/api/diagrams` | list |
 | `POST` | `/api/diagrams` | create: empty, from a document, from ops |
@@ -170,6 +172,26 @@ else by the server, so a web app much older than the server explains a picture t
 `app` says whether the built web app was found (needed for the app itself and for picture exports).
 `startedBy` is there only when a program started the server for its own use: `"mcp"` for the server an
 [MCP process](mcp.md#which-superglass-server-it-uses) starts when none is running.
+
+
+### GET /api/update
+
+```bash
+curl http://127.0.0.1:4317/api/update
+```
+
+```json
+{ "package": "@inceptionstack/superglass", "version": "0.3.0", "installed": "global", "check": "on",
+  "state": "newer", "latest": "0.4.0", "asked": "2026-12-13T21:40:00.000Z", "registry": "registry.npmjs.org",
+  "line": "npm install -g @inceptionstack/superglass@0.4.0" }
+```
+
+The object of [`superglass update --check --json`](cli.md#output---json-and-exit-codes), without `folder`: its
+keys are said there. The server answers from its memory and asks nobody. A copy installed with npm asks npm's
+registry about a minute after the server starts and then at most once a day, and this is what it learned;
+until an answer came, `state` is `unknown`. Where the server does not look for a newer release, `check` is
+`off` and `why` says why. A server that listens beyond this computer (`--host` with anything but `127.0.0.1`,
+`localhost` or `::1`) never looks: `why` is `listening`. Any page or program on this computer can read it.
 
 ### GET /api/catalogue
 

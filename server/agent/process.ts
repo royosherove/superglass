@@ -43,11 +43,24 @@ export const KILL_AFTER_MS = 2000
 /** How long to wait for its output to close once it has exited (something it started may still hold it). */
 const CLOSE_AFTER_MS = 1500
 
+/**
+ * The environment of a program that is started in the folder `cwd`: `PWD` names that folder, as a shell that
+ * went there would have set it, and there is no `OLDPWD`. The server's own two name the folder the server was
+ * started in and the one it was in before: a program that asks its environment where it stands is told the
+ * folder it does stand in. Windows keeps no such variable: there the environment is the one that was handed.
+ */
+export function standingIn(cwd: string, env: NodeJS.ProcessEnv, platform: NodeJS.Platform = process.platform): NodeJS.ProcessEnv {
+  if (platform === 'win32') return env
+  const { OLDPWD: _before, ...rest } = env
+  return { ...rest, PWD: cwd }
+}
+
 export function startProgram(program: string, args: readonly string[], options: StartOptions): RunningProgram {
   const posix = process.platform !== 'win32'
   const child = spawn(program, [...args], {
+    // The working folder, and what the environment says of it: one value, here.
     cwd: options.cwd,
-    env: options.env,
+    env: standingIn(options.cwd, options.env),
     shell: false,
     // A process group of its own, so the whole tree can be signalled at once.
     detached: posix,

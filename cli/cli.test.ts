@@ -91,7 +91,7 @@ describe('help', () => {
     expect(ran.out).toContain('Examples')
     expect(ran.out).toContain('--help')
     // Every option the command takes is in its help.
-    for (const option of Object.keys(command.options)) expect(ran.out).toContain(`--${option === 'arrows' ? 'no-arrows' : option}`)
+    for (const option of Object.keys(command.options)) expect(ran.out).toContain(`--${['arrows', 'update-check'].includes(option) ? `no-${option}` : option}`)
     expect((await arch3d(['help', name])).out).toBe(ran.out)
   })
 

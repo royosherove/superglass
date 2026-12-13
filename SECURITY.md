@@ -63,7 +63,7 @@ no more, and it starts no other program.
 | --- | --- |
 | `superglass start` | The server, as a background process of its own. |
 | A command that opens the app (`superglass start`, `superglass open`, `superglass serve --open`), and the MCP tool `open_in_browser` | Your system's opener for the browser (`open`, `xdg-open` or `cmd /c start`), with a web address and nothing else. It is handed the environment without the variables that end as a key does or that a built-in agent's recipe lists. |
-| The page, `superglass start` or `superglass doctor` asks which agents are installed | `<program> --version` for each of `claude`, `kiro-cli`, `codex` and `gemini` that is found, and `kiro-cli whoami`. Each has five seconds. Both are asked with the server's environment without the keys in it, and where an agent's own key is set the server does not ask who is signed in. A program that an `agent.json` names is asked the same way, with the arguments the file gives for its version and for who is signed in. |
+| The page, `superglass start` or `superglass doctor` asks which agents are installed | `<program> --version` for each of `claude`, `kiro-cli`, `codex` and `gemini` that is found, and `kiro-cli whoami`. Each has five seconds. Both are asked with the server's environment without the keys in it and without the marks of another agent session (below), and where an agent's own key is set the server does not ask who is signed in. A program that an `agent.json` names is asked the same way, with the arguments the file gives for its version and for who is signed in. |
 | Each chat message, the questions of `superglass agent bench`, and the one message of `superglass describe` | The agent program you chose: Claude Code, unless you chose another. |
 | While the agent works | The agent program starts the Superglass MCP server (`node`), which talks to the local API. On Windows, `taskkill` ends the agent's processes when a message stops, and is handed the same environment as the opener. |
 | The folder button of the chat ("Choose a folder…") | The folder dialog of your own computer: `osascript` on macOS, `powershell` with one fixed script on Windows, `zenity` or `kdialog` elsewhere. It is handed the same environment as the opener. |
@@ -71,7 +71,12 @@ no more, and it starts no other program.
 
 ### What the agent in the chat may do
 
-The agent's program gets the server's environment without the keys in it. A variable whose name ends in
+The agent's program gets the server's environment without the keys in it and without the marks of another
+agent session. A server that was started from inside a session of an agent program (a terminal that the
+agent opened, a task that it ran) holds the variables by which that program knows a session of its own;
+the agent of the chat and the list's checks are started without them, and a recipe that sets one in its own
+`env` is followed (docs/agent.md, "Adding a harness", names each). The opener, `taskkill`, the folder dialog
+and an export's browser are no agent's program and are handed them. A variable whose name ends in
 `_API_KEY`, `_TOKEN` or `_SECRET`, or that an agent's recipe lists as its own, is handed only to the program
 of a recipe that lists it: `ANTHROPIC_API_KEY`, set in the terminal that started Superglass, is handed to Claude
 Code's program and to no other agent's (docs/agent.md, "Adding a harness", has each built-in agent's list).
@@ -80,7 +85,7 @@ this keeps a key out of another agent's hands by accident, not from a recipe tha
 program prints is scrubbed of the key before the chat shows or keeps it: a key of eight characters or more
 as it was handed, not a shorter key, another writing of it or a part of it (docs/agent.md says each). A cloud
 role's variables (`AWS_SESSION_TOKEN` and `AWS_CONTAINER_AUTHORIZATION_TOKEN` among them, which end as a key
-does) and everything under another name, a secret too, reach every agent's program, and the
+does) and everything else that is no such mark, a secret under another name too, reach every agent's program, and the
 list's checks, the opener, `taskkill`, the folder dialog and an export's browser as well. It works in a scratch folder of its own in the system's temporary folder, outside every
 repository. A request never carries a command: it names an agent by its id, and the program and its
 arguments are the server's own.
@@ -252,17 +257,25 @@ folder is yours alone.
 ## What it calls outside your computer
 
 - **No telemetry.** Superglass sends no analytics and no crash reports.
-- **New versions.** When you run `superglass update --check`, Superglass asks `registry.npmjs.org` one question:
-  which version of `@inceptionstack/superglass` is the latest. The request holds that name and that Superglass
-  asks, and nothing else: no version, no login, no token, no cookie, nothing of you, your drawings or your
-  computer. The whole request is one `GET` of that name with `/latest` after it, and five headers: `host`,
-  `accept: application/json`, `accept-encoding: identity`, `connection: close` and `user-agent`, which holds the
-  app's name in small letters. npm sees your network address, as with any request. The request goes straight to
-  that host, not through a proxy: where only a proxy reaches the network, the command gets no answer. The host's
-  certificate is checked against the certificates that Node trusts, and one that you add with
-  `NODE_EXTRA_CA_CERTS` is trusted too. With no network or no answer, the command says so, and the app works
-  the same. Nothing is installed by this. To switch it off, set `SUPERGLASS_NO_UPDATE_CHECK=1`: the command then
-  asks nothing. No other command asks, and the app does not ask by itself.
+- **New versions.** A copy installed with npm asks `registry.npmjs.org` by itself which version is the latest:
+  about a minute after its server starts, then at most once every 24 hours. It sends the package's name and
+  nothing about you. To switch it off, start it with `--no-update-check` or set `SUPERGLASS_NO_UPDATE_CHECK=1`.
+  The flag goes on `superglass start` or `superglass serve`. The request holds the name
+  `@inceptionstack/superglass` and that Superglass asks, and nothing else: no version, no login, no token, no
+  cookie, nothing of you, your drawings or your computer. The whole request is one `GET` of that name with
+  `/latest` after it, and five headers: `host`, `accept: application/json`, `accept-encoding: identity`,
+  `connection: close` and `user-agent`, which holds the app's name in small letters. npm sees your network
+  address, as with any request. The server keeps the version number in memory until it stops and writes nothing.
+  A server that stops in its first minute has asked nothing. Nothing is installed by this. These do not ask by
+  themselves: a copy from a clone or a release archive, a server that listens beyond this computer (`--host`
+  with anything but `127.0.0.1`, `localhost` or `::1`), a server where `CI` is set, and a
+  server that `superglass mcp` or an export starts for itself. A server that an agent starts by typing
+  `superglass start` or `superglass serve` is a server like any other: in a copy installed with npm it asks.
+  `superglass update --check` asks the same question when you type it. Every such request goes straight to that
+  host, not through a proxy: where only a proxy reaches the network, there is no answer. The host's certificate
+  is checked against the certificates that Node trusts, and one that you add with `NODE_EXTRA_CA_CERTS` is
+  trusted too. With no network or no answer, the command says so, and the app works the same. With the variable
+  set, the command asks nothing too. No other command asks.
 - **No font host.** The page's own fonts are bundled, and a character they lack (an arrow, Greek, Hebrew,
   Chinese, an emoji) is painted with your computer's own fonts.
 - **Speech.** When you dictate, the server sends the sound to a Whisper program of your own: at

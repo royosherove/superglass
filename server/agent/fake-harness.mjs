@@ -8,7 +8,7 @@
 //                                                                                  is the argument after --text
 //
 // The script is the word after "fake:" in the person's message: hello (the default), slow, add, echo, started,
-// crash, fail, toolerror, hang, stubborn, flood, subagent, background, bottleneck, everything, stuck, extend, tutorial, create, pictures, explain, link, leaks, wordless. `add` changes the diagram through the
+// crash, fail, toolerror, hang, stubborn, flood, subagent, background, bottleneck, everything, stuck, extend, tutorial, create, pictures, explain, link, leaks, wordless, where, names. `add` changes the diagram through the
 // server's API, the way an agent's tools would; `explain` writes an explanation on each shape named after the word
 // ("fake:explain API, Orders DB") in one apply_ops, as an agent asked to explain shapes does; `bottleneck` reports the four calls an agent makes for "What holds
 // this factory back, and what would you try first?" and makes none of them (what is tried is the chat's line for
@@ -33,6 +33,9 @@
 // and what the agent says. Words on both sides of " | " are two calls, one after the other. `wordless` reports five
 // calls, of which one only tries a change and three are refused, and ends its turn without a word to the person;
 // `wordless changed` reports one more, a change that goes well.
+// `where` answers with one line: the folder it stands in, what its environment says of that (PWD, OLDPWD), the
+// folder the app's context names, and whether it was started to take a session up. `names` answers with one line:
+// the names of the variables of its environment, in order, and no value of any.
 //
 // `leaks` says the value of the variable that SUPERGLASS_FAKE_LEAKS names, cut across two chunks, as a program does
 // that prints its own key. Where SUPERGLASS_FAKE_WRITES names a file, it writes there what it was started with: its
@@ -81,6 +84,19 @@ const startedWith = () => {
   const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => name.startsWith('FAKE_') && name !== 'FAKE_PIDS'))
   return `ARGS ${JSON.stringify(args)}\nENV ${JSON.stringify(env)}`
 }
+
+/**
+ * Where it stands, for the script `where`: its working folder, the two variables a shell keeps of that, the folder
+ * the context block names (null: none) and whether its arguments take a session up.
+ */
+const whereItStands = () => {
+  const told = /^You were started in the folder (".*") of the person's computer\.$/m.exec(prompt)?.[1]
+  const where = { cwd: process.cwd(), pwd: process.env.PWD ?? null, oldpwd: process.env.OLDPWD ?? null, told: told === undefined ? null : JSON.parse(told), resumed: argv.includes('--resume') }
+  return `WHERE ${JSON.stringify(where)}`
+}
+
+/** What its environment holds, for the script `names`: the name of every variable, in order. Never a value. */
+const namesItHolds = () => `NAMES ${JSON.stringify(Object.keys(process.env).sort())}`
 
 const writes = variableValue(process.env, 'FAKE_WRITES')
 if (writes) {
@@ -188,6 +204,14 @@ const playPlain = async () => {
   }
   if (script === 'started') {
     process.stdout.write(`${startedWith()}\n`)
+    return
+  }
+  if (script === 'where') {
+    process.stdout.write(`${whereItStands()}\n`)
+    return
+  }
+  if (script === 'names') {
+    process.stdout.write(`${namesItHolds()}\n`)
     return
   }
   if (script === 'pictures') {
@@ -395,6 +419,14 @@ const play = async () => {
     }
     case 'started':
       say(startedWith())
+      done()
+      break
+    case 'where':
+      say(whereItStands())
+      done()
+      break
+    case 'names':
+      say(namesItHolds())
       done()
       break
     case 'leaks':

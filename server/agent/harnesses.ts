@@ -12,6 +12,7 @@ import { variableWritten } from '../../src/api/variables.mjs'
 import { oneLine } from '../../src/model/line'
 import { NAME, TECH } from '../../src/name.mjs'
 import { keyNamedBy } from './activity'
+import { withoutSessionMarks } from './sessionMarks'
 import { givesWeb, NO_WEB } from './web'
 import type { WebGiven } from './web'
 
@@ -1197,8 +1198,9 @@ export function untestedNote(recipe: HarnessRecipe): string | undefined {
 /**
  * Whether a recipe's program is on this machine, and which version. Runs `<program> --version` and, for a
  * recipe that has one, its "who is signed in" command; nothing else. Both are asked with the server's
- * environment without the keys in it (`withoutKeys`; `recipes` are the recipes in force): no check is handed
- * a key. Where a variable of the recipe's own is set, a message would use that key, so who is signed in to
+ * environment without the keys in it (`withoutKeys`; `recipes` are the recipes in force) and without the marks
+ * of an agent session (`withoutSessionMarks`): no check is handed a key, and none a mark, as no turn's program
+ * is. Where a variable of the recipe's own is set, a message would use that key, so who is signed in to
  * the program itself is not asked, and nobody is said to be signed out.
  */
 export async function detect(recipe: HarnessRecipe, recipes: HarnessRecipe[] = [recipe]): Promise<HarnessStatus & { file: string | null }> {
@@ -1208,11 +1210,11 @@ export async function detect(recipe: HarnessRecipe, recipes: HarnessRecipe[] = [
     status.note = recipe.note ?? `"${recipe.program}" was not found on this machine.`
     return status
   }
-  const noKeys = withoutKeys(process.env, recipes)
+  const handed = withoutSessionMarks(withoutKeys(process.env, recipes))
   const ownKeySet = ownKeyVariables(recipe).some((variable) => process.env[variable])
   const [version, login] = await Promise.all([
-    versionOf(file, recipe.versionArgs ?? ['--version'], noKeys),
-    recipe.signedOut && !ownKeySet ? ask(file, recipe.signedOut.args, noKeys) : null,
+    versionOf(file, recipe.versionArgs ?? ['--version'], handed),
+    recipe.signedOut && !ownKeySet ? ask(file, recipe.signedOut.args, handed) : null,
   ])
   if (version !== undefined) status.version = version
   const untested = untestedNote(recipe)

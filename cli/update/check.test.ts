@@ -135,10 +135,10 @@ describe('checkForNewer: no answer came', () => {
     expect(said.json).toEqual({ package: NPM_PACKAGE, version: '0.3.0', installed: 'global', check: 'on', state: 'unknown', latest: null, asked: MOMENT.toISOString(), registry: host, line: null })
   })
 
-  it('dials nothing where it is handed nobody to ask: it names the registry of npm and says that no answer came', async () => {
+  it('dials nothing where it is handed nobody to ask: it says that nothing was asked and names no host', async () => {
     const said = await check({ asks: false })
-    expect(said).toMatchObject({ text: 'registry.npmjs.org did not answer.', exit: EXIT.unavailable, err: [] })
-    expect(said.json).toMatchObject({ state: 'unknown', asked: null, registry: 'registry.npmjs.org' })
+    expect(said).toMatchObject({ text: 'Nothing was asked: this run was handed no registry.', exit: EXIT.unavailable, err: [] })
+    expect(said.json).toMatchObject({ state: 'unknown', asked: null, registry: null })
     expect(registry.got).toEqual([])
   })
 })

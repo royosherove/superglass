@@ -169,6 +169,7 @@ Options
   --max-files <MB>       how much the workspace's store of files may hold, in megabytes (default 2048)
   --agent-config <file>  harnesses for the agent chat in the app (docs/agent.md; default:
                          ${variableWritten('AGENT_CONFIG')}, else agent.json in the workspace folder)
+  --no-update-check      do not ask npm's registry whether a newer release is out
   --background           always on: "start" returns as soon as the app answers ("${NAME.command} stop" stops it)
   --json                 print { url, workspace, app, started, opened, report } as JSON, with pid and log
                          where a server was started, connect ({ agent, name, skill, dir, files, tools, mcp };
