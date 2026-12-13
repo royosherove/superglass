@@ -5,7 +5,7 @@ import { scriptedRecogniser } from '../../voice/testing/scriptedRecogniser'
 import { clock } from '../agent/testing/fakeAgent'
 import { createVoice } from './store'
 import type { TurnSeen } from './store'
-import { AGENT_WORKING, DIALOG_OPEN, DRAWING_CHANGED, DROPPED, FAULT, NOT_SENT_AFTER, nowOn, SAY_SEND_IT } from './words'
+import { AGENT_WORKING, DIALOG_OPEN, DRAWING_CHANGED, DROPPED, FAULT, NOT_SENT_AFTER, nowOn, PAUSED_BY_DIALOG, SAY_SEND_IT } from './words'
 
 const ABOUT: HearingAbout = { way: 'whisper', where: 'this machine', answers: true }
 
@@ -40,6 +40,7 @@ function setup() {
   }
   const chatListeners = new Set<() => void>()
   const pageListeners = new Set<() => void>()
+  const dialogListeners = new Set<() => void>()
   const changed = (): void => chatListeners.forEach((listener) => listener())
   const draft = (): string => world.drafts[world.diagram ?? ''] ?? ''
   const voice = createVoice({
@@ -81,6 +82,7 @@ function setup() {
       whyNot: () => (id === 'agent.stop' ? 'No agent is working on this diagram' : undefined),
     }),
     dialogOpen: () => world.dialog,
+    onDialogs: (listener) => void dialogListeners.add(listener),
     sendsByItself: () => world.sendsByItself,
     pageHidden: () => world.hidden,
     onPageShown: (listener) => void pageListeners.add(listener),
@@ -124,7 +126,12 @@ function setup() {
     hear.level(0)
   }
   const state = () => voice.store.getState()
-  return { voice, hear, world, time, state, draft, listen, ends, changed, showPage: () => pageListeners.forEach((listener) => listener()) }
+  /** A dialog comes to stand, or the last one has gone, and says so. */
+  const dialog = (stands: boolean): void => {
+    world.dialog = stands
+    dialogListeners.forEach((listener) => listener())
+  }
+  return { voice, hear, world, time, state, draft, listen, ends, changed, dialog, showPage: () => pageListeners.forEach((listener) => listener()) }
 }
 
 describe('before a track opens', () => {
@@ -733,5 +740,194 @@ describe('turning it off', () => {
     await settled()
     await time.advance(4000)
     expect(state().mic).toBe('off')
+  })
+})
+
+describe('a dialog that comes to stand ends the listening', () => {
+  const PAUSED_FOR_IT = { mic: 'paused', says: PAUSED_BY_DIALOG, holding: false, heard: null, soFar: '', stretch: 'quiet' }
+
+  it('closes every track the moment it stands while the app listens; whatever is said under it, nothing is started, handed over, written or sent', async () => {
+    const { hear, world, time, state, draft, listen, dialog } = setup()
+    await listen()
+    dialog(true)
+    expect(hear.cancelled).toBe(1)
+    expect(state()).toMatchObject(PAUSED_FOR_IT)
+    hear.say('add a gate')
+    hear.say('undo')
+    await time.advance(10 * HOLD_MS)
+    expect(hear.started).toBe(1)
+    expect(draft()).toBe('')
+    expect(world.sent).toEqual([])
+    expect(world.ran).toEqual([])
+  })
+
+  it('sends nothing where it opens in the hold of a heard message: the box keeps the words, unsent', async () => {
+    const { hear, world, time, state, draft, listen, dialog } = setup()
+    await listen()
+    hear.say('add a gate')
+    expect(state().holding).toBe(true)
+    dialog(true)
+    await time.advance(10 * HOLD_MS)
+    expect(state()).toMatchObject(PAUSED_FOR_IT)
+    expect(world.sent).toEqual([])
+    expect(draft()).toBe('add a gate')
+  })
+
+  it('drops a sentence that is being said: its words are never laid in the box', async () => {
+    const { hear, world, time, state, draft, listen, dialog } = setup()
+    await listen()
+    hear.news('began')
+    hear.soFar('add a')
+    dialog(true)
+    expect(state()).toMatchObject(PAUSED_FOR_IT)
+    hear.settled('add a gate')
+    await time.advance(10 * HOLD_MS)
+    expect(draft()).toBe('')
+    expect(world.sent).toEqual([])
+  })
+
+  it('leaves the agent’s turn at work: only "Stop the agent" stops an agent', async () => {
+    const { hear, world, time, listen, dialog } = setup()
+    await listen()
+    hear.say('add a gate')
+    await time.advance(HOLD_MS)
+    expect(world.turn?.working).toBe(true)
+    dialog(true)
+    expect(world.turn?.working).toBe(true)
+    expect(world.ran).toEqual([])
+    expect(world.sent).toEqual(['add a gate'])
+  })
+
+  it('does not go on by itself: not when the dialog closes, not when a second one closes over the first, not when the page is hidden and shown', async () => {
+    const { hear, world, state, listen, dialog, showPage } = setup()
+    await listen()
+    dialog(true)
+    dialog(true)
+    dialog(false)
+    await settled()
+    world.hidden = true
+    showPage()
+    world.hidden = false
+    showPage()
+    await settled()
+    expect(hear.started).toBe(1)
+    expect(state()).toMatchObject(PAUSED_FOR_IT)
+  })
+
+  it('goes on at a press once the dialog has gone, with no sentence before the browser’s question, and the sign says why no longer', async () => {
+    const { voice, hear, world, time, state, listen, dialog } = setup()
+    await listen()
+    world.allowedBefore = false
+    dialog(true)
+    dialog(false)
+    await voice.toggle()
+    expect(hear.started).toBe(2)
+    hear.level(0)
+    expect(state()).toMatchObject({ mic: 'on', says: null })
+    hear.say('add a queue')
+    await time.advance(HOLD_MS)
+    expect(world.sent).toEqual(['add a queue'])
+  })
+
+  it('opens nothing at a press while the dialog stands: the pause stays, and from off the sign says why', async () => {
+    const { voice, hear, state, listen, dialog } = setup()
+    await listen()
+    dialog(true)
+    await voice.toggle()
+    expect(hear.started).toBe(1)
+    expect(state()).toMatchObject(PAUSED_FOR_IT)
+
+    const fromOff = setup()
+    fromOff.dialog(true)
+    await fromOff.voice.toggle()
+    await settled()
+    expect(fromOff.hear.started).toBe(0)
+    expect(fromOff.state()).toMatchObject(PAUSED_FOR_IT)
+  })
+
+  it('opens nothing when the page is shown again under a dialog that came while it was hidden', async () => {
+    const { hear, world, state, listen, dialog, showPage } = setup()
+    await listen()
+    world.hidden = true
+    showPage()
+    dialog(true)
+    world.hidden = false
+    showPage()
+    await settled()
+    expect(hear.started).toBe(1)
+    expect(state()).toMatchObject(PAUSED_FOR_IT)
+  })
+
+  it('keeps its sign for as long as the dialog stands and lets it leave by itself once the last one has gone; the microphone is off', async () => {
+    const { time, state, listen, dialog } = setup()
+    await listen()
+    dialog(true)
+    await time.advance(60_000)
+    expect(state()).toMatchObject(PAUSED_FOR_IT)
+    dialog(false)
+    await time.advance(3999)
+    expect(state().mic).toBe('paused')
+    // A second dialog keeps the sign again, whole, until it has gone too.
+    dialog(true)
+    await time.advance(60_000)
+    expect(state().mic).toBe('paused')
+    dialog(false)
+    await time.advance(4000)
+    expect(state()).toMatchObject({ mic: 'off', says: null })
+  })
+
+  it('takes its sign away at "Close", and the next listening says nothing of it', async () => {
+    const { voice, hear, state, listen, dialog } = setup()
+    await listen()
+    dialog(true)
+    dialog(false)
+    voice.off()
+    expect(state()).toMatchObject({ mic: 'off', says: null })
+    await listen()
+    expect(hear.started).toBe(2)
+    expect(state()).toMatchObject({ mic: 'on', says: null })
+  })
+
+  it('takes the sentence before the browser’s question away as "Not now" does, and ends a press that still asks whether anything can hear: no sign, no track', async () => {
+    const { voice, hear, world, state, dialog } = setup()
+    world.allowedBefore = false
+    await voice.toggle()
+    expect(state().mic).toBe('asking')
+    dialog(true)
+    expect(state()).toMatchObject({ mic: 'off', says: null })
+    await voice.goOn()
+    expect(hear.started).toBe(0)
+
+    const asks = setup()
+    const press = asks.voice.toggle()
+    expect(asks.state().mic).toBe('checking')
+    asks.dialog(true)
+    await press
+    await settled()
+    expect(asks.hear.started).toBe(0)
+    expect(asks.state()).toMatchObject({ mic: 'off', says: null })
+  })
+
+  it('opens nothing where it comes after the press and before the recogniser was started', async () => {
+    const { voice, hear, state, dialog } = setup()
+    const press = voice.toggle()
+    while (state().mic !== 'opening') await Promise.resolve()
+    expect(hear.started).toBe(0)
+    dialog(true)
+    await press
+    await settled()
+    expect(hear.started).toBe(0)
+    expect(state()).toMatchObject(PAUSED_FOR_IT)
+  })
+
+  it('ends the listening while the browser is still asked for a track: a track given afterwards is never taken', async () => {
+    const { voice, hear, state, dialog } = setup()
+    await voice.toggle()
+    expect(state().mic).toBe('opening')
+    expect(hear.started).toBe(1)
+    dialog(true)
+    expect(hear.cancelled).toBe(1)
+    hear.level(0)
+    expect(state()).toMatchObject(PAUSED_FOR_IT)
   })
 })

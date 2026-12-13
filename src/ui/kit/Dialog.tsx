@@ -6,7 +6,7 @@ import { isAppChord } from './appChord'
 import { IconButton } from './Button'
 import { isImeKey } from './chord'
 import { cx } from './cx'
-import { focusInto, focusToRestore, restoreFocus, tabbables, trapTab } from './focus'
+import { dialogsChanged, focusInto, focusToRestore, restoreFocus, tabbables, trapTab } from './focus'
 import { contain, inLayer, sealed, useLayer } from './layer'
 import { LayerScope } from './LayerScope'
 import { Portal } from './Portal'
@@ -100,6 +100,11 @@ function OpenDialog({ onClose, title, description, footer, width = 440, classNam
       restoreFocus(focusedBefore)
     }
   }, [layer.path, focusedBefore])
+
+  // Said once the dialog stands on the page, before the next paint, and once it has left it: a layout clean-up
+  // runs while the dialog's own element is still there, and `dialogStands` reads the page.
+  useLayoutEffect(dialogsChanged, [])
+  useEffect(() => dialogsChanged, [])
 
   // On `document`: after React's handlers (a Select or popover inside the dialog has already consumed its own
   // Esc / Tab by then) and before the app's hotkey listener on `window`.

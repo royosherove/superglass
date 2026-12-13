@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { agentOf, headOf, heardOf, shortLineOf } from './signSays'
 import { voice } from './voice'
-import { AGENT_WORKING, FAULT, heardSays, HOLDING, NO_PAUSE, SAY_SEND_IT, SCRATCHED, SENT } from './words'
+import { AGENT_WORKING, FAULT, heardSays, HOLDING, NO_PAUSE, PAUSED_BY_DIALOG, SAY_SEND_IT, SCRATCHED, SENT } from './words'
 
 const OFF = voice.store.getState()
 type Part = Partial<typeof OFF>
@@ -89,5 +89,15 @@ describe('the one line of the short sign', () => {
   it('says why the microphone is off after a fault, and nothing while paused', () => {
     expect(shortLineOf({ ...OFF, fault: 'nothing-answers', faultInSign: true }, false).then).toBe(FAULT['nothing-answers'])
     expect(shortLineOf({ ...OFF, mic: 'paused' }, false).then).toBeNull()
+  })
+})
+
+describe('the sign of a pause that a dialog began', () => {
+  it('says why once: under the head of a pause in the whole sign, and on the short sign’s one line', () => {
+    const paused = { ...OFF, mic: 'paused', says: PAUSED_BY_DIALOG } as const
+    expect(PAUSED_BY_DIALOG).toBe('It paused: a dialog opened.')
+    expect(headOf(paused, false)).toEqual({ whole: 'Paused: press the microphone to go on', brief: 'Paused' })
+    expect(heardOf(paused)).toEqual({ words: undefined, struck: false, says: PAUSED_BY_DIALOG })
+    expect(shortLineOf(paused, false)).toEqual({ words: null, struck: false, then: PAUSED_BY_DIALOG })
   })
 })

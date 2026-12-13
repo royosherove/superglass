@@ -54,6 +54,14 @@ export function inFloatingLayer(el: Element): boolean {
  */
 export const dialogStands = (): boolean => document.querySelector('[role="dialog"][aria-modal="true"]') !== null
 
+const dialogWatchers = new Set<() => void>()
+
+/** Tells `watcher`, from now on, each time a dialog has come to stand on the page or has left it: `dialogStands` then says which. */
+export const onDialogs = (watcher: () => void): void => void dialogWatchers.add(watcher)
+
+/** A dialog says that it stands on the page now, or that it has left it (./Dialog.tsx). */
+export const dialogsChanged = (): void => dialogWatchers.forEach((watcher) => watcher())
+
 /** Elements inside `root` that Tab would stop at, in DOM order. */
 export function tabbables(root: HTMLElement): HTMLElement[] {
   const nodes = root.querySelectorAll<HTMLElement>('a[href], button, input, select, textarea, [tabindex]')

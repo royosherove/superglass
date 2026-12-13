@@ -7,7 +7,7 @@ import type { HearingFault, NoPause, Recogniser, StretchNews } from '../../voice
 import { spokenWord } from '../../voice/spoken'
 import type { SpokenWord } from '../../voice/spoken'
 import { withSuggestion } from '../agent/suggestions'
-import { AGENT_STOPPED, AGENT_WORKING, CANNOT, DIALOG_OPEN, DRAWING_CHANGED, DROPPED, FAULT, heardSays, madeNotShown, NOT_SENT_AFTER, NOTHING_TO_SCRATCH, NOTHING_TO_SEND, nowOn, oneLine, PAUSED, SAY_SEND_IT, SCRATCHED } from './words'
+import { AGENT_STOPPED, AGENT_WORKING, CANNOT, DIALOG_OPEN, DRAWING_CHANGED, DROPPED, FAULT, heardSays, madeNotShown, NOT_SENT_AFTER, NOTHING_TO_SCRATCH, NOTHING_TO_SEND, nowOn, oneLine, PAUSED, PAUSED_BY_DIALOG, SAY_SEND_IT, SCRATCHED } from './words'
 
 /**
  * Talking to the agent (a person talks, and the agent answers in text): what is heard is judged here,
@@ -20,6 +20,8 @@ import { AGENT_STOPPED, AGENT_WORKING, CANNOT, DIALOG_OPEN, DRAWING_CHANGED, DRO
  * or ended with a question nothing goes by itself. WHILE THE PAGE IS HIDDEN THE MICROPHONE PAUSES:
  * every track is closed, nothing is handed over, written or sent, and what the box held stays;
  * shown again it listens without a press where the browser allowed the microphone before, else the sign says so.
+ * A DIALOG THAT COMES TO STAND PAUSES IT THE SAME WAY, and no road turns it on while one stands: the sign says why
+ * once, and after that pause nothing goes on by itself; a press on the microphone does.
  */
 
 /** The agent's last turn in the chat on the stage, as far as talking needs it. */
@@ -78,7 +80,10 @@ interface VoiceDeps {
   allowedBefore(): Promise<boolean>
   chat: ChatDoor
   command(id: 'agent.stop' | 'edit.undo' | 'edit.redo'): CommandHand
+  /** Whether a dialog stands on the page, whichever store opened it. */
   dialogOpen(): boolean
+  /** Tells each time a dialog has come to stand or has left the page, for as long as the page lives. */
+  onDialogs(listener: () => void): void
   /** The row "Send": true where a heard message goes after a breath, false where only "send it" sends. */
   sendsByItself(): boolean
   pageHidden(): boolean
@@ -96,7 +101,7 @@ export interface VoiceState {
   /**
    * off; `checking` whether anything can hear (no track, no leave asked); `asking`: the sentence before the
    * browser's question stands; `opening`: the browser was asked for a track; `on`: a track is open; `paused`:
-   * the page was hidden and every track closed, until the page is shown and the microphone may go on.
+   * the page was hidden or a dialog came to stand, and every track closed, until the microphone may go on.
    */
   mic: 'off' | 'checking' | 'asking' | 'opening' | 'on' | 'paused'
   /** Why the microphone is off, until the next press. */
@@ -113,7 +118,7 @@ export interface VoiceState {
   soFar: string
   /** The words last heard; struck when they were not taken. */
   heard: { words: string; struck: boolean } | null
-  /** What became of them, or why words wait. */
+  /** What became of them, or why words wait; while paused, why a dialog's pause stands. */
   says: string | null
   /** A stretch was cut and no pause has come since: said on a line of its own, whatever became of the words. */
   noPause: NoPause | null
@@ -171,8 +176,8 @@ export function createVoice(deps: VoiceDeps): Voice {
   /** The next turn that begins was spoken; then its key. */
   let spoken: true | string | null = null
   let unfollow: (() => void) | null = null
-  /** The listening that is ending is ended by the page being hidden: it pauses, and goes on when the page is shown. */
-  let pausing = false
+  /** The listening that is ending pauses: by the hidden `page`, and goes on when it is shown; or by a `dialog`, and goes on at a press alone. */
+  let pausing: 'page' | 'dialog' | null = null
   /** A track was opened in this visit of the page: the sentence before the browser's question was read once. */
   let openedHere = false
   let leaveTimer: unknown = null
@@ -183,8 +188,8 @@ export function createVoice(deps: VoiceDeps): Voice {
   }
 
   /**
-   * The sign of a pause that the browser did not end (the page is back and the browser would ask again) leaves by
-   * itself after the time a message of its sentence stays, and the microphone is off. THE SIGN OF A FAULT STAYS
+   * The sign of a pause that nothing ends by itself (the page is back and the browser would ask again; the last
+   * dialog has gone) leaves after the time a message of its sentence stays, and the microphone is off. THE SIGN OF A FAULT STAYS
    * until it is closed, by its button, by Esc or by the next press on the microphone
    * (with the side panel hidden nothing else says why the microphone did not come on).
    */
@@ -192,8 +197,19 @@ export function createVoice(deps: VoiceDeps): Voice {
     stopLeaving()
     leaveTimer = deps.setTimeout(() => {
       leaveTimer = null
-      if (store.getState().mic === 'paused') set({ mic: 'off' })
+      if (store.getState().mic === 'paused') set({ mic: 'off', says: null })
     }, deps.life(PAUSED))
+  }
+
+  /** The pause that stands is a dialog's: the sign says so. */
+  const byDialog = (): boolean => store.getState().says === PAUSED_BY_DIALOG
+
+  /** No road turns the microphone on under a dialog: where one stands, the sign of a pause stands and says why. */
+  const heldByDialog = (): boolean => {
+    if (!deps.dialogOpen()) return false
+    stopLeaving()
+    set({ mic: 'paused', fault: null, faultInSign: false, says: PAUSED_BY_DIALOG })
+    return true
   }
 
   const stopHold = (): void => {
@@ -390,11 +406,12 @@ export function createVoice(deps: VoiceDeps): Voice {
     spoken = null
     const was = store.getState()
     const inSign = was.mic === 'on' ? was.fault : null
-    set({ mic: pausing ? 'paused' : 'off', faultInSign: inSign !== null, agentWorking: false, spokenTurn: null, ...QUIET })
-    pausing = false
+    set({ mic: pausing === null ? 'off' : 'paused', faultInSign: inSign !== null, agentWorking: false, spokenTurn: null, ...QUIET, says: pausing === 'dialog' ? PAUSED_BY_DIALOG : null })
+    pausing = null
   }
 
   const listen = async (): Promise<void> => {
+    if (heldByDialog()) return
     stopLeaving()
     set({ mic: 'opening' })
     on = chat.diagram()
@@ -434,22 +451,39 @@ export function createVoice(deps: VoiceDeps): Voice {
     set({ fault: null, faultInSign: false })
     const { mic } = store.getState()
     if (mic === 'opening' || mic === 'on') turnOff()
-    else set({ mic: 'off' })
+    else set({ mic: 'off', says: null })
   }
 
   deps.onPageShown(() => {
     const { mic } = store.getState()
     if (deps.pageHidden()) {
       if (mic !== 'opening' && mic !== 'on') return
-      pausing = true
+      pausing = 'page'
       return turnOff()
     }
-    if (mic !== 'paused') return
+    if (mic !== 'paused' || byDialog()) return
     void deps.allowedBefore().then((allowed) => {
       if (store.getState().mic !== 'paused') return
       if (allowed) void listen()
       else leaveLater()
     })
+  })
+
+  deps.onDialogs(() => {
+    const { mic } = store.getState()
+    if (!deps.dialogOpen()) {
+      // The last one has gone: the sign is in plain sight again, for as long as a message of its sentence stays.
+      if (byDialog()) leaveLater()
+      return
+    }
+    // Before anything listened a dialog does what "Not now" does: no sign is left.
+    if (mic === 'checking' || mic === 'asking') return off()
+    if (byDialog()) return stopLeaving()
+    if (mic !== 'opening' && mic !== 'on') return
+    // The press was made and the recogniser not yet started: it never is.
+    if (unfollow === null) return void heldByDialog()
+    pausing = 'dialog'
+    turnOff()
   })
 
   return {
@@ -469,8 +503,9 @@ export function createVoice(deps: VoiceDeps): Voice {
     async toggle() {
       const was = store.getState()
       if (was.mic !== 'off' && was.mic !== 'paused') return off()
+      if (heldByDialog()) return
       stopLeaving()
-      set({ mic: 'checking', fault: null, faultInSign: false })
+      set({ mic: 'checking', fault: null, faultInSign: false, says: null })
       await chat.ready()
       if (chat.noBox() !== null) return set({ mic: 'off' })
       const [about, can] = await Promise.all([deps.about(), recogniser.available()])

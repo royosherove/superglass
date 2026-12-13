@@ -9,6 +9,7 @@ import { browserMicrophone } from '../../voice/microphone'
 import type { Recogniser } from '../../voice/recogniser'
 import { throughServer } from '../../voice/throughServer'
 import { agent } from '../agent/agent'
+import { dialogStands, onDialogs } from '../kit/focus'
 import { lookForAgent } from '../agent/asking'
 import { isWorking, turnText } from '../agent/chat'
 import { openHearing } from './hearing/open'
@@ -82,9 +83,11 @@ export const voice = createVoice({
     run: () => runCommand(id),
     whyNot: () => commandUnavailable(id) ?? commandHint(id),
   }),
-  dialogOpen: () => useUI.getState().dialog !== null,
   sendsByItself: () => sendWay.getState().way === 'pause',
   // The commands are registered, and with them this module is loaded, where there is no page too (the command line's and the tests' Node).
+  // Every dialog that stands on the page, whichever store opened it.
+  dialogOpen: () => globalThis.document !== undefined && dialogStands(),
+  onDialogs,
   pageHidden: () => globalThis.document?.visibilityState === 'hidden',
   onPageShown: (listener) => globalThis.document?.addEventListener('visibilitychange', listener),
   now: () => Date.now(),

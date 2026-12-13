@@ -43,11 +43,11 @@ export interface ShortLine {
  * THE ONE LINE OF THE SHORT SIGN (without it a person with the side panel hidden could
  * not tell that they were heard): the last words heard and what becomes of them; the words alone as they come;
  * one of the app's own words by the sentence that names it; the agent's one line once it has answered; after a
- * fault, why the microphone is off. Empty before a word is said.
+ * fault, why the microphone is off; after a dialog paused it, why. Empty before a word is said.
  */
 export function shortLineOf(state: VoiceState, chatSeen: boolean): ShortLine {
   const only = (then: string | null): ShortLine => ({ words: null, struck: false, then })
-  if (state.mic !== 'opening' && state.mic !== 'on') return only(state.fault === null ? null : FAULT[state.fault])
+  if (state.mic !== 'opening' && state.mic !== 'on') return only(state.fault === null ? state.says : FAULT[state.fault])
   // The line never says that the agent works: it is asked for the agent's one line alone.
   const answered = agentOf(state, chatSeen, false)
   if (answered !== null && answered !== '' && !state.spokenTurn?.working) return only(answered)

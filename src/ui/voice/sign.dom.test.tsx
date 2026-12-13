@@ -12,12 +12,13 @@ import type { Placed } from '../../stageRoom'
 import { useUI } from '../../store/uiStore'
 import { agent } from '../agent/agent'
 import { Composer } from '../agent/Composer'
+import { Dialog } from '../kit/Dialog'
 import { placeInPage, takeOutOfPage } from '../agent/testing/panelDom'
 import { LISTEN, voiceCommands } from './commands'
 import { sendWay, setSendWay } from './sendWay'
 import { VoiceOnStage } from './VoiceOnStage'
 import { voice } from './voice'
-import { FAULT, HEARING_TITLE, LISTENING, LISTENING_HINT, listenHint, NO_BOX, NO_PAUSE, SAY_SEND_IT, SEND_ONLY_ON_SAY, STOP_LISTENING } from './words'
+import { FAULT, HEARING_TITLE, LISTENING, LISTENING_HINT, listenHint, NO_BOX, NO_PAUSE, PAUSED, PAUSED_BY_DIALOG, SAY_SEND_IT, SEND_ONLY_ON_SAY, STOP_LISTENING } from './words'
 
 let host: HTMLDivElement
 let root: Root
@@ -391,5 +392,56 @@ describe('the command "Talk to the agent"', () => {
     expect(getCommand(LISTEN)?.enabled?.()).toBe(false)
     const why = voiceCommands()[0].meta?.unavailable
     expect(typeof why === 'function' ? why() : why).toBe(NO_BOX.localOnly)
+  })
+})
+
+describe('the sign of a pause that a dialog began', () => {
+  it('says why once under the head of a pause, to a screen reader too, with no lit dot, the button unlit and "Close" as its one button', () => {
+    draw(
+      <>
+        <VoiceOnStage />
+        <Composer diagram="checkout" working={false} blocked={null} />
+      </>,
+    )
+    set({ mic: 'paused', says: PAUSED_BY_DIALOG })
+    expect(sign()?.querySelector('.voice-sign__state')?.textContent).toBe(PAUSED)
+    expect(sign()?.querySelector('.voice-sign__dot')).toBeNull()
+    expect([...sign()!.querySelectorAll('[role="status"] p')].map((line) => line.textContent)).toEqual(['It paused: a dialog opened.'])
+    // The short sign's one line holds it whole, and is not read a second time.
+    expect(sign()?.querySelector('[data-voice-line]')?.textContent).toBe('It paused: a dialog opened.')
+    expect(sign()?.querySelector('[data-voice-line]')?.getAttribute('aria-hidden')).toBe('true')
+    expect([...sign()!.querySelectorAll('button')].map((button) => button.textContent)).toEqual(['Close'])
+    expect(host.querySelector('[data-voice-mic]')?.getAttribute('aria-pressed')).toBe('false')
+  })
+
+  it('comes under a dialog that no field of the app names: a listening on its way is ended, a press opens nothing, and once the dialog has gone the sign stays, then leaves by itself', async () => {
+    const question = (
+      <Dialog open onClose={() => {}} title="A question of its own">
+        <button>Yes</button>
+      </Dialog>
+    )
+    draw(<VoiceOnStage />)
+    set({ mic: 'opening' })
+    draw(
+      <>
+        <VoiceOnStage />
+        {question}
+      </>,
+    )
+    expect(useUI.getState().dialog).toBeNull()
+    expect(voice.store.getState()).toMatchObject({ mic: 'paused', says: PAUSED_BY_DIALOG })
+    await act(() => voice.toggle())
+    expect(voice.store.getState()).toMatchObject({ mic: 'paused', says: PAUSED_BY_DIALOG })
+
+    vi.useFakeTimers()
+    try {
+      draw(<VoiceOnStage />)
+      expect(sign()?.textContent).toContain(PAUSED_BY_DIALOG)
+      act(() => void vi.advanceTimersByTime(60_000))
+      expect(voice.store.getState()).toMatchObject({ mic: 'off', says: null })
+      expect(sign()).toBeNull()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

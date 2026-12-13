@@ -1107,3 +1107,68 @@ for (const opensIn of [PLAIN, SIMPLE_AND_PLAIN, { app: 'factory', shell: 'full' 
     expect(errors).toEqual([])
   })
 }
+
+/** The sign stands in plain sight: it is the top thing at its own middle. */
+const signOnTop = (page: Page) =>
+  page.evaluate(() => {
+    const sign = document.querySelector('[data-voice-sign]')
+    const at = sign?.getBoundingClientRect()
+    return at !== undefined && document.elementFromPoint(at.left + at.width / 2, at.top + at.height / 2)?.closest('[data-voice-sign]') === sign
+  })
+
+for (const opensIn of [PLAIN, SIMPLE_AND_PLAIN, { app: 'factory', shell: 'full' }, { app: 'factory', shell: 'lean' }] satisfies OpensIn[]) {
+  // In one of the four the dialog is Settings and not the list of commands; in another the microphone goes on by keys alone.
+  const dialog = opensIn === SIMPLE_AND_PLAIN ? { name: 'Settings', key: 'ControlOrMeta+,' } : { name: 'the list of commands', key: 'ControlOrMeta+k' }
+  const byKeys = opensIn.app === 'factory' && opensIn.shell === 'full'
+  test(`a dialog that opens while the app listens ends the listening: no track is open and nothing reaches hearing while it stands, the sign says why once, nothing goes on when the dialog closes, and a press on the microphone goes on (${opensIn.app}, ${opensIn.shell}: ${dialog.name}, then ${byKeys ? 'the command by keys' : 'the button'})`, async ({ page }) => {
+    const server = await standInServer(page)
+    const errors = await openOnWorkspaceDiagram(page, SIZE, 'dark', undefined, opensIn)
+    const paused = async (): Promise<void> => {
+      await expect(sign(page)).toHaveAttribute('data-voice-sign', 'paused')
+      await expect(sign(page).locator('.voice-sign__state')).toHaveText('Paused: press the microphone to go on')
+      await expect(sign(page).locator('[role="status"] p')).toHaveText(['It paused: a dialog opened.'])
+    }
+
+    // The microphone on, one sentence said and sent, the agent's answer read.
+    await turnOn(page)
+    await say(page, server, SAID)
+    await expect.poll(() => server.asked, { timeout: 30_000 }).toEqual([SAID])
+    await expect(page.locator('[data-agent-turn] .agent__answer').last()).toContainText(answerTo(SAID), { timeout: 20_000 })
+    const heard = server.stretches.length
+    expect(await microphone(page)).toEqual({ calls: 1, open: 1 })
+
+    // The dialog by its key: every track is closed, the button is unlit and the sign of a pause says why.
+    await page.keyboard.press(dialog.key)
+    await expect(page.locator('.k-dialog')).toBeVisible()
+    await expect.poll(() => microphone(page)).toEqual({ calls: 1, open: 0 })
+    await expect(page.locator('[data-voice-mic]')).toHaveAttribute('aria-pressed', 'false')
+    await paused()
+    // A voice in the room while the dialog stands: the tone alone, with no words for the recogniser.
+    await page.evaluate(() => (window as unknown as { __mic: { say(ms: number): void } }).__mic.say(1200))
+
+    // The dialog has gone: the sign says the same in plain sight, and nothing went on by itself.
+    await page.keyboard.press('Escape')
+    await expect(page.locator('.k-dialog')).toHaveCount(0)
+    await paused()
+    await expect.poll(() => signOnTop(page)).toBe(true)
+    expect(await microphone(page)).toEqual({ calls: 1, open: 0 })
+
+    // One press goes on, by the button or by the command: "Listening" comes with no sentence before it.
+    if (byKeys) {
+      await page.keyboard.press('ControlOrMeta+k')
+      await page.keyboard.type('talk to the agent')
+      await page.keyboard.press('Enter')
+    } else await press(page, '[data-voice-mic]')
+    await expect(page.locator('[data-voice-sign="on"] .voice-sign__state')).toHaveText('Listening')
+    await expect(page.locator('[data-voice-asking]')).toHaveCount(0)
+    await expect(sign(page).locator('[role="status"] p')).toHaveCount(0)
+
+    // The counts say the rest: the tone under the dialog reached nothing, the next sentence is heard and sent.
+    await say(page, server, 'name it review')
+    await expect.poll(() => server.asked, { timeout: 30_000 }).toEqual([SAID, 'name it review'])
+    expect(server.stretches).toHaveLength(heard + 1)
+    expect(await microphone(page)).toEqual({ calls: 2, open: 1 })
+    await noRealRecogniser(page)
+    expect(errors).toEqual([])
+  })
+}

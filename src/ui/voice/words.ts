@@ -65,6 +65,8 @@ export const AGENT_WORKING = 'The agent is working: your words wait.'
 /** The sign's head when the page was hidden and the browser did not let the microphone go on by itself. */
 export const PAUSED_BRIEF = 'Paused'
 export const PAUSED = `${PAUSED_BRIEF}: press the microphone to go on`
+/** Under that head, once, where a dialog that opened paused the microphone. */
+export const PAUSED_BY_DIALOG = 'It paused: a dialog opened.'
 export const NOTHING_TO_SEND = 'Nothing to send.'
 export const SCRATCHED = 'taken out of the message.'
 export const NOTHING_TO_SCRATCH = 'nothing heard to take out.'

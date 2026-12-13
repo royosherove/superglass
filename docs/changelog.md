@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- When a dialog opens while the app is listening, the microphone pauses and the sign says why. Close the dialog and
+  press the microphone to go on.
 - In AI factory, on a drawing marked "A picture, not a factory", Space moves the loops and starts no run: no piece
   of work, no time and no cost come onto the drawing in Build or Phases. A picture with no loop says so in one line
   and names the Story view, where its stories play.

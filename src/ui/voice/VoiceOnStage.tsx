@@ -181,7 +181,8 @@ const stood = (presenting: boolean, sign: ReactElement, asks = false): ReactElem
  * where the sign of an agent at work is kept off the stage (while someone presents). A press on it
  * stops listening, or the agent. It is part of the page: in no picture and no clip. It takes no keyboard: the
  * command "Talk to the agent" and the words "stop listening" turn the microphone off without a pointer; the
- * sign of a pause the browser did not end leaves by itself (./store.ts, `leaveLater`), and the sign of a fault
+ * sign of a pause the browser did not end leaves by itself (./store.ts, `leaveLater`); the sign of a pause that a
+ * dialog began says once why under its head, stays while a dialog stands and leaves the same way after; the sign of a fault
  * stays until it is closed: by its button, by the next press on the microphone or by Esc (`useEscCloses`).
  * WHILE PRESENTING its words take a room's size, by the window's width as the phases' plate does;
  * at a desk it is as it was. Where nothing can hear it offers "How the app hears…".
