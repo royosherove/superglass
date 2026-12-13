@@ -40,7 +40,7 @@ import { worldPerPixel } from '../edges/screen'
 import { tintOn } from '../edges/tint'
 import { linearColor } from '../flow/packetBuffers'
 import { interaction } from '../interaction'
-import { HOME_LOOP_LOOK } from './drawn'
+import { HOME_LOOP_LOOK, HOME_LOOP_TRAVEL, lapSecondsOf } from './drawn'
 import { HomeLoopsView } from './HomeLoopsView'
 import { PIECE_NUMBERS, PIECES_ROOM, SHADOW_ROOM, TRAVELLERS_ROOM } from './sheaves'
 import type { LoopStanding } from './sheaves'
@@ -668,7 +668,7 @@ describe('the loops while it plays', () => {
     act(() => useUI.setState({ viewMode: '3d' }))
     act(() => useSim.getState().play())
     after(1 / 30)
-    // Through a lap every traveller lies on the floor or stands over it, and both are seen.
+    // Through six seconds every traveller lies on the floor or stands over it, and both are seen.
     let [lying, risen] = [0, 0]
     for (let step = 0; step < 60; step++) {
       after(0.1)
@@ -715,10 +715,10 @@ describe('the loops while it plays', () => {
     after(1 / 30)
     for (const [id] of loopsByHome()) expect(travelling(id).has(0)).toBe(false)
     expect(travellers()).toBeGreaterThan(0)
-    // Through one lap of six seconds each of the three is seen on every loop, and a traveller is elsewhere a moment later.
+    // Through the longest that a lap takes each of the three is seen on every loop, and a traveller is elsewhere a moment later.
     const seen = new Map(LOOPS.map((id) => [id, new Set<number>()]))
     let last = travelling('h_review').get(1)
-    for (let step = 0; step < 60; step++) {
+    for (let step = 0; step < HOME_LOOP_TRAVEL.mostLap * 10; step++) {
       after(0.1)
       for (const id of LOOPS) for (const k of travelling(id).keys()) seen.get(id)?.add(k)
       const now = travelling('h_review').get(1)
@@ -733,23 +733,30 @@ describe('the loops while it plays', () => {
     mountPlaying('basic')
     act(() => useSim.getState().play())
     after(1 / 30)
-    watch(1.2)
-    // A fifth of a lap after it began: each loop is behind that by its place among the loops of its home.
     const laid = layoutHomeLoops(useDoc.getState().doc)
     const homes = loopsByHome()
     expect(homes.map((ids) => ids.length).sort()).toEqual([1, 4])
-    let seen = 0
-    for (const ids of homes) {
-      ids.forEach((id, place) => {
-        for (const [k, tip] of travelling(id)) {
-          const at = ringPoint(laid.get(id)!, Math.PI * (1 + 2 * (0.2 - place / (ids.length * TRAVELLERS_ROOM) + k / TRAVELLERS_ROOM)))
-          expect(tip.x).toBeCloseTo(at.x, 2)
-          expect(tip.z).toBeCloseTo(at.z, 2)
-          seen++
-        }
-      })
+    /** How many travellers are drawn, each where its loop is this many seconds after it began behind by its place among the loops of its home. */
+    const standApart = (seconds: number): number => {
+      let seen = 0
+      for (const ids of homes) {
+        ids.forEach((id, place) => {
+          const lap = seconds / lapSecondsOf(laid.get(id)!)
+          for (const [k, tip] of travelling(id)) {
+            const at = ringPoint(laid.get(id)!, Math.PI * (1 + 2 * (lap - place / (ids.length * TRAVELLERS_ROOM) + k / TRAVELLERS_ROOM)))
+            expect(tip.x).toBeCloseTo(at.x, 2)
+            expect(tip.z).toBeCloseTo(at.z, 2)
+            seen++
+          }
+        })
+      }
+      return seen
     }
-    expect(seen).toBeGreaterThan(LOOPS.length)
+    // The frame in which it begins: the loops of one home are a share of a lap apart.
+    expect(standApart(0)).toBeGreaterThan(LOOPS.length)
+    // 1.2 seconds on each has gone on by the seconds of its own lap, a shorter loop further round.
+    watch(1.2)
+    expect(standApart(1.2)).toBeGreaterThan(LOOPS.length)
     const flat = new Map(LOOPS.map((id) => [id, travelling(id)]))
     act(() => useUI.setState({ viewMode: '3d' }))
     after(0)
@@ -781,11 +788,13 @@ describe('the loops while it plays', () => {
     act(() => useRun.getState().play())
     expect(useRun.getState().playing).toBe(true)
     after(1 / 30)
-    watch(1)
+    // A sixth of the lap of the loop that is read: its first traveller is on its way out.
+    const lap = lapSecondsOf(layoutHomeLoops(useDoc.getState().doc).get('h_checks')!)
+    watch(lap / 6)
     // Nothing on this stage moves the run on: its time stands, and the travellers go by the watching.
     const time = useRun.getState().time
     const first = travelling('h_checks').get(0)
-    watch(0.5)
+    watch(lap / 12)
     expect(useRun.getState().time).toBe(time)
     expect(travelling('h_checks').get(0)?.x).toBeGreaterThan((first as { x: number }).x + 1)
     act(() => useRun.getState().pause())
@@ -949,7 +958,7 @@ describe('the loops while it plays', () => {
     mountPlaying('basic')
     act(() => useSim.getState().play())
     after(1 / 30)
-    watch(1.5)
+    watch(1.2)
     const { size } = store.getState()
     /** Every traveller that is drawn as long as the rule of the least says: how many pixels long it is seen, and how many times nine pixels across the line of sight it is long. `held` counts those that their line holds shorter. */
     const drawn = (): { seen: number; stretched: number }[] & { held: number } => {

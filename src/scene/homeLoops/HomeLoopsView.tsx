@@ -39,8 +39,8 @@ import { createTravelClock } from './travelClock'
  *
  * While the data flow, a run or the loops alone play, small arrowheads travel along each loop and show which way
  * it runs (travelClock.ts): round it in the flat view, and in the 3D view out along the floor beside its arch and
- * back over the arch. A turn of the view keeps them at their place of the lap. They are gone in the frame in
- * which it pauses or ends.
+ * back over the arch. A short loop is round sooner than a long one, in the same seconds in both views. A turn of
+ * the view keeps them at their place of the lap. They are gone in the frame in which it pauses or ends.
  */
 
 /**

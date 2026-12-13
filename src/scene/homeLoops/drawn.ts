@@ -54,13 +54,22 @@ export const SHADOW_DASHES = dashPattern('dashed', 1, TOO_LONG_TO_STRETCH) as Da
 /**
  * While it plays, small arrowheads travel round a loop and show which way it runs: out along the way out, back
  * along the way back; where the way back stands up as an arch, out on the floor beside the arch and back over it.
- * They carry nothing, and those of the loops of one home follow one another round their laps.
+ * They carry nothing. A short loop is round sooner than a long one and its arrowheads run faster along its line
+ * (`lapSecondsOf`); those of the loops of one home leave it one after another when it begins to play.
  */
 export const HOME_LOOP_TRAVEL = {
   /** How many travel a loop, evenly apart on its lap. */
   travellers: 3,
-  /** The seconds a lap takes at speed 1. */
+  /** The seconds that a lap of a ring as long as `lapLength` takes at speed 1. */
   lapSeconds: 6,
+  /** The length of the ring whose lap takes `lapSeconds`, in the diagram's units: a ring about 600 from tip to tip. */
+  lapLength: 1700,
+  /** The seconds of a lap grow as the length of its ring to this power: over 1, so that a longer loop is also slower along its line. */
+  lapPower: 1.3,
+  /** No lap takes fewer seconds than this, at any speed: quicker, the arrowheads of a short loop flicker. */
+  leastLap: 1.5,
+  /** No lap takes more seconds than this at speed 1: slower, the arrowheads of a long loop seem to stand. */
+  mostLap: 16,
   /** A traveller's size as a share of an arrowhead that stands. */
   size: 0.6,
   /** However high the speed, the travellers go no faster than at this one. */
@@ -69,10 +78,26 @@ export const HOME_LOOP_TRAVEL = {
   longestFrame: 0.1,
 } as const
 
-/** The straight pieces of one half of the loop: its length is near enough half the outline of its ellipse. */
+/** The length of the ring of a loop as the flat view draws it, both halves: near enough the outline of its ellipse. */
+export function ringLength(laid: Pick<LaidHomeLoop, 'rx' | 'ry'>): number {
+  return 2 * Math.PI * Math.sqrt((laid.rx * laid.rx + laid.ry * laid.ry) / 2)
+}
+
+/** The straight pieces of one half of the loop. */
 export function piecesOfHalf(laid: Pick<LaidHomeLoop, 'rx' | 'ry'>): number {
-  const half = Math.PI * Math.sqrt((laid.rx * laid.rx + laid.ry * laid.ry) / 2)
-  return Math.max(HOME_LOOP_LOOK.leastPieces, Math.min(HOME_LOOP_LOOK.mostPieces, Math.round(half / HOME_LOOP_LOOK.pieceLength)))
+  return Math.max(HOME_LOOP_LOOK.leastPieces, Math.min(HOME_LOOP_LOOK.mostPieces, Math.round(ringLength(laid) / 2 / HOME_LOOP_LOOK.pieceLength)))
+}
+
+/**
+ * The seconds that a lap of a loop takes at speed 1, by the length of its ring alone, the same in both views. A
+ * shorter loop is round sooner and its arrowheads run faster along their line. Only a ring so short or so long
+ * that the least or the most holds its lap may run slower along its line than a longer one.
+ */
+export function lapSecondsOf(laid: Pick<LaidHomeLoop, 'rx' | 'ry'>): number {
+  const { lapSeconds, lapLength, lapPower, leastLap, mostLap } = HOME_LOOP_TRAVEL
+  const seconds = lapSeconds * (ringLength(laid) / lapLength) ** lapPower
+  // A length that is no number takes the least, as one of no length.
+  return seconds > leastLap ? Math.min(seconds, mostLap) : leastLap
 }
 
 const onPlane = (laid: LaidHomeLoop, a: number, y: number): Vec3 => {

@@ -236,11 +236,11 @@ export const HomeLoopSheaf = memo(function HomeLoopSheaf({ sheaf, points, writte
     const travellers = travelling.current
     if (!object || !heads || !travellers) return
     const alpha = fadeNow(fade)
-    const { lap } = travel
+    const { plays } = travel
     // On a layer that is yet to be revealed there is no loop, and while nothing plays nothing travels.
     object.visible = !fadedOut(alpha)
     heads.visible = object.visible
-    travellers.visible = object.visible && lap !== null
+    travellers.visible = object.visible && plays
     const under = shadows.current
     if (under) under.visible = object.visible
     if (!object.visible) return
@@ -279,7 +279,7 @@ export const HomeLoopSheaf = memo(function HomeLoopSheaf({ sheaf, points, writte
             return MIN_HEAD_PX * worldPerPixel(camera, height, spot)
           }
     if (sizeHeads(heads, sheaf, headsDrawn, least)) heads.instanceMatrix.needsUpdate = true
-    if (lap === null) return
+    if (!plays) return
     // What travels is as faint as its loops, and is drawn with their arrowheads.
     fadeMaterial(travellers.material, alpha, true)
     travellers.renderOrder = heads.renderOrder
@@ -293,7 +293,7 @@ export const HomeLoopSheaf = memo(function HomeLoopSheaf({ sheaf, points, writte
       if (across) across.length = HEAD_IN_FLIGHT_PX * here
       return leastLengthSeen(at, pointing, HEAD_IN_FLIGHT_PX, here, camera, size)
     }
-    placeTravellers(sheaf, lap, travellerLeast, travellers.instanceMatrix.array as Float32Array)
+    placeTravellers(sheaf, travel.lapOf, travellerLeast, travellers.instanceMatrix.array as Float32Array)
     travellers.instanceMatrix.needsUpdate = true
   })
 

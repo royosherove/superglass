@@ -7,12 +7,15 @@ import { mix } from '../../model/colors'
 import { createDocument, createNode } from '../../model/defaults'
 import { putHomeLoop } from '../../model/homeLoop'
 import { layerElevation } from '../../model/layers'
+import { loadSample, SAMPLES } from '../../samples'
+import { laidHomeLoops } from '../../sim/loopsPlay'
+import { shapesShownIn } from '../../store/selectors'
 import { arrowSize, headThickness } from '../edges/look'
 import { tintOn } from '../edges/tint'
 import type { HeadPlacement } from '../edges/layout'
 import { nameRoom } from '../nodes/labelLayout'
 import { clipVolume } from '../stage/bounds'
-import { archedHomeLoop, drawnHomeLoop, HOME_LOOP_LOOK, HOME_LOOP_SHADOW, HOME_LOOP_TRAVEL, piecesOfHalf, ringHeads, spanSegments, travellerAt } from './drawn'
+import { archedHomeLoop, drawnHomeLoop, HOME_LOOP_LOOK, HOME_LOOP_SHADOW, HOME_LOOP_TRAVEL, lapSecondsOf, piecesOfHalf, ringHeads, ringLength, spanSegments, travellerAt } from './drawn'
 
 type Spans = ReturnType<typeof shownSpans>
 
@@ -188,8 +191,8 @@ describe('the arrowheads that travel a loop while it plays', () => {
     expect(traveller(laid, place, [{ from: foot - 0.001, to: 2 * Math.PI }])).not.toBeNull()
   })
 
-  it('every loop takes the same time for a lap, whatever its size', () => {
-    // The same place of the lap is the same angle of every loop: a longer loop's traveller goes further in the same time.
+  it('the same place of a lap is the same angle of every ring, whatever its size', () => {
+    // How long a loop takes to bring a traveller there is another matter: a longer loop takes more seconds for its lap.
     const [small, large] = [east(300).laid, east(900).laid]
     expect(large.rx).toBeGreaterThan(2 * small.rx)
     for (const place of [0.2, 0.25, 0.4, 0.7, 0.9]) {
@@ -472,5 +475,74 @@ describe('a loop as the 3D view draws it', () => {
 
   it('the room over the top layer is no more than what the stage keeps in view over a drawing', () => {
     expect(HOME_LOOP_ARCH.openRoom).toBeLessThanOrEqual(clipVolume(createDocument('Empty')).reach)
+  })
+})
+
+describe('the seconds that a lap of a loop takes', () => {
+  type Ring = Pick<LaidHomeLoop, 'rx' | 'ry'>
+  /** A ring of this length, twice as long as it is wide. */
+  const ringOf = (length: number): Ring => {
+    const ry = length / (2 * Math.PI * Math.sqrt(2.5))
+    return { rx: 2 * ry, ry }
+  }
+  /** How far an arrowhead goes along the line of a loop in a second at speed 1. */
+  const alongASecond = (ring: Ring): number => ringLength(ring) / lapSecondsOf(ring)
+  const { lapSeconds, lapLength, lapPower, leastLap, mostLap } = HOME_LOOP_TRAVEL
+
+  /** The rings of the loops of each example of the tab "Loop engineering", the shortest first. */
+  const examples = SAMPLES.filter(({ category }) => category === 'loop-engineering').map(({ id }) => {
+    const doc = loadSample(id)!
+    return [...laidHomeLoops(doc, shapesShownIn(doc, null)).values()].sort((one, other) => ringLength(one) - ringLength(other))
+  })
+
+  it('the length of a ring is the outline of its ellipse, and the pieces of its line go by half of it', () => {
+    expect(ringLength({ rx: 100, ry: 100 })).toBeCloseTo(2 * Math.PI * 100, 9)
+    expect(ringLength(ringOf(1234))).toBeCloseTo(1234, 9)
+    expect(ringLength({ rx: 240, ry: 90 })).toBeCloseTo(2 * ringLength({ rx: 120, ry: 45 }), 9)
+    const laid = east(300).laid
+    expect(piecesOfHalf(laid)).toBe(Math.round(ringLength(laid) / 2 / HOME_LOOP_LOOK.pieceLength))
+    expect(piecesOfHalf(laid)).toBeLessThan(HOME_LOOP_LOOK.mostPieces)
+  })
+
+  it('of two loops of one drawing the shorter is round sooner, and its arrowhead covers more of its line in a second', () => {
+    const [short, long] = [east(300).laid, east(900).laid]
+    expect(ringLength(long)).toBeGreaterThan(2 * ringLength(short))
+    expect(lapSecondsOf(short)).toBeLessThan(lapSecondsOf(long))
+    expect(alongASecond(short)).toBeGreaterThan(alongASecond(long))
+  })
+
+  it('a loop of the six-second length takes six seconds for a lap at speed 1, and one twice as long more than twice that', () => {
+    expect(lapSeconds).toBe(6)
+    expect(lapSecondsOf(ringOf(lapLength))).toBeCloseTo(lapSeconds, 9)
+    expect(lapPower).toBeGreaterThan(1)
+    expect(lapSecondsOf(ringOf(2 * lapLength)) / lapSeconds).toBeCloseTo(2 ** lapPower, 9)
+  })
+
+  it('no lap takes less than the least or more than the most, however short or long its loop', () => {
+    for (const length of [0, 1, 40, 300, lapLength / 4]) expect(lapSecondsOf(ringOf(length))).toBe(leastLap)
+    for (const length of [4 * lapLength, 1e6, Number.MAX_VALUE, Number.POSITIVE_INFINITY]) expect(lapSecondsOf(ringOf(length))).toBe(mostLap)
+    expect(lapSecondsOf(ringOf(Number.NaN))).toBe(leastLap)
+    // Under the least and over the most the order gives way: a loop that is held at a bound may run slower along its line than a longer one.
+    expect(alongASecond(ringOf(150))).toBeLessThan(alongASecond(ringOf(300)))
+  })
+
+  it('on each of the five examples of Loop engineering no loop runs slower along its line than a longer loop of the same drawing', () => {
+    expect(examples).toHaveLength(5)
+    for (const rings of examples) {
+      expect(rings.length).toBeGreaterThan(1)
+      for (const ring of rings) {
+        // Neither bound holds a loop of an example: the rule alone says its seconds.
+        expect(lapSecondsOf(ring)).toBeGreaterThan(leastLap)
+        expect(lapSecondsOf(ring)).toBeLessThan(mostLap)
+      }
+      rings.slice(1).forEach((longer, at) => {
+        expect(lapSecondsOf(rings[at])).toBeLessThanOrEqual(lapSecondsOf(longer))
+        expect(alongASecond(rings[at])).toBeGreaterThanOrEqual(alongASecond(longer))
+      })
+    }
+    // On the first, five rings inside each other, the difference is plain to see: the shortest runs over one and a half times as fast as the longest.
+    const [shortest, longest] = [examples[0][0], examples[0].at(-1)!]
+    expect(alongASecond(shortest) / alongASecond(longest)).toBeGreaterThan(1.6)
+    expect(lapSecondsOf(longest) / lapSecondsOf(shortest)).toBeGreaterThan(5)
   })
 })

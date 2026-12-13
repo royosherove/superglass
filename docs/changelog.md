@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- While Play runs, the small arrowheads go round a short loop sooner and faster than round a long one, in the 2D
+  view and in the 3D view: a short loop answers sooner. To see it, open "One change, five loops" from File, Browse
+  examples and press Space.
 - A name of a diagram in the workspace under which a folder or a device stands, or a file of more than 300 MB, is
   listed with one sentence that says so, at once, and the other diagrams are listed beside it.
 - With no `path`, `export_diagram` of the MCP server refuses an export of any kind, not only Markdown, where
@@ -51,8 +54,8 @@
 - In AI factory, on a drawing marked "A picture, not a factory", Build and Phases show nothing of a run: the list
   "To fix" names the Story view where it offered "Try it", and when you come back from Story the drawing is at rest
   again. Its stories play in Story, and a story you paused is still at its stop when you return.
-- While Play runs, the small arrowheads on loops that start at the same shape follow one another round their loops, in
-  the 2D view and in the 3D view. In the 3D view an arrowhead that runs towards you or away from you stays slim, so
+- When Play begins, the small arrowheads on loops that start at the same shape leave it one after another, in the
+  2D view and in the 3D view. In the 3D view an arrowhead that runs towards you or away from you stays slim, so
   you can see which way it points.
 - `superglass pack install` now takes a GitHub address too: `superglass pack install royosherove/superglass-extra-shapes/uml`
   downloads that repository once, shows the pack in that folder and asks before it installs it. Only that folder

@@ -248,6 +248,8 @@ const LEAST_SEEN_PX = 9
 const WIDE_FOR_LONG = 0.88
 /** Tips that are no further apart than this on the page, in pixels, stand at one place. */
 const ONE_PLACE_PX = 12
+/** No lap of a loop takes longer than this many seconds at speed 1 (`mostLap` of the travel): read for so long, every loop was seen through a whole lap. */
+const LONGEST_LAP = 16
 
 /**
  * The small arrowheads that the stage draws on its loops, read in every frame for this many seconds. How long
@@ -326,7 +328,7 @@ const seenTravelling = (page: Page, seconds: number, within: number) =>
 const keyOf = (page: Page, id: string) => page.evaluate((command) => (window.__app.allCommands() as Array<{ id: string; keys?: string[] }>).find((one) => one.id === command)!.keys![0], id)
 
 test('at the opening zoom the arrowheads that travel the loops are seen at least nine pixels long, in the 2D view and in the 3D view; zoomed far out a short loop carries fewer', async ({ page }) => {
-  test.setTimeout(120_000)
+  test.setTimeout(180_000)
   await page.setViewportSize({ width: 1280, height: 800 })
   const errors = await openApp(page, 'app=basic&mode=2d&sample=loops-nested')
   await viewAtRest(page)
@@ -360,19 +362,19 @@ test('at the opening zoom the arrowheads that travel the loops are seen at least
     await pressChord(page, further, 'windows')
     await viewAtRest(page)
   }
-  // Over a whole lap: some are still nine pixels long and none is longer, every loop carries one at the least and some loop fewer than three; a second lap carries the same.
-  const far = await seenTravelling(page, 7, 0.5)
+  // Over a whole lap of every loop: some are still nine pixels long and none is longer, every loop carries one at the least and some loop fewer than three; a second lap carries the same.
+  const far = await seenTravelling(page, LONGEST_LAP, 0.5)
   expect(far.short).toBeLessThan(far.drawn)
   expect(far.seenMost).toBeLessThan(LEAST_SEEN_PX + 0.5)
   expect(far.carried).toHaveLength(NESTED.length)
   expect(far.carried.every((which) => which[0] === 0)).toBe(true)
   expect(far.carried.some((which) => which.length < A_LOOP_CARRIES)).toBe(true)
-  expect((await seenTravelling(page, 7, 0.5)).carried).toEqual(far.carried)
+  expect((await seenTravelling(page, LONGEST_LAP, 0.5)).carried).toEqual(far.carried)
 
   // At 100 % every loop carries its three, each its own size.
   await pressChord(page, await keyOf(page, 'view.zoomReset'), 'windows')
   await viewAtRest(page)
-  const near = await seenTravelling(page, 7, 0.5)
+  const near = await seenTravelling(page, LONGEST_LAP, 0.5)
   expect(near.carried).toEqual(NESTED.map(() => [0, 1, 2]))
   expect(near.pixelsAUnit).toBeCloseTo(1, 6)
   expect(near.units.map((length) => Math.round(length * 1000) / 1000)).toEqual([LEAST_SEEN_PX, LEAST_SEEN_PX])
@@ -383,17 +385,17 @@ test('at the opening zoom the arrowheads that travel the loops are seen at least
 })
 
 test('in the 3D view the arrowheads that travel the loops stay slim from the opening view and from low, and those of the loops of one shape leave it one after another', async ({ page }) => {
-  test.setTimeout(120_000)
+  test.setTimeout(180_000)
   await page.setViewportSize({ width: 1280, height: 800 })
   const errors = await openApp(page, 'app=basic&sample=five-loops&mode=3d')
   await viewAtRest(page)
   await expect.poll(() => homeLoopCount(page)).toBe(5)
   await page.keyboard.press(PLAY_KEY)
   await seeThemMove(page)
-  /** A whole lap, read in every frame. */
+  /** A whole lap of every loop, read in every frame. */
   const aLap = async () => {
     await expect.poll(async () => (await seenTravelling(page, 0.5, 1)).drawn).toBeGreaterThan(0)
-    return seenTravelling(page, 6.5, 1)
+    return seenTravelling(page, LONGEST_LAP, 1)
   }
   /** In the 3D view: none is wider than an arrowhead nine pixels long, to a pixel, and each is seen nine pixels long, however it points. */
   const slim = async () => {
@@ -404,7 +406,7 @@ test('in the 3D view the arrowheads that travel the loops stay slim from the ope
     expect(lap.stretchedMost).toBeGreaterThan(1.2)
     return lap
   }
-  // The five loops start at one shape and the arrowheads of a longer loop pass those of a shorter: some meet, and never all five at one place.
+  // The five loops start at one shape and begin apart, and the arrowheads of a shorter loop pass those of a longer: some meet, and through the first lap of the longest never all five at one place.
   expect((await slim()).together).toBeLessThan(5)
 
   // From low: the eye ten degrees over the floor, at the end of the row of shapes, as far from the drawing as the opening view.
@@ -425,6 +427,10 @@ test('in the 3D view the arrowheads that travel the loops stay slim from the ope
   // The key 2: in the flat view they leave the shape one after another too, and each is as wide for its length as at its own size.
   await page.keyboard.press('2')
   await viewAtRest(page)
+  // Play begins again, so that the loops begin apart in this view too: much later their arrowheads meet where chance has it.
+  await page.keyboard.press(PLAY_KEY)
+  await expect.poll(() => travellers(page)).toBe(0)
+  await page.keyboard.press(PLAY_KEY)
   await seeThemMove(page)
   const lying = await aLap()
   expect(lying.together).toBeLessThan(5)
@@ -432,5 +438,93 @@ test('in the 3D view the arrowheads that travel the loops stay slim from the ope
 
   await page.keyboard.press(PLAY_KEY)
   await expect.poll(() => travellers(page)).toBe(0)
+  expect(errors).toEqual([])
+})
+
+/** The group of all the loops with the stage's own table of where each drawn loop stands, and the line of a sheaf by its name. */
+interface StoodLoops extends DrawnTravellers {
+  userData: { homeLoopsDrawn?: Map<string, { sheaf: string; firstPiece: number }> }
+  getObjectByName(name: string): { geometry: { attributes: { instanceStart: { data: { array: Float32Array } } } } } | undefined
+}
+
+/**
+ * The arrowheads of two loops of the stage's table, read in every frame until one of `quick` has been round its
+ * ring: it is back where it was first seen, after it was further from there than a third of what its loop reaches
+ * from tip to tip. `round`: whether one was, within the time bound. `slowWent`: the furthest that an arrowhead of
+ * `slow` went meanwhile, in the diagram's units, from frame to frame (straight across where it was not drawn).
+ */
+const roundBefore = (page: Page, quick: { id: string; reach: number }, slow: string) =>
+  page.evaluate(
+    ({ quick, slow, aLoop, bound }) =>
+      new Promise<{ round: boolean; slowWent: number }>((resolve) => {
+        const loops = (window.__app.bridge.root!.scene as unknown as { getObjectByName(name: string): StoodLoops | undefined }).getObjectByName('home-loops')
+        /** The tips of the arrowheads of a loop that are drawn now, by which of its three each is. */
+        const tipsOf = (id: string): Map<number, number[]> => {
+          const tips = new Map<number, number[]>()
+          const stands = loops?.userData.homeLoopsDrawn?.get(id)
+          const mesh = stands && loops?.children.find((one) => one.name === `home-loop-travellers:${stands.sheaf}` && one.visible)
+          const line = stands && loops?.getObjectByName(`home-loop-lines:${stands.sheaf}`)
+          if (!stands || !mesh || !line) return tips
+          const placed = mesh.instanceMatrix.array
+          // A sheaf has as many rooms in its line as among its travellers, and a loop the same room in both: a piece is six numbers.
+          const rooms = placed.length / 16 / aLoop
+          const room = stands.firstPiece / (line.geometry.attributes.instanceStart.data.array.length / 6 / rooms)
+          for (let k = 0; k < aLoop; k++) {
+            const first = (room * aLoop + k) * 16
+            if (Math.hypot(placed[first + 4], placed[first + 5], placed[first + 6]) > 0) tips.set(k, [placed[first + 12], placed[first + 13], placed[first + 14]])
+          }
+          return tips
+        }
+        const apart = (one: number[], other: number[]): number => Math.hypot(one[0] - other[0], one[1] - other[1], one[2] - other[2])
+        const firstSeen = new Map<number, number[]>()
+        const wasFar = new Set<number>()
+        const last = new Map<number, number[]>()
+        const went = new Map<number, number>()
+        const began = performance.now()
+        const read = () => {
+          for (const [k, tip] of tipsOf(slow)) {
+            const was = last.get(k)
+            if (was) went.set(k, (went.get(k) ?? 0) + apart(tip, was))
+            last.set(k, tip)
+          }
+          let round = false
+          for (const [k, tip] of tipsOf(quick.id)) {
+            const from = firstSeen.get(k)
+            if (!from) firstSeen.set(k, tip)
+            else if (apart(tip, from) > quick.reach / 3) wasFar.add(k)
+            else if (wasFar.has(k) && apart(tip, from) < quick.reach / 8) round = true
+          }
+          if (round || performance.now() - began > bound) resolve({ round, slowWent: Math.max(0, ...went.values()) })
+          else requestAnimationFrame(read)
+        }
+        requestAnimationFrame(read)
+      }),
+    { quick, slow, aLoop: A_LOOP_CARRIES, bound: 30_000 },
+  )
+
+test('while it plays the arrowheads of the shortest loop are round it before those of the longest are half-way round theirs, in the 2D view and in the 3D view', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  const errors = await openApp(page, 'app=basic&sample=five-loops')
+  await viewAtRest(page)
+  await expect.poll(() => homeLoopCount(page)).toBe(5)
+  // The loops by how far the line of each reaches from tip to tip in the flat view, the shortest first: their ids are the stage's own.
+  const ids = await page.evaluate(() => [...((window.__app.bridge.root!.scene as unknown as { getObjectByName(name: string): StoodLoops | undefined }).getObjectByName('home-loops')?.userData.homeLoopsDrawn?.keys() ?? [])])
+  const reaches = await Promise.all(ids.map(async (id) => ({ id, reach: Math.max(...Object.values((await homeLoopReach(page, id))!)) })))
+  reaches.sort((one, other) => one.reach - other.reach)
+  const [shortest, longest] = [reaches[0], reaches[reaches.length - 1]]
+  expect(longest.reach).toBeGreaterThan(2 * shortest.reach)
+
+  for (const view of ['2', '3']) {
+    await page.keyboard.press(view)
+    await viewAtRest(page)
+    await page.keyboard.press(PLAY_KEY)
+    const seen = await roundBefore(page, shortest, longest.id)
+    expect(seen.round).toBe(true)
+    // Half the ring of the longest loop is longer than the loop reaches from tip to tip: none of its arrowheads has gone so far.
+    expect(seen.slowWent).toBeGreaterThan(0)
+    expect(seen.slowWent).toBeLessThan(longest.reach)
+    await page.keyboard.press(PLAY_KEY)
+    await expect.poll(() => travellers(page)).toBe(0)
+  }
   expect(errors).toEqual([])
 })
