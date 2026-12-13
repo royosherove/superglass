@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- `superglass pack install` now takes a GitHub address too: `superglass pack install royosherove/superglass-extra-shapes/uml`
+  downloads that repository once, shows the pack in that folder and asks before it installs it. Only that folder
+  is installed, and git is not needed.
 - The tab "Loop engineering" (File, Browse examples) has a fourth example: "Which changes wait for a person" shows a
   reviewer agent that answers every pull request within minutes, and a rule that sends a low-risk change straight on
   to the merge queue and any other change to a person, which can take hours.

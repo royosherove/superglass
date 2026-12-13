@@ -581,6 +581,19 @@ the first two; a click shows the first in My shapes.
 
     superglass pack install ./examples/packs/hello --dir ./diagrams
 
+`superglass pack install <address>` installs the packs of a folder of a repository on GitHub the same way.
+Write the address as `owner/repo/folder`, or paste the address that GitHub shows for the folder. To name a
+branch, a tag or a commit, add `@` and its name or the commit's 40 digits: `owner/repo/folder@v2`.
+
+    superglass pack install royosherove/superglass-extra-shapes/uml --dir ./diagrams
+
+The command first says what it downloads and from where, and downloads the repository once, as one zip file,
+from `codeload.github.com`. Then it prints the repository, the folder and the commit that GitHub sent, each
+pack's card and the same question. The zip file is not kept on your disk, git is not needed, and only the
+folder you named is installed. The options below work for an address as for a folder.
+
+- A name that is also a folder or a file where you run the command is not asked of GitHub: put `./` before
+  it to install the folder, or paste the address from GitHub.
 - `--dry-run` prints the list and installs nothing. `--yes` installs without the question. `--only a,b`
   installs only the packs in the folders `a` and `b`. `--json` prints one object, and needs `--yes` or
   `--dry-run`.
@@ -608,9 +621,13 @@ the first two; a click shows the first in My shapes.
 - Exit codes:
   - 0: every pack you asked for is installed, or it was a dry run.
   - 1: a write failed, or the folder is a link or a file.
-  - 2: the command line is wrong, or the path does not start with `./`, `/` or `~`.
-  - 3: the folder, the workspace or a pack of `--only` is not there.
-  - 4: you said no, nobody could be asked, a pack was left out, or the app is on another computer.
+  - 2: the command line is wrong, or what you typed is neither a path that starts with `./`, `/` or `~` nor
+    the address of a folder on GitHub.
+  - 3: the folder, the workspace or a pack of `--only` is not there, or GitHub has no such repository, branch
+    or folder.
+  - 4: you said no, nobody could be asked, a pack was left out, the app is on another computer, or what
+    GitHub sent was not taken.
+  - 5: GitHub was not reached, did not answer in time, or answered with an error.
 - Installing packs was tested on Linux only.
 
 `superglass pack list` lists the packs in `packs/` of the workspace: the ones that the app shows in Settings,

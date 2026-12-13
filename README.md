@@ -53,6 +53,7 @@ Run `npm link` once in the Superglass folder, and `superglass start` works in an
   of a cloud, and AWS's own service icons.
 - **More shapes**: packs to install, such as entity relationship and UML, and a template for making your own, in
   [superglass-extra-shapes](https://github.com/royosherove/superglass-extra-shapes).
+  Install one with `superglass pack install royosherove/superglass-extra-shapes/uml`.
 - **Diagrams that run**: click "AI factory" in the top bar to tell a story step by step, simulate a day of
   load, and find the bottleneck.
 - **Open to AI agents and scripts**: a command line, an MCP server and an HTTP API.

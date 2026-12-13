@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { EXIT } from '../cli/errors'
+import { MOST_BYTES, ZIP_AT_MOST_MS } from '../server/outside'
 import { LOOK_LIMITS } from '../server/packInstall/look'
 import { EXPORT_DRAWS_AT_MOST, EXPORT_LAYS_OUT_AT_MOST_MS, EXPORT_PAINTS_AT_MOST } from '../server/render'
 import { LONGEST_SHOWN } from './api/fields'
@@ -13,6 +14,7 @@ import { TEXT_BOUNDS } from './art/textCount'
 import { MOST_PIXELS } from './commands/images'
 import { TABLE_HOLDS, TABLE_PIXELS } from './export/flat/pictures'
 import { PACK_LIMITS } from './extend/packs/manifest'
+import { readPackAddresses } from './extend/packs/source'
 import { FILE_LIMITS } from './files/limits'
 import { FACTORY_LIMITS, LIMITS } from './model/validate'
 import { sizeWords } from './files/words'
@@ -196,6 +198,26 @@ describe('what SECURITY.md says of a pack from somebody else', () => {
     expect(part).toContain('is left out unless you add `--replace`')
     expect(part).toContain('Installing packs was tested on Linux only.')
     expect(part).toContain('takes only the id of a pack that `superglass pack list` shows')
+  })
+})
+
+describe('what SECURITY.md says of a pack from GitHub', () => {
+  const [, point = ''] = (partUnder('\n## What it calls outside your computer\n') ?? '').replace(/\s+/g, ' ').split('- **Packs from GitHub.**')
+  const said = point.split(' - **')[0]
+
+  it('names the one host that is asked, the most that is taken and the longest that is waited, each by what the code holds', () => {
+    const download = readPackAddresses(['owner/repo/folder'])
+    expect(said).toContain(`asks \`${'refused' in download ? '' : new URL(download.zipAddress).host}\` once, for one zip file`)
+    expect(said).toContain(`takes ${MOST_BYTES / (1024 * 1024)} MB at the most`)
+    expect(said).toContain(`waits ${ZIP_AT_MOST_MS / 1000} seconds at the most`)
+  })
+
+  it('says when the command calls outside, what it sends, and that nothing of what comes is run', () => {
+    expect(said).toContain('calls outside only when you run it with the address of a folder on GitHub')
+    expect(said).toContain('no login, no token, no cookie')
+    expect(said).toContain('It follows no redirect')
+    expect(said).toContain('nothing of it is run')
+    expect(said).toContain('written only after your yes')
   })
 })
 
