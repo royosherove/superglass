@@ -1,7 +1,7 @@
 import type { ContentBuilder, DiagramBuilder, LinkSpec, Point } from '../builder'
 import type { Explained } from '../explain'
 import { layerTint } from '../palette'
-import { boxed, CALLS, CAST, standingFree } from './cast'
+import { boxed, CALLS, CAST, RUNS_IN, standingFree } from './cast'
 import type { ContainerKey } from './cast'
 import { addGatewayComponents } from './inside/gateway'
 import { addPaymentsComponents } from './inside/payments'
@@ -33,7 +33,7 @@ export interface Inside {
   name: string
   /** The shapes that open it, by their keys. */
   opens: readonly string[]
-  /** Draws it: its one layer, its shapes and its lines. */
+  /** Draws it: its layers, its shapes and its lines. */
   add: (d: ContentBuilder) => void
   /** What each of its shapes does, by the shape's key in it. None says `in`: the drawing lays them in this diagram. */
   explained: readonly Explained[]
@@ -102,11 +102,15 @@ const ROUTES: Readonly<Record<string, LinkSpec>> = {
  * The containers and the calls between them, as the cast has them: what goes over each call, and how on a
  * second line. Three that ask reach the gateway, and the gateway reaches the rentals service at once or by
  * the queue. The rider's app has nothing north of it and the workshop page and the payments service nothing
- * south of them: that is where the lines of the context come in and go out.
+ * south of them: that is where the lines of the context come in and go out. They stand on two layers, as the
+ * cast says where each runs: on the ground, "In the cloud", the five of the cloud region, and over it, "On
+ * devices", the three that run on a device.
  */
 function addContainers(d: ContentBuilder): void {
-  d.layer('containers', { name: 'Containers', color: layerTint('blue') })
-  for (const key of Object.keys(CAST) as ContainerKey[]) d.shape('containers', key, { ...standingFree(key), at: AT[key] })
+  const layerOf = (key: ContainerKey) => (RUNS_IN[key].includes('region') ? 'cloud' : 'devices')
+  d.layer('cloud', { name: 'In the cloud', color: layerTint('blue') })
+  d.layer('devices', { name: 'On devices', color: layerTint('green') })
+  for (const key of Object.keys(CAST) as ContainerKey[]) d.shape(layerOf(key), key, { ...standingFree(key), at: AT[key] })
   for (const { from, to, what, how } of CALLS) d.link(from, to, { ...uses, label: `${what}\n[${how}]`, ...ROUTES[`${from}_to_${to}`] })
 }
 

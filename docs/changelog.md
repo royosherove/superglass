@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- In the example "A bike share in three levels" under "C4", the containers inside Bike share now stand on two
+  layers: the rider's app, the workshop page and the dock on "On devices", over the gateway, the queue, the two
+  services and the database on "In the cloud". Open Bike share and press 3 for the 3D view to see the two
+  sheets.
+- In the bike share examples under "C4", open the queue Dock events to see its messages: Bike taken, Bike
+  returned and Dock fault are now drawn as Event or queue message from the Triggers pack, each with its C4
+  words. Choose another icon set and they follow it.
 - In the Library, Cloudflare services and Azure services now stand at the foot of the list of sections, right under
   AWS, each with its count of shapes. A typed word lists their matches there too, after those of AWS.
 - Switching between the 2D and the 3D view (the keys 2 and 3) now moves the loops with the view: the way back of

@@ -23,7 +23,7 @@ export function inside(key: string, theme: string = CLASSIC_THEME): { drawing: A
 /** The first line of a shape's name: what the thing is called. */
 export const called = (node: NodeItem): string => node.label.split('\n')[0]
 
-/** A diagram's shapes as a row says them: the two lines of each, the C4 shape it is drawn with or none, and where it stands. */
+/** A diagram's shapes as a row says them: the two lines of each, the shape it is drawn with or none, and where it stands. */
 export const boxes = (diagram: DiagramContent): unknown[][] =>
   Object.values(diagram.nodes).map((node) => [node.label.replace('\n', ' / '), node.concept ?? 'no concept', [node.position.x, node.position.z]])
 

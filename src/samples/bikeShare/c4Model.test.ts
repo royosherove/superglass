@@ -7,6 +7,7 @@ import { explanationOf, wordsOf } from '../../model/explanation'
 import { footprintBounds } from '../../model/geometry'
 import { notMeantToRun } from '../../model/notMeantToRun'
 import type { ArchDocument, DiagramContent, NodeItem } from '../../model/types'
+import { layerTint } from '../palette'
 import { flowShape } from '../quality'
 import { themesUnderTest } from '../testThemes'
 import { c4Model } from './c4Model'
@@ -84,12 +85,21 @@ describe('a bike share in three levels', () => {
     ])
   })
 
-  it('opens the bike share into its eight containers in the diagram inside it: seven as the shape of their kind, the dock as a C4 container', () => {
+  it('stands the containers on two layers: on the ground, blue, "In the cloud" with the five that run in the cloud region, and over it, green, "On devices" with the three that run on a device', () => {
+    const { layers, nodes, groundLayerId } = level(doc(), 'containers')
+    const on = (layer: string) => Object.values(nodes).filter((node) => node.layerId === layer).map(called)
+    expect(layers.map((layer) => [layer.name, layer.color, layer.id === groundLayerId, on(layer.id)])).toEqual([
+      ['In the cloud', layerTint('blue'), true, ['Gateway', 'Dock events', 'Rentals', 'Payments', 'Rentals database']],
+      ['On devices', layerTint('green'), false, ["Rider's app", 'Workshop page', 'Dock']],
+    ])
+  })
+
+  it('opens the bike share into its eight containers in the diagram inside it, on two layers: seven as the shape of their kind, the dock as a C4 container', () => {
     const drawing = doc()
     const system = shapes(drawing, 'context').find((node) => called(node) === 'Bike share')
     expect(system?.explodesTo).toBe(LEVELS.containers)
     expect(drawing.diagrams?.[LEVELS.containers].name).toBe('Containers of the bike share')
-    expect(level(drawing, 'containers').layers.map((layer) => layer.name)).toEqual(['Containers'])
+    expect(level(drawing, 'containers').layers.map((layer) => layer.name)).toEqual(['In the cloud', 'On devices'])
     expect(drawn(drawing, 'containers')).toEqual([
       ["Rider's app", 'client'],
       ['Workshop page', 'client'],

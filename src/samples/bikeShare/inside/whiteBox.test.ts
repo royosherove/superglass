@@ -11,12 +11,12 @@ const withoutConcept = (theme: string): NodeItem[] => {
 }
 
 describe.each(THEMES)('a thing under the C4 boxes of the bike share, in the %s theme', (theme) => {
-  it('is a plain white box with no picture, 200 by 80: its name on the first line, and on the second what it is in square brackets: a message, a table, a class, a record, an enum or an interface', () => {
+  it('is a plain white box with no picture, 200 by 80: its name on the first line, and on the second what it is in square brackets: a table', () => {
     for (const node of withoutConcept(theme)) {
       expect([node.kind, node.style.fill, node.size.width, node.size.depth, node.art], node.label).toEqual(['box', fill('white'), 200, 80, undefined])
       const [first, second, ...more] = node.label.split('\n')
       expect(first, node.label).toMatch(/^[A-Z][A-Za-z' ]+$/)
-      expect(second, node.label).toMatch(/^\[(Message|Table|Class|Record|Enum|Interface)\]$/)
+      expect(second, node.label).toMatch(/^\[Table\]$/)
       expect(more, node.label).toEqual([])
     }
   })
