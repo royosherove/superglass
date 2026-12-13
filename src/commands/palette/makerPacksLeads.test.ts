@@ -84,12 +84,31 @@ const STILL_LEADS: Record<string, string> = {
   kv: c('kiro-vscode'),
   tunnel: c('aws-site-to-site-vpn'),
   'load balancing': c('aws-elastic-load-balancing'),
+  service: c('service'),
+  storage: c('storage'),
+  database: c('database'),
+  vault: c('credential-vault'),
+  key: 'help.singleKeys',
+  container: c('c4-container'),
+  app: c('app'),
+  api: c('api-call'),
+  kubernetes: c('aws-elastic-kubernetes-service'),
+  front: 'view.front',
+  door: 'insert.aws',
+  azure: c('azure-devops'),
 }
-/** The same for three words that lead with another row in the classic UI's list of Basic than in the other three lists. */
-const STILL_LEADS_BY_LIST: Record<string, { fullBasic: string; elsewhere: string }> = {
+/**
+ * The same for the words that lead with another row in a list of Basic than in the other lists: in the classic UI's list (`fullBasic`) and, where it
+ * differs too, in the simple UI's (`leanBasic`). Null where nothing led: there a shape of a maker's pack may lead.
+ */
+const STILL_LEADS_BY_LIST: Record<string, { fullBasic: string | null; leanBasic?: string; elsewhere: string }> = {
   s3: { fullBasic: 'view.toggleMode', elsewhere: c('aws-simple-storage-service') },
   bucket: { fullBasic: c('aws-simple-storage-service'), elsewhere: c('storage') },
   'load balancer': { fullBasic: c('aws-res-elastic-load-balancing-classic-load-balancer'), elsewhere: c('gateway') },
+  sql: { fullBasic: c('aws-athena'), elsewhere: c('database') },
+  db: { fullBasic: c('rag-db'), elsewhere: c('database') },
+  blob: { fullBasic: null, elsewhere: c('storage') },
+  bus: { fullBasic: 'insert.pipe', leanBasic: 'insert.pipe', elsewhere: 'deliver.case' },
 }
 
 describe('the list of commands with the shapes of a cloud maker’s services', () => {
@@ -99,11 +118,12 @@ describe('the list of commands with the shapes of a cloud maker’s services', (
     }
   }, AS_LONG_AS_IT_TAKES)
 
-  it.each(LISTS)('leads with what it led with for “worker”, “queue”, “cache”, “durable”, “waf”, “dns”, “cloud”, “function”, “lambda”, “s3”, “bucket”, “load balancer” and “gateway” (the %s UI, %s)', (shell, state) => {
+  it.each(LISTS)('leads with what it led with for each everyday word of the two tables (the %s UI, %s)', (shell, state) => {
     chooseShell(shell)
     enter(state)
-    const here = shell === 'full' && state === 'BASIC' ? 'fullBasic' : 'elsewhere'
-    const leads = { ...STILL_LEADS, ...Object.fromEntries(Object.entries(STILL_LEADS_BY_LIST).map(([typed, row]) => [typed, row[here]])) }
+    const here = state !== 'BASIC' ? 'elsewhere' : shell === 'full' ? 'fullBasic' : 'leanBasic'
+    const byList = Object.entries(STILL_LEADS_BY_LIST).map(([typed, row]) => [typed, row[here] === undefined ? row.elsewhere : row[here]] as const)
+    const leads = { ...STILL_LEADS, ...Object.fromEntries(byList.filter(([, command]) => command !== null)) }
     for (const [typed, command] of Object.entries(leads)) {
       for (const toAddAShape of [true, false]) expect(leadsTo(offered(), typed, toAddAShape).to?.id, `${toAddAShape ? '/' : ''}${typed}`).toBe(command)
     }
@@ -132,6 +152,22 @@ const STILL_LEADS_IN_THE_LIBRARY: Record<string, string> = {
   bucket: 'storage',
   'load balancer': 'gateway',
   gateway: 'llm-gateway',
+  service: 'service',
+  storage: 'storage',
+  database: 'database',
+  sql: 'database',
+  db: 'rag-db',
+  blob: 'storage',
+  bus: 'event-message',
+  vault: 'credential-vault',
+  key: 'llm-gateway',
+  container: 'c4-container',
+  app: 'app',
+  api: 'api-call',
+  kubernetes: 'c4-deployment-node',
+  front: 'client',
+  door: 'llm-gateway',
+  azure: 'azure-devops',
 }
 
 describe('the Library with the shapes of a cloud maker’s services', () => {
@@ -139,7 +175,7 @@ describe('the Library with the shapes of a cloud maker’s services', () => {
     expect(ledInTheLibrary(TYPED_INTO_THE_LIBRARY, (shape) => IDS.has(shape))).toEqual(IN_THE_LIBRARY)
   })
 
-  it('leads with what it led with for “worker”, “queue”, “cache”, “durable”, “cloud”, “function”, “lambda”, “s3”, “bucket”, “load balancer” and “gateway”', () => {
+  it('leads with what it led with for each everyday word of the table', () => {
     for (const [typed, shape] of Object.entries(STILL_LEADS_IN_THE_LIBRARY)) {
       const found = searchLibrary(libraryEntries(), typed)
       expect(found.entries[found.best]?.id, typed).toBe(shape)

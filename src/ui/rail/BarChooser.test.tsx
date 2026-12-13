@@ -5,6 +5,7 @@ import type { Root } from 'react-dom/client'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { CLASSIC_THEME, shapeThemes } from '../../art'
 import { useKeeping } from '../../persistence/status'
+import { PACKS_OFF_THE_BAR } from '../../testing/makerPacks'
 import { useDoc } from '../../store/docStore'
 import { chooseShapeGrouping } from '../../store/shapeGrouping'
 import { useUI } from '../../store/uiStore'
@@ -89,15 +90,15 @@ describe('the list “On the left bar”', () => {
     expect(PACKS.map((pack) => pack.group).filter((name) => !ticked().includes(name))).toEqual(['Architecture', 'C4 model', 'Cloud', 'Cloudflare services'])
   })
 
-  it('has a row for Cloudflare services, the pack that says it stays off the bar, with no tick in a browser that never chose, under the picture of Cloudflare Workers; its tick is kept under the pack’s folder, and “Reset” takes it off again', () => {
+  it.each(PACKS_OFF_THE_BAR)('has a row for $name, a pack that says it stays off the bar, with no tick in a browser that never chose, under the picture of its first shape; its tick is kept under the pack’s folder, and “Reset” takes it off again', ({ folder, name, first }) => {
     show()
-    const cloudflare = () => ticks()[PACKS.findIndex((pack) => pack.group === 'Cloudflare services')]
-    expect(cloudflare().checked).toBe(false)
-    expect(cloudflare().closest('label')?.querySelector('[data-shows]')?.getAttribute('data-shows')).toBe('cloudflare-workers')
-    click(cloudflare())
-    expect([cloudflare().checked, localStorage.getItem(KEY)]).toEqual([true, '{"cloudflare":true}'])
+    const row = () => ticks()[PACKS.findIndex((pack) => pack.group === name)]
+    expect(row().checked).toBe(false)
+    expect(row().closest('label')?.querySelector('[data-shows]')?.getAttribute('data-shows')).toBe(first)
+    click(row())
+    expect([row().checked, localStorage.getItem(KEY)]).toEqual([true, `{"${folder}":true}`])
     click(button('Reset'))
-    expect([cloudflare().checked, localStorage.getItem(KEY)]).toEqual([false, null])
+    expect([row().checked, localStorage.getItem(KEY)]).toEqual([false, null])
   })
 
   it('has a row for Cloud, the pack that holds only zones, with no tick in a browser that never chose, under the picture of Cloud account; its tick is kept under the pack’s folder, and “Reset” takes it off again', () => {

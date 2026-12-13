@@ -2,7 +2,7 @@ import { lstatSync, statSync } from 'node:fs'
 import path from 'node:path'
 import { cardOf, lookAt } from '../../server/packInstall/look'
 import type { Looked } from '../../server/packInstall/look'
-import { lookAtAddress, namesOneFolder } from '../../server/packInstall/lookAddress'
+import { addressOf, lookAtAddress, namesOneFolder, noFolderSaid } from '../../server/packInstall/lookAddress'
 import type { DownloadRefusal } from '../../server/packInstall/lookAddress'
 import { planInstall, removePack, startInstall, writePack } from '../../server/packInstall/write'
 import type { Planned, ShownPack } from '../../server/packInstall/write'
@@ -19,7 +19,7 @@ import { counted } from '../../src/extend/packs/leftSays'
 import { COPIED_SHAPE_LISTS } from '../../src/extend/packs/lists'
 import { PACK_LIMITS, PACK_ROWS_MOST } from '../../src/extend/packs/manifest'
 import { readPackAddresses, sourceSaid } from '../../src/extend/packs/source'
-import type { AddressRule, PackDownload } from '../../src/extend/packs/source'
+import type { AddressRule } from '../../src/extend/packs/source'
 import { formatCount } from '../../src/factory/words'
 import { fileEndWritten } from '../../src/model/fileEnds'
 import { NAME as PRODUCT_NAME } from '../../src/name.mjs'
@@ -151,16 +151,12 @@ const noTerminalSays = (done: string, verb: string): string => `Nothing was ${do
 /** What stands under a name in a folder. */
 type Standing = 'folder' | 'file' | 'link'
 
-/** The address of a folder of a repository as it can be typed again, written from the names that the reader of addresses took. */
-const addressOf = ({ owner, repo, ref }: PackDownload, folder: string): string => `${owner}/${repo}/${folder}${ref === null ? '' : `@${ref}`}`
-
 const INSTALL_SAYS = {
   from: (folder: string): string => `From ${pathInMarks(folder)}:`,
   fromAddress: (repository: string, folder: string, commit: string): string => `From ${repository}, folder ${pathInMarks(folder)}, commit ${commit}:`,
   downloading: (repository: string, host: string): string => `Downloading ${repository} as one zip file from ${host}.`,
   standsHere: (typed: string, standing: Standing): string => `${shown(typed)} is the name of a ${standing} in this folder. For a folder of this computer, put ./ before its path. For a pack on GitHub, paste the address that GitHub shows for the folder.`,
   neither: `${FOLDER_SAYS.noFolder} For a pack on GitHub, write owner/repo/folder, or paste the address that GitHub shows for the folder.`,
-  noFolder: (download: PackDownload): string => `This address names a repository and no folder in it. Add the pack's folder: ${addressOf(download, '<folder>')}, or paste the address that GitHub shows for the folder.`,
   same: 'Installed already: nothing would change.',
   replaces: (stands: string): string => `Replaces the pack ${describe(stands)} in ${PACKS_FOLDER}/. That one is moved to ${PACKS_FOLDER}/.removed.`,
   stands: (stands: string): string => `A pack ${describe(stands)} is already in ${PACKS_FOLDER}/. Add --replace to replace it.`,
@@ -272,7 +268,7 @@ async function fromAddress(ctx: Context, typed: string): Promise<Source> {
   if (standing !== null) usage(INSTALL_SAYS.standsHere(typed, standing))
   const download = readPackAddresses([typed])
   if ('refused' in download) usage(SAID_HERE.includes(download.refused) ? `${shown(typed)}: ${INSTALL_SAYS.neither}` : download.said)
-  if (!namesOneFolder(download)) usage(INSTALL_SAYS.noFolder(download))
+  if (!namesOneFolder(download)) usage(noFolderSaid(download))
   const workspace = await workspaceHere(ctx)
   const [folder] = download.folders
   // With `--json` standard error holds a failure alone, as one object: the line is for a person who reads.

@@ -24,6 +24,12 @@ export type OneFolder = PackDownload & { folders: readonly [string] }
 
 export const namesOneFolder = (download: PackDownload): download is OneFolder => download.folders.length === 1
 
+/** The address of a folder of a repository as it can be typed again, written from the names that the reader of addresses took. */
+export const addressOf = ({ owner, repo, ref }: PackDownload, folder: string): string => `${owner}/${repo}/${folder}${ref === null ? '' : `@${ref}`}`
+
+/** What is said of an address that names a repository and no folder in it. */
+export const noFolderSaid = (download: PackDownload): string => `This address names a repository and no folder in it. Add the pack's folder: ${addressOf(download, '<folder>')}, or paste the address that GitHub shows for the folder.`
+
 /** Why nothing was looked at: what the way out answered in place of a zip, why the zip was not read, or what it does not hold. */
 export type DownloadRefusal = Exclude<OutsideAnswer['came'], 'body'> | 'not-found' | ArchiveRefusal | 'missing' | 'other-commit'
 

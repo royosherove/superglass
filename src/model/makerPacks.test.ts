@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { MAKER_SHAPES } from '../testing/makerPacks'
 import { contrast, inkFor } from './colors'
-import { conceptById, CONCEPTS, createDocument, createNode, runsLike, SHIPPED_PACKS } from './defaults'
+import { BACKGROUNDS, conceptById, CONCEPTS, createDocument, createNode, runsLike, SHIPPED_PACKS } from './defaults'
 import { resolveNodeFactory } from './factory'
 
 /** How a new shape of a concept runs on a new drawing. */
@@ -51,5 +51,20 @@ describe('the shapes of a cloud maker’s services', () => {
       const fill = conceptById(id)!.style!.fill!
       expect(contrast(inkFor(fill), fill), `${id} on ${fill}`).toBeGreaterThanOrEqual(4.5)
     }
+  })
+
+  it('wear a colour that stands out from every canvas of a drawing by 3 to 1 or more', () => {
+    for (const { id } of LAID) {
+      const fill = conceptById(id)!.style!.fill!
+      for (const canvas of BACKGROUNDS) expect(contrast(fill, canvas.color), `${id} on ${canvas.name}`).toBeGreaterThanOrEqual(3)
+    }
+  })
+
+  it('wear one colour a pack, and no two packs the same', () => {
+    const laid = new Set(LAID.map((shape) => shape.id))
+    const packs = SHIPPED_PACKS.filter((pack) => pack.shapes.some((shape) => laid.has(shape.id)))
+    const colours = packs.map((pack) => [...new Set(pack.shapes.map((shape) => conceptById(shape.id)!.style!.fill!))])
+    for (const [at, own] of colours.entries()) expect(own, packs[at].id).toHaveLength(1)
+    expect(new Set(colours.flat()).size).toBe(packs.length)
   })
 })

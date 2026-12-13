@@ -17,3 +17,9 @@ export const MAKER_SHAPES: readonly { id: string; name: string; twin: string | n
   { id: 'cloudflare-waf', name: 'Cloudflare WAF', twin: 'aws-waf' },
   { id: 'cloudflare-tunnel', name: 'Cloudflare Tunnel', twin: 'aws-site-to-site-vpn' },
 ]
+
+/**
+ * The packs whose small file says that they stay off the left bar until a person ticks them, in the order in which they join the bar: each by its
+ * folder, with its name and the shape that its icon shows. One more pack joins by one line.
+ */
+export const PACKS_OFF_THE_BAR: readonly { folder: string; name: string; first: string }[] = [{ folder: 'cloudflare', name: 'Cloudflare services', first: 'cloudflare-workers' }]

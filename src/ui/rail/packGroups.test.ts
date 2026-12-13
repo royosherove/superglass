@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { CLASSIC_THEME, shapeThemes } from '../../art'
 import { CONCEPTS, SHIPPED_PACKS } from '../../model/defaults'
+import { PACKS_OFF_THE_BAR } from '../../testing/makerPacks'
 import { AWS_SECTION } from './aws'
 import { BASIC_SHAPES, factoryFamilies } from './families'
 import { RECENT_SECTION } from './library'
@@ -99,7 +100,7 @@ describe('the packs on the left bar', () => {
   const NO_CATEGORY = ['Kiro', 'Strands', 'C4 model', 'Open Factory Spec', 'Abstract bindings']
   const concept = (id: string) => CONCEPTS.find((one) => one.id === id)!
 
-  it('are every pack but the two general ones, the pack of zones alone and the pack that says it stays off, 22: a pack named as a category where the category’s button stands, Kiro and Strands after Harnesses, “C4 model”, “Open Factory Spec” and “Abstract bindings” last', () => {
+  it('are every pack but the two general ones, the pack of zones alone and each pack that says it stays off, 22: a pack named as a category where the category’s button stands, Kiro and Strands after Harnesses, “C4 model”, “Open Factory Spec” and “Abstract bindings” last', () => {
     expect(bar.map((pack) => pack.group)).toEqual([
       'Agents', 'Agent processes', 'People', 'Channels', 'Triggers', 'Workflows', 'Harnesses', 'Kiro', 'Strands', 'Models', 'Decisions',
       'Context', 'Extensions', 'Tools', 'Work and code', 'CI/CD', 'Tests', 'Environments', 'Access and safety', 'C4 model', 'Open Factory Spec',
@@ -107,7 +108,7 @@ describe('the packs on the left bar', () => {
     ])
     // The buttons of the categories keep the places they have by category.
     expect(bar.map((pack) => pack.group).filter((name) => !NO_CATEGORY.includes(name))).toEqual(factoryFamilies().map((family) => family.group))
-    expect(bar.map((pack) => pack.group).sort()).toEqual(NAMES.filter((name) => !isGeneralPack(name) && name !== 'Cloud' && name !== 'Cloudflare services').sort())
+    expect(bar.map((pack) => pack.group).sort()).toEqual(NAMES.filter((name) => !isGeneralPack(name) && name !== 'Cloud' && !PACKS_OFF_THE_BAR.some((pack) => pack.name === name)).sort())
   })
 
   it('leave out a pack that holds zones alone, which go round shapes that stand already: “Cloud”', () => {
@@ -123,19 +124,25 @@ describe('the packs on the left bar', () => {
     for (const theme of shapeThemes()) expect(shownBeforeUse(ticked, theme.id).get('Cloud'), theme.id).toBe('cloud-account')
   })
 
-  it('leave out the pack whose small file says that it stays off the bar: “Cloudflare services”, which holds no zone', () => {
-    const cloudflare = SHIPPED_PACKS.find((pack) => pack.id === 'cloudflare')
-    expect(cloudflare?.bar).toBe(false)
-    expect(SHIPPED_PACKS.filter((pack) => pack.bar !== undefined).map((pack) => pack.id)).toEqual(['cloudflare'])
-    expect(cloudflare?.shapes.filter((shape) => shape.kind === 'zone')).toEqual([])
-    expect(bar.map((pack) => pack.group)).not.toContain('Cloudflare services')
+  it('leave out each pack whose small file says that it stays off the bar; none of them holds a zone', () => {
+    expect(SHIPPED_PACKS.filter((pack) => pack.bar !== undefined).map((pack) => pack.id).sort()).toEqual(PACKS_OFF_THE_BAR.map((pack) => pack.folder).sort())
+    for (const { folder, name } of PACKS_OFF_THE_BAR) {
+      const pack = SHIPPED_PACKS.find((one) => one.id === folder)
+      expect(pack?.bar, folder).toBe(false)
+      expect(pack?.shapes.filter((shape) => shape.kind === 'zone'), folder).toEqual([])
+      expect(bar.map((one) => one.group)).not.toContain(name)
+    }
   })
 
-  it('put the pack that says it stays off on the bar once it is ticked: “Cloudflare services” last, after “Abstract bindings”, beside the other packs whose first shape is of Architecture, showing Cloudflare Workers in every icon set', () => {
-    const ticked = barPacks({ cloudflare: true })
-    expect(ticked.map((pack) => pack.group)).toEqual([...bar.map((pack) => pack.group), 'Cloudflare services'])
-    expect(ticked.map((pack) => pack.group).slice(-2)).toEqual(['Abstract bindings', 'Cloudflare services'])
-    for (const theme of shapeThemes()) expect(shownBeforeUse(ticked, theme.id).get('Cloudflare services'), theme.id).toBe('cloudflare-workers')
+  it('put a pack that says it stays off on the bar once it is ticked: after “Abstract bindings”, beside the other packs whose first shape is of Architecture, showing its first shape in every icon set; ticked together they stand last in one order', () => {
+    for (const { folder, name, first } of PACKS_OFF_THE_BAR) {
+      const ticked = barPacks({ [folder]: true })
+      expect(ticked.map((pack) => pack.group), folder).toEqual([...bar.map((pack) => pack.group), name])
+      for (const theme of shapeThemes()) expect(shownBeforeUse(ticked, theme.id).get(name), `${name} in ${theme.id}`).toBe(first)
+    }
+    const together = barPacks(Object.fromEntries(PACKS_OFF_THE_BAR.map((pack) => [pack.folder, true])))
+    expect(together.map((pack) => pack.group)).toEqual([...bar.map((pack) => pack.group), ...PACKS_OFF_THE_BAR.map((pack) => pack.name)])
+    for (const theme of shapeThemes()) for (const { name, first } of PACKS_OFF_THE_BAR) expect(shownBeforeUse(together, theme.id).get(name), `${name} in ${theme.id}`).toBe(first)
   })
 
   it('leave out a pack whose small file says that it stays off the bar, and put it on the bar once it is ticked', () => {
