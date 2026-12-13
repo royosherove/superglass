@@ -8,7 +8,7 @@ import type { HeadPlacement } from '../edges/layout'
 import type { EdgeLayers } from '../edges/rules'
 import { linearColor } from '../flow/packetBuffers'
 import { archedHomeLoop, drawnHomeLoop, HOME_LOOP_LOOK, HOME_LOOP_TRAVEL, travellerAt } from './drawn'
-import type { ArchedWayBack, DrawnHomeLoop, LoopShadow } from './drawn'
+import type { ArchedWayBack, DrawnHomeLoop, LeastLength, LoopShadow } from './drawn'
 
 /**
  * Many loops drawn by few meshes, as numbers: this half knows no mesh (HomeLoopSheaf.tsx draws what it packs).
@@ -307,37 +307,54 @@ function writeShadow(sheaf: LoopSheaf, seat: number, shadow: LoopShadow | undefi
 /** The one arrowhead that every traveller is stood as, one after another, before its matrix is written. */
 const traveller: HeadPlacement = { kind: 'arrow', at: { x: 0, y: 0, z: 0 }, direction: { x: 0, y: 0, z: 0 }, length: 0, width: 0, thickness: 0 }
 
+/** Where a loop is measured for how many travellers it carries: its middle, on its layer. */
+const middle: Vec3 = { x: 0, y: 0, z: 0 }
+
+/**
+ * How many travellers a loop carries: as many as lie end to end along half its length, each as long as `least`,
+ * the least that a traveller is drawn at where the loop stands. Never more than a loop with room carries, and
+ * never fewer than one. A loop that has travellers at all is longer than three of them at their own size, so only
+ * their least on the screen makes a loop carry fewer.
+ */
+const carriedBy = (laid: LaidHomeLoop, least: number): number => Math.max(1, Math.min(TRAVELLERS_ROOM, Math.floor(laid.rx / Math.max(least, 1e-6))))
+
 /**
  * Places the travellers of a sheaf for a frame: writes the matrix of each into `matrices`, sixteen numbers each,
  * in the rooms of its loops. Traveller k of a loop is k parts of a lap ahead of `lap` (how much of a lap is
  * behind the first, 0 up to 1), so they stand evenly apart and every loop is at the same place of its lap. A
- * traveller has its tip on the line, turned as the house turns an arrowhead that points that way: across the
- * line and level, along it, and thin; one that lies flat is thin from above, one on an arch climbs with it. One
- * that is shorter than `least` says for its tip is grown back from the tip to that length. One that has no place
- * now has no size. Only numbers are written: nothing is made.
+ * loop that is short on the screen carries fewer (`carriedBy`, asked once a loop, at its middle): the last go
+ * first and those that stay keep their places. A traveller has its tip on the line, turned as the house turns an
+ * arrowhead that points that way: across the line and level, along it, and thin; one that lies flat is thin from
+ * above, one on an arch climbs with it. One that is shorter than `least` says is grown back from its tip to that
+ * length, as far as its line runs back under it (`travellerAt`). `least` is asked for a loop by its middle alone,
+ * and for a traveller by its tip and the way it points. One that has no place now has no size. Only numbers are
+ * written: nothing is made.
  */
-export function placeTravellers(sheaf: LoopSheaf, lap: number, least: (tip: HeadPlacement['at']) => number, matrices: Float32Array): void {
+export function placeTravellers(sheaf: LoopSheaf, lap: number, least: LeastLength, matrices: Float32Array): void {
   for (let seat = 0; seat < sheaf.ids.length; seat++) {
     const { laid, shown, height, arch } = sheaf.travelled[seat]
+    middle.x = laid.centre.x
+    middle.y = height
+    middle.z = laid.centre.z
+    const carried = carriedBy(laid, least(middle))
     for (let k = 0; k < TRAVELLERS_ROOM; k++) {
       const first = (seat * TRAVELLERS_ROOM + k) * TRAVELLER_NUMBERS
       const place = lap + k / TRAVELLERS_ROOM
       matrices.fill(0, first, first + TRAVELLER_NUMBERS)
       matrices[first + 15] = 1
-      if (!travellerAt(laid, shown, place - Math.floor(place), height, traveller, arch)) continue
+      if (k >= carried || !travellerAt(laid, shown, place - Math.floor(place), height, traveller, arch, least)) continue
       const { at, direction } = traveller
-      const grow = Math.max(1, least(at) / traveller.length)
       // How much of its direction is level: all of it where it lies flat.
       const level = direction.y === 0 ? 1 : Math.hypot(direction.x, direction.z) || 1
-      matrices[first] = (direction.z / level) * traveller.width * grow
-      matrices[first + 2] = (-direction.x / level) * traveller.width * grow
-      matrices[first + 4] = direction.x * traveller.length * grow
-      matrices[first + 6] = direction.z * traveller.length * grow
-      matrices[first + 9] = -level * traveller.thickness * grow
+      matrices[first] = (direction.z / level) * traveller.width
+      matrices[first + 2] = (-direction.x / level) * traveller.width
+      matrices[first + 4] = direction.x * traveller.length
+      matrices[first + 6] = direction.z * traveller.length
+      matrices[first + 9] = -level * traveller.thickness
       if (direction.y !== 0) {
-        matrices[first + 5] = direction.y * traveller.length * grow
-        matrices[first + 8] = ((direction.x * direction.y) / level) * traveller.thickness * grow
-        matrices[first + 10] = ((direction.z * direction.y) / level) * traveller.thickness * grow
+        matrices[first + 5] = direction.y * traveller.length
+        matrices[first + 8] = ((direction.x * direction.y) / level) * traveller.thickness
+        matrices[first + 10] = ((direction.z * direction.y) / level) * traveller.thickness
       }
       matrices[first + 12] = at.x
       matrices[first + 13] = at.y

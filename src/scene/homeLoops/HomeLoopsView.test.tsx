@@ -33,7 +33,10 @@ import { loadSample } from '../../samples'
 import { useSim } from '../../sim/simStore'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
+import { leastLengthSeen } from '../edges/EdgeHead'
+import { HEAD_IN_FLIGHT_PX } from '../edges/EdgeMesh'
 import { DIMMED_OPACITY, MIN_LINE_PX } from '../edges/look'
+import { worldPerPixel } from '../edges/screen'
 import { tintOn } from '../edges/tint'
 import { linearColor } from '../flow/packetBuffers'
 import { interaction } from '../interaction'
@@ -872,7 +875,7 @@ describe('the loops while it plays', () => {
     expect(travelling('h_review').size).toBeGreaterThan(0)
   })
 
-  it('far out a traveller is grown back from its tip to three pixels', () => {
+  it('far out a traveller is grown back from its tip to nine pixels, the least of an arrowhead that stands on a connector\'s line', () => {
     mountPlaying('basic')
     act(() => useSim.getState().play())
     after(1 / 30)
@@ -891,7 +894,73 @@ describe('the loops while it plays', () => {
       camera.updateProjectionMatrix()
     })
     after(0)
-    expect(sized()).toBeCloseTo(30, 5)
+    expect(sized()).toBeCloseTo(HEAD_IN_FLIGHT_PX * 10, 4)
+  })
+
+  it('in the 3D view a traveller that runs away from the eye is seen nine pixels long, with a lens and without, one that points at the eye is lengthened three times and no more, and one whose line ends close behind it is shorter', () => {
+    mountPlaying('basic')
+    act(() => useSim.getState().play())
+    after(1 / 30)
+    watch(1.2)
+    const { size } = store.getState()
+    /** Every traveller that is drawn as long as the rule of the least says: how many pixels long it is seen, and how many times nine pixels across the line of sight it is long. `held` counts those that their line holds shorter. */
+    const drawn = (): { seen: number; stretched: number }[] & { held: number } => {
+      const { camera } = store.getState()
+      const all = Object.assign([] as { seen: number; stretched: number }[], { held: 0 })
+      const placed = new THREE.Matrix4()
+      const onScreen = (point: THREE.Vector3) => point.project(camera).multiply(new THREE.Vector3(size.width / 2, size.height / 2, 0))
+      for (const sheaf of new Set([...standing().values()].map((loop) => loop.sheaf))) {
+        const mesh = travellersOf(sheaf)
+        for (let instance = 0; instance < mesh.count; instance++) {
+          mesh.getMatrixAt(instance, placed)
+          const tip = new THREE.Vector3().setFromMatrixPosition(placed)
+          const along = new THREE.Vector3().setFromMatrixColumn(placed, 1)
+          if (along.length() === 0) continue
+          const pixel = worldPerPixel(camera, size.height, tip)
+          const whole = leastLengthSeen(tip, along.clone().normalize(), HEAD_IN_FLIGHT_PX, pixel, camera, size)
+          // One that its line holds shorter is still its own size at the least.
+          if (along.length() < whole * 0.9999) {
+            expect(along.length()).toBeGreaterThan(8.999)
+            all.held++
+            continue
+          }
+          all.push({ seen: onScreen(tip.clone()).distanceTo(onScreen(tip.clone().sub(along))), stretched: along.length() / (HEAD_IN_FLIGHT_PX * pixel) })
+        }
+      }
+      return all
+    }
+    /** Looks at the middle of the drawing from this far east of it and this high, far out. */
+    const lookFrom = (camera: THREE.OrthographicCamera | THREE.PerspectiveCamera, east: number, high: number): void => {
+      act(() => {
+        camera.position.set(east, high, 0)
+        camera.lookAt(0, 0, 0)
+        camera.updateMatrixWorld()
+        store.setState({ camera })
+      })
+      after(0)
+    }
+    const flat = store.getState().camera as THREE.OrthographicCamera
+    flat.zoom = 0.2
+    flat.updateProjectionMatrix()
+    const lens = new THREE.PerspectiveCamera(50, size.width / size.height, 10, 100000)
+    for (const [camera, tolerance] of [[flat, 0.01], [lens, 1]] as const) {
+      // From 37 degrees above: one that runs away from the eye is lengthened and seen nine pixels long, as every other is.
+      lookFrom(camera, 4000, 3000)
+      const above = drawn()
+      expect(above.length).toBeGreaterThan(5)
+      expect(above.length).toBeGreaterThan(above.held)
+      for (const { seen } of above) expect(Math.abs(seen - HEAD_IN_FLIGHT_PX)).toBeLessThan(tolerance)
+      expect(Math.max(...above.map(({ stretched }) => stretched))).toBeGreaterThan(1.3)
+      // From low: one that points nearly at the eye is three times as long as one that lies across, and no longer.
+      lookFrom(camera, 5000, 400)
+      const low = drawn()
+      for (const { seen, stretched } of low) {
+        expect(stretched).toBeLessThan(3.0001)
+        if (stretched < 2.999) expect(Math.abs(seen - HEAD_IN_FLIGHT_PX)).toBeLessThan(tolerance)
+        else expect(seen).toBeLessThan(HEAD_IN_FLIGHT_PX + tolerance)
+      }
+      expect(Math.max(...low.map(({ stretched }) => stretched))).toBeCloseTo(3, 3)
+    }
   })
 
   it.each([

@@ -74,6 +74,18 @@ function seenLength(at: Vec3, facing: Vec3, length: number, camera: Camera, size
 const SEEN_STRETCH_MOST = 3
 
 /**
+ * How long an arrowhead must be, in the diagram's units, to be seen `leastPx` pixels long. Its tip is at `at`, it
+ * points along `facing`, and `pixel` is how much of the diagram a pixel covers at its tip. One that lies across
+ * the line of sight is that many pixels long; one that points partly at the camera is lengthened until it is
+ * seen that long, `SEEN_STRETCH_MOST` times at the most.
+ */
+export function leastLengthSeen(at: Vec3, facing: Vec3, leastPx: number, pixel: number, camera: Camera, size: { width: number; height: number }): number {
+  const across = leastPx * pixel
+  const seen = seenLength(at, facing, across, camera, size)
+  return across * Math.max(1, Math.min(SEEN_STRETCH_MOST, leastPx / Math.max(seen, 1e-6)))
+}
+
+/**
  * How each bar lay against its shape when it was last drawn, by connector and end. A connector that has just
  * been removed is drawn a moment longer from the route it had, when the document no longer knows it (or its
  * shape): its bar fades as it lay.
@@ -177,11 +189,7 @@ export function EdgeHead({ head, color, depthBias, fade, glow, glowColor, tint, 
       target.scale.set(head.width * wide, Math.max(head.length * wide, least), Math.max(head.thickness * wide, least))
       return
     }
-    let least = leastPx * pixel
-    if (leastSeenPx !== undefined && head.kind === 'arrow') {
-      const seen = seenLength(seat.at, seat.facing, least, camera, size)
-      least *= Math.max(1, Math.min(SEEN_STRETCH_MOST, leastSeenPx / Math.max(seen, 1e-6)))
-    }
+    const least = leastSeenPx !== undefined && head.kind === 'arrow' ? leastLengthSeen(seat.at, seat.facing, leastSeenPx, pixel, camera, size) : leastPx * pixel
     const grow = Math.max(1, least / Math.max(head.length, 1e-6))
     target.scale.set(head.width * grow, head.length * grow, head.thickness * grow)
   })

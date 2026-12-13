@@ -4,8 +4,9 @@ import { memo, useLayoutEffect, useMemo, useRef } from 'react'
 import type { RefObject } from 'react'
 import { InstancedBufferAttribute, InstancedInterleavedBuffer, InterleavedBufferAttribute, Matrix4, Quaternion, Vector3 } from 'three'
 import type { BufferGeometry, InstancedMesh, MeshBasicMaterial } from 'three'
-import { coneGeometry, orientation } from '../edges/EdgeHead'
-import { DEPTH_STEP } from '../edges/EdgeMesh'
+import type { Vec3 } from '../../model/types'
+import { coneGeometry, leastLengthSeen, orientation } from '../edges/EdgeHead'
+import { DEPTH_STEP, HEAD_IN_FLIGHT_PX } from '../edges/EdgeMesh'
 import { FADED_ORDER, fadedOut, fadeMaterial, fadeNow } from '../edges/fade'
 import type { EdgeFade } from '../edges/fade'
 import { setSquareJoints, tuneLineMaterial } from '../edges/lineMaterial'
@@ -14,7 +15,7 @@ import { DIMMED_OPACITY, MIN_HEAD_PX, MIN_LINE_PX } from '../edges/look'
 import { useEdgeOutOfFocus } from '../edges/rules'
 import { pixelGrowth, worldPerPixel } from '../edges/screen'
 import { noRaycast } from '../interaction/view/screen'
-import { HOME_LOOP_LOOK, HOME_LOOP_SHADOW, HOME_LOOP_TRAVEL, SHADOW_DASHES } from './drawn'
+import { HOME_LOOP_LOOK, HOME_LOOP_SHADOW, SHADOW_DASHES } from './drawn'
 import { DISTANCE_NUMBERS, HEAD_NUMBERS, HEADS_ROOM, holdsShadows, PIECE_NUMBERS, PIECES_ROOM, placeTravellers, roomOf, SHADOW_ROOM, TRAVELLERS_ROOM } from './sheaves'
 import type { LoopSheaf } from './sheaves'
 import type { TravelClock } from './travelClock'
@@ -80,9 +81,6 @@ function sizeHeads(mesh: InstancedMesh, sheaf: LoopSheaf, { turned, grown }: Hea
 }
 
 const noLeast = () => 0
-
-/** A traveller is never shorter on the screen than this many pixels: the same share of an arrowhead's least as its size is of an arrowhead's. */
-const MIN_TRAVELLER_PX = HOME_LOOP_TRAVEL.size * MIN_HEAD_PX
 
 interface HomeLoopShadowsProps {
   sheaf: LoopSheaf
@@ -231,7 +229,8 @@ export const HomeLoopSheaf = memo(function HomeLoopSheaf({ sheaf, points, writte
     invalidate()
   }, [sheaf, noPoints, tinted, invalidate])
 
-  useFrame(({ camera, size: { height } }) => {
+  useFrame(({ camera, size }) => {
+    const { height } = size
     const object = line.current
     const heads = cones.current
     const travellers = travelling.current
@@ -284,8 +283,14 @@ export const HomeLoopSheaf = memo(function HomeLoopSheaf({ sheaf, points, writte
     // What travels is as faint as its loops, and is drawn with their arrowheads.
     fadeMaterial(travellers.material, alpha, true)
     travellers.renderOrder = heads.renderOrder
+    // A traveller is an arrowhead on a line with no shape at its tip, and keeps the least of one on a connector's
+    // line: seen that long, however it points. A loop is measured by that length across the line of sight.
     const lens = pixelGrowth(camera, height) !== 0
-    placeTravellers(sheaf, lap, (at) => MIN_TRAVELLER_PX * (lens ? worldPerPixel(camera, height, at) : pixel), travellers.instanceMatrix.array as Float32Array)
+    const travellerLeast = (at: Vec3, pointing?: Vec3): number => {
+      const here = lens ? worldPerPixel(camera, height, at) : pixel
+      return pointing ? leastLengthSeen(at, pointing, HEAD_IN_FLIGHT_PX, here, camera, size) : HEAD_IN_FLIGHT_PX * here
+    }
+    placeTravellers(sheaf, lap, travellerLeast, travellers.instanceMatrix.array as Float32Array)
     travellers.instanceMatrix.needsUpdate = true
   })
 

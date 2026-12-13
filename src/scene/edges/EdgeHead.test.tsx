@@ -11,10 +11,11 @@ import { createDocument, createEdge, createNode } from '../../model/defaults'
 import type { ArchDocument } from '../../model/types'
 import { loadSample } from '../../samples'
 import { useDoc } from '../../store/docStore'
-import { EdgeHead } from './EdgeHead'
+import { EdgeHead, leastLengthSeen } from './EdgeHead'
 import { layoutEdge } from './layout'
 import type { HeadPlacement } from './layout'
 import { arrowSize, MIN_HEAD_PX, MIN_LINE_PX } from './look'
+import { worldPerPixel } from './screen'
 
 /**
  * The end of a connector as the scene has it on a frame, with no graphics card behind it: which solid an end is
@@ -238,6 +239,32 @@ describe('a head that is told how long it must be seen (one in flight, where its
     mount({ ...BAR, inFlight: true }, TOLD)
     zoomTo(0.1)
     expect(drawn().scale.x / 10).toBeCloseTo(TOLD, 6)
+  })
+
+  it('answers whoever asks with the length that such a head is drawn at: seen that long, three times at the most, without a lens and with one', () => {
+    mount(UPRIGHT, TOLD)
+    lookFrom(300, 400, 0.1)
+    const { camera, size } = state()
+    const asked = () => leastLengthSeen(UPRIGHT.at, UPRIGHT.direction, TOLD, worldPerPixel(camera, size.height, UPRIGHT.at), camera, size)
+    expect(asked()).toBe(drawn().scale.y)
+    lookFrom(300, 0, 0.1)
+    expect(asked()).toBe(drawn().scale.y)
+    expect(asked()).toBeCloseTo(3 * TOLD * 10, 6)
+    // Under a lens a pixel covers more of the drawing the further away the head stands: it is still seen that long.
+    const lens = new THREE.PerspectiveCamera(50, size.width / size.height, 1, 10000)
+    for (const [rise, back, most] of [[300, 400, false], [900, 1200, false], [300, 20, true]] as const) {
+      lens.position.set(0, 100 + rise, back)
+      lens.lookAt(0, 100, 0)
+      lens.updateMatrixWorld()
+      const pixel = worldPerPixel(lens, size.height, UPRIGHT.at)
+      const length = leastLengthSeen(UPRIGHT.at, UPRIGHT.direction, TOLD, pixel, lens, size)
+      const tip = new THREE.Vector3(0, 100, 0).project(lens)
+      const base = new THREE.Vector3(0, 100 + length, 0).project(lens)
+      const seen = Math.hypot(((tip.x - base.x) * size.width) / 2, ((tip.y - base.y) * size.height) / 2)
+      if (most) expect(length).toBeCloseTo(3 * TOLD * pixel, 6)
+      else expect(Math.abs(seen - TOLD)).toBeLessThan(1)
+      expect(length).toBeGreaterThanOrEqual(TOLD * pixel)
+    }
   })
 })
 

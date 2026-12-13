@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- While Play runs, the small arrowheads that travel along loops stay large enough to see when you zoom out, in the
+  2D view and in the 3D view.
 - The tab "Factory specs" (File, Browse examples) has a third example: "A help desk's ticket line" is a factory
   folder in the Open Factory Spec, drawn as `superglass new --from-open-factory` draws one: stages, a gate,
   workers and what starts the work.

@@ -143,6 +143,27 @@ const TRAVELLER = (() => {
   return flatHead(length * HOME_LOOP_TRAVEL.size, width * HOME_LOOP_TRAVEL.size)
 })()
 
+/** The least length of a traveller, in the diagram's units, where its tip is at `at`; where the way it points is given, the length at which it is seen so. */
+export type LeastLength = (at: Vec3, pointing?: Vec3) => number
+
+/** Where the line of a traveller on an arch ends behind it, and the way the line runs there, which nothing reads. */
+const lineEnd: Vec3 = { x: 0, y: 0, z: 0 }
+const runsThere: Vec3 = { x: 0, y: 0, z: 0 }
+
+/**
+ * Grows a traveller that stands, in its three sizes alike, until it is as long as `least` says for its tip and
+ * the way it points, and no longer than its tip is far from `end`, where its line ends behind it. So it does not
+ * lie past the end of its line by more than it does at its own size. Always true.
+ */
+function grown(head: HeadPlacement, least: LeastLength, end: Vec3): true {
+  const room = Math.hypot(end.x - head.at.x, end.y - head.at.y, end.z - head.at.z)
+  const grow = Math.max(1, Math.min(least(head.at, head.direction), room) / head.length)
+  head.length *= grow
+  head.width *= grow
+  head.thickness *= grow
+  return true
+}
+
 /**
  * Stands a traveller on a loop whose way back is an arch, at `place` of its lap: the ring that the arch and the
  * line on the floor under it make. Out, from the home to the end, it lies on the floor at height `y`, under where
@@ -150,14 +171,17 @@ const TRAVELLER = (() => {
  * the arch, it points the way the arch runs there and is as round as it is steep; it is drawn on the one stretch
  * of the arch, over the names too. False where the line is not there for the whole of it.
  */
-function standByArch(laid: LaidHomeLoop, { outside, heights, under }: ArchedWayBack, place: number, y: number, head: HeadPlacement): boolean {
+function standByArch(laid: LaidHomeLoop, { outside, heights, under }: ArchedWayBack, place: number, y: number, head: HeadPlacement, least?: LeastLength): boolean {
   const back = place >= 0.5
   // Out it goes against the angle, from the home's tip to the end's; back it goes with it.
   const a = Math.PI * (back ? 1 + 2 * place : 3 - 2 * place)
   const run = archAt(laid, outside, heights, a, head.at, head.direction)
   if (back) {
     head.thickness = headThickness(TRAVELLER.width, Math.abs(head.direction.y))
-    return outside.from <= a - TRAVELLER.length / run && a <= outside.to
+    if (a - TRAVELLER.length / run < outside.from || outside.to < a) return false
+    if (!least) return true
+    archAt(laid, outside, heights, outside.from, lineEnd, runsThere)
+    return grown(head, least, lineEnd)
   }
   const level = Math.hypot(head.direction.x, head.direction.z)
   head.at.y = y
@@ -166,7 +190,13 @@ function standByArch(laid: LaidHomeLoop, { outside, heights, under }: ArchedWayB
   head.direction.z /= -level
   head.thickness = TRAVELLER.thickness
   const foot = a + TRAVELLER.length / (run * level)
-  for (const span of under) if (span.from <= a && foot <= span.to) return true
+  for (const span of under) {
+    if (a < span.from || span.to < foot) continue
+    if (!least) return true
+    archAt(laid, outside, heights, span.to, lineEnd, runsThere)
+    lineEnd.y = y
+    return grown(head, least, lineEnd)
+  }
   return false
 }
 
@@ -176,19 +206,20 @@ function standByArch(laid: LaidHomeLoop, { outside, heights, under }: ArchedWayB
  * points the way the loop runs there. It is written into `head`, so that a frame makes nothing. False where the
  * line is not drawn under the whole of it, from its tip to its foot (`shown`: the stretches of both halves), and
  * on a loop too short for arrowheads: what `head` holds then is not drawn. A loop whose way back stands up as an
- * arch (`arch`) is travelled under the arch and over it (`standByArch`).
+ * arch (`arch`) is travelled under the arch and over it (`standByArch`). With `least` it is grown to the length
+ * that `least` says, as far as its line reaches behind its tip (`grown`); without, it is its own size.
  */
-export function travellerAt(laid: LaidHomeLoop, shown: readonly HomeLoopSpan[], place: number, y: number, head: HeadPlacement, arch?: ArchedWayBack): boolean {
+export function travellerAt(laid: LaidHomeLoop, shown: readonly HomeLoopSpan[], place: number, y: number, head: HeadPlacement, arch?: ArchedWayBack, least?: LeastLength): boolean {
   if (laid.rx < HOME_LOOP_LOOK.leastHeadRx) return false
   head.length = TRAVELLER.length
   head.width = TRAVELLER.width
-  if (arch) return standByArch(laid, arch, place, y, head)
+  if (arch) return standByArch(laid, arch, place, y, head, least)
   const a = Math.PI * (1 + 2 * place)
   head.thickness = TRAVELLER.thickness
   head.direction.y = 0
   // Near a tip the line runs far less for a unit of the angle than about the middle of a half: the foot is its length back by what it runs here.
   const foot = a - TRAVELLER.length / standOnRing(head, laid, a, y)
-  for (const span of shown) if (span.from <= foot && a <= span.to) return true
+  for (const span of shown) if (span.from <= foot && a <= span.to) return !least || grown(head, least, onPlane(laid, span.from, y))
   return false
 }
 

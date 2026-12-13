@@ -1,4 +1,4 @@
-import { Matrix4, Vector3 } from 'three'
+import { Matrix4, PerspectiveCamera, Vector3 } from 'three'
 import { describe, expect, it } from 'vitest'
 import { archAt, archHeights, archSpan, underArchSpans } from '../../geometry/homeLoopArch'
 import { layoutHomeLoops, ringPoint, shownSpans, wayBackOutside } from '../../geometry/homeLoopLayout'
@@ -6,11 +6,12 @@ import { drawingOf, movedTo } from '../../geometry/testing/homeLoops'
 import type { Placed } from '../../geometry/testing/homeLoops'
 import { mix } from '../../model/colors'
 import { createLayer, createNode } from '../../model/defaults'
-import type { ArchDocument } from '../../model/types'
+import type { ArchDocument, Vec3 } from '../../model/types'
 import { LIMITS } from '../../model/validate'
 import { quickestOf } from '../../testing/time'
-import { orientation } from '../edges/EdgeHead'
+import { leastLengthSeen, orientation } from '../edges/EdgeHead'
 import { headThickness } from '../edges/look'
+import { worldPerPixel } from '../edges/screen'
 import { tintOn } from '../edges/tint'
 import { linearColor } from '../flow/packetBuffers'
 import { HOME_LOOP_LOOK, HOME_LOOP_SHADOW } from './drawn'
@@ -665,6 +666,58 @@ describe('what travels over the arches of a sheaf while it plays in the 3D view'
     // About twice on a quiet machine; the bound is wide because both figures are a few milliseconds on a busy one.
     expect(frameOf(true)).toBeLessThan(12 * frameOf(false))
   })
+
+  it('a traveller that is grown is no longer than the line that runs back under it from its tip: close behind the end of its line it is shorter, on the ring, on the arch and on the dashed line under it', () => {
+    const { flat, sheaf, drawn } = one()
+    const { pieces, shadows } = drawn.standing.get('home>east')!
+    /** Where the stretches of a line end: the points at which one piece alone begins or ends. Of the dashed line, the pieces on the floor: not the upright one under the top of the arch. */
+    const endsOf = (array: Float32Array, count: number, onFloor = false): Vector3[] => {
+      const met = new Map<string, { point: Vector3; times: number }>()
+      for (let at = 0; at < count * 2; at++) {
+        const point = new Vector3().fromArray(array, at * 3)
+        if (onFloor && array[at * 3 + 1] !== array[(at ^ 1) * 3 + 1]) continue
+        const key = point.toArray().map((value) => value.toFixed(2)).join()
+        met.set(key, { point, times: (met.get(key)?.times ?? 0) + 1 })
+      }
+      return [...met.values()].filter(({ times }) => times === 1).map(({ point }) => point)
+    }
+    /** Over a lap, each never shorter than 60: how many are that long and how many are held shorter; none that is grown is longer than an end of its line lies behind its tip. */
+    const feet = (of: LoopSheaf, endsBehind: (tip: Vector3) => Vector3[]) => {
+      const seen = { whole: 0, held: 0 }
+      for (let step = 0; step < 240; step++) {
+        const matrices = placed(of, step / 240, 60)
+        for (const k of [0, 1, 2]) {
+          const traveller = travellerOf(matrices, 0, k)
+          if (!traveller) continue
+          expect(traveller.length).toBeGreaterThan(8.999)
+          expect(traveller.length).toBeLessThan(60.001)
+          if (traveller.length > 59.999) seen.whole++
+          else seen.held++
+          const tip = new Vector3(traveller.x, traveller.y, traveller.z)
+          const along = column(matrices, k, 1)
+          // One that is grown reaches back no further than the end of its line; at its own size it is as it was.
+          for (const end of endsBehind(tip)) if (end.clone().sub(tip).dot(along) < 0) expect(traveller.length).toBeLessThan(Math.max(9, end.distanceTo(tip)) + 0.01)
+        }
+      }
+      return seen
+    }
+    const [onRing, onArch, onFloor] = [endsOf(flat.points, PIECES_ROOM), endsOf(sheaf.points, pieces), endsOf(sheaf.shadows, shadows, true)]
+    const lying = feet(flat, () => onRing)
+    // Out it lies on the dashed line on the floor, back on the arch over it.
+    const standing = feet(sheaf, (tip) => (tip.y > HOME_LOOP_LOOK.lift + 0.01 ? onArch : onFloor))
+    for (const { whole, held } of [lying, standing]) {
+      expect(held).toBeGreaterThan(0)
+      expect(whole).toBeGreaterThan(held)
+    }
+  })
+
+  it('a loop that stands as an arch carries fewer by the same rule', () => {
+    const { sheaf, laid } = one()
+    expect(carriedOver(sheaf, laid.rx / 3.001)).toEqual([0, 1, 2])
+    expect(carriedOver(sheaf, laid.rx / 2.999)).toEqual([0, 1])
+    expect(carriedOver(sheaf, laid.rx / 1.999)).toEqual([0])
+    expect(carriedOver(sheaf, laid.rx * 4)).toEqual([0])
+  })
 })
 
 /** The matrices of the travellers of a sheaf at this much of a lap, each never shorter than `least`. */
@@ -672,6 +725,17 @@ function placed(sheaf: LoopSheaf, lap: number, least = 0): Float32Array {
   const matrices = new Float32Array(sheaf.ids.length * TRAVELLERS_ROOM * TRAVELLER_NUMBERS)
   placeTravellers(sheaf, lap, () => least, matrices)
   return matrices
+}
+
+/** Which of the three travellers of the first loop of a sheaf are drawn at some place of a lap, each never shorter than `least`. */
+function carriedOver(sheaf: LoopSheaf, least: number | ((at: { x: number; y: number; z: number }) => number)): number[] {
+  const drawn = new Set<number>()
+  const matrices = new Float32Array(sheaf.ids.length * TRAVELLERS_ROOM * TRAVELLER_NUMBERS)
+  for (let step = 0; step < 60; step++) {
+    placeTravellers(sheaf, step / 60, typeof least === 'number' ? () => least : least, matrices)
+    for (const k of [0, 1, 2]) if (travellerOf(matrices, 0, k)) drawn.add(k)
+  }
+  return [...drawn].sort()
 }
 
 /** Traveller `k` of the loop in this room, as its matrix stands it: where its tip is and how long it is; null where it has no size. */
@@ -858,5 +922,95 @@ describe('what travels round the loops of a sheaf while it plays', () => {
       return matrices[0][12]
     })
     expect(ms).toBeLessThan(8)
+  })
+
+  it('a loop carries as many travellers as lie end to end along half its length at their least on the screen: three, two or one, and those that stay keep their places of the lap', () => {
+    const { sheaf, laid } = one()
+    expect(carriedOver(sheaf, laid.rx / 3.001)).toEqual([0, 1, 2])
+    expect(carriedOver(sheaf, laid.rx / 2.999)).toEqual([0, 1])
+    expect(carriedOver(sheaf, laid.rx / 2.001)).toEqual([0, 1])
+    expect(carriedOver(sheaf, laid.rx / 1.999)).toEqual([0])
+    // However short the loop is on the screen, one still travels it.
+    expect(carriedOver(sheaf, laid.rx * 4)).toEqual([0])
+    // The second stands where it stood before the third went, and the first where it stood beside both.
+    const tip = (least: number, k: number) => {
+      const traveller = travellerOf(placed(sheaf, 0.3, least), 0, k)
+      return traveller && [traveller.x, traveller.y, traveller.z]
+    }
+    expect(tip(laid.rx / 2.5, 0)).toEqual(tip(0, 0))
+    expect(tip(laid.rx / 2.5, 1)).toEqual(tip(0, 1))
+    expect(tip(laid.rx / 1.5, 0)).toEqual(tip(0, 0))
+    expect(tip(laid.rx / 1.5, 1)).toBeNull()
+  })
+
+  it('at its own size every loop that has arrowheads carries three', () => {
+    // The shortest loop that has arrowheads is longer than three travellers at their own size.
+    expect(HOME_LOOP_LOOK.leastHeadRx).toBeGreaterThanOrEqual(3 * 9)
+    const doc = drawingOf([{ id: 'home', x: 0, z: 0 }, { id: 'east', x: 600, z: 0 }, { id: 'near', x: 20, z: 104 }, { id: 'north', x: 0, z: -130 }], [['home', 'east'], ['home', 'near'], ['home', 'north']])
+    const drawn = createHomeLoopSheaves()
+    take(drawn, doc)
+    const carries = (id: string, least: number) => {
+      const sheaf = sheafOf(drawn, id)
+      const seat = sheaf.ids.indexOf(id)
+      const seen = new Set<number>()
+      for (let step = 0; step < 60; step++) for (const k of [0, 1, 2]) if (travellerOf(placed(sheaf, step / 60, least), seat, k)) seen.add(k)
+      return seen.size
+    }
+    for (const least of [0, 9]) expect(['home>east', 'home>north', 'home>near'].map((id) => carries(id, least))).toEqual([3, 3, 0])
+    // The loop to the north is hardly longer than the shortest that has arrowheads.
+    expect(layoutHomeLoops(doc).get('home>north')?.rx).toBeLessThan(45)
+  })
+
+  it('the count of a loop is the same at every place of the lap', () => {
+    const { sheaf, laid } = one()
+    // A least that differs from place to place, as under a lens: the loop is measured at its middle and nowhere else.
+    const atMiddle = (at: { x: number; z: number }) => (at.x === laid.centre.x && at.z === laid.centre.z ? laid.rx / 2.5 : 0)
+    const matrices = new Float32Array(TRAVELLERS_ROOM * TRAVELLER_NUMBERS)
+    let [first, second] = [0, 0]
+    for (let step = 0; step < 240; step++) {
+      placeTravellers(sheaf, step / 240, atMiddle, matrices)
+      if (travellerOf(matrices, 0, 0)) first++
+      if (travellerOf(matrices, 0, 1)) second++
+      expect(travellerOf(matrices, 0, 2)).toBeNull()
+    }
+    expect(first).toBeGreaterThan(120)
+    expect(second).toBe(first)
+  })
+
+  it('a frame asks the least once for a traveller and once for a loop', () => {
+    const drawn = createHomeLoopSheaves()
+    take(drawn, homeOf(LIMITS.loops))
+    // A loop is asked for where it stands alone; a traveller for its tip and the way it points.
+    let [loops, pointed, placedNow] = [0, 0, 0]
+    for (const sheaf of drawn.sheaves.values()) {
+      const matrices = new Float32Array(sheaf.ids.length * TRAVELLERS_ROOM * TRAVELLER_NUMBERS)
+      placeTravellers(sheaf, 0.3, (_at, pointing) => ((pointing ? pointed++ : loops++), 0), matrices)
+      for (let first = 0; first < matrices.length; first += TRAVELLER_NUMBERS) if (matrices[first + 4] !== 0 || matrices[first + 6] !== 0) placedNow++
+    }
+    expect(placedNow).toBeGreaterThan(LIMITS.loops)
+    expect([loops, pointed]).toEqual([LIMITS.loops, placedNow])
+  })
+
+  it('with the least on the screen asked for every traveller under a lens, a frame of 2,000 loops takes under eight times what it takes with none asked', () => {
+    const drawn = createHomeLoopSheaves()
+    take(drawn, homeOf(LIMITS.loops))
+    const sheaves = [...drawn.sheaves.values()]
+    const matrices = sheaves.map((sheaf) => new Float32Array(sheaf.ids.length * TRAVELLERS_ROOM * TRAVELLER_NUMBERS))
+    const size = { width: 1280, height: 800 }
+    const lens = new PerspectiveCamera(50, size.width / size.height, 10, 100000)
+    lens.position.set(4000, 3000, 0)
+    lens.lookAt(0, 0, 0)
+    lens.updateMatrixWorld()
+    const seen = (at: Vec3, pointing?: Vec3): number => {
+      const pixel = worldPerPixel(lens, size.height, at)
+      return pointing ? leastLengthSeen(at, pointing, 9, pixel, lens, size) : 9 * pixel
+    }
+    const frameOf = (least: (at: Vec3, pointing?: Vec3) => number): number =>
+      quickestOf(12, (run) => {
+        sheaves.forEach((sheaf, at) => placeTravellers(sheaf, run / 12, least, matrices[at]))
+        return matrices[0][12]
+      })
+    // About twice on a quiet machine: two points through the camera for a traveller.
+    expect(frameOf(seen)).toBeLessThan(8 * frameOf(() => 0))
   })
 })

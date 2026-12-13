@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { homeLoopCount, homeLoopHeights, homeLoopReach, homeLoopTravellers, openApp, viewAtRest } from './helpers.ts'
-import { PLAY_KEY } from './keys.ts'
+import { PLAY_KEY, pressChord } from './keys.ts'
 
 /**
  * While it plays, a loop shows which way it runs: small arrowheads travel along it, round it in the flat view,
@@ -233,5 +233,136 @@ test('in the 3D view a diagram of loops alone plays: the arrowheads go out on th
   await page.keyboard.press('Shift+p')
   await expect.poll(() => travellers(page)).toBe(0)
   await nothingElse()
+  expect(errors).toEqual([])
+})
+
+/** What the stage draws its loops with, as far as a traveller is read from it. */
+interface DrawnTravellers {
+  children: { name: string; visible: boolean; count: number; instanceMatrix: { array: Float32Array } }[]
+}
+
+/** A loop with room carries this many travellers, and the least that one is seen long, in pixels. */
+const A_LOOP_CARRIES = 3
+const LEAST_SEEN_PX = 9
+
+/**
+ * The small arrowheads that the stage draws on its loops, read in every frame for this many seconds. How long
+ * each is seen on the page, from its tip to its foot as its matrix stands it, through the camera of the stage:
+ * `short` counts those seen under the least by more than `within` pixels, but one that points nearly at the eye,
+ * which is lengthened three times and no more: one whose line ends close behind its tip is as long as its line
+ * lets it be. `seenMost`: how long the longest is seen. `stretchedMost`: how many times its least across the line
+ * of sight the longest of them is. `units`: the shortest and the longest in the diagram's units. `carried`: which of its
+ * three each loop was seen to carry, loop by loop in the order of their rooms in the meshes. `pixelsAUnit`: how large a unit is on the page.
+ */
+const seenTravelling = (page: Page, seconds: number, within: number) =>
+  page.evaluate(
+    ({ ms, within, least, aLoop }) =>
+      new Promise<{ drawn: number; short: number; seenMost: number; stretchedMost: number; units: [number, number]; carried: number[][]; pixelsAUnit: number }>((resolve) => {
+        const root = window.__app.bridge.root!
+        const camera = root.camera
+        const rect = root.gl.domElement.getBoundingClientRect()
+        const loops = (root.scene as unknown as { getObjectByName(name: string): DrawnTravellers | undefined }).getObjectByName('home-loops')
+        const point = camera.position.clone()
+        const onPage = (x: number, y: number, z: number): [number, number] => {
+          point.set(x, y, z).project(camera)
+          return [((point.x + 1) / 2) * rect.width, ((1 - point.y) / 2) * rect.height]
+        }
+        const carried = new Map<string, Set<number>>()
+        const seen = { drawn: 0, short: 0, seenMost: 0, stretchedMost: 0, units: [Infinity, 0] as [number, number], pixelsAUnit: 0 }
+        const began = performance.now()
+        const read = () => {
+          camera.updateMatrixWorld()
+          // One unit to the right of the eye lies across the line of sight.
+          const right = camera.matrixWorld.elements
+          for (const mesh of loops?.children ?? []) {
+            if (!mesh.name.startsWith('home-loop-travellers:') || !mesh.visible) continue
+            const placed = mesh.instanceMatrix.array
+            for (let instance = 0; instance < mesh.count; instance++) {
+              const first = instance * 16
+              const [x, y, z] = [placed[first + 12], placed[first + 13], placed[first + 14]]
+              const along = [placed[first + 4], placed[first + 5], placed[first + 6]]
+              const length = Math.hypot(...along)
+              if (length === 0) continue
+              const tip = onPage(x, y, z)
+              const foot = onPage(x - along[0], y - along[1], z - along[2])
+              const aside = onPage(x + right[0], y + right[1], z + right[2])
+              const pixelsAUnit = Math.hypot(aside[0] - tip[0], aside[1] - tip[1])
+              const stretched = (length * pixelsAUnit) / least
+              seen.drawn++
+              const long = Math.hypot(tip[0] - foot[0], tip[1] - foot[1])
+              if (long < least - within && stretched < 2.99) seen.short++
+              seen.seenMost = Math.max(seen.seenMost, long)
+              seen.stretchedMost = Math.max(seen.stretchedMost, stretched)
+              seen.units = [Math.min(seen.units[0], length), Math.max(seen.units[1], length)]
+              seen.pixelsAUnit = pixelsAUnit
+              const loop = `${mesh.name}#${Math.floor(instance / aLoop)}`
+              carried.set(loop, (carried.get(loop) ?? new Set()).add(instance % aLoop))
+            }
+          }
+          if (performance.now() - began < ms) requestAnimationFrame(read)
+          else resolve({ ...seen, carried: [...carried.keys()].sort().map((loop) => [...carried.get(loop)!].sort()) })
+        }
+        requestAnimationFrame(read)
+      }),
+    { ms: seconds * 1000, within, least: LEAST_SEEN_PX, aLoop: A_LOOP_CARRIES },
+  )
+
+/** The first key of a command, as the command writes it. */
+const keyOf = (page: Page, id: string) => page.evaluate((command) => (window.__app.allCommands() as Array<{ id: string; keys?: string[] }>).find((one) => one.id === command)!.keys![0], id)
+
+test('at the opening zoom the arrowheads that travel the loops are seen at least nine pixels long, in the 2D view and in the 3D view; zoomed far out a short loop carries fewer', async ({ page }) => {
+  test.setTimeout(120_000)
+  await page.setViewportSize({ width: 1280, height: 800 })
+  const errors = await openApp(page, 'app=basic&mode=2d&sample=loops-nested')
+  await viewAtRest(page)
+  await expect.poll(() => homeLoopCount(page)).toBe(NESTED.length)
+  await page.keyboard.press(PLAY_KEY)
+  await seeThemMove(page)
+
+  // In the flat view one that is drawn is nine pixels long, to half a pixel, but one that has just come out onto its line: none is longer, none is under its own size.
+  await expect.poll(async () => (await seenTravelling(page, 0.5, 0.5)).drawn).toBeGreaterThan(0)
+  const lying = await seenTravelling(page, 3, 0.5)
+  expect(lying.short).toBeLessThan(lying.drawn / 4)
+  expect(lying.seenMost).toBeLessThan(LEAST_SEEN_PX + 0.5)
+  expect(lying.units[0]).toBeGreaterThan(LEAST_SEEN_PX - 0.001)
+
+  // In the 3D view too, to a pixel: a lens shortens what lies further from the eye. One that points nearly at the eye is three times as long and no longer.
+  await page.keyboard.press('3')
+  await viewAtRest(page)
+  await seeThemMove(page)
+  const standing = await seenTravelling(page, 3, 1)
+  expect(standing.drawn).toBeGreaterThan(0)
+  expect(standing.short).toBeLessThan(standing.drawn / 3)
+  expect(standing.seenMost).toBeLessThan(LEAST_SEEN_PX + 1)
+  expect(standing.stretchedMost).toBeLessThan(3.01)
+
+  // Zoomed far out in the flat view, until the shortest loop is a few travellers long on the page.
+  await page.keyboard.press('2')
+  await viewAtRest(page)
+  const shortest = Math.min(...(await Promise.all(NESTED.map(async (id) => Math.max(...Object.values((await homeLoopReach(page, id))!))))))
+  const further = await keyOf(page, 'view.zoomOut')
+  for (let press = 0; press < 16 && shortest * (await seenTravelling(page, 0.2, 0.5)).pixelsAUnit > 2 * LEAST_SEEN_PX; press++) {
+    await pressChord(page, further, 'windows')
+    await viewAtRest(page)
+  }
+  // Over a whole lap: some are still nine pixels long and none is longer, every loop carries one at the least and some loop fewer than three; a second lap carries the same.
+  const far = await seenTravelling(page, 7, 0.5)
+  expect(far.short).toBeLessThan(far.drawn)
+  expect(far.seenMost).toBeLessThan(LEAST_SEEN_PX + 0.5)
+  expect(far.carried).toHaveLength(NESTED.length)
+  expect(far.carried.every((which) => which[0] === 0)).toBe(true)
+  expect(far.carried.some((which) => which.length < A_LOOP_CARRIES)).toBe(true)
+  expect((await seenTravelling(page, 7, 0.5)).carried).toEqual(far.carried)
+
+  // At 100 % every loop carries its three, each its own size.
+  await pressChord(page, await keyOf(page, 'view.zoomReset'), 'windows')
+  await viewAtRest(page)
+  const near = await seenTravelling(page, 7, 0.5)
+  expect(near.carried).toEqual(NESTED.map(() => [0, 1, 2]))
+  expect(near.pixelsAUnit).toBeCloseTo(1, 6)
+  expect(near.units.map((length) => Math.round(length * 1000) / 1000)).toEqual([LEAST_SEEN_PX, LEAST_SEEN_PX])
+
+  await page.keyboard.press(PLAY_KEY)
+  await expect.poll(() => travellers(page)).toBe(0)
   expect(errors).toEqual([])
 })
