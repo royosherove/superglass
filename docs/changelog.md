@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- When you hold Ctrl (Cmd on a Mac) and drag a dot of a shape over empty space to make a loop, an outline in the
+  colour of the loop now shows the shape that letting go will add, and where. It works in the 2D and in the 3D view.
 - In the view "Phases", the window of the phases is now as wide as the names of its phases need, up to the width
   of the stage, so each name stands whole where there is room. Open "Abstract factories with phases" (File,
   Browse examples, "Factory specs") to see its four names whole.

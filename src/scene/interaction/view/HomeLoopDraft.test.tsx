@@ -14,7 +14,11 @@ vi.mock('../../../geometry/homeLoopLayout', async (original) => {
 
 import { HOME_LOOP_DRAFT, layoutHomeLoops } from '../../../geometry/homeLoopLayout'
 import type { LaidHomeLoop } from '../../../geometry/homeLoopLayout'
+import { createNode } from '../../../model/defaults'
+import type { NewNodeInput } from '../../../model/defaults'
+import { nodeBaseY, nodeTopY } from '../../../model/geometry'
 import { homeLoopsOf } from '../../../model/homeLoop'
+import type { NodeItem } from '../../../model/types'
 import { loadSample } from '../../../samples'
 import { useSim } from '../../../sim/simStore'
 import { useDoc } from '../../../store/docStore'
@@ -23,6 +27,7 @@ import { archHeights } from '../../../geometry/homeLoopArch'
 import { archedHomeLoop, drawnHomeLoop, HOME_LOOP_SHADOW, SHADOW_DASHES } from '../../homeLoops/drawn'
 import type { DrawnHomeLoop } from '../../homeLoops/drawn'
 import { HomeLoopsView } from '../../homeLoops/HomeLoopsView'
+import { outlineOnStage } from '../footprint'
 import { useVisuals } from '../visuals'
 import { HomeLoopDraft } from './HomeLoopDraft'
 
@@ -137,6 +142,110 @@ describe('the ghost of a drag from a connection dot', () => {
     const hits: THREE.Intersection[] = []
     ghost()?.traverse((part) => (part as THREE.Mesh).raycast?.(new THREE.Raycaster(new THREE.Vector3(0, 500, 0), new THREE.Vector3(0, -1, 0)), hits))
     expect(hits).toEqual([])
+  })
+
+  describe('over empty space, with the shape that a release adds', () => {
+    type Outline = { isLineSegments2?: boolean; type: string; material: { color: THREE.Color; linewidth: number; worldUnits: boolean }; geometry: { attributes: { instanceStart: { data: { array: Float32Array } } } } }
+    const placeholder = () => ghost()?.getObjectByName('home-loop-placeholder')
+    /** What the placeholder holds under its group, each thing with the points it runs through: x, y, z of the start of every piece of a closed line. */
+    function held(): { line: boolean; points: number[]; material: Outline['material'] }[] {
+      const all: ReturnType<typeof held> = []
+      placeholder()?.traverse((part) => {
+        const one = part as unknown as Outline
+        if (part === placeholder()) return
+        const numbers = one.isLineSegments2 ? Array.from(one.geometry.attributes.instanceStart.data.array) : []
+        all.push({ line: one.isLineSegments2 === true, points: numbers.filter((_, at) => at % 6 < 3), material: one.material })
+      })
+      return all
+    }
+    /** A shape to be on the layer of the home, far south-east of it, where the ghost of `toAPlace` ends. */
+    function shapeToBe(input: Partial<NewNodeInput> = {}): NodeItem {
+      const { doc } = useDoc.getState()
+      const home = doc.nodes[homeLoopsOf(doc)[0].home]
+      return createNode({ layerId: home.layerId, x: home.position.x + 500, z: home.position.z + 420, ...input })
+    }
+    /** A drag over empty space as the stage is handed it: the ghost and the shape that a release adds, lit in the colour of the ghost. */
+    function pull(shape: NodeItem, { homeId, drawn } = toAPlace()): DrawnHomeLoop {
+      act(() => useVisuals.setState({ homeLoopDraft: { homeId, over: null, drawn, overEmpty: true, adds: { shape, color: drawn.color } } }))
+      frame()
+      return drawn
+    }
+    const expectSameLine = (points: readonly number[], outline: readonly number[]): void => {
+      expect(points).toHaveLength(outline.length)
+      points.forEach((value, at) => expect(value).toBeCloseTo(outline[at], 2))
+    }
+
+    it.each([
+      ['a box', {}],
+      ['a diamond that is turned and lifted', { kind: 'diamond', rotation: 30, lift: 12 }],
+    ] as const)('the placeholder is the outline of the shape to be at its base and at its top, in the colour of the ghost line, after that line: %s', (_which, input) => {
+      const shape = shapeToBe(input)
+      const drawn = pull(shape)
+      const { doc } = useDoc.getState()
+      const [base, top] = held()
+      expect(held()).toHaveLength(2)
+      expectSameLine(base.points, outlineOnStage(shape, nodeBaseY(doc, shape)))
+      expectSameLine(top.points, outlineOnStage(shape, nodeTopY(doc, shape)))
+      expect(nodeTopY(doc, shape) - nodeBaseY(doc, shape)).toBe(shape.size.height)
+      for (const { material } of held()) {
+        expect(material.color.getHexString()).toBe(new THREE.Color(drawn.color).getHexString())
+        expect([material.linewidth, material.worldUnits]).toEqual([2, false])
+      }
+      // The line of the ghost is still the first thing drawn of it, and the placeholder the last.
+      expect((ghost()?.children[0] as { isLineSegments2?: boolean } | undefined)?.isLineSegments2).toBe(true)
+      expect(ghost()?.children.at(-1)).toBe(placeholder())
+      expect(parts()).toEqual({ lines: 3, heads: 2 })
+    })
+
+    it('it has no fill and takes no ray: lines alone, and one line where the shape lies flat', () => {
+      const shape = shapeToBe()
+      pull(shape)
+      expect(held().map((part) => part.line)).toEqual([true, true])
+      const hits: THREE.Intersection[] = []
+      const down = new THREE.Raycaster(new THREE.Vector3(shape.position.x, 500, shape.position.z - shape.size.depth / 2), new THREE.Vector3(0, -1, 0))
+      placeholder()?.traverse((part) => (part as THREE.Mesh).raycast?.(down, hits))
+      expect(hits).toEqual([])
+      pull(shapeToBe({ size: { width: 160, depth: 80, height: 4 } }))
+      expect(held().map((part) => part.line)).toEqual([true])
+    })
+
+    it('it is the same lines in the 2D and in the 3D view', () => {
+      pull(shapeToBe({ kind: 'diamond', rotation: 30, lift: 12 }))
+      const flat = held().map((part) => part.points)
+      expect(flat).toHaveLength(2)
+      act(() => useUI.setState({ viewMode: '3d' }))
+      frame()
+      expect(held().map((part) => part.points)).toEqual(flat)
+    })
+
+    it('at rest and over a shape the scene holds none', () => {
+      expect(placeholder()).toBeUndefined()
+      const { homeId, drawn } = toAPlace()
+      const endId = homeLoopsOf(useDoc.getState().doc)[0].end
+      for (const why of [null, 'taken'] as const) {
+        act(() => useVisuals.setState({ homeLoopDraft: { homeId, over: { endId, why }, drawn } }))
+        expect(placeholder()).toBeUndefined()
+      }
+      pull(shapeToBe())
+      expect(placeholder()).toBeDefined()
+      act(() => useVisuals.setState({ homeLoopDraft: null }))
+      expect(scene().getObjectByName('home-loop-placeholder')).toBeUndefined()
+    })
+
+    it('with a placeholder standing no drawn loop is laid out anew and nothing travels to it', () => {
+      const drawnOnes = table()
+      const pulled = toAPlace()
+      const laidOut = vi.mocked(layoutHomeLoops).mock.calls.length
+      act(() => useSim.setState({ playing: true }))
+      pull(shapeToBe(), pulled)
+      frame()
+      frame()
+      expect(table()).toEqual(drawnOnes)
+      expect(layoutHomeLoops).toHaveBeenCalledTimes(laidOut)
+      // The ghost and the two outlines, and nothing more: no traveller is on its way to the shape to be.
+      expect(parts()).toEqual({ lines: 3, heads: 2 })
+      expect(held()).toHaveLength(2)
+    })
   })
 
   it('a ghost that stands up as an arch has one line more: the thin dashed line on the floor under it, in its own colour', () => {

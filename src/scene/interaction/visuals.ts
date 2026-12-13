@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import type { HomeLoopRefused } from '../../geometry/homeLoopLayout'
 import type { RoutedEdge } from '../../geometry/routeTypes'
-import type { EdgeItem, ID, Vec2, Vec3 } from '../../model/types'
+import type { Color, EdgeItem, ID, NodeItem, Vec2, Vec3 } from '../../model/types'
 import type { DrawnHomeLoop } from '../homeLoops/drawn'
 import type { DotSide } from './dots'
 import type { GuideLine } from './snapping'
@@ -51,7 +51,12 @@ export interface HomeLoopDraftShown {
    * stage and what is no end. Not so before the first move, nor over the shape the loop is drawn out of.
    */
   overEmpty?: boolean
-  /** The ghost: the loop as it will lie where a release makes it, else out to the pointer. Null where none is drawn. */
+  /**
+   * The shape that a release adds over empty space, where it will stand, and the colour of the ghost that its
+   * outline is lit in. It is in no diagram. There while `overEmpty` holds, and absent otherwise.
+   */
+  adds?: { shape: NodeItem; color: Color }
+  /** The ghost: the loop as it will lie where a release makes it, else out to the shape that a release adds. Null where none is drawn. */
   drawn: DrawnHomeLoop | null
 }
 

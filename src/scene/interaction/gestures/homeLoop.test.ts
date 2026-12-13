@@ -1,9 +1,16 @@
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 // The rule of a shape and the layout of the loops, as they are: counted, so that a row can say how often a drag asks them.
 vi.mock('../../../geometry/homeLoopLayout', async (original) => {
   const real = await original<typeof import('../../../geometry/homeLoopLayout')>()
   return { ...real, layoutHomeLoops: vi.fn(real.layoutHomeLoops), homeLoopByHand: vi.fn(real.homeLoopByHand) }
+})
+// The shape that a release over empty space adds, as it is: counted, so that a row can say how often a drag works it out.
+vi.mock('../create', async (original) => {
+  const real = await original<typeof import('../create')>()
+  return { ...real, copyADropAdds: vi.fn(real.copyADropAdds) }
 })
 /** Whether the sight of the stand-in camera meets the floor of a layer: a row that looks past its horizon says no. */
 const sight = vi.hoisted(() => ({ meetsFloor: true }))
@@ -36,7 +43,7 @@ import { homeLoopRefusalSays } from '../../../ui/chrome/hints'
 import { drawnHomeLoop } from '../../homeLoops/drawn'
 import type { DrawnHomeLoop } from '../../homeLoops/drawn'
 import { drawLoop, loopsToDraw } from '../../homeLoops/sheaves'
-import { sayNoSpot, spotBeside } from '../create'
+import { copyADropAdds, sayNoSpot, spotBeside } from '../create'
 import { overlapsSource } from '../dots'
 import type { Gesture } from '../gesture'
 import type { Mods, PointerSample, PressInfo } from '../pointer'
@@ -336,6 +343,116 @@ describe('a loop let go on empty space adds a shape like the first there, with t
     expect(homeLoopByHand).not.toHaveBeenCalled()
     gesture.release(at(447, -153))
     expect(homeLoopByHand).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('while a loop is pulled over empty space the shape that a release adds is shown', () => {
+  /** A picture of a robot, for a first shape made of artwork. */
+  const ROBOT = readFileSync(fileURLToPath(new URL('../../../art/testing/robot.svg', import.meta.url)), 'utf8')
+  const OTHERS = ROW.slice(1)
+  const TURNED: NodeSpec[] = [{ id: 'a', x: 0, z: 0, label: 'Client', kind: 'diamond', rotation: 30, lift: 12 }, ...OTHERS]
+  const ARTWORK: NodeSpec[] = [{ id: 'a', x: 0, z: 0, label: 'Client', artSvg: ROBOT, size: { width: 192, depth: 144 } }, ...OTHERS]
+  /** A place over bare stage, off the grid; and one so near Client that a shape there would lie on it. */
+  const [BARE, NEAR] = [[447, -153], [100, 20]] as const
+  const placeholder = () => draft()?.adds
+
+  afterEach(() => {
+    sight.meetsFloor = true
+  })
+
+  it.each([
+    ['on bare stage, on the grid', ROW, '2d', BARE],
+    ['so near that it stands at the tidy place beside the first', ROW, '2d', NEAR],
+    ['after a first shape that is turned and lifted', TURNED, '2d', BARE],
+    ['after a first shape made of artwork', ARTWORK, '2d', BARE],
+    ['in the 3D view', TURNED, '3d', BARE],
+  ] as const)('over empty space the placeholder is the shape that the release adds: the same kind, size, turn, lift, artwork and layer at the same place: %s', (_where, nodes, viewMode, [x, y]) => {
+    load([...nodes])
+    useUI.setState({ viewMode })
+    const before = doc()
+    const first = before.nodes.a
+    const gesture = dragTo([200, -100], [x, y])
+    const shown = placeholder()?.shape
+    expect(shown).toMatchObject({ kind: first.kind, size: first.size, rotation: first.rotation, lift: first.lift, layerId: first.layerId })
+    expect(shown?.artSvg).toBe(first.artSvg)
+    // Nothing is made before the release.
+    expect(doc()).toBe(before)
+    gesture.release(at(x, y))
+    const made = Object.values(doc().nodes).filter((node) => !(node.id in before.nodes))
+    expect(made).toHaveLength(1)
+    expect(made[0]).toEqual({ ...shown, id: made[0].id })
+  })
+
+  it('there is no placeholder before the pointer travels, back on the first shape, over a shape, and where no floor of the layer is met', () => {
+    load(ROW, [['a', 'c']])
+    const gesture = createHomeLoopGesture(press(...DOT), { nodeId: 'a', side: 'e' })
+    const seen: [where: string, stands: boolean][] = [['at the press', placeholder() !== undefined]]
+    const moveTo = (where: string, x: number, y: number): void => {
+      gesture.move(at(x, y))
+      seen.push([where, placeholder() !== undefined])
+      // Where none stands the drag writes nothing of it, not an empty value.
+      if (!placeholder()) expect(draft()).not.toHaveProperty('adds')
+      expect(draft()?.overEmpty).toBe(placeholder() !== undefined)
+    }
+    moveTo('not travelled yet', 95, 1)
+    moveTo('over empty space', ...BARE)
+    moveTo('back on the first shape', 40, 10)
+    moveTo('over a shape that can be the end', 300, 10)
+    moveTo('over a shape that cannot', 610, 407)
+    moveTo('over empty space again', ...BARE)
+    sight.meetsFloor = false
+    moveTo('where no floor of the layer is met', 450, -150)
+    expect(seen).toEqual([
+      ['at the press', false],
+      ['not travelled yet', false],
+      ['over empty space', true],
+      ['back on the first shape', false],
+      ['over a shape that can be the end', false],
+      ['over a shape that cannot', false],
+      ['over empty space again', true],
+      ['where no floor of the layer is met', false],
+    ])
+    gesture.cancel()
+  })
+
+  it('Escape, a lost window and a second finger take the placeholder away with the ghost, and so does a first shape that is gone', () => {
+    const ends: ((gesture: Gesture) => void)[] = [(gesture) => gesture.cancel(), (gesture) => gesture.interrupt()]
+    for (const end of ends) {
+      const gesture = dragTo([200, -100], BARE)
+      expect(placeholder()).toBeDefined()
+      const before = kept()
+      end(gesture)
+      expect(draft()).toBeNull()
+      expect(kept()).toEqual(before)
+    }
+    const gesture = dragTo([200, -100], BARE)
+    expect(placeholder()).toBeDefined()
+    useDoc.getState().removeNodes(['a'])
+    gesture.move(at(450, -150))
+    expect(draft()).toEqual({ homeId: 'a', over: null, drawn: null, overEmpty: false })
+    expect(draft()).not.toHaveProperty('adds')
+    gesture.cancel()
+  })
+
+  it('the placeholder is lit in the colour of the ghost line, and the ghost runs to its middle', () => {
+    const gesture = dragTo([200, -100], BARE)
+    const ghost = draft()?.drawn
+    expect(placeholder()?.color).toBe(ghost?.color)
+    const furthest = ghost?.segments.reduce((far, point) => (Math.hypot(point.x, point.z) > Math.hypot(far.x, far.z) ? point : far))
+    expect(placeholder()?.shape.position).toEqual({ x: 440, z: -160 })
+    expect(furthest?.x).toBeCloseTo(440, 0)
+    expect(furthest?.z).toBeCloseTo(-160, 0)
+    gesture.cancel()
+  })
+
+  it('a move over empty space works the shape out once, and a move over a shape does not work it out', () => {
+    const gesture = dragTo([200, -100])
+    vi.mocked(copyADropAdds).mockClear()
+    gesture.move(at(220, -100))
+    expect(copyADropAdds).toHaveBeenCalledTimes(1)
+    for (const [x, y] of [[300, 10], [305, 12], [610, 407], [40, 10]]) gesture.move(at(x, y))
+    expect(copyADropAdds).toHaveBeenCalledTimes(1)
+    gesture.cancel()
   })
 })
 

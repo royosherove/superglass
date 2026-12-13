@@ -75,6 +75,88 @@ const inHand = (page: Page) =>
     }
   })
 
+/** The outline that a drag over empty space shows of the shape that a release adds, as the stage draws it. */
+interface Outline {
+  /** How many lines it is made of, and how many other things: there are none. */
+  lines: number
+  others: number
+  /** The middle of its points in the diagram, and how far they reach from west to east and from north to south. */
+  middle: { x: number; z: number }
+  wide: number
+  deep: number
+  /** The height of each of its lines, lowest first. */
+  heights: number[]
+  /** Whether the line of the ghost is still the first thing drawn of the drag. */
+  ghostLineFirst: boolean
+}
+
+/** What the stage draws of that outline right now: null where it draws none. */
+const outlineDrawn = (page: Page): Promise<Outline | null> =>
+  page.evaluate(() => {
+    type Part = { isLineSegments2?: boolean; geometry: { attributes: { instanceStart: { data: { array: Float32Array } } } } }
+    type Group = { children: Part[]; traverse(visit: (part: Part) => void): void }
+    const scene = window.__app.bridge.root!.scene as unknown as { getObjectByName(name: string): Group | undefined }
+    const group = scene.getObjectByName('home-loop-placeholder')
+    if (!group) return null
+    const lines: number[][] = []
+    let others = 0
+    group.traverse((part) => {
+      if ((part as unknown) === group) return
+      if (part.isLineSegments2) lines.push(Array.from(part.geometry.attributes.instanceStart.data.array))
+      else others++
+    })
+    // Each point of a line is three numbers: east, height, south.
+    const along = (axis: number) => lines.flat().filter((_, at) => at % 3 === axis)
+    const [east, south] = [along(0), along(2)]
+    const reach = (all: number[]) => ({ middle: (Math.min(...all) + Math.max(...all)) / 2, span: Math.max(...all) - Math.min(...all) })
+    return {
+      lines: lines.length,
+      others,
+      middle: { x: reach(east).middle, z: reach(south).middle },
+      wide: reach(east).span,
+      deep: reach(south).span,
+      heights: lines.map((line) => line[1]).sort((low, high) => low - high),
+      ghostLineFirst: scene.getObjectByName('home-loop-draft')?.children[0]?.isLineSegments2 === true,
+    }
+  })
+
+/** With the pointer still down over empty space: the outline once the stage draws it. It is lines alone, after the line of the ghost. */
+async function outlineHeld(page: Page): Promise<Outline> {
+  await expect.poll(async () => (await outlineDrawn(page))?.lines ?? 0).toBeGreaterThan(0)
+  const outline = (await outlineDrawn(page))!
+  expect(outline.others).toBe(0)
+  expect(outline.ghostLineFirst).toBe(true)
+  return outline
+}
+
+/** Whether the stage draws the ghost of a drag, and the outline of a shape to be. */
+const marksOfADrag = (page: Page) =>
+  page.evaluate(() => {
+    const scene = window.__app.bridge.root!.scene
+    return { ghost: scene.getObjectByName('home-loop-draft') !== undefined, outline: scene.getObjectByName('home-loop-placeholder') !== undefined }
+  })
+
+/**
+ * After the release: the shape in hand stands where the outline stood, as wide and as deep as it, to half a unit,
+ * with its base and its top at the heights of the outline; and the stage draws no outline and no ghost any more.
+ */
+async function standsInItsOutline(page: Page, outline: Outline): Promise<void> {
+  await expect.poll(() => marksOfADrag(page)).toEqual({ ghost: false, outline: false })
+  const shape = await page.evaluate(() => {
+    const { useDoc, useUI } = window.__app
+    const doc = useDoc.getState().doc
+    type Shape = { layerId: string; lift?: number; position: { x: number; z: number }; size: { width: number; depth: number; height: number } }
+    const node = doc.nodes[useUI.getState().selection.nodeIds[0]] as Shape
+    const base = (doc.layers.find((layer: { id: string }) => layer.id === node.layerId)?.elevation ?? 0) + (node.lift ?? 0)
+    return { at: node.position, wide: node.size.width, deep: node.size.depth, base, top: base + node.size.height }
+  })
+  const apart = [shape.at.x - outline.middle.x, shape.at.z - outline.middle.z, shape.wide - outline.wide, shape.deep - outline.deep].map(Math.abs)
+  expect(Math.max(...apart)).toBeLessThanOrEqual(0.5)
+  expect(outline.heights).toHaveLength(2)
+  expect(outline.heights[0]).toBeCloseTo(shape.base, 1)
+  expect(outline.heights[1]).toBeCloseTo(shape.top, 1)
+}
+
 const nameOf = (page: Page, id: string) => page.evaluate((nodeId) => window.__app.useDoc.getState().doc.nodes[nodeId]?.label as string | undefined, id)
 
 /** A place over empty space above "Client", far enough that a shape like it does not lie on it there. */
@@ -179,12 +261,14 @@ test('a drag from a dot with the key held, let go on empty space, adds a shape l
   await drawn(page, 0)
   const drop = await aboveClient(page)
   const dropped = await onThePlane(page, drop)
+  let outline!: Outline
 
   await test.step('held over empty space the line says what a release does there, and nothing is made yet', async () => {
     await dragFromTheDot(page, drop, true, async () => {
       await expect(statusLine(page)).toHaveText('Release on a shape to make the loop, or on empty space to add a shape with the loop to it. Esc cancels.')
       expect(await counts(page)).toEqual([shapes, connectors])
       expect(await homeLoopCount(page)).toBe(0)
+      outline = await test.step('the outline of the shape that a release adds stands at the far end of the ghost', () => outlineHeld(page))
     })
   })
 
@@ -201,6 +285,8 @@ test('a drag from a dot with the key held, let go on empty space, adds a shape l
     expect([shape.at.x % dropped.grid, shape.at.z % dropped.grid].map(Math.abs)).toEqual([0, 0])
     return shape
   })
+
+  await test.step('the shape stands where its outline stood, as wide and as deep, and the outline is gone with the ghost', () => standsInItsOutline(page, outline))
 
   await test.step('a name typed and Enter: the shape wears it', async () => {
     await page.keyboard.type('Cache')
@@ -219,16 +305,44 @@ test('a drag from a dot with the key held, let go on empty space, adds a shape l
     expect(await nameOf(page, made.id)).toBe('Cache')
   })
 
+  await test.step('over "Route" no outline stands, and back over empty space it stands again; Esc with the pointer still down takes it away with the ghost, and the release then makes nothing: no shape, no loop, no step', async () => {
+    await viewAtRest(page)
+    const before = await counts(page)
+    const route = await shapeOnPage(page, 'n_b')
+    // Over empty space above "Route", clear of the shape that stands above "Client" now.
+    const aside = { x: route.x, y: (await aboveClient(page)).y }
+    await dragFromTheDot(page, aside, true, async () => {
+      await outlineHeld(page)
+      await glide(page, aside, route)
+      await expect(statusLine(page)).toHaveText('Release to make the loop to "Route". Esc cancels.')
+      await expect.poll(() => marksOfADrag(page)).toEqual({ ghost: true, outline: false })
+      await glide(page, route, aside)
+      await outlineHeld(page)
+      await page.keyboard.press('Escape')
+      await expect.poll(() => marksOfADrag(page)).toEqual({ ghost: false, outline: false })
+    })
+    expect(await counts(page)).toEqual(before)
+    await drawn(page, 1)
+    // The release laid no step: one Undo takes away the shape and the loop of the first drag, which Redo laid again.
+    await page.keyboard.press('ControlOrMeta+z')
+    await expect.poll(() => counts(page)).toEqual([shapes, connectors])
+    await drawn(page, 0)
+  })
+
   await test.step('in the simple interface the same drag adds the shape with its loop and opens its name', async () => {
     await openApp(page, 'mode=2d&sample=tiny&shell=lean')
     await viewAtRest(page)
     const [before] = await counts(page)
     await drawn(page, 0)
-    await dragFromTheDot(page, await aboveClient(page), true)
+    let shown!: Outline
+    await dragFromTheDot(page, await aboveClient(page), true, async () => {
+      shown = await test.step('the outline of the shape that a release adds stands at the far end of the ghost', () => outlineHeld(page))
+    })
     await expect.poll(() => nodeCount(page)).toBe(before + 1)
     await drawn(page, 1)
     expect(await inHand(page)).toMatchObject({ alone: true, likeClient: true, nameOpen: true })
     expect(await picked(page)).toBeNull()
+    await test.step('the shape stands where its outline stood, as wide and as deep, and the outline is gone with the ghost', () => standsInItsOutline(page, shown))
   })
 })
 
@@ -275,16 +389,19 @@ test('in the 3D view a drag from a dot with the key held makes a loop to another
 
   await test.step('to empty space: the line says what a release does there; the release adds a shape like "Client" on the grid with the loop to it, its name open; one Undo takes both away', async () => {
     await viewAtRest(page)
+    let outline!: Outline
     await dragFromTheDot(page, await aboveClient(page), true, async () => {
       await expect(statusLine(page)).toHaveText('Release on a shape to make the loop, or on empty space to add a shape with the loop to it. Esc cancels.')
       expect(await counts(page)).toEqual([shapes, connectors])
       expect(await homeLoopCount(page)).toBe(0)
+      outline = await test.step('the outline of the shape that a release adds stands at the far end of the ghost, at its base and at its top', () => outlineHeld(page))
     })
     await expect.poll(() => counts(page)).toEqual([shapes + 1, connectors])
     await drawn(page, 1)
     const shape = await inHand(page)
     expect(shape).toMatchObject({ alone: true, likeClient: true, nameOpen: true })
     expect(await picked(page)).toBeNull()
+    await test.step('the shape stands where its outline stood, as wide, as deep and as high, and the outline is gone with the ghost', () => standsInItsOutline(page, outline))
     const grid = await page.evaluate(() => window.__app.useDoc.getState().doc.settings.gridSize as number)
     expect([shape.at.x % grid, shape.at.z % grid].map(Math.abs)).toEqual([0, 0])
     await page.keyboard.type('Cache')
@@ -311,5 +428,18 @@ test('in the 3D view a drag from a dot with the key held makes a loop to another
     await dragFromTheDot(page, await shapeOnPage(page, 'n_b'), true)
     await drawn(page, 1)
     expect(await picked(page)).not.toBeNull()
+  })
+
+  await test.step('in the simple interface a drag over empty space shows the outline of the shape that a release adds, and the shape comes to stand in it', async () => {
+    await viewAtRest(page)
+    const [before] = await counts(page)
+    let outline!: Outline
+    await dragFromTheDot(page, await aboveClient(page), true, async () => {
+      outline = await outlineHeld(page)
+    })
+    await expect.poll(() => nodeCount(page)).toBe(before + 1)
+    await drawn(page, 2)
+    expect(await inHand(page)).toMatchObject({ alone: true, likeClient: true, nameOpen: true })
+    await standsInItsOutline(page, outline)
   })
 })

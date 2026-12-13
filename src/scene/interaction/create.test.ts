@@ -7,7 +7,7 @@ import { withManyHomeLoops } from '../../model/testing/homeLoops'
 import { LIMITS } from '../../model/validate'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
-import { addConnectedCopy, addConnectedPick, addCopyWithLoop } from './create'
+import { addConnectedCopy, addConnectedPick, addCopyWithLoop, copyADropAdds } from './create'
 
 const { today: TODAY, pilot: PILOT } = FIXTURE_PHASES
 const store = () => useDoc.getState()
@@ -128,6 +128,24 @@ describe('the copy that a loop pulled out of a shape’s dot is dropped for', ()
     const beside = store().doc.nodes[onIt].position
     expect(beside.z).toBe(ticket().position.z)
     expect(ticket().position.x - beside.x).toBeGreaterThan(ticket().size.width)
+  })
+
+  it('the shape that a drop would add is the shape that the drop adds', () => {
+    const { gridSize } = store().doc.settings
+    useDoc.getState().updateNode('n_ticket', { rotation: 30, lift: 12 })
+    const drops = [
+      // Off the grid on bare stage, and so near that the shape lands at the tidy place beside its source.
+      ['s', { x: ticket().position.x + gridSize * 0.4, z: 480 + gridSize * 0.4 }],
+      ['w', { x: ticket().position.x + 3, z: ticket().position.z + 3 }],
+    ] as const
+    for (const [side, at] of drops) {
+      const wouldAdd = copyADropAdds(ticket(), side, at)
+      const added = addCopyWithLoop('n_ticket', side, at)
+      expect([side, said()]).toEqual([side, []])
+      const made = store().doc.nodes[added!]
+      expect(made).toEqual({ ...wouldAdd, id: made.id })
+      expect(made).toMatchObject({ kind: ticket().kind, size: ticket().size, rotation: 30, lift: 12, layerId: ticket().layerId })
+    }
   })
 
   it('is not made where no more loops fit: one sentence says why, and the document, its steps and the selection stay', () => {

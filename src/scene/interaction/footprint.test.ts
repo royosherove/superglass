@@ -5,11 +5,35 @@ import { artFootprint, artworkFromText, buildRelief, registerShapeTheme } from '
 import type { Artwork } from '../../art'
 import { footprintOutline, pointInOutline } from '../../geometry/outline'
 import { createNode } from '../../model/defaults'
-import { outlineOf, standingHeight } from './footprint'
+import { outlineOf, outlineOnStage, standingHeight } from './footprint'
 
 /** The example artwork: a body low in the picture with an antenna standing up from the middle of its top. */
 const ROBOT = readFileSync(fileURLToPath(new URL('../../art/testing/robot.svg', import.meta.url)), 'utf8')
 const robotArt = artworkFromText(ROBOT) as Artwork
+
+describe('outlineOnStage', () => {
+  const xs = (points: readonly number[]) => points.filter((_, at) => at % 3 === 0)
+
+  it('is the outline of the shape where it stands: at its place, turned as the shape is turned, at the height asked', () => {
+    const diamond = createNode({ layerId: 'l', kind: 'diamond', x: 300, z: -40, rotation: 90, size: { width: 150, depth: 110 } })
+    const own = outlineOf(diamond)
+    const onStage = outlineOnStage(diamond, 12)
+    expect(onStage).toHaveLength(own.length * 3)
+    own.forEach((point, at) => {
+      // A quarter turn: what lay east of the middle lies south of it.
+      expect(onStage[at * 3]).toBeCloseTo(300 - point.z)
+      expect(onStage[at * 3 + 1]).toBe(12)
+      expect(onStage[at * 3 + 2]).toBeCloseTo(-40 + point.x)
+    })
+  })
+
+  it('grown, it lies that far outside the shape on every side', () => {
+    const box = createNode({ layerId: 'l', x: 20, z: 0, size: { width: 160, depth: 80 } })
+    const [own, grown] = [xs(outlineOnStage(box, 0)), xs(outlineOnStage(box, 0, 5))]
+    expect([Math.min(...own), Math.max(...own)]).toEqual([-60, 100])
+    expect([Math.min(...grown), Math.max(...grown)]).toEqual([-65, 105])
+  })
+})
 
 describe('outlineOf', () => {
   it('is the outline of the kind for a basic shape', () => {

@@ -1,5 +1,5 @@
 import { nodeFootprint } from '../../geometry/outline'
-import { nodeStandingHeight } from '../../model/geometry'
+import { nodeStandingHeight, rotateLocal } from '../../model/geometry'
 import type { NodeItem, Vec2 } from '../../model/types'
 
 /**
@@ -34,6 +34,18 @@ export function outlineOf(node: Shaped): readonly Vec2[] {
     basicOutlines.set(key, outline)
   }
   return outline
+}
+
+/**
+ * The shape's outline where it stands on the stage, as flat x, y, z triples at the height `y`: at its place and
+ * turned as it is turned, `grow` units outside it on every side. What a line round a shape is drawn from.
+ */
+export function outlineOnStage(node: NodeItem, y: number, grow = 0): number[] {
+  const grown = grow === 0 ? node : { ...node, size: { ...node.size, width: node.size.width + grow * 2, depth: node.size.depth + grow * 2 } }
+  return outlineOf(grown).flatMap((p) => {
+    const o = rotateLocal(node, p.x, p.z)
+    return [node.position.x + o.x, y, node.position.z + o.z]
+  })
 }
 
 /**

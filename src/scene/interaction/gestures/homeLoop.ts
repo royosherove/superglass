@@ -12,7 +12,8 @@ import { loopsStandArched } from '../../homeLoops/arched'
 import { drawnHomeLoop } from '../../homeLoops/drawn'
 import type { DrawnHomeLoop } from '../../homeLoops/drawn'
 import { drawLoop } from '../../homeLoops/sheaves'
-import { activeGrid, addConnectedCopy, addCopyWithLoop, sayNoSpot, spotBeside } from '../create'
+import { tintOn } from '../../edges/tint'
+import { activeGrid, addConnectedCopy, addCopyWithLoop, copyADropAdds, sayNoSpot, spotBeside } from '../create'
 import type { DotSide } from '../dots'
 import type { Gesture } from '../gesture'
 import { pickNode } from '../pick'
@@ -52,7 +53,8 @@ function readOf(doc: ArchDocument, home: NodeItem, kept: Read | null): Read {
  * While it is dragged a ghost of the loop runs from the shape to the pointer (`useVisuals.homeLoopDraft`, drawn
  * by view/HomeLoopDraft.tsx). Over a shape that can be its end (`homeLoopByHand`) the ghost is the loop as the
  * view will draw it (`drawLoop`: flat, or in the 3D view with its way back as an arch) and the shape wears the
- * ring; out to a place it lies on the floor in both views. A release on the shape makes the loop and picks it, as "Add a loop" does
+ * ring; over empty space it lies on the floor in both views and runs to the middle of the shape that a release adds
+ * there, whose outline is shown in the colour of the ghost (`copyADropAdds`). A release on the shape makes the loop and picks it, as "Add a loop" does
  * (`addHomeLoopBetween`): one undo step. The end is a shape that takes a press and is no zone; anything else under
  * the pointer is empty space, and a release there adds a shape like the first at that place with the loop to it
  * (`addCopyWithLoop`): one undo step too. A release makes nothing back on the shape it left, and on a shape that
@@ -81,8 +83,8 @@ export function createHomeLoopGesture(press: PressInfo, source: { nodeId: ID; si
   /** Whether the pointer is back on the shape that the drag left: the ghost says nothing of it. */
   let onHome = false
 
-  const show = (over: HomeLoopDraftShown['over'], drawn: DrawnHomeLoop | null, overEmpty = false): void => {
-    useVisuals.setState({ homeLoopDraft: { homeId: source.nodeId, over, drawn, overEmpty } })
+  const show = (over: HomeLoopDraftShown['over'], drawn: DrawnHomeLoop | null, adds?: HomeLoopDraftShown['adds']): void => {
+    useVisuals.setState({ homeLoopDraft: { homeId: source.nodeId, over, drawn, overEmpty: adds !== undefined, ...(adds && { adds }) } })
   }
 
   const track = (p: PointerSample): void => {
@@ -118,8 +120,11 @@ export function createHomeLoopGesture(press: PressInfo, source: { nodeId: ID; si
     if (hit) place = { x: hit.x, z: hit.z }
     const over = under && asked ? { endId: under.id, why: asked.answer.why } : null
     if (laidOutNow) return show(over, useVisuals.getState().homeLoopDraft?.drawn ?? null)
-    const toPlace = place ? layoutHomeLoops(doc, { shown, draft: { home: home.id, end: { at: place } } }).get(HOME_LOOP_DRAFT) : undefined
-    show(over, draw(toPlace, null), !under && hit !== null)
+    // Over empty space the shape that a release adds is worked out once a move, and the ghost runs to its middle.
+    const adds = !under && hit && place ? { shape: copyADropAdds(home, source.side, place), color: tintOn(color, background) } : undefined
+    const to = adds?.shape.position ?? place
+    const toPlace = to ? layoutHomeLoops(doc, { shown, draft: { home: home.id, end: { at: to } } }).get(HOME_LOOP_DRAFT) : undefined
+    show(over, draw(toPlace, null), adds)
   }
 
   const finish = (): void => {

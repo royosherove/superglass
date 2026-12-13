@@ -2,14 +2,14 @@ import { useFrame } from '@react-three/fiber'
 import { useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { selectionColor } from '../../../model/colors'
-import { nodeTopY, rotateLocal } from '../../../model/geometry'
+import { nodeTopY } from '../../../model/geometry'
 import type { ID, Vec3 } from '../../../model/types'
 import { useDoc } from '../../../store/docStore'
 import { useUI } from '../../../store/uiStore'
 import { EdgeMesh } from '../../edges/EdgeMesh'
 import { edgeLayers } from '../../edges/rules'
 import { visibleElevations } from '../../stage/bounds'
-import { outlineOf } from '../footprint'
+import { outlineOnStage } from '../footprint'
 import { useVisuals } from '../visuals'
 import type { PulledConnector } from '../visuals'
 import { FatLine } from './FatLine'
@@ -45,16 +45,8 @@ function EndDot({ at, color, grow = 1 }: { at: Vec3; color: string; grow?: numbe
 export function DropTarget({ nodeId, color }: { nodeId: ID; color: string }) {
   const node = useDoc((s) => s.doc.nodes[nodeId])
   const y = useDoc((s) => (s.doc.nodes[nodeId] ? nodeTopY(s.doc, s.doc.nodes[nodeId]) : 0))
-  const points = useMemo(() => {
-    if (!node) return []
-    // The shape's own outline (for artwork, the outline around the picture), drawn a little larger.
-    const grown = { ...node.size, width: node.size.width + RING_GROW * 2, depth: node.size.depth + RING_GROW * 2 }
-    const outline = outlineOf({ ...node, size: grown })
-    return outline.flatMap((p) => {
-      const o = rotateLocal(node, p.x, p.z)
-      return [node.position.x + o.x, y, node.position.z + o.z]
-    })
-  }, [node, y])
+  // The shape's own outline (for artwork, the outline around the picture), drawn a little larger.
+  const points = useMemo(() => (node ? outlineOnStage(node, y, RING_GROW) : []), [node, y])
   if (!node) return null
   return <FatLine points={points} closed color={color} width={3} renderOrder={RENDER_ORDER.preview} />
 }

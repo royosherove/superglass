@@ -362,6 +362,15 @@ export function dropPlace(source: NodeItem, side: DotSide, drop: Vec2, grid: num
 }
 
 /**
+ * The shape that a loop pulled out of a dot of `source` adds where it is dropped: one like the source, on its
+ * layer, at `dropPlace` on the document's grid whatever key is held: in that drag the key means a loop. The drag
+ * shows the outline of this very answer, so the shape comes to stand where its outline stood.
+ */
+export function copyADropAdds(source: NodeItem, side: DotSide, drop: Vec2): NodeItem {
+  return shapeLike(source, dropPlace(source, side, drop, documentGrid()))
+}
+
+/**
  * Adds a shape like `source` at a point on the same layer, joined to it from the given side (`addConnected`).
  * @returns the new shape's id, or null when nothing was added
  */
@@ -381,10 +390,9 @@ export function addConnectedPick(sourceId: ID, side: DotSide, at: Vec2, spec: Pl
 }
 
 /**
- * Adds a shape like `source` where a loop that was pulled out of one of its dots was dropped, with a loop from
- * the source to it and no connector. The shape stands at `dropPlace` on the document's grid whatever key is held:
- * in that drag the key means a loop. It comes in with the phase a person has in hand and is taken in hand as a
- * connected copy is; the loop is not picked, which would let the selection go. One undo step for both.
+ * Adds the shape that a loop pulled out of a dot of `source` adds where it was dropped (`copyADropAdds`), with a
+ * loop from the source to it and no connector. It comes in with the phase a person has in hand and is taken in
+ * hand as a connected copy is; the loop is not picked, which would let the selection go. One undo step for both.
  *
  * Where a hand may lay no loop to the shape as it would stand (`homeLoopByHand`, asked of the diagram with the
  * shape in it, among the shapes that are shown), nothing is made and one sentence says why.
@@ -394,7 +402,7 @@ export function addCopyWithLoop(sourceId: ID, side: DotSide, drop: Vec2): ID | n
   const doc = getDoc()
   const source = doc.nodes[sourceId]
   if (!source || refuse(source.layerId)) return null
-  const node = shapeLike(source, dropPlace(source, side, drop, documentGrid()))
+  const node = copyADropAdds(source, side, drop)
   const phase = phaseForNew()
   if (phase) node.phase = phase
   const ui = useUI.getState()
