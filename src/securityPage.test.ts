@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { EXIT } from '../cli/errors'
+import { AT_MOST } from '../server/linked'
 import { MOST_BYTES, ZIP_AT_MOST_MS } from '../server/outside'
 import { LOOK_LIMITS } from '../server/packInstall/look'
 import { EXPORT_DRAWS_AT_MOST, EXPORT_LAYS_OUT_AT_MOST_MS, EXPORT_PAINTS_AT_MOST } from '../server/render'
@@ -218,6 +219,25 @@ describe('what SECURITY.md says of a pack from GitHub', () => {
     expect(said).toContain('It follows no redirect')
     expect(said).toContain('nothing of it is run')
     expect(said).toContain('written only after your yes')
+  })
+
+  it("says that the server asks the same host for the app's own page, answers what an install would do and writes nothing", () => {
+    expect(said).toContain("The server asks the same host in the same way, within the same bounds, for a request of the app's own page that hands it the address of a folder on GitHub (`POST /api/pack-install`). It answers what an install would do and writes nothing.")
+  })
+})
+
+describe('what SECURITY.md says of the requests that a program can have the server send', () => {
+  const [minute, hour] = AT_MOST
+
+  it('names the three limits of a look at a pack on GitHub, the two figures by what the code holds, and that nothing is written', () => {
+    const part = (partUnder('\n## Who can reach it\n') ?? '').replace(/\s+/g, ' ')
+    expect(part).toContain('download the zip file of any public repository on GitHub and say what installing a pack from it would do')
+    expect(part).toContain(`one at a time, ${minute.most} times a minute and ${hour.most} an hour at the most, counted apart from the diagrams. Nothing is written.`)
+  })
+
+  it('says of the requests for linked diagrams alone how many leave the server', () => {
+    const part = (partUnder('\n## What it calls outside your computer\n') ?? '').replace(/\s+/g, ' ')
+    expect(part).toContain(`never more than ${minute.most} requests a minute and ${hour.most} an hour leave the server for linked diagrams.`)
   })
 })
 

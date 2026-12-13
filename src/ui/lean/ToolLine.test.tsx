@@ -19,6 +19,8 @@ import { chooseShell, startShell } from '../../store/shellChoice'
 import { useUI } from '../../store/uiStore'
 import { placeInPage, takeOutOfPage } from '../agent/testing/panelDom'
 import { Boundary } from '../Boundary'
+import { setRunsAsFactory } from '../factory/picture/actions'
+import { PLAY_STARTS_NO_RUN } from '../factory/picture/words'
 import { useShell } from '../factory/shell'
 import { asWhereNoFolderCame, folderHasCome, openShapes, toolLineFailed, toolLineStands, useToolLineStands } from '../chrome/leanStands'
 import { PART_TITLE } from '../inspector/partNames'
@@ -369,6 +371,77 @@ describe('“Play” on the tool line of the simple UI', () => {
       press(play()!)
       expect([said(), ran, run().run, run().playing], name).toEqual([[NOTHING_TO_PLAY], [], null, false])
       act(() => useUI.setState({ toasts: [] }))
+    }
+  })
+
+  /** Marks the drawing on the stage as a picture, not a factory. */
+  const marked = () => act(() => useDoc.getState().updateFactory({ picture: true }))
+
+  it('is grey on a drawing marked as a picture that shows no loop: its tip ends in what Play says there; a press says that one sentence once, runs no command and makes no run', () => {
+    act(() => page.root.render(<ToolLine />))
+    drawn(...CONNECTED)
+    expect(grey()).toBe(false)
+    marked()
+    expect([grey(), play()!.disabled, isLit(), atRest(play()!)]).toEqual([true, false, false, tipOf(PLAY_OR_PAUSE).replace(' | ', ` ${PLAY_STARTS_NO_RUN} | `)])
+    press(play()!)
+    press(play()!)
+    expect([said(), ran, run().run, run().playing]).toEqual([[PLAY_STARTS_NO_RUN], [], null, false])
+  })
+
+  it('is live on a picture that shows a loop: a press moves the loops and lights it, with no run made and nothing said', () => {
+    act(() => page.root.render(<ToolLine />))
+    drawn(...CONNECTED)
+    act(() => void useDoc.getState().addHomeLoop({ home: 'a', end: 'b' }))
+    marked()
+    expect([grey(), isLit()]).toEqual([false, false])
+    press(play()!)
+    expect([grey(), isLit(), somethingPlays(), run().run, said()]).toEqual([false, true, true, null, []])
+    press(play()!)
+    expect([grey(), isLit(), somethingPlays(), run().run, said()]).toEqual([false, false, false, null, []])
+  })
+
+  it('hears the mark turn and a run come and go on a picture: live with a run on the stage or with the mark off, grey again without either', () => {
+    act(() => page.root.render(<ToolLine />))
+    drawn(...CONNECTED)
+    marked()
+    expect(grey()).toBe(true)
+    act(() => run().stepForward())
+    expect([run().run !== null, grey()]).toEqual([true, false])
+    act(() => takeRunOff())
+    expect(grey()).toBe(true)
+    act(() => setRunsAsFactory(true))
+    expect(grey()).toBe(false)
+    press(play()!)
+    expect([ran, run().playing]).toEqual([[PLAY_OR_PAUSE], true])
+  })
+
+  it('is grey with a sentence exactly where the key of Play would say that sentence, state by state on a picture', () => {
+    act(() => page.root.render(<ToolLine />))
+    const states: [string, () => void][] = [
+      ['no loop', () => {}],
+      ['a loop', () => act(() => void useDoc.getState().addHomeLoop({ home: 'a', end: 'b' }))],
+      ['a loop that less motion holds', () => {
+        vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('prefers-reduced-motion') }))
+        act(() => void useDoc.getState().addHomeLoop({ home: 'a', end: 'b' }))
+      }],
+      ['a run on the stage', () => act(() => run().stepForward())],
+    ]
+    for (const [name, lay] of states) {
+      act(() => takeRunOff())
+      drawn(...CONNECTED)
+      lay()
+      marked()
+      act(() => useUI.setState({ toasts: [] }))
+      const tip = atRest(play()!)
+      const greySays = grey() ? [PLAY_STARTS_NO_RUN, LESS_MOTION_HOLDS_LOOPS].filter((sentence) => tip.includes(sentence)) : []
+      expect(greySays.length, name).toBe(grey() ? 1 : 0)
+      act(() => void runCommand(PLAY_OR_PAUSE))
+      expect(said(), name).toEqual(greySays)
+      act(() => {
+        run().pause()
+        void runCommand('run.restart')
+      })
+      vi.unstubAllGlobals()
     }
   })
 

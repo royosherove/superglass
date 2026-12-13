@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- The tab "Loop engineering" (File, Browse examples) has a fifth example: "What production sends back" opens in 3D,
+  with the steps that build a change on one layer and production on the layer under it. Five loops run between the
+  two: a rollout answers within minutes, a request from users can take weeks.
+- In AI factory, on a drawing marked "A picture, not a factory", Build and Phases show nothing of a run: the list
+  "To fix" names the Story view where it offered "Try it", and when you come back from Story the drawing is at rest
+  again. Its stories play in Story, and a story you paused is still at its stop when you return.
 - While Play runs, the small arrowheads on loops that start at the same shape follow one another round their loops, in
   the 2D view and in the 3D view. In the 3D view an arrowhead that runs towards you or away from you stays slim, so
   you can see which way it points.

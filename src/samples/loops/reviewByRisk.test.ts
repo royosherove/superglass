@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { CLASSIC_THEME } from '../../art/registry'
+import { readFactory } from '../../factory/engine'
+import { setupLine } from '../../factory/words/setup'
 import { createNode, resolveEdgeFlow } from '../../model/defaults'
 import { explanationOf } from '../../model/explanation'
 import { homeLoopsOf } from '../../model/homeLoop'
@@ -120,6 +122,11 @@ describe('"Which changes wait for a person"', () => {
   it('credits the deck in its last line of text, whose explanation holds the address as a link', () => {
     const runs = explanationOf(doc(), 'x_credit')?.blocks.flatMap((block) => (block.block === 'text' ? block.runs : []))
     expect(runs?.filter((run) => run.link).map((run) => run.link)).toEqual(['https://eng.uber.com/slides/portcon/deck.html'])
+  })
+
+  it('shows no share under the question of risk: the example says no number of its own', () => {
+    const graph = readFactory(doc())
+    expect(setupLine(graph.stations.get('n_risk')!, graph)).toBeNull()
   })
 
   it('is marked as a picture: nothing hands work to the coding agent, and the merge queue says no way on for a failed change, so it is no factory to run', () => {

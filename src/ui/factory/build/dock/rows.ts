@@ -4,7 +4,9 @@ import type { FactoryGraph, Station } from '../../../../factory/engine/types'
 import { runHeadline } from '../../../../factory/words'
 import { subDiagramsOf } from '../../../../model/diagrams'
 import { resolveNodeFactory } from '../../../../model/factory'
+import { notMeantToRun } from '../../../../model/notMeantToRun'
 import type { ArchDocument, EdgeRef, FactoryRun, ID, NodeRef } from '../../../../model/types'
+import { STORIES_PLAY_IN_STORY } from '../../picture/words'
 
 /**
  * What the list "To fix" shows, as a flat list of rows (docs/design/ai-factory-spec.md, 8.6): the headings of
@@ -347,8 +349,8 @@ export function runLine(run: FactoryRun, graph: FactoryGraph): string {
 export interface EmptyWords {
   title: string
   hint: string
-  /** The one action offered: try the factory (`run.toggle`), or open the examples (`file.examples`). */
-  action: 'try' | 'examples'
+  /** The one action offered: try the factory (`run.toggle`), or open the examples (`file.examples`); none on a picture, where Play starts no run. */
+  action: 'try' | 'examples' | null
   /** The hint goes on with the key that tries the factory ("Press Space to try it."): work has somewhere to start. */
   invites: boolean
 }
@@ -364,12 +366,15 @@ function namedOrCounted(stations: readonly Station[]): string {
  * notes, zones and texts) there is nothing to check: "Nothing to check yet". Else "Nothing to fix", with where
  * work starts and where it can get to in the diagram on the stage, said as the lines above it say it
  * (`readDrawing`): in reading order, more than four counted, a comma after a list of starts, and "Nothing
- * starts work yet." for as long as those lines say so (`nothingStarts`).
+ * starts work yet." for as long as those lines say so (`nothingStarts`). On a drawing marked as a picture, where
+ * its stories play, and nothing to try.
  */
 export function emptyWords(doc: ArchDocument, graph: FactoryGraph): EmptyWords {
   if (!Object.values(doc.nodes).some((node) => resolveNodeFactory(doc, node).role !== 'none')) {
     return { title: 'Nothing to check yet', hint: 'Draw a few parts, or open an example.', action: 'examples', invites: false }
   }
+  // A picture is not tried here: the line of the mark stands in place of how the drawing runs, and this hint is of its kind.
+  if (notMeantToRun(doc)) return { title: 'Nothing to fix', hint: STORIES_PLAY_IN_STORY, action: null, invites: false }
   const scope = scopeOf(doc)
   const starts = readingOrder(doc, startsOf(graph, scope))
   // A shape that only stands in as the start is not one, and the list says so as a thing to fix, until a

@@ -12,7 +12,7 @@ import { gapsDoc, lineToFinishDoc } from '../../../../factory/advice/testkit'
 import { simulate } from '../../../../factory/engine'
 import { createDocument, createNode } from '../../../../model/defaults'
 import { newSubDiagram } from '../../../../model/diagrams'
-import { BUILT_IN_SCENARIOS } from '../../../../model/factory'
+import { BUILT_IN_SCENARIOS, factoryOf } from '../../../../model/factory'
 import type { ArchDocument } from '../../../../model/types'
 import { useDoc } from '../../../../store/docStore'
 import { useUI } from '../../../../store/uiStore'
@@ -20,6 +20,7 @@ import { applyFix } from '../actions'
 import { goToFinding } from '../goTo'
 import * as store from '../store'
 import { BuildDock } from './BuildDock'
+import { STORIES_PLAY_IN_STORY } from '../../picture/words'
 import { FixList } from './FixList'
 
 /**
@@ -941,6 +942,49 @@ describe('the empty states', () => {
     expect(action.getAttribute('aria-keyshortcuts')).toBe('P')
     click(action)
     expect(tried).toHaveBeenCalledTimes(1)
+  })
+
+  it('says on a drawing marked as a picture where its stories play, with no button and no key cap', () => {
+    command('run.toggle', ['P'])
+    const doc = gapsDoc()
+    doc.factory = { ...factoryOf(doc), picture: true }
+    act(() => useDoc.getState().setDocument(doc))
+    setFindings([])
+    render()
+    expect(q('.k-empty__title')!.textContent).toBe('Nothing to fix')
+    expect(q('.k-empty__hint')!.textContent).toBe(STORIES_PLAY_IN_STORY)
+    expect([q('.k-empty__action'), q('.build-fix__empty button'), q('.build-fix__empty kbd')]).toEqual([null, null, null])
+  })
+
+  it('takes no press on the row of a picture: Enter and Space there do nothing, and the keys still reach it', () => {
+    const tried = vi.fn()
+    const toggle = vi.fn()
+    command('run.toggle', ['P'], tried)
+    act(() => useRun.setState({ toggle }))
+    const doc = gapsDoc()
+    doc.factory = { ...factoryOf(doc), picture: true }
+    act(() => useDoc.getState().setDocument(doc))
+    setFindings([])
+    render()
+    act(() => useUI.setState({ toasts: [] }))
+    focusList()
+    key('ArrowDown')
+    expect(inHand()).toBe('empty')
+    expect([key('Enter').defaultPrevented, key(' ').defaultPrevented]).toEqual([true, true])
+    expect([tried.mock.calls.length, toggle.mock.calls.length, useUI.getState().toasts.length]).toEqual([0, 0, 0])
+  })
+
+  it('offers to try it again the moment the mark is taken off', () => {
+    command('run.toggle', ['P'])
+    const doc = gapsDoc()
+    doc.factory = { ...factoryOf(doc), picture: true }
+    act(() => useDoc.getState().setDocument(doc))
+    setFindings([])
+    render()
+    expect(q('.k-empty__action')).toBeNull()
+    act(() => useDoc.getState().updateFactory({ picture: false }))
+    expect(q('.k-empty__action button .k-btn__label')!.textContent).toBe('Try it')
+    expect(q('.k-empty__hint')!.textContent).toBe('Work starts at Chat message and can reach Production. Press P to try it.')
   })
 
   it('plays the scenario itself where the command is not there, and names no key', () => {

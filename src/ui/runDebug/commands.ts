@@ -1,13 +1,13 @@
 import { onlyIn } from '../../commands/interface'
 import type { CommandDef } from '../../commands/meta'
-import { runCommand, shortcutLabel } from '../../commands/registry'
+import { runCommand } from '../../commands/registry'
 import { factoryGraph, useRun } from '../../factory'
 import type { Move } from '../../runDebug/moves'
 import { runOnStage } from '../factory/readout'
 import { POV, STEP_BACK, STEP_CARD, STEP_INTO, STEP_OUT, STEP_OVER } from './ids'
 import { cardOnStage, lessonLeads, toggleCard } from './shown'
-import { canTakeOne, pieceNow, step, whyNot } from './step'
-import { CARD_AWAY_TITLE, CARD_HINT, CARD_KEYWORDS, CARD_TITLE, LESSON_LEADS, NO_PIECE, playFirst, POV_HINT, POV_KEYWORDS, POV_OFF_TITLE, POV_TITLE, STEP_HINTS, STEP_KEYWORDS, STEP_TITLES } from './words'
+import { canTakeOne, pieceNow, playFirstNow, step, whyNot } from './step'
+import { CARD_AWAY_TITLE, CARD_HINT, CARD_KEYWORDS, CARD_TITLE, LESSON_LEADS, NO_PIECE, POV_HINT, POV_KEYWORDS, POV_OFF_TITLE, POV_TITLE, STEP_HINTS, STEP_KEYWORDS, STEP_TITLES } from './words'
 
 /**
  * The commands that step a piece of work through a run as a debugger steps through code (./ids.ts names them),
@@ -54,12 +54,12 @@ function stepCommand(move: Move): CommandDef {
 /** Why the card cannot be brought onto the stage, or undefined when it can: a tutorial's card leads, or there is no run to step. */
 function noCard(): string | undefined {
   if (lessonLeads()) return LESSON_LEADS
-  return runOnStage(useRun.getState().run, factoryGraph()) ? undefined : playFirst(shortcutLabel('run.toggle'))
+  return runOnStage(useRun.getState().run, factoryGraph()) ? undefined : playFirstNow()
 }
 
 /** Why the camera cannot go with a piece of work, or undefined when it can: there is a run, and a piece to take in hand. */
 function noPov(): string | undefined {
-  if (!useRun.getState().run) return playFirst(shortcutLabel('run.toggle'))
+  if (!useRun.getState().run) return playFirstNow()
   return pieceNow() !== null || canTakeOne() ? undefined : NO_PIECE
 }
 

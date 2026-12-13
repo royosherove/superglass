@@ -1,7 +1,6 @@
 import { editableScenario, engine, factoryGraph, openScenario, outcomeWords, pickScenario, RUN_SPEEDS, runBeats, runReader, stageLeast, stageMoment, stageScope, useRun } from '../../factory'
 import type { RunPart } from '../../factory'
 import { HANDED_REFUSALS } from '../../factory'
-import { playStartsNoRun } from '../../factory/picture'
 import { playable } from '../../factory/playable'
 import type { Beat, CaseSummary } from '../../factory/engine'
 import { LENSES } from '../../factory/lenses'
@@ -21,6 +20,7 @@ import type { AnyView, FactoryLens, FactoryView } from '../../store/uiStore'
 import { shownSideTab, sideViewTab } from '../../ui/agent/sideTabs'
 import { sidePanelOnScreen, toggleSidePanel } from '../../ui/sidePanel/away'
 import { legendTitle } from '../../ui/factory/legendContent'
+import { playFirstOrInStory, playStartsNoRunHere } from '../../ui/factory/picture/actions'
 import { PLAY_STARTS_NO_RUN } from '../../ui/factory/picture/words'
 import { isBuiltInScenario, openScenarioPicker, renameScenarioInHand } from '../../ui/factory/shell'
 import { NO_LOAD_TO_PLAY, PLAY_ALL_TITLE } from '../../factory/words/loadTitles'
@@ -233,13 +233,18 @@ function lensAfter(lens: FactoryLens): FactoryLens {
   return lens
 }
 
+/** How a person gets a run where a command waits for one: the key of Play, or on a picture where its stories play. */
+function playTheScenarioFirst(): string {
+  return playFirstOrInStory(`Play the scenario first${keyHint('run.toggle')}`)
+}
+
 /**
  * Why a lens cannot be chosen right now (2.7): it reads a run and none is on the stage. Undefined when it can.
  * The Factory menu and the legend grey their rows with the same sentence, which they read from the command.
  */
 function lensWaitsFor(lens: FactoryLens): string | undefined {
   if (!lensNeedsRun(lens) || useRun.getState().run !== null) return undefined
-  return `This is read from a run. Play the scenario first${keyHint('run.toggle')}`
+  return `This is read from a run. ${playTheScenarioFirst()}`
 }
 
 /**
@@ -517,7 +522,8 @@ async function saveRun(): Promise<void> {
   if (run) await saveRunToFile(run)
 }
 
-const NO_RUN_YET = 'There is no run yet. Play the scenario first'
+/** No run is on the stage, and how a person gets one. */
+const noRunYet = (): string => `There is no run yet. ${playTheScenarioFirst()}`
 
 /**
  * Why a run that was handed in (a recorded run) is not kept with the diagram, and why no work is sent into it:
@@ -530,7 +536,7 @@ function handedSays(what: 'keep' | 'send'): string | undefined {
 /** Why there is nothing to keep or to save right now; undefined when there is. */
 function noWholeRun(): string | undefined {
   const { run, status } = useRun.getState()
-  if (!run) return `${NO_RUN_YET}${keyHint('run.toggle')}`
+  if (!run) return noRunYet()
   return status === 'working' ? 'The run is still being worked out' : undefined
 }
 
@@ -1174,7 +1180,7 @@ function heldUpNow(): StationId[] {
  */
 function nothingHeldUp(): string | undefined {
   const { run, beat } = useRun.getState()
-  if (run === null || (stageMoment() === null && beat < 0)) return `Play a scenario first${keyHint('run.toggle')}`
+  if (run === null || (stageMoment() === null && beat < 0)) return playFirstOrInStory(`Play a scenario first${keyHint('run.toggle')}`)
   return heldUpNow().length > 0 ? undefined : 'Nothing waits at this moment'
 }
 
@@ -1450,7 +1456,7 @@ function playOrPause(): void {
   const loopsPlayed = playLoopsAlone(false)
   if (run.playing) run.pause()
   else if (!loopsPlayed) {
-    const picture = playStartsNoRun(currentDoc(), run.run !== null, !factoryViewParts(useUI.getState().factoryView).needsRun)
+    const picture = playStartsNoRunHere()
     // The loops are asked where a run is not to be made: on a picture, and where no piece of work would take a step.
     const loops = picture || !playable(factoryGraph(), openScenario()).can ? whyNoLoopTravels() : 'none'
     if (loops === null) playLoopsAlone(true)
@@ -1586,7 +1592,7 @@ function runCommands(): CommandDef[] {
       checked: following,
       meta: {
         hint: followHint,
-        unavailable: () => `${NO_RUN_YET}${keyHint('run.toggle')}`,
+        unavailable: noRunYet,
       },
     },
     {

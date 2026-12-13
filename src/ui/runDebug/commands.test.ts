@@ -19,6 +19,7 @@ import { bridge } from '../../scene/bridge'
 import { useDoc } from '../../store/docStore'
 import { putCardAway, setBreakpoints, useRunDebug } from '../../store/runDebug'
 import { installBreakStops } from '../breakpoints/onStop'
+import { A_PICTURE_PLAYS_IN_STORY } from '../factory/picture/words'
 import { POV, STEP_BACK, STEP_CARD, STEP_INTO, STEP_OUT, STEP_OVER } from './ids'
 import { setCardOpen } from './open'
 import { unsay, useSaid } from './said'
@@ -206,6 +207,14 @@ describe('what cannot be done says why, to the command, the button and the list 
     resetApp(theDoorway())
     for (const id of [STEP_OVER, STEP_INTO, STEP_OUT, STEP_BACK, STEP_CARD, POV]) expect(says(id), id).toBe(playFirst('Space'))
     expect(playFirst('Space')).toBe('Play a run first: press Space')
+  })
+
+  it('with no run on a drawing marked as a picture: where its stories play, and no key of Play', () => {
+    resetApp(theDoorway())
+    useDoc.getState().updateFactory({ picture: true })
+    for (const id of [STEP_OVER, STEP_INTO, STEP_OUT, STEP_BACK, STEP_CARD, POV]) expect(says(id), id).toBe(A_PICTURE_PLAYS_IN_STORY)
+    useDoc.getState().updateFactory({ picture: false })
+    expect(says(STEP_OVER)).toBe(playFirst('Space'))
   })
 
   it('Step out on the main diagram: there is nothing to step out of', () => {

@@ -148,6 +148,7 @@ All bodies are JSON (`Content-Type: application/json` is welcome, not required).
 | `GET` | `/api/skill`, `/api/skill/:file` | the files of the agent skill, and one of them as text |
 | | `/api/agent/…` | the agent chat of the app: see [agent.md](agent.md). A turn (`POST /api/agent/chats/:chatId/turns`) names its `harness` by id and, optionally, a `model` and an `effort` by the ids of that harness's own lists (`GET /api/agent/harnesses` gives them as `models` and `efforts`); left out, the harness answers as it is set up, and an id that is not on the list is refused with `400`. A turn about a diagram may also name a `folder`: the whole path of a folder on the server's computer, in which the agent is started and may read files; it is checked before anything is started, only a server that answers this computer alone takes one (`folders: true` in `GET /api/agent/harnesses`), and each refusal is one sentence with a `code` ([agent.md](agent.md), "The folder the agent works in"). A turn is about a diagram of the workspace (`diagram`, its id) or, sent from a tutorial of the app, about that tutorial: `tutorial: { "lines": [ … ] }` in the place of `diagram`, what the app says of the tutorial in hand (at most 60 lines of 240 characters are read; no diagram is read or written; with both, with neither, or with no line that says anything, `400`). `GET /api/agent/harnesses` says `"tutorials": true` where the server takes such a turn: see [In a tutorial](agent.md#in-a-tutorial). What was said in a chat about a diagram is kept in the workspace's folder `.chats`, one file a chat, so that `GET /api/agent/chats` lists the chats, `GET /api/agent/chats/:chatId` reads one also after the server was started again, and `DELETE /api/agent/chats/:chatId` or `DELETE /api/agent/chats` deletes one or all of them: see [The chats that are kept](agent.md#the-chats-that-are-kept). A message may come with pictures: `pictures`, at most 3 data addresses of at most 2 MB each (a PNG, JPEG, WebP or GIF by its first bytes), in the turn's own request; `GET /api/agent/chats/:chatId/pictures?turn=` gives a message's pictures back, and `GET /api/agent/harnesses` says `"pictures": true` where the server takes them: see [What the agent is given of a picture](agent.md#what-the-agent-is-given-of-a-picture) |
 | `POST` | `/api/linked` | [a linked diagram](#linked-diagrams): the server downloads one diagram from an `https` address for the app's own page, after a person said yes there, keeps it in the workspace's `.linked/`, and asks the address whether the file has changed when the page asks for a check |
+| `POST` | `/api/pack-install` | [what an install from GitHub would do](#what-an-install-from-github-would-do): for the app's own page, the server downloads the zip file of one repository on GitHub once and answers what installing the packs of one folder would do; it writes nothing |
 | | `/api/voice…` | [speech](#speech): what a person says to the agent, handed over by the app's own page and passed to a Whisper program; nothing sent is kept |
 
 ### GET /api/health
@@ -2827,6 +2828,45 @@ request for a picture or a frame is answered as a program's, and the browser kee
 every answer that the three routes make, a refusal too, carries `X-Content-Type-Options: nosniff` and
 `Cross-Origin-Resource-Policy: same-origin` (what the server refuses before a route is reached looks at no
 pack), so such a page cannot tell a pack that is there from one that is not.
+
+### What an install from GitHub would do
+
+`POST /api/pack-install` with `{ "address": "owner/repo/folder" }` and no other field, 8 KB at the most. The
+address is the text that `superglass pack install` takes for one folder on GitHub ([cli.md](cli.md)):
+`owner/repo/folder`, with `@` and a branch, a tag or a commit after it where one is meant, or the address
+that GitHub shows for the folder. The server reads the address as the command does, downloads the zip file
+of the repository once ([SECURITY.md](../SECURITY.md), "Packs from GitHub"), looks at the one folder in
+memory and answers what an install would do. It writes nothing, and it keeps nothing once it has answered.
+
+- `200 { "from", "folder", "commit", "into", "said", "notLookedAt", "packs" }`. `from` is the repository as
+  the command prints it (`github.com/owner/repo`, with `@` and the branch, the tag or the commit where the
+  address names one), `folder` the folder that the address names, `commit` the commit of the zip file with
+  all its 40 digits, and `into` the full path of `packs/` of the workspace. `said` holds a sentence for each
+  thing the server has to say beside the packs, and `notLookedAt` counts the folders that it did not look
+  at. Each of `packs` is the card of a pack as `superglass pack install --json` prints it (`id`, `name`,
+  `about`, `release`, `shapes` and `icons` as counts, `samples`, `left`, `notes`, `faults`, and `author`,
+  `license`, `use` and `together` where the pack says them), with `does`: `install`; `replace`, with
+  `replaces`, the id of the pack that stands under that name; `same`, where the pack is installed as it is;
+  or `left-out`, with `why` in one sentence. No field holds a file of a pack: no path and no picture, and of
+  a shape only the id and the name of a sample.
+- Who is answered: the app's own page, on a server that answers this computer alone. A request that names
+  no page (the command line, the MCP server, a script), a page of another site or of another local port,
+  and every request on a server that other computers can reach get a `403` before anything is read. The
+  route looks at one address at a time, and at 6 a minute and 60 an hour at the most, whoever asks.
+- A refusal is `{ error, code }`, and `error` is one sentence: `403` `pack-install-needs-this-computer` and
+  `pack-install-needs-the-app`; `415` `needs-json`; `413` `request-too-large`; `400` `bad-request`; `422`
+  `refused-address` with `rule`, for a text that is not the address of a folder on GitHub (a path of this
+  computer is one: `local-path`), and `no-folder` for an address that names a repository and no folder in
+  it; `409` `no-plan` (`packs/` of the workspace is a link or a file, or holds too many names) and `busy`
+  (another address is being looked at); `429` `too-many`; `502` where GitHub handed over no zip file
+  (`not-reached`, `not-public`, `not-found`, `host-said`, `sends-on`, `wrong-type`, `packed`, `too-large`,
+  `too-many-pieces`), where the zip file is not read (`too-many-files`, `long-name`, `too-much`,
+  `not-a-zip`, `cut-short`, `not-as-made`, `lies`, `no-commit`), where the repository has no such folder
+  (`missing`) and where GitHub sent another commit than the one named (`other-commit`); `500` `failed`. Of
+  what GitHub sent, a refusal holds the digits of a status or of a commit and nothing else.
+- Every answer, a refusal too, carries `X-Content-Type-Options: nosniff` and
+  `Cross-Origin-Resource-Policy: same-origin`: a card holds a stranger's words, and they leave as text
+  inside JSON.
 
 ## Events
 

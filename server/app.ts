@@ -49,6 +49,7 @@ import { fileRoute } from './files'
 import { linkedRoute } from './linked'
 import { passLiveMessage } from './live'
 import { fromOwnPage, pageThatLoads } from './ownPage'
+import { packInstallRoute } from './packInstall/planRoute'
 import { makePacksFolder, packRoute } from './packs'
 import { Exporter, ExportError, followedOn, noStepThere, stagedRun, stepsOn } from './render'
 import type { ExportRequestOptions, StagedRun } from './render'
@@ -464,6 +465,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
     if (first === 'extensions') return extensionRoute(req, res, parts.slice(1), query, clientOf(req))
     if (first === 'packs') return packRoute({ req, res, parts: parts.slice(1), query, dir: workspace.dir, send, fail: (status, message, details) => { throw new HttpError(status, message, details) } })
     if (first === 'linked') return linkedRoute({ req, res, parts: parts.slice(1), thisComputerOnly: LOCAL_HOST.test(boundName), dir: workspace.dir, send, fail: (status, message, details) => { throw new HttpError(status, message, details) } })
+    if (first === 'pack-install') return packInstallRoute({ req, res, parts: parts.slice(1), thisComputerOnly: LOCAL_HOST.test(boundName), dir: workspace.dir, send, fail: (status, message, details) => { throw new HttpError(status, message, details) } })
     if (first === 'files') return fileRoute({ req, res, parts: parts.slice(1), query, by: clientOf(req), dir: workspace.dir, limit: options.maxFiles, send, fail: (status, message, details) => { throw new HttpError(status, message, details) } })
     if (first === 'connect' || first === 'skill') return connectRoutes(req, res, parts, query, { address: url, host, workspace, followers, tabsOn, send, live: true })
 

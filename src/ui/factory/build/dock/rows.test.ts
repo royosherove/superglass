@@ -8,7 +8,7 @@ import { factoryDoc, scenario } from '../../../../factory/engine/testkit'
 import type { ShapeSpec } from '../../../../factory/engine/testkit'
 import { createDocument, createEdge, createLayer, createNode } from '../../../../model/defaults'
 import { newSubDiagram } from '../../../../model/diagrams'
-import { BUILT_IN_SCENARIOS } from '../../../../model/factory'
+import { BUILT_IN_SCENARIOS, factoryOf } from '../../../../model/factory'
 import type { ArchDocument, Scenario } from '../../../../model/types'
 import {
   blockOf,
@@ -30,6 +30,7 @@ import {
   stopsOf,
   whereWords,
 } from './rows'
+import { STORIES_PLAY_IN_STORY } from '../../picture/words'
 import type { DockRow, FindingRow, ListOptions } from './rows'
 
 /**
@@ -636,6 +637,25 @@ describe('emptyWords', () => {
       action: 'try',
       invites: true,
     })
+  })
+
+  it('says on a drawing marked as a picture where its stories play, and offers nothing to try', () => {
+    const doc = gapsDoc()
+    doc.factory = { ...factoryOf(doc), picture: true }
+    expect(emptyWords(doc, readFactory(doc))).toEqual({ title: 'Nothing to fix', hint: STORIES_PLAY_IN_STORY, action: null, invites: false })
+  })
+
+  it('says the same on a marked drawing where nothing starts work', () => {
+    const doc = createDocument('Test')
+    doc.nodes.box = createNode({ id: 'box', kind: 'box', layerId: doc.layers[0].id, x: 0, z: 0, label: 'A box' })
+    doc.factory = { ...factoryOf(doc), picture: true }
+    expect(emptyWords(doc, readFactory(doc))).toEqual({ title: 'Nothing to fix', hint: STORIES_PLAY_IN_STORY, action: null, invites: false })
+  })
+
+  it('still offers the examples on a marked drawing where no shape takes part in a run', () => {
+    const doc = createDocument('Test')
+    doc.factory = { ...factoryOf(doc), picture: true }
+    expect(emptyWords(doc, readFactory(doc)).action).toBe('examples')
   })
 
   it('says so when nothing starts work, and does not invite to try it', () => {

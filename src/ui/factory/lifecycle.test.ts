@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { openScenario, useRun } from '../../factory'
+import { takeRunOff } from '../../factory/runStore'
 import { hasLoad } from '../../model/factory'
+import { docOf } from '../../sim/testkit'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import type { FactoryView } from '../../store/uiStore'
@@ -422,5 +424,92 @@ describe('opening a view, with the store as it is', () => {
     expect(asked).toEqual([])
     expect(enteredView()).toBe('simulate')
     expect(openScenario().id).toBe(one)
+  })
+})
+
+describe('a run on a drawing marked as a picture, with the store as it is', () => {
+  const run = () => useRun.getState()
+
+  /** Two shapes joined by a connector that carries work, with Build, Phases and Story as the app registers them. */
+  function drawing(mark: 'marked' | 'not marked'): void {
+    const before = useDoc.getState().doc
+    undo.push(() => {
+      takeRunOff()
+      useDoc.getState().setDocument(before)
+    })
+    useDoc.getState().setDocument(docOf([{ id: 'a' }, { id: 'b', x: 240 }], [{ id: 'ab', source: 'a', target: 'b' }]))
+    if (mark === 'marked') useDoc.getState().updateFactory({ picture: true })
+    undo.push(registerFactoryView('build', { part: 'lead' }))
+    undo.push(registerFactoryView('phases', { part: 'lead' }))
+    undo.push(registerFactoryView('story', { part: 'lead', needsRun: true }))
+  }
+
+  /** Opens Story, which puts a run on the stage, and follows its piece of work. */
+  function inStoryWithARun(): void {
+    useUI.getState().setFactoryView('story')
+    expect(run().run).not.toBeNull()
+    run().follow(run().run!.items[0].case)
+  }
+
+  it.each(['build', 'phases'] as const)('takes the run that Story made off the stage when %s is entered: no run stands, nothing plays and nothing is followed', (view) => {
+    drawing('marked')
+    inStoryWithARun()
+    useUI.getState().setFactoryView(view)
+    expect([run().run, run().playing, run().followCase, run().beat]).toEqual([null, false, null, -1])
+  })
+
+  it('plays no more in Build a story that played when Build was entered', () => {
+    drawing('marked')
+    inStoryWithARun()
+    run().play()
+    expect(run().playing).toBe(true)
+    useUI.getState().setFactoryView('build')
+    expect([run().run, run().playing]).toEqual([null, false])
+  })
+
+  it('has a run again back in Story, at the stop the story was left at', () => {
+    drawing('marked')
+    inStoryWithARun()
+    run().seekBeat(0)
+    expect(run().beat).toBe(0)
+    useUI.getState().setFactoryView('build')
+    useUI.getState().setFactoryView('story')
+    expect([run().run !== null, run().beat, run().playing]).toEqual([true, 0, false])
+  })
+
+  it('starts the story at its start back in Story once the drawing was changed in between', () => {
+    drawing('marked')
+    inStoryWithARun()
+    run().seekBeat(0)
+    useUI.getState().setFactoryView('build')
+    useDoc.getState().updateNode('a', { label: 'Another name' })
+    useUI.getState().setFactoryView('story')
+    expect([run().run !== null, run().beat]).toEqual([true, -1])
+  })
+
+  it('keeps the run in Build and in Phases on a drawing that is not marked', () => {
+    drawing('not marked')
+    inStoryWithARun()
+    run().seekBeat(0)
+    useUI.getState().setFactoryView('build')
+    expect([run().run !== null, run().beat]).toEqual([true, 0])
+    useUI.getState().setFactoryView('phases')
+    expect([run().run !== null, run().beat]).toEqual([true, 0])
+  })
+
+  it('keeps the run under a view that has not said yet: nothing is registered for it', () => {
+    drawing('marked')
+    inStoryWithARun()
+    useUI.getState().setFactoryView('movie')
+    expect(run().run).not.toBeNull()
+  })
+
+  it('keeps a run that was handed in', () => {
+    drawing('marked')
+    inStoryWithARun()
+    useRun.setState({ handed: true })
+    undo.push(() => useRun.setState({ handed: false }))
+    useUI.getState().setFactoryView('build')
+    expect(run().run).not.toBeNull()
   })
 })

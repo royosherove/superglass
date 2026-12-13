@@ -32,7 +32,8 @@ export function reviewByRisk(theme?: string): ArchDocument {
   d.layer('change', { name: 'From pull request to merge', color: layerTint('blue') })
 
   textLine(d, 'change', 'says', 'Only a change that is not low in risk waits hours for a person', [0, Z.says], 36)
-  for (const [key, concept, label, x] of ROW) d.shape('change', key, { concept, label, at: [x, Z.row] })
+  // The drawing claims no share of the changes for either way on from the question of risk, so that shape lists no way out with one.
+  for (const [key, concept, label, x] of ROW) d.shape('change', key, { concept, label, at: [x, Z.row], ...(key === 'risk' && { factory: { outcomes: {} } }) })
   ROW.slice(1).forEach(([key], before) => d.link(ROW[before][0], key, { from: 'e', to: 'w' }))
   d.shape('change', 'rules', { concept: 'skill', label: 'Review rules', at: [-560, Z.reviewer] })
   d.shape('change', 'reviewer', { concept: 'reviewer-agent', label: 'Reviewer agent', at: [-200, Z.reviewer] })

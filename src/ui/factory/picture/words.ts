@@ -6,7 +6,10 @@
 
 /** What the mark makes of the drawing, and where its stories play: the card and what Play says share both. */
 const A_PICTURE = 'This drawing is a picture, not a factory'
-const STORIES_PLAY = 'stories play in Story.'
+const STORIES_PLAY = 'stories play in Story'
+
+/** Where the stories of a picture play: the one sentence of Build's list of what to fix, which offers nothing to try there. */
+export const STORIES_PLAY_IN_STORY = `Its ${STORIES_PLAY}.`
 
 /** The switch in the Design tab, which is also the command's title in the list of commands. */
 export const SWITCH = 'This drawing runs as a factory'
@@ -19,10 +22,13 @@ export const CHIP_TIP = `This drawing is marked as not meant to run as a factory
 
 /** The card's heading and sentence, in the views that run. */
 export const CARD_TITLE = `${A_PICTURE}.`
-export const CARD_SAYS = `Nothing is worked out about running it: no load, no bottleneck, nothing to observe. The stage shows the scenario's first piece of work alone; its ${STORIES_PLAY}`
+export const CARD_SAYS = `Nothing is worked out about running it: no load, no bottleneck, nothing to observe. The stage shows the scenario's first piece of work alone; its ${STORIES_PLAY}.`
+
+/** What a command that waits for a run says where Play starts none, in place of its clause about Play. No key and no full stop: a command's reason. */
+export const A_PICTURE_PLAYS_IN_STORY = `${A_PICTURE}: its ${STORIES_PLAY}`
 
 /** What Play says where it starts no run and the picture shows no loop to move: why nothing runs, and where its stories play. */
-export const PLAY_STARTS_NO_RUN = `${A_PICTURE}: Play starts no run. Its ${STORIES_PLAY}`
+export const PLAY_STARTS_NO_RUN = `${A_PICTURE}: Play starts no run. ${STORIES_PLAY_IN_STORY}`
 
 /** The card's button: takes the mark off, one Undo step. */
 export const RUN_IT = 'Run it as a factory'

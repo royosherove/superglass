@@ -25,6 +25,7 @@ import { factoryPack } from './factoryPack'
 import { layeredSystem } from './layeredSystem'
 import { failedRun } from './loops/failedRun'
 import { fiveLoops } from './loops/fiveLoops'
+import { fromProduction } from './loops/fromProduction'
 import { innerLoop } from './loops/innerLoop'
 import { reviewByRisk } from './loops/reviewByRisk'
 import { TICKET_LINE_NAME, ticketLine } from './openFactory/ticketLine'
@@ -364,6 +365,15 @@ const REGISTRY: Sample[] = [
     // Loops on one sheet are read from above: it opens in the flat view.
     opens: { mode: '2d' },
     build: reviewByRisk,
+  },
+  {
+    id: 'from-production',
+    name: 'What production sends back',
+    description: 'Five loops bring what production shows back up to the steps that build: a rollout answers within minutes, a request from users can take weeks.',
+    category: 'loop-engineering',
+    // Loops between two sheets say little from above: it opens in 3D, on its saved view of the whole.
+    opens: { mode: '3d', view: 'Overview' },
+    build: fromProduction,
   },
   {
     id: 'line-to-finish',

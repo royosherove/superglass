@@ -362,6 +362,9 @@ port:
 - by writing the headers a browser sends, have the server download a diagram from any public `https`
   address, with no question, six times a minute and sixty an hour at the most
   ([SECURITY.md](../SECURITY.md), "Who can reach it").
+- by writing the headers a browser sends, have the server download the zip file of any public repository
+  on GitHub and say what installing a pack from it would do, one at a time, 6 times a minute and 60 an hour
+  at the most; nothing is written ([SECURITY.md](../SECURITY.md), "Who can reach it").
 
 That is right for a computer that is yours alone, and wrong for anything else. So:
 

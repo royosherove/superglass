@@ -41,8 +41,10 @@ diagram and every kept chat. It can start your agent on your login with a messag
 writing the headers a browser sends, it can have the server download a diagram from any public `https`
 address, with no question: six times a minute and sixty an hour at the most. It learns from each answer
 whether a host's name leads to a private address. Those limits are the server's, for everybody: a program
-that spends them leaves none for your own downloads. That is right for a computer that is yours alone, and
-wrong for anything else.
+that spends them leaves none for your own downloads. In the same way it can have the server download the
+zip file of any public repository on GitHub and say what installing a pack from it would do: one at a time,
+6 times a minute and 60 an hour at the most, counted apart from the diagrams. Nothing is written. That is
+right for a computer that is yours alone, and wrong for anything else.
 
 Do not open the port to a network. A server started with `--host 0.0.0.0` or `--host ::` answers under any
 name, and one started with any other address but `127.0.0.1` answers under that address: every program on
@@ -240,7 +242,7 @@ folder is yours alone.
   run of the server kept, it tells the host nothing: it downloads the whole file and holds it against the
   copy. An address whose check was answered is not asked again within the minute while the copy is the one
   that was checked (a check whose asker went away, or that failed by the server's own trouble, may go out
-  again sooner), and never more than 6 requests a minute and 60 an hour leave the server in all.
+  again sooner), and never more than 6 requests a minute and 60 an hour leave the server for linked diagrams.
   A file that has changed is kept beside the copy and offered: the copy is yours
   to update, and the one before it is kept for one step back. A changed file and an earlier copy are
   offered only where this running server put them there itself: what a workspace from somebody else brings
@@ -260,7 +262,9 @@ folder is yours alone.
   address and that Superglass asks, and nothing else: no login, no token, no cookie. It follows no redirect,
   takes 10 MB at the most and waits 60 seconds at the most. The zip file stays in memory and nothing of it is
   run: its packs are read as the packs of a folder are, and written only after your yes. A name that is also
-  a folder or a file where you run the command is never asked of GitHub.
+  a folder or a file where you run the command is never asked of GitHub. The server asks the same host in
+  the same way, within the same bounds, for a request of the app's own page that hands it the address of a
+  folder on GitHub (`POST /api/pack-install`). It answers what an install would do and writes nothing.
 - **The page's policy.** The server sends the page with a Content-Security-Policy (`server/pagePolicy.ts`):
   the page loads from and calls its own address alone, may open a WebSocket to any address (the app opens one
   only to the address you type for the live feed), and cannot be shown in a frame by another site. The policy

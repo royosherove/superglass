@@ -73,12 +73,20 @@ export function whileMarked<F extends Pick<Finding, 'code' | 'at'>>(doc: ArchDoc
 }
 
 /**
- * THE ONE ANSWER to "would this press of Play start the first run of a picture": true where the drawing is marked,
- * no run is on the stage and the view in hand waits for the first press of Play before it shows one. There Play
- * starts no run. A run that a view put on the stage as it opened plays as on every other drawing.
+ * True where a run has no place on the stage: the drawing is marked and the view in hand waits for the first press
+ * of Play before it shows one (Build, Phases). No run is asked: a run that stands there leaves the stage.
+ */
+export function runHasNoPlace(doc: Pick<ArchDocument, 'factory'>, viewWaitsForPlay: boolean): boolean {
+  return notMeantToRun(doc) && viewWaitsForPlay
+}
+
+/**
+ * THE ONE ANSWER to "would this press of Play start the first run of a picture": true where a run has no place on
+ * the stage and none is on it. There Play starts no run. A run that a view put on the stage as it opened plays as
+ * on every other drawing.
  */
 export function playStartsNoRun(doc: Pick<ArchDocument, 'factory'>, runOnStage: boolean, viewWaitsForPlay: boolean): boolean {
-  return notMeantToRun(doc) && !runOnStage && viewWaitsForPlay
+  return runHasNoPlace(doc, viewWaitsForPlay) && !runOnStage
 }
 
 /** The operation that takes the mark off, as an agent sends it. */

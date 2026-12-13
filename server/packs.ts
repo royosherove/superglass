@@ -542,7 +542,7 @@ export interface PackRouteAsk {
 }
 
 /** What a browser is told of every answer here: it is JSON and nothing else, whatever a picture's text holds, and no other site's page is handed it. */
-const JSON_AND_NOTHING_ELSE = { 'X-Content-Type-Options': 'nosniff', 'Cross-Origin-Resource-Policy': 'same-origin' }
+export const JSON_AND_NOTHING_ELSE = { 'X-Content-Type-Options': 'nosniff', 'Cross-Origin-Resource-Policy': 'same-origin' }
 
 const NOT_FOR_OTHER_PAGES = `The packs of a workspace are told to programs on this computer and to the ${NAME.display} app this server serves, not to other web pages.`
 

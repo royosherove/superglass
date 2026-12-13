@@ -531,7 +531,7 @@ test('the card “Abstract factories with phases” is the second of three under
 })
 
 /** The cards of the tab “Loop engineering”, by their names, in their order. */
-const LOOP_CARDS = ['One change, five loops', 'The inner loop', 'Who fixes a failed run', 'Which changes wait for a person']
+const LOOP_CARDS = ['One change, five loops', 'The inner loop', 'Who fixes a failed run', 'Which changes wait for a person', 'What production sends back']
 
 test('the card “One change, five loops” stands first under “Loop engineering”, the tab after “Factory specs”; it opens its drawing in the flat view by itself from a stage in 3D, with five loops drawn', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 })
@@ -617,6 +617,37 @@ test('the card “Which changes wait for a person” stands fourth under “Loop
   await expect.poll(() => page.evaluate(() => window.__app.useUI.getState().viewMode as string)).toBe('2d')
   await viewAtRest(page)
   await expect.poll(() => homeLoopCount(page)).toBe(2)
+  expect(errors).toEqual([])
+})
+
+/** Whether the camera stands where the saved view of that name of the open drawing has it. */
+const onSavedView = (page: Page, name: string) =>
+  page.evaluate((viewName) => {
+    const { useDoc, bridge } = window.__app
+    const saved = useDoc.getState().doc.views.find((one: { name: string }) => one.name === viewName)
+    const pose = bridge.camera?.getPose()
+    const apart = (a: readonly number[], b: readonly number[]) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2])
+    return Boolean(saved && pose && apart(pose.position, saved.pose.position) < 0.5 && apart(pose.target, saved.pose.target) < 0.5)
+  }, name)
+
+test('the card “What production sends back” stands fifth under “Loop engineering”; it opens its drawing in 3D by itself from a stage in 2D, on its saved view, with five loops drawn', async ({ page }) => {
+  const name = 'What production sends back'
+  await page.setViewportSize({ width: 1280, height: 800 })
+  const errors = await openApp(page, 'sample=tiny&mode=2d')
+  await page.keyboard.press('ControlOrMeta+Alt+o')
+  await tabs(page).filter({ hasText: 'Loop engineering' }).click()
+  const cards = page.locator(`${DIALOG} .ex-card`)
+  await expect(cards.locator('.ex-card__name')).toHaveText(LOOP_CARDS)
+  const card = cards.nth(4)
+  await expect(card.locator('.ex-card__name')).toHaveText(name)
+  await expect(card.locator('.ex-card__meta')).toHaveText('2 layers, 12 shapes')
+  await card.click()
+  await expect(page.locator(DIALOG)).toHaveCount(0)
+  await expect.poll(() => drawingName(page)).toBe(name)
+  await expect.poll(() => page.evaluate(() => window.__app.useUI.getState().viewMode as string)).toBe('3d')
+  await viewAtRest(page)
+  await expect.poll(() => onSavedView(page, 'Overview')).toBe(true)
+  await expect.poll(() => homeLoopCount(page)).toBe(5)
   expect(errors).toEqual([])
 })
 

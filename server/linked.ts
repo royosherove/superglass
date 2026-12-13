@@ -81,13 +81,13 @@ import { pressRefusal } from './ownPage'
  */
 
 /** The most a request may weigh: an address of 2,000 characters and one word. */
-const MOST_REQUEST = 8 * 1024
+export const MOST_REQUEST = 8 * 1024
 
 const MINUTE = 60 * 1000
 const HOUR = 60 * MINUTE
 
 /** How many requests to a host the server begins in a stretch of time, whoever asks. */
-const AT_MOST = [
+export const AT_MOST = [
   { within: MINUTE, most: 6, says: 'This server downloads or checks 6 linked diagrams a minute at the most. Try again in a minute.' },
   { within: HOUR, most: 60, says: 'This server downloads or checks 60 linked diagrams an hour at the most. Try again later.' },
 ] as const
@@ -143,7 +143,7 @@ const WENT_AWAY = 'whoever asked went away'
 /** When each request to a host of the last hour was begun. */
 let began: number[] = []
 
-/** True while a request to a host is under way: there is one at a time in the whole server. */
+/** True while a request to a host is under way: this route has one at a time. */
 let busy = false
 
 /** The address whose host is being asked right now, until its answer has come; null where none is. */
@@ -192,10 +192,10 @@ function overTheRate(now: number): string | null {
  * True where a request says that its body is JSON. The app's page says so. A form on a page of another site
  * cannot: a browser asks the server first before it sends that type from elsewhere, and that asking is refused.
  */
-const saysJson = (req: IncomingMessage): boolean => (req.headers['content-type'] ?? '').split(';')[0].trim().toLowerCase() === 'application/json'
+export const saysJson = (req: IncomingMessage): boolean => (req.headers['content-type'] ?? '').split(';')[0].trim().toLowerCase() === 'application/json'
 
 /** The request's body as text; null where it is larger than such a request can be. */
-async function bodyOf(req: IncomingMessage): Promise<string | null> {
+export async function bodyOf(req: IncomingMessage): Promise<string | null> {
   if (Number(req.headers['content-length'] ?? 0) > MOST_REQUEST) {
     // Read away: the sender would else write into a closed socket and never read the answer.
     req.resume()
