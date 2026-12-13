@@ -10,8 +10,8 @@ import { CUT_MS } from '../layerDive'
 import { useLayersAway } from './layersAway'
 
 /**
- * Which layers "Show this layer and those beneath" has taken off the stage, as the connectors count them: the
- * real hook in a component, on a clock that stands in.
+ * Which layers "Show this layer and those beneath" has taken off the stage and which are hidden here, as the
+ * connectors count them: the real hook in a component, on a clock that stands in.
  */
 
 declare global {
@@ -45,7 +45,7 @@ beforeEach(() => {
 
 afterEach(() => {
   act(() => root.unmount())
-  act(() => useUI.setState({ layerCutId: null, layerCutHeldId: null }))
+  act(() => useUI.setState({ layerCutId: null, layerCutHeldId: null, asideLayerIds: [] }))
   vi.useRealTimers()
   globalThis.IS_REACT_ACT_ENVIRONMENT = undefined
 })
@@ -103,5 +103,36 @@ describe('the layers a way of looking has taken away', () => {
     const before = seen[seen.length - 1]
     act(() => root.render(<Kept of={{ ...doc, name: 'another name', layers: doc.layers.map((layer) => ({ ...layer })) }} />))
     expect(seen[seen.length - 1]).toBe(before)
+  })
+})
+
+describe('the layers hidden here', () => {
+  it('are away too, each where the stack holds it: beneath the layers that stay as well as above them', () => {
+    act(() => root.render(<Probe doc={stack()} />))
+    act(() => useUI.getState().setLayersAside(['c', 'not a layer of this stack']))
+    expect(away()).toEqual(['c'])
+    act(() => useUI.getState().setLayersAside(['d', 'b']))
+    act(() => vi.advanceTimersByTime(CUT_MS))
+    expect(away()).toEqual(['b', 'd'])
+  })
+
+  it('join the layers above the one that look is pinned at, each named once', () => {
+    act(() => root.render(<Probe doc={stack()} />))
+    act(() => useUI.setState({ layerCutId: 'c' }))
+    act(() => useUI.getState().setLayersAside(['b', 'd']))
+    expect(away()).toEqual(['b', 'd'])
+  })
+
+  it('stay away for as long as a layer takes to come back, in every answer from the one that sees them return', () => {
+    act(() => root.render(<Probe doc={stack()} />))
+    act(() => useUI.getState().setLayersAside(['b']))
+    answers = []
+    act(() => useUI.getState().setLayersAside([]))
+    expect(answers.length).toBeGreaterThan(0)
+    for (const answer of answers) expect(answer).toEqual(['b'])
+    act(() => vi.advanceTimersByTime(CUT_MS - 1))
+    expect(away()).toEqual(['b'])
+    act(() => vi.advanceTimersByTime(1))
+    expect(away()).toEqual([])
   })
 })

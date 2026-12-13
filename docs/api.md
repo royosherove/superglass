@@ -3362,8 +3362,9 @@ without `report` the answer is as above.
 
 #### A layer hidden on the screen, and a layer hidden for good
 
-`{ "type": "focusLayers", "hide": ["People and surfaces"] }` takes the layer, its shapes and the connectors
-that end on it off every tab that has the diagram open at that moment. Nothing is saved: the document and its
+`{ "type": "focusLayers", "hide": ["People and surfaces"] }` takes the layer and its shapes off every tab that
+has the diagram open at that moment (a connector from a shape that stays is drawn from that shape and fades out
+toward the layer, and what was selected on the layer is let go). Nothing is saved: the document and its
 revision are what they were, there is nothing to undo, a tab opened afterwards and a reload show the layer.
 Each tab says "People and surfaces is hidden here by an agent. Show everything brings it back." It ends with
 `{ "type": "showAll" }`, with `"hide": []` (the hiding alone), and with the person's own "Show everything".

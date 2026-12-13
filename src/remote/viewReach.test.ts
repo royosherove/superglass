@@ -4,11 +4,13 @@ import { show } from '../api/fields'
 import { quoted } from '../api/labelSaid'
 import { applyOps } from '../api/ops'
 import { asideSaid, DID, HELD_PRESENTING } from '../api/view'
+import { editCommands } from '../commands/defs/edit'
 import { toolCommands } from '../commands/defs/tools'
 import { PAN_STEP, viewCommands, ZOOM_STEP } from '../commands/defs/view'
 import { registerCommands, runCommand } from '../commands/registry'
 import type { ArchDocument, ID } from '../model/types'
 import { createDocument } from '../model/defaults'
+import { homeLoopsOf } from '../model/homeLoop'
 import { bridge } from '../scene/bridge'
 import type { CameraApi } from '../scene/bridge'
 import { isLayerGhosted, layerCut, setLayerCut, setLayersAside as tellDive, withoutCut } from '../scene/layerDive'
@@ -18,7 +20,7 @@ import { useDoc } from '../store/docStore'
 import { useUI } from '../store/uiStore'
 import { moveToLayer } from '../ui/inspector/edits'
 import { applyAndTell, applyUiActions, stageHeldForTalk } from './uiActions'
-import { MOVE_BEGINS_MS, onViewRest, viewMayMove, viewpointOf } from './viewReach'
+import { MOVE_BEGINS_MS, onViewRest, setLayersAside, viewMayMove, viewpointOf } from './viewReach'
 
 /**
  * What a page does with the fields an agent zooms, steps sideways, goes to a layer and sets a layer aside with:
@@ -398,6 +400,124 @@ describe('a layer set aside', () => {
     setLayerCut(doc, null)
     expect([bottom, data, archive].map(isLayerGhosted)).toEqual([true, false, false])
     tellDive(doc, [])
+  })
+
+  /** The drawing with a second shape on the lowest layer and three connectors: one on that layer, one down to Data and one on Data. */
+  function joined(): void {
+    const { doc } = applyOps(useDoc.getState().doc, [
+      { op: 'addShape', concept: 'agent', label: 'Reviewer' },
+      { op: 'connect', from: 'Coder', to: 'Reviewer', id: 'coder-reviewer' },
+      { op: 'connect', from: 'Coder', to: 'Orders DB', id: 'coder-orders' },
+      { op: 'connect', from: 'Orders DB', to: 'Jobs', id: 'orders-jobs' },
+    ])
+    useDoc.setState((s) => ({ doc, revision: s.revision + 1 }))
+  }
+
+  it('lets go at once of what was selected on it, a shape or a connector with an end on it; what is selected elsewhere stays, in its order', () => {
+    joined()
+    useUI.getState().select({ nodeIds: [shape('Reviewer'), shape('Orders DB'), shape('Coder')], edgeIds: ['coder-orders', 'coder-reviewer', 'orders-jobs'] })
+    const before = useDoc.getState().doc
+    setLayersAside([layer('Data')])
+    expect(useUI.getState().selection).toEqual({ nodeIds: [shape('Reviewer'), shape('Coder')], edgeIds: ['coder-reviewer'] })
+    // A look, not a change: the drawing is the very one of before, with nothing to undo, and the hide is said once.
+    expect(useDoc.getState().doc).toBe(before)
+    expect(useDoc.getState().past).toEqual([])
+    expect(useUI.getState().toasts).toHaveLength(1)
+  })
+
+  it('lets go of the picked loop that passes a shape on it, and of no other', () => {
+    joined()
+    const level = useDoc.getState().addHomeLoop({ home: shape('Coder'), end: shape('Reviewer') })
+    const down = useDoc.getState().addHomeLoop({ home: shape('Coder'), end: shape('Jobs') })
+    useUI.getState().pickHomeLoop(level)
+    setLayersAside([layer('Data')])
+    expect(useUI.getState().pickedHomeLoopId).toBe(level)
+    setLayersAside([])
+    useUI.getState().pickHomeLoop(down)
+    setLayersAside([layer('Data')])
+    expect(useUI.getState().pickedHomeLoopId).toBeNull()
+  })
+
+  it('lets nothing go for a layer that was hidden here already, nor when layers come back', () => {
+    joined()
+    setLayersAside([layer('Data')])
+    useUI.getState().select({ nodeIds: [shape('Orders DB')], edgeIds: ['orders-jobs'] })
+    setLayersAside([layer('Data'), layer('Archive')])
+    expect(useUI.getState().selection).toEqual({ nodeIds: [shape('Orders DB')], edgeIds: ['orders-jobs'] })
+    setLayersAside([])
+    expect(useUI.getState().selection).toEqual({ nodeIds: [shape('Orders DB')], edgeIds: ['orders-jobs'] })
+  })
+
+  it('leaves Delete nothing to remove that is not seen: every shape, connector and loop is there, with no new step to undo', () => {
+    registerCommands(editCommands())
+    joined()
+    const loop = useDoc.getState().addHomeLoop({ home: shape('Orders DB'), end: shape('Jobs') })
+    const before = { doc: useDoc.getState().doc, steps: useDoc.getState().past.length }
+    useUI.getState().select({ nodeIds: [shape('Orders DB')], edgeIds: ['coder-orders'] })
+    setLayersAside([layer('Data')])
+    runCommand('edit.delete')
+    setLayersAside([])
+    useUI.getState().pickHomeLoop(loop)
+    setLayersAside([layer('Data')])
+    runCommand('edit.delete')
+    expect(useDoc.getState().doc).toBe(before.doc)
+    expect(homeLoopsOf(useDoc.getState().doc).map((one) => one.id)).toEqual([loop])
+    expect(useDoc.getState().past).toHaveLength(before.steps)
+  })
+
+  describe('the layer in hand, where it is hidden here', () => {
+    /** Five layers on the stage, bottom to top; a layer is named by its place in the stack, 0 the lowest. */
+    function fiveLayers(): ID[] {
+      const { doc } = applyOps(createDocument('Stack'), ['B', 'C', 'D', 'E'].map((name) => ({ op: 'addLayer' as const, name })))
+      useDoc.setState((s) => ({ doc, past: [], future: [], revision: s.revision + 1 }))
+      return doc.layers.map((one) => one.id)
+    }
+
+    /** The place in the stack of the layer in hand after layers were hidden here. */
+    function handAfter(stack: ID[], hand: number, hide: number[]): number {
+      useUI.setState({ activeLayerId: stack[hand] })
+      setLayersAside(hide.map((at) => stack[at]))
+      return stack.indexOf(useUI.getState().activeLayerId)
+    }
+
+    it.each([
+      { title: 'the one above where none beneath is left', hand: 0, hide: [0], to: 1 },
+      { title: 'the one beneath where none above is left', hand: 4, hide: [4], to: 3 },
+      { title: 'the nearer one where it is above', hand: 2, hide: [1, 2], to: 3 },
+      { title: 'the nearer one where it is beneath', hand: 2, hide: [2, 3], to: 1 },
+      { title: 'the one beneath where both are as near', hand: 2, hide: [2], to: 1 },
+      { title: 'the same layer where no other is left', hand: 2, hide: [0, 1, 2, 3, 4], to: 2 },
+      { title: 'the same layer where it was not hidden', hand: 0, hide: [2], to: 0 },
+    ])('becomes the nearest layer that is on the stage: $title', ({ hand, hide, to }) => {
+      expect(handAfter(fiveLayers(), hand, hide)).toBe(to)
+    })
+
+    it('steps over a layer with a closed eye, a layer above “Show this layer and those beneath” and a layer out of the focus', () => {
+      const closed = fiveLayers()
+      useDoc.getState().updateLayer(closed[1], { visible: false })
+      expect(handAfter(closed, 2, [2])).toBe(3)
+
+      const cut = fiveLayers()
+      useUI.getState().setLayersAside([])
+      useUI.getState().setLayerCut(cut[2])
+      expect(handAfter(cut, 2, [1, 2])).toBe(0)
+      useUI.getState().setLayerCut(null)
+
+      const focus = fiveLayers()
+      useUI.getState().setLayersAside([])
+      useUI.getState().setFocusLayers([focus[2], focus[4]])
+      expect(handAfter(focus, 2, [2])).toBe(4)
+    })
+
+    it('is a step of the page, not a pick: no layer is pinned, a pinned “Show this layer and those beneath” stays, and nothing steps back when the layer returns', () => {
+      const stack = fiveLayers()
+      useUI.getState().setLayerCut(stack[3])
+      expect(handAfter(stack, 3, [3])).toBe(2)
+      expect(useUI.getState().pinnedLayerId).toBeNull()
+      expect(useUI.getState().layerCutId).toBe(stack[3])
+      setLayersAside([])
+      expect(useUI.getState().activeLayerId).toBe(stack[2])
+    })
   })
 })
 

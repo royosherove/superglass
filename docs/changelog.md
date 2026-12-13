@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- When an agent hides a layer on your screen (`superglass view <diagram> hide <layer>`), a connector from a shape you
+  still see to a shape on that layer now stays: it leaves its shape and fades out in the air toward the hidden layer,
+  so you can tell that the shape is joined to something. What you had selected on that layer is no longer selected.
 - On a drawing marked "A picture, not a factory", superglass run and the run_scenario tool work out no run and
   print no time or cost: one line says why. Ask for a story with --part lead. In the app, Step over and Step into
   say the same line as Next step.

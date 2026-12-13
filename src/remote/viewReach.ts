@@ -3,9 +3,12 @@ import { asideSaid, NAMED_IN_WINDOW, SETTLE_MS } from '../api/view'
 import type { UiPan, UiZoom, ViewCamera, ViewState, ViewpointSaid } from '../api/view'
 import { PAN_STEP, ZOOM_STEP } from '../commands/defs/view'
 import { nodeCenter } from '../model/geometry'
+import { homeLoopsOf, ringOf } from '../model/homeLoop'
 import type { ArchDocument, ID, Layer } from '../model/types'
 import { bridge, worldToScreen } from '../scene/bridge'
+import { layersAboveCut } from '../scene/layerDive'
 import { ISO_AZIMUTH, ISO_POLAR } from '../scene/stage/constants'
+import { cutLayerOf } from '../scene/stage/sheets/layerCut'
 import { useDoc } from '../store/docStore'
 import { useUI } from '../store/uiStore'
 import { handNow } from './hand'
@@ -74,15 +77,59 @@ export function shapesOfArea(doc: ArchDocument, fit: readonly ID[], layers: read
 }
 
 /**
+ * The layer nearest to this one in the stack that is on the stage: its eye open, not set aside, not above "Show
+ * this layer and those beneath" and in the focus where one stands. At the same distance the one beneath; null
+ * where none is left.
+ */
+function nearestOnStage(doc: ArchDocument, from: ID): ID | null {
+  const ui = useUI.getState()
+  const aboveCut = layersAboveCut(doc, cutLayerOf(ui, doc))
+  const inFocus = (id: ID) => ui.focusLayerIds.length === 0 || ui.focusLayerIds.includes(id)
+  const at = doc.layers.findIndex((layer) => layer.id === from)
+  // Bottom to top, and the sort keeps that order among layers that are as near.
+  const there = doc.layers
+    .map((layer, index) => ({ layer, far: Math.abs(index - at) }))
+    .filter(({ layer }) => offStage(layer, ui.asideLayerIds) === null && !aboveCut.includes(layer.id) && inFocus(layer.id))
+    .sort((a, b) => a.far - b.far)
+  return there[0]?.layer.id ?? null
+}
+
+/**
+ * Lets go of what is selected on layers that went (a shape on one, a connector with an end on one, the picked
+ * loop that passes one) and, where the layer in hand went, carries on with the nearest layer on the stage: no
+ * key removes or moves what nobody sees, and the next shape lands where it is seen. It is the page's own step,
+ * not a pick: no layer is pinned by it.
+ */
+function leaveLayers(doc: ArchDocument, went: readonly ID[]): void {
+  const ui = useUI.getState()
+  const stays = (shape: ID) => !!doc.nodes[shape] && !went.includes(doc.nodes[shape].layerId)
+  const nodeIds = ui.selection.nodeIds.filter(stays)
+  const edgeIds = ui.selection.edgeIds.filter((id) => !!doc.edges[id] && stays(doc.edges[id].source.nodeId) && stays(doc.edges[id].target.nodeId))
+  const picked = homeLoopsOf(doc).find((loop) => loop.id === ui.pickedHomeLoopId)
+  const hand = went.includes(ui.activeLayerId) ? nearestOnStage(doc, ui.activeLayerId) : null
+  const lessSelected = nodeIds.length < ui.selection.nodeIds.length || edgeIds.length < ui.selection.edgeIds.length
+  if (lessSelected) useUI.setState({ selection: { nodeIds, edgeIds } })
+  if (picked && !ringOf(picked).every(stays)) useUI.setState({ pickedHomeLoopId: null })
+  if (hand !== null) useUI.setState({ activeLayerId: hand })
+}
+
+/**
  * Sets these layers aside on this page (an empty list brings every layer back), and says so where layers went.
+ * What was selected on a layer that goes is let go before this returns, and the layer in hand is one that is
+ * seen (`leaveLayers`); a layer that was aside already, and one that comes back, change neither.
  */
 export function setLayersAside(ids: readonly ID[]): void {
   const ui = useUI.getState()
-  const { layers } = useDoc.getState().doc
-  const aside = layers.filter((layer) => ids.includes(layer.id))
+  const { doc } = useDoc.getState()
+  const aside = doc.layers.filter((layer) => ids.includes(layer.id))
   const newly = aside.filter((layer) => !ui.asideLayerIds.includes(layer.id))
   ui.setLayersAside(aside.map((layer) => layer.id))
-  if (newly.length > 0) ui.toast(asideSaid(newly.map((layer) => layer.name)))
+  if (newly.length === 0) return
+  leaveLayers(
+    doc,
+    newly.map((layer) => layer.id),
+  )
+  ui.toast(asideSaid(newly.map((layer) => layer.name)))
 }
 
 /** A layer comes back from the set (a shape on it was picked). */

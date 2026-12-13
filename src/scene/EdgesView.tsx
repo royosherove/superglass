@@ -20,12 +20,12 @@ import { useRim } from './inside/rimState'
 /**
  * Every visible connector: a routed line with its arrowheads and label (see scene/edges).
  *
- * A connector between a shape that is seen and one on a layer that is not shown is drawn too, from the shape
- * that is seen: it leaves it as the connector it is, is fainter the further it runs and goes out in the air
- * toward the layer that is not shown (src/model/halfShown.ts, src/geometry/shownStretch.ts). A layer is not
- * shown when its eye is closed or "Show this layer and those beneath" has taken it away. Such a connector goes
- * by the layer of the shape that is seen in everything its two layers decide. It takes the pointer only where
- * no whole connector is within reach, and a click on it shows the shape at its other end
+ * A connector between a shape that is seen and one on a layer that is not shown is drawn too, from the shape that
+ * is seen: it leaves it as the connector it is, is fainter the further it runs and goes out in the air toward the
+ * layer that is not shown (src/model/halfShown.ts, src/geometry/shownStretch.ts). A layer is not shown when its
+ * eye is closed, when "Show this layer and those beneath" has taken it away or when it is hidden here. Such a
+ * connector goes by the layer of the shape that is seen in everything its two layers decide. It takes the pointer
+ * only where no whole connector is within reach, and a click on it shows the shape at its other end
  * (edges/halfShownPointer.ts); it answers nothing while a picture is made or someone presents.
  *
  * With the diagram inside a shape open, in AI factory, a connector of the diagram ABOVE that comes through that

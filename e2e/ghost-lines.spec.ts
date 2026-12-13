@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
-import { openApp } from './helpers.ts'
+import { openApp, shapeOnPage, viewAtRest } from './helpers.ts'
 
 /**
  * A connector to a layer that is not shown stays as a ghost line: it still leaves the
@@ -133,6 +133,14 @@ async function pointAt(page: Page, id: string): Promise<{ x: number; y: number }
 const hiddenLayers = (page: Page) =>
   page.evaluate(() => window.__app.useDoc.getState().doc.layers.filter((l: { visible: boolean }) => !l.visible).map((l: { name: string }) => l.name)) as Promise<string[]>
 
+/** Sends a list to the page as the server relays an agent's view commands; `agentDone` answers when the page has done them (as e2e/agent-reach.spec.ts). */
+const agentSends = (page: Page, actions: unknown[]): Promise<void> =>
+  page.evaluate((list) => {
+    const told = window.__app.remote.applyUiActions(list)
+    ;(window as unknown as { told: Promise<boolean[]> }).told = told
+  }, actions)
+const agentDone = (page: Page) => page.evaluate(() => (window as unknown as { told: Promise<boolean[]> }).told)
+
 /** Hides a shown layer as a person does on the stage: a click on its name tag, then on the eye at its end. */
 async function hideByItsTag(page: Page, name: string): Promise<void> {
   const tag = await tagOf(page, name)
@@ -198,6 +206,65 @@ test.describe('a connector to a layer that is not shown', () => {
       expect(half.low > level + 12 || half.high < level - 12, half.id).toBe(true)
       expect(half.pointable, half.id).toBe(true)
     }
+    expect(errors).toEqual([])
+  })
+
+  test('a layer hidden here by an agent: the connectors of the layers that stay go out toward it, upward from below and downward from above; what was selected on it is let go and Delete removes nothing; shown again, every connector is whole', async ({ page }) => {
+    const errors = await openApp(page, `${EXAMPLE}&mode=3d`)
+    await tagOf(page, 'Data')
+    await viewAtRest(page)
+    const whole = await lines(page)
+    expect(whole).toHaveLength(15)
+    const [data, services, experience] = [await levelOf(page, 'Data'), await levelOf(page, 'Services'), await levelOf(page, 'Experience')]
+    const selection = () => page.evaluate(() => window.__app.useUI.getState().selection) as Promise<{ nodeIds: string[]; edgeIds: string[] }>
+    const drawing = () =>
+      page.evaluate(() => {
+        const { doc, past } = window.__app.useDoc.getState()
+        return { shapes: Object.keys(doc.nodes).sort(), connectors: Object.keys(doc.edges).sort(), undo: past.length }
+      })
+    const before = await drawing()
+
+    // A shape of Services is selected by a real click, then an agent hides Services on this screen.
+    const gateway = await shapeOnPage(page, 'n_api_gateway')
+    await page.mouse.click(gateway.x, gateway.y)
+    await expect.poll(selection).toEqual({ nodeIds: ['n_api_gateway'], edgeIds: [] })
+    const hidden = await page.evaluate(() => (window.__app.useDoc.getState().doc.layers as Array<{ id: string; name: string }>).find((l) => l.name === 'Services')!.id)
+    await agentSends(page, [{ type: 'focusLayers', hide: [hidden] }])
+    await agentDone(page)
+    expect(await selection()).toEqual({ nodeIds: [], edgeIds: [] })
+
+    await expect.poll(async () => (await halfShownLines(page)).length, { message: 'seven lines still leave the shapes of Data and of Experience' }).toBe(7)
+    await viewAtRest(page)
+    const halfShown = await halfShownLines(page)
+    expect(halfShown).toHaveLength(7)
+    // Five leave a shape of Data and rise; two leave a shape of Experience and sink. None reaches the level of Services.
+    const rising = halfShown.filter((half) => half.low < services)
+    const sinking = halfShown.filter((half) => half.high > services)
+    expect([rising.length, sinking.length]).toEqual([5, 2])
+    for (const half of rising) {
+      expect(half.low, half.id).toBeLessThan(data + 100)
+      expect(half.high, half.id).toBeLessThan(services - 12)
+      expect(half.pointable, half.id).toBe(true)
+    }
+    for (const half of sinking) {
+      expect(half.high, half.id).toBeGreaterThan(experience)
+      expect(half.low, half.id).toBeGreaterThan(services + 12)
+      expect(half.pointable, half.id).toBe(true)
+    }
+    // The connectors between shapes of Experience are as they were, and no line is drawn between shapes of Services.
+    const others = (await lines(page)).filter((line) => !line.fades)
+    expect(others).toHaveLength(8)
+    expect(others.filter((line) => line.low <= line.high)).toEqual(whole.filter((line) => line.low > services + 100))
+
+    await page.keyboard.press('Delete')
+    expect(await drawing()).toEqual(before)
+
+    // Found by its words in the list of commands, by keys alone.
+    await page.keyboard.press('ControlOrMeta+k')
+    await page.keyboard.type('show everything')
+    await page.keyboard.press('Enter')
+    await expect.poll(async () => (await halfShownLines(page)).length, { message: 'no line fades' }).toBe(0)
+    await expect.poll(() => lines(page), { message: 'the fifteen lines are those of the beginning' }).toEqual(whole)
     expect(errors).toEqual([])
   })
 })

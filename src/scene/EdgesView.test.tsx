@@ -283,6 +283,56 @@ describe('a connector to a layer that is not shown', () => {
     })
   })
 
+  describe('with a layer hidden here', () => {
+    beforeEach(() => vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] }))
+    afterEach(() => {
+      act(() => useUI.getState().setLayersAside([]))
+      vi.useRealTimers()
+    })
+
+    const hideHere = (...layerIds: string[]) => act(() => useUI.getState().setLayersAside(layerIds))
+    /** `ab` and `cb` go out in the air, `ac` is as it was: each where it stands among the others, with its target. */
+    const TWO_FADE = [
+      { id: 'ab', fades: true, pointable: true, turn: -2 },
+      { id: 'ac', fades: false, pointable: true, turn: -4 },
+      { id: 'cb', fades: true, pointable: true, turn: -6 },
+    ]
+
+    it('fades upward the connectors that leave the shapes beneath the hidden layer', () => {
+      show(twoLayers())
+      hideHere('upper')
+      expect(connectors()).toEqual(TWO_FADE)
+    })
+
+    it('fades downward the connectors that leave the shapes above the hidden layer', () => {
+      const doc = twoLayers()
+      show(doc)
+      hideHere(doc.layers[0].id)
+      expect(connectors()).toEqual(TWO_FADE)
+    })
+
+    it('fades no connector whose two layers are both away: hidden here, or one hidden here and one with a closed eye', () => {
+      const doc = twoLayers()
+      show(doc)
+      hideHere(doc.layers[0].id, 'upper')
+      expect(connectors().map((one) => one.fades)).toEqual([false, false, false])
+      hideHere(doc.layers[0].id)
+      setVisible('upper', false)
+      expect(connectors().map((one) => [one.id, one.fades])).toEqual([['ac', false]])
+    })
+
+    it('keeps them fading for as long as the layer takes to come back, then they are whole', () => {
+      show(twoLayers())
+      hideHere('upper')
+      hideHere()
+      expect(connectors()).toEqual(TWO_FADE)
+      act(() => vi.advanceTimersByTime(CUT_MS - 1))
+      expect(connectors()).toEqual(TWO_FADE)
+      act(() => vi.advanceTimersByTime(1))
+      expect(connectors()).toEqual(WHOLE)
+    })
+  })
+
   describe('and a connector of the diagram above that leaves the open diagram fades the same way', () => {
     /**
      * "Store" holds a diagram: Guardrail to Evaluator (`xy`). From "Route" outside, `in` comes in at Guardrail and
