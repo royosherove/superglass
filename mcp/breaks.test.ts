@@ -152,16 +152,17 @@ describe('updateShape takes "artSvg", by every door', () => {
 })
 
 describe('the words an agent and a person read', () => {
-  it('apply_ops and "superglass apply --help" name "artSvg" under updateShape', async () => {
+  it('get_catalogue and "superglass apply --help" name "artSvg" under updateShape', async () => {
     const dir = await freshWorkspace()
-    const described = (await toolsOfMcp(dir)).find((tool) => tool.name === 'apply_ops')?.description ?? ''
+    // What apply_ops takes is asked of no diagram: the id that the kit adds is left out.
+    const described = (await byMcp(dir, { tool: 'get_catalogue', args: { id: undefined, operation: 'updateShape' } })).text
     const help = (await byCli(dir, { args: ['apply', '--help'] })).text
     for (const words of [described, help]) expect(words).toContain('shapes: "all", label, artSvg (a new picture for ONE shape that is artwork')
   })
 
-  it('apply_ops and "superglass apply --help" say that an id a batch removed stays in use, and the two ways on', async () => {
+  it('get_catalogue and "superglass apply --help" say that an id a batch removed stays in use, and the two ways on', async () => {
     const dir = await freshWorkspace()
-    const described = (await toolsOfMcp(dir)).find((tool) => tool.name === 'apply_ops')?.description ?? ''
+    const described = (await byMcp(dir, { tool: 'get_catalogue', args: { id: undefined, operations: true } })).text
     const help = (await byCli(dir, { args: ['apply', '--help'] })).text
     for (const words of [described, help]) expect(words).toContain('An id that an earlier operation of the same batch removed (a shape, a connector, a layer, an unwrapped shape) stays in use until the batch has ended, and a new thing under it is refused: to change the picture of a shape and keep the shape, updateShape with artSvg; to put another thing under the id, send a second batch.')
   })

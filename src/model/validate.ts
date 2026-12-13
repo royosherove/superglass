@@ -53,8 +53,8 @@ import { orderedExplanation, withoutUnshown } from './explanation'
 import { pictureAllowance, readExplanation } from './explanationRead'
 import { DEFAULT_FACTORY_DOC, WORK_KINDS } from './factory'
 import { isMark, marksPattern, markWritten } from './formatMarks'
-import { homeLoopsOf, tallyHomeLoops } from './homeLoop'
-import type { NoHomeLoop } from './homeLoop'
+import { homeLoopsOf, tallyHomeLoops, trueHomeLoop } from './homeLoop'
+import type { HomeLoopTrip, LostMember, NoHomeLoop } from './homeLoop'
 import { newId } from './ids'
 import { keepSheet } from './layerSheet'
 import { cleanText } from './line'
@@ -162,6 +162,8 @@ export const LIMITS = {
   loops: 2_000,
   /** Loops in the whole document, counted as its shapes are. Of too many, the first are kept. */
   loopsInAll: 20_000,
+  /** Shapes that one loop passes between its home and its end, both trips together. Of too many, the first are kept. */
+  loopMembers: 6,
   /** Explanations in the whole document: a tenth of the shapes it may hold. Of too many, the first are kept. */
   explanations: 2_000,
   /** Characters of the pictures of all explanations together, as embedded. A picture past it is left out: never a refusal. */
@@ -1666,10 +1668,65 @@ function homeLoopFault(no: NoHomeLoop): string {
   }
 }
 
+/** Why a shape is left out of the shapes that a loop of a file passes, as its sentence ends. */
+function lostMemberFault(why: Exclude<LostMember, 'full'>): string {
+  switch (why) {
+    case 'noShape':
+      return 'it is not a shape in the same diagram'
+    case 'zone':
+      return 'it is a zone'
+    case 'otherLayer':
+      return "it is on another layer than the loop's home"
+    case 'isHome':
+      return "it is the loop's home"
+    case 'isEnd':
+      return "it is the loop's end"
+    case 'twice':
+      return 'the loop passes it already'
+  }
+}
+
+/**
+ * One of the two lists of a loop as it was written (`out`, `back`): at most as many entries as a loop may pass,
+ * each read as a reference to a shape. An entry that names no shape keeps its place as nothing, so that the rule
+ * of the model counts the entries as the file wrote them. Undefined where the loop says no such list. Asked
+ * without `need`: a loop that says no list says nothing of one, and none is filled in.
+ */
+function tripOf(r: Reader, trip: HomeLoopTrip, resolveNode: Resolve): Array<ID | undefined> | undefined {
+  const value = r.peek(trip)
+  if (value === undefined) return undefined
+  if (!Array.isArray(value)) {
+    r.warn(`"${r.path(trip)}" was ${describe(value)}, not a list of shapes; ignored.`)
+    return undefined
+  }
+  const most = LIMITS.loopMembers
+  if (value.length > most) r.warn(`"${r.path(trip)}" had ${count(value.length)} shapes; kept the first ${count(most)}.`)
+  // Never more of it than is kept: a list may only claim to be huge.
+  return Array.from({ length: Math.min(value.length, most) }, (_, index) => resolveNode(value[index]))
+}
+
+/**
+ * A loop of a file with the shapes that it passes on its two trips as they were written, held to the one rule of
+ * the model (`trueHomeLoop`): an entry that may not stand is left out with one sentence that names its list and
+ * its number, and where both lists together hold too many, one sentence says so.
+ */
+function withTrips(r: Reader, nodes: Record<ID, NodeItem>, loop: HomeLoop, out: Array<ID | undefined> | undefined, back: Array<ID | undefined> | undefined): HomeLoop {
+  // What named no shape is held as nothing: the rule leaves it out and says so.
+  const written = { ...loop, ...(out === undefined ? {} : { out: out as ID[] }), ...(back === undefined ? {} : { back: back as ID[] }) }
+  let tooMany = false
+  return trueHomeLoop(nodes, written, (trip, at, why) => {
+    if (why !== 'full') r.warn(`shape ${at + 1} of "${r.path(trip)}" was removed: ${lostMemberFault(why)}.`)
+    else if (!tooMany) r.warn(`"out" and "back" held more than ${count(LIMITS.loopMembers)} shapes together; kept the first ${count(LIMITS.loopMembers)}.`)
+    tooMany ||= why === 'full'
+  })
+}
+
 /**
  * The loops of one diagram, held to the rules of a loop (model/homeLoop.ts) against the shapes that were read and
  * the loops kept before it: one that breaks a rule is removed with one sentence. A colour that is none takes the
- * next free one at its home. Each loop is read once: the tally answers for the loops kept so far.
+ * next free one at its home. Of the shapes that a loop passes between its home and its end, one that it may not
+ * pass is left out with one sentence, and the loop is kept. Each loop is read once: the tally answers for the
+ * loops kept so far.
  */
 function buildHomeLoops(report: Report, value: unknown, nodes: Record<ID, NodeItem>, resolveNode: Resolve): Record<ID, HomeLoop> {
   const loops: Record<ID, HomeLoop> = {}
@@ -1685,7 +1742,11 @@ function buildHomeLoops(report: Report, value: unknown, nodes: Record<ID, NodeIt
       report.add(`Loop ${quote(item.id)}${report.within} was removed: ${homeLoopFault(no)}.`)
       continue
     }
-    const loop = { id: item.id, home, end, color: r.required('color', color, kept.nextColor(home)) }
+    const written: HomeLoop = { id: item.id, home, end, color: r.required('color', color, kept.nextColor(home)) }
+    const out = tripOf(r, 'out', resolveNode)
+    const back = tripOf(r, 'back', resolveNode)
+    // A loop that says no list is kept as it was read: nothing more is made for it.
+    const loop = out === undefined && back === undefined ? written : withTrips(r, nodes, written, out, back)
     loops[item.id] = loop
     kept.add(loop)
     r.finish()
@@ -3816,7 +3877,7 @@ const NODE_STYLE_KEYS = keysOf<NodeStyle>()(['fill', 'stroke', 'strokeWidth', 't
 const NODE_SIM_KEYS = keysOf<NodeSim>()(['role', 'rate', 'delay', 'routing'])
 const WORK_MARK_KEYS = keysOf<WorkMark>()(['color', 'glyph', 'form'])
 const EDGE_KEYS = keysOf<EdgeItem>()(['id', 'source', 'target', 'routing', 'label', 'labelAlong', 'logic', 'style', 'flow', 'factory', 'waypoints', 'explainedBy', 'phase', 'until'])
-const HOME_LOOP_KEYS = keysOf<HomeLoop>()(['id', 'home', 'end', 'color'])
+const HOME_LOOP_KEYS = keysOf<HomeLoop>()(['id', 'home', 'end', 'color', 'out', 'back'])
 const EDGE_END_KEYS = keysOf<EdgeEnd>()(['nodeId', 'side', 'offset', 'inside', 'insideAt'])
 const INSIDE_PLACE_KEYS = keysOf<InsidePlace>()(['side', 'offset'])
 const EDGE_STYLE_KEYS = keysOf<EdgeStyle>()(['color', 'width', 'dash', 'arrowStart', 'arrowEnd', 'opacity'])
@@ -3993,8 +4054,8 @@ function orderContent(out: DiagramContent): void {
   out.views = each(out.views, orderedView)
   out.nodes = eachValue(out.nodes, orderedNode)
   out.edges = eachValue(out.edges, orderedEdge)
-  // Written only where a loop exists, and only the loops whose two shapes are there: a drawing without loops is
-  // the file it always was, and a loop that lost a shape is not handed to the reader to remove.
+  // Written only where a loop exists, and only the loops whose two shapes are there, each with only the shapes it
+  // may pass: a drawing without loops is the file it always was, and nothing is handed to the reader to remove.
   const loops = isRecord(out.nodes) && isRecord(out.loops) ? homeLoopsOf(out) : []
   if (loops.length > 0) out.loops = Object.fromEntries(loops.map((loop) => [loop.id, ordered(loop, HOME_LOOP_KEYS)]))
   else delete out.loops

@@ -9,6 +9,7 @@ import type { FlowSnapshot, FlowStats } from './engine'
 import { shapesNamed } from './flowEvents'
 import { layHandle } from './handle'
 import { playRefused } from './loopsPlay'
+import { showAll } from './shownAlone'
 import {
   connectLiveFeed,
   DEFAULT_FEED_URL,
@@ -60,6 +61,11 @@ export interface SimStats extends FlowStats {
    */
   unseen: number
   /**
+   * Packets on connectors that the stage leaves out because their colour is not one of those shown alone
+   * (./shownAlone.ts). The scene counts them as it draws (`reportPacketsNotShown`). Absent while there is none.
+   */
+  notShown?: number
+  /**
    * The diagram's packet limit is holding traffic back: as many packets are alive as it allows, or it turned
    * some away a moment ago (see `limitHolds`: the remark holds steady rather than blink with every delivery).
    */
@@ -102,6 +108,8 @@ const MAX_PREROLL_SECONDS = 600
 
 /** How many packets were where the scene draws no flow, the last time it drew the flow. */
 let unseen = 0
+/** How many packets the scene left out for their colour, the last time it drew the flow. */
+let notShown = 0
 
 /**
  * How long the readout goes on saying that the limit holds traffic back after it last did, in seconds of
@@ -162,8 +170,10 @@ function limitHolds(playing: boolean, stats: FlowStats): boolean {
 
 function readStats(playing: boolean): SimStats {
   const stats = flowEngine.stats
+  const leftOut = Math.min(notShown, stats.inFlight)
   return {
     ...stats,
+    ...(leftOut > 0 && { notShown: leftOut }),
     moving: playing ? stats.inFlight : stats.free,
     // Never more than are alive: the scene counted at its last frame, and packets may have gone since.
     unseen: Math.min(unseen, stats.inFlight),
@@ -233,6 +243,8 @@ export const useSim = create<SimState>()((set, get) => ({
     // Stop means stop: the runs set aside for this document's other diagrams are not kept either.
     forgetParkedRuns()
     forgetLimit()
+    // Which colours were shown alone was a look at this run: the next one shows every colour.
+    showAll()
     set({ playing: false, stats: readStats(false) })
     wakeScene()
   },
@@ -385,6 +397,13 @@ export function reportUnseenPackets(count: number): void {
   if (!useSim.getState().playing) publishStats()
 }
 
+/** The same for the packets that the scene left out because their colour is not one of those shown alone. */
+export function reportPacketsNotShown(count: number): void {
+  if (count === notShown) return
+  notShown = count
+  if (!useSim.getState().playing) publishStats()
+}
+
 /**
  * Advances the simulation by one frame. Call it from a `useFrame` callback with that frame's delta, and
  * nowhere else: the exporter steps the scene frame by frame and relies on this being the only clock.
@@ -481,6 +500,7 @@ useDoc.subscribe((state, prev) => {
   if (state.doc.id !== prev.doc.id) {
     // Another document altogether: nothing of the old run means anything now.
     forgetParkedRuns()
+    showAll()
     if (playing || !flowEngine.pristine) useSim.getState().stop()
     return
   }
@@ -534,6 +554,8 @@ useUI.subscribe((state, prev) => {
   // Nothing refreshes the readout while the flow stands down: it is brought up to the instant the flow stopped at.
   if (sim.playing) sim.pause()
   else publishStats()
+  // The list of colours leaves with Basic, and with it what was shown alone.
+  showAll()
   // The feed's popover hangs from the flow bar, which leaves with Basic: it does not open by itself on the way back.
   sim.setLiveFeedOpen(false)
   // Whatever moves next moves after a rest, however long the other interface was up (see `advanceFlow`).

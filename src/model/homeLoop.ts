@@ -17,19 +17,135 @@ type Loops = Pick<DiagramContent, 'nodes' | 'loops'>
 /**
  * The loops of a diagram in the order they were made: those whose home and end are both shapes of it. A loop
  * that lost a shape is not handed on, so no reader has to ask. Nor is what memory holds in a loop's place and is
- * none (nothing at all, a home that is no text): the writer asks here and must not throw.
+ * none (nothing at all, a home that is no text): the writer asks here and must not throw. Of the shapes that a
+ * loop passes between the two, only those that it may pass are handed on (`trueHomeLoop`).
  */
 export function homeLoopsOf(content: Loops): HomeLoop[] {
-  return Object.values(content.loops ?? {}).filter(standsIn(content))
+  const stands = standsIn(content)
+  const loops: HomeLoop[] = []
+  // Each loop with only the shapes that it may pass (`trueHomeLoop`): the very loop where all of them stand.
+  for (const loop of Object.values(content.loops ?? {})) if (stands(loop)) loops.push(trueHomeLoop(content.nodes, loop))
+  return loops
 }
 
 /**
  * Whether what a diagram holds as a loop stands in it: its home and its end are both shapes of the diagram. In a
  * diagram that memory holds without a record of shapes no loop stands.
  */
-function standsIn(content: Loops): (loop: HomeLoop | null) => boolean {
+function standsIn(content: Loops): (loop: HomeLoop | null) => loop is HomeLoop {
   const isShape = (id: unknown) => typeof id === 'string' && !!content.nodes && Object.hasOwn(content.nodes, id)
-  return (loop) => isShape(loop?.home) && isShape(loop?.end)
+  return (loop): loop is HomeLoop => isShape(loop?.home) && isShape(loop?.end)
+}
+
+/** One of the two trips of a loop: from its home out to its end, or from its end back to its home. */
+export type HomeLoopTrip = 'out' | 'back'
+
+const TRIPS: readonly HomeLoopTrip[] = ['out', 'back']
+
+/** Why a shape cannot be put among the shapes that a loop passes between its home and its end. */
+export type NoMember = { why: 'noShape' | 'zone' | 'otherLayer' | 'isHome' | 'isEnd' | 'full' }
+
+/** Why an entry of a loop's list does not stand: a reason of `NoMember`, or the loop passes that shape already at an earlier place. */
+export type LostMember = NoMember['why'] | 'twice'
+
+/** The loop with these shapes on its two trips. A trip that passes none has no list. */
+function withMembers(loop: HomeLoop, out: ID[], back: ID[]): HomeLoop {
+  const { id, home, end, color } = loop
+  return { id, home, end, color, ...(out.length > 0 ? { out } : {}), ...(back.length > 0 ? { back } : {}) }
+}
+
+/**
+ * The one rule of the shapes that a loop passes between its home and its end (`out`, `back`): each is a shape of
+ * the same diagram, no zone, neither the home nor the end, on the layer of the loop's home, and passed once (its
+ * first place in the ring's order is its place); `LIMITS.loopMembers` at the most, the first in the ring's order.
+ * Hands back the very loop where every entry stands and no list is empty, else a copy with the entries that
+ * stand. `left` is told of each entry that does not stand: on which trip, where in its list (from 0) and why; of
+ * a list that is longer than a loop may pass, only that many entries are read and `left` is told `full` once, at
+ * the first that is not read. What memory holds in the place of a list or of a shape and is none (a list that is
+ * no list, an entry that is no text, a shape that is nothing or has no layer) makes no entry, and nothing throws.
+ * `nodes` are the shapes of the loop's diagram, of which the loop's home and its end are two.
+ */
+export function trueHomeLoop(nodes: Loops['nodes'], loop: HomeLoop, left?: (trip: HomeLoopTrip, at: number, why: LostMember) => void): HomeLoop {
+  if (loop.out === undefined && loop.back === undefined) return loop
+  const most = LIMITS.loopMembers
+  const layer: unknown = nodes[loop.home]?.layerId
+  const kept: Record<HomeLoopTrip, ID[]> = { out: [], back: [] }
+  const whyLost = (shape: unknown): LostMember | null => {
+    if (typeof shape !== 'string' || !Object.hasOwn(nodes, shape) || !nodes[shape]) return 'noShape'
+    const node = nodes[shape]
+    if (node.kind === 'zone') return 'zone'
+    if (shape === loop.home) return 'isHome'
+    if (shape === loop.end) return 'isEnd'
+    if (typeof layer !== 'string' || node.layerId !== layer) return 'otherLayer'
+    if (kept.out.includes(shape) || kept.back.includes(shape)) return 'twice'
+    return kept.out.length + kept.back.length >= most ? 'full' : null
+  }
+  let same = true
+  for (const trip of TRIPS) {
+    const held: unknown = loop[trip]
+    if (held === undefined) continue
+    const list: unknown[] = Array.isArray(held) ? held : []
+    if (list.length === 0 || list.length > most) same = false
+    for (let at = 0; at < Math.min(list.length, most); at++) {
+      const why = whyLost(list[at])
+      if (why === null) kept[trip].push(list[at] as ID)
+      else {
+        same = false
+        left?.(trip, at, why)
+      }
+    }
+    if (list.length > most) left?.(trip, most, 'full')
+  }
+  return same ? loop : withMembers(loop, kept.out, kept.back)
+}
+
+/** The shapes of a loop in the order its line passes them: its home, the shapes of its trip out, its end, the shapes of its trip back. */
+export function ringOf(loop: HomeLoop): ID[] {
+  return [loop.home, ...(loop.out ?? []), loop.end, ...(loop.back ?? [])]
+}
+
+/**
+ * Why this shape cannot be put among the shapes that this loop passes, or null when it can: by the one rule
+ * (`trueHomeLoop`). A shape that the loop passes already can be put at another place: null, also where the loop
+ * is full. The loop is one that `homeLoopsOf` handed on for this diagram.
+ */
+export function whyNoMember(content: Loops, loop: HomeLoop, shape: ID): NoMember | null {
+  if (loop.out?.includes(shape) || loop.back?.includes(shape)) return null
+  const found: Array<NoMember['why']> = []
+  // Tried as the first shape that the loop passes: the rule says why that entry does not stand, or that one is too many.
+  trueHomeLoop(content.nodes, withMembers(loop, [shape, ...(loop.out ?? [])], loop.back ?? []), (trip, at, why) => {
+    if (why !== 'twice' && ((trip === 'out' && at === 0) || why === 'full')) found.push(why)
+  })
+  return found.length > 0 ? { why: found[0] } : null
+}
+
+/**
+ * The loop with the shape right after `after` in its ring: after its home it is the first of the trip out, after
+ * its end the first of the trip back, after a shape of a list the next of that list. A shape that the loop passes
+ * already is moved there, never held twice. The very loop where nothing changes: `after` is no shape of the
+ * loop, the shape is the home, the end or `after` itself, it stands there already, or the loop is full. The
+ * caller asked `whyNoMember` first: no diagram is seen here. Changes nothing in place.
+ */
+export function withMember(loop: HomeLoop, shape: ID, after: ID): HomeLoop {
+  if (shape === after || shape === loop.home || shape === loop.end) return loop
+  const was = ringOf(loop)
+  const ring = was.filter((id) => id !== shape)
+  const at = ring.indexOf(after)
+  if (at < 0 || ring.length >= LIMITS.loopMembers + 2) return loop
+  ring.splice(at + 1, 0, shape)
+  if (ring.length === was.length && ring.every((id, place) => id === was[place])) return loop
+  const turn = ring.indexOf(loop.end)
+  return withMembers(loop, ring.slice(1, turn), ring.slice(turn + 1))
+}
+
+/**
+ * The loop without this shape among the shapes that it passes; the very loop where it passes no such shape. Its
+ * home and its end are never taken out. The loop is one that `homeLoopsOf` handed on. Changes nothing in place.
+ */
+export function withoutMember(loop: HomeLoop, shape: ID): HomeLoop {
+  if (!loop.out?.includes(shape) && !loop.back?.includes(shape)) return loop
+  const but = (list: ID[] = []) => list.filter((id) => id !== shape)
+  return withMembers(loop, but(loop.out), but(loop.back))
 }
 
 /**
@@ -214,6 +330,9 @@ export function createHomeLoop(content: Loops, loop: Pick<HomeLoop, 'id' | 'home
 /**
  * A loop of the diagram as a patch leaves it: null where the diagram has no such loop, where the patched loop
  * breaks a rule of a loop or where its new colour is none; the loop itself where the patch changes nothing.
+ * The shapes that it passes stay, less those that may not stand beside its new home and end (`trueHomeLoop`). A
+ * patch that names its end as the new home and its home as the new end turns it round: the two lists change
+ * places, each in its order, so that the ring passes the same shapes at the same places.
  */
 export function patchedHomeLoop(content: Loops, id: ID, patch: HomeLoopPatch): HomeLoop | null {
   const was = homeLoopsOf(content).find((loop) => loop.id === id)
@@ -222,7 +341,9 @@ export function patchedHomeLoop(content: Loops, id: ID, patch: HomeLoopPatch): H
   const end = patch.end ?? was.end
   const color = patch.color === undefined ? was.color : colorKept(patch.color)
   if (color === null || whyNoHomeLoop(content, home, end, id) !== null) return null
-  return home === was.home && end === was.end && color === was.color ? was : { id, home, end, color }
+  if (home === was.home && end === was.end && color === was.color) return was
+  const turned = home === was.end && end === was.home
+  return trueHomeLoop(content.nodes, withMembers({ id, home, end, color }, (turned ? was.back : was.out) ?? [], (turned ? was.out : was.back) ?? []))
 }
 
 /** The colour of a new loop at this home among the loops of this diagram. */
@@ -230,26 +351,32 @@ export function nextHomeLoopColor(content: Loops, home: ID): Color {
   return tallyHomeLoops(content).nextColor(home)
 }
 
-/** The document with these loops taken out of one of its diagrams: the open one, one above it or a closed one. Changes nothing in place. */
-function withoutHomeLoops(doc: ArchDocument, diagram: ID | null, ids: readonly ID[]): ArchDocument {
-  const without = <T extends Pick<DiagramContent, 'loops'>>(content: T): T => {
+/**
+ * The document with the loops of one of its diagrams (the open one, one above it or a closed one) as `change`
+ * leaves them: it is handed a copy of that diagram and changes the copy. Changes nothing else in place.
+ */
+function withHomeLoopsChanged(doc: ArchDocument, diagram: ID | null, change: (content: Loops) => void): ArchDocument {
+  const changed = <T extends Loops>(content: T): T => {
     const copy = { ...content }
-    dropHomeLoops(copy, ids)
+    change(copy)
     return copy
   }
-  if ((doc.openDiagramId ?? null) === diagram) return without(doc)
-  const above = trailOf(doc).map((frame) => (frame.diagramId === diagram ? without(frame) : frame))
+  if ((doc.openDiagramId ?? null) === diagram) return changed(doc)
+  const above = trailOf(doc).map((frame) => (frame.diagramId === diagram ? changed(frame) : frame))
   if (above.some((frame, at) => frame !== trailOf(doc)[at])) return { ...doc, trail: above }
   const closed = subDiagramsOf(doc)
-  return diagram !== null && Object.hasOwn(closed, diagram) ? { ...doc, diagrams: { ...closed, [diagram]: without(closed[diagram]) } } : doc
+  return diagram !== null && Object.hasOwn(closed, diagram) ? { ...doc, diagrams: { ...closed, [diagram]: changed(closed[diagram]) } } : doc
 }
 
 /**
  * The document after an edit, without the loops that lost a shape: a loop goes with its home or its end, in
  * every diagram (the open one, the ones above it, the closed ones), so that no later shape with that id wears
- * it. What goes is what `homeLoopsOf` does not hand on. `next` itself when nothing had to go. A diagram without
- * loops is passed over, and the loops of a diagram are read only where its shapes or its loops are not the very
- * ones of `prev`: a shape may have left, or a loop may have come whose shape is not there. Changes nothing in place.
+ * it. A loop that stays keeps, of the shapes that it passes between the two, those that it may still pass
+ * (`trueHomeLoop`): one that was deleted, left the diagram, became a zone or stands on another layer than the
+ * home leaves its list, and the loop stays. What goes is what `homeLoopsOf` does not hand on. `next` itself when
+ * nothing had to go. A diagram without loops is passed over, and the loops of a diagram are read only where its
+ * shapes or its loops are not the very ones of `prev`: a shape may have left, or a loop may have come whose shape
+ * is not there. Changes nothing in place.
  */
 export function withoutLostHomeLoops(prev: ArchDocument, next: ArchDocument): ArchDocument {
   if (next === prev) return next
@@ -260,9 +387,24 @@ export function withoutLostHomeLoops(prev: ArchDocument, next: ArchDocument): Ar
     before ??= new Map(liveDiagrams(prev).map((was) => [was.id, was.content]))
     const was = before.get(id)
     if (was && was.nodes === content.nodes && was.loops === content.loops) continue
+    const { nodes, loops } = content
     const stands = standsIn(content)
-    const lost = Object.keys(content.loops).filter((loop) => !stands(content.loops?.[loop] ?? null))
-    if (lost.length > 0) out = withoutHomeLoops(out, id, lost)
+    const lost: ID[] = []
+    const cut: ID[] = []
+    for (const key of Object.keys(loops)) {
+      const loop = loops[key] ?? null
+      if (!stands(loop)) lost.push(key)
+      else if (trueHomeLoop(nodes, loop) !== loop) cut.push(key)
+    }
+    if (lost.length === 0 && cut.length === 0) continue
+    out = withHomeLoopsChanged(out, id, (copy) => {
+      dropHomeLoops(copy, lost)
+      if (cut.length === 0) return
+      // Each under the key it was held by, so the loops keep their order.
+      const kept = { ...copy.loops }
+      for (const key of cut) kept[key] = trueHomeLoop(nodes, loops[key])
+      copy.loops = kept
+    })
   }
   return out
 }

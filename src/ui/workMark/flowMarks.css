@@ -1,7 +1,8 @@
 /*
  * Basic's block of marks (FlowMarks.tsx): a small panel above the data flow's bar, like the readout under it,
- * one mark after another. It takes no press: the pointer goes through it to the stage, as through the box of
- * the bar itself (`.flowbar`).
+ * one mark after another. At rest it takes no press: the pointer goes through it to the stage, as through the
+ * box of the bar itself (`.flowbar`). While data flows its lines are buttons and take the press; its gaps and
+ * its box still let the pointer through.
  */
 .flow-marks {
   display: flex;
@@ -25,6 +26,61 @@
   gap: 5px;
   min-width: 0;
   max-width: 100%;
+}
+
+/*
+ * A line while data flows, and "Show all" after the lines: a button with no box of its own, so that the block
+ * is as wide and as high as its list at rest.
+ */
+.flow-marks__line,
+.flow-marks__all {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  max-width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+/* The pointer over a line: a tint that reaches a little past it and moves nothing. */
+.flow-marks__line:hover,
+.flow-marks__all:hover {
+  background: var(--bg-hover);
+  box-shadow: 0 0 0 3px var(--bg-hover);
+}
+
+.flow-marks__line:focus-visible,
+.flow-marks__all:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+/* A colour that is not shown while others are shown alone: its dot and its words stay, fainter, and still read. */
+.flow-marks__line.is-grey {
+  opacity: 0.65;
+}
+
+.flow-marks__all {
+  color: var(--text-muted);
+  text-decoration: underline;
+}
+
+/*
+ * "Show all" is the last of the list and stands in a row of its own above the lines: the block grows upward,
+ * so no line moves away from the pointer that pressed it, and a second click is on the same line.
+ */
+.flow-marks__mark--all {
+  order: -1;
+  flex-basis: 100%;
+  justify-content: center;
 }
 
 /* A line of data that comes in from outside: the words after the name stand whole, and the name alone may end short. */

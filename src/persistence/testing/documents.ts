@@ -68,9 +68,11 @@ type CompleteConnector = CompleteFields<Omit<EdgeItem, 'logic'>> & { logic?: nev
 /**
  * A diagram (the document's main one too) that leaves nothing out but, where it cannot hold one, its loops: a
  * loop needs two shapes, and a file has the key `loops` only where a loop exists. The fixture's main diagram and
- * the first of its inner ones hold a loop; validate.homeLoops.test.ts holds that they do.
+ * the first of its inner ones hold a loop; validate.homeLoops.test.ts holds that they do. A loop of the fixture
+ * leaves out the shapes it passes on its two trips (`out`, `back`): a diagram of the fixture has too few shapes
+ * for both. validate.homeLoops.lists.test.ts holds those lists.
  */
-type CompleteDiagram<T extends DiagramContent> = CompleteFields<Omit<T, 'loops'>> & { loops?: Record<ID, Required<HomeLoop>> }
+type CompleteDiagram<T extends DiagramContent> = CompleteFields<Omit<T, 'loops'>> & { loops?: Record<ID, Required<Omit<HomeLoop, 'out' | 'back'>> & { out?: never; back?: never }> }
 
 /**
  * A layer that leaves nothing out. Its sheet has a number or is outline only, never both (`Layer.outlineOnly`),
@@ -1349,13 +1351,22 @@ export function problems(doc: ArchDocument): string[] {
       const pairs = new Set<string>()
       for (const [key, loop] of Object.entries(d.loops)) {
         const w = `${of}loop ${key}`
-        if (!plain(loop, w, ['id', 'home', 'end', 'color'])) continue
+        if (!plain(loop, w, ['id', 'home', 'end', 'color'], ['out', 'back'])) continue
         check(loop.id === key && id(key), `${w} id`)
         check(hex(loop.color), `${w} colour`)
         check(loop.home !== loop.end && [loop.home, loop.end].every((shape) => typeof shape === 'string' && Object.hasOwn(d.nodes ?? {}, shape)), `${w} shapes`)
         const pair = `${String(loop.home)} ${String(loop.end)}`
         check(!pairs.has(pair), `${w} runs where another loop runs`)
         pairs.add(pair)
+        // The shapes it passes on its two trips: a list is never empty; six shapes at the most, each once, each a
+        // shape of the home's layer that is no zone and neither the home nor the end.
+        const lists = [loop.out, loop.back].filter((list) => list !== undefined)
+        check(lists.every((list) => Array.isArray(list) && list.length > 0), `${w} lists`)
+        const passed = lists.flat()
+        check(passed.length <= 6 && new Set(passed).size === passed.length, `${w} passes more than six shapes or one twice`)
+        const home = typeof loop.home === 'string' ? d.nodes?.[loop.home] : undefined
+        const fits = (shape: unknown) => typeof shape === 'string' && Object.hasOwn(d.nodes ?? {}, shape) && shape !== loop.home && shape !== loop.end && d.nodes[shape].kind !== 'zone' && d.nodes[shape].layerId === home?.layerId
+        check(passed.every(fits), `${w} passes a shape that it may not`)
       }
     }
 

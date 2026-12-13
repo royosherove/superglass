@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { quickestOf, steadyMs } from '../testing/time'
 import { createDocument } from './defaults'
 import { subDiagramsOf } from './diagrams'
-import { countHomeLoops, createHomeLoop, dropHomeLoops, homeLoopsOf, putHomeLoop, whyNoHomeLoop } from './homeLoop'
-import { withLoopedDiagrams, withManyHomeLoops } from './testing/homeLoops'
+import { countHomeLoops, createHomeLoop, dropHomeLoops, homeLoopsOf, putHomeLoop, whyNoHomeLoop, withoutLostHomeLoops } from './homeLoop'
+import { withLoopedDiagrams, withManyHomeLoops, withSixPassed } from './testing/homeLoops'
 import type { ArchDocument } from './types'
 import { LIMITS } from './validate'
 
@@ -51,5 +51,25 @@ describe('what many loops cost', () => {
     expect(whyNoHomeLoop(subDiagramsOf(full[0]).g0, 's0', 's1', 'm0', full[0])).toBeNull()
     expect(createHomeLoop(full[0], { id: 'more', home: 's45', end: 's0' }, full[0], countHomeLoops(full[0]))).toBeNull()
     expect(inFull / inEmpty, `${inFull.toFixed(1)} ms beside 18,000 loops, ${inEmpty.toFixed(1)} ms in an empty document`).toBeLessThan(2)
+  })
+  it('after one shape moved, 2,000 loops that each pass six shapes are held to their rule in at most 12 times what 2,000 that pass none take', () => {
+    // A drag lays a step at every move of the pointer, and each step asks every loop of the diagram again. A loop
+    // that passes six shapes has six entries to hold to the rule where one that passes none has only its two
+    // shapes: about five times the work. Twelve leaves room for a busy machine, and a sweep that walks more
+    // than the lists does not stay under it. Both times are read on the processor's clock and held against each other
+    // (src/testing/time.ts).
+    const moved = (doc: ArchDocument): ArchDocument => ({ ...doc, nodes: { ...doc.nodes, s0: { ...doc.nodes.s0, position: { x: 40, z: 40 } } } })
+    const bare = withManyHomeLoops(createDocument('Bare'), LIMITS.loops)
+    const passing = withSixPassed(withManyHomeLoops(createDocument('Passing'), LIMITS.loops))
+    const [bareMoved, passingMoved] = [moved(bare), moved(passing)]
+    const sweeps = 20
+    const sweep = (prev: ArchDocument, next: ArchDocument) => () => {
+      for (let at = 0; at < sweeps; at++) withoutLostHomeLoops(prev, next)
+    }
+    const ofBare = quickestOf(60, sweep(bare, bareMoved), steadyMs)
+    const ofPassing = quickestOf(60, sweep(passing, passingMoved), steadyMs)
+    expect(homeLoopsOf(passing).every((loop) => loop.out?.length === 3 && loop.back?.length === 3)).toBe(true)
+    expect(withoutLostHomeLoops(passing, passingMoved)).toBe(passingMoved)
+    expect(ofPassing / ofBare, `${(ofPassing / sweeps).toFixed(3)} ms a sweep where each loop passes six, ${(ofBare / sweeps).toFixed(3)} ms where none passes any`).toBeLessThan(12)
   })
 })

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- In Basic, while data flows from several starting points, click a line of the small list above the play bar to see
+  only the dots of that colour. Click it again, or Show all, to see every colour. Hold a line to look for a moment,
+  and use Shift+click or Ctrl+click (Cmd+click on a Mac) to pick several.
 - `superglass version --json` now also says `installed`: how this copy came to your computer (release, source,
   global, local, npx or other). In a copy installed with npm, `superglass start` and `superglass doctor` print
   each line to copy as it is typed there: `npx superglass stop` in the folder where Superglass is installed,

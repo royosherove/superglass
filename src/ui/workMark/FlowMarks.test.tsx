@@ -2,19 +2,23 @@
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import type { Root } from 'react-dom/client'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { handsSpaceOn, isWidget } from '../../commands/registry'
 import { createDocument, createNode } from '../../model/defaults'
+import { HOLD_MS, HOLD_SLOP } from '../../scene/stage/sheets/hold'
 import type { ArchDocument } from '../../model/types'
+import { showAll } from '../../sim/shownAlone'
 import { useSim } from '../../sim/simStore'
 import { twoAbove } from '../../sim/insideKit'
 import { docOf } from '../../sim/testkit'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { AUTO_ON_DARK } from '../../workMark/auto'
-import { FLOW_MARKS, OUTSIDE_THIS_DIAGRAM } from '../../workMark/words'
+import { FLOW_MARKS, OUTSIDE_THIS_DIAGRAM, SHOW_ALL, showOnlyTip } from '../../workMark/words'
 import { FlowBar } from '../FlowBar'
 import { setMark } from './edits'
 import { FlowMarks } from './FlowMarks'
+import { pressMeans } from './linePress'
 
 /** Basic's block of marks, in the data flow's bar as the stage mounts it, wired to the real stores. */
 
@@ -123,6 +127,237 @@ describe('Basic’s block of marks, where data starts at two or more shapes', ()
     expect(lines()).toEqual(['from Shape a', 'from Shape b'])
     act(() => useSim.getState().stop())
     expect(block()).toBeNull()
+  })
+
+  describe('while data flows, a line is a button that shows the dots of its colour alone', () => {
+    const buttons = () => [...(block()?.querySelectorAll<HTMLButtonElement>('button') ?? [])]
+    const line = (name: string) => buttons().find((button) => button.textContent === `from ${name}`)!
+    const pressed = () => buttons().filter((button) => button.getAttribute('aria-pressed') === 'true').map((button) => button.textContent)
+    const grey = () => buttons().filter((button) => button.classList.contains('is-grey')).map((button) => button.textContent)
+    const click = (button: HTMLElement, held: MouseEventInit = {}) => act(() => void button.dispatchEvent(new MouseEvent('click', { bubbles: true, ...held })))
+    const THREE = ['from Shape a', 'from Shape b', 'from Shape c']
+
+    afterEach(() => showAll())
+
+    it('is a list with no button at rest; while data flows each line is a button inside its item, named as it reads, none pressed and none grey', () => {
+      const doc = starts(['a', 'b'])
+      doc.nodes.s.mark = { color: '#123456' }
+      showBlock(doc, false)
+      expect(buttons()).toEqual([])
+      showBlock(doc, true)
+      expect(buttons().map((button) => [button.textContent, button.parentElement?.getAttribute('role'), button.getAttribute('aria-pressed')])).toEqual([
+        ['from Store', 'listitem', 'false'],
+        ['from Shape a', 'listitem', 'false'],
+        ['from Shape b', 'listitem', 'false'],
+      ])
+      expect(grey()).toEqual([])
+      expect(lines()).toEqual(['from Store', 'from Shape a', 'from Shape b'])
+    })
+
+    it('a click shows that colour alone: its line is pressed, the others are grey and not pressed, and a last line "Show all" stands', () => {
+      showBlock(starts(['a', 'b', 'c']), true)
+      click(line('Shape b'))
+      expect(pressed()).toEqual(['from Shape b'])
+      expect(grey()).toEqual(['from Shape a', 'from Shape c'])
+      expect(lines()).toEqual([...THREE, SHOW_ALL])
+    })
+
+    it('a click on another line moves the choice there, and a click on the only line shown shows all: "Show all" is gone', () => {
+      showBlock(starts(['a', 'b', 'c']), true)
+      click(line('Shape b'))
+      click(line('Shape c'))
+      expect(pressed()).toEqual(['from Shape c'])
+      click(line('Shape c'))
+      expect(pressed()).toEqual([])
+      expect(grey()).toEqual([])
+      expect(lines()).toEqual(THREE)
+    })
+
+    it('"Show all" shows every colour again, and where the keyboard pressed it the keyboard goes on from the first line', () => {
+      showBlock(starts(['a', 'b', 'c']), true)
+      click(line('Shape b'))
+      const all = buttons().find((button) => button.textContent === SHOW_ALL)!
+      all.focus()
+      const matches = all.matches.bind(all)
+      Object.defineProperty(all, 'matches', { value: (selector: string) => selector === ':focus-visible' || matches(selector) })
+      click(all)
+      expect(pressed()).toEqual([])
+      expect(lines()).toEqual(THREE)
+      expect(document.activeElement).toBe(line('Shape a'))
+    })
+
+    it('keeps the focus on the line that was pressed while "Show all" comes and goes', () => {
+      showBlock(starts(['a', 'b', 'c']), true)
+      line('Shape b').focus()
+      click(line('Shape b'))
+      expect(document.activeElement).toBe(line('Shape b'))
+      click(line('Shape b'))
+      expect(document.activeElement).toBe(line('Shape b'))
+    })
+
+    it('presses and greys the lines of one colour together', () => {
+      const doc = starts(['a', 'b', 'c'])
+      doc.nodes.a.mark = { color: '#123456' }
+      doc.nodes.b.mark = { color: '#123456' }
+      showBlock(doc, true)
+      const marked = buttons().filter((button) => button.querySelector('svg > g:first-child')?.getAttribute('fill') === '#123456')
+      expect(marked).toHaveLength(2)
+      click(marked[0])
+      expect(pressed()).toEqual(marked.map((button) => button.textContent))
+      expect(grey()).toEqual(buttons().filter((button) => !marked.includes(button) && button.textContent !== SHOW_ALL).map((button) => button.textContent))
+      expect(grey().length).toBeGreaterThan(0)
+    })
+
+    it('has no button on the line that only counts the starting points past the sixth', () => {
+      showBlock(starts(['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h']), true)
+      expect(buttons()).toHaveLength(6)
+      expect(lines().at(-1)).toBe('and 2 more')
+      click(line('Shape a'))
+      expect(lines().slice(-2)).toEqual(['and 2 more', SHOW_ALL])
+    })
+
+    it('is a button like those of the bar to the keyboard: Space is its press where the keyboard reached it, and no line hands Space on', () => {
+      showBlock(starts(['a', 'b']), true)
+      expect(buttons().map((button) => [button.tagName, button.type, isWidget(button), handsSpaceOn(button)])).toEqual([
+        ['BUTTON', 'button', true, false],
+        ['BUTTON', 'button', true, false],
+      ])
+    })
+
+    it('lets the keyboard go after a press of the pointer, as a button of the bar does, and keeps it where the keyboard pressed', async () => {
+      showBlock(starts(['a', 'b']), true)
+      const [a, b] = buttons()
+      // This DOM draws a focus ring on whatever has the focus: the line that the pointer presses is made to answer as a browser's does.
+      const matches = a.matches.bind(a)
+      Object.defineProperty(a, 'matches', { value: (selector: string) => selector !== ':focus-visible' && matches(selector) })
+      a.focus()
+      click(a, { detail: 1 })
+      await act(() => new Promise((done) => setTimeout(done, 0)))
+      expect(document.activeElement).toBe(document.body)
+      b.focus()
+      click(b, { detail: 0 })
+      await act(() => new Promise((done) => setTimeout(done, 0)))
+      expect(document.activeElement).toBe(b)
+      expect(pressed()).toEqual(['from Shape b'])
+    })
+
+    it('is a list again once the flow is at rest, with what was shown alone forgotten by Stop', () => {
+      act(() => useDoc.getState().setDocument(starts(['a', 'b'])))
+      act(() => root.render(<FlowBar />))
+      act(() => useSim.getState().play())
+      click(line('Shape a'))
+      expect(pressed()).toEqual(['from Shape a'])
+      act(() => useSim.getState().stop())
+      act(() => useSim.getState().play())
+      expect(pressed()).toEqual([])
+      expect(lines()).toEqual(['from Shape a', 'from Shape b'])
+    })
+
+    it('says its tip in one sentence with the keys of this computer', () => {
+      expect(showOnlyTip('Shift', 'Cmd')).toBe('Show only this colour. Hold to look. Shift+click or Cmd+click for several.')
+      expect(showOnlyTip('Shift', 'Ctrl')).toBe('Show only this colour. Hold to look. Shift+click or Ctrl+click for several.')
+    })
+
+    describe('held, and with a key that picks several', () => {
+      /** An event of the pointer as the browser sends it for the main button of a mouse, unless `more` says otherwise. */
+      const pointer = (type: string, target: EventTarget, init: MouseEventInit = {}, more: { pointerType?: string } = {}) =>
+        act(() => void target.dispatchEvent(Object.assign(new MouseEvent(type, { bubbles: true, button: 0, clientX: 10, clientY: 10, ...init }), { pointerId: 1, pointerType: 'mouse', ...more })))
+      const wait = (ms: number) => act(() => void vi.advanceTimersByTime(ms))
+
+      beforeEach(() => {
+        vi.useFakeTimers()
+        showBlock(starts(['a', 'b', 'c']), true)
+      })
+      afterEach(() => {
+        // Whatever press a row left down is let go, and what a hold left waiting runs out.
+        pointer('pointercancel', window)
+        act(() => void vi.runOnlyPendingTimers())
+        vi.useRealTimers()
+      })
+
+      it('a press of the mouse held still looks at that colour alone while it is held, adds no "Show all", and letting go shows all again: the click that ends it is no click', () => {
+        const b = line('Shape b')
+        pointer('pointerdown', b)
+        wait(HOLD_MS - 1)
+        expect(pressed()).toEqual([])
+        wait(1)
+        expect(pressed()).toEqual(['from Shape b'])
+        expect(grey()).toEqual(['from Shape a', 'from Shape c'])
+        expect(lines()).toEqual(THREE)
+        pointer('pointerup', window)
+        click(b)
+        expect(pressed()).toEqual([])
+        expect(lines()).toEqual(THREE)
+        // The next press is a press again.
+        wait(0)
+        click(b)
+        expect(pressed()).toEqual(['from Shape b'])
+      })
+
+      it('a hold while two lines are shown looks at a third, leaves "Show all" where it stood, and gives the two back; with Shift held it is the same look', () => {
+        click(line('Shape a'), { shiftKey: true })
+        click(line('Shape c'), { shiftKey: true })
+        pointer('pointerdown', line('Shape b'), { shiftKey: true })
+        wait(HOLD_MS)
+        expect(pressed()).toEqual(['from Shape b'])
+        expect(lines()).toEqual([...THREE, SHOW_ALL])
+        pointer('pointerup', window, { shiftKey: true })
+        click(line('Shape b'), { shiftKey: true })
+        expect(pressed()).toEqual(['from Shape a', 'from Shape c'])
+      })
+
+      it('looks at nothing where the press moved before the hold began, was of another button or of a finger, and stops looking where the press is lost', () => {
+        const b = line('Shape b')
+        pointer('pointerdown', b)
+        pointer('pointermove', window, { clientX: 10 + HOLD_SLOP })
+        wait(HOLD_MS)
+        expect(pressed()).toEqual([])
+        pointer('pointerdown', b, { button: 2 })
+        wait(HOLD_MS)
+        expect(pressed()).toEqual([])
+        pointer('pointerdown', b, {}, { pointerType: 'touch' })
+        wait(HOLD_MS)
+        expect(pressed()).toEqual([])
+        pointer('pointerdown', b)
+        wait(HOLD_MS)
+        expect(pressed()).toEqual(['from Shape b'])
+        pointer('pointercancel', window)
+        expect(pressed()).toEqual([])
+        pointer('pointerdown', b)
+        wait(HOLD_MS)
+        act(() => void window.dispatchEvent(new Event('blur')))
+        expect(pressed()).toEqual([])
+      })
+
+      it('Shift+click, and Ctrl+click on this computer, add a line to the ones shown or take it away; with nothing chosen they show that line alone, and with the last one gone all', () => {
+        click(line('Shape a'), { shiftKey: true })
+        expect(pressed()).toEqual(['from Shape a'])
+        click(line('Shape c'), { ctrlKey: true })
+        expect(pressed()).toEqual(['from Shape a', 'from Shape c'])
+        expect(grey()).toEqual(['from Shape b'])
+        click(line('Shape a'), { shiftKey: true })
+        expect(pressed()).toEqual(['from Shape c'])
+        click(line('Shape c'), { ctrlKey: true })
+        expect(pressed()).toEqual([])
+        expect(lines()).toEqual(THREE)
+      })
+
+      it('a plain click while several are shown shows that one alone', () => {
+        click(line('Shape a'), { shiftKey: true })
+        click(line('Shape c'), { shiftKey: true })
+        click(line('Shape a'))
+        expect(pressed()).toEqual(['from Shape a'])
+      })
+
+      it('takes Cmd on a Mac and Ctrl elsewhere as the key that adds, Shift on both; on a Mac a press with Ctrl is the other button and chooses nothing', () => {
+        const held = (keys: Partial<Record<'shiftKey' | 'ctrlKey' | 'metaKey', boolean>>) => ({ shiftKey: false, ctrlKey: false, metaKey: false, ...keys })
+        expect([pressMeans(held({}), true), pressMeans(held({}), false)]).toEqual(['alone', 'alone'])
+        expect([pressMeans(held({ shiftKey: true }), true), pressMeans(held({ shiftKey: true }), false)]).toEqual(['several', 'several'])
+        expect([pressMeans(held({ metaKey: true }), true), pressMeans(held({ metaKey: true }), false)]).toEqual(['several', 'alone'])
+        expect([pressMeans(held({ ctrlKey: true }), true), pressMeans(held({ ctrlKey: true }), false)]).toEqual(['nothing', 'several'])
+        expect(pressMeans(held({ ctrlKey: true, shiftKey: true }), true)).toBe('nothing')
+      })
+    })
   })
 })
 

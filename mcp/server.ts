@@ -15,7 +15,7 @@ import { bytes as sizeOf, counts, keptSaid, noSuchStep } from '../cli/format'
 import { pathSaid } from '../cli/pathSaid'
 import { packageVersion } from '../cli/paths'
 import { isReadAsInstructions } from '../cli/readAsInstructions'
-import { OPS_RULES, opsReference } from '../cli/vocabulary'
+import { OPS_RULES, opsAsked } from '../cli/vocabulary'
 import { expandHome, forgivingId } from '../cli/where'
 import { EXPORT_FORMATS, EXPORT_WHATS, refuseSecondFile } from '../server'
 import { CHAT_ID, CHAT_ID_SAID } from '../server/agent/kept'
@@ -262,8 +262,18 @@ const insideOf = z
 
 const point = z.object({ x: z.number(), z: z.number() })
 
+/** Where the fields of one operation are read, as the description of apply_ops and the list of operations say it. */
+const FIELDS_OF_ONE = 'get_catalogue with "operation": "<its name>" gives what it does, its fields ("!" marks a required one) and an example'
+
+/**
+ * The rules an agent needs before its first batch, which the description of apply_ops carries: how things are
+ * named, that a batch is applied whole or not at all, and "diagram" for a diagram inside. The others are a call away.
+ */
+const [NAMED_BY, , WHOLE_OR_NOT, INSIDE] = OPS_RULES
+const RULES_FIRST = [NAMED_BY, WHOLE_OR_NOT, INSIDE]
+
 const opSchema = z.looseObject({
-  op: z.enum([...OP_NAMES] as [string, ...string[]]).describe('Which operation; the other fields depend on it (see the tool description).'),
+  op: z.enum([...OP_NAMES] as [string, ...string[]]).describe('Which operation; the other fields depend on it (get_catalogue with "operation" gives them).'),
 })
 
 const shapeSchema = z.looseObject({
@@ -530,7 +540,7 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
     {
       title: 'Shapes and concepts',
       description:
-        'What a diagram can be made of. With no arguments: the shape kinds, the named colours and the ids of the ready-made concepts by section (agents, harnesses such as claude-code and kiro-cli, triggers, models, CI/CD, tests, and architecture such as service, database, queue, gateway). With "group" or "search": what each matching concept is. AWS\'s services and their parts (AWS Bedrock and the models it serves, AgentCore, Nova, Lambda, S3…) are concepts too, each drawn with AWS\'s own icon; the overview names them in one line and lists none: ask with group "AWS" for their ids by category, with a category for what each is, or with "search". The parts of a service (a bucket, a role, a table\'s item) have AWS\'s icons too and stand in no group: "search" finds them ("s3 bucket"). The concepts of the sections come in packs (such as c4, kiro, triggers): "packs" lists them, and "pack" says what one pack is, when to use it, how its shapes go together and what each shape means. Call it before drawing. Prefer concepts to bare kinds: a concept comes with a shape, a colour, a size and a label, so the diagram reads well with no styling.',
+        'What a diagram can be made of. With no arguments: the shape kinds, the named colours and the ids of the ready-made concepts by section (agents, harnesses such as claude-code and kiro-cli, triggers, models, CI/CD, tests, and architecture such as service, database, queue, gateway). With "group" or "search": what each matching concept is. AWS\'s services and their parts (AWS Bedrock and the models it serves, AgentCore, Nova, Lambda, S3…) are concepts too, each drawn with AWS\'s own icon; the overview names them in one line and lists none: ask with group "AWS" for their ids by category, with a category for what each is, or with "search". The parts of a service (a bucket, a role, a table\'s item) have AWS\'s icons too and stand in no group: "search" finds them ("s3 bucket"). The concepts of the sections come in packs (such as c4, kiro, triggers): "packs" lists them, and "pack" says what one pack is, when to use it, how its shapes go together and what each shape means. It also answers what apply_ops takes: "operations" lists its operations, and "operation" gives one of them whole. Call it before drawing. Prefer concepts to bare kinds: a concept comes with a shape, a colour, a size and a label, so the diagram reads well with no styling.',
       inputSchema: z.strictObject({
         search: z.string().max(LONGEST_SEARCH, SEARCH_TOO_LONG).optional().describe('Words to look for in a concept\'s id, name or description, such as "vector store" or "nightly schedule": concepts matching all of them first, then some. Everyday words work ("cron" finds schedule). 200 letters at the most.'),
         group: z
@@ -541,14 +551,20 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
         id: z.string().optional().describe('A diagram: sizes are then given as that diagram\'s shape theme draws the concepts (themes differ in size). Give it when you place shapes by hand in an existing diagram.'),
         packs: z.boolean().optional().describe('true lists the packs of shapes that come with the app, and its icon sets: each folder with its name, its count of shapes and what it is in one sentence. Give nothing else with it.'),
         pack: z.string().optional().describe('One pack: what it is, when to use it and what each of its shapes means; its folder (c4, kiro, ci-cd) or its name. Give nothing else with it.'),
+        operations: z.boolean().optional().describe('true lists the operations of apply_ops: the rules that hold for all of them, then each operation in one line. Give nothing else with it.'),
+        operation: z.string().optional().describe('One operation of apply_ops by its name (addShape, setScenario): what it does, its fields with "!" at a required one, and an example. Give nothing else with it.'),
       }),
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
-    async ({ search, group, details, id, packs, pack }) => {
-      const asked = Object.entries({ packs: packs || undefined, pack, search, group, details, id }).flatMap(([name, given]) => (given === undefined ? [] : [name]))
+    async ({ search, group, details, id, packs, pack, operations, operation }) => {
+      const asked = Object.entries({ packs: packs || undefined, pack, operations: operations || undefined, operation, search, group, details, id }).flatMap(([name, given]) => (given === undefined ? [] : [name]))
       if (asked[0] === 'packs' || asked[0] === 'pack') {
         if (asked.length > 1) throw new Error(`"pack" gives one pack's page and "packs" lists the packs: ${asked[1] === 'pack' ? 'give one of the two' : `leave "${asked[1]}" out`}.`)
         return say(pack === undefined ? packsText(listPacks()) : packText(findPack(pack)))
+      }
+      if (asked[0] === 'operations' || asked[0] === 'operation') {
+        if (asked.length > 1) throw new Error(`"operation" gives one operation of apply_ops and "operations" lists them: ${asked[1] === 'operation' ? 'give one of the two' : `leave "${asked[1]}" out`}.`)
+        return say(operation === undefined ? `${opsAsked()}\n\nThe fields of one operation: ${FIELDS_OF_ONE}.` : opsAsked(operation))
       }
       // The schema counts letters; the bound is of UTF-16 units, as the command line and `findConcepts` count them.
       if (search !== undefined && isTooLongToSearch(search)) throw new RangeError(SEARCH_TOO_LONG)
@@ -569,9 +585,10 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
       title: 'Apply operations',
       description:
         'Change a diagram with a batch of operations: the general tool, for everything add_shapes and connect_shapes do not cover (updating, moving, removing, layers, settings, sub-diagrams, saved views, movies) and for doing many things in one step. Returns what each operation did, with the ids it made, and any warnings.\n\n' +
-        `Rules\n${OPS_RULES.map((rule) => `- ${rule}`).join('\n')}\n\n` +
-        `Operations ("!" marks a required field)\n${opsReference()}\n\n` +
-        'When an operation is refused the answer says which one, which field and what would have been accepted, and nothing is changed: correct it and send the batch again.',
+        `Operations: ${OP_NAMES.join(', ')}.\n` +
+        `Their fields are one call away: ${FIELDS_OF_ONE}; "operations": true lists every operation in one line, after all the rules.\n\n` +
+        `Rules to know before a first batch\n${RULES_FIRST.map((rule) => `- ${rule}`).join('\n')}\n\n` +
+        'When an operation is refused the answer says which one, which field and what would have been accepted, and nothing is changed: correct it and send the batch again. "dryRun": true tries a batch and changes nothing.',
       inputSchema: z.strictObject({
         id: diagramId,
         ops: z.array(opSchema).min(1).max(MAX_OPS).describe('The operations, applied in order as one step: all of them or none.'),

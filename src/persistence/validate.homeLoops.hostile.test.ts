@@ -43,6 +43,22 @@ const DEEP = {
   g3: inner('g3', null, { h1: loop('p', 'q'), h2: loop('s0', 's1'), 'x\n': loop('q', 'p') }),
 }
 
+/** The file with a zone `zz` on its layer and, on a second layer `l_2`, a shape `up`. */
+const withZoneAndLayer = (written: string) =>
+  written
+    .replace('"nodes":{', `"nodes":{"zz":${text(shape('Z', { kind: 'zone' }))},"up":${text(shape('Up', { layerId: 'l_2' }))},`)
+    .replace('"layers":[', `"layers":[${text({ id: 'l_2', name: 'Layer 2', visible: true, locked: false, color: '#5b8cff' })},`)
+/** A loop from s0 to s1 that says this beside its colour. */
+const passing = (more: Raw): Raw => loop('s0', 's1', COLOUR, more)
+/** As many loops as a diagram keeps among 46 shapes, each with twelve written entries of which some may not stand. */
+const MANY_SHAPES = Array.from({ length: 37 }, (_, at) => `"s${at + 9}":${text(shape(`S${at + 9}`))},`).join('')
+const MANY_IDS = Array.from({ length: 46 }, (_, at) => `s${at}`)
+const MANY_LOOPS = Object.fromEntries(
+  MANY_IDS.flatMap((home) => MANY_IDS.filter((end) => end !== home).map((end) => loop(home, end, COLOUR, { out: ['s0', 's1', 's2', 's3', 's4', 's5'], back: ['s6', 's7', 'gone', 's0', 7, 's8'] })))
+    .slice(0, 2_000)
+    .map((one, at) => [`h${at}`, one]),
+)
+
 const COLOURS: unknown[] = [
   12, { r: 1 }, ['#fff'], null, true, 'c'.repeat(LONG), 'url(javascript:alert(1))', 'expression(alert(1))', 'red', '#fff', '#FFF', '#ffffff80', '#ffff',
   '#fff\n', '#fff\n</style><script>', '\n#abcdef', ' #ABCDEF ', 'auto', `#abcdef${mark(0x202e)}`, `#abcdef${mark(0xfeff)}`, `#abcdef${mark(0x2028)}`,
@@ -117,6 +133,27 @@ const FILES: Array<[name: string, written: string]> = [
   ['loops with no version', file(text({ h1: loop('s0', 's1') })).replace('"version":1,', '')],
   ['the key twice', file(text({ h1: loop('s0', 's1') }), `,"loops":${text({ h2: loop('s1', 's0') })}`)],
   ['keys that are nearly the key', file(text({ h1: loop('s0', 's1') }), ',"Loops":{},"LOOPS":1,"loops ":[]')],
+  // The shapes a loop passes on its two trips: `out` and `back`.
+  ['a list of a million shapes', file(`{"h1":{"home":"s0","end":"s1","color":"${COLOUR}","out":[${'"s2",'.repeat(999_999)}"s3"],"back":["s4"]}}`)],
+  ['an object with the keys 0 and length where a list stands', file(text({ h1: passing({ out: { 0: 's2', length: 1_000_000 }, back: { length: 4_000_000_000 } }) }))],
+  ['lists that are a text, a number, nothing, true and an object', file(text({ h1: passing({ out: 's2', back: 7 }), h2: loop('s1', 's0', COLOUR, { out: null, back: true }), h3: loop('s0', 's2', COLOUR, { out: {}, back: 'PAST' }) })).replace('"PAST"', '1e999')],
+  ['a list inside a list, and lists 10,000 deep', file(`{"h1":{"home":"s0","end":"s1","color":"${COLOUR}","out":[["s2"],"s3"],"back":${'['.repeat(10_000)}${']'.repeat(10_000)}}}`)],
+  ['entries that are an object, a number, nothing, true and a list', file(text({ h1: passing({ out: [{ id: 's2' }, 2, null, true, ['s3'], 's4'], back: [1.5, {}, 's5'] }) }))],
+  ['an entry of 100,000 letters, and entries with marks that are not seen', file(text({ h1: passing({ out: ['x'.repeat(LONG), `s2${mark(0x202e)}`, `${mark(0xfeff)}s3`, `s\n${mark(0x1b)}[31m`], back: [`s4${mark(0x200b)}`, 's5'] }) }))],
+  ['entries that every object has as a key', file(text({ h1: passing({ out: ['__proto__', 'constructor', 'toString'], back: ['hasOwnProperty', 'valueOf', 'prototype'] }) }))],
+  ['such entries where shapes have those ids', file(text({ h1: passing({ out: ['toString', 'constructor', '__proto__'], back: ['hasOwnProperty'] }) })).replace('"nodes":{', `"nodes":{${PROTOTYPE_SHAPES}`)],
+  ['a shape twice in one list and in both, the home and the end', file(text({ h1: passing({ out: ['s2', 's2', 's3', 's0', 's1'], back: ['s3', 's2', 's1', 's0', 's4'] }) }))],
+  ['a zone and a shape of another layer in a list', withZoneAndLayer(file(text({ h1: passing({ out: ['zz', 's2', 'up'], back: ['up', 'zz'] }) })))],
+  ['a home on another layer than every entry, and a zone as a home', withZoneAndLayer(file(text({ h1: loop('up', 's1', COLOUR, { out: ['s2'], back: ['s3'] }), h2: loop('zz', 's1', COLOUR, { out: ['s2', 'zz'] }) })))],
+  ['entries that name shapes of another diagram, both ways', opening(file(text({ h1: passing({ out: ['p', 's2'], back: ['q'] }) }), `,"diagrams":${text({ g1: inner('g1', null, { h1: loop('p', 'q', COLOUR, { out: ['s0', 's1'], back: ['p', 'q', 's2'] }) }) })}`))],
+  ['an entry that names a shape whose id the reader changed, and one that names the id it was given', file(text({ h1: passing({ out: ['s 9', 's_9'], back: ['s*', 's 9'] }) })).replace('"nodes":{', `"nodes":{"s 9":${text(shape('Nine'))},"s*":${text(shape('Star'))},`)],
+  ['seven in one list and five in the other', file(text({ h1: passing({ out: ['s2', 's3', 's4', 's5', 's6', 's7', 's8'], back: ['s8', 's7', 's6', 's5', 's4'] }) }))],
+  ['as many loops as a diagram keeps, each with twelve written entries', file(text(MANY_LOOPS)).replace('"nodes":{', `"nodes":{${MANY_SHAPES}`)],
+  ['the two lists on loops that are removed', file(text({ h1: loop('s0', 's0', COLOUR, { out: 7, back: ['gone'] }), h2: loop('gone', 's1', COLOUR, { out: ['s2'], back: [null] }), h3: passing({ out: ['s2'] }), h4: passing({ out: ['s3'], back: 'x' }) }))],
+  ['the lists in a list of loops with no id', file(text([passing({ out: ['s2', 'gone'] }), null, loop('s1', 's0', COLOUR, { back: ['s2', 's2'] })]))],
+  ['keys that are nearly the two keys', file(text({ h1: passing({ Out: ['s2'], OUT: ['s3'], 'out ': ['s4'], [`back${mark(0x200b)}`]: ['s5'], Back: 1, outs: [], members: ['s6'] }) }))],
+  ['each of the two keys twice in the text', file(`{"h1":{"home":"s0","end":"s1","color":"${COLOUR}","out":["s2"],"out":["s3","gone"],"back":["s4"],"back":"x"}}`)],
+  ['the two keys only through __proto__', file(`{"h1":{"home":"s0","end":"s1","color":"${COLOUR}","__proto__":{"out":["s2"],"back":["s3"]}}}`)],
 ]
 
 /** What no sentence about a file carries on, by its numbers: controls, the separators that break a line, a zero-width space, a byte-order mark and the marks that turn the direction of text. */
@@ -127,9 +164,9 @@ const OBJECT_HAD = namesOf(Object.prototype)
 const LIST_HAD = namesOf(Array.prototype)
 
 describe('hostile loops in a file', () => {
-  it('are 92 files', () => {
-    expect(FILES).toHaveLength(92)
-    expect(new Set(FILES.map(([name]) => name)).size).toBe(92)
+  it('are 112 files', () => {
+    expect(FILES).toHaveLength(112)
+    expect(new Set(FILES.map(([name]) => name)).size).toBe(112)
   })
 
   it.each(FILES)('%s: a sound drawing or a refusal, and nothing else changes', (name, written) => {
@@ -146,9 +183,21 @@ describe('hostile loops in a file', () => {
       if (diagram.loops !== undefined) expect(Object.getPrototypeOf(diagram.loops)).toBe(Object.prototype)
       for (const kept of Object.values(diagram.loops ?? {})) {
         expect(Object.getPrototypeOf(kept)).toBe(Object.prototype)
-        expect(Object.keys(kept).sort()).toEqual(['color', 'end', 'home', 'id'])
+        expect(Object.keys(kept).filter((key) => key !== 'out' && key !== 'back').sort()).toEqual(['color', 'end', 'home', 'id'])
         expect(kept.color).toMatch(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i)
         expect([kept.home, kept.end].every((id) => Object.hasOwn(diagram.nodes, id))).toBe(true)
+        // The shapes it passes: lists that are lists and never empty; six shapes at the most, each once, each a
+        // shape of the home's layer that is no zone and neither the home nor the end.
+        const lists = [kept.out, kept.back].filter((list) => list !== undefined)
+        for (const list of lists) {
+          expect(Object.getPrototypeOf(list)).toBe(Array.prototype)
+          expect(list.length).toBeGreaterThan(0)
+        }
+        const passed = lists.flat()
+        expect(passed.length).toBeLessThanOrEqual(6)
+        expect(new Set(passed).size).toBe(passed.length)
+        const fits = (id: unknown) => typeof id === 'string' && Object.hasOwn(diagram.nodes, id) && id !== kept.home && id !== kept.end && diagram.nodes[id].kind !== 'zone' && diagram.nodes[id].layerId === diagram.nodes[kept.home].layerId
+        expect(passed.filter((id) => !fits(id))).toEqual([])
       }
     }
     // What was repaired stays repaired: the file written from it reads with nothing to say and writes the same.

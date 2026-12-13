@@ -47,8 +47,11 @@ const MAX_BATCH = 200
 /** Most injected packets that may be waiting for their turn to leave. */
 const MAX_QUEUED = 4000
 
-/** A packet on a connector, as the scene draws it. */
-export interface FlowPacket {
+/**
+ * A packet on a connector, as the scene draws it. It also says the two colours that travel with it (`Traits`),
+ * for whoever asks which colour it carries (`carriedColour`).
+ */
+export interface FlowPacket extends Partial<Pick<Traits, 'mark' | 'auto'>> {
   readonly id: number
   readonly edgeId: ID
   /** Position along the connector: 0 at its start, 1 at its end. */
@@ -159,6 +162,15 @@ const TRAFFIC: Traits = { free: false, tint: null, fixedSize: null, mark: null, 
  */
 function colourOn(edge: FlowEdge, carried: Pick<Traits, 'mark' | 'tint' | 'auto'>): Color {
   return carried.mark ?? carried.tint ?? (edge.ownColor ? edge.color : (carried.auto ?? edge.color))
+}
+
+/**
+ * The colour a packet carries from where it started, whatever it wears on the connector it is on: the mark of
+ * the first marked shape it left, else Auto's colour of its starting point or the one it took as it came in
+ * from outside; null where it has neither. The list of colours above the flow's bar names it by this one.
+ */
+export function carriedColour(packet: FlowPacket): Color | null {
+  return packet.mark ?? packet.auto ?? null
 }
 
 /** The list of a packet that has not been anywhere it cannot leave (see `Flight.seen`). */

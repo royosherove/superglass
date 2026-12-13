@@ -135,6 +135,17 @@ export function sourceWearsMark(says: string | undefined): string {
 /** The same for Basic's block of marks, above the data flow's bar. */
 export const FLOW_MARKS = 'Where marked data comes from'
 
+/** The last line of Basic's block while some colours are shown alone: its press shows every colour again. */
+export const SHOW_ALL = 'Show all'
+
+/**
+ * The tip of a line of Basic's block while data flows. `shift` and `mod`: the words of those two keys on this
+ * computer, as the list of commands writes them.
+ */
+export function showOnlyTip(shift: string, mod: string): string {
+  return `Show only this colour. Hold to look. ${shift}+click or ${mod}+click for several.`
+}
+
 /** What a line of Basic's block says after the name of a shape, where data comes into the open diagram from it. */
 export const FROM_OUTSIDE = `, ${OUTSIDE_THIS_DIAGRAM}`
 

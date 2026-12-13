@@ -98,7 +98,7 @@ describe('where a connector goes in and comes out, through the MCP server', () =
     expect(fields.toInside.description).toContain('the shape of that diagram the connector goes in at, by id or label')
     // No tool was added for it: the vocabulary of apply_ops names the new operation.
     expect(tools.map((tool) => tool.name)).not.toContain('unwrap_shape')
-    expect(tools.find((tool) => tool.name === 'apply_ops')?.description).toContain('unwrapShape: unwrap a shape, the reverse of wrapShapes')
+    expect((await call('get_catalogue', { operation: 'unwrapShape' })).text).toContain('unwrapShape: unwrap a shape, the reverse of wrapShapes')
 
     expect((await call('apply_ops', { id: 'doors', ops: [{ op: 'wrapShapes', shapes: ['Build', 'Lint'], concept: 'ci-pipeline', label: 'Checks' }, { op: 'addShape', label: 'Hook', concept: 'trigger' }] })).isError).toBeFalsy()
     const connected = await call('connect_shapes', { id: 'doors', connections: [{ from: 'Hook', to: 'Checks', toInside: 'Lint' }] })

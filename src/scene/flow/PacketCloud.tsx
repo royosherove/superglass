@@ -1,11 +1,13 @@
 import { useFrame } from '@react-three/fiber'
-import { useEffect, useMemo, useRef } from 'react'
+import { useCallback, useEffect, useMemo, useRef } from 'react'
 import { Vector3 } from 'three'
 import type { Camera, OrthographicCamera, PerspectiveCamera } from 'three'
 import type { RoutedEdge } from '../../geometry/routeTypes'
 import { isDark } from '../../model/colors'
-import type { ArchDocument, ID } from '../../model/types'
-import { flowEngine, reportUnseenPackets } from '../../sim/simStore'
+import type { ArchDocument, Color, ID } from '../../model/types'
+import { colourShown, shownOnStage, someShownAlone } from '../../sim/shownAlone'
+import type { ShownAlone } from '../../sim/shownAlone'
+import { flowEngine, reportPacketsNotShown, reportUnseenPackets } from '../../sim/simStore'
 import { useDoc } from '../../store/docStore'
 import { drawnRoutes } from '../handles/carried'
 import { createConnectorFades, createLayerWatch, unseenDwelling, watchLayers } from './layerFade'
@@ -42,6 +44,8 @@ interface Drawn {
   background: string
   /** The camera the buffers were written for: position, viewing direction, lens, projection. */
   camera: Float64Array
+  /** Which colours were shown alone when the buffers were written. */
+  alone: ShownAlone
 }
 
 type Triple = [number, number, number]
@@ -129,7 +133,9 @@ function PacketMeshes({ capacity }: { capacity: number }) {
   const meshes = useMemo(() => createPacketMeshes(capacity), [capacity])
   useEffect(() => () => meshes.dispose(), [meshes])
 
-  const drawn = useRef<Drawn>({ revision: -1, routes: null, background: '', camera: new Float64Array(8) })
+  const drawn = useRef<Drawn>({ revision: -1, routes: null, background: '', camera: new Float64Array(8), alone: shownOnStage() })
+  // Asked once for each packet in view while some colours are shown alone. Made once: a frame makes nothing new for it.
+  const shows = useCallback((carried: Color | null) => colourShown(carried, drawn.current.alone), [])
   // Scratch, filled in afresh on every frame that rewrites the buffers.
   const scratch = useRef(emptyScratch())
   // How far the placement of packets has got on its way to what the camera asks for (see `planShare`).
@@ -146,6 +152,7 @@ function PacketMeshes({ capacity }: { capacity: number }) {
     const background = doc.settings.background
     const last = drawn.current
     const look = scratch.current
+    const alone = shownOnStage()
     const moved = readCamera(camera, size.height, look.view, last.camera)
     // By plan or by true distance: wherever the camera wants it, reached at a glide while there is anything
     // to glide (with nothing on the connectors, or on the very first frame, it is simply there).
@@ -166,6 +173,8 @@ function PacketMeshes({ capacity }: { capacity: number }) {
       (packets.length === 0 || (!moved && !gliding)) &&
       !faded &&
       last.revision === flowEngine.revision &&
+      // A press on the list of colours is drawn in the next frame, also while the run is paused.
+      last.alone === alone &&
       last.routes === routes &&
       last.background === background
     ) {
@@ -178,6 +187,8 @@ function PacketMeshes({ capacity }: { capacity: number }) {
     fades.begin(doc)
     look.fade = layers.current.plain ? null : fades.read
     last.revision = flowEngine.revision
+    last.alone = alone
+    look.shows = someShownAlone(alone) ? shows : undefined
     last.routes = routes
     last.background = background
     const counts = writePackets(packets, routes, flowEngine.topology, look, meshes.buffers)
@@ -186,6 +197,7 @@ function PacketMeshes({ capacity }: { capacity: number }) {
     // as if it could: the ones left out just now, and the ones dwelling in shapes on the same layers.
     const inShapes = look.fade ? unseenDwelling(doc, flowEngine.dwelling(dwelling)) : 0
     reportUnseenPackets(counts.unseen + inShapes)
+    reportPacketsNotShown(counts.notShown ?? 0)
   }, -1)
 
   return (

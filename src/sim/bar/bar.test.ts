@@ -253,3 +253,24 @@ describe('feedExample', () => {
     expect(example.json).toBe('{ "from": "A", "to": "B" }')
   })
 })
+
+describe('the readout while some colours are shown alone', () => {
+  const playing = stats({ moving: 12, inFlight: 12, delivered: 3, emitted: 15, throughput: 1 })
+
+  it('says beside the count, in few words, how many of the dots are in colours that are not shown', () => {
+    expect(flowReadout(true, { ...playing, notShown: 8 })).toBe('12 moving, 8 in hidden colours, 3 delivered, 1.0 per second')
+    expect(flowReadout(true, { ...playing, notShown: 12 })).toBe('12 moving, all in hidden colours, 3 delivered, 1.0 per second')
+    expect(flowReadout(true, { ...playing, moving: 1, notShown: 1 })).toBe('1 moving, in a hidden colour, 3 delivered, 1.0 per second')
+    expect(flowReadout(false, stats({ inFlight: 8, delivered: 2, emitted: 10, notShown: 3 }))).toBe('Paused with 8 on the way, 3 in hidden colours, 2 delivered')
+  })
+
+  it('says it after the dots on layers out of view, each counted once', () => {
+    expect(flowReadout(true, { ...playing, unseen: 2, notShown: 5 })).toBe('12 moving, 2 of them on layers out of view, 5 in hidden colours, 3 delivered, 1.0 per second')
+  })
+
+  it('says the sentence of every day while every colour is shown', () => {
+    expect(flowReadout(true, { ...playing, notShown: 0 })).toBe('12 moving, 3 delivered, 1.0 per second')
+    expect(flowReadout(true, playing)).toBe('12 moving, 3 delivered, 1.0 per second')
+    expect(flowReadout(false, stats({ delivered: 5, emitted: 5, notShown: 2 }))).toBe('5 delivered')
+  })
+})

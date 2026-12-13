@@ -278,8 +278,7 @@ describe('the five factory tools take what the specification gives them, and no 
     const outline = (await call('get_diagram', { id: 'opens-here' })).text
     expect(outline).toContain('Saved views: "Overview" (v1, start view)')
     expect(outline).toContain('  Saved views: "Close" (v2, start view)')
-    const { tools } = await client.listTools()
-    expect(tools.find((tool) => tool.name === 'apply_ops')?.description).toContain('start: true')
+    expect((await call('get_catalogue', { operation: 'saveView' })).text).toContain('start: true')
   })
 })
 

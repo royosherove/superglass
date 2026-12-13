@@ -136,11 +136,13 @@ describe('what the server tells a model', () => {
     expect(byName.apply_ops.inputSchema.required).toEqual(['id', 'ops'])
   })
 
-  it('apply_ops carries the whole operation vocabulary', async () => {
+  it('apply_ops names every operation, and get_catalogue carries the whole operation vocabulary', async () => {
     const apply = await toolNamed('apply_ops')
     for (const doc of OPS) {
-      expect(apply.description).toContain(`${doc.op}: ${doc.does}.`)
-      expect(apply.description).toContain(JSON.stringify(doc.example))
+      expect(apply.description).toContain(doc.op)
+      const whole = (await call('get_catalogue', { operation: doc.op })).text
+      expect(whole).toContain(`${doc.op}: ${doc.does}.`)
+      expect(whole).toContain(JSON.stringify(doc.example))
     }
     const { items } = apply.inputSchema.properties.ops as { items: { properties: { op: { enum: string[] } }; required: string[] } }
     expect(items.properties.op.enum).toEqual([...OP_NAMES])

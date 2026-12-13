@@ -149,13 +149,15 @@ describe('an agent is told that parts exist, where it reads first', () => {
     expect(lines[at + 1]).toContain('A flat drawing is "artSvg".')
   })
 
-  it('add_shapes says what each part takes, and names the field in its schema; apply_ops names it under both operations', async () => {
-    const tools = await toolsOfMcp(await freshWorkspace())
+  it('add_shapes says what each part takes, and names the field in its schema; get_catalogue names it under both operations', async () => {
+    const dir = await freshWorkspace()
+    const tools = await toolsOfMcp(dir)
     const add = tools.find((tool) => tool.name === 'add_shapes')!
     expect(add.description).toContain('"parts" makes a shape of your own that stands in 3D, in place of a concept: box "size" [width, height, depth]; cylinder and cone [across, height]; sphere [across]; rod has "from", "to", "width" and no "at"')
     expect(add.inputSchema.properties?.shapes.items.properties.parts.description).toContain('{ "superglass": "shape/1", "parts": [ … ] }')
-    const apply = tools.find((tool) => tool.name === 'apply_ops')!.description ?? ''
-    expect(apply).toContain('parts (a shape of your own that stands in 3D, in place of a concept and a kind')
-    expect(apply).toContain('parts (new parts for ONE shape that is a picture or a figure of its own')
+    // The fields of an operation are asked of no diagram: the id that the kit adds is left out.
+    const fieldsOf = async (operation: string): Promise<string> => (await byMcp(dir, { tool: 'get_catalogue', args: { id: undefined, operation } })).text
+    expect(await fieldsOf('addShape')).toContain('parts (a shape of your own that stands in 3D, in place of a concept and a kind')
+    expect(await fieldsOf('updateShape')).toContain('parts (new parts for ONE shape that is a picture or a figure of its own')
   })
 })

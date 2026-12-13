@@ -98,6 +98,33 @@ describe('the standing instructions put the rule of acting at once first', () =>
   })
 })
 
+describe('the standing instructions say how a turn ends', () => {
+  const answer = part('How you answer')
+
+  it('never in silence: every turn ends with words to the person, also a turn that only tried things and changed nothing', () => {
+    expect(answer.at(-1)).toBe('- Never end a turn in silence. Every turn ends with words to the person: what you did, by the names on the shapes, or what could not be done and why in one sentence, and what the person can do about it. That holds also when the turn only tried things (a dry run, a refused batch) and changed nothing.')
+    expect(prompt).not.toContain('- If something could not be done, say what and why in one sentence')
+  })
+
+  it('what was built is read back once: after a whole new drawing, phases, a story or a movie, and after no other ask', () => {
+    expect(answer[2]).toBe('- One thing is read back. After a whole new drawing, and after you made phases, a story or a movie, read the result once (get_diagram: the context block was written before your changes) and hold it against what was asked, before you say that it is done; say in your answer what differs. It is the one exception to "read nothing back": any other ask ends as "Act at once" says, in one line.')
+    expect(toolsNamed(answer[2])).toEqual(['get_diagram'])
+    expect(prompt.split('read the result once')).toHaveLength(2)
+  })
+
+  it('keep the read-back out of "Act at once", which no longer calls a whole new drawing the one ask that gets more', () => {
+    const actAtOnce = part('Act at once')
+    expect(actAtOnce[5].startsWith('- A whole new drawing ("draw a factory for…", "draw what happens inside…") gets more: one batch that ends with the operation layout')).toBe(true)
+    expect(actAtOnce.join('\n')).not.toContain('get_diagram')
+    expect(actAtOnce[3]).toContain('read nothing back')
+  })
+
+  it('take no drawing: no word of a diagram can stand in them', () => {
+    expect(systemPrompt.length).toBe(0)
+    expect(systemPrompt()).toBe(prompt)
+  })
+})
+
 /** What each sentence that ordered work nobody asked for said, and what stands in its place (null: struck, the first part says it). */
 const TURNED: ReadonlyArray<readonly [was: string, is: string | null]> = [
   ['Read more with get_diagram when you need the detail', 'Read more (get_diagram) only for what the block does not hold: a diagram that is not on the stage, or the rest of an outline the block says is cut.'],

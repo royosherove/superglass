@@ -1,5 +1,4 @@
 import type { Color, ID } from '../../model/types'
-import { allComingIn } from '../../sim/comesIn'
 import { flowStandsDown, syncFlowTopology } from '../../sim/runtime'
 import type { BroughtIn, FlowTopology } from '../../sim/topology'
 import { useDoc } from '../../store/docStore'
@@ -13,7 +12,7 @@ import { useUI } from '../../store/uiStore'
  */
 
 /** The graph of the data flow as the stage plays it, read anew whenever what it is built from changes; null where the flow stands down. */
-function useFlowGraph(): FlowTopology | null {
+export function useFlowGraph(): FlowTopology | null {
   // A connector that is drawn or removed, a layer that is hidden, a role that turns and "show only" each make
   // or unmake a starting point: the whole document and the shapes on the stage are listened to, not the shapes alone.
   useDoc((s) => s.doc)
@@ -28,24 +27,8 @@ export function useAutoColour(): (id: ID) => Color | null {
   return (id) => graph?.nodes.get(id)?.auto ?? null
 }
 
-/** The colours that come into the open diagram from outside, each with the shape it is from, in the order of the block of the diagram above. */
-export function useComesIn(): BroughtIn[] {
-  const graph = useFlowGraph()
-  return graph === null ? [] : allComingIn(graph)
-}
-
 /** Asks which colours come in from outside at a shape: none where it is no starting point at which data comes in. */
 export function useComesInAt(): (id: ID) => readonly BroughtIn[] {
   const graph = useFlowGraph()
   return (id) => graph?.comesIn?.get(id) ?? []
-}
-
-/** The starting points that Auto colours, in the order of the document, each with its colour. */
-export function useAutoStarts(): Array<{ id: ID; color: Color }> {
-  const graph = useFlowGraph()
-  if (graph === null) return []
-  return graph.sources.flatMap((id) => {
-    const color = graph.nodes.get(id)?.auto
-    return color ? [{ id, color }] : []
-  })
 }

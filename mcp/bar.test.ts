@@ -74,7 +74,6 @@ describe('a bar as an end, through the MCP server', () => {
     const refused = await call('apply_ops', { id: 'ends', ops: [{ op: 'updateConnector', connector: 'e1', style: { arrowEnd: 'bars' } }] })
     expect(refused.isError).toBe(true)
     expect(refused.text).toContain('"style.arrowEnd" must be one of "none", "arrow", "dot", "bar", not "bars". Did you mean "bar"?')
-    const tool = (await client.listTools()).tools.find((one) => one.name === 'apply_ops')
-    expect(tool?.description).toContain('arrowStart, arrowEnd: none|arrow|dot|bar (a short line across the end)')
+    expect((await call('get_catalogue', { operation: 'updateConnector' })).text).toContain('arrowStart, arrowEnd: none|arrow|dot|bar (a short line across the end)')
   })
 })

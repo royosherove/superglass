@@ -1,6 +1,7 @@
 import type { RoutedEdge } from '../../geometry/routeTypes'
 import { parseHex } from '../../model/colors'
-import type { ID } from '../../model/types'
+import type { Color, ID } from '../../model/types'
+import { carriedColour } from '../../sim/engine'
 import type { FlowPacket } from '../../sim/engine'
 import type { FlowTopology } from '../../sim/topology'
 import { createConnectorFade, FAINTEST } from './flowFade'
@@ -66,6 +67,11 @@ export interface PacketLook {
   fade: ((edgeId: ID, out: ConnectorFade) => void) | null
   /** The camera, or null to draw every packet at its true size. */
   view: PacketView | null
+  /**
+   * Says whether a packet that carries this colour is drawn, while some colours are shown alone
+   * (sim/shownAlone.ts). Absent while every colour is shown.
+   */
+  shows?: (carried: Color | null) => boolean
 }
 
 export interface DrawCounts {
@@ -75,6 +81,8 @@ export interface DrawCounts {
   faint: number
   /** Packets left out because where they are is not drawn: a layer that is out of focus or not revealed yet. */
   unseen: number
+  /** Packets left out because their colour is not one of those shown alone. Absent while every colour is shown. */
+  notShown?: number
 }
 
 /** Trail sprites behind each packet when there is room for all of them. */
@@ -222,7 +230,8 @@ function locate(table: RouteTable, flat: RouteTable | null, plan: number, t: num
 /**
  * Fills `buffers` from the packets and returns how many spheres and glow sprites to draw.
  * Packets whose connector has no route (or more packets than the buffers hold) are left out; so are the ones
- * that are where nothing is drawn, which are counted as `unseen`.
+ * that are where nothing is drawn, which are counted as `unseen`, and after them the ones whose colour is not
+ * shown (`look.shows`), which are counted as `notShown`: no sphere, no glow and no trail.
  */
 export function writePackets(
   packets: readonly FlowPacket[],
@@ -244,6 +253,7 @@ export function writePackets(
   let glows = 0
   let faint = 0
   let unseen = 0
+  let notShown = 0
 
   let edgeId: ID | null = null
   let table: RouteTable | null = null
@@ -309,6 +319,10 @@ export function writePackets(
         unseen++
         continue
       }
+    }
+    if (look.shows && !look.shows(carriedColour(packet))) {
+      notShown++
+      continue
     }
 
     let size = packet.size
@@ -397,5 +411,5 @@ export function writePackets(
       glows++
     }
   }
-  return { spheres, glows, faint, unseen }
+  return look.shows ? { spheres, glows, faint, unseen, notShown } : { spheres, glows, faint, unseen }
 }

@@ -362,6 +362,10 @@ export interface HomeLoop {
   end: ID
   /** Its own colour, the same in every view: never 'auto'. */
   color: Color
+  /** The shapes it passes on its trip from its home to its end, in the order it meets them. Left out when there is none. */
+  out?: ID[]
+  /** The shapes it passes on its trip from its end back to its home, in the order it meets them. Left out when there is none. */
+  back?: ID[]
 }
 
 /** What can be changed of a loop that is there. */

@@ -108,9 +108,8 @@ describe('where a label stands along its line, through the MCP server', () => {
     expect('labelAlong' in (await edge('placed'))).toBe(false)
   })
 
-  it('apply_ops describes the field on connect and on updateConnector', async () => {
-    const tool = (await client.listTools()).tools.find((one) => one.name === 'apply_ops')
-    expect(tool?.description).toContain('from!, to!, label, labelAlong: 0..1 (where the label stands along the line: 0 its start, 1 its end; left out: where the router puts it)')
-    expect(tool?.description).toContain('label, labelAlong: 0..1 (as in connect; null gives the label\'s place back to the router)')
+  it('get_catalogue describes the field on connect and on updateConnector', async () => {
+    expect((await call('get_catalogue', { operation: 'connect' })).text).toContain('from!, to!, label, labelAlong: 0..1 (where the label stands along the line: 0 its start, 1 its end; left out: where the router puts it)')
+    expect((await call('get_catalogue', { operation: 'updateConnector' })).text).toContain('label, labelAlong: 0..1 (as in connect; null gives the label\'s place back to the router)')
   })
 })

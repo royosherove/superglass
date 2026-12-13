@@ -450,3 +450,51 @@ describe('sizing', () => {
     expect(linearColor('#bc8080')[0]).toBeCloseTo(0.5029, 3)
   })
 })
+
+describe('writePackets, while some colours are shown alone', () => {
+  const RIDER = '#9178ff'
+  const MECHANIC = '#ff4b00'
+  /** Two dots that carry Rider's colour and one that carries Mechanic's; the last wears another colour than it carries. */
+  const crowd = [packet({ id: 1, t: 0.2, color: RIDER, auto: RIDER }), packet({ id: 2, t: 0.5, color: MECHANIC, auto: MECHANIC }), packet({ id: 3, t: 0.8, color: '#ffffff', auto: RIDER, mark: null })]
+  const only = (colour: string) => (carried: string | null) => carried === colour
+
+  it('writes what it writes without it, dot for dot, where every colour is shown', () => {
+    const plain = createPacketBuffers(64)
+    const asked = createPacketBuffers(64)
+    const counts = writePackets(crowd, routes, topology, dark, plain)
+    expect(writePackets(crowd, routes, topology, { ...dark, shows: () => true }, asked)).toEqual({ ...counts, notShown: 0 })
+    expect(asked).toEqual(plain)
+    expect(counts).toEqual({ spheres: 3, glows: 3 * (1 + MAX_TRAIL), faint: 0, unseen: 0 })
+  })
+
+  it('leaves a dot of another colour out, with its glow and its trail, and counts it', () => {
+    const buffers = createPacketBuffers(64)
+    const counts = writePackets(crowd, routes, topology, { ...dark, shows: only(RIDER) }, buffers)
+    expect(counts).toEqual({ spheres: 2, glows: 2 * (1 + MAX_TRAIL), faint: 0, unseen: 0, notShown: 1 })
+    expect([sphere(buffers, 0).x, sphere(buffers, 1).x]).toEqual([expect.closeTo(48), expect.closeTo(192)])
+  })
+
+  it('goes by the colour a dot carries, not by the one it wears on its connector', () => {
+    const buffers = createPacketBuffers(64)
+    expect(writePackets(crowd, routes, topology, { ...dark, shows: only('#ffffff') }, buffers)).toMatchObject({ spheres: 0, notShown: 3 })
+    expect(writePackets([packet({ mark: MECHANIC, auto: RIDER })], routes, topology, { ...dark, shows: only(MECHANIC) }, buffers)).toMatchObject({ spheres: 1, notShown: 0 })
+    expect(writePackets([packet()], routes, topology, { ...dark, shows: only(RIDER) }, buffers)).toMatchObject({ spheres: 0, notShown: 1 })
+  })
+
+  it('counts a dot on a layer out of view there and not a second time', () => {
+    const buffers = createPacketBuffers(64)
+    const look = { ...dark, fade: fadeTo(() => [0, 0]), shows: only(RIDER) }
+    expect(writePackets(crowd, routes, topology, look, buffers)).toEqual({ spheres: 0, glows: 0, faint: 0, unseen: 3, notShown: 0 })
+  })
+
+  it('asks once for each dot in view and makes nothing more for a frame', () => {
+    const buffers = createPacketBuffers(64)
+    let asked = 0
+    const shows = (carried: string | null) => {
+      asked++
+      return carried === RIDER
+    }
+    writePackets(crowd, routes, topology, { ...dark, shows }, buffers)
+    expect(asked).toBe(crowd.length)
+  })
+})

@@ -12,16 +12,33 @@ export function formatRate(perSecond: number): string {
 }
 
 type ReadoutStats = Pick<SimStats, 'moving' | 'inFlight' | 'delivered' | 'emitted' | 'throughput'> &
-  Partial<Pick<SimStats, 'unseen' | 'atLimit' | 'looped'>>
+  Partial<Pick<SimStats, 'unseen' | 'notShown' | 'atLimit' | 'looped'>>
 
+/** Where packets are that the stage does not draw: said of the one, of all of them, or of so many of them. */
+interface Apart {
+  one: string
+  all: string
+  some: string
+}
+
+/** The stage does not draw the flow on layers that are out of focus or not revealed yet. */
+const OUT_OF_VIEW: Apart = { one: 'on a layer out of view', all: 'all on layers out of view', some: 'of them on layers out of view' }
 /**
- * Says how many of `total` packets cannot be seen: the stage does not draw the flow on layers that are out of
- * focus or not revealed yet, and the readout must not count those as if they were on show.
+ * Nor the packets of the other colours while some colours are shown alone (../shownAlone.ts). In few words: a
+ * line that breaks in two moves the list of colours above it away from the pointer that pressed a line of it.
  */
-function outOfView(unseen: number | undefined, total: number): string {
-  if (!unseen || unseen <= 0 || total <= 0) return ''
-  if (unseen >= total) return total === 1 ? ', on a layer out of view' : ', all on layers out of view'
-  return `, ${whole.format(unseen)} of them on layers out of view`
+const NOT_SHOWN: Apart = { one: 'in a hidden colour', all: 'all in hidden colours', some: 'in hidden colours' }
+
+/** Says how many of `total` packets cannot be seen, so that the readout does not count those as if they were on show. */
+function notDrawn(count: number | undefined, total: number, where: Apart): string {
+  if (!count || count <= 0 || total <= 0) return ''
+  if (count >= total) return `, ${total === 1 ? where.one : where.all}`
+  return `, ${whole.format(count)} ${where.some}`
+}
+
+/** Both remarks about the packets among `total` that the stage does not draw. */
+function unseenOf(stats: ReadoutStats, total: number): string {
+  return notDrawn(stats.unseen, total, OUT_OF_VIEW) + notDrawn(stats.notShown, total, NOT_SHOWN)
 }
 
 /** Packets that went round and round a loop with no way out, and were stopped. */
@@ -38,13 +55,13 @@ export function flowReadout(playing: boolean, stats: ReadoutStats): string | nul
   if (playing || stats.moving > 0) {
     const moving = whole.format(stats.moving)
     const delivered = whole.format(stats.delivered)
-    const unseen = outOfView(stats.unseen, stats.moving)
+    const unseen = unseenOf(stats, stats.moving)
     // The limit holds traffic back without a trace on the stage, so the readout is where it has to be said.
     const limit = stats.atLimit ? ', at the packet limit' : ''
     return `${moving} moving${unseen}, ${delivered} delivered, ${formatRate(stats.throughput)} per second${limit}${loops}`
   }
   if (stats.inFlight > 0) {
-    const unseen = outOfView(stats.unseen, stats.inFlight)
+    const unseen = unseenOf(stats, stats.inFlight)
     return `Paused with ${whole.format(stats.inFlight)} on the way${unseen}, ${whole.format(stats.delivered)} delivered${loops}`
   }
   if (stats.emitted > 0 || stats.delivered > 0) return `${whole.format(stats.delivered)} delivered${loops}`

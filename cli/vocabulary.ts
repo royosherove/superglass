@@ -1,12 +1,13 @@
 import type { OpName } from '../src/api'
 import { EXPLANATION_MOST } from '../src/api/explanationField'
+import { didYouMean, LONGEST_SHOWN, show } from '../src/api/fields'
 import { LOOP_LOGIC_KINDS } from '../src/model/loopLogic'
 import { PARTS_MARK } from '../src/solid/words'
 
 /**
- * The operation vocabulary, written out once for readers: `superglass apply --help` prints it and the MCP server's
- * `apply_ops` tool carries it in its description. docs/api.md is the full reference; `applyOps` in src/api is
- * what actually reads an operation.
+ * The operation vocabulary, written out once for readers: `superglass apply --help` prints it whole, and the MCP
+ * server's `get_catalogue` answers it a piece at a time (`opsAsked`), since an agent program cuts a long tool
+ * description off. docs/api.md is the full reference; `applyOps` in src/api is what actually reads an operation.
  *
  * vocabulary.test.ts holds this table to the implementation: every operation is here, every field listed is
  * one the operation reads and none is missing, and every example applies.
@@ -328,13 +329,23 @@ export const OPS_RULES = [
   'To try a change without changing the drawing, add a what-if to the scenario (setScenario "addWhatIf": a name and changes, or a ready-made one by "preset") and run the scenario with it; adoptWhatIf writes a what-if into the drawing. "whatIfs" replaces the whole list: use it only to give the list anew, with the ones it has.',
 ] as const
 
+/** One operation as text: what it does, its fields and one example. */
+const opEntry = (doc: OpDoc, indent: string): string[] => [`${indent}${doc.op}: ${doc.does}.`, `${indent}  ${doc.signature}`, `${indent}  ${JSON.stringify(doc.example)}`]
+
 /** The vocabulary as text: one entry per operation, with its fields and one example. */
 export function opsReference(indent = ''): string {
-  const lines: string[] = []
-  for (const doc of OPS) {
-    lines.push(`${indent}${doc.op}: ${doc.does}.`)
-    lines.push(`${indent}  ${doc.signature}`)
-    lines.push(`${indent}  ${JSON.stringify(doc.example)}`)
-  }
-  return lines.join('\n')
+  return OPS.flatMap((doc) => opEntry(doc, indent)).join('\n')
+}
+
+/**
+ * The vocabulary a piece at a time. With no name: the rules, then every operation in one line. With the name of
+ * an operation: that operation whole, as `opsReference` writes it. A name that is no operation is refused as
+ * `applyOps` refuses it, with the nearest name and the names there are; the name is shown cut and in quotes.
+ */
+export function opsAsked(name?: string): string {
+  if (name === undefined) return `Rules\n${OPS_RULES.map((rule) => `- ${rule}`).join('\n')}\n\nOperations\n${OPS.map((doc) => `${doc.op}: ${doc.does}.`).join('\n')}`
+  const doc = OPS.find((one) => one.op === name)
+  const names = OPS.map((one) => one.op)
+  if (doc === undefined) throw new Error(`There is no operation called ${show(name)}.${name.length > LONGEST_SHOWN ? '' : didYouMean(name, names)} Operations: ${names.join(', ')}.`)
+  return opEntry(doc, '').join('\n')
 }
