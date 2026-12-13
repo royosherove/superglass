@@ -216,7 +216,8 @@ export const EXPORT_DRAWS_AT_MOST = 50_000
  * The most that the server works on laying out the pages of one SVG file or one PowerPoint deck, in milliseconds
  * of this process's own work: its processor time, which a busy machine stretches far less than the time on the
  * wall. It is counted from the first time the laying out asks until its pages are counted. Nothing else is
- * under it: not the pictures of shapes of parts, which an SVG draws before its laying out and a deck after it,
+ * under it: not the pictures of shapes of parts, which an SVG draws before its laying out and a deck after it
+ * (`EXPORT_PAINTS_AT_MOST` bounds those by their count),
  * and not the writing of the file, of which `EXPORT_DRAWS_AT_MOST` bounds the count of shapes and lines but not
  * the artwork of a shape nor those pictures. Measured on a busy machine: a deck just under the count's bound is laid
  * out in 2.5 seconds of work and an SVG just under it (17,000 connectors among 400 shapes) in 7.5 to 9.5, so
@@ -227,6 +228,19 @@ export const EXPORT_DRAWS_AT_MOST = 50_000
  * timed.
  */
 export const EXPORT_LAYS_OUT_AT_MOST_MS = 15_000
+
+/**
+ * The most that the pictures of the shapes made of parts of one SVG file or one PowerPoint deck may count, in
+ * the count of `picturesCounted` (src/export/flat/solid.ts): each different picture once, and a picture on a
+ * long base for as many usual pictures as its sheet holds. Each such picture is a PNG that the server paints
+ * itself, before an SVG is laid out and after a deck is counted, and no other bound is over them. Measured on a
+ * busy machine: 500 different figures of three parts are painted in 5 to 6 seconds of work (an SVG of 0.6 MB, a
+ * deck of 1.5 MB), a third of the time that the laying out has, and 2,000 in 13 to 14; one picture on a base a
+ * thousand times as wide as deep took 1.3 seconds and 300 MB of memory, and a file may say a base a hundred
+ * times as long as that. Nothing moves the bound: no variable, option or flag. The app's own export is painted
+ * by a person's browser and is not counted.
+ */
+export const EXPORT_PAINTS_AT_MOST = 500
 
 /** The two kinds of file that the server draws in Node: how each is named and what its pages are called. */
 const DRAWN_IN_NODE = { svg: { name: 'SVG', pages: 'picture' }, pptx: { name: 'PowerPoint', pages: 'slides' } } as const
@@ -260,6 +274,18 @@ export function laidOutWithinBound(kind: keyof typeof DRAWN_IN_NODE, worked: num
   const { name, pages } = DRAWN_IN_NODE[kind]
   const took = `laying out its ${pages} took more than ${formatCount(EXPORT_LAYS_OUT_AT_MOST_MS / 1000)} seconds of work`
   throw new ExportError(alone ? `This drawing is too large to export as ${name} here: ${took}. Try one diagram inside it, or export it in the app.` : `${tooLargeAs(kind)}: ${took}, and the server stops there. ${EXPORT_LESS}`)
+}
+
+/**
+ * Refuses an SVG or a deck whose pictures of shapes made of parts count more than `EXPORT_PAINTS_AT_MOST`: the
+ * one place that decides, and the one sentence. It is asked before one picture is painted. A count that is no
+ * number (a picture whose sheet has no size) is refused too. The sentence names nothing of the drawing itself.
+ * @throws ExportError
+ */
+export function picturesWithinBound(kind: keyof typeof DRAWN_IN_NODE, count: number): void {
+  if (count <= EXPORT_PAINTS_AT_MOST) return
+  const counted = Number.isFinite(count) ? formatCount(count) : 'more than can be counted'
+  throw new ExportError(`${tooLargeAs(kind)}: the pictures of its shapes made of parts count ${counted}, and the server draws ${formatCount(EXPORT_PAINTS_AT_MOST)} at the most. ${EXPORT_LESS}`)
 }
 
 /** The work that this process has done so far, in milliseconds: the processor time of all its threads, which stands still while the process waits. */
@@ -851,20 +877,24 @@ export class Exporter {
     // Nothing is drawn with an official picture's square that lacks its sign: here the pictures are a file beside this one.
     await loadOfficialArt()
     if (format === 'svg') {
-      const { heldBySvg, loadSvgFonts, renderSvg, solidPictures } = await import('../src/export/svg')
+      const { heldBySvg, loadSvgFonts, picturesCounted, renderSvg, shapesOfSvg, solidPictures } = await import('../src/export/svg')
       drawnWithinBound('svg', heldBySvg(doc, { layerIds }), 'holds')
+      // The pictures of the shapes that are drawn, and of no other: counted before one is painted.
+      const drawn = shapesOfSvg(doc, { layerIds })
+      picturesWithinBound('svg', picturesCounted(drawn, EXPORT_PAINTS_AT_MOST))
       const beforeDrawing = (drawn: number): void => drawnWithinBound('svg', drawn, 'draws')
       const embedFont = options.embedFont !== false
       if (embedFont) await loadSvgFonts()
       const wanted = text(options.background)
       const background = wanted === 'transparent' ? null : wanted === 'document' ? undefined : wanted
-      const { svg } = renderSvg(doc, { layerIds, background, embedFont, solidPictures: await solidPictures(doc), padding: number(options.padding), scale: number(options.scale), beforeDrawing, whileWorking: whileWorking('svg') })
+      const { svg } = renderSvg(doc, { layerIds, background, embedFont, solidPictures: await solidPictures(doc, drawn), padding: number(options.padding), scale: number(options.scale), beforeDrawing, whileWorking: whileWorking('svg') })
       return new TextEncoder().encode(svg)
     }
-    const { buildPptx, heldByDeck } = await import('../src/export/pptx')
+    const { buildPptx, heldByDeck, picturesCounted, shapesOfDeck } = await import('../src/export/pptx')
     // The same option the browser path passes on, so a deck is the same wherever it is rendered.
     const includeSubDiagrams = typeof options.includeSubDiagrams === 'boolean' ? options.includeSubDiagrams : undefined
     drawnWithinBound('pptx', heldByDeck(doc, { layerIds, includeSubDiagrams }), 'holds')
+    picturesWithinBound('pptx', picturesCounted(shapesOfDeck(doc, { layerIds, includeSubDiagrams }), EXPORT_PAINTS_AT_MOST))
     const blob = await buildPptx(doc, {
       layerIds,
       perLayer: typeof options.perLayer === 'boolean' ? options.perLayer : undefined,

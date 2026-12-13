@@ -20,11 +20,13 @@ import { parseHex } from '../../model/colors'
 import { allNodes } from '../../model/diagrams'
 import type { ArchDocument, Color, NodeItem, Size3 } from '../../model/types'
 import { bodyModel, bodyParts } from '../../solid/body'
-import { frontPicture } from '../../solid/front'
+import { FRONT_PIXELS, frontPicture } from '../../solid/front'
+import type { SolidArrays } from '../../solid/build'
 import type { FrontPicture } from '../../solid/front'
 import type { ModelBody, ModelPicture } from '../../solid/model'
 import { readParts, writeParts } from '../../solid/parts'
 import { frontFit, solidOf } from '../../solid/solid'
+import type { BodyBox } from '../../solid/solid'
 import { byteOfLight, LIGHT_OF_BYTE } from '../light'
 import { modelsInHand } from '../modelsInHand'
 import { encodePng } from './artRaster'
@@ -109,27 +111,79 @@ export function shownPicture(href: string, pictures: ReadonlyMap<string, string 
   return href.startsWith(KEY) ? null : asTheAppWrites(href)
 }
 
-/** The PNG of a solid's front on its base, as a data URL, by the key of `solidMark`. Null for a `href` that is no such key. */
-export async function solidPicture(href: string): Promise<string | null> {
+/** What a key of `solidMark` says: the solid of its parts, the fill and the base it stands on. Null for a `href` that is no such key, and for parts that build no solid. */
+function standingOf(href: string): { solid: SolidArrays; fill: Color; base: Size3 } | null {
   if (!href.startsWith(KEY)) return null
   const [size, fill, ...text] = href.slice(KEY.length).split('|')
   const [width, depth, height] = size.split(',').map(Number)
   const read = readParts(text.join('|'))
   const built = read.ok ? solidOf(read.parts) : null
-  if (!built?.ok) return null
-  const { solid } = built
-  // The base in the solid's own units: the picture lies in the middle of it, see-through round the figure.
-  const scale = frontFit(solid, { width, depth, height })
-  return pngUrl(centred(frontPicture(solid, fill), solid.width, width / scale, depth / scale))
+  return built?.ok ? { solid: built.solid, fill, base: { width, depth, height } } : null
+}
+
+/** A shape's base in its solid's own units: the picture lies in the middle of it, see-through round the figure. */
+function baseInUnits(solid: BodyBox, base: Size3): { width: number; depth: number } {
+  const scale = frontFit(solid, base)
+  return { width: base.width / scale, depth: base.depth / scale }
+}
+
+/** The PNG of a solid's front on its base, as a data URL, by the key of `solidMark`. Null for a `href` that is no such key. */
+export async function solidPicture(href: string): Promise<string | null> {
+  const standing = standingOf(href)
+  if (!standing) return null
+  const { solid, fill, base } = standing
+  const { width, depth } = baseInUnits(solid, base)
+  return pngUrl(centred(frontPicture(solid, fill), solid.width, width, depth))
+}
+
+/** The pixels of a solid's front picture before it is painted: as the painter reckons them (`paintFront` of src/solid/front.ts). */
+function frontPixels(solid: BodyBox): Sheet {
+  const perUnit = FRONT_PIXELS / Math.max(solid.width, solid.height)
+  return { width: Math.max(1, Math.round(solid.width * perUnit)), height: Math.max(1, Math.round(solid.height * perUnit)) }
 }
 
 /**
- * The pictures of every shape of the open diagram that has a body of its own, by their keys: the shapes of
- * parts, and the 3D models that the page has in hand. What an export that is drawn at once (the SVG) is handed
- * by its caller, which can wait for them.
+ * What the picture of one key of `solidMark` counts for: one where its sheet is no larger than a usual picture
+ * (`FRONT_PIXELS` a side), and as many such squares as the sheet holds where it is larger, because a sheet is
+ * as long as the shape's base and a long shallow base makes one picture as dear as many. Nothing for a key
+ * that no picture is painted for, and more than any number for a sheet that is none (a base with no height).
  */
-export async function solidPictures(doc: Pick<ArchDocument, 'nodes' | 'files'>): Promise<Map<string, string | null>> {
-  const shapes = Object.values(doc.nodes)
+function sheetsOf(href: string): number {
+  const standing = standingOf(href)
+  if (!standing) return 0
+  const { solid, base } = standing
+  const { width, depth } = baseInUnits(solid, base)
+  const sheet = sheetOf(frontPixels(solid), solid.width, width, depth)
+  const squares = (sheet.width * sheet.height) / FRONT_PIXELS ** 2
+  return Number.isFinite(squares) ? Math.max(1, Math.ceil(squares)) : Infinity
+}
+
+/**
+ * How much the pictures of these shapes count before one is painted: each DIFFERENT picture of a shape of parts
+ * once, by the key that the painter keeps pictures by (`solidMark`), and each for what its sheet costs
+ * (`sheetsOf`). It is what an export asks before it paints, to refuse a drawing whose pictures would keep it at
+ * work for minutes. Where there are more different pictures than `weighUpTo`, their number is the answer and no
+ * sheet is weighed: a sheet is known only from the solid, and thousands of solids are not built to say no.
+ */
+export function picturesCounted(shapes: Iterable<Pick<NodeItem, 'kind' | 'parts' | 'size' | 'style'>>, weighUpTo: number): number {
+  const keys = new Set<string>()
+  for (const shape of shapes) {
+    const mark = solidMark(shape)
+    if (mark) keys.add(mark.href)
+  }
+  if (keys.size > weighUpTo) return keys.size
+  let counted = 0
+  for (const key of keys) counted += sheetsOf(key)
+  return counted
+}
+
+/**
+ * The pictures of the shapes of the open diagram that have a body of their own, by their keys: the shapes of
+ * parts, and the 3D models that the page has in hand. What an export that is drawn at once (the SVG) is handed
+ * by its caller, which can wait for them. `shapes`: the shapes to paint for, where not every shape of the
+ * diagram is drawn.
+ */
+export async function solidPictures(doc: Pick<ArchDocument, 'nodes' | 'files'>, shapes: readonly NodeItem[] = Object.values(doc.nodes)): Promise<Map<string, string | null>> {
   const pictures = new Map<string, string | null>(await picturesOfModels(shapes, doc.files))
   for (const node of shapes) {
     const mark = solidMark(node)
@@ -185,10 +239,17 @@ async function pngUrl(picture: FrontPicture): Promise<string> {
   return `data:image/png;base64,${bytesToBase64(await encodePng(picture))}`
 }
 
+type Sheet = Pick<FrontPicture, 'width' | 'height'>
+
+/** The pixels of the sheet of `width` by `depth` units that a picture which is `across` units wide lies in: the one place that says how large a sheet is, for the painter and for the count. */
+function sheetOf(picture: Sheet, across: number, width: number, depth: number): Sheet {
+  const perUnit = picture.width / across
+  return { width: Math.max(picture.width, Math.round(width * perUnit)), height: Math.max(picture.height, Math.round(depth * perUnit)) }
+}
+
 /** A picture that is `across` units wide, in the middle of a see-through sheet of `width` by `depth` units. */
 function centred(picture: FrontPicture, across: number, width: number, depth: number): FrontPicture {
-  const perUnit = picture.width / across
-  const sheet = { width: Math.max(picture.width, Math.round(width * perUnit)), height: Math.max(picture.height, Math.round(depth * perUnit)) }
+  const sheet = sheetOf(picture, across, width, depth)
   const data = new Uint8ClampedArray(sheet.width * sheet.height * 4)
   const left = Math.floor((sheet.width - picture.width) / 2)
   const top = Math.floor((sheet.height - picture.height) / 2)

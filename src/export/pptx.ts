@@ -1,9 +1,9 @@
 import type PptxGenJS from 'pptxgenjs'
 import { inkFor, mix, selectionColor } from '../model/colors'
-import type { ArchDocument, Color, ID } from '../model/types'
+import type { ArchDocument, Color, ID, NodeItem } from '../model/types'
 import { NAME } from '../name.mjs'
 import { buildFlatDiagram, shownSet } from './flat/build'
-import { drawnOnPages, heldByDiagrams } from './flat/drawn'
+import { drawnOnPages, heldByDiagrams, shapesDrawn } from './flat/drawn'
 import { countDiagram, diagramNotes, fitInside, heroName, isImageDataUrl, resolvePageBackground, shownDiagramName, summaryLine } from './flat/deck'
 import type { HeroImage, PageBackground, Rect } from './flat/deck'
 import { addShape } from './flat/pptxShapes'
@@ -297,9 +297,20 @@ function addTitleSlide(deck: Deck, title: string, summary: string, hero: HeroIma
 
 /* -------------------------------------------------------------------- build */
 
+/** What the pictures of the shapes of parts count for before one is painted: asked for where the deck is asked for. */
+export { picturesCounted } from './flat/solid'
+
+/** What a deck draws of a document, as the walk of src/export/flat/drawn.ts is asked: the layers that are asked for and, unless they are left out, the diagrams inside. */
+const walkOfDeck = (opts: Pick<PptxOptions, 'layerIds' | 'includeSubDiagrams'>) => [Array.isArray(opts.layerIds) ? opts.layerIds : undefined, opts.includeSubDiagrams !== false] as const
+
 /** How much the diagrams of a deck hold, read from the document alone before anything is laid out: the open diagram on the layers that are drawn and, unless they are left out, the diagrams inside its shapes. */
 export function heldByDeck(doc: ArchDocument, opts: Pick<PptxOptions, 'layerIds' | 'includeSubDiagrams'> = {}): number {
-  return heldByDiagrams(doc, Array.isArray(opts.layerIds) ? opts.layerIds : undefined, opts.includeSubDiagrams !== false)
+  return heldByDiagrams(doc, ...walkOfDeck(opts))
+}
+
+/** The shapes that a deck draws: those that `heldByDeck` counts. Their pictures are counted before one is painted. */
+export function shapesOfDeck(doc: ArchDocument, opts: Pick<PptxOptions, 'layerIds' | 'includeSubDiagrams'> = {}): NodeItem[] {
+  return shapesDrawn(doc, ...walkOfDeck(opts))
 }
 
 /** Builds the deck and returns it as a `.pptx` blob. Works in the browser and in Node. */

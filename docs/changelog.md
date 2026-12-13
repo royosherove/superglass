@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- The server and `superglass export` now refuse an SVG or PowerPoint export of a drawing whose shapes made of parts
+  need more than 500 different pictures, and say what to export instead. Exporting in the app has no such limit.
 - In Basic, the colours that starting shapes give their dots now suit the canvas: on a dark canvas they are lighter
   and stand out, and two starting shapes get two colours that are easy to tell apart, also for people who do not tell
   red from green.

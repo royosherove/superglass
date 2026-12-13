@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { EXIT } from '../cli/errors'
 import { LOOK_LIMITS } from '../server/packInstall/look'
-import { EXPORT_DRAWS_AT_MOST, EXPORT_LAYS_OUT_AT_MOST_MS } from '../server/render'
+import { EXPORT_DRAWS_AT_MOST, EXPORT_LAYS_OUT_AT_MOST_MS, EXPORT_PAINTS_AT_MOST } from '../server/render'
 import { LONGEST_SHOWN } from './api/fields'
 import { REMEMBERED, SHARP_SIDE } from './art/drawn'
 import { MOST_SIDE } from './art/drawnSize'
@@ -53,6 +53,7 @@ const BOUNDS = [
   `no more than ${counted(MOST_SIDE)} pixels a side`,
   `A drawing that counts more than ${counted(EXPORT_DRAWS_AT_MOST)}, or that holds more than that before any page is laid out, is refused`,
   `The server spends at most ${counted(EXPORT_LAYS_OUT_AT_MOST_MS / 1000)} seconds of work on laying out the pages`,
+  `a drawing whose shapes made of parts need more than ${counted(EXPORT_PAINTS_AT_MOST)} different pictures is refused`,
 ]
 
 /**

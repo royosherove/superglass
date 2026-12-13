@@ -2,9 +2,9 @@ import { artGroup } from '../art'
 import type { Artwork } from '../art'
 import { tellLeftOut, tellNobody } from '../art/drawn'
 import type { Hears } from '../art/drawn'
-import type { ArchDocument, ID } from '../model/types'
+import type { ArchDocument, ID, NodeItem } from '../model/types'
 import { artBox, buildFlatDiagram } from './flat/build'
-import { drawnOnPages, heldByDiagrams } from './flat/drawn'
+import { drawnOnPages, heldByDiagrams, shapesDrawn } from './flat/drawn'
 import { dashPattern, endDirections, headPath, headSize, shortenPolyline } from './flat/connectors'
 import { insideTitle } from './flat/deck'
 import type { PageBackground } from './flat/deck'
@@ -16,8 +16,8 @@ import { fmt, polygon, toSvgPath } from './flat/path'
 import { artPictureKey } from './flat/pictures'
 import { shownPicture } from './flat/solid'
 
-/** What `SvgOptions.solidPictures` takes, made in a step that is awaited: asked for where the SVG is asked for. */
-export { solidPictures } from './flat/solid'
+/** What `SvgOptions.solidPictures` takes, made in a step that is awaited: asked for where the SVG is asked for; and what those pictures count for before one is painted. */
+export { picturesCounted, solidPictures } from './flat/solid'
 /** What `SvgOptions.drawnPictures` takes, made in a step that is awaited: asked for where the page itself shows the SVG. */
 export { drawnPictures } from './flat/pictures'
 import type { FlatConnector, FlatDiagram, FlatHomeLoop, FlatInside, FlatLabel, FlatLayer, FlatPart, FlatShape, FlatSign } from './flat/types'
@@ -97,9 +97,17 @@ export async function loadSvgFonts(): Promise<void> {
   await loadLabelFonts()
 }
 
+/** What an SVG draws of a document, as the walk of src/export/flat/drawn.ts is asked: the layers that are asked for, and no diagram inside. */
+const walkOfSvg = (opts: Pick<SvgOptions, 'layerIds'>) => [Array.isArray(opts.layerIds) ? opts.layerIds : undefined, false] as const
+
 /** How much the diagram of an SVG holds, read from the document alone before anything is laid out: the open diagram, on the layers that are drawn. */
 export function heldBySvg(doc: ArchDocument, opts: Pick<SvgOptions, 'layerIds'> = {}): number {
-  return heldByDiagrams(doc, Array.isArray(opts.layerIds) ? opts.layerIds : undefined, false)
+  return heldByDiagrams(doc, ...walkOfSvg(opts))
+}
+
+/** The shapes that an SVG draws: those that `heldBySvg` counts. Their pictures are counted and painted where no shape that is not drawn should cost anything. */
+export function shapesOfSvg(doc: ArchDocument, opts: Pick<SvgOptions, 'layerIds'> = {}): NodeItem[] {
+  return shapesDrawn(doc, ...walkOfSvg(opts))
 }
 
 /** Renders the document's flat view as SVG. Pure and synchronous; works without a DOM. */
