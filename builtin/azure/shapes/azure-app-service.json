@@ -1,0 +1,9 @@
+{
+  "name": "Azure App Service",
+  "label": "App Service",
+  "hint": "A web app or an API that Azure runs for you",
+  "like": "service",
+  "glyph": "layout-dashboard",
+  "style": { "fill": "#0078ae" },
+  "order": 4000
+}

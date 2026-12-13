@@ -1,0 +1,9 @@
+{
+  "name": "Azure API Management",
+  "label": "API Management",
+  "hint": "A gateway on Azure in front of APIs: keys, limits and rules in one place",
+  "like": "gateway",
+  "glyph": "sliders-horizontal",
+  "style": { "fill": "#0078ae" },
+  "order": 4100
+}

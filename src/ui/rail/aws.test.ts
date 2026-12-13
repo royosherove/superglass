@@ -267,9 +267,9 @@ describe('who leads the library’s search with the set in', () => {
 
   it('is the catalogue alone until something is typed', () => {
     const empty = searchWithAws(catalogue, forLibrary, '')
-    expect(empty.entries).toHaveLength(299)
+    expect(empty.entries).toHaveLength(311)
     expect(empty.entries.some(isAwsEntry)).toBe(false)
-    expect(searchWithAws(catalogue, forLibrary, '   ').entries).toHaveLength(299)
+    expect(searchWithAws(catalogue, forLibrary, '   ').entries).toHaveLength(311)
   })
 
   it('gives every word the library’s own tests pin the answer it has today', () => {

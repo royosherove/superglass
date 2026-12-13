@@ -1,0 +1,10 @@
+{
+  "name": "Azure Kubernetes Service",
+  "label": "Kubernetes Service",
+  "hint": "A Kubernetes cluster that Azure runs: containers on a group of machines",
+  "like": "service",
+  "glyph": "anchor",
+  "style": { "fill": "#0078ae" },
+  "words": "aks",
+  "order": 4020
+}

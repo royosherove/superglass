@@ -1,0 +1,9 @@
+{
+  "name": "Azure Container Apps",
+  "label": "Container Apps",
+  "hint": "Containers that Azure runs and scales without a cluster of your own",
+  "like": "service",
+  "glyph": "boxes",
+  "style": { "fill": "#0078ae" },
+  "order": 4030
+}

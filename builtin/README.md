@@ -40,6 +40,7 @@ How a shape is added, how two are joined, how one is put inside a zone and what 
 - [Agents](agents/README.md) (`agents`, 20 shapes): Agents by lifetime and by job, the runtime that holds one, and named always-on agents such as OpenClaw.
 - [Architecture](architecture/README.md) (`architecture`, 12 shapes): Building blocks of software: clients, services, functions, data stores, a queue, an AI
   model and boundaries round them.
+- [Azure services](azure/README.md) (`azure`, 12 shapes): Azure's services as shapes drawn by Superglass: code, where it keeps things and what stands in front.
 - [C4 model](c4/README.md) (`c4`, 10 shapes): The C4 model as shapes, from a person and a software system down to a component, with a boundary and deployment
   nodes.
 - [Channels](channels/README.md) (`channels`, 15 shapes): Where people and agents meet: chat apps, email, text messages, voice, an inbox of what waits for
@@ -88,6 +89,9 @@ How a shape is added, how two are joined, how one is put inside a zone and what 
 - [Pictograms](pictograms/README.md) (`pictograms`, icon set): Every concept is its own bold little picture.
 - [Factory floor](factory-floor/README.md) (`factory-floor`, icon set): The concepts as equipment on a factory floor: robots, operators, machines and stations.
 - [Silhouettes](silhouettes/README.md) (`silhouettes`, icon set): Each family has an outline of its own; the name sits on the shape.
+
+Microsoft, Azure and the names of the Azure services are trademarks of the Microsoft group of companies. The shapes in this pack are Superglass's own drawings,
+not Microsoft's icons. Superglass is not affiliated with Microsoft or endorsed by it.
 
 Cloudflare®, Cloudflare Workers®, Cloudflare Pages™, Durable Objects™, Cloudflare Tunnel™, Cloudflare Access™, Cloudflare Gateway™, Cloudflare Stream™,
 Hyperdrive®, Argo Smart Routing™ and Cloudflare WAN® are trademarks and/or registered trademarks of Cloudflare, Inc. in the United States and other

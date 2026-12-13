@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- New built-in pack, Azure services, with twelve shapes: App Service, Functions, Kubernetes Service, Container Apps,
+  Blob Storage, SQL Database, Cosmos DB, Service Bus, Front Door, Load Balancer, API Management and Key Vault. Type
+  "/" and a name such as Azure Functions, or open the Library by pack. To put the pack on the left bar, tick it in
+  the Library's list On the left bar. The shapes are our own drawings.
 - In the 3D view, the dashed line on the floor of a loop is now a curve beside its arch: the arch laid on its
   side. It lies where the 2D view draws the way out of the loop, so Play runs out along the same curve in both
   views and comes back over the arch. The curve wears the colour of its arch, a little quieter. To see it, open

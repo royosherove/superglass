@@ -1,0 +1,9 @@
+{
+  "name": "Azure Functions",
+  "label": "Functions",
+  "hint": "Code that runs on Azure when an event or a request comes in",
+  "like": "function",
+  "glyph": "message-square-code",
+  "style": { "fill": "#0078ae" },
+  "order": 4010
+}

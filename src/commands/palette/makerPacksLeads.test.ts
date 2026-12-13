@@ -59,8 +59,12 @@ const WORKERS = `workers: ${c('spawn-sub-agents')} -> ${c('cloudflare-workers')}
 const CDN = `cdn: ${c('c4-deployment-node')} -> ${c('cloudflare-cdn')}`
 /** ON THE WAY TO “dns”, where the C4 deployment node led, found by letters of its name: it stands behind as the shapes of a maker's pack do, so no pair keeps it. */
 const DN = `dn: ${c('c4-deployment-node')} -> ${c('cloudflare-dns')}`
-/** ON THE WAY TO “load balancing”, in Basic alone: a command that cannot run there stood first and Elastic Load Balancing led; from “load bal” on it leads as it did. */
-const LOAD_BA = `load ba: ${c('aws-elastic-load-balancing')} -> ${c('cloudflare-load-balancing')}`
+/** ON THE WAY TO “load balancer” and “load balancing”, in Basic alone: a command that cannot run there stood first and Elastic Load Balancing led; from “load bal” on it leads as it did. */
+const LOAD_BA = `load ba: ${c('aws-elastic-load-balancing')} -> ${c('azure-load-balancer')}`
+/** ON THE WAY TO “kubernetes”, where the C4 deployment node led, found by letters of its name. */
+const KU = `ku: ${c('c4-deployment-node')} -> ${c('azure-kubernetes-service')}`
+/** A WHOLE LABEL and two typings on the way to it, in the classic UI's list of Basic alone, where a resource of AWS led that is named with the same words: Classic Load Balancer. */
+const LOAD_BALANCER = ['balancer', 'load balance', 'load balancer'].map((typed) => `${typed}: ${c('aws-res-elastic-load-balancing-classic-load-balancer')} -> ${c('azure-load-balancer')}`)
 
 /** ON THE WAY TO “argo”, where Larger text led, found by letters inside a word. */
 const ARG = `arg: settings.textLarger -> ${c('cloudflare-argo-smart-routing')}`
@@ -75,9 +79,9 @@ const WAN_THEN_CLOUD_WAN = [c('cloudflare-wan'), c('aws-cloud-wan')]
 
 /** What is said of each list, opened by “/” or by any other door: the typings that lead to a shape of a maker's pack where another row led, each with what led. */
 const SAID_OF: Record<string, readonly string[]> = {
-  'full B0': [ARG, CDN, DDO, DN, NETWORK_INT, WAN, WORKERS],
-  'full BASIC': [ARG, CDN, DDO, DN, LOAD_BA, NETWORK_INT, WAN],
-  'lean B0': [ARG, CDN, DDO, DN, NETWORK_INT, WAN, WORKERS],
+  'full B0': [ARG, CDN, DDO, DN, KU, NETWORK_INT, WAN, WORKERS],
+  'full BASIC': [ARG, CDN, DDO, DN, LOAD_BA, ...LOAD_BALANCER, NETWORK_INT, WAN],
+  'lean B0': [ARG, CDN, DDO, DN, KU, NETWORK_INT, WAN, WORKERS],
   'lean BASIC': [ARG, CDN, DDO, DN, LOAD_BA, NETWORK_INT, WAN, WORKERS],
 }
 
@@ -111,12 +115,13 @@ const STILL_LEADS: Record<string, string> = {
 }
 /**
  * The same for the words that lead with another row in a list of Basic than in the other lists: in the classic UI's list (`fullBasic`) and, where it
- * differs too, in the simple UI's (`leanBasic`). Null where nothing led: there a shape of a maker's pack may lead.
+ * differs too, in the simple UI's (`leanBasic`). Null where nothing led: there a shape of a maker's pack may lead. “load balancer” leads with Azure Load
+ * Balancer in the classic UI's list of Basic, where a resource of AWS that is named with the same words gives way to it.
  */
 const STILL_LEADS_BY_LIST: Record<string, { fullBasic: string | null; leanBasic?: string; elsewhere: string }> = {
   s3: { fullBasic: 'view.toggleMode', elsewhere: c('aws-simple-storage-service') },
   bucket: { fullBasic: c('aws-simple-storage-service'), elsewhere: c('storage') },
-  'load balancer': { fullBasic: c('aws-res-elastic-load-balancing-classic-load-balancer'), elsewhere: c('gateway') },
+  'load balancer': { fullBasic: c('azure-load-balancer'), elsewhere: c('gateway') },
   sql: { fullBasic: c('aws-athena'), elsewhere: c('database') },
   db: { fullBasic: c('rag-db'), elsewhere: c('database') },
   blob: { fullBasic: null, elsewhere: c('storage') },
@@ -203,7 +208,13 @@ describe('the Library with the shapes of a cloud maker’s services', () => {
  * a later one is named here, under the shape that led: in the list of commands, the same in all four lists and by both doors, and in the Library, where
  * the shape of the earlier section leads among those that are found alike.
  */
-const LATER_SET: ReadonlySet<string> = new Set(MAKER_SHAPES.slice(MAKER_SHAPES.findIndex((shape) => shape.id === 'cloudflare-containers')).map((shape) => shape.id))
+/** The shapes of the pack Cloudflare services, by the beginning of their ids. */
+const OF_CLOUDFLARE = (id: string): boolean => id.startsWith('cloudflare-')
+const LATER_SET: ReadonlySet<string> = new Set(
+  MAKER_SHAPES.slice(MAKER_SHAPES.findIndex((shape) => shape.id === 'cloudflare-containers')).map((shape) => shape.id).filter(OF_CLOUDFLARE),
+)
+/** The shapes of the packs that came after Cloudflare services: they are left out of what stood before, and a typing that one of them takes is named below. */
+const LATER_PACKS: ReadonlySet<string> = new Set(MAKER_SHAPES.map((shape) => shape.id).filter((id) => !OF_CLOUDFLARE(id)))
 const ofTheLaterSet = (command: Command): boolean => LATER_SET.has(command.id.replace('insert.concept.', ''))
 /** A list of before that leaves out the later set alone. */
 const NOTHING_ELSE = (): boolean => false
@@ -226,7 +237,8 @@ const WITHIN_THE_PACK: Record<'inTheLists' | 'inTheLibrary', Record<string, read
     'cloudflare-pages': ['cloudflare p', 'cloudflare s'],
     'cloudflare-r2': ['cloudflare st'],
     'cloudflare-d1': ['cloudflare d'],
-    'cloudflare-kv': ['cloudflare v'],
+    // "key v" and "key va" are on the way to Key Vault, a shape of Azure services, which came later.
+    'cloudflare-kv': ['cloudflare v', 'key v', 'key va'],
     'cloudflare-cdn': ['cloudflare n', 'cloudflare ne'],
     'cloudflare-load-balancing': ['cloudflare ac'],
     'cloudflare-waf': ['cloudflare a', 'cloudflare acc', 'cloudflare acce', 'cloudflare acces', 'cloudflare access', 'cloudflare h'],
@@ -260,7 +272,8 @@ describe('the shapes of one maker’s pack among themselves', () => {
   }, AS_LONG_AS_IT_TAKES)
 
   it('lead in the Library with a later shape where an earlier one led only for the typings said', () => {
-    const moved = ledInTheLibrary(TYPED_INTO_THE_LIBRARY, (shape) => LATER_SET.has(shape), NOTHING_ELSE)
+    // The packs that came later are left out of what stood before: this row is of one pack alone.
+    const moved = ledInTheLibrary(TYPED_INTO_THE_LIBRARY, (shape) => LATER_SET.has(shape), (shape) => LATER_PACKS.has(shape))
     expect(ofAMakersPack(moved)).toEqual(WITHIN_THE_PACK.inTheLibrary)
   })
 })

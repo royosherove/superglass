@@ -1,0 +1,9 @@
+{
+  "name": "Azure Cosmos DB",
+  "label": "Cosmos DB",
+  "hint": "A database of JSON documents on Azure, spread over regions",
+  "like": "database",
+  "glyph": "braces",
+  "style": { "fill": "#0078ae" },
+  "order": 4060
+}

@@ -1,0 +1,9 @@
+{
+  "name": "Azure SQL Database",
+  "label": "SQL Database",
+  "hint": "A relational database on Azure, queried with SQL",
+  "like": "database",
+  "glyph": "text-search",
+  "style": { "fill": "#0078ae" },
+  "order": 4050
+}

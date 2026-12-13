@@ -20,8 +20,8 @@ its runner, from a webhook to its automation, and from an automation to Start or
   ([Factories and scenarios](../../docs/cli.md#factories-and-scenarios)).
 - A Foreman or a Factory worker here usually goes with: Runner (`open-factory-runner`), Automation (`open-factory-automation`). A Blueprint stage here usually
   goes with: Worker (`open-factory-worker`), Human gate (`open-factory-gate`).
-- Packs with shapes of the same category: [Abstract bindings](../abstract/README.md), [Architecture](../architecture/README.md), [C4 model](../c4/README.md),
-  [Cloud](../cloud/README.md), [Cloudflare services](../cloudflare/README.md).
+- Packs with shapes of the same category: [Abstract bindings](../abstract/README.md), [Architecture](../architecture/README.md),
+  [Azure services](../azure/README.md), [C4 model](../c4/README.md), [Cloud](../cloud/README.md), [Cloudflare services](../cloudflare/README.md).
 - All packs: [The packs](../README.md#the-packs).
 
 ## Shapes

@@ -1,0 +1,9 @@
+{
+  "name": "Azure Service Bus",
+  "label": "Service Bus",
+  "hint": "Queues and topics on Azure that pass messages between services",
+  "like": "queue",
+  "glyph": "message-square",
+  "style": { "fill": "#0078ae" },
+  "order": 4070
+}

@@ -19,7 +19,8 @@ R2, D1, KV and Queues.
 - To run a diagram, which sends simulated work through its shapes: `superglass run <diagram>`
   ([Factories and scenarios](../../docs/cli.md#factories-and-scenarios)).
 - Packs with shapes of the same categories: [Abstract bindings](../abstract/README.md), [Access and safety](../access-and-safety/README.md),
-  [Architecture](../architecture/README.md), [C4 model](../c4/README.md), [Cloud](../cloud/README.md), [Open Factory Spec](../open-factory/README.md).
+  [Architecture](../architecture/README.md), [Azure services](../azure/README.md), [C4 model](../c4/README.md), [Cloud](../cloud/README.md),
+  [Open Factory Spec](../open-factory/README.md).
 - All packs: [The packs](../README.md#the-packs).
 
 ## Shapes

@@ -1,0 +1,9 @@
+{
+  "name": "Azure Blob Storage",
+  "label": "Blob Storage",
+  "hint": "Object storage on Azure: files of any size kept in containers",
+  "like": "storage",
+  "glyph": "file",
+  "style": { "fill": "#0078ae" },
+  "order": 4040
+}

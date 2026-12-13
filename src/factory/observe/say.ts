@@ -861,6 +861,7 @@ const NAMED: ReadonlySet<string> = new Set([
   'github-issues', 'notion', 'e2b', 'claude-platform', 'octopus-deploy', 'datadog',
   'cloudflare-workers', 'cloudflare-pages', 'cloudflare-r2', 'cloudflare-d1', 'cloudflare-kv', 'cloudflare-durable-objects', 'cloudflare-queues', 'cloudflare-dns', 'cloudflare-cdn', 'cloudflare-load-balancing', 'cloudflare-waf', 'cloudflare-tunnel',
   'cloudflare-containers', 'cloudflare-agents', 'cloudflare-vectorize', 'cloudflare-hyperdrive', 'cloudflare-images', 'cloudflare-stream', 'cloudflare-access', 'cloudflare-gateway', 'cloudflare-ddos-protection', 'cloudflare-argo-smart-routing', 'cloudflare-wan', 'cloudflare-network-interconnect',
+  'azure-app-service', 'azure-functions', 'azure-kubernetes-service', 'azure-container-apps', 'azure-blob-storage', 'azure-sql-database', 'azure-cosmos-db', 'azure-service-bus', 'azure-front-door', 'azure-load-balancer', 'azure-api-management', 'azure-key-vault',
   'openclaw', 'nemoclaw', 'nanoclaw', 'hermes-agent', 'instinct', 'claude-duet', 'grok-bot', 'meta-muse', 'openai-dots',
 ])
 /** The concepts that are something done, or something there is no one of: "Reflection", "Long-term memory", "Production", never "a Production". */

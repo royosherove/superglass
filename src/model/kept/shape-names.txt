@@ -640,3 +640,15 @@ Claude Duet	claude-duet
 Grok Bot	grok-bot
 Meta Muse	meta-muse
 OpenAI dots	openai-dots
+Azure App Service	azure-app-service
+Azure Functions	azure-functions
+Azure Kubernetes Service	azure-kubernetes-service
+Azure Container Apps	azure-container-apps
+Azure Blob Storage	azure-blob-storage
+Azure SQL Database	azure-sql-database
+Azure Cosmos DB	azure-cosmos-db
+Azure Service Bus	azure-service-bus
+Azure Front Door	azure-front-door
+Azure Load Balancer	azure-load-balancer
+Azure API Management	azure-api-management
+Azure Key Vault	azure-key-vault

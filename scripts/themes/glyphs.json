@@ -289,5 +289,18 @@
   "cloudflare-ddos-protection": { "glyph": "waves", "why": "a flood of requests held off" },
   "cloudflare-argo-smart-routing": { "glyph": "shuffle", "why": "the faster path is taken" },
   "cloudflare-wan": { "glyph": "combine", "why": "offices and sites joined in one network" },
-  "cloudflare-network-interconnect": { "glyph": "link", "why": "a direct link between two networks" }
+  "cloudflare-network-interconnect": { "glyph": "link", "why": "a direct link between two networks" },
+
+  "azure-app-service": { "glyph": "layout-dashboard", "why": "the screen of a web app" },
+  "azure-functions": { "glyph": "message-square-code", "why": "code that answers a call" },
+  "azure-kubernetes-service": { "glyph": "anchor", "why": "an anchor: the cluster that holds the containers in place" },
+  "azure-container-apps": { "glyph": "boxes", "why": "containers that run side by side" },
+  "azure-blob-storage": { "glyph": "file", "why": "a file of any size, kept as an object" },
+  "azure-sql-database": { "glyph": "text-search", "why": "rows found by a query" },
+  "azure-cosmos-db": { "glyph": "braces", "why": "documents written as JSON" },
+  "azure-service-bus": { "glyph": "message-square", "why": "messages passed between services" },
+  "azure-front-door": { "glyph": "satellite-dish", "why": "one way in, reached from everywhere" },
+  "azure-load-balancer": { "glyph": "scale", "why": "a balance: traffic weighed out among servers" },
+  "azure-api-management": { "glyph": "sliders-horizontal", "why": "the rules of every API, set in one place" },
+  "azure-key-vault": { "glyph": "lock", "why": "secrets and keys locked away" }
 }

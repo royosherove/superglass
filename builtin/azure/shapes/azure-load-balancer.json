@@ -1,0 +1,9 @@
+{
+  "name": "Azure Load Balancer",
+  "label": "Load Balancer",
+  "hint": "Spreads network traffic on Azure over several servers",
+  "like": "gateway",
+  "glyph": "scale",
+  "style": { "fill": "#0078ae" },
+  "order": 4090
+}

@@ -14,8 +14,8 @@ describe('what a pack says where a person meets it', () => {
     expect(packSentenceWithCount(MADE_UP)).toBe('Three shapes for a test. 3 shapes.')
   })
 
-  it('is said of each of the 26 packs that ship shapes, in the Library and on the left bar alike', () => {
-    expect(PACKS).toHaveLength(26)
+  it('is said of each of the 27 packs that ship shapes, in the Library and on the left bar alike', () => {
+    expect(PACKS).toHaveLength(27)
     for (const pack of [...PACKS, ...barPacks()]) {
       expect(packSentence(pack), pack.group).toBe(pack.about)
       expect(packSentenceWithCount(pack), pack.group).toBe(`${pack.about} ${pack.concepts.length} shapes.`)

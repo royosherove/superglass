@@ -14,8 +14,8 @@ const INTERFACES = [
 ]
 /** The two general packs: no category of the bar, and no icon of it by pack until they are ticked. */
 const GENERAL = ['Architecture', 'Flow']
-/** The packs that are no icon of the bar until they are ticked: the two general ones, Cloud, which holds only zones, and Cloudflare services, which says that it stays off. */
-const OFF_AT_FIRST = ['Architecture', 'Cloud', 'Cloudflare services', 'Flow']
+/** The packs that are no icon of the bar until they are ticked: the two general ones, Cloud, which holds only zones, and Azure services and Cloudflare services, which say that they stay off. */
+const OFF_AT_FIRST = ['Architecture', 'Azure services', 'Cloud', 'Cloudflare services', 'Flow']
 
 const library = (page: Page) => page.locator('.rail-library')
 const libraryButton = (page: Page) => page.locator('[data-rail="library"]')

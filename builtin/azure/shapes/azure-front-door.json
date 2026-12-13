@@ -1,0 +1,9 @@
+{
+  "name": "Azure Front Door",
+  "label": "Front Door",
+  "hint": "A global entry point on Azure that sends each request to the nearest app that is up",
+  "like": "gateway",
+  "glyph": "satellite-dish",
+  "style": { "fill": "#0078ae" },
+  "order": 4080
+}

@@ -1,0 +1,9 @@
+{
+  "name": "Azure Key Vault",
+  "label": "Key Vault",
+  "hint": "Secrets, keys and certificates kept safe on Azure",
+  "like": "credential-vault",
+  "glyph": "lock",
+  "style": { "fill": "#0078ae" },
+  "order": 4110
+}

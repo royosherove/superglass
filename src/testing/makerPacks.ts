@@ -1,5 +1,5 @@
 /**
- * The shapes of the packs that name one cloud maker's services (builtin/cloudflare), each by its id with the name
+ * The shapes of the packs that name one cloud maker's services (builtin/cloudflare, builtin/azure), each by its id with the name
  * a person types and the AWS shape that is its twin: it does in a run what its twin does. `twin` is null for a
  * service that AWS has no twin of. The one table that the rows about them read: one more shape joins by one line.
  */
@@ -28,10 +28,25 @@ export const MAKER_SHAPES: readonly { id: string; name: string; twin: string | n
   { id: 'cloudflare-argo-smart-routing', name: 'Cloudflare Argo Smart Routing', twin: 'aws-global-accelerator' },
   { id: 'cloudflare-wan', name: 'Cloudflare WAN', twin: 'aws-cloud-wan' },
   { id: 'cloudflare-network-interconnect', name: 'Cloudflare Network Interconnect', twin: 'aws-direct-connect' },
+  { id: 'azure-app-service', name: 'Azure App Service', twin: 'aws-elastic-beanstalk' },
+  { id: 'azure-functions', name: 'Azure Functions', twin: 'aws-lambda' },
+  { id: 'azure-kubernetes-service', name: 'Azure Kubernetes Service', twin: 'aws-elastic-kubernetes-service' },
+  { id: 'azure-container-apps', name: 'Azure Container Apps', twin: 'aws-elastic-container-service' },
+  { id: 'azure-blob-storage', name: 'Azure Blob Storage', twin: 'aws-simple-storage-service' },
+  { id: 'azure-sql-database', name: 'Azure SQL Database', twin: 'aws-rds' },
+  { id: 'azure-cosmos-db', name: 'Azure Cosmos DB', twin: 'aws-dynamodb' },
+  { id: 'azure-service-bus', name: 'Azure Service Bus', twin: 'aws-simple-queue-service' },
+  { id: 'azure-front-door', name: 'Azure Front Door', twin: 'aws-cloudfront' },
+  { id: 'azure-load-balancer', name: 'Azure Load Balancer', twin: 'aws-elastic-load-balancing' },
+  { id: 'azure-api-management', name: 'Azure API Management', twin: 'aws-api-gateway' },
+  { id: 'azure-key-vault', name: 'Azure Key Vault', twin: 'aws-key-management-service' },
 ]
 
 /**
  * The packs whose small file says that they stay off the left bar until a person ticks them, in the order in which they join the bar: each by its
  * folder, with its name and the shape that its icon shows. One more pack joins by one line.
  */
-export const PACKS_OFF_THE_BAR: readonly { folder: string; name: string; first: string }[] = [{ folder: 'cloudflare', name: 'Cloudflare services', first: 'cloudflare-workers' }]
+export const PACKS_OFF_THE_BAR: readonly { folder: string; name: string; first: string }[] = [
+  { folder: 'cloudflare', name: 'Cloudflare services', first: 'cloudflare-workers' },
+  { folder: 'azure', name: 'Azure services', first: 'azure-app-service' },
+]
