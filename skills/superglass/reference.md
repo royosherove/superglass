@@ -467,6 +467,8 @@ A kind is a bare shape. Sizes are width (x) by depth (z) by height (how tall it 
 
 A concept is a ready-made shape: a kind with a colour, a size, a label and data-flow behaviour. Use the id as
 `"concept"`. `superglass catalogue --group <section>` or `get_catalogue {group}` says what each one is.
+A concept that the catalogue marks `zone` after its id (`sandbox`, `boundary`, `agent-runtime` and others) is drawn
+as a zone, a region that holds other shapes; `"kind": "roundedBox"` beside the concept draws it as a plain shape.
 
 <!-- concepts:start -->
 - **Agents**: `ephemeral-agent`, `always-on-agent`, `orchestrator`

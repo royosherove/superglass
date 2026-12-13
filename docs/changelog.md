@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- The catalogue that an agent reads now shows which concepts are drawn as zones: the overview of `get_catalogue`
+  says `(zone)` after their ids. Adding such a concept with no `kind` answers that it was drawn as a zone and that
+  `kind` draws a plain shape.
 - In Basic, the first-load card about agents no longer covers the top of the drawing.
 - The card of a named agent keeps room for your own explanation: where the card is full, as at a large text size, its
   two sentences about the product are shortened first, and More shows everything.

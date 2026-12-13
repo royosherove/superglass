@@ -134,6 +134,7 @@ import type { MovieDoor } from './movies'
 import type { MovieMode, MovieShape } from '../model/movie'
 import { keptExtensionRefused } from './view'
 import type { LayoutDirection } from './layout'
+import { DREW_A_ZONE, isDrawnAsZone } from './zoneConcepts'
 
 /**
  * The operation vocabulary: everything an agent needs to build and edit a diagram, as plain JSON, without
@@ -1037,7 +1038,8 @@ export interface OpResult {
    * and linkSubDiagram: only where connectors no longer say where they go in or come out. setScenario: only with
    * "addStep", "setStep", "removeSteps" or "removeWhatIf": what was done, in the story's numbers after the
    * change, and the ids of all its steps in order (src/api/steps.ts). addShape and updateShape: only for a shape of
-   * "parts": what was built, how large it stands and how to look at it (src/api/sentParts.ts). addLoop, updateLoop
+   * "parts": what was built, how large it stands and how to look at it (src/api/sentParts.ts); addShape also where a
+   * concept alone drew a zone: that it did, and the field that draws a plain shape (src/api/zoneConcepts.ts). addLoop, updateLoop
    * and removeLoop: always, the loop by its two shapes (src/api/homeLoopSaid.ts). setPhase and removePhase: always,
    * the phase by its id and its name, and what came of the things that named a removed one (src/api/phases.ts).
    */
@@ -2389,7 +2391,9 @@ const addShape: Handler = (c, f, scope) => {
   explain?.([id], [])
   phases?.([id], [])
   const built = builtParts(node)
-  return { op: 'addShape', id, position: { ...node.position }, ...(built && { size: built.size, say: built.note }) }
+  // A concept alone made the shape a zone: the answer says so, and the field that draws a plain shape.
+  const zoneByConcept = kind === undefined && image === undefined && concept !== undefined && isDrawnAsZone(concept) && node.kind === 'zone'
+  return { op: 'addShape', id, position: { ...node.position }, ...(built && { size: built.size, say: built.note }), ...(zoneByConcept && { say: DREW_A_ZONE }) }
 }
 
 /** Refuses a glyph this build cannot draw, with the nearest one that it can. */

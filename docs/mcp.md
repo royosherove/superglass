@@ -152,6 +152,9 @@ the id. A person counts ROWS: "row 5" of their list is the fifth step line of th
 With `dryRun` the answer of `apply_ops`, `update_where` and `layout_diagram` begins "Dry run: nothing was changed.", lists what
 would happen, and ends with the revision the diagram is still at.
 
+In the overview, `(zone)` after a concept's id, as in `sandbox (zone)` or `boundary (zone)`, says that the concept is
+drawn as a zone, a region that holds other shapes; `"kind": "roundedBox"` beside the concept draws it as a plain shape.
+
 **AWS's services are concepts too, and `get_catalogue` lists them only when asked.** There are 345 of them in AWS's
 24 categories (AWS Bedrock, its parts and the model families it serves, AgentCore and its parts, Nova, Q,
 SageMaker AI, and every service of AWS's icon package), each drawn with AWS's own icon. An agent calls

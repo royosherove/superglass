@@ -129,7 +129,7 @@ A batch is applied as a whole or not at all; a refusal says which operation, whi
 - **A long chain** (over seven steps) is folded into rows by `layout`; a zone or sub-diagram keeps a stretch whole.
 - **About 15 shapes per diagram reads at a glance; 25 to 30 is the limit.** Past that, give a shape a diagram of its
   own: `{ "op": "createSubDiagram", "shape": "Orders" }` (`superglass explode`), then `"diagram": "g1"` on each op.
-- **Zones** (`kind: "zone"`, concepts `boundary`, `sandbox`) hold the shapes whose centre is inside them. Put shapes
+- **Zones** (`kind: "zone"`, and the concepts that the catalogue marks `zone`, such as `boundary` and `sandbox`) hold the shapes whose centre is inside them; `"kind": "roundedBox"` beside such a concept draws it as a plain shape. Put shapes
   in with `"in"`; `layout` keeps a zone and its shapes together and fits it. An empty zone is reported.
 
 ## When the layout is not enough: placing by hand

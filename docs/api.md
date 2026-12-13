@@ -761,7 +761,9 @@ one. At the top of `setScenario`, `notes` is answered with the step that takes t
 
 A `concept` is drawn the way the document's shape theme draws it: a picture, or its basic shape (always, in the
 `classic` theme, and for concepts the theme has no picture for). Give `kind` as well to get that basic shape
-whatever the theme.
+whatever the theme. A concept that the catalogue lists with the kind `zone`, such as `sandbox`, `boundary` or
+`agent-runtime`, is drawn as a zone, a region that holds other shapes, in every theme: give `kind`, such as
+`"roundedBox"`, to draw it as a plain shape, and where you give none the result says so in `say`.
 
 `artSvg` is a picture of your own, as SVG text in the artwork format: a root `<svg>` with a `viewBox` (its size is
 the shape's footprint) and plain shapes with fills (`path`, `rect`, `circle`, `ellipse`, `polygon`, `polyline`,

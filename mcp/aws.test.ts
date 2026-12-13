@@ -7,6 +7,7 @@ import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { readUi, systemPrompt, turnPrompt } from '../server/agent/context'
 import { catalogue, createFromOps, LONGEST_SEARCH, SEARCH_TOO_LONG } from '../src/api'
+import { idInOverview } from '../src/api/zoneConcepts'
 import { cfnTypes } from '../src/model/cfn'
 import { Backend } from './backend'
 import { createMcpServer, INSTRUCTIONS } from './server'
@@ -78,7 +79,7 @@ describe('get_catalogue with no arguments', () => {
     expect(TYPES_LINE).toBe(cfnTypesLine(cfnTypes().length))
     expect(times(overview, LINE)).toBe(1)
     expect(times(overview, '::')).toBe(times(TYPES_LINE, '::'))
-    expect(overview).toContain(`- Architecture: ${FULL.concepts.filter((concept) => concept.group === 'Architecture').map((concept) => concept.id).join(', ')}${BOTH_LINES}\n\nColours`)
+    expect(overview).toContain(`- Architecture: ${FULL.concepts.filter((concept) => concept.group === 'Architecture').map(idInOverview).join(', ')}${BOTH_LINES}\n\nColours`)
     expect(awsIds(overview)).toEqual([])
     expect(times(overview, 'AWS')).toBe(times(LINE, 'AWS') + times(TYPES_LINE, 'AWS'))
   })

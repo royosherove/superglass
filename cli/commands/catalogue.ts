@@ -2,6 +2,7 @@ import { catalogue, cfnTypeCount, conceptAbout, findAwsResources, findCfnTypes, 
 import type { AwsConceptInfo, Catalogue, ConceptInfo, KindInfo } from '../../src/api'
 import { show } from '../../src/api/fields'
 import { asText, packPage, setPage } from '../../src/api/packPage'
+import { drawnAs, ZONE_COLUMN_MEANS } from '../../src/api/zoneConcepts'
 import { packFacts, setFacts } from '../../src/model/packFacts'
 import type { PackFacts, SetFacts } from '../../src/model/packFacts'
 import { NAME } from '../../src/name.mjs'
@@ -136,7 +137,7 @@ export function catalogueText(selection: CatalogueSelection, query: CatalogueQue
   }
   if (selection.concepts.length > 0) {
     // One of AWS's says where AWS shelves it, and its name where nobody has written what it is for yet.
-    const row = (concept: ConceptInfo): string[] => [concept.id, concept.picture ? 'picture' : concept.kind, `${concept.size.width}x${concept.size.depth}`, concept.fill, conceptAbout(concept)]
+    const row = (concept: ConceptInfo): string[] => [concept.id, drawnAs(concept), `${concept.size.width}x${concept.size.depth}`, concept.fill, conceptAbout(concept)]
     const listed = (heading: string, concepts: ConceptInfo[]): string => `${heading}\n${table(['  CONCEPT', 'SHAPE', 'SIZE', 'COLOUR', 'WHAT IT IS'], concepts.map((c) => row(c).map((cell, i) => (i === 0 ? `  ${cell}` : cell))))}`
     const ofAws = selection.concepts.filter(isAwsConcept)
     if (query.search?.trim()) {
@@ -148,7 +149,9 @@ export function catalogueText(selection: CatalogueSelection, query: CatalogueQue
       blocks.push(`AWS's services and their parts (--concept): ${awsCount(selection.awsSet)}, each drawn with AWS's own icon. A category says what each one is: --group "${selection.categories[0]}".\n\n${lines.join('\n')}`)
     } else {
       const sections = selection.groups.map((group) => listed(group, selection.concepts.filter((c) => c.group === group && !isAwsConcept(c))))
-      if (sections.length > 0) blocks.push(`Concepts (--concept): ready-made shapes with a colour, a size and a label\n\n${sections.join('\n\n')}`)
+      // Where the whole catalogue is listed, one line says what zone in the column SHAPE means.
+      const zoneMeans = query.group === undefined ? `\n${ZONE_COLUMN_MEANS}` : ''
+      if (sections.length > 0) blocks.push(`Concepts (--concept): ready-made shapes with a colour, a size and a label${zoneMeans}\n\n${sections.join('\n\n')}`)
       const categories = selection.categories.map((category) => listed(category, ofAws.filter((c) => c.category === category)))
       if (categories.length > 0) blocks.push(`AWS's services and their parts (--concept): each is drawn with AWS's own icon, in AWS's colours\n\n${categories.join('\n\n')}`)
     }

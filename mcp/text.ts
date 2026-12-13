@@ -8,6 +8,7 @@ import type { Catalogue, ConceptInfo } from '../src/api'
 import type { DiagramChecked } from '../src/api/check'
 import { idToCopy, show, showId } from '../src/api/fields'
 import { packForTools, setForTools } from '../src/api/packPage'
+import { drawnAs, idInOverview, ZONE_MARK_MEANS } from '../src/api/zoneConcepts'
 
 /**
  * What the tools answer, as text for a language model: short, exact, and with the ids it will need next.
@@ -80,7 +81,7 @@ export function appliedText(applied: Pick<AppliedOps, 'id' | 'revision' | 'resul
 
 function conceptLine(concept: ConceptInfo): string {
   // One of AWS's ends "(AWS, {category})", and says its name where nobody has written what it is for yet.
-  return `- ${concept.id} (${concept.picture ? 'picture' : concept.kind}, ${concept.size.width}x${concept.size.depth}, ${concept.fill}): ${conceptAbout(concept)}`
+  return `- ${concept.id} (${drawnAs(concept)}, ${concept.size.width}x${concept.size.depth}, ${concept.fill}): ${conceptAbout(concept)}`
 }
 
 /**
@@ -163,7 +164,8 @@ export function catalogueText(view: CatalogueView): string {
         [
           'Concepts by section (the "concept" of a shape: a ready-made shape with a colour, a size and a label).',
           'Ask again with "group" or "search" to see what each one is.',
-          ...view.groups.map((group) => `- ${group}: ${own.filter((concept) => concept.group === group).map((concept) => concept.id).join(', ')}`),
+          ZONE_MARK_MEANS,
+          ...view.groups.map((group) => `- ${group}: ${own.filter((concept) => concept.group === group).map(idInOverview).join(', ')}`),
         ].join('\n'),
       )
     }
