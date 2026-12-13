@@ -2,7 +2,7 @@ import { lstatSync, statSync } from 'node:fs'
 import path from 'node:path'
 import { cardOf, lookAt } from '../../server/packInstall/look'
 import type { Looked } from '../../server/packInstall/look'
-import { addressOf, lookAtAddress, namesFolders, noFolderSaid } from '../../server/packInstall/lookAddress'
+import { NOT_TRIED, addressOf, lookAtAddress, namesFolders, noFolderSaid } from '../../server/packInstall/lookAddress'
 import type { DownloadRefusal } from '../../server/packInstall/lookAddress'
 import { planInstall, removePack, startInstall, writePack } from '../../server/packInstall/write'
 import type { Planned, ShownPack } from '../../server/packInstall/write'
@@ -185,7 +185,7 @@ const INSTALL_SAYS = {
   replaced: (where: string): string => `  The pack it replaced is now in ${pathInMarks(where)}.`,
   failed: (id: string, why: string): string => `${describe(id)} was not installed: ${why}`,
   notTried: (ids: readonly string[]): string => `Not tried after it: ${ids.map(describe).join(', ')}.`,
-  afterFailure: 'Not tried: the pack before it was not installed.',
+  afterFailure: NOT_TRIED,
   done: (count: number): string => `${counted(count, 'pack')} installed. If the app is open, go back to its window: it shows the ${count === 1 ? 'pack' : 'packs'}.`,
   /** Why the command ends 4 after it installed the packs of the list: said last, on standard error. */
   unseen: (count: number): string => `${counted(count, 'folder')} ${count === 1 ? 'was passed over because its name' : 'were passed over because their names'} cannot be shown on one line, so the command ends with exit code 4.`,

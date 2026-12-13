@@ -17,6 +17,7 @@ import { AT_MOST } from '../linked'
 import { startStandIn } from '../outsideStandIn'
 import type { StandIn } from '../outsideStandIn'
 import { PACKS_FOLDER } from '../packs'
+import { cutShort } from '../testing/cutShort'
 import { lookAt } from './look'
 import { packInstallRoute } from './planRoute'
 import { HELLO, lay } from './testing/laid'
@@ -25,7 +26,8 @@ import { treeOf } from './testing/trees'
 /**
  * `POST /api/pack-install`, end to end: a real server on a free port and a throwaway workspace, with a stand-in
  * for the internet in GitHub's place (../outsideStandIn.ts). No row here reaches a network. Each refusal of the
- * look itself is held with its sentence in ./lookAddress.test.ts, and the plan in ./write.test.ts.
+ * look itself is held with its sentence in ./lookAddress.test.ts, the plan and the writer in ./write.test.ts
+ * and ./writeZip.test.ts, and what is kept for a word in ./installShown.test.ts.
  */
 
 const outside = vi.hoisted(() => ({ parts: {}, handed: [] as unknown[][], fails: false }))
@@ -43,6 +45,8 @@ vi.mock('../outside', async (importOriginal) => {
 
 /** How often the folder of the packs was asked what an install would do there. */
 const plans = vi.hoisted(() => ({ made: 0 }))
+/** The writer as a row wants it: how many packs it began, a promise that it waits for, the pack at which it stops with its sentence, and whether it throws. */
+const writer = vi.hoisted(() => ({ began: 0, held: null as Promise<void> | null, stopsAt: null as string | null, said: 'This pack could not be written.', fails: false }))
 vi.mock('./write', async (importOriginal) => {
   const real = await importOriginal<typeof import('./write')>()
   return {
@@ -50,6 +54,12 @@ vi.mock('./write', async (importOriginal) => {
     planInstall: (...asked: Parameters<typeof real.planInstall>) => {
       plans.made += 1
       return real.planInstall(...asked)
+    },
+    writePack: async (...handed: Parameters<typeof real.writePack>) => {
+      writer.began += 1
+      await writer.held
+      if (writer.fails) throw new Error('the words of a failure nobody foresaw')
+      return handed[1].row.id === writer.stopsAt ? { ok: false, said: writer.said } : real.writePack(...handed)
     },
   }
 })
@@ -60,6 +70,7 @@ const UML = 'octo/shapes/uml@main'
 const ZIP_PATH = '/octo/shapes/zip/main'
 const ZIP = { 'content-type': 'application/zip' }
 const HOUR = 60 * 60 * 1000
+const WHAT_TO_SEND = 'Send { "address": "owner/repo/folder" } and nothing else to see what an install would do. To install, send { "word", "write": [{ "id", "does" }] } and nothing else: the word of that answer and 1 to 12 of its packs, each once, with "does" as the answer said it, install or replace.'
 const BROWSER_SAFE = { 'x-content-type-options': 'nosniff', 'cross-origin-resource-policy': 'same-origin' }
 
 let root: string
@@ -98,6 +109,7 @@ beforeEach(async () => {
   outside.handed.length = 0
   outside.fails = false
   plans.made = 0
+  Object.assign(writer, { began: 0, held: null, stopsAt: null, fails: false })
   logged.length = 0
   await serveRepository({ uml: treeOf(HELLO) })
 })
@@ -188,6 +200,13 @@ function holdAnswer(): { letGo: () => void; ended: () => boolean } {
   return { letGo: () => void zip.then((bytes) => held?.writeHead(200, ZIP).end(bytes)), ended: () => ended }
 }
 
+/** The name of the host is never answered, until the row lets every lookup that it hung end. The bounds are handed to the way out. */
+function hangLookups(bounds: { atMostMs?: number; leftBehindMs?: number }): { begun: () => number; end: () => void } {
+  const ends: (() => void)[] = []
+  outside.parts = { ...standIn.parts, ...bounds, resolve: () => new Promise<string[]>((give) => void ends.push(() => give([]))) }
+  return { begun: () => ends.length, end: () => ends.forEach((end) => end()) }
+}
+
 interface Routed {
   answered: [number, unknown][]
   headers: Record<string, string>
@@ -213,6 +232,55 @@ function routed(handed: { thisComputerOnly?: boolean; dir?: string; res?: EventE
     },
   })
   return { answered, headers, done }
+}
+
+const SETS = 'octo/shapes/sets@main'
+const AT_COMMIT = `/octo/shapes/zip/${COMMIT}`
+const TREE = treeOf(HELLO)
+/** The example pack under another name of its own: an install of the example would replace it. */
+const BEFORE = { ...TREE, 'superglass-pack.json': String(TREE['superglass-pack.json']).replace('Hello pack', 'Hello before') }
+/** A folder of a repository that holds three packs. */
+const THREE = { sets: { a: TREE, b: TREE, c: TREE } }
+const NOT_SHOWN = { error: 'This server holds no answer for that word: it was used, is older than 10 minutes, or was never given. Nothing was installed. Look at the address again.', code: 'not-shown' }
+const NOT_AS_SHOWN = { error: 'What an install would do here has changed since it was shown, so nothing was installed. Look at the address again.', code: 'not-as-shown' }
+
+interface Tick {
+  id: string
+  does: string
+}
+
+/** A plan as the page keeps it for an install: its word, and each pack that it says an install would write. */
+async function shown(address = UML): Promise<{ word: string; ticks: Tick[] }> {
+  const { body } = await ask(address)
+  const ticks = (body.packs as Tick[]).filter(({ does }) => does === 'install' || does === 'replace').map(({ id, does }) => ({ id, does }))
+  return { word: String(body.word), ticks }
+}
+
+const installing = (word: string, ticks: readonly Tick[]): string => JSON.stringify({ word, write: ticks })
+/** The page asks for the install of these packs of the plan that the word names. */
+const write = (word: string, ticks: readonly Tick[]): Promise<Answered> => send(ownPage(), installing(word, ticks)).answered
+
+/** Where the packs of an answer come from and go, as the plan of that address answered it. */
+const where = (folder = 'uml'): Record<string, unknown> => ({ from: 'github.com/octo/shapes@main', folder, commit: COMMIT, into: packs })
+/** The packs that stand in the workspace. */
+const standing = (): string[] => fs.readdirSync(packs).filter((name) => !name.startsWith('.')).sort()
+/** A new place outside the workspace to move a folder to. */
+const aside = (): string => fs.mkdtempSync(path.join(root, 'aside-')) + path.sep + 'moved'
+
+/** The writer waits before each pack until the row lets it go. */
+function holdWriter(): () => void {
+  let letGo: () => void = () => undefined
+  writer.held = new Promise<void>((give) => {
+    letGo = give
+  })
+  return letGo
+}
+
+/** Holds that the workspace, the home and the temporary folder hold after these asks the names and the bytes that they held before. */
+async function writesNothing(asks: () => Promise<void>): Promise<void> {
+  const held = [workspace, home, temporary].map(holds)
+  await asks()
+  expect([workspace, home, temporary].map(holds)).toEqual(held)
 }
 
 describe('POST /api/pack-install asks first who asks', () => {
@@ -276,7 +344,7 @@ describe('POST /api/pack-install reads the request before anything else', () => 
     ['no address', '{}'],
   ])('says what to send where the body is %s', async (_, body) => {
     const answer = await send(ownPage(), body).answered
-    expect([answer.status, answer.body]).toEqual([400, { error: 'Send { "address": "owner/repo/folder" } and nothing else.', code: 'bad-request' }])
+    expect([answer.status, answer.body]).toEqual([400, { error: WHAT_TO_SEND, code: 'bad-request' }])
     nothingLookedAt()
   })
 })
@@ -367,13 +435,13 @@ describe('POST /api/pack-install answers the plan of the command', () => {
     if ('refused' in look) throw new Error('the example pack is not there')
     return { ...look.packs[0].card, id: 'uml' }
   }
-  const planOf = (does: Record<string, unknown>): Record<string, unknown> => ({ from: 'github.com/octo/shapes@main', folder: 'uml', commit: COMMIT, into: packs, said: [], notLookedAt: 0, packs: [{ ...card(), ...does }] })
+  const planOf = (does: Record<string, unknown>): Record<string, unknown> => ({ from: 'github.com/octo/shapes@main', folder: 'uml', commit: COMMIT, into: packs, said: [], notLookedAt: 0, packs: [{ ...card(), ...does }], word: expect.stringMatching(/^[\w-]{22}$/) })
 
   it('says of a pack that is new that it would be installed, with its card, where it comes from and where it would go', async () => {
     const { status, body, headers } = await ask()
     expect([status, body]).toEqual([200, planOf({ does: 'install' })])
     expect(headers).toMatchObject(BROWSER_SAFE)
-    expect(Object.keys(body)).toEqual(['from', 'folder', 'commit', 'into', 'said', 'notLookedAt', 'packs'])
+    expect(Object.keys(body)).toEqual(['from', 'folder', 'commit', 'into', 'said', 'notLookedAt', 'packs', 'word'])
   })
 
   it('holds no path of a file of a pack, no byte of a picture and of a shape only the id and the name of a sample', async () => {
@@ -493,6 +561,39 @@ describe('POST /api/pack-install writes nothing and keeps to its own limits', ()
     expect((await ask()).status).toBe(200)
   })
 
+  it('begins one lookup, not one for each asker, where the name of the host is never answered and askers come and leave', async () => {
+    const hung = hangLookups({ atMostMs: 100 })
+    const leaving = send(ownPage(), asking(UML))
+    leaving.answered.catch(() => undefined)
+    await expect.poll(hung.begun).toBe(1)
+    leaving.leave()
+    await expect.poll(() => logged).toEqual([`Pack install: ${HOST}: whoever asked went away.`])
+    for (let asker = 0; asker < 7; asker += 1) expect((await ask()).status).toBe(409)
+    expect(hung.begun()).toBe(1)
+    hung.end()
+    outside.parts = standIn.parts
+    await expect.poll(async () => (await ask()).status).toBe(200)
+  })
+
+  it('answers an asker who stays behind a lookup that never ends at the bound of a download, and takes the next look only when that lookup has been waited for long enough', async () => {
+    const hung = hangLookups({ atMostMs: 50, leftBehindMs: 2000 })
+    const stayed = await ask()
+    expect([stayed.status, stayed.body.code]).toEqual([502, 'not-reached'])
+    expect((await ask()).status).toBe(409)
+    expect(hung.begun()).toBe(1)
+    outside.parts = standIn.parts
+    await expect.poll(async () => (await ask()).status, { timeout: 10_000, interval: 200 }).toBe(200)
+    hung.end()
+  })
+
+  it('answers nothing where a request ends before its body has come: one line of the log, nothing looked up, and the next request is answered', async () => {
+    const came = await cutShort(base, ROUTE)
+    await expect.poll(() => logged).toEqual(['Pack install: a request ended before its body had come.'])
+    expect(came).not.toContain('application/json')
+    expect(requests()).toEqual(NO_REQUEST)
+    expect((await ask()).status).toBe(200)
+  })
+
   it('answers a failure nobody foresaw with no word of it, and is free for the next one', async () => {
     outside.fails = true
     const { status, body, text } = await ask()
@@ -510,19 +611,258 @@ describe('POST /api/pack-install writes nothing and keeps to its own limits', ()
   })
 })
 
+describe('POST /api/pack-install installs what its own answer showed', () => {
+  it('writes a new pack with the files that the look listed, asks GitHub once more for the commit that was shown, and says what it installed', async () => {
+    const { word, ticks } = await shown()
+    const { status, body, headers } = await write(word, ticks)
+    expect([status, body]).toEqual([200, { ...where(), installed: ['uml'], replaced: [], notInstalled: [] }])
+    expect(headers).toMatchObject(BROWSER_SAFE)
+    expect(requests()).toEqual({ lookedUp: [HOST, HOST], dialled: 2, got: [ZIP_PATH, AT_COMMIT] })
+    expect(holds(path.join(packs, 'uml'))).toEqual(holds(HELLO))
+    expect(logged).toEqual([`Pack install: ${HOST}: a plan for 1 pack.`, `Pack install: ${HOST}: wrote 1 of 1 pack.`])
+  })
+
+  it.each<[string, string, Held?]>([
+    ['with no branch', 'octo/shapes/uml'],
+    ['as GitHub shows it for the folder', 'https://github.com/octo/shapes/tree/main/uml'],
+    ['with a branch whose name has a slash', 'octo/shapes/uml@feature/x'],
+    ['with the commit itself, in capitals', `octo/shapes/uml@${COMMIT.toUpperCase()}`],
+    ['for a folder inside a folder', 'octo/shapes/sets/uml@main', { sets: { uml: TREE } }],
+  ])('asks for the commit that was shown however the address of the plan was written: %s', async (_, address, repository = { uml: TREE }) => {
+    await serveRepository(repository)
+    const { word, ticks } = await shown(address)
+    const { status, body } = await write(word, ticks)
+    expect([status, body.installed, standIn.got.at(-1)?.path, standIn.got.length]).toEqual([200, ['uml'], AT_COMMIT, 2])
+  })
+
+  it('lists the pack afterwards as the list of packs lists one that the command wrote: under its id, with what the look showed of it and no fault', async () => {
+    const { word, ticks } = await shown()
+    await write(word, ticks)
+    const look = lookAt(HELLO)
+    if ('refused' in look) throw new Error('the example pack is not there')
+    const { name, about, release, icons, shapes } = look.packs[0].row
+    const { body } = await send({ Host: new URL(base).host }, '', 'GET', '/api/packs').answered
+    expect(body.packs).toEqual([expect.objectContaining({ id: 'uml', name, about, release, icons, shapes, faults: [] })])
+  })
+
+  it('writes the packs that the request names and no other pack of the folder, in the order of the look', async () => {
+    await serveRepository(THREE)
+    const { word, ticks } = await shown(SETS)
+    expect(ticks.map(({ id }) => id)).toEqual(['a', 'b', 'c'])
+    const { status, body } = await write(word, [ticks[2], ticks[0]])
+    expect([status, body.installed]).toEqual([200, ['a', 'c']])
+    expect(standing()).toEqual(['a', 'c'])
+  })
+
+  it('replaces a pack where the answer said replace: the pack that stood lies whole under packs/.removed, and the answer says where', async () => {
+    lay(path.join(packs, 'uml'), BEFORE)
+    const stood = holds(path.join(packs, 'uml'))
+    const { word, ticks } = await shown()
+    expect(ticks).toEqual([{ id: 'uml', does: 'replace' }])
+    const { status, body } = await write(word, ticks)
+    const [{ id, to }] = body.replaced as { id: string; to: string }[]
+    expect([status, body.installed, id, path.dirname(path.dirname(to)), path.basename(to)]).toEqual([200, ['uml'], 'uml', path.join(packs, '.removed'), 'uml'])
+    expect([holds(to), holds(path.join(packs, 'uml'))]).toEqual([stood, holds(HELLO)])
+  })
+
+  it('stops at the pack that the writer refuses: what was written stays, the packs after it are not tried, and the answer says which', async () => {
+    await serveRepository(THREE)
+    const { word, ticks } = await shown(SETS)
+    writer.stopsAt = 'b'
+    const { status, body } = await write(word, ticks)
+    const notInstalled = [{ id: 'b', why: writer.said }, { id: 'c', why: 'Not tried: the pack before it was not installed.' }]
+    expect([status, body]).toEqual([409, { error: writer.said, code: 'not-written', ...where('sets'), installed: ['a'], replaced: [], notInstalled }])
+    expect(standing()).toEqual(['a'])
+    expect(logged.at(-1)).toBe(`Pack install: ${HOST}: wrote 1 of 3 packs.`)
+  })
+
+  it('runs to its end once its first pack is being written, whether or not its asker is still there, and logs what was done', async () => {
+    const { word, ticks } = await shown()
+    const letGo = holdWriter()
+    const leaving = send(ownPage(), installing(word, ticks))
+    leaving.answered.catch(() => undefined)
+    await expect.poll(() => writer.began).toBe(1)
+    leaving.leave()
+    letGo()
+    await expect.poll(() => logged.at(-1)).toBe(`Pack install: ${HOST}: wrote 1 of 1 pack.`)
+    expect(standing()).toEqual(['uml'])
+  })
+
+  it('holds the route from before its look until its last pack is written: no plan is made and no second install begins meanwhile', async () => {
+    const first = await shown()
+    const second = await shown()
+    const letGo = holdWriter()
+    const writing = write(first.word, first.ticks)
+    await expect.poll(() => writer.began).toBe(1)
+    for (const asked of [await ask(), await write(second.word, second.ticks)]) expect([asked.status, asked.body.code]).toEqual([409, 'busy'])
+    expect(standIn.got).toHaveLength(3)
+    letGo()
+    expect((await writing).status).toBe(200)
+  })
+})
+
+describe('POST /api/pack-install installs nothing', () => {
+  const TICK = { id: 'uml', does: 'install' }
+
+  it.each<[string, unknown]>([
+    ['a word and no list', { word: 'w' }],
+    ['a list and no word', { write: [TICK] }],
+    ['an empty list', { word: 'w', write: [] }],
+    ['thirteen packs', { word: 'w', write: Array.from({ length: 13 }, (_, at) => ({ id: `pack-${at}`, does: 'install' })) }],
+    ['a pack that the answer left as it is', { word: 'w', write: [{ id: 'uml', does: 'same' }] }],
+    ['a pack that the answer left out', { word: 'w', write: [{ id: 'uml', does: 'left-out' }] }],
+    ['a pack twice', { word: 'w', write: [TICK, TICK] }],
+    ['a third field', { word: 'w', write: [TICK], commit: COMMIT }],
+    ['a third field of a pack', { word: 'w', write: [{ ...TICK, replaces: 'uml' }] }],
+    ['an address beside the word', { address: UML, word: 'w', write: [TICK] }],
+    ['a word that is no text', { word: 7, write: [TICK] }],
+    ['packs that are no list', { word: 'w', write: TICK }],
+  ])('for a request that is neither form: %s', async (_, body) => {
+    await writesNothing(async () => {
+      const answer = await send(ownPage(), JSON.stringify(body)).answered
+      expect([answer.status, answer.body]).toEqual([400, { error: WHAT_TO_SEND, code: 'bad-request' }])
+    })
+    nothingLookedAt()
+  })
+
+  it("for anybody but the app's own page, before the word is read", async () => {
+    const { word, ticks } = await shown()
+    await writesNothing(async () => {
+      const program = await send({ Host: new URL(base).host, 'Content-Type': 'application/json' }, installing(word, ticks)).answered
+      const elsewhere = await send({ ...ownPage(), Origin: 'http://127.0.0.1:1' }, installing(word, ticks)).answered
+      expect([program.status, program.body.code, elsewhere.status, elsewhere.body.code]).toEqual([403, 'pack-install-needs-the-app', 403, 'pack-install-needs-the-app'])
+    })
+    expect(standIn.got).toHaveLength(1)
+  })
+
+  it('for a word that this server never gave, gave more than ten minutes ago, or took for an install already: nothing is asked', async () => {
+    const { word, ticks } = await shown()
+    await writesNothing(async () => {
+      expect([(await write('a-word-that-nobody-gave', ticks)).body, standIn.got.length]).toEqual([NOT_SHOWN, 1])
+      vi.setSystemTime(Date.now() + 10 * 60 * 1000)
+      expect([(await write(word, ticks)).body, standIn.got.length]).toEqual([NOT_SHOWN, 1])
+    })
+    const fresh = await shown()
+    expect((await write(fresh.word, fresh.ticks)).status).toBe(200)
+    const again = await write(fresh.word, fresh.ticks)
+    expect([again.status, again.body, standIn.got.length]).toEqual([409, NOT_SHOWN, 3])
+  })
+
+  it('for a pack that the answer did not offer, or not with that word for what an install does: nothing is asked, and the word stays good', async () => {
+    const { word, ticks } = await shown()
+    await writesNothing(async () => {
+      for (const tick of [{ id: 'bpmn', does: 'install' }, { id: 'uml', does: 'replace' }]) {
+        const { status, body } = await write(word, [tick])
+        expect([status, body]).toEqual([409, NOT_AS_SHOWN])
+      }
+    })
+    expect(standIn.got).toHaveLength(1)
+    expect((await write(word, ticks)).status).toBe(200)
+  })
+
+  it.each<[string, { address?: string; before?: () => unknown; meanwhile: () => unknown }]>([
+    ['a pack that was installed meanwhile', { meanwhile: () => lay(path.join(packs, 'uml'), TREE) }],
+    ['a pack under whose name another one was laid meanwhile', { meanwhile: () => lay(path.join(packs, 'uml'), BEFORE) }],
+    ['a replace where nothing stands any more', { before: () => lay(path.join(packs, 'uml'), BEFORE), meanwhile: () => fs.renameSync(path.join(packs, 'uml'), aside()) }],
+    ['a replace of a pack that stands under another name by now', { before: () => lay(path.join(packs, 'UML'), BEFORE), meanwhile: () => fs.renameSync(path.join(packs, 'UML'), path.join(packs, 'Uml')) }],
+    ['a pack that the folder does not hold any more', { address: SETS, before: () => serveRepository(THREE), meanwhile: () => serveRepository({ sets: { a: TREE, b: TREE } }) }],
+    ['a pack that the look leaves out by now', { meanwhile: () => serveRepository({ uml: { 'superglass-pack.json': String(TREE['superglass-pack.json']) } }) }],
+    ['three packs of which the second is not as shown: none is written', { address: SETS, before: () => serveRepository(THREE), meanwhile: () => lay(path.join(packs, 'b'), TREE) }],
+  ])('where what an install would do has changed since it was shown: %s', async (_, { address, before, meanwhile }) => {
+    await before?.()
+    const { word, ticks } = await shown(address)
+    await meanwhile()
+    await writesNothing(async () => {
+      const { status, body } = await write(word, ticks)
+      expect([status, body]).toEqual([409, NOT_AS_SHOWN])
+    })
+    expect([standIn.got.at(-1)?.path, standIn.got.length]).toEqual([AT_COMMIT, 2])
+    expect(logged.at(-1)).toBe(`Pack install: ${HOST}: nothing written: not-as-shown.`)
+  })
+
+  it.each<[string, () => unknown, string]>([
+    ['GitHub no longer has that commit', () => serve(404, {}), 'not-found'],
+    ['the zip is of another commit than the one that was shown', () => serveRepository({ uml: TREE }, 'f'.repeat(40)), 'other-commit'],
+    ['the repository has no such folder at that commit', () => serveRepository({ bpmn: TREE }), 'missing'],
+  ])('where %s', async (_, served, code) => {
+    const { word, ticks } = await shown()
+    await served()
+    await writesNothing(async () => {
+      const { status, body } = await write(word, ticks)
+      expect([status, body.code]).toEqual([502, code])
+    })
+    expect(standIn.got.map((got) => got.path)).toEqual([ZIP_PATH, AT_COMMIT])
+  })
+
+  it('where the packs of the workspace are no folder of their own by then: said before GitHub is asked again', async () => {
+    const { word, ticks } = await shown()
+    fs.renameSync(packs, aside())
+    fs.writeFileSync(packs, 'a file')
+    const { status, body } = await write(word, ticks)
+    expect([status, body.code, standIn.got.length, fs.readFileSync(packs, 'utf8')]).toEqual([409, 'no-plan', 1, 'a file'])
+  })
+
+  it('counts an install as a look: the seventh look of a minute, an install, is refused, asks nothing and writes nothing', async () => {
+    const [minute] = AT_MOST
+    const first = await shown()
+    const second = await shown()
+    expect((await write(first.word, first.ticks)).status).toBe(200)
+    for (let look = 3; look < minute.most; look += 1) expect((await ask()).status).toBe(200)
+    await writesNothing(async () => {
+      const seventh = await write(second.word, second.ticks)
+      expect([seventh.status, seventh.body.code]).toEqual([429, 'too-many'])
+    })
+    expect(standIn.got).toHaveLength(minute.most)
+  })
+
+  it('for an asker who left while GitHub was asked again, and answers nothing', async () => {
+    const { word, ticks } = await shown()
+    const { ended, letGo } = holdAnswer()
+    const leaving = send(ownPage(), installing(word, ticks))
+    leaving.answered.catch(() => undefined)
+    await expect.poll(() => standIn.got.length).toBe(2)
+    leaving.leave()
+    await expect.poll(ended).toBe(true)
+    await expect.poll(() => logged.at(-1)).toBe(`Pack install: ${HOST}: whoever asked went away.`)
+    letGo()
+    expect([standing(), writer.began]).toEqual([[], 0])
+  })
+
+  it('that stays where the writer fails in a way nobody foresaw: no word of it is answered, and the route is free for the next request', async () => {
+    const { word, ticks } = await shown()
+    writer.fails = true
+    const { status, body, text } = await write(word, ticks)
+    expect([status, body]).toEqual([500, { error: 'Something went wrong on the server.', code: 'failed' }])
+    expect(text).not.toContain('nobody foresaw')
+    expect([logged.at(-1), standing()]).toEqual([`Pack install: ${HOST}: failed unexpectedly (Error).`, []])
+    expect((await ask()).status).toBe(200)
+  })
+})
+
 describe('the file of POST /api/pack-install', () => {
   const FILE = 'server/packInstall/planRoute.ts'
   const SOURCES = /\.(ts|tsx|mjs)$/
   const sourcesOf = (folder: string): string[] =>
     (fs.readdirSync(path.resolve(__dirname, '../..', folder), { recursive: true }) as string[]).filter((name) => SOURCES.test(name) && !name.includes('.test.')).map((name) => path.join(folder, name))
 
-  it('has no way out of its own, starts no program and writes no file: of Node it imports the joining of paths alone', () => {
-    const imports = importsOf(FILE)
-    expect(imports.filter(({ from }) => from.startsWith('node:') || !from.startsWith('.')).map(({ from }) => from)).toEqual(['node:path'])
-    expect(imports.filter(({ from }) => /\/outside$/.test(from))).toEqual([])
-    const taken = imports.map(({ takes }) => takes).join(' ')
+  /** What a file imports of Node and of packages, whether it imports the way out, and every name that it takes. */
+  const reaches = (file: string): { node: string[]; outside: number; taken: string } => {
+    const imports = importsOf(file)
+    expect(fs.readFileSync(path.resolve(__dirname, '../..', file), 'utf8')).not.toMatch(/\bfetch\(/)
+    return { node: imports.filter(({ from }) => from.startsWith('node:') || !from.startsWith('.')).map(({ from }) => from), outside: imports.filter(({ from }) => /\/outside$/.test(from)).length, taken: imports.map(({ takes }) => takes).join(' ') }
+  }
+
+  it('has no way out of its own and starts no program: of Node it imports the joining of paths alone, and it reaches a disk only through the file that installs what was shown', () => {
+    const { node, outside: wayOut, taken } = reaches(FILE)
+    expect([node, wayOut]).toEqual([['node:path'], 0])
     for (const name of ['getOutside', 'writePack', 'startInstall', 'removePack']) expect(taken).not.toContain(name)
-    expect(fs.readFileSync(path.resolve(__dirname, '../..', FILE), 'utf8')).not.toMatch(/\bfetch\(/)
+  })
+
+  it('writes through the writer of the command and no other way: the file that installs what was shown imports of Node random bytes alone, no way out, and of the writer two functions', () => {
+    const { node, outside: wayOut, taken } = reaches('server/packInstall/installShown.ts')
+    expect([node, wayOut]).toEqual([['node:crypto'], 0])
+    expect(importsOf('server/packInstall/installShown.ts').filter(({ from }) => from === './write').map(({ takes }) => takes).join(' ')).toMatch(/^\W*startInstall\W+writePack\W+Planned\W*$/)
+    for (const name of ['getOutside', 'removePack', 'planInstall']) expect(taken).not.toContain(name)
   })
 
   it('is named by no source of the command line and of the MCP server: no command and no tool of an agent asks the route', () => {

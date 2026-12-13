@@ -1331,13 +1331,19 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
         if (standsIn) ownExportPath(await ownExportsSaid(), wanted, filename, format)
         const judgedIn = standsIn ? await ownExportsSaid() : connection.workspace
         refuseAgentInstructions(judgedIn, wanted, format)
-        await refuseThroughALink(judgedIn, wanted, format)
+        // With no path the file is written to `exports` in the workspace folder: a link is asked for on the way to that file.
+        const refuseALink = async (): Promise<void> => {
+          await refuseThroughALink(judgedIn, wanted, format)
+          const unasked = !standsIn && (wanted ?? '').trim() === ''
+          if (unasked && (await aLinkStandsOn(judgedIn, exportPath(judgedIn, wanted, filename, format)))) throw new Error(EXPORT_NOT_THROUGH_A_LINK_AT_EXPORTS)
+        }
+        await refuseALink()
         const first = await judged()
         // Asked here and not again before the writing: nothing is asked between the look at the folder and the first thing made in it.
         if (first.own !== undefined) await refuseTooLong(first.own, first.where)
         const file = await client.export(name, format, { ...exportOptions, ...(what === undefined ? {} : { what }) } as ExportRequestOptions)
         const { own, where } = await judged()
-        await refuseThroughALink(judgedIn, wanted, format)
+        await refuseALink()
         // Asked before anything is written: a file that would be a diagram's second one in the workspace's folder.
         refuseSecondFile(connection.workspace, where)
         const target = own === undefined ? await writeOutput(where, file.bytes) : await writeAnew(own, where, file.bytes)
@@ -1712,7 +1718,14 @@ export const EXPORT_NOT_THROUGH_A_LINK = 'A Markdown export is not written throu
  */
 export async function refuseThroughALink(folder: string, wanted: string | undefined, format: ExportFormat): Promise<void> {
   if (format !== 'md' || wanted === undefined || wanted.trim() === '') return
-  const target = exportPath(folder, wanted, '', format)
+  if (await aLinkStandsOn(folder, exportPath(folder, wanted, '', format))) throw new Error(EXPORT_NOT_THROUGH_A_LINK)
+}
+
+/** Said of an export with no path, of any format, where a link stands on the way to the file that it writes. */
+export const EXPORT_NOT_THROUGH_A_LINK_AT_EXPORTS = 'An export with no path is not written through a link, and exports in the workspace folder or the file that would be written in it is a link to another place: give a path.'
+
+/** True where the file at `target` is a link, or a folder that stands on the way to it is one, as `refuseThroughALink` asks it. */
+async function aLinkStandsOn(folder: string, target: string): Promise<boolean> {
   const from = judgedFrom(folder, target)
   const under = from === folder ? folder : path.join(from, path.relative(from, target).split(path.sep)[0])
   let stands = path.dirname(target)
@@ -1720,7 +1733,7 @@ export async function refuseThroughALink(folder: string, wanted: string | undefi
   const down = path.relative(under, stands)
   const real = (at: string): Promise<string> => realpath(at).catch(() => at)
   const isLink = await lstat(target).then((found) => found.isSymbolicLink(), () => false)
-  if (isLink || (!down.startsWith('..') && path.relative(await real(under), await real(stands)) !== down)) throw new Error(EXPORT_NOT_THROUGH_A_LINK)
+  return isLink || (!down.startsWith('..') && path.relative(await real(under), await real(stands)) !== down)
 }
 
 /** Said of a relative path of an export that leads out of the folder of this process's own, where the workspace is no folder on this computer. */

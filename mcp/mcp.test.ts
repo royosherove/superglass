@@ -15,7 +15,7 @@ import { variableNames } from '../src/api/variables.mjs'
 import { packFacts, setFacts } from '../src/model/packFacts'
 import { TECH } from '../src/name.mjs'
 import { Backend, workspaceFolder } from './backend'
-import { createMcpServer, EXPORT_NOT_AS_INSTRUCTIONS, EXPORT_NOT_THROUGH_A_LINK, EXPORT_NOT_UNDER_A_DOT, exportPath, INSTRUCTIONS, layerOps, refuseAgentInstructions } from './server'
+import { createMcpServer, EXPORT_NOT_AS_INSTRUCTIONS, EXPORT_NOT_THROUGH_A_LINK, EXPORT_NOT_THROUGH_A_LINK_AT_EXPORTS, EXPORT_NOT_UNDER_A_DOT, exportPath, INSTRUCTIONS, layerOps, refuseAgentInstructions } from './server'
 import { appliedText, catalogueText, diagramListText } from './text'
 
 /**
@@ -509,7 +509,7 @@ describe('reading, exporting and opening', () => {
     expect(refused.text).toBe(EXPORT_NOT_AS_INSTRUCTIONS)
     await expect(readFile(path.join(dir, 'AGENTS.md'))).rejects.toThrow()
     const page = (await readFile(new URL('../docs/mcp.md', import.meta.url), 'utf8')).replace(/\s+/g, ' ')
-    for (const sentence of [EXPORT_NOT_AS_INSTRUCTIONS, EXPORT_NOT_UNDER_A_DOT, EXPORT_NOT_THROUGH_A_LINK]) expect(page).toContain(`("${sentence}")`)
+    for (const sentence of [EXPORT_NOT_AS_INSTRUCTIONS, EXPORT_NOT_UNDER_A_DOT, EXPORT_NOT_THROUGH_A_LINK, EXPORT_NOT_THROUGH_A_LINK_AT_EXPORTS]) expect(page).toContain(`("${sentence}")`)
   })
 
   it('exposes diagrams and the catalogue as resources', async () => {

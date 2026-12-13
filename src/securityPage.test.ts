@@ -3,8 +3,10 @@ import { describe, expect, it } from 'vitest'
 import { EXIT } from '../cli/errors'
 import { AT_MOST } from '../server/linked'
 import { MOST_BYTES, ZIP_AT_MOST_MS } from '../server/outside'
+import { SHOWN_AT_MOST, SHOWN_FOR_MS } from '../server/packInstall/installShown'
 import { LOOK_LIMITS } from '../server/packInstall/look'
 import { EXPORT_DRAWS_AT_MOST, EXPORT_LAYS_OUT_AT_MOST_MS, EXPORT_PAINTS_AT_MOST, EXPORT_PAINTS_AT_MOST_MS } from '../server/render'
+import { DIAGRAM_FILE_BYTES } from '../server/workspace'
 import { LONGEST_SHOWN } from './api/fields'
 import { REMEMBERED, SHARP_SIDE } from './art/drawn'
 import { MOST_SIDE } from './art/drawnSize'
@@ -222,18 +224,21 @@ describe('what SECURITY.md says of a pack from GitHub', () => {
     expect(said).toContain('written only after your yes')
   })
 
-  it("says that the server asks the same host for the app's own page, answers what an install would do and writes nothing", () => {
-    expect(said).toContain("The server asks the same host in the same way, within the same bounds, for a request of the app's own page that hands it the address of a folder on GitHub (`POST /api/pack-install`). It answers what an install would do and writes nothing.")
+  it("says that the server asks the same host for two requests of the app's own page, what each one does, and how many words it keeps for how long by what the code holds", () => {
+    expect(said).toContain("The server asks the same host in the same way, within the same bounds, for two requests of the app's own page (`POST /api/pack-install`).")
+    expect(said).toContain('the server answers what an install would do, with a random word for that answer, and writes nothing')
+    expect(said).toContain('asks the same host once more, for the commit that the first answer showed, and writes only the packs that the request names, and only where an install would still do with each what the first answer said')
+    expect(said).toContain(`${SHOWN_AT_MOST} words at the most, each for ${SHOWN_FOR_MS / 60_000} minutes and for one install`)
   })
 })
 
 describe('what SECURITY.md says of the requests that a program can have the server send', () => {
   const [minute, hour] = AT_MOST
 
-  it('names the three limits of a look at a pack on GitHub, the two figures by what the code holds, and that nothing is written', () => {
+  it('names the three limits of a look at a pack on GitHub, the two figures by what the code holds, and what an install within them writes', () => {
     const part = (partUnder('\n## Who can reach it\n') ?? '').replace(/\s+/g, ' ')
     expect(part).toContain('download the zip file of any public repository on GitHub and say what installing a pack from it would do')
-    expect(part).toContain(`one at a time, ${minute.most} times a minute and ${hour.most} an hour at the most, counted apart from the diagrams. Nothing is written.`)
+    expect(part).toContain(`one at a time, ${minute.most} times a minute and ${hour.most} an hour at the most, counted apart from the diagrams. Within the same limits it can then have the server install packs from that repository into \`packs/\` of the workspace, and replace a pack of the same name, which is moved to \`packs/.removed/\` and not deleted.`)
   })
 
   it('says of the requests for linked diagrams alone how many leave the server', () => {
@@ -260,5 +265,11 @@ describe('what SECURITY.md says of a factory folder from somebody else', () => {
 
   it.each(['No other file is opened.', 'No link is followed', 'Nothing in the folder is run or fetched, and nothing is written into it.', 'No prompt, rubric, condition of a transition, input, output, description, setup command or text of a skill is drawn', 'Every id in the drawing is made by Superglass, never from a word of a file.', 'A folder is drawn whole or not at all', 'A value that holds a line break is left out', 'a block after `>-` that YAML reads as one line is drawn as that line', 'The answer counts them by their kind where Superglass looks for each', 'it is not a count of everything that stays. No other value of a file is drawn either, and none of those is counted.', "is made from the diagram's name as for every new diagram", "A factory's name is never taken as the path of a file."])('says what the look never does: "%s"', (said) => {
     expect(part).toContain(said)
+  })
+})
+
+describe("what SECURITY.md says of a diagram's file in the workspace", () => {
+  it('names the most that is read of one by what the code holds', () => {
+    expect(pageAt('../SECURITY.md')).toContain(`A diagram is read only from a plain file of ${DIAGRAM_FILE_BYTES / (1024 * 1024)} MB at the most.`)
   })
 })

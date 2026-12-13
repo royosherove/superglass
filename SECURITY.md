@@ -43,7 +43,9 @@ address, with no question: six times a minute and sixty an hour at the most. It 
 whether a host's name leads to a private address. Those limits are the server's, for everybody: a program
 that spends them leaves none for your own downloads. In the same way it can have the server download the
 zip file of any public repository on GitHub and say what installing a pack from it would do: one at a time,
-6 times a minute and 60 an hour at the most, counted apart from the diagrams. Nothing is written. That is
+6 times a minute and 60 an hour at the most, counted apart from the diagrams. Within the same limits it can
+then have the server install packs from that repository into `packs/` of the workspace, and replace a pack
+of the same name, which is moved to `packs/.removed/` and not deleted. That is
 right for a computer that is yours alone, and wrong for anything else.
 
 Do not open the port to a network. A server started with `--host 0.0.0.0` or `--host ::` answers under any
@@ -147,13 +149,13 @@ session that starts a server of its own uses `diagrams` in the folder the agent 
 
 | What | What it holds |
 | --- | --- |
-| `<id>.superglass.json` | One diagram a file. This is your work. |
-| `.history/` | The last 50 states of each diagram. |
+| `<id>.superglass.json` | One diagram a file. This is your work. A diagram is read only from a plain file of 300 MB at the most. |
+| `.history/` | The last 50 states of each diagram. A link named `.history`, or a diagram's folder in it that is a link, is left as it is: nothing is kept, read or removed through it. |
 | `.chats/` | What was said in each chat with the agent, as it was typed. The folder is your user's alone (mode `0700`, each file `0600`). A key pasted into a chat stays in its file until the chat is deleted. |
 | `.linked/` | The copies of the linked diagrams you downloaded: each a diagram as the validator understood it, under the SHA-256 of its address, and a small file with its host, the time, the body's weight and SHA-256, the copy's SHA-256 and what the host said of the file's version (its entity tag, a text of the host's choosing in a fixed shape, and its date of change), never the address. After a check found a change, the changed file lies beside the copy until you take it, and after an update the copy from before it; the small file says the same of each. While a file is written or moved it has a temporary name (`.<name>.<12 hex>.tmp`); one is left there only where a step failed and could not be undone, where the server was stopped in the middle of it, or where an update found a file in the place of the previous copy that the small file does not name: that file is moved aside, never removed. 200 addresses and 500 MB at the most. Where Superglass made the folder it is your user's alone (mode `0700`); one that came with the workspace keeps its own modes and is not kept out of git. Each file Superglass writes there is `0600`. An agent that works in the workspace folder can read it. |
 | `files/` | The files that diagrams use, each under its SHA-256 hash: 2 GB at the most, unless `--max-files` or `SUPERGLASS_MAX_FILES` says otherwise. |
 | `extensions/` | The views and icon sets you added, with their earlier states. |
-| `packs/` | The packs of icons and shapes, each a folder of its own: the ones you copy in and the ones you install. Superglass makes the empty folder when it starts. It writes there only when you run `superglass pack install` or `superglass pack remove`. A pack arrives complete or not at all. A pack that you replace or remove is moved to `packs/.removed/`. It is never deleted, and that folder only grows: empty it yourself. During an install a pack is in `packs/.incoming-<12 hex>/`. If Superglass is stopped mid-install, that folder stays. A later install moves it to `packs/.removed/` once it is an hour old. Where the workspace folder is itself a link, `packs/` is made where the link leads, where everything else in this table is written. A link named `packs` is left as it is, and nothing is read through it. |
+| `packs/` | The packs of icons and shapes, each a folder of its own: the ones you copy in and the ones you install. Superglass makes the empty folder when it starts. It writes there only when you run `superglass pack install` or `superglass pack remove`, or for a request of the app's own page that installs packs from GitHub (`POST /api/pack-install`). A pack arrives complete or not at all. A pack that you replace or remove is moved to `packs/.removed/`. It is never deleted, and that folder only grows: empty it yourself. During an install a pack is in `packs/.incoming-<12 hex>/`. If Superglass is stopped mid-install, that folder stays. A later install moves it to `packs/.removed/` once it is an hour old. Where the workspace folder is itself a link, `packs/` is made where the link leads, where everything else in this table is written. A link named `packs` is left as it is, and nothing is read through it. |
 | `.superglass-started.json` | The address of the app that `start` last started for this folder. `start` also writes the same address to a second file, under the file's earlier name. A command follows the note only to an address of this computer. |
 | `agent.json` | Only if you write it: [An `agent.json` starts any program it names](#an-agentjson-starts-any-program-it-names). |
 
@@ -201,7 +203,9 @@ These are the names that common agent programs read by default; a file that a pr
 under another name is not among them. The path is judged as it would be written: inside the workspace
 folder the folders under it count, and a path that leaves the workspace folder is judged from the folder it
 climbs to. Nor is it written where the file of that path is a link, or a folder that stands on the way to
-it under the workspace folder (under the folder the path climbs to, where it leaves the workspace): this is
+it under the workspace folder (under the folder the path climbs to, where it leaves the workspace), and
+with no path no export of any kind is written where `exports` in the workspace folder or the file in it is a
+link: this is
 looked at when the export is asked for and again before the file is written. Where the workspace is not on
 this computer, the MCP server makes a
 folder of its own in the system's temporary folder for these files (`superglass-exports-…`, your user's
@@ -263,8 +267,13 @@ folder is yours alone.
   takes 10 MB at the most and waits 60 seconds at the most. The zip file stays in memory and nothing of it is
   run: its packs are read as the packs of a folder are, and written only after your yes. A name that is also
   a folder or a file where you run the command is never asked of GitHub. The server asks the same host in
-  the same way, within the same bounds, for a request of the app's own page that hands it the address of a
-  folder on GitHub (`POST /api/pack-install`). It answers what an install would do and writes nothing.
+  the same way, within the same bounds, for two requests of the app's own page (`POST /api/pack-install`).
+  The first hands it the address of a folder on GitHub: the server answers what an install would do, with a
+  random word for that answer, and writes nothing. The second names that word and the packs to install: the
+  server asks the same host once more, for the commit that the first answer showed, and writes only the
+  packs that the request names, and only where an install would still do with each what the first answer
+  said. The server keeps a word in memory with the commit and what the answer said of each pack: 8 words at
+  the most, each for 10 minutes and for one install.
 - **The page's policy.** The server sends the page with a Content-Security-Policy (`server/pagePolicy.ts`):
   the page loads from and calls its own address alone, may open a WebSocket to any address (the app opens one
   only to the address you type for the live feed), and cannot be shown in a frame by another site. The policy

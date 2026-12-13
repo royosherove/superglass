@@ -1,15 +1,16 @@
 import { randomBytes } from 'node:crypto'
-import { existsSync, watch } from 'node:fs'
-import type { FSWatcher } from 'node:fs'
-import { mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
+import { createReadStream, existsSync, watch } from 'node:fs'
+import type { FSWatcher, Stats } from 'node:fs'
+import { mkdir, readdir, rename, rm, stat, writeFile } from 'node:fs/promises'
 import path from 'node:path'
+import { PastBound, textUpTo } from '../cli/io'
 import { applyOps, checkReport, createFromOps, summarize, withKeptRun, withKeptRunsOf } from '../src/api'
 import type { CheckAsked, CheckReport, OpResult } from '../src/api'
 import { isPlainId, LONGEST_FOUND_ID, LONGEST_ID, show, showId, showLines } from '../src/api/fields'
 import { flattenToRoot } from '../src/model/diagrams'
 import { fileNameParts, fileNameWritten, fileNamesRead } from '../src/model/fileEnds'
 import type { ArchDocument, RunSummary } from '../src/model/types'
-import { parseDocument, serializeDocument } from '../src/model/validate'
+import { LIMITS, parseDocument, serializeDocument } from '../src/model/validate'
 import { NAME } from '../src/name.mjs'
 import { depth, forget, recall, remember } from './history'
 
@@ -169,6 +170,22 @@ export function diagramFile(dir: string, id: string): string {
   return path.join(dir, lyingIn(dir, id)[0] ?? fileNameWritten('drawing', id))
 }
 
+/**
+ * The most bytes that a diagram's file holds. The model holds a diagram's text to a count of characters, and a
+ * character takes three bytes of UTF-8 at the most: a file of more bytes holds no text that the model takes.
+ */
+export const DIAGRAM_FILE_BYTES = LIMITS.text * 3
+
+/** Why a diagram's file is not opened, said of a file that holds more than `DIAGRAM_FILE_BYTES`. */
+const TOO_LARGE = `it holds more than ${DIAGRAM_FILE_BYTES / 1024 / 1024} MB, too much to be ${NAME.withArticle} diagram.`
+
+/** Why what stands under a diagram's name is not opened, by the look at it alone: a folder, what is no plain file, a file too large; nothing for a file that is read. */
+function notOpened(found: Stats): string | undefined {
+  if (found.isDirectory()) return 'it is a folder, not a diagram file.'
+  if (!found.isFile()) return 'it is a device, a pipe or a socket, not a diagram file.'
+  return found.size > DIAGRAM_FILE_BYTES ? TOO_LARGE : undefined
+}
+
 /** A diagram's file named for a message: its id on one line and in letters alone, since a file's name may hold a mark, then the ending that the file has. */
 const fileSaid = (id: string, name: string): string => `${showLines(id) === id ? id : show(id)}${name.slice(id.length)}`
 
@@ -308,7 +325,7 @@ export class Workspace {
     if (!isSafeName(id)) throw new WorkspaceError('not-found', `There is no diagram called ${showId(id)} in the workspace.`)
     const file = this.fileOf(id, lying)
     const known = this.entries.get(id)
-    let info: { mtimeMs: number; size: number }
+    let info: Stats
     try {
       info = await stat(file)
     } catch (error) {
@@ -319,15 +336,19 @@ export class Workspace {
       }
       throw new WorkspaceError('not-found', `There is no diagram called ${showId(id)} in the workspace.`)
     }
+    // Looked at before a byte is read: a folder or a device is never opened, and a device may give bytes without end.
+    const refused = notOpened(info)
+    if (refused !== undefined) throw new WorkspaceError('unreadable', `${fileSaid(id, path.basename(file))} cannot be opened: ${refused}`)
     if (known && known.mtimeMs === info.mtimeMs && known.size === info.size) return known
 
     let parsed
     try {
-      parsed = parseDocument(await readFile(file, 'utf8'))
+      // The look does not bound the read: a file may grow after it, and of some files the system says no size.
+      parsed = parseDocument(await textUpTo(createReadStream(file), DIAGRAM_FILE_BYTES))
     } catch (error) {
       if (isMissing(error)) throw new WorkspaceError('not-found', `There is no diagram called ${showId(id)} in the workspace.`)
       // The reason quotes a few letters of the file, and the file's name may hold a mark: both are said on one line, in letters alone.
-      const reason = showLines((error instanceof Error ? error.message : String(error)).split('\n')[0])
+      const reason = error instanceof PastBound ? TOO_LARGE : showLines((error instanceof Error ? error.message : String(error)).split('\n')[0])
       throw new WorkspaceError('unreadable', `${fileSaid(id, path.basename(file))} cannot be opened: ${reason}`)
     }
     const entry: Entry = {

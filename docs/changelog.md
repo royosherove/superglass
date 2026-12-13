@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- A name of a diagram in the workspace under which a folder or a device stands, or a file of more than 300 MB, is
+  listed with one sentence that says so, at once, and the other diagrams are listed beside it.
+- With no `path`, `export_diagram` of the MCP server refuses an export of any kind, not only Markdown, where
+  `exports` in the workspace folder, or the file that it would write there, is a link.
+- `export_diagram` of the MCP server refuses a Markdown export with no `path` where `exports` in the workspace
+  folder, or the file that it would write there, is a link, and says to give a path.
+- Earlier states of a diagram are kept only in a real `.history` folder. Where `.history`, or a diagram's folder in
+  it, is a link, a save keeps no earlier state, undo says that there is nothing to undo, and deleting a diagram
+  removes its file and nothing else.
 - New built-in pack, Azure services, with twelve shapes: App Service, Functions, Kubernetes Service, Container Apps,
   Blob Storage, SQL Database, Cosmos DB, Service Bus, Front Door, Load Balancer, API Management and Key Vault. Type
   "/" and a name such as Azure Functions, or open the Library by pack. To put the pack on the left bar, tick it in

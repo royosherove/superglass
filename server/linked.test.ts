@@ -18,6 +18,7 @@ import { MOST_BYTES, MOST_PIECES } from './outside'
 import type { OutsideParts } from './outside'
 import { PUBLIC, startStandIn } from './outsideStandIn'
 import type { StandIn } from './outsideStandIn'
+import { cutShort } from './testing/cutShort'
 
 /**
  * `POST /api/linked`, end to end: a real server on a free port and a throwaway workspace, with a stand-in for
@@ -444,6 +445,14 @@ describe("POST /api/linked from the app's own page", () => {
     })
     return { answered, done }
   }
+
+  it('answers nothing where a request ends before its body has come: one line of the log, nothing asked, and the next request is answered', async () => {
+    const came = await cutShort(base, '/api/linked')
+    await expect.poll(() => logged).toEqual(['Linked diagram: a request ended before its body had come.'])
+    expect(came).not.toContain('application/json')
+    nothingAsked()
+    expect((await ask()).status).toBe(201)
+  })
 
   it('begins nothing for an asker who had gone before the download began: no lookup, no request, no line of the log', async () => {
     const { answered, done } = routed(Object.assign(new EventEmitter(), { destroyed: true }))

@@ -3,7 +3,7 @@ import type { ArchiveRefusal } from '../../src/extend/packs/archive'
 import type { PackDownload } from '../../src/extend/packs/source'
 import { readLinkAddress } from '../../src/model/linkAddress'
 import { getOutside, ZIP_AT_MOST_MS } from '../outside'
-import type { OutsideAnswer } from '../outside'
+import type { Going, OutsideAnswer } from '../outside'
 import type { Looked, MemoryPack } from './look'
 import { lookAtZip } from './lookZip'
 
@@ -29,6 +29,9 @@ export const addressOf = ({ owner, repo, ref }: PackDownload, folder: string): s
 
 /** What is said of an address that names a repository and no folder in it, alone or among several that were typed. */
 export const noFolderSaid = (download: PackDownload, several = false): string => `${several ? 'One of these addresses' : 'This address'} names a repository and no folder in it. Add the pack's folder: ${addressOf(download, '<folder>')}, or paste the address that GitHub shows for the folder.`
+
+/** What is said of a pack that an install did not try, because the pack before it was not installed. */
+export const NOT_TRIED = 'Not tried: the pack before it was not installed.'
 
 /** Why nothing was looked at: what the way out answered in place of a zip, why the zip was not read, or what it does not hold. */
 export type DownloadRefusal = Exclude<OutsideAnswer['came'], 'body'> | 'not-found' | ArchiveRefusal | 'missing' | 'other-commit'
@@ -75,17 +78,9 @@ function notHandedOver(came: Exclude<OutsideAnswer, { came: 'body' }>, download:
   return refused(came.came, came.came === 'not-public' ? DOWNLOAD_SAYS['not-public'](host) : DOWNLOAD_SAYS[came.came])
 }
 
-/**
- * Asks GitHub once for the zip of the repository that the addresses name and looks at every folder named: the
- * commit that the zip says and what an install would take of each folder, or why not. One folder that the
- * repository does not have refuses them all. `gone` ends the request early: whoever asked has left.
- */
-export async function lookAtAddress(download: FoldersNamed, gone: AbortSignal): Promise<AddressLook> {
-  const target = readLinkAddress(download.zipAddress)
-  // The reader of addresses writes what the way out takes. An address that it does not take is asked nowhere.
-  if ('refused' in target) return refused('not-reached', DOWNLOAD_SAYS['not-reached'])
-  const came = await getOutside(target, gone, undefined, 'zip').answer
-  if (came.came !== 'body') return notHandedOver(came, download, target.host)
+/** What an answer of the way out holds of the folders named. */
+async function lookOf(came: OutsideAnswer, download: FoldersNamed, host: string): Promise<AddressLook> {
+  if (came.came !== 'body') return notHandedOver(came, download, host)
   // The bytes are copied once into a buffer of their own: a Blob takes no view of a pool that other answers share.
   const zip = await lookAtZip(new Blob([new Uint8Array(came.bytes)]), download.folders, NO_TOP)
   if ('refused' in zip) return refused(zip.refused, ARCHIVE_SAYS[zip.refused])
@@ -93,4 +88,28 @@ export async function lookAtAddress(download: FoldersNamed, gone: AbortSignal): 
   const looks = zip.folders.flatMap((look) => ('refused' in look ? [] : [look]))
   const missing = download.folders.filter((_folder, at) => 'refused' in zip.folders[at])
   return missing.length > 0 ? refused('missing', DOWNLOAD_SAYS.missing(download, missing)) : { commit: zip.commit, looks }
+}
+
+/** A look while it is under way: what it will answer, and when the next look may begin (`Going.free` of the way out). */
+export interface Looking {
+  answer: Promise<AddressLook>
+  free: Going['free']
+}
+
+/**
+ * Asks GitHub once for the zip of the repository that the addresses name and looks at every folder named: the
+ * commit that the zip says and what an install would take of each folder, or why not. One folder that the
+ * repository does not have refuses them all. `gone` ends the request early: whoever asked has left.
+ */
+export function lookingAtAddress(download: FoldersNamed, gone: AbortSignal): Looking {
+  const target = readLinkAddress(download.zipAddress)
+  // The reader of addresses writes what the way out takes. An address that it does not take is asked nowhere.
+  if ('refused' in target) return { answer: Promise.resolve(refused('not-reached', DOWNLOAD_SAYS['not-reached'])), free: Promise.resolve() }
+  const going = getOutside(target, gone, undefined, 'zip')
+  return { answer: going.answer.then((came) => lookOf(came, download, target.host)), free: going.free }
+}
+
+/** The answer of such a look alone, for an asker that looks once and ends. */
+export async function lookAtAddress(download: FoldersNamed, gone: AbortSignal): Promise<AddressLook> {
+  return lookingAtAddress(download, gone).answer
 }

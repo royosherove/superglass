@@ -188,14 +188,20 @@ function overTheRate(now: number): string | null {
   return AT_MOST.find(({ within, most }) => began.filter((at) => now - at < within).length >= most)?.says ?? null
 }
 
+/** What the log says of a request whose body was cut short, after the name of its route. */
+export const ENDED_EARLY = 'a request ended before its body had come'
+
 /**
  * True where a request says that its body is JSON. The app's page says so. A form on a page of another site
  * cannot: a browser asks the server first before it sends that type from elsewhere, and that asking is refused.
  */
 export const saysJson = (req: IncomingMessage): boolean => (req.headers['content-type'] ?? '').split(';')[0].trim().toLowerCase() === 'application/json'
 
-/** The request's body as text; null where it is larger than such a request can be. */
-export async function bodyOf(req: IncomingMessage): Promise<string | null> {
+/** What `bodyOf` answers for a request that ended before its body had come: there is nobody left to answer. */
+export const CUT_SHORT = Symbol('a body cut short')
+
+/** The request's body as text; null where it is larger than such a request can be; `CUT_SHORT` where the sender ended before it had come. */
+export async function bodyOf(req: IncomingMessage): Promise<string | null | typeof CUT_SHORT> {
   if (Number(req.headers['content-length'] ?? 0) > MOST_REQUEST) {
     // Read away: the sender would else write into a closed socket and never read the answer.
     req.resume()
@@ -203,10 +209,15 @@ export async function bodyOf(req: IncomingMessage): Promise<string | null> {
   }
   const chunks: Buffer[] = []
   let size = 0
-  for await (const chunk of req) {
-    size += (chunk as Buffer).length
-    if (size > MOST_REQUEST) return null
-    chunks.push(chunk as Buffer)
+  try {
+    for await (const chunk of req) {
+      size += (chunk as Buffer).length
+      if (size > MOST_REQUEST) return null
+      chunks.push(chunk as Buffer)
+    }
+  } catch {
+    // Reading a request fails only where its sender ended early.
+    return CUT_SHORT
   }
   return Buffer.concat(chunks).toString('utf8')
 }
@@ -456,6 +467,7 @@ export async function linkedRoute({ req, res, parts, thisComputerOnly, dir, send
   if (!saysJson(req)) return tell(told(415, 'needs-json', NEEDS_JSON))
 
   const body = await bodyOf(req)
+  if (body === CUT_SHORT) return console.error(`Linked diagram: ${ENDED_EARLY}.`)
   if (body === null) return tell(told(413, 'request-too-large', REQUEST_TOO_LARGE))
   const sent = whatIsAsked(body)
   if (sent === null) return tell(told(400, 'bad-request', WHAT_TO_SEND))

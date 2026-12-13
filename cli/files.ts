@@ -5,9 +5,10 @@ import { lstat, mkdir, realpath, rename, rm, stat, writeFile } from 'node:fs/pro
 import path from 'node:path'
 import { isatty } from 'node:tty'
 import { DEFAULT_MAX_BODY } from '../server'
+import { DIAGRAM_FILE_BYTES } from '../server/workspace'
 import { flattenToRoot } from '../src/model/diagrams'
 import type { ArchDocument } from '../src/model/types'
-import { LIMITS, parseDocument, serializeDocument } from '../src/model/validate'
+import { parseDocument, serializeDocument } from '../src/model/validate'
 import { NAME } from '../src/name.mjs'
 import { parserSaid } from './args'
 import { CliError, EXIT } from './errors'
@@ -41,11 +42,8 @@ export interface Taken {
   tooLarge?: (bytes: number | null) => string
 }
 
-/**
- * A diagram's file. The model holds a diagram's text to a count of characters, and a character takes three
- * bytes of UTF-8 at the most: a file of more bytes holds no text that the model takes.
- */
-const DIAGRAM_FILE: Taken = { most: LIMITS.text * 3, what: 'a diagram file', tooLargeFor: `to be ${NAME.withArticle} diagram` }
+/** A diagram's file: of as many bytes as the workspace reads of one, and no more. */
+const DIAGRAM_FILE: Taken = { most: DIAGRAM_FILE_BYTES, what: 'a diagram file', tooLargeFor: `to be ${NAME.withArticle} diagram` }
 
 /** A list of operations or of actions, a scenario, a trace, an extension: what the server takes as one request. */
 const SOURCE: Taken = { most: DEFAULT_MAX_BODY, what: 'a file', tooLargeFor: 'to read' }

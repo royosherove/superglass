@@ -1,43 +1,66 @@
 import path from 'node:path'
 import { readPackAddresses, sourceSaid } from '../../src/extend/packs/source'
 import { NAME } from '../../src/name.mjs'
-import { AT_MOST, MOST_REQUEST, bodyOf, saysJson } from '../linked'
+import { AT_MOST, CUT_SHORT, ENDED_EARLY, MOST_REQUEST, bodyOf, saysJson } from '../linked'
 import type { LinkedRequest } from '../linked'
 import { pressRefusal } from '../ownPage'
 import { JSON_AND_NOTHING_ELSE, PACKS_FOLDER } from '../packs'
-import { lookAtAddress, namesFolders, noFolderSaid } from './lookAddress'
+import { SHOWN_FOR_MS, forget, install, installSent, keepShown, offeredTo, offersOf, shownFor, stillAsShown } from './installShown'
+import type { Offered, Shown } from './installShown'
+import { LOOK_LIMITS } from './look'
+import type { Looked, MemoryPack } from './look'
+import { addressOf, lookingAtAddress, namesFolders, noFolderSaid } from './lookAddress'
 import type { FoldersNamed } from './lookAddress'
 import { planInstall } from './write'
+import type { Planned } from './write'
 
 /**
- * `POST /api/pack-install`: what an install of the packs of one folder on GitHub would do in this workspace,
- * answered to the app's own page. It is the look and the plan of `superglass pack install` and nothing after
- * them: nothing is written anywhere, and nothing of the zip, the look or the plan is kept once the answer left.
+ * `POST /api/pack-install`, for the app's own page: what an install of the packs of one folder on GitHub would
+ * do in this workspace, and then the install of what that answer showed.
  *
- * The request is `{ "address": "<owner/repo/folder>" }` and no other field, 8 KB at the most. The address is
- * read by the reader of the command (`readPackAddresses`), and what is asked, answered and logged is made of
- * what that reader answered, never of the text that was sent.
+ * THE FIRST REQUEST is `{ "address": "<owner/repo/folder>" }` and no other field. It is the look and the plan
+ * of `superglass pack install` and nothing after them: nothing is written. The address is read by the reader
+ * of the command (`readPackAddresses`), and what is asked, answered and logged is made of what that reader
+ * answered, never of the text that was sent. It answers `200 { from, folder, commit, into, said, notLookedAt,
+ * packs, word }`: the repository as the command prints it, the folder that the address names, the commit that
+ * the zip says, the full path of the workspace's folder of packs, what the look says beside the packs, how
+ * many folders it did not look at, for each pack its card with what an install would do with it (`does`), and
+ * a random word under which the server keeps what this answer showed (./installShown.ts).
+ *
+ * THE SECOND REQUEST is `{ "word": "<the word of an answer>", "write": [{ "id", "does" }] }` and no other
+ * field: packs of that answer, each with the `does` that it showed, install or replace. It names no address and
+ * no commit. The server asks for the zip of the commit that the answer showed, plans again, and writes the
+ * packs named with the writer of the command, only where the new plan says of each what the answer said. It
+ * answers `200 { from, folder, commit, into, installed, replaced, notInstalled }`, the three lists as
+ * `superglass pack install --json` names them.
  *
  * Who is answered: the app's own page, on a server that answers this computer alone (`pressRefusal`). A program
  * that writes a browser's headers is taken for the page, so the route holds itself to limits of its own, whoever
- * asks: one look at a time, and as many looks a minute and an hour as the server downloads linked diagrams
- * (`AT_MOST` of ../linked.ts), counted apart from those.
+ * asks: one look at a time, an install among them and held until its last pack is written, and as many looks a
+ * minute and an hour as the server downloads linked diagrams (`AT_MOST` of ../linked.ts), counted apart from
+ * those and an install counted as a look. A look that leaves a lookup of a name behind holds the route until
+ * that lookup ends or has been waited for long enough.
  *
- * It answers `200 { from, folder, commit, into, said, notLookedAt, packs }`: the repository as the command
- * prints it, the folder that the address names, the commit that the zip says, the full path of the workspace's
- * folder of packs, what the look says beside the packs, how many folders it did not look at, and for each pack
- * its card with what an install would do with it (`does`). Every refusal is `{ error, code }`:
+ * Every refusal is `{ error, code }`, in this order, and each writes nothing:
  * - 403 `pack-install-needs-this-computer`, `pack-install-needs-the-app`: asked before anything is read.
- * - 415 `needs-json`, 413 `request-too-large`, 400 `bad-request`: the request itself.
+ * - 415 `needs-json`, 413 `request-too-large`, 400 `bad-request`: the request itself. A request that ends
+ *   before its body has come is answered nothing, and the log gets one line.
  * - 422 `refused-address` with `rule`, in the reader's own sentence; `no-folder` for a repository alone.
+ * - 409 `not-shown`: no answer is kept for the word. 409 `not-as-shown`: a pack named is not one that the
+ *   answer said an install would write, or not with that `does`.
  * - 409 `no-plan`: the workspace's folder of packs cannot take an install, said before GitHub is asked where
  *   it is known by then; `busy`. 429 `too-many`.
  * - 502 with the word and the sentence of the look (./lookAddress.ts): what the way out answered in place of a
- *   zip, why the zip was not read, or what it does not hold.
+ *   zip, why the zip was not read, what it does not hold, or that it is of another commit than the one shown.
+ * - 409 `not-as-shown`: what an install would do with a pack named has changed since it was shown.
+ * - 409 `not-written` with the three lists: the writer stopped at a pack, in its own sentence. What was
+ *   written before it stays, and the packs after it are not tried.
  * - 500 `failed`: something nobody foresaw, and no word of it.
  *
- * Each look that went out is one line of the server's log: the host and what came of it, or that whoever asked
- * went away; never the address, the name of a pack or a word of a card.
+ * Once the first pack is being written an install runs to its end, whether or not its asker is still there.
+ * Each look that went out is one line of the server's log: the host and what came of it (for an install, how
+ * many packs were written of how many), or that whoever asked went away; never the address, a word, the name
+ * of a pack or a word of a card.
  */
 
 const ROUTE = '/api/pack-install'
@@ -48,7 +71,9 @@ const NEEDS = {
 } as const
 const NEEDS_JSON = 'A request for a pack on GitHub is sent as JSON, with Content-Type: application/json.'
 const REQUEST_TOO_LARGE = `The request is larger than a request for a pack on GitHub can be (${MOST_REQUEST / 1024} KB).`
-const WHAT_TO_SEND = 'Send { "address": "owner/repo/folder" } and nothing else.'
+const WHAT_TO_SEND = `Send { "address": "owner/repo/folder" } and nothing else to see what an install would do. To install, send { "word", "write": [{ "id", "does" }] } and nothing else: the word of that answer and 1 to ${LOOK_LIMITS.packs} of its packs, each once, with "does" as the answer said it, install or replace.`
+const NOT_SHOWN = `This server holds no answer for that word: it was used, is older than ${SHOWN_FOR_MS / 60_000} minutes, or was never given. Nothing was installed. Look at the address again.`
+const NOT_AS_SHOWN = 'What an install would do here has changed since it was shown, so nothing was installed. Look at the address again.'
 const BUSY = 'Another pack on GitHub is being looked at. Try again when that has ended.'
 /** What is said at each of the two limits, in the order of `AT_MOST`. */
 const TOO_MANY = [
@@ -62,7 +87,11 @@ const WENT_AWAY = 'whoever asked went away'
 /** When each look of the last hour went out. */
 let began: number[] = []
 
-/** True while a look is under way: this route has one at a time in the whole server. */
+/**
+ * True while a look is under way: this route has one at a time in the whole server. A lookup of a name cannot
+ * be called off, so a look is under way until nothing of its request is, or until a lookup that outlasts its
+ * answer has been waited for long enough (`Going.free` of ../outside.ts).
+ */
 let busy = false
 
 /** What a request is answered. */
@@ -83,8 +112,8 @@ const noPlan = (why: string): Told => told(409, 'no-plan', why)
 /** What the log says of a failure nobody foresaw: its kind alone, never its words. */
 const unforeseen = (error: unknown): string => `failed unexpectedly (${error instanceof Error ? error.name : 'no error'})`
 
-/** The address that a request names; null where the body is anything but a JSON object with that one field, a text. */
-function addressSent(body: string): string | null {
+/** What a request sends: the address of the first form or the word and the ticks of the second; null where the body is neither. */
+function whatIsSent(body: string): { address: string } | ReturnType<typeof installSent> {
   let sent: unknown
   try {
     sent = JSON.parse(body)
@@ -93,7 +122,8 @@ function addressSent(body: string): string | null {
   }
   if (typeof sent !== 'object' || sent === null || Array.isArray(sent)) return null
   const { address, ...more } = sent as Record<string, unknown>
-  return typeof address === 'string' && Object.keys(more).length === 0 ? address : null
+  if (address === undefined) return installSent(more)
+  return typeof address === 'string' && Object.keys(more).length === 0 ? { address } : null
 }
 
 /** Why one more look is one too many now, or null. */
@@ -112,24 +142,100 @@ function notNow(dir: string, now: number): Told | null {
   return tooMany === null ? null : told(429, 'too-many', tooMany)
 }
 
-/** One look that goes out, and the plan for what it found. It never throws, and the route is free when it has answered. */
-async function planOf(download: FoldersNamed, dir: string, gone: AbortSignal): Promise<Answer> {
+/** What a look found, and the plan for it. */
+interface Found {
+  commit: string
+  look: Looked<MemoryPack>
+  plan: Planned[]
+}
+
+/** What a look that went out is answered once it has found something. */
+type AnswerOf = (found: Found) => Answer | Promise<Answer>
+
+/**
+ * One look that goes out and the plan for what it found, handed on for the answer; null where whoever asked
+ * had left when the look ended, so that nothing is written for nobody. It never throws, and the route is free
+ * when the look has settled and its answer is made.
+ */
+async function looked(download: FoldersNamed, dir: string, gone: AbortSignal, answerOf: AnswerOf): Promise<Answer | null> {
+  let free: Promise<void> = Promise.resolve()
   busy = true
   try {
-    const looked = await lookAtAddress(download, gone)
-    if ('refused' in looked) return { ...told(502, looked.refused, looked.said), said: looked.refused }
+    const looking = lookingAtAddress(download, gone)
+    free = looking.free
+    const came = await looking.answer
+    if (gone.aborted) return null
+    if ('refused' in came) return { ...told(502, came.refused, came.said), said: came.refused }
     // One address names one folder, so the look of that folder is the only one.
-    const { commit, looks: [look] } = looked
+    const { commit, looks: [look] } = came
     const plan = planInstall(dir, look.packs)
     if ('refused' in plan) return { ...noPlan(plan.refused), said: 'no plan' }
-    const packs = look.packs.map((pack, at) => ({ ...pack.card, ...plan[at] }))
-    const body = { from: sourceSaid(download), folder: download.folders[0], commit, into: path.join(dir, PACKS_FOLDER), said: look.said, notLookedAt: look.notLookedAt, packs }
-    return { status: 200, body, said: `a plan for ${packs.length} ${packs.length === 1 ? 'pack' : 'packs'}` }
+    return await answerOf({ commit, look, plan })
   } catch (error) {
     return { ...told(500, 'failed', FAILED), said: unforeseen(error) }
   } finally {
-    busy = false
+    void free.then(() => {
+      busy = false
+    })
   }
+}
+
+/**
+ * The same folder at the commit that a plan showed, read again by the reader of addresses: the zip that an
+ * install asks for is the reader's own writing. Where the reader does not read back the repository, the folder
+ * and the commit that were written, no word is handed out: the plan fails as something nobody foresaw.
+ */
+function atCommit(download: FoldersNamed, commit: string): FoldersNamed {
+  const [folder] = download.folders
+  const pinned = readPackAddresses([addressOf({ ...download, ref: commit }, folder)])
+  if ('refused' in pinned || !namesFolders(pinned)) throw new Error('The reader of addresses refused an address of its own writing.')
+  const read = [pinned.owner, pinned.repo, ...pinned.folders, pinned.refIs, pinned.ref]
+  if (read.join(' ') !== [download.owner, download.repo, folder, 'commit', commit].join(' ')) throw new Error('The reader of addresses read another address than was written.')
+  return pinned
+}
+
+/** The answer of the first form: what an install would do, and a word under which what it showed is kept. */
+const planFor = (download: FoldersNamed, dir: string): AnswerOf => ({ commit, look, plan }) => {
+  const from = sourceSaid(download)
+  const packs = look.packs.map((pack, at) => ({ ...pack.card, ...plan[at] }))
+  const offered = offersOf(look.packs, plan).map(({ said }) => said)
+  const word = keepShown({ download: atCommit(download, commit), from, offered }, Date.now())
+  const body = { from, folder: download.folders[0], commit, into: path.join(dir, PACKS_FOLDER), said: look.said, notLookedAt: look.notLookedAt, packs, word }
+  return { status: 200, body, said: `a plan for ${packs.length} ${packs.length === 1 ? 'pack' : 'packs'}` }
+}
+
+/** The answer of the second form: the packs named are written, where an install would still do with each what was shown. */
+const installFor = ({ from, download }: Shown, wanted: readonly Offered[], dir: string): AnswerOf => async ({ commit, look, plan }) => {
+  const offers = stillAsShown(wanted, offersOf(look.packs, plan))
+  if (offers === null) return { ...told(409, 'not-as-shown', NOT_AS_SHOWN), said: 'nothing written: not-as-shown' }
+  const { lists, stopped } = await install(dir, offers)
+  const more = { from, folder: download.folders[0], commit, into: path.join(dir, PACKS_FOLDER), ...lists }
+  const said = `wrote ${lists.installed.length} of ${offers.length} ${offers.length === 1 ? 'pack' : 'packs'}`
+  return stopped === null ? { status: 200, body: more, said } : { ...told(409, 'not-written', stopped, more), said }
+}
+
+/** A look to begin: the folder to ask for, what its answer is made of, and what is done the moment it begins. */
+interface Begins {
+  download: FoldersNamed
+  answerOf: AnswerOf
+  begun: () => void
+}
+
+/** The look that a request of the first form begins, or why none. */
+function planAsked(address: string, dir: string): Told | Begins {
+  const download = readPackAddresses([address])
+  if ('refused' in download) return told(422, 'refused-address', download.said, { rule: download.refused })
+  if (!namesFolders(download)) return told(422, 'no-folder', noFolderSaid(download))
+  return { download, answerOf: planFor(download, dir), begun: () => undefined }
+}
+
+/** The look that a request of the second form begins, or why none. Its word is good once: it is forgotten when the look begins. */
+function installAsked({ word, ticks }: NonNullable<ReturnType<typeof installSent>>, dir: string): Told | Begins {
+  const shown = shownFor(word, Date.now())
+  if (shown === null) return told(409, 'not-shown', NOT_SHOWN)
+  const wanted = offeredTo(ticks, shown.offered)
+  if (wanted === null) return told(409, 'not-as-shown', NOT_AS_SHOWN)
+  return { download: shown.download, answerOf: installFor(shown, wanted, dir), begun: () => forget(word) }
 }
 
 export async function packInstallRoute({ req, res, parts, thisComputerOnly, dir, send, fail }: LinkedRequest): Promise<void> {
@@ -144,12 +250,13 @@ export async function packInstallRoute({ req, res, parts, thisComputerOnly, dir,
   if (!saysJson(req)) return tell(told(415, 'needs-json', NEEDS_JSON))
 
   const body = await bodyOf(req)
+  if (body === CUT_SHORT) return console.error(`Pack install: ${ENDED_EARLY}.`)
   if (body === null) return tell(told(413, 'request-too-large', REQUEST_TOO_LARGE))
-  const address = addressSent(body)
-  if (address === null) return tell(told(400, 'bad-request', WHAT_TO_SEND))
-  const download = readPackAddresses([address])
-  if ('refused' in download) return tell(told(422, 'refused-address', download.said, { rule: download.refused }))
-  if (!namesFolders(download)) return tell(told(422, 'no-folder', noFolderSaid(download)))
+  const sent = whatIsSent(body)
+  if (sent === null) return tell(told(400, 'bad-request', WHAT_TO_SEND))
+  const asked = 'address' in sent ? planAsked(sent.address, dir) : installAsked(sent, dir)
+  if ('status' in asked) return tell(asked)
+  const { download, answerOf, begun } = asked
 
   const log = (said: string): void => console.error(`Pack install: ${new URL(download.zipAddress).host}: ${said}.`)
   const now = Date.now()
@@ -164,10 +271,11 @@ export async function packInstallRoute({ req, res, parts, thisComputerOnly, dir,
   // An asker whose connection has closed already will not say so again: nothing is begun for nobody.
   if (res.destroyed) return
   began.push(now)
+  begun()
   // An asker that goes away before the answer leaves no request to the host behind it.
   const gone = new AbortController()
   res.once('close', () => gone.abort())
-  const answer = await planOf(download, dir, gone.signal)
-  log(gone.signal.aborted ? WENT_AWAY : answer.said)
-  if (!gone.signal.aborted) tell(answer)
+  const answer = await looked(download, dir, gone.signal, answerOf)
+  log(answer?.said ?? WENT_AWAY)
+  if (answer !== null && !gone.signal.aborted) tell(answer)
 }
