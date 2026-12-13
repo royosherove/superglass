@@ -27,6 +27,7 @@ import type { Beat, Cursor, FactoryGraph, LinkNow, RunFrame, RunReader, Station,
 import { stationIdOf } from './engine/stationId'
 import { THRESHOLDS } from './findings'
 import { lensBadgeOn } from './lenses'
+import { saysNumbersUnderName } from './picture'
 import { CAUSE_WORD, groundOf, heldLongest, sayLegend, sayPace, sayStop, sayTie, sayWait, sayWorkWaits, signWords, WAIT_WORDS, waitingAt } from './waits'
 import type { SayContext, Stop, TriedRun, Wait, WaitCard, WaitCause, Waiting } from './waits'
 import { advancePlayback as advanceClock, playbackIsAnimating as clockIsAnimating, pictureRevision, playbackInternals } from './playback'
@@ -1248,7 +1249,8 @@ function syncDrawn(): void {
  * The numbers line of a shape (6.3): its numbers as they are set now, in the document, whether or not a run is
  * on the stage, in the words of `setupLine` (words/setup.ts), so the stage and the tables say a number the same
  * way. `set` when a number it prints is stored on the shape: the person's own. Plain in tone, always: what is
- * wrong with a shape is its mark, never its line.
+ * wrong with a shape is its mark, never its line. On a drawing marked as not meant to run only a person's own
+ * line is said (`saysNumbersUnderName`).
  */
 function lineOf(nodeId: ID): Badge | null {
   syncDrawn()
@@ -1261,10 +1263,14 @@ function lineOf(nodeId: ID): Badge | null {
       // With the graph the line knows who lends its units to others by the connectors drawn, not by what the shape is.
       const words = station ? setupLine(station, graph) : null
       if (words && words.text !== '') {
-        line = { text: words.text, tone: 'plain', fill: null }
+        const { doc } = useDoc.getState()
         // A number is the person's own when the shape itself stores it; else it is the usual for what the shape is.
-        const stored = useDoc.getState().doc.nodes[nodeId]?.factory as Partial<NodeFactory> | undefined
-        if (stored && words.fields.some((field) => stored[field] !== undefined)) line.set = true
+        const stored = doc.nodes[nodeId]?.factory as Partial<NodeFactory> | undefined
+        const own = stored !== undefined && words.fields.some((field) => stored[field] !== undefined)
+        if (saysNumbersUnderName(doc, own)) {
+          line = { text: words.text, tone: 'plain', fill: null }
+          if (own) line.set = true
+        }
       }
     } catch {
       // A shape whose numbers cannot be said says none.

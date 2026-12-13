@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { DEFAULT_FACTORY_DOC } from '../model/factory'
 import type { ArchDocument } from '../model/types'
-import { playStartsNoRun, runHasNoPlace } from './picture'
+import { playStartsNoRun, runHasNoPlace, saysNumbersUnderName } from './picture'
 
 const MARKED: Pick<ArchDocument, 'factory'> = { factory: { ...DEFAULT_FACTORY_DOC, picture: true } }
 const RUNS: Pick<ArchDocument, 'factory'> = { factory: { ...DEFAULT_FACTORY_DOC } }
@@ -35,5 +35,19 @@ describe('whether a run has no place on the stage', () => {
 
   it('is never so on a drawing that is not marked, or that has no AI factory part', () => {
     expect([runHasNoPlace(RUNS, true), runHasNoPlace({}, true)]).toEqual([false, false])
+  })
+})
+
+describe('whether a shape says the line of its numbers under its name', () => {
+  it('is so for every shape of a drawing that is not marked, or that has no AI factory part, whether or not a number of the line was set on it', () => {
+    for (const doc of [RUNS, {}]) {
+      expect(saysNumbersUnderName(doc, false)).toBe(true)
+      expect(saysNumbersUnderName(doc, true)).toBe(true)
+    }
+  })
+
+  it('is so on a marked drawing only where a number of the line was set on the shape', () => {
+    expect(saysNumbersUnderName(MARKED, true)).toBe(true)
+    expect(saysNumbersUnderName(MARKED, false)).toBe(false)
   })
 })

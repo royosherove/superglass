@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- In AI factory, a drawing marked "A picture, not a factory" shows under a shape only the numbers that were set on
+  that shape. The usual numbers for its kind of shape (how long it takes, how many at once, how often it starts) stay
+  off the drawing, when the pointer rests on a shape in Build and under "Shapes show: Numbers" in every view.
 - The server and `superglass export` now stop an SVG or PowerPoint export when drawing the pictures of its shapes made
   of parts takes more than 15 seconds of work, and say what to export instead. Exporting in the app has no such limit.
 - The tab "Factory specs" (File, Browse examples) has a fourth example: "A handbook team's page line" is a second

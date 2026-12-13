@@ -89,6 +89,15 @@ export function playStartsNoRun(doc: Pick<ArchDocument, 'factory'>, runOnStage: 
   return runHasNoPlace(doc, viewWaitsForPlay) && !runOnStage
 }
 
+/**
+ * THE ONE ANSWER to "does this shape say the line of its numbers under its name": every shape of a drawing that
+ * is not marked; on a marked one only a shape that stores a number of that line (`setOnShape`: somebody set it).
+ * The usual numbers of a kind of shape say how a factory would run, which a marked drawing does not claim.
+ */
+export function saysNumbersUnderName(doc: Pick<ArchDocument, 'factory'>, setOnShape: boolean): boolean {
+  return setOnShape || !notMeantToRun(doc)
+}
+
 /** The operation that takes the mark off, as an agent sends it. */
 const TAKE_OFF = '{ "op": "setFactory", "picture": false }'
 
