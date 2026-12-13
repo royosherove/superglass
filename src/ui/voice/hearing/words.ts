@@ -50,6 +50,8 @@ export const TRY_LEAD = 'Say one sentence and read what was heard and how long i
 export const TRY_IT = 'Try it'
 export const TRY_AGAIN = 'Try again'
 export const TRY_LISTENING = 'Listening: say a sentence'
+/** The head of a sign of the microphone that stands behind the dialog, for as long as the trial holds a track. */
+export const TRY_IS_LISTENING = `“${TRY_IT}” is listening`
 export const TRY_CANCEL = 'Cancel'
 export const TRY_NOTHING = 'Nothing was made out. Say a whole sentence, a little louder.'
 /** What "Try it" says where the microphone opened and no sentence came back. */

@@ -9,7 +9,7 @@ import { browserMicrophone } from '../../voice/microphone'
 import type { Recogniser } from '../../voice/recogniser'
 import { throughServer } from '../../voice/throughServer'
 import { agent } from '../agent/agent'
-import { dialogStands, onDialogs } from '../kit/focus'
+import { dialogStands, onDialogs, oneDialogStands } from '../kit/focus'
 import { lookForAgent } from '../agent/asking'
 import { isWorking, turnText } from '../agent/chat'
 import { openHearing } from './hearing/open'
@@ -87,6 +87,10 @@ export const voice = createVoice({
   // The commands are registered, and with them this module is loaded, where there is no page too (the command line's and the tests' Node).
   // Every dialog that stands on the page, whichever store opened it.
   dialogOpen: () => globalThis.document !== undefined && dialogStands(),
+  // The list of commands by any of its doors, with no other dialog under it or over it.
+  listAlone: () => globalThis.document !== undefined && useUI.getState().dialog === 'palette' && oneDialogStands(),
+  // The dialog that the app was asked for, from the row that asks on: one whose part is fetched first is drawn later.
+  dialogAsked: () => useUI.getState().dialog !== null,
   onDialogs,
   pageHidden: () => globalThis.document?.visibilityState === 'hidden',
   onPageShown: (listener) => globalThis.document?.addEventListener('visibilitychange', listener),

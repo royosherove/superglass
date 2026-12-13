@@ -47,12 +47,17 @@ export function inFloatingLayer(el: Element): boolean {
   return el.closest(LAYER) !== null
 }
 
+const MODAL = '[role="dialog"][aria-modal="true"]'
+
 /**
  * True while a modal dialog stands on the page, whichever store opened it: every dialog says so on itself
  * (`aria-modal`, ./Dialog.tsx). What a key does is the dialog's then, and so is what the browser hears of a key
  * by itself: a copy, a cut and a paste are not the drawing's behind it (src/commands/clipboard.ts).
  */
-export const dialogStands = (): boolean => document.querySelector('[role="dialog"][aria-modal="true"]') !== null
+export const dialogStands = (): boolean => document.querySelector(MODAL) !== null
+
+/** True while exactly one modal dialog stands on the page. */
+export const oneDialogStands = (): boolean => document.querySelectorAll(MODAL).length === 1
 
 const dialogWatchers = new Set<() => void>()
 

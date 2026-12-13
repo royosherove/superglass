@@ -14,6 +14,7 @@ import { trial } from './here'
 import { onWindows } from './onWindows'
 import { AGENT_PROMPT, MAC_SCRIPT, STEPS } from './steps'
 import type { HearingStep } from './steps'
+import { trialListens } from './trial'
 import * as say from './words'
 import '../voice.css'
 
@@ -100,7 +101,7 @@ function Steps() {
  */
 function TryIt() {
   const state = useStore(trial.store)
-  const live = state.phase === 'listening' || state.phase === 'writing'
+  const live = trialListens(state)
   const asking = state.phase === 'asking'
   const level = { '--voice-level': Math.min(1, state.level * 4) } as CSSProperties
   return (

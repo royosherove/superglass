@@ -154,7 +154,7 @@ It needs the local server: run `npx superglass start` in the Superglass folder. 
   computer; “Try it” hears one sentence
   and shows its words and how long it took; “Send” chooses whether your words go when you stop talking or
   only when you say “send it”. While the page is hidden the microphone pauses. It also pauses when a dialog
-  opens: press the microphone to go on. Before a room the sign's words are as large as a slide's. “Sent a second and a half later” is the way “When I stop talking” of the
+  opens: press the microphone to go on. After the list of commands it goes on by itself, unless the row you chose opens a dialog or the browser would ask you again for the microphone. Before a room the sign's words are as large as a slide's. “Sent a second and a half later” is the way “When I stop talking” of the
   row “Send”.
 - **A sign over the diagram while the agent works.** At the bottom right of the diagram a small sign says
   “Agent at work” and counts the time, even when the Agent tab is hidden or the side panel is closed. When

@@ -15,10 +15,11 @@ import { Composer } from '../agent/Composer'
 import { Dialog } from '../kit/Dialog'
 import { placeInPage, takeOutOfPage } from '../agent/testing/panelDom'
 import { LISTEN, voiceCommands } from './commands'
+import { trial } from './hearing/here'
 import { sendWay, setSendWay } from './sendWay'
 import { VoiceOnStage } from './VoiceOnStage'
 import { voice } from './voice'
-import { FAULT, HEARING_TITLE, LISTENING, LISTENING_HINT, listenHint, NO_BOX, NO_PAUSE, PAUSED, PAUSED_BY_DIALOG, SAY_SEND_IT, SEND_ONLY_ON_SAY, STOP_LISTENING } from './words'
+import { FAULT, GOES_ON_AFTER_LIST, HEARING_TITLE, LISTENING, LISTENING_HINT, listenHint, NO_BOX, NO_PAUSE, PAUSED, PAUSED_BY_DIALOG, SAY_SEND_IT, SEND_ONLY_ON_SAY, STOP_LISTENING } from './words'
 
 let host: HTMLDivElement
 let root: Root
@@ -443,5 +444,75 @@ describe('the sign of a pause that a dialog began', () => {
     } finally {
       vi.useRealTimers()
     }
+  })
+})
+
+describe('while the list of commands holds a listening', () => {
+  it('the sign says "Paused" and once that it goes on, with no lit dot; the microphone before Send is unlit and the command is ticked, as a turn would turn it off', () => {
+    registerCommands(splitDefs(voiceCommands()))
+    draw(
+      <>
+        <VoiceOnStage />
+        <Composer diagram="checkout" working={false} blocked={null} />
+      </>,
+    )
+    set({ mic: 'paused', says: GOES_ON_AFTER_LIST })
+    expect(sign()?.querySelector('.voice-sign__state')?.textContent).toBe('Paused')
+    expect(sign()?.querySelector('.voice-sign__brief')?.textContent).toBe('Paused')
+    expect(sign()?.querySelector('.voice-sign__dot')).toBeNull()
+    expect([...sign()!.querySelectorAll('[role="status"] p')].map((line) => line.textContent)).toEqual(['It goes on when the list closes.'])
+    expect(sign()?.querySelector('[data-voice-line]')?.textContent).toBe('It goes on when the list closes.')
+    expect(sign()?.querySelector('[data-voice-line]')?.getAttribute('aria-hidden')).toBe('true')
+    expect(host.querySelector('[data-voice-mic]')?.getAttribute('aria-pressed')).toBe('false')
+    expect(getCommand(LISTEN)?.checked?.()).toBe(true)
+
+    // After the pause of any other dialog the command is not ticked: a turn turns the microphone on.
+    set({ says: PAUSED_BY_DIALOG })
+    expect(getCommand(LISTEN)?.checked?.()).toBe(false)
+  })
+
+  it('a turn by the command turns the microphone off and no sign is left', async () => {
+    registerCommands(splitDefs(voiceCommands()))
+    draw(<VoiceOnStage />)
+    set({ mic: 'paused', says: GOES_ON_AFTER_LIST })
+    await act(() => voice.toggle())
+    expect(voice.store.getState()).toMatchObject({ mic: 'off', says: null })
+    expect(sign()).toBeNull()
+  })
+})
+
+describe('the sign behind the dialog while "Try it" holds a track', () => {
+  const IDLE = trial.store.getState()
+  const head = (): string | null | undefined => sign()?.querySelector('.voice-sign__state')?.textContent
+  const under = (): (string | null)[] => [...sign()!.querySelectorAll('[role="status"] p')].map((line) => line.textContent)
+  const line = (): string | null | undefined => sign()?.querySelector('[data-voice-line]')?.textContent
+  afterEach(() => act(() => trial.store.setState(IDLE, true)))
+
+  it('says in its head that "Try it" is listening and nothing under it, then again what it said when the trial has ended; talking itself is not touched', () => {
+    draw(<VoiceOnStage />)
+    set({ mic: 'paused', says: PAUSED_BY_DIALOG })
+    const talking = voice.store.getState()
+    expect([head(), under(), line()]).toEqual([PAUSED, [PAUSED_BY_DIALOG], PAUSED_BY_DIALOG])
+
+    for (const phase of ['listening', 'writing'] as const) {
+      act(() => trial.store.setState({ phase }))
+      expect([head(), under(), line()]).toEqual(['“Try it” is listening', [], ''])
+      expect(sign()?.querySelector('.voice-sign__brief')?.textContent).toBe(LISTENING)
+      expect(sign()?.querySelector('.voice-sign__dot')).toBeNull()
+    }
+    act(() => trial.store.setState({ phase: 'done', words: 'Add a gate.' }))
+    expect([head(), under(), line()]).toEqual([PAUSED, [PAUSED_BY_DIALOG], PAUSED_BY_DIALOG])
+    expect(voice.store.getState()).toBe(talking)
+  })
+
+  it('says so in the sign of a fault too, and brings no sign where none stood', () => {
+    draw(<VoiceOnStage />)
+    act(() => trial.store.setState({ phase: 'listening' }))
+    expect(sign()).toBeNull()
+    set({ mic: 'off', fault: 'nothing-answers', faultInSign: true })
+    expect([head(), under(), line()]).toEqual(['“Try it” is listening', [], ''])
+    act(() => trial.store.setState(IDLE, true))
+    expect(head()).toBe('The microphone is off')
+    expect(under()).toEqual([FAULT['nothing-answers']])
   })
 })

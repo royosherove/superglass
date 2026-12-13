@@ -10,7 +10,8 @@ import type { TrialMiss } from './words'
  * in the message box, sends nothing to the agent, and closes its track when the sentence is written down, at
  * `TRIAL_AT_MOST_MS` of talking or of hearing nothing, or when the dialog goes. It asks leave as the microphone
  * does: the sentence before the browser's question, where the browser has not allowed it yet. Its lit line in
- * the dialog is the microphone's sign.
+ * the dialog is the trial's sign; a sign of the microphone that stands behind the dialog says in its head that
+ * the trial listens, for as long as it holds a track (`trialListens`).
  */
 
 export interface TrialState {
@@ -43,6 +44,9 @@ interface Trial {
   /** Ends the trial and closes its track, whatever it was at. */
   cancel(): void
 }
+
+/** The trial holds a track: from the moment the track is asked for until the sentence is written down, a bound ends it or it is cancelled. */
+export const trialListens = (state: Pick<TrialState, 'phase'>): boolean => state.phase === 'listening' || state.phase === 'writing'
 
 const IDLE: TrialState = { phase: 'idle', level: 0, words: '', ms: 0, fault: null, about: null }
 

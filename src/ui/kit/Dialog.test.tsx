@@ -3,7 +3,7 @@ import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { describe, expect, it } from 'vitest'
 import { Dialog } from './Dialog'
-import { dialogStands, onDialogs } from './focus'
+import { dialogStands, onDialogs, oneDialogStands } from './focus'
 
 describe('a dialog says when it comes and when it goes', () => {
   it('tells once it stands on the page and once it has left it, a second one over the first too, and the page says which', () => {
@@ -12,7 +12,9 @@ describe('a dialog says when it comes and when it goes', () => {
     document.body.append(host)
     const root = createRoot(host)
     const told: boolean[] = []
+    const alone: boolean[] = []
     onDialogs(() => told.push(dialogStands()))
+    onDialogs(() => alone.push(oneDialogStands()))
     const draw = (titles: string[]): void => act(() => root.render(titles.map((title) => <Dialog key={title} open onClose={() => {}} title={title} />)))
 
     draw([])
@@ -26,6 +28,8 @@ describe('a dialog says when it comes and when it goes', () => {
     expect(told).toEqual([true, true, true])
     draw([])
     expect(told).toEqual([true, true, true, false])
+    // Whether it is the only one on the page, at each telling.
+    expect(alone).toEqual([true, false, true, false])
 
     act(() => root.unmount())
     host.remove()

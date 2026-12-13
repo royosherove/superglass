@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- The microphone now goes on by itself after the list of commands: open the list with Ctrl+K (Cmd+K on a Mac) or /
+  while the app is listening, and it listens again when the list closes, unless the row you chose opens a dialog or
+  the browser would ask you again for the microphone. Then, and after any other dialog, press the microphone to go on.
 - In AI factory, a drawing marked "A picture, not a factory" shows under a shape only the numbers that were set on
   that shape. The usual numbers for its kind of shape (how long it takes, how many at once, how often it starts) stay
   off the drawing, when the pointer rests on a shape in Build and under "Shapes show: Numbers" in every view.

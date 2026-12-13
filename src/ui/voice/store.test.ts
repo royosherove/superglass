@@ -3,9 +3,9 @@ import type { HearingAbout } from '../../voice/about'
 import { HOLD_MS } from '../../voice/pause'
 import { scriptedRecogniser } from '../../voice/testing/scriptedRecogniser'
 import { clock } from '../agent/testing/fakeAgent'
-import { createVoice } from './store'
+import { AFTER_LIST_MS, createVoice, turnsOff } from './store'
 import type { TurnSeen } from './store'
-import { AGENT_WORKING, DIALOG_OPEN, DRAWING_CHANGED, DROPPED, FAULT, NOT_SENT_AFTER, nowOn, PAUSED_BY_DIALOG, SAY_SEND_IT } from './words'
+import { AGENT_WORKING, DIALOG_OPEN, DRAWING_CHANGED, DROPPED, FAULT, GOES_ON_AFTER_LIST, NOT_SENT_AFTER, nowOn, PAUSED_BY_DIALOG, SAY_SEND_IT } from './words'
 
 const ABOUT: HearingAbout = { way: 'whisper', where: 'this machine', answers: true }
 
@@ -24,8 +24,13 @@ function setup() {
     drafts: { d1: '' } as Record<string, string>,
     turn: undefined as TurnSeen | undefined,
     about: ABOUT as HearingAbout | null,
-    allowedBefore: true,
+    /** What the browser says of its leave for the microphone; a promise where a row holds the answer back. */
+    allowedBefore: true as boolean | Promise<boolean>,
     dialog: false,
+    /** The dialog that stands is the list of commands, and no other stands with it. */
+    listAlone: false,
+    /** The app was asked for a dialog: it may not be drawn yet. */
+    dialogAsked: false,
     sendsByItself: true,
     hidden: false,
     blocked: null as string | null,
@@ -82,6 +87,8 @@ function setup() {
       whyNot: () => (id === 'agent.stop' ? 'No agent is working on this diagram' : undefined),
     }),
     dialogOpen: () => world.dialog,
+    listAlone: () => world.listAlone,
+    dialogAsked: () => world.dialogAsked,
     onDialogs: (listener) => void dialogListeners.add(listener),
     sendsByItself: () => world.sendsByItself,
     pageHidden: () => world.hidden,
@@ -129,9 +136,15 @@ function setup() {
   /** A dialog comes to stand, or the last one has gone, and says so. */
   const dialog = (stands: boolean): void => {
     world.dialog = stands
+    world.listAlone = false
     dialogListeners.forEach((listener) => listener())
   }
-  return { voice, hear, world, time, state, draft, listen, ends, changed, dialog, showPage: () => pageListeners.forEach((listener) => listener()) }
+  /** The list of commands comes to stand with no other dialog on the page, or has gone, and says so. */
+  const list = (stands: boolean): void => {
+    world.dialog = world.listAlone = stands
+    dialogListeners.forEach((listener) => listener())
+  }
+  return { voice, hear, world, time, state, draft, listen, ends, changed, dialog, list, showPage: () => pageListeners.forEach((listener) => listener()) }
 }
 
 describe('before a track opens', () => {
@@ -929,5 +942,380 @@ describe('a dialog that comes to stand ends the listening', () => {
     expect(hear.cancelled).toBe(1)
     hear.level(0)
     expect(state()).toMatchObject(PAUSED_FOR_IT)
+  })
+})
+
+describe('the list of commands alone holds the listening, and it goes on by itself when the list has closed', () => {
+  const HELD = { mic: 'paused', says: GOES_ON_AFTER_LIST, holding: false, heard: null, soFar: '', stretch: 'quiet' }
+  const PAUSED_BY_A_DIALOG = { mic: 'paused', says: PAUSED_BY_DIALOG }
+  /** The wait after the list has closed runs out, and what was promised comes about. */
+  const waited = async (time: { advance(ms: number): Promise<void> | void }, ms = AFTER_LIST_MS): Promise<void> => {
+    await time.advance(ms)
+    await settled()
+  }
+
+  it('closes every track while the list stands and, where the browser still allows the microphone, starts the recogniser once when the wait after the list ends, with no sentence before the browser’s question and nothing under the head', async () => {
+    const { hear, world, time, state, draft, listen, list } = setup()
+    await listen()
+    list(true)
+    expect(hear.cancelled).toBe(1)
+    expect(state()).toMatchObject(HELD)
+    expect(GOES_ON_AFTER_LIST).toBe('It goes on when the list closes.')
+    hear.say('add a gate')
+    await time.advance(10 * HOLD_MS)
+    expect([hear.started, draft(), world.sent]).toEqual([1, '', []])
+
+    list(false)
+    await waited(time, AFTER_LIST_MS - 1)
+    expect(hear.started).toBe(1)
+    expect(state()).toMatchObject(HELD)
+    await waited(time, 1)
+    expect(hear.started).toBe(2)
+    expect(state()).toMatchObject({ mic: 'opening', says: null })
+    hear.level(0)
+    expect(state()).toMatchObject({ mic: 'on', says: null, heard: null })
+    hear.say('add a queue')
+    await time.advance(HOLD_MS)
+    expect(world.sent).toEqual(['add a queue'])
+  })
+
+  it('leaves the words that the box held before the list where they are, unsent, however long the app listens after it', async () => {
+    const { hear, world, time, state, draft, listen, list } = setup()
+    await listen()
+    hear.say('add a gate')
+    expect(state().holding).toBe(true)
+    list(true)
+    list(false)
+    await waited(time)
+    hear.level(0)
+    await time.advance(10 * HOLD_MS)
+    expect(state().mic).toBe('on')
+    expect(draft()).toBe('add a gate')
+    expect(world.sent).toEqual([])
+  })
+
+  it('goes on after each use of the list: twice in a row the recogniser is started three times and ended twice', async () => {
+    const { hear, time, state, listen, list } = setup()
+    await listen()
+    for (const started of [2, 3]) {
+      list(true)
+      list(false)
+      await waited(time)
+      hear.level(0)
+      expect([hear.started, hear.cancelled, state().mic]).toEqual([started, started - 1, 'on'])
+    }
+  })
+
+  it('keeps its hold where the list comes again inside the wait, and goes on after that', async () => {
+    const { hear, time, state, listen, list } = setup()
+    await listen()
+    list(true)
+    list(false)
+    await waited(time, AFTER_LIST_MS - 1)
+    list(true)
+    await waited(time, 10 * AFTER_LIST_MS)
+    expect(hear.started).toBe(1)
+    expect(state()).toMatchObject(HELD)
+    list(false)
+    await waited(time)
+    expect(hear.started).toBe(2)
+  })
+
+  it('does not go on where a dialog comes inside the wait: it is the pause of a dialog, also after that dialog has gone, and a press goes on', async () => {
+    const { voice, hear, time, state, listen, list, dialog } = setup()
+    await listen()
+    list(true)
+    list(false)
+    await waited(time, AFTER_LIST_MS - 1)
+    dialog(true)
+    expect(state()).toMatchObject(PAUSED_BY_A_DIALOG)
+    await waited(time, 10 * AFTER_LIST_MS)
+    expect(hear.started).toBe(1)
+    dialog(false)
+    await waited(time, 10 * AFTER_LIST_MS)
+    expect(hear.started).toBe(1)
+    expect(state()).toMatchObject(PAUSED_BY_A_DIALOG)
+    await voice.toggle()
+    expect(hear.started).toBe(2)
+  })
+
+  it('does not go on where a dialog stands under the list as it comes, or comes while the list stands: the sign of a dialog’s pause leaves by itself once the last has gone', async () => {
+    const under = setup()
+    await under.listen()
+    under.dialog(true)
+    expect(under.state()).toMatchObject(PAUSED_BY_A_DIALOG)
+    under.dialog(false)
+    await waited(under.time, 10 * AFTER_LIST_MS)
+    expect(under.hear.started).toBe(1)
+
+    const { hear, time, state, listen, list, dialog } = setup()
+    await listen()
+    list(true)
+    expect(state()).toMatchObject(HELD)
+    dialog(true)
+    expect(state()).toMatchObject(PAUSED_BY_A_DIALOG)
+    dialog(false)
+    await waited(time, 3999)
+    expect(hear.started).toBe(1)
+    expect(state()).toMatchObject(PAUSED_BY_A_DIALOG)
+    await waited(time, 1)
+    expect(state()).toMatchObject({ mic: 'off', says: null })
+    expect(hear.started).toBe(1)
+  })
+
+  it('does not go on where the list comes over a pause that another dialog began', async () => {
+    const { hear, time, state, listen, list, dialog } = setup()
+    await listen()
+    dialog(true)
+    dialog(false)
+    list(true)
+    expect(state()).toMatchObject(PAUSED_BY_A_DIALOG)
+    list(false)
+    await waited(time, 10 * AFTER_LIST_MS)
+    expect(hear.started).toBe(1)
+    expect(state()).toMatchObject(PAUSED_BY_A_DIALOG)
+  })
+
+  it('does not go on where the page is hidden as the list closes, or was hidden and shown again while the list stood', async () => {
+    const closes = setup()
+    await closes.listen()
+    closes.list(true)
+    closes.world.hidden = true
+    closes.list(false)
+    await waited(closes.time, 10 * AFTER_LIST_MS)
+    closes.world.hidden = false
+    closes.showPage()
+    await waited(closes.time, 10 * AFTER_LIST_MS)
+    expect(closes.hear.started).toBe(1)
+
+    const { hear, world, time, state, listen, list, showPage } = setup()
+    await listen()
+    list(true)
+    world.hidden = true
+    showPage()
+    expect(state()).toMatchObject(PAUSED_BY_A_DIALOG)
+    world.hidden = false
+    showPage()
+    await settled()
+    expect(hear.started).toBe(1)
+    list(false)
+    await waited(time, 10 * AFTER_LIST_MS)
+    expect(hear.started).toBe(1)
+
+    const inTheWait = setup()
+    await inTheWait.listen()
+    inTheWait.list(true)
+    inTheWait.list(false)
+    inTheWait.world.hidden = true
+    inTheWait.showPage()
+    await waited(inTheWait.time, 10 * AFTER_LIST_MS)
+    expect(inTheWait.hear.started).toBe(1)
+  })
+
+  it('does not go on where the list comes while the browser is still asked for a track', async () => {
+    const { voice, hear, time, state, list } = setup()
+    await voice.toggle()
+    expect(state().mic).toBe('opening')
+    list(true)
+    expect(state()).toMatchObject(PAUSED_BY_A_DIALOG)
+    list(false)
+    await waited(time, 10 * AFTER_LIST_MS)
+    expect(hear.started).toBe(1)
+  })
+
+  it('is turned off by a turn of the microphone while the list stands and inside the wait: no sign, nothing started', async () => {
+    const stands = setup()
+    await stands.listen()
+    stands.list(true)
+    await stands.voice.toggle()
+    expect(stands.state()).toMatchObject({ mic: 'off', says: null, fault: null })
+    stands.list(false)
+    await waited(stands.time, 10 * AFTER_LIST_MS)
+    expect(stands.hear.started).toBe(1)
+    expect(stands.state().mic).toBe('off')
+
+    const { voice, hear, time, state, listen, list } = setup()
+    await listen()
+    list(true)
+    list(false)
+    await waited(time, AFTER_LIST_MS - 1)
+    await voice.toggle()
+    expect(state()).toMatchObject({ mic: 'off', says: null })
+    await waited(time, 10 * AFTER_LIST_MS)
+    expect(hear.started).toBe(1)
+    expect(state().mic).toBe('off')
+  })
+
+  it('asks for no microphone where the drawing has no message box as the wait ends, or a dialog stands then that told nobody', async () => {
+    const noBox = setup()
+    await noBox.listen()
+    noBox.list(true)
+    noBox.list(false)
+    noBox.world.noBox = 'This diagram is not in the workspace.'
+    await waited(noBox.time, 10 * AFTER_LIST_MS)
+    expect(noBox.hear.started).toBe(1)
+    expect(noBox.state()).toMatchObject({ mic: 'off', says: null })
+
+    const { hear, world, time, state, listen, list } = setup()
+    await listen()
+    list(true)
+    list(false)
+    world.dialog = true
+    await waited(time, 10 * AFTER_LIST_MS)
+    expect(hear.started).toBe(1)
+    expect(state()).toMatchObject(PAUSED_BY_A_DIALOG)
+  })
+
+  it('does not go on where the browser no longer allows the microphone as the wait ends: its question does not come up by itself, it is the pause of a dialog whose sign leaves by itself, and a press asks', async () => {
+    const { voice, hear, world, time, state, listen, list } = setup()
+    await listen()
+    list(true)
+    expect(state()).toMatchObject(HELD)
+    // The leave was taken back, or the browser keeps none and would ask again.
+    world.allowedBefore = false
+    list(false)
+    await waited(time)
+    expect(hear.started).toBe(1)
+    expect(state()).toMatchObject(PAUSED_BY_A_DIALOG)
+    await waited(time, 3999)
+    expect(hear.started).toBe(1)
+    expect(state()).toMatchObject(PAUSED_BY_A_DIALOG)
+    await voice.toggle()
+    expect(hear.started).toBe(2)
+    expect(state()).toMatchObject({ mic: 'opening', says: null })
+
+    const left = setup()
+    await left.listen()
+    left.list(true)
+    left.world.allowedBefore = false
+    left.list(false)
+    await waited(left.time)
+    await waited(left.time, 4000)
+    expect(left.state()).toMatchObject({ mic: 'off', says: null })
+    expect(left.hear.started).toBe(1)
+  })
+
+  it('drops the browser’s answer where the list came again, a dialog came or the microphone was turned off before it: the list keeps its hold and the recogniser is started once after it', async () => {
+    /** The wait after the list has ended and the browser has not said yet whether it allows the microphone. */
+    const asked = async () => {
+      const all = setup()
+      let answer = (_allowed: boolean): void => {}
+      await all.listen()
+      all.list(true)
+      all.world.allowedBefore = new Promise<boolean>((done) => (answer = done))
+      all.list(false)
+      await waited(all.time)
+      expect(all.hear.started).toBe(1)
+      expect(all.state()).toMatchObject(HELD)
+      return { ...all, answer }
+    }
+
+    const again = await asked()
+    again.list(true)
+    again.answer(true)
+    await waited(again.time, 10 * AFTER_LIST_MS)
+    expect(again.hear.started).toBe(1)
+    expect(again.state()).toMatchObject(HELD)
+    again.world.allowedBefore = true
+    again.list(false)
+    await waited(again.time)
+    again.hear.level(0)
+    await waited(again.time, 10 * AFTER_LIST_MS)
+    expect([again.hear.started, again.state().mic]).toEqual([2, 'on'])
+
+    // The list came and went again before the first answer: the second wait alone goes on.
+    const twice = await asked()
+    twice.list(true)
+    twice.list(false)
+    twice.answer(true)
+    await settled()
+    expect(twice.hear.started).toBe(1)
+    twice.world.allowedBefore = true
+    await waited(twice.time)
+    twice.hear.level(0)
+    await waited(twice.time, 10 * AFTER_LIST_MS)
+    expect([twice.hear.started, twice.state().mic]).toEqual([2, 'on'])
+
+    const other = await asked()
+    other.dialog(true)
+    other.answer(true)
+    await waited(other.time, 10 * AFTER_LIST_MS)
+    expect(other.hear.started).toBe(1)
+    expect(other.state()).toMatchObject(PAUSED_BY_A_DIALOG)
+
+    const off = await asked()
+    await off.voice.toggle()
+    off.answer(true)
+    await waited(off.time, 10 * AFTER_LIST_MS)
+    expect(off.hear.started).toBe(1)
+    expect(off.state()).toMatchObject({ mic: 'off', says: null })
+
+    // A row's dialog that the app was asked for before the answer came is not drawn yet either.
+    const late = await asked()
+    late.world.dialogAsked = true
+    late.answer(true)
+    await waited(late.time, 10 * AFTER_LIST_MS)
+    expect(late.hear.started).toBe(1)
+    expect(late.state()).toMatchObject(PAUSED_BY_A_DIALOG)
+  })
+
+  it('does not go on where the row of the list asked for a dialog that is not drawn yet as the wait ends: no microphone is asked for, it is the pause of a dialog while that dialog loads, stands and has gone, and a press goes on', async () => {
+    const { voice, hear, world, time, state, listen, list, dialog } = setup()
+    await listen()
+    list(true)
+    // The row runs: the list has gone, and the dialog it asked for is still being loaded.
+    world.dialogAsked = true
+    list(false)
+    await waited(time, AFTER_LIST_MS - 1)
+    expect(state()).toMatchObject(HELD)
+    await waited(time, 1)
+    expect(hear.started).toBe(1)
+    expect(state()).toMatchObject(PAUSED_BY_A_DIALOG)
+    // A second later it is drawn; then it is closed.
+    await waited(time, 1000)
+    dialog(true)
+    await waited(time, 10 * AFTER_LIST_MS)
+    expect(hear.started).toBe(1)
+    expect(state()).toMatchObject(PAUSED_BY_A_DIALOG)
+    world.dialogAsked = false
+    dialog(false)
+    await waited(time, 10 * AFTER_LIST_MS)
+    expect(hear.started).toBe(1)
+    expect(state()).toMatchObject(PAUSED_BY_A_DIALOG)
+    await voice.toggle()
+    expect(hear.started).toBe(2)
+    expect(state()).toMatchObject({ mic: 'opening', says: null })
+
+    // Where that dialog never comes, the sign leaves by itself as after any dialog, and nothing was started.
+    const never = setup()
+    await never.listen()
+    never.list(true)
+    never.world.dialogAsked = true
+    never.list(false)
+    await waited(never.time)
+    expect(never.state()).toMatchObject(PAUSED_BY_A_DIALOG)
+    await waited(never.time, 3999)
+    expect(never.state()).toMatchObject(PAUSED_BY_A_DIALOG)
+    await waited(never.time, 1)
+    expect(never.state()).toMatchObject({ mic: 'off', says: null })
+    expect(never.hear.started).toBe(1)
+  })
+
+  it('says that a turn of the microphone would turn it off while it listens and while the list holds the listening, and not after the pause of another dialog or with the microphone off', async () => {
+    const { voice, state, listen, list, dialog } = setup()
+    expect(turnsOff(state())).toBe(false)
+    await listen()
+    expect(turnsOff(state())).toBe(true)
+    list(true)
+    expect(turnsOff(state())).toBe(true)
+    dialog(true)
+    expect(turnsOff(state())).toBe(false)
+
+    const off = setup()
+    off.list(true)
+    expect(turnsOff(off.state())).toBe(false)
+    await off.voice.toggle()
+    expect(off.state()).toMatchObject(PAUSED_BY_A_DIALOG)
+    voice.off()
   })
 })

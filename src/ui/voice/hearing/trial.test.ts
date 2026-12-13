@@ -3,7 +3,7 @@ import type { HearingAbout } from '../../../voice/about'
 import { TRIAL_AT_MOST_MS } from '../../../voice/pause'
 import { scriptedRecogniser } from '../../../voice/testing/scriptedRecogniser'
 import { clock } from '../../agent/testing/fakeAgent'
-import { createTrial } from './trial'
+import { createTrial, trialListens } from './trial'
 
 const ABOUT: HearingAbout = { way: 'whisper', where: 'this machine', answers: true }
 
@@ -119,5 +119,35 @@ describe('"Try it"', () => {
     expect(state().phase).toBe('idle')
     await time.advance(TRIAL_AT_MOST_MS)
     expect(hear.stopped).toBe(0)
+  })
+
+  it('says that it holds a track from the moment the track is asked for until the sentence is written down, a bound ends it or it is cancelled, and at no other time', async () => {
+    const { trial, hear, world, time, state } = setup()
+    const holds = (): boolean => trialListens(state())
+    expect(holds()).toBe(false)
+    world.allowed = false
+    await trial.run()
+    expect(state().phase).toBe('asking')
+    expect(holds()).toBe(false)
+    trial.goOn()
+    expect(hear.started).toBe(1)
+    expect(holds()).toBe(true)
+    hear.news('began')
+    hear.news('writing')
+    expect(holds()).toBe(true)
+    hear.settled('Add a gate.')
+    expect(holds()).toBe(false)
+
+    world.allowed = true
+    await trial.run()
+    expect(holds()).toBe(true)
+    await time.advance(TRIAL_AT_MOST_MS)
+    expect(state()).toMatchObject({ phase: 'fault', fault: 'silent' })
+    expect(holds()).toBe(false)
+
+    await trial.run()
+    expect(holds()).toBe(true)
+    trial.cancel()
+    expect(holds()).toBe(false)
   })
 })

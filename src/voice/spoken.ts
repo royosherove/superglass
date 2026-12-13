@@ -12,7 +12,11 @@ export interface SpokenWord {
   phrase: string
   /** Taken as the same. */
   also: readonly string[]
-  /** Heard while a dialog is open; the others are shown struck and do nothing there. */
+  /**
+   * Heard while a dialog is open; the others are shown struck and do nothing there. A dialog of the app ends the
+   * listening as it comes, so this is asked only under a dialog that told nobody: there it keeps "stop listening"
+   * and "stop" working.
+   */
   underDialog: boolean
 }
 

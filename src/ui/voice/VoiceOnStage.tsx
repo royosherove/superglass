@@ -9,8 +9,10 @@ import { focusToRestore, restoreFocus } from '../kit/focus'
 import { useStagePlace } from '../stageRoom/useStagePlace'
 import type { Form, PlaceHeard, StageThing } from '../stageRoom/useStagePlace'
 import { cutBeneath } from './beneath'
+import { trial } from './hearing/here'
+import { trialListens } from './hearing/trial'
 import { sendWay, setSendWay } from './sendWay'
-import { agentOf, headOf, heardOf, shortLineOf } from './signSays'
+import { agentOf, headOf, heardOf, shortLineOf, underTrial } from './signSays'
 import type { VoiceState } from './store'
 import { fromFaultToHearing, useVoice, voice } from './voice'
 import { agentSignKeptOff, chatOnScreen } from './where'
@@ -182,10 +184,12 @@ const stood = (presenting: boolean, sign: ReactElement, asks = false): ReactElem
  * stops listening, or the agent. It is part of the page: in no picture and no clip. It takes no keyboard: the
  * command "Talk to the agent" and the words "stop listening" turn the microphone off without a pointer; the
  * sign of a pause the browser did not end leaves by itself (./store.ts, `leaveLater`); the sign of a pause that a
- * dialog began says once why under its head, stays while a dialog stands and leaves the same way after; the sign of a fault
+ * dialog began says once why under its head, stays while a dialog stands and leaves the same way after; under the list of
+ * commands alone it says "Paused" and that it goes on when the list closes, and then says "Listening" again; the sign of a fault
  * stays until it is closed: by its button, by the next press on the microphone or by Esc (`useEscCloses`).
  * WHILE PRESENTING its words take a room's size, by the window's width as the phases' plate does;
- * at a desk it is as it was. Where nothing can hear it offers "How the app hears…".
+ * at a desk it is as it was. Where nothing can hear it offers "How the app hears…"; while "Try it" of that dialog
+ * holds a track, the sign behind the dialog says so in its head and nothing under it.
  */
 function Sign() {
   const exporting = useUI((s) => s.exporting)
@@ -194,6 +198,7 @@ function Sign() {
   const presenting = useUI((s) => s.presenting)
   const sendsByItself = useStore(sendWay, (s) => s.way === 'pause')
   const state = useVoice((s) => s)
+  const trying = useStore(trial.store, trialListens)
   useEscCloses(state.mic === 'off' && state.faultInSign)
   if (exporting) return null
   if (state.mic === 'asking' && state.about) return stood(presenting, <Asking about={state.about} room={presenting} />, true)
@@ -201,10 +206,11 @@ function Sign() {
   const paused = state.mic === 'paused'
   if (!live && !paused && !state.faultInSign) return null
 
-  const head = headOf(state, agentSignOff)
-  const { words, struck, says } = heardOf(state)
+  const said = trying ? underTrial(state) : state
+  const head = headOf(state, agentSignOff, trying)
+  const { words, struck, says } = heardOf(said)
   const agent = agentOf(state, chatSeen, agentSignOff)
-  const line = shortLineOf(state, chatSeen)
+  const line = shortLineOf(said, chatSeen)
   const level = { '--voice-level': Math.min(1, state.level * 4) } as CSSProperties
   return stood(
     presenting,
@@ -226,7 +232,7 @@ function Sign() {
         {line.then !== null && <span className="voice-sign__line-then">{line.then}</span>}
       </p>
       <div role="status">
-        {state.fault !== null && !live && <p className="voice-sign__says">{FAULT[state.fault]}</p>}
+        {said.fault !== null && !live && <p className="voice-sign__says">{FAULT[said.fault]}</p>}
         {words !== undefined && (
           <p className="voice-sign__words" data-voice-struck={struck ? '' : undefined}>
             “{words}”

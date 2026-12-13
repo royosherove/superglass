@@ -1109,6 +1109,9 @@ for (const opensIn of [PLAIN, SIMPLE_AND_PLAIN, { app: 'factory', shell: 'full' 
 }
 
 /** The sign stands in plain sight: it is the top thing at its own middle. */
+/** From here on the browser says that it allows the microphone, as it does once a person has answered its question: the made microphone asks none. */
+const allowTheMicrophone = (page: Page): Promise<void> => page.context().grantPermissions(['microphone'])
+
 const signOnTop = (page: Page) =>
   page.evaluate(() => {
     const sign = document.querySelector('[data-voice-sign]')
@@ -1117,10 +1120,9 @@ const signOnTop = (page: Page) =>
   })
 
 for (const opensIn of [PLAIN, SIMPLE_AND_PLAIN, { app: 'factory', shell: 'full' }, { app: 'factory', shell: 'lean' }] satisfies OpensIn[]) {
-  // In one of the four the dialog is Settings and not the list of commands; in another the microphone goes on by keys alone.
-  const dialog = opensIn === SIMPLE_AND_PLAIN ? { name: 'Settings', key: 'ControlOrMeta+,' } : { name: 'the list of commands', key: 'ControlOrMeta+k' }
+  // The dialog is Settings: after the list of commands alone the app listens again by itself (the next cases). In one of the four the microphone goes on by keys alone.
   const byKeys = opensIn.app === 'factory' && opensIn.shell === 'full'
-  test(`a dialog that opens while the app listens ends the listening: no track is open and nothing reaches hearing while it stands, the sign says why once, nothing goes on when the dialog closes, and a press on the microphone goes on (${opensIn.app}, ${opensIn.shell}: ${dialog.name}, then ${byKeys ? 'the command by keys' : 'the button'})`, async ({ page }) => {
+  test(`a dialog that opens while the app listens ends the listening: no track is open and nothing reaches hearing while it stands, the sign says why once, nothing goes on when the dialog closes, and a press on the microphone goes on (${opensIn.app}, ${opensIn.shell}: Settings, then ${byKeys ? 'the command by keys' : 'the button'})`, async ({ page }) => {
     const server = await standInServer(page)
     const errors = await openOnWorkspaceDiagram(page, SIZE, 'dark', undefined, opensIn)
     const paused = async (): Promise<void> => {
@@ -1138,7 +1140,7 @@ for (const opensIn of [PLAIN, SIMPLE_AND_PLAIN, { app: 'factory', shell: 'full' 
     expect(await microphone(page)).toEqual({ calls: 1, open: 1 })
 
     // The dialog by its key: every track is closed, the button is unlit and the sign of a pause says why.
-    await page.keyboard.press(dialog.key)
+    await page.keyboard.press('ControlOrMeta+,')
     await expect(page.locator('.k-dialog')).toBeVisible()
     await expect.poll(() => microphone(page)).toEqual({ calls: 1, open: 0 })
     await expect(page.locator('[data-voice-mic]')).toHaveAttribute('aria-pressed', 'false')
@@ -1172,3 +1174,241 @@ for (const opensIn of [PLAIN, SIMPLE_AND_PLAIN, { app: 'factory', shell: 'full' 
     expect(errors).toEqual([])
   })
 }
+
+for (const opensIn of [PLAIN, SIMPLE_AND_PLAIN, { app: 'factory', shell: 'full' }, { app: 'factory', shell: 'lean' }] satisfies OpensIn[]) {
+  // In one of the four every row is chosen by a click of the pointer, which runs it a moment after the list has closed; in another the list also comes by the slash.
+  const byClick = opensIn === SIMPLE_AND_PLAIN
+  const bySlash = opensIn.app === 'factory' && opensIn.shell === 'full'
+  test(`the list of commands that opens while the app listens pauses it and the app listens again by itself when the list has closed; a row that opens a dialog does not go on, and the row Talk to the agent is ticked and turns the microphone off (${opensIn.app}, ${opensIn.shell}: rows by ${byClick ? 'a click' : 'Enter'}${bySlash ? ', the list by the slash too' : ''})`, async ({ page }) => {
+    const server = await standInServer(page)
+    const errors = await openOnWorkspaceDiagram(page, SIZE, 'dark', undefined, opensIn)
+    const list = async (words = '', key = 'ControlOrMeta+k'): Promise<void> => {
+      await page.keyboard.press(key)
+      await expect(page.locator('.k-dialog')).toBeVisible()
+      await page.keyboard.type(words)
+    }
+    /** Runs the lit row of the list: by Enter, or by the pointer. */
+    const choose = (): Promise<void> => (byClick ? press(page, '.palette__row.is-active') : page.keyboard.press('Enter'))
+    const held = async (): Promise<void> => {
+      await expect(sign(page)).toHaveAttribute('data-voice-sign', 'paused')
+      await expect(sign(page).locator('.voice-sign__state')).toHaveText('Paused')
+      await expect(sign(page).locator('[role="status"] p')).toHaveText(['It goes on when the list closes.'])
+      await expect(sign(page).locator('.voice-sign__dot')).toHaveCount(0)
+    }
+    const listens = async (): Promise<void> => {
+      await expect(page.locator('.k-dialog')).toHaveCount(0)
+      await expect(page.locator('[data-voice-sign="on"] .voice-sign__state')).toHaveText('Listening')
+      await expect(page.locator('[data-voice-asking]')).toHaveCount(0)
+    }
+    const pausedByADialog = async (): Promise<void> => {
+      await expect(sign(page).locator('.voice-sign__state')).toHaveText('Paused: press the microphone to go on')
+      await expect(sign(page).locator('[role="status"] p')).toHaveText(['It paused: a dialog opened.'])
+    }
+
+    // The microphone on and allowed by the browser, one sentence said and sent, the agent's answer read.
+    await turnOn(page)
+    await allowTheMicrophone(page)
+    await say(page, server, SAID)
+    await expect.poll(() => server.asked, { timeout: 30_000 }).toEqual([SAID])
+    await expect(page.locator('[data-agent-turn] .agent__answer').last()).toContainText(answerTo(SAID), { timeout: 20_000 })
+    const heard = server.stretches.length
+    let calls = 1
+    expect(await microphone(page)).toEqual({ calls, open: 1 })
+
+    // The list by its key: every track is closed, the sign says a pause that will end, and the row is ticked: a turn would turn the microphone off.
+    await list('talk to the agent')
+    await expect.poll(() => microphone(page)).toEqual({ calls, open: 0 })
+    await expect(page.locator('[data-voice-mic]')).toHaveAttribute('aria-pressed', 'false')
+    await held()
+    await expect(page.locator('.palette__row[data-command="voice.listen"] .palette__lead svg')).toHaveCount(1)
+    // A voice in the room while the list stands: the tone alone, with no words for the recogniser.
+    await page.evaluate(() => (window as unknown as { __mic: { say(ms: number): void } }).__mic.say(1200))
+
+    // Esc: the app listens again with no press and no sentence before the browser's question.
+    await page.keyboard.press('Escape')
+    await listens()
+    await expect(sign(page).locator('[role="status"] p')).toHaveCount(0)
+    await expect.poll(() => microphone(page)).toEqual({ calls: (calls += 1), open: 1 })
+    // The tone under the list reached nothing; the next sentence is heard and sent.
+    await say(page, server, 'name it review')
+    await expect.poll(() => server.asked, { timeout: 30_000 }).toEqual([SAID, 'name it review'])
+    expect(server.stretches).toHaveLength(heard + 1)
+    await expect(page.locator('[data-agent-turn] .agent__answer').last()).toContainText(answerTo('name it review'), { timeout: 20_000 })
+
+    if (bySlash) {
+      // From the message box Esc goes back to the drawing, where the slash opens the list.
+      await box(page).click()
+      await page.keyboard.press('Escape')
+      await list('', '/')
+      await expect.poll(() => microphone(page)).toEqual({ calls, open: 0 })
+      await held()
+      await page.keyboard.press('Escape')
+      await listens()
+      await expect.poll(() => microphone(page)).toEqual({ calls: (calls += 1), open: 1 })
+    }
+
+    // A row that opens no dialog: it runs, and the app listens again.
+    await list('zoom to fit')
+    await held()
+    await choose()
+    await listens()
+    await expect.poll(() => microphone(page)).toEqual({ calls: (calls += 1), open: 1 })
+
+    // A row that opens a dialog: nothing goes on, under the dialog and after it; it is the pause of a dialog.
+    await list('settings')
+    await choose()
+    await expect(page.locator('.k-dialog__title')).toHaveText('Settings')
+    await pausedByADialog()
+    expect(await microphone(page)).toEqual({ calls, open: 0 })
+    await page.keyboard.press('Escape')
+    await expect(page.locator('.k-dialog')).toHaveCount(0)
+    await pausedByADialog()
+    await expect.poll(() => signOnTop(page)).toBe(true)
+    expect(await microphone(page)).toEqual({ calls, open: 0 })
+    await press(page, '[data-voice-mic]')
+    await listens()
+    await expect.poll(() => microphone(page)).toEqual({ calls: (calls += 1), open: 1 })
+
+    // The row "Talk to the agent" from a listening: the microphone is off, no sign is left, and nothing is asked for after it.
+    await list('talk to the agent')
+    await held()
+    await choose()
+    await expect(page.locator('.k-dialog')).toHaveCount(0)
+    await expect(sign(page)).toHaveCount(0)
+    await expect(page.locator('[data-voice-mic]')).toHaveAttribute('aria-pressed', 'false')
+    // With the microphone off the list starts nothing as it closes.
+    await list()
+    await page.keyboard.press('Escape')
+    await expect(page.locator('.k-dialog')).toHaveCount(0)
+    await expect(sign(page)).toHaveCount(0)
+    expect(await microphone(page)).toEqual({ calls, open: 0 })
+    await noRealRecogniser(page)
+    expect(errors).toEqual([])
+  })
+}
+
+test('while Try it listens the sign behind the dialog says so, and says Paused again when the trial has ended', async ({ page }) => {
+  const server = await standInServer(page)
+  const errors = await openOnWorkspaceDiagram(page, SIZE, 'dark', undefined, PLAIN)
+  await turnOn(page)
+  await say(page, server, SAID)
+  await expect.poll(() => server.asked, { timeout: 30_000 }).toEqual([SAID])
+  await expect(page.locator('[data-agent-turn] .agent__answer').last()).toContainText(answerTo(SAID), { timeout: 20_000 })
+  const pausedByADialog = async (): Promise<void> => {
+    await expect(sign(page).locator('.voice-sign__state')).toHaveText('Paused: press the microphone to go on')
+    await expect(sign(page).locator('[role="status"] p')).toHaveText(['It paused: a dialog opened.'])
+  }
+
+  // "How the app hears…" through the list: its row opens a dialog, so nothing goes on.
+  await openHearingByKeys(page)
+  await pausedByADialog()
+  expect(await microphone(page)).toEqual({ calls: 1, open: 0 })
+
+  // "Try it" opens a track of its own: for as long the sign behind the dialog says so and nothing in it says paused.
+  const trial = rows(page).locator('[data-hearing-trial]')
+  await trial.getByRole('button', { name: 'Try it' }).focus()
+  await page.keyboard.press('Enter')
+  await expect(trial.getByRole('button').first()).toHaveText('Go on')
+  await page.keyboard.press('Enter')
+  await expect(trial.locator('.hearing__lit')).toHaveText('Listening: say a sentence')
+  await expect(sign(page).locator('.voice-sign__state')).toHaveText('“Try it” is listening')
+  await expect(sign(page).locator('[role="status"] p')).toHaveCount(0)
+  await expect(sign(page)).not.toContainText('Paused')
+  expect(await microphone(page)).toEqual({ calls: 2, open: 1 })
+
+  // The sentence is written down in the dialog: the trial's track is closed and the sign says again what it said.
+  await say(page, server, 'The builder hands its work to the reviewer.')
+  await expect(trial.locator('[data-hearing-heard]')).toHaveText('“The builder hands its work to the reviewer.”', { timeout: 20_000 })
+  await pausedByADialog()
+  expect(await microphone(page)).toEqual({ calls: 2, open: 0 })
+  await expect(box(page)).toHaveValue('')
+  expect(server.asked).toEqual([SAID])
+
+  // The dialog gone, one press on the microphone goes on.
+  await page.keyboard.press('Escape')
+  await expect(rows(page)).toHaveCount(0)
+  await press(page, '[data-voice-mic]')
+  await expect(page.locator('[data-voice-sign="on"] .voice-sign__state')).toHaveText('Listening')
+  expect(await microphone(page)).toEqual({ calls: 3, open: 1 })
+  await noRealRecogniser(page)
+  expect(errors).toEqual([])
+})
+
+test('after the list of commands the browser is asked for a microphone by nothing but a press where it would ask the person again, or where the row chosen opens a dialog that is drawn late: while the list of tutorials loads for a second no track is open and nothing reaches the message box; the list closed by Esc listens again where the browser allows it (basic, full)', async ({ page }) => {
+  const server = await standInServer(page)
+  // The list of tutorials is a part of its own that is fetched when it is first opened: here it comes a second late.
+  const late: string[] = []
+  await page.route(/TutorialsList/, async (route) => {
+    late.push(new URL(route.request().url()).pathname)
+    await new Promise((done) => setTimeout(done, 1000))
+    await route.continue()
+  })
+  const errors = await openOnWorkspaceDiagram(page, SIZE, 'dark', undefined, PLAIN)
+  const list = async (words = ''): Promise<void> => {
+    await page.keyboard.press('ControlOrMeta+k')
+    await expect(page.locator('.k-dialog')).toBeVisible()
+    await page.keyboard.type(words)
+  }
+  const listens = async (): Promise<void> => {
+    await expect(page.locator('.k-dialog')).toHaveCount(0)
+    await expect(page.locator('[data-voice-sign="on"] .voice-sign__state')).toHaveText('Listening')
+  }
+  const pausedByADialog = async (): Promise<void> => {
+    await expect(sign(page).locator('.voice-sign__state')).toHaveText('Paused: press the microphone to go on')
+    await expect(sign(page).locator('[role="status"] p')).toHaveText(['It paused: a dialog opened.'])
+  }
+  await turnOn(page)
+  expect(await microphone(page)).toEqual({ calls: 1, open: 1 })
+
+  // The browser would ask again (the made microphone left no leave behind): after the list nothing asks it, and a press does.
+  await list()
+  await expect.poll(() => microphone(page)).toEqual({ calls: 1, open: 0 })
+  await page.keyboard.press('Escape')
+  await expect(page.locator('.k-dialog')).toHaveCount(0)
+  await pausedByADialog()
+  await expect.poll(() => signOnTop(page)).toBe(true)
+  expect(await microphone(page)).toEqual({ calls: 1, open: 0 })
+  await press(page, '[data-voice-mic]')
+  await listens()
+  await expect.poll(() => microphone(page)).toEqual({ calls: 2, open: 1 })
+
+  // The browser allows it from here on. The list closed by Esc: the app listens again by itself.
+  await allowTheMicrophone(page)
+  await list()
+  await expect.poll(() => microphone(page)).toEqual({ calls: 2, open: 0 })
+  await page.keyboard.press('Escape')
+  await listens()
+  await expect.poll(() => microphone(page)).toEqual({ calls: 3, open: 1 })
+
+  // The row Tutorials: the list has gone and its dialog is drawn a second later. A voice in the room meanwhile.
+  await list('tutorials')
+  await expect(page.locator('.palette__row.is-active')).toHaveAttribute('data-command', 'help.tutorials')
+  await expect.poll(() => microphone(page)).toEqual({ calls: 3, open: 0 })
+  expect(late).toEqual([])
+  const chosen = Date.now()
+  await page.keyboard.press('Enter')
+  await page.evaluate(() => (window as unknown as { __mic: { say(ms: number): void } }).__mic.say(600))
+  await expect(page.locator('.k-dialog__title')).toHaveText('Tutorials')
+  expect(late.length).toBeGreaterThan(0)
+  expect(Date.now() - chosen).toBeGreaterThanOrEqual(1000)
+
+  // Nothing was asked of the browser while it loaded: no track, nothing heard, nothing in the box. It is the pause of a dialog.
+  expect(await microphone(page)).toEqual({ calls: 3, open: 0 })
+  await pausedByADialog()
+  await expect(box(page)).toHaveValue('')
+  expect(server.stretches).toEqual([])
+  expect(server.asked).toEqual([])
+
+  // The dialog closed: nothing goes on by itself, and a press does.
+  await page.keyboard.press('Escape')
+  await expect(page.locator('.k-dialog')).toHaveCount(0)
+  await pausedByADialog()
+  expect(await microphone(page)).toEqual({ calls: 3, open: 0 })
+  await press(page, '[data-voice-mic]')
+  await listens()
+  await expect.poll(() => microphone(page)).toEqual({ calls: 4, open: 1 })
+  await expect(box(page)).toHaveValue('')
+  expect(server.asked).toEqual([])
+  await noRealRecogniser(page)
+  expect(errors).toEqual([])
+})

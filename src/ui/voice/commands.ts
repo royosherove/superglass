@@ -1,12 +1,15 @@
 import type { CommandDef } from '../../commands/meta'
 import { openHearing } from './hearing/open'
 import { sendWay } from './sendWay'
+import { turnsOff } from './store'
 import { voice } from './voice'
-import { micIsLit, noBoxHere } from './where'
+import { noBoxHere } from './where'
 import { HEARING_HINT, HEARING_KEYWORDS, HEARING_TITLE, LISTEN_KEYWORDS, LISTEN_TITLE, listenHint } from './words'
 
 /**
  * The command of the microphone: "Talk to the agent", a toggle, in the list of commands and the Agent menu.
+ * It is ticked exactly where running it turns the microphone off: while the app listens, and while the list of
+ * commands holds a listening that goes on when the list closes.
  * Greyed, with the Agent tab's own reason, where there is no message box to talk into. No key yet: a chord a
  * Mac reaches is not chosen yet.
  *
@@ -25,7 +28,7 @@ const listen: CommandDef = {
   group: 'Agent',
   keywords: LISTEN_KEYWORDS,
   run: () => void voice.toggle(),
-  checked: () => micIsLit(voice.store.getState()),
+  checked: () => turnsOff(voice.store.getState()),
   enabled: () => noBoxHere() === null,
   meta: { hint: () => listenHint(sendWay.getState().way), unavailable: () => noBoxHere() ?? undefined },
 }

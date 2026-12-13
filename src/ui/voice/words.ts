@@ -67,6 +67,8 @@ export const PAUSED_BRIEF = 'Paused'
 export const PAUSED = `${PAUSED_BRIEF}: press the microphone to go on`
 /** Under that head, once, where a dialog that opened paused the microphone. */
 export const PAUSED_BY_DIALOG = 'It paused: a dialog opened.'
+/** Under the head "Paused", once, while the list of commands holds a listening. */
+export const GOES_ON_AFTER_LIST = 'It goes on when the list closes.'
 export const NOTHING_TO_SEND = 'Nothing to send.'
 export const SCRATCHED = 'taken out of the message.'
 export const NOTHING_TO_SCRATCH = 'nothing heard to take out.'

@@ -7,7 +7,7 @@ import type { HearingFault, NoPause, Recogniser, StretchNews } from '../../voice
 import { spokenWord } from '../../voice/spoken'
 import type { SpokenWord } from '../../voice/spoken'
 import { withSuggestion } from '../agent/suggestions'
-import { AGENT_STOPPED, AGENT_WORKING, CANNOT, DIALOG_OPEN, DRAWING_CHANGED, DROPPED, FAULT, heardSays, madeNotShown, NOT_SENT_AFTER, NOTHING_TO_SCRATCH, NOTHING_TO_SEND, nowOn, oneLine, PAUSED, PAUSED_BY_DIALOG, SAY_SEND_IT, SCRATCHED } from './words'
+import { AGENT_STOPPED, AGENT_WORKING, CANNOT, DIALOG_OPEN, DRAWING_CHANGED, DROPPED, FAULT, GOES_ON_AFTER_LIST, heardSays, madeNotShown, NOT_SENT_AFTER, NOTHING_TO_SCRATCH, NOTHING_TO_SEND, nowOn, oneLine, PAUSED, PAUSED_BY_DIALOG, SAY_SEND_IT, SCRATCHED } from './words'
 
 /**
  * Talking to the agent (a person talks, and the agent answers in text): what is heard is judged here,
@@ -21,7 +21,10 @@ import { AGENT_STOPPED, AGENT_WORKING, CANNOT, DIALOG_OPEN, DRAWING_CHANGED, DRO
  * every track is closed, nothing is handed over, written or sent, and what the box held stays;
  * shown again it listens without a press where the browser allowed the microphone before, else the sign says so.
  * A DIALOG THAT COMES TO STAND PAUSES IT THE SAME WAY, and no road turns it on while one stands: the sign says why
- * once, and after that pause nothing goes on by itself; a press on the microphone does.
+ * once, and after that pause nothing goes on by itself; a press on the microphone does. THE LIST OF COMMANDS ALONE
+ * holds the listening instead: when it has closed and what its row did stands on the page the app listens again with
+ * no press, unless that row asked for a dialog (drawn by then or not), the page was hidden or the microphone was
+ * turned meanwhile, and only where the browser still allows the microphone: its own question comes up at a press alone.
  */
 
 /** The agent's last turn in the chat on the stage, as far as talking needs it. */
@@ -82,6 +85,10 @@ interface VoiceDeps {
   command(id: 'agent.stop' | 'edit.undo' | 'edit.redo'): CommandHand
   /** Whether a dialog stands on the page, whichever store opened it. */
   dialogOpen(): boolean
+  /** Whether the list of commands stands and is the only dialog on the page. */
+  listAlone(): boolean
+  /** Whether the app was asked for a dialog: true from the row that asks, before that dialog is drawn. */
+  dialogAsked(): boolean
   /** Tells each time a dialog has come to stand or has left the page, for as long as the page lives. */
   onDialogs(listener: () => void): void
   /** The row "Send": true where a heard message goes after a breath, false where only "send it" sends. */
@@ -118,7 +125,7 @@ export interface VoiceState {
   soFar: string
   /** The words last heard; struck when they were not taken. */
   heard: { words: string; struck: boolean } | null
-  /** What became of them, or why words wait; while paused, why a dialog's pause stands. */
+  /** What became of them, or why words wait; while paused, why a dialog's pause stands, or that the listening goes on when the list of commands closes. */
   says: string | null
   /** A stretch was cut and no pause has come since: said on a line of its own, whatever became of the words. */
   noPause: NoPause | null
@@ -150,6 +157,26 @@ interface Voice {
 
 const QUIET = { level: 0, stretch: 'quiet', speakingSince: null, soFar: '', heard: null, says: null, noPause: null, holding: false, sent: false } as const
 
+/** What the sign says under its head while each kind of pause stands. */
+const WHY_PAUSED = { page: null, dialog: PAUSED_BY_DIALOG, list: GOES_ON_AFTER_LIST } as const
+
+/**
+ * How long after the list of commands has closed the microphone is asked for again: a row chosen by a click runs
+ * a turn of the timers after the list has closed, and a dialog that a row opens says so only once it is drawn.
+ * A quarter of a second outlasts both and is shorter than the breath before a person's next sentence. A dialog
+ * whose part is still being fetched then is not drawn yet: `dialogAsked` knows of it from its row.
+ */
+export const AFTER_LIST_MS = 250
+
+/** Whether the microphone's button is lit: a track is open or asked for, from the press until it is off, but not while it is paused. */
+export const micIsLit = (state: Pick<VoiceState, 'mic'>): boolean => state.mic !== 'off' && state.mic !== 'paused'
+
+/** The list of commands holds a listening that goes on when the list has closed: the sign says so. */
+export const heldForList = (state: Pick<VoiceState, 'mic' | 'says'>): boolean => state.mic === 'paused' && state.says === GOES_ON_AFTER_LIST
+
+/** Whether a turn of the microphone would turn it off, which the tick of its command says: asked by the tick and by the turn. */
+export const turnsOff = (state: Pick<VoiceState, 'mic' | 'says'>): boolean => micIsLit(state) || heldForList(state)
+
 /** The app's own word that heard words are, where they are one. */
 export const ownWord = (heard: string): SpokenWord | null => spokenWord(typedWords(fold(heard)))
 
@@ -176,15 +203,21 @@ export function createVoice(deps: VoiceDeps): Voice {
   /** The next turn that begins was spoken; then its key. */
   let spoken: true | string | null = null
   let unfollow: (() => void) | null = null
-  /** The listening that is ending pauses: by the hidden `page`, and goes on when it is shown; or by a `dialog`, and goes on at a press alone. */
-  let pausing: 'page' | 'dialog' | null = null
+  /** The listening that is ending pauses: by the hidden `page`, and goes on when it is shown; by a `dialog`, and goes on at a press alone; or by the `list` of commands alone, and goes on when the list has closed. */
+  let pausing: keyof typeof WHY_PAUSED | null = null
   /** A track was opened in this visit of the page: the sentence before the browser's question was read once. */
   let openedHere = false
   let leaveTimer: unknown = null
+  let goOnTimer: unknown = null
 
   const stopLeaving = (): void => {
     if (leaveTimer !== null) deps.clearTimeout(leaveTimer)
     leaveTimer = null
+  }
+
+  const stopGoingOn = (): void => {
+    if (goOnTimer !== null) deps.clearTimeout(goOnTimer)
+    goOnTimer = null
   }
 
   /**
@@ -203,6 +236,38 @@ export function createVoice(deps: VoiceDeps): Voice {
 
   /** The pause that stands is a dialog's: the sign says so. */
   const byDialog = (): boolean => store.getState().says === PAUSED_BY_DIALOG
+
+  const byList = (): boolean => heldForList(store.getState())
+
+  /** The listening does not go on after the list: from here it is the pause of a dialog, whose sign leaves by itself once no dialog stands. */
+  const noGoingOn = (): void => {
+    stopGoingOn()
+    set({ says: PAUSED_BY_DIALOG })
+    if (!deps.dialogOpen()) leaveLater()
+  }
+
+  /**
+   * The list of commands has closed: the microphone is asked for again once what its row did stands on the page
+   * (`AFTER_LIST_MS`), and only where the browser says that it still allows it, as for a page that is shown again.
+   * The wait stands as `goOnTimer` until the browser has answered: whatever ends the wait meanwhile drops the answer.
+   */
+  const goOnLater = (): void => {
+    if (deps.pageHidden()) return noGoingOn()
+    stopGoingOn()
+    const wait = deps.setTimeout(() => {
+      if (chat.noBox() !== null) return off()
+      // The row asked for a dialog that is not drawn yet: it is that dialog's pause from here.
+      if (deps.dialogAsked()) return noGoingOn()
+      void deps.allowedBefore().then((allowed) => {
+        if (goOnTimer !== wait) return
+        // Where the browser would ask again, nothing asks it by itself: a press does.
+        if (!allowed || deps.dialogAsked()) return noGoingOn()
+        goOnTimer = null
+        void listen()
+      })
+    }, AFTER_LIST_MS)
+    goOnTimer = wait
+  }
 
   /** No road turns the microphone on under a dialog: where one stands, the sign of a pause stands and says why. */
   const heldByDialog = (): boolean => {
@@ -406,14 +471,14 @@ export function createVoice(deps: VoiceDeps): Voice {
     spoken = null
     const was = store.getState()
     const inSign = was.mic === 'on' ? was.fault : null
-    set({ mic: pausing === null ? 'off' : 'paused', faultInSign: inSign !== null, agentWorking: false, spokenTurn: null, ...QUIET, says: pausing === 'dialog' ? PAUSED_BY_DIALOG : null })
+    set({ mic: pausing === null ? 'off' : 'paused', faultInSign: inSign !== null, agentWorking: false, spokenTurn: null, ...QUIET, says: pausing === null ? null : WHY_PAUSED[pausing] })
     pausing = null
   }
 
   const listen = async (): Promise<void> => {
     if (heldByDialog()) return
     stopLeaving()
-    set({ mic: 'opening' })
+    set({ mic: 'opening', says: null })
     on = chat.diagram()
     if (on !== null) await chat.open(on).catch(() => {})
     if (store.getState().mic !== 'opening') return
@@ -448,6 +513,7 @@ export function createVoice(deps: VoiceDeps): Voice {
 
   const off = (): void => {
     stopLeaving()
+    stopGoingOn()
     set({ fault: null, faultInSign: false })
     const { mic } = store.getState()
     if (mic === 'opening' || mic === 'on') turnOff()
@@ -457,6 +523,7 @@ export function createVoice(deps: VoiceDeps): Voice {
   deps.onPageShown(() => {
     const { mic } = store.getState()
     if (deps.pageHidden()) {
+      if (byList()) return noGoingOn()
       if (mic !== 'opening' && mic !== 'on') return
       pausing = 'page'
       return turnOff()
@@ -472,17 +539,22 @@ export function createVoice(deps: VoiceDeps): Voice {
   deps.onDialogs(() => {
     const { mic } = store.getState()
     if (!deps.dialogOpen()) {
-      // The last one has gone: the sign is in plain sight again, for as long as a message of its sentence stays.
-      if (byDialog()) leaveLater()
+      // The last one has gone: after the list alone the listening goes on; after any other the sign is in plain
+      // sight again, for as long as a message of its sentence stays.
+      if (byList()) goOnLater()
+      else if (byDialog()) leaveLater()
       return
     }
     // Before anything listened a dialog does what "Not now" does: no sign is left.
     if (mic === 'checking' || mic === 'asking') return off()
+    // The list again keeps its hold; any other dialog, over the list or in the wait after it, makes it a dialog's pause.
+    if (byList()) return deps.listAlone() ? stopGoingOn() : noGoingOn()
     if (byDialog()) return stopLeaving()
     if (mic !== 'opening' && mic !== 'on') return
     // The press was made and the recogniser not yet started: it never is.
     if (unfollow === null) return void heldByDialog()
-    pausing = 'dialog'
+    // Only a track that is open is held for the list: one that the browser is still asked for ends as under any dialog.
+    pausing = mic === 'on' && deps.listAlone() ? 'list' : 'dialog'
     turnOff()
   })
 
@@ -502,7 +574,7 @@ export function createVoice(deps: VoiceDeps): Voice {
     },
     async toggle() {
       const was = store.getState()
-      if (was.mic !== 'off' && was.mic !== 'paused') return off()
+      if (turnsOff(was)) return off()
       if (heldByDialog()) return
       stopLeaving()
       set({ mic: 'checking', fault: null, faultInSign: false, says: null })

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { agentOf, headOf, heardOf, shortLineOf } from './signSays'
+import { agentOf, headOf, heardOf, shortLineOf, underTrial } from './signSays'
 import { voice } from './voice'
-import { AGENT_WORKING, FAULT, heardSays, HOLDING, NO_PAUSE, PAUSED_BY_DIALOG, SAY_SEND_IT, SCRATCHED, SENT } from './words'
+import { AGENT_WORKING, FAULT, GOES_ON_AFTER_LIST, heardSays, HOLDING, NO_PAUSE, PAUSED_BY_DIALOG, SAY_SEND_IT, SCRATCHED, SENT } from './words'
 
 const OFF = voice.store.getState()
 type Part = Partial<typeof OFF>
@@ -99,5 +99,35 @@ describe('the sign of a pause that a dialog began', () => {
     expect(headOf(paused, false)).toEqual({ whole: 'Paused: press the microphone to go on', brief: 'Paused' })
     expect(heardOf(paused)).toEqual({ words: undefined, struck: false, says: PAUSED_BY_DIALOG })
     expect(shortLineOf(paused, false)).toEqual({ words: null, struck: false, then: PAUSED_BY_DIALOG })
+  })
+})
+
+describe('the sign while the list of commands holds a listening', () => {
+  it('says a state that is true: "Paused" in the whole sign and the short one, with nothing that asks for a press, and once under it that it goes on', () => {
+    const held = { ...OFF, mic: 'paused', says: GOES_ON_AFTER_LIST } as const
+    expect(headOf(held, false)).toEqual({ whole: 'Paused', brief: 'Paused' })
+    expect(heardOf(held)).toEqual({ words: undefined, struck: false, says: 'It goes on when the list closes.' })
+    expect(shortLineOf(held, false)).toEqual({ words: null, struck: false, then: 'It goes on when the list closes.' })
+  })
+})
+
+describe('the sign while "Try it" holds a track', () => {
+  const PAUSED_SIGN = { ...OFF, mic: 'paused', says: PAUSED_BY_DIALOG } as const
+  const FAULT_SIGN = { ...OFF, mic: 'off', fault: 'nothing-answers', faultInSign: true } as const
+
+  it.each([
+    ['a pause', PAUSED_SIGN],
+    ['a fault', FAULT_SIGN],
+  ])('says so in the head of the sign of %s, with the short sign’s word of listening, and nothing under the head says paused or off', (_of, state) => {
+    expect(headOf(state, false, true)).toEqual({ whole: '“Try it” is listening', brief: 'Listening' })
+    expect(heardOf(underTrial(state))).toEqual({ words: undefined, struck: false, says: null })
+    expect(shortLineOf(underTrial(state), false)).toEqual({ words: null, struck: false, then: null })
+    expect(underTrial(state).fault).toBeNull()
+  })
+
+  it('says again what it said once the trial’s track has closed', () => {
+    expect(headOf(PAUSED_SIGN, false, false)).toEqual(headOf(PAUSED_SIGN, false))
+    expect(headOf(PAUSED_SIGN, false)).toEqual({ whole: 'Paused: press the microphone to go on', brief: 'Paused' })
+    expect(headOf(FAULT_SIGN, false, false)).toEqual({ whole: 'The microphone is off', brief: 'Mic off' })
   })
 })
