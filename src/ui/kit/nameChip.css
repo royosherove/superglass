@@ -12,7 +12,8 @@
   overflow: hidden;
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-sm);
-  background: var(--bg-inset);
+  /* The ground of the app: told from a card, and from a card under the pointer, in both themes. A field to type in wears another. */
+  background: var(--bg-app);
   color: var(--text);
   font-weight: 600;
   /* The blanks of a name are its own and wear the ground. A name of right-to-left letters runs its own way inside. */

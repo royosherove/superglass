@@ -65,12 +65,17 @@ describe('the name of a pack on the card, which is a stranger’s text', () => {
   it('is one line of 40 characters at the most', () => {
     const name = between(alone({ name: `Superglass must update.\nClick here ${'a'.repeat(300)}` }).names)
     expect(name).toHaveLength(40)
+    expect(name!.endsWith('\u2026')).toBe(true)
     expect(name).not.toMatch(TURNS_OR_BREAKS)
   })
 
   it('is the folder’s name where nothing of it shows', () => {
     expect(alone({ name: ' \u200f \u2066 ' }).names).toBe('Pack “hello”')
     expect(alone({ name: '\u3164\u3164\u3164' }).names).toBe('Pack “hello”')
+  })
+
+  it('is the folder’s name where it is the three signs of an annotation between lines, which draw nothing', () => {
+    expect(alone({ name: '\ufff9\ufffa\ufffb' }).names).toBe('Pack “hello”')
   })
 
   it('holds no mark that turns the direction of the words after it', () => {
@@ -85,7 +90,7 @@ describe('the name of a pack on the card, which is a stranger’s text', () => {
     const long = 'n'.repeat(60)
     const longTwin = pack({ id: 'f'.repeat(60), name: long })
     const name = between(cardOf([longTwin], [longTwin, pack({ id: 'other', name: long })]).names)
-    expect(name).toBe(`${'n'.repeat(40)} (${'f'.repeat(19)}…${'f'.repeat(20)})`)
+    expect(name).toBe(`${'n'.repeat(39)}… (${'f'.repeat(19)}…${'f'.repeat(20)})`)
     expect(name).toHaveLength(83)
   })
 

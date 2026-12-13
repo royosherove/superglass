@@ -24,20 +24,31 @@ const FOLDER_END = 20
 /**
  * A text of which nothing shows: each of its signs is one that Unicode says is ignored where it stands (the
  * sign that joins signs, the fillers of Hangul, the selectors of variation, the tags), a blank, or the Braille
- * pattern with no dot (U+2800), which is a sign and no blank and draws nothing. Asked of a text as a whole: a
- * sign that joins two signs that show stays with them.
+ * pattern with no dot (U+2800), which is a sign and no blank and draws nothing, or one of the three signs of an
+ * annotation between lines (U+FFF9 to U+FFFB), which only say where such a note begins, turns and ends and draw
+ * nothing either. Asked of a text as a whole: a sign that joins two signs that show stays with them.
  */
-const SHOWS_NOTHING = /^[\p{Default_Ignorable_Code_Point}\p{White_Space}\u2800]*$/u
+const SHOWS_NOTHING = /^[\p{Default_Ignorable_Code_Point}\p{White_Space}\u2800\ufff9-\ufffb]*$/u
 
 /** A text as it is, or none where nothing of it shows. */
 const shown = (text: string): string => (SHOWS_NOTHING.test(text) ? '' : text)
 
 /**
- * What a pack is called: its own name as one line of what a person sees, 40 characters at the most. A name of
- * which nothing shows is no name: the pack then goes by its folder's name, as the server says a pack that gives
- * none, and is "Unnamed pack" only where nothing of the folder's name shows either.
+ * A pack's own name as one line of what a person sees, `NAME_MOST` characters at the most: a longer one is cut
+ * and says so by its last character. None where nothing shows of the name before that mark.
  */
-export const packNameOf = (pack: Pack): string => shown(cutTo(seenLine(pack.name), NAME_MOST)) || folderShown(shown(seenLine(pack.id))) || 'Unnamed pack'
+function ownNameShown(name: string): string {
+  const line = seenLine(name)
+  const within = boundedTo(line, NAME_MOST)
+  return shown(within === line ? line : within.slice(0, -1)) && within
+}
+
+/**
+ * What a pack is called: its own name, 40 characters at the most. A name of which nothing shows is no name: the
+ * pack then goes by its folder's name, as the server says a pack that gives none, and is "Unnamed pack" only
+ * where nothing of the folder's name shows either.
+ */
+export const packNameOf = (pack: Pack): string => ownNameShown(pack.name) || folderShown(shown(seenLine(pack.id))) || 'Unnamed pack'
 
 /**
  * A folder's name as it is shown: whole where it has `NAME_MOST` characters or fewer; a longer one by its

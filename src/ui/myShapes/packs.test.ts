@@ -146,11 +146,26 @@ describe('what a pack is called in the list', () => {
     expect(titleAlone(pack({ byHand: false }))).toBe('Hello pack')
   })
 
-  it('one line of 40 characters at the most, with no mark that turns the text after it', () => {
+  it('one line of 40 characters at the most, with no mark that turns the text after it; a longer name ends with the mark of the cut', () => {
     const turned = 'Ic\u202eons\nof a very long name that goes on and on and on and on'
     const title = titleAlone(pack({ name: turned, byHand: false }))
-    expect(title).toBe('Icons of a very long name that goes on a')
+    expect(title).toBe('Icons of a very long name that goes on \u2026')
     expect(title).toHaveLength(40)
+  })
+
+  it('a name of exactly 40 characters whole, with no mark of a cut, and one of 41 as 39 and the mark', () => {
+    expect(titleAlone(pack({ name: 'n'.repeat(40) }))).toBe('n'.repeat(40))
+    expect(titleAlone(pack({ name: 'n'.repeat(41) }))).toBe(`${'n'.repeat(39)}\u2026`)
+  })
+
+  it('a name of 40 characters or fewer that ends with a mark of its own as it is', () => {
+    expect(titleAlone(pack({ name: 'Icons and so on\u2026' }))).toBe('Icons and so on\u2026')
+  })
+
+  it('a name that the cut would part inside a sign of two units without that sign: 39 characters, no half of it before the mark', () => {
+    const title = titleAlone(pack({ name: `${'n'.repeat(38)}\u{1f600}${'n'.repeat(10)}` }))
+    expect(title).toBe(`${'n'.repeat(38)}\u2026`)
+    expect(title).toHaveLength(39)
   })
 
   it("a pack with no name left is said by its folder's name", () => {
@@ -332,6 +347,20 @@ describe("a pack's name of which nothing shows", () => {
 
   it("is said as the folder's name where it is other signs that are ignored where they stand: fillers, joiners, separators, a selector of variation, a tag", () => {
     for (const sign of [0x115f, 0x1160, 0xffa0, 0x034f, 0x2063, 0x180e, 0xfe0f, 0xe0100, 0xe0041]) expect(named(String.fromCodePoint(sign).repeat(3))).toBe('quiet')
+  })
+
+  it("is said as the folder's name where it is the three signs of an annotation between lines (U+FFF9, U+FFFA, U+FFFB): once, repeated, together, and mixed with blanks and with the other signs that show nothing", () => {
+    for (const sign of ['\ufff9', '\ufffa', '\ufffb']) expect([named(sign), named(sign.repeat(5))]).toEqual(['quiet', 'quiet'])
+    expect(named('\ufff9\ufffa\ufffb')).toBe('quiet')
+    expect(named(` \ufff9 ${JOINER}\ufffa${FILLER}\u00a0\ufffb${NO_DOT}\u3000 `)).toBe('quiet')
+  })
+
+  it('is "Unnamed pack" where it is those three signs and the folder is too', () => {
+    expect(named('\ufff9\ufffa\ufffb', '\ufffb\ufffa\ufff9')).toBe('Unnamed pack')
+  })
+
+  it('is said as it is where one sign of it shows, the signs of an annotation kept where they stand', () => {
+    expect(named('\ufff9a\ufffab\ufffb')).toBe('\ufff9a\ufffab\ufffb')
   })
 
   it("is said as the folder's name where the 40 characters that are shown of it draw nothing", () => {
