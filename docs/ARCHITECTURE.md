@@ -3384,10 +3384,13 @@ window" says which file holds what.
   door `openShapes` of `src/ui/chrome/leanStands.ts`. With nothing typed the list shows the library's own packs, or
   its families where a person chose "By category" in the Library (`namesOf` of `shapeRows.ts`, by the choice that
   `src/store/shapeGrouping.ts` keeps; the list has no control for it), with the basic shapes and what was used
-  before: their names at its left with their counts; at the foot of that column, under the names that roll and
-  always in sight, the area that ends the Library's index (the words Cloud services, AWS's door (`insert.aws`),
-  then each pack of a cloud maker by its maker alone; Left and Right step through the names that roll and then
-  the makers, and the door is no stop); one name's kinds at its right, and under those a strip that says what
+  before: their names at its left with their counts; at the foot of that column, under the names that roll,
+  the area that ends the Library's index (the words Cloud services, AWS's door (`insert.aws`), whose row ends
+  in three dots and is heard as a row that opens its own list, then each pack of a cloud maker by its maker
+  alone; Left and Right step through the names that roll and then the makers, and the door is no stop): in
+  sight while the column has room for three names and the area, and where it has not the area rolls with the
+  names, as their end (`areaGivesWay` of `namesRoom.ts`);
+  one name's kinds at its right, and under those a strip that says what
   the lit kind is. A row can also be carried off the list: the
   list closes as the press leaves it and the kind is in the hand by the rail's own road for a carried tile
   (`carryOffTheList` of `shapeRows.ts`, by `followPress` of `src/ui/rail/carry.ts`), so the stage drops it where

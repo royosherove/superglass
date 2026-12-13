@@ -141,6 +141,17 @@ const ASK_THE_LEAD = `For the scenario's first piece of work alone: "part": "lea
 export const NO_RUN_WHILE_MARKED = `${MARKED}, so no run is worked out and no time or cost is said. ${ASK_THE_LEAD}`
 
 /**
+ * What follows that line where the request also asked to keep the run, or what work waits for at a moment:
+ * one sentence that says it was not done and why, with no word of the request. Nothing where neither was asked.
+ */
+export function notDoneWhileMarked(keep: boolean, at: boolean): string {
+  const why = 'no run was worked out.'
+  if (keep && at) return `Nothing was kept and no moment is told: ${why}`
+  if (keep) return `Nothing was kept: ${why}`
+  return at ? `No moment is told: ${why}` : ''
+}
+
+/**
  * THE ONE ANSWER to "which part of a scenario is worked out" for a drawing that may be marked, for every door
  * that asks one. Null: the drawing is not marked, or the lead was asked: the door goes on as it always did.
  * `refused`: a load was asked of a marked drawing, with the mark, how to take it off and the part that is told.

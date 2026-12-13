@@ -1262,14 +1262,15 @@ describe('the factory as data, and a run on request', () => {
     expect(report.kept).toBeUndefined()
   })
 
-  it('a run of a scenario with a step that cannot happen says so after the run, as advice says it, with its fixes', () => {
+  it('a run of a scenario with a step that cannot happen says so after the run, as advice says it but for the quotation marks around a shape, with its fixes', () => {
     const { doc } = applyOps(line(), [{ op: 'setScenario', scenario: 'Jump', steps: [{ hop: 'Ticket -> Coding agent', say: 'In.' }, { hop: 'approved', say: 'Straight to merged.' }] }])
     const jump = doc.factory!.scenarios[1]
     const cannot = adviseFactory(doc, readFactory(doc), jump).filter((finding) => 'scenario' in finding.at)
     expect(cannot.length).toBeGreaterThan(0)
     const report = runScenario(doc, { scenario: 'Jump' })
-    expect(report.problems).toEqual(cannot.map((finding) => finding.say))
-    expect(report.text).toContain(`\nAbout the scenario:\n  - ${cannot[0].say}\n    Fixes: ${fixNames(cannot[0].fixes)}\n`)
+    expect(cannot.map((finding) => finding.say)).toEqual(['Step 2 starts at Reviewer, but the work is at Coding agent then.'])
+    expect(report.problems).toEqual(['Step 2 starts at "Reviewer", but the work is at "Coding agent" then.'])
+    expect(report.text).toContain(`\nAbout the scenario:\n  - ${report.problems[0]}\n    Fixes: ${fixNames(cannot[0].fixes)}\n`)
     // It stands after the run's own text, which still begins with the strip's headline and ends by saying it is simulated.
     const lines = said(report.text)
     expect(lines[0]).toBe(report.headline)

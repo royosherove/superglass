@@ -1403,8 +1403,17 @@
   min-height: 0;
 }
 
-/* The names keep their column's width whatever the rows hold; AWS's door and the cloud makers' names stand under them and never roll away. */
+/*
+ * The names keep their column's width whatever the rows hold; AWS's door and the cloud makers' names stand under
+ * them, and roll with them only where the column has no room for three names above them. A name's height and
+ * that floor are declared here, in the letter that a name is set in, and so is the measure of the soft edge of
+ * whichever box rolls.
+ */
 .lean-shapes__names {
+  --lean-name: calc(1.6 * var(--text-sm));
+  --lean-names-floor: calc(3 * var(--lean-name));
+  --lean-edge: 1.4em;
+
   display: flex;
   flex: none;
   flex-direction: column;
@@ -1415,10 +1424,8 @@
 }
 
 .lean-shapes__groups {
-  --lean-edge: 1.4em;
-
   flex: 1 1 0;
-  min-height: 0;
+  min-height: var(--lean-names-floor);
   margin: 0;
   padding: 0;
   overflow-y: auto;
@@ -1426,21 +1433,38 @@
 }
 
 /*
- * The names that roll may be more than their room holds. Where it goes on past an edge, the edge is soft, as on
- * the Library's index: a wash of the panel's colour that stays at the edge while the names roll under it. It is
- * only paint and lets the pointer through, it takes no room (a margin takes its height back), and a name that
- * the keys bring into sight stops clear of it.
+ * Where the column has no room for the names' floor and the area under them (./namesRoom.ts), the area gives
+ * way, whole: the column rolls, the names stand in it at their full height, and the area ends what rolls.
  */
-.lean-shapes__groups[data-more-above] {
+.lean-shapes__names[data-area-rolls] {
+  overflow-y: auto;
+}
+
+.lean-shapes__names[data-area-rolls] > .lean-shapes__groups {
+  flex: none;
+  overflow-y: visible;
+}
+
+/*
+ * What rolls may be more than its room holds: the names, or under the floor the column. Where it goes on past
+ * an edge, the edge is soft, as on the Library's index: a wash of the panel's colour that stays at the edge
+ * while the rows roll under it. It is only paint and lets the pointer through, it takes no room (a margin takes
+ * its height back), and a name that the keys bring into sight stops clear of it.
+ */
+.lean-shapes__groups[data-more-above],
+.lean-shapes__names[data-more-above] {
   scroll-padding-top: var(--lean-edge);
 }
 
-.lean-shapes__groups[data-more-below] {
+.lean-shapes__groups[data-more-below],
+.lean-shapes__names[data-more-below] {
   scroll-padding-bottom: var(--lean-edge);
 }
 
 .lean-shapes__groups[data-more-above]::before,
-.lean-shapes__groups[data-more-below]::after {
+.lean-shapes__groups[data-more-below]::after,
+.lean-shapes__names[data-more-above]::before,
+.lean-shapes__names[data-more-below]::after {
   content: '';
   position: sticky;
   z-index: 1;
@@ -1449,23 +1473,31 @@
   pointer-events: none;
 }
 
-.lean-shapes__groups[data-more-above]::before {
+.lean-shapes__groups[data-more-above]::before,
+.lean-shapes__names[data-more-above]::before {
   top: 0;
   margin-bottom: calc(-1 * var(--lean-edge));
   background: linear-gradient(to bottom, var(--bg-raised), transparent);
 }
 
-.lean-shapes__groups[data-more-below]::after {
+.lean-shapes__groups[data-more-below]::after,
+.lean-shapes__names[data-more-below]::after {
   bottom: 0;
   margin-top: calc(-1 * var(--lean-edge));
   background: linear-gradient(to top, var(--bg-raised), transparent);
+}
+
+/* The column lays its rows as a flex column: there the wash is a row that keeps its height, as it does among the names. */
+.lean-shapes__names[data-more-above]::before,
+.lean-shapes__names[data-more-below]::after {
+  flex: none;
 }
 
 /* A name is a quiet button as wide as its column: the family at the left, its count at the right in the quiet ink. */
 .lean-shapes__group {
   justify-content: flex-start;
   width: 100%;
-  height: 1.6em;
+  height: var(--lean-name);
   color: var(--text);
 }
 
@@ -1499,10 +1531,17 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* The dots of a row that opens a list of its own stand right after its name: they take back the gap that parts the row's words, and the count keeps the row's right. */
+.lean-shapes__opens {
+  flex: none;
+  margin: 0 auto 0 calc(-1 * var(--sp-2));
+}
+
 /*
- * The area at the foot of the names' column, always in sight: one line and the quiet words, then AWS's door and
- * under it each pack of a cloud maker's services. It never rolls and never shrinks: the names above it roll in
- * the room that it leaves. The words are paint in the ink of the counts.
+ * The area at the foot of the names' column: one line and the quiet words, then AWS's door and under it each
+ * pack of a cloud maker's services. It never shrinks. The names above it roll in the room that it leaves, three
+ * names at the least; where the column has no room for both, the column rolls and the area ends what rolls. The
+ * words are paint in the ink of the counts.
  */
 .lean-shapes__cloud {
   flex: none;

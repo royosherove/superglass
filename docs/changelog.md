@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- In the simple UI, the list that "Shape…" opens now keeps room for at least three names above the cloud
+  services. In a very low window the cloud services scroll with the names instead. The row AWS services now
+  ends in three dots, like other rows that open something: it opens the list of AWS services.
+- When a scenario cannot happen on a drawing, superglass run and the run_scenario tool now put the names of shapes
+  in quotation marks. On a drawing marked as a picture they say when a run was not kept.
 - Typing cloud cdn in the list of commands, in the Library or in a search of the catalogue now leads to Google Cloud
   CDN.
 - A loop can pass through more shapes than the two it runs between. Where a drawing lists such a shape, the 2D
@@ -67,8 +72,8 @@
   it has in the diagram above, and the small list above the play bar says where each colour comes from. To see it,
   open A bike share in three levels (File, Browse examples, C4), press Play, then open Bike share and, inside it,
   Dock events with Ctrl+Enter (Cmd+Enter on a Mac).
-- In the simple UI, the list that "Shape…" opens now shows the cloud services at the foot of its names, always
-  in sight: under the words Cloud services, AWS and then Cloudflare, Azure and Google Cloud, each with its count
+- In the simple UI, the list that "Shape…" opens now shows the cloud services at the foot of its names:
+  under the words Cloud services, AWS and then Cloudflare, Azure and Google Cloud, each with its count
   of shapes.
   The other names scroll above them. In this list and in the Library these rows now read Cloudflare, Azure and
   Google Cloud.

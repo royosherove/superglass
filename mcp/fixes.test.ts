@@ -322,22 +322,50 @@ describe('a drawing marked as not meant to run as a factory, by all three doors'
     expect(lead.api.body.part).toBe('lead')
   })
 
-  it('every option beside a run of a picture changes nothing of the answer at any door, and the revision stays', async () => {
+  it('a keep and a moment beside a run of a picture are answered in one sentence at every door, no other option changes the answer, and the revision stays', async () => {
     const plain = await threeDoors(runAsked({}, []), MARKED)
-    const options = { keep: 'baseline', seed: 7, lucks: 40, trace: 'lead', plays: true, at: 5, compare: 'asDrawn' }
-    const flags = ['--keep', 'baseline', '--seed', '7', '--lucks', '40', '--trace', 'lead', '--plays', '--at', '5', '--compare', 'as-drawn']
-    const asked = await threeDoors(runAsked(options, flags), MARKED)
-    expect(asked.api.body).toEqual(plain.api.body)
-    for (const door of ['api', 'cli', 'mcp'] as const) expect(asked[door].text).toBe(plain[door].text)
+    const options = { seed: 7, lucks: 40, trace: 'lead', plays: true, compare: 'asDrawn' }
+    const flags = ['--seed', '7', '--lucks', '40', '--trace', 'lead', '--plays', '--compare', 'as-drawn']
+    const others = await threeDoors(runAsked(options, flags), MARKED)
+    expect(others.api.body).toEqual(plain.api.body)
+    for (const door of ['api', 'cli', 'mcp'] as const) expect(others[door].text).toBe(plain[door].text)
+    // Asked to keep the run and for a moment of it: the same answer with one sentence after the line, which names neither.
+    const asked = await threeDoors(runAsked({ ...options, keep: 'baseline', at: 5 }, [...flags, '--keep', 'baseline', '--at', '5']), MARKED)
+    const said = (text: string): string => text.replace(NO_RUN_WHILE_MARKED, `${NO_RUN_WHILE_MARKED}\nNothing was kept and no moment is told: no run was worked out.`)
+    expect(asked.api.body).toEqual({ ...plain.api.body, text: said(plain.api.body.text) })
+    for (const door of ['api', 'cli', 'mcp'] as const) {
+      expect(asked[door].ok).toBe(true)
+      expect(asked[door].text).toBe(said(plain[door].text))
+      expect(asked[door].text).not.toContain('baseline')
+      expect(asked[door].document.factory?.kept ?? []).toEqual([])
+    }
   })
 
-  it('--keep on a picture writes nothing: the file is the same byte for byte, the command ends with 0 and prints the answer as data', async () => {
+  it('a comparison of a picture with a name that is no kept run is refused at every door in the words of every drawing', async () => {
+    const ending = 'the name of a what-if of this scenario or the name of a kept run.'
+    /** The refusal as each door words it: the command names its own flags. */
+    const sentence = { api: `"compare" "No such run" is not "asDrawn", "noWhatIf", ${ending}`, cli: `--compare "No such run" is not as-drawn, no-what-if, ${ending}`, mcp: `"compare" "No such run" is not "asDrawn", "noWhatIf", ${ending}` }
+    const asked = runAsked({ compare: 'No such run' }, ['--compare', 'No such run'])
+    const picture = await threeDoors(asked, MARKED)
+    const drawing = await threeDoors(asked, WITH_CALL)
+    for (const door of ['api', 'cli', 'mcp'] as const) {
+      expect(picture[door].ok).toBe(false)
+      expect(picture[door].text).toContain(sentence[door])
+      expect(picture[door].text).toBe(drawing[door].text)
+      expect(picture[door].text).not.toContain('marked as not meant to run')
+    }
+    const dir = await freshWorkspace(MARKED)
+    expect((await arch3d(dir, ['run', DIAGRAM, SCENARIO, '--compare', 'No such run'])).code).toBe(4)
+  })
+
+  it('--keep on a picture writes nothing: the file is the same byte for byte, the command ends with 0 and prints the answer as data, whose text says that nothing was kept', async () => {
     const dir = await freshWorkspace(MARKED)
     const file = path.join(dir, (await readdir(dir)).find((name) => name.startsWith(DIAGRAM))!)
     const before = await readFile(file, 'utf8')
     const ran = await arch3d(dir, ['run', DIAGRAM, SCENARIO, '--keep', 'baseline', '--json'])
     expect(ran.code).toBe(0)
     expect(Object.keys(JSON.parse(ran.out)).sort()).toEqual(['file', 'id', 'picture', 'problems', 'scenario', 'text'])
+    expect(JSON.parse(ran.out).text.split('\n').slice(0, 2)).toEqual([NO_RUN_WHILE_MARKED, 'Nothing was kept: no run was worked out.'])
     expect(await readFile(file, 'utf8')).toBe(before)
   })
 

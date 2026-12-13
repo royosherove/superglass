@@ -1,5 +1,6 @@
 import { dayWords } from '../../api/document/words'
 import { factoryOf, loadWords } from '../../model/factory'
+import { notMeantToRun } from '../../model/notMeantToRun'
 import { givesToday, todayOf } from '../../model/today'
 import type { ArchDocument, FactoryRun } from '../../model/types'
 import { NAME } from '../../name.mjs'
@@ -99,9 +100,8 @@ const words = (text: string): CasePart => ({ text, figure: false })
 
 /** Why a drawing has no page before any run is asked for: it is marked as not meant to run, or today is not given. Null: it may have one. */
 export function caseMissing(doc: ArchDocument): string | null {
-  const factory = factoryOf(doc)
-  if (factory.picture === true) return MARKED_LINE
-  return givesToday(todayOf(factory)) ? null : NO_TODAY
+  if (notMeantToRun(doc)) return MARKED_LINE
+  return givesToday(todayOf(factoryOf(doc))) ? null : NO_TODAY
 }
 
 /** "a, b and c", with a capital first letter. */

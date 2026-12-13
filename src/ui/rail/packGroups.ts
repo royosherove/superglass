@@ -94,6 +94,12 @@ export function cloudMakerPacks(): PackGroup[] {
 /** The words over the area that ends the Library's index and the names of the simple UI's list of shapes: AWS, then each pack of a cloud maker's services. */
 export const CLOUD_AREA = 'Cloud services'
 
+/** The mark that ends the drawn name of a row that opens a list of its own, as “Shape…” ends: the one character of three dots. */
+export const OPENS = '…'
+
+/** What a screen reader hears of such a row before the press: its name, the count that it draws, and that it opens a list of its own. */
+export const heardAsDoor = (name: string, count: number): string => `${name} ${count}, opens its own list`
+
 /** The last word of the name of a cloud maker's pack, which the word over their area says already. */
 const SERVICES = ' services'
 

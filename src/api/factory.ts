@@ -17,14 +17,14 @@ import { docAsOf } from '../model/phases'
 import { BUILT_IN_SCENARIOS, DEFAULT_FACTORY_DOC, factoryOf, hasLoad, isTour, scenariosOf } from '../model/factory'
 import { scenarioMeant } from '../model/scenarioNamed'
 import type { ArchDocument, FactoryDoc, FactoryRun, MeasureId, NodeFactory, RunSummary, RunTotals, Scenario, Seconds, StationTotals, WhatIf } from '../model/types'
-import { MARKED_LINE, NO_RUN_WHILE_MARKED, partWhileMarked } from '../factory/picture'
+import { MARKED_LINE, NO_RUN_WHILE_MARKED, notDoneWhileMarked, partWhileMarked } from '../factory/picture'
 import { notMeantToRun } from '../model/notMeantToRun'
 import type { FactoryAsked } from './asked'
 import { closest, isRecord, show, showSome } from './fields'
 import { phaseMeant } from './phases'
 import { PHASE_NOT_KEPT, runOfPhaseSaid } from './roadmapText'
 import { describeFactory, describeRun, describeScenario, factoryProblems, fixOps, kindList, LINK_ROLE_WORDS, scenarioFindings, stripWords, waitingLines } from './factoryText'
-import { textSaid } from './labelSaid'
+import { quoted, sayShape, textSaid } from './labelSaid'
 import type { LucksReport } from './lucks'
 import { moviesNamed, moviesTold } from './movieTold'
 import type { MovieTold } from './movieTold'
@@ -536,7 +536,7 @@ export interface PictureAnswer {
   scenario: RunReport['scenario']
   /** What about the scenario cannot happen on the drawing, as advice says it. */
   problems: string[]
-  /** The line that says why no run is worked out and how to ask for the lead, then what the scenario cannot do. */
+  /** The line that says why no run is worked out and how to ask for the lead, then that a keep or a moment that was asked was not done, then what the scenario cannot do. */
   text: string
 }
 
@@ -744,6 +744,26 @@ interface Beside {
 }
 
 /**
+ * The kept run that `compared` names by its id or by its name (of two of a name, the newest).
+ *
+ * @throws FactoryRequestError where no run was kept so, saying everything that "compare" takes
+ */
+function keptRunNamed(doc: ArchDocument, scenario: Scenario, compared: string): RunSummary {
+  const kept = factoryOf(doc).kept
+  const found = kept.find((entry) => entry.id === compared) ?? [...kept].reverse().find((entry) => sameName(entry.name, compared.trim()))
+  if (found) return found
+  throw new FactoryRequestError(
+    `"compare" ${show(compared)} is not "asDrawn", "noWhatIf", the name of a what-if of this scenario or the name of a kept run. ${whatIfNames(scenario)} ` +
+      (kept.length > 0 ? `Kept runs: ${showSome(kept.map((entry) => entry.name))}.` : 'No run has been kept in this diagram yet: keep one with "keep": "<a name>".'),
+  )
+}
+
+/** True where `compared` names a run that would be worked out for the comparison: the factory as drawn, no what-if or a what-if of the scenario. */
+function comparesWithARunWorkedOut(scenario: Scenario, compared: string): boolean {
+  return AS_DRAWN.test(compared.trim()) || NO_WHAT_IF.test(compared.trim()) || findWhatIf(scenario, compared) !== undefined
+}
+
+/**
  * The run that `compared` names, set beside `run`: the factory as drawn, no what-if, another what-if of the
  * scenario or a kept run, asked in that order. A run worked out for it has the part and the seed of `run`; a kept
  * run has only its totals.
@@ -780,14 +800,7 @@ function setBeside(
     compare = { name: `the what-if ${show(other.name)}`, totals: was.totals }
     comparison = { with: other.name, what: 'whatIf', sameBasis: true, rows: [] }
   } else {
-    const kept = factoryOf(doc).kept
-    const found = kept.find((entry) => entry.id === compared) ?? [...kept].reverse().find((entry) => sameName(entry.name, wanted))
-    if (!found) {
-      throw new FactoryRequestError(
-        `"compare" ${show(compared)} is not "asDrawn", "noWhatIf", the name of a what-if of this scenario or the name of a kept run. ${whatIfNames(scenario)} ` +
-          (kept.length > 0 ? `Kept runs: ${showSome(kept.map((entry) => entry.name))}.` : 'No run has been kept in this diagram yet: keep one with "keep": "<a name>".'),
-      )
-    }
+    const found = keptRunNamed(doc, scenario, compared)
     const same = found.basis === run.basis
     compare = { name: `the kept run ${show(found.name)}`, totals: found.totals, note: same ? undefined : 'the factory or the scenario has changed since it was kept' }
     comparison = { with: found.name, what: 'kept', sameBasis: same, rows: [] }
@@ -803,8 +816,21 @@ function aboutScenario(findings: ReturnType<typeof scenarioFindings>): string {
     const fixes = finding.fixes.map((fix) => JSON.stringify(fix.label)).join(' · ')
     return [`  - ${finding.say.replace(/\s+/g, ' ').trim()}`, ...(fixes ? [`    Fixes: ${fixes}`] : [])]
   })
-  // Advice's own sentences name a shape bare: said as the run's other sentences are (`textSaid`).
+  // What a sentence still says with no quotation marks is said as the run's other sentences are (`textSaid`).
   return textSaid(`\nAbout the scenario:\n${lines.join('\n')}\n`)
+}
+
+/**
+ * The drawing and the scenario as the answer of a run names them where it says what the scenario cannot do: each
+ * shape and the scenario's own name in quotation marks that the name cannot close, on one line and cut (`sayShape`,
+ * `quoted`), so that a name never reads on as words of the answer. One with no name of its own is said as before.
+ * Advice words its sentences on this copy; the run itself is worked out on the drawing as it was read.
+ */
+function asSaid(doc: ArchDocument, graph: FactoryGraph, scenario: Scenario): [FactoryGraph, Scenario] {
+  // Only a shape that the drawing holds with an empty name is left as it is said today (by its kind): any other is quoted.
+  const unnamed = (diagram: string | null, node: string): boolean => (diagram === null ? doc.nodes : doc.diagrams?.[diagram]?.nodes)?.[node]?.label.trim() === ''
+  const stations = new Map([...graph.stations].map(([id, station]) => [id, unnamed(station.diagram, station.nodeId) ? station : { ...station, label: sayShape(station) }]))
+  return [{ ...graph, stations }, scenario.name.trim() ? { ...scenario, name: quoted(scenario.name) } : scenario]
 }
 
 /**
@@ -825,7 +851,9 @@ function aboutScenario(findings: ReturnType<typeof scenarioFindings>): string {
  *
  * Of a drawing that is marked as not meant to run as a factory a load is refused, the lead is worked out for
  * whoever asks for it by name ("part": "lead"), and with no part asked nothing is worked out: the answer is a
- * `PictureAnswer`, whatever else the request holds, once everything that is refused of any drawing was refused.
+ * `PictureAnswer`, whatever else the request holds, once everything that is refused of any drawing was refused,
+ * a comparison with a kept run that is not there among it; its text says where a keep or a moment was asked and
+ * not done.
  *
  * @throws FactoryRequestError for a request that cannot be read (a part that is not one, an unknown field) and
  * for a scenario, a what-if or a kept run that is not there, each time saying what would have been accepted
@@ -866,9 +894,14 @@ export function runScenario(document: ArchDocument, asked: RunRequest = {}, now:
     )
   }
   const told = { id: scenario.id, name: scenario.name, builtIn: BUILT_IN_SCENARIOS.some((builtIn) => builtIn.id === scenario.id) }
-  const findings = scenarioFindings(doc, graph, scenario)
+  const findings = scenarioFindings(doc, ...asSaid(doc, graph, scenario))
   const problems = findings.map((finding) => finding.say)
-  if (marked) return { picture: true, scenario: told, problems, text: `${NO_RUN_WHILE_MARKED}\n${aboutScenario(findings)}` }
+  if (marked) {
+    // A comparison names a run that is there, as of every drawing; none is worked out to set beside it.
+    if (request.compare !== undefined && !comparesWithARunWorkedOut(scenario, request.compare)) keptRunNamed(doc, scenario, request.compare)
+    const notDone = notDoneWhileMarked(request.keep !== undefined, request.at !== undefined)
+    return { picture: true, scenario: told, problems, text: `${NO_RUN_WHILE_MARKED}\n${notDone && `${notDone}\n`}${aboutScenario(findings)}` }
+  }
   const options = simulateOptions(part, whatIf, asDrawn, request.seed)
   const run = simulate(graph, scenario, options)
   // A moment asked for is a moment of this run (ai-factory-toc.md, T8.2): nothing is said of one the record does not hold.

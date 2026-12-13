@@ -243,7 +243,7 @@ describe('the sheet of the simple UI’s two lines', () => {
   })
 
   it('draws the soft edge of the names’ column in the list of shapes as paint alone: a wash of the panel’s own colour that stays at the edge while the names roll, lets the pointer through and takes no room, its height taken back by a margin of the same measure; and a name that the keys bring into sight stops clear of it by that measure', () => {
-    expect(declared('.lean-shapes__groups')['--lean-edge']).toMatch(/^[\d.]+em$/)
+    expect(declared('.lean-shapes__names')['--lean-edge']).toMatch(/^[\d.]+em$/)
     const panel = declared('.k-popover', sheetAt('../../styles/kit.css')).background
     const paint = { content: "''", position: 'sticky', 'z-index': '1', display: 'block', height: 'var(--lean-edge)', 'pointer-events': 'none' }
     expect(declared('.lean-shapes__groups[data-more-above]::before')).toEqual({ ...paint, top: '0', 'margin-bottom': 'calc(-1 * var(--lean-edge))', background: `linear-gradient(to bottom, ${panel}, transparent)` })
@@ -258,6 +258,27 @@ describe('the sheet of the simple UI’s two lines', () => {
     expect(declared('.lean-shapes__door')).toEqual({ flex: 'none', 'margin-top': 'var(--sp-1)', 'border-top': declared('.lean-shapes__cloud')['border-top'], 'border-radius': '0' })
     expect(selectors.filter((selector) => selector.includes('.lean-shapes__door'))).toEqual(['.lean-shapes__door'])
     expect(declared('.lean-shapes__makers')).toEqual({ margin: '0', padding: '0', 'list-style': 'none' })
+  })
+
+  it('keeps room for three names above the area of cloud makers: the height of a name and the floor of three names are each declared once, on the names’ column, in the letter that a name is set in; a name is that high and the names that roll are never lower than the floor. Where the column has no room for the floor and the area, the column itself rolls: the names stand in it at their whole height and the area ends what rolls, by no rule of its own; the soft edge is then the column’s, by the same paint and the same measure', () => {
+    const column = declared('.lean-shapes__names')
+    expect([column['--lean-name'], column['--lean-names-floor'], column['overflow-y']]).toEqual(['calc(1.6 * var(--text-sm))', 'calc(3 * var(--lean-name))', undefined])
+    expect(declared('.k-btn--sm', sheetAt('../../styles/kit.css'))['font-size']).toBe('var(--text-sm)')
+    expect([[...text.matchAll(/--lean-name:/g)].length, [...text.matchAll(/--lean-names-floor:/g)].length, [...text.matchAll(/--lean-edge:/g)].length]).toEqual([1, 1, 1])
+    expect([declared('.lean-shapes__group').height, declared('.lean-shapes__groups')['min-height']]).toEqual(['var(--lean-name)', 'var(--lean-names-floor)'])
+    // Under the floor: two rules, and none that names the area.
+    expect(selectors.filter((selector) => selector.includes('[data-area-rolls]'))).toEqual(['.lean-shapes__names[data-area-rolls]', '.lean-shapes__names[data-area-rolls] > .lean-shapes__groups'])
+    expect([declared('.lean-shapes__names[data-area-rolls]'), declared('.lean-shapes__names[data-area-rolls] > .lean-shapes__groups')]).toEqual([{ 'overflow-y': 'auto' }, { flex: 'none', 'overflow-y': 'visible' }])
+    // The wash of whichever box rolls: one set of declarations for both; in the column, which lays its rows as a flex column, the wash also keeps its height.
+    for (const [edge, more] of [['[data-more-above]', {}], ['[data-more-below]', {}], ['[data-more-above]::before', { flex: 'none' }], ['[data-more-below]::after', { flex: 'none' }]] as const) {
+      expect(Object.keys(declared(`.lean-shapes__groups${edge}`)).length, edge).toBeGreaterThan(0)
+      expect(declared(`.lean-shapes__names${edge}`), edge).toEqual({ ...declared(`.lean-shapes__groups${edge}`), ...more })
+    }
+  })
+
+  it('draws the dots of a row that opens a list of its own right after the row’s name and never cut: the mark takes back the gap that parts the name from what follows it, and leaves the count at the row’s right', () => {
+    expect([declared('.lean-shapes__group-parts').gap, declared('.lean-shapes__opens')]).toEqual(['var(--sp-2)', { flex: 'none', margin: '0 auto 0 calc(-1 * var(--sp-2))' }])
+    expect(selectors.filter((selector) => selector.includes('.lean-shapes__opens'))).toEqual(['.lean-shapes__opens'])
   })
 
   it('keeps each line of the strip of the list of shapes on one line while a larger text is in force, cut where it has no room: the list is then narrower than its sentences, and a line more would be sliced at the strip’s foot; at the usual text the lines are as they were', () => {

@@ -6,7 +6,7 @@ import { PACKS_OFF_THE_BAR } from '../../testing/makerPacks'
 import { AWS_SECTION } from './aws'
 import { BASIC_SHAPES, factoryFamilies } from './families'
 import { RECENT_SECTION } from './library'
-import { barPacks, cloudMakerPacks, isGeneralPack, makerAlone, packGroups, packOfConcept, shownBeforeUse } from './packGroups'
+import { barPacks, cloudMakerPacks, heardAsDoor, isGeneralPack, makerAlone, OPENS, packGroups, packOfConcept, shownBeforeUse } from './packGroups'
 
 /** The packs that ship shapes, as the Library lists them: each under its name, from A to Z. */
 const NAMES = [
@@ -243,6 +243,11 @@ describe('the word that a row of the area of cloud makers draws for a pack', () 
     for (const { name } of PACKS_OFF_THE_BAR) expect(`${makerAlone(name)} services`, name).toBe(name)
     expect(makerAlone('Two words services')).toBe('Two words')
     for (const whole of ['Kiro', 'Services', 'Self-services', 'Cloud services of a maker']) expect(makerAlone(whole)).toBe(whole)
+  })
+
+  it('says of a row that opens a list of its own what a screen reader hears before the press: the row’s name, its count, and that it opens its own list; the mark that ends such a row’s drawn name is the one character of three dots', () => {
+    expect([heardAsDoor('Any services', 345), heardAsDoor('Any services', 0)]).toEqual(['Any services 345, opens its own list', 'Any services 0, opens its own list'])
+    expect([OPENS, OPENS.length]).toEqual([String.fromCodePoint(0x2026), 1])
   })
 
   it('tells each cloud maker’s pack from every other name of the Library: each pack’s name ends “services”, no short word is empty, no two are alike, and none is the name of another pack, of a category, of “AWS” or of another section', () => {

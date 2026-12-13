@@ -253,33 +253,34 @@ test('the index of the Library ends with AWS and then each cloud maker’s pack 
   expect(errors).toEqual([])
 })
 
+const COLUMN = '.lean-shapes .lean-shapes__names'
+const ROLL = `${COLUMN} .lean-shapes__groups`
+const AREA = `${COLUMN} .lean-shapes__cloud`
+const NAMES = `${COLUMN} .lean-shapes__group:not(.lean-shapes__door)`
+const DOOR = `${AREA} .lean-shapes__door`
+const heardAs = (maker: (typeof MAKERS)[number]) => `${maker.name} ${maker.shapes.length}`
+/** The list of shapes of the simple UI, open, its names at rest; how many they are. */
+async function listOpen(page: Page, grouped: string): Promise<{ errors: string[]; names: number }> {
+  if (grouped === 'by category') await byCategory(page)
+  const errors = await openApp(page, 'sample=tiny&mode=2d&shell=lean')
+  await page.locator(`[data-testid="lean-tools"] button:has(.k-btn__label:text-is("${SHAPE}"))`).click()
+  await expect(page.locator('.lean-shapes input')).toBeFocused()
+  await page.locator('.lean-shapes').evaluate((panel) => Promise.all(panel.getAnimations().map((one) => one.finished)))
+  // The names once their count stands still.
+  let last = -1
+  await expect.poll(async () => {
+    const now = await page.locator(NAMES).count()
+    const still = now === last && now > 0
+    last = now
+    return still
+  }).toBe(true)
+  return { errors, names: last }
+}
+/** The box of one thing of the page, [its top, its foot], to a tenth of a pixel. */
+const span = (page: Page, pick: string) => page.locator(pick).evaluate((el) => [el.getBoundingClientRect().top, el.getBoundingClientRect().bottom].map((n) => Math.round(n * 10) / 10))
+
 test.describe('at 1280 by 720, where the names of the list of shapes are more than the room in which they roll', () => {
   test.use({ viewport: { width: 1280, height: 720 } })
-  const COLUMN = '.lean-shapes .lean-shapes__names'
-  const ROLL = `${COLUMN} .lean-shapes__groups`
-  const AREA = `${COLUMN} .lean-shapes__cloud`
-  const NAMES = `${COLUMN} .lean-shapes__group:not(.lean-shapes__door)`
-  const DOOR = `${AREA} .lean-shapes__door`
-  const heardAs = (maker: (typeof MAKERS)[number]) => `${maker.name} ${maker.shapes.length}`
-  /** The list of shapes of the simple UI, open, its names at rest; how many they are. */
-  async function listOpen(page: Page, grouped: string): Promise<{ errors: string[]; names: number }> {
-    if (grouped === 'by category') await byCategory(page)
-    const errors = await openApp(page, 'sample=tiny&mode=2d&shell=lean')
-    await page.locator(`[data-testid="lean-tools"] button:has(.k-btn__label:text-is("${SHAPE}"))`).click()
-    await expect(page.locator('.lean-shapes input')).toBeFocused()
-    await page.locator('.lean-shapes').evaluate((panel) => Promise.all(panel.getAnimations().map((one) => one.finished)))
-    // The names once their count stands still.
-    let last = -1
-    await expect.poll(async () => {
-      const now = await page.locator(NAMES).count()
-      const still = now === last && now > 0
-      last = now
-      return still
-    }).toBe(true)
-    return { errors, names: last }
-  }
-  /** The box of one thing of the page, [its top, its foot], to a tenth of a pixel. */
-  const span = (page: Page, pick: string) => page.locator(pick).evaluate((el) => [el.getBoundingClientRect().top, el.getBoundingClientRect().bottom].map((n) => Math.round(n * 10) / 10))
 
   for (const grouped of ['by pack', 'by category']) {
     test(`the simple UI, ${grouped}: at the foot of the names of the list of shapes, under those that roll and in sight as the list opens, stand the words Cloud services, the door of AWS and then each cloud maker with the count of its shapes; by keys alone a maker’s name shows its pack’s shapes with the first lit, and the area stays where it stood`, async ({ page }) => {
@@ -384,6 +385,151 @@ test.describe('at 1280 by 720, where the names of the list of shapes are more th
       await expect.poll(async () => (await read()).soft, { message: 'at the end' }).toEqual([true, false])
       const atTheEnd = await read()
       expect([atTheEnd.washes, atTheEnd.roll, atTheEnd.rows, clear(atTheEnd)]).toEqual([[true, false], opened.roll, opened.rows, opened.rows.map(() => true)])
+      expect(errors).toEqual([])
+    })
+  }
+})
+
+test.describe('in a window 1280 wide and 480, 600 or 800 high, at the usual text and at 150 per cent, where the names of the list of shapes keep room for three names', () => {
+  const TEXT_KEY = 'superglass.textSize'
+  const HEIGHTS = [480, 600, 800]
+  /** The two ends: the highest window at the usual text, where the area stands under the roll, and the lowest at the largest text, where it has given way. Between them the page says which. */
+  const HIGH = { height: 800, text: 0 }
+  const LOW = { height: 480, text: 150 }
+  const said = ({ height, text }: { height: number; text: number }) => `1280 by ${height}${text ? ` with the text at ${text} per cent` : ''}`
+  /** The list of shapes of the simple UI, open in a window that high, the text at that step. */
+  async function listAt(page: Page, { height, text }: { height: number; text: number }, grouped: string) {
+    await page.setViewportSize({ width: 1280, height })
+    if (text) await page.addInitScript(([key, step]) => void (window === window.top && window.localStorage.setItem(key, JSON.stringify({ step }))), [TEXT_KEY, String(text)])
+    return listOpen(page, grouped)
+  }
+  /** The names' column as the page lays it: whether the column itself rolls (the area has given way), the box in which the names roll, and what stands whole in it. */
+  const read = (page: Page) =>
+    page.locator(COLUMN).evaluate((column) => {
+      const tenth = (n: number) => Math.round(n * 10) / 10
+      const roll = column.querySelector('.lean-shapes__groups')!
+      const gaveWay = getComputedStyle(column).overflowY === 'auto'
+      const box = (gaveWay ? column : roll).getBoundingClientRect()
+      const list = column.closest('.lean-shapes')!.getBoundingClientRect()
+      const within = (el: Element, of: DOMRect) => el.getBoundingClientRect().top >= of.top - 0.5 && el.getBoundingClientRect().bottom <= Math.min(of.bottom, window.innerHeight) + 0.5
+      const names = [...roll.querySelectorAll('.lean-shapes__group')]
+      const area = [...column.querySelectorAll('.lean-shapes__cloud .lean-shapes__area, .lean-shapes__cloud button')]
+      const lit = column.querySelector('[aria-current="true"]')
+      return {
+        gaveWay,
+        rollsAlone: getComputedStyle(roll).overflowY === 'auto',
+        room: tenth(box.height),
+        name: tenth(names[0].getBoundingClientRect().height),
+        names: names.length,
+        wholeNames: names.filter((name) => within(name, box)).length,
+        lit: lit ? [lit.getAttribute('aria-label') ?? lit.querySelector('.lean-shapes__group-name')?.textContent, within(lit, box)] : null,
+        area: area.map((row) => [tenth(row.getBoundingClientRect().top), tenth(row.getBoundingClientRect().bottom)]),
+        areaInList: area.map((row) => within(row, list)),
+        areaInRoll: area.map((row) => within(row, box)),
+        lastName: tenth(names.at(-1)!.getBoundingClientRect().bottom),
+        keyboard: document.activeElement?.matches('.lean-shapes__door') ? 'the door' : document.activeElement?.tagName,
+      }
+    })
+  /** The wheel, over the names, to the end of what rolls. */
+  async function wheelToTheEnd(page: Page) {
+    const [x, y] = await page.locator(ROLL).evaluate((el) => [el.getBoundingClientRect().left + el.getBoundingClientRect().width / 2, el.getBoundingClientRect().top + 10])
+    await page.mouse.move(x, y, { steps: 3 })
+    await page.mouse.wheel(0, 4000)
+    await expect
+      .poll(
+        () =>
+          page.locator(COLUMN).evaluate((column) => {
+            const box = getComputedStyle(column).overflowY === 'auto' ? column : column.querySelector('.lean-shapes__groups')!
+            return box.scrollTop + box.clientHeight >= box.scrollHeight - 1
+          }),
+        { message: 'what rolls is at its end' },
+      )
+      .toBe(true)
+  }
+  const under = (page: Page) => page.locator('[data-testid="lean-tools"], [data-testid="lean-foot"]').evaluateAll((all) => all.map((one) => [one.getBoundingClientRect().top, one.getBoundingClientRect().bottom]))
+
+  const SIZES = [...HEIGHTS.flatMap((height) => [0, 150].map((text) => ({ height, text, grouped: 'by pack' }))), { ...HIGH, grouped: 'by category' }, { ...LOW, grouped: 'by category' }]
+  for (const size of SIZES) {
+    test(`the simple UI, ${size.grouped}, at ${said(size)}: the names roll in the whole column or in room for three names at the least; where the cloud services stand under them they are whole in the list and stay where they stood; where they have given way they end the roll, and the wheel, the arrows and Tab reach the door of AWS and every cloud maker`, async ({ page }) => {
+      const { errors, names } = await listAt(page, size, size.grouped)
+      const opened = await read(page)
+      const stood = await under(page)
+      // The two ends are said, so that neither state is held by no size; between them the page says which it is.
+      if (size.height === HIGH.height && size.text === HIGH.text) expect(opened.gaveWay, 'with room the area stands under the roll').toBe(false)
+      if (size.height === LOW.height && size.text === LOW.text) expect(opened.gaveWay, 'without room the area has given way').toBe(true)
+      // One box rolls, never both; it holds three names whole, or every name; the lit name is whole in it.
+      expect([opened.rollsAlone, opened.names], 'the names alone roll, or the column does').toEqual([!opened.gaveWay, names - MAKERS.length])
+      expect([opened.wholeNames >= Math.min(3, opened.names), opened.room >= Math.min(3, opened.names) * opened.name - 0.5, opened.lit?.[1]], `${opened.wholeNames} names whole in ${opened.room} px, a name ${opened.name} px`).toEqual([true, true, true])
+      expect(opened.area.length).toBe(2 + MAKERS.length)
+
+      if (!opened.gaveWay) {
+        // The area stands under the roll: whole in the list and in the window, and in the same boxes after the names rolled to their end.
+        expect(opened.areaInList, 'the words, the door and every maker are whole in the list').toEqual(opened.area.map(() => true))
+        await wheelToTheEnd(page)
+        const atTheEnd = await read(page)
+        expect([atTheEnd.gaveWay, atTheEnd.area, atTheEnd.areaInList]).toEqual([false, opened.area, opened.areaInList])
+        expect(await under(page), 'the tool line and the foot line').toEqual(stood)
+        await page.keyboard.press('Escape')
+        await expect(page.locator('.lean-shapes')).toHaveCount(0)
+        expect([stood.length, await under(page)], 'the tool line and the foot line, as without the list').toEqual([2, stood])
+        expect(errors).toEqual([])
+        return
+      }
+
+      // The area has given way: the wheel to the end brings its words, the door and every maker whole into sight, in their order right under the last name.
+      await wheelToTheEnd(page)
+      const atTheEnd = await read(page)
+      expect([atTheEnd.areaInRoll, atTheEnd.area.every(([top], at) => top >= (at === 0 ? atTheEnd.lastName : atTheEnd.area[at - 1][1]) - 0.5)], 'the area ends what rolls').toEqual([opened.area.map(() => true), true])
+      expect(atTheEnd.area[0][0] - atTheEnd.lastName, 'right under the last name').toBeLessThan(atTheEnd.name)
+
+      // Right from the field until the last name is lit stops on the last maker, whole in sight, its pack's shapes at the right with the first lit.
+      await page.locator(ROLL).evaluate((el) => void el.parentElement!.scrollTo(0, 0))
+      for (let n = 0; n < names + 1; n++) await page.keyboard.press('ArrowRight')
+      const last = MAKERS.at(-1)!
+      await expect.poll(async () => (await read(page)).lit).toEqual([heardAs(last), true])
+      await expect(page.locator('.lean-shapes [role="option"]')).toHaveCount(last.shapes.length)
+      await expect(page.locator('.lean-shapes [role="option"]').first()).toHaveAttribute('aria-selected', 'true')
+      // Left once for each maker lights the last name that is no maker's, whole in sight.
+      for (let n = 0; n < MAKERS.length; n++) await page.keyboard.press('ArrowLeft')
+      const before = await read(page)
+      expect([MAKERS.some((maker) => heardAs(maker) === before.lit?.[0]), before.lit?.[1]], `${before.lit?.[0]} is lit`).toEqual([false, true])
+
+      // Tab from the field reaches the door, which is then whole in sight; the key that presses a button closes the list and opens the door.
+      await page.locator(ROLL).evaluate((el) => void el.parentElement!.scrollTo(0, 0))
+      for (let n = 0; n < names + 2 && (await read(page)).keyboard !== 'the door'; n++) await page.keyboard.press('Tab')
+      const onTheDoor = await read(page)
+      expect([onTheDoor.keyboard, onTheDoor.areaInRoll[1]], 'the keyboard is on the door, whole in sight').toEqual(['the door', true])
+      expect(await under(page), 'the tool line and the foot line').toEqual(stood)
+      await page.keyboard.press('Enter')
+      await expect(page.locator('.lean-shapes')).toHaveCount(0)
+      await expect(page.getByRole('combobox', { name: 'Search AWS services' })).toBeFocused()
+      expect(errors).toEqual([])
+    })
+  }
+
+  for (const size of [HIGH, LOW]) {
+    test(`the simple UI, at ${said(size)}: the row of AWS ends in three dots and is heard as a row that opens a list of its own, with the cloud services ${size === HIGH ? 'under the names' : 'rolled with the names'}; a cloud maker is heard as before`, async ({ page }) => {
+      const { errors } = await listAt(page, size, 'by pack')
+      expect((await read(page)).gaveWay).toBe(size === LOW)
+      const door = page.locator(DOOR)
+      // What the row draws: the name of the command, right after it the dots that “Shape…” ends with, and the count at its right; the name with its dots needs no more room than it has.
+      const drawn = await door.evaluate((row) => {
+        const part = (pick: string) => row.querySelector(pick)!
+        const box = (pick: string) => [part(pick).getBoundingClientRect().left, part(pick).getBoundingClientRect().right].map((n) => Math.round(n * 10) / 10)
+        return { name: part('.lean-shapes__group-name').textContent ?? '', mark: part('.lean-shapes__opens').textContent, count: part('.lean-shapes__count').textContent ?? '', room: [part('.lean-shapes__group-name').clientWidth, part('.lean-shapes__group-name').scrollWidth], at: [box('.lean-shapes__group-name'), box('.lean-shapes__opens'), box('.lean-shapes__count')], row: [row.getBoundingClientRect().left, row.getBoundingClientRect().right] }
+      })
+      const [[, nameEnds], [markBegins, markEnds], [countBegins, countEnds]] = drawn.at
+      expect([drawn.mark, drawn.name.length > 0, drawn.name.endsWith(SHAPE.slice(-1)), Number(drawn.count) > 0]).toEqual([SHAPE.slice(-1), true, false, true])
+      expect([drawn.room[1] <= drawn.room[0], Math.abs(markBegins - nameEnds) <= 1, markEnds <= countBegins, countEnds <= drawn.row[1]], `the name needs ${drawn.room[1]} of ${drawn.room[0]} px; the name ends at ${nameEnds}, the dots stand ${markBegins} to ${markEnds}, the count ${countBegins} to ${countEnds}`).toEqual([true, true, true, true])
+      // What a screen reader hears, before the press: the name, the count that the row draws, and that it opens a list of its own.
+      await expect(page.locator(COLUMN).getByRole('button', { name: `${drawn.name} ${drawn.count}, opens its own list`, exact: true })).toHaveCount(1)
+      expect(await door.getAttribute('aria-label')).toBe(`${drawn.name} ${drawn.count}, opens its own list`)
+      for (const maker of MAKERS) await expect(page.locator(AREA).getByRole('button', { name: heardAs(maker), exact: true })).toHaveCount(1)
+      await expect(page.locator(`${COLUMN} .lean-shapes__opens`)).toHaveCount(1)
+      // One press on the door closes the list.
+      await door.scrollIntoViewIfNeeded()
+      await door.click()
+      await expect(page.locator('.lean-shapes')).toHaveCount(0)
       expect(errors).toEqual([])
     })
   }

@@ -2141,7 +2141,8 @@ on; `totals` and `stations` (by the shape's id; `waited`, `longestWait`, `longes
 scenario's expectations (`expects`) with what was measured; `cases` the numbers of the pieces of work that entered (for
 `trace`). Of a drawing that is marked as not meant to run as a factory, asked with no `part`, no run is worked
 out: the answer is `{ id, revision, picture: true, scenario, problems, text }` with status 200 and holds no
-other field, `text` is one line that says why and names `"part": "lead"`, and nothing is kept. `text` says it
+other field, `text` begins with one line that says why and names `"part": "lead"`, and nothing is kept: where
+`keep` or `at` was sent, the next sentence of `text` says that it was not done. `text` says it
 for a reader, **the headline first**:
 
 ```

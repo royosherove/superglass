@@ -49,7 +49,8 @@ describe('the roadmap of the drawing in three phases', () => {
     for (const row of roadmap.rows) {
       const report = runScenario(docAsOf(doc, row.phase.id), { scenario: 's_ticket' })
       expect(row.ran?.totals).toEqual(report.totals)
-      expect(row.problems).toEqual(expect.arrayContaining(report.problems))
+      // A run names a shape in quotation marks, the roadmap as the dock does: the same sentences but for those marks.
+      expect(row.problems).toEqual(expect.arrayContaining(report.problems.map((one) => one.replaceAll('"', ''))))
     }
   })
 

@@ -21,7 +21,7 @@ import { AWS_SECTION, awsForLibrary, awsListed, searchAws } from '../rail/aws'
 import { BASIC_SHAPES, basicEntries, GENERAL_GROUPS } from '../rail/families'
 import { forgetLastUsed } from '../rail/lastUsed'
 import { RECENT_SECTION } from '../rail/library'
-import { CLOUD_AREA, makerAlone } from '../rail/packGroups'
+import { CLOUD_AREA, heardAsDoor, makerAlone, OPENS } from '../rail/packGroups'
 import { forgetRecentConcepts } from '../rail/recent'
 import { ShapeList } from './ShapeList'
 import { familiesOf, namesOf, stripOf, typedKinds } from './shapeRows'
@@ -563,6 +563,50 @@ describe('the area of cloud makers at the foot of the names of the list of shape
     }
   })
 
+  /** What AWS's door draws, part by part, and what a screen reader hears of it. */
+  const doorTold = () => ({
+    parts: [...door().querySelector('.lean-shapes__group-parts')!.children].map((part) => part.className),
+    name: door().querySelector('.lean-shapes__group-name')?.textContent,
+    mark: door().querySelector('.lean-shapes__opens')?.textContent,
+    count: door().querySelector('.lean-shapes__count')?.textContent ?? '',
+    heard: door().getAttribute('aria-label'),
+    popup: door().getAttribute('aria-haspopup'),
+  })
+  /** The door as it is told with this title and this count: the name, the dots that “Shape…” ends with, the count; heard with its count and that it opens. */
+  const toldAsDoor = (title: string, count: string) => ({ parts: ['lean-shapes__group-name', 'lean-shapes__opens', 'lean-shapes__count'], name: title, mark: SHAPE.slice(-1), count, heard: heardAsDoor(title, Number(count)), popup: null })
+
+  it('tells AWS’s door as a row that opens a list of its own, by pack and by category and while letters are typed: after its name, which is the command’s title as it was, the three dots that “Shape…” ends with, and then its count; a screen reader hears the title, the count that the row draws and that it opens its own list; no other row of the column is marked, and a cloud maker’s row is heard as before', () => {
+    draw()
+    const title = getCommand(AWS_DOOR)!.title
+    expect([OPENS, title.includes(OPENS)]).toEqual([SHAPE.slice(-1), false])
+    for (const grouping of LISTINGS) {
+      act(() => chooseShapeGrouping(grouping))
+      press(button())
+      for (const typed of ['', 'queue']) {
+        const said = `${grouping} “${typed}”`
+        type(typed)
+        const count = typed === '' ? awsListed().length : searchAws(awsForLibrary(), typed).entries.length
+        expect([count > 0, doorTold()], said).toEqual([true, toldAsDoor(title, String(count))])
+        expect(doorTold().heard, said).toBe(`${title} ${count}, opens its own list`)
+        expect([...list()!.querySelectorAll('.lean-shapes__opens')].map((mark) => mark.closest('button')), said).toEqual([door()])
+        expect(names().slice(-MAKERS.length).map((name) => name.getAttribute('aria-label')), said).toEqual(namesOf(grouping, false, CLASSIC_THEME).slice(-MAKERS.length).map((pack) => `${pack.name} ${pack.kinds.length}`))
+      }
+      key('Escape')
+    }
+  })
+
+  it('tells AWS’s door in the same way where it stands alone under the names, with no pack of a cloud maker', () => {
+    const off = SHIPPED_PACKS.filter((pack) => pack.bar === false)
+    for (const pack of off) delete pack.bar
+    try {
+      draw()
+      press(button())
+      expect([area(), doorTold()]).toEqual([null, toldAsDoor(getCommand(AWS_DOOR)!.title, String(awsListed().length))])
+    } finally {
+      for (const pack of off) pack.bar = false
+    }
+  })
+
   it('ends the names as before where no pack of a cloud maker comes with the app: no words and no area, and AWS’s door under the names’ roll, outside it, drawn as it is in the area', () => {
     const off = SHIPPED_PACKS.filter((pack) => pack.bar === false)
     for (const pack of off) delete pack.bar
@@ -572,6 +616,140 @@ describe('the area of cloud makers at the foot of the names of the list of shape
       expect([words().length, area(), door().closest('.lean-shapes__groups'), door().parentElement?.matches('.lean-shapes__names'), door().className.split(' ').filter((one) => one.startsWith('lean-'))]).toEqual([0, null, null, true, ['lean-shapes__group', 'lean-shapes__door']])
     } finally {
       for (const pack of off) pack.bar = false
+    }
+  })
+})
+
+describe('the room of the names’ column of the list of shapes', () => {
+  const column = () => list()!.querySelector<HTMLElement>('.lean-shapes__names')!
+  const roll = () => column().querySelector<HTMLElement>('.lean-shapes__groups')!
+  const area = () => column().querySelector<HTMLElement>('.lean-shapes__cloud')
+  const areaRolls = () => column().hasAttribute('data-area-rolls')
+  const soft = (box: Element) => [box.hasAttribute('data-more-above'), box.hasAttribute('data-more-below')]
+  /** What tells the list that a box of the page changed its size. */
+  let sizeChanged: (() => void)[] = []
+  /**
+   * The page as a layout measures it, in px: the column `shown` high, what stands under the names `under` high
+   * after a margin of 4, the floor that the sheet gives the names, and the names and the area `content` high
+   * together. `rollTo` rolls the column, and `lower` makes it another height while the list stands open.
+   */
+  function pageMeasures({ shown, under, floor, content = 0 }: { shown: number; under: number; floor: number; content?: number }) {
+    let rolled = 0
+    const ofColumn = (el: Element, size: number) => (el.matches('.lean-shapes__names') ? size : 0)
+    vi.spyOn(Element.prototype, 'clientHeight', 'get').mockImplementation(function (this: Element) {
+      return ofColumn(this, shown)
+    })
+    vi.spyOn(Element.prototype, 'scrollHeight', 'get').mockImplementation(function (this: Element) {
+      return ofColumn(this, content)
+    })
+    vi.spyOn(Element.prototype, 'scrollTop', 'get').mockImplementation(function (this: Element) {
+      return ofColumn(this, rolled)
+    })
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (this: HTMLElement) {
+      return this.previousElementSibling?.matches('.lean-shapes__groups') ? under : 0
+    })
+    const sheet = document.head.appendChild(document.createElement('style'))
+    sheet.textContent = `.lean-shapes__groups { min-height: ${floor}px } .lean-shapes__groups + * { margin-top: 4px }`
+    return {
+      rollTo(scrolled: number) {
+        rolled = scrolled
+        act(() => void list()?.querySelector('.lean-shapes__names')?.dispatchEvent(new Event('scroll')))
+      },
+      lower(to: number) {
+        shown = to
+        act(() => sizeChanged.forEach((tell) => tell()))
+      },
+    }
+  }
+
+  beforeEach(() => {
+    sizeChanged = []
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(tell: () => void) {
+          sizeChanged.push(tell)
+        }
+        observe() {}
+        disconnect() {}
+      },
+    )
+  })
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    for (const sheet of document.head.querySelectorAll('style')) sheet.remove()
+  })
+
+  it('leaves the area under the names that roll where the column holds three names and the area to the pixel, by pack and by category: the column is not marked and shows no soft edge of its own', () => {
+    pageMeasures({ shown: 58 + 4 + 101, under: 101, floor: 58, content: 600 })
+    draw()
+    for (const grouping of ['pack', 'category'] as const) {
+      act(() => chooseShapeGrouping(grouping))
+      press(button())
+      expect([areaRolls(), soft(column()), area()?.previousElementSibling === roll()], grouping).toEqual([false, [false, false], true])
+      key('Escape')
+    }
+  })
+
+  it('lets the area roll with the names where the column is one pixel short of three names and the area, by pack and by category: the column is marked as what rolls, the names and the area stand in it as they stood, and the soft edge is the column’s alone: at its foot as the list opens, at both edges on the way, at its head at the end', () => {
+    const page = pageMeasures({ shown: 58 + 4 + 101 - 1, under: 101, floor: 58, content: 600 })
+    draw()
+    for (const grouping of ['pack', 'category'] as const) {
+      act(() => chooseShapeGrouping(grouping))
+      page.rollTo(0)
+      press(button())
+      expect([areaRolls(), area()?.parentElement === column(), area()?.previousElementSibling === roll(), roll().contains(area())], grouping).toEqual([true, true, true, false])
+      expect([soft(column()), soft(roll())], grouping).toEqual([[false, true], [false, false]])
+      page.rollTo(20)
+      expect([soft(column()), soft(roll())], grouping).toEqual([[true, true], [false, false]])
+      page.rollTo(600 - 162)
+      expect([soft(column()), soft(roll())], grouping).toEqual([[true, false], [false, false]])
+      key('Escape')
+    }
+  })
+
+  it('counts the door that stands alone under the names as what must have room: where no pack of a cloud maker comes with the app, the door rolls with the names in a column that is short of three names and the door', () => {
+    const off = SHIPPED_PACKS.filter((pack) => pack.bar === false)
+    for (const pack of off) delete pack.bar
+    try {
+      pageMeasures({ shown: 58 + 4 + 23 - 1, under: 23, floor: 58, content: 600 })
+      draw()
+      press(button())
+      expect([area(), areaRolls(), column().querySelector('.lean-shapes__door')?.previousElementSibling === roll()]).toEqual([null, true, true])
+    } finally {
+      for (const pack of off) pack.bar = false
+    }
+  })
+
+  it('follows a window that is made lower and higher while the list stands open: the area gives way as the column loses the room, and stands under the names again as the room comes back', () => {
+    const page = pageMeasures({ shown: 400, under: 101, floor: 58, content: 600 })
+    draw()
+    press(button())
+    expect(areaRolls()).toBe(false)
+    page.lower(120)
+    expect([areaRolls(), soft(column())]).toEqual([true, [false, true]])
+    page.lower(400)
+    expect([areaRolls(), soft(column())]).toEqual([false, [false, false]])
+  })
+
+  it('brings the lit name into sight wherever it stands in the column, a cloud maker’s too: at each step of Right the name that is lit is the one asked to come into sight, to the last maker', () => {
+    const asked: Element[] = []
+    Element.prototype.scrollIntoView = function (this: Element) {
+      asked.push(this)
+    }
+    try {
+      pageMeasures({ shown: 120, under: 101, floor: 58, content: 600 })
+      draw()
+      press(button())
+      const lit = () => names().find((name) => name.getAttribute('aria-current') === 'true')
+      expect(asked.filter((one) => one.matches('.lean-shapes__group')).at(-1)).toBe(lit())
+      for (let n = 0; n < names().length; n++) {
+        key('ArrowRight')
+        expect(asked.filter((one) => one.matches('.lean-shapes__group')).at(-1), String(n)).toBe(lit())
+      }
+      expect([lit(), lit()?.closest('.lean-shapes__cloud') === area()]).toEqual([names().at(-1), true])
+    } finally {
+      delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView
     }
   })
 })

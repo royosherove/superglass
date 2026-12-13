@@ -7,7 +7,7 @@ import { notMeantToRun } from '../model/notMeantToRun'
 import type { ArchDocument } from '../model/types'
 import { parseDocument, serializeDocument } from '../model/validate'
 import { AskedError, readFactoryAsked } from './asked'
-import { factoryReport, FactoryRequestError, runScenario } from './factory'
+import { factoryReport, FactoryRequestError, runScenario, withKeptRun } from './factory'
 import { describeFactory, describeScenario } from './factoryText'
 import { describeChanges } from './diff'
 import { applyOps } from './ops'
@@ -130,13 +130,35 @@ describe('a drawing marked as not meant to run as a factory', () => {
     expect(runScenario(drawn([MARK]))).toEqual({ picture: true, scenario: { id: 'builtin:day', name: 'A working day', builtIn: true }, problems: [], text: `${NO_RUN_WHILE_MARKED}\n` })
   })
 
-  it('no option beside it changes the answer of a picture, and nothing is handed back to keep', () => {
+  it('a keep and a moment beside it are answered in one sentence after the line; no other option changes the answer of a picture, and nothing is handed back to keep', () => {
     const doc = drawn([STORY, MARK])
     const plain = runScenario(doc, { scenario: 'An order' })
-    const options = [{ whatIf: 'none' }, { compare: 'asDrawn' }, { trace: 'lead' as const }, { plays: true }, { at: 5 }, { prove: true }, { seed: 7 }, { lucks: 40 }, { asDrawn: true }, { keep: 'baseline' }]
+    const options = [{ whatIf: 'none' }, { compare: 'asDrawn' }, { trace: 'lead' as const }, { plays: true }, { prove: true }, { seed: 7 }, { lucks: 40 }, { asDrawn: true }]
     for (const option of options) expect(runScenario(doc, { scenario: 'An order', ...option }), JSON.stringify(option)).toEqual(plain)
+    /** The plain answer with one sentence after its first line: no field more, and none to keep. */
+    const withSentence = (sentence: string) => ({ ...plain, text: plain.text.replace(`${NO_RUN_WHILE_MARKED}\n`, `${NO_RUN_WHILE_MARKED}\n${sentence}\n`) })
+    expect(runScenario(doc, { scenario: 'An order', keep: 'baseline' })).toEqual(withSentence('Nothing was kept: no run was worked out.'))
+    for (const at of [5, 99_999_999, 'worst'] as const) expect(runScenario(doc, { scenario: 'An order', at }), String(at)).toEqual(withSentence('No moment is told: no run was worked out.'))
     // All of them at once, but for the pairs that are refused of every drawing ("asDrawn" beside "plays" or "prove").
-    expect(runScenario(doc, Object.assign({ scenario: 'An order' }, ...options.filter((option) => !('asDrawn' in option))))).toEqual(plain)
+    const all = Object.assign({ scenario: 'An order', keep: 'baseline', at: 5 }, ...options.filter((option) => !('asDrawn' in option)))
+    expect(runScenario(doc, all)).toEqual(withSentence('Nothing was kept and no moment is told: no run was worked out.'))
+  })
+
+  it('a comparison that names no run is refused of a picture in the words of every drawing, and one with a kept run that is there changes nothing', () => {
+    const asked = { scenario: 'An order', compare: 'No such run' }
+    const refused = (doc: ArchDocument): string => {
+      try {
+        runScenario(doc, asked)
+      } catch (error) {
+        if (error instanceof FactoryRequestError) return error.message
+      }
+      return 'not refused'
+    }
+    expect(refused(drawn([STORY, MARK]))).toBe(refused(drawn([STORY])))
+    expect(refused(drawn([STORY, MARK]))).toContain('"compare" "No such run" is not "asDrawn", "noWhatIf", the name of a what-if of this scenario or the name of a kept run.')
+    const kept = runScenario(drawn([STORY]), { scenario: 'An order', part: 'lead', keep: 'baseline' }).kept
+    const marked = applyOps(withKeptRun(drawn([STORY]), kept!), [MARK]).doc
+    expect(runScenario(marked, { scenario: 'An order', compare: 'baseline' })).toEqual(runScenario(marked, { scenario: 'An order' }))
   })
 
   it('what is refused of every drawing is refused of a picture in the same words, before the line is said', () => {

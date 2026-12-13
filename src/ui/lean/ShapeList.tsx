@@ -21,12 +21,13 @@ import { ArtIcon } from '../rail/ArtIcon'
 import { AwsRowSign } from '../rail/AwsRowSign'
 import { releaseCapture } from '../rail/carry'
 import type { LibraryEntry } from '../rail/library'
-import { CLOUD_AREA, cloudMakerPacks, makerAlone } from '../rail/packGroups'
+import { CLOUD_AREA, cloudMakerPacks, heardAsDoor, makerAlone, OPENS } from '../rail/packGroups'
 import { recentConcepts } from '../rail/recent'
 import { ShapeIcon } from '../rail/ShapeIcon'
 import { useShapeTheme } from '../rail/themes'
 import { AwsHolder } from './AwsHolder'
 import { useCutEdges } from './cutEdges'
+import { useAreaGivesWay } from './namesRoom'
 import { awsCount, carryOffTheList, entryOf, familyOf, familyRows, joinedBy, kindRows, landKind, landsSays, lastUsedUnder, lightBegins, namesOf, stripOf, takeInHand, typedKinds, usedBefore } from './shapeRows'
 import type { Family } from './shapeRows'
 
@@ -35,9 +36,10 @@ import type { Family } from './shapeRows'
  * the kit's button, the kit's field at its head with the keyboard in it. WITH NOTHING TYPED the list shows the
  * library's packs, or its families where this browser groups shapes by category (the Library's choice: the
  * list has no control for it): their names at its left with their counts of kinds, what was used before first,
- * and at the column's foot, always in sight, one area under the words “Cloud services”: AWS's door, then each
- * pack of a cloud maker's services, drawn by its maker alone; at its right the kinds of one name at a time. The
- * names above the area roll in the room that it leaves: where they are more than it holds, its edge is soft
+ * and at the column's foot one area under the words “Cloud services”: AWS's door, its name ending in three
+ * dots as a row that opens a list of its own, then each pack of a cloud maker's services, drawn by its maker alone; at its right the kinds of one name at a time. The
+ * names above the area roll in the room that it leaves, never less than three names: where the column has no
+ * room for both, the area rolls with the names, as their end (./namesRoom.ts). What rolls has a soft edge
  * where it goes on (./cutEdges.ts). WITH LETTERS TYPED the
  * rows are the kinds of shape that the list of commands gives for them, the first lit (./shapeRows.ts). The
  * arrows move the light, and Return or a press on a row puts that kind on the drawing: in the middle of what is
@@ -131,7 +133,7 @@ function Strip({ id, row }: { id: string; row: PaletteItem | undefined }) {
 }
 
 /**
- * AWS's door, under the names and always in sight: the registry's own command under its own title, with how
+ * AWS's door, under the names, told as a row that opens a list of its own: the registry's own command under its own title, with how
  * many of AWS's services stand behind it, or fit the typed letters. A press closes the list and opens
  * the door where the door stands: on “Shape…” (./AwsHolder.tsx), or on the rail where the open place has its
  * classic bars.
@@ -145,6 +147,7 @@ function Door({ door, typed, close }: { door: CommandState; typed: string; close
       className="lean-shapes__group lean-shapes__door"
       data-command={AWS_DOOR}
       title={commandHint(AWS_DOOR)}
+      aria-label={door.title === undefined ? undefined : heardAsDoor(door.title, count)}
       disabled={!door.enabled}
       onClick={() => {
         close()
@@ -153,6 +156,7 @@ function Door({ door, typed, close }: { door: CommandState; typed: string; close
     >
       <span className="lean-shapes__group-parts">
         <span className="lean-shapes__group-name">{door.title}</span>
+        <span className="lean-shapes__opens">{OPENS}</span>
         <span className="lean-shapes__count">{count}</span>
       </span>
     </Button>
@@ -187,12 +191,17 @@ function List({ close }: { close: () => void }) {
   const areaId = useId()
   const parts = useRef<HTMLDivElement>(null)
   const rows = useRef<HTMLDivElement>(null)
+  const column = useRef<HTMLDivElement>(null)
   const groups = useRef<HTMLUListElement>(null)
   /** The packs of cloud makers' services: their names stand under AWS's door in one area at the column's foot, and the other names roll above it. */
   const makers = useMemo(() => cloudMakerPacks().map((pack) => pack.group), [])
   const [rolled, ofMakers] = useMemo(() => [names.filter((family) => !makers.includes(family.name)), names.filter((family) => makers.includes(family.name))], [names, makers])
-  // Where the names that roll are more than their room holds, it shows at which edge it goes on.
-  const goesOn = useCutEdges(groups, true, rolled.length)
+  // Where the column has no room for three names and what stands under them, that gives way: the column rolls, not the names alone.
+  const areaRolls = useAreaGivesWay(groups)
+  // Where what rolls is more than its room holds, it shows at which edge it goes on.
+  const goesOn = useCutEdges(areaRolls ? column : groups, true, rolled.length)
+  /** The soft edges, for the one box that rolls. */
+  const softEdges = (rolls: boolean) => (rolls ? { 'data-more-above': goesOn.above || undefined, 'data-more-below': goesOn.below || undefined, onScroll: goesOn.measure } : undefined)
   const layer = useActiveLayer()
   const door = useCommand(AWS_DOOR)
   // What the line says hangs on what is selected and on the shapes' names: read again when either changes.
@@ -206,8 +215,8 @@ function List({ close }: { close: () => void }) {
     rows.current?.querySelector('[aria-selected="true"]')?.scrollIntoView?.({ block: 'nearest' })
   }, [at, kinds])
   useLayoutEffect(() => {
-    groups.current?.querySelector('[aria-current="true"]')?.scrollIntoView?.({ block: 'nearest' })
-  }, [shown])
+    column.current?.querySelector('[aria-current="true"]')?.scrollIntoView?.({ block: 'nearest' })
+  }, [shown, areaRolls])
 
   /** A press on a row, or Return on the lit one: the list closes, the keyboard is the drawing's, and the kind lands with its name open; with Option held at Return (`alone`) it lands on its own though a shape is selected; with Shift held at the press (`keep`) it stays in the hand instead. A row that cannot run stays, with the list. */
   const land = (row: PaletteItem | undefined, { keep = false, alone = false } = {}): void => {
@@ -281,8 +290,8 @@ function List({ close }: { close: () => void }) {
       </p>
       {/* A press on a name or on a row leaves the keyboard in the field. */}
       <div className="lean-shapes__body" onMouseDown={(e) => e.preventDefault()}>
-        <div className="lean-shapes__names">
-          <ul ref={groups} className="lean-shapes__groups" aria-label={FAMILIES} data-more-above={goesOn.above || undefined} data-more-below={goesOn.below || undefined} onScroll={goesOn.measure}>
+        <div ref={column} className="lean-shapes__names" data-area-rolls={areaRolls || undefined} {...softEdges(areaRolls)}>
+          <ul ref={groups} className="lean-shapes__groups" aria-label={FAMILIES} {...softEdges(!areaRolls)}>
             {rolled.map((family) => (
               <li key={family.name}>{nameOf(family, false)}</li>
             ))}
