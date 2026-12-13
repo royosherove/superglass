@@ -1048,6 +1048,15 @@ layers could not be edited close up; `src/scene/layerDive.test.ts` holds these r
   person's answer. What is about the sheet itself (the grid, the floors, a sheet that forms, the 3D model) still
   asks `showLayerPlanes`. Tests: `nameTabs.test.ts` beside the code, `scene/LayerSheets.test.tsx`,
   `scene/stage/layerNamesTurn.test.ts`, and `e2e/layer-names.spec.ts`.
+- **In the 3D view one trip of a loop stands as its arch and the other lies dashed on the floor: one function,
+  `archedTrip` of `scene/homeLoops/arched.ts`, says which.** As the app opens it is the way out. Which one is a
+  person's own choice (Settings, Look), kept in the browser (`src/ui/settings/loopArchChoices.ts`), never in a
+  drawing, so a picture that the server makes has the arch as the way out. What draws a loop asks that function
+  (`drawLoop` and `take` of `sheaves.ts`) and hands the answer to `src/geometry`, which reads no choice:
+  `archSpan` marks the stretch of the arch with its trip, and the arrowheads, Play, the switch between the views
+  and the click follow that stretch. A new reader asks `archedTrip` or takes the stretch that it is handed, and
+  never decides a trip itself. Tests: `scene/homeLoops/trips.test.ts`, `geometry/homeLoopTrips.test.ts`,
+  `src/ui/settings/loopArchChoices.test.ts`, and `e2e/home-loop-trips.spec.ts`.
 - **What a layer keeps of its sheet has one writer** (`src/model/layerSheet.ts`, pure). A layer keeps a
   number (`Layer.solid`, above 0: how solid its sheet is), or that it is outline only (`Layer.outlineOnly`: no
   surface, a striped edge and its name tag), or nothing, the see-through sheet every layer starts with.

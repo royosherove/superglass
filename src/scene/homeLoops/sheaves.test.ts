@@ -14,11 +14,15 @@ import { headThickness } from '../edges/look'
 import { worldPerPixel } from '../edges/screen'
 import { tintOn } from '../edges/tint'
 import { linearColor } from '../flow/packetBuffers'
+import { standAsArch } from './arched'
 import { HOME_LOOP_LOOK, HOME_LOOP_SHADOW, lapSecondsOf } from './drawn'
 import type { LeastLength } from './drawn'
 import { createHomeLoopSheaves, DISTANCE_NUMBERS, HEAD_NUMBERS, HEADS_ROOM, loopsToDraw, PIECE_NUMBERS, PIECES_ROOM, placeTravellers, SHADOW_ROOM, TRAVELLER_NUMBERS, TRAVELLERS_ROOM } from './sheaves'
 import type { HomeLoopSheaves, LoopSheaf } from './sheaves'
 import { createTravelClock } from './travelClock'
+
+// These rows hold the 3D drawing as it is with the way back chosen as the arch.
+standAsArch('wayBack')
 
 /** Many loops packed into the arrays that a few meshes draw, with no mesh and no graphics card: what is written when. */
 
@@ -470,7 +474,7 @@ describe('loops packed into the arrays of their sheaves', () => {
   })
 })
 
-describe('what travels over the arches of a sheaf while it plays in the 3D view', () => {
+describe('what travels over the arches of a sheaf while it plays in the 3D view with the way back chosen as the arch', () => {
   /** One loop from a home at the middle to an end 600 east of it, as the flat view takes it and as the 3D view does. */
   const one = () => {
     const doc = drawingOf([{ id: 'home', x: 0, z: 0 }, { id: 'east', x: 600, z: 0 }], [['home', 'east']])
@@ -1083,7 +1087,7 @@ describe('what travels round the loops of a sheaf while it plays', () => {
     }
   })
 
-  it('in the 3D view a loop keeps the stretch of its way back outside its shapes, the heights of its arch and the stretches of its dashed line on the floor; a loop that lies flat keeps no more than its line, the seconds of its lap and its heights', () => {
+  it('in the 3D view with the way back chosen as the arch a loop keeps the stretch of its way back outside its shapes, the heights of its arch and the stretches of its dashed line on the floor; a loop that lies flat keeps no more than its line, the seconds of its lap and its heights', () => {
     const doc = homeOf(3)
     const drawn = createHomeLoopSheaves()
     const keys = () => [...drawn.sheaves.values()].flatMap((sheaf) => sheaf.travelled.map((kept) => Object.keys(kept).join()))

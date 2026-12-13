@@ -45,6 +45,11 @@ export async function openApp(page: Page, query = 'sample=tiny&mode=2d'): Promis
   return errors
 }
 
+/** Before `openApp`: "The way back" kept as the arch of a loop in the 3D view (Settings, "Look"), for a case that holds the drawing with that choice. */
+export async function wayBackAsArch(page: Page): Promise<void> {
+  await page.addInitScript(() => window.localStorage.setItem('superglass.loopArch', '{"trip":"wayBack"}'))
+}
+
 /** Before `openApp`: the marker of a selection as a new person's browser has it. */
 export async function markerOn(page: Page): Promise<void> {
   await page.addInitScript(() => window.localStorage.setItem('superglass.marker', '{"shown":"always"}'))

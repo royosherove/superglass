@@ -98,7 +98,24 @@
   margin-inline: var(--sp-1) var(--sp-3);
   color: var(--text);
   font-weight: 600;
+  line-height: 1.15;
   white-space: nowrap;
+}
+
+/*
+ * The app's version, a second and smaller line right under the word, drawn by the word's own element: quiet
+ * figures in the muted colour that begin where the word begins. So the version takes no width of a bar, stands
+ * wherever the word stands and goes with it, and no step knows of it. The two lines are set close (the word's
+ * above, the figures' here) so that the pair stays within the bar's height at every text size, and the pair is
+ * centred where the word alone was (./chromeGivesWay.css.test.ts has the sums).
+ */
+.chrome-app__name::after {
+  content: attr(data-version);
+  display: block;
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+  font-weight: 400;
+  line-height: 1;
 }
 
 .chrome-mark {

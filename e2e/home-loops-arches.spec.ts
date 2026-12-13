@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
-import { homeLoopCount, homeLoopHeights, homeLoopReach, homeLoopTravellers, openApp, ui, viewAtRest } from './helpers.ts'
+import { homeLoopCount, homeLoopHeights, homeLoopReach, homeLoopTravellers, openApp, ui, viewAtRest, wayBackAsArch } from './helpers.ts'
 import { PLAY_KEY, pressChord } from './keys.ts'
 
 /**
@@ -132,7 +132,8 @@ async function coloursAt(page: Page, places: { x: number; y: number }[]): Promis
 /** The places of the page within two pixels of one. */
 const about = ({ x, y }: { x: number; y: number }) => [-2, -1, 0, 1, 2].flatMap((dx) => [-2, -1, 0, 1, 2].map((dy) => ({ x: x + dx, y: y + dy })))
 
-test('the 3D view draws each loop with its way back as an arch, a longer loop higher, and the flat view draws the flat loops again', async ({ page }) => {
+test('the 3D view draws each loop with its way back as an arch, a longer loop higher, and the flat view draws the flat loops again, with The way back chosen in Settings', async ({ page }) => {
+  await wayBackAsArch(page)
   await page.setViewportSize({ width: 1280, height: 800 })
   const errors = await openApp(page, 'sample=loops-nested&mode=3d')
   await viewAtRest(page)
@@ -170,7 +171,8 @@ test('the 3D view draws each loop with its way back as an arch, a longer loop hi
   expect(errors).toEqual([])
 })
 
-test('in the 3D view each arch has its dashed shadow on the floor, a loop between two layers has a line from the end of its dashed line to its end, and the flat view has none', async ({ page }) => {
+test('in the 3D view each arch has its dashed shadow on the floor, a loop between two layers has a line from the end of its dashed line to its end, and the flat view has none, with The way back chosen in Settings', async ({ page }) => {
+  await wayBackAsArch(page)
   await page.setViewportSize({ width: 1280, height: 800 })
   const errors = await openApp(page, 'sample=loops-nested&mode=3d')
   await viewAtRest(page)
@@ -388,7 +390,8 @@ const headTips = (page: Page, id: string) =>
     return Array.from({ length: stands.heads }, (_, at) => Array.from(placed.slice((stands.firstHead + at) * 16 + 12, (stands.firstHead + at) * 16 + 15)) as Point)
   }, id)
 
-test('in the 3D view a loop is its arch and the dashed line on the floor beside it, with an arrowhead at each end, and the flat view draws the whole ring again', async ({ page }) => {
+test('in the 3D view a loop is its arch and the dashed line on the floor beside it, with an arrowhead at each end, and the flat view draws the whole ring again, with The way back chosen in Settings', async ({ page }) => {
+  await wayBackAsArch(page)
   await page.setViewportSize({ width: 1280, height: 800 })
   const errors = await openApp(page, 'sample=loops-nested&mode=3d')
   await viewAtRest(page)
@@ -480,7 +483,8 @@ test('in the 3D view two hundred loops at one shape take no more draw calls than
   expect(errors).toEqual([])
 })
 
-test('in the 3D view the dashed line of an arch is the arch laid on its side: a curve on the floor that the way out of the flat view covers, and the arrowheads that travel go out along it', async ({ page }) => {
+test('in the 3D view the dashed line of an arch is the arch laid on its side: a curve on the floor that the way out of the flat view covers, and the arrowheads that travel go out along it, with The way back chosen in Settings', async ({ page }) => {
+  await wayBackAsArch(page)
   await page.setViewportSize({ width: 1280, height: 800 })
   const errors = await openApp(page, 'app=basic&sample=five-loops&mode=3d')
   await viewAtRest(page)
@@ -573,7 +577,8 @@ const noteHeights = (page: Page, id: string): Promise<void> =>
 
 const notedHeights = (page: Page): Promise<number[]> => page.evaluate(() => (window as unknown as { __notedHeights: NotedHeights }).__notedHeights.end())
 
-test('the switch to the 3D view raises the way back of a loop from the floor to the height of its arch, the switch back lowers it, and with less motion asked nothing lies between', async ({ page }) => {
+test('the switch to the 3D view raises the way back of a loop from the floor to the height of its arch, the switch back lowers it, and with less motion asked nothing lies between, with The way back chosen in Settings', async ({ page }) => {
+  await wayBackAsArch(page)
   await page.setViewportSize({ width: 1280, height: 800 })
   const errors = await openApp(page, 'app=basic&sample=five-loops')
   await viewAtRest(page)

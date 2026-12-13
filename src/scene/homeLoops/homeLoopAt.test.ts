@@ -7,10 +7,14 @@ import { pointInFootprint } from '../../model/geometry'
 import type { ArchDocument, Vec3 } from '../../model/types'
 import { LIMITS } from '../../model/validate'
 import { quickestOf } from '../../testing/time'
+import { standAsArch } from './arched'
 import { homeLoopAt } from './homeLoopAt'
 import type { LineOfSight } from './homeLoopAt'
 import { createHomeLoopSheaves, loopsToDraw, PIECE_NUMBERS } from './sheaves'
 import type { HomeLoopSheaves, LoopSheaf } from './sheaves'
+
+// These rows hold the 3D drawing as it is with the way back chosen as the arch.
+standAsArch('wayBack')
 
 /** Which drawn loop the pointer's line of sight passes, asked of the arrays that draw the loops: no mesh, no camera. */
 
@@ -167,7 +171,7 @@ describe('the loop under a point', () => {
   })
 })
 
-describe('the loop that a slanted line of sight passes, as the 3D view draws it', () => {
+describe('the loop that a slanted line of sight passes, as the 3D view draws it with the way back chosen as its arch', () => {
   const pair = (): ArchDocument =>
     drawingOf(
       [

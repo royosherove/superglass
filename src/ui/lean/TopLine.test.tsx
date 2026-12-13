@@ -156,7 +156,7 @@ describe('the top line of the simple UI', () => {
     const [first, second] = [...top().children]
     const picture = first.querySelector('[role="img"]')
     expect([first.className, second.className]).toEqual(['lean-top__app', 'lean-top__menu'])
-    expect([first.children.length, picture?.getAttribute('aria-label'), picture?.querySelector('.chrome-app__name')?.textContent]).toEqual([1, NAME.display, NAME.display])
+    expect([[...first.children].map((part) => part.classList[0]), picture?.getAttribute('aria-label'), picture?.querySelector('.chrome-app__name')?.textContent]).toEqual([['chrome-app', 'chrome-app__version'], NAME.display, NAME.display])
     expect(first.querySelectorAll('button, a, [tabindex], [title]').length).toBe(0)
     expect(top().dataset.interface).toBe('factory')
     act(() => useUI.setState({ appMode: 'basic' }))

@@ -260,7 +260,7 @@ export const HomeLoopSheaf = memo(function HomeLoopSheaf({ sheaf, points, writte
     travellers.visible = object.visible && plays
     const under = shadows.current
     const stood = stoodUp(sheaf)
-    // In the frame in which the camera arrives in the flat view the way out is the solid line of the loop again.
+    // In the frame in which the camera arrives in the flat view the half on the floor is the solid line of the loop again.
     if (under) under.visible = object.visible && stood > 0
     if (!object.visible) return
     // A frame of the switch between the views wrote the arrays behind the back of the part: they are sent now.

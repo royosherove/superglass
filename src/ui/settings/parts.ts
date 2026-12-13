@@ -6,6 +6,7 @@ import { CARD_STAY_PART } from './CardStayPart'
 import { CONNECTIONS_PART } from './ConnectionsPart'
 import { gesturesInUse, onGesturesChange, resetGestures } from './choices'
 import { LAYER_NAMES_PART } from './LayerNamesPart'
+import { LOOP_ARCH_PART } from './LoopArchPart'
 import type { SettingsPart } from './part'
 import { MARKER_PART } from './MarkerPart'
 import { PointerPart } from './PointerPart'
@@ -58,6 +59,7 @@ export const SETTINGS_PARTS: readonly SettingsPart[] = [
     onChange: onFlagChoiceChange,
   },
   LAYER_NAMES_PART,
+  LOOP_ARCH_PART,
   CARD_STAY_PART,
   TEXT_SIZE_PART,
   CONNECTIONS_PART,

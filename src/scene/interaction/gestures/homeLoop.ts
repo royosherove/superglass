@@ -52,7 +52,7 @@ function readOf(doc: ArchDocument, home: NodeItem, kept: Read | null): Read {
  *
  * While it is dragged a ghost of the loop runs from the shape to the pointer (`useVisuals.homeLoopDraft`, drawn
  * by view/HomeLoopDraft.tsx). Over a shape that can be its end (`homeLoopByHand`) the ghost is the loop as the
- * view will draw it (`drawLoop`: flat, or in the 3D view with its way back as an arch) and the shape wears the
+ * view will draw it (`drawLoop`: flat, or in the 3D view with one trip as an arch) and the shape wears the
  * ring; over empty space it lies on the floor in both views and runs to the middle of the shape that a release adds
  * there, whose outline is shown in the colour of the ghost (`copyADropAdds`). A release on the shape makes the loop and picks it, as "Add a loop" does
  * (`addHomeLoopBetween`): one undo step. The end is a shape that takes a press and is no zone; anything else under

@@ -660,7 +660,7 @@ describe('a loop between two shapes of two layers', () => {
       expect(back.to).toBeGreaterThan(back.from)
       if (far <= 120) expect(back).toEqual({ from: 2 * Math.PI, to: 3 * Math.PI })
       const heights = archHeights(doc, laid)
-      const arch = archPoints(laid, doc.nodes.h, doc.nodes.on, heights, Math.PI / 24)
+      const arch = archPoints(laid, doc.nodes.h, doc.nodes.on, heights, Math.PI / 24, 'wayBack')
       expect(arch.length).toBeGreaterThan(2)
       expect([heights.endTop, heights.homeTop, heights.rise, ...arch.flatMap(({ x, y, z }) => [x, y, z])].every(Number.isFinite)).toBe(true)
     }

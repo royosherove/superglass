@@ -15,7 +15,11 @@ import { tintOn } from '../edges/tint'
 import type { HeadPlacement } from '../edges/layout'
 import { nameRoom } from '../nodes/labelLayout'
 import { clipVolume } from '../stage/bounds'
+import { standAsArch } from './arched'
 import { archedHomeLoop, drawnHomeLoop, HOME_LOOP_LOOK, HOME_LOOP_SHADOW, HOME_LOOP_TRAVEL, lapSecondsOf, piecesOfHalf, ringHeads, ringLength, spanSegments, travellerAt } from './drawn'
+
+// These rows hold the 3D drawing as it is with the way back chosen as the arch.
+standAsArch('wayBack')
 
 type Spans = ReturnType<typeof shownSpans>
 
@@ -254,7 +258,7 @@ describe('all that is drawn of a loop', () => {
   })
 })
 
-describe('a loop as the 3D view draws it', () => {
+describe('a loop as the 3D view draws it with the way back chosen as its arch', () => {
   /** A loop from a box 28 high at the middle to such a box at this place, either on the layer above where told, as it lies and as the 3D view draws it. */
   function standing(x: number, z: number, endAbove = false, homeAbove = false) {
     const on = (above: boolean) => (above ? { layer: 'upper' } : {})
@@ -269,7 +273,7 @@ describe('a loop as the 3D view draws it', () => {
     for (const above of [false, true]) {
       const { doc, laid, heights, drawn } = standing(400, 0, above)
       // The arch, piece after piece, cut where the flat way back is cut, from the top of the end to the top of the home.
-      const arch = archPoints(laid, doc.nodes.h, doc.nodes.e, heights, Math.PI / piecesOfHalf(laid))
+      const arch = archPoints(laid, doc.nodes.h, doc.nodes.e, heights, Math.PI / piecesOfHalf(laid), 'wayBack')
       expect(arch.length).toBeGreaterThan(2)
       expect(drawn.segments).toEqual(arch.slice(1).flatMap((point, at) => [arch[at], point]))
       expect(drawn.segments[0].y).toBe(above ? 268 : 28)
@@ -365,7 +369,7 @@ describe('a loop as the 3D view draws it', () => {
     expect(flat.segments.slice(0, line.length)).toEqual(line)
     expect(line.every((point) => point.y === HOME_LOOP_LOOK.lift)).toBe(true)
     // It bows out to one side of the straight line between the two feet of the arch, further than a few units, and never lies on it.
-    const arch = archPoints(laid, doc.nodes.h, doc.nodes.e, archHeights(doc, laid), Math.PI / piecesOfHalf(laid))
+    const arch = archPoints(laid, doc.nodes.h, doc.nodes.e, archHeights(doc, laid), Math.PI / piecesOfHalf(laid), 'wayBack')
     const [leaves, lands] = [arch[0], arch.at(-1)!]
     const apart = Math.hypot(lands.x - leaves.x, lands.z - leaves.z)
     const aside = line.map((point) => ((point.x - leaves.x) * (lands.z - leaves.z) - (point.z - leaves.z) * (lands.x - leaves.x)) / apart)
@@ -393,7 +397,7 @@ describe('a loop as the 3D view draws it', () => {
     expect(between.drawn.shadow!.pieces).toHaveLength(curve.length + 2)
     expect(between.drawn.shadow!.pieces.slice(0, curve.length)).toEqual(curve)
     const { doc, laid, heights, drawn } = standing(0, 0, true)
-    const middle = archMiddle(laid, doc.nodes.h, doc.nodes.e, heights)!
+    const middle = archMiddle(laid, doc.nodes.h, doc.nodes.e, heights, 'wayBack')!
     const under = spanSegments(laid, drawn.arch!.floor, HOME_LOOP_LOOK.lift)
     // After the line under the arch, and before the piece to the base of the end.
     expect(drawn.shadow!.pieces.slice(under.length, under.length + 2)).toEqual([middle, { x: middle.x, y: HOME_LOOP_LOOK.lift, z: middle.z }])
@@ -416,7 +420,7 @@ describe('a loop as the 3D view draws it', () => {
 
   it('a loop whose way back never comes out has no shadow and no upright piece, and the flat loop has neither', () => {
     const under = standing(10, 0)
-    expect(archPoints(under.laid, under.doc.nodes.h, under.doc.nodes.e, under.heights, Math.PI / 16)).toEqual([])
+    expect(archPoints(under.laid, under.doc.nodes.h, under.doc.nodes.e, under.heights, Math.PI / 16, 'wayBack')).toEqual([])
     expect(under.drawn.shadow?.pieces).toEqual([])
     const { doc, laid } = standing(400, 0)
     expect(drawnHomeLoop(laid, doc.nodes.h, doc.nodes.e, '#41e0ff', '#101820', 0).shadow).toBeUndefined()
@@ -443,7 +447,7 @@ describe('a loop as the 3D view draws it', () => {
     expect(drawn.arch?.outside.winds).toBe(true)
     const spans = shownSpans(laid, doc.nodes.h, doc.nodes.e)
     const wayOut = spanSegments(laid, spans.wayOut, HOME_LOOP_LOOK.lift)
-    const arch = archPoints(laid, doc.nodes.h, doc.nodes.e, heights, Math.PI / piecesOfHalf(laid))
+    const arch = archPoints(laid, doc.nodes.h, doc.nodes.e, heights, Math.PI / piecesOfHalf(laid), 'wayBack')
     expect(wayOut.length).toBeGreaterThan(0)
     expect(drawn.segments).toEqual([...wayOut, ...arch.slice(1).flatMap((point, at) => [arch[at], point])])
     // Its way out keeps its arrowhead about half-way out, and its arch the one where it lands.

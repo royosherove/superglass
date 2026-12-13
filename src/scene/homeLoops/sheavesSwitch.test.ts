@@ -6,10 +6,14 @@ import type { ArchDocument, Vec3 } from '../../model/types'
 import { LIMITS } from '../../model/validate'
 import { quickestOf } from '../../testing/time'
 import { linearColor } from '../flow/packetBuffers'
+import { standAsArch } from './arched'
 import { homeLoopAt } from './homeLoopAt'
 import type { LineOfSight } from './homeLoopAt'
 import { createHomeLoopSheaves, DISTANCE_NUMBERS, HEAD_NUMBERS, HEADS_ROOM, loopsToDraw, PIECE_NUMBERS, placeTravellers, TRAVELLER_NUMBERS, TRAVELLERS_ROOM } from './sheaves'
 import type { HomeLoopSheaves, LoopSheaf } from './sheaves'
+
+// These rows hold the 3D drawing as it is with the way back chosen as the arch.
+standAsArch('wayBack')
 
 /** The loops through the switch between the flat view and the 3D view, as numbers: what a frame of it writes into the arrays that stand. */
 
@@ -75,7 +79,7 @@ function offPieces(pieces: [Vec3, Vec3][], at: Vec3): number {
 const highest = (pieces: [Vec3, Vec3][]): number => Math.max(...pieces.flat().map(({ y }) => y))
 const over = (x: number, z: number): LineOfSight => ({ ray: { origin: { x, y: 10_000, z }, direction: { x: 0, y: -1, z: 0 } }, reach: () => 7 })
 
-describe('the loops through the switch between the views', () => {
+describe('the loops through the switch between the views with the way back chosen as the arch', () => {
   it('at 1 of the switch a loop is drawn as the flat view draws it and at 0 as the 3D view does, to the number', () => {
     const doc = three()
     const [drawn, lying] = [taken(doc, true), taken(doc, false)]

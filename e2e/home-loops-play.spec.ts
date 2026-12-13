@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
-import { homeLoopCount, homeLoopHeights, homeLoopReach, homeLoopTravellers, openApp, viewAtRest } from './helpers.ts'
+import { homeLoopCount, homeLoopHeights, homeLoopReach, homeLoopTravellers, openApp, viewAtRest, wayBackAsArch } from './helpers.ts'
 import { PLAY_KEY, pressChord } from './keys.ts'
 
 /**
@@ -173,7 +173,8 @@ const dashedLineHeight = (page: Page, id: string) =>
     return loops.getObjectByName(`home-loop-shadows:${stands.sheaf}`).geometry.attributes.instanceStart.data.array[stands.firstShadow * 6 + 1]
   }, id)
 
-test('in the 3D view a diagram of loops alone plays: the arrowheads go out on the floor and back over the arches, a turn of the view keeps them going, and nothing is said', async ({ page }) => {
+test('in the 3D view a diagram of loops alone plays: the arrowheads go out on the floor and back over the arches, a turn of the view keeps them going, and nothing is said, with The way back chosen in Settings', async ({ page }) => {
+  await wayBackAsArch(page)
   await page.setViewportSize({ width: 1280, height: 800 })
   const errors = await openApp(page, 'app=basic&sample=loops-nested&mode=3d')
   await viewAtRest(page)

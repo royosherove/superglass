@@ -51,10 +51,9 @@ afterEach(() => {
 })
 
 describe('the part "Layer names when sheets are hidden" of Settings', () => {
-  it('is the last part of "Look", and the sentence about a drawing’s own look still ends the tab', () => {
+  it('is the last part of "Look" but one, before the arch of a loop, and the sentence about a drawing’s own look still ends the tab', () => {
     const parts = [...look().querySelectorAll('[data-settings-part]')]
-    expect(parts[parts.length - 1]).toBe(part())
-    expect(part().nextElementSibling).toBe(look().lastElementChild)
+    expect(parts[parts.length - 2]).toBe(part())
     expect(look().lastElementChild?.textContent).toBe(DRAWINGS_OWN_LOOK)
   })
 

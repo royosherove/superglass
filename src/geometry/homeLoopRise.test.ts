@@ -24,11 +24,11 @@ function risingOf(doc: ArchDocument, id: string) {
   const loop = homeLoopsOf(doc).find((one) => one.id === id)!
   const laid = layoutHomeLoops(doc).get(id) as LaidHomeLoop
   const [home, end] = [doc.nodes[loop.home], doc.nodes[loop.end]]
-  const outside = archSpan(laid, home, end) as ArchSpan
+  const outside = archSpan(laid, home, end, 'wayBack') as ArchSpan
   const heights = archHeights(doc, laid)
   const floor = layerElevation(doc, home.layerId) + LIFT
   const rising = risingWayBack(laid, outside, heights, floor, STEP)
-  return { laid, outside, heights, floor, rising, arch: archPoints(laid, home, end, heights, STEP), angles: archAngles(outside, STEP) }
+  return { laid, outside, heights, floor, rising, arch: archPoints(laid, home, end, heights, STEP, 'wayBack'), angles: archAngles(outside, STEP) }
 }
 
 /** A home at the middle, 28 high, and an end, with the loop between them. */

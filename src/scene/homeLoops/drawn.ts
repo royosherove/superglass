@@ -1,5 +1,5 @@
 import { archAt, archMiddle, archPoints, archSpan } from '../../geometry/homeLoopArch'
-import type { ArchHeights, ArchSpan } from '../../geometry/homeLoopArch'
+import type { ArchHeights, ArchSpan, LoopTrip } from '../../geometry/homeLoopArch'
 import { risenAt } from '../../geometry/homeLoopRise'
 import type { RisingWayBack } from '../../geometry/homeLoopRise'
 import { ringPoint, shownSpans } from '../../geometry/homeLoopLayout'
@@ -10,6 +10,7 @@ import type { HeadPlacement } from '../edges/layout'
 import { arrowSize, dashPattern, headThickness } from '../edges/look'
 import type { DashPattern } from '../edges/look'
 import { tintOn } from '../edges/tint'
+import { archedTrip } from './arched'
 
 /** How a loop is drawn on its layer: a line along what of its ellipse is shown and two arrowheads, in world units. */
 export const HOME_LOOP_LOOK = {
@@ -25,14 +26,14 @@ export const HOME_LOOP_LOOK = {
   headAhead: 8,
   /** A loop shorter than this (half its length) has no arrowheads: they would cover it. */
   leastHeadRx: 32,
-  /** Where its way back stands up as an arch, the line is never thinner on the screen than this many pixels. */
+  /** Where one of its trips stands up as an arch, the line is never thinner on the screen than this many pixels. */
   leastArchPx: 2,
 } as const
 
 /**
- * Beside its arch a loop has a shadow: one thin dashed line on the floor, the arch laid on its side. It is the way
- * out as the flat view draws it, from the home to the end. Between two layers the shadow is also upright from
- * where that line ends to the height of the base of the end. In world units.
+ * Beside its arch a loop has a shadow: one thin dashed line on the floor, the arch laid on its side. It is the
+ * trip that does not stand, as the flat view draws it. Between two layers the shadow is also upright from where
+ * that line meets the end to the height of the base of the end. In world units.
  */
 export const HOME_LOOP_SHADOW = {
   /** The line's width. */
@@ -55,7 +56,7 @@ export const SHADOW_DASHES = dashPattern('dashed', 1, TOO_LONG_TO_STRETCH) as Da
 
 /**
  * While it plays, small arrowheads travel round a loop and show which way it runs: out along the way out, back
- * along the way back; where the way back stands up as an arch, out on the floor beside the arch and back over it.
+ * along the way back; where one trip stands up as an arch, that trip over the arch and the other on the floor beside it.
  * They carry nothing. A short loop is round sooner than a long one and its arrowheads run faster along its line
  * (`lapSecondsOf`); those of the loops of one home leave it one after another when it begins to play.
  */
@@ -236,34 +237,35 @@ function standFlat(laid: LaidHomeLoop, shown: readonly HomeLoopSpan[], place: nu
 }
 
 /**
- * Where the way back of a loop is over an angle of its ring, and the way it runs there: on its arch, and while
- * the view switches on the line that is turning between the floor and the arch (`rising`), as it stands in that
- * frame. Returns how far the line runs there for each unit of the angle.
+ * Where the trip of a loop that stands is over an angle of its ring, and the way it runs there: on its arch, and
+ * while the view switches on the line that is turning between the floor and the arch (`rising`), as it stands in
+ * that frame. Returns how far the line runs there for each unit of the angle.
  */
-function wayBackAt(laid: LaidHomeLoop, { outside, heights, rising }: ArchedWayBack, angle: number, at: Vec3, runs: Vec3): number {
+function archedAt(laid: LaidHomeLoop, { outside, heights, rising }: ArchedWayBack, angle: number, at: Vec3, runs: Vec3): number {
   return rising ? risenAt(rising, angle, at, runs) : archAt(laid, outside, heights, angle, at, runs)
 }
 
 /**
- * Stands a traveller on a loop whose way back is an arch, at `place` of its lap. Out, from the home to the end, it
- * lies on the dashed line on the floor at height `y`: beside an upright arch where the flat view takes it out
- * (`standFlat`), under an arch that winds where the arch stands, pointing at the end. It is drawn where that
- * line is drawn. Back, its tip is on the arch, it points the way the arch runs there and is as round as it is
- * steep; it is drawn on the one stretch of the arch, over the names too. While the view switches its way back is
- * the line that is turning (`wayBackAt`). False where the line is not there for the whole of it.
+ * Stands a traveller on a loop with a trip that is an arch, at `place` of its lap: the first half of a lap is the
+ * way out, the second the way back. On the trip that stands its tip is on the arch, it points the way the arch
+ * runs there and is as round as it is steep; it is drawn on the one stretch of the arch, over the names too.
+ * While the view switches that trip is the line that is turning (`archedAt`). On the other trip it lies on the
+ * dashed line on the floor at height `y`: beside an upright arch where the flat view takes it (`standFlat`),
+ * under an arch that winds where the arch stands, pointing the other way. It is drawn where that line is drawn.
+ * False where the line is not there for the whole of it.
  */
 function standByArch(laid: LaidHomeLoop, arch: ArchedWayBack, place: number, y: number, head: HeadPlacement, least?: LeastLength): boolean {
   const { outside, heights, floor } = arch
-  const back = place >= 0.5
-  if (!back && !outside.winds) return standFlat(laid, floor, place, y, head, least)
-  // Out it goes against the angle, from the home's tip to the end's; back it goes with it.
-  const a = Math.PI * (back ? 1 + 2 * place : 3 - 2 * place)
-  const run = back ? wayBackAt(laid, arch, a, head.at, head.direction) : archAt(laid, outside, heights, a, head.at, head.direction)
-  if (back) {
+  const over = outside.wayOut ? place < 0.5 : place >= 0.5
+  if (!over && !outside.winds) return standFlat(laid, floor, place, y, head, least)
+  // Under an arch that winds it goes against the angle, from where the arch lands to where it leaves; over the arch it goes with it.
+  const a = Math.PI * (over ? 1 + 2 * place : 3 - 2 * place)
+  const run = over ? archedAt(laid, arch, a, head.at, head.direction) : archAt(laid, outside, heights, a, head.at, head.direction)
+  if (over) {
     head.thickness = headThickness(TRAVELLER.width, Math.abs(head.direction.y))
     if (a - TRAVELLER.length / run < outside.from || outside.to < a) return false
     if (!least) return true
-    wayBackAt(laid, arch, outside.from, lineEnd, runsThere)
+    archedAt(laid, arch, outside.from, lineEnd, runsThere)
     return grown(head, least, lineEnd)
   }
   const level = Math.hypot(head.direction.x, head.direction.z)
@@ -288,7 +290,7 @@ function standByArch(laid: LaidHomeLoop, arch: ArchedWayBack, place: number, y: 
  * home's tip again; between them the way out and then the way back. Its tip is on the line at height `y` and it
  * points the way the loop runs there. It is written into `head`, so that a frame makes nothing. False where the
  * line is not drawn under the whole of it, from its tip to its foot (`shown`: the stretches of both halves), and
- * on a loop too short for arrowheads: what `head` holds then is not drawn. A loop whose way back stands up as an
+ * on a loop too short for arrowheads: what `head` holds then is not drawn. A loop with a trip that stands up as an
  * arch (`arch`) is travelled on its dashed line and over the arch (`standByArch`). With `least` it is grown to the length
  * that `least` says, as far as its line reaches behind its tip (`grown`); without, it is its own size.
  */
@@ -309,23 +311,24 @@ export interface DrawnHomeLoop {
   color: Color
   shown: HomeLoopSpan[]
   height: number
-  /** Where its way back stands up as an arch: its dashed line on the floor and its upright pieces. A loop that lies flat has none. */
+  /** Where one of its trips stands up as an arch: its dashed line on the floor and its upright pieces. A loop that lies flat has none. */
   shadow?: LoopShadow
-  /** Where its way back stands up as an arch and comes out from under its shapes: what travels on it reads. */
+  /** Where one of its trips stands up as an arch and comes out from under its shapes: what travels on it reads. */
   arch?: ArchedWayBack
 }
 
 /**
- * The way back of a loop that stands up as an arch: its one stretch outside both shapes, the heights of the arch,
- * and the stretches of its dashed line on the floor, as angles of its ring: beside an upright arch its way out as
- * the flat view draws it, under an arch that winds round its pair its way back. The one place for that line: what
- * draws it, the arrowhead at its end, what travels on it and whoever looks for it read these stretches of the ring.
+ * The trip of a loop that stands up as an arch, the way back or the way out (`outside.wayOut`): its one stretch
+ * outside both shapes, the heights of the arch, and the stretches of its dashed line on the floor, as angles of
+ * its ring: beside an upright arch the other trip as the flat view draws it, under an arch that winds round its
+ * pair the trip that stands. The one place for that line: what draws it, the arrowhead at its end, what travels
+ * on it and whoever looks for it read these stretches of the ring.
  */
 export interface ArchedWayBack {
   outside: ArchSpan
   heights: ArchHeights
   floor: readonly HomeLoopSpan[]
-  /** While the view switches between the flat view and the 3D view: the line that its way back is in that frame. At rest it has none. */
+  /** While the view switches between the flat view and the 3D view: the line that the trip is in that frame. At rest it has none. */
   rising?: RisingWayBack
 }
 
@@ -349,8 +352,8 @@ export function drawnHomeLoop(laid: LaidHomeLoop, home: NodeItem, end: NodeItem 
 
 /**
  * An arrowhead with its tip on the last point of a piece, pointing along it: where an arch comes down on the
- * home. It is as round as it is steep. None on a loop too short for arrowheads, and none without a piece or on
- * one of no length.
+ * shape that it lands on. It is as round as it is steep. None on a loop too short for arrowheads, and none
+ * without a piece or on one of no length.
  */
 function headAtEndOf(laid: LaidHomeLoop, [from, at]: readonly Vec3[]): HeadPlacement[] {
   if (laid.rx < HOME_LOOP_LOOK.leastHeadRx || !at) return []
@@ -363,8 +366,8 @@ function headAtEndOf(laid: LaidHomeLoop, [from, at]: readonly Vec3[]): HeadPlace
 
 /**
  * The angle at which the arrowhead at the end of the dashed line beside an upright arch has its tip: where the
- * last of the stretches `floor` ends, at the end of the loop. Null on a loop too short for arrowheads, and where
- * that stretch reaches less far than the arrowhead is long.
+ * last of the stretches `floor` ends, at the shape that the dashed trip runs into. Null on a loop too short for
+ * arrowheads, and where that stretch reaches less far than the arrowhead is long.
  */
 function intoEndAngle(laid: LaidHomeLoop, floor: readonly HomeLoopSpan[]): number | null {
   const last = floor.at(-1)
@@ -382,32 +385,34 @@ export interface HeadSlide {
   standing: number | null
 }
 
-/** The two arrowheads of a loop through the switch: the one on its way out, on the floor, and the one on its way back. */
+/** The two arrowheads of a loop through the switch: the one on the trip that lies on the floor, and the one on the trip that rises into the arch. */
 export interface SwitchHeads {
-  wayOut: HeadSlide
-  wayBack: HeadSlide
+  lies: HeadSlide
+  rises: HeadSlide
 }
 
 /**
- * Where the two arrowheads of a laid loop are in each view. Beside an upright arch the one on the way out goes
- * from about the middle of that half to the end of the dashed line, and the one on the way back from about its
- * middle to where the arch lands on the home. Under an arch that winds, and on a loop with no arch (`arch` is
- * not given), the way out keeps its arrowhead where it is.
+ * Where the two arrowheads of a laid loop are in each view, for the trip that stands in the 3D view (`trip`).
+ * Beside an upright arch the one on the other trip goes from about the middle of that half to the end of the
+ * dashed line, and the one on the trip that stands from about its middle to where the arch lands. Under an arch
+ * that winds, and on a loop with no arch (`arch` is not given), the other trip keeps its arrowhead where it is.
  */
-export function switchHeads(laid: LaidHomeLoop, home: NodeItem, end: NodeItem, arch: ArchedWayBack | undefined): SwitchHeads {
+export function switchHeads(laid: LaidHomeLoop, home: NodeItem, end: NodeItem, arch: ArchedWayBack | undefined, trip: LoopTrip): SwitchHeads {
   const spans = shownSpans(laid, home, end)
   const out = ringHeadAngle(laid, MIDDLE_OUT, spans.wayOut)
+  const back = ringHeadAngle(laid, MIDDLE_BACK, spans.wayBack)
+  const [stays, risen] = trip === 'wayOut' ? [back, out] : [out, back]
   return {
-    wayOut: { lying: out, standing: arch && !arch.outside.winds ? intoEndAngle(laid, arch.floor) : out },
-    wayBack: { lying: ringHeadAngle(laid, MIDDLE_BACK, spans.wayBack), standing: arch && laid.rx >= HOME_LOOP_LOOK.leastHeadRx ? arch.outside.to : null },
+    lies: { lying: stays, standing: arch && !arch.outside.winds ? intoEndAngle(laid, arch.floor) : stays },
+    rises: { lying: risen, standing: arch && laid.rx >= HOME_LOOP_LOOK.leastHeadRx ? arch.outside.to : null },
   }
 }
 
 /**
  * Stands an arrowhead of a loop for a moment of the switch between the views (`flat`: 1 in the flat view, 0 in
  * the 3D view). Its tip goes along its line from where the flat view has it to where the 3D view has it; one that
- * only one of the two views has grows from nothing toward that view. On the way out it lies flat on the ring at
- * height `y`. On the way back (`rising`) its tip is on the line as it stands in that moment, it points the way
+ * only one of the two views has grows from nothing toward that view. On the trip that lies it is flat on the ring at
+ * height `y`. On the trip that rises (`rising`) its tip is on the line as it stands in that moment, it points the way
  * the line runs there and is as round as it is steep. It is written into `head`: nothing is made. False where
  * neither view has it.
  */
@@ -428,16 +433,16 @@ export function headAtSwitch(laid: LaidHomeLoop, { lying, standing }: HeadSlide,
 
 /**
  * The arrowhead at the end of the dashed line beside an upright arch, at height `y`: its tip where the last of the
- * stretches `floor` ends, at the end of the loop, flat and pointing the way the ring runs there (`intoEndAngle`).
+ * stretches `floor` ends, flat and pointing the way the ring runs there (`intoEndAngle`).
  */
 function headIntoEnd(laid: LaidHomeLoop, floor: readonly HomeLoopSpan[], y: number): HeadPlacement[] {
   return headOnRing(laid, intoEndAngle(laid, floor), y)
 }
 
 /**
- * Between two layers, the upright piece from where the loop is drawn out to on the floor (`reaches`) to the height
+ * Between two layers, the upright piece from where the line on the floor meets the end (`reaches`) to the height
  * of the base of the end: it says which shape the loop reaches. None on one layer, and none where nothing of the
- * loop is drawn out on the floor.
+ * loop is drawn on the floor.
  */
 function uprightToEnd(home: NodeItem, end: NodeItem, reaches: Vec3 | undefined, endBase: number): Vec3[] {
   if (!reaches || home.layerId === end.layerId) return []
@@ -445,36 +450,41 @@ function uprightToEnd(home: NodeItem, end: NodeItem, reaches: Vec3 | undefined, 
 }
 
 /**
- * What the 3D view draws of a laid loop between its two shapes. Its way back stands up as an arch from the top
- * of its end to the top of its home, in an upright plane through its two feet (geometry/homeLoopArch.ts), with
- * its arrowhead where it lands. Beside the arch lies its shadow on the floor, in the colour of the loop mixed
- * toward the background: the arch laid on its side. A loop that stands so is its arch and that line alone: the
- * line is its way out where the flat view draws it, dashed, with an arrowhead at its end on the side of the end.
+ * What the 3D view draws of a laid loop between its two shapes. One trip (`trip`: the one that the stage is told,
+ * where none is handed) stands up as an arch between the tops of its two shapes, in an upright plane through its
+ * two feet (geometry/homeLoopArch.ts), with its arrowhead where it lands: the way out from its home to its end,
+ * the way back from its end to its home. Beside the arch lies its shadow on the floor, in the colour of the loop
+ * mixed toward the background: the arch laid on its side. A loop that stands so is its arch and that line alone:
+ * the line is the other trip where the flat view draws it, dashed, with an arrowhead at its end.
  * Where its two shapes stand on one layer nothing else is drawn of it; between two layers one upright piece
- * stands from the end of the dashed line to the height of the base of the end. An arch that winds round a pair
- * that stand over each other keeps its way out as the flat view draws it and has its way back as its shadow,
- * under it, with one upright piece from its middle down to the floor; a loop whose way back never comes out from
- * under its shapes has no arch and keeps its way out.
+ * stands from where the dashed line meets the end to the height of the base of the end. An arch that winds round
+ * a pair that stand over each other keeps the other trip as the flat view draws it and has the trip that stands
+ * as its shadow, under it, with one upright piece from its middle down to the floor; a loop whose arch never
+ * comes out from under its shapes has no arch and keeps the other trip.
  */
-export function archedHomeLoop(laid: LaidHomeLoop, home: NodeItem, end: NodeItem, color: Color, background: Color, level: number, heights: ArchHeights): DrawnHomeLoop {
+export function archedHomeLoop(laid: LaidHomeLoop, home: NodeItem, end: NodeItem, color: Color, background: Color, level: number, heights: ArchHeights, trip: LoopTrip = archedTrip()): DrawnHomeLoop {
   const y = level + HOME_LOOP_LOOK.lift
   const spans = shownSpans(laid, home, end)
-  const arch = archPoints(laid, home, end, heights, Math.PI / piecesOfHalf(laid))
+  const out = trip === 'wayOut'
+  const [stands, lies] = out ? [spans.wayOut, spans.wayBack] : [spans.wayBack, spans.wayOut]
+  const arch = archPoints(laid, home, end, heights, Math.PI / piecesOfHalf(laid), trip)
   const tint = tintOn(color, background)
-  const outside = archSpan(laid, home, end)
+  const outside = archSpan(laid, home, end, trip)
   const upright = outside !== null && !outside.winds
-  const wayOut = spanSegments(laid, spans.wayOut, y)
-  const floor = upright ? spans.wayOut : outside ? spans.wayBack : []
-  const dashed = upright ? wayOut : spanSegments(laid, floor, y)
-  const middle = dashed.length > 0 && !upright ? archMiddle(laid, home, end, heights) : null
+  const lying = spanSegments(laid, lies, y)
+  const floor = upright ? lies : outside ? stands : []
+  const dashed = upright ? lying : spanSegments(laid, floor, y)
+  const middle = dashed.length > 0 && !upright ? archMiddle(laid, home, end, heights, trip) : null
+  // The way out ends at the end of the loop, and the way back begins there.
+  const atEnd = out ? lying[0] : lying.at(-1)
   return {
-    segments: [...(upright ? [] : wayOut), ...arch.slice(1).flatMap((point, at) => [arch[at], point])],
-    heads: [...(upright ? headIntoEnd(laid, floor, y) : ringHeads(laid, { wayOut: spans.wayOut, wayBack: [] }, y)), ...headAtEndOf(laid, arch.slice(-2))],
+    segments: [...(upright ? [] : lying), ...arch.slice(1).flatMap((point, at) => [arch[at], point])],
+    heads: [...(upright ? headIntoEnd(laid, floor, y) : ringHeads(laid, out ? { wayOut: [], wayBack: lies } : { wayOut: lies, wayBack: [] }, y)), ...headAtEndOf(laid, arch.slice(-2))],
     color: tint,
     shown: [...spans.wayOut, ...spans.wayBack],
     height: y,
     shadow: {
-      pieces: [...dashed, ...(middle ? [middle, { x: middle.x, y, z: middle.z }] : []), ...uprightToEnd(home, end, wayOut.at(-1), heights.endBase)],
+      pieces: [...dashed, ...(middle ? [middle, { x: middle.x, y, z: middle.z }] : []), ...uprightToEnd(home, end, atEnd, heights.endBase)],
       color: mix(tint, background, HOME_LOOP_SHADOW.toBackground),
     },
     ...(outside && { arch: { outside, heights, floor } }),

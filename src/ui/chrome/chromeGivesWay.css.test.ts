@@ -1,6 +1,7 @@
 import { transform } from 'lightningcss'
 import { describe, expect, it } from 'vitest'
 import { blocks, declarations, rules, sheet } from '../../styles/testing/sheet'
+import { TEXT_STEPS } from '../settings/textSizeChoice'
 import { lettersFor, usualPx } from './testing/usualSize'
 
 /*
@@ -83,6 +84,18 @@ describe('the bars give way by their own letters, and at the usual size as they 
     expect(hidden(lettersFor(1295, px(BODY)))).toEqual([[BESIDE_A_WARNING, 'display: none;']])
     const hiding = rules(SHEET).filter(({ body }) => /display:\s*none/.test(body)).map(({ head }) => head)
     expect(hiding.filter((selector) => /\.chrome-(app|mark)/.test(selector))).toEqual(['.chrome-app__name', BESIDE_A_WARNING])
+  })
+
+  it('the app’s version is a second, smaller line under the word of the name, in the word’s own element: figures in the smallest letter and the muted colour, at the usual weight; so it takes no width of the bar, goes wherever the word goes, and no step names it', () => {
+    expect(Object.fromEntries(declarations(SHEET, '.chrome-app__name::after'))).toEqual({ content: 'attr(data-version)', display: 'block', color: 'var(--text-muted)', 'font-size': 'var(--text-xs)', 'font-weight': '400', 'line-height': '1' })
+    expect(rules(SHEET).map(({ head }) => head).filter((selector) => selector.includes('.chrome-app__name::after') || selector.includes('.chrome-app__version'))).toEqual(['.chrome-app__name::after'])
+  })
+
+  it('the name and the version under it are never taller than the bar: at each of the four text sizes the word’s line and the figures’ line together stay within the bar’s height, which no text size changes', () => {
+    const [bar, line, figures] = [px('--topbar-h'), Number(declarations(SHEET, '.chrome-app__name').get('line-height')), Number(declarations(SHEET, '.chrome-app__name::after').get('line-height'))]
+    expect(TEXT_STEPS.map(({ sizes }) => sizes.md * line + sizes.xs * figures <= bar)).toEqual([true, true, true, true])
+    expect(TEXT_STEPS.map(({ sizes }) => Math.ceil(sizes.md * line + sizes.xs * figures))).toEqual([26, 31, 34, 40])
+    expect([px(BODY), px('--text-xs')]).toEqual([TEXT_STEPS[0].sizes.md, TEXT_STEPS[0].sizes.xs])
   })
 
   it('the view bar’s two steps stand at 500 and 420 px', () => {

@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { NAME, TECH } from '../src/name.mjs'
@@ -9,7 +10,8 @@ import { openApp, settled } from './helpers.ts'
  * top bar and in the simple UI's top line, on the reference drawing. The name is no control. In the classic bar it
  * stands in every window as wide as a laptop shows it, from 1,280 px up, and in a narrower one it is the first
  * thing to give way: the word is gone (in the simple UI the mark with it) and the bar's controls stand as they
- * do without it. The widths at which it goes are held from the sheets' text
+ * do without it. Under the word stands the app's version, in small figures, wherever the word stands.
+ * The widths at which the word goes are held from the sheets' text
  * (src/ui/chrome/chromeGivesWay.css.test.ts, src/ui/lean/lean.css.test.ts).
  */
 
@@ -109,13 +111,20 @@ test('in the classic top bar the app’s name stands as a word after the mark an
 /** The widths a window is walked through: the narrowest and the widest a desktop shows, the laptops' between them, and both sides of the name's step. */
 const WALKED = [1024, 1100, 1200, NAME_FROM - 1, NAME_FROM, 1366, 1440, 1512, 1600, 1728, 1920, 2560]
 
-/** What is wrong with the classic bar as it stands: the pairs of its parts that lie over each other, the parts that reach past its ends, and by how much the window rolls sideways. */
-const faultsOfBar = (page: Page) =>
-  page.evaluate(() => {
-    const bar = document.querySelector('.chrome-top')!
+/**
+ * What is wrong with a bar as it stands: the pairs of its parts that lie over each other, the parts that reach past its ends, and by how much the window rolls sideways.
+ * A part of a row that rolls (`roller`) is where that row shows it: what has rolled out of the row lies over nothing.
+ */
+const faultsOf = (page: Page, top: string, roller = '') =>
+  page.evaluate(([top, roller]) => {
+    const bar = document.querySelector(top)!
+    const row = roller === '' ? null : bar.querySelector(roller)
     const parts = [...bar.querySelectorAll('button, [role="radio"], input, a, .chrome-mark, .chrome-app__name')].filter((part) => part.getClientRects().length > 0)
     const said = (part: Element) => (part.getAttribute('aria-label') ?? part.textContent?.trim() ?? part.className).slice(0, 30)
-    const boxes = parts.map((part) => part.getBoundingClientRect())
+    const boxes = parts.map((part) => {
+      const [box, shows] = [part.getBoundingClientRect(), row?.contains(part) ? row.getBoundingClientRect() : null]
+      return shows ? { left: Math.max(box.left, shows.left), right: Math.min(box.right, shows.right), top: box.top, bottom: box.bottom } : box
+    })
     const whole = bar.getBoundingClientRect()
     const over: string[] = []
     parts.forEach((one, i) =>
@@ -127,7 +136,10 @@ const faultsOfBar = (page: Page) =>
     )
     const past = parts.filter((_, i) => boxes[i].left < whole.left - 0.5 || boxes[i].right > whole.right + 0.5 || boxes[i].top < whole.top - 0.5 || boxes[i].bottom > whole.bottom + 0.5).map(said)
     return { over, past, rolls: Math.max(0, document.documentElement.scrollWidth - window.innerWidth), height: Math.round(whole.height), parts: parts.length }
-  })
+  }, [top, roller])
+
+/** The same of the classic bar. */
+const faultsOfBar = (page: Page) => faultsOf(page, '.chrome-top')
 
 for (const app of ['factory', 'basic'] as const) {
   for (const theme of ['dark', 'light'] as const) {
@@ -145,6 +157,7 @@ for (const app of ['factory', 'basic'] as const) {
           const { over, past, rolls, height, parts } = await faultsOfBar(page)
           expect({ over, past, rolls, height }, `at ${width} px`).toEqual({ over: [], past: [], rolls: 0, height: line })
           expect(parts, `at ${width} px the bar has its controls`).toBeGreaterThan(8)
+          if (await word.isVisible()) await expectVersionUnder(page, '.chrome-top', `at ${width} px`)
           if (usual || width < NAME_FROM || width === WALKED[WALKED.length - 1]) expect(await word.isVisible(), `the app’s name at ${width} px`).toBe(width >= NAME_FROM)
         }
         expect(errors).toEqual([])
@@ -185,3 +198,138 @@ test('in the simple UI’s top line the app’s mark and name stand before “Me
   expect(await cut(page, `${LINE} .lean-name__button`), 'in Basic the drawing’s name is whole beside the app’s name').toBe(false)
   expect(errors).toEqual([])
 })
+
+/*
+ * THE VERSION OF THE APP, right under the word of its name: a second, smaller line of figures in the muted colour,
+ * drawn by the word's own element. So it takes no width, stands wherever the word stands and goes with it. It is
+ * the version of package.json, read here from the file. A screen reader is told it once, after the name.
+ */
+
+const VERSION = (JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as { version: string }).version
+/** What a screen reader is told of the version: plain words after the picture, never seen. */
+const HEARD = '.chrome-app__version'
+const LEAN_LINE = '[data-testid="lean-top"]'
+/** The simple line's row of places, which rolls where a large text leaves it too little room. */
+const LEAN_PLACES = '.lean-top__places'
+/** The narrowest windows, in px at the usual text size, whose simple line shows the mark and the name. */
+const LEAN_NAME_FROM = { factory: 1041, basic: 717 } as const
+
+/** The version as the word under `top` draws it: the figures, their look, and where they stand in the word's element and in the bar. */
+const versionUnder = (page: Page, top: string) =>
+  page.locator(`${top} ${WORD}`).evaluate((word, top) => {
+    const bar = word.closest(top)!
+    const muted = document.createElement('span')
+    muted.style.color = 'var(--text-muted)'
+    bar.append(muted)
+    const [figures, name, quiet] = [getComputedStyle(word, '::after'), getComputedStyle(word), getComputedStyle(muted).color]
+    muted.remove()
+    const letters = document.createRange()
+    letters.selectNodeContents(word)
+    const [ink, box, line] = [letters.getBoundingClientRect(), word.getBoundingClientRect(), bar.getBoundingClientRect()]
+    return {
+      figures: figures.content,
+      look: { smaller: parseFloat(figures.fontSize) < parseFloat(name.fontSize), colour: figures.color === quiet, weight: figures.fontWeight, pointer: ['auto', 'default'].includes(name.cursor) },
+      // The figures' line lies under the word's letters, begins where they begin and makes the word's element no wider.
+      under: box.bottom - ink.bottom >= parseFloat(figures.fontSize) - 2,
+      aligned: Math.abs(ink.left - box.left) <= 0.5 && Math.abs(box.width - ink.width) <= 0.5,
+      inBar: box.top >= line.top && box.bottom <= line.bottom,
+    }
+  }, top)
+
+/** Holds that the version stands under the word of the name under `top`, quiet and within the bar. */
+async function expectVersionUnder(page: Page, top: string, where: string): Promise<void> {
+  expect(await versionUnder(page, top), where).toEqual({ figures: `"${VERSION}"`, look: { smaller: true, colour: true, weight: '400', pointer: true }, under: true, aligned: true, inBar: true })
+}
+
+/** Where the parts of a bar stand, and how high the bar is. */
+const placesOf = (page: Page, top: string, parts: string) =>
+  page.evaluate(
+    ([top, parts]) => ({
+      height: document.querySelector(top)!.getBoundingClientRect().height,
+      parts: [...document.querySelectorAll(parts)].filter((part) => part.getClientRects().length > 0).map((part) => [part.getBoundingClientRect().left, part.getBoundingClientRect().right].map((px) => Math.round(px * 100) / 100)),
+    }),
+    [top, parts],
+  )
+
+/** The places of a bar's parts with the version under the name and without it: the case takes the figures away and lays them again. */
+async function withAndWithout(page: Page, top: string, parts: string) {
+  const word = page.locator(`${top} ${WORD}`)
+  const withIt = await placesOf(page, top, parts)
+  await word.evaluate((element) => element.removeAttribute('data-version'))
+  await settled(page)
+  await settled(page)
+  const without = await placesOf(page, top, parts)
+  await word.evaluate((element, version) => element.setAttribute('data-version', version), VERSION)
+  await settled(page)
+  return { withIt, without }
+}
+
+/** Holds that a screen reader is told the version once, right after the picture of the name, in words that are never seen. */
+async function expectHeardOnce(page: Page, top: string): Promise<void> {
+  await expect(page.locator(top).getByText(`Version ${VERSION}`, { exact: true })).toHaveCount(1)
+  const heard = await page.locator(`${top} ${HEARD}`).evaluate((words) => ({ after: words.previousElementSibling?.getAttribute('role'), said: words.textContent, seen: words.getBoundingClientRect().width > 1, unheard: words.closest('[aria-hidden]') !== null }))
+  expect(heard).toEqual({ after: 'img', said: `Version ${VERSION}`, seen: false, unheard: false })
+  await expectNoControl(page, top)
+}
+
+test('in the classic top bar the version of the app stands right under the word of its name, in the word’s own element: smaller than the name, in the muted colour and at the usual weight, within the bar, and no control; it is the version of package.json, and a screen reader hears it once as Version and the number, after the name; it takes no room: with it and without, the bar is as high, and the mark, the menus, the name of the drawing, where it is kept and every control of the right side stand at the same px, in a window of 1,920 px and of 1,280; in a window of 1,279 px it is gone with the word', async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 1080 })
+  const errors = await openApp(page, REFERENCE)
+  const TOP = '.chrome-top'
+  for (const width of [1920, NAME_FROM]) {
+    await resize(page, width, 720)
+    await expectVersionUnder(page, TOP, `at ${width} px`)
+    const { withIt, without } = await withAndWithout(page, TOP, `${TOP} .chrome-mark, ${TOP} .chrome-menus button, ${TOP} .chrome-title__name, ${TOP} .chrome-keeping, ${TOP} .chrome-top__side--right :is(button, [role="radio"], input, a)`)
+    expect(withIt.parts.length, `at ${width} px the bar has its parts`).toBeGreaterThan(12)
+    expect(withIt, `at ${width} px the bar stands with the version as it stands without`).toEqual(without)
+  }
+  await expectHeardOnce(page, TOP)
+  await resize(page, NAME_FROM - 1, 720)
+  await expect(page.locator(`${TOP} ${WORD}`)).toBeHidden()
+  expect(errors).toEqual([])
+})
+
+test('in the top line of the simple interface the version stands right under the word of the name in AI factory and in Basic, and takes no room: with it and without, the line is as high, and the mark and every control of the line stand at the same px; a screen reader hears it once, after the name; where the mark and the name go, the version is gone with them and is not heard', async ({ page }) => {
+  await page.addInitScript((key) => window.localStorage.setItem(key, 'lean'), SHELL_KEY)
+  await page.setViewportSize({ width: 1280, height: 720 })
+  const errors = await openApp(page, REFERENCE)
+  for (const app of ['factory', 'basic'] as const) {
+    if (app === 'basic') {
+      await page.evaluate(() => window.__app.runCommand('factory.interface.basic'))
+      await page.waitForFunction(() => window.__app.useUI.getState().appMode === 'basic')
+    }
+    await resize(page, 1280, 720)
+    await expectVersionUnder(page, LEAN_LINE, `in ${app}`)
+    const { withIt, without } = await withAndWithout(page, LEAN_LINE, `${LEAN_LINE} .chrome-mark, ${LEAN_LINE} :is(button, [role="tab"], input, a)`)
+    expect(withIt.parts.length, `in ${app} the line has its parts`).toBeGreaterThan(4)
+    expect(withIt, `in ${app} the line stands with the version as it stands without`).toEqual(without)
+    await expectHeardOnce(page, LEAN_LINE)
+
+    await resize(page, LEAN_NAME_FROM[app] - 1, 720)
+    await expect(page.locator(`${LEAN_LINE} .lean-top__app`)).toBeHidden()
+    await expect(page.locator(`${LEAN_LINE} ${HEARD}`)).toBeHidden()
+  }
+  expect(errors).toEqual([])
+})
+
+for (const app of ['factory', 'basic'] as const) {
+  for (const theme of ['dark', 'light'] as const) {
+    for (const step of [USUAL.step, TEXT_STEPS[TEXT_STEPS.length - 1].step]) {
+      test(`in the simple interface, in ${app}, ${theme}, at ${step}% text the top line is one line at every width from 1,024 to 2,560 px: no part lies over another or reaches past the line, and the window does not roll sideways; where the name stands, the version stands under it within the line, and it stands in the widest window`, async ({ page }) => {
+        await page.addInitScript((key) => window.localStorage.setItem(key, 'lean'), SHELL_KEY)
+        if (step !== USUAL.step) await page.addInitScript(([key, size]) => window.localStorage.setItem(key, JSON.stringify({ step: size })), [TEXT_SIZE_KEY, step] as const)
+        await page.setViewportSize({ width: WALKED[0], height: 720 })
+        const errors = await openApp(page, `app=${app}&sample=agent-platform-2027&theme=${theme}`)
+        const line = (await faultsOf(page, LEAN_LINE, LEAN_PLACES)).height
+        for (const width of WALKED) {
+          await resize(page, width, 720)
+          const { over, past, rolls, height } = await faultsOf(page, LEAN_LINE, LEAN_PLACES)
+          expect({ over, past, rolls, height }, `at ${width} px`).toEqual({ over: [], past: [], rolls: 0, height: line })
+          if (await page.locator(`${LEAN_LINE} ${WORD}`).isVisible()) await expectVersionUnder(page, LEAN_LINE, `at ${width} px`)
+        }
+        await expect(page.locator(`${LEAN_LINE} ${WORD}`), 'the name stands in the widest window').toBeVisible()
+        expect(errors).toEqual([])
+      })
+    }
+  }
+}

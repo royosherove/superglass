@@ -76,9 +76,13 @@ function packsWithoutSpaces(): Plugin {
  */
 const SCRATCH = fileURLToPath(new URL('./tmp', import.meta.url)).replace(/[$^*+?()[\]]/g, '\\$&') + '/**'
 
+/** The version of the app as package.json writes it: the page says it beside its name (src/ui/chrome/appVersion.ts). */
+const APP_VERSION: string = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')).version
+
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [react(), packsWithoutSpaces()],
+  define: { __APP_VERSION__: JSON.stringify(APP_VERSION) },
   worker: { plugins: () => [workerWithoutArtwork(), packsWithoutSpaces()] },
   // Lets several dev servers run side by side without sharing a dependency cache (see scripts/lib/harness.mjs).
   cacheDir: variableValue(process.env, 'VITE_CACHE') ?? 'node_modules/.vite',

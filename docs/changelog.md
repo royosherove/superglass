@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- In the 3D view, the arch of a loop is now its way out and the dashed line on the floor is its way back, so
+  Play runs out over the arch and comes back along the floor. To have it the other way round, as it was, open
+  Settings, Look, and choose The way back under In 3D, the arch of a loop is.
+- The version of Superglass now stands under its name at the top of the window, in small grey figures. It is the
+  number that `superglass version` prints.
 - Install packs from GitHub in the app: open Settings with Ctrl+Comma (Cmd+Comma on a Mac), go to Icon packs and
   press "Install from an address…". Paste the address of a folder of packs, press Look, tick the packs you want
   in the list and press Install. A card "New pack installed" shows them.
@@ -71,8 +76,8 @@
   words. Choose another icon set and they follow it.
 - In the Library, Cloudflare services and Azure services now stand at the foot of the list of sections, right under
   AWS, each with its count of shapes. A typed word lists their matches there too, after those of AWS.
-- Switching between the 2D and the 3D view (the keys 2 and 3) now moves the loops with the view: the way back of
-  a loop rises from the floor into its arch, and its way out fades into the dashed line on the floor. Back in 2D
+- Switching between the 2D and the 3D view (the keys 2 and 3) now moves the loops with the view: the way out of
+  a loop rises from the floor into its arch, and its way back fades into the dashed line on the floor. Back in 2D
   the arch comes down again. If your system is set to reduce motion, the loops change at once.
 - While Play runs, the small arrowheads go round a short loop sooner and faster than round a long one, in the 2D
   view and in the 3D view: a short loop answers sooner. To see it, open "One change, five loops" from File, Browse
@@ -91,8 +96,8 @@
   "/" and a name such as Azure Functions, or open the Library by pack. To put the pack on the left bar, tick it in
   the Library's list On the left bar. The shapes are our own drawings.
 - In the 3D view, the dashed line on the floor of a loop is now a curve beside its arch: the arch laid on its
-  side. It lies where the 2D view draws the way out of the loop, so Play runs out along the same curve in both
-  views and comes back over the arch. The curve wears the colour of its arch, a little quieter. To see it, open
+  side. It lies where the 2D view draws the way back of the loop, so Play comes back along the same curve in both
+  views after it went out over the arch. The curve wears the colour of its arch, a little quieter. To see it, open
   "One change, five loops" from File, Browse examples and switch to 3D.
 - The microphone now goes on by itself after the list of commands: open the list with Ctrl+K (Cmd+K on a Mac) or /
   while the app is listening, and it listens again when the list closes, unless the row you chose opens a dialog or
@@ -213,8 +218,8 @@
   like the first one appears there with a loop to it, ready for you to type its name, and one Undo takes both
   away. Without the key, the same drop still opens the list of shapes and joins the one you choose with a
   connector.
-- Play now moves the small arrowheads along loops in the 3D view too: out along the floor beside the arch and
-  back over it. A diagram that has loops and no connectors plays in both views.
+- Play now moves the small arrowheads along loops in the 3D view too: out over the arch and back along the
+  floor beside it. A diagram that has loops and no connectors plays in both views.
 - When you install a pack with `superglass pack install` while the app is open, go back to the app: a card says
   New pack installed and shows the name of the pack in a small box of its own. Click it to see the pack in My
   shapes. When several packs are new, the card says how many and a click shows the first. The card goes after
@@ -330,7 +335,7 @@
 - In the 2D view, select two shapes (click one, hold Shift and click the other) and right-click either of them:
   the menu has "Add a loop", which makes a loop from the first shape to the second. Alt+Shift+L (Option+Shift+L
   on a Mac) does the same.
-- The 3D view draws loops: the way back rises over the floor of its shape's layer as an arch. A longer loop
+- The 3D view draws loops: the way out rises over the floor of its shape's layer as an arch. A longer loop
   rises higher.
 - In the 2D view, a loop can run between two shapes on different layers.
 - `superglass pack list` lists the packs installed in a workspace, and `superglass pack remove <id>` takes

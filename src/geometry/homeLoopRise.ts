@@ -1,11 +1,12 @@
 import type { Vec2, Vec3 } from '../model/types'
-import { archAngles, archAt } from './homeLoopArch'
+import { archAngles, archAt, landsTop, leavesTop } from './homeLoopArch'
 import type { ArchHeights, ArchSpan } from './homeLoopArch'
 import { ringPoint } from './homeLoopLayout'
 import type { LaidHomeLoop } from './homeLoopLayout'
 
 /**
- * The way back of a loop while the view switches between the flat view and the 3D view. In the flat view it lies
+ * The trip of a loop that stands as its arch (the way back, or the way out where the stretch `outside` says so)
+ * while the view switches between the flat view and the 3D view. In the flat view it lies
  * on the floor, half the ring of its loop; in the 3D view it stands as an arch over the straight line between its
  * two feet (homeLoopArch.ts). Between the two it turns about that line, by as much of a quarter turn as the
  * switch has come. The two are not one curve turned, so everything else goes from the one to the other by the
@@ -23,9 +24,9 @@ export interface RisingWayBack {
   laid: LaidHomeLoop
   outside: ArchSpan
   heights: ArchHeights
-  /** The height at which the way back lies in the flat view. */
+  /** The height at which it lies in the flat view. */
   floor: number
-  /** Seen from above: its foot at the end, the run from there to its foot at the home, that run times itself, and one unit across it toward the flat half. */
+  /** Seen from above: the foot that it leaves, the run from there to the foot that it lands on, that run times itself, and one unit across it toward the flat half. */
   foot: Vec2
   run: Vec2
   reach: number
@@ -38,13 +39,13 @@ export interface RisingWayBack {
 
 /**
  * The numbers of a cut: where it lies seen from above (x, z), where it stands on the arch (x, y, z), and how high
- * the straight line between the two tops is there. What is seen from above is measured from the foot at the end.
+ * the straight line between the two tops is there. What is seen from above is measured from the foot that it leaves.
  */
 const CUT_NUMBERS = 6
 
-/** How high the straight line between the two tops of an arch is over an angle of its way back, and what it gains for a unit of the angle. */
-const topsGain = ({ from, to }: ArchSpan, { endTop, homeTop }: ArchHeights): number => (homeTop - endTop) / (to - from)
-const topsAt = (outside: ArchSpan, heights: ArchHeights, angle: number): number => heights.endTop + (angle - outside.from) * topsGain(outside, heights)
+/** How high the straight line between the two tops of an arch is over an angle of its trip, and what it gains for a unit of the angle. */
+const topsGain = (outside: ArchSpan, heights: ArchHeights): number => (landsTop(outside, heights) - leavesTop(outside, heights)) / (outside.to - outside.from)
+const topsAt = (outside: ArchSpan, heights: ArchHeights, angle: number): number => leavesTop(outside, heights) + (angle - outside.from) * topsGain(outside, heights)
 
 /** Written over for every place that is asked: a frame makes nothing. */
 const stands: Vec3 = { x: 0, y: 0, z: 0 }
@@ -53,7 +54,7 @@ const begins: Vec3 = { x: 0, y: 0, z: 0 }
 const ends: Vec3 = { x: 0, y: 0, z: 0 }
 
 /**
- * The way back of a laid loop for a switch, worked out once: its arch stands over `outside` at these heights, its
+ * The trip of a laid loop that stands, for a switch, worked out once: its arch stands over `outside` at these heights, its
  * flat half lies at the height `floor`, and it is cut at even steps of the angle from the loop's tip (`step`).
  */
 export function risingWayBack(laid: LaidHomeLoop, outside: ArchSpan, heights: ArchHeights, floor: number, step: number): RisingWayBack {
@@ -75,7 +76,7 @@ export function risingWayBack(laid: LaidHomeLoop, outside: ArchSpan, heights: Ar
   return { laid, outside, heights, floor, foot, run, reach, side, cuts, flat: 0 }
 }
 
-/** A moment of the switch: how far the way back has stood up (0 lying, 1 upright), and how far out and how far up a point is then for each unit that it is off the line. */
+/** A moment of the switch: how far the trip has stood up (0 lying, 1 upright), and how far out and how far up a point is then for each unit that it is off the line. */
 const moment = { stood: 0, out: 1, up: 0 }
 
 function turnTo(flat: number): void {
@@ -106,7 +107,7 @@ function turned(rising: RisingWayBack, liesX: number, liesZ: number, standsX: nu
   into.z = run.z * along + side.z * off * out
 }
 
-/** A place of the way back at the moment that `turnTo` set. Returns its height before it was held between where it lies and where it stands. */
+/** A place of the trip at the moment that `turnTo` set. Returns its height before it was held between where it lies and where it stands. */
 function placed(rising: RisingWayBack, liesX: number, liesZ: number, standsX: number, standsY: number, standsZ: number, tops: number, into: Vec3): number {
   const { foot, floor } = rising
   turned(rising, liesX, liesZ, standsX, standsY, standsZ, tops, into)
@@ -118,8 +119,8 @@ function placed(rising: RisingWayBack, liesX: number, liesZ: number, standsX: nu
 }
 
 /**
- * Writes the pieces of the way back as it is at `flat` of the switch into `pieces` from the number `first` on: six
- * numbers a piece, where it begins and where it ends, from its foot at the end to its foot at the home. Returns
+ * Writes the pieces of the trip as it is at `flat` of the switch into `pieces` from the number `first` on: six
+ * numbers a piece, where it begins and where it ends, from the foot that it leaves to the foot that it lands on. Returns
  * its highest point. Only numbers are written: nothing is made.
  */
 export function writeRisen(rising: RisingWayBack, flat: number, pieces: Float32Array, first: number): number {
@@ -148,7 +149,7 @@ export function writeRisen(rising: RisingWayBack, flat: number, pieces: Float32A
 export const risenPieces = (rising: RisingWayBack): number => rising.cuts.length / CUT_NUMBERS - 1
 
 /**
- * Where the way back is over the angle `angle` of its ring, at the moment its pieces were last written for. The
+ * Where the trip is over the angle `angle` of its ring, at the moment its pieces were last written for. The
  * place is written into `at`, and the way the line runs there into `runs`, one unit long. Returns how far the line
  * runs there for each unit of the angle.
  */

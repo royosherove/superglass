@@ -1,5 +1,5 @@
 import { archHeights } from '../../geometry/homeLoopArch'
-import type { ArchHeights } from '../../geometry/homeLoopArch'
+import type { ArchHeights, LoopTrip } from '../../geometry/homeLoopArch'
 import type { HomeLoopSpan, LaidHomeLoop } from '../../geometry/homeLoopLayout'
 import { risenPieces, risingWayBack, writeRisen } from '../../geometry/homeLoopRise'
 import type { RisingWayBack } from '../../geometry/homeLoopRise'
@@ -9,6 +9,7 @@ import type { ArchDocument, Color, ID, NodeItem, Vec3 } from '../../model/types'
 import type { HeadPlacement } from '../edges/layout'
 import type { EdgeLayers } from '../edges/rules'
 import { linearColor } from '../flow/packetBuffers'
+import { archedTrip } from './arched'
 import { archedHomeLoop, drawnHomeLoop, headAtSwitch, HOME_LOOP_LOOK, HOME_LOOP_TRAVEL, lapSecondsOf, piecesOfHalf, switchHeads, travellerAt } from './drawn'
 import type { ArchedWayBack, DrawnHomeLoop, LeastLength, LoopShadow, SwitchHeads } from './drawn'
 
@@ -42,7 +43,7 @@ import type { ArchedWayBack, DrawnHomeLoop, LeastLength, LoopShadow, SwitchHeads
 
 /**
  * A loop that is drawn: how it lies, its two shapes, its colour on this background, the height of its home's layer
- * and its depth slot. `arch`: the heights of its way back where it stands up as an arch; null where it lies flat.
+ * and its depth slot. `arch`: the heights of its arch where one of its trips stands up as one; null where it lies flat.
  * `behind`: how much of a lap its travellers are behind those of the first loop of its home (`shareLap`); the
  * first loop of a home has none.
  */
@@ -81,7 +82,7 @@ function shareLap(loops: LoopToDraw[]): LoopToDraw[] {
 /**
  * The laid loops of a diagram that have something to draw, in the order the diagram holds them. Loops take turns
  * in `slots` depth slots by their place among all the loops of the diagram, so that two that cross at one height
- * do not fight over the crossing. `arched`: whether the way back of each stands up as an arch, as the 3D view
+ * do not fight over the crossing. `arched`: whether one trip of each stands up as an arch, as the 3D view
  * draws it. The loops of one home share a lap out among them (`shareLap`).
  */
 export function loopsToDraw(doc: ArchDocument, laid: ReadonlyMap<ID, LaidHomeLoop>, slots: number, arched = false): LoopToDraw[] {
@@ -129,7 +130,7 @@ const COLOUR_NUMBERS = 3
  * What travels on a loop reads of it: how it lies, the seconds of its lap at speed 1 (`lapSecondsOf`: by its ring,
  * the same in both views), the stretches of both its halves that are shown, and its height.
  * With them the highest point of its drawn line, for whoever asks how high the loop stands; how much of a lap it
- * is behind the first loop of its home; and its way back where that stands up as an arch. A loop that lies flat
+ * is behind the first loop of its home; and the trip that stands up as an arch, where one does. A loop that lies flat
  * keeps none.
  */
 export interface TravelledLoop {
@@ -204,7 +205,7 @@ export interface HomeLoopSheaves {
   /**
    * Draws the loops that stand as arches by how far the switch between the views has come (`flat`: 1 in the flat
    * view, 0 in the 3D view): at 1 as the flat view draws them, at 0 as the 3D view does, between the two with the
-   * way back turning, the arrowheads on their way and the dashed line on its way from the colour of the loop. A
+   * trip that stands turning, the arrowheads on their way and the dashed line on its way from the colour of the loop. A
    * loop that is drawn for that number already is not written, and only numbers are written: nothing is made but
    * once, when a loop is first turned, what it needs for the switch.
    */
@@ -439,13 +440,15 @@ const sameArch = (one: ArchHeights | null, other: ArchHeights | null): boolean =
 
 /**
  * What was last drawn of a loop, and from what; `wears`: the colour of the mark it was written in, null for its
- * own. `turnedTo`: how far the switch between the views had come when its room was last written, 0 as it is
- * taken; `switched`: what it needs for a switch, from the first frame of one on.
+ * own. `trip`: the trip that stood as an arch when it was drawn. `turnedTo`: how far the switch between the views
+ * had come when its room was last written, 0 as it is taken; `switched`: what it needs for a switch, from the
+ * first frame of one on.
  */
 interface Kept extends LoopToDraw {
   drawn: DrawnHomeLoop
   sheaf: LoopSheaf
   wears: Color | null
+  trip: LoopTrip
   turnedTo: number
   switched?: Switched
 }
@@ -460,7 +463,7 @@ interface Upright {
 
 /**
  * What a loop that stands as an arch needs for the switch between the views beside its drawing, worked out once:
- * what the flat view draws of it, its way back as the line that turns (none where it has no arch) with the piece
+ * what the flat view draws of it, the trip that stands as the line that turns (none where it has no arch) with the piece
  * of its room at which that line begins, where its arrowheads go, the upright pieces of its shadow, and the
  * colour of its shadow as the linear numbers a vertex is coloured by.
  */
@@ -473,7 +476,7 @@ interface Switched {
   shadow: ArrayLike<number>
 }
 
-function switchedOf({ laid, home, end, color, background, level, drawn }: Kept): Switched {
+function switchedOf({ laid, home, end, color, background, level, drawn, trip }: Kept): Switched {
   const { arch, height, segments } = drawn
   const rising = arch ? risingWayBack(laid, arch.outside, arch.heights, height, Math.PI / piecesOfHalf(laid)) : null
   const pieces = drawn.shadow?.pieces ?? []
@@ -488,7 +491,7 @@ function switchedOf({ laid, home, end, color, background, level, drawn }: Kept):
     lying: drawnHomeLoop(laid, home, end, color, background, level),
     rising,
     archFrom: rising ? segments.length / 2 - risenPieces(rising) : 0,
-    heads: switchHeads(laid, home, end, arch),
+    heads: switchHeads(laid, home, end, arch, trip),
     uprights,
     shadow: linearColor(drawn.shadow?.color ?? drawn.color),
   }
@@ -498,8 +501,8 @@ function switchedOf({ laid, home, end, color, background, level, drawn }: Kept):
 const sliding: HeadPlacement = { kind: 'arrow', at: { x: 0, y: 0, z: 0 }, direction: { x: 0, y: 0, z: 0 }, length: 0, width: 0, thickness: 0 }
 
 /**
- * Writes a loop into its room as it is at `flat` of the switch between the views, strictly between the two: its
- * way back as the line that turns, its two arrowheads on their way, each upright piece of its shadow as far as it
+ * Writes a loop into its room as it is at `flat` of the switch between the views, strictly between the two: the
+ * trip that stands as the line that turns, its two arrowheads on their way, each upright piece of its shadow as far as it
  * has grown from the floor, and over the `shadows` pieces of its shadow the colour between the one its loop wears
  * and the shadow's own. The dashed line on the floor is not moved. Returns the highest point of its line.
  */
@@ -510,8 +513,8 @@ function writeSwitch(sheaf: LoopSheaf, seat: number, { laid, drawn }: Kept, { ri
     drawn.arch.rising = rising
     top = Math.max(top, writeRisen(rising, flat, sheaf.points, (seat * PIECES_ROOM + archFrom) * PIECE_NUMBERS))
   }
-  writeHead(sheaf.heads, seat * HEADS_ROOM * HEAD_NUMBERS, headAtSwitch(laid, heads.wayOut, flat, drawn.height, sliding) ? sliding : undefined)
-  writeHead(sheaf.heads, (seat * HEADS_ROOM + 1) * HEAD_NUMBERS, rising && headAtSwitch(laid, heads.wayBack, flat, drawn.height, sliding, rising) ? sliding : undefined)
+  writeHead(sheaf.heads, seat * HEADS_ROOM * HEAD_NUMBERS, headAtSwitch(laid, heads.lies, flat, drawn.height, sliding) ? sliding : undefined)
+  writeHead(sheaf.heads, (seat * HEADS_ROOM + 1) * HEAD_NUMBERS, rising && headAtSwitch(laid, heads.rises, flat, drawn.height, sliding, rising) ? sliding : undefined)
   for (const { piece, end, floor, reaches } of uprights) {
     const at = seat * SHADOW_ROOM + piece
     sheaf.shadows[at * PIECE_NUMBERS + end] = floor + stood * (reaches - floor)
@@ -527,9 +530,12 @@ function writeSwitch(sheaf: LoopSheaf, seat: number, { laid, drawn }: Kept, { ri
 /** The highest point of the line of a drawn loop. */
 const topOf = (drawn: DrawnHomeLoop): number => drawn.segments.reduce((most, point) => Math.max(most, point.y), drawn.height)
 
-/** What is drawn of a loop: flat, or with its way back as an arch where it has the heights of one. */
-export const drawLoop = ({ laid, home, end, color, background, level, arch }: Omit<LoopToDraw, 'id' | 'slot'>): DrawnHomeLoop =>
-  arch ? archedHomeLoop(laid, home, end, color, background, level, arch) : drawnHomeLoop(laid, home, end, color, background, level)
+/**
+ * What is drawn of a loop: flat, or with one trip as an arch where it has the heights of one. The trip is the one
+ * that the stage is told (`archedTrip`) where none is handed.
+ */
+export const drawLoop = ({ laid, home, end, color, background, level, arch }: Omit<LoopToDraw, 'id' | 'slot'>, trip: LoopTrip = archedTrip()): DrawnHomeLoop =>
+  arch ? archedHomeLoop(laid, home, end, color, background, level, arch, trip) : drawnHomeLoop(laid, home, end, color, background, level)
 
 export function createHomeLoopSheaves(): HomeLoopSheaves {
   const sheaves = new Map<string, LoopSheaf>()
@@ -597,11 +603,13 @@ export function createHomeLoopSheaves(): HomeLoopSheaves {
 
   const take = (loops: readonly LoopToDraw[], mark: HomeLoopMark | null = null): void => {
     const here = new Set<ID>()
+    // Asked once for all of them: a loop that stands as an arch is drawn anew when the other trip is to stand.
+    const trip = archedTrip()
     const changed: { loop: LoopToDraw; key: string; drawn: DrawnHomeLoop; wears: Color | null; places: boolean; colours: boolean }[] = []
     for (const loop of loops) {
       const was = kept.get(loop.id)
       const key = JSON.stringify([loop.slot, loop.home.layerId, loop.end.layerId])
-      const lies = was !== undefined && was.laid === loop.laid && was.home === loop.home && was.end === loop.end && was.level === loop.level && sameArch(was.arch, loop.arch)
+      const lies = was !== undefined && was.laid === loop.laid && was.home === loop.home && was.end === loop.end && was.level === loop.level && sameArch(was.arch, loop.arch) && (loop.arch === null || was.trip === trip)
       const tinted = was !== undefined && was.color === loop.color && was.background === loop.background
       const stays = was?.sheaf.key === key
       const wears = mark?.id === loop.id ? mark.color : null
@@ -612,7 +620,7 @@ export function createHomeLoopSheaves(): HomeLoopSheaves {
         here.add(loop.id)
         continue
       }
-      const drawn = was && lies && tinted ? was.drawn : drawLoop(loop)
+      const drawn = was && lies && tinted ? was.drawn : drawLoop(loop, trip)
       // A loop with a number that is no number is left out, and the others are drawn.
       if (!finite(drawn)) continue
       if (stays) here.add(loop.id)
@@ -636,7 +644,7 @@ export function createHomeLoopSheaves(): HomeLoopSheaves {
       const shadows = writeShadow(sheaf, seat, drawn.shadow)
       stand(sheaf, loop.id, seat, { pieces, heads: Math.min(drawn.heads.length, HEADS_ROOM), shadows })
       sheaf.travelled[seat] = { laid: loop.laid, lapSeconds: lapSecondsOf(loop.laid), shown: drawn.shown, height: drawn.height, top: topOf(drawn), behind: loop.behind ?? 0, ...(drawn.arch && { arch: drawn.arch }) }
-      kept.set(loop.id, { ...loop, drawn, sheaf, wears, turnedTo: 0, ...(switched && { switched }) })
+      kept.set(loop.id, { ...loop, drawn, sheaf, wears, trip, turnedTo: 0, ...(switched && { switched }) })
     }
     for (const sheaf of [...sheaves.values()]) if (sheaf.ids.length === 0) sheaves.delete(sheaf.key)
   }
@@ -655,7 +663,7 @@ export function createHomeLoopSheaves(): HomeLoopSheaves {
     } else {
       const switched = (one.switched ??= switchedOf(one))
       if (flat < 1) {
-        // Before the first frame between the two views its room may hold the flat drawing: the pieces beside its way back are those of the 3D view.
+        // Before the first frame between the two views its room may hold the flat drawing: the pieces beside the trip that rises are those of the 3D view.
         if (one.turnedTo === 1) stand(sheaf, id, seat, { pieces: writePlaces(sheaf, seat, drawn), heads: Math.min(drawn.heads.length, HEADS_ROOM), shadows: stands.shadows })
         travelled.top = writeSwitch(sheaf, seat, one, switched, flat, stands.shadows)
         sheaf.written++

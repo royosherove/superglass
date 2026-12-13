@@ -1,0 +1,30 @@
+import { Segmented } from '../kit'
+import { chooseLoopArch, loopArchAtDefault, LOOP_ARCH_TRIPS, onLoopArchChange, resetLoopArch, useLoopArch } from './loopArchChoices'
+import type { SettingsPart } from './part'
+
+/** The part's heading in Settings, which names the two choices beside it and reads on into the chosen one. */
+const LOOP_ARCH_TITLE = 'In 3D, the arch of a loop is'
+
+/** Said under the two choices: where the trip that is not chosen is drawn. */
+const OTHER_WAY = 'The other way is the dashed line on the floor.'
+
+/** What stands beside the heading: the two trips side by side, each one press. A choice holds at once, on the stage behind the dialog. */
+function LoopArchTrips() {
+  return <Segmented value={useLoopArch()} options={LOOP_ARCH_TRIPS} onChange={chooseLoopArch} />
+}
+
+/** Under the heading's line: the one sentence. */
+function OtherWay() {
+  return <p className="settings__flag-whose">{OTHER_WAY}</p>
+}
+
+/** The part "In 3D, the arch of a loop is" of Settings: its heading with the two trips on one line, and one sentence under it. */
+export const LOOP_ARCH_PART: SettingsPart = {
+  id: 'loopArch',
+  title: LOOP_ARCH_TITLE,
+  Beside: LoopArchTrips,
+  Body: OtherWay,
+  atDefaults: loopArchAtDefault,
+  reset: resetLoopArch,
+  onChange: onLoopArchChange,
+}

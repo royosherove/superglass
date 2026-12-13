@@ -745,7 +745,16 @@ export function shownSpans(laid: LaidHomeLoop, home: NodeItem, end: NodeItem | n
  * it never comes out from under them.
  */
 export function wayBackOutside(laid: LaidHomeLoop, home: NodeItem, end: NodeItem): HomeLoopSpan | null {
-  const outside = outsideSpans(laid, pairOf(home, end), WAY_BACK)
+  return oneStretch(outsideSpans(laid, pairOf(home, end), WAY_BACK))
+}
+
+/** The way out of a laid loop outside its two shapes, from the home's outline to the end's: one stretch, as `wayBackOutside` says of the way back. */
+export function wayOutOutside(laid: LaidHomeLoop, home: NodeItem, end: NodeItem): HomeLoopSpan | null {
+  return oneStretch(outsideSpans(laid, pairOf(home, end), WAY_OUT))
+}
+
+/** From where the first of these stretches begins to where the last ends; null where there is none. */
+function oneStretch(outside: HomeLoopSpan[]): HomeLoopSpan | null {
   return outside.length > 0 ? { from: outside[0].from, to: outside[outside.length - 1].to } : null
 }
 

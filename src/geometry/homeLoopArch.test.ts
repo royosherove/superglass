@@ -23,7 +23,7 @@ function eastOf(home: Partial<Placed>, ...ends: (Partial<Placed> & { x: number }
 
 const laidTo = (doc: ArchDocument, end = 'e0'): LaidHomeLoop => layoutHomeLoops(doc).get(`h>${end}`) as LaidHomeLoop
 
-const archTo = (doc: ArchDocument, end = 'e0'): Vec3[] => archPoints(laidTo(doc, end), doc.nodes.h, doc.nodes[end], archHeights(doc, laidTo(doc, end)), STEP)
+const archTo = (doc: ArchDocument, end = 'e0'): Vec3[] => archPoints(laidTo(doc, end), doc.nodes.h, doc.nodes[end], archHeights(doc, laidTo(doc, end)), STEP, 'wayBack')
 
 const highest = (points: Vec3[]): number => Math.max(...points.map((point) => point.y))
 
@@ -208,18 +208,18 @@ describe('the arch of a loop', () => {
     const laid = laidTo(doc)
     const heights = archHeights(doc, laid)
     const outside = wayBackOutside(laid, doc.nodes.h, doc.nodes.e0)!
-    const middle = archMiddle(laid, doc.nodes.h, doc.nodes.e0, heights)!
+    const middle = archMiddle(laid, doc.nodes.h, doc.nodes.e0, heights, 'wayBack')!
     const [leaves, lands] = [ringPoint(laid, outside.from), ringPoint(laid, outside.to)]
     expect(middle.x).toBeCloseTo((leaves.x + lands.x) / 2, 9)
     expect(middle.z).toBeCloseTo((leaves.z + lands.z) / 2, 9)
     expect(middle.y).toBeCloseTo((18 + 40) / 2 + heights.rise, 9)
     // No arch stands higher than at its middle between two tops of one height.
     const level = eastOf({}, { x: 400 })
-    const top = archMiddle(laidTo(level), level.nodes.h, level.nodes.e0, archHeights(level, laidTo(level)))!
+    const top = archMiddle(laidTo(level), level.nodes.h, level.nodes.e0, archHeights(level, laidTo(level)), 'wayBack')!
     expect(top.y).toBeGreaterThanOrEqual(highest(archTo(level)))
     // A way back that never comes out from under its shapes has no arch, and so no middle of one.
     const under = eastOf({}, { x: 10 })
-    expect(archMiddle(laidTo(under), under.nodes.h, under.nodes.e0, archHeights(under, laidTo(under)))).toBeNull()
+    expect(archMiddle(laidTo(under), under.nodes.h, under.nodes.e0, archHeights(under, laidTo(under)), 'wayBack')).toBeNull()
   })
 
   it('the point of an arch over an angle of its way back is a point of the line that is drawn, and it runs up on the rise and down on the fall', () => {

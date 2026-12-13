@@ -32,7 +32,7 @@ describe('the arches of loops on the examples', () => {
       const doc = withMoreLoops(loadSample(id) as ArchDocument)
       for (const { laid, home, end, arch } of loopsToDraw(doc, layoutHomeLoops(doc), 1, true)) {
         // A loop round its pair winds with its ring, and a way back that never comes out has no arch.
-        const points = arch && !goesRoundItsPair(home, end) ? archPoints(laid, home, end, arch, Math.PI / piecesOfHalf(laid)) : []
+        const points = arch && !goesRoundItsPair(home, end) ? archPoints(laid, home, end, arch, Math.PI / piecesOfHalf(laid), 'wayBack') : []
         if (points.length === 0) continue
         arches++
         expect(leanOf(points), `${id}: from ${home.id} to ${end.id}`).toBeLessThan(0.01)
