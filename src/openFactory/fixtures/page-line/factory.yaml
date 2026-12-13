@@ -1,0 +1,79 @@
+# A handbook's page line: a made-up factory for tests.
+schemaVersion: "0.1"
+name: page-line
+description: >-
+  Takes each request for the team's handbook, writes the page, tries every
+  example on it, and has a person sign it off before it is published.
+
+repositories:
+  - owner: example-org
+    name: handbook
+  - owner: example-org
+    name: handbook-examples
+
+workerDefaults:
+  model: auto
+  runner: docs-linux
+
+scorerDefaults:
+  model: auto
+
+blueprint:
+  worker: foreman
+  start:
+    to: plan
+  stages:
+    plan:
+      worker: foreman
+      inputs: The request, and the handbook as it stands.
+      outputs: The pages to write or change, or the page that answers the request.
+      prompt: Read the request and decide which pages of the handbook it needs.
+      gates:
+        scope-agreed:
+          when: The plan adds more than one page.
+          prompt: Read the plan and say whether it is the work that was asked for.
+          outputs: "'agreed', or 'narrower' with what to leave out."
+      to:
+        - stage: write
+          when: The handbook needs a new page or a change to one.
+        - stage: end
+          when: The handbook answers the request already.
+
+    write:
+      worker: writer
+      inputs: The plan, and what the last try or review found.
+      outputs: The pages as a draft, with every example that they show.
+      prompt: Write or change the pages in the house style.
+      to: try
+
+    try:
+      worker: tester
+      inputs: The draft pages.
+      outputs: For each example, whether it ran as the page says.
+      prompt: Follow every example on the pages step by step, as a reader would.
+      to:
+        - stage: review
+          when: Every example ran as the page says.
+        - stage: write
+          when: An example failed, or a step was missing.
+
+    review:
+      worker: reviewer
+      inputs: The draft pages and the result of the try.
+      outputs: "'approved', or 'changes' with what to change."
+      prompt: Read the pages as someone who joined the team this week.
+      to:
+        - stage: publish
+          when: The review approved the pages.
+        - stage: write
+          when: The review asked for changes.
+
+    publish:
+      worker: foreman
+      outputs: The pages in the handbook, and a note to whoever asked.
+      prompt: Put the pages into the handbook and tell whoever asked where they are.
+      gates:
+        sign-off:
+          prompt: Read the pages once more and say whether they may go into the handbook.
+          outputs: "'publish', or 'hold' with the reason."
+      to: end

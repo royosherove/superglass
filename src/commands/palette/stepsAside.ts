@@ -1078,13 +1078,18 @@ const NAMED_AGENTS: ReadonlyArray<readonly [agent: string, ownWord: string]> = [
   ['instinct', 'instinct'],
 ]
 
-const NAME_A_PRODUCT: ReadonlySet<string> = new Set([...NAMED_SERVICES, ...MAKER_SHAPES, ...NAMED_AGENTS].map(([shape]) => shape))
+/** Each shape that names a product (a named service, a service of a cloud maker, a named agent) with the words that are its own. */
+const OWN_WORDS_OF_A_PRODUCT: ReadonlyMap<string, readonly string[]> = new Map([...NAMED_SERVICES, ...MAKER_SHAPES, ...NAMED_AGENTS].map(([shape, own]) => [shape, [own].flat()]))
 
 /**
- * True for a shape that names a product: a named service, a service of a cloud maker, a named agent. Such a shape came to lists that already answered the
- * words it is found by: here it stands behind while its name is typed, and in the Library its hint is found after the hint of every other shape.
+ * True where a shape that names a product gives way for a typed word: for every word but one of its own, typed whole. Such a shape came to lists that
+ * already answered the words it is found by: here it stands behind until a word of its own is typed, and in the Library it follows every shape that
+ * names no product and is found by the same word.
  */
-export const namesAProduct = (shape: string): boolean => NAME_A_PRODUCT.has(shape)
+export function aProductGivesWay(shape: string, word: string): boolean {
+  const own = OWN_WORDS_OF_A_PRODUCT.get(shape)
+  return own !== undefined && !own.includes(word)
+}
 
 export const STANDS_BEHIND: readonly StandsBehind[] = [
   {

@@ -1,0 +1,11 @@
+description: A Mac for the examples that click through a desktop program.
+instanceShape:
+  vcpus: 4
+  memoryGb: 16
+platform:
+  os: macos
+  arch: aarch64
+  mac:
+    version: "15"
+capabilities:
+  computerUse: true

@@ -3,6 +3,9 @@ import { CLASSIC_THEME, packArtwork, registerShapeTheme } from '../../art'
 import ROBOT from '../../art/testing/robot.svg?raw'
 import { CONCEPT_GROUPS, conceptById, CONCEPTS, KINDS, layCopiedConcepts } from '../../model/defaults'
 import type { ConceptSpec } from '../../model/defaults'
+import { MAKER_SHAPES } from '../../testing/makerPacks'
+import { NAMED_AGENTS } from '../../testing/namedAgents'
+import { NAMED_SERVICES } from '../../testing/namedServices'
 import {
   everydayWords,
   gridColumn,
@@ -247,18 +250,21 @@ describe('searchLibrary', () => {
   })
 })
 
+// A named service, a service of a cloud maker and a named agent: each stands in a category before the general shape.
+const PRODUCTS = ['datadog', 'cloudflare-workers', 'hermes-agent']
+const product = (id: string, name: string, hint: string, group: ConceptSpec['group'] = 'Agents'): ConceptSpec => ({ ...FIXTURE[0], id, name, label: name, group, hint })
+const general = (id: string, name: string, hint: string, group: ConceptSpec['group'] = 'Workflows'): ConceptSpec => ({ ...FIXTURE[0], id, name, label: name, group, hint })
+const foundAmong = (list: ConceptSpec[], query: string, groups = ['Agents', 'Workflows']) => searchLibrary(libraryEntries(list, groups), query)
+const litAmong = (list: ConceptSpec[], query: string, groups?: string[]) => {
+  const result = foundAmong(list, query, groups)
+  return result.entries[result.best]?.id
+}
+
 describe('searchLibrary, when a shape that names a product is found by a word of its hint', () => {
-  // A named service, a service of a cloud maker and a named agent: each stands in a category before the general shape.
-  const PRODUCTS = ['datadog', 'cloudflare-workers', 'hermes-agent']
-  const product = (id: string, name: string, hint: string, group: ConceptSpec['group'] = 'Agents'): ConceptSpec => ({ ...FIXTURE[0], id, name, label: name, group, hint })
-  const general = (id: string, name: string, hint: string, group: ConceptSpec['group'] = 'Workflows'): ConceptSpec => ({ ...FIXTURE[0], id, name, label: name, group, hint })
   const hermes = product('hermes-agent', 'Hermes Agent', 'An agent that takes tasks from a chat')
   const queue = general('a-queue', 'Work queue', 'Where tasks wait')
-  const found = (list: ConceptSpec[], query: string, groups = ['Agents', 'Workflows']) => searchLibrary(libraryEntries(list, groups), query)
-  const bestOf = (list: ConceptSpec[], query: string, groups?: string[]) => {
-    const result = found(list, query, groups)
-    return result.entries[result.best]?.id
-  }
+  const found = foundAmong
+  const bestOf = litAmong
 
   it.each(PRODUCTS)('lights the general shape that its own hint finds, though the product stands in an earlier category (%s)', (id) => {
     const list = [product(id, 'Made product', 'Takes tasks all day'), queue]
@@ -295,8 +301,85 @@ describe('searchLibrary, when a shape that names a product is found by a word of
     const openClaw = product('openclaw', 'OpenClaw', 'Works from a chat')
     const openCode = general('a-harness', 'OpenCode', 'A harness for the terminal')
     expect(bestOf([openClaw, openCode], 'open f')).toBe('a-harness')
-    // Every word in the name: the product leads as its place says.
-    expect(bestOf([openClaw, openCode], 'open')).toBe('openclaw')
+    // Every word begins both names: the shape that names no product leads.
+    expect(bestOf([openClaw, openCode], 'open')).toBe('a-harness')
+  })
+})
+
+describe('searchLibrary, when a shape that names a product and a shape that names none are both found', () => {
+  const openCode = general('a-harness', 'OpenCode', 'A harness for the terminal')
+
+  it.each(PRODUCTS)('lights the general shape for every beginning that both names share, though the product stands in an earlier category (%s)', (id) => {
+    const list = [product(id, 'OpenClaw', 'An assistant'), openCode]
+    for (const typed of ['o', 'op', 'open', 'openc']) expect(litAmong(list, typed), typed).toBe('a-harness')
+    // The product is still found, in its place: only the lit row moves.
+    expect(foundAmong(list, 'open').entries.map((entry) => entry.id)).toEqual([id, 'a-harness'])
+  })
+
+  it.each(PRODUCTS)('lights the product from the first letter that only its name has (%s)', (id) => {
+    const list = [product(id, 'OpenClaw', 'An assistant'), openCode]
+    for (const typed of ['opencl', 'opencla']) expect(litAmong(list, typed), typed).toBe(id)
+  })
+
+  it.each(PRODUCTS)('lights the product for its whole name, though the name of the general shape begins with it (%s)', (id) => {
+    expect(litAmong([product(id, 'Open', 'An assistant'), openCode], 'open')).toBe(id)
+  })
+
+  it('lights the general shape for a typing of two words that each begin both names', () => {
+    expect(litAmong([product('datadog', 'Data dog', 'Metrics'), general('a-desk', 'Data desk', 'Where data is read')], 'da d')).toBe('a-desk')
+  })
+
+  it('lights the general shape that a later word of its name, a label or its hint finds, though the typed letters begin the product’s name', () => {
+    const hermes = product('hermes-agent', 'Hermes Agent', 'An agent that remembers')
+    expect(litAmong([hermes, general('a-kiro', 'Kiro headless', 'Runs with no window')], 'he')).toBe('a-kiro')
+    expect(litAmong([hermes, { ...general('a-relay', 'Relay', 'Passes work on'), label: 'Helper' }], 'he')).toBe('a-relay')
+    expect(litAmong([hermes, general('a-gate', 'Approval gate', 'A person approves here')], 'her')).toBe('a-gate')
+  })
+
+  it('lights the general shape that a label finds, though a later word of the product’s name begins so', () => {
+    const balancing = product('cloudflare-load-balancing', 'Cloudflare Load Balancing', 'Spreads requests across servers')
+    const gateway = { ...general('a-gateway', 'API gateway', 'The front door of a service'), label: 'Load balancer' }
+    for (const typed of ['load', 'bal', 'load bal']) expect(litAmong([balancing, gateway], typed), typed).toBe('a-gateway')
+  })
+
+  it.each([
+    ['cloudflare-workers', 'Cloudflare Workers', 'worker', 'workers'],
+    ['hermes-agent', 'Hermes Agent', 'herme', 'hermes'],
+  ])('lights the product for the word that is its own, typed whole, and the general shape on the way to it (%s)', (id, name, onTheWay, own) => {
+    const list = [product(id, name, 'Runs code'), general('a-runtime', 'Agent runtime', 'Starts workers such as Hermes')]
+    expect(litAmong(list, onTheWay)).toBe('a-runtime')
+    expect(litAmong(list, own)).toBe(id)
+  })
+
+  it('lights the product before a shape that only the name of its section found, by its name and by a label too', () => {
+    const note = general('a-note', 'Note', 'Words on a drawing', 'Decisions')
+    const groups = ['Decisions', 'Workflows']
+    expect(litAmong([note, product('hermes-agent', 'Decisions agent', 'Remembers', 'Workflows')], 'decisions', groups)).toBe('hermes-agent')
+    expect(litAmong([note, { ...product('hermes-agent', 'Hermes Agent', 'Remembers', 'Workflows'), label: 'Decisions' }], 'decisions', groups)).toBe('hermes-agent')
+  })
+
+  it('keeps the order that products have among themselves: a begun name, then a later word of a name, a label, a hint', () => {
+    const byHint = product('openclaw', 'OpenClaw', 'Keeps a claim')
+    const byLabel = { ...product('nanoclaw', 'NanoClaw', 'Small', 'Workflows'), label: 'Claim' }
+    const byALaterWord = product('hermes-agent', 'Hermes claim', 'Remembers', 'Workflows')
+    const byItsName = product('instinct', 'Claim desk', 'Texts you', 'Workflows')
+    expect(litAmong([byHint, byLabel, byALaterWord, byItsName], 'claim')).toBe('instinct')
+    expect(litAmong([byHint, byLabel, byALaterWord], 'claim')).toBe('hermes-agent')
+    expect(litAmong([byHint, byLabel], 'claim')).toBe('nanoclaw')
+  })
+
+  it('lights the earlier of two products whose names begin alike', () => {
+    expect(litAmong([product('openclaw', 'OpenClaw', 'An assistant'), product('nanoclaw', 'OpenClue', 'Another', 'Workflows')], 'opencl')).toBe('openclaw')
+  })
+
+  it('lights in a list by pack the row that the list by category lights', () => {
+    const [claw, code] = libraryEntries([product('openclaw', 'OpenClaw', 'An assistant'), openCode], ['Agents', 'Workflows'])
+    const byPack = [{ ...code, under: 'Harnesses pack', rank: 1 }, { ...claw, under: 'Agents pack', rank: 0 }]
+    const lit = (typed: string) => {
+      const result = searchLibrary(byPack, typed)
+      return result.entries[result.best]?.id
+    }
+    expect(['open', 'opencl'].map(lit)).toEqual(['a-harness', 'openclaw'])
   })
 })
 
@@ -808,9 +891,10 @@ describe('the parts of an AI factory (the core, section 6)', () => {
 
   it('leave them leading while such a word is still being typed, letter by letter', () => {
     const wordsOf = (text: string) => text.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean)
-    // The shapes of the packs of abstract bindings and of the Open Factory Spec and the zones of the pack "Cloud" came after these: they are new here too, and their everyday words take no lead either.
+    // The shapes of the packs of abstract bindings and of the Open Factory Spec, the zones of the pack "Cloud" and the shapes that name a product came after these: they are new here too, and their everyday words take no lead either.
     const cloud = packGroups().find((pack) => pack.pack === 'cloud')?.concepts.map((zone) => zone.id) ?? []
-    const added = new Set([...Object.values(NEW).flat(), ...cloud, ...CONCEPTS.filter((c) => c.id.startsWith('abstract-') || c.id.startsWith('open-factory-')).map((c) => c.id)])
+    const products = [...NAMED_SERVICES, ...MAKER_SHAPES, ...NAMED_AGENTS].map((shape) => shape.id)
+    const added = new Set([...Object.values(NEW).flat(), ...cloud, ...products, ...CONCEPTS.filter((c) => c.id.startsWith('abstract-') || c.id.startsWith('open-factory-')).map((c) => c.id)])
     const conceptOf = (id: string) => {
       const concept = CONCEPTS.find((c) => c.id === id)
       if (!concept) throw new Error(`no concept ${id}`)

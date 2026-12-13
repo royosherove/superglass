@@ -1,0 +1,4 @@
+authMode: token
+secretName: REQUEST_FORM_WEBHOOK_SECRET
+deliveryIdHeader: X-Request-Id
+enabled: true

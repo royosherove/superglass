@@ -111,21 +111,13 @@ describe('the list of commands with the shapes of a cloud maker’s services', (
 })
 
 /*
- * THE LIBRARY has one rule of who gives way (`searchLibrary`): a name that is begun leads before a shape that an everyday word or a hint finds, and the
- * hint of a shape that names a product is found after the hint of every other shape. Each typing for which an older shape led and a shape of a maker's
- * pack leads is named here, under that older shape: each is on the way to a name. Every beginning of every word of a hint is typed too, and none leads
- * to a shape of a maker's pack where an older shape led.
+ * THE LIBRARY has one rule of who gives way (`searchLibrary`): a shape that names a product follows every shape that names none and that its name, a
+ * label, an everyday word or its hint finds, until its whole name or the word that is its own is typed whole. Each typing for which an older
+ * shape led and a shape of a maker's pack leads is named here, under that older shape: each is the word that is the shape's own, typed whole. Every
+ * beginning of every word of a name and of a hint is typed too, and none leads to a shape of a maker's pack where an older shape led.
  */
 const TYPED_INTO_THE_LIBRARY = [...new Set([...TYPED, ...hintTypingsOf([...IDS])])]
-const IN_THE_LIBRARY: Record<string, readonly string[]> = {
-  'factory-engineer': ['tun'],
-  'gateway': ['loa', 'load', 'load b', 'load ba', 'load bal', 'load bala', 'load balan', 'load balanc', 'bal', 'bala', 'balan', 'balanc'],
-  'memory-consolidation': ['tu'],
-  'on-call': ['pag', 'page'],
-  'spawn-sub-agents': ['workers'],
-  'storage': ['obj', 'obje', 'objec', 'object'],
-  'traces': ['ob'],
-}
+const IN_THE_LIBRARY: Record<string, readonly string[]> = { 'spawn-sub-agents': ['workers'] }
 
 /** The older shape that each of these words leads to in the Library, typed whole. */
 const STILL_LEADS_IN_THE_LIBRARY: Record<string, string> = {

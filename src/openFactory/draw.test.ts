@@ -1,15 +1,16 @@
 import { describe, expect, it } from 'vitest'
 import { checkDiagram } from '../api/check'
+import { factoryDrawing } from '../api/openFactory'
 import { createFromOps } from '../api/ops'
 import type { ArchDocument } from '../model/types'
-import { FACTORY_LIMITS, isFactName } from '../model/validate'
+import { FACTORY_LIMITS, isFactName, parseDocument, serializeDocument } from '../model/validate'
 import { conceptById } from '../model/defaults'
 import { factoryOf, fixtureFiles, READABLE } from '../testing/factoryFolders'
 import { drawFactory, wordDrawn } from './draw'
 import type { DrawOp, FactoryDrawing } from './draw'
 import { factOf, FIELDS, LAYERS, STAGES_INSIDE } from './fields'
 import { blueprintCounts } from './model'
-import type { Factory, OpenedFile } from './model'
+import type { Blueprint, Factory, OpenedFile } from './model'
 
 /**
  * A factory folder (Open Factory Spec) as a drawing: what of its files is drawn, where each line ends, and that
@@ -31,6 +32,13 @@ const FOREMAN = '---\nworkerRole: foreman\n---\nLead the work.\n'
 function linesOf(doc: ArchDocument): string[] {
   const said = (id: string): string => `${doc.nodes[id].concept?.replace('open-factory-', '')} "${doc.nodes[id].label}"`
   return Object.values(doc.edges).map((edge) => `${said(edge.source.nodeId)} -> ${said(edge.target.nodeId)}`)
+}
+
+/** The row of a blueprint from start to end, and its ways on: each as the stage it leaves, the stage it reaches and how many places further along the row that is. */
+function rowOf(blueprint: Blueprint): { order: string[]; ways: { from: string; to: string; along: number }[] } {
+  const order = ['start', ...blueprint.stages.map((stage) => stage.name), 'end']
+  const ways = [...blueprint.start.map((way) => ['start', way.to]), ...blueprint.stages.flatMap((stage) => stage.to.map((way) => [stage.name, way.to]))]
+  return { order, ways: ways.map(([from, to]) => ({ from, to, along: order.indexOf(to) - order.indexOf(from) })) }
 }
 
 const shapes = (ops: readonly DrawOp[]) => ops.filter((op) => op.op === 'addShape')
@@ -94,16 +102,42 @@ describe('the drawing of a factory folder', () => {
   it('"busy" is as busy as a large factory: ten shapes in its blueprint, 29 ways on of which 16 pass over a stage, a way back to the same stage, two ways between one pair, three gates and five workers', () => {
     const factory = factoryOf(fixtureFiles('busy'))
     const blueprint = factory.blueprint!
-    const order = ['start', ...blueprint.stages.map((stage) => stage.name), 'end']
-    const ways = [...blueprint.start.map((way) => ['start', way.to]), ...blueprint.stages.flatMap((stage) => stage.to.map((way) => [stage.name, way.to]))]
+    const { order, ways } = rowOf(blueprint)
     expect(order).toHaveLength(10)
     expect(blueprintCounts(blueprint)).toMatchObject({ transitions: 29, gates: 3 })
-    expect(ways.filter(([from, to]) => Math.abs(order.indexOf(from) - order.indexOf(to)) > 1)).toHaveLength(16)
-    expect(ways.filter(([from, to]) => from === to)).toEqual([['design', 'design']])
-    expect(ways.filter(([from, to]) => from === 'design' && to === 'proof')).toHaveLength(2)
+    expect(ways.filter((way) => Math.abs(way.along) > 1)).toHaveLength(16)
+    expect(ways.filter((way) => way.along === 0).map((way) => way.from)).toEqual(['design'])
+    expect(ways.filter((way) => way.from === 'design' && way.to === 'proof')).toHaveLength(2)
     expect(factory.workers).toHaveLength(5)
     const drawing = drawn('busy')
     expect([drawing.shapes, drawing.lines, drawing.layers, drawing.linesLeft]).toEqual([28, 50, 4, { inside: 0, missing: 0 }])
+  })
+
+  it('"page-line" reads as a drawing: five stages in a row, nine ways on of which two pass over a stage and two go back, none from a stage to itself and none twice between one pair, two gates and four workers', () => {
+    const factory = factoryOf(fixtureFiles('page-line'))
+    const blueprint = factory.blueprint!
+    const { order, ways } = rowOf(blueprint)
+    const said = (some: typeof ways): string[] => some.map((way) => `${way.from} to ${way.to}`)
+    expect(order).toEqual(['start', 'plan', 'write', 'try', 'review', 'publish', 'end'])
+    expect(blueprintCounts(blueprint)).toMatchObject({ transitions: 9, gates: 2 })
+    expect(said(ways.filter((way) => Math.abs(way.along) > 1))).toEqual(['plan to end', 'review to write'])
+    expect(said(ways.filter((way) => way.along < 0))).toEqual(['try to write', 'review to write'])
+    expect(ways.filter((way) => way.along === 0)).toEqual([])
+    expect(new Set(said(ways)).size).toBe(ways.length)
+    expect(factory.workers).toHaveLength(4)
+    const drawing = drawn('page-line')
+    expect([drawing.shapes, drawing.lines, drawing.layers, drawing.linesLeft]).toEqual([22, 22, 4, { inside: 0, missing: 0 }])
+    expect(facts(drawing.ops, 'scorer-1')).toMatchObject({ scopeMode: 'task' })
+  })
+
+  it('"page-line", drawn as the command draws a folder, has no warning, and its file is read again as the same drawing with nothing repaired', () => {
+    const drawing = factoryDrawing(factoryOf(fixtureFiles('page-line')))
+    if ('tooLarge' in drawing) throw new Error(`too large to draw: ${JSON.stringify(drawing)}`)
+    const made = createFromOps('page-line', drawing.ops)
+    expect(made.warnings).toEqual([])
+    const read = parseDocument(serializeDocument(made.doc))
+    expect([read.warnings, read.repairs]).toEqual([[], 0])
+    expect(read.doc).toEqual(made.doc)
   })
 
   it('the layers are named from the top Automations, Blueprint, Workers and Factory, and a layer with no shape is not made', () => {

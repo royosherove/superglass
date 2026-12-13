@@ -1,0 +1,8 @@
+name: tricky-examples
+description: Draft pages whose examples have failed readers before.
+worker: tester
+tasks:
+  - missing-step
+  - needs-a-mac
+configurations:
+  - name: usual

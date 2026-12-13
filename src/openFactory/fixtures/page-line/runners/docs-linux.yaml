@@ -1,0 +1,11 @@
+description: A small Linux sandbox that builds the handbook and runs its command line examples.
+instanceShape:
+  vcpus: 2
+  memoryGb: 4
+platform:
+  os: linux
+  arch: x86_64
+  linux:
+    dockerImage: debian:13-slim
+setupCommands:
+  - apt-get install -y pandoc

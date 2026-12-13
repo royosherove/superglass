@@ -1,0 +1,3 @@
+title: A page that leaves out a step
+prompt: Try the draft page on setting up a laptop, in which the step that installs the command line tools is missing.
+successCriteria: The report names the missing step and the example that fails without it.

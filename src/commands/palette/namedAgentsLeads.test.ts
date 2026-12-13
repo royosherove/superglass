@@ -89,26 +89,18 @@ describe('the list of commands with the shapes of named always-on agents', () =>
 })
 
 /*
- * THE LIBRARY has one rule of who gives way (`searchLibrary`): a name that is begun leads before a shape that an everyday word or a hint finds, and the
- * hint of a shape that names a product is found after the hint of every other shape. Of two names begun alike the one of the earlier category leads;
- * Agents is the first. Each typing for which an older shape led and a named agent leads is named here, under that older shape.
+ * THE LIBRARY has one rule of who gives way (`searchLibrary`): a shape that names a product follows every shape that names none and that its name, a
+ * label, an everyday word or its hint finds, until its whole name or the word that is its own is typed whole. Each typing for which an older
+ * shape led and a named agent leads is named here, under that older shape.
  */
 
-/** On the way to a name of a named agent. */
-const ON_THE_WAY_TO_A_NAME: Record<string, readonly string[]> = {
-  'always-on-agent': ['opencl', 'opencla', 'openclaw'],
-  'approval-gate': ['her'],
-  'domain-owner': ['na'],
-  'file-context': ['ins', 'inst'],
-  'handoff': ['h'],
-  'inbox': ['i', 'in'],
-  'kiro-headless': ['he'],
-  'new-ticket': ['n'],
-  'opencode': ['op', 'ope', 'open', 'openc'],
-}
+/** On the way to a name of a named agent: none, and none may be laid here. Until its own word is typed whole the agent follows what led before it came. */
+const ON_THE_WAY_TO_A_NAME: Record<string, readonly string[]> = {}
 /** By a word of the hint of a named agent: none, and none may be laid here. The hint of a shape that names a product is found after every other hint. */
 const BY_A_WORD_OF_A_HINT: Record<string, readonly string[]> = {}
-const IN_THE_LIBRARY = { ...ON_THE_WAY_TO_A_NAME, ...BY_A_WORD_OF_A_HINT }
+/** A WHOLE NAME, where Always-on agent led: its hint names OpenClaw. */
+const BY_A_WHOLE_NAME: Record<string, readonly string[]> = { 'always-on-agent': ['openclaw'] }
+const IN_THE_LIBRARY = { ...ON_THE_WAY_TO_A_NAME, ...BY_A_WORD_OF_A_HINT, ...BY_A_WHOLE_NAME }
 
 /** What each of these typings leads to in the Library. */
 const STILL_LEADS_IN_THE_LIBRARY: Record<string, string> = { ag: 'agent-loop', agent: 'agent-loop', a: 'always-on-agent' }

@@ -91,19 +91,15 @@ describe('the list of commands with the shapes of named services', () => {
 })
 
 /*
- * THE LIBRARY has one rule of who gives way (`searchLibrary`): a name that is begun leads before a shape that an everyday word or a hint finds, and the
- * hint of a shape that names a product is found after the hint of every other shape. Each typing for which an older shape led and a named service leads
- * is named here, under that older shape: each is on the way to a name. Every beginning of every word of a hint is typed too, and none leads to a named
- * service where an older shape led.
+ * THE LIBRARY has one rule of who gives way (`searchLibrary`): a shape that names a product follows every shape that names none and that its name, a
+ * label, an everyday word or its hint finds, until its whole name or the word that is its own is typed whole. Each typing for which an older
+ * shape led and a named service leads is named here, under that older shape: each is a whole name or the word that is the service's own, typed whole.
+ * Every beginning of every word of a name and of a hint is typed too, and none leads to a named service where an older shape led.
  */
 const TYPED_INTO_THE_LIBRARY = [...new Set([...TYPED, ...hintTypingsOf([...IDS])])]
 const IN_THE_LIBRARY: Record<string, readonly string[]> = {
-  'c4-infrastructure-node': ['no'],
-  'inbox': ['not', 'noti'],
-  'e2e-tests': ['e2'],
-  'factory-engineer': ['plat', 'platf', 'platfo', 'platfor', 'platform'],
-  'database': ['da', 'dat', 'data'],
-  'task-item': ['github i', 'github is', 'github iss', 'github issu', 'github issue', 'github issues'],
+  'factory-engineer': ['platform'],
+  'task-item': ['github issues'],
   'work-queue': ['issues'],
 }
 

@@ -1,5 +1,5 @@
 import { CLASSIC_THEME } from '../../art'
-import { namesAProduct } from '../../commands/palette/stepsAside'
+import { aProductGivesWay } from '../../commands/palette/stepsAside'
 import { CONCEPT_GROUPS, conceptById, CONCEPTS, conceptLook, KINDS } from '../../model/defaults'
 import type { ConceptSpec } from '../../model/defaults'
 import type { Color, ShapeKind } from '../../model/types'
@@ -124,30 +124,40 @@ const IN_NAME = 1
  */
 const REGION_GIVES_WAY = 0.5
 
+/** The fit of a term that begins a word of the name of the entry's section, and of nothing before it. */
+const BY_SECTION = 4
+
 /**
- * What the hint of a shape that names a product gives way by: less than a whole step, so that it follows the hint of every other shape and still comes
- * before a shape that only the name of its section or of its pack found.
+ * What a shape that names a product keeps of its lead over a shape that only the name of its section found: an eighth. So a product that its name, a
+ * label, an everyday word or its hint finds follows every shape that names none and is found so, keeps the order it has among the products, and still
+ * comes before a shape that only the name of its section or of its pack found.
  */
-const A_PRODUCT_GIVES_WAY = 0.25
+const A_PRODUCT_KEEPS = 1 / 8
 
 /** The fit of a term that begins a word of the title an entry stands under, and of nothing else of it. */
 const BY_TITLE = 5
 
 /**
- * How well one search term fits an entry: 0 is best, `NO_MATCH` means it does not fit at all.
+ * Where one search term is found in what an entry says: 0 is best, `NO_MATCH` means it is not found at all.
  * A term only ever matches the START of a word. That keeps one-letter queries from matching nearly
  * everything, and it means a longer query can never bring back a row a shorter one had dropped.
  */
-function termScore(entry: LibraryEntry, term: string): number {
+function foundBy(entry: LibraryEntry, term: string): number {
   if (entry.name.toLowerCase().startsWith(term)) return 0
   if (words(entry.name).some((w) => w.startsWith(term))) return 1
   if (words(entry.aliases).some((w) => w.startsWith(term))) return 2
-  if (words(entry.hint).some((w) => w.startsWith(term))) return namesAProduct(entry.id) ? 3 + A_PRODUCT_GIVES_WAY : 3
+  if (words(entry.hint).some((w) => w.startsWith(term))) return 3
   // The section's own name comes last: "tests" lists the whole Tests section, behind anything named for it.
-  if (words(entry.group).some((w) => w.startsWith(term))) return 4
+  if (words(entry.group).some((w) => w.startsWith(term))) return BY_SECTION
   // By pack the pack's name is a search word too, the last one: "c4 model" lists the whole pack.
   if (entry.under && words(entry.under).some((w) => w.startsWith(term))) return BY_TITLE
   return NO_MATCH
+}
+
+/** How well one search term fits an entry: where it is found, and later than that for a shape that names a product and gives way for the term. */
+function termScore(entry: LibraryEntry, term: string): number {
+  const fit = foundBy(entry, term)
+  return fit < BY_SECTION && aProductGivesWay(entry.id, term) ? BY_SECTION - (BY_SECTION - fit) * A_PRODUCT_KEEPS : fit
 }
 
 /** How an entry fits what was typed: whether only by the title it stands under, how well, and where it stands by category. */
@@ -182,8 +192,9 @@ export interface LibrarySearch {
  * several shapes wide. A region found by any other word of its own keeps its place, and so does one whose own
  * whole label is what was typed: "stage" is Factory stage, which a drawing shows as "Stage".
  *
- * A shape that names a product (`namesAProduct`) is found by its hint after every other shape that a hint finds, whatever their categories: "tasks" is
- * Work queue, which says so of itself, though the hint of Hermes Agent holds the word too. By its name the product leads as any shape does.
+ * A shape that names a product (`aProductGivesWay`) follows every shape that names none and that its name, a label, an everyday word or its hint finds,
+ * whatever their categories: "open" is OpenCode though OpenClaw begins so too, and "tasks" is Work queue, which says so of itself, though the hint of
+ * Hermes Agent holds the word. Its whole name lights the product, and so does the word that is its own, typed whole: "openclaw", "workers".
  *
  * In a list by pack a row found only by its pack's name stands behind every row found without it, and rows
  * that fit alike go by their place by category: so the closest match is the row that the list by category

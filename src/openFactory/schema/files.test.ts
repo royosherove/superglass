@@ -18,6 +18,7 @@ describe('what version 0.1 of the Open Factory Spec refuses in the made-up folde
   it.each([
     ['tiny', 2],
     ['ticket-line', 9],
+    ['page-line', 14],
   ])('nothing in the keys of "%s": its %i files were judged', (folder, files) => {
     expect(checked(folder)).toEqual({ files, found: 0, kept: [] })
   })

@@ -515,7 +515,7 @@ describe('a factory folder as its files are opened', () => {
     }
   }
 
-  it.each(['tiny', 'ticket-line', 'odd', 'as-the-examples'])('opens the files of the made-up folder "%s" that are read, each as it stands byte for byte, and no other', (name) => {
+  it.each(['tiny', 'ticket-line', 'page-line', 'odd', 'as-the-examples'])('opens the files of the made-up folder "%s" that are read, each as it stands byte for byte, and no other', (name) => {
     const { tree, files } = read(path.join(FIXTURES, name))
     if ('refused' in tree) throw new Error(tree.refused)
     expect(files.map((file) => [file.path, file.bytes.length, file.program])).toEqual(tree.files.map((file) => [file.path, file.bytes, file.program]))

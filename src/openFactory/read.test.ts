@@ -74,7 +74,7 @@ describe('what the files of a factory folder say', () => {
     expect(factory.scorers.map((scorer) => scorer.name)).toEqual(['sorted-right'])
   })
 
-  it.each(['tiny', 'ticket-line', 'odd', 'as-the-examples'])('holds the files of the made-up folder "%s" as they are, byte for byte', (name) => {
+  it.each(['tiny', 'ticket-line', 'page-line', 'odd', 'as-the-examples'])('holds the files of the made-up folder "%s" as they are, byte for byte', (name) => {
     const files = fixture(name)
     const factory = read(files)
     expect(factory.files.map((one) => one.path)).toEqual(files.map((one) => one.path))

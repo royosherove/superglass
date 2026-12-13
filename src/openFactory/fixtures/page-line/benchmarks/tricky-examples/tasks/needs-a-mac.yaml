@@ -1,0 +1,3 @@
+title: An example that only runs on a Mac
+prompt: Try the draft page on sharing a screen, whose example clicks through a desktop program.
+successCriteria: The report says that the example ran on the Mac, and what the screen showed at its last step.
