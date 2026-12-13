@@ -102,11 +102,30 @@ export interface SlotPlace {
   x: number
 }
 
-/** One way to fill the slots, as a drawing lays it: the phases that its row of products is there in, and what the row says. */
+/** One way to fill the slots, as a drawing lays it: its key, which is the key of its phase too, and what its row says. */
 export interface WayLaid {
   way: Way
-  marks: PhasedSpec
   says: string
+}
+
+/** The products of the table that fill, in a way, one of the slots. */
+const filling = (way: Way, slots: readonly SlotPlace[]): Product[] => PRODUCTS.filter((one) => one.way === way && slots.some((slot) => slot.key === one.slot))
+
+/** There from the phase `phase` on, and gone from the phase `until` where one is given. */
+const thereFrom = (phase: Way, until: Way | undefined): PhasedSpec => (until === undefined ? { phase } : { phase, until })
+
+/**
+ * The phases that the rows of products are there in, by the table and the order of the ways alone: the one place
+ * that says which products stay. A product is there from the phase of its way until the next phase whose way
+ * fills its slot, and a row for as long as one of its products is.
+ */
+function whenThere(ways: readonly Way[], slots: readonly SlotPlace[]): { ofProduct: (product: Product) => PhasedSpec; ofRow: (way: Way) => PhasedSpec } {
+  const goneFrom = (product: Product): Way | undefined => ways.slice(ways.indexOf(product.way) + 1).find((later) => filling(later, slots).some((one) => one.slot === product.slot))
+  const ofRow = (way: Way): PhasedSpec => {
+    const gone = filling(way, slots).map(goneFrom)
+    return thereFrom(way, gone.includes(undefined) ? undefined : ways.findLast((later) => gone.includes(later)))
+  }
+  return { ofProduct: (product) => thereFrom(product.way, goneFrom(product)), ofRow }
 }
 
 /** A row of products reaches this far past the street east of its last plate, where that plate's dotted line runs. */
@@ -118,6 +137,7 @@ const PAST_THE_LAST_STREET = 40
  * A row is a zone that carries the name of its phase, the one whose key is the way, and spans the columns of all
  * the `slots`. For each of those slots that the table of products fills in that way it holds a plate straight
  * south of the slot, joined to it by a dotted line. The dotted lines share one explanation, the last returned.
+ * A plate is gone when a later row fills its slot, and a row with its last plate (`whenThere`).
  */
 export function productRows(d: ContentBuilder, rows: Rows, slots: readonly SlotPlace[], phases: readonly PhaseSpec[], ways: readonly WayLaid[]): Explained[] {
   const columns = slots.map((one) => one.x)
@@ -125,15 +145,15 @@ export function productRows(d: ContentBuilder, rows: Rows, slots: readonly SlotP
   const width = east - west + 2 * (HALF + PAST_THE_LAST_STREET)
   const told: Explained[] = []
   const bindings: string[] = []
-  ways.forEach(({ way, marks, says }, row) => {
+  const when = whenThere(ways.map((one) => one.way), slots)
+  ways.forEach(({ way, says }, row) => {
     const name = phases.find((phase) => phase.key === way)!.name
-    stack(d, `z_${way}`, name, [(west + east) / 2, rows.zone(row)], width, marks)
+    stack(d, `z_${way}`, name, [(west + east) / 2, rows.zone(row)], width, when.ofRow(way))
     told.push({ shapes: [`z_${way}`], says: [says] })
-    for (const product of PRODUCTS.filter((one) => one.way === way)) {
-      const filled = slots.find((one) => one.key === product.slot)
-      if (!filled) continue
+    for (const product of filling(way, slots)) {
+      const filled = slots.find((one) => one.key === product.slot)!
       const key = `${way}_${filled.key}`
-      plate(d, key, product, [filled.x, rows.zone(row)], marks)
+      plate(d, key, product, [filled.x, rows.zone(row)], when.ofProduct(product))
       d.link(filled.key, key, linkSpec(fills, { from: 'e', to: 'e', via: binding(filled.x, rows, row) }))
       told.push(plateWords(key, product.class, filled.label))
       bindings.push(`${filled.key}_to_${key}`)

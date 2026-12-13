@@ -6,17 +6,19 @@ import type { SlotSays } from './sharedWords'
 
 /**
  * The words of "Abstract factories with phases": its phases, what every shape and every line with words of its own
- * says when a person asks about it, and what its row of products says.
+ * says when a person asks about it, and what each of its rows of products says.
  *
  * A station says what comes in, what leaves, what goes wrong without it, and last what it needs, by the names of
  * its slots. A gate says what it stops, then who decides in this factory, the same as its fact. The card says
  * how to read the drawing. No sentence names a product or a maker.
  */
 
-/** The first phase holds the design alone; the later one is a way to fill the ten slots. */
+/** The first phase holds the design alone; each later one is a way to fill the ten slots, and says which slots change. */
 export const PHASES: readonly PhaseSpec[] = [
   { key: 'design', name: 'Design', about: 'The factory as stations, gates and slots: no product is named yet.' },
   { key: 'picked', name: 'As services', about: 'Every slot is filled, each with a single-purpose service or a service of a developer platform: examples, not recommendations.' },
+  { key: 'cloud', name: 'One cloud', about: 'Eight slots move to services of one large cloud, and the work tracker and the model gateway keep the service they had: examples, not recommendations.' },
+  { key: 'own', name: 'On your machines', about: 'Every slot moves to software that a team can run itself, open source in nine slots and a tool that runs on a laptop or on one machine as the coding agent: examples, not recommendations.' },
 ]
 
 /** What the card, each station and each gate says, by the key of its shape. */
@@ -121,9 +123,14 @@ export const SLOT_SAYS = {
   },
 } as const satisfies Record<string, SlotSays>
 
-/** What a row of products says, by its way: how it fills the slots, that its products are examples that were not tried together, and the day of their names. */
+/**
+ * What a row of products says, by its way: how it fills the slots, that its products are examples that were not
+ * tried together, and the day of their names. A row that leaves slots as they were says why.
+ */
 export const ROW_SAYS = {
   picked: `One way to fill the ten slots: each with a single-purpose service or a service of a developer platform. Each product is an example of what can fill its slot, not a recommendation, and the ten were not tried together for this drawing. ${NAMES_AS_OF}`,
+  cloud: `Eight slots take a service of one cloud. Two keep their product: this example names no such service for the work tracker and the model gateway. Each product is an example, not a recommendation, and the ten were not tried together for this drawing. ${NAMES_AS_OF}`,
+  own: `All ten slots take software that a team can run itself: open source, and as the coding agent a tool that runs on a laptop or on one machine. Each product is an example, not a recommendation, and the ten were not tried together for this drawing. ${NAMES_AS_OF}`,
 } as const satisfies Partial<Record<Way, string>>
 
 /** What the card's line to its gate says. */

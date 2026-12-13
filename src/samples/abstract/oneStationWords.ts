@@ -18,7 +18,7 @@ export const VERIFY_SAYS =
   'A change on a branch comes in; a verdict leaves, with its evidence: test results, logs, screenshots. The checks belong to the factory, so the agent that wrote the change cannot weaken them. Without this station the first to test a change are its users.'
 
 /** What each row of products says: how it fills the slots, that its products are examples that were not tried together, and the day of their names. */
-export const ROW_SAYS: Record<Way, string> = {
+export const ROW_SAYS = {
   picked: `One way to fill the three slots: each with a single-purpose service. Each product is an example of what can fill its slot, not a recommendation, and the three were not tried together for this drawing. ${NAMES_AS_OF}`,
   laptop: `Another way to fill the same three slots: tools that run on a laptop or on one machine. The slots did not change; only what fills them did. Each product is an example, not a recommendation, and the three were not tried together for this drawing. ${NAMES_AS_OF}`,
-}
+} as const satisfies Partial<Record<Way, string>>

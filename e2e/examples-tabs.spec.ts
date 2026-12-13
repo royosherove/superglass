@@ -261,7 +261,7 @@ for (const { ui, query } of INTERFACES) {
     const found = await cardNames(page)
     expect(found.slice(0, 2)).toEqual(['Ticket to pull request in three phases', 'Abstract factories with phases'])
     await expect(count).toHaveText(`${found.length} examples match`)
-    expect((await page.locator(`${DIALOG} .ex-card__meta`).allTextContents()).slice(0, 2)).toEqual([expect.stringMatching(/^AI factories\. 3 phases, /), expect.stringMatching(/^Factory specs\. 2 phases, /)])
+    expect((await page.locator(`${DIALOG} .ex-card__meta`).allTextContents()).slice(0, 2)).toEqual([expect.stringMatching(/^AI factories\. 3 phases, /), expect.stringMatching(/^Factory specs\. 4 phases, /)])
     expect((await places(page)).cards!.top, 'where the cards begin under the count').toBe(before.cards!.top)
     await expect(legend).toContainText('Clear')
     const ruleUnderCount = () => count.evaluate((sentence) => getComputedStyle(sentence).borderBottomWidth)
@@ -497,7 +497,7 @@ test('the card “Delivery workflow” on the tab “Process” opens its drawin
 /** The cards of the tab “Factory specs”, in their order. */
 const FACTORY_SPEC_CARDS = ['One station, filled two ways', 'Abstract factories with phases', "A help desk's ticket line", "A handbook team's page line"]
 
-test('the card “Abstract factories with phases” is the second of four under “Factory specs”, the tab after “AI factories”; it opens on “Design”, phase 1 of 2, with no product named on the screen; where the pointer rests on the slot “Model gateway” its card asks three questions for a product', async ({ page }) => {
+test('the card “Abstract factories with phases” is the second of four under “Factory specs”, the tab after “AI factories”; it opens on “Design”, phase 1 of 4, with no product named on the screen; where the pointer rests on the slot “Model gateway” its card asks three questions for a product', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   const errors = await openApp(page, 'sample=tiny')
   await page.keyboard.press('ControlOrMeta+Alt+o')
@@ -510,9 +510,9 @@ test('the card “Abstract factories with phases” is the second of four under 
   await expect.poll(() => drawingName(page)).toBe('Abstract factories with phases')
 
   await expect(win(page).locator('[role="radio"][aria-checked="true"]')).toHaveText('Design')
-  await expect(win(page).locator('[data-testid="phase-named"] .ph-plate__at')).toHaveText('1 of 2')
+  await expect(win(page).locator('[data-testid="phase-named"] .ph-plate__at')).toHaveText('1 of 4')
 
-  // As of "Design" the stage shows the 23 shapes of the pack; the drawing keeps its ten products for the next phase.
+  // As of "Design" the stage shows the 23 shapes of the pack; the drawing keeps its 28 products for the later phases.
   await expect.poll(() => page.evaluate(() => window.__app.useUI.getState().phaseHolds?.shapes.length)).toBe(23)
   const { shown, products } = await page.evaluate(() => {
     const nodes = window.__app.useDoc.getState().doc.nodes as Record<string, { label: string; kind: string; concept?: string }>
@@ -522,7 +522,7 @@ test('the card “Abstract factories with phases” is the second of four under 
     }
   })
   expect(shown.filter((shape) => !shape.concept?.startsWith('abstract-'))).toEqual([])
-  expect(products).toHaveLength(10)
+  expect(products).toHaveLength(28)
   for (const product of products) await expect(page.getByText(product).filter({ visible: true })).toHaveCount(0)
 
   await viewAtRest(page)

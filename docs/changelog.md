@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- The example "Abstract factories with phases" (File, Browse examples, Factory specs) now has four phases. After
+  "As services", Next phase shows "One cloud", where eight slots take a service of one large cloud and two keep
+  the product they had, and then "On your machines", where all ten take software that a team can run itself.
 - `superglass pack list` now says where a pack came from when you installed it from a GitHub address: the
   repository, the folder, the commit and the day. With `--json` the same is in the pack's `from`.
 - In the example "A bike share in three levels" under "C4", the containers inside Bike share now stand on two
@@ -278,7 +281,7 @@
 - `superglass pack list` lists the packs installed in a workspace, and `superglass pack remove <id>` takes
   one out. A removed pack is moved to `packs/.removed/`, never deleted: install it again from there to bring
   it back.
-- The example "Abstract factories with phases" (File, Browse examples, Factory specs) now has two phases. It opens
+- The example "Abstract factories with phases" (File, Browse examples, Factory specs) now has phases. It opens
   on its design with no product named; "Next phase" puts a real product under each of its ten slots. The card
   of a product says that it is a product.
 - A pack of shapes for BPMN, `bpmn` in

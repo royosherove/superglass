@@ -19,9 +19,10 @@ import { needsWords, slotWords } from './sharedWords'
  * line, each joined by a dashed line to what needs it, and the Binding gate under the card. "Products" holds
  * what fills each slot.
  *
- * The first phase is the design alone, with no product anywhere. The later phase is one way to fill the ten
+ * The first phase is the design alone, with no product anywhere. Each later phase is a way to fill the ten
  * slots: a row of products on the layer of the products, each straight south of its slot and joined to it by
- * a dotted line.
+ * a dotted line. A product stays until a later row fills its slot: the second row fills eight slots and the
+ * other two keep the product they had; the third fills all ten, and the two rows north of it are gone.
  *
  * A solid line is a piece of work moving on. A dashed line from a station down to a slot says that the station
  * needs the slot; it leaves by the street east of its station and reaches the slot from the north. The three
@@ -76,8 +77,12 @@ const SLOTS: readonly { key: Slot; label: string; is: string }[] = [
 ]
 const slotColumn = (key: Slot): number => SLOTS.findIndex((one) => one.key === key) + 1
 
-/** The rows of products north to south, each with the phases it is there in. */
-const WAYS: readonly WayLaid[] = [{ way: 'picked', marks: { phase: 'picked' }, says: ROW_SAYS.picked }]
+/** The rows of products north to south. */
+const WAYS: readonly WayLaid[] = [
+  { way: 'picked', says: ROW_SAYS.picked },
+  { way: 'cloud', says: ROW_SAYS.cloud },
+  { way: 'own', says: ROW_SAYS.own },
+]
 
 /** Which station needs which slot. Build's two leave it together. */
 const NEEDS: readonly (readonly [OnTheLine, Slot])[] = [

@@ -230,7 +230,7 @@ const REGISTRY: Sample[] = [
     id: 'abstract-factory',
     name: 'Abstract factories with phases',
     description:
-      'An abstract software factory, before any tool is chosen: stations, gates and slots, each explained, then filled with real products.',
+      'An abstract software factory, before any tool is chosen: stations, gates and slots, then filled three ways with real products.',
     category: 'factory-specs',
     build: abstractFactory,
   },

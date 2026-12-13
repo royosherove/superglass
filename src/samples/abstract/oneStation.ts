@@ -33,10 +33,10 @@ const SLOTS: readonly { key: string; label: string; is: string; x: number; says:
   { key: 'model', label: 'Model service', is: 'ai-inference', x: PITCH, says: MODEL_SAYS },
 ]
 
-/** The rows of products north to south, each with the phases it is there in: one way is on the stage at a time. */
+/** The rows of products north to south. The second fills every slot again, so one way is on the stage at a time. */
 const WAYS: readonly WayLaid[] = [
-  { way: 'picked', marks: { phase: 'picked', until: 'laptop' }, says: ROW_SAYS.picked },
-  { way: 'laptop', marks: { phase: 'laptop' }, says: ROW_SAYS.laptop },
+  { way: 'picked', says: ROW_SAYS.picked },
+  { way: 'laptop', says: ROW_SAYS.laptop },
 ]
 
 export function oneStation(theme?: string): ArchDocument {

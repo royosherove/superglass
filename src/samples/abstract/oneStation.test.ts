@@ -33,6 +33,8 @@ const SLOTS = shapes.filter((node) => node.concept === 'abstract-slot')
 const ZONES = shapes.filter((node) => node.kind === 'zone')
 const PLATES = shapes.filter((node) => layerOf(node) === 'Products' && node.kind !== 'zone')
 const [DESIGN, ...WAYS] = phasesOf(drawing)
+/** The rows of the table that this drawing shows: its two ways to fill its three slots. */
+const SHOWN = PRODUCTS.filter((product) => ['picked', 'laptop'].includes(product.way) && SLOTS.some((slot) => slot.id === `n_${product.slot}`))
 /** The lines by what they say: a dashed line is a need, a dotted one a binding, a solid one the work moving on. */
 const drawn = (dash: string): EdgeItem[] => lines.filter((edge) => edge.style.dash === dash)
 
@@ -83,6 +85,12 @@ describe('one station, filled two ways', () => {
     for (const phase of phasesOf(drawing)) expect(thereIn(drawing, phase.id, null).gone, phase.name).toEqual([])
   })
 
+  it('keeps a product until the phase whose row fills its slot again, and a row of products for as long as one of its products: the first row and its three are gone from the last phase, and the second row and its three stay', () => {
+    const goneFrom = (phase: { id: string }): (string | undefined)[] => [...ZONES, ...PLATES].filter((node) => node.phase === phase.id).map((node) => node.until)
+    expect(goneFrom(WAYS[0])).toEqual(Array(4).fill(WAYS[1].id))
+    expect(goneFrom(WAYS[1])).toEqual(Array(4).fill(undefined))
+  })
+
   it.each(WAYS)('fills each of the three slots once in "$name": a zone of that name, and south of each slot a plate inside the zone, joined to its slot by a dotted line', (phase) => {
     const there = new Set(thereIn(drawing, phase.id, null).shapes)
     const zones = ZONES.filter((zone) => there.has(zone.id))
@@ -100,21 +108,20 @@ describe('one station, filled two ways', () => {
     }
   })
 
-  it('draws a product in the shape that its row of the one table of products names, and every other product as a plain rounded plate, every one alike, by a name of the table, and each row of its three slots once', () => {
+  it('draws a product in the shape that its row of the one table of products names, and every other product as a plain rounded plate, every one alike, by a name of the table, and each row of its two ways for its three slots once', () => {
     const plain = PLATES.filter((plate) => plate.concept === undefined)
     for (const plate of plain) {
       expect(plate.kind, plate.label).toBe('roundedBox')
       expect([plate.style, plate.size], plate.label).toEqual([plain[0].style, plain[0].size])
     }
-    const ofItsSlots = PRODUCTS.filter((product) => SLOTS.some((slot) => slot.id === `n_${product.slot}`))
-    expect(PLATES.map((plate) => [oneLine(plate.label), plate.concept]).sort()).toEqual(ofItsSlots.map((product) => [product.name, product.shape]).sort())
+    expect(PLATES.map((plate) => [oneLine(plate.label), plate.concept]).sort()).toEqual(SHOWN.map((product) => [product.name, product.shape]).sort())
     expect(plain).toHaveLength(2)
-    expect(new Set(PRODUCTS.map((product) => product.name)).size).toBe(PRODUCTS.length)
+    expect(new Set(SHOWN.map((product) => product.name)).size).toBe(SHOWN.length)
   })
 
   it('says of a plate that it is a product, then its kind of stack and the slot that it fills, and nothing else', () => {
     for (const plate of PLATES) {
-      const product = PRODUCTS.find((one) => one.name === oneLine(plate.label))!
+      const product = SHOWN.find((one) => one.name === oneLine(plate.label))!
       const slot = SLOTS.find((one) => one.position.x === plate.position.x)!
       expect(said(plate), plate.label).toBe(`A product: ${CLASS_SAYS[product.class]}. Here it fills the slot “${slot.label}”.`)
       expect(CLASS_SAYS[product.class], plate.label).toMatch(/^[a-z][^.]+$/)

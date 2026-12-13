@@ -3,7 +3,7 @@ import { checkDocument } from '../../api/check'
 import { CLASSIC_THEME } from '../../art/registry'
 import { entryOf, loadMap, needsOf } from '../../definition/map'
 import { isSlot, slotIs } from '../../definition/words'
-import { CONCEPTS, conceptById, createNode } from '../../model/defaults'
+import { AWS_CONCEPTS, CONCEPTS, conceptById, createNode } from '../../model/defaults'
 import { explanationOf, wordsOf } from '../../model/explanation'
 import { notMeantToRun } from '../../model/notMeantToRun'
 import { phasesOf, thereIn } from '../../model/phases'
@@ -46,7 +46,8 @@ const ZONES = shapes.filter((node) => node.kind === 'zone')
 const PLATES = shapes.filter((node) => layerOf(node) === 'Products' && node.kind !== 'zone')
 const PLAIN = PLATES.filter((plate) => plate.concept === undefined)
 const IN_A_SHAPE = PLATES.filter((plate) => plate.concept !== undefined)
-const [DESIGN, AS_SERVICES] = phasesOf(drawing)
+const [DESIGN, AS_SERVICES, ONE_CLOUD, YOUR_MACHINES] = phasesOf(drawing)
+const FILLED_PHASES = [AS_SERVICES, ONE_CLOUD, YOUR_MACHINES]
 /** The lines by what they say: a solid line is the work moving on, a dotted one a binding, a dashed one a need or, in orange, a way back. */
 const MOVES = lines.filter((edge) => edge.style.dash === 'solid')
 const FILLS = lines.filter((edge) => edge.style.dash === 'dotted')
@@ -55,8 +56,16 @@ const NEEDS = lines.filter((edge) => ![...MOVES, ...FILLS, ...WAYS_BACK].include
 
 /** The names of the products that the examples of the pack name: the abstract side of this drawing names none of them. */
 const PRODUCT_NAMES = PRODUCTS.map((product) => product.name)
-/** The rows of the table that this drawing shows: its one way to fill the slots. */
-const SHOWN = PRODUCTS.filter((product) => product.way === 'picked')
+/** The rows of the table that this drawing shows: its three ways to fill the slots, each the row of the phase beside it. */
+const ITS_WAYS = ['picked', 'cloud', 'own']
+const SHOWN = PRODUCTS.filter((product) => ITS_WAYS.includes(product.way))
+const namesOf = (way: string): string[] => SHOWN.filter((product) => product.way === way).map((product) => product.name)
+/** The row of the table that a plate is drawn from, by the id of the plate. */
+const productOf = (plate: NodeItem) => SHOWN.find((product) => plate.id === `n_${product.way}_${product.slot}`)!
+/** What is there as of a phase. */
+const thereAt = (phase: { id: string }): NodeItem[] => thereIn(drawing, phase.id, null).shapes.map((id) => drawing.nodes[id])
+/** The zone of a phase's own row of products. */
+const zoneOf = (phase: { name: string }): NodeItem => ZONES.find((zone) => zone.label === phase.name)!
 
 describe('abstract factories with phases', () => {
   it('is named for what it shows and marked as a picture: it has no scenario and is no factory to run', () => {
@@ -69,16 +78,21 @@ describe('abstract factories with phases', () => {
     expect(drawing.layers.map((layer) => layer.name)).toEqual(['Products', 'Platform', 'The line'])
   })
 
-  it('has two phases, the design and one way to fill it, each with a short name and one sentence about it', () => {
+  it('has four phases, the design and three ways to fill it, each with a short name and one sentence about it', () => {
     const phases = phasesOf(drawing)
-    expect(phases.map((phase) => phase.name)).toEqual(['Design', 'As services'])
+    expect(phases.map((phase) => phase.name)).toEqual(['Design', 'As services', 'One cloud', 'On your machines'])
     for (const phase of phases) {
       expect(phase.name.length, phase.name).toBeLessThanOrEqual(16)
       expect(phase.about, phase.name).toMatch(/^[A-Z][^.]+\.$/)
       expect(phase.about?.length, phase.name).toBeLessThanOrEqual(200)
     }
     expect(DESIGN.about).toMatch(/: no product is named yet\.$/)
-    expect(AS_SERVICES.about).toMatch(/: examples, not recommendations\.$/)
+    for (const phase of FILLED_PHASES) expect(phase.about, phase.name).toMatch(/: examples, not recommendations\.$/)
+  })
+
+  it('says in the sentence of “One cloud” that eight slots move and which two keep the service they had, and in the sentence of the last phase that every slot moves to software that a team can run itself', () => {
+    expect(ONE_CLOUD.about).toMatch(/^Eight slots move to services of one large cloud, and the work tracker and the model gateway keep the service they had: /)
+    expect(YOUR_MACHINES.about).toMatch(/^Every slot moves to software that a team can run itself, open source in nine slots and a tool that runs on a laptop or on one machine as the coding agent: /)
   })
 
   it('is drawn on its two upper layers with the shapes of the pack alone, each of the fourteen once or more: the card, seven stations, five gates, and the slot ten times', () => {
@@ -89,12 +103,15 @@ describe('abstract factories with phases', () => {
     expect(CARD.concept).toBe('abstract-definition')
   })
 
-  it('shows the design alone first, then the row of products under it, with nothing of the design moved or gone', () => {
-    const labelsIn = (phaseId: string): string[] => thereIn(drawing, phaseId, null).shapes.map((id) => drawing.nodes[id].label).sort()
+  it('shows the design alone first, then one answer for the ten slots in each later phase, with nothing of the design moved or gone: ten services, then eight of one cloud beside the two that stay, then ten of the last row alone', () => {
+    const labelsIn = (phase: { id: string }): string[] => thereAt(phase).map((node) => node.label).sort()
     const design = shapes.filter(ofThePack).map((node) => node.label)
-    expect(labelsIn(DESIGN.id)).toEqual([...design].sort())
-    expect(labelsIn(AS_SERVICES.id)).toEqual([...design, 'As services', ...SHOWN.map((product) => product.name)].sort())
-    expect(phasesOf(drawing).map((phase) => [thereIn(drawing, phase.id, null).shapes.length, thereIn(drawing, phase.id, null).connectors.length])).toEqual([[23, 23], [34, 33]])
+    expect(labelsIn(DESIGN)).toEqual([...design].sort())
+    expect(labelsIn(AS_SERVICES)).toEqual([...design, 'As services', ...namesOf('picked')].sort())
+    expect(labelsIn(ONE_CLOUD)).toEqual([...design, 'As services', 'GitHub Issues', 'OpenRouter', 'One cloud', ...namesOf('cloud')].sort())
+    expect(labelsIn(YOUR_MACHINES)).toEqual([...design, 'On your machines', ...namesOf('own')].sort())
+    expect(phasesOf(drawing).map((phase) => [thereIn(drawing, phase.id, null).shapes.length, thereIn(drawing, phase.id, null).connectors.length])).toEqual([[23, 23], [34, 33], [35, 33], [34, 33]])
+    expect([shapes.length, lines.length]).toEqual([54, 51])
   })
 
   it('names no product in its first phase: every shape there is a shape of the pack, and the layer of the products is empty', () => {
@@ -103,64 +120,95 @@ describe('abstract factories with phases', () => {
     expect(there.filter((node) => layerOf(node) === 'Products')).toEqual([])
   })
 
-  it('lets every line come and go with the shapes it joins, and nothing on the two upper layers say a phase; the row and its plates come in with the second phase and stay', () => {
+  it('lets every line come and go with the shapes it joins, and nothing on the two upper layers say a phase; a product comes in with the phase of its row and is gone from the next phase whose row fills its slot, and a row is gone with the last of its products', () => {
     for (const edge of lines) expect([edge.phase, edge.until], edge.id).toEqual([undefined, undefined])
     for (const node of shapes.filter((one) => layerOf(one) !== 'Products')) expect([node.phase, node.until], node.id).toEqual([undefined, undefined])
-    for (const node of [...ZONES, ...PLATES]) expect([node.phase, node.until], node.id).toEqual([AS_SERVICES.id, undefined])
+    const keeps = ['n_picked_tracker', 'n_picked_gateway']
+    const marks = (way: string): string[] => [...ZONES, ...PLATES].filter((node) => node.id.startsWith(`n_${way}_`) || node.id === `n_z_${way}`).map((node) => `${node.id}: ${node.phase} to ${node.until}`).sort()
+    const from = (phase: { id: string }, until: { id: string } | undefined, ids: readonly string[]): string[] => ids.map((id) => `${id}: ${phase.id} to ${until?.id}`).sort()
+    const idsOf = (way: string): string[] => SHOWN.filter((product) => product.way === way).map((product) => `n_${way}_${product.slot}`)
+    expect(marks('picked')).toEqual([...from(AS_SERVICES, ONE_CLOUD, idsOf('picked').filter((id) => !keeps.includes(id))), ...from(AS_SERVICES, YOUR_MACHINES, [...keeps, 'n_z_picked'])].sort())
+    expect(marks('cloud')).toEqual(from(ONE_CLOUD, YOUR_MACHINES, [...idsOf('cloud'), 'n_z_cloud']))
+    expect(marks('own')).toEqual(from(YOUR_MACHINES, undefined, [...idsOf('own'), 'n_z_own']))
     for (const phase of phasesOf(drawing)) expect(thereIn(drawing, phase.id, null).gone, phase.name).toEqual([])
   })
 
-  it('fills each of the ten slots once in "As services": a zone of that name, and south of each slot a plate inside the zone, joined to its slot by the one dotted line of the slot', () => {
-    expect(ZONES.map((zone) => zone.label)).toEqual([AS_SERVICES.name])
-    const [zone] = ZONES
+  it('has a zone for each way to fill the slots, by the name of its phase, north to south in the order of the phases', () => {
+    expect([...ZONES].sort((a, b) => a.position.z - b.position.z).map((zone) => zone.label)).toEqual(FILLED_PHASES.map((phase) => phase.name))
+  })
+
+  it.each(FILLED_PHASES)('fills each of the ten slots once as of "$name": south of each slot a plate that is there, inside the zone of its row, joined to its slot by the one dotted line of the slot that is there', (phase) => {
+    const there = thereAt(phase)
+    const joined = new Set(thereIn(drawing, phase.id, null).connectors)
     for (const slot of SLOTS) {
-      const filledBy = FILLS.filter((edge) => edge.source.nodeId === slot.id).map((edge) => drawing.nodes[edge.target.nodeId])
-      expect(filledBy.map((plate) => PLATES.includes(plate)), slot.label).toEqual([true])
+      const filledBy = FILLS.filter((edge) => edge.source.nodeId === slot.id && joined.has(edge.id)).map((edge) => drawing.nodes[edge.target.nodeId])
+      expect(filledBy.map((plate) => PLATES.includes(plate) && there.includes(plate)), slot.label).toEqual([true])
       const [plate] = filledBy
+      const zone = ZONES.find((one) => one.phase === plate.phase)!
+      expect(there, plate.label).toContain(zone)
       expect(plate.position.x, plate.label).toBe(slot.position.x)
       expect(plate.position.z, plate.label).toBeGreaterThan(slot.position.z)
       expect(Math.abs(plate.position.x - zone.position.x) + plate.size.width / 2, plate.label).toBeLessThan(zone.size.width / 2)
       expect(Math.abs(plate.position.z - zone.position.z) + plate.size.depth / 2, plate.label).toBeLessThan(zone.size.depth / 2)
     }
-    expect(FILLS).toHaveLength(SLOTS.length)
+    expect(there.filter((node) => PLATES.includes(node))).toHaveLength(SLOTS.length)
   })
 
-  it('draws a product in the shape that its row of the one table of products names, and every other product as a plain rounded plate, every one alike; each whole on one line, by a name of the table: each row of its way once, under the slot of that row', () => {
+  it('fills the work tracker and the model gateway from the row "As services" as of "One cloud", and the eight other slots from the row "One cloud"', () => {
+    const rowOf = (slot: NodeItem): string => {
+      const plate = thereAt(ONE_CLOUD).find((node) => PLATES.includes(node) && node.position.x === slot.position.x)!
+      return ZONES.find((zone) => zone.phase === plate.phase)!.label
+    }
+    const kept = SLOTS.filter((slot) => rowOf(slot) === AS_SERVICES.name)
+    expect(kept.map((slot) => slot.id)).toEqual(['n_tracker', 'n_gateway'])
+    expect(SLOTS.filter((slot) => !kept.includes(slot)).map(rowOf)).toEqual(Array(8).fill(ONE_CLOUD.name))
+  })
+
+  it('gives the last row one tool that runs on a laptop or on one machine, the coding agent, and open source in its nine other slots', () => {
+    const last = SHOWN.filter((product) => product.way === 'own')
+    expect(last.filter((product) => product.class === 'local').map((product) => product.slot)).toEqual(['agent'])
+    expect(last.filter((product) => product.class !== 'local').map((product) => product.class)).toEqual(Array(9).fill('open-source'))
+    expect(SHOWN.filter((product) => product.way === 'cloud').map((product) => product.class)).toEqual(Array(8).fill('hyperscaler'))
+  })
+
+  it('draws a product in the shape that its row of the one table of products names, and every other product as a plain rounded plate, every one alike; each whole on one line, by a name of the table: each row of its three ways once, under the slot of that row; one product fills two slots of one row, on two plates', () => {
     for (const plate of PLAIN) {
       expect(plate.kind, plate.label).toBe('roundedBox')
       expect([plate.style, plate.size], plate.label).toEqual([PLAIN[0].style, PLAIN[0].size])
     }
     const filled = (plate: NodeItem): string => SLOTS.find((slot) => slot.position.x === plate.position.x)!.id
     expect(PLATES.map((plate) => [plate.label, filled(plate), plate.concept]).sort()).toEqual(SHOWN.map((product) => [product.name, `n_${product.slot}`, product.shape]).sort())
-    expect([SHOWN.length, IN_A_SHAPE.length, PLAIN.length]).toEqual([10, 10, 0])
-    expect(new Set(PRODUCT_NAMES).size).toBe(PRODUCTS.length)
+    expect([SHOWN.length, IN_A_SHAPE.length, PLAIN.length]).toEqual([28, 16, 12])
+    const twice = SHOWN.map((product) => product.name).filter((name, at, names) => names.indexOf(name) !== at)
+    expect(twice).toEqual(['Kiro'])
+    expect(PLATES.filter((plate) => plate.label === 'Kiro').map((plate) => plate.id)).toEqual(['n_cloud_spec_store', 'n_cloud_agent'])
   })
 
-  it('names a shape for a product only where the Library has a shape by the very name of the product: eleven rows of the table, and no other row has such a shape', () => {
-    const byItsName = (name: string): string | undefined => CONCEPTS.find((shape) => shape.name === name)?.id
+  it('names a shape for a product only where the Library has a shape by the very name of the product, among the shapes of the packs and the services of AWS: seventeen rows of the table of thirty-one, and no other row has such a shape', () => {
+    const byItsName = (name: string): string | undefined => [...CONCEPTS, ...AWS_CONCEPTS].find((shape) => shape.name === name)?.id
     expect(PRODUCTS.map((product) => [product.name, product.shape])).toEqual(PRODUCTS.map((product) => [product.name, byItsName(product.name)]))
-    expect(PRODUCTS.filter((product) => product.shape !== undefined)).toHaveLength(11)
+    expect([PRODUCTS.length, PRODUCTS.filter((product) => product.shape !== undefined).length]).toEqual([31, 17])
   })
 
-  it('lays a product in its shape as the app makes that shape from the Library, under the name of the product: nothing differs but its place, its id, its phase and its explanation', () => {
+  it('lays a product in its shape as the app makes that shape from the Library, under the name of the product: nothing differs but its place, its id, its phases and its explanation', () => {
     for (const plate of IN_A_SHAPE) {
-      const { id, layerId, position, phase, explainedBy } = plate
+      const { id, layerId, position, phase, until, explainedBy } = plate
       const made = createNode({ concept: plate.concept, label: plate.label, theme: CLASSIC_THEME, id, layerId, x: position.x, z: position.z })
-      expect(plate, plate.label).toEqual({ ...made, phase, explainedBy })
+      expect(plate, plate.label).toEqual({ ...made, phase, until, explainedBy })
     }
   })
 
-  it('wears only shapes whose one sentence says no digit but in the name of the product, and nothing that is not said of a product', () => {
+  it('wears only shapes whose one sentence says no number of its own (a digit inside a name that is written with letters is none), and nothing that is not said of a product', () => {
     for (const product of PRODUCTS.filter((one) => one.shape !== undefined)) {
       const sentence = conceptById(product.shape)!.hint
-      expect(sentence.replaceAll(product.name, ''), product.name).not.toMatch(/\d/)
+      expect(sentence.replaceAll(product.name, ''), product.name).not.toMatch(/(?<![A-Za-z])\d/)
       expect(saysOneOf(sentence, NOT_SAID_OF_A_PRODUCT), product.name).toEqual([])
     }
   })
 
   it('says of a plate that it is a product, then its kind of stack and the slot that it fills, and nothing else', () => {
     for (const plate of PLATES) {
-      const product = SHOWN.find((one) => one.name === plate.label)!
+      const product = productOf(plate)
       const slot = SLOTS.find((one) => one.position.x === plate.position.x)!
       expect(said(plate), plate.label).toBe(`A product: ${CLASS_SAYS[product.class]}. Here it fills the slot “${slot.label}”.`)
       expect(said(plate).length, plate.label).toBeLessThanOrEqual(110)
@@ -169,15 +217,24 @@ describe('abstract factories with phases', () => {
     }
   })
 
-  it('says on the row of products how it fills the slots, that its products are examples and no recommendation and were not tried together, and last the day that the names stood', () => {
-    const [zone] = ZONES
-    expect(blocksOf(zone).map((block) => block.block)).toEqual(['text'])
-    expect(said(zone)).toMatch(/^One way to fill the ten slots: /)
-    expect(said(zone)).toContain('not a recommendation, and the ten were not tried together for this drawing.')
-    expect(said(zone).endsWith(NAMES_AS_OF)).toBe(true)
-    expect(said(zone).length).toBeLessThanOrEqual(300)
-    expect(saysOneOf(said(zone), NOT_SAID_OF_A_PRODUCT)).toEqual([])
+  it('says on every row of products how it fills the slots, that its products are examples and no recommendation and were not tried together, and last the day that the names stood', () => {
+    for (const zone of ZONES) {
+      expect(blocksOf(zone).map((block) => block.block), zone.label).toEqual(['text'])
+      expect(said(zone), zone.label).toContain('not a recommendation, and the ten were not tried together for this drawing.')
+      expect(said(zone).endsWith(NAMES_AS_OF), zone.label).toBe(true)
+      expect(said(zone).length, zone.label).toBeLessThanOrEqual(300)
+      expect(saysOneOf(said(zone), NOT_SAID_OF_A_PRODUCT), zone.label).toEqual([])
+    }
+    expect(said(zoneOf(AS_SERVICES))).toMatch(/^One way to fill the ten slots: /)
+    expect(said(zoneOf(ONE_CLOUD))).toMatch(/^Eight slots take a service of one cloud\. /)
+    expect(said(zoneOf(YOUR_MACHINES))).toMatch(/^All ten slots take software that a team can run itself: /)
     for (const phase of phasesOf(drawing)) expect(saysOneOf(`${phase.name} ${phase.about}`, NOT_SAID_OF_A_PRODUCT), phase.name).toEqual([])
+  })
+
+  it('says on the row "One cloud" why two slots keep their product: this example names no service of that cloud for them; it does not say that the cloud has none', () => {
+    const says = said(zoneOf(ONE_CLOUD))
+    expect(says).toContain('Two keep their product: this example names no such service for the work tracker and the model gateway.')
+    expect(says).not.toMatch(/\b(has|have|offers?|sells?|makes?) (no|none)\b|there is no|does not (have|offer|make)/i)
   })
 
   it('lays the line in a row from the card to the Ops gate, and the platform in a row under it, each of its shapes straight under a shape of the line', () => {
@@ -218,7 +275,7 @@ describe('abstract factories with phases', () => {
     expect(MOVES.map(ends)).toEqual(STEPS.slice(0, -2).map((node, at) => `${node.label} > ${STEPS[at + 1].label}`))
     for (const edge of MOVES) expect(edge.flow?.enabled, ends(edge)).not.toBe(false)
     for (const edge of lines.filter((one) => !MOVES.includes(one))) expect(edge.flow?.enabled, ends(edge)).toBe(false)
-    expect(lines).toHaveLength(33)
+    expect(lines).toHaveLength(51)
   })
 
   it('writes words on the three ways back alone, at most four on each', () => {
@@ -260,7 +317,7 @@ describe('abstract factories with phases', () => {
     expect(new Set(FILLS.map(said)).size).toBe(1)
     // The way back to the Ops gate says who asks, and where.
     expect(said(WAYS_BACK.find((edge) => ends(edge) === 'Learn > Ops gate')!)).toMatch(/^An agent that reads the signals .* asks at this gate first\.$/)
-    expect(Object.keys(drawing.explanations ?? {})).toHaveLength(40)
+    expect(Object.keys(drawing.explanations ?? {})).toHaveLength(60)
   })
 
   it('explains a station in one paragraph that fits the card: what comes in, what leaves, what goes wrong without it, and last what it needs', () => {
@@ -344,21 +401,21 @@ describe('abstract factories with phases', () => {
     expect(makersIn(abstractSide, PRODUCT_NAMES)).toEqual([])
     // The same reading does find a maker and a product where one is named: on the plates, and in a sentence.
     expect(makersIn(PLATES.map((plate) => plate.label), PRODUCT_NAMES)).toEqual(expect.arrayContaining(SHOWN.map((product) => product.name)))
-    expect(makersIn(['A change is merged on GitHub and rolled out with Argo CD, by Docker Sandboxes.'], PRODUCT_NAMES)).toEqual(['github', 'docker', 'argo', 'GitHub', 'Docker Sandboxes'])
+    expect(makersIn(['A change is merged on GitHub and rolled out with Argo CD, by Docker Sandboxes.'], PRODUCT_NAMES)).toEqual(['github', 'docker', 'argo', 'GitHub', 'Argo CD', 'Docker Sandboxes'])
   })
 
   it('is found by "abstract" in the search of the examples, and its card says one sentence of at most 140 letters that ends with the real products', () => {
     expect(findExamples('abstract').map((card) => card.id)).toContain(ID)
     const sentence = SAMPLES.find((one) => one.id === ID)!.description
-    expect(sentence).toMatch(/^An abstract software factory, before any tool is chosen: [^.]+, then filled with real products\.$/)
+    expect(sentence).toMatch(/^An abstract software factory, before any tool is chosen: [^.]+, then filled three ways with real products\.$/)
     expect(sentence.length).toBeLessThanOrEqual(140)
     expect(sentence).not.toMatch(/\bphases/i)
   })
 
-  it('is found by "phases" too, by its name, and its card says: 2 phases, 3 layers, 34 shapes', () => {
+  it('is found by "phases" too, by its name, and its card says: 4 phases, 3 layers, 54 shapes', () => {
     const card = findExamples('phases').find((one) => one.id === ID)
     expect(card?.name).toMatch(/ phases$/)
-    expect(card?.meta).toMatch(/2 phases, 3 layers, 34 shapes/)
+    expect(card?.meta).toMatch(/4 phases, 3 layers, 54 shapes/)
   })
 
   it('opens in the view mode that the stage is in', () => {

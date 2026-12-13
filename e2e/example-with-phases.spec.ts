@@ -204,21 +204,51 @@ const IN_ITS_SHAPE = [
   ['Datadog', 'datadog'],
 ]
 
+/** The eight products that "One cloud" brings, each after the slot that it fills and the id of its shape: one product fills two slots. */
+const ONE_CLOUD = [
+  ['Spec store', 'n_cloud_spec_store', 'Kiro'],
+  ['Code sandbox', 'n_cloud_sandbox', 'AWS Lambda MicroVMs'],
+  ['Coding agent', 'n_cloud_agent', 'Kiro'],
+  ['Model service', 'n_cloud_model', 'AWS Bedrock'],
+  ['CI runners', 'n_cloud_ci', 'AWS CodeBuild'],
+  ['Code host', 'n_cloud_code_host', 'AWS CodeCommit'],
+  ['Deploy tool', 'n_cloud_deployer', 'AWS CodeDeploy'],
+  ['Monitoring', 'n_cloud_monitoring', 'AWS CloudWatch'],
+] as const
+/** The two products of "As services" that stay in "One cloud". */
+const KEPT = ['GitHub Issues', 'OpenRouter']
+/** The ten products of the last phase, west to east, each after the slot that it fills. */
+const ON_YOUR_MACHINES = [
+  ['Work tracker', 'Plane'],
+  ['Spec store', 'GitHub Spec Kit'],
+  ['Code sandbox', 'Agent Sandbox'],
+  ['Coding agent', 'OpenCode'],
+  ['Model gateway', 'LiteLLM'],
+  ['Model service', 'vLLM'],
+  ['CI runners', 'Dagger'],
+  ['Code host', 'Forgejo'],
+  ['Deploy tool', 'Argo CD'],
+  ['Monitoring', 'SigNoz'],
+] as const
+
 for (const { ui, query, says } of STARTS.filter(({ start }) => start === 'Build')) {
-  test(`in the ${ui} UI the whole factory, opened by its card “${FACTORY}” under “Factory specs”, stands in the view “Phases” on “Design”, 1 of 2, and no product is named on the screen; “Next phase” shows the row “As services” with ten products, each under its slot and each in the shape of its name; the card of a product says that it is a product`, async ({ page }) => {
+  test(`in the ${ui} UI the whole factory, opened by its card “${FACTORY}” under “Factory specs”, stands in the view “Phases” on “Design”, 1 of 4, and no product is named on the screen; “Next phase” shows the row “As services” with ten products, each under its slot and each in the shape of its name; again, “One cloud”: eight slots get a new product and two keep theirs; again, the last phase: all ten change; the card of a product says that it is a product`, async ({ page }) => {
     const errors = await openApp(page, query)
     await viewAtRest(page)
     await openExample(page, FACTORY, 'Factory specs')
     expect(await place(page)).toMatchObject({ drawing: FACTORY, appMode: 'factory', factoryView: 'phases', inHand: 'Design' })
     const design = (await place(page)).there!
     expect(design).toHaveLength(23)
-    await expect(onScreen(page, says.replace(OPENED, `Opened ${FACTORY} on “Design”, phase 1 of 2`))).toBeVisible()
-    expect(await windowSays(page)).toMatchObject({ phase: 'Design', place: '1 of 2', brings: 'Design: 23 shapes and 23 connectors' })
+    await expect(onScreen(page, says.replace(OPENED, `Opened ${FACTORY} on “Design”, phase 1 of 4`))).toBeVisible()
+    expect(await windowSays(page)).toMatchObject({ phase: 'Design', place: '1 of 4', brings: 'Design: 23 shapes and 23 connectors' })
     for (const [, product] of FILLED) await expect(page.getByText(product).filter({ visible: true })).toHaveCount(0)
 
-    await win(page).getByRole('button', { name: 'Next phase', exact: true }).click()
-    await expect(win(page).locator('[role="radio"][aria-checked="true"]')).toHaveText('As services')
-    expect(await windowSays(page)).toMatchObject({ phase: 'As services', place: '2 of 2' })
+    const next = win(page).getByRole('button', { name: 'Next phase', exact: true })
+    // The bar shortens its four names where the window is narrow: the phase in hand is read by its whole name.
+    const inHand = win(page).locator('[role="radio"][aria-checked="true"]')
+    await next.click()
+    await expect(inHand).toHaveAccessibleName('As services')
+    expect(await windowSays(page)).toMatchObject({ phase: 'As services', place: '2 of 4' })
     expect((await place(page)).there).toEqual([...design, 'As services', ...FILLED.map(([, product]) => product)].sort())
     const drawn = () =>
       page.evaluate(() => {
@@ -249,6 +279,34 @@ for (const { ui, query, says } of STARTS.filter(({ start }) => start === 'Build'
     await expect(card.locator('.whatis__sentence')).toHaveText('Claude as a coding agent in the terminal, IDE, desktop or web.')
     await expect(card).toContainText('A product: a single-purpose service.')
     await expect(card).toContainText('Here it fills the slot “Coding agent”.')
+
+    // "One cloud": a second row comes in with eight products, each under its slot; two slots keep the product they had.
+    await page.mouse.move(8, 8)
+    await expect(card).toHaveCount(0)
+    await next.click()
+    await expect(inHand).toHaveAccessibleName('One cloud')
+    await expect.poll(() => windowSays(page)).toMatchObject({ phase: 'One cloud', place: '3 of 4', brings: 'One cloud: 17 new, 16 taken away' })
+    await expect.poll(async () => (await place(page)).there).toEqual([...design, 'As services', 'One cloud', ...KEPT, ...ONE_CLOUD.map(([, , product]) => product)].sort())
+    const xOf = await page.evaluate(() => {
+      const nodes = Object.values(window.__app.useDoc.getState().doc.nodes) as Array<{ id: string; position: { x: number } }>
+      return Object.fromEntries(nodes.map((node) => [node.id, node.position.x]))
+    })
+    for (const [slot, id] of ONE_CLOUD) expect(xOf[id], id).toBe(columns[slot].x)
+
+    // The last phase: the stage holds the design and one row of ten, each under its slot, and nothing of the two rows before it.
+    await next.click()
+    await expect(inHand).toHaveAccessibleName('On your machines')
+    await expect.poll(() => windowSays(page)).toMatchObject({ phase: 'On your machines', place: '4 of 4', brings: 'On your machines: 21 new, 22 taken away' })
+    await expect.poll(async () => (await place(page)).there).toEqual([...design, 'On your machines', ...ON_YOUR_MACHINES.map(([, product]) => product)].sort())
+    for (const [slot, product] of ON_YOUR_MACHINES) expect(columns[product].x, product).toBe(columns[slot].x)
+
+    // A product with no shape of its own stands on a plain plate: its card says what a product's card says.
+    await viewAtRest(page)
+    const plain = await shapeOnPage(page, 'n_own_deployer')
+    await page.mouse.move(plain.x - 60, plain.y - 4)
+    await page.mouse.move(plain.x, plain.y, { steps: 8 })
+    await expect(card).toContainText('A product: open source that a team can run itself.')
+    await expect(card).toContainText('Here it fills the slot “Deploy tool”.')
     expect(errors).toEqual([])
   })
 }

@@ -72,7 +72,7 @@ export const CLASS_SAYS: Record<ProductClass, string> = {
   specialist: 'a single-purpose service',
   'developer-platform': 'a service of a developer platform',
   hyperscaler: 'a service of one of the large clouds',
-  'open-source': 'open source that a team can host itself',
+  'open-source': 'open source that a team can run itself',
   local: 'a tool that runs on a laptop or on one machine',
 }
 
