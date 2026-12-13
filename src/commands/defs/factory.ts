@@ -1,6 +1,7 @@
 import { editableScenario, engine, factoryGraph, openScenario, outcomeWords, pickScenario, RUN_SPEEDS, runBeats, runReader, stageLeast, stageMoment, stageScope, useRun } from '../../factory'
 import type { RunPart } from '../../factory'
 import { HANDED_REFUSALS } from '../../factory'
+import { playStartsNoRun } from '../../factory/picture'
 import { playable } from '../../factory/playable'
 import type { Beat, CaseSummary } from '../../factory/engine'
 import { LENSES } from '../../factory/lenses'
@@ -20,6 +21,7 @@ import type { AnyView, FactoryLens, FactoryView } from '../../store/uiStore'
 import { shownSideTab, sideViewTab } from '../../ui/agent/sideTabs'
 import { sidePanelOnScreen, toggleSidePanel } from '../../ui/sidePanel/away'
 import { legendTitle } from '../../ui/factory/legendContent'
+import { PLAY_STARTS_NO_RUN } from '../../ui/factory/picture/words'
 import { isBuiltInScenario, openScenarioPicker, renameScenarioInHand } from '../../ui/factory/shell'
 import { NO_LOAD_TO_PLAY, PLAY_ALL_TITLE } from '../../factory/words/loadTitles'
 import { LESS_MOTION_HOLDS_LOOPS } from '../../factory/words/nothingPlays'
@@ -1436,21 +1438,25 @@ function shellCommands(): CommandDef[] {
 }
 
 /**
- * Play or pause, the key Space: what plays is paused, the run and the loops alike. Where nothing plays, the run plays
- * as always wherever a piece of work would take a step (../../factory/playable.ts). Where it would take none, a
- * run would have nothing to show: there the loops play alone if one would travel (../../sim/loopsPlay.ts), with
- * no run made; a loop that is held says what holds it; and with no loop the run's own Play answers.
+ * Play or pause, the key Space: what plays is paused, the run and the loops alike. Where nothing plays, a drawing
+ * marked as a picture with no run on the stage starts none (../../factory/picture.ts): its loops play alone if one
+ * would travel (../../sim/loopsPlay.ts), a loop that is held says what holds it, and with no loop one sentence
+ * says why nothing runs. On every other drawing the run plays as always wherever a piece of work would take a step
+ * (../../factory/playable.ts); where it would take none the loops are asked in the same way, with no run made,
+ * and with no loop the run's own Play answers.
  */
 function playOrPause(): void {
   const run = useRun.getState()
   const loopsPlayed = playLoopsAlone(false)
   if (run.playing) run.pause()
   else if (!loopsPlayed) {
-    // The loops are asked only where no piece of work would take a step.
-    const loops = playable(factoryGraph(), openScenario()).can ? 'none' : whyNoLoopTravels()
+    const picture = playStartsNoRun(currentDoc(), run.run !== null, !factoryViewParts(useUI.getState().factoryView).needsRun)
+    // The loops are asked where a run is not to be made: on a picture, and where no piece of work would take a step.
+    const loops = picture || !playable(factoryGraph(), openScenario()).can ? whyNoLoopTravels() : 'none'
     if (loops === null) playLoopsAlone(true)
-    else if (loops === 'none') run.play()
-    else toast(LESS_MOTION_HOLDS_LOOPS)
+    else if (loops === 'lessMotion') toast(LESS_MOTION_HOLDS_LOOPS)
+    else if (picture) toast(PLAY_STARTS_NO_RUN)
+    else run.play()
   }
 }
 

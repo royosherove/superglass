@@ -1,8 +1,12 @@
 /**
  * What a person reads of a drawing that is marked as not meant to run as a factory (an architecture drawing;
  * src/model/notMeantToRun.ts has the mark, src/factory/picture.ts what rests). One place for every word of it
- * in the window: the strip's chip, the card in the views that run, the switch in the Design tab.
+ * in the window: the strip's chip, the card in the views that run, the switch in the Design tab, what Play says.
  */
+
+/** What the mark makes of the drawing, and where its stories play: the card and what Play says share both. */
+const A_PICTURE = 'This drawing is a picture, not a factory'
+const STORIES_PLAY = 'stories play in Story.'
 
 /** The switch in the Design tab, which is also the command's title in the list of commands. */
 export const SWITCH = 'This drawing runs as a factory'
@@ -14,8 +18,11 @@ export const CHIP = 'A picture, not a factory'
 export const CHIP_TIP = `This drawing is marked as not meant to run as a factory: nothing is worked out about running it, and its stories still play. Turn it back with "${SWITCH}", in the Design tab or the list of commands.`
 
 /** The card's heading and sentence, in the views that run. */
-export const CARD_TITLE = 'This drawing is a picture, not a factory.'
-export const CARD_SAYS = 'Nothing is worked out about running it: no load, no bottleneck, nothing to observe. The stage shows the scenario\'s first piece of work alone; its stories play in Story.'
+export const CARD_TITLE = `${A_PICTURE}.`
+export const CARD_SAYS = `Nothing is worked out about running it: no load, no bottleneck, nothing to observe. The stage shows the scenario's first piece of work alone; its ${STORIES_PLAY}`
+
+/** What Play says where it starts no run and the picture shows no loop to move: why nothing runs, and where its stories play. */
+export const PLAY_STARTS_NO_RUN = `${A_PICTURE}: Play starts no run. Its ${STORIES_PLAY}`
 
 /** The card's button: takes the mark off, one Undo step. */
 export const RUN_IT = 'Run it as a factory'

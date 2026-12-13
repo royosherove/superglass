@@ -6,8 +6,9 @@ import type { ProblemCode } from './engine/types'
 /**
  * WHAT RESTS while a drawing is marked as not meant to run as a factory (`factory.picture`, an architecture
  * drawing; src/model/notMeantToRun.ts has the mark's reader and writer): the findings about RUNNING the drawing
- * are not said and no load is worked out, at every door alike. What a story cannot do is still said (a marked
- * drawing has stories), and so is what is broken in the drawing itself.
+ * are not said and no load is worked out, at every door alike, and Play starts no run where none is on the stage.
+ * What a story cannot do is still said (a marked drawing has stories), and so is what is broken in the drawing
+ * itself.
  *
  * In a sentence anyone reads the mark is "marked as not meant to run as a factory", never the field's name
  * alone: "picture" is also what a screenshot takes.
@@ -69,6 +70,15 @@ function rests(doc: ArchDocument, finding: Pick<Finding, 'code' | 'at'>): boolea
 export function whileMarked<F extends Pick<Finding, 'code' | 'at'>>(doc: ArchDocument, findings: readonly F[]): { said: F[]; resting: F[] } {
   if (!notMeantToRun(doc)) return { said: [...findings], resting: [] }
   return { said: findings.filter((finding) => !rests(doc, finding)), resting: findings.filter((finding) => rests(doc, finding)) }
+}
+
+/**
+ * THE ONE ANSWER to "would this press of Play start the first run of a picture": true where the drawing is marked,
+ * no run is on the stage and the view in hand waits for the first press of Play before it shows one. There Play
+ * starts no run. A run that a view put on the stage as it opened plays as on every other drawing.
+ */
+export function playStartsNoRun(doc: Pick<ArchDocument, 'factory'>, runOnStage: boolean, viewWaitsForPlay: boolean): boolean {
+  return notMeantToRun(doc) && !runOnStage && viewWaitsForPlay
 }
 
 /** The operation that takes the mark off, as an agent sends it. */

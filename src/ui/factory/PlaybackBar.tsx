@@ -94,7 +94,7 @@ export function PlaybackBar() {
   const folded = fit.level >= 2
   const speedInMenu = fit.level >= 3
 
-  // Lit while the loops play alone too: no run is on the stage then, and the bar stays as it is at rest.
+  // Lit while the loops play alone too: no run is made for them, so the bar stays as it is, at rest where no run is on the stage.
   const plays = playing || loopsAlone
   const play = (
     <BarButton

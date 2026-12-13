@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- In AI factory, on a drawing marked "A picture, not a factory", Space moves the loops and starts no run: no piece
+  of work, no time and no cost come onto the drawing in Build or Phases. A picture with no loop says so in one line
+  and names the Story view, where its stories play.
 - The server and `superglass export` now refuse an SVG or PowerPoint export of a drawing whose shapes made of parts
   need more than 500 different pictures, and say what to export instead. Exporting in the app has no such limit.
 - In Basic, the colours that starting shapes give their dots now suit the canvas: on a dark canvas they are lighter

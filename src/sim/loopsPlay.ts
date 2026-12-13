@@ -12,10 +12,10 @@ import { useUI } from '../store/uiStore'
 import { wakeScene } from './runtime'
 
 /*
- * WHETHER A LOOP WOULD TRAVEL ON THE STAGE NOW: what Play asks where nothing else would play. While it plays,
- * small arrowheads travel along each loop that the stage draws, in both views
- * (../scene/homeLoops/HomeLoopsView.tsx), so a drawing of loops and no connector plays too. This file asks what
- * the scene asks, so that Play takes exactly where an arrowhead would be seen.
+ * WHETHER A LOOP WOULD TRAVEL ON THE STAGE NOW: what Play asks where nothing else would play, and on a drawing
+ * marked as a picture, where it starts no run. While it plays, small arrowheads travel along each loop that the
+ * stage draws, in both views (../scene/homeLoops/HomeLoopsView.tsx), so a drawing of loops and no connector plays
+ * too. This file asks what the scene asks, so that Play takes exactly where an arrowhead would be seen.
  */
 
 /**
@@ -62,8 +62,9 @@ export function playRefused(otherwise: string): string | null {
 }
 
 /**
- * In AI factory, whether the loops alone play: Play was pressed where no piece of work would take a step and a
- * loop would travel. No run is made for it. On a plain diagram the data flow's own Play says it (./simStore.ts).
+ * In AI factory, whether the loops alone play: Play was pressed where no piece of work would take a step, or on a
+ * drawing marked as a picture with no run on the stage, and a loop would travel. No run is made for it. On a
+ * plain diagram the data flow's own Play says it (./simStore.ts).
  */
 export const useLoopsAlone = create<{ playing: boolean }>(() => ({ playing: false }))
 
