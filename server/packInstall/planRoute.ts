@@ -208,7 +208,7 @@ const planFor = (download: FoldersNamed, dir: string): AnswerOf => ({ commit, lo
 const installFor = ({ from, download }: Shown, wanted: readonly Offered[], dir: string): AnswerOf => async ({ commit, look, plan }) => {
   const offers = stillAsShown(wanted, offersOf(look.packs, plan))
   if (offers === null) return { ...told(409, 'not-as-shown', NOT_AS_SHOWN), said: 'nothing written: not-as-shown' }
-  const { lists, stopped } = await install(dir, offers)
+  const { lists, stopped } = await install(dir, offers, { from: download, folder: download.folders[0], commit })
   const more = { from, folder: download.folders[0], commit, into: path.join(dir, PACKS_FOLDER), ...lists }
   const said = `wrote ${lists.installed.length} of ${offers.length} ${offers.length === 1 ? 'pack' : 'packs'}`
   return stopped === null ? { status: 200, body: more, said } : { ...told(409, 'not-written', stopped, more), said }

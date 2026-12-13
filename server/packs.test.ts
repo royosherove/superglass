@@ -1,5 +1,6 @@
 import fs from 'node:fs'
-import { chmod, cp, lstat, mkdir, mkdtemp, readdir, readFile, rm, stat, symlink, writeFile } from 'node:fs/promises'
+import { execFileSync } from 'node:child_process'
+import { chmod, cp, lstat, mkdir, mkdtemp, readdir, readFile, rm, stat, symlink, utimes, writeFile } from 'node:fs/promises'
 import { request } from 'node:http'
 import { syncBuiltinESMExports } from 'node:module'
 import { tmpdir } from 'node:os'
@@ -8,12 +9,17 @@ import { fileURLToPath } from 'node:url'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { NO_MANIFEST, PACK_FILES_READ, PACK_LIMITS } from '../src/extend/packs/manifest'
 import type { PackIcons, PackListing, PackRow, PackShapes } from '../src/extend/packs/manifest'
+import { ORIGIN_LIMITS, readOrigin, writeOrigin } from '../src/extend/packs/origin'
+import type { PackOrigin } from '../src/extend/packs/origin'
+import { readPackSource } from '../src/extend/packs/source'
+import type { PackSource } from '../src/extend/packs/source'
 import { readTree } from '../src/extend/packs/tree'
 import { NAME } from '../src/name.mjs'
 import { startServer } from './app'
 import type { RunningServer } from './app'
 import { lookAt } from './packInstall/look'
 import { startInstall, writePack } from './packInstall/write'
+import type { CameFrom } from './packInstall/write'
 import { makePacksFolder, readPack } from './packs'
 
 /**
@@ -107,6 +113,23 @@ async function opened(run: () => Promise<unknown>): Promise<string[]> {
     syncBuiltinESMExports()
   }
   return files
+}
+
+/** The names that are asked what they are while `run` runs, a link not followed, by their paths. */
+async function askedWhatItIs(run: () => Promise<unknown>): Promise<string[]> {
+  // The typings hold this one call of the system as a name that is never written: here it is, for the time of a row.
+  const system = fs as { lstatSync: unknown }
+  const real = fs.lstatSync
+  const names: string[] = []
+  system.lstatSync = (...asked: Parameters<typeof fs.lstatSync>) => (names.push(String(asked[0])), real(...asked))
+  syncBuiltinESMExports()
+  try {
+    await run()
+  } finally {
+    system.lstatSync = real
+    syncBuiltinESMExports()
+  }
+  return names
 }
 
 /** The address that asks a pack for some of what it brings of one kind, by their names. */
@@ -978,5 +1001,176 @@ describe('the shapes of a pack: GET /api/packs/<id>/shapes', () => {
 
   it('keeps what the small file said beside the row of a pack that is read: its author, its license and its samples too', () => {
     expect(readPack(HELLO, 'hello').said).toMatchObject({ name: 'Hello pack', author: NAME.display, license: 'MIT', samples: ['router', 'crate'] })
+  })
+})
+
+describe('where a pack came from: `from` of GET /api/packs', () => {
+  const COMMIT = '1a2b3c4d'.repeat(5)
+  const NOW = new Date('2026-12-13T08:00:00.000Z')
+  const CAME: CameFrom = { from: readPackSource('octo/shapes@main') as PackSource, folder: 'uml', commit: COMMIT }
+  const FROM = { host: 'github.com', owner: 'octo', repo: 'shapes', folder: 'uml', asked: 'main', commit: COMMIT, at: NOW.toISOString() }
+  const noteFile = (id = 'hello'): string => path.join(packs, '.origin', `${id}.json`)
+  let copies = 0
+
+  /** The example pack under this id, written by the installer: from an address where `came` says where from, else as from a folder. `picture` is drawn in place of one of its pictures. */
+  async function installed(id = 'hello', came: CameFrom | null = CAME, picture = ''): Promise<void> {
+    copies += 1
+    const folder = path.join(root, `from-${copies}`, id)
+    await cp(HELLO, folder, { recursive: true })
+    if (picture !== '') await writeFile(path.join(folder, 'icons', 'crate.svg'), picture)
+    const look = lookAt(folder)
+    if ('refused' in look) throw new Error('the copy of the example pack was not looked at')
+    expect(await writePack(startInstall(dir), look.packs[0], null, NOW, came)).toEqual({ ok: true, moved: null })
+  }
+
+  /** The note of a pack as the reader of notes takes it. */
+  async function noted(id = 'hello'): Promise<PackOrigin> {
+    const read = readOrigin(await readFile(noteFile(id), 'utf8'))
+    if (!read.ok) throw new Error(read.faults.join(' '))
+    return read.origin
+  }
+
+  /** Lays a note by hand under the name of a pack. */
+  async function layNote(text: string, id = 'hello'): Promise<void> {
+    await mkdir(path.dirname(noteFile(id)), { recursive: true })
+    await writeFile(noteFile(id), text)
+  }
+
+  const from = async (id = 'hello'): Promise<PackRow['from']> => (await pack(id)).from
+
+  it('answers the parts of the note for a pack that was installed from an address, and null for one that was copied in or installed from a folder', async () => {
+    await installed('hello')
+    await installed('plain', null)
+    await cp(HELLO, path.join(packs, 'copied'), { recursive: true })
+
+    expect(await from('hello')).toEqual(FROM)
+    expect(Object.keys((await from('hello')) ?? {})).toEqual(['host', 'owner', 'repo', 'folder', 'asked', 'commit', 'at'])
+    expect([await from('plain'), await from('copied')]).toEqual([null, null])
+    // The note changes nothing else of the row.
+    const { from: _from, mark: _mark, id: _id, ...said } = await pack('hello')
+    const { from: _none, mark: _other, id: _plain, ...plain } = await pack('plain')
+    expect(said).toEqual(plain)
+  })
+
+  it('answers null once the pack is not the one that was installed: a byte of a picture changed with its size and its times kept, a picture more, a shape less, a file that the app does not take', async () => {
+    const changes: Record<string, () => Promise<void>> = {
+      'a byte changed': async () => {
+        const file = path.join(packs, 'hello', 'icons', 'crate.svg')
+        const [bytes, was] = [await readFile(file), await stat(file)]
+        bytes[bytes.length - 3] ^= 1
+        await writeFile(file, bytes)
+        await utimes(file, was.atime, was.mtime)
+        expect((await stat(file)).size).toBe(was.size)
+        // The time is laid back to the millisecond: finer than that the system does not take one.
+        expect(Math.abs((await stat(file)).mtimeMs - was.mtimeMs)).toBeLessThan(2)
+      },
+      'a picture more': () => lay('hello/icons/more.svg'),
+      'a shape less': () => rm(path.join(packs, 'hello', 'shapes', 'router.json')),
+      'a file that is not taken': () => lay('hello/README.md', '# Hello'),
+      'a folder inside': () => mkdir(path.join(packs, 'hello', 'icons', 'more')),
+    }
+    for (const [what, change] of Object.entries(changes)) {
+      await rm(packs, { recursive: true, force: true })
+      await installed()
+      expect(await from(), what).toEqual(FROM)
+      await change()
+      expect(await from(), what).toBeNull()
+    }
+    // A name with a dot first is passed over by every reader of a pack, and by this one.
+    await rm(packs, { recursive: true, force: true })
+    await installed()
+    await lay('hello/.DS_Store', 'x')
+    expect(await from()).toEqual(FROM)
+  })
+
+  it('believes a note only where its rows are the files: not with a row more or a row less, not the note of another pack under this name, and not a note that its reader refuses', async () => {
+    await installed('hello')
+    await installed('other', { ...CAME, folder: 'other' }, SVG)
+    const note = await noted()
+    const more = { path: 'icons/ghost.svg', bytes: 1, sha256: 'ab'.repeat(32) }
+    const texts: Record<string, string | null> = {
+      'a row more': writeOrigin({ ...note, files: [...note.files, more] }),
+      'a row less': writeOrigin({ ...note, files: note.files.slice(1) }),
+      'another count of bytes': writeOrigin({ ...note, files: note.files.map((file, at) => (at === 0 ? { ...file, bytes: file.bytes + 1 } : file)) }),
+      'a later version': (await readFile(noteFile(), 'utf8')).replace('"version": 1', '"version": 2'),
+      'no JSON': '{',
+    }
+    for (const [what, text] of Object.entries(texts)) {
+      expect(text, what).not.toBeNull()
+      await layNote(text ?? '')
+      expect(await from(), what).toBeNull()
+    }
+    // The note of another pack, whole, under this pack's name: one picture of that pack is drawn otherwise.
+    await layNote(await readFile(noteFile('other'), 'utf8'))
+    expect(await from()).toBeNull()
+    expect(await from('other')).toEqual({ ...FROM, folder: 'other' })
+  })
+
+  it('takes no file of a pack for a note: a pack that was copied in with .origin/<id>.json, <id>.json, origin.json and .origin.json in its own folder, each a whole note of its files, says nothing', async () => {
+    await installed()
+    const text = await readFile(noteFile(), 'utf8')
+    await rm(path.join(packs, '.origin'), { recursive: true })
+    for (const name of ['.origin/hello.json', 'hello.json', 'origin.json', '.origin.json']) await lay(`hello/${name}`, text)
+
+    expect(await from()).toBeNull()
+    expect((await listing()).packs.map((row) => row.id)).toEqual(['hello'])
+  })
+
+  it('reads no note through a link, and none that is a link, a folder, a pipe or past its bound: the pack says nothing, and the list is answered', async () => {
+    await installed()
+    const text = await readFile(noteFile(), 'utf8')
+    const elsewhere = path.join(root, 'elsewhere')
+    await rm(elsewhere, { recursive: true, force: true })
+    await mkdir(elsewhere)
+    await writeFile(path.join(elsewhere, 'hello.json'), text)
+    const laid: Record<string, () => Promise<void>> = {
+      'packs/.origin is a link': () => symlink(elsewhere, path.join(packs, '.origin')),
+      'packs/.origin is a file': () => writeFile(path.join(packs, '.origin'), text),
+      'the note is a link': async () => (await mkdir(path.join(packs, '.origin')), await symlink(path.join(elsewhere, 'hello.json'), noteFile())),
+      'the note is a folder': async () => void (await mkdir(noteFile(), { recursive: true })),
+      'the note is a pipe': async () => (await mkdir(path.join(packs, '.origin')), void execFileSync('mkfifo', [noteFile()])),
+      'the note is past its bound': () => layNote(text.padEnd(ORIGIN_LIMITS.bytes + 1, ' ')),
+    }
+    for (const [what, lays] of Object.entries(laid)) {
+      await rm(path.join(packs, '.origin'), { recursive: true, force: true })
+      await lays()
+      const files = await opened(async () => expect(await from(), what).toBeNull())
+      expect(files.filter((file) => file.includes('.origin') || file.startsWith(elsewhere)), what).toEqual([])
+    }
+    // The same note at its bound, a plain file in a folder of its own, is believed.
+    await rm(path.join(packs, '.origin'), { recursive: true, force: true })
+    await layNote(text.padEnd(ORIGIN_LIMITS.bytes, ' '))
+    expect(await from()).toEqual(FROM)
+  })
+
+  it('asks one question more for a pack with no note and opens nothing more; opens each file of a pack with a note once; and asks no note of a folder that it does not read as a pack', async () => {
+    await installed('hello')
+    await installed('plain', null)
+    await symlink(path.join(packs, 'plain'), path.join(packs, 'linked'))
+    await layNote(await readFile(noteFile(), 'utf8'), 'linked')
+    const inPacks = (file: string): string => path.relative(packs, file)
+    const ofNotes = (names: string[]): string[] => names.map(inPacks).filter((name) => name.startsWith('.origin')).sort()
+
+    let rows: PackRow[] = []
+    const names = await askedWhatItIs(async () => void (rows = (await listing()).packs))
+    expect(rows.map((row) => [row.id, row.from === null])).toEqual([['hello', false], ['linked', true], ['plain', true]])
+    // One question for the pack with no note; for the one with a note, that question and what packs/.origin is. None for the link.
+    expect(ofNotes(names)).toEqual(['.origin', '.origin/hello.json', '.origin/plain.json'])
+
+    const files = (await opened(() => listing())).map(inPacks)
+    const taken = (await noted()).files.map((file) => file.path)
+    expect(files.filter((file) => file.startsWith('hello/')).sort()).toEqual(taken.map((file) => `hello/${file}`).sort())
+    expect(files.filter((file) => file.startsWith('.origin'))).toEqual(['.origin/hello.json'])
+    // The pack with no note: the files that a list opened before, the small file and the shapes, and no picture.
+    expect(files.filter((file) => file.startsWith('plain/')).sort()).toEqual(['plain/shapes/crate.json', 'plain/shapes/router.json', 'plain/superglass-pack.json'])
+  })
+
+  it('asks no note where one pack is asked for its pictures or its shapes, whatever lies under packs/.origin', async () => {
+    await installed()
+    const names = await askedWhatItIs(async () => {
+      expect((await icons('hello', 'crate')).map((icon) => icon.name)).toEqual(['crate'])
+      expect((await shapes('hello', 'crate')).map((shape) => shape.id)).toEqual(['crate'])
+    })
+    expect(names.filter((name) => name.includes('.origin'))).toEqual([])
   })
 })

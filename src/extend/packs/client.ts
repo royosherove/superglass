@@ -33,7 +33,7 @@ export interface Pack {
   /** Its folder's name: what its icons are asked by. */
   id: string
   name: string
-  /** The server says no more of where the pack came from (`from: null`): a person copied its folder in, or the install command wrote it. */
+  /** The server says nothing of where the pack came from (`from: null`): a person copied its folder in, it was installed from a folder of this computer, or its files are no longer the ones that were installed. */
   byHand: boolean
   /** Its icons' names, each its file's. */
   icons: string[]

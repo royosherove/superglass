@@ -635,6 +635,16 @@ describe('POST /api/pack-install installs what its own answer showed', () => {
     expect([status, body.installed, standIn.got.at(-1)?.path, standIn.got.length]).toEqual([200, ['uml'], AT_COMMIT, 2])
   })
 
+  it('keeps where the pack came from as the command keeps it: one note beside the packs, and the list of packs then answers the repository, the folder and the commit that was shown', async () => {
+    const { word, ticks } = await shown()
+    await write(word, ticks)
+    expect(fs.readdirSync(path.join(packs, '.origin'))).toEqual(['uml.json'])
+    const { body } = await send({ Host: new URL(base).host }, '', 'GET', '/api/packs').answered
+    // The install asked for the commit that the plan showed, so that commit is what was asked.
+    const from = { host: 'github.com', owner: 'octo', repo: 'shapes', folder: 'uml', asked: COMMIT, commit: COMMIT, at: expect.stringMatching(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/) }
+    expect(body.packs).toEqual([expect.objectContaining({ id: 'uml', from })])
+  })
+
   it('lists the pack afterwards as the list of packs lists one that the command wrote: under its id, with what the look showed of it and no fault', async () => {
     const { word, ticks } = await shown()
     await write(word, ticks)
@@ -861,7 +871,7 @@ describe('the file of POST /api/pack-install', () => {
   it('writes through the writer of the command and no other way: the file that installs what was shown imports of Node random bytes alone, no way out, and of the writer two functions', () => {
     const { node, outside: wayOut, taken } = reaches('server/packInstall/installShown.ts')
     expect([node, wayOut]).toEqual([['node:crypto'], 0])
-    expect(importsOf('server/packInstall/installShown.ts').filter(({ from }) => from === './write').map(({ takes }) => takes).join(' ')).toMatch(/^\W*startInstall\W+writePack\W+Planned\W*$/)
+    expect(importsOf('server/packInstall/installShown.ts').filter(({ from }) => from === './write').map(({ takes }) => takes).join(' ')).toMatch(/^\W*startInstall\W+writePack\W+CameFrom\W+Planned\W*$/)
     for (const name of ['getOutside', 'removePack', 'planInstall']) expect(taken).not.toContain(name)
   })
 

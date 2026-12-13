@@ -2,26 +2,36 @@ import { formatCount } from '../../factory/words'
 import { isMark, markWritten } from '../../model/formatMarks'
 import { jsonOf } from '../../model/line'
 import { NAME } from '../../name.mjs'
-import { capProblems, describe, isRecord } from '../format'
+import { capProblems, describe, inMarks, isRecord } from '../format'
 import { PACK_LIMITS } from './manifest'
+import type { PackFrom } from './manifest'
 import { BYTES_MOST, onADisk, readPackPath } from './packPath'
-import { isHex, readPackSource, SOURCE_SAYS, sourceSaid } from './source'
+import { isHex, readPackAddresses, readPackSource, SOURCE_SAYS, sourceSaid } from './source'
 import type { PackSource } from './source'
 
 /**
  * The note of where a pack came from: one small JSON file that the app writes BESIDE a pack it fetched, never
- * inside it. It says the repository, what was asked for, the commit that was read, when, and every file that
- * was written, with its bytes and their SHA-256.
+ * inside it. It says the repository, the folder in it, what was asked for, the commit that was read, when, and
+ * every file that was written, with its bytes and their SHA-256.
  *
  * A note can come with a workspace from somebody else, so it is read as a stranger's text:
  * - ITS BYTES ARE COUNTED BEFORE JSON'S PARSER IS HANDED IT: a text past the bound is refused unread.
  * - IT IS READ STRICTLY: a value that is not as the app writes it refuses the note, with a sentence each.
  * - ONE RULE FOR EACH PART: the repository's names and what was asked are held to the rule of an address
- *   (`readPackSource`), a file's path to the rule of what the app writes into a pack (`readPackPath`).
+ *   (`readPackSource`), the folder to the rule of a folder in one (`readPackAddresses`), a file's path to the
+ *   rule of what the app writes into a pack (`readPackPath`).
  * - WHAT IS SAID OF IT (`originSaid`) is made of the parts that passed: no word of the pack stands in it.
+ *
+ * WHERE IT LIES: `packs/.origin/<id>.json` of a workspace, one folder beside the packs. A list of packs passes
+ * over a name that begins with a dot, so that folder is never a pack, and no file inside a pack is ever a note.
  *
  * A note is somebody's word. It does not prove where the files came from.
  */
+
+/** The folder of the notes, in `packs/` of a workspace. */
+export const ORIGIN_FOLDER = '.origin'
+/** The name of a pack's note in that folder: the pack's id, which is its folder's name. */
+export const originFile = (id: string): string => `${id}.json`
 
 const ORIGIN_FORMAT = markWritten('origin')
 const ORIGIN_VERSION = 1
@@ -50,6 +60,8 @@ export interface OriginFile {
 export interface PackOrigin {
   /** The repository, and what was asked for after "@". */
   from: PackSource
+  /** The folder of the repository that the address named, its names with a slash between them. */
+  folder: string
   /** The commit that was read, by all its digits in lower case. */
   commit: string
   /** When it was read, as `Date.prototype.toISOString` writes a time. */
@@ -125,6 +137,15 @@ function sourceOf(raw: Raw, faults: string[]): PackSource | null {
   return null
 }
 
+/** The folder a note names, where an address of this repository could name it and writes it the same. */
+function folderOf(raw: Raw, { owner, repo }: PackSource, faults: string[]): string | null {
+  const folder = own(raw, 'folder')
+  const read = typeof folder === 'string' ? readPackAddresses([`${owner}/${repo}/${folder}`]) : null
+  if (read && !('refused' in read) && read.folders.length === 1 && read.folders[0] === folder) return read.folders[0]
+  faults.push(`"folder" must be a folder of the repository, written as an address names one; it is ${describe(folder)}.`)
+  return null
+}
+
 /** A row of the note's files, or the sentence that says why it is none. `seen` holds the rows before it, as a disk would hold them. */
 function fileOf(row: unknown, seen: Set<string>): OriginFile | string {
   if (!isRecord(row)) return `A row of "files" must be like { "path": "icons/crate.svg", "bytes": 440, "sha256": … }; it is ${describe(row)}.`
@@ -183,11 +204,12 @@ export function readOrigin(text: string): OriginRead {
   const faults: string[] = []
   if (version !== ORIGIN_VERSION) faults.push(`"version" must be ${ORIGIN_VERSION}; it is ${describe(version)}.`)
   const from = sourceOf(raw, faults)
+  const folder = from && folderOf(raw, from, faults)
   const commit = commitOf(raw, faults)
   const at = timeOf(raw, faults)
   const files = filesOf(own(raw, 'files'), faults)
-  if (!from || !commit || !at || faults.length > 0) return { ok: false, faults: capProblems(faults) }
-  return { ok: true, origin: { from, commit, at, files } }
+  if (!from || !folder || !commit || !at || faults.length > 0) return { ok: false, faults: capProblems(faults) }
+  return { ok: true, origin: { from, folder, commit, at, files } }
 }
 
 /**
@@ -195,16 +217,18 @@ export function readOrigin(text: string): OriginRead {
  * written that the app itself refuses, whether for a value that is not as it writes one or for its bytes.
  */
 export function writeOrigin(origin: PackOrigin): string | null {
-  const { from, commit, at, files } = origin
-  const head = JSON.stringify({ format: ORIGIN_FORMAT, version: ORIGIN_VERSION, host: from.host, owner: from.owner, repo: from.repo, asked: from.ref, commit, at }, null, 2)
-  const rows = files.map(({ path, bytes, sha256 }) => `\n    ${JSON.stringify({ path, bytes, sha256 })}`)
+  const head = JSON.stringify({ format: ORIGIN_FORMAT, version: ORIGIN_VERSION, ...partsOf(origin) }, null, 2)
+  const rows = origin.files.map(({ path, bytes, sha256 }) => `\n    ${JSON.stringify({ path, bytes, sha256 })}`)
   const text = `${head.slice(0, -'\n}'.length)},\n  "files": [${rows.join(',')}${rows.length > 0 ? '\n  ' : ''}]\n}\n`
   return readOrigin(text).ok ? text : null
 }
 
-/** Where a pack came from, in one line of the app's own words: the repository, the commit by its first digits, what was asked where that was a name, and the day. */
-export function originSaid(origin: PackOrigin): string {
-  const { from, commit, at } = origin
-  const asked = from.refIs === 'name' ? ` (asked: ${from.ref})` : ''
-  return `${sourceSaid({ ...from, ref: null, refIs: 'none' })}, commit ${commit.slice(0, 7)}${asked}, read on ${at.slice(0, 10)}`
+/** Where a note says its pack came from, under the names that the note writes: what a pack's row answers as `from`. */
+export function partsOf({ from, folder, commit, at }: PackOrigin): PackFrom {
+  return { host: from.host, owner: from.owner, repo: from.repo, folder, asked: from.ref, commit, at }
+}
+
+/** Where a pack came from, in one line of the app's own words: the repository, the folder, the commit by its first digits and the day. */
+export function originSaid({ host, owner, repo, folder, commit, at }: PackFrom): string {
+  return `From ${sourceSaid({ host, owner, repo, ref: null, refIs: 'none' })}, folder ${inMarks(folder)}, commit ${commit.slice(0, 7)}, installed on ${at.slice(0, 10)}.`
 }

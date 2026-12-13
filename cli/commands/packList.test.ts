@@ -3,8 +3,12 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { startServer } from '../../server/app'
+import { sha256Of } from '../../server/linkedCopies'
 import { PACK_LIMITS, PACK_ROWS_MOST } from '../../src/extend/packs/manifest'
 import type { PackListing } from '../../src/extend/packs/manifest'
+import { writeOrigin } from '../../src/extend/packs/origin'
+import { readPackSource } from '../../src/extend/packs/source'
+import type { PackSource } from '../../src/extend/packs/source'
 import { typedLine } from '../ask'
 import { EXIT } from '../errors'
 import { onThisComputer } from '../host/found'
@@ -217,6 +221,86 @@ describe('superglass pack list', () => {
       expect(said.code).toBe(EXIT.ok)
       expect(`${said.out}${said.err}`.length).toBeGreaterThan(100)
       expect(obeyed(`${said.out}${said.err}`)).toEqual([])
+    }
+  })
+})
+
+describe('superglass pack list says where a pack came from', () => {
+  const COMMIT = '1a2b3c4d'.repeat(5)
+  const AT = '2026-12-13T08:00:00.000Z'
+  const LINE = '  From github.com/octo/shapes, folder "uml", commit 1a2b3c4, installed on 2026-12-13.'
+  /** A workspace with the example pack under each of these names as an install writes it: the files that the app takes, and no other. */
+  async function workspaceOfInstalled(...ids: string[]): Promise<string> {
+    const workspace = fresh('ws')
+    for (const id of ids) {
+      const folder = path.join(fresh('from'), id)
+      fs.cpSync(HELLO, folder, { recursive: true })
+      expect((await pack(['install', folder, '--dir', workspace, '--yes'])).code).toBe(EXIT.ok)
+    }
+    return workspace
+  }
+
+  /** A note of this pack with a row for each file of its folder as it stands, laid by hand as it comes with a workspace of somebody else; `changed` is laid over its parts. */
+  function layNote(workspace: string, id: string, changed: Record<string, unknown> = {}): void {
+    const folder = path.join(workspace, 'packs', id)
+    const files = (fs.readdirSync(folder, { recursive: true }) as string[]).filter((name) => fs.statSync(path.join(folder, name)).isFile()).sort().map((name) => {
+      const bytes = fs.readFileSync(path.join(folder, name))
+      return { path: name.split(path.sep).join('/'), bytes: bytes.length, sha256: sha256Of(bytes) }
+    })
+    const text = writeOrigin({ from: readPackSource('octo/shapes@main') as PackSource, folder: 'uml', commit: COMMIT, at: AT, files })
+    fs.mkdirSync(path.join(workspace, 'packs', '.origin'), { recursive: true })
+    fs.writeFileSync(path.join(workspace, 'packs', '.origin', `${id}.json`), JSON.stringify({ ...(JSON.parse(text ?? '') as Record<string, unknown>), ...changed }))
+  }
+
+  const fromOf = async (workspace: string): Promise<unknown[]> => (JSON.parse((await pack(['list', '--dir', workspace, '--json'])).out) as PackListing).packs.map((row) => row.from)
+
+  it('says nothing of it for a pack of a folder of this computer, and no folder .origin stands in the workspace', async () => {
+    const workspace = fresh('ws')
+    const folder = path.join(fresh('from'), 'hello')
+    fs.cpSync(HELLO, folder, { recursive: true })
+    expect((await pack(['install', folder, '--dir', workspace, '--yes'])).code).toBe(EXIT.ok)
+
+    expect((await pack(['list', '--dir', workspace])).out.split('\n')).toEqual([`Packs in "${path.join(workspace, 'packs')}":`, HELLO_LINE])
+    expect(await fromOf(workspace)).toEqual([null])
+    expect(fs.readdirSync(path.join(workspace, 'packs'))).toEqual(['hello'])
+  })
+
+  it('says one line more under a pack whose note beside the packs has a row for each of its files, and none under a pack whose note says other bytes: so for a workspace that came from somebody else', async () => {
+    const workspace = await workspaceOfInstalled('fits', 'other')
+    layNote(workspace, 'fits')
+    layNote(workspace, 'other')
+    fs.appendFileSync(path.join(workspace, 'packs', 'other', 'icons', 'crate.svg'), ' ')
+    const stood = holds(workspace)
+
+    const ran = await pack(['list', '--dir', workspace])
+
+    expect([ran.code, ran.err]).toEqual([EXIT.ok, ''])
+    expect(ran.out.split('\n')).toEqual([`Packs in "${path.join(workspace, 'packs')}":`, HELLO_LINE.replace('"hello"', '"fits"'), LINE, HELLO_LINE.replace('"hello"', '"other"')])
+    expect(await fromOf(workspace)).toEqual([{ host: 'github.com', owner: 'octo', repo: 'shapes', folder: 'uml', asked: 'main', commit: COMMIT, at: AT }, null])
+    expect(holds(workspace)).toEqual(stood)
+  })
+
+  it('says the line under the first line of its pack, before what was left out of the pack', async () => {
+    const workspace = await workspaceOfInstalled('hello')
+    overSmall(workspace, 'hello', { surprise: true })
+    layNote(workspace, 'hello')
+    const [, head, line, ...under] = (await pack(['list', '--dir', workspace])).out.split('\n')
+    expect([head, line]).toEqual([HELLO_LINE, LINE])
+    expect(under).toEqual([expect.stringMatching(/^ {2}Left out: /)])
+  })
+
+  it('refuses a note laid by hand whose owner, repository, folder, asked or commit holds a mark of a terminal, a line break or 10,000 letters: no line, no from, and no such mark on either stream', async () => {
+    const marks = [ESCAPE, TURN, String.fromCharCode(0x2060), '\n']
+    for (const key of ['owner', 'repo', 'folder', 'asked', 'commit']) {
+      for (const value of [...marks.map((mark) => `a${mark}[2Jb`), 'a'.repeat(10_000)]) {
+        const workspace = await workspaceOfInstalled('hello')
+        layNote(workspace, 'hello', { [key]: value })
+        const [words, json] = [await pack(['list', '--dir', workspace]), await pack(['list', '--dir', workspace, '--json'])]
+        expect(words.out.split('\n'), key).toEqual([`Packs in "${path.join(workspace, 'packs')}":`, HELLO_LINE])
+        expect((JSON.parse(json.out) as PackListing).packs.map((row) => row.from), key).toEqual([null])
+        const streams = `${words.out}${words.err}${json.out}${json.err}`
+        expect([obeyed(streams), streams.includes(String.fromCharCode(0x2060)), streams.length < 5_000], key).toEqual([[], false, true])
+      }
     }
   })
 })

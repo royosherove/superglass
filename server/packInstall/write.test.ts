@@ -6,12 +6,16 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest
 import { CARD_SAYS, notWrittenAs, passedOver } from '../../src/extend/packs/card'
 import { PACK_LIMITS } from '../../src/extend/packs/manifest'
 import type { PackRow } from '../../src/extend/packs/manifest'
+import { readOrigin } from '../../src/extend/packs/origin'
+import { readPackSource } from '../../src/extend/packs/source'
+import type { PackSource } from '../../src/extend/packs/source'
 import { sha256Of } from '../linkedCopies'
 import { readPack } from '../packs'
 import { LOOK_LIMITS, lookAt } from './look'
 import type { LookedFile, LookedPack } from './look'
 import { lies } from './testing/trees'
 import { planInstall, removePack, startInstall, WRITE_SAYS, writePack } from './write'
+import type { CameFrom } from './write'
 
 /** The writer of packs: what a look showed lands whole in `packs/` of a workspace, or nothing of it does. */
 
@@ -608,5 +612,169 @@ describe('a pack is taken out of packs/ of a workspace', () => {
     // 39 folders stand now: the one that was the 41st has a row, and is a pack of this workspace.
     expect(await removePack(workspaceWith(...Array.from({ length: 2 * PACK_LIMITS.packs + 1 }, (_, index) => named(index))), named(40), yes, NOW)).toMatchObject({ ok: false, why: 'none' })
     expect(fs.readdirSync(path.join(workspace, 'packs')).filter((name) => name === named(3) || name === named(25))).toEqual([])
+  })
+})
+
+describe('a pack of an address keeps a note of where it came from, beside the packs', () => {
+  const COMMIT = '1a2b3c4d'.repeat(5)
+  const CAME: CameFrom = { from: readPackSource('octo/shapes@main') as PackSource, folder: 'packs/uml', commit: COMMIT }
+  const origin = (workspace: string): string => path.join(workspace, 'packs', '.origin')
+  const noteOf = (workspace: string, id = 'hello'): string => fs.readFileSync(path.join(origin(workspace), `${id}.json`), 'utf8')
+  const install = (workspace: string, pack: LookedPack, replaces: string | null = null, came: CameFrom | null = CAME, now = NOW) => writePack(startInstall(workspace), pack, replaces, now, came)
+  /** The one folder that packs/.removed holds. */
+  const asideOf = (workspace: string): string => {
+    const [aside, ...more] = fs.readdirSync(path.join(workspace, 'packs', '.removed'))
+    expect(more).toEqual([])
+    return path.join(workspace, 'packs', '.removed', aside)
+  }
+
+  it('writes packs/.origin/<id>.json once the pack stands: a new file of its user alone, made of the parts and the moment it was handed and of a row for each file that it wrote', async () => {
+    const [escape, turn, joiner] = [27, 0x202e, 0x2060].map((mark) => String.fromCodePoint(mark))
+    const pack = looked(copyOfHello('hello', { name: `Hostile${escape}[2J${turn}${joiner}name`, author: 'Somebody Else' }))
+    const [workspace, byFolder] = [fresh('ws'), fresh('ws')]
+
+    expect(await install(workspace, pack)).toEqual({ ok: true, moved: null })
+    expect(await write(byFolder, pack)).toEqual({ ok: true, moved: null })
+
+    expect(fs.readdirSync(path.join(workspace, 'packs')).sort()).toEqual(['.origin', 'hello'])
+    expect(fs.readdirSync(origin(workspace))).toEqual(['hello.json'])
+    expect(fs.statSync(path.join(origin(workspace), 'hello.json')).mode & 0o777).toBe(0o600)
+    const read = readOrigin(noteOf(workspace))
+    expect(read).toMatchObject({ ok: true, origin: { ...CAME, at: NOW.toISOString() } })
+    // A row for each file of the pack's folder, by the bytes that stand there; the pack's own folder is that of a folder.
+    const files = pack.files.map(({ as }) => {
+      const bytes = fs.readFileSync(path.join(workspace, 'packs', 'hello', ...as.split('/')))
+      return { path: as, bytes: bytes.length, sha256: sha256Of(bytes) }
+    })
+    expect(read.ok && read.origin.files).toEqual(files)
+    expect(lies(path.join(workspace, 'packs', 'hello'))).toEqual(lies(path.join(byFolder, 'packs', 'hello')))
+    // No word of the pack stands in the note: neither its name nor its author, and none of the marks.
+    expect(noteOf(workspace)).not.toMatch(/Hostile|Somebody|\u001b|\u202e|\u2060/)
+    for (const mark of [escape, turn, joiner]) expect(noteOf(workspace)).not.toContain(mark)
+  })
+
+  it('writes no note for a pack of a folder of this computer: packs/ holds no .origin', async () => {
+    const workspace = fresh('ws')
+    expect(await write(workspace, looked(copyOfHello()))).toEqual({ ok: true, moved: null })
+    expect(await write(workspace, looked(copyOfHello('hello', { name: 'Hello again' })), 'hello')).toMatchObject({ ok: true })
+    expect(fs.existsSync(origin(workspace))).toBe(false)
+  })
+
+  it('moves the note with the pack that is replaced into the same new folder of packs/.removed, and keeps the note of the new install in its place', async () => {
+    const workspace = fresh('ws')
+    expect((await install(workspace, looked(copyOfHello()))).ok).toBe(true)
+    const old = noteOf(workspace)
+    const later = new Date('2026-12-13T08:00:00.000Z')
+
+    const answer = await install(workspace, looked(copyOfHello('hello', { name: 'Hello again' })), 'hello', { ...CAME, commit: 'ab'.repeat(20) }, later)
+
+    const aside = asideOf(workspace)
+    expect(answer).toEqual({ ok: true, moved: path.join(aside, 'hello') })
+    expect(fs.readdirSync(aside).sort()).toEqual(['.origin', 'hello'])
+    expect(fs.readFileSync(path.join(aside, '.origin', 'hello.json'), 'utf8')).toBe(old)
+    expect(readOrigin(noteOf(workspace))).toMatchObject({ ok: true, origin: { commit: 'ab'.repeat(20), at: later.toISOString() } })
+    // An install from that folder of packs/.removed reads the pack and passes the note over.
+    const from = lookAt(aside)
+    expect(!('refused' in from) && from.packs.map((pack) => pack.row.id)).toEqual(['hello'])
+  })
+
+  it('leaves no note under an id after an install from a folder: the note of the pack that it replaces moves aside with it, and so does a note that stood there with no pack', async () => {
+    const replaced = fresh('ws')
+    expect((await install(replaced, looked(copyOfHello()))).ok).toBe(true)
+    const old = noteOf(replaced)
+    expect(await write(replaced, looked(copyOfHello('hello', { name: 'Hello again' })), 'hello')).toMatchObject({ ok: true })
+    expect(fs.readdirSync(origin(replaced))).toEqual([])
+    expect(fs.readFileSync(path.join(asideOf(replaced), '.origin', 'hello.json'), 'utf8')).toBe(old)
+
+    // A note with no pack: laid by hand, or left where a pack was taken out of packs/ by hand.
+    const alone = fresh('ws')
+    fs.mkdirSync(origin(alone), { recursive: true })
+    fs.writeFileSync(path.join(origin(alone), 'hello.json'), old)
+    expect(await write(alone, looked(copyOfHello()))).toEqual({ ok: true, moved: null })
+    expect(fs.readdirSync(origin(alone))).toEqual([])
+    expect(fs.readdirSync(asideOf(alone))).toEqual(['.origin'])
+    expect(fs.readFileSync(path.join(asideOf(alone), '.origin', 'hello.json'), 'utf8')).toBe(old)
+  })
+
+  it('moves the note of a pack that is replaced under another spelling of its name, and leaves the notes of other packs where they are', async () => {
+    const workspace = fresh('ws')
+    expect((await install(workspace, looked(copyOfHello('Hello')))).ok).toBe(true)
+    expect((await install(workspace, looked(copyOfHello('other')))).ok).toBe(true)
+    expect(fs.readdirSync(origin(workspace)).sort()).toEqual(['Hello.json', 'other.json'])
+    const other = noteOf(workspace, 'other')
+
+    expect(await install(workspace, looked(copyOfHello('hello')), 'Hello')).toMatchObject({ ok: true })
+
+    expect(fs.readdirSync(origin(workspace)).sort()).toEqual(['hello.json', 'other.json'])
+    expect(noteOf(workspace, 'other')).toBe(other)
+    expect(fs.readdirSync(path.join(asideOf(workspace), '.origin'))).toEqual(['Hello.json'])
+  })
+
+  it('takes the note along where its pack is removed, and nothing where the pack has none', async () => {
+    const workspace = fresh('ws')
+    expect((await install(workspace, looked(copyOfHello()))).ok).toBe(true)
+    const old = noteOf(workspace)
+
+    const answer = await removePack(workspace, 'hello', async () => true, NOW)
+
+    const aside = asideOf(workspace)
+    expect(answer).toEqual({ ok: true, id: 'hello', moved: path.join(aside, 'hello') })
+    expect(fs.readdirSync(origin(workspace))).toEqual([])
+    expect(fs.readFileSync(path.join(aside, '.origin', 'hello.json'), 'utf8')).toBe(old)
+
+    const byFolder = workspaceWith('hello')
+    expect(await removePack(byFolder, 'hello', async () => true, NOW)).toMatchObject({ ok: true })
+    expect(fs.readdirSync(asideOf(byFolder))).toEqual(['hello'])
+  })
+
+  it('puts the note back with the pack that stood where the last rename fails, and writes no new one', async () => {
+    const actual = await vi.importActual<typeof import('node:fs')>('node:fs')
+    const workspace = fresh('ws')
+    expect((await install(workspace, looked(copyOfHello()))).ok).toBe(true)
+    const stood = lies(workspace)
+    const old = noteOf(workspace)
+    vi.mocked(fs.renameSync).mockImplementation((from, to) => (String(from).includes('.incoming-') ? busy() : actual.renameSync(from, to)))
+    try {
+      expect(await install(workspace, looked(copyOfHello('hello', { name: 'Hello again' })), 'hello', { ...CAME, commit: 'ab'.repeat(20) })).toEqual({ ok: false, said: WRITE_SAYS.inUse })
+    } finally {
+      vi.mocked(fs.renameSync).mockImplementation(actual.renameSync)
+    }
+    expect(lies(workspace)).toEqual([...stood, 'packs/.removed/'].sort())
+    expect(noteOf(workspace)).toBe(old)
+  })
+
+  it('lets the pack stand and says that the note was not kept where packs/.origin is a link or a file, where the disk refuses the note, and where a part is not as a note writes it', async () => {
+    const actual = await vi.importActual<typeof import('node:fs')>('node:fs')
+    const elsewhere = fresh('elsewhere')
+    const notKept = { ok: true, moved: null, originNotKept: true }
+
+    const linked = fresh('ws')
+    fs.mkdirSync(path.join(linked, 'packs'))
+    fs.symlinkSync(elsewhere, origin(linked))
+    expect(await install(linked, looked(copyOfHello()))).toEqual(notKept)
+    expect(fs.readdirSync(elsewhere)).toEqual([])
+
+    const aFile = fresh('ws')
+    fs.mkdirSync(path.join(aFile, 'packs'))
+    fs.writeFileSync(origin(aFile), 'a file')
+    expect(await install(aFile, looked(copyOfHello()))).toEqual(notKept)
+    expect(fs.readFileSync(origin(aFile), 'utf8')).toBe('a file')
+
+    const refused = fresh('ws')
+    vi.mocked(fs.writeFileSync).mockImplementation((file, ...rest) => {
+      if (String(file).includes('.origin')) throw Object.assign(new Error('full'), { code: 'ENOSPC' })
+      return actual.writeFileSync(file, ...(rest as [string]))
+    })
+    try {
+      expect(await install(refused, looked(copyOfHello()))).toEqual(notKept)
+    } finally {
+      vi.mocked(fs.writeFileSync).mockImplementation(actual.writeFileSync)
+    }
+    expect(fs.readdirSync(origin(refused))).toEqual([])
+
+    const noCommit = fresh('ws')
+    expect(await install(noCommit, looked(copyOfHello()), null, { ...CAME, commit: 'HEAD' })).toEqual(notKept)
+    expect(fs.existsSync(origin(noCommit))).toBe(false)
+    for (const workspace of [linked, aFile, refused, noCommit]) expect(readPack(path.join(workspace, 'packs', 'hello'), 'hello').row.faults).toEqual([])
   })
 })

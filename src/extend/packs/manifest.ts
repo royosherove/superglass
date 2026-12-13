@@ -3,6 +3,7 @@ import { cutTo, jsonOf, oneLine } from '../../model/line'
 import { NAME, TECH } from '../../name.mjs'
 import { isShapeId } from '../../packs/shape'
 import { describe, EXTENSION_LIMITS, isRecord } from '../format'
+import type { PackSource } from './source'
 
 /**
  * A pack: a folder a person copies into `packs/` of their workspace (docs/api.md, "Packs"). Its one small
@@ -122,6 +123,21 @@ export function nameOf(said: Pick<PackSaid, 'name'>, id: string): string {
   return said.name || cutTo(seenLine(id), PACK_LIMITS.name)
 }
 
+/** Where a pack came from, as the note that an install from an address keeps beside the packs says it. */
+export interface PackFrom {
+  host: PackSource['host']
+  owner: string
+  repo: string
+  /** The folder of the repository that the address named. */
+  folder: string
+  /** What the address named after "@": a branch, a tag or a commit; null where it named none. */
+  asked: string | null
+  /** The commit that was read, by all its digits. */
+  commit: string
+  /** When it was installed, as `Date.prototype.toISOString` writes a time. */
+  at: string
+}
+
 /** One pack, as `GET /api/packs` answers it. */
 export interface PackRow {
   /** Its folder's name. */
@@ -129,8 +145,8 @@ export interface PackRow {
   name: string
   about: string
   release: string
-  /** Where it came from; null for a pack whose folder a person copied in or the install command wrote. */
-  from: null
+  /** Where it came from; null for a pack that was copied in or installed from a folder, and for one whose files are no longer the ones that were installed. */
+  from: PackFrom | null
   /** Moves when a file of the pack changes. */
   mark: string
   /** The names of its pictures: `GET /api/packs/<id>/icons?name=` hands their text. */

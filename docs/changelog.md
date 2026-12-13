@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `superglass pack list` now says where a pack came from when you installed it from a GitHub address: the
+  repository, the folder, the commit and the day. With `--json` the same is in the pack's `from`.
 - In the example "A bike share in three levels" under "C4", the containers inside Bike share now stand on two
   layers: the rider's app, the workshop page and the dock on "On devices", over the gateway, the queue, the two
   services and the database on "In the cloud". Open Bike share and press 3 for the 3D view to see the two

@@ -5,8 +5,8 @@ import type { Looked } from '../../server/packInstall/look'
 import { NOT_TRIED, addressOf, lookAtAddress, namesFolders, noFolderSaid } from '../../server/packInstall/lookAddress'
 import type { DownloadRefusal } from '../../server/packInstall/lookAddress'
 import { planInstall, removePack, startInstall, writePack } from '../../server/packInstall/write'
-import type { Planned, ShownPack } from '../../server/packInstall/write'
-import { PACKS_FOLDER, readPack, readStanding, standingIn } from '../../server/packs'
+import type { CameFrom, Planned, ShownPack } from '../../server/packInstall/write'
+import { PACKS_FOLDER, readListed, readPack, readStanding, standingIn } from '../../server/packs'
 import type { ReadPack } from '../../server/packs'
 import { copiedPackPage } from '../../src/api/copiedPackPage'
 import type { PageShape } from '../../src/api/copiedPackPage'
@@ -18,6 +18,8 @@ import type { PackCard } from '../../src/extend/packs/card'
 import { counted, foldersPassedSaid } from '../../src/extend/packs/leftSays'
 import { COPIED_SHAPE_LISTS } from '../../src/extend/packs/lists'
 import { PACK_LIMITS, PACK_ROWS_MOST } from '../../src/extend/packs/manifest'
+import type { PackRow } from '../../src/extend/packs/manifest'
+import { originSaid } from '../../src/extend/packs/origin'
 import { onADisk } from '../../src/extend/packs/packPath'
 import { readPackAddresses, sourceSaid } from '../../src/extend/packs/source'
 import type { AddressRule } from '../../src/extend/packs/source'
@@ -51,9 +53,12 @@ import { expandHome, resolveWhere } from '../where'
  * network: one request for the zip of the repository however many folders are named (`lookAtAddress`), after
  * every refusal that needs none, and never for a name that stands in the folder where the command runs. The zip
  * stays in memory, and what is shown, asked and written goes the road of a folder: one list, one question.
+ * Each pack that is written keeps where it came from: the writer is handed the repository, the folder and the
+ * commit as the reader of addresses and the look answered them, and writes the note beside the packs.
  *
  * `superglass pack list`: the packs in `packs/` of the workspace, a line each, as the app's own list reads
- * them. Nothing is written.
+ * them, and under a pack that was installed from an address one line that says where it came from, while its
+ * files are the ones that were installed (`readListed`). Nothing is written.
  *
  * `superglass pack remove <id>`: one question, as an install asks it, then the pack's folder moved whole into
  * `packs/.removed` of the workspace (`removePack`). Nothing is deleted. The id is a name of that list: any other
@@ -182,6 +187,8 @@ const INSTALL_SAYS = {
   noTerminal: noTerminalSays('installed', 'install'),
   allStand: 'Nothing to install: every pack is installed already.',
   installed: (id: string): string => `Installed ${describe(id)}.`,
+  /** The pack stands, and the note of where it came from could not be written. */
+  originNotKept: '  Where it came from was not kept: the list of packs will not say it.',
   replaced: (where: string): string => `  The pack it replaced is now in ${pathInMarks(where)}.`,
   failed: (id: string, why: string): string => `${describe(id)} was not installed: ${why}`,
   notTried: (ids: readonly string[]): string => `Not tried after it: ${ids.map(describe).join(', ')}.`,
@@ -242,8 +249,8 @@ function planSaid(pack: ShownPack, planned: Planned, replace: boolean): string |
 
 /** Where the packs of one install come from. */
 interface Source {
-  /** What was looked at: one folder, or each folder that was named, in the order of the list. `under` is the line over a folder's packs where there are several. */
-  parts: readonly { look: Looked<ShownPack>; under?: string }[]
+  /** What was looked at: one folder, or each folder that was named, in the order of the list. `under` is the line over a folder's packs where there are several, and `cameFrom` where the packs of a folder of a repository came from. */
+  parts: readonly { look: Looked<ShownPack>; under?: string; cameFrom?: CameFrom }[]
   /** The line over the list. */
   head: string
   /** What `--json` says of where the packs come from. */
@@ -314,7 +321,7 @@ async function fromAddress(ctx: Context, typed: readonly string[]): Promise<Sour
   // The commit is the zip's word: it is written into a line only where the reader of addresses takes it for the 40 digits of a commit.
   const pinned = readPackAddresses(folders.map((folder) => addressOf({ ...download, ref: answer.commit }, folder)))
   return {
-    parts: answer.looks.map((look, at) => ({ look, ...(several && { under: INSTALL_SAYS.folder(folders[at]) }) })),
+    parts: answer.looks.map((look, at) => ({ look, cameFrom: { from: download, folder: folders[at], commit: answer.commit }, ...(several && { under: INSTALL_SAYS.folder(folders[at]) }) })),
     head: several ? INSTALL_SAYS.fromAddresses(repository, answer.commit) : INSTALL_SAYS.fromAddress(repository, folders[0], answer.commit),
     from: { from: folders.map((folder) => addressOf(download, folder)).join(' '), commit: answer.commit },
     workspace,
@@ -397,7 +404,9 @@ async function install(ctx: Context, args: Parsed, words: readonly string[]): Pr
   const last: string[] = []
   for (const [at, { pack, planned }] of toWrite.entries()) {
     const { id } = pack.row
-    const written = await writePack(installing, pack, planned.does === 'replace' ? planned.replaces : null)
+    // A pack of an address keeps where it came from: the folder that was named for the look that holds it.
+    const cameFrom = parts.find(({ look }) => look.packs.includes(pack))?.cameFrom ?? null
+    const written = await writePack(installing, pack, planned.does === 'replace' ? planned.replaces : null, new Date(), cameFrom)
     if (!written.ok) {
       const after = toWrite.slice(at + 1).map((left) => left.pack.row.id)
       notInstalled.push({ id, why: written.said }, ...after.map((left) => ({ id: left, why: INSTALL_SAYS.afterFailure })))
@@ -405,7 +414,7 @@ async function install(ctx: Context, args: Parsed, words: readonly string[]): Pr
     }
     installed.push(id)
     if (written.moved !== null) replaced.push({ id, to: written.moved })
-    last.push(INSTALL_SAYS.installed(id), ...(written.moved === null ? [] : [INSTALL_SAYS.replaced(written.moved)]))
+    last.push(INSTALL_SAYS.installed(id), ...(written.moved === null ? [] : [INSTALL_SAYS.replaced(written.moved)]), ...(written.originNotKept ? [INSTALL_SAYS.originNotKept] : []))
   }
   // A folder that was passed over because nobody can be shown its name ends the command 4, unless --only named the packs: the reason is said once more, last.
   const unseen = args.values.only === undefined ? parts.reduce((sum, { look }) => sum + look.unseen, 0) : 0
@@ -419,14 +428,15 @@ const LIST_SAYS = {
 } as const
 
 /**
- * A pack of a workspace as the list says it: the first line of its card with what it brings. Under it, as its
- * card says them: what was left out of it; of a pack that the app does not read, why.
+ * A pack of a workspace as the list says it: the first line of its card with what it brings. Under it: where
+ * it came from, for a pack that was installed from an address; then, as its card says them, what was left out
+ * of it; of a pack that the app does not read, why.
  */
-function listed(card: PackCard): string[] {
+function listed(card: PackCard, from: PackRow['from']): string[] {
   const [head, ...under] = cardLines(card)
   if (card.faults.length > 0) return [head, ...under]
   // A card ends with what was left out, a line each.
-  return [`${head}, ${counted(card.shapes, 'shape')} and ${counted(card.icons, 'picture')}`, ...under.slice(under.length - card.left.length)]
+  return [`${head}, ${counted(card.shapes, 'shape')} and ${counted(card.icons, 'picture')}`, ...(from === null ? [] : [`  ${originSaid(from)}`]), ...under.slice(under.length - card.left.length)]
 }
 
 /** The packs of the workspace, read as `GET /api/packs` reads them: its rows are the JSON, and their cards the lines. */
@@ -434,10 +444,10 @@ async function list(ctx: Context, typed: string | undefined): Promise<Outcome> {
   if (typed !== undefined) usage('"pack list" takes nothing after it: it lists the packs of the workspace.')
   const folder = path.join(await workspaceHere(ctx), PACKS_FOLDER)
   const { packs, left, unread, beyond } = standingIn(folder)
-  const read = packs.map((standing) => readStanding(folder, standing))
+  const read = packs.map((standing) => readListed(folder, standing))
   const json = { folder, packs: read.map((pack) => pack.row), left, unread }
   if (unread !== null) return { json, text: unread, exit: EXIT.failed }
-  const lines = read.length === 0 ? [LIST_SAYS.none(folder)] : [LIST_SAYS.in(folder), ...read.flatMap((pack) => listed(cardOf(pack)))]
+  const lines = read.length === 0 ? [LIST_SAYS.none(folder)] : [LIST_SAYS.in(folder), ...read.flatMap((pack) => listed(cardOf(pack), pack.row.from))]
   return { json, text: [...lines, ...left, ...(beyond > 0 ? [LIST_SAYS.beyond(beyond)] : [])].join('\n'), exit: EXIT.ok }
 }
 
@@ -521,7 +531,9 @@ folder of a repository on GitHub, and lists or removes the packs of a workspace.
                          repository, an address each. It downloads the repository once, as one zip file, and
                          installs only the folders you name. It needs no git.
   list                   prints the packs in packs/ of the workspace, a line each: the pack's id, its name and
-                         release, and how many shapes and pictures it brings. Nothing is written.
+                         release, and how many shapes and pictures it brings. Under a pack that you installed
+                         from a GitHub address: the repository, the folder, the commit and the day. Nothing
+                         is written.
   remove <id>            asks once, then moves the pack out of packs/ into packs/.removed/. It is never deleted.
 
 <folder> is the folder of one pack, or a folder that holds several. For install, start its path with ./, / or ~

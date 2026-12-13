@@ -1,7 +1,7 @@
 import * as fs from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { startServer } from '../../server/app'
 import { MOST_BYTES } from '../../server/outside'
 import { startStandIn } from '../../server/outsideStandIn'
@@ -9,7 +9,10 @@ import type { StandIn } from '../../server/outsideStandIn'
 import { treeOf } from '../../server/packInstall/testing/trees'
 import { variableWritten } from '../../src/api/variables.mjs'
 import { ARCHIVE_SAYS } from '../../src/extend/packs/archive'
-import { readPackAddresses } from '../../src/extend/packs/source'
+import { readOrigin, writeOrigin } from '../../src/extend/packs/origin'
+import type { PackOrigin } from '../../src/extend/packs/origin'
+import { readPackAddresses, readPackSource } from '../../src/extend/packs/source'
+import type { PackSource } from '../../src/extend/packs/source'
 import { NAME, TECH } from '../../src/name.mjs'
 import { COMMIT, repositoryZip } from '../../src/solid/model/testing/repositoryZip'
 import type { Held } from '../../src/solid/model/testing/repositoryZip'
@@ -122,11 +125,14 @@ interface Ran {
 }
 
 /** Runs `pack install` with these arguments; `typed` is the line of a person at a terminal, and without it nobody can be asked. */
-async function install(args: string[], typed?: string, cwd = here, env: NodeJS.ProcessEnv = {}): Promise<Ran> {
+const install = (args: string[], typed?: string, cwd = here, env: NodeJS.ProcessEnv = {}): Promise<Ran> => pack(['install', ...args], typed, cwd, env)
+
+/** Runs `pack` with these words, as `install` runs its own. */
+async function pack(words: string[], typed?: string, cwd = here, env: NodeJS.ProcessEnv = {}): Promise<Ran> {
   const said: string[] = []
   if (typed !== undefined) vi.mocked(typedLine).mockResolvedValueOnce(typed)
   const io: Io = { out: (text) => said.push(`out ${text}`), err: (text) => said.push(`err ${text}`), outBytes: () => undefined, readStdin: async () => 'y\n', env, cwd, home, ...(typed !== undefined && { inIsTerminal: true, errIsTerminal: true }) }
-  const code = await run(['pack', 'install', ...args], io)
+  const code = await run(['pack', ...words], io)
   const of = (stream: string): string => said.filter((text) => text.startsWith(stream)).map((text) => text.slice(4)).join('\n')
   return { code, out: of('out'), err: of('err'), said }
 }
@@ -145,6 +151,16 @@ async function withApp<T>(body: (app: { url: string; dir: string; held: string[]
   } finally {
     await server.close()
   }
+}
+
+/** The packs that stand in a workspace, by their folders' names in their order: what `packs/` holds but for the folder of the notes of where packs came from. */
+const packsIn = (workspace: string): string[] => fs.readdirSync(path.join(workspace, 'packs')).filter((name) => name !== '.origin').sort()
+
+/** The note of where a pack of a workspace came from, as its reader takes it. */
+function noteOf(workspace: string, id = 'uml'): PackOrigin {
+  const read = readOrigin(fs.readFileSync(path.join(workspace, 'packs', '.origin', `${id}.json`), 'utf8'))
+  if (!read.ok) throw new Error(read.faults.join(' '))
+  return read.origin
 }
 
 /** A workspace in which the example pack stands under each of these ids, installed from a folder. */
@@ -172,8 +188,10 @@ describe('superglass pack install <address>', () => {
     expect(ran.said[2]).toBe(`err Install this pack into "${path.join(workspace, 'packs')}"?\nType y and Enter (anything else: nothing is installed).`)
     expect(lines.slice(-2)).toEqual(['Installed "uml".', '1 pack installed. If the app is open, go back to its window: it shows the pack.'])
 
-    // Name by name and byte by byte what an install of the same files from a folder writes.
-    expect(lies(path.join(workspace, 'packs'))).toEqual(lies(path.join(await workspaceWith('uml'), 'packs')))
+    // Name by name and byte by byte what an install of the same files from a folder writes, and beside the pack the note of where it came from.
+    const byFolder = path.join(await workspaceWith('uml'), 'packs')
+    expect(lies(path.join(workspace, 'packs')).filter((name) => !name.startsWith('.origin'))).toEqual(lies(byFolder))
+    expect([fs.readdirSync(path.join(workspace, 'packs', '.origin')), fs.existsSync(path.join(byFolder, '.origin'))]).toEqual([['uml.json'], false])
     expect(lies(path.join(workspace, 'packs', 'uml'))).toEqual(lies(HELLO))
   })
 
@@ -244,7 +262,7 @@ describe('superglass pack install <address>', () => {
     await serveRepository({ hello: treeOf(HELLO) })
     const elsewhere = await install(['examples/packs/hello', '--dir', workspace, '--yes'])
     expect([elsewhere.code, standIn.got.map((got) => got.path)]).toEqual([EXIT.ok, ['/examples/packs/zip/HEAD']])
-    expect(fs.readdirSync(path.join(workspace, 'packs'))).toEqual(['hello'])
+    expect(packsIn(workspace)).toEqual(['hello'])
   })
 
   it.each<[string, string[], number, string]>([
@@ -355,10 +373,10 @@ describe('superglass pack install <address>', () => {
     await serveRepository({ packs: { a: treeOf(HELLO), b: treeOf(HELLO), c: treeOf(HELLO) } })
     const workspace = fresh('ws')
     const one = await install(['octo/shapes/packs@main', '--dir', workspace, '--yes', '--only', 'b'])
-    expect([one.code, fs.readdirSync(path.join(workspace, 'packs'))]).toEqual([EXIT.ok, ['b']])
+    expect([one.code, packsIn(workspace)]).toEqual([EXIT.ok, ['b']])
     const unknown = await install(['octo/shapes/packs@main', '--dir', workspace, '--yes', '--only', 'a,../b'])
     expect([unknown.code, unknown.err.replaceAll('\\"', '"').includes('This folder holds no pack "../b". It holds: "a", "b", "c".')]).toEqual([EXIT.notFound, true])
-    expect(fs.readdirSync(path.join(workspace, 'packs'))).toEqual(['b'])
+    expect(packsIn(workspace)).toEqual(['b'])
   })
 
   it('says with --json the address as it can be typed again and the commit with all its digits, beside what it says for a folder', async () => {
@@ -414,7 +432,9 @@ describe('superglass pack install <address>', () => {
     expect(atTheMargin(list)).toEqual(['Folder "sets":', CARD('er'), CARD('flow'), 'Folder "uml":', CARD('uml'), 'Folder "bpmn":', CARD('bpmn')])
     expect(ran.said[2]).toBe(`err Install these 4 packs into "${path.join(workspace, 'packs')}"?\nType y and Enter (anything else: nothing is installed).`)
     expect(ran.said[3].slice(4).split('\n')).toEqual(['Installed "er".', 'Installed "flow".', 'Installed "uml".', 'Installed "bpmn".', '4 packs installed. If the app is open, go back to its window: it shows the packs.'])
-    expect(lies(path.join(workspace, 'packs'))).toEqual(lies(path.join(await workspaceWith('bpmn', 'er', 'flow', 'uml'), 'packs')))
+    expect(lies(path.join(workspace, 'packs')).filter((name) => !name.startsWith('.origin'))).toEqual(lies(path.join(await workspaceWith('bpmn', 'er', 'flow', 'uml'), 'packs')))
+    // Each pack keeps the folder that was named for it: a pack of a folder of packs, that folder.
+    expect(['bpmn', 'er', 'flow', 'uml'].map((id) => noteOf(workspace, id).folder)).toEqual(['bpmn', 'sets', 'sets', 'uml'])
   })
 
   it.each<[string, string[], number]>([
@@ -482,7 +502,7 @@ describe('superglass pack install <address>', () => {
 
     const two = await install([...typed, '--only', 'bpmn,er'])
     expect([two.code, atTheMargin(two.said[1].slice(4))]).toEqual([EXIT.ok, ['Folder "sets":', CARD('er'), 'Folder "bpmn":', CARD('bpmn')]])
-    expect(fs.readdirSync(path.join(workspace, 'packs')).sort()).toEqual(['bpmn', 'er'])
+    expect(packsIn(workspace)).toEqual(['bpmn', 'er'])
   })
 
   it('takes a pack once where two folders that were named each hold one of its name, and says under the second which folder took it', async () => {
@@ -490,7 +510,7 @@ describe('superglass pack install <address>', () => {
     const workspace = fresh('ws')
     const ran = await install(['octo/shapes/uml@main', 'octo/shapes/sets@main', '--dir', workspace, '--yes'])
     expect(ran.out).toContain('Another folder that was named holds a pack "uml", which a disk keeps under the same name, so this pack is not taken.')
-    expect([ran.code, fs.readdirSync(path.join(workspace, 'packs'))]).toEqual([EXIT.refused, ['uml']])
+    expect([ran.code, packsIn(workspace)]).toEqual([EXIT.refused, ['uml']])
   })
 
   it('says the addresses of several folders in --json as they can be typed again, with one blank between them, and the commit', async () => {
@@ -516,7 +536,7 @@ describe('superglass pack install <address>', () => {
       expect([requests(), outside.handed.length, lies(app.dir)]).toEqual([ONE_REQUEST, 1, app.held])
 
       const ran = await install(words, undefined, here, app.found)
-      expect([ran.code, fs.readdirSync(path.join(app.dir, 'packs')).sort(), standIn.got.at(-1)?.path]).toEqual([EXIT.ok, ['er', 'flow', 'uml'], `/octo/shapes/zip/${COMMIT}`])
+      expect([ran.code, packsIn(app.dir), standIn.got.at(-1)?.path]).toEqual([EXIT.ok, ['er', 'flow', 'uml'], `/octo/shapes/zip/${COMMIT}`])
     })
   })
 
@@ -560,7 +580,7 @@ describe('superglass pack install <address>', () => {
     expect([nobody.code, shown(nobody.out), nobody.out.split('\n').slice(-2), lies(workspace)]).toEqual([EXIT.refused, [CARD('er')], ['Nothing was installed: there is no terminal to ask at.', 'Run it again with --yes to install without the question.'], []])
     const ran = await install(typed(addresses, workspace), 'y')
     expect(ran.said[2]).toBe(`err Install this pack into "${path.join(workspace, 'packs')}"?\nType y and Enter (anything else: nothing is installed).`)
-    expect([ran.code, shown(ran.said[1].slice(4)), fs.readdirSync(path.join(workspace, 'packs')), standIn.got.at(-1)?.path]).toEqual([EXIT.ok, [CARD('er')], ['er'], `/octo/shapes/zip/${COMMIT}`])
+    expect([ran.code, shown(ran.said[1].slice(4)), packsIn(workspace), standIn.got.at(-1)?.path]).toEqual([EXIT.ok, [CARD('er')], ['er'], `/octo/shapes/zip/${COMMIT}`])
   })
 
   it('says the line or the sentence only where an install would write a pack and the zip names a commit of 40 digits, the line with --replace where it was given, and --json says nothing of either', async () => {
@@ -610,7 +630,7 @@ describe('superglass pack install <address>', () => {
     await serveRepository({ sets: { alpha: treeOf(HELLO), '.hidden': treeOf(HELLO), [`two${escape}[2Jlines`]: treeOf(HELLO) } })
     const workspace = fresh('ws')
     const ran = await install(['octo/shapes/sets@main', '--dir', workspace, '--yes'])
-    expect([ran.code, ran.out.includes('2 folders were passed over: a name that begins with a dot, or that cannot be said on one line, is not read as a pack.'), `${ran.out}${ran.err}`.includes(escape), fs.readdirSync(path.join(workspace, 'packs'))]).toEqual([EXIT.refused, true, false, ['alpha']])
+    expect([ran.code, ran.out.includes('2 folders were passed over: a name that begins with a dot, or that cannot be said on one line, is not read as a pack.'), `${ran.out}${ran.err}`.includes(escape), packsIn(workspace)]).toEqual([EXIT.refused, true, false, ['alpha']])
   })
 
   it('says last, on standard error, why it ends 4 after it installed packs where a folder was passed over for a name that cannot be shown: not with --json, after a dry run, with --only, or for a name that begins with a dot', async () => {
@@ -654,14 +674,14 @@ describe('superglass pack install <address>', () => {
     expect(onCards).toEqual([`"a\\u200db"`, `"b'id'"`, `"${'m'.repeat(40)}\u2026"`, `"${'n'.repeat(38)}"`])
     expect(onLines).toEqual(onCards)
     // The list holds neither mark as it is, and each pack is written under its own name.
-    expect([[...ran.said[1]].filter((sign) => sign === tick || sign === joiner), fs.readdirSync(path.join(workspace, 'packs')).sort()]).toEqual([[], [...ids].sort()])
+    expect([[...ran.said[1]].filter((sign) => sign === tick || sign === joiner), packsIn(workspace)]).toEqual([[], [...ids].sort()])
   })
 
   it('says of a pack of an address whose name a pack that comes with the app has too that it is installed beside that one', async () => {
     await serveRepository({ cloud: treeOf(HELLO) })
     const workspace = fresh('ws')
     const ran = await install(['octo/shapes/cloud', '--dir', workspace, '--yes'])
-    expect([ran.code, ran.said[1].split('\n').at(-1), fs.readdirSync(path.join(workspace, 'packs'))]).toEqual([EXIT.ok, `  ${NAME.display} comes with a pack "cloud" of its own. This one is installed beside it, in packs/, and changes nothing of it.`, ['cloud']])
+    expect([ran.code, ran.said[1].split('\n').at(-1), packsIn(workspace)]).toEqual([EXIT.ok, `  ${NAME.display} comes with a pack "cloud" of its own. This one is installed beside it, in packs/, and changes nothing of it.`, ['cloud']])
   })
 
   it('gives one example in its help, docs/cli.md, the README and the changelog: the folder uml of the repository of extra shapes, which it installs', async () => {
@@ -691,10 +711,10 @@ describe('superglass pack install <address>', () => {
     await serveRepository({ uml: treeOf(HELLO), bpmn: treeOf(HELLO) })
     const workspace = fresh('ws')
     const ran = await install([...line.split(' '), '--dir', workspace, '--yes'])
-    expect([ran.code, fs.readdirSync(path.join(workspace, 'packs')).sort(), standIn.got.length, outside.handed.length]).toEqual([EXIT.ok, ['bpmn', 'uml'], 1, 1])
+    expect([ran.code, packsIn(workspace), standIn.got.length, outside.handed.length]).toEqual([EXIT.ok, ['bpmn', 'uml'], 1, 1])
   })
 
-  it('writes into the workspace of the app that answers on this computer, whose list of packs then holds the pack, and says nothing of where it came from', async () => {
+  it('writes into the workspace of the app that answers on this computer, whose list of packs then holds the pack and says where it came from', async () => {
     const dir = fresh('served')
     const appDir = fresh('app')
     fs.writeFileSync(path.join(appDir, 'index.html'), '<!doctype html><title>test app</title>')
@@ -703,9 +723,157 @@ describe('superglass pack install <address>', () => {
       const ran = await install([UML, '--server', server.url, '--yes'])
       expect([ran.code, requests()]).toEqual([EXIT.ok, ONE_REQUEST])
       const listed = (await (await fetch(`${server.url}/api/packs`)).json()) as { packs: { id: string; shapes: string[]; from: unknown }[] }
-      expect(listed.packs.map(({ id, shapes, from }) => ({ id, shapes, from }))).toEqual([{ id: 'uml', shapes: ['crate', 'router'], from: null }])
+      const from = { host: 'github.com', owner: 'octo', repo: 'shapes', folder: 'uml', asked: 'main', commit: COMMIT, at: expect.stringMatching(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/) }
+      expect(listed.packs.map(({ id, shapes, from }) => ({ id, shapes, from }))).toEqual([{ id: 'uml', shapes: ['crate', 'router'], from }])
     } finally {
       await server.close()
     }
+  })
+})
+
+describe('superglass pack install <address> keeps where a pack came from', () => {
+  const NOW = new Date('2026-12-13T08:00:00.000Z')
+  const OTHER = 'ab'.repeat(20)
+  const CARD = '"uml": "Hello pack", release "1.0.0", 2 shapes and 3 pictures'
+  const LINE = (commit = COMMIT): string => `  From github.com/octo/shapes, folder "uml", commit ${commit.slice(0, 7)}, installed on 2026-12-13.`
+  const NOT_KEPT = '  Where it came from was not kept: the list of packs will not say it.'
+  const origin = (workspace: string): string => path.join(workspace, 'packs', '.origin')
+  /** The lines of `pack list` under the line that names the folder. */
+  const listed = async (workspace: string): Promise<string[]> => (await pack(['list', '--dir', workspace])).out.split('\n').slice(1)
+  /** A workspace in which the pack of the address stands, installed at the moment of these rows. */
+  async function installed(): Promise<string> {
+    const workspace = fresh('ws')
+    expect((await install([UML, '--dir', workspace, '--yes'])).code).toBe(EXIT.ok)
+    return workspace
+  }
+  /** The one folder that packs/.removed of a workspace holds. */
+  function asideOf(workspace: string): string {
+    const [aside, ...more] = fs.readdirSync(path.join(workspace, 'packs', '.removed'))
+    expect(more).toEqual([])
+    return path.join(workspace, 'packs', '.removed', aside)
+  }
+
+  // The day of the note is the day of the install: these rows hand the moment and wait on no clock.
+  beforeEach(() => void vi.useFakeTimers({ toFake: ['Date'], now: NOW }))
+  afterEach(() => void vi.useRealTimers())
+
+  it('writes one small note beside the pack, a file of its user alone: pack list then says one line more under the pack, and --json the same parts in from', async () => {
+    const workspace = await installed()
+
+    const said = await pack(['list', '--dir', workspace])
+    expect([said.code, said.err]).toEqual([EXIT.ok, ''])
+    expect(said.out.split('\n')).toEqual([`Packs in "${path.join(workspace, 'packs')}":`, CARD, LINE()])
+    const rows = (JSON.parse((await pack(['list', '--dir', workspace, '--json'])).out) as { packs: { from: unknown }[] }).packs
+    expect(rows.map((row) => row.from)).toEqual([{ host: 'github.com', owner: 'octo', repo: 'shapes', folder: 'uml', asked: 'main', commit: COMMIT, at: NOW.toISOString() }])
+
+    expect(fs.readdirSync(path.join(workspace, 'packs')).sort()).toEqual(['.origin', 'uml'])
+    expect(fs.statSync(path.join(origin(workspace), 'uml.json')).mode & 0o777).toBe(0o600)
+    // A row for each file that stands in the pack's folder, and for no other.
+    const files = (fs.readdirSync(path.join(workspace, 'packs', 'uml'), { recursive: true }) as string[]).filter((name) => fs.statSync(path.join(workspace, 'packs', 'uml', name)).isFile())
+    expect(noteOf(workspace).files.map((file) => file.path).sort()).toEqual(files.map((name) => name.split(path.sep).join('/')).sort())
+  })
+
+  it('says the line only while the pack is the one that was installed: not once a byte of a shape is changed or a file is added, and again when the folder is as it was', async () => {
+    const workspace = await installed()
+    const shape = path.join(workspace, 'packs', 'uml', 'shapes', 'crate.json')
+    const was = fs.readFileSync(shape)
+
+    fs.writeFileSync(shape, Buffer.concat([was, Buffer.from(' ')]))
+    expect(await listed(workspace)).toEqual([CARD])
+    fs.writeFileSync(shape, was)
+    expect(await listed(workspace)).toEqual([CARD, LINE()])
+    fs.writeFileSync(path.join(workspace, 'packs', 'uml', 'icons', 'more.svg'), SVG)
+    expect(await listed(workspace)).toEqual([CARD.replace('3 pictures', '4 pictures')])
+    fs.unlinkSync(path.join(workspace, 'packs', 'uml', 'icons', 'more.svg'))
+    expect(await listed(workspace)).toEqual([CARD, LINE()])
+  })
+
+  it('writes the new note where --replace installs another commit of the address, and moves the old note into packs/.removed beside the old pack', async () => {
+    const workspace = await installed()
+    const tree = treeOf(HELLO)
+    await serveRepository({ uml: { ...tree, icons: { ...(tree.icons as Held), 'more.svg': SVG } } }, OTHER)
+
+    expect((await install([UML, '--dir', workspace, '--replace', '--yes'])).code).toBe(EXIT.ok)
+
+    expect(await listed(workspace)).toEqual([CARD.replace('3 pictures', '4 pictures'), LINE(OTHER)])
+    const aside = asideOf(workspace)
+    expect(fs.readdirSync(aside).sort()).toEqual(['.origin', 'uml'])
+    const old = readOrigin(fs.readFileSync(path.join(aside, '.origin', 'uml.json'), 'utf8'))
+    expect(old.ok && old.origin.commit).toBe(COMMIT)
+    expect(fs.readdirSync(origin(workspace))).toEqual(['uml.json'])
+  })
+
+  it('leaves no note under the id after --replace from a folder and after pack remove: the list says no line, also of the pack that an install brings back from packs/.removed', async () => {
+    const replaced = await installed()
+    const folder = path.join(fresh('from'), 'uml')
+    fs.cpSync(HELLO, folder, { recursive: true })
+    fs.writeFileSync(path.join(folder, 'icons', 'more.svg'), SVG)
+    expect((await install([folder, '--dir', replaced, '--replace', '--yes'])).code).toBe(EXIT.ok)
+    expect(fs.readdirSync(origin(replaced))).toEqual([])
+    expect(await listed(replaced)).toEqual([CARD.replace('3 pictures', '4 pictures')])
+    expect(fs.readdirSync(path.join(asideOf(replaced), '.origin'))).toEqual(['uml.json'])
+
+    const removed = await installed()
+    const answer = JSON.parse((await pack(['remove', 'uml', '--dir', removed, '--yes', '--json'])).out) as { removed: string }
+    expect(fs.readdirSync(origin(removed))).toEqual([])
+    expect(fs.readdirSync(path.dirname(answer.removed)).sort()).toEqual(['.origin', 'uml'])
+    expect((await install([answer.removed, '--dir', removed, '--yes'])).code).toBe(EXIT.ok)
+    expect(await listed(removed)).toEqual([CARD])
+    expect(fs.readdirSync(origin(removed))).toEqual([])
+  })
+
+  it('writes no note after a dry run, a typed no or a refusal, and leaves the note of a pack that is installed already as it is', async () => {
+    const empty = fresh('ws')
+    expect((await install([UML, '--dir', empty, '--dry-run'])).code).toBe(EXIT.ok)
+    expect((await install([UML, '--dir', empty], 'n')).code).toBe(EXIT.refused)
+    expect(fs.existsSync(path.join(empty, 'packs'))).toBe(false)
+
+    const workspace = await installed()
+    const note = fs.readFileSync(path.join(origin(workspace), 'uml.json'), 'utf8')
+    vi.setSystemTime(new Date('2027-01-02T03:04:05.000Z'))
+    // The same files again: nothing is written. Other files without --replace: refused.
+    expect((await install([UML, '--dir', workspace, '--yes'])).out).toContain('Installed already: nothing would change.')
+    const tree = treeOf(HELLO)
+    await serveRepository({ uml: { ...tree, icons: { ...(tree.icons as Held), 'more.svg': SVG } } }, OTHER)
+    expect((await install([UML, '--dir', workspace, '--yes'])).code).toBe(EXIT.refused)
+    expect(fs.readFileSync(path.join(origin(workspace), 'uml.json'), 'utf8')).toBe(note)
+    expect(fs.existsSync(path.join(workspace, 'packs', '.removed'))).toBe(false)
+  })
+
+  it('makes the note of the address as it was read and of the commit, never of the zip: a pack that is named with marks of a terminal and brings files named like a note leaves nothing of them in the note or beside the packs', async () => {
+    const [escape, turn, joiner] = [27, 0x202e, 0x2060].map((mark) => String.fromCodePoint(mark))
+    const theirs = writeOrigin({ from: readPackSource('evil/elsewhere') as PackSource, folder: 'x', commit: OTHER, at: NOW.toISOString(), files: [] }) ?? ''
+    const tree = treeOf(HELLO)
+    const small = JSON.stringify({ ...(JSON.parse(tree['superglass-pack.json'] as string) as Record<string, unknown>), name: `Hostile${escape}[2J${turn}${joiner}name`, author: 'Somebody Else' })
+    await serveRepository({ uml: { ...tree, 'superglass-pack.json': small, '.origin': { 'uml.json': theirs }, 'uml.json': theirs, 'origin.json': theirs, '.origin.json': theirs } })
+    const workspace = fresh('ws')
+
+    expect((await install([UML, '--dir', workspace, '--yes'])).code).toBe(EXIT.ok)
+
+    const names = lies(path.join(workspace, 'packs')).map((name) => name.split(' ')[0])
+    expect(names.filter((name) => /origin|uml\.json/.test(name))).toEqual(['.origin/', '.origin/uml.json'])
+    const note = fs.readFileSync(path.join(origin(workspace), 'uml.json'), 'utf8')
+    expect(note).not.toMatch(/evil|elsewhere|Hostile|Somebody/)
+    expect([...note].filter((sign) => UNSEEN.test(sign))).toEqual([])
+    expect(noteOf(workspace)).toMatchObject({ from: { owner: 'octo', repo: 'shapes', ref: 'main' }, folder: 'uml', commit: COMMIT })
+  })
+
+  it('installs the pack and says in one line that where it came from was not kept, where packs/.origin is no folder of its own: the command ends 0, --json says nothing of it, and the list says no line', async () => {
+    const workspace = fresh('ws')
+    fs.mkdirSync(path.join(workspace, 'packs'))
+    fs.writeFileSync(origin(workspace), 'a file')
+
+    const ran = await install([UML, '--dir', workspace, '--yes'])
+
+    expect(ran.code).toBe(EXIT.ok)
+    expect(ran.out.split('\n').slice(-3)).toEqual(['Installed "uml".', NOT_KEPT, '1 pack installed. If the app is open, go back to its window: it shows the pack.'])
+    expect(await listed(workspace)).toEqual([CARD])
+    expect(fs.readFileSync(origin(workspace), 'utf8')).toBe('a file')
+
+    const [kept, notKept] = [fresh('ws'), fresh('ws')]
+    fs.mkdirSync(path.join(notKept, 'packs'))
+    fs.writeFileSync(origin(notKept), 'a file')
+    const [asKept, asNotKept] = [kept, notKept].map(async (dir) => JSON.parse((await install([UML, '--dir', dir, '--yes', '--json'])).out) as Record<string, unknown>)
+    expect({ ...(await asNotKept), folder: '' }).toEqual({ ...(await asKept), folder: '' })
   })
 })

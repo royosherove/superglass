@@ -4,7 +4,7 @@ import type { MemoryPack } from './look'
 import { NOT_TRIED } from './lookAddress'
 import type { FoldersNamed } from './lookAddress'
 import { startInstall, writePack } from './write'
-import type { Planned } from './write'
+import type { CameFrom, Planned } from './write'
 
 /**
  * An install of packs that an answer of this server showed: the second request of `POST /api/pack-install`.
@@ -125,12 +125,12 @@ export interface Installed {
   stopped: string | null
 }
 
-/** Writes the packs one after another. The first that the writer refuses ends the install: the packs after it are not tried. */
-export async function install(workspace: string, offers: readonly Offer[]): Promise<Installed> {
+/** Writes the packs one after another, each with the note of where it came from. The first that the writer refuses ends the install: the packs after it are not tried. */
+export async function install(workspace: string, offers: readonly Offer[], cameFrom: CameFrom): Promise<Installed> {
   const installing = startInstall(workspace)
   const lists: Installed['lists'] = { installed: [], replaced: [], notInstalled: [] }
   for (const [at, { pack, said }] of offers.entries()) {
-    const written = await writePack(installing, pack, said.replaces)
+    const written = await writePack(installing, pack, said.replaces, new Date(), cameFrom)
     if (!written.ok) {
       lists.notInstalled.push({ id: said.id, why: written.said }, ...offers.slice(at + 1).map((left) => ({ id: left.said.id, why: NOT_TRIED })))
       return { lists, stopped: written.said }

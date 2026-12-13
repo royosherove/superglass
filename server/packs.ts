@@ -10,6 +10,8 @@ import { counted, LEFT_SAYS, was } from '../src/extend/packs/leftSays'
 import { COPIED_SHAPE_LISTS } from '../src/extend/packs/lists'
 import { nameOf, NO_MANIFEST, PACK_FILES_READ, PACK_LIMITS, PACK_ROWS_MOST, readManifest, SERVED_KINDS } from '../src/extend/packs/manifest'
 import type { PackIcons, PackListing, PackRow, PackSaid, PackShapes } from '../src/extend/packs/manifest'
+import { ORIGIN_FOLDER, ORIGIN_LIMITS, originFile, partsOf, readOrigin } from '../src/extend/packs/origin'
+import type { OriginFile, PackOrigin } from '../src/extend/packs/origin'
 import { ICONS, SHAPES } from '../src/extend/packs/packPath'
 import { boundedTo } from '../src/extend/packs/sentence'
 import { formatCount } from '../src/factory/words'
@@ -17,6 +19,7 @@ import { NAME } from '../src/name.mjs'
 import { readCopiedShape } from '../src/packs/copied'
 import { canNameShapes } from '../src/packs/id'
 import { EXTENSIONS_FOLDER } from './extensions'
+import { sha256Of } from './linkedCopies'
 import { fromOwnPage } from './ownPage'
 
 /**
@@ -173,6 +176,9 @@ export function bytesOf(file: string, most: number, seen?: Stats): Buffer | null
   }
 }
 
+/** How the bytes of a file are asked for: `bytesOf`, or a reader that also keeps what it read. */
+type BytesAt = (file: string, most: number) => Buffer | null
+
 /** The text that a file's bytes are. */
 export function textIn(bytes: Buffer): string {
   const text = bytes.toString('utf8')
@@ -181,8 +187,8 @@ export function textIn(bytes: Buffer): string {
 }
 
 /** The text of a plain file of `most` bytes at the most; null for anything else. */
-export function textOf(file: string, most: number): string | null {
-  const bytes = bytesOf(file, most)
+export function textOf(file: string, most: number, bytesAt: BytesAt = bytesOf): string | null {
+  const bytes = bytesAt(file, most)
   return bytes === null ? null : textIn(bytes)
 }
 
@@ -277,8 +283,8 @@ export function leftWhole(id: string, folder: string, small: Stats | null, ...fa
 }
 
 /** A shape's file as the app's reader takes it, with what the reader passed over of it; or why it is left. */
-export function shapeOf(id: string, file: string): { text: string; notes: string[] } | { fault: string } {
-  return shapeIn(id, bytesOf(file, PACK_LIMITS.shapeBytes))
+export function shapeOf(id: string, file: string, bytesAt: BytesAt = bytesOf): { text: string; notes: string[] } | { fault: string } {
+  return shapeIn(id, bytesAt(file, PACK_LIMITS.shapeBytes))
 }
 
 /** The same of the bytes that were read of a shape's file; null where it is no plain file within its bound. */
@@ -298,7 +304,7 @@ export function shapeIn(id: string, bytes: Buffer | null): { text: string; notes
  * `.svg` file of the same name is that shape's own picture, within the bounds of a pack's pictures. A file that
  * is left is said by its name, in quotation marks; whatever else is not taken is counted by its reason.
  */
-function shapesIn(folder: string, held: Held): { files: Map<string, ShapeFiles>; left: string[] } {
+function shapesIn(folder: string, held: Held, bytesAt: BytesAt): { files: Map<string, ShapeFiles>; left: string[] } {
   const seen = held.entries.filter((entry) => !hidden(entry.name))
   const texts = seen.filter((entry) => entry.isFile() && SHAPE_FILE.test(entry.name))
   const drawings = seen.filter((entry) => entry.isFile() && SVG.test(entry.name))
@@ -307,7 +313,7 @@ function shapesIn(folder: string, held: Held): { files: Map<string, ShapeFiles>;
   for (const { name } of texts.slice(0, PACK_LIMITS.shapes)) {
     const id = name.replace(SHAPE_FILE, '')
     const where = describe(`${SHAPES}/${id}.json`)
-    const shape = files.has(id) ? { fault: 'another file of this folder has the same name.' } : shapeOf(id, path.join(folder, name))
+    const shape = files.has(id) ? { fault: 'another file of this folder has the same name.' } : shapeOf(id, path.join(folder, name), bytesAt)
     if ('fault' in shape) left.push(LEFT_SAYS.shapeLeft(where, shape.fault))
     else {
       files.set(id, { text: shape.text, picture: null })
@@ -349,8 +355,9 @@ function kindFolder(folder: string, kind: string, holds: string, left: string[])
  * Reads one pack: `folder` is `packs/<id>`, a name this server listed. The small file and the folder of a kind
  * are asked for by their own names, so that they are found whatever else the folder holds. The small file is the
  * first of its names under which something stands in the folder, whatever stands there: no later name is asked.
+ * The small file and the shapes' files are read through `bytesAt`.
  */
-export function readPack(folder: string, id: string): ReadPack {
+export function readPack(folder: string, id: string, bytesAt: BytesAt = bytesOf): ReadPack {
   let small: { name: string; info: Stats } | undefined
   for (const name of PACK_FILES_READ) {
     const info = standingAt(path.join(folder, name))
@@ -367,7 +374,7 @@ export function readPack(folder: string, id: string): ReadPack {
 
   if (!info.isFile()) return leftWhole(id, folder, info, LEFT_SAYS.smallFile(name, info.isSymbolicLink()))
   if (info.size > PACK_LIMITS.manifestBytes) return leftWhole(id, folder, info, LEFT_SAYS.smallHeavy(name, info.size))
-  const text = textOf(path.join(folder, name), PACK_LIMITS.manifestBytes)
+  const text = textOf(path.join(folder, name), PACK_LIMITS.manifestBytes, bytesAt)
   if (text === null) return leftWhole(id, folder, info, LEFT_SAYS.unread(name))
   const read = readManifest(text, SERVED_KINDS, name)
   if (!read.ok) return leftWhole(id, folder, info, ...read.faults)
@@ -393,7 +400,7 @@ export function readPack(folder: string, id: string): ReadPack {
     const shapesFolder = path.join(folder, SHAPES)
     const held = kindFolder(shapesFolder, SHAPES, 'a shape is a file <id>.json in that folder', left)
     if (held) {
-      const shapes = shapesIn(shapesFolder, held)
+      const shapes = shapesIn(shapesFolder, held, bytesAt)
       taken.shapes = { folder: shapesFolder, files: shapes.files }
       left.push(...shapes.left)
     }
@@ -475,9 +482,80 @@ export function standingIn(packsFolder: string): Stands {
 }
 
 /** A pack that stands in `packs/`, read anew: nothing of it is taken where it stands with a fault. */
-export function readStanding(packsFolder: string, { id, fault }: Standing): ReadPack {
+export function readStanding(packsFolder: string, { id, fault }: Standing, bytesAt: BytesAt = bytesOf): ReadPack {
   const folder = path.join(packsFolder, id)
-  return fault === null ? readPack(folder, id) : leftWhole(id, folder, null, fault)
+  return fault === null ? readPack(folder, id, bytesAt) : leftWhole(id, folder, null, fault)
+}
+
+/**
+ * The note beside the packs that is named after this pack, where the reader of notes takes it; null for
+ * anything else. A pack with no note costs ONE question, of what stands under the note's name. A note is opened
+ * only where it is a plain file within its bound in a folder `.origin` of the workspace's own: nothing is read
+ * through a link, and nothing that is no file is waited on. A note is a stranger's text: what its reader
+ * refuses says nothing, and no sentence of it is kept.
+ */
+function noteOf(packsFolder: string, id: string): PackOrigin | null {
+  const folder = path.join(packsFolder, ORIGIN_FOLDER)
+  const file = path.join(folder, originFile(id))
+  const seen = standingAt(file)
+  if (!seen?.isFile() || seen.size > ORIGIN_LIMITS.bytes || !standingAt(folder)?.isDirectory()) return null
+  const bytes = bytesOf(file, ORIGIN_LIMITS.bytes, seen)
+  const read = bytes === null ? null : readOrigin(textIn(bytes))
+  return read?.ok ? read.origin : null
+}
+
+/** The names in a pack's folder and in its folders of pictures and of shapes, each as a path of the pack; null where a folder was not listed whole. A name with a dot first is passed over, as a reader of a pack passes it over. */
+function namesIn(folder: string): string[] | null {
+  const top = entriesOf(folder)
+  if (top.cut || top.unlisted) return null
+  const names: string[] = []
+  for (const entry of top.entries.filter(({ name }) => !hidden(name))) {
+    if (!entry.isDirectory() || (entry.name !== ICONS && entry.name !== SHAPES)) {
+      names.push(entry.name)
+      continue
+    }
+    const inside = entriesOf(path.join(folder, entry.name))
+    if (inside.cut || inside.unlisted) return null
+    names.push(...inside.entries.filter(({ name }) => !hidden(name)).map(({ name }) => `${entry.name}/${name}`))
+  }
+  return names
+}
+
+/**
+ * Whether a pack is the one that its note says was installed: it has no fault, its folder holds the files of
+ * the note's rows and no other name, the app takes as many files of it as there are rows, and each file has
+ * the row's count of bytes and their SHA-256. `read` holds the bytes that the reader of the pack read, by
+ * their paths: no file is read a second time, and a file that was not read is read no further than its row says.
+ */
+function asInstalled(pack: ReadPack, folder: string, files: readonly OriginFile[], read: ReadonlyMap<string, Buffer | null>): boolean {
+  const taken = (pack.small ? 1 : 0) + pack.pictures.size + [...pack.shapes.files.values()].reduce((sum, { picture }) => sum + (picture ? 2 : 1), 0)
+  const names = pack.row.faults.length > 0 || taken !== files.length ? null : namesIn(folder)
+  const rows = new Set(files.map((file) => file.path))
+  if (names === null || names.length !== rows.size || !names.every((name) => rows.has(name))) return false
+  return files.every(({ path: named, bytes, sha256 }) => {
+    const file = path.join(folder, ...named.split('/'))
+    const there = read.has(file) ? read.get(file) : bytesOf(file, bytes)
+    return there != null && there.length === bytes && sha256Of(there) === sha256
+  })
+}
+
+/**
+ * A pack of a list of packs: read anew, with where it came from. `from` is the parts of the note beside the
+ * packs (`packs/.origin/<id>.json`) only while the pack is the one that was installed (`asInstalled`), else
+ * null. Only a folder that is read as a pack is asked for its note, and only a list asks: a pack that is asked
+ * for its pictures or its shapes, and a folder that is looked at for an install, are read without one.
+ */
+export function readListed(packsFolder: string, standing: Standing): ReadPack {
+  const note = standing.fault === null ? noteOf(packsFolder, standing.id) : null
+  if (note === null) return readStanding(packsFolder, standing)
+  const read = new Map<string, Buffer | null>()
+  const pack = readStanding(packsFolder, standing, (file, most) => {
+    const bytes = bytesOf(file, most)
+    read.set(file, bytes)
+    return bytes
+  })
+  const believed = asInstalled(pack, path.join(packsFolder, standing.id), note.files, read)
+  return believed ? { ...pack, row: { ...pack.row, from: partsOf(note) } } : pack
 }
 
 /** Where the packs and icon sets that come with the app lie; null where the installation has no such folder of its own. */
@@ -490,7 +568,7 @@ function shippedFolder(): string | null {
 function listPacks(dir: string): PackListing {
   const folder = path.join(dir, PACKS_FOLDER)
   const { packs, left, unread } = standingIn(folder)
-  return { folder, shipped: shippedFolder(), extensions: path.join(dir, EXTENSIONS_FOLDER), packs: packs.map((standing) => readStanding(folder, standing).row), left, unread }
+  return { folder, shipped: shippedFolder(), extensions: path.join(dir, EXTENSIONS_FOLDER), packs: packs.map((standing) => readListed(folder, standing).row), left, unread }
 }
 
 /** The pack of this id, read anew; null where the workspace has no such pack. The id is looked up among the names this server listed. */

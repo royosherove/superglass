@@ -659,6 +659,8 @@ under Icon packs, as "Your packs". It prints the folder it read, then one line f
 
 - A line starts with the pack's id, which is its folder's name: `hello` here. Then come its name, its release,
   and how many shapes and pictures it brings.
+- A pack that you installed from a GitHub address has one more line: the repository, the folder, the commit and
+  the day.
 - A pack that the app does not read has the reason under its line.
 - `--json` prints the list as `GET /api/packs` answers it: `folder`, `packs`, `left` and `unread`
   ([api.md](api.md), "Packs").

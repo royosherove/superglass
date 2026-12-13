@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
 import { unitsLookedAt } from '../../art/testing/lookedAt'
 import { marksRead, markWritten } from '../../model/formatMarks'
-import { ORIGIN_LIMITS, originSaid, readOrigin, writeOrigin } from './origin'
+import { passedOver } from './card'
+import { ORIGIN_FOLDER, ORIGIN_LIMITS, originFile, originSaid, partsOf, readOrigin, writeOrigin } from './origin'
 import type { PackOrigin } from './origin'
 import { readPackSource } from './source'
 import type { PackSource } from './source'
@@ -17,6 +18,7 @@ function source(typed: string): PackSource {
 
 const ORIGIN: PackOrigin = {
   from: source('acme/icons@v1.0'),
+  folder: 'uml',
   commit: COMMIT,
   at: '2026-12-06T07:00:00.000Z',
   files: [
@@ -62,6 +64,7 @@ describe('the note of where a pack came from', () => {
         '  "host": "github.com",',
         '  "owner": "acme",',
         '  "repo": "icons",',
+        '  "folder": "uml",',
         '  "asked": "v1.0",',
         `  "commit": "${COMMIT}",`,
         '  "at": "2026-12-06T07:00:00.000Z",',
@@ -76,7 +79,7 @@ describe('the note of where a pack came from', () => {
       ].join('\n'),
     )
     expect(readOrigin(text)).toEqual({ ok: true, origin: ORIGIN })
-    for (const origin of [{ ...ORIGIN, from: source('Acme/My.Icons_2') }, { ...ORIGIN, from: source(`acme/icons@${COMMIT}`), commit: SHA }, { ...ORIGIN, files: [] }]) {
+    for (const origin of [{ ...ORIGIN, from: source('Acme/My.Icons_2') }, { ...ORIGIN, from: source(`acme/icons@${COMMIT}`), commit: SHA }, { ...ORIGIN, files: [] }, { ...ORIGIN, folder: 'packs/sets/er/deep' }]) {
       expect(readOrigin(written(origin))).toEqual({ ok: true, origin })
     }
   })
@@ -138,6 +141,24 @@ describe('the note of where a pack came from', () => {
       expect(faultsOf(note(changes)), JSON.stringify(changes)).toEqual(['"owner", "repo" and "asked" must be written as the app writes them: the two names alone, and a commit\'s digits in lower case.'])
     }
     expect(faultsOf(note({ owner: 7 }))).toEqual(['"owner" and "repo" must be texts, and "asked" a text or null.'])
+  })
+
+  it('takes the folder only as an address names a folder inside a repository: one to four names, none with a dot first', () => {
+    for (const folder of ['uml', 'packs/uml', 'a/b/c/d', 'My.Pack_2', 'tree/main/uml']) expect(faultsOf(note({ folder })), folder).toEqual([])
+    const refused = ['', '/', 'a/b/c/d/e', '.hidden', 'packs/.git', '../packs', 'uml/', '/uml', 'a//b', 'uml@main', 'uml?raw=1', 'uml#top', 'my pack', 'a\\b', 'x'.repeat(81), 7, null, ['uml']]
+    for (const folder of refused) {
+      expect(faultsOf(note({ folder })), String(folder)).toEqual([expect.stringMatching(/^"folder" must be a folder of the repository, written as an address names one; it is /)])
+    }
+    const { folder: _folder, ...without } = JSON.parse(written())
+    expect(faultsOf(JSON.stringify(without))).toEqual(['"folder" must be a folder of the repository, written as an address names one; it is not there.'])
+  })
+
+  it('refuses a note whose owner, repository, folder, asked or commit holds a mark of a terminal, a line break or 10,000 letters', () => {
+    /** Escape, the mark that turns a line, the joiner that nobody sees and a line break, each by its number. */
+    const marks = [27, 0x202e, 0x2060, 10].map((mark) => String.fromCodePoint(mark))
+    for (const key of ['owner', 'repo', 'folder', 'asked', 'commit']) {
+      for (const value of [...marks.map((mark) => `a${mark}[2Jb`), 'a'.repeat(10_000)]) expect(readOrigin(note({ [key]: value })).ok, key).toBe(false)
+    }
   })
 
   it('takes a file\'s row only where its path is one the installer writes', () => {
@@ -210,8 +231,19 @@ describe('the note of where a pack came from', () => {
   })
 
   it('says where a pack came from in the app\'s words: no word of the pack stands in the line', () => {
-    expect(originSaid(ORIGIN)).toBe('github.com/acme/icons, commit 1a2b3c4 (asked: v1.0), read on 2026-12-06')
-    expect(originSaid({ ...ORIGIN, from: source('acme/icons') })).toBe('github.com/acme/icons, commit 1a2b3c4, read on 2026-12-06')
-    expect(originSaid({ ...ORIGIN, from: source(`acme/icons@${COMMIT}`) })).toBe('github.com/acme/icons, commit 1a2b3c4, read on 2026-12-06')
+    expect(originSaid(partsOf(ORIGIN))).toBe('From github.com/acme/icons, folder "uml", commit 1a2b3c4, installed on 2026-12-06.')
+    // What was asked after "@" is in the parts and not in the line: the commit says which files they are.
+    expect(originSaid(partsOf({ ...ORIGIN, from: source(`acme/icons@${COMMIT}`), folder: 'packs/sets/er' }))).toBe('From github.com/acme/icons, folder "packs/sets/er", commit 1a2b3c4, installed on 2026-12-06.')
+  })
+
+  it('answers the parts of a note under the names that the note writes them under', () => {
+    expect(partsOf(ORIGIN)).toEqual({ host: 'github.com', owner: 'acme', repo: 'icons', folder: 'uml', asked: 'v1.0', commit: COMMIT, at: '2026-12-06T07:00:00.000Z' })
+    expect(JSON.parse(written())).toMatchObject(partsOf(ORIGIN))
+    expect(partsOf({ ...ORIGIN, from: source('acme/icons') }).asked).toBeNull()
+  })
+
+  it('names the note of a pack by the pack\'s id, in one folder that no list of packs reads as a pack', () => {
+    expect([ORIGIN_FOLDER, originFile('uml')]).toEqual(['.origin', 'uml.json'])
+    expect(passedOver(ORIGIN_FOLDER)).not.toBeNull()
   })
 })
