@@ -23,8 +23,10 @@ import { ticketToPullRequest } from './factory/ticketToPullRequest'
 import { ticketInThreePhases } from './factory/ticketInThreePhases'
 import { factoryPack } from './factoryPack'
 import { layeredSystem } from './layeredSystem'
+import { failedRun } from './loops/failedRun'
 import { fiveLoops } from './loops/fiveLoops'
 import { innerLoop } from './loops/innerLoop'
+import { TICKET_LINE_NAME, ticketLine } from './openFactory/ticketLine'
 import { aiSoftwareFactory } from './softwareFactory'
 import { homeLoops, kitchen, nestedHomeLoops, playingHomeLoops, tiny } from './testing'
 import { whiteboardWorkflow } from './whiteboard'
@@ -231,6 +233,17 @@ const REGISTRY: Sample[] = [
     build: abstractFactory,
   },
   {
+    id: 'open-factory-ticket-line',
+    name: TICKET_LINE_NAME,
+    description:
+      "A help desk's ticket line, drawn from a factory folder in the Open Factory Spec, an open format that describes a software factory as files: stages, a gate, workers and what starts the work.",
+    category: 'factory-specs',
+    // Four sheets one over the other: in 3D all four are whole in view, so it opens there. The drawing is its reader's and has no saved view: the stage frames it.
+    opens: { mode: '3d' },
+    // Kept as a diagram file, so it has no shapes of the builder to re-skin.
+    build: inTheme(ticketLine),
+  },
+  {
     id: 'whiteboard-workflow',
     name: 'Delivery workflow, as drawn on the whiteboard',
     description:
@@ -332,6 +345,15 @@ const REGISTRY: Sample[] = [
     // Loops round one shape on one sheet are read from above: it opens in the flat view.
     opens: { mode: '2d' },
     build: innerLoop,
+  },
+  {
+    id: 'failed-run',
+    name: 'Who fixes a failed run',
+    description: 'Who answers a failed run, in two phases: first the author of the change, which can take hours, then a fixer agent, within minutes.',
+    category: 'loop-engineering',
+    // Loops on one sheet are read from above: it opens in the flat view.
+    opens: { mode: '2d' },
+    build: failedRun,
   },
   {
     id: 'line-to-finish',

@@ -39,8 +39,8 @@ const ROWS = [...FAMILY_ROWS, ...BASIC_ROWS]
 const named = (rows: readonly Offered[]): string[] => rows.map((row) => row.title)
 
 describe('what a button that adds a shape says of it', () => {
-  it('is asked for the 204 rows of 17 groups and for 15 basic shapes', () => {
-    expect([FAMILIES.length, FAMILY_ROWS.length, BASIC_ROWS.length]).toEqual([17, 204, 15])
+  it('is asked for the 209 rows of 17 groups and for 15 basic shapes', () => {
+    expect([FAMILIES.length, FAMILY_ROWS.length, BASIC_ROWS.length]).toEqual([17, 209, 15])
   })
 
   it.each(ROWS)('names $title and says the catalogue\'s line of it as one sentence', ({ made, line }) => {
@@ -88,9 +88,9 @@ describe('what a button that adds a shape says of it', () => {
 describe('what a shape usually goes with', () => {
   const saysWith = ROWS.filter(({ made }) => helpWords(made).with !== undefined)
 
-  it('is said for exactly the kinds that something is offered beside: 37 rows, all in Agents, Harnesses, Workflows, Models and Extensions', () => {
+  it('is said for exactly the kinds that something is offered beside: 42 rows, all in Agents, Harnesses, Workflows, Models and Extensions', () => {
     expect(named(saysWith)).toEqual(named(ROWS.filter(({ made }) => goesWithKind(made).some((row) => row.first))))
-    expect(saysWith).toHaveLength(37)
+    expect(saysWith).toHaveLength(42)
     expect(new Set(saysWith.map((row) => row.group.name))).toEqual(new Set(['Agents', 'Workflows', 'Harnesses', 'Models', 'Extensions']))
   })
 

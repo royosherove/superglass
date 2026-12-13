@@ -1,0 +1,12 @@
+{
+  "name": "Instinct",
+  "hint": "A personal assistant that you text or call; it acts in your apps and checks with you before it buys",
+  "group": "Agents",
+  "kind": "cloud",
+  "glyph": "phone",
+  "style": { "fill": "#2fc55e" },
+  "size": { "height": 48 },
+  "sim": { "delay": 0.5 },
+  "words": "spear street",
+  "order": 115
+}

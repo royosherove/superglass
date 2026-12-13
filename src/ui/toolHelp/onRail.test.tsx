@@ -93,7 +93,7 @@ describe('the card on a group\'s button', () => {
     render([group(AGENTS), basic])
 
     expect(buttonOf('family').getAttribute('aria-label')).toBe(familyTooltip(AGENTS, AGENTS.concepts[0]))
-    expect(buttonOf('family').getAttribute('aria-label')).toBe('Agents. Click to add Ephemeral agent. Hold, right-click or press Right for all 11')
+    expect(buttonOf('family').getAttribute('aria-label')).toBe('Agents. Click to add Ephemeral agent. Hold, right-click or press Right for all 16')
     expect(buttonOf('basic').getAttribute('aria-label')).toBe(basicTooltip('roundedBox'))
   })
 
@@ -106,7 +106,7 @@ describe('the card on a group\'s button', () => {
     expect(lineOf('name')).toBe('Ephemeral agent')
     expect(lineOf('is')).toBe('Spins up for one task, then goes away.')
     expect(lineOf('with')).toBe('Usually goes with: Memory, Sandbox, Trigger, Model, Tools.')
-    expect(lineOf('more')).toBe('One of 11 in Agents. Hold or right-click for all.')
+    expect(lineOf('more')).toBe('One of 16 in Agents. Hold or right-click for all.')
     expect(cards()[0].textContent).not.toContain('Click to add')
   })
 

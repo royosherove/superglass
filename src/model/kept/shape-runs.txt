@@ -10,6 +10,11 @@ triage-agent {"by":"agent","workers":1,"takes":60,"varies":0.6,"cost":0.12,"toke
 ci-fixer-agent {"by":"agent","workers":1,"takes":300,"varies":0.6,"laps":3,"cost":0.45,"tokens":30000,"flaws":0.1}
 verifier-agent {"by":"agent","workers":1,"takes":300,"varies":0.6,"outcomes":{"passed":0.85,"failed":0.15},"cost":0.6,"tokens":40000,"catches":0.6}
 watchdog {"by":"agent","workers":1,"takes":30,"varies":0.6,"cost":0.03,"tokens":2000}
+openclaw {"by":"agent","workers":1,"takes":600,"varies":0.6,"cost":0.9,"tokens":60000,"flaws":0.1}
+nemoclaw {"by":"agent","workers":1,"takes":600,"varies":0.6,"cost":0.9,"tokens":60000,"flaws":0.1}
+nanoclaw {"by":"agent","workers":1,"takes":600,"varies":0.6,"cost":0.9,"tokens":60000,"flaws":0.1}
+hermes-agent {"by":"agent","workers":1,"takes":600,"varies":0.6,"cost":0.9,"tokens":60000,"flaws":0.1}
+instinct {"by":"agent","workers":1,"takes":600,"varies":0.6,"cost":0.9,"tokens":60000,"flaws":0.1}
 agent-loop {"by":"agent","takes":30,"varies":0.5,"cost":0.06,"tokens":4000}
 planning {"by":"agent","takes":30,"varies":0.5,"cost":0.06,"tokens":4000}
 tool-call {"by":"system","takes":2,"varies":0.5}

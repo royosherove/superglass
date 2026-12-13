@@ -124,7 +124,7 @@ const IN_THE_LIBRARY: Record<string, readonly string[]> = {
   'strands-factory': ['factory au', 'factory aut', 'factory auto', 'open fa', 'open fac', 'open fact', 'open facto', 'open factor', 'open factory'],
   'chief-of-staff': ['factory c', 'factory run'],
   'abstract-station-intake': ['factory be'],
-  'opencode': ['open f'],
+  'openclaw': ['open f'],
 }
 
 describe('the Library with the pack “Open Factory Spec”', () => {

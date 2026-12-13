@@ -1073,6 +1073,18 @@ const MAKER_SHAPES: ReadonlyArray<readonly [shape: string, ownWords: readonly st
   ['cloudflare-tunnel', []],
 ]
 
+/**
+ * The named always-on agents that have a shape of their own, each with the word that is its own: the word of its name that, typed whole, must lead with
+ * the shape. On the way to that word the shape stands behind what led before it came.
+ */
+const NAMED_AGENTS: ReadonlyArray<readonly [agent: string, ownWord: string]> = [
+  ['openclaw', 'openclaw'],
+  ['nemoclaw', 'nemoclaw'],
+  ['nanoclaw', 'nanoclaw'],
+  ['hermes-agent', 'hermes'],
+  ['instinct', 'instinct'],
+]
+
 export const STANDS_BEHIND: readonly StandsBehind[] = [
   {
     commands: ['look.font.mono', 'look.font.usual'],
@@ -1218,6 +1230,13 @@ export const STANDS_BEHIND: readonly StandsBehind[] = [
       commands: [`insert.concept.${shape}`],
       words,
       why: 'The names, the labels and the hints of the shapes of a cloud maker\'s services hold words that led with other rows before the shapes came: "cloudf" with Amazon CloudFront, "workers" with Spawn sub-agents, "kv" with Kiro in VS Code, "dns" with Amazon Route 53, "waf" with AWS WAF, "tunnel" with AWS Site-to-Site VPN, "load balancing" with Elastic Load Balancing, "bucket" with Storage, "sql" with Database. Each shape stands behind while its name is being typed, so such a typing lists what it listed, row for row, and the shape follows. A whole name finds its shape first: nothing else is found for it. A label that found nothing before the shape came ("pages", "r2", "d1", "queues") is the shape\'s own word: typed whole it leads with the shape.',
+    }),
+  ),
+  ...NAMED_AGENTS.map(
+    ([agent, word]): StandsBehind => ({
+      commands: [`insert.concept.${agent}`],
+      words: [word],
+      why: 'The names of the named always-on agents that have a shape of their own (OpenClaw, NVIDIA NemoClaw, NanoClaw, Hermes Agent, Instinct) begin with letters and hold a word that led with other rows before the shapes came: "openc" with OpenCode, "opencl" with Always-on agent, whose hint names OpenClaw, "h" with Hook, "i" with IDE, and "agent" with the shape Agent or with the chat. Each shape stands behind until the word that is its own is typed whole; where nothing else is found on the way to that word, it leads.',
     }),
   ),
 ]

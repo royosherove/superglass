@@ -1,0 +1,12 @@
+{
+  "name": "NanoClaw",
+  "hint": "A small open-source assistant on your own computer; each agent runs in a container of its own",
+  "group": "Agents",
+  "kind": "cloud",
+  "glyph": "group",
+  "style": { "fill": "#2fc55e" },
+  "size": { "height": 48 },
+  "sim": { "delay": 0.5 },
+  "words": "nanoco",
+  "order": 113
+}

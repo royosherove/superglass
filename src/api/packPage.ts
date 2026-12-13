@@ -199,7 +199,7 @@ function saidOnce(shapes: readonly ShapeFacts[], severalCategories: boolean): Sa
   })
 }
 
-/** A shape's line and the item under it: what it is, then what a new one is, without what is said once over the shapes. */
+/** A shape's line and the items under it: what it is; for a named product what the product is and the address of its maker's page; then what a new one is, without what is said once over the shapes. */
 function shapeLines(shape: ShapeFacts, severalCategories: boolean, once: readonly SaidOnce[]): string[] {
   const own = (factOf: FactOf): string[] => {
     const says = factOf(shape)?.own
@@ -212,7 +212,9 @@ function shapeLines(shape: ShapeFacts, severalCategories: boolean, once: readonl
     ...OF_A_RUN.flatMap(own),
     ...(shape.words.length > 0 ? [`Also found in the app by: ${shape.words.join(' ')}.`] : []),
   ]
-  return [...wrapped(`**${shape.name}** (\`${shape.id}\`): ${asSentence(shape.hint)}`, '- ', '  '), ...wrapped(more.join(' '), '  - ', '    ')]
+  // The address ends its item, so that no full stop and no next word stands against it.
+  const product = shape.product === undefined ? '' : `${shape.product.is} Its maker's page: ${shape.product.page}`
+  return [...wrapped(`**${shape.name}** (\`${shape.id}\`): ${asSentence(shape.hint)}`, '- ', '  '), ...wrapped(product, '  - ', '    '), ...wrapped(more.join(' '), '  - ', '    ')]
 }
 
 /** How a page begins: the name, then the sentence. */

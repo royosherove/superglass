@@ -6,6 +6,7 @@ import { busyLine, emails, emailsKept, lanes, ticketToPr, toldSplit, toldSplitSt
 import { DAY, factoryDoc, HOUR, scenario } from '../engine/testkit'
 import type { ConnectorSpec, ShapeSpec } from '../engine/testkit'
 import { MAKER_SHAPES } from '../../testing/makerPacks'
+import { NAMED_AGENTS } from '../../testing/namedAgents'
 import { NAMED_SERVICES } from '../../testing/namedServices'
 import { formatClock, formatCount, formatSpan, outcomeWords } from '../words'
 import { WAIT_WORDS } from '../waits'
@@ -647,7 +648,7 @@ describe('sayShape', () => {
 })
 
 describe('sayShape: a name with or without "a"', () => {
-  const CONCEPT_IDS = ['slack', 'teams', 'github', 'bedrock', 'claude-code', 'cursor', 'jenkins', 'deepseek-harness', 'rag-db', 'ask-person', 'post-message', 'production', 'long-term-memory', 'reflection', 'source-control', 'sagemaker-endpoint', 'kiro-web', 'evals', 'secret', 'storage', 'email', 'ide', 'gateway', 'user', ...NAMED_SERVICES.map((service) => service.id), ...MAKER_SHAPES.map((shape) => shape.id)]
+  const CONCEPT_IDS = ['slack', 'teams', 'github', 'bedrock', 'claude-code', 'cursor', 'jenkins', 'deepseek-harness', 'rag-db', 'ask-person', 'post-message', 'production', 'long-term-memory', 'reflection', 'source-control', 'sagemaker-endpoint', 'kiro-web', 'evals', 'secret', 'storage', 'email', 'ide', 'gateway', 'user', ...NAMED_SERVICES.map((service) => service.id), ...MAKER_SHAPES.map((shape) => shape.id), ...NAMED_AGENTS.map((agent) => agent.id)]
   const made = factoryDoc(
     CONCEPT_IDS.map((id) => ({ id, by: 'system' as const })),
     [],
@@ -678,6 +679,10 @@ describe('sayShape: a name with or without "a"', () => {
       expect(head(id), id).toBe(name)
       expect(head(id), id).not.toMatch(/^An? /)
     }
+  })
+
+  it('a named always-on agent is called by its name: "OpenClaw", never "An OpenClaw", "An Instinct" or "A Hermes Agent"', () => {
+    for (const { id, name } of NAMED_AGENTS) expect(head(id), id).toBe(name)
   })
 
   it('one of a kind of thing takes "a" or "an", also when its name ends in s or begins with capitals said as a word', () => {

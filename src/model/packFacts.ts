@@ -6,6 +6,8 @@ import type { ConceptGroup, ConceptSpec } from './defaults'
 import { resolveNodeFactory } from './factory'
 import { GOES_WITH, goesWithKind } from './goesWith'
 import type { Row } from './goesWith'
+import { productFacts } from './productFacts'
+import type { ProductFacts } from './productFacts'
 import type { ArchDocument } from './types'
 
 /**
@@ -40,6 +42,8 @@ export interface ShapeFacts {
   words: string[]
   /** True where no icon set draws a picture of it: it keeps its outline. */
   plain: boolean
+  /** What the product is and where its maker's page is, where the shape is a named product. */
+  product?: ProductFacts
 }
 
 /** Something that usually goes with a kind of shape. */
@@ -111,6 +115,7 @@ function shapeFacts(shape: ConceptSpec, packWords: readonly string[], doc: ArchD
   const run = resolveNodeFactory(doc, createNode({ concept: shape.id, layerId: 'layer' }))
   const outcomes = Object.keys(run.outcomes)
   const said = [...packWords, ...wordsOf(shape.name), ...wordsOf(shape.label)]
+  const product = productFacts(shape.id)
   return {
     id: shape.id,
     name: shape.name,
@@ -124,6 +129,7 @@ function shapeFacts(shape: ConceptSpec, packWords: readonly string[], doc: ArchD
     outcomes: outcomes.length > 1 ? outcomes : [],
     words: (shape.words ?? '').split(' ').filter((word) => word !== '' && !said.includes(word.toLowerCase())),
     plain: shape.plain === true,
+    ...(product !== undefined && { product }),
   }
 }
 

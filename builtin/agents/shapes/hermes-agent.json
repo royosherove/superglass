@@ -1,0 +1,12 @@
+{
+  "name": "Hermes Agent",
+  "hint": "An open-source agent by Nous Research that remembers, writes its own skills and runs scheduled tasks",
+  "group": "Agents",
+  "kind": "cloud",
+  "glyph": "sprout",
+  "style": { "fill": "#0000f2" },
+  "size": { "height": 48 },
+  "sim": { "delay": 0.5 },
+  "words": "nous research",
+  "order": 114
+}

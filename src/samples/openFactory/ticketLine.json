@@ -1,0 +1,740 @@
+{
+  "format": "superglass",
+  "version": 1,
+  "id": "d_ticket_line",
+  "name": "A help desk's ticket line",
+  "settings": {
+    "background": "#0f2440",
+    "layerSpacing": 240,
+    "showLayerPlanes": true,
+    "showGrid": true,
+    "showShadows": false,
+    "gridSize": 20,
+    "snapToGrid": true,
+    "labelMode": "flat",
+    "shapeTheme": "tiles",
+    "sim": { "speed": 1, "maxPackets": 400, "seed": 1, "showCounters": false }
+  },
+  "factory": {
+    "picture": true,
+    "office": { "from": 9, "to": 17, "weekends": false },
+    "kinds": [],
+    "scenarios": [],
+    "kept": []
+  },
+  "layers": [
+    { "id": "factory", "name": "Factory", "visible": true, "locked": false, "color": "#2fc5a0" },
+    { "id": "workers", "name": "Workers", "visible": true, "locked": false, "color": "#f6a23c" },
+    { "id": "blueprint", "name": "Blueprint", "visible": true, "locked": false, "color": "#e0669b" },
+    { "id": "automations", "name": "Automations", "visible": true, "locked": false, "color": "#9a7df2" }
+  ],
+  "groundLayerId": "factory",
+  "views": [],
+  "nodes": {
+    "configuration-1": {
+      "id": "configuration-1",
+      "layerId": "factory",
+      "kind": "art",
+      "label": "ticket-line",
+      "position": { "x": -800, "z": 480 },
+      "lift": 0,
+      "size": { "width": 96, "depth": 96, "height": 18 },
+      "rotation": 0,
+      "style": {
+        "fill": "#cfe8ff",
+        "stroke": "auto",
+        "strokeWidth": 0,
+        "textColor": "auto",
+        "fontSize": 17,
+        "bold": false,
+        "italic": false,
+        "opacity": 1
+      },
+      "concept": "open-factory-configuration",
+      "factory": {
+        "facts": { "schemaVersion": "0.1", "workerDefaults.model": "auto" }
+      },
+      "art": "tiles/open-factory-configuration"
+    },
+    "runner-1": {
+      "id": "runner-1",
+      "layerId": "factory",
+      "kind": "art",
+      "label": "linux-small",
+      "position": { "x": -480, "z": 480 },
+      "lift": 0,
+      "size": { "width": 96, "depth": 96, "height": 18 },
+      "rotation": 0,
+      "style": {
+        "fill": "#9aa6c0",
+        "stroke": "auto",
+        "strokeWidth": 0,
+        "textColor": "auto",
+        "fontSize": 17,
+        "bold": false,
+        "italic": false,
+        "opacity": 1
+      },
+      "concept": "open-factory-runner",
+      "factory": {
+        "facts": { "os": "linux", "arch": "x86_64", "dockerImage": "node:22-bookworm", "vcpus": "2", "memoryGb": "4" }
+      },
+      "art": "tiles/open-factory-runner"
+    },
+    "foreman-1": {
+      "id": "foreman-1",
+      "layerId": "workers",
+      "kind": "art",
+      "label": "foreman",
+      "position": { "x": -800, "z": 240 },
+      "lift": 0,
+      "size": { "width": 116, "depth": 84, "height": 22 },
+      "rotation": 0,
+      "style": {
+        "fill": "#1fc8b8",
+        "stroke": "auto",
+        "strokeWidth": 0,
+        "textColor": "auto",
+        "fontSize": 17,
+        "bold": false,
+        "italic": false,
+        "opacity": 1
+      },
+      "concept": "open-factory-foreman",
+      "factory": {
+        "facts": { "workerRole": "foreman" }
+      },
+      "art": "tiles/open-factory-foreman"
+    },
+    "worker-1": {
+      "id": "worker-1",
+      "layerId": "workers",
+      "kind": "art",
+      "label": "coder",
+      "position": { "x": -480, "z": 240 },
+      "lift": 0,
+      "size": { "width": 116, "depth": 84, "height": 22 },
+      "rotation": 0,
+      "style": {
+        "fill": "#a8ecc0",
+        "stroke": "auto",
+        "strokeWidth": 0,
+        "textColor": "auto",
+        "fontSize": 17,
+        "bold": false,
+        "italic": false,
+        "opacity": 1
+      },
+      "concept": "open-factory-worker",
+      "factory": {
+        "facts": { "workerRole": "implement" }
+      },
+      "art": "tiles/open-factory-worker"
+    },
+    "worker-2": {
+      "id": "worker-2",
+      "layerId": "workers",
+      "kind": "art",
+      "label": "reviewer",
+      "position": { "x": -160, "z": 240 },
+      "lift": 0,
+      "size": { "width": 116, "depth": 84, "height": 22 },
+      "rotation": 0,
+      "style": {
+        "fill": "#a8ecc0",
+        "stroke": "auto",
+        "strokeWidth": 0,
+        "textColor": "auto",
+        "fontSize": 17,
+        "bold": false,
+        "italic": false,
+        "opacity": 1
+      },
+      "concept": "open-factory-worker",
+      "factory": {
+        "facts": { "workerRole": "review", "model": "auto" }
+      },
+      "art": "tiles/open-factory-worker"
+    },
+    "skill-1": {
+      "id": "skill-1",
+      "layerId": "workers",
+      "kind": "art",
+      "label": "ticket-reply",
+      "position": { "x": 160, "z": 240 },
+      "lift": 0,
+      "size": { "width": 110, "depth": 90, "height": 28 },
+      "rotation": 0,
+      "style": {
+        "fill": "#ffc933",
+        "stroke": "auto",
+        "strokeWidth": 0,
+        "textColor": "auto",
+        "fontSize": 17,
+        "bold": false,
+        "italic": false,
+        "opacity": 1
+      },
+      "concept": "skill",
+      "art": "tiles/skill"
+    },
+    "start-1": {
+      "id": "start-1",
+      "layerId": "blueprint",
+      "kind": "art",
+      "label": "Start",
+      "position": { "x": -800, "z": -200 },
+      "lift": 0,
+      "size": { "width": 96, "depth": 96, "height": 16 },
+      "rotation": 0,
+      "style": {
+        "fill": "#2fc55e",
+        "stroke": "auto",
+        "strokeWidth": 0,
+        "textColor": "auto",
+        "fontSize": 17,
+        "bold": false,
+        "italic": false,
+        "opacity": 1
+      },
+      "concept": "open-factory-start",
+      "art": "tiles/open-factory-start"
+    },
+    "stage-1": {
+      "id": "stage-1",
+      "layerId": "blueprint",
+      "kind": "art",
+      "label": "triage",
+      "position": { "x": -480, "z": -200 },
+      "lift": 0,
+      "size": { "width": 96, "depth": 96, "height": 18 },
+      "rotation": 0,
+      "style": {
+        "fill": "#8fc7ff",
+        "stroke": "auto",
+        "strokeWidth": 0,
+        "textColor": "auto",
+        "fontSize": 17,
+        "bold": false,
+        "italic": false,
+        "opacity": 1
+      },
+      "concept": "open-factory-stage",
+      "art": "tiles/open-factory-stage"
+    },
+    "stage-2": {
+      "id": "stage-2",
+      "layerId": "blueprint",
+      "kind": "art",
+      "label": "fix",
+      "position": { "x": -160, "z": -200 },
+      "lift": 0,
+      "size": { "width": 96, "depth": 96, "height": 18 },
+      "rotation": 0,
+      "style": {
+        "fill": "#8fc7ff",
+        "stroke": "auto",
+        "strokeWidth": 0,
+        "textColor": "auto",
+        "fontSize": 17,
+        "bold": false,
+        "italic": false,
+        "opacity": 1
+      },
+      "concept": "open-factory-stage",
+      "art": "tiles/open-factory-stage"
+    },
+    "stage-3": {
+      "id": "stage-3",
+      "layerId": "blueprint",
+      "kind": "art",
+      "label": "review",
+      "position": { "x": 160, "z": -200 },
+      "lift": 0,
+      "size": { "width": 96, "depth": 96, "height": 18 },
+      "rotation": 0,
+      "style": {
+        "fill": "#8fc7ff",
+        "stroke": "auto",
+        "strokeWidth": 0,
+        "textColor": "auto",
+        "fontSize": 17,
+        "bold": false,
+        "italic": false,
+        "opacity": 1
+      },
+      "concept": "open-factory-stage",
+      "art": "tiles/open-factory-stage"
+    },
+    "stage-4": {
+      "id": "stage-4",
+      "layerId": "blueprint",
+      "kind": "art",
+      "label": "reply",
+      "position": { "x": 480, "z": -200 },
+      "lift": 0,
+      "size": { "width": 96, "depth": 96, "height": 18 },
+      "rotation": 0,
+      "style": {
+        "fill": "#8fc7ff",
+        "stroke": "auto",
+        "strokeWidth": 0,
+        "textColor": "auto",
+        "fontSize": 17,
+        "bold": false,
+        "italic": false,
+        "opacity": 1
+      },
+      "concept": "open-factory-stage",
+      "art": "tiles/open-factory-stage"
+    },
+    "gate-1": {
+      "id": "gate-1",
+      "layerId": "blueprint",
+      "kind": "art",
+      "label": "refund-approval",
+      "position": { "x": 480, "z": 0 },
+      "lift": 0,
+      "size": { "width": 108, "depth": 96, "height": 20 },
+      "rotation": 0,
+      "style": {
+        "fill": "#ff9a3d",
+        "stroke": "auto",
+        "strokeWidth": 0,
+        "textColor": "auto",
+        "fontSize": 17,
+        "bold": false,
+        "italic": false,
+        "opacity": 1
+      },
+      "concept": "open-factory-gate",
+      "art": "tiles/open-factory-gate"
+    },
+    "end-1": {
+      "id": "end-1",
+      "layerId": "blueprint",
+      "kind": "art",
+      "label": "End",
+      "position": { "x": 800, "z": -200 },
+      "lift": 0,
+      "size": { "width": 96, "depth": 96, "height": 16 },
+      "rotation": 0,
+      "style": {
+        "fill": "#1d1f24",
+        "stroke": "auto",
+        "strokeWidth": 0,
+        "textColor": "auto",
+        "fontSize": 17,
+        "bold": false,
+        "italic": false,
+        "opacity": 1
+      },
+      "concept": "open-factory-end",
+      "art": "tiles/open-factory-end"
+    },
+    "automation-1": {
+      "id": "automation-1",
+      "layerId": "automations",
+      "kind": "art",
+      "label": "New ticket",
+      "position": { "x": -800, "z": -480 },
+      "lift": 0,
+      "size": { "width": 96, "depth": 96, "height": 16 },
+      "rotation": 0,
+      "style": {
+        "fill": "#ffd23f",
+        "stroke": "auto",
+        "strokeWidth": 0,
+        "textColor": "auto",
+        "fontSize": 17,
+        "bold": false,
+        "italic": false,
+        "opacity": 1
+      },
+      "concept": "open-factory-automation",
+      "art": "tiles/open-factory-automation"
+    },
+    "automation-2": {
+      "id": "automation-2",
+      "layerId": "automations",
+      "kind": "art",
+      "label": "nightly-sweep",
+      "position": { "x": -480, "z": -480 },
+      "lift": 0,
+      "size": { "width": 96, "depth": 96, "height": 16 },
+      "rotation": 0,
+      "style": {
+        "fill": "#ffd23f",
+        "stroke": "auto",
+        "strokeWidth": 0,
+        "textColor": "auto",
+        "fontSize": 17,
+        "bold": false,
+        "italic": false,
+        "opacity": 1
+      },
+      "concept": "open-factory-automation",
+      "factory": {
+        "facts": { "enabled": "true" }
+      },
+      "art": "tiles/open-factory-automation"
+    },
+    "webhook-1": {
+      "id": "webhook-1",
+      "layerId": "automations",
+      "kind": "art",
+      "label": "helpdesk",
+      "position": { "x": -160, "z": -480 },
+      "lift": 0,
+      "size": { "width": 124, "depth": 72, "height": 20 },
+      "rotation": 0,
+      "style": {
+        "fill": "#ffe58a",
+        "stroke": "auto",
+        "strokeWidth": 0,
+        "textColor": "auto",
+        "fontSize": 17,
+        "bold": false,
+        "italic": false,
+        "opacity": 1
+      },
+      "concept": "open-factory-webhook",
+      "factory": {
+        "facts": { "authMode": "signature", "secretName": "HELPDESK_WEBHOOK_SECRET", "enabled": "true" }
+      },
+      "art": "tiles/open-factory-webhook"
+    },
+    "scorer-1": {
+      "id": "scorer-1",
+      "layerId": "factory",
+      "kind": "art",
+      "label": "Reply quality",
+      "position": { "x": -160, "z": 480 },
+      "lift": 0,
+      "size": { "width": 96, "depth": 96, "height": 18 },
+      "rotation": 0,
+      "style": {
+        "fill": "#d9c7ff",
+        "stroke": "auto",
+        "strokeWidth": 0,
+        "textColor": "auto",
+        "fontSize": 17,
+        "bold": false,
+        "italic": false,
+        "opacity": 1
+      },
+      "concept": "open-factory-scorer",
+      "factory": {
+        "facts": { "passingScore": "0.8", "samplingRate": "50" }
+      },
+      "art": "tiles/open-factory-scorer"
+    }
+  },
+  "edges": {
+    "line-1": {
+      "id": "line-1",
+      "source": { "nodeId": "configuration-1", "side": "e" },
+      "target": { "nodeId": "runner-1", "side": "w" },
+      "routing": "orthogonal",
+      "label": "",
+      "style": {
+        "color": "auto",
+        "width": 2.5,
+        "dash": "dashed",
+        "arrowStart": "none",
+        "arrowEnd": "dot",
+        "opacity": 1
+      },
+      "flow": { "enabled": false },
+      "factory": { "role": "uses" }
+    },
+    "line-2": {
+      "id": "line-2",
+      "source": { "nodeId": "worker-1", "side": "e", "offset": 0.3 },
+      "target": { "nodeId": "runner-1", "side": "n" },
+      "routing": "orthogonal",
+      "label": "",
+      "style": {
+        "color": "auto",
+        "width": 2.5,
+        "dash": "dashed",
+        "arrowStart": "none",
+        "arrowEnd": "dot",
+        "opacity": 1
+      },
+      "flow": { "enabled": false },
+      "waypoints": [
+        { "x": -350, "z": 390 },
+        { "x": -480, "z": 390 }
+      ]
+    },
+    "line-3": {
+      "id": "line-3",
+      "source": { "nodeId": "start-1", "side": "e" },
+      "target": { "nodeId": "stage-1", "side": "w" },
+      "routing": "orthogonal",
+      "label": "",
+      "style": {
+        "color": "auto",
+        "width": 2.5,
+        "dash": "solid",
+        "arrowStart": "none",
+        "arrowEnd": "arrow",
+        "opacity": 1
+      }
+    },
+    "line-4": {
+      "id": "line-4",
+      "source": { "nodeId": "stage-1", "side": "e" },
+      "target": { "nodeId": "stage-2", "side": "w" },
+      "routing": "orthogonal",
+      "label": "",
+      "style": {
+        "color": "auto",
+        "width": 2.5,
+        "dash": "solid",
+        "arrowStart": "none",
+        "arrowEnd": "arrow",
+        "opacity": 1
+      }
+    },
+    "line-5": {
+      "id": "line-5",
+      "source": { "nodeId": "stage-1", "side": "n", "offset": 0.4 },
+      "target": { "nodeId": "stage-4", "side": "n" },
+      "routing": "orthogonal",
+      "label": "",
+      "style": {
+        "color": "auto",
+        "width": 2.5,
+        "dash": "solid",
+        "arrowStart": "none",
+        "arrowEnd": "arrow",
+        "opacity": 1
+      },
+      "waypoints": [
+        { "x": 480, "z": -300 }
+      ]
+    },
+    "line-6": {
+      "id": "line-6",
+      "source": { "nodeId": "stage-1", "side": "e", "offset": 0.3 },
+      "target": { "nodeId": "foreman-1", "side": "n" },
+      "routing": "orthogonal",
+      "label": "",
+      "style": {
+        "color": "auto",
+        "width": 2.5,
+        "dash": "dashed",
+        "arrowStart": "none",
+        "arrowEnd": "dot",
+        "opacity": 1
+      },
+      "flow": { "enabled": false },
+      "waypoints": [
+        { "x": -350, "z": 150 },
+        { "x": -800, "z": 150 }
+      ]
+    },
+    "line-7": {
+      "id": "line-7",
+      "source": { "nodeId": "stage-2", "side": "e" },
+      "target": { "nodeId": "stage-3", "side": "w" },
+      "routing": "orthogonal",
+      "label": "",
+      "style": {
+        "color": "auto",
+        "width": 2.5,
+        "dash": "solid",
+        "arrowStart": "none",
+        "arrowEnd": "arrow",
+        "opacity": 1
+      }
+    },
+    "line-8": {
+      "id": "line-8",
+      "source": { "nodeId": "stage-2", "side": "e", "offset": 0.3 },
+      "target": { "nodeId": "worker-1", "side": "n" },
+      "routing": "orthogonal",
+      "label": "",
+      "style": {
+        "color": "auto",
+        "width": 2.5,
+        "dash": "dashed",
+        "arrowStart": "none",
+        "arrowEnd": "dot",
+        "opacity": 1
+      },
+      "flow": { "enabled": false },
+      "waypoints": [
+        { "x": -30, "z": 140 },
+        { "x": -480, "z": 140 }
+      ]
+    },
+    "line-9": {
+      "id": "line-9",
+      "source": { "nodeId": "stage-3", "side": "n", "offset": -0.4 },
+      "target": { "nodeId": "stage-2", "side": "n" },
+      "routing": "orthogonal",
+      "label": "",
+      "style": {
+        "color": "auto",
+        "width": 2.5,
+        "dash": "solid",
+        "arrowStart": "none",
+        "arrowEnd": "arrow",
+        "opacity": 1
+      },
+      "waypoints": [
+        { "x": -160, "z": -290 }
+      ]
+    },
+    "line-10": {
+      "id": "line-10",
+      "source": { "nodeId": "stage-3", "side": "e" },
+      "target": { "nodeId": "stage-4", "side": "w" },
+      "routing": "orthogonal",
+      "label": "",
+      "style": {
+        "color": "auto",
+        "width": 2.5,
+        "dash": "solid",
+        "arrowStart": "none",
+        "arrowEnd": "arrow",
+        "opacity": 1
+      }
+    },
+    "line-11": {
+      "id": "line-11",
+      "source": { "nodeId": "stage-3", "side": "e", "offset": 0.3 },
+      "target": { "nodeId": "worker-2", "side": "n" },
+      "routing": "orthogonal",
+      "label": "",
+      "style": {
+        "color": "auto",
+        "width": 2.5,
+        "dash": "dashed",
+        "arrowStart": "none",
+        "arrowEnd": "dot",
+        "opacity": 1
+      },
+      "flow": { "enabled": false },
+      "waypoints": [
+        { "x": 290, "z": 130 },
+        { "x": -160, "z": 130 }
+      ]
+    },
+    "line-12": {
+      "id": "line-12",
+      "source": { "nodeId": "stage-4", "side": "e" },
+      "target": { "nodeId": "end-1", "side": "w" },
+      "routing": "orthogonal",
+      "label": "",
+      "style": {
+        "color": "auto",
+        "width": 2.5,
+        "dash": "solid",
+        "arrowStart": "none",
+        "arrowEnd": "arrow",
+        "opacity": 1
+      }
+    },
+    "line-13": {
+      "id": "line-13",
+      "source": { "nodeId": "stage-4", "side": "e", "offset": 0.6 },
+      "target": { "nodeId": "gate-1", "side": "e" },
+      "routing": "orthogonal",
+      "label": "",
+      "style": {
+        "color": "auto",
+        "width": 1.75,
+        "dash": "solid",
+        "arrowStart": "none",
+        "arrowEnd": "arrow",
+        "opacity": 1
+      },
+      "waypoints": [
+        { "x": 600, "z": 0 }
+      ]
+    },
+    "line-14": {
+      "id": "line-14",
+      "source": { "nodeId": "stage-4", "side": "e", "offset": 0.3 },
+      "target": { "nodeId": "foreman-1", "side": "n" },
+      "routing": "orthogonal",
+      "label": "",
+      "style": {
+        "color": "auto",
+        "width": 2.5,
+        "dash": "dashed",
+        "arrowStart": "none",
+        "arrowEnd": "dot",
+        "opacity": 1
+      },
+      "flow": { "enabled": false },
+      "waypoints": [
+        { "x": 610, "z": 120 },
+        { "x": -800, "z": 120 }
+      ]
+    },
+    "line-15": {
+      "id": "line-15",
+      "source": { "nodeId": "automation-1", "side": "e", "offset": 0.6 },
+      "target": { "nodeId": "start-1", "side": "n" },
+      "routing": "orthogonal",
+      "label": "",
+      "style": {
+        "color": "auto",
+        "width": 2.5,
+        "dash": "solid",
+        "arrowStart": "none",
+        "arrowEnd": "arrow",
+        "opacity": 1
+      },
+      "waypoints": [
+        { "x": -660, "z": -310 },
+        { "x": -800, "z": -310 }
+      ]
+    },
+    "line-16": {
+      "id": "line-16",
+      "source": { "nodeId": "automation-2", "side": "e", "offset": 0.6 },
+      "target": { "nodeId": "start-1", "side": "n" },
+      "routing": "orthogonal",
+      "label": "",
+      "style": {
+        "color": "auto",
+        "width": 2.5,
+        "dash": "solid",
+        "arrowStart": "none",
+        "arrowEnd": "arrow",
+        "opacity": 1
+      },
+      "waypoints": [
+        { "x": -340, "z": -320 },
+        { "x": -800, "z": -320 }
+      ]
+    },
+    "line-17": {
+      "id": "line-17",
+      "source": { "nodeId": "scorer-1", "side": "n", "offset": 0.4 },
+      "target": { "nodeId": "stage-4", "side": "n" },
+      "routing": "orthogonal",
+      "label": "",
+      "style": {
+        "color": "auto",
+        "width": 2.5,
+        "dash": "dotted",
+        "arrowStart": "none",
+        "arrowEnd": "none",
+        "opacity": 1
+      },
+      "flow": { "enabled": false },
+      "waypoints": [
+        { "x": 330, "z": 380 },
+        { "x": 330, "z": -330 },
+        { "x": 480, "z": -330 }
+      ]
+    }
+  }
+}

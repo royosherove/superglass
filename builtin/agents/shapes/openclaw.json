@@ -1,0 +1,11 @@
+{
+  "name": "OpenClaw",
+  "hint": "An open-source assistant on your own computer that you message from your chat apps",
+  "group": "Agents",
+  "kind": "cloud",
+  "glyph": "satellite-dish",
+  "style": { "fill": "#c8402f" },
+  "size": { "height": 48 },
+  "sim": { "delay": 0.5 },
+  "order": 111
+}

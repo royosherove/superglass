@@ -9,6 +9,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import { createDocument } from '../src/model/defaults'
 import type { LinkAddress } from '../src/model/linkAddress'
 import { parseDocument, serializeDocument } from '../src/model/validate'
+import { TECH } from '../src/name.mjs'
 import { startServer } from './app'
 import type { RunningServer } from './app'
 import { linkedRoute } from './linked'
@@ -616,7 +617,7 @@ describe('POST /api/linked keeps what it downloads', () => {
 describe('POST /api/linked checks a kept copy for changes when the page asks', () => {
   const CHANGED = serializeDocument(createDocument('Changed online'))
   const WHEN = 'Sat, 05 Dec 2026 10:00:00 GMT'
-  const FIVE = { host: 'diagrams.example', accept: 'application/json, text/plain, */*', 'accept-encoding': 'identity', 'user-agent': 'arch3d', connection: 'close' }
+  const FIVE = { host: 'diagrams.example', accept: 'application/json, text/plain, */*', 'accept-encoding': 'identity', 'user-agent': TECH.word, connection: 'close' }
   const fileOf = (ending: string): string => path.join(folder, `${HASH}.${ending}`)
   /** The stand-in answers every request so. */
   const serve = (status: number, headers: Record<string, string> = {}, body = ''): void => standIn.answerWith((_asked, response) => response.writeHead(status, headers).end(body))

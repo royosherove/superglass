@@ -17,6 +17,7 @@ docs/README.md	the command	.md) | The `superglass` command: e
 docs/api.md	kept: the health's name	e, "name": "superglass", "api": 1,
 docs/api.md	the command	- **[The `superglass` command](c
 docs/api.md	the command	lease: its `superglass` launcher).
+docs/changelog.md	kept: the User-Agent	mes itself `superglass` to the hos
 docs/changelog.md	kept: the health's name	`"name": "superglass"`, and the
 docs/changelog.md	kept: the health's name	r `"name": "arch3d"` in the he
 docs/changelog.md	the command	line: the `superglass` command. S
@@ -29,7 +30,6 @@ docs/mcp.md	the command	ss and the `superglass` command fi
 docs/running.md	the command	d is typed `superglass …` after `n
 docs/running.md	the command	launchers `superglass` and `super
 docs/running.md	the command	named `superglass`, and nothi
-server/outside.ts	kept: the User-Agent	er-agent': 'arch3d',
 skills/superglass/SKILL.md	the command	2. **The `superglass` command**
 skills/superglass/SKILL.md	the command	If `superglass` is not on
 skills/superglass/SKILL.md	the command	t as `node <superglass folder>/cli

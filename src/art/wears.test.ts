@@ -24,8 +24,13 @@ const SETS = shapeThemes().filter((theme) => theme.id !== CLASSIC_THEME)
 registerShapeTheme({ id: 'wears-few', name: 'Few', description: '' }, { 'kiro-web': picture('#112233') })
 
 describe('a concept that not every set has drawn yet', () => {
-  it('is one of fifty-eight, each a concept a set can draw that wears the picture of one a set has drawn', () => {
+  it('is one of sixty-three, each a concept a set can draw that wears the picture of one a set has drawn', () => {
     expect(WEARERS.map((concept) => `${concept.id} wears ${wearsPictureOf(concept.id)}`)).toEqual([
+      'openclaw wears always-on-agent',
+      'nemoclaw wears always-on-agent',
+      'nanoclaw wears always-on-agent',
+      'hermes-agent wears always-on-agent',
+      'instinct wears always-on-agent',
       'kiro-mobile wears kiro-web',
       'kiro-crew wears kiro-ide',
       'kiro-vscode wears vscode-copilot',

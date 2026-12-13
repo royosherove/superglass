@@ -860,6 +860,7 @@ const NAMED: ReadonlySet<string> = new Set([
   'github', 'gitlab', 'azure-devops', 'github-actions', 'gitlab-ci', 'jenkins', 'azure-pipelines', 'codepipeline',
   'github-issues', 'notion', 'e2b', 'claude-platform', 'octopus-deploy', 'datadog',
   'cloudflare-workers', 'cloudflare-pages', 'cloudflare-r2', 'cloudflare-d1', 'cloudflare-kv', 'cloudflare-durable-objects', 'cloudflare-queues', 'cloudflare-dns', 'cloudflare-cdn', 'cloudflare-load-balancing', 'cloudflare-waf', 'cloudflare-tunnel',
+  'openclaw', 'nemoclaw', 'nanoclaw', 'hermes-agent', 'instinct',
 ])
 /** The concepts that are something done, or something there is no one of: "Reflection", "Long-term memory", "Production", never "a Production". */
 const UNCOUNTED: ReadonlySet<string> = new Set([

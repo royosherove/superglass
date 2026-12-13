@@ -81,7 +81,7 @@ for (const { name, query } of INTERFACES) {
   test(`T1 in ${name}: a pointer at rest on the first shape button is told what the shape is and how it is added; a click through the card picks the shape up`, async ({ page }) => {
     await openApp(page, query)
     const agents = groupButton(page, 'Agents')
-    await expect(agents).toHaveAttribute('aria-label', 'Agents. Click to add Ephemeral agent. Hold, right-click or press Right for all 11')
+    await expect(agents).toHaveAttribute('aria-label', 'Agents. Click to add Ephemeral agent. Hold, right-click or press Right for all 16')
 
     const box = await rest(page, agents)
     await expect(card(page)).toBeVisible()
@@ -91,7 +91,7 @@ for (const { name, query } of INTERFACES) {
       'is: Spins up for one task, then goes away.',
       `with: ${WITH}`,
       `add: ${ADD}`,
-      'more: One of 11 in Agents. Hold or right-click for all.',
+      'more: One of 16 in Agents. Hold or right-click for all.',
       `pack: ${packSentence('agents')}`,
     ])
     // No line about keys for a hand that rests a pointer: for it the Right arrow moves the selected shape.

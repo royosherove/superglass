@@ -9,6 +9,11 @@ triage-agent
 ci-fixer-agent
 verifier-agent
 watchdog
+openclaw
+nemoclaw
+nanoclaw
+hermes-agent
+instinct
 agent-loop
 planning
 tool-call

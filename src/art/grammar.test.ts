@@ -47,27 +47,27 @@ function held(grammar: IconGrammar): string[] {
 }
 
 describe('a set made from a grammar', () => {
-  it('draws every concept a set can draw: 247, each clean artwork within the rules, no two alike', () => {
-    expect(drawableConcepts()).toHaveLength(247)
+  it('draws every concept a set can draw: 252, each clean artwork within the rules, no two alike', () => {
+    expect(drawableConcepts()).toHaveLength(252)
     const pictures = held(BLUEPRINT)
-    expect(pictures).toHaveLength(247)
-    expect(new Set(pictures).size).toBe(247)
+    expect(pictures).toHaveLength(252)
+    expect(new Set(pictures).size).toBe(252)
     expect(checkIconSet({ grammar: BLUEPRINT })).toEqual([])
   })
 
   it('draws no two alike with ONE frame for every family: a concept that shares its sign carries a bar under it', () => {
     for (const frame of ICON_FRAMES) {
       const pictures = held({ ...BLUEPRINT, frames: { else: frame } })
-      expect(new Set(pictures).size, frame).toBe(247)
+      expect(new Set(pictures).size, frame).toBe(252)
     }
   })
 
   it('holds in every pen, dashed and not, and with the paper and the ink the other way round', () => {
     for (const pen of [1, 2.5, 4]) {
-      for (const dash of [true, false]) expect(new Set(held({ ...BLUEPRINT, pen, dash })).size, `pen ${pen}`).toBe(247)
+      for (const dash of [true, false]) expect(new Set(held({ ...BLUEPRINT, pen, dash })).size, `pen ${pen}`).toBe(252)
     }
-    expect(new Set(held({ ...BLUEPRINT, paper: '#ffffff', ink: '#0b3d91', corner: 0 })).size).toBe(247)
-    expect(new Set(held({ ...BLUEPRINT, corner: 16 })).size).toBe(247)
+    expect(new Set(held({ ...BLUEPRINT, paper: '#ffffff', ink: '#0b3d91', corner: 0 })).size).toBe(252)
+    expect(new Set(held({ ...BLUEPRINT, corner: 16 })).size).toBe(252)
   })
 
   it('gives a family its frame, whatever the case of its name, and the rest the grammar\'s "else"', () => {

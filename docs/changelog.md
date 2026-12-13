@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+- The tab "Factory specs" (File, Browse examples) has a third example: "A help desk's ticket line" is a factory
+  folder in the Open Factory Spec, drawn as `superglass new --from-open-factory` draws one: stages, a gate,
+  workers and what starts the work.
+- The tab "Loop engineering" (File, Browse examples) has a third example: "Who fixes a failed run" shows in two
+  phases who answers a failed run: first the author of the change, which can take hours, then a fixer agent,
+  within minutes.
+- When Superglass downloads a linked diagram from the web, it names itself `superglass` to the host in the User-Agent
+  header.
+- Five named products have shapes of their own in Agents: OpenClaw, NVIDIA NemoClaw, NanoClaw,
+  Hermes Agent and Instinct. Type "/" and the name to add one. The page of the pack
+  (builtin/agents/README.md) says what each is and gives the address of its maker's page. Their pictures
+  are our own drawings, not logos.
 - New built-in pack, Cloudflare services, with twelve shapes: Workers, Pages, R2, D1, KV, Durable Objects, Queues,
   DNS, CDN, Load Balancing, WAF and Tunnel. Type "/" and a name such as Cloudflare Workers, or open the Library by
   pack. To put the pack on the left bar, tick it in the Library's list On the left bar. The shapes are our own
@@ -17,8 +29,8 @@
 - The tab "Loop engineering" (File, Browse examples) has a second example: "The inner loop" shows the checks
   a coding agent runs in its own session, each on a loop that answers within seconds, beside the slower
   loops out to CI and to a person.
-- In the icon sets Factory floor, Pictograms and Silhouettes, Claude Platform is drawn like Claude Code with one
-  part in its own colour, as in Icon tiles. Choose a set in the Library under Icon set.
+- In the icon sets Factory floor, Pictograms and Silhouettes, Claude Platform is drawn like Claude Code in other
+  colours, as in Icon tiles, so you can tell the two apart at a glance. Choose a set in the Library under Icon set.
 - In the example "A bike share in three levels" under "C4", open Bike share to see its containers: the rider's
   app, the workshop page, the gateway, the queue, the two services and the database are now drawn with the
   picture of their kind from the Architecture pack, each with its C4 words. Choose another icon set and they

@@ -9,6 +9,11 @@
   "ci-fixer-agent": { "glyph": "wrench", "why": "repairs failing builds and review comments" },
   "verifier-agent": { "glyph": "badge-check", "why": "proves the change, attaches the evidence" },
   "watchdog": { "glyph": "radar", "why": "sweeps for stalled or straying work" },
+  "openclaw": { "glyph": "satellite-dish", "why": "one gateway listening on every chat app" },
+  "nemoclaw": { "glyph": "shield", "why": "guards what the agent may reach" },
+  "nanoclaw": { "glyph": "group", "why": "each agent walled in its own container" },
+  "hermes-agent": { "glyph": "sprout", "why": "grows new skills from what it has done" },
+  "instinct": { "glyph": "phone", "why": "you text or call it" },
 
   "agent-loop": { "glyph": "repeat", "why": "think, act, observe, then go again" },
   "planning": { "glyph": "list-ordered", "why": "the goal broken into numbered steps" },

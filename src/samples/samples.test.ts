@@ -15,6 +15,7 @@ import type { ArchDocument, CameraPose, EdgeItem, NodeItem } from '../model/type
 import { DOCUMENT_FORMAT, parseDocument, serializeDocument } from '../model/validate'
 import { EDGE_LABEL, estimateLabel } from '../scene/edges/look'
 import { conceptsOf, FACTORY_SECTIONS } from './factoryPack'
+import { KEEPS_ITS_IDS } from './idsTestkit'
 import { FIRST_RUN_SAMPLE, loadSample, SAMPLES } from './index'
 import {
   captionCrossings,
@@ -214,6 +215,7 @@ describe('sample registry', () => {
       'ai-software-factory',
       'abstract-one-station',
       'abstract-factory',
+      'open-factory-ticket-line',
       'whiteboard-workflow',
       'layered-system',
       'event-pipeline',
@@ -226,6 +228,7 @@ describe('sample registry', () => {
       'c4-in-layers',
       'five-loops',
       'inner-loop',
+      'failed-run',
       'line-to-finish',
       'tiny',
       'kitchen',
@@ -269,10 +272,12 @@ describe('sample registry', () => {
     expect(loadSample(FIRST_RUN_SAMPLE)).not.toBeNull()
   })
 
-  it('says how an example opens where the stage it finds would say little: the reference, the delivery workflow in layers, the one station, the failed event, the threats in layers and the bike share in layers in 3D, each on its saved view of the whole, and the four flat bike share drawings and the two examples of loop engineering in the flat view; the flat delivery workflow opens in the flat view too', () => {
+  it('says how an example opens where the stage it finds would say little: the reference, the delivery workflow in layers, the one station, the failed event, the threats in layers and the bike share in layers in 3D, each on its saved view of the whole, and the four flat bike share drawings and the three examples of loop engineering in the flat view; the flat delivery workflow opens in the flat view too; the ticket line of a factory folder opens in 3D, where the stage frames its four sheets', () => {
     for (const id of [FIRST_RUN_SAMPLE, 'workflow-3d', 'abstract-one-station', 'when-an-event-fails', 'threats-in-layers', 'c4-in-layers']) expect(SAMPLES.find((s) => s.id === id)?.opens, id).toEqual({ mode: '3d', view: 'Overview' })
-    for (const id of ['dev-workflow', 'release-in-steps', 'threats-and-fixes', 'c4-three-levels', 'c4-deployment', 'five-loops', 'inner-loop']) expect(SAMPLES.find((s) => s.id === id)?.opens, id).toEqual({ mode: '2d' })
-    expect(SAMPLES.filter((s) => s.opens).map((s) => s.id)).toEqual(['agent-platform-2027', 'workflow-3d', 'dev-workflow', 'abstract-one-station', 'when-an-event-fails', 'release-in-steps', 'threats-and-fixes', 'threats-in-layers', 'c4-three-levels', 'c4-deployment', 'c4-in-layers', 'five-loops', 'inner-loop'])
+    for (const id of ['dev-workflow', 'release-in-steps', 'threats-and-fixes', 'c4-three-levels', 'c4-deployment', 'five-loops', 'inner-loop', 'failed-run']) expect(SAMPLES.find((s) => s.id === id)?.opens, id).toEqual({ mode: '2d' })
+    // The drawing of a factory folder is its reader's and has no saved view: the stage frames it.
+    expect(SAMPLES.find((s) => s.id === 'open-factory-ticket-line')?.opens).toEqual({ mode: '3d' })
+    expect(SAMPLES.filter((s) => s.opens).map((s) => s.id)).toEqual(['agent-platform-2027', 'workflow-3d', 'dev-workflow', 'abstract-one-station', 'open-factory-ticket-line', 'when-an-event-fails', 'release-in-steps', 'threats-and-fixes', 'threats-in-layers', 'c4-three-levels', 'c4-deployment', 'c4-in-layers', 'five-loops', 'inner-loop', 'failed-run'])
     // A view an example opens on is one its document has, by that name.
     for (const sample of SAMPLES) {
       if (sample.opens?.view === undefined) continue
@@ -428,7 +433,8 @@ describe.each(diagramsOf(ALL))('diagram $title', ({ sample, diagramId }) => {
     expect(shortened.map((node) => `${node.id}: ${node.label}`)).toEqual([])
   })
 
-  it('uses unique, readable ids', () => {
+  // A drawing that keeps the ids of its reader is let off here; "uses every id once in the whole document" holds it as every other.
+  it.skipIf(sample in KEEPS_ITS_IDS)('uses unique, readable ids', () => {
     const doc = get()
     const seen = new Set<string>()
     // Everything inside a sub-diagram carries that diagram's key: "g_inside_ci" holds "n_inside_ci_lint".

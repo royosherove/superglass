@@ -1,0 +1,11 @@
+{
+  "name": "NVIDIA NemoClaw",
+  "hint": "NVIDIA's open stack that runs an agent such as OpenClaw or Hermes inside a sandbox with rules",
+  "group": "Agents",
+  "kind": "cloud",
+  "glyph": "shield",
+  "style": { "fill": "#76b900" },
+  "size": { "height": 48 },
+  "sim": { "delay": 0.5 },
+  "order": 112
+}

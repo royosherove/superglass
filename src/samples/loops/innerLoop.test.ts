@@ -104,7 +104,7 @@ describe('"The inner loop"', () => {
     expect(said(drawing, 'n_scan')).toEqual(['The agent scans its change for passwords and keys. A finding comes back within seconds, so no secret leaves the session.'])
     expect(said(drawing, 'n_ci')).toEqual(['After the push, CI builds the change and runs every test. A failed run comes back to the agent within minutes. The more the session catches, the less often that happens.'])
     expect(said(drawing, 'n_person')).toEqual(['When the agent cannot get its checks to pass, it stops and asks a person, and says what it tried. This answer can take hours.'])
-    expect(said(drawing, 'n_session')).toEqual(['The session is where the agent works on the change. The session is where the agent works on the change. Everything in this box happens before the push. Nobody else has seen the change yet.'])
+    expect(said(drawing, 'n_session')).toEqual(['The session is where the agent works on the change. Everything in this box happens before the push. Nobody else has seen the change yet.'])
     for (const shape of ['n_ticket', 'n_pr', 'n_says']) expect(drawing.nodes[shape].explainedBy, shape).toBeUndefined()
     for (const loop of homeLoopsOf(drawing)) expect(said(drawing, loop.end).length, loop.id).toBeGreaterThan(0)
   })

@@ -34,6 +34,7 @@ import {
   zoneOfNode,
 } from './factory'
 import OLD_DELIVERY from '../persistence/testing/old/dev-workflow.arch3d.json?raw'
+import { NAMED_AGENTS } from '../testing/namedAgents'
 import type { ArchDocument, DiagramContent, EdgeFactory, EdgeItem, FactoryDoc, LinkRole, NodeFactory, NodeItem, Scenario, ShapeKind, WhatIf } from './types'
 
 /*
@@ -537,6 +538,7 @@ describe('the usual flaws and catches (ai-factory-spec.md 3.2, the table)', () =
     expect(makers.sort()).toEqual(
       [
         'ephemeral-agent', 'always-on-agent', 'agent-runtime', 'swarm', 'ci-fixer-agent',
+        ...NAMED_AGENTS.map((agent) => agent.id),
         ...CONCEPTS.filter((concept) => concept.group === 'Harnesses').map((concept) => concept.id),
         'agent-step', 'agent', 'custom-agent', 'open-factory-stage', 'open-factory-worker',
       ].sort(),

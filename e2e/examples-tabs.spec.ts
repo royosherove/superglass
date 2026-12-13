@@ -3,7 +3,7 @@ import type { Page } from '@playwright/test'
 import { CATEGORIES } from '../src/samples/categories.ts'
 import { TEXT_STEPS } from '../src/ui/settings/textSizeChoice.ts'
 import { exampleCard } from './exampleCard.ts'
-import { homeLoopCount, openApp, shapeOnPage, viewAtRest } from './helpers.ts'
+import { edgeCount, homeLoopCount, layerCount, nodeCount, openApp, shapeOnPage, viewAtRest } from './helpers.ts'
 import { win } from './phasesWindow.ts'
 
 /**
@@ -492,14 +492,14 @@ test('the card “Delivery workflow” on the tab “Process” opens its drawin
   expect(errors).toEqual([])
 })
 
-test('the card “Abstract factories with phases” is the second of two under “Factory specs”, the tab after “AI factories”; it opens on “Design”, phase 1 of 2, with no product named on the screen; where the pointer rests on the slot “Model gateway” its card asks three questions for a product', async ({ page }) => {
+test('the card “Abstract factories with phases” is the second of three under “Factory specs”, the tab after “AI factories”; it opens on “Design”, phase 1 of 2, with no product named on the screen; where the pointer rests on the slot “Model gateway” its card asks three questions for a product', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   const errors = await openApp(page, 'sample=tiny')
   await page.keyboard.press('ControlOrMeta+Alt+o')
   await expect(tabs(page).nth(1)).toHaveText('AI factories')
   await expect(tabs(page).nth(2)).toHaveText('Factory specs')
   await tabs(page).nth(2).click()
-  await expect(page.locator(`${DIALOG} .ex-card__name`)).toHaveText(['One station, filled two ways', 'Abstract factories with phases'])
+  await expect(page.locator(`${DIALOG} .ex-card__name`)).toHaveText(['One station, filled two ways', 'Abstract factories with phases', "A help desk's ticket line"])
   await page.locator(`${DIALOG} .ex-card`).filter({ hasText: 'Abstract factories with phases' }).click()
   await expect(page.locator(DIALOG)).toHaveCount(0)
   await expect.poll(() => drawingName(page)).toBe('Abstract factories with phases')
@@ -538,7 +538,7 @@ test('the card “One change, five loops” stands first under “Loop engineeri
   await expect(tabs(page).nth(3)).toHaveText('Loop engineering')
   await tabs(page).nth(3).click()
   const cards = page.locator(`${DIALOG} .ex-card`)
-  await expect(cards.locator('.ex-card__name')).toHaveText(['One change, five loops', 'The inner loop'])
+  await expect(cards.locator('.ex-card__name')).toHaveText(['One change, five loops', 'The inner loop', 'Who fixes a failed run'])
   const card = cards.filter({ hasText: 'One change, five loops' })
   await expect(card.locator('.ex-card__meta')).toHaveText('1 layer, 10 shapes')
   await card.click()
@@ -556,7 +556,7 @@ test('the card “The inner loop” stands second under “Loop engineering”; 
   await page.keyboard.press('ControlOrMeta+Alt+o')
   await tabs(page).filter({ hasText: 'Loop engineering' }).click()
   const cards = page.locator(`${DIALOG} .ex-card`)
-  await expect(cards.locator('.ex-card__name')).toHaveText(['One change, five loops', 'The inner loop'])
+  await expect(cards.locator('.ex-card__name')).toHaveText(['One change, five loops', 'The inner loop', 'Who fixes a failed run'])
   const card = cards.filter({ hasText: 'The inner loop' })
   await expect(card.locator('.ex-card__meta')).toHaveText('1 layer, 12 shapes')
   await card.click()
@@ -565,5 +565,58 @@ test('the card “The inner loop” stands second under “Loop engineering”; 
   await expect.poll(() => page.evaluate(() => window.__app.useUI.getState().viewMode as string)).toBe('2d')
   await viewAtRest(page)
   await expect.poll(() => homeLoopCount(page)).toBe(6)
+  expect(errors).toEqual([])
+})
+
+test('the card “Who fixes a failed run” stands third under “Loop engineering”; it opens its drawing in the flat view by itself from a stage in 3D, in the view “Phases” on “By hand” with one loop drawn; “Next phase” shows “By an agent” with three loops drawn', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  const errors = await openApp(page, 'sample=tiny&mode=3d')
+  await page.keyboard.press('ControlOrMeta+Alt+o')
+  await tabs(page).filter({ hasText: 'Loop engineering' }).click()
+  const cards = page.locator(`${DIALOG} .ex-card`)
+  await expect(cards.locator('.ex-card__name')).toHaveText(['One change, five loops', 'The inner loop', 'Who fixes a failed run'])
+  const card = cards.filter({ hasText: 'Who fixes a failed run' })
+  await expect(card.locator('.ex-card__meta')).toHaveText('2 phases, 1 layer, 11 shapes')
+  await card.click()
+  await expect(page.locator(DIALOG)).toHaveCount(0)
+  await expect.poll(() => drawingName(page)).toBe('Who fixes a failed run')
+  await expect.poll(() => page.evaluate(() => window.__app.useUI.getState().viewMode as string)).toBe('2d')
+  await expect.poll(() => page.evaluate(() => window.__app.useUI.getState().factoryView as string)).toBe('phases')
+  /** The name of the phase in hand. */
+  const phase = () =>
+    page.evaluate(() => {
+      const { doc } = window.__app.useDoc.getState()
+      return ((doc.phases ?? []).find((one: { id: string }) => one.id === window.__app.useUI.getState().phaseAt)?.name ?? null) as string | null
+    })
+  await expect.poll(phase).toBe('By hand')
+  await viewAtRest(page)
+  await expect.poll(() => homeLoopCount(page)).toBe(1)
+
+  await win(page).getByRole('button', { name: 'Next phase', exact: true }).click()
+  await expect.poll(phase).toBe('By an agent')
+  await viewAtRest(page)
+  await expect.poll(() => homeLoopCount(page)).toBe(3)
+  expect(errors).toEqual([])
+})
+
+test('the card “A help desk’s ticket line” is the third of three under “Factory specs” and no card of the tab is cut; it opens the drawing of its factory folder in 3D by itself from a stage in 2D, four layers with 17 shapes and 17 lines, with no error of the page', async ({ page }) => {
+  const name = "A help desk's ticket line"
+  await page.setViewportSize({ width: 1280, height: 800 })
+  const errors = await openApp(page, 'sample=tiny&mode=2d')
+  await page.keyboard.press('ControlOrMeta+Alt+o')
+  await tabs(page).filter({ hasText: 'Factory specs' }).click()
+  const cards = page.locator(`${DIALOG} .ex-card`)
+  await expect(cards.locator('.ex-card__name')).toHaveText(['One station, filled two ways', 'Abstract factories with phases', name])
+  const card = cards.nth(2)
+  await expect(card.locator('.ex-card__meta')).toHaveText('4 layers, 17 shapes')
+  // Once the dialog has come up: it grows into its place.
+  await page.locator(DIALOG).evaluate((dialog) => Promise.all(dialog.getAnimations().map((one) => one.finished)))
+  expect((await places(page)).cut).toEqual([])
+  await card.click()
+  await expect(page.locator(DIALOG)).toHaveCount(0)
+  await expect.poll(() => drawingName(page)).toBe(name)
+  await expect.poll(() => page.evaluate(() => window.__app.useUI.getState().viewMode as string)).toBe('3d')
+  await viewAtRest(page)
+  await expect.poll(async () => [await layerCount(page), await nodeCount(page), await edgeCount(page)]).toEqual([4, 17, 17])
   expect(errors).toEqual([])
 })

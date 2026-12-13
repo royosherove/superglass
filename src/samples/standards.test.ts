@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { CLASSIC_THEME } from '../art/registry'
 import type { ArchDocument, NodeItem } from '../model/types'
+import { KEEPS_ITS_IDS, READABLE_IDS } from './idsTestkit'
 import { loadSample, SAMPLES } from './index'
-import { DRAWING_STANDARDS, drawingProblems, FACTORY_STANDARDS, factoryProblems } from './standards'
+import { DRAWING_STANDARDS, FACTORY_STANDARDS, factoryProblems } from './standards'
 import type { Standard } from './standards'
 import { themesUnderTest } from './testThemes'
 
@@ -15,9 +16,12 @@ const EXAMPLES = SAMPLES.filter((sample) => !sample.testing).map((sample) => sam
 
 const load = (id: string, theme: string = CLASSIC_THEME): ArchDocument => loadSample(id, theme) as ArchDocument
 
+/** The standards an example is held to: every one, but the readable ids for a drawing that keeps the ids of its reader. */
+const heldTo = (id: string): readonly Standard[] => (id in KEEPS_ITS_IDS ? DRAWING_STANDARDS.filter((standard) => standard.name !== READABLE_IDS) : DRAWING_STANDARDS)
+
 describe.each(THEMES)('every listed example, in the %s theme', (theme) => {
   it.each(EXAMPLES)('%s is drawn to the standard', (id) => {
-    expect(drawingProblems(load(id, theme))).toEqual([])
+    expect(heldTo(id).flatMap((standard) => standard.problems(load(id, theme)))).toEqual([])
   })
 
   // A drawing with no scenario of its own is no factory: how it runs is asked of the ones that have one, as factory.test.ts does.
@@ -112,6 +116,19 @@ const SPOILED: Readonly<Record<string, (doc: ArchDocument) => void>> = {
 const NO_DOCUMENT_SPOILS = ['the router goes through every bend']
 
 const ALL: readonly Standard[] = [...DRAWING_STANDARDS, ...FACTORY_STANDARDS]
+
+describe('an example that keeps the ids of its reader', () => {
+  it('is let off one standard that stands, the readable ids, and is an example of the list', () => {
+    expect(DRAWING_STANDARDS.filter((standard) => standard.name === READABLE_IDS)).toHaveLength(1)
+    expect(EXAMPLES).toEqual(expect.arrayContaining(Object.keys(KEEPS_ITS_IDS)))
+  })
+
+  it.each(Object.keys(KEEPS_ITS_IDS))('%s has ids that are not the readable ones, and uses each once', (id) => {
+    const problems = (name: string): string[] => DRAWING_STANDARDS.filter((standard) => standard.name === name).flatMap((standard) => standard.problems(load(id)))
+    expect(problems(READABLE_IDS)).not.toEqual([])
+    expect(problems('every id is used once')).toEqual([])
+  })
+})
 
 describe('each standard', () => {
   it('has one spoiled copy, and the table names no standard that is gone', () => {

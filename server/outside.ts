@@ -6,9 +6,10 @@ import { BlockList, isIP } from 'node:net'
 import type { LookupFunction } from 'node:net'
 import { readLinkAddress } from '../src/model/linkAddress'
 import type { LinkAddress } from '../src/model/linkAddress'
+import { TECH } from '../src/name.mjs'
 
 /**
- * The server's one way out to an address that a request names: one GET, for a linked diagram.
+ * The server's one way out to an address that comes from outside: one GET, for a linked diagram or for a zip.
  *
  * Whatever else the server asks of a network goes to an address of its own setting. Here the address comes
  * from outside, so every step is held:
@@ -17,9 +18,11 @@ import type { LinkAddress } from '../src/model/linkAddress'
  * - the connection goes to that checked address and to no other. The request's own lookup answers it whatever
  *   name it is asked, so the name is never looked up a second time and cannot lead elsewhere by then. The
  *   request, the handshake and the certificate stay the name's;
+ * - only the host that the address itself names is looked up and asked: no host is typed here;
  * - no redirect is followed. Where a host sends on, the place is answered and nothing is asked of it;
  * - the connection is destroyed with the answer, whatever came and whatever the host does next;
- * - the body comes as it is, not packed, 10 MB at the most, counted as it comes, and whole within 20 seconds.
+ * - the body comes as it is, not packed, 10 MB at the most, counted as it comes, and whole within 20 seconds for
+ *   a linked diagram and 60 for a zip.
  *   It is gathered into one buffer, in 100,000 pieces at the most, so a host cannot make it weigh more by
  *   sending it in crumbs;
  * - five headers are sent, and with a check of a kept copy what the host itself said of that copy's version
@@ -32,7 +35,7 @@ import type { LinkAddress } from '../src/model/linkAddress'
  * hand in stand-ins. The server passes none: it has no flag, variable or option that names another.
  */
 
-/** The most a linked diagram may weigh as it comes, in bytes. */
+/** The most a body may weigh as it comes, in bytes: a linked diagram and a zip alike. */
 export const MOST_BYTES = 10 * 1024 * 1024
 
 /**
@@ -43,17 +46,43 @@ export const MOST_BYTES = 10 * 1024 * 1024
 export const MOST_PIECES = 100_000
 
 /**
- * How long the answer may take: the lookup, the connection, the headers and the body. The bound is the answer's.
+ * How long the answer for a linked diagram may take: the lookup, the connection, the headers and the body. The
+ * bound is the answer's.
  * A lookup cannot be called off: one that a name server leaves unanswered goes on behind its answer for as long
  * as the system's resolver waits (`Going.over`), and nothing is dialled when it ends.
  */
 export const AT_MOST_MS = 20_000
+
+/** How long the answer for a zip may take, counted the same way. */
+export const ZIP_AT_MOST_MS = 60_000
 
 /**
  * How long after its answer a request may still hold up the next one, where its lookup has not ended by then
  * (`Going.free`). A name server that never answers would else hold it up until the server is started again.
  */
 export const LEFT_BEHIND_MS = 60_000
+
+/** What the way out can be asked for: a linked diagram, or a zip. */
+export type Wanted = 'diagram' | 'zip'
+
+/** What differs with what is asked for. Everything else is the same for both. */
+interface Kind {
+  /** The accept header: the kinds that are taken first, any kind last. */
+  accept: string
+  /** True for a kind of body that is taken, as a host names it, in lower case and without what follows a semicolon. */
+  takes: (type: string) => boolean
+  /** How long the answer may take, unless a bound is handed in. */
+  atMostMs: number
+}
+
+const DIAGRAM_TYPES = new Set(['application/json', 'text/plain', 'application/octet-stream', 'binary/octet-stream'])
+const ZIP_TYPES = new Set(['application/zip', 'application/x-zip-compressed', 'application/octet-stream'])
+
+/** The kinds of body each thing is served as. A host that names none is read; the type is a first sieve, never trusted. */
+const KINDS: Record<Wanted, Kind> = {
+  diagram: { accept: 'application/json, text/plain, */*', takes: (type) => DIAGRAM_TYPES.has(type) || type.endsWith('+json'), atMostMs: AT_MOST_MS },
+  zip: { accept: 'application/zip, application/octet-stream, */*', takes: (type) => ZIP_TYPES.has(type), atMostMs: ZIP_AT_MOST_MS },
+}
 
 /** IPv4 that is not the public internet: this network, private, carrier, loopback, link-local, protocol, documentation, relay, benchmark, multicast, reserved. */
 const NOT_PUBLIC_IPV4: readonly (readonly [string, number])[] = [
@@ -117,13 +146,16 @@ export interface Checked {
 export interface OutsideParts {
   /** Every address a name leads to, asked of the system once. */
   resolve: (name: string) => Promise<readonly string[]>
-  /** Begins the one request, to the checked address. */
-  dial: (target: Asked, checked: Checked) => ClientRequest
-  /** How long all of it may take. */
+  /** Begins the one request, to the checked address, for what is wanted. */
+  dial: (target: Asked, checked: Checked, wanted: Wanted) => ClientRequest
+  /** How long all of it may take. Handed in, it stands before the bound of what is wanted. */
   atMostMs: number
   /** How long after the answer the next request waits for a lookup that has not ended. */
   leftBehindMs: number
 }
+
+/** How the server names itself to a host: the product's technical word, with no version, no system and nothing of the person beside it. */
+const USER_AGENT: string = TECH.word
 
 const systemLookup: OutsideParts['resolve'] = async (name) => (await lookup(name, { all: true })).map((answer) => answer.address)
 
@@ -135,7 +167,7 @@ const systemLookup: OutsideParts['resolve'] = async (name) => (await lookup(name
  * it said of the copy's version, so that it need not send the body again: each only in the shape HTTP gives it,
  * whoever hands it in.
  */
-export function dialOptions(target: Asked, checked: Checked): RequestOptions {
+export function dialOptions(target: Asked, checked: Checked, wanted: Wanted = 'diagram'): RequestOptions {
   const { pathname, search } = new URL(target.address)
   const { etag, lastModified } = validatorsOf(target)
   const checkedAlone: LookupFunction = (_name, options, callback) => {
@@ -151,9 +183,9 @@ export function dialOptions(target: Asked, checked: Checked): RequestOptions {
     path: pathname + search,
     headers: {
       host: target.host,
-      accept: 'application/json, text/plain, */*',
+      accept: KINDS[wanted].accept,
       'accept-encoding': 'identity',
-      'user-agent': 'arch3d',
+      'user-agent': USER_AGENT,
       connection: 'close',
       ...(etag === undefined ? {} : { 'if-none-match': etag }),
       ...(lastModified === undefined ? {} : { 'if-modified-since': lastModified }),
@@ -186,7 +218,7 @@ export function heldTo(checked: Checked, going: ClientRequest): ClientRequest {
   return going
 }
 
-const systemDial: OutsideParts['dial'] = (target, checked) => heldTo(checked, request(dialOptions(target, checked)))
+const systemDial: OutsideParts['dial'] = (target, checked, wanted) => heldTo(checked, request(dialOptions(target, checked, wanted)))
 
 /** What a host says of a body so that it can be asked later whether the body has changed. */
 export interface Validators {
@@ -227,7 +259,7 @@ export type OutsideAnswer =
   | { came: 'not-public' }
   /** No such name, no connection, no certificate for the name, cut off, or not whole in time. */
   | { came: 'not-reached' }
-  /** The host answered with a status that is not a diagram's. */
+  /** The host answered with a status that hands over no body. */
   | { came: 'host-said'; status: number }
   /** The host names another place. `to` is that place where it could be linked itself; it is the one thing here that a host's header decides. */
   | { came: 'sends-on'; to?: string }
@@ -242,13 +274,8 @@ export type OutsideAnswer =
 
 const SENDS_ON = new Set([301, 302, 303, 307, 308])
 
-const TAKEN_TYPES = new Set(['application/json', 'text/plain', 'application/octet-stream', 'binary/octet-stream'])
-
-/** The kinds of body a diagram is served as. A host that names none is read; the type is a first sieve, never trusted. */
-function isTakenType(header: string | undefined): boolean {
-  if (header === undefined) return true
-  const type = header.split(';')[0].trim().toLowerCase()
-  return TAKEN_TYPES.has(type) || type.endsWith('+json')
+function isTakenType(header: string | undefined, kind: Kind): boolean {
+  return header === undefined || kind.takes(header.split(';')[0].trim().toLowerCase())
 }
 
 function isPacked(header: string | undefined): boolean {
@@ -298,14 +325,14 @@ export function gathering(): { take: (piece: Buffer) => 'too-large' | 'too-many-
   }
 }
 
-function read(response: IncomingMessage, target: LinkAddress, end: (came: OutsideAnswer) => void): void {
+function read(response: IncomingMessage, target: LinkAddress, kind: Kind, end: (came: OutsideAnswer) => void): void {
   // A response that is ended before its body is whole says so as an error: one that nobody hears would end the server.
   response.on('error', () => end({ came: 'not-reached' }))
   const status = response.statusCode ?? 0
   if (SENDS_ON.has(status)) return end({ came: 'sends-on', ...placeOf(response.headers.location, target) })
   if (status !== 200) return end({ came: 'host-said', status })
   if (isPacked(response.headers['content-encoding'])) return end({ came: 'packed' })
-  if (!isTakenType(response.headers['content-type'])) return end({ came: 'wrong-type' })
+  if (!isTakenType(response.headers['content-type'], kind)) return end({ came: 'wrong-type' })
   if (Number(response.headers['content-length'] ?? 0) > MOST_BYTES) return end({ came: 'too-large' })
   const body = gathering()
   response.on('data', (piece: Buffer) => {
@@ -317,7 +344,7 @@ function read(response: IncomingMessage, target: LinkAddress, end: (came: Outsid
   response.once('close', () => end({ came: 'not-reached' }))
 }
 
-/** A request for a linked diagram while it is under way. */
+/** A request while it is under way. */
 export interface Going {
   /** What came of it. It never rejects, and it comes within the bound of time. */
   answer: Promise<OutsideAnswer>
@@ -328,12 +355,14 @@ export interface Going {
 }
 
 /**
- * Asks the address for its body: one lookup, one request to the first public answer, no second try. `gone`
- * ends it early: whoever asked has left.
+ * Asks the address for its body, a linked diagram unless a zip is wanted: one lookup, one request to the first
+ * public answer, no second try. `gone` ends it early: whoever asked has left.
  */
-export function getOutside(target: Asked, gone: AbortSignal, parts: Partial<OutsideParts> = {}): Going {
-  const { resolve = systemLookup, dial = systemDial, atMostMs = AT_MOST_MS, leftBehindMs = LEFT_BEHIND_MS } = parts
-  const looked = (async () => resolve(target.host))()
+export function getOutside(target: Asked, gone: AbortSignal, parts: Partial<OutsideParts> = {}, wanted: Wanted = 'diagram'): Going {
+  const kind = KINDS[wanted]
+  const { resolve = systemLookup, dial = systemDial, atMostMs = kind.atMostMs, leftBehindMs = LEFT_BEHIND_MS } = parts
+  // Only the host that the address itself names is looked up and asked: a target that names another is asked nowhere.
+  const looked = (async () => (new URL(target.address).hostname === target.host ? resolve(target.host) : []))()
   const answer = new Promise<OutsideAnswer>((give) => {
     let going: ClientRequest | undefined
     let ended = false
@@ -358,9 +387,9 @@ export function getOutside(target: Asked, gone: AbortSignal, parts: Partial<Outs
       if (ended) return
       const address = addresses.find(isPublic)
       if (address === undefined) return end({ came: addresses.length === 0 ? 'not-reached' : 'not-public' })
-      going = dial(target, { address, family: isIP(address) === 4 ? 4 : 6 })
+      going = dial(target, { address, family: isIP(address) === 4 ? 4 : 6 }, wanted)
       going.on('error', leave)
-      going.once('response', (response) => read(response, target, end))
+      going.once('response', (response) => read(response, target, kind, end))
       going.end()
     }
     ask().catch(leave)

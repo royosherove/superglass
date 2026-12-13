@@ -8,7 +8,8 @@ import type { Checked, OutsideParts } from './outside'
 /**
  * A stand-in for the internet, for the cases of ./outside.ts and of the route ./linked.ts: a plain web server on
  * this computer's own loopback, a lookup that answers what a case says, and a dial that sends the very request
- * the server would make to that stand-in, whatever address was checked. No case reaches a network.
+ * the server would make for what is wanted, a linked diagram or a zip, to that stand-in, whatever address was
+ * checked. No case reaches a network.
  */
 
 /** A public address for a name to lead to. No case connects to it. */
@@ -108,10 +109,10 @@ export async function startStandIn(): Promise<StandIn> {
         if (next instanceof Error) throw next
         return next ?? []
       },
-      dial(target, checked) {
+      dial(target, checked, wanted) {
         dialled.push(checked)
         // Node asks `createConnection` for the connection only where the request has no agent.
-        return request({ ...dialOptions(target, checked), ...(crumbs ? { agent: undefined, createConnection: crumbs } : { host: '127.0.0.1', port }) })
+        return request({ ...dialOptions(target, checked, wanted), ...(crumbs ? { agent: undefined, createConnection: crumbs } : { host: '127.0.0.1', port }) })
       },
     },
     reset() {

@@ -619,3 +619,8 @@ Cloudflare CDN	cloudflare-cdn
 Cloudflare Load Balancing	cloudflare-load-balancing
 Cloudflare WAF	cloudflare-waf
 Cloudflare Tunnel	cloudflare-tunnel
+OpenClaw	openclaw
+NVIDIA NemoClaw	nemoclaw
+NanoClaw	nanoclaw
+Hermes Agent	hermes-agent
+Instinct	instinct

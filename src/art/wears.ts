@@ -66,6 +66,11 @@ const WEARS: ReadonlyMap<string, string> = new Map([
   ['cloudflare-load-balancing', 'gateway'],
   ['cloudflare-waf', 'egress-gateway'],
   ['cloudflare-tunnel', 'service'],
+  ['openclaw', 'always-on-agent'],
+  ['nemoclaw', 'always-on-agent'],
+  ['nanoclaw', 'always-on-agent'],
+  ['hermes-agent', 'always-on-agent'],
+  ['instinct', 'always-on-agent'],
 ])
 
 /** The concept whose picture a concept wears in a set that has not drawn it, by id; undefined for any other id. */

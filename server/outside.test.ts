@@ -3,14 +3,17 @@ import { Agent, request } from 'node:http'
 import type { ClientRequest } from 'node:http'
 import { Duplex } from 'node:stream'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { MOST_BYTES, MOST_PIECES, dialOptions, gathering, getOutside, heldTo, isPublic } from './outside'
+import { readPackAddresses } from '../src/extend/packs/source'
+import { readLinkAddress } from '../src/model/linkAddress'
+import { TECH } from '../src/name.mjs'
+import { AT_MOST_MS, MOST_BYTES, MOST_PIECES, ZIP_AT_MOST_MS, dialOptions, gathering, getOutside, heldTo, isPublic } from './outside'
 import type { OutsideAnswer, OutsideParts } from './outside'
 import { PUBLIC, startStandIn } from './outsideStandIn'
 import type { StandIn } from './outsideStandIn'
 
 /**
- * The server's way out for a linked diagram, against a stand-in for the internet (./outsideStandIn.ts): no case
- * here reaches a network, and none runs the system's own lookup or dial.
+ * The server's way out, for a linked diagram and for a zip, against a stand-in for the internet
+ * (./outsideStandIn.ts): no case here reaches a network, and none runs the system's own lookup or dial.
  */
 
 const FLOW = { address: 'https://diagrams.example/team/flow.superglass.json?version=3', host: 'diagrams.example' }
@@ -153,7 +156,7 @@ describe('getOutside', () => {
       host: 'diagrams.example',
       accept: 'application/json, text/plain, */*',
       'accept-encoding': 'identity',
-      'user-agent': 'arch3d',
+      'user-agent': TECH.word,
       connection: 'close',
     })
   })
@@ -165,7 +168,7 @@ describe('getOutside', () => {
       host: 'diagrams.example',
       accept: 'application/json, text/plain, */*',
       'accept-encoding': 'identity',
-      'user-agent': 'arch3d',
+      'user-agent': TECH.word,
       connection: 'close',
       'if-none-match': 'W/"v7"',
       'if-modified-since': 'Sat, 05 Dec 2026 10:00:00 GMT',
@@ -205,6 +208,41 @@ describe('getOutside', () => {
     standIn.leadsTo([])
     expect(await ask()).toEqual({ came: 'not-reached' })
     expect(standIn.dialled).toEqual([])
+  })
+
+  it.each([
+    ['another name', { address: FLOW.address, host: 'other.example' }],
+    ['a name under its own', { address: FLOW.address, host: 'inner.diagrams.example' }],
+    ['its own name in capitals', { address: FLOW.address, host: 'DIAGRAMS.EXAMPLE' }],
+    ['an address of numbers', { address: FLOW.address, host: PUBLIC }],
+    ['no name', { address: FLOW.address, host: '' }],
+    ['the name of an address that cannot be read', { address: 'diagrams.example/flow.json', host: 'diagrams.example' }],
+  ])('looks nothing up and dials nothing for a target whose host is not the host of its address: %s', async (_what, target) => {
+    const going = getOutside(target, never, standIn.parts)
+    expect(await going.answer).toEqual({ came: 'not-reached' })
+    await going.over
+    expect(standIn.lookedUp).toEqual([])
+    expect(standIn.dialled).toEqual([])
+    expect(standIn.got).toEqual([])
+  })
+
+  it.each([
+    ['https://diagrams.example/team/flow.superglass.json?version=3'],
+    ['https://diagrams.example'],
+    ['HTTPS://Diagrams.Example/Team/Flow.json'],
+    ['https://diagrams.example:443/flow.json'],
+    ['https://my_team.diagrams.example/%7Esomeone/flow.json#part'],
+    ['https://diagrams.example/a%20folder/flow.json?named=a+flow&of=%C3%BC'],
+    ['https://b\u00fccher.example/flow.json'],
+    ['https://xn--bcher-kva.example/flow.json'],
+  ])('asks the host of every address that the reader of a link takes, as before: %s', async (typed) => {
+    const target = readLinkAddress(typed)
+    if ('refused' in target) throw new Error(`not taken: ${target.refused}`)
+    expect((await getOutside(target, never, standIn.parts).answer).came).toBe('body')
+    const { hostname, pathname, search } = new URL(target.address)
+    expect(standIn.lookedUp).toEqual([hostname])
+    expect(standIn.dialled).toHaveLength(1)
+    expect(standIn.got).toEqual([{ path: pathname + search, headers: expect.objectContaining({ host: hostname }) }])
   })
 
   it.each([[204], [304], [401], [403], [404], [410], [500], [503]])('answers what the host said for a status of %i, and no word of its body', async (status) => {
@@ -270,6 +308,11 @@ describe('getOutside', () => {
 
     it.each([['text/html'], ['text/html; charset=utf-8'], ['image/png'], ['application/xml'], ['text/javascript'], ['']])('refuses a body served as %j, unread', async (type) => {
       serve(200, { 'content-type': type }, '<!doctype html><title>Sign in</title>')
+      expect(await ask()).toEqual({ came: 'wrong-type' })
+    })
+
+    it.each([['application/zip'], ['application/x-zip-compressed'], ['Application/ZIP; x=1']])('refuses a zip where a linked diagram is asked for: a body served as %s, unread', async (type) => {
+      serve(200, { 'content-type': type }, '{}')
       expect(await ask()).toEqual({ came: 'wrong-type' })
     })
 
@@ -474,6 +517,111 @@ describe('getOutside', () => {
     })
   })
 
+  describe('asked for a zip', () => {
+    /** Every value a byte can have, four times over: nothing that reads a body as text or as a zip would hand these on as they are. */
+    const BYTES = Buffer.from(Array.from({ length: 1024 }, (_, at) => at % 256))
+    const askZip = (parts: Partial<OutsideParts> = {}): Promise<OutsideAnswer> => getOutside(FLOW, never, { ...standIn.parts, ...parts }, 'zip').answer
+
+    it('sends five headers and no other, and its accept header names a zip', async () => {
+      await askZip()
+      expect(standIn.got.map((got) => got.headers)).toEqual([{ host: 'diagrams.example', accept: 'application/zip, application/octet-stream, */*', 'accept-encoding': 'identity', 'user-agent': TECH.word, connection: 'close' }])
+    })
+
+    it('names itself to the host by one word, for a zip as for a linked diagram', async () => {
+      await ask()
+      await askZip()
+      expect(standIn.got.map((got) => got.headers['user-agent'])).toEqual([TECH.word, TECH.word])
+    })
+
+    it.each([['application/zip'], ['application/x-zip-compressed'], ['application/octet-stream'], ['Application/ZIP'], ['APPLICATION/X-ZIP-COMPRESSED'], ['application/zip; charset=binary'], ['application/octet-stream;x=1']])(
+      'hands over whole a body served as %s, byte for byte',
+      async (type) => {
+        serve(200, { 'content-type': type }, BYTES)
+        expect(await askZip()).toEqual({ came: 'body', bytes: BYTES })
+        expect(standIn.got).toHaveLength(1)
+      },
+    )
+
+    it('reads a body whose host names no type', async () => {
+      standIn.answerWith((_asked, response) => response.end(BYTES))
+      expect(await askZip()).toEqual({ came: 'body', bytes: BYTES })
+    })
+
+    it.each([['text/html'], ['text/html; charset=utf-8'], ['text/plain'], ['application/json'], ['application/problem+json'], ['application/gzip'], ['image/png'], ['binary/octet-stream'], ['']])(
+      'refuses a body served as %j, unread',
+      async (type) => {
+        serve(200, { 'content-type': type }, '<!doctype html><title>Sign in</title>')
+        expect(await askZip()).toEqual({ came: 'wrong-type' })
+      },
+    )
+
+    it.each([['gzip'], ['br'], ['deflate']])('refuses a zip that the host packed as %s', async (encoding) => {
+      serve(200, { 'content-type': 'application/zip', 'content-encoding': encoding }, BYTES)
+      expect(await askZip()).toEqual({ came: 'packed' })
+    })
+
+    it.each([
+      ['a zip, 60 seconds', 'zip', {}, 60_000],
+      ['a linked diagram, 20 seconds', 'diagram', {}, 20_000],
+      ['a zip, the bound that is handed', 'zip', { atMostMs: 1234 }, 1234],
+      ['a linked diagram, the bound that is handed', 'diagram', { atMostMs: 1234 }, 1234],
+    ] as const)('gives the answer for %s', async (_what, wanted, parts, bound) => {
+      const timers = vi.spyOn(globalThis, 'setTimeout')
+      const going = getOutside(FLOW, never, { ...standIn.parts, ...parts }, wanted)
+      // Before the answer stands its timer is the only one: the timer of a lookup that is left behind is set after it.
+      const set = timers.mock.calls.map(([, ms]) => ms)
+      timers.mockRestore()
+      expect(set).toEqual([bound])
+      expect([ZIP_AT_MOST_MS, AT_MOST_MS]).toEqual([60_000, 20_000])
+      await going.free
+    })
+
+    it('refuses a zip of 10 MB and one byte that comes with no word of its length', async () => {
+      const megabyte = Buffer.alloc(1024 * 1024, 'a')
+      standIn.answerWith((_asked, response) => {
+        response.writeHead(200, { 'content-type': 'application/zip' })
+        for (let sent = 0; sent < MOST_BYTES; sent += megabyte.length) response.write(megabyte)
+        response.end('a')
+      })
+      expect(await askZip()).toEqual({ came: 'too-large' })
+    })
+
+    it.each(
+      [301, 302, 303, 307, 308].flatMap((status) => [
+        [status, 'another host', 'https://objects.example/acme/pack.zip', { to: 'https://objects.example/acme/pack.zip' }] as const,
+        [status, 'another path of the same host', '/elsewhere/pack.zip', { to: 'https://diagrams.example/elsewhere/pack.zip' }] as const,
+        [status, 'an address at http', 'http://objects.example/acme/pack.zip', {}] as const,
+        [status, 'a private address', 'https://10.0.0.5/pack.zip', {}] as const,
+      ]),
+    )('follows nothing after a %i to %s: one name looked up, one request', async (status, _where, location, place) => {
+      serve(status, { location })
+      expect(await askZip()).toEqual({ came: 'sends-on', ...place })
+      expect(standIn.lookedUp).toEqual(['diagrams.example'])
+      expect(standIn.dialled).toHaveLength(1)
+      expect(standIn.got).toHaveLength(1)
+    })
+
+    it.each([[403], [404], [429]])('answers what the host said for a status of %i, with no byte of its body and no header of its own, and asks once', async (status) => {
+      serve(status, { 'content-type': 'application/zip', 'retry-after': '1', etag: '"v7"' }, BYTES)
+      expect(await askZip()).toEqual({ came: 'host-said', status })
+      await new Promise((resolve) => setTimeout(resolve, 20))
+      expect(standIn.got).toHaveLength(1)
+    })
+
+    it('asks only the host of the address that was written for the zip of a repository, once, for the path of that address', async () => {
+      const download = readPackAddresses(['https://github.com/acme/icons/tree/main/uml'])
+      if ('refused' in download) throw new Error(download.said)
+      const target = readLinkAddress(download.zipAddress)
+      if ('refused' in target) throw new Error(`not taken: ${target.refused}`)
+      serve(200, { 'content-type': 'application/zip' }, BYTES)
+      expect(await getOutside(target, never, standIn.parts, 'zip').answer).toEqual({ came: 'body', bytes: BYTES })
+      const { hostname, pathname } = new URL(download.zipAddress)
+      expect(standIn.lookedUp).toEqual([hostname])
+      expect(standIn.dialled).toHaveLength(1)
+      expect(standIn.got).toEqual([{ path: pathname, headers: expect.objectContaining({ host: hostname }) }])
+    })
+  })
+
   it('says "not reached" where the dial itself fails, and lets nothing escape', async () => {
     const failing: OutsideParts['dial'] = () => {
       throw new Error('a dial that cannot begin')
@@ -535,7 +683,14 @@ describe('dialOptions: what the system\'s own dial is made with', () => {
   })
 
   it('sends five headers and no other', () => {
-    expect(options.headers).toEqual({ host: 'diagrams.example', accept: 'application/json, text/plain, */*', 'accept-encoding': 'identity', 'user-agent': 'arch3d', connection: 'close' })
+    expect(options.headers).toEqual({ host: 'diagrams.example', accept: 'application/json, text/plain, */*', 'accept-encoding': 'identity', 'user-agent': TECH.word, connection: 'close' })
+  })
+
+  it('differs for a zip by the accept header alone: the same options, the same five headers', () => {
+    const zip = dialOptions(FLOW, { address: PUBLIC, family: 4 }, 'zip')
+    expect(Object.keys(zip).sort()).toEqual(Object.keys(options).sort())
+    expect({ ...zip, headers: null, lookup: null }).toEqual({ ...options, headers: null, lookup: null })
+    expect(zip.headers).toEqual({ ...options.headers, accept: 'application/zip, application/octet-stream, */*' })
   })
 
   it.each([

@@ -343,6 +343,19 @@ Two shapes to try a pack with.
 `)
   })
 
+  it('says of a shape that is a named product, as an item of its own under the shape and before what a new one is: what the product is, then the address of its maker\'s page as plain words that end the item and are never broken', () => {
+    const is = 'Planner One is an assistant that plans a day of work from a list of goals and from the calendars that a person connects to it. It asks before it moves a meeting.'
+    const product = { is, page: 'https://planner.example/the/page/of/the/maker/' }
+    const page = packPage({ ...hello, shapes: [{ ...planner, product }, room] })
+    expect(page).toContain(`- **Planner** (\`planner\`): Breaks a goal into steps.
+  - Planner One is an assistant that plans a day of work from a list of goals and from the calendars that a person connects to it. It asks before it moves a
+    meeting. Its maker's page: https://planner.example/the/page/of/the/maker/
+  - Outline: cloud. Category: Agents. Starts work when a diagram runs. Also found in the app by: plan.
+`)
+    expect(page).not.toContain('](https://')
+    expect(packPage(hello)).not.toContain('maker')
+  })
+
   it('says when to use the pack and how its shapes go together where its small file says them, between the sentence and the list', () => {
     const page = packPage({ ...hello, use: 'When a drawing needs a plan.', together: 'A planner works in a room.' })
     expect(page).toContain('\nTwo shapes to try a pack with.\n\n**When to use it.** When a drawing needs a plan.\n\n**How the shapes go together.** A planner works in a room.\n\n- Pack `hello`:')

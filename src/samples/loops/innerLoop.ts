@@ -73,7 +73,7 @@ export function innerLoop(theme?: string): ArchDocument {
     { shapes: ['scan'], says: ['The agent scans its change for passwords and keys. A finding comes back within seconds, so no secret leaves the session.'] },
     { shapes: ['ci'], says: ['After the push, CI builds the change and runs every test. A failed run comes back to the agent within minutes. The more the session catches, the less often that happens.'] },
     { shapes: ['person'], says: ['When the agent cannot get its checks to pass, it stops and asks a person, and says what it tried. This answer can take hours.'] },
-    { shapes: ['session'], says: ['The session is where the agent works on the change. The session is where the agent works on the change. Everything in this box happens before the push. Nobody else has seen the change yet.'] },
+    { shapes: ['session'], says: ['The session is where the agent works on the change. Everything in this box happens before the push. Nobody else has seen the change yet.'] },
   ])
   return creditSaid(doc)
 }

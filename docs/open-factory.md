@@ -18,6 +18,9 @@ Open it at http://127.0.0.1:4317/?doc=ticket-line
 Stays in the folder, not drawn: 10 prompts, 1 rubric, 5 conditions, 7 inputs and outputs, 6 descriptions, 1 setup command and the text of 1 skill.
 ```
 
+The same drawing comes with the app as an example: open File, Browse examples, the tab "Factory specs", and
+choose "A help desk's ticket line".
+
 The diagram is named after the factory unless you give a name. The factory's name is only a name: the
 diagram's id and its file in the workspace are named from it as from any name, and it is never taken as
 the path of a file, also where it ends in `.json`. A name, `--id`, `--name`, `--file` and `--force` work as

@@ -847,10 +847,10 @@ Exports in the AI factory interface (§4.20):
   `agent-platform-2027`, `ticket-to-pull-request`, `review-bottleneck`, `emails-filtered`, `alarm-at-night`,
   `agentcore-on-aws` and `ticket-in-three-phases` (and, on one grid, `built-the-old-way` and
   `built-the-fast-lane`: `docs/how-superglass-is-built.md`);
-  `workflow-3d`, `dev-workflow`, `factory-pack`, `ai-software-factory`, `abstract-one-station` and
-  `abstract-factory` (the two examples of the tab "Factory specs"), `whiteboard-workflow`, `layered-system`, `event-pipeline`, `when-an-event-fails`,
+  `workflow-3d`, `dev-workflow`, `factory-pack`, `ai-software-factory`, `abstract-one-station`,
+  `abstract-factory` and `open-factory-ticket-line` (the three examples of the tab "Factory specs"), `whiteboard-workflow`, `layered-system`, `event-pipeline`, `when-an-event-fails`,
   `release-in-steps`, `threats-and-fixes`, `threats-in-layers`, `c4-three-levels`, `c4-deployment` and
-  `c4-in-layers`; `five-loops` and `inner-loop`, the two examples of the tab "Loop engineering";
+  `c4-in-layers`; `five-loops`, `inner-loop` and `failed-run`, the three examples of the tab "Loop engineering";
   `line-to-finish` ("A line to finish", a drawing with three things left to fix on purpose, which ships with no
   scenario of its own); and for tests and screenshots `tiny`, `kitchen`, `art-test`, `loops`,
   `loops-nested` and `loops-play` (the examples browser leaves those six out). The examples browser shows its
