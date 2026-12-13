@@ -5,6 +5,7 @@ import type { CommandDef } from '../../commands/meta'
 import { getCommand, registerCommands, unregisterCommands } from '../../commands/registry'
 import { CLASSIC_BARS_SAYS, classicBarsAre, KEEPING_SAYS, noLongerKept, staysOpen } from '../../factory/words/leanLines'
 import { PANEL_UNDER_DRAWING } from '../../factory/words/shellNames'
+import { FULL } from '../../factory/words/uiNames'
 import { dockOnScreen } from '../../scene/stageRoom/fixedOnPage'
 import { leanInUse, onShellChange } from '../../store/shellChoice'
 import { useUI } from '../../store/uiStore'
@@ -58,7 +59,7 @@ function defs(): CommandDef[] {
     },
     {
       id: 'view.shell.bars',
-      title: 'Use the classic bars here',
+      title: `Use the ${FULL} bars here`,
       group: 'View',
       keywords: 'rail tools shapes left zoom buttons legend toolbar camera full screen long bar place',
       run: () => {

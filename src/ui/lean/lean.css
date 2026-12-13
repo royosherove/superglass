@@ -903,7 +903,7 @@
 
 /*
  * THE FOOT LINE'S FORMS, the roomiest first (./lineFit.ts): each later one gives up what the ones before it
- * gave up, and one thing more. Never "Sheets" (it stands in 3D only), the layer's button, "Classic UI", the pair,
+ * gave up, and one thing more. Never "Sheets" (it stands in 3D only), the layer's button, the way back, the pair,
  * "Fit", "3D" or the kept words.
  */
 
@@ -912,6 +912,7 @@
 .lean-foot[data-form='short-layer'] .lean-foot__dimmed,
 .lean-foot[data-form='short-find'] .lean-foot__dimmed,
 .lean-foot[data-form='no-mode-name'] .lean-foot__dimmed,
+.lean-foot[data-form='short-switch'] .lean-foot__dimmed,
 .lean-foot[data-form='short-says'] .lean-foot__dimmed,
 .lean-foot[data-form='layer-alone'] .lean-foot__dimmed,
 .lean-foot[data-form='no-zoom'] .lean-foot__dimmed,
@@ -923,6 +924,7 @@
 .lean-foot[data-form='short-layer'] .lean-foot__layer-rest,
 .lean-foot[data-form='short-find'] .lean-foot__layer-rest,
 .lean-foot[data-form='no-mode-name'] .lean-foot__layer-rest,
+.lean-foot[data-form='short-switch'] .lean-foot__layer-rest,
 .lean-foot[data-form='short-says'] .lean-foot__layer-rest,
 .lean-foot[data-form='layer-alone'] .lean-foot__layer-rest,
 .lean-foot[data-form='no-zoom'] .lean-foot__layer-rest,
@@ -933,6 +935,7 @@
 .lean-foot[data-form='short-layer'] .lean-foot__layer-head[data-cut]::after,
 .lean-foot[data-form='short-find'] .lean-foot__layer-head[data-cut]::after,
 .lean-foot[data-form='no-mode-name'] .lean-foot__layer-head[data-cut]::after,
+.lean-foot[data-form='short-switch'] .lean-foot__layer-head[data-cut]::after,
 .lean-foot[data-form='short-says'] .lean-foot__layer-head[data-cut]::after,
 .lean-foot[data-form='layer-alone'] .lean-foot__layer-head[data-cut]::after,
 .lean-foot[data-form='no-zoom'] .lean-foot__layer-head[data-cut]::after,
@@ -943,6 +946,7 @@
 /* `short-find`: the key printed on "Find" leaves and its word stays: a rest of the pointer says the key. */
 .lean-foot[data-form='short-find'] .lean-foot__find kbd,
 .lean-foot[data-form='no-mode-name'] .lean-foot__find kbd,
+.lean-foot[data-form='short-switch'] .lean-foot__find kbd,
 .lean-foot[data-form='short-says'] .lean-foot__find kbd,
 .lean-foot[data-form='layer-alone'] .lean-foot__find kbd,
 .lean-foot[data-form='no-zoom'] .lean-foot__find kbd,
@@ -952,11 +956,33 @@
 
 /* `no-mode-name`: in the distraction-free build the mode's name leaves; its button says the mode by what it does. The name is the classic UI's, reached from this line's holder by its element. */
 .lean-foot[data-form='no-mode-name'] .lean-foot__mode > span > span:first-child,
+.lean-foot[data-form='short-switch'] .lean-foot__mode > span > span:first-child,
 .lean-foot[data-form='short-says'] .lean-foot__mode > span > span:first-child,
 .lean-foot[data-form='layer-alone'] .lean-foot__mode > span > span:first-child,
 .lean-foot[data-form='no-zoom'] .lean-foot__mode > span > span:first-child,
 .lean-foot[data-form='least'] .lean-foot__mode > span > span:first-child {
   display: none;
+}
+
+/*
+ * `short-switch`: the way back reads its short words, the name of the interface it goes to. Its button holds
+ * both (../chrome/ShellSwitch.tsx): the whole words leave the drawing and stay the button's text and its name,
+ * and the short ones are drawn in their place.
+ */
+.lean-foot[data-form='short-switch'] [data-short] > span,
+.lean-foot[data-form='short-says'] [data-short] > span,
+.lean-foot[data-form='layer-alone'] [data-short] > span,
+.lean-foot[data-form='no-zoom'] [data-short] > span,
+.lean-foot[data-form='least'] [data-short] > span {
+  display: none;
+}
+
+.lean-foot[data-form='short-switch'] [data-short]::after,
+.lean-foot[data-form='short-says'] [data-short]::after,
+.lean-foot[data-form='layer-alone'] [data-short]::after,
+.lean-foot[data-form='no-zoom'] [data-short]::after,
+.lean-foot[data-form='least'] [data-short]::after {
+  content: attr(data-short);
 }
 
 /*

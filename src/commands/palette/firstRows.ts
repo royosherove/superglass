@@ -2262,18 +2262,22 @@ const THE_WAY_BACK_TO_CLEARED_BREAKPOINTS: FirstRows[] = [
 ]
 
 /*
- * THE SWITCH TO THE SIMPLE UI, UI-v2: “Use the simple UI” (../shellSwitch.ts) can run while the classic UI
- * is in use, which every state of the table is. “Simple” is its name, so the word typed whole leads with it; “ui-v2” is among its keywords and in no title. Its twin, “Use the
- * classic UI”, cannot run there: greyed, it stands behind what “classic” led with before it came (`STANDS_BEHIND` of ./stepsAside.ts),
- * in both interfaces. That “classic” leads with the way back while UI-v2 is in use is held where it is: ../shellSwitch.test.ts and e2e/lean-switch.spec.ts.
+ * THE SWITCH TO THE SIMPLE UI, UI-v2: the command that goes there (../shellSwitch.ts) can run while the advanced UI
+ * is in use, which every state of the table is. “Simple” is its name, so the word typed whole leads with it; “ui-v2” is among its keywords and in no title. Its twin, the way
+ * back, cannot run there: greyed, it stands behind what its two names, “advanced” and “classic”, led with before it came (`STANDS_BEHIND` of ./stepsAside.ts),
+ * in both interfaces. That each leads with the way back while UI-v2 is in use is held where it is: ../shellSwitch.test.ts and e2e/lean-switch.spec.ts.
+ * Both titles begin with “Change to”: “change” typed whole leads with what it led with before them.
  */
 const THE_SIMPLE_UIS_OWN_WORDS = 'the words of the simple UI lead with the command that goes there'
-const THE_WAY_BACK_STANDS_BEHIND = 'the way back to the classic UI stands behind while it cannot run: what led before it leads'
+const THE_WAY_BACK_STANDS_BEHIND = 'the way back to the advanced UI stands behind while it cannot run: what led before it leads'
+const THE_BUTTONS_WORDS_STAND_UNDER = 'the switch says the words of its button, which begin as the titles that change a shape’s outline do: what led “change to” before leads it, and the switch stands right under it'
 const THE_SIMPLE_UI: FirstRows[] = [
   { typed: 'simple', state: 'B0', first: ['view.shell.lean'], rule: THE_SIMPLE_UIS_OWN_WORDS },
   { typed: 'simple ui', state: 'B0', first: ['view.shell.lean'], rule: THE_SIMPLE_UIS_OWN_WORDS },
   { typed: 'ui-v2', state: 'B0', first: ['view.shell.lean'], rule: THE_SIMPLE_UIS_OWN_WORDS },
   ...inStates(['B0', 'BASIC'], 'classic', ['theme.classic', 'factory.interface.basic', 'view.shell.full'], THE_WAY_BACK_STANDS_BEHIND, { greyed: ['view.shell.full'] }),
+  ...inStates(['B0', 'BASIC'], 'change to', ['style.shape.box', 'view.shell.lean'], THE_BUTTONS_WORDS_STAND_UNDER, { greyed: ['style.shape.box'] }),
+  ...inStates(['B0', 'BASIC'], 'advanced', ['insert.concept.aws-res-shield-aws-shield-advanced', 'view.shell.full'], THE_WAY_BACK_STANDS_BEHIND, { greyed: ['view.shell.full'] }),
 ]
 
 /*

@@ -11,7 +11,7 @@ import { edgeCount, nodeCount, openApp, settled, shapeOnPage, ui, viewAtRest } f
  * "Look", "Delete" and "More" in Build and on a plain diagram, "More" alone where a run is read; in Build "What
  * it does" too, for a shape that has rows of a run. "What it does" and "Look" each open a part of what the page
  * Properties holds for the shape, in a panel above the line. The line's own buttons do not
- * move when the words come. "More" opens a list under the shape's name; with "Classic bars here" the bar is
+ * move when the words come. "More" opens a list under the shape's name; with "Advanced bars here" the bar is
  * back and the line holds no word of the shape. A pressed connector lays no bar either: "What it is", "Look",
  * "Delete" and "More" stand on the line for it. Several shapes lay none, nor do shapes with connectors: "Put
  * in…", "What it does", "Look", "Delete" and "More" for shapes, "Put in…", "Delete" and "More" for a mix. By
@@ -174,7 +174,7 @@ test('a press on a shape brings no bar onto the drawing and its words to the rig
   expect(errors).toEqual([])
 })
 
-test('in Observe a pressed shape brings More alone and no bar; a right click on it opens today’s menu, whole inside the window; with Classic bars here the bar is back in Build and the line holds no word of the shape', async ({ page }) => {
+test('in Observe a pressed shape brings More alone and no bar; a right click on it opens today’s menu, whole inside the window; with Advanced bars here the bar is back in Build and the line holds no word of the shape', async ({ page }) => {
   /** The shape pressed and then right-clicked: the rows of the menu that opens, by their words, and its box; the menu is put away again. */
   const menuOfPressed = async (id: string) => {
     await pressShape(page, id)
@@ -210,7 +210,7 @@ test('in Observe a pressed shape brings More alone and no bar; a right click on 
   await wordsAre(page, [MORE])
   await expect(page.locator(BAR)).toHaveCount(0)
 
-  // Build: the shape's words; "Classic bars here" of the shape's own "More" brings the bar back, and the words leave with their list.
+  // Build: the shape's words; "Advanced bars here" of the shape's own "More" brings the bar back, and the words leave with their list.
   await press(page, place(page, 'Build'))
   await inView(page, 'build')
   await pressShape(page, shape)

@@ -1,9 +1,11 @@
 /*
  * The words of the simple UI's (UI-v2's) two lines: the top line, which says where a person can go, and the
  * place line, which says where they are. Every word that is the two lines' own is written here and nowhere
- * else; every other word on them is the classic UI's, read from where it stands. This file imports nothing: a
- * place is its view's id, a plain string.
+ * else; every other word on them is the classic UI's, read from where it stands. This file imports the names of
+ * the two interfaces and nothing else: a place is its view's id, a plain string.
  */
+
+import { FULL, FULL_UI, leading } from './uiNames.ts'
 
 /** The button that holds the nine menus as one list; and what it says at a rest of the pointer, before the key that opens it. */
 export const MENU = 'Menu'
@@ -247,7 +249,7 @@ export const MORE_SAYS = {
   worthALook: 'With the run and what happened at a shape',
   howItIsTold: 'With the steps and their words, problems, other ways',
   load: 'With how sure, what it should reach, where the numbers come from',
-  help: 'A lesson, in the classic UI',
+  help: `A lesson, in the ${FULL_UI}`,
 } as const
 
 /** The second line of "Properties" in the list "More" of what is pressed, which the tool line opens: what the page holds for a pressed shape, for pressed connectors and for several pressed shapes, in AI factory and on a plain diagram. */
@@ -317,19 +319,18 @@ export const KEEP_OPEN = 'Keep open'
 /** The row of "More" that keeps the place's panel under the drawing; `panel`: its name as a sentence says it. */
 export const keepHere = (panel: string): string => `Keep ${panel} open here`
 /** The last row of every "More"; and what it brings back, which is its command's second line too. */
-export const CLASSIC_BARS_HERE = 'Classic bars here'
+export const CLASSIC_BARS_HERE = `${leading(FULL)} bars here`
 export const CLASSIC_BARS_SAYS = 'The tools and shapes at the left, the zoom buttons, the legend, the bar over what is pressed'
 /** The second line of the two commands that keep something open for a place, and what "Keep open" says at a rest. */
 export const KEEPING_SAYS = 'It opens with this view after a reload too'
 /** The one panel whose name is of several things: its sentence says "stay" and "are". */
 const OF_SEVERAL: string = PANEL_NAMES.simulate
-const leading = (what: string): string => what.charAt(0).toUpperCase() + what.slice(1)
 /** A page or a panel is kept for its place from now on; `what`: its name as a sentence says it. */
 export const staysOpen = (what: string, place: string): string => `${leading(what)} ${what === OF_SEVERAL ? 'stay' : 'stays'} open in ${place}, after a reload too.`
 /** It is kept no longer. */
 export const noLongerKept = (what: string, place: string): string => `${leading(what)} ${what === OF_SEVERAL ? 'are' : 'is'} no longer kept open in ${place}.`
 /** The place's classic bars were put on, and how they go again: by the same row, named as the list names it; or they were put off. */
-export const classicBarsAre = (on: boolean, place: string): string => (on ? `Classic bars are on in ${place}. “${CLASSIC_BARS_HERE}” in ${MORE} takes them off again.` : `Classic bars are off in ${place}.`)
+export const classicBarsAre = (on: boolean, place: string): string => (on ? `${leading(FULL)} bars are on in ${place}. “${CLASSIC_BARS_HERE}” in ${MORE} takes them off.` : `${leading(FULL)} bars are off in ${place}.`)
 
 /*
  * The words of the tool line, which stands above the foot line in the status bar's cell, and what is said when

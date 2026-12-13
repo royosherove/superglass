@@ -2,7 +2,8 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { registerAllCommands } from '../../commands/defs'
 import { resetApp } from '../../commands/defs/testkit'
-import { commandMeta, commandUnavailable } from '../../commands/meta'
+import { commandHint, commandMeta, commandUnavailable } from '../../commands/meta'
+import { oldTitlesOf } from '../../commands/oldTitles'
 import { paletteRows } from '../../commands/palette/model'
 import { allCommands, getCommand, isEnabled, runCommand, shortcutLabel, unregisterCommands } from '../../commands/registry'
 import { CLASSIC_BARS_SAYS, KEEPING_SAYS } from '../../factory/words/leanLines'
@@ -108,14 +109,14 @@ describe('the commands of the simple UI', () => {
     expect([ownIds(), getCommand(MORE)?.title]).toEqual([OWN, 'More of this place'])
   })
 
-  it('holds the three that keep, each in the group View, in sentence case, with no key and a second line: “Use the classic bars here” runs always, is ticked while on and says which; “Keep the side panel open here” runs while a page that is no chat stands at the right, else says what to open first, is ticked while that page is kept and says what stays; “Keep the panel under the drawing open here” the same for the open place’s panel', () => {
+  it('holds the three that keep, each in the group View, in sentence case, with no key and a second line: “Use the advanced bars here” runs always, is ticked while on and says which; “Keep the side panel open here” runs while a page that is no chat stands at the right, else says what to open first, is ticked while that page is kept and says what stays; “Keep the panel under the drawing open here” the same for the open place’s panel', () => {
     startShell('lean')
     folderHasCome()
     leanStartsSidePanel()
     takeBack.push(registerFactoryView('observe', { Panel: () => null, Dock: () => null }))
     const [bars, side, under] = [BARS, KEEP_SIDE, KEEP_UNDER].map((id) => getCommand(id)!)
     expect([bars, side, under].map((command) => [command.title, command.group, command.keys])).toEqual([
-      ['Use the classic bars here', 'View', undefined],
+      ['Use the advanced bars here', 'View', undefined],
       ['Keep the side panel open here', 'View', undefined],
       [KEEPS_THE_PANEL, 'View', undefined],
     ])
@@ -125,9 +126,9 @@ describe('the commands of the simple UI', () => {
     // The classic bars: for the open place alone.
     expect([isEnabled(bars), bars.checked?.()]).toEqual([true, false])
     runCommand(BARS)
-    expect([said(), bars.checked?.(), classicBarsHere('build'), classicBarsHere('observe')]).toEqual([['Classic bars are on in Build. “Classic bars here” in More takes them off again.'], true, true, false])
+    expect([said(), bars.checked?.(), classicBarsHere('build'), classicBarsHere('observe')]).toEqual([['Advanced bars are on in Build. “Advanced bars here” in More takes them off.'], true, true, false])
     runCommand(BARS)
-    expect([said(), bars.checked?.(), classicBarsHere('build')]).toEqual([['Classic bars are off in Build.'], false, false])
+    expect([said(), bars.checked?.(), classicBarsHere('build')]).toEqual([['Advanced bars are off in Build.'], false, false])
 
     // The page at the right: nothing stands, so nothing can be kept, and it says what to open first.
     expect([isEnabled(side), commandUnavailable(KEEP_SIDE), runCommand(KEEP_SIDE)]).toEqual([false, 'Open Layers, Properties or this view’s panel first', false])
@@ -159,7 +160,7 @@ describe('the commands of the simple UI', () => {
   })
 
   it('leaves the words a person types into the list of commands leading with the row they led with: “here”, “keep”, “panel”, “classic”, “bars”, “legend” and “side panel” lead with the same row with the three that keep registered as with “More of this place” alone: the three stand behind what leads (src/commands/palette/stepsAside.ts)', () => {
-    const TYPED = ['here', 'keep', 'panel', 'classic', 'bars', 'legend', 'side panel']
+    const TYPED = ['here', 'keep', 'panel', 'classic', 'advanced', 'bars', 'legend', 'side panel']
     const leads = () => TYPED.map((words) => paletteRows(allCommands(), words).find((row) => row.type === 'command')?.command.id)
     startShell('lean')
     expect(ownIds()).toEqual(OWN)
@@ -174,14 +175,25 @@ describe('the commands of the simple UI', () => {
     expect(['classic bars', 'keep open'].map((words) => paletteRows(allCommands(), words).find((row) => row.type === 'command')?.command.id)).toEqual([BARS, KEEP_SIDE])
   })
 
-  it('is found by what its classic bars bring back at the window’s left: “rail”, “tools”, “shapes” and “left” typed into the list of commands each find “Use the classic bars here”, whose title names none of them', () => {
+  it('is found by what its classic bars bring back at the window’s left: “rail”, “tools”, “shapes” and “left” typed into the list of commands each find “Use the advanced bars here”, whose title names none of them', () => {
     startShell('lean')
     const finds = (words: string): boolean => paletteRows(allCommands(), words).some((row) => row.type === 'command' && row.command.id === BARS)
     expect(['rail', 'tools', 'shapes', 'left'].map(finds)).toEqual([true, true, true, true])
   })
 
+  it('is still found by the title it had: “Use the classic bars here” typed whole answers it among the first three rows, and “classic bars” leads with it as “advanced bars” does; its title, its second line and what a press says name the bars by today’s word alone', () => {
+    startShell('lean')
+    const rows = (words: string): string[] => paletteRows(allCommands(), words).flatMap((row) => (row.type === 'command' ? [row.command.id] : []))
+    expect(oldTitlesOf(BARS)).toEqual(['Use the classic bars here'])
+    expect(rows('use the classic bars here').slice(0, 3)).toContain(BARS)
+    expect([rows('classic bars')[0], rows('advanced bars')[0]]).toEqual([BARS, BARS])
+    runCommand(BARS)
+    runCommand(BARS)
+    expect([getCommand(BARS)!.title, commandHint(BARS) ?? '', ...said()].filter((words) => /classic/i.test(words))).toEqual([])
+  })
+
   it('leaves the registry without any of them while the classic UI is in use (a guard)', () => {
     expect(ownIds()).toEqual([])
-    expect(allCommands().filter((command) => ['More of this place', 'Use the classic bars here', 'Keep the side panel open here', KEEPS_THE_PANEL].includes(command.title))).toEqual([])
+    expect(allCommands().filter((command) => ['More of this place', 'Use the advanced bars here', 'Keep the side panel open here', KEEPS_THE_PANEL].includes(command.title))).toEqual([])
   })
 })

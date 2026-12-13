@@ -84,7 +84,7 @@ describe('the classic bars of the simple UI, by place', () => {
     localStorage.clear()
   })
 
-  it('keeps “Classic bars here” for each place apart: on in Build it is off in Story and in Basic, and the browser’s object holds Build alone; off again, Build is out of it; a page that starts reads what was kept when it is first asked, once, and takes nothing but “on”', async () => {
+  it('keeps “Advanced bars here” for each place apart: on in Build it is off in Story and in Basic, and the browser’s object holds Build alone; off again, Build is out of it; a page that starts reads what was kept when it is first asked, once, and takes nothing but “on”', async () => {
     setClassicBars('build', true)
     expect([classicBarsHere('build'), classicBarsHere('story'), classicBarsHere(BASIC_PLACE)]).toEqual([true, false, false])
     expect(localStorage.getItem(KEY)).toBe('{"build":true}')

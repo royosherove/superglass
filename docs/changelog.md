@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- The first interface is now called the advanced UI; it was the classic UI. The button at the foot of the window
+  that switches says what a press does: Change to simple UI, and Change to advanced UI to go back. The old names
+  typed into the list of commands still find both.
 - When an operation names a shape that is not in the catalogue, the shapes it suggests now list a general shape
   before a named product (for `claude` it now suggests `claude-code`, not `claude-duet`), and a name that names one
   cloud maker (it begins with AWS, or holds Azure, Google or Cloudflare) is suggested only shapes of that maker or

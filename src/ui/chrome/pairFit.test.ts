@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { startShell } from '../../store/shellChoice'
 import { CORNER, WORDINGS } from './cornerFit'
 import { fitPair, PAIR } from './pairFit'
-import { SWITCH } from './pairFit'
+import { SHORT_WORDS, SWITCH } from './pairFit'
 
 /**
  * The rule, in a DOM without layout: the widths are handed in the way a browser would report them (the sentence
@@ -196,20 +196,21 @@ describe('fitPair: the layer’s fact goes before the pair too, after the counts
  */
 describe('fitPair: the switch between the classic UI and the simple one', () => {
   const SAYS = 'the switch'
-  type Widths = { room: number; sentence?: number; counts?: number; layer?: number }
+  /** `whole`: how much wider the switch is in its whole words than in its short ones. */
+  type Widths = { room: number; sentence?: number; counts?: number; layer?: number; whole?: number }
   /** What each part takes: the pair and the corner as in AI factory, the switch a button of 80 px. */
   const TAKES = { ...AI_FACTORY, shell: 80 }
   const hidden = (bar: HTMLElement, part: string) => bar.querySelector<HTMLElement>(`.${part}`)?.hidden !== false
   const switchOf = (bar: HTMLElement) => bar.querySelector<HTMLElement>(`.${SWITCH}`)
 
   /** Lays the bar out anew: the sentence gets the room that the layer, the counts, the corner as it speaks, the switch and the pair, as they stand, leave. */
-  function layWith(bar: HTMLElement, { room, sentence = 455, counts = 150, layer = 100 }: Widths): void {
+  function layWith(bar: HTMLElement, { room, sentence = 455, counts = 150, layer = 100, whole = 0 }: Widths): void {
     const cornerTakes = () => {
       const corner = cornerOf(bar)
       if (!corner || corner.hidden) return 0
       return (['long', 'short'] as const).reduce((sum, which) => sum + (corner.querySelector<HTMLElement>(`.${WORDINGS[which]}`)?.hidden === false ? TAKES[which] : 0), 0)
     }
-    const taken = () => (hidden(bar, 'chrome-status__layer') ? 0 : layer) + (hidden(bar, 'chrome-status__counts') ? 0 : counts) + (hidden(bar, SWITCH) ? 0 : TAKES.shell) + (hidden(bar, PAIR) ? 0 : TAKES.pair) + cornerTakes()
+    const taken = () => (hidden(bar, 'chrome-status__layer') ? 0 : layer) + (hidden(bar, 'chrome-status__counts') ? 0 : counts) + (hidden(bar, SWITCH) ? 0 : TAKES.shell + (switchOf(bar)!.hasAttribute(SHORT_WORDS) ? 0 : whole)) + (hidden(bar, PAIR) ? 0 : TAKES.pair) + cornerTakes()
     bar.querySelector<HTMLElement>('.chrome-status__hint')!.getBoundingClientRect = () => ({ width: Math.max(0, room - taken()) }) as DOMRect
     Range.prototype.getBoundingClientRect = () => ({ width: sentence }) as DOMRect
   }
@@ -249,6 +250,18 @@ describe('fitPair: the switch between the classic UI and the simple one', () => 
       expect(fitted({ room: 1100 })).toBe(`${LAYER} | ${COUNTS} | ${SAYS} | A− A+ | ${LONG}`)
     })
 
+    it('says the change in whole words where everything of the bar stands with them, and in its short words before a fact gives way for the whole ones: the bar is then the one it was when the button said the name alone', () => {
+      const all = `${LAYER} | ${COUNTS} | ${SAYS} | A− A+ | ${LONG}`
+      const bar = barWithSwitch({ room: 1150, whole: 50 })
+      const short = () => switchOf(bar)!.hasAttribute(SHORT_WORDS)
+      expect([fitted({ room: 1150, whole: 50 }, bar), short()]).toEqual([all, false])
+      expect([fitted({ room: 1100, whole: 50 }, bar), short()]).toEqual([all, true])
+      // The facts go as they went, beside the short words.
+      expect([fitted({ room: 950, whole: 50 }, bar), short()]).toEqual([`${LAYER} | ${SAYS} | A− A+ | ${LONG}`, true])
+      // With room again the whole words are back.
+      expect([fitted({ room: 1150, whole: 50 }, bar), short()]).toEqual([all, false])
+    })
+
     it('stays where the counts alone make the bar its room: the counts go first', () => {
       expect(fitted({ room: 950 })).toBe(`${LAYER} | ${SAYS} | A− A+ | ${LONG}`)
     })
@@ -274,6 +287,13 @@ describe('fitPair: the switch between the classic UI and the simple one', () => 
   })
 
   describe('in the simple UI', () => {
+    it('is never told its short words by the bar’s rule: the foot line’s forms say them there', () => {
+      startShell('lean')
+      const bar = barWithSwitch({ room: 700, whole: 50 })
+      fitted({ room: 700, whole: 50 }, bar)
+      expect(switchOf(bar)!.hasAttribute(SHORT_WORDS)).toBe(false)
+    })
+
     it('never gives way: the counts and the layer go for the pair, the pair goes, the corner loses its words and leaves, and the way back stands', () => {
       startShell('lean')
       expect(fitted({ room: 950 })).toBe(`${LAYER} | ${SAYS} | A− A+ | ${LONG}`)

@@ -103,7 +103,7 @@ describe('“More”, which ends the place line of the simple UI', () => {
     expect(worded(moreList())).toEqual(BUILD)
     expect(rowsInPage()[1].querySelector('.k-menu__desc')?.textContent).toBe('With nothing pressed: the drawing’s own')
     // The last rows stand under a line of their own, which keeps them in sight.
-    expect([...menu()!.querySelectorAll('.k-menu__pinned .k-menu__label, .k-menu__pinned .k-menu__desc')].map((part) => part.textContent)).toEqual([SHAPES_SHOW, MORE_ROWS.iconSet, 'Help for Build', 'A lesson, in the classic UI'])
+    expect([...menu()!.querySelectorAll('.k-menu__pinned .k-menu__label, .k-menu__pinned .k-menu__desc')].map((part) => part.textContent)).toEqual([SHAPES_SHOW, MORE_ROWS.iconSet, 'Help for Build', 'A lesson, in the advanced UI'])
     const was = useUI.getState().panels.layers
     press(rowsInPage()[0])
     expect([menu(), useUI.getState().panels.layers]).toEqual([null, !was])

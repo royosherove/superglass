@@ -112,7 +112,7 @@ const putTogether = (words: string): boolean => STEMS.some((stem) => words !== s
  * titles, their second lines and their reasons said for one run of a scenario and for what sets two runs apart. A
  * command’s keywords keep them: a person who types “dock”, “lens” or “luck” still finds it.
  */
-const OLD_WORDS = /\bdock\b|what work waits for:|\blens\b|\blucks?\b/i
+const OLD_WORDS = /\bdock\b|what work waits for:|\blens\b|\blucks?\b|\bclassic (ui|interface|bars)\b/i
 
 /**
  * “Stream” is the model’s word for work that keeps arriving, and a script’s (`loadWords` of src/model/factory.ts:
@@ -189,7 +189,7 @@ const READS_SHELL_WORDS = /from '[^']*\/shellWords'/
  * gives it (the export of the drawing's own file):
  * no file spells such a title whole, so its first spelled copy is already a second writing.
  */
-const PUT_TOGETHER: readonly string[] = ['build.by.agent', 'build.by.code', 'build.by.person', 'observe.look.memory', 'observe.look.people', 'observe.look.blind', 'view.background.blueprint', 'view.background.paper', 'view.background.graphite', 'view.background.white', 'view.background.black', 'style.cycleRouting', 'style.cycleDash', 'scenario.new.day', 'scenario.new.week', 'file.export.json']
+const PUT_TOGETHER: readonly string[] = ['build.by.agent', 'build.by.code', 'build.by.person', 'observe.look.memory', 'observe.look.people', 'observe.look.blind', 'view.background.blueprint', 'view.background.paper', 'view.background.graphite', 'view.background.white', 'view.background.black', 'style.cycleRouting', 'style.cycleDash', 'scenario.new.day', 'scenario.new.week', 'file.export.json', 'view.shell.lean', 'view.shell.full']
 
 /**
  * The commands whose title of today is one plain word that the window says of other things too: "Rename" is the
@@ -199,8 +199,15 @@ const PUT_TOGETHER: readonly string[] = ['build.by.agent', 'build.by.code', 'bui
  */
 const ONE_PLAIN_WORD: readonly string[] = ['edit.text']
 
+/**
+ * The one command of the table that is registered only while the simple UI is in use, which this file's registry
+ * is not (src/ui/lean/leanCommands.ts). Its own rows type its old title into the list and read what it says
+ * (src/ui/lean/leanCommands.test.ts).
+ */
+const IN_THE_SIMPLE_UI_ALONE: readonly string[] = ['view.shell.bars']
+
 /** The commands of the table whose title of today is theirs alone, and so can be counted. */
-const countable = (): string[] => Object.keys(OLD_TITLES).filter((id) => !ONE_PLAIN_WORD.includes(id))
+const countable = (): string[] => Object.keys(OLD_TITLES).filter((id) => !ONE_PLAIN_WORD.includes(id) && !IN_THE_SIMPLE_UI_ALONE.includes(id))
 
 /** The title a command of the table has today. */
 const titleOf = (id: string): string => getCommand(id)?.title ?? ''
@@ -314,6 +321,9 @@ const LEARNED: ReadonlyArray<readonly [id: string, title: string]> = [
   ['select.byName', 'Select a shape by its name…'],
   ['edit.text', 'Edit text'],
   ['phase.start', 'Phases'],
+  ['view.shell.lean', 'Use the simple UI'],
+  ['view.shell.full', 'Use the classic UI'],
+  ['view.shell.bars', 'Use the classic bars here'],
   // The export's title says the product's name: one pair for each name that the product had before.
   ...EARLIER.map(({ display }) => ['file.export.json', `Export as ${display} file (JSON)`] as const),
   ['insert.concept.aws-security-agent', 'AWS Security Agent'],
@@ -375,7 +385,7 @@ describe('the titles a command had before it was renamed', () => {
     expect(wholeInSeveral(SHOWN_WHOLE_TOO, await (testCode ??= written(TESTS)))).toEqual([])
   }, 120_000)
 
-  it('says the old word of a renamed title in no command’s title, second line or reason: not “dock”, not “What work waits for:” as the signs’ name, not “lens”, not “luck”', () => {
+  it('says the old word of a renamed title in no command’s title, second line or reason: not “dock”, not “What work waits for:” as the signs’ name, not “lens”, not “luck”, not “classic” of the interface or of its bars', () => {
     // But where the word is AWS's own name of a thing: the shape "S3 Storage Lens".
     expect(sayers(OLD_WORDS).filter((id) => id !== 'insert.concept.aws-res-simple-storage-service-s3-storage-lens')).toEqual([])
   })
@@ -404,11 +414,11 @@ describe('the titles a command had before it was renamed', () => {
     for (const words of ['show only the ticked', 'solo ticked', 'isolate ticked', 'focus ticked']) expect(firstThree(words, 'layer.showOnlyTicked'), words).toContain('layer.showOnlyTicked')
   })
 
-  it('names only commands that are registered', () => {
-    expect(Object.keys(OLD_TITLES).filter((id) => !getCommand(id))).toEqual([])
+  it('names only commands that are registered, but the one that is there in the simple UI alone', () => {
+    expect(Object.keys(OLD_TITLES).filter((id) => !getCommand(id))).toEqual(IN_THE_SIMPLE_UI_ALONE)
   })
 
-  it.each(PAIRS)('“%s” typed whole, as a keyboard types it, answers %s among the first three rows', (title, id) => {
+  it.each(PAIRS.filter(([, id]) => !IN_THE_SIMPLE_UI_ALONE.includes(id)))('“%s” typed whole, as a keyboard types it, answers %s among the first three rows', (title, id) => {
     expect(firstThree(typed(title), id)).toContain(id)
   })
 

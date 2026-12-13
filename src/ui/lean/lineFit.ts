@@ -22,13 +22,13 @@ export const PLACE_FORMS = ['whole', 'no-waits', 'no-counts', 'short-scenario', 
 /**
  * The foot line's forms: all whole · without the dimmed layers' words · the name on the layer's button at its
  * least, six letters and "…" · "Find" without its printed key · in the distraction-free build without the
- * mode's name · the sentence free to end in "…", but not before the end of its first clause · so that the clause
+ * mode's name · the way back in its short words, the name of the interface it goes to · the sentence free to end in "…", but not before the end of its first clause · so that the clause
  * stands, the layer's button reads its word alone · and then the figure after "Fit" leaves · last: the sentence
  * gives down to nothing, and after that the facts of a state are cut. Never: "Sheets" (it stands in 3D only,
- * and in every form its room comes out of the sentence, of its first clause too), the layer's button, "Classic
- * UI", the pair, "Fit", "3D", the kept words.
+ * and in every form its room comes out of the sentence, of its first clause too), the layer's button, the way
+ * back, the pair, "Fit", "3D", the kept words.
  */
-export const FOOT_FORMS = ['whole', 'no-dimmed', 'short-layer', 'short-find', 'no-mode-name', 'short-says', 'layer-alone', 'no-zoom', 'least'] as const
+export const FOOT_FORMS = ['whole', 'no-dimmed', 'short-layer', 'short-find', 'no-mode-name', 'short-switch', 'short-says', 'layer-alone', 'no-zoom', 'least'] as const
 
 /** The attribute of the page's root that says the size of the interface's text (src/ui/settings): the letters grow in a room that stays as wide. */
 const TEXT_SIZE = 'data-text-size'

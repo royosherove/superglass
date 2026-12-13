@@ -969,6 +969,22 @@ export const STEPS_ASIDE: readonly StepsAside[] = [
       why: 'Four parts of AWS Continuum are named with a word that led with another row before the names came, in Basic too: "vulnerabilities" with AWS Inspector, "testing" (from "testi" on) with the part "Shadow Testing" of AWS SageMaker AI, "software su" with AWS Launch Wizard, "threat" and "threats" with AWS GuardDuty. For those typings the part steps aside and stands under what led; for its whole name and every other word of it, it stands where its name puts it.',
     }),
   ),
+  {
+    aside: 'view.shell.full',
+    for: THE_ROW_UNDER_IT,
+    when: 'while it cannot run',
+    upTo: ['advanced'],
+    inBasicToo: true,
+    why: '"Advanced" is the name of the way back from the simple UI. While the advanced UI is in use the way back cannot run: greyed, it steps aside for the row that led "advanced" before it had the name, the shape AWS Shield Advanced, on the way to the word and for it whole, in Basic too. Where it can run it leads.',
+  },
+  {
+    aside: 'view.shell.lean',
+    for: THE_ROW_UNDER_IT,
+    when: 'whether or not the other can run',
+    upTo: ['change to'],
+    inBasicToo: true,
+    why: 'The command that goes to the simple UI says the words of the button that runs it, which begin with "Change to", as the titles that change the outline of a shape do. On the way to "change to" and for it whole it steps aside for the row that led before it had those words, and stands right under it, in Basic too; one letter more of its own name and it leads.',
+  },
 ]
 
 /**
@@ -1113,7 +1129,7 @@ export const STANDS_BEHIND: readonly StandsBehind[] = [
     commands: ['view.shell.lean', 'view.shell.full'],
     words: [],
     whileItCannotRun: true,
-    why: 'The two commands of the switch between the classic UI and the simple one, UI-v2: each can run only while the other interface is in use. "Classic" is the name of the way back and "Simple" of the way there. Greyed, "Use the classic UI" took the first row of "classic" from the shape theme "Classic shapes", and Enter did nothing where it laid the theme; in the simple UI the greyed "Use the simple UI (UI-v2)" took "simple" from "Use the Basic interface". Greyed, each stands after what was found before it came and says why it waits; where it can run it stands where its name puts it.',
+    why: 'The two commands of the switch between the advanced UI and the simple one, UI-v2: each can run only while the other interface is in use. "Advanced" is the name of the way back, "Classic" the name it had, and "Simple" the name of the way there. Greyed, the way back took the first row of "classic" from the shape theme "Classic shapes", and Enter did nothing where it laid the theme; in the simple UI the greyed way there took "simple" from "Use the Basic interface". Greyed, each stands after what was found before it came and says why it waits; where it can run it stands where its name puts it.',
   },
   {
     commands: ['diagram.checkLinked', 'diagram.updateLinked', 'diagram.previousLinked'],

@@ -7,7 +7,7 @@ import { nodeCount, openApp, settled, stageCentre, ui, viewAtRest } from './help
  * THE SIMPLE UI (UI-v2) HAS NO RAIL (the owner's request 122, step 6 of its design): in the seven places and in
  * Basic no cell of the rail of tools and shapes is in the page, and the drawing has the window's width. What the
  * rail gave is on the tool line under the drawing; AWS's door, which hung on the rail's last button, hangs on
- * "Shape…": the same panel, open by the door's row in the list and by the door's own key. "Classic bars here" brings
+ * "Shape…": the same panel, open by the door's row in the list and by the door's own key. "Advanced bars here" brings
  * the rail back for one place. The classic UI is what it was. By real keys and a real pointer, at 1280 x 720
  * unless a case says another window. A command's title is read from the command, never typed.
  */
@@ -294,7 +294,7 @@ test('AWS’s door opens on “Shape…”, by its row in the list and by Option
   expect(errors).toEqual([])
 })
 
-test('“Classic bars here” in Build brings the rail back with its buttons beside the tool line: the stage begins at 52 px, a family’s panel and AWS’s door on the rail’s own button end above the tool line, and one door is in the page; in Story there is no rail; after a reload the rail still stands in Build; pressed again it is gone', async ({ page }) => {
+test('“Advanced bars here” in Build brings the rail back with its buttons beside the tool line: the stage begins at 52 px, a family’s panel and AWS’s door on the rail’s own button end above the tool line, and one door is in the page; in Story there is no rail; after a reload the rail still stands in Build; pressed again it is gone', async ({ page }) => {
   test.slow()
   const errors = await opened(page, LEAN)
   await noRail(page, 'Build as it opens')
@@ -311,7 +311,7 @@ test('“Classic bars here” in Build brings the rail back with its buttons bes
   }
   const cellTop = await withRail('with classic bars')
   const rail = await counted(page, RAIL)
-  test.info().annotations.push({ type: 'the rail’s controls in sight with “Classic bars here”', description: String(rail.all) })
+  test.info().annotations.push({ type: 'the rail’s controls in sight with “Advanced bars here”', description: String(rail.all) })
   expect(rail.all, 'the rail’s buttons').toBeGreaterThan(8)
 
   // A family's panel, by the arrow key on its button, and AWS's door on the rail's own button: each ends above the tool line.

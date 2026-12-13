@@ -129,7 +129,7 @@ afterEach(() => {
 })
 
 describe('the foot line of the simple UI', () => {
-  it('holds, after the layer’s button, six controls in their order, each with its word and in one look, the kit’s small framed button: “Fit” with the zoom, “3D”, “Find” with its key, “Classic UI”, and the pair; it wears the classic bar’s three classes, and its facts are two groups: what may give way, then what never does', () => {
+  it('holds, after the layer’s button, six controls in their order, each with its word and in one look, the kit’s small framed button: “Fit” with the zoom, “3D”, “Find” with its key, the way back, and the pair; it wears the classic bar’s three classes, and its facts are two groups: what may give way, then what never does', () => {
     draw()
     expect([foot().className, foot().querySelector('p')?.className, [...foot().querySelectorAll('.chrome-status__facts')].map((facts) => facts.firstElementChild?.className)]).toEqual(['chrome-status lean-foot', 'chrome-status__hint lean-foot__says', ['lean-foot__gives', 'lean-foot__stays']])
     // The layer's button is the line's first button in the flat view, in the same look, between the two groups: it stands in no group that a form can take off the line.
@@ -397,7 +397,7 @@ describe('the foot line of the simple UI', () => {
     expect(buttons().length).toBe(7)
   })
 
-  it('leaves the layer’s button, “Classic UI”, “3D” and the kept words standing where a fact of the line throws: the fault is caught in the part that may give way, and the line still stands', () => {
+  it('leaves the layer’s button, the way back, “3D” and the kept words standing where a fact of the line throws: the fault is caught in the part that may give way, and the line still stands', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
     status.fails = true
     draw()

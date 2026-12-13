@@ -23,8 +23,8 @@ function measured(room: HTMLElement, widths: () => Record<string, number>): void
 describe('the measured fit of a line', () => {
   it('names each line’s forms in their order, the roomiest first; a line is laid in the first form that holds its row whole, in the last where none does, and is fitted again when the words inside its row change', async () => {
     expect([...PLACE_FORMS]).toEqual(['whole', 'no-waits', 'no-counts', 'short-scenario', 'no-more', 'held', 'short-place', 'least'])
-    // The foot line's: the layer's button is in every form: its name goes to its least where its words used to leave; the sentence gives after that, to the end of its first clause; to keep that clause the button reads its word alone, and then the figure after "Fit" leaves; last of all the sentence gives down to nothing.
-    expect([...FOOT_FORMS]).toEqual(['whole', 'no-dimmed', 'short-layer', 'short-find', 'no-mode-name', 'short-says', 'layer-alone', 'no-zoom', 'least'])
+    // The foot line's: the layer's button is in every form: its name goes to its least where its words used to leave; the way back reads its short words; the sentence gives after that, to the end of its first clause; to keep that clause the button reads its word alone, and then the figure after "Fit" leaves; last of all the sentence gives down to nothing.
+    expect([...FOOT_FORMS]).toEqual(['whole', 'no-dimmed', 'short-layer', 'short-find', 'no-mode-name', 'short-switch', 'short-says', 'layer-alone', 'no-zoom', 'least'])
     const room = document.createElement('div')
     room.append(document.createElement('div'))
     let widths: Record<string, number> = { whole: 1400, 'no-waits': 1250, 'no-counts': 1100, 'short-scenario': 990, held: 900, least: 1000 }
@@ -68,8 +68,8 @@ describe('the measured fit of a line', () => {
   it('lays the foot line in the first of its forms that holds its row: where the sentence’s first clause has no room beside the layer’s name the button reads its word alone, where it still has none the figure after “Fit” leaves, and the line is in its last form only where none of them holds the row', () => {
     const room = document.createElement('div')
     room.append(document.createElement('div'))
-    // A row in a room of 1,000 px: in the first five forms the sentence counts whole, in the next three for its first clause.
-    let widths: Record<string, number> = { whole: 1500, 'no-dimmed': 1500, 'short-layer': 1440, 'short-find': 1440, 'no-mode-name': 1440, 'short-says': 1080, 'layer-alone': 995, 'no-zoom': 950, least: 900 }
+    // A row in a room of 1,000 px: in the first six forms the sentence counts whole, in the next three for its first clause.
+    let widths: Record<string, number> = { whole: 1500, 'no-dimmed': 1500, 'short-layer': 1440, 'short-find': 1440, 'no-mode-name': 1440, 'short-switch': 1440, 'short-says': 1080, 'layer-alone': 995, 'no-zoom': 950, least: 900 }
     measured(room, () => widths)
     fitFreeRoom(room, FOOT_FORMS)
     expect(room.getAttribute('data-form')).toBe('layer-alone')

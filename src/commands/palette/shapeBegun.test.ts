@@ -123,16 +123,14 @@ const SHARE = 'share: file.export' // Shared filesystem
 const HAND = 'hand: tool.hand' // Handoff, Handoff from an agent
 const HOLD = 'hold: run.follow' // Holdout scenarios
 const OPEN = 'open: file.open' // OpenCode, OpenRouter, OpenAI in AWS Bedrock, Open 3D Engine
-const USE_THE_SIMPLE_UI = 'use: view.shell.lean' // User
-const USE_THE_CLASSIC_UI = 'use: view.shell.full' // User
 const WHAT = 'what: whatIs.open' // WhatsApp
 
 /** Which of them each list holds, in the order of the letters. */
 const STAYS_A_COMMAND: Record<string, readonly string[]> = {
-  'full B0': [CHAT, FACTORY, HAND, HOLD, LEARN, NEW, OPEN, PACK, SHARE, TRACE, USE_THE_SIMPLE_UI, WHAT],
-  'full BASIC': [AGENT, FACTORY, HAND, LEARN, OPEN, PACK, TRACE, USE_THE_SIMPLE_UI, WHAT],
-  'lean B0': [CHAT, FACTORY, HAND, HOLD, LEARN, NEW, OPEN, PACK, SHARE, TRACE, USE_THE_CLASSIC_UI, WHAT],
-  'lean BASIC': [CHAT, FACTORY, HAND, LEARN, NEW, OPEN, PACK, SHARE, TRACE, USE_THE_CLASSIC_UI, WHAT],
+  'full B0': [CHAT, FACTORY, HAND, HOLD, LEARN, NEW, OPEN, PACK, SHARE, TRACE, WHAT],
+  'full BASIC': [AGENT, FACTORY, HAND, LEARN, OPEN, PACK, TRACE, WHAT],
+  'lean B0': [CHAT, FACTORY, HAND, HOLD, LEARN, NEW, OPEN, PACK, SHARE, TRACE, WHAT],
+  'lean BASIC': [CHAT, FACTORY, HAND, LEARN, NEW, OPEN, PACK, SHARE, TRACE, WHAT],
 }
 
 describe('the list as “/” opens it, the key that adds a shape by its name', () => {
@@ -153,7 +151,6 @@ describe('the list as “/” opens it, the key that adds a shape by its name', 
   })
 
   it.each([
-    ['use', 'view.shell.full', 'user', 'insert.concept.user'],
     ['open', 'file.open', 'openc', 'insert.concept.opencode'],
   ])('keeps the command for “%s”, the whole first word of its title (%s), and leads with the shape one letter on: “%s”', (word, command, more, shape) => {
     const commands = commandsIn('lean', 'BASIC')

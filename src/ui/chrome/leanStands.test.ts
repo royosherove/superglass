@@ -185,7 +185,7 @@ describe('who has the voice in the simple UI', () => {
     expect(railAway()).toBe(false)
   })
 
-  it('draws a mounted asker again at the switch, at the tool line’s fault, at “Classic bars here” and at a change of place', () => {
+  it('draws a mounted asker again at the switch, at the tool line’s fault, at “Advanced bars here” and at a change of place', () => {
     let drawn: boolean | null = null
     function Asker(): null {
       drawn = useRailAway()
@@ -282,7 +282,7 @@ describe('who has the voice in the simple UI', () => {
     useUI.setState({ selection: { nodeIds: [], edgeIds: [] } })
   })
 
-  it('draws a mounted asker of the tools of what is pressed again at a change of what is pressed, at “Classic bars here”, at a change of place, at a fault of the words and at the switch', () => {
+  it('draws a mounted asker of the tools of what is pressed again at a change of what is pressed, at “Advanced bars here”, at a change of place, at a fault of the words and at the switch', () => {
     let drawn: boolean | null = null
     function Asker(): null {
       drawn = usePressedOnLine()

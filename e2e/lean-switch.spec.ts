@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import type { JSHandle, Page } from '@playwright/test'
 import { MENU } from '../src/factory/words/leanLines.ts'
-import { NOW_CLASSIC, NOW_SIMPLE, TO_CLASSIC, TO_SIMPLE, TO_SIMPLE_SAYS, TUTORIAL_IS_CLASSIC, USE_CLASSIC, USE_SIMPLE } from '../src/factory/words/shellSwitch.ts'
+import { NOW_CLASSIC, NOW_SIMPLE, TO_CLASSIC, TO_CLASSIC_SHORT, TO_SIMPLE, TO_SIMPLE_SAYS, TO_SIMPLE_SHORT, TUTORIAL_IS_CLASSIC, USE_CLASSIC, USE_SIMPLE } from '../src/factory/words/shellSwitch.ts'
 import { openApp, viewAtRest } from './helpers.ts'
 import { PLAY_KEY } from './keys.ts'
 
@@ -51,8 +51,8 @@ async function typed(page: Page, words: string): Promise<void> {
   await page.keyboard.type(words)
 }
 
-/** The switch by the list: its word typed, the first row the command that goes there, Return. */
-async function switchByList(page: Page, word: 'simple' | 'classic'): Promise<void> {
+/** The switch by the list: its word typed, or the title that its command had, the first row the command that goes there, Return. */
+async function switchByList(page: Page, word: 'simple' | 'classic' | 'advanced' | 'use the classic ui'): Promise<void> {
   await typed(page, word)
   await expect(rowsOfList(page).first().locator('.palette__title')).toHaveText(word === 'simple' ? USE_SIMPLE : USE_CLASSIC)
   await page.keyboard.press('Enter')
@@ -315,7 +315,7 @@ test('a browser that kept nothing gets the classic UI', async ({ page }) => {
 /** What stands at the right of the simple UI’s place line, where the app speaks in it: a saying that holds the words. */
 const atTheRight = (page: Page, words: string) => page.locator('[data-testid="lean-place"] .lean-said__words', { hasText: words })
 
-test('the list of commands switches to the simple UI and back: “simple” and “classic” lead with the way there, each switch says where the person is, the choice is kept, and nothing of the work is another', { tag: '@smoke' }, async ({ page }) => {
+test('the list of commands switches to the simple UI and back: “simple” leads with the way there, and “advanced”, “classic” and the title that the way back had lead with it; each switch says where the person is, the choice is kept, and nothing of the work is another', { tag: '@smoke' }, async ({ page }) => {
   const errors = await openApp(page, BUILD)
   const was = await before(page)
 
@@ -330,6 +330,14 @@ test('the list of commands switches to the simple UI and back: “simple” and 
   await expect(message(page, NOW_SIMPLE)).toHaveCount(0)
   expect(await kept(page)).toBe('full')
   await nothingLost(page, was, 'back in the classic UI')
+
+  // Its name of today, and the title a person learned before it was renamed, go back too.
+  for (const words of ['advanced', 'use the classic ui'] as const) {
+    await switchByList(page, 'simple')
+    await switchByList(page, words)
+    expect(await kept(page), words).toBe('full')
+  }
+  await nothingLost(page, was, 'back in the classic UI by the other words')
   expect(errors).toEqual([])
 })
 
@@ -464,7 +472,7 @@ test('nothing of the list of commands is lost in the simple UI: the same command
   expect(errors).toEqual([])
 })
 
-test('View > Interface ends with the way to the other interface, by the pointer: “Use the simple UI” in the classic UI, “Use the classic UI” in the simple one', async ({ page }) => {
+test('View > Interface ends with the way to the other interface, by the pointer: the row says the words of the button, the title of the command that goes to the simple UI in the advanced UI and of the way back in the simple one', async ({ page }) => {
   const errors = await openApp(page, BUILD)
   const was = await before(page)
 
@@ -482,7 +490,7 @@ test('View > Interface ends with the way to the other interface, by the pointer:
   expect(errors).toEqual([])
 })
 
-test('the status bar’s button stands directly before the pair “A− A+” and names where a press goes: a press switches and the same pointer then rests on the way back; each switch says where the button is; a double press is one switch', { tag: '@smoke' }, async ({ page }) => {
+test('the status bar’s button stands directly before the pair “A− A+” and says what a press does: a press switches and the same pointer then rests on the way back; each switch says where the button is; a double press is one switch', { tag: '@smoke' }, async ({ page }) => {
   const errors = await openApp(page, BUILD)
   const button = page.locator(SWITCH)
   await expect(button).toHaveCount(1)
@@ -520,6 +528,59 @@ test('the status bar’s button stands directly before the pair “A− A+” an
   expect(errors).toEqual([])
 })
 
+test('the button says the change in whole words where the bar has room and in its short words where it has not: at 1,280 px and at 1,024 px, at the usual text and at the largest, in both interfaces; its name for a screen reader says the whole words everywhere, no letter is cut and it lies on no neighbour', async ({ page }) => {
+  const errors = await openApp(page, BUILD)
+  const button = page.locator(SWITCH)
+  /** What the button draws: its whole words, or the short ones that the sheet draws in their place. */
+  const drawn = () =>
+    button.evaluate((one) => {
+      const words = one.querySelector<HTMLElement>('[data-short]')!
+      const short = getComputedStyle(words, '::after').content
+      return /^".*"$/.test(short) ? (JSON.parse(short) as string) : words.innerText
+    })
+  /** The button as it stands once the bar rests: what it draws, its name, and that it answers a press, no letter cut, no button of the bar under another. */
+  const stands = async () => {
+    await barAtRest(page)
+    const read = await bar(page)
+    return { draws: await drawn(), name: await button.getAttribute('aria-label'), answers: read.switch.answers, lettersWhole: read.switch.lettersWhole, deaf: read.deaf }
+  }
+  const whole = (title: string) => ({ draws: title, name: title, answers: true, lettersWhole: true, deaf: [] })
+
+  // The advanced UI at 1,280 px at the usual text: the whole words, which are the title of the command.
+  expect(await stands(), 'the advanced UI, 1,280 px, the usual text').toEqual(whole(USE_SIMPLE))
+  expect(await page.evaluate((id) => (window.__app.allCommands() as Array<{ id: string; title: string }>).find((command) => command.id === id)?.title, TO_SIMPLE_UI)).toBe(USE_SIMPLE)
+
+  // One press, and under the same pointer the way back in whole words.
+  const at = await pressSwitch(page)
+  await inSimpleUI(page)
+  await expect(page.locator(`${FOOT} ${SWITCH}`)).toBeVisible()
+  expect(await stands(), 'the simple UI, 1,280 px, the usual text').toEqual(whole(USE_CLASSIC))
+  expect(await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.closest('button')?.getAttribute('data-command'), at), 'under the same pointer').toBe(TO_CLASSIC_UI)
+  expect(await page.locator(FOOT).getAttribute('data-form')).toBe('whole')
+
+  // The simple UI at 1,024 px at the largest text: the short words, in the foot line's form for them or a later one; the name stays whole.
+  await page.setViewportSize({ width: 1024, height: 720 })
+  while ((await textTo(page, 'settings.textLarger')) !== '150');
+  expect(await stands(), 'the simple UI, 1,024 px, the largest text').toEqual({ ...whole(USE_CLASSIC), draws: TO_CLASSIC_SHORT })
+  expect(['short-switch', 'short-says', 'layer-alone', 'no-zoom', 'least']).toContain(await page.locator(FOOT).getAttribute('data-form'))
+
+  // The same walk back: a press on the short words goes back, and at 1,280 px at the usual text the whole words stand again.
+  await pressSwitch(page)
+  await inClassicUI(page)
+  await textTo(page, 'settings.textUsual')
+  await page.setViewportSize({ width: 1280, height: 720 })
+  expect(await stands(), 'back in the advanced UI, 1,280 px, the usual text').toEqual(whole(USE_SIMPLE))
+
+  // The advanced UI at the largest text on the reference drawing, where the whole words have no room beside the pair: the short words, and the bar is whole beside them.
+  errors.push(...(await openApp(page, `${REFERENCE}&shell=full`)))
+  while ((await textTo(page, 'settings.textLarger')) !== '150');
+  expect(await stands(), 'the advanced UI, 1,280 px, the largest text').toEqual({ ...whole(USE_SIMPLE), draws: TO_SIMPLE_SHORT })
+  const read = await bar(page)
+  expect([read.pair, read.corner, read.sentence.whole]).toEqual([true, 'long', true])
+  await textTo(page, 'settings.textUsual')
+  expect(errors).toEqual([])
+})
+
 test('in the classic UI the switch stands only where the bar has room for it beside the pair: wherever it is seen the pair is seen, the corner says its long wording and the sentence is whole, at every size of the text, in both interfaces of the app, with nothing and with one shape selected', async ({ page }) => {
   const errors: string[] = []
   for (const app of ['factory', 'basic']) {
@@ -543,7 +604,7 @@ test('in the classic UI the switch stands only where the bar has room for it bes
   expect(errors).toEqual([])
 })
 
-test('in the simple UI the way back never gives way: “Classic UI” is seen and answers a press on its centre at every size of the text, in both interfaces of the app, with nothing and with one shape selected, and at a breakpoint’s stop; no button of the bar is deaf and no letter is cut', async ({ page }) => {
+test('in the simple UI the way back never gives way: it is seen and answers a press on its centre at every size of the text, in both interfaces of the app, with nothing and with one shape selected, and at a breakpoint’s stop; no button of the bar is deaf and no letter is cut', async ({ page }) => {
   const errors: string[] = []
   const held = async (where: string) => {
     await barAtRest(page)

@@ -92,13 +92,15 @@ describe('the two commands of the switch between the classic UI and the simple o
   })
 
   it('are found in the list by the words a person would type; each leads it for the one word of the interface it goes to while it can run, and stands behind what led before it came while it cannot', () => {
-    for (const typed of ['simple ui', 'ui-v2', 'v2', 'streamlined', 'switch']) expect(found(typed), typed).toContain(SHELL_LEAN)
+    for (const typed of ['simple ui', 'ui-v2', 'v2', 'streamlined', 'switch', 'use the simple ui']) expect(found(typed), typed).toContain(SHELL_LEAN)
     expect(found('simple')[0]).toBe(SHELL_LEAN)
     // Greyed, the way back stands behind what its word led with before it came: Enter still lays the shape theme.
     expect(found('classic').slice(0, 3)).toEqual(['theme.classic', 'factory.interface.basic', SHELL_FULL])
+    // So it is for its name of today: the shape that led “advanced” leads it still.
+    expect(found('advanced').slice(0, 2)).toEqual(['insert.concept.aws-res-shield-aws-shield-advanced', SHELL_FULL])
     runCommand(SHELL_LEAN)
-    for (const typed of ['classic ui', 'switch']) expect(found(typed), typed).toContain(SHELL_FULL)
-    expect(found('classic')[0]).toBe(SHELL_FULL)
+    for (const typed of ['classic ui', 'advanced ui', 'use the classic ui', 'switch']) expect(found(typed), typed).toContain(SHELL_FULL)
+    for (const name of ['classic', 'advanced']) expect(found(name)[0], name).toBe(SHELL_FULL)
     expect(found('simple')[0]).not.toBe(SHELL_LEAN)
   })
 
@@ -153,7 +155,7 @@ describe('the room of the simple UI (UI-v2), taken and given back by the switch'
   // The store's docks are not the test kit's to lay: every case of these starts in Build with each panel under the drawing closed.
   beforeEach(() => useUI.setState({ factoryView: 'build', dock: Object.fromEntries(Object.entries(ui().dock).map(([view, dock]) => [view, { ...dock, open: false }])) as ReturnType<typeof ui>['dock'] }))
 
-  it('“Use the simple UI” closes the side panel and every panel under the drawing, and says where everything still is, with the list’s key as the registry prints it', () => {
+  it('the switch to the simple UI closes the side panel and every panel under the drawing, and says where everything still is, with the list’s key as the registry prints it', () => {
     openDock('observe')
     openDock('build')
     runCommand(SHELL_LEAN)
@@ -175,7 +177,7 @@ describe('the room of the simple UI (UI-v2), taken and given back by the switch'
     expect(toasts()).toEqual([nowSimple(listKey())])
   })
 
-  it('“Use the classic UI” gives the room back exactly, takes back the very sentence that was said, and says where the person is', () => {
+  it('the way back gives the room back exactly, takes back the very sentence that was said, and says where the person is', () => {
     openDock('observe')
     useUI.setState({ panels: { layers: true, inspector: false }, sidePanel: 'agent' })
     const [parts, record] = [ui().panels, ui().dock.observe]

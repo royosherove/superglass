@@ -466,7 +466,7 @@ sees the diagram and no files.
   a typed path. What you type narrows the list to the rows that hold it; Esc puts the list away and leaves the
   keyboard in the field, and Down brings it back. A path can be typed or pasted: Enter with no row
   chosen hands the text over. The list hangs over what stands under the field and pushes nothing, in the
-  classic and in the simple UI alike. It is one list for all diagrams, kept in this browser alone
+  advanced and in the simple UI alike. It is one list for all diagrams, kept in this browser alone
   (`superglass.agent.recentFolders`): the server keeps no such list and is told a folder with a message.
   A folder joins the list when it is chosen, before anything has checked it, and leaves it when the server
   refuses a message for the folder itself (no whole path, not there, or one it never takes); a mistyped path

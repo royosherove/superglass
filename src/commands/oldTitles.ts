@@ -107,6 +107,11 @@ export const OLD_TITLES: Readonly<Record<string, readonly string[]>> = {
   'edit.text': ['Edit text'],
   // “Phases” is the view's name now.
   'phase.start': ['Phases'],
+  // The button that switches between the two interfaces says what a press does, and its two commands say the button's words.
+  'view.shell.lean': ['Use the simple UI'],
+  'view.shell.full': ['Use the classic UI'],
+  // The bars of the first interface are named as that interface is.
+  'view.shell.bars': ['Use the classic bars here'],
   // The title says the product's name: it had one title for each name that the product had before.
   'file.export.json': EARLIER.map(({ display }) => `Export as ${display} file (JSON)`),
   // A service that AWS renamed: the row that adds it is found by the name the service had.

@@ -18,6 +18,10 @@ import { CORNER, fitCorner, WORDINGS } from './cornerFit'
  * In the classic UI it is one of what goes before the pair does, after the counts and before the
  * layer, and it stands only beside the pair: a bar that has lost the pair is the bar it was before there was a
  * switch. In the simple UI it is the way back and never gives way: the pair and the corner are fitted beside it.
+ *
+ * The switch says what a press does in whole words, which are twice as long as the name of the interface it goes
+ * to. In the classic UI the whole words stand only where nothing of the bar gives way for them: otherwise the
+ * button reads its short words, and the bar is fitted as it was fitted when the button said the name alone.
  */
 
 /** The class the pair wears. */
@@ -25,6 +29,12 @@ export const PAIR = 'chrome-status__text-size'
 
 /** The class the switch between the classic UI and the simple one wears. */
 export const SWITCH = 'chrome-status__shell'
+
+/** The classes inside the switch: the span that carries the short words, and in it the whole words (./ShellSwitch.tsx). */
+export const SWITCH_WORDS = { both: 'chrome-status__shell-words', whole: 'chrome-status__shell-whole' } as const
+
+/** The attribute the classic bar's switch wears while it reads its short words (./shellSwitch.css). */
+export const SHORT_WORDS = 'data-short-words'
 
 /**
  * The classes of what goes before the pair does, the first to go first: how much there is or is selected, then
@@ -61,10 +71,14 @@ export function fitPair(bar: HTMLElement): void {
     fitCorner(bar)
     return cornerIsWhole(bar)
   }
+  shell?.removeAttribute(SHORT_WORDS)
   if (!pair) {
     wholeWith(false, 0)
     return
   }
+  if (wholeWith(true, 0)) return
+  // No fact goes for the longer words: with the short ones the bar is as wide as it was.
+  if (shell && !stays) shell.setAttribute(SHORT_WORDS, '')
   for (let gone = 0; gone <= facts.length; gone++) if (wholeWith(true, gone)) return
   wholeWith(false, 0)
 }

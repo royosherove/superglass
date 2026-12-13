@@ -80,7 +80,7 @@ describe('the one table of the rows of “More”', () => {
       ])
       const lesson = `Help for ${placeName(place)}`
       const lens = place === BASIC_PLACE ? [] : [`${SHAPES_SHOW} [lenses]`]
-      expect(last.map(written), place).toEqual([...lens, ICON_SET, `${SAID_EARLIER}?`, `${lesson} | A lesson, in the classic UI`, `${CLASSIC_BARS_HERE} | ${CLASSIC_BARS_SAYS}`])
+      expect(last.map(written), place).toEqual([...lens, ICON_SET, `${SAID_EARLIER}?`, `${lesson} | A lesson, in the advanced UI`, `${CLASSIC_BARS_HERE} | ${CLASSIC_BARS_SAYS}`])
       // Basic has no lens.
       expect(commandsIn(last), place).toEqual(['theme.next', 'help.messages', place === BASIC_PLACE ? 'help.tutorials' : 'help.learnView', 'view.shell.bars'])
     }
@@ -159,7 +159,7 @@ describe('the one table of the rows of “More”', () => {
     }
   })
 
-  it('puts the row that keeps the place’s panel under the drawing directly under the row that opens that panel, there only while the panel stands and under the panel’s own name; a place with no such panel has no such row; and every list ends in “Classic bars here”, which says under its words what it brings back', () => {
+  it('puts the row that keeps the place’s panel under the drawing directly under the row that opens that panel, there only while the panel stands and under the panel’s own name; a place with no such panel has no such row; and every list ends in “Advanced bars here”, which says under its words what it brings back', () => {
     const KEEPS: Partial<Record<Place, string>> = {
       build: 'Keep “To fix” open here',
       observe: 'Keep the record open here',
@@ -178,7 +178,7 @@ describe('the one table of the rows of “More”', () => {
         expect(own[at - 1], place).toMatchObject({ command: OPENS[place], under: true })
       }
       expect(commandsIn(all(place)).filter((id) => id === 'view.shell.keepUnder').length, place).toBe(OPENS[place] === undefined ? 0 : 1)
-      expect(last.at(-1), place).toEqual({ command: 'view.shell.bars', words: 'Classic bars here', says: 'The tools and shapes at the left, the zoom buttons, the legend, the bar over what is pressed' })
+      expect(last.at(-1), place).toEqual({ command: 'view.shell.bars', words: 'Advanced bars here', says: 'The tools and shapes at the left, the zoom buttons, the legend, the bar over what is pressed' })
     }
   })
 
@@ -207,8 +207,8 @@ describe('the one table of the rows of “More”', () => {
       'Shapes show [lenses]',
       ICON_SET,
       'Said earlier?',
-      'Help for Costs | A lesson, in the classic UI',
-      'Classic bars here | The tools and shapes at the left, the zoom buttons, the legend, the bar over what is pressed',
+      'Help for Costs | A lesson, in the advanced UI',
+      'Advanced bars here | The tools and shapes at the left, the zoom buttons, the legend, the bar over what is pressed',
     ])
   })
 
@@ -268,7 +268,7 @@ describe('the list “More” of what is pressed', () => {
     asWhereNoFolderCame()
   })
 
-  it('More of a pressed shape: under its head by the shape’s name, Properties with its quiet line, Options..., Lock, Change shape..., Lift up, Lower, and last Classic bars here; Open the diagram inside only where the shape has one; no dead row, in Build, in Observe and on a plain diagram', () => {
+  it('More of a pressed shape: under its head by the shape’s name, Properties with its quiet line, Options..., Lock, Change shape..., Lift up, Lower, and last Advanced bars here; Open the diagram inside only where the shape has one; no dead row, in Build, in Observe and on a plain diagram', () => {
     const IN_FACTORY = MORE_OF_PRESSED_SAYS.properties
     press('a')
     expect(read(pressedMoreList('Alpha'))).toEqual(rows('Alpha', IN_FACTORY))
@@ -307,7 +307,7 @@ describe('the list “More” of what is pressed', () => {
     }
   })
 
-  it('More of pressed connectors: under its head, Properties with its quiet line, Options..., and last Classic bars here; for several connectors Options... rests and says why; no dead row, in Build, in Observe and on a plain diagram', () => {
+  it('More of pressed connectors: under its head, Properties with its quiet line, Options..., and last Advanced bars here; for several connectors Options... rests and says why; no dead row, in Build, in Observe and on a plain diagram', () => {
     const OPTIONS = 'edit.options'
     const lines = (...ids: string[]) => useUI.getState().select({ nodeIds: [], edgeIds: ids })
     /** The list as it is ordered: under `says` Properties' quiet line, and `options` the row of the options as it stands. */

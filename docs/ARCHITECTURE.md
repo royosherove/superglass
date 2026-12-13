@@ -198,7 +198,7 @@ To change the product's name, the technical word (`TECH` in `src/name.mjs`), or 
 - Comments explain *why* / contracts, not what the next line does.
 
 URL options: `?sample=<id>` (start from a built-in example), `?mode=2d|3d`, `?theme=dark|light`, `?ui=0` (stage only),
-`?kit=1` (UI kit gallery), `?shell=lean|full` (the simple UI, UI-v2, or the classic one, for this load; a tutorial's
+`?kit=1` (UI kit gallery), `?shell=lean|full` (the simple UI, UI-v2, or the advanced one, for this load; a tutorial's
 page is always in the classic one; a page that starts in the simple UI asks for its two lines as `boot()` learns the
 choice and is first drawn when they have come, `src/main.tsx`). The page opens in the interface that this browser
 chose last, AI factory where it has chosen none (§4.20); `?app=basic` or `?app=factory` chooses for one load
@@ -1979,7 +1979,7 @@ A person, by a command or through the agent, shows only the shapes they want to 
 The rail, the bar at the window's left, gives a person the tools and the shapes of an AI factory, one button
 for each pack of shapes or, by category, one for each family.
 The simple UI (UI-v2) does not mount the rail (`railAway` of `src/ui/chrome/leanStands.ts`): the list of shapes
-of its tool line shows the same families (4.28), and "Classic bars here" brings the rail back for one place.
+of its tool line shows the same families (4.28), and "Advanced bars here" brings the rail back for one place.
 
 - The rail leads with the tools (Select, Hand, Connect), then, by category, **one button per factory family** in
   catalogue order (Agents, Agent processes, People, Channels, Triggers, Workflows, Harnesses, Models, Decisions, Context,
@@ -3211,9 +3211,9 @@ window" says which file holds what.
   run is read; the list of "More" is the second list of `moreRows.ts`). PRESSED CONNECTORS HAVE
   THEIR WORDS THERE TOO: "What it is" in Build, "Look", "Delete" and "More", and no "Rename"; the two panels are
   the parts `run` and `line` of the list of a connector's parts (`src/ui/inspector/connectorParts.tsx`), which
-  `PartWord.tsx` mounts by `ConnectorPartBody`, and their "More" holds Properties, "Options…" and "Classic bars
+  `PartWord.tsx` mounts by `ConnectorPartBody`, and their "More" holds Properties, "Options…" and "Advanced bars
   here"; SEVERAL SHAPES HAVE "Put in…" (in AI factory, where that command is), "What it does", "Look",
-  "Delete" and "More", and shapes with connectors "Put in…" from two shapes on, "Delete" and "More"; "Classic
+  "Delete" and "More", and shapes with connectors "Put in…" from two shapes on, "Delete" and "More"; "Advanced
   bars here" and a fault of the words bring the bar back: never both. A WORD OF THE LINE
   CAN OPEN ONE PART OF WHAT A SHAPE HAS, in a panel above the word: `src/ui/lean/PartWord.tsx` mounts the part
   by `PartBody`, as the page Properties and the dialog of a shape's options do, so the one list of a shape's
@@ -3316,7 +3316,7 @@ window" says which file holds what.
   (and for a view that was added) three groups in one order: the pages that can stand at the right of the
   drawing ("Layers, all of them", "Properties", the place's own page), the place's own rows, and the last rows
   ("Shapes show" in AI factory, "Icon set", "Said earlier" once something was said, the place's lesson,
-  "Classic bars here"). A row is data: a command of the
+  "Advanced bars here"). A row is data: a command of the
   classic UI by its id (a view's own command is named, never imported), under the simple UI's words
   (`leanLines.ts`) or under its own title; a small list of such rows; or one of the menus' own lists. The list
   is made by the menus' own machinery (`src/ui/chrome/menuSpec.ts`, `menuModel.ts`, `menuItems.ts`), so a
@@ -3362,7 +3362,7 @@ window" says which file holds what.
   that row, by its command or by its key, the classic picker stands in the tool line before "Play" until Build
   is left (`scenarioAsked.ts`). AWS's door hangs on "Shape…" itself, the rail's own panel carried by a holder
   (`src/ui/lean/AwsHolder.tsx`; `awsDoorWatch.ts` lets no door stand where none can); where
-  "Classic bars here" brings the rail back, the line stands beside it. The line stands in every place and in
+  "Advanced bars here" brings the rail back, the line stands beside it. The line stands in every place and in
   Basic, and has its place while the simple UI is in use, the interface is shown and neither the foot line nor the
   tool line has failed (`toolLineStands`): from the instant the simple UI is chosen, before the folder has come, the
   class `app--tool-line` of `src/App.tsx` makes the cell taller by it through one rule of the root
@@ -3385,7 +3385,7 @@ window" says which file holds what.
   button moves when "3D" is pressed; the flat line has no such button), the layer in hand after "Layer:",
   on a button that opens the list of layers upward (`LayerList.tsx`),
   "Fit" with the zoom, "3D" (lit while the view is 3D: the place line has no switch of 2D and 3D), "Find" with
-  the key of "Find a command", where the work is kept, "Classic UI", the pair "A− A+", and in the
+  the key of "Find a command", where the work is kept, "Change to advanced UI", the pair "A− A+", and in the
   distraction-free build the mode's name and its button (`ModeStatus`; the corner on the drawing is not drawn
   while the foot line stands: `src/ui/modes/ModeStage.tsx` asks `useFootLineStands`). Where the work is kept
   stands in words, in the text's own ink; while work would be lost it is the classic UI's own red badge
@@ -3397,15 +3397,16 @@ window" says which file holds what.
   name and its row "Recent", and of the drawing that left last the key of "Reopen previous diagram": row R8 of
   the table, which is handed its words by `src/ui/lean/simpleWords.ts`, the one way from the lines to the table. The line wears
   the classic bar's three classes and is laid by the same measured fit as the place line (`FOOT_FORMS` of
-  `lineFit.ts`: nine forms, each of which gives up what the ones before it gave up and one thing more): the
+  `lineFit.ts`: ten forms, each of which gives up what the ones before it gave up and one thing more): the
   dimmed layers' words go first; then the name on the layer's button is cut to six letters and "…"; then the
   key printed on "Find" (its word stays, and a rest of the pointer says the key); then, in the
-  distraction-free build, the mode's name; then the sentence may
+  distraction-free build, the mode's name; then the way back reads its short words, "Advanced UI";
+  then the sentence may
   end in "…" (whole at a rest of the pointer), though a sentence of two clauses not before the end of its
   first, and the mode's button stands without its printed key; so that the clause stands, the layer's button
   then reads its word alone; and then the figure after "Fit" leaves (a rest of the pointer on "Fit" says the
   zoom). In the last form the sentence gives down to nothing, and only there are the facts of a state cut at
-  their own edge. No form takes "Sheets", the layer's button, "Classic UI", the pair, "Fit", "3D" or the kept
+  their own edge. No form takes "Sheets", the layer's button, "Change to advanced UI", the pair, "Fit", "3D" or the kept
   words off the line. Its two halves stand in a boundary each, so a fault of the
   sentence or of a fact leaves the way back standing.
 - **The distraction-free build is one flag, and the windows it closes come back exactly** (`buildOnly.ts`).
@@ -3979,10 +3980,10 @@ when the active layer goes with them, work carries on with its neighbour that st
 off; in the flat view, which draws no sheet, it says the new state in one sentence) · `view.shadows` Shift+W (off by
 default) · `view.labels` Shift+B (labels face the camera, or lie flat) · `view.names` Alt+N (readable names:
 a name smaller than 11 pixels is drawn once more at 11; this browser's switch, on at first) · `view.gizmo` W ·
-`view.ui` Mod+\ ("Hide or show the panels and bars") · `view.shell.lean` ("Use the simple UI") ·
-`view.shell.full` ("Use the classic UI": the two switch between the classic UI and the simple one and have no
+`view.ui` Mod+\ ("Hide or show the panels and bars") · `view.shell.lean` ("Change to simple UI") ·
+`view.shell.full` ("Change to advanced UI": the two switch between the advanced UI and the simple one and have no
 key; each runs only while the other is in use, neither in a tutorial; the choice is this browser's, kept as
-`superglass.shell`; the switch never waits for the simple UI's two lines, which `src/App.tsx` asks of their door) · `view.shell.more` ("More of this place": the simple UI's own, registered only while that interface is in use and forgotten at the switch back, by `src/ui/lean/leanCommands.ts`; no key; it opens the list "More" at the end of the place line with its first row lit, and cannot run while that line is away) · `view.shell.bars` ("Use the classic bars here": the simple UI's own, as the next two; the open place's classic bars on and off; ticked while on) · `view.shell.keepSide` ("Keep the side panel open here": the open place keeps the page that stands at its right, any but the chat, and lets it go; ticked while that page is kept) · `view.shell.keepUnder` ("Keep the panel under the drawing open here": the same for the open place's panel, while it is on the screen) · `view.panel.side` Alt+\ ("Show side panel": hides the
+`superglass.shell`; the switch never waits for the simple UI's two lines, which `src/App.tsx` asks of their door) · `view.shell.more` ("More of this place": the simple UI's own, registered only while that interface is in use and forgotten at the switch back, by `src/ui/lean/leanCommands.ts`; no key; it opens the list "More" at the end of the place line with its first row lit, and cannot run while that line is away) · `view.shell.bars` ("Use the advanced bars here": the simple UI's own, as the next two; the open place's advanced bars on and off; ticked while on) · `view.shell.keepSide` ("Keep the side panel open here": the open place keeps the page that stands at its right, any but the chat, and lets it go; ticked while that page is kept) · `view.shell.keepUnder` ("Keep the panel under the drawing open here": the same for the open place's panel, while it is on the screen) · `view.panel.side` Alt+\ ("Show side panel": hides the
 side panel while a person sees it and brings it back as it was otherwise, §4.16; not while presenting) ·
 `view.panel.side.fromField` Alt+Mod+\ (hidden: the same from inside a text field) · `view.panel.layers` Alt+X ·
 `view.panel.inspector` Alt+C (each shows its panel and, pressed again, hides it; in the simple UI one page

@@ -8,6 +8,20 @@ button.chrome-status__shell[hidden] {
   display: none;
 }
 
+/*
+ * Where the classic bar is short of room for the whole words the button reads its short ones (pairFit.ts says so
+ * by an attribute): the whole words leave the drawing and stay the button's text, and the short ones, which the
+ * span around them carries, are drawn in their place. The simple UI's foot line does the same by its forms
+ * (../lean/lean.css).
+ */
+button.chrome-status__shell[data-short-words] .chrome-status__shell-whole {
+  display: none;
+}
+
+button.chrome-status__shell[data-short-words] .chrome-status__shell-words::after {
+  content: attr(data-short);
+}
+
 /* The button sits flush with the bottom of the window, which would cut an outer focus ring: it goes inside. */
 button.chrome-status__shell:focus-visible {
   box-shadow: inset 0 0 0 2px var(--accent);

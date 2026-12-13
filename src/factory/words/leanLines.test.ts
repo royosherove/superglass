@@ -139,7 +139,7 @@ describe('the words of the simple UI’s two lines', () => {
         worthALook: 'With the run and what happened at a shape',
         howItIsTold: 'With the steps and their words, problems, other ways',
         load: 'With how sure, what it should reach, where the numbers come from',
-        help: 'A lesson, in the classic UI',
+        help: 'A lesson, in the advanced UI',
       },
       MORE_OF_PRESSED_SAYS: {
         properties: 'Its look, its layer and size, what it does in a run',
@@ -170,7 +170,7 @@ describe('the words of the simple UI’s two lines', () => {
       THE_CHAT: 'the chat',
       KEEP_OPEN: 'Keep open',
       keepHere: expect.any(Function),
-      CLASSIC_BARS_HERE: 'Classic bars here',
+      CLASSIC_BARS_HERE: 'Advanced bars here',
       CLASSIC_BARS_SAYS: 'The tools and shapes at the left, the zoom buttons, the legend, the bar over what is pressed',
       KEEPING_SAYS: 'It opens with this view after a reload too',
       staysOpen: expect.any(Function),
@@ -292,8 +292,8 @@ describe('the words of the simple UI’s two lines', () => {
     expect(words.UNDER_THE_DRAWING).toMatch(/^[a-z ]+$/)
   })
 
-  it('says what a place keeps open and its classic bars, to the letter: the button, the two rows, their second lines, and what a press says, on and off; a name that is of several things says “stay” and “are”', () => {
-    expect([words.KEEP_OPEN, words.CLASSIC_BARS_HERE, words.CLASSIC_BARS_SAYS, words.KEEPING_SAYS]).toEqual(['Keep open', 'Classic bars here', 'The tools and shapes at the left, the zoom buttons, the legend, the bar over what is pressed', 'It opens with this view after a reload too'])
+  it('says what a place keeps open and its advanced bars, to the letter: the button, the two rows, their second lines, and what a press says, on and off; a name that is of several things says “stay” and “are”', () => {
+    expect([words.KEEP_OPEN, words.CLASSIC_BARS_HERE, words.CLASSIC_BARS_SAYS, words.KEEPING_SAYS]).toEqual(['Keep open', 'Advanced bars here', 'The tools and shapes at the left, the zoom buttons, the legend, the bar over what is pressed', 'It opens with this view after a reload too'])
     expect(Object.values(words.PANEL_NAMES).map(words.keepHere)).toEqual([
       'Keep the record open here',
       'Keep the roadmap open here',
@@ -307,7 +307,7 @@ describe('the words of the simple UI’s two lines', () => {
     expect([words.staysOpen(words.PANEL_NAMES.build, 'Build'), words.staysOpen(words.viewsOwnPanel('Story'), 'Story')]).toEqual(['“To fix” stays open in Build, after a reload too.', 'The Story view’s panel stays open in Story, after a reload too.'])
     expect([words.staysOpen(words.PANEL_NAMES.simulate, 'Simulate'), words.noLongerKept(words.PANEL_NAMES.simulate, 'Simulate')]).toEqual(['The charts and the table stay open in Simulate, after a reload too.', 'The charts and the table are no longer kept open in Simulate.'])
     // Put on, the sentence says how they go again: by the same row, named as the list names it.
-    expect([words.classicBarsAre(true, 'Build'), words.classicBarsAre(false, 'Build')]).toEqual(['Classic bars are on in Build. “Classic bars here” in More takes them off again.', 'Classic bars are off in Build.'])
+    expect([words.classicBarsAre(true, 'Build'), words.classicBarsAre(false, 'Build')]).toEqual(['Advanced bars are on in Build. “Advanced bars here” in More takes them off.', 'Advanced bars are off in Build.'])
   })
 
   it('names the button “Menu” by the button’s own word in what is said at the switch to the simple UI', () => {

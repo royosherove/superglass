@@ -7,12 +7,12 @@ import { toasts } from '../../commands/defs/testkit'
 import { splitDefs } from '../../commands/meta'
 import { getCommand, registerCommands, unregisterCommands } from '../../commands/registry'
 import { SHELL_FULL, SHELL_LEAN, shellSwitchCommands } from '../../commands/shellSwitch'
-import { TO_CLASSIC, TO_CLASSIC_SAYS, TO_SIMPLE, TO_SIMPLE_SAYS, TUTORIAL_IS_CLASSIC } from '../../factory/words/shellSwitch'
+import { TO_CLASSIC, TO_CLASSIC_SAYS, TO_CLASSIC_SHORT, TO_SIMPLE, TO_SIMPLE_SAYS, TO_SIMPLE_SHORT, TUTORIAL_IS_CLASSIC } from '../../factory/words/shellSwitch'
 import { leanInUse, startShell } from '../../store/shellChoice'
 import { useUI } from '../../store/uiStore'
 import { leanGivesDocksBack } from '../factory/leanDocks'
 import { leanGivesSidePanelBack } from '../sidePanel/away'
-import { SWITCH } from './pairFit'
+import { SWITCH, SWITCH_WORDS } from './pairFit'
 import { ShellSwitch } from './ShellSwitch'
 
 /*
@@ -43,6 +43,8 @@ function atRest(button: Element): string | null {
   act(() => void button.dispatchEvent(new MouseEvent('pointerout', { bubbles: true })))
   return says
 }
+/** The short words that the button carries for a bar that is short of room, and the whole ones inside the same span. */
+const carried = (button: HTMLButtonElement) => [button.querySelector(`.${SWITCH_WORDS.both}`)?.getAttribute('data-short'), button.querySelector(`.${SWITCH_WORDS.both} > .${SWITCH_WORDS.whole}`)?.textContent]
 const read = (button: HTMLButtonElement) => ({ said: button.textContent, command: button.dataset.command, name: button.getAttribute('aria-label'), greyed: button.getAttribute('aria-disabled') === 'true', disabled: button.disabled })
 
 function draw(): void {
@@ -70,22 +72,24 @@ afterEach(() => {
 })
 
 describe('the status bar’s switch between the classic UI and the simple one', () => {
-  it('in the classic UI is one small outlined button, “Simple UI”, named by the command that goes to the simple UI', () => {
+  it('in the advanced UI is one small outlined button that reads the title of the command that goes to the simple UI, which is its name too, and carries its short words for a bar that is short of room', () => {
     draw()
     const [button, ...more] = buttons()
     expect(more).toEqual([])
     expect(read(button)).toEqual({ said: TO_SIMPLE, command: SHELL_LEAN, name: titleOf(SHELL_LEAN), greyed: false, disabled: false })
+    expect([TO_SIMPLE, ...carried(button)]).toEqual([titleOf(SHELL_LEAN), TO_SIMPLE_SHORT, titleOf(SHELL_LEAN)])
     expect([button.classList.contains(SWITCH), button.classList.contains('k-btn--sm'), button.classList.contains('k-btn--ghost')]).toEqual([true, true, false])
     expect(atRest(button)).toBe(TO_SIMPLE_SAYS)
   })
 
-  it('a press switches, and the same element then reads “Classic UI” with the command that goes back', () => {
+  it('a press switches, and the same element then reads the title of the command that goes back and carries its short words', () => {
     draw()
     const [button] = buttons()
     press(button)
     expect(leanInUse()).toBe(true)
     expect(buttons()).toEqual([button])
     expect(read(button)).toEqual({ said: TO_CLASSIC, command: SHELL_FULL, name: titleOf(SHELL_FULL), greyed: false, disabled: false })
+    expect(carried(button)).toEqual([TO_CLASSIC_SHORT, titleOf(SHELL_FULL)])
     expect(atRest(button)).toBe(TO_CLASSIC_SAYS)
     press(button)
     expect([leanInUse(), read(button).said]).toEqual([false, TO_SIMPLE])

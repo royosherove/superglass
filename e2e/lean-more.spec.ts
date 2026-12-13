@@ -1395,7 +1395,7 @@ test('kept: “Keep open” on Layers in Build is lit and the line says so; afte
   expect(errors).toEqual([])
 })
 
-test('“Classic bars here” in Build: the zoom bar’s seven and the stage’s pair stand in Build and not in Story, and the legend whole; the bar over a pressed shape has its longer forms; the line says so and the row is ticked; the top line holds its twelve; after a reload still; pressed again they go; and “Put the window back as it opens” ends it, with what was kept', async ({ page }) => {
+test('“Advanced bars here” in Build: the zoom bar’s seven and the stage’s pair stand in Build and not in Story, and the legend whole; the bar over a pressed shape has its longer forms; the line says so and the row is ticked; the top line holds its twelve; after a reload still; pressed again they go; and “Put the window back as it opens” ends it, with what was kept', async ({ page }) => {
   test.slow()
   const errors = await opened(page, LEAN)
   const inTop = (): Promise<number> => page.locator(TOP).evaluate((line) => [...line.querySelectorAll<HTMLElement>('button, [role="tab"]')].filter((one) => one.getClientRects().length > 0).length)
@@ -1694,7 +1694,7 @@ const frameOf = (button: Locator): Promise<string[]> =>
     return [style.borderTopWidth, style.borderTopStyle, style.borderTopColor, style.borderRadius, style.backgroundColor, style.color, style.fontWeight, style.height]
   })
 
-test('“More” is drawn as the button it is: at rest, in each of the seven places and in Basic, it wears the frame that “Classic UI” of the foot line wears, and after its word the “v” of a button that opens a list; its word is whole', async ({ page }) => {
+test('“More” is drawn as the button it is: at rest, in each of the seven places and in Basic, it wears the frame that the way back of the foot line wears, and after its word the “v” of a button that opens a list; its word is whole', async ({ page }) => {
   const errors = await opened(page, LEAN)
   const classic = await frameOf(page.locator(SWITCH))
   expect(classic.slice(0, 2), 'the foot line’s button has a frame').toEqual(['1px', 'solid'])

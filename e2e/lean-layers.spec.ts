@@ -139,7 +139,7 @@ test('while the list has the keyboard the foot says what its keys do; “Rename 
   expect(errors).toEqual([])
 })
 
-test('the layer’s button stands in each of the seven places and on a plain diagram, whole and inside the window; at 1,024 px at 130 per cent it still stands inside the window, reading its word at the least, and “Classic UI” and the pair stand inside the window beside it', async ({ page }) => {
+test('the layer’s button stands in each of the seven places and on a plain diagram, whole and inside the window; at 1,024 px at 130 per cent it still stands inside the window, reading its word at the least, and the way back and the pair stand inside the window beside it', async ({ page }) => {
   const errors = await opened(page, BUILD)
   const { name } = await layersNow(page)
   const whole = async (where: string, width: number): Promise<void> => {

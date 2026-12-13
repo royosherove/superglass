@@ -1202,7 +1202,7 @@ test('where the foot’s sentence of the two drags is cut, the cut comes after t
   expect(errors).toEqual([])
 })
 
-test('the other parts of the foot give way before its sentence loses the half that selects: at 1,024 px at 115 per cent the layer’s name and the figure after “Fit” still stand, at 130 per cent the layer’s button reads its word alone and the figure has left, and the half stands whole before the mark of the cut, in Build calm and at risk; at 150 per cent the half has no room and is cut, and neither the layer’s name nor the figure stands while it is; at each of the three every control of the foot and the kept words stand whole inside the window, as many controls as at the usual text', async ({ page }) => {
+test('the other parts of the foot give way before its sentence loses the half that selects: at 1,024 px at 115 per cent the layer’s button reads its word alone and the figure after “Fit” still stands, at 130 per cent the figure has left, and the half stands whole before the mark of the cut, in Build calm and at risk; at 150 per cent the half has no room and is cut, and neither the layer’s name nor the figure stands while it is; at each of the three every control of the foot and the kept words stand whole inside the window, as many controls as at the usual text', async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 640 })
   const errors = await opened(page, LEAN)
   const textSize = () => page.evaluate(() => document.documentElement.getAttribute('data-text-size') ?? '100')
@@ -1230,8 +1230,9 @@ test('the other parts of the foot give way before its sentence loses the half th
       await expect(page.locator(HINT), where).toHaveText(DRAGS)
       const now = await halfOfTheDrags(page)
       const halfWhole = now.whole || now.halfEnds + now.mark <= now.roomEnds
+      // At 115 per cent the layer’s name has given way and the figure still stands; at 130 per cent the figure has left too.
       // At 150 per cent the half has no room whatever gives: what gives way before it has given, and it is cut.
-      expect([halfWhole, ...(await stand())], `${where}: the half that selects ends at ${now.halfEnds} px, the room of the sentence’s words at ${now.roomEnds} px; whole, the layer’s name, the figure`).toEqual(size === '115' ? [true, true, true] : size === '130' ? [true, false, false] : [false, false, false])
+      expect([halfWhole, ...(await stand())], `${where}: the half that selects ends at ${now.halfEnds} px, the room of the sentence’s words at ${now.roomEnds} px; whole, the layer’s name, the figure`).toEqual(size === '115' ? [true, false, true] : size === '130' ? [true, false, false] : [false, false, false])
       expect(await controls(), `${where}: the foot’s controls`).toEqual({ count: atTheUsualText.count, whole: true })
     }
     for (const size of ['130', '115', '100']) {
@@ -1356,7 +1357,7 @@ const laid = (page: Page) =>
     }
   })
 
-test('the way back never gives way, and no control of the two lines lies on another: at 1280 px at each of the four sizes of the text and at 1,024 px at the usual text and at 115 per cent, in Build at rest, with a shape selected, with a saying of 150 letters and “Undo”, with the two chips while an agent works and its sign stands over the diagram, in Observe after Play and in the distraction-free build, calm and at risk, “Classic UI” and the pair answer a press on their centres; “Said earlier”, “Undo” and a chip’s press are whole, and a chip’s first sentence too but where two chips stand at once at 150 per cent, or at 1,024 px from 115 per cent on; the place’s sentence is whole at 1280 px at the usual text and ends in “…” only from the form in which it gives way on; with the two chips at 1280 px at the usual text both first sentences are whole and the place’s name is drawn whole or not at all; the foot’s sentence has lost no word while the rest of the layer’s name on its button or the key printed on “Find” stand, and “Find” reads its word at every size of the walk; at 1,024 px at 130 and 150 per cent the same is read, and no control lies on another there', async ({ page }) => {
+test('the way back never gives way, and no control of the two lines lies on another: at 1280 px at each of the four sizes of the text and at 1,024 px at the usual text and at 115 per cent, in Build at rest, with a shape selected, with a saying of 150 letters and “Undo”, with the two chips while an agent works and its sign stands over the diagram, in Observe after Play and in the distraction-free build, calm and at risk, the way back and the pair answer a press on their centres; “Said earlier”, “Undo” and a chip’s press are whole, and a chip’s first sentence too but where two chips stand at once at 150 per cent, or at 1,024 px from 115 per cent on; the place’s sentence is whole at 1280 px at the usual text and ends in “…” only from the form in which it gives way on; with the two chips at 1280 px at the usual text both first sentences are whole and the place’s name is drawn whole or not at all; the foot’s sentence has lost no word while the rest of the layer’s name on its button or the key printed on “Find” stand, and “Find” reads its word at every size of the walk; at 1,024 px at 130 and 150 per cent the same is read, and no control lies on another there', async ({ page }) => {
   test.slow()
   const textSize = () => page.evaluate(() => document.documentElement.getAttribute('data-text-size') ?? '100')
   /** The walk of the sizes, each one press of the pair or one change of the window from the one before. */
@@ -1391,7 +1392,7 @@ test('the way back never gives way, and no control of the two lines lies on anot
       expect(now.on, `${where}: parts on another`).toEqual([])
       expect(now.findReads, `${where}: “Find” reads its word`).toMatch(new RegExp(`^${FIND}`))
       if (!heldTo(width, text)) continue
-      expect(now.wayBack, `${where}: “Classic UI” and the pair in sight at their centres`).toEqual([true, true, true])
+      expect(now.wayBack, `${where}: the way back and the pair in sight at their centres`).toEqual([true, true, true])
       // With the two chips the chips and what never gives are wider than the room by themselves at 150 per cent, and at 1,024 px from 115 per cent on: there, and there alone, a chip's first sentence ends in "…" and the place's sentence has no room.
       const chips = state === 'the two chips'
       const crowded = chips && (text === '150' || (width === 1024 && text !== '100'))
@@ -1403,7 +1404,7 @@ test('the way back never gives way, and no control of the two lines lies on anot
     await page.setViewportSize({ width: 1280, height: 720 })
     await settled(page)
   }
-  /** “Classic UI” pressed on its centre at each size the bar names, and the simple UI again by its command. */
+  /** the way back pressed on its centre at each size the bar names, and the simple UI again by its command. */
   async function wayBackAnswers(state: string): Promise<void> {
     for (const [width, text] of WALK.filter(([w, t]) => heldTo(w, t))) {
       await toSize(width, text)
