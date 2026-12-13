@@ -11,6 +11,7 @@ import { audienceSizes } from './sizes'
  */
 const CSS = sheet('ui/whatIs/whatIs.css')
 const TOKENS = sheet('styles/tokens.css')
+const EXPLAIN = sheet('ui/explain/explain.css')
 
 /** A length the sheet writes in the card's own letters, as a number of them. */
 const ems = (value: string | undefined): number => Number(/^([\d.]+)em$/.exec(value ?? '')?.[1])
@@ -38,11 +39,30 @@ describe('the sheet of the card that says what a shape is', () => {
     expect(declarations(CSS, '.whatis a:hover').get('background')).toBe('var(--bg-hover)')
   })
 
-  it('gives the card a greatest height, which its words give way to and nothing else of it does', () => {
-    expect(declarations(CSS, '.whatis').get('max-height')).toBe('var(--whatis-most)')
+  it('gives the card a greatest height and one order in which its parts give way: first the two sentences about a named product, down to two of their lines, then a person’s words; nothing else of it does, and nothing is drawn past its plate', () => {
+    const card = declarations(CSS, '.whatis')
+    expect(card.get('max-height')).toBe('var(--whatis-most)')
+    expect(card.get('overflow')).toBe('hidden')
     expect(declarations(CSS, '.whatis > *').get('flex')).toBe('none')
-    expect(declarations(CSS, '.whatis > .whatis__words').get('flex')).toBe('0 1 auto')
-    expect(declarations(CSS, '.whatis > .whatis__words').get('min-height')).toBe('0')
+    expect(declarations(CSS, '.whatis > .whatis__product > *').get('flex')).toBe('none')
+    const [sentences, words] = [declarations(CSS, '.whatis > .whatis__product > .whatis__is'), declarations(CSS, '.whatis > .whatis__words')]
+    const shrinks = (flex: string | undefined): number => Number(flex?.split(' ')[1])
+    expect(words.get('flex')).toBe('0 1 auto')
+    expect(words.get('min-height')).toBe('0')
+    expect(shrinks(sentences.get('flex'))).toBeGreaterThanOrEqual(1000 * shrinks(words.get('flex')))
+    // Two lines of an explanation.
+    expect(ems(sentences.get('min-height'))).toBe(2 * Number(declarations(EXPLAIN, '.explain').get('line-height')))
+  })
+
+  it('parts the sentences about a product from the line of its link by what an explanation keeps between two paragraphs, in the card too, where the card’s own gap is part of it', () => {
+    const between = ems(declarations(EXPLAIN, '.explain').get('gap'))
+    expect(ems(declarations(CSS, '.whatis__is').get('margin-bottom'))).toBe(between)
+    expect(ems(declarations(CSS, '.whatis > .whatis__product > .whatis__is').get('margin-bottom')) + ems(declarations(CSS, '.whatis').get('gap'))).toBeCloseTo(between)
+  })
+
+  it('fades the last line of sentences that are cut, and no line of sentences that are whole', () => {
+    expect(declarations(CSS, '.whatis__is').get('mask-image')).toBeUndefined()
+    expect(declarations(CSS, ".whatis__is[data-cut='true']").get('mask-image')).toBe('linear-gradient(to bottom, #000 calc(100% - 1.4em), transparent)')
   })
 
   it('holds the open card to that height not counting its own foot: a press on "More" shows no fewer words', () => {

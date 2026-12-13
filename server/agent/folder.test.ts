@@ -9,7 +9,7 @@ import { readUi, systemPrompt, turnPrompt } from './context'
 import { folderAtStart, saidFromFolder, startFolder } from './folder'
 import type { FolderAsk, TurnFolder } from './folder'
 import type { FolderIs } from './folderRule'
-import { AS_SET_UP, builtinHarnesses, CHAT_TOOLS, commandOf, findProgram, parseConfig, PLACES } from './harnesses'
+import { AS_SET_UP, builtinHarnesses, CHAT_TOOLS, commandOf, detect, findProgram, parseConfig, PLACES } from './harnesses'
 import type { HarnessRecipe, PlaceValues } from './harnesses'
 import { NO_WEB } from './web'
 
@@ -346,6 +346,50 @@ function brief80(written: string): string {
 }
 
 describe('the program a turn starts', () => {
+  const windows = process.platform === 'win32'
+  /** The folders under a home that are looked in after the PATH, in their order. */
+  const underHome = windows ? [['.local', 'bin'], ['AppData', 'Roaming', 'npm']] : [['.local', 'bin'], ['.npm-global', 'bin'], ['.bun', 'bin'], ['.cargo', 'bin']]
+  /** The folders that are looked in whatever the home is: none of them stands under a home. */
+  const ofTheSystem = windows ? [] : ['/opt/homebrew/bin', '/usr/local/bin']
+
+  /** The usual folders of a home in the order they are asked: the first of the home, those of the system, the rest of the home. */
+  function usualFolders(of: string): string[] {
+    const [first, ...rest] = underHome.map((folder) => path.join(of, ...folder))
+    return [first, ...ofTheSystem, ...rest]
+  }
+
+  /** A home of a case's own with a stand-in program in each of its usual folders, each under a name of its own. A stand-in that is started lays a file beside itself. */
+  async function homeWithStandIns(name: string): Promise<{ known: string; standIns: { program: string; file: string }[] }> {
+    const known = path.join(root, name)
+    const standIns = []
+    for (const [index, folder] of underHome.entries()) {
+      const program = `a-stand-in-program-${index}`
+      const file = path.join(known, ...folder, program)
+      await mkdir(path.dirname(file), { recursive: true })
+      await writeFile(file, '#!/bin/sh\n: > "$0.started"\n', { mode: 0o755 })
+      standIns.push({ program, file })
+    }
+    return { known, standIns }
+  }
+
+  /** A look for `program` in each of `folders`, as the listener of this file writes it: under every name the program may have. */
+  function looksIn(folders: string[], program: string): string[] {
+    const names = windows ? [`${program}.exe`, program] : [program]
+    return folders.flatMap((folder) => names.map((name) => `access ${path.join(folder, name)}`))
+  }
+
+  /** Every look at the disk of a walk for a program that is nowhere, in the order it was asked. */
+  async function looksOf(program: string, env: NodeJS.ProcessEnv, from: string): Promise<string[]> {
+    const heard: string[] = []
+    looks.heard = heard
+    try {
+      expect(await findProgram(program, env, from)).toBeNull()
+      return heard
+    } finally {
+      looks.heard = null
+    }
+  }
+
   it('is found by its whole path where the PATH names a folder from where the server stands: it is never looked up from the person\'s folder', async () => {
     const bin = path.join(root, 'tools', 'bin')
     await mkdir(bin, { recursive: true })
@@ -355,6 +399,44 @@ describe('the program a turn starts', () => {
     expect(await findProgram('an-agent', { PATH: fromHere }, home)).toBe(path.join(bin, 'an-agent'))
     expect(await findProgram('an-agent', { PATH: `${path.join(root, 'nowhere')}${path.delimiter}${fromHere}` }, home)).toBe(path.join(bin, 'an-agent'))
     expect(await findProgram('no-such-agent', { PATH: fromHere }, home)).toBeNull()
+  })
+
+  it('is found in each usual folder under a home named by a whole path, and the folders are asked in their order after the PATH', async () => {
+    const { known, standIns } = await homeWithStandIns('home-with-programs')
+    const onPath = path.join(root, 'a-folder-of-the-path')
+    for (const { program, file } of standIns) expect(await findProgram(program, { PATH: onPath }, known)).toBe(file)
+    expect(await looksOf('no-such-program', { PATH: onPath }, known)).toEqual(looksIn([onPath, ...usualFolders(known)], 'no-such-program'))
+  })
+
+  it('is not looked for under a home that is named by no whole path, though that path leads to the usual folders', async () => {
+    const { known, standIns } = await homeWithStandIns('home-by-no-whole-path')
+    const fromHere = path.relative(process.cwd(), known)
+    expect(path.isAbsolute(fromHere)).toBe(false)
+    const found = []
+    for (const { program } of standIns) found.push(await findProgram(program, {}, fromHere))
+    expect(found).toEqual(standIns.map(() => null))
+  })
+
+  it('is looked for in the folders of the system alone where the home is an empty text and there is no PATH: nothing is asked of the folder the server stands in', async () => {
+    expect(await looksOf('a-stand-in-program', {}, '')).toEqual(looksIn(ofTheSystem, 'a-stand-in-program'))
+  })
+
+  it('is not started by the look for installed agents where the home is named by no whole path: the agent is said as not installed', async () => {
+    const { known, standIns } = await homeWithStandIns('home-of-a-look')
+    const before = process.env.HOME
+    try {
+      process.env.HOME = path.relative(process.cwd(), known)
+      const seen = []
+      for (const { program, file } of standIns) {
+        const recipe: HarnessRecipe = { id: 'x', name: 'X', program, args: [], output: 'text' }
+        seen.push({ status: await detect(recipe), started: await stat(`${file}.started`).then(() => true, () => false) })
+      }
+      const notFound = (program: string) => ({ id: 'x', name: 'X', installed: false, file: null, note: `"${program}" was not found on this machine.` })
+      expect(seen).toEqual(standIns.map(({ program }) => ({ status: notFound(program), started: false })))
+    } finally {
+      if (before === undefined) delete process.env.HOME
+      else process.env.HOME = before
+    }
   })
 })
 

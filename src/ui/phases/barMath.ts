@@ -28,6 +28,10 @@ const BESIDE_NAMES_AND_SIGN = { words: BESIDE_NAMES.words - 87, room: BESIDE_NAM
  */
 const OPTION_PADDING = 18
 const CHARACTER = 7
+/** The mark that ends a cut name ("…"), at the names' 13 px: wider than the letter it stands for. */
+const CUT_MARK = 11
+/** The line that parts a name from the one before it. */
+const LINE_BETWEEN = 1
 /** The fewest letters a name keeps where the names stand side by side: six and the mark of the cut. */
 const FEWEST_LETTERS = 7
 /** The most letters a name stands with on the bar: all that a phase's name can have. */
@@ -58,11 +62,17 @@ export function namesRow(names: readonly string[], barWidth: number, step: TextS
   return null
 }
 
-/** What the row takes with each name cut to `letters`, the letters counted as a person sees them. */
+/**
+ * What the row takes with each name cut to `letters`, the letters counted as a person sees them: every letter, the
+ * mark of each cut name at its own width, each name's padding and the line before every name but the first.
+ */
 function rowWidth(names: readonly string[], letters: number, menuAsSign: boolean, step: TextStep): number {
   const beside = menuAsSign ? BESIDE_NAMES_AND_SIGN : BESIDE_NAMES
-  const shown = names.reduce((sum, name) => sum + [...lettersOf(shortName(name, letters))].length, 0)
-  return inLetters(shown * CHARACTER + beside.words, step) + names.length * OPTION_PADDING + beside.room
+  const shown = names.map((name) => shortName(name, letters))
+  const lettersShown = shown.reduce((sum, name) => sum + [...lettersOf(name)].length, 0)
+  const marks = shown.filter((name, at) => name !== names[at]).length
+  const lines = Math.max(names.length - 1, 0) * LINE_BETWEEN
+  return inLetters(lettersShown * CHARACTER + marks * (CUT_MARK - CHARACTER) + beside.words, step) + names.length * OPTION_PADDING + lines + beside.room
 }
 
 /**

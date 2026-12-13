@@ -163,3 +163,88 @@ for (const { name, query, factory } of CARD_PLACES) {
     expect(errors).toEqual([])
   })
 }
+
+/** Where this browser keeps the size of the interface text, as e2e/text-size-fit.spec.ts keeps it before the page opens. */
+const TEXT_SIZE_KEY = 'superglass.textSize'
+/** The first words of what the person of the case wrote about the agent. */
+const OWN_WORDS = 'My own words begin here: see '
+
+for (const { name, query, factory } of CARD_PLACES) {
+  test(`${name}: at the largest text the card of a named agent with words of a person and two neighbours shows the first lines of those words; the sentences about the product give way first; the link, More and the map are whole and nothing is drawn outside the card`, async ({ page, context, baseURL }) => {
+    // No maker's site is asked: every request to another host than the app's own is answered here, and counted.
+    const elsewhere: string[] = []
+    await context.route(
+      (url) => url.host !== new URL(baseURL!).host,
+      (route) => {
+        elsewhere.push(route.request().url())
+        return route.fulfill({ status: 204, body: '' })
+      },
+    )
+    await page.setViewportSize({ width: 1280, height: 720 })
+    await page.addInitScript((key) => {
+      if (window.localStorage.getItem(key) === null) window.localStorage.setItem(key, JSON.stringify({ step: '150' }))
+    }, TEXT_SIZE_KEY)
+    const errors = await openApp(page, query)
+    await expect(page.locator('html')).toHaveAttribute('data-text-size', '150')
+    const hermes = NAMED_AGENTS.find((agent) => agent.id === 'hermes-agent')!
+    const product = productFacts(hermes.id)!
+    await takeByTyping(page, hermes.name.toLowerCase(), hermes.name, hermes.id)
+    const id = await layAt(page, 260, 220)
+    // Ten lines of the person's own, the first with a link to the app's own address, and a shape on each side.
+    await page.evaluate(
+      ({ id, address, first }) => {
+        const store = window.__app.useDoc.getState() as unknown as {
+          doc: { nodes: Record<string, unknown> }
+          addEdge(edge: { source: string; target: string }): unknown
+          explain(nodes: string[], edges: string[], explanation: unknown): unknown
+        }
+        const [before, after] = Object.keys(store.doc.nodes).filter((one) => one !== id)
+        store.addEdge({ source: before, target: id })
+        store.addEdge({ source: id, target: after })
+        const line = (n: number) => ({ block: 'text', runs: [{ text: `Line ${n} of what I wrote about this agent.` }] })
+        const blocks = [{ block: 'text', runs: [{ text: first }, { text: 'the runbook', link: address }, { text: '.' }] }, ...Array.from({ length: 9 }, (_, i) => line(i + 2))]
+        store.explain([id], [], { id: 'x_e2e', blocks })
+        window.__app.useUI.getState().clearSelection()
+      },
+      { id, address: `${new URL(page.url()).origin}/?sample=tiny`, first: OWN_WORDS },
+    )
+
+    // After a press no card comes until the hand has left the shape: it leaves, and comes to rest on it.
+    const at = await shapeOnPage(page, id)
+    await page.mouse.move(at.x - 120, at.y - 8, { steps: 4 })
+    await page.mouse.move(at.x, at.y, { steps: 8 })
+    const card = page.locator('.whatis')
+    const words = card.locator('.whatis__words .explain-cut')
+    await expect(words).toContainText(OWN_WORDS)
+    await expect(card.getByRole('button', { name: 'More' })).toBeVisible()
+
+    // The sentences about the product gave way, to no fewer than two of their lines; the words have the room that leaves:
+    // three lines and more in Basic; in AI factory, whose card draws the map of the neighbours too, the first line and half the next.
+    const sentences = card.locator('.whatis__is')
+    await expect(sentences).toHaveText(product.is)
+    await expect(sentences).toHaveAttribute('data-cut', 'true')
+    const lines = (box: typeof words) => box.evaluate((el) => Math.round((10 * el.getBoundingClientRect().height) / parseFloat(getComputedStyle(el.querySelector('p')!).lineHeight)) / 10)
+    await expect.poll(() => lines(sentences), 'lines of the sentences about the product').toBeGreaterThanOrEqual(2)
+    await expect.poll(() => lines(words), 'lines of the person’s own words').toBeGreaterThanOrEqual(factory ? 1.5 : 3)
+    expect(await words.evaluate((el) => el.querySelector('p')!.getBoundingClientRect().bottom <= el.getBoundingClientRect().bottom + 1), 'the first line of the words is in their box').toBe(true)
+
+    // The link is whole and in the card; nothing of the card is past its plate; the card is no higher than its most.
+    const link = card.getByRole('link', { name: MAKERS_PAGE, exact: true })
+    await expect(link).toHaveAttribute('href', product.page)
+    const drawn = await card.evaluate((el) => {
+      const plate = el.getBoundingClientRect()
+      const inside = (box: DOMRect) => box.top >= plate.top - 1 && box.bottom <= plate.bottom + 1 && box.left >= plate.left - 1 && box.right <= plate.right + 1
+      const parts = [...el.querySelectorAll(':scope > :not(.whatis__product), .whatis__product > *')]
+      return {
+        past: parts.filter((part) => !inside(part.getBoundingClientRect())).map((part) => part.className),
+        link: inside(el.querySelector('.whatis__product a')!.getBoundingClientRect()),
+        over: Math.max(0, plate.height - parseFloat(getComputedStyle(el).maxHeight)),
+      }
+    })
+    expect(drawn).toEqual({ past: [], link: true, over: 0 })
+    if (factory) await expect(card.locator('.neighbours')).toBeVisible()
+
+    expect(elsewhere).toEqual([])
+    expect(errors).toEqual([])
+  })
+}

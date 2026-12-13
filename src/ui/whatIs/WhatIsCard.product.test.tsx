@@ -96,6 +96,19 @@ describe('the card of a shape that is a named product', () => {
     expect(links()).toEqual([[MAKERS_PAGE, OPENCLAW.page, '_blank', 'noopener noreferrer']])
   })
 
+  it.each(PRODUCTS)('stands the two sentences of $id in a box of their own, which is the one that gives way, with the line of the link after it and never in it; the sentences are longer than the two lines they keep', ({ id, is }) => {
+    lay(id)
+
+    restOnLaid()
+
+    const part = card()?.querySelector('.whatis__product')
+    expect([...(part?.children ?? [])].map((one) => one.className)).toEqual(['whatis__is', 'explain'])
+    expect(part?.querySelector('.whatis__is')?.textContent).toBe(is)
+    expect(part?.querySelector('.whatis__is a')).toBeNull()
+    // A line of the card has about 55 letters.
+    expect(is.length).toBeGreaterThan(2 * 55)
+  })
+
   it('stands between the name and a person’s own words', () => {
     lay('openclaw')
     explain(['laid'], [], PLAIN_WORDS)

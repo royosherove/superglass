@@ -353,3 +353,74 @@ for (const [where, query] of [
     expect(await kept(page)).toEqual([])
   })
 }
+
+/**
+ * The drawing on the page beside the card: how many shapes have any of their footprint under the card's box, how
+ * many reach past the stage, and how wide and high the footprints are together, in px.
+ */
+const drawingBesideCard = (page: Page): Promise<{ under: number; outside: number; wide: number; high: number }> =>
+  page.evaluate((cardAt) => {
+    const { useDoc, bridge } = window.__app
+    const camera = bridge.root!.camera
+    camera.updateMatrixWorld()
+    const stage = bridge.root!.gl.domElement.getBoundingClientRect()
+    const onPage = (x: number, z: number) => {
+      const v = camera.position.clone().set(x, 0, z).project(camera)
+      return { x: stage.left + ((v.x + 1) / 2) * stage.width, y: stage.top + ((1 - v.y) / 2) * stage.height }
+    }
+    const shapes = Object.values(useDoc.getState().doc.nodes as unknown as Record<string, { position: { x: number; z: number }; size: { width: number; depth: number } }>)
+    const boxes = shapes.map(({ position, size }) => {
+      const corners = [-1, 1].flatMap((dx) => [-1, 1].map((dz) => onPage(position.x + (dx * size.width) / 2, position.z + (dz * size.depth) / 2)))
+      const [xs, ys] = [corners.map((corner) => corner.x), corners.map((corner) => corner.y)]
+      return { left: Math.min(...xs), right: Math.max(...xs), top: Math.min(...ys), bottom: Math.max(...ys) }
+    })
+    const card = document.querySelector(cardAt)?.getBoundingClientRect()
+    const edge = (side: 'left' | 'right' | 'top' | 'bottom', pick: (...values: number[]) => number) => pick(...boxes.map((box) => box[side]))
+    return {
+      under: card ? boxes.filter((box) => box.left < card.right && box.right > card.left && box.top < card.bottom && box.bottom > card.top).length : 0,
+      outside: boxes.filter((box) => box.left < stage.left || box.right > stage.right || box.top < stage.top || box.bottom > stage.bottom).length,
+      wide: Math.round(edge('right', Math.max) - edge('left', Math.min)),
+      high: Math.round(edge('bottom', Math.max) - edge('top', Math.min)),
+    }
+  }, CARD)
+
+/** The ways the card of a first load comes to stand over Basic's stage: the address names Basic, flat and in 3D; or the simple UI is switched on under the card. */
+const ROADS_TO_BASIC = [
+  { road: 'flat', query: 'app=basic&mode=2d&theme=dark&agent=native', shells: SHELLS },
+  { road: 'in 3D, on the view the example opens on', query: 'app=basic&theme=dark&agent=native', shells: SHELLS },
+  { road: 'flat, after the switch pressed under the card', query: 'mode=2d&theme=dark&agent=native', shells: SHELLS.slice(1) },
+] as const
+
+for (const { road, query, shells } of ROADS_TO_BASIC) {
+  for (const shell of shells) {
+    test(`${shell} UI, ${road}: in Basic the card at a first load does not cover the drawing: the drawing is framed under it, and after Close it is framed as with no card`, async ({ page }) => {
+      // Two loads of the page.
+      test.slow()
+      await standIn(page)
+      const errors = await open(page, shell, query)
+      const card = page.locator(CARD)
+      await expect(card).toBeVisible()
+      // The stage frames the drawing anew once the card stands: no shape is under the card, and every shape is on the stage.
+      const atRest = async () => {
+        await viewAtRest(page)
+        return drawingBesideCard(page)
+      }
+      await expect.poll(atRest).toMatchObject({ under: 0, outside: 0 })
+      const size = () => atRest().then(({ wide, high }) => ({ wide, high }))
+      const underCard = await size()
+
+      await card.getByRole('button', { name: 'Close' }).click()
+      await expect(card).toHaveCount(0)
+      // The drawing was framed smaller for the card and is given its room back. A second load of this browser shows
+      // no card: the drawing is as large there as it is here once the card has gone.
+      await expect.poll(size).not.toEqual(underCard)
+      const afterClose = await size()
+      expect((await drawingBesideCard(page)).outside, 'shapes past the stage after Close').toBe(0)
+      await page.reload()
+      await page.waitForFunction(() => !!window.__app?.bridge?.root, null, { timeout: 75_000 })
+      await expect(page.locator(CARD)).toHaveCount(0)
+      await expect.poll(size).toEqual(afterClose)
+      expect(errors).toEqual([])
+    })
+  }
+}

@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- In Basic, the first-load card about agents no longer covers the top of the drawing.
+- The card of a named agent keeps room for your own explanation: where the card is full, as at a large text size, its
+  two sentences about the product are shortened first, and More shows everything.
+- In the view Phases, many long phase names no longer run over the end of their row at a large text size: the row
+  shows one name with its place, and the arrows step through the phases.
 - In the simple UI, the list that "Shape…" opens now keeps room for at least three names above the cloud
   services. In a very low window the cloud services scroll with the names instead. The row AWS services now
   ends in three dots, like other rows that open something: it opens the list of AWS services.

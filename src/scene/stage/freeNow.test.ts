@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useUI } from '../../store/uiStore'
 import { bridge } from '../bridge'
 import { setTextBoxes, stageBars } from '../factory/stageText'
-import { cubeCornerOf, freeBeside, freeNow, freeOf, legendCornerOf } from './freeNow'
+import { cardOnBasic, cubeCornerOf, freeBeside, freeNow, freeOf, legendCornerOf, standsAtFirstRun } from './freeNow'
 import { freePart } from './freePart'
 
 const STAGE = { width: 1280, height: 720 }
@@ -33,6 +33,7 @@ beforeEach(() => {
 afterEach(() => {
   vi.unstubAllGlobals()
   bridge.store = null
+  standsAtFirstRun(false)
   // What was read of the page is forgotten.
   stageBars(true)
 })
@@ -49,6 +50,18 @@ describe('the free part of a stage, for whoever frames into it: one rule of wher
     useUI.setState({ appMode: 'basic' })
     expect(freeOf(STAGE, true)).toBeNull()
     expect(freeOf(STAGE, true, true)).toEqual(freePart(STAGE, [CARD, BAR]))
+  })
+
+  it('counts a card of a first run on Basic’s stage as it counts a tutorial’s: for the rig’s fits, from when the card’s frame says that it stands until it says that it went, and for nobody else', () => {
+    stage([CARD, BAR])
+    useUI.setState({ appMode: 'basic' })
+    expect(freeOf(STAGE, true, cardOnBasic(false))).toBeNull()
+    standsAtFirstRun(true)
+    expect(freeOf(STAGE, true, cardOnBasic(false))).toEqual(freePart(STAGE, [CARD, BAR]))
+    expect([freeOf(STAGE, true), freeNow(true), legendCornerOf(STAGE)]).toEqual([null, null, null])
+    standsAtFirstRun(false)
+    expect(freeOf(STAGE, true, cardOnBasic(false))).toBeNull()
+    expect(cardOnBasic(true)).toBe(true)
   })
 
   it('is the whole stage in a tutorial too with the interface hidden, while presenting and in a capture', () => {

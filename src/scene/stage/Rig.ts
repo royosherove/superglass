@@ -15,7 +15,7 @@ import { groundLevel } from './bounds'
 import { BAR_ROOM, DURATION, FOV_DEG, FREE_SETTLE, FREE_SETTLE_RESIZED, FREE_STEP, FREE_WATCH, FULL_TAN, ISO_AZIMUTH, ISO_POLAR, MAX_POLAR } from './constants'
 import { noteFraming, noteWheelTurn } from './framings'
 import { fitInRoom } from './fitNow'
-import { cubeCornerOf, freeOf, legendCornerOf } from './freeNow'
+import { cardOnBasic, cubeCornerOf, freeOf, legendCornerOf } from './freeNow'
 import { samePart } from './freePart'
 import { attachInput } from './input'
 import type { InputHost } from './input'
@@ -990,14 +990,14 @@ export class Rig implements InputHost {
   /**
    * The part of the stage a framing goes into: what the bars and cards of the interface leave free, or null
    * for the whole stage (`freeOf`, the one rule of where nothing floats). Basic's framing is what it always
-   * was, into the whole stage, but while a tutorial is in hand: its card stands on Basic's stage too, and the
-   * drawing is framed clear of it there as here.
+   * was, into the whole stage, but while a tutorial is in hand or a card of a first run stands (`cardOnBasic`):
+   * such a card stands on Basic's stage too, and the drawing is framed clear of it there as here.
    * Where a view frames the drawing itself (a thing declared to the stage's room says that a fit keeps out of
    * it: the phases' bar in the view "Phases"), it is the room's sum of that part (`fitInRoom`).
    * `fresh`: the boxes are read from the page now: a stage that has just changed size has moved every one of them.
    */
   free(fresh = false): StagePart | null {
-    return fitInRoom(this.camera.viewport, freeOf(this.camera.viewport, fresh, useTutorial.getState().phase !== 'none'))
+    return fitInRoom(this.camera.viewport, freeOf(this.camera.viewport, fresh, cardOnBasic(useTutorial.getState().phase !== 'none')))
   }
 
   /** What the read-out would say with the drawing itself fitted into this part (`fitPercentOfDrawing`): asked of the framing alone, so no part is remembered and nothing is owed. */

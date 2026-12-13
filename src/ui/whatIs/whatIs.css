@@ -30,14 +30,18 @@
 }
 
 /*
- * Never more than 60 per cent of the stage's height (`--whatis-most`, set by the component): the person's words
- * give way first, cut with a fade (`.explain-cut` shrinks with what holds it), and the head and the row of the
- * diagram inside are always whole.
+ * Never more than 60 per cent of the stage's height (`--whatis-most`, set by the component), and nothing of it is
+ * drawn past its plate. THE PARTS GIVE WAY IN ONE ORDER, said here. First the two sentences about a named
+ * product (`.whatis__is`), down to two lines; then the person's words, which have all the room that is left.
+ * Each is cut with a fade (`.explain-cut` shrinks with what holds it). The name, the line of a product's link,
+ * the row of the diagram inside, "More" and the small map never give way: where even so the card has no room,
+ * its last part ends at the plate's edge.
  */
 .whatis {
   position: fixed;
   z-index: var(--z-popover);
   max-height: var(--whatis-most);
+  overflow: hidden;
   pointer-events: none;
 }
 
@@ -50,6 +54,39 @@
   flex: 0 1 auto;
   flex-direction: column;
   min-height: 0;
+}
+
+/*
+ * What a named product is (./ProductSays.tsx): its two sentences, then the line of the link, as far apart as two
+ * paragraphs of an explanation (src/ui/explain/explain.css).
+ */
+.whatis__is {
+  margin-bottom: 0.45em;
+  overflow: hidden;
+}
+
+.whatis__is[data-cut='true'] {
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 1.4em), transparent);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 1.4em), transparent);
+}
+
+/*
+ * In the card the two are parts of the card itself. The sentences give way before a person's words do: they
+ * shrink ten thousand times as readily, and keep two of their lines (every product's sentences are longer). The
+ * card's own gap is counted in what parts them from the link.
+ */
+.whatis > .whatis__product {
+  display: contents;
+}
+
+.whatis > .whatis__product > * {
+  flex: none;
+}
+
+.whatis > .whatis__product > .whatis__is {
+  flex: 0 10000 auto;
+  min-height: 2.8em;
+  margin-bottom: 0.25em;
 }
 
 /* A card with something to press is one a person can go into: it takes the pointer, whole. */

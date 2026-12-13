@@ -2883,7 +2883,8 @@ Tutorials get a person who is new to the app started, one feature at a time.
   something else; `?tutorial=offer` shows it whatever was remembered, to a script too. At a first run the offer
   waits one page load for the card that says the app is agent native (`src/ui/agentNative`: the pure
   `agentCardDue`, in Basic too, `?agent=native`), which stands in the offer's own frame (`FirstRunCard`): one
-  card a page load. The commands are of the Help
+  card a page load. That frame tells the stage while its card stands (`standsAtFirstRun` of
+  `src/scene/stage/freeNow.ts`), so the stage of Basic is framed clear of it too. The commands are of the Help
   group (`commands.ts`): `help.tutorials` opens the list, `help.learnView` starts the first tutorial about the open
   view that is not finished, and each tutorial has a command of its own (section 6). All of it is loaded when a
   tutorial is first asked for (`mount.tsx`). What this browser remembers of a person's way through the

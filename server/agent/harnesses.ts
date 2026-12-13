@@ -2,6 +2,7 @@ import { execFile } from 'node:child_process'
 import { access, constants, readFile, stat } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import path from 'node:path'
+import { isHome } from '../../cli/io'
 import { SIGN_IN_WAYS } from '../../src/api/agentSetup'
 import type { SignInWay } from '../../src/api/agentSetup'
 import { STYLE_TOOL } from '../../src/api/agentStyle'
@@ -1120,11 +1121,15 @@ export interface HarnessStatus {
   signedOut?: true
 }
 
-/** Folders command-line tools install themselves into, looked in after the PATH (a server started by another program often has a short one). */
+/**
+ * Folders command-line tools install themselves into, looked in after the PATH (a server started by another
+ * program often has a short one). The folders under the home are among them only where a home folder is known.
+ */
 function usualFolders(home: string): string[] {
+  const ofHome = (...names: string[]): string[] => (isHome(home) ? [path.join(home, ...names)] : [])
   return process.platform === 'win32'
-    ? [path.join(home, '.local', 'bin'), path.join(home, 'AppData', 'Roaming', 'npm')]
-    : [path.join(home, '.local', 'bin'), '/opt/homebrew/bin', '/usr/local/bin', path.join(home, '.npm-global', 'bin'), path.join(home, '.bun', 'bin'), path.join(home, '.cargo', 'bin')]
+    ? [...ofHome('.local', 'bin'), ...ofHome('AppData', 'Roaming', 'npm')]
+    : [...ofHome('.local', 'bin'), '/opt/homebrew/bin', '/usr/local/bin', ...ofHome('.npm-global', 'bin'), ...ofHome('.bun', 'bin'), ...ofHome('.cargo', 'bin')]
 }
 
 async function isProgram(file: string): Promise<boolean> {

@@ -6,6 +6,7 @@ import { useKeeping } from '../../persistence/status'
 import { SAMPLES } from '../../samples'
 import { bridge } from '../../scene/bridge'
 import type { CameraApi } from '../../scene/bridge'
+import { standsAtFirstRun } from '../../scene/stage/freeNow'
 import { wheelTurnsMade } from '../../scene/stage/framings'
 import { poseToView } from '../../scene/stage/math'
 import { framingIsAutomatic } from '../../scene/stage/Rig'
@@ -28,9 +29,10 @@ import './tutorials.css'
  *
  * It is a card of its own, never the welcome card's, and the two are never on the stage together. It stands
  * where the welcome card would (`placeWelcome`, asked as it is) and says so itself (`data-stage-bar`), so a
- * drawing the stage frames by itself is framed clear of it; the first-run example, which opens on a view of
- * its own, is framed for it once (`useRoomOverFirstRun`). It NEVER takes the keyboard: the person's hands are
- * on the stage, and every key of the app works while it shows.
+ * drawing the stage frames by itself is framed clear of it, in Basic too, whose stage is told while a card of
+ * a first run stands (`standsAtFirstRun`); the first-run example, which opens on a view of its own, is framed
+ * for it once (`useRoomOverFirstRun`). It NEVER takes the keyboard: the person's hands are on the stage, and
+ * every key of the app works while it shows.
  */
 
 /** The tutorial the card offers: the first row of the table of tutorials, which says its title, how long it is and what it is about. */
@@ -187,8 +189,8 @@ export interface FirstRunCardProps {
 
 /**
  * The frame of a card of a first run, which the offer of tutorials and the card that says the app is agent
- * native share: where it stands (`OFFER_PLACING`), that it says so to the stage, and the room over the
- * first-run example. It hears no key and never takes the keyboard.
+ * native share: where it stands (`OFFER_PLACING`), that it says so to the stage (Basic's too, for as long as it
+ * is on the page), and the room over the first-run example. It hears no key and never takes the keyboard.
  */
 export function FirstRunCard({ firstRun, title, text, mark, onAppear, children }: FirstRunCardProps) {
   const card = useRef<HTMLDivElement>(null)
@@ -197,6 +199,10 @@ export function FirstRunCard({ firstRun, title, text, mark, onAppear, children }
   const place = usePlace(card, OFFER_PLACING)
 
   useEffect(() => onAppear(), [onAppear])
+  useEffect(() => {
+    standsAtFirstRun(true)
+    return () => standsAtFirstRun(false)
+  }, [])
   useRoomOverFirstRun(firstRun)
 
   return (

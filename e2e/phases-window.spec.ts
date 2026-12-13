@@ -938,13 +938,13 @@ const LONG_NAMES_SHOWN = {
   classic: {
     '100': ['Today as the teams wor…', 'Pilot with two teams i…', 'Scale to every team ev…'],
     '115': ['Today as the team…', 'Pilot with two te…', 'Scale to every te…'],
-    '130': ['Today as the te…', 'Pilot with two…', 'Scale to every…'],
+    '130': ['Today as the…', 'Pilot with tw…', 'Scale to ever…'],
     '150': ['Today as th…', 'Pilot with…', 'Scale to ev…'],
   },
   simple: {
     '100': LONG_NAMES,
     '115': LONG_NAMES,
-    '130': ['Today as the teams work it…', 'Pilot with two teams in Eur…', 'Scale to every team everywh…'],
+    '130': ['Today as the teams work it…', 'Pilot with two teams in Eu…', 'Scale to every team everyw…'],
     '150': ['Today as the teams wor…', 'Pilot with two teams i…', 'Scale to every team ev…'],
   },
 } as const
@@ -1230,6 +1230,76 @@ for (const { ui } of INTERFACES) {
     expect(await offCentre(page), 'from the middle of the stage, px').toBeLessThanOrEqual(1)
     expect(await rowSpills(page), 'the row past its end or cut, px').toBe(0)
     expect(await pose(page), 'the view where the drag put it').toBe(placed)
+    expect(errors).toEqual([])
+  })
+}
+
+/** Twelve such names: the most phases a drawing has. */
+const TWELVE_LONG_NAMES = [...TEN_LONG_NAMES, 'Phase-11-of-our-ten-phase-plan', 'Phase-12-of-our-ten-phase-plan']
+/**
+ * The sizes of text at which ten and twelve such names stand side by side at 1280 x 720, in the order of
+ * `INTERFACES`: as the bar's measure says for the row each interface has there. At every other size one name stands
+ * with its place.
+ */
+const SIDE_BY_SIDE = [
+  { 10: [], 12: [] },
+  { 10: ['100', '115', '130'], 12: ['100'] },
+] as const satisfies ReadonlyArray<Record<10 | 12, readonly string[]>>
+
+for (const [at, { ui }] of INTERFACES.entries()) {
+  test(`in the ${ui} UI at 1280 x 720 ten and twelve phases named with thirty letters each, at every size of text: nothing of the first row is spilt or cut, the names are cut alike or one name stands with its place, each cut name is told whole to a screen reader and in its tip, and the arrows step on`, async ({ page }) => {
+    // Eight rows of names, each read once the view rests.
+    test.slow()
+    await page.setViewportSize({ width: 1280, height: 720 })
+    const errors = await openApp(page, EXAMPLE)
+    await inInterface(page, ui)
+    const one = win(page).getByTestId('phase-compact')
+    const all = win(page).getByTestId('phase-all')
+    const next = win(page).getByRole('button', { name: await titleOf(page, 'phase.next'), exact: true })
+
+    // Ten names while the text grows a step at a time, then twelve while it comes back down: the names a drawing is given add phases and take none away.
+    const sizes = ['100', ...LARGER_TEXT] as const
+    const rows = [...sizes.map((step) => ({ long: TEN_LONG_NAMES, step, press: 'A+' })), ...sizes.toReversed().map((step) => ({ long: TWELVE_LONG_NAMES, step, press: 'A−' }))]
+    const root = page.locator('html')
+    for (const [row, { long, step, press }] of rows.entries()) {
+      // The first row of each walk stands at the size the walk before it ended on.
+      if (row % sizes.length !== 0) await page.locator('.chrome-status__text-size button', { hasText: press }).click()
+      await (step === '100' ? expect(root).not.toHaveAttribute('data-text-size') : expect(root).toHaveAttribute('data-text-size', step))
+      const said = `${long.length} names at ${step} %`
+      await page.evaluate((named) => {
+        const store = window.__app.useDoc.getState() as unknown as { doc: { phases: Array<{ id: string }> }; setPhases: (inputs: Array<{ id?: string; name: string }>) => unknown }
+        store.setPhases(named.map((name, place) => (store.doc.phases[place] ? { id: store.doc.phases[place].id, name } : { name })))
+      }, long)
+      const [stage, box] = [await stageBox(page), await boxAtRest(page)]
+      expect(box.x, `${said}: the window inside the stage, its left edge`).toBeGreaterThanOrEqual(stage.x)
+      expect(box.x + box.width, `${said}: the window inside the stage, its right edge`).toBeLessThanOrEqual(stage.x + stage.width)
+      expect(await rowSpills(page), `${said}: the row past its end or cut, px`).toBe(0)
+      await expect(all, `${said}: the button at the row’s end says its words whole`).toHaveText('All phases at once')
+
+      const sideBySide = (SIDE_BY_SIDE[at][long.length as 10 | 12] as readonly string[]).includes(step)
+      await expect(one, `${said}: one name with its place`).toHaveCount(sideBySide ? 0 : 1)
+      await expect(names(page), `${said}: names side by side`).toHaveCount(sideBySide ? long.length : 0)
+      if (sideBySide) {
+        const shown = await names(page).allInnerTexts()
+        expect(new Set(shown.map((name) => name.length)).size, `${said}: the names are cut alike`).toBe(1)
+        expect(shown[0].length, `${said}: six letters and the mark at the least`).toBeGreaterThanOrEqual(7)
+        for (const [place, name] of long.entries()) {
+          expect(shown[place], `${said}: a name’s first letters and the mark`).toBe(`${name.slice(0, shown[place].length - 1)}…`)
+          await expect(names(page).nth(place), `${said}: what a screen reader is told`).toHaveAccessibleName(name)
+        }
+        await names(page).last().hover()
+        await expect(page.getByRole('tooltip'), `${said}: the tip of a cut name`).toHaveText(long[long.length - 1])
+      }
+      // From all phases at once the arrow goes to a phase, and from that one to the next.
+      await all.click()
+      await next.click()
+      const stepped = long.indexOf(await inHead(page).innerText())
+      expect(stepped, `${said}: the arrow went to a phase`).toBeGreaterThanOrEqual(0)
+      await next.click()
+      await expect(inHead(page), `${said}: the arrow stepped on`).toHaveText(long[stepped + 1])
+      if (!sideBySide) await expect(one, `${said}: the name’s place`).toContainText(`${stepped + 2} of ${long.length}`)
+      expect(await rowSpills(page), `${said}, after the steps: the row past its end or cut, px`).toBe(0)
+    }
     expect(errors).toEqual([])
   })
 }

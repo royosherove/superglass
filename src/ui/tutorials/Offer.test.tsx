@@ -315,6 +315,17 @@ describe('the card that says the app is agent native', () => {
     expect([third.agentCardSays()[0], third.offer(), third.agentCardKept()]).toEqual(['Superglass is agent native', null, 'on'])
   })
 
+  it('tells the stage that a card of a first run stands for as long as it is on the page, in Basic too, and so does the offer of tutorials: the frame they share says it', async () => {
+    const inBasic = await load({ agentCardNew: true, app: 'basic' })
+    const stage = await import('../../scene/stage/freeNow')
+    expect([inBasic.agentCard() !== null, stage.cardOnBasic(false)]).toEqual([true, true])
+    await inBasic.pressOnAgentCard('close')
+    expect([inBasic.agentCard(), stage.cardOnBasic(false)]).toEqual([null, false])
+    act(() => root?.unmount())
+    const offered = await load()
+    expect([offered.offer() !== null, (await import('../../scene/stage/freeNow')).cardOnBasic(false)]).toEqual([true, true])
+  })
+
   it('shows nothing on an example from a link, with ?sample=, ?doc=, ?ui=0 or ?present=1, and nothing is remembered there', async () => {
     for (const page of [{ start: 'example' as const }, { address: '/?sample=tiny' }, { address: '/?doc=abc' }, { address: '/?ui=0' }, { address: '/?present=1' }]) {
       const seen = await load({ ...page, agentCardNew: true })

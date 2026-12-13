@@ -21,15 +21,31 @@ export function standsBeforeARoom(box: FloatingBox | null): void {
   beforeARoom = box ? [box] : NOTHING
 }
 
+/** Whether a card of a first run stands on the stage. Not unless told. */
+let firstRunCard = false
+
+/**
+ * The frame of a card of a first run (ui/tutorials/Offer.tsx) says when its card comes onto the stage and when
+ * it goes: on Basic's stage a fit frames clear of it, as of a tutorial's card (`cardOnBasic`).
+ */
+export function standsAtFirstRun(stands: boolean): void {
+  firstRunCard = stands
+}
+
+/** Whether a card stands on Basic's stage that a fit frames clear of: a tutorial's, which the asker knows of, or a card of a first run. */
+export function cardOnBasic(inTutorial: boolean): boolean {
+  return inTutorial || firstRunCard
+}
+
 /**
  * The bars and cards of the interface that take room from a fit right now (`stageBars`), and before a room the
  * slide's title alone (`standsBeforeARoom`); none where nothing floats, which `freeOf` says and this alone decides.
  */
-function floating(fresh: boolean, inTutorial: boolean): readonly FloatingBox[] {
+function floating(fresh: boolean, cardOnBasic: boolean): readonly FloatingBox[] {
   const ui = useUI.getState()
   if (ui.presenting && !ui.exporting) return beforeARoom
   if (!ui.showUI || ui.exporting || ui.presenting) return NOTHING
-  if (ui.appMode !== 'factory' && !inTutorial) return NOTHING
+  if (ui.appMode !== 'factory' && !cardOnBasic) return NOTHING
   // The bar over a selection floats over the drawing and takes no room from a fit: it stands where the stage's room
   // puts it (src/stageRoom), and a fit that read it back would move with every selection. The box of the same
   // reading as the others, by identity.
@@ -44,16 +60,17 @@ function floating(fresh: boolean, inTutorial: boolean): readonly FloatingBox[] {
  * from the stage's top left-hand corner. `fresh`: the boxes are read from the page now.
  *
  * Null for the whole stage, and this is the one place that says where nothing floats: with the interface
- * hidden, while presenting, in a capture; in Basic, whose framing is what it always was, unless a tutorial's
- * card counts there for whoever asks (`inTutorial`); where nothing floats along an edge; and for a stage of
- * no size. Read by the camera rig for its fits (`Rig.free`) and by `freeNow`.
+ * hidden, while presenting, in a capture; in Basic, whose framing is what it always was, unless a card that
+ * stands there counts for whoever asks (`cardOnBasic`: a tutorial's, or a card of a first run); where nothing
+ * floats along an edge; and for a stage of no size. Read by the camera rig for its fits (`Rig.free`) and by
+ * `freeNow`.
  *
  * A caption that is told takes nothing here: the scene draws it, and its room is the playback's hold's alone
  * (`captionCut` of factory/stage.ts), so a fit and the layer's sign stand where they stood without one.
  */
-export function freeOf(stage: Viewport, fresh = false, inTutorial = false): StagePart | null {
+export function freeOf(stage: Viewport, fresh = false, cardOnBasic = false): StagePart | null {
   if (!(stage.width > 0) || !(stage.height > 0)) return null
-  const part = freePart(stage, floating(fresh, inTutorial))
+  const part = freePart(stage, floating(fresh, cardOnBasic))
   return part.x === 0 && part.y === 0 && part.width === stage.width && part.height === stage.height ? null : part
 }
 
