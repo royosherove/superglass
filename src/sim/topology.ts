@@ -1,10 +1,10 @@
 import type { RoutedEdge } from '../geometry/routeTypes'
 import { NODE_ROUTINGS } from '../model/choices'
-import { resolvePacketColor } from '../model/colors'
+import { isDark, resolvePacketColor } from '../model/colors'
 import { DEFAULT_EDGE_FLOW, DEFAULT_NODE_SIM, DEFAULT_SETTINGS, resolveEdgeFlow, resolveNodeSim } from '../model/defaults'
 import { visibleEdges } from '../model/layers'
 import type { ArchDocument, Color, EdgeItem, ID, NodeRole, NodeRouting, ShapeKind } from '../model/types'
-import { autoColours } from '../workMark/auto'
+import { autoColours, autoList } from '../workMark/auto'
 
 /**
  * The flow graph the simulation runs on: the visible, flow-enabled connectors and the shapes they touch,
@@ -120,11 +120,14 @@ function bounded(value: number | undefined, fallback: number, min: number, max: 
 /**
  * Builds a topology from plain descriptions of shapes and connectors.
  * Shapes no connector touches are left out; connectors that cannot carry data (missing end, no speed) are too.
+ * `darkCanvas` says which colours Auto hands the starting points (workMark/auto.ts): those of a dark canvas, or,
+ * as where no canvas is said, those of a light one.
  */
 export function assembleTopology(
   nodeSpecs: readonly FlowNodeSpec[],
   edgeSpecs: readonly FlowEdgeSpec[],
   settings: Partial<FlowSettings> = {},
+  darkCanvas = false,
 ): FlowTopology {
   const specs = new Map<ID, FlowNodeSpec>()
   const order = new Map<ID, number>()
@@ -201,7 +204,7 @@ export function assembleTopology(
   for (const edge of edges.values()) plain ||= !edge.ownColor
   const marks = new Map<ID, Color>()
   for (const node of nodes.values()) if (node.mark !== null) marks.set(node.id, node.mark)
-  if (plain) for (const [id, colour] of autoColours(sources, marks)) nodes.get(id)!.auto = colour
+  if (plain) for (const [id, colour] of autoColours(sources, marks, autoList(darkCanvas))) nodes.get(id)!.auto = colour
 
   return {
     nodes,
@@ -411,5 +414,5 @@ export function buildTopology(
       z: node.position.z,
     })
   }
-  return assembleTopology(nodeSpecs, edgeSpecs, doc.settings.sim)
+  return assembleTopology(nodeSpecs, edgeSpecs, doc.settings.sim, isDark(doc.settings.background))
 }

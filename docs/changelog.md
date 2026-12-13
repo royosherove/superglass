@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- In Basic, the colours that starting shapes give their dots now suit the canvas: on a dark canvas they are lighter
+  and stand out, and two starting shapes get two colours that are easy to tell apart, also for people who do not tell
+  red from green.
 - While Play runs, the small arrowheads that travel along loops stay large enough to see when you zoom out, in the
   2D view and in the 3D view.
 - The tab "Factory specs" (File, Browse examples) has a third example: "A help desk's ticket line" is a factory
@@ -81,9 +84,10 @@
 - File, Browse examples has a new tab, "Loop engineering", with a first example: "One change, five loops"
   shows a change on its way to production and the five loops that can send it back to the coding agent. Press
   Play in the 2D view to watch small arrowheads travel round each loop.
-- In the C4 model pack a database is now green, a message queue orange and a deployment node grey-blue, so
-  the kinds of shape in a C4 diagram are easy to tell apart. Open the example "Where a bike share runs" under
-  C4 to see it. Shapes in drawings you saved keep their colour.
+- In the C4 model pack a person is now light violet, a database green, a message queue orange and a deployment
+  node grey-blue, so the kinds of shape in a C4 diagram are easy to tell apart. Open the examples "A bike share
+  in three levels" and "Where a bike share runs" under C4 to see it. Shapes in drawings you saved keep their
+  colour.
 - In AI factory, the dots that show which way a shape's connectors carry work now move on the drawing too:
   rest the pointer on a shape, and while its card shows, small dots in each connector's colour move along its
   connectors, toward the shape on what comes in and away from it on what goes out, in the flat view and in the

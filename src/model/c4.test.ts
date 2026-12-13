@@ -3,7 +3,7 @@ import { findConcepts } from '../api/catalogue'
 import { drawableConcepts } from '../art/grammar'
 import { registerShapeTheme, shapeThemes } from '../art/registry'
 import { libraryEntries, searchLibrary } from '../ui/rail/library'
-import { contrast, resolveTextColor } from './colors'
+import { contrast, inkFor, resolveTextColor } from './colors'
 import { BACKGROUNDS, conceptById, conceptLook, CONCEPTS, createDocument, createNode, SHIPPED_PACKS } from './defaults'
 import type { ConceptSpec } from './defaults'
 import { resolveNodeFactory } from './factory'
@@ -17,7 +17,7 @@ import { restyleNode } from './themes'
  * every icon set, as every zone is.
  */
 const SHAPES = [
-  { id: 'c4-person', name: 'C4 person', label: 'Person', kind: 'person', size: { width: 80, depth: 90 }, fill: '#3d6dff' },
+  { id: 'c4-person', name: 'C4 person', label: 'Person', kind: 'person', size: { width: 80, depth: 90 }, fill: '#b9a4ff' },
   { id: 'c4-software-system', name: 'C4 software system', label: 'Software system', kind: 'roundedBox', size: { width: 200, depth: 120 }, fill: '#3d6dff' },
   { id: 'c4-external-system', name: 'C4 external system', label: 'External system', kind: 'roundedBox', size: { width: 200, depth: 120 }, fill: '#667085' },
   { id: 'c4-container', name: 'C4 container', label: 'Container', kind: 'roundedBox', size: { width: 200, depth: 120 }, fill: '#45b6ff' },
@@ -67,6 +67,14 @@ describe('the shapes of the C4 model', () => {
       const shape = createNode({ concept: id, layerId: DRAWING.layers[0].id })
       for (const { color } of BACKGROUNDS) expect(contrast(resolveTextColor(shape, color), shape.style.fill), `${id} on ${color}`).toBeGreaterThanOrEqual(4.5)
     }
+  })
+
+  it('a new C4 person stands out from the ground Blueprint by 4.5 to 1 or more and from a new C4 software system by 1.5 to 1 or more, and the name on its tag from the colour of the person by 4.5 to 1 or more', () => {
+    const [person, system] = ['c4-person', 'c4-software-system'].map((id) => createNode({ concept: id, layerId: DRAWING.layers[0].id }).style.fill)
+    const blueprint = BACKGROUNDS.find((ground) => ground.id === 'blueprint')!.color
+    expect(contrast(person, blueprint), 'from Blueprint').toBeGreaterThanOrEqual(4.5)
+    expect(contrast(person, system), 'from a software system').toBeGreaterThanOrEqual(1.5)
+    expect(contrast(inkFor(person), person), 'the name on its tag').toBeGreaterThanOrEqual(4.5)
   })
 
   it('run as the app\'s own: a C4 person starts work as User does, an external system answers as External system does', () => {

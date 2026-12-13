@@ -15,13 +15,17 @@ const EXAMPLE = 'sample=review-bottleneck&mode=2d'
 const SOURCE = 'New ticket'
 /** The colour the first mark of a drawing gets: the first of the list (src/workMark/colours.ts). */
 const FIRST_COLOUR = '#cc79a7'
+/** The colours that starting shapes give their data by themselves on a dark canvas, in the order they are handed out (`AUTO_ON_DARK`, src/workMark/auto.ts). */
+const DARK_LIST = ['#9178ff', '#ff4b00', '#00e1a5', '#c3739b', '#56b4e9', '#f0e442']
+/** The same on a light canvas: the six colours of a mark in the order of `AUTO_ON_LIGHT` (src/workMark/auto.ts). */
+const LIGHT_LIST = ['#d55e00', '#009e73', '#56b4e9', '#e69f00', '#cc79a7', '#0072b2']
+/** What the dot of the row is called for a person who cannot see it, where it has the first colour of each list (`autoColourNamed`, src/workMark/words.ts). */
+const FIRST_NAMED = { dark: 'Auto colour: Violet', light: 'Auto colour: Brick red' }
 /**
- * The colour that "Rounded box" gives its data by itself in the drawing of every shape, where data starts at three
- * shapes (src/workMark/auto.ts): "One colour all the way" keeps it.
+ * The colour that "Rounded box" gives its data by itself in the drawing of every shape, a dark canvas where data
+ * starts at three shapes and "Rounded box" is the first of them: "One colour all the way" keeps it.
  */
-const ROUNDED_BOX_COLOUR = '#009e73'
-/** The six colours of a mark (src/workMark/colours.ts). */
-const MARK_TABLE = ['#cc79a7', '#009e73', '#56b4e9', '#d55e00', '#0072b2', '#e69f00']
+const ROUNDED_BOX_COLOUR = DARK_LIST[0]
 /** The colour of a pull request, which the work would have after the second shape with no mark. */
 const PULL_REQUEST = '#2fc55e'
 
@@ -311,8 +315,7 @@ test.describe('a mark for what leaves a shape', () => {
     const colours = await colourOfStarts()
     const names = Object.keys(colours)
     expect(names).toHaveLength(3)
-    expect(new Set(Object.values(colours)).size).toBe(3)
-    for (const name of names) expect(MARK_TABLE, name).toContain(colours[name])
+    expect(Object.values(colours)).toEqual(DARK_LIST.slice(0, 3))
     await expect(page.getByTestId('flow-marks')).toHaveCount(0)
     const steps = await undoSteps()
     await tabTo(page, names[0])
@@ -354,6 +357,50 @@ test.describe('a mark for what leaves a shape', () => {
     expect(await undoSteps()).toBe(steps)
     await openApp(page, QUERY)
     expect(await colourOfStarts()).toEqual(colours)
+    expect(errors).toEqual([])
+  })
+
+  test('in Basic the colours that starting shapes give their dots follow the canvas: on the dark canvas they are the first of the dark list, on Paper the first of the light list, the row and the block show the same, and no shape gets a mark', async ({ page }) => {
+    const errors = await openApp(page, 'app=basic&sample=c4-deployment&mode=2d')
+    /** The starting shapes in the order of the document, as the graph of the flow says them: the name of each and the colour it gives its dots. */
+    const starts = (): Promise<Array<{ name: string; colour: string }>> =>
+      page.evaluate(() => {
+        const { useDoc, sim } = window.__app
+        const topology = sim.flowEngine.topology
+        const { nodes } = useDoc.getState().doc
+        return topology.sources.map((id: string) => ({ name: nodes[id].label, colour: topology.nodes.get(id).auto }))
+      })
+    const coloursOfStarts = async () => (await starts()).map(({ colour }) => colour)
+    const undoSteps = () => page.evaluate(() => window.__app.useDoc.getState().past.length)
+    const rowDot = page.locator('.work-mark-row__auto')
+
+    // As the example opens, on its dark canvas: the first colours of the dark list, in the order of the document.
+    await expect.poll(async () => (await starts()).length).toBeGreaterThanOrEqual(2)
+    const shapes = await starts()
+    expect(shapes.map(({ colour }) => colour)).toEqual(DARK_LIST.slice(0, shapes.length))
+    const steps = await undoSteps()
+    await tabTo(page, shapes[0].name)
+    await expect(rowDot.locator('svg > g').first()).toHaveAttribute('fill', DARK_LIST[0])
+    await expect(rowDot).toHaveAttribute('aria-label', FIRST_NAMED.dark)
+
+    // The canvas turns to Paper from the list of commands: the same shapes wear the first colours of the light list at once.
+    const paper = await page.evaluate(() => (window.__app.allCommands() as Array<{ id: string; title: string }>).find(({ id }) => id === 'view.background.paper')!.title)
+    await expect(await askFor(page, paper)).toContainText(paper)
+    await page.keyboard.press('Enter')
+    const light = LIGHT_LIST.slice(0, shapes.length)
+    await expect.poll(coloursOfStarts).toEqual(light)
+    await expect(rowDot.locator('svg > g').first()).toHaveAttribute('fill', LIGHT_LIST[0])
+    await expect(rowDot).toHaveAttribute('aria-label', FIRST_NAMED.light)
+
+    // Played: the block above the bar shows the colours of the light list in that order. It stands from Play on.
+    await page.keyboard.press('Escape')
+    await page.keyboard.press(PLAY_KEY)
+    const dotsOfTheBlock = () => page.getByTestId('flow-marks').locator('svg > g:first-child').evaluateAll((tiles) => tiles.map((tile) => tile.getAttribute('fill')))
+    await expect.poll(dotsOfTheBlock).toEqual(light)
+
+    // Nobody marked anything: no shape holds a mark, and Undo has one step more, the canvas colour.
+    expect(await marks(page)).toEqual({})
+    expect(await undoSteps()).toBe(steps + 1)
     expect(errors).toEqual([])
   })
 })

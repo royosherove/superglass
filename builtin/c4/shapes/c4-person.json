@@ -5,7 +5,7 @@
   "group": "Architecture",
   "kind": "person",
   "plain": true,
-  "style": { "fill": "#3d6dff" },
+  "style": { "fill": "#b9a4ff" },
   "size": { "width": 80, "depth": 90 },
   "sim": { "role": "source" },
   "words": "user actor role persona customer",

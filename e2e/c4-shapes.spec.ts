@@ -25,7 +25,7 @@ const SHAPES = [
   { concept: 'c4-infrastructure-node', title: 'C4 infrastructure node', label: 'Infrastructure node' },
 ]
 const CONTAINER = { concept: 'c4-container', label: 'Container', kind: 'roundedBox', art: undefined, fill: '#45b6ff' }
-const PERSON = { concept: 'c4-person', label: 'Person', kind: 'person', art: undefined, fill: '#3d6dff' }
+const PERSON = { concept: 'c4-person', label: 'Person', kind: 'person', art: undefined, fill: '#b9a4ff' }
 const DATABASE = { concept: 'c4-database', label: 'Database', kind: 'cylinder', art: undefined, fill: '#2fc55e' }
 const QUEUE = { concept: 'c4-queue', label: 'Queue', kind: 'pipe', art: undefined, fill: '#ff9a3d' }
 

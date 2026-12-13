@@ -234,15 +234,6 @@ describe('the picture before each name of the list “On the left bar”', () =>
     expect([face('C4 model')?.querySelector('[data-family-mark]'), icons().get('C4 model')?.querySelector('[data-family-mark]')].map((mark) => mark !== null)).toEqual([true, true])
   })
 
-  it('follows the bar where a tick changes the icon of another pack: in Classic shapes C4 model shows a person once People has left the bar', () => {
-    iconSet(CLASSIC_THEME)
-    expect(shown(face('C4 model'))).toEqual(shown(icons().get('C4 model')))
-    expect(face('C4 model')?.dataset.shows).toBe('c4-software-system')
-    tick('People', false)
-    expect(shown(face('C4 model'))).toEqual(shown(icons().get('C4 model')))
-    expect(face('C4 model')?.dataset.shows).toBe('c4-person')
-  })
-
   it('is, for a pack without a tick, the picture that its tick will bring to the bar, beside the packs that stand there or alone', () => {
     for (const theme of [CLASSIC_THEME, 'tiles']) {
       iconSet(theme)

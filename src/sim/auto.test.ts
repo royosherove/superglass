@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { MARK_COLOURS } from '../workMark/colours'
+import type { ArchDocument } from '../model/types'
+import { AUTO_ON_DARK, AUTO_ON_LIGHT } from '../workMark/auto'
 import { FlowEngine } from './engine'
 import type { FlowPacket } from './engine'
 import { docOf, snapshot, straightRoutes } from './testkit'
@@ -12,12 +13,17 @@ import type { FlowEdgeSpec, FlowNodeSpec, FlowTopology } from './topology'
  * knows of it.
  */
 
-const [, GREEN, SKY, BRICK, BLUE] = MARK_COLOURS.map(({ color }) => color)
-const AUTO = [GREEN, SKY, BRICK]
+/** The colours of each canvas in the order Auto hands them out. A graph that is told no canvas takes those of a light one. */
+const LIGHT = AUTO_ON_LIGHT.map(({ color }) => color)
+const DARK = AUTO_ON_DARK.map(({ color }) => color)
+const [FIRST, SECOND, THIRD] = LIGHT
+const AUTO = [FIRST, SECOND, THIRD]
+/** A colour of the list that none of three starting points gets: for a mark by hand. */
+const LAST = LIGHT[5]
 const WHITE = '#ffffff'
 const OWN = '#ff7eb6'
 
-/** a, b and c each send to h; h → x → y, and h sends a copy to z. The ids a, b and c wish green, sky blue and brick red. */
+/** a, b and c each send to h; h → x → y, and h sends a copy to z. They get the first three colours of the list, in this order. */
 function three(nodes: Partial<Record<'a' | 'h', Partial<FlowNodeSpec>>> = {}, edges: Partial<Record<'hx', Partial<FlowEdgeSpec>>> = {}): FlowTopology {
   return assembleTopology(
     [{ id: 'a', rate: 4, ...nodes.a }, { id: 'b', rate: 4 }, { id: 'c', rate: 4 }, { id: 'h', delay: 0.1, routing: 'all', ...nodes.h }, { id: 'x', delay: 0.1 }, { id: 'y' }, { id: 'z' }],
@@ -63,7 +69,7 @@ const autoOf = (topology: FlowTopology): Array<string | null> => [...topology.no
 
 describe('Auto, the colour of what leaves a starting point, in the data flow', () => {
   it('the graph says the colour of each starting point where data starts at two or more shapes, and of no other shape', () => {
-    expect(autoOf(three())).toEqual([GREEN, SKY, BRICK, null, null, null, null])
+    expect(autoOf(three())).toEqual([FIRST, SECOND, THIRD, null, null, null, null])
   })
 
   it('a drawing with one starting point is as it was: no shape has a colour of Auto and a dot has its connector’s', () => {
@@ -75,30 +81,30 @@ describe('Auto, the colour of what leaves a starting point, in the data flow', (
 
   it('the dots of each starting point have its colour and keep it on every connector, the copies too', () => {
     const seen = frames(three())
-    expect(coloursOn(seen, 'ah')).toEqual([GREEN])
-    expect(coloursOn(seen, 'bh')).toEqual([SKY])
-    expect(coloursOn(seen, 'ch')).toEqual([BRICK])
+    expect(coloursOn(seen, 'ah')).toEqual([FIRST])
+    expect(coloursOn(seen, 'bh')).toEqual([SECOND])
+    expect(coloursOn(seen, 'ch')).toEqual([THIRD])
     for (const edge of ['hx', 'hz', 'xy']) expect(coloursOn(seen, edge), edge).toEqual([...AUTO].sort())
   })
 
   it('a starting point marked by hand keeps its mark, and the others get their colours', () => {
     const topology = three({ a: { mark: '#123456' } })
-    expect(autoOf(topology).slice(0, 3)).toEqual([null, SKY, BRICK])
+    expect(autoOf(topology).slice(0, 3)).toEqual([null, FIRST, SECOND])
     const seen = frames(topology)
     expect(coloursOn(seen, 'ah')).toEqual(['#123456'])
-    expect(coloursOn(seen, 'xy')).toEqual(['#123456', SKY, BRICK].sort())
+    expect(coloursOn(seen, 'xy')).toEqual(['#123456', FIRST, SECOND].sort())
   })
 
   it('a shape marked by hand on the way marks what leaves it, a dot in a colour of Auto too', () => {
-    const seen = frames(three({ h: { mark: BLUE } }))
-    expect(coloursOn(seen, 'ah')).toEqual([GREEN])
-    for (const edge of ['hx', 'hz', 'xy']) expect(coloursOn(seen, edge), edge).toEqual([BLUE])
+    const seen = frames(three({ h: { mark: LAST } }))
+    expect(coloursOn(seen, 'ah')).toEqual([FIRST])
+    for (const edge of ['hx', 'hz', 'xy']) expect(coloursOn(seen, edge), edge).toEqual([LAST])
   })
 
   it('a dot sent in a colour of its own keeps it past a starting point on Auto', () => {
     const RED = '#ff0000'
     const seen = frames(three(), (engine) => engine.inject('a', 1, { color: RED }))
-    expect(coloursOn(seen, 'ah')).toEqual([GREEN, RED].sort())
+    expect(coloursOn(seen, 'ah')).toEqual([FIRST, RED].sort())
     expect(coloursOn(seen, 'xy')).toContain(RED)
   })
 
@@ -108,7 +114,7 @@ describe('Auto, the colour of what leaves a starting point, in the data flow', (
     engine.inject('a', 3)
     const sent = snapshot(engine.packets)
     expect(sent.length).toBeGreaterThan(0)
-    expect(new Set(sent.map((packet) => packet.color))).toEqual(new Set([GREEN]))
+    expect(new Set(sent.map((packet) => packet.color))).toEqual(new Set([FIRST]))
   })
 
   it('on a connector whose packet colour a person set a dot has that colour, and its own again after it', () => {
@@ -122,7 +128,7 @@ describe('Auto, the colour of what leaves a starting point, in the data flow', (
     const all = assembleTopology([{ id: 'a', rate: 4 }, { id: 'b', rate: 4 }, { id: 'h' }], [edge('ah', 'a'), edge('bh', 'b')], { seed: 7 })
     expect(autoOf(all)).toEqual([null, null, null])
     const butOne = assembleTopology([{ id: 'a', rate: 4 }, { id: 'b', rate: 4 }, { id: 'h' }], [edge('ah', 'a'), { ...edge('bh', 'b'), ownColor: false }], { seed: 7 })
-    expect(autoOf(butOne)).toEqual([GREEN, SKY, null])
+    expect(autoOf(butOne)).toEqual([FIRST, SECOND, null])
   })
 
   it('a dot on its way keeps the colour it set out in when the colour of its starting point goes', () => {
@@ -169,10 +175,86 @@ describe('Auto, the colour of what leaves a starting point, in the data flow', (
     const written = JSON.stringify(doc)
     const topology = buildTopology(doc, straightRoutes(doc))
     expect([...topology.edges.values()].map((edge) => edge.ownColor)).toEqual([false, false, true])
-    expect(autoOf(topology)).toEqual([GREEN, SKY, null, null])
+    // A new diagram has a dark canvas.
+    expect(autoOf(topology)).toEqual([DARK[0], DARK[1], null, null])
     const seen = frames(topology)
-    expect(coloursOn(seen, 'ah')).toEqual([GREEN])
+    expect(coloursOn(seen, 'ah')).toEqual([DARK[0]])
     expect(coloursOn(seen, 'hx')).toEqual([OWN])
     expect(JSON.stringify(doc)).toBe(written)
+  })
+
+  /** a, b and c each send to h, as a document on the dark canvas of a new diagram, with more shapes and connectors where said. */
+  function starts(more: { nodes?: Parameters<typeof docOf>[0]; edges?: Parameters<typeof docOf>[1] } = {}): ArchDocument {
+    return docOf(
+      [{ id: 'a', kind: 'box', x: 0, z: 0 }, { id: 'b', kind: 'box', x: 0, z: 200 }, { id: 'c', kind: 'box', x: 0, z: 400 }, { id: 'h', kind: 'box', x: 240, z: 0 }, ...(more.nodes ?? [])],
+      [{ id: 'ah', source: 'a', target: 'h' }, { id: 'bh', source: 'b', target: 'h' }, { id: 'ch', source: 'c', target: 'h' }, ...(more.edges ?? [])],
+    )
+  }
+  const graphOf = (doc: ArchDocument): FlowTopology => buildTopology(doc, straightRoutes(doc))
+  /** The colour that Auto gives each shape of a document, by the shape's id. */
+  const autoIn = (doc: ArchDocument): Record<string, string | null> => Object.fromEntries([...graphOf(doc).nodes.values()].map((node) => [node.id, node.auto]))
+  const onCanvas = (background: string): ArchDocument => {
+    const doc = starts()
+    doc.settings.background = background
+    return doc
+  }
+  const STOOD = { a: DARK[0], b: DARK[1], c: DARK[2], h: null }
+
+  it('hands the colours of the canvas that the diagram plays on: on a dark and on a light canvas each starting point has the colour of its place in that list', () => {
+    for (const dark of ['#0f2440', '#1b1e24', '#000000', '#2a1038']) expect(autoIn(onCanvas(dark)), dark).toEqual(STOOD)
+    for (const light of ['#f3f5f9', '#ffffff', '#ffe9c9']) expect(autoIn(onCanvas(light)), light).toEqual({ a: LIGHT[0], b: LIGHT[1], c: LIGHT[2], h: null })
+  })
+
+  it('a dot on its way keeps the colour it set out in when the canvas turns, and the next dots wear the colours of the new canvas', () => {
+    const engine = new FlowEngine()
+    engine.setTopology(graphOf(onCanvas('#0f2440')))
+    for (let i = 0; i < 600 && engine.packets.length === 0; i++) engine.step(1 / 60)
+    const before = snapshot(engine.packets)
+    expect(before.length).toBeGreaterThan(0)
+    expect(DARK).toEqual(expect.arrayContaining(before.map((packet) => packet.color)))
+    engine.setTopology(graphOf(onCanvas('#ffffff')))
+    expect(snapshot(engine.packets)).toEqual(before)
+    const seen: FlowPacket[][] = []
+    for (let i = 0; i < 600; i++) {
+      engine.step(1 / 60)
+      seen.push(snapshot(engine.packets))
+    }
+    expect(coloursOn(seen, 'ah')).toContain(LIGHT[0])
+  })
+
+  it('gives one document the same colours each time its graph is built', () => {
+    expect(autoIn(starts())).toEqual(STOOD)
+    expect(autoIn(starts())).toEqual(autoIn(starts()))
+  })
+
+  it('moves no colour of those that stand when a starting point comes later in the document', () => {
+    expect(autoIn(starts({ nodes: [{ id: 'd', kind: 'box', x: 0, z: 600 }], edges: [{ id: 'dh', source: 'd', target: 'h' }] }))).toEqual({ ...STOOD, d: DARK[3] })
+  })
+
+  it('moves no colour for a shape that starts nothing, a move on the canvas or a new name', () => {
+    expect(autoIn(starts({ nodes: [{ id: 'y', kind: 'box', x: 480, z: 0 }], edges: [{ id: 'hy', source: 'h', target: 'y' }] }))).toEqual({ ...STOOD, y: null })
+    const moved = starts()
+    moved.nodes.a.position = { ...moved.nodes.a.position, x: 900 }
+    moved.nodes.b.label = 'Another name'
+    expect(autoIn(moved)).toEqual(STOOD)
+  })
+
+  it('moves the later starting points up the list when an earlier one goes, stops being one or takes a mark by hand', () => {
+    const gone = starts()
+    delete gone.nodes.a
+    delete gone.edges.ah
+    expect(autoIn(gone)).toEqual({ b: DARK[0], c: DARK[1], h: null })
+    const stopped = starts()
+    stopped.nodes.a.sim = { role: 'process' }
+    expect(autoIn(stopped)).toEqual({ a: null, b: DARK[0], c: DARK[1], h: null })
+    const marked = starts()
+    marked.nodes.a.mark = { color: '#123456' }
+    expect(autoIn(marked)).toEqual({ a: null, b: DARK[0], c: DARK[1], h: null })
+  })
+
+  it('passes over a colour of the list that a mark by hand of the diagram wears', () => {
+    const doc = starts()
+    doc.nodes.h.mark = { color: DARK[0].toUpperCase() }
+    expect(autoIn(doc)).toEqual({ a: DARK[1], b: DARK[2], c: DARK[3], h: null })
   })
 })

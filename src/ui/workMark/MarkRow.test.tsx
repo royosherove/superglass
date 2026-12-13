@@ -8,6 +8,7 @@ import type { ArchDocument } from '../../model/types'
 import { docOf } from '../../sim/testkit'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
+import { AUTO_ON_DARK, AUTO_ON_LIGHT } from '../../workMark/auto'
 import { MARK_COLOURS } from '../../workMark/colours'
 import { AS_IT_COMES, AUTO, AUTO_HINT, autoColourNamed, COLOUR_LABEL, FORM_LABEL, FORM_NAMES, ICON_LABEL, KIND_ICON, ONE_COLOUR, ROW_TITLE, rowHint, shapesMarked, USUAL_FORM } from '../../workMark/words'
 import { MARK_ROW, MarkRow } from './MarkRow'
@@ -198,9 +199,10 @@ describe('the row "What leaves here looks like"', () => {
 })
 
 describe('the row in Basic, where data starts at two or more shapes', () => {
-  const [, GREEN, SKY] = MARK_COLOURS.map(({ color }) => color)
+  // A new diagram has a dark canvas: a and b get the first two colours of Auto's list for it (workMark/auto.ts).
+  const [FIRST, SECOND] = AUTO_ON_DARK
 
-  /** a and b each send to h. The ids a and b wish green and sky blue (workMark/auto.ts). */
+  /** a and b each send to h. */
   function twoStarts(): ArchDocument {
     return docOf(
       [
@@ -226,11 +228,23 @@ describe('the row in Basic, where data starts at two or more shapes', () => {
   it('reads "Auto" with a dot of the colour that Auto gives what leaves the shape, named for who cannot see it, and says why', () => {
     show(['a'])
     expect(chosen().textContent).toContain(AUTO)
-    expect(dotColour()).toBe(GREEN)
-    expect(autoDot()?.getAttribute('aria-label')).toBe(autoColourNamed('Green'))
+    expect(dotColour()).toBe(FIRST.color)
+    expect(autoDot()?.getAttribute('aria-label')).toBe(autoColourNamed(FIRST.name))
     expect(colourField()).toBeNull()
     expect(hint()).toBe(AUTO_HINT)
     expect(hint()).toContain(ONE_COLOUR)
+  })
+
+  it('on a light canvas the dot has the colour of the light list, named by the name that list gives it, and "One colour all the way" writes that colour', () => {
+    act(() => useDoc.getState().updateSettings({ background: '#f3f5f9' }))
+    show(['a'])
+    expect(dotColour()).toBe(AUTO_ON_LIGHT[0].color)
+    expect(autoDot()?.getAttribute('aria-label')).toBe(autoColourNamed(AUTO_ON_LIGHT[0].name))
+    choose(ONE_COLOUR)
+    expect(node('a').mark).toEqual({ color: AUTO_ON_LIGHT[0].color })
+    // The mark is the hand's from now on: it stays when the canvas turns dark again.
+    act(() => useDoc.getState().updateSettings({ background: '#0f2440' }))
+    expect(node('a').mark).toEqual({ color: AUTO_ON_LIGHT[0].color })
   })
 
   it('reads "Auto" with no dot and the line of every day for a shape that Auto gives no colour', () => {
@@ -251,22 +265,22 @@ describe('the row in Basic, where data starts at two or more shapes', () => {
     show(['a'])
     const before = steps()
     choose(ONE_COLOUR)
-    expect(node('a').mark).toEqual({ color: GREEN })
+    expect(node('a').mark).toEqual({ color: FIRST.color })
     expect(steps()).toBe(before + 1)
     expect(autoDot()).toBeNull()
     expect(colourField()).not.toBeNull()
     // The other starting point keeps the colour that Auto gave it.
     show(['b'])
-    expect(dotColour()).toBe(SKY)
+    expect(dotColour()).toBe(SECOND.color)
     show(['a'])
     choose(AUTO)
     expect('mark' in node('a')).toBe(false)
-    expect(dotColour()).toBe(GREEN)
+    expect(dotColour()).toBe(FIRST.color)
   })
 
   it('hears a connector that goes: with one starting point left there is no dot', () => {
     show(['a'])
-    expect(dotColour()).toBe(GREEN)
+    expect(dotColour()).toBe(FIRST.color)
     act(() => useDoc.setState((s) => ({ doc: { ...s.doc, edges: { ah: s.doc.edges.ah } } })))
     expect(autoDot()).toBeNull()
     expect(hint()).toBe(rowHint(false, 'data', false))

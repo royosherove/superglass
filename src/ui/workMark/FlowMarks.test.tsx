@@ -9,7 +9,7 @@ import { useSim } from '../../sim/simStore'
 import { docOf } from '../../sim/testkit'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
-import { MARK_COLOURS } from '../../workMark/colours'
+import { AUTO_ON_DARK } from '../../workMark/auto'
 import { FLOW_MARKS } from '../../workMark/words'
 import { FlowBar } from '../FlowBar'
 import { setMark } from './edits'
@@ -61,11 +61,12 @@ describe('Basic’s block of marks', () => {
 })
 
 describe('Basic’s block of marks, where data starts at two or more shapes', () => {
-  const [PINK, GREEN, SKY, BRICK, BLUE, ORANGE] = MARK_COLOURS.map(({ color }) => color)
+  // A new diagram has a dark canvas: the starting points get the colours of Auto's list for it, in its order.
+  const AUTO = AUTO_ON_DARK.map(({ color }) => color)
   const lines = () => [...(block()?.querySelectorAll('[role="listitem"]') ?? [])].map((line) => line.textContent)
   const dots = () => [...(block()?.querySelectorAll('svg > g:first-child') ?? [])].map((tile) => tile.getAttribute('fill'))
 
-  /** Each shape of `ids` sends to the one shape "Store". The ids a to h wish green, sky blue, brick red, blue, orange, pink, green and sky blue. */
+  /** Each shape of `ids` sends to the one shape "Store". */
   function starts(ids: string[]): ArchDocument {
     return docOf(
       [...ids.map((id, row) => ({ id, kind: 'box' as const, label: `Shape ${id}`, x: 0, z: row * 200 })), { id: 's', kind: 'box', label: 'Store', x: 400, z: 0 }],
@@ -90,7 +91,7 @@ describe('Basic’s block of marks, where data starts at two or more shapes', ()
   it('says while data flows which colour is from which starting point, in the order of the document', () => {
     showBlock(starts(['a', 'b', 'c']), true)
     expect(lines()).toEqual(['from Shape a', 'from Shape b', 'from Shape c'])
-    expect(dots()).toEqual([GREEN, SKY, BRICK])
+    expect(dots()).toEqual(AUTO.slice(0, 3))
   })
 
   it('names the shapes marked by hand first, at rest too, and the starting points after them while data flows', () => {
@@ -100,13 +101,13 @@ describe('Basic’s block of marks, where data starts at two or more shapes', ()
     expect(lines()).toEqual(['from Store'])
     showBlock(doc, true)
     expect(lines()).toEqual(['from Store', 'from Shape a', 'from Shape b', 'from Shape c'])
-    expect(dots()).toEqual(['#123456', GREEN, SKY, BRICK])
+    expect(dots()).toEqual(['#123456', ...AUTO.slice(0, 3)])
   })
 
   it('names six starting points and says how many more there are', () => {
     showBlock(starts(['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h']), true)
     expect(lines()).toEqual(['from Shape a', 'from Shape b', 'from Shape c', 'from Shape d', 'from Shape e', 'from Shape f', 'and 2 more'])
-    expect(dots()).toEqual([GREEN, SKY, BRICK, BLUE, ORANGE, PINK])
+    expect(dots()).toEqual(AUTO)
   })
 
   it('is not there while data flows from one starting point alone', () => {

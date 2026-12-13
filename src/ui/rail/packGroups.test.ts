@@ -171,28 +171,27 @@ describe('the packs on the left bar', () => {
     expect([ofFamilies.Harnesses, packOfConcept(ofFamilies.Harnesses)]).toEqual(['kiro-ide', 'Kiro'])
   })
 
-  it('show for a pack that is no category its first shape that draws like no other icon: in Classic shapes the C4 software system, because the C4 person draws as the developer of People does', () => {
+  it('show for a pack that is no category its first shape that draws like no other icon: in every icon set the first shape of each of the five', () => {
     const shown = (themeId: string) => NO_CATEGORY.map((name) => shownBeforeUse(bar, themeId).get(name))
-    expect(shown(CLASSIC_THEME)).toEqual(['kiro-ide', 'strands-factory', 'c4-software-system', 'open-factory-configuration', 'abstract-definition'])
-    for (const theme of shapeThemes().filter((one) => one.id !== CLASSIC_THEME)) {
+    for (const theme of shapeThemes()) {
       expect(shown(theme.id), theme.id).toEqual(['kiro-ide', 'strands-factory', 'c4-person', 'open-factory-configuration', 'abstract-definition'])
     }
   })
 
   it('give way to a category that stands after a pack as to one before it, and to a pack before it; a pack with no other shape keeps its first', () => {
-    // In Classic shapes the developer and the C4 person are both a person in one blue.
-    const alike = [concept('c4-person'), concept('kiro-ide'), concept('strands-factory')]
+    // In Classic shapes Service and the C4 software system are both a rounded box in one blue.
+    const alike = [concept('c4-software-system'), concept('kiro-ide'), concept('strands-factory')]
     const packs = [
       { group: 'One', concepts: alike },
       { group: 'Two', concepts: alike },
-      { group: 'People', concepts: [concept('developer')] },
-      { group: 'Three', concepts: [concept('c4-person')] },
+      { group: 'Architecture', concepts: [concept('service')] },
+      { group: 'Three', concepts: [concept('c4-software-system')] },
     ]
     expect([...shownBeforeUse(packs, CLASSIC_THEME)]).toEqual([
       ['One', 'kiro-ide'],
       ['Two', 'strands-factory'],
-      ['People', 'developer'],
-      ['Three', 'c4-person'],
+      ['Architecture', 'service'],
+      ['Three', 'c4-software-system'],
     ])
   })
 })

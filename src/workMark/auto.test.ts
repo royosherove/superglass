@@ -1,49 +1,54 @@
 import { describe, expect, it } from 'vitest'
-import { autoColours, wishOf } from './auto'
+import { AUTO_ON_DARK, AUTO_ON_LIGHT, autoColourName, autoColours, autoList } from './auto'
 import { MARK_COLOURS } from './colours'
 
 /** Auto: the colour that each starting point of a diagram gets by itself where data starts at two or more. */
 
-const [PINK, GREEN, SKY, BRICK, BLUE, ORANGE] = MARK_COLOURS.map(({ color }) => color)
+const DARK = AUTO_ON_DARK.map(({ color }) => color)
+const [FIRST, SECOND, THIRD, FOURTH, FIFTH, SIXTH] = AUTO_ON_LIGHT.map(({ color }) => color)
 const NO_MARKS = new Map<string, string>()
-const auto = (starts: string[], marks: Record<string, string> = {}) => Object.fromEntries(autoColours(starts, new Map(Object.entries(marks))))
+/** What Auto gives these starting points, on a light canvas unless a list is said. */
+const auto = (starts: string[], marks: Record<string, string> = {}, list = AUTO_ON_LIGHT) => Object.fromEntries(autoColours(starts, new Map(Object.entries(marks)), list))
 
 describe('Auto, the colour of a starting point that nobody set', () => {
-  it('reads the wish of a shape from the letters of its id alone, the same every time', () => {
-    expect(['a', 'b', 'c', 'd', 'e', 'f', 'g', 'ab'].map(wishOf)).toEqual([1, 2, 3, 4, 5, 0, 1, 3])
-    expect(wishOf('n_k3x9q2ab')).toBe(wishOf('n_k3x9q2ab'))
-    expect(wishOf('')).toBe(0)
-  })
-
   it('gives no colour where data starts at fewer than two shapes', () => {
     expect(auto([])).toEqual({})
     expect(auto(['a'])).toEqual({})
-    expect(auto(['a'], { x: GREEN })).toEqual({})
+    expect(auto(['a'], { x: SECOND })).toEqual({})
   })
 
-  it('gives each of two or more starting points the colour that it wishes, one of the six of the table', () => {
-    expect(auto(['a', 'b', 'c', 'd', 'e', 'f'])).toEqual({ a: GREEN, b: SKY, c: BRICK, d: BLUE, e: ORANGE, f: PINK })
+  it('gives two or more starting points the colours of the list in its order, in the order of the document, whatever their ids', () => {
+    expect(auto(['a', 'b', 'c', 'd', 'e', 'f'])).toEqual({ a: FIRST, b: SECOND, c: THIRD, d: FOURTH, e: FIFTH, f: SIXTH })
+    expect(auto(['f', 'zz', 'a'])).toEqual({ f: FIRST, zz: SECOND, a: THIRD })
   })
 
-  it('gives the later of two with one wish the first colour of the table that nobody wears', () => {
-    expect(auto(['a', 'g'])).toEqual({ a: GREEN, g: PINK })
-    expect(auto(['f', 'a', 'g'])).toEqual({ f: PINK, a: GREEN, g: SKY })
+  it('gives two starting points the first two colours of the list of their canvas, dark or light', () => {
+    expect(auto(['a', 'b'], {}, autoList(true))).toEqual({ a: DARK[0], b: DARK[1] })
+    expect(auto(['a', 'b'], {}, autoList(false))).toEqual({ a: FIRST, b: SECOND })
   })
 
   it('leaves a colour that a mark by hand of the diagram has, on a starting point or on any other shape', () => {
-    expect(auto(['a', 'b'], { x: GREEN })).toEqual({ a: PINK, b: SKY })
-    expect(auto(['a', 'b'], { x: GREEN.toUpperCase() })).toEqual({ a: PINK, b: SKY })
-    // A colour by hand that is none of the table takes nothing.
-    expect(auto(['a', 'b'], { x: '#123456' })).toEqual({ a: GREEN, b: SKY })
+    expect(auto(['a', 'b'], { x: FIRST })).toEqual({ a: SECOND, b: THIRD })
+    expect(auto(['a', 'b'], { x: FIRST.toUpperCase() })).toEqual({ a: SECOND, b: THIRD })
+    expect(auto(['a', 'b'], { x: SECOND })).toEqual({ a: FIRST, b: THIRD })
+    // A colour by hand that is none of the list takes nothing: a colour of the other canvas's list neither.
+    expect(auto(['a', 'b'], { x: '#123456' })).toEqual({ a: FIRST, b: SECOND })
+    expect(auto(['a', 'b'], { x: DARK[0] })).toEqual({ a: FIRST, b: SECOND })
   })
 
   it('counts a starting point marked by hand as one and leaves it its mark', () => {
-    expect(auto(['a', 'b'], { a: '#123456' })).toEqual({ b: SKY })
-    expect(auto(['a', 'b'], { a: SKY })).toEqual({ b: PINK })
+    expect(auto(['a', 'b'], { a: '#123456' })).toEqual({ b: FIRST })
+    expect(auto(['a', 'b'], { a: FIRST })).toEqual({ b: SECOND })
   })
 
   it('beyond six starting points gives a colour again, the one the fewest wear first', () => {
-    expect(auto(['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'])).toMatchObject({ g: PINK, h: GREEN })
+    expect(auto(['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'])).toMatchObject({ g: FIRST, h: SECOND })
+    // The first colour is a mark's: the sixth starting point is the second to wear it, as each colour then has one wearer.
+    expect(auto(['a', 'b', 'c', 'd', 'e', 'f', 'g'], { x: FIRST })).toMatchObject({ a: SECOND, e: SIXTH, f: FIRST, g: SECOND })
+  })
+
+  it('gives the same starting points the same colours every time', () => {
+    expect(auto(['n_k3x9q2ab', 'n_7', 'a'])).toEqual(auto(['n_k3x9q2ab', 'n_7', 'a']))
   })
 
   it('moves no colour when a starting point comes later in the document', () => {
@@ -51,15 +56,15 @@ describe('Auto, the colour of a starting point that nobody set', () => {
     expect(auto(['a', 'g', 'b', 'h'])).toMatchObject(before)
   })
 
-  it('moves, when a starting point goes, only the colour of a later one that had wished the same', () => {
-    expect(auto(['a', 'g', 'b'])).toEqual({ a: GREEN, g: PINK, b: SKY })
-    expect(auto(['g', 'b'])).toEqual({ g: GREEN, b: SKY })
-    expect(auto(['a', 'b'])).toEqual({ a: GREEN, b: SKY })
+  it('moves the later starting points up the list when an earlier one goes or takes a mark by hand', () => {
+    expect(auto(['a', 'b', 'c'])).toEqual({ a: FIRST, b: SECOND, c: THIRD })
+    expect(auto(['b', 'c'])).toEqual({ b: FIRST, c: SECOND })
+    expect(auto(['a', 'b', 'c'], { a: '#123456' })).toEqual({ b: FIRST, c: SECOND })
   })
 
   it('takes the ids of a file of a stranger as they are', () => {
     expect(Object.keys(auto(['__proto__', 'constructor', 'toString']))).toEqual(['__proto__', 'constructor', 'toString'])
-    expect(new Set(autoColours(['__proto__', 'constructor', 'toString'], NO_MARKS).values()).size).toBe(3)
+    expect(new Set(autoColours(['__proto__', 'constructor', 'toString'], NO_MARKS, AUTO_ON_LIGHT).values()).size).toBe(3)
   })
 
   it('walks 2,000 starting points once: 2,000 steps, and the six colours are worn evenly', () => {
@@ -70,10 +75,15 @@ describe('Auto, the colour of a starting point that nobody set', () => {
         yield `n_${n}`
       }
     }
-    const given = autoColours(starts(), NO_MARKS)
+    const given = autoColours(starts(), NO_MARKS, AUTO_ON_LIGHT)
     expect(steps).toBe(2000)
     expect(given.size).toBe(2000)
     const worn = MARK_COLOURS.map(({ color }) => [...given.values()].filter((each) => each === color).length)
     expect(Math.max(...worn) - Math.min(...worn)).toBeLessThanOrEqual(1)
+  })
+
+  it('names each colour of both lists by its everyday name, and a colour of neither by its code', () => {
+    for (const { name, color } of [...AUTO_ON_DARK, ...AUTO_ON_LIGHT]) expect(autoColourName(color)).toBe(name)
+    expect(autoColourName('#123456')).toBe('#123456')
   })
 })

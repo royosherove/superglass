@@ -1,7 +1,8 @@
 import { MARK_FORMS } from '../../model/choices'
-import type { Color, ID, MarkForm, WorkMark } from '../../model/types'
+import type { ID, MarkForm, WorkMark } from '../../model/types'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
+import { autoColourName } from '../../workMark/auto'
 import { MARK_COLOURS, nextColour } from '../../workMark/colours'
 import { countMarks } from '../../workMark/marked'
 import { AS_IT_COMES, AUTO, AUTO_HINT, autoColourNamed, COLOUR_LABEL, FORM_LABEL, FORM_NAMES, FORM_WORD, ICON_LABEL, ICON_WORD, KIND_ICON, ONE_COLOUR, ROW_TITLE, rowHint, USUAL_FORM } from '../../workMark/words'
@@ -29,11 +30,6 @@ function choicesFor(travels: 'work' | 'data'): Array<SelectOption<Choice>> {
     { value: 'none', label: travels === 'data' ? AUTO : AS_IT_COMES },
     { value: 'colour', label: ONE_COLOUR },
   ]
-}
-
-/** A colour by its name in the list of mark colours, for a person who cannot see it. */
-function nameOf(colour: Color): string {
-  return MARK_COLOURS.find((each) => each.color === colour)?.name ?? colour
 }
 
 const SWATCHES = [...MARK_COLOURS]
@@ -108,7 +104,7 @@ export function MarkRow({ nodeIds }: { nodeIds: readonly ID[] }) {
         <Row gap={1}>
           <Select aria-label={ROW_TITLE} value={choice} options={choicesFor(travels)} placeholder={MIXED_WORD} onChange={choose} />
           {auto !== '' && (
-            <span className="work-mark-row__auto" role="img" aria-label={autoColourNamed(nameOf(auto))}>
+            <span className="work-mark-row__auto" role="img" aria-label={autoColourNamed(autoColourName(auto))}>
               <MarkTile mark={{ color: auto, form: 'dot' }} />
             </span>
           )}

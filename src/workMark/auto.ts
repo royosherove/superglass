@@ -1,3 +1,4 @@
+import type { Swatch } from '../model/defaults'
 import type { Color, ID } from '../model/types'
 import { MARK_COLOURS } from './colours'
 
@@ -8,27 +9,55 @@ import { MARK_COLOURS } from './colours'
  * flow's graph is built (sim/topology.ts), and the row of the properties and the block above the flow's bar
  * read them from that graph.
  *
- * A starting point wishes one colour of the table by the letters of its own id and nothing else, so the same
- * file shows the same colours at every opening and to every person, and a shape that moves or gets a new name
- * keeps its colour. No two wear one colour while the table lasts: a wish that a mark by hand or an earlier
- * starting point of the document has goes to the first colour of the table that nobody wears, and once all
- * are worn to the one the fewest wear.
+ * The colours are a list of six for the canvas that the diagram plays on, dark or light, handed out in the
+ * order of the list to the starting points in the order of the document. So the same file shows the same
+ * colours at every opening and to every person, two starting points show the two colours of their list that
+ * stand furthest apart, and a shape that moves or gets a new name keeps its colour. No two wear one colour
+ * while the list lasts: a colour that a mark by hand of the diagram has is passed over, and once all are worn
+ * the next starting point takes the one the fewest wear.
  */
 
 /** The fewest starting points at which Auto colours any: a diagram with one plays in its connectors' colours. */
 const FEWEST_STARTS = 2
 
-/** Where each colour of the table stands in it, by the colour in small letters. */
-const PLACE_OF: ReadonlyMap<string, number> = new Map(MARK_COLOURS.map(({ color }, place) => [color.toLowerCase(), place]))
+/** A mark colour by its id: a colour that Auto shares with the marks is read from their list and typed there alone. */
+const markColour = (id: string): Swatch => MARK_COLOURS.find((swatch) => swatch.id === id)!
 
-/** The place in the table that a shape wishes, read from the letters of its id: the same on every machine. */
-export function wishOf(id: ID): number {
-  let sum = 0
-  for (let at = 0; at < id.length; at++) sum = (sum * 31 + id.charCodeAt(at)) >>> 0
-  return sum % MARK_COLOURS.length
+/**
+ * The colours of Auto on a light canvas, in the order they are handed out: the six mark colours and no other.
+ * Brick red and green read well on Paper and on White and stand furthest apart of those that do, so a diagram
+ * with two starting points shows those two. Sky blue, orange and pink are pale there and come after them; blue,
+ * the neighbour of the blue that shows the selection on a light canvas, comes last.
+ */
+export const AUTO_ON_LIGHT: readonly Swatch[] = ['brick', 'green', 'sky', 'orange', 'pink', 'blue'].map(markColour)
+
+/**
+ * The colours of Auto on a dark canvas, in the order they are handed out. Each stands out from Blueprint,
+ * Graphite and Black at 4.5 to 1 at the least, any two are told apart, also by a person who does not tell red
+ * from green, and none is taken for the light ink of a connector (autoApart.test.ts holds each figure). Violet
+ * and orange red stand furthest apart, so a diagram with two starting points shows those two; yellow, the
+ * neighbour of the amber that shows the selection on a dark canvas, comes last.
+ */
+export const AUTO_ON_DARK: readonly Swatch[] = [
+  { id: 'violet', name: 'Violet', color: '#9178ff' },
+  { id: 'orange-red', name: 'Orange red', color: '#ff4b00' },
+  { id: 'mint', name: 'Mint green', color: '#00e1a5' },
+  { id: 'rose', name: 'Rose pink', color: '#c3739b' },
+  markColour('sky'),
+  { id: 'yellow', name: 'Yellow', color: '#f0e442' },
+]
+
+/** The colours that Auto hands out on a canvas, in their order. */
+export function autoList(darkCanvas: boolean): readonly Swatch[] {
+  return darkCanvas ? AUTO_ON_DARK : AUTO_ON_LIGHT
 }
 
-/** The place of the colour that the fewest wear, the first of the table among equals. */
+/** The everyday name of a colour that Auto gave, for a person who cannot see it; its code where Auto has no such colour. */
+export function autoColourName(colour: Color): string {
+  return [...AUTO_ON_DARK, ...AUTO_ON_LIGHT].find((each) => each.color === colour)?.name ?? colour
+}
+
+/** The place of the colour that the fewest wear, the first of the list among equals. */
 function fewestWorn(worn: readonly number[]): number {
   let least = 0
   for (let place = 1; place < worn.length; place++) if (worn[place] < worn[least]) least = place
@@ -38,15 +67,19 @@ function fewestWorn(worn: readonly number[]): number {
 /**
  * The colour that Auto gives what leaves each starting point, by the shape's id. `starts`: the starting points
  * of the diagram as it plays, in the order of the document. `marks`: the colours of the marks by hand of the
- * diagram, by shape. A starting point with a mark by hand counts as one and keeps its mark: it is not in the
- * answer. With fewer than two starting points the answer is empty.
+ * diagram, by shape. `list`: the colours of the diagram's canvas (`autoList`). A starting point with a mark by
+ * hand counts as one and keeps its mark: it is not in the answer. With fewer than two starting points the
+ * answer is empty.
  *
- * One pass over the starting points, six counters: its cost grows with their number and no faster.
+ * Each starting point takes the colour of the list that the fewest wear, the first among equals: while a
+ * colour is worn by nobody, that is the first such. One pass over the starting points, six counters: its cost
+ * grows with their number and no faster.
  */
-export function autoColours(starts: Iterable<ID>, marks: ReadonlyMap<ID, Color>): Map<ID, Color> {
-  const worn = MARK_COLOURS.map(() => 0)
+export function autoColours(starts: Iterable<ID>, marks: ReadonlyMap<ID, Color>, list: readonly Swatch[]): Map<ID, Color> {
+  const placeOf = new Map(list.map(({ color }, place) => [color.toLowerCase(), place]))
+  const worn = list.map(() => 0)
   for (const colour of marks.values()) {
-    const place = PLACE_OF.get(colour.toLowerCase())
+    const place = placeOf.get(colour.toLowerCase())
     if (place !== undefined) worn[place]++
   }
   const given = new Map<ID, Color>()
@@ -54,10 +87,9 @@ export function autoColours(starts: Iterable<ID>, marks: ReadonlyMap<ID, Color>)
   for (const id of starts) {
     count++
     if (marks.has(id)) continue
-    const wish = wishOf(id)
-    const place = worn[wish] === 0 ? wish : fewestWorn(worn)
+    const place = fewestWorn(worn)
     worn[place]++
-    given.set(id, MARK_COLOURS[place].color)
+    given.set(id, list[place].color)
   }
   return count < FEWEST_STARTS ? new Map() : given
 }
