@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Superglass keeps a look setting that it does not know when it opens and saves a drawing: a short text of one
+  line, free of marks that no person sees, a number or true or false, under a name of letters and digits that
+  begins with a letter, on the style of a shape or of a connector, on a connector, on a layer or in the drawing's
+  settings. From this version on, a drawing that a newer Superglass wrote in the same file format comes back with
+  the value of each such setting, written after the settings that this version knows, in the order of their
+  names. When the command line shows such a drawing, checks it, applies operations to it or makes a starter
+  repository from it, it names what it kept in one line, the first 50 names and a count of the rest (with
+  `--json`: in the list `keptProperties`): `Kept 2 properties this copy does not know: animate, glow.`
 - `superglass skill install --target codex` now installs the skill in `~/.agents/skills/superglass`, the folder
   where Codex CLI reads your skills. A copy in `~/.codex/skills` stays as it is; the command says that you can
   delete it.

@@ -160,7 +160,7 @@ describe('serializeDocument', () => {
     expect(JSON.stringify(JSON.parse(pretty))).toBe(compact)
   })
 
-  it('leaves out properties that are undefined and anything the model does not define', () => {
+  it('leaves out properties that are undefined and what the model does not define on a drawing or on a shape', () => {
     const doc = clone(FULL) as ArchDocument & Raw
     doc.nodes.n_a.sim = undefined
     doc.nodes.n_a.locked = undefined

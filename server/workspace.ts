@@ -10,7 +10,8 @@ import { isPlainId, LONGEST_FOUND_ID, LONGEST_ID, show, showId, showLines } from
 import { flattenToRoot } from '../src/model/diagrams'
 import { fileNameParts, fileNameWritten, fileNamesRead } from '../src/model/fileEnds'
 import type { ArchDocument, RunSummary } from '../src/model/types'
-import { parseDocument, serializeDocument } from '../src/model/validate'
+import { keptNamed, parseDocument, serializeDocument } from '../src/model/validate'
+import type { KeptNamed } from '../src/model/validate'
 import { NAME } from '../src/name.mjs'
 import { DIAGRAM_FILE_BYTES } from './diagramBytes'
 import { depth, forget, recall, remember } from './history'
@@ -78,6 +79,10 @@ export interface StoredDiagram {
   modified: string
   /** Repairs the validator made when the file was read or the document was received. */
   warnings: string[]
+  /** The names of the properties that the file holds and this build keeps without knowing them (`ParsedDocument.kept`): the first `KEPT_NAMED` of them. */
+  keptProperties: string[]
+  /** How many such names there are in all. */
+  keptPropertiesCount: number
 }
 
 export interface ChangeEvent {
@@ -121,6 +126,7 @@ interface Entry {
   mtimeMs: number
   size: number
   warnings: string[]
+  kept: string[]
 }
 
 /** A workspace id made from a diagram name: lower case, dashes for everything else. */
@@ -354,6 +360,7 @@ export class Workspace {
       mtimeMs: info.mtimeMs,
       size: info.size,
       warnings: parsed.warnings,
+      kept: parsed.kept,
     }
     this.entries.set(id, entry)
     if (known) this.emit({ id, kind: 'updated', revision: entry.revision, by: 'file', modified: Workspace.stamp(entry) })
@@ -381,13 +388,13 @@ export class Workspace {
     const info = await stat(file)
     // What is kept is what a fresh read of the file would give: memory and disk never disagree.
     const reread = parseDocument(text)
-    const entry: Entry = { doc: reread.doc, revision, mtimeMs: info.mtimeMs, size: info.size, warnings: [...warnings, ...reread.warnings] }
+    const entry: Entry = { doc: reread.doc, revision, mtimeMs: info.mtimeMs, size: info.size, warnings: [...warnings, ...reread.warnings], kept: reread.kept }
     this.entries.set(id, entry)
     return entry
   }
 
   private static stored(id: string, entry: Entry): StoredDiagram {
-    return { id, document: entry.doc, revision: entry.revision, modified: Workspace.stamp(entry), warnings: entry.warnings }
+    return { id, document: entry.doc, revision: entry.revision, modified: Workspace.stamp(entry), warnings: entry.warnings, ...keptNamed(entry.kept) }
   }
 
   /** Looks at the file again and announces a change made on disk. Used by the watcher. */
@@ -607,13 +614,15 @@ export class Workspace {
   }
 
   /**
-   * What the check finds in a diagram and which of its diagrams it looked at (see src/api/check.ts).
+   * What the check finds in a diagram and which of its diagrams it looked at (see src/api/check.ts), and the
+   * names of the properties that the drawing keeps without knowing them, as `StoredDiagram` has them: who asks
+   * whether a drawing is sound is told what in it this build does not know.
    * @throws WorkspaceError `not-found` or `unreadable`; AskedError for a "diagram" that names none
    */
-  check(id: string, asked: CheckAsked = {}): Promise<{ id: string; revision: number } & CheckReport> {
+  check(id: string, asked: CheckAsked = {}): Promise<{ id: string; revision: number } & CheckReport & KeptNamed> {
     return this.queue(id, async () => {
       const entry = await this.load(id)
-      return { id, revision: entry.revision, ...checkReport(entry.doc, asked) }
+      return { id, revision: entry.revision, ...checkReport(entry.doc, asked), ...keptNamed(entry.kept) }
     })
   }
 

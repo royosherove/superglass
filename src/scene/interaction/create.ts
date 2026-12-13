@@ -9,6 +9,7 @@ import { connectDefaults, relookDefaults } from '../../model/factory'
 import { layerElevation } from '../../model/layers'
 import { shapeThemeOf } from '../../model/themes'
 import type { ArchDocument, DiagramContent, EdgeEnd, EdgeItem, ID, NodeItem, Vec2 } from '../../model/types'
+import { knownNodeStyle } from '../../model/validate'
 import { getDoc, useDoc } from '../../store/docStore'
 import { shapesShownIn } from '../../store/selectors'
 import { useUI } from '../../store/uiStore'
@@ -317,7 +318,7 @@ function shapeLike(source: NodeItem, at: Vec2): NodeItem {
     lift: source.lift,
     rotation: source.rotation,
     size: { ...source.size },
-    style: { ...source.style },
+    style: knownNodeStyle(source.style),
     label: concept?.label ?? KINDS[source.kind].label,
   })
   if (concept) node.concept = concept.id

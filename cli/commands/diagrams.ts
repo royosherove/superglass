@@ -289,7 +289,7 @@ Arguments
 ${DIAGRAM_ARGUMENT}
 
 ${GLOBAL_HELP}
-                         (with --json: { id, revision, warnings, document })
+                         (with --json: { id, revision, warnings, keptProperties, keptPropertiesCount, document })
 
 Examples
   ${NAME.command} show checkout > checkout${TECH.drawing.written}
@@ -300,9 +300,10 @@ Examples
     const handle = await openDiagram(args.positionals[0], ctx.globals, ctx.io)
     const read = await handle.read()
     return {
-      json: { ...identity(handle), revision: read.revision, warnings: read.warnings, document: read.document },
+      json: { ...identity(handle), revision: read.revision, warnings: read.warnings, ...read.kept, document: read.document },
       text: jsonPrinted(serializeDocument(read.document)),
       warnings: read.warnings,
+      kept: read.kept,
     }
   },
 }
@@ -333,9 +334,10 @@ Examples
     const read = await handle.read()
     const outline = describeDocument(read.document)
     return {
-      json: { ...identity(handle), revision: read.revision, outline, summary: summarize(read.document), warnings: read.warnings },
+      json: { ...identity(handle), revision: read.revision, outline, summary: summarize(read.document), warnings: read.warnings, ...read.kept },
       text: outline,
       warnings: read.warnings,
+      kept: read.kept,
     }
   },
 }
@@ -478,6 +480,10 @@ the operation that straightens it. A label is reported only where the app cannot
 Exits with 0 when nothing is found in the picture and with 4 when something is, so a script can stop on it.
 What it says about the factory does not change the exit code.
 
+A drawing can hold look properties that this version does not know and keeps, as one written by hand or by a
+newer version may. The check names them in one line on standard error, the first 50 and a count of the rest:
+"Kept 2 properties this copy does not know: animate, glow." They are no finding: the exit code stays.
+
 Arguments
 ${DIAGRAM_ARGUMENT}
 
@@ -489,6 +495,7 @@ Options
 ${GLOBAL_HELP}
                          (with --json: { findings: [{ kind, message, shapes, connectors, diagram }],
                          checked: [{ diagram, name, inside, shapes, connectors, findings }], notChecked,
+                         keptProperties, keptPropertiesCount,
                          factory: [{ level, group, code, title, say, at, fixes, canBeIntended }] })
 
 Examples
@@ -500,14 +507,15 @@ Examples
   run: async (ctx, args) => {
     const handle = await openDiagram(args.positionals[0], ctx.globals, ctx.io)
     const one = text(args, 'in')
-    const report = await handle.check(readCheckAsked(one === undefined ? {} : { diagram: one }))
+    // `kept`: the properties the drawing keeps without knowing them, named in one line. They are no finding: the exit code is the picture's alone.
+    const { kept, ...report } = await handle.check(readCheckAsked(one === undefined ? {} : { diagram: one }))
     const exit = report.findings.length > 0 ? EXIT.refused : EXIT.ok
     const said = describeCheck(report).trimEnd()
     // The factory's list is of the whole drawing: with one diagram asked for it is left out, and a line says where it is.
-    if (one !== undefined) return { json: { ...identity(handle), ...report }, text: `${said}\n\nThe factory's findings are of the whole drawing: ${factoryOfIt(args.positionals[0])}.`, exit }
+    if (one !== undefined) return { json: { ...identity(handle), ...report, ...kept }, text: `${said}\n\nThe factory's findings are of the whole drawing: ${factoryOfIt(args.positionals[0])}.`, kept, exit }
     // Of the factory, the findings alone; a drawing marked as not meant to run says so where the list stands.
     const { problems, marked } = await handle.factory({ only: 'findings' })
-    return { json: { ...identity(handle), ...report, factory: problems }, text: `${said}${marked === undefined ? '' : `\n\n${marked}`}${toFixText(problems)}`, exit }
+    return { json: { ...identity(handle), ...report, ...kept, factory: problems }, text: `${said}${marked === undefined ? '' : `\n\n${marked}`}${toFixText(problems)}`, kept, exit }
   },
 }
 

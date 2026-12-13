@@ -368,7 +368,7 @@ curl -X POST http://127.0.0.1:4317/api/diagrams -H 'Content-Type: application/js
 ```json
 {
   "id": "agent-flow", "name": "Agent flow", "revision": 1, "modified": "2026-11-22T13:13:18.669Z",
-  "warnings": [],
+  "warnings": [], "keptProperties": [], "keptPropertiesCount": 0,
   "results": [{ "op": "addShape", "id": "n1", "position": { "x": 0, "z": 0 } },
               { "op": "addShape", "id": "n2", "position": { "x": 280, "z": 20 } },
               { "op": "connect", "id": "e1" },
@@ -391,8 +391,13 @@ curl http://127.0.0.1:4317/api/diagrams/agent-flow
 
 ```json
 { "id": "agent-flow", "name": "Agent flow", "revision": 1, "modified": "2026-11-22T13:13:18.669Z",
-  "warnings": [], "document": { "format": "superglass", "version": 1, "…": "…" } }
+  "warnings": [], "keptProperties": [], "keptPropertiesCount": 0, "document": { "format": "superglass", "version": 1, "…": "…" } }
 ```
+
+`keptProperties` names the look properties that the document holds and this version of Superglass does not
+know, each name once: they are kept by value (a number written `2.0` comes back `2`), and every answer that
+carries `warnings` lists them beside it. The list holds the first 50 names, and `keptPropertiesCount` is the
+count of all.
 
 `document` is the whole document, with the main diagram at the top level and the diagrams inside shapes under
 `diagrams`. `src/model/types.ts` describes it. You rarely need it: read the [outline](#the-outline), change
@@ -408,7 +413,7 @@ curl -X PUT http://127.0.0.1:4317/api/diagrams/agent-flow \
 ```
 
 ```json
-{ "id": "agent-flow", "name": "Agent flow", "revision": 2, "modified": "…", "warnings": [], "created": false, "changed": true }
+{ "id": "agent-flow", "name": "Agent flow", "revision": 2, "modified": "…", "warnings": [], "keptProperties": [], "keptPropertiesCount": 0, "created": false, "changed": true }
 ```
 
 - With a stale `If-Match`: `409` and the current revision, and nothing is written.
@@ -439,7 +444,8 @@ The file is removed. `If-Match` is honoured.
 
 The diagram as text (`text/plain`), for reading by people and language models: see [The outline](#the-outline).
 The revision is in `ETag` and `X-Superglass-Revision`. Add `?format=json` for
-`{ "id", "revision", "outline", "summary" }`.
+`{ "id", "revision", "outline", "summary", "keptProperties", "keptPropertiesCount" }`: the last two are as
+[GET /api/diagrams/:id](#get-apidiagramsid) answers them.
 
 ```bash
 curl http://127.0.0.1:4317/api/diagrams/checkout/outline
@@ -462,7 +468,7 @@ curl -X POST http://127.0.0.1:4317/api/diagrams/agent-flow/ops -H 'Content-Type:
 ```json
 { "id": "agent-flow", "revision": 2, "modified": "…",
   "results": [{ "op": "addShape", "id": "n3", "position": { "x": 500, "z": 40 } }, { "op": "connect", "id": "e2" }],
-  "warnings": [],
+  "warnings": [], "keptProperties": [], "keptPropertiesCount": 0,
   "summary": { "name": "Agent flow", "layers": 1, "shapes": 3, "connectors": 2, "views": 0, "subDiagrams": 0, "totalShapes": 3, "totalConnectors": 2 } }
 ```
 
@@ -501,9 +507,13 @@ the app itself draws:
     { "kind": "through", "message": "Connector e4 (\"Planner\" (n1) to \"Docs\" (n3)) runs through \"Coder\" (n2). Move a shape, or route it round with \"fromSide\" / \"toSide\" or \"waypoints\".", "shapes": ["n2"], "connectors": ["e4"] }
   ],
   "checked": [{ "diagram": null, "shapes": 3, "connectors": 2, "findings": 1 }],
-  "notChecked": [],
+  "notChecked": [], "keptProperties": [], "keptPropertiesCount": 0,
   "text": "1 thing to look at: 1 connector runs through a shape.\n- Connector e4 …\nChecked 1 diagram:\n- main: 3 shapes, 2 connectors: 1 to look at\n" }
 ```
+
+`keptProperties` and `keptPropertiesCount` are as [GET /api/diagrams/:id](#get-apidiagramsid) answers them: the
+look properties that the document keeps and this version does not know. They are no finding, and `text` does
+not name them.
 
 **What was checked.** With nothing asked, every diagram: the main one, then each diagram inside a shape.
 `checked` has a row for each (`diagram`: `null` for the main one, else its id, with its `name` and `inside`,

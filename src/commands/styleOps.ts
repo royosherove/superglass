@@ -5,6 +5,7 @@ import type {
   EdgeStyle,
   NodeStyle,
 } from '../model/types'
+import { knownEdgeStyle, knownNodeStyle } from '../model/validate'
 
 /** The maths behind the `style.*` commands: steps, cycles and conversions, with no store access. */
 
@@ -51,10 +52,13 @@ export interface ConnectorLook {
 let copiedShapeStyle: NodeStyle | null = null
 let copiedConnectorLook: ConnectorLook | null = null
 
-/** Remembers the look of a shape and / or a connector for `style.paste`. Passing null keeps what was there. */
+/**
+ * Remembers the look of a shape and / or a connector for `style.paste`: what this build knows of it, and no
+ * property that it keeps without knowing. Passing null keeps what was there.
+ */
 export function holdStyle(shape: NodeStyle | null, connector: ConnectorLook | null): void {
-  if (shape) copiedShapeStyle = { ...shape }
-  if (connector) copiedConnectorLook = { style: { ...connector.style }, routing: connector.routing }
+  if (shape) copiedShapeStyle = knownNodeStyle(shape)
+  if (connector) copiedConnectorLook = { style: knownEdgeStyle(connector.style), routing: connector.routing }
 }
 
 export function heldShapeStyle(): NodeStyle | null {

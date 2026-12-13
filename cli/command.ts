@@ -1,5 +1,6 @@
 import type { ParseArgsOptionsConfig } from 'node:util'
 import { variableWritten } from '../src/api/variables.mjs'
+import type { KeptNamed } from '../src/model/validate'
 import { NAME, TECH } from '../src/name.mjs'
 import type { Parsed } from './args'
 import type { ExitCode } from './errors'
@@ -23,6 +24,8 @@ export interface Outcome {
   text: string
   /** Things to mention on standard error when not printing JSON (in JSON they are part of `json`). */
   warnings?: readonly string[]
+  /** The names of the properties a drawing keeps without knowing them, the first of them and their count: said in one line on standard error when not printing JSON (in JSON they are the list `keptProperties` of `json`, with `keptPropertiesCount`). */
+  kept?: KeptNamed
   /** Default 0. */
   exit?: ExitCode
 }

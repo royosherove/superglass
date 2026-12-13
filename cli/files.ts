@@ -8,7 +8,8 @@ import { DEFAULT_MAX_BODY } from '../server'
 import { DIAGRAM_FILE_BYTES } from '../server/workspace'
 import { flattenToRoot } from '../src/model/diagrams'
 import type { ArchDocument } from '../src/model/types'
-import { parseDocument, serializeDocument } from '../src/model/validate'
+import { keptNamed, parseDocument, serializeDocument } from '../src/model/validate'
+import type { KeptNamed } from '../src/model/validate'
 import { NAME } from '../src/name.mjs'
 import { parserSaid } from './args'
 import { CliError, EXIT } from './errors'
@@ -113,11 +114,11 @@ export function bytesOf(file: string, taken: Taken): Promise<Buffer> {
 }
 
 /** @throws CliError (exit 3) when there is no such file, (exit 4) when it is too large or not a Superglass diagram */
-export async function readDiagramFile(file: string): Promise<{ document: ArchDocument; warnings: string[] }> {
+export async function readDiagramFile(file: string): Promise<{ document: ArchDocument; warnings: string[]; kept: KeptNamed }> {
   const text = await textOf(file, DIAGRAM_FILE)
   try {
     const parsed = parseDocument(text)
-    return { document: parsed.doc, warnings: parsed.warnings }
+    return { document: parsed.doc, warnings: parsed.warnings, kept: keptNamed(parsed.kept) }
   } catch (error) {
     throw new CliError(`${pathSaid(file)} cannot be opened: ${parserSaid(error)}`, EXIT.refused)
   }

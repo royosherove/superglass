@@ -534,7 +534,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
       allow('GET')
       const stored = await workspace.get(id)
       if (query.get('format') === 'json') {
-        return send(res, 200, { id, revision: stored.revision, outline: describeDocument(stored.document), summary: summarize(stored.document) }, { ETag: `"${stored.revision}"` })
+        return send(res, 200, { id, revision: stored.revision, outline: describeDocument(stored.document), summary: summarize(stored.document), keptProperties: stored.keptProperties, keptPropertiesCount: stored.keptPropertiesCount }, { ETag: `"${stored.revision}"` })
       }
       const text = describeDocument(stored.document)
       res.writeHead(200, {

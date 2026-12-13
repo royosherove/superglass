@@ -463,7 +463,7 @@ describe('saving from inside a shape', () => {
     expect(downloads[0].name).toBe('Shop.superglass.json')
     const text = await downloads[0].text()
     expect(text).not.toMatch(/"openDiagramId"|"trail"/)
-    expect(parseDocument(text)).toEqual({ doc: saved(openDocument()), warnings: [], repairs: 0 })
+    expect(parseDocument(text)).toEqual({ doc: saved(openDocument()), warnings: [], repairs: 0, kept: [] })
     expect(JSON.parse(text).diagrams.g_router.nodes.n_rules.label).toBe('Routing rules')
     expect(store().dirty).toBe(false)
     expect(openDocument().openDiagramId).toBe('g_router')

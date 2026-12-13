@@ -116,7 +116,7 @@ on standard error, with the folder: an agent whose shell moves between calls sho
 | `superglass describe <folder> [--agent <id>] [--out <file>] [--yes]` | have your own coding agent (the one the app's chat starts with) read a project's folder and draw its architecture as a new diagram. Needs the running app (`superglass start`). It is one message on your subscription or your tokens, and what the agent reads is sent to its model provider |
 | `superglass show <diagram>` | the whole document as JSON, as in its file |
 | `superglass outline <diagram>` | the diagram as text: the way to read one ([the outline](api.md#the-outline)) |
-| `superglass check <diagram> [--in <diagram>]` | what is wrong with the picture, in words: overlaps, a connector through a shape, along another or round on itself (with the operation that straightens it), a label on a shape, an empty zone, a label the app cannot fit; then which diagrams were checked (`Checked 3 diagrams:`, the main one and each diagram inside a shape with what was found in it). `--in g2` (or `main`, or a diagram's name) checks one diagram alone, says which were not checked and leaves the factory's list out (`The factory's findings are of the whole drawing: superglass factory <d>.`). Without `--in`: then, when there is any, what is left to fix as a factory ("As a factory, to fix (1 worth fixing):"), numbered, each finding with its fixes by name. Exit 0 when nothing is wrong with the picture, 4 when something is (what it says about the factory does not change the exit code) |
+| `superglass check <diagram> [--in <diagram>]` | what is wrong with the picture, in words: overlaps, a connector through a shape, along another or round on itself (with the operation that straightens it), a label on a shape, an empty zone, a label the app cannot fit; then which diagrams were checked (`Checked 3 diagrams:`, the main one and each diagram inside a shape with what was found in it). `--in g2` (or `main`, or a diagram's name) checks one diagram alone, says which were not checked and leaves the factory's list out (`The factory's findings are of the whole drawing: superglass factory <d>.`). Without `--in`: then, when there is any, what is left to fix as a factory ("As a factory, to fix (1 worth fixing):"), numbered, each finding with its fixes by name. Exit 0 when nothing is wrong with the picture, 4 when something is (what it says about the factory does not change the exit code, and neither does the one line that names [the look properties the drawing keeps without knowing them](#output---json-and-exit-codes)) |
 | `superglass undo <diagram>` | take back the last change (a layout, a batch, an edit saved from the app); again for the one before. A run kept with `run --keep` is a record, not a change: it stays, also when it was kept after the change that is taken back |
 | `superglass delete <diagram> [--if-revision <n>]` | delete it |
 | `superglass open <diagram> [--print] [--view 2d\|3d]` | print the address of the app showing it and open the default browser; `--print` (or `SUPERGLASS_NO_BROWSER=1`) only prints |
@@ -858,6 +858,15 @@ superglass connect-agent --json              # what the server answers at GET /a
 
 Results go to standard output and nothing else does. Warnings and failures go to standard error.
 
+A drawing can hold look properties that this version of Superglass does not know, as one that a newer version
+wrote does. Not every one is kept. Only those under a plain name of letters and digits whose value is a short
+text of one line, a number or true or false are kept, by value: a number written `2.0` comes back `2`. `show`,
+`outline`, `check`, `scaffold` and each command that applies operations to a drawing, such as `add-shape`,
+`connect` and `apply`, name the kept ones in one line on standard error, by name and never by value:
+`Kept 3 properties this copy does not know: animate, frosted, glow.` With `--json` the names are the list
+`keptProperties`. The line and the list name the first 50 names: the line then says how many more there are
+(`and 12 more`), and `keptPropertiesCount` is the count of all.
+
 With `--json` a command prints one JSON object, and a failure is JSON too (on standard error). A control
 character after DEL, a mark that turns the order of a line and the other marks that no person sees are written
 as JSON escapes, such as `\u009b`: a parser reads the same value. The two joiners and the two selectors of an
@@ -872,6 +881,8 @@ $ superglass add-shape checkout --concept service --label Payments --json
   "revision": 5,
   "results": [{ "op": "addShape", "id": "n5", "position": { "x": 460, "z": 0 } }],
   "warnings": [],
+  "keptProperties": [],
+  "keptPropertiesCount": 0,
   "summary": { "name": "Checkout", "layers": 3, "shapes": 5, "connectors": 3, "views": 0, "subDiagrams": 0, "totalShapes": 5, "totalConnectors": 3 }
 }
 
@@ -881,17 +892,17 @@ $ superglass apply checkout ops.json --json
 
 | Command | `--json` prints |
 | --- | --- |
-| `add-layer`, `add-shape`, `connect`, `layout`, `apply` | `{ id \| file, server?, revision, results, warnings, summary }`: one result per operation, with the ids it made |
-| `new` | the same, plus `name` and, on a server, `url` |
+| `add-layer`, `add-shape`, `connect`, `layout`, `apply` | `{ id \| file, server?, revision, results, warnings, keptProperties, keptPropertiesCount, summary }`: one result per operation, with the ids it made |
+| `new` | `{ id \| file, server?, revision, results, warnings, summary }`, plus `name` and, on a server, `url` |
 | `new --from-open-factory …` | `{ folder, files, bytes, factory, holds, notWhole, notRead, unreadable, made }`: what was read, what the files say of the factory, what the folder holds, what was not read and why; with `--dry-run` also `spec`: what version 0.1 of the spec refuses in the keys of the files; where a diagram was made, also what `new` answers, `stays` and `linesLeft` ([open-factory.md](open-factory.md#the-answer-of---json)) |
 | `describe` | `{ id, name, folder, agent, file, url, summary, answer }`, and `out` with `--out`: the new diagram, the folder that was read, the agent's id, the diagram's file and address, its counts, the agent's answer and the file that `--out` wrote. A failure that leaves a diagram in the app has its `id` and `url` beside `error` and `exit` |
 | `list` | `{ server \| workspace, diagrams: [{ id, name, file, revision, modified, layers, shapes, connectors, subDiagrams }] }` |
-| `outline` | `{ id \| file, revision, outline, summary, warnings }` |
-| `show` | `{ id \| file, revision, warnings, document }` (without `--json`: the document itself) |
+| `outline` | `{ id \| file, revision, outline, summary, warnings, keptProperties, keptPropertiesCount }` |
+| `show` | `{ id \| file, revision, warnings, keptProperties, keptPropertiesCount, document }` (without `--json`: the document itself) |
 | `export`, `screenshot` | `{ id \| file, format, out, bytes, mime, renderer }` |
 | `factory` | `{ id \| file, shapes, apart, connectors, kinds, office, entries, problems, kept, basis, text }`: `problems` are the findings, each `{ level, group, code, title, say, at, fixes, canBeIntended }` ([GET …/factory](api.md#get-apidiagramsidfactory)) |
 | `scenarios`, `scenario` | `{ id \| file, scenarios }`; `{ id \| file, scenario }`: each scenario as it is stored, with `builtIn`, `problems` and `text` |
-| `check` | `{ id \| file, findings, checked, notChecked, factory }`: the picture's findings, the diagrams that were checked and (with `--in`) those that were not, and `factory`, the findings about the factory (left out with `--in`) |
+| `check` | `{ id \| file, findings, checked, notChecked, keptProperties, keptPropertiesCount, factory }`: the picture's findings, the diagrams that were checked and (with `--in`) those that were not, the names of the look properties that the drawing keeps without knowing them, and `factory`, the findings about the factory (left out with `--in`) |
 | `run` | `{ id \| file, scenario, part, whatIf, seed, asDrawn, stopped, ended, basis, headline, totals, stations, checks, problems, cases, text }`, with `comparison` when the run was compared, `kept` when it was kept, `bottleneck` for a load, and `plays`, `waiting`, `trials` when `--plays`, `--at`, `--prove` asked for them ([POST …/runs](api.md#post-apidiagramsidruns)); with `--import`: none of those six, and `recorded` ([a recorded run](api.md#a-recorded-run-import)) |
 | `open` | `{ id, url, opened }` |
 | `status` | `{ running, url, workspace, diagrams, app }` or `{ running: false, url, folder }` |

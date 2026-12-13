@@ -1,7 +1,7 @@
 import type { AppliedOps } from '../cli/client'
 import type { AwsSet, PackFound, PacksListed } from '../cli/commands/catalogue'
 import { isNone } from '../cli/commands/view'
-import { counts, plural, resultLine } from '../cli/format'
+import { counts, keptSaid, plural, resultLine } from '../cli/format'
 import type { DiagramInfo } from '../server'
 import { conceptAbout, isAwsConcept, moreAwsResources, moreCfnTypes, searchedSays } from '../src/api'
 import type { Catalogue, ConceptInfo } from '../src/api'
@@ -53,16 +53,28 @@ export function outlineDescription(diagram: Pick<DiagramInfo, 'name' | 'layers' 
 }
 
 /**
+ * A tool's text with the one line that names the properties the drawing keeps without knowing them (`keptSaid`):
+ * said last, after an empty line, as the tools that change a drawing say it. The text alone where none is kept.
+ */
+export function withKept(text: string, answer: Parameters<typeof keptSaid>[0]): string {
+  const kept = keptSaid(answer)
+  return kept === undefined ? text : `${text}\n\n${kept}`
+}
+
+/**
  * What a batch of operations did: one line per operation with the id it made, then where the diagram stands.
  * `labels[i]` names what operation i was about ("Orders"), for the tools that know.
  * A dry run says so first and last: its lines are what the operations would do, and nothing was changed.
  */
-export function appliedText(applied: Pick<AppliedOps, 'id' | 'revision' | 'results' | 'warnings' | 'summary' | 'dryRun'>, labels: ReadonlyArray<string | undefined> = []): string {
+export function appliedText(applied: Pick<AppliedOps, 'id' | 'revision' | 'results' | 'warnings' | 'keptProperties' | 'keptPropertiesCount' | 'summary' | 'dryRun'>, labels: ReadonlyArray<string | undefined> = []): string {
   const lines = applied.results.map((result, index) => `${index + 1}. ${resultLine(result)}${labels[index] ? ` (${show(labels[index])})` : ''}`)
   const out = applied.dryRun
     ? ['Dry run: nothing was changed. This is what would happen:', ...lines, `${showId(applied.id)} is still at revision ${applied.revision}. Afterwards it would have: ${counts(applied.summary)}.`]
     : [...lines, `${showId(applied.id)} is now at revision ${applied.revision}: ${counts(applied.summary)}.`]
   if (applied.warnings.length > 0) out.push('', 'Warnings:', ...applied.warnings.map((warning) => `- ${warning}`))
+  // The properties the drawing keeps without knowing them, by name: no warning, and said last.
+  const kept = keptSaid(applied)
+  if (kept !== undefined) out.push('', kept)
   return out.join('\n')
 }
 

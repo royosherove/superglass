@@ -225,7 +225,7 @@ describe('serializeRun and parseRun', () => {
     edges[4].factory = { on: 'changed' }
     doc.edges = Object.fromEntries(edges.map((edge) => [edge.id, edge]))
     // The document itself is one a file can hold: the run is of a factory that survives a save.
-    expect(parseDocument(serializeDocument(doc))).toEqual({ doc, warnings: [], repairs: 0 })
+    expect(parseDocument(serializeDocument(doc))).toEqual({ doc, warnings: [], repairs: 0, kept: [] })
 
     // One piece of work, and the built-in working day.
     const one = { ...BUILT_IN_SCENARIOS[0], id: 's_one', name: 'One piece of work', load: 'one' as const, clock: { ...BUILT_IN_SCENARIOS[0].clock, lasts: 0 } }

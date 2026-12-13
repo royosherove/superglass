@@ -41,9 +41,10 @@ async function change(ctx: Context, diagram: string, ops: readonly unknown[], if
   if (dryRun) lines.push(`Dry run: nothing was changed. ${where} would be: ${counts(applied.summary)}`)
   else lines.push(`${where}: ${counts(applied.summary)}${applied.revision === null ? '' : ` (revision ${applied.revision})`}`)
   return {
-    json: { ...identity(handle), revision: applied.revision, results: applied.results, warnings: applied.warnings, summary: applied.summary, ...(dryRun ? { dryRun: true } : {}) },
+    json: { ...identity(handle), revision: applied.revision, results: applied.results, warnings: applied.warnings, ...applied.kept, summary: applied.summary, ...(dryRun ? { dryRun: true } : {}) },
     text: lines.join('\n'),
     warnings: applied.warnings,
+    kept: applied.kept,
   }
 }
 

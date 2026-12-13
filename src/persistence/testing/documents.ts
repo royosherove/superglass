@@ -780,6 +780,9 @@ const FILE_TYPES = ['image/png', 'image/jpeg', 'image/gif', 'image/webp', 'model
 const FILE_DATA = /^data:[a-z0-9.+/-]+;base64,[A-Za-z0-9+/]*={0,2}$/
 // oxlint-disable-next-line no-control-regex -- looking for the control characters the validator promises to remove
 const CONTROL = /[\u0000-\u0008\u000b-\u001f\u007f\ufffe\uffff]/
+/** What a kept text never holds beside those: the later controls, the marks that break a line, and every mark that no eye sees (a format mark, a mark that a reader of text passes over, a mark of private use). */
+// oxlint-disable-next-line no-control-regex -- looking for the control characters a kept text may not hold
+const HIDDEN = /[\u0080-\u009f\u2028\u2029\p{Cf}\p{Co}\p{Default_Ignorable_Code_Point}]/u
 const THEME_ID = /^[A-Za-z0-9][A-Za-z0-9_.:-]{0,39}$/
 const ARTWORK_ID = /^[A-Za-z0-9][A-Za-z0-9_.:-]{0,39}\/[A-Za-z0-9][A-Za-z0-9_.:-]{0,79}$/
 
@@ -851,7 +854,17 @@ export function problems(doc: ArchDocument): string[] {
   const label = (value: unknown) => typeof value === 'string' && value.length <= 10_000 && !CONTROL.test(value)
   const name = (value: unknown) =>
     typeof value === 'string' && value.trim() !== '' && value.length <= 200 && !/[\n\t]/.test(value) && !CONTROL.test(value)
-  const plain = (value: unknown, where: string, required: string[], optional: string[] = []): value is Raw => {
+  /**
+   * A property the reader does not know, where it keeps one as written: a plain name that no object already has,
+   * with true or false, a finite number or a short text of one line.
+   */
+  const keptLook = (key: string, value: unknown) =>
+    /^[A-Za-z][A-Za-z0-9]{0,39}$/.test(key) &&
+    !(key in Object.prototype) &&
+    key !== 'prototype' &&
+    (bool(value) || (typeof value === 'number' && Number.isFinite(value)) || (typeof value === 'string' && value.length <= 200 && !/[\n\t]/.test(value) && !CONTROL.test(value) && !HIDDEN.test(value)))
+  /** An object with the keys it must have and those it may have; `keeps`: and up to 24 properties the reader does not know. */
+  const plain = (value: unknown, where: string, required: string[], optional: string[] = [], keeps = false): value is Raw => {
     if (typeof value !== 'object' || value === null || Array.isArray(value)) {
       found.push(`${where} is not an object`)
       return false
@@ -859,7 +872,9 @@ export function problems(doc: ArchDocument): string[] {
     check(Object.getPrototypeOf(value) === Object.prototype, `${where} has a strange prototype`)
     const keys = Object.keys(value)
     for (const key of required) check(keys.includes(key), `${where} lacks "${key}"`)
-    for (const key of keys) check(required.includes(key) || optional.includes(key), `${where} has an extra "${key}"`)
+    const extra = keys.filter((key) => !required.includes(key) && !optional.includes(key))
+    for (const key of extra) check(keeps && keptLook(key, (value as Raw)[key]), `${where} has an extra "${key}"`)
+    check(extra.length <= 24, `${where} keeps more than 24 properties nobody knows`)
     return true
   }
 
@@ -1190,7 +1205,7 @@ export function problems(doc: ArchDocument): string[] {
     const layerIds = new Set<string>()
     check(Array.isArray(d.layers) && d.layers.length >= 1 && d.layers.length <= 200, `${of}layer count`)
     for (const layer of Array.isArray(d.layers) ? d.layers : []) {
-      if (!plain(layer, `${of}layer`, ['id', 'name', 'visible', 'locked', 'color'], ['solid', 'outlineOnly'])) continue
+      if (!plain(layer, `${of}layer`, ['id', 'name', 'visible', 'locked', 'color'], ['solid', 'outlineOnly'], true)) continue
       // How solid its sheet is: above 0 and up to 1. A see-through sheet keeps no number.
       if ('solid' in layer) check(num(layer.solid, 0, 1) && layer.solid !== 0, `${of}layer ${layer.id} solid`)
       // Outline only: kept only when true, and never beside a number.
@@ -1229,7 +1244,7 @@ export function problems(doc: ArchDocument): string[] {
           check(num(node.size.width, 1, 1e5) && num(node.size.depth, 1, 1e5) && num(node.size.height, 0, 1e5), `${w} size values`)
         }
         check(num(node.rotation, -1e6, 1e6), `${w} rotation`)
-        if (plain(node.style, `${w} style`, ['fill', 'stroke', 'strokeWidth', 'textColor', 'fontSize', 'bold', 'italic', 'opacity'], ['markColor', 'font', 'iconMode'])) {
+        if (plain(node.style, `${w} style`, ['fill', 'stroke', 'strokeWidth', 'textColor', 'fontSize', 'bold', 'italic', 'opacity'], ['markColor', 'font', 'iconMode'], true)) {
           const s = node.style
           check(hex(s.fill), `${w} fill`)
           check(auto(s.stroke) && auto(s.textColor), `${w} stroke / text colour`)
@@ -1278,7 +1293,7 @@ export function problems(doc: ArchDocument): string[] {
       totals.connectors += Object.keys(d.edges).length
       for (const [key, edge] of Object.entries(d.edges)) {
         const w = `${of}connector ${key}`
-        if (!plain(edge, w, ['id', 'source', 'target', 'routing', 'label', 'style'], ['labelAlong', 'logic', 'flow', 'factory', 'waypoints', 'explainedBy', 'phase', 'until'])) continue
+        if (!plain(edge, w, ['id', 'source', 'target', 'routing', 'label', 'style'], ['labelAlong', 'logic', 'flow', 'factory', 'waypoints', 'explainedBy', 'phase', 'until'], true)) continue
         check(edge.id === key && id(key), `${w} id`)
         explains(edge, w)
         phased(edge, w)
@@ -1302,7 +1317,7 @@ export function problems(doc: ArchDocument): string[] {
         if ('labelAlong' in edge) check(num(edge.labelAlong, 0, 1), `${w} label place`)
         // What a loop says of itself: one of two words, and only on a connector from a shape to itself.
         if ('logic' in edge) check(['while', 'recursive'].includes(edge.logic as string) && edge.source.nodeId === edge.target.nodeId, `${w} logic`)
-        if (plain(edge.style, `${w} style`, ['color', 'width', 'dash', 'arrowStart', 'arrowEnd', 'opacity'])) {
+        if (plain(edge.style, `${w} style`, ['color', 'width', 'dash', 'arrowStart', 'arrowEnd', 'opacity'], [], true)) {
           const s = edge.style
           check(auto(s.color), `${w} colour`)
           check(num(s.width, 0.1, 100) && num(s.opacity, 0, 1), `${w} style numbers`)
@@ -1365,7 +1380,7 @@ export function problems(doc: ArchDocument): string[] {
 
   content(doc, '')
 
-  if (plain(doc.settings, 'settings', ['background', 'layerSpacing', 'showLayerPlanes', 'showGrid', 'showShadows', 'gridSize', 'snapToGrid', 'labelMode', 'shapeTheme', 'sim'], ['dimLevel'])) {
+  if (plain(doc.settings, 'settings', ['background', 'layerSpacing', 'showLayerPlanes', 'showGrid', 'showShadows', 'gridSize', 'snapToGrid', 'labelMode', 'shapeTheme', 'sim'], ['dimLevel'], true)) {
     const s = doc.settings
     if ('dimLevel' in s) check(num(s.dimLevel, 0.1, 0.9), 'the level of the step back')
     check(typeof s.shapeTheme === 'string' && THEME_ID.test(s.shapeTheme) && !(s.shapeTheme in Object.prototype), 'shape theme')

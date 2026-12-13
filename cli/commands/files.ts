@@ -111,7 +111,7 @@ async function addToDiagram(ctx: Context, bytes: Buffer, name: string, diagram: 
   })
   const added = applied.results.map((result) => sentence(resultLine(result)))
   const lines = [...(kept ? [kept.text] : [`Inside the diagram: ${show(inside)}, ${sizeWords(bytes.length)}`]), ...added, `${handle.describe()}${applied.revision === null ? '' : ` (revision ${applied.revision})`}`]
-  return { json: { ...(kept?.json ?? { name: inside, bytes: bytes.length }), ...identity(handle), revision: applied.revision, results: applied.results, warnings: applied.warnings }, text: lines.join('\n'), warnings: applied.warnings }
+  return { json: { ...(kept?.json ?? { name: inside, bytes: bytes.length }), ...identity(handle), revision: applied.revision, results: applied.results, warnings: applied.warnings, ...applied.kept }, text: lines.join('\n'), warnings: applied.warnings, kept: applied.kept }
 }
 
 async function list(ctx: Context) {

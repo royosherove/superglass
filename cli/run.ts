@@ -29,7 +29,7 @@ import { greet, versionCommand, versionSaid } from './commands/version'
 import { viewCommand } from './commands/view'
 import { EXIT, toCliError, UsageError } from './errors'
 import type { ExitCode } from './errors'
-import { jsonSaid } from './format'
+import { jsonSaid, keptSaid } from './format'
 import { commandName } from './host/installed'
 import { inLettersAlone } from './io'
 import type { Io } from './io'
@@ -229,6 +229,8 @@ export async function run(argv: readonly string[], streams: Io): Promise<ExitCod
     } else {
       io.out(outcome.text)
       for (const warning of outcome.warnings ?? []) io.err(`Warning: ${warning}`)
+      const kept = keptSaid(outcome.kept)
+      if (kept !== undefined) io.err(kept)
     }
     return outcome.exit ?? EXIT.ok
   } catch (error) {

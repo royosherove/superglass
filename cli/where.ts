@@ -9,12 +9,14 @@ import { showId } from '../src/api/fields'
 import { variableSet, variableValue, variableWritten } from '../src/api/variables.mjs'
 import { fileNameParts } from '../src/model/fileEnds'
 import { parseDocument, serializeDocument } from '../src/model/validate'
+import type { KeptNamed } from '../src/model/validate'
 import { NAME, TECH } from '../src/name.mjs'
 import type { ArchDocument } from '../src/model/types'
 import { ArchClient, defaultServerUrl } from './client'
 import type { Health } from './client'
 import { CliError, EXIT, toCliError, UsageError } from './errors'
 import { readDiagramFile, sameFolder, writeDiagramFile } from './files'
+import { keptAnswered } from './format'
 import { startedInHand } from './host/found'
 import { commandName } from './host/installed'
 import type { Io } from './io'
@@ -118,11 +120,15 @@ export interface ReadDiagram {
   revision: number | null
   /** Repairs the validator made on the way in. */
   warnings: string[]
+  /** The names of the properties the drawing holds that are kept without being known: the first of them, and how many there are. */
+  kept: KeptNamed
 }
 
 export interface AppliedDiagram {
   results: OpResult[]
   warnings: string[]
+  /** As `ReadDiagram.kept`. */
+  kept: KeptNamed
   revision: number | null
   summary: DocumentSummary
 }
@@ -148,8 +154,8 @@ export interface DiagramHandle {
   describe: () => string
   read: () => Promise<ReadDiagram>
   apply: (ops: readonly unknown[], options?: ApplyOptions) => Promise<AppliedDiagram>
-  /** What the check finds, and which diagrams it looked at: every one, or the one asked for. */
-  check: (asked?: CheckAsked) => Promise<CheckReport>
+  /** What the check finds, and which diagrams it looked at: every one, or the one asked for. With it `kept`, as `ReadDiagram.kept`: the check is asked of a drawing that may have been written by hand. */
+  check: (asked?: CheckAsked) => Promise<CheckReport & { kept: KeptNamed }>
   /** How the diagram will run as a factory: shapes with their numbers, connectors with their roles, what is left to fix with its fixes by name; or the part of it that was asked for. */
   factory: (asked?: FactoryAsked) => Promise<FactoryPart>
   /** Its scenarios: its own first, then the built-in ones. */
@@ -213,13 +219,16 @@ function serverHandle(client: ArchClient, written: string, workspace: string): D
     describe: () => `${showId(id.current())} on ${client.url}`,
     read: () => id.run(async (name) => {
       const fetched = await client.get(name)
-      return { document: fetched.document, revision: fetched.revision, warnings: fetched.warnings }
+      return { document: fetched.document, revision: fetched.revision, warnings: fetched.warnings, kept: keptAnswered(fetched) }
     }),
     apply: (ops, options = {}) => id.run(async (name) => {
       const applied = await client.applyOps(name, ops, options.ifRevision, options.dryRun)
-      return { results: applied.results, warnings: applied.warnings, revision: applied.revision, summary: applied.summary }
+      return { results: applied.results, warnings: applied.warnings, kept: keptAnswered(applied), revision: applied.revision, summary: applied.summary }
     }),
-    check: (asked) => id.run((name) => client.check(name, asked)),
+    check: (asked) => id.run(async (name) => {
+      const { keptProperties, keptPropertiesCount, ...checked } = await client.check(name, asked)
+      return { ...checked, kept: keptAnswered({ keptProperties, keptPropertiesCount }) }
+    }),
     factory: (asked = {}) => id.run((name) => client.factory(name, asked)),
     scenarios: () => id.run((name) => client.scenarios(name)),
     run: (request) => id.run((name) => client.run(name, request)),
@@ -253,16 +262,19 @@ function folderHandle(workspace: Workspace, written: string, cwd: string): Diagr
     // Revisions are counted by a running server. Here every command reads the file afresh, so there are none.
     read: () => id.run(async (name) => {
       const stored = await workspace.get(name)
-      return { document: stored.document, revision: null, warnings: stored.warnings }
+      return { document: stored.document, revision: null, warnings: stored.warnings, kept: keptAnswered(stored) }
     }),
     apply: async (ops, options = {}) => {
       noRevisions(options.ifRevision)
       return id.run(async (name) => {
         const applied = await workspace.applyOps(name, ops, { by: 'cli', dryRun: options.dryRun })
-        return { results: applied.results, warnings: applied.warnings, revision: null, summary: summarize(applied.document) }
+        return { results: applied.results, warnings: applied.warnings, kept: keptAnswered(applied), revision: null, summary: summarize(applied.document) }
       })
     },
-    check: (asked) => id.run((name) => workspace.check(name, asked)),
+    check: (asked) => id.run(async (name) => {
+      const { keptProperties, keptPropertiesCount, ...checked } = await workspace.check(name, asked)
+      return { ...checked, kept: keptAnswered({ keptProperties, keptPropertiesCount }) }
+    }),
     factory: (asked = {}) => id.run(async (name) => factoryReport((await workspace.get(name)).document, asked)),
     scenarios: () => id.run(async (name) => scenarioList((await workspace.get(name)).document)),
     run: (request) => id.run(async (name) => {
@@ -321,7 +333,7 @@ function fileHandle(file: string, cwd: string): DiagramHandle {
     read: async () => ({ ...(await readDiagramFile(file)), revision: null }),
     apply: async (ops, options = {}) => {
       noRevisions(options.ifRevision)
-      const { document, warnings } = await readDiagramFile(file)
+      const { document, warnings, kept } = await readDiagramFile(file)
       const applied = applyOps(document, ops)
       // Operations that changed nothing (a layout that left a tidy diagram alone) are not written, and not a step to undo.
       const changed = serializeDocument(applied.doc) !== serializeDocument(document)
@@ -331,9 +343,12 @@ function fileHandle(file: string, cwd: string): DiagramHandle {
         await remember(path.dirname(file), historyName(file), serializeDocument(document))
         await writeDiagramFile(file, applied.doc)
       }
-      return { results: applied.results, warnings: [...warnings, ...applied.warnings], revision: null, summary: summarize(applied.doc) }
+      return { results: applied.results, warnings: [...warnings, ...applied.warnings], kept, revision: null, summary: summarize(applied.doc) }
     },
-    check: async (asked) => checkReport((await readDiagramFile(file)).document, asked),
+    check: async (asked) => {
+      const { document, kept } = await readDiagramFile(file)
+      return { ...checkReport(document, asked), kept }
+    },
     factory: async (asked = {}) => factoryReport((await readDiagramFile(file)).document, asked),
     scenarios: async () => scenarioList((await readDiagramFile(file)).document),
     run: async (request) => {

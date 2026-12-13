@@ -302,9 +302,10 @@ Examples
       shown = listed.scenarios.find((scenario) => scenario.id === id)?.text.trimEnd() ?? ''
     }
     return {
-      json: { ...identity(handle), revision: applied.revision, results: applied.results, warnings: applied.warnings, ...(dryRun ? { dryRun: true } : {}) },
+      json: { ...identity(handle), revision: applied.revision, results: applied.results, warnings: applied.warnings, ...applied.kept, ...(dryRun ? { dryRun: true } : {}) },
       text: `${dryRun ? 'Dry run: nothing was changed. ' : ''}${line} in ${handle.describe()}.${told ? `\n\n${told}` : ''}${shown ? `\n\n${shown}` : ''}${!remove && !dryRun ? `\n\n${runItWith(diagram, name)}` : ''}`,
       warnings: applied.warnings.filter((warning) => shown === '' || !warning.startsWith('Scenario "')),
+      kept: applied.kept,
     }
   },
 }

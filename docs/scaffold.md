@@ -33,7 +33,7 @@ Written to /…/starter. The README's first paragraph says how to list the place
 | `--dry-run` | Writes nothing and makes no folder: the same head line and tree, then "A dry run: nothing was written." |
 | `--force` | Writes an earlier starter again ([Writing it again](#writing-it-again)). |
 | `--phase <name>` | On a drawing with phases, the drawing as of that phase, by the phase's name or id. |
-| `--json` | `{ out, files: [{ path, toWrite }], shapes, toWrite, written, kept, left, nowSaysElse, unwritable }`: `written` is a count, the other four are lists of paths. Never a file's text. A dry run adds `"dryRun": true`. |
+| `--json` | `{ out, files: [{ path, toWrite }], shapes, toWrite, written, kept, left, nowSaysElse, unwritable, keptProperties, keptPropertiesCount }`: `written` is a count, the next four are lists of paths, and `keptProperties` names the look properties of the drawing that this version does not know and keeps: the first 50, with the count of all in `keptPropertiesCount`. Never a file's text. A dry run adds `"dryRun": true`. |
 
 ## What the folder holds
 

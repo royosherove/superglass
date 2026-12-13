@@ -83,7 +83,7 @@ describe('saving where the browser can only download', () => {
     expect(downloads[0].name).toBe('Payments platform.superglass.json')
     const text = await downloads[0].text()
     expect(text).toBe(serializeDocument(doc))
-    expect(parseDocument(text)).toEqual({ doc, warnings: [], repairs: 0 })
+    expect(parseDocument(text)).toEqual({ doc, warnings: [], repairs: 0, kept: [] })
     expect(useDoc.getState().dirty).toBe(false)
     expect(toasts.all).toEqual([expect.objectContaining({ message: 'Downloaded “Payments platform.superglass.json”.', tone: 'success' })])
   })

@@ -17,6 +17,7 @@ import { commandHint, commandUnavailable } from '../meta'
 import { paletteRows } from '../palette/model'
 import type { PaletteItem } from '../palette/model'
 import { allCommands, installHotkeys, isEnabled, getCommand, runCommand } from '../registry'
+import { heldConnectorLook, heldShapeStyle } from '../styleOps'
 import { registerAllCommands } from './index'
 import { doc, edge, node, position, press, resetApp, select, toasts, ui } from './testkit'
 
@@ -659,6 +660,43 @@ describe('style', () => {
     undo()
     expect(node('b').style.fill).toBe('#2fc55e')
     expect(edge('bc').routing).toBe('orthogonal')
+  })
+
+  describe('with properties that this build does not know on the styles', () => {
+    // Laid past the types on the styles themselves, as a file of a newer build lays them.
+    beforeEach(() => {
+      useDoc.getState().apply((draft) => {
+        Object.assign(draft.nodes.a.style, { fromSource: 'march' })
+        Object.assign(draft.nodes.b.style, { glow: 0.4 })
+        Object.assign(draft.edges.ab.style, { fromSource: 'march' })
+        Object.assign(draft.edges.bc.style, { glow: 0.4 })
+      })
+      select(['a'], ['ab'])
+      press('Alt+Mod+C')
+      select(['b'], ['bc'])
+    })
+
+    it('the copied style of a shape carries none', () => {
+      expect(heldShapeStyle()).not.toHaveProperty('fromSource')
+      expect(heldShapeStyle()).toMatchObject({ fill: node('a').style.fill })
+    })
+
+    it('the copied style of a connector carries none', () => {
+      expect(heldConnectorLook()?.style).not.toHaveProperty('fromSource')
+      expect(heldConnectorLook()?.style).toMatchObject({ color: edge('ab').style.color })
+    })
+
+    it('a paste leaves the shape its own, and gives it none of the source', () => {
+      press('Alt+Mod+V')
+      expect(node('b').style).toEqual({ ...heldShapeStyle(), glow: 0.4 })
+      expect(node('a').style).toHaveProperty('fromSource', 'march')
+    })
+
+    it('a paste leaves the connector its own, and gives it none of the source', () => {
+      press('Alt+Mod+V')
+      expect(edge('bc').style).toEqual({ ...heldConnectorLook()?.style, glow: 0.4 })
+      expect(edge('ab').style).toHaveProperty('fromSource', 'march')
+    })
   })
 })
 

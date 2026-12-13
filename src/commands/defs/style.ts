@@ -2,6 +2,7 @@ import { becomeOutline } from '../../model/become'
 import { KINDS, LINE_COLORS, PALETTE } from '../../model/defaults'
 import { backgroundPatch, drawnFill } from '../../model/shapeColours'
 import type { AutoColor, EdgeItem, ID, NodeItem, ShapeKind } from '../../model/types'
+import { knownEdgeStyle, knownNodeStyle } from '../../model/validate'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { setEdgeRouting } from '../../ui/inspector/edits'
@@ -281,12 +282,13 @@ function pasteStyle(): void {
   useDoc.getState().apply((draft) => {
     for (const id of nodeIds) {
       const node = draft.nodes[id]
-      if (node && shape) node.style = { ...shape }
+      // The properties of the target that are kept without being known stay on it.
+      if (node && shape) node.style = knownNodeStyle(shape, node.style)
     }
     for (const id of edgeIds) {
       const edge = draft.edges[id]
       if (!edge || !connector) continue
-      edge.style = { ...connector.style }
+      edge.style = knownEdgeStyle(connector.style, edge.style)
       edge.routing = connector.routing
     }
   })

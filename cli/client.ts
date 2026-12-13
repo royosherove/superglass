@@ -139,6 +139,9 @@ export interface CreatedDiagram {
   revision: number
   modified: string
   warnings: string[]
+  /** As `FetchedDiagram.keptProperties`. */
+  keptProperties?: string[]
+  keptPropertiesCount?: number
   /** Present when ops were given: one entry per op. */
   results?: OpResult[]
   summary: DocumentSummary
@@ -152,6 +155,9 @@ export interface FetchedDiagram {
   revision: number
   modified: string
   warnings: string[]
+  /** The names of the properties the drawing holds that the server keeps without knowing them: the first 50, with the count of all in `keptPropertiesCount`. A server of an earlier version says none. */
+  keptProperties?: string[]
+  keptPropertiesCount?: number
   document: ArchDocument
 }
 
@@ -161,6 +167,9 @@ export interface AppliedOps {
   modified: string
   results: OpResult[]
   warnings: string[]
+  /** As `FetchedDiagram.keptProperties`. */
+  keptProperties?: string[]
+  keptPropertiesCount?: number
   summary: DocumentSummary
   /** True when the operations were only tried: nothing was saved and the revision is the one before them. */
   dryRun?: true
@@ -169,6 +178,9 @@ export interface AppliedOps {
 export interface CheckedDiagram extends CheckReport {
   id: string
   revision: number
+  /** As `FetchedDiagram.keptProperties`. */
+  keptProperties?: string[]
+  keptPropertiesCount?: number
   /** The check as text: a line that counts the findings, one line each, then the diagrams that were looked at. */
   text: string
 }
@@ -235,6 +247,9 @@ export interface DiagramOutline {
   revision: number
   outline: string
   summary: DocumentSummary
+  /** As `FetchedDiagram.keptProperties`. */
+  keptProperties?: string[]
+  keptPropertiesCount?: number
 }
 
 interface Answer {

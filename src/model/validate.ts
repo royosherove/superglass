@@ -140,7 +140,8 @@ import type {
  *
  * Nothing here trusts the input. Values are read as own properties of the objects in the file, one known field at
  * a time, and copied into fresh objects, so a hostile file can neither smuggle properties in nor reach
- * `Object.prototype`. The one value that is markup, the artwork a shape may carry as text, is never kept as it
+ * `Object.prototype`; a property that this build does not know stays only where `keptAsWritten` keeps it, a short
+ * plain value under a plain name. The one value that is markup, the artwork a shape may carry as text, is never kept as it
  * was written: it is read by the artwork parser and written out again from what that understood (see
  * `ArtworkTexts`).
  */
@@ -193,6 +194,13 @@ export const LIMITS = {
   phaseAbout: 200,
   /** Changes of one phase: as many as a what-if may hold. */
   phaseChanges: 40,
+  /**
+   * Properties that this build does not know and one object keeps as written (`keptAsWritten`): of too many, the
+   * first are kept. Then the characters in the name of one, and in its value when that is text.
+   */
+  keptProperties: 24,
+  keptName: 40,
+  keptText: 200,
   /** Warnings kept as text; `repairs` keeps counting past this. */
   warnings: 200,
 } as const
@@ -322,6 +330,27 @@ export interface ParsedDocument {
   warnings: string[]
   /** How many repairs were made. Equals `warnings.length` unless the file was so broken that the list was cut. */
   repairs: number
+  /**
+   * The names of the properties that this build does not know and kept as written (`keptAsWritten`), anywhere in
+   * the document: each name once, in the order of the names, and never a value. Keeping one is no repair and no
+   * warning; a door that prints the sentences of a reading names them in one line. Every name is here, however
+   * many: a door says them through `keptNamed`.
+   */
+  kept: string[]
+}
+
+/** How many of the names that a reading kept a door says, in a line or in the list of an answer: the first ones in their order. The rest are counted. */
+export const KEPT_NAMED = 50
+
+/** The names that a reading kept as a door says them: the first `KEPT_NAMED` in their order, and how many there are in all. */
+export interface KeptNamed {
+  keptProperties: string[]
+  keptPropertiesCount: number
+}
+
+/** `ParsedDocument.kept` as a door says it: what is said stays short, however many names a file holds. */
+export function keptNamed(kept: readonly string[]): KeptNamed {
+  return { keptProperties: kept.slice(0, KEPT_NAMED), keptPropertiesCount: kept.length }
 }
 
 /* ------------------------------------------------------------------ helpers */
@@ -344,13 +373,20 @@ function clip(text: string, length: number): string {
   return text.slice(0, last >= 0xd800 && last <= 0xdbff ? length - 1 : length)
 }
 
+/**
+ * What no sentence carries, and no text that is kept without being known: controls of both kinds, the separators
+ * that break a line, and every mark that no eye sees. Those are the format marks (a zero-width space or joiner, a
+ * byte-order mark, a mark that turns the direction of text, a tag character), the marks that a reader of text
+ * passes over (a soft hyphen, a filler, a variation selector) and the marks of private use. They are asked for
+ * by property, so that every mark of these kinds is among them. A sentence goes to a terminal and to an agent
+ * as it is. A label is not held to this: it keeps the text that a person wrote.
+ */
+const NEVER_SAID = /[\p{Cc}\p{Cf}\p{Co}\p{Default_Ignorable_Code_Point}\u2028\u2029]/gu
+
 /** A string quoted for a warning: short and on one line, whatever the file contained. */
 function quote(text: string): string {
   const short = text.length > 40 ? `${clip(text, 40)}…` : text
-  // Controls of both kinds, the separators that break a line, a zero-width space, a byte-order mark and every mark
-  // that turns the direction of text: a sentence goes to a terminal and to an agent as it is.
-  // oxlint-disable-next-line no-control-regex -- control characters are exactly what must not reach a message
-  return `"${short.replace(/[\u0000-\u001f\u007f-\u009f\u061c\u200b\u200e\u200f\u2028-\u202e\u2066-\u2069\ufeff]/g, ' ')}"`
+  return `"${short.replace(NEVER_SAID, ' ')}"`
 }
 
 /** A value named for a warning. */
@@ -380,6 +416,8 @@ class Report {
   repairs = 0
   /** How many of the repairs were no more than a property nobody knows being left out. */
   unknown = 0
+  /** The names of the properties nobody knows that were kept as written, each once. */
+  readonly kept = new Set<string>()
   /**
    * Which diagram is being read, in the words that follow the name of one of its items: nothing for the main
    * diagram, ` in diagram "g_orders"` for a diagram inside a shape. Ids are unique within one diagram only, so
@@ -549,13 +587,34 @@ const KIND_NAMES = Object.keys(KINDS) as ShapeKind[]
 const COMPASS_SIDES: ReadonlySet<AnchorSide> = new Set<AnchorSide>(['n', 's', 'e', 'w'])
 const INSIDE_SIDES: ReadonlyArray<InsidePlace['side']> = ['n', 's', 'e', 'w']
 
+/* ------------------------------------------------- properties nobody knows */
+
+/** The name of a property that is kept without being known: a letter, then letters and digits of the plain alphabet. */
+const KEPT_NAME = new RegExp(`^[A-Za-z][A-Za-z0-9]{0,${LIMITS.keptName - 1}}$`)
+
+/**
+ * What stays of a property that this build does not know, where one is kept at all (the style of a shape, the
+ * style of a connector, a connector, a layer and the settings of a drawing, in every diagram): its value as
+ * written, or undefined when it is left out. A newer build may write a look that this one cannot draw, and a drawing that passes through this one must not lose it. Kept are a plain name
+ * that no object already has, with true or false, a finite number, or a short text of one line that a sentence
+ * could carry as it is. A text is never shortened or cleaned into being kept: half a value is a wrong value. The
+ * reader and the writer both ask here, so a file gives back exactly what is in memory.
+ */
+function keptAsWritten(name: string, value: unknown): string | number | boolean | undefined {
+  if (!KEPT_NAME.test(name) || isTakenName(name)) return undefined
+  if (typeof value === 'boolean') return value
+  if (typeof value === 'number') return Number.isFinite(value) ? asWritten(value) : undefined
+  if (typeof value !== 'string' || value.length > LIMITS.keptText) return undefined
+  return cleanText(value, 'line') === value && value.search(NEVER_SAID) < 0 ? value : undefined
+}
+
 /* ------------------------------------------------------------------- reader */
 
 /**
  * Reads the fields of one object from the file.
  *
  * It remembers which keys were asked for, so `finish()` can report the ones nobody asked for (unknown properties
- * are dropped), and it gathers the names of absent fields so an item with five of them missing produces one
+ * are dropped, but for those that `finish` is handed an object to keep on), and it gathers the names of absent fields so an item with five of them missing produces one
  * warning rather than five. A reader made with `raw === null` stands in for an object that was absent or not an
  * object at all: every field quietly takes its default, because the absence itself was already reported.
  */
@@ -664,12 +723,26 @@ class Reader {
     return new Reader(this.report, this.where, noun, value, `${this.prefix}${key}.`, this.absent)
   }
 
-  /** Call when every field has been read: reports unknown properties and, for a whole item, its missing fields. */
-  finish(): void {
+  /**
+   * Call when every field has been read: reports unknown properties and, for a whole item, its missing fields.
+   * Handed the object that was built from this one (`keeper`), it lays on it, under its own name, each property
+   * nobody asked for that `keptAsWritten` keeps, the first `LIMITS.keptProperties` of them: that is no repair
+   * and no warning, and its name is noted (`ParsedDocument.kept`). Every other one is reported as ever.
+   */
+  finish(keeper?: object): void {
     if (!this.raw) return
+    let room = keeper === undefined ? 0 : LIMITS.keptProperties
     for (const key of Object.keys(this.raw)) {
       if (this.known.includes(key)) continue
-      this.report.unknownProperty(this.noun, key)
+      const kept = room > 0 ? keptAsWritten(key, this.raw[key]) : undefined
+      if (kept === undefined) {
+        this.report.unknownProperty(this.noun, key)
+        continue
+      }
+      // The types of the model stay closed: a property that has no name here is laid past them, in this one place.
+      ;(keeper as Raw)[key] = kept
+      this.report.kept.add(key)
+      room--
     }
     if (this.prefix === '' && this.absent.length > 0) this.warn(`filled in the missing ${listOf(this.absent)}.`)
   }
@@ -1247,7 +1320,7 @@ function buildLayer(report: Report, raw: Raw, id: ID, index: number): Layer {
   // never beside a number: a file that says both is read as its number (`sheetKept`), which is what every build
   // from before that field draws from the same file, so one file reads one way everywhere.
   keepSheet(layer, { solid: r.optional('solid', number(0, 1)), outlineOnly: r.optional('outlineOnly', boolean) || undefined })
-  r.finish()
+  r.finish(layer)
   return layer
 }
 
@@ -1410,7 +1483,7 @@ function buildNode(
 
   position.finish()
   size?.finish()
-  style?.finish()
+  style?.finish(node.style)
   r.finish()
   return node
 }
@@ -1574,8 +1647,8 @@ function buildEdge(report: Report, raw: Raw, id: ID, resolveNode: Resolve, kinds
   if (shows !== undefined) edge.explainedBy = shows
   readItemPhases(r, edge)
 
-  style.finish()
-  r.finish()
+  style.finish(edge.style)
+  r.finish(edge)
   return edge
 }
 
@@ -1656,9 +1729,9 @@ function buildSettings(report: Report, top: Reader): DocSettings {
     showCounters: s.required('showCounters', boolean, d.sim.showCounters),
   }
   s.finish()
-  r.finish()
   const settings: DocSettings = { background, layerSpacing, showLayerPlanes, showGrid, showShadows, gridSize, snapToGrid, labelMode, shapeTheme, sim }
   if (typeof dimLevel === 'number') settings.dimLevel = dimLevel
+  r.finish(settings)
   return settings
 }
 
@@ -3193,7 +3266,7 @@ function parse(input: unknown): ParsedDocument {
   if (factory && ownKinds) doc.factory = buildFactory(report, factory, ownKinds.kinds, pointing)
   cleanPhases(doc, phases, (note) => report.add(note), (where, entry) => buildChange(report, where, entry, pointing))
   const shown = withShownExplanations(report, doc, explanations.read)
-  return { doc: shown, warnings: report.warnings, repairs: report.repairs }
+  return { doc: shown, warnings: report.warnings, repairs: report.repairs, kept: [...report.kept].sort() }
 }
 
 /**
@@ -3822,6 +3895,47 @@ function ordered<T>(source: T, keys: readonly (keyof NonNullable<T>)[]): T {
   return out
 }
 
+/**
+ * `ordered`, for an object that keeps properties this build does not know (see `keptAsWritten`): after the listed
+ * keys come those that are kept, by name, so that one document gives one text whatever order its properties were
+ * set in, and no more of them than a file keeps. Whatever else is on the object is not written.
+ */
+function orderedKeeping<T>(source: T, keys: readonly (keyof NonNullable<T>)[]): T {
+  const out = ordered(source, keys)
+  if (typeof source !== 'object' || source === null) return out
+  const known: readonly PropertyKey[] = keys
+  let kept: [name: string, value: unknown][] | undefined
+  // Walked in place, with no list made: nearly every object holds the listed keys and nothing else.
+  for (const name in source) {
+    if (known.includes(name) || !Object.hasOwn(source, name)) continue
+    const value = keptAsWritten(name, (source as Raw)[name])
+    if (value !== undefined) (kept ??= []).push([name, value])
+  }
+  if (kept === undefined) return out
+  kept.sort(([a], [b]) => (a < b ? -1 : 1))
+  return Object.assign(out as object, Object.fromEntries(kept.slice(0, LIMITS.keptProperties))) as T
+}
+
+/**
+ * The look of a shape as another shape takes it (a copied style, a new shape made like its source): every
+ * property of `from` that this build knows, and no other. A property that is kept without being known stays on
+ * the object that the file gave it to: none travels with a look, and those of `own`, the style that the look
+ * is laid over, stay.
+ */
+export function knownNodeStyle(from: NodeStyle, own?: NodeStyle): NodeStyle {
+  return knownLook(from, own, NODE_STYLE_KEYS)
+}
+
+/** `knownNodeStyle`, for the style of a connector. */
+export function knownEdgeStyle(from: EdgeStyle, own?: EdgeStyle): EdgeStyle {
+  return knownLook(from, own, EDGE_STYLE_KEYS)
+}
+
+function knownLook<T extends object>(from: T, own: T | undefined, keys: readonly (keyof T)[]): T {
+  const known: readonly PropertyKey[] = keys
+  return Object.assign(ordered(from, keys), Object.fromEntries(Object.entries(own ?? {}).filter(([name]) => !known.includes(name))))
+}
+
 function each<T>(list: T[], order: (item: T) => T): T[] {
   return Array.isArray(list) ? list.map(order) : list
 }
@@ -3838,7 +3952,7 @@ function orderedNode(node: NodeItem): NodeItem {
   if (typeof out !== 'object' || out === null) return out
   out.position = ordered(out.position, VEC2_KEYS)
   out.size = ordered(out.size, SIZE_KEYS)
-  out.style = ordered(out.style, NODE_STYLE_KEYS)
+  out.style = orderedKeeping(out.style, NODE_STYLE_KEYS)
   if (out.sim !== undefined) out.sim = ordered(out.sim, NODE_SIM_KEYS)
   if (out.factory !== undefined) out.factory = ordered(out.factory, NODE_FACTORY_KEYS)
   if (out.mark !== undefined) out.mark = ordered(out.mark, WORK_MARK_KEYS)
@@ -3853,11 +3967,11 @@ function orderedEnd(end: EdgeEnd): EdgeEnd {
 }
 
 function orderedEdge(edge: EdgeItem): EdgeItem {
-  const out = ordered(edge, EDGE_KEYS)
+  const out = orderedKeeping(edge, EDGE_KEYS)
   if (typeof out !== 'object' || out === null) return out
   out.source = orderedEnd(out.source)
   out.target = orderedEnd(out.target)
-  out.style = ordered(out.style, EDGE_STYLE_KEYS)
+  out.style = orderedKeeping(out.style, EDGE_STYLE_KEYS)
   if (out.flow !== undefined) out.flow = ordered(out.flow, EDGE_FLOW_KEYS)
   if (out.factory !== undefined) out.factory = ordered(out.factory, EDGE_FACTORY_KEYS)
   if (out.waypoints !== undefined) out.waypoints = each(out.waypoints, (point) => ordered(point, VEC2_KEYS))
@@ -3875,7 +3989,7 @@ function orderedView(view: SavedView): SavedView {
 
 /** Puts the content of a diagram in order, in place: `out` is a copy that `ordered` has just made. */
 function orderContent(out: DiagramContent): void {
-  out.layers = each(out.layers, (layer) => ordered(layer, LAYER_KEYS))
+  out.layers = each(out.layers, (layer) => orderedKeeping(layer, LAYER_KEYS))
   out.views = each(out.views, orderedView)
   out.nodes = eachValue(out.nodes, orderedNode)
   out.edges = eachValue(out.edges, orderedEdge)
@@ -4019,7 +4133,7 @@ function orderedPhase(phase: Phase): Phase {
 
 function orderedDocument(doc: SavedDocument): SavedDocument {
   const out = ordered(doc, DOCUMENT_KEYS)
-  out.settings = ordered(out.settings, SETTINGS_KEYS)
+  out.settings = orderedKeeping(out.settings, SETTINGS_KEYS)
   if (typeof out.settings === 'object' && out.settings !== null) out.settings.sim = ordered(out.settings.sim, SIM_SETTINGS_KEYS)
   if (out.factory !== undefined) out.factory = orderedFactory(out.factory)
   if (out.explanations !== undefined) out.explanations = eachValue(out.explanations, orderedExplanation)

@@ -2,6 +2,7 @@ import path from 'node:path'
 import { pathPart, phaseAsked, scaffoldOf, scaffoldRefused, scaffoldSays } from '../../src/api/scaffold'
 import type { Scaffold } from '../../src/api/scaffold'
 import { filesSaid } from '../../src/api/scaffold/words'
+import type { KeptNamed } from '../../src/model/validate'
 import { NAME as PRODUCT_NAME, TECH } from '../../src/name.mjs'
 import { flag, text } from '../args'
 import { DIAGRAM_ARGUMENT, GLOBAL_HELP } from '../command'
@@ -42,12 +43,14 @@ function unwritableLines({ unwritable }: StarterWritten): string[] {
   return [`Could not be written: ${named(unwritable)}. See that each can be written (a file may be read-only, or a file may stand where a folder belongs), then use --force again.`]
 }
 
-function outcome(scaffold: Scaffold, out: string, done: StarterWritten | null, again: boolean): Outcome {
+/** `keptLook`: the names of the properties the drawing keeps without knowing them, which the starter's copy of the drawing holds too. */
+function outcome(scaffold: Scaffold, out: string, done: StarterWritten | null, again: boolean, keptLook: KeptNamed): Outcome {
   const { written, kept, left, nowSaysElse, unwritable } = done ?? NOTHING_WRITTEN
   const last = done === null ? ['A dry run: nothing was written.'] : [...(again ? againLines(done) : []), ...unwritableLines(done), `Written to ${out}. The README's first paragraph says how to list the places.`]
   return {
-    json: { out, files: scaffold.files.map(({ path: file, toWrite }) => ({ path: file, toWrite })), shapes: scaffold.shapes, toWrite: scaffold.toWrite, written: written.length, kept, left, nowSaysElse, unwritable, ...(done === null ? { dryRun: true } : {}) },
+    json: { out, files: scaffold.files.map(({ path: file, toWrite }) => ({ path: file, toWrite })), shapes: scaffold.shapes, toWrite: scaffold.toWrite, written: written.length, kept, left, nowSaysElse, unwritable, ...keptLook, ...(done === null ? { dryRun: true } : {}) },
     text: [...scaffoldSays(scaffold), '', ...last].join('\n'),
+    kept: keptLook,
   }
 }
 
@@ -89,7 +92,7 @@ Examples
   positionals: [1, 1],
   run: async (ctx, args) => {
     const handle = await openDiagram(args.positionals[0], ctx.globals, ctx.io)
-    const { document } = await handle.read()
+    const { document, kept } = await handle.read()
     const refused = scaffoldRefused(document)
     if (refused !== null) throw new CliError(refused, EXIT.refused)
     const word = text(args, 'phase')
@@ -102,8 +105,8 @@ Examples
     // A starter that the folder holds keeps the names that it was made with: the maker is told them.
     const names = await starterNamesIn(out)
     const scaffold = names === null ? fresh : scaffoldOf(document, { phase: phase?.phase, names })
-    if (flag(args, 'dry-run')) return outcome(scaffold, out, null, false)
+    if (flag(args, 'dry-run')) return outcome(scaffold, out, null, false, kept)
     const force = flag(args, 'force') === true
-    return outcome(scaffold, out, await writeStarter(out, scaffold.files, force), force)
+    return outcome(scaffold, out, await writeStarter(out, scaffold.files, force), force, kept)
   },
 }

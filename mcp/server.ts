@@ -11,7 +11,7 @@ import type { ArchClient, CheckedDiagram, FetchedDiagram } from '../cli/client'
 import { findPack, listPacks, selectCatalogue } from '../cli/commands/catalogue'
 import { isNone, scenarioActions } from '../cli/commands/view'
 import { writeOutput } from '../cli/files'
-import { bytes as sizeOf, counts, noSuchStep } from '../cli/format'
+import { bytes as sizeOf, counts, keptSaid, noSuchStep } from '../cli/format'
 import { pathSaid } from '../cli/pathSaid'
 import { packageVersion } from '../cli/paths'
 import { isReadAsInstructions } from '../cli/readAsInstructions'
@@ -47,7 +47,7 @@ import { PARTS_LIKE } from '../src/solid/words'
 import type { Backend, Connection } from './backend'
 import { changesPart, forChat, partAnswer } from './chat'
 import { addedViewNamed, registerExtensionTools } from './extend'
-import { appliedText, catalogueText, colourText, diagramListText, outlineDescription, packsText, packText, pictureOfText, themeText, workOfPictureText } from './text'
+import { appliedText, catalogueText, colourText, diagramListText, outlineDescription, packsText, packText, pictureOfText, themeText, withKept, workOfPictureText } from './text'
 import { readEveryScheme, sayUnknownKeysShort, sayUnknownNamesShort } from './unknownNames'
 
 /**
@@ -505,7 +505,7 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
     {
       title: 'Read a diagram',
       description:
-        'Read a diagram. Returns a compact text outline by default: the phases of a drawing that has them, each by its id and name, then the layers from the top down, each shape with its id, label, [concept, kind] and position, the connectors that leave it, and on a shape or a connector that is not there in every phase the id of the phase it comes in with or is gone from, then the diagrams inside shapes, then its scenarios with their numbered steps, then its decisions with their tags. Every id in the outline can be used in an operation, but a phase\'s: run_scenario takes that one as "phase". Read the outline before changing a diagram you did not just make. Ask for "json" only when you need the whole document: it is large.',
+        'Read a diagram. Returns a compact text outline by default: the phases of a drawing that has them, each by its id and name, then the layers from the top down, each shape with its id, label, [concept, kind] and position, the connectors that leave it, and on a shape or a connector that is not there in every phase the id of the phase it comes in with or is gone from, then the diagrams inside shapes, then its scenarios with their numbered steps, then its decisions with their tags. Every id in the outline can be used in an operation, but a phase\'s: run_scenario takes that one as "phase". Read the outline before changing a diagram you did not just make. Ask for "json" only when you need the whole document: it is large. Where the diagram holds look properties that this version does not know and keeps, a last line names the first 50 of them and counts the rest.',
       inputSchema: z.strictObject({
         id: diagramId,
         format: z.enum(['outline', 'json']).optional().describe(`"outline" (default): the diagram as text. "json": the full ${NAME.display} document.`),
@@ -514,12 +514,14 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
     },
     async ({ id, format }) =>
       onDiagram(id, async (client, name) => {
+        // The properties the drawing keeps without knowing them, by name: said last, as every changing tool says them.
         if (format === 'json') {
           const fetched = await client.get(name)
-          return say(`${showId(fetched.id)} at revision ${fetched.revision}, as ${NAME.withArticle} document:`, JSON.stringify(fetched.document))
+          const kept = keptSaid(fetched)
+          return say(`${showId(fetched.id)} at revision ${fetched.revision}, as ${NAME.withArticle} document:`, JSON.stringify(fetched.document), ...(kept === undefined ? [] : [kept]))
         }
         const read = await client.outline(name)
-        return say(`${read.outline}\n(id ${showId(read.id)}, revision ${read.revision})`)
+        return say(withKept(`${read.outline}\n(id ${showId(read.id)}, revision ${read.revision})`, read))
       }),
   )
 
@@ -1053,12 +1055,15 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
         const applied = await client.applyOps(name, [{ op: 'setScenario', ...fields, ...(diagram === undefined ? {} : { diagram }) }])
         const made = applied.results[0]
         const head = [`${made?.created === false ? 'Changed' : 'Made'} scenario ${made?.id ?? ''} in ${showId(applied.id)} (now at revision ${applied.revision}).`, '', ...(made?.say ? [made.say, ''] : [])]
-        if (options.chat && changesPart(fields)) return say(partAnswer(head, applied.warnings))
+        // The properties the drawing keeps without knowing them, by name: said last, as every changing tool says them.
+        const kept = keptSaid(applied)
+        if (options.chat && changesPart(fields)) return say([partAnswer(head, applied.warnings), ...(kept === undefined ? [] : ['', kept])].join('\n'))
         const listed = await client.scenarios(name)
         const scenario = listed.scenarios.find((entry) => entry.id === made?.id)
         const lines = [...head, (scenario?.text ?? '').trimEnd()]
         const other = applied.warnings.filter((warning) => !warning.startsWith('Scenario "'))
         if (other.length > 0) lines.push('', 'Warnings:', ...other.map((warning) => `- ${warning}`))
+        if (kept !== undefined) lines.push('', kept)
         lines.push('', 'Run it with run_scenario and read the scorecard.')
         return say(lines.join('\n'))
       }),
@@ -1242,14 +1247,18 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
     {
       title: 'Check the picture',
       description:
-        'Say in words what is wrong with how a diagram is drawn: shapes that overlap, a connector that runs through a shape or along another connector (the picture then shows a relationship that is not in the diagram), a connector that loops over itself (it doubles back, crosses itself or goes round its own end: named with the operation that straightens it), a connector label lying on a shape, a zone with nothing in it, a label the app cannot fit on its shape even at its smallest letters. It measures the routes the app draws, so it sees what a small screenshot hides. The answer ends with what was checked: the main diagram and each diagram inside a shape, with what was found in each. It is of the drawing as the document draws it. Use it after layout_diagram and after moving things by hand, until it finds nothing.',
+        'Say in words what is wrong with how a diagram is drawn: shapes that overlap, a connector that runs through a shape or along another connector (the picture then shows a relationship that is not in the diagram), a connector that loops over itself (it doubles back, crosses itself or goes round its own end: named with the operation that straightens it), a connector label lying on a shape, a zone with nothing in it, a label the app cannot fit on its shape even at its smallest letters. It measures the routes the app draws, so it sees what a small screenshot hides. The answer ends with what was checked: the main diagram and each diagram inside a shape, with what was found in each. Where the drawing holds look properties that this version does not know and keeps, a last line names the first 50 of them and counts the rest: they are no finding. It is of the drawing as the document draws it. Use it after layout_diagram and after moving things by hand, until it finds nothing.',
       inputSchema: z.strictObject({
         id: diagramId,
         diagram: z.string().min(1).max(200).optional().describe('Check one diagram alone: "main", or a diagram inside a shape by its id ("g1") or its name. The answer then says which diagrams were not checked. Leave out to check them all.'),
       }),
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
-    async ({ id, diagram }) => onDiagram(id, async (client, name) => say((await client.check(name, diagram === undefined ? {} : { diagram })).text.trimEnd())),
+    async ({ id, diagram }) =>
+      onDiagram(id, async (client, name) => {
+        const checked = await client.check(name, diagram === undefined ? {} : { diagram })
+        return say(withKept(checked.text.trimEnd(), checked))
+      }),
   )
 
   server.registerTool(

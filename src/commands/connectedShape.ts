@@ -6,6 +6,7 @@ import type { Rect2 } from '../model/geometry'
 import { layerById, layerIndex } from '../model/layers'
 import { shapeThemeOf } from '../model/themes'
 import type { AnchorSide, ArchDocument, EdgeItem, ID, NodeItem, Vec2 } from '../model/types'
+import { knownEdgeStyle, knownNodeStyle } from '../model/validate'
 import { captionBlock, nameRoom } from '../scene/nodes/labelLayout'
 import { useDoc } from '../store/docStore'
 import { useUI } from '../store/uiStore'
@@ -40,7 +41,7 @@ function shapeLike(source: NodeItem, layerId: ID, at: Vec2): NodeItem {
     lift: source.lift,
     rotation: source.rotation,
     size: { ...source.size },
-    style: { ...source.style },
+    style: knownNodeStyle(source.style),
     label: concept?.label ?? KINDS[source.kind].label,
   })
   if (concept) node.concept = concept.id
@@ -282,7 +283,7 @@ export function addJoinedShape(joined: JoinedShape): ID | null {
     const edge = createEdge({
       ...(joined.leadsIn ? { source: node.id, target: source.id, sourceSide: targetSide, targetSide: sourceSide } : { source: source.id, target: node.id, sourceSide, targetSide }),
       routing: like?.routing,
-      style: like ? { ...like.style } : undefined,
+      style: like ? knownEdgeStyle(like.style) : undefined,
       phase,
     })
     const withShape = { ...doc, nodes: { ...doc.nodes, [node.id]: node } }

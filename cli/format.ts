@@ -1,5 +1,7 @@
 import type { DocumentSummary, OpResult } from '../src/api'
 import { showLines } from '../src/api/fields'
+import { KEPT_NAMED } from '../src/model/validate'
+import type { KeptNamed } from '../src/model/validate'
 
 /** Wording shared by the commands' plain-text output. */
 
@@ -25,6 +27,36 @@ export function jsonSaid(value: unknown, indent?: number): string {
 
 export function plural(count: number, one: string): string {
   return `${count} ${one}${count === 1 ? '' : 's'}`
+}
+
+/** A name as the reader keeps one: only such a name is said, wherever the list came from. */
+const KEPT_NAME = /^[A-Za-z][A-Za-z0-9]{0,39}$/
+
+/**
+ * What an answer says of the properties a reading kept, held to the bound of `keptNamed` wherever it came from:
+ * the first `KEPT_NAMED` names, and how many there are in all. A server of an earlier version says no list, or
+ * every name and no count: the names are then counted. A count that is no whole number, or less than the names
+ * that stand there, is not believed.
+ */
+export function keptAnswered(answer: { keptProperties?: readonly string[]; keptPropertiesCount?: number } | undefined): KeptNamed {
+  const names = Array.isArray(answer?.keptProperties) ? answer.keptProperties : []
+  const count = answer?.keptPropertiesCount
+  return { keptProperties: names.slice(0, KEPT_NAMED), keptPropertiesCount: typeof count === 'number' && Number.isSafeInteger(count) && count > names.length ? count : names.length }
+}
+
+/**
+ * The one line that names the properties a reading kept without knowing them: by name, never by value. It is
+ * no warning: the drawing is sound, and each property is written back by its value. It names the first
+ * `KEPT_NAMED` in their order and says how many more there are. Nothing where none was kept.
+ */
+export function keptSaid(kept: { keptProperties?: readonly string[]; keptPropertiesCount?: number } | undefined): string | undefined {
+  const { keptProperties, keptPropertiesCount } = keptAnswered(kept)
+  const names = keptProperties.filter((name) => typeof name === 'string' && KEPT_NAME.test(name))
+  if (names.length === 0) return undefined
+  // A name that is not said is not counted either.
+  const all = keptPropertiesCount - (keptProperties.length - names.length)
+  const more = all - names.length
+  return `Kept ${all.toLocaleString('en-US')} ${all === 1 ? 'property' : 'properties'} this copy does not know: ${names.join(', ')}${more > 0 ? ` and ${more.toLocaleString('en-US')} more` : ''}.`
 }
 
 /** Columns padded to line up; the last column is left ragged. */

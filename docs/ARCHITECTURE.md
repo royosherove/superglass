@@ -55,8 +55,15 @@ those of the diagram that is open on the stage. A shape, a connector and the doc
 `factory`: what the shape does and what the connector is in a run, and the document's scenarios.
 
 - **A file** is the whole document as JSON. `parseDocument` of `src/model/validate.ts` reads what comes from
-  outside: it repairs what it can and refuses what is no document. `serializeDocument` writes the same text
-  for the same document.
+  outside: it repairs what it can and refuses what is no document. From this version on it keeps a property that
+  it does not know on the style of a shape or of a connector, on a connector, on a layer and in the settings: a
+  short text of one line, free of marks that no person sees, a number or true or false, under a name of letters
+  and digits that begins with a letter (`LIMITS` has the bounds). What comes back is the value:
+  `serializeDocument` writes it as it writes every value, after the properties that it knows and in the order of
+  the names. `parseDocument` answers the names of what it kept (`kept`), and the command line says the first 50
+  of them in one line (with `--json`: in the list `keptProperties`) and counts the rest (`keptNamed`) when it
+  shows such a drawing, checks it, applies operations to it or makes a starter repository from it.
+  `serializeDocument` writes the same text for the same document.
 - **A program** changes a document by a list of operations: `applyOps(doc, ops)` of `src/api/ops.ts` applies
   all of them or none, and leaves the document that it was handed as it was.
 - **The page** changes it through the actions of `useDoc` (`src/store/docStore.ts`), which keeps the undo

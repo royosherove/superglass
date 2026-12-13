@@ -94,9 +94,12 @@ A value that starts with a dash needs `=`: `--label=-x`. Negative coordinates wo
 that cannot be applied, an id that is taken, a stale `--if-revision`) · 5 something needed is missing (no server,
 app not built, no Chromium).
 
-**`--json` shapes.** Changing commands print `{ id | file, server?, revision, results, warnings, summary }`, where
+**`--json` shapes.** Changing commands print `{ id | file, server?, revision, results, warnings, keptProperties, keptPropertiesCount, summary }`, where
 `results` has one entry per operation with the ids it made (`{ "op": "addShape", "id": "n3", "position": { "x": 240,
 "z": 0 } }`) and `summary` is `{ name, layers, shapes, connectors, views, subDiagrams, totalShapes, totalConnectors }`.
+`keptProperties` names the look properties in the drawing that this version does not know and keeps by value
+(a number written `2.0` comes back `2`): the first 50, with the count of all in `keptPropertiesCount`. `show`,
+`outline`, `check` and `scaffold` print the two keys too.
 A failure prints `{ "error": "…", "exit": 4, "opIndex": 1 }` on standard error.
 
 ---

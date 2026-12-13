@@ -83,8 +83,8 @@ describe('superglass scaffold', () => {
 
   it('answers --json with paths and counts and never a text', async () => {
     const json = (await scaffold(await saved(example(), 'json'), '--out', './as-json', '--json')).json()
-    expect(Object.keys(json)).toEqual(['out', 'files', 'shapes', 'toWrite', 'written', 'kept', 'left', 'nowSaysElse', 'unwritable'])
-    expect(json).toMatchObject({ out: path.join(root, 'as-json'), shapes: 78, toWrite: 128, written: 45, kept: [], left: [] })
+    expect(Object.keys(json)).toEqual(['out', 'files', 'shapes', 'toWrite', 'written', 'kept', 'left', 'nowSaysElse', 'unwritable', 'keptProperties', 'keptPropertiesCount'])
+    expect(json).toMatchObject({ out: path.join(root, 'as-json'), shapes: 78, toWrite: 128, written: 45, kept: [], left: [], keptProperties: [], keptPropertiesCount: 0 })
     expect(json.files).toHaveLength(46)
     expect(json.files[0]).toEqual({ path: 'README.md', toWrite: 0 })
     expect(JSON.stringify(json)).not.toContain('TO WRITE')
