@@ -2856,9 +2856,10 @@ the commit and what it said of each pack: 8 answers at the most, each for 10 min
   `about`, `release`, `shapes` and `icons` as counts, `samples`, `left`, `notes`, `faults`, and `author`,
   `license`, `use` and `together` where the pack says them), with `does`: `install`; `replace`, with
   `replaces`, the id of the pack that stands under that name; `same`, where the pack is installed as it is;
-  or `left-out`, with `why` in one sentence. No field holds a file of a pack: no path and no picture, and of
-  a shape only the id and the name of a sample. `word` is a random word of 22 letters that names this answer
-  in the second request.
+  or `left-out`, with `why` in one sentence. A pack whose id a pack of Superglass also has is left out here;
+  `superglass pack install` installs it beside that one. No field holds a file of a pack: no path and no
+  picture, and of a shape only the id and the name of a sample. `word` is a random word of 22 letters that
+  names this answer in the second request.
 
 **The second request** is `{ "word": "...", "write": [{ "id": "uml", "does": "install" }] }` and no other
 field. `word` is the word of a first answer. `write` lists 1 to 12 packs of that answer, each once, with
@@ -2867,8 +2868,9 @@ its `id` and with `does` as the answer said it: `install` or `replace`. A pack t
 zip file of the commit that the first answer showed, looks at the folder again and installs the packs named,
 one after another, as `superglass pack install` does. It installs only if an install would still do with
 every pack named what the first answer said. If one differs (it was installed meanwhile, another pack now
-stands under its name, the folder no longer holds it), no pack is installed. A pack that is replaced is
-moved to `packs/.removed/`, not deleted. A word is good for one install.
+stands under its name, the folder no longer holds it, its files are not those of the first answer), no pack
+is installed. A pack that is replaced is moved to `packs/.removed/`, not deleted. A word is good for one
+install.
 
 - `200 { "from", "folder", "commit", "into", "installed", "replaced", "notInstalled" }`: every pack named
   was installed. `from`, `folder`, `commit` and `into` are those of the first answer. `installed` lists the

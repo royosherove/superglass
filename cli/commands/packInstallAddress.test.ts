@@ -684,14 +684,18 @@ describe('superglass pack install <address>', () => {
     expect([ran.code, ran.said[1].split('\n').at(-1), packsIn(workspace)]).toEqual([EXIT.ok, `  ${NAME.display} comes with a pack "cloud" of its own. This one is installed beside it, in packs/, and changes nothing of it.`, ['cloud']])
   })
 
-  it('gives one example in its help, docs/cli.md, the README and the changelog: the folder uml of the repository of extra shapes, which it installs', async () => {
+  it('gives one example in its help, docs/cli.md and the README: the folder uml of the repository of extra shapes, which it installs; the changelog gives it too, and beside it only other folders of that repository', async () => {
     const { repository } = JSON.parse(fs.readFileSync(path.join(CHECKOUT, 'package.json'), 'utf8')) as { repository: { url: string } }
     const [owner, repo] = repository.url.replace(/\.git$/, '').split('/').slice(-2)
     const pages = [packCommands[0].help, ...['docs/cli.md', 'README.md', 'docs/changelog.md'].map((page) => fs.readFileSync(path.join(CHECKOUT, page), 'utf8'))]
     // Every address that a page hands to the command: what follows it and begins with a letter or a digit.
     const examples = pages.map((page) => [...new Set([...page.matchAll(/pack install ([A-Za-z0-9][^\s`]*)/g)].map(([, address]) => address))])
     const [[example]] = examples
-    expect(examples).toEqual(pages.map(() => [example]))
+    // The changelog is a history: a row of a later pack names that pack's folder of the same repository.
+    const changelog = examples.at(-1) ?? []
+    expect(examples.slice(0, -1)).toEqual(pages.slice(0, -1).map(() => [example]))
+    expect(changelog).toContain(example)
+    for (const address of changelog) expect(readPackAddresses([address])).toMatchObject({ owner, repo: `${repo}-extra-shapes`, ref: null, folders: [expect.any(String)] })
     expect(readPackAddresses([example])).toMatchObject({ owner, repo: `${repo}-extra-shapes`, ref: null, folders: ['uml'] })
 
     // The repository that every row is served holds a folder of that name.

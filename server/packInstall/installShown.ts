@@ -1,4 +1,5 @@
 import { randomBytes } from 'node:crypto'
+import { sha256Of } from '../linkedCopies'
 import { LOOK_LIMITS } from './look'
 import type { MemoryPack } from './look'
 import { NOT_TRIED } from './lookAddress'
@@ -12,10 +13,12 @@ import type { CameFrom, Planned } from './write'
  * - A WRITE IS BOUND TO A PLAN THAT THIS SERVER MADE. The answer of a plan hands out one random word, and the
  *   server keeps for it, in memory alone, the folder at the commit of the plan and what the plan said an
  *   install would write (`keepShown`). A request that installs names a word and no address and no commit.
- * - A WORD IS GOOD ONCE, for `SHOWN_FOR_MS`, and `SHOWN_AT_MOST` are kept: the oldest goes.
+ * - A WORD IS GOOD ONCE, for `SHOWN_FOR_MS`, at the workspace whose plan made it, and `SHOWN_AT_MOST` are kept:
+ *   the oldest goes.
  * - ONLY WHAT WAS SHOWN IS WRITTEN. The request ticks packs of the plan by their ids (`offeredTo`). The zip of
  *   the kept commit is looked at again and the plan made anew, and a pack is written only where the new plan
- *   says of every ticked pack what the kept one said (`stillAsShown`). One pack that differs refuses them all.
+ *   says of every ticked pack what the kept one said, of the same card and the same files (`stillAsShown`).
+ *   One pack that differs refuses them all.
  * - THE WRITER IS THE WRITER OF THE COMMAND (`startInstall` and `writePack` of ./write.ts), handed packs of
  *   the new look. Of a request, only the comparison of an id reaches it: no letter becomes part of a path.
  */
@@ -30,6 +33,8 @@ export interface Offered {
   id: string
   does: 'install' | 'replace'
   replaces: string | null
+  /** What the plan was made from, as one SHA-256 (`sumOf`). It is kept with the word and stands in no answer. */
+  sum: string
 }
 
 /** A pack of a look that an install would write, with what the plan says of it. */
@@ -40,6 +45,8 @@ export interface Offer {
 
 /** What a plan showed, as it is kept for its word. It holds no file of a pack. */
 export interface Shown {
+  /** The workspace that the plan was made for: the word is good there and nowhere else. */
+  workspace: string
   /** The folder at the commit of the plan, as the reader of addresses wrote it. */
   download: FoldersNamed
   /** Where the packs come from, as the plan answered it. */
@@ -55,12 +62,15 @@ export interface Tick {
 
 const kept = new Map<string, { shown: Shown; until: number }>()
 
+/** One sum of what a plan shows of a pack and of what an install writes of it: the card, whole, and the name and the SHA-256 of each file, in the order of the look. */
+const sumOf = ({ card, files }: MemoryPack): string => sha256Of(JSON.stringify([card, files.map((file) => [file.as, file.sha256])]))
+
 /** Each pack of a look that the plan installs or replaces, in the order of the look. */
 export const offersOf = (packs: readonly MemoryPack[], plan: readonly Planned[]): Offer[] =>
   packs.flatMap((pack, at) => {
     const planned = plan[at]
     if (planned.does !== 'install' && planned.does !== 'replace') return []
-    return [{ pack, said: { id: pack.row.id, does: planned.does, replaces: planned.does === 'replace' ? planned.replaces : null } }]
+    return [{ pack, said: { id: pack.row.id, does: planned.does, replaces: planned.does === 'replace' ? planned.replaces : null, sum: sumOf(pack) } }]
   })
 
 /** Keeps what a plan showed and answers the word for it. */
@@ -71,10 +81,10 @@ export function keepShown(shown: Shown, now: number): string {
   return word
 }
 
-/** What is kept for a word that is not too old; null for any other text. */
-export function shownFor(word: string, now: number): Shown | null {
+/** What is kept for a word that is not too old, asked at the workspace of its plan; null for any other text and at any other workspace. */
+export function shownFor(word: string, workspace: string, now: number): Shown | null {
   const found = kept.get(word)
-  return found !== undefined && now < found.until ? found.shown : null
+  return found !== undefined && now < found.until && found.shown.workspace === workspace ? found.shown : null
 }
 
 /** A word is good once: it is forgotten when its install begins. */
@@ -109,12 +119,13 @@ export function offeredTo(ticks: readonly Tick[], offered: readonly Offered[]): 
 
 /**
  * The offers of the plan made anew that an install takes, in the order of the look; null where one wanted pack
- * is not offered now, by exactly one pack of the look, with the `does` and the `replaces` that were shown.
+ * is not offered now, by exactly one pack of the look, with the `does`, the `replaces` and the sum that were
+ * shown.
  */
 export function stillAsShown(wanted: readonly Offered[], now: readonly Offer[]): Offer[] | null {
-  const asShown = ({ id, does, replaces }: Offered): boolean => {
+  const asShown = ({ id, does, replaces, sum }: Offered): boolean => {
     const named = now.filter(({ said }) => said.id === id)
-    return named.length === 1 && named[0].said.does === does && named[0].said.replaces === replaces
+    return named.length === 1 && named[0].said.does === does && named[0].said.replaces === replaces && named[0].said.sum === sum
   }
   return wanted.every(asShown) ? now.filter(({ said }) => wanted.some(({ id }) => id === said.id)) : null
 }

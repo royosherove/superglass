@@ -10,6 +10,7 @@ import { ARCHIVE_SAYS } from '../../src/extend/packs/archive'
 import { readPackAddresses } from '../../src/extend/packs/source'
 import { COMMIT, repositoryZip } from '../../src/solid/model/testing/repositoryZip'
 import type { Held } from '../../src/solid/model/testing/repositoryZip'
+import { NAME } from '../../src/name.mjs'
 import { importsOf } from '../../src/testing/imports'
 import { startServer } from '../app'
 import type { RunningServer } from '../app'
@@ -20,7 +21,7 @@ import { PACKS_FOLDER } from '../packs'
 import { cutShort } from '../testing/cutShort'
 import { lookAt } from './look'
 import { packInstallRoute } from './planRoute'
-import { HELLO, lay } from './testing/laid'
+import { HELLO, SVG, lay } from './testing/laid'
 import { treeOf } from './testing/trees'
 
 /**
@@ -846,6 +847,118 @@ describe('POST /api/pack-install installs nothing', () => {
     expect(text).not.toContain('nobody foresaw')
     expect([logged.at(-1), standing()]).toEqual([`Pack install: ${HOST}: failed unexpectedly (Error).`, []])
     expect((await ask()).status).toBe(200)
+  })
+})
+
+describe('POST /api/pack-install installs a pack only with the card and the files that its answer was made from', () => {
+  /** The example pack with what one of its two folders holds turned. */
+  const turned = (folder: 'icons' | 'shapes', turn: (holds: Held) => Held): Held => ({ ...TREE, [folder]: turn(TREE[folder] as Held) })
+  const without = (name: string) => (holds: Held): Held => Object.fromEntries(Object.entries(holds).filter(([held]) => held !== name))
+
+  it.each<[string, Held]>([
+    ['another name', BEFORE],
+    ['other bytes in an icon', turned('icons', (icons) => ({ ...icons, 'crate.svg': `${String(icons['crate.svg'])}\n` }))],
+    ['a file more', turned('icons', (icons) => ({ ...icons, 'more.svg': SVG }))],
+    ['a file less', turned('icons', without('lighthouse.svg'))],
+    ['a shape less, which the look now leaves out', turned('shapes', (shapes) => ({ ...shapes, 'crate.json': '{' }))],
+  ])('writes nothing where GitHub then answers, for the commit that was shown, a pack with %s', async (_, other) => {
+    const { word, ticks } = await shown()
+    await serveRepository({ uml: other })
+    await writesNothing(async () => {
+      const { status, body } = await write(word, ticks)
+      expect([status, body, standIn.got.at(-1)?.path, standIn.got.length]).toEqual([409, NOT_AS_SHOWN, AT_COMMIT, 2])
+    })
+    expect(writer.began).toBe(0)
+  })
+
+  it('writes no pack of the request where one of them is another than was shown', async () => {
+    await serveRepository(THREE)
+    const { word, ticks } = await shown(SETS)
+    await serveRepository({ sets: { ...THREE.sets, b: BEFORE } })
+    await writesNothing(async () => {
+      expect((await write(word, ticks)).body).toEqual(NOT_AS_SHOWN)
+    })
+    expect(writer.began).toBe(0)
+  })
+
+  it('says in no answer and in no line of the log what it holds a pack to: neither has the 64 digits of a SHA-256', async () => {
+    const plan = await ask()
+    const { word, ticks } = await shown()
+    const installed = await write(word, ticks)
+    expect(installed.status).toBe(200)
+    expect([plan.text, installed.text, ...logged].filter((said) => /[0-9a-f]{64}/i.test(said))).toEqual([])
+  })
+})
+
+describe('POST /api/pack-install takes a word at the workspace of its plan alone', () => {
+  /** Another server of this process on a new workspace of its own: the requests of `asks` go to it, and then it is closed. */
+  async function elsewhere<T>(asks: (packsThere: string) => Promise<T>): Promise<T> {
+    const dir = fs.mkdtempSync(path.join(root, 'elsewhere-'))
+    const packsThere = path.join(dir, PACKS_FOLDER)
+    fs.mkdirSync(packsThere)
+    const [other, own] = [await startServer({ dir, port: 0, appDir: path.join(root, 'app') }), base]
+    base = other.url
+    try {
+      return await asks(packsThere)
+    } finally {
+      base = own
+      await other.close()
+    }
+  }
+  /** The word of another workspace is answered as a word that nobody gave: nothing is asked and nothing is written there. */
+  const notShownAt = async (packsThere: string, { word, ticks }: Awaited<ReturnType<typeof shown>>): Promise<void> => {
+    const asked = standIn.got.length
+    const { status, body } = await write(word, ticks)
+    expect([status, body, fs.readdirSync(packsThere), standIn.got.length - asked]).toEqual([409, NOT_SHOWN, [], 0])
+  }
+
+  it('answers a second server of the same process that it holds no answer for the word, and the word then installs where its plan was made', async () => {
+    const plan = await shown()
+    await elsewhere((packsThere) => notShownAt(packsThere, plan))
+    expect([(await write(plan.word, plan.ticks)).status, standing()]).toEqual([200, ['uml']])
+  })
+
+  it('answers the same on a server that begins on another workspace after the server of the plan has closed', async () => {
+    const plan = await elsewhere(() => shown())
+    await elsewhere((packsThere) => notShownAt(packsThere, plan))
+    expect(standing()).toEqual([])
+  })
+})
+
+describe('POST /api/pack-install leaves out a pack whose id a pack of the app has', () => {
+  const OWN = `${NAME.display} comes with a pack "c4" of its own, so this one is left out here. The command ${NAME.command} pack install installs it beside that one.`
+  /** What the plan says of each pack: its id, what an install would do, and why not. */
+  const said = (body: Record<string, unknown>): unknown[] => (body.packs as { id: string; does: string; why?: string }[]).map(({ id, does, why }) => [id, does, why])
+
+  it('says so in one sentence that names the command, and offers the pack beside it', async () => {
+    await serveRepository({ sets: { c4: TREE, mine: TREE } })
+    const { status, body } = await ask(SETS)
+    expect([status, said(body)]).toEqual([200, [['c4', 'left-out', OWN], ['mine', 'install', undefined]]])
+  })
+
+  it('takes an id for that of the app as a disk holds the two under one name: capitals', async () => {
+    await serveRepository({ sets: { C4: TREE } })
+    expect(said((await ask(SETS)).body)).toEqual([['C4', 'left-out', OWN]])
+  })
+
+  it('installs nothing for a request that names it: nothing is asked, the word stays good, and the pack beside it then installs', async () => {
+    await serveRepository({ sets: { c4: TREE, mine: TREE } })
+    const { word, ticks } = await shown(SETS)
+    expect(ticks).toEqual([{ id: 'mine', does: 'install' }])
+    await writesNothing(async () => {
+      const { status, body } = await write(word, [{ id: 'c4', does: 'install' }, ...ticks])
+      expect([status, body, standIn.got.length]).toEqual([409, NOT_AS_SHOWN, 1])
+    })
+    expect([(await write(word, ticks)).body.installed, standing()]).toEqual([['mine'], ['mine']])
+  })
+
+  it.each<[string, Held, unknown[]]>([
+    ['with other files is not replaced', BEFORE, ['c4', 'left-out', OWN]],
+    ['with the same files stays as it is', TREE, ['c4', 'same', undefined]],
+  ])('where the workspace holds a pack under that id: one %s', async (_, stands, plan) => {
+    lay(path.join(packs, 'c4'), stands)
+    await serveRepository({ sets: { c4: TREE } })
+    expect(said((await ask(SETS)).body)).toEqual([plan])
   })
 })
 

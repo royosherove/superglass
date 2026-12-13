@@ -4,6 +4,7 @@ import { cardOf, lookAt } from '../../server/packInstall/look'
 import type { Looked } from '../../server/packInstall/look'
 import { NOT_TRIED, addressOf, lookAtAddress, namesFolders, noFolderSaid } from '../../server/packInstall/lookAddress'
 import type { DownloadRefusal } from '../../server/packInstall/lookAddress'
+import { packOfTheApp } from '../../server/packInstall/ownPack'
 import { planInstall, removePack, startInstall, writePack } from '../../server/packInstall/write'
 import type { CameFrom, Planned, ShownPack } from '../../server/packInstall/write'
 import { PACKS_FOLDER, readListed, readPack, readStanding, standingIn } from '../../server/packs'
@@ -20,12 +21,10 @@ import { COPIED_SHAPE_LISTS } from '../../src/extend/packs/lists'
 import { PACK_LIMITS, PACK_ROWS_MOST } from '../../src/extend/packs/manifest'
 import type { PackRow } from '../../src/extend/packs/manifest'
 import { originSaid } from '../../src/extend/packs/origin'
-import { onADisk } from '../../src/extend/packs/packPath'
 import { readPackAddresses, sourceSaid } from '../../src/extend/packs/source'
 import type { AddressRule } from '../../src/extend/packs/source'
 import { formatCount } from '../../src/factory/words'
 import { fileEndWritten } from '../../src/model/fileEnds'
-import { packFacts } from '../../src/model/packFacts'
 import { NAME as PRODUCT_NAME } from '../../src/name.mjs'
 import { readCopiedShape } from '../../src/packs/copied'
 import type { Parsed } from '../args'
@@ -368,12 +367,11 @@ async function install(ctx: Context, args: Parsed, words: readonly string[]): Pr
     exit,
   })
   // The list stands on the screen before the question: it is printed here, and what the command says after the answer is its result.
-  // The packs that come with the app, each by the name that a disk holds it under: read only where a pack is written.
-  const ofTheApp = new Map(written.size > 0 ? packFacts().map(({ id }) => [onADisk(id), id]) : [])
   const listed = (pack: ShownPack): string[] => {
     const planned = planSaid(pack, plan[packs.indexOf(pack)], replace)
     const files = written.get(pack)
-    const own = files === undefined ? undefined : ofTheApp.get(onADisk(pack.row.id))
+    // The packs that come with the app are read only where a pack is written.
+    const own = files === undefined ? undefined : packOfTheApp(pack.row.id)
     return [...cardLines(pack.card), ...(planned === null ? [] : [`  ${planned}`]), ...(files === undefined ? [] : [`  ${INSTALL_SAYS.writes(files, pack.row.id)}`]), ...(own === undefined ? [] : [`  ${INSTALL_SAYS.besideOwn(own)}`])]
   }
   // Each folder's packs with its sentences under them; a folder of which nothing is shown gets no line of its own.

@@ -272,8 +272,9 @@ folder is yours alone.
   random word for that answer, and writes nothing. The second names that word and the packs to install: the
   server asks the same host once more, for the commit that the first answer showed, and writes only the
   packs that the request names, and only where an install would still do with each what the first answer
-  said. The server keeps a word in memory with the commit and what the answer said of each pack: 8 words at
-  the most, each for 10 minutes and for one install.
+  said and the files of each are those that the first answer was made from. The server keeps a word in
+  memory with the commit and what the answer said of each pack: 8 words at the most, each for 10 minutes and
+  for one install.
 - **The page's policy.** The server sends the page with a Content-Security-Policy (`server/pagePolicy.ts`):
   the page loads from and calls its own address alone, may open a WebSocket to any address (the app opens one
   only to the address you type for the live feed), and cannot be shown in a frame by another site. The policy

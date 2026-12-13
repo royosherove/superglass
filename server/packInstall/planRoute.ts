@@ -1,4 +1,5 @@
 import path from 'node:path'
+import { describe } from '../../src/extend/format'
 import { readPackAddresses, sourceSaid } from '../../src/extend/packs/source'
 import { NAME } from '../../src/name.mjs'
 import { AT_MOST, CUT_SHORT, ENDED_EARLY, MOST_REQUEST, bodyOf, saysJson } from '../linked'
@@ -11,6 +12,7 @@ import { LOOK_LIMITS } from './look'
 import type { Looked, MemoryPack } from './look'
 import { addressOf, lookingAtAddress, namesFolders, noFolderSaid } from './lookAddress'
 import type { FoldersNamed } from './lookAddress'
+import { packOfTheApp } from './ownPack'
 import { planInstall } from './write'
 import type { Planned } from './write'
 
@@ -19,7 +21,8 @@ import type { Planned } from './write'
  * do in this workspace, and then the install of what that answer showed.
  *
  * THE FIRST REQUEST is `{ "address": "<owner/repo/folder>" }` and no other field. It is the look and the plan
- * of `superglass pack install` and nothing after them: nothing is written. The address is read by the reader
+ * of `superglass pack install` and nothing after them: nothing is written. One thing it plans its own way: a
+ * pack under an id that a pack of the app has is left out (`withoutOwn`). The address is read by the reader
  * of the command (`readPackAddresses`), and what is asked, answered and logged is made of what that reader
  * answered, never of the text that was sent. It answers `200 { from, folder, commit, into, said, notLookedAt,
  * packs, word }`: the repository as the command prints it, the folder that the address names, the commit that
@@ -74,6 +77,7 @@ const REQUEST_TOO_LARGE = `The request is larger than a request for a pack on Gi
 const WHAT_TO_SEND = `Send { "address": "owner/repo/folder" } and nothing else to see what an install would do. To install, send { "word", "write": [{ "id", "does" }] } and nothing else: the word of that answer and 1 to ${LOOK_LIMITS.packs} of its packs, each once, with "does" as the answer said it, install or replace.`
 const NOT_SHOWN = `This server holds no answer for that word: it was used, is older than ${SHOWN_FOR_MS / 60_000} minutes, or was never given. Nothing was installed. Look at the address again.`
 const NOT_AS_SHOWN = 'What an install would do here has changed since it was shown, so nothing was installed. Look at the address again.'
+const OWN_PACK = (own: string): string => `${NAME.display} comes with a pack ${describe(own)} of its own, so this one is left out here. The command ${NAME.command} pack install installs it beside that one.`
 const BUSY = 'Another pack on GitHub is being looked at. Try again when that has ended.'
 /** What is said at each of the two limits, in the order of `AT_MOST`. */
 const TOO_MANY = [
@@ -149,6 +153,16 @@ interface Found {
   plan: Planned[]
 }
 
+/**
+ * The plan of the command, but for a pack that it would write under an id that a pack of the app has: the
+ * command installs such a pack beside the app's own and says so, and this route leaves it out.
+ */
+const withoutOwn = (packs: readonly MemoryPack[], plan: readonly Planned[]): Planned[] =>
+  plan.map((planned, at) => {
+    const own = planned.does === 'install' || planned.does === 'replace' ? packOfTheApp(packs[at].row.id) : undefined
+    return own === undefined ? planned : { does: 'left-out', why: OWN_PACK(own) }
+  })
+
 /** What a look that went out is answered once it has found something. */
 type AnswerOf = (found: Found) => Answer | Promise<Answer>
 
@@ -170,7 +184,7 @@ async function looked(download: FoldersNamed, dir: string, gone: AbortSignal, an
     const { commit, looks: [look] } = came
     const plan = planInstall(dir, look.packs)
     if ('refused' in plan) return { ...noPlan(plan.refused), said: 'no plan' }
-    return await answerOf({ commit, look, plan })
+    return await answerOf({ commit, look, plan: withoutOwn(look.packs, plan) })
   } catch (error) {
     return { ...told(500, 'failed', FAILED), said: unforeseen(error) }
   } finally {
@@ -199,7 +213,7 @@ const planFor = (download: FoldersNamed, dir: string): AnswerOf => ({ commit, lo
   const from = sourceSaid(download)
   const packs = look.packs.map((pack, at) => ({ ...pack.card, ...plan[at] }))
   const offered = offersOf(look.packs, plan).map(({ said }) => said)
-  const word = keepShown({ download: atCommit(download, commit), from, offered }, Date.now())
+  const word = keepShown({ workspace: dir, download: atCommit(download, commit), from, offered }, Date.now())
   const body = { from, folder: download.folders[0], commit, into: path.join(dir, PACKS_FOLDER), said: look.said, notLookedAt: look.notLookedAt, packs, word }
   return { status: 200, body, said: `a plan for ${packs.length} ${packs.length === 1 ? 'pack' : 'packs'}` }
 }
@@ -231,7 +245,7 @@ function planAsked(address: string, dir: string): Told | Begins {
 
 /** The look that a request of the second form begins, or why none. Its word is good once: it is forgotten when the look begins. */
 function installAsked({ word, ticks }: NonNullable<ReturnType<typeof installSent>>, dir: string): Told | Begins {
-  const shown = shownFor(word, Date.now())
+  const shown = shownFor(word, dir, Date.now())
   if (shown === null) return told(409, 'not-shown', NOT_SHOWN)
   const wanted = offeredTo(ticks, shown.offered)
   if (wanted === null) return told(409, 'not-as-shown', NOT_AS_SHOWN)

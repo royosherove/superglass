@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- A pack of shapes for a garden plot, `garden` in
+  [superglass-extra-shapes](https://github.com/royosherove/superglass-extra-shapes): garden beds, a greenhouse,
+  paths, crops, flowers, bulbs, trees, shrubs, herb pots, compost, a water butt and a pond. Make a phase for each
+  season, then say for each plant the season it comes in with and the one it is gone from. To install it, run
+  `superglass pack install royosherove/superglass-extra-shapes/garden`.
 - Rest the pointer on OpenClaw, Claude Duet or another of the nine named agents on a drawing: its card says in two
   sentences what the product is and links to its maker's page, which opens in a new tab. With the keyboard, select
   the shape and run "What is this shape?" from the list of commands, Ctrl+K (Cmd+K on a Mac).

@@ -228,6 +228,7 @@ describe('what SECURITY.md says of a pack from GitHub', () => {
     expect(said).toContain("The server asks the same host in the same way, within the same bounds, for two requests of the app's own page (`POST /api/pack-install`).")
     expect(said).toContain('the server answers what an install would do, with a random word for that answer, and writes nothing')
     expect(said).toContain('asks the same host once more, for the commit that the first answer showed, and writes only the packs that the request names, and only where an install would still do with each what the first answer said')
+    expect(said).toContain('what the first answer said and the files of each are those that the first answer was made from')
     expect(said).toContain(`${SHOWN_AT_MOST} words at the most, each for ${SHOWN_FOR_MS / 60_000} minutes and for one install`)
   })
 })
