@@ -145,6 +145,15 @@ export const NAME = nameForms({
   command: 'superglass',
 })
 
+/**
+ * The name of the package at npm: the name under which the release workflow (.github/workflows/release.yml)
+ * publishes the app, typed whole and once. It is not made of the command: where the command changes, this name
+ * stays until a person turns it here and in the workflow together, and `npm run guard` is red while the two
+ * differ. Whatever says the package to a person, or hands it to npm, reads it here. The name of package.json
+ * is the command, and is no package of this app.
+ */
+export const NPM_PACKAGE = '@inceptionstack/superglass'
+
 /** What a variable, a scheme and a property can hold: small letters and digits, with a letter first. */
 const TECH_WORD = /^[a-z][a-z0-9]*$/
 

@@ -708,7 +708,7 @@ is. If the app is open, go back to its window: it no longer lists the pack.
 | `superglass mcp [--dir <folder>] [--server <url>] [--port <n>]` | the [MCP server](mcp.md) on stdio. `superglass mcp --config` prints the configuration to paste into an MCP client. |
 | `superglass skill install [--target claude\|kiro\|codex\|agents\|<folder>] [--force] [--server <url>]` | install [the agent skill](#the-agent-skill) |
 | `superglass skill path` | where the skill is in this installation |
-| `superglass version` | print the version of Superglass, as `superglass --version` does; with `--json`, `{ name, version }` |
+| `superglass version` | print the version of Superglass, as `superglass --version` does; with `--json`, `{ name, package, version }`: `package` is the name to give npm, `name` is the command |
 
 `start` and `serve` print the version on standard error when they start; standard output is unchanged. In a
 terminal the version comes under the name drawn in large ASCII letters; `superglass --help` and

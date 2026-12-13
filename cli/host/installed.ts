@@ -48,7 +48,8 @@ function linked(root: string, searched: string, windows: boolean): boolean {
 /**
  * How this installation's command is typed in the folder a person stands in (`cwd`), so that a line to copy
  * works where it is read. The repository is run through npx in its own folder and under it, the one place
- * npx finds it (elsewhere npx asks its registry, where nothing of this app is published); in every other
+ * npx finds it (elsewhere npx asks the npm registry for a package of the command's name, which is not this
+ * app: the release workflow, .github/workflows/release.yml, publishes the app under `NPM_PACKAGE`); in every other
  * folder by `superglass` where `npm link` put it on the PATH (`searched`), else by Node and the whole path of
  * its command line. A release is run by its launcher: `./superglass` in the release's own folder and by its
  * whole path in every other (a command typed as `<folder>/superglass start` in a project's folder is told its

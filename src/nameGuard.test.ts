@@ -7,7 +7,7 @@ import { describe, expect, it, type TestContext } from 'vitest'
 import { COMMANDS } from '../cli/run'
 import { anchorsOf, besideWord, byHandFailures, commandWords, commentsOf, copyFailures, handTurns, idleAllowed, KEPT_WORD, linksToHeadings, listsOf, nameFailures, namesLeft, placeLine, placesOf, putTogetherIn, recounted, spellingTurns, totals, walkNames, writerTurns, type NamesWalked } from '../scripts/name-guard.mjs'
 import { isHistory, PUBLISHED_ELSEWHERE, type NotWalked } from '../scripts/public-guard.mjs'
-import { EARLIER, NAME, nameForms, TECH, techForms } from './name.mjs'
+import { EARLIER, NAME, NPM_PACKAGE, nameForms, TECH, techForms } from './name.mjs'
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
 const GUARD = join(ROOT, 'scripts', 'name-guard.mjs')
@@ -1553,6 +1553,11 @@ const here = (path: string) => {
 /** This checkout's files, but for one whose text is changed. */
 const withChanged = (changed: string, change: (text: string) => string | null) => (path: string) => (path === changed ? change(here(path) ?? '') : here(path))
 
+/** The release workflow, as a path and as a pattern says it, and the line where it names the package that it publishes. */
+const WORKFLOW = '.github/workflows/release.yml'
+const WORKFLOW_SAID = WORKFLOW.replaceAll('.', '\\.')
+const PACKAGE_LINE = (here(WORKFLOW) ?? '').split('\n').findIndex((line) => /^\s*PACKAGE:/.test(line)) + 1
+
 describe('the copies that no build writes', () => {
   it('say what the declaration says', () => {
     expect(copyFailures(here)).toEqual([])
@@ -1575,7 +1580,13 @@ describe('the copies that no build writes', () => {
     ['an import of the declaration', 'src/name.mjs', (text) => `import { other } from './other.mjs'\n${text}`, /^src\/name\.mjs:1 {2}an import: the declaration imports nothing/],
     ['a sentence of the declaration’s file that types the name', 'src/name.mjs', (text) => `${text}export const said = '${NAME.display} could not open the file.'\n`, /^src\/name\.mjs:\d+ {2}the name in letters beside its declaration: /],
     ['a comment of the declaration’s file that types the command', 'src/name.mjs', (text) => `// Start it with ${NAME.command} serve.\n${text}`, /^src\/name\.mjs:1 {2}the name in letters beside its declaration: /],
+    ['a second place of the declaration’s file that types the name of the package at npm', 'src/name.mjs', (text) => `${text}export const again = '${NPM_PACKAGE}'\n`, /^src\/name\.mjs:\d+ {2}the name in letters beside its declaration: /],
     ['the name typed in the declaration’s types', 'src/name.d.mts', (text) => `${text}export const said: '${NAME.display} could not open the file.'\n`, /^src\/name\.d\.mts:\d+ {2}the name in letters beside its declaration: /],
+    ['the release workflow’s package under another name', WORKFLOW, (text) => text.replace(`PACKAGE: '${NPM_PACKAGE}'`, "PACKAGE: '@other/thing'"), new RegExp(`^${WORKFLOW_SAID}:${PACKAGE_LINE} {2}the package's name at npm: write PACKAGE: '${NPM_PACKAGE}', the \`NPM_PACKAGE\` of src/name\\.mjs: `)],
+    ['the release workflow’s package named as the command alone', WORKFLOW, (text) => text.replace(`PACKAGE: '${NPM_PACKAGE}'`, `PACKAGE: ${NAME.command}`), new RegExp(`^${WORKFLOW_SAID}:${PACKAGE_LINE} {2}the package's name at npm: write PACKAGE: '${NPM_PACKAGE}'`)],
+    ['a release workflow without its line of the package', WORKFLOW, (text) => text.replace(/^[ \t]*PACKAGE:.*\n/m, ''), new RegExp(`^${WORKFLOW_SAID}:1 {2}the package's name at npm: write PACKAGE: '${NPM_PACKAGE}'`)],
+    ['another scoped package after `npm install` in the README', 'README.md', (text) => text.replace(`npm install ${NPM_PACKAGE}`, 'npm install @other/thing'), new RegExp(`^README\\.md:\\d+ {2}the package after npm install: write ${NPM_PACKAGE}, the \`NPM_PACKAGE\` of src/name\\.mjs$`)],
+    ['another scoped package after `npm install -g` in the README', 'README.md', (text) => text.replace(`npm install -g ${NPM_PACKAGE}`, 'npm install -g @other/thing'), new RegExp(`^README\\.md:\\d+ {2}the package after npm install: write ${NPM_PACKAGE}, `)],
     ['a copy that is gone', 'index.html', () => null, /^index\.html:1 {2}the file is not there/],
     ['a manifest that is no JSON', 'package.json', () => '{', /^package\.json:1 {2}the file cannot be read as what it is/],
     ['a manifest with a comma left before a closing brace, at the line where its reader stopped', 'package.json', () => '{\n  "bin": {\n    "one": "cli/bin.js",\n  }\n}\n', /^package\.json:4 {2}the file cannot be read as what it is/],

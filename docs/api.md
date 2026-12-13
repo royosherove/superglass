@@ -44,8 +44,9 @@ npm run serve      # node dist-server/server.js
 ```
 
 `npx superglass serve` (the [command line](cli.md)) starts the same server, and adds `--open` (open the app in the
-browser) and `--background` (start it and return). Type `npx superglass …` in the Superglass folder. Superglass is not
-on npm: in any other folder npx asks the npm registry for whatever package has that name, which is not this app. There,
+browser) and `--background` (start it and return). Type `npx superglass …` in the Superglass folder. In any other
+folder npx asks the npm registry for whatever package has that name, which is not this app: the release workflow
+(`.github/workflows/release.yml`) publishes the app to npm under the name `@inceptionstack/superglass`. There,
 write `node /path/to/superglass/cli/bin.js` in the place of `npx superglass` (in a release: its `superglass` launcher).
 
 ```

@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { builtinModules } from 'node:module'
 import { describe, expect, it } from 'vitest'
 import { COMMANDS } from '../cli/run'
-import { EARLIER, NAME, nameForms, TECH, techForms, type NameWords, type TechWords } from './name.mjs'
+import { EARLIER, NAME, nameForms, NPM_PACKAGE, TECH, techForms, type NameWords, type TechWords } from './name.mjs'
 
 /** A made-up name that may be held: each case below changes one word of it. */
 const MADE_UP: NameWords = { display: 'Made Up', article: 'a', command: 'made-up' }
@@ -388,5 +388,15 @@ describe('the declaration of the name', () => {
     expect(text.match(/^\s*import\b|\bimport\s*\(|\brequire\s*\(|^\s*export\b[^\n]*\bfrom\s*['"]/gm)).toBeNull()
     // Reading nothing is no pass: this is the file that declares the name.
     expect(text).toContain('export const NAME = nameForms(')
+  })
+})
+
+describe('the name of the package at npm', () => {
+  it('is one scoped name, typed whole and once in the declaration: it is not made of the command', () => {
+    expect(NPM_PACKAGE).toBe('@inceptionstack/superglass')
+    expect(NPM_PACKAGE).toMatch(/^@[a-z0-9][a-z0-9._-]*\/[a-z0-9][a-z0-9._-]*$/)
+    const declaration = readFileSync(new URL('./name.mjs', import.meta.url), 'utf8')
+    expect(declaration.split(NPM_PACKAGE)).toHaveLength(2)
+    expect(declaration).toContain(`export const NPM_PACKAGE = '${NPM_PACKAGE}'`)
   })
 })

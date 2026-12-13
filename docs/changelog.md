@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `superglass version --json` now also says `package`: the name under which the release workflow publishes
+  Superglass to npm, `@inceptionstack/superglass`. `name` is still the command.
 - In Basic, when you press Play in a diagram inside a shape, data that comes in from outside now keeps the colours
   it has in the diagram above, and the small list above the play bar says where each colour comes from. To see it,
   open A bike share in three levels (File, Browse examples, C4), press Play, then open Bike share and, inside it,

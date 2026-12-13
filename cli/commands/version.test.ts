@@ -2,7 +2,7 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { NAME, TECH } from '../../src/name.mjs'
+import { NAME, NPM_PACKAGE, TECH } from '../../src/name.mjs'
 import { EXIT } from '../errors'
 import { arch3d, homeOf, testServer } from '../host/testing'
 import type { Io } from '../io'
@@ -40,9 +40,16 @@ describe('superglass version', () => {
     expect(command).toMatchObject({ code: EXIT.ok, out: option.out, err: '' })
   })
 
-  it('prints the version of the package, and with --json the name of the command beside it', async () => {
+  it('prints the version of the package, and with --json the name of the command and the package’s name at npm beside it', async () => {
     expect((await arch3d(root, ['version'])).out).toBe(packageVersion())
-    expect((await arch3d(root, ['version', '--json'])).json()).toEqual({ name: NAME.command, version: packageVersion() })
+    const said = await arch3d(root, ['version', '--json'])
+    expect(said.json()).toEqual({ name: NAME.command, package: NPM_PACKAGE, version: packageVersion() })
+    expect(Object.keys(said.json() as object)).toEqual(['name', 'package', 'version'])
+    expect(NPM_PACKAGE).toBe('@inceptionstack/superglass')
+  })
+
+  it('says in its help which of the two names is given to npm', async () => {
+    expect((await arch3d(root, ['version', '--help'])).out).toMatch(/print \{ name, package, version \} as JSON: "package" is the name to give npm,\n +"name" is the command/)
   })
 
   it('stands in the list of commands', () => {

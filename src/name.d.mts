@@ -4,7 +4,7 @@ export interface NameWords {
   display: string
   /** Its article in a sentence: "a" or "an". */
   article: string
-  /** The command as a person types it, which is the package's name too. */
+  /** The command as a person types it, which package.json has as its name too. */
   command: string
 }
 
@@ -36,6 +36,9 @@ export const EARLIER: readonly NameWords[]
 
 /** The name: its three words, and every form of them. */
 export const NAME: Readonly<NameForms>
+
+/** The name of the package at npm, under which the release workflow publishes the app: the one name that is handed to npm. */
+export const NPM_PACKAGE: string
 
 /** The technical words: see ./name.mjs. */
 export interface TechWords {

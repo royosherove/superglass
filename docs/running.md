@@ -55,8 +55,9 @@ the app and the other says that it is already running.
 **Where the command can be typed.** `npx superglass …` works in the repository's folder and in the folders
 under it: that is where npx finds this app (but for a folder under it that holds a `package.json` of its
 own: npx takes that for another project). In any other folder npx asks the npm registry for a package
-named `superglass`, and nothing of this app is published there: do not type it there. To have the command in
-every folder, run `npm link` once in the repository's folder; from then on type `superglass start`,
+named `superglass`, which is not this app: do not type it there. The release workflow
+(`.github/workflows/release.yml`) publishes the app to npm under the name `@inceptionstack/superglass`. To have
+the command in every folder, run `npm link` once in the repository's folder; from then on type `superglass start`,
 `superglass doctor`, `superglass stop` wherever you are (without the link,
 `node <the repository's folder>/cli/bin.js start` does the same). If you ran `npm link` before the name
 changed, lay the link again: `npm uninstall -g` with the old command's name, then `npm link`. A release is

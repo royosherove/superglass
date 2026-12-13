@@ -67,7 +67,7 @@
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, posix } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
-import { EARLIER, NAME, TECH } from '../src/name.mjs'
+import { EARLIER, NAME, NPM_PACKAGE, TECH } from '../src/name.mjs'
 import { isHistory, linesOf, textBytes, trackedFiles, whatWasRead } from './public-guard.mjs'
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
@@ -1187,8 +1187,8 @@ function manifestFailures(path, text, [{ command }, ...earlier], named) {
   return failures
 }
 
-/** Where the declaration's first file holds words in letters: today's three words, the list of the names that the product had, and the technical words. */
-const DECLARED_IN = [/\bNAME = nameForms\(\{[^}]*\}\)/, /\bEARLIER = Object\.freeze\(\[[^\]]*\]\)/, /\bTECH = techForms\(\{[^}]*\}\)/]
+/** Where the declaration's first file holds words in letters: today's three words, the list of the names that the product had, the technical words, and the name of the package at npm. */
+const DECLARED_IN = [/\bNAME = nameForms\(\{[^}]*\}\)/, /\bEARLIER = Object\.freeze\(\[[^\]]*\]\)/, /\bTECH = techForms\(\{[^}]*\}\)/, /\bNPM_PACKAGE = '[^'\n]*'/]
 
 /**
  * The failures of a file that declares the name: it spells the name in letters nowhere but where the name is
@@ -1205,6 +1205,9 @@ export function besideTheDeclaration(path, text, names = DECLARED) {
 
 /** The skill's first page: its folder has the name that the declaration writes the skill with. */
 const SKILL_PAGE = `skills/${TECH.skill.written}/SKILL.md`
+
+/** The workflow that publishes the app to npm: its line `PACKAGE:` names the package. */
+const RELEASE_WORKFLOW = '.github/workflows/release.yml'
 
 /** Each copy that is held, with what it must say: a failure names the file, the line and what to write. */
 const HELD = [
@@ -1227,12 +1230,27 @@ const HELD = [
     failures: (text) => [...text.matchAll(/^\s*import\b|\bimport\s*\(|\brequire\s*\(|^\s*export\b[^\n]*\bfrom\s*['"]/gm)].map(({ index }) => `${DECLARATION[0]}:${linesOf(text, [index])[0]}  an import: the declaration imports nothing, so that every side can load it as it stands`),
   },
   ...DECLARATION.map((path) => ({ path, failures: (text) => besideTheDeclaration(path, text) })),
+  {
+    path: RELEASE_WORKFLOW,
+    failures: (text) =>
+      /^[ \t]*PACKAGE:[ \t]*(['"]?)([^'"\s#]*)\1[ \t]*(?:#.*)?$/m.exec(text)?.[2] === NPM_PACKAGE
+        ? []
+        : [`${RELEASE_WORKFLOW}:${lineOf(text, /^[ \t]*PACKAGE:/gm)}  the package's name at npm: write PACKAGE: '${NPM_PACKAGE}', the \`NPM_PACKAGE\` of ${DECLARATION[0]}: the workflow publishes under the name that the app says, so the two are turned together`],
+  },
+  {
+    path: 'README.md',
+    failures: (text) =>
+      [...text.matchAll(/\bnpm (?:install|i)\b[^\n`]*?(@[\w.-]+\/[\w.-]+)/g)]
+        .filter(({ 1: scoped }) => scoped !== NPM_PACKAGE)
+        .map(({ index }) => `README.md:${linesOf(text, [index])[0]}  the package after npm install: write ${NPM_PACKAGE}, the \`NPM_PACKAGE\` of ${DECLARATION[0]}`),
+  },
 ]
 
 /**
  * What the copies that no build writes say otherwise than the declaration, one line each: package.json,
  * package-lock.json, index.html, the skill's first page; each import of the declaration itself, and each place
- * where its files spell the name beside it. `read` gives a file's text by its path, or null where it is not there;
+ * where its files spell the name beside it; the package that the release workflow publishes and the scoped package
+ * that the README installs, where either is another than `NPM_PACKAGE`. `read` gives a file's text by its path, or null where it is not there;
  * `names` are the names that the two manifests are held to, today's first (the declaration's, where none are given).
  */
 export function copyFailures(read, names = DECLARED) {

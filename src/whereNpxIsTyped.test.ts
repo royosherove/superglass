@@ -7,7 +7,9 @@ import { isHistory } from '../scripts/public-guard.mjs'
 import { NAME } from './name.mjs'
 
 /**
- * Superglass is not published on npm. `npx superglass …` runs this repository's own command only in the repository's
+ * The release workflow (.github/workflows/release.yml) publishes the app to npm under the name
+ * @inceptionstack/superglass: the package that has the command's name alone is not this app.
+ * `npx superglass …` runs this repository's own command only in the repository's
  * folder and in the folders under it: typed in any other folder, npx asks the npm registry for whatever package
  * has that name, and a shell with nobody at it is asked nothing first. So every place of the pages and of the
  * sources that gives the line says in which folder it is typed, or is written by the command's name instead.
