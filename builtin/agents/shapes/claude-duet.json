@@ -1,0 +1,11 @@
+{
+  "name": "Claude Duet",
+  "hint": "An agent for work by Anthropic that briefs you each morning and works while you are away",
+  "group": "Agents",
+  "kind": "cloud",
+  "glyph": "bell",
+  "style": { "fill": "#a35941" },
+  "size": { "height": 48 },
+  "sim": { "delay": 0.5 },
+  "order": 116
+}

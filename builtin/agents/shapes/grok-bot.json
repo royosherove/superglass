@@ -1,0 +1,11 @@
+{
+  "name": "Grok Bot",
+  "hint": "Always-on AI teammates with their own computer that work with you in Slack or Teams",
+  "group": "Agents",
+  "kind": "cloud",
+  "glyph": "id-card",
+  "style": { "fill": "#646d83" },
+  "size": { "height": 48 },
+  "sim": { "delay": 0.5 },
+  "order": 117
+}

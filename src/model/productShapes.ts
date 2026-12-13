@@ -61,6 +61,10 @@ export const NAMED_AGENTS: ReadonlyArray<readonly [agent: string, ownWord: strin
   ['nanoclaw', 'nanoclaw'],
   ['hermes-agent', 'hermes'],
   ['instinct', 'instinct'],
+  ['claude-duet', 'duet'],
+  ['grok-bot', 'grok'],
+  ['meta-muse', 'muse'],
+  ['openai-dots', 'dots'],
 ]
 
 /** Each shape that names a product (a named service, a service of a cloud maker, a named agent) with the words that are its own. */

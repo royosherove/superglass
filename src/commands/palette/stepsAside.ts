@@ -1185,7 +1185,7 @@ export const STANDS_BEHIND: readonly StandsBehind[] = [
     ([agent, word]): StandsBehind => ({
       commands: [`insert.concept.${agent}`],
       words: [word],
-      why: 'The names of the named always-on agents that have a shape of their own (OpenClaw, NVIDIA NemoClaw, NanoClaw, Hermes Agent, Instinct) begin with letters and hold a word that led with other rows before the shapes came: "openc" with OpenCode, "opencl" with Always-on agent, whose hint names OpenClaw, "h" with Hook, "i" with IDE, and "agent" with the shape Agent or with the chat. Each shape stands behind until the word that is its own is typed whole; where nothing else is found on the way to that word, it leads.',
+      why: 'The names of the named agents that have a shape of their own (OpenClaw, NVIDIA NemoClaw, NanoClaw, Hermes Agent, Instinct, Claude Duet, Grok Bot, Meta Muse, OpenAI dots) begin with letters and hold a word that led with other rows before the shapes came: "openc" with OpenCode, "opencl" with Always-on agent, whose hint names OpenClaw, "h" with Hook, "i" with IDE, "claude" with Claude Code, "dots" with Show grid, and "agent" with the shape Agent or with the chat. Each shape stands behind until the word that is its own is typed whole; where nothing else is found on the way to that word, it leads.',
     }),
   ),
 ]

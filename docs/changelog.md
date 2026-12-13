@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- The Agents pack has four more shapes for named products: Claude Duet, Grok Bot, Meta Muse and OpenAI dots.
+  Press `/` and type a name, or open the Library and look under Agents. The pack's page
+  (builtin/agents/README.md) says what each one is and where its maker's page is. The pictures are our own
+  drawings, not the makers' logos.
 - `superglass catalogue --search` and the `search` of the `get_catalogue` tool now list a general shape before a named
   product when both match the words equally well: `--search openc` lists `opencode` first, then `openclaw`. Type a
   product's own name, such as `openclaw` or `datadog`, and it comes first.

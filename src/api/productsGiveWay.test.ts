@@ -12,9 +12,8 @@ const before = (words: string, first: string, second: string): boolean => {
 }
 
 describe('a search lists a general shape before a shape that names a product where both match the words equally well', () => {
-  it('"tasks": the task board leads, and the work queue stands before Hermes Agent and GitHub Issues', () => {
+  it('"tasks": the task board leads, and the work queue stands before GitHub Issues', () => {
     expect(found('tasks')[0]).toBe('task-board')
-    expect(before('tasks', 'work-queue', 'hermes-agent')).toBe(true)
     expect(before('tasks', 'work-queue', 'github-issues')).toBe(true)
   })
 

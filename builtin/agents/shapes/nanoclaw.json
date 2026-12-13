@@ -1,6 +1,6 @@
 {
   "name": "NanoClaw",
-  "hint": "A small open-source assistant on your own computer; each agent runs in a container of its own",
+  "hint": "A small open-source assistant on your own computer, with each agent in its own container",
   "group": "Agents",
   "kind": "cloud",
   "glyph": "group",

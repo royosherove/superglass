@@ -1,0 +1,11 @@
+{
+  "name": "Meta Muse",
+  "hint": "A personal AI agent by Meta that you message in its app or in WhatsApp",
+  "group": "Agents",
+  "kind": "cloud",
+  "glyph": "compass",
+  "style": { "fill": "#0668e1" },
+  "size": { "height": 48 },
+  "sim": { "delay": 0.5 },
+  "order": 118
+}

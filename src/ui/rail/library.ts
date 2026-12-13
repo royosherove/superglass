@@ -194,7 +194,7 @@ export interface LibrarySearch {
  *
  * A shape that names a product (`aProductGivesWay`) follows every shape that names none and that its name, a label, an everyday word or its hint finds,
  * whatever their categories: "open" is OpenCode though OpenClaw begins so too, and "tasks" is Work queue, which says so of itself, though the hint of
- * Hermes Agent holds the word. Its whole name lights the product, and so does the word that is its own, typed whole: "openclaw", "workers".
+ * GitHub Issues holds the word. Its whole name lights the product, and so does the word that is its own, typed whole: "openclaw", "workers".
  *
  * In a list by pack a row found only by its pack's name stands behind every row found without it, and rows
  * that fit alike go by their place by category: so the closest match is the row that the list by category

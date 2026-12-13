@@ -11,9 +11,13 @@ verifier-agent ba4fca1fdd4a2e13
 watchdog ac93726e558806f2
 openclaw 3d846b46fcac567a
 nemoclaw 7843df7f8b377523
-nanoclaw a162eb99b9eb92ed
-hermes-agent 22c99a96112368da
-instinct f0c7a305d96379a9
+nanoclaw c2e64634b70ecfa0
+hermes-agent 963a6573e83c7677
+instinct 3eeb6a4dd9e1ab49
+claude-duet e228d9b54ce8a491
+grok-bot 5ee3563002ad76e4
+meta-muse 212c847995c8875d
+openai-dots 64486ef59851cc11
 agent-loop e2a0afc7343ff84b
 planning a2a94232c16fa6de
 tool-call 9ccb466a58934a46

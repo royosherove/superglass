@@ -4,7 +4,7 @@
   "name": "Agents",
   "about": "Agents by lifetime and by job, the runtime that holds one, and named always-on agents such as OpenClaw.",
   "use": "When it matters which kind of agent does the work: how long it lives, what its job is or which product it is. If any agent will do, see Flow.",
-  "together": "An agent runtime is a zone that holds one agent with its own state. An orchestrator hands work to other agents, and a chief of staff runs them all. A reviewer agent checks another agent's work. A watchdog looks for work that has stalled.",
+  "together": "An agent runtime is a zone that holds one agent. An orchestrator hands work to other agents, and a chief of staff runs them all. Take a named product where the drawing is about that product: in a run it does what Always-on agent does.",
   "release": "1.0.0",
   "brings": { "shapes": { "contract": 1 } }
 }

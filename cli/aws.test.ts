@@ -69,11 +69,11 @@ describe('superglass catalogue', () => {
     const all = await arch3d(['catalogue'])
     expect(all.code).toBe(EXIT.ok)
     expect(all.out.split(LINE)).toHaveLength(2)
-    expect(all.out.endsWith(`\n\n${LINE}\n\n${TYPES_LINE}\n\n295 concepts. Add one with: npx superglass add-shape <diagram> --concept <id> --label "…"`)).toBe(true)
+    expect(all.out.endsWith(`\n\n${LINE}\n\n${TYPES_LINE}\n\n299 concepts. Add one with: npx superglass add-shape <diagram> --concept <id> --label "…"`)).toBe(true)
     expect(awsIds(all.out.replace(LINE, ''))).toEqual([])
     // Every concept of the catalogue under its section, and no row of AWS's own.
     expect(rows(all.out)).toEqual(FULL.groups.flatMap((group) => FULL.concepts.filter((concept) => concept.group === group).map((concept) => concept.id)))
-    expect(rows(all.out)).toHaveLength(295)
+    expect(rows(all.out)).toHaveLength(299)
     expect(all.out).not.toContain('(AWS, ')
     // What it costs a reader who did not ask: the two lines.
     expect(LINE.length).toBeLessThanOrEqual(400)
@@ -130,7 +130,7 @@ describe('superglass catalogue', () => {
     expect(rows((await arch3d(['catalogue', '--search', 's3'])).out).slice(0, 2)).toEqual(['aws-simple-storage-service', 'storage'])
     expect(rows((await arch3d(['catalogue', '--search', 'agentcore runtime'])).out)[0]).toBe('aws-bedrock-agentcore-runtime')
     expect(rows((await arch3d(['catalogue', '--search', 'vector store'])).out)[0]).toBe('rag-db')
-    expect(rows((await arch3d(['catalogue', '--search', 'claude'])).out).slice(0, 4)).toEqual(['claude-code', 'claude-desktop', 'claude-platform', 'aws-bedrock-anthropic-claude'])
+    expect(rows((await arch3d(['catalogue', '--search', 'claude'])).out).slice(0, 4)).toEqual(['claude-code', 'claude-desktop', 'claude-duet', 'claude-platform'])
     // Within the set, and within one category.
     expect(rows((await arch3d(['catalogue', '--group', 'AWS', '--search', 'queue'])).out)[0]).toBe('aws-simple-queue-service')
     expect(rows((await arch3d(['catalogue', '--group', 'compute', '--search', 'lambda'])).out)).toEqual(['aws-lambda'])
@@ -170,7 +170,7 @@ describe('superglass catalogue', () => {
     expect(json).toEqual(JSON.parse(JSON.stringify(FULL)))
     expect(json.aws.categories).toHaveLength(24)
     expect(json.aws.concepts).toHaveLength(345)
-    expect(json.concepts).toHaveLength(295)
+    expect(json.concepts).toHaveLength(299)
     expect(json.groups).toHaveLength(19)
     expect(json.aws.concepts.find((concept: { id: string }) => concept.id === 'aws-lambda')).toMatchObject({ category: 'Compute', short: 'Lambda', picture: true })
   })

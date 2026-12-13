@@ -5,10 +5,10 @@ Agents by lifetime and by job, the runtime that holds one, and named always-on a
 **When to use it.** When it matters which kind of agent does the work: how long it lives, what its job is or which product it is. If any agent will do, see
 Flow.
 
-**How the shapes go together.** An agent runtime is a zone that holds one agent with its own state. An orchestrator hands work to other agents, and a chief of
-staff runs them all. A reviewer agent checks another agent's work. A watchdog looks for work that has stalled.
+**How the shapes go together.** An agent runtime is a zone that holds one agent. An orchestrator hands work to other agents, and a chief of staff runs them all.
+Take a named product where the drawing is about that product: in a run it does what Always-on agent does.
 
-- Pack `agents`: 16 shapes, all in the category Agents (`superglass catalogue --group Agents`).
+- Pack `agents`: 20 shapes, all in the category Agents (`superglass catalogue --group Agents`).
 - In the app: the Library, under Agents.
 - From a terminal: `superglass catalogue --pack agents` prints this page.
 - By id: `superglass add-shape <diagram> --concept ephemeral-agent`, or [the operation](../../docs/api.md#operations)
@@ -53,18 +53,31 @@ Every shape here but Agent runtime has the same outline: cloud.
 - **NVIDIA NemoClaw** (`nemoclaw`): NVIDIA's open stack that runs an agent such as OpenClaw or Hermes inside a sandbox with rules.
   - NVIDIA NemoClaw is an open-source stack that runs an agent such as OpenClaw or Hermes inside an NVIDIA OpenShell sandbox. It adds guided setup, managed
     inference and rules for what the agent may reach. Its maker's page: https://www.nvidia.com/en-us/ai/nemoclaw/
-- **NanoClaw** (`nanoclaw`): A small open-source assistant on your own computer; each agent runs in a container of its own.
+- **NanoClaw** (`nanoclaw`): A small open-source assistant on your own computer, with each agent in its own container.
   - NanoClaw is a small open-source assistant that you run on your own machine; each agent runs in its own container, on the harness you choose. You talk to it
     from Slack, WhatsApp, Telegram, Discord and more, and its scheduled jobs message you back. Its maker's page: https://github.com/nanocoai/nanoclaw
   - Also found in the app by: nanoco.
-- **Hermes Agent** (`hermes-agent`): An open-source agent by Nous Research that remembers, writes its own skills and runs scheduled tasks.
+- **Hermes Agent** (`hermes-agent`): An open-source agent by Nous Research that remembers and writes its own skills.
   - Hermes Agent is an open-source agent by Nous Research that runs on your own server or computer, or on a cloud machine, and is reached from Telegram,
     Discord, Slack, WhatsApp, Signal, email or a terminal. It keeps a memory across sessions, writes skills from what it has done and runs tasks on a schedule.
     Its maker's page: https://github.com/NousResearch/hermes-agent
   - Also found in the app by: nous research.
-- **Instinct** (`instinct`): A personal assistant that you text or call; it acts in your apps and checks with you before it buys.
+- **Instinct** (`instinct`): A personal assistant that you text or call, and that checks with you before it buys.
   - Instinct is a personal assistant that you text or call; it connects to your email, calendar and apps and uses a phone and a computer as you would. It lets
     you know if your flight is delayed and checks with you before it buys. Its maker's page: https://instinct.com/
   - Also found in the app by: spear street.
+- **Claude Duet** (`claude-duet`): An agent for work by Anthropic that briefs you each morning and works while you are away.
+  - Claude Duet is an app by Anthropic in which Claude works as a proactive agent: it sends you a brief each morning, picks up tasks before you ask and keeps
+    working while you are away. It uses its own computer in the cloud and is designed to check with you before actions like sending a sensitive message or
+    making a payment. Its maker's page: https://claude.com/product/claude-duet
+- **Grok Bot** (`grok-bot`): Always-on AI teammates with their own computer that work with you in Slack or Teams.
+  - Grok Bot is a team of always-on AI teammates that have their own computer and work in your tools as you do. You work with them in Slack or Teams, and they
+    check in when your approval is needed. Its maker's page: https://grok.com/product/bot
+- **Meta Muse** (`meta-muse`): A personal AI agent by Meta that you message in its app or in WhatsApp.
+  - Meta Muse is the personal AI agent that Meta calls Muse: you give it a goal or a task in the Muse app or in WhatsApp, by message or by voice. It runs on its
+    own computer in the cloud, Muse Secure VM, and asks for your approval before it sends an email or makes a purchase. Its maker's page: https://muse.ai/
+- **OpenAI dots** (`openai-dots`): An always-on agent by OpenAI with its own cloud computer that you reach in ChatGPT or Slack.
+  - OpenAI dots is the always-on agent that OpenAI calls a dot: it has its own cloud computer and works toward your goals in the apps you connect. You reach
+    your dot in ChatGPT or Slack. Its maker's page: https://openai.com/index/introducing-dots/
 
 <!-- Made from this pack's files (superglass-pack.json, shapes/): change those, then `npx vitest run src/api/packPages.test.ts -u` writes this page. -->

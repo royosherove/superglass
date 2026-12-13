@@ -54,9 +54,12 @@ const EVERY_LIST: readonly [Shell, ListState][] = [
 
 /**
  * The typings that lead to a named agent where another row led, each with what led: the same in every list, opened by “/” or by any other door.
- * A WHOLE NAME, where Always-on agent led: its hint names OpenClaw.
+ * A WHOLE NAME, where Always-on agent led: its hint names OpenClaw. THE LAST WORD OF A NAME, where the command Show grid led by one of its everyday
+ * words: “dots” leads with OpenAI dots, as “openai dots” typed whole does.
  */
-const SAID: readonly string[] = [`openclaw: ${c('always-on-agent')} -> ${c('openclaw')}`]
+const SAID: readonly string[] = [`openclaw: ${c('always-on-agent')} -> ${c('openclaw')}`, `dots: view.grid -> ${c('openai-dots')}`]
+/** After “/” alone, where the first shape whose name was begun takes the row: “met” begins Meta Muse as it begins Meta Llama in Amazon Bedrock, which led. */
+const SAID_AFTER_THE_KEY: readonly string[] = [`met: ${c('aws-bedrock-meta-llama')} -> ${c('meta-muse')}`]
 
 /** What each of these typings leads to in every list, opened by “/” and by any other door. */
 const STILL_LEADS: Record<string, string> = { op: c('opencode'), open: 'file.open', openc: c('opencode'), opencla: c('always-on-agent'), ag: c('agent-loop'), h: c('hook'), i: c('ide') }
@@ -70,7 +73,7 @@ const AGENT_LEADS_TO_THE_SHAPE: readonly [Shell, ListState][] = [
 
 describe('the list of commands with the shapes of named always-on agents', () => {
   it.each(EVERY_LIST)('leads with a named agent only where nothing led before and for the typings said, opened by “/” and by any other door (the %s UI, %s)', (shell, state) => {
-    for (const toAddAShape of [true, false]) expect(ledElsewhere(TYPED, ofAnAgent, shell, state, toAddAShape).sort(), toAddAShape ? '/' : 'any other door').toEqual([...SAID].sort())
+    for (const toAddAShape of [true, false]) expect(ledElsewhere(TYPED, ofAnAgent, shell, state, toAddAShape).sort(), toAddAShape ? '/' : 'any other door').toEqual([...SAID, ...(toAddAShape ? SAID_AFTER_THE_KEY : [])].sort())
   }, AS_LONG_AS_IT_TAKES)
 
   it.each(EVERY_LIST)('leads with OpenCode for “openc”, with Open for “open” and with Always-on agent on the way to “openclaw”, opened by “/” and by any other door (the %s UI, %s)', (shell, state) => {

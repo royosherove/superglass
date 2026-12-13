@@ -51,10 +51,10 @@ function docWith(...concepts: string[]): { doc: ArchDocument; nodes: NodeItem[] 
 }
 
 describe('the AWS concepts: a list of its own', () => {
-  it('is 342 rows beside the 295 of the catalogue, with the three of today marked', () => {
+  it('is 342 rows beside the 299 of the catalogue, with the three of today marked', () => {
     expect(AWS_CONCEPTS).toHaveLength(342)
     expect(AWS_ROWS).toHaveLength(342)
-    expect(CONCEPTS).toHaveLength(295)
+    expect(CONCEPTS).toHaveLength(299)
     expect(CONCEPTS.filter((concept) => concept.aws).map((concept) => concept.id).sort()).toEqual([...TODAY].sort())
     expect(AWS_TODAY.map((row) => row[0]).sort()).toEqual([...TODAY].sort())
     for (const id of KEPT_OUT) expect(conceptById(id), id).toBeUndefined()

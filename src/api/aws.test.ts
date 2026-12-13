@@ -71,7 +71,7 @@ describe('the catalogue with AWS\'s set', () => {
       return { id, name, group, kind, label, hint, size: { ...made.size }, picture: made.kind === 'art', fill: made.style.fill }
     })
     expect(full.concepts).toEqual(was)
-    expect(full.concepts).toHaveLength(295)
+    expect(full.concepts).toHaveLength(299)
     expect(full.groups).toEqual([...CONCEPT_GROUPS])
     expect(full.groups).toHaveLength(19)
     expect(full.concepts.some(isAwsConcept)).toBe(false)
@@ -186,8 +186,8 @@ describe('a search looks through the catalogue and AWS\'s set, and who leads is 
     const queue = ids(findConcepts('queue'))
     expect(queue.slice(0, 6)).toEqual(['event-message', 'merge-queue', 'work-queue', 'queue', 'c4-queue', 'cloudflare-queues'])
     expect(queue.indexOf('aws-simple-queue-service')).toBe(6)
-    // "claude": the three Claude concepts, the two older ones first, then the family Bedrock serves.
-    expect(ids(findConcepts('claude')).slice(0, 4)).toEqual(['claude-code', 'claude-desktop', 'claude-platform', 'aws-bedrock-anthropic-claude'])
+    // "claude": the four Claude concepts, Claude Code and Claude Desktop first, then the two that name a product.
+    expect(ids(findConcepts('claude')).slice(0, 4)).toEqual(['claude-code', 'claude-desktop', 'claude-duet', 'claude-platform'])
     expect(ids(findConcepts('kiro')).slice(0, 9)).toEqual(['kiro-ide', 'kiro-cli', 'kiro-web', 'kiro-mobile', 'kiro-crew', 'kiro-vscode', 'kiro-acp', 'kiro-headless', 'kiro-power'])
     expect(ids(findConcepts('sagemaker'))[0]).toBe('sagemaker-endpoint')
   })
@@ -411,7 +411,7 @@ describe('an operation takes an AWS concept', () => {
     expect(suggested('guardrails')).toEqual(['aws-bedrock-guardrails', 'guardrail'])
     expect(suggested('Budgets')).toEqual(['aws-budgets', 'budget'])
     // And the catalogue's concepts that hold the word.
-    expect(suggested('claude')).toEqual(['aws-bedrock-anthropic-claude', 'claude-code', 'claude-desktop'])
+    expect(suggested('claude')).toEqual(['aws-bedrock-anthropic-claude', 'claude-duet', 'claude-code'])
     // A word of three letters or fewer is another service one letter on, and so is a sister in AWS's own list.
     for (const [written, id] of [
       ['S3', 'aws-simple-storage-service'],

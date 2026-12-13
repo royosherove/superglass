@@ -1,6 +1,6 @@
 {
   "name": "Hermes Agent",
-  "hint": "An open-source agent by Nous Research that remembers, writes its own skills and runs scheduled tasks",
+  "hint": "An open-source agent by Nous Research that remembers and writes its own skills",
   "group": "Agents",
   "kind": "cloud",
   "glyph": "sprout",

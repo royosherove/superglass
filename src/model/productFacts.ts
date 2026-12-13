@@ -32,6 +32,22 @@ const PRODUCTS: Readonly<Record<string, ProductFacts>> = {
     is: 'Instinct is a personal assistant that you text or call; it connects to your email, calendar and apps and uses a phone and a computer as you would. It lets you know if your flight is delayed and checks with you before it buys.',
     page: 'https://instinct.com/',
   },
+  'claude-duet': {
+    is: 'Claude Duet is an app by Anthropic in which Claude works as a proactive agent: it sends you a brief each morning, picks up tasks before you ask and keeps working while you are away. It uses its own computer in the cloud and is designed to check with you before actions like sending a sensitive message or making a payment.',
+    page: 'https://claude.com/product/claude-duet',
+  },
+  'grok-bot': {
+    is: 'Grok Bot is a team of always-on AI teammates that have their own computer and work in your tools as you do. You work with them in Slack or Teams, and they check in when your approval is needed.',
+    page: 'https://grok.com/product/bot',
+  },
+  'meta-muse': {
+    is: 'Meta Muse is the personal AI agent that Meta calls Muse: you give it a goal or a task in the Muse app or in WhatsApp, by message or by voice. It runs on its own computer in the cloud, Muse Secure VM, and asks for your approval before it sends an email or makes a purchase.',
+    page: 'https://muse.ai/',
+  },
+  'openai-dots': {
+    is: 'OpenAI dots is the always-on agent that OpenAI calls a dot: it has its own cloud computer and works toward your goals in the apps you connect. You reach your dot in ChatGPT or Slack.',
+    page: 'https://openai.com/index/introducing-dots/',
+  },
 }
 
 /** The ids of the shapes that are named products with a maker's page. */

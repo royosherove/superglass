@@ -10,6 +10,10 @@ export const NAMED_AGENTS: readonly { id: string; name: string; words?: string }
   { id: 'nanoclaw', name: 'NanoClaw', words: 'nanoco' },
   { id: 'hermes-agent', name: 'Hermes Agent', words: 'nous research' },
   { id: 'instinct', name: 'Instinct', words: 'spear street' },
+  { id: 'claude-duet', name: 'Claude Duet' },
+  { id: 'grok-bot', name: 'Grok Bot' },
+  { id: 'meta-muse', name: 'Meta Muse' },
+  { id: 'openai-dots', name: 'OpenAI dots' },
 ]
 
 /** The general shape that each of them is most like. */

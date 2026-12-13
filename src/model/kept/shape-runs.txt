@@ -15,6 +15,10 @@ nemoclaw {"by":"agent","workers":1,"takes":600,"varies":0.6,"cost":0.9,"tokens":
 nanoclaw {"by":"agent","workers":1,"takes":600,"varies":0.6,"cost":0.9,"tokens":60000,"flaws":0.1}
 hermes-agent {"by":"agent","workers":1,"takes":600,"varies":0.6,"cost":0.9,"tokens":60000,"flaws":0.1}
 instinct {"by":"agent","workers":1,"takes":600,"varies":0.6,"cost":0.9,"tokens":60000,"flaws":0.1}
+claude-duet {"by":"agent","workers":1,"takes":600,"varies":0.6,"cost":0.9,"tokens":60000,"flaws":0.1}
+grok-bot {"by":"agent","workers":1,"takes":600,"varies":0.6,"cost":0.9,"tokens":60000,"flaws":0.1}
+meta-muse {"by":"agent","workers":1,"takes":600,"varies":0.6,"cost":0.9,"tokens":60000,"flaws":0.1}
+openai-dots {"by":"agent","workers":1,"takes":600,"varies":0.6,"cost":0.9,"tokens":60000,"flaws":0.1}
 agent-loop {"by":"agent","takes":30,"varies":0.5,"cost":0.06,"tokens":4000}
 planning {"by":"agent","takes":30,"varies":0.5,"cost":0.06,"tokens":4000}
 tool-call {"by":"system","takes":2,"varies":0.5}

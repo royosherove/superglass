@@ -82,6 +82,10 @@ const WEARS: ReadonlyMap<string, string> = new Map([
   ['nanoclaw', 'always-on-agent'],
   ['hermes-agent', 'always-on-agent'],
   ['instinct', 'always-on-agent'],
+  ['claude-duet', 'always-on-agent'],
+  ['grok-bot', 'always-on-agent'],
+  ['meta-muse', 'always-on-agent'],
+  ['openai-dots', 'always-on-agent'],
 ])
 
 /** The concept whose picture a concept wears in a set that has not drawn it, by id; undefined for any other id. */

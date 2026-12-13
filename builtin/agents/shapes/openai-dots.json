@@ -1,0 +1,11 @@
+{
+  "name": "OpenAI dots",
+  "hint": "An always-on agent by OpenAI with its own cloud computer that you reach in ChatGPT or Slack",
+  "group": "Agents",
+  "kind": "cloud",
+  "glyph": "cloud-moon",
+  "style": { "fill": "#0c7c60" },
+  "size": { "height": 48 },
+  "sim": { "delay": 0.5 },
+  "order": 119
+}

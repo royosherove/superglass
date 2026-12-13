@@ -1,6 +1,6 @@
 {
   "name": "Instinct",
-  "hint": "A personal assistant that you text or call; it acts in your apps and checks with you before it buys",
+  "hint": "A personal assistant that you text or call, and that checks with you before it buys",
   "group": "Agents",
   "kind": "cloud",
   "glyph": "phone",

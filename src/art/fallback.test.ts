@@ -37,7 +37,7 @@ const MAKER_GLYPHS: Record<string, string> = {
 }
 
 /** The sign of each named always-on agent that has a shape of its own: what the product does. */
-const NAMED_AGENT_GLYPHS: Record<string, string> = { openclaw: 'satellite-dish', nemoclaw: 'shield', nanoclaw: 'group', 'hermes-agent': 'sprout', instinct: 'phone' }
+const NAMED_AGENT_GLYPHS: Record<string, string> = { openclaw: 'satellite-dish', nemoclaw: 'shield', nanoclaw: 'group', 'hermes-agent': 'sprout', instinct: 'phone', 'claude-duet': 'bell', 'grok-bot': 'id-card', 'meta-muse': 'compass', 'openai-dots': 'cloud-moon' }
 
 /** The last column of the table of 7.1, for the forty-five parts that are not zones, and "External system" (7.2). */
 const GLYPHS: Record<string, string> = {
@@ -67,9 +67,9 @@ const WITH_GLYPH = CONCEPTS.filter((concept) => concept.glyph !== undefined)
 const GLYPH_NAMES = JSON.parse(readFileSync(fileURLToPath(new URL('../glyphs/names.json', import.meta.url)), 'utf8')) as string[]
 
 describe('the glyph of a concept', () => {
-  it('is set for the forty-five new parts that are not zones and for "External system", as the specification names them, for the six named services, for the five named always-on agents and for the twenty-four services of Cloudflare, each of those with a sign that no other of its pack has', () => {
+  it('is set for the forty-five new parts that are not zones and for "External system", as the specification names them, for the six named services, for the nine named agents and for the twenty-four services of Cloudflare, each of those with a sign that no other of its pack has', () => {
     expect(Object.fromEntries(WITH_GLYPH.map((concept) => [concept.id, concept.glyph]))).toEqual(GLYPHS)
-    expect(WITH_GLYPH).toHaveLength(81)
+    expect(WITH_GLYPH).toHaveLength(85)
     expect(Object.keys(MAKER_GLYPHS)).toEqual(MAKER_SHAPES.map((shape) => shape.id))
     expect(new Set(Object.values(MAKER_GLYPHS)).size).toBe(MAKER_SHAPES.length)
   })

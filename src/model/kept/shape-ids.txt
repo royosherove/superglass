@@ -14,6 +14,10 @@ nemoclaw
 nanoclaw
 hermes-agent
 instinct
+claude-duet
+grok-bot
+meta-muse
+openai-dots
 agent-loop
 planning
 tool-call

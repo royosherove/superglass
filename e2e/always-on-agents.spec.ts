@@ -4,9 +4,8 @@ import { ALWAYS_ON, NAMED_AGENTS } from '../src/testing/namedAgents.ts'
 import { lastNodeIds, nodeCount, openApp, stageCentre } from './helpers.ts'
 
 /**
- * The named always-on agents that have a shape of their own (OpenClaw, NVIDIA NemoClaw, NanoClaw, Hermes Agent,
- * Instinct) are found after "/" by their names, in both interfaces and both UIs, and land as their own shapes.
- * "openc" still leads to OpenCode.
+ * The named agents that have a shape of their own (../src/testing/namedAgents.ts) are found after "/" by their
+ * names, in both interfaces and both UIs, and land as their own shapes. "openc" still leads to OpenCode.
  */
 
 const INTERFACES = [
@@ -57,7 +56,7 @@ async function letGo(page: Page, said: string): Promise<void> {
 
 for (const { name, query } of INTERFACES) {
   for (const { name: ui, shell } of SHELLS) {
-    test(`${name}, ${ui}: each of the five named always-on agents is taken in hand by its name typed after the slash and lands as its own shape; OpenCode is still the first row of openc`, async ({ page }) => {
+    test(`${name}, ${ui}: each of the nine named agents is taken in hand by its name typed after the slash and lands as its own shape; OpenCode is still the first row of openc`, async ({ page }) => {
       const errors = await openApp(page, `${query}&shell=${shell}`)
 
       for (const agent of NAMED_AGENTS) {
@@ -76,7 +75,7 @@ for (const { name, query } of INTERFACES) {
   }
 }
 
-test('AI factory, Icon tiles: OpenClaw and Always-on agent side by side are two pictures', async ({ page }) => {
+test('AI factory, Icon tiles: OpenClaw and Meta Muse beside Always-on agent are each a picture of its own', async ({ page }) => {
   const errors = await openApp(page, 'sample=tiny&mode=2d&shell=full')
   const [openclaw] = NAMED_AGENTS
   await takeByTyping(page, openclaw.name.toLowerCase(), openclaw.name, openclaw.id)
@@ -87,5 +86,11 @@ test('AI factory, Icon tiles: OpenClaw and Always-on agent side by side are two 
   expect(general.art).toBe(`tiles/${ALWAYS_ON}`)
   expect(await pictureOf(page, own.art)).not.toBe(await pictureOf(page, general.art))
   expect(await pictureOf(page, own.art)).toContain('#c8402f')
+  const muse = NAMED_AGENTS.find((agent) => agent.id === 'meta-muse')!
+  await takeByTyping(page, muse.name.toLowerCase(), muse.name, muse.id)
+  const museLaid = await laid(page, await layAt(page, 540, 220))
+  expect(museLaid.art).toBe(`tiles/${muse.id}`)
+  expect(await pictureOf(page, museLaid.art)).not.toBe(await pictureOf(page, general.art))
+  expect(await pictureOf(page, museLaid.art)).toContain('#0668e1')
   expect(errors).toEqual([])
 })

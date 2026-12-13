@@ -14,6 +14,10 @@
   "nanoclaw": { "glyph": "group", "why": "each agent walled in its own container" },
   "hermes-agent": { "glyph": "sprout", "why": "grows new skills from what it has done" },
   "instinct": { "glyph": "phone", "why": "you text or call it" },
+  "claude-duet": { "glyph": "bell", "why": "tells you first what needs you" },
+  "grok-bot": { "glyph": "id-card", "why": "a teammate with a badge of its own" },
+  "meta-muse": { "glyph": "compass", "why": "steers toward the goal a person set" },
+  "openai-dots": { "glyph": "cloud-moon", "why": "works in its cloud while you are away" },
 
   "agent-loop": { "glyph": "repeat", "why": "think, act, observe, then go again" },
   "planning": { "glyph": "list-ordered", "why": "the goal broken into numbered steps" },

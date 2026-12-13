@@ -37,7 +37,7 @@ How a shape is added, how two are joined, how one is put inside a zone and what 
   network, an audit log, a budget, a kill switch.
 - [Agent processes](agent-processes/README.md) (`agent-processes`, 13 shapes): What an agent does as it works: plan, call tools, reflect, tidy its memory, start
   sub-agents, hand off and ask people.
-- [Agents](agents/README.md) (`agents`, 16 shapes): Agents by lifetime and by job, the runtime that holds one, and named always-on agents such as OpenClaw.
+- [Agents](agents/README.md) (`agents`, 20 shapes): Agents by lifetime and by job, the runtime that holds one, and named always-on agents such as OpenClaw.
 - [Architecture](architecture/README.md) (`architecture`, 12 shapes): Building blocks of software: clients, services, functions, data stores, a queue, an AI
   model and boundaries round them.
 - [C4 model](c4/README.md) (`c4`, 10 shapes): The C4 model as shapes, from a person and a software system down to a component, with a boundary and deployment

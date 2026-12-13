@@ -636,3 +636,7 @@ Cloudflare DDoS Protection	cloudflare-ddos-protection
 Cloudflare Argo Smart Routing	cloudflare-argo-smart-routing
 Cloudflare WAN	cloudflare-wan
 Cloudflare Network Interconnect	cloudflare-network-interconnect
+Claude Duet	claude-duet
+Grok Bot	grok-bot
+Meta Muse	meta-muse
+OpenAI dots	openai-dots
