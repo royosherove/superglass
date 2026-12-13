@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- While Play runs, the small arrowheads on loops that start at the same shape follow one another round their loops, in
+  the 2D view and in the 3D view. In the 3D view an arrowhead that runs towards you or away from you stays slim, so
+  you can see which way it points.
 - `superglass pack install` now takes a GitHub address too: `superglass pack install royosherove/superglass-extra-shapes/uml`
   downloads that repository once, shows the pack in that folder and asks before it installs it. Only that folder
   is installed, and git is not needed.

@@ -35,6 +35,8 @@ import type { ArchedWayBack, DrawnHomeLoop, LeastLength, LoopShadow } from './dr
 /**
  * A loop that is drawn: how it lies, its two shapes, its colour on this background, the height of its home's layer
  * and its depth slot. `arch`: the heights of its way back where it stands up as an arch; null where it lies flat.
+ * `behind`: how much of a lap its travellers are behind those of the first loop of its home (`shareLap`); the
+ * first loop of a home has none.
  */
 export interface LoopToDraw {
   id: ID
@@ -46,13 +48,33 @@ export interface LoopToDraw {
   level: number
   slot: number
   arch: ArchHeights | null
+  behind?: number
+}
+
+/**
+ * Shares a lap out among the loops of one home, in the order they come in: the part of a lap that lies between
+ * two travellers of one loop is cut into as many parts as the home has loops, and each loop is one part further
+ * behind than the loop before it. So their travellers leave the home one after another, and no two of them are
+ * at one place of their laps. A loop alone at its home is behind by nothing.
+ */
+function shareLap(loops: LoopToDraw[]): LoopToDraw[] {
+  const atHome = new Map<ID, LoopToDraw[]>()
+  for (const loop of loops) {
+    const earlier = atHome.get(loop.home.id)
+    if (earlier) earlier.push(loop)
+    else atHome.set(loop.home.id, [loop])
+  }
+  for (const those of atHome.values()) {
+    for (let place = 1; place < those.length; place++) those[place].behind = place / (those.length * HOME_LOOP_TRAVEL.travellers)
+  }
+  return loops
 }
 
 /**
  * The laid loops of a diagram that have something to draw, in the order the diagram holds them. Loops take turns
  * in `slots` depth slots by their place among all the loops of the diagram, so that two that cross at one height
  * do not fight over the crossing. `arched`: whether the way back of each stands up as an arch, as the 3D view
- * draws it.
+ * draws it. The loops of one home share a lap out among them (`shareLap`).
  */
 export function loopsToDraw(doc: ArchDocument, laid: ReadonlyMap<ID, LaidHomeLoop>, slots: number, arched = false): LoopToDraw[] {
   const { background } = doc.settings
@@ -62,13 +84,14 @@ export function loopsToDraw(doc: ArchDocument, laid: ReadonlyMap<ID, LaidHomeLoo
     if (!levels.has(layerId)) levels.set(layerId, layerElevation(doc, layerId))
     return levels.get(layerId) ?? 0
   }
-  return homeLoopsOf(doc).flatMap((loop, index) => {
+  const drawn = homeLoopsOf(doc).flatMap((loop, index): LoopToDraw[] => {
     const ring = laid.get(loop.id)
     if (!ring || ring.unseen) return []
     const home = doc.nodes[loop.home]
     const arch = arched ? archHeights(doc, ring) : null
     return [{ id: loop.id, laid: ring, home, end: doc.nodes[loop.end], color: loop.color, background, level: levelOf(home.layerId), slot: index % slots, arch }]
   })
+  return shareLap(drawn)
 }
 
 /**
@@ -96,14 +119,16 @@ const COLOUR_NUMBERS = 3
 
 /**
  * What travels on a loop reads of it: how it lies, the stretches of both its halves that are shown, and its height.
- * With them the highest point of its drawn line, for whoever asks how high the loop stands; and its way back
- * where that stands up as an arch. A loop that lies flat keeps none.
+ * With them the highest point of its drawn line, for whoever asks how high the loop stands; how much of a lap it
+ * is behind the first loop of its home; and its way back where that stands up as an arch. A loop that lies flat
+ * keeps none.
  */
 export interface TravelledLoop {
   laid: LaidHomeLoop
   shown: readonly HomeLoopSpan[]
   height: number
   top: number
+  behind: number
   arch?: ArchedWayBack
 }
 
@@ -321,7 +346,8 @@ const carriedBy = (laid: LaidHomeLoop, least: number): number => Math.max(1, Mat
 /**
  * Places the travellers of a sheaf for a frame: writes the matrix of each into `matrices`, sixteen numbers each,
  * in the rooms of its loops. Traveller k of a loop is k parts of a lap ahead of `lap` (how much of a lap is
- * behind the first, 0 up to 1), so they stand evenly apart and every loop is at the same place of its lap. A
+ * behind the first, 0 up to 1), so they stand evenly apart; a loop that is not the first of its home is its
+ * share of a lap behind that (`shareLap`), so the loops of one home are never at one place of their laps. A
  * loop that is short on the screen carries fewer (`carriedBy`, asked once a loop, at its middle): the last go
  * first and those that stay keep their places. A traveller has its tip on the line, turned as the house turns an
  * arrowhead that points that way: across the line and level, along it, and thin; one that lies flat is thin from
@@ -332,14 +358,14 @@ const carriedBy = (laid: LaidHomeLoop, least: number): number => Math.max(1, Mat
  */
 export function placeTravellers(sheaf: LoopSheaf, lap: number, least: LeastLength, matrices: Float32Array): void {
   for (let seat = 0; seat < sheaf.ids.length; seat++) {
-    const { laid, shown, height, arch } = sheaf.travelled[seat]
+    const { laid, shown, height, arch, behind } = sheaf.travelled[seat]
     middle.x = laid.centre.x
     middle.y = height
     middle.z = laid.centre.z
     const carried = carriedBy(laid, least(middle))
     for (let k = 0; k < TRAVELLERS_ROOM; k++) {
       const first = (seat * TRAVELLERS_ROOM + k) * TRAVELLER_NUMBERS
-      const place = lap + k / TRAVELLERS_ROOM
+      const place = lap - behind + k / TRAVELLERS_ROOM
       matrices.fill(0, first, first + TRAVELLER_NUMBERS)
       matrices[first + 15] = 1
       if (k >= carried || !travellerAt(laid, shown, place - Math.floor(place), height, traveller, arch, least)) continue
@@ -460,6 +486,8 @@ export function createHomeLoopSheaves(): HomeLoopSheaves {
       const wears = mark?.id === loop.id ? mark.color : null
       const marked = was?.wears === wears
       if (was && lies && tinted && marked && stays) {
+        // Its share of the lap goes with the loops of its home: one number is kept, and nothing of the loop is written.
+        was.sheaf.travelled[seatOf(loop.id)].behind = loop.behind ?? 0
         here.add(loop.id)
         continue
       }
@@ -483,7 +511,7 @@ export function createHomeLoopSheaves(): HomeLoopSheaves {
       const shadows = writeShadow(sheaf, seat, drawn.shadow)
       stand(sheaf, loop.id, seat, { pieces, heads: Math.min(drawn.heads.length, HEADS_ROOM), shadows })
       const top = drawn.segments.reduce((most, point) => Math.max(most, point.y), drawn.height)
-      sheaf.travelled[seat] = { laid: loop.laid, shown: drawn.shown, height: drawn.height, top, ...(drawn.arch && { arch: drawn.arch }) }
+      sheaf.travelled[seat] = { laid: loop.laid, shown: drawn.shown, height: drawn.height, top, behind: loop.behind ?? 0, ...(drawn.arch && { arch: drawn.arch }) }
       kept.set(loop.id, { ...loop, drawn, sheaf, wears })
     }
     for (const sheaf of [...sheaves.values()]) if (sheaf.ids.length === 0) sheaves.delete(sheaf.key)

@@ -4,7 +4,6 @@ import { memo, useLayoutEffect, useMemo, useRef } from 'react'
 import type { RefObject } from 'react'
 import { InstancedBufferAttribute, InstancedInterleavedBuffer, InterleavedBufferAttribute, Matrix4, Quaternion, Vector3 } from 'three'
 import type { BufferGeometry, InstancedMesh, MeshBasicMaterial } from 'three'
-import type { Vec3 } from '../../model/types'
 import { coneGeometry, leastLengthSeen, orientation } from '../edges/EdgeHead'
 import { DEPTH_STEP, HEAD_IN_FLIGHT_PX } from '../edges/EdgeMesh'
 import { FADED_ORDER, fadedOut, fadeMaterial, fadeNow } from '../edges/fade'
@@ -16,6 +15,7 @@ import { useEdgeOutOfFocus } from '../edges/rules'
 import { pixelGrowth, worldPerPixel } from '../edges/screen'
 import { noRaycast } from '../interaction/view/screen'
 import { HOME_LOOP_LOOK, HOME_LOOP_SHADOW, SHADOW_DASHES } from './drawn'
+import type { LeastLength } from './drawn'
 import { DISTANCE_NUMBERS, HEAD_NUMBERS, HEADS_ROOM, holdsShadows, PIECE_NUMBERS, PIECES_ROOM, placeTravellers, roomOf, SHADOW_ROOM, TRAVELLERS_ROOM } from './sheaves'
 import type { LoopSheaf } from './sheaves'
 import type { TravelClock } from './travelClock'
@@ -284,11 +284,14 @@ export const HomeLoopSheaf = memo(function HomeLoopSheaf({ sheaf, points, writte
     fadeMaterial(travellers.material, alpha, true)
     travellers.renderOrder = heads.renderOrder
     // A traveller is an arrowhead on a line with no shape at its tip, and keeps the least of one on a connector's
-    // line: seen that long, however it points. A loop is measured by that length across the line of sight.
+    // line: seen that long, however it points, and no wider than one that lies across the line of sight. A loop
+    // is measured by that length across the line of sight.
     const lens = pixelGrowth(camera, height) !== 0
-    const travellerLeast = (at: Vec3, pointing?: Vec3): number => {
+    const travellerLeast: LeastLength = (at, pointing, across) => {
       const here = lens ? worldPerPixel(camera, height, at) : pixel
-      return pointing ? leastLengthSeen(at, pointing, HEAD_IN_FLIGHT_PX, here, camera, size) : HEAD_IN_FLIGHT_PX * here
+      if (!pointing) return HEAD_IN_FLIGHT_PX * here
+      if (across) across.length = HEAD_IN_FLIGHT_PX * here
+      return leastLengthSeen(at, pointing, HEAD_IN_FLIGHT_PX, here, camera, size)
     }
     placeTravellers(sheaf, lap, travellerLeast, travellers.instanceMatrix.array as Float32Array)
     travellers.instanceMatrix.needsUpdate = true

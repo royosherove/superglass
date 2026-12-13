@@ -15,6 +15,7 @@ import { worldPerPixel } from '../edges/screen'
 import { tintOn } from '../edges/tint'
 import { linearColor } from '../flow/packetBuffers'
 import { HOME_LOOP_LOOK, HOME_LOOP_SHADOW } from './drawn'
+import type { LeastLength } from './drawn'
 import { createHomeLoopSheaves, DISTANCE_NUMBERS, HEAD_NUMBERS, HEADS_ROOM, loopsToDraw, PIECE_NUMBERS, PIECES_ROOM, placeTravellers, SHADOW_ROOM, TRAVELLER_NUMBERS, TRAVELLERS_ROOM } from './sheaves'
 import type { HomeLoopSheaves, LoopSheaf } from './sheaves'
 
@@ -622,6 +623,26 @@ describe('what travels over the arches of a sheaf while it plays in the 3D view'
     expect(headThickness(7.92, steepest)).toBeGreaterThan(lying)
   })
 
+  it('on an arch a traveller that is lengthened for the eye grows along the arch alone, and is as round as it is steep at the width it keeps', () => {
+    const { sheaf } = one()
+    let [whole, steepest] = [0, 0]
+    for (let step = 0; step < 120; step++) {
+      const matrices = new Float32Array(TRAVELLERS_ROOM * TRAVELLER_NUMBERS)
+      placeTravellers(sheaf, step / 120, lengthened(9, 3), matrices)
+      if (angleOf(step / 120, 0) < 2 * Math.PI || !travellerOf(matrices, 0, 0)) continue
+      const steep = Math.abs(column(matrices, 0, 1).normalize().y)
+      const long = column(matrices, 0, 1).length()
+      expect(long).toBeGreaterThan(8.999)
+      expect(long).toBeLessThan(27.001)
+      expect(column(matrices, 0, 0).length()).toBeCloseTo(7.92, 3)
+      expect(column(matrices, 0, 2).length()).toBeCloseTo(headThickness(7.92, steep), 3)
+      if (long > 26.999) whole++
+      steepest = Math.max(steepest, steep)
+    }
+    expect(whole).toBeGreaterThan(10)
+    expect(steepest).toBeGreaterThan(0.1)
+  })
+
   it('a frame of the travel on arches builds nothing: the arrays that stood are written', () => {
     const doc = homeOf(40)
     const drawn = createHomeLoopSheaves()
@@ -727,6 +748,24 @@ function placed(sheaf: LoopSheaf, lap: number, least = 0): Float32Array {
   return matrices
 }
 
+/**
+ * The least as a frame says it where a traveller points partly at the eye: seen `across` long where it lies across
+ * the line of sight, and lengthened `times` for the eye.
+ */
+const lengthened = (across: number, times: number): LeastLength => (_at, pointing, lying) => {
+  if (!pointing) return across
+  if (lying) lying.length = across
+  return across * times
+}
+
+/** How wide, how long and how thick traveller `k` of the first loop of a sheaf is, to a thousandth; null where it is not drawn. */
+function sizesOf(sheaf: LoopSheaf, lap: number, least: LeastLength, k = 0): number[] | null {
+  const matrices = new Float32Array(sheaf.ids.length * TRAVELLERS_ROOM * TRAVELLER_NUMBERS)
+  placeTravellers(sheaf, lap, least, matrices)
+  if (!travellerOf(matrices, 0, k)) return null
+  return new Vector3().setFromMatrixScale(new Matrix4().fromArray(matrices, k * TRAVELLER_NUMBERS)).toArray().map((side) => Math.round(side * 1000) / 1000)
+}
+
 /** Which of the three travellers of the first loop of a sheaf are drawn at some place of a lap, each never shorter than `least`. */
 function carriedOver(sheaf: LoopSheaf, least: number | ((at: { x: number; y: number; z: number }) => number)): number[] {
   const drawn = new Set<number>()
@@ -787,10 +826,10 @@ describe('what travels round the loops of a sheaf while it plays', () => {
     expect(new Vector3().setFromMatrixScale(lies).toArray().map((side) => Math.round(side * 1000) / 1000)).toEqual([7.92, 9, 3.326])
   })
 
-  it('every loop is at the same place of its lap, whatever its size', () => {
+  it('a loop alone at its home, and loops of different homes, are at the same place of their laps', () => {
     const doc = drawingOf(
-      [{ id: 'home', x: 0, z: 0 }, { id: 'near', x: 300, z: 0 }, { id: 'far', x: 1500, z: 0 }, { id: 'north', x: 0, z: -700 }],
-      [['home', 'near'], ['home', 'far'], ['home', 'north']],
+      [{ id: 'a', x: 0, z: 0 }, { id: 'near', x: 300, z: 0 }, { id: 'b', x: 0, z: 900 }, { id: 'far', x: 1500, z: 900 }, { id: 'c', x: 0, z: -900 }, { id: 'north', x: 0, z: -1600 }],
+      [['a', 'near'], ['b', 'far'], ['c', 'north']],
     )
     const drawn = createHomeLoopSheaves()
     take(drawn, doc)
@@ -804,6 +843,79 @@ describe('what travels round the loops of a sheaf while it plays', () => {
         expect(first?.z).toBeCloseTo(at.z, 3)
       }
     }
+  })
+
+  /** How much of a lap a loop is behind the first loop of its home. */
+  const behind = (drawn: HomeLoopSheaves, id: string): number => {
+    const sheaf = sheafOf(drawn, id)
+    return sheaf.travelled[sheaf.ids.indexOf(id)].behind
+  }
+  /** One home with a loop to each of this many ends, by the names of the loops in the order the drawing holds them. */
+  const loopsOfHome = (ends: number): string[] => Array.from({ length: ends }, (_, at) => `home>e${at}`)
+
+  it('the loops of one home are an even share of a third of a lap apart, in the order in which the diagram holds them: five loops stand at five places, each a fifteenth of a lap behind the one before it', () => {
+    const doc = homeOf(5)
+    const ids = loopsOfHome(5)
+    const laid = layoutHomeLoops(doc)
+    const [lying, standing] = [createHomeLoopSheaves(), createHomeLoopSheaves()]
+    take(lying, doc)
+    takeStanding(standing, doc)
+    for (const drawn of [lying, standing]) expect(ids.map((id) => behind(drawn, id))).toEqual([0, 1 / 15, 2 / 15, 3 / 15, 4 / 15])
+    let seen = 0
+    for (const lap of [0.1, 0.4, 0.9]) {
+      ids.forEach((id, place) => {
+        const sheaf = sheafOf(lying, id)
+        const matrices = placed(sheaf, lap)
+        for (const k of [0, 1, 2]) {
+          const traveller = travellerOf(matrices, sheaf.ids.indexOf(id), k)
+          if (!traveller) continue
+          // A place before the beginning of a lap is the same place of the lap before.
+          const at = ringPoint(laid.get(id)!, Math.PI * (1 + 2 * (lap - place / 15 + k / 3)))
+          expect(traveller.x).toBeCloseTo(at.x, 3)
+          expect(traveller.z).toBeCloseTo(at.z, 3)
+          seen++
+        }
+      })
+    }
+    expect(seen).toBeGreaterThan(20)
+  })
+
+  it('a loop that comes to a home moves the share of the others and writes no piece, no arrowhead and no colour of theirs, and one that goes writes no loop more than it wrote before', () => {
+    const doc = homeOf(4)
+    const [first, second, third, fourth] = loopsOfHome(4)
+    const only = (...ids: string[]): ArchDocument => ({ ...doc, loops: Object.fromEntries(Object.entries(doc.loops ?? {}).filter(([id]) => ids.includes(id))) })
+    const three = only(first, second, third)
+    // A loop beside the new one is laid anew and so written, with or without a share; the others lie as they lay.
+    const [laidOfThree, laidOfFour] = [layoutHomeLoops(three), layoutHomeLoops(doc)]
+    const lyingOn = [second, third].filter((id) => laidOfThree.get(id) === laidOfFour.get(id))
+    const laidAnew = [first, second, third].filter((id) => laidOfThree.get(id) !== laidOfFour.get(id)).length
+    expect(lyingOn.length).toBeGreaterThan(0)
+    const drawn = createHomeLoopSheaves()
+    take(drawn, three)
+    expect([first, second, third].map((id) => behind(drawn, id))).toEqual([0, 1 / 9, 2 / 9])
+    const rooms = lyingOn.map((id) => roomOf(drawn, id))
+    const written = () => lyingOn.map((id) => [sheafOf(drawn, id).written, sheafOf(drawn, id).tinted])
+    const [wrote, marks] = [{ ...drawn.writes }, written()]
+    // A fourth comes: each is a twelfth of a lap behind the one before it, and of a loop that lies as it lay nothing is written.
+    take(drawn, doc)
+    expect([first, second, third, fourth].map((id) => behind(drawn, id))).toEqual([0, 1 / 12, 2 / 12, 3 / 12])
+    expect(drawn.writes).toEqual({ points: wrote.points + laidAnew + 1, colours: wrote.colours + 1 })
+    expect(lyingOn.map((id) => roomOf(drawn, id))).toEqual(rooms)
+    expect(written()).toEqual(marks)
+    // The last goes: no loop comes after it, so none is written for its place, and three share the lap again.
+    take(drawn, three)
+    expect([first, second, third].map((id) => behind(drawn, id))).toEqual([0, 1 / 9, 2 / 9])
+    expect(drawn.writes).toEqual({ points: wrote.points + 2 * laidAnew + 1, colours: wrote.colours + 1 })
+    expect(written()).toEqual(marks)
+  })
+
+  it('a drawing that is taken a second time is placed number for number as the first time', () => {
+    const doc = homeOf(5)
+    const [once, twice] = [createHomeLoopSheaves(), createHomeLoopSheaves()]
+    take(once, doc)
+    take(twice, doc)
+    take(twice, doc)
+    for (const id of loopsOfHome(5)) for (const lap of [0, 0.37, 0.92]) expect(placed(sheafOf(twice, id), lap)).toEqual(placed(sheafOf(once, id), lap))
   })
 
   it('a traveller stands only where its line is drawn: under a shape it has no size, and a loop too short for arrowheads has none', () => {
@@ -831,6 +943,35 @@ describe('what travels round the loops of a sheaf while it plays', () => {
     expect(near?.length).toBeCloseTo(9, 5)
     expect(far?.length).toBeCloseTo(30, 5)
     expect([far?.x, far?.y, far?.z]).toEqual([near?.x, near?.y, near?.z])
+  })
+
+  it('a traveller that is lengthened for the eye grows along its way alone: three times as long, it is as wide and as thick as at its least across the line of sight', () => {
+    const { sheaf } = one()
+    expect(sizesOf(sheaf, 0.2, () => 0)).toEqual([7.92, 9, 3.326])
+    expect(sizesOf(sheaf, 0.2, lengthened(9, 3))).toEqual([7.92, 27, 3.326])
+    // Far out, where its least across the line of sight is 20 units: as wide and as thick as one that lies across, and three times as long.
+    const [wide, , thick] = sizesOf(sheaf, 0.2, () => 20) as number[]
+    expect([wide, thick]).toEqual([17.6, 7.392])
+    expect(sizesOf(sheaf, 0.2, lengthened(20, 3))).toEqual([wide, 60, thick])
+  })
+
+  it('a traveller that its line holds shorter is as wide for its length as at its own size', () => {
+    const { sheaf } = one()
+    const seen = { held: 0, lengthened: 0 }
+    for (let step = 0; step < 240; step++) {
+      for (const k of [0, 1, 2]) {
+        const sizes = sizesOf(sheaf, step / 240, lengthened(30, 3), k)
+        if (!sizes) continue
+        const [wide, long, thick] = sizes
+        // Shorter than its least across the line of sight it keeps the form of its own size; longer, it is as wide as at that least.
+        expect(wide).toBeCloseTo(0.88 * Math.min(long, 30), 2)
+        expect(thick / wide).toBeCloseTo(3.326 / 7.92, 2)
+        if (long < 29.999) seen.held++
+        else if (long > 30.001) seen.lengthened++
+      }
+    }
+    expect(seen.held).toBeGreaterThan(0)
+    expect(seen.lengthened).toBeGreaterThan(seen.held)
   })
 
   it('what travels on a loop has the loop\'s colour', () => {
@@ -875,7 +1016,7 @@ describe('what travels round the loops of a sheaf while it plays', () => {
     const drawn = createHomeLoopSheaves()
     const keys = () => [...drawn.sheaves.values()].flatMap((sheaf) => sheaf.travelled.map((kept) => Object.keys(kept).join()))
     take(drawn, doc)
-    expect(keys()).toEqual(Array(3).fill('laid,shown,height,top'))
+    expect(keys()).toEqual(Array(3).fill('laid,shown,height,top,behind'))
     takeStanding(drawn, doc)
     const laid = layoutHomeLoops(doc)
     for (const id of drawn.standing.keys()) {
@@ -887,7 +1028,7 @@ describe('what travels round the loops of a sheaf while it plays', () => {
       expect(sheaf.travelled[sheaf.ids.indexOf(id)].arch).toEqual({ outside, heights: archHeights(doc, ring), under })
     }
     take(drawn, doc)
-    expect(keys()).toEqual(Array(3).fill('laid,shown,height,top'))
+    expect(keys()).toEqual(Array(3).fill('laid,shown,height,top,behind'))
   })
 
   it('a frame of the travel builds nothing: the arrays that stood are written', () => {

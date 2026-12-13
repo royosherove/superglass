@@ -244,6 +244,10 @@ interface DrawnTravellers {
 /** A loop with room carries this many travellers, and the least that one is seen long, in pixels. */
 const A_LOOP_CARRIES = 3
 const LEAST_SEEN_PX = 9
+/** How wide a traveller is for its length at its own size, as every arrowhead of a line. */
+const WIDE_FOR_LONG = 0.88
+/** Tips that are no further apart than this on the page, in pixels, stand at one place. */
+const ONE_PLACE_PX = 12
 
 /**
  * The small arrowheads that the stage draws on its loops, read in every frame for this many seconds. How long
@@ -253,11 +257,13 @@ const LEAST_SEEN_PX = 9
  * lets it be. `seenMost`: how long the longest is seen. `stretchedMost`: how many times its least across the line
  * of sight the longest of them is. `units`: the shortest and the longest in the diagram's units. `carried`: which of its
  * three each loop was seen to carry, loop by loop in the order of their rooms in the meshes. `pixelsAUnit`: how large a unit is on the page.
+ * `widestPx`: how wide the widest is, in pixels across the line of sight. `wideForLong`: the least and the most that one is wide for its length.
+ * `together`: the most loops that had a tip within `ONE_PLACE_PX` of the tip of one of them in one frame.
  */
 const seenTravelling = (page: Page, seconds: number, within: number) =>
   page.evaluate(
-    ({ ms, within, least, aLoop }) =>
-      new Promise<{ drawn: number; short: number; seenMost: number; stretchedMost: number; units: [number, number]; carried: number[][]; pixelsAUnit: number }>((resolve) => {
+    ({ ms, within, least, aLoop, onePlace }) =>
+      new Promise<{ drawn: number; short: number; seenMost: number; stretchedMost: number; units: [number, number]; carried: number[][]; pixelsAUnit: number; widestPx: number; wideForLong: [number, number]; together: number }>((resolve) => {
         const root = window.__app.bridge.root!
         const camera = root.camera
         const rect = root.gl.domElement.getBoundingClientRect()
@@ -268,12 +274,13 @@ const seenTravelling = (page: Page, seconds: number, within: number) =>
           return [((point.x + 1) / 2) * rect.width, ((1 - point.y) / 2) * rect.height]
         }
         const carried = new Map<string, Set<number>>()
-        const seen = { drawn: 0, short: 0, seenMost: 0, stretchedMost: 0, units: [Infinity, 0] as [number, number], pixelsAUnit: 0 }
+        const seen = { drawn: 0, short: 0, seenMost: 0, stretchedMost: 0, units: [Infinity, 0] as [number, number], pixelsAUnit: 0, widestPx: 0, wideForLong: [Infinity, 0] as [number, number], together: 0 }
         const began = performance.now()
         const read = () => {
           camera.updateMatrixWorld()
           // One unit to the right of the eye lies across the line of sight.
           const right = camera.matrixWorld.elements
+          const tips: { loop: string; at: [number, number] }[] = []
           for (const mesh of loops?.children ?? []) {
             if (!mesh.name.startsWith('home-loop-travellers:') || !mesh.visible) continue
             const placed = mesh.instanceMatrix.array
@@ -297,14 +304,22 @@ const seenTravelling = (page: Page, seconds: number, within: number) =>
               seen.pixelsAUnit = pixelsAUnit
               const loop = `${mesh.name}#${Math.floor(instance / aLoop)}`
               carried.set(loop, (carried.get(loop) ?? new Set()).add(instance % aLoop))
+              const wide = Math.hypot(placed[first], placed[first + 1], placed[first + 2])
+              seen.widestPx = Math.max(seen.widestPx, wide * pixelsAUnit)
+              seen.wideForLong = [Math.min(seen.wideForLong[0], wide / length), Math.max(seen.wideForLong[1], wide / length)]
+              tips.push({ loop, at: tip })
             }
+          }
+          for (const { at } of tips) {
+            const here = new Set(tips.filter((other) => Math.hypot(other.at[0] - at[0], other.at[1] - at[1]) <= onePlace).map((other) => other.loop))
+            seen.together = Math.max(seen.together, here.size)
           }
           if (performance.now() - began < ms) requestAnimationFrame(read)
           else resolve({ ...seen, carried: [...carried.keys()].sort().map((loop) => [...carried.get(loop)!].sort()) })
         }
         requestAnimationFrame(read)
       }),
-    { ms: seconds * 1000, within, least: LEAST_SEEN_PX, aLoop: A_LOOP_CARRIES },
+    { ms: seconds * 1000, within, least: LEAST_SEEN_PX, aLoop: A_LOOP_CARRIES, onePlace: ONE_PLACE_PX },
   )
 
 /** The first key of a command, as the command writes it. */
@@ -361,6 +376,59 @@ test('at the opening zoom the arrowheads that travel the loops are seen at least
   expect(near.carried).toEqual(NESTED.map(() => [0, 1, 2]))
   expect(near.pixelsAUnit).toBeCloseTo(1, 6)
   expect(near.units.map((length) => Math.round(length * 1000) / 1000)).toEqual([LEAST_SEEN_PX, LEAST_SEEN_PX])
+
+  await page.keyboard.press(PLAY_KEY)
+  await expect.poll(() => travellers(page)).toBe(0)
+  expect(errors).toEqual([])
+})
+
+test('in the 3D view the arrowheads that travel the loops stay slim from the opening view and from low, and those of the loops of one shape leave it one after another', async ({ page }) => {
+  test.setTimeout(120_000)
+  await page.setViewportSize({ width: 1280, height: 800 })
+  const errors = await openApp(page, 'app=basic&sample=five-loops&mode=3d')
+  await viewAtRest(page)
+  await expect.poll(() => homeLoopCount(page)).toBe(5)
+  await page.keyboard.press(PLAY_KEY)
+  await seeThemMove(page)
+  /** A whole lap, read in every frame. */
+  const aLap = async () => {
+    await expect.poll(async () => (await seenTravelling(page, 0.5, 1)).drawn).toBeGreaterThan(0)
+    return seenTravelling(page, 6.5, 1)
+  }
+  /** In the 3D view: none is wider than an arrowhead nine pixels long, to a pixel, and each is seen nine pixels long, however it points. */
+  const slim = async () => {
+    const lap = await aLap()
+    expect(lap.widestPx).toBeLessThan(WIDE_FOR_LONG * LEAST_SEEN_PX + 1)
+    expect(lap.short).toBeLessThan(lap.drawn / 3)
+    expect(lap.seenMost).toBeLessThan(LEAST_SEEN_PX + 1)
+    expect(lap.stretchedMost).toBeGreaterThan(1.2)
+    return lap
+  }
+  // The five loops start at one shape and the arrowheads of a longer loop pass those of a shorter: some meet, and never all five at one place.
+  expect((await slim()).together).toBeLessThan(5)
+
+  // From low: the eye ten degrees over the floor, at the end of the row of shapes, as far from the drawing as the opening view.
+  await page.evaluate(() => {
+    const { bridge, useDoc } = window.__app
+    const places = (Object.values(useDoc.getState().doc.nodes) as Array<{ position: { x: number; z: number } }>).map((node) => node.position)
+    const target = [places.reduce((sum, place) => sum + place.x, 0) / places.length, 20, places.reduce((sum, place) => sum + place.z, 0) / places.length]
+    const pose = bridge.camera.getPose()
+    const far = Math.hypot(...pose.position.map((value: number, axis: number) => value - pose.target[axis]))
+    const from = [1, 0.18, 0.3]
+    const position = target.map((value, axis) => value + (from[axis] / Math.hypot(...from)) * far)
+    return bridge.camera.setPose({ ...pose, target, position } as never, { animate: false })
+  })
+  await viewAtRest(page)
+  // The five go out on one line on the floor, which points at the eye here: twelve pixels of the page cover most of it, so no count is held.
+  await slim()
+
+  // The key 2: in the flat view they leave the shape one after another too, and each is as wide for its length as at its own size.
+  await page.keyboard.press('2')
+  await viewAtRest(page)
+  await seeThemMove(page)
+  const lying = await aLap()
+  expect(lying.together).toBeLessThan(5)
+  expect(lying.wideForLong.map((share) => Math.round(share * 100) / 100)).toEqual([WIDE_FOR_LONG, WIDE_FOR_LONG])
 
   await page.keyboard.press(PLAY_KEY)
   await expect.poll(() => travellers(page)).toBe(0)

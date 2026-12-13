@@ -51,7 +51,7 @@ export const SHADOW_DASHES = dashPattern('dashed', 1, TOO_LONG_TO_STRETCH) as Da
 /**
  * While it plays, small arrowheads travel round a loop and show which way it runs: out along the way out, back
  * along the way back; where the way back stands up as an arch, out on the floor under the arch and back over it.
- * They carry nothing and every loop is at the same place of its lap.
+ * They carry nothing, and those of the loops of one home follow one another round their laps.
  */
 export const HOME_LOOP_TRAVEL = {
   /** How many travel a loop, evenly apart on its lap. */
@@ -143,24 +143,36 @@ const TRAVELLER = (() => {
   return flatHead(length * HOME_LOOP_TRAVEL.size, width * HOME_LOOP_TRAVEL.size)
 })()
 
-/** The least length of a traveller, in the diagram's units, where its tip is at `at`; where the way it points is given, the length at which it is seen so. */
-export type LeastLength = (at: Vec3, pointing?: Vec3) => number
+/**
+ * The least length of a traveller, in the diagram's units, where its tip is at `at`; where the way it points is
+ * given, the length at which it is seen so. One that is lengthened for the eye says in `across` how long it would
+ * be if it lay across the line of sight there; an answer that leaves `across` alone is that length itself.
+ */
+export type LeastLength = (at: Vec3, pointing?: Vec3, across?: { length: number }) => number
+
+/** Where the least of a traveller across the line of sight is written while it is grown: 0 where none was said. */
+const lying = { length: 0 }
 
 /** Where the line of a traveller on an arch ends behind it, and the way the line runs there, which nothing reads. */
 const lineEnd: Vec3 = { x: 0, y: 0, z: 0 }
 const runsThere: Vec3 = { x: 0, y: 0, z: 0 }
 
 /**
- * Grows a traveller that stands, in its three sizes alike, until it is as long as `least` says for its tip and
- * the way it points, and no longer than its tip is far from `end`, where its line ends behind it. So it does not
- * lie past the end of its line by more than it does at its own size. Always true.
+ * Grows a traveller that stands until it is as long as `least` says for its tip and the way it points, and no
+ * longer than its tip is far from `end`, where its line ends behind it. So it does not lie past the end of its
+ * line by more than it does at its own size. It grows wider and thicker only as far as one that lies across the
+ * line of sight is long: lengthened for the eye beyond that, it grows along its way alone and stays an arrowhead.
+ * Always true.
  */
 function grown(head: HeadPlacement, least: LeastLength, end: Vec3): true {
   const room = Math.hypot(end.x - head.at.x, end.y - head.at.y, end.z - head.at.z)
-  const grow = Math.max(1, Math.min(least(head.at, head.direction), room) / head.length)
-  head.length *= grow
-  head.width *= grow
-  head.thickness *= grow
+  lying.length = 0
+  const seen = least(head.at, head.direction, lying)
+  const long = Math.max(head.length, Math.min(seen, room))
+  const widen = Math.min(long, Math.max(head.length, lying.length || seen)) / head.length
+  head.length = long
+  head.width *= widen
+  head.thickness *= widen
   return true
 }
 

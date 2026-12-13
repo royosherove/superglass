@@ -21,7 +21,7 @@ vi.mock('../../geometry/homeLoopLayout', async (original) => {
 
 import { driveByMovie } from '../../factory/movie/driving'
 import { useRun } from '../../factory/runStore'
-import { layoutHomeLoops } from '../../geometry/homeLoopLayout'
+import { layoutHomeLoops, ringPoint } from '../../geometry/homeLoopLayout'
 import { selectionColor } from '../../model/colors'
 import { createDocument, createLayer, createNode } from '../../model/defaults'
 import { homeLoopsOf, putHomeLoop } from '../../model/homeLoop'
@@ -642,6 +642,13 @@ function mountPlaying(app: 'basic' | 'factory'): void {
 
 const LOOPS = ['h_checks', 'h_ci', 'h_review', 'h_ticket', 'h_approver']
 
+/** The loops of the drawing by their home, each home's in the order the drawing holds them: the first of a home begins its lap as it begins to play. */
+function loopsByHome(): string[][] {
+  const atHome = new Map<string, string[]>()
+  for (const { id, home } of homeLoopsOf(useDoc.getState().doc)) atHome.set(home, [...(atHome.get(home) ?? []), id])
+  return [...atHome.values()]
+}
+
 describe('the loops while it plays', () => {
   afterEach(() => {
     act(() => {
@@ -704,9 +711,9 @@ describe('the loops while it plays', () => {
     expect(travellers()).toBe(0)
     act(() => useSim.getState().play())
     expect(useSim.getState().playing).toBe(true)
-    // The frame in which it begins: every loop is at the beginning of its lap, its first traveller under its home.
+    // The frame in which it begins: the first loop of every home is at the beginning of its lap, its first traveller under its home.
     after(1 / 30)
-    for (const id of LOOPS) expect(travelling(id).has(0)).toBe(false)
+    for (const [id] of loopsByHome()) expect(travelling(id).has(0)).toBe(false)
     expect(travellers()).toBeGreaterThan(0)
     // Through one lap of six seconds each of the three is seen on every loop, and a traveller is elsewhere a moment later.
     const seen = new Map(LOOPS.map((id) => [id, new Set<number>()]))
@@ -720,6 +727,35 @@ describe('the loops while it plays', () => {
     }
     expect([...seen].map(([id, ks]) => [id, [...ks].sort()])).toEqual(LOOPS.map((id) => [id, [0, 1, 2]]))
     expect(travellers()).toBeLessThanOrEqual(3 * LOOPS.length)
+  })
+
+  it('when it begins to play the loops of one home are a share of a lap apart, and after a turn of the view each is where it was', () => {
+    mountPlaying('basic')
+    act(() => useSim.getState().play())
+    after(1 / 30)
+    watch(1.2)
+    // A fifth of a lap after it began: each loop is behind that by its place among the loops of its home.
+    const laid = layoutHomeLoops(useDoc.getState().doc)
+    const homes = loopsByHome()
+    expect(homes.map((ids) => ids.length).sort()).toEqual([1, 4])
+    let seen = 0
+    for (const ids of homes) {
+      ids.forEach((id, place) => {
+        for (const [k, tip] of travelling(id)) {
+          const at = ringPoint(laid.get(id)!, Math.PI * (1 + 2 * (0.2 - place / (ids.length * TRAVELLERS_ROOM) + k / TRAVELLERS_ROOM)))
+          expect(tip.x).toBeCloseTo(at.x, 2)
+          expect(tip.z).toBeCloseTo(at.z, 2)
+          seen++
+        }
+      })
+    }
+    expect(seen).toBeGreaterThan(LOOPS.length)
+    const flat = new Map(LOOPS.map((id) => [id, travelling(id)]))
+    act(() => useUI.setState({ viewMode: '3d' }))
+    after(0)
+    act(() => useUI.setState({ viewMode: '2d' }))
+    after(0)
+    expect(new Map(LOOPS.map((id) => [id, travelling(id)]))).toEqual(flat)
   })
 
   it('while it plays the travellers of a picked loop travel on in the colour of its mark', () => {
@@ -748,10 +784,10 @@ describe('the loops while it plays', () => {
     watch(1)
     // Nothing on this stage moves the run on: its time stands, and the travellers go by the watching.
     const time = useRun.getState().time
-    const first = travelling('h_review').get(0)
+    const first = travelling('h_checks').get(0)
     watch(0.5)
     expect(useRun.getState().time).toBe(time)
-    expect(travelling('h_review').get(0)?.x).toBeGreaterThan((first as { x: number }).x + 1)
+    expect(travelling('h_checks').get(0)?.x).toBeGreaterThan((first as { x: number }).x + 1)
     act(() => useRun.getState().pause())
     after(1 / 30)
     expect(travellers()).toBe(0)
@@ -785,10 +821,10 @@ describe('the loops while it plays', () => {
     expect(travellers()).toBe(0)
     for (const id of LOOPS) expect(travellersOf((standing().get(id) as LoopStanding).sheaf).visible).toBe(false)
     expect(atRest()).toEqual(rest)
-    // Played again, it begins anew: the first traveller of every loop is under its home again.
+    // Played again, it begins anew: the first traveller of the first loop of every home is under its home again.
     act(() => useSim.getState().play())
     after(1 / 30)
-    for (const id of LOOPS) expect(travelling(id).has(0)).toBe(false)
+    for (const [id] of loopsByHome()) expect(travelling(id).has(0)).toBe(false)
   })
 
   it('the frame in which a run ends draws no traveller', () => {
@@ -883,7 +919,8 @@ describe('the loops while it plays', () => {
     const sized = () => {
       const { sheaf, firstPiece } = standing().get('h_review') as LoopStanding
       const placed = new THREE.Matrix4()
-      travellersOf(sheaf).getMatrixAt((firstPiece / PIECES_ROOM) * TRAVELLERS_ROOM, placed)
+      // Its second traveller: the first is under its home now.
+      travellersOf(sheaf).getMatrixAt((firstPiece / PIECES_ROOM) * TRAVELLERS_ROOM + 1, placed)
       return new THREE.Vector3().setFromMatrixScale(placed).y
     }
     expect(sized()).toBeCloseTo(9, 5)
@@ -897,11 +934,22 @@ describe('the loops while it plays', () => {
     expect(sized()).toBeCloseTo(HEAD_IN_FLIGHT_PX * 10, 4)
   })
 
+  /** Looks at the middle of the drawing from this far east of it and this high, far out. */
+  const lookFrom = (camera: THREE.OrthographicCamera | THREE.PerspectiveCamera, east: number, high: number): void => {
+    act(() => {
+      camera.position.set(east, high, 0)
+      camera.lookAt(0, 0, 0)
+      camera.updateMatrixWorld()
+      store.setState({ camera })
+    })
+    after(0)
+  }
+
   it('in the 3D view a traveller that runs away from the eye is seen nine pixels long, with a lens and without, one that points at the eye is lengthened three times and no more, and one whose line ends close behind it is shorter', () => {
     mountPlaying('basic')
     act(() => useSim.getState().play())
     after(1 / 30)
-    watch(1.2)
+    watch(1.5)
     const { size } = store.getState()
     /** Every traveller that is drawn as long as the rule of the least says: how many pixels long it is seen, and how many times nine pixels across the line of sight it is long. `held` counts those that their line holds shorter. */
     const drawn = (): { seen: number; stretched: number }[] & { held: number } => {
@@ -929,16 +977,6 @@ describe('the loops while it plays', () => {
       }
       return all
     }
-    /** Looks at the middle of the drawing from this far east of it and this high, far out. */
-    const lookFrom = (camera: THREE.OrthographicCamera | THREE.PerspectiveCamera, east: number, high: number): void => {
-      act(() => {
-        camera.position.set(east, high, 0)
-        camera.lookAt(0, 0, 0)
-        camera.updateMatrixWorld()
-        store.setState({ camera })
-      })
-      after(0)
-    }
     const flat = store.getState().camera as THREE.OrthographicCamera
     flat.zoom = 0.2
     flat.updateProjectionMatrix()
@@ -960,6 +998,48 @@ describe('the loops while it plays', () => {
         else expect(seen).toBeLessThan(HEAD_IN_FLIGHT_PX + tolerance)
       }
       expect(Math.max(...low.map(({ stretched }) => stretched))).toBeCloseTo(3, 3)
+    }
+  })
+
+  it('in the 3D view a traveller whose own length is under nine pixels is drawn no wider than 0.88 of nine pixels across the line of sight, from low, from above and along a loop, with a lens and without', () => {
+    mountPlaying('basic')
+    act(() => useSim.getState().play())
+    after(1 / 30)
+    watch(1.2)
+    const { size } = store.getState()
+    /** Of every traveller that is drawn: how many pixels across the line of sight it is wide, long and thick. */
+    const drawn = (): number[][] => {
+      const { camera } = store.getState()
+      const all: number[][] = []
+      const placed = new THREE.Matrix4()
+      for (const sheaf of new Set([...standing().values()].map((loop) => loop.sheaf))) {
+        const mesh = travellersOf(sheaf)
+        for (let instance = 0; instance < mesh.count; instance++) {
+          mesh.getMatrixAt(instance, placed)
+          const sides = new THREE.Vector3().setFromMatrixScale(placed)
+          if (sides.y === 0) continue
+          all.push(sides.divideScalar(worldPerPixel(camera, size.height, new THREE.Vector3().setFromMatrixPosition(placed))).toArray())
+        }
+      }
+      return all
+    }
+    const flat = store.getState().camera as THREE.OrthographicCamera
+    flat.zoom = 0.2
+    flat.updateProjectionMatrix()
+    const lens = new THREE.PerspectiveCamera(50, size.width / size.height, 10, 100000)
+    for (const camera of [flat, lens]) {
+      // From 37 degrees above, from low, and nearly level along the loops that run east.
+      for (const [east, high] of [[4000, 3000], [5000, 400], [6000, 60]]) {
+        lookFrom(camera, east, high)
+        const all = drawn()
+        expect(all.length).toBeGreaterThan(5)
+        for (const [wide, , thick] of all) {
+          expect(wide).toBeLessThan(0.88 * HEAD_IN_FLIGHT_PX + 0.01)
+          expect(thick).toBeLessThan(wide + 0.01)
+        }
+        // Some are lengthened for the eye: longer than nine pixels across the line of sight, and no wider for it.
+        expect(Math.max(...all.map(([, long]) => long))).toBeGreaterThan(1.3 * HEAD_IN_FLIGHT_PX)
+      }
     }
   })
 
