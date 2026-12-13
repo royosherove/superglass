@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- In Basic, when you press Play in a diagram inside a shape, data that comes in from outside now keeps the colours
+  it has in the diagram above, and the small list above the play bar says where each colour comes from. To see it,
+  open A bike share in three levels (File, Browse examples, C4), press Play, then open Bike share and, inside it,
+  Dock events with Ctrl+Enter (Cmd+Enter on a Mac).
+- In the simple UI, the list that "Shape…" opens now shows the cloud services at the foot of its names, always
+  in sight: under the words Cloud services, AWS and then Cloudflare, Azure and Google Cloud, each with its count
+  of shapes.
+  The other names scroll above them. In this list and in the Library these rows now read Cloudflare, Azure and
+  Google Cloud.
+  In the Library, grouped by category, the list of sections now fades at its edge where more names follow, as
+  it does by pack.
 - In the 3D view, the arch of a loop is now its way out and the dashed line on the floor is its way back, so
   Play runs out over the arch and comes back along the floor. To have it the other way round, as it was, open
   Settings, Look, and choose The way back under In 3D, the arch of a loop is.

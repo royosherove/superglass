@@ -22,7 +22,7 @@ import { BASIC_SHAPES, basicEntries, GENERAL_GROUPS } from '../rail/families'
 import { lastUsed, lastUsedByPack } from '../rail/lastUsed'
 import { groupedEntries, groupsOf, libraryEntries, RECENT_SECTION, recentEntries } from '../rail/library'
 import type { LibraryEntry } from '../rail/library'
-import { isGeneralPack, packGroups } from '../rail/packGroups'
+import { cloudMakerPacks, isGeneralPack, packGroups } from '../rail/packGroups'
 import { RECENT_LIMIT } from '../rail/recent'
 import { helpWords } from '../toolHelp/words'
 import type { HelpWords } from '../toolHelp/words'
@@ -149,7 +149,8 @@ export function carryOffTheList(press: PressStart, row: PaletteItem, close: () =
 
 /*
  * WITH NOTHING TYPED the list shows the library's names: its packs where this browser groups shapes by pack,
- * its families where it groups them by category. The names stand at its left, each with its count of kinds,
+ * its families where it groups them by category, and last, either way, the packs of cloud makers' services, as
+ * the Library's index ends. The names stand at its left, each with its count of kinds,
  * and one name's kinds at its right. The names, their order, their kinds and what was used before are the
  * library's own answers (../rail/library.ts, packGroups.ts, families.ts, recent.ts, lastUsed.ts): asked here,
  * written nowhere. A kind's row is the row by which the list of commands adds that kind.
@@ -197,9 +198,22 @@ function packsOf(plain: boolean, themeId: string): Family[] {
   return withBasicShapes(catalogue, plain)
 }
 
-/** The names of the list as this browser groups shapes: by pack the library's packs, by category its families. */
+/**
+ * `names` with the packs of cloud makers' services last (the Library's own answer of which they are): every kind
+ * of such a pack leaves the name that it stood under, a name that is left with none goes, and each pack follows
+ * under its whole name with its kinds in the pack's order.
+ */
+function makersLast(names: readonly Family[]): Family[] {
+  const makers = cloudMakerPacks()
+  const entries = new Map(names.flatMap((name) => name.kinds.map((kind) => [kind.id, kind] as const)))
+  const theirs = new Set(makers.flatMap((pack) => pack.concepts.map((concept) => concept.id)))
+  const others = names.map((name) => ({ ...name, kinds: name.kinds.filter((kind) => !theirs.has(kind.id)) })).filter((name) => name.kinds.length > 0)
+  return [...others, ...makers.map((pack) => ({ name: pack.group, kinds: pack.concepts.flatMap((concept) => entries.get(concept.id) ?? []) }))]
+}
+
+/** The names of the list as this browser groups shapes: by pack the library's packs, by category its families; either way the packs of cloud makers end them. */
 export function namesOf(grouping: ShapeGrouping, plain: boolean, themeId: string): Family[] {
-  return grouping === 'pack' ? packsOf(plain, themeId) : familiesOf(plain, themeId)
+  return makersLast(grouping === 'pack' ? packsOf(plain, themeId) : familiesOf(plain, themeId))
 }
 
 /**
@@ -221,7 +235,8 @@ export function usedBefore(families: readonly Family[], recent: readonly string[
     families.filter((family) => family.name !== BASIC_SHAPES).flatMap((family) => family.kinds),
     recent,
   )
-  const onRail = families.flatMap((family) => family.kinds.filter((entry) => entry.id === last[family.name]))
+  // A kind is remembered under the name that the library files it under, its pack or its category: by category a cloud maker's kind stands under its pack's name.
+  const onRail = families.flatMap((family) => family.kinds.filter((entry) => entry.id === last[entry.under ?? entry.group]))
   const kinds = [...new Set([...inTab, ...onRail])].slice(0, RECENT_LIMIT)
   return kinds.length === 0 ? null : { name: RECENT_SECTION, kinds }
 }
@@ -279,7 +294,7 @@ export function lightBegins(names: readonly Family[], plain: boolean, themeId: s
 }
 
 /**
- * How many of AWS's services the door at the names' foot holds: all of them with nothing typed, else what AWS's
+ * How many of AWS's services the door under the names holds: all of them with nothing typed, else what AWS's
  * own search finds for the letters. The search reads names and words alone, so it is asked of AWS's entries as
  * the classic shapes make them: made in a theme with pictures they would fetch AWS's later sets of pictures, and
  * typing into the list fetches nothing.

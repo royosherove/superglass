@@ -387,7 +387,7 @@
 }
 
 /*
- * By pack the index has more names than room, and a pack's page may have more rows. Where one goes on past an
+ * The index has more names than room, and a pack's page may have more rows. Where one goes on past an
  * edge, the edge is soft, as on the rail's own list: a wash of the flyout's colour that stays at the edge while
  * the names roll under it. It is only paint and lets the pointer through, it takes no room (its height and the
  * gap beside it are taken back), and a name that the keys bring into sight stops clear of it.

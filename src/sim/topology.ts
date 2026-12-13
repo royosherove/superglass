@@ -55,6 +55,15 @@ export interface FlowEdge {
   size: number
 }
 
+/** A colour that data wears as it comes into a diagram from the diagram above (comesIn.ts). */
+export interface BroughtIn {
+  color: Color
+  /** The name of the shape where that data starts, in a diagram above. */
+  from: string
+  /** Its place among the lines of the block of the diagram above: what comes in is listed in that order. */
+  place: number
+}
+
 export interface FlowSettings {
   /** Global time multiplier. */
   speed: number
@@ -68,6 +77,11 @@ export interface FlowTopology extends FlowSettings {
   edges: ReadonlyMap<ID, FlowEdge>
   /** Shapes that emit on their own (role source, a rate above zero, at least one way out), in document order. */
   sources: readonly ID[]
+  /**
+   * The colours that come in from outside, by the starting point at which they come in: what starts there
+   * wears them one after the other. Only where the diagram is inside a shape and something comes in.
+   */
+  comesIn?: ReadonlyMap<ID, readonly BroughtIn[]>
 }
 
 /** Bounds that keep a typo in a document from stalling the frame loop. */
@@ -121,13 +135,15 @@ function bounded(value: number | undefined, fallback: number, min: number, max: 
  * Builds a topology from plain descriptions of shapes and connectors.
  * Shapes no connector touches are left out; connectors that cannot carry data (missing end, no speed) are too.
  * `darkCanvas` says which colours Auto hands the starting points (workMark/auto.ts): those of a dark canvas, or,
- * as where no canvas is said, those of a light one.
+ * as where no canvas is said, those of a light one. `broughtIn`: what comes into the diagram from outside, by
+ * the shape at which it comes in (comesIn.ts); it is kept where that shape is a starting point with no mark.
  */
 export function assembleTopology(
   nodeSpecs: readonly FlowNodeSpec[],
   edgeSpecs: readonly FlowEdgeSpec[],
   settings: Partial<FlowSettings> = {},
   darkCanvas = false,
+  broughtIn: ReadonlyMap<ID, readonly BroughtIn[]> = new Map(),
 ): FlowTopology {
   const specs = new Map<ID, FlowNodeSpec>()
   const order = new Map<ID, number>()
@@ -204,12 +220,21 @@ export function assembleTopology(
   for (const edge of edges.values()) plain ||= !edge.ownColor
   const marks = new Map<ID, Color>()
   for (const node of nodes.values()) if (node.mark !== null) marks.set(node.id, node.mark)
-  if (plain) for (const [id, colour] of autoColours(sources, marks, autoList(darkCanvas))) nodes.get(id)!.auto = colour
+  // What comes in from outside is worn where data starts, under a mark by hand as Auto's colour is.
+  const comesIn = new Map<ID, readonly BroughtIn[]>()
+  if (plain) {
+    for (const id of sources) {
+      const brought = broughtIn.get(id)
+      if (brought && brought.length > 0 && !marks.has(id)) comesIn.set(id, brought)
+    }
+    for (const [id, colour] of autoColours(sources, marks, autoList(darkCanvas), comesIn)) nodes.get(id)!.auto = colour
+  }
 
   return {
     nodes,
     edges,
     sources,
+    ...(comesIn.size > 0 ? { comesIn } : {}),
     speed: bounded(settings.speed, DEFAULT_SETTINGS.sim.speed, 0, FLOW_LIMITS.maxMultiplier),
     maxPackets: Math.floor(bounded(settings.maxPackets, DEFAULT_SETTINGS.sim.maxPackets, 0, FLOW_LIMITS.maxPackets)),
     seed: typeof settings.seed === 'number' && Number.isFinite(settings.seed) ? settings.seed : DEFAULT_SETTINGS.sim.seed,
@@ -367,12 +392,14 @@ export const EMPTY_TOPOLOGY: FlowTopology = assembleTopology([], [])
  * and the shapes at their ends.
  *
  * `carries` can rule further connectors out for reasons the document does not hold: the stage is showing only
- * some of the shapes, or the connector is still drawing itself (see `runtime.ts`).
+ * some of the shapes, or the connector is still drawing itself (see `runtime.ts`). `comesIn`: what comes into
+ * the diagram from outside (comesIn.ts).
  */
 export function buildTopology(
   doc: ArchDocument,
-  routes: ReadonlyMap<ID, RoutedEdge>,
+  routes: Pick<ReadonlyMap<ID, Pick<RoutedEdge, 'length'>>, 'get'>,
   carries?: (edge: EdgeItem) => boolean,
+  comesIn?: ReadonlyMap<ID, readonly BroughtIn[]>,
 ): FlowTopology {
   const edgeSpecs: FlowEdgeSpec[] = []
   const touched = new Set<ID>()
@@ -414,5 +441,5 @@ export function buildTopology(
       z: node.position.z,
     })
   }
-  return assembleTopology(nodeSpecs, edgeSpecs, doc.settings.sim, isDark(doc.settings.background))
+  return assembleTopology(nodeSpecs, edgeSpecs, doc.settings.sim, isDark(doc.settings.background), comesIn)
 }

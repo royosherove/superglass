@@ -14,19 +14,20 @@ import type { PaletteItem } from '../../commands/palette/model'
 import { PICK_ON_ITS_OWN_CHORD, shapeOfRow } from '../../commands/palette/pickLands'
 import { allCommands, formatChord, keyWord, runCommand } from '../../commands/registry'
 import { landsConnected, landsInTheMiddle, layerTakesNone } from '../../factory/words/leanLines'
-import { CONCEPT_GROUPS, conceptById, CONCEPTS, KINDS, layCopiedConcepts } from '../../model/defaults'
+import { CONCEPT_GROUPS, conceptById, CONCEPTS, KINDS, layCopiedConcepts, SHIPPED_PACKS } from '../../model/defaults'
 import type { ConceptSpec } from '../../model/defaults'
 import type { Layer } from '../../model/types'
 import { keepArmed } from '../../scene/interaction/armed'
 import { useDoc } from '../../store/docStore'
 import { startShell } from '../../store/shellChoice'
 import { useUI } from '../../store/uiStore'
+import { PACKS_OFF_THE_BAR } from '../../testing/makerPacks'
 import { AWS_SECTION, awsForLibrary, awsListed, searchAws } from '../rail/aws'
 import type { PressStart } from '../rail/carry'
 import { BASIC_SHAPES, basicEntries, GENERAL_GROUPS } from '../rail/families'
 import { forgetLastUsed, lastUsed, rememberUse } from '../rail/lastUsed'
 import { groupsOf, libraryEntries, RECENT_SECTION } from '../rail/library'
-import { packGroups } from '../rail/packGroups'
+import { cloudMakerPacks, packGroups } from '../rail/packGroups'
 import { helpWords } from '../toolHelp/words'
 import { awsCount, carryOffTheList, entryOf, familiesOf, familyOf, familyRows, joinedBy, kindRows, landKind, landsSays, lastUsedUnder, namesOf, stripOf, takeInHand, typedKinds, usedBefore } from './shapeRows'
 import type { Family } from './shapeRows'
@@ -410,20 +411,74 @@ describe('the packs of the list of shapes', () => {
   const held = (names: readonly Family[]): string[] => names.flatMap((one) => one.kinds.map((entry) => `${one.name === BASIC_SHAPES ? 'outline' : 'kind'} ${entry.id}`)).sort()
   const idsOf = (used: Family | null): string[] | undefined => used?.kinds.map((entry) => entry.id)
 
-  it('are the library’s own packs under their names, from A to Z, each with its shapes in the pack’s order, and the basic shapes after them; on a plain diagram the basic shapes lead, then Flow and Architecture, then the other packs from A to Z; the list holds by pack the kinds that it holds by category, each once', () => {
+  /** The packs of cloud makers' services, in the order in which they join the left bar: the names end with them. */
+  const MAKERS = PACKS_OFF_THE_BAR.map((maker) => PACKS.find((pack) => pack.pack === maker.folder)!)
+  const makerNames = MAKERS.map((pack) => pack.group)
+  const OTHERS = PACKS.filter((pack) => !makerNames.includes(pack.group))
+  const named = (pack: (typeof PACKS)[number]): [string, string[]] => [pack.group, pack.concepts.map((concept) => concept.id)]
+  const said = (name: Family): [string, string[]] => [name.name, name.kinds.map((entry) => entry.id)]
+
+  it('are the library’s own packs under their names, from A to Z, each with its shapes in the pack’s order, then the basic shapes, and last the packs of cloud makers; on a plain diagram the basic shapes lead, then Flow and Architecture, then the other packs from A to Z, and the packs of cloud makers end the names; the list holds by pack the kinds that it holds by category, each once', () => {
     const factory = namesOf('pack', false, CLASSIC_THEME)
-    expect(factory.map((pack) => [pack.name, pack.kinds.map((entry) => entry.id)])).toEqual([...PACKS.map((pack) => [pack.group, pack.concepts.map((concept) => concept.id)]), [BASIC_SHAPES, basicEntries().map((entry) => entry.id)]])
+    expect(factory.map(said)).toEqual([...OTHERS.map(named), [BASIC_SHAPES, basicEntries().map((entry) => entry.id)], ...MAKERS.map(named)])
     expect(packNames.map(letters)).toEqual(packNames.map(letters).sort())
     expect(packNames.filter((name) => !CATEGORIES.includes(name)).length, 'packs that are no category have names of their own').toBeGreaterThan(0)
     const plain = namesOf('pack', true, CLASSIC_THEME)
-    expect(plain.map((pack) => pack.name)).toEqual([BASIC_SHAPES, ...GENERAL_GROUPS, ...packNames.filter((name) => !GENERAL_GROUPS.includes(name))])
+    expect(plain.map((pack) => pack.name)).toEqual([BASIC_SHAPES, ...GENERAL_GROUPS, ...OTHERS.map((pack) => pack.group).filter((name) => !GENERAL_GROUPS.includes(name)), ...makerNames])
     expect([...plain].sort(byName)).toEqual([...factory].sort(byName))
     expect(held(factory)).toEqual(held(familiesOf(false, CLASSIC_THEME)))
+    expect(held(factory)).toEqual(held(namesOf('category', false, CLASSIC_THEME)))
   })
 
-  it('are the families by category, on an AI factory and on a plain diagram: what the list showed before it could list by pack', () => {
-    expect(namesOf('category', false, CLASSIC_THEME)).toEqual(familiesOf(false, CLASSIC_THEME))
-    expect(namesOf('category', true, CLASSIC_THEME)).toEqual(familiesOf(true, CLASSIC_THEME))
+  it('are by category the families less the shapes of the cloud makers’ packs and then those packs, each with all its shapes in the pack’s order, on an AI factory and on a plain diagram: no shape of such a pack stands under a family, and every kind stands once', () => {
+    const theirs = new Set(MAKERS.flatMap((pack) => pack.concepts.map((concept) => concept.id)))
+    expect(MAKERS.length).toBeGreaterThan(0)
+    for (const plain of [false, true]) {
+      const whole = familiesOf(plain, CLASSIC_THEME)
+      const names = namesOf('category', plain, CLASSIC_THEME)
+      expect(names.slice(-MAKERS.length).map(said), `plain ${plain}`).toEqual(MAKERS.map(named))
+      expect(names.slice(0, -MAKERS.length).map(said), `plain ${plain}`).toEqual(whole.map((family) => [family.name, family.kinds.map((entry) => entry.id).filter((id) => !theirs.has(id))]))
+      expect(held(names), `plain ${plain}`).toEqual(held(whole))
+      expect(new Set(held(names)).size, `plain ${plain}`).toBe(held(names).length)
+    }
+  })
+
+  it('end with one pack more the moment its small file says that it stays off the left bar, by pack and by category; where no pack says so they are the packs from A to Z and the families, whole', () => {
+    const kiro = SHIPPED_PACKS.find((pack) => pack.id === 'kiro')!
+    kiro.bar = false
+    try {
+      const makers = cloudMakerPacks()
+      expect(makers.length).toBe(MAKERS.length + 1)
+      for (const grouping of ['pack', 'category'] as const) expect(namesOf(grouping, false, CLASSIC_THEME).slice(-makers.length).map(said), grouping).toEqual(makers.map(named))
+    } finally {
+      delete kiro.bar
+    }
+    const off = SHIPPED_PACKS.filter((pack) => pack.bar === false)
+    for (const pack of off) delete pack.bar
+    try {
+      expect(namesOf('pack', false, CLASSIC_THEME).map((name) => name.name)).toEqual([...packNames, BASIC_SHAPES])
+      expect(namesOf('category', false, CLASSIC_THEME)).toEqual(familiesOf(false, CLASSIC_THEME))
+    } finally {
+      for (const pack of off) pack.bar = false
+    }
+  })
+
+  it('show under what was used before a shape of a cloud maker’s pack that was used last: by pack always, by category where the memory by family names it under its category, and either way while it is among the kinds used last in this tab (a guard)', () => {
+    const byPack = namesOf('pack', false, CLASSIC_THEME)
+    const byCategory = namesOf('category', false, CLASSIC_THEME)
+    const underACategory: string[] = []
+    for (const { id } of MAKERS.flatMap((pack) => pack.concepts)) {
+      forgetLastUsed()
+      runCommand(`insert.concept.${id}`)
+      runCommand('tool.select')
+      const remembered = Object.values(lastUsed()).includes(id)
+      if (remembered) underACategory.push(id)
+      expect(idsOf(usedBefore(byPack, [], lastUsedUnder('pack'))), `${id}, by pack`).toEqual([id])
+      expect(idsOf(usedBefore(byCategory, [], lastUsedUnder('category'))), `${id}, by category`).toEqual(remembered ? [id] : undefined)
+      expect(idsOf(usedBefore(byCategory, [id], {})), `${id}, in this tab`).toEqual([id])
+    }
+    forgetLastUsed()
+    expect(underACategory.length, 'a cloud maker’s shape that a category remembers').toBeGreaterThan(0)
   })
 
   it('give for every pack the rows by which the list of commands adds its kinds, kind for kind, in the pack’s order, each under its own name; and each row finds the library’s entry of its kind, from which its small picture is drawn, by pack as by category (a guard)', () => {

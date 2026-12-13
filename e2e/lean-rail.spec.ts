@@ -7,7 +7,7 @@ import { nodeCount, openApp, settled, stageCentre, ui, viewAtRest } from './help
  * THE SIMPLE UI (UI-v2) HAS NO RAIL (the owner's request 122, step 6 of its design): in the seven places and in
  * Basic no cell of the rail of tools and shapes is in the page, and the drawing has the window's width. What the
  * rail gave is on the tool line under the drawing; AWS's door, which hung on the rail's last button, hangs on
- * "Shape…": the same panel, open by the list's last name and by the door's own key. "Classic bars here" brings
+ * "Shape…": the same panel, open by the door's row in the list and by the door's own key. "Classic bars here" brings
  * the rail back for one place. The classic UI is what it was. By real keys and a real pointer, at 1280 x 720
  * unless a case says another window. A command's title is read from the command, never typed.
  */
@@ -21,7 +21,7 @@ const LEAN = `shell=lean&${BUILD}`
 const TOP = '[data-testid="lean-top"]'
 const STAGE = '[data-testid="stage"]'
 const RAIL = '.app__rail'
-/** The tool line, “Shape…” on it, the list that it opens and the list's last name, which is AWS's door. */
+/** The tool line, “Shape…” on it, the list that it opens and AWS's door under the list's names. */
 const LINE = '[data-testid="lean-tools"]'
 const SHAPE_BUTTON = `${LINE} button:has(.k-btn__label:text-is("${SHAPE}"))`
 const LIST = '.lean-shapes'
@@ -194,18 +194,18 @@ test('no cell of the rail is in the page in the seven places and in Basic, and t
   expect(errors).toEqual([])
 })
 
-test('AWS’s door opens on “Shape…”, by the list’s last name and by Option+A, in the seven places, in Basic and in the distraction-free build: whole inside the window, on none of the window’s lines, and at the window’s top in the mode; one panel stands on “Shape…” at a time; a service picked is in the hand and lands at a press on the drawing; Esc closes the door; the door asks the server for what a classic page’s door asks; at 1,024 px with the text at 130 per cent it is whole inside the window', async ({ page }) => {
+test('AWS’s door opens on “Shape…”, by its row in the list and by Option+A, in the seven places, in Basic and in the distraction-free build: whole inside the window, on none of the window’s lines, and at the window’s top in the mode; one panel stands on “Shape…” at a time; a service picked is in the hand and lands at a press on the drawing; Esc closes the door; the door asks the server for what a classic page’s door asks; at 1,024 px with the text at 130 per cent it is whole inside the window', async ({ page }) => {
   test.slow()
   const errors = await opened(page, LEAN)
   const asked: string[] = []
   const hears = (request: { url: () => string }) => void asked.push(new URL(request.url()).pathname)
 
-  // By the list's last name: the list closes and the door stands where the list stood.
+  // By its row in the list: the list closes and the door stands where the list stood.
   await press(page, page.locator(SHAPE_BUTTON))
   await expect(page.locator(LIST_FIELD)).toBeFocused()
   page.on('request', hears)
   await press(page, page.locator(LIST_DOOR))
-  const first = await doorOnShape(page, 'Build, by the list’s last name')
+  const first = await doorOnShape(page, 'Build, by its row in the list')
   await expect(page.locator(`${DOOR} [data-pick]`).first()).toBeVisible()
   await expect(page.locator(LIST)).toHaveCount(0)
   await settled(page)

@@ -144,6 +144,7 @@ export interface FlowSnapshot {
   readonly waits: readonly unknown[]
   readonly emitters: readonly unknown[]
   readonly turns: ReadonlyMap<ID, number>
+  readonly colourTurns: ReadonlyMap<ID, number>
   readonly handled: ReadonlyMap<ID, number>
   readonly pulses: ReadonlyMap<ID, number>
   readonly numbers: Readonly<Record<string, number>>
@@ -257,6 +258,8 @@ export class FlowEngine {
   private handled = new Map<ID, number>()
   private queue = new EventQueue<Flight | Wait | Emitter>()
   private single: ID[] = ['']
+  /** How many dots have taken a colour that comes in from outside, by the starting point they set out from (`inTurn`). */
+  private colourTurns = new Map<ID, number>()
   private nextId = 1
   /** Packets alive: flights plus dwelling packets. Kept current inside a step because the cap depends on it. */
   private alive = 0
@@ -437,6 +440,7 @@ export class FlowEngine {
     this.flights.length = 0
     this.waits.length = 0
     this.turns.clear()
+    this.colourTurns.clear()
     this.pulses.clear()
     this.handled.clear()
     this.arrivals.clear()
@@ -473,6 +477,7 @@ export class FlowEngine {
       waits: this.waits.filter((w) => !w.gone).map((w) => ({ ...w })),
       emitters: this.emitters.map((e) => ({ ...e })),
       turns: new Map(this.turns),
+      colourTurns: new Map(this.colourTurns),
       handled: new Map(this.handled),
       pulses: this.pulses.save(),
       numbers: {
@@ -504,6 +509,7 @@ export class FlowEngine {
     this.waits = (snapshot.waits as Wait[]).map((w) => ({ ...w }))
     this.emitters = (snapshot.emitters as Emitter[]).map((e) => ({ ...e }))
     this.turns = new Map(snapshot.turns)
+    this.colourTurns = new Map(snapshot.colourTurns)
     this.handled = new Map(snapshot.handled)
     // When a packet arrived where is no part of a run set aside: what is put back has no arrival noted.
     this.arrivals.clear()
@@ -772,11 +778,14 @@ export class FlowEngine {
    * A source's (or an injection's) turn: new packets on the connectors the shape's routing picks.
    * Returns how many were sent; the ones the packet limit had no room for are counted as refused.
    */
-  private send(node: FlowNode, at: number, traits: Traits): number {
+  private send(node: FlowNode, at: number, sent: Traits): number {
     const outputs = this.outputs(node)
+    // A turn is taken by a dot that sets out, never by one that the packet limit refused.
+    let traits: Traits | null = null
     let made = 0
     for (const edgeId of outputs) {
       if (this.alive >= this.topo.maxPackets) break
+      traits ??= this.inTurn(node.id, sent)
       this.launch(this.topo.edges.get(edgeId)!, at, this.nextId++, 0, node.id, NOWHERE, traits, false, false)
       made++
     }
@@ -815,11 +824,24 @@ export class FlowEngine {
       return 0
     }
     const from = reverse ? edge.to : edge.from
-    this.launch(edge, at, this.nextId++, 0, from, NOWHERE, traits, reverse, terminal)
+    this.launch(edge, at, this.nextId++, 0, from, NOWHERE, this.inTurn(from, traits), reverse, terminal)
     this.emitted++
     this.count(from, 1)
     this.pulses.bump(from, SEND_PULSE)
     return 1
+  }
+
+  /**
+   * A dot that sets out where colours come in from outside the diagram (`FlowTopology.comesIn`) takes the
+   * next of them, in their order, round and round, as Auto's colour would be taken there; its copies wear the
+   * same. One that was sent in a colour of its own keeps it and takes no turn.
+   */
+  private inTurn(from: ID, traits: Traits): Traits {
+    const comesIn = this.topo.comesIn?.get(from)
+    if (!comesIn || traits.tint !== null || traits.auto !== null) return traits
+    const turn = this.colourTurns.get(from) ?? 0
+    this.colourTurns.set(from, turn + 1)
+    return { ...traits, auto: comesIn[turn % comesIn.length].color }
   }
 
   private launch(

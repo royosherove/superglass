@@ -27,6 +27,13 @@
   max-width: 100%;
 }
 
+/* A line of data that comes in from outside: the words after the name stand whole, and the name alone may end short. */
+.flow-marks__from {
+  display: inline-flex;
+  min-width: 0;
+  white-space: pre;
+}
+
 /* A long name ends in an ellipsis: the block never grows wider than the room beside the view controls. */
 .flow-marks__name {
   max-width: 28ch;

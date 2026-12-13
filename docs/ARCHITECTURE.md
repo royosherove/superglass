@@ -2095,7 +2095,9 @@ of its tool line shows the same families (4.28), and "Classic bars here" brings 
   capitals and marks not counted), or the categories: "By pack" and "By category" beside the search field
   choose, and the browser keeps the choice (`src/store/shapeGrouping.ts`). Either way the packs of cloud makers'
   services, those whose small file says `"bar": false`, stand last, after AWS (`cloudMakerPacks`), under one line
-  and the words Cloud services. By pack a pack's name is a search
+  and the words Cloud services. A row of that area shows its maker alone (`makerAlone` of `packGroups.ts`: the
+  pack's name less its last word), and the index shows a soft edge where it goes on, by pack and by category.
+  By pack a pack's name is a search
   word too, the weakest one. Where the list by category finds a shape, both lists highlight the same row; a
   shape found only by its pack's name is highlighted only where no shape is found without one (`rank` and
   `closer` in `library.ts`). By pack, a pack says what it is where its name is met: the kit's tooltip on its
@@ -3339,8 +3341,11 @@ window" says which file holds what.
   door `openShapes` of `src/ui/chrome/leanStands.ts`. With nothing typed the list shows the library's own packs, or
   its families where a person chose "By category" in the Library (`namesOf` of `shapeRows.ts`, by the choice that
   `src/store/shapeGrouping.ts` keeps; the list has no control for it), with the basic shapes and what was used
-  before: their names at its left with their counts, AWS's door (`insert.aws`) under them, one name's kinds at its
-  right, and under those a strip that says what the lit kind is. A row can also be carried off the list: the
+  before: their names at its left with their counts; at the foot of that column, under the names that roll and
+  always in sight, the area that ends the Library's index (the words Cloud services, AWS's door (`insert.aws`),
+  then each pack of a cloud maker by its maker alone; Left and Right step through the names that roll and then
+  the makers, and the door is no stop); one name's kinds at its right, and under those a strip that says what
+  the lit kind is. A row can also be carried off the list: the
   list closes as the press leaves it and the kind is in the hand by the rail's own road for a carried tile
   (`carryOffTheList` of `shapeRows.ts`, by `followPress` of `src/ui/rail/carry.ts`), so the stage drops it where
   the press ends, joined to nothing; a click on a row with Shift held closes the list and leaves the kind in the

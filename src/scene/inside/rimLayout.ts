@@ -173,6 +173,11 @@ function nothingLost(arrows: readonly RimArrow[]): RimArrow[] {
   })
 }
 
+/** The shape of the open diagram that a rim arrow is tied to: the one its connector's end says, else the one the app chooses. */
+export function tiedTo(arrow: Pick<RimArrow, 'said' | 'chosen'>): ID | null {
+  return arrow.said ?? arrow.chosen
+}
+
 /** The rim arrows of the open diagram, for the shape the person came through, one for each of its connectors. None at the root. */
 export function rimArrows(doc: ArchDocument, options: RimOptions): RimArrow[] {
   const trail = trailOf(doc)

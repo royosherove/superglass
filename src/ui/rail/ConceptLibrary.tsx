@@ -33,7 +33,7 @@ import {
   withLast,
 } from './library'
 import type { LibraryEntry } from './library'
-import { cloudMakerPacks, packGroups } from './packGroups'
+import { CLOUD_AREA, cloudMakerPacks, makerAlone, packGroups } from './packGroups'
 import { PackPage } from './PackPage'
 import { packSentenceWithCount } from './packSays'
 import { BREAK, pickRowId } from './pick'
@@ -107,9 +107,6 @@ function toPick(entry: LibraryEntry): PickEntry {
   if (isAwsEntry(entry)) return awsPick(entry)
   return { id: entry.id, name: entry.name, hint: entry.hint, kind: entry.kind, fill: entry.fill, art: entry.art }
 }
-
-/** The word over the area that ends the index: AWS, then each pack of a cloud maker's services. */
-const CLOUD_AREA = 'Cloud services'
 
 /**
  * What a typing finds in the Library: the catalogue's matches, then in one section "AWS" the services of AWS
@@ -285,13 +282,13 @@ function LibraryPanel({ armed, close }: { armed: string | null; close: () => voi
     if (rolled !== undefined && list.current) list.current.scrollTop = rolled
   })
 
-  /** By pack the index has more names than room: it rolls so that the lit one stays in sight. By category a person alone rolls it. */
+  /** The index has more names than room: it rolls so that the lit one stays in sight. */
   const indexBar = useRef<HTMLDivElement>(null)
   useEffect(() => {
-    if (grouping === 'pack') indexBar.current?.querySelector('[aria-current="true"]')?.scrollIntoView({ block: 'nearest' })
+    indexBar.current?.querySelector('[aria-current="true"]')?.scrollIntoView({ block: 'nearest' })
   }, [current, grouping])
-  /** By pack the index also says where it goes on: a soft edge where names follow under its fold or stand above its head. */
-  const indexGoesOn = useCutEdges(indexBar, grouping === 'pack', index.length)
+  /** The index also says where it goes on: a soft edge where names follow under its fold or stand above its head. */
+  const indexGoesOn = useCutEdges(indexBar, true, index.length)
 
   /** The shape that was lit when the two words changed, and the first row it may be found at again. */
   const litBefore = useRef<{ id: string; from: number } | null>(null)
@@ -429,6 +426,8 @@ function LibraryPanel({ armed, close }: { armed: string | null; close: () => voi
                   // A section the search left empty has nowhere to jump to.
                   disabled={entry.count === 0}
                   data-section-jump={entry.group}
+                  // A cloud maker's row draws its maker alone: a screen reader hears the pack's whole name, with the count where the row shows one.
+                  aria-label={makers.includes(entry.group) ? [entry.group, ...(entry.count > 0 ? [entry.count] : [])].join(' ') : undefined}
                   onKeyDown={(e) => {
                     // The Right arrow on a pack's name asks for the pack's page. (Up and Down are the index's own.)
                     if (e.key !== 'ArrowRight' || e.shiftKey || e.metaKey || e.ctrlKey || e.altKey || !says.has(entry.group)) return
@@ -448,7 +447,7 @@ function LibraryPanel({ armed, close }: { armed: string | null; close: () => voi
                     if (e.detail === 0) field.current?.focus()
                   }}
                 >
-                  <span className="rail-library__name">{entry.group}</span>
+                  <span className="rail-library__name">{makers.includes(entry.group) ? makerAlone(entry.group) : entry.group}</span>
                   {(searching || entry.group === AWS_SECTION || makers.includes(entry.group)) && entry.count > 0 && <span className="rail-library__count">{entry.count}</span>}
                 </Button>
               </Tooltip>

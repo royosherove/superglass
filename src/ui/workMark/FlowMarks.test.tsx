@@ -6,11 +6,12 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createDocument, createNode } from '../../model/defaults'
 import type { ArchDocument } from '../../model/types'
 import { useSim } from '../../sim/simStore'
+import { twoAbove } from '../../sim/insideKit'
 import { docOf } from '../../sim/testkit'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { AUTO_ON_DARK } from '../../workMark/auto'
-import { FLOW_MARKS } from '../../workMark/words'
+import { FLOW_MARKS, OUTSIDE_THIS_DIAGRAM } from '../../workMark/words'
 import { FlowBar } from '../FlowBar'
 import { setMark } from './edits'
 import { FlowMarks } from './FlowMarks'
@@ -122,5 +123,61 @@ describe('Basic’s block of marks, where data starts at two or more shapes', ()
     expect(lines()).toEqual(['from Shape a', 'from Shape b'])
     act(() => useSim.getState().stop())
     expect(block()).toBeNull()
+  })
+})
+
+describe('Basic’s block of marks, in a diagram inside a shape that coloured data reaches', () => {
+  const AUTO = AUTO_ON_DARK.map(({ color }) => color)
+  const lines = () => [...(block()?.querySelectorAll('[role="listitem"]') ?? [])].map((line) => line.textContent)
+  const dots = () => [...(block()?.querySelectorAll('svg > g:first-child') ?? [])].map((tile) => tile.getAttribute('fill'))
+
+  beforeEach(() => useUI.setState({ appMode: 'basic' }))
+  afterEach(() => useUI.setState({ appMode: 'factory' }))
+
+  /** A and B send to V from above; the inside of V is on the stage: S, where both come in, and U start data there. */
+  function inside(flowing: boolean, above: ArchDocument = twoAbove(['u'])): void {
+    act(() => useDoc.getState().setDocument(above))
+    act(() => void useDoc.getState().enterDiagram('v'))
+    act(() => root.render(<FlowMarks flowing={flowing} />))
+  }
+
+  it('names each colour that comes in by the shape outside where its data starts, in the colours of the diagram above, and after them the starting points of the diagram itself', () => {
+    inside(true)
+    expect(lines()).toEqual([`from A, ${OUTSIDE_THIS_DIAGRAM}`, `from B, ${OUTSIDE_THIS_DIAGRAM}`, 'from U'])
+    expect(dots()).toEqual(AUTO.slice(0, 3))
+  })
+
+  it('has no line for the shape at which the colours come in: its dots are named by where they come from', () => {
+    inside(true)
+    expect(lines()).not.toContain('from S')
+  })
+
+  it('is not there at rest, and the block of the diagram above is what it was once a person is back there', () => {
+    inside(false)
+    expect(block()).toBeNull()
+    act(() => void useDoc.getState().exitDiagram())
+    act(() => root.render(<FlowMarks flowing />))
+    expect(lines()).toEqual(['from A', 'from B'])
+    expect(dots()).toEqual(AUTO.slice(0, 2))
+  })
+
+  it('names a mark by hand of the diagram above by its shape, before what Auto gives there', () => {
+    const above = twoAbove(['u'])
+    above.nodes.b.mark = { color: '#123456' }
+    inside(true, above)
+    expect(lines()).toEqual([`from B, ${OUTSIDE_THIS_DIAGRAM}`, `from A, ${OUTSIDE_THIS_DIAGRAM}`, 'from U'])
+    expect(dots()).toEqual(['#123456', AUTO[0], AUTO[1]])
+  })
+
+  it('names six of what flows, what comes in first, and says how many more there are', () => {
+    const above = twoAbove(['u'])
+    for (const id of ['c', 'd', 'e', 'f', 'g', 'h']) {
+      above.nodes[id] = { ...above.nodes.a, id, label: id.toUpperCase() }
+      above.edges[`${id}v`] = { ...above.edges.av, id: `${id}v`, source: { ...above.edges.av.source, nodeId: id } }
+    }
+    inside(true, above)
+    expect(lines()).toEqual([...['A', 'B', 'C', 'D', 'E', 'F'].map((name) => `from ${name}, ${OUTSIDE_THIS_DIAGRAM}`), 'and 3 more'])
+    // Eight starting points wear six colours: the first two come again, each with its own name.
+    expect(dots()).toEqual(AUTO)
   })
 })

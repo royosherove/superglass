@@ -5,19 +5,23 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { CLASSIC_THEME } from '../../art'
 import { registerAllCommands } from '../../commands/defs'
 import { connectorsFrom, doc, node, resetApp, select, toasts, ui } from '../../commands/defs/testkit'
+import { commandHint } from '../../commands/meta'
 import { PICK_ON_ITS_OWN_CHORD } from '../../commands/palette/pickLands'
 import { allCommands, formatChord, getCommand, keyWord, registerCommands, runCommand } from '../../commands/registry'
 import { landsConnected, landsInTheMiddle, layerTakesNone, noShapeFound, SHAPE, SHAPE_FIELD, SHAPE_SAYS, shapeListKeys, SHAPES } from '../../factory/words/leanLines'
+import { SHIPPED_PACKS } from '../../model/defaults'
 import { useDoc } from '../../store/docStore'
 import { chooseShapeGrouping } from '../../store/shapeGrouping'
 import { startShell } from '../../store/shellChoice'
 import { useUI } from '../../store/uiStore'
+import { PACKS_OFF_THE_BAR } from '../../testing/makerPacks'
 import { placeInPage, takeOutOfPage } from '../agent/testing/panelDom'
 import { asWhereNoFolderCame, openShapes } from '../chrome/leanStands'
 import { AWS_SECTION, awsForLibrary, awsListed, searchAws } from '../rail/aws'
 import { BASIC_SHAPES, basicEntries, GENERAL_GROUPS } from '../rail/families'
 import { forgetLastUsed } from '../rail/lastUsed'
 import { RECENT_SECTION } from '../rail/library'
+import { CLOUD_AREA, makerAlone } from '../rail/packGroups'
 import { forgetRecentConcepts } from '../rail/recent'
 import { ShapeList } from './ShapeList'
 import { familiesOf, namesOf, stripOf, typedKinds } from './shapeRows'
@@ -34,7 +38,7 @@ vi.mock('../../persistence', async () => (await import('../../commands/defs/stan
 vi.mock('../../scene/interaction', async () => (await import('../../commands/defs/standIns')).interactionStandIn())
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
-/** The registry's command of AWS's door, the list's last name. */
+/** The registry's command of AWS's door, which stands under the list's names. */
 const AWS_DOOR = 'insert.aws'
 let page: { host: HTMLDivElement; root: Root }
 const button = () => page.host.querySelector<HTMLButtonElement>('button')!
@@ -256,21 +260,24 @@ describe('“Shape…” and the list of shapes it opens', () => {
   })
 })
 
-/** The names at the list's left, each with its count; the lit one; and the names of the kinds at its right. */
-const names = () => [...(list()?.querySelectorAll<HTMLElement>('.lean-shapes__groups .lean-shapes__group') ?? [])]
-const nameWords = () => names().map((name) => [name.querySelector('.lean-shapes__group-name')?.textContent, Number(name.querySelector('.lean-shapes__count')?.textContent)])
-const litName = () => names().find((name) => name.getAttribute('aria-current') === 'true')?.querySelector('.lean-shapes__group-name')?.textContent
+/** The names at the list's left, each with its count: those of the roll, then the cloud makers' under AWS's door, which is no name; the lit one; and the names of the kinds at its right. */
+const names = () => [...(list()?.querySelectorAll<HTMLElement>('.lean-shapes__names .lean-shapes__group:not(.lean-shapes__door)') ?? [])]
+const countOf = (name: Element) => name.querySelector('.lean-shapes__count')?.textContent ?? ''
+/** A name as it is heard: the words that it draws, or for a name that says more than it draws (a cloud maker's pack) what it says, less its count. */
+const heard = (name: Element | undefined) => name?.getAttribute('aria-label')?.slice(0, -countOf(name).length).trimEnd() ?? name?.querySelector('.lean-shapes__group-name')?.textContent
+const nameWords = () => names().map((name) => [heard(name), Number(countOf(name))])
+const litName = () => heard(names().find((name) => name.getAttribute('aria-current') === 'true'))
 const titles = () => rows().map((row) => row.querySelector('.lean-shapes__name')?.textContent)
 
 describe('the families in the list of shapes', () => {
   const door = () => list()!.querySelector<HTMLButtonElement>('.lean-shapes__door')!
   const doorWords = () => [door().querySelector('.lean-shapes__group-name')?.textContent, Number(door().querySelector('.lean-shapes__count')?.textContent)]
   const strip = () => [...(list()?.querySelectorAll('.lean-shapes__strip > *') ?? [])].map((part) => part.textContent)
-  const FACTORY = familiesOf(false, CLASSIC_THEME)
+  const FACTORY = namesOf('category', false, CLASSIC_THEME)
 
   beforeEach(() => chooseShapeGrouping('category'))
 
-  it('with nothing typed shows the families’ names at the left with their counts, the first lit and its kinds at the right, each with what it is and no family at its end; AWS’s door is the last name, the registry’s command under its own title with the count of AWS’s services; a press on another name shows that family’s kinds and lights the name, the keyboard stays in the field, and the names stand as they stood', () => {
+  it('with nothing typed shows the families’ names at the left with their counts, the first lit and its kinds at the right, each with what it is and no family at its end; AWS’s door stands under the names’ roll, out of it, the registry’s command under its own title with the count of AWS’s services; a press on another name shows that family’s kinds and lights the name, the keyboard stays in the field, and the names stand as they stood', () => {
     draw()
     press(button())
     expect(nameWords()).toEqual(FACTORY.map((family) => [family.name, family.kinds.length]))
@@ -355,7 +362,7 @@ describe('the families in the list of shapes', () => {
     expect(said).toEqual(strip())
   })
 
-  it('opens AWS’s door from the last name: the registry’s own command runs, and the list closes', () => {
+  it('opens AWS’s door from its row: the registry’s own command runs, and the list closes', () => {
     const ran: string[] = []
     act(() => registerCommands([{ ...getCommand(AWS_DOOR)!, run: () => void ran.push(AWS_DOOR) }]))
     draw()
@@ -425,7 +432,7 @@ describe('the packs in the list of shapes', () => {
     draw()
     act(() => chooseShapeGrouping('category'))
     press(button())
-    expect(nameWords()).toEqual(counted(FAMILIES))
+    expect(nameWords()).toEqual(counted(namesOf('category', false, CLASSIC_THEME)))
     key('Escape')
     act(() => chooseShapeGrouping('pack'))
     press(button())
@@ -462,27 +469,109 @@ describe('the packs in the list of shapes', () => {
     expect([nameWords()[0], titles()]).toEqual([[RECENT_SECTION, 1], [HOME.kinds[0].name]])
   })
 
-  it('shows where the names go on: a soft edge at the column’s foot while names follow under its fold, at its head while names stand above it', () => {
+  it('shows where the names go on, by pack and by category: a soft edge at the column’s foot while names follow under its fold, at its head while names stand above it', () => {
     const names = columnMeasures(461, 412)
     draw()
-    press(button())
-    expect(goesOn()).toEqual([false, true])
-    names.rollTo(20)
-    expect(goesOn()).toEqual([true, true])
-    names.rollTo(49)
-    expect(goesOn()).toEqual([true, false])
+    for (const grouping of ['pack', 'category'] as const) {
+      act(() => chooseShapeGrouping(grouping))
+      names.rollTo(0)
+      press(button())
+      expect(goesOn(), grouping).toEqual([false, true])
+      names.rollTo(20)
+      expect(goesOn(), grouping).toEqual([true, true])
+      names.rollTo(49)
+      expect(goesOn(), grouping).toEqual([true, false])
+      key('Escape')
+    }
   })
 
-  it('shows no soft edge where the column holds every name, and none by category however many names its fold cuts off', () => {
+  it('shows no soft edge where the column holds every name, by pack and by category', () => {
     columnMeasures(412, 412)
     draw()
-    press(button())
-    expect(goesOn()).toEqual([false, false])
-    key('Escape')
-    const names = columnMeasures(461, 412)
-    act(() => chooseShapeGrouping('category'))
-    press(button())
-    names.rollTo(20)
-    expect(goesOn()).toEqual([false, false])
+    for (const grouping of ['pack', 'category'] as const) {
+      act(() => chooseShapeGrouping(grouping))
+      press(button())
+      expect(goesOn(), grouping).toEqual([false, false])
+      key('Escape')
+    }
+  })
+})
+
+describe('the area of cloud makers at the foot of the names of the list of shapes', () => {
+  const MAKERS = PACKS_OFF_THE_BAR.map((pack) => pack.name)
+  const roll = () => list()!.querySelector<HTMLElement>('.lean-shapes__groups')!
+  const area = () => list()!.querySelector<HTMLElement>('.lean-shapes__cloud')
+  const door = () => list()!.querySelector<HTMLButtonElement>('.lean-shapes__door')!
+  const words = () => [...list()!.querySelectorAll<HTMLElement>('.lean-shapes__area')]
+  const LISTINGS = ['pack', 'category'] as const
+
+  it('says the quiet words once, over AWS’s door and then each cloud maker’s pack, in one area at the foot of the names’ column, under their roll and out of it, by pack and by category and while letters are typed; the roll holds every other name and no row of the area; the words are no button and no stop, and the door is drawn as it stands where no maker’s pack comes: a name under a line of its own, with its title', () => {
+    draw()
+    for (const grouping of LISTINGS) {
+      act(() => chooseShapeGrouping(grouping))
+      press(button())
+      for (const typed of ['', 'queue']) {
+        const said = `${grouping} “${typed}”`
+        type(typed)
+        // The area is the last thing of the names' column, right under the roll, and no part of what rolls.
+        expect([area()?.parentElement?.matches('.lean-shapes__names'), area()?.previousElementSibling === roll(), area()?.nextElementSibling ?? null, roll().contains(area())], said).toEqual([true, true, null, false])
+        const [mark, ...more] = words()
+        expect([more.length, mark?.textContent, mark?.parentElement === area(), area()?.firstElementChild === mark], said).toEqual([0, CLOUD_AREA, true, true])
+        expect([mark?.getAttribute('tabindex'), mark?.querySelector('button, [tabindex]'), mark?.matches('button, [role="button"]')], said).toEqual([null, null, false])
+        // The area's buttons: the door right under the words, then each maker's name; the roll's buttons: every other name.
+        expect([...area()!.querySelectorAll('button')], said).toEqual([door(), ...names().slice(-MAKERS.length)])
+        expect([...roll().querySelectorAll('button')], said).toEqual(names().slice(0, -MAKERS.length))
+        expect(mark?.nextElementSibling === door(), said).toBe(true)
+        expect(nameWords().slice(-MAKERS.length).map(([name]) => name), said).toEqual(MAKERS)
+        expect(nameWords().slice(0, -MAKERS.length).filter(([name]) => MAKERS.includes(String(name))), said).toEqual([])
+        expect([door().querySelector('.lean-shapes__group-name')?.textContent, door().getAttribute('data-command'), door().className.split(' ').filter((one) => one.startsWith('lean-')), door().title, names().includes(door())], said).toEqual([getCommand(AWS_DOOR)!.title, AWS_DOOR, ['lean-shapes__group', 'lean-shapes__door'], commandHint(AWS_DOOR), false])
+      }
+      key('Escape')
+    }
+  })
+
+  it('draws on each cloud maker’s name its maker alone, with the count of its shapes; a screen reader hears the pack’s whole name with the count, and every other name is drawn whole and says no more than it draws', () => {
+    draw()
+    for (const grouping of LISTINGS) {
+      act(() => chooseShapeGrouping(grouping))
+      press(button())
+      const all = namesOf(grouping, false, CLASSIC_THEME)
+      expect(names().length, grouping).toBe(all.length)
+      names().forEach((name, at) => {
+        const maker = MAKERS.includes(all[at].name)
+        const drawn = name.querySelector('.lean-shapes__group-name')?.textContent
+        expect([drawn, name.getAttribute('aria-label')], `${grouping}: ${all[at].name}`).toEqual(maker ? [makerAlone(all[at].name), `${all[at].name} ${all[at].kinds.length}`] : [all[at].name, null])
+        if (maker) expect([drawn === all[at].name, all[at].name.startsWith(drawn ?? all[at].name)], `${grouping}: ${all[at].name}`).toEqual([false, true])
+      })
+      key('Escape')
+    }
+  })
+
+  it('steps by Right through the cloud makers’ names to the last, where it stops, each showing its pack’s shapes with the first lit, and by Left back to the name before the area; AWS’s door is no stop', () => {
+    draw()
+    for (const grouping of LISTINGS) {
+      act(() => chooseShapeGrouping(grouping))
+      press(button())
+      const all = namesOf(grouping, false, CLASSIC_THEME)
+      for (let n = 0; n < all.length + 2; n++) key('ArrowRight')
+      for (const pack of [...all.slice(-MAKERS.length)].reverse()) {
+        expect([litName(), titles(), lit()], `${grouping}: ${pack.name}`).toEqual([pack.name, pack.kinds.map((entry) => entry.name), 0])
+        key('ArrowLeft')
+      }
+      expect([litName(), MAKERS.includes(litName() ?? '')], grouping).toEqual([all.at(-1 - MAKERS.length)!.name, false])
+      key('Escape')
+    }
+  })
+
+  it('ends the names as before where no pack of a cloud maker comes with the app: no words and no area, and AWS’s door under the names’ roll, outside it, drawn as it is in the area', () => {
+    const off = SHIPPED_PACKS.filter((pack) => pack.bar === false)
+    for (const pack of off) delete pack.bar
+    try {
+      draw()
+      press(button())
+      expect([words().length, area(), door().closest('.lean-shapes__groups'), door().parentElement?.matches('.lean-shapes__names'), door().className.split(' ').filter((one) => one.startsWith('lean-'))]).toEqual([0, null, null, true, ['lean-shapes__group', 'lean-shapes__door']])
+    } finally {
+      for (const pack of off) pack.bar = false
+    }
   })
 })

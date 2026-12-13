@@ -1,10 +1,14 @@
 import { getRoutes } from '../geometry/routing'
 import type { ArchDocument, EdgeItem, ID } from '../model/types'
 import { invalidate } from '../scene/bridge'
+import { tiedTo } from '../scene/inside/rimLayout'
+import { drawnRim } from '../scene/inside/rimSource'
 import { edgeArrival, liveChangesActive } from '../scene/liveChanges'
 import { useDoc } from '../store/docStore'
 import { isEdgeShown } from '../store/selectors'
 import { useUI } from '../store/uiStore'
+import { comingIn } from './comesIn'
+import type { WayIn } from './comesIn'
 import { FlowEngine } from './engine'
 import type { FlowSnapshot } from './engine'
 import { buildTopology, EMPTY_TOPOLOGY } from './topology'
@@ -19,6 +23,8 @@ import type { FlowTopology } from './topology'
  *   no data, exactly as if its layer were hidden;
  * - arrivals (`scene/liveChanges.ts`, §4.15): a connector that is still drawing itself carries none until it is
  *   drawn. (A shape that is leaving is already gone from the document, and its connectors with it.)
+ * And, while a diagram inside a shape is open, from the diagrams above it: the colours that data wears there
+ * come in with it (`comesIn.ts`).
  */
 
 export const flowEngine = new FlowEngine()
@@ -40,7 +46,7 @@ let syncedArriving = ''
 
 /** True when two snapshots of a document cannot differ in anything the flow graph is built from. */
 function sameFlowInputs(a: ArchDocument, b: ArchDocument): boolean {
-  return a.nodes === b.nodes && a.edges === b.edges && a.layers === b.layers && a.settings === b.settings
+  return a.nodes === b.nodes && a.edges === b.edges && a.layers === b.layers && a.settings === b.settings && a.trail === b.trail
 }
 
 /** The connectors of `doc` that are still drawing themselves right now ('' when none is, which is nearly always). */
@@ -56,10 +62,19 @@ function carriesFlow(edge: EdgeItem): boolean {
   return isEdgeShown(edge) && edgeArrival(edge.id) >= 1
 }
 
+/** Where a connector of the diagram above comes into the open diagram, as the stage draws it: at the shape its rim arrow is tied to. */
+function wayIn(doc: ArchDocument): WayIn {
+  const { appMode, activeLayerId } = useUI.getState()
+  return (edge) => {
+    const arrow = drawnRim(doc, appMode === 'factory', activeLayerId).find((one) => one.edgeId === edge.id && one.points === 'in')
+    return arrow ? tiedTo(arrow) : null
+  }
+}
+
 /** The flow graph of the diagram that is open on the stage. */
 function topologyOf(doc: ArchDocument): FlowTopology {
   try {
-    return buildTopology(doc, getRoutes(doc), carriesFlow)
+    return buildTopology(doc, getRoutes(doc), carriesFlow, comingIn(doc, wayIn(doc)))
   } catch (error) {
     // A connector the router cannot route must not take the frame loop (and with it the whole stage) down.
     console.error('Data flow is off for this version of the diagram: its connectors could not be read', error)

@@ -5,12 +5,13 @@ import type { Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createDocument, createNode } from '../../model/defaults'
 import type { ArchDocument } from '../../model/types'
+import { twoAbove } from '../../sim/insideKit'
 import { docOf } from '../../sim/testkit'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { AUTO_ON_DARK, AUTO_ON_LIGHT } from '../../workMark/auto'
 import { MARK_COLOURS } from '../../workMark/colours'
-import { AS_IT_COMES, AUTO, AUTO_HINT, autoColourNamed, COLOUR_LABEL, FORM_LABEL, FORM_NAMES, ICON_LABEL, KIND_ICON, ONE_COLOUR, ROW_TITLE, rowHint, shapesMarked, USUAL_FORM } from '../../workMark/words'
+import { AS_IT_COMES, AUTO, AUTO_HINT, autoColourNamed, COLOUR_LABEL, COMES_IN_HINT, FORM_LABEL, FORM_NAMES, ICON_LABEL, KIND_ICON, ONE_COLOUR, ROW_TITLE, rowHint, shapesMarked, USUAL_FORM } from '../../workMark/words'
 import { MARK_ROW, MarkRow } from './MarkRow'
 
 /** The row "What leaves here looks like", on three shapes of one diagram, wired to the real stores. */
@@ -292,5 +293,46 @@ describe('the row in Basic, where data starts at two or more shapes', () => {
     expect(chosen().textContent).toContain(AS_IT_COMES)
     expect(autoDot()).toBeNull()
     expect(hint()).toBe(rowHint(false, 'work', false))
+  })
+})
+
+describe('the row in Basic, of a shape at which data comes into the diagram from outside', () => {
+  // A and B send to V from above, in the first two colours of Auto's list for a dark canvas; the inside of V is on the stage.
+  const [FIRST] = AUTO_ON_DARK
+  const autoDot = () => row().querySelector<HTMLElement>('.work-mark-row__auto')
+
+  /** Opens the inside of V; `tied` says the shape inside that the line of B comes in at, where it is not S. */
+  function inside(tied?: 't'): void {
+    const above = twoAbove()
+    if (tied) above.edges.bv.target.inside = tied
+    useDoc.getState().setDocument(above)
+    useUI.setState({ appMode: 'basic' })
+    useDoc.getState().enterDiagram('v')
+  }
+
+  it('reads "Auto" with no dot where several colours come in, and says that the data keeps the colours it has outside', () => {
+    inside()
+    show(['s'])
+    expect(chosen().textContent).toContain(AUTO)
+    expect(autoDot()).toBeNull()
+    expect(hint()).toBe(COMES_IN_HINT)
+    expect(hint()).toContain(ONE_COLOUR)
+  })
+
+  it('shows a dot of the colour where one colour comes in, and "One colour all the way" writes that colour', () => {
+    inside('t')
+    show(['s'])
+    expect(autoDot()?.querySelector('svg > g')?.getAttribute('fill')).toBe(FIRST.color)
+    expect(autoDot()?.getAttribute('aria-label')).toBe(autoColourNamed(FIRST.name))
+    expect(hint()).toBe(COMES_IN_HINT)
+    choose(ONE_COLOUR)
+    expect(node('s').mark).toEqual({ color: FIRST.color })
+  })
+
+  it('reads the line of every day at a shape of the inside where nothing comes in', () => {
+    inside()
+    show(['t'])
+    expect(chosen().textContent).toContain(AUTO)
+    expect(hint()).toBe(rowHint(false, 'data', false))
   })
 })

@@ -1377,7 +1377,7 @@
   min-height: 0;
 }
 
-/* The names keep their column's width whatever the rows hold; the door stands under them and never rolls away. */
+/* The names keep their column's width whatever the rows hold; AWS's door and the cloud makers' names stand under them and never roll away. */
 .lean-shapes__names {
   display: flex;
   flex: none;
@@ -1400,7 +1400,7 @@
 }
 
 /*
- * By pack the names are more than their column holds. Where it goes on past an edge, the edge is soft, as on
+ * The names that roll may be more than their room holds. Where it goes on past an edge, the edge is soft, as on
  * the Library's index: a wash of the panel's colour that stays at the edge while the names roll under it. It is
  * only paint and lets the pointer through, it takes no room (a margin takes its height back), and a name that
  * the keys bring into sight stops clear of it.
@@ -1473,11 +1473,36 @@
   font-variant-numeric: tabular-nums;
 }
 
+/*
+ * The area at the foot of the names' column, always in sight: one line and the quiet words, then AWS's door and
+ * under it each pack of a cloud maker's services. It never rolls and never shrinks: the names above it roll in
+ * the room that it leaves. The words are paint in the ink of the counts.
+ */
+.lean-shapes__cloud {
+  flex: none;
+  margin-top: var(--sp-1);
+  border-top: 1px solid var(--line);
+}
+
+.lean-shapes__area {
+  margin: 0;
+  padding: var(--sp-1) var(--sp-2) 0;
+  color: var(--text-faint);
+  font-size: var(--text-xs);
+}
+
+/* AWS's door is a name under a line of its own, in the area and where it stands alone under the names. */
 .lean-shapes__door {
   flex: none;
   margin-top: var(--sp-1);
   border-top: 1px solid var(--line);
   border-radius: 0;
+}
+
+.lean-shapes__makers {
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
 .lean-shapes__kinds {

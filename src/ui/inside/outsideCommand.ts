@@ -6,6 +6,7 @@ import { OUT_OF_DIAGRAM } from '../../commands/presentIds'
 import { isInsideSubDiagram, trailOf } from '../../model/diagrams'
 import type { ID } from '../../model/types'
 import { useDiagramTransition, whenDiagramSteady } from '../../scene/diagramTransition'
+import { tiedTo } from '../../scene/inside/rimLayout'
 import type { RimArrow } from '../../scene/inside/rimLayout'
 import { drawnRim } from '../../scene/inside/rimSource'
 import { useUI } from '../../store/uiStore'
@@ -46,7 +47,7 @@ function ways(): { arrows: readonly RimArrow[]; from: ID | undefined } {
   const arrows = rim()
   const { selection } = useUI.getState()
   const only = selection.nodeIds.length === 1 && selection.edgeIds.length === 0 ? selection.nodeIds[0] : undefined
-  const ofShape = only === undefined ? [] : arrows.filter((arrow) => (arrow.said ?? arrow.chosen) === only)
+  const ofShape = only === undefined ? [] : arrows.filter((arrow) => tiedTo(arrow) === only)
   return ofShape.length > 0 ? { arrows: ofShape, from: only } : { arrows, from: undefined }
 }
 

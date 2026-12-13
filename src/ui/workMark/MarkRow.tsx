@@ -5,7 +5,7 @@ import { useUI } from '../../store/uiStore'
 import { autoColourName } from '../../workMark/auto'
 import { MARK_COLOURS, nextColour } from '../../workMark/colours'
 import { countMarks } from '../../workMark/marked'
-import { AS_IT_COMES, AUTO, AUTO_HINT, autoColourNamed, COLOUR_LABEL, FORM_LABEL, FORM_NAMES, FORM_WORD, ICON_LABEL, ICON_WORD, KIND_ICON, ONE_COLOUR, ROW_TITLE, rowHint, USUAL_FORM } from '../../workMark/words'
+import { AS_IT_COMES, AUTO, AUTO_HINT, autoColourNamed, COLOUR_LABEL, COMES_IN_HINT, FORM_LABEL, FORM_NAMES, FORM_WORD, ICON_LABEL, ICON_WORD, KIND_ICON, ONE_COLOUR, ROW_TITLE, rowHint, USUAL_FORM } from '../../workMark/words'
 import { FIRST_GLYPH } from '../factory/build/panel/factoryRows'
 import { MIXED_WORD } from '../factory/build/panel/fields'
 import { glyphOptions } from '../factory/build/panel/glyphOptions'
@@ -13,7 +13,7 @@ import { colorProps, oneUndoStep } from '../inspector/bind'
 import { common, isMixed, unmix } from '../inspector/mixed'
 import { ColorField, Field, Row, Select } from '../kit'
 import type { SelectOption } from '../kit'
-import { useAutoColour } from './autoShown'
+import { useAutoColour, useComesInAt } from './autoShown'
 import { setMark } from './edits'
 import { sayMarked } from './inRun'
 import { MarkTile } from './MarkTile'
@@ -67,7 +67,8 @@ function MarkLook({ nodeIds, marks }: { nodeIds: readonly ID[]; marks: readonly 
 /**
  * The row "What leaves here looks like" of the selected shapes' properties, in both interfaces: "As it comes"
  * (no mark, as every shape starts; "Auto" in Basic, with a dot of the colour that Auto gives what leaves the
- * shape where it gives one) or one colour all the way, with the colour beside it; and in AI factory,
+ * shape where it gives one, or of the one colour that comes in there from outside the diagram) or one colour
+ * all the way, with the colour beside it; and in AI factory,
  * under what that does, the icon and the form of the tile. Several shapes that do not agree read "Mixed", and
  * what is chosen next is set on all of them that are marked.
  */
@@ -82,8 +83,16 @@ export function MarkRow({ nodeIds }: { nodeIds: readonly ID[] }) {
   const colour = common(shapes, (node) => node.mark?.color ?? '')
   const choice: Choice | null = isMixed(colour) ? null : colour === '' ? 'none' : 'colour'
   const autoOf = useAutoColour()
-  /** The one colour that Auto gives what leaves these shapes, none of them marked; '' where it gives none, or not one. */
-  const auto = choice === 'none' ? unmix(common(shapes, (node) => autoOf(node.id) ?? ''), '') : ''
+  const comesInAt = useComesInAt()
+  /** Data comes into the diagram from outside at each of these shapes, none of them marked: what leaves them wears its colours. */
+  const comesIn = choice === 'none' && shapes.every((node) => comesInAt(node.id).length > 0)
+  /** The one colour of what leaves a shape with no mark: the only one that comes in there, else Auto's; '' where it has several or none. */
+  const oneColour = (id: ID): string => {
+    const brought = comesInAt(id)
+    return brought.length === 0 ? (autoOf(id) ?? '') : brought.length === 1 ? brought[0].color : ''
+  }
+  /** The one colour that what leaves these shapes wears by itself, none of them marked; '' where it has none, or not one. */
+  const auto = choice === 'none' ? unmix(common(shapes, (node) => oneColour(node.id)), '') : ''
   // Handed no shape that anything leaves (a budget alone): there is nothing to set.
   if (shapes.length === 0) return null
 
@@ -100,7 +109,7 @@ export function MarkRow({ nodeIds }: { nodeIds: readonly ID[] }) {
 
   return (
     <div className={MARK_ROW}>
-      <Field label={ROW_TITLE} stack hint={auto === '' ? rowHint(choice === null ? null : choice === 'colour', travels, others) : AUTO_HINT}>
+      <Field label={ROW_TITLE} stack hint={comesIn ? COMES_IN_HINT : auto === '' ? rowHint(choice === null ? null : choice === 'colour', travels, others) : AUTO_HINT}>
         <Row gap={1}>
           <Select aria-label={ROW_TITLE} value={choice} options={choicesFor(travels)} placeholder={MIXED_WORD} onChange={choose} />
           {auto !== '' && (

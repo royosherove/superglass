@@ -223,7 +223,7 @@ async function showBasicShapes(page: Page): Promise<void> {
   const basics = await rowOf(page, OUTLINE.command).locator('.lean-shapes__family').innerText()
   await page.locator(FIELD).fill('')
   const name = page.locator(NAMES).filter({ hasText: basics })
-  // On an AI factory the basic shapes are the last name: where it stands under the fold it is rolled into sight before its press.
+  // On an AI factory the basic shapes stand after the packs: where their name is under the fold it is rolled into sight before its press.
   await name.scrollIntoViewIfNeeded()
   await press(page, name)
 }
@@ -477,7 +477,7 @@ for (const { where, query, rowsBy } of WALKS) {
     expect(errors).toEqual([])
   })
 
-  test(`what the rail gave, in ${where}, the doors and the lists: the icon set by “More”; AWS’s door by the last name of the list of shapes and by Option+A, its field with the keyboard and its panel in sight; the list of commands by “Find”, by Cmd+K and by “/”; the card of keyboard shortcuts by “Menu”, Help and by Shift+/; “My shapes…” by “${rowsBy}”`, async ({ page }) => {
+  test(`what the rail gave, in ${where}, the doors and the lists: the icon set by “More”; AWS’s door by its row in the list of shapes and by Option+A, its field with the keyboard and its panel in sight; the list of commands by “Find”, by Cmd+K and by “/”; the card of keyboard shortcuts by “Menu”, Help and by Shift+/; “My shapes…” by “${rowsBy}”`, async ({ page }) => {
     const errors = await opened(page, query)
     const menu = page.locator(TOP).getByRole('button', { name: MENU, exact: true })
     const more = async (): Promise<void> => {
@@ -496,7 +496,7 @@ for (const { where, query, rowsBy } of WALKS) {
     await expect.poll(() => page.evaluate(() => window.__app.useDoc.getState().doc.settings.shapeTheme as string), { message: 'the drawing’s icon set' }).toBe(set)
     await expect(page.locator(MENU_ROW)).toHaveCount(0)
 
-    // AWS's door: by the last name of the list of shapes, and by its key.
+    // AWS's door: by its row under the names of the list of shapes, and by its key.
     await openList(page)
     await press(page, page.locator(DOOR))
     await awsDoorStands(page)

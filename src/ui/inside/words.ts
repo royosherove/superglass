@@ -1,4 +1,5 @@
 import type { LinkRole } from '../../model/types'
+import { OUTSIDE_THIS_DIAGRAM } from '../../workMark/words'
 
 /**
  * The words of a way in and a way out of a diagram inside a shape, each written once. On screen these and no
@@ -64,7 +65,7 @@ export function goToWords(outside: string): string {
 
 /** What pointing at a rim arrow, and at the name on its plate, says first: a press goes there. */
 export function goHintWords(outside: string): string {
-  return `${goToWords(outside)}, outside this diagram.`
+  return `${goToWords(outside)}, ${OUTSIDE_THIS_DIAGRAM}.`
 }
 
 /** What a going says where the shape its rim arrow names is no longer in the diagram above. */

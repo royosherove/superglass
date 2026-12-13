@@ -269,4 +269,30 @@ describe('which trip of a loop stands as its arch in the 3D view', () => {
       expect(sheaves.writes.points - was.points).toBe(written)
     }
   })
+
+  it('in the middle of a switch a turn of the choice writes each standing loop anew once, the next frame turns it once to where the switch has come, and then nothing is written', () => {
+    const { doc, home, end, heights } = pair(400, 0)
+    const laid = layoutHomeLoops(doc)
+    const sheaves = createHomeLoopSheaves()
+    standAsArch('wayOut')
+    sheaves.take(loopsToDraw(doc, laid, 4, true))
+    sheaves.turn(0.5)
+    const [sheaf] = [...sheaves.sheaves.values()]
+    const firstFoot = () => ({ x: sheaf.points[0], z: sheaf.points[2] })
+    expect(gap({ ...firstFoot(), y: 0 }, home.position)).toBeLessThan(gap({ ...firstFoot(), y: 0 }, end.position))
+    const was = sheaves.writes.points
+    standAsArch('wayBack')
+    sheaves.take(loopsToDraw(doc, laid, 4, true))
+    expect(sheaves.writes.points - was).toBe(1)
+    sheaves.turn(0.5)
+    expect(sheaves.writes.points - was).toBe(2)
+    // The half that turns now leaves the end, half-way up to its arch.
+    expect(gap({ ...firstFoot(), y: 0 }, end.position)).toBeLessThan(gap({ ...firstFoot(), y: 0 }, home.position))
+    const top = Math.max(...[...sheaf.points.slice(0, (sheaves.standing.get('h>e')?.pieces ?? 0) * PIECE_NUMBERS)].filter((_, at) => at % 3 === 1))
+    expect(top).toBeGreaterThan(Math.max(heights.homeTop, heights.endTop) / 2)
+    expect(top).toBeLessThan(Math.max(heights.homeTop, heights.endTop) + heights.rise)
+    sheaves.turn(0.5)
+    sheaves.take(loopsToDraw(doc, laid, 4, true))
+    expect(sheaves.writes.points - was).toBe(2)
+  })
 })

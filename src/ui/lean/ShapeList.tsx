@@ -21,20 +21,24 @@ import { ArtIcon } from '../rail/ArtIcon'
 import { AwsRowSign } from '../rail/AwsRowSign'
 import { releaseCapture } from '../rail/carry'
 import type { LibraryEntry } from '../rail/library'
+import { CLOUD_AREA, cloudMakerPacks, makerAlone } from '../rail/packGroups'
 import { recentConcepts } from '../rail/recent'
 import { ShapeIcon } from '../rail/ShapeIcon'
 import { useShapeTheme } from '../rail/themes'
 import { AwsHolder } from './AwsHolder'
 import { useCutEdges } from './cutEdges'
 import { awsCount, carryOffTheList, entryOf, familyOf, familyRows, joinedBy, kindRows, landKind, landsSays, lastUsedUnder, lightBegins, namesOf, stripOf, takeInHand, typedKinds, usedBefore } from './shapeRows'
+import type { Family } from './shapeRows'
 
 /*
  * “SHAPE…” OF THE TOOL LINE, AND THE LIST OF SHAPES IT OPENS UPWARD (the simple UI, UI-v2): the kit's panel on
  * the kit's button, the kit's field at its head with the keyboard in it. WITH NOTHING TYPED the list shows the
  * library's packs, or its families where this browser groups shapes by category (the Library's choice: the
  * list has no control for it): their names at its left with their counts of kinds, what was used before first,
- * and AWS's door last and always in sight; at its right the kinds of one name at a time. By pack the names are
- * more than their column holds: its edge is soft where it goes on (./cutEdges.ts). WITH LETTERS TYPED the
+ * and at the column's foot, always in sight, one area under the words “Cloud services”: AWS's door, then each
+ * pack of a cloud maker's services, drawn by its maker alone; at its right the kinds of one name at a time. The
+ * names above the area roll in the room that it leaves: where they are more than it holds, its edge is soft
+ * where it goes on (./cutEdges.ts). WITH LETTERS TYPED the
  * rows are the kinds of shape that the list of commands gives for them, the first lit (./shapeRows.ts). The
  * arrows move the light, and Return or a press on a row puts that kind on the drawing: in the middle of what is
  * in sight, or at the right of the one selected shape, connected from it; Return with Option held, the key of
@@ -48,7 +52,7 @@ import { awsCount, carryOffTheList, entryOf, familyOf, familyRows, joinedBy, kin
  * so that a card outside this folder opens what the button opens.
  */
 
-/** The registry's command of AWS's door: the last name of the list is that command under its own title. */
+/** The registry's command of AWS's door: the door under the names is that command under its own title. */
 const AWS_DOOR = 'insert.aws'
 
 /** The side of a kind's small picture on a row, in px. */
@@ -127,8 +131,8 @@ function Strip({ id, row }: { id: string; row: PaletteItem | undefined }) {
 }
 
 /**
- * AWS's door, the last name of the list and always in sight: the registry's own command under its own title,
- * with how many of AWS's services stand behind it, or fit the typed letters. A press closes the list and opens
+ * AWS's door, under the names and always in sight: the registry's own command under its own title, with how
+ * many of AWS's services stand behind it, or fit the typed letters. A press closes the list and opens
  * the door where the door stands: on “Shape…” (./AwsHolder.tsx), or on the rail where the open place has its
  * classic bars.
  */
@@ -180,11 +184,15 @@ function List({ close }: { close: () => void }) {
   const listId = useId()
   const landsId = useId()
   const stripId = useId()
+  const areaId = useId()
   const parts = useRef<HTMLDivElement>(null)
   const rows = useRef<HTMLDivElement>(null)
   const groups = useRef<HTMLUListElement>(null)
-  // By pack the names are more than their column holds: it shows at which edge it goes on.
-  const goesOn = useCutEdges(groups, grouping === 'pack', names.length)
+  /** The packs of cloud makers' services: their names stand under AWS's door in one area at the column's foot, and the other names roll above it. */
+  const makers = useMemo(() => cloudMakerPacks().map((pack) => pack.group), [])
+  const [rolled, ofMakers] = useMemo(() => [names.filter((family) => !makers.includes(family.name)), names.filter((family) => makers.includes(family.name))], [names, makers])
+  // Where the names that roll are more than their room holds, it shows at which edge it goes on.
+  const goesOn = useCutEdges(groups, true, rolled.length)
   const layer = useActiveLayer()
   const door = useCommand(AWS_DOOR)
   // What the line says hangs on what is selected and on the shapes' names: read again when either changes.
@@ -221,12 +229,22 @@ function List({ close }: { close: () => void }) {
     setLit(0)
   }
 
+  /** A name of the column as a quiet button, lit while its kinds stand at the right. A cloud maker's name draws its maker alone: a screen reader hears the pack's whole name with its count. */
+  const nameOf = (family: Family, maker: boolean) => (
+    <Button variant="ghost" size="sm" className="lean-shapes__group" aria-current={!searching && family.name === shown ? 'true' : undefined} aria-label={maker ? `${family.name} ${family.kinds.length}` : undefined} onClick={() => show(family.name)}>
+      <span className="lean-shapes__group-parts">
+        <span className="lean-shapes__group-name">{maker ? makerAlone(family.name) : family.name}</span>
+        <span className="lean-shapes__count">{family.kinds.length}</span>
+      </span>
+    </Button>
+  )
+
   const onKeyDown = (e: KeyboardEvent<HTMLInputElement>): void => {
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault()
       setLit(nextCommandIndex(kinds, at, e.key === 'ArrowDown' ? 1 : -1))
     } else if ((e.key === 'ArrowRight' || e.key === 'ArrowLeft') && typed === '') {
-      // With nothing typed the two keys have no caret to move: they step from name to name, and stop at the first and the last.
+      // With nothing typed the two keys have no caret to move: they step from name to name, through those that roll and then the cloud makers', and stop at the first and the last.
       e.preventDefault()
       const from = names.findIndex((family) => family.name === shown)
       show(names[Math.min(names.length - 1, Math.max(0, from + (e.key === 'ArrowRight' ? 1 : -1)))].name)
@@ -265,18 +283,27 @@ function List({ close }: { close: () => void }) {
       <div className="lean-shapes__body" onMouseDown={(e) => e.preventDefault()}>
         <div className="lean-shapes__names">
           <ul ref={groups} className="lean-shapes__groups" aria-label={FAMILIES} data-more-above={goesOn.above || undefined} data-more-below={goesOn.below || undefined} onScroll={goesOn.measure}>
-            {names.map((family) => (
-              <li key={family.name}>
-                <Button variant="ghost" size="sm" className="lean-shapes__group" aria-current={!searching && family.name === shown ? 'true' : undefined} onClick={() => show(family.name)}>
-                  <span className="lean-shapes__group-parts">
-                    <span className="lean-shapes__group-name">{family.name}</span>
-                    <span className="lean-shapes__count">{family.kinds.length}</span>
-                  </span>
-                </Button>
-              </li>
+            {rolled.map((family) => (
+              <li key={family.name}>{nameOf(family, false)}</li>
             ))}
           </ul>
-          <Door door={door} typed={typed} close={close} />
+          {ofMakers.length === 0 ? (
+            // Where no pack of a cloud maker comes with the app, the door alone stands under the names.
+            <Door door={door} typed={typed} close={close} />
+          ) : (
+            <div className="lean-shapes__cloud" role="group" aria-labelledby={areaId}>
+              {/* The words are paint: no row of the list and no stop of the keys. */}
+              <p id={areaId} className="lean-shapes__area">
+                {CLOUD_AREA}
+              </p>
+              <Door door={door} typed={typed} close={close} />
+              <ul className="lean-shapes__makers">
+                {ofMakers.map((family) => (
+                  <li key={family.name}>{nameOf(family, true)}</li>
+                ))}
+              </ul>
+            </div>
+          )}
         </div>
         <div className="lean-shapes__kinds">
           <div ref={rows} id={listId} role="listbox" aria-label={SHAPES} className="lean-shapes__rows">

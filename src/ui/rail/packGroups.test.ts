@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { CLASSIC_THEME, shapeThemes } from '../../art'
 import { readManifest } from '../../extend/packs/manifest'
-import { CONCEPTS, SHIPPED_PACKS } from '../../model/defaults'
+import { CONCEPT_GROUPS, CONCEPTS, SHIPPED_PACKS } from '../../model/defaults'
 import { PACKS_OFF_THE_BAR } from '../../testing/makerPacks'
 import { AWS_SECTION } from './aws'
 import { BASIC_SHAPES, factoryFamilies } from './families'
 import { RECENT_SECTION } from './library'
-import { barPacks, cloudMakerPacks, isGeneralPack, packGroups, packOfConcept, shownBeforeUse } from './packGroups'
+import { barPacks, cloudMakerPacks, isGeneralPack, makerAlone, packGroups, packOfConcept, shownBeforeUse } from './packGroups'
 
 /** The packs that ship shapes, as the Library lists them: each under its name, from A to Z. */
 const NAMES = [
@@ -235,5 +235,23 @@ describe('the packs of cloud makers’ services, which the Library lists last', 
     expect([Object.keys(read.said).includes('bar'), read.said.left]).toEqual([false, ['Ignored the unknown property "bar".']])
     const shipped = SHIPPED_PACKS.map((pack) => pack.id)
     for (const maker of cloudMakerPacks()) expect(shipped, maker.group).toContain(maker.pack)
+  })
+})
+
+describe('the word that a row of the area of cloud makers draws for a pack', () => {
+  it('is the maker alone, the pack’s name less its last word “services”; a name that ends otherwise is given whole', () => {
+    for (const { name } of PACKS_OFF_THE_BAR) expect(`${makerAlone(name)} services`, name).toBe(name)
+    expect(makerAlone('Two words services')).toBe('Two words')
+    for (const whole of ['Kiro', 'Services', 'Self-services', 'Cloud services of a maker']) expect(makerAlone(whole)).toBe(whole)
+  })
+
+  it('tells each cloud maker’s pack from every other name of the Library: each pack’s name ends “services”, no short word is empty, no two are alike, and none is the name of another pack, of a category, of “AWS” or of another section', () => {
+    const makers = cloudMakerPacks().map((pack) => pack.group)
+    const short = makers.map(makerAlone)
+    expect(makers.filter((name) => !name.endsWith(' services'))).toEqual([])
+    expect(short.filter((word) => word.trim() === '')).toEqual([])
+    expect(new Set(short).size).toBe(short.length)
+    const others = [...packGroups().map((pack) => pack.group), ...CONCEPT_GROUPS, AWS_SECTION, RECENT_SECTION, BASIC_SHAPES]
+    expect(short.filter((word) => others.includes(word))).toEqual([])
   })
 })

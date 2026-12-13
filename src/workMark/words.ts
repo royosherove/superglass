@@ -16,6 +16,10 @@ export const ONE_COLOUR = 'One colour all the way'
 export const AUTO = 'Auto'
 /** The line under the row where Auto colours what leaves the shapes in hand. */
 export const AUTO_HINT = `Data starts at more than one shape of this diagram, so what starts here gets this colour and keeps it all the way, except on a connector that has a packet colour of its own. Choose ${ONE_COLOUR} to pick the colour yourself.`
+/** Where something is that stands in a diagram above the open one: the block of Basic's flow, the row and the hint of a rim arrow say it in these words. */
+export const OUTSIDE_THIS_DIAGRAM = 'outside this diagram'
+/** The line under the row of a shape at which data comes into the diagram from outside (sim/comesIn.ts). */
+export const COMES_IN_HINT = `Data comes in here from ${OUTSIDE_THIS_DIAGRAM} and keeps the colours that it has there. Choose ${ONE_COLOUR} to give it one colour from here on.`
 /** What the dot beside "Auto" is called, for a person who cannot see it: `colour` is the colour's name. */
 export function autoColourNamed(colour: string): string {
   return `Auto colour: ${colour}`
@@ -130,6 +134,9 @@ export function sourceWearsMark(says: string | undefined): string {
 
 /** The same for Basic's block of marks, above the data flow's bar. */
 export const FLOW_MARKS = 'Where marked data comes from'
+
+/** What a line of Basic's block says after the name of a shape, where data comes into the open diagram from it. */
+export const FROM_OUTSIDE = `, ${OUTSIDE_THIS_DIAGRAM}`
 
 /** What stands before the shape a mark comes from. */
 export const FROM = 'from'

@@ -1,7 +1,8 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
-import { lastNodeIds, nodeCount, openApp, stageCentre } from './helpers.ts'
+import { SHAPE } from '../src/factory/words/leanLines.ts'
+import { byCategory, lastNodeIds, nodeCount, openApp, stageCentre } from './helpers.ts'
 
 /**
  * The packs of a cloud maker's services: the shapes of each are found after "/" by their whole names in both
@@ -168,7 +169,7 @@ for (const { name, query, PACK, SHAPES, FIRST, STILL_LIT } of CASES) {
   })
 }
 
-test('the index of the Library ends with AWS and then each cloud maker’s pack with its count, by pack and by category; by keys alone a maker’s name brings its section with its first shape lit, and a typed word lists its matches after those of AWS', async ({ page }) => {
+test('the index of the Library ends with AWS and then each cloud maker’s pack with its count, by pack and by category, each maker’s row drawing its maker alone, whole beside its count, and heard under the pack’s whole name; by keys alone a maker’s name brings its section with its first shape lit, and a typed word lists its matches after those of AWS', async ({ page }) => {
   const errors = await openApp(page, 'sample=tiny&mode=2d&shell=full')
   // The one press of the pointer: every step after it is a key.
   await openLibrary(page)
@@ -204,6 +205,15 @@ test('the index of the Library ends with AWS and then each cloud maker’s pack 
     const [aws, ...makers] = await area()
     expect([aws[0], Number(aws[1]) > 0], listing).toEqual(['AWS', true])
     expect(makers, listing).toEqual(MAKERS.map((maker) => [maker.name, String(maker.shapes.length)]))
+    // A maker's row draws a word that begins the pack's name and is shorter; a screen reader hears the whole name with the count; no name of the area is cut.
+    for (const maker of MAKERS) {
+      const row = library(page).locator(`[data-section-jump="${maker.name}"]`)
+      const drawn = (await row.locator('.rail-library__name').textContent()) ?? ''
+      expect([drawn.length > 0 && drawn.length < maker.name.length, maker.name.startsWith(drawn)], `${listing}: ${maker.name} draws “${drawn}”`).toEqual([true, true])
+      await expect(row, listing).toHaveAccessibleName(`${maker.name} ${maker.shapes.length}`)
+    }
+    const cut = await library(page).locator('[data-section-jump] .rail-library__name').evaluateAll((all) => all.filter((name) => name.scrollWidth > name.clientWidth).map((name) => name.textContent))
+    expect(cut.filter((name) => name === 'AWS' || MAKERS.some((maker) => maker.name.startsWith(name ?? '?'))), `${listing}: names of the area that are cut`).toEqual([])
 
     for (const [at, maker] of MAKERS.entries()) {
       await toName(at, rowsUnder)
@@ -241,4 +251,140 @@ test('the index of the Library ends with AWS and then each cloud maker’s pack 
     await expect(field(page)).toHaveValue('')
   }
   expect(errors).toEqual([])
+})
+
+test.describe('at 1280 by 720, where the names of the list of shapes are more than the room in which they roll', () => {
+  test.use({ viewport: { width: 1280, height: 720 } })
+  const COLUMN = '.lean-shapes .lean-shapes__names'
+  const ROLL = `${COLUMN} .lean-shapes__groups`
+  const AREA = `${COLUMN} .lean-shapes__cloud`
+  const NAMES = `${COLUMN} .lean-shapes__group:not(.lean-shapes__door)`
+  const DOOR = `${AREA} .lean-shapes__door`
+  const heardAs = (maker: (typeof MAKERS)[number]) => `${maker.name} ${maker.shapes.length}`
+  /** The list of shapes of the simple UI, open, its names at rest; how many they are. */
+  async function listOpen(page: Page, grouped: string): Promise<{ errors: string[]; names: number }> {
+    if (grouped === 'by category') await byCategory(page)
+    const errors = await openApp(page, 'sample=tiny&mode=2d&shell=lean')
+    await page.locator(`[data-testid="lean-tools"] button:has(.k-btn__label:text-is("${SHAPE}"))`).click()
+    await expect(page.locator('.lean-shapes input')).toBeFocused()
+    await page.locator('.lean-shapes').evaluate((panel) => Promise.all(panel.getAnimations().map((one) => one.finished)))
+    // The names once their count stands still.
+    let last = -1
+    await expect.poll(async () => {
+      const now = await page.locator(NAMES).count()
+      const still = now === last && now > 0
+      last = now
+      return still
+    }).toBe(true)
+    return { errors, names: last }
+  }
+  /** The box of one thing of the page, [its top, its foot], to a tenth of a pixel. */
+  const span = (page: Page, pick: string) => page.locator(pick).evaluate((el) => [el.getBoundingClientRect().top, el.getBoundingClientRect().bottom].map((n) => Math.round(n * 10) / 10))
+
+  for (const grouped of ['by pack', 'by category']) {
+    test(`the simple UI, ${grouped}: at the foot of the names of the list of shapes, under those that roll and in sight as the list opens, stand the words Cloud services, the door of AWS and then each cloud maker with the count of its shapes; by keys alone a maker’s name shows its pack’s shapes with the first lit, and the area stays where it stood`, async ({ page }) => {
+      const { errors, names } = await listOpen(page, grouped)
+
+      // The words stand once, right over the door, and take no press; the area ends the column: the door and then each maker, heard under its whole name; none of them rolls.
+      const words = page.locator(`${AREA} .lean-shapes__area`)
+      await expect(words).toHaveCount(1)
+      expect(await words.evaluate((el) => [el.textContent, el.closest('button'), el.querySelector('button, [tabindex]'), el.getAttribute('tabindex'), el.nextElementSibling?.matches('.lean-shapes__door')])).toEqual(['Cloud services', null, null, null, true])
+      const ends = await page.locator(`${COLUMN} button`).evaluateAll((all, makers) => all.slice(-1 - makers).map((one) => [one.classList.contains('lean-shapes__door') ? 'the door' : one.getAttribute('aria-label'), one.closest('.lean-shapes__groups') === null, one.closest('.lean-shapes__cloud') !== null]), MAKERS.length)
+      expect(ends).toEqual([['the door', true, true], ...MAKERS.map((maker) => [heardAs(maker), true, true])])
+      await expect(page.locator(`${ROLL} button[aria-label], ${ROLL} .lean-shapes__door`), 'no maker and no door among the names that roll').toHaveCount(0)
+      for (const maker of MAKERS) {
+        const name = page.locator(AREA).getByRole('button', { name: heardAs(maker), exact: true })
+        const [drawn, room, needs] = await name.locator('.lean-shapes__group-name').evaluate((el) => [el.textContent ?? '', el.clientWidth, el.scrollWidth] as const)
+        expect([drawn.length > 0 && drawn.length < maker.name.length, maker.name.startsWith(drawn), needs <= room], `${maker.name} draws “${drawn}”, whole`).toEqual([true, true, true])
+      }
+      // As the list opens, nothing rolled: the area is whole in the window, inside the list, with its words, the door and every maker.
+      const [list, area] = [await span(page, '.lean-shapes'), await span(page, AREA)]
+      expect([await page.locator(ROLL).evaluate((el) => el.scrollTop), area[0] >= list[0], area[1] <= list[1]], 'the area is inside the list').toEqual([0, true, true])
+      await expect(words).toBeInViewport({ ratio: 1 })
+      await expect(page.locator(DOOR)).toBeInViewport({ ratio: 1 })
+      for (const maker of MAKERS) await expect(page.locator(AREA).getByRole('button', { name: heardAs(maker), exact: true })).toBeInViewport({ ratio: 1 })
+
+      // By keys, with the keyboard in the field: Right until the last name is lit, where it stops; its pack's shapes stand at the right, the first lit.
+      const lit = page.locator(`${NAMES}[aria-current="true"]`)
+      for (let n = 0; n < names + 2; n++) await page.keyboard.press('ArrowRight')
+      const [end, before] = [MAKERS.at(-1)!, MAKERS.at(-2)]
+      await expect(lit).toHaveAccessibleName(heardAs(end))
+      await expect(lit).toBeInViewport({ ratio: 1 })
+      const rows = page.locator('.lean-shapes [role="option"]')
+      await expect.poll(() => rows.evaluateAll((all) => all.map((row) => row.getAttribute('data-command')))).toEqual(end.shapes.map((shape) => `insert.concept.${shape.id}`))
+      await expect(rows.first()).toHaveAttribute('aria-selected', 'true')
+      // Left once: the maker before it, or the last name of the roll, which the roll brings into sight.
+      await page.keyboard.press('ArrowLeft')
+      if (before) await expect(lit).toHaveAccessibleName(heardAs(before))
+      else expect(await lit.getAttribute('aria-label')).toBeNull()
+      for (let n = 1; n < MAKERS.length; n++) await page.keyboard.press('ArrowLeft')
+      await expect(page.locator(`${ROLL} .lean-shapes__group`).last()).toHaveAttribute('aria-current', 'true')
+      await expect(lit).toBeInViewport({ ratio: 1 })
+      expect([await span(page, AREA), await span(page, '.lean-shapes')], 'the area and the list stand where they stood').toEqual([area, list])
+      // A press on the door opens AWS's services, and the list closes.
+      await page.locator(DOOR).click()
+      await expect(page.locator('.lean-shapes')).toHaveCount(0)
+      expect(errors).toEqual([])
+    })
+  }
+
+  test('the simple UI: with the door of AWS and three cloud makers, one to a line, the area takes no more than a third of the height of the names’ column, and what stands under the list stands where it stood before the list opened', async ({ page }) => {
+    const under = () => page.locator('[data-testid="lean-tools"], [data-testid="lean-foot"]').evaluateAll((all) => all.map((one) => [one.getBoundingClientRect().top, one.getBoundingClientRect().bottom]))
+    const errors = await openApp(page, 'sample=tiny&mode=2d&shell=lean')
+    await expect(page.locator('[data-testid="lean-tools"]')).toBeVisible()
+    const stood = await under()
+    await page.locator(`[data-testid="lean-tools"] button:has(.k-btn__label:text-is("${SHAPE}"))`).click()
+    await expect(page.locator('.lean-shapes input')).toBeFocused()
+    await page.locator('.lean-shapes').evaluate((panel) => Promise.all(panel.getAnimations().map((one) => one.finished)))
+    await expect(page.locator(`${AREA} .lean-shapes__makers > li`)).toHaveCount(MAKERS.length)
+    expect([stood.length, await under()], 'the tool line and the foot line').toEqual([2, stood])
+    // Where fewer than three makers come with the app, the last maker's row is drawn again until three stand: a measure, no row of the app.
+    const [area, column, lines] = await page.locator(AREA).evaluate((el, short) => {
+      const last = el.querySelector('.lean-shapes__makers > li:last-child')!
+      for (let n = 0; n < short; n++) last.after(last.cloneNode(true))
+      const tops = [...el.querySelectorAll('.lean-shapes__makers > li')].map((row) => Math.round(row.getBoundingClientRect().top))
+      return [el.getBoundingClientRect().height, el.parentElement!.getBoundingClientRect().height, new Set(tops).size]
+    }, Math.max(0, 3 - MAKERS.length))
+    expect([lines, area <= column / 3], `the area is ${Math.round(area)} px of a column of ${Math.round(column)} px`).toEqual([Math.max(3, MAKERS.length), true])
+    expect(errors).toEqual([])
+  })
+
+  for (const grouped of ['by pack', 'by category']) {
+    test(`the simple UI, ${grouped}: the soft edge of the names that roll fades names of the roll alone: at the head, on the way and at the end of the roll the words Cloud services, the door of AWS and every cloud maker stand whole under the roll’s foot, where they stood, and the roll draws nothing outside its own box`, async ({ page }) => {
+      const { errors } = await listOpen(page, grouped)
+      /** The roll: its box, which of its edges are soft and how high each wash is; and the boxes of the area's rows. */
+      const read = () =>
+        page.locator(COLUMN).evaluate((column) => {
+          const roll = column.querySelector('.lean-shapes__groups')!
+          const tenth = (n: number) => Math.round(n * 10) / 10
+          const boxOf = (el: Element) => [tenth(el.getBoundingClientRect().top), tenth(el.getBoundingClientRect().bottom)]
+          const wash = (which: '::before' | '::after') => (getComputedStyle(roll, which).content === 'none' ? 0 : parseFloat(getComputedStyle(roll, which).height))
+          return {
+            roll: boxOf(roll),
+            soft: [roll.hasAttribute('data-more-above'), roll.hasAttribute('data-more-below')],
+            washes: [wash('::before') > 0, wash('::after') > 0],
+            clips: getComputedStyle(roll).overflowY,
+            rows: [...column.querySelectorAll('.lean-shapes__cloud .lean-shapes__area, .lean-shapes__cloud button')].map(boxOf),
+          }
+        })
+      const clear = (now: Awaited<ReturnType<typeof read>>): boolean[] => now.rows.map(([top]) => top >= now.roll[1])
+      // As the list opens the foot of the roll is soft: names follow under its fold.
+      const opened = await read()
+      expect([opened.soft, opened.washes, opened.clips, opened.rows.length], 'the foot alone is soft, and the roll cuts what it draws at its own box').toEqual([[false, true], [false, true], 'auto', 2 + MAKERS.length])
+      expect(clear(opened), 'every row of the area begins under the roll’s foot').toEqual(opened.rows.map(() => true))
+      for (const row of await page.locator(`${AREA} .lean-shapes__area, ${AREA} button`).all()) await expect(row).toBeInViewport({ ratio: 1 })
+      // On the way both edges are soft, at the end the head alone: the area stands where it stood, clear of the roll.
+      const [x, y] = await page.locator(ROLL).evaluate((el) => [el.getBoundingClientRect().left + el.getBoundingClientRect().width / 2, el.getBoundingClientRect().top + el.getBoundingClientRect().height / 2])
+      await page.mouse.move(x, y, { steps: 3 })
+      await page.mouse.wheel(0, 12)
+      await expect.poll(async () => (await read()).soft, { message: 'on the way' }).toEqual([true, true])
+      const onTheWay = await read()
+      expect([onTheWay.washes, onTheWay.roll, onTheWay.rows, clear(onTheWay)]).toEqual([[true, true], opened.roll, opened.rows, opened.rows.map(() => true)])
+      await page.mouse.wheel(0, 4000)
+      await expect.poll(async () => (await read()).soft, { message: 'at the end' }).toEqual([true, false])
+      const atTheEnd = await read()
+      expect([atTheEnd.washes, atTheEnd.roll, atTheEnd.rows, clear(atTheEnd)]).toEqual([[true, false], opened.roll, opened.rows, opened.rows.map(() => true)])
+      expect(errors).toEqual([])
+    })
+  }
 })

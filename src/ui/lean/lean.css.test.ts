@@ -249,6 +249,15 @@ describe('the sheet of the simple UI’s two lines', () => {
     expect([declared('.lean-shapes__groups[data-more-above]'), declared('.lean-shapes__groups[data-more-below]')]).toEqual([{ 'scroll-padding-top': 'var(--lean-edge)' }, { 'scroll-padding-bottom': 'var(--lean-edge)' }])
   })
 
+  it('stands the area of cloud makers at the foot of the names’ column, never shrunk, set off from the names that roll above it by one line, with its words in the quiet ink of the counts; AWS’s door is a name under a line of its own with square corners, in the area as where it stands alone under the names; the makers’ names are a list with no marks', () => {
+    expect(declared('.lean-shapes__cloud')).toEqual({ flex: 'none', 'margin-top': 'var(--sp-1)', 'border-top': '1px solid var(--line)' })
+    const words = declared('.lean-shapes__area')
+    expect([words.color, words.margin, words['border-top']]).toEqual([declared('.lean-shapes__count').color, '0', undefined])
+    expect(declared('.lean-shapes__door')).toEqual({ flex: 'none', 'margin-top': 'var(--sp-1)', 'border-top': declared('.lean-shapes__cloud')['border-top'], 'border-radius': '0' })
+    expect(selectors.filter((selector) => selector.includes('.lean-shapes__door'))).toEqual(['.lean-shapes__door'])
+    expect(declared('.lean-shapes__makers')).toEqual({ margin: '0', padding: '0', 'list-style': 'none' })
+  })
+
   it('keeps each line of the strip of the list of shapes on one line while a larger text is in force, cut where it has no room: the list is then narrower than its sentences, and a line more would be sliced at the strip’s foot; at the usual text the lines are as they were', () => {
     expect(declared(':root[data-text-size] .lean-shapes__strip > *')).toEqual({ flex: 'none', overflow: 'hidden', 'text-overflow': 'ellipsis', 'white-space': 'nowrap' })
     expect(declared('.lean-shapes__strip > *')).toEqual({})

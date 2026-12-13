@@ -14,7 +14,7 @@ import { AWS_SECTION, awsForLibrary, awsTypesFound, searchWithAws, withTypes } f
 import { ConceptLibrary } from './ConceptLibrary'
 import type { ConceptLibraryProps } from './ConceptLibrary'
 import { libraryEntries, RECENT_SECTION } from './library'
-import { packGroups } from './packGroups'
+import { CLOUD_AREA, makerAlone, packGroups } from './packGroups'
 import { forgetRecentConcepts, rememberConcept } from './recent'
 
 /**
@@ -248,46 +248,41 @@ describe('the Library by pack and by category', () => {
     expect(document.activeElement).toBe(field())
   })
 
-  it('keeps the lit name of the index in sight by pack; by category the index rolls only by a person’s hand', () => {
+  it('keeps the lit name of the index in sight, by pack and by category', () => {
     open()
-    broughtIntoSight.length = 0
-    click(indexRows().find((row) => row.getAttribute('data-section-jump') === 'Workflows'))
-    const name = indexRows().find((row) => row.getAttribute('aria-current') === 'true')
-    expect(name?.getAttribute('data-section-jump')).toBe('Workflows')
-    expect(broughtIntoSight).toContain(name)
-
-    choose('By category')
-    broughtIntoSight.length = 0
-    click(indexRows().find((row) => row.getAttribute('data-section-jump') === 'Flow'))
-    expect(indexRows().find((row) => row.getAttribute('aria-current') === 'true')?.getAttribute('data-section-jump')).toBe('Flow')
-    expect(broughtIntoSight.filter((element) => element.matches('[data-section-jump]'))).toEqual([])
+    for (const [listing, section] of [
+      ['By pack', 'Workflows'],
+      ['By category', 'Flow'],
+    ] as const) {
+      choose(listing)
+      broughtIntoSight.length = 0
+      click(indexRows().find((row) => row.getAttribute('data-section-jump') === section))
+      const name = indexRows().find((row) => row.getAttribute('aria-current') === 'true')
+      expect(name?.getAttribute('data-section-jump'), listing).toBe(section)
+      expect(broughtIntoSight, listing).toContain(name)
+    }
   })
 
-  it('shows by pack where the index goes on: at its foot while names follow under its fold, at its head while names stand above it', () => {
+  it('shows where the index goes on, by pack and by category: at its foot while names follow under its fold, at its head while names stand above it', () => {
     const index = indexMeasures(607, 480)
     open()
-    expect(goesOn()).toEqual([false, true])
-    index.rollTo(60)
-    expect(goesOn()).toEqual([true, true])
-    index.rollTo(127)
-    expect(goesOn()).toEqual([true, false])
+    for (const listing of ['By pack', 'By category'] as const) {
+      choose(listing)
+      index.rollTo(0)
+      expect(goesOn(), listing).toEqual([false, true])
+      index.rollTo(60)
+      expect(goesOn(), listing).toEqual([true, true])
+      index.rollTo(127)
+      expect(goesOn(), listing).toEqual([true, false])
+    }
   })
 
-  it('shows nothing at the edges of an index that is whole in sight, and nothing by category however many names its fold cuts off', () => {
+  it('shows nothing at the edges of an index that is whole in sight, by pack and by category', () => {
     indexMeasures(607, 607)
     open()
     expect(goesOn()).toEqual([false, false])
-    act(() => root.unmount())
-    root = createRoot(host)
-    const index = indexMeasures(507, 480)
-    open()
-    expect(goesOn()).toEqual([false, true])
     choose('By category')
     expect(goesOn()).toEqual([false, false])
-    index.rollTo(27)
-    expect(goesOn()).toEqual([false, false])
-    choose('By pack')
-    expect(goesOn()).toEqual([true, false])
   })
 
   it('finds and lights the same shape for a typed word either way', () => {
@@ -379,12 +374,32 @@ describe('the packs of cloud makers’ services, in one area that ends the index
       for (const typed of ['', 'queue']) {
         type(typed)
         const [mark, ...more] = area()
-        expect([more.length, mark?.textContent, mark?.nextElementSibling], `${listing} “${typed}”`).toEqual([0, 'Cloud services', nameOf(AWS_SECTION)])
+        expect([more.length, mark?.textContent, mark?.nextElementSibling], `${listing} “${typed}”`).toEqual([0, CLOUD_AREA, nameOf(AWS_SECTION)])
         expect([mark?.tagName, mark?.getAttribute('tabindex'), mark?.getAttribute('role'), mark?.querySelector('button, [tabindex]')], `${listing} “${typed}”`).toEqual(['DIV', null, null, null])
       }
     }
     choose('By pack')
     expect(indexBar()?.querySelectorAll('button').length).toBe(rows)
+  })
+
+  it('draws on a cloud maker’s row its maker alone, by pack and by category and while a word is typed, and every other name whole; the row is found by the pack’s whole name, a screen reader hears that name with the count that the row shows, and the title over the pack’s shapes says the whole name', () => {
+    open()
+    const drawn = (section: string | null) => nameOf(section)?.querySelector('.rail-library__name')?.textContent
+    const heard = (section: string | null) => nameOf(section)?.getAttribute('aria-label') ?? nameOf(section)?.textContent
+    for (const listing of LISTINGS) {
+      choose(listing)
+      for (const typed of ['', 'queue']) {
+        type(typed)
+        for (const name of index()) expect(drawn(name), `${listing} “${typed}”: ${name}`).toBe(MAKERS.includes(name ?? '') ? makerAlone(name ?? '') : name)
+        for (const name of MAKERS) {
+          expect([drawn(name) === name, name.startsWith(drawn(name) ?? name)], `${listing} “${typed}”: ${name}`).toEqual([false, true])
+          expect(heard(name), `${listing} “${typed}”: ${name}`).toBe([name, countOf(name)].filter((part) => part !== null).join(' '))
+          if (sections().includes(name)) expect(titles().map((title) => title.textContent), `${listing} “${typed}”`).toContain(name)
+        }
+        expect(heard(AWS_SECTION), `${listing} “${typed}”`).toBe(`${AWS_SECTION}${countOf(AWS_SECTION) ?? ''}`)
+      }
+      type('')
+    }
   })
 
   it('lights for a typed word the shape that the list by category lit before the cloud makers’ packs stood apart, by pack and by category', () => {

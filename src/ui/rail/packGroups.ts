@@ -92,6 +92,20 @@ export function cloudMakerPacks(): PackGroup[] {
     .map(asGroup)
 }
 
+/** The words over the area that ends the Library's index and the names of the simple UI's list of shapes: AWS, then each pack of a cloud maker's services. */
+export const CLOUD_AREA = 'Cloud services'
+
+/** The last word of the name of a cloud maker's pack, which the word over their area says already. */
+const SERVICES = ' services'
+
+/**
+ * What a row of the area of cloud makers draws for a pack: its maker alone, the pack's name less its last word
+ * "services", so that the name stands whole beside its count. A name that ends otherwise is given whole.
+ */
+export function makerAlone(name: string): string {
+  return name.endsWith(SERVICES) ? name.slice(0, -SERVICES.length) : name
+}
+
 const CATEGORIES: readonly string[] = CONCEPT_GROUPS
 
 /** Whether a pack is named as a category of the catalogue, as Agents and Harnesses are; Kiro and "C4 model" are not. */

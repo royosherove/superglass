@@ -123,7 +123,7 @@ test.describe('at 1280 by 720, where the index by pack has more names than room'
     ])
 
   for (const { name, query } of INTERFACES) {
-    test(`${name}: by pack the index shows that it goes on, at its foot while names follow under its fold and at its head once it has rolled; by category it shows nothing`, async ({ page }) => {
+    test(`${name}: the index shows that it goes on, at its foot while names follow under its fold and at its head once it has rolled, by pack and by category`, async ({ page }) => {
       const errors = await openApp(page, query)
       await openLibrary(page)
       expect(await indexBar(page).evaluate((el) => el.scrollHeight > el.clientHeight), 'names follow under the fold').toBe(true)
@@ -138,7 +138,12 @@ test.describe('at 1280 by 720, where the index by pack has more names than room'
 
       await word(page, 'By category').click()
       expect(await index(page)).toEqual(indexOf(CATEGORIES))
-      expect(await goesOn(page)).toEqual([[false, false], [false, false]])
+      // By category the index is rolled to its head again and goes on under its fold; no row stands at its foot, so the edge is the index's own.
+      await indexBar(page).evaluate((el) => el.scrollTo(0, 0))
+      await expect.poll(() => goesOn(page)).toEqual([[false, false], [true, true]])
+      await indexBar(page).hover()
+      await page.mouse.wheel(0, 2000)
+      await expect.poll(() => goesOn(page)).toEqual([[true, true], [false, false]])
       expect(errors).toEqual([])
     })
   }
