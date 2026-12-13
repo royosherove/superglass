@@ -14,3 +14,15 @@ describe('what the tab “Icon packs” of Settings names to list the added icon
     expect(named).not.toContain('../extend/follow')
   })
 })
+
+/**
+ * The dialog that installs packs from an address asks the server and draws a list: none of it comes with the
+ * tab. The tab names the few lines that say whether the dialog stands, and loads the dialog when it is opened.
+ */
+describe('what the tab “Icon packs” of Settings names of the dialog that installs packs from an address', () => {
+  it('whether it stands, and the dialog itself only as something to load later', () => {
+    const named = importsOf('src/ui/settings/PacksTab.tsx').filter(({ from }) => /install/i.test(from))
+    expect(named.map(({ from, takes }) => [from, takes])).toEqual([['../packs/installOpen', '{ openInstall, useInstallOpen }'], ['../packs/InstallDialog', '']])
+    expect(importsOf('src/ui/packs/installOpen.ts').map(({ from }) => from)).toEqual(['zustand'])
+  })
+})

@@ -75,9 +75,9 @@ export interface PackShape {
   svg: string | null
 }
 
-type Raw = Record<string, unknown>
-const isRaw = (value: unknown): value is Raw => typeof value === 'object' && value !== null && !Array.isArray(value)
-const texts = (value: unknown): string[] => (Array.isArray(value) ? value.filter((one) => typeof one === 'string') : [])
+export type Raw = Record<string, unknown>
+export const isRaw = (value: unknown): value is Raw => typeof value === 'object' && value !== null && !Array.isArray(value)
+export const texts = (value: unknown): string[] => (Array.isArray(value) ? value.filter((one) => typeof one === 'string') : [])
 
 /**
  * How many of the server's sentences the tab takes of one list, and how many characters of each: what it shows has
@@ -87,7 +87,7 @@ const texts = (value: unknown): string[] => (Array.isArray(value) ? value.filter
 const SENTENCES_MOST = 4
 const SENTENCE_MOST = 200
 
-const sentences = (value: unknown): string[] => texts(value).slice(0, SENTENCES_MOST).map((sentence) => boundedTo(sentence, SENTENCE_MOST))
+export const sentences = (value: unknown): string[] => texts(value).slice(0, SENTENCES_MOST).map((sentence) => boundedTo(sentence, SENTENCE_MOST))
 
 function readPack(value: unknown): Pack | null {
   if (!isRaw(value) || typeof value.id !== 'string' || typeof value.name !== 'string') return null

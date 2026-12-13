@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Install packs from GitHub in the app: open Settings with Ctrl+Comma (Cmd+Comma on a Mac), go to Icon packs and
+  press "Install from an address…". Paste the address of a folder of packs, press Look, tick the packs you want
+  in the list and press Install. A card "New pack installed" shows them.
 - Superglass keeps a look setting that it does not know when it opens and saves a drawing: a short text of one
   line, free of marks that no person sees, a number or true or false, under a name of letters and digits that
   begins with a letter, on the style of a shape or of a connector, on a connector, on a layer or in the drawing's

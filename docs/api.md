@@ -2747,8 +2747,9 @@ folder `packs/` when it starts, where nothing stands under that name.
 In the app, "My shapes" in the Insert menu shows the icons of each pack.
 **Settings**, Ctrl+Comma (Cmd+Comma on a Mac), under **Icon packs**, lists what is installed: the icon sets and packs that come with
 Superglass, your packs, and the icon sets you added ([extensions.md](extensions.md), "An icon set"). Each group
-shows its folder, with a button that copies the path, and the tab says how to add more. In the list of commands,
-Ctrl+K (Cmd+K on a Mac), type "icon pack".
+shows its folder, with a button that copies the path, and the tab says how to add more. "Install from an
+address…" there takes the address of a folder of packs on GitHub, shows what would be installed and installs
+the packs you tick. In the list of commands, Ctrl+K (Cmd+K on a Mac), type "icon pack".
 
 - **With the small file `superglass-pack.json`** a pack says what it is: `{ "format": "superglass-pack", "version": 1,
   "name": "Hello pack", "about": "…", "release": "1.0.0", "brings": { "icons": { "contract": 1 } } }`. Its
@@ -2867,7 +2868,8 @@ the commit and what it said of each pack: 8 answers at the most, each for 10 min
   `license`, `use` and `together` where the pack says them), with `does`: `install`; `replace`, with
   `replaces`, the id of the pack that stands under that name; `same`, where the pack is installed as it is;
   or `left-out`, with `why` in one sentence. A pack whose id a pack of Superglass also has is left out here;
-  `superglass pack install` installs it beside that one. No field holds a file of a pack: no path and no
+  `superglass pack install` installs it beside that one. If that pack is already installed and the same, it
+  is answered `same`. No field holds a file of a pack: no path and no
   picture, and of a shape only the id and the name of a sample. `word` is a random word of 22 letters that
   names this answer in the second request.
 

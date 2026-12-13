@@ -48,7 +48,7 @@ function ownNameShown(name: string): string {
  * pack then goes by its folder's name, as the server says a pack that gives none, and is "Unnamed pack" only
  * where nothing of the folder's name shows either.
  */
-export const packNameOf = (pack: Pack): string => ownNameShown(pack.name) || folderShown(shown(seenLine(pack.id))) || 'Unnamed pack'
+export const packNameOf = (pack: Pick<Pack, 'id' | 'name'>): string => ownNameShown(pack.name) || folderShown(shown(seenLine(pack.id))) || 'Unnamed pack'
 
 /**
  * A folder's name as it is shown: whole where it has `NAME_MOST` characters or fewer; a longer one by its
@@ -88,6 +88,9 @@ const counted = (count: number, one: string): string => `${count.toLocaleString(
 
 export const iconCount = (count: number): string => counted(count, 'icon')
 
+/** What a pack brings, by its counts: "3 icons", "2 shapes", "3 icons, 2 shapes". A pack that brings no shape says its icons alone. */
+export const bringsOf = (icons: number, shapes: number): string => (shapes === 0 ? iconCount(icons) : icons > 0 ? `${iconCount(icons)}, ${counted(shapes, 'shape')}` : counted(shapes, 'shape'))
+
 /** How many characters of a reason a pack's row shows. */
 const WHY_MOST = 80
 
@@ -107,9 +110,9 @@ export function packBrings(pack: Pack): string {
   if (fault !== undefined) return `not read: ${clauseOf(fault)}`
   const icons = pack.icons.length
   const shapes = pack.shapes.length
-  if (shapes > 0) return icons > 0 ? `${iconCount(icons)}, ${counted(shapes, 'shape')}` : counted(shapes, 'shape')
+  if (shapes > 0) return bringsOf(icons, shapes)
   const [left] = pack.left
-  return icons === 0 && left !== undefined ? `nothing taken: ${clauseOf(left)}` : iconCount(icons)
+  return icons === 0 && left !== undefined ? `nothing taken: ${clauseOf(left)}` : bringsOf(icons, 0)
 }
 
 /** Said in place of the packs where a server that reads packs did not answer the list, or refused it. */

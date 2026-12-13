@@ -134,6 +134,70 @@ async function openPacksOf(page: Page, query: string, listed: Listed): Promise<s
 }
 
 
+/** The dialog "Install packs from GitHub", which stands over Settings, its one field and a button of its foot by its whole name. */
+const installer = (page: Page): Locator => page.locator('.k-dialog.pack-install')
+const addressField = (page: Page): Locator => installer(page).getByRole('textbox', { name: 'Address of a folder of packs', exact: true })
+const footButton = (page: Page, name: string): Locator => installer(page).locator('.k-dialog__foot').getByRole('button', { name, exact: true })
+const ticks = (page: Page): Locator => installer(page).getByRole('checkbox')
+/** The rows of the list as they read: the parts of each, a bar between them. */
+const planRows = (page: Page): Promise<string[]> => installer(page).locator('.pack-install__row').evaluateAll((all) => all.map((row) => [...row.children].map((part) => part.textContent).join(' | ')))
+const saidAs = (page: Page, role: 'alert' | 'status'): Locator => installer(page).locator(`[role="${role}"] p`)
+const theCard = (page: Page): Locator => page.locator('.pack-card')
+
+/** What the stood-in route of installs answers, in turn, every body that the page sent to it, and how many of its requests the page ended. */
+interface Installs {
+  answers: Array<{ status: number; json?: unknown; wait?: Promise<void> }>
+  sent: unknown[]
+  ended: number
+}
+const installsOf = (...answers: Installs['answers']): Installs => ({ answers, sent: [], ended: 0 })
+
+/** The route that installs packs stood in: no request of these cases reaches a server that could ask GitHub. An answer with no JSON is a page of markup, as a door before the server gives. */
+async function installsAnswered(page: Page, installs: Installs): Promise<void> {
+  page.on('requestfailed', (request) => {
+    if (new URL(request.url()).pathname === '/api/pack-install') installs.ended++
+  })
+  await page.route(
+    (url) => url.pathname === '/api/pack-install',
+    async (route) => {
+      installs.sent.push(route.request().postDataJSON())
+      const answer = installs.answers.shift() ?? { status: 500 }
+      await answer.wait
+      // A request that the page ended has nobody to answer.
+      await route.fulfill(answer.json === undefined ? { status: answer.status, contentType: 'text/html', body: '<html><body>Not here</body></html>' } : { status: answer.status, json: answer.json }).catch(() => undefined)
+    },
+  )
+}
+
+const WORD = 'the-word-of-this-plan0'
+const planned = (id: string, name: string, does: string, more: object = {}) => ({ id, name, about: '', release: '1.0.0', shapes: 0, icons: 3, samples: [], left: [], notes: [], faults: [], does, ...more })
+const answerOf = (more: object) => ({ from: 'github.com/octo/shapes@main', folder: 'sets', commit: '0123456789abcdef0123456789abcdef01234567', into: FOLDER, ...more })
+const planOf = (packs: unknown[], said: string[] = []) => ({ status: 200, json: answerOf({ said, notLookedAt: 0, packs, word: WORD }) })
+const didOf = (installed: string[], replaced: string[] = [], notInstalled: unknown[] = []) => answerOf({ installed, replaced: replaced.map((id) => ({ id, to: `${FOLDER}/.removed/${id}` })), notInstalled })
+const refused = (status: number, code: string, error: string) => ({ status, json: { error, code } })
+const OWN_C4 = `${NAME.display} comes with a pack "c4" of its own, so this one is left out here. The command ${NAME.command} pack install installs it beside that one.`
+/** A plan with a pack of each kind: one that would be installed, one that would replace a pack, one that is installed already and one under an id of the app. */
+const FOUR = [planned('new', 'New pack', 'install'), planned('old', 'Old pack', 'replace', { replaces: 'old' }), planned('here', 'Here pack', 'same'), planned('c4', 'C4 model', 'left-out', { why: OWN_C4 })]
+const inWorkspace = (id: string, name: string) => ({ ...HELLO, id, name })
+
+/** Settings at "Icon packs" with the install route stood in, and the dialog opened from the tab by keys: the keyboard is in its field. */
+async function openInstaller(page: Page, query: string, listed: Listed, installs: Installs): Promise<void> {
+  await installsAnswered(page, installs)
+  await openPacksOf(page, query, listed)
+  // Tab: the list, the fold, the copy button, “My shapes…” where a pack is listed, then the button that installs from an address.
+  for (let stop = 0; stop < (listed.packs.length > 0 ? 5 : 4); stop++) await page.keyboard.press('Tab')
+  await expect(list(page).getByRole('button', { name: 'Install from an address…', exact: true })).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(addressField(page)).toBeFocused()
+}
+
+/** Types an address into the field and looks by the key of a new line. */
+async function lookAt(page: Page, address: string): Promise<void> {
+  await addressField(page).fill('')
+  await page.keyboard.type(address)
+  await page.keyboard.press('Enter')
+}
+
 for (const [name, query] of Object.entries(INTERFACES)) {
   test.describe(`in the ${name} interface`, () => {
     test('by keys alone to “Icon packs”: the seven icon sets that come with the app, each by its name and its folder’s name, “Done” alone in the foot, and no request for the packs', async ({ page }) => {
@@ -249,8 +313,8 @@ for (const [name, query] of Object.entries(INTERFACES)) {
       let answerNow = (): void => {}
       listed.packs = [HELLO]
       listed.wait = new Promise((over) => (answerNow = over))
-      // Tab: the list, the fold, the copy button, then the button that looks again.
-      for (let stop = 0; stop < 4; stop++) await page.keyboard.press('Tab')
+      // Tab: the list, the fold, the copy button, the button that installs from an address, then the button that looks again.
+      for (let stop = 0; stop < 5; stop++) await page.keyboard.press('Tab')
       const look = list(page).getByRole('button', { name: /^Look(ing| again)$/ })
       await expect(look).toBeFocused()
       await expect(look).toHaveText('Look again')
@@ -335,6 +399,210 @@ for (const [name, query] of Object.entries(INTERFACES)) {
       await expect(list(page)).toBeFocused()
       await page.keyboard.press('Escape')
       await expect(dialog(page)).toBeHidden()
+    })
+
+    test('by keys alone from Settings to an installed pack: the address is asked once at the press, never while typing and not when the field is left; a pack that would be installed is ticked, one that would replace a pack is not until it is ticked, one that is installed already and one that is left out cannot be ticked; Install sends the word and the ticked packs as the answer said them; the dialog and Settings close and the card New pack installed names the pack in its chip', async ({ page }) => {
+      const listed: Listed = { packs: [inWorkspace('old', 'Old pack')] }
+      const installs = installsOf(planOf(FOUR), { status: 200, json: didOf(['new', 'old'], ['old']) })
+      await openInstaller(page, query, listed, installs)
+      const kept = (): Promise<string[]> => page.evaluate(() => [...Object.keys(localStorage), ...Object.keys(sessionStorage), window.location.href].sort())
+      const before = await kept()
+
+      await page.keyboard.type('  octo/shapes/sets@main ')
+      await page.keyboard.press('Tab')
+      await expect(addressField(page)).not.toBeFocused()
+      await page.keyboard.press('Shift+Tab')
+      await expect(addressField(page)).toBeFocused()
+      expect(installs.sent).toEqual([])
+      await page.keyboard.press('Enter')
+      await expect(ticks(page).first()).toBeFocused()
+      expect(installs.sent).toEqual([{ address: 'octo/shapes/sets@main' }])
+
+      expect(await planRows(page)).toEqual([
+        '“New pack” | 3 icons',
+        '“Old pack” | 3 icons | Replaces the pack “old” in packs/. That one is moved to packs/.removed.',
+        'Pack “Here pack” | 3 icons | Installed already: nothing would change.',
+        `Pack “C4 model” | 3 icons | ${OWN_C4}`,
+      ])
+      expect(await ticks(page).evaluateAll((all) => all.map((tick) => [tick.closest('label')?.textContent, (tick as HTMLInputElement).checked]))).toEqual([['“New pack”', true], ['“Old pack”', false]])
+      await page.keyboard.press('Tab')
+      await expect(ticks(page).nth(1)).toBeFocused()
+      await page.keyboard.press('Space')
+      await expect(ticks(page).nth(1)).toBeChecked()
+      // Tab: “Not now”, “Look”, then “Install”.
+      for (let stop = 0; stop < 3; stop++) await page.keyboard.press('Tab')
+      await expect(footButton(page, 'Install')).toBeFocused()
+
+      // The server writes the packs: its list holds the new one from here on.
+      listed.packs = [inWorkspace('old', 'Old pack'), inWorkspace('new', 'New pack')]
+      await page.keyboard.press('Enter')
+      await expect(installer(page)).toBeHidden()
+      await expect(dialog(page)).toBeHidden()
+      await expect(theCard(page).locator('.pack-card__head')).toHaveText('New pack installed')
+      await expect(theCard(page).locator('.k-namechip')).toHaveText('New pack')
+      expect(installs.sent).toEqual([{ address: 'octo/shapes/sets@main' }, { word: WORD, write: [{ id: 'new', does: 'install' }, { id: 'old', does: 'replace' }] }])
+      expect(await kept()).toEqual(before)
+      expect(await page.evaluate(() => JSON.stringify([{ ...localStorage }, { ...sessionStorage }]))).not.toMatch(/octo|the-word/)
+    })
+
+    test('Enter pressed again after the list has come turns no tick: a pack that would replace one stays unticked and one that would be installed stays ticked, and nothing is sent; Space ticks', async ({ page }) => {
+      const installs = installsOf(planOf([FOUR[1], FOUR[0]]))
+      await openInstaller(page, query, { packs: [inWorkspace('old', 'Old pack')] }, installs)
+      const ticked = (): Promise<boolean[]> => ticks(page).evaluateAll((all) => all.map((tick) => (tick as HTMLInputElement).checked))
+      await page.keyboard.type('octo/shapes/sets')
+      await page.keyboard.press('Enter')
+      await expect(ticks(page).first()).toBeFocused()
+      expect(await ticked()).toEqual([false, true])
+
+      // The key that looked, once more a moment after the list came: the keyboard is on the first tick box by then.
+      await page.waitForTimeout(300)
+      await page.keyboard.press('Enter')
+      expect(await ticked()).toEqual([false, true])
+      // The key held down, as a keyboard repeats it.
+      for (let repeat = 0; repeat < 3; repeat++) await page.keyboard.down('Enter')
+      await page.keyboard.up('Enter')
+      expect(await ticked()).toEqual([false, true])
+      await page.keyboard.press('Tab')
+      await expect(ticks(page).nth(1)).toBeFocused()
+      await page.keyboard.press('Enter')
+      expect(await ticked()).toEqual([false, true])
+      await expect(footButton(page, 'Install')).not.toHaveAttribute('aria-disabled', 'true')
+      expect(installs.sent).toEqual([{ address: 'octo/shapes/sets' }])
+
+      await page.keyboard.press('Shift+Tab')
+      await expect(ticks(page).first()).toBeFocused()
+      await page.keyboard.press('Space')
+      expect(await ticked()).toEqual([true, true])
+      await page.keyboard.press('Space')
+      expect(await ticked()).toEqual([false, true])
+    })
+
+    test('a name, an id and every sentence of a stranger’s pack are text', async ({ page }) => {
+      const [less, greater] = [String.fromCodePoint(0x3c), String.fromCodePoint(0x3e)]
+      const picture = `${less}img src=x onerror=hit()${greater}`
+      const script = `${less}script${greater}hit()${less}/script${greater}`
+      const link = `${less}a href="javascript:hit()"${greater}Restart ${NAME.display} now${less}/a${greater}`
+      const order = `Restart ${NAME.display} now`
+      const plan = [planned('new', picture, 'install', { about: script, left: [script] }), planned(link, order, 'replace', { replaces: picture }), planned('here', script, 'same'), planned('out', link, 'left-out', { why: link })]
+      const listed: Listed = { packs: [] }
+      const installs = installsOf({ status: 200, json: { ...planOf(plan, [script]).json, from: picture, folder: link } }, { status: 200, json: didOf(['new']) })
+      await page.addInitScript(() => {
+        Object.assign(window, { hits: 0, hit: () => (window as unknown as { hits: number }).hits++ })
+      })
+      await openInstaller(page, query, listed, installs)
+      await lookAt(page, 'octo/shapes/sets')
+      await expect(ticks(page).first()).toBeFocused()
+
+      /** What a place of the page holds beside text: how many elements a stranger could have made, and every attribute that holds a letter of theirs. */
+      const made = (place: Locator): Promise<[number, string[]]> =>
+        place.evaluate((root) => {
+          const all = [...root.querySelectorAll('*')]
+          const theirs = all.flatMap((one) => [...one.attributes].map(({ value }) => value)).filter((value) => /hit\(|onerror|javascript|Restart/i.test(value))
+          return [root.querySelectorAll('img, script, a, iframe, object, embed, form, style, link').length, theirs]
+        })
+      expect(await made(installer(page))).toEqual([0, []])
+      expect(await installer(page).locator('.k-namechip').allTextContents()).toEqual([picture, order, picture, script, link.slice(0, 39) + '…'])
+      await expect(installer(page).locator('.pack-install__from')).toHaveText(`From ${picture}, folder ${link}:`)
+
+      listed.packs = [inWorkspace('new', picture)]
+      await footButton(page, 'Install').press('Enter')
+      await expect(theCard(page).locator('.k-namechip')).toHaveText(picture)
+      expect(await made(theCard(page))).toEqual([0, []])
+      expect(await page.evaluate(() => (window as unknown as { hits: number }).hits)).toBe(0)
+    })
+
+    test('each refusal is the server’s own sentence under the field, and the field keeps what was typed', async ({ page }) => {
+      const NOT_AN_ADDRESS = '"not an address" is not the address of a folder on GitHub.'
+      const BUSY = 'Another address is being looked at. Try again when it has ended.'
+      const TOO_MANY = 'That is 6 looks in a minute. Wait a minute, then look again.'
+      const NOT_REACHED = 'github.com could not be reached.'
+      const installs = installsOf(refused(422, 'refused-address', NOT_AN_ADDRESS), refused(409, 'busy', BUSY), refused(429, 'too-many', TOO_MANY), refused(502, 'not-reached', NOT_REACHED), { status: 403 })
+      await openInstaller(page, query, { packs: [] }, installs)
+      await page.keyboard.type('not an address')
+      for (const [sentence, marked] of [[NOT_AN_ADDRESS, true], [BUSY, false], [TOO_MANY, false], [NOT_REACHED, false], ['The server did not answer. Try again.', false]] as const) {
+        await page.keyboard.press('Enter')
+        await expect(saidAs(page, 'alert')).toHaveText([sentence])
+        await expect(addressField(page)).toBeFocused()
+        await expect(addressField(page)).toHaveValue('not an address')
+        expect(await addressField(page).getAttribute('aria-invalid')).toBe(marked ? 'true' : null)
+        await expect(installer(page).locator('.pack-install__row')).toHaveCount(0)
+      }
+      expect(installs.sent).toEqual(Array.from({ length: 5 }, () => ({ address: 'not an address' })))
+    })
+
+    test('the dialog can be left while the server looks: the request is called off and nothing comes later', async ({ page }) => {
+      let answerNow = (): void => {}
+      const installs = installsOf({ ...planOf(FOUR), wait: new Promise((over) => (answerNow = over)) })
+      await openInstaller(page, query, { packs: [] }, installs)
+      await lookAt(page, 'octo/shapes/sets')
+      await expect(saidAs(page, 'status')).toHaveText(['Looking at the folder on GitHub. This can take up to a minute.'])
+      await expect(footButton(page, 'Looking')).toHaveAttribute('aria-disabled', 'true')
+      await page.keyboard.press('Escape')
+      await expect(installer(page)).toBeHidden()
+      await expect.poll(() => installs.ended).toBe(1)
+      // The tab is as it was, with the keyboard on the button that opened the dialog.
+      await expect(dialog(page)).toBeVisible()
+      await expect(list(page).getByRole('button', { name: 'Install from an address…', exact: true })).toBeFocused()
+      answerNow()
+      await page.keyboard.press('Enter')
+      await expect(addressField(page)).toBeFocused()
+      await expect(addressField(page)).toHaveValue('')
+      await expect(installer(page).locator('.pack-install__row, [role="status"] p, [role="alert"] p')).toHaveCount(0)
+      expect(installs.sent).toHaveLength(1)
+    })
+
+    test('a list that is no longer good says so and installs nothing; Look asks again; an install that stopped at a pack says so in the dialog’s own sentence with how many packs were installed and were not, names them, and lays the server’s sentence once, under the pack it is about; an install that only replaces a pack raises no card and names the pack that was replaced', async ({ page }) => {
+      const NOT_SHOWN = 'This server holds no answer for that word: it was used, is older than 10 minutes, or was never given. Nothing was installed. Look at the address again.'
+      // The server's sentences of an install that stopped at a folder it may not write, as its route answers them.
+      const DISK_REFUSED = 'The disk refused to write it (EACCES).'
+      const NOT_TRIED = 'Not tried: the pack before it was not installed.'
+      const three = [planned('new', 'New pack', 'install'), planned('two', 'Second pack', 'install'), planned('three', 'Third pack', 'install')]
+      const installs = installsOf(
+        planOf(FOUR),
+        refused(409, 'not-shown', NOT_SHOWN),
+        planOf(three),
+        { status: 409, json: { error: DISK_REFUSED, code: 'not-written', ...didOf(['new'], [], [{ id: 'two', why: DISK_REFUSED }, { id: 'three', why: NOT_TRIED }]) } },
+        planOf([FOUR[1]]),
+        { status: 200, json: didOf(['old'], ['old']) },
+      )
+      await openInstaller(page, query, { packs: [inWorkspace('old', 'Old pack')] }, installs)
+      await lookAt(page, 'octo/shapes/sets')
+      await footButton(page, 'Install').press('Enter')
+      await expect(saidAs(page, 'alert')).toHaveText([NOT_SHOWN])
+      await expect(installer(page).locator('.pack-install__row')).toHaveCount(0)
+      await expect(footButton(page, 'Install')).toHaveCount(0)
+      await expect(addressField(page)).toBeFocused()
+      expect(installs.sent).toHaveLength(2)
+
+      await footButton(page, 'Look').press('Enter')
+      await expect(installer(page).locator('.pack-install__row')).toHaveCount(3)
+      await footButton(page, 'Install').press('Enter')
+      await expect(saidAs(page, 'alert')).toHaveText(['The install stopped: 1 pack was installed and 2 were not.'])
+      await expect(saidAs(page, 'status')).toHaveText(['Installed: “New pack”.', `Not installed: “Second pack”${DISK_REFUSED}`, `Not installed: “Third pack”${NOT_TRIED}`])
+      expect(((await installer(page).textContent()) ?? '').split(DISK_REFUSED)).toHaveLength(2)
+      // The server's sentence stands on a line of its own under the name of its pack.
+      const [name, why] = await Promise.all([saidAs(page, 'status').nth(1).locator('.k-namechip').boundingBox(), saidAs(page, 'status').nth(1).locator('.pack-install__why').boundingBox()])
+      expect(why!.y).toBeGreaterThanOrEqual(name!.y + name!.height - 1)
+      expect(await installer(page).locator('p').evaluateAll((all) => all.filter((one) => one.textContent === '').length)).toBe(0)
+      await expect(installer(page)).toBeVisible()
+
+      await footButton(page, 'Look').press('Enter')
+      await expect(ticks(page)).toHaveCount(1)
+      await expect(ticks(page).first()).not.toBeChecked()
+      await ticks(page).first().press('Space')
+      await footButton(page, 'Install').press('Enter')
+      await expect(saidAs(page, 'status')).toHaveText(['Replaced the pack “Old pack”. The one that stood is in packs/.removed.'])
+      await expect(installer(page)).toBeVisible()
+      await expect(installer(page).locator('.pack-install__row')).toHaveCount(0)
+      await expect(theCard(page)).toHaveCount(0)
+      expect(installs.sent).toEqual([
+        { address: 'octo/shapes/sets' },
+        { word: WORD, write: [{ id: 'new', does: 'install' }] },
+        { address: 'octo/shapes/sets' },
+        { word: WORD, write: [{ id: 'new', does: 'install' }, { id: 'two', does: 'install' }, { id: 'three', does: 'install' }] },
+        { address: 'octo/shapes/sets' },
+        { word: WORD, write: [{ id: 'old', does: 'replace' }] },
+      ])
     })
   })
 }

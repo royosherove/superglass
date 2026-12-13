@@ -44,8 +44,10 @@ export const PLACE_FROM = 'Place their icons from'
 export const YOUR_SETS = 'Your icon sets'
 export const SWITCHED_OFF = 'switched off'
 
-/** The heading over the two ways to add, and each way's line: it ends in the button that does its last step. */
+/** The heading over the ways to add, and each way's line: it ends in the button that does its last step. */
 export const ADD_MORE = 'Add more'
+export const INSTALL_FROM = 'Packs from a folder on GitHub:'
+export const INSTALL_FROM_ADDRESS = 'Install from an address…'
 export const ADD_A_PACK = 'A pack of icons: copy a folder of SVG pictures into the folder of your packs, then'
 export const ADD_A_SET = 'An icon set: ask the agent “make me a set of icons like ...”, or'
 export const ADD_FROM_FILE = 'Add from a file…'

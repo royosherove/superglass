@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { getCommand } from '../../commands/registry'
 import { endCard, useNewPacks } from '../packs/raised'
 import { listedFolders } from './packsListed'
-import { layCopiedPacksAtStart } from './start'
+import { layCopiedPacksAtStart, lookAtOnce } from './start'
 
 /** The look for the workspace's packs when the page starts and whenever its window comes forward, with the server stood in. */
 
@@ -314,6 +314,39 @@ describe('the look for the packs of the workspace', () => {
     takesTheKeyboard()
     await laid(2)
     await vi.waitFor(() => expect(useNewPacks.getState().card).toEqual({ heading: '2 new packs installed', names: 'Packs “hello pack”, “late pack”', brings: null, press: 'Show in My shapes', folder: 'hello' }))
+  })
+
+  it('raises the card at a look that is asked for at once, as after an install by the app itself, though a look ran within the second before', async () => {
+    await started()
+    takesTheKeyboard()
+    await answered(2)
+    listed = [pack('one'), pack('late')]
+    takesTheKeyboard()
+    expect(lists()).toBe(2)
+    lookAtOnce()
+    await answered(3)
+    await vi.waitFor(() => expect(useNewPacks.getState().card).toMatchObject({ heading: 'New pack installed', names: 'Pack “late pack”' }))
+  })
+
+  it('lets a look that is asked for at once follow the look that is on its way: a list that was asked for before the pack was written is not the last word', async () => {
+    await started()
+    answers = 'held'
+    takesTheKeyboard()
+    await vi.waitFor(() => expect(lists()).toBe(2), WAIT)
+    lookAtOnce()
+    lookAtOnce()
+    expect(lists()).toBe(2)
+    listed = [pack('one'), pack('late')]
+    answers = 'at once'
+    for (const go of letGo) go()
+    await answered(3)
+    await vi.waitFor(() => expect(useNewPacks.getState().card).toMatchObject({ names: 'Pack “late pack”' }))
+    expect(lists()).toBe(3)
+  })
+
+  it('asks nothing for a look at once on a page that no server of packs handed out', () => {
+    lookAtOnce()
+    expect(asked).toEqual([])
   })
 
   it('raises no card at a look that finds the packs of the look before', async () => {

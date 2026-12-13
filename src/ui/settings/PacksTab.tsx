@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react'
+import { lazy, Suspense, useEffect, useId, useRef, useState, useSyncExternalStore } from 'react'
 import type { ReactNode } from 'react'
 import { shownPath } from '../../api/connect'
 import { SHIPPED_SETS } from '../../art/shippedSets'
@@ -10,16 +10,21 @@ import type { Pack, PackList } from '../../extend/packs/client'
 import { packsAreMarked } from '../../extend/packs/marked'
 import { workspaceLabel } from '../../extend/workspace'
 import { SHIPPED_PACKS } from '../../model/defaults'
+import { Boundary } from '../Boundary'
 import { useConnect } from '../connect/store'
 import { Button } from '../kit'
 import { CopyLine } from '../kit/CopyLine'
 import { layCopiedShapes } from '../myShapes/copiedShapes'
 import { MY_SHAPES } from '../myShapes/kept'
 import { packBrings, packNameOf } from '../myShapes/packs'
+import { openInstall, useInstallOpen } from '../packs/installOpen'
 import { Fold } from './Fold'
-import { ADD_A_PACK, ADD_A_SET, ADD_FROM_FILE, ADD_MORE, COMES_WITH, COPY_FOLDER, folderSays, ICON_SETS, LOOK_AGAIN, LOOKING, NO_SERVER, NONE_YET, NOT_ANSWERED, PLACE_FROM, serverSays, shapesInPacks, shapesSay, SWITCHED_OFF, YOUR_PACKS, YOUR_SETS } from './packsWords'
+import { ADD_A_PACK, ADD_A_SET, ADD_FROM_FILE, ADD_MORE, COMES_WITH, COPY_FOLDER, folderSays, ICON_SETS, INSTALL_FROM, INSTALL_FROM_ADDRESS, LOOK_AGAIN, LOOKING, NO_SERVER, NONE_YET, NOT_ANSWERED, PLACE_FROM, serverSays, shapesInPacks, shapesSay, SWITCHED_OFF, YOUR_PACKS, YOUR_SETS } from './packsWords'
 import { PACKS_TAB } from './tabs'
 import { TAB_PACKS } from './words'
+
+/** The dialog that installs packs from an address: loaded when it is first opened. */
+const InstallDialog = lazy(() => import('../packs/InstallDialog'))
 
 /** The packs that come with the app and hold a shape: a pack that brings an icon set alone holds none. */
 const PACKS_OF_SHAPES = SHIPPED_PACKS.filter((pack) => pack.shapes.length > 0)
@@ -243,12 +248,28 @@ function YourSets({ folder }: { folder?: string }) {
 }
 
 /**
- * How to add more, each way a line that ends in the button that does its last step. The way of a pack of icons
- * ends at the server, so it is left out on a page that has none: `packs` is given only where one is.
+ * How to add more, each way a line that ends in the button that does its last step. The ways of a pack end at
+ * the server, so they are left out on a page that has none: `packs` is given only where one is. The first of
+ * them opens a dialog over Settings, which takes the address of a folder of packs.
  */
 function AddMore({ packs }: { packs?: Pick<Looked, 'looking' | 'look'> }) {
+  const installs = useInstallOpen((s) => s.open)
   return (
     <Block title={ADD_MORE}>
+      {packs && (
+        <Step says={INSTALL_FROM}>
+          <Button size="sm" onClick={openInstall}>
+            {INSTALL_FROM_ADDRESS}
+          </Button>
+        </Step>
+      )}
+      {packs && installs && (
+        <Boundary name="Install packs">
+          <Suspense fallback={null}>
+            <InstallDialog />
+          </Suspense>
+        </Boundary>
+      )}
       {packs && (
         <Step says={ADD_A_PACK}>
           {/* Greyed and not switched off while the server is asked: a button switched off under the hand drops the keyboard to the page. */}

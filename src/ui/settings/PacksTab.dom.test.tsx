@@ -219,7 +219,7 @@ describe('your packs', () => {
   it('say “None yet.” where the workspace has none, and offer “My shapes…” only while a pack is listed: it opens that dialog', async () => {
     await shownWith(listOf([]))
     expect(says()).toEqual(['None yet.'])
-    expect(steps()).toEqual(['A pack of icons: copy a folder of SVG pictures into the folder of your packs, then | Look again', 'An icon set: ask the agent “make me a set of icons like ...”, or | Add from a file…'])
+    expect(steps()).toEqual(['Packs from a folder on GitHub: | Install from an address…', 'A pack of icons: copy a folder of SVG pictures into the folder of your packs, then | Look again', 'An icon set: ask the agent “make me a set of icons like ...”, or | Add from a file…'])
 
     answer = answers(listOf([HELLO]))
     press(button('Look again'))
@@ -334,6 +334,23 @@ describe('add more', () => {
     await answered()
     expect(button('Look again').getAttribute('aria-disabled')).toBeNull()
     expect(rowsOf(listUnder('Your packs'))).toEqual(['Hello pack 3 icons, 2 shapes hello/'])
+  })
+
+  it('“Install from an address…” opens the dialog “Install packs from GitHub” over Settings with the keyboard in its one field, asks the server nothing, and “Not now” hands the keyboard back to the button', async () => {
+    await shownWith(listOf([]))
+    const before = asked.length
+    button('Install from an address…').focus()
+    press(button('Install from an address…'))
+    const dialog = await vi.waitFor(() => {
+      const found = document.querySelector<HTMLElement>('.k-dialog.pack-install')
+      expect(found).not.toBeNull()
+      return found!
+    })
+    await answered()
+    expect([dialog.querySelector('.k-dialog__title')?.textContent, document.activeElement?.getAttribute('aria-label'), (document.activeElement as HTMLInputElement).value]).toEqual(['Install packs from GitHub', 'Address of a folder of packs', ''])
+    expect([...dialog.querySelectorAll('.k-dialog__foot button')].map((one) => one.textContent)).toEqual(['Not now', 'Look'])
+    press([...dialog.querySelectorAll<HTMLButtonElement>('.k-dialog__foot button')][0])
+    expect([document.querySelector('.k-dialog.pack-install'), document.activeElement?.textContent, useUI.getState().dialog, asked.length - before]).toEqual([null, 'Install from an address…', 'settings', 0])
   })
 
   it('“Add from a file…” runs the command that File, Extensions has for it: that dialog opens on the file chooser', async () => {

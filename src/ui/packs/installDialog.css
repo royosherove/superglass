@@ -1,0 +1,92 @@
+/* The dialog "Install packs from GitHub" (./InstallDialog.tsx). */
+
+.pack-install__hint,
+.pack-install__from,
+.pack-install__says,
+.pack-install__status p,
+.pack-install__refusal p,
+.pack-install__came {
+  margin: 0;
+  font-size: var(--text-md);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.pack-install__hint,
+.pack-install__says {
+  color: var(--text-muted);
+}
+
+.pack-install__refusal:empty,
+.pack-install__status:empty {
+  display: none;
+}
+
+.pack-install__refusal,
+.pack-install__status {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+}
+
+.pack-install__refusal {
+  color: var(--danger);
+}
+
+.pack-install__rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* A row: the tick box with the pack's name, what the pack brings at the row's end, and each sentence about it on a line of its own under them. */
+.pack-install__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-1) var(--sp-3);
+  align-items: baseline;
+  justify-content: space-between;
+  min-width: 0;
+  font-size: var(--text-md);
+  line-height: 1.4;
+}
+
+.pack-install__row > .k-check,
+.pack-install__unticked {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.pack-install__brings {
+  color: var(--text-muted);
+}
+
+.pack-install__why {
+  flex-basis: 100%;
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+
+.pack-install__came > .pack-install__why {
+  display: block;
+}
+
+/* A button that cannot act now: greyed, and it keeps the keyboard. */
+.pack-install .k-btn[aria-disabled='true'] {
+  opacity: 0.45;
+  cursor: default;
+}
+
+/* A long list scrolls in the dialog's body, over a foot that stays: nothing in the body is squeezed to make room. */
+.pack-install .k-dialog__body > * {
+  flex: none;
+}
+
+/* The repository and the folder are written by others: a name written from the right turns none of the words around it. */
+.pack-install__from > span,
+.pack-install__from > code {
+  unicode-bidi: isolate;
+}

@@ -962,6 +962,31 @@ describe('POST /api/pack-install leaves out a pack whose id a pack of the app ha
     expect([(await write(word, ticks)).body.installed, standing()]).toEqual([['mine'], ['mine']])
   })
 
+  it('takes the id of an icon set of the app as it takes that of a pack of shapes', async () => {
+    await serveRepository({ sets: { slate: TREE, mine: TREE } })
+    expect(said((await ask(SETS)).body)).toEqual([['mine', 'install', undefined], ['slate', 'left-out', OWN.replace('"c4"', '"slate"')]])
+  })
+
+  it('takes a name that only looks like an id of the app for it: a blank before it, a wide letter, a letter of another script, a mark over a letter', async () => {
+    const [wide, cyrillic, mark] = [0xff43, 0x0441, 0x0301].map((point) => String.fromCodePoint(point))
+    const alike = [' c4', `${wide}4`, `${cyrillic}4`, `c4${mark}`]
+    await serveRepository({ sets: Object.fromEntries([...alike, 'mine'].map((name) => [name, TREE])) })
+    const plan = said((await ask(SETS)).body) as [string, string, string | undefined][]
+    expect(plan).toContainEqual(['mine', 'install', undefined])
+    expect(plan.filter(([id]) => id !== 'mine').map(([, does, why]) => [does, why])).toEqual(alike.map(() => ['left-out', OWN]))
+  })
+
+  it('takes a name that reads as an id of the app but for a mark no eye sees for that id: a soft hyphen, a mark of no width, a filler, the braille pattern of no dots, a blank that is not the plain one', async () => {
+    const unseen = [0x200d, 0x00ad, 0x2060, 0x00a0, 0x200c, 0x2064].map((point) => `c${String.fromCodePoint(point)}4`)
+    const after = [0xe0020, 0x3164, 0x180e, 0x2800].map((point) => `c4${String.fromCodePoint(point)}`)
+    for (const alike of [unseen, after]) {
+      await serveRepository({ sets: Object.fromEntries([...alike, 'mine'].map((name) => [name, TREE])) })
+      const plan = said((await ask(SETS)).body) as [string, string, string | undefined][]
+      expect(plan).toContainEqual(['mine', 'install', undefined])
+      expect(plan.filter(([id]) => id !== 'mine').map(([, does, why]) => [does, why])).toEqual(alike.map(() => ['left-out', OWN]))
+    }
+  })
+
   it.each<[string, Held, unknown[]]>([
     ['with other files is not replaced', BEFORE, ['c4', 'left-out', OWN]],
     ['with the same files stays as it is', TREE, ['c4', 'same', undefined]],
