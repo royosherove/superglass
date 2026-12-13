@@ -40,16 +40,17 @@ describe('superglass version', () => {
     expect(command).toMatchObject({ code: EXIT.ok, out: option.out, err: '' })
   })
 
-  it('prints the version of the package, and with --json the name of the command and the package’s name at npm beside it', async () => {
+  it('prints the version of the package, and with --json the name of the command, the package’s name at npm and how this copy came here beside it', async () => {
     expect((await arch3d(root, ['version'])).out).toBe(packageVersion())
     const said = await arch3d(root, ['version', '--json'])
-    expect(said.json()).toEqual({ name: NAME.command, package: NPM_PACKAGE, version: packageVersion() })
-    expect(Object.keys(said.json() as object)).toEqual(['name', 'package', 'version'])
+    expect(said.json()).toEqual({ name: NAME.command, package: NPM_PACKAGE, version: packageVersion(), installed: 'source' })
+    expect(Object.keys(said.json() as object)).toEqual(['name', 'package', 'version', 'installed'])
     expect(NPM_PACKAGE).toBe('@inceptionstack/superglass')
   })
 
-  it('says in its help which of the two names is given to npm', async () => {
-    expect((await arch3d(root, ['version', '--help'])).out).toMatch(/print \{ name, package, version \} as JSON: "package" is the name to give npm,\n +"name" is the command/)
+  it('says in its help which of the two names is given to npm, and the six words of how a copy came here', async () => {
+    const help = (await arch3d(root, ['version', '--help'])).out.replace(/\n +/g, ' ')
+    expect(help).toContain('print { name, package, version, installed } as JSON: "package" is the name to give npm, "name" is the command, "installed" is how this copy came here: release, source, global, local, npx or other')
   })
 
   it('stands in the list of commands', () => {

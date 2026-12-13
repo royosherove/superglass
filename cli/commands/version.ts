@@ -1,6 +1,7 @@
 import { NAME, NPM_PACKAGE } from '../../src/name.mjs'
 import type { Command } from '../command'
 import { jsonSaid } from '../format'
+import { installedAs } from '../host/installed'
 import type { Io } from '../io'
 import { packageVersion } from '../paths'
 
@@ -9,9 +10,9 @@ import { packageVersion } from '../paths'
  * app starts, and the drawing of the name that a person at a terminal sees above it, in the form that fits.
  */
 
-/** What `--version` and `version` print: the version alone, or with `--json` the command's name and the name of the package at npm beside it. */
+/** What `--version` and `version` print: the version alone, or with `--json` the command's name, the name of the package at npm and how this copy came here beside it. */
 export function versionSaid(json: boolean): string {
-  return json ? jsonSaid({ name: NAME.command, package: NPM_PACKAGE, version: packageVersion() }) : packageVersion()
+  return json ? jsonSaid({ name: NAME.command, package: NPM_PACKAGE, version: packageVersion(), installed: installedAs() }) : packageVersion()
 }
 
 export const versionCommand: Command = {
@@ -22,8 +23,9 @@ export const versionCommand: Command = {
   help: `Prints the installed version of ${NAME.display}, as "${NAME.command} --version" does.
 
 Options
-  --json                 print { name, package, version } as JSON: "package" is the name to give npm,
-                         "name" is the command
+  --json                 print { name, package, version, installed } as JSON: "package" is the name to give
+                         npm, "name" is the command, "installed" is how this copy came here: release,
+                         source, global, local, npx or other
   -h, --help             show this help
 
 Examples

@@ -3,7 +3,7 @@ import { NAME } from '../../src/name.mjs'
 import { defaultServerUrl } from '../client'
 import { plural } from '../format'
 import { startedIn } from '../io'
-import { addChromiumLine, commandLine, isRelease, PICTURES_IN_A_RELEASE } from './installed'
+import { A_FILE_IS_MISSING, chromiumLine, commandLine, installedAs, PICTURES_IN_A_RELEASE } from './installed'
 import { pathSaid } from '../pathSaid'
 import { SKILL_NAME } from '../skillFiles'
 import type { SkillThere } from '../skillFiles'
@@ -15,18 +15,18 @@ import { quoted } from './shellWord'
  * to copy.
  */
 
-/** A release is put right and added to by other lines than the repository. */
-const RELEASE = isRelease()
+/** How this copy came here: each kind is typed, put right and added to by its own lines. */
+const KIND = installedAs()
 /** How this installation's command is typed in the folder that the command was started in. */
-const RUN = commandLine(RELEASE, undefined, startedIn())
+const RUN = commandLine(KIND, undefined, startedIn())
 
 const START_LINE = `${RUN} start`
 const STOP_LINE = `${RUN} stop`
 /** The line that shows one diagram of the workspace in the browser: the app itself opens on its example or on what the browser last drew. */
 const OPEN_LINE = `${RUN} open <diagram>`
-/** What makes a part that should be built be there: the repository builds it, a release only ever lost it. */
-const MAKE_WHOLE = RELEASE ? 'Unpack the release again: a file of it is missing.' : 'Build it with: npm run build'
-const ADD_CHROMIUM_LINE = addChromiumLine(RELEASE)
+/** What makes a part that should be built be there: the repository builds it, a release and a copy that npm installed only ever lost it. */
+const MAKE_WHOLE = KIND === 'release' ? 'Unpack the release again: a file of it is missing.' : KIND === 'source' ? 'Build it with: npm run build' : A_FILE_IS_MISSING
+const ADD_CHROMIUM_LINE = chromiumLine(KIND)
 const EXPORTS_WITHOUT = 'SVG, PowerPoint and JSON exports work without it.'
 
 const UNTIL_A_SERVER = 'not known until a server answers'
@@ -141,7 +141,7 @@ export const doctorWords = {
   pictures: 'Pictures (PNG, PDF): Chromium is here',
   noPictures: `Pictures (PNG, PDF): Chromium is not here. ${EXPORTS_WITHOUT} Add it with: ${ADD_CHROMIUM_LINE}`,
   /** The package that starts Chromium is not in this installation: a release leaves it out unless it was made to carry it. */
-  noPicturePackage: `Pictures (PNG, PDF): this installation does not carry what draws them. ${EXPORTS_WITHOUT} ${RELEASE ? PICTURES_IN_A_RELEASE : 'Add it with: npm install'}`,
+  noPicturePackage: `Pictures (PNG, PDF): this installation does not carry what draws them. ${EXPORTS_WITHOUT} ${KIND === 'source' ? 'Add it with: npm install' : PICTURES_IN_A_RELEASE}`,
   picturesNotSeen: `Pictures (PNG, PDF): whether Chromium is there ${NOT_SEEN}`,
   picturesOfAnother: `Pictures (PNG, PDF): ${OF_ANOTHER}, so whether it draws them ${NOT_SEEN}`,
   picturesUnknown: `Pictures (PNG, PDF): ${UNTIL_A_SERVER}`,

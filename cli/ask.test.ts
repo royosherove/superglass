@@ -1,15 +1,8 @@
-import * as fs from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { PassThrough } from 'node:stream'
 import { setTimeout as wait } from 'node:timers/promises'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { ANSWER_SOONEST_MS, TYPED_AHEAD_LINES_MOST, typedLine } from './ask'
-
-// The three calls by which a terminal is read away answer as a row says; in every other row they are the system's own.
-vi.mock('node:fs', async (original) => {
-  const actual = await original<typeof import('node:fs')>()
-  return { ...actual, openSync: vi.fn(actual.openSync), readSync: vi.fn(actual.readSync), closeSync: vi.fn(actual.closeSync) }
-})
+import { ANSWER_SOONEST_MS, inputEnded, TYPED_AHEAD_LINES_MOST, TYPED_AHEAD_READ_MS, typedLine } from './ask'
 
 /** Standard input as a stream that a row writes to and ends; a terminal where the row says so. */
 function keyboard(terminal = false): PassThrough {
@@ -29,18 +22,7 @@ const answered = (clock = late()): Promise<string> => Promise.race([typedLine(cl
 
 afterEach(() => {
   vi.restoreAllMocks()
-  for (const call of [fs.openSync, fs.readSync, fs.closeSync]) vi.mocked(call).mockReset()
 })
-
-/** A terminal that a second opening finds: each read of it hands so many bytes, and after them it holds nothing. */
-function terminalHolds(...reads: number[]): void {
-  vi.mocked(fs.openSync).mockReturnValueOnce(41)
-  for (const bytes of reads) vi.mocked(fs.readSync).mockReturnValueOnce(bytes)
-  vi.mocked(fs.readSync).mockImplementation(() => {
-    throw Object.assign(new Error('nothing to read'), { code: 'EAGAIN' })
-  })
-  vi.mocked(fs.closeSync).mockReturnValue()
-}
 
 describe('a line typed at a question', () => {
   it('is the line without its line break, and what is typed after it is not read', async () => {
@@ -64,109 +46,127 @@ describe('a line typed at a question', () => {
     stream.end()
     expect(await answer).toBe('')
   })
-})
 
-describe('what a terminal holds when a question is asked', () => {
-  it('is read away through a second opening that never waits and is closed again: the answer is the line typed after it', async () => {
-    const stream = keyboard(true)
-    terminalHolds(2)
-    const answer = answered()
-    stream.write('n\n')
-    expect(await answer).toBe('n')
-    expect(vi.mocked(fs.openSync).mock.calls).toEqual([['/proc/self/fd/0', fs.constants.O_RDONLY | fs.constants.O_NONBLOCK | fs.constants.O_NOCTTY]])
-    expect(vi.mocked(fs.readSync).mock.calls.map(([terminal]) => terminal)).toEqual([41, 41])
-    expect(vi.mocked(fs.closeSync).mock.calls).toEqual([[41]])
-  })
-
-  it('is no answer where it is more than 65,536 bytes: nothing more is read, and the answer is empty', async () => {
-    const stream = keyboard(true)
-    terminalHolds(...Array.from({ length: 40 }, () => 4096))
-    const answer = answered()
-    stream.write('y\n')
-    expect(await answer).toBe('')
-    expect(vi.mocked(fs.readSync)).toHaveBeenCalledTimes(17)
-    expect(vi.mocked(fs.closeSync).mock.calls).toEqual([[41]])
-  })
-
-  it('has ended where a read of it hands nothing: the answer is empty and no line is waited for', async () => {
-    keyboard(true)
-    terminalHolds(0)
+  it.each([false, true])('is empty at once at a later question where the input has ended (a terminal: %s), and the input says that it has ended', async (terminal) => {
+    const stream = keyboard(terminal)
+    expect(inputEnded()).toBe(false)
+    const first = answered()
+    stream.end()
+    expect(await first).toBe('')
+    expect(inputEnded()).toBe(true)
     expect(await answered()).toBe('')
-    expect(vi.mocked(fs.readSync)).toHaveBeenCalledTimes(1)
-    expect(vi.mocked(fs.closeSync).mock.calls).toEqual([[41]])
-  })
-
-  it('has ended where a y with no line break and then the end of input were typed ahead: the answer is empty', async () => {
-    keyboard(true)
-    terminalHolds(1, 0)
-    expect(await answered()).toBe('')
-    expect(vi.mocked(fs.readSync)).toHaveBeenCalledTimes(2)
-    expect(vi.mocked(fs.closeSync).mock.calls).toEqual([[41]])
-  })
-
-  it('counts as ended where it is not read by lines and hands nothing while nobody types: a y typed then is a no, never a yes', async () => {
-    const stream = keyboard(true)
-    terminalHolds(0)
-    const answer = answered()
-    stream.write('y\n')
-    expect(await answer).toBe('')
-    expect(stream.readableLength).toBe(2)
-  })
-
-  it('stays where the terminal cannot be opened a second time: the line is read as it comes', async () => {
-    const stream = keyboard(true)
-    vi.mocked(fs.openSync).mockImplementationOnce(() => {
-      throw Object.assign(new Error('no such file'), { code: 'ENOENT' })
-    })
-    const answer = answered()
-    stream.write('y\n')
-    expect(await answer).toBe('y')
-    expect(vi.mocked(fs.readSync)).not.toHaveBeenCalled()
-  })
-
-  it('is not looked for where standard input is no terminal', async () => {
-    const stream = keyboard()
-    const answer = answered()
-    stream.write('y\n')
-    expect(await answer).toBe('y')
-    expect(vi.mocked(fs.openSync)).not.toHaveBeenCalled()
   })
 })
 
 /**
- * A terminal that is read by lines, as the system keeps one: what was typed ahead waits in it. Its second opening
- * hands the whole lines of that, and the half line after them only while the terminal is not read by lines. What
- * is left of it reaches the reader of lines with the next thing that is typed.
+ * A terminal that is read by lines, as a system keeps one: what was typed ahead waits in it, and it hands that
+ * once it is turned from reading by lines. What is left of it reaches the reader of lines with the next thing
+ * that is typed. `readByLines` is over when the terminal was turned back; `turnedBack()` is over when it is
+ * turned back the next time, at a later question; `ahead` is typed while no question waits.
  */
-function lineTerminal(ahead: string): { stream: PassThrough & { setRawMode: (raw: boolean) => void }; turned: boolean[]; typed: (text: string) => void } {
+function lineTerminal(ahead: string): {
+  stream: PassThrough & { setRawMode: (raw: boolean) => void }
+  turned: boolean[]
+  readByLines: Promise<void>
+  turnedBack: () => Promise<void>
+  ahead: (text: string) => void
+  typed: (text: string) => void
+} {
   let held = ahead
+  let back = (): void => {}
+  const turnedBack = (): Promise<void> => new Promise<void>((done) => (back = done))
+  const readByLines = turnedBack()
   const turned: boolean[] = []
-  const stream = Object.assign(keyboard(true), { setRawMode: (raw: boolean) => void turned.push(raw) })
-  vi.mocked(fs.openSync).mockReturnValueOnce(41)
-  vi.mocked(fs.closeSync).mockReturnValue()
-  vi.mocked(fs.readSync).mockImplementation((_, into) => {
-    const ready = turned.at(-1) === true ? held : held.slice(0, held.lastIndexOf('\n') + 1)
-    if (ready === '') throw Object.assign(new Error('nothing to read'), { code: 'EAGAIN' })
-    held = held.slice(ready.length)
-    return (into as Buffer).write(ready)
+  const stream = Object.assign(keyboard(true), {
+    setRawMode: (raw: boolean): void => {
+      turned.push(raw)
+      if (!raw) return back()
+      if (held !== '') stream.write(held)
+      held = ''
+    },
   })
-  return { stream, turned, typed: (text) => void stream.write(`${held}${text}`) }
+  return { stream, turned, readByLines, turnedBack, ahead: (text) => void (held += text), typed: (text) => void stream.write(`${held}${text}`) }
 }
+
+describe('what a terminal holds when a question is asked', () => {
+  it('is read away for 50 ms, far sooner than a person answers', () => {
+    expect(TYPED_AHEAD_READ_MS).toBe(50)
+    expect(TYPED_AHEAD_READ_MS * 4).toBeLessThan(ANSWER_SOONEST_MS)
+  })
+
+  it('is read away where it is a line with its Enter: y and Enter typed ahead, then Enter alone at the question, is an empty answer', async () => {
+    const terminal = lineTerminal('y\n')
+    const answer = answered()
+    await terminal.readByLines
+    terminal.typed('\n')
+    expect(await answer).toBe('')
+    expect(terminal.turned).toEqual([true, false])
+  })
+
+  it('is read away where it is a y and Ctrl+D: Enter alone at the question is an empty answer', async () => {
+    const terminal = lineTerminal(`y${String.fromCharCode(4)}`)
+    const answer = answered()
+    await terminal.readByLines
+    terminal.typed('\n')
+    expect(await answer).toBe('')
+  })
+
+  it('is no answer where the input ends while it is read away: the answer is empty, and the terminal is read by lines again', async () => {
+    const terminal = lineTerminal('y')
+    const answer = answered()
+    terminal.stream.end()
+    expect(await answer).toBe('')
+    expect(terminal.turned).toEqual([true, false])
+  })
+
+  it('is read away at every question of one process: at a second and a third question a y typed ahead and then Enter alone is an empty answer, and y and Enter typed after the question is the answer y', async () => {
+    const terminal = lineTerminal('')
+    const first = answered()
+    await terminal.readByLines
+    terminal.typed('n\n')
+    expect(await first).toBe('n')
+
+    terminal.ahead('y')
+    const second = terminal.turnedBack()
+    const none = answered()
+    await second
+    terminal.typed('\n')
+    expect(await none).toBe('')
+
+    terminal.ahead('y')
+    const third = terminal.turnedBack()
+    const yes = answered()
+    await third
+    terminal.typed('y\n')
+    expect(await yes).toBe('y')
+    expect(terminal.turned).toEqual([true, false, true, false, true, false])
+  })
+
+  it('is not read away where standard input is no terminal: nothing is turned, and a pipe hands its line at once', async () => {
+    const turned = vi.fn()
+    const stream = Object.assign(keyboard(), { setRawMode: turned })
+    const answer = answered()
+    stream.write('y\n')
+    expect(await answer).toBe('y')
+    expect(turned).not.toHaveBeenCalled()
+  })
+})
 
 describe('a half line that a terminal holds when a question is asked', () => {
   it('is read away too: a y typed ahead with no Enter, then Enter alone at the question, is an empty answer, and the terminal is read by lines again before the answer is waited for', async () => {
     const terminal = lineTerminal('y')
     const answer = answered()
+    await terminal.readByLines
+    expect(terminal.turned).toEqual([true, false])
     terminal.typed('\n')
     expect(await answer).toBe('')
     expect(terminal.turned).toEqual([true, false])
-    expect(vi.mocked(fs.openSync)).toHaveBeenCalledTimes(1)
-    expect(vi.mocked(fs.closeSync).mock.calls).toEqual([[41]])
   })
 
   it('is read away after the whole lines before it: lines and a y typed ahead, then Enter alone, is an empty answer', async () => {
     const terminal = lineTerminal('n\ny\ny')
     const answer = answered()
+    await terminal.readByLines
     terminal.typed('\n')
     expect(await answer).toBe('')
   })
@@ -174,25 +174,19 @@ describe('a half line that a terminal holds when a question is asked', () => {
   it('leaves what is typed after the question: y and Enter is the answer y, and the end of input with no line is an empty answer', async () => {
     const yes = lineTerminal('')
     const answer = answered()
+    await yes.readByLines
     yes.typed('y\n')
     expect(await answer).toBe('y')
     expect(yes.turned).toEqual([true, false])
 
     const ended = lineTerminal('')
     const none = answered()
+    await ended.readByLines
     ended.stream.end()
     expect(await none).toBe('')
   })
 
-  it('counts with the lines before it: more than 65,536 bytes typed ahead in all is an empty answer', async () => {
-    const terminal = lineTerminal(`${'x'.repeat(40_000)}\n${'y'.repeat(30_000)}`)
-    const answer = answered()
-    terminal.typed('\ny\n')
-    expect(await answer).toBe('')
-    expect(terminal.turned).toEqual([true, false])
-  })
-
-  it('stays where the terminal cannot be turned from reading by lines: the line is read as it comes, as where it cannot be opened a second time', async () => {
+  it('stays where the terminal cannot be turned from reading by lines: the line is read as it comes', async () => {
     const terminal = lineTerminal('')
     terminal.stream.setRawMode = () => {
       throw Object.assign(new Error('not a terminal'), { code: 'ENOTTY' })
@@ -200,17 +194,25 @@ describe('a half line that a terminal holds when a question is asked', () => {
     const answer = answered()
     terminal.typed('y\n')
     expect(await answer).toBe('y')
-    expect(vi.mocked(fs.closeSync).mock.calls).toEqual([[41]])
+  })
+
+  it('is read away where the terminal cannot be turned back afterwards: the answer is the line typed after the question', async () => {
+    const terminal = lineTerminal('y')
+    const turn = terminal.stream.setRawMode
+    terminal.stream.setRawMode = (raw) => {
+      turn(raw)
+      if (!raw) throw Object.assign(new Error('input/output error'), { code: 'EIO' })
+    }
+    const answer = answered()
+    await terminal.readByLines
+    terminal.typed('n\n')
+    expect(await answer).toBe('n')
   })
 })
 
-/** A terminal that cannot be opened a second time, as on a system that has no such path: nothing is read away. */
+/** A terminal that cannot be turned from reading by lines: nothing is read away, and only the bound holds. */
 function plainTerminal(): PassThrough {
-  const stream = keyboard(true)
-  vi.mocked(fs.openSync).mockImplementation(() => {
-    throw Object.assign(new Error('no such file'), { code: 'ENOENT' })
-  })
-  return stream
+  return keyboard(true)
 }
 
 /** A question whose clock the row sets: `at` is the time now, and `got` the answer once there is one. */
@@ -325,16 +327,16 @@ describe('an answer that comes sooner after its question than a person can read 
     expect(second.got).toBe('')
   })
 
-  it('is thrown away too where the terminal was read away through its second opening', async () => {
-    const stream = keyboard(true)
-    terminalHolds(2)
+  it('is thrown away too where the terminal was read away first', async () => {
+    const terminal = lineTerminal('y\n')
     const question = asked()
+    await terminal.readByLines
     await question.types('y\n')
     expect(question.got).toBeUndefined()
     question.at = 400
     await question.types('y\n')
     expect(question.got).toBe('y')
-    expect(stream.readableLength).toBe(0)
+    expect(terminal.stream.readableLength).toBe(0)
   })
 
   it('is the answer where standard input is no terminal: a pipe hands its line at once', async () => {
@@ -346,9 +348,9 @@ describe('an answer that comes sooner after its question than a person can read 
 })
 
 describe('the page of the command line', () => {
-  it('says of every system that a line typed before the question is not taken as its answer', async () => {
+  it('says that what was typed before the question is shown is not taken as its answer', async () => {
     const page = (await readFile(new URL('../docs/cli.md', import.meta.url), 'utf8')).replace(/\s+/g, ' ')
-    expect(page).toContain('a "y" from a pipe does not count. A line typed before the question is shown is not taken as its answer either.')
-    expect(page).not.toContain('On Linux, a "y" typed before the question')
+    expect(page).toContain('a "y" from a pipe does not count. What was typed before the question is shown is not taken as its answer either.')
+    expect(page).not.toMatch(/A line typed before the question|Anything typed before/)
   })
 })

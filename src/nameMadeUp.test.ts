@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { JSDOM } from 'jsdom'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import type { Command } from '../cli/command'
-import { NAME, nameForms, TECH, techForms, type NameWords } from './name.mjs'
+import { NAME, nameForms, NPM_PACKAGE, TECH, techForms, type NameWords } from './name.mjs'
 
 import { commandWords, placesOf } from '../scripts/name-guard.mjs'
 
@@ -98,12 +98,15 @@ describe('a made-up name in the declaration’s place', () => {
     // it stands here, once for a name and before its rows, under a bound of its own.
     beforeAll(async () => {
       vi.resetModules()
-      vi.doMock('./name.mjs', () => ({ NAME: madeUp, EARLIER: [], nameForms, TECH, techForms }))
+      vi.doMock('./name.mjs', () => ({ NAME: madeUp, EARLIER: [], nameForms, NPM_PACKAGE, TECH, techForms }))
+      // A change of the name turns the name of package.json too, by which a checkout is known as the repository: here the file keeps today's name, so the kind is handed in.
+      vi.doMock('../cli/host/installed', async (original) => ({ ...(await original<typeof import('../cli/host/installed')>()), installedAs: () => 'source' }))
       await import('../cli/run')
     }, 120_000)
 
     afterAll(() => {
       vi.doUnmock('./name.mjs')
+      vi.doUnmock('../cli/host/installed')
       vi.resetModules()
     })
 
@@ -127,7 +130,7 @@ const linesWith = (endings: readonly string[], texts: readonly string[]) =>
 async function commandLineWith(notYet: readonly string[]) {
   vi.resetModules()
   const tech = techForms({ word: 'kit', earlier: ['quib', TECH.word, ...TECH.earlier], notYet })
-  vi.doMock('./name.mjs', () => ({ NAME, EARLIER: [], nameForms, TECH: tech, techForms }))
+  vi.doMock('./name.mjs', () => ({ NAME, EARLIER: [], nameForms, NPM_PACKAGE, TECH: tech, techForms }))
   const { COMMANDS, commandHelp, topHelp } = await import('../cli/run')
   const { parseDiagramRef } = await import('../cli/where')
   let refusal = ''

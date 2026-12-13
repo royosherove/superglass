@@ -617,7 +617,7 @@ does not have one of the folders, the command names it and installs nothing.
 - A folder of packs may hold folders that are not read as packs, such as `.git`. The list says how many
   were passed over.
 - Nothing is written before your yes. With no terminal to ask at, nothing is installed unless you add
-  `--yes`: a "y" from a pipe does not count. A line typed before the question is shown is not taken as its
+  `--yes`: a "y" from a pipe does not count. What was typed before the question is shown is not taken as its
   answer either.
 - A pack whose files are already there is left alone: "Installed already: nothing would change."
 - A pack that would replace one in `packs/` is left out unless you add `--replace`. The old pack then moves
@@ -708,7 +708,7 @@ is. If the app is open, go back to its window: it no longer lists the pack.
 | `superglass mcp [--dir <folder>] [--server <url>] [--port <n>]` | the [MCP server](mcp.md) on stdio. `superglass mcp --config` prints the configuration to paste into an MCP client. |
 | `superglass skill install [--target claude\|kiro\|codex\|agents\|<folder>] [--force] [--server <url>]` | install [the agent skill](#the-agent-skill) |
 | `superglass skill path` | where the skill is in this installation |
-| `superglass version` | print the version of Superglass, as `superglass --version` does; with `--json`, `{ name, package, version }`: `package` is the name to give npm, `name` is the command |
+| `superglass version` | print the version of Superglass, as `superglass --version` does; with `--json`, `{ name, package, version, installed }`: `package` is the name to give npm, `name` is the command, `installed` is how this copy came to your computer (`release`, `source`, `global`, `local`, `npx` or `other`) |
 
 `start` and `serve` print the version on standard error when they start; standard output is unchanged. In a
 terminal the version comes under the name drawn in large ASCII letters; `superglass --help` and

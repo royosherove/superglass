@@ -63,7 +63,7 @@ async function installation(release: boolean): Promise<{ arch3d: (args: string[]
   vi.resetModules()
   if (release) {
     const real = await vi.importActual<typeof import('./installed')>('./installed')
-    vi.doMock('./installed', () => ({ ...real, isRelease: () => true, commandLine: () => './superglass', commandName: () => './superglass' }))
+    vi.doMock('./installed', () => ({ ...real, isRelease: () => true, installedAs: () => 'release', commandLine: () => './superglass', commandName: () => './superglass' }))
   }
   const { run } = await import('../run')
   const { testServer } = await import('./testing')

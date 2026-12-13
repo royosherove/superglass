@@ -1,43 +1,58 @@
 import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { NAME, TECH } from '../src/name.mjs'
+import { NAME, NPM_PACKAGE, TECH } from '../src/name.mjs'
 
 /**
  * Where Superglass is installed: the folder that holds `package.json`, the built web app (`dist/`), the bundled
  * Node side (`dist-server/`) and the agent skill (`skills/superglass/`).
  *
  * Found by walking up from this module, so it gives the same answer whether the code runs from the sources
- * (`cli/paths.ts`, under vitest) or from the bundle (`dist-server/…`), wherever the bundler put this module.
+ * (`cli/paths.ts`, under vitest) or from the bundle (`dist-server/…`), wherever the bundler put this module,
+ * in the repository, in a release and in a copy that npm installed.
  */
 let found: string | null = null
 
-function isArch3dRoot(dir: string): boolean {
-  const manifest = path.join(dir, 'package.json')
-  if (!existsSync(manifest)) return false
+/** A folder's package.json as it reads, or nothing where it is not there, cannot be read or is no object. */
+export function manifestOf(folder: string): Readonly<Record<string, unknown>> | undefined {
   try {
-    return (JSON.parse(readFileSync(manifest, 'utf8')) as { name?: unknown }).name === NAME.command
+    const read: unknown = JSON.parse(readFileSync(path.join(folder, 'package.json'), 'utf8'))
+    return typeof read === 'object' && read !== null ? (read as Record<string, unknown>) : undefined
   } catch {
-    return false
+    return undefined
   }
 }
 
-export function packageRoot(): string {
-  if (found) return found
-  const start = path.dirname(fileURLToPath(import.meta.url))
+/** The names by which a package.json says the app: the command, in the repository and in a release, and the name of the package at npm, in a copy that npm installed. */
+const OWN_NAMES: readonly unknown[] = [NAME.command, NPM_PACKAGE]
+
+function isArch3dRoot(dir: string): boolean {
+  return OWN_NAMES.includes(manifestOf(dir)?.name)
+}
+
+/** How many folders the walk tries: the folder of the code and the four above it. */
+const FOLDERS_TRIED = 5
+
+/**
+ * The folder of the app for code that lies in a folder: the nearest of that folder and those above it whose
+ * package.json says the app. The nearest, so that a folder of a person that holds the app and has a name of
+ * the app's is never taken for it.
+ */
+export function rootFrom(start: string): string {
   let dir = start
-  for (let depth = 0; depth < 5; depth++) {
-    if (isArch3dRoot(dir)) {
-      found = dir
-      return dir
-    }
+  for (let depth = 0; depth < FOLDERS_TRIED; depth++) {
+    if (isArch3dRoot(dir)) return dir
     const parent = path.dirname(dir)
     if (parent === dir) break
     dir = parent
   }
   // Not inside a Superglass checkout or package (the bundle was copied somewhere on its own): the layout the
   // build produces puts this module one level below the root.
-  found = path.resolve(start, '..')
+  return path.resolve(start, '..')
+}
+
+export function packageRoot(): string {
+  found ??= rootFrom(path.dirname(fileURLToPath(import.meta.url)))
   return found
 }
 
@@ -62,10 +77,6 @@ export function cliBuilt(): boolean {
 }
 
 export function packageVersion(): string {
-  try {
-    const manifest = JSON.parse(readFileSync(path.join(packageRoot(), 'package.json'), 'utf8')) as { version?: unknown }
-    return typeof manifest.version === 'string' ? manifest.version : '0.0.0'
-  } catch {
-    return '0.0.0'
-  }
+  const version = manifestOf(packageRoot())?.version
+  return typeof version === 'string' ? version : '0.0.0'
 }

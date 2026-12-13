@@ -26,7 +26,7 @@ import { readFactoryFolder } from '../factoryFolder'
 import { fileExists, readSource, sameFolder, writeDiagramFile } from '../files'
 import { counts, jsonPrinted, plural, table } from '../format'
 import { serverLookedAt, startedApp } from '../host/found'
-import { commandName } from '../host/installed'
+import { commandName, webAppWords } from '../host/installed'
 import { stopLine } from '../host/words'
 import { LONGEST_PATH, pathSaid } from '../pathSaid'
 import { toCopy } from '../toCopy'
@@ -594,9 +594,9 @@ Examples
       text:
         `${runningAt(client.url)}${health.pid ? ` (process ${health.pid})` : ''}\n` +
         `  Workspace  ${health.workspace} (${plural(health.diagrams, 'diagram')})\n` +
-        `  Web app    ${health.app ? `built${stamp(health.appBuilt) ? ` ${stamp(health.appBuilt)} UTC` : ''}` : 'not built: run "npm run build" for the app and for picture exports'}` +
+        `  Web app    ${health.app ? `built${stamp(health.appBuilt) ? ` ${stamp(health.appBuilt)} UTC` : ''}` : webAppWords().status}` +
         (stamp(health.built) ? `\n  Server     built ${stamp(health.built)} UTC` : '') +
-        (stale ? '\n             The web app is older than the server: pictures may not show what newer exports do. Run "npm run build".' : '') +
+        (stale ? `\n             The web app is older than the server: pictures may not show what newer exports do. ${webAppWords().old}` : '') +
         (health.startedBy === undefined
           ? `\n  Stop it with: ${stopLine(client.url, ctx.io.env)}`
           : `\n  Started by ${health.startedBy === 'mcp' ? 'an agent session (the MCP server)' : health.startedBy}: it stops with it.`) +

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- `superglass version --json` now also says `installed`: how this copy came to your computer (release, source,
+  global, local, npx or other). In a copy installed with npm, `superglass start` and `superglass doctor` print
+  each line to copy as it is typed there: `npx superglass stop` in the folder where Superglass is installed,
+  `superglass stop` after a global install.
 - The first interface is now called the advanced UI; it was the classic UI. The button at the foot of the window
   that switches says what a press does: Change to simple UI, and Change to advanced UI to go back. The old names
   typed into the list of commands still find both.
@@ -385,7 +389,7 @@
 - In the 2D view, click the line of a loop to pick it. Backspace or Delete removes the loop and keeps both its
   shapes, and Undo brings it back. Escape lets it go.
 - `superglass pack install` installs a pack only if every file is the same as when it showed the pack.
-  A line typed before its question is shown is not taken as the answer.
+  What was typed before its question is shown is not taken as the answer.
 - In the simple UI, a hint names the Enter key as your keyboard does: Enter on Windows and Linux, Return on a
   Mac. The legend under "What leaves a record" says Enter on every keyboard.
 - In the 3D view, the card beside the pointer no longer covers the small 3D model next to a shape, so you can

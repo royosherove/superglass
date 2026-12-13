@@ -1,9 +1,12 @@
-import { closeSync, constants, openSync, readSync } from 'node:fs'
 import { createInterface } from 'node:readline/promises'
 import type { Interface } from 'node:readline/promises'
+import { setImmediate as nextTurn, setTimeout as wait } from 'node:timers/promises'
 
-/** The most that is read away of what a terminal holds when a question is asked, in bytes. */
-const TYPED_AHEAD_MOST = 65_536
+/**
+ * How long standard input is read away when a question is asked, in milliseconds: a terminal hands what it holds
+ * at once, and a person answers far later (`ANSWER_SOONEST_MS`).
+ */
+export const TYPED_AHEAD_READ_MS = 50
 
 /**
  * The soonest that a person answers a question after it was shown, in milliseconds: reading it and typing a line
@@ -20,92 +23,68 @@ export type Clock = () => number
 /** The clock of the system, for whoever hands no other. */
 const systemClock: Clock = () => performance.now()
 
-/** What was read away so far, in bytes. */
-interface ReadAway {
-  gone: number
-}
-
 /**
- * Reads an opening of the terminal that never waits until it holds nothing more: true then. False where a read
- * of it hands nothing (the end of input) and where more was read away in all than `TYPED_AHEAD_MOST`.
+ * Reads away what the terminal of standard input holds: it was typed before the question was asked and is
+ * nobody's answer, with Enter or without. A terminal that is read by lines hands a half line to nobody until
+ * Enter, so standard input itself is turned from reading by lines for `TYPED_AHEAD_READ_MS`, what it hands in
+ * that time is thrown away, and it is turned back before anything is waited for, in every way out. No program
+ * is started and nothing is written. False where the input ended meanwhile. Where the terminal cannot be
+ * turned, nothing is read away.
  */
-function holdsNothingMore(terminal: number, read: ReadAway): boolean {
-  const held = Buffer.alloc(4096)
-  try {
-    for (let more = -1; more !== 0 && read.gone <= TYPED_AHEAD_MOST; read.gone += more) more = readSync(terminal, held)
-    return false
-  } catch {
-    // A read that would wait throws: the terminal holds nothing more.
-    return true
-  }
-}
-
-/**
- * Reads away the half line: what was typed with no Enter after it. A terminal that is read by lines hands it to
- * nobody until Enter, so standard input is turned from reading by lines for the time of this read and turned
- * back before anything is waited for. Where it cannot be turned, the half line stays.
- */
-function halfLineIsGone(terminal: number, read: ReadAway): boolean {
-  const input = process.stdin
+async function typedAheadIsGone(input: NodeJS.ReadStream): Promise<boolean> {
   if (typeof input.setRawMode !== 'function') return true
   try {
     input.setRawMode(true)
   } catch {
     return true
   }
+  let ended = false
+  const end = (): void => {
+    ended = true
+  }
+  const thrownAway = (): void => {}
+  // An earlier question left standard input paused: it hands nothing until it is told to go on.
+  input.once('end', end).on('data', thrownAway).resume()
   try {
-    return holdsNothingMore(terminal, read)
+    await wait(TYPED_AHEAD_READ_MS)
+    // One more turn of the loop: what the terminal held is handed even where the process stood still all that time.
+    await nextTurn()
   } finally {
+    input.off('data', thrownAway).off('end', end).pause()
     try {
       input.setRawMode(false)
     } catch {
       // The terminal went away meanwhile: the read of the answer says so.
     }
   }
+  return !ended
 }
 
-/**
- * Reads away what the terminal of standard input holds: it was typed before the question was asked, and is
- * nobody's answer. First the whole lines, then the half line after them. The terminal is opened a second time
- * so that reading it never waits; no program is started and nothing is written. False where it holds more than
- * is read away, and where a read of it hands nothing: the input ended before the question. A terminal that is
- * not read by lines and hands nothing while nobody types (VMIN 0) counts as ended too: the question is shown
- * and the answer is no at once, never a yes. Where a system cannot open it so (only Linux has this path),
- * nothing is read away.
- */
-function typedAheadIsGone(): boolean {
-  let terminal: number
-  try {
-    terminal = openSync('/proc/self/fd/0', constants.O_RDONLY | constants.O_NONBLOCK | constants.O_NOCTTY)
-  } catch {
-    return true
-  }
-  try {
-    const read: ReadAway = { gone: 0 }
-    return holdsNothingMore(terminal, read) && halfLineIsGone(terminal, read)
-  } finally {
-    closeSync(terminal)
-  }
+/** Whether standard input has ended: no further question can be answered, and none is to be put. */
+export function inputEnded(): boolean {
+  return process.stdin.readableEnded || process.stdin.destroyed
 }
 
 /**
  * One line that a person types at the keyboard after this is called, without its line break; empty where the
- * input ends before the line does (Ctrl+D, a terminal that closes, an end that came before the question) and
- * where more was typed ahead than is read away. Standard input is read to the end of that line and no further.
+ * input ends before the line does (Ctrl+D, a terminal that closes, an end that came while the question was
+ * shown), and at once where it has ended before. Standard input is read to the end of that line and no further.
  *
- * What was typed before the question is no part of it, by two holds. Where the terminal can be opened a second
- * time, what it holds is read away, with Enter or without. And on every system a line that a terminal hands
- * sooner than `ANSWER_SOONEST_MS` after this was called (it is called right after the question was shown) is
- * thrown away whole: the wait goes on for a line that comes at least so long after the last one thrown away.
- * With the `TYPED_AHEAD_LINES_MOST`th such line the answer is empty. The time is read from `clock` alone, so a
- * test holds the bound with a clock of its own.
+ * What was typed before the question is no part of it, by two holds, at every question of a process. At a
+ * terminal, standard input is first read away for `TYPED_AHEAD_READ_MS` with the terminal turned from reading
+ * by lines, so a half line goes with the whole lines. And a line that a terminal hands sooner than
+ * `ANSWER_SOONEST_MS` after this was called (it is called right after the question was shown) is thrown away
+ * whole: the wait goes on for a line that comes at least so long after the last one thrown away. With the
+ * `TYPED_AHEAD_LINES_MOST`th such line the answer is empty. The time of that bound is read from `clock` alone,
+ * so a test holds it with a clock of its own.
  */
 export async function typedLine(clock: Clock = systemClock): Promise<string> {
   const input = process.stdin
+  if (inputEnded()) return ''
   const terminal = input.isTTY === true
   // The question was shown just now: the bound runs from here, and anew from each line that is thrown away.
   let since = clock()
-  if (terminal && !typedAheadIsGone()) return ''
+  if (terminal && !(await typedAheadIsGone(input))) return ''
   let thrownAway = 0
   let answered = false
   let keyboard: Interface | undefined

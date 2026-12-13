@@ -19,7 +19,7 @@ import { CliError, EXIT, UsageError } from '../errors'
 import { sameFolder } from '../files'
 import { jsonSaid } from '../format'
 import { serverLookedAt } from '../host/found'
-import { commandName } from '../host/installed'
+import { commandName, webAppWords } from '../host/installed'
 import { stopLine } from '../host/words'
 import { LONGEST_PATH, pathSaid } from '../pathSaid'
 import { appDir, cliScript, packageRoot, skillDir } from '../paths'
@@ -226,7 +226,7 @@ Examples
           `  API        ${running.url}/api  (docs/api.md)\n` +
           `  Workspace  ${running.workspace.dir}\n` +
           `  Open a diagram at ${running.url}/?doc=<id>` +
-          (health?.app ? '' : '\n  The web app has not been built: run "npm run build" for the app and for picture exports.'),
+          (health?.app ? '' : `\n  ${webAppWords().served}`),
       )
     }
     if (flag(args, 'open')) openInBrowser(running.url, ctx.io.env)
