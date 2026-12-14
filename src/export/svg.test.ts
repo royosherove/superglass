@@ -422,6 +422,15 @@ describe('renderSvg details', () => {
     expect(lastIndex('g[data-name][data-id^="e_"]')).toBeLessThan(index('g[data-kind]:not([data-kind="zone"])'))
     expect(index('g[data-label-for]')).toBeGreaterThan(lastIndex('g[data-kind]'))
   })
+
+  it('draws the connector between two shapes that stand one over the other, with its label and the name of the other layer', () => {
+    const svg = parse(renderSvg(sample('kitchen')).svg)
+    // "riser" joins the rounded box to "Directly above", the shape of the upper layer that covers it
+    const line = svg.querySelector('g[data-layer-id]:last-of-type > g[data-id="e_x1"]')
+    expect(line?.getAttribute('data-name')).toBe('Rounded box to Directly above')
+    expect(line?.querySelectorAll('path, line, polyline').length).toBeGreaterThan(0)
+    expect([...(svg.querySelector('g[data-label-for="e_x1"] text')?.querySelectorAll('tspan') ?? [])].map((t) => t.textContent)).toEqual(['riser', 'Shapes'])
+  })
 })
 
 describe('shapes with a diagram inside', () => {

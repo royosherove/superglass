@@ -146,6 +146,7 @@ All bodies are JSON (`Content-Type: application/json` is welcome, not required).
 | `POST` | `/api/diagrams/:id/ui` | change that view: select, show only, focus layers, 2D / 3D, frame, open an inner diagram, say something, show and play a scenario (its part, a what-if, a lens, a piece of work to follow) |
 | `GET` | `/api/diagrams/:id/events` | server-sent events for one diagram |
 | `GET` | `/api/events` | server-sent events for the whole workspace |
+| `PUT` | `/api/tabs/behind` | sent by the app's own page, not by a program: the ids of the workspace diagrams that stand in its tabs behind the one in front |
 | `POST` | `/api/diagrams/:id/live` | [live events](#live-events): what a system outside the app is doing, passed on to the tabs that have the diagram open; nothing is saved |
 | `GET` | `/api/connect` | [how an agent of the person's own reaches this app](#an-agent-of-the-persons-own): its address, the command, the MCP entry, the diagrams that are open |
 | `GET` | `/api/skill`, `/api/skill/:file` | the files of the agent skill, and one of them as text |
@@ -3462,7 +3463,8 @@ before the first step `paused at the start, 6 steps`). The read-out rounds (`5 d
 (431,100 s)`): the number a run takes as `at` and `show_scenario` as `time`, to ask what work waits for where
 the person's playhead is. Under a minute the read-out says the seconds itself (`31 s in`).
 
-`tabs` is how many tabs of the app have the diagram open. `view` is what the tab that reported last shows
+`tabs` is how many tabs of the app have the diagram open. `behind` is how many tabs of the app hold it in a
+tab behind the one in front. `view` is what the tab that reported last shows
 (`shown: null` means everything; `openDiagram` is a sub-diagram id, and the other ids are then those of that
 sub-diagram); `null` when no tab has it open. `text` says the same in words, with labels. Tabs report on their own,
 a moment after anything changes (`PUT /api/diagrams/:id/ui` with `{ "view": … }` is what they send).

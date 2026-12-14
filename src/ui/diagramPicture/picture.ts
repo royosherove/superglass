@@ -57,7 +57,7 @@ function asThumb(flat: FlatDiagram): FlatDiagram {
       ...layer,
       name: '',
       shapes: layer.shapes.map((shape) => plainShape(shape, hairline)),
-      connectors: layer.connectors.map((connector) => plainConnector(connector, hairline)),
+      connectors: layer.connectors.filter((connector) => !connector.upright).map((connector) => plainConnector(connector, hairline)),
       homeLoops: layer.homeLoops.map((loop) => ({ ...loop, name: '', width: hairline })),
     })),
   }

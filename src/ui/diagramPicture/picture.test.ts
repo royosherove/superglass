@@ -76,6 +76,21 @@ describe('the small picture of a diagram inside the document', () => {
     }
   })
 
+  it('leaves out the short line of a connector between two shapes that stand one over the other on two layers', () => {
+    const joined: Record<string, ID | null> = {}
+    const svg = picture(
+      drawingWithInside((layer) => {
+        const below = store().addNode({ layerId: layer, x: 0, z: 0, label: 'Draft' })
+        const beside = store().addNode({ layerId: layer, x: 400, z: 0, label: 'Review' })
+        const above = store().addNode({ layerId: store().addLayer({ name: 'People' }), x: 0, z: 0, label: 'Writer' })
+        joined.along = store().addEdge({ source: below, target: beside })
+        joined.down = store().addEdge({ source: above, target: below })
+      }),
+    )
+    expect(svg).toContain(`data-id="${joined.along}"`)
+    expect(svg).not.toContain(`data-id="${joined.down}"`)
+  })
+
   it('draws a shape that is a picture as its plate, with none of the picture’s bytes in the text', () => {
     const svg = picture(drawingWithInside((layer) => void store().addNode({ layerId: layer, kind: 'image', imageSrc: HUGE_PICTURE, label: 'Screenshot' })))
     expect(svg).not.toContain('<image')

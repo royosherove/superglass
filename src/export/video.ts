@@ -4,7 +4,7 @@ import type { RunState } from '../factory'
 import { showFilmOf } from '../factory/movie/driving'
 import { filmSecond, filmTimes } from '../factory/movie/times'
 import type { FilmTimes } from '../factory/movie/times'
-import { getRoutes } from '../geometry/routing'
+import { exactRoutes } from '../geometry/routing'
 import { parseHex } from '../model/colors'
 import { contentBounds, DEG2RAD } from '../model/geometry'
 import { layerElevation, visibleNodes } from '../model/layers'
@@ -307,7 +307,7 @@ function clamp(value: number, min: number, max: number): number {
 /** True when playing the data flow would show something: a visible shape sends packets along a visible connector. */
 export function documentHasFlow(doc: ArchDocument): boolean {
   try {
-    return buildTopology(doc, getRoutes(doc)).sources.length > 0
+    return buildTopology(doc, exactRoutes(doc)).sources.length > 0
   } catch {
     // A diagram whose connectors cannot be routed has no flow to show either.
     return false

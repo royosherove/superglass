@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import { useRemote } from '../../remote/status'
-import { clientId } from '../../remote/sync'
+import { clientId, sayTabsBehind } from '../../remote/sync'
 import { hearMade } from '../docTabs/made'
 import { agentsNews, agentsNewsLost } from './news'
 import { usePageSeen } from './tail'
@@ -13,6 +13,8 @@ export const WITHIN_MS = 5 * 60_000
 export interface Stream {
   addEventListener(type: string, listener: (event: Event) => void): void
   close(): void
+  /** 1 while the stream stands, as the browser counts it. */
+  readonly readyState: number
 }
 
 /**
@@ -29,6 +31,8 @@ export function hearWorkspace(open: (address: string) => Stream = (address) => n
   let drops: number[] = []
   events.addEventListener('agents', (event) => agentsNews((event as MessageEvent<string>).data))
   events.addEventListener('made', (event) => hearMade((event as MessageEvent<string>).data))
+  // The server forgot which diagrams this page holds in tabs behind when its last stream closed.
+  events.addEventListener('hello', () => sayTabsBehind(events))
   events.addEventListener('error', () => {
     agentsNewsLost()
     const now = Date.now()

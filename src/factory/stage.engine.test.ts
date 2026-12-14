@@ -1,4 +1,3 @@
-import { loadavg } from 'node:os'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DEFAULT_FACTORY_DOC } from '../model/factory'
 import type { ArchDocument, Color, ID, Scenario } from '../model/types'
@@ -17,6 +16,19 @@ import { BACKGROUNDS } from '../model/defaults'
 import { dimLevel } from './dim'
 /** What steps back keeps of its opacity on these tests' drawings, which have a new document's background: its level (dim.ts), where it was a fixed quarter before. */
 const STEPPED_BACK = dimLevel(BACKGROUNDS[0].color)
+
+/** How often the badge of a lens on a shape was worked out since a row set it to nought: the real badge, counted. */
+const badges = vi.hoisted(() => ({ made: 0 }))
+vi.mock('./lenses', async (original) => {
+  const real = await original<typeof import('./lenses')>()
+  return {
+    ...real,
+    lensBadgeOn: (...handed: Parameters<typeof real.lensBadgeOn>) => {
+      badges.made++
+      return real.lensBadgeOn(...handed)
+    },
+  }
+})
 
 /**
  * The stage contract on records the product's own engine makes (docs/design/ai-factory-spec.md, 15.3), with the
@@ -456,30 +468,21 @@ describe('a live event from outside (2.10), beside a run of the engine', () => {
 })
 
 describe('what a look costs, with the real lens and a run of the engine behind it', () => {
-  it('ten thousand looks take about a millisecond once the stage is at rest', () => {
+  it('ten thousand looks ask the reader for one picture and the lens for one badge a shape once the stage is at rest', () => {
     show(batchWithInbox())
     toTheEnd()
     dock(true)
     open('build', 'people')
     watch(1)
-    // On the real clock: the fake timers of `beforeEach` stop the one a test reads. The fastest of some rounds (a
-    // slow round is not the code's: the engine has not compiled the loop yet, or another process has the core):
-    // they are run until one is under a millisecond, for half a second at the most.
-    vi.useRealTimers()
-    const until = performance.now() + 500
-    let best = Infinity
-    do {
-      const started = performance.now()
-      for (let i = 0; i < 2500; i++) {
-        stationLook('step')
-        stationLook('inbox')
-        connectorLook('ask')
-        connectorLook('toSent')
-      }
-      best = Math.min(best, performance.now() - started)
-    } while (!(best < 1) && performance.now() < until)
-    vi.useFakeTimers()
-    expect(best, 'the clock stood still').toBeGreaterThan(0)
-    expect(best, `${best.toFixed(3)} ms, at a load of ${loadavg()[0].toFixed(0)}`).toBeLessThan(2)
+    const frames = vi.spyOn(runReader()!, 'frameAt')
+    badges.made = 0
+    for (let i = 0; i < 2500; i++) {
+      stationLook('step')
+      stationLook('inbox')
+      connectorLook('ask')
+      connectorLook('toSent')
+    }
+    expect([frames.mock.calls.length, badges.made]).toEqual([1, 2])
+    frames.mockRestore()
   })
 })

@@ -7,11 +7,13 @@ import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import type { RunningServer } from '../server'
 import { follow } from '../server/testing/follow'
+import type { Follower } from '../server/testing/follow'
 import { SLOW_RUNNER } from '../server/testing/slowRunner'
+import { TECH } from '../src/name.mjs'
 import { ArchClient } from './client'
 import { EXIT } from './errors'
 import { arch3d, testServer } from './host/testing'
-import { ALREADY_OPEN, openOnce } from './openOnce'
+import { ALREADY_OPEN, IN_A_TAB_BEHIND, openOnce } from './openOnce'
 import { NO_OPENER_STAND_IN, openerStandIn } from './testing/opener'
 
 /** Opening a diagram for a person: the browser is started unless a tab of the app has that diagram open. */
@@ -40,6 +42,17 @@ function recorder(): { open: (url: string) => boolean; handed: string[] } {
 
 const address = (id: string): string => client.urlOf(id)
 const tabsOf = async (id: string): Promise<number> => (await client.view(id)).tabs
+/** How many tabs of the app hold the diagram in a tab behind the one in front, as the server counts them. */
+const behindOf = async (id: string): Promise<number | undefined> => (await client.view(id)).behind
+
+/** A page of the app that has `front` in front and tells the server that it holds `behind` in tabs behind it, as the app's page does. */
+async function pageHolding(front: string, behind: string[], label = 'browser-page01'): Promise<Follower> {
+  const tab = await follow(server.url, front, label)
+  const headers = { 'Content-Type': 'application/json', Origin: server.url, [`${TECH.header.read[0]}client`]: label }
+  const said = await fetch(`${server.url}/api/tabs/behind`, { method: 'PUT', headers, body: JSON.stringify(behind) })
+  expect(said.status).toBe(200)
+  return tab
+}
 
 describe('opening a diagram that the app serves', () => {
   it('starts the browser once where no tab has the diagram open', async () => {
@@ -99,6 +112,31 @@ describe('opening a diagram that the app serves', () => {
   })
 })
 
+describe('opening a diagram that the open app holds in a tab behind the one in front', () => {
+  it('starts no browser where no tab has it in front, and says to click its tab; it starts one again once that page is closed', async () => {
+    const browser = recorder()
+    const page = await pageHolding('checkout', ['billing'])
+    expect(await openOnce(client, 'billing', address('billing'), browser.open)).toEqual({ opened: false, tabs: 0, behind: 1, said: 'Already in the open app, as a tab behind the one in front: click its tab to see it.' })
+    expect(browser.handed).toEqual([])
+    page.close()
+    await vi.waitFor(async () => expect([await tabsOf('checkout'), await behindOf('billing')]).toEqual([0, 0]), SLOW_RUNNER)
+    expect(await openOnce(client, 'billing', address('billing'), browser.open)).toEqual({ opened: true, tabs: 0 })
+    expect(browser.handed).toEqual([address('billing')])
+  })
+
+  it('says that a tab has it open where one tab has it in front, whatever stands behind, with both numbers', async () => {
+    const browser = recorder()
+    const pages = [await pageHolding('billing', [], 'browser-page01'), await pageHolding('checkout', ['billing'], 'browser-page02')]
+    try {
+      expect(await openOnce(client, 'billing', address('billing'), browser.open)).toEqual({ opened: false, tabs: 1, behind: 1, said: ALREADY_OPEN })
+      expect(browser.handed).toEqual([])
+    } finally {
+      for (const page of pages) page.close()
+      await vi.waitFor(async () => expect([await tabsOf('billing'), await tabsOf('checkout'), await behindOf('billing')]).toEqual([0, 0, 0]), SLOW_RUNNER)
+    }
+  })
+})
+
 /** Something at an address of this computer that answers the question about tabs as `answer` does. */
 async function standIn(answer: (res: ServerResponse) => void): Promise<{ client: ArchClient; asked: string[]; server: Server }> {
   const asked: string[] = []
@@ -136,6 +174,24 @@ describe('opening a diagram where the server does not say how many tabs have it 
     }
   })
 
+  it.each([
+    ['says no such number, as an earlier server', json(200, { tabs: 0 })],
+    ['says a number that is no whole number', json(200, { tabs: 0, behind: 1.5 })],
+    ['says a number below zero', json(200, { tabs: 0, behind: -1 })],
+    ['says a number written as text', json(200, { tabs: 0, behind: '1' })],
+  ])('starts the browser where no tab has the diagram in front and the server %s of tabs behind: it is asked once', async (_, answer) => {
+    const browser = recorder()
+    const far = await standIn(answer)
+    try {
+      const url = far.client.urlOf('checkout')
+      expect(await openOnce(far.client, 'checkout', url, browser.open)).toEqual({ opened: true, tabs: 0 })
+      expect(browser.handed).toEqual([url])
+      expect(far.asked).toEqual(['GET /api/diagrams/checkout/ui'])
+    } finally {
+      far.server.close()
+    }
+  })
+
   it('takes a huge number of tabs for tabs', async () => {
     const browser = recorder()
     const far = await standIn(json(200, { tabs: 1e9 }))
@@ -166,6 +222,19 @@ describe.skipIf(NO_OPENER_STAND_IN)('"open" as a person types it, with a stand-i
     // The stand-in keeps what the opener was handed: the one run with no tab, and neither run with a tab.
     await vi.waitFor(async () => expect(await handed()).toEqual([address('checkout')]), SLOW_RUNNER)
     expect((await open(['--json'])).json()).toEqual({ id: 'checkout', server: server.url, url: address('checkout'), opened: true, tabs: 0 })
+  })
+
+  it('prints the address and that the open app holds the diagram in a tab behind the one in front, and hands the opener nothing', async () => {
+    const before = await handed()
+    const page = await pageHolding('billing', ['checkout'])
+    try {
+      expect(await open()).toMatchObject({ code: EXIT.ok, out: `${address('checkout')}\n${IN_A_TAB_BEHIND}`, err: '' })
+      expect((await open(['--json'])).json()).toEqual({ id: 'checkout', server: server.url, url: address('checkout'), opened: false, tabs: 0, behind: 1 })
+      expect(await handed()).toEqual(before)
+    } finally {
+      page.close()
+      await vi.waitFor(async () => expect([await tabsOf('billing'), await behindOf('checkout')]).toEqual([0, 0]), SLOW_RUNNER)
+    }
   })
 
   it('leaves the tab its view: with --view the address carries the view and the tab is sent nothing', async () => {

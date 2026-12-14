@@ -39,6 +39,7 @@ import { hasLoad } from '../src/model/factory'
 import type { ArchDocument } from '../src/model/types'
 import { isMark } from '../src/model/formatMarks'
 import { documentAnswered } from '../src/model/validate'
+import { MAX_TABS } from '../src/docTabs/tabs'
 import { NAME } from '../src/name.mjs'
 import { createAgentService } from './agent'
 import { noAgents } from './agent/none'
@@ -59,7 +60,7 @@ import { Exporter, ExportError, followedOn, noStepThere, stagedRun, stepsOn } fr
 import type { ExportRequestOptions, StagedRun } from './render'
 import { readRunAsked } from './runs'
 import { hasApp, serveStatic } from './static'
-import { Workspace, WorkspaceError } from './workspace'
+import { isSafeName, Workspace, WorkspaceError } from './workspace'
 import type { ChangeEvent } from './workspace'
 
 /**
@@ -218,14 +219,37 @@ function ifMatch(req: IncomingMessage): number | undefined {
   return Number(match[1])
 }
 
+/** Whether a name that a caller gives itself has the form that a label is held to. */
+const isLabel = (label: string): boolean => /^[\w .:@-]{1,60}$/.test(label)
+
 /** Who is asking, for the change events: the request's label, or `api`. */
 function clientOf(req: IncomingMessage): string {
   const header = sentHeader(req.headers, 'client')
-  return typeof header === 'string' && /^[\w .:@-]{1,60}$/.test(header) ? header : 'api'
+  return typeof header === 'string' && isLabel(header) ? header : 'api'
 }
 
 /** Whether a label is that of a tab of the app: a tab names itself `browser`, or `browser-` and its own id. */
 const ofATab = (label: string | null): boolean => label !== null && label.startsWith('browser')
+
+/**
+ * Whether a browser says that a request comes from a page of the address asked: one of the two headers that a
+ * browser writes stands, and it names that page. A program writes neither, whatever it names itself.
+ */
+const browserSaysOwnPage = (req: IncomingMessage): boolean => (req.headers['sec-fetch-site'] !== undefined || req.headers.origin !== undefined) && fromOwnPage(req)
+
+/** The most that a page sends to say which diagrams stand in its tabs behind the one in front, in bytes: a few ids. */
+const TABS_BEHIND_BODY = 8 * 1024
+
+/**
+ * The diagrams that a page says it holds in tabs behind the one in front: a list of at most as many ids as a
+ * page has tabs, each of the form of an id of the workspace, in a small body. Anything else is refused whole.
+ */
+async function tabsBehindSaid(req: IncomingMessage): Promise<ReadonlySet<string>> {
+  const list = await readJson(req, TABS_BEHIND_BODY).catch(() => undefined)
+  const ids = Array.isArray(list) && list.length <= MAX_TABS ? list.filter((id): id is string => typeof id === 'string' && isSafeName(id)) : []
+  if (!Array.isArray(list) || ids.length !== list.length) throw new HttpError(400, `Send a list of at most ${MAX_TABS} ids of diagrams of the workspace.`)
+  return new Set(ids)
+}
 
 /**
  * Whether a change is a diagram that an agent made: one that the workspace gained under a label that is neither
@@ -362,10 +386,18 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
   const streams = new Set<ServerResponse>()
   /** The streams that are told who is at work: those that the app's own page or a program opened, as the routes under /api/agent answer. */
   const agentStreams = new Set<ServerResponse>()
-  /** The streams that a tab of the app follows: those of a diagram and that of the workspace alike. */
-  const tabStreams = new Set<ServerResponse>()
-  /** How many tabs of the app are told of a diagram that is made under the label `by`: every tab that follows a stream, and none where no agent made it. */
-  const tabsTold = (by: string): number => (madeByAgent({ kind: 'created', by }) ? tabStreams.size : 0)
+  /**
+   * The tabs of the app that hear of a new diagram, by their labels, each with its streams that stand (those of
+   * a diagram and that of the workspace alike) and with the workspace diagrams that its page says it holds in
+   * tabs behind the one in front. A stream counts where it names itself a tab and its browser says that it
+   * comes from a page of the address asked. One page is one tab, however many streams it follows, and it is
+   * forgotten with what it said when its last stream closes. Nothing of it is saved or sent to anyone.
+   */
+  const toldTabs = new Map<string, { streams: Set<ServerResponse>; behind: ReadonlySet<string> }>()
+  /** How many tabs of the app are told of a diagram that is made under the label `by`: every such tab, and none where no agent made it. */
+  const tabsTold = (by: string): number => (madeByAgent({ kind: 'created', by }) ? toldTabs.size : 0)
+  /** How many tabs of the app hold the diagram `id` in a tab behind the one in front. */
+  const heldBehind = (id: string): number => [...toldTabs.values()].filter((tab) => tab.behind.has(id)).length
   /**
    * The view side of a diagram (docs/api.md, "The view"): who is following its event stream, and what the tab
    * that reported last says its person is looking at. Nothing here is saved: it describes open tabs.
@@ -463,19 +495,27 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
     })
     // A tab of the app says who it is (`?client=browser-…`); it is sent the view actions meant for its diagram.
     const follower = { tab: ofATab(client), send: write, waiting: () => res.writableLength }
+    // And it counts as a tab that hears of a new diagram where its browser says so too: under its label, which is the key.
     if (id !== null) followers.set(id, (followers.get(id) ?? new Set()).add(follower))
     // Proxies drop connections that stay silent.
     const beat = setInterval(() => res.write(': keep-alive\n\n'), 20_000)
     beat.unref()
     streams.add(res)
     if (hearsAgents) agentStreams.add(res)
-    if (follower.tab) tabStreams.add(res)
+    const told = follower.tab && client !== null && isLabel(client) && browserSaysOwnPage(req) ? client : null
+    if (told !== null) {
+      if (!toldTabs.has(told)) toldTabs.set(told, { streams: new Set(), behind: new Set() })
+      toldTabs.get(told)?.streams.add(res)
+    }
     req.on('close', () => {
       stop()
       clearInterval(beat)
       streams.delete(res)
       agentStreams.delete(res)
-      tabStreams.delete(res)
+      if (told !== null) {
+        toldTabs.get(told)?.streams.delete(res)
+        if (toldTabs.get(told)?.streams.size === 0) toldTabs.delete(told)
+      }
       if (id === null) return
       followers.get(id)?.delete(follower)
       if (followers.get(id)?.size === 0) followers.delete(id)
@@ -525,6 +565,15 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
     if (first === 'events' && parts.length === 1) {
       allow('GET')
       return events(req, res, null, null, query.get('client'))
+    }
+    if (first === 'tabs' && id === 'behind' && parts.length === 2) {
+      allow('PUT')
+      // The app's own page says it, by the address that its browser names: a program has no tabs to speak of.
+      if (req.headers.origin === undefined || !fromOwnPage(req)) throw new HttpError(403, `Only the ${NAME.display} app that this server serves says which diagrams its tabs hold.`)
+      const tab = toldTabs.get(clientOf(req))
+      if (tab === undefined) throw new HttpError(409, 'No tab of the app follows this server under that name.')
+      tab.behind = await tabsBehindSaid(req)
+      return send(res, 200, { ok: true })
     }
     if (first !== 'diagrams' || parts.length > 3) throw new HttpError(404, `There is no ${method} /api/${parts.join('/')}. See docs/api.md for the endpoints.`)
 
@@ -704,6 +753,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
           id,
           revision: stored.revision,
           tabs: tabsOn(id),
+          behind: heldBehind(id),
           view: held?.view ?? null,
           at: held?.at ?? null,
           text: `${describeView(held?.view ?? null, stored.document)}${held ? keptOfSaid(tabsOn(id)) : ''}`,

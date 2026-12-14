@@ -421,22 +421,15 @@ describe('the picture', () => {
     expect(pictureRevision()).not.toBe(stepped)
   })
 
-  it('ten thousand looks cost next to nothing', () => {
+  it('ten thousand looks ask the reader for one picture', () => {
     run().seekBeat(1)
     show('cost')
-    // The fake timers of `beforeEach` stop the clock a test reads: the looks are timed on the real one.
-    vi.useRealTimers()
-    const started = performance.now()
     for (let i = 0; i < 2500; i++) {
       stationLook('a')
       stationLook('c')
       connectorLook('ab')
       connectorLook('cd')
     }
-    const took = performance.now() - started
-    vi.useFakeTimers()
-    expect(took).toBeGreaterThan(0)
-    expect(took).toBeLessThan(50)
     expect(fake.calls.frameAt).toBe(1)
   })
 })

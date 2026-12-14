@@ -7,7 +7,7 @@ import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { ArchClient } from '../cli/client'
-import { ALREADY_OPEN } from '../cli/openOnce'
+import { ALREADY_OPEN, IN_A_TAB_BEHIND } from '../cli/openOnce'
 import { OPS } from '../cli/vocabulary'
 import { startServer } from '../server'
 import { follow } from '../server/testing/follow'
@@ -736,6 +736,19 @@ describe('reading, exporting and opening', () => {
     await vi.waitFor(async () => expect((await app.view('agent-flow')).tabs).toBe(0), SLOW_RUNNER)
     expect((await call('open_in_browser', { id: 'agent-flow' })).text).toBe(`${address}\nOpened in the browser.`)
     expect(launched.slice(before)).toEqual([address])
+  })
+
+  it('open_in_browser opens no browser for a diagram that the open app holds in a tab behind the one in front, and says to click its tab', async () => {
+    const [address] = (await call('open_in_browser', { id: 'agent-flow', launch: false })).text.split('\n')
+    const before = launched.length
+    const asked = vi.spyOn(ArchClient.prototype, 'view').mockResolvedValue({ id: 'agent-flow', revision: 1, tabs: 0, behind: 1, view: null, at: null, text: '' })
+    try {
+      expect((await call('open_in_browser', { id: 'agent-flow' })).text).toBe(`${address}\n${IN_A_TAB_BEHIND}`)
+      expect(asked).toHaveBeenCalledTimes(1)
+      expect(launched).toHaveLength(before)
+    } finally {
+      asked.mockRestore()
+    }
   })
 
   it('delete_diagram removes the file', async () => {

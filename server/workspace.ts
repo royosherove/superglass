@@ -142,7 +142,7 @@ export function slugify(name: string): string {
 }
 
 /** True for a name that is safe to use as a file name inside the workspace folder. */
-function isSafeName(id: string): boolean {
+export function isSafeName(id: string): boolean {
   // oxlint-disable-next-line no-control-regex -- control characters are exactly what a file name must not hold
   return id.length > 0 && id.length <= LONGEST_FOUND_ID && !id.startsWith('.') && !/[\\/\u0000-\u001f]/.test(id) && path.basename(id) === id
 }

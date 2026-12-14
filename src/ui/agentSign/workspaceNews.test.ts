@@ -13,12 +13,14 @@ const NOW = 1_700_000_000_000
 
 class Stream implements Heard {
   closed = false
+  readyState = 1
   private readonly heard = new Map<string, ((event: Event) => void)[]>()
   addEventListener(type: string, listener: (event: Event) => void): void {
     this.heard.set(type, [...(this.heard.get(type) ?? []), listener])
   }
   close(): void {
     this.closed = true
+    this.readyState = 2
   }
   says(type: string, data = ''): void {
     for (const listener of this.heard.get(type) ?? []) listener(new MessageEvent(type, { data }))

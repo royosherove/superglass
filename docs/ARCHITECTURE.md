@@ -267,7 +267,10 @@ Read `src/model/types.ts` first: it is the vocabulary of the whole app.
   extrusion, the outline stroke, connector anchoring and the 2D exporters all use it.
 - Connector routes: `geometry/routing.ts` → `getRoutes(doc): Map<edgeId, RoutedEdge>` (memoised per document
   object) and `routeEdge(doc, edge)`. `RoutedEdge` is defined in `geometry/routeTypes.ts`. Scene, simulation and
-  exporters all use the same routes.
+  exporters all use the same routes. While shapes are dragged, the route of a connector whose two shapes move
+  together is moved with them, no further than a millionth of a unit from the route worked out again
+  (`dragOfShapes`); when the drag ends the routes are worked out again. Exporters and the API ask `exactRoutes`,
+  which never returns a moved route.
 
 ### Stores
 
@@ -788,6 +791,12 @@ The flat exports (`src/export/flat/*`, shared by SVG, PDF and PowerPoint):
   `src/geometry/shownStretch.ts`); `connectorSvg` and `addConnector` draw the pieces in its place, through
   `piecesOf` of `halfShown.ts`, which reads each piece through the connector as it stands; it lies with its
   shown end's layer, is `crossLayer`, and the page grows for it (`connectorBox`).
+- **Upright connectors, the exports.** A connector between two shapes on two layers that leaves no line seen from
+  above (it runs straight up or down, or its line lies under both shapes) is laid by `buildFlatDiagram` as a short
+  line at the upper shape that ends at the name of the other shape's layer (`uprightMark` of
+  `src/export/flat/build.ts`). `FlatConnector.upright` says so; every exporter draws it as any connector with its
+  label. The pages of single layers leave it out with every connector between two layers, and the small pictures
+  of diagrams leave it out.
 - **Loops, the exports.** `buildFlatDiagram` asks `flatHomeLoops` of `src/export/flat/homeLoops.ts` for the loops of
   the page: it asks `layoutHomeLoops` with the shapes that the page draws and, for each loop that is laid and has
   something to draw, `drawnHomeLoop` of `src/scene/homeLoops/drawn.ts` with the page's colour, the function that the
@@ -944,7 +953,10 @@ Exports in the AI factory interface (§4.20):
   every answer has come. A diagram that an agent makes in the workspace while the app is open gets a tab at the
   end of the strip, behind the one in front (`src/ui/docTabs/made.ts`, told by the news `made` of the event
   streams). At most four such tabs stand that nobody has visited or closed, and the last free place of the
-  strip is never taken. An example opened by its link and a tutorial's practice are not told of, and nothing
+  strip is never taken. The page tells the server which workspace diagrams stand in its tabs behind the one in
+  front (`workspaceBehind` of `src/ui/docTabs/behind.ts`, sent by `sayTabsBehind` of `src/remote/sync.ts`):
+  when that changes and when a stream of its own says hello, and the server counts them as `behind` in the
+  view of each. An example opened by its link and a tutorial's practice are not told of, and nothing
   stands again there. A right click on a tab, or the menu key with the keyboard on it, opens the tab's menu
   (`tabMenu.ts`). "Duplicate tab" copies the whole document of a tab under a new id before anything keeps it
   (`duplicateOf` of `src/docTabs/duplicate.ts`), opens the copy by the same road as every opening that asks for

@@ -883,3 +883,49 @@ for (const [ui, shell] of [
     }
   })
 }
+
+test('with the app’s own server: a workspace diagram in a tab behind the one in front is counted as held behind and the one in front is not; brought to the front, closed and after a reload the count follows', async ({ page, request }) => {
+  test.skip(!(await serverIsBehind(request)), 'The app’s own server is not behind this page: it is the one that counts the tabs.')
+  const tag = `${Date.now().toString(36)}${Math.floor(Math.random() * 1e6).toString(36)}`
+  const plan = await inWorkspace(request, `Plan ${tag}`)
+  const map = await inWorkspace(request, `Map ${tag}`)
+  /** How many tabs of the app have each of the two in front and how many hold it behind, as the server counts them: the plan, then the map. */
+  const counted = () =>
+    Promise.all(
+      [plan, map].map(async ({ id }) => {
+        const { tabs, behind } = (await (await request.get(`/api/diagrams/${id}/ui`)).json()) as { tabs: number; behind: number }
+        return { tabs, behind }
+      }),
+    )
+  const [IN_FRONT, BEHIND, NOWHERE] = [
+    { tabs: 1, behind: 0 },
+    { tabs: 0, behind: 1 },
+    { tabs: 0, behind: 0 },
+  ]
+  try {
+    // Each was open in this browser once, so each has its row of the recent diagrams.
+    await openApp(page, `doc=${map.id}`)
+    await expect.poll(() => tabs(page)).toEqual([`${map.name}*`])
+    const errors = await openApp(page, `doc=${plan.id}`)
+    await expect.poll(() => tabs(page)).toEqual([`${plan.name}*`])
+    await expect.poll(counted).toEqual([IN_FRONT, NOWHERE])
+    // The map is opened beside the plan: the plan goes behind.
+    await pressRecentRow(page, false, map.name)
+    await expect.poll(() => tabs(page)).toEqual([plan.name, `${map.name}*`])
+    await expect.poll(counted).toEqual([BEHIND, IN_FRONT])
+    await goTo(page, plan.name)
+    await expect.poll(counted).toEqual([IN_FRONT, BEHIND])
+    await reloadPage(page)
+    await expect.poll(() => tabs(page)).toEqual([`${plan.name}*`, map.name])
+    await expect.poll(counted).toEqual([IN_FRONT, BEHIND])
+    // The tab behind is closed: its diagram is in no tab.
+    await page.locator('.doc-tabs__tab').nth(1).locator('.doc-tabs__close').click()
+    await expect.poll(() => tabs(page)).toEqual([`${plan.name}*`])
+    await expect.poll(counted).toEqual([IN_FRONT, NOWHERE])
+    expect(errors).toEqual([])
+    await page.close()
+    await expect.poll(counted).toEqual([NOWHERE, NOWHERE])
+  } finally {
+    for (const each of [plan, map]) await request.delete(`/api/diagrams/${each.id}`).catch(() => null)
+  }
+})

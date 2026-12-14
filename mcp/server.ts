@@ -1621,7 +1621,7 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
     {
       title: 'Open in the app',
       description:
-        `Get the address of the ${NAME.display} app showing a diagram, and open it in the user's browser so they can watch and edit: what you change appears there as you change it. Where a tab already has the diagram open, no second one is opened and the answer says so. Tell the user the address. Set "launch" to false to get the address without opening a browser.`,
+        `Get the address of the ${NAME.display} app showing a diagram, and open it in the user's browser so they can watch and edit: what you change appears there as you change it. Where the open app already has the diagram, in the tab in front or in a tab behind it, no second browser tab is opened and the answer says so. Tell the user the address. Set "launch" to false to get the address without opening a browser.`,
       inputSchema: z.strictObject({
         id: diagramId,
         view: z.enum(['2d', '3d']).optional().describe('Open in the 2D or the 3D view. Default: the app\'s own.'),

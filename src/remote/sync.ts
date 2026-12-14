@@ -22,6 +22,8 @@ import { beforeGesture, HISTORY_LIMIT, historyStep, keptNow, useDoc } from '../s
 import { noteOutsideChange } from '../store/flags'
 import { useUI } from '../store/uiStore'
 import { agentsNews, agentsNewsLost } from '../ui/agentSign/news'
+import { workspaceBehind } from '../ui/docTabs/behind'
+import { useDocTabs } from '../ui/docTabs/store'
 import { listed } from '../ui/wrap/words'
 import { GLIDE_MAX_SHAPES, GLIDE_MS, glideFrame, movedShapes, openAlong, settled } from './glide'
 import { FREE_HAND, shapeInHand, stageInHand, waitsForHand, whenHandFree } from './hand'
@@ -266,6 +268,31 @@ const savedRepaired = (warnings: readonly string[]): string => `Saved.${repairNo
 export const clientId = `browser-${Math.random().toString(36).slice(2, 8)}`
 /** How many times this tab has linked to a workspace diagram: each link has a name of its own (`Session.name`). */
 let links = 0
+
+/** What a stream of events says of itself while it stands (`readyState`), as the browser counts it. */
+const STREAM_STANDS = 1
+/** The stream of this page that said hello last, and what the page has told the server of its tabs behind since then. */
+let toldBehind: { stream: { readonly readyState: number }; said: string } | null = null
+
+/**
+ * Tells the server which diagrams of the workspace stand in this page's tabs behind the one in front, so that a
+ * command which opens one of them from outside starts no second browser tab. `hello`: a stream of this page that
+ * has just said hello. The server keeps what a page said only while a stream of that page stands, so from a hello
+ * on nothing counts as said. It is said while that stream stands and where the set differs from what was said
+ * last: an empty set is never the first thing said, and a page that follows no stream says nothing. One short
+ * request: nothing waits for its answer, and an answer that is no yes is not asked again.
+ */
+export function sayTabsBehind(hello?: { readonly readyState: number }): void {
+  if (hello) toldBehind = { stream: hello, said: '[]' }
+  if (toldBehind?.stream.readyState !== STREAM_STANDS) return
+  const body = JSON.stringify(workspaceBehind())
+  if (body === toldBehind.said) return
+  toldBehind.said = body
+  fetch('/api/tabs/behind', { method: 'PUT', headers: { 'Content-Type': 'application/json', ...headersSaying({ client: clientId }) }, body }).catch(() => undefined)
+}
+
+// A change of the tabs is looked at once its step is whole: a diagram that goes behind takes its link, and so its stream, with it.
+useDocTabs.subscribe(() => queueMicrotask(() => sayTabsBehind()))
 
 interface ServerDiagram {
   document: unknown
@@ -890,9 +917,10 @@ class Session {
         this.outside = { by: null }
         void this.reload(null)
       }
-      // The server keeps the view only while a tab is listening: tell it afresh.
+      // The server keeps the view only while a tab is listening: tell it afresh, and with it the tabs behind.
       this.reported = ''
       this.reportView()
+      sayTabsBehind(events)
     })
     events.addEventListener('ui', (event) => {
       let actions: unknown

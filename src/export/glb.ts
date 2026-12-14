@@ -8,7 +8,7 @@ import { modelMesh, solidMesh } from './glbModel'
 import { modelsInHand } from './modelsInHand'
 import type { ModelsInHand } from './modelsInHand'
 import type { Artwork } from '../art'
-import { getRoutes } from '../geometry/routing'
+import { exactRoutes } from '../geometry/routing'
 import type { RoutedEdge } from '../geometry/routeTypes'
 import { artworkParts, kindHasBody, nodeParts, topFaceInset } from '../geometry/shapes3d'
 import type { ArtworkParts, NodeParts } from '../geometry/shapes3d'
@@ -1020,7 +1020,7 @@ export function buildModel(
     root.add(group)
   }
 
-  const routes = getRoutes(doc)
+  const routes = exactRoutes(doc)
   const sheetHeights = layers.map((layer) => layerElevation(doc, layer.id))
   const connectors = new THREE.Group()
   connectors.name = 'Connectors'

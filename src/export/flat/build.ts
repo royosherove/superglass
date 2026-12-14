@@ -4,7 +4,7 @@ import { drawnHere } from '../../art/drawn'
 import type { Hears } from '../../art/drawn'
 import { bodyPicture } from './solid'
 import { nodeFootprint, pointInOutline } from '../../geometry/outline'
-import { getRoutes } from '../../geometry/routing'
+import { exactRoutes } from '../../geometry/routing'
 import type { RoutedEdge } from '../../geometry/routeTypes'
 import { zoneWallStrength } from '../../geometry/zoneWall'
 import { inkFor, isHexColor, luminance, mix, parseHex, resolveEdgeColor, resolveStroke, resolveTextColor, toHex } from '../../model/colors'
@@ -89,8 +89,28 @@ export const DEFAULT_PADDING = 40
  */
 const EDGE_LABEL = { maxWidth: 180, padX: 4, padY: 1.5, radius: 3, plateOpacity: 0.9 }
 
-/** A path shorter than this, seen from above, has nothing to draw (a riser between two stacked shapes). */
+/**
+ * A path shorter than this, seen from above, is no line: a connector between two layers is then a short line at
+ * its upper shape (`uprightMark`); one within a layer is left out.
+ */
 const MIN_VISIBLE_LENGTH = 1
+
+/**
+ * The short line of a connector between two layers that has no line seen from above (`uprightMark`): how much
+ * bare line shows beside its line ends, how far its label stands from its free end, and the sides on which it
+ * may leave its shape, in the order they are tried: north, west, east, south. Most connectors leave a shape to
+ * the east and reach one from the west, and a name often stands under its shape.
+ */
+const UPRIGHT = {
+  bareLine: 28,
+  labelGap: 4,
+  sides: [
+    { x: 0, y: -1 },
+    { x: -1, y: 0 },
+    { x: 1, y: 0 },
+    { x: 0, y: 1 },
+  ] as readonly Pt[],
+}
 
 /** Chip colour for a layer whose own colour is unusable. */
 const FALLBACK_LAYER_COLOR: Color = '#8a94a6'
@@ -423,6 +443,32 @@ function lineLabel(text: string, anchor: Pt, color: Color, inkBackground: Color,
   }
 }
 
+/** What a connector is called and how its line looks, whatever its points are. */
+function connectorLook(edge: EdgeItem, source: NodeItem, target: NodeItem, inkBackground: Color): Omit<FlatConnector, 'points' | 'label'> {
+  return {
+    id: edge.id,
+    name: `${displayName(source.label, KINDS[source.kind].name)} to ${displayName(target.label, KINDS[target.kind].name)}`,
+    sourceId: source.id,
+    targetId: target.id,
+    crossLayer: source.layerId !== target.layerId,
+    color: resolveEdgeColor(edge, inkBackground),
+    width: edge.style.width,
+    dash: edge.style.dash,
+    opacity: edge.style.opacity,
+    startHead: edge.style.arrowStart,
+    endHead: edge.style.arrowEnd,
+  }
+}
+
+/**
+ * The label of a connector at a place. It is written in its connector's colour, as on the stage
+ * (scene/edges/look.ts): a see-through connector's is that colour mixed toward the page.
+ */
+function connectorLabel(text: string, anchor: Pt, edge: EdgeItem, inkBackground: Color, fontSize: number): FlatLabel {
+  const color = resolveEdgeColor(edge, inkBackground)
+  return lineLabel(text, anchor, edge.style.opacity >= 1 ? color : mix(inkBackground, color, Math.max(0, edge.style.opacity)), inkBackground, fontSize)
+}
+
 function buildConnector(edge: EdgeItem, source: NodeItem, target: NodeItem, route: RoutedEdge, inkBackground: Color, fontSize: number): FlatConnector | null {
   const drawn = planPolyline(route.samples)
   if (drawn.length < 2 || polylineLength(drawn) < MIN_VISIBLE_LENGTH) return null
@@ -431,36 +477,66 @@ function buildConnector(edge: EdgeItem, source: NodeItem, target: NodeItem, rout
   const points = simplifyPolyline(visible, 0.02)
 
   const text = cleanLabel(edge.label)
-  const color = resolveEdgeColor(edge, inkBackground)
   let label: FlatLabel | null = null
   if (text) {
     const at = { x: route.labelAt.x, y: route.labelAt.z }
     // The router's label spot can fall on a stretch that is hidden inside a shape; then use the visible middle.
     const anchor = distanceToPolyline(at, points) <= 2 ? at : pointAlong(points, polylineLength(points) / 2).point
-    // A label is written in its connector's colour, as on the stage (scene/edges/look.ts): a see-through
-    // connector's is that colour mixed toward the page.
-    label = lineLabel(text, anchor, edge.style.opacity >= 1 ? color : mix(inkBackground, color, Math.max(0, edge.style.opacity)), inkBackground, fontSize)
+    label = connectorLabel(text, anchor, edge, inkBackground, fontSize)
   }
 
   // The sign stands where the stage shows it: on the line as the router drew it, measured from the shape's middle.
   const sign = loopSign(edge, route.samples, source.position, inkBackground)
-  return {
-    id: edge.id,
-    name: `${displayName(source.label, KINDS[source.kind].name)} to ${displayName(target.label, KINDS[target.kind].name)}`,
-    sourceId: source.id,
-    targetId: target.id,
-    crossLayer: source.layerId !== target.layerId,
-    points,
-    color,
-    width: edge.style.width,
-    dash: edge.style.dash,
-    opacity: edge.style.opacity,
-    startHead: edge.style.arrowStart,
-    endHead: edge.style.arrowEnd,
-    ...barFacings(edge.style, source, target, points),
-    label,
-    ...(sign && { sign }),
+  return { ...connectorLook(edge, source, target, inkBackground), points, ...barFacings(edge.style, source, target, points), label, ...(sign && { sign }) }
+}
+
+/** The name of a layer on a page: what the title of the page of that layer says. */
+export function nameOfLayer(layer: Pick<FlatLayer, 'name'>): string {
+  return layer.name || 'Layer'
+}
+
+function boxesMeet(a: Box, b: Box): boolean {
+  return a.minX < b.maxX && b.minX < a.maxX && a.minY < b.maxY && b.minY < a.maxY
+}
+
+/**
+ * A connector between two layers that has no line seen from above, as a short line at `upper`, the one of its
+ * two shapes that is drawn later. The line leaves the outline of that shape and ends in the air, with as much
+ * bare line as `UPRIGHT` says beside its line ends; its points run as the connector runs, so each line end stays
+ * at its own end, and a bar in the air lies against no shape. Where `lower`, the room of the other shape, reaches
+ * farther on that side, the free end stands as far beyond that room: on that shape the line end and the label
+ * would read as its own. Beside the free end stand the connector's label, if it says one, and under it
+ * `layerName`, the layer of the other shape. It leaves on the first side on which nothing is `inTheWay` of it
+ * and its label, and on the first side of all where every side is taken.
+ */
+function uprightMark(
+  edge: EdgeItem,
+  { source, target, upper }: { source: NodeItem; target: NodeItem; upper: NodeItem },
+  lower: Box | undefined,
+  layerName: string,
+  inTheWay: (box: Box) => boolean,
+  inkBackground: Color,
+  fontSize: number,
+): FlatConnector | null {
+  const middle = { x: upper.position.x, y: upper.position.z }
+  const reach = 2 * (upper.size.width + upper.size.depth)
+  const length = UPRIGHT.bareLine + headSize(edge.style.arrowStart, edge.style.width).length + headSize(edge.style.arrowEnd, edge.style.width).length
+  const toward = (way: Pt): FlatConnector | null => {
+    const out = leaveShape([middle, { x: middle.x + way.x * reach, y: middle.y + way.y * reach }], insideOf(upper))?.[0]
+    if (!out) return null
+    const past = lower ? Math.max(0, way.x * ((way.x > 0 ? lower.maxX : lower.minX) - out.x) + way.y * ((way.y > 0 ? lower.maxY : lower.minY) - out.y)) : 0
+    const free = { x: out.x + way.x * (past + length), y: out.y + way.y * (past + length) }
+    const points = upper === source ? [out, free] : [free, out]
+    const { startFacing, endFacing } = barFacings(edge.style, source, target, points)
+    const atShape = upper === source ? startFacing && { startFacing } : endFacing && { endFacing }
+    const label = connectorLabel([cleanLabel(edge.label), layerName].filter(Boolean).join('\n'), free, edge, inkBackground, fontSize)
+    // The block of the label stands beside the free end, clear of the line end.
+    label.x += way.x * (UPRIGHT.labelGap + EDGE_LABEL.padX + label.width / 2)
+    label.y += way.y * (UPRIGHT.labelGap + EDGE_LABEL.padY + label.height / 2)
+    return { ...connectorLook(edge, source, target, inkBackground), upright: true, points, ...atShape, label }
   }
+  const marks = UPRIGHT.sides.map(toward).filter((mark) => mark !== null)
+  return marks.find((mark) => !inTheWay(connectorBox(mark))) ?? marks[0] ?? null
 }
 
 /** Everything the connector draws, as a box in plan coordinates: its line, its heads, its sign and its label. */
@@ -475,6 +551,12 @@ export function connectorBox(connector: FlatConnector): Box {
   box = growBox(box as Box, reach)
   if (connector.sign) box = unionBox(box, signBox(connector.sign))
   return (connector.label ? unionBox(box, labelBlock(connector.label)) : box) as Box
+}
+
+/** What a connector that has a line takes of the page, for a short line (`uprightMark`) to keep off: each stretch of it, and its label. */
+function stretchBoxes(connector: FlatConnector): Box[] {
+  const stretches = connector.points.slice(1).map((p, at) => connectorBox({ ...connector, points: [connector.points[at], p], label: null, sign: undefined }))
+  return connector.label ? [...stretches, labelBlock(connector.label)] : stretches
 }
 
 function pickLayers(doc: ArchDocument, layerIds: readonly ID[] | undefined): Layer[] {
@@ -498,7 +580,8 @@ function toBounds(box: Box | null, padding: number): FlatBounds {
  * Builds the flat diagram for the chosen layers of the diagram that is open: the document's top-level content,
  * which is a sub-diagram's while one is open (the flat diagram then carries that sub-diagram's name).
  * Shapes and connectors come out in drawing order; a connector is included when both its ends are drawn (on
- * included layers and, with "show only" on, among the shapes that are shown) and some of it is visible from above.
+ * included layers and, with "show only" on, among the shapes that are shown) and some of it is visible from above;
+ * one between two layers of which nothing is, is included as a short line at its upper shape (`uprightMark`).
  * On a drawing with a layer hidden, one with exactly one end on a visible layer is included too, as the stretch
  * that fades from the shape that is drawn (./halfShown.ts): it lies with that shape's layer, and the bounds take
  * its stretch in, so that a page shows the fade whole. A page of layers asked for by `layerIds` has none.
@@ -524,6 +607,15 @@ export function buildFlatDiagram(doc: ArchDocument, options: FlatOptions = {}): 
   const shown = shownSet(options.shownNodeIds)
   let box: Box | null = null
 
+  /**
+   * What the short line of an upright connector keeps off: every shape but the zones, which are ground, every
+   * connector that has a line, and every such short line laid before it.
+   */
+  const taken: { box: Box; shapeId?: ID }[] = []
+  /** The room of each of those shapes, without the half of its outline's width that lies outside it. */
+  const rooms = new Map<ID, Box>()
+  /** The short lines, each to be laid: they come after every connector that has a line, to keep off its stretches and its label. */
+  const marks: (() => void)[] = []
   const nodes = new Map<ID, NodeItem>()
   for (const raw of Object.values(doc.nodes)) {
     options.whileWorking?.()
@@ -533,12 +625,17 @@ export function buildFlatDiagram(doc: ArchDocument, options: FlatOptions = {}): 
     nodes.set(node.id, node)
     const shape = buildShape(node, inkBackground, diagrams, bodyPicture(node, doc.files, options.modelPictures), options.tell)
     layer.shapes.push(shape)
-    box = unionBox(box, shapeExtent(shape))
+    const extent = shapeExtent(shape)
+    if (shape.kind !== 'zone') {
+      taken.push({ box: extent, shapeId: shape.id })
+      rooms.set(shape.id, growBox(extent, -shape.strokeWidth / 2))
+    }
+    box = unionBox(box, extent)
   }
   // Zones are backgrounds: they go under everything else on their layer (the sort is stable).
   for (const layer of layers) layer.shapes.sort((a, b) => Number(b.kind === 'zone') - Number(a.kind === 'zone'))
 
-  const routes = getRoutes(doc, options.whileWorking)
+  const routes = exactRoutes(doc, options.whileWorking)
   // The connectors of which one end is on the page, each with that end: the layer of the other is hidden on the
   // drawing. Layers that were asked for stand alone: a line that fades toward a layer nobody hid leads a reader nowhere.
   const halfShown = options.layerIds ? [] : halfShownEdges(doc, (layer) => byId.has(layer.id))
@@ -554,12 +651,13 @@ export function buildFlatDiagram(doc: ArchDocument, options: FlatOptions = {}): 
     const target = nodes.get(edge.target?.nodeId) ?? (shownEnd === 'source' ? standIn(edge.target.nodeId) : undefined)
     const route = routes.get(edge.id)
     if (!source || !target || !route) continue
-    const connector = buildConnector(soundEdge(edge), source, target, route, inkBackground, connectorTextSize(edge, doc.settings))
-    if (!connector) continue
+    const sound = soundEdge(edge)
+    const fontSize = connectorTextSize(edge, doc.settings)
+    const connector = buildConnector(sound, source, target, route, inkBackground, fontSize)
     if (shownEnd) {
       // It lies with the layer of the shape that is drawn. The page grows for it, where the stage's fit does not:
       // a page that is printed or sent shows the fade whole, not a stub that runs into its edge.
-      const fading = fadingFrom(connector, shownEnd, route)
+      const fading = connector && fadingFrom(connector, shownEnd, route)
       if (fading) {
         byId.get((shownEnd === 'source' ? source : target).layerId)?.connectors.push(fading)
         box = unionBox(box, connectorBox(fading))
@@ -568,9 +666,23 @@ export function buildFlatDiagram(doc: ArchDocument, options: FlatOptions = {}): 
     }
     const a = byId.get(source.layerId) as FlatLayer
     const b = byId.get(target.layerId) as FlatLayer
-    ;(a.index >= b.index ? a : b).connectors.push(connector)
-    box = unionBox(box, connectorBox(connector))
+    const sourceOver = a.index >= b.index
+    const over = sourceOver ? a : b
+    const under = sourceOver ? b : a
+    const inTheWay = (mark: Box) => taken.some((other) => other.shapeId !== source.id && other.shapeId !== target.id && boxesMeet(other.box, mark))
+    // Between two layers and nothing of it seen from above: a short line at the shape of the upper layer.
+    const ends = { source, target, upper: sourceOver ? source : target }
+    const lay = (drawn: FlatConnector | null) => {
+      if (!drawn) return
+      if (drawn.upright) taken.push({ box: connectorBox(drawn) })
+      over.connectors.push(drawn)
+      box = unionBox(box, connectorBox(drawn))
+    }
+    if (connector) lay(connector)
+    else if (over !== under) marks.push(() => lay(uprightMark(sound, ends, rooms.get((sourceOver ? target : source).id), nameOfLayer(under), inTheWay, inkBackground, fontSize)))
   }
+  if (marks.length > 0) for (const layer of layers) for (const lined of layer.connectors) taken.push(...stretchBoxes(lined).map((stretch) => ({ box: stretch })))
+  for (const mark of marks) mark()
 
   // The texts of a loop are labels of a line, at the size of the text on a connector that says none of its own.
   const loopLabel: LineLabelMaker = (text, at, color) => lineLabel(cleanLabel(text), at, color, inkBackground, homeLoopTextSize(doc.settings))

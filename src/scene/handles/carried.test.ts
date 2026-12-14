@@ -3,7 +3,7 @@ import { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { RoutedEdge } from '../../geometry/routeTypes'
-import { getRoutes } from '../../geometry/routing'
+import { dragOfShapes, getRoutes } from '../../geometry/routing'
 import { createDocument, createEdge, createNode } from '../../model/defaults'
 import { docAsOf, thereIn } from '../../model/phases'
 import { FIXTURE_PHASES, FIXTURE_TURNED, phasesFixtureTurned } from '../../model/phasesFixture'
@@ -165,6 +165,32 @@ describe('the routes as they are drawn now', () => {
     expect(seen[3]).toBe(getRoutes(doc))
     act(() => carry({ x: 385, y: 12, z: 10 }, { nodeId: 'b', side: 'auto' }))
     expect(seen).toHaveLength(4)
+    act(() => root.unmount())
+  })
+
+  it('a component that asks through the hook is drawn again when a drag of shapes ends, from the routes worked out anew for the same document', () => {
+    globalThis.IS_REACT_ACT_ENVIRONMENT = true
+    const start = drawing()
+    getRoutes(start)
+    const nodes = Object.fromEntries(Object.values(start.nodes).map((node) => [node.id, { ...node, position: { x: node.position.x + 40, z: node.position.z + 20 } }]))
+    const doc: ArchDocument = { ...start, nodes }
+    dragOfShapes.step(doc, start)
+    const seen: Array<ReadonlyMap<ID, RoutedEdge>> = []
+    function Reader() {
+      seen.push(useDrawnRoutes(doc))
+      return null
+    }
+    const root = createRoot(document.createElement('div'))
+    act(() => root.render(createElement(Reader)))
+    expect(seen).toHaveLength(1)
+    // While the drag is held: the routes of before, moved with their shapes.
+    expect(lastOf(seen[0].get('ab')!).x).toBe(lastOf(getRoutes(start).get('ab')!).x + 40)
+
+    act(() => dragOfShapes.end())
+    expect(seen).toHaveLength(2)
+    expect(seen[1]).not.toBe(seen[0])
+    expect(seen[1]).toBe(getRoutes(doc))
+    expect(JSON.stringify([...seen[1]])).toBe(JSON.stringify([...getRoutes(JSON.parse(JSON.stringify(doc)) as ArchDocument)]))
     act(() => root.unmount())
   })
 

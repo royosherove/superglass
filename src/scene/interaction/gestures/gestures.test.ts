@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { registerShapeTheme } from '../../../art'
-import { getRoutes } from '../../../geometry/routing'
+import { getRoutes, MOVED_ROUTE_NEARNESS } from '../../../geometry/routing'
 import { createDocument, createEdge, createLayer, createNode } from '../../../model/defaults'
 import type { NewNodeInput } from '../../../model/defaults'
 import { zoneOfNode } from '../../../model/factory'
@@ -46,6 +46,18 @@ vi.mock('../stage', () => ({
 }))
 // What this browser keeps of a person's pulls is dotsLearned.ts's own to test: here a pull is heard of.
 vi.mock('../view/dotsLearned', () => ({ dotWasPulled: vi.fn() }))
+
+/** How many routes were built: the router measures the line of every route it builds, once. */
+const built = vi.hoisted(() => ({ routes: 0 }))
+
+vi.mock('../../../geometry/path', async (importOriginal) => {
+  const real = await importOriginal<typeof import('../../../geometry/path')>()
+  const measurePath: typeof real.measurePath = (...line) => {
+    built.routes++
+    return real.measurePath(...line)
+  }
+  return { ...real, measurePath }
+})
 
 const NONE: Mods = { shift: false, alt: false, mod: false }
 
@@ -145,6 +157,9 @@ describe('pressing a shape', () => {
     expect(history()).toBe(0)
   })
 })
+
+/** The routes built while a drag is held after another hand removed a shape, added a connector and resized a moved shape: those two connectors of the resized shape, the new one, and two beside the shape that went. */
+const BUILT_BESIDE_ANOTHER_HAND = 5
 
 describe('dragging shapes', () => {
   it('does nothing until the pointer has travelled past the click threshold', () => {
@@ -258,13 +273,77 @@ describe('dragging shapes', () => {
     expect(pos('n20')).toEqual({ x: start.nodes.n20.position.x + 100, z: start.nodes.n20.position.z + 60 })
     expect(now.nodes.n20.size.width).toBe(start.nodes.n20.size.width + 60)
     expect(now.edges.e8.waypoints).toEqual(start.edges.e8.waypoints!.map((w) => ({ x: w.x + 100, z: w.z + 60 })))
+    built.routes = 0
     const kept = getRoutes(now)
     const fresh = getRoutes(JSON.parse(JSON.stringify(now)) as ArchDocument)
     expect([...kept.keys()].sort()).toEqual(Object.keys(now.edges).sort())
     expect(kept.has('added')).toBe(true)
-    for (const [id, route] of kept) expect(JSON.stringify(route), id).toBe(JSON.stringify(fresh.get(id)))
+    // While the drag is held: the connectors of the resized shape and the new one are worked out, the others moved with their shapes.
+    for (const id of ['added', 'e19', 'e20']) expect(JSON.stringify(kept.get(id)), id).toBe(JSON.stringify(fresh.get(id)))
+    for (const [id, route] of kept) {
+      const numbers = (of: typeof route) => [...of.points, ...of.samples, of.labelAt].flatMap((p) => [p.x, p.y, p.z])
+      const other = numbers(fresh.get(id)!)
+      expect(numbers(route).length, id).toBe(other.length)
+      expect(numbers(route).every((value, i) => Math.abs(value - other[i]) <= MOVED_ROUTE_NEARNESS), id).toBe(true)
+    }
+    expect(built.routes - fresh.size).toBe(BUILT_BESIDE_ANOTHER_HAND)
     expect(g.release(at(100, 60))).toBe('done')
+    expect(doc()).toBe(now)
     expect(doc().nodes.n7).toBeUndefined()
+    const after = getRoutes(doc())
+    for (const [id, route] of after) expect(JSON.stringify(route), id).toBe(JSON.stringify(fresh.get(id)))
+  })
+
+  it.each(['the release', 'a drag cut short', 'another hand that ends it'])('after %s the routes are those of the drawing routed afresh, in the document of the last step, one step on', (ending) => {
+    const boxes: NodeSpec[] = Array.from({ length: 60 }, (_, i) => ({ id: `n${i}`, x: (i % 10) * 300, z: Math.floor(i / 10) * 250 }))
+    load(
+      boxes,
+      Array.from({ length: 40 }, (_, i) => [`e${i}`, `n${i}`, `n${i + 1}`]),
+    )
+    select(boxes.map((_, i) => `n${i}`))
+    const before = history()
+    const g = createMoveGesture(press(0, 0), 'n0', null)
+    g.move(at(20, 20))
+    g.move(at(60, 40.5))
+    getRoutes(doc())
+    g.move(at(100, 60.25))
+    const last = doc()
+    const held = getRoutes(last)
+
+    if (ending === 'the release') g.release(at(100, 60.25))
+    else if (ending === 'a drag cut short') g.interrupt()
+    else {
+      useDoc.getState().commit()
+      g.move(at(140, 90))
+    }
+
+    expect(doc()).toBe(last)
+    expect(history()).toBe(before + 1)
+    const now = getRoutes(doc())
+    expect(now).not.toBe(held)
+    const fresh = getRoutes(JSON.parse(JSON.stringify(last)) as ArchDocument)
+    expect(now.size).toBe(40)
+    for (const [id, route] of now) expect(JSON.stringify(route), id).toBe(JSON.stringify(fresh.get(id)))
+  })
+
+  it('after Escape the routes are those of before the drag', () => {
+    const boxes: NodeSpec[] = Array.from({ length: 60 }, (_, i) => ({ id: `n${i}`, x: (i % 10) * 300, z: Math.floor(i / 10) * 250 }))
+    load(
+      boxes,
+      Array.from({ length: 40 }, (_, i) => [`e${i}`, `n${i}`, `n${i + 1}`]),
+    )
+    const start = doc()
+    const before = getRoutes(start)
+    const text = JSON.stringify([...before])
+    select(boxes.map((_, i) => `n${i}`))
+    const g = createMoveGesture(press(0, 0), 'n0', null)
+    g.move(at(20, 20))
+    g.move(at(60, 40))
+    getRoutes(doc())
+    g.cancel()
+    expect(doc()).toBe(start)
+    expect(getRoutes(doc())).toBe(before)
+    expect(JSON.stringify([...getRoutes(doc())])).toBe(text)
   })
 
   it('a finger needs to travel further than a mouse before it drags', () => {

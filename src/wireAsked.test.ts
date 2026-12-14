@@ -24,7 +24,7 @@ const WHO_ASKS = {
   'src/extend/remote.ts': 1,
   'src/extend/workspace.ts': 1,
   'src/remote/files.ts': 2,
-  'src/remote/sync.ts': 3,
+  'src/remote/sync.ts': 4,
   'src/ui/agent/workspace.ts': 1,
   'src/ui/voice/server.ts': 1,
 }
@@ -62,7 +62,7 @@ describe('who writes what the server and its callers say to each other', () => {
     expect(SOURCES.filter(([file, text]) => typedSpellings(file, text).length > 0).map(([file]) => file)).toEqual([])
   })
 
-  it('ten places of the app that send a request say who asks, each through the one maker', () => {
+  it('eleven places of the app that send a request say who asks, each through the one maker', () => {
     const asks = (text: string): number => text.split('headersSaying({ client:').length - 1
     expect(Object.fromEntries(SOURCES.filter(([, text]) => asks(text) > 0).map(([file, text]) => [file, asks(text)]))).toEqual(WHO_ASKS)
   })

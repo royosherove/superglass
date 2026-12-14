@@ -1,7 +1,20 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { createDocument, createEdge, createLayer, createNode } from '../model/defaults'
 import type { AnchorSide, ArchDocument, EdgeItem, EdgeRouting, ID, NodeItem, ShapeKind } from '../model/types'
-import { getRoutes } from './routing'
+import type { RoutedEdge } from './routeTypes'
+import { dragOfShapes, getRoutes, MOVED_ROUTE_NEARNESS } from './routing'
+
+/** How many routes were built: the router measures the line of every route it builds, once. */
+const built = vi.hoisted(() => ({ routes: 0 }))
+
+vi.mock('./path', async (importOriginal) => {
+  const real = await importOriginal<typeof import('./path')>()
+  const measurePath: typeof real.measurePath = (...line) => {
+    built.routes++
+    return real.measurePath(...line)
+  }
+  return { ...real, measurePath }
+})
 
 /**
  * Routes while shapes are dragged: whatever the router keeps from one step of a drag to the next, the routes
@@ -105,6 +118,72 @@ function differing(doc: ArchDocument): ID[] {
   return [...ids].filter((id) => JSON.stringify(kept.get(id)) !== JSON.stringify(fresh.get(id)))
 }
 
+/**
+ * True when a route has the sides and the count of points and samples of another, and no number of it lies
+ * further off than the nearness. With `back`, the other route is first moved back by that much.
+ */
+function near(route: RoutedEdge | undefined, fresh: RoutedEdge | undefined, back = { x: 0, z: 0 }): boolean {
+  if (!route || !fresh) return route === fresh
+  const close = (p: number, q: number) => Math.abs(p - q) <= MOVED_ROUTE_NEARNESS
+  const closeAt = (p: { x: number; y: number; z: number }, q: { x: number; y: number; z: number }) => close(p.x, q.x - back.x) && close(p.y, q.y) && close(p.z, q.z - back.z)
+  const sameWay = (p: { x: number; y: number; z: number }, q: { x: number; y: number; z: number }) => close(p.x, q.x) && close(p.y, q.y) && close(p.z, q.z)
+  return (
+    route.sourceSide === fresh.sourceSide &&
+    route.targetSide === fresh.targetSide &&
+    route.points.length === fresh.points.length &&
+    route.samples.length === fresh.samples.length &&
+    route.points.every((p, i) => closeAt(p, fresh.points[i])) &&
+    route.samples.every((p, i) => closeAt(p, fresh.samples[i])) &&
+    closeAt(route.labelAt, fresh.labelAt) &&
+    close(route.length, fresh.length) &&
+    [0, 0.3, 1].every((t) => closeAt(route.pointAt(t), fresh.pointAt(t)) && sameWay(route.tangentAt(t), fresh.tangentAt(t)))
+  )
+}
+
+/** The connectors whose route in a step of a drag lies further from the route of the drawing read afresh than the nearness. */
+function farOff(doc: ArchDocument): ID[] {
+  const kept = getRoutes(doc)
+  const fresh = getRoutes(afresh(doc))
+  const ids = new Set([...kept.keys(), ...fresh.keys()])
+  return [...ids].filter((id) => !near(kept.get(id), fresh.get(id)))
+}
+
+/**
+ * True when the route is the one the router gives for the same drawing, read afresh, at one of these other
+ * places. Where two answers are as good as each other the last digit of a sum decides (which of two ends
+ * stands left on a side, whether a curve is drawn through one sample more), so the same drawing a step
+ * further on may get the other answer; a route that moves keeps the answer it had.
+ */
+function answeredElsewhere(doc: ArchDocument, id: ID, places: ReadonlyArray<{ x: number; z: number }>): boolean {
+  const route = getRoutes(doc).get(id)
+  return places.some((by) => near(route, getRoutes(afresh(stepped(doc, doc, new Set(Object.keys(doc.nodes)), by))).get(id), by))
+}
+
+/** The same drawing with every shape a few hundred-thousandths off its place. */
+function withFiveDecimals(doc: ArchDocument, random: () => number): ArchDocument {
+  const nodes = { ...doc.nodes }
+  for (const node of Object.values(doc.nodes)) {
+    nodes[node.id] = { ...node, position: { x: node.position.x + Math.round(random() * 99) / 100000, z: node.position.z + Math.round(random() * 99) / 100000 } }
+  }
+  return { ...doc, nodes }
+}
+
+/** `count` shapes in a grid wide enough that no route comes near a shape of another pair, each joined to the next: the three kinds in turn, every other one through two bend points. */
+function grid(count: number, columns: number): ArchDocument {
+  const doc = createDocument('grid')
+  const layerId = doc.layers[0].id
+  const routings: EdgeRouting[] = ['orthogonal', 'straight', 'curved']
+  for (let i = 0; i < count; i++) {
+    doc.nodes[`g${i}`] = createNode({ id: `g${i}`, layerId, x: (i % columns) * 400, z: Math.floor(i / columns) * 300, label: '' })
+  }
+  for (let i = 0; i + 1 < count; i++) {
+    const { x, z } = doc.nodes[`g${i}`].position
+    const bends = i % 2 === 0 && (i + 1) % columns !== 0 ? [{ x: x + 150, z: z - 90 }, { x: x + 250, z: z - 90 }] : []
+    doc.edges[`c${i}`] = createEdge({ id: `c${i}`, source: `g${i}`, target: `g${i + 1}`, routing: routings[i % 3], waypoints: bends })
+  }
+  return doc
+}
+
 describe('routes while shapes are dragged', () => {
   it('after every step of a drag the routes are those of the same drawing routed afresh', () => {
     const random = seeded(SEED)
@@ -133,5 +212,81 @@ describe('routes while shapes are dragged', () => {
     }
     expect(routed).toBeGreaterThan(20000)
     expect(wrong).toEqual([])
+  })
+
+  it('while shapes are dragged a route that moves with its two shapes is within a millionth of the route worked out afresh, and after the drag it is that route', () => {
+    const random = seeded(SEED)
+    const wrong: string[] = []
+    let routed = 0
+    let elsewhere = 0
+    for (let made = 0; made < DRAWINGS; made++) {
+      const drawn = drawing(random)
+      const start = made % 5 === 4 ? withFiveDecimals(drawn, random) : drawn
+      const ids = Object.keys(start.nodes)
+      const drags: Array<[string, ID[], number]> = [
+        // One long drag: what is moved at a step must not add up.
+        ['all', ids, made === 0 ? 320 : 3],
+        ['a half', ids.filter((_, i) => i % 2 === 0), 3],
+        ['one', [ids[Math.floor(random() * ids.length)]], 3],
+        ['one layer', ids.filter((id) => start.nodes[id].layerId === start.layers[0].id), 3],
+      ]
+      getRoutes(start)
+      for (const [name, moved, steps] of drags) {
+        const moving = new Set(moved)
+        let now = start
+        for (let step = 1; step <= steps; step++) {
+          const by = { x: third(step * 37.5 + random() * 40 - 20), z: third(step * -23.125 + random() * 40 - 20) }
+          const next = stepped(now, start, moving, by)
+          dragOfShapes.step(next, now)
+          now = next
+          const far = farOff(now)
+          routed += Object.keys(now.edges).length
+          // Back where the drag began, and a few places more.
+          const places = [{ x: -by.x, z: -by.z }, { x: 1, z: 0 }, { x: 0, z: 1 }, { x: -64.125, z: 32.5 }, { x: 0.001, z: -0.001 }, { x: 1000, z: 1000 }]
+          const ids = far.filter((id) => !answeredElsewhere(now, id, places))
+          elsewhere += far.length - ids.length
+          if (ids.length > 0) wrong.push(`seed ${SEED}, drawing ${made}, a drag of ${name}, step ${step}: ${ids.join(' ')}`)
+        }
+        dragOfShapes.end()
+        const ids = differing(now)
+        if (ids.length > 0) wrong.push(`seed ${SEED}, drawing ${made}, after a drag of ${name}: ${ids.join(' ')}`)
+      }
+    }
+    expect(routed).toBeGreaterThan(20000)
+    expect(wrong).toEqual([])
+    // The routes that are the router's answer at another place: under one in a thousand.
+    expect(elsewhere, `${elsewhere} of ${routed}`).toBeLessThan(routed / 1000)
+  })
+
+  it('in a drag of all shapes no route is built at a step, in a drag of a half only those with one end at rest, and each that moved once when the drag ends', () => {
+    const edges = Object.values(grid(300, 20).edges)
+    const builtIn = (routing: () => void): number => {
+      built.routes = 0
+      routing()
+      return built.routes
+    }
+    const drag = (moving: ReadonlySet<ID>): { steps: number[]; end: number } => {
+      const start = grid(300, 20)
+      getRoutes(start)
+      let now = start
+      const steps = [1, 2, 3].map((step) => {
+        const next = stepped(now, start, moving, { x: step * -37.5, z: step * -23.125 })
+        dragOfShapes.step(next, now)
+        now = next
+        return builtIn(() => getRoutes(now))
+      })
+      dragOfShapes.end()
+      return { steps, end: builtIn(() => getRoutes(now)) }
+    }
+
+    const ids = Array.from({ length: 300 }, (_, i) => `g${i}`)
+    expect(drag(new Set(ids))).toEqual({ steps: [0, 0, 0], end: edges.length })
+
+    // The left half of the grid, away from the rest.
+    const half = new Set(ids.filter((_, i) => i % 20 < 10))
+    const between = edges.filter((edge) => half.has(edge.source.nodeId) !== half.has(edge.target.nodeId)).length
+    const within = edges.filter((edge) => half.has(edge.source.nodeId) && half.has(edge.target.nodeId)).length
+    expect(between).toBeGreaterThan(20)
+    expect(drag(half)).toEqual({ steps: [between, between, between], end: within })
   })
 })

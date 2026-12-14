@@ -1,7 +1,7 @@
 import { layoutHomeLoops } from '../geometry/homeLoopLayout'
 import type { LaidHomeLoop } from '../geometry/homeLoopLayout'
 import { loopPlaces } from '../geometry/loops'
-import { getRoutes, routeEdge, ROUTE_METRICS } from '../geometry/routing'
+import { exactRoutes, routeEdge, ROUTE_METRICS } from '../geometry/routing'
 import { planLength, runsRound, selfCrossings, turningCorners, turnsBack } from '../geometry/selfCross'
 import { KINDS, nodeLabelPlacement } from '../model/defaults'
 import { allNodes, flattenToRoot } from '../model/diagrams'
@@ -395,7 +395,7 @@ function checkOpen(doc: ArchDocument, diagram: ID | undefined): Finding[] {
     if (tight) add('tight-label', tightLabelWords(node, tight), [node.id])
   }
 
-  const routes = getRoutes(doc)
+  const routes = exactRoutes(doc)
   const edges = Object.values(doc.edges).filter((edge) => {
     const a = doc.nodes[edge.source.nodeId]
     const b = doc.nodes[edge.target.nodeId]

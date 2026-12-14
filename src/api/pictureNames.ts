@@ -1,5 +1,5 @@
 import { FIT_MARGIN } from '../geometry/fitMargin'
-import { getRoutes } from '../geometry/routing'
+import { exactRoutes } from '../geometry/routing'
 import { nodeLabelPlacement } from '../model/defaults'
 import { diagramAsDocument, flattenToRoot } from '../model/diagrams'
 import { footprintBounds } from '../model/geometry'
@@ -52,7 +52,7 @@ export function smallNames(doc: ArchDocument, diagramId: ID | null, picture: { w
   if (inFrame.length === 0) return []
   const bounds = inFrame.map(footprintBounds)
   // A fitted picture frames the corner points of the connectors with the shapes (`src/export/capture.ts`): a way round widens it.
-  const routes = getRoutes(view)
+  const routes = exactRoutes(view)
   const corners = visibleEdges(view).flatMap((edge) => routes.get(edge.id)?.points ?? [])
   const xs = [...bounds.flatMap((r) => [r.minX, r.maxX]), ...corners.map((corner) => corner.x)]
   const zs = [...bounds.flatMap((r) => [r.minZ, r.maxZ]), ...corners.map((corner) => corner.z)]

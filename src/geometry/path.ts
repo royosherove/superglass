@@ -689,6 +689,12 @@ class Frontier {
     return this.count
   }
 
+  /** Empties it for the next walk. The arrays stay as long as the longest walk so far made them. */
+  clear(): void {
+    this.count = 0
+    this.pushed = 0
+  }
+
   push(cost: number, state: number): void {
     if (this.count === this.costs.length) this.grow()
     const { costs, orders, states } = this
@@ -748,6 +754,9 @@ class Frontier {
     this.states = states
   }
 }
+
+/** The frontier of every walk of a search, one after the other: no walk begins before the last has ended. */
+const frontier = new Frontier()
 
 /** One leg of a search: where it starts and how it is heading, where it must end, and what it must keep clear of. */
 interface SearchJob {
@@ -917,7 +926,7 @@ function searchPath(
     const bounded = most !== Infinity && goalDir >= 0
     cost.fill(Infinity)
     cameFrom.fill(-1)
-    const frontier = new Frontier()
+    frontier.clear()
     cost[start] = 0
     frontier.push(0, start)
     let left = false

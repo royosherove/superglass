@@ -35,7 +35,7 @@ vi.mock('../../geometry/routing', async (original) => {
     return routes
   }
   // The router's own figures stay: the rule of a connector with one end on the page reads its lead from them.
-  return { ...(await original<typeof import('../../geometry/routing')>()), routeEdge, getRoutes }
+  return { ...(await original<typeof import('../../geometry/routing')>()), routeEdge, getRoutes, exactRoutes: getRoutes }
 })
 
 function docWith(nodes: NodeItem[], edges: EdgeItem[] = [], base = createDocument('Test')): ArchDocument {
@@ -607,12 +607,12 @@ describe('connectors', () => {
     expect(isolateLayer(all, lower.id).layers[0].connectors).toEqual([])
   })
 
-  it('leaves out connectors that cannot be seen from above or have lost an end', () => {
+  it('leaves out a connector to the zone its shape lies in and one that has lost an end', () => {
     const { doc, lower, upper } = twoLayers()
     docWith(
       [
         createNode({ id: 'a', layerId: lower.id }),
-        createNode({ id: 'above', layerId: upper.id }), // straight above `a`: the connector is a vertical riser
+        createNode({ id: 'above', layerId: upper.id }), // straight above `a`: that connector is drawn, as a short line at `above`
         createNode({ id: 'inside', layerId: lower.id, kind: 'zone', size: { width: 600, depth: 400 } }),
       ],
       [
@@ -622,7 +622,7 @@ describe('connectors', () => {
       ],
       doc,
     )
-    expect(buildFlatDiagram(doc).layers.flatMap((l) => l.connectors)).toEqual([])
+    expect(buildFlatDiagram(doc).layers.flatMap((l) => l.connectors.map((c) => c.id))).toEqual(['riser'])
   })
 
   it('carries style, heads and a label on the visible part of the path', () => {
@@ -656,6 +656,128 @@ describe('connectors', () => {
     expect(c.points[0].x).toBeCloseTo(300, 2)
     expect(c.points.at(-1)!.x).toBeCloseTo(450, 2)
     expect(c.label?.x).toBeCloseTo(375, 2)
+  })
+})
+
+describe('a connector between two shapes that stand one over the other on two layers', () => {
+  type Joined = Partial<Parameters<typeof createEdge>[0]>
+  /** "Draft" on the lower layer and "Writer" on the upper one, `dx` to its right, joined by `edges` (one from Writer down, unless said). */
+  function stacked(dx = 0, edges: Joined[] = [{}]) {
+    const { doc, lower, upper } = twoLayers()
+    docWith(
+      [createNode({ id: 'below', layerId: lower.id, label: 'Draft' }), createNode({ id: 'above', layerId: upper.id, x: dx, label: 'Writer' })],
+      edges.map((edge, at) => createEdge({ id: `down${at}`, source: 'above', target: 'below', ...edge })),
+      doc,
+    )
+    return { doc, lower, upper }
+  }
+  const connectorsOf = (doc: ArchDocument) => buildFlatDiagram(doc).layers.flatMap((l) => l.connectors)
+  const meet = (a: ReturnType<typeof connectorBox>, b: ReturnType<typeof connectorBox>) => a.minX < b.maxX && b.minX < a.maxX && a.minY < b.maxY && b.minY < a.maxY
+
+  it.each([
+    ['straight over it', 0],
+    ['partly over it, where the line would lie under both', 60],
+  ])('is drawn as a short line at the upper shape that ends at the name of the other layer: %s', (_, dx) => {
+    const { doc, lower } = stacked(dx)
+    const flat = buildFlatDiagram(doc)
+    expect(flat.layers[0].connectors).toEqual([])
+    expect(flat.layers[1].connectors).toHaveLength(1)
+    const [line] = flat.layers[1].connectors
+    expect(line).toMatchObject({ id: 'down0', name: 'Writer to Draft', sourceId: 'above', targetId: 'below', crossLayer: true, upright: true })
+    expect(line).toMatchObject({ width: 2.5, dash: 'solid', opacity: 1, startHead: 'none', endHead: 'arrow' })
+    // from the outline of the upper box, on its north side, straight out into the air: its arrowhead and 28 units of bare line
+    expect(line.points).toHaveLength(2)
+    expect(line.points[0].y).toBeCloseTo(-40, 1)
+    expect(line.points.map((p) => p.x)).toEqual([dx, dx])
+    expect(line.points[0].y - line.points[1].y).toBeCloseTo(28 + 13, 6)
+    // the name of the lower layer stands beyond the free end, clear of it
+    expect(line.label).toMatchObject({ lines: [lower.name], x: dx, align: 'middle', valign: 'middle' })
+    expect(line.label!.y + line.label!.height / 2 + line.label!.plate!.padY).toBeCloseTo(line.points[1].y - 4, 6)
+  })
+
+  it('runs the short line as its connector runs, so each line end stays at its own end', () => {
+    const { doc } = stacked(0, [{ source: 'below', target: 'above', style: { arrowStart: 'bar', arrowEnd: 'dot' } }])
+    const [line] = connectorsOf(doc)
+    expect(line).toMatchObject({ name: 'Draft to Writer', sourceId: 'below', targetId: 'above', startHead: 'bar', endHead: 'dot' })
+    // it ends at the outline of the upper shape, and begins in the air, where its bar lies against no shape
+    expect(line.points[1].y).toBeCloseTo(-40, 1)
+    expect(line.points[0].y).toBeLessThan(-70)
+    expect(line.startFacing).toBeUndefined()
+  })
+
+  it('says the connector’s own label and under it the name of the layer', () => {
+    const { doc, lower } = stacked(0, [{ label: 'checks' }])
+    expect(connectorsOf(doc)[0].label).toMatchObject({ text: `checks\n${lower.name}`, lines: ['checks', lower.name] })
+  })
+
+  it('names a layer that has no name as the title of its page does', () => {
+    const { doc, lower } = stacked()
+    lower.name = ''
+    expect(connectorsOf(doc)[0].label?.lines).toEqual(['Layer'])
+  })
+
+  it('keeps two short lines at one shape apart and off a shape that stands near it', () => {
+    const { doc, upper } = stacked(0, [{}, { label: 'reads' }])
+    const [first, second] = connectorsOf(doc)
+    // north, then west
+    expect(first.points[1].y).toBeLessThan(-40)
+    expect(second.points[1].x).toBeLessThan(-80)
+    expect(meet(connectorBox(first), connectorBox(second))).toBe(false)
+
+    // a box 50 units north of the upper shape: the first line leaves on the west side, the second on the east side
+    docWith([createNode({ id: 'beyond', layerId: upper.id, z: -130, label: 'Review' })], [], doc)
+    const flat = buildFlatDiagram(doc)
+    const beyond = shapeExtent(flat.layers[1].shapes.find((s) => s.id === 'beyond')!)
+    const [west, east] = flat.layers.flatMap((l) => l.connectors)
+    expect(west.points[1].x).toBeLessThan(-80)
+    expect(east.points[1].x).toBeGreaterThan(80)
+    expect(east.points.map((p) => p.y)).toEqual([0, 0])
+    for (const line of [west, east]) expect(meet(connectorBox(line), beyond)).toBe(false)
+    expect(meet(connectorBox(west), connectorBox(east))).toBe(false)
+  })
+
+  it('stands as far beyond a lower shape that reaches farther as beyond its own: the line end and the label lie in the air, off that shape', () => {
+    const { doc, lower } = stacked()
+    doc.nodes.below.size = { ...doc.nodes.below.size, width: 400, depth: 300 }
+    const flat = buildFlatDiagram(doc)
+    const below = shapeExtent(flat.layers[0].shapes[0])
+    const [line] = flat.layers[1].connectors
+    // the line still leaves the outline of the upper shape on its north side, and ends 28 units and its arrowhead beyond the lower one
+    expect(line.points[0].y).toBeCloseTo(-40, 1)
+    expect(line.points[1].y).toBeCloseTo(-150 - (28 + 13), 6)
+    const head = connectorBox({ ...line, points: [{ x: 0, y: line.points[1].y + 13 }, line.points[1]], label: null })
+    const plate = connectorBox({ ...line, points: [{ x: 0, y: line.label!.y }], label: line.label })
+    expect(line.label!.lines).toEqual([lower.name])
+    for (const part of [head, plate]) expect(meet(part, below)).toBe(false)
+  })
+
+  it('is laid after every connector that has a line and keeps off it: a connector that leaves on the same side sends it to the next side', () => {
+    const { doc, upper } = stacked()
+    docWith([createNode({ id: 'next', layerId: upper.id, z: -300, label: 'Review' })], [createEdge({ id: 'asks', source: 'above', target: 'next', label: 'asks' })], doc)
+    const drawn = connectorsOf(doc)
+    const asks = drawn.find((c) => c.id === 'asks')!
+    const line = drawn.find((c) => c.id === 'down0')!
+    // "asks" runs north from the upper shape, one stretch with its label on it: the short line leaves on the west side
+    expect(asks.points.map((p) => p.x)).toEqual([0, 0])
+    expect(line.points.map((p) => p.y)).toEqual([0, 0])
+    expect(line.points[1].x).toBeLessThan(-80)
+    expect(meet(connectorBox(line), connectorBox(asks))).toBe(false)
+    expect(drawn.map((c) => c.id)).toEqual(['asks', 'down0'])
+  })
+
+  it('may lie on a zone, which is ground', () => {
+    const { doc, lower } = stacked()
+    docWith([createNode({ id: 'ground', layerId: lower.id, kind: 'zone', size: { width: 900, depth: 500 } })], [], doc)
+    expect(connectorsOf(doc)[0].points[1].y).toBeLessThan(-40)
+  })
+
+  it('is taken into the page with its label, and is on no page of a single layer', () => {
+    const { doc, lower, upper } = stacked()
+    const flat = buildFlatDiagram(doc)
+    const box = connectorBox(flat.layers[1].connectors[0])
+    expect(box.minY).toBeLessThan(-90)
+    expect(flat.bounds.y).toBeCloseTo(box.minY - DEFAULT_PADDING, 6)
+    for (const layer of [lower, upper]) expect(isolateLayer(flat, layer.id).layers[0].connectors).toEqual([])
   })
 })
 

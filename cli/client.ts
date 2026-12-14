@@ -201,6 +201,8 @@ export interface DiagramView {
   revision: number
   /** How many tabs of the app have the diagram open right now. */
   tabs: number
+  /** How many tabs of the app hold the diagram in a tab behind the one in front; an earlier server does not say. */
+  behind?: number
   /** What the tab that reported last shows; null when no tab has the diagram open. */
   view: ViewState | null
   /** When that was reported, ISO 8601. */

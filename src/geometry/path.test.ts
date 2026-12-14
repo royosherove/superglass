@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import type { Rect2 } from '../model/geometry'
 import type { Vec2, Vec3 } from '../model/types'
 import {
@@ -597,6 +597,25 @@ describe('orthogonalPath among other shapes', () => {
     expect(entersRect(path, block)).toBe(false)
     expect(planPathNear(path, block, OPTIONS.minStub)).toBe(false)
     expect(planPathNear(path, block, OPTIONS.minStub + 1)).toBe(true)
+  })
+
+  it('a long search and then short ones answer what each answers alone', async () => {
+    // Every search of one copy of the module shares what a walk keeps: a copy of its own for each answer that stands alone.
+    const ownCopy = async () => {
+      vi.resetModules()
+      return (await import('./path')).orthogonalPath
+    }
+    const wall = Array.from({ length: 40 }, (_, i) => rect(300 + (i % 8) * 260, -500 + Math.floor(i / 8) * 250 + (i % 2) * 90, 180, 150))
+    const sides: SideName[] = ['n', 's', 'e', 'w']
+    const searches: Array<(search: typeof orthogonalPath) => Vec2[]> = [
+      (search) => search(end(A, 'e'), end(rect(2500, 700), 'w'), OPTIONS, among(wall)),
+      ...sides.flatMap((from) => sides.map((to) => (search: typeof orthogonalPath) => search(end(A, from), end(rect(0, 300), to), OPTIONS))),
+    ]
+    const alone: Vec2[][] = []
+    for (const one of searches) alone.push(one(await ownCopy()))
+
+    const search = await ownCopy()
+    searches.forEach((one, i) => expect(one(search), `search ${i}`).toEqual(alone[i]))
   })
 
   it('goes round the next shape too, when the way round the first runs into it', () => {

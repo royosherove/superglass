@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- `superglass open` and the tool `open_in_browser` open no second browser tab for a diagram that is already a
+  tab in the open app: they say that it is there, and a click on its tab shows it.
+- In a PowerPoint, PDF or SVG export, a connector between two shapes that stand one over the other on different
+  layers is drawn as a short line at the upper shape, ending at the name of the other shape's layer.
 - In the 3D view and inside another zone, the edge round the letters of a small zone title that sits in its zone
   now has the colour of the zone's floor as it is drawn there: over the sheet of its layer or over the zone
   around it. A title that sits outside its zone keeps the colour of the canvas.

@@ -231,9 +231,16 @@ export interface FlatConnector {
   crossLayer: boolean
   /**
    * The path as drawn, tip to tip (at least two points): the route seen from above, cut where it meets the
-   * two shapes' outlines. Corners are rounded the way the router rounded them.
+   * two shapes' outlines; of an `upright` connector, the short line at its upper shape. Corners are rounded the
+   * way the router rounded them.
    */
   points: Pt[]
+  /**
+   * The connector runs between two layers and has no line seen from above (one shape stands over the other):
+   * `points` is a short line at the shape of the upper layer, and `label` ends in the name of the other layer
+   * (`uprightMark`, build.ts). Absent on every other connector.
+   */
+  upright?: true
   color: Color
   width: number
   dash: DashStyle

@@ -410,9 +410,10 @@ const openCommand: Command = {
   group: 'Diagrams',
   summary: 'print the address of the app showing a diagram, and open it',
   usage: `${NAME.command} open <diagram> [--print] [--view 2d|3d] [options]`,
-  help: `Prints the address at which the app shows the diagram, and opens it in the default browser. Where a browser
-tab already has the diagram open, it opens no second one and says so. While it is open there, every change
-made from the command line, by an agent or in a file appears on the stage as it happens.
+  help: `Prints the address at which the app shows the diagram, and opens it in the default browser. Where the open
+app already has the diagram, in the tab in front or in a tab behind it, it opens no second browser tab and says
+so. While it is open there, every change made from the command line, by an agent or in a file appears on the
+stage as it happens.
 
 The diagram has to be served: a workspace diagram on a running server, or a file in the folder a running server
 serves. Start one with "${NAME.command} serve --background".
@@ -449,9 +450,9 @@ Examples
     const { client, id, url } = served
     // The address alone was asked for (--print, or the variable that turns the opener off): the server is asked nothing more.
     if (flag(args, 'print') || openerIsOff(ctx.io.env)) return { json: { ...identity(handle), url, opened: false }, text: url }
-    const { opened, tabs, said } = await openOnce(client, id, url, (address) => openInBrowser(address, ctx.io.env))
+    const { opened, said, ...figures } = await openOnce(client, id, url, (address) => openInBrowser(address, ctx.io.env))
     const second = said ?? (opened ? 'Opened in the browser.' : undefined)
-    return { json: { ...identity(handle), url, opened, ...(tabs === undefined ? {} : { tabs }) }, text: second === undefined ? url : `${url}\n${second}` }
+    return { json: { ...identity(handle), url, opened, ...figures }, text: second === undefined ? url : `${url}\n${second}` }
   },
 }
 

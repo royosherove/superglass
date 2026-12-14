@@ -67,6 +67,17 @@ describe('how many tabs of the app were told of a diagram that an agent made', (
     await expect.poll(tabsWatching).toBe(0)
   })
 
+  it('counts a tab once, however many streams it follows, until its last stream has closed', async () => {
+    const ofDiagram = await follow(base, 'watched', 'browser-abc123')
+    const ofWorkspace = await follow(base, null, 'browser-abc123')
+    expect(await toldOf('one-tab-two-streams', 'mcp')).toBe(1)
+    ofWorkspace.close()
+    await expect.poll(() => toldOf(`one-stream-left-${Date.now()}`, 'mcp')).toBe(1)
+    ofDiagram.close()
+    await expect.poll(tabsWatching).toBe(0)
+    await expect.poll(() => toldOf(`no-stream-left-${Date.now()}`, 'mcp')).toBe(0)
+  })
+
   it('is 0 for a diagram that a tab of the app made, however many tabs follow', async () => {
     const tab = await follow(base, 'watched', 'browser-abc123')
     expect([await toldOf('of-a-tab', 'browser'), await toldOf('of-a-link', 'browser-abc123.1')]).toEqual([0, 0])

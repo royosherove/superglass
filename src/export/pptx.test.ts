@@ -15,6 +15,7 @@ import { artworkDocument, nestedDocument, TURNS, turnedDocument } from './flat/t
 import { writtenToTheLetter } from './flat/xml'
 import { MONO_DECK_FACE } from './monoWords'
 import { buildPptx, PPTX_MIME } from './pptx'
+import { renderSvg } from './svg'
 import type { PptxOptions } from './pptx'
 
 const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAFElEQVR4nGP8z8Dwn4GBgYGJAQoAHxcCAk+Uzr4AAAAASUVORK5CYII='
@@ -269,9 +270,11 @@ describe('buildPptx(kitchen)', () => {
     expect(pipe).toContain('vert="vert270"') // … with its text turned back
 
     expect(frame(named(diagram, 'Lifted').xml).attrs).toContain('rot="1200000"') // 20 degrees
-    expect(named(diagram, 'Hexagon').xml).toMatch(/<a:gd name="adj" fmla="val 375\d\d"\/>/) // corners inset by a quarter of the width
-    expect(named(diagram, 'Parallelogram').xml).toMatch(/<a:gd name="adj" fmla="val 40\d\d\d"\/>/)
-    expect(named(diagram, 'Cylinder').xml).toMatch(/<a:gd name="adj" fmla="val 25\d\d\d"\/>/)
+    // a preset's adjust value is a fraction of its frame in hundred-thousandths, as the rounding of the frame leaves it
+    const adjust = (name: string) => Number(/<a:gd name="adj" fmla="val (\d+)"\/>/.exec(named(diagram, name).xml)?.[1])
+    expect(adjust('Hexagon') / 37500).toBeCloseTo(1, 2) // corners inset by a quarter of the width
+    expect(adjust('Parallelogram') / 40000).toBeCloseTo(1, 2)
+    expect(adjust('Cylinder') / 25000).toBeCloseTo(1, 2)
   })
 
   it('gives connectors their colour, width, dash and line ends', async () => {
@@ -309,8 +312,8 @@ describe('buildPptx(kitchen)', () => {
     expect(texts(label)).toEqual(['dashed'])
     expect(label).toContain('<a:srgbClr val="0F2440"><a:alpha val="90000"/></a:srgbClr>')
     expect(label).toContain('wrap="none"')
-    // the connector between two shapes stacked on different layers has nothing to show from above
-    expect(objects(diagram).some((o) => o.name === 'Label: riser')).toBe(false)
+    // the connector between two shapes stacked on different layers is a short line that ends at its label and the name of the layer below
+    expect(texts(named(diagram, 'Label: riser').xml)).toEqual(['riser', 'Shapes'])
   })
 })
 
@@ -1192,13 +1195,13 @@ describe('the slides of the layers of a diagram that is on one slide', () => {
   /** What places an object and sets its words: its name, its frame and the sizes of its text. */
   const placed = (o: Obj) => JSON.stringify([o.name, frame(o.xml), [...o.xml.matchAll(/ sz="(\d+)"/g)].map((m) => m[1])])
 
-  it('draw every object where the slide of the whole diagram draws it, with text of the same size', async () => {
-    // Two people over two boxes over a cylinder: the name of a person is set smaller than that of a box.
+  /** Two people over two boxes over a cylinder: the name of a person is set smaller than that of a box. With `more` connectors. */
+  function publishing(more: EdgeItem[] = [], pipelineName = 'Pipeline'): ArchDocument {
     const doc = createDocument('Publishing')
-    const pipeline = createLayer('Pipeline', 1)
+    const pipeline = createLayer(pipelineName, 1)
     const people = createLayer('People', 2)
     doc.layers.push(pipeline, people)
-    docWith(
+    return docWith(
       [
         createNode({ id: 'p1', layerId: people.id, kind: 'person', x: 0, label: 'Writer' }),
         createNode({ id: 'p2', layerId: people.id, kind: 'person', x: 300, label: 'Reviewer' }),
@@ -1210,10 +1213,20 @@ describe('the slides of the layers of a diagram that is on one slide', () => {
         createEdge({ id: 'e0', source: 'p1', target: 'p2', label: 'asks' }),
         createEdge({ id: 'e1', source: 's1', target: 's2' }),
         createEdge({ id: 'e2', source: 'p1', target: 's2' }),
+        ...more,
       ],
       doc,
     )
-    const { slides } = await deckOf(doc)
+  }
+  /** Three connectors, each between two shapes that stand one over the other, with no side set. */
+  const straightDown = (): EdgeItem[] => [
+    createEdge({ id: 'e3', source: 'p1', target: 's1' }),
+    createEdge({ id: 'e4', source: 's2', target: 'p2', label: 'sent to' }),
+    createEdge({ id: 'e5', source: 's1', target: 'd1' }),
+  ]
+
+  it('draw every object where the slide of the whole diagram draws it, with text of the same size', async () => {
+    const { slides } = await deckOf(publishing())
     expect(slides.slice(1).map((slide) => texts(slide)[0])).toEqual(['Publishing', 'People', 'Pipeline', 'Layer 1'])
     const whole = new Set(objects(slides[1]).map(placed))
     const ofLayers = slides.slice(2).map((slide) => objects(slide).filter((o) => !['Title', 'Layer colour'].includes(o.name)))
@@ -1224,6 +1237,32 @@ describe('the slides of the layers of a diagram that is on one slide', () => {
     // a connector between two layers is on the slide of the whole diagram alone
     expect(objects(slides[1]).map((o) => o.name)).toContain('Writer to Review')
     expect(ofLayers.flat().map((o) => o.name)).not.toContain('Writer to Review')
+  })
+
+  it('name every connector between two layers on the slide of the whole diagram and none on the slide of a layer; one that runs straight down ends at the name of the other layer', async () => {
+    const { slides } = await deckOf(publishing(straightDown()))
+    const between = ['Writer to Review', 'Writer to Draft', 'Review to Reviewer', 'Draft to Drafts']
+    const names = (slide: string) => objects(slide).map((o) => o.name)
+    for (const name of between) expect(names(slides[1])).toContain(name)
+    for (const slide of slides.slice(2)) expect(names(slide).filter((name) => between.includes(name) || name.startsWith('Label: '))).toEqual(slide === slides[2] ? ['Label: asks'] : [])
+    // each short line says the layer of the shape under it; a label of its own stands over that name
+    expect(texts(named(slides[1], 'Label: Pipeline').xml)).toEqual(['Pipeline'])
+    expect(texts(named(slides[1], 'Label: sent to').xml)).toEqual(['sent to', 'Pipeline'])
+    expect(texts(named(slides[1], 'Label: Layer 1').xml)).toEqual(['Layer 1'])
+  })
+
+  it('say the name of a layer that holds letters of markup as text, in the SVG too', async () => {
+    const name = 'R&D <"live">'
+    const doc = publishing(straightDown(), name)
+    const { slides } = await deckOf(doc)
+    wellFormed(slides[1])
+    const asTyped = (xml: string) => xml.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&amp;/g, '&')
+    const labels = objects(slides[1]).filter((o) => o.name.startsWith('Label: '))
+    expect(labels.map((o) => texts(o.xml).map(asTyped))).toContainEqual([name])
+    const svg = renderSvg(doc).svg
+    expect(svg).not.toContain('<"live">')
+    const label = /<g[^>]*data-label-for="e3"[^>]*>[\s\S]*?<text[^>]*>([\s\S]*?)<\/text>/.exec(svg)?.[1] ?? ''
+    expect(asTyped(label.replace(/<[^>]+>/g, '')).trim()).toBe(name)
   })
 })
 

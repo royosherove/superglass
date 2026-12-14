@@ -626,6 +626,66 @@ function keepOut(shape: Shape): Rect2 {
   return shape.caption?.rect ?? shape.rect
 }
 
+/** The side of a square of `Rooms`, in units: a few shapes wide. */
+const ROOM_SQUARE = 512
+
+/**
+ * The shapes of a layer by the squares of a grid that their rooms reach into: which shapes may stand near a
+ * box, without a look at every shape of the layer.
+ */
+class Rooms {
+  private readonly shapes: readonly Shape[]
+  private readonly squares = new Map<number, number[]>()
+
+  constructor(shapes: readonly Shape[]) {
+    this.shapes = shapes
+    shapes.forEach((shape, i) => {
+      const room = keepOut(shape)
+      this.eachSquare(room.minX, room.minZ, room.maxX, room.maxZ, (square) => {
+        const here = this.squares.get(square)
+        if (here) here.push(i)
+        else this.squares.set(square, [i])
+      })
+    })
+  }
+
+  /** Every shape whose room may reach into the box, in the order of the layer; some that do not may be among them. */
+  near(minX: number, minZ: number, maxX: number, maxZ: number): readonly Shape[] {
+    const found: number[] = []
+    const inSquares = this.eachSquare(minX, minZ, maxX, maxZ, (square) => {
+      const here = this.squares.get(square)
+      if (here) for (const i of here) found.push(i)
+    })
+    if (!inSquares) return this.shapes
+    found.sort((i, j) => i - j)
+    return found.filter((i, at) => at === 0 || i !== found[at - 1]).map((i) => this.shapes[i])
+  }
+
+  /**
+   * Hands every square that a box reaches into to `each`: two squares may come as one number, which only adds
+   * shapes to an answer. False, with nothing handed, for a box that reaches into more squares than the layer
+   * has shapes: every shape is then looked at, as if there were no squares.
+   */
+  private eachSquare(minX: number, minZ: number, maxX: number, maxZ: number, each: (square: number) => void): boolean {
+    const [x0, x1, z0, z1] = [minX, maxX, minZ, maxZ].map((at) => Math.floor(at / ROOM_SQUARE))
+    if (!((x1 - x0 + 1) * (z1 - z0 + 1) <= Math.max(4, this.shapes.length))) return false
+    for (let x = x0; x <= x1; x++) for (let z = z0; z <= z1; z++) each((x * 73856093) ^ (z * 19349663))
+    return true
+  }
+}
+
+/** The squares of each list of a layer's shapes: made when a connector of that layer first asks, gone with the list. */
+const roomsOfLayers = new WeakMap<readonly Shape[], Rooms>()
+
+function roomsOf(layer: readonly Shape[]): Rooms {
+  let rooms = roomsOfLayers.get(layer)
+  if (!rooms) {
+    rooms = new Rooms(layer)
+    roomsOfLayers.set(layer, rooms)
+  }
+  return rooms
+}
+
 /**
  * What a route asked about the shapes around it: the bounds of every piece of path it wanted to know about
  * (minX, minZ, maxX, maxZ, four numbers apiece), and the bounds of all of them together. The route depends
@@ -664,22 +724,33 @@ function noteBox(trace: Trace, minX: number, minZ: number, maxX: number, maxZ: n
  * lower edge, on the south side), so it is in the way only of a path that passes through it.
  */
 class Field implements Obstacles {
-  readonly shapes: readonly Shape[]
   /** Routes between sides of the two shapes that were worked out already: the one that wins is wanted again when the connector is built. */
   readonly paths = new Map<string, Vec2[]>()
-  private readonly rects: Rect2[]
+  private readonly layer: readonly Shape[] | null
+  /** The squares of the layer's rooms. Null for a list that is no layer's own: every shape of it is then looked at. */
+  private readonly rooms: Rooms | null
+  private readonly a: Shape
+  private readonly b: Shape
+  private round: readonly Shape[] | null = null
   private readonly named: Shape[]
   private readonly trace: Trace
 
-  constructor(layer: readonly Shape[] | null, a: Shape, b: Shape, trace: Trace) {
-    const A = a.rect
-    const B = b.rect
-    this.shapes = layer
-      ? layer.filter((shape) => shape !== a && shape !== b && !overlap(shape.rect, A) && !overlap(shape.rect, B))
-      : NO_SHAPES
-    this.rects = this.shapes.map(keepOut)
+  constructor(layer: readonly Shape[] | null, a: Shape, b: Shape, trace: Trace, rooms: Rooms | null = null) {
+    this.layer = layer
+    this.rooms = rooms
+    this.a = a
+    this.b = b
     this.named = (a === b ? [a] : [a, b]).filter((shape) => shape.caption !== null)
     this.trace = trace
+  }
+
+  /** The shapes the route could go round, in the order of the layer: listed when first asked for. */
+  get shapes(): readonly Shape[] {
+    return (this.round ??= this.layer ? this.layer.filter((shape) => this.goesRound(shape)) : NO_SHAPES)
+  }
+
+  private goesRound(shape: Shape): boolean {
+    return shape !== this.a && shape !== this.b && !overlap(shape.rect, this.a.rect) && !overlap(shape.rect, this.b.rect)
   }
 
   tight(rect: Rect2): boolean {
@@ -718,12 +789,11 @@ class Field implements Obstacles {
 
   private find(points: readonly Vec2[], berth: number, firstOnly: boolean): Rect2[] {
     const found: Rect2[] = []
-    const rects = this.rects
     if (points.length < 2) return found
     for (const shape of this.named) {
       if (throughName(shape, points)) found.push(shape.caption!.block)
     }
-    if (rects.length === 0 || (firstOnly && found.length > 0)) return found
+    if (!this.layer || (firstOnly && found.length > 0)) return found
     let minX = Infinity
     let maxX = -Infinity
     let minZ = Infinity
@@ -738,8 +808,10 @@ class Field implements Obstacles {
     maxX += berth
     minZ -= berth
     maxZ += berth
-    for (const rect of rects) {
+    for (const shape of this.rooms ? this.rooms.near(minX, minZ, maxX, maxZ) : this.shapes) {
+      const rect = keepOut(shape)
       if (rect.minX >= maxX || rect.maxX <= minX || rect.minZ >= maxZ || rect.maxZ <= minZ) continue
+      if (this.rooms && !this.goesRound(shape)) continue
       if (!planPathNear(points, rect, berth)) continue
       found.push(rect)
       if (firstOnly) break
@@ -790,7 +862,7 @@ function throughName(shape: Shape, points: readonly Vec2[]): boolean {
 /** The field of a connector between two shapes of one layer. Between layers there is nothing to go round. */
 function fieldOf(around: Surroundings, a: Shape, b: Shape, trace: Trace): Field {
   const layer = a.node.layerId === b.node.layerId ? around.layer(a.node.layerId) : null
-  return new Field(layer, a, b, trace)
+  return new Field(layer, a, b, trace, layer && roomsOf(layer))
 }
 
 /**
@@ -2166,8 +2238,13 @@ interface Entry {
   /** An orthogonal route on one level, as laid out for `lane` before it is moved off other connectors' lines. */
   plan: Plan | null
   /** The corners the stored route was built from, when they were moved off other connectors' lines. */
-  spread: string
+  spread: readonly Vec2[] | null
   route: RoutedEdge | null
+  /**
+   * For a route that moves with its two shapes in a drag (`movedWith`): the shapes, the connector and the route
+   * as they were when the route was last worked out. Null for a route worked out for the shapes as they stand.
+   */
+  moved: { a: NodeItem; b: NodeItem; edge: EdgeItem; route: RoutedEdge } | null
 }
 
 /** True for a route whose legs other connectors keep off, and which keeps off theirs: orthogonal, on one level. */
@@ -2189,52 +2266,80 @@ function keepsOffLines(edge: EdgeItem, entry: Entry): boolean {
  * comes, goes or changes on a path the route asked about (see `Trace`), and no connector is put on (or
  * taken off) a side one of its automatic ends might use. Dragging one shape therefore re-routes only the
  * connectors attached to it and those it is dragged into the way of, or out of it, however many there are.
+ * In a step of a drag of shapes (`dragOfShapes`) a route also stays, moved, while its two shapes move together.
  */
 const entries = new WeakMap<EdgeItem, Entry>()
 
-/** The room every shape takes that is in one list of a layer's shapes and not, or not the same, in the other. */
-const changesTo = new WeakMap<readonly Shape[], { from: readonly Shape[]; rooms: Rect2[] }>()
+/** How far, in units, a route that moves with its two shapes in a drag may lie from the route worked out afresh. */
+export const MOVED_ROUTE_NEARNESS = 1e-6
 
-function sameRect(p: Rect2, q: Rect2): boolean {
-  return p.minX === q.minX && p.maxX === q.maxX && p.minZ === q.minZ && p.maxZ === q.maxZ
+/** Two moves no further apart than this are one move: far inside the nearness, and far more than adding numbers loses. */
+const ONE_MOVE = MOVED_ROUTE_NEARNESS / 1000
+
+function oneMove(p: Vec2, q: Vec2): boolean {
+  return Math.abs(p.x - q.x) <= ONE_MOVE && Math.abs(p.z - q.z) <= ONE_MOVE
+}
+
+function movedBy(p: Vec2, by: Vec2): Vec2 {
+  return { x: p.x + by.x, z: p.z + by.z }
+}
+
+/**
+ * The room every shape takes that is in one list of a layer's shapes and not, or not the same, in the other:
+ * for the list it changed to, the last two answers (in a drag, one for the connectors that stayed and one for
+ * those that moved).
+ */
+const changesTo = new WeakMap<readonly Shape[], Array<{ from: readonly Shape[]; by: Vec2 | null; rooms: Rect2[] }>>()
+
+/** True when two rooms are the same; with `by`, when the second is the first moved by that much. */
+function sameRect(p: Rect2, q: Rect2, by: Vec2 | null = null): boolean {
+  if (!by) return p.minX === q.minX && p.maxX === q.maxX && p.minZ === q.minZ && p.maxZ === q.maxZ
+  return oneMove({ x: p.minX + by.x, z: p.minZ + by.z }, { x: q.minX, z: q.minZ }) && oneMove({ x: p.maxX + by.x, z: p.maxZ + by.z }, { x: q.maxX, z: q.maxZ })
 }
 
 /**
  * What changed on a layer between two documents, as the rooms of the shapes that came, went, moved or grew:
  * the old room and the new one. A shape that only changed its colour, say, takes the room it took. Worked
  * out once for each pair of documents (a drag asks the same question for every connector).
+ *
+ * With `by`, what changed for a connector that moved by that much with its two shapes, seen from where it was:
+ * a shape that made the same move changed nothing, and every other shape stands where it stood and, as well,
+ * that much the other way.
  */
-function changedRooms(from: readonly Shape[], to: readonly Shape[]): Rect2[] {
-  const known = changesTo.get(to)
-  if (known && known.from === from) return known.rooms
+function changedRooms(from: readonly Shape[], to: readonly Shape[], by: Vec2 | null = null): Rect2[] {
+  const known = changesTo.get(to) ?? []
+  const asked = known.find((answer) => answer.from === from && (by && answer.by ? oneMove(by, answer.by) : by === answer.by))
+  if (asked) return asked.rooms
   const before = new Set(from)
   const after = new Set(to)
   const gone = new Map<ID, Shape>()
   for (const shape of from) {
-    if (!after.has(shape)) gone.set(shape.node.id, shape)
+    if (by || !after.has(shape)) gone.set(shape.node.id, shape)
   }
   const rooms: Rect2[] = []
   for (const shape of to) {
-    if (before.has(shape)) continue
+    if (!by && before.has(shape)) continue
     const was = gone.get(shape.node.id)
-    if (was && sameRect(was.rect, shape.rect) && sameRect(keepOut(was), keepOut(shape))) gone.delete(shape.node.id)
-    else rooms.push(keepOut(shape))
+    const room = keepOut(shape)
+    if (was && sameRect(was.rect, shape.rect, by) && sameRect(keepOut(was), room, by)) gone.delete(shape.node.id)
+    else rooms.push(by ? { minX: room.minX - by.x, maxX: room.maxX - by.x, minZ: room.minZ - by.z, maxZ: room.maxZ - by.z } : room)
   }
   for (const shape of gone.values()) rooms.push(keepOut(shape))
-  changesTo.set(to, { from, rooms })
+  changesTo.set(to, [{ from, by, rooms }, ...known].slice(0, 2))
   return rooms
 }
 
 /**
  * True when the route of an entry is as good for the shapes of `layer` as it was for the shapes it was
  * worked out among: none of the shapes that differ comes within a route's berth of anything it asked about.
+ * With `by`, the same for the route moved by that much with its two shapes (see `changedRooms`).
  */
-function undisturbed(entry: Entry, layer: readonly Shape[] | null): boolean {
+function undisturbed(entry: Entry, layer: readonly Shape[] | null, by: Vec2 | null = null): boolean {
   if (entry.layer === layer) return true
   if (!entry.layer || !layer) return false
   const { probes, reach } = entry.trace
   const berth = ROUTE_METRICS.minStub
-  for (const room of changedRooms(entry.layer, layer)) {
+  for (const room of changedRooms(entry.layer, layer, by)) {
     const minX = room.minX - berth
     const maxX = room.maxX + berth
     const minZ = room.minZ - berth
@@ -2272,7 +2377,97 @@ function takenFor(edge: EdgeItem, around: Surroundings): string {
   return taken ? [...taken].sort().join(' ') : ''
 }
 
-function entryFor(doc: ArchDocument, edge: EdgeItem, elevations: Map<ID, number>, around: Surroundings): Entry | null {
+/** True when two items have the same keys with the very same values, the key `but` aside. */
+function sameBut<T extends object>(p: T, q: T, but: keyof T): boolean {
+  const keys = Object.keys(p) as Array<keyof T>
+  return keys.length === Object.keys(q).length && keys.every((key) => key in q && (key === but || p[key] === q[key]))
+}
+
+/** How far `now` stands from `was` when it is that shape at another place; null where anything else of it differs. */
+function moveOf(was: NodeItem, now: NodeItem): Vec2 | null {
+  return sameBut(was, now, 'position') ? { x: now.position.x - was.position.x, z: now.position.z - was.position.z } : null
+}
+
+/** True when `now` is the connector `was` with every bend point moved by `by`, and nothing else of it differs. */
+function bendsMoved(was: EdgeItem, now: EdgeItem, by: Vec2): boolean {
+  const from = was.waypoints ?? []
+  const to = now.waypoints ?? []
+  return (
+    (was === now || sameBut(was, now, 'waypoints')) &&
+    from.length === to.length &&
+    from.every((bend, i) => oneMove({ x: to[i].x - bend.x, z: to[i].z - bend.z }, by))
+  )
+}
+
+function movedPlan(plan: Plan, by: Vec2): Plan {
+  return { corners: plan.corners.map((p) => movedBy(p, by)), leave: plan.leave }
+}
+
+/** A route moved over the plan: the same line, the same length and the same sides, that much further on. */
+function movedRoute(route: RoutedEdge, by: Vec2): RoutedEdge {
+  const moved = (p: Vec3): Vec3 => ({ x: p.x + by.x, y: p.y, z: p.z + by.z })
+  return {
+    ...route,
+    points: route.points.map(moved),
+    samples: route.samples.map(moved),
+    pointAt: (t) => moved(route.pointAt(t)),
+    labelAt: moved(route.labelAt),
+  }
+}
+
+/**
+ * In a step of a drag of shapes that began at `from`: the entry of a connector whose two shapes and whose bend
+ * points all made one and the same move since its route was last worked out, while nothing else of them
+ * changed, the heights of their layers and the sides taken on them are what they were, and no shape that did
+ * not make that move stands, or stood, near anything the route asked about. Everything worked out for it is
+ * moved by the step; the route is moved from where it was worked out, so that nothing adds up over a drag.
+ * Null where the route has to be worked out afresh.
+ */
+function movedWith(
+  from: ArchDocument,
+  doc: ArchDocument,
+  edge: EdgeItem,
+  a: NodeItem,
+  b: NodeItem,
+  kept: Pick<Entry, 'elevationA' | 'elevationB' | 'taken' | 'layer'>,
+): Entry | null {
+  // A connector whose bend points travel is a new object at every step: it is known by the one it was in the document before.
+  const knownEdge = entries.has(edge) ? edge : from.edges[edge.id]
+  const known = knownEdge && entries.get(knownEdge)
+  if (!known?.route || known.elevationA !== kept.elevationA || known.elevationB !== kept.elevationB || known.taken !== kept.taken) return null
+  const was = known.moved ?? { a: known.a, b: known.b, edge: knownEdge, route: known.route }
+  const by = moveOf(was.a, a)
+  const byOther = moveOf(was.b, b)
+  if (!by || !byOther || !oneMove(by, byOther) || !bendsMoved(was.edge, edge, by)) return null
+  const step = { x: a.position.x - known.a.position.x, z: a.position.z - known.a.position.z }
+  if (!undisturbed(known, kept.layer, step)) return null
+  const { trace, resolved, apart } = known
+  const plan = known.plan && movedPlan(known.plan, step)
+  const entry: Entry = {
+    ...known,
+    a,
+    b,
+    source: endOf(doc, a),
+    target: endOf(doc, b),
+    layer: kept.layer,
+    trace: {
+      probes: trace.probes.map((at, i) => at + (i % 2 === 0 ? step.x : step.z)),
+      reach: { minX: trace.reach.minX + step.x, maxX: trace.reach.maxX + step.x, minZ: trace.reach.minZ + step.z, maxZ: trace.reach.maxZ + step.z },
+    },
+    field: null,
+    resolved: resolved.stackAt ? { ...resolved, stackAt: movedBy(resolved.stackAt, step) } : resolved,
+    plan,
+    apart: apart && plan && apart.from === known.plan ? { ...apart, from: plan, plan: apart.plan === known.plan ? plan : movedPlan(apart.plan, step) } : null,
+    spread: known.spread && known.spread.map((p) => movedBy(p, step)),
+    route: movedRoute(was.route, by),
+    moved: was,
+  }
+  entries.set(edge, entry)
+  return entry
+}
+
+/** The entry of a connector for this document: the one it has where that still holds, in a step of a drag (`from`) the one moved with its shapes, else a new one. */
+function entryFor(doc: ArchDocument, edge: EdgeItem, elevations: Map<ID, number>, around: Surroundings, from: ArchDocument | null): Entry | null {
   const a = doc.nodes[edge.source.nodeId]
   const b = doc.nodes[edge.target.nodeId]
   if (!a || !b) return null
@@ -2288,6 +2483,8 @@ function entryFor(doc: ArchDocument, edge: EdgeItem, elevations: Map<ID, number>
     known.elevationA === elevationA &&
     known.elevationB === elevationB &&
     known.taken === taken &&
+    // Outside the steps of a drag no route stands that was only moved.
+    (!known.moved || from) &&
     undisturbed(known, layer)
   ) {
     // Whatever it asks from here on, it asks of this document's shapes.
@@ -2295,6 +2492,8 @@ function entryFor(doc: ArchDocument, edge: EdgeItem, elevations: Map<ID, number>
     known.layer = layer
     return known
   }
+  const moved = from && movedWith(from, doc, edge, a, b, { elevationA, elevationB, taken, layer })
+  if (moved) return moved
   const source = endOf(doc, a)
   const target = endOf(doc, b)
   const trace = newTrace()
@@ -2318,8 +2517,9 @@ function entryFor(doc: ArchDocument, edge: EdgeItem, elevations: Map<ID, number>
     apart: null,
     lane: '',
     plan: null,
-    spread: '',
+    spread: null,
     route: null,
+    moved: null,
   }
   entries.set(edge, entry)
   return entry
@@ -2386,21 +2586,65 @@ function layerElevations(doc: ArchDocument): Map<ID, number> {
 
 const routesByDocument = new WeakMap<ArchDocument, Map<ID, RoutedEdge>>()
 
+/** The step of a drag of shapes that was said last: the document, and the document the step was made from. */
+let stepOfDrag: { doc: ArchDocument; from: ArchDocument } | null = null
+
+/** How many drags of shapes ended, and who is told when one does: whoever keeps routes by their document. */
+let dragsEnded = 0
+const hearersOfEnd = new Set<() => void>()
+
+/** The maps of routes that hold a route moved with its shapes: answered only while the drag holds their document. */
+const withMovedRoutes = new WeakSet<Map<ID, RoutedEdge>>()
+
+/**
+ * The one door by which a drag of shapes speaks to the router. `step` says that `doc` is `from` with the
+ * dragged shapes moved: until the next word, a connector of `doc` whose two shapes moved together keeps its
+ * route, moved with them, no further than `MOVED_ROUTE_NEARNESS` from the route worked out afresh (see
+ * `movedWith`). `end` says that the drag is over: every document, that one too, is then routed as if no drag
+ * had been, and whoever keeps routes by their document hears it (`onEnd`, with `ended` as what to compare).
+ */
+export const dragOfShapes = {
+  step(doc: ArchDocument, from: ArchDocument): void {
+    stepOfDrag = { doc, from }
+  },
+  end(): void {
+    if (!stepOfDrag) return
+    stepOfDrag = null
+    dragsEnded++
+    for (const hear of hearersOfEnd) hear()
+  },
+  ended: (): number => dragsEnded,
+  onEnd(hear: () => void): () => void {
+    hearersOfEnd.add(hear)
+    return () => hearersOfEnd.delete(hear)
+  },
+}
+
+/** True when two lists of corners are the same, each number within `within` of its like. */
+function sameCorners(p: readonly Vec2[] | null, q: readonly Vec2[] | null, within: number): boolean {
+  if (!p || !q) return p === q
+  return p.length === q.length && p.every((corner, i) => Math.abs(corner.x - q[i].x) <= within && Math.abs(corner.z - q[i].z) <= within)
+}
+
 /**
  * Routes for every edge whose two end nodes exist, memoised per document object
  * (documents are immutable snapshots, so a new edit yields a new document and a fresh map).
- * Unchanged connectors keep the very same route object from one document to the next.
+ * Unchanged connectors keep the very same route object from one document to the next. For the document that
+ * a drag of shapes holds as its step, see `dragOfShapes`; what leaves the page asks `exactRoutes`.
  *
  * `whileWorking`, where one is handed, is asked before each connector of each walk: for an asker that must not
  * work past a bound. What it throws ends the routing, and nothing that was worked out on the way is kept.
  */
 export function getRoutes(doc: ArchDocument, whileWorking?: () => void): Map<ID, RoutedEdge> {
+  const from = stepOfDrag?.doc === doc ? stepOfDrag.from : null
   const known = routesByDocument.get(doc)
-  if (known) return known
+  if (known && (from || !withMovedRoutes.has(known))) return known
 
   const elevations = layerElevations(doc)
   const around = surroundingsOf(doc)
-  const routed: Array<{ edge: EdgeItem; entry: Entry }> = []
+  /** `step`: how far the connector moved with its shapes in this step of a drag, from its route in the document before. */
+  const routed: Array<{ edge: EdgeItem; entry: Entry; step: Vec2 | null }> = []
+  const routesBefore = from && routesByDocument.get(from)
   // A stop leaves these connectors as if they had never been routed: no entry half worked out, and none that holds its field.
   const ask =
     whileWorking &&
@@ -2415,9 +2659,11 @@ export function getRoutes(doc: ArchDocument, whileWorking?: () => void): Map<ID,
   const groupSizes = new Map<string, number>()
   for (const edge of Object.values(doc.edges)) {
     ask?.()
-    const entry = entryFor(doc, edge, elevations, around)
+    const before = from && routesBefore ? (entries.get(edge) ?? entries.get(from.edges[edge.id] ?? edge)) : undefined
+    const entry = entryFor(doc, edge, elevations, around, from)
     if (!entry) continue
-    routed.push({ edge, entry })
+    const movedNow = before && entry !== before && entry.moved !== null && routesBefore?.get(edge.id) === before.route
+    routed.push({ edge, entry, step: movedNow ? { x: entry.a.position.x - before.a.position.x, z: entry.a.position.z - before.a.position.z } : null })
     if (entry.group) groupSizes.set(entry.group, (groupSizes.get(entry.group) ?? 0) + 1)
   }
 
@@ -2427,7 +2673,14 @@ export function getRoutes(doc: ArchDocument, whileWorking?: () => void): Map<ID,
   // Lanes first, and with them the plan of every orthogonal route on one level.
   const taken = new Map<string, number>()
   const lanes: Lane[] = []
-  for (const { edge, entry } of routed) {
+  const laneKeys: string[] = []
+  /**
+   * In a step of a drag, for each level: the one step by which every connector laid out on it moved with its
+   * shapes, or null. Where all of them moved together nothing between them changed, and what was decided
+   * between them stands: how they stand apart on a side and which lines they keep off.
+   */
+  const together = new Map<number, Vec2 | null>()
+  for (const { edge, entry, step } of routed) {
     ask?.()
     let lane = SOLO
     if (entry.group) {
@@ -2437,9 +2690,16 @@ export function getRoutes(doc: ArchDocument, whileWorking?: () => void): Map<ID,
       if (count > 1) lane = { index, count, sign: edge.source.nodeId < edge.target.nodeId ? 1 : -1 }
     }
     lanes.push(lane)
-    if (lane !== SOLO ? entry.lane !== `${lane.index}/${lane.count}` : entry.lane !== SOLO_KEY) entry.plan = null
+    const laneKey = lane === SOLO ? SOLO_KEY : `${lane.index}/${lane.count}`
+    laneKeys.push(laneKey)
+    const laneKept = entry.lane === laneKey
+    if (!laneKept) entry.plan = null
     if (keepsOffLines(edge, entry)) {
       entry.plan ??= orthogonalCorners(edge, entry.source, entry.target, entry.resolved, lane, fieldFor(entry)())
+      const level = Math.round(entry.source.base)
+      const others = together.get(level)
+      const one = laneKept ? step : null
+      together.set(level, others === undefined ? one : others && one && oneMove(others, one) ? others : null)
     }
   }
   const asides = apartOnSides(routed, lanes)
@@ -2449,19 +2709,22 @@ export function getRoutes(doc: ArchDocument, whileWorking?: () => void): Map<ID,
   routed.forEach(({ edge, entry }, i) => {
     ask?.()
     const lane = lanes[i]
-    const laneKey = lane === SOLO ? SOLO_KEY : `${lane.index}/${lane.count}`
+    const laneKey = laneKeys[i]
     const field = fieldFor(entry)
     // Connectors are laid in the document's order: each keeps off the lines of those before it.
     let plan: Plan | null = null
-    let spread = ''
-    if (entry.plan) {
+    let spread: readonly Vec2[] | null = null
+    // A route that moved with its shapes is held to its moved numbers as closely as two moves are one.
+    const within = entry.moved ? ONE_MOVE : 0
+    const settled = entry.plan !== null && entry.route !== null && !!together.get(Math.round(entry.source.base))
+    if (entry.plan && !settled) {
       const { shape: a, base } = entry.source
       const b = entry.target.shape
       const aside = asides.get(i)
       let apart = entry.plan
       if (aside) {
         const known = entry.apart
-        if (known && known.from === entry.plan && known.source === aside.source && known.target === aside.target) {
+        if (known && known.from === entry.plan && Math.abs(known.source - aside.source) <= within && Math.abs(known.target - aside.target) <= within) {
           apart = known.plan
         } else {
           const { sourceSide, targetSide } = entry.resolved
@@ -2472,18 +2735,35 @@ export function getRoutes(doc: ArchDocument, whileWorking?: () => void): Map<ID,
       }
       const corners = offLines(runs, apart, base, a, b, field, waypointsOf(edge).length === 0)
       plan = { corners, leave: entry.plan.leave }
-      if (corners !== entry.plan.corners) spread = corners.map((p) => `${p.x},${p.z}`).join(' ')
+      if (corners !== entry.plan.corners) spread = corners
     }
-    if (!entry.route || entry.lane !== laneKey || entry.spread !== spread) {
+    if (!entry.route || (!settled && (entry.lane !== laneKey || !sameCorners(entry.spread, spread, within)))) {
       entry.route = toRoute(edge, build(edge, entry.source, entry.target, entry.resolved, lane, field(), plan))
       entry.lane = laneKey
       entry.spread = spread
+      // Built from what was moved: the next step moves it from here.
+      if (entry.moved) entry.moved = { a: entry.a, b: entry.b, edge, route: entry.route }
     }
     entry.field = null
+    if (entry.moved) withMovedRoutes.add(routes)
     routes.set(edge.id, entry.route)
   })
   routesByDocument.set(doc, routes)
   return routes
+}
+
+/**
+ * `getRoutes` for what leaves the page (a picture, an export, an answer to an agent): the routes to the last
+ * digit, also of the document that a drag of shapes holds.
+ */
+export function exactRoutes(doc: ArchDocument, whileWorking?: () => void): Map<ID, RoutedEdge> {
+  const held = stepOfDrag
+  stepOfDrag = null
+  try {
+    return getRoutes(doc, whileWorking)
+  } finally {
+    stepOfDrag = held
+  }
 }
 
 /**

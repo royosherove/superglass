@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react'
-import { getRoutes, lineToPoint, routesRisen, routeToPoint } from '../../geometry/routing'
+import { dragOfShapes, getRoutes, lineToPoint, routesRisen, routeToPoint } from '../../geometry/routing'
 import type { RoutedEdge } from '../../geometry/routeTypes'
 import type { ArchDocument, EdgeItem, ID, Vec3 } from '../../model/types'
 import { withShapesOnStage } from '../../store/shapeOnStage'
@@ -73,15 +73,21 @@ function drawnWith(doc: ArchDocument, carried: InTheAir | null, rises: Rises): D
   }
 }
 
-/** What was last answered, and for what: the same document, the same end in the air and the same shapes in hand are the same routes. */
-let last: ({ doc: ArchDocument; carried: InTheAir | null; rises: Rises } & Drawn) | null = null
+/**
+ * What was last answered, and for what: the same document, the same end in the air and the same shapes in hand are
+ * the same routes, until a drag of shapes ends: its last document then has its routes worked out anew.
+ */
+let last: ({ doc: ArchDocument; carried: InTheAir | null; rises: Rises; dragsEnded: number } & Drawn) | null = null
 
 function drawnNow(asked: ArchDocument): Drawn {
   // A connector ends on its shapes, and goes round them, as the stage draws them.
   const doc = withShapesOnStage(asked)
   const carried = endInTheAir(useHandleState.getState())
   const rises = shapesInHand()
-  if (last?.doc !== doc || last.carried !== carried || last.rises !== rises) last = { doc, carried, rises, ...drawnWith(doc, carried, rises) }
+  const dragsEnded = dragOfShapes.ended()
+  if (last?.doc !== doc || last.carried !== carried || last.rises !== rises || last.dragsEnded !== dragsEnded) {
+    last = { doc, carried, rises, dragsEnded, ...drawnWith(doc, carried, rises) }
+  }
   return last
 }
 
@@ -106,11 +112,13 @@ export function lineUnderShape(doc: ArchDocument, edgeId: ID): boolean {
 
 /**
  * `drawnRoutes` for a component: it is drawn again whenever an end in the air moves, lands or is put down,
- * whenever a frame has drawn a shape in hand elsewhere, and whenever a press on a phase makes a shape another.
+ * whenever a frame has drawn a shape in hand elsewhere, whenever a press on a phase makes a shape another, and
+ * when a drag of shapes ends.
  */
 export function useDrawnRoutes(doc: ArchDocument): ReadonlyMap<ID, RoutedEdge> {
   useHandleState(endInTheAir)
   useSyncExternalStore(onShapesInHand, shapesInHand)
+  useSyncExternalStore(dragOfShapes.onEnd, dragOfShapes.ended)
   useUI(() => withShapesOnStage(doc))
   return drawnRoutes(doc)
 }

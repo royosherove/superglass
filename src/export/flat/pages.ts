@@ -1,5 +1,5 @@
 import type { Color } from '../../model/types'
-import { isolateLayer } from './build'
+import { isolateLayer, nameOfLayer } from './build'
 import { readableParts, typicalNameSize } from './parts'
 import type { PageRoom } from './parts'
 import { layerPages } from './sections'
@@ -101,7 +101,7 @@ export function planSection(section: DiagramSection, perLayer: boolean, room: Pa
   const plans = planPages(flat, title, room, pointsPerUnit, undefined, whileWorking)
   const whole = plans.length === 1 ? plans[0] : null
   for (const layer of layerPages(flat, perLayer).reverse()) {
-    const name = layer.name || 'Layer'
+    const name = nameOfLayer(layer)
     const layerTitle = parent ? `${title}, ${name}` : name
     if (whole) {
       whileWorking?.()

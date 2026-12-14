@@ -1,5 +1,5 @@
 import type { Rect2 } from '../model/geometry'
-import { getRoutes, routeEdge } from '../geometry/routing'
+import { exactRoutes, routeEdge } from '../geometry/routing'
 import { connectorTextSize } from '../model/textSize'
 import type { AnchorSide, ArchDocument, DiagramContent, EdgeItem, ID } from '../model/types'
 import { bodyOf, hasCaption, labelBox, legsOf, SHARED_MIN, sharedLength, segmentHits, shrink, SLACK } from './check'
@@ -63,7 +63,7 @@ export function chooseSides(doc: ArchDocument, content: DiagramContent, only?: R
   for (const node of Object.values(view.nodes)) {
     if (node.kind !== 'zone' && node.kind !== 'text' && !hidden.has(node.layerId)) bodies.set(node.id, shrink(bodyOf(node), SLACK + 2))
   }
-  const routes = getRoutes(view)
+  const routes = exactRoutes(view)
   const legs = new Map<ID, Leg[]>()
   for (const edge of Object.values(view.edges)) {
     const route = routes.get(edge.id)

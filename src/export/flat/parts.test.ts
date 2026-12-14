@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { createDocument, createEdge, createNode } from '../../model/defaults'
+import { createDocument, createEdge, createLayer, createNode } from '../../model/defaults'
 import { homeLoopsOf, patchedHomeLoop, putHomeLoop } from '../../model/homeLoop'
 import type { ArchDocument, EdgeItem, NodeItem, Vec3 } from '../../model/types'
 import { buildFlatDiagram, shapeExtent } from './build'
@@ -30,7 +30,7 @@ vi.mock('../../geometry/routing', async () => {
     }
     return routes
   }
-  return { routeEdge, getRoutes }
+  return { routeEdge, getRoutes, exactRoutes: getRoutes }
 })
 
 /** The room for a diagram on a 16:9 slide, in inches. */
@@ -229,6 +229,21 @@ describe('readableParts', () => {
     expect(stubs.map((c) => c.endHead)).toEqual(['none', 'arrow'])
     expect(stubs[0].points[stubs[0].points.length - 1].y).toBeCloseTo(part.bounds.y, 6)
     expect(part.bounds.y).toBeGreaterThan(-3000)
+  })
+
+  it('draws the short line of a connector between two shapes that stand one over the other whole, on the part of its shape and on no other', () => {
+    const doc = grid(12, 1)
+    const upper = createLayer('Upper', 1)
+    doc.layers.push(upper)
+    doc.nodes.over = createNode({ id: 'over', layerId: upper.id, x: 0, z: 0, label: 'Over' })
+    doc.edges.down = createEdge({ id: 'down', source: 'over', target: 'n0_0', label: 'checks' })
+    const flat = buildFlatDiagram(doc)
+    const line = connectorsOf(flat).find((c) => c.id === 'down')!
+    expect(line.upright).toBe(true)
+    const parts = readableParts(flat, ROOM, MIN_SCALE)
+    expect(parts.length).toBeGreaterThan(1)
+    expect(parts.filter((part) => connectorsOf(part).some((c) => c.id === 'down'))).toEqual([partWith(parts, 'over')])
+    expect(connectorsOf(partWith(parts, 'over')).find((c) => c.id === 'down')).toEqual(line)
   })
 
   it('draws a zone that holds shapes of one part only whole on that part', () => {

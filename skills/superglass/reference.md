@@ -125,7 +125,7 @@ A failure prints `{ "error": "…", "exit": 4, "opIndex": 1 }` on standard error
 | `export_diagram` | `id`, `format`, `path?`, `options?` | the path of the file (default: `exports/` in the workspace); small SVG / JSON as text too |
 | `screenshot_diagram` | `id`, `view?` (`3d`, `2d`), `camera?`, `width?`, `height?`, `diagram?` | the picture, as an image you can see |
 | `delete_diagram` | `id` | |
-| `open_in_browser` | `id`, `view?`, `launch?` | the address of the app showing it (and opens the browser unless `launch: false`) |
+| `open_in_browser` | `id`, `view?`, `launch?` | the address of the app showing it (and opens the browser unless `launch: false` or the open app already has the diagram) |
 | `get_view` | `id` | what the person has on screen: 2D / 3D, the open inner diagram, the selection, what is shown, layers in focus; in Basic, whether the data flow is playing, paused or stopped and which shapes' data is shown alone |
 | `select` | `id`, `shapes?`, `connectors?`, `frame?`, `diagram?` | selects them in the app (nothing: clears) |
 | `show_only` | `id`, `shapes` or `where` (`concept`, `kind`, `family`, `does`), `frame?`, `diagram?` | only these shapes are shown, until `show_all`; `where: { "family": "Agents" }` shows the agents |
@@ -595,7 +595,10 @@ A deck with the diagram alone: `--no-per-layer` (`perLayer: false`) leaves out t
 is the title slide and the slide of the whole diagram (a diagram too large to read on one slide is followed by its
 parts). Where the whole diagram is on one slide, the slide of each layer shows its shapes at the same place and
 size as on that slide, so objects copied from the layer slides onto one slide line up as the steps of a build; the
-slides of the layers leave out the connectors between two layers.
+slides of the layers leave out the connectors between two layers. A connector between two shapes that stand one
+over the other on two layers has no line seen from above: the slide of the whole diagram, the PDF and the SVG draw
+it as a short line at the upper shape that ends at the name of the other shape's layer, an object named like every
+connector.
 Every object of a slide is named after the label of its shape (`Orders`; a name that stands apart from its
 shape is `Orders (caption)`); a connector is `Orders to Billing`, and its label is an object of its own,
 `Label: paid`. A connector with a bend is its line and a short line of the same name with `(end)` or `(start)`

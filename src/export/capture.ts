@@ -2,7 +2,7 @@ import { flushSync } from '@react-three/fiber'
 import * as THREE from 'three'
 import { hideRun, restorePlayback, snapshotPlayback, useRun } from '../factory'
 import { FIT_MARGIN } from '../geometry/fitMargin'
-import { getRoutes } from '../geometry/routing'
+import { exactRoutes } from '../geometry/routing'
 import { isDark, isHexColor, parseHex, toHex } from '../model/colors'
 import { contentBounds, nodeBaseY } from '../model/geometry'
 import { layerElevation, visibleEdges, visibleNodes } from '../model/layers'
@@ -337,7 +337,7 @@ export function framedPoints(
   }
   try {
     // Routes are worked out for the document itself (and remembered for it); only which ones count changes.
-    const routes = getRoutes(doc)
+    const routes = exactRoutes(doc)
     for (const edge of visibleEdges(drawn)) {
       if (only && !(only.has(edge.source.nodeId) && only.has(edge.target.nodeId))) continue
       for (const p of routes.get(edge.id)?.points ?? []) points.push(new THREE.Vector3(p.x, p.y, p.z))

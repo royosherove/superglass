@@ -120,8 +120,8 @@ line-to-finish/drawing 22962 a312dddb0f5ccfd1
 line-to-finish/slides 2 30059 0a711898b67827a7
 tiny/drawing 2438 2dbe34b59f166d75
 tiny/slides 2 8054 622393575ef1888c
-kitchen/drawing 21276 0b70c3e48bae80c1
-kitchen/slides 4 106739 d2591b8ad8870681
+kitchen/drawing 22524 d77ec9e64116d457
+kitchen/slides 4 109853 1941f2effdea44b0
 art-test/drawing 13573 ef826433be90d02c
 art-test/inside/g_inside_robot 3819 e036f108935c09b7
 art-test/slides 5 54451 6100bdac8efceb77
