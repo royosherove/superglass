@@ -1,5 +1,6 @@
 import type { Rect2 } from '../model/geometry'
 import { getRoutes, routeEdge } from '../geometry/routing'
+import { connectorTextSize } from '../model/textSize'
 import type { AnchorSide, ArchDocument, DiagramContent, EdgeItem, ID } from '../model/types'
 import { bodyOf, hasCaption, labelBox, legsOf, SHARED_MIN, sharedLength, segmentHits, shrink, SLACK } from './check'
 import type { Leg } from './check'
@@ -105,7 +106,7 @@ export function chooseSides(doc: ArchDocument, content: DiagramContent, only?: R
     const caption =
       (route.sourceSide === 's' && hasCaption(view.nodes[edge.source.nodeId]) ? 1 : 0) + (route.targetSide === 's' && hasCaption(view.nodes[edge.target.nodeId]) ? 1 : 0)
     // Its own label must not land on a shape either.
-    const box = labelBox(edge.label, route.labelAt)
+    const box = labelBox(edge.label, route.labelAt, connectorTextSize(edge, view.settings))
     let covered = 0
     if (box) for (const body of bodies.values()) if (box.minX < body.maxX && box.maxX > body.minX && box.minZ < body.maxZ && box.maxZ > body.minZ) covered = 1
     // Crossing a shape is the worst, a shared line next, then a label on a shape, a head-to-tail meeting and a

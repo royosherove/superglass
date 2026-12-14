@@ -39,8 +39,11 @@ In the view "Phases", a drawing with phases has one window at the top of the dra
   its top to move it; press its top twice to put it back. This browser keeps both, for every drawing.
 
 In Build, Story, Simulate, Observe, Bottleneck and Movie every phase is drawn and nothing of phases stands over
-the drawing; so too in the Basic interface. A run is of every phase at once, in "Phases" too: where a thing is
-gone from a phase, or a phase changes a number, the status bar says "This run is of all phases at once."
+the drawing; so too in the Basic interface. In "Phases", with a phase in hand, Play (Space) runs the drawing as
+of that phase: work starts and travels only where the phase has a shape and a connector, with the numbers that
+the phases up to it change. With "All phases at once", and in every other view, a run is of every phase at
+once: where a thing is gone from a phase, or a phase changes a number, the status bar says "This run is of all
+phases at once."
 
 ## Say when a thing comes and goes
 
@@ -107,7 +110,8 @@ the shape where work waits longest. Each number is held against the phase before
   after the last phase comes the roadmap's table. From every other view Present tells the story in hand.
 - **An export** made with a phase in hand in the view "Phases" is of the drawing as of that phase, and its name
   says so: "Ticket to pull request in three phases, as of Pilot.svg". JSON is the file itself, always whole. A
-  file of a running view (the results, the story, the trace, the bottleneck, a movie) runs all phases at once.
+  file of a running view (the results, the story, the trace, the bottleneck, a movie) runs all phases at once,
+  or the phase in hand when it is made in "Phases" with one.
 
 ## In the file, by command line and by MCP
 

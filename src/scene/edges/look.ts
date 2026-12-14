@@ -1,6 +1,7 @@
 import { hoverColor, inkFor, mix, resolveEdgeColor, selectionColor } from '../../model/colors'
 import { DEFAULT_EDGE_STYLE } from '../../model/defaults'
 import { TONE_COLORS } from '../../model/factory'
+import { CONNECTOR_TEXT_SIZE } from '../../model/textSize'
 import type { Color, DashStyle, EdgeItem } from '../../model/types'
 import { tintOn } from './tint'
 
@@ -19,9 +20,12 @@ export const DIMMED_OPACITY = 0.22
  */
 export const GHOST_IN_3D = 0.4
 
-/** Connector labels: world units. The inline label editor (scene/overlay) lays itself over text of this size. */
+/**
+ * Connector labels: world units. The size of the text is the connector's own or its drawing's
+ * (`connectorTextSize` of model/textSize.ts); the size here is the usual one, for the 3D model alone.
+ */
 export const EDGE_LABEL = {
-  fontSize: 13,
+  fontSize: CONNECTOR_TEXT_SIZE,
   lineHeight: 1.2,
   /** Room between the text and the edge of its plate. */
   padX: 4,
@@ -275,12 +279,12 @@ export function tieInk(background: Color, never: boolean): Color {
   return never ? tintOn(TONE_COLORS.bad, background) : inkFor(background)
 }
 
-/** Size of a label's text block before the text renderer has measured it. */
-export function estimateLabel(text: string): { width: number; height: number } {
+/** Size of a label's text block at a size of text, before the text renderer has measured it. */
+export function estimateLabel(text: string, fontSize: number): { width: number; height: number } {
   const lines = text.split('\n')
   const longest = Math.max(1, ...lines.map((line) => line.length))
   return {
-    width: longest * EDGE_LABEL.fontSize * 0.46,
-    height: lines.length * EDGE_LABEL.fontSize * EDGE_LABEL.lineHeight,
+    width: longest * fontSize * 0.46,
+    height: lines.length * fontSize * EDGE_LABEL.lineHeight,
   }
 }

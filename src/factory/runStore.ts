@@ -7,6 +7,7 @@ import { notMeantToRun } from '../model/notMeantToRun'
 import type { ArchDocument, DiagramContent, EdgeRef, FactoryRun, ID, NodeItem, NodeRef, RunSummary, Scenario, ScenarioChange, ScenarioStart, Seconds, StationId, WhatIf } from '../model/types'
 import { bridge } from '../scene/bridge'
 import { browserKey, readItem, writeItem } from '../store/browserMemory'
+import { docOnStage } from '../store/docOnStage'
 import { useDoc } from '../store/docStore'
 import { glideSince } from '../store/runDebug'
 import { useUI } from '../store/uiStore'
@@ -777,6 +778,9 @@ let arriving = false
 /** Set while a scenario is taken in hand for this load only (`pickScenario` with `remember: false`). */
 let forNow = false
 
+/** Set for the moment in which another phase came to hold the stage, or none: a story taken in hand in that moment came with the phase. */
+let phaseTurned = false
+
 /**
  * Takes a scenario in hand. With `remember: false` the choice is for now only and is not written to the
  * browser's memory: what a URL option asks for (`?scenario=`) is not what the person chose (1.4).
@@ -812,9 +816,32 @@ export function readDrawingAnew(): void {
   refresh()
 }
 
-/** The graph of the document on the stage, kept up to date. Empty when the engine cannot read the document. */
-export function factoryGraph(): FactoryGraph {
+/**
+ * The drawing that a run is of: the document as the stage shows it. Where a phase holds the stage that is the
+ * drawing as of the phase, so work starts and travels only where the phase has a shape and a connector.
+ */
+function drawingRun(): ArchDocument {
+  return docOnStage(useDoc.getState().doc)
+}
+
+/**
+ * The scenario as a run takes it: the one of the same id in the drawing that the run is of, which has cleaned
+ * what the scenario says of a thing that is not there. What a person edits stays the document's (`openScenario`).
+ */
+function scenarioRun(scenario: Scenario): Scenario {
   const { doc } = useDoc.getState()
+  const drawing = docOnStage(doc)
+  return drawing === doc ? scenario : (scenariosOf(drawing).find((one) => one.id === scenario.id) ?? scenario)
+}
+
+/** Starts the engine on a graph of the drawing that the run is of, with the scenario as that drawing has it. */
+function startRun(found: FactoryGraph, scenario: Scenario, options: SimulateOptions): Simulation {
+  return engine.startSimulation(found, scenarioRun(scenario), options)
+}
+
+/** The graph of the drawing that a run is of, kept up to date. Empty when the engine cannot read it. */
+export function factoryGraph(): FactoryGraph {
+  const doc = drawingRun()
   if (doc !== graphDoc) {
     graphDoc = doc
     try {
@@ -953,7 +980,7 @@ export function lensReading(): LensReading | null {
   if (lensRead && lensRead.lens === lens && lensRead.drawn === key && lensRead.record === record && lensRead.limit === stageLimit && lensRead.scope === scope) return lensRead.reading
   let reading: LensReading | null = null
   try {
-    reading = readLens(lens, doc, found, reader, scope, record)
+    reading = readLens(lens, drawingRun(), found, reader, scope, record)
   } catch {
     // A lens that cannot read this document says nothing; the shapes stay as they are.
     reading = null
@@ -1691,7 +1718,7 @@ function publishProblems(scenario: Scenario, again = false): void {
   let problems: readonly FactoryProblem[] = found.problems
   if (found !== EMPTY_GRAPH) {
     try {
-      problems = [...found.problems, ...engine.checkScenario(found, scenario)]
+      problems = [...found.problems, ...engine.checkScenario(found, scenarioRun(scenario))]
     } catch {
       problems = found.problems
     }
@@ -1956,18 +1983,18 @@ function workOut(opts: { keep: boolean; alone?: boolean }): boolean {
   const scenario = openScenario()
   const whole = factoryGraph()
   const key = scenarioKey(scenario)
-  const { doc } = useDoc.getState()
+  const doc = drawingRun()
   let source = whole
   let root: ID | null = null
   let light = false
   let simulation: Simulation | null = null
   try {
     if (!(opts.alone && doc.openDiagramId)) {
-      simulation = engine.startSimulation(source, scenario, simulateOptions(false, null))
+      simulation = startRun(source, scenario, simulateOptions(false, null))
       slice(simulation, FIRST_SLICE)
       if (simulation.done && simulation.run.stopped === 'tooBig') {
         light = true
-        simulation = engine.startSimulation(source, scenario, simulateOptions(true, null))
+        simulation = startRun(source, scenario, simulateOptions(true, null))
         slice(simulation, FIRST_SLICE)
       }
     }
@@ -1975,7 +2002,7 @@ function workOut(opts: { keep: boolean; alone?: boolean }): boolean {
       // No work reaches the open inner diagram in this scenario: it is worked out alone, as if it were the main one (I7).
       root = doc.openDiagramId
       source = engine.readFactory(doc, { root })
-      simulation = engine.startSimulation(source, scenario, simulateOptions(light, root))
+      simulation = startRun(source, scenario, simulateOptions(light, root))
       slice(simulation, FIRST_SLICE)
     }
   } catch {
@@ -2074,7 +2101,7 @@ function runSlice(job: Job, exact: boolean): void {
       job.keep = job.keep || job.shown
       job.shown = false
       job.lookAt = 0
-      job.simulation = engine.startSimulation(job.graph, job.scenario, simulateOptions(true, job.root))
+      job.simulation = startRun(job.graph, job.scenario, simulateOptions(true, job.root))
       slice(job.simulation, FRAME_SLICE)
     }
     if (job.simulation.done) {
@@ -2304,7 +2331,7 @@ function startComparing(what: Compared): void {
   const id = typeof what === 'string' ? what : 'kept' in what ? what.kept : what.whatIf
   comparingJob = null
   try {
-    const graph = stageRoot ? engine.readFactory(doc, { root: stageRoot }) : factoryGraph()
+    const graph = stageRoot ? engine.readFactory(drawingRun(), { root: stageRoot }) : factoryGraph()
     let job: BaselineJob
     if (kind === 'kept') {
       const kept = factoryOf(doc).kept.find((candidate) => candidate.id === id)
@@ -2327,7 +2354,7 @@ function startComparing(what: Compared): void {
       if (kept.part === 'lead') options.part = 'lead'
       const with_ = kept.whatIf ? scenario.whatIfs?.find((candidate) => candidate.id === kept.whatIf?.id) : undefined
       if (with_) options.whatIf = with_.id
-      job = { simulation: engine.startSimulation(graph, scenario, options), light: false, graph, scenario, options, kept, name: kept.name, called: kept.name, what: kind, whatIf: null, from: null }
+      job = { simulation: startRun(graph, scenario, options), light: false, graph, scenario, options, kept, name: kept.name, called: kept.name, what: kind, whatIf: null, from: null }
     } else {
       if (!run) return
       // The scenario in hand, of which the run on the stage is, on the same seed (R18) and with the work that
@@ -2358,7 +2385,7 @@ function startComparing(what: Compared): void {
       // What the what-if says now: when it says something else, this record is worked out again (`followCompared`).
       comparedKey = other ? whatIfKey(other) : null
       const from = { sent: sentKey(stageRoot), content: contentWith(scenario, other) }
-      job = { simulation: engine.startSimulation(graph, scenario, options), light: false, graph, scenario, options, kept: null, name: comparedName(scenario, kind, other), called: comparedCalled(kind, other), what: kind, whatIf: other?.id ?? null, from }
+      job = { simulation: startRun(graph, scenario, options), light: false, graph, scenario, options, kept: null, name: comparedName(scenario, kind, other), called: comparedCalled(kind, other), what: kind, whatIf: other?.id ?? null, from }
     }
     slice(job.simulation, FIRST_SLICE)
     if (!compareReady(job)) {
@@ -2385,7 +2412,7 @@ function startComparing(what: Compared): void {
 function compareReady(job: BaselineJob): boolean {
   if (job.simulation.done && job.simulation.run.stopped === 'tooBig' && !job.light) {
     job.light = true
-    job.simulation = engine.startSimulation(job.graph, job.scenario, { ...job.options, detail: 'light' })
+    job.simulation = startRun(job.graph, job.scenario, { ...job.options, detail: 'light' })
     slice(job.simulation, FRAME_SLICE)
   }
   if (!job.simulation.done) return false
@@ -2799,7 +2826,7 @@ function refresh(): void {
   const otherRoot = made.root !== null && made.root !== (doc.openDiagramId ?? null)
   const edited = made.basis !== found.basis || made.whole !== key.whole
   const holds = !edited && !otherRoot && made.part === part && made.seed === seedOverride && made.sent === sentKey(made.root)
-  if (holds && made.said !== key.said) takeWords(scenario, key)
+  if (holds && made.said !== key.said) takeWords(scenarioRun(scenario), key)
   else if (!holds) nameCompared(scenario)
   if (holds && seen.basis === found.basis && seen.whole === key.whole) return
   seen = { basis: found.basis, whole: key.whole }
@@ -2837,11 +2864,16 @@ function refresh(): void {
     extrasByRoot.clear()
     compareOffFor = null
     editBefore = null
-    head.time = 0
-    head.beat = -1
-    head.progress = 1
-    head.rested = 0
-    useRun.setState({ playing: false, followCase: null, time: 0, beat: -1, lastChange: null })
+    if (phaseTurned) {
+      // The story that fits the phase came with the press on the phase: the play goes on where it stood.
+      useRun.setState({ followCase: null, lastChange: null })
+    } else {
+      head.time = 0
+      head.beat = -1
+      head.progress = 1
+      head.rested = 0
+      useRun.setState({ playing: false, followCase: null, time: 0, beat: -1, lastChange: null })
+    }
   } else if (edited && made.part === part && status === 'ready' && stageDone) {
     // An edit made a run that stood whole old: that record is what "After your change" is said against (5.4),
     // when the run stands again for the same scenario, part and what-if. The first of a row of edits counts.
@@ -3013,7 +3045,7 @@ function bringBack(kept: Aside): void {
   // The scenario may say other words than when it was put aside: its copy says them as they are now.
   const scenario = openScenario()
   const key = scenarioKey(scenario)
-  if (made.said !== key.said) takeWords(scenario, key)
+  if (made.said !== key.said) takeWords(scenarioRun(scenario), key)
   // The comparison follows the part.
   refreshBaseline()
   compareUnasked()
@@ -4071,6 +4103,19 @@ useUI.subscribe((state, prev) => {
       else rememberScenario(doc.id, state.scenarioId)
     }
     if (state.appMode === 'factory') refresh()
+  }
+  if (state.phaseHolds?.phase !== prev.phaseHolds?.phase && state.appMode === 'factory') {
+    // Another phase holds the stage, or none: the drawing that the run is of is another, as after an edit. The run
+    // is found old and worked out again a moment later, the playhead kept; one that plays goes on playing.
+    phaseTurned = true
+    queueMicrotask(() => {
+      phaseTurned = false
+    })
+    touch()
+    refresh()
+    // A press on a phase is no change to the drawing: nothing is said of what "your change" did.
+    editBefore = null
+    if (useRun.getState().lastChange !== null) useRun.setState({ lastChange: null })
   }
   if (state.appMode !== prev.appMode) {
     // Leaving the AI factory interface stops what is playing there and keeps its state.

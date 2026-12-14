@@ -311,10 +311,10 @@ describe('the seven sets come in through the same call', () => {
     expect(shapeThemes().map((theme) => theme.name)).toEqual([
       'Icon tiles', 'Notation', 'Schematic', 'Slate', 'Pictograms', 'Factory floor', 'Silhouettes', 'Classic shapes',
     ])
-    // 233 files in Icon tiles, 194 in every other set; four of a set's are never shown (AWS's own picture is drawn in their place).
+    // 234 files in Icon tiles, 195 in every other set; four of a set's are never shown (AWS's own picture is drawn in their place).
     const ids = packArtIds()
-    for (const theme of shapeThemes().slice(0, -1)) expect(ids.filter((id) => id.startsWith(`${theme.id}/`)), theme.id).toHaveLength(theme.id === 'tiles' ? 229 : 190)
-    expect(ids).toHaveLength(1369)
+    for (const theme of shapeThemes().slice(0, -1)) expect(ids.filter((id) => id.startsWith(`${theme.id}/`)), theme.id).toHaveLength(theme.id === 'tiles' ? 230 : 191)
+    expect(ids).toHaveLength(1376)
   })
 })
 

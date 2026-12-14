@@ -245,16 +245,17 @@ describe('parseDocument survives a wrong value in any place', () => {
         '|((diagrams\\.g_inside\\.)?nodes\\.n_art|diagrams\\.g_shared\\.nodes\\.n_s)\\.explodesTo' +
         // The diagram of the workspace a shape links to (model/linkedDiagram.ts): a shape that names none links to none.
         '|(diagrams\\.\\w+\\.)?nodes\\.\\w+\\.linkedDiagram' +
+        // The size of a connector's text is optional: a connector that says none follows its drawing, and a drawing the usual size.
         // The place of an end on the shape inside is optional as a whole; the shape inside itself is not counted here: every
         // end of this document keeps a place on it, which names nothing once the shape is not said, and that is reported.
-        '|(diagrams\\.\\w+\\.)?edges\\.\\w+\\.(id|labelAlong|flow(\\.\\w+)?|waypoints|(source|target)\\.(offset|insideAt))' +
+        '|(diagrams\\.\\w+\\.)?edges\\.\\w+\\.(id|labelAlong|style\\.fontSize|flow(\\.\\w+)?|waypoints|(source|target)\\.(offset|insideAt))' +
         // The main diagram's connector, which nothing points at. (The one inside the first shape is what the
         // scenario's step travels and one of its changes names: with it gone, they go, and that is said.)
         '|edges\\.\\w+' +
         // Loops are written only where a diagram has one: all of them may go, and any one, and the id a loop
         // repeats under its key.
         '|(diagrams\\.\\w+\\.)?loops(\\.\\w+(\\.id)?)?' +
-        '|settings\\.(showShadows|shapeTheme|dimLevel)' +
+        '|settings\\.(showShadows|shapeTheme|dimLevel|connectorFontSize)' +
         // How solid a layer's sheet is, or that it is outline only: a layer that does not say has the see-through sheet.
         '|(diagrams\\.\\w+\\.)?layers\\.\\d+\\.(solid|outlineOnly)' +
         // The mark of the start view: a saved view without it is simply not the one its diagram opens with.

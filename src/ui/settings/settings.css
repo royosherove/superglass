@@ -140,6 +140,12 @@
   width: calc(60% - var(--sp-2));
 }
 
+/* The size of the text on a drawing's lines is a short number at the end of its heading's line: the heading keeps the rest of the line. */
+.settings__line-text-size {
+  flex: none;
+  width: 6em;
+}
+
 .settings__rows {
   display: flex;
   flex-direction: column;

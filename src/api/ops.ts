@@ -61,6 +61,7 @@ import { markStartView, startViewOf } from '../model/startView'
 import { readingOrder } from '../commands/navigate'
 import { changeMark } from '../workMark/marked'
 import type { MarkChange } from '../workMark/marked'
+import { TEXT_SIZE_BOUNDS } from '../model/textSize'
 import { applyShapeTheme, shapeThemeOf } from '../model/themes'
 import { cleanText, FACTORY_LIMITS, isFactName, isOutcomeName, LIMITS } from '../model/validate'
 import { connectorTest, matchShapes, nameKey as normal, SHAPE_KINDS, shapeTest } from '../model/shapeFilter'
@@ -221,6 +222,8 @@ export interface ConnectorStyleInput {
   arrowStart?: ArrowHead
   arrowEnd?: ArrowHead
   opacity?: number
+  /** The size of the connector's text, 1 to 1000; null gives the connector back the size of its drawing. */
+  fontSize?: number | null
 }
 
 /**
@@ -548,6 +551,8 @@ export interface SetSettingsOp {
    * 0.9 (almost as drawn), or `"auto"` (the default): reckoned from the background so that names can still be read.
    */
   dimLevel?: number | 'auto'
+  /** The size of the text on every connector that says none of its own, 1 to 1000; null says nothing again, which is the usual size. */
+  connectorFontSize?: number | null
   sim?: { speed?: number; maxPackets?: number; seed?: number; showCounters?: boolean }
 }
 
@@ -1560,7 +1565,7 @@ function readShapeStyle(f: Fields | undefined): Partial<NodeStyle> | undefined {
     const markColor = f.color('markColor', { names: LINE_COLORS, auto: true })
     if (markColor !== undefined) style.markColor = markColor
   }
-  const fontSize = f.number('fontSize', 1, 1000)
+  const fontSize = f.number('fontSize', TEXT_SIZE_BOUNDS.least, TEXT_SIZE_BOUNDS.most)
   if (fontSize !== undefined) style.fontSize = fontSize
   const bold = f.boolean('bold')
   if (bold !== undefined) style.bold = bold
@@ -1617,6 +1622,12 @@ function readConnectorStyle(f: Fields | undefined): Partial<EdgeStyle> | undefin
   if (arrowEnd !== undefined) style.arrowEnd = arrowEnd
   const opacity = f.number('opacity', 0, 1)
   if (opacity !== undefined) style.opacity = opacity
+  // null gives a connector back the size of its drawing: the field is taken away.
+  if (f.isNull('fontSize')) style.fontSize = undefined
+  else {
+    const fontSize = f.number('fontSize', TEXT_SIZE_BOUNDS.least, TEXT_SIZE_BOUNDS.most)
+    if (fontSize !== undefined) style.fontSize = fontSize
+  }
   f.finish()
   return style
 }
@@ -2834,7 +2845,7 @@ function readConnectorChange(c: Context, f: Fields): ((edge: EdgeItem, content: 
     // An offset is a place along a compass side: it goes when asked to, and with the side it belonged to.
     if (clearSourceOffset || !isCompass(edge.source.side)) delete edge.source.offset
     if (clearTargetOffset || !isCompass(edge.target.side)) delete edge.target.offset
-    if (style) Object.assign(edge.style, style)
+    if (style) layStyle(edge.style, style)
     if (flow) edge.flow = { ...edge.flow, ...flow }
     if (clearFactory) delete edge.factory
     else if (factory) mergeFactory(edge, factory)
@@ -3119,6 +3130,8 @@ const connect: Handler = (c, f, scope) => {
   if (sourceOffset !== undefined && !isCompass(sourceSide)) c.fail(offsetNeedsSide('fromOffset', 'fromSide', sourceSide ?? 'auto'))
   if (targetOffset !== undefined && !isCompass(targetSide)) c.fail(offsetNeedsSide('toOffset', 'toSide', targetSide ?? 'auto'))
   const written = readConnectorStyle(f.object('style'))
+  // A new connector has no size of its own to give back: null says nothing there.
+  if (written && written.fontSize === undefined) delete written.fontSize
   const flow = readConnectorFlow(f.object('flow'))
   const factoryFields = f.object('factory')
   const factory = readEdgeFactory(c, factoryFields)
@@ -3432,6 +3445,7 @@ const setSettings: Handler = (c, f, scope) => {
     c.fail(`"shapeTheme" ${show(shapeTheme)} is not a shape theme.${didYouMean(shapeTheme, themes.map((t) => t.id))} Themes: ${themes.map((t) => `"${t.id}" (${t.name})`).join(', ')}.`)
   }
   const dimLevel = dimLevelAsked(c, f)
+  const connectorFontSize = f.isNull('connectorFontSize') ? null : f.number('connectorFontSize', TEXT_SIZE_BOUNDS.least, TEXT_SIZE_BOUNDS.most)
   const sim = f.object('sim')
   const speed = sim?.number('speed', 0.01, 100)
   const maxPackets = sim?.integer('maxPackets', 0, 100_000)
@@ -3474,6 +3488,8 @@ const setSettings: Handler = (c, f, scope) => {
   if (showCounters !== undefined) settings.sim.showCounters = showCounters
   if (dimLevel === DIM_AUTO) delete settings.dimLevel
   else if (dimLevel !== undefined) settings.dimLevel = dimLevel
+  if (connectorFontSize === null) delete settings.connectorFontSize
+  else if (connectorFontSize !== undefined) settings.connectorFontSize = connectorFontSize
   return { op: 'setSettings' }
 }
 

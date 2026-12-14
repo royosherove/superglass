@@ -1,6 +1,7 @@
 import type { Camera, Group } from 'three'
 import { sameBox } from '../../hereMarker/place'
 import type { Bearer, Box, Size } from '../../hereMarker/place'
+import { connectorTextSize } from '../../model/textSize'
 import type { ArchDocument, ID, Vec3 } from '../../model/types'
 import { shapeIsDrawn } from '../breakpoints/BreakMarks'
 import { textBoxesOf } from '../factory/stageText'
@@ -20,6 +21,6 @@ export function neighboursSeen(doc: ArchDocument, routes: Iterable<readonly [ID,
   const shapes = Object.values(doc.nodes)
     .filter((node) => node.id !== bearer.id && node.kind !== 'zone' && shapeIsDrawn(doc, node))
     .map((node) => boxSeen(shapeCorners(doc, node), root, camera, stage))
-  const words = [...routes].filter(([id]) => id !== bearer.id).map(([id, route]) => labelSeen(route.labelAt, doc.edges[id]?.label ?? '', root, camera, stage))
+  const words = [...routes].filter(([id]) => id !== bearer.id).map(([id, route]) => labelSeen(route.labelAt, doc.edges[id]?.label ?? '', connectorTextSize(doc.edges[id], doc.settings), root, camera, stage))
   return [...names, ...textBoxesOf('badges'), ...shapes, ...words].filter((box) => box !== null)
 }

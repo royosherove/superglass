@@ -5,6 +5,7 @@ import { act } from 'react'
 import * as THREE from 'three'
 import type { WebGLRenderer } from 'three'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { connectorTextSize } from '../../model/textSize'
 import type { Color } from '../../model/types'
 import type { EdgeFade } from './fade'
 
@@ -92,6 +93,7 @@ function mount(text: string, color: Color = INK): void {
         at={{ x: 0, y: 0, z: 0 }}
         color={color}
         background={NIGHT}
+        fontSize={connectorTextSize(undefined, {})}
         flat
         halfWidth={30}
         halfHeight={10}

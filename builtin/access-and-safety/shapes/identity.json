@@ -1,0 +1,11 @@
+{
+  "name": "Identity",
+  "hint": "Who an agent is to the tools and services it calls, and who it acts for",
+  "group": "Access and safety",
+  "kind": "roundedBox",
+  "glyph": "contact",
+  "style": { "fill": "#2a9d8f" },
+  "words": "oauth login",
+  "run": { "role": "none" },
+  "order": 1835
+}

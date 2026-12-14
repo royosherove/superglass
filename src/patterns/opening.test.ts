@@ -3,7 +3,7 @@ import { contentBounds } from '../model/geometry'
 import { startViewOf } from '../model/startView'
 import type { ArchDocument, SavedView } from '../model/types'
 import { parseDocument } from '../model/validate'
-import { EDGE_LABEL } from '../scene/edges/look'
+import { connectorTextSize } from '../model/textSize'
 import { blockDocument } from './block'
 import { PARTS } from './parts'
 import { PATTERNS } from './registry'
@@ -50,7 +50,7 @@ describe('the view a made drawing opens with', () => {
       expect(pose.projection, of).toBe('orthographic')
       expect([pose.position[0], pose.position[2]], of).toEqual([pose.target[0], pose.target[2]])
       expect(pose.position[1], of).toBeGreaterThan(pose.target[1])
-      expect(EDGE_LABEL.fontSize * pose.zoom, of).toBeGreaterThanOrEqual(READABLE_PX)
+      expect(connectorTextSize(undefined, doc.settings) * pose.zoom, of).toBeGreaterThanOrEqual(READABLE_PX)
     }
   })
 

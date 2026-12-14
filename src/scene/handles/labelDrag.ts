@@ -1,5 +1,7 @@
 import type { ThreeEvent } from '@react-three/fiber'
 import { getRoutes } from '../../geometry/routing'
+import { connectorTextSize } from '../../model/textSize'
+import type { SaysTextSize } from '../../model/textSize'
 import type { ArrowHead, EdgeItem, ID, Vec3 } from '../../model/types'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
@@ -115,7 +117,7 @@ export function startLabelDrag(e: ThreeEvent<PointerEvent>, edgeId: ID): boolean
   if (!edge || !route || route.samples.length < 2 || edge.label.trim() === '') return false
   const before = edge.labelAlong
   // The plate as it is before the text renderer has measured it: what the label keeps clear of the line's ends.
-  const block = estimateLabel(edge.label.trim())
+  const block = estimateLabel(edge.label.trim(), connectorTextSize(edge, doc.settings))
   const plate = { halfWidth: block.width / 2 + EDGE_LABEL.padX, halfHeight: block.height / 2 + EDGE_LABEL.padY }
   // And how much of the line the head at each end takes: the plate stays off an arrowhead, off a dot and off a
   // bar, which is as thick along the line as the line is wide.
@@ -200,7 +202,7 @@ export function startLabelDrag(e: ThreeEvent<PointerEvent>, edgeId: ID): boolean
  * beside the label, and a label put elsewhere leaves the dot of its leg free.
  */
 export function underLabel(
-  edge: Pick<EdgeItem, 'label'>,
+  edge: Pick<EdgeItem, 'label'> & SaysTextSize,
   labelAt: Vec3,
   at: Vec3,
   camera: { quaternion: { x: number; y: number; z: number; w: number } },
@@ -231,7 +233,7 @@ export function underLabel(
  * plate is high, takes no press that is on the text.
  */
 export function overLabel(
-  edge: Pick<EdgeItem, 'label'>,
+  edge: Pick<EdgeItem, 'label'> & SaysTextSize,
   labelAt: Vec3,
   ray: Ray3,
   camera: { quaternion: { x: number; y: number; z: number; w: number } } | null | undefined = bridge.root?.camera,

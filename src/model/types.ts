@@ -229,6 +229,8 @@ export interface EdgeStyle {
   arrowEnd: ArrowHead
   /** 0..1 */
   opacity: number
+  /** The size of the connector's text, in world units. Absent: the drawing's (src/model/textSize.ts). */
+  fontSize?: number
 }
 
 /** Data-flow behaviour of an edge. Stored as a partial; see `resolveEdgeFlow`. */
@@ -323,6 +325,8 @@ export interface DocSettings {
   shapeTheme: string
   /** The share of its opacity the rest keeps while a step is lit (src/factory/dim.ts). Absent: reckoned from the background. */
   dimLevel?: number
+  /** The size of the text on every connector that says none of its own, in world units. Absent: the usual one (src/model/textSize.ts). */
+  connectorFontSize?: number
   sim: SimSettings
 }
 

@@ -66,6 +66,7 @@ import type { CameraMark, MarkAt, MarkFrame, MarkOrbit, MarkView, Movie, MovieAn
 import { cleanPhases, readItemPhases, readPhases } from './phases'
 import { isCopiedShapeId } from '../packs/id'
 import { keepFirstStartView, startViewOf } from './startView'
+import { TEXT_SIZE_BOUNDS } from './textSize'
 import type {
   AnchorSide,
   ArchDocument,
@@ -504,6 +505,8 @@ function whole(min: number, max: number): Coerce<number> {
 
 /** A drawing's own level of the step back: a share within its bounds; the word "auto" is itself, and is kept as nothing said. */
 const dimSetting: Coerce<number | typeof DIM_AUTO> = (value) => (value === DIM_AUTO ? { ok: true, value } : number(DIM_LEVEL.least, DIM_LEVEL.most)(value))
+/** The size of a text: of the name of a shape, of the text on a connector, of the text on the connectors of a drawing. */
+const textSize = number(TEXT_SIZE_BOUNDS.least, TEXT_SIZE_BOUNDS.most)
 
 const boolean: Coerce<boolean> = (value) => {
   if (typeof value === 'boolean') return { ok: true, value }
@@ -1434,7 +1437,7 @@ function buildNode(
           stroke: style.required('stroke', autoColor, look.style.stroke),
           strokeWidth: style.required('strokeWidth', number(0, 100), look.style.strokeWidth),
           textColor: style.required('textColor', autoColor, look.style.textColor),
-          fontSize: style.required('fontSize', number(1, 1000), look.style.fontSize),
+          fontSize: style.required('fontSize', textSize, look.style.fontSize),
           bold: style.required('bold', boolean, look.style.bold),
           italic: style.required('italic', boolean, look.style.italic),
           opacity: style.required('opacity', number(0, 1), look.style.opacity),
@@ -1691,6 +1694,8 @@ function buildEdge(
       opacity: style.required('opacity', number(0, 1), DEFAULT_EDGE_STYLE.opacity),
     },
   }
+  // Optional: a connector that says no size for its text follows its drawing, and has no such property.
+  put(edge.style, 'fontSize', style.optional('fontSize', textSize))
   const flow = buildEdgeFlow(r)
   if (flow) edge.flow = flow
   const run = r.optionalChild('factory', 'the run properties of a connector')
@@ -1849,6 +1854,7 @@ function buildSettings(report: Report, top: Reader): DocSettings {
   // then the diagram is drawn as the classic theme draws it (`shapeThemeOf`).
   const shapeTheme = r.optional('shapeTheme', shapeThemeId) ?? d.shapeTheme
   const dimLevel = r.optional('dimLevel', dimSetting)
+  const connectorFontSize = r.optional('connectorFontSize', textSize)
   const s = r.child('sim', 'the data flow settings')
   const sim: SimSettings = {
     speed: s.required('speed', number(0.01, 100), d.sim.speed),
@@ -1859,6 +1865,7 @@ function buildSettings(report: Report, top: Reader): DocSettings {
   s.finish()
   const settings: DocSettings = { background, layerSpacing, showLayerPlanes, showGrid, showShadows, gridSize, snapToGrid, labelMode, shapeTheme, sim }
   if (typeof dimLevel === 'number') settings.dimLevel = dimLevel
+  put(settings, 'connectorFontSize', connectorFontSize)
   r.finish(settings)
   return settings
 }
@@ -3941,7 +3948,7 @@ type SavedDocument = Omit<ArchDocument, 'openDiagramId' | 'trail'>
 // of the main diagram; then the diagrams inside its shapes, each in the same order.
 const DOCUMENT_KEYS = keysOf<SavedDocument>()(['format', 'version', 'id', 'name', 'settings', 'factory', 'explanations', 'decisions', 'cover', 'phases', 'layers', 'groundLayerId', 'views', 'nodes', 'edges', 'loops', 'diagrams', 'files'])
 const DIAGRAM_KEYS = keysOf<SubDiagram>()(['id', 'name', 'layers', 'groundLayerId', 'views', 'nodes', 'edges', 'loops'])
-const SETTINGS_KEYS = keysOf<DocSettings>()(['background', 'layerSpacing', 'showLayerPlanes', 'showGrid', 'showShadows', 'gridSize', 'snapToGrid', 'labelMode', 'shapeTheme', 'dimLevel', 'sim'])
+const SETTINGS_KEYS = keysOf<DocSettings>()(['background', 'layerSpacing', 'showLayerPlanes', 'showGrid', 'showShadows', 'gridSize', 'snapToGrid', 'labelMode', 'shapeTheme', 'dimLevel', 'connectorFontSize', 'sim'])
 const SIM_SETTINGS_KEYS = keysOf<SimSettings>()(['speed', 'maxPackets', 'seed', 'showCounters'])
 const LAYER_KEYS = keysOf<Layer>()(['id', 'name', 'visible', 'locked', 'color', 'solid', 'outlineOnly'])
 const VIEW_KEYS = keysOf<SavedView>()(['id', 'name', 'pose', 'start'])
@@ -3956,7 +3963,7 @@ const EDGE_KEYS = keysOf<EdgeItem>()(['id', 'source', 'target', 'routing', 'labe
 const HOME_LOOP_KEYS = keysOf<HomeLoop>()(['id', 'home', 'end', 'color', 'out', 'back'])
 const EDGE_END_KEYS = keysOf<EdgeEnd>()(['nodeId', 'side', 'offset', 'inside', 'insideAt'])
 const INSIDE_PLACE_KEYS = keysOf<InsidePlace>()(['side', 'offset'])
-const EDGE_STYLE_KEYS = keysOf<EdgeStyle>()(['color', 'width', 'dash', 'arrowStart', 'arrowEnd', 'opacity'])
+const EDGE_STYLE_KEYS = keysOf<EdgeStyle>()(['color', 'width', 'dash', 'arrowStart', 'arrowEnd', 'opacity', 'fontSize'])
 const EDGE_FLOW_KEYS = keysOf<EdgeFlow>()(['enabled', 'speed', 'weight', 'color', 'size'])
 
 // The AI factory parts: the run properties of a shape and of a connector, and the document's scenarios, kinds of

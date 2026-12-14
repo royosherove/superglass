@@ -1,7 +1,10 @@
-import { describe, expect, it } from 'vitest'
-import { createEdge } from '../../model/defaults'
+import { afterEach, describe, expect, it } from 'vitest'
+import { createDocument, createEdge } from '../../model/defaults'
+import { connectorTextSize } from '../../model/textSize'
 import type { EdgeStyle, Vec3 } from '../../model/types'
-import { ON_LINE_PX, onConnectorOverWork, onDrawnConnector } from './edgeBody'
+import { useDoc } from '../../store/docStore'
+import { EDGE_LABEL, estimateLabel } from '../edges/look'
+import { ON_LINE_PX, onConnectorOverWork, onDrawnConnector, onLabel } from './edgeBody'
 import type { DrawnConnector } from './edgeBody'
 import type { Approach } from './pick'
 
@@ -92,5 +95,26 @@ describe('what is drawn of a connector, where a piece of work is under the point
     expect(onConnectorOverWork(labelled, near(at(200), 6.5, true), { across: 0, up: 6 })).toBe(true)
     expect(onConnectorOverWork(labelled, near(at(230), 6.5), { across: 30, up: -20 })).toBe(false)
     expect(onConnectorOverWork(labelled, near(at(230), 6.5))).toBe(false)
+  })
+})
+
+describe('the plate of a connector’s text, as far as a pointer finds it', () => {
+  afterEach(() => useDoc.getState().setDocument(createDocument()))
+
+  it.each([
+    ['the usual size where neither the connector nor its drawing says one', undefined, undefined],
+    ['the size its drawing says for every connector', undefined, 20],
+    ['its own size where it says one', 26, 20],
+  ])('is as wide and as high as a block of the text at %s, with the padding of the plate', (_, own, ofDrawing) => {
+    const doc = createDocument()
+    if (ofDrawing !== undefined) doc.settings.connectorFontSize = ofDrawing
+    useDoc.getState().setDocument(doc)
+    const { edge } = connector(own === undefined ? {} : { fontSize: own }, 'reads')
+    const block = estimateLabel('reads', connectorTextSize(edge, doc.settings))
+    const [halfWidth, halfHeight] = [block.width / 2 + EDGE_LABEL.padX, block.height / 2 + EDGE_LABEL.padY]
+    // The plate as it is drawn, with nothing to spare round it.
+    expect(onLabel(edge, { across: halfWidth - 0.01, up: halfHeight - 0.01 }, 0)).toBe(true)
+    expect(onLabel(edge, { across: halfWidth + 0.01, up: 0 }, 0)).toBe(false)
+    expect(onLabel(edge, { across: 0, up: halfHeight + 0.01 }, 0)).toBe(false)
   })
 })

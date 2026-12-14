@@ -1,5 +1,6 @@
 import { chordFromEvent, commandsForChord, isEnabled, typedWithAltGr } from '../../commands/registry'
 import { getRoutes } from '../../geometry/routing'
+import { connectorTextSize } from '../../model/textSize'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import type { EditingTarget } from '../../store/uiStore'
@@ -70,7 +71,7 @@ function frameOf(target: EditingTarget, text: string, low: boolean): LabelFrame 
     return node ? nodeLabelFrame(doc, node, { text, in3d: useUI.getState().viewMode === '3d', low }) : null
   }
   const route = getRoutes(doc).get(target.id)
-  return route ? edgeLabelFrame(route) : null
+  return route ? edgeLabelFrame(route, connectorTextSize(doc.edges[target.id], doc.settings)) : null
 }
 
 function px(value: number): string {

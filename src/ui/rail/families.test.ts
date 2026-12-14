@@ -148,6 +148,7 @@ describe('the two families of the AI factory (the core, section 6)', () => {
       'cloudflare-waf',
       'credential-vault',
       'egress-gateway',
+      'identity',
       'kill-switch',
       'secret',
     ])
@@ -162,7 +163,7 @@ describe('the two families of the AI factory (the core, section 6)', () => {
       'Workflows. Click to add Agent step. Hold, right-click or press Right for all 6',
     )
     expect(familyTooltip(access, signatureConcept(access))).toBe(
-      'Access and safety. Click to add Access policy. Hold, right-click or press Right for all 11',
+      'Access and safety. Click to add Access policy. Hold, right-click or press Right for all 12',
     )
     // What was used last from the family is what the button shows next, as everywhere on the rail.
     expect(signatureConcept(workflows, 'join').id).toBe('join')

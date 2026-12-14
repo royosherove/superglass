@@ -58,6 +58,8 @@ export interface EdgeLabelProps {
   color: Color
   /** The scene's background, for the plate that keeps lines from striking through the text. */
   background: Color
+  /** The size of the text, in world units. */
+  fontSize: number
   /** Lie flat on the layer (the 2D view) rather than face the camera. */
   flat: boolean
   /** Half the size of the plate. */
@@ -89,6 +91,7 @@ export function EdgeLabel({
   at,
   color,
   background,
+  fontSize,
   flat,
   halfWidth,
   halfHeight,
@@ -173,7 +176,7 @@ export function EdgeLabel({
         <group ref={painted} position={[0, 0, TEXT_GAP]}>
           <SystemText
             text={text}
-            fontSize={EDGE_LABEL.fontSize}
+            fontSize={fontSize}
             bold={false}
             italic={false}
             color={paintedTint ?? color}
@@ -192,7 +195,7 @@ export function EdgeLabel({
           <Text
             ref={glyphs}
             font={labelFont(false, false)}
-            fontSize={EDGE_LABEL.fontSize}
+            fontSize={fontSize}
             lineHeight={EDGE_LABEL.lineHeight}
             color={color}
             textAlign="center"

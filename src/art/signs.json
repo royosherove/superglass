@@ -209,6 +209,7 @@
   "local-computer": { "glyph": "laptop", "why": "a person's own machine, when on" },
 
   "access-policy": { "glyph": "shield-check", "why": "who may read, write and call" },
+  "identity": { "glyph": "id-card-lanyard", "why": "a badge that says who the agent is" },
   "secret": { "glyph": "key-round", "why": "keys and passwords kept as files" },
   "credential-vault": { "glyph": "landmark", "why": "the bank that holds the secrets" },
   "egress-gateway": { "glyph": "external-link", "why": "the only way out to networks" },

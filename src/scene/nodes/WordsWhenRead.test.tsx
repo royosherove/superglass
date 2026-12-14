@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import type { ReactElement } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { connectorTextSize } from '../../model/textSize'
 import { useDoc } from '../../store/docStore'
 import { EdgeLabel } from '../edges/EdgeLabel'
 import { labelFont } from '../fonts'
@@ -37,7 +38,7 @@ const TEXTS: StageText[] = [
     bold: false,
     words: 'asks',
     put: (key) => (
-      <EdgeLabel key={key} text="asks" at={{ x: 0, y: 0, z: 0 }} color="#111111" background="#ffffff" flat halfWidth={20} halfHeight={8} depthBias={0} fade={{ layers: { source: 'l', target: 'l' }, opacity: 1 }} tint={() => null} onMeasure={() => {}} />
+      <EdgeLabel key={key} text="asks" at={{ x: 0, y: 0, z: 0 }} color="#111111" background="#ffffff" fontSize={connectorTextSize(undefined, {})} flat halfWidth={20} halfHeight={8} depthBias={0} fade={{ layers: { source: 'l', target: 'l' }, opacity: 1 }} tint={() => null} onMeasure={() => {}} />
     ),
   },
   {

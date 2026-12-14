@@ -4,6 +4,7 @@ import type { ConnectorLook } from '../../factory'
 import type { RoutedEdge } from '../../geometry/routeTypes'
 import { footprintCorners, nodeBaseY, nodeStandingTopY } from '../../model/geometry'
 import { isLayerVisible } from '../../model/layers'
+import { connectorTextSize } from '../../model/textSize'
 import type { ArchDocument, ArrowHead, EdgeItem, ID, NodeItem } from '../../model/types'
 import { isEdgeShown, isNodeShown } from '../../store/selectors'
 import { useUI } from '../../store/uiStore'
@@ -193,13 +194,13 @@ interface TextSeen {
  * reckoned before the text renderer has measured it, with the room of its plate; null for a connector with no
  * text, or whose text is not seen.
  */
-function textSeen(edge: EdgeItem, route: RoutedEdge, width: number, height: number): TextSeen | null {
+function textSeen(edge: EdgeItem, route: RoutedEdge, fontSize: number, width: number, height: number): TextSeen | null {
   const text = edge.label.trim()
   if (text === '') return null
   const { x, y, z } = route.labelAt
   const unit = unitSeen(x, y, z, width, height)
   if (!(unit > 0)) return null
-  const block = estimateLabel(text)
+  const block = estimateLabel(text, fontSize)
   const wide = (block.width + EDGE_LABEL.padX * 2) * unit
   const high = (block.height + EDGE_LABEL.padY * 2) * unit
   return { box: { x: at.x - wide / 2, y: at.y - high / 2, width: wide, height: high } }
@@ -319,7 +320,7 @@ export function createStageLook(): (camera: Camera, content: Object3D, doc: Arch
       // Seen from straight above a riser between two layers is a point: the line is the route as it is drawn there.
       const line = lineSeen(edge, plan && whole.plan ? whole.plan : whole, width, height)
       if (line) lines.set(id, line)
-      const text = textSeen(edge, route, width, height)
+      const text = textSeen(edge, route, connectorTextSize(edge, doc.settings), width, height)
       if (text) texts.set(id, text)
     }
     const marked = new Set(endMarksOf(doc, true).map((mark) => mark.key))

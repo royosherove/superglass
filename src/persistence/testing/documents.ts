@@ -420,7 +420,7 @@ export const FULL: Complete<Omit<SavedDocument, 'files' | 'phases' | 'decisions'
       routing: 'curved',
       label: 'calls',
       labelAlong: 0.25,
-      style: { color: '#e5383b', width: 4, dash: 'dotted', arrowStart: 'dot', arrowEnd: 'none', opacity: 0.25 },
+      style: { color: '#e5383b', width: 4, dash: 'dotted', arrowStart: 'dot', arrowEnd: 'none', opacity: 0.25, fontSize: 18 },
       flow: { enabled: false, speed: 120, weight: 3, color: 'auto', size: 9 },
       factory: RUN_CONNECTOR,
       waypoints: [
@@ -446,6 +446,7 @@ export const FULL: Complete<Omit<SavedDocument, 'files' | 'phases' | 'decisions'
     labelMode: 'billboard',
     shapeTheme: 'fixture-theme',
     dimLevel: 0.4,
+    connectorFontSize: 16,
     sim: { speed: 2, maxPackets: 50, seed: 42, showCounters: true },
   },
   factory: FACTORY_DOC,
@@ -601,7 +602,7 @@ export const FULL: Complete<Omit<SavedDocument, 'files' | 'phases' | 'decisions'
           routing: 'straight',
           label: 'feeds',
           labelAlong: 0.8,
-          style: { color: 'auto', width: 1.5, dash: 'dashed', arrowStart: 'arrow', arrowEnd: 'dot', opacity: 0.6 },
+          style: { color: 'auto', width: 1.5, dash: 'dashed', arrowStart: 'arrow', arrowEnd: 'dot', opacity: 0.6, fontSize: 9.5 },
           flow: { enabled: true, speed: 60, weight: 0.5, color: '#2fc5a0', size: 3 },
           factory: RUN_CONNECTOR,
           waypoints: [{ x: 130, z: 12.5 }],
@@ -1329,10 +1330,11 @@ export function problems(doc: ArchDocument): string[] {
         if ('labelAlong' in edge) check(num(edge.labelAlong, 0, 1), `${w} label place`)
         // What a loop says of itself: one of two words, and only on a connector from a shape to itself.
         if ('logic' in edge) check(['while', 'recursive'].includes(edge.logic as string) && edge.source.nodeId === edge.target.nodeId, `${w} logic`)
-        if (plain(edge.style, `${w} style`, ['color', 'width', 'dash', 'arrowStart', 'arrowEnd', 'opacity'], [], true)) {
+        if (plain(edge.style, `${w} style`, ['color', 'width', 'dash', 'arrowStart', 'arrowEnd', 'opacity'], ['fontSize'], true)) {
           const s = edge.style
           check(auto(s.color), `${w} colour`)
           check(num(s.width, 0.1, 100) && num(s.opacity, 0, 1), `${w} style numbers`)
+          if ('fontSize' in s) check(num(s.fontSize, 1, 1000), `${w} text size`)
           check(['solid', 'dashed', 'dotted'].includes(s.dash), `${w} dash`)
           check(['none', 'arrow', 'dot', 'bar'].includes(s.arrowStart) && ['none', 'arrow', 'dot', 'bar'].includes(s.arrowEnd), `${w} arrows`)
         }
@@ -1400,9 +1402,10 @@ export function problems(doc: ArchDocument): string[] {
 
   content(doc, '')
 
-  if (plain(doc.settings, 'settings', ['background', 'layerSpacing', 'showLayerPlanes', 'showGrid', 'showShadows', 'gridSize', 'snapToGrid', 'labelMode', 'shapeTheme', 'sim'], ['dimLevel'], true)) {
+  if (plain(doc.settings, 'settings', ['background', 'layerSpacing', 'showLayerPlanes', 'showGrid', 'showShadows', 'gridSize', 'snapToGrid', 'labelMode', 'shapeTheme', 'sim'], ['dimLevel', 'connectorFontSize'], true)) {
     const s = doc.settings
     if ('dimLevel' in s) check(num(s.dimLevel, 0.1, 0.9), 'the level of the step back')
+    if ('connectorFontSize' in s) check(num(s.connectorFontSize, 1, 1000), 'the size of the text on connectors')
     check(typeof s.shapeTheme === 'string' && THEME_ID.test(s.shapeTheme) && !(s.shapeTheme in Object.prototype), 'shape theme')
     check(hex(s.background), 'background')
     check(num(s.layerSpacing, 0, 2000), 'layer spacing')

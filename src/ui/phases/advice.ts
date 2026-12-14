@@ -1,9 +1,9 @@
 import { readFactory } from '../../factory/engine/graph'
 import type { registerAdvice } from '../../factory/runStore'
 import { everyContent } from '../../model/factory'
-import { docAsOf } from '../../model/phases'
 import type { Phased } from '../../model/phases'
 import type { ID } from '../../model/types'
+import { docOnStage } from '../../store/docOnStage'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 
@@ -20,7 +20,7 @@ type Advise = Parameters<typeof registerAdvice>[0]
 
 export function asOfPhaseOnStage(advise: Advise): Advise {
   return (doc, graph, scenario) => {
-    const asOf = docAsOf(doc, useUI.getState().phaseHolds?.phase ?? null)
+    const asOf = docOnStage(doc)
     return asOf === doc ? advise(doc, graph, scenario) : advise(asOf, readFactory(asOf), scenario)
   }
 }

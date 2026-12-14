@@ -3,6 +3,7 @@ import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useStat
 import type { RoutedEdge } from '../../geometry/routeTypes'
 import { HEAD_IN_FLIGHT } from '../../geometry/shownStretch'
 import { resolveEdgeColor, selectionColor } from '../../model/colors'
+import { connectorTextSize } from '../../model/textSize'
 import type { Color, EdgeItem, ID } from '../../model/types'
 import { useDoc } from '../../store/docStore'
 import { useEdgeShown } from '../../store/selectors'
@@ -281,18 +282,19 @@ function ShownEdge({
 
   // The label is hidden while it is edited inline: the editor is drawn over the same spot.
   const text = editing ? '' : edge.label.trim()
-  const [measured, setMeasured] = useState<{ text: string; width: number; height: number } | null>(null)
+  const fontSize = useDoc((s) => connectorTextSize(edge, s.doc.settings))
+  const [measured, setMeasured] = useState<{ text: string; fontSize: number; width: number; height: number } | null>(null)
   const onMeasure = useCallback(
     (width: number, height: number) => {
       setMeasured((known) =>
-        known && known.text === text && Math.abs(known.width - width) < 0.05 && Math.abs(known.height - height) < 0.05
+        known && known.text === text && known.fontSize === fontSize && Math.abs(known.width - width) < 0.05 && Math.abs(known.height - height) < 0.05
           ? known
-          : { text, width, height },
+          : { text, fontSize, width, height },
       )
     },
-    [text],
+    [text, fontSize],
   )
-  const block = text === '' ? null : measured?.text === text ? measured : estimateLabel(text)
+  const block = text === '' ? null : measured?.text === text && measured.fontSize === fontSize ? measured : estimateLabel(text, fontSize)
   const halfWidth = block ? block.width / 2 + EDGE_LABEL.padX : 0
   const halfHeight = block ? block.height / 2 + EDGE_LABEL.padY : 0
 
@@ -390,6 +392,7 @@ function ShownEdge({
           at={labelAt}
           color={rest.label}
           background={background}
+          fontSize={fontSize}
           flat={flat}
           halfWidth={halfWidth}
           halfHeight={halfHeight}

@@ -112,12 +112,14 @@ describe('what a run is of, in the status line', () => {
     expect(said.run).toBeNull()
   })
 
-  it('says it in the view Phases too, whichever phase is in hand: the phases’ window has no row for it', () => {
+  it('says it in the view Phases with all phases at once, and not while a phase holds the stage: the run is of that phase', () => {
     view('phases')
     expect(said.run).toBeNull()
     run(true)
     expect(said.run).toBe(IN_SHORT)
     act(() => useUI.setState({ phaseAt: PILOT }))
+    expect(said.run).toBeNull()
+    act(() => useUI.setState({ phaseAt: null }))
     expect(said.run).toBe(IN_SHORT)
   })
 

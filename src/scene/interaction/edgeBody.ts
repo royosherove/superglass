@@ -1,4 +1,7 @@
+import { connectorTextSize } from '../../model/textSize'
+import type { SaysTextSize } from '../../model/textSize'
 import type { EdgeItem, Vec3 } from '../../model/types'
+import { useDoc } from '../../store/docStore'
 import { arrowSize, dotRadius, EDGE_LABEL, estimateLabel } from '../edges/look'
 import type { Approach } from './pick'
 
@@ -50,10 +53,10 @@ export interface FromLabel {
  * it: what a handle that would be drawn there is asked, so that one right beside a text is not taken for one
  * under it (handles/labelDrag.ts `underLabel`).
  */
-export function onLabel(edge: Pick<EdgeItem, 'label'>, fromLabel: FromLabel | null, spare?: number): boolean {
+export function onLabel(edge: Pick<EdgeItem, 'label'> & SaysTextSize, fromLabel: FromLabel | null, spare?: number): boolean {
   const text = edge.label.trim()
   if (text === '' || !fromLabel) return false
-  const block = estimateLabel(text)
+  const block = estimateLabel(text, connectorTextSize(edge, useDoc.getState().doc.settings))
   const reach = (half: number): number => (spare === undefined ? half * LABEL_MARGIN : half + spare)
   const halfWidth = reach(block.width / 2 + EDGE_LABEL.padX)
   const halfHeight = reach(block.height / 2 + EDGE_LABEL.padY)

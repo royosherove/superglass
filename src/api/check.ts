@@ -5,6 +5,7 @@ import { KINDS, nodeLabelPlacement } from '../model/defaults'
 import { allNodes, flattenToRoot } from '../model/diagrams'
 import { footprintBounds, pointInFootprint } from '../model/geometry'
 import type { Rect2 } from '../model/geometry'
+import { CONNECTOR_TEXT_SIZE, connectorTextSize } from '../model/textSize'
 import type { AnchorSide, ArchDocument, DiagramContent, EdgeItem, ID, NodeItem, Vec3 } from '../model/types'
 import { takesFont } from '../look/fields'
 import { monoCovers, monoText } from '../look/mono'
@@ -60,7 +61,7 @@ export const SLACK = 2
 export const SHARED_MIN = 24
 /** How close two parallel legs must be to read as one line. */
 const SAME_LINE = 3
-/** Connector labels: height of the text and width of an average character, in world units. */
+/** Connector labels at the usual size of their text: height of the text and width of an average character, in world units. */
 const EDGE_LABEL = { height: 16, character: 6.2, padding: 6 }
 
 /**
@@ -157,12 +158,17 @@ export function sharedLength(a: readonly Leg[], b: readonly Leg[]): number {
   return total
 }
 
-/** Where a connector's label is drawn, as a rectangle on the page; null for a connector without one. */
-export function labelBox(text: string, at: Vec3): Rect2 | null {
+/**
+ * Where a connector's label is drawn at a size of text, as a rectangle on the page; null for a connector
+ * without one. The text grows and shrinks with its size; the room round it stays.
+ */
+export function labelBox(text: string, at: Vec3, fontSize: number): Rect2 | null {
   const label = text.trim()
   if (label === '') return null
-  const half = (label.length * EDGE_LABEL.character) / 2 + EDGE_LABEL.padding
-  return { minX: at.x - half, maxX: at.x + half, minZ: at.z - EDGE_LABEL.height / 2, maxZ: at.z + EDGE_LABEL.height / 2 }
+  const scale = fontSize / CONNECTOR_TEXT_SIZE
+  const half = (label.length * EDGE_LABEL.character * scale) / 2 + EDGE_LABEL.padding
+  const height = EDGE_LABEL.height * scale
+  return { minX: at.x - half, maxX: at.x + half, minZ: at.z - height / 2, maxZ: at.z + height / 2 }
 }
 
 /** How a name on a shape's face still does not fit at the smallest letters the app draws. */
@@ -394,7 +400,7 @@ function checkOpen(doc: ArchDocument, diagram: ID | undefined): Finding[] {
     }
     const loop = loopWords(doc, edge, route.points, diagram)
     if (loop) add('loop', loop, [], [edge.id])
-    const box = labelBox(edge.label, route.labelAt)
+    const box = labelBox(edge.label, route.labelAt, connectorTextSize(edge, doc.settings))
     const label = edge.label.trim()
     if (box) {
       const under = solid.filter((node) => intersects(box, shrink(rect.get(node.id) as Rect2, SLACK)))

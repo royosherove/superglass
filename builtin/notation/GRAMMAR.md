@@ -2,7 +2,7 @@
 
 The outline says who or what, the colour which side of the factory, a white sign which one.
 
-A notation in the manner of BPMN, C4 and network symbols, for all 193 concepts that have a picture. It has three channels: the **outline** (the container) says who does the work or what the thing is, the **colour** says which side of the factory, the **white sign** says which one. A reader learns the 16 outlines and the 8 colours once (sections 1 and 2 are that legend) and then reads any diagram.
+A notation in the manner of BPMN, C4 and network symbols, for all 194 concepts that have a picture. It has three channels: the **outline** (the container) says who does the work or what the thing is, the **colour** says which side of the factory, the **white sign** says which one. A reader learns the 16 outlines and the 8 colours once (sections 1 and 2 are that legend) and then reads any diagram.
 
 Everything in this folder but `README.md` is written by `scripts/themes/notation.mjs`, the pictures in `iconSet/` too, from the tables in that script and from what it measures when it runs (the sentences are in `scripts/themes/notation-grammar.mjs`). Nothing here is drawn or counted by hand. To change a picture, change a table and run the script; `node scripts/themes/notation.mjs --check` says whether this folder is what the script makes. Every rule below that says "the run stops" is a check in the script: when it fails, nothing is written. A name in `CAPITALS` is the table of the script that holds the rows.
 
@@ -31,7 +31,7 @@ What the thing is:
 | **trigger** | <img src="iconSet/trigger.svg" width="41" alt="trigger" title="Trigger"> | the circle of an event | starts a run; its colour says which side the event comes from | 90 x 90 | 8 | 17 |
 | **sheet** | <img src="iconSet/production-issue.svg" width="56" alt="production-issue" title="Production issue"> | a sheet, its corner turned | written down and handed on | 124 x 78 lying, 90 x 104 upright | 8 | 15 |
 | **channel** | <img src="iconSet/conversation.svg" width="45" alt="conversation" title="Conversation"> | the balloon | where people talk to the factory | 100 x 100 | 24 | 10 |
-| **shield** | <img src="iconSet/access-policy.svg" width="45" alt="access-policy" title="Access policy"> | the shield | guards | 100 x 112 | 24 | 4 |
+| **shield** | <img src="iconSet/access-policy.svg" width="45" alt="access-policy" title="Access policy"> | the shield | guards | 100 x 112 | 24 | 5 |
 | **plinth** | <img src="iconSet/dev-environment.svg" width="72" alt="dev-environment" title="Dev environment"> | a plinth, wider at its foot | a place where things run | 160 x 90 | 16 | 6 |
 
 Three things the outlines do not say, so that nobody reads them in:
@@ -52,7 +52,7 @@ Zones (the 19 regions of the catalogue) have no file: the app keeps a zone a reg
 | teal `#02818c` | <img src="iconSet/production-issue.svg" width="56" alt="production-issue" title="Production issue"> | delivery | the change on its way to users | Work and code, CI/CD, Tests, Environments | 55 |
 | violet `#8760ca` | <img src="iconSet/kiro-ide.svg" width="65" alt="kiro-ide" title="Kiro IDE"> | models | a model, and the harness it works in | Harnesses, Models | 23 |
 | blue `#2675d1` | <img src="iconSet/short-term-memory.svg" width="43" alt="short-term-memory" title="Short-term memory"> | knowledge | what an agent knows and can use | Context, Extensions, Tools | 22 |
-| red `#cc4740` | <img src="iconSet/access-policy.svg" width="45" alt="access-policy" title="Access policy"> | safety | limits what may happen | Access and safety | 7 |
+| red `#cc4740` | <img src="iconSet/access-policy.svg" width="45" alt="access-policy" title="Access policy"> | safety | limits what may happen | Access and safety | 8 |
 | slate `#6a7687` | <img src="iconSet/step.svg" width="54" alt="step" title="Step"> | plain | no side: the general-purpose shapes | Flow, Architecture | 15 |
 
 A side has a hue and a chroma; its lightness is found, not chosen: the lightest colour of the hue on which white stands 4.6 : 1. So the 8 have one luminance: white reads 4.60 to 4.65 : 1 on each, each stands 3.35 to 3.39 : 1 on the navy and 4.22 to 4.26 : 1 on paper, and in a grey print all of them are one grey (116 to 117 of 255). The run stops under 4.5 (white on a colour) or 3 (a colour on a stage). The amber is a dark orange, nearly brown: with a white sign on it and the navy behind it there is no lighter one. That is the price of white signs.
@@ -210,7 +210,7 @@ A step, a gate and a trigger take the colour of **who does, decides or fires it*
 - **Told apart at 40%.** Every sign is drawn as the app draws it at 40% (18 px across, pen 1.8 px), softened by 0.6 px and compared with every other sign in the same container (1: the same drawing). In one container and one colour the run stops at **0.82** and prints from 0.70 (54 pairs today; the closest: chat-message and incoming-email 0.81, source-control and repo 0.80, discord and web-chat 0.80, chatgpt-desktop and terminal-agent 0.80, verifier-agent and watchdog 0.80). In one container and two colours it stops at **0.85**: one picture but for the colour. (The critic who proposed the check measured 0.80 as "one drawing" on a 52-unit sign; on this one, with the same pen, the same pairs read 0.03 to 0.04 higher, and the two stops stand as much higher.) `NOTATION_ALIKE=name,name node scripts/themes/notation.mjs` prints these figures for any lucide names, to choose a sign before the run stops on it.
 - Printed and not a stop: two names that are one drawing at 40% (0.85 and over) in one colour and two outlines, which a reader may take for one sign in two roles; the outline tells each pair apart. 8 today. 2 are one thing in two roles and may stay (`KINDRED`): new-ticket and task-item (a ticket: the event of a new one, and the piece of work); file-change and file-context (the files an agent reads: a change to them, and the files themselves). 6 are not, and are the next to cure when the table is touched: verifier-agent and agent-step (`badge-check`, `hexagon`: 0.88), product-person and web-chat (`target`, `globe`: 0.91), domain-owner and app (`square-check-big`, `square-pen`: 0.88), code-review and holdout-scenarios (`eye`, `eye-off`: 0.86), azure-devops and acceptance-tests (`clipboard-list`, `clipboard-check`: 0.94), codepipeline and deploy (`cloud-cog`, `cloud-upload`: 0.94).
 - Two concepts never come out as one picture (same container, side and sign): the run stops.
-- Which sign: `scripts/themes/glyphs.json`, shared by every generated theme (157 signs for 189 concepts here). This theme takes 60 otherwise (`SIGNS`), each with its reason; a row that says what the table says stops the run:
+- Which sign: `scripts/themes/glyphs.json`, shared by every generated theme (158 signs for 190 concepts here). This theme takes 60 otherwise (`SIGNS`), each with its reason; a row that says what the table says stops the run:
 
 | Concept | The shared table | Here | Why |
 | --- | --- | --- | --- |
@@ -315,7 +315,7 @@ A new concept in a known family needs a sign in `glyphs.json` and nothing here. 
 
 ## 11. Every concept
 
-All 193, in the order of the catalogue: the picture, then the outline, the colour and the sign that make it, its size and how tall it stands.
+All 194, in the order of the catalogue: the picture, then the outline, the colour and the sign that make it, its size and how tall it stands.
 
 | Picture | Concept | Name | Family | Outline | Colour | Sign | Size | Stands |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -487,6 +487,7 @@ All 193, in the order of the catalogue: the picture, then the outline, the colou
 | <img src="iconSet/checkpoint.svg" width="34" alt="checkpoint" title="Checkpoint"> | checkpoint | Checkpoint | Environments | store | teal (delivery) | `rotate-ccw-clock` | 96 x 100 | 24 |
 | <img src="iconSet/local-computer.svg" width="56" alt="local-computer" title="Local computer"> | local-computer | Local computer | Environments | plinth | teal (delivery) | `laptop` | 160 x 90 | 16 |
 | <img src="iconSet/access-policy.svg" width="35" alt="access-policy" title="Access policy"> | access-policy | Access policy | Access and safety | shield | red (safety) | `lock` | 100 x 112 | 24 |
+| <img src="iconSet/identity.svg" width="35" alt="identity" title="Identity"> | identity | Identity | Access and safety | shield | red (safety) | `id-card-lanyard` | 100 x 112 | 24 |
 | <img src="iconSet/secret.svg" width="31" alt="secret" title="Secrets"> | secret | Secrets | Access and safety | sheet | red (safety) | `key-round` | 90 x 104 | 8 |
 | <img src="iconSet/credential-vault.svg" width="34" alt="credential-vault" title="Credential vault"> | credential-vault | Credential vault | Access and safety | store | red (safety) | `key-round` | 96 x 100 | 32 |
 | <img src="iconSet/egress-gateway.svg" width="35" alt="egress-gateway" title="Egress gateway"> | egress-gateway | Egress gateway | Access and safety | shield | red (safety) | `external-link` | 100 x 112 | 24 |

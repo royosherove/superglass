@@ -38,7 +38,7 @@ export function boxSeen(points: readonly Vec3[], root: Group, camera: Camera, st
  * the label stands. The label faces the camera in 3D and lies flat under a camera that looks straight down:
  * upright on the screen either way. Null for a connector that says nothing, or one behind the camera.
  */
-export function labelSeen(at: Vec3, words: string, root: Group, camera: Camera, stage: Size): Box | null {
+export function labelSeen(at: Vec3, words: string, fontSize: number, root: Group, camera: Camera, stage: Size): Box | null {
   const lines = words.split('\n')
   if (words.trim() === '') return null
   const middle = seenAt(point.set(at.x, at.y, at.z), root, camera, stage.width, stage.height)
@@ -46,8 +46,8 @@ export function labelSeen(at: Vec3, words: string, root: Group, camera: Camera, 
   const beside = seenAt(point.set(at.x + across.x, at.y + across.y, at.z + across.z), root, camera, stage.width, stage.height)
   if (!middle || !beside) return null
   const unit = Math.hypot(beside.x - middle.x, beside.y - middle.y)
-  const widest = Math.max(...lines.map((line) => lineWidth(line, EDGE_LABEL.fontSize, fontVariant(false, false))))
+  const widest = Math.max(...lines.map((line) => lineWidth(line, fontSize, fontVariant(false, false))))
   const halfWidth = (widest / 2 + EDGE_LABEL.padX) * unit
-  const halfHeight = ((lines.length * EDGE_LABEL.fontSize * EDGE_LABEL.lineHeight) / 2 + EDGE_LABEL.padY) * unit
+  const halfHeight = ((lines.length * fontSize * EDGE_LABEL.lineHeight) / 2 + EDGE_LABEL.padY) * unit
   return { x: middle.x - halfWidth, y: middle.y - halfHeight, width: 2 * halfWidth, height: 2 * halfHeight }
 }

@@ -269,7 +269,7 @@ export function nodeLabelFrame(doc: ArchDocument, node: NodeItem, options: NodeL
  * route's label spot. It faces the camera in 3D and lies flat in the 2D view, where the camera looks straight
  * down without turning, so on screen it is upright either way.
  */
-export function edgeLabelFrame(route: RoutedEdge): LabelFrame {
+export function edgeLabelFrame(route: RoutedEdge, fontSize: number): LabelFrame {
   return {
     anchor: route.labelAt,
     right: null,
@@ -281,7 +281,7 @@ export function edgeLabelFrame(route: RoutedEdge): LabelFrame {
     padX: EDGE_LABEL.padX,
     padY: EDGE_LABEL.padY,
     radius: EDGE_LABEL.cornerRadius,
-    fontSize: EDGE_LABEL.fontSize,
+    fontSize,
     textAlign: 'center',
     backed: true,
   }

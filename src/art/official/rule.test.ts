@@ -194,8 +194,8 @@ describe('what the rule leaves alone', () => {
     }
   })
 
-  it('the pictures a theme draws are 1,369: the 28 files the seven themes hold for the four AWS concepts of before stay in the tree and are never shown', () => {
-    expect(BUILT_IN).toHaveLength(1369)
+  it('the pictures a theme draws are 1,376: the 28 files the seven themes hold for the four AWS concepts of before stay in the tree and are never shown', () => {
+    expect(BUILT_IN).toHaveLength(1376)
     expect(BUILT_IN.filter((id) => isOfficialArt(id))).toEqual([])
     for (const theme of PICTURE_THEMES) {
       for (const concept of ['bedrock', 'codepipeline', 'sagemaker-endpoint', 'aws-context']) {

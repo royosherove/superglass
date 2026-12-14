@@ -41,10 +41,10 @@ import { common, commonNumber, isMixed, unmix } from './mixed'
 import { ARTWORK_FILL, NODE_ROLES, NODE_ROUTINGS } from './options'
 import { FigurePicture } from './FigurePicture'
 import { PictureStrip, ShapePicture } from './pictures'
-import { FONT_SIZE_MAX, FONT_SIZE_MIN } from './quickActions'
 import { replaceArtwork } from './replaceArtwork'
 import { artworkSource } from './shapeThemes'
 import { shapeName } from './summary'
+import { TEXT_SIZE, TextSizeField } from './TextSizeField'
 import { changeShapeDoor } from '../turnInto/door'
 
 /** The fields of the selected shapes, group by group, with no frame round them: the list of parts (shapeParts.tsx) names each once, and two views draw from it. */
@@ -226,17 +226,8 @@ export function ShapeColours({ nodes, ids }: GroupProps) {
         />
       </Field>
       <MarkColour nodes={nodes} ids={ids} />
-      <Field label="Text size">
-        <NumberField
-          aria-label="Text size"
-          value={unmix(fontSize, null)}
-          min={FONT_SIZE_MIN}
-          max={FONT_SIZE_MAX}
-          step={1}
-          precision={1}
-          onChange={(size) => patchNodes(ids, { style: { fontSize: size } })}
-          {...oneUndoStep}
-        />
+      <Field label={TEXT_SIZE}>
+        <TextSizeField value={unmix(fontSize, null)} onChange={(size) => patchNodes(ids, { style: { fontSize: size } })} />
         <IconButton
           icon={<Bold />}
           label="Bold"

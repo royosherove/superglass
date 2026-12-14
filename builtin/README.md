@@ -33,8 +33,8 @@ How a shape is added, how two are joined, how one is put inside a zone and what 
 <!-- packs:start -->
 - [Abstract bindings](abstract/README.md) (`abstract`, 14 shapes): The parts of a software factory with no product named: stations, gates and slots to bind to
   products later.
-- [Access and safety](access-and-safety/README.md) (`access-and-safety`, 7 shapes): What keeps agents in bounds: access rules, secrets, the way out to the
-  network, an audit log, a budget, a kill switch.
+- [Access and safety](access-and-safety/README.md) (`access-and-safety`, 8 shapes): What keeps agents in bounds: an identity, access rules, secrets, a network
+  exit, an audit log, a budget, a kill switch.
 - [Agent processes](agent-processes/README.md) (`agent-processes`, 13 shapes): What an agent does as it works: plan, call tools, reflect, tidy its memory, start
   sub-agents, hand off and ask people.
 - [Agents](agents/README.md) (`agents`, 20 shapes): Agents by lifetime and by job, the runtime that holds one, and named always-on agents such as OpenClaw.
@@ -265,7 +265,7 @@ by hand.
 
 1. Make `builtin/<id>/` (lower-case letters, digits and hyphens) with a small file, `superglass-pack.json`, like the
    one above, and give `order` the place the set takes in the list.
-2. Draw `builtin/<id>/iconSet/<concept id>.svg`. The sets here each hold the same 194 files: `slate/iconSet/`
+2. Draw `builtin/<id>/iconSet/<concept id>.svg`. The sets here each hold the same 195 files: `slate/iconSet/`
    shows which. `tiles/iconSet/` holds 39 more, for shapes that wear another's picture in a set that has not
    drawn them.
 3. `node scripts/art-check.mjs builtin/<id>/iconSet` holds the files to the artwork format, and

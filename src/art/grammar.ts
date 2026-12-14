@@ -29,7 +29,7 @@ import signs from './signs.json'
  * bar under its sign, the third two. The check (./check.ts) still looks, and stops a grammar that draws two
  * alike (one with no signs, which leaves a family's concepts with nothing to tell them apart).
  *
- * This file, the table of signs and the 43 signs the app's own glyph set does not have load with the first
+ * This file, the table of signs and the 44 signs the app's own glyph set does not have load with the first
  * grammar and not with the app.
  */
 
@@ -83,7 +83,7 @@ export function signOf(concept: ConceptSpec): string | undefined {
   return Object.hasOwn(TABLE, concept.id) ? TABLE[concept.id].glyph : concept.glyph
 }
 
-/** The drawing of a sign: the app's own glyph of that name, else one of the 43 that come with the grammar. */
+/** The drawing of a sign: the app's own glyph of that name, else one of the 44 that come with the grammar. */
 export function signNodes(name: string | undefined): readonly GlyphNode[] | null {
   if (name === undefined) return null
   const own = glyphNodes(name)
@@ -99,7 +99,7 @@ export function hasOfficialPicture(conceptId: string): boolean {
 /**
  * The concepts a set can draw, in the catalogue's order: every concept but a zone (it stays a region in every
  * set), a shape that stays plain (it is its outline in every set) and one that has its maker's own picture
- * (AWS's icon is drawn for it in every set). 292 today.
+ * (AWS's icon is drawn for it in every set). 293 today.
  */
 export function drawableConcepts(): ConceptSpec[] {
   return CONCEPTS.filter((concept) => concept.kind !== 'zone' && !concept.plain && !hasOfficialPicture(concept.id))

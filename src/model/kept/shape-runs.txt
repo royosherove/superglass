@@ -199,6 +199,7 @@ checkpoint {"by":"system","takes":4}
 warm-pool {"role":"none","by":"system"}
 local-computer {"by":"system","workers":1,"hours":"office"}
 access-policy {"outcomes":{"allowed":0.97,"denied":0.03}}
+identity {"role":"none","by":"system"}
 secret {"by":"system"}
 credential-vault {"by":"system"}
 egress-gateway {"outcomes":{"allowed":0.99,"denied":0.01}}

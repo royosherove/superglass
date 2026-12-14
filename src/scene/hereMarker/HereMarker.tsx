@@ -8,6 +8,7 @@ import { countOf, hopNow, lieOn, routeMiddle, sameBox, standingOf } from '../../
 import type { Around, Bearer, Box, Side, Size } from '../../hereMarker/place'
 import { nodeStandingTopY } from '../../model/geometry'
 import { isLayerVisible } from '../../model/layers'
+import { connectorTextSize } from '../../model/textSize'
 import type { ArchDocument, ID, Vec3 } from '../../model/types'
 import { nodeWorking } from '../../sim/pulse'
 import { useDoc } from '../../store/docStore'
@@ -107,7 +108,7 @@ function connectorSeen(doc: ArchDocument, id: ID, root: Group, camera: Camera, s
   if (!route || !from || !to || !isLayerVisible(doc, from.layerId) || !isLayerVisible(doc, to.layerId)) return null
   const anchor = routeMiddle(route.samples.length >= 2 ? route.samples : route.points)
   const item = anchor && boxSeen([anchor], root, camera, stage)
-  return item ? { anchor, around: { item, own: labelSeen(route.labelAt, edge.label, root, camera, stage), ring: 0, sign: null } } : null
+  return item ? { anchor, around: { item, own: labelSeen(route.labelAt, edge.label, connectorTextSize(edge, doc.settings), root, camera, stage), ring: 0, sign: null } } : null
 }
 
 /** What the scene shows of the item that bears the marker; null where it is not drawn or not seen. */

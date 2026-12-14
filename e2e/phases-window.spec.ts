@@ -492,13 +492,15 @@ const ROADS: Record<string, (page: Page) => Promise<void>> = {
   },
 }
 
+const ALL_AT_ONCE = 'all phases at once'
+
 /** Brings each state onto the stage in turn (all phases at once, then each phase) and answers what `read` says of each at rest. */
 async function inEachState<T>(page: Page, read: (state: string) => Promise<T>): Promise<T[]> {
   const said: T[] = []
   for (const name of [null, ...PHASES]) {
     await (name === null ? win(page).getByTestId('phase-all') : win(page).locator('[role="radio"]', { hasText: name })).click()
     await zoomAtRest(page)
-    said.push(await read(name ?? 'all phases at once'))
+    said.push(await read(name ?? ALL_AT_ONCE))
   }
   return said
 }
@@ -519,7 +521,9 @@ for (const { width, height } of [
       await runOnStage(page)
       await inEachState(page, async (state) => {
         expect(await win(page).boundingBox(), `the window with ${state}`).toEqual(withNoRun)
-        await expect(statusLine(page), state).toContainText(RUN_OF_ALL)
+        // With a phase in hand the run is of that phase, and the window names it: the sentence is for a run of the whole drawing.
+        if (state === ALL_AT_ONCE) await expect(statusLine(page), state).toContainText(RUN_OF_ALL)
+        else await expect(statusLine(page), state).not.toContainText(RUN_OF_ALL)
         // The words are in the page whether they are cut or not: a line that is cut is wider than its box.
         expect(await statusLine(page).evaluate((line) => line.scrollWidth - line.clientWidth), `the status line with ${state}`).toBeLessThanOrEqual(0)
       })

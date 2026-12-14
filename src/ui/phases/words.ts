@@ -199,8 +199,9 @@ export function plannedOffer(count: number, second: string): string {
 }
 
 /**
- * What a run is of, on a drawing that is the factory of no single phase: said by the status line in every view of
- * AI factory while a run is on the stage (./statusVoice.ts), never over the drawing.
+ * What a run is of, on a drawing that is the factory of no single phase: said by the status line of AI factory
+ * while a run of the whole drawing is on the stage, so not where a phase holds the stage and the run is of that
+ * phase (./statusVoice.ts). Never over the drawing.
  */
 export const RUN_OF_ALL = 'This run is of all phases at once.'
 

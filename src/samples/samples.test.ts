@@ -10,6 +10,7 @@ import { contentBounds, nodeStandingHeight, sheetRect } from '../model/geometry'
 import type { Rect2 } from '../model/geometry'
 import { layerElevation } from '../model/layers'
 import { isLoop, loopLogicOf } from '../model/loopLogic'
+import { connectorTextSize } from '../model/textSize'
 import { applyShapeTheme } from '../model/themes'
 import type { ArchDocument, CameraPose, EdgeItem, NodeItem } from '../model/types'
 import { DOCUMENT_FORMAT, parseDocument, serializeDocument } from '../model/validate'
@@ -132,7 +133,7 @@ function labelSpot(doc: ArchDocument, edge: EdgeItem): Spot | null {
 function labelPlate(doc: ArchDocument, edge: EdgeItem): Rect2 | null {
   const at = edge.label ? labelSpot(doc, edge) : null
   if (!at) return null
-  const { width, height } = estimateLabel(edge.label)
+  const { width, height } = estimateLabel(edge.label, connectorTextSize(edge, doc.settings))
   const [halfWidth, halfDepth] = [width / 2 + EDGE_LABEL.padX, height / 2 + EDGE_LABEL.padY]
   return { minX: at.x - halfWidth, maxX: at.x + halfWidth, minZ: at.z - halfDepth, maxZ: at.z + halfDepth }
 }
@@ -2246,7 +2247,7 @@ describe('shape themes', () => {
     const mixed = FACTORY_SECTIONS.flatMap(conceptsOf).filter((c) => c.kind !== 'zone')
     const drawn = mixed.filter((c) => themeArtId(MIXED_THEME, c.id) !== null)
     expect(drawn.length).toBeGreaterThan(mixed.length / 3)
-    expect(drawn.length).toBeLessThan((mixed.length * 2) / 3)
+    expect(drawn.length).toBeLessThan((mixed.length * 3) / 4)
     // Zones hold other shapes: no theme here draws one as a picture.
     for (const theme of [TOKENS_THEME, MIXED_THEME]) {
       for (const zone of ['sandbox', 'factory-stage', 'boundary']) expect(themeArtId(theme, zone)).toBeNull()

@@ -1676,6 +1676,12 @@ end, which takes it in hand, and a drag.
   one click (`BothEndsButton` in `ui/inspector/toolbar/ConnectorTools.tsx`): one call of `patchEdges`, as
   "Arrowheads" sets one end; it reads from the document whether every selected connector has both and keeps
   nothing of its own, so a click on the pressed button sets the start to none.
+- **The size of a label's text.** A connector may say its own (`style.fontSize`), a drawing says one for every
+  connector that says none (`settings.connectorFontSize`), and where neither does the size is 13.
+  `connectorTextSize` in `src/model/textSize.ts` answers it, and whatever draws, measures, exports or checks a
+  label asks there: the stage, the label's editor, where a pointer finds the label, the flat exports and the
+  check. The bounds of a text size, 1 to 1000, stand beside it. The plate keeps its padding and its corner at
+  every size; in the flat exports the width at which a label wraps grows with the size.
 - **A label's place along its line.** A connector's label stands where the router puts it (the middle of the
   longest leg, else the middle of the line) until a person drags it along the line: `EdgeItem.labelAlong` is
   then a share of the route's length, 0 at its start and 1 at its end, read by the router in one place
@@ -3736,9 +3742,12 @@ drawing starts with) has one reader, `phaseBrings` of `src/api/roadmapText.ts`: 
 room and the design document say it alike.
 
 The list of what to fix is made as of the phase on the stage: Build hands the runtime
-`asOfPhaseOnStage(adviseFactory)` (src/ui/phases/advice.ts), which asks the advice of `docAsOf(doc, phase)`
-while `useUI.phaseHolds` is set, and hands it over again when the phase or a mark of a phase changes; the
-engine's own `useRun.problems` stays the whole drawing's. Presenting's slides have a third maker, registered
+`asOfPhaseOnStage(adviseFactory)` (src/ui/phases/advice.ts), which asks the advice of the drawing as the stage
+shows it (`docOnStage`, src/store/docOnStage.ts: `docAsOf(doc, phase)` while `useUI.phaseHolds` is set, else
+the document itself), and hands it over again when the phase or a mark of a phase changes. A run asks the same
+function: where a phase holds the stage the run store reads its graph, its record and the engine's own
+`useRun.problems` from the drawing as of that phase, and another phase makes the run old as an edit does
+(src/factory/runStore.ts). Presenting's slides have a third maker, registered
 by `registerSlides` (src/commands/slides.ts): in the view Phases, on a drawing with two phases or more, a
 slide is a phase (src/ui/phases/walk.ts), and a plate on the stage says it (Plate.tsx). The phase in hand is
 kept for the tab by the drawing's id (remembered.ts), never in the document.

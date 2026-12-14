@@ -3,6 +3,7 @@ import { artworkFor, buildRelief } from '../../art'
 import { MONO_ADVANCE } from '../../look/mono'
 import { createDocument, createNode } from '../../model/defaults'
 import { nodeStandingHeight } from '../../model/geometry'
+import { connectorTextSize } from '../../model/textSize'
 import type { ArchDocument, NodeItem, ShapeKind } from '../../model/types'
 import { EDGE_LABEL } from '../edges/look'
 import { artFaceSpot, CAPTION_GAP, CORNER_INSET, faceLabelBox, FLOAT_GAP, LABEL_LIFT, nameTop } from '../nodes/labelLayout'
@@ -279,22 +280,22 @@ describe('label frame of a shape made of artwork', () => {
   })
 })
 
+/** The size of the text on a connector while neither it nor its drawing says one. */
+const USUAL = connectorTextSize(undefined, {})
+
 describe('label frame of a connector', () => {
   it('is a camera-facing field centred on the route’s label spot, as wide as its text', () => {
     const labelAt = { x: 10, y: 12, z: -30 }
-    const frame = edgeLabelFrame({ labelAt } as Parameters<typeof edgeLabelFrame>[0])
+    const frame = edgeLabelFrame({ labelAt } as Parameters<typeof edgeLabelFrame>[0], USUAL)
     expect(frame.anchor).toBe(labelAt)
     expect([frame.right, frame.down, frame.wrapWidth]).toEqual([null, null, null])
     expect([frame.alignX, frame.alignY, frame.hug, frame.backed]).toEqual([0.5, 0.5, true, true])
   })
 
-  it('is the size of the plate the connector label is drawn on', () => {
-    const frame = edgeLabelFrame({ labelAt: { x: 0, y: 0, z: 0 } } as Parameters<typeof edgeLabelFrame>[0])
-    expect([frame.fontSize, frame.padX, frame.padY, frame.radius]).toEqual([
-      EDGE_LABEL.fontSize,
-      EDGE_LABEL.padX,
-      EDGE_LABEL.padY,
-      EDGE_LABEL.cornerRadius,
-    ])
+  it('is the size of the plate the connector label is drawn on, with text of the size it is handed', () => {
+    for (const size of [USUAL, USUAL * 2]) {
+      const frame = edgeLabelFrame({ labelAt: { x: 0, y: 0, z: 0 } } as Parameters<typeof edgeLabelFrame>[0], size)
+      expect([frame.fontSize, frame.padX, frame.padY, frame.radius]).toEqual([size, EDGE_LABEL.padX, EDGE_LABEL.padY, EDGE_LABEL.cornerRadius])
+    }
   })
 })

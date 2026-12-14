@@ -5,6 +5,7 @@ import { resolveEdgeColor } from '../../model/colors'
 import { LINE_COLORS, PALETTE, resolveEdgeFlow } from '../../model/defaults'
 import { isLoop, LOOP_LOGIC_KINDS, LOOP_LOGICS, LOOP_WORD, loopLogicOf, NOTHING_SAID } from '../../model/loopLogic'
 import type { LoopLogic } from '../../model/loopLogic'
+import { connectorTextSize } from '../../model/textSize'
 import type { AnchorSide, ArrowHead, DashStyle, EdgeItem, EdgeRouting, ID, NodeItem } from '../../model/types'
 import { useDoc } from '../../store/docStore'
 import { RoleLook } from '../connectors/look/RoleLook'
@@ -45,6 +46,7 @@ import {
   SIDES_EXPLAINED,
 } from './options'
 import type { PartView } from './partNames'
+import { TEXT_SIZE, TextSizeField } from './TextSizeField'
 import { quick, runOr } from './quickActions'
 import { ConnectorRunBody } from './RunSections'
 import { shapeName } from './summary'
@@ -86,6 +88,9 @@ export function RunBody({ ids }: ConnectorBodyProps) {
 
 /** A segmented control shows nothing as chosen when it is given a value none of its options has. */
 const NO_CHOICE = ''
+
+/** The button that gives a connector with a text size of its own the size of its drawing again. */
+export const DRAWINGS_TEXT_SIZE = 'Use the drawing’s text size'
 
 const ROUTING_OPTIONS: Array<SegmentedOption<EdgeRouting | typeof NO_CHOICE>> = EDGE_ROUTINGS.map(({ value, label, tip }) => ({
   value,
@@ -161,7 +166,8 @@ function LoopSaid({ edges, ids }: GroupProps) {
  */
 export function LineLook({ edges, ids, factory = false, essentials = false }: GroupProps & { factory?: boolean; essentials?: boolean }) {
   useEffect(() => endGesture, [])
-  const background = useDoc((s) => s.doc.settings.background)
+  const settings = useDoc((s) => s.doc.settings)
+  const { background } = settings
   const first = edges[0]
 
   const routing = common(edges, (e) => e.routing)
@@ -172,6 +178,8 @@ export function LineLook({ edges, ids, factory = false, essentials = false }: Gr
   const arrowStart = common(edges, (e) => e.style.arrowStart)
   const arrowEnd = common(edges, (e) => e.style.arrowEnd)
   const opacity = commonNumber(edges, (e) => e.style.opacity)
+  // The size each text is drawn at: its own, or the one it follows.
+  const textSize = commonNumber(edges, (e) => connectorTextSize(e, settings))
   const hasBends = edges.some((e) => (e.waypoints?.length ?? 0) > 0)
 
   return (
@@ -235,6 +243,17 @@ export function LineLook({ edges, ids, factory = false, essentials = false }: Gr
       </Field>
       {/* In AI factory: whether dashes, width and ends still follow what the connector is in a run, and the way back. */}
       {factory && <RoleLook ids={ids} />}
+      <Field label={TEXT_SIZE}>
+        <TextSizeField value={unmix(textSize, null)} onChange={(size) => patchEdges(ids, { style: { fontSize: size } })} />
+      </Field>
+      {/* The way back to the size of the drawing, only while a selected connector says its own: on a row of its own, where its words have room. */}
+      {edges.some((e) => e.style.fontSize !== undefined) && (
+        <Row gap={1} wrap>
+          <Button size="sm" onClick={() => patchEdges(ids, { style: { fontSize: undefined } })}>
+            {DRAWINGS_TEXT_SIZE}
+          </Button>
+        </Row>
+      )}
       <Field label="Opacity">
         <FractionSlider
           value={opacity}

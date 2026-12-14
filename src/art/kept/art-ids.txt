@@ -89,6 +89,7 @@ factory-floor/hook
 factory-floor/human-in-the-loop
 factory-floor/human-step
 factory-floor/ide
+factory-floor/identity
 factory-floor/inbox
 factory-floor/incoming-email
 factory-floor/inference-endpoint
@@ -279,6 +280,7 @@ notation/hook
 notation/human-in-the-loop
 notation/human-step
 notation/ide
+notation/identity
 notation/inbox
 notation/incoming-email
 notation/inference-endpoint
@@ -469,6 +471,7 @@ pictograms/hook
 pictograms/human-in-the-loop
 pictograms/human-step
 pictograms/ide
+pictograms/identity
 pictograms/inbox
 pictograms/incoming-email
 pictograms/inference-endpoint
@@ -659,6 +662,7 @@ schematic/hook
 schematic/human-in-the-loop
 schematic/human-step
 schematic/ide
+schematic/identity
 schematic/inbox
 schematic/incoming-email
 schematic/inference-endpoint
@@ -849,6 +853,7 @@ silhouettes/hook
 silhouettes/human-in-the-loop
 silhouettes/human-step
 silhouettes/ide
+silhouettes/identity
 silhouettes/inbox
 silhouettes/incoming-email
 silhouettes/inference-endpoint
@@ -1039,6 +1044,7 @@ slate/hook
 slate/human-in-the-loop
 slate/human-step
 slate/ide
+slate/identity
 slate/inbox
 slate/incoming-email
 slate/inference-endpoint
@@ -1243,6 +1249,7 @@ tiles/hook
 tiles/human-in-the-loop
 tiles/human-step
 tiles/ide
+tiles/identity
 tiles/inbox
 tiles/incoming-email
 tiles/inference-endpoint

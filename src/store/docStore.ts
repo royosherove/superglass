@@ -324,6 +324,8 @@ function applyEdgePatch(edge: EdgeItem, patch: EdgePatch): void {
   // A text that is emptied forgets where a person put it along the line: a text set later stands where the app puts it.
   if (rest.label === '') delete edge.labelAlong
   if (style) Object.assign(edge.style, style)
+  // A connector that gives the size of its text back to its drawing keeps no such property.
+  if (edge.style.fontSize === undefined) delete edge.style.fontSize
   if (flow) edge.flow = { ...edge.flow, ...flow }
   // An end that is given another shape lets go of the shape inside it said, unless the same patch says one.
   for (const [end, to] of [[edge.source, source], [edge.target, target]] as const) {
@@ -776,6 +778,8 @@ export const useDoc = create<DocState>()(keepingRoom((set, get) => ({
     get().apply((d) => {
       const { sim, ...rest } = patch
       Object.assign(d.settings, rest)
+      // A drawing that says no size for the text on its connectors again keeps no such property.
+      if (d.settings.connectorFontSize === undefined) delete d.settings.connectorFontSize
       if (sim) Object.assign(d.settings.sim, sim)
     }),
 

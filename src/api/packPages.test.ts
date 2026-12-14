@@ -197,7 +197,7 @@ describe('what a page says of a pack, from the files that ship', () => {
     expect(['open-factory-configuration', 'open-factory-scorer', 'open-factory-benchmark', 'sandbox', 'budget'].map((id) => shape(id).takesNoPart)).toEqual([true, true, true, true, true])
     expect(['open-factory-stage', 'open-factory-runner', 'agent', 'queue'].map((id) => shape(id).takesNoPart)).toEqual([false, false, false, false])
     const saying = (one: PackFacts): string[] => packPage(one).split('\n').filter((line) => line.includes('Takes no part when a diagram runs.'))
-    expect(PACKS.filter((one) => saying(one).length > 0).map((one) => [one.id, saying(one).length])).toEqual([['access-and-safety', 2], ['open-factory', 3], ['tools', 1]])
+    expect(PACKS.filter((one) => saying(one).length > 0).map((one) => [one.id, saying(one).length])).toEqual([['access-and-safety', 3], ['open-factory', 3], ['tools', 1]])
     expect(packPage(pack('open-factory'))).toContain('\n  - Outline: rounded box. Takes no part when a diagram runs. Also found in the app by: rubric.\n')
     const room: ShapeFacts = { ...shape('sandbox'), takesNoPart: true }
     expect(room.zone).toBe(true)
@@ -273,7 +273,7 @@ describe('what a page says of an icon set, from the files that ship', () => {
 
   it('counts the files of a set’s folder that no diagram shows: with the shapes that the set has a picture of its own for, they are every file of the folder', () => {
     for (const one of SETS) expect(one.pictures + one.notShown, one.id).toBe(readdirSync(resolve(BUILTIN, one.id, 'iconSet')).length)
-    expect(setPage(set('notation')).replace(/\n */g, ' ')).toMatch(/for 190 shapes, one file a shape: `iconSet\/<shape id>\.svg`\. .* of that service: the 4 files that `iconSet\/` holds for such shapes are never shown\./)
+    expect(setPage(set('notation')).replace(/\n */g, ' ')).toMatch(/for 191 shapes, one file a shape: `iconSet\/<shape id>\.svg`\. .* of that service: the 4 files that `iconSet\/` holds for such shapes are never shown\./)
   })
 
   it('shows the same eight pictures on every set’s page: of each of the Library’s first categories its first shape that every set draws with a picture of its own', () => {

@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- You can set the size of the text on lines: for one line in its options, under Look, and for every line of a
+  drawing in Settings, under Look. Agents set it with `style.fontSize` on a connector and `connectorFontSize` in
+  `setSettings`.
+- In the view Phases, Play runs the phase you are looking at. Pick a phase and press Space: work moves only
+  through the shapes and connectors of that phase. Pick another phase while it plays and it goes on with that
+  one.
+- A new shape, Identity, says who an agent is to the tools and services it calls. Press `/` and type identity,
+  or open the Library and look under Access and safety. Connect an agent to it to show which identity the
+  agent acts as.
 - On a drawing with phases, with a later phase shown, Paste always adds a new shape that comes in with that
   phase, and the earlier phases stay as they were. Cut then works as Delete does: a shape that an earlier phase
   has too is gone from the phase shown and stays in the earlier ones, and Undo puts it back.

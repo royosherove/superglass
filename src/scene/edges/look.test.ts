@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { createEdge } from '../../model/defaults'
 import { hoverColor, inkFor, mix, selectionColor } from '../../model/colors'
 import { edgeLookForRole } from '../../model/factory'
+import { connectorTextSize } from '../../model/textSize'
 import {
   arrowSize,
   dashPattern,
@@ -18,6 +19,8 @@ import {
 } from './look'
 
 const DARK = '#0f2440'
+/** The size of the text on a connector while neither it nor its drawing says one. */
+const USUAL = connectorTextSize(undefined, {})
 const LIGHT = '#f3f5f9'
 const IDLE = { selected: false, hovered: false }
 
@@ -222,10 +225,16 @@ describe('drawnDashes', () => {
 
 describe('labels', () => {
   it('estimates a text block from its longest line', () => {
-    const one = estimateLabel('approve')
-    const two = estimateLabel('approve\nor not at all')
+    const one = estimateLabel('approve', USUAL)
+    const two = estimateLabel('approve\nor not at all', USUAL)
     expect(two.width).toBeGreaterThan(one.width)
     expect(two.height).toBeCloseTo(one.height * 2, 9)
-    expect(estimateLabel('').width).toBeGreaterThan(0)
+    expect(estimateLabel('', USUAL).width).toBeGreaterThan(0)
+  })
+
+  it('estimates a text block twice as wide and twice as high at twice the size of the text', () => {
+    const usual = estimateLabel('approve\nor not at all', USUAL)
+    const twice = estimateLabel('approve\nor not at all', USUAL * 2)
+    expect([twice.width, twice.height]).toEqual([usual.width * 2, usual.height * 2])
   })
 })

@@ -20,9 +20,9 @@ const tile = (artwork: Artwork) => markOf({ kind: 'art', art: 'tiles/a-picture-o
 const named = (name: string) => filesOf('tiles').find((file) => file.name === name)?.artwork as Artwork
 
 describe('which pictures have a mark', () => {
-  it('"Icon tiles": 231 of the 233 files, each in one colour; Person and Traces draw none', () => {
+  it('"Icon tiles": 232 of the 234 files, each in one colour; Person and Traces draw none', () => {
     const files = filesOf('tiles')
-    expect(files).toHaveLength(233)
+    expect(files).toHaveLength(234)
     const without = files.filter((file) => tile(file.artwork) === null).map((file) => file.name)
     expect(without).toEqual(['person', 'traces'])
   })
@@ -44,14 +44,14 @@ describe('which pictures have a mark', () => {
     expect([mark?.elements.length, mark?.plates.length, mark?.onPlate.size]).toEqual([1, 1, 1])
   })
 
-  // name: [the sign's ink, the pictures with a sign]. "Schematic": all 194; the four whose edge is a dashed line of
+  // name: [the sign's ink, the pictures with a sign]. "Schematic": all 195; the four whose edge is a dashed line of
   // its own beside a body with no line (two sessions, a preview, a short memory) have the navy sign as the rest.
-  const SIGNED: Record<string, [string, number]> = { notation: ['#ffffff', 191], slate: ['#ffffff', 194], schematic: ['#10233f', 194] }
+  const SIGNED: Record<string, [string, number]> = { notation: ['#ffffff', 192], slate: ['#ffffff', 195], schematic: ['#10233f', 195] }
 
   it.each(Object.entries(SIGNED))('"%s": the sign in the theme\'s one ink is the mark, and the whole tile beside it the ground', (pack, [ink, signed]) => {
     const marks = filesOf(pack).map((file) => ({ file, mark: markOf({ kind: 'art', art: `${pack}/a-picture-of-the-pack` }, file.artwork) }))
-    expect(marks).toHaveLength(194)
-    expect(marks.filter(({ mark }) => mark !== null)).toHaveLength(194)
+    expect(marks).toHaveLength(195)
+    expect(marks.filter(({ mark }) => mark !== null)).toHaveLength(195)
     expect(marks.filter(({ mark }) => mark !== null && mark.elements.length > 0)).toHaveLength(signed)
     for (const { file, mark } of marks) {
       if (!mark) continue
@@ -75,7 +75,7 @@ describe('which pictures have a mark', () => {
     const makers = new Set(officialConceptIds())
     for (const pack of ['pictograms', 'factory-floor', 'silhouettes']) {
       const files = filesOf(pack)
-      expect(files, pack).toHaveLength(194)
+      expect(files, pack).toHaveLength(195)
       const marked = files.filter((file) => !makers.has(file.name) && markOf({ kind: 'art', art: `${pack}/${file.name}` }, file.artwork) !== null)
       expect(marked.map((file) => file.name), pack).toEqual([])
     }

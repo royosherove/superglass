@@ -59,6 +59,7 @@ const GLYPHS: Record<string, string> = {
   'local-computer': 'laptop', 'access-policy': 'shield-check', secret: 'key-round', 'credential-vault': 'landmark',
   'egress-gateway': 'external-link', 'audit-log': 'file-search', budget: 'scale', 'kill-switch': 'power',
   external: 'building-2',
+  identity: 'contact',
   ...NAMED_SERVICE_GLYPHS,
   ...MAKER_GLYPHS,
   ...NAMED_AGENT_GLYPHS,
@@ -73,9 +74,9 @@ const WITH_GLYPH = CONCEPTS.filter((concept) => concept.glyph !== undefined)
 const GLYPH_NAMES = JSON.parse(readFileSync(fileURLToPath(new URL('../glyphs/names.json', import.meta.url)), 'utf8')) as string[]
 
 describe('the glyph of a concept', () => {
-  it('is set for the forty-five new parts that are not zones and for "External system", as the specification names them, for the six named services, for the nine named agents and for the twenty-four services of Cloudflare, the twelve of Azure and the twelve of Google Cloud, each of those with a sign that no other of its pack has', () => {
+  it('is set for the forty-five new parts that are not zones and for "External system", as the specification names them, for Identity, for the six named services, for the nine named agents and for the twenty-four services of Cloudflare, the twelve of Azure and the twelve of Google Cloud, each of those with a sign that no other of its pack has', () => {
     expect(Object.fromEntries(WITH_GLYPH.map((concept) => [concept.id, concept.glyph]))).toEqual(GLYPHS)
-    expect(WITH_GLYPH).toHaveLength(109)
+    expect(WITH_GLYPH).toHaveLength(110)
     expect(Object.keys(MAKER_GLYPHS)).toEqual(MAKER_SHAPES.map((shape) => shape.id))
     expect(new Set(Object.values(MAKER_GLYPHS)).size).toBe(MAKER_SHAPES.length)
   })

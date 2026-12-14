@@ -10,6 +10,7 @@ import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { clearShares, LABEL_MAGNET_PX, LABEL_SAYS, placedShare, seenClearShares, shareNearest, tidyShare, widerClear } from '../../ui/connectors/look/labelPlace'
 import { arrowSize, EDGE_LABEL, estimateLabel } from '../edges/look'
+import { connectorTextSize } from '../../model/textSize'
 import { onLabel } from '../interaction/edgeBody'
 import { cancelHandleDrag } from './drag'
 import { useHandleState } from './handleStore'
@@ -57,6 +58,8 @@ function fire(type: 'pointermove' | 'pointerup', x: number, y: number, init: Poi
   window.dispatchEvent(new PointerEvent(type, { bubbles: true, button: 0, isPrimary: true, pointerId: 1, clientX: x, clientY: y, ...init }))
 }
 
+/** The size of the text on a connector while neither it nor its drawing says one. */
+const USUAL = connectorTextSize(undefined, {})
 const doc = (): ArchDocument => useDoc.getState().doc
 const edge = (id = 'e_ab'): EdgeItem => doc().edges[id]
 const along = (id = 'e_ab'): number | undefined => edge(id).labelAlong
@@ -183,7 +186,7 @@ describe('a label dragged along its line', () => {
     // The handle on a selected connector's end takes a press 13.5 px from the end, an end that is not selected
     // 14 px, and the shape's connection dot, 14 px off the side on the line, up to 24 px: all measured on the screen.
     expect(END_TAKEN_PX).toBe(26)
-    const reach = estimateLabel('checks').width / 2 + EDGE_LABEL.padX
+    const reach = estimateLabel('checks', USUAL).width / 2 + EDGE_LABEL.padX
     for (const zoom of [1, 0.5, 1.34]) {
       scene.zoom = zoom
       load()
@@ -293,7 +296,7 @@ describe('a label dragged along its line', () => {
     // the 26 px that an end takes are 6.5 units: less than the arrowhead, more than nothing.
     scene.zoom = 4
     load(undefined, undefined, 40)
-    const reach = estimateLabel('checks').width / 2 + EDGE_LABEL.padX
+    const reach = estimateLabel('checks', USUAL).width / 2 + EDGE_LABEL.padX
     const head = arrowSize(edge().style.width).length
     expect(edge().style).toMatchObject({ arrowStart: 'none', arrowEnd: 'arrow' })
     expect(reach).toBeGreaterThan(0.08 * 125)
@@ -326,7 +329,7 @@ describe('a label dragged along its line', () => {
     load(undefined, (e) => {
       e.style = { ...e.style, width: 12, arrowEnd: 'bar' }
     }, 40)
-    const reach = estimateLabel('checks').width / 2 + EDGE_LABEL.padX
+    const reach = estimateLabel('checks', USUAL).width / 2 + EDGE_LABEL.padX
     expect(edge().style).toMatchObject({ arrowStart: 'none', arrowEnd: 'bar', width: 12 })
     startLabelDrag(press(-57.5 * 4, 0), 'e_ab')
     fire('pointermove', 300 * 4, 0)
@@ -415,7 +418,7 @@ describe("a text whose own place lies where a dragged text may not stand (the ap
   /** What the line is, where the app puts its text, and where a dragged text may first stand, by this test's own numbers. */
   function measured() {
     const line = getRoutes(doc()).get('e_ab')!
-    const block = estimateLabel('checks')
+    const block = estimateLabel('checks', USUAL)
     const plate = { halfWidth: block.width / 2 + EDGE_LABEL.padX, halfHeight: block.height / 2 + EDGE_LABEL.padY }
     const see = (p: Vec3) => ({ x: p.x * ZOOM, y: p.z * ZOOM, unitsPerPixel: 1 / ZOOM })
     const heads = { start: 0, end: arrowSize(edge().style.width).length }
@@ -519,7 +522,7 @@ describe('a text a person put where a dragged text may not stand at the present 
   /** Client > Route with Route 300 units east: one level leg of 385 units from x = -120, its text in the middle. */
   const LINE = 385
   const xAt = (share: number): number => FROM + share * LINE
-  const reach = estimateLabel('checks').width / 2 + EDGE_LABEL.padX
+  const reach = estimateLabel('checks', USUAL).width / 2 + EDGE_LABEL.padX
 
   it('put near an end while zoomed in, is not thrown the other way by a small drag once the view is zoomed out', () => {
     // As near the line's start as it goes at 2.32 px a unit: the plate 26 px from the end there.
@@ -726,7 +729,7 @@ describe('a short line of several legs whose own place for the text is not its m
     corner(ZOOM)
     const line = getRoutes(doc()).get('e_ab')!
     const home = shareNearest(line, line.labelAt)
-    const block = estimateLabel('checks')
+    const block = estimateLabel('checks', USUAL)
     const plate = { halfWidth: (block.width / 2 + EDGE_LABEL.padX) * ZOOM, halfHeight: (block.height / 2 + EDGE_LABEL.padY) * ZOOM }
     /** How far the plate is seen from an end of the line when the text stands at a share of it. */
     const gap = (share: number, end: 0 | 1): number => {
@@ -817,7 +820,7 @@ describe('the faint dot of a leg and the label (EdgeHandles.tsx asks `underLabel
     return camera
   }
   const text = { label: 'checks' }
-  const block = estimateLabel('checks')
+  const block = estimateLabel('checks', USUAL)
   const halfWidth = block.width / 2 + EDGE_LABEL.padX
   const halfHeight = block.height / 2 + EDGE_LABEL.padY
 

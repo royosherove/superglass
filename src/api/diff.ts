@@ -304,6 +304,7 @@ function settingsLines(before: ArchDocument, after: ArchDocument): string[] {
   if (!same(a.background, b.background)) lines.push(`background is now ${b.background}`)
   if (!same(a.layerSpacing, b.layerSpacing)) lines.push(`layer spacing is now ${number(b.layerSpacing)}`)
   if (!same(a.gridSize, b.gridSize)) lines.push(`grid size is now ${number(b.gridSize)}`)
+  if (!same(a.connectorFontSize, b.connectorFontSize)) lines.push(b.connectorFontSize === undefined ? 'the text on connectors is at its usual size again' : `the text size on connectors is now ${number(b.connectorFontSize)}`)
   if (a.labelMode !== b.labelMode) lines.push(b.labelMode === 'billboard' ? 'names now float above the shapes and face the viewer' : 'names now lie flat on the shapes')
   if (a.showShadows !== b.showShadows) lines.push(`shadows are now ${onOff(b.showShadows)}`)
   if (a.showGrid !== b.showGrid) lines.push(`the grid is now ${b.showGrid ? 'shown' : 'hidden'}`)
@@ -362,6 +363,7 @@ const CONNECTOR_STYLE_WORDS: Array<[keyof EdgeStyle, string]> = [
   ['arrowStart', 'start arrowhead'],
   ['arrowEnd', 'end arrowhead'],
   ['opacity', 'opacity'],
+  ['fontSize', 'text size'],
 ]
 
 function value(v: unknown): string {

@@ -17,12 +17,13 @@ import { flattenToRoot, openDiagramName } from '../model/diagrams'
 import { hasLoad, isTour } from '../model/factory'
 import { fileEndWritten } from '../model/fileEnds'
 import { withLinkLines } from '../model/linkedDiagram'
-import { docAsOf, phasesOf } from '../model/phases'
+import { phasesOf } from '../model/phases'
 import { serializeDocument } from '../model/validate'
 import type { ArchDocument, FactoryRun, ID, Scenario, WhatIf } from '../model/types'
 import { NAME } from '../name.mjs'
 import { withoutCut } from '../scene/layerDive'
 import { withPicturesInHand } from '../remote/files'
+import { docOnStage } from '../store/docOnStage'
 import { useDoc } from '../store/docStore'
 import { useUI } from '../store/uiStore'
 import { useWorkspaceNames } from '../ui/linkedDiagram/workspaceNames'
@@ -345,7 +346,7 @@ async function produceDiagram(
   // The formats drawn from the document leave out the layers a cut has taken off the stage, as the stage does
   // (scene/layerDive.ts). JSON is the whole document: a cut is a way of looking and is never written.
   // With a phase on the stage they draw the document AS OF it, as the stage does: a set of shapes cannot leave out a connector between two shapes that both stay.
-  if (format !== 'json') doc = withoutCut(docAsOf(doc, useUI.getState().phaseHolds?.phase ?? null))
+  if (format !== 'json') doc = withoutCut(docOnStage(doc))
   switch (format) {
     case 'png':
     case 'jpeg':

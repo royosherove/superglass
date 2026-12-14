@@ -962,7 +962,7 @@ operation's `say` counts them: `1 connector no longer says where it goes in.` So
 (`auto`, `n`, `s`, `e`, `w`, `up`, `down`: north is the top of the page, up is towards the layer above),
 `style` (`color`, `width`, `dash` `solid | dashed | dotted`, `arrowStart`, `arrowEnd` `none | arrow | dot | bar`
 (a `bar` is a short line across the end, lying against the shape),
-`opacity`), `flow` (`enabled`, `speed`, `weight`, `color`, `size`), `waypoints` (bend points, `[{ "x", "z" }]`),
+`opacity`, `fontSize` (the size of the label, 1 to 1000; `null` goes back to the size of the drawing)), `flow` (`enabled`, `speed`, `weight`, `color`, `size`), `waypoints` (bend points, `[{ "x", "z" }]`),
 `explanation` (the words the connector's card shows, as in [`addShape`](#addshape)), `fromInside`, `toInside`
 (below), `phase`, `until` (the phase the connector comes in with and the phase it is gone from, as in
 [`addShape`](#addshape)), `id`. The two shapes may be on different layers. Result: `id`. Where the connector
@@ -1212,7 +1212,7 @@ same operation. Where a shape, a list or `reverse` was sent, the result says the
 Document settings (no `diagram`): `background` (a colour, or `blueprint`, `paper`, `graphite`, `white`,
 `black`), `layerSpacing` (0 to 2000; 0 flattens the stack), `showLayerPlanes`, `showGrid`, `showShadows`,
 `gridSize` (1 to 200), `snapToGrid`, `labelMode` (`flat`, `billboard`), `shapeTheme`, `dimLevel` (`"auto"`, or
-0.1 to 0.9), `sim` (`speed`, `maxPackets`, `seed`, `showCounters`).
+0.1 to 0.9), `connectorFontSize` (the size of the label of every connector that says none of its own, 1 to 1000; `null` goes back to 13), `sim` (`speed`, `maxPackets`, `seed`, `showCounters`).
 
 `dimLevel` says how far the rest of the drawing steps back while a step of a scenario is lit (in Story, at a
 finding in Build, in a picture made with `scenario` and `beat`): `"auto"`, the default, reckons it from the

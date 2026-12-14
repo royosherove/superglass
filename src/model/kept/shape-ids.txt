@@ -198,6 +198,7 @@ checkpoint
 warm-pool
 local-computer
 access-policy
+identity
 secret
 credential-vault
 egress-gateway

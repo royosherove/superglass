@@ -5,6 +5,7 @@ import { getRoutes, routeEdge } from '../../../geometry/routing'
 import { footprintBounds } from '../../../model/geometry'
 import type { Rect2 } from '../../../model/geometry'
 import { isLoop } from '../../../model/loopLogic'
+import { connectorTextSize } from '../../../model/textSize'
 import type { AnchorSide, ArchDocument, EdgeEnd, EdgeItem, ID, Vec3 } from '../../../model/types'
 import { cutsBetween, drawnConnectors, planLegs } from './crossings'
 import type { PlanLeg } from './crossings'
@@ -236,8 +237,8 @@ function runsThrough(edge: EdgeItem, route: RoutedEdge, bodies: readonly Body[])
   return crossedBodies(path, boundsOf(path), edge, bodies) > 0
 }
 
-function lineOf(edge: EdgeItem, route: RoutedEdge, ground: Ground): Line {
-  const box = labelBox(edge.label, route.labelAt)
+function lineOf(doc: ArchDocument, edge: EdgeItem, route: RoutedEdge, ground: Ground): Line {
+  const box = labelBox(edge.label, route.labelAt, connectorTextSize(edge, doc.settings))
   return {
     edge,
     legs: legsOf(route.points),
@@ -263,7 +264,7 @@ function read(doc: ArchDocument, ground: Ground): Reading {
     if (!route) continue
     let line = ground.lines.get(route)
     if (!line || line.edge !== edge) {
-      line = lineOf(edge, route, ground)
+      line = lineOf(doc, edge, route, ground)
       ground.lines.set(route, line)
     }
     lines.push(line)
@@ -349,7 +350,7 @@ function rate(doc: ArchDocument, base: EdgeItem, source: AnchorSide, target: Anc
   }
   // A connector that leaves or arrives underneath a shape whose name is written there runs through the name.
   const caption = (route.sourceSide === 's' && hasCaption(doc.nodes[from]) ? 1 : 0) + (route.targetSide === 's' && hasCaption(doc.nodes[to]) ? 1 : 0)
-  const box = labelBox(base.label, route.labelAt)
+  const box = labelBox(base.label, route.labelAt, connectorTextSize(base, doc.settings))
   const covered = box && bodies.some(({ body }) => overlap(box, body)) ? 1 : 0
   const chosen = (source === 'auto' ? 0 : 1) + (target === 'auto' ? 0 : 1)
   return (

@@ -12,6 +12,7 @@ import { KINDS, nodeLabelPlacement } from '../../model/defaults'
 import type { LabelPlacement } from '../../model/defaults'
 import { subDiagramsOf } from '../../model/diagrams'
 import { halfShownEdges } from '../../model/halfShown'
+import { CONNECTOR_TEXT_SIZE, connectorTextSize } from '../../model/textSize'
 import { unrotateLocal } from '../../model/geometry'
 import type { ArchDocument, Color, EdgeItem, ID, Layer, NodeItem, ShapeKind, SubDiagram } from '../../model/types'
 import { artFaceSpot, nameOnStage, standingFaceSpot, standingSize } from '../../scene/nodes/labelLayout'
@@ -80,10 +81,11 @@ export interface FlatOptions {
 export const DEFAULT_PADDING = 40
 
 /**
- * Size and style of connector labels (the document has no setting for them): the stage's own
- * (`EDGE_LABEL` in scene/edges/look.ts), so a label is as large in an export as it is in the app.
+ * Style of connector labels: the stage's own (`EDGE_LABEL` in scene/edges/look.ts), at the size of text that
+ * the stage draws them at, so a label is as large in an export as it is in the app. `maxWidth` is where a
+ * label breaks its lines at the usual size; it grows and shrinks with the size.
  */
-const EDGE_LABEL = { fontSize: 13, maxWidth: 180, padX: 4, padY: 1.5, radius: 3, plateOpacity: 0.9 }
+const EDGE_LABEL = { maxWidth: 180, padX: 4, padY: 1.5, radius: 3, plateOpacity: 0.9 }
 
 /** A path shorter than this, seen from above, has nothing to draw (a riser between two stacked shapes). */
 const MIN_VISIBLE_LENGTH = 1
@@ -395,7 +397,7 @@ function betweenOutlines(points: Pt[], source: NodeItem, target: NodeItem): Pt[]
   return toTarget ? toTarget.reverse() : null
 }
 
-function buildConnector(edge: EdgeItem, source: NodeItem, target: NodeItem, route: RoutedEdge, inkBackground: Color): FlatConnector | null {
+function buildConnector(edge: EdgeItem, source: NodeItem, target: NodeItem, route: RoutedEdge, inkBackground: Color, fontSize: number): FlatConnector | null {
   const drawn = planPolyline(route.samples)
   if (drawn.length < 2 || polylineLength(drawn) < MIN_VISIBLE_LENGTH) return null
   const visible = betweenOutlines(drawn, source, target)
@@ -409,9 +411,9 @@ function buildConnector(edge: EdgeItem, source: NodeItem, target: NodeItem, rout
     const at = { x: route.labelAt.x, y: route.labelAt.z }
     // The router's label spot can fall on a stretch that is hidden inside a shape; then use the visible middle.
     const anchor = distanceToPolyline(at, points) <= 2 ? at : pointAlong(points, polylineLength(points) / 2).point
-    const fontSize = EDGE_LABEL.fontSize
     const lineHeight = fontSize * LINE_HEIGHT
-    const lines = wrapText(text, EDGE_LABEL.maxWidth, fontSize, false)
+    const maxWidth = EDGE_LABEL.maxWidth * (fontSize / CONNECTOR_TEXT_SIZE)
+    const lines = wrapText(text, maxWidth, fontSize, false)
     label = {
       text,
       lines,
@@ -419,7 +421,7 @@ function buildConnector(edge: EdgeItem, source: NodeItem, target: NodeItem, rout
       y: anchor.y,
       align: 'middle',
       valign: 'middle',
-      maxWidth: EDGE_LABEL.maxWidth,
+      maxWidth,
       fontSize,
       lineHeight,
       bold: false,
@@ -545,7 +547,7 @@ export function buildFlatDiagram(doc: ArchDocument, options: FlatOptions = {}): 
     const target = nodes.get(edge.target?.nodeId) ?? (shownEnd === 'source' ? standIn(edge.target.nodeId) : undefined)
     const route = routes.get(edge.id)
     if (!source || !target || !route) continue
-    const connector = buildConnector(soundEdge(edge), source, target, route, inkBackground)
+    const connector = buildConnector(soundEdge(edge), source, target, route, inkBackground, connectorTextSize(edge, doc.settings))
     if (!connector) continue
     if (shownEnd) {
       // It lies with the layer of the shape that is drawn. The page grows for it, where the stage's fit does not:

@@ -29,14 +29,14 @@ function showsEveryPhase(ui: Where): boolean {
 
 /**
  * The voice `phases` of the status line (src/ui/chrome/hints.ts): that the run on the stage is of all phases at
- * once. Said in every view of AI factory while a run is there, on a drawing that is the factory of no single
- * phase: in the view Phases too, where the stage shows the phase in hand and the run is still of all. Null
+ * once. Said in AI factory while a run is there, on a drawing that is the factory of no single phase, wherever
+ * no phase holds the stage. Where one holds it the run is of that phase, which the phases' window names. Null
  * otherwise.
  */
 export function useRunOfAllVoice(): string | null {
-  const inFactory = useUI((s) => s.appMode === 'factory')
+  const ofWhole = useUI((s) => s.appMode === 'factory' && s.phaseHolds === null)
   const running = useRun((s) => s.run !== null)
-  const ofAll = useDoc((s) => inFactory && running && isNoMoment(s.doc))
+  const ofAll = useDoc((s) => ofWhole && running && isNoMoment(s.doc))
   return ofAll ? RUN_OF_ALL : null
 }
 

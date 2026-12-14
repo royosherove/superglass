@@ -1,0 +1,145 @@
+import { expect, test } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
+import type { Object3D } from 'three'
+import { TECH } from '../src/name.mjs'
+import { openApp, toSettingsTab, viewAtRest } from './helpers.ts'
+import { openOptionsOfPressed } from './optionsOfPressed.ts'
+
+/**
+ * The size of the text on lines: a person sets it for one line in the options of that line and for every line
+ * of the drawing in Settings, by real keys and a real pointer, in the classic and in the simple interface. Each
+ * size is read from the stage: the text object of a line, once the view rests and the stage draws no more.
+ */
+
+test.use({ viewport: { width: 1280, height: 720 } })
+
+/** The example whose lines wear texts, seen from above. */
+const EXAMPLE = 'sample=ai-software-factory&mode=2d'
+/** A page that names no example keeps its drawing in the browser. */
+const INTERFACES = { classic: 'mode=2d', simple: 'mode=2d&shell=lean' }
+/** The text of the line that gets a size of its own. */
+const LOADS = 'loads'
+/** Where the browser keeps the drawing that is open. */
+const KEPT_UNDER = `${TECH.browserPrefix.written}autosave.v1`
+/** The size typed in Settings for every line that says none of its own. */
+const OF_DRAWING = 20
+
+interface Line {
+  id: string
+  label: string
+  style: { fontSize?: number }
+}
+/** A text on the stage: the size it is set in, and how high its block came out, in units of the drawing. */
+interface Drawn {
+  size: number
+  high: number
+}
+
+const lines = (page: Page) => page.evaluate(() => window.__app.useDoc.getState().doc.edges as Record<string, Line>)
+const settings = (page: Page) => page.evaluate(() => window.__app.useDoc.getState().doc.settings as { connectorFontSize?: number })
+const undoSteps = (page: Page) => page.evaluate(() => window.__app.useDoc.getState().past.length)
+const keptNames = (page: Page) => page.evaluate(() => Object.keys(window.localStorage).sort())
+
+/** The text of every line that the stage draws, by the id of its line, once the view rests and the count of what a frame draws stands still. */
+async function textsOnStage(page: Page): Promise<Record<string, Drawn>> {
+  await viewAtRest(page)
+  return page.evaluate(async () => {
+    const { bridge, useDoc } = window.__app
+    const root = bridge.root!
+    const frame = () => new Promise((done) => requestAnimationFrame(done))
+    const counts: number[] = []
+    while (counts.length < 60 && !(counts.length >= 3 && counts.slice(-3).every((calls) => calls === counts.at(-1)))) {
+      root.invalidate()
+      await frame()
+      await frame()
+      counts.push(root.gl.info.render.calls)
+    }
+    const drawn: Record<string, { size: number; high: number }> = {}
+    for (const id of Object.keys(useDoc.getState().doc.edges)) {
+      root.scene.getObjectByName(`edge:${id}`)?.traverse((object: Object3D) => {
+        const words = object as Object3D & { text?: unknown; fontSize?: unknown; textRenderInfo?: { blockBounds: number[] } | null }
+        if (typeof words.text !== 'string' || typeof words.fontSize !== 'number' || !words.textRenderInfo) return
+        const [, bottom, , top] = words.textRenderInfo.blockBounds
+        drawn[id] = { size: words.fontSize, high: Math.round((top - bottom) * 100) / 100 }
+      })
+    }
+    return drawn
+  })
+}
+
+/** Types a number into a field by keys and leaves the field by Tab, which lays the number. */
+async function typeInto(page: Page, field: Locator, size: number): Promise<void> {
+  await field.click()
+  await page.keyboard.press('ControlOrMeta+a')
+  await page.keyboard.type(String(size))
+  await page.keyboard.press('Tab')
+}
+
+for (const [name, query] of Object.entries(INTERFACES)) {
+  test.describe(`in the ${name} interface`, () => {
+    test('the text on one line takes the size typed in its options, the text on every other line the size typed in Settings, and a reload keeps both', async ({ page }) => {
+      // The app is loaded three times: the example, the page that keeps its drawing, and that page again.
+      test.slow()
+      // A page whose address names an example keeps nothing: the example goes to a page that does.
+      await openApp(page, EXAMPLE)
+      const example = await page.evaluate(() => window.__app.useDoc.getState().doc)
+      await openApp(page, query)
+      await page.evaluate((doc) => window.__app.useDoc.getState().setDocument(doc), example)
+      const id = Object.values(await lines(page)).find((line) => line.label === LOADS)!.id
+
+      // As it opens: every text on a line at the usual size.
+      await expect.poll(async () => Object.keys(await textsOnStage(page)).length).toBeGreaterThan(3)
+      const asOpened = await textsOnStage(page)
+      expect(Object.keys(asOpened)).toContain(id)
+      const usual = asOpened[id].size
+      expect([...new Set(Object.values(asOpened).map((text) => text.size))]).toEqual([usual])
+      // The size typed in the options of the one line: twice the usual one.
+      const own = usual * 2
+
+      // One line: its options, the tab "Look", the field "Text size".
+      await page.evaluate((id) => window.__app.useUI.getState().select({ nodeIds: [], edgeIds: [id] }), id)
+      await openOptionsOfPressed(page, name === 'simple')
+      const options = page.getByRole('dialog')
+      await expect(options.getByTestId('shape-options')).toBeVisible()
+      await options.getByRole('tab', { name: 'Look' }).click()
+      const ownSize = options.locator('input[aria-label="Text size"]')
+      await expect(ownSize).toHaveValue(String(usual))
+      const steps = await undoSteps(page)
+      await typeInto(page, ownSize, own)
+      await expect.poll(async () => (await lines(page))[id].style.fontSize).toBe(own)
+      expect(await undoSteps(page)).toBe(steps + 1)
+      expect(Object.values(await lines(page)).filter((line) => 'fontSize' in line.style).map((line) => line.id)).toEqual([id])
+      await page.keyboard.press('Escape')
+      await expect(options).toBeHidden()
+
+      // That text is drawn twice as large, and no other text changed.
+      const others = (drawn: Record<string, Drawn>) => Object.fromEntries(Object.entries(drawn).filter(([line]) => line !== id))
+      await expect.poll(async () => (await textsOnStage(page))[id]?.size).toBe(own)
+      const withOwn = await textsOnStage(page)
+      expect(withOwn[id].high / asOpened[id].high).toBeCloseTo(own / usual, 1)
+      expect(others(withOwn)).toEqual(others(asOpened))
+
+      // Every other line: Settings by its key, the tab "Look", the field of the drawing.
+      await page.keyboard.press('ControlOrMeta+Comma')
+      await toSettingsTab(page, 'Look')
+      const ofDrawing = page.locator('.k-dialog.settings [data-settings-part="lineTextSize"] input')
+      await expect(ofDrawing).toHaveValue(String(usual))
+      const kept = await keptNames(page)
+      await typeInto(page, ofDrawing, OF_DRAWING)
+      await expect.poll(async () => (await settings(page)).connectorFontSize).toBe(OF_DRAWING)
+      expect(await keptNames(page)).toEqual(kept)
+      await page.keyboard.press('Escape')
+      await expect(page.locator('.k-dialog.settings')).toBeHidden()
+      const sizes = async () => Object.fromEntries(Object.entries(await textsOnStage(page)).map(([line, text]) => [line, text.size]))
+      const both = Object.fromEntries(Object.keys(asOpened).map((line) => [line, line === id ? own : OF_DRAWING]))
+      await expect.poll(sizes).toEqual(both)
+
+      // A reload of the drawing that the browser keeps: both sizes stand.
+      await expect.poll(() => page.evaluate((key) => (JSON.parse(window.localStorage.getItem(key) ?? '{}') as { settings?: { connectorFontSize?: number } }).settings?.connectorFontSize, KEPT_UNDER)).toBe(OF_DRAWING)
+      await page.reload()
+      await page.waitForFunction(() => !!window.__app?.bridge?.root)
+      expect([(await lines(page))[id].style.fontSize, (await settings(page)).connectorFontSize]).toEqual([own, OF_DRAWING])
+      await expect.poll(sizes).toEqual(both)
+    })
+  })
+}
