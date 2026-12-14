@@ -39,7 +39,7 @@ export interface HandedWords {
   enter: string
   /** The word of the tool line that opens what is pressed does in a run: what pressed shapes do, or what pressed connectors are; empty where the line holds no such word. No row says it: the foot line's row of that deed's key waits for it. */
   does: string
-  /** `$look`: the name of the part that holds the look of what is pressed, which the tool line's word wears and the page Properties shows; empty where the bar over the selection stands, and the classic sentence is the true one. */
+  /** `$look`: the name of the part that holds the look of what is pressed, which the tool line's word wears and the page Properties shows; empty where the tool line holds no such word, and the classic sentence is the true one. */
   look: string
 }
 
@@ -110,7 +110,7 @@ export const REWORDINGS: readonly Rewording[] = [
   // Of R15 too, outside the two lines: what a double press does, as the sheet of keys says it (which has no row of the key there: the row says it), and the stage's sentence for a screen reader.
   { id: 'R15', holds: /\bOpens its options\b/g, says: "Opens a shape's options, and a connector's label in place as $enter does" },
   { id: 'R15', holds: /\bEnter for a shape's options, \S+ to rename it\b/g, says: "$enter for a shape's name" },
-  // R16: the look of what is pressed, by the bar over the selection or by the chip on it: the simple UI lays no bar, and the part that holds the look has one name, on the tool line and in Properties.
+  // R16: the look of what is pressed, by the bar over the selection or by the chip on it: the simple UI's tool line holds a word for it, and the part that holds the look has one name, on the tool line and in Properties.
   { id: 'R16', holds: /\bfrom the toolbar\b/g, says: 'from “$look”' },
   { id: 'R16', holds: /\bthe chip on the bar\b/g, says: '“$look”' },
 ]
@@ -134,7 +134,7 @@ function filled(says: string, { menu, name, recent, back, chat, properties, more
 /** The words that are handed in empty where the classic sentence is the true one: a row that says one of them waits for it. */
 const MAY_BE_EMPTY = ['shape', 'hand', 'enter', 'look'] as const satisfies readonly (keyof HandedWords)[]
 
-/** Whether a row waits for a word that was handed in empty: where no tool line stands, where Enter opens the options, or where the bar over the selection stands, the classic sentence is the true one, and the row is passed over. */
+/** Whether a row waits for a word that was handed in empty: where no tool line stands, where Enter opens the options, or where the tool line holds no word of the look, the classic sentence is the true one, and the row is passed over. */
 const waitsForItsWord = ({ says, needs }: Rewording, words: HandedWords): boolean => (needs !== undefined && words[needs] === '') || MAY_BE_EMPTY.some((word) => words[word] === '' && says.includes(`$${word}`))
 
 /**

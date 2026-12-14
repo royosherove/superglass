@@ -161,7 +161,7 @@ describe('the foot line of the simple UI', () => {
       draw()
       expect(says(), classic).toBe(simple)
     }
-    // The hint of several connectors is said while they are pressed: the tool line then holds their tools, no bar stands over them, and the sentence names “Look”.
+    // The hint of several connectors is said while they are pressed: the tool line then holds their tools, and the sentence names “Look”.
     act(() => useUI.getState().select({ nodeIds: [], edgeIds: ['ab', 'bc'] }))
     status.hint = 'Restyle them together from the toolbar. Press Delete to remove them.'
     draw()

@@ -178,7 +178,7 @@ describe('the one table of the rows of “More”', () => {
         expect(own[at - 1], place).toMatchObject({ command: OPENS[place], under: true })
       }
       expect(commandsIn(all(place)).filter((id) => id === 'view.shell.keepUnder').length, place).toBe(OPENS[place] === undefined ? 0 : 1)
-      expect(last.at(-1), place).toEqual({ command: 'view.shell.bars', words: 'Advanced bars here', says: 'The tools and shapes at the left, the zoom buttons, the legend, the bar over what is pressed' })
+      expect(last.at(-1), place).toEqual({ command: 'view.shell.bars', words: 'Advanced bars here', says: 'The tools and shapes at the left, the zoom buttons, the legend' })
     }
   })
 
@@ -208,7 +208,7 @@ describe('the one table of the rows of “More”', () => {
       ICON_SET,
       'Said earlier?',
       'Help for Costs | A lesson, in the advanced UI',
-      'Advanced bars here | The tools and shapes at the left, the zoom buttons, the legend, the bar over what is pressed',
+      'Advanced bars here | The tools and shapes at the left, the zoom buttons, the legend',
     ])
   })
 

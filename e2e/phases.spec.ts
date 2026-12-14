@@ -389,7 +389,7 @@ for (const [where, simple, byPointer] of [
   ['the classic UI', false, "the bar's button"],
   ['the simple UI', true, "the shape's own menu at a right click"],
 ] as const) {
-  test(`in ${where} a copy made while Pilot is in hand comes in with Pilot: Duplicate by its keys and by ${byPointer}, a drag with Option held, and Copy then Paste, of a shape of Today; Today is drawn as it was; Cut then Paste leaves the shape in Today`, async ({ page }) => {
+  test(`in ${where} a copy made while Pilot is in hand comes in with Pilot: Duplicate by its keys and by ${byPointer}, a drag with Option held, and Copy then Paste, of a shape of Today; Today is drawn as it was; Cut takes the shape out of Pilot and leaves it in Today, and a Paste after a Cut is a new shape of the phase in hand`, async ({ page }) => {
     await openApp(page, EXAMPLE)
     if (simple) await toSimpleUI(page)
     await phase(page, 'Today').click()
@@ -448,17 +448,37 @@ for (const [where, simple, byPointer] of [
     await phase(page, 'Today').click()
     expect(await picture(page)).toEqual(today)
 
-    // Cut, then Paste, is a move: with Pilot in hand again, the shape that was cut is back with no phase of its own, and Today draws it.
+    // Cut takes out as Delete does: with Pilot in hand again, a shape of Today stays in the file, gone from Pilot and off the stage, and the app says so with the way back.
     await phase(page, 'Pilot').click()
     await pressOn('n_production')
     await page.keyboard.press('ControlOrMeta+x')
-    await expect.poll(() => nodeCount(page)).toBe(shapes + 3)
+    await expect.poll(() => goneFromOf(page, 'n_production')).toBe('p_pilot')
+    await expect.poll(async () => (await toasts(page)).at(-1)).toMatch(/^“Production” is gone from “Pilot”\. It stays in earlier phases\. (Ctrl\+Z|⌘Z) puts it back\.$/)
+    await expect.poll(() => drawn(page, 'n_production')).toBe(false)
+    expect(await stage(page)).toMatchObject({ inHand: 'Pilot', selected: 0 })
+    expect(await nodeCount(page)).toBe(shapes + 4)
+
+    // Cmd+V after it makes a new shape, which comes in with Pilot, and Today is drawn as it was at the start.
     await page.keyboard.press('ControlOrMeta+v')
-    await expect.poll(() => nodeCount(page)).toBe(shapes + 4)
-    const [back] = await lastNodeIds(page, 1)
-    expect(await markOf(page, back)).toBeNull()
+    await expect.poll(() => nodeCount(page)).toBe(shapes + 5)
+    expect(await markOf(page, (await lastNodeIds(page, 1))[0])).toBe('p_pilot')
     await phase(page, 'Today').click()
-    expect(await drawn(page, back)).toBe(true)
+    await expect.poll(() => picture(page)).toEqual(today)
+
+    // A shape cut with Today in hand leaves the file; pasted with Pilot in hand it comes in with Pilot, and Today does not draw it.
+    const line = await connectorBetween(page, 'n_ticket', 'n_build')
+    await pressOn('n_ticket')
+    await page.keyboard.press('ControlOrMeta+x')
+    await expect.poll(() => nodeCount(page)).toBe(shapes + 4)
+    await phase(page, 'Pilot').click()
+    await page.keyboard.press('ControlOrMeta+v')
+    await expect.poll(() => nodeCount(page)).toBe(shapes + 5)
+    const [pasted] = await lastNodeIds(page, 1)
+    expect(await markOf(page, pasted)).toBe('p_pilot')
+    await expect.poll(() => drawn(page, pasted)).toBe(true)
+    await phase(page, 'Today').click()
+    await expect.poll(() => drawn(page, pasted)).toBe(false)
+    expect(await picture(page)).toEqual(today.filter((id) => id !== 'n_ticket' && id !== line))
   })
 }
 

@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- On a drawing with phases, with a later phase shown, Paste always adds a new shape that comes in with that
+  phase, and the earlier phases stay as they were. Cut then works as Delete does: a shape that an earlier phase
+  has too is gone from the phase shown and stays in the earlier ones, and Undo puts it back.
+- In the simple UI, a bar of tools now appears over a shape or a connector when you select it, as in the
+  advanced UI. Press Esc to let go of the selection and the bar goes too.
+- The toolbar over a selected connector has a new button, Arrow at both ends. One click puts an arrowhead on
+  both ends of the line; click it again to take the one at the start away.
 - Double-click a tab of an open diagram to rename the diagram where it stands: type the new name and press
   Enter, or press Esc to keep the old one.
 - In Basic, when data flows from eight or more starting points, the small list above the play bar ends with a

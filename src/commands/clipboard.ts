@@ -12,8 +12,10 @@ import { stagePoint } from '../scene/bridge'
 import { useDoc } from '../store/docStore'
 import type { Fragment } from '../store/docStore'
 import { useUI } from '../store/uiStore'
+import { lineSpeaks } from '../ui/chrome/leanStands'
 import { inNewTab } from '../ui/docTabs/openTabs'
 import { dialogStands } from '../ui/kit/focus'
+import { staysBeforeSays, undoPutsBack } from '../ui/phases/words'
 import { isSvgFile, isSvgText, svgFileFromText } from './artwork'
 import {
   currentDoc,
@@ -31,7 +33,8 @@ import { copyOffset, offsetStep } from './copyBeside'
 import { buildFragment, fragmentBounds, parseFragment, planPaste, retargetFragment, serializeFragment, withArrivingExplanations } from './fragment'
 import type { ClipboardFragment, LayerLook } from './fragment'
 import { addImageFromFile } from './images'
-import { inputHeld, isTextInput } from './registry'
+import { inputHeld, isTextInput, shortcutLabel } from './registry'
+import { takeOut } from './takeOut'
 import { endTextSelection, textIsSelected } from './textSelection'
 
 /**
@@ -55,17 +58,15 @@ interface HeldCopy {
   text: string
   /** False when the copy was made from a menu and the browser refused to put it on the system clipboard. */
   onSystemClipboard: boolean
-  /** True from a Cut until the first Paste of its text: that paste puts back what the Cut took out. */
-  cut: boolean
 }
 
 let held: HeldCopy | null = null
 /** How often the same clipboard content has been pasted without a pointer position: each paste steps further. */
 let cascade = { text: '', count: 0 }
 
-function hold(fragment: ClipboardFragment, cut = false): string {
+function hold(fragment: ClipboardFragment): string {
   const text = serializeFragment(fragment)
-  held = { fragment, text, onSystemClipboard: false, cut }
+  held = { fragment, text, onSystemClipboard: false }
   cascade = { text, count: 0 }
   return text
 }
@@ -89,8 +90,10 @@ export function copySelection(): string | null {
 }
 
 /**
- * Copies the selection, then removes what was copied. Locked shapes are neither copied nor removed: cutting
- * must not leave a second copy of something that stayed, nor delete something the paste cannot bring back.
+ * Copies the selection as Copy does, then takes its shapes out as Delete does (./takeOut.ts): with a later phase
+ * in hand a shape that an earlier phase has too stays there, gone from the phase in hand, and a message says so.
+ * Locked shapes are neither copied nor taken out: cutting must not leave a second copy of something that stayed,
+ * nor delete something the paste cannot bring back.
  * @returns the text for the system clipboard, or null when nothing could be cut
  */
 export function cutSelection(): string | null {
@@ -99,15 +102,14 @@ export function cutSelection(): string | null {
   const nodeIds = selectedNodes()
     .filter((node) => isNodeEditable(doc, node))
     .map((node) => node.id)
-  const fragment = buildFragment(doc, nodeIds, ui.activeLayerId)
+  const fragment = buildFragment(doc, nodeIds, ui.activeLayerId, useDoc.getState().phaseForNew)
   if (!fragment) return null
-  const text = hold(fragment, true)
-  // What was copied is what goes. A selected connector that could not travel (an end of it stays behind) is
-  // left in the diagram, unless the shape it hangs on is among those cut: then it goes with the shape.
-  useDoc.getState().removeItems(
-    nodeIds,
-    fragment.edges.map((edge) => edge.id),
-  )
+  const text = hold(fragment)
+  // The shapes are handed over and no connector: each connector follows its shapes, as after Delete of the same
+  // shapes. So a selected connector with an end left behind stays.
+  const { phase, stayed, remove } = takeOut(doc, { nodes: nodeIds, edges: [] })
+  remove()
+  if (phase && stayed.shapes > 0) toast(`${staysBeforeSays(stayed, phase.name)} ${undoPutsBack(stayed, shortcutLabel('edit.undo'))}`, lineSpeaks() ? 'success' : undefined)
   return text
 }
 
@@ -125,17 +127,6 @@ function pasteOffset(fragment: Fragment, layerId: ID, sourceText: string): Vec2 
   cascade.count += 1
   const shift = offsetStep() * cascade.count
   return { x: shift, z: shift }
-}
-
-/**
- * Whether this paste puts back what a Cut took out: the first paste of the text that was cut. It is a move, so
- * the things stay in the phases they were in; a paste after it, and a paste of any copy, makes new things, which
- * come in with the phase in hand.
- */
-function putsBackTheCut(sourceText: string): boolean {
-  if (!held?.cut || held.text !== sourceText) return false
-  held.cut = false
-  return true
 }
 
 /**
@@ -204,7 +195,6 @@ export function pasteFragment(copied: ClipboardFragment, sourceText: string): bo
     const created = useDoc.getState().insertFragment(placed, {
       offset: pasteOffset(placed, layer.id, sourceText),
       fallbackLayerId: layer.id,
-      keepsMarks: putsBackTheCut(sourceText),
     })
     return { created, layers }
   })

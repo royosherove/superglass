@@ -36,9 +36,9 @@ import { ShapeList } from './ShapeList'
  * directly before it the scenario's picker, once it was asked for there.
  *
  * At the line's right end, laid from that end, stand the words of what is pressed (./PressedTools.tsx), for as
- * long as the line holds them and no bar stands over the selection (`pressedOnLine` of ../chrome/leanStands.ts):
+ * long as the line holds them (`pressedOnLine` of ../chrome/leanStands.ts), beside the bar over the selection:
  * nothing of the line moves when they come. They have a boundary of their own: where they throw they are taken
- * out with it, the line's own buttons stand on, the bar is back, and the fault is said once (./toolLineFault.ts).
+ * out with it, the line's own buttons and the bar stand on, and the fault is said once (./toolLineFault.ts).
  */
 
 /** The commands of the line's two tools, and the Select tool's, which a press on a lit button runs. */

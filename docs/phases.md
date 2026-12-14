@@ -64,7 +64,8 @@ gone from a phase, or a phase changes a number, the status bar says "This run is
   earlier phases.' What came in with the phase in hand itself is deleted. Both are one step of Undo.
 - **Delete with "All phases at once"** or the first phase in hand, and in every other view, takes a thing out of
   every phase; where it was drawn in more than one, the message says "from every phase".
-- **Cut** takes a thing out whole: the first Paste after it puts the thing back in every phase it was in.
+- **Cut with a later phase in hand** takes a thing out as Delete does. **Paste** always makes a new thing, which
+  comes in with the phase in hand.
 - **A shape has one place, name, size and look.** A change of one shows in every phase. With a later phase in hand
   the status bar says so the first time: '"Review" moved in every phase: a shape has one place.'
 

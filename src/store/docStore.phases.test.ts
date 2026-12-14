@@ -228,7 +228,7 @@ describe('what is drawn while a phase is in hand', () => {
   /** The two fields of the copies of the three, in the order of the three. */
   const marksOf = (copies: readonly ID[]) => THREE.map((id) => copies.map((copy) => s().doc.nodes[copy]).find((node) => node.label === s().doc.nodes[id].label)!).map(({ phase, until }) => ({ phase, until }))
   /** Copies of the three as Duplicate lays them: straight from the drawing. */
-  const duplicated = (opts: { keepsMarks?: boolean } = {}) => s().insertFragment({ nodes: THREE.map((id) => s().doc.nodes[id]), edges: [] }, { fallbackLayerId: layerId(), ...opts })
+  const duplicated = () => s().insertFragment({ nodes: THREE.map((id) => s().doc.nodes[id]), edges: [] }, { fallbackLayerId: layerId() })
   /** Copies of the three as Paste lays them: through the clipboard's text, with the connector between them. */
   const pasted = (ids: readonly ID[]) => {
     const text = serializeFragment(buildFragment(s().doc, ids, layerId())!)
@@ -262,11 +262,6 @@ describe('what is drawn while a phase is in hand', () => {
   it('with the first phase in hand a copy is there from the first', () => {
     s().setPhaseForNew(TODAY)
     expect(marksOf(duplicated().nodeIds)).toEqual([{}, {}, { until: SCALE }])
-  })
-
-  it('what is laid as it was keeps its two fields whatever phase is in hand: a Cut that a Paste puts back', () => {
-    s().setPhaseForNew(PILOT)
-    expect(marksOf(duplicated({ keepsMarks: true }).nodeIds)).toEqual(AS_THE_ORIGINALS)
   })
 
   it('a copy made with a phase in hand is one undo step', () => {

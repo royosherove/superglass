@@ -81,7 +81,7 @@ const LEGEND = '[data-testid="legend"]'
 /** The bar over a pressed shape; its steps, each a mark on it while the bar has given that step up for room. */
 const BAR = '[data-testid="selection-toolbar"]'
 const BAR_STEPS = ['plain', 'trimmed', 'compact']
-/** The words of one pressed shape at the right end of the tool line, where no bar stands over the shape. */
+/** The words of one pressed shape at the right end of the tool line. */
 const PRESSED_WORDS = '[data-testid="lean-tools"] [data-testid="lean-pressed"] button'
 const FOOT = '[data-testid="lean-foot"]'
 const CRUMBS = '[data-testid="diagram-breadcrumb"]'
@@ -1402,12 +1402,12 @@ test('“Advanced bars here” in Build: the zoom bar’s seven and the stage’
   expect(await inTop()).toBe(12)
   await expect(page.locator(VIEW_BAR)).toHaveCount(0)
   await expect(page.locator(LEGEND)).toHaveCount(0)
-  // A pressed shape brings no bar: its five words stand in the tool line. The shape is one the stage has room over for the whole bar
+  // A pressed shape brings the bar and, in the tool line, its five words. The shape is one the stage has room over for the whole bar
   // (the stage is 544 px high under the row of the open diagrams' tabs and over the tool line): with the classic bars, below, that bar comes in its longer forms.
   const withRoom = 'Review agent'
   await pressShape(page, withRoom)
   await expect(page.locator(PRESSED_WORDS)).toHaveCount(5)
-  await expect(page.locator(BAR)).toHaveCount(0)
+  await expect(page.locator(BAR)).toHaveCount(1)
   await page.keyboard.press('Escape')
   await noneSelected(page)
 

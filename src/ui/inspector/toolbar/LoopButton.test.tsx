@@ -13,7 +13,7 @@ import { useSelectedEdges } from '../../../store/selectors'
 import { startStoreSync } from '../../../store/sync'
 import { useUI } from '../../../store/uiStore'
 import { Toolbar } from '../../kit'
-import { CONNECTOR_DASHES, CONNECTOR_PATH } from '../options'
+import { BOTH_ENDS, CONNECTOR_DASHES, CONNECTOR_PATH } from '../options'
 import { ConnectorTools } from './ConnectorTools'
 
 /**
@@ -49,7 +49,7 @@ let root: Root
 let stopSync: () => void
 
 /** What the bar of a connector between two shapes has, in its order. */
-const SEVEN = ['Line colour: Auto', CONNECTOR_PATH, CONNECTOR_DASHES, 'Arrowheads', REVERSE_TITLE, EDIT_LABEL, 'Delete']
+const EIGHT = ['Line colour: Auto', CONNECTOR_PATH, CONNECTOR_DASHES, 'Arrowheads', BOTH_ENDS, REVERSE_TITLE, EDIT_LABEL, 'Delete']
 
 const logicOf = (id: ID) => useDoc.getState().doc.edges[id].logic
 const pastLength = () => useDoc.getState().past.length
@@ -95,15 +95,15 @@ afterEach(() => {
 })
 
 describe('the button "Logic" on the bar of a selected connector', () => {
-  it('is not on the bar of a line between two shapes: that bar has the seven it had, in its four groups', () => {
+  it('is not on the bar of a line between two shapes: that bar has the eight it had, in its four groups', () => {
     select(['line'])
-    expect(names()).toEqual(SEVEN)
+    expect(names()).toEqual(EIGHT)
     expect(groups()).toEqual(['Line', 'Direction', 'Text and bend points', 'Actions'])
   })
 
   it('is one more button on the bar of a loop, in a group of its own after the direction', () => {
     select(['loop'])
-    expect(names()).toEqual([...SEVEN.slice(0, 5), LOOP_WORD, ...SEVEN.slice(5)])
+    expect(names()).toEqual([...EIGHT.slice(0, 6), LOOP_WORD, ...EIGHT.slice(6)])
     expect(groups()).toEqual(['Line', 'Direction', LOOP_WORD, 'Text and bend points', 'Actions'])
     expect(LOOP_WORD).toBe('Logic')
   })

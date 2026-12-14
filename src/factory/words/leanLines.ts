@@ -310,8 +310,8 @@ export const THE_CHAT = 'the chat'
 /*
  * WHAT A PLACE KEEPS OPEN, AND ITS CLASSIC BARS, in the simple UI. A page at the right or the panel under the
  * drawing that is kept opens with its place after a reload too. "Classic bars here" puts the rail of tools and
- * shapes back at the window's left, and the zoom bar, the legend whole and the bar over what is pressed back on
- * the drawing, in one place alone.
+ * shapes back at the window's left, and the zoom bar and the legend whole back on the drawing, in one place
+ * alone. The bar over what is pressed stands on the drawing with them and without them.
  */
 
 /** The button in the sheet's head that keeps the page for its place. */
@@ -320,7 +320,7 @@ export const KEEP_OPEN = 'Keep open'
 export const keepHere = (panel: string): string => `Keep ${panel} open here`
 /** The last row of every "More"; and what it brings back, which is its command's second line too. */
 export const CLASSIC_BARS_HERE = `${leading(FULL)} bars here`
-export const CLASSIC_BARS_SAYS = 'The tools and shapes at the left, the zoom buttons, the legend, the bar over what is pressed'
+export const CLASSIC_BARS_SAYS = 'The tools and shapes at the left, the zoom buttons, the legend'
 /** The second line of the two commands that keep something open for a place, and what "Keep open" says at a rest. */
 export const KEEPING_SAYS = 'It opens with this view after a reload too'
 /** The one panel whose name is of several things: its sentence says "stay" and "are". */
@@ -344,8 +344,8 @@ export const SHAPE = 'Shape…'
 export const SHAPE_SAYS = 'Add a shape: type what you want in the list that opens.'
 /** Said once where the tool line failed and was taken out of the window: the rail, which the simple UI does without, is back at the left with the tools and shapes, and a reload brings the line back. */
 export const TOOL_LINE_STOPPED = 'The tool line stopped working. The tools and shapes are back at the left; a reload brings the tool line again.'
-/** Said once where the words of what is pressed failed and were taken out of the tool line: the bar over it, which the simple UI does without, is back on the drawing. */
-export const PRESSED_WORDS_STOPPED = 'The tools of what is pressed stopped. The bar over it is back.'
+/** Said once where the words of what is pressed failed and were taken out of the tool line: the bar over what is pressed, which stands on the drawing, has its tools. */
+export const PRESSED_WORDS_STOPPED = 'The tool line no longer shows the tools of what is pressed. The bar over it has them.'
 /** The word of a pressed shape that opens, above the line, what the shape does in a run: the rows that the page Properties holds under “In a run”. */
 export const WHAT_IT_DOES = 'What it does'
 /** What the word of a pressed shape that opens its colours says at a rest: what its panel holds, for every kind of shape. On the word itself stands the title of that part of the page Properties, read where the page reads it. */

@@ -30,7 +30,8 @@ import { ToolLine } from './ToolLine'
 
 /*
  * The words of what is pressed (./PressedTools.tsx) beside the bar over the selection, in a page without
- * layout: which of the two stands for what is pressed, when the words rest, and the door that the words lay for
+ * layout: where both stand for what is pressed and where the bar stands alone, when the bar is away, when the
+ * words rest, and the door that the words lay for
  * “Background and text colours…”; and the two words that open a part of what the pressed shape has, its rows of
  * a run and its colours, in their places among the others, one panel open at the most; and the same of pressed
  * connectors, whose two words open a part of what a connector has. The stores, the app's commands, the real bar and the real tool line; the words themselves, their
@@ -93,6 +94,7 @@ const press = (on: Element) => act(() => void on.dispatchEvent(new MouseEvent('c
 const stands = () => [bar() !== null, holder() !== null]
 const BAR = [true, false]
 const WORDS = [false, true]
+const BOTH = [true, true]
 const draw = () =>
   act(() =>
     page.root.render(
@@ -126,7 +128,7 @@ afterEach(() => {
 })
 
 describe('the words of what is pressed and the bar over the selection, in the simple UI', () => {
-  it('no selection mounts the bar in the simple UI without classic bars: one shape, two shapes, a shape with a connector, shapes with connectors and connectors alone have their words on the line; with classic bars here, after a fault of the words and in the classic UI the bar stands for each as it stood (a guard)', () => {
+  it('in the simple UI the bar stands over what is pressed and the line holds its words beside it: one shape, two shapes, a shape with a connector, shapes with connectors and connectors alone; with advanced bars here and after a fault of the words the bar stands alone; in the advanced UI the bar stands and no word', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
     const EVERY = [ONE, TWO, WITH_CONNECTOR, MIX, LINE, LINES]
     /** Which of the two stands for each of them, pressed one after the other. */
@@ -138,23 +140,74 @@ describe('the words of what is pressed and the bar over the selection, in the si
     const each = (which: boolean[]) => EVERY.map(() => which)
     draw()
     expect(stands()).toEqual([false, false])
-    expect(forEach()).toEqual(each(WORDS))
-    // Never both: with the place's classic bars the bar is back and the words are gone; in the next place the words stand.
+    expect(forEach()).toEqual(each(BOTH))
+    // With the place's advanced bars the words are gone and the bar stands alone; in the next place the words stand beside it.
     act(() => setClassicBars('build', true))
     expect(forEach()).toEqual(each(BAR))
     act(() => useUI.setState({ factoryView: 'observe' }))
-    expect(forEach()).toEqual(each(WORDS))
+    expect(forEach()).toEqual(each(BOTH))
     act(() => useUI.setState({ factoryView: 'build' }))
     act(() => setClassicBars('build', false))
-    expect(forEach()).toEqual(each(WORDS))
-    // After a fault of the words the bar is back, until the interface is chosen anew.
+    expect(forEach()).toEqual(each(BOTH))
+    // After a fault of the words the bar stands alone, until the interface is chosen anew.
     act(() => pressedWordsFailed())
     expect(forEach()).toEqual(each(BAR))
-    // In the classic UI the bar stands for each.
+    // In the advanced UI the bar stands for each, and no word.
     act(() => chooseShell('full'))
     expect(forEach()).toEqual(each(BAR))
     act(() => chooseShell('lean'))
-    expect(forEach()).toEqual(each(WORDS))
+    expect(forEach()).toEqual(each(BOTH))
+  })
+
+  it('in the simple UI the bar is away during a drag, while a name is typed, with another tool in the hand, while a diagram opens or folds back, during an export and with the interface hidden, and stands again after each; with nothing pressed no bar is in the page', () => {
+    const AT_REST = { gesture: null, editing: null, tool: 'select', diagramTransition: null, exporting: false, showUI: true } as const
+    const AWAY = [{ gesture: 'move' }, { editing: { type: 'node', id: 'a' } }, { tool: 'connect' }, { tool: 'hand' }, { diagramTransition: 'entering' }, { diagramTransition: 'leaving' }, { exporting: true }, { showUI: false }] as const
+    draw()
+    expect(bar()).toBeNull()
+    for (const pressed of [ONE, TWO, LINE, MIX]) {
+      select(pressed)
+      for (const state of AWAY) {
+        act(() => useUI.setState(state))
+        expect(bar(), JSON.stringify([pressed, state])).toBeNull()
+        act(() => useUI.setState(AT_REST))
+        expect(bar(), JSON.stringify([pressed, state])).not.toBeNull()
+      }
+    }
+    select(NOTHING)
+    expect(stands()).toEqual([false, false])
+  })
+
+  it('Background and text colours... opens one thing, whichever of the bar and the words was drawn last: beside the words the panel of Look, during a drag too; with advanced bars here and after a fault of the words the chooser of the chip on the bar', () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    countWhatIsInThePageAsOnScreen()
+    const chooser = () => document.querySelector('[role="dialog"].shapecol')
+    /** What the command opens: the panels above the line, and whether the chooser of the chip on the bar is open. */
+    const opens = () => {
+      act(() => void runCommand(CHOOSER))
+      return [panels(), chooser() !== null]
+    }
+    draw()
+    select(ONE)
+    expect([stands(), opens()]).toEqual([BOTH, [[LOOK], false]])
+    press(look())
+    // The bar and its chip are drawn again after the words: the door is still the words'.
+    act(() => useDoc.getState().updateNode('a', { label: 'Alpha, named again' }))
+    expect([stands(), opens()]).toEqual([BOTH, [[LOOK], false]])
+    press(look())
+    // During a drag the bar is away and the words stand.
+    act(() => useUI.setState({ gesture: 'move' }))
+    expect([stands(), opens()]).toEqual([WORDS, [[LOOK], false]])
+    press(look())
+    act(() => useUI.setState({ gesture: null }))
+    // Where the line holds no words the door is the chip's.
+    act(() => setClassicBars('build', true))
+    expect([stands(), opens()]).toEqual([BAR, [[], true]])
+    act(() => void document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })))
+    act(() => setClassicBars('build', false))
+    expect([stands(), chooser(), opens()]).toEqual([BOTH, null, [[LOOK], false]])
+    press(look())
+    act(() => pressedWordsFailed())
+    expect([stands(), opens()]).toEqual([BAR, [[], true]])
   })
 
   it('several shapes: Put in… leads, by its command’s own title, then What it does, Look, Delete and More; no Rename and no Add next; a press on Put in… runs its command, which opens its menu; the head of More says how many are pressed; on a plain diagram, where Put in… is no command, the words begin with Look; where a run is read More alone', () => {
@@ -207,10 +260,10 @@ describe('the words of what is pressed and the bar over the selection, in the si
     draw()
     const title = (id: string) => getCommand(id)!.title
     select(MIX)
-    expect([stands(), said()]).toEqual([WORDS, [title(PUT_IN), title('edit.delete'), MORE]])
+    expect([stands(), said()]).toEqual([BOTH, [title(PUT_IN), title('edit.delete'), MORE]])
     expect(headOfMore()).toBe(moreOf('2 shapes and 1 connector'))
     select(WITH_CONNECTOR)
-    expect([stands(), said()]).toEqual([WORDS, [title('edit.delete'), MORE]])
+    expect([stands(), said()]).toEqual([BOTH, [title('edit.delete'), MORE]])
     expect(headOfMore()).toBe(moreOf('1 shape and 1 connector'))
     expect(holder()!.querySelector('.lean-pressed__opens')).toBeNull()
     // The line holds no Look for them: the command of the colours opens the page Properties, as where a run is read.
@@ -236,32 +289,32 @@ describe('the words of what is pressed and the bar over the selection, in the si
     expect([commandUnavailable(WHITE), NOTHING_WRITTEN]).toEqual([NOTHING_WRITTEN, 'Nothing is written on this shape. Its name stands under it: the chip on the bar colours it.'])
   })
 
-  it('the bar over connectors is not mounted while the line holds their words: What it is, Look, Delete and More in Build, for one and for several; on a plain diagram no What it is; where a run is read More alone; with classic bars here the bar is back and the words leave; no Rename stands over a connector, and Background and text colours... rests', () => {
+  it('the bar over connectors stands beside their words on the line: What it is, Look, Delete and More in Build, for one and for several; on a plain diagram no What it is; where a run is read More alone; with advanced bars here the words leave and the bar stands alone; no Rename stands over a connector, and Background and text colours... rests', () => {
     draw()
     const remove = getCommand('edit.delete')!.title
     for (const connectors of [LINE, LINES]) {
       select(connectors)
-      expect([stands(), said()], JSON.stringify(connectors)).toEqual([WORDS, [WHAT_IT_IS, LOOK, remove, MORE]])
+      expect([stands(), said()], JSON.stringify(connectors)).toEqual([BOTH, [WHAT_IT_IS, LOOK, remove, MORE]])
     }
     expect(said()).not.toContain(getCommand('edit.text')!.title)
-    // The chooser of a shape's colours has no door over a connector: the command rests, as with the classic bar over one.
+    // The chooser of a shape's colours has no door over a connector: the command rests, as in the advanced UI, where the bar over one has no chip.
     expect(isEnabled(getCommand(CHOOSER)!)).toBe(false)
-    // Never both: with the place's classic bars the bar is back and the words are gone.
+    // With the place's advanced bars the words are gone and the bar stands alone.
     act(() => setClassicBars('build', true))
     expect(stands()).toEqual(BAR)
     act(() => setClassicBars('build', false))
-    expect(stands()).toEqual(WORDS)
+    expect(stands()).toEqual(BOTH)
     // A plain diagram has nothing of a run; where a run is read no word that changes the drawing stands.
     act(() => useUI.setState({ appMode: 'basic' }))
-    expect([stands(), said()]).toEqual([WORDS, [LOOK, remove, MORE]])
+    expect([stands(), said()]).toEqual([BOTH, [LOOK, remove, MORE]])
     act(() => useUI.setState({ appMode: 'factory', factoryView: 'observe' }))
-    expect([stands(), said()]).toEqual([WORDS, [MORE]])
+    expect([stands(), said()]).toEqual([BOTH, [MORE]])
     act(() => useUI.setState({ factoryView: 'build' }))
-    // In the classic UI the bar stands over a connector as it stood.
+    // In the advanced UI the bar stands over a connector as it stood, and no word.
     act(() => chooseShell('full'))
     expect(stands()).toEqual(BAR)
     act(() => chooseShell('lean'))
-    expect(stands()).toEqual(WORDS)
+    expect(stands()).toEqual(BOTH)
   })
 
   it('the head of More names what is pressed: a shape by its name; one connector by the two shapes it joins, or by the first line of its own words; several connectors by their number', () => {
@@ -489,7 +542,7 @@ describe('the words of what is pressed and the bar over the selection, in the si
     for (const { place, opens } of places) {
       act(() => useUI.setState(place))
       select(ONE)
-      expect([stands(), canRun()], JSON.stringify(place)).toEqual([WORDS, true])
+      expect([stands(), canRun()], JSON.stringify(place)).toEqual([BOTH, true])
       pageAway()
       act(() => void runCommand(CHOOSER))
       expect([panels(), room()], JSON.stringify(place)).toEqual(opens)

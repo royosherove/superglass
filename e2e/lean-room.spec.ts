@@ -556,7 +556,7 @@ test('Basic and a lesson: in Basic the side panel is away in the simple UI and i
   expect(errors).toEqual([])
 })
 
-test('a press on a shape lays no bar on the drawing in the simple UI, at 1280 x 720 and at 1440 x 820: its words stand in the tool line, fewer than the classic bar’s tools in the same window', async ({ page }) => {
+test('a press on a shape lays the bar on the drawing in the simple UI too, at 1280 x 720 and at 1440 x 820: its words stand in the tool line, fewer than the bar’s tools in the same window', async ({ page }) => {
   const errors = await opened(page, BUILD)
   const shape = await page.evaluate(() => (Object.values(window.__app.useDoc.getState().doc.nodes) as Array<{ id: string; label: string }>).find((node) => node.label === 'Review agent')!.id)
   /** The shape pressed by the pointer. */
@@ -581,10 +581,10 @@ test('a press on a shape lays no bar on the drawing in the simple UI, at 1280 x 
     expect([tools > 0, inside], `the classic UI’s bar at ${where}`).toEqual([true, true])
     await page.keyboard.press('Escape')
     await switchByList(page, 'simple')
-    // The simple UI: no bar comes; the shape's five words stand in the tool line.
+    // The simple UI: the bar comes too; the shape's five words stand in the tool line.
     await press()
     await expect(page.locator(`${PRESSED} button`)).toHaveCount(5)
-    await expect(page.locator(BAR)).toHaveCount(0)
+    await expect(page.locator(BAR)).toHaveAttribute('data-placed', 'true')
     const words = await inSight(page, PRESSED)
     expect([words, words < tools], `the words of the pressed shape in the tool line at ${where}, and whether they are fewer than the classic bar’s ${tools} tools`).toEqual([5, true])
     await page.keyboard.press('Escape')

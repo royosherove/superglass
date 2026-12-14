@@ -1672,7 +1672,10 @@ end, which takes it in hand, and a drag.
   `src/ui/connectors/look/barFacing.test.ts` how a bar faces where its connector meets a shape, on every
   connector of the drawings that ship too; `src/export/bar.test.ts` and `bar.slant.test.ts` the bar in the
   flat picture, on a slide and in the 3D file; `src/ui/connectors/look/bar.test.ts` that no connector gets a
-  bar by itself and that a run is what it was.
+  bar by itself and that a run is what it was. The bar over selected connectors sets both ends to an arrow in
+  one click (`BothEndsButton` in `ui/inspector/toolbar/ConnectorTools.tsx`): one call of `patchEdges`, as
+  "Arrowheads" sets one end; it reads from the document whether every selected connector has both and keeps
+  nothing of its own, so a click on the pressed button sets the start to none.
 - **A label's place along its line.** A connector's label stands where the router puts it (the middle of the
   longest leg, else the middle of the line) until a person drags it along the line: `EdgeItem.labelAlong` is
   then a share of the route's length, 0 at its start and 1 at its end, read by the router in one place
@@ -3294,7 +3297,7 @@ window" says which file holds what.
   until a run is on the stage (the button hands that fact in, `notePlayStandsIn`: this file loads nothing that
   listens as it loads; the bar comes with the run), and none of them where the open place has its CLASSIC BARS
   (`classicBarsHere` of
-  `src/ui/chrome/leanPlace.ts`; there the bar over what is pressed is back too: `pressedOnLine`, below).
+  `src/ui/chrome/leanPlace.ts`; there the tool line holds no words of what is pressed: `pressedOnLine`, below).
   `partShown` answers for it and `takenByMode` never does, so the mode's
   sentence and its class are never laid for it; `usePartsShown` is asked again when an answer changes and not
   at a step from one lens to the next. THE RAIL OF TOOLS AND SHAPES LEAVES THE SIMPLE UI TOO, and by no row of
@@ -3302,9 +3305,10 @@ window" says which file holds what.
   foot line nor the tool line failed, the open place without its classic bars), which does not ask whether the
   interface is shown. While it says so `src/App.tsx` leaves the rail's cell unmounted and lays the class
   `app--no-rail`, by which one rule of the root gives the rail's width to the stage (`--rail-w` in
-  `src/styles/shell.css`). THE BAR OVER WHAT IS PRESSED LEAVES THE DRAWING THERE, by a second answer of
-  the same file: `pressedOnLine` (the same facts, the words of what is pressed not failed, and something
-  pressed, whatever it is). While it says so `src/ui/SelectionToolbar.tsx` does not mount the bar, and the tool line
+  `src/styles/shell.css`). THE BAR OVER WHAT IS PRESSED STANDS THERE AS IN THE ADVANCED UI
+  (`src/ui/SelectionToolbar.tsx` asks nothing of the interface), AND THE TOOL LINE HOLDS WORDS BESIDE IT, by a
+  second answer of the same file: `pressedOnLine` (the same facts, the words of what is pressed not failed, and
+  something pressed, whatever it is). While it says so the tool line
   holds the shape's words at its right end, in a boundary of their own (`src/ui/lean/PressedTools.tsx`;
   `pressed.ts` says which: "Rename", "Delete" and "More" in Build and on a plain diagram, "More" alone where a
   run is read; the list of "More" is the second list of `moreRows.ts`). PRESSED CONNECTORS HAVE
@@ -3313,7 +3317,9 @@ window" says which file holds what.
   `PartWord.tsx` mounts by `ConnectorPartBody`, and their "More" holds Properties, "Options…" and "Advanced bars
   here"; SEVERAL SHAPES HAVE "Put in…" (in AI factory, where that command is), "What it does", "Look",
   "Delete" and "More", and shapes with connectors "Put in…" from two shapes on, "Delete" and "More"; "Advanced
-  bars here" and a fault of the words bring the bar back: never both. A WORD OF THE LINE
+  bars here" and a fault of the words take the words off the line, and the bar stands alone;
+  "Background and text colours…" opens what the words hold while they stand and the chooser of the chip on the
+  bar otherwise (`src/ui/shapeColours/door.ts`). A WORD OF THE LINE
   CAN OPEN ONE PART OF WHAT A SHAPE HAS, in a panel above the word: `src/ui/lean/PartWord.tsx` mounts the part
   by `PartBody`, as the page Properties and the dialog of a shape's options do, so the one list of a shape's
   parts (`src/ui/inspector/shapeParts.tsx`) has a third view and no field is written a second time. The first
@@ -3677,15 +3683,14 @@ and `until` are dropped. The file's version does not move.
   then be in no phase at all is not gone from any phase any more.
 - What is drawn while a phase is in hand comes in with that phase, and so does a copy, duplicated or pasted
   (`copyMarks`): it keeps a "gone from" that is still later. With no phase in hand a copy keeps what its original
-  says; one pasted into another drawing loses a phase that drawing has not. What a Cut took out and the next
-  Paste puts back stays in the phases it was in (`keepsMarks` of the store's `insertFragment`). A shape made to
+  says; one pasted into another drawing loses a phase that drawing has not. A Paste after a Cut is a copy like
+  every other. A shape made to
   hold other shapes, and a zone that "Put in…" draws round shapes, comes in with the earliest of them. What comes
   out of an unwrapped shape comes in with the later of its own phase and that shape's, and is gone from the
   earlier of the two: it is there in the phases it was there in, and in no other.
   A copy takes what is drawn: a connector between two copied shapes that the phase in hand does not draw (it
   is gone from it, or comes in later) stays behind, so that two shapes with no line between them get none
-  between their copies (`drawnInHand`); a Cut takes every connector between its shapes, and its Paste puts all
-  of them back.
+  between their copies (`drawnInHand`); a Cut copies as Copy does.
 
 **The rule**, in three clauses:
 
@@ -3737,9 +3742,9 @@ engine's own `useRun.problems` stays the whole drawing's. Presenting's slides ha
 by `registerSlides` (src/commands/slides.ts): in the view Phases, on a drawing with two phases or more, a
 slide is a phase (src/ui/phases/walk.ts), and a plate on the stage says it (Plate.tsx). The phase in hand is
 kept for the tab by the drawing's id (remembered.ts), never in the document.
-Delete with a later phase in hand deletes only what came in with
+Delete and Cut with a later phase in hand remove only what came in with
 that phase: what was there in a phase before stays there, gone from the phase in hand on, the two as one undo
-step (`sortedForDelete`; `deedOf` of `src/commands/defs/edit.ts`).
+step (`sortedForDelete`; `takeOut` of `src/commands/takeOut.ts`, which both call).
 
 **The window's files**, `src/ui/phases`: `hold.ts` holds the stage to the phase in hand (who writes the phase's
 set: §4.17; `useUI.phaseHolds?.phase` is the one reader of which phase holds the stage, if any),

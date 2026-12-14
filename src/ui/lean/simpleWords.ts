@@ -46,7 +46,7 @@ function handed(): HandedWords {
     enter: nameLeadsHere() ? keyWord('Enter') : '',
     // Where the tool line holds the word that opens what the pressed thing does in a run, the foot line does not say that deed's key under it.
     does: runWordOnLine(),
-    // Where the line holds the tools of what is pressed no bar stands over it, and a sentence names its look by the title of that part; where the bar stands, the classic sentence is the true one.
+    // Where the line holds the tools of what is pressed, a sentence names its look by the title of that part, the word that stands on the line; where the line holds none, the classic sentence is the true one.
     look: pressedOnLine() ? PART_TITLE.colours : '',
   }
 }

@@ -12,6 +12,7 @@ import { useSelectedEdges, useSelectedNodes } from '../../../store/selectors'
 import { startStoreSync } from '../../../store/sync'
 import { useUI } from '../../../store/uiStore'
 import { Toolbar } from '../../kit'
+import { BOTH_ENDS } from '../options'
 import { TURN_INTO, turnIntoCommands } from '../../turnInto/commands'
 import { TITLE } from '../../turnInto/words'
 import { MixedTools } from './MixedTools'
@@ -93,6 +94,13 @@ describe('"Reverse" on the floating toolbar over shapes with their connectors', 
     expect(reverse()!.textContent).toBe('Reverse')
     expect(groups().slice(-2)).toEqual(['Direction', 'Actions'])
     expect(reverse()!.closest('[role="group"]')!.querySelectorAll('button')).toHaveLength(1)
+  })
+
+  it('has no "Arrow at both ends": that button is on the bar of connectors alone', () => {
+    act(() => useUI.getState().select({ nodeIds: ['a', 'b'], edgeIds: ['ab'] }))
+    const names = [...host.querySelectorAll('button')].map((b) => b.getAttribute('aria-label'))
+    expect(names).toContain(REVERSE_TITLE)
+    expect(names).not.toContain(BOTH_ENDS)
   })
 
   it('runs the command that turns the selected connectors', () => {

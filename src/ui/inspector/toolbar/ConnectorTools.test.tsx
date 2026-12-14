@@ -16,7 +16,7 @@ import { startStoreSync } from '../../../store/sync'
 import { useUI } from '../../../store/uiStore'
 import { loopsOf } from '../../connectors/handling/loops'
 import { Toolbar } from '../../kit'
-import { CONNECTOR_DASHES, CONNECTOR_PATH } from '../options'
+import { BOTH_ENDS, CONNECTOR_DASHES, CONNECTOR_PATH } from '../options'
 import { ConnectorTools } from './ConnectorTools'
 
 /**
@@ -118,7 +118,7 @@ afterEach(() => {
 describe('the toolbar by a selected connector', () => {
   it('has the colour, the two pickers, the ends, reverse, the text and delete, in that order', () => {
     select(['ab'])
-    expect(names()).toEqual(['Line colour: Auto', CONNECTOR_PATH, CONNECTOR_DASHES, 'Arrowheads', REVERSE_TITLE, EDIT_LABEL, 'Delete'])
+    expect(names()).toEqual(['Line colour: Auto', CONNECTOR_PATH, CONNECTOR_DASHES, 'Arrowheads', BOTH_ENDS, REVERSE_TITLE, EDIT_LABEL, 'Delete'])
     expect([...host.querySelectorAll('[role="group"]')].map((g) => g.getAttribute('aria-label'))).toEqual([
       'Line',
       'Direction',
@@ -432,6 +432,95 @@ describe('the ends', () => {
   })
 })
 
+describe('"Arrow at both ends"', () => {
+  const both = () => button(BOTH_ENDS)
+  const pressed = () => both()?.getAttribute('aria-pressed')
+  const heads = (id: ID) => [doc().edges[id].style.arrowStart, doc().edges[id].style.arrowEnd]
+
+  it('stands right after "Arrowheads" under its one name, with no key, and is not pressed on a new connector', () => {
+    select(['ab'])
+    expect(names().indexOf(BOTH_ENDS)).toBe(names().indexOf('Arrowheads') + 1)
+    expect(BOTH_ENDS).toBe('Arrow at both ends')
+    expect(both()?.getAttribute('aria-keyshortcuts')).toBeNull()
+    expect(pressed()).toBe('false')
+  })
+
+  it('gives a new connector an arrow at both ends in one click and one undo step, and then stands pressed', () => {
+    select(['ab'])
+    const before = doc().edges
+    press(both())
+    expect(heads('ab')).toEqual(['arrow', 'arrow'])
+    expect(pastLength()).toBe(1)
+    expect(pressed()).toBe('true')
+    // Nothing but the head at the start changed, and no other connector did.
+    expect({ ...doc().edges.ab, style: { ...doc().edges.ab.style, arrowStart: 'none' } }).toEqual(before.ab)
+    expect(doc().edges.bc).toBe(before.bc)
+  })
+
+  it('pressed again, takes the arrow at the start away and keeps the one at the end: one undo step more', () => {
+    select(['ab'])
+    const before = doc().edges.ab
+    press(both())
+    press(both())
+    expect(doc().edges.ab).toEqual(before)
+    expect(pastLength()).toBe(2)
+    expect(pressed()).toBe('false')
+  })
+
+  it('turns a dot at the start into an arrow, and a second press leaves no head at the start', () => {
+    act(() => useDoc.getState().updateEdge('ab', { style: { arrowStart: 'dot' } }))
+    select(['ab'])
+    expect(pressed()).toBe('false')
+    press(both())
+    expect(heads('ab')).toEqual(['arrow', 'arrow'])
+    press(both())
+    expect(heads('ab')).toEqual(['none', 'arrow'])
+  })
+
+  it('stands pressed on a connector that has an arrow at both ends already, and a press leaves the one at the end', () => {
+    act(() => useDoc.getState().updateEdge('ab', { style: { arrowStart: 'arrow' } }))
+    select(['ab'])
+    expect(pressed()).toBe('true')
+    press(both())
+    expect(heads('ab')).toEqual(['none', 'arrow'])
+    expect(pressed()).toBe('false')
+  })
+
+  it('stands pressed over several connectors only while each has both arrows, and one click sets them all in one undo step', () => {
+    act(() => useDoc.getState().updateEdge('ab', { style: { arrowStart: 'arrow' } }))
+    act(() => useDoc.getState().updateEdge('bc', { style: { arrowStart: 'bar', arrowEnd: 'dot' } }))
+    const steps = pastLength()
+    select(['ab', 'bc'])
+    expect(pressed()).toBe('false')
+    press(both())
+    expect([heads('ab'), heads('bc')]).toEqual([['arrow', 'arrow'], ['arrow', 'arrow']])
+    expect(pastLength()).toBe(steps + 1)
+    expect(pressed()).toBe('true')
+    press(both())
+    expect([heads('ab'), heads('bc')]).toEqual([['none', 'arrow'], ['none', 'arrow']])
+    expect(pastLength()).toBe(steps + 2)
+    expect(pressed()).toBe('false')
+  })
+
+  it('follows the diagram: Undo lifts it, and so does an end set in "Arrowheads"', () => {
+    select(['ab'])
+    press(both())
+    undo()
+    expect(heads('ab')).toEqual(['none', 'arrow'])
+    expect(pressed()).toBe('false')
+    press(both())
+    press(button('Arrowheads'))
+    press(pictures()[2])
+    expect(heads('ab')).toEqual(['dot', 'arrow'])
+    expect(pressed()).toBe('false')
+  })
+
+  it('wears the class that the stylesheet names (BothEndsButton.css.test.ts)', () => {
+    select(['ab'])
+    expect(both()?.classList.contains('seltool__bothends')).toBe(true)
+  })
+})
+
 describe('the text', () => {
   it('opens the editor on the line for the one selected connector', () => {
     select(['ab'])
@@ -551,6 +640,17 @@ describe('in AI factory, a look that follows a role', () => {
     expect(sentence()).toBe(KEPT)
     press(back())
     expect(doc().edges[HAND_OFF].style.arrowStart).toBe('none')
+    expect(sentence()).toBe(FOLLOWS)
+  })
+
+  it('stops following at a click on "Arrow at both ends", and follows again after the second click', () => {
+    select([HAND_OFF])
+    press(button('Arrowheads'))
+    expect(sentence()).toBe(FOLLOWS)
+    press(button(BOTH_ENDS))
+    expect(doc().edges[HAND_OFF].style).toMatchObject({ arrowStart: 'arrow', arrowEnd: 'arrow' })
+    expect(sentence()).toBe(KEPT)
+    press(button(BOTH_ENDS))
     expect(sentence()).toBe(FOLLOWS)
   })
 

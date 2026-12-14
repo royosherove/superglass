@@ -430,6 +430,15 @@
 }
 
 /*
+ * "Arrow at both ends" (toolbar/ConnectorTools.tsx) goes with the word of "Reverse", before any other button of
+ * the bar: a bar at `trimmed` is as wide as it was without the button, so no bar gives up "Edit label" for it.
+ * "Arrowheads", which stays, still sets both ends.
+ */
+.seltool[data-trimmed='true'] .seltool__bothends {
+  display: none;
+}
+
+/*
  * In AI factory: the sentence that says whether a connector's look still follows what it is in a run, with the
  * button that gives the role's look back under it (the bar's popovers and the panel's "Look" section).
  */

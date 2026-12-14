@@ -1,7 +1,6 @@
 import { useMemo, useRef } from 'react'
 import { useSelectedEdges, useSelectedNodes } from '../store/selectors'
 import { useUI } from '../store/uiStore'
-import { usePressedOnLine } from './chrome/leanStands'
 import { useInspectorSections } from './factory/slots'
 import { ConnectorTools } from './inspector/toolbar/ConnectorTools'
 import { MixedTools } from './inspector/toolbar/MixedTools'
@@ -25,8 +24,8 @@ import './inspector/inspector.css'
  * In the AI factory interface it leads with the Build view's few run properties, when that view has brought
  * them (inspector/toolbar/RunQuick.tsx). In Basic it is what it always was.
  *
- * In the simple UI it is not mounted over what is pressed: the tool line holds the tools of what is pressed in
- * words (`pressedOnLine` of chrome/leanStands.ts), and where the line does not, this bar stands as it does here.
+ * In the simple UI it stands over what is pressed as it does here, and the tool line holds the first tools of
+ * what is pressed in words beside it (`pressedOnLine` of chrome/leanStands.ts).
  */
 export function SelectionToolbar() {
   const wanted = useUI(
@@ -39,9 +38,8 @@ export function SelectionToolbar() {
       s.tool === 'select' &&
       (s.selection.nodeIds.length > 0 || s.selection.edgeIds.length > 0),
   )
-  const onLine = usePressedOnLine()
   // Unmounted rather than hidden: an open palette or menu closes with it, and it fades in again when it returns.
-  return wanted && !onLine ? <SelectionBar /> : null
+  return wanted ? <SelectionBar /> : null
 }
 
 function SelectionBar() {

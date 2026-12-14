@@ -15,7 +15,7 @@ import type { ConnectorSelection } from '../inspector/connectorParts'
 import { PART, PART_TITLE } from '../inspector/partNames'
 import type { PartSelection } from '../inspector/shapeParts'
 import { Button, MenuButton, Tooltip } from '../kit'
-import { chipStands } from '../shapeColours/door'
+import { wordsStand } from '../shapeColours/door'
 import { FOLDED_TOOLS } from '../stageRoom/FoldedTools'
 import { connectorName } from '../whatIs/facts'
 import { count, shapeName } from '../wrap/words'
@@ -27,10 +27,10 @@ import type { PressedWord } from './pressed'
 import { saysOf } from './saysOf'
 
 /*
- * THE WORDS OF WHAT IS PRESSED, at the right end of the simple UI's (UI-v2's) tool line (./ToolLine.tsx): where
- * the classic UI lays a bar of tools over what is pressed, the simple UI lays nothing on the drawing and holds
- * the first words of what is pressed here, in one holder that a screen reader names as it names the bar's
- * folded button. Which words stand in which place is ./pressed.ts's.
+ * THE WORDS OF WHAT IS PRESSED, at the right end of the simple UI's (UI-v2's) tool line (./ToolLine.tsx): the
+ * bar of tools stands over what is pressed as in the classic UI, and the simple UI holds the first words of
+ * what is pressed here beside it, in one holder that a screen reader names as it names the bar's folded
+ * button. Which words stand in which place is ./pressed.ts's.
  *
  * Two words open, in a panel above them, one part of what the pressed shape has, as the page Properties shows
  * it (./PartWord.tsx). “What it does”: what the shape does in a run, the part that the page titles “In a run”,
@@ -57,9 +57,10 @@ import { saysOf } from './saysOf'
  *
  * While they stand over shapes, “Background and text colours…” opens the panel of “Look” for the pressed shapes,
  * and where the line holds no such word (where a run is read, and with connectors beside the shapes) the page
- * Properties: they lay the door that the chip of the classic bar lays there (../shapeColours/door.ts), so that
- * command never rests for a bar that this interface does not draw. Over connectors alone no door is laid: the
- * bar over a connector has no such chip, and the command rests there in both interfaces.
+ * Properties: they lay a door of their own, which leads the door of the chip on the bar for as long as they
+ * stand (../shapeColours/door.ts), so that command opens one thing while the bar comes and goes. Over connectors
+ * alone no door is laid: the bar over a connector has no such chip, and the command rests there in both
+ * interfaces.
  */
 
 /** The commands of the three words that are buttons. */
@@ -144,7 +145,7 @@ export function PressedTools() {
   const panels = useOpenPart(ofShapes ? pressed : connectors, words.filter(opensPart).map((word) => partOf(word, pressed, connectors).part))
   const openPanel = panels.open
   const looks = words.includes('look')
-  useEffect(() => (ofShapes ? chipStands(looks ? () => openPanel(PART.colours) : showProperties) : undefined), [ofShapes, looks, openPanel])
+  useEffect(() => (ofShapes ? wordsStand(looks ? () => openPanel(PART.colours) : showProperties) : undefined), [ofShapes, looks, openPanel])
   if (words.length === 0 || (!ofShapes && lines.length === 0)) return null
   return (
     <div className="lean-pressed" data-testid="lean-pressed" role="group" aria-label={FOLDED_TOOLS} inert={rests}>

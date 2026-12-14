@@ -336,9 +336,9 @@ function shapeRows(): CommandRow[] {
 
 /**
  * The list that "More" of the tool line opens for what is pressed, shapes, connectors or both: under its
- * head, which names what is pressed by `name`, its rows, a hairline, and "Classic bars here", which puts the
- * bar over what is pressed back in this place. Every other tool of that bar keeps its own road: a right click,
- * the page Properties, its key.
+ * head, which names what is pressed by `name`, its rows, a hairline, and "Classic bars here", which takes the
+ * words of what is pressed off the line in this place. Every tool of the bar over what is pressed keeps its
+ * other roads too: a right click, the page Properties, its key.
  */
 export function pressedMoreList(name: string): MenuItem[] {
   const rows = selectedNodes().length > 0 ? shapeRows() : connectorRows()

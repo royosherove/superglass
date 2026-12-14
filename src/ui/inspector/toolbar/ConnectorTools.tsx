@@ -17,15 +17,15 @@ import type { MenuItem, SegmentedOption, Side } from '../../kit'
 import { RingPicture } from '../../lineSigns/SignPicture'
 import { endGesture, patchEdges, setEdgeRouting } from '../edits'
 import { chordOf, colorProps, oneUndoStep } from '../bind'
-import { DashGlyph, HeadGlyph, RoutingGlyph, WidthGlyph } from '../glyphs'
+import { BothEndsGlyph, DashGlyph, HeadGlyph, RoutingGlyph, WidthGlyph } from '../glyphs'
 import { common, commonNumber, unmix } from '../mixed'
-import { ARROW_HEADS, CONNECTOR_DASHES, CONNECTOR_PATH, DASH_STYLES, DASHES, EDGE_ROUTINGS, LINE_WIDTH_RANGE, LINE_WIDTHS } from '../options'
+import { ARROW_HEADS, BOTH_ENDS, CONNECTOR_DASHES, CONNECTOR_PATH, DASH_STYLES, DASHES, EDGE_ROUTINGS, LINE_WIDTH_RANGE, LINE_WIDTHS } from '../options'
 import { commandAllows, quick } from '../quickActions'
 import { DeleteButton } from './parts'
 
 /**
  * What the floating toolbar offers for connectors: the line's colour, its path (right-angled, straight, curved),
- * its dashes and width, its two ends and its direction, its text and, while it has any, its bend points; and on a
+ * its dashes and width, its two ends, an arrowhead on both in one click, its direction, its text and, while it has any, its bend points; and on a
  * loop, what the loop says of itself.
  *
  * The path and the dashes are pickers: a button that wears what is in force and opens the choices as
@@ -226,6 +226,26 @@ function HeadsPopover({ edges, ids, away }: ConnectorToolProps) {
   )
 }
 
+/**
+ * "Arrow at both ends": one click gives every selected connector an arrowhead at its start and at its end, in
+ * one undo step. It stands pressed while each of them has both, and a click then takes the one at the start
+ * away. It sets the ends as "Arrowheads" does. On a stage too narrow for the whole bar it is the first button to
+ * go, with the word of "Reverse" (the stylesheet, by `seltool__bothends`): "Arrowheads" still sets the ends there.
+ */
+function BothEndsButton({ edges, ids, away }: ConnectorToolProps) {
+  const both = edges.every((e) => e.style.arrowStart === 'arrow' && e.style.arrowEnd === 'arrow')
+  return (
+    <IconButton
+      className="seltool__bothends"
+      icon={<BothEndsGlyph />}
+      label={BOTH_ENDS}
+      active={both}
+      tooltipSide={away}
+      onClick={() => patchEdges(ids, { style: { arrowStart: both ? 'none' : 'arrow', arrowEnd: 'arrow' } })}
+    />
+  )
+}
+
 /* --------------------------------------------------- text and bend points */
 
 /** Why the text cannot be typed from the bar while several connectors are selected. */
@@ -335,6 +355,7 @@ export function ConnectorTools(props: ConnectorToolProps) {
       </ToolbarGroup>
       <DirectionGroup>
         <HeadsPopover {...props} />
+        <BothEndsButton {...props} />
         <ReverseButton away={away} />
         <InsideButton edgeId={edges.length === 1 ? edges[0].id : null} away={away} />
       </DirectionGroup>

@@ -76,6 +76,9 @@ export const LINE_WIDTHS: readonly number[] = [1.5, 2.5, 4, 6]
 /** What a connector's width may be, wherever it is typed: the panel's field and the bar's. */
 export const LINE_WIDTH_RANGE = { min: 0.5, max: 40, step: 0.5 } as const
 
+/** The button that puts an arrowhead on both ends of a connector: its tooltip and its name for a screen reader. */
+export const BOTH_ENDS = 'Arrow at both ends'
+
 export const ARROW_HEADS: Choice<ArrowHead>[] = [
   { value: 'none', label: 'None' },
   { value: 'arrow', label: 'Arrow' },

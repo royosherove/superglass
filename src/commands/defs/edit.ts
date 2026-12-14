@@ -1,9 +1,8 @@
 import { deletedSays, loopDeletedSays } from '../../factory/words/deleted'
 import { isNodeEditable } from '../../model/layers'
 import { leftEmptyTold } from '../../model/layersLeft'
-import { inSeveralPhases, phasesOf, sortedForDelete } from '../../model/phases'
-import type { SortedForDelete } from '../../model/phases'
-import type { ArchDocument, ID, Phase } from '../../model/types'
+import { inSeveralPhases, phasesOf } from '../../model/phases'
+import type { ID } from '../../model/types'
 import { canReopenPrevious } from '../../persistence'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
@@ -15,7 +14,7 @@ import { shownAlone } from '../../ui/layers/tickedOps'
 import { FROM_EVERY_PHASE, staysBeforeSays, undoPutsBack } from '../../ui/phases/words'
 import { applyBurst } from '../burst'
 import { copyFromMenu, cutFromMenu, duplicateSelection, pasteFromMenu } from '../clipboard'
-import { currentDoc, editableSelection, keyHint, phaseForNew, selectedNodes, toast, transact } from '../context'
+import { currentDoc, editableSelection, keyHint, phaseForNew, selectedNodes, toast } from '../context'
 import { commandUnavailable } from '../meta'
 import type { CommandDef } from '../meta'
 import { applyMoves, planMoves, shiftedPositions } from '../move'
@@ -25,6 +24,7 @@ import { RENAME } from '../renameId'
 import { directionVector } from '../screenAxes'
 import type { ScreenDirection } from '../screenAxes'
 import { settleSolo } from '../solo'
+import { takeOut } from '../takeOut'
 
 const DIRECTIONS: Array<{ id: ScreenDirection; key: string }> = [
   { id: 'left', key: 'ArrowLeft' },
@@ -112,24 +112,6 @@ function stepHistory(step: 'undo' | 'redo'): void {
 }
 
 /**
- * What a deletion does to the chosen shapes and connectors. With a later phase in hand each phase is the whole
- * drawing at its time: what was there in a phase before stays there, gone from the phase in hand on (`stay`),
- * and only what came in with that phase is deleted (`go`), the two as one undo step. With no phase in hand, or
- * the first, all of it is deleted.
- */
-function deedOf(doc: ArchDocument, chosen: SortedForDelete['go'], phase: Phase | undefined): SortedForDelete & { remove: () => void } {
-  const store = useDoc.getState()
-  if (!phase) return { stay: { nodes: [], edges: [] }, go: chosen, remove: () => store.removeItems(chosen.nodes, chosen.edges) }
-  const { stay, go } = sortedForDelete(doc, chosen, phase.id)
-  const remove = (): void =>
-    transact(() => {
-      store.setPhaseOf(stay, { until: phase.id })
-      store.removeItems(go.nodes, go.edges)
-    })
-  return { stay, go, remove }
-}
-
-/**
  * Removes the picked loop and keeps both its shapes, in one step; Undo brings the loop back, not picked. A loop
  * has no phase: removed while a later phase is in hand it goes from every phase, and that is said in both
  * interfaces. Otherwise the simple UI's line says that it went, and the classic UI says nothing, as of a shape.
@@ -154,11 +136,7 @@ function deleteSelection(): void {
     toast(`Locked shapes cannot be deleted. Unlock them${keyHint('edit.lock')} first.`)
     return
   }
-  // The phase in hand where it is a later one, as the makers ask it: what is drawn then comes in with it, and what is deleted then stays in the phases before.
-  const inHand = phaseForNew()
-  const phase = phasesOf(doc).find((one) => one.id === inHand)
-  const { stay, go, remove } = deedOf(doc, { nodes: removable, edges: selection.edgeIds }, phase)
-  const stayed = { name: doc.nodes[stay.nodes[0]]?.label, shapes: stay.nodes.length, connectors: stay.edges.length }
+  const { phase, go, stayed, remove } = takeOut(doc, { nodes: removable, edges: selection.edgeIds })
   const stays = phase && stayed.shapes + stayed.connectors > 0 ? staysBeforeSays(stayed, phase.name) : ''
   const undoKey = shortcutLabel('edit.undo')
   // What went: the selected connectors and those that go with their shapes. Where every phase is drawn, a thing that was in several goes from all of them.

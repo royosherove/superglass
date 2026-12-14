@@ -6,14 +6,14 @@ import { PART, PART_TITLE } from '../src/ui/inspector/partNames.ts'
 import { edgeCount, nodeCount, openApp, settled, shapeOnPage, ui, viewAtRest } from './helpers.ts'
 
 /*
- * A PRESSED SHAPE IN THE SIMPLE UI (UI-v2): a press on one shape lays no bar of tools over the drawing. The
- * shape's first words stand at the right end of the tool line instead, in a holder of their own: "Rename",
+ * A PRESSED SHAPE IN THE SIMPLE UI (UI-v2): a press on one shape lays the bar of tools over it, as in the
+ * advanced UI, and the shape's first words stand at the right end of the tool line, in a holder of their own: "Rename",
  * "Look", "Delete" and "More" in Build and on a plain diagram, "More" alone where a run is read; in Build "What
  * it does" too, for a shape that has rows of a run. "What it does" and "Look" each open a part of what the page
  * Properties holds for the shape, in a panel above the line. The line's own buttons do not
- * move when the words come. "More" opens a list under the shape's name; with "Advanced bars here" the bar is
- * back and the line holds no word of the shape. A pressed connector lays no bar either: "What it is", "Look",
- * "Delete" and "More" stand on the line for it. Several shapes lay none, nor do shapes with connectors: "Put
+ * move when the words come. "More" opens a list under the shape's name; with "Advanced bars here" the bar
+ * stands alone and the line holds no word of the shape. A pressed connector has its bar too: "What it is", "Look",
+ * "Delete" and "More" stand on the line for it. Several shapes have theirs, and so do shapes with connectors: "Put
  * in…", "What it does", "Look", "Delete" and "More" for shapes, "Put in…", "Delete" and "More" for a mix. By
  * real keys and a real pointer, at 1280 x 720. Words are read from their file, a command's title from the app.
  */
@@ -116,7 +116,7 @@ const wordsAre = async (page: Page, words: string[]) => {
   for (const one of await page.locator(WORDS).all()) await expect(one).toBeVisible()
 }
 
-test('a press on a shape brings no bar onto the drawing and its words to the right end of the tool line, Play where it stood: Rename opens its name; Delete says what went and Undo brings it back; More, Options… opens the dialog, and under it the words take no press', { tag: '@smoke' }, async ({ page }) => {
+test('a press on a shape brings the bar over it and its words to the right end of the tool line, Play where it stood: Rename opens its name; Delete says what went and Undo brings it back; More, Options… opens the dialog, and under it the words take no press', { tag: '@smoke' }, async ({ page }) => {
   const errors = await opened(page, LEAN)
   const [rename, remove, options] = [await titleOf(page, RENAME), await titleOf(page, DELETE), await titleOf(page, OPTIONS)]
   const shape = await shapeCalled(page, PRESSED_SHAPE)
@@ -126,10 +126,10 @@ test('a press on a shape brings no bar onto the drawing and its words to the rig
   expect(withNothingPressed[0]).toEqual([SHAPE, CONNECT, TEXT])
   await expect(page.locator(PRESSED)).toHaveCount(0)
 
-  // The press: nothing comes onto the drawing; the words stand at the line's right end, and nothing of the line has moved.
+  // The press: the bar comes over the shape; the words stand at the line's right end, and nothing of the line has moved.
   await pressShape(page, shape)
   await wordsAre(page, [rename, WHAT_IT_DOES, LOOK, remove, MORE])
-  await expect(page.locator(BAR)).toHaveCount(0)
+  await expect(page.locator(BAR)).toHaveCount(1)
   expect(await lineOfFour(), 'the line’s three and “Play” with a shape pressed').toEqual(withNothingPressed)
   const [line, holder, last] = [await box(page.locator(LINE)), await box(page.locator(PRESSED)), await box(page.locator(WORDS).last())]
   const padding = await page.locator(LINE).evaluate((one) => Math.round(parseFloat(getComputedStyle(one).paddingRight)))
@@ -174,7 +174,7 @@ test('a press on a shape brings no bar onto the drawing and its words to the rig
   expect(errors).toEqual([])
 })
 
-test('in Observe a pressed shape brings More alone and no bar; a right click on it opens today’s menu, whole inside the window; with Advanced bars here the bar is back in Build and the line holds no word of the shape', async ({ page }) => {
+test('in Observe a pressed shape brings More alone beside the bar; a right click on it opens today’s menu, whole inside the window; with Advanced bars here the bar stands alone in Build and the line holds no word of the shape', async ({ page }) => {
   /** The shape pressed and then right-clicked: the rows of the menu that opens, by their words, and its box; the menu is put away again. */
   const menuOfPressed = async (id: string) => {
     await pressShape(page, id)
@@ -201,16 +201,16 @@ test('in Observe a pressed shape brings More alone and no bar; a right click on 
   const shape = await shapeCalled(page, PRESSED_SHAPE)
   await pressShape(page, shape)
   await wordsAre(page, [MORE])
-  await expect(page.locator(BAR)).toHaveCount(0)
+  await expect(page.locator(BAR)).toHaveCount(1)
 
-  // A right click on the pressed shape: the same menu, row for row, whole inside the window; no bar comes with it.
+  // A right click on the pressed shape: the same menu, row for row, whole inside the window; the bar stays.
   const { rows, box: [x, y, width, height] } = await menuOfPressed(shape)
   expect(rows).toEqual(today.rows)
   expect([x >= 0, y >= 0, x + width <= 1280, y + height <= 720], `the menu ${JSON.stringify([x, y, width, height])} is whole inside the window`).toEqual([true, true, true, true])
   await wordsAre(page, [MORE])
-  await expect(page.locator(BAR)).toHaveCount(0)
+  await expect(page.locator(BAR)).toHaveCount(1)
 
-  // Build: the shape's words; "Advanced bars here" of the shape's own "More" brings the bar back, and the words leave with their list.
+  // Build: the shape's words; with "Advanced bars here" of the shape's own "More" the bar stands alone, and the words leave with their list.
   await press(page, place(page, 'Build'))
   await inView(page, 'build')
   await pressShape(page, shape)
@@ -224,12 +224,12 @@ test('in Observe a pressed shape brings More alone and no bar; a right click on 
   await expect(page.locator(PRESSED)).toHaveCount(0)
   expect(await selected(page)).toEqual([shape])
 
-  // In a place without its classic bars the words stand again, and no bar.
+  // In a place without its advanced bars the words stand again, beside the bar.
   await press(page, place(page, 'Observe'))
   await inView(page, 'observe')
   await pressShape(page, shape)
   await wordsAre(page, [MORE])
-  await expect(page.locator(BAR)).toHaveCount(0)
+  await expect(page.locator(BAR)).toHaveCount(1)
   expect(errors).toEqual([])
 })
 
@@ -320,7 +320,7 @@ test('a press on an agent, What it does, 3, Return: it works on 3 at once, as th
   expect([x >= 0, y >= 0, x + width <= 1280, y + height <= over[1]], `the panel ${JSON.stringify([x, y, width, height])} stands inside the window, over its word ${JSON.stringify(over)}`).toEqual([true, true, true, true])
   test.info().annotations.push({ type: 'the px read', description: `the panel of “${WHAT_IT_DOES}” for an agent that does its own work, at 1,280 by 720: ${width} px wide, ${height} px high, from ${x}, ${y}` })
   await expect(panel.locator(AT_ONCE)).toBeFocused()
-  await expect(page.locator(BAR)).toHaveCount(0)
+  await expect(page.locator(BAR)).toHaveCount(1)
 
   // 3, Return: the drawing holds it and says it under the shape at once; the panel stays, the keyboard in the field.
   await page.keyboard.type('3')
@@ -440,7 +440,7 @@ test('a press on a shape, Look, Fill, Orange: the shape is orange and the panel 
   printed(`the panel of “${LOOK}” for an agent`, at)
   const fill = panel.locator(COLOUR).first()
   await expect(fill).toBeFocused()
-  await expect(page.locator(BAR)).toHaveCount(0)
+  await expect(page.locator(BAR)).toHaveCount(1)
 
   // Fill, Orange: the shape is orange at once. The colours stay open for another, as everywhere; Esc puts them away, and the panel stays.
   await press(page, fill)
@@ -548,7 +548,7 @@ test('Background and text colours… in the list of commands opens Look for the 
 })
 
 /*
- * A PRESSED CONNECTOR: no bar comes over it. “What it is”, “Look”, “Delete” and “More” stand at the right end of
+ * A PRESSED CONNECTOR: its bar comes over it. “What it is”, “Look”, “Delete” and “More” stand at the right end of
  * the tool line; the first two open, above the line, a part of what the page Properties holds for a connector.
  * No “Rename” stands there: Return opens its label. Reverse and the rest of its tools stay a right click.
  */
@@ -587,20 +587,20 @@ async function pointerOn(page: Page, { id, source, target }: Connector): Promise
   throw new Error(`the pointer met no connector ${id} between its two shapes`)
 }
 
-test('a press on a connector brings no bar and four words; What it is, Call: it is a call; Look, the dashes; Return opens its label; a right click, Reverse turns it', async ({ page }) => {
+test('a press on a connector brings its bar and four words; What it is, Call: it is a call; Look, the dashes; Return opens its label; a right click, Reverse turns it', async ({ page }) => {
   const errors = await opened(page, LEAN)
   const [remove, reverse] = [await titleOf(page, DELETE), await titleOf(page, REVERSE)]
   const lineOfFour = async () => [await boxes(page.locator(BUTTONS)), await box(page.locator(PLAY_BUTTON))]
   const withNothingPressed = await lineOfFour()
   const was = await connector(page, HANDS_ON)
 
-  // The press, where the pointer meets the connector: nothing comes onto the drawing; four words stand at the line's right end, and nothing of the line has moved.
+  // The press, where the pointer meets the connector: its bar comes onto the drawing; four words stand at the line's right end, and nothing of the line has moved.
   const at = await pointerOn(page, was)
   await page.mouse.down()
   await page.mouse.up()
   await expect.poll(() => pressedNow(page)).toEqual({ nodeIds: [], edgeIds: [HANDS_ON] })
   await wordsAre(page, [WHAT_IT_IS, LOOK, remove, MORE])
-  await expect(page.locator(BAR)).toHaveCount(0)
+  await expect(page.locator(BAR)).toHaveCount(1)
   expect(await lineOfFour(), 'the line’s three and “Play” with a connector pressed').toEqual(withNothingPressed)
   expect(await word(page, WHAT_IT_IS).getAttribute('title')).toBeNull()
   await expect(word(page, LOOK)).toHaveAttribute('title', LINE_LOOK_HOLDS)
@@ -650,18 +650,18 @@ test('a press on a connector brings no bar and four words; What it is, Call: it 
   await page.keyboard.press('Escape')
   await expect(page.locator(NAME)).toHaveCount(0)
 
-  // A right click on it opens today's menu: Reverse turns the connector, and its words stand on with no bar.
+  // A right click on it opens today's menu: Reverse turns the connector, and its words stand on beside the bar.
   await page.mouse.click(at.x, at.y, { button: 'right' })
   const row = page.getByRole('menu').first().locator('[role^="menuitem"]').filter({ hasText: reverse })
   await expect(row).toHaveCount(1)
   await press(page, row)
   await expect.poll(async () => [(await connector(page, HANDS_ON)).source.nodeId, (await connector(page, HANDS_ON)).target.nodeId]).toEqual([was.target.nodeId, was.source.nodeId])
   await wordsAre(page, [WHAT_IT_IS, LOOK, remove, MORE])
-  await expect(page.locator(BAR)).toHaveCount(0)
+  await expect(page.locator(BAR)).toHaveCount(1)
   expect(errors).toEqual([])
 })
 /*
- * SEVERAL PRESSED THINGS: no bar comes over them either. Several shapes have “Put in…”, “What it does”, “Look”,
+ * SEVERAL PRESSED THINGS: the bar comes over them too. Several shapes have “Put in…”, “What it does”, “Look”,
  * “Delete” and “More”: “Put in…” is the button of its command, and the two words open their part for all the
  * pressed shapes. Shapes that are caught together with connectors have “Put in…” from two shapes on, “Delete”
  * and “More”.
@@ -678,7 +678,7 @@ const putInRows = (page: Page) => putInMenu(page).locator('.k-menu__label').allT
 /** How the head of “More” counts several pressed things. */
 const counted = (n: number, one: string) => `${n} ${n === 1 ? one : `${one}s`}`
 
-test('several shapes pressed: no bar; Put in… opens today’s menu; Look colours them all', async ({ page }) => {
+test('several shapes pressed: the bar of several; Put in… opens today’s menu; Look colours them all', async ({ page }) => {
   const errors = await opened(page, LEAN)
   const [putIn, remove] = [await titleOf(page, PUT_IN), await titleOf(page, DELETE)]
   const [first, second] = [await shapeCalled(page, SIDE_BY_SIDE[0]), await shapeCalled(page, SIDE_BY_SIDE[1])]
@@ -693,7 +693,7 @@ test('several shapes pressed: no bar; Put in… opens today’s menu; Look colou
   await page.keyboard.up('Shift')
   await expect.poll(() => selected(page)).toEqual([first, second])
   await wordsAre(page, [putIn, WHAT_IT_DOES, LOOK, remove, MORE])
-  await expect(page.locator(BAR)).toHaveCount(0)
+  await expect(page.locator(BAR)).toHaveCount(1)
   expect(await lineOfFour(), 'the line’s three and “Play” with two shapes pressed').toEqual(withNothingPressed)
 
   // Look, Fill, Orange: both shapes are orange at once, and the panel stays.
@@ -734,11 +734,11 @@ test('several shapes pressed: no bar; Put in… opens today’s menu; Look colou
   await page.keyboard.press('Escape')
   await expect(putInMenu(page)).toHaveCount(0)
 
-  // A row of it draws its zone round both shapes, and no bar comes with the zone; Undo takes the zone back.
+  // A row of it draws its zone round both shapes, and the bar stands over the zone; Undo takes the zone back.
   await press(page, word(page, putIn))
   await press(page, putInMenu(page).getByRole('menuitem').first())
   await expect.poll(() => nodeCount(page)).toBe(count + 1)
-  await expect(page.locator(BAR)).toHaveCount(0)
+  await expect(page.locator(BAR)).toHaveCount(1)
   await page.keyboard.press('ControlOrMeta+z')
   await expect.poll(() => nodeCount(page)).toBe(count)
   // Two shapes of two layers: no one zone goes round them. “Put in…” is greyed and still takes a press: the place line then says why, and no menu opens.
@@ -781,9 +781,9 @@ test('shapes and connectors caught by one Cmd-drag: Delete and More', async ({ p
   const caught = await pressedNow(page)
   expect([caught.nodeIds.includes(first), caught.nodeIds.includes(second), caught.edgeIds.length > 0], `what the box caught: ${JSON.stringify(caught)}`).toEqual([true, true, true])
 
-  // No bar comes onto the drawing: “Put in…”, “Delete” and “More” stand at the line's right end, and no word that opens a part.
+  // The bar of both kinds comes onto the drawing: “Put in…”, “Delete” and “More” stand at the line's right end, and no word that opens a part.
   await wordsAre(page, [putIn, remove, MORE])
-  await expect(page.locator(BAR)).toHaveCount(0)
+  await expect(page.locator(BAR)).toHaveCount(1)
   await expect(page.locator(`${PRESSED} .lean-pressed__opens`)).toHaveCount(0)
 
   // More: a list under the numbers of what is pressed, the shapes before the connectors.

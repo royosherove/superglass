@@ -651,7 +651,7 @@ describe('the words of what is pressed on the tool line of the simple UI', () =>
     expect([said(), ran, usePutIn.getState().menu !== null]).toEqual([[], [PUT_IN], true])
     act(() => usePutIn.setState({ menu: null }))
   })
-  it('a group of words that throws is taken out with its boundary in the same turn: the line’s four stand on, the bar is back over the shape, and one sentence says so, once; the switch to the classic UI and back brings the words again', () => {
+  it('a group of words that throws is taken out with its boundary in the same turn: the line’s four stand on, the bar stood over the shape and stands, and one sentence says so, once; the switch to the advanced UI and back brings the words again', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
     startToolLineFault()
     const draw = () =>
@@ -666,7 +666,7 @@ describe('the words of what is pressed on the tool line of the simple UI', () =>
     const four = () => [...words(), play()?.textContent]
     draw()
     pressOne()
-    expect([holder() !== null, bar(), four(), said()]).toEqual([true, null, [SHAPE, CONNECT, TEXT, PLAY], []])
+    expect([holder() !== null, bar() !== null, four(), said()]).toEqual([true, true, [SHAPE, CONNECT, TEXT, PLAY], []])
     pressedWords.work = false
     draw()
     expect([holder(), bar() !== null, four(), said()]).toEqual([null, true, [SHAPE, CONNECT, TEXT, PLAY], [PRESSED_WORDS_STOPPED]])
@@ -677,6 +677,6 @@ describe('the words of what is pressed on the tool line of the simple UI', () =>
     expect([holder(), bar() !== null, said()]).toEqual([null, true, [PRESSED_WORDS_STOPPED]])
     act(() => chooseShell('full'))
     act(() => chooseShell('lean'))
-    expect([holder() !== null, bar(), four(), said()]).toEqual([true, null, [SHAPE, CONNECT, TEXT, PLAY], [PRESSED_WORDS_STOPPED]])
+    expect([holder() !== null, bar() !== null, four(), said()]).toEqual([true, true, [SHAPE, CONNECT, TEXT, PLAY], [PRESSED_WORDS_STOPPED]])
   })
 })

@@ -177,9 +177,9 @@ export function keptByPlace<T>(key: string, read: (saved: unknown) => T | undefi
 
 /*
  * THE CLASSIC BARS, BY PLACE. In the simple UI the rail of tools and shapes leaves the window's left
- * (./leanStands.ts), the zoom bar and the legend leave the drawing (src/ui/modes/parts.ts) and no bar stands
- * over what is pressed (./leanStands.ts). "Classic bars here" puts them back in one place alone, and this
- * browser keeps that place's choice.
+ * (./leanStands.ts), the zoom bar and the legend leave the drawing (src/ui/modes/parts.ts) and the tool line
+ * holds words of what is pressed (./leanStands.ts). "Classic bars here" puts the three back and takes those
+ * words off the line, in one place alone, and this browser keeps that place's choice.
  */
 const bars = keptByPlace(browserKey('lean.bars'), (saved) => (saved === true ? true : undefined))
 

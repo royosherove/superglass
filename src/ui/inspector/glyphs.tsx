@@ -79,6 +79,20 @@ export function HeadGlyph({ head, at }: { head: ArrowHead; at: 'start' | 'end' }
   )
 }
 
+/**
+ * One line with an arrowhead at each end. Its heads are a little smaller than the one of `HeadGlyph`, so that at
+ * the 16 px of a button the line between them is still a line and the picture is not taken for a diamond.
+ */
+export function BothEndsGlyph() {
+  return (
+    <Glyph>
+      <path d="M3 12h18" />
+      <path d="m16.5 7.5 4.5 4.5-4.5 4.5" />
+      <path d="m7.5 7.5-4.5 4.5 4.5 4.5" />
+    </Glyph>
+  )
+}
+
 /* ---------------------------------------------------------- diagram inside */
 
 /**

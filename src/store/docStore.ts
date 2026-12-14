@@ -178,11 +178,11 @@ export interface DocState {
    * Inserts copies of a fragment with fresh ids. Edges whose ends are not both in the fragment are dropped.
    * `offset` shifts positions; `layerId` forces every node onto one layer (otherwise nodes keep their layer when
    * it still exists, else fall back to `fallbackLayerId`). A copy is a new thing: it comes in with the phase in
-   * hand. `keepsMarks` is for what was taken out and is put back (a Cut, pasted): it stays in the phases it was in.
+   * hand.
    */
   insertFragment: (
     fragment: Fragment,
-    opts: { offset?: { x: number; z: number }; layerId?: ID; fallbackLayerId: ID; keepsMarks?: boolean },
+    opts: { offset?: { x: number; z: number }; layerId?: ID; fallbackLayerId: ID },
   ) => { nodeIds: ID[]; edgeIds: ID[] }
 
   /* saved views */
@@ -1009,9 +1009,8 @@ export const useDoc = create<DocState>()(keepingRoom((set, get) => ({
 
   insertFragment: (fragment, opts) => {
     let created: { nodeIds: ID[]; edgeIds: ID[] } = { nodeIds: [], edgeIds: [] }
-    const inHand = opts.keepsMarks ? null : get().phaseForNew
     get().apply((d) => {
-      created = layCopies(d as ArchDocument, d, fragment, { ...opts, inHand, id: newId })
+      created = layCopies(d as ArchDocument, d, fragment, { ...opts, inHand: get().phaseForNew, id: newId })
     })
     return created
   },

@@ -84,11 +84,11 @@ const somethingPressed = ({ nodeIds, edgeIds }: Selection): boolean => nodeIds.l
 const wordsCanStand = (): boolean => toolLineIsItsOwn() && !failed.pressed
 
 /**
- * The tool line holds the tools of what is pressed, and the bar over the selection is not mounted
- * (../SelectionToolbar.tsx): the simple UI is in use, neither the foot line nor the tool line has failed, nor
- * the words themselves, the open place has not its classic bars, and something is pressed. Never both: where
- * this says no, the bar stands as in the classic UI. Asked of nothing, it answers for what is pressed now; in
- * a page in the classic UI the answer is no before anything else is read.
+ * The tool line holds the first tools of what is pressed in words: the simple UI is in use, neither the foot
+ * line nor the tool line has failed, nor the words themselves, the open place has not its classic bars, and
+ * something is pressed. The bar over the selection (../SelectionToolbar.tsx) asks nothing of this: it stands
+ * beside the words, and alone where this says no. Asked of nothing, it answers for what is pressed now; in a
+ * page in the classic UI the answer is no before anything else is read.
  */
 export function pressedOnLine(selection?: Selection): boolean {
   return wordsCanStand() && !classicBarsHere() && somethingPressed(selection ?? useUI.getState().selection)
@@ -143,7 +143,7 @@ export const placeLineHasFailed = (): boolean => failed.place
 /** Whether the tool line stands failed now: taken out of the window, it has nothing left that could say so, and the folder says it (src/ui/lean/toolLineFault.ts). */
 export const toolLineHasFailed = (): boolean => failed.tool
 
-/** The veto of the words of what is pressed: caught by their own boundary inside the tool line (src/ui/lean/ToolLine.tsx), they are taken out, and the bar over the selection is back. */
+/** The veto of the words of what is pressed: caught by their own boundary inside the tool line (src/ui/lean/ToolLine.tsx), they are taken out, and the bar over the selection stands on alone. */
 export const pressedWordsFailed = (): void => fails('pressed')
 /** Whether those words stand failed now: taken out of the line, they have nothing left that could say so, and the folder says it (src/ui/lean/toolLineFault.ts). */
 export const pressedWordsHaveFailed = (): boolean => failed.pressed

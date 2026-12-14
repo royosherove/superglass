@@ -5,7 +5,8 @@
  * - `plain`: the picture before a button's words (the icon on "When"), whose words stay, and all but the first
  *   word on a call's "Frees its place" (src/ui/factory/build/panel/connectors.css), and "Put in…" on the bar over ONE
  *   shape (src/ui/putIn/putIn.css);
- * - `trimmed`: the word on "Reverse", whose two arrows stay;
+ * - `trimmed`: the word on "Reverse", whose two arrows stay, and "Arrow at both ends": the newest button of a bar
+ *   goes first, so that no bar gives up a button it had for it ("Arrowheads" still sets both ends);
  * - `compact`: the quick fills, "Edit label" and the way in at a shape inside.
  */
 export const BAR_STEPS = ['plain', 'trimmed', 'compact'] as const

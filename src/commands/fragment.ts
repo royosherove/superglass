@@ -145,8 +145,8 @@ function diagramsInside(doc: ArchDocument, nodes: readonly NodeItem[]): Record<I
  *
  * @param anchorLayerId the layer the person is working on. When some of the shapes sit on it, it is the anchor;
  *   otherwise the anchor is the nearest layer that has one of the shapes.
- * @param inHand the phase in hand, where a copy is made: it takes the connectors that are drawn as of that phase.
- *   A Cut gives none and takes every connector between the shapes, so that its Paste puts all of them back.
+ * @param inHand the phase in hand: the copy takes the connectors that are drawn as of that phase; with none in
+ *   hand, every connector between the shapes.
  * @returns null when none of the ids is a shape
  */
 export function buildFragment(doc: ArchDocument, nodeIds: readonly ID[], anchorLayerId: ID, inHand: ID | null = null): ClipboardFragment | null {

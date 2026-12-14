@@ -171,7 +171,7 @@ describe('the words of the simple UI’s two lines', () => {
       KEEP_OPEN: 'Keep open',
       keepHere: expect.any(Function),
       CLASSIC_BARS_HERE: 'Advanced bars here',
-      CLASSIC_BARS_SAYS: 'The tools and shapes at the left, the zoom buttons, the legend, the bar over what is pressed',
+      CLASSIC_BARS_SAYS: 'The tools and shapes at the left, the zoom buttons, the legend',
       KEEPING_SAYS: 'It opens with this view after a reload too',
       staysOpen: expect.any(Function),
       noLongerKept: expect.any(Function),
@@ -180,7 +180,7 @@ describe('the words of the simple UI’s two lines', () => {
       SHAPE: 'Shape…',
       SHAPE_SAYS: 'Add a shape: type what you want in the list that opens.',
       TOOL_LINE_STOPPED: 'The tool line stopped working. The tools and shapes are back at the left; a reload brings the tool line again.',
-      PRESSED_WORDS_STOPPED: 'The tools of what is pressed stopped. The bar over it is back.',
+      PRESSED_WORDS_STOPPED: 'The tool line no longer shows the tools of what is pressed. The bar over it has them.',
       WHAT_IT_DOES: 'What it does',
       LOOK_HOLDS: 'Colours, text size, bold and italic, opacity',
       WHAT_IT_IS: 'What it is',
@@ -293,7 +293,7 @@ describe('the words of the simple UI’s two lines', () => {
   })
 
   it('says what a place keeps open and its advanced bars, to the letter: the button, the two rows, their second lines, and what a press says, on and off; a name that is of several things says “stay” and “are”', () => {
-    expect([words.KEEP_OPEN, words.CLASSIC_BARS_HERE, words.CLASSIC_BARS_SAYS, words.KEEPING_SAYS]).toEqual(['Keep open', 'Advanced bars here', 'The tools and shapes at the left, the zoom buttons, the legend, the bar over what is pressed', 'It opens with this view after a reload too'])
+    expect([words.KEEP_OPEN, words.CLASSIC_BARS_HERE, words.CLASSIC_BARS_SAYS, words.KEEPING_SAYS]).toEqual(['Keep open', 'Advanced bars here', 'The tools and shapes at the left, the zoom buttons, the legend', 'It opens with this view after a reload too'])
     expect(Object.values(words.PANEL_NAMES).map(words.keepHere)).toEqual([
       'Keep the record open here',
       'Keep the roadmap open here',

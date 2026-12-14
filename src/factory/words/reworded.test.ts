@@ -16,7 +16,7 @@ const says = (sentence: string): string => reworded(sentence, HANDED)
 /** The same where the tool line stands: both are handed in. */
 const BY_TOOL_LINE = { ...HANDED, shape: 'Shape…', hand: 'Hand tool' }
 const saysByToolLine = (sentence: string): string => reworded(sentence, BY_TOOL_LINE)
-/** The same where that line holds the tools of what is pressed and no bar stands over it: the name of the part that holds its look is handed in too. */
+/** The same where that line holds the tools of what is pressed: the name of the part that holds its look is handed in too. */
 const saysWithNoBar = (sentence: string): string => reworded(sentence, { ...BY_TOOL_LINE, look: 'Look' })
 /** The same where Enter opens the name of the one pressed thing: the key is handed in, as the simple UI writes it. */
 const saysWhereTheNameLeads = (sentence: string): string => reworded(sentence, { ...BY_TOOL_LINE, enter: 'Return' })
