@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { InstalledPack } from '../src/api/copiedPackPage'
 import { NO_MANIFEST, PACK_FILES_READ, PACK_LIMITS } from '../src/extend/packs/manifest'
 import type { PackIcons, PackListing, PackRow, PackShapes } from '../src/extend/packs/manifest'
 import { ORIGIN_LIMITS, readOrigin, writeOrigin } from '../src/extend/packs/origin'
@@ -20,7 +21,7 @@ import type { RunningServer } from './app'
 import { lookAt } from './packInstall/look'
 import { startInstall, writePack } from './packInstall/write'
 import type { CameFrom } from './packInstall/write'
-import { makePacksFolder, readPack } from './packs'
+import { makePacksFolder, pageOf, readPack } from './packs'
 
 /**
  * Packs, end to end: a server on a free port against a throwaway workspace, a folder copied into `packs/` as a
@@ -1233,5 +1234,56 @@ describe('where a pack came from: `from` of GET /api/packs', () => {
       expect((await shapes('hello', 'crate')).map((shape) => shape.id)).toEqual(['crate'])
     })
     expect(names.filter((name) => name.includes('.origin'))).toEqual([])
+  })
+})
+
+describe('the page of a pack: GET /api/packs/<id>/page', () => {
+  const pageAddress = (id: string): string => `${base}/api/packs/${encodeURIComponent(id)}/page`
+
+  it('hands the card of the example pack and its two shapes, each with its name, what it is for and whether it has a picture, and no text of a picture', async () => {
+    await cp(HELLO, path.join(packs, 'hello'), { recursive: true })
+    const response = await fetch(pageAddress('hello'))
+    expect(response.status).toBe(200)
+    expect(response.headers.get('content-type')).toBe('application/json; charset=utf-8')
+    expect(response.headers.get('x-content-type-options')).toBe('nosniff')
+    expect(response.headers.get('cross-origin-resource-policy')).toBe('same-origin')
+    const text = await response.text()
+    expect(text).not.toContain('<svg')
+    const { card, shapes } = JSON.parse(text) as InstalledPack
+    expect(card).toMatchObject({ id: 'hello', name: 'Hello pack', release: '1.0.0', author: 'Superglass', license: 'MIT', shapes: 2, icons: 3, faults: [] })
+    expect(shapes.map(({ id, picture }) => [id, picture])).toEqual([['crate', false], ['router', true]])
+    expect(shapes.every(({ name, hint }) => name !== '' && hint !== '')).toBe(true)
+    expect(pageOf(readPack(path.join(packs, 'hello'), 'hello'))).toEqual({ card, shapes })
+  })
+
+  it('hands the card with its faults and no shape for a pack that is not read', async () => {
+    await lay('broken/superglass-pack.json', '{ no json')
+    await lay('broken/shapes/one.json', JSON.stringify({ name: 'One', hint: 'A shape', group: 'Agents', kind: 'hexagon' }))
+    const { card, shapes } = (await (await fetch(pageAddress('broken'))).json()) as InstalledPack
+    expect(card.faults).toHaveLength(1)
+    expect(shapes).toEqual([])
+  })
+
+  it('answers 404 for whatever is no listed name, 403 to another page before anything is looked up and 405 to another method, and opens nothing outside the pack', async () => {
+    await cp(HELLO, path.join(packs, 'hello'), { recursive: true })
+    await writeFile(path.join(dir, 'outside.json'), '{}')
+    const files = await opened(async () => {
+      for (const id of ['HELLO', 'hello/', '.origin', '..', '../outside', 'hello/../hello', '']) expect((await fetch(pageAddress(id))).status, id).toBe(404)
+      expect((await fetch(`${base}/api/packs/hello/page/more`)).status).toBe(404)
+      expect(await statusFrom({ 'Sec-Fetch-Site': 'cross-site' }, '/api/packs/hello/page')).toBe(403)
+      expect(await statusFrom({ 'Sec-Fetch-Site': 'cross-site' }, '/api/packs/no-such/page')).toBe(403)
+      expect((await fetch(pageAddress('hello'), { method: 'POST' })).status).toBe(405)
+      expect((await fetch(`${pageAddress('hello')}?${Array.from({ length: PACK_LIMITS.asked + 1 }, (_, index) => `name=n${index}`).join('&')}`)).status).toBe(200)
+    })
+    expect(files.filter((file) => !file.startsWith(path.join(packs, 'hello')) && file !== packs)).toEqual([])
+  })
+
+  it('only reads: the folder of the workspace holds the same names after a page as before', async () => {
+    await cp(HELLO, path.join(packs, 'hello'), { recursive: true })
+    const names = async (): Promise<string[]> => (await readdir(dir, { recursive: true })).toSorted()
+    const before = await names()
+    await fetch(pageAddress('hello'))
+    await fetch(pageAddress('no-such'))
+    expect(await names()).toEqual(before)
   })
 })

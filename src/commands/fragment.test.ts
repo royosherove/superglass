@@ -4,6 +4,7 @@ import robot from '../art/testing/robot.svg?raw'
 import { CONCEPTS, createDocument, createEdge, createLayer, createNode, KINDS } from '../model/defaults'
 import { newSubDiagram } from '../model/diagrams'
 import { marksRead, markWritten } from '../model/formatMarks'
+import { TEXT_SIZE_BOUNDS } from '../model/textSize'
 import type { ArchDocument } from '../model/types'
 import { buildFragment, fragmentBounds, parseFragment, retargetFragment, serializeFragment } from './fragment'
 
@@ -230,6 +231,51 @@ describe('serializeFragment and parseFragment', () => {
     expect(parsed.nodes[0].concept).toBe(concept.id)
     expect(parsed.nodes[0].style.fill).toBe('#123456')
     expect(parseFragment('{"superglass":"fragment","nodes":[{"id":"x","kind":"box","concept":"unicorn"}]}')!.nodes[0].concept).toBeUndefined()
+  })
+
+  /** A copy of the three shapes in which the connector `ab` says this size for its text and the shape `a` for its name. */
+  function copyAt(size: number) {
+    const doc = sample()
+    doc.edges.ab.style.fontSize = size
+    doc.nodes.a.style.fontSize = size
+    return buildFragment(doc, ['a', 'b', 'c'], 'base')!
+  }
+  /** What a copy that was read says as the size of the text of the connector `ab` and of the name of the shape `a`. */
+  const sizesOf = (read: ReturnType<typeof parseFragment>) => [read?.edges.find(({ id }) => id === 'ab')?.style.fontSize, read?.nodes.find(({ id }) => id === 'a')?.style.fontSize]
+
+  it.each([40, 500, TEXT_SIZE_BOUNDS.most])('a connector that says %s as the size of its text comes back with it, and so does a shape with that size of its name', (size) => {
+    expect(sizesOf(parseFragment(serializeFragment(copyAt(size))))).toEqual([size, size])
+  })
+
+  it('a connector that says no size comes back with none, and its copy carries no size of the drawing it came from', () => {
+    const doc = sample()
+    doc.settings.connectorFontSize = 20
+    const text = serializeFragment(buildFragment(doc, ['a', 'b', 'c'], 'base')!)
+    expect(text).toBe(serializeFragment(buildFragment(sample(), ['a', 'b', 'c'], 'base')!))
+    expect(parseFragment(text)!.edges.map((edge) => 'fontSize' in edge.style)).toEqual([false, false])
+  })
+
+  it.each([
+    ['0', TEXT_SIZE_BOUNDS.least],
+    ['-5', TEXT_SIZE_BOUNDS.least],
+    ['0.5', TEXT_SIZE_BOUNDS.least],
+    ['5000', TEXT_SIZE_BOUNDS.most],
+    ['1e9', TEXT_SIZE_BOUNDS.most],
+    ['1e400', undefined],
+    ['null', undefined],
+    ['true', undefined],
+    ['"large"', undefined],
+    ['"40"', undefined],
+    ['[40]', undefined],
+    ['{"size":40}', undefined],
+  ])('a copied text that says %s as a text size is read without a throw: a number is held from 1 to 1000, anything else is left out', (written, kept) => {
+    const text = serializeFragment(copyAt(40)).replaceAll('"fontSize":40', `"fontSize":${written}`)
+    // The connector and the shape each say it once.
+    expect(text.split(`"fontSize":${written}`)).toHaveLength(3)
+    const read = parseFragment(text)
+    // A shape always has a size of its name: where the text says none that can be read, the one of a new shape.
+    expect(sizesOf(read)).toEqual([kept, kept ?? createNode({ layerId: 'base' }).style.fontSize])
+    expect('fontSize' in read!.edges.find(({ id }) => id === 'ab')!.style).toBe(kept !== undefined)
   })
 })
 

@@ -20,7 +20,7 @@ export const shapesSay = (count: number): string => counted(count, 'shape')
 export const shapesInPacks = (shapes: number, packs: number): string => `${shapesSay(shapes)} in ${counted(packs, 'pack')}`
 
 /** The heading over the packs of the workspace. */
-export const YOUR_PACKS = 'Your packs'
+export { YOUR_PACKS } from '../../extend/packs/yourPacks'
 
 /** The name of the button that copies their folder's whole path. */
 export const COPY_FOLDER = 'Copy this folder’s path'

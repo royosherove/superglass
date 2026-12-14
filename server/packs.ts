@@ -5,7 +5,8 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import path from 'node:path'
 import { packageRoot } from '../cli/paths'
 import { breaksALine, capProblems, describe } from '../src/extend/format'
-import { CARD_SAYS, passedOver, refusedByFolder, refusedByName } from '../src/extend/packs/card'
+import type { InstalledPack } from '../src/api/copiedPackPage'
+import { CARD_SAYS, packCard, passedOver, refusedByFolder, refusedByName } from '../src/extend/packs/card'
 import { counted, LEFT_SAYS, was } from '../src/extend/packs/leftSays'
 import { COPIED_SHAPE_LISTS } from '../src/extend/packs/lists'
 import { nameOf, NO_MANIFEST, PACK_FILES_READ, PACK_LIMITS, PACK_ROWS_MOST, readManifest, SERVED_KINDS } from '../src/extend/packs/manifest'
@@ -23,7 +24,7 @@ import { sha256Of } from './linkedCopies'
 import { fromOwnPage } from './ownPage'
 
 /**
- * Packs: the folders a person copies into `<workspace>/packs/`, and the three routes under `/api/packs` that say
+ * Packs: the folders a person copies into `<workspace>/packs/`, and the four routes under `/api/packs` that say
  * what each brings and hand its pictures and its shapes to the page (docs/api.md, "Packs").
  *
  * What is read here is a stranger's folder, so:
@@ -623,7 +624,7 @@ function shippedFolder(): string | null {
 }
 
 /** Every pack of a workspace, read anew, with the two other folders that the app's page names: the app's own, and the workspace's extensions. */
-function listPacks(dir: string): PackListing {
+export function listPacks(dir: string): PackListing {
   const folder = path.join(dir, PACKS_FOLDER)
   const { packs, left, unread } = standingIn(folder)
   keepSumsOf(folder, packs)
@@ -631,10 +632,22 @@ function listPacks(dir: string): PackListing {
 }
 
 /** The pack of this id, read anew; null where the workspace has no such pack. The id is looked up among the names this server listed. */
-function packNamed(dir: string, id: string): ReadPack | null {
+export function packNamed(dir: string, id: string): ReadPack | null {
   const folder = path.join(dir, PACKS_FOLDER)
   const found = standingIn(folder).packs.find((pack) => pack.id === id)
   return found ? readStanding(folder, found) : null
+}
+
+/**
+ * A pack as its page says it: its shapes that were taken, each with its name, what it is for and whether it has
+ * a picture of its own, and the card that is made of them. No text of a picture is among it.
+ */
+export function pageOf({ row, said, shapes: { files } }: Pick<ReadPack, 'row' | 'said' | 'shapes'>): InstalledPack {
+  const shapes = [...files].flatMap(([id, { text, picture }]) => {
+    const read = readCopiedShape(id, text, COPIED_SHAPE_LISTS)
+    return read.ok ? [{ id, name: read.shape.name, hint: read.shape.hint, picture: picture !== null, ...(read.order !== undefined && { order: read.order }) }] : []
+  })
+  return { card: packCard(row, said, shapes), shapes }
 }
 
 /** The pictures of a pack that are asked for by their names, each once. */
@@ -683,10 +696,13 @@ export const JSON_AND_NOTHING_ELSE = { 'X-Content-Type-Options': 'nosniff', 'Cro
 
 const NOT_FOR_OTHER_PAGES = `The packs of a workspace are told to programs on this computer and to the ${NAME.display} app this server serves, not to other web pages.`
 
+/** The address of a pack's page, after its id. */
+const PAGE = 'page'
+
 /** What a request for a pack's shapes says to be handed their own pictures' text too: `svg=1`. */
 const asksForPictures = (query: URLSearchParams): boolean => query.get('svg') === '1'
 
-/** Everything under `/api/packs`: `GET /api/packs`, `GET /api/packs/<id>/icons?name=` and `GET /api/packs/<id>/shapes?name=`, with `&svg=1` for the shapes' own pictures. */
+/** Everything under `/api/packs`: `GET /api/packs`, `GET /api/packs/<id>/icons?name=`, `GET /api/packs/<id>/shapes?name=`, with `&svg=1` for the shapes' own pictures, and `GET /api/packs/<id>/page`. */
 export function packRoute(ask: PackRouteAsk): void {
   const { req, res, parts, query, dir, send, fail } = ask
   // Laid before anything is answered, so that a refusal carries them as an answer does: another site's page
@@ -695,16 +711,16 @@ export function packRoute(ask: PackRouteAsk): void {
   if (!fromOwnPage(req)) return fail(403, NOT_FOR_OTHER_PAGES)
   const method = req.method ?? 'GET'
   const [id, what] = parts
-  const there = parts.length === 0 || (parts.length === 2 && (what === ICONS || what === SHAPES))
+  const there = parts.length === 0 || (parts.length === 2 && (what === ICONS || what === SHAPES || what === PAGE))
   if (!there) return fail(404, `There is no ${method} /api/packs/${parts.join('/')}. See docs/api.md for the endpoints.`)
   if (method !== 'GET') return fail(405, `${method} is not supported here. Use GET.`, { allow: ['GET'] })
   if (parts.length === 0) return send(res, 200, listPacks(dir))
 
   const names = [...new Set(query.getAll('name'))]
-  if (names.length > PACK_LIMITS.asked) {
+  if (what !== PAGE && names.length > PACK_LIMITS.asked) {
     return fail(400, `One request hands ${PACK_LIMITS.asked} ${what === ICONS ? 'pictures' : 'shapes'} at the most, and this one names ${formatCount(names.length)}: ask for the rest in a request of its own.`)
   }
   const pack = packNamed(dir, id)
   if (!pack) return fail(404, `There is no pack ${describe(id)} in the folder "${PACKS_FOLDER}" of this workspace.`)
-  send(res, 200, what === ICONS ? iconsOf(pack, names) : shapesOf(pack, names, asksForPictures(query)))
+  send(res, 200, what === PAGE ? pageOf(pack) : what === ICONS ? iconsOf(pack, names) : shapesOf(pack, names, asksForPictures(query)))
 }

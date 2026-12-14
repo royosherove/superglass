@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Your agent can now see the packs you installed: ask it which packs you have, or what is in one. At a terminal,
+  `superglass catalogue --packs` lists them under Your packs and `superglass catalogue --pack <id>` prints the
+  page of one.
+- A line that you copy and paste keeps its text size. In Settings, Look, Reset to defaults leaves the text size of
+  the lines of your drawing as it is: type 13 there for the usual size. For agents: when a label larger than 13
+  lies on a shape, the check also names the property that makes the text smaller, and it names five shapes under a
+  label and counts the rest.
 - You can copy the shapes you selected as an image. Select one shape or several and press Ctrl+Alt+Shift+C
   (Option+Shift+Cmd+C on a Mac), or right-click one of them and choose More, then Copy selection as image. The
   picture has the selected shapes and the lines between them on a clear background, ready to paste into a slide, a

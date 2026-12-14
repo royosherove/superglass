@@ -7,17 +7,15 @@ import type { DownloadRefusal } from '../../server/packInstall/lookAddress'
 import { packOfTheApp } from '../../server/packInstall/ownPack'
 import { planInstall, removePack, startInstall, writePack } from '../../server/packInstall/write'
 import type { CameFrom, Planned, ShownPack } from '../../server/packInstall/write'
-import { PACKS_FOLDER, readListed, readPack, readStanding, standingIn } from '../../server/packs'
+import { pageOf, PACKS_FOLDER, readListed, readPack, readStanding, standingIn } from '../../server/packs'
 import type { ReadPack } from '../../server/packs'
 import { copiedPackPage } from '../../src/api/copiedPackPage'
-import type { PageShape } from '../../src/api/copiedPackPage'
 import { show } from '../../src/api/fields'
 import { describe } from '../../src/extend/format'
 import { ADDRESS_SAYS as FOLDER_SAYS, readPackAddress } from '../../src/extend/packs/address'
 import { cardLines, idSaid } from '../../src/extend/packs/card'
 import type { PackCard } from '../../src/extend/packs/card'
 import { counted, foldersPassedSaid } from '../../src/extend/packs/leftSays'
-import { COPIED_SHAPE_LISTS } from '../../src/extend/packs/lists'
 import { PACK_LIMITS, PACK_ROWS_MOST } from '../../src/extend/packs/manifest'
 import type { PackRow } from '../../src/extend/packs/manifest'
 import { originSaid } from '../../src/extend/packs/origin'
@@ -26,7 +24,6 @@ import type { AddressRule } from '../../src/extend/packs/source'
 import { formatCount } from '../../src/factory/words'
 import { fileEndWritten } from '../../src/model/fileEnds'
 import { NAME as PRODUCT_NAME } from '../../src/name.mjs'
-import { readCopiedShape } from '../../src/packs/copied'
 import type { Parsed } from '../args'
 import { typedLine } from '../ask'
 import type { Command, Context, Outcome } from '../command'
@@ -116,14 +113,6 @@ function packsInside(folder: string): { packs: ReadPack[]; loose: number; more: 
   const looked = packs.filter((standing) => !standing.past)
   const more = packs.length - looked.length + beyond
   return { packs: looked.map((standing) => readStanding(folder, standing)), loose, more, said: [...left, ...(more > 0 ? [SAYS.more(more)] : []), ...(passed > 0 ? [foldersPassedSaid(passed)] : [])] }
-}
-
-/** The shapes of a pack that were taken, as its page lists them. */
-function shapesOf({ shapes }: ReadPack): PageShape[] {
-  return [...shapes.files].flatMap(([shape, { text, picture }]) => {
-    const read = readCopiedShape(shape, text, COPIED_SHAPE_LISTS)
-    return read.ok ? [{ id: shape, name: read.shape.name, hint: read.shape.hint, picture: picture !== null, ...(read.order !== undefined && { order: read.order }) }] : []
-  })
 }
 
 /** The file of the drawing that a pack may bring as its example, by the name the page says. */
@@ -227,7 +216,7 @@ function isFolder(folder: string): boolean {
  * with no server; of a server, its workspace only where the server is on this computer and that folder stands
  * here. The folder itself is never made.
  */
-async function workspaceHere(ctx: Context): Promise<string> {
+export async function workspaceHere(ctx: Context): Promise<string> {
   const where = await resolveWhere(ctx.globals, ctx.io)
   if (where.kind === 'server') {
     if (!onThisComputer(where.client.url) || !isFolder(where.health.workspace)) throw new CliError(INSTALL_SAYS.elsewhere(where.client.url), EXIT.refused)
@@ -538,7 +527,7 @@ async function run(ctx: Context, args: Parsed): Promise<Outcome> {
   // A page is made of one pack that the app takes. What is not taken is answered as without the option: its card says why.
   if (args.values.page === true && taken) {
     if (cards.length > 1) throw new CliError(SAYS.onePage(cards.length))
-    const page = copiedPackPage(cards[0], shapesOf(packs[0]), { ...(holdsExample(several ? path.join(folder, cards[0].id) : folder) && { example: EXAMPLE }) })
+    const page = copiedPackPage(cards[0], pageOf(packs[0]).shapes, { ...(holdsExample(several ? path.join(folder, cards[0].id) : folder) && { example: EXAMPLE }) })
     // The page ends with a line break, as a file does; the terminal's own ends the last line that is printed.
     return { json: { ...json, page }, text: page.trimEnd(), warnings: [...cards[0].notes, ...cards[0].left.map((sentence) => `Left out: ${sentence}`), ...said], exit: EXIT.ok }
   }

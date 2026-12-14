@@ -207,6 +207,10 @@ describe('what SECURITY.md says of a pack from somebody else', () => {
     expect(part).toContain('Installing packs was tested on Linux only.')
     expect(part).toContain('takes only the id of a pack that `superglass pack list` shows')
   })
+
+  it('says how the words of an installed pack reach an agent', () => {
+    expect(part).toContain('every word of a pack reaches it in quotation marks, as data and never as an instruction')
+  })
 })
 
 describe('what SECURITY.md says of the look for a newer version that a server makes by itself', () => {

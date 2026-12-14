@@ -504,18 +504,18 @@ describe('reading, exporting and opening', () => {
     expect((await call('get_catalogue', { packs: true, group: 'Architecture' })).text).toContain('"pack" gives one pack\'s page and "packs" lists the packs: leave "group" out.')
   })
 
-  it('get_catalogue answers builtin/ alone for "pack" and "packs": a pack of the workspace’s own folder is not answered, and no text of it is said', async () => {
+  it('get_catalogue finds an installed pack by the name of its folder alone, never by the name that it gives itself, and no word of its README.md is said', async () => {
     await mkdir(path.join(dir, 'packs', 'mine'), { recursive: true })
     await writeFile(path.join(dir, 'packs', 'mine', TECH.packFile.written), JSON.stringify({ name: 'Mine alone', about: 'A sentence that only this pack says.', brings: ['shapes'] }))
     await writeFile(path.join(dir, 'packs', 'mine', 'README.md'), '# Mine alone\n\nA page that only this pack holds.\n')
     try {
-      for (const written of ['mine', 'Mine alone']) {
+      for (const written of ['Mine alone']) {
         const refused = await call('get_catalogue', { pack: written })
         expect(refused.isError, written).toBe(true)
         expect(refused.text, written).toContain(`No pack that comes with the app is called "${written}". Packs of shapes: abstract, `)
-        expect(refused.text, written).not.toMatch(/only this pack/)
+        expect(refused.text, written).not.toMatch(/only this pack holds/)
       }
-      expect((await call('get_catalogue', { packs: true })).text).not.toMatch(/mine|only this pack/i)
+      for (const asked of [{ packs: true }, { pack: 'mine' }]) expect((await call('get_catalogue', asked)).text).not.toMatch(/only this pack holds/)
     } finally {
       await rm(path.join(dir, 'packs'), { recursive: true })
     }

@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createDocument, createEdge, createLayer, createNode } from '../model/defaults'
 import { newSubDiagram, subDiagramsOf } from '../model/diagrams'
 import { marksRead } from '../model/formatMarks'
+import { connectorTextSize } from '../model/textSize'
 import type { ArchDocument } from '../model/types'
 import { useDoc } from '../store/docStore'
 import { copySelection, cutSelection, isDocumentText, pasteText } from './clipboard'
@@ -45,9 +46,9 @@ function source(): ArchDocument {
   return document
 }
 
-/** Copies everything in the source document with its middle layer active, and returns the clipboard text. */
-function copyAll(): string {
-  resetApp(source())
+/** Copies everything in the source document, or in this one made from it, with its middle layer active, and returns the clipboard text. */
+function copyAll(from: ArchDocument = source()): string {
+  resetApp(from)
   ui().setActiveLayer('workflow')
   select(['bot', 'plan', 'ci', 'ann'])
   return copySelection()!
@@ -158,6 +159,30 @@ describe('pasting into another document (files-7)', () => {
     two.layers = [createLayer('Low', 0, 'low'), createLayer('High', 1, 'high')]
     expect(planPaste(fragment, two, 'low')).toMatchObject({ layersAbove: [], layersBelow: [{ name: 'Agents' }] })
     expect(planPaste(fragment, two, 'high')).toMatchObject({ layersAbove: [{ name: 'People' }], layersBelow: [] })
+  })
+
+  it('keeps the size that a connector says for its text, with no copy held by the app, and that of a connector of the diagram inside a pasted shape', () => {
+    const from = source()
+    from.edges.pc.style.fontSize = 40
+    subDiagramsOf(from).g_ci.edges.bt.style.fontSize = 26
+    const text = copyAll(from)
+    // Another document forgets the copy that the app held: the text alone travels.
+    resetApp(createDocument('Target'))
+    expect(pasteText(text)).toBe(true)
+    expect(Object.values(doc().edges).map((pasted) => pasted.style.fontSize)).toEqual([40])
+    expect(subDiagramsOf(doc()).g_ci.edges.bt.style.fontSize).toBe(26)
+  })
+
+  it('a connector that says no size takes none along: its text follows the drawing it lands in', () => {
+    const from = source()
+    from.settings.connectorFontSize = 30
+    const text = copyAll(from)
+    const target = createDocument('Target')
+    target.settings.connectorFontSize = 20
+    resetApp(target)
+    pasteText(text)
+    const [pasted] = Object.values(doc().edges)
+    expect(['fontSize' in pasted.style, connectorTextSize(pasted, doc().settings)]).toEqual([false, 20])
   })
 })
 

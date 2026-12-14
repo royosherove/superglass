@@ -27,6 +27,8 @@ const OF_DRAWING = 20
 interface Line {
   id: string
   label: string
+  source: { nodeId: string }
+  target: { nodeId: string }
   style: { fontSize?: number }
 }
 /** A text on the stage: the size it is set in, and how high its block came out, in units of the drawing. */
@@ -140,6 +142,66 @@ for (const [name, query] of Object.entries(INTERFACES)) {
       await page.waitForFunction(() => !!window.__app?.bridge?.root)
       expect([(await lines(page))[id].style.fontSize, (await settings(page)).connectorFontSize]).toEqual([own, OF_DRAWING])
       await expect.poll(sizes).toEqual(both)
+    })
+
+    test('a line that is copied and pasted keeps its text size, and Reset to defaults on Look leaves the text size of the drawing alone', async ({ page }) => {
+      // The app is loaded twice: the example, and the page that keeps its drawing.
+      test.slow()
+      await openApp(page, EXAMPLE)
+      const example = await page.evaluate(() => window.__app.useDoc.getState().doc)
+      await openApp(page, query)
+      await page.evaluate((doc) => window.__app.useDoc.getState().setDocument(doc), example)
+      const line = Object.values(await lines(page)).find((one) => one.label === LOADS)!
+      await expect.poll(async () => Object.keys(await textsOnStage(page)).length).toBeGreaterThan(3)
+      const asOpened = await textsOnStage(page)
+      const own = asOpened[line.id].size * 2
+
+      // The line gets a size of its own: its options, the tab "Look", the field "Text size".
+      await page.evaluate((id) => window.__app.useUI.getState().select({ nodeIds: [], edgeIds: [id] }), line.id)
+      await openOptionsOfPressed(page, name === 'simple')
+      const options = page.getByRole('dialog')
+      await expect(options.getByTestId('shape-options')).toBeVisible()
+      await options.getByRole('tab', { name: 'Look' }).click()
+      await typeInto(page, options.locator('input[aria-label="Text size"]'), own)
+      await expect.poll(async () => (await lines(page))[line.id].style.fontSize).toBe(own)
+      await page.keyboard.press('Escape')
+      await expect(options).toBeHidden()
+
+      // Its two shapes, copied and pasted by the keys: one line more, which says that size and is drawn at it.
+      await page.evaluate((ends) => window.__app.useUI.getState().select({ nodeIds: ends, edgeIds: [] }), [line.source.nodeId, line.target.nodeId])
+      const before = Object.keys(await lines(page))
+      const steps = await undoSteps(page)
+      await page.keyboard.press('ControlOrMeta+c')
+      await page.keyboard.press('ControlOrMeta+v')
+      await expect.poll(async () => Object.keys(await lines(page)).length).toBe(before.length + 1)
+      const pasted = Object.keys(await lines(page)).find((id) => !before.includes(id))!
+      expect((await lines(page))[pasted].style.fontSize).toBe(own)
+      await expect.poll(async () => (await textsOnStage(page))[pasted]?.size).toBe(own)
+      // One press of Undo takes the paste away.
+      expect(await undoSteps(page)).toBe(steps + 1)
+      await page.keyboard.press('ControlOrMeta+z')
+      await expect.poll(async () => Object.keys(await lines(page))).toEqual(before)
+
+      // Settings by its key, the tab "Look": the drawing says a size for every line that says none.
+      await page.keyboard.press('ControlOrMeta+Comma')
+      await toSettingsTab(page, 'Look')
+      await typeInto(page, page.locator('.k-dialog.settings [data-settings-part="lineTextSize"] input'), OF_DRAWING)
+      await expect.poll(async () => (await settings(page)).connectorFontSize).toBe(OF_DRAWING)
+
+      // Another choice of "Look" is turned, and the reset pressed: that choice is back and the drawing is as it was.
+      const reset = page.locator('.k-dialog__foot').getByRole('button', { name: 'Reset to defaults' })
+      const interfaceSize = () => page.evaluate(() => document.documentElement.getAttribute('data-text-size'))
+      await page.locator('section[aria-label="Interface text size"]').getByRole('radio', { name: '130%', exact: true }).click()
+      await expect.poll(interfaceSize).toBe('130')
+      await expect(reset).not.toHaveAttribute('aria-disabled', 'true')
+      const stepsAtReset = await undoSteps(page)
+      await reset.click()
+      await expect(page.locator('.settings__defaults')).toHaveText('The defaults are back.')
+      expect([await interfaceSize(), (await settings(page)).connectorFontSize, await undoSteps(page)]).toEqual([null, OF_DRAWING, stepsAtReset])
+      await page.keyboard.press('Escape')
+      await expect(page.locator('.k-dialog.settings')).toBeHidden()
+      const sizes = async () => Object.fromEntries(Object.entries(await textsOnStage(page)).map(([id, text]) => [id, text.size]))
+      await expect.poll(sizes).toEqual(Object.fromEntries(Object.keys(asOpened).map((id) => [id, id === line.id ? own : OF_DRAWING])))
     })
   })
 }

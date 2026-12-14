@@ -26,11 +26,14 @@ describe('the box that the check reckons for the text of a connector', () => {
   })
 })
 
-/** Two shapes with room for a short text between them, and the connector `ab`, which says this size for its text, or none. */
-function diagram(own?: number, ofDrawing?: number): ArchDocument {
+/** Where the second shape stands so that a short text has room between the two, and where it stands so that the text has none. */
+const [WITH_ROOM, WITHOUT_ROOM] = [260, 170]
+
+/** Two shapes, with room for a short text between them unless said, and the connector `ab`, which says this size for its text, or none. */
+function diagram(own?: number, ofDrawing?: number, apart = WITH_ROOM): ArchDocument {
   const made = createDocument('checked')
   made.nodes.a = createNode({ id: 'a', kind: 'box', label: 'Asker', x: 0, z: 0, layerId: made.layers[0].id })
-  made.nodes.b = createNode({ id: 'b', kind: 'box', label: 'Answerer', x: 260, z: 0, layerId: made.layers[0].id })
+  made.nodes.b = createNode({ id: 'b', kind: 'box', label: 'Answerer', x: apart, z: 0, layerId: made.layers[0].id })
   made.edges.ab = createEdge({ id: 'ab', source: 'a', target: 'b', label: 'reads', style: own === undefined ? {} : { fontSize: own } })
   if (ofDrawing !== undefined) made.settings.connectorFontSize = ofDrawing
   return made
@@ -43,13 +46,61 @@ describe('the check of a drawing whose connectors say a size for their text', ()
     expect(labelFindings(diagram())).toEqual([])
   })
 
+  /** The sentence up to its last part, which says how to mend it. */
+  const UP_TO_THE_CURE = /^The label "reads" of connector ab lies on [^:]+: the connector is too short or hidden there\. /
+  const AS_ALWAYS = 'Route it another way, or make room.'
+  const BY_THE_CONNECTOR = 'Route it another way, make room, or lower the text size: "fontSize" in the "style" of the connector.'
+  const BY_THE_DRAWING = 'Route it another way, make room, or lower the text size: "connectorFontSize" in setSettings.'
+
   it.each([
-    ['the connector’s own size', 60, undefined],
-    ['the size of the drawing', undefined, 60],
-  ])('finds a text that lies on a shape at %s, in the sentence it always said and as no new kind of finding', (_, own, ofDrawing) => {
-    const [finding, ...more] = labelFindings(diagram(own, ofDrawing))
+    ['the connector’s own size', 60, undefined, WITH_ROOM, BY_THE_CONNECTOR],
+    ['the size of the drawing', undefined, 60, WITH_ROOM, BY_THE_DRAWING],
+    ['the connector’s own size, one above the usual', USUAL + 1, undefined, WITHOUT_ROOM, BY_THE_CONNECTOR],
+    ['the size of the drawing, one above the usual', undefined, USUAL + 1, WITHOUT_ROOM, BY_THE_DRAWING],
+    ['the connector’s own size in a drawing that says another', USUAL + 1, 60, WITHOUT_ROOM, BY_THE_CONNECTOR],
+  ])('finds a text that lies on a shape at %s, as no new kind of finding, and the sentence it always said ends in one way more to mend it: the property that says the size', (_, own, ofDrawing, apart, cure) => {
+    const [finding, ...more] = labelFindings(diagram(own, ofDrawing, apart))
     expect(more).toEqual([])
+    expect(Object.keys(finding).sort()).toEqual(['connectors', 'kind', 'message', 'shapes'])
     expect(finding.connectors).toEqual(['ab'])
-    expect(finding.message).toMatch(/^The label "reads" of connector ab lies on .+: the connector is too short or hidden there\. Route it another way, or make room\.$/)
+    expect(finding.message.replace(UP_TO_THE_CURE, '')).toBe(cure)
+  })
+
+  it.each([
+    ['says no size, and neither does its drawing', undefined, undefined],
+    ['says the usual size', USUAL, undefined],
+    ['follows a drawing that says the usual size', undefined, USUAL],
+    ['says a size under the usual one', USUAL - 1, undefined],
+    ['says a size under the usual one in a drawing that says 60', USUAL - 1, 60],
+  ])('says the sentence it always said, whole, of a text without room whose connector %s', (_, own, ofDrawing) => {
+    const [finding, ...more] = labelFindings(diagram(own, ofDrawing, WITHOUT_ROOM))
+    expect(more).toEqual([])
+    expect(finding.message.replace(UP_TO_THE_CURE, '')).toBe(AS_ALWAYS)
+  })
+})
+
+describe('the shapes that the check names under one text', () => {
+  /** A drawing in which the text of the connector `ab` has no room and lies on its two shapes and on this many more, heaped under the middle of the line. */
+  function heaped(more: number): ArchDocument {
+    const made = diagram(undefined, undefined, WITHOUT_ROOM)
+    for (let at = 0; at < more; at++) made.nodes[`h${at}`] = createNode({ id: `h${at}`, kind: 'box', label: `Heap ${at}`, x: WITHOUT_ROOM / 2, z: 30 + at, layerId: made.layers[0].id })
+    return made
+  }
+  /** The shapes of a finding as its sentence names them. */
+  const named = (made: ArchDocument, shapes: readonly string[]) => shapes.map((id) => `"${made.nodes[id].label}" (${id})`).join(', ')
+
+  it('names every shape where the text lies on five, and its list holds all five: the sentence and the list it always gave', () => {
+    const made = heaped(3)
+    const [finding] = labelFindings(made)
+    expect([...finding.shapes].sort()).toEqual(['a', 'b', 'h0', 'h1', 'h2'])
+    expect(finding.message).toContain(` lies on ${named(made, finding.shapes)}: the connector is too short`)
+  })
+
+  it('names five shapes and counts the rest where the text lies on six, and its list holds the five that the sentence names', () => {
+    const made = heaped(4)
+    const [finding] = labelFindings(made)
+    expect(finding.shapes).toHaveLength(5)
+    expect(new Set(finding.shapes).size).toBe(5)
+    expect(finding.message).toContain(` lies on ${named(made, finding.shapes)} and 1 more: the connector is too short`)
   })
 })

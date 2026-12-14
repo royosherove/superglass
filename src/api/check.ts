@@ -13,7 +13,7 @@ import { FACE_INSET, faceLabelBox } from '../scene/nodes/labelLayout'
 import { fitScale, fontVariant, layoutText, MIN_FIT } from '../scene/nodes/textFit'
 import { diagramAsked, insideNamed, MAIN_DIAGRAM } from './asked'
 import type { CheckAsked } from './asked'
-import { LONGEST_SHOWN, show } from './fields'
+import { LONGEST_SHOWN, show, showSome } from './fields'
 import { opened, PICTURE_SIZE, smallNames, smallWords } from './pictureNames'
 
 /**
@@ -156,6 +156,16 @@ export function sharedLength(a: readonly Leg[], b: readonly Leg[]): number {
     }
   }
   return total
+}
+
+/**
+ * How to mend a label that lies on a shape. Where its text is larger than the usual size, a smaller text is one
+ * way more, said with the property that holds the size: the connector's own where it says one, else the drawing's.
+ */
+function labelCure(edge: EdgeItem, doc: ArchDocument): string {
+  if (connectorTextSize(edge, doc.settings) <= CONNECTOR_TEXT_SIZE) return 'Route it another way, or make room.'
+  const saidBy = edge.style.fontSize === undefined ? '"connectorFontSize" in setSettings' : '"fontSize" in the "style" of the connector'
+  return `Route it another way, make room, or lower the text size: ${saidBy}.`
 }
 
 /**
@@ -405,7 +415,13 @@ function checkOpen(doc: ArchDocument, diagram: ID | undefined): Finding[] {
     if (box) {
       const under = solid.filter((node) => intersects(box, shrink(rect.get(node.id) as Rect2, SLACK)))
       if (under.length > 0) {
-        add('label', `The label ${show(label)} of connector ${edge.id} lies on ${under.map(name).join(', ')}: the connector is too short or hidden there. Route it another way, or make room.`, under.map((node) => node.id), [edge.id])
+        // A large text may lie on hundreds of shapes: the sentence names a few and counts the rest, and the list holds those it names.
+        const named: ID[] = []
+        const names = showSome(under, (node) => {
+          named.push(node.id)
+          return name(node)
+        })
+        add('label', `The label ${show(label)} of connector ${edge.id} lies on ${names}: the connector is too short or hidden there. ${labelCure(edge, doc)}`, named, [edge.id])
       }
     }
   }

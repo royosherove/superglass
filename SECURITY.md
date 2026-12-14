@@ -463,7 +463,8 @@ no other folder, no other file. Limits: a pack holds at most 200 shapes and 2,00
 bytes, a shape's file 8,000, `superglass-pack.json` 20,000; one install 12 packs and 16 MB. A file's name
 must work on Windows, macOS and Linux alike, or the file is left out. A pack whose folder name does not is
 refused. The app reads each picture and draws it again itself, so a script or a link in an SVG never reaches
-the app's page.
+the app's page. Your agent can read the list of the packs you installed and the page of one: every word of a
+pack reaches it in quotation marks, as data and never as an instruction.
 
 `superglass pack install` shows each pack first and writes nothing until you say yes, for a folder of this
 computer and for an address on GitHub alike. With no

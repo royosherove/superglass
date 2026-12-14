@@ -11,6 +11,7 @@ import { bridge, stagePoint } from '../scene/bridge'
 import { useDoc } from '../store/docStore'
 import { useUI } from '../store/uiStore'
 import {
+  clearClipboard,
   copyFromMenu,
   copySelection,
   cutSelection,
@@ -386,6 +387,47 @@ describe('paste', () => {
     fire('paste', clipboardWith('hello'))
     expect(newNodes()).toEqual([])
     expect(toasts()[0]).toMatch(/^Base is hidden/)
+  })
+})
+
+describe('the size that a connector says for its text, by every way of copying', () => {
+  /** The size that the connector `ab` says for its text. */
+  const SAID = 40
+  /** The size said by each connector that was not there before the copy. */
+  const sizesOfCopies = () => Object.values(doc().edges).filter(({ id }) => id !== 'ab' && id !== 'bc').map((copy) => copy.style.fontSize)
+
+  beforeEach(() => {
+    useDoc.getState().updateEdge('ab', { style: { fontSize: SAID } })
+    select(['a', 'b'])
+  })
+
+  it('Copy and Paste by their keys keep it: the text of the clipboard says it and Paste reads it', () => {
+    const { transfer } = fire('copy')
+    fire('paste', clipboardWith(transfer.getData('text/plain')))
+    expect(sizesOfCopies()).toEqual([SAID])
+  })
+
+  it('Paste from a menu keeps it where the browser gives the text of the clipboard and the app holds no copy', async () => {
+    const text = copySelection()!
+    clearClipboard()
+    vi.stubGlobal('navigator', { clipboard: { readText: vi.fn(async () => text), writeText: vi.fn(async () => {}) } })
+    try {
+      await pasteFromMenu()
+      expect(sizesOfCopies()).toEqual([SAID])
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it('Paste from a menu keeps it with the copy that the app holds', async () => {
+    copyFromMenu()
+    await pasteFromMenu()
+    expect(sizesOfCopies()).toEqual([SAID])
+  })
+
+  it('Duplicate keeps it', () => {
+    expect(duplicateSelection()).toBe(true)
+    expect(sizesOfCopies()).toEqual([SAID])
   })
 })
 

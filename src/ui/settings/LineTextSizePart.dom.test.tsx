@@ -5,15 +5,19 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createDocument, createEdge, createNode } from '../../model/defaults'
 import { connectorTextSize } from '../../model/textSize'
 import type { ArchDocument } from '../../model/types'
+import { serializeDocument } from '../../model/validate'
 import { useDoc } from '../../store/docStore'
 import { memoryStorage } from '../../store/testkit'
 import { useUI } from '../../store/uiStore'
 import { countWhatIsInThePageAsOnScreen, placeInPage, takeOutOfPage } from '../agent/testing/panelDom'
 import { enter, undoSteps } from '../factory/build/panel/testkit'
 import { LINE_TEXT_SIZE_PART_ID, LINE_TEXT_SIZE_TITLE } from './LineTextSizePart'
+import { resetAll } from './parts'
 import { SettingsDialog } from './SettingsDialog'
 import { TEXT_SIZE_PART_ID } from './TextSizePart'
-import { DRAWINGS_OWN_LOOK, RESET } from './words'
+import { DEFAULTS_ARE_BACK, DRAWINGS_OWN_LOOK, RESET } from './words'
+import { DEFAULT_WALLS } from './zoneWallChoice'
+import { chooseZoneWalls, zoneWalls } from './zoneWallChoices'
 
 /**
  * The part "Text size on lines in this drawing" of Settings, as the dialog draws it on "Look": one line, the
@@ -107,13 +111,38 @@ describe('the part "Text size on lines in this drawing" of Settings', () => {
     expect(['connectorFontSize' in doc().settings, Number(field().value)]).toEqual([false, USUAL])
   })
 
-  it('"Reset to defaults" is greyed where the drawing says no size; where it says one, it brings the usual size back in one step of Undo and takes no size of a single connector away', () => {
+  /** The drawing as a file may say it: this size for the text on its connectors, laid as a file is opened. */
+  const open = (size: number): void => act(() => useDoc.getState().setDocument({ ...drawing(), settings: { ...drawing().settings, connectorFontSize: size } }))
+  /** The words at the left of the foot. */
+  const said = () => document.querySelector('.settings__defaults')?.textContent
+
+  it('"Reset to defaults" is greyed while every choice of "Look" is at its default, whatever size the drawing says: the field says 20 and the button has nothing to bring back', () => {
     expect(greyed()).toBe(true)
     enter(field(), '20')
+    expect([greyed(), Number(field().value)]).toEqual([true, 20])
+    open(1000)
+    expect([greyed(), doc().settings.connectorFontSize]).toEqual([true, 1000])
+  })
+
+  it.each([
+    ['the button of the foot', 20, () => press(reset())],
+    ['the button of the foot', 1000, () => press(reset())],
+    ['the reset of every part at once', 20, () => act(() => resetAll())],
+    ['the reset of every part at once', 1000, () => act(() => resetAll())],
+  ])('%s brings another choice of "Look" back and leaves a drawing that says %s the same to the byte, with no step of Undo more', (_, size, resetIt) => {
+    open(size)
+    act(() => chooseZoneWalls('size', 'small'))
     expect(greyed()).toBe(false)
-    const steps = undoSteps()
+    const [steps, before] = [undoSteps(), serializeDocument(doc())]
+    resetIt()
+    expect([zoneWalls(), greyed()]).toEqual([DEFAULT_WALLS, true])
+    expect([serializeDocument(doc()), undoSteps(), doc().edges.own.style.fontSize]).toEqual([before, steps, 26])
+  })
+
+  it('says "The defaults are back." after the button, as for every other part, while the field goes on saying the size of the drawing', () => {
+    enter(field(), '20')
+    act(() => chooseZoneWalls('size', 'small'))
     press(reset())
-    expect(['connectorFontSize' in doc().settings, doc().edges.own.style.fontSize, Number(field().value)]).toEqual([false, 26, USUAL])
-    expect([undoSteps(), greyed()]).toEqual([steps + 1, true])
+    expect([said(), Number(field().value)]).toEqual([DEFAULTS_ARE_BACK, 20])
   })
 })

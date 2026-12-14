@@ -1,20 +1,30 @@
 import { catalogue, cfnTypeCount, conceptAbout, findAwsResources, findCfnTypes, findConcepts, isAwsConcept, isTooLongToSearch, moreAwsResources, moreCfnTypes, SEARCH_TOO_LONG, searchedSays } from '../../src/api'
 import type { AwsConceptInfo, Catalogue, ConceptInfo, KindInfo } from '../../src/api'
-import { show } from '../../src/api/fields'
+import { listPacks as packsIn, packNamed, pageOf } from '../../server/packs'
+import { cardOfRow, copiedPackForTools, yourPacksSaid } from '../../src/api/copiedPackPage'
+import type { InstalledPack } from '../../src/api/copiedPackPage'
+import { show, showLines } from '../../src/api/fields'
 import { asText, packPage, setPage } from '../../src/api/packPage'
 import { drawnAs, ZONE_COLUMN_MEANS } from '../../src/api/zoneConcepts'
+import { isRecord } from '../../src/extend/format'
+import { idSaid } from '../../src/extend/packs/card'
+import { PACK_ROWS_MOST } from '../../src/extend/packs/manifest'
+import type { PackListing, PackRow } from '../../src/extend/packs/manifest'
+import { YOUR_PACKS } from '../../src/extend/packs/yourPacks'
 import { packFacts, setFacts } from '../../src/model/packFacts'
 import type { PackFacts, SetFacts } from '../../src/model/packFacts'
 import { NAME } from '../../src/name.mjs'
 import { flag, text } from '../args'
-import type { Command } from '../command'
+import type { Command, Context } from '../command'
 import { EXIT, UsageError } from '../errors'
 import { plural, table } from '../format'
 import { commandName } from '../host/installed'
+import { workspaceHere } from './pack'
 
 /**
  * What there is to draw with: the shape kinds and the concept catalogue. Needs no server and no diagram; the
- * data comes with the command.
+ * data comes with the command. The packs that a person installed are the one thing that is read where it
+ * lies: in the folder "packs" of the workspace, and only where the packs are asked for.
  */
 
 export interface CatalogueQuery {
@@ -170,49 +180,181 @@ export function catalogueText(selection: CatalogueSelection, query: CatalogueQue
   return blocks.join('\n\n')
 }
 
-/** The packs that come with the app: the packs of shapes, then the icon sets. A workspace's own packs are not among them. */
+/** The packs of a workspace, with the keys that `pack list --json` prints. */
+export type YourPacks = Pick<PackListing, 'folder' | 'packs' | 'left' | 'unread'>
+
+/** The packs that come with the app: the packs of shapes, then the icon sets. And the packs of a workspace, where they were asked for. */
 export interface PacksListed {
   packs: { id: string; name: string; shapes: number; about: string }[]
   sets: { id: string; name: string; about: string }[]
+  /** The packs that a person installed, where the workspace has one. */
+  yours?: YourPacks
+  /** Set where the packs of the workspace were asked of a server that did not hand them. */
+  yoursNotRead?: true
 }
 
-export function listPacks(): PacksListed {
-  return {
-    packs: packFacts().map(({ id, name, shapes, about }) => ({ id, name, shapes: shapes.length, about })),
-    sets: setFacts().map(({ id, name, about }) => ({ id, name, about })),
+/**
+ * Where the packs of a workspace are read: the folder of the workspace on this computer, or a question to the
+ * server that has it, by an address of its own API.
+ */
+export type PacksFrom = string | ((address: string) => Promise<{ status: number; body: unknown }>)
+
+/** What `from` is asked and answers of an address; null where it cannot be asked or answers something else. */
+async function answerOf(from: Exclude<PacksFrom, string>, address: string): Promise<Record<string, unknown> | null> {
+  try {
+    const { status, body } = await from(address)
+    return status === 200 && isRecord(body) ? body : null
+  } catch {
+    // No server answers: the packs of the app are said alone.
+    return null
   }
 }
 
-/** The packs as a table, a line a folder, and under it how one of them is read. */
-function packsText({ packs, sets }: PacksListed): string {
-  const rows = [...packs.map((pack) => [pack.id, pack.name, String(pack.shapes), pack.about]), ...sets.map((set) => [set.id, set.name, 'icon set', set.about])]
-  const counts = `${plural(packs.length, 'pack')} of shapes and ${plural(sets.length, 'icon set')}`
-  return `Packs (--pack)\n\n${table(['FOLDER', 'NAME', 'SHAPES', 'WHAT IT IS'], rows)}\n\n${counts}. What one is and what each of its shapes means: ${commandName()} catalogue --pack <folder>`
+const isText = (value: unknown): boolean => typeof value === 'string'
+const areTexts = (...values: unknown[]): boolean => values.every(isText)
+/** Each a text, or not there: what a pack need not say. */
+const areTextsWhereThere = (...values: unknown[]): boolean => values.every((value) => value === undefined || isText(value))
+/** Each a list, of texts alone. */
+const areListsOfTexts = (...values: unknown[]): boolean => values.every((value) => Array.isArray(value) && value.every(isText))
+
+/** Whether a server's answer is a row of the list as this build reads one, a text wherever it reads a text: a server of another build may answer another form. */
+function isRow(row: unknown): boolean {
+  return isRecord(row) && areTexts(row.id, row.name, row.about, row.release) && areListsOfTexts(row.icons, row.shapes, row.left, row.faults)
 }
 
-/** One pack that comes with the app, by its facts: a pack of shapes or an icon set. */
-export type PackFound = { pack: PackFacts } | { set: SetFacts }
+/** Whether a server's answer is what a page is made of, as this build reads it, a text wherever it reads a text. */
+function isPage({ card, shapes }: Record<string, unknown>): boolean {
+  if (!isRecord(card) || !Array.isArray(shapes)) return false
+  const counts = typeof card.shapes === 'number' && typeof card.icons === 'number'
+  const samples = Array.isArray(card.samples) && card.samples.every((sample) => isRecord(sample) && areTexts(sample.id, sample.name))
+  const words = areTexts(card.id, card.name, card.about, card.release) && areTextsWhereThere(card.author, card.license, card.use, card.together) && areListsOfTexts(card.left, card.notes, card.faults)
+  return counts && samples && words && shapes.every((shape) => isRecord(shape) && areTexts(shape.id, shape.name, shape.hint))
+}
+
+/** The packs of a workspace, read anew; null where a server did not hand them. */
+async function yourPacks(from: PacksFrom): Promise<YourPacks | null> {
+  if (typeof from === 'string') {
+    const { folder, packs, left, unread } = packsIn(from)
+    return { folder, packs, left, unread }
+  }
+  const listing = await answerOf(from, '/api/packs')
+  return listing !== null && Array.isArray(listing.packs) && listing.packs.every(isRow) ? (listing as unknown as YourPacks) : null
+}
 
 /**
- * The pack of shapes or the icon set that a `--pack` value names: by its folder or by its name, capitals not
- * counted. Only what comes with the app is looked through.
- * @throws UsageError when it names none
+ * The packs that come with the app, and with `from` the packs of the workspace after them: there only where the
+ * workspace has one, so that a workspace with none answers as no workspace does.
  */
-export function findPack(written: string): PackFound {
+export function listPacks(): PacksListed
+export function listPacks(from: PacksFrom): Promise<PacksListed>
+export function listPacks(from?: PacksFrom): PacksListed | Promise<PacksListed> {
+  const shipped: PacksListed = {
+    packs: packFacts().map(({ id, name, shapes, about }) => ({ id, name, shapes: shapes.length, about })),
+    sets: setFacts().map(({ id, name, about }) => ({ id, name, about })),
+  }
+  if (from === undefined) return shipped
+  return yourPacks(from).then((yours) => (yours === null ? { ...shipped, yoursNotRead: true } : yours.packs.length > 0 ? { ...shipped, yours } : shipped))
+}
+
+/** The packs as a table, a line a folder, and under it how one of them is read; then the packs of the workspace, a line each. */
+function packsText({ packs, sets, yours }: PacksListed): string {
+  const rows = [...packs.map((pack) => [pack.id, pack.name, String(pack.shapes), pack.about]), ...sets.map((set) => [set.id, set.name, 'icon set', set.about])]
+  const counts = `${plural(packs.length, 'pack')} of shapes and ${plural(sets.length, 'icon set')}`
+  const installed = yours ? `\n\n${yourPacksSaid(yours.packs, `The page of one: ${commandName()} catalogue --pack <id>`, appPackAsked)}` : ''
+  return `Packs (--pack)\n\n${table(['FOLDER', 'NAME', 'SHAPES', 'WHAT IT IS'], rows)}\n\n${counts}. What one is and what each of its shapes means: ${commandName()} catalogue --pack <folder>${installed}`
+}
+
+/**
+ * One pack by its facts: a pack of shapes or an icon set that comes with the app, or a pack that a person
+ * installed, as its page is made of it. `pageNotRead` where only the pack's row of the list could be read.
+ */
+export type PackFound = { pack: PackFacts } | { set: SetFacts } | { yours: InstalledPack; pageNotRead?: true }
+
+/** The pack of shapes or the icon set of the app that a text names: by its folder or by its name, capitals not counted. */
+function ofTheApp(written: string): { pack: PackFacts } | { set: SetFacts } | undefined {
   const wanted = written.trim().toLowerCase()
   const named = (one: { id: string; name: string }): boolean => one.id === wanted || one.name.toLowerCase() === wanted
-  const [packs, sets] = [packFacts(), setFacts()]
-  const pack = packs.find(named)
+  const pack = packFacts().find(named)
   if (pack !== undefined) return { pack }
-  const set = sets.find(named)
-  if (set !== undefined) return { set }
+  const set = setFacts().find(named)
+  return set === undefined ? undefined : { set }
+}
+
+/** The folder of the pack of the app that answers where this text is asked for; undefined where none does. */
+export function appPackAsked(written: string): string | undefined {
+  const found = ofTheApp(written)
+  return found && ('pack' in found ? found.pack.id : found.set.id)
+}
+
+/** The refusal of a text that names no pack: the packs of the app by their folders, then those of the workspace, each id as a card says it, in letters alone. */
+function noSuchPack(written: string, yours: readonly PackRow[]): UsageError {
   const folders = (all: readonly { id: string }[]): string => all.map((one) => one.id).join(', ')
-  throw new UsageError(`No pack that comes with the app is called ${show(written)}. Packs of shapes: ${folders(packs)}. Icon sets: ${folders(sets)}.`, 'catalogue')
+  const installed = yours.length > 0 ? ` ${YOUR_PACKS}: ${yours.slice(0, PACK_ROWS_MOST).map((row) => showLines(idSaid(row.id))).join(', ')}.` : ''
+  return new UsageError(`No pack that comes with the app is called ${show(written)}. Packs of shapes: ${folders(packFacts())}. Icon sets: ${folders(setFacts())}.${installed}`, 'catalogue')
+}
+
+/** What the page of a listed pack is made of; with `pageNotRead`, what its row of the list says, where its page is not handed (a server of an older build has no address for it). */
+async function pageOfRow(row: PackRow, from: PacksFrom): Promise<{ yours: InstalledPack; pageNotRead?: true }> {
+  if (typeof from === 'string') {
+    const pack = packNamed(from, row.id)
+    if (pack !== null) return { yours: pageOf(pack) }
+  } else {
+    // The id is a name that the listing gave, never the typed text.
+    const page = await answerOf(from, `/api/packs/${encodeURIComponent(row.id)}/page`)
+    if (page !== null && isPage(page)) return { yours: page as unknown as InstalledPack }
+  }
+  return { yours: { card: cardOfRow(row), shapes: [] }, pageNotRead: true }
+}
+
+/** The installed pack whose folder's name is this text, to the letter: the text is held against the listed names and is never part of a path or an address. */
+async function yoursNamed(written: string, from: PacksFrom): Promise<PackFound> {
+  const rows = (await yourPacks(from))?.packs ?? []
+  const row = rows.find((pack) => pack.id === written)
+  if (row === undefined) throw noSuchPack(written, rows)
+  return pageOfRow(row, from)
+}
+
+/**
+ * The pack that a `--pack` value names. A pack of shapes or an icon set of the app first: by its folder or by
+ * its name, capitals not counted. Then, with `from`, a pack that a person installed: by the name of its folder
+ * alone, to the letter, so that no pack of a stranger answers for a name of the app.
+ * @throws UsageError when it names none
+ */
+export function findPack(written: string): PackFound
+export function findPack(written: string, from: PacksFrom): Promise<PackFound>
+export function findPack(written: string, from?: PacksFrom): PackFound | Promise<PackFound> {
+  const found = ofTheApp(written)
+  if (from === undefined) {
+    if (found === undefined) throw noSuchPack(written, [])
+    return found
+  }
+  return found === undefined ? yoursNamed(written, from) : Promise.resolve(found)
+}
+
+/** Said after what the list says of a pack whose page was not handed. */
+const PAGE_NOT_READ = 'The page of this pack could not be read: this is what the list says of it.'
+
+/** The page of an installed pack as plain lines, for an agent and for a terminal alike. */
+export function installedText({ yours, pageNotRead }: { yours: InstalledPack; pageNotRead?: true }): string {
+  return `${copiedPackForTools(yours)}${pageNotRead ? `\n\n${PAGE_NOT_READ}` : ''}`
 }
 
 /** A found pack's page as a terminal prints it, each command as it is typed in the folder the person stands in. */
 function pageText(found: PackFound): string {
+  if ('yours' in found) return installedText(found)
   return 'pack' in found ? asText(packPage(found.pack), found.pack.id, commandName()) : asText(setPage(found.set), found.set.id, commandName())
+}
+
+/**
+ * The folder of the workspace whose packs `pack list` reads, looked for with no word on the error stream; null
+ * where none stands on this computer: no folder, or a server on another computer.
+ */
+async function workspaceQuietly(ctx: Context): Promise<string | null> {
+  try {
+    return await workspaceHere({ ...ctx, io: { ...ctx.io, err: () => {} } })
+  } catch {
+    return null
+  }
 }
 
 function awsCount(set: AwsSet): string {
@@ -256,13 +398,15 @@ Options
                          in the first lines of "${NAME.command} outline"; a concept a theme has a picture
                          for is listed with the shape "picture".
   --packs                the packs of shapes that come with the app, and its icon sets: each folder
-                         with its name, its count of shapes and what it is in one sentence
+                         with its name, its count of shapes and what it is in one sentence. Then,
+                         under "Your packs", the packs installed in the workspace
   --pack <folder>        one pack: what it is, when to use it and what each of its shapes means; its
-                         folder (c4, kiro, ci-cd) or its name
+                         folder (c4, kiro, ci-cd) or its name, or the id of an installed pack
   --json                 print { kinds, concepts, groups, categories } (with no filter the whole
                          catalogue: also AWS's services under "aws", the named colours, the values
-                         of enumerated fields and the operation names); with --packs { packs, sets },
-                         with --pack { pack } or, for an icon set, { set }
+                         of enumerated fields and the operation names); with --packs { packs, sets }
+                         (and "yours" where the workspace has packs), with --pack { pack } or, for
+                         an icon set, { set } or, for an installed pack, { yours }
   -h, --help             show this help
 
 Examples
@@ -277,17 +421,19 @@ Examples
   ${NAME.command} catalogue --pack c4`,
   options: { group: { type: 'string' }, search: { type: 'string' }, kinds: { type: 'boolean' }, theme: { type: 'string' }, packs: { type: 'boolean' }, pack: { type: 'string' } },
   positionals: [0, 0],
-  run: async (_ctx, args) => {
+  run: async (ctx, args) => {
     // A switch that is written off ("--no-packs", "--no-kinds") is not asked for.
     const asked = ['packs', 'pack', 'group', 'search', 'kinds', 'theme'].filter((name) => args.values[name] !== undefined && args.values[name] !== false)
     if (asked[0] === 'packs' || asked[0] === 'pack') {
       if (asked.length > 1) throw new UsageError(`--pack prints one pack's page and --packs lists the packs: ${asked[1] === 'pack' ? 'give one of the two' : `leave --${asked[1]} out`}.`, 'catalogue')
       const pack = text(args, 'pack')
+      // A pack of the app is answered with no look at a workspace; and where no workspace stands here, the answer is the app's alone.
+      const from = pack !== undefined && appPackAsked(pack) !== undefined ? null : await workspaceQuietly(ctx)
       if (pack !== undefined) {
-        const found = findPack(pack)
+        const found = from === null ? findPack(pack) : await findPack(pack, from)
         return { json: found, text: pageText(found) }
       }
-      const listed = listPacks()
+      const listed = from === null ? listPacks() : await listPacks(from)
       return { json: listed, text: packsText(listed) }
     }
     const theme = text(args, 'theme')

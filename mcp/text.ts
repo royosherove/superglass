@@ -1,4 +1,5 @@
 import type { AppliedOps } from '../cli/client'
+import { appPackAsked, installedText } from '../cli/commands/catalogue'
 import type { AwsSet, PackFound, PacksListed } from '../cli/commands/catalogue'
 import { isNone } from '../cli/commands/view'
 import { counts, keptSaid, plural, resultLine } from '../cli/format'
@@ -6,6 +7,7 @@ import type { DiagramInfo } from '../server'
 import { conceptAbout, isAwsConcept, moreAwsResources, moreCfnTypes, searchedSays } from '../src/api'
 import type { Catalogue, ConceptInfo } from '../src/api'
 import type { DiagramChecked } from '../src/api/check'
+import { yourPacksSaid } from '../src/api/copiedPackPage'
 import { idToCopy, show, showId } from '../src/api/fields'
 import { packForTools, setForTools } from '../src/api/packPage'
 import { drawnAs, idInOverview, ZONE_MARK_MEANS } from '../src/api/zoneConcepts'
@@ -178,19 +180,25 @@ export function catalogueText(view: CatalogueView): string {
   return blocks.join('\n\n')
 }
 
-/** The packs that come with the app, for a model: a line a folder, the packs of shapes and then the icon sets. */
-export function packsText({ packs, sets }: PacksListed): string {
+/** Said in place of the packs of the workspace where the server did not hand them. */
+const YOURS_NOT_READ = 'The packs installed in this workspace could not be read.'
+
+/** The packs that come with the app, for a model: a line a folder, the packs of shapes and then the icon sets. Then the packs of the workspace, where it has one. */
+export function packsText({ packs, sets, yours, yoursNotRead }: PacksListed): string {
   return [
     'Packs of shapes, each by its folder. Ask again with a folder as "pack" to see what the pack is, when to use it and what each of its shapes means:',
     ...packs.map((pack) => `- ${pack.id}: ${pack.name}, ${plural(pack.shapes, 'shape')}. ${pack.about}`),
     '',
     'Icon sets, each by its folder, which is also its "shapeTheme". Ask again with a folder as "pack" to see what the set looks like and what it draws:',
     ...sets.map((set) => `- ${set.id}: ${set.name}. ${set.about}`),
+    ...(yours ? ['', yourPacksSaid(yours.packs, 'Ask again with the id of one, the first word in quotation marks of its line, as "pack" to read its page.', appPackAsked)] : []),
+    ...(yoursNotRead ? ['', YOURS_NOT_READ] : []),
   ].join('\n')
 }
 
-/** One pack that comes with the app, for a model: what the tools take, by their own names, and no command of a terminal or file of the repository. */
+/** One pack, for a model: of a pack that comes with the app, what the tools take, by their own names, and no command of a terminal or file of the repository; of an installed pack, its page. */
 export function packText(found: PackFound): string {
+  if ('yours' in found) return installedText(found)
   if ('pack' in found) return packForTools(found.pack, 'To add one of these shapes, give its id (the word in backticks) as the "concept" of a shape in add_shapes.')
   return setForTools(found.set, {
     check: 'call check_diagram',

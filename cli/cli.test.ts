@@ -640,20 +640,18 @@ describe('catalogue', () => {
     expect((await arch3d(['catalogue', '--packs', '--group', 'Architecture'])).err).toContain("--pack prints one pack's page and --packs lists the packs: leave --group out.")
   })
 
-  it('--pack and --packs answer builtin/ alone: a pack of the workspace’s own folder is not answered, and no text of it is printed', async () => {
+  it('--pack finds an installed pack by the name of its folder alone, never by the name that it gives itself, and no word of its README.md is printed', async () => {
     const dir = await folder('own-packs')
     await mkdir(path.join(dir, 'packs', 'mine'), { recursive: true })
     await writeFile(path.join(dir, 'packs', 'mine', `${TECH.packFile.written}`), JSON.stringify({ name: 'Mine alone', about: 'A sentence that only this pack says.', brings: ['shapes'] }))
     await writeFile(path.join(dir, 'packs', 'mine', 'README.md'), '# Mine alone\n\nA page that only this pack holds.\n')
-    for (const written of ['mine', 'Mine alone']) {
+    for (const written of ['Mine alone']) {
       const refused = await arch3d(['catalogue', '--pack', written, '--dir', dir], { cwd: dir })
       expect(refused.code, written).toBe(EXIT.usage)
       expect(refused.err, written).toContain(`No pack that comes with the app is called "${written}". Packs of shapes: abstract, `)
-      expect(`${refused.out}${refused.err}`, written).not.toMatch(/only this pack/)
+      expect(`${refused.out}${refused.err}`, written).not.toMatch(/only this pack holds/)
     }
-    const listed = await arch3d(['catalogue', '--packs', '--dir', dir], { cwd: dir })
-    expect(listed.out).toBe((await arch3d(['catalogue', '--packs'])).out)
-    expect(listed.out).not.toMatch(/mine|only this pack/i)
+    for (const asked of [['--packs'], ['--pack', 'mine']]) expect((await arch3d(['catalogue', ...asked, '--dir', dir], { cwd: dir })).out, asked[0]).not.toMatch(/only this pack holds/)
   })
 
   it('selectCatalogue and resolveGroup', () => {

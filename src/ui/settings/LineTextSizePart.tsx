@@ -1,6 +1,7 @@
 import { CONNECTOR_TEXT_SIZE, connectorTextSize } from '../../model/textSize'
 import { useDoc } from '../../store/docStore'
 import { TextSizeField } from '../inspector/TextSizeField'
+import { KEPT_IN_THE_DRAWING } from './part'
 import type { SettingsPart } from './part'
 
 /** The part's id in the list of Settings' parts. */
@@ -38,17 +39,13 @@ function NoRows() {
 
 /**
  * The part "Text size on lines in this drawing" of Settings. Unlike its neighbours it is no choice of the
- * person that the browser keeps: it writes the drawing, and is kept in the drawing's file.
+ * person that the browser keeps: it writes the drawing, and is kept in the drawing's file. So "Reset to
+ * defaults" leaves it alone: the way back to the usual size is the field, where that size typed says nothing again.
  */
 export const LINE_TEXT_SIZE_PART: SettingsPart = {
   id: LINE_TEXT_SIZE_PART_ID,
   title: LINE_TEXT_SIZE_TITLE,
   Beside: LineTextSize,
   Body: NoRows,
-  atDefaults: () => said() === undefined,
-  reset: () => setLineTextSize(undefined),
-  onChange: (reader) =>
-    useDoc.subscribe((now, before) => {
-      if (now.doc.settings.connectorFontSize !== before.doc.settings.connectorFontSize) reader()
-    }),
+  ...KEPT_IN_THE_DRAWING,
 }

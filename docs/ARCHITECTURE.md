@@ -1703,8 +1703,12 @@ end, which takes it in hand, and a drag.
   connector that says none (`settings.connectorFontSize`), and where neither does the size is 13.
   `connectorTextSize` in `src/model/textSize.ts` answers it, and whatever draws, measures, exports or checks a
   label asks there: the stage, the label's editor, where a pointer finds the label, the flat exports and the
-  check. The bounds of a text size, 1 to 1000, stand beside it. The plate keeps its padding and its corner at
-  every size; in the flat exports the width at which a label wraps grows with the size.
+  check. The bounds of a text size, 1 to 1000, stand beside it. A copied piece keeps the size of a connector and
+  of a shape's name by those bounds (`parseEdge` and `nodeStyle` in `src/commands/fragment.ts`). Reset to
+  defaults in Settings writes no drawing: the part of the drawing's size answers it with `KEPT_IN_THE_DRAWING`
+  (`src/ui/settings/part.ts`). Where a label larger than 13 lies on a shape, the sentence of the check also
+  names the property that says the size. The plate keeps its padding and its corner at every size; in the
+  flat exports the width at which a label wraps grows with the size.
 - **A label's place along its line.** A connector's label stands where the router puts it (the middle of the
   longest leg, else the middle of the line) until a person drags it along the line: `EdgeItem.labelAlong` is
   then a share of the route's length, 0 at its start and 1 at its end, read by the router in one place

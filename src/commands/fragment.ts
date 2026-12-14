@@ -18,6 +18,7 @@ import type { Rect2 } from '../model/geometry'
 import { newId } from '../model/ids'
 import { layerById, layerIndex } from '../model/layers'
 import { drawnInHand, readCopiedMarks } from '../model/phases'
+import { TEXT_SIZE_BOUNDS } from '../model/textSize'
 import { restyleNode, shapeThemeOf } from '../model/themes'
 import type {
   ArchDocument,
@@ -258,7 +259,7 @@ function nodeStyle(raw: unknown): Partial<NodeStyle> {
     strokeWidth: finite(raw.strokeWidth, 0, 100),
     textColor: autoColor(raw.textColor),
     markColor: autoColor(raw.markColor),
-    fontSize: finite(raw.fontSize, 1, 400),
+    fontSize: finite(raw.fontSize, TEXT_SIZE_BOUNDS.least, TEXT_SIZE_BOUNDS.most),
     bold: flag(raw.bold),
     italic: flag(raw.italic),
     opacity: finite(raw.opacity, 0, 1),
@@ -417,6 +418,7 @@ function parseEdge(raw: unknown, nodeIds: ReadonlySet<ID>): EdgeItem | null {
       arrowStart: oneOf(style.arrowStart, ARROW_HEADS),
       arrowEnd: oneOf(style.arrowEnd, ARROW_HEADS),
       opacity: finite(style.opacity, 0, 1),
+      fontSize: finite(style.fontSize, TEXT_SIZE_BOUNDS.least, TEXT_SIZE_BOUNDS.most),
     }),
     flow: Object.keys(flow).length > 0 ? flow : undefined,
     waypoints,

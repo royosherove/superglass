@@ -21,10 +21,21 @@ export interface SettingsPart {
   folds?: boolean
   /** The part's rows. Each choice holds at once: a part has no "Save". */
   Body: ComponentType
-  /** Whether every choice of the part is its default: "Reset to defaults" has nothing to bring back then. */
+  /** Whether every choice of the part that this browser keeps is its default: "Reset to defaults" has nothing to bring back then. */
   atDefaults: () => boolean
-  /** Brings the part's defaults back and keeps nothing of it in this browser. */
+  /** Brings back the defaults of the choices that this browser keeps, and keeps nothing of them there. It never writes a drawing. */
   reset: () => void
-  /** Tells a reader whenever a choice of the part changes; the answer ends the telling. */
+  /** Tells a reader whenever the answer of `atDefaults` may have changed; the answer ends the telling. */
   onChange: (reader: () => void) => () => void
+}
+
+/**
+ * What a part answers "Reset to defaults" where its choice is kept in the drawing and not in this browser. The
+ * reset brings back what the browser keeps and leaves every drawing as it is: such a part is always at its
+ * defaults, has nothing to bring back, and so has no change to tell.
+ */
+export const KEPT_IN_THE_DRAWING: Pick<SettingsPart, 'atDefaults' | 'reset' | 'onChange'> = {
+  atDefaults: () => true,
+  reset: () => {},
+  onChange: () => () => {},
 }
