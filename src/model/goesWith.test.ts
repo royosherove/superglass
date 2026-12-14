@@ -84,17 +84,38 @@ describe('the table of what goes with a shape', () => {
     }
   })
 
-  it('shows five rows beside an agent and all ten in the menu, in the table\'s order', () => {
+  it('shows five rows beside an agent and all eleven in the menu, in the table\'s order', () => {
     const { doc, shapes } = drawingOf('agent')
     const offers = offersFor(doc, shapes[0])
 
     expect(said(offers.filter((offer) => offer.row.first))).toEqual(['Memory', 'Sandbox', 'Trigger', 'Model', 'Tools'])
-    expect(said(offers)).toEqual(['Memory', 'Sandbox', 'Trigger', 'Model', 'Tools', 'Knowledge base', 'Computer', 'Skill', 'Traces', 'Person to ask'])
+    expect(said(offers)).toEqual(['Memory', 'Sandbox', 'Trigger', 'Model', 'Tools', 'Knowledge base', 'Computer', 'Skill', 'Traces', 'Person to ask', 'Identity'])
   })
 
   it.each(AGENTS)('knows %s as an agent', (concept) => {
     const { doc, shapes } = drawingOf(concept)
-    expect(offersFor(doc, shapes[0])).toHaveLength(10)
+    expect(offersFor(doc, shapes[0])).toHaveLength(11)
+  })
+
+  it('offers an agent an Identity as the last row of its menu, with what the new shape is to the agent said beside the word', () => {
+    const row = rowsOf('agent').at(-1) as ItemRow
+    expect(how([row])).toEqual([['Identity', 'identity', 'out', 'link', false]])
+    expect([row.id, row.adds, row.alone]).toEqual(['identity', 'who it acts as', undefined])
+  })
+
+  it('counts an Identity that is joined to the agent, whichever way, and one that stands within 120 units on its layer, but not an access policy, a secret, a credential vault or the AgentCore Identity of AWS', () => {
+    const { doc, shapes } = drawingOf('agent', 'identity', 'agent', 'identity', 'agent', 'agent', 'access-policy', 'secret', 'credential-vault', 'aws-bedrock-agentcore-identity')
+    const [leadsOut, ledTo, ledInto, leadsIn, beside, withOthers, ...others] = shapes
+    const near = createNode({ concept: 'identity', layerId: doc.layers[0].id, x: beside.position.x, z: 150 })
+    doc.nodes[near.id] = near
+    join(doc, leadsOut, ledTo)
+    join(doc, leadsIn, ledInto)
+    for (const other of others) join(doc, withOthers, other)
+
+    expect(itemOf(offersFor(doc, leadsOut), 'identity').has).toEqual({ shape: ledTo, by: 'joined' })
+    expect(itemOf(offersFor(doc, ledInto), 'identity').has).toEqual({ shape: leadsIn, by: 'joined' })
+    expect(itemOf(offersFor(doc, beside), 'identity').has).toEqual({ shape: near, by: 'near' })
+    expect(itemOf(offersFor(doc, withOthers), 'identity').has).toBeNull()
   })
 
   it('offers nothing to a queue, to a zone of the agents\' family, to a custom agent (a trigger into it is read as a call), or to a shape made from no concept', () => {
@@ -115,8 +136,8 @@ describe('the table of what goes with a shape', () => {
     expect(shapes.map(runsAs)).toEqual(['Agents', 'Models', 'Context', 'Agents'])
   })
 
-  it('says the rows of a kind of shape before any drawing holds one: the table\'s ten for an agent, none for a zone or for an outline made from no concept', () => {
-    expect(goesWithKind({ concept: 'ephemeral-agent', kind: 'art' })).toEqual(GOES_WITH.slice(0, 10))
+  it('says the rows of a kind of shape before any drawing holds one: the table\'s eleven for an agent, none for a zone or for an outline made from no concept', () => {
+    expect(goesWithKind({ concept: 'ephemeral-agent', kind: 'art' })).toEqual(GOES_WITH.slice(0, 11))
     expect(goesWithKind({ concept: 'agent-runtime', kind: 'zone' })).toEqual([])
     expect(goesWithKind({ kind: 'box' })).toEqual([])
   })
@@ -152,12 +173,12 @@ describe('what goes with a shape of the pack Open Factory Spec', () => {
     expect(itemOf(offersFor(doc, stage), 'gate').has).toBeNull()
   })
 
-  it('offers every shape of the catalogue but the workers, the stage, the two gateways, the approval gate and the inbox what goes with an agent, all ten, or nothing', () => {
-    const ten = said(rowsOf('agent').map((row) => ({ row }) as Offer))
+  it('offers every shape of the catalogue but the workers, the stage, the two gateways, the approval gate and the inbox what goes with an agent, all eleven, or nothing', () => {
+    const eleven = said(rowsOf('agent').map((row) => ({ row }) as Offer))
     const others = CONCEPTS.filter((concept) => concept.kind !== 'zone' && ![...FACTORY_WORKERS, STAGE, ...GATEWAYS, GATE, INBOX].includes(concept.id))
     const offered = others.map((concept) => said(rowsOf(concept.id).map((row) => ({ row }) as Offer)))
-    expect(ten).toHaveLength(10)
-    expect(offered.filter((rows) => rows.length > 0 && rows.join() !== ten.join())).toEqual([])
+    expect(eleven).toHaveLength(11)
+    expect(offered.filter((rows) => rows.length > 0 && rows.join() !== eleven.join())).toEqual([])
     expect(offered.filter((rows) => rows.length > 0).length).toBeGreaterThan(20)
   })
 })
@@ -319,6 +340,7 @@ describe('what goes with an inbox', () => {
       'skill',
       'traces',
       'person',
+      'identity',
       'runner',
       'automation',
       'worker-skill',

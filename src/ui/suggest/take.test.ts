@@ -7,8 +7,10 @@ import { resolveEdgeFactory, zoneOfNode } from '../../model/factory'
 import type { EdgeItem, ID } from '../../model/types'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
+import { GOES_WITH } from '../../model/goesWith'
+import type { ItemRow } from '../../model/goesWith'
 import { useOffers } from './store'
-import { takeOffer } from './take'
+import { takeOffer, takeRow } from './take'
 
 vi.mock('../../export', async () => (await import('../../commands/defs/standIns')).exportStandIn())
 vi.mock('../../persistence', async () => (await import('../../commands/defs/standIns')).persistenceStandIn())
@@ -49,6 +51,16 @@ describe('choosing an offer', () => {
     useDoc.getState().undo()
     expect(Object.keys(doc().nodes)).toEqual([AGENT])
     expect(connectors()).toEqual([])
+  })
+
+  it('adds an Identity under an agent, joined from it with nothing stored: a run reads the connector as a relation', () => {
+    const identity = takeRow(AGENT, GOES_WITH.find((row) => row.id === 'identity') as ItemRow)!
+
+    expect(node(identity)).toMatchObject({ concept: 'identity', label: 'Identity', layerId: node(AGENT).layerId })
+    expect([node(identity).position.x, node(identity).position.z > node(AGENT).position.z]).toEqual([node(AGENT).position.x, true])
+    const [edge] = connectors()
+    expect([edge.source.nodeId, edge.target.nodeId, edge.factory]).toEqual([AGENT, identity, undefined])
+    expect(resolveEdgeFactory(doc(), edge).role).toBe('link')
   })
 
   it('keeps the first shape in hand and opens no name, so that the next can be chosen at once', () => {
@@ -145,6 +157,7 @@ describe('choosing an offer', () => {
 
     expect(said('long-term-memory', 'out')).toBe('Added “Long-term memory”: “Ali” calls it.')
     expect(said('computer', 'out')).toBe('Added “Cloud computer”: “Ali” uses it.')
+    expect(said('identity', 'out')).toBe('Added “Identity”: “Ali” is connected to it.')
     expect(said('sandbox', 'round')).toBe('Added a “Sandbox” round “Ali”.')
     expect(said('schedule', 'in')).toBe('Added “Schedule” in front of “Ali”: work starts there now.')
     expect(said('webhook', 'in')).toBe('Added “Webhook”: it hands work to “Ali”.')

@@ -171,7 +171,7 @@ test('T3, several in a row by keys alone: the menu opens at the shape with its f
   await page.keyboard.press('Enter')
   await page.keyboard.press('Alt+r')
   await expect(page.getByRole('menu', { name: 'What goes with this shape' })).toBeVisible()
-  await expect(rows(page)).toHaveCount(10)
+  await expect(rows(page)).toHaveCount(11)
   await page.keyboard.press('Enter')
   await expect.poll(() => labels(page)).toEqual(['Ali', 'Long-term memory'])
 
@@ -443,6 +443,43 @@ for (const mode of ['2d', '3d'] as const) {
   })
 }
 
+test('the list of what goes with an agent has the row Identity: by keys alone it adds an Identity under the agent, connected, and the app says so; the row is then greyed; Undo takes the Identity away; nothing new stands beside the agent', async ({ page }) => {
+  await newDrawing(page)
+  await put(page, 'ai agent')
+  await page.keyboard.type('Ali', { delay: 20 })
+  await page.keyboard.press('Enter')
+  await expect.poll(() => offered(page)).toEqual(EVERY_OFFER)
+
+  await page.keyboard.press('Alt+r')
+  await expect(rows(page)).toHaveCount(11)
+  await expect(rows(page).last()).toContainText('Identity')
+  await expect(rows(page).last()).toContainText('who it acts as')
+  await page.keyboard.type('id', { delay: 40 })
+  await page.keyboard.press('Enter')
+  await expect.poll(() => labels(page)).toEqual(['Ali', 'Identity'])
+
+  const built = await drawing(page)
+  expect(built.connectors).toEqual(['Ali > Identity'])
+  expect(built.selected).toEqual(['Ali'])
+  await expect(page.getByText('Added “Identity”: “Ali” is connected to it.')).toBeVisible()
+  // The Identity stands on the agent's layer, further down it.
+  const [agent, identity] = built.shapes
+  expect(identity.layerId).toBe(agent.layerId)
+  expect(identity.z).toBeGreaterThan(agent.z)
+  // The row is in the menu alone: the offers beside the agent are the six they were.
+  await expect.poll(() => offered(page)).toEqual(EVERY_OFFER)
+
+  await page.keyboard.press('Alt+r')
+  await expect(rows(page).last()).toHaveAttribute('aria-disabled', 'true')
+  await expect(rows(page).last()).toContainText('“Identity” is connected already')
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('menu')).toHaveCount(0)
+
+  await page.keyboard.press('ControlOrMeta+z')
+  await expect.poll(() => labels(page)).toEqual(['Ali'])
+  expect((await drawing(page)).connectors).toEqual([])
+})
+
 for (const [where, query] of [
   ['AI factory', 'app=factory&view=build'],
   ['Basic', 'app=basic'],
@@ -460,7 +497,7 @@ for (const [where, query] of [
     await page.waitForTimeout(600)
     expect(await offered(page)).toEqual([])
     await page.keyboard.press('Alt+r')
-    await expect(rows(page)).toHaveCount(10)
+    await expect(rows(page)).toHaveCount(11)
     await page.keyboard.press('Escape')
     await expect(page.getByRole('menu')).toHaveCount(0)
   })

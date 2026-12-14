@@ -39,8 +39,8 @@ interface RowBase {
   /** The offer's word. */
   says: string
   way: Way
-  /** What a run must read the connector as. NEVER STORED on a connector: the model's rules read it so, and the test of this table holds that they do. */
-  reads: Exclude<LinkRole, 'link'> | null
+  /** What a run must read the connector as; `link`, a relation, where the new shape takes no part in a run. NEVER STORED on a connector: the model's rules read it so, and the test of this table holds that they do. */
+  reads: LinkRole | null
   /** True for a row that stands beside the shape; the others are in the menu alone. */
   first: boolean
   /** What the new shape is to the one in hand, said beside the row's word in the menu where naming the new shape would repeat that word. */
@@ -152,6 +152,9 @@ export const GOES_WITH: readonly Row[] = [
   forAgent('traces', 'Traces', 'traces', 'out', 'call', false),
   // 8 of 27 agents ask a person or a channel.
   forAgent('person', 'Person to ask', 'inbox', 'out', 'call', false),
+  // No agent of the examples has an identity. It takes no part in a run, so the connector to it is a relation.
+  // In the menu alone: beside its word the menu says what the new shape is to the agent.
+  { ...forAgent('identity', 'Identity', 'identity', 'out', 'link', false), adds: 'who it acts as' },
   // The pack Open Factory Spec: the runner a worker runs on and the automation that starts it; who does a stage and who approves it.
   { ...item(FACTORY_WORKER, 'runner', 'Runner', 'open-factory-runner', 'out', 'uses', true), adds: 'its sandbox' },
   { ...item(FACTORY_WORKER, 'automation', 'Automation', 'open-factory-automation', 'in', 'flow', true), adds: 'sends it work' },
@@ -219,7 +222,7 @@ export interface InItsPlace {
   shape: NodeItem
   by: 'inItsPlace'
   way: Exclude<Way, 'round'>
-  reads: Exclude<LinkRole, 'link'>
+  reads: LinkRole
 }
 
 /**

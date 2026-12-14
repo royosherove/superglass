@@ -127,20 +127,25 @@ for (const ui of ['classic', 'simple'] as const) {
       expect((await arrivals(page))[told]).toBe(to)
     }
 
+    // The foot line of the simple UI lists the ways only where it has room for the whole sentence (hint.ts measures
+    // it), and the last case of this file holds that room: here the line may leave the list out and cuts no word.
+    const ways = ': Pull request, RAG DB, or Developer if “gave up”'
+    const lineTakes = async (way: string): Promise<void> => {
+      const list = ui === 'simple' ? `(${ways})?` : ways
+      await expect(hint(page)).toHaveText(new RegExp(`^Choose where the work goes${list}\\. Enter takes ${way}\\.$`))
+      if (ui === 'classic') return
+      const cut = await hint(page).evaluate((line) => [line, ...line.children].some((box) => box.scrollWidth > box.clientWidth))
+      expect(cut, 'the foot line says its sentence whole').toBe(false)
+    }
+
     await page.keyboard.press('Shift+Digit6')
     await expect(rows(page)).toBeFocused()
-    await expect(hint(page)).toHaveText('Choose where the work goes: Pull request, RAG DB, or Developer if “gave up”. Enter takes Pull request.')
+    await lineTakes('Pull request')
     await expect(rows(page).getByRole('option').nth(2)).toContainText('Developer if “gave up”')
     await expect(askOnCard(page).getByRole('button')).toHaveText([/^Pull request/, 'RAG DB', 'Developer if “gave up”'])
     await page.keyboard.press('ArrowDown')
     await page.keyboard.press('ArrowDown')
-    // The longest of the sentences: the simple UI's foot line has no room for the whole of it beside the layer's
-    // button, so it says the question and the way that Enter takes (src/ui/factory/story/hint.ts measures it).
-    await expect(hint(page)).toHaveText(
-      ui === 'simple'
-        ? 'Choose where the work goes. Enter takes Developer if “gave up”.'
-        : 'Choose where the work goes: Pull request, RAG DB, or Developer if “gave up”. Enter takes Developer if “gave up”.',
-    )
+    await lineTakes('Developer if “gave up”')
     await page.keyboard.press('Enter')
     await expect.poll(() => arrivals(page)).toHaveLength(6)
     expect((await arrivals(page))[5]).toBe('Developer')

@@ -63,8 +63,8 @@ function drawRound(host: NodeItem, concept: string): NodeItem {
 
 /**
  * Where the item of a row lands, as the screen shows it: what hands work into the shape at its left, what the
- * shape hands its work to at its right, and what the shape calls or uses under it. The two at its sides stand
- * level with it, in the line of the work.
+ * shape hands its work to at its right, and what the shape calls, uses or is only connected to under it. The
+ * two at its sides stand level with it, in the line of the work.
  */
 function landsToward(way: Exclude<Way, 'round'>, reads: Row['reads']): JoinedShape['toward'] {
   if (way === 'in') return 'left'

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- The list of what goes with an agent has a new row, Identity. Select an agent, press Alt+R (Option+R on a Mac)
+  and choose Identity: the shape is added under the agent and connected to it.
 - A drawing file can say where a shape stands from a later phase on: add "position" with an x and a z to an entry
   of the shape's "later". With that phase shown the shape, its name, its frame and its lines are drawn there, in
   2D, in 3D and in the SVG of that phase.

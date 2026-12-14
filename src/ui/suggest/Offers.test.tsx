@@ -254,7 +254,7 @@ describe('the offers beside a shape in hand', () => {
     act(() => useOffers.setState({ menu: null }))
     press('more')
     expect(useOffers.getState().menu).toMatchObject({ nodeId: 'agent', listOf: null, byKey: false })
-    expect(document.querySelectorAll('[role="menuitem"]')).toHaveLength(10)
+    expect(document.querySelectorAll('[role="menuitem"]')).toHaveLength(11)
   })
 })
 
@@ -295,6 +295,11 @@ describe('the menu of every row', () => {
 
     act(() => useOffers.setState({ menu: { nodeId: 'inbox', at: { x: 10, y: 10 }, byKey: false, listOf: null } }))
     expect(rows().map((row) => [row.textContent, row.getAttribute('aria-disabled')])).toEqual([['PersonIt hands work to “Old” already', 'true']])
+  })
+
+  it('has Identity as the last row of an agent, with what the new shape is to the agent beside the word', () => {
+    open(true)
+    expect(rows().at(-1)!.textContent).toMatch(/Identity.*who it acts as/)
   })
 
   it('opened by a key has its first usable row lit, and Enter takes it', () => {
