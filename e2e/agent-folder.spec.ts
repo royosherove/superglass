@@ -203,7 +203,7 @@ async function setFolder(page: Page, folder: string): Promise<void> {
   await expect(messageBox(page)).toBeFocused()
 }
 
-test('by the keyboard alone: "choose folder" goes to the field, the folder travels with the message, and the conversation says where the agent works', async ({ page }) => {
+test('by the keyboard alone: "choose folder" goes to the field, the folder travels with the message, and the conversation says where the agent works, and says it again above the next message after a reload', async ({ page }) => {
   const server = await standInServer(page)
   const errors = await openChatOnWorkspaceDiagram(page)
 
@@ -232,6 +232,15 @@ test('by the keyboard alone: "choose folder" goes to the field, the folder trave
   await page.waitForFunction(() => !!window.__app?.bridge?.root, null, { timeout: 75_000 })
   await sideTab(page, 'Agent').click()
   await expect(field(page)).toHaveValue('~/code/shop')
+  // The chat came back with its question and without the line: the next message says again where the agent works.
+  await expect.poll(() => conversation(page), { timeout: 20_000 }).toEqual(['done: Document this codebase'])
+  await runByWords(page, 'choose folder')
+  await page.keyboard.press('Enter')
+  await expect(messageBox(page)).toBeFocused()
+  await page.keyboard.type('And the tests?')
+  await page.keyboard.press('Enter')
+  await expect.poll(() => conversation(page), { timeout: 20_000 }).toEqual(['done: Document this codebase', `the app: ${worksIn('~/code/shop')}`, 'done: And the tests?'])
+  expect(server.posted[1]).toEqual({ message: 'And the tests?', folder: '~/code/shop' })
   expect(errors).toEqual([])
 })
 

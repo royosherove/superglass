@@ -7,7 +7,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import { MCP_FILES, SKILL_AGENTS } from '../../src/api/connect'
 import type { McpFileAgent } from '../../src/api/connect'
 import { NOTE_MOST } from './found'
-import { changeNoes, keepNo, saidNo, settingsFile } from './saidNo'
+import { changeNoes, keepNo, keepOfClaude, keptOfClaude, saidNo, settingsFile } from './saidNo'
 import type { Question } from './saidNo'
 
 /** The reader and the writer of the file in the home that keeps a no. Every row has a home of its own. */
@@ -123,6 +123,73 @@ describe('a no is kept for each thing', () => {
     expect(keepNo(own, { tools: 'kiro' })).toBe(true)
     expect(await readFile(settingsFile(own), 'utf8')).toBe(`${JSON.stringify(JSON.parse('{"declined":{"__proto__":{"skill-claude":true},"constructor":true,"tools-kiro":true}}'), null, 2)}\n`)
     expect(EVERY.filter((thing) => saidNo(own, thing))).toEqual([{ tools: 'kiro' }])
+  })
+})
+
+describe('the tools of Claude Code, which its own command adds', () => {
+  it('a no to them is kept under tools-claude, in the one write of the other noes of a line, and is taken away as every no is', async () => {
+    const own = await home()
+    expect(keepNo(own, { skill: 'kiro' }, { tools: 'claude' })).toBe(true)
+    expect([writeFileSync, renameSync].map((call) => vi.mocked(call).mock.calls.length)).toEqual([1, 1])
+    expect(await held(own)).toEqual({ declined: { 'skill-kiro': true, 'tools-claude': true } })
+    expect([saidNo(own, { tools: 'claude' }), saidNo(own, { skill: 'claude' })]).toEqual([true, false])
+    expect(changeNoes(own, [], [{ tools: 'claude' }])).toBe(true)
+    expect(saidNo(own, { tools: 'claude' })).toBe(false)
+  })
+
+  it.each(['added', 'alreadyThere'] as const)('that Claude Code said "%s" is kept under one key of its own beside the noes, by one read, one new file and one rename, and every other key stays', async (how) => {
+    const own = await homeWith(JSON.stringify({ theme: 'dark', declined: { 'skill-kiro': true } }))
+    expect(keptOfClaude(own)).toBeUndefined()
+    vi.clearAllMocks()
+    expect(keepOfClaude(own, how)).toBe(true)
+    expect([readFileSync, writeFileSync, renameSync].map((call) => vi.mocked(call).mock.calls.length)).toEqual([1, 1, 1])
+    expect(await held(own)).toEqual({ theme: 'dark', declined: { 'skill-kiro': true }, claudeTools: how })
+    expect(keptOfClaude(own)).toBe(how)
+    expect((await stat(settingsFile(own))).mode & 0o777).toBe(0o600)
+    expect(await readdir(path.dirname(settingsFile(own)))).toEqual([path.basename(settingsFile(own))])
+    // The noes of a later line are written beside it, and it is no no.
+    expect(keepNo(own, { tools: 'claude' })).toBe(true)
+    expect(await held(own)).toEqual({ theme: 'dark', declined: { 'skill-kiro': true, 'tools-claude': true }, claudeTools: how })
+  })
+
+  it('in a home that holds no file the file is made with that key alone; what stands there already is not written again', async () => {
+    const own = await home()
+    keepOfClaude(own, 'alreadyThere')
+    expect(await held(own)).toEqual({ claudeTools: 'alreadyThere' })
+    const before = await standing(own)
+    vi.clearAllMocks()
+    // It says that it is kept where it stood there already, with no write.
+    expect(keepOfClaude(own, 'alreadyThere')).toBe(true)
+    expect([writeFileSync, renameSync].map((call) => vi.mocked(call).mock.calls.length)).toEqual([0, 0])
+    expect(await standing(own)).toEqual(before)
+    expect(keepOfClaude(own, 'added')).toBe(true)
+    expect(keptOfClaude(own)).toBe('added')
+  })
+
+  it('a value there that is neither of the two is read as nothing kept', async () => {
+    for (const value of [true, 'yes', 'Added', 1, null, ['added'], { added: true }]) expect(keptOfClaude(await homeWith(JSON.stringify({ claudeTools: value })))).toBeUndefined()
+  })
+
+  it('a file that is not the app’s own to write is left as it is and nothing is kept: read-only, a link, over the bound; and nothing is read or written where no home folder is known', async () => {
+    const readOnly = await homeWith(CLAUDE_NO)
+    await chmod(settingsFile(readOnly), 0o444)
+    const elsewhere = await homeWith(CLAUDE_NO)
+    const linked = await home()
+    await mkdir(path.dirname(settingsFile(linked)))
+    await symlink(settingsFile(elsewhere), settingsFile(linked))
+    const large = await homeWith(JSON.stringify({ claudeTools: 'added' }).padEnd(NOTE_MOST + 1))
+    const before = await standing(root)
+    vi.clearAllMocks()
+    for (const own of [readOnly, linked, large]) {
+      expect(keepOfClaude(own, 'added')).toBe(false)
+      expect(keptOfClaude(own)).toBeUndefined()
+    }
+    expect(await standing(root)).toEqual(before)
+    expect([writeFileSync, renameSync].map((call) => vi.mocked(call).mock.calls.length)).toEqual([0, 0])
+    vi.clearAllMocks()
+    expect(keepOfClaude('', 'added')).toBe(false)
+    expect(keptOfClaude('')).toBeUndefined()
+    expect([readFileSync, writeFileSync, renameSync].map((call) => vi.mocked(call).mock.calls.length)).toEqual([0, 0, 0])
   })
 })
 

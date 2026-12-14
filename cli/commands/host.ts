@@ -148,11 +148,13 @@ with 0 when the app is there and whole, and with 1 when a part the app needs is 
 Where Claude Code, Codex CLI or Kiro CLI is on this computer, "start" then lists them at a terminal. Under
 each agent stand the ${NAME.display} skill and the ${NAME.display} tools (MCP), each with "ok" if it is there, a
 number if "start" can set it up, or "--" and the reason if it cannot. A line with a number says what a
-yes writes and where: the files of the skill, or one entry in that agent's own file of MCP servers
-(~/${MCP_FILES.kiro.file.join('/')}, ~/${MCP_FILES.codex.file.join('/')}). Type y and Enter to set up everything with a
+yes writes or runs, and where: the files of the skill, one entry in that agent's own file of MCP servers
+(~/${MCP_FILES.kiro.file.join('/')}, ~/${MCP_FILES.codex.file.join('/')}), or the command of Claude Code that adds
+its tools. Type y and Enter to set up everything with a
 number, or type the numbers you want and Enter. Enter alone or n sets up nothing; any other line sets
-up nothing and keeps nothing. For Claude Code the list shows the command that adds the tools, for you
-to copy. What you leave out is kept in your home (the file ~/${TECH.homeSettings.written}) and is not
+up nothing and keeps nothing. For Claude Code the list has that number where "start" finds the
+program on your PATH, and a yes runs the command once; else the list shows the command for you to copy.
+What you leave out is kept in your home (the file ~/${TECH.homeSettings.written}) and is not
 offered again; where nobody answers, nothing is kept. The list comes only while something has a number.
 With no terminal and no --connect it asks nothing and writes nothing: one line names the
 command that installs the skill. With --connect it installs the skill without a question, at a terminal

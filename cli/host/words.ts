@@ -1,9 +1,10 @@
 import { entryForms, mcpEntry } from '../../src/api/connect'
 import { variableValue } from '../../src/api/variables.mjs'
-import { NAME } from '../../src/name.mjs'
+import { NAME, TECH } from '../../src/name.mjs'
 import { defaultServerUrl } from '../client'
 import { plural } from '../format'
 import { NO_HOME, startedIn } from '../io'
+import type { ClaudeAdd } from './claudeAdds'
 import { A_FILE_IS_MISSING, chromiumLine, commandLine, installedAs, PICTURES_IN_A_RELEASE } from './installed'
 import type { Left } from '../mcpFile'
 import { pathSaid } from '../pathSaid'
@@ -196,7 +197,7 @@ export const commandOf = {
 const SKILL = `${NAME.display} skill`
 /** The command of the app that says how an agent is given the tools. */
 const toolsLater = (id: string): string => `For its tools (MCP): ${commandOf.tools(id)}`
-/** The command of Claude Code that adds this installation's MCP server for every folder: `start` writes and reads nothing of Claude Code's configuration. */
+/** The command of Claude Code that adds this installation's MCP server for every folder: `start` writes and reads nothing of Claude Code's configuration, and runs this command only where a person picks it from the list. */
 const CLAUDE_ADDS = entryForms(mcpEntry(cliScript()), 'user').claude
 /** Why the file of an agent's MCP servers is left as it is. */
 const LEFT: Record<Left, string> = {
@@ -207,6 +208,12 @@ const LEFT: Record<Left, string> = {
 }
 
 const entryAdded = (file: string): string => `Added the entry to ${pathSaid(file)}`
+
+/** How an agent gets the tools where `start` asks no question for it, and after a command of Claude Code that added nothing: for Claude Code its own command, which adds them for every folder; for another agent the command of the app that says how. */
+const toolsByHand = (id: string): string => (id === 'claude' ? `For its tools (MCP), run: ${CLAUDE_ADDS}` : toolsLater(id))
+
+/** A bound of time as a sentence says it. */
+const seconds = (ms: number): string => `${Math.round(ms / 1000)} seconds`
 
 /** A thing of the list that was not set up, as the line after a no names it: by the number that the list gave it. */
 export interface NotSetUp {
@@ -245,8 +252,30 @@ export const offerWords = {
   nothingSetUp: (things: readonly NotSetUp[], kept: boolean, again: string): string => `Nothing was set up.${later(things, kept, 'these', again)}`,
   /** Where nobody answered the list: the input ended, or what came was typed before the list stood. */
   nobody: 'No answer came, so nothing was written.',
-  /** How an agent gets the tools where `start` asks no question for it: for Claude Code its own command, which adds them for every folder; for another agent the command of the app that says how. */
-  tools: (id: string): string => (id === 'claude' ? `For its tools (MCP), run: ${CLAUDE_ADDS}` : toolsLater(id)),
+  tools: toolsByHand,
+  /** Right before the command of an agent that adds its own tools is started, where the question stood: the wait is said, with its bound (`within`, in milliseconds). */
+  claudeStarts: (agent: string, within: number): string => `Starting ${agent} to add the tools (MCP). This can take up to ${seconds(within)}.`,
+  /**
+   * How that command ended, in one line. The agent wrote, not `start`, so no line says that `start` did. After
+   * an end that added nothing and of which nothing is kept, the line ends in the command to run by hand.
+   * `within`: the bound that the program was given, in milliseconds.
+   */
+  claudeEnded: (agent: string, id: string, end: ClaudeAdd, within: number): string => {
+    switch (end.is) {
+      case 'added':
+        return `${agent} added the tools (MCP) for every folder.`
+      case 'alreadyThere':
+        return `${agent} already has a server named ${TECH.mcpKey.written}. Start does not know what it runs, and changed nothing.`
+      case 'failed':
+        return `${end.said} ${toolsByHand(id)}`
+      case 'timedOut':
+        return `${agent} did not finish in ${seconds(within)}, so start stopped it. ${toolsByHand(id)}`
+      case 'notFound':
+        return `${agent} is no longer where the list showed it, so nothing was started. ${toolsByHand(id)}`
+    }
+  },
+  /** Under that line, where the agent added the tools or has a server of that name and the file of the home (`file`) could not take it: the next start has the number again. */
+  claudeNotKept: (file: string): string => `Start could not keep this in ${pathSaid(file)}, so the list gives the number again at the next start.`,
   /** After an entry was added from the list: one sentence under every such line says when an agent picks them up. */
   entryAdded,
   /** After `--connect` added an entry: the same, and that a new session of the agent picks it up. */

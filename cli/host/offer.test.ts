@@ -202,7 +202,7 @@ describe('start says that an agent drives the app', () => {
 describe('start shows one list of the agents it finds, at a terminal', () => {
   const cmd = commandName()
 
-  it('under every line of its own, on standard error: each agent found with its skill and its tools (MCP), what a yes writes and where, the command of Claude Code to copy with no number, what an entry runs, the address of the app and the question for the 4 things with a number', async () => {
+  it('under every line of its own, on standard error: each agent found with its skill and its tools (MCP), what a yes writes and where, the command of Claude Code to copy with no number where its program is not on the PATH, what an entry runs, the address of the app and the question for the 4 things with a number', async () => {
     const own = await withFolders()
     for (const agent of ['codex', 'kiro']) expect((await arch3d(own, ['skill', 'install', '--target', agent])).code).toBe(EXIT.ok)
     await appendFile(path.join(skillOf(own, 'kiro'), 'reference.md'), '\nA line of my own.')
@@ -1403,22 +1403,24 @@ describe('the tools for Kiro CLI and Codex CLI, at a terminal', () => {
     expect(await readFile(fileOf(own, 'kiro'), 'utf8')).toBe('{}')
   })
 
-  it('the help of start, the page of the command line and SECURITY.md say what the list shows of the tools, the two files, that a write is picked from the list, and the command for Claude Code', async () => {
+  it('the help of start, the page of the command line and SECURITY.md say what the list shows of the tools, the two files, that a write is picked from the list, and what the list does for Claude Code', async () => {
     const page = async (file: string): Promise<string> => (await readFile(new URL(`../../${file}`, import.meta.url), 'utf8')).replace(/\s+/g, ' ')
     const help = (await arch3d(root, ['start', '--help'])).out.replace(/\s+/g, ' ')
-    expect(help).toContain("A line with a number says what a yes writes and where: the files of the skill, or one entry in that agent's own file of MCP servers (~/.kiro/settings/mcp.json, ~/.codex/config.toml).")
-    expect(help).toContain('For Claude Code the list shows the command that adds the tools, for you to copy.')
+    expect(help).toContain("A line with a number says what a yes writes or runs, and where: the files of the skill, one entry in that agent's own file of MCP servers (~/.kiro/settings/mcp.json, ~/.codex/config.toml), or the command of Claude Code that adds its tools.")
+    expect(help).toContain('For Claude Code the list has that number where "start" finds the program on your PATH, and a yes runs the command once; else the list shows the command for you to copy.')
     expect(help).toContain('--no-connect do not offer the skill or the tools at this run; it wins over --connect')
     const cli = await page('docs/cli.md')
     expect(cli).toContain('Kiro CLI keeps its MCP servers in `~/.kiro/settings/mcp.json`, Codex CLI in `~/.codex/config.toml`.')
     expect(cli).toContain('The list shows the file and what the entry runs. A yes adds that one entry (`mcpServers.superglass` for Kiro CLI, `[mcp_servers.superglass]` for Codex CLI). Every other entry in the file stays as it is, in its order; blanks inside an empty `{}` of `mcp.json` may go.')
-    expect(cli).toContain('In the list that command stands under Claude Code, with `--` where a number would be, for you to copy.')
     expect(cli).not.toContain('everything else in the file')
-    expect(cli).toContain('For Claude Code it writes nothing and prints the command that adds the tools for every folder: `claude mcp add` with `--scope user`.')
+    expect(cli).toContain('For Claude Code `start` writes nothing: Claude Code adds the tools itself, for every folder, with `claude mcp add` and `--scope user`. At a terminal the list gives that command a number where `start` finds `claude` on your `PATH`. A yes runs it once, and one line says how it ended. Where `claude` is not found, the command stands under Claude Code with `--`, for you to copy. `--connect` starts nothing and prints the command.')
     const security = await page('SECURITY.md')
     expect(security).toContain('`superglass start` adds one entry, for the Superglass tools, to such a file only where you pick it from that list, or with `--connect`.')
     expect(security).toContain('the server reads the file where Kiro CLI and Codex CLI keep their MCP servers (`~/.kiro/settings/mcp.json`, `~/.codex/config.toml`). It says yes or no and writes nothing.')
-    expect(security).toContain('It reads and writes nothing of Claude Code\'s settings.')
+    expect(security).toContain('It reads and writes nothing of Claude Code\'s settings. Claude Code writes them itself, when `start` runs its command.')
+    expect(security).toContain('| `superglass start`, when you pick the tools (MCP) of Claude Code from its list | Claude Code, once, to add the Superglass tools for every folder: `claude mcp add` with `--scope user`, in your home folder. Start finds it on the `PATH` of your terminal. It gets no input and has 30 seconds.')
+    expect(security).toContain('Start shows nothing of what it prints. With `--connect` or with no terminal it is not started. |')
+    expect(security).toContain('Superglass asks for no more, and it starts no other program.')
   })
 })
 
@@ -1483,8 +1485,8 @@ describe('the pages on the tools for Kiro CLI and Codex CLI', () => {
   it('the pages and the help of start say the list, that what you leave out of it is kept and not offered again, and that --ask shows the whole list again, and that a list that nobody answered keeps nothing', async () => {
     const cli = await page('docs/cli.md')
     for (const sentence of [
-      'At a terminal, after all of these lines, `start` lists the coding agents that it finds on this computer: Claude Code, Codex CLI and Kiro CLI, in that order. Under each agent it shows the Superglass skill and the Superglass tools (MCP), each with `ok` if it is there, a number if `start` can set it up, or `--` and the reason if it cannot. Every line with a number says what a yes writes and gives the whole path.',
-      'Type `y` and Enter to set up everything with a number, or type the numbers you want and Enter. Enter alone or `n` sets up nothing. Any other line sets up nothing and keeps nothing. One line for each thing you picked says what was written, or why nothing was.',
+      'At a terminal, after all of these lines, `start` lists the coding agents that it finds on this computer: Claude Code, Codex CLI and Kiro CLI, in that order. Under each agent it shows the Superglass skill and the Superglass tools (MCP), each with `ok` if it is there, a number if `start` can set it up, or `--` and the reason if it cannot. Every line with a number says what a yes writes or runs and gives the whole path.',
+      'Type `y` and Enter to set up everything with a number, or type the numbers you want and Enter. Enter alone or `n` sets up nothing. Any other line sets up nothing and keeps nothing. One line for each thing you picked says what was done, or why nothing was.',
       'What you leave out is kept in `~/.superglass/settings.json` and is not offered again: the numbers you did not type, or every number after Enter alone or `n`. One line names the command that shows the whole list again: `superglass start --ask`. It gives a number to everything that can be set up, also to what you said no to. What you pick there is no longer kept as a no. Where it cannot write that file, the list comes again at the next start. A list that nobody answered is not a no: after Ctrl+D or a closed terminal nothing is kept, and the list comes again at the next start. The list comes only while something has a number. Where no browser was opened, one line above the question gives the address of the app.',
       'Where `start` shows the list below, the first lines of the list say this instead.',
       '`--no-connect` skips the offer for that run, and wins where both are given. `--ask` changes nothing through a pipe, with `--connect`, with `--no-connect` or with `--json`.',
@@ -1493,7 +1495,7 @@ describe('the pages on the tools for Kiro CLI and Codex CLI', () => {
     ]) {
       expect(cli).toContain(sentence)
     }
-    expect(await page('SECURITY.md')).toContain('It holds one line for each thing you said no to when `start` offered it (the skill of an agent, the tools of an agent), so that you are not asked for that thing again, and nothing else. A question that nobody answered (Ctrl+D, a closed terminal) is not kept as a no. `superglass start --ask` lists the things you said no to again, and what you pick there is taken out of the file.')
+    expect(await page('SECURITY.md')).toContain('It holds one line for each thing you said no to when `start` offered it (the skill of an agent, the tools of an agent), so that you are not asked for that thing again; one line where Claude Code added the tools or said that it already has a server under their name; and nothing else. A question that nobody answered (Ctrl+D, a closed terminal) is not kept as a no. `superglass start --ask` lists the things you said no to again, and what you pick there is taken out of the file.')
     expect(await page('README.md')).toContain('At a terminal, `superglass start` lists the agents it finds on your computer with what it can set up for each, the skill and the tools (MCP): type `y`, or the numbers you want.')
     const help = (await arch3d(root, ['start', '--help'])).out.replace(/\s+/g, ' ')
     expect(help).toContain('Where Claude Code, Codex CLI or Kiro CLI is on this computer, "start" then lists them at a terminal. Under each agent stand the Superglass skill and the Superglass tools (MCP), each with "ok" if it is there, a number if "start" can set it up, or "--" and the reason if it cannot.')

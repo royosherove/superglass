@@ -64,6 +64,7 @@ no more, and it starts no other program.
 | `superglass start` | The server, as a background process of its own. |
 | A command that opens the app (`superglass start`, `superglass open`, `superglass serve --open`), and the MCP tool `open_in_browser` | Your system's opener for the browser (`open`, `xdg-open` or `cmd /c start`), with a web address and nothing else. It is handed the environment without the variables that end as a key does or that a built-in agent's recipe lists. |
 | The page, `superglass start` or `superglass doctor` asks which agents are installed | `<program> --version` for each of `claude`, `kiro-cli`, `codex` and `gemini` that is found, and `kiro-cli whoami`. Each has five seconds. Both are asked with the server's environment without the keys in it and without the marks of another agent session (below), and where an agent's own key is set the server does not ask who is signed in. A program that an `agent.json` names is asked the same way, with the arguments the file gives for its version and for who is signed in. |
+| `superglass start`, when you pick the tools (MCP) of Claude Code from its list | Claude Code, once, to add the Superglass tools for every folder: `claude mcp add` with `--scope user`, in your home folder. Start finds it on the `PATH` of your terminal. It gets no input and has 30 seconds. It is handed the environment without the variables that end as a key does or that a built-in agent's recipe lists, and without the marks of another agent session. Start shows nothing of what it prints. With `--connect` or with no terminal it is not started. |
 | Each chat message, the questions of `superglass agent bench`, and the one message of `superglass describe` | The agent program you chose: Claude Code, unless you chose another. |
 | While the agent works | The agent program starts the Superglass MCP server (`node`), which talks to the local API. On Windows, `taskkill` ends the agent's processes when a message stops, and is handed the same environment as the opener. |
 | The folder button of the chat ("Choose a folder…") | The folder dialog of your own computer: `osascript` on macOS, `powershell` with one fixed script on Windows, `zenity` or `kdialog` elsewhere. It is handed the same environment as the opener. |
@@ -74,8 +75,9 @@ no more, and it starts no other program.
 The agent's program gets the server's environment without the keys in it and without the marks of another
 agent session. A server that was started from inside a session of an agent program (a terminal that the
 agent opened, a task that it ran) holds the variables by which that program knows a session of its own;
-the agent of the chat and the list's checks are started without them, and a recipe that sets one in its own
-`env` is followed (docs/agent.md, "Adding a harness", names each). The opener, `taskkill`, the folder dialog
+the agent of the chat, the list's checks and the command of Claude Code that `superglass start` runs are
+started without them, and a recipe that sets one in its own `env` is followed (docs/agent.md,
+"Adding a harness", names each). The opener, `taskkill`, the folder dialog
 and an export's browser are no agent's program and are handed them. A variable whose name ends in
 `_API_KEY`, `_TOKEN` or `_SECRET`, or that an agent's recipe lists as its own, is handed only to the program
 of a recipe that lists it: `ANTHROPIC_API_KEY`, set in the terminal that started Superglass, is handed to Claude
@@ -192,7 +194,8 @@ folders that were written last.
 
 **Your home folder.** `superglass start` keeps one small file there, `.superglass/settings.json`. It holds
 one line for each thing you said no to when `start` offered it (the skill of an agent, the tools of an
-agent), so that you are not asked for that thing again, and nothing else. A question that nobody answered
+agent), so that you are not asked for that thing again; one line where Claude Code added the tools or said
+that it already has a server under their name; and nothing else. A question that nobody answered
 (Ctrl+D, a closed terminal) is not kept as a
 no.
 `superglass start --ask` lists the things you said no to again, and what you pick there is taken out of the
@@ -221,7 +224,7 @@ the server says nothing of its tools. Its skill is still offered, in `~/.kiro/sk
 Where no home folder is known (`HOME` is empty or is not a full path), `start` and the server look at none
 of these files and folders of an agent, and `start` writes none.
 In your home, `start` writes nothing else: the small file above, the skill, and that one entry. It reads and
-writes nothing of Claude Code's settings.
+writes nothing of Claude Code's settings. Claude Code writes them itself, when `start` runs its command.
 
 **Only when you type the command.** A command writes the file or the folder you name in it
 (`superglass export --out <file>`, `superglass scaffold --out <folder>`,

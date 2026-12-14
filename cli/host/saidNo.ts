@@ -2,7 +2,7 @@ import { constants, lstatSync, mkdirSync, readFileSync, renameSync, writeFileSyn
 import type { Stats } from 'node:fs'
 import path from 'node:path'
 import { SKILL_AGENTS } from '../../src/api/connect'
-import type { McpFileAgent, SkillAgent } from '../../src/api/connect'
+import type { SkillAgent } from '../../src/api/connect'
 import { TECH } from '../../src/name.mjs'
 import { isHome } from '../io'
 import { own } from '../mcpFile'
@@ -12,11 +12,20 @@ import { NOTE_MOST } from './found'
  * The no that a person typed at a question of `start`, kept for that person and not for a workspace: one small
  * file of the app in their home, a JSON object in which each piece of the app has a key of its own. A yes
  * keeps nothing here: what stands on the disk says it, and a no that was kept for the thing is taken away.
+ * One yes is kept all the same, under a key of its own: how the command of Claude Code that adds its tools
+ * ended, where it said that it added them or that it has a server of that name already. `start` reads nothing
+ * of Claude Code's settings, so nothing on the disk says it.
  * `start` never fails by this file. Where no home folder is known, nothing is read and nothing is written.
  */
 
-/** A thing that `start` offers and that a no is kept for: the skill for one agent, or the tools of one agent that is asked for them. */
-export type Question = { skill: SkillAgent } | { tools: McpFileAgent }
+/** A thing that `start` offers and that a no is kept for: the skill for one agent, or the tools of one agent. */
+export type Question = { skill: SkillAgent } | { tools: SkillAgent }
+
+/** What Claude Code said when its own command was run for the tools: that it added them, or that it has a server of that name already, of which nothing more is known. */
+export type OfClaude = 'added' | 'alreadyThere'
+
+/** The key of that in the file, beside `declined`. */
+const CLAUDE_TOOLS = 'claudeTools'
 
 /** The key of this piece in the file: an object with a `true` under the key of each thing that was answered with a no. */
 const DECLINED = 'declined'
@@ -99,28 +108,52 @@ function turned(declined: Record<string, unknown>, keep: readonly Question[], ta
 export function changeNoes(home: string, keep: readonly Question[], take: readonly Question[]): boolean {
   if (!isHome(home)) return false
   const file = settingsFile(home)
-  const folder = path.dirname(file)
   const stands = settingsRead(file)
   const declined = stands?.held[DECLINED]
   const before = isObject(declined) ? declined : {}
   const next = turned(before, keep, take)
   const kept = keep.every((question) => holds(before, question))
   if (JSON.stringify(next) === JSON.stringify(before)) return kept
+  return written(file, stands, DECLINED, next) || kept
+}
+
+/**
+ * Writes the file whole with `value` under `key` and every other key as it `stands`, as a new file that takes
+ * the place of the old one, and says whether it did. Not written: a file that is there and is not the app's own
+ * to write, and a home that cannot be written.
+ */
+function written(file: string, stands: ReturnType<typeof settingsRead>, key: string, value: unknown): boolean {
+  const folder = path.dirname(file)
   try {
     if (at(folder) === undefined) mkdirSync(folder)
     // Written is the app's own file that the person may write, or a new file in a plain folder of their own.
-    if (stands === null ? at(file) !== undefined || !plain(at(folder), 'isDirectory') : !stands.writable) return kept
+    if (stands === null ? at(file) !== undefined || !plain(at(folder), 'isDirectory') : !stands.writable) return false
     const fresh = `${file}.${process.pid}.new`
-    writeFileSync(fresh, `${JSON.stringify({ ...stands?.held, [DECLINED]: next }, null, 2)}\n`, { flag: 'wx', mode: 0o600 })
+    writeFileSync(fresh, `${JSON.stringify({ ...stands?.held, [key]: value }, null, 2)}\n`, { flag: 'wx', mode: 0o600 })
     renameSync(fresh, file)
     return true
   } catch {
     // A home that cannot be written: what stood there stands.
-    return kept
+    return false
   }
 }
 
 /** Keeps a no to each of these things by one write, and says whether they are kept: all of them, or none. A no that stands is never taken away here. */
 export function keepNo(home: string, ...questions: [Question, ...Question[]]): boolean {
   return changeNoes(home, questions, [])
+}
+
+/** What an earlier start kept of the tools of Claude Code; nothing where none did, and for any other value under the key. */
+export function keptOfClaude(home: string): OfClaude | undefined {
+  if (!isHome(home)) return undefined
+  const kept = settingsRead(settingsFile(home))?.held[CLAUDE_TOOLS]
+  return kept === 'added' || kept === 'alreadyThere' ? kept : undefined
+}
+
+/** Keeps what Claude Code said, by one write as a no is written, and says whether it is kept: every other key of the file stays, and a file that is not the app's own to write is left as it is. Nothing is written where it stands there already. */
+export function keepOfClaude(home: string, said: OfClaude): boolean {
+  if (!isHome(home)) return false
+  const file = settingsFile(home)
+  const stands = settingsRead(file)
+  return stands?.held[CLAUDE_TOOLS] === said || written(file, stands, CLAUDE_TOOLS, said)
 }

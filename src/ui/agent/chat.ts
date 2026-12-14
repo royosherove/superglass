@@ -94,7 +94,8 @@ export interface Chat {
   said?: AppLine[]
   /**
    * The folder this page sent with the chat's last turn that the server took, as written; null for none. Left out
-   * where the page does not know: a chat that was brought back after a reload, or taken up from History.
+   * where the page does not know: a chat that was brought back after a reload, taken up from History or only
+   * followed, until the server takes a message of this page in it.
    */
   folder?: string | null
 }
@@ -121,24 +122,20 @@ export function appSaid(chat: Chat, text: string, byPerson = false, after = chat
 /**
  * The server took the turn `key`, which this page sent with the folder `sent` (as written; null for none). Where
  * that is another folder than the chat's last, a line of the app's own says so above the turn's message: the
- * agent works there from this message on, and, in a chat the server had a turn of already, is told the last part
- * of the chat again. A chat's first turn with no folder says nothing, and neither does the first turn after the
- * page lost track of the chat's folder (a reload, a chat taken up). Never before the server took the turn:
- * nothing is said of a folder as a fact until then.
+ * agent works there from this message on, and is told the last part of the chat again. Where the page does not
+ * know the chat's last folder (a chat's first turn, the first after a reload or in a chat taken up, turns that
+ * were only followed), a folder is said plainly and no folder says nothing: whether the agent is told the chat
+ * again is the server's to know there. Never before the server took the turn: nothing is said of a folder as a
+ * fact until then.
  */
 export function tookFolder(chat: Chat, key: string, sent: string | null): Chat {
   const index = chat.turns.findIndex((turn) => turn.key === key)
   if (index < 0) return chat
-  // A message the server refused stands in the conversation and was never a turn of the chat's: it has no name of
-  // the server's and failed. (A turn whose name was taken back when the server was started again did not fail so.)
-  const earlier = chat.folder !== undefined || chat.turns.slice(0, index).some((turn) => turn.id !== null || turn.status !== 'failed')
-  const known = chat.folder !== undefined || !earlier
-  const moved = known && sent !== (chat.folder ?? null)
-  if (!moved) return { ...chat, folder: sent }
+  if (sent === (chat.folder ?? null)) return { ...chat, folder: sent }
   if (sent === null) return { ...appSaid(chat, WORKS_IN_NONE, false, index), folder: sent }
   // A long path is cut in its middle for the eyes (three lines of it do not fit under the header of a low
   // window with a question and its answer), and the line is kept whole beside it.
-  const say = earlier ? worksInAnother : worksIn
+  const say = chat.folder === undefined ? worksIn : worksInAnother
   const line = say(folderInBrief(sent))
   const whole = say(sent)
   return { ...appSaid(chat, line, false, index, whole === line ? undefined : whole), folder: sent }

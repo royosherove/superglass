@@ -15,6 +15,7 @@ import { catalogue, OP_NAMES } from '../src/api'
 import { EXTENSION_TOOLS } from '../src/api/extensions'
 import { variableNames } from '../src/api/variables.mjs'
 import { packFacts, setFacts } from '../src/model/packFacts'
+import { fontsOfDeck } from '../src/testing/deckFonts'
 import { TECH } from '../src/name.mjs'
 import { Backend, workspaceFolder } from './backend'
 import { createMcpServer, EXPORT_NOT_AS_INSTRUCTIONS, EXPORT_NOT_THROUGH_A_LINK, EXPORT_NOT_THROUGH_A_LINK_AT_EXPORTS, EXPORT_NOT_THROUGH_A_LINK_AT_ITS_FILE, EXPORT_NOT_UNDER_A_DOT, EXPORT_ONLY_TO_A_PLAIN_FILE, exportPath, INSTRUCTIONS, layerOps, refuseAgentInstructions } from './server'
@@ -519,6 +520,14 @@ describe('reading, exporting and opening', () => {
     const json = await call('export_diagram', { id: 'agent-flow', format: 'json', path: path.join(dir, 'copies', 'copy.json') })
     expect(json.text).toContain(path.join(dir, 'copies', 'copy.json.superglass.json'))
     expect((await call('export_diagram', { id: 'agent-flow', format: 'svg', options: { diagram: 'g9' } })).isError).toBe(true)
+  })
+
+  it('export_diagram sets a deck in the font that its options name', async () => {
+    await call('export_diagram', { id: 'agent-flow', format: 'pptx', path: 'decks/calibri', options: { fontFace: 'Calibri' } })
+    const fonts = await fontsOfDeck(await readFile(path.join(dir, 'decks', 'calibri.pptx')))
+    expect(fonts.theme).toEqual(['Calibri', 'Calibri'])
+    expect(fonts.runs).toContain('Calibri')
+    expect(fonts.whole).not.toContain('Arial Narrow')
   })
 
   it('export_diagram answers such a path with one sentence, writes nothing, and docs/mcp.md quotes each such sentence', async () => {

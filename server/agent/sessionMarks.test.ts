@@ -52,6 +52,7 @@ const LISTED = [
   'CLAUDE_RUNNER_START_FOLDER',
   'CLAUDE_PROJECT_DIR',
   'CLAUDE_BG_*',
+  'AI_AGENT',
   'INIT_CWD',
   'OLDPWD',
 ]
@@ -71,7 +72,7 @@ const SET_UP = {
   AWS_PROFILE: 'work',
 }
 /** Names that read like a mark and are none: each is held to the letter. */
-const NEAR = ['CLAUDE_BG', 'CLAUDECODE_THEME', 'MY_CLAUDECODE', 'claudecode', 'CLAUDE_PROJECT_DIRS', 'CLAUDE_CODE_SESSION', 'CLAUDE_PIDS', 'PWD', 'INIT_CWD_WAS']
+const NEAR = ['CLAUDE_BG', 'CLAUDECODE_THEME', 'MY_CLAUDECODE', 'claudecode', 'CLAUDE_PROJECT_DIRS', 'CLAUDE_CODE_SESSION', 'CLAUDE_PIDS', 'PWD', 'INIT_CWD_WAS', 'AI_AGENTS', 'MY_AI_AGENT', 'ai_agent']
 
 const recipes = builtinHarnesses()
 const ofAFile: HarnessRecipe = { id: 'mine', name: 'Mine', program: 'mine', args: ['{prompt}'], output: 'text' }
@@ -271,6 +272,7 @@ describe('what the pages say of the marks of an agent session', () => {
 
   it('docs/agent.md says the rule, names every entry of the list in its order and no other name, and says where the list stands', async () => {
     const page = await read('docs/agent.md')
+    expect(page).toContain('`AI_AGENT`, which a session of an agent sets under a name of no product,')
     expect(page).toContain("Everything else of the server's environment reaches every agent's program, a login, a proxy and a cloud role among it, but for the marks of another agent session.")
     const said = between(page, 'a program that the server starts for an agent is handed none of them:', 'The list is closed, and it stands in `server/agent/sessionMarks.ts`.')
     // An entry that stands for a beginning is written as that beginning, after the words that say so.
@@ -286,6 +288,8 @@ describe('what the pages say of the marks of an agent session', () => {
     expect(page).toContain("A recipe that sets one of the listed names in its own `env` is followed: its program is handed the recipe's value.")
     expect(page).toContain('On macOS and Linux the program of a turn is also told where it stands: its `PWD` names the folder it is started in and it has no `OLDPWD`, and a recipe that sets `PWD` or `OLDPWD` in its `env` is not followed there.')
     expect(page).toContain("The list's two checks, a program's version and who is signed in, are handed no key and no mark of another agent session, and are started where the server runs, with the server's own `PWD`;")
+    expect(page).toContain("The command of Claude Code that `superglass start` runs from its list (`claude mcp add`) is handed the environment without the variables that end as a key does or that a built-in agent's recipe lists, and without the marks of another agent session; what is no key to that rule reaches it as it reaches the checks.")
+    expect(page).not.toContain('(`claude mcp add`) is handed no key')
     expect(page).not.toContain('is the one variable that is set anew')
   })
 
@@ -293,7 +297,7 @@ describe('what the pages say of the marks of an agent session', () => {
     const page = await read('SECURITY.md')
     expect(page).toContain("The agent's program gets the server's environment without the keys in it and without the marks of another agent session.")
     expect(page).toContain("Both are asked with the server's environment without the keys in it and without the marks of another agent session (below)")
-    expect(page).toContain("the agent of the chat and the list's checks are started without them, and a recipe that sets one in its own `env` is followed")
+    expect(page).toContain("the agent of the chat, the list's checks and the command of Claude Code that `superglass start` runs are started without them, and a recipe that sets one in its own `env` is followed")
     expect(page).toContain("The opener, `taskkill`, the folder dialog and an export's browser are no agent's program and are handed them.")
   })
 })

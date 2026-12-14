@@ -9,6 +9,7 @@
  *
  * The list is closed, and it is a list of marks of a session, not of the names of a product: what sets an
  * agent's program up passes as it always did (`CLAUDE_CONFIG_DIR`, `CLAUDE_CODE_USE_BEDROCK`, `CLAUDE_EFFORT`).
+ * `AI_AGENT` is a mark too, under a name of no product: a session of an agent sets it in what it starts.
  * Its last two names are folder variables of other tools: each names a folder the server stood in.
  * A recipe that sets one of these names in its own `env` hands it on: the recipe is laid after this.
  *
@@ -30,6 +31,7 @@ export const SESSION_MARKS = [
   'CLAUDE_RUNNER_START_FOLDER',
   'CLAUDE_PROJECT_DIR',
   'CLAUDE_BG_*',
+  'AI_AGENT',
   'INIT_CWD',
   'OLDPWD',
 ] as const

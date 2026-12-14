@@ -23,7 +23,7 @@ import { listed } from './testkit'
 const CAME_LATER: ReadonlySet<string> = new Set(MAKER_SHAPES.map((shape) => shape.id))
 const cameLater = (command: Command): boolean => CAME_LATER.has(command.id.replace('insert.concept.', ''))
 
-/** A list on the whole registry for each typing: the time of a test is not the measure here. */
+/** A list on the whole registry for each typing: the time of a test is not the measure here. The longest file of these walks, ./makerPacksLeads.test.ts, takes between three and four minutes alone. */
 export const AS_LONG_AS_IT_TAKES = 900_000
 
 /** Every beginning of what is said, from its first letter to the whole, as a person types it: in small letters, with no blank at the end. */
@@ -50,6 +50,19 @@ export function leadsTo(commands: readonly Command[], typed: string, toAddAShape
   return { first: rows[0]?.command, to: led?.scattered ? undefined : led?.command }
 }
 
+/**
+ * What each typing leads to in the list as it is now, kept for as long as a test file runs: a walk asks for it once for each set of new shapes, and it is
+ * the same for every set. Kept by what makes a list: the interface, the state, the door, how many commands the list offers, and the typing.
+ */
+const KEPT = new Map<string, Command | undefined>()
+
+/** What a typing leads to in the list as it is now, in the interface chosen and the state entered: the list is made only where nothing is kept. */
+export function leadsNow(now: readonly Command[], typed: string, shell: Shell, state: ListState, toAddAShape: boolean): Command | undefined {
+  const key = JSON.stringify([shell, state, toAddAShape, now.length, typed])
+  if (!KEPT.has(key)) KEPT.set(key, leadsTo(now, typed, toAddAShape).to)
+  return KEPT.get(key)
+}
+
 /** The typings that lead to a new shape in the list of commands where another row led before it came, each with what led. */
 export function ledElsewhere(typings: readonly string[], isNew: (command: Command) => boolean, shell: Shell, state: ListState, toAddAShape: boolean, cameAfter = cameLater): string[] {
   chooseShell(shell)
@@ -57,7 +70,7 @@ export function ledElsewhere(typings: readonly string[], isNew: (command: Comman
   const now = offered()
   const before = now.filter((command) => !isNew(command) && !cameAfter(command))
   return typings.flatMap((typed) => {
-    const leads = leadsTo(now, typed, toAddAShape).to
+    const leads = leadsNow(now, typed, shell, state, toAddAShape)
     if (leads === undefined || !isNew(leads)) return []
     const was = leadsTo(before, typed, toAddAShape)
     // After “/” a shape whose name was begun takes the row from a command, as every shape does (`aShapeBegunLeads` of ./order.ts).

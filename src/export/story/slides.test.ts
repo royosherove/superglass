@@ -8,6 +8,7 @@ import { buildStoryboard } from '../../factory/story'
 import type { Storyboard, StoryFrame } from '../../factory/story'
 import type { StoryPicture } from '../../factory/story/storyboard'
 import { TONE_COLORS } from '../../model/factory'
+import { fontsOfDeck, LEFT_BY_A_VALUE, NO_FONT_NAMES } from '../../testing/deckFonts'
 import type { FlatLabel, FlatRaster } from '../flat/types'
 import { PDF_MIME } from '../pdf'
 import { PPTX_MIME } from '../pptx'
@@ -279,6 +280,20 @@ describe('buildStoryPptx', () => {
     for (const xml of [...slides, ...notes]) wellFormed(xml)
     expect(await zip.file('ppt/presentation.xml')!.async('string')).toContain('<p:sldSz cx="12192000" cy="6858000"')
     expect(await zip.file('docProps/core.xml')!.async('string')).toContain(`<dc:title>${board.name}</dc:title>`)
+  })
+
+  it('names the font that was asked for in every run of text and in its theme', async () => {
+    const deck = await fontsOfDeck(await buildStoryPptx(board, picturesFor(board), { fontFace: ' Calibri ' }))
+    expect(new Set(deck.runs)).toEqual(new Set(['Calibri']))
+    expect(deck.theme).toEqual(['Calibri', 'Calibri'])
+    expect(deck.whole).not.toContain('Arial Narrow')
+  })
+
+  it.each(NO_FONT_NAMES)('is set in Arial Narrow where the font asked for is %s, and holds nothing of it', async (_what, value) => {
+    const deck = await fontsOfDeck(await buildStoryPptx(board, picturesFor(board), { fontFace: value as string }))
+    expect(new Set(deck.runs)).toEqual(new Set(['Arial Narrow']))
+    expect(deck.theme).toEqual(['Arial Narrow', 'Arial Narrow'])
+    expect(deck.whole).not.toContain(LEFT_BY_A_VALUE)
   })
 
   it('has on every slide the frame as text that can be edited: its number, its title, its caption and its facts', async () => {

@@ -6,7 +6,7 @@ import type { ArchDocument, EdgeEnd, ID, Vec2, Vec3 } from '../../model/types'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { routeWith } from '../../ui/connectors/handling/loops'
-import { bridge, worldToScreen } from '../bridge'
+import { bridge } from '../bridge'
 import { endCarry, landCarried } from '../interaction/carry'
 import { rayToPolyline } from '../interaction/pick'
 import { takesEndFrom } from '../interaction/takesEnd'
@@ -23,7 +23,7 @@ import type { Landing } from './dropTarget'
 import { useHandleState } from './handleStore'
 import type { BendInHand } from './handleStore'
 import { PLANE_BLIND_SINE } from './metrics'
-import { pixelScale, planePoint, rayAt, snapStep } from './pointer'
+import { heldAt, HOME_PX, pixelScale, planePoint, rayAt, snapStep } from './pointer'
 import { sightLine } from './screenSpace'
 import {
   allOnLine,
@@ -66,12 +66,8 @@ export const HANDLING_SAYS = {
 
 /* -------------------------------------------------------------------- ends */
 
-/** Back within this many pixels of where its handle was picked up, an end is where it was. */
-const HOME_PX = 2
 /** An end put back this close to its old place on its shape (world units) is drawn where it was: no change. */
 const SAME_SPOT = 0.5
-/** A press further than this from the handle it takes hold of is not on it: the end then follows the pointer. */
-const MAX_GRAB_PX = 24
 
 /** Where one end of a connector's line is right now, as it is routed in the document as it stands. */
 function lineEnd(edgeId: ID, end: 'source' | 'target'): Vec3 | null {
@@ -138,12 +134,7 @@ export function startEndDrag(e: ThreeEvent<PointerEvent>, edgeId: ID, end: 'sour
   // dive) and shapes that "show only" has taken off the stage are not there at all: the end goes through them
   // to whatever is behind, so it can be dropped on the layer the camera has dived to.
 
-  // The handle is taken hold of anywhere within its reach, and it is the handle that is put somewhere: the
-  // pointer keeps its place on it, so the end does not jump to the pointer when the drag starts.
-  const handle = worldToScreen(pickedUpAt)
-  const off = handle && !handle.behind ? { x: handle.x - e.clientX, y: handle.y - e.clientY } : { x: 0, y: 0 }
-  const grab = Math.hypot(off.x, off.y) <= MAX_GRAB_PX ? off : { x: 0, y: 0 }
-  const home = { x: e.clientX + grab.x, y: e.clientY + grab.y }
+  const { home, put } = heldAt(e, pickedUpAt)
 
   // The place the end has on its shape, on the layer plane: put back there it has not moved.
   const spot: Vec2 =
@@ -192,15 +183,12 @@ export function startEndDrag(e: ThreeEvent<PointerEvent>, edgeId: ID, end: 'sour
     gesture: 'move',
     cursor: 'grabbing',
     update: (input) => {
-      const x = input.clientX + grab.x
-      const y = input.clientY + grab.y
+      const { x, y, back } = put(input)
       const ray = rayAt(x, y)
       if (!ray) return
       const now = useDoc.getState().doc
       const accept = takesEndFrom(now, otherId)
       let found: Landing | null = null
-      // Back where it was picked up, the end is where it was: nobody puts a handle down on the very same pixel.
-      const back = Math.hypot(x - home.x, y - home.y) <= HOME_PX
       if (back) {
         endCarry()
       } else {

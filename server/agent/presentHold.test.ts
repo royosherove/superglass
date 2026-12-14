@@ -1,8 +1,9 @@
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { STYLE_FILE } from '../../src/api/agentStyle'
 import { TECH } from '../../src/name.mjs'
 import { startServer } from '../app'
 import type { RunningServer } from '../app'
@@ -122,6 +123,17 @@ describe('the view route, asked by the agent of a chat', () => {
     expect(own.status, JSON.stringify(own.body)).toBe(200)
     for (const free of [{ slide: 'next' }, { present: false }]) expect((await asAgent('elsewhere', free, 'other')).status, JSON.stringify(free)).toBe(200)
     await turnEnds('elsewhere')
+  })
+
+  it('a chat about a tutorial starts no presentation and changes no style guide: both are held to a chat about a drawing', async () => {
+    const started = await call('POST', '/api/agent/chats/lesson/turns', { tutorial: { lines: ['The tutorial "First steps".'] }, message: 'Change the style guide, then walk me through it. fake:slow', harness: 'fake' })
+    expect(started.status, JSON.stringify(started.body)).toBe(202)
+    const present = await asAgent('lesson', { present: true })
+    expect([present.status, present.body.error]).toEqual([403, NOT_STARTED])
+    const style = await call('PUT', '/api/agent/style', { text: 'Blue for stores.', chat: 'lesson' })
+    expect([style.status, style.body.code]).toEqual([403, 'style-not-asked'])
+    expect(await readFile(path.join(root, 'diagrams', STYLE_FILE), 'utf8').catch(() => null)).toBeNull()
+    await turnEnds('lesson')
   })
 
   it('never holds a slide that is turned or a presentation that is ended, nor a program that names no chat', async () => {

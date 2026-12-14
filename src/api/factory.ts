@@ -24,7 +24,7 @@ import { closest, isRecord, show, showSome } from './fields'
 import { phaseMeant } from './phases'
 import { PHASE_NOT_KEPT, runOfPhaseSaid } from './roadmapText'
 import { describeFactory, describeRun, describeScenario, factoryProblems, fixOps, kindList, LINK_ROLE_WORDS, scenarioFindings, stripWords, waitingLines } from './factoryText'
-import { quoted, sayShape, textSaid } from './labelSaid'
+import { quoted, sayShape, textSaid, withShapesSaid } from './labelSaid'
 import type { LucksReport } from './lucks'
 import { moviesNamed, moviesTold } from './movieTold'
 import type { MovieTold } from './movieTold'
@@ -829,8 +829,8 @@ function aboutScenario(findings: ReturnType<typeof scenarioFindings>): string {
 function asSaid(doc: ArchDocument, graph: FactoryGraph, scenario: Scenario): [FactoryGraph, Scenario] {
   // Only a shape that the drawing holds with an empty name is left as it is said today (by its kind): any other is quoted.
   const unnamed = (diagram: string | null, node: string): boolean => (diagram === null ? doc.nodes : doc.diagrams?.[diagram]?.nodes)?.[node]?.label.trim() === ''
-  const stations = new Map([...graph.stations].map(([id, station]) => [id, unnamed(station.diagram, station.nodeId) ? station : { ...station, label: sayShape(station) }]))
-  return [{ ...graph, stations }, scenario.name.trim() ? { ...scenario, name: quoted(scenario.name) } : scenario]
+  const named = withShapesSaid(graph, (station) => (unnamed(station.diagram, station.nodeId) ? station.label : sayShape(station)))
+  return [named, scenario.name.trim() ? { ...scenario, name: quoted(scenario.name) } : scenario]
 }
 
 /**

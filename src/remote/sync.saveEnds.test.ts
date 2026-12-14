@@ -1,11 +1,14 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { borrowDocument } from '../export/capture'
 import { createDocument } from '../model/defaults'
 import { sameDrawing, withStageGaps } from '../model/stageGaps'
 import { storeys } from '../model/testing/drawing'
+import type { ArchDocument } from '../model/types'
+import { serializeDocument } from '../model/validate'
 import { NAME } from '../name.mjs'
 import { isHeldByWorkspace } from '../persistence/replace'
-import { useDoc } from '../store/docStore'
+import { stillOnStage, useDoc } from '../store/docStore'
 import { useUI } from '../store/uiStore'
 import { useRemote } from './status'
 import { disconnectFromWorkspace, openWorkspaceDiagram } from './sync'
@@ -460,4 +463,162 @@ describe('every end of a save, against a step back to the drawing that the file 
     expect(other).toEqual([])
     expect(Object.keys(PLACES)).toHaveLength(ENDINGS.length * MOMENTS.length * BACKS.length * NEXTS.length)
   }, 120_000)
+})
+
+describe('a save that is made as the tab goes out of sight', () => {
+  const TEN_SECONDS = 10_000
+  const tick = (ms: number): Promise<unknown> => vi.advanceTimersByTimeAsync(ms)
+  const store = () => useDoc.getState()
+  const written = (doc: ArchDocument): string => serializeDocument(doc)
+
+  /** The two ways in which a browser says that the tab goes out of sight. */
+  const LEAVES: Record<string, () => void> = {
+    'the page is left': () => void window.dispatchEvent(new Event('pagehide')),
+    'the tab is hidden': () => {
+      const hidden = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden')
+      document.dispatchEvent(new Event('visibilitychange'))
+      hidden.mockRestore()
+    },
+  }
+  const WAYS = Object.keys(LEAVES)
+
+  beforeEach(() => {
+    vi.useFakeTimers()
+  })
+  afterEach(() => {
+    disconnectFromWorkspace()
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+  })
+
+  /**
+   * A linked diagram, with an edit of the person's that is not sent yet where `edited`. An export takes the stage
+   * and lays another background on the drawing, as a picture does. The tab goes out of sight `times` times, and
+   * before each time after the first the export spreads the layers further, as a clip does from frame to frame.
+   * Then the export hands the drawing back. What is told: under the export, the saves that the workspace took and
+   * whether its file holds the drawing as the export found it; right after the hand-back, whether the stage holds
+   * the found document with the steps of Undo that it had, and whether the unsaved mark is off over a file that
+   * holds another drawing; and once things are quiet, where the link, the mark and the file stand.
+   */
+  async function exported(edited: boolean, times: number, leave: () => void) {
+    const server = workspace({ checkout: storeys() })
+    expect(await openWorkspaceDiagram('checkout')).toBe(true)
+    if (edited) store().renameDocument('Mine')
+    const found = store().doc
+    const steps = store().past
+    const { background, layerSpacing } = found.settings
+    const fileHolds = (doc: ArchDocument): boolean => written(server.holds('checkout')!) === written(doc)
+    const asItWas = (): boolean => stillOnStage(found) && store().past.length === steps.length && store().past.every((step, at) => step === steps[at])
+    let under: { saves: number; fileAsFound: boolean }
+    useUI.getState().setExporting(true)
+    const loan = borrowDocument((draft) => {
+      draft.settings.background = background
+      draft.settings.layerSpacing = layerSpacing
+    })
+    try {
+      loan.change((draft) => {
+        draft.settings.background = '#ffffff'
+      })
+      for (let time = 0; time < times; time++) {
+        if (time > 0) {
+          loan.change((draft) => {
+            draft.settings.layerSpacing += 40
+          })
+        }
+        leave()
+        await tick(50)
+      }
+      under = { saves: server.written.length, fileAsFound: fileHolds(found) }
+    } finally {
+      loan.giveBack()
+      useUI.getState().setExporting(false)
+    }
+    const back = { asItWas: asItWas(), markOffOverAnotherDrawing: !store().dirty && !fileHolds(store().doc) }
+    await tick(TEN_SECONDS)
+    const quiet = { link: useRemote.getState().state, mark: store().dirty, asItWas: asItWas(), fileHoldsStage: fileHolds(store().doc), saves: server.written.length }
+    return { under, back, quiet }
+  }
+
+  describe('while an export has the stage', () => {
+    it.each(WAYS)('sends nothing where the file holds the drawing as the export found it, and nothing once the export has ended: %s', async (way) => {
+      const { under, quiet } = await exported(false, 1, LEAVES[way])
+      expect(under).toEqual({ saves: 0, fileAsFound: true })
+      expect(quiet).toEqual({ link: 'saved', mark: false, asItWas: true, fileHoldsStage: true, saves: 0 })
+    })
+
+    it.each(WAYS)('sends an edit that was not sent yet once, as the export found the drawing, and nothing once the export has ended: %s', async (way) => {
+      const { under, quiet } = await exported(true, 1, LEAVES[way])
+      expect(under).toEqual({ saves: 1, fileAsFound: true })
+      expect(quiet).toEqual({ link: 'saved', mark: false, asItWas: true, fileHoldsStage: true, saves: 1 })
+    })
+
+    it.each(WAYS)('sends no more where the tab goes out of sight twice under one export: %s', async (way) => {
+      for (const edited of [false, true]) {
+        const { under, quiet } = await exported(edited, 2, LEAVES[way])
+        expect(under).toEqual({ saves: edited ? 1 : 0, fileAsFound: true })
+        expect(quiet.saves).toBe(under.saves)
+        disconnectFromWorkspace()
+      }
+    })
+
+    it.each(WAYS)('leaves the stage, the steps of Undo, the unsaved mark and the link as the same export leaves them with the tab in sight: %s', async (way) => {
+      for (const edited of [false, true]) {
+        const inSight = await exported(edited, 0, LEAVES[way])
+        disconnectFromWorkspace()
+        for (const times of [1, 2]) {
+          const { back, quiet } = await exported(edited, times, LEAVES[way])
+          expect(back).toEqual({ asItWas: true, markOffOverAnotherDrawing: false })
+          expect(quiet).toEqual(inSight.quiet)
+          disconnectFromWorkspace()
+        }
+      }
+    })
+  })
+
+  it.each(WAYS)('sends the half move of a drag that is still held, with no export: %s', async (way) => {
+    const server = workspace({ checkout: storeys() })
+    expect(await openWorkspaceDiagram('checkout')).toBe(true)
+    store().begin()
+    store().updateNode('a', { position: { x: 300, z: 0 } })
+    LEAVES[way]()
+    await tick(TEN_SECONDS)
+    expect([server.written, server.holds('checkout')!.nodes.a.position.x]).toEqual([['checkout'], 300])
+    store().commit()
+  })
+
+  describe('while an export that lays nothing on the drawing has the stage and a gesture of the person is held', () => {
+    /** The wait of the link before it sends an edit, and before it asks again about a save that had to wait. */
+    const SAVE_DELAY = 600
+    /** A gesture with one change in it and nothing else waiting: begun before the export, or under it. */
+    const HELD = [
+      { gesture: 'a shape dragged before the export began', under: false, change: () => store().updateNode('a', { position: { x: 300, z: 0 } }) },
+      { gesture: 'a slider of the settings pulled under the export', under: true, change: () => store().updateSettings({ layerSpacing: 200 }) },
+    ]
+    const ROWS = HELD.flatMap((held) => WAYS.map((way) => ({ ...held, way })))
+
+    it.each(ROWS)('sends the change within the usual wait after the gesture has ended, and says saved only then: $gesture, $way', async ({ under, change, way }) => {
+      const server = workspace({ checkout: storeys() })
+      expect(await openWorkspaceDiagram('checkout')).toBe(true)
+      const fileHoldsStage = (): boolean => written(server.holds('checkout')!) === written(store().doc)
+      const told = () => ({ saves: server.written, link: useRemote.getState().state, mark: store().dirty, fileHoldsStage: fileHoldsStage() })
+      let savedSaidOverAnotherDrawingWhileHeld: boolean
+      if (under) useUI.getState().setExporting(true)
+      store().begin()
+      try {
+        change()
+        useUI.getState().setExporting(true)
+        LEAVES[way]()
+        await tick(50)
+        savedSaidOverAnotherDrawingWhileHeld = (useRemote.getState().state === 'saved' || !store().dirty) && !fileHoldsStage()
+      } finally {
+        store().commit()
+        useUI.getState().setExporting(false)
+      }
+      await tick(SAVE_DELAY + 50)
+      const sent = { saves: ['checkout'], link: 'saved', mark: false, fileHoldsStage: true }
+      expect({ savedSaidOverAnotherDrawingWhileHeld, ...told() }).toEqual({ savedSaidOverAnotherDrawingWhileHeld: false, ...sent })
+      await tick(TEN_SECONDS)
+      expect(told()).toEqual(sent)
+    })
+  })
 })

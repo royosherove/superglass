@@ -275,6 +275,7 @@ ${RUN_HELP}
   --layer <layer>        export one layer alone, by name or id
   --option <key=value>   any other export option of docs/api.md, repeatable: --option quality=0.9
                          --option pageSize=a4 --option embedFont=false --option viewport.width=1200
+                         --option fontFace=Calibri (pptx: the font of all text)
 
 ${GLOBAL_HELP}
                          (with --json: { out, format, bytes, mime, renderer })

@@ -763,7 +763,7 @@ const POLLUTING_KEYS = new Set(['__proto__', 'constructor', 'prototype'])
 /** Ids become object keys, React keys and names in exported files, so they stay within a plain, inert alphabet. */
 const USABLE_ID = /^[A-Za-z0-9_.:-]{1,80}$/
 
-function isUsableId(id: string): boolean {
+export function isUsableId(id: string): boolean {
   // Beyond the alphabet: no name that every object already has ("constructor", "toString", "__proto__"…). As a
   // key of the node or edge record it would make a lookup of a missing id find something.
   return USABLE_ID.test(id) && !(id in Object.prototype) && !POLLUTING_KEYS.has(id)

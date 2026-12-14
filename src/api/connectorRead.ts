@@ -1,7 +1,8 @@
-import { askedCall, behindAskedCallSays, MAKES_A_HAND_OFF } from '../factory/advice/askedCall'
+import { askedCall, behindAskedCallSays, idSaid, MAKES_A_HAND_OFF } from '../factory/advice/askedCall'
 import type { FactoryGraph } from '../factory/engine'
 import { KIND_IN_A_SENTENCE } from '../factory/build'
 import type { ArchDocument, DiagramContent, EdgeItem, ID } from '../model/types'
+import { MOST_SHOWN } from './fields'
 import { sayShape } from './labelSaid'
 import type { OpResult } from './ops'
 
@@ -9,7 +10,8 @@ import type { OpResult } from './ops'
  * What the answer of an operation says of a connector that it drew from an agent to a person or a channel, where
  * the app reads that connector as a call: what it is in a run, why, and the field that makes it a hand-off. It
  * is said of the drawing as the batch leaves it: a later operation of the batch may draw the way on from the
- * person, and the connector is then a hand-off of which nothing is said.
+ * person, and the connector is then a hand-off of which nothing is said. A batch that leaves many such connectors
+ * says it whole of the first few and in one short sentence of each later one.
  */
 
 /** A connector that an operation made or changed, noted for the end of its batch. */
@@ -36,17 +38,41 @@ export function readAsSays(content: DiagramContent, edge: EdgeItem): string | nu
 }
 
 /**
- * Adds the sentence to the answers of a batch that is done: once for each connector that still stands where it
- * was noted and is read so, on the answer of the last operation that noted it.
+ * The sentence about one more such connector of a batch that said the whole sentence of as many as a message
+ * names one by one: that it is a call too, the connector on whose answer the reason and the field stand, and how
+ * many such connectors the batch left. It names no shape.
+ */
+function alsoSays(edge: EdgeItem, first: EdgeItem, count: number): string {
+  const { call, flow } = KIND_IN_A_SENTENCE
+  return `Connector ${idSaid(edge.id)} is ${call.one} in a run too, not ${flow.one}, for the reason said of ${idSaid(first.id)}: one of ${count} such connectors in this batch.`
+}
+
+/**
+ * Adds what a connector is read as to the answers of a batch that is done: once for each connector that still
+ * stands where it was noted and is read so, on the answer of the last operation that noted it. In the order of
+ * those answers the first few say the sentence whole (`MOST_SHOWN`), and each later one says the short one,
+ * after the operation's own sentence where it said one.
  */
 export function sayAsRead(doc: ArchDocument, results: OpResult[], noted: readonly ConnectorNoted[]): void {
   const stand = new Set<DiagramContent>([doc, ...Object.values(doc.diagrams ?? {})])
   const last = new Map<EdgeItem, ConnectorNoted>()
-  for (const one of noted) last.set(one.edge, one)
-  for (const { index, content, edge, head } of last.values()) {
+  for (const one of noted) {
+    // A connector that two operations noted is counted where the later one answers.
+    last.delete(one.edge)
+    last.set(one.edge, one)
+  }
+  const such: ConnectorNoted[] = []
+  for (const one of last.values()) {
+    const { index, content, edge, head } = one
     if (!stand.has(content) || content.edges[edge.id] !== edge) continue
-    const said = readAsSays(content, edge)
-    if (said) results[index] = { ...results[index], say: `${results[index].say ?? head} ${said}` }
+    // What it is read as is asked once: by the whole sentence of the first few, and alone of each later one.
+    const whole = such.length < MOST_SHOWN ? readAsSays(content, edge) : null
+    if (whole === null && (such.length < MOST_SHOWN || !askedCall(content, edge))) continue
+    such.push(one)
+    if (whole !== null) results[index] = { ...results[index], say: `${results[index].say ?? head} ${whole}` }
+  }
+  for (const { index, edge } of such.slice(MOST_SHOWN)) {
+    results[index] = { ...results[index], say: [results[index].say, alsoSays(edge, such[0].edge, such.length)].filter(Boolean).join(' ') }
   }
 }
 

@@ -1,6 +1,6 @@
 import type { Vec3 } from '../../model/types'
 import { useDoc } from '../../store/docStore'
-import { bridge, pointerRay, screenToPlane } from '../bridge'
+import { bridge, pointerRay, screenToPlane, worldToScreen } from '../bridge'
 import type { Ray3 } from './axisMath'
 import { worldPerPixel } from './screenSpace'
 
@@ -56,4 +56,32 @@ export function offsetPoint(anchor: Vec3, offset: Vec3): Vec3 {
   if (!root) return anchor
   const scale = worldPerPixel(root.camera, root.size.height, anchor)
   return { x: anchor.x + offset.x * scale, y: anchor.y + offset.y * scale, z: anchor.z + offset.z * scale }
+}
+
+/** Back within this many pixels of where its handle was picked up, an end is where it was. */
+export const HOME_PX = 2
+/** A press further than this from the handle it takes hold of is not on it: the end then follows the pointer. */
+const MAX_GRAB_PX = 24
+
+/**
+ * How the handle on an end is held, for the press that takes hold of it and the place where it was picked up.
+ * The handle is taken hold of anywhere within its reach, and it is the handle that is put somewhere: the
+ * pointer keeps its place on it, so the end does not jump to the pointer when the drag starts. `home`: where the
+ * handle is on the screen at the press. `put`: where it is for a place of the pointer, and whether that is back
+ * where it was picked up, where the end is where it was: nobody puts a handle down on the very same pixel.
+ */
+export function heldAt(
+  press: { clientX: number; clientY: number },
+  pickedUpAt: Vec3,
+): { home: { x: number; y: number }; put: (pointer: { clientX: number; clientY: number }) => { x: number; y: number; back: boolean } } {
+  const handle = worldToScreen(pickedUpAt)
+  const off = handle && !handle.behind ? { x: handle.x - press.clientX, y: handle.y - press.clientY } : { x: 0, y: 0 }
+  const grab = Math.hypot(off.x, off.y) <= MAX_GRAB_PX ? off : { x: 0, y: 0 }
+  const home = { x: press.clientX + grab.x, y: press.clientY + grab.y }
+  const put = (pointer: { clientX: number; clientY: number }): { x: number; y: number; back: boolean } => {
+    const x = pointer.clientX + grab.x
+    const y = pointer.clientY + grab.y
+    return { x, y, back: Math.hypot(x - home.x, y - home.y) <= HOME_PX }
+  }
+  return { home, put }
 }

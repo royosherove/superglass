@@ -2,13 +2,14 @@ import { FACTORY_LENS_IDS, FACTORY_VIEW_IDS } from '../../src/api'
 import { LONGEST_FOUND_ID, show, showId, showSome } from '../../src/api/fields'
 import { noPhasesSaid } from '../../src/api/phasesSaid'
 import { droppedSaid, factoryAsked, FLOW_VERBS, isAddedViewId, matchedSaid, MOST_SLIDE, PAN_WAYS, presentsAlone, readSlide, refusedSaid, SHAPE_IS_FIELDS, SLIDE_WORDS, toldBack, ZOOM_PERCENT } from '../../src/api/view'
-import type { ShapeIsField, UiSlide } from '../../src/api/view'
+import type { ShapeIsField, UiSlide, ViewReport } from '../../src/api/view'
 import { jsonOf } from '../../src/model/line'
 import { NAME } from '../../src/name.mjs'
 import { ServerError } from '../client'
+import type { SentActions } from '../client'
 import { flag, list, number, parserSaid, text } from '../args'
 import { DIAGRAM_ARGUMENT, GLOBAL_HELP } from '../command'
-import type { Command } from '../command'
+import type { Command, Outcome } from '../command'
 import { CliError, EXIT, UsageError } from '../errors'
 import { readSource } from '../files'
 import { noSuchStep, wrapped } from '../format'
@@ -148,6 +149,36 @@ export function flowRefusalInFlags(message: string): string {
  */
 export function presentInWords(sentence: string): string {
   return sentence.replace('"present": true starts one', `"${commandName()} view <diagram> present" starts one`).replace('"slide": "first" goes', '"present first" goes')
+}
+
+/**
+ * What the command says once the tabs have answered a list of actions: the sentences, the fields of --json and
+ * the exit code. `asked`: the verb and the rule that were typed, the address of the server, and what is said of
+ * a drawing with no phases.
+ */
+export function sentSaid(sent: SentActions & ViewReport, asked: { verb: string | undefined; rule: ShapeRule; server: string; noPhases: string }): Outcome {
+  const { verb, rule, noPhases } = asked
+  // After --work: the piece of work the tab follows, as the run says it, and why when it is not the one asked for.
+  const follows = sent.following === undefined ? '' : sent.note !== undefined ? ` ${sent.note}` : sent.following === null ? '' : ` Following ${JSON.stringify(sent.following)}.`
+  const went = sent.moved ? ` The tab was showing another diagram, so it was taken to ${sent.diagram === undefined || sent.diagram === 'root' ? 'the main diagram' : `sub-diagram ${sent.diagram}`} first.` : ''
+  const seen = sent.tabs === 0 ? `Nobody has ${showId(sent.id)} open in the app, so nobody saw it. ${openItWith(sent.id)}` : `Done in ${sent.tabs === 1 ? 'the tab' : `the ${sent.tabs} tabs`} that ${sent.tabs === 1 ? 'has' : 'have'} ${showId(sent.id)} open.${went}${follows}`
+  const followed = sent.following === undefined ? {} : { following: sent.following, ...(sent.note === undefined ? {} : { note: sent.note }) }
+  // What the page did with it, where a page said so: a list its person's busy hand dropped changed nothing.
+  const dropped = droppedSaid(sent)
+  // What a page says of a slide names the fields of the action: after the verb present it is said in the words that were typed.
+  const worded = (sentence: string): string => (verb === 'present' ? presentInWords(sentence) : sentence)
+  // What a page refused (a name that matches no row of its colour legend, a slide that is not there): nothing of that action was done there.
+  const refusedByPage = sent.tabs === 0 ? null : refusedSaid(sent)
+  const refused = refusedByPage === null ? null : worded(refusedByPage)
+  const told = worded(toldBack(sent))
+  // After a rule: which shapes it matched, as the server sent them on.
+  const matched = Object.keys(rule).length === 0 ? '' : `Showing only ${matchedSaid(sent.actions.flatMap((action) => (action.type === 'showOnly' ? action.shapes : [])))}.\n`
+  const reported = sent.did === undefined ? {} : { did: sent.did, ...(sent.view === undefined ? {} : { view: sent.view }), ...(sent.sees === undefined ? {} : { sees: sent.sees }) }
+  return {
+    json: { id: sent.id, server: asked.server, actions: sent.actions, tabs: sent.tabs, ...followed, ...(sent.diagram === undefined ? {} : { diagram: sent.diagram, moved: sent.moved === true }), ...reported },
+    text: dropped ?? refused ?? `${matched}${told && sent.tabs > 0 ? `${seen}\n${told}` : seen}${noPhases}`,
+    exit: sent.tabs === 0 || dropped !== null ? EXIT.unavailable : refused !== null ? EXIT.refused : EXIT.ok,
+  }
 }
 
 /** True for what --actions holds as the actions themselves: a list, or one action, begins with a bracket. Anything else names a file. */
@@ -539,28 +570,8 @@ Examples
       }
       throw new CliError(noSuchStep('--beat', beat, error.steps, show(rest[0]), '', error.following), EXIT.refused, { steps: error.steps, ...(error.following === undefined ? {} : { following: error.following }) })
     }
-    // After --work: the piece of work the tab follows, as the run says it, and why when it is not the one asked for.
-    const follows = sent.following === undefined ? '' : sent.note !== undefined ? ` ${sent.note}` : sent.following === null ? '' : ` Following ${JSON.stringify(sent.following)}.`
-    const went = sent.moved ? ` The tab was showing another diagram, so it was taken to ${sent.diagram === undefined || sent.diagram === 'root' ? 'the main diagram' : `sub-diagram ${sent.diagram}`} first.` : ''
-    const seen = sent.tabs === 0 ? `Nobody has ${showId(sent.id)} open in the app, so nobody saw it. ${openItWith(sent.id)}` : `Done in ${sent.tabs === 1 ? 'the tab' : `the ${sent.tabs} tabs`} that ${sent.tabs === 1 ? 'has' : 'have'} ${showId(sent.id)} open.${went}${follows}`
-    const followed = sent.following === undefined ? {} : { following: sent.following, ...(sent.note === undefined ? {} : { note: sent.note }) }
-    // What the page did with it, where a page said so: a list its person's busy hand dropped changed nothing.
-    const dropped = droppedSaid(sent)
-    // What a page says of a slide names the fields of the action: after the verb present it is said in the words that were typed.
-    const worded = (sentence: string): string => (verb === 'present' ? presentInWords(sentence) : sentence)
-    // What a page refused (a name that matches no row of its colour legend, a slide that is not there): nothing of that action was done there.
-    const refusedByPage = sent.tabs === 0 ? null : refusedSaid(sent)
-    const refused = refusedByPage === null ? null : worded(refusedByPage)
-    const told = worded(toldBack(sent))
-    // After a rule: which shapes it matched, as the server sent them on.
-    const matched = Object.keys(rule).length === 0 ? '' : `Showing only ${matchedSaid(sent.actions.flatMap((action) => (action.type === 'showOnly' ? action.shapes : [])))}.\n`
     // Who opens the view Phases of a drawing with none is told what a phase is and how one is added.
     const noPhases = verb === 'scenario' && text(args, 'view') === 'phases' ? noPhasesSaid((await id.run((name) => client.get(name))).document).map((line) => `\n${line}`).join('') : ''
-    const reported = sent.did === undefined ? {} : { did: sent.did, ...(sent.view === undefined ? {} : { view: sent.view }), ...(sent.sees === undefined ? {} : { sees: sent.sees }) }
-    return {
-      json: { id: sent.id, server: client.url, actions: sent.actions, tabs: sent.tabs, ...followed, ...(sent.diagram === undefined ? {} : { diagram: sent.diagram, moved: sent.moved === true }), ...reported },
-      text: dropped ?? refused ?? `${matched}${told && sent.tabs > 0 ? `${seen}\n${told}` : seen}${noPhases}`,
-      exit: sent.tabs === 0 || dropped !== null ? EXIT.unavailable : refused !== null ? EXIT.refused : EXIT.ok,
-    }
+    return sentSaid(sent, { verb, rule, server: client.url, noPhases })
   },
 }

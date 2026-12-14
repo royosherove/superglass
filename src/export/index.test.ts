@@ -473,6 +473,11 @@ describe('exportDiagram, what it is asked to export', () => {
     expect(calls(recordVideo)).toHaveLength(0)
   })
 
+  it('hands the builder of the story\'s slides the font that was asked for', async () => {
+    await exportDiagram('pptx', { what: 'story', fontFace: 'Calibri' })
+    expect(calls(buildStoryPptx)[0][2]).toEqual({ background: doc.settings.background, fontFace: 'Calibri' })
+  })
+
   it('writes the story as text with no stage: the board, then its script, as Markdown', async () => {
     const story = await textOf('md', 'story')
     expect(story.filename).toBe(`${withScenarioName(doc.name, openScenario().name)}.md`)

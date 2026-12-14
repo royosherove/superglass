@@ -226,6 +226,38 @@ describe('an end of a picked loop dragged by its handle', () => {
     expect([toasts(), draft()]).toEqual([[], null])
   })
 
+  it('a handle pressed within 24 px of its middle keeps the pointer where it took hold; pressed further off, the end follows the pointer', () => {
+    const handle = (loopEndPlaces(doc(), laidNow('h>e'), null) as Record<HomeLoopEnd, Vec3>).end
+    for (const [off, put] of [[10, 200], [30, 230]]) {
+      expect(startLoopEndDrag(press(handle.x + off, handle.z), 'h>e', 'end', handle)).toBe(true)
+      fire('pointermove', 100 + off, 250)
+      fire('pointermove', 200 + off, 500)
+      const at = draft()?.carried?.at
+      fire('pointerup', 200 + off, 500)
+      expect(at, `pressed ${off} px from the middle`).toMatchObject({ x: put, z: 500 })
+    }
+  })
+
+  it('back within 2 px of where it was picked up, an end is where it was', () => {
+    const before = held()
+    const at = (loopEndPlaces(doc(), laidNow('h>e'), null) as Record<HomeLoopEnd, Vec3>).end
+    // Off its own shape, on the line from the middle of the shape through the handle: so many px from where it was picked up.
+    const { position } = doc().nodes.e
+    const [dx, dz] = [at.x - position.x, at.z - position.z]
+    const away = (px: number): [number, number] => [at.x + (dx / Math.hypot(dx, dz)) * px, at.z + (dz / Math.hypot(dx, dz)) * px]
+    expect(startLoopEndDrag(press(at.x, at.z), 'h>e', 'end', at)).toBe(true)
+    fire('pointermove', 200, 500)
+    fire('pointermove', ...away(4))
+    const further = draft()
+    fire('pointermove', ...away(1))
+    const back = draft()
+    fire('pointerup', ...away(1))
+    expect(further?.carried?.at?.x).toBeCloseTo(away(4)[0])
+    expect(back).toEqual({ homeId: 'h', over: null, drawn: null, carried: { loopId: 'h>e', end: 'end', at: null } })
+    expect(sameAs(held(), before)).toBe(true)
+    expect(toasts()).toEqual([])
+  })
+
   it('back over the shape that the end is on, the loop is drawn as it was, and a release there changes nothing and says nothing', () => {
     const before = held()
     carry('h>e', 'end', 0, 300, true)

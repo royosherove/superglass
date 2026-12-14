@@ -12,6 +12,7 @@ import { openScenario, runInternals, useRun } from '../runStore'
 import { counts, resetLucks, useLucks, wantLucks } from './live'
 import type { FromWorker, ToWorker } from './lucks.worker'
 import { summaryOf } from './one'
+import { slicesIn } from './testkit'
 import { LUCKS } from './types'
 import type { LuckSummary, RunAsk } from './types'
 import { countRuns, SLICE_EVENTS } from './work'
@@ -36,12 +37,6 @@ import { countRuns, SLICE_EVENTS } from './work'
  * load average, and holds none of it. The row itself is
  * held where it is promised: in a browser, on a build of the app (the feature's brief, "For the checker", 7).
  */
-
-/** How long a slice is reckoned to take, in ms: what work.ts says of `SLICE_EVENTS`, a slice of the heaviest shipped load. */
-const SLICE_MS = 15
-
-/** How many slices have room in this many ms of the row. */
-const slicesIn = (ms: number): number => Math.floor(ms / SLICE_MS)
 
 const load = (): string => `at a load of ${loadavg()[0].toFixed(0)}`
 

@@ -2,14 +2,17 @@ import { inflateSync } from 'node:zlib'
 import JSZip from 'jszip'
 import { describe, expect, it } from 'vitest'
 import { nodeFootprint, sideAnchor } from '../geometry/outline'
+import { FONT_NAME_AT_MOST } from '../model/deckFont'
 import { createDocument, createEdge, createLayer, createNode, KINDS } from '../model/defaults'
 import { newSubDiagram } from '../model/diagrams'
 import type { ArchDocument, EdgeItem, NodeItem, ShapeKind } from '../model/types'
 import { nameOnStage } from '../scene/nodes/labelLayout'
 import { loadSample } from '../samples'
 import { useDoc } from '../store/docStore'
+import { EVERY_KIND_OF_LETTER, fontsOfDeck, LEFT_BY_A_VALUE, NO_FONT_NAMES } from '../testing/deckFonts'
 import { buildFlatDiagram } from './flat/build'
 import { artworkDocument, nestedDocument, TURNS, turnedDocument } from './flat/testDiagrams'
+import { writtenToTheLetter } from './flat/xml'
 import { MONO_DECK_FACE } from './monoWords'
 import { buildPptx, PPTX_MIME } from './pptx'
 import type { PptxOptions } from './pptx'
@@ -476,6 +479,23 @@ describe('buildPptx options', () => {
     expect(slides[1]).toContain('typeface="Calibri"')
     expect(slides[1]).not.toContain('Arial Narrow')
     expect(await zip.file('docProps/core.xml')!.async('string')).toContain('Q3 &lt;review&gt; &amp; plan')
+  })
+
+  it('writes a font name to the letter, without the blanks at its ends, in every run of text and in the theme', async () => {
+    for (const name of [EVERY_KIND_OF_LETTER, 'a'.repeat(FONT_NAME_AT_MOST)]) {
+      expect(writtenToTheLetter(name)).toBe(true)
+      const deck = await fontsOfDeck(await buildPptx(sample('tiny'), { fontFace: ` ${name} ` }))
+      expect(new Set(deck.runs)).toEqual(new Set([name]))
+      expect(deck.theme).toEqual([name, name])
+    }
+  })
+
+  it.each(NO_FONT_NAMES)('is set in Arial Narrow where the font asked for is %s, and holds nothing of it', async (_what, value) => {
+    const usual = await fontsOfDeck(await buildPptx(sample('tiny')))
+    const deck = await fontsOfDeck(await buildPptx(sample('tiny'), { fontFace: value as string }))
+    expect(deck.runs).toEqual(usual.runs)
+    expect(deck.theme).toEqual(['Arial Narrow', 'Arial Narrow'])
+    expect(deck.whole).not.toContain(LEFT_BY_A_VALUE)
   })
 
   it('includes only the chosen layers', async () => {
@@ -1200,6 +1220,17 @@ describe('words in the monospace font', () => {
     expect(words).not.toContain('Arial Narrow')
     expect(named(slide, 'Queue').xml).toContain('typeface="Arial Narrow"')
     expect(named(slide, 'Queue').xml).not.toContain(MONO_DECK_FACE)
+  })
+
+  it('stay in their monospace face in a deck whose font was asked for', async () => {
+    const doc = createDocument('Test')
+    const layerId = doc.layers[0].id
+    const title = createNode({ id: 'title', layerId, kind: 'text', label: 'if (ready) go()', style: { font: 'mono' } })
+    const { slides } = await deckOf(docWith([title, createNode({ id: 'box', layerId, label: 'Queue', x: 400 })], [], doc), { fontFace: 'Calibri' })
+    const slide = slides.find((one) => texts(one).includes('Queue')) as string
+    expect(named(slide, 'if (ready) go()').xml).toContain(`typeface="${MONO_DECK_FACE}"`)
+    expect(named(slide, 'if (ready) go()').xml).not.toContain('Calibri')
+    expect(named(slide, 'Queue').xml).toContain('typeface="Calibri"')
   })
 })
 

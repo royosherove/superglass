@@ -10,7 +10,7 @@ import { fold } from '../fuzzy'
 import type { Command } from '../registry'
 import type { ListState } from './firstRows'
 import { listOpened } from './openedFor'
-import { AS_LONG_AS_IT_TAKES, hintTypingsOf, ledElsewhere, ledInTheLibrary, leadsTo, typingsOf } from './packLeads'
+import { AS_LONG_AS_IT_TAKES, hintTypingsOf, leadsNow, ledElsewhere, ledInTheLibrary, leadsTo, typingsOf } from './packLeads'
 import { enter, offered } from './tableStates'
 import { listed } from './testkit'
 
@@ -325,4 +325,21 @@ describe('the shapes of the makers’ packs among themselves', () => {
     const moved = LATER_SETS.map((set, at) => ledInTheLibrary(TYPED_INTO_THE_LIBRARY, (shape) => set.has(shape), cameAfterSet(at)))
     expect(ofAMakersPack(...moved)).toEqual(WITHIN_THE_PACK.inTheLibrary)
   })
+})
+
+it('what a typing leads to is kept apart for each state and each door: for twenty typings, what is kept is what the list answers afresh', () => {
+  const [shell, state, toAddAShape]: [Shell, ListState, boolean] = ['full', 'B0', true]
+  // Eighteen beginnings of a name, and two typings that lead elsewhere in another list: “worke” while a breakpoint is set, “p” by another door.
+  const twenty = [...TYPED.slice(0, 18), 'worke', 'p']
+  const afresh = (door: boolean): (string | undefined)[] => twenty.map((typed) => leadsTo(offered(), typed, door).to?.id)
+  // Asked first in another state and by the other door: neither may answer for this list.
+  ledElsewhere(twenty, () => false, shell, 'SET', toAddAShape)
+  const whileABreakpointIsSet = afresh(toAddAShape)
+  ledElsewhere(twenty, () => false, shell, state, !toAddAShape)
+  ledElsewhere(twenty, () => false, shell, state, toAddAShape)
+  const now = offered()
+  expect(twenty.map((typed) => leadsNow(now, typed, shell, state, toAddAShape)?.id)).toEqual(afresh(toAddAShape))
+  // The other two lists do answer otherwise, so what was kept for them would show here.
+  expect(whileABreakpointIsSet).not.toEqual(afresh(toAddAShape))
+  expect(afresh(!toAddAShape)).not.toEqual(afresh(toAddAShape))
 })

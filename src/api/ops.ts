@@ -127,7 +127,7 @@ import { HIDDEN_WORDS, homeLoopAdded, homeLoopListed, homeLoopPassesNoMore, home
 import type { LoopShapesSaid, NoPassed, ShapeSaid } from './homeLoopSaid'
 import { behindSays, readBy, sayAsRead } from './connectorRead'
 import type { ConnectorNoted } from './connectorRead'
-import { oneLine, quoted, saidApart, sayShape } from './labelSaid'
+import { oneLine, quoted, saidApart, sayShape, withShapesSaid } from './labelSaid'
 import type { Fail, Roads } from './fields'
 import { readConnectorFilter, readShapeFilter } from './filterRead'
 import { layoutDiagram, ZONE_PADDING, ZONE_TITLE } from './layout'
@@ -1398,7 +1398,7 @@ function resolveShape(c: Context, scope: Scope, reference: unknown, field: strin
   if (found.length > 1) {
     return c.several(
       `"${field}" ${show(reference)} is ambiguous: ${found.length} shapes in ${scope.where} have that label ` +
-        `(${listed(found.map((n) => `${n.id} on layer "${layerName(scope.content, n.layerId)}"`))}). Use the id.`,
+        `(${listed(found.map((n) => `${n.id} on layer ${show(layerName(scope.content, n.layerId))}`))}). Use the id.`,
     )
   }
   const nodes = Object.values(scope.content.nodes)
@@ -5340,15 +5340,20 @@ function scenarioWarnings(doc: ArchDocument, ids: ReadonlySet<ID>): string[] {
   const scenarios = (doc.factory?.scenarios ?? []).filter((scenario) => ids.has(scenario.id))
   if (scenarios.length === 0) return []
   const graph = readFactory(doc)
+  // The sentences name a shape and a what-if with no marks of their own: they are worded on a copy that names each
+  // as `plainly` says it, short, on one line and in letters alone.
+  const named = withShapesSaid(graph, (shape) => plainly(shape.label))
+  const worded = (scenario: Scenario): Scenario =>
+    scenario.whatIfs ? { ...scenario, whatIfs: scenario.whatIfs.map((whatIf) => (typeof whatIf?.name === 'string' ? { ...whatIf, name: plainly(whatIf.name) } : whatIf)) } : scenario
   // A call alone that cannot happen is said as the advice says it (its cause), at every door alike; every other problem in the engine's words,
   // with the field that starts the work again where that would cure the step.
   const said = (scenario: Scenario, problem: ReturnType<typeof checkScenario>[number]): string => {
     const step = problem.code === 'stepCannotHappen' && 'scenario' in problem.at ? problem.at.step : undefined
     const place = step === undefined ? -1 : scenario.steps.findIndex((one) => one.id === step)
     const again = place >= 0 && startsAgainAt(graph, scenario.steps[place]) ? STARTS_AGAIN_FOR_AGENT : ''
-    return (step === undefined ? null : callAloneWords(graph, scenario, place)) ?? [problem.say, again, behindSays(doc, graph, scenario.id, step)].filter(Boolean).join(' ')
+    return (step === undefined ? null : callAloneWords(named, scenario, place)) ?? [problem.say, again, behindSays(doc, graph, scenario.id, step)].filter(Boolean).join(' ')
   }
-  return scenarios.flatMap((scenario) => checkScenario(graph, scenario).map((problem) => `Scenario ${quoted(scenario.name)}: ${said(scenario, problem)}`))
+  return scenarios.flatMap((scenario) => checkScenario(named, worded(scenario)).map((problem) => `Scenario ${quoted(scenario.name)}: ${said(scenario, problem)}`))
 }
 
 /**

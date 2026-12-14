@@ -102,7 +102,7 @@ describe('the list of the agents found', () => {
       for (const saidNo of [false, true]) skills.push({ is: 'missing', folder, files, saidNo }, { is: 'changed', folder, files, saidNo }, { is: 'earlier', copy: EARLIER, folder, files, saidNo })
       skills.push({ is: 'changed', folder: `${folder}\n`, files })
     }
-    const tools: ToolsListed[] = [{ is: 'there' }, { is: 'readOnly' }, { is: 'untold' }, { is: 'other' }, { is: 'noFolder' }, { is: 'moved', by: 'KIRO_HOME' }, { is: 'moved', by: 'CODEX_HOME' }, { is: 'unknown' }, { is: 'unknown', program: `${PROGRAM}\n` }]
+    const tools: ToolsListed[] = [{ is: 'there' }, { is: 'itsOwn' }, { is: 'readOnly' }, { is: 'untold' }, { is: 'other' }, { is: 'noFolder' }, { is: 'moved', by: 'KIRO_HOME' }, { is: 'moved', by: 'CODEX_HOME' }, { is: 'unknown' }, { is: 'unknown', program: `${PROGRAM}\n` }]
     for (const saidNo of [false, true]) tools.push({ is: 'missing', file, saidNo }, { is: 'missing', file, made: {}, saidNo }, { is: 'missing', file, made: { folder: `${HOME}/.kiro/settings` }, saidNo }, { is: 'unknown', program: PROGRAM, saidNo })
     const all = [...skills.map(withSkill), ...tools.map((thing) => withTools(thing, longest))]
     const lists = [all, [withTools({ is: 'unknown', program: PROGRAM }, longest)], [withSkill(skills[2])], all.slice(0, 4), [codex(), kiro()]].map((agents) => listOf(agents, SCRIPT))
@@ -247,8 +247,16 @@ describe('the list of the agents found', () => {
     expect(tools({ is: 'missing', file: `${HOME}/.codex/config.toml`, saidNo: true })).toBe('    --  tools (MCP): missing; you said no before')
     expect(tools({ is: 'unknown', program: PROGRAM, saidNo: true })).toBe('    --  tools (MCP): not known; you said no before')
     expect(tools({ is: 'there' })).toBe('    ok  tools (MCP): added')
+    expect(tools({ is: 'itsOwn' })).toBe('    --  tools (MCP): has its own server named superglass')
     // A thing with no number has one line, and no path under it.
     expect(listOf([withSkill({ is: 'missing', folder, files: 12, saidNo: true })], SCRIPT).things).toHaveLength(6)
+  })
+
+  it('gives no number to tools for which the agent has a server of the same name of its own, and never says added of them', () => {
+    const { things, question, numbered } = listOf([withTools({ is: 'itsOwn' })], SCRIPT)
+    expect(marks(things)).toEqual(['ok', '--'])
+    expect(things.join('\n')).not.toContain('added')
+    expect([question, numbered]).toEqual([[], []])
   })
 
   it('says in one line that a typed line was no answer', () => {

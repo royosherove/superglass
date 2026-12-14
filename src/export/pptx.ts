@@ -1,5 +1,6 @@
 import type PptxGenJS from 'pptxgenjs'
 import { inkFor, mix, selectionColor } from '../model/colors'
+import { deckFont } from '../model/deckFont'
 import type { ArchDocument, Color, ID, NodeItem } from '../model/types'
 import { NAME } from '../name.mjs'
 import { buildFlatDiagram, shownSet } from './flat/build'
@@ -91,7 +92,6 @@ const TITLE_BAND = { y: 0.28, height: 0.6, fontSize: 20 }
 const CONTENT: Rect = { x: MARGIN, y: 1.0, width: SLIDE.width - 2 * MARGIN, height: SLIDE.height - 1.0 - 0.35 }
 /** "Back to <parent>", in the strip below the diagram. */
 const BACK = { y: SLIDE.height - 0.31, height: 0.22, fontSize: 11, arrow: 0.075 }
-const DEFAULT_FONT = 'Arial Narrow'
 export { MIN_NAME_POINTS }
 
 /** The library that writes a deck, loaded on first use: the diagram's deck here and a story's (story/slides.ts) share it. */
@@ -325,7 +325,7 @@ export async function buildPptx(doc: ArchDocument, opts: PptxOptions = {}): Prom
   // A slide always has a colour: a transparent export becomes a white deck (which is what the inks assume).
   const background = resolvePageBackground(doc, opts.background) ?? '#ffffff'
   const title = (typeof opts.title === 'string' && opts.title.trim()) || shownDiagramName(doc) || 'Diagram'
-  const fontFace = (typeof opts.fontFace === 'string' && opts.fontFace.replace(/["<>&]/g, '').trim()) || DEFAULT_FONT
+  const fontFace = deckFont(opts.fontFace)
   const perLayer = opts.perLayerSlides ?? opts.perLayer ?? true
   const hero = opts.heroImage && isImageDataUrl(opts.heroImage.dataUrl) && opts.heroImage.width > 0 && opts.heroImage.height > 0 ? opts.heroImage : null
 

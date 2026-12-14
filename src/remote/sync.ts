@@ -18,7 +18,7 @@ import { forgetWorkspaceDiagram, listWorkspaceDiagram, noteWorkspaceDiagram } fr
 import { isHeldByWorkspace, workspaceHolds } from '../persistence/replace'
 import { useRun } from '../factory/runStore'
 import { playbackIsAnimating } from '../factory/stage'
-import { HISTORY_LIMIT, historyStep, useDoc } from '../store/docStore'
+import { beforeGesture, HISTORY_LIMIT, historyStep, useDoc } from '../store/docStore'
 import { noteOutsideChange } from '../store/flags'
 import { useUI } from '../store/uiStore'
 import { agentsNews, agentsNewsLost } from '../ui/agentSign/news'
@@ -367,8 +367,8 @@ class Session {
   private saving = false
   /**
    * True from a save that ended without the workspace saying what the file holds (no answer, a failure on the
-   * server, an answer that cannot be read, a file that has moved on or is gone) until a save is taken, or a
-   * version of the file is on the stage.
+   * server, an answer that cannot be read, a file that has moved on or is gone), and from one that the file's
+   * reader repaired, until a save is taken as it was sent, or a version of the file is on the stage.
    */
   private unanswered = false
   /**
@@ -1006,7 +1006,16 @@ class Session {
       this.schedule(SAVE_DELAY_MS)
       return
     }
-    const doc = state.doc
+    // What an export lays on the drawing for its own frames is no version of it: while one has the stage, the
+    // drawing as it stood when the export took it is what the file is asked about and what is sent.
+    const doc = (useUI.getState().exporting ? beforeGesture() : null) ?? state.doc
+    // Where the file holds that drawing and the stage holds more (what the export laid on it, a drag of the
+    // person's that is still held), the stage is asked about again after the usual wait: a move is sent once
+    // its drag is over.
+    if (doc !== state.doc && !sameDrawing(doc, state.doc) && this.fileHolds(doc)) {
+      this.schedule(SAVE_DELAY_MS)
+      return
+    }
     if (this.fileHolds(doc)) {
       // Nothing is left to send, so nothing is unsaved: an edit that was taken back set the mark on its way.
       // After a save that the file's reader repaired the mark stays until the file's version is on the stage.
@@ -1060,6 +1069,9 @@ class Session {
         // one Undo away, and what they did since is carried over.
         notify(savedRepaired(warnings), 'error')
         this.repairedAt = this.revision
+        // The file holds what its reader made of the drawing, not what was sent: what that is, is not known
+        // here until its version is on the stage.
+        this.unanswered = true
         await this.reload(null)
         return
       }

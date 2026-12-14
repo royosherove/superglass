@@ -4,7 +4,7 @@ import { parseHarnessList } from '../../remote/agent'
 import { storedElsewhere } from '../../store/doorTestkit'
 import { memoryStorage } from '../../store/testkit'
 import type { Told } from '../../tutorials/running'
-import { saidAfter } from './chat'
+import { applyEvent, beginTurn, emptyChat, saidAfter, tookFolder } from './chat'
 import { FOLDER_KEY, forgetFolder } from './folderMemory'
 import { recentFolders } from './recentFolders'
 import { folderInUse, folderRefused, refusalWaits } from './store'
@@ -215,19 +215,82 @@ describe('the line that says where the agent works', () => {
     expect(lines()).toEqual([[1, W8]])
   })
 
-  it('writes no line where the page does not know the chat\'s last folder: a chat taken up from History', async () => {
-    const { agent, fake, ask, lines, chat } = await taking()
-    agent.chooseFolder('~/code/shop')
-    fake.records.set('kept-1', keptRecord('kept-1'))
-    expect(await agent.takeUp('kept-1')).toBe(true)
-    const said = lines().length
+  it('stands plainly above this page\'s first message with a folder in a chat whose earlier turn was started elsewhere and is only followed', () => {
+    const followed = applyEvent(emptyChat('followed-1', 'checkout'), { type: 'text', turn: '7', delta: 'It is a checkout.' }, 0)
+    const chat = beginTurn(followed, 'And the tests?', 0)
+    expect((tookFolder(chat, chat.turns[1].key, '~/code/shop').said ?? []).map((line) => [line.after, line.text])).toEqual([[1, W8]])
+  })
+})
+
+/** The two ways a chat of one finished turn comes to a page that does not know its last folder, each with `folder` in the field. */
+const CAME_BACK = {
+  'taken up from History': async (folder: string) => {
+    const world = await taking()
+    world.agent.chooseFolder(folder)
+    world.fake.records.set('kept-1', keptRecord('kept-1'))
+    expect(await world.agent.takeUp('kept-1')).toBe(true)
+    return world
+  },
+  'that came back after the page was loaded again': async (folder: string) => {
+    const before = await taking()
+    before.agent.chooseFolder(folder)
+    await before.ask('Explain this diagram')
+    // A store made anew over the same memory of the tab and of the browser; the server has the chat.
+    const world = await taking(TAKING_FOLDERS, { session: before.session })
+    world.fake.records.set(before.chat().chatId, keptRecord(before.chat().chatId))
+    await world.agent.openChat('checkout')
+    return world
+  },
+}
+
+describe.each(Object.entries(CAME_BACK))('the line that says where the agent works, in a chat %s', (_, cameBack) => {
+  it('stands plainly above the first message that the server takes with a folder, after the line that came with the chat; the same folder again adds none, and an emptied field is said as a change', async () => {
+    const { agent, ask, lines, chat } = await cameBack('~/code/shop')
+    // What the agent will know of the chat, and nothing of a folder.
+    const stood = lines()
+    expect(stood.map(([after, text]) => [after, String(text).includes('works in')])).toEqual([[1, false]])
     await ask('And the tests?')
-    expect(lines()).toHaveLength(said)
+    expect(lines()).toEqual([...stood, [1, W8]])
+    await ask('And the build?')
+    expect(lines()).toEqual([...stood, [1, W8]])
     expect(chat().folder).toBe('~/code/shop')
-    // From then on the page knows.
     agent.chooseFolder('')
     await ask('And now?')
-    expect(lines().at(-1)).toEqual([2, 'From this message on the agent works in no folder of yours. It is told the last part of this chat again.'])
+    expect(lines().at(-1)).toEqual([3, 'From this message on the agent works in no folder of yours. It is told the last part of this chat again.'])
+  })
+
+  it('says nothing above a first message taken with no folder, and a folder set after it as a change: the agent is told the chat again', async () => {
+    const { agent, ask, lines, chat } = await cameBack('')
+    const stood = lines()
+    await ask('And the tests?')
+    expect(lines()).toEqual(stood)
+    expect(chat().folder).toBeNull()
+    agent.chooseFolder('~/code/shop')
+    await ask('And the build?')
+    expect(lines()).toEqual([...stood, [2, 'From this message on the agent works in ~/code/shop. It is told the last part of this chat again.']])
+  })
+
+  it('says a long path cut in its middle and keeps it whole beside it', async () => {
+    const long = '/home/ada/checkouts/customers/northwind/services/billing-and-invoices'
+    const { ask, chat } = await cameBack(long)
+    await ask('And the tests?')
+    const { text, whole } = (chat().said ?? []).at(-1)!
+    expect({ text, whole }).toEqual({ text: 'From this message on the agent works in /home/ada/checkouts/…illing-and-invoices.', whole: `From this message on the agent works in ${long}.` })
+  })
+
+  it('is not written where the server refuses the message, and stands above the message that it takes after', async () => {
+    const { agent, fake, chat, lines } = await cameBack('~/code/shpo')
+    const stood = lines()
+    fake.startAnswer = () => {
+      throw new AgentApiError('refused', 'There is no folder at "~/code/shpo" on the computer this server runs on. Check the path, then send the message again.', 422, 'folder-not-found')
+    }
+    await agent.send('And the tests?')
+    expect(chat().turns.at(-1)).toMatchObject({ status: 'failed' })
+    expect(lines()).toEqual(stood)
+    fake.startAnswer = null
+    agent.chooseFolder('~/code/shop')
+    await agent.retry(chat().turns.at(-1)!.key)
+    expect(lines()).toEqual([...stood, [2, W8]])
   })
 })
 

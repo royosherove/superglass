@@ -5,7 +5,7 @@ import { asDrawn, GAP_MAX, sameDrawing, stageGapsOf } from '../model/stageGaps'
 import { bringing, storeys } from '../model/testing/drawing'
 import type { ArchDocument } from '../model/types'
 import { serializeDocument } from '../model/validate'
-import { useDoc } from './docStore'
+import { beforeGesture, useDoc } from './docStore'
 
 /*
  * The room under layers in the document store: once laid it stays on every document that is put on the stage
@@ -568,6 +568,21 @@ describe('the room inside a gesture that is open', () => {
     s().redo()
     expect(s().doc.nodes.a.label).toBe('B')
     expect(room()).toEqual({ mid: 120 })
+  })
+
+  it('is known by the document as it stood when it began, which room laid since goes with while nothing else has changed; with none open there is no such document', () => {
+    open()
+    expect(beforeGesture()).toBeNull()
+    const before = s().doc
+    s().begin()
+    expect(beforeGesture()).toBe(before)
+    s().setLayerGap('mid', 120)
+    expect([beforeGesture() === s().doc, room(beforeGesture()!)]).toEqual([true, { mid: 120 }])
+    rename()
+    s().setLayerGap('top', 40)
+    expect([sameDrawing(beforeGesture()!, before), beforeGesture() === s().doc]).toEqual([true, false])
+    s().cancel()
+    expect(beforeGesture()).toBeNull()
   })
 
   it('a gesture that is given another base goes on from the document that went on the stage for it', () => {

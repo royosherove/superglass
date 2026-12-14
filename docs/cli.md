@@ -756,10 +756,10 @@ the list below, the first lines of the list say this instead.
 - At a terminal, after all of these lines, `start` lists the coding agents that it finds on this computer:
   Claude Code, Codex CLI and Kiro CLI, in that order. Under each agent it shows the Superglass skill and the
   Superglass tools (MCP), each with `ok` if it is there, a number if `start` can set it up, or `--` and the
-  reason if it cannot. Every line with a number says what a yes writes and gives the whole path. Type `y` and
+  reason if it cannot. Every line with a number says what a yes writes or runs and gives the whole path. Type `y` and
   Enter to set up everything with a number, or type the numbers you want and Enter. Enter alone or `n` sets
   up nothing. Any other line sets up nothing and keeps nothing.
-  One line for each thing you picked says what was written, or why nothing was.
+  One line for each thing you picked says what was done, or why nothing was.
   Where it cannot write to the agent's folder, it says so in one line with the command to run later.
   What you leave out is kept in `~/.superglass/settings.json` and is not offered again: the numbers you did
   not type, or every number after Enter alone or `n`. One line names the command that shows the whole list
@@ -794,9 +794,15 @@ the list below, the first lines of the list say this instead.
   with `--` and names the variable, and `--connect` adds no entry. The skill of that agent is still offered,
   in `~/.kiro/skills` or `~/.agents/skills`.
   With no terminal it asks nothing and writes nothing. `--connect` adds the entries without a question and
-  without showing them first: the lines it prints name each file. For Claude Code it writes nothing and prints
-  the command that adds the tools for every folder: `claude mcp add` with `--scope user`. In the list that
-  command stands under Claude Code, with `--` where a number would be, for you to copy.
+  without showing them first: the lines it prints name each file. For Claude Code `start` writes nothing:
+  Claude Code adds the tools itself, for every folder, with `claude mcp add` and `--scope user`. At a terminal
+  the list gives that command a number where `start` finds `claude` on your `PATH`. A yes runs it once, and
+  one line says how it ended. Where `claude` is not found, the command stands under Claude Code with `--`, for
+  you to copy. `--connect` starts nothing and prints the command.
+  After Claude Code added the tools, or said that it already has a server under their name, the list gives no
+  number for them again, not with `--ask` either: to get the number back, take the line `"claudeTools"` out
+  of `~/.superglass/settings.json`, and the comma before it if it is the last line. Where `start` cannot
+  write that file, one line says so, and the list gives the number again at the next start.
 - Where no home folder is known (`HOME` is empty or is not a full path), `start` looks at nothing, asks nothing
   and writes nothing for an agent, with `--connect` too: one line says so.
 

@@ -137,8 +137,9 @@ export function folderInBrief(folder: string): string {
 }
 
 /**
- * The app's own line above a chat's first message that the server took with a folder. Whoever says it hands it
- * the path as the line is to show it: cut in its middle for the eyes (`folderInBrief`), or whole.
+ * The app's own line above the first message that the server took with a folder where the page does not know
+ * the chat's last folder: a chat's first message, and the first after a reload or in a chat taken up from History.
+ * Whoever says it hands it the path as the line is to show it: cut in its middle for the eyes (`folderInBrief`), or whole.
  */
 export function worksIn(folder: string): string {
   return `From this message on the agent works in ${folder}.`

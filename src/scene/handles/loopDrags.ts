@@ -11,7 +11,6 @@ import { getDoc, useDoc } from '../../store/docStore'
 import { shapesShownIn } from '../../store/selectors'
 import { useUI } from '../../store/uiStore'
 import { loopEndRefusalSays, loopPassesNoLongerSays, LOOP_END_WENT_BACK } from '../../ui/chrome/hints'
-import { worldToScreen } from '../bridge'
 import { archedTrip, loopsStandArched } from '../homeLoops/arched'
 import { drawnHomeLoop, HOME_LOOP_LOOK } from '../homeLoops/drawn'
 import type { DrawnHomeLoop } from '../homeLoops/drawn'
@@ -22,7 +21,7 @@ import { useVisuals } from '../interaction/visuals'
 import type { HomeLoopDraftShown } from '../interaction/visuals'
 import { beginHandleDrag } from './drag'
 import { HANDLING_SAYS } from './edgeDrags'
-import { planePoint, rayAt } from './pointer'
+import { heldAt, planePoint, rayAt } from './pointer'
 
 /**
  * The handles of a picked loop and what dragging them does: one on each of its two ends, which moves that end of
@@ -34,11 +33,6 @@ export const HOME_LOOP_ENDS: readonly HomeLoopEnd[] = ['home', 'end']
 
 /** The id of the handle on an end of a picked loop (handleStore.ts). */
 export const loopEndHandle = (end: HomeLoopEnd): string => `loopEnd:${end}`
-
-/** Back within this many pixels of where its handle was picked up, an end is where it was: as for the end of a connector. */
-const HOME_PX = 2
-/** A press further than this from the handle it takes hold of is not on it: the end then follows the pointer. */
-const MAX_GRAB_PX = 24
 
 /**
  * Where the two handles of a loop stand. On the floor they are on its line, where the trip out leaves the outline
@@ -121,10 +115,7 @@ export function startLoopEndDrag(e: ThreeEvent<PointerEvent>, loopId: ID, end: H
   const ownId = loop[end]
   const staysId = end === 'home' ? loop.end : loop.home
 
-  const handle = worldToScreen(pickedUpAt)
-  const off = handle && !handle.behind ? { x: handle.x - e.clientX, y: handle.y - e.clientY } : { x: 0, y: 0 }
-  const grab = Math.hypot(off.x, off.y) <= MAX_GRAB_PX ? off : { x: 0, y: 0 }
-  const home = { x: e.clientX + grab.x, y: e.clientY + grab.y }
+  const { put } = heldAt(e, pickedUpAt)
 
   let read = readOf(getDoc(), loopId, null)
   /** The loops that had no room when the handle was pressed: they bar no move that takes no room from another. */
@@ -147,14 +138,12 @@ export function startLoopEndDrag(e: ThreeEvent<PointerEvent>, loopId: ID, end: H
     gesture: 'move',
     cursor: 'grabbing',
     update: (input) => {
-      const x = input.clientX + grab.x
-      const y = input.clientY + grab.y
+      const { x, y, back } = put(input)
       const doc = getDoc()
       const stays: NodeItem | undefined = doc.nodes[staysId]
       landsOn = null
       goesBack = null
       const ray = stays && homeLoopsOf(doc).some((one) => one.id === loopId) ? rayAt(x, y) : null
-      const back = Math.hypot(x - home.x, y - home.y) <= HOME_PX
       const under = ray && !back ? pickNode(doc, ray, takesEndFrom(doc, staysId)) : null
       // The loop or its shape is gone meanwhile, the handle is back where it was picked up, or it is over the shape that its end is on.
       if (!stays || !ray || back || under?.id === ownId) return show(null, null, null)

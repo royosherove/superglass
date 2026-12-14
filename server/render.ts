@@ -13,6 +13,7 @@ import { resultsText, verdict } from '../src/factory/simulate'
 import { buildStoryboard, storyScript } from '../src/factory/story'
 import { constraintOf } from '../src/factory/waits'
 import { formatCount, nameNow } from '../src/factory/words'
+import { FONT_NAME_HOLDS, fontName } from '../src/model/deckFont'
 import { diagramAsDocument, flattenToRoot } from '../src/model/diagrams'
 import { fileEndWritten } from '../src/model/fileEnds'
 import { hasLoad, isTour } from '../src/model/factory'
@@ -173,6 +174,8 @@ export interface ExportRequestOptions {
   movie?: string
   /** With `what: "movie"` as a picture (png): the second of the film that the picture is of. */
   second?: number
+  /** A deck (pptx): the font of all its text, by its name (`fontName`, src/model/deckFont.ts). Default Arial Narrow. */
+  fontFace?: string
   [option: string]: unknown
 }
 
@@ -883,6 +886,10 @@ export class Exporter {
       const scenario = what === 'factory' ? null : scenarioOf(doc, options.scenario)
       return asText(factoryText(doc, what, scenario, options), exportFileName(entryName(what, doc, scenario), 'md'))
     }
+    // A deck is written with the name of its font as it is given: a value that is no font name is refused before anything is made.
+    if (format === 'pptx' && options.fontFace !== undefined && fontName(options.fontFace) === null) {
+      throw new ExportError(`"options.fontFace" must be the name of a font, such as "Calibri" or "Segoe UI": ${FONT_NAME_HOLDS}; got ${show(options.fontFace)}.`)
+    }
     const { run, told } = runAsked(doc, what, format, options, given, filmed)
     if (options.labelMode !== undefined) {
       if (!isLabelsAsked(options.labelMode)) throw new ExportError('"options.labelMode" must be "flat", "billboard" or "document".')
@@ -955,6 +962,7 @@ export class Exporter {
       includeSubDiagrams,
       background: text(options.background),
       title: text(options.title),
+      fontFace: text(options.fontFace),
       beforeDrawing: (drawn) => drawnWithinBound('pptx', drawn, 'draws'),
       whileWorking: whileWorking('pptx'),
       whilePainting: whilePainting('pptx'),

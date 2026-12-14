@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- A PowerPoint export can use the font of your deck: add `--option fontFace=Calibri` to `superglass export`, or
+  `"fontFace": "Calibri"` to the options of `export_diagram`.
+- After you reload the page, or go on with a chat from History, the chat says again which folder the agent works
+  in, above your next message.
+- At `superglass start`, the list now has a number for the tools (MCP) of Claude Code too. Type it, or `y`,
+  and start runs `claude mcp add --scope user` for you and says how it went.
+- When one batch draws more than five connectors from agents to people or channels and Superglass reads each as
+  a call, the answer explains the call in full for the first five and in one short line for each of the rest.
 - You can hide the arch or the dashed line of one loop. Right-click the loop and choose Hide the arch or Hide the
   shadow; choose it again to show it. Agents set it with `updateLoop`.
 - The skill for agents now gives one command for a picture that fits a slide, and says how to make pictures that

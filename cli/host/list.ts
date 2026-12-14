@@ -49,12 +49,13 @@ export type SkillListed =
 /**
  * What stands of an agent's tools: `there`, the entry is in the agent's file; `missing`, with the `file` that a
  * yes adds it to, or makes (`made`, with the `folder` of the file where that is made too); `unknown`, nothing
- * of the agent's settings is read, and a yes starts its `program` where one was found; `readOnly`, `untold` and
+ * of the agent's settings is read, and a yes starts its `program` where one was found; `itsOwn`, the agent said
+ * that it has a server of the app's name already, and what that runs is not known; `readOnly`, `untold` and
  * `other`, a file that is left as it is; `moved`, the variable that moves the agent's folder is set; `noFolder`,
  * the agent has no folder in the home.
  */
 export type ToolsListed =
-  | { is: 'there' | 'readOnly' | 'untold' | 'other' | 'noFolder' }
+  | { is: 'there' | 'itsOwn' | 'readOnly' | 'untold' | 'other' | 'noFolder' }
   | ({ is: 'missing'; file: string; made?: { folder?: string } } & Offered)
   | ({ is: 'unknown'; program?: string } & Offered)
   | { is: 'moved'; by: (typeof MCP_FILES)[McpFileAgent]['moved'] }
@@ -124,6 +125,8 @@ function toolsSaid(tools: ToolsListed, script: string): Said {
   switch (tools.is) {
     case 'there':
       return { mark: 'ok', words: 'added' }
+    case 'itsOwn':
+      return { mark: '--', words: `has its own server named ${TECH.mcpKey.written}` }
     case 'readOnly':
       return { mark: '--', words: 'read-only file, left as it is' }
     case 'untold':

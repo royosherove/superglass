@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { startServer } from '../server'
 import type { RunningServer } from '../server'
 import { answeringPage } from '../server/testing/answeringPage'
-import { viewActions } from './commands/view'
+import { sentSaid, viewActions } from './commands/view'
 import { EXIT, UsageError } from './errors'
 import type { Io } from './io'
 import { run } from './run'
@@ -105,6 +105,66 @@ describe('viewActions: the verb of the data flow', () => {
     expect(refused(['play'], { only: ['Rider'], all: true })).toBe('Give either --only (the shapes whose data to show alone) or --all (every colour again), not both.')
     expect(refused(['stop'], { only: ['Rider'] })).toBe('"view flow stop" shows every colour again: leave --only out.')
     expect(refused(['play'], { only: ['  '] })).toBe('--only needs a shape: its label in the colour legend above the play bar, or its id.')
+  })
+})
+
+describe('sentSaid: what the command says once the tabs have answered', () => {
+  const answered = (over: Partial<Parameters<typeof sentSaid>[0]> = {}): Parameters<typeof sentSaid>[0] => ({ id: 'checkout', revision: 1, actions: [], tabs: 1, ...over })
+  const asked = { verb: 'select', rule: {}, server: 'http://127.0.0.1:1', noPhases: '' }
+  const DONE = 'Done in the tab that has "checkout" open.'
+  const NOBODY = 'Nobody has "checkout" open in the app, so nobody saw it. Open it with: npx superglass open "checkout"'
+
+  it('says the tab or the 2 tabs that have the diagram open', () => {
+    expect(sentSaid(answered(), asked)).toEqual({ json: { id: 'checkout', server: 'http://127.0.0.1:1', actions: [], tabs: 1 }, text: DONE, exit: EXIT.ok })
+    expect(sentSaid(answered({ tabs: 2 }), asked).text).toBe('Done in the 2 tabs that have "checkout" open.')
+  })
+
+  it('says where a tab that was showing another diagram was taken first: sub-diagram g1, or the main diagram', () => {
+    const inner = sentSaid(answered({ diagram: 'g1', moved: true }), asked)
+    expect(inner.text).toBe(`${DONE} The tab was showing another diagram, so it was taken to sub-diagram g1 first.`)
+    expect(inner.json).toMatchObject({ diagram: 'g1', moved: true })
+    expect(sentSaid(answered({ diagram: 'root', moved: true }), asked).text).toBe(`${DONE} The tab was showing another diagram, so it was taken to the main diagram first.`)
+    const stayed = sentSaid(answered({ diagram: 'g1' }), asked)
+    expect([stayed.text, stayed.json]).toEqual([DONE, { id: 'checkout', server: 'http://127.0.0.1:1', actions: [], tabs: 1, diagram: 'g1', moved: false }])
+  })
+
+  it('says the piece of work that is followed between quotation marks, a note in its place where one came, and nothing where none is followed', () => {
+    const followed = sentSaid(answered({ following: 'Ticket 12' }), asked)
+    expect(followed.text).toBe(`${DONE} Following "Ticket 12".`)
+    expect(followed.json).toMatchObject({ following: 'Ticket 12' })
+    const note = 'No piece of work failed in this run, so the lead is followed.'
+    const noted = sentSaid(answered({ following: 'Ticket 1', note }), asked)
+    expect(noted.text.split('\n')[0]).toBe(`${DONE} ${note}`)
+    expect(noted.json).toMatchObject({ following: 'Ticket 1', note })
+    const none = sentSaid(answered({ following: null }), asked)
+    expect([none.text, none.json]).toEqual([DONE, { id: 'checkout', server: 'http://127.0.0.1:1', actions: [], tabs: 1, following: null }])
+  })
+
+  it('a list that was dropped says its sentence alone and ends 5', () => {
+    const sentence = 'The person is dragging a shape, so nothing was changed.'
+    const dropped = sentSaid(answered({ did: [`dropped: the hand was busy. ${sentence}`], sees: 'The person now sees: 3D.' }), { ...asked, rule: { concept: ['service'] }, noPhases: '\nA drawing with no phases.' })
+    expect([dropped.text, dropped.exit]).toEqual([sentence, EXIT.unavailable])
+    expect(EXIT.unavailable).toBe(5)
+  })
+
+  it('a refusal of a page ends 4 and, after the verb present, is said in the words that were typed', () => {
+    const sentence = 'No presentation is on: "present": true starts one.'
+    const refused = sentSaid(answered({ did: [`refused: ${sentence}`] }), asked)
+    expect([refused.text, refused.exit]).toEqual([sentence, EXIT.refused])
+    expect(EXIT.refused).toBe(4)
+    expect(sentSaid(answered({ did: [`refused: ${sentence}`] }), { ...asked, verb: 'present' }).text).toBe('No presentation is on: "npx superglass view <diagram> present" starts one.')
+  })
+
+  it('no tab ends 5 and says nothing of what was told back', () => {
+    const unseen = sentSaid(answered({ tabs: 0, did: ['refused: The legend has no such row.'], sees: 'The person now sees: 3D.' }), asked)
+    expect([unseen.text, unseen.exit]).toEqual([NOBODY, EXIT.unavailable])
+    expect(sentSaid(answered({ did: ['done'], sees: 'The person now sees: 3D.' }), asked).text).toBe(`${DONE}\nThe person now sees: 3D.`)
+  })
+
+  it('a rule stands first and the text of no phases stands last', () => {
+    const sent = answered({ actions: [{ type: 'showOnly', shapes: ['n1', 'n2'] }, { type: 'view', fit: ['n1', 'n2'] }], sees: 'The person now sees: 3D.' })
+    const said = sentSaid(sent, { ...asked, verb: 'show-only', rule: { concept: ['service'] }, noPhases: '\nA drawing with no phases.' })
+    expect(said.text).toBe(`Showing only the 2 shapes that match the rule: n1, n2.\n${DONE}\nThe person now sees: 3D.\nA drawing with no phases.`)
   })
 })
 
@@ -230,6 +290,17 @@ describe('superglass view', () => {
       expect(wrong.code, line.join(' ')).toBe(EXIT.usage)
       expect(wrong.err, line.join(' ')).toMatch(/(--concept|--kind|--family|--does) goes with show-only and no shape after it: npx superglass view <diagram> show-only --family Agents/)
     }
+  })
+
+  it('says in how many tabs it was done where two tabs have the diagram open', async () => {
+    const stop = new AbortController()
+    for (const client of ['browser-cli0t1', 'browser-cli0t2']) {
+      const stream = await fetch(`${running.url}/api/diagrams/checkout/events?client=${client}`, { signal: stop.signal })
+      await (stream.body as ReadableStream<Uint8Array>).getReader().read()
+    }
+    expect((await arch3d(['view', 'checkout', 'show-all', ...server])).out).toBe('Done in the 2 tabs that have "checkout" open.')
+    stop.abort()
+    await expect.poll(async () => (await arch3d(['view', 'checkout', ...server, '--json'])).json().tabs).toBe(0)
   })
 
   it('is in the help, with every verb', async () => {

@@ -1,5 +1,7 @@
+import { showWhole } from '../../api/fields'
 import { linkRoleByRule } from '../../model/factory'
 import type { ArchDocument, DiagramContent, EdgeItem, ID } from '../../model/types'
+import { isUsableId } from '../../model/validate'
 import type { FactoryGraph, Station } from '../engine/types'
 import { toldAt } from '../engine/ways'
 import { startOf, stepIn } from './callAlone'
@@ -20,11 +22,17 @@ export function askedCall(content: DiagramContent, edge: EdgeItem): boolean {
   return edge.factory?.role === undefined && linkRoleByRule(content, edge).rule === 'asked'
 }
 
+/** A connector's id where a sentence names the connector by it: bare where it is of the alphabet in which a file keeps an id, else in letters alone, in quotation marks that it cannot close. */
+export function idSaid(id: ID): string {
+  return isUsableId(id) ? id : showWhole(id)
+}
+
 /**
  * The line for an agent about a step that cannot happen because the told work stayed behind such a connector:
  * the step starts at a shape where the work is not, and the connector leads there from a shape where it stands.
  * It names the connector by its id with its two shapes, as `named` says a shape, and the operation that makes
- * it a hand-off. Null for every other step.
+ * it a hand-off. Each id is said in letters alone (`showWhole`), whatever the document holds: read as JSON, the
+ * operation names the connector and its diagram to the letter. Null for every other step.
  *
  * Where the told work stands is asked only of a step that such a connector leads to: that asking tells the
  * story as far as the step, and a story of four hundred steps that cannot happen must not pay it for each.
@@ -42,6 +50,6 @@ export function behindAskedCallSays(doc: ArchDocument, graph: FactoryGraph, scen
   const behind = stands.includes(start.id) ? undefined : asked.find((link) => stands.includes(link.from))
   const asker = behind ? graph.stations.get(behind.from) : undefined
   if (!behind || !asker) return null
-  const where = behind.diagram === null ? '' : `, "diagram": ${JSON.stringify(behind.diagram)}`
-  return `${behind.edgeId} (${named(asker)} to ${named(start)}) is a call in a run, so the work stays at ${named(asker)}: { "op": "updateConnector", "connector": ${JSON.stringify(behind.edgeId)}${where}, ${MAKES_A_HAND_OFF} } makes it a hand-off.`
+  const where = behind.diagram === null ? '' : `, "diagram": ${showWhole(behind.diagram)}`
+  return `${idSaid(behind.edgeId)} (${named(asker)} to ${named(start)}) is a call in a run, so the work stays at ${named(asker)}: { "op": "updateConnector", "connector": ${showWhole(behind.edgeId)}${where}, ${MAKES_A_HAND_OFF} } makes it a hand-off.`
 }

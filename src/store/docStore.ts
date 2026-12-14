@@ -608,6 +608,14 @@ export function stillOnStage(doc: ArchDocument): boolean {
 }
 
 /**
+ * The document as it stood when the gesture that is open began (a drag, a slider, an export that changes the
+ * drawing for its own frames), or null when none is open.
+ */
+export function beforeGesture(): ArchDocument | null {
+  return gestureBase
+}
+
+/**
  * A document as it goes on the stage, where `stage` stands, with `room` under its layers in place of whatever
  * it brings there. It goes on as the object it is where it already carries just this room and that was laid
  * here (it stood on the stage before, or is a copy or an edit of the document that stands there now): the

@@ -70,3 +70,15 @@ describe('a picture of the drawing as it stands (no layer asked for by name)', (
     expect(handed(buildPdf)).not.toHaveProperty('layerIds')
   })
 })
+
+describe('the font asked for of a deck', () => {
+  it('is handed to the builder of the slides', async () => {
+    await exportDiagram('pptx', { fontFace: 'Calibri', includeView: false })
+    expect(handed(buildPptx)).toMatchObject({ fontFace: 'Calibri' })
+  })
+
+  it('is left out where none was asked for: the builder sets its own', async () => {
+    await exportDiagram('pptx', { includeView: false })
+    expect(handed(buildPptx)).not.toHaveProperty('fontFace')
+  })
+})

@@ -1,5 +1,6 @@
 import { conceptById } from '../../model/defaults'
 import { isBadOutcome } from '../../model/factory'
+import { PRODUCT_SHAPES } from '../../model/productShapes'
 import type { ArchDocument, FactoryRun, RunItem, RunSpan, RunTotals, Seconds, StationId } from '../../model/types'
 import { comesFrom } from '../engine/graph'
 import { finalItem, hopTarget, itemIndexer, recordEnd, totalsOf } from '../engine/measures'
@@ -858,12 +859,7 @@ const NAMED: ReadonlySet<string> = new Set([
   'strands-harness', 'strands-harness-sdk', 'strands-decider', 'strands-stash', 'strands-shell', 'strands-evals', 'strands-box',
   'bedrock', 'openrouter',
   'github', 'gitlab', 'azure-devops', 'github-actions', 'gitlab-ci', 'jenkins', 'azure-pipelines', 'codepipeline',
-  'github-issues', 'notion', 'e2b', 'claude-platform', 'octopus-deploy', 'datadog',
-  'cloudflare-workers', 'cloudflare-pages', 'cloudflare-r2', 'cloudflare-d1', 'cloudflare-kv', 'cloudflare-durable-objects', 'cloudflare-queues', 'cloudflare-dns', 'cloudflare-cdn', 'cloudflare-load-balancing', 'cloudflare-waf', 'cloudflare-tunnel',
-  'cloudflare-containers', 'cloudflare-agents', 'cloudflare-vectorize', 'cloudflare-hyperdrive', 'cloudflare-images', 'cloudflare-stream', 'cloudflare-access', 'cloudflare-gateway', 'cloudflare-ddos-protection', 'cloudflare-argo-smart-routing', 'cloudflare-wan', 'cloudflare-network-interconnect',
-  'azure-app-service', 'azure-functions', 'azure-kubernetes-service', 'azure-container-apps', 'azure-blob-storage', 'azure-sql-database', 'azure-cosmos-db', 'azure-service-bus', 'azure-front-door', 'azure-load-balancer', 'azure-api-management', 'azure-key-vault',
-  'gcp-cloud-run', 'gcp-cloud-run-functions', 'gcp-kubernetes-engine', 'gcp-compute-engine', 'gcp-cloud-storage', 'gcp-cloud-sql', 'gcp-firestore', 'gcp-bigquery', 'gcp-pubsub', 'gcp-cloud-load-balancing', 'gcp-cloud-cdn', 'gcp-cloud-dns',
-  'openclaw', 'nemoclaw', 'nanoclaw', 'hermes-agent', 'instinct', 'claude-duet', 'grok-bot', 'meta-muse', 'openai-dots',
+  ...PRODUCT_SHAPES,
 ])
 /** The concepts that are something done, or something there is no one of: "Reflection", "Long-term memory", "Production", never "a Production". */
 const UNCOUNTED: ReadonlySet<string> = new Set([

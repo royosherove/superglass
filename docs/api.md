@@ -969,6 +969,8 @@ operation's `say` counts them: `1 connector no longer says where it goes in.` So
 leads from an agent to a person or a channel and is a call, the result has `say` too, which says so, why, and
 the field that makes it a hand-off (`updateConnector` says the same where it leaves such a connector):
 `Connected "Front desk" to "Owner" (e3). In a run it is a call, not a hand-off: "Front desk" is worked by an agent and "Owner" hands work on to no other shape, so the work stays at "Front desk"; "factory": { "role": "flow" } makes it a hand-off instead.`
+In a batch with more than five such connectors the first five say it whole; each later one says in one short
+line that it is a call too and names the first.
 
 **What it looks like follows what it is, in AI factory.** A new connector gets the look and the data flow of
 what the rules read it as ([what a connector is](#run-properties-factory-on-addshape-updateshape-connect-updateconnector-and-updatewhere)):
@@ -1648,7 +1650,8 @@ what-if by name ([`whatIf` of a run](#post-apidiagramsidruns)); the drawing stay
   step's finding in `GET …/factory` (`ops`) and in the scenario's text:
   `e1 ("Front desk" to "Owner") is a call in a run, so the work stays at "Front desk": { "op": "updateConnector", "connector": "e1", "factory": { "role": "flow" } } makes it a hand-off.`
   **A step that is a call and nothing else**, out of the shape the told work stands at, is said with its cause
-  where the drawing shows one (the same words in `GET …/factory`, in the scenario's text and here):
+  where the drawing shows one (the same words in `GET …/factory`, in the scenario's text and here, where a
+  name longer than 48 characters is cut):
   `Scenario "Switch": Step 3 is a call from Wrapped and nothing else, and Wrapped makes no call of its own in a run: it has a diagram inside, and the shapes inside do its work.`
   (or `…: it starts work and hands it on at once.`, `…: work only waits there.`; where the drawing shows no
   cause: `Step 6 is a call from Controller and nothing else, and the work at Controller makes no call at that point of the story.`)
@@ -2834,9 +2837,11 @@ draws such words as a sharp picture, so they cannot be selected or searched ther
 New, as text that can be edited. A 3D model still draws them in the usual font.
 
 **PowerPoint and PDF**: `perLayer` (default true: a slide or page per layer), `includeSubDiagrams` (default
-true: a section for each diagram inside a shape), `title` (PowerPoint), `pageSize` (PDF: `slide` default, `a4`,
-`letter`), `includeView` (open with a picture of the 3D view: PowerPoint default false, and true makes it render
-in the app; PDF default true).
+true: a section for each diagram inside a shape), `title` (PowerPoint), `fontFace` (PowerPoint: the font of all
+text, default `Arial Narrow`; a name such as `Calibri` or `Segoe UI`, of up to 64 letters, digits, blanks,
+hyphens, underscores and full stops), `pageSize` (PDF: `slide` default, `a4`, `letter`), `includeView` (open
+with a picture of the 3D view: PowerPoint default false, and true makes it render in the app; PDF default
+true). The slides are laid out for Arial Narrow: a wider font may take more lines for a name.
 
 **3D model** (`glb`): `sheets`, `labels`, `base` (booleans).
 

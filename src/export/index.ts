@@ -157,6 +157,8 @@ export interface ExportOptions {
   perLayer?: boolean
   /** PDF and PowerPoint: a section for each diagram inside a shape, after the pages of the open diagram (default true). */
   includeSubDiagrams?: boolean
+  /** PowerPoint: the font of all text, by its name (default Arial Narrow). */
+  fontFace?: string
   /** PDF: `'slide'` (16:9, default), `'a4'` or `'letter'`; always landscape. */
   pageSize?: 'slide' | 'a4' | 'letter'
   /** SVG: carry the label font inside the file, so the text looks the same on any machine (default true). */
@@ -377,7 +379,7 @@ async function produceDiagram(
       throwIfAborted(signal)
       onProgress?.(0.5, 'Building the slides')
       const { buildPptx } = await import('./pptx')
-      return typed(await buildPptx(doc, pages), mime)
+      return typed(await buildPptx(doc, defined({ ...pages, fontFace: text(options.fontFace) })), mime)
     }
     case 'mp4':
     case 'webm':
@@ -695,7 +697,7 @@ async function produceStory(
     onProgress?.(0.9, format === 'pptx' ? 'Building the slides' : 'Laying out the pages')
     const { buildStoryPdf, buildStoryPptx } = await import('./story/slides')
     const build = format === 'pptx' ? buildStoryPptx : buildStoryPdf
-    return typed(await build(board, pictures, { background: doc.settings.background }), EXPORT_FORMATS[format].mime)
+    return typed(await build(board, pictures, defined({ background: doc.settings.background, fontFace: text(options.fontFace) })), EXPORT_FORMATS[format].mime)
   }
   onProgress?.(0.5, 'Writing the story')
   return markdown(exportText('story', steps))

@@ -147,7 +147,7 @@ export function showLines(text: string): string {
 }
 
 /** The most values that a message names one by one. */
-const MOST_SHOWN = 5
+export const MOST_SHOWN = 5
 
 /** Several values named for a message: each as `show` says it, or as `each` does, five at the most, then how many more there are. */
 export function showSome<Value>(values: readonly Value[], each: (value: Value) => string = show): string {

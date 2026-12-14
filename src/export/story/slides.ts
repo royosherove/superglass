@@ -3,6 +3,7 @@ import type { Storyboard, StoryFrame } from '../../factory/story'
 import type { StoryPicture } from '../../factory/story/storyboard'
 import { ONE_PIECE } from '../../factory/words/shellNames'
 import { inkFor, isHexColor, mix, parseHex, toHex } from '../../model/colors'
+import { deckFont } from '../../model/deckFont'
 import { TONE_COLORS } from '../../model/factory'
 import type { Color } from '../../model/types'
 import { NAME as PRODUCT_NAME } from '../../name.mjs'
@@ -81,7 +82,6 @@ const FACTS = { size: 13, lines: 1 } as const
 /** However much is written, no word is set smaller than this. */
 const SMALLEST = 5
 const DEFAULT_BACKGROUND: Color = '#0f172a'
-const DEFAULT_FONT = 'Arial Narrow'
 const HOW_IT_WENT = 'How it went'
 
 type Part = 'Title' | 'Caption' | 'Facts'
@@ -320,7 +320,7 @@ function addPage(slide: Slide, page: Page, inks: Inks, fontFace: string): void {
 export async function buildStoryPptx(board: Storyboard, pictures: readonly StoryPicture[], opts: StorySlidesOptions = {}): Promise<Blob> {
   const PptxGen = await loadPptxGen()
   const inks = inksOf(opts)
-  const fontFace = (typeof opts.fontFace === 'string' && opts.fontFace.replace(/["<>&]/g, '').trim()) || DEFAULT_FONT
+  const fontFace = deckFont(opts.fontFace)
 
   const pptx = new PptxGen()
   pptx.layout = 'LAYOUT_WIDE'

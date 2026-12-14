@@ -13,10 +13,12 @@ import type { SkillThere } from '../skillFiles'
 import { answerTyped, typedBefore } from './answer'
 import type { AgentList } from './checks'
 import { choiceOf } from './choice'
+import { ADD_WITHIN_MS, addToClaude, findClaude } from './claudeAdds'
+import type { Looked as Where } from './claudeAdds'
 import { listOf, NOT_CHOSEN, numberSaid } from './list'
 import type { Listed, ListedAgent, SkillListed, Thing, ToolsListed } from './list'
-import { changeNoes, saidNo } from './saidNo'
-import type { Question } from './saidNo'
+import { changeNoes, keepOfClaude, keptOfClaude, saidNo, settingsFile } from './saidNo'
+import type { OfClaude, Question } from './saidNo'
 import { commandOf, offerWords as say } from './words'
 
 /**
@@ -28,8 +30,11 @@ import { commandOf, offerWords as say } from './words'
  * unless `--ask` is given. The list comes only while a thing has a number. With `--connect`, without a question: the skill for one
  * agent and the entry of the tools for each agent that keeps its MCP servers in a file of the home
  * (`MCP_FILES`: Kiro CLI, Codex CLI). Through a pipe: one line. It looks at the folders where those agents
- * keep the skill and at that one file, looks for no program and starts none, and of Claude Code's
- * configuration it reads and writes nothing: it says the command to run.
+ * keep the skill and at that one file. Of Claude Code's configuration it reads and writes nothing: Claude
+ * Code's own command adds its tools. Only for the list is the program of Claude Code looked for, on the PATH of
+ * the terminal, and only a line typed at the list that picks its number starts it, once (`addToClaude`); else
+ * the command is said, to copy. With `--connect`, through a pipe and with `--json` no program is looked for
+ * and none is started.
  */
 
 export interface OfferAsked {
@@ -229,13 +234,41 @@ async function offerTools(asked: OfferAsked, skill: Offered, tools: readonly Too
   return { asked: false, lines, ...(connected ? { connected } : {}) }
 }
 
-/** A found agent with what stands of its tools, where it keeps its MCP servers in a file of the home. */
-interface Seen extends Found {
-  tools?: EntryThere
+/** The program that a yes starts, as the look found it, with what the look was handed: the start looks again with that very value. */
+interface Starts {
+  program: string
+  where: Where
 }
 
-/** What stands of an agent's tools, as the list takes it. Of Claude Code's settings nothing is read: its tools are its own command, to copy. */
-function toolsListed({ id, tools }: Seen, { home, env }: Io, ask: boolean): ToolsListed {
+/**
+ * A found agent with what stands of its tools: where it keeps its MCP servers in a file of the home, what
+ * stands of the entry there (`tools`); else (Claude Code, whose own command adds them) what an earlier start
+ * kept of that command (`kept`), or the program that a yes starts, where one is found (`starts`).
+ */
+interface Seen extends Found {
+  tools?: EntryThere
+  kept?: OfClaude
+  starts?: Starts
+}
+
+/**
+ * What the list knows of the tools of Claude Code. Of Claude Code's settings nothing is read: what an earlier
+ * start kept of its command, else one look for its program in the folders of the PATH of this terminal and in
+ * no other folder. The server says which agents are installed; this look speaks only for the program that a
+ * yes starts.
+ */
+async function ofClaude({ home, env, cwd }: Io): Promise<Pick<Seen, 'kept' | 'starts'>> {
+  const kept = keptOfClaude(home)
+  if (kept !== undefined) return { kept }
+  const where: Where = { path: env.PATH ?? '', usual: [], start: cwd, home, windows: process.platform === 'win32' }
+  const program = await findClaude(where)
+  return program === null ? {} : { starts: { program, where } }
+}
+
+/** What stands of an agent's tools, as the list takes it. */
+function toolsListed({ id, tools, kept, starts }: Seen, { home, env }: Io, ask: boolean): ToolsListed {
+  if (kept !== undefined) return { is: kept === 'added' ? 'there' : 'itsOwn' }
+  if (starts !== undefined) return { is: 'unknown', program: starts.program, saidNo: noHolds(home, ask, { tools: id }) }
   if (tools === undefined || !hasMcpFile(id)) return { is: 'unknown' }
   switch (tools.is) {
     case 'there':
@@ -261,8 +294,8 @@ function listed(agent: Seen, io: Io, files: number, ask: boolean): ListedAgent {
   return { id, name, skill, tools: toolsListed(agent, io, ask) }
 }
 
-/** A thing of the list that has a number: the skill of a found agent, or the tools of one whose file lacks the entry, each with the very look that its line was made from. */
-type Numbered = { number: string } & ({ part: 'skill'; agent: Found } | { part: 'tools'; agent: Tools & { there: EntryMissing } })
+/** A thing of the list that has a number: the skill of a found agent, the tools of one whose file lacks the entry, or the tools of one whose own program adds them, each with the very look that its line was made from. */
+type Numbered = { number: string } & ({ part: 'skill'; agent: Found } | { part: 'tools'; agent: Tools & { there: EntryMissing } } | { part: 'tools'; agent: Found; starts: Starts })
 
 /** Each numbered thing of a list by the thing that the list handed out. */
 function numberedOf(list: Listed, seen: readonly Seen[]): Map<Thing, Numbered> {
@@ -273,6 +306,7 @@ function numberedOf(list: Listed, seen: readonly Seen[]): Map<Thing, Numbered> {
       if (agent.id !== thing.agent) continue
       if (thing.part === 'skill') numbered.set(thing, { number, part: thing.part, agent })
       else if (hasMcpFile(agent.id) && agent.tools?.is === 'missing') numbered.set(thing, { number, part: thing.part, agent: { id: agent.id, name: agent.name, there: agent.tools } })
+      else if (agent.starts !== undefined) numbered.set(thing, { number, part: thing.part, agent, starts: agent.starts })
     }
   })
   return numbered
@@ -286,8 +320,23 @@ function keepNoes(home: string, things: readonly Numbered[], picked: readonly Nu
   return changeNoes(home, things.map(questionOf), picked.map(questionOf))
 }
 
-/** Sets one numbered thing up by the writer of today, which looks again right before its write: the lines to say, and whether it was written. */
+/**
+ * Starts the command of Claude Code that adds its tools, once, and says in one line how it ended. The wait is
+ * said first, where the question stood. Nothing that the program says is shown or kept. That it added them, or
+ * that it has a server of that name already, is kept the moment it ended, so that it stands where the start is
+ * ended before the other things are done; after every other end nothing is kept, and the number comes again.
+ * Where it could not be kept, one more line says so and names the file.
+ */
+async function addByClaude({ id, name }: Found, { program, where }: Starts, { io }: OfferAsked): Promise<{ lines: string[]; wrote: boolean }> {
+  io.err(say.claudeStarts(name, ADD_WITHIN_MS))
+  const end = await addToClaude({ shown: program, where, env: io.env, script: cliScript() })
+  const kept = (end.is !== 'added' && end.is !== 'alreadyThere') || keepOfClaude(io.home, end.is)
+  return { lines: [say.claudeEnded(name, id, end, ADD_WITHIN_MS), ...(kept ? [] : [say.claudeNotKept(settingsFile(io.home))])], wrote: end.is === 'added' }
+}
+
+/** Sets one numbered thing up by the writer of today, which looks again right before its write, or by the agent's own command: the lines to say, and whether it was set up. */
 async function setUp(thing: Numbered, asked: OfferAsked): Promise<{ lines: string[]; wrote: boolean }> {
+  if ('starts' in thing) return addByClaude(thing.agent, thing.starts, asked)
   if (thing.part === 'tools') {
     const { line, tools } = await addTools(thing.agent, thing.agent.there, asked)
     return { lines: [line], wrote: tools === 'added' }
@@ -302,14 +351,14 @@ async function setUp(thing: Numbered, asked: OfferAsked): Promise<{ lines: strin
  * list is not shown then. The agents stand in one fixed order (`SKILL_AGENTS`). The things and the question go
  * to standard error, as a question does; what the line did is said on standard output. What was typed before
  * the list stood, and a line that came sooner than a person answers, are not read: one line says so. A line
- * that is no answer, and no line at all, write nothing and keep nothing. Each chosen thing is written by
- * itself, in the order of the numbers: one that is refused stops no other and keeps no no. After them one
+ * that is no answer, and no line at all, write nothing, start nothing and keep nothing. Each chosen thing is
+ * set up by itself, in the order of the numbers: one that is refused stops no other and keeps no no. After them one
  * write keeps the noes of what the line left out and takes away the no that was kept for a thing that it picked.
  */
 async function fromList(asked: OfferAsked, all: readonly Found[]): Promise<Offered | undefined> {
   const { io, sayFirst, address, again } = asked
   const seen: Seen[] = []
-  for (const agent of SKILL_AGENTS.flatMap((id) => all.filter((one) => one.id === id))) seen.push(hasMcpFile(agent.id) ? { ...agent, tools: await mcpEntryThere(agent.id, io.home, io.env) } : agent)
+  for (const agent of SKILL_AGENTS.flatMap((id) => all.filter((one) => one.id === id))) seen.push(hasMcpFile(agent.id) ? { ...agent, tools: await mcpEntryThere(agent.id, io.home, io.env) } : { ...agent, ...(await ofClaude(io)) })
   const files = (await listFiles(skillDir())).length + [LOCAL_FILE].length
   const list = listOf(seen.map((agent) => listed(agent, io, files, asked.ask)), cliScript())
   const numbered = numberedOf(list, seen)

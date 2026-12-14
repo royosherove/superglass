@@ -523,8 +523,8 @@ sees the diagram and no files.
   hands the field's text over. Meanwhile a pointer resting on the row "Folder" is told of the refused text
   that the server did not take the last message with it, and nothing of starting
   ([When something goes wrong](#when-something-goes-wrong)). After a reload, or in a chat taken up from
-  History, the first message in another folder gets no such line (the page no longer knows the chat's last
-  folder); the agent is told the chat again all the same.
+  History, the line "From this message on the agent works in ~/code/shop." stands again above your next
+  message, where a folder is set.
 
 - **What is checked, at every message, before anything is started.** The path must be whole (`/Users/you/code/project`,
   or `~/code/project` for the home folder of the user who runs the server), be there, be a folder, and be one
@@ -1024,7 +1024,8 @@ variables by which that program knows a session of its own, and a program that t
 is handed none of them: `CLAUDECODE`, `CLAUDE_CODE_CHILD_SESSION`, `CLAUDE_CODE_SESSION_ID`,
 `CLAUDE_CODE_SESSION_KIND`, `CLAUDE_CODE_SESSION_ATTENDED`, `CLAUDE_CODE_ENTRYPOINT`, `CLAUDE_CODE_EXECPATH`,
 `CLAUDE_CODE_MESSAGING_SOCKET`, `CLAUDE_CODE_CHILD_NOTES_DIR`, `CLAUDE_JOB_DIR`, `CLAUDE_PID`,
-`CLAUDE_RUNNER_START_FOLDER`, `CLAUDE_PROJECT_DIR`, every name that begins `CLAUDE_BG_`, and two variables
+`CLAUDE_RUNNER_START_FOLDER`, `CLAUDE_PROJECT_DIR`, every name that begins `CLAUDE_BG_`,
+`AI_AGENT`, which a session of an agent sets under a name of no product, and two variables
 by which other tools name a folder, `INIT_CWD` and `OLDPWD`. The list is closed, and it stands in
 `server/agent/sessionMarks.ts`. What sets an agent up is not on it and passes: `CLAUDE_CONFIG_DIR`,
 `CLAUDE_CODE_USE_BEDROCK`, `CLAUDE_EFFORT`. A recipe that sets one of the listed names in its own `env` is
@@ -1038,7 +1039,10 @@ for its role's credentials. A secret under any other name is no key to this rule
 agent's program. The list's two checks, a program's version and who is signed in, are handed no key and no
 mark of another agent session, and are started where the server runs, with the server's own `PWD`; where an
 agent's own key is set in the server's environment, the server does not ask who is signed in, and says of
-nobody that they are signed out.
+nobody that they are signed out. The command of Claude Code that `superglass start` runs from its list
+(`claude mcp add`) is handed the environment without the variables that end as a key does or that a built-in
+agent's recipe lists, and without the marks of another agent session; what is no key to that rule reaches it
+as it reaches the checks.
 The computer's folder dialog, the system's opener of the browser, `taskkill` on Windows and the headless
 browser of an export need no key, and are handed the environment without every variable that ends as a key
 does or that a built-in recipe lists. What is no key to the rule reaches the checks and these four programs

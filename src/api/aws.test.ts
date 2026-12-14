@@ -1,5 +1,5 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { defaultShapeTheme, officialArtReady, shapeThemes } from '../art/registry'
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { defaultShapeTheme, loadOfficialArt, officialArtReady, shapeThemes } from '../art/registry'
 import { renderSvg } from '../export/svg'
 import { AWS_NAMED_BEFORE } from '../model/aws'
 import { AWS_CATEGORIES, AWS_CONCEPTS, CONCEPT_GROUPS, CONCEPTS, createDocument, createNode } from '../model/defaults'
@@ -310,6 +310,12 @@ describe('a search looks through the catalogue and AWS\'s set, and who leads is 
 })
 
 describe('an operation takes an AWS concept', () => {
+  // Tests before this group ask for both later sets of artwork and do not wait for them. In a test run each
+  // picture is a module that the runner is asked for, so they are fetched here, before the time of a test runs.
+  beforeAll(async () => {
+    await Promise.all([loadOfficialArt('rest'), loadOfficialArt('resources')])
+  }, 120_000)
+
   it('by its id and by its name, in any case', () => {
     const made = applyOps(blank(), [
       { op: 'addShape', id: 'a', concept: 'aws-lambda' },
@@ -641,8 +647,7 @@ describe('an operation takes an AWS concept', () => {
     expect(svg.match(/<path [^>]*fill="#ffffff"/g)?.length).toBeGreaterThanOrEqual(3)
     expect(svg).not.toContain('#ff6b63')
     for (const label of ['AWS Bedrock AgentCore Runtime', 'AWS Braket', 'Bedrock']) expect(svg.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')).toContain(label.split(' ')[0])
-    // The artwork is loaded on demand: on a busy machine that load alone can pass the usual limit of a test.
-  }, 120_000)
+  })
 
   it('keeps a fill that is given, which paints nothing while AWS\'s icon is drawn, and the answer says so', () => {
     const unpainted = (name: string): string => `${name} is drawn with AWS's own icon, which keeps AWS's colours: the fill is kept and paints nothing (it shows in the shape theme "classic").`

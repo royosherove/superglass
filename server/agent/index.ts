@@ -1310,6 +1310,16 @@ export function createAgentService(context: AgentContext): AgentService {
   })
 
   /**
+   * A tool of the agent of a chat works only in the running turn of its own chat about a drawing. Answers the
+   * chat and that turn: the turn is null where nobody knows the chat, where the chat is about no drawing (a chat
+   * about a tutorial) or where no turn runs.
+   */
+  const runningTurnOf = (chatId: string): { chat: Chat | undefined; turn: Turn | null } => {
+    const chat = chats.get(chatId)
+    return { chat, turn: chat !== undefined && chat.diagram !== null ? chat.running : null }
+  }
+
+  /**
    * Sets the person's style guide as a request asks (./style.ts): by the person's own hand (Settings), by "Put
    * back" beside a turn's change, or by the agent's tool, which is held to its rule: only in a running turn of
    * its chat about a diagram, whose message names the style guide. Answers why not, or null.
@@ -1326,8 +1336,7 @@ export function createAgentService(context: AgentContext): AgentService {
       const failed = await keepStyle(workspace.dir, asked.text)
       return failed === null ? null : { status: 500, error: failed, code: 'style-not-written' }
     }
-    const chat = chats.get(asked.chat)
-    const turn = chat !== undefined && chat.diagram !== null ? chat.running : null
+    const { chat, turn } = runningTurnOf(asked.chat)
     const refused = toolRefused(turn?.message ?? null, turn?.suggested)
     if (chat === undefined || turn === null || refused !== null) return { status: 403, error: refused ?? toolRefused(null) ?? '', code: 'style-not-asked' }
     const deed = await changeForTurn(workspace.dir, asked.text, turn.style)
@@ -1352,10 +1361,9 @@ export function createAgentService(context: AgentContext): AgentService {
 
   return {
     atWork,
-    // Held to the running turn of that chat about that diagram, as the style guide's tool is (`setStyleNow`).
+    // Held to the running turn of that chat about that diagram (`runningTurnOf`), as the style guide's tool is (`setStyleNow`).
     presentRefused(chatId, diagram) {
-      const chat = chats.get(chatId)
-      const turn = chat !== undefined && chat.diagram !== null ? chat.running : null
+      const { chat, turn } = runningTurnOf(chatId)
       if (turn && chat?.diagram !== diagram) return NOT_IN_THIS_DRAWING
       return presentRefused(turn?.message ?? null, turn?.suggested)
     },

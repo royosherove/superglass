@@ -1387,6 +1387,7 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
             layer: z.string().optional().describe('Export one layer only: its name or id.'),
             includeSubDiagrams: z.boolean().optional().describe('pptx and pdf: a section for each diagram inside a shape. Default true.'),
             perLayer: z.boolean().optional().describe('pptx and pdf: a slide or page per layer. Default true.'),
+            fontFace: z.string().optional().describe('pptx: the font of all text. Default Arial Narrow.'),
             duration: z.number().positive().optional().describe('Video: seconds.'),
             embedFont: z.boolean().optional().describe('svg: carry the label font inside the file (default true; false makes a much smaller file).'),
           })

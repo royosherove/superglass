@@ -1,3 +1,4 @@
+import type { FactoryGraph, Station } from '../factory/engine'
 import { insideShape } from '../model/insideEnds'
 import type { ArchDocument, DiagramContent, EdgeEnd, NodeItem } from '../model/types'
 import { showLines, showWhole } from './fields'
@@ -60,6 +61,15 @@ export const textSaid = (text: string): string => showLines(text)
  */
 export function sayShape(node: Pick<NodeItem, 'id' | 'label'>): string {
   return node.label.trim() ? quoted(node.label) : node.id
+}
+
+/**
+ * A drawing as a run reads it, with each shape named as `said` names it: for the sentences of src/factory's
+ * writers, which name a shape by its label with no marks of their own. They are worded on this copy; what a run
+ * does is worked out on the drawing as it was read.
+ */
+export function withShapesSaid(graph: FactoryGraph, said: (shape: Station) => string): FactoryGraph {
+  return { ...graph, stations: new Map([...graph.stations].map(([id, shape]) => [id, { ...shape, label: said(shape) }])) }
 }
 
 /**

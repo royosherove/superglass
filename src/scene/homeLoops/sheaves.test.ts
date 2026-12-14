@@ -1,3 +1,4 @@
+import { freeze } from 'immer'
 import { Matrix4, PerspectiveCamera, Vector3 } from 'three'
 import { describe, expect, it } from 'vitest'
 import { archAt, archHeights } from '../../geometry/homeLoopArch'
@@ -30,8 +31,8 @@ standAsArch('wayBack')
 const SLOTS = 12
 
 const take = (drawn: HomeLoopSheaves, doc: ArchDocument): void => drawn.take(loopsToDraw(doc, layoutHomeLoops(doc), SLOTS))
-/** As the 3D view takes them: each with the heights of its arch. */
-const takeStanding = (drawn: HomeLoopSheaves, doc: ArchDocument): void => drawn.take(loopsToDraw(doc, layoutHomeLoops(doc), SLOTS, true))
+/** As the 3D view takes them: each with the heights of its arch, from a drawing that is frozen, as the drawing of the store is. */
+const takeStanding = (drawn: HomeLoopSheaves, doc: ArchDocument): void => drawn.take(loopsToDraw(freeze(doc, true), layoutHomeLoops(doc), SLOTS, true))
 
 /** One home at the middle and this many ends on a spiral round it, far enough apart that no two lie on each other, with a loop to each. */
 function homeOf(ends: number): ArchDocument {

@@ -220,6 +220,7 @@ describe('after a save that the reader of the workspace repaired, while the look
   const LOOKS: Record<string, () => Promise<Response>> = {
     'gets no answer': () => Promise.reject(new TypeError('Failed to fetch')),
     'is answered with a 500': () => Promise.resolve(new Response(JSON.stringify({ error: 'Down.' }), { status: 500 })),
+    'is answered with words that cannot be read': () => Promise.resolve(new Response('Saved', { status: 200 })),
   }
   const ROADS: Record<string, () => void> = {
     'a name is typed and typed back': () => {
@@ -236,28 +237,109 @@ describe('after a save that the reader of the workspace repaired, while the look
     },
   }
   const shapes = (doc: ArchDocument | undefined): string[] => Object.keys(doc?.nodes ?? {})
+  /** A drawing as a person tells it from another: its name, and each shape with its label. */
+  const drawn = (doc: ArchDocument | undefined): string => [doc?.name, ...Object.values(doc?.nodes ?? {}).map((node) => `${node.id}:${node.label}`)].join(' ')
   const CASES = Object.keys(LOOKS).flatMap((look) => Object.keys(ROADS).map((road) => [look, road]))
+  const stops: Array<() => void> = []
 
-  it.each(CASES)('the unsaved mark stays while the file holds another drawing than the stage: the look %s, then %s', async (look, road) => {
+  afterEach(() => {
+    for (const stop of stops.splice(0)) stop()
+    vi.restoreAllMocks()
+  })
+
+  /**
+   * A linked diagram whose shape a the reader of the workspace has left out of a save, with the look at the file
+   * that followed failed as `look` says. `fails` says of each look, by its count from 1, whether it fails so too.
+   * Told from the save on: how many looks were asked, how often the repair was said, and every moment at which
+   * the link said saved or the unsaved mark was off while the file held another drawing than the stage.
+   */
+  async function repaired(look: string, fails: (nth: number) => boolean) {
     const { server } = await linked(false)
     vi.spyOn(console, 'error').mockImplementation(() => {})
+    const count = { looks: 0, repairs: 0 }
+    const untrue: string[] = []
+    const differ = (): boolean => drawn(stage()) !== drawn(server.holds('checkout'))
     const ask = globalThis.fetch
-    let looks = 0
     vi.stubGlobal('fetch', (input: RequestInfo | URL, init?: RequestInit) => {
       const looksAtTheFile = String(input) === '/api/diagrams/checkout' && (init?.method ?? 'GET') === 'GET'
-      if (looksAtTheFile && looks++ === 0) return LOOKS[look]()
+      if (looksAtTheFile && fails(++count.looks)) return LOOKS[look]()
       return ask(input, init)
     })
+    const say = useUI.getState().toast
+    useUI.setState({
+      toast: (message, tone) => {
+        if (message.startsWith('Saved.')) count.repairs += 1
+        say(message, tone)
+      },
+    })
+    stops.push(
+      () => useUI.setState({ toast: say }),
+      useRemote.subscribe((remote) => {
+        if (remote.state === 'saved' && differ()) untrue.push(`saved over ${drawn(stage())}`)
+      }),
+      useDoc.subscribe((state) => {
+        if (!state.dirty && differ()) untrue.push(`no mark over ${drawn(state.doc)}`)
+      }),
+    )
     server.reader = leavesOut('Left out')
     useDoc.getState().updateNode('a', { label: 'Left out' })
     await tick(1000)
-    expect([server.written, looks, shapes(server.holds('checkout'))]).toEqual([['checkout'], 1, ['b', 'c']])
+    expect([server.written, count, shapes(server.holds('checkout')), held(server)]).toEqual([['checkout'], { looks: 1, repairs: 1 }, ['b', 'c'], ['error', true, ['checkout']]])
+    return { server, count, untrue }
+  }
+
+  it.each(CASES)('the link does not say saved and the unsaved mark stays while the file holds another drawing than the stage; the drawing is sent again, and the version of the file comes onto the stage: the look %s, then %s', async (look, road) => {
+    const { server, count, untrue } = await repaired(look, (nth) => nth === 1)
     ROADS[road]()
+    expect([link(), useDoc.getState().dirty]).toEqual(['unsaved', true])
     for (const wait of [2000, TEN_SECONDS, 60_000]) {
       await tick(wait)
-      expect([shapes(stage()), shapes(server.holds('checkout')), useDoc.getState().dirty]).toEqual([['a', 'b', 'c'], ['b', 'c'], true])
+      expect([shapes(stage()), shapes(server.holds('checkout')), held(server), count]).toEqual([['b', 'c'], ['b', 'c'], ['saved', false, ['checkout', 'checkout']], { looks: 2, repairs: 2 }])
     }
-    expect(server.written).toEqual(['checkout'])
-    vi.restoreAllMocks()
+    expect(untrue).toEqual([])
+  })
+
+  it('the link does not say saved while the file holds another drawing than the stage: an edit is refused with a 422 and undone, then a name is typed and typed back', async () => {
+    const { server, untrue } = await repaired('gets no answer', (nth) => nth === 1)
+    const ask = globalThis.fetch
+    let refuses = true
+    vi.stubGlobal('fetch', (input: RequestInfo | URL, init?: RequestInit) => {
+      if (init?.method !== 'PUT' || !refuses) return ask(input, init)
+      refuses = false
+      return Promise.resolve(new Response(JSON.stringify({ error: 'Two files.' }), { status: 422 }))
+    })
+    useDoc.getState().renameDocument('Typed')
+    await tick(1000)
+    expect([link(), refuses]).toEqual(['error', false])
+    useDoc.getState().undo()
+    await tick(TEN_SECONDS)
+    ROADS['a name is typed and typed back']()
+    await tick(TEN_SECONDS)
+    expect(untrue).toEqual([])
+    expect([drawn(stage()), held(server)]).toEqual([drawn(server.holds('checkout')), ['saved', false, ['checkout', 'checkout']]])
+  })
+
+  it('the link does not say saved while the file holds another drawing than the stage: another hand writes a label into the file and the look that follows fails too, then Undo and Redo are pressed', async () => {
+    const { server, count, untrue } = await repaired('gets no answer', (nth) => nth <= 2)
+    const file = server.holds('checkout')!
+    server.change('checkout', { ...file, nodes: { ...file.nodes, b: { ...file.nodes.b, label: 'By another' } } })
+    await tick(1000)
+    expect([count.looks, link()]).toEqual([2, 'error'])
+    ROADS['Undo and Redo are pressed with nothing typed']()
+    await tick(TEN_SECONDS)
+    expect(untrue).toEqual([])
+    expect([drawn(stage()), held(server), count.looks]).toEqual([drawn(server.holds('checkout')), ['saved', false, ['checkout']], 3])
+  })
+
+  it('each change of the person asks one save and one look, and no more, while every look fails: the link says saved at no moment and the unsaved mark stays', async () => {
+    const { server, count, untrue } = await repaired('gets no answer', () => true)
+    for (const [at, road] of Object.keys(ROADS).entries()) {
+      ROADS[road]()
+      for (const wait of [2000, 60_000]) {
+        await tick(wait)
+        expect([held(server), count]).toEqual([['error', true, Array(at + 2).fill('checkout')], { looks: at + 2, repairs: at + 2 }])
+      }
+    }
+    expect(untrue).toEqual([])
   })
 })

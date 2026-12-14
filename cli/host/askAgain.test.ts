@@ -100,7 +100,7 @@ async function standing(folder: string): Promise<Record<string, string>> {
   return all
 }
 
-/** How often the file of the noes was read, a new file was written beside it, and a file took its place. */
+/** How often the file of the noes was read, a new file was written beside it, and a file took its place. Where Claude Code is found, the list reads the file once for what is kept of its tools; a write reads it once more. */
 function touched(own: string): number[] {
   const file = kept(own)
   return [
@@ -169,17 +169,17 @@ describe('start --ask shows the list again', () => {
     for (const folder of ['.claude', '.agents', '.codex', '.kiro']) expect(await standing(path.join(homeOf(own), folder))).toEqual(await standing(path.join(homeOf(twin), folder)))
     expect(Object.keys(await standing(skillOf(own, 'kiro'))).length).toBeGreaterThan(1)
     expect(await noes(own)).toEqual(OTHER_KEYS)
-    expect(touched(own)).toEqual([1, 1, 1])
+    expect(touched(own)).toEqual([2, 1, 1])
     // Every thing is there now: no start shows a list.
     expect((await start(own)).err).toBe((await start(twin)).err)
     expect(answerTyped).toHaveBeenCalledTimes(2)
   })
 
-  it('numbers at --ask set up those things alone: their noes go and the noes of the others are kept, in one write of the file: one read, one new file and one rename', async () => {
+  it('numbers at --ask set up those things alone: their noes go and the noes of the others are kept, in one write of the file: one read, one new file and one rename, after the one read of the list', async () => {
     const own = await refusedAll()
     answers('1, 3')
     const ran = await start(own, ['--ask'])
-    expect(touched(own)).toEqual([1, 1, 1])
+    expect(touched(own)).toEqual([2, 1, 1])
     expect(await noes(own)).toEqual({ ...OTHER_KEYS, declined: { ...OTHER_KEYS.declined, 'skill-codex': true, 'skill-kiro': true, 'tools-kiro': true } })
     expect(ran.out.split('\n').at(-1)).toMatch(/^Left out: 2, 4, 5\. Start does not offer them again\. /)
     expect([await readdir(skillOf(own)), await readdir(path.join(homeOf(own), '.codex')), await readdir(path.join(homeOf(own), '.kiro'))]).toEqual([expect.arrayContaining(['SKILL.md']), ['config.toml'], []])
@@ -201,7 +201,7 @@ describe('start --ask shows the list again', () => {
     const ran = await start(own, ['--ask'])
     expect(ran.out.split('\n').at(-1)).toMatch(/^Nothing was set up\. Start does not offer these again\. /)
     expect(await noes(own)).toEqual({ ...OTHER_KEYS, declined: { ...OTHER_KEYS.declined, ...EVERY_NO } })
-    expect(touched(own)).toEqual([1, 1, 1])
+    expect(touched(own)).toEqual([2, 1, 1])
     expect((await readdir(homeOf(own))).sort()).toEqual(['.codex', '.kiro', path.dirname(TECH.homeSettings.written)])
     expect([await readdir(path.join(homeOf(own), '.codex')), await readdir(path.join(homeOf(own), '.kiro'))]).toEqual([[], []])
 
@@ -210,7 +210,7 @@ describe('start --ask shows the list again', () => {
     const before = await stat(kept(own))
     answers(line)
     expect((await start(own, ['--ask'])).out.split('\n').at(-1)).toBe(ran.out.split('\n').at(-1))
-    expect(touched(own)).toEqual([1, 0, 0])
+    expect(touched(own)).toEqual([2, 0, 0])
     expect([(await stat(kept(own))).ino, (await stat(kept(own))).mtimeMs]).toEqual([before.ino, before.mtimeMs])
   })
 
@@ -228,7 +228,7 @@ describe('start --ask shows the list again', () => {
     expect(ran.out.split('\n').at(-1)).toBe(said)
     expect(await standing(homeOf(own))).toEqual(before)
     expect([(await stat(kept(own))).ino, (await stat(kept(own))).mtimeMs]).toEqual([file.ino, file.mtimeMs])
-    expect(touched(own)).toEqual([0, 0, 0])
+    expect(touched(own)).toEqual([1, 0, 0])
   })
 
   it('a thing that was picked at --ask and whose file changed between the list and the typed line is not written, its no is gone all the same, and the next plain start gives it its number', async () => {
@@ -268,7 +268,7 @@ describe('start --ask shows the list again', () => {
     expect(ran.err).toContain('\nSet it up? Type y and Enter.\n')
     expect(await readdir(skillOf(own))).toContain('SKILL.md')
     expect(await noes(own)).toEqual({ declined: { 'skill-codex': true, 'skill-kiro': true } })
-    expect(touched(own)).toEqual([1, 1, 1])
+    expect(touched(own)).toEqual([2, 1, 1])
   })
 
   it.each<[string, (file: string) => Promise<void>]>([

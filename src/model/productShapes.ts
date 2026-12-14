@@ -4,7 +4,8 @@
  * until its label of several words is typed whole where one of those words is another product's own (`aWholeLabelLeads`). The
  * list of commands (src/commands/palette/stepsAside.ts), the Library (src/ui/rail/library.ts), the search of the API (`findConcepts` of
  * src/api/catalogue.ts) and the shapes that an operation suggests for a name it does not know (`findConcept` of src/api/conceptNamed.ts) read these
- * tables and no other: one more shape that names a product joins by one line here. No import: the tables are words.
+ * tables and no other, and the words of a run (src/factory/observe/say.ts) read which shapes they hold (`PRODUCT_SHAPES`): one more shape that names
+ * a product joins by one line here. No import: the tables are words.
  */
 
 /**
@@ -96,6 +97,8 @@ export const NAMED_AGENTS: ReadonlyArray<readonly [agent: string, ownWord: strin
 
 /** Each shape that names a product (a named service, a service of a cloud maker, a named agent) with the words that are its own. */
 const OWN_WORDS_OF_A_PRODUCT: ReadonlyMap<string, readonly string[]> = new Map([...NAMED_SERVICES, ...MAKER_SHAPES, ...NAMED_AGENTS].map(([shape, own]) => [shape, [own].flat()]))
+/** The id of each shape that names a product, in the order of the three tables. */
+export const PRODUCT_SHAPES: readonly string[] = [...OWN_WORDS_OF_A_PRODUCT.keys()]
 
 /**
  * True where a shape that names a product gives way for a typed word: for every word but one of its own, typed whole. Such a shape came to lists that

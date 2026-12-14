@@ -820,7 +820,8 @@ Exports in the AI factory interface (§4.20):
   label font; where a line has characters that font lacks, the words that have them go in as pictures drawn
   by the browser and the rest of the line stays text (`drawLine` in `src/export/pdf.ts`). A deck cannot carry
   its font: its lines are broken for the label font with 6% to spare, 12% in bold (`ROOM` and `ROOM_BOLD` in
-  `src/export/story/slides.ts`), and set in Arial Narrow; a title that was measured on one line stays on one
+  `src/export/story/slides.ts`), and set in Arial Narrow, or in the font that the option `fontFace` names;
+  a title that was measured on one line stays on one
   line where a program sets a wider font (its box does not wrap and is sized to its text). The quick exports
   (`file.export.<format>`, section 6) have no Markdown, and an entry asked for in a format it does not have
   is refused in one sentence that names the ones it has (`notExportedAs`).

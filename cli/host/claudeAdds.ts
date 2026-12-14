@@ -4,6 +4,7 @@ import path from 'node:path'
 import { stripAnsi, withoutKeys } from '../../server/agent/harnesses'
 import { KILL_AFTER_MS, startProgram } from '../../server/agent/process'
 import type { RunningProgram } from '../../server/agent/process'
+import { withoutSessionMarks } from '../../server/agent/sessionMarks'
 import { mcpEntry } from '../../src/api/connect'
 import { isHome } from '../io'
 import { isPath } from '../pathSaid'
@@ -81,11 +82,20 @@ const ENDS_THE_COMMAND = ['SIGINT', 'SIGTERM', 'SIGHUP'] as const
 const NOT_STARTED = 'Claude Code could not be started.'
 const ENDED_WITH_AN_ERROR = 'Claude Code ended with an error.'
 const SAID_NOTHING_OF_IT = 'Claude Code ended without saying that it added the tools (MCP).'
+const NOT_PLAIN = 'Claude Code did not say plainly whether it added the tools (MCP).'
+
+/** The code with which Claude Code ends where a server of the name that it was asked to add is there already. */
+const HAS_ONE_CODE = 1
+/** The words by which it says so, in a line of either output: they name the server. */
+const hasOneSaid = (key: string): string => `MCP server ${key} already exists`
+/** The words that any other line may hold, of a server of another name or of a file: they say nothing of this server. */
+const SOMETHING_EXISTS = 'already exists'
 
 /**
- * How the command of Claude Code ended. `added`: it ended well and said that it added the entry.
- * `alreadyThere`: it said that an entry of that name exists; what that entry runs is not known. `failed`: with
- * one sentence of this app. `notFound`: nothing was started. `timedOut`: it was ended at the bound.
+ * How the command of Claude Code ended. `added`: it ended well and said that it added the entry, and said of
+ * nothing that it exists already. `alreadyThere`: it ended with the code and the line by which it says that a
+ * server of that very name exists; what that server runs is not known. `failed`: every other end, with one
+ * sentence of this app. `notFound`: nothing was started. `timedOut`: it was ended at the bound.
  */
 export type ClaudeAdd = { is: 'added' } | { is: 'alreadyThere' } | { is: 'failed'; said: string } | { is: 'notFound' } | { is: 'timedOut' }
 
@@ -94,7 +104,7 @@ export interface AddAsked {
   shown: string
   /** What `findClaude` was handed for that answer. */
   where: Looked
-  /** The environment of the command. What holds a key is not handed on. */
+  /** The environment of the command. What holds a key is not handed on, and neither are the marks of another agent session. */
   env: NodeJS.ProcessEnv
   /** The command line of this installation (`cliScript`). */
   script: string
@@ -137,7 +147,8 @@ async function leftBehindGone(running: RunningProgram): Promise<void> {
  * is known, nothing is started.
  *
  * It is started with no shell, each argument as it is, in the home, with its input ended at once, with the
- * environment without the keys (`withoutKeys`), and with no window on Windows. Its outputs are read and never
+ * environment without the keys (`withoutKeys`) and without the marks of another agent session
+ * (`withoutSessionMarks`), and with no window on Windows. Its outputs are read and never
  * shown. At the bound it and what it started are asked to end, and forced where they do not. Where the command
  * itself is ended meanwhile, the program is ended with it.
  */
@@ -147,7 +158,7 @@ export async function addToClaude(asked: AddAsked): Promise<ClaudeAdd> {
   if (found === null || found !== asked.shown) return { is: 'notFound' }
   let running: RunningProgram
   try {
-    running = startProgram(found, addArguments(asked.script), { cwd: where.home, env: withoutKeys(asked.env) })
+    running = startProgram(found, addArguments(asked.script), { cwd: where.home, env: withoutSessionMarks(withoutKeys(asked.env)) })
   } catch {
     return { is: 'failed', said: NOT_STARTED }
   }
@@ -187,8 +198,10 @@ export async function addToClaude(asked: AddAsked): Promise<ClaudeAdd> {
   if (timedOut) return { is: 'timedOut' }
   if (exit.error !== undefined) return { is: 'failed', said: NOT_STARTED }
   const texts = [said.out, said.err].map(stripAnsi)
-  if (texts.some((text) => text.includes('already exists'))) return { is: 'alreadyThere' }
+  const lines = texts.flatMap((text) => text.split(/\r\n|\n|\r/))
+  const hasOne = Object.keys(mcpEntry(asked.script).mcpServers).map(hasOneSaid)
+  if (exit.code === HAS_ONE_CODE && lines.some((line) => hasOne.some((words) => line.includes(words)))) return { is: 'alreadyThere' }
   if (exit.code !== 0) return { is: 'failed', said: ENDED_WITH_AN_ERROR }
-  const saidAdded = texts.some((text) => text.split(/\r\n|\n|\r/).some((line) => /^\s*Added\b/.test(line)))
-  return saidAdded ? { is: 'added' } : { is: 'failed', said: SAID_NOTHING_OF_IT }
+  if (!lines.some((line) => /^\s*Added\b/.test(line))) return { is: 'failed', said: SAID_NOTHING_OF_IT }
+  return texts.some((text) => text.includes(SOMETHING_EXISTS)) ? { is: 'failed', said: NOT_PLAIN } : { is: 'added' }
 }

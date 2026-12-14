@@ -123,9 +123,10 @@ describe('a batch of 400 such connectors', () => {
   const before = drawn([DESK, ...people]).doc
   const connects = (factory?: object) => people.map((person, place) => ({ op: 'connect', id: `e${place}`, from: 'desk', to: person.id, ...(factory ? { factory } : {}) }))
 
-  it('says the sentence once for each', () => {
+  it('says the sentence whole for the first five and in one short sentence for each later one', () => {
     const { results } = applyOps(before, connects())
-    expect(results.filter((result) => result.say?.endsWith(said('"Front desk"', `"Person ${results.indexOf(result)}"`)))).toHaveLength(400)
+    expect(results.filter((result) => result.say?.endsWith(said('"Front desk"', `"Person ${results.indexOf(result)}"`)))).toEqual(results.slice(0, 5))
+    expect(results.slice(5).map((result) => result.say)).toEqual(people.slice(5).map((_, place) => `Connector e${place + 5} is a call in a run too, not a hand-off, for the reason said of e0: one of 400 such connectors in this batch.`))
   })
 
   it('reads the roles once when the batch is done: under three times what the same batch takes that writes each role', () => {

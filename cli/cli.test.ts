@@ -11,6 +11,7 @@ import { LOOP_LOGIC_KINDS, LOOP_LOGICS } from '../src/model/loopLogic'
 import { packFacts, setFacts } from '../src/model/packFacts'
 import type { PackFacts, SetFacts } from '../src/model/packFacts'
 import { parseDocument } from '../src/model/validate'
+import { fontsOfDeck } from '../src/testing/deckFonts'
 import { NAME, TECH } from '../src/name.mjs'
 import { resolveGroup, selectCatalogue } from './commands/catalogue'
 import { nameFromFile } from './commands/diagrams'
@@ -224,6 +225,16 @@ describe('on a file, with no server', () => {
     expect(piped.out.startsWith('<svg')).toBe(true)
     expect(piped.err).toContain('to standard output')
     expect((await arch3d(['export', file, '--format', 'svg', '--out', '-', '--json'], { cwd: dir })).code).toBe(EXIT.usage)
+  })
+
+  it('sets a deck in the font that --option fontFace names, and the help of export shows the option', async () => {
+    const deck = await arch3d(['export', file, '--out', 'out/calibri.pptx', '--no-include-inside', '--option', 'fontFace=Calibri'], { cwd: dir })
+    expect(deck.code).toBe(EXIT.ok)
+    const fonts = await fontsOfDeck(await readFile(path.join(dir, 'out/calibri.pptx')))
+    expect(fonts.theme).toEqual(['Calibri', 'Calibri'])
+    expect(fonts.runs).toContain('Calibri')
+    expect(fonts.whole).not.toContain('Arial Narrow')
+    expect((await arch3d(['export', '--help'], { cwd: dir })).out).toContain('--option fontFace=Calibri')
   })
 
   it('refuses what cannot be applied, changes nothing, and exits with 4', async () => {

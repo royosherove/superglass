@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { isSessionMark, SESSION_MARKS } from '../../server/agent/sessionMarks'
 import { cliScript } from '../paths'
 import { ADD_WITHIN_MS, addToClaude, findClaude } from './claudeAdds'
 import type { AddAsked, ClaudeAdd, Looked } from './claudeAdds'
@@ -191,6 +192,11 @@ const wroteAll = () => fs.writeFileSync(beside('wrote-all'), '')
 const ways = {
   added: () => say(ADDED),
   already: () => { sayError(EXISTS); process.exitCode = 1 },
+  alreadyEndsWell: () => sayError(EXISTS),
+  alreadyEndsTwo: () => { sayError(EXISTS); process.exitCode = 2 },
+  anotherExistsThenAdded: () => { say('Warning: a server named other already exists in project config\n'); say(ADDED) },
+  failsOverAFileThatExists: () => { sayError('Error: cannot write user config: backup file already exists\n'); process.exitCode = 1 },
+  anotherNameExistsEndsOne: () => { sayError('MCP server other already exists in user config\n'); process.exitCode = 1 },
   endsOneSilent: () => { process.exitCode = 1 },
   endsWellSaysNeither: () => say('Nothing to do.\n'),
   hangs: stay,
@@ -223,6 +229,11 @@ process.stdin.on('end', () => {
 type Way =
   | 'added'
   | 'already'
+  | 'alreadyEndsWell'
+  | 'alreadyEndsTwo'
+  | 'anotherExistsThenAdded'
+  | 'failsOverAFileThatExists'
+  | 'anotherNameExistsEndsOne'
   | 'endsOneSilent'
   | 'endsWellSaysNeither'
   | 'hangs'
@@ -284,6 +295,7 @@ async function ends(way: Way, over: Partial<AddAsked> = {}): Promise<{ answer: C
 
 const ENDED_WITH_AN_ERROR: ClaudeAdd = { is: 'failed', said: 'Claude Code ended with an error.' }
 const SAID_NOTHING_OF_IT: ClaudeAdd = { is: 'failed', said: 'Claude Code ended without saying that it added the tools (MCP).' }
+const NOT_PLAIN: ClaudeAdd = { is: 'failed', said: 'Claude Code did not say plainly whether it added the tools (MCP).' }
 
 describe.skipIf(process.platform === 'win32')('starting the command of Claude Code that adds the tools (passed over on Windows: a script with a first line is no program there)', () => {
   it('starts the program that the walk answered with mcp add --scope user and the entry of this installation, in the home', async () => {
@@ -325,9 +337,26 @@ describe.skipIf(process.platform === 'win32')('starting the command of Claude Co
     expect(names.filter((name) => /KEY|TOKEN|SECRET/.test(name))).toEqual([])
   })
 
+  it('hands on none of the marks of another agent session, whichever terminal start was typed in, and HOME, PATH and CLAUDE_CONFIG_DIR as they are', async () => {
+    const [bin, home] = [await folder('bin'), await folder('home')]
+    const where = looked({ path: bin })
+    const marks = Object.fromEntries(SESSION_MARKS.map((mark) => [mark.replace(/\*$/, 'OF_A_ROW'), '1']))
+    const env = { HOME: home, PATH: bin, CLAUDE_CONFIG_DIR: path.join(home, 'settings'), ...marks }
+    await addToClaude(asked(await standIn(bin, 'added'), where, { env }))
+    const { names } = await got(bin)
+    expect(Object.keys(marks).length).toBe(SESSION_MARKS.length)
+    expect(names.filter(isSessionMark)).toEqual([])
+    expect(names).toEqual(expect.arrayContaining(['HOME', 'PATH', 'CLAUDE_CONFIG_DIR']))
+  })
+
   it.each<[string, Way, ClaudeAdd]>([
-    ['says that the entry already exists and ends 1: already there', 'already', { is: 'alreadyThere' }],
-    ['says Added and that the entry already exists: already there, never added', 'addedAndAlready', { is: 'alreadyThere' }],
+    ['says that a server named superglass already exists and ends 1: already there', 'already', { is: 'alreadyThere' }],
+    ['says that a server named superglass already exists and ends 0: failed', 'alreadyEndsWell', SAID_NOTHING_OF_IT],
+    ['says that a server named superglass already exists and ends 2: failed', 'alreadyEndsTwo', ENDED_WITH_AN_ERROR],
+    ['says Added and that a server named superglass already exists, and ends 0: failed, never added', 'addedAndAlready', NOT_PLAIN],
+    ['says that a server of another name already exists and then Added, and ends 0: failed, never already there', 'anotherExistsThenAdded', NOT_PLAIN],
+    ['ends 1 over a file that already exists: failed, never already there', 'failsOverAFileThatExists', ENDED_WITH_AN_ERROR],
+    ['says that a server of another name already exists and ends 1: failed', 'anotherNameExistsEndsOne', ENDED_WITH_AN_ERROR],
     ['ends 1 and says nothing: failed', 'endsOneSilent', ENDED_WITH_AN_ERROR],
     ['says Added and ends 1: failed', 'addedEndsOne', ENDED_WITH_AN_ERROR],
     ['ends 0 and says neither: failed', 'endsWellSaysNeither', SAID_NOTHING_OF_IT],

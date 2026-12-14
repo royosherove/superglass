@@ -6,6 +6,12 @@ import type { LuckSummary } from './types'
  * engine reaches (a made-up kind of verdict, a run that outgrew a limit) can be held. Used by tests only.
  */
 
+/** How long a slice is reckoned to take, in ms: what ./work.ts says of `SLICE_EVENTS`, a slice of the heaviest shipped load. */
+const SLICE_MS = 15
+
+/** How many slices have room in this many ms. */
+export const slicesIn = (ms: number): number => Math.floor(ms / SLICE_MS)
+
 const TOTALS: RunTotals = {
   started: 20,
   done: 10,
