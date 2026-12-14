@@ -10,8 +10,8 @@ a picture, and each has one channel of its own:
 | **Line** (solid or dashed) | how long it lives | a written list (`TRANSIENT`) |
 | **Sign** (the symbol inside) | which one it is | `scripts/themes/glyphs.json`, shared by every generated set; this set's own rules where it draws another (`KINDS`, `NEVER_DRAWN`, `SIGNS_BY_RULE`) |
 
-Made by `scripts/themes/schematic.mjs` into `builtin/schematic/iconSet/` (195 files, 182 KB; no two files are the same,
-and 193 pictures differ by frame, pen, line or sign); no file is drawn by hand. A new concept needs a line in
+Made by `scripts/themes/schematic.mjs` into `builtin/schematic/iconSet/` (196 files, 183 KB; no two files are the same,
+and 194 pictures differ by frame, pen, line or sign); no file is drawn by hand. A new concept needs a line in
 glyphs.json and nothing in the generator, unless one of the checks below stops the run and says which rule its
 sign breaks.
 
@@ -47,7 +47,7 @@ itself is its own (callout 10, shield 16, a person's shoulders).
 | sheet with a turned corner | a document, a piece of work | Context (5 of 9), Work and code (6 of 13), `release`, `secret`, `audit-log`, `result` | 8 |
 | chevron | a stage of a pipeline | CI/CD (9 of 18) | 16 |
 | shield | a safeguard | Access and safety (5 of 8) | 24 |
-| box | a system: software that runs somewhere | Tools (1 of 2), Architecture (5 of 10), `source-control`, `github`, `gitlab`, `azure-devops`, `repo`, `task-board`, `cicd-system`, `github-actions`, `gitlab-ci`, `jenkins`, `azure-pipelines`, `codepipeline`, `monitoring`, `service-twin` | 24 |
+| box | a system: software that runs somewhere | Tools (1 of 2), Architecture (6 of 11), `source-control`, `github`, `gitlab`, `azure-devops`, `repo`, `task-board`, `cicd-system`, `github-actions`, `gitlab-ci`, `jenkins`, `azure-pipelines`, `codepipeline`, `monitoring`, `service-twin` | 24 |
 | node: box with its top and side showing (UML deployment) | an environment: where software runs | Environments (6 of 7) | 16 |
 | drum | a store | `short-term-memory`, `long-term-memory`, `rag-db`, `context-graph`, `skill-registry`, `artifact-registry`, `checkpoint`, `credential-vault`, `database`, `cache`, `storage` | 32 |
 | pipe: the drum laid along the flow | a queue | `inbox`, `event-stream`, `merge-queue`, `work-queue`, `queue` | 32 |
@@ -89,7 +89,7 @@ family for what it is used with, not for what it is, has the frame of what it is
 
 | Pen | Line | Plate | Means | Concepts | By family | By concept (`WHO_OF`) |
 |---|---|---|---|---|---|---|
-| slate | `#788496` | `#ecf0f7` | plain code does it | 124 | every other family | llm-gateway |
+| slate | `#788496` | `#ecf0f7` | plain code does it | 125 | every other family | llm-gateway |
 | green | `#048254` | `#cff2de` | a model or an agent does it | 52 | Agents, Agent processes, Harnesses, Models | agent-step, custom-agent, agent, model, decision-model, evaluator, agent-handoff |
 | orchid | `#a94dc3` | `#ebd8f1` | a person does it | 15 | People | approval-gate, human-step, manual-run, chat-message, incoming-email, kill-switch |
 | red | `#cb3904` | `#fed7bd` | something is wrong | 3 | none | failed-build, alarm, production-issue |
@@ -141,7 +141,7 @@ plate.
 
 **Size.** The sign is **52 units square**. Where 52 would be under 40% of the picture's longer side, it
 is 64 or 72: the smallest step that reaches that share for which the frame has room (the step's whole square
-8 units clear of every line of the frame). Today 160 signs are 52, 30 signs are 64, 4 signs are 72; the larger ones:
+8 units clear of every line of the frame). Today 161 signs are 52, 30 signs are 64, 4 signs are 72; the larger ones:
 - 64: 16 150 x 106 windows, 13 136 x 90 stadiums, `human-in-the-loop`
 - 72: 4 184 x 104 nodes
 
@@ -155,7 +155,7 @@ opens up, since the line stays 4.
 **Room.** The middle of the sign's line stays 10 units from the middle of any line of its frame (a line and a
 half of plate between them); today the nearest is 10.4.
 
-**Which sign.** The shared table's, except for 54 of the 194 concepts, each by a rule of the generator.
+**Which sign.** The shared table's, except for 54 of the 195 concepts, each by a rule of the generator.
 
 **Products of one kind carry signs of one family** (`KINDS`). The 16 harnesses are one green window and the 6
 CI/CD systems one box, so there the sign is all that parts them. It says the kind (something typed, something
@@ -206,7 +206,7 @@ in the app the walls are the pen's colour and the top is the drawing; rules and 
 
 ## Footprint
 The viewBox of the concept's picture in `tiles/`, turned towards the frame's own proportions by no more than
-15% of a side (`FIT`), so the members of a frame are one shape in a few sizes; 131 of the 194 keep the tile's
+15% of a side (`FIT`), so the members of a frame are one shape in a few sizes; 132 of the 195 keep the tile's
 footprint unchanged, and there are 46 footprints in all. Nothing is shallower than 72. A box, a sheet, a callout,
 a signal, a shield and a node keep their tile's proportions; the others:
 - a hexagon is 104 wide to 110 deep: 104 x 110 (8), 108 x 114 (1), 119 x 114 (1), 121 x 128 (1);
@@ -257,7 +257,7 @@ It writes nothing when any of these fails, and writes the same bytes at every ru
 - **Told apart.** Every picture is drawn as the stage shows it at 40% and at 32 px on its longer side, on paper
   and on the navy, from the app's own parser and relief, blurred by 2 px, and given its nearest neighbour among
   all the others (OKLab x 100, mean over the cell; read the order, not the decimals;
-  `node scripts/themes/schematic-squint.mjs` prints the same for any folder). 193 pictures for 194 concepts:
+  `node scripts/themes/schematic-squint.mjs` prints the same for any folder). 194 pictures for 195 concepts:
   the one pair above is left out.
   At 40%: least 0.47, median 0.78; the closest: developer ~ reviewer 0.47, review-app ~ app 0.50, filter ~ risk-router 0.50, skill ~ hook 0.52.
   At 32 px: least 0.45, median 0.97; the closest: deepseek-harness ~ opencode 0.45, ci-pipeline ~ cd-pipeline 0.47, reflection ~ context-compaction 0.47, kiro-cli ~ cloud-session 0.48.

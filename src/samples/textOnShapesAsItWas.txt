@@ -22,9 +22,9 @@ when-an-event-fails/file 16385 e5e2ed9ba03f1303
 release-in-steps/file 17181 b12f762a7d871317
 threats-and-fixes/file 17239 9912772c7d823688
 threats-in-layers/file 17564 4a92f03da9a738e7
-c4-three-levels/file 102726 cc59a5f9ef9d5ec5
-c4-deployment/file 90264 4dbe42055ff033f8
-c4-in-layers/file 119659 d8600d85ac99b715
+c4-three-levels/file 103087 c48ce4b7c3d3968a
+c4-deployment/file 90625 51d8109d07100e8d
+c4-in-layers/file 120020 b9571ad159508b01
 five-loops/file 12960 ef8274547a48847e
 inner-loop/file 13120 7eed27d6f534772d
 failed-run/file 12971 22a00d2824f3955b

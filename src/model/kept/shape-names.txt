@@ -665,3 +665,4 @@ Google Cloud Load Balancing	gcp-cloud-load-balancing
 Google Cloud CDN	gcp-cloud-cdn
 Google Cloud DNS	gcp-cloud-dns
 Identity	identity
+Table	table

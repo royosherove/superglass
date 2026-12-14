@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- A new shape, Table, is in the Architecture pack: one table of a database. Press `/` and type table, or open the
+  Library and look under Architecture. In the bike share examples under "C4", open Rentals database: its five
+  tables are now Table shapes and follow the icon set you choose.
 - A shape that is another shape from a later phase on stays that through a copy and through a change of the
   phases. Copy it while that phase is shown (Duplicate, Paste, a drag with Alt held, or Option on a Mac) and the
   copy is the shape you see; change "Comes in with", move a phase or remove one and every phase that stays is

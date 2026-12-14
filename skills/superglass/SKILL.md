@@ -149,7 +149,7 @@ A batch is applied as a whole or not at all; a refusal says which operation, whi
 Ready-made shapes, by section. Prefer a concept to a bare kind: it brings shape, colour, size and label.
 
 <!-- concepts:start -->
-- **Architecture**: `client`, `gateway`, `service`, `function`, `database`, `cache`, `queue`, `storage`, `model`, `external`, `boundary`
+- **Architecture**: `client`, `gateway`, `service`, `function`, `database`, `table`, `cache`, `queue`, `storage`, `model`, `external`, `boundary`
 - **Agents**: `orchestrator`, `always-on-agent`, `ephemeral-agent` · **Flow**: `step`, `decision`, `agent`, `result`
 - **Harnesses**: `claude-code`, `kiro-cli`, `kiro-ide`, `codex-cli`, `cursor`, `vscode-copilot`, `gemini-cli`, `terminal-agent`
 - **People**: `developer`, `product-person`, `reviewer`, `user`, `human-in-the-loop` · **Channels**: `slack`, `teams`, `email`, `web-chat`

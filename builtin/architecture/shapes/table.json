@@ -1,0 +1,10 @@
+{
+  "name": "Table",
+  "hint": "A table of a database: one shape for the whole table",
+  "group": "Architecture",
+  "kind": "box",
+  "style": { "fill": "#8fb0ff" },
+  "words": "rows columns entity",
+  "run": { "by": "system", "takes": 0.02 },
+  "order": 2075
+}

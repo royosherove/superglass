@@ -30,7 +30,7 @@ describe('the files a built-in folder holds', () => {
   it('are those of the concepts a set can draw, but for the ones that wear another\'s picture, and the four that are kept and never shown, in the catalogue\'s order', () => {
     const ids = builtInFolderConcepts().map((concept) => concept.id)
     const drawable = drawableConcepts().map((concept) => concept.id)
-    expect(ids).toHaveLength(195)
+    expect(ids).toHaveLength(196)
     expect(ids.filter((id) => !drawable.includes(id)).sort()).toEqual(['aws-context', 'bedrock', 'codepipeline', 'sagemaker-endpoint'])
     expect(ids.filter((id) => drawable.includes(id))).toEqual(drawable.filter((id) => wearsPictureOf(id) === undefined))
     expect(Object.keys(filesOfSet('slate')).sort()).toEqual([...ids].sort())
@@ -49,11 +49,11 @@ describe('the files a built-in folder holds', () => {
 describe('the seven sets the app ships', () => {
   const sets = shapeThemes().filter((theme) => theme.id !== 'classic')
 
-  it('pass the check an added set passes: Icon tiles with its 234 files, every other set with 195', () => {
+  it('pass the check an added set passes: Icon tiles with its 235 files, every other set with 196', () => {
     expect(sets.map((theme) => theme.id)).toEqual(['tiles', 'notation', 'schematic', 'slate', 'pictograms', 'factory-floor', 'silhouettes'])
     for (const theme of sets) {
       const pictures = filesOfSet(theme.id)
-      expect(Object.keys(pictures), theme.id).toHaveLength(theme.id === 'tiles' ? 234 : 195)
+      expect(Object.keys(pictures), theme.id).toHaveLength(theme.id === 'tiles' ? 235 : 196)
       expect(checkIconSet({ pictures }, { builtIn: true }), theme.id).toEqual([])
     }
   })
@@ -70,7 +70,7 @@ describe('the seven sets the app ships', () => {
   it('are refused as an added set for the four files they keep and never show, and for nothing else', () => {
     for (const theme of sets) {
       const problems = checkIconSet({ pictures: filesOfSet(theme.id) })
-      // Icon tiles holds 234 files with the four kept: no more than the 293 concepts a set can draw.
+      // Icon tiles holds 235 files with the four kept: no more than the 294 concepts a set can draw.
       expect(problems, theme.id).toEqual([
         'AWS\'s own icon is drawn for "aws-context" in every set: a set has no picture for it.',
         'AWS\'s own icon is drawn for "bedrock" in every set: a set has no picture for it.',
@@ -91,7 +91,7 @@ describe('a set that is added', () => {
     expect(read.problems).toEqual([])
     expect(read.content?.grammar).toEqual({ paper: BLUE, ink: '#ffffff', pen: 2, dash: false, corner: 6, frames: { Agents: 'hexagon', else: 'square' }, sign: 'glyph' })
     expect(Object.keys(read.content?.pictures ?? {})).toEqual(['inbox'])
-    expect(setCounts(read.content!)).toEqual({ own: 1, rest: 292, all: 293 })
+    expect(setCounts(read.content!)).toEqual({ own: 1, rest: 293, all: 294 })
   })
 
   it('names the concept and the rule in every refusal', () => {

@@ -1002,6 +1002,14 @@ export const STEPS_ASIDE: readonly StepsAside[] = [
     inBasicToo: true,
     why: 'The command that goes to the simple UI says the words of the button that runs it, which begin with "Change to", as the titles that change the outline of a shape do. On the way to "change to" and for it whole it steps aside for the row that led before it had those words, and stands right under it, in Basic too; one letter more of its own name and it leads.',
   },
+  {
+    aside: 'insert.concept.table',
+    for: 'insert.concept.task-item',
+    when: 'whether or not the other can run',
+    upTo: ['ta'],
+    inBasicToo: true,
+    why: 'The name "Table" begins with "ta" and is shorter than "Task item", which led for those two letters before the shape came, in Basic too. The shape steps aside for it and stands right under it. From the third letter on the typing is on its way to the shape or to the tabs: "tab" leads as it led, "tabl" and "table" lead to the shape.',
+  },
 ]
 
 /**

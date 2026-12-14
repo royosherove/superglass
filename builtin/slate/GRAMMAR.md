@@ -66,7 +66,7 @@ tile would only read as a more important one. A diagram switched to Slate keeps 
 to 44% deeper or narrower than its Icon tile (`lint`, `security-scan`, `feature-flag`: 124 × 72 there).
 `FORMAT_OF` is the table for a concept whose kind's format is wrong; it is empty.
 
-What that costs, which the report prints at every run: against Icon tiles 105 of the 194 footprints are more
+What that costs, which the report prints at every run: against Icon tiles 105 of the 195 footprints are more
 than 15% off in width or depth, 45 of them more than 25%, and 64 are larger by more than 15% (a person with a
 role most: 96 × 112 there, 136 × 104 here). For comparison, three other themes move more: 122
 (Pictograms), 127 (Factory floor) and 153 (Silhouettes) of 193 are more than 15% off, the worst by 53%, 51%

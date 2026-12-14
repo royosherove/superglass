@@ -7,7 +7,7 @@ import { SIGN_GLYPHS } from './signGlyphs'
 import signs from './signs.json'
 
 /**
- * The table of signs every generated set shares (./signs.json: it was scripts/themes/glyphs.json), and the 44
+ * The table of signs every generated set shares (./signs.json: it was scripts/themes/glyphs.json), and the 45
  * signs the app's own glyph set has
  * no drawing for (./signGlyphs.ts).
  */
@@ -17,9 +17,9 @@ const TABLE = signs as Record<string, { glyph: string; why: string }>
 const NAMES = [...new Set(Object.values(TABLE).map((row) => row.glyph))]
 
 describe('the table of signs', () => {
-  it('has a sign for every concept a set can draw: 297 rows, 219 signs', () => {
-    expect(Object.keys(TABLE)).toHaveLength(297)
-    expect(NAMES).toHaveLength(219)
+  it('has a sign for every concept a set can draw: 298 rows, 220 signs', () => {
+    expect(Object.keys(TABLE)).toHaveLength(298)
+    expect(NAMES).toHaveLength(220)
     for (const concept of drawableConcepts()) expect(TABLE[concept.id]?.glyph, concept.id).toBeTypeOf('string')
   })
 
@@ -33,8 +33,8 @@ describe('the table of signs', () => {
 describe('the signs the app\'s glyph set does not have', () => {
   const missing = NAMES.filter((name) => glyphNodes(name) === null).sort()
 
-  it('are 44, each with a drawing here, and nothing else is here', () => {
-    expect(missing).toHaveLength(44)
+  it('are 45, each with a drawing here, and nothing else is here', () => {
+    expect(missing).toHaveLength(45)
     expect(Object.keys(SIGN_GLYPHS).sort()).toEqual(missing)
   })
 

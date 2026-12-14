@@ -71,7 +71,7 @@ describe('the catalogue with AWS\'s set', () => {
       return { id, name, group, kind, label, hint, size: { ...made.size }, picture: made.kind === 'art', fill: made.style.fill }
     })
     expect(full.concepts).toEqual(was)
-    expect(full.concepts).toHaveLength(324)
+    expect(full.concepts).toHaveLength(325)
     expect(full.groups).toEqual([...CONCEPT_GROUPS])
     expect(full.groups).toHaveLength(19)
     expect(full.concepts.some(isAwsConcept)).toBe(false)
@@ -446,7 +446,7 @@ describe('an operation takes an AWS concept', () => {
       ['AWS::S3::Bukcet', ['AWS::S3::Bucket']],
       ['s3 bucket', ['aws-res-simple-storage-service-bucket', 'aws-simple-storage-service']],
       ['aws-ec2-instance', ['aws-res-ec2-instance', 'aws-ec2']],
-      ['dynamodb table', ['aws-res-dynamodb-table', 'aws-dynamodb']],
+      ['dynamodb table', ['aws-res-dynamodb-table', 'table', 'aws-dynamodb']],
       // Where the catalogue has the other word, both are named: AWS's first where the vendor's word was written.
       ['aws_lambda_function', ['aws-res-lambda-lambda-function', 'aws-lambda', 'function']],
       ['aws::lambda::function', ['AWS::Lambda::Function']],
@@ -525,7 +525,7 @@ describe('an operation takes an AWS concept', () => {
     ['File system', ['shared-filesystem']],
     ['Load balancer', ['azure-load-balancer']],
     ['Virtual machine', []],
-    ['Table storage', ['storage']],
+    ['Table storage', ['table', 'storage']],
     ['App Service', ['azure-app-service']],
     ['Cloud Functions', ['gcp-cloud-run-functions']],
     ['the bucket', []],

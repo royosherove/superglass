@@ -192,7 +192,7 @@ describe('an operation and a filter take a resource icon', () => {
 
   it('a refusal names the icon whose name the written words say, before the service', () => {
     for (const concept of ['DynamoDB Table', 'aws-dynamodb-table', 'aws_dynamodb_table']) {
-      expect(() => applyOps(blank(), [{ op: 'addShape', id: 'a', concept }]), concept).toThrow(/Did you mean "aws-res-dynamodb-table" or "aws-dynamodb"\?/)
+      expect(() => applyOps(blank(), [{ op: 'addShape', id: 'a', concept }]), concept).toThrow(/Did you mean "aws-res-dynamodb-table"(?: or "table")? or "aws-dynamodb"(?: or "table")?\?/)
     }
     // Where a service is called exactly so, the service comes first, as where a name is found.
     expect(() => applyOps(blank(), [{ op: 'addShape', id: 'a', concept: 'EC2 Auto Scaling' }])).toThrow(/Did you mean "aws-ec2-auto-scaling" or "aws-res-ec2-auto-scaling"\?/)

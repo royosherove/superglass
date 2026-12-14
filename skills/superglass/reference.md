@@ -503,7 +503,7 @@ as a zone, a region that holds other shapes; `"kind": "roundedBox"` beside the c
 - **Environments**: `dev-environment`, `preview-environment`, `staging`, `production`
 - **Access and safety**: `identity`, `access-policy`, `secret`, `credential-vault`, `egress-gateway`, `audit-log`, `budget`, `kill-switch`
 - **Flow**: `step`, `human-step`, `system-step`, `automation`, `decision`, `agent`, `result`
-- **Architecture**: `client`, `gateway`, `service`, `function`, `database`, `cache`, `queue`, `storage`, `model`, `external`, `boundary`
+- **Architecture**: `client`, `gateway`, `service`, `function`, `database`, `table`, `cache`, `queue`, `storage`, `model`, `external`, `boundary`
 <!-- concepts:end -->
 
 The list grows; when an id is refused, the message suggests the nearest one, and the catalogue command is the truth.

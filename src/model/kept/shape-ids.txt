@@ -224,6 +224,7 @@ gateway
 service
 function
 database
+table
 cache
 queue
 storage

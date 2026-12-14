@@ -8,7 +8,7 @@ model, see C4 model.
 **How the shapes go together.** A client app calls the API gateway, which passes requests on to a service or a function. Those read and write a database, a
 cache, a queue or storage. A boundary and a tenant are zones: each holds the parts that belong to it.
 
-- Pack `architecture`: 12 shapes, all in the category Architecture (`superglass catalogue --group Architecture`).
+- Pack `architecture`: 13 shapes, all in the category Architecture (`superglass catalogue --group Architecture`).
 - In the app: the Library, under Architecture.
 - From a terminal: `superglass catalogue --pack architecture` prints this page.
 - By id: `superglass add-shape <diagram> --concept client`, or [the operation](../../docs/api.md#operations) `{ "op": "addShape", "concept": "client" }`.
@@ -34,6 +34,8 @@ cache, a queue or storage. A boundary and a tenant are zones: each holds the par
   - Outline: rounded box. Also found in the app by: lambda serverless faas.
 - **Database** (`database`): A database.
   - Outline: cylinder. Also found in the app by: db sql postgres store table.
+- **Table** (`table`): A table of a database: one shape for the whole table.
+  - Outline: box. Also found in the app by: rows columns entity.
 - **Cache** (`cache`): An in-memory cache.
   - Outline: cylinder. Also found in the app by: redis memcached memory.
 - **Queue** (`queue`): A queue, topic or event stream.

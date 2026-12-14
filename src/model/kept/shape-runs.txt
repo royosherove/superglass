@@ -225,6 +225,7 @@ gateway {"takes":0.2,"varies":0.3}
 service {"takes":0.2,"varies":0.3}
 function {"takes":0.2,"varies":0.3}
 database {"by":"system","takes":0.02,"varies":0.3}
+table {"by":"system","takes":0.02,"varies":0.3}
 cache {"by":"system","takes":0.02,"varies":0.3}
 queue {"role":"wait"}
 storage {"by":"system","takes":0.02,"varies":0.3}
