@@ -73,7 +73,7 @@ afterEach(() => {
 })
 
 describe('the part "Text size on lines in this drawing" of Settings', () => {
-  it('stands right under "Interface text size" on "Look", and the sentence about a drawing’s own look still ends the tab', () => {
+  it('is the part after "Interface text size" on "Look", and the sentence about a drawing’s own look still ends the tab', () => {
     const parts = [...look().querySelectorAll<HTMLElement>('[data-settings-part]')].map((one) => one.dataset.settingsPart)
     expect(parts.slice(0, 2)).toEqual([TEXT_SIZE_PART_ID, LINE_TEXT_SIZE_PART_ID])
     expect(look().lastElementChild?.textContent).toBe(DRAWINGS_OWN_LOOK)

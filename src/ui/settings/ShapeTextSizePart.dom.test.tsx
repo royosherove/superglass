@@ -80,6 +80,8 @@ beforeEach(() => {
   act(() => useUI.getState().openDialog('settings'))
   act(() => page.root.render(<SettingsDialog />))
   press([...document.querySelectorAll<HTMLElement>('.k-dialog [role="tab"]')].find((tab) => tab.textContent === 'Look')!)
+  // The part stands behind a heading of the tab: its line is pressed first, as a person does, so that the field can take the keyboard.
+  press(document.querySelector<HTMLElement>(`[aria-controls="${part().parentElement!.id}"]`)!)
 })
 
 afterEach(() => {

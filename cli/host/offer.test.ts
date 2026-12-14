@@ -853,7 +853,8 @@ describe('where the skill is there', () => {
     execFileSync('mkfifo', [notes])
     await appendFile(path.join(skillOf(own), 'connect.md'), '\nA line of my own.')
     answers('y')
-    const ran = await Promise.race([start(own, claude), new Promise<null>((resolve) => setTimeout(resolve, 3000, null))])
+    // The race only shows that start does not wait at the pipe for ever: twenty seconds leave room for a slow shared runner.
+    const ran = await Promise.race([start(own, claude), new Promise<null>((resolve) => setTimeout(resolve, 20_000, null))])
     try {
       expect(ran?.code).toBe(usual)
       expect((await lstat(notes)).isFile()).toBe(true)

@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
-import { homeLoopCount, homeLoopReach, openApp, toSettingsTab, viewAtRest } from './helpers.ts'
+import { homeLoopCount, homeLoopReach, openApp, openSettingsHeading, toSettingsTab, viewAtRest } from './helpers.ts'
 import { PLAY_KEY, pressChord } from './keys.ts'
 
 /**
@@ -221,6 +221,7 @@ for (const [name, query] of Object.entries(INTERFACES)) {
     const keysKept = await page.evaluate(() => window.localStorage.length)
     await page.keyboard.press('ControlOrMeta+Comma')
     await toSettingsTab(page, 'Look')
+    await openSettingsHeading(page, 'In the 3D view')
     const choices = page.getByRole('radiogroup', { name: HEADING })
     for (let stop = 0; stop < 12 && !(await choices.evaluate((group) => group.contains(document.activeElement))); stop++) await page.keyboard.press('Tab')
     await expect(choices.getByRole('radio', { name: 'The way out' })).toBeFocused()
@@ -252,6 +253,7 @@ for (const [name, query] of Object.entries(INTERFACES)) {
     await page.keyboard.press('ControlOrMeta+Comma')
     await toSettingsTab(page, 'Look')
     await page.locator('.k-dialog.settings').getByRole('button', { name: 'Reset to defaults', exact: true }).click()
+    await openSettingsHeading(page, 'In the 3D view')
     await expect(choices.getByRole('radio', { name: 'The way out' })).toHaveAttribute('aria-checked', 'true')
     await expect.poll(async () => nearer((await loopDrawn(page, id)).solid[0], home, end)).toBe(true)
     expect(await standsAsArch(home, end)).toBe(backSide)

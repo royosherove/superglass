@@ -11,7 +11,7 @@ import { PacksTab } from './PacksTab'
 import type { SettingsPart } from './part'
 import { onPartsChange, partsAtDefaults, resetParts, SETTINGS_PARTS } from './parts'
 import { PACKS_TAB, resetReaches, SETTINGS_TABS } from './tabs'
-import type { SettingsTabId } from './tabs'
+import type { PartsBehindHeading, SettingsTabId } from './tabs'
 import { DEFAULTS_ARE_BACK, DONE, DRAWINGS_OWN_LOOK, RESET, SETTINGS } from './words'
 import './settings.css'
 
@@ -55,18 +55,13 @@ function Foot({ resets, onDone }: { resets: readonly string[]; onDone: () => voi
 }
 
 /**
- * One part as its tab draws it: its heading, what the part says beside the heading, and its rows. Where the rows
- * stand behind the heading (`folds`), the heading is the line of a fold: a button in the heading, so that it
- * stays a heading to a screen reader. Such a part is closed as the dialog is drawn, but for the part that
- * Settings was asked to open at (./openAt.ts), and each opens and closes alone. What stands beside the heading
- * is outside the button: a press on it does not open the rows. Rows that open come into sight, and rows that
- * close under the keyboard hand it to the heading's line.
+ * What stands behind a heading whose line is a fold, the rows of a part or the parts of a tab's heading alike:
+ * whether it shows, the section that it opens in, and the press on the heading's line. Each opens and closes
+ * alone. What opens comes into sight, and what closes under the keyboard hands it to the heading's line.
  */
-function Part({ part: { id, title, Beside, Body, folds = false }, strip }: { part: SettingsPart; strip: string }) {
-  const [open, setOpen] = useState(() => folds && askedPart() === id)
+function useBehindHeading(rows: string, openAtFirst: boolean) {
+  const [open, setOpen] = useState(openAtFirst)
   const section = useRef<HTMLElement>(null)
-  const head = `${strip}-head-${id}`
-  const rows = `${strip}-rows-${id}`
   // Rows that open under the lower edge of the tab are brought into sight: a press that showed nothing would look like no press.
   useEffect(() => {
     if (open) section.current?.scrollIntoView({ block: 'nearest' })
@@ -76,6 +71,20 @@ function Part({ part: { id, title, Beside, Body, folds = false }, strip }: { par
     if (document.getElementById(rows)?.contains(document.activeElement)) currentTarget.focus()
     setOpen(!open)
   }
+  return { open, section, press }
+}
+
+/**
+ * One part as its tab draws it: its heading, what the part says beside the heading, and its rows. Where the rows
+ * stand behind the heading (`folds`), the heading is the line of a fold: a button in the heading, so that it
+ * stays a heading to a screen reader. Such a part is closed as the dialog is drawn, but for the part that
+ * Settings was asked to open at (./openAt.ts). What stands beside the heading is outside the button: a press on
+ * it does not open the rows.
+ */
+function Part({ part: { id, title, Beside, Body, folds = false }, strip }: { part: SettingsPart; strip: string }) {
+  const head = `${strip}-head-${id}`
+  const rows = `${strip}-rows-${id}`
+  const { open, section, press } = useBehindHeading(rows, folds && askedPart() === id)
   return (
     <section ref={section} className="settings__part" aria-label={title} data-settings-part={id}>
       {Beside || folds ? (
@@ -110,12 +119,39 @@ function Part({ part: { id, title, Beside, Body, folds = false }, strip }: { par
   )
 }
 
+/** The parts of the list with these ids, in the order of the ids, each as its tab draws it. */
+const partsDrawn = (ids: readonly string[], strip: string) => ids.flatMap((part) => SETTINGS_PARTS.filter(({ id }) => id === part)).map((part) => <Part key={part.id} part={part} strip={strip} />)
+
+/**
+ * A heading of a tab with parts behind it (./tabs.ts), drawn as a part whose rows fold: the heading is the line
+ * that opens and closes them, with nothing beside it. The parts are closed as the dialog is drawn, unless
+ * Settings was asked to open at one of them (./openAt.ts), and stay in the page while they are hidden.
+ */
+function PartsBehind({ line: { heading, parts }, strip }: { line: PartsBehindHeading; strip: string }) {
+  const rows = useId()
+  const { open, section, press } = useBehindHeading(rows, parts.includes(askedPart() ?? ''))
+  return (
+    <section ref={section} className="settings__part" aria-label={heading}>
+      <div className="settings__part-line">
+        <h3 className="settings__part-head">
+          <FoldLine open={open} rows={rows} onPress={press}>
+            {heading}
+          </FoldLine>
+        </h3>
+      </div>
+      <FoldRows id={rows} open={open}>
+        {partsDrawn(parts, strip)}
+      </FoldRows>
+    </section>
+  )
+}
+
 /** The tab whose last line says where a drawing’s own look is set: what a person may look for among these parts. */
 const ENDS_WITH_DRAWINGS_LOOK: SettingsTabId = 'look'
 
 /**
- * The dialog while it is open: the strip of tabs and, under it, the parts of each tab (./tabs.ts), each part
- * under its heading. It is drawn anew whenever the dialog opens: the tab that was asked for shows, or the tab of
+ * The dialog while it is open: the strip of tabs and, under it, the lines of each tab (./tabs.ts): each part
+ * under its heading, and the parts that a heading of the tab holds behind that heading. It is drawn anew whenever the dialog opens: the tab that was asked for shows, or the tab of
  * the part that was (./openAt.ts), else the first. Every part stays in the page while another tab shows, so that it
  * keeps what was typed into it and what it has read; a tab that does not show takes no room and no key. The tab
  * of the icon packs is rows of words with a fold among them: its panel is itself a stop of the Tab key, so that
@@ -132,11 +168,7 @@ function Opened({ onClose }: { onClose: () => void }) {
       {SETTINGS_TABS.map((tab) => (
         <TabPanel key={tab.id} tabs={strip} value={tab.id} hidden={tab.id !== shown} className="settings__panel" tabIndex={tab.id === PACKS_TAB ? 0 : undefined}>
           {tab.id === PACKS_TAB && <PacksTab shown={shown === PACKS_TAB} />}
-          {tab.parts
-            .flatMap((part) => SETTINGS_PARTS.filter(({ id }) => id === part))
-            .map((part) => (
-              <Part key={part.id} part={part} strip={strip} />
-            ))}
+          {tab.lines.map((line) => (typeof line === 'string' ? partsDrawn([line], strip) : <PartsBehind key={line.heading} line={line} strip={strip} />))}
           {tab.id === ENDS_WITH_DRAWINGS_LOOK && <p className="settings__flag-whose">{saidInUse(DRAWINGS_OWN_LOOK)}</p>}
         </TabPanel>
       ))}

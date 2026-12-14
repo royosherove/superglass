@@ -18,6 +18,10 @@ export const TAB_LOOK = 'Look'
 export const TAB_AGENT = 'Agent'
 export const TAB_PACKS = 'Icon packs'
 
+/** The two headings of the tab “Look” that hold parts behind them: the choices that are set once and then left (./tabs.ts). */
+export const TEXT_SIZES_IN_DRAWING = 'Text sizes in this drawing'
+export const IN_THE_3D_VIEW = 'In the 3D view'
+
 export const RESET = 'Reset to defaults'
 export const DONE = 'Done'
 

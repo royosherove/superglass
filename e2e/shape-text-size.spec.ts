@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 import type { Locator, Page } from '@playwright/test'
 import type { Object3D } from 'three'
 import { TECH } from '../src/name.mjs'
-import { openApp, toSettingsTab, viewAtRest } from './helpers.ts'
+import { openApp, openSettingsHeading, toSettingsTab, viewAtRest } from './helpers.ts'
 
 /**
  * The size of the text on the shapes of a drawing: a person sets one number in Settings, by real keys and a
@@ -21,6 +21,8 @@ const INTERFACES = { classic: 'mode=2d', simple: 'mode=2d&shell=lean' }
 const KEPT_UNDER = `${TECH.browserPrefix.written}autosave.v1`
 /** The number typed in Settings: a third over the usual one. */
 const LARGER = 20
+/** The usual number, which the field shows where a drawing says none. */
+const SHAPE_TEXT_SIZE = 15
 
 /** A shape as far as this case reads it. */
 interface Shape {
@@ -38,10 +40,15 @@ interface Drawing {
 }
 
 const drawing = (page: Page) => page.evaluate(() => window.__app.useDoc.getState().doc as unknown) as Promise<Drawing>
-/** The app's own module of text sizes, asked in the page: the usual number, and a drawing as the one function answers it at another number. */
-const usualSize = (page: Page) => page.evaluate(async () => (await import(/* @vite-ignore */ '/src/model/textSize.ts' as string)).SHAPE_TEXT_SIZE as number)
-const atSize = (page: Page, doc: Drawing, size: number) =>
-  page.evaluate(async ([doc, size]) => (await import(/* @vite-ignore */ '/src/model/textSize.ts' as string)).withShapeTextSize(doc, size) as unknown, [doc, size] as const) as Promise<Drawing>
+/** The open drawing as the app's own store sets it at another number: read in the page, and taken back by Undo before the case goes on. */
+const atSize = (page: Page, size: number) =>
+  page.evaluate((size) => {
+    const { setShapeTextSize, undo } = window.__app.useDoc.getState()
+    setShapeTextSize(size)
+    const set = window.__app.useDoc.getState().doc as unknown
+    undo()
+    return set
+  }, size) as Promise<Drawing>
 const undoSteps = (page: Page) => page.evaluate(() => window.__app.useDoc.getState().past.length)
 const keptNames = (page: Page) => page.evaluate(() => Object.keys(window.localStorage).sort())
 
@@ -105,14 +112,15 @@ for (const [name, query] of Object.entries(INTERFACES)) {
       expect(Object.values(first.diagrams ?? {}).flatMap((inner) => Object.keys(inner.nodes)).length).toBeGreaterThan(0)
       expect(atFirst.ofDrawing).toBeUndefined()
       // What the one function answers for that drawing at the number typed.
-      const SHAPE_TEXT_SIZE = await usualSize(page)
-      const larger = said(await atSize(page, first, LARGER))
+      const larger = said(await atSize(page, LARGER))
+      expect(said(await drawing(page))).toEqual(atFirst)
       const picture = Object.values(first.nodes).find((node) => node.kind === 'art' && node.label.trim() !== '')!
       await expect.poll(() => nameOnStage(page, picture.id, picture.label)).toBe(picture.style.fontSize)
 
       // Settings by its key, the tab "Look": the field of the part shows the usual number.
       await page.keyboard.press('ControlOrMeta+Comma')
       await toSettingsTab(page, 'Look')
+      await openSettingsHeading(page, 'Text sizes in this drawing')
       const settings = page.locator('.k-dialog.settings')
       const field = settings.locator('[data-settings-part="shapeTextSize"] input')
       await expect(field).toHaveValue(String(SHAPE_TEXT_SIZE))
@@ -146,6 +154,7 @@ for (const [name, query] of Object.entries(INTERFACES)) {
       // 20 again, and the dialog closed by its button while the number still stands unwritten in the field: it is written.
       await page.keyboard.press('ControlOrMeta+Comma')
       await toSettingsTab(page, 'Look')
+      await openSettingsHeading(page, 'Text sizes in this drawing')
       await typeInto(page, field, LARGER)
       await settings.locator('.k-dialog__foot').getByRole('button', { name: 'Done' }).click()
       await expect(settings).toBeHidden()
@@ -161,6 +170,7 @@ for (const [name, query] of Object.entries(INTERFACES)) {
       // The usual number typed: every size as at first, and the drawing keeps no such property.
       await page.keyboard.press('ControlOrMeta+Comma')
       await toSettingsTab(page, 'Look')
+      await openSettingsHeading(page, 'Text sizes in this drawing')
       await expect(field).toHaveValue(String(LARGER))
       await typeInto(page, field, SHAPE_TEXT_SIZE)
       await page.keyboard.press('Enter')

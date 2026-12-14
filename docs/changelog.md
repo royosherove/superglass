@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- In Settings, on the Look tab, the two text sizes of a drawing now open when you press the heading Text sizes in
+  this drawing, and the three choices for the 3D view when you press the heading In the 3D view, so the whole tab
+  shows without scrolling.
 - In AI factory, with reduced motion, the drawing now shows which way a shape's connectors carry work too: rest
   the pointer on a shape, and while its card shows, a small still arrowhead on each of those connectors points
   the way the work goes, in the flat view and in the 3D view.

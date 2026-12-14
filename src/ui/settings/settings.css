@@ -134,6 +134,11 @@
   padding-left: var(--sp-4);
 }
 
+/* Parts behind a heading of their tab (./tabs.ts) stand as rows do, a row's gap apart: the room between two parts is not added to it. */
+.settings-fold__rows > .settings__part + .settings__part {
+  margin-top: 0;
+}
+
 /* The four interface text sizes keep one box at every size: it does not follow its words, so each size stays where it was pressed. */
 .settings__text-sizes {
   flex: none;

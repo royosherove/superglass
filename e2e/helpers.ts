@@ -347,6 +347,21 @@ export async function toSettingsTab(page: Page, name: string): Promise<void> {
   await expect(tab).toHaveAttribute('aria-selected', 'true')
 }
 
+/**
+ * Opens a heading of Settings that holds parts behind it, on the tab that shows, by keys alone: Tab goes to the
+ * heading's line and Enter presses it. The keyboard is left on that line once the parts show: the next Tab is on
+ * the first of them.
+ */
+export async function openSettingsHeading(page: Page, name: string): Promise<void> {
+  const line = page.locator('.k-dialog.settings').getByRole('button', { name, exact: true })
+  const onTheLine = () => line.evaluate((button) => button === document.activeElement)
+  for (let tabs = 0; tabs < 40 && !(await onTheLine()); tabs++) await page.keyboard.press('Tab')
+  await expect(line).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(line).toHaveAttribute('aria-expanded', 'true')
+  await expect(page.locator(`[id="${await line.getAttribute('aria-controls')}"]`)).toBeVisible()
+}
+
 /** A place on the page. */
 export interface OnPage {
   x: number

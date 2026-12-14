@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { TAB } from '../src/scene/stage/sheets/tabSlide.ts'
-import { drawnInSoftware, openApp, toSettingsTab, viewAtRest } from './helpers.ts'
+import { drawnInSoftware, openApp, openSettingsHeading, toSettingsTab, viewAtRest } from './helpers.ts'
 import { SHEET_FIT_KEY, sheetsOfOneSize, WHOLE_DRAWING } from './sheetFit.ts'
 
 /**
@@ -140,6 +140,7 @@ for (const [name, query] of Object.entries(INTERFACES)) {
     const [, keysWas] = await kept(page)
     await page.keyboard.press('ControlOrMeta+Comma')
     await toSettingsTab(page, 'Look')
+    await openSettingsHeading(page, 'In the 3D view')
     const part = page.locator('[data-settings-part="sheetFit"]')
     await expect(part.locator('h3')).toHaveText('In 3D, a layer sheet fits')
     for (let tabs = 0; tabs < 40 && !(await part.evaluate((el) => el.contains(document.activeElement))); tabs++) await page.keyboard.press('Tab')

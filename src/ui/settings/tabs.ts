@@ -1,31 +1,58 @@
-import { TAB_AGENT, TAB_LOOK, TAB_MOUSE, TAB_PACKS } from './words'
+import { IN_THE_3D_VIEW, TAB_AGENT, TAB_LOOK, TAB_MOUSE, TAB_PACKS, TEXT_SIZES_IN_DRAWING } from './words'
 
-/**
- * THE DIALOG'S TABS, AS A TABLE OVER THE LIST OF ITS PARTS (./parts.ts). A row says only which parts stand
- * together, by their ids, in the order they are drawn on the tab; a part's heading, its rows and its reset are
- * the list's. A part of the list that is in no row here is drawn by nobody: tabs.test.ts holds every part of
- * the list in exactly one row. The last tab holds no part: it shows what the app has, and sets nothing.
- */
-const TABS = [
-  { id: 'mouse', title: TAB_MOUSE, parts: ['pointer', 'cardStay'] },
-  // The text size stands first: no part is over its row of sizes, and the dialog's head and its strip of tabs keep
-  // their height (./settings.css), so the size that a person pressed stays under the pointer.
-  { id: 'look', title: TAB_LOOK, parts: ['textSize', 'lineTextSize', 'shapeTextSize', 'marker', 'zoneWalls', 'startEnd', 'layerNames', 'sheetFit', 'loopArch'] },
-  { id: 'agent', title: TAB_AGENT, parts: ['connections', 'agentStyle'] },
-  { id: 'packs', title: TAB_PACKS, parts: [] },
-] as const
-
-export type SettingsTabId = (typeof TABS)[number]['id']
-
-/** A tab as the dialog draws it: its word on the strip and the ids of its parts, top to bottom. */
-export interface SettingsTab {
-  id: SettingsTabId
-  title: string
+/** A heading of a tab with the parts that stand behind it: its line opens and closes them, and they are closed as Settings opens. */
+export interface PartsBehindHeading {
+  heading: string
   parts: readonly string[]
 }
 
+/** One line of a tab as Settings opens, top to bottom: a part by its id, or a heading that holds parts. */
+export type TabLine = string | PartsBehindHeading
+
+/**
+ * THE DIALOG'S TABS, AS A TABLE OVER THE LIST OF ITS PARTS (./parts.ts). A row says only which parts stand
+ * together, by their ids, in the order they are drawn on the tab, and which of them stand behind a heading of
+ * the tab; a part's heading, its rows and its reset are the list's, and no part knows what it stands behind. A
+ * part of the list that is in no row here is drawn by nobody: tabs.test.ts holds every part of the list in
+ * exactly one row. The last tab holds no part: it shows what the app has, and sets nothing.
+ */
+const TABS = [
+  { id: 'mouse', title: TAB_MOUSE, lines: ['pointer', 'cardStay'] },
+  // The text size stands first: no part is over its row of sizes, and the dialog's head and its strip of tabs keep
+  // their height (./settings.css), so the size that a person pressed stays under the pointer. The choices that are
+  // set once, for a drawing or for the 3D view, stand behind two headings: the tab shows whole without them.
+  {
+    id: 'look',
+    title: TAB_LOOK,
+    lines: [
+      'textSize',
+      { heading: TEXT_SIZES_IN_DRAWING, parts: ['lineTextSize', 'shapeTextSize'] },
+      'marker',
+      'zoneWalls',
+      'startEnd',
+      { heading: IN_THE_3D_VIEW, parts: ['layerNames', 'sheetFit', 'loopArch'] },
+    ],
+  },
+  { id: 'agent', title: TAB_AGENT, lines: ['connections', 'agentStyle'] },
+  { id: 'packs', title: TAB_PACKS, lines: [] },
+] as const satisfies readonly { id: string; title: string; lines: readonly TabLine[] }[]
+
+export type SettingsTabId = (typeof TABS)[number]['id']
+
+/** A tab as the dialog draws it: its word on the strip, its lines, and the ids of all its parts, top to bottom. */
+export interface SettingsTab {
+  id: SettingsTabId
+  title: string
+  lines: readonly TabLine[]
+  /** Every part of the tab, behind a heading or not, in the order it is drawn. */
+  parts: readonly string[]
+}
+
+/** The parts that the lines of a tab hold: a part that is a line of its own, and those behind a heading. */
+const partsOn = (lines: readonly TabLine[]): readonly string[] => lines.flatMap((line) => (typeof line === 'string' ? [line] : line.parts))
+
 /** The tabs, in the order they stand on the strip. */
-export const SETTINGS_TABS: readonly SettingsTab[] = TABS
+export const SETTINGS_TABS: readonly SettingsTab[] = TABS.map(({ id, title, lines }) => ({ id, title, lines, parts: partsOn(lines) }))
 
 /** The tab of the icon packs, which the dialog draws as one section of its own (./PacksTab.tsx). */
 export const PACKS_TAB: SettingsTabId = 'packs'

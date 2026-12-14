@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 import type { Locator, Page } from '@playwright/test'
 import type { Object3D } from 'three'
 import { TECH } from '../src/name.mjs'
-import { openApp, toSettingsTab, viewAtRest } from './helpers.ts'
+import { openApp, openSettingsHeading, toSettingsTab, viewAtRest } from './helpers.ts'
 import { openOptionsOfPressed } from './optionsOfPressed.ts'
 
 /**
@@ -124,6 +124,7 @@ for (const [name, query] of Object.entries(INTERFACES)) {
       // Every other line: Settings by its key, the tab "Look", the field of the drawing.
       await page.keyboard.press('ControlOrMeta+Comma')
       await toSettingsTab(page, 'Look')
+      await openSettingsHeading(page, 'Text sizes in this drawing')
       const ofDrawing = page.locator('.k-dialog.settings [data-settings-part="lineTextSize"] input')
       await expect(ofDrawing).toHaveValue(String(usual))
       const kept = await keptNames(page)
@@ -185,6 +186,7 @@ for (const [name, query] of Object.entries(INTERFACES)) {
       // Settings by its key, the tab "Look": the drawing says a size for every line that says none.
       await page.keyboard.press('ControlOrMeta+Comma')
       await toSettingsTab(page, 'Look')
+      await openSettingsHeading(page, 'Text sizes in this drawing')
       await typeInto(page, page.locator('.k-dialog.settings [data-settings-part="lineTextSize"] input'), OF_DRAWING)
       await expect.poll(async () => (await settings(page)).connectorFontSize).toBe(OF_DRAWING)
 

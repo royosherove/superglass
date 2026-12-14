@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
-import { openApp, toSettingsTab, viewAtRest } from './helpers.ts'
+import { openApp, openSettingsHeading, toSettingsTab, viewAtRest } from './helpers.ts'
 import { pressChord } from './keys.ts'
 
 /**
@@ -124,6 +124,7 @@ for (const [name, query] of Object.entries(INTERFACES)) {
       const before = { drawing: await drawing(page), kept: await kept(page) }
       await page.keyboard.press('ControlOrMeta+Comma')
       await toSettingsTab(page, 'Look')
+      await openSettingsHeading(page, 'In the 3D view')
       const turn = page.locator('.k-dialog.settings').getByRole('switch', { name: SWITCH, exact: true })
       for (let tabs = 0; tabs < 40 && !(await turn.evaluate((el) => el === document.activeElement)); tabs++) await page.keyboard.press('Tab')
       await expect(turn).toBeFocused()
