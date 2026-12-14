@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.4.0
 
 - Zoom to fit (the key 1), the view a drawing opens in and a picture fitted to the drawing now take in every
   loop whole.
