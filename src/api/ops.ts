@@ -132,7 +132,7 @@ import { oneLine, quoted, saidApart, sayShape, withShapesSaid } from './labelSai
 import type { Fail, Roads } from './fields'
 import { readConnectorFilter, readShapeFilter } from './filterRead'
 import { layoutDiagram, ZONE_PADDING, ZONE_TITLE } from './layout'
-import { noRoom, placeShapes } from './layoutShapes'
+import { noRoom, placeShapes, tooLong } from './layoutShapes'
 import { farEndSaid, isLoop } from './loopSaid'
 import { layPhaseMarks, PHASES_BY_SET_PHASE, readPhaseMarks, removePhase as removePhaseBy, setPhase as setPhaseBy } from './phases'
 import type { PhaseDoor } from './phases'
@@ -4172,8 +4172,9 @@ function shapesToArrange(c: Context, scope: Scope, written: unknown): { shapes: 
 
 /**
  * Arranges the shapes named among themselves and sets them down clear of what stays (./layoutShapes.ts): only
- * their places are written. Where the drawing does not allow it nothing moves and a warning says why: the
- * list was well written, and a refusal would take the whole batch with it.
+ * their places are written. Where the drawing does not allow it, or the search for room ends at its bound of
+ * work, nothing moves and a warning says why: the list was well written, and a refusal would take the whole
+ * batch with it.
  */
 function arrangeNamed(c: Context, scope: Scope, written: unknown, options: Omit<LayoutOptions, 'layerIds'>, leftToFix: LeftToFix): { outcome: LayoutOutcome; layers: Layer[]; say: string } {
   const { shapes, zones } = shapesToArrange(c, scope, written)
@@ -4189,7 +4190,8 @@ function arrangeNamed(c: Context, scope: Scope, written: unknown, options: Omit<
     return { outcome: { moved: [], locked }, layers, say: left }
   }
   const placed = placeShapes(scope.content, { ...options, shapes: shapes.map((node) => node.id), movable: new Set(free.map((node) => node.id)) }, leftToFix)
-  if (placed.noRoom) c.warn(noRoom(placed.noRoom.shapes, placed.noRoom.apart))
+  const why = placed.tooLong ? tooLong(placed.tooLong.shapes) : placed.noRoom ? noRoom(placed.noRoom.shapes, placed.noRoom.apart) : null
+  if (why) c.warn(why)
   const moved = free.filter((node) => placed.nodes[node.id]).map((node) => node.id)
   for (const id of moved) scope.content.nodes[id].position = placed.nodes[id].position
   // Bend points describe the old arrangement, of a connector that leaves the list too: they go, as after every layout.
@@ -4197,7 +4199,7 @@ function arrangeNamed(c: Context, scope: Scope, written: unknown, options: Omit<
   for (const edge of Object.values(scope.content.edges)) {
     if (edge.waypoints && (among.has(edge.source.nodeId) || among.has(edge.target.nodeId))) delete edge.waypoints
   }
-  return { outcome: { moved, locked }, layers, say: placed.noRoom ? left : `Arranged ${shapes.length} shapes.` }
+  return { outcome: { moved, locked }, layers, say: why ? left : `Arranged ${shapes.length} shapes.` }
 }
 
 const layout: Handler = (c, f, scope) => {

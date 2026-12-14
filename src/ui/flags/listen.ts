@@ -10,19 +10,21 @@ import { STEP_FLAGS } from './StepFlag'
 
 /**
  * How a flag goes by the person's own hand, heard here and in no other file: a flagged item that the person
- * selects (a click, Tab, a selection box, Select all, the finder's going), a press on the stage that ends with
- * a flagged item selected (so a click on a shape that is selected already takes its flag), a press on a
+ * selects (a click, Tab, a selection box, Select all, the finder's going), a flagged loop that the person picks,
+ * a press on the stage that ends with a flagged item selected or picked (so a click on a shape that is selected
+ * already takes its flag), a press on a
  * flagged step's row, an Undo that puts a flagged item back as it was, and an item that is removed. What a
  * program selects (an agent pointing at what it changed) takes no flag.
  *
  * NOTHING LISTENS WHILE NOTHING IS FLAGGED: a page nobody else changed runs none of this.
  */
 
-/** Takes the flags off shapes and connectors of the open diagram. */
-function clearItems(nodeIds: readonly ID[], edgeIds: readonly ID[]): void {
+/** Takes the flags off shapes and connectors of the open diagram, and off the loop of it that is picked (`loopId`), where one is. */
+function clearItems(nodeIds: readonly ID[], edgeIds: readonly ID[], loopId: ID | null = null): void {
   const doc = useDoc.getState().doc
   const way = openWay(doc)
-  clearFlag(doc.id, [...nodeIds.map((id) => flagKey({ kind: 'shape', id, way })), ...edgeIds.map((id) => flagKey({ kind: 'connector', id, way }))])
+  const keys = [...nodeIds.map((id) => flagKey({ kind: 'shape', id, way })), ...edgeIds.map((id) => flagKey({ kind: 'connector', id, way }))]
+  clearFlag(doc.id, loopId === null ? keys : [...keys, flagKey({ kind: 'loop', id: loopId, way })])
 }
 
 /** What came into the selection by a person's doing takes its flag. */
@@ -34,11 +36,17 @@ function onSelection(now: Selection, was: Selection): void {
   )
 }
 
-/** A person's press on the stage has ended: whatever is selected then takes its flag, also what was selected before the press. */
+/** A loop that a person picks (a click on its line, the walk of the flags) takes its flag. */
+function onPick(now: ID | null, was: ID | null): void {
+  if (now === was || now === null || aProgramActs()) return
+  clearItems([], [], now)
+}
+
+/** A person's press on the stage has ended: whatever is selected or picked then takes its flag, also what was so before the press. */
 function onPressEnd(event: PointerEvent): void {
   if (aProgramActs() || !(event.target instanceof HTMLCanvasElement)) return
-  const { nodeIds, edgeIds } = useUI.getState().selection
-  clearItems(nodeIds, edgeIds)
+  const { selection, pickedHomeLoopId } = useUI.getState()
+  clearItems(selection.nodeIds, selection.edgeIds, pickedHomeLoopId)
 }
 
 /** A press on a flagged step's row, or the keyboard arriving at it, takes the row's flags (./StepFlag.tsx names them on the row's flag). */
@@ -50,7 +58,10 @@ function onRow(event: Event): void {
 
 function listen(): () => void {
   const stops = [
-    useUI.subscribe((state, previous) => onSelection(state.selection, previous.selection)),
+    useUI.subscribe((state, previous) => {
+      onSelection(state.selection, previous.selection)
+      onPick(state.pickedHomeLoopId, previous.pickedHomeLoopId)
+    }),
     useDoc.subscribe((state, previous) => {
       if (state.doc === previous.doc) return
       if (historyStep() === 'undo') dropUndoneFlags(previous.doc, state.doc)

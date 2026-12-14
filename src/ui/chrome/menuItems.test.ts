@@ -69,7 +69,7 @@ describe('toMenuItems', () => {
 })
 
 describe('a row that says one reason only', () => {
-  const row = (reason: string, enabled = false): MenuRow => ({ type: 'command', id: 'arrange.alignLeft', title: 'Align left', enabled, reason, saysOnly: 'Ungroup first' })
+  const row = (reason: string, enabled = false): MenuRow => ({ type: 'command', id: 'arrange.alignLeft', title: 'Align left', enabled, reason, saysOnly: (said) => said === 'Ungroup first' })
 
   it('prints that reason and no other', () => {
     expect(action(toMenuItems([row('Ungroup first')], 'arrange', () => {})[0]).description).toBe('Ungroup first')

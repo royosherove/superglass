@@ -1,7 +1,8 @@
 import { addJoinedShape, canAddConnected, shapeAsPicked } from '../../commands/connectedShape'
+import type { JoinedShape } from '../../commands/connectedShape'
 import { currentDoc, onlySelectedNode, phaseForNew, toast, transact } from '../../commands/context'
 import { footprintBounds } from '../../model/geometry'
-import type { ItemRow, Way } from '../../model/goesWith'
+import type { ItemRow, Row, Way } from '../../model/goesWith'
 import { neighboursOf } from '../../model/neighbours'
 import type { ID, NodeItem } from '../../model/types'
 import { nameOnStage } from '../../scene/nodes/labelLayout'
@@ -60,15 +61,26 @@ function drawRound(host: NodeItem, concept: string): NodeItem {
   return made
 }
 
-/** Adds the row's item beside the shape in hand, joined by a connector: what the shape calls or uses under it, what leads into it at its left. */
-function addJoined(concept: string, way: Exclude<Way, 'round'>): ID | null {
+/**
+ * Where the item of a row lands, as the screen shows it: what hands work into the shape at its left, what the
+ * shape hands its work to at its right, and what the shape calls or uses under it. The two at its sides stand
+ * level with it, in the line of the work.
+ */
+function landsToward(way: Exclude<Way, 'round'>, reads: Row['reads']): JoinedShape['toward'] {
+  if (way === 'in') return 'left'
+  return reads === 'flow' ? 'right' : 'down'
+}
+
+/** Adds the row's item beside the shape in hand, joined by a connector, where `landsToward` says. */
+function addJoined(concept: string, way: Exclude<Way, 'round'>, reads: Row['reads']): ID | null {
+  const toward = landsToward(way, reads)
   return addJoinedShape({
-    toward: way === 'in' ? 'left' : 'down',
+    toward,
     everyLayer: true,
     clearOfNames: true,
     leadsIn: way === 'in',
     staysInHand: true,
-    air: way === 'in' ? 0 : AIR_UNDER[useUI.getState().viewMode],
+    air: toward === 'down' ? AIR_UNDER[useUI.getState().viewMode] : 0,
     layerFor: (source) => source.layerId,
     shapeFor: (_source, layerId) => shapeAsPicked({ concept }, layerId),
   })
@@ -94,9 +106,10 @@ function sayMade(host: NodeItem, made: NodeItem, message: string): void {
 /**
  * Makes the item of a concept for the shape in hand, the given way, and says so once. Nothing where that shape
  * is not `hostId` any more or takes no shape beside it (its layer is hidden or locked).
+ * @param reads what a run reads the new connector as, where a row says it: it decides where the item lands
  * @returns the new shape's id, or null when nothing was added
  */
-export function takeOffer(hostId: ID, concept: string, way: Way): ID | null {
+export function takeOffer(hostId: ID, concept: string, way: Way, reads: Row['reads'] = null): ID | null {
   const host = onlySelectedNode()
   if (!host || host.id !== hostId || !canAddConnected()) return null
   if (way === 'round') {
@@ -104,7 +117,7 @@ export function takeOffer(hostId: ID, concept: string, way: Way): ID | null {
     sayMade(host, made, addedRound(made, host))
     return made.id
   }
-  const id = addJoined(concept, way)
+  const id = addJoined(concept, way, reads)
   const made = id === null ? undefined : currentDoc().nodes[id]
   if (!made) return null
   sayMade(host, made, saysJoined(host, made, way))
@@ -113,5 +126,5 @@ export function takeOffer(hostId: ID, concept: string, way: Way): ID | null {
 
 /** Makes a row's own item for the shape in hand (`takeOffer`). */
 export function takeRow(hostId: ID, row: ItemRow): ID | null {
-  return takeOffer(hostId, row.concept, row.way)
+  return takeOffer(hostId, row.concept, row.way, row.reads)
 }

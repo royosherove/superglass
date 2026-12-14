@@ -1981,7 +1981,7 @@ stage ◀── the diagram's own event stream: document changes (they animate i
     the server writes nothing
     there, and what it writes and removes stays a chat's own working folder.
   - **Context on every turn**: an outline of the diagram on the stage (`describeDocument`), what is selected and
-    shown, and what changed since the agent's last turn (shapes and connectors added, removed, changed: a diff
+    shown, and what changed since the agent's last turn (shapes, connectors and loops added, removed, changed: a diff
     of the two documents in words), then the person's message. The agent reads more through its tools.
   - Chats continue: a harness that can resume a session is resumed; otherwise the earlier turns are summarised
     into the prompt. Several chats can run at once, on the same or different diagrams.
@@ -2628,8 +2628,9 @@ paper: a working note that is not published ([CONTRIBUTING.md](../CONTRIBUTING.m
   speaks no message is drawn as a pop-up: it stands at that line's right (`src/ui/chrome/leanStands.ts`; the
   paragraph of the simple UI's voice under "the top of the window is two lines of words"). A greyed row of a menu that says why
   (`saysWhy` in `src/ui/chrome/menuSpec.ts`: of a menu, the Factory menu; of a submenu, among them "Connector",
-  "Ticked layers" and "Diagram inside"; or of one row; `saysOnly` for a row that says one of its reasons alone, as
-  Align, Space evenly and Make the same size say only to ungroup a group first) prints its command's reason under its name;
+  "Ticked layers" and "Diagram inside"; or of one row; `saysOnly` for a row that says some of its reasons alone, as
+  Align, Space evenly and Make the same size say only a reason of a group: to ungroup one whole group first, or that
+  a group counts as one shape where Space evenly has too few) prints its command's reason under its name;
   rows greyed for one
   reason one after another print it once, under the first of them, and each of the others carries it as its `title`
   (`saidReasons` in `src/ui/chrome/menuItems.ts`; "Align and space" on the bar over the shapes reads the same rule). A view's hint in the status bar (`FactoryViewParts.hint`) is asked again whenever
@@ -4198,7 +4199,8 @@ anew) · `arrange.shapes.right` · `arrange.shapes.down` (the shapes laid out al
 `arrange.layer.right` · `arrange.layer.down` (the shapes of one layer laid out so, lined up with the layers that stay).
 The align and distribute commands and `arrange.matchSize` rest while the selected shapes are one whole group.
 Among other selected shapes a group that is selected whole is one block: it is moved by one distance and resized
-by one factor (`resizeTogether`).
+by one factor (`resizeTogether`); a group whose shapes cannot get the size that Make the same size asks stays as it
+is, whole, and a message says so.
 
 **Style** `style.bold` Mod+B · `style.italic` Mod+I · `style.fontLarger` Shift+Mod+. · `style.fontSmaller`
 Shift+Mod+, · `style.fill.<swatchId>` · `style.text.auto` · `style.text.<swatchId>` ("Text colour: White": the colour of what is

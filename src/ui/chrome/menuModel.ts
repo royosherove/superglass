@@ -97,8 +97,8 @@ export interface CommandRow {
   detail?: string
   /** Greyed, this row says why by itself, whatever the menu it is in does (`CommandEntry.saysWhy`). Absent: as the menu does. */
   saysWhy?: boolean
-  /** Greyed for this reason, and for no other, this row says why by itself (`CommandEntry.saysOnly`). */
-  saysOnly?: string
+  /** Greyed for a reason of which this says yes, and for no other, this row says why by itself (`CommandEntry.saysOnly`). */
+  saysOnly?: (reason: string) => boolean
 }
 
 export interface SeparatorRow {

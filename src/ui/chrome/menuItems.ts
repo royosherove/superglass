@@ -55,7 +55,7 @@ export function toMenuItems(
   const say = saidReasons()
   return rows.map((row, index): MenuItem => {
     const id = `${path}/${index}`
-    const says = say(row.type === 'command' && !row.enabled && (options.reasons || row.saysWhy || row.saysOnly === row.reason) ? row.reason : undefined)
+    const says = say(row.type === 'command' && !row.enabled && (options.reasons || row.saysWhy || (row.reason !== undefined && row.saysOnly?.(row.reason))) ? row.reason : undefined)
     switch (row.type) {
       case 'separator':
         return { type: 'separator' }

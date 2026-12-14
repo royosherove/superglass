@@ -61,6 +61,8 @@ export type ArrangeRefusal =
    * the edge of a zone.)
    */
   | { kind: 'no-room'; shapes: number; apart: boolean }
+  /** The search for room of a selection ended at its bound of work: whether there is room is not known. */
+  | { kind: 'too-long'; shapes: number }
 
 export interface ArrangePlan {
   /** The shapes that change, as they will be: where they stand and, for a zone, its size and turn. */
@@ -209,6 +211,7 @@ function arrangeEverything(doc: ArchDocument, request: ArrangeRequest, leftToFix
 
 function arrangeSelection(doc: ArchDocument, selection: readonly ID[], request: ArrangeRequest, leftToFix: LeftToFix): ArrangePlan {
   const placed = placeShapes(doc, { shapes: selection, movable: request.movable, direction: request.direction, grid: doc.settings.gridSize }, leftToFix)
+  if (placed.tooLong) return nothing(placed.stayed, { kind: 'too-long', ...placed.tooLong })
   if (placed.noRoom) return nothing(placed.stayed, { kind: 'no-room', ...placed.noRoom })
   return withConnectors(doc, placed.nodes, request, placed.stayed)
 }

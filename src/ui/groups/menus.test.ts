@@ -7,7 +7,7 @@ import { groupsOf } from '../../model/group'
 import { useDoc } from '../../store/docStore'
 import { barMenu, rowOfCommand, rowsOf } from './barMenuTestkit'
 import { GROUP, UNGROUP } from './commands'
-import { UNGROUP_TO_LINE_UP } from './words'
+import { groupAmongTooFew, UNGROUP_TO_LINE_UP } from './words'
 
 vi.mock('../../export', async () => (await import('../../commands/defs/standIns')).exportStandIn())
 vi.mock('../../persistence', async () => (await import('../../commands/defs/standIns')).persistenceStandIn())
@@ -91,13 +91,21 @@ describe('Align, Space evenly and Make the same size in the menu Arrange', () =>
     expect(liningUp()).toEqual(grey)
   })
 
-  it('say to ungroup first over a whole group, once under the first row of each run, and nothing over a group and a loose shape', () => {
+  it('say to ungroup first over a whole group, once under the first row of each run, and over a group and a loose shape why Space evenly rests', () => {
     const loose = useDoc.getState().addNode({ layerId: 'base', x: 720, z: 120 })!
     select(['a', 'b', 'c'])
     rowOfCommand('arrange', GROUP)?.onSelect?.()
     expect(liningUp()).toEqual(said(UNGROUP_TO_LINE_UP, UNGROUP_TO_LINE_UP, 'carried'))
     select(['a', 'b', 'c', loose])
-    // The six of Align and Make the same size run; the two of Space evenly are grey with no second line and no title.
-    expect(liningUp()).toEqual([...['Align left', 'Align centre', 'Align right', 'Align top', 'Align middle', 'Align bottom'].map((row) => `${row} (runs)`), '-', 'Space evenly left to right', 'Space evenly top to bottom', 'Make the same size (runs)', '-'])
+    // The six of Align and Make the same size run; the first of Space evenly says why the two rest, the second carries it.
+    const twoBlocks = groupAmongTooFew('Select three shapes or more first')
+    expect(liningUp()).toEqual([
+      ...['Align left', 'Align centre', 'Align right', 'Align top', 'Align middle', 'Align bottom'].map((row) => `${row} (runs)`),
+      '-',
+      `Space evenly left to right: ${twoBlocks}`,
+      `Space evenly top to bottom [${twoBlocks}]`,
+      'Make the same size (runs)',
+      '-',
+    ])
   })
 })

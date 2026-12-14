@@ -1,5 +1,5 @@
 import { conceptById } from '../../model/defaults'
-import type { LedInto } from '../../model/goesWith'
+import type { InItsPlace, LedInto } from '../../model/goesWith'
 import type { Has } from '../../model/hasAlready'
 import { kindName } from '../../model/shapeWords'
 import type { LinkRole, NodeItem } from '../../model/types'
@@ -57,8 +57,15 @@ export function rowAdds(concept: string, way: 'out' | 'in' | 'round'): string {
   return way === 'round' ? `draws a “${madeName(concept)}” round it` : `adds “${madeName(concept)}”`
 }
 
-/** Why a row of the menu is greyed: the shape that counts as the item already, and how. */
-export function whyHas(has: Has): string {
+/** What a shape does to the one its connector leads to, as a run reads the connector. */
+const DOES_TO: Record<LinkRole, string> = { call: 'calls', uses: 'uses', flow: 'hands work to', link: 'is connected to' }
+
+/**
+ * Why a row of the menu is greyed: the shape that counts as the item already, and how; or the shape that stands
+ * where the item would, in the line of the work: "It hands work to “Ali” already".
+ */
+export function whyHas(has: Has | InItsPlace): string {
+  if (has.by === 'inItsPlace') return has.way === 'in' ? `${quoted(has.shape)} ${DOES_TO[has.reads]} it already` : `It ${DOES_TO[has.reads]} ${quoted(has.shape)} already`
   if (has.by === 'joined') return `${quoted(has.shape)} is connected already`
   return has.by === 'zone' ? `It stands in ${quoted(has.shape)} already` : `${quoted(has.shape)} stands beside it, not connected`
 }
@@ -68,11 +75,10 @@ export function whyNoTrigger(led: LedInto, host: NodeItem): string {
   return led.by === 'same' ? `${quoted(led.shape)} leads into ${quoted(host)} already` : `${quoted(led.shape)} leads into ${quoted(host)}: add what starts work there`
 }
 
-const DOES: Record<LinkRole, string> = { call: 'calls it', uses: 'uses it', flow: 'hands work to it', link: 'is connected to it' }
 
 /** Said once after an item was added that the shape leads to: "Added “Long-term memory”: “Ali” calls it." */
 export function addedOut(made: NodeItem, host: NodeItem, role: LinkRole): string {
-  return `Added ${quoted(made)}: ${quoted(host)} ${DOES[role]}.`
+  return `Added ${quoted(made)}: ${quoted(host)} ${DOES_TO[role]} it.`
 }
 
 /** Said once after a trigger was added: where nothing led into the shape before, work starts at the trigger now. */

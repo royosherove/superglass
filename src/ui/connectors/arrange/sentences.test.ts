@@ -15,6 +15,7 @@ import {
   inTheWay,
   leftConnectors,
   noRoom,
+  tooLong,
   tidiedFacts,
   tidiedToast,
 } from './sentences'
@@ -74,6 +75,11 @@ describe('what an arrangement says', () => {
     expect(noRoom(5)).toBe('There is no room here to arrange these 5 shapes. Move them clear of the rest, or make their zone larger, first.')
     // Shapes of different zones: moving them clear of the rest would not help.
     expect(noRoom(5, true)).toBe('These 5 shapes are not all in one zone, and an arrangement moves no shape out of its zone. Arrange those of one zone at a time.')
+  })
+
+  it('and where the search for room of a selection ended at its bound of work: what to do, in 120 letters at the most', () => {
+    expect(tooLong(5)).toBe('Finding room for these 5 shapes would take too long in this drawing. Arrange fewer of them at a time.')
+    expect(tooLong(20_000).length).toBeLessThanOrEqual(120)
   })
 
   it('counts every connector that runs through a shape since the press, in the sentence it had', () => {

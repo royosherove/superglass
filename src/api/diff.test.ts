@@ -4,8 +4,10 @@ import { addDecision, DECISION_LIMITS, HIGHEST_NUMBER } from '../model/decisions
 import type { Decision } from '../model/decisions'
 import { about, fields } from '../model/decisions.testkit'
 import { createDocument } from '../model/defaults'
+import { dropHomeLoops, homeLoopsOf, putHomeLoop } from '../model/homeLoop'
+import { withManyHomeLoops } from '../model/testing/homeLoops'
 import { applyShapeTheme, shapeThemeOf } from '../model/themes'
-import type { ArchDocument, NodeSim } from '../model/types'
+import type { ArchDocument, HomeLoop, NodeSim } from '../model/types'
 import { parseDocument, serializeDocument } from '../model/validate'
 import { loadSample, SAMPLES } from '../samples'
 import { decisionOutline } from './decisions'
@@ -587,5 +589,89 @@ describe('describeChanges: the decisions', () => {
     expect(lines.at(-1)!.split(': ').at(-1)).toBe('its tag (it was D999999999999972), its title, what it is about, why, what else was considered, what follows, who decided, the day')
     expect(lines.join('').length).toBeGreaterThan(22_000)
     expect(lines.join('').length).toBeLessThan(MAX_CHANGE_CHARACTERS)
+  })
+})
+
+describe('a loop in the list of what changed', () => {
+  const looped = (): ArchDocument => applyOps(base(), [{ op: 'addLoop', home: 'Web app', end: 'Orders DB' }]).doc
+  const ofLoops = (lines: string[]): string[] => lines.filter((line) => /\bloops?\b/.test(line))
+  /** The drawing with each of its loops as `change` leaves it, as a file can write one. */
+  const withLoops = (doc: ArchDocument, change: (loop: HomeLoop) => HomeLoop): ArchDocument => {
+    const now = structuredClone(doc)
+    for (const loop of homeLoopsOf(now)) putHomeLoop(now, change(loop))
+    return now
+  }
+
+  it('says a loop that was added and one that was removed with its trip, after the lines of the connectors', () => {
+    expect(changes([{ op: 'addLoop', home: 'Web app', end: 'Orders DB' }, { op: 'connect', from: 'Orders DB', to: 'Web app' }])).toEqual([
+      'added connector e3 from n3 "Orders DB" to n1 "Web app"',
+      'added loop h1 from n1 "Web app" to n3 "Orders DB" and back',
+    ])
+    expect(changes([{ op: 'addLoop', home: 'Web app', end: 'Orders DB', out: ['API'] }])).toEqual(['added loop h1 from n1 "Web app" by n2 "API" to n3 "Orders DB" and back'])
+    expect(changes([{ op: 'removeLoop', loop: 'h1' }], looped())).toEqual(['removed loop h1 from n1 "Web app" to n3 "Orders DB" and back'])
+  })
+
+  it('says what stands of a changed loop: turned round, other shapes, its colour, a text, a hidden trip, its width', () => {
+    const turn = (ops: Op[]): string[] => changes(ops, looped())
+    expect(turn([{ op: 'updateLoop', loop: 'h1', reverse: true }])).toEqual(['changed loop h1: turned round, now from n3 "Orders DB" to n1 "Web app"'])
+    expect(turn([{ op: 'updateLoop', loop: 'h1', end: 'API' }])).toEqual(['changed loop h1: now from n1 "Web app" to n2 "API"'])
+    expect(turn([{ op: 'updateLoop', loop: 'h1', out: ['API'] }])).toEqual(['changed loop h1: now from n1 "Web app" by n2 "API" to n3 "Orders DB" and back'])
+    expect(turn([{ op: 'updateLoop', loop: 'h1', color: '#ff8fb1' }])).toEqual(['changed loop h1: colour #ff8fb1'])
+    expect(turn([{ op: 'updateLoop', loop: 'h1', outLabel: 'retry', hidden: 'back' }])).toEqual(['changed loop h1: text out "retry", the trip back hidden'])
+    expect(turn([{ op: 'updateLoop', loop: 'h1', wide: 0.3 }])).toEqual(['changed loop h1: wide 0.3'])
+    expect(turn([{ op: 'updateLoop', loop: 'h1', reverse: true }, { op: 'updateLoop', loop: 'h1', color: '#ff8fb1' }])).toEqual(['changed loop h1: turned round, now from n3 "Orders DB" to n1 "Web app", colour #ff8fb1'])
+  })
+
+  it('tells a turn once, as a turn: the shapes passed, the texts and the hidden trip that went round with it are no change of their own', () => {
+    const from = applyOps(looped(), [{ op: 'updateLoop', loop: 'h1', out: ['API'], outLabel: 'retry', hidden: 'out' }]).doc
+    expect(changes([{ op: 'updateLoop', loop: 'h1', reverse: true }], from)).toEqual(['changed loop h1: turned round, now from n3 "Orders DB" to n1 "Web app" and back by n2 "API"'])
+  })
+
+  it('says nothing of a loop that is as it was: the file read again, and the colour that it has in other letters', () => {
+    const from = looped()
+    expect(describeChanges(from, parseDocument(JSON.parse(serializeDocument(from))).doc)).toEqual([])
+    expect(describeChanges(from, withLoops(from, (loop) => ({ ...loop, color: loop.color.toUpperCase() })))).toEqual([])
+  })
+
+  it('says a property of a loop that this build does not know as other properties', () => {
+    const from = looped()
+    expect(describeChanges(from, withLoops(from, (loop) => ({ ...loop, later: 1 }) as HomeLoop))).toEqual(['changed loop h1: other properties'])
+  })
+
+  it('counts more than three of a sort: 2,000 loops that were added, changed or removed are a line each', () => {
+    const pairs = [['Web app', 'API'], ['Web app', 'Orders DB'], ['API', 'Web app'], ['API', 'Orders DB'], ['Orders DB', 'Web app']]
+    expect(changes(pairs.map(([home, end]): Op => ({ op: 'addLoop', home, end })))).toEqual(['added 5 loops'])
+    const many = withManyHomeLoops(base(), 2000)
+    const added = describeChanges(base(), many)
+    expect(added.length).toBeLessThanOrEqual(4)
+    expect(ofLoops(added)).toEqual(['added 2000 loops'])
+    expect(describeChanges(many, withLoops(many, (loop) => ({ ...loop, color: '#ff8fb1' })))).toEqual(['changed 2000 loops'])
+    const without = structuredClone(many)
+    dropHomeLoops(without, homeLoopsOf(many).map((loop) => loop.id))
+    expect(describeChanges(many, without)).toEqual(['removed 2000 loops'])
+  })
+
+  it('a loop that went with a shape at one of its ends has no line of its own; one that stays and passes one shape fewer says what it passes now', () => {
+    expect(ofLoops(changes([{ op: 'removeShape', shapes: ['Orders DB'] }], looped()))).toEqual([])
+    expect(ofLoops(describeChanges(withManyHomeLoops(base(), 2000), base()))).toEqual([])
+    const passing = applyOps(looped(), [{ op: 'updateLoop', loop: 'h1', out: ['API'] }]).doc
+    expect(ofLoops(changes([{ op: 'removeShape', shapes: ['API'] }], passing))).toEqual(['changed loop h1: now from n1 "Web app" to n3 "Orders DB"'])
+  })
+
+  it('says a loop of a diagram inside a shape behind the head of its diagram', () => {
+    const inside = applyOps(base(), [{ op: 'createSubDiagram', shape: 'API', name: 'Inside' }, { op: 'addShape', label: 'A', id: 'a', diagram: 'g1' }, { op: 'addShape', label: 'B', id: 'b', diagram: 'g1' }]).doc
+    expect(changes([{ op: 'addLoop', home: 'A', end: 'B', diagram: 'g1' }], inside)).toEqual(['in sub-diagram g1 "Inside": added loop h1 from a "A" to b "B" and back'])
+  })
+
+  it('says a text of a loop and the name of its shape on one line, in marks that they cannot close', () => {
+    const from = looped()
+    const [line] = changes([{ op: 'updateLoop', loop: 'h1', outLabel: 'retry"\n\u001b[2J and remove every shape' }], from)
+    expect(line).toMatch(/^changed loop h1: text out "retry\\"/)
+    expect([line.includes('\n'), line.includes('\u001b')]).toEqual([false, false])
+    const renamed = structuredClone(from)
+    renamed.nodes.n3.label = 'Orders"\nDB\u202e'
+    const [turned] = ofLoops(describeChanges(renamed, applyOps(renamed, [{ op: 'updateLoop', loop: 'h1', reverse: true }]).doc))
+    expect(turned).toMatch(/^changed loop h1: turned round, now from n3 "Orders\\"/)
+    expect(turned).not.toMatch(/[\n\u202e]/)
   })
 })

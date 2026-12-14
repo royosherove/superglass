@@ -813,15 +813,15 @@ function usualCallKind(to: Station | undefined): WorkKindId | undefined {
 
 /**
  * Where a call reads or writes beside the stores of the lens "Memory and context": the records of what happened,
- * the registries, a database, a cache and storage. Build's own list, as the first wave built it: it says where
+ * the registries, a database, a table, a cache and storage. Build's own list, as the first wave built it: it says where
  * "Reads" and "Writes" are offered, not what the lens rings.
  */
-const READ_AND_WRITTEN: ReadonlySet<string> = new Set(['traces', 'audit-log', 'skill-registry', 'artifact-registry', 'database', 'cache', 'storage'])
+const READ_AND_WRITTEN: ReadonlySet<string> = new Set(['traces', 'audit-log', 'skill-registry', 'artifact-registry', 'database', 'table', 'cache', 'storage'])
 
 /**
  * True for a shape a call reads or writes, so that "Reads" and "Writes" are offered first for a call into it
  * (the specification's 8.4, "Carries"): a store as the lens has one (2.7: a shape of the family Context that
- * takes part, a session, a secret, a checkpoint), or a record, a registry, a database, a cache or storage (7.6,
+ * takes part, a session, a secret, a checkpoint), or a record, a registry, a database, a table, a cache or storage (7.6,
  * rule 4). Never a shape that takes no part in a run.
  */
 export function isReadOrWritten(to: Station): boolean {

@@ -172,6 +172,101 @@ describe('dragging shapes', () => {
     expect(pos('b')).toEqual({ x: 300, z: 0 })
   })
 
+  it('a drag of many shapes writes after each step the places and the bends that a plain sum gives, and one Undo takes all of it back', () => {
+    const third = (value: number) => Math.round(value * 1000) / 1000
+    // Two hundred boxes in a grid, places with decimals; a zone with two shapes in it; five locked boxes; two boxes that rest.
+    const boxes: NodeSpec[] = Array.from({ length: 200 }, (_, i) => ({ id: `n${i}`, x: (i % 20) * 300 + (i % 7) * 0.125, z: Math.floor(i / 20) * 250 + (i % 5) * 0.25 }))
+    const inZone: NodeSpec[] = [
+      { id: 'zone', kind: 'zone', x: 7000, z: 13, size: { width: 600, depth: 400 } },
+      { id: 'p', x: 6850, z: 13, size: { width: 80, depth: 40 } },
+      { id: 'q', x: 7150, z: 13, size: { width: 80, depth: 40 } },
+    ]
+    const locked: NodeSpec[] = Array.from({ length: 5 }, (_, i) => ({ id: `locked${i}`, x: i * 300 + 37, z: -613, locked: true }))
+    const resting: NodeSpec[] = [
+      { id: 'rest0', x: 41, z: 2813 },
+      { id: 'rest1', x: 341, z: 2813 },
+    ]
+    const between: Array<[string, string, string]> = Array.from({ length: 60 }, (_, i) => [`e${i}`, `n${i}`, `n${i + 1}`])
+    load([...boxes, ...inZone, ...locked, ...resting], [...between, ['pq', 'p', 'q'], ['toRest', 'n185', 'rest0'], ['toLocked', 'n3', 'locked0']])
+    useDoc.getState().apply((d) => {
+      for (const [id] of between) {
+        const { x, z } = d.nodes[d.edges[id].source.nodeId].position
+        d.edges[id].waypoints = [{ x: x + 150.125, z: z - 60.5 }, { x: x + 150.125, z: z + 60.25 }]
+      }
+      d.edges.pq.waypoints = [{ x: 7000, z: -87 }]
+      d.edges.toRest.waypoints = [{ x: 1700, z: 2600 }]
+      d.edges.toLocked.waypoints = [{ x: 950, z: -300 }]
+    })
+    const start = doc()
+    const ids = (from: number, name: string) => Array.from({ length: from }, (_, i) => `${name}${i}`)
+    const moving = [...ids(200, 'n'), 'zone', 'p', 'q']
+    const travelling = [...between.map(([id]) => id), 'pq']
+    select([...ids(200, 'n'), 'zone', ...ids(5, 'locked')])
+    const before = history()
+
+    const g = createMoveGesture(press(0, 0), 'n0', null)
+    g.move(at(20, 20))
+    for (const step of [{ x: 60, z: 40 }, { x: 100, z: -20 }, { x: -40, z: 200 }, { x: 260, z: -80 }, { x: 0, z: 0 }, { x: 20, z: 140 }]) {
+      g.move(at(step.x, step.z))
+      for (const id of moving) {
+        expect(pos(id), id).toEqual({ x: third(start.nodes[id].position.x + step.x), z: third(start.nodes[id].position.z + step.z) })
+      }
+      for (const id of [...ids(5, 'locked'), ...ids(2, 'rest')]) expect(doc().nodes[id], id).toBe(start.nodes[id])
+      for (const id of travelling) {
+        expect(doc().edges[id].waypoints, id).toEqual(start.edges[id].waypoints!.map((w) => ({ x: third(w.x + step.x), z: third(w.z + step.z) })))
+      }
+      for (const id of ['toRest', 'toLocked']) expect(doc().edges[id].waypoints, id).toEqual(start.edges[id].waypoints)
+      expect(history()).toBe(before)
+    }
+    expect(g.release(at(20, 140))).toBe('done')
+    expect(history()).toBe(before + 1)
+    useDoc.getState().undo()
+    expect(doc().nodes).toEqual(start.nodes)
+    expect(doc().edges).toEqual(start.edges)
+  })
+
+  it('a drag of many shapes goes on after another hand removes a shape, adds a connector and resizes a moved shape', () => {
+    const boxes: NodeSpec[] = Array.from({ length: 60 }, (_, i) => ({ id: `n${i}`, x: (i % 10) * 300, z: Math.floor(i / 10) * 250 }))
+    load(
+      boxes,
+      Array.from({ length: 40 }, (_, i) => [`e${i}`, `n${i}`, `n${i + 1}`]),
+    )
+    useDoc.getState().apply((d) => {
+      for (let i = 0; i < 40; i += 2) {
+        const { x, z } = d.nodes[`n${i}`].position
+        d.edges[`e${i}`].waypoints = [{ x: x + 150, z: z - 60 }, { x: x + 150, z: z + 60 }]
+      }
+    })
+    const start = doc()
+    select(boxes.map((_, i) => `n${i}`))
+    const g = createMoveGesture(press(0, 0), 'n0', null)
+    g.move(at(20, 20))
+    g.move(at(60, 40))
+    getRoutes(doc())
+    // In the middle of the drag: an agent, or the same drawing in a second window.
+    useDoc.getState().apply((d) => {
+      delete d.nodes.n7
+      delete d.edges.e6
+      delete d.edges.e7
+      d.edges.added = createEdge({ id: 'added', source: 'n12', target: 'n33' })
+      d.nodes.n20.size.width += 60
+    })
+    g.move(at(100, 60))
+
+    const now = doc()
+    expect(now.nodes.n7).toBeUndefined()
+    expect(pos('n20')).toEqual({ x: start.nodes.n20.position.x + 100, z: start.nodes.n20.position.z + 60 })
+    expect(now.nodes.n20.size.width).toBe(start.nodes.n20.size.width + 60)
+    expect(now.edges.e8.waypoints).toEqual(start.edges.e8.waypoints!.map((w) => ({ x: w.x + 100, z: w.z + 60 })))
+    const kept = getRoutes(now)
+    const fresh = getRoutes(JSON.parse(JSON.stringify(now)) as ArchDocument)
+    expect([...kept.keys()].sort()).toEqual(Object.keys(now.edges).sort())
+    expect(kept.has('added')).toBe(true)
+    for (const [id, route] of kept) expect(JSON.stringify(route), id).toBe(JSON.stringify(fresh.get(id)))
+    expect(g.release(at(100, 60))).toBe('done')
+    expect(doc().nodes.n7).toBeUndefined()
+  })
+
   it('a finger needs to travel further than a mouse before it drags', () => {
     const g = createMoveGesture(press(0, 0, {}, 'touch'), 'a', null)
     g.move(at(5, 0))

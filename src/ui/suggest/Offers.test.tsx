@@ -281,6 +281,22 @@ describe('the menu of every row', () => {
     expect(greyed.map((row) => row.textContent)).toEqual(['Memory“Team memory” is connected already', 'SandboxIt stands in “Sandbox” already', 'Tools“MCP server” stands beside it, not connected'])
   })
 
+  it('greys the person of an inbox that hands its work on already and says to which shape; nothing is offered beside that inbox', () => {
+    act(() => {
+      useDoc.getState().apply((draft) => {
+        draft.nodes.inbox = createNode({ id: 'inbox', concept: 'inbox', layerId: draft.layers[0].id, x: 0, z: 1800 })
+        const edge = createEdge({ source: 'inbox', target: 'old' })
+        draft.edges[edge.id] = edge
+      })
+      useOffers.setState({ put: new Set(['inbox']) })
+    })
+    inHand('inbox')
+    expect(said()).toEqual([])
+
+    act(() => useOffers.setState({ menu: { nodeId: 'inbox', at: { x: 10, y: 10 }, byKey: false, listOf: null } }))
+    expect(rows().map((row) => [row.textContent, row.getAttribute('aria-disabled')])).toEqual([['PersonIt hands work to “Old” already', 'true']])
+  })
+
   it('opened by a key has its first usable row lit, and Enter takes it', () => {
     inHand('agent')
     open(true)

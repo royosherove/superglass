@@ -35,6 +35,22 @@ export function yard(): ArchDocument {
   return doc
 }
 
+/**
+ * So many shapes 30,000 wide and 30 deep (`wide`: w0, w1, …) in rows of 200, 300 apart, and under them as many
+ * shapes of the usual size that stay (s0, s1, …). The search for room of the wide ones asks the whole net of the
+ * small ones for each of them, in every place: from 900 of each on it ends at its bound of work.
+ */
+export function wideOverSmall(count: number): { drawing: ArchDocument; wide: ID[] } {
+  const drawing = createDocument('Wide over small')
+  const layerId = drawing.layers[0].id
+  const at = (index: number): { x: number; z: number } => ({ x: (index % 200) * 300, z: Math.floor(index / 200) * 300 })
+  for (let index = 0; index < count; index++) {
+    drawing.nodes[`w${index}`] = createNode({ id: `w${index}`, layerId, ...at(index), label: `W${index}`, size: { width: 30_000, depth: 30 } })
+    drawing.nodes[`s${index}`] = createNode({ id: `s${index}`, layerId, ...at(count + index), label: `S${index}` })
+  }
+  return { drawing, wide: Object.keys(drawing.nodes).filter((id) => id.startsWith('w')) }
+}
+
 /** Where each of these shapes stands, as `id: x, z`. */
 export function placesOf(nodes: ArchDocument['nodes'], ids: readonly ID[] = Object.keys(nodes)): Record<ID, string> {
   return Object.fromEntries(ids.map((id) => [id, `${nodes[id].position.x}, ${nodes[id].position.z}`]))

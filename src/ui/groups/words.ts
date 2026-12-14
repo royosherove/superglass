@@ -50,6 +50,22 @@ export const cornerHeldSays = (shapes: number, alt: string): string => `${groupT
 /** The status line while a corner is held where the first shape of the group has reached its least size. */
 export const GROUP_AT_LEAST = 'This group cannot get smaller.'
 
+/**
+ * The message after Make the same size left groups as they were, each whole. `small`: how many of them have a
+ * shape that cannot get as small as was asked; `large`: how many have one that cannot get as large.
+ */
+export function groupsStaySays(small: number, large: number): string {
+  const size = large === 0 ? 'that small' : small === 0 ? 'that large' : 'that size'
+  const groups = small + large
+  return groups === 1 ? `The group stays as it is: its shapes cannot get ${size}.` : `${groups} groups stay as they are: their shapes cannot get ${size}.`
+}
+
+/** The second line of Make the same size where the first one selected is a whole group: the box round it gives the size. */
+export const AS_THE_GROUP_FIRST = 'As wide and deep as the group selected first'
+
+/** What the second line of Make the same size ends with where a whole group stands after the first one selected. */
+export const GROUP_KEEPS_PROPORTIONS = 'A group keeps its proportions'
+
 /** What a greyed Align, Space evenly or Make the same size says while one whole group is selected and nothing else. */
 export const UNGROUP_TO_LINE_UP = 'Ungroup first to line up the shapes of a group'
 
@@ -58,6 +74,15 @@ export const UNGROUP_TO_LINE_UP = 'Ungroup first to line up the shapes of a grou
  * shapes follows it.
  */
 export const GROUP_COUNTS_AS_ONE = 'A group counts as one shape'
+
+/**
+ * What a greyed Space evenly says while a group is one of two selected blocks, with both ways on. `few`: the
+ * sentence of too few shapes, as that command says it.
+ */
+export const groupAmongTooFew = (few: string): string => `${GROUP_COUNTS_AS_ONE}. ${few}, or ungroup`
+
+/** Whether a reason why Align, Space evenly or Make the same size rests is one of a group: a long menu gives it a line. */
+export const reasonIsOfAGroup = (reason: string): boolean => reason === UNGROUP_TO_LINE_UP || reason.startsWith(GROUP_COUNTS_AS_ONE)
 
 /** The message after Group ran, with the count of the shapes of the new group. */
 export const groupedSays = (shapes: number): string => `Grouped ${shapes} shapes.`

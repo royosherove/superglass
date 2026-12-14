@@ -166,6 +166,75 @@ describe('choosing an offer', () => {
   })
 })
 
+describe('choosing an offer that the shape hands its work to', () => {
+  const INBOX = 'inbox-1'
+  const person = (): ID => takeOffer(INBOX, 'human-in-the-loop', 'out', 'flow')!
+
+  beforeEach(() => {
+    useDoc.getState().apply((draft) => {
+      draft.nodes[INBOX] = createNode({ id: INBOX, concept: 'inbox', label: 'Inbox', layerId: draft.layers[0].id, x: 0, z: 600 })
+    })
+    select([INBOX])
+  })
+
+  it('adds it at the right of the shape and level with it, on the shape\'s own layer, handed its work with nothing stored for a run, in one undo step', () => {
+    useUI.setState({ activeLayerId: doc().layers[1].id })
+    const before = steps()
+    const made = person()
+
+    expect(steps()).toBe(before + 1)
+    expect(node(made)).toMatchObject({ concept: 'human-in-the-loop', label: 'Human in the loop', layerId: node(INBOX).layerId })
+    expect(node(made).position.x).toBeGreaterThan(node(INBOX).position.x)
+    expect(node(made).position.z).toBe(node(INBOX).position.z)
+    const [edge] = connectors()
+    expect([edge.source.nodeId, edge.target.nodeId]).toEqual([INBOX, made])
+    expect([edge.source.side, edge.target.side]).toEqual(['e', 'w'])
+    expect(edge.factory).toBeUndefined()
+    expect(resolveEdgeFactory(doc(), edge).role).toBe('flow')
+
+    useDoc.getState().undo()
+    expect(Object.keys(doc().nodes)).toEqual([AGENT, INBOX])
+    expect(connectors()).toEqual([])
+  })
+
+  it('keeps the shape in hand and opens no name', () => {
+    person()
+    expect(ui().selection).toEqual({ nodeIds: [INBOX], edgeIds: [] })
+    expect(ui().editing).toBeNull()
+  })
+
+  it('leaves the usual gap of a connected shape at the side, with no air added, in the flat view and in 3D alike', () => {
+    const flat = node(person()).position
+    useDoc.getState().undo()
+    select([INBOX])
+    useUI.setState({ viewMode: '3d' })
+    const slanted = node(person()).position
+    useDoc.getState().undo()
+    select([INBOX])
+    const picked = node(addPickedShape({ concept: 'human-in-the-loop' }, node(INBOX).layerId)!).position
+
+    expect(slanted).toEqual(flat)
+    expect(flat).toEqual(picked)
+  })
+
+  it('says once that the shape hands work to it', () => {
+    const made = person()
+    const message = 'Added “Human in the loop”: “Inbox” hands work to it.'
+
+    expect(toasts().at(-1)).toBe(message)
+    expect(useOffers.getState().said).toEqual({ nodeId: made, hostId: INBOX, message })
+  })
+
+  it('still adds under the shape what the shape calls or uses, whatever a run reads it as', () => {
+    select([AGENT])
+    const memory = takeOffer(AGENT, 'long-term-memory', 'out', 'call')!
+    const computer = takeOffer(AGENT, 'computer', 'out', 'uses')!
+
+    expect(node(memory).position.z).toBeGreaterThan(node(AGENT).position.z)
+    expect(node(computer).position.z).toBeGreaterThan(node(AGENT).position.z)
+  })
+})
+
 describe('the app\'s own makers, which pass none of the new fields', () => {
   it('a picked shape still stands at the right, led to by the shape in hand, in hand itself with its name open', () => {
     const queue = addPickedShape({ concept: 'queue' }, node(AGENT).layerId)!

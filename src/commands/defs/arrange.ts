@@ -11,7 +11,7 @@ import { nodeReacts } from '../../scene/interaction/reach'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { bendsGivenBack } from '../../ui/connectors/handling/moved'
-import { GROUP_COUNTS_AS_ONE, UNGROUP_TO_LINE_UP } from '../../ui/groups/words'
+import { AS_THE_GROUP_FIRST, GROUP_KEEPS_PROPORTIONS, groupAmongTooFew, groupsStaySays, UNGROUP_TO_LINE_UP } from '../../ui/groups/words'
 import {
   alignPositions,
   distributePositions,
@@ -152,23 +152,46 @@ const ANY_CORNER = { x: 1, z: 1 } as const
 /**
  * Gives the selected blocks the size of the first one, in one step: a shape gets its width and depth and keeps
  * its centre; a group that is selected whole is made larger or smaller as one, about the middle of its box, as
- * a drag of a corner of its frame with the middle held does, until its box fits within the first.
+ * a drag of a corner of its frame with the middle held does, until its box fits within the first. A group whose
+ * shapes cannot get that size stays as it is, whole, and one message says so.
  */
 function matchSize(): void {
   const doc = currentDoc()
   const blocks = selectedBlocks()
   const sizes = matchFootprints(blocks)
   const ids = Object.keys(sizes).filter((id) => isNodeEditable(doc, doc.nodes[id]))
-  const groups = matchFactors(blocks).flatMap(({ shapes, factor }) => {
+  const answers = matchFactors(blocks).flatMap(({ shapes, factor }) => {
     const next = canChange(doc, shapes) ? resizeTogether(shapes, ANY_CORNER, factor, Object.values(doc.edges), true) : null
-    // A factor of one: a shape of the group stands at its least or its greatest size already.
-    return next && next.factor !== 1 ? [{ shapes, next }] : []
+    return next ? [{ shapes, next, asked: factor }] : []
   })
-  if (ids.length === 0 && groups.length === 0) return
-  useDoc.getState().apply((draft) => {
-    for (const id of ids) Object.assign(draft.nodes[id].size, sizes[id])
-    for (const { shapes, next } of groups) layResizedTogether(draft, shapes, next, doc.files)
-  })
+  // An answer that was held short of the factor that was asked: a shape of that group cannot get the size.
+  const groups = answers.filter(({ next, asked }) => next.factor === asked)
+  const stay = answers.filter(({ next, asked }) => next.factor !== asked)
+  if (ids.length > 0 || groups.length > 0) {
+    useDoc.getState().apply((draft) => {
+      for (const id of ids) Object.assign(draft.nodes[id].size, sizes[id])
+      for (const { shapes, next } of groups) layResizedTogether(draft, shapes, next, doc.files)
+    })
+  }
+  const small = stay.filter(({ asked }) => asked < 1).length
+  if (stay.length > 0) toast(groupsStaySays(small, stay.length - small))
+}
+
+/** The fewest blocks that Make the same size takes. */
+const LEAST_TO_MATCH = 2
+
+const AS_THE_FIRST = 'As wide and deep as the first one selected'
+
+/**
+ * The second line of Make the same size, true of what is selected: what gives the size, and that a group after
+ * the first keeps its proportions. Where the command rests it says what it says of shapes.
+ */
+function sameSizeHint(): string {
+  const blocks = selectedBlocks()
+  if (blocks.length < LEAST_TO_MATCH) return AS_THE_FIRST
+  const [first, ...later] = blocks.map((block) => block.length > 1)
+  const measure = first ? AS_THE_GROUP_FIRST : AS_THE_FIRST
+  return later.some(Boolean) ? `${measure}. ${GROUP_KEEPS_PROPORTIONS}` : measure
 }
 
 /** Changes one number on every editable selected shape; quick repeats are a single undo step. */
@@ -245,13 +268,13 @@ function heightHint(): string | undefined {
 
 /**
  * Why a command that lines shapes up rests: its own sentence of too few shapes; one whole group alone is
- * ungrouped first; and a group among too few blocks is said to count as one shape before that sentence.
+ * ungrouped first; and a group among too few blocks is said to count as one shape, with both ways on.
  */
 function whyNotLinedUp(id: string): string | undefined {
   const blocks = selectedBlocks()
   const few = reasonOf(id)
   if (!blocks.some((block) => block.length > 1)) return few
-  return blocks.length === 1 ? UNGROUP_TO_LINE_UP : `${GROUP_COUNTS_AS_ONE}. ${few}`
+  return blocks.length === 1 ? UNGROUP_TO_LINE_UP : few && groupAmongTooFew(few)
 }
 
 /**
@@ -400,13 +423,13 @@ export function arrangeCommands(): CommandDef[] {
       enabled: () => tallSelection().length > 0,
       meta: { hint: heightHint, unavailable: whyNoHeight },
     },
-    liningUp(2, {
+    liningUp(LEAST_TO_MATCH, {
       id: 'arrange.matchSize',
       title: 'Make the same size',
       group: 'Arrange',
       keywords: 'equal width depth resize match uniform',
       run: matchSize,
-      meta: { hint: 'As wide and deep as the first one selected' },
+      meta: { hint: sameSizeHint },
     }),
   ]
 }

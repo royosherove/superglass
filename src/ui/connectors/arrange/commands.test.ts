@@ -8,6 +8,7 @@ import { paletteRows } from '../../../commands/palette/model'
 import type { PaletteItem } from '../../../commands/palette/model'
 import { allCommands, chordConflicts, getCommand, installHotkeys, isEnabled, runCommand, shortcutLabel } from '../../../commands/registry'
 import { checkContent } from '../../../api/check'
+import { wideOverSmall } from '../../../api/testing/yard'
 import { createDocument, createEdge, createNode } from '../../../model/defaults'
 import { footprintCorners } from '../../../model/geometry'
 import { agentPlatform } from '../../../samples/factory/agentPlatform'
@@ -24,6 +25,7 @@ import {
   arrangedToast,
   inTheWay,
   noRoom,
+  tooLong,
   ARRANGE_ALREADY,
   ARRANGE_HINT,
   ARRANGE_LAYER_HINT,
@@ -498,6 +500,17 @@ describe('the commands "Arrange the shapes"', () => {
     expect(toasts()[0]).toBe(arrangedToast(5, 1, 'right', undo))
     expect(toasts()[1]).toContain(arrangedFacts({ handMade: 0, through: fresh.length, stayed: 0 }))
     expect(toasts()[1]).toMatch(/ now runs? through a shape\.$/)
+  })
+
+  it('a selection whose search for room ends at its bound of work: one message says what to do, no shape moves and Undo gets no step', () => {
+    const { drawing, wide } = wideOverSmall(900)
+    resetApp(drawing)
+    const was = structuredClone(doc())
+    const before = steps()
+    select(wide)
+    expect(runCommand(RIGHT)).toBe(true)
+    expect(toasts()).toEqual([tooLong(900)])
+    expect([steps(), doc()]).toEqual([before, was])
   })
 
   it.each(['factory', 'basic'] as const)('in %s a selection of every shape that can move is arranged as everything is: zones carried, the view fitted', (appMode) => {

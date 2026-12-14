@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import type { ArchDocument } from '../model/types'
+import { homeLoopsOf, putHomeLoop } from '../model/homeLoop'
+import { withManyHomeLoops } from '../model/testing/homeLoops'
+import type { ArchDocument, HomeLoop } from '../model/types'
 import { quickestOf } from '../testing/time'
 import { after, asRead, idOf, ticketLine, withRecords, withSteps } from './testing'
 import { whatChanged } from './whatChanged'
@@ -171,5 +173,73 @@ describe('what others changed, item by item', () => {
     const changed = after(big, [{ op: 'updateShape', shape: 'Shape 17', label: 'Seventeen' }])
     expect(whatChanged(big, changed)).toHaveLength(1)
     expect(quickestOf(20, () => whatChanged(big, changed))).toBeLessThan(5)
+  })
+})
+
+describe('a loop that others added, changed or removed', () => {
+  const base = ticketLine()
+  const looped = after(base, [{ op: 'addLoop', home: 'Coding agent', end: 'CI' }])
+  /** The drawing with each of its loops as `change` leaves it, as a file can write one. */
+  const withLoops = (doc: ArchDocument, change: (loop: HomeLoop) => HomeLoop): ArchDocument => {
+    const now = structuredClone(doc)
+    for (const loop of homeLoopsOf(now)) putHomeLoop(now, change(loop))
+    return now
+  }
+
+  it('is one change, named by its two shapes', () => {
+    expect(whatChanged(base, looped)).toEqual([{ kind: 'loop', id: 'h1', how: 'added', which: [], name: 'Coding agent to CI', ends: ['Coding agent', 'CI'], way: [] }])
+    expect(told(looped, [{ op: 'removeLoop', loop: 'h1' }])).toEqual(['loop removed Coding agent to CI'])
+  })
+
+  it('says what of it changed by the words that stand: a turn and other shapes are its route, a colour its style, the rest other', () => {
+    expect(told(looped, [{ op: 'updateLoop', loop: 'h1', reverse: true }])).toEqual(['loop changed CI to Coding agent route'])
+    expect(told(looped, [{ op: 'updateLoop', loop: 'h1', end: 'Reviewer' }])).toEqual(['loop changed Coding agent to Reviewer route'])
+    expect(told(looped, [{ op: 'updateLoop', loop: 'h1', out: ['Ticket'] }])).toEqual(['loop changed Coding agent to CI route'])
+    expect(told(looped, [{ op: 'updateLoop', loop: 'h1', color: '#ff8fb1' }])).toEqual(['loop changed Coding agent to CI restyled'])
+    expect(told(looped, [{ op: 'updateLoop', loop: 'h1', outLabel: 'retry' }])).toEqual(['loop changed Coding agent to CI other'])
+    expect(told(looped, [{ op: 'updateLoop', loop: 'h1', hidden: 'back' }])).toEqual(['loop changed Coding agent to CI other'])
+    expect(told(looped, [{ op: 'updateLoop', loop: 'h1', wide: 0.3 }])).toEqual(['loop changed Coding agent to CI other'])
+    expect(told(looped, [{ op: 'updateLoop', loop: 'h1', color: '#ff8fb1', outLabel: 'retry' }])).toEqual(['loop changed Coding agent to CI restyled other'])
+  })
+
+  it('tells a turn once: the shapes passed, the texts and the hidden trip that went round with it are no change of their own', () => {
+    const full = after(looped, [{ op: 'updateLoop', loop: 'h1', out: ['Ticket'], outLabel: 'retry', hidden: 'out' }])
+    expect(told(full, [{ op: 'updateLoop', loop: 'h1', reverse: true }])).toEqual(['loop changed CI to Coding agent route'])
+  })
+
+  it('finds no change in the same file read again, nor in the colour that a loop has in other letters', () => {
+    expect(whatChanged(looped, asRead(looped))).toEqual([])
+    expect(whatChanged(looped, withLoops(looped, (loop) => ({ ...loop, color: loop.color.toUpperCase() })))).toEqual([])
+  })
+
+  it('a field that a later build adds to a loop is a change', () => {
+    expect(whatChanged(looped, withLoops(looped, (loop) => ({ ...loop, later: 1 }) as HomeLoop)).map(line)).toEqual(['loop changed Coding agent to CI other'])
+  })
+
+  it('tells a removal once: a loop that went with a shape at one of its ends, and a loop that passes one shape fewer because that shape is gone, are no changes of their own', () => {
+    expect(told(looped, [{ op: 'removeShape', shapes: ['CI'] }])).toEqual(['shape removed CI'])
+    const passing = after(looped, [{ op: 'updateLoop', loop: 'h1', out: ['Ticket'] }])
+    expect(told(passing, [{ op: 'removeShape', shapes: ['Ticket'] }])).toEqual(['shape removed Ticket'])
+  })
+
+  it('tells a loop of a diagram inside with the way to its diagram', () => {
+    const wrapped = after(base, [{ op: 'createSubDiagram', shape: 'CI', name: 'Inside CI' }, { op: 'addShape', kind: 'box', label: 'Lint', diagram: 'g1' }, { op: 'addShape', kind: 'box', label: 'Format', diagram: 'g1' }])
+    const [changed] = whatChanged(wrapped, after(wrapped, [{ op: 'addLoop', home: 'Lint', end: 'Format', diagram: 'g1' }]))
+    expect(changed).toMatchObject({ kind: 'loop', how: 'added', name: 'Lint to Format', way: [idOf(wrapped, 'CI')], inside: 'CI' })
+  })
+
+  it('names a loop of a shape that shows no name by that shape’s id, and keeps the empty name for the sentence', () => {
+    const [changed] = whatChanged(base, after(looped, [{ op: 'updateShape', shape: 'CI', label: ' ' }])).filter((one) => one.kind === 'loop')
+    expect([changed.name, changed.ends]).toEqual([`Coding agent to ${idOf(base, 'CI')}`, ['Coding agent', '']])
+  })
+
+  it('ten times the loops that differ take under forty times as long to tell', () => {
+    const differing = (count: number): [ArchDocument, ArchDocument] => {
+      const was = withManyHomeLoops(ticketLine(), count)
+      return [was, withLoops(was, (loop) => ({ ...loop, color: '#ff8fb1' }))]
+    }
+    const [few, many] = [differing(200), differing(2000)]
+    expect(whatChanged(...many)).toHaveLength(2000)
+    expect(quickestOf(5, () => whatChanged(...many))).toBeLessThan(40 * quickestOf(20, () => whatChanged(...few)))
   })
 })

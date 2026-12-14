@@ -237,6 +237,91 @@ describe('how a flag goes by the person’s own hand', () => {
   })
 })
 
+describe('a loop that others added, changed or removed', () => {
+  const LOOP = [{ op: 'addLoop', home: 'Client', end: 'Store' }]
+
+  it('is counted as one change, and “Go to the next flag” picks it as a click on its line does and takes its flag', () => {
+    othersChange(LOOP)
+    expect(flagged()).toEqual(['added Client to Store'])
+    select(['b'])
+    runCommand(FLAGS_NEXT)
+    expect([ui().pickedHomeLoopId, ui().selection]).toEqual(['h1', { nodeIds: [], edgeIds: [] }])
+    expect(flagged()).toEqual([])
+    expect(toasts()).toEqual([])
+  })
+
+  it('in front of a room, where nothing is picked, “Go to the next flag” says the loop in one sentence', () => {
+    othersChange(LOOP)
+    useUI.setState({ presenting: true })
+    runCommand(FLAGS_NEXT)
+    expect(ui().pickedHomeLoopId).toBeNull()
+    expect(toasts()).toEqual(['The loop from “Client” to “Store” was added by an agent.'])
+    expect(flagged()).toEqual([])
+  })
+
+  it('“Go to the next flag” says a loop with a shape on a hidden layer, and one that others removed, each in one sentence', () => {
+    othersChange([...LOOP, { op: 'addLoop', home: 'Client', end: 'Cache' }])
+    othersChange([{ op: 'updateLoop', loop: 'h2', color: '#ff8fb1' }, { op: 'updateLayer', layer: 'Mid', visible: false }, { op: 'removeLoop', loop: 'h1' }])
+    const said: string[] = []
+    for (let left = flagsOf(doc().id).length; left > 0; left--) {
+      useUI.setState({ toasts: [] })
+      runCommand(FLAGS_NEXT)
+      said.push(...toasts())
+    }
+    expect(said.sort()).toEqual(['Removed by an agent: the loop from “Client” to “Store”.', 'The layer “Mid” was hidden by an agent.', 'The loop from “Client” to “Cache” was added by an agent. It is on a hidden layer.'])
+    expect(ui().pickedHomeLoopId).toBeNull()
+  })
+
+  it('“Go to the next flag” goes into the diagram a changed loop is in, by its two shapes', async () => {
+    freshPage()
+    othersChange([{ op: 'addLoop', home: 'Guardrail', end: 'Evaluator', diagram: 'Inside Client' }])
+    expect(flagged()).toEqual(['added Guardrail to Evaluator'])
+    runCommand(FLAGS_NEXT)
+    await atRest()
+    expect([openWay(doc()), [...ui().selection.nodeIds].sort(), flagged()]).toEqual([['a'], ['x', 'y'], []])
+  })
+
+  it('a person who picks a flagged loop takes its flag; a program that picks it does not', () => {
+    othersChange(LOOP)
+    const over = programBegins()
+    useUI.getState().pickHomeLoop('h1')
+    over()
+    expect(flagged()).toEqual(['added Client to Store'])
+    useUI.getState().pickHomeLoop(null)
+    useUI.getState().pickHomeLoop('h1')
+    expect(flagged()).toEqual([])
+  })
+
+  it('a press on the stage that ends on a loop that is picked already takes its flag', () => {
+    othersChange(LOOP)
+    const over = programBegins()
+    useUI.getState().pickHomeLoop('h1')
+    over()
+    const canvas = document.body.appendChild(document.createElement('canvas'))
+    canvas.dispatchEvent(new Event('pointerup', { bubbles: true }))
+    canvas.remove()
+    expect(flagged()).toEqual([])
+  })
+
+  it('the flag of a loop goes with the loop that the person removes, and with an Undo that takes the loop back out', () => {
+    othersChange(LOOP)
+    useDoc.getState().undo()
+    expect(flagged()).toEqual([])
+    othersChange(LOOP)
+    useDoc.getState().removeNodes(['c'])
+    expect(flagged()).toEqual([])
+  })
+
+  it('says a loop that others removed in the message of what was removed, by its two shapes', async () => {
+    othersChange(LOOP)
+    runCommand(FLAGS_CLEAR)
+    useUI.setState({ toasts: [] })
+    othersChange([{ op: 'removeLoop', loop: 'h1' }])
+    expect(flagged()).toEqual(['removed Client to Store'])
+    await vi.waitFor(() => expect(toasts()).toEqual(['Removed by an agent: the loop from “Client” to “Store”.']))
+  })
+})
+
 describe('the chip at the top of the stage and the flag on a step’s row', () => {
   const host = document.body.appendChild(document.createElement('div'))
   const root = createRoot(host)

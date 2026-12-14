@@ -7,7 +7,7 @@ import { HEARING_TITLE, LISTEN_TITLE } from '../voice/words'
 import { BY_NAME_TITLE } from '../connectTo/words'
 import { DOCK_TITLE, SHAPES_SHOW, WAITS_TITLE } from '../factory/shellWords'
 import { FACTORY_VIEW_INFO, MORE_VIEWS } from '../factory/views'
-import { UNGROUP_TO_LINE_UP } from '../groups/words'
+import { reasonIsOfAGroup } from '../groups/words'
 import { TITLES as PHASE_TITLES, WINDOW as PHASE_WINDOW } from '../phases/words'
 import { SHOW_TITLE as ROADMAP_TITLE } from '../roadmap/words'
 import { FLAGS_CLEAR, FLAGS_NEXT } from '../flags/ids'
@@ -50,10 +50,11 @@ export interface CommandEntry {
   /** Greyed, this row says why its command cannot run (see `MenuSpec.saysWhy`) in a menu that does not otherwise. */
   saysWhy?: boolean
   /**
-   * Greyed for this reason, and for no other, this row says why: for a row of a long menu whose usual reason
-   * ("Select two shapes or more first") is not worth a line of the window, and one of whose reasons is.
+   * Greyed for a reason of which this says yes, and for no other, this row says why: for a row of a long menu
+   * whose usual reason ("Select two shapes or more first") is not worth a line of the window, and some of whose
+   * reasons are.
    */
-  saysOnly?: string
+  saysOnly?: (reason: string) => boolean
   /** This row says under its name what its command says of itself right now (its hint): "Agents: can connect. …". */
   saysHint?: boolean
 }
@@ -178,10 +179,11 @@ const inFactory = (id: string, fallback: string): CommandEntry => ({ ...cmd(id, 
 const sep: SeparatorEntry = { type: 'separator' }
 const sub = (label: string, entries: MenuEntry[]): SubmenuEntry => ({ type: 'submenu', label, entries })
 /**
- * A row that lines shapes up: greyed over one whole group it says to ungroup first. With too few shapes selected
- * it is greyed without a word, so that the menu stays inside a small window.
+ * A row that lines shapes up: greyed for a reason of a group it says why (one whole group is ungrouped first; a
+ * group among too few counts as one shape). With too few shapes selected and no group among them it is greyed
+ * without a word, so that the menu stays inside a small window.
  */
-const saysToUngroupFirst = (row: CommandEntry): CommandEntry => ({ ...row, saysOnly: UNGROUP_TO_LINE_UP })
+const saysWhyOverAGroup = (row: CommandEntry): CommandEntry => ({ ...row, saysOnly: reasonIsOfAGroup })
 
 /** A submenu whose greyed rows say why (see `SubmenuEntry.saysWhy`). */
 const subThatSaysWhy = (label: string, entries: MenuEntry[]): SubmenuEntry => ({ ...sub(label, entries), saysWhy: true })
@@ -383,7 +385,7 @@ const ARRANGE: MenuSpec = {
     { ...titled('arrange.group'), optional: true, saysWhy: true },
     { ...titled('arrange.ungroup'), optional: true, saysWhy: true },
     sep,
-    // Lining shapes up rests on one whole group: a row that is greyed for that says so.
+    // Lining shapes up rests on one whole group, and Space evenly on a group and one shape: a row that is greyed for that says so.
     ...[
       cmd('arrange.alignLeft', 'Align left'),
       cmd('arrange.alignCenterX', 'Align centre'),
@@ -391,9 +393,9 @@ const ARRANGE: MenuSpec = {
       cmd('arrange.alignTop', 'Align top'),
       cmd('arrange.alignCenterZ', 'Align middle'),
       cmd('arrange.alignBottom', 'Align bottom'),
-    ].map(saysToUngroupFirst),
+    ].map(saysWhyOverAGroup),
     sep,
-    ...[cmd('arrange.distributeX', 'Space evenly left to right'), cmd('arrange.distributeZ', 'Space evenly top to bottom'), extra('arrange.matchSize', 'Make the same size')].map(saysToUngroupFirst),
+    ...[cmd('arrange.distributeX', 'Space evenly left to right'), cmd('arrange.distributeZ', 'Space evenly top to bottom'), extra('arrange.matchSize', 'Make the same size')].map(saysWhyOverAGroup),
     sep,
     cmd('arrange.tidyConnectors', 'Tidy the connectors'),
     // The connectors' other act of this menu: turns the selected ones round (commands/reverseConnectors.ts).

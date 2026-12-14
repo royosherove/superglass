@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- In AI factory, a new Inbox offers a person beside it: one click adds Human in the loop at the inbox's side,
+  connected, and the inbox hands its work to that person. For an inbox that is already on the diagram, select it
+  and press Alt+R (Option+R on a Mac). An inbox that already hands its work to another shape is not offered one.
+- Make the same size now leaves a group as it is when its shapes cannot get as small as the first shape you
+  selected, and says so. With a group and one other shape selected, the Arrange menu now says why Space evenly is
+  greyed: select three shapes or more, or ungroup.
+- `superglass check` and `check_diagram` now say when a loop has no room beside another loop or cannot be seen. A
+  loop that an agent or another tab adds, changes or removes is counted among the changes by others, and Go to
+  the next flag picks it.
+- Table is drawn as a grid of rows and columns in the icon sets Notation and Schematic. In AI factory, a line that
+  calls a Table offers Reads and Writes first, as a line that calls a Database does.
 - In a PowerPoint or PDF export of a diagram that fits on one slide, the slide of each layer now shows its shapes
   at the same place and size as the slide of the whole diagram. Copied onto one slide, the layers line up, so a
   deck can build the diagram up layer by layer.

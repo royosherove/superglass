@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { glyphNodes } from '../glyphs'
-import { drawableConcepts } from './grammar'
+import { drawableConcepts, signNodes } from './grammar'
 import { SIGN_GLYPHS } from './signGlyphs'
 import signs from './signs.json'
 
@@ -21,6 +21,17 @@ describe('the table of signs', () => {
     expect(Object.keys(TABLE)).toHaveLength(298)
     expect(NAMES).toHaveLength(220)
     for (const concept of drawableConcepts()) expect(TABLE[concept.id]?.glyph, concept.id).toBeTypeOf('string')
+  })
+
+  it('gives Table a grid: a frame with a line across it and a line down it', () => {
+    const nodes = signNodes(TABLE.table.glyph) ?? []
+    const frame = nodes.find(([tag]) => tag === 'rect')?.[1]
+    const [left, top] = [Number(frame?.x), Number(frame?.y)]
+    const [right, bottom] = [left + Number(frame?.width), top + Number(frame?.height)]
+    // One straight stroke as lucide writes it: "M3 12h18" runs across, "M12 3v18" runs down.
+    const strokes = nodes.flatMap(([tag, attrs]) => (tag === 'path' ? [/^M([\d.]+) ([\d.]+)([hv])[\d.]+$/.exec(attrs.d)] : [])).filter((stroke) => stroke !== null)
+    expect(strokes.some(([, , y, way]) => way === 'h' && Number(y) > top && Number(y) < bottom)).toBe(true)
+    expect(strokes.some(([, x, , way]) => way === 'v' && Number(x) > left && Number(x) < right)).toBe(true)
   })
 
   // The table moved into the app. Until the old file is taken out at the seat's cut the

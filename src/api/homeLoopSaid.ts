@@ -1,4 +1,5 @@
 import { HOME_LOOP_COLORS, HOME_LOOP_TRIPS, HOME_LOOP_WIDE, hiddenHomeLoopTrip, homeLoopLabel, homeLoopWide } from '../model/homeLoop'
+import type { HomeLoopParts } from '../flags/whatChanged'
 import type { HomeLoopTrip, LostMember, NoHomeLoop, NoMember } from '../model/homeLoop'
 import type { HomeLoop, ID } from '../model/types'
 import { LIMITS } from '../model/validate'
@@ -6,8 +7,9 @@ import { quoted, quotedWhole } from './labelSaid'
 
 /**
  * What the API says of a loop, the thing that runs from one shape out to another and back, past the shapes of its
- * two trips: the answers of the three operations, why one lays no loop, and its line in the outline. Every door (the API, the command line,
- * the MCP tool) hands these sentences on, so each is worded once, here.
+ * two trips: the answers of the three operations, why one lays no loop, its line in the outline, its findings in
+ * the check and its lines in the list of what changed. Every door (the API, the command line, the MCP tool) hands
+ * these sentences on, so each is worded once, here.
  */
 
 /** The two shapes of a loop as a sentence names them. */
@@ -145,6 +147,22 @@ export const noHomeLoopCalled = (written: string, where: string, there: string):
 export const noHomeLoopBetween = (home: string, end: string, back: ID | undefined): string =>
   `there is no loop from ${home} to ${end}.${back === undefined ? '' : ` There is one the other way round (${back}): swap "home" and "end", or use its id.`}`
 
+/** A loop as a finding of the check names it: its id and its two shapes, each as the check names a shape. */
+export interface LoopFound {
+  id: ID
+  home: string
+  end: string
+}
+
+const found = ({ id, home, end }: LoopFound): string => `${id} from ${home} to ${end}`
+
+/** The finding of a loop that lies over another loop (`by`) at the shape that the two share (`at`, as the check names a shape). */
+export const homeLoopCrowded = (loop: LoopFound, by: LoopFound, at: string): string =>
+  `Loop ${found(loop)} has no room at ${at}: it overlaps loop ${found(by)}. Move one of their shapes so that the two leave ${at} further apart.`
+
+/** The finding of a loop of which nothing can be drawn. */
+export const homeLoopUnseen = (loop: LoopFound): string => `Loop ${found(loop)} cannot be seen: its two shapes lie on each other. Move one of them.`
+
 /** How a sentence names a shape of a loop. */
 export type ShapeSaid = (shape: ID) => string
 
@@ -195,21 +213,45 @@ function fromHome(loop: HomeLoop, name: ShapeSaid): string {
 export const homeLoopAdded = (loop: HomeLoop, name: ShapeSaid): string => `Added a loop ${fromHome(loop, name)} (${loop.id})${afterLoop(loop, quoted)}.`
 
 /**
- * What stands after a change: the loop from its home on where the operation named a shape, sent a list or swapped
- * (`name` says its shapes), the colour where it gave one, the text of each trip for which it sent one (`texts`:
- * the text that stands there, or that none does), how wide it asks to be where the operation sent a width
+ * What stands after a change, part by part: the loop from its home on where the change named a shape, sent a list
+ * or swapped (`name` says its shapes), the colour where it gave one, the text of each trip for which it sent one
+ * (`texts`: the text that stands there, or that none does), how wide it asks to be where the change sent a width
  * (`wide`: the width that stands, or that it has the usual one again), and which trip is hidden where it said so
  * (`hidden`).
  */
-export function homeLoopUpdated(loop: HomeLoop, name: ShapeSaid | undefined, color: string | undefined, hidden: boolean, texts: readonly HomeLoopTrip[] = [], wide = false): string {
-  const now = [
+function homeLoopNow(loop: HomeLoop, name: ShapeSaid | undefined, color: string | undefined, hidden: boolean, texts: readonly HomeLoopTrip[], wide: boolean): string[] {
+  return [
     ...(name ? [`now ${fromHome(loop, name)}`] : []),
     ...(color === undefined ? [] : [`colour ${color}`]),
     ...texts.map((trip) => labelSaid(loop, trip, quoted) ?? `no text ${trip}`),
     ...(wide ? [wideSaid(loop) ?? 'the usual width'] : []),
     ...(hidden ? [hiddenSaid(loop) ?? 'both trips shown'] : []),
   ]
-  return `Updated the loop (${loop.id}): ${now.join(', ')}.`
 }
+
+/** What an operation answers after a change: what stands now (`homeLoopNow`). */
+export function homeLoopUpdated(loop: HomeLoop, name: ShapeSaid | undefined, color: string | undefined, hidden: boolean, texts: readonly HomeLoopTrip[] = [], wide = false): string {
+  return `Updated the loop (${loop.id}): ${homeLoopNow(loop, name, color, hidden, texts, wide).join(', ')}.`
+}
+
+/** A loop that was added to a drawing or removed from it, as the list of what changed says it: with its trip. `name` is how the list names a shape. */
+export const homeLoopListedChange = (how: 'added' | 'removed', loop: HomeLoop, name: ShapeSaid): string => `${how} loop ${loop.id} from ${name(loop.home)} ${homeLoopTrip(loop, name)}`
+
+/**
+ * A loop that stands in both versions of a drawing and differs, as the list of what changed says it: that it was
+ * turned round, then what stands now of each part that differs, in the words of the answer of a change
+ * (`homeLoopNow`), then that something else of it differs that has no word of its own. `loop` is the newer one.
+ */
+export function homeLoopChangedLine(loop: HomeLoop, parts: HomeLoopParts, name: ShapeSaid): string {
+  const said = [
+    ...(parts.turned ? ['turned round'] : []),
+    ...homeLoopNow(loop, parts.turned || parts.trip ? name : undefined, parts.colour ? loop.color : undefined, parts.hidden, parts.texts, parts.wide),
+    ...(parts.other ? ['other properties'] : []),
+  ]
+  return `changed loop ${loop.id}: ${said.join(', ')}`
+}
+
+/** More loops of one sort than the list of what changed says one by one. */
+export const homeLoopsCounted = (how: 'added' | 'removed' | 'changed', count: number): string => `${how} ${count} loops`
 
 export const homeLoopRemoved = (id: ID, home: string, end: string): string => `Removed the loop from ${home} to ${end} (${id}).`

@@ -1,6 +1,6 @@
 import { currentDoc, selectFromKeyboard, toast } from '../../commands/context'
 import type { CommandDef } from '../../commands/meta'
-import { standsOnStage } from '../../flags/flagRules'
+import { loopEnds, standsOnStage } from '../../flags/flagRules'
 import type { Stands } from '../../flags/flagRules'
 import type { Changed } from '../../flags/whatChanged'
 import { changeSaid, CLEAR_HINT, CLEAR_TITLE, clearedSaid, FLAG_KEYWORDS, NEXT_HINT, NEXT_TITLE, NOTHING_FLAGGED } from '../../flags/words'
@@ -35,11 +35,12 @@ function anyFlag(): boolean {
 }
 
 /**
- * Goes to a flagged shape or connector where the stage can, and answers whether it went. In the open diagram, on
- * a shown layer: a shape always (the finder's going brings it into view, and rings it where nothing may be
- * selected), a connector only where selecting is allowed. In another diagram of the drawing: as a search's door
- * goes there (../visited/go.ts: into its diagram by the way of shapes, lit alone, and one "Go back" returns),
- * which does not go in front of a room. `said`: what the walk says with a going (a decision's sentence): it is
+ * Goes to a flagged shape, connector or loop where the stage can, and answers whether it went. In the open
+ * diagram, on a shown layer: a shape always (the finder's going brings it into view, and rings it where nothing
+ * may be selected), a connector only where selecting is allowed, and a loop there too: it is picked as a click on
+ * its line picks it. In another diagram of the drawing: as a search's door goes there (../visited/go.ts: into its
+ * diagram by the way of shapes, lit alone, and one "Go back" returns; a loop by its two shapes), which does not
+ * go in front of a room. `said`: what the walk says with a going (a decision's sentence): it is
  * said where the walk went, by the shape's own going where a shape of the open diagram is gone to.
  */
 function wentTo(changed: Changed, stands: Stands, said?: Said): boolean {
@@ -48,15 +49,17 @@ function wentTo(changed: Changed, stands: Stands, said?: Said): boolean {
     goToShape(id, said)
     return true
   }
-  const went = stands === 'here' ? selectedConnector(id) : (stands === 'inside' || stands === 'elsewhere') && goToItems({ way, nodeIds: kind === 'shape' ? [id] : [], edgeIds: kind === 'connector' ? [id] : [] })
+  const nodeIds = kind === 'shape' ? [id] : kind === 'loop' ? loopEnds(changed, currentDoc()) : []
+  const went = stands === 'here' ? pickedLine(changed) : (stands === 'inside' || stands === 'elsewhere') && goToItems({ way, nodeIds, edgeIds: kind === 'connector' ? [id] : [] })
   if (went && said) toast(said())
   return went
 }
 
-/** Selects a connector of the open diagram where selecting is allowed, and answers whether it was: not in front of a room. */
-function selectedConnector(id: ID): boolean {
+/** Selects a connector of the open diagram, or picks a loop of it, where selecting is allowed, and answers whether it did: not in front of a room. */
+function pickedLine({ kind, id }: Changed): boolean {
   if (useUI.getState().presenting) return false
-  selectFromKeyboard([], [id])
+  if (kind === 'loop') useUI.getState().pickHomeLoop(id)
+  else selectFromKeyboard([], [id])
   return true
 }
 
@@ -67,7 +70,7 @@ function whereItShows(changed: Changed): Changed {
 
 /**
  * Goes to the next thing somebody else changed, in the order the changes arrived, and takes its flag: a shape
- * or a connector is brought into view and selected, in its own diagram where that is not the open one; a
+ * or a connector is brought into view and selected and a loop is picked, in its own diagram where that is not the open one; a
  * change with no place on the stage (what was removed, a step, a what-if, a layer, an item of a hidden layer)
  * is said in one sentence. A decision is said so too, and the walk goes to what it is about: the shape alone
  * would not say why. So the count comes to nought by walking.

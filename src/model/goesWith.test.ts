@@ -45,6 +45,8 @@ const STAGE = 'open-factory-stage'
 /** The shapes that pass a call or a question on, and an AWS shape that runs like each gateway. */
 const GATEWAYS = ['llm-gateway', 'tool-gateway']
 const GATE = 'approval-gate'
+/** Where what waits for a person collects. */
+const INBOX = 'inbox'
 const AWS_GATEWAYS = GATEWAYS.map((like) => AWS_CONCEPTS.find((concept) => concept.aws?.like === like)!.id)
 
 /** Each row in short: its word, what it makes, how it is joined, what a run reads, whether it stands beside the shape. */
@@ -72,7 +74,7 @@ describe('the table of what goes with a shape', () => {
     }
   })
 
-  it.each([...AGENTS, ...FACTORY_WORKERS, STAGE, ...GATEWAYS, GATE, ...AWS_GATEWAYS])('is read by a run as each row says, with nothing stored on the connector: %s', (host) => {
+  it.each([...AGENTS, ...FACTORY_WORKERS, STAGE, ...GATEWAYS, GATE, INBOX, ...AWS_GATEWAYS])('is read by a run as each row says, with nothing stored on the connector: %s', (host) => {
     const rows = rowsOf(host)
     expect(rows.length).toBeGreaterThan(0)
     for (const row of rows) {
@@ -150,9 +152,9 @@ describe('what goes with a shape of the pack Open Factory Spec', () => {
     expect(itemOf(offersFor(doc, stage), 'gate').has).toBeNull()
   })
 
-  it('offers every shape of the catalogue but the workers, the stage, the two gateways and the approval gate what goes with an agent, all ten, or nothing', () => {
+  it('offers every shape of the catalogue but the workers, the stage, the two gateways, the approval gate and the inbox what goes with an agent, all ten, or nothing', () => {
     const ten = said(rowsOf('agent').map((row) => ({ row }) as Offer))
-    const others = CONCEPTS.filter((concept) => concept.kind !== 'zone' && ![...FACTORY_WORKERS, STAGE, ...GATEWAYS, GATE].includes(concept.id))
+    const others = CONCEPTS.filter((concept) => concept.kind !== 'zone' && ![...FACTORY_WORKERS, STAGE, ...GATEWAYS, GATE, INBOX].includes(concept.id))
     const offered = others.map((concept) => said(rowsOf(concept.id).map((row) => ({ row }) as Offer)))
     expect(ten).toHaveLength(10)
     expect(offered.filter((rows) => rows.length > 0 && rows.join() !== ten.join())).toEqual([])
@@ -280,6 +282,123 @@ describe('what goes with a gateway and with an approval gate', () => {
     expect([model.adds, tools.adds, inbox.adds]).toEqual([undefined, undefined, 'where the question waits'])
     expect([model, tools].map((row) => conceptById(row.concept)?.label)).toEqual(['LLM inference', 'MCP server'])
     for (const word of inbox.says.toLowerCase().split(' ')) expect(inbox.adds?.toLowerCase().split(/[^a-z]+/)).not.toContain(word)
+  })
+})
+
+describe('what goes with an inbox', () => {
+  const PERSON = 'human-in-the-loop'
+
+  /** For each inbox of the examples: its name and the shape that counts as its person, with how. */
+  const inExamples = (): string[] =>
+    SAMPLES.flatMap(({ id }) => {
+      const doc = loadSample(id)!
+      return [doc, ...Object.values(subDiagramsOf(doc))].flatMap((content) =>
+        Object.values(content.nodes)
+          .filter((node) => node.concept !== undefined && runsLike(node.concept) === INBOX)
+          .map((node) => {
+            const { has } = offersFor(content, node)[0] as ItemOffer
+            return `${id}: ${node.label} has ${has ? `${has.shape.label}, ${has.by}` : 'none'}`
+          }),
+      )
+    })
+
+  /** What Build names, each by its code and where: at a shape by the shape's name. */
+  const named = (doc: ArchDocument): string[] =>
+    readFactory(doc).problems.map((problem) => `${'node' in problem.at ? doc.nodes[problem.at.node].label : 'a connector'}: ${problem.code}`)
+
+  it('offers an Inbox a person beside it, whom the inbox hands its work to: its one row, the last of the table', () => {
+    expect(how(rowsOf(INBOX))).toEqual([['Person', PERSON, 'out', 'flow', true]])
+    expect(GOES_WITH.map((row) => row.id)).toEqual([
+      'memory',
+      'sandbox',
+      'trigger',
+      'model',
+      'tools',
+      'knowledge',
+      'computer',
+      'skill',
+      'traces',
+      'person',
+      'runner',
+      'automation',
+      'worker-skill',
+      'stage-worker',
+      'gate',
+      'gateway-model',
+      'gateway-tools',
+      'gate-inbox',
+      'inbox-person',
+    ])
+  })
+
+  it('offers the person to a lone inbox, to one that is called and to one that work is handed into, and not to one that hands its work on already: no offer makes a fork', () => {
+    const { doc, shapes } = drawingOf(INBOX, 'agent', INBOX, 'webhook', INBOX, INBOX, 'agent')
+    const [called, caller, ledInto, webhook, lone, handsOn, agent] = shapes
+    join(doc, caller, called)
+    join(doc, webhook, ledInto)
+    join(doc, handsOn, agent)
+
+    expect(offersFor(doc, lone)).toEqual([{ row: rowsOf(INBOX)[0], has: null }])
+    expect(itemOf(offersFor(doc, called), 'inbox-person').has).toBeNull()
+    expect(itemOf(offersFor(doc, ledInto), 'inbox-person').has).toBeNull()
+    expect(itemOf(offersFor(doc, handsOn), 'inbox-person').has).toEqual({ shape: agent, by: 'inItsPlace', way: 'out', reads: 'flow' })
+  })
+
+  it('joins by a connector that a run reads every row that is offered only while its place in the line of the work is free', () => {
+    const alone = GOES_WITH.filter((row) => 'alone' in row && row.alone)
+    expect(alone.map((row) => row.id)).toContain('inbox-person')
+    for (const row of alone) expect([row.way === 'round', row.reads === null], row.id).toEqual([false, false])
+  })
+
+  it('counts a person who is joined to the inbox, whichever way, and one who stands within 120 units on its layer', () => {
+    const { doc, shapes } = drawingOf(INBOX, PERSON, INBOX, PERSON, INBOX)
+    const [handsOn, handedTo, ledInto, leadsIn, beside] = shapes
+    const near = createNode({ concept: PERSON, layerId: doc.layers[0].id, x: beside.position.x, z: 150 })
+    doc.nodes[near.id] = near
+    join(doc, handsOn, handedTo)
+    join(doc, leadsIn, ledInto)
+
+    expect(itemOf(offersFor(doc, handsOn), 'inbox-person').has).toEqual({ shape: handedTo, by: 'joined' })
+    expect(itemOf(offersFor(doc, ledInto), 'inbox-person').has).toEqual({ shape: leadsIn, by: 'joined' })
+    expect(itemOf(offersFor(doc, beside), 'inbox-person').has).toEqual({ shape: near, by: 'near' })
+  })
+
+  it('counts every shape of the catalogue that runs as one of the People as the person of an inbox', () => {
+    const people = CONCEPTS.filter((concept) => concept.kind !== 'zone' && runsAs({ concept: concept.id, kind: 'box' }) === 'People').map((concept) => concept.id)
+    expect(people).toEqual(expect.arrayContaining([PERSON, 'person', 'reviewer', 'on-call', 'user']))
+    for (const concept of people) {
+      const { doc, shapes } = drawingOf(INBOX, concept)
+      join(doc, shapes[0], shapes[1])
+      expect(itemOf(offersFor(doc, shapes[0]), 'inbox-person').has, concept).toEqual({ shape: shapes[1], by: 'joined' })
+    }
+  })
+
+  it('greys the row at each inbox of the examples that has a person: five of six', () => {
+    expect(inExamples()).toEqual([
+      'agent-platform-2027: Inbox has Reviewer, joined',
+      'emails-filtered: Inbox has Account owner, joined',
+      'alarm-at-night: Inbox has On-call, joined',
+      'built-the-old-way: Notes to owner has Owner, joined',
+      'built-the-fast-lane: What is new has Owner, joined',
+      'factory-pack: Inbox has none',
+    ])
+  })
+
+  it.each([
+    ['a lone inbox', [INBOX], ['Inbox: noSource'], ['Inbox: noSource', 'Human in the loop: badEndsHere']],
+    ['an inbox that an agent calls', ['agent', INBOX], ['Agent: noSource', 'a connector: callIntoNothing'], ['Agent: noSource', 'Agent: badEndsHere']],
+    ['an inbox that an approval gate calls', [GATE, INBOX], ['Approval: noSource', 'Approval: badEndsHere', 'a connector: callIntoNothing'], ['Approval: noSource', 'Approval: badEndsHere']],
+  ])('names with Build, once a person is joined to %s with nothing stored, nothing new at the inbox and no call that nobody answers', (_where, concepts, before, after) => {
+    const { doc, shapes } = drawingOf(...concepts)
+    shapes.slice(1).forEach((shape, at) => join(doc, shapes[at], shape))
+    expect(named(doc)).toEqual(before)
+
+    const person = createNode({ concept: (rowsOf(INBOX)[0] as ItemRow).concept, layerId: doc.layers[0].id, x: 0, z: 400 })
+    doc.nodes[person.id] = person
+    join(doc, shapes.at(-1)!, person)
+
+    expect(named(doc)).toEqual(after)
+    expect(readFactory(doc).problems.filter((problem) => problem.level === 'error')).toEqual([])
   })
 })
 

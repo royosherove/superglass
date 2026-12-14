@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { createDocument, createEdge, createNode } from '../model/defaults'
 import { zoneOfNode } from '../model/factory'
 import type { ArchDocument, ID } from '../model/types'
-import { liesOn, noRoom, placeShapes, zoneFinder } from './layoutShapes'
+import { liesOn, noRoom, placeShapes, tooLong, zoneFinder } from './layoutShapes'
 import type { ShapesAsked } from './layoutShapes'
 import { placesOf, yard } from './testing/yard'
 
@@ -109,6 +109,23 @@ describe('some shapes arranged among themselves (placeShapes)', () => {
     const right = placeShapes(doc, asked(doc, ['a', 'b']))
     expect(right.noRoom).toBeUndefined()
     for (const node of Object.values(right.nodes)) expect(zoneOfNode(doc, node)?.id).toBe('zone')
+  })
+
+  it('a search for room that needs exactly its bound of work answers as with the bound that stands, and with one unit less nothing is placed', () => {
+    const doc = yard()
+    const three = asked(doc, ['a', 'b', 'c'])
+    const free = placeShapes(doc, three)
+    expect(placesOf(free.nodes)).toEqual(RIGHT)
+    // The least bound at which the search still finds its place: what the search counts.
+    let needs = 0
+    while (placeShapes(doc, three, undefined, needs).tooLong) needs++
+    expect(needs).toBeGreaterThan(1)
+    expect(placeShapes(doc, three, undefined, needs)).toEqual(free)
+    expect(placeShapes(doc, three, undefined, needs - 1)).toEqual({ nodes: {}, stayed: 0, tooLong: { shapes: 3 } })
+  })
+
+  it('where the search ended at its bound one sentence says what to do: the count of the shapes and nothing else of the drawing', () => {
+    expect(tooLong(300)).toBe('Finding room for these 300 shapes would take too long in this drawing. Arrange fewer of them at a time.')
   })
 
   it('shapes of two layers are arranged, each layer in its band', () => {

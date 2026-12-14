@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { afterUndo, flagKey, MOST_RUNS, noted, saying, standsOnStage, withoutFlags, withoutGone } from './flagRules'
+import { withManyHomeLoops } from '../model/testing/homeLoops'
+import { quickestOf } from '../testing/time'
+import { afterUndo, flagKey, loopEnds, MOST_RUNS, noted, saying, standsOnStage, withoutFlags, withoutGone } from './flagRules'
 import type { Run } from './flagRules'
 import { after, idOf, ticketLine } from './testing'
 import { whatChanged } from './whatChanged'
@@ -137,5 +139,57 @@ describe('the rules of the flags', () => {
     expect(flagKey({ kind: 'shape', id: idOf(base, 'CI'), way: [] })).toBe(`shape::${idOf(base, 'CI')}`)
     expect(flagKey({ kind: 'shape', id: 'n1', way: ['n4', 'n7'] })).toBe('shape:n4/n7:n1')
     expect(flagKey({ kind: 'step', id: 't2', way: [], scenario: { id: 's1', name: 'Ticket to merge' } })).toBe('step:s1:t2')
+  })
+})
+
+describe('the rules of the flags, of a loop', () => {
+  const looped = after(base, [{ op: 'addLoop', home: 'Coding agent', end: 'CI' }])
+  const added = whatChanged(base, looped)[0]
+
+  it('flags a loop that others added, by a key of its own', () => {
+    const runs = noted([], base, looped, 'mcp')
+    expect(names(runs)).toEqual([['added Coding agent to CI']])
+    expect(runs[0].flags[0].key).toBe('loop::h1')
+  })
+
+  it('a flagged loop stands where its diagram is open and its two shapes are on shown layers', () => {
+    expect(standsOnStage(added, looped)).toBe('here')
+    const away = after(looped, [{ op: 'addLayer', name: 'Back' }, { op: 'moveToLayer', shapes: ['CI'], layer: 'Back' }, { op: 'updateLayer', layer: 'Back', visible: false }])
+    expect(standsOnStage(added, away)).toBe('hidden')
+    expect(standsOnStage({ ...added, way: ['n9'] }, looped)).toBe('inside')
+    expect(standsOnStage({ ...added, how: 'removed' }, looped)).toBe('none')
+    expect(standsOnStage(added, base)).toBe('none')
+  })
+
+  it('names the two shapes by which the stage goes to a flagged loop, and none of a loop that is gone', () => {
+    expect(loopEnds(added, looped)).toEqual([idOf(looped, 'Coding agent'), idOf(looped, 'CI')])
+    expect(loopEnds(added, base)).toEqual([])
+  })
+
+  it('the flag of a loop goes when the loop is no longer in the drawing, whoever removed it; one that others removed stays flagged as removed', () => {
+    const runs = noted([], base, looped, 'mcp')
+    expect(withoutGone(runs, looped)).toBe(runs)
+    expect(withoutGone(runs, after(looped, [{ op: 'removeLoop', loop: 'h1' }]))).toEqual([])
+    expect(withoutGone(runs, after(looped, [{ op: 'removeShape', shapes: ['CI'] }]))).toEqual([])
+    const gone = after(looped, [{ op: 'removeLoop', loop: 'h1' }])
+    const removed = noted([], looped, gone, 'mcp')
+    expect(names(withoutGone(removed, gone))).toEqual([['removed Coding agent to CI']])
+  })
+
+  it('an Undo that puts a flagged loop back as it was takes its flag', () => {
+    const turned = after(looped, [{ op: 'updateLoop', loop: 'h1', reverse: true }])
+    const runs = noted([], looped, turned, 'mcp')
+    expect(names(runs)).toEqual([['changed CI to Coding agent']])
+    expect(afterUndo(runs, turned, looped)).toEqual([])
+  })
+
+  it('asks the loops of a version of a diagram once, however many flagged loops ask where they stand', () => {
+    const many = withManyHomeLoops(after(base, []), 2000)
+    const flags = whatChanged(base, many).filter((changed) => changed.kind === 'loop')
+    expect(flags).toHaveLength(2000)
+    const few = flags.slice(0, 200)
+    const stood = (asked: typeof flags) => () => asked.map((changed) => standsOnStage(changed, many))
+    expect(new Set(stood(flags)())).toEqual(new Set(['here']))
+    expect(quickestOf(5, stood(flags))).toBeLessThan(40 * quickestOf(20, stood(few)))
   })
 })

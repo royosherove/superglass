@@ -15,6 +15,7 @@ import type { LayoutDirection, LeftToFix } from './layout'
  * set down where a moved shape lies on a shape that stays, nor where a shape would stand in another zone than
  * it stood in (a run reads which zone a shape stands in from where the shape is): it moves across the flow, a
  * grid step at a time, until neither is so. No zone is moved or resized, and no shape that was not asked for.
+ * The search counts its work and ends at a bound (`ROOM_WORK_AT_MOST`): past it nothing is placed.
  */
 
 export interface ShapesAsked {
@@ -42,10 +43,38 @@ export interface ShapesPlaced {
    * hardly ever there.
    */
   noRoom?: { shapes: number; apart: boolean }
+  /**
+   * Why nothing is placed, where the search ended at its bound of work: how many shapes the block holds. Whether
+   * there is room for them is not known.
+   */
+  tooLong?: { shapes: number }
 }
 
 /** How far the block is moved across the flow to find room, in grid steps. */
 const ROOM_STEPS = 60
+
+/**
+ * The most work the search for room of one placing does: past it the search ends and nothing is placed. One
+ * unit is one thing held against another, or one cell of a net asked: a face against a face of a shape that
+ * stays, a cell of the net of those faces, a cell of a net of zones, a zone that a place is held against. The
+ * dearest search found in a drawing of the most shapes a file holds (20,000 shapes in one zone, all of them
+ * arranged, every step tried) counts 5.5 million: the bound stands nine times over it.
+ */
+export const ROOM_WORK_AT_MOST = 50_000_000
+
+/** Counts the work of one search. */
+type Count = (units: number) => void
+
+/** Ends a search whose work has passed its bound: thrown by its count and caught by `placeShapes` alone. */
+class PastTheBound extends Error {}
+
+function countTo(most: number): Count {
+  let done = 0
+  return (units) => {
+    done += units
+    if (done > most) throw new PastTheBound()
+  }
+}
 
 /**
  * Said where the shapes have no place to be arranged in. `apart`: they do not all stand in one zone (or all in
@@ -54,6 +83,11 @@ const ROOM_STEPS = 60
 export function noRoom(shapes: number, apart = false): string {
   if (apart) return `These ${shapes} shapes are not all in one zone, and an arrangement moves no shape out of its zone. Arrange those of one zone at a time.`
   return `There is no room here to arrange these ${shapes} shapes. Move them clear of the rest, or make their zone larger, first.`
+}
+
+/** Said where the search for room ended at its bound of work: what a person or an agent can do. */
+export function tooLong(shapes: number): string {
+  return `Finding room for these ${shapes} shapes would take too long in this drawing. Arrange fewer of them at a time.`
 }
 
 function overlap(a: Rect2, b: Rect2): boolean {
@@ -80,9 +114,10 @@ function cellsOf(own: Rect2): string[] | null {
 /**
  * Whether a face lies on one of `nodes`, asked many times. Their faces are kept by the cells of a net that they
  * touch, so a face is held against its neighbours alone: a block of thousands is tried in every place of its
- * search beside thousands of shapes that stay.
+ * search beside thousands of shapes that stay. `count` is told of every face held against one and of every cell
+ * asked.
  */
-function lainOn(nodes: readonly NodeItem[]): (asked: Rect2) => boolean {
+function lainOn(nodes: readonly NodeItem[], count?: Count): (asked: Rect2) => boolean {
   const large: Rect2[] = []
   const net = new Map<string, Rect2[]>()
   for (const node of nodes) {
@@ -95,8 +130,16 @@ function lainOn(nodes: readonly NodeItem[]): (asked: Rect2) => boolean {
       else net.set(cell, [own])
     }
   }
-  const hits = (asked: Rect2) => (own: Rect2) => overlap(asked, own)
-  return (asked) => large.some(hits(asked)) || (cellsOf(asked) ?? [...net.keys()]).some((cell) => net.get(cell)?.some(hits(asked)))
+  const hits = (asked: Rect2) => (own: Rect2) => {
+    count?.(1)
+    return overlap(asked, own)
+  }
+  const cellsAsked = (asked: Rect2): string[] => {
+    const cells = cellsOf(asked) ?? [...net.keys()]
+    count?.(cells.length)
+    return cells
+  }
+  return (asked) => large.some(hits(asked)) || cellsAsked(asked).some((cell) => net.get(cell)?.some(hits(asked)))
 }
 
 /** The shapes of `staying` that one of `placed` lies on, by footprint. */
@@ -109,11 +152,12 @@ export function liesOn(placed: readonly NodeItem[], staying: readonly NodeItem[]
  * Which zone a shape stands in, asked many times: for every shape and zone the answer of `zoneOfNode`
  * (../model/factory.ts), the smallest zone on its layer that holds its centre. The zones are kept by the cells
  * of nets that they touch. The cells of each net are twice as wide as those of the net before, and a zone is kept
- * in the first net whose cells are as wide as it is: it touches a few cells there, and a place is in one cell of
- * every net. So a shape is held against the zones around it alone, whatever their sizes: a block of thousands is
- * tried in every place of its search in a drawing of thousands of zones.
+ * in the first net whose cells are as wide as its longer side: it touches a few cells there, and a place is in
+ * one cell of every net. So a shape is held against the zones around it alone, where around is as far as their
+ * longer sides reach: a block of thousands is tried in every place of its search in a drawing of thousands of
+ * zones. `count` is told of every cell asked and of every zone that a place is held against.
  */
-export function zoneFinder(content: DiagramContent): (node: NodeItem) => NodeItem | null {
+export function zoneFinder(content: DiagramContent, count?: Count): (node: NodeItem) => NodeItem | null {
   interface Kept {
     zone: NodeItem
     area: number
@@ -149,7 +193,9 @@ export function zoneFinder(content: DiagramContent): (node: NodeItem) => NodeIte
     const atLeast = node.kind === 'zone' ? node.size.width * node.size.depth : -1
     let best: Kept | null = null
     for (const [side, net] of nets) {
-      for (const kept of net.get(`${Math.floor(node.position.x / side)},${Math.floor(node.position.z / side)}`) ?? []) {
+      const around = net.get(`${Math.floor(node.position.x / side)},${Math.floor(node.position.z / side)}`) ?? []
+      count?.(1 + around.length)
+      for (const kept of around) {
         const { zone, area } = kept
         if (zone.id === node.id || zone.layerId !== node.layerId || !(area > atLeast)) continue
         // The smallest zone holds the shape; of two zones of one area, the one that comes first in the drawing.
@@ -170,9 +216,9 @@ export function shownShapes(content: DiagramContent): NodeItem[] {
 /**
  * Where the shapes asked for stand once they are arranged among themselves. `leftToFix` is the count that
  * `layoutDiagram` takes: with it, shapes of a following layer go each to their own partner where that leaves no
- * more to fix among the shapes asked for.
+ * more to fix among the shapes asked for. `workAtMost` is where the search for room ends (`tooLong`).
  */
-export function placeShapes(content: DiagramContent, asked: ShapesAsked, leftToFix?: LeftToFix): ShapesPlaced {
+export function placeShapes(content: DiagramContent, asked: ShapesAsked, leftToFix?: LeftToFix, workAtMost = ROOM_WORK_AT_MOST): ShapesPlaced {
   const named = [...new Set(asked.shapes)].filter((id) => !!content.nodes[id] && content.nodes[id].kind !== 'zone')
   const moving = named.filter((id) => asked.movable.has(id))
   const stayed = named.length - moving.length
@@ -187,22 +233,28 @@ export function placeShapes(content: DiagramContent, asked: ShapesAsked, leftToF
   layoutDiagram(copy, { layerIds, grid: asked.grid, direction: asked.direction, rankGap: asked.rankGap, nodeGap: asked.nodeGap }, leftToFix)
 
   const grid = Math.max(1, asked.grid)
-  const onOneThatStays = lainOn(shownShapes(content).filter((node) => !among.has(node.id)))
-  const zoneOf = zoneFinder(content)
-  const zoneWas = new Map(moving.map((id) => [id, zoneOf(content.nodes[id])?.id ?? null]))
-  for (let step = 0; step <= ROOM_STEPS; step++) {
-    // Across the flow: down for left to right, right for top to bottom.
-    const dx = asked.direction === 'down' ? step * grid : 0
-    const dz = asked.direction === 'down' ? 0 : step * grid
-    const placed = moving.map((id): NodeItem => ({ ...copy.nodes[id], position: { x: copy.nodes[id].position.x + dx, z: copy.nodes[id].position.z + dz } }))
-    if (placed.some((node) => onOneThatStays(face(node)))) continue
-    if (placed.some((node) => (zoneOf(node)?.id ?? null) !== zoneWas.get(node.id))) continue
-    const nodes: Record<ID, NodeItem> = {}
-    for (const node of placed) {
-      const was = content.nodes[node.id]
-      if (was.position.x !== node.position.x || was.position.z !== node.position.z) nodes[node.id] = node
+  const count = countTo(workAtMost)
+  const onOneThatStays = lainOn(shownShapes(content).filter((node) => !among.has(node.id)), count)
+  const zoneOf = zoneFinder(content, count)
+  try {
+    const zoneWas = new Map(moving.map((id) => [id, zoneOf(content.nodes[id])?.id ?? null]))
+    for (let step = 0; step <= ROOM_STEPS; step++) {
+      // Across the flow: down for left to right, right for top to bottom.
+      const dx = asked.direction === 'down' ? step * grid : 0
+      const dz = asked.direction === 'down' ? 0 : step * grid
+      const placed = moving.map((id): NodeItem => ({ ...copy.nodes[id], position: { x: copy.nodes[id].position.x + dx, z: copy.nodes[id].position.z + dz } }))
+      if (placed.some((node) => onOneThatStays(face(node)))) continue
+      if (placed.some((node) => (zoneOf(node)?.id ?? null) !== zoneWas.get(node.id))) continue
+      const nodes: Record<ID, NodeItem> = {}
+      for (const node of placed) {
+        const was = content.nodes[node.id]
+        if (was.position.x !== node.position.x || was.position.z !== node.position.z) nodes[node.id] = node
+      }
+      return { nodes, stayed }
     }
-    return { nodes, stayed }
+    return { nodes: {}, stayed, noRoom: { shapes: moving.length, apart: new Set(zoneWas.values()).size > 1 } }
+  } catch (error) {
+    if (!(error instanceof PastTheBound)) throw error
+    return { nodes: {}, stayed, tooLong: { shapes: moving.length } }
   }
-  return { nodes: {}, stayed, noRoom: { shapes: moving.length, apart: new Set(zoneWas.values()).size > 1 } }
 }

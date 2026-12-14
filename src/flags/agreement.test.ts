@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { describeChanges } from '../api/diff'
+import { homeLoopsOf } from '../model/homeLoop'
 import type { ArchDocument } from '../model/types'
 import { after, asRead, ticketLine, withRecords, withSteps } from './testing'
 import { whatChanged } from './whatChanged'
@@ -14,8 +15,11 @@ const base = ticketLine()
 const wrapped = after(base, [{ op: 'createSubDiagram', shape: 'CI', name: 'Inside CI' }, { op: 'addShape', kind: 'box', label: 'Lint', diagram: 'g1' }])
 const decided = after(base, [{ op: 'setDecision', title: 'A person reviews every merge', shapes: ['Reviewer'] }])
 const twice = after(decided, [{ op: 'setDecision', title: 'Nothing is merged while CI is red', shapes: ['CI', 'Reviewer'] }])
+const looped = after(base, [{ op: 'addLoop', home: 'Coding agent', end: 'CI' }])
+const loopedInside = after(wrapped, [{ op: 'addShape', kind: 'box', label: 'Format', diagram: 'g1' }])
+const turn = (change: object): ArchDocument => after(looped, [{ op: 'updateLoop', loop: 'h1', ...change }])
 
-/** Twenty-nine pairs: what an agent or a file does to a drawing, one sort each, and six that change nothing. */
+/** Forty-one pairs: what an agent or a file does to a drawing, one sort each, and eight that change nothing. */
 const PAIRS: ReadonlyArray<readonly [what: string, before: ArchDocument, now: ArchDocument, changes: boolean]> = [
   ['the same file read again', base, asRead(base), false],
   ['a decision given the title it has', decided, after(decided, [{ op: 'setDecision', decision: 'D1', title: 'A person reviews every merge' }]), false],
@@ -46,11 +50,23 @@ const PAIRS: ReadonlyArray<readonly [what: string, before: ArchDocument, now: Ar
   ['what a decision is about, in another order', twice, after(twice, [{ op: 'setDecision', decision: 'D2', shapes: ['Reviewer', 'CI'] }]), true],
   ['a decision that takes another number under its id', decided, withRecords(decided, ([record]) => [{ ...record, number: 7 }]), true],
   ['two decisions that swap their tags', twice, withRecords(twice, ([first, second]) => [{ ...first, number: second.number }, { ...second, number: first.number }]), true],
+  ['the same file with a loop read again', looped, asRead(looped), false],
+  ['a loop given the colour it has', looped, turn({ color: homeLoopsOf(looped)[0].color }), false],
+  ['a loop added', base, looped, true],
+  ['a loop removed', looped, after(looped, [{ op: 'removeLoop', loop: 'h1' }]), true],
+  ['a loop turned round', looped, turn({ reverse: true }), true],
+  ['a loop led to another end', looped, turn({ end: 'Reviewer' }), true],
+  ['a loop that passes one shape more', looped, turn({ out: ['Ticket'] }), true],
+  ['a loop of another colour', looped, turn({ color: '#ff8fb1' }), true],
+  ['a loop that says a text', looped, turn({ outLabel: 'retry' }), true],
+  ['a loop that hides a trip', looped, turn({ hidden: 'back' }), true],
+  ['a shape removed with its loop', looped, after(looped, [{ op: 'removeShape', shapes: ['CI'] }]), true],
+  ['a loop of a diagram inside added', loopedInside, after(loopedInside, [{ op: 'addLoop', home: 'Lint', end: 'Format', diagram: 'g1' }]), true],
 ]
 
 describe('the flags’ comparison and the one that says changes in lines', () => {
-  it('holds twenty-nine pairs', () => {
-    expect(PAIRS).toHaveLength(29)
+  it('holds forty-one pairs', () => {
+    expect(PAIRS).toHaveLength(41)
   })
 
   it.each(PAIRS)('agree on %s', (_what, before, now, changes) => {
@@ -61,5 +77,12 @@ describe('the flags’ comparison and the one that says changes in lines', () =>
   it.each(PAIRS)('agree on whether a decision changed in %s', (_what, before, now) => {
     const flagged = whatChanged(before, now).some((changed) => changed.kind === 'decision')
     expect(describeChanges(before, now).some((line) => /^(added|changed|removed) (\d+ )?decisions?\b/.test(line))).toBe(flagged)
+  })
+})
+
+describe('the flags’ comparison and the list’s, of a loop', () => {
+  it.each(PAIRS)('agree on whether a loop changed in %s', (_what, before, now) => {
+    const flagged = whatChanged(before, now).some((changed) => changed.kind === 'loop')
+    expect(describeChanges(before, now).some((line) => /(^|: )(added|changed|removed) (\d+ )?loops?\b/.test(line))).toBe(flagged)
   })
 })

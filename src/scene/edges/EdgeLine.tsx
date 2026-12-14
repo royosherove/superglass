@@ -9,7 +9,7 @@ import type { EdgeFade } from './fade'
 import { glowPaint, glowWidth, haloPaint, haloStrength, haloWidth, paintGlow, paintHalo, tuneHaloMaterial } from './glow'
 import type { LineRamp } from './layout'
 import { setChevrons, setPiecesBefore, setPixelSize, setRamp, setRoundDots, setSquareJoints, tuneLineMaterial } from './lineMaterial'
-import type { EdgeLineObject } from './lineMaterial'
+import type { EdgeLineMaterial, EdgeLineObject } from './lineMaterial'
 import { drawnDashes, TIE_BAR, TIE_CHEVRON, TIE_DOT, TIE_HEAD, TIE_PX, tieDashes, tieEndRoom, tieWidth } from './look'
 import type { DashPattern } from './look'
 import { legsOfWay, linesGlow, noteTieLegs, shortLastLeg } from './run'
@@ -110,6 +110,20 @@ export interface EdgeLineProps {
 
 function noRaycast(): null {
   return null
+}
+
+/**
+ * drei's Line disposes its material together with every geometry it replaces, and three.js then sets the
+ * material up again on the next frame: once a step for every connector whose route changes while its shapes
+ * are dragged. The material is the line's for as long as the line stands, so it is let go once, when the line
+ * goes: what this answers gives the material its own `dispose` back, and drei then asks for it.
+ */
+function keepMaterial(material: EdgeLineMaterial): () => void {
+  const dispose = material.dispose
+  material.dispose = () => {}
+  return () => {
+    material.dispose = dispose
+  }
 }
 
 export interface TieLineProps {
@@ -634,6 +648,14 @@ export function EdgeLine({
   // drei rebuilds the line's geometry whenever this array changes identity.
   const points = useMemo(() => segments.map((p): [number, number, number] => [p.x, p.y, p.z]), [segments])
   const round = dash?.round ?? false
+  useLayoutEffect(() => {
+    const material = line.current?.material
+    return material && keepMaterial(material)
+  }, [])
+  useLayoutEffect(() => {
+    const material = haloLine.current?.material
+    return material && keepMaterial(material)
+  }, [haloed])
 
   useLayoutEffect(() => {
     const material = line.current?.material

@@ -87,6 +87,14 @@ const onPage = (page: Page, label: string) =>
     return { x: rect.left + ((v.x + 1) / 2) * rect.width, y: rect.top + ((1 - v.y) / 2) * rect.height }
   }, label)
 
+/** Takes a shape in hand by a press on its middle, once the view rests. */
+async function pressOnStage(page: Page, label: string): Promise<void> {
+  await viewAtRest(page)
+  const at = await onPage(page, label)
+  await page.mouse.click(at.x, at.y)
+  await expect.poll(async () => (await drawing(page)).selected).toEqual([label])
+}
+
 /** Moves a shape through the app's store, as a test sets a distance to the unit. */
 const moveTo = (page: Page, label: string, x: number, z: number) =>
   page.evaluate(
@@ -370,6 +378,70 @@ test('a new LLM gateway and a new Tool gateway are each offered what goes with t
   // Nothing stood beside the gate, and nothing stands beside it now.
   expect(await offered(page)).toEqual([])
 })
+
+for (const mode of ['2d', '3d'] as const) {
+  test(`a new Inbox is offered a person (${mode}): one press adds Human in the loop at its side, handed its work, and the app says so; the list greys the row; Undo takes the person away and the offer stands again; the Inbox that the list of an Approval gate made is offered the same; an Inbox that hands its work on already is offered nothing`, async ({ page }) => {
+    await newDrawing(page, mode)
+    await put(page, 'inbox')
+    await expect.poll(() => offered(page)).toEqual(['inbox-person', 'more'])
+    await expect(offer(page, 'inbox-person')).toHaveText('+Person')
+
+    await offer(page, 'inbox-person').click()
+    await expect.poll(() => labels(page)).toEqual(['Inbox', 'Human in the loop'])
+    const built = await drawing(page)
+    expect(built.connectors).toEqual(['Inbox > Human in the loop'])
+    expect(built.selected).toEqual(['Inbox'])
+    // The person stands on the inbox's layer, in the inbox's own row of it.
+    expect(built.shapes[1].layerId).toBe(built.shapes[0].layerId)
+    expect(Math.abs(built.shapes[1].z - built.shapes[0].z)).toBe(0)
+    await expect(page.getByText('Added “Human in the loop”: “Inbox” hands work to it.')).toBeVisible()
+    // On the page it stands at the right of the inbox: level with it in the flat view, and in 3D, where a row of the layer runs down the page at a slant, further to the side than down.
+    await viewAtRest(page)
+    const [inbox, person] = [await onPage(page, 'Inbox'), await onPage(page, 'Human in the loop')]
+    expect(person.x).toBeGreaterThan(inbox.x)
+    expect(Math.abs(person.y - inbox.y)).toBeLessThanOrEqual(mode === '2d' ? 2 : person.x - inbox.x)
+    await pointerAway(page)
+    await expect.poll(() => offered(page)).toEqual([])
+
+    // The list has the one row, greyed now, and names the shape that counts.
+    await page.keyboard.press('Alt+r')
+    await expect(rows(page)).toHaveCount(1)
+    await expect(rows(page).first()).toHaveAttribute('aria-disabled', 'true')
+    await expect(rows(page).first()).toContainText('“Human in the loop” is connected already')
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('menu')).toHaveCount(0)
+
+    await page.keyboard.press('ControlOrMeta+z')
+    await expect.poll(() => labels(page)).toEqual(['Inbox'])
+    expect((await drawing(page)).connectors).toEqual([])
+    await expect.poll(() => offered(page)).toEqual(['inbox-person', 'more'])
+
+    // The inbox that the list of an approval gate made: pressed on the stage, it is offered its person.
+    await newDrawing(page, mode)
+    await put(page, 'approval gate')
+    await page.keyboard.press('Enter')
+    await expect.poll(async () => (await drawing(page)).typing).toBe(false)
+    await page.keyboard.press('Alt+r')
+    await expect(rows(page)).toHaveCount(1)
+    await page.keyboard.press('Enter')
+    await expect.poll(() => labels(page)).toEqual(['Approval', 'Inbox'])
+    await pressOnStage(page, 'Inbox')
+    await expect.poll(() => offered(page)).toEqual(['inbox-person', 'more'])
+
+    // An inbox that hands its work to an agent already: nothing stands beside it, and the list says why.
+    await newDrawing(page, mode)
+    await put(page, 'inbox')
+    await put(page, 'ai agent')
+    expect((await drawing(page)).connectors).toEqual(['Inbox > Agent'])
+    await page.keyboard.press('Enter')
+    await pressOnStage(page, 'Inbox')
+    await expect.poll(() => offered(page)).toEqual([])
+    await page.keyboard.press('Alt+r')
+    await expect(rows(page)).toHaveCount(1)
+    await expect(rows(page).first()).toHaveAttribute('aria-disabled', 'true')
+    await expect(rows(page).first()).toContainText('It hands work to “Agent” already')
+  })
+}
 
 for (const [where, query] of [
   ['AI factory', 'app=factory&view=build'],

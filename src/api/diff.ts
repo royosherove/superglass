@@ -1,4 +1,4 @@
-import { decisionParts } from '../flags/whatChanged'
+import { decisionParts, homeLoopsCompared } from '../flags/whatChanged'
 import type { DecisionPart } from '../flags/whatChanged'
 import { decisionsOf, tagOf } from '../model/decisions'
 import type { Decision } from '../model/decisions'
@@ -17,6 +17,7 @@ import { applyShapeTheme, shapeThemeOf } from '../model/themes'
 import type { ArchDocument, DiagramContent, EdgeItem, ID, Layer, NodeItem, NodeStyle, EdgeStyle, Phase, Scenario, WhatIf } from '../model/types'
 import { markSaid } from '../workMark/words'
 import { decisionOutline } from './decisions'
+import { homeLoopChangedLine, homeLoopListedChange, homeLoopsCounted } from './homeLoopSaid'
 import { quotedWhole, sayShapeInside } from './labelSaid'
 import { farEndSaid } from './loopSaid'
 
@@ -801,8 +802,23 @@ function decisionLines(before: ArchDocument, after: ArchDocument): string[] {
   ]
 }
 
+/**
+ * The lines of the things that run from one shape out to another and back: one that is new or gone with its trip,
+ * one that differs with what stands of it now (`homeLoopsCompared`, the one comparison of them, which the flags
+ * ask too). Each sentence is worded in ./homeLoopSaid.ts; more than three of a sort are counted.
+ */
+function homeLoopLines(before: DiagramContent, after: DiagramContent): string[] {
+  const { added, removed, changed } = homeLoopsCompared(before, after)
+  const named = (content: DiagramContent) => (shape: ID) => shapeName(content.nodes[shape])
+  return [
+    ...listed(added, (one) => homeLoopListedChange('added', one, named(after)), (all) => homeLoopsCounted('added', all.length)),
+    ...listed(removed, (one) => homeLoopListedChange('removed', one, named(before)), (all) => homeLoopsCounted('removed', all.length)),
+    ...listed(changed, ({ now, parts }) => homeLoopChangedLine(now, parts, named(after)), (all) => homeLoopsCounted('changed', all.length)),
+  ]
+}
+
 function contentLines(before: DiagramContent, after: DiagramContent, doc?: ArchDocument): string[] {
-  return [...layerLines(before, after), ...shapeLines(before, after), ...connectorLines(before, after, doc), ...phaseMarkLines(before, after, doc), ...viewLines(before, after)]
+  return [...layerLines(before, after), ...shapeLines(before, after), ...connectorLines(before, after, doc), ...homeLoopLines(before, after), ...phaseMarkLines(before, after, doc), ...viewLines(before, after)]
 }
 
 /**

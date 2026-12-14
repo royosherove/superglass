@@ -185,7 +185,7 @@ export function onChange(edge: EdgeItem, on: string): EdgePatch {
 }
 
 /**
- * True for a call into a store, a record of what happened, a registry, a database, a cache or storage: the
+ * True for a call into a store, a record of what happened, a registry, a database, a table, a cache or storage: the
  * connector "Reads" and "Writes" are offered for (rule 4). What such a shape is, is said once, by `isReadOrWritten`.
  */
 export function isStoreCall(link: Link, graph: FactoryGraph): boolean {

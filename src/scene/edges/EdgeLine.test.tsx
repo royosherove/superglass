@@ -90,6 +90,8 @@ interface Given {
   /** The line fades along its length: one end of its connector is shown. */
   ramp?: LineRamp
   dashOffset?: number
+  /** The route the line follows: the one every other row draws unless told. */
+  segments?: typeof SEGMENTS
 }
 
 function mount(halo: Color | null, color: Color = INK, glowColor: Color | null = null, given: Given = {}): void {
@@ -97,7 +99,7 @@ function mount(halo: Color | null, color: Color = INK, glowColor: Color | null =
   act(() => {
     store = root.render(
       <EdgeLine
-        segments={SEGMENTS}
+        segments={given.segments ?? SEGMENTS}
         color={color}
         width={given.width ?? 2.5}
         dash={given.dash ?? null}
@@ -451,6 +453,24 @@ describe('a line in the colour of its lens', () => {
     expect(onScreen(line.material.color)).toEqual(onScreen(new THREE.Color(WRITES)))
     expect({ dash: line.material.dashSize, gap: line.material.gapSize, width: line.material.linewidth, alpha: line.material.blendAlpha, dashed: line.material.dashed }).toEqual(before)
     expect('EDGE_ROUND_DOTS' in line.material.defines).toBe(true)
+  })
+})
+
+describe('a line whose route changes', () => {
+  it('keeps its material and the halo\'s set up from one route to the next: each is let go once, when the line goes', () => {
+    mount(NIGHT)
+    const materials = lines().map((line) => line.material)
+    expect(materials).toHaveLength(2)
+    let letGo = 0
+    for (const material of materials) material.addEventListener('dispose', () => letGo++)
+    // Ten steps of a drag: the same line with its far end somewhere else each time.
+    for (let step = 1; step <= 10; step++) mount(NIGHT, INK, null, { segments: [SEGMENTS[0], { x: 100 + 5 * step, y: 0, z: 4 * step }] })
+    expect(lines().map((line) => line.material)).toEqual(materials)
+    expect(letGo).toBe(0)
+    act(() => root.unmount())
+    expect(letGo).toBe(2)
+    root = createRoot(document.createElement('canvas'))
+    void root.configure(CONFIGURATION())
   })
 })
 

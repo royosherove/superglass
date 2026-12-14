@@ -320,8 +320,10 @@ layer above.
 `layout` answers with `findings` (how many things the check still finds), `rerouted` (connectors it gave sides
 to), `sidesReset` (connectors whose sides went back to automatic: set them again with `updateConnector`) and `kept: true` when it left a tidy diagram alone. The findings are `overlap`, `stacked` (shapes of different
 layers on top of each other in 2D), `through`, `shared`, `label`, `empty-zone`, `tight-label` (a label the app
-cannot fit on its shape even at its smallest letters) and `loop` (a connector that doubles back, crosses itself or
-goes round its own end: its sentence ends in the operation that straightens it; `layout` does not count it).
+cannot fit on its shape even at its smallest letters), `loop` (a connector that doubles back, crosses itself or
+goes round its own end: its sentence ends in the operation that straightens it; `layout` does not count it) and
+`crowded-loop` (a loop that has no room beside another loop at a shape the two share, or that cannot be seen: its
+sentence says which shape to move; `layout` does not count it either).
 
 Sizes for placing by hand: `superglass catalogue` and `get_catalogue` list every kind (width x depth x height) and
 every concept (width x depth, and its colour) as a new shape of it is made; `superglass outline` says where each shape

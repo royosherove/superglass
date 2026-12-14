@@ -80,7 +80,7 @@ const SHAPE_WITH_NO_NAME = `a shape ${NO_NAME}`
 
 /**
  * An item by its kind and its name, as it stands in a sentence and in the message that gathers what was removed:
- * a shape by its name alone, a layer of a diagram inside with the shape that holds it. Every name is a person's
+ * a shape by its name alone, a loop by its two shapes, a layer of a diagram inside with the shape that holds it. Every name is a person's
  * or a file's own words, and is said as each sentence of the app says a name that came from elsewhere (`saidName`
  * of ../drop/words.ts: between curly marks, on one line, cut, a curly mark of its own made the single one, no
  * mark that turns the direction of the words), so that the sentence reads as one and keeps its end. A decision's
@@ -95,6 +95,10 @@ function itemSaid(changed: Changed, among = false): string {
       return saidName(changed.name, SHAPE_WITH_NO_NAME)
     case 'connector':
       return `the connector ${saidName(changed.name, NO_NAME)}`
+    case 'loop': {
+      const [home, end] = changed.ends ?? ['', '']
+      return `the loop from ${saidName(home, SHAPE_WITH_NO_NAME)} to ${saidName(end, SHAPE_WITH_NO_NAME)}`
+    }
     case 'layer':
       return `the layer ${saidName(changed.name, NO_NAME)}${changed.inside === undefined ? '' : ` inside ${saidName(changed.inside, SHAPE_WITH_NO_NAME)}`}`
     case 'scenario':
@@ -132,7 +136,7 @@ function verbOf(changed: Changed): string {
   return changed.which.length === 1 ? VERBS[changed.which[0]] : VERBS.other
 }
 
-/** Why "Go to the next flag" cannot go to a shape or a connector that is still in the drawing. */
+/** Why "Go to the next flag" cannot go to a shape, a connector or a loop that is still in the drawing. */
 const NOT_SHOWN: Partial<Record<Stands, string>> = {
   hidden: ' It is on a hidden layer.',
   inside: ' It is in a diagram inside a shape that is not open.',

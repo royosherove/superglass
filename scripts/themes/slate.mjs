@@ -256,6 +256,7 @@ const GLYPH_OF = {
   function: ['variable', 'square-function', 'one of six framed squares on the same square tile (ide, terminal-agent and cursor keep theirs); a function of x'],
   'saved-command': ['copy-slash', 'square-slash', 'the same; the slash of a slash command, kept for the next time'],
   'task-board': ['layout-list', 'square-kanban', 'the same; the shared list of tasks'],
+  table: ['table-of-contents', 'grid-2x2', 'the same, and every other grid is a framed square too; rows of records in two columns'],
   // One sign twice on one colour, or two that are alike at 40%.
   'tool-call': ['plug', 'wrench', "ci-fixer-agent has it on the same green; the sign of the tool it calls"],
   evaluator: ['scale', 'gavel', 'a third green tool beside the wrench at 40%; a judge weighs'],

@@ -2,13 +2,15 @@ import { PART_NAMES, aboutReader, decisionsOf, sameItem, tagOf } from '../model/
 import type { AboutNow, Decision, DecisionAbout } from '../model/decisions'
 import { flattenToRoot, subDiagramsOf } from '../model/diagrams'
 import { factoryOf, withoutRefs } from '../model/factory'
+import { hiddenHomeLoopTrip, HOME_LOOP_TRIPS, homeLoopLabel, homeLoopsOf, homeLoopWide, patchedHomeLoop, putHomeLoop, trueHomeLoop } from '../model/homeLoop'
+import type { HomeLoopTrip } from '../model/homeLoop'
 import { phasesOf } from '../model/phases'
 import { applyShapeTheme, shapeThemeOf } from '../model/themes'
-import type { ArchDocument, DiagramContent, EdgeItem, Explanation, ID, Layer, NodeItem, Scenario, ScenarioStep, WhatIf } from '../model/types'
+import type { ArchDocument, DiagramContent, EdgeItem, Explanation, HomeLoop, ID, Layer, NodeItem, Scenario, ScenarioStep, WhatIf } from '../model/types'
 
 /**
- * What differs between two versions of a drawing, ITEM BY ITEM: which shape, connector, layer, scenario, step
- * of a story, what-if and decision was added, removed or changed, and what of it changed. It is what a flag
+ * What differs between two versions of a drawing, ITEM BY ITEM: which shape, connector, loop, layer, scenario,
+ * step of a story, what-if and decision was added, removed or changed, and what of it changed. It is what a flag
  * stands for: an item that others changed wears a red flag until it is clicked or the flags are cleared.
  *
  * Pure, by value: both versions may be fresh objects (a file as it was read), and both are read with the top
@@ -20,14 +22,15 @@ import type { ArchDocument, DiagramContent, EdgeItem, Explanation, ID, Layer, No
  * (`keepWatching` of the document's store): a kept run (a record, not design) and how the data flow is watched
  * (its speed, its counters). On a DECISION both ask one comparison, `decisionParts`, here; the list says a
  * decision's lines before the scenarios' and the drawing's, so its forty lines hold them beside any number of
- * other changes, and it leaves one out only where a line does not fit its bound of characters.
+ * other changes, and it leaves one out only where a line does not fit its bound of characters. On a LOOP, the
+ * line from one shape out to another and back, both ask `homeLoopsCompared`.
  */
 
-export type ChangedKind = 'shape' | 'connector' | 'layer' | 'drawing' | 'scenario' | 'step' | 'whatIf' | 'decision'
+export type ChangedKind = 'shape' | 'connector' | 'loop' | 'layer' | 'drawing' | 'scenario' | 'step' | 'whatIf' | 'decision'
 
 /**
  * What of an item differs. `layer`: a shape went to another layer. `route`: where a connector goes (its ends,
- * its path, its bends, its text's place). `run`: what the item is in a run. `look`: how it is shown and nothing
+ * its path, its bends, its text's place), and between which shapes and past which a loop runs. `run`: what the item is in a run. `look`: how it is shown and nothing
  * it holds (./flagRules.ts: a layer's eye, lock and sheet; the shape theme). `other`: anything else.
  */
 export type Which = 'moved' | 'resized' | 'renamed' | 'restyled' | 'layer' | 'run' | 'route' | 'look' | 'other'
@@ -40,6 +43,8 @@ export interface Changed {
   which: readonly Which[]
   /** What it is called: as it is now, or as it was when it was removed. */
   name: string
+  /** Of a loop: the names of its two shapes, its home first; one that shows nothing is empty. A loop is named by them. */
+  ends?: readonly [home: string, end: string]
   /** The shapes gone through from the top diagram down to the item's diagram (as a visited place has it); empty in the top diagram and for what is in no diagram. */
   way: readonly ID[]
   /** The name of the shape whose diagram the item is in; none in the top diagram and for what is in no diagram. */
@@ -139,6 +144,106 @@ function connectorName(edge: EdgeItem, content: DiagramContent): string {
   return edge.label.trim() ? `${edge.label.trim()} (${ends})` : ends
 }
 
+/** What of a loop differs between two versions of it. */
+export interface HomeLoopParts {
+  /** It was turned round: its home and its end changed places, and its two trips with them. */
+  turned: boolean
+  /** It runs between other shapes or past other shapes, beyond a turn. */
+  trip: boolean
+  colour: boolean
+  /** The trips on which it says another text, or one where it said none. */
+  texts: HomeLoopTrip[]
+  wide: boolean
+  /** Another trip of it is not drawn, or none. */
+  hidden: boolean
+  /** Anything else that it holds: a property that this build does not know. */
+  other: boolean
+}
+
+/** The fields of a loop that `homeLoopParts` tells by a part of their own. */
+const LOOP_TOLD = ['home', 'end', 'out', 'back', 'color', 'outLabel', 'backLabel', 'wide', 'hidden']
+
+/** A loop as the model turns it round (`patchedHomeLoop`: its lists, its texts and its hidden trip change places); null where the model turns none of it. `nodes`: the shapes of its diagram. */
+function turnedRound(loop: HomeLoop, nodes: DiagramContent['nodes']): HomeLoop | null {
+  const alone: Pick<DiagramContent, 'nodes' | 'loops'> = { nodes }
+  putHomeLoop(alone, loop)
+  return patchedHomeLoop(alone, loop.id, { home: loop.end, end: loop.home })
+}
+
+/**
+ * What of a loop differs between two versions of it, or null where nothing does. The loop is compared WHOLE and by
+ * value (`alike`: a colour in either case, a field that is left out as one that is not there), so a field that a
+ * later build adds to a loop is a change. One that was turned round is held against the turn alone, so a turn is
+ * told once, as a turn, and what else was changed of it beside it. `nodes`: the shapes of the older loop's
+ * diagram. THE ONE COMPARISON OF A LOOP: whoever says what of a loop changed asks it (`homeLoopsCompared`).
+ */
+function homeLoopParts(old: HomeLoop, now: HomeLoop, nodes: DiagramContent['nodes']): HomeLoopParts | null {
+  const from = (old.home === now.end && old.end === now.home && turnedRound(old, nodes)) || old
+  const parts: HomeLoopParts = {
+    turned: from !== old,
+    trip: from.home !== now.home || from.end !== now.end || !alike([from.out, from.back], [now.out, now.back]),
+    colour: !alike(from.color, now.color, true),
+    texts: HOME_LOOP_TRIPS.filter((trip) => homeLoopLabel(from, trip) !== homeLoopLabel(now, trip)),
+    wide: !alike(homeLoopWide(from), homeLoopWide(now)),
+    hidden: hiddenHomeLoopTrip(from) !== hiddenHomeLoopTrip(now),
+    other: !alike(without(from, LOOP_TOLD), without(now, LOOP_TOLD), true),
+  }
+  return parts.turned || parts.trip || parts.colour || parts.texts.length > 0 || parts.wide || parts.hidden || parts.other ? parts : null
+}
+
+/** The loops of one diagram that differ between two versions of it. */
+export interface HomeLoopsCompared {
+  added: HomeLoop[]
+  /** Those that are gone while their two shapes stand. */
+  removed: HomeLoop[]
+  /** Those that both versions have and that differ: the newer loop, and what of it differs. */
+  changed: { now: HomeLoop; parts: HomeLoopParts }[]
+}
+
+/**
+ * The loops of one diagram that were added, removed or changed between two versions of it, in the order they
+ * were made. A loop that went with a shape at one of its two ends is that shape's removal, told once: it is not
+ * among the removed. `left`: a loop that stays is held against the older one as the removals alone leave it (a
+ * shape that is gone, or is a zone now, has left the shapes that it passes: `trueHomeLoop`), so that passing one
+ * shape fewer is no change of its own. The flags ask so; the list of changes says what a loop passes now, as it
+ * says a story that lost a step with a shape.
+ */
+export function homeLoopsCompared(was: DiagramContent, is: DiagramContent, left = false): HomeLoopsCompared {
+  const compared: HomeLoopsCompared = { added: [], removed: [], changed: [] }
+  const then = homeLoopsOf(was)
+  const now = homeLoopsOf(is)
+  if (then.length === 0 && now.length === 0) return compared
+  const before = new Map(then.map((loop) => [loop.id, loop]))
+  for (const loop of now) {
+    const old = before.get(loop.id)
+    before.delete(loop.id)
+    if (!old) compared.added.push(loop)
+    else if (old !== loop) {
+      const parts = homeLoopParts(left ? trueHomeLoop(is.nodes, old) : old, loop, was.nodes)
+      if (parts) compared.changed.push({ now: loop, parts })
+    }
+  }
+  const stands = (shape: ID): boolean => Object.hasOwn(is.nodes, shape)
+  for (const old of before.values()) if (stands(old.home) && stands(old.end)) compared.removed.push(old)
+  return compared
+}
+
+/** What of a loop differs, by the words of the flags: other shapes or a turn is its route, a colour its style, the rest has no word of its own. */
+function loopWhich(parts: HomeLoopParts): Which[] {
+  return [...(parts.turned || parts.trip ? (['route'] as const) : []), ...(parts.colour ? (['restyled'] as const) : []), ...(parts.texts.length > 0 || parts.wide || parts.hidden || parts.other ? (['other'] as const) : [])]
+}
+
+/** The loops of one diagram that differ, each named by its two shapes: as they are called now, or as they were called when the loop was removed. */
+function loopsChanged(was: DiagramContent, is: DiagramContent, where: Where): Changed[] {
+  const { added, removed, changed } = homeLoopsCompared(was, is, true)
+  const told = (loop: HomeLoop, how: Changed['how'], which: readonly Which[]): Changed => {
+    const called = (shape: ID): string => (how === 'removed' ? was : is).nodes[shape].label.trim()
+    const ends = [called(loop.home), called(loop.end)] as const
+    return { kind: 'loop', id: loop.id, how, which, name: `${ends[0] || loop.home} to ${ends[1] || loop.end}`, ends, ...where }
+  }
+  return [...added.map((loop) => told(loop, 'added', [])), ...changed.map(({ now, parts }) => told(now, 'changed', loopWhich(parts))), ...removed.map((loop) => told(loop, 'removed', []))]
+}
+
 /** The added, the removed and the changed of one list of items that have ids. */
 function compared<Item extends { id: ID }>(
   was: readonly Item[],
@@ -178,6 +283,7 @@ function contentChanged(was: Version, is: Version, where: Where): Changed[] {
   return [
     ...compared(Object.values(was.content.nodes), Object.values(is.content.nodes), (old, now) => shapeWhich(old, now, was, is), told<NodeItem>('shape', (node) => node.label.trim() || node.id)),
     ...compared(Object.values(was.content.edges).filter(outlives), Object.values(is.content.edges), (old, now) => connectorWhich(old, now, was, is), told<EdgeItem>('connector', connectorName)),
+    ...loopsChanged(was.content, is.content, where),
     ...compared(was.content.layers, is.content.layers, layerWhich, (layer, how, which) => ({ ...told<Layer>('layer', (one) => one.name)(layer, how, which), ...eyeOf(was.content, layer, how) })),
   ]
 }
@@ -364,7 +470,7 @@ function drawingChanged(a: ArchDocument, b: ArchDocument): Changed[] {
  * Every item that differs between two versions of one drawing: the drawing itself first, then its scenarios
  * with their steps and what-ifs, its decisions, the top diagram, each diagram inside. A shape that moved is
  * one change: its connectors, whose paths are worked out, are none. A shape that was removed is one change: its
- * connectors and what a story lost with it are none. A diagram inside that is new or gone is one change, of the
+ * connectors, its loops and what a story or a loop that stays lost with it are none. A diagram inside that is new or gone is one change, of the
  * shape that holds it, whatever the diagram holds (as a scenario that is new or gone is). A switch of the shape
  * theme is the drawing's look and restyles no shape. Two versions of different drawings have nothing in common
  * to tell: no changes.

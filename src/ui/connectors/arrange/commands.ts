@@ -41,6 +41,7 @@ import {
   TIDY_UNAVAILABLE,
   tidiedFacts,
   tidiedToast,
+  tooLong,
 } from './sentences'
 import type { HeldBy } from './sentences'
 import { planTidy } from './tidy'
@@ -187,7 +188,8 @@ export function arrangeShapes(direction: LayoutDirection): void {
  */
 function carryOut(plan: ArrangePlan, done: (shapes: number) => string): boolean {
   if (plan.refusal) {
-    toast(plan.refusal.kind === 'in-the-way' ? inTheWay(plan.refusal.shapes, heldBy(plan.refusal.ids)) : noRoom(plan.refusal.shapes, plan.refusal.apart))
+    const { refusal } = plan
+    toast(refusal.kind === 'in-the-way' ? inTheWay(refusal.shapes, heldBy(refusal.ids)) : refusal.kind === 'too-long' ? tooLong(refusal.shapes) : noRoom(refusal.shapes, refusal.apart))
     return false
   }
   const moved = Object.values(plan.nodes)

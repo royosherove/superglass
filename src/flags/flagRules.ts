@@ -1,5 +1,6 @@
+import { homeLoopsOf } from '../model/homeLoop'
 import { isLayerVisible } from '../model/layers'
-import type { ArchDocument, ID } from '../model/types'
+import type { ArchDocument, DiagramContent, HomeLoop, ID } from '../model/types'
 import { sameWay } from '../visited/history'
 import { diagramAt, openWay } from '../visited/standing'
 import { whatChanged } from './whatChanged'
@@ -119,30 +120,59 @@ export function afterUndo(runs: readonly Run[], was: ArchDocument, now: ArchDocu
  */
 export type Stands = 'here' | 'hidden' | 'inside' | 'elsewhere' | 'none'
 
+/** Whether a change is of an item that stands in a diagram and that the stage can show: a shape, a connector or a loop that was not removed. */
+const hasPlace = (changed: Changed): boolean => changed.how !== 'removed' && (changed.kind === 'shape' || changed.kind === 'connector' || changed.kind === 'loop')
+
+/** The loops of a diagram by their ids, counted once for each version of it: a drawing may wear thousands of flags on loops, and each of them asks. */
+const loopsById = new WeakMap<object, ReadonlyMap<ID, HomeLoop>>()
+
+function loopOf(content: DiagramContent, id: ID): HomeLoop | undefined {
+  const loops = loopsById.get(content) ?? new Map(homeLoopsOf(content).map((loop) => [loop.id, loop]))
+  loopsById.set(content, loops)
+  return loops.get(id)
+}
+
+/** The shapes by which an item stands in its diagram: a shape itself, the two ends of a connector or of a loop. None where the diagram holds no such item. */
+function standsBy(changed: Changed, content: DiagramContent): ID[] | undefined {
+  if (changed.kind === 'shape') return content.nodes[changed.id] && [changed.id]
+  if (changed.kind === 'connector') {
+    const edge = content.edges[changed.id]
+    return edge && [edge.source.nodeId, edge.target.nodeId]
+  }
+  const loop = loopOf(content, changed.id)
+  return loop && [loop.home, loop.end]
+}
+
+/** The two shapes of a flagged loop, by which the stage goes to it in its own diagram; none where the loop is gone. */
+export function loopEnds(changed: Changed, doc: ArchDocument): ID[] {
+  const content = diagramAt(doc, changed.way)?.content
+  return (content && standsBy(changed, content)) ?? []
+}
+
 /**
- * Whether the stage can show a flagged item, as far as the drawing says: a shape or a connector of the open
- * diagram on a layer whose eye is open. What was removed, a layer, a scenario, a step, a what-if, a decision and
- * the drawing itself have no place on the stage: the walk of the flags goes to a decision as the first shape or
- * connector that it is about (`Changed.about`), where one is in the drawing.
+ * Whether the stage can show a flagged item, as far as the drawing says: a shape, a connector or a loop of the
+ * open diagram on layers whose eye is open. What was removed, a layer, a scenario, a step, a what-if, a decision
+ * and the drawing itself have no place on the stage: the walk of the flags goes to a decision as the first shape
+ * or connector that it is about (`Changed.about`), where one is in the drawing.
  */
 export function standsOnStage(changed: Changed, doc: ArchDocument): Stands {
-  if (changed.how === 'removed' || (changed.kind !== 'shape' && changed.kind !== 'connector')) return 'none'
+  if (!hasPlace(changed)) return 'none'
   const open = openWay(doc)
   if (!sameWay(changed.way, open)) return sameWay(changed.way.slice(0, open.length), open) ? 'inside' : 'elsewhere'
-  const layers: ID[] = changed.kind === 'shape' ? [doc.nodes[changed.id]?.layerId] : [doc.edges[changed.id]?.source.nodeId, doc.edges[changed.id]?.target.nodeId].map((id) => doc.nodes[id]?.layerId)
-  if (layers.some((id) => id === undefined)) return 'none'
+  const layers = standsBy(changed, doc)?.map((id) => doc.nodes[id]?.layerId)
+  if (!layers || layers.some((id) => id === undefined)) return 'none'
   return layers.every((id) => isLayerVisible(doc, id)) ? 'here' : 'hidden'
 }
 
 /**
- * The runs without the flags of shapes and connectors that are no longer in the drawing: whoever removed an
- * item, its flag goes with it. What others removed is flagged as removed and stays.
+ * The runs without the flags of shapes, connectors and loops that are no longer in the drawing: whoever removed
+ * an item, its flag goes with it. What others removed is flagged as removed and stays.
  */
 export function withoutGone(runs: readonly Run[], now: ArchDocument): readonly Run[] {
   const stillThere = (changed: Changed): boolean => {
-    if (changed.how === 'removed' || (changed.kind !== 'shape' && changed.kind !== 'connector')) return true
+    if (!hasPlace(changed)) return true
     const content = diagramAt(now, changed.way)?.content
-    return content !== undefined && (changed.kind === 'shape' ? content.nodes[changed.id] : content.edges[changed.id]) !== undefined
+    return content !== undefined && standsBy(changed, content) !== undefined
   }
   return sifted(runs, (flag) => stillThere(flag.changed))
 }

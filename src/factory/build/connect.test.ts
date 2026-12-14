@@ -388,7 +388,7 @@ describe('isStoreCall and readWriteChange', () => {
     expect(isStoreCall(linkIn(graph, 'start'), graph)).toBe(false)
   })
 
-  it('is true for the stores of the lens (2.7) and for a record, a registry, a database, a cache and storage; not for a model or a tool', () => {
+  it('is true for the stores of the lens (2.7) and for a record, a registry, a database, a table, a cache and storage; not for a model or a tool', () => {
     const other = createDocument('Stores and records')
     const layerId = other.layers[0].id
     const shapes: Array<[string, string]> = [
@@ -399,6 +399,7 @@ describe('isStoreCall and readWriteChange', () => {
       ['checkpoint', 'checkpoint'],
       ['audit', 'audit-log'],
       ['database', 'database'],
+      ['table', 'table'],
       ['cache', 'cache'],
       ['storage', 'storage'],
       ['skills', 'skill-registry'],
@@ -417,7 +418,7 @@ describe('isStoreCall and readWriteChange', () => {
     }
     const read = readFactory(other)
     const answers = Object.fromEntries(shapes.slice(2).map(([id]) => [id, isStoreCall(linkIn(read, id), read)]))
-    // A session, a secret and a checkpoint are stores to the lens. An audit log, a database, a cache, storage and
+    // A session, a secret and a checkpoint are stores to the lens. An audit log, a database, a table, a cache, storage and
     // the two registries are none to it, and "Reads" and "Writes" are offered for a call into one all the same,
     // as the first wave built it. A model and a tool are asked, not read or written.
     expect(answers).toEqual({
@@ -426,6 +427,7 @@ describe('isStoreCall and readWriteChange', () => {
       checkpoint: true,
       audit: true,
       database: true,
+      table: true,
       cache: true,
       storage: true,
       skills: true,

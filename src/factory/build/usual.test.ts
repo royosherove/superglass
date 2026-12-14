@@ -751,6 +751,29 @@ describe('runFields: the rows of a connector, by what it is (3.4)', () => {
     expect(options.filter((option) => option.value === 'context' || option.value === 'memory')).toHaveLength(2)
   })
 
+  it('a call into a table offers "Reads" and "Writes" first, as a call into a database does', () => {
+    const tables = drawing(
+      [
+        { id: 'trigger', concept: 'chat-message' },
+        { id: 'coder', concept: 'ephemeral-agent' },
+        { id: 'database', concept: 'database' },
+        { id: 'table', concept: 'table' },
+      ],
+      [
+        { from: 'trigger', to: 'coder', role: 'flow' },
+        { from: 'coder', to: 'database', role: 'call' },
+        { from: 'coder', to: 'table', role: 'call' },
+      ],
+    )
+    const g = readFactory(tables)
+    const firstThree = (id: string) => (rowOf(runFields(linkIn(g, id), g), 'Carries').options ?? []).slice(0, 3)
+    expect(firstThree('coder-table')).toEqual(firstThree('coder-database'))
+    expect(firstThree('coder-table').slice(0, 2)).toEqual([
+      { value: 'context', label: 'Reads' },
+      { value: readWriteChange(true).factory?.carries, label: 'Writes' },
+    ])
+  })
+
   it('"Writes" into a record of what happened stores a trace, as readWriteChange does (7.6, rule 4)', () => {
     const records = drawing(
       [

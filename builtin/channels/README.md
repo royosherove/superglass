@@ -15,6 +15,7 @@ waits for a person collects in the inbox, and an agent console shows every runni
 - What can be set on one: `superglass add-shape --help` (label, layer, place, zone, size, colour).
 - To join two shapes or put one inside a zone: [Drawing](../../docs/cli.md#drawing) for the command line, [connect](../../docs/api.md#connect) and
   [addShape](../../docs/api.md#addshape) for an operation.
+- An Inbox here usually goes with: Person (`human-in-the-loop`).
 - All packs: [The packs](../README.md#the-packs).
 
 ## Shapes

@@ -4,10 +4,10 @@ import { footprintBounds, footprintUnion } from '../../model/geometry'
 import { LEGO_PERSON } from '../../solid/testing/figures'
 import { partsOf } from '../../solid/testing/partsOf'
 import { useDoc } from '../../store/docStore'
-import { GROUP } from '../../ui/groups/commands'
-import { GROUP_COUNTS_AS_ONE, UNGROUP_TO_LINE_UP } from '../../ui/groups/words'
+import { GROUP, UNGROUP } from '../../ui/groups/commands'
+import { groupedSays, groupsStaySays, UNGROUP_TO_LINE_UP } from '../../ui/groups/words'
 import { canArrange } from '../../ui/inspector/quickActions'
-import { commandUnavailable } from '../meta'
+import { commandHint, commandUnavailable } from '../meta'
 import { getCommand, installHotkeys, isEnabled, runCommand } from '../registry'
 import { registerAllCommands } from './index'
 import { edge, node, position, press, resetApp, select, toasts, ui } from './testkit'
@@ -45,7 +45,7 @@ const lefts = (...ids: string[]) => ids.map((id) => footprintBounds(node(id)).mi
 /** One more shape on the layer of a, b and c, to the right of them and lower. */
 const another = () => useDoc.getState().addNode({ layerId: 'base', x: 720, z: 120 })!
 /** What Space evenly says while a group and one other block are selected. */
-const TWO_BLOCKS = `${GROUP_COUNTS_AS_ONE}. Select three shapes or more first`
+const TWO_BLOCKS = 'A group counts as one shape. Select three shapes or more first, or ungroup'
 /** What each of the nine says over two blocks of which one is a group: Space evenly rests, the others run. */
 const overTwoBlocks = NINE.map((id) => (id.includes('distribute') ? TWO_BLOCKS : null))
 /** The box round these shapes. */
@@ -195,6 +195,14 @@ describe('a group that is selected whole among other shapes is one block', () =>
     expect(boxOf('c').minX - boxOf('a', 'b').maxX).toBeCloseTo(boxOf(right).minX - boxOf('c').maxX, 3)
   })
 
+  it('after Ungroup over a group and one shape, as the reason of Space evenly says, its two commands can run', () => {
+    group('a', 'b')
+    select(['a', 'b', 'c'])
+    expect(SPACE.map((name) => commandUnavailable(`arrange.${name}`))).toEqual([TWO_BLOCKS, TWO_BLOCKS])
+    runCommand(UNGROUP)
+    expect(SPACE.map((name) => canRun(`arrange.${name}`))).toEqual([true, true])
+  })
+
   it('Space evenly moves nothing and adds no step of Undo while it rests over a group and one shape', () => {
     const loose = another()
     group('a', 'b', 'c')
@@ -254,6 +262,8 @@ describe('Make the same size with a group that is selected whole', () => {
   /** The width and depth of the box round these shapes. */
   const boxSize = (...ids: string[]) => ({ width: boxOf(...ids).maxX - boxOf(...ids).minX, depth: boxOf(...ids).maxZ - boxOf(...ids).minZ })
   const sized = (id: string, width: number, depth: number) => useDoc.getState().updateNode(id, { size: { width, depth } })
+  /** What the app said since the shapes were made a group. */
+  const said = () => toasts().filter((message) => message !== groupedSays(2))
 
   /** The shapes a and one more, 160 by 80 each, as one group: the box round them is 880 wide and 200 deep, about (360, 60). */
   function groupOfTwo(): string {
@@ -261,6 +271,24 @@ describe('Make the same size with a group that is selected whole', () => {
     group('a', more)
     return more
   }
+
+  it('its second line says what gives the size and that a group after the first keeps its proportions, and what it always said where it rests', () => {
+    const hint = () => commandHint('arrange.matchSize')
+    const more = groupOfTwo()
+    select(['b', 'c'])
+    expect(hint(), 'no group').toBe('As wide and deep as the first one selected')
+    select(['a', more, 'c'])
+    expect(hint(), 'a group first').toBe('As wide and deep as the group selected first')
+    select(['c', 'a', more])
+    expect(hint(), 'a group after').toBe('As wide and deep as the first one selected. A group keeps its proportions')
+    group('b', 'c')
+    select(['a', more, 'b', 'c'])
+    expect(hint(), 'a group first and a group after').toBe('As wide and deep as the group selected first. A group keeps its proportions')
+    select(['a', more])
+    expect(hint(), 'one whole group alone: the command rests').toBe('As wide and deep as the first one selected')
+    select([])
+    expect(hint(), 'nothing selected').toBe('As wide and deep as the first one selected')
+  })
 
   it('a group first: a loose shape gets the width and depth of the box round the group, and no shape of the group changes', () => {
     const more = groupOfTwo()
@@ -296,19 +324,57 @@ describe('Make the same size with a group that is selected whole', () => {
     expect(steps(), 'a second run changes nothing and adds no step').toBe(before + 1)
   })
 
-  it('a group that would pass the least size of one of its shapes stops there, its box still larger than the first', () => {
+  it('a group that cannot get as small as the first one selected stays as it is, whole, and one message says so', () => {
     const more = groupOfTwo()
     select(['c', 'a', more])
+    const [was, before] = [[places('a', more), sizes('a', more)], steps()]
+    // A box of 160 by 80 is 30 deep at the least: its shapes would stop at three eighths, wider than the first.
+    for (const press of ['the first press', 'a second press']) {
+      runCommand('arrange.matchSize')
+      expect([places('a', more), sizes('a', more)], press).toEqual(was)
+      expect(said(), press).toEqual(['The group stays as it is: its shapes cannot get that small.'])
+      expect(steps(), press).toBe(before)
+    }
+  })
+
+  it('a shape after the first gets its size in one step while such a group stays', () => {
+    const more = groupOfTwo()
+    select(['c', 'b', 'a', more])
+    const [was, before] = [[places('a', more), sizes('a', more)], steps()]
     runCommand('arrange.matchSize')
-    // A box of 160 by 80 is 30 deep at the least: both stop at three eighths.
-    expect(sizes('a', more)).toEqual([
-      { width: 60, depth: 30 },
-      { width: 60, depth: 30 },
-    ])
-    expect(boxSize('a', more).width).toBeGreaterThan(node('c').size.width)
-    const before = steps()
+    expect(sizes('b')).toEqual(sizes('c'))
+    expect([places('a', more), sizes('a', more)]).toEqual(was)
+    expect(said()).toEqual([groupsStaySays(1, 0)])
+    expect(steps()).toBe(before + 1)
+  })
+
+  it('of two groups after the first, the one that can get the size is resized and the other stays, with one message', () => {
+    const more = groupOfTwo()
+    // Two boxes at their least size, 600 apart: they cannot get smaller, and their box is wider than the first.
+    const small = [0, 600].map((x) => useDoc.getState().addNode({ layerId: 'base', x, z: 400 })!)
+    for (const id of small) sized(id, 60, 30)
+    group(...small)
+    sized('c', 440, 150)
+    select(['c', 'a', more, ...small])
+    const [was, before] = [[places(...small), sizes(...small)], steps()]
     runCommand('arrange.matchSize')
-    expect(steps(), 'at its least size it is left as it is').toBe(before)
+    expect(boxSize('a', more)).toEqual({ width: 440, depth: 100 })
+    expect([places(...small), sizes(...small)]).toEqual(was)
+    expect(said()).toEqual([groupsStaySays(1, 0)])
+    expect(steps()).toBe(before + 1)
+  })
+
+  it('a group that cannot get as large as the first one selected stays as it is, and the message says so', () => {
+    // Two boxes near the edge of what a file holds: twice as far from the middle of their box, one would pass it.
+    const far = [999_000, 999_900].map((x) => useDoc.getState().addNode({ layerId: 'base', x, z: 0 })!)
+    group(...far)
+    sized('c', 2120, 200)
+    select(['c', ...far])
+    const [was, before] = [[places(...far), sizes(...far)], steps()]
+    runCommand('arrange.matchSize')
+    expect([places(...far), sizes(...far)]).toEqual(was)
+    expect(said()).toEqual(['The group stays as it is: its shapes cannot get that large.'])
+    expect(steps()).toBe(before)
   })
 
   it('the bends between two shapes of the group follow by the same factor', () => {

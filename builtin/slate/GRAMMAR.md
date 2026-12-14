@@ -188,7 +188,7 @@ Each row gives the table's glyph and why it does not work in this set; the gener
 | it says something else | `credential-vault`: landmark → vault (a bank, a ministry) · `budget`: scale → wallet (justice, compliance) · `user`: mouse-pointer-2 → mouse-pointer-click (the app's select tool) · `whatsapp`: check-check → message-square-lock (done, approved) |
 | the figure already stands beside it | `domain-owner`: user-check → signature · `factory-engineer`: user-cog → sliders-horizontal |
 | one picture but for the band's colour | `openrouter`: route → shuffle · `service`: server → container · `computer`: server → pc-case · `kiro-web`: globe → mouse-pointer-click · `agent-console`: monitor → layout-dashboard · `storage`: hard-drive → archive · `access-policy`: shield-check → shield-user · `egress-gateway`: external-link → router (the gateway's sign) |
-| one frame with another small mark in it, on one tile shape under two near colours | `dev-environment`: terminal → construction · `aws-context`: cloud → tags · `sagemaker-endpoint`: server-cog → sliders-vertical · `rag-db`: database-search → text-search · `windsurf`: folder-code → diff · `function`: square-function → variable · `saved-command`: square-slash → copy-slash · `task-board`: square-kanban → layout-list |
+| one frame with another small mark in it, on one tile shape under two near colours | `dev-environment`: terminal → construction · `aws-context`: cloud → tags · `sagemaker-endpoint`: server-cog → sliders-vertical · `rag-db`: database-search → text-search · `windsurf`: folder-code → diff · `function`: square-function → variable · `saved-command`: square-slash → copy-slash · `task-board`: square-kanban → layout-list · `table`: grid-2x2 → table-of-contents |
 | one sign twice on a colour, or two alike at 40% | `tool-call`: wrench → plug · `evaluator`: gavel → scale · `decision-model`: brain-circuit → diamond · `triage-agent`: list-checks → list-filter · `system-step`: database → notebook-tabs · `security-tests`: shield-exclamation-point → crosshair · `azure-devops`: clipboard-list → list-tree · `feature-flag`: toggle-right → flag · `swarm`: boxes → component |
 | too little ink, or a narrow mark | `decision`: question-mark → circle-question-mark · `terminal-agent`: terminal → square-terminal · `deepseek-harness`: chevrons-right → search-code · `traces`: chart-no-axes-gantt → chart-gantt · `code-push`: git-commit-horizontal → arrow-up-to-line · `self-learning-loop`: trending-up → chart-line · `cursor`: text-cursor → square-pen |
 
@@ -249,7 +249,7 @@ At each run it prints the contrasts, the nearest band colours and which are near
 each code (37 codes; the three largest are orchid squares 22: Harnesses 16 and Models 6; amber pills 20:
 Triggers 17 and Workflows 3; blue squares 19), the formats and how far they are from Icon tiles, the least
 room, the lightest and heaviest signs, the ten most alike pairs on one colour and the ten on one tile shape
-under two near colours (for a person to look at), the faces of the families, the overrides (47) and the
+under two near colours (for a person to look at), the faces of the families, the overrides (48) and the
 length of the description. `--list` prints every concept's row.
 
 ## Never

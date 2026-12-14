@@ -3,8 +3,9 @@ import { createDocument, createEdge, createNode } from '../model/defaults'
 import type { ArchDocument, DiagramContent, ID, NodeItem } from '../model/types'
 import { quickestOf, steadyMs } from '../testing/time'
 import { layoutDiagram } from './layout'
-import { placeShapes } from './layoutShapes'
+import { placeShapes, ROOM_WORK_AT_MOST } from './layoutShapes'
 import { applyOps } from './ops'
+import { wideOverSmall } from './testing/yard'
 
 /**
  * A drawing of so many shapes f0, f1, … in rows of 200, 300 apart. The first `joined` of them are a chain, each
@@ -23,6 +24,20 @@ function rows(count: number, joined: number): ArchDocument {
 
 const times = <T>(count: number, entry: T): T[] => Array.from({ length: count }, () => entry)
 
+/** A zone of the first layer; `read` counts every reading of its place. */
+function zoneRead(doc: ArchDocument, read: { places: number }, id: ID, x: number, z: number, width: number, depth = width): void {
+  const made: NodeItem = createNode({ id, layerId: doc.layers[0].id, kind: 'zone', x: 0, z: 0, label: id, size: { width, depth } })
+  const position = { x, z }
+  Object.defineProperty(made, 'position', {
+    enumerable: true,
+    get: () => {
+      read.places++
+      return position
+    },
+  })
+  doc.nodes[id] = made
+}
+
 /**
  * The rows of so many loose shapes, and as many square zones of one width far from them, in rows of their own.
  * One more shape, `last`, stands in the first zone: the shapes are not all in one zone, so the block has no
@@ -31,24 +46,48 @@ const times = <T>(count: number, entry: T): T[] => Array.from({ length: count },
  */
 function amongZones(count: number, width: number, around: boolean, read: { places: number }): ArchDocument {
   const doc = rows(count, 0)
-  const layerId = doc.layers[0].id
   const inRow = Math.ceil(Math.sqrt(count))
-  const zone = (id: ID, x: number, z: number, side: number): void => {
-    const made: NodeItem = createNode({ id, layerId, kind: 'zone', x: 0, z: 0, label: id, size: { width: side, depth: side } })
-    const position = { x, z }
-    Object.defineProperty(made, 'position', {
-      enumerable: true,
-      get: () => {
-        read.places++
-        return position
-      },
-    })
-    doc.nodes[id] = made
-  }
-  for (let at = 0; at < count; at++) zone(`z${at}`, 400_000 + (at % inRow) * (width + 100), 400_000 + Math.floor(at / inRow) * (width + 100), width)
-  if (around) zone('around', 0, 0, 2_000_000)
-  doc.nodes.last = createNode({ id: 'last', layerId, x: 400_000, z: 400_000, label: 'Last' })
+  for (let at = 0; at < count; at++) zoneRead(doc, read, `z${at}`, 400_000 + (at % inRow) * (width + 100), 400_000 + Math.floor(at / inRow) * (width + 100), width)
+  if (around) zoneRead(doc, read, 'around', 0, 0, 2_000_000)
+  doc.nodes.last = createNode({ id: 'last', layerId: doc.layers[0].id, x: 400_000, z: 400_000, label: 'Last' })
   return doc
+}
+
+/**
+ * The rows of so many loose shapes beside as many zones 2 wide and 100,000 deep, 4 apart: a zone is kept by its
+ * longer side, so every shape is held against every one of them. One more shape, `last`, stands in the first.
+ */
+function amongThinZones(count: number, read: { places: number }): ArchDocument {
+  const doc = rows(count, 0)
+  for (let at = 0; at < count; at++) zoneRead(doc, read, `z${at}`, 31_002 + at * 4, 0, 2, 100_000)
+  doc.nodes.last = createNode({ id: 'last', layerId: doc.layers[0].id, x: 31_002, z: 0, label: 'Last' })
+  return doc
+}
+
+/**
+ * The rows of so many loose shapes in as many zones one in another, each 2 smaller than the one around it: every
+ * shape is held against every one of them. One more shape, `last`, stands outside them all.
+ */
+function inZonesInZones(count: number, read: { places: number }): ArchDocument {
+  const doc = rows(count, 0)
+  for (let at = 0; at < count; at++) zoneRead(doc, read, `z${at}`, 30_000, 0, 900_000 - 2 * at)
+  doc.nodes.last = createNode({ id: 'last', layerId: doc.layers[0].id, x: 800_000, z: 800_000, label: 'Last' })
+  return doc
+}
+
+/** What `run` answers, and how many cells of a net were asked meanwhile: every asking of a map by a key like "3,-2". */
+function cellsAsked<T>(run: () => T): { answer: T; cells: number } {
+  const get = Map.prototype.get
+  let cells = 0
+  Map.prototype.get = function (this: Map<unknown, unknown>, key: unknown): unknown {
+    if (typeof key === 'string' && key.includes(',')) cells++
+    return get.call(this, key)
+  }
+  try {
+    return { answer: run(), cells }
+  } finally {
+    Map.prototype.get = get
+  }
 }
 
 // The times are read on the processor's clock, as the least of several runs, and held against each other
@@ -112,4 +151,41 @@ describe('what a layout of some shapes costs', () => {
     })
     expect(Math.max(...growth), said.join('; ')).toBeLessThan(5)
   }, 300_000)
+})
+
+// Held by counts and by no clock: the search for room ends at its bound of work, whatever the size of the drawing.
+describe('the search for room ends at its bound of work', () => {
+  const placing = (drawing: ArchDocument, asked: ID[]) => placeShapes(drawing, { shapes: asked, movable: new Set(asked), grid: drawing.settings.gridSize })
+
+  it.each([
+    { zones: 'zones 2 wide and 100,000 deep', among: amongThinZones },
+    { zones: 'zones one in another', among: inZonesInZones },
+  ])('900 shapes and 900 $zones: nothing is placed, the places of the zones are read at most twice for each unit of the bound, and no more often with 1,800 of each', ({ among }) => {
+    const [few, many] = [900, 1_800].map((count) => {
+      const read = { places: 0 }
+      const drawing = among(count, read)
+      const asked = Object.keys(drawing.nodes).filter((id) => drawing.nodes[id].kind !== 'zone')
+      expect(placing(drawing, asked)).toEqual({ nodes: {}, stayed: 0, tooLong: { shapes: count + 1 } })
+      const places = read.places
+      // What the sentence advises works: a tenth of the 900 shapes is under the bound.
+      if (count === 900) expect(placing(drawing, asked.slice(0, 90)).tooLong).toBeUndefined()
+      return places
+    })
+    // A shape held against a zone reads its place twice; making the nets reads it a few times a zone.
+    expect(few).toBeLessThanOrEqual(2 * ROOM_WORK_AT_MOST + 10 * 900)
+    expect(many / few, `their places are read ${few} times with 900 and ${many} times with 1,800`).toBeLessThan(1.1)
+  }, 60_000)
+
+  it('900 wide shapes that move over 900 small ones that stay: nothing is placed, at most one cell of the net is asked for each unit of the bound, and no more with 1,800 of each', () => {
+    const [few, many] = [900, 1_800].map((count) => {
+      const { drawing, wide } = wideOverSmall(count)
+      const { answer, cells } = cellsAsked(() => placing(drawing, wide))
+      expect(answer).toEqual({ nodes: {}, stayed: 0, tooLong: { shapes: count } })
+      if (count === 900) expect(placing(drawing, wide.slice(0, 90)).tooLong).toBeUndefined()
+      return cells
+    })
+    // Making the net asks at most 64 cells for each shape that stays.
+    expect(few).toBeLessThanOrEqual(ROOM_WORK_AT_MOST + 64 * 900)
+    expect(many / few, `cells are asked ${few} times with 900 and ${many} times with 1,800`).toBeLessThan(1.1)
+  }, 60_000)
 })

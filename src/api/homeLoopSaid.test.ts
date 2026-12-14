@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { homeLoopRefusalSays } from '../ui/chrome/hints'
-import { HIDDEN_WORDS, homeLoopAdded, homeLoopLine, homeLoopRefused, homeLoopUpdated, noHiddenTrip, noLoopWide, NO_MORE_LOOPS_FIT, NOTHING_TO_CHANGE } from './homeLoopSaid'
+import type { HomeLoopParts } from '../flags/whatChanged'
+import type { HomeLoop } from '../model/types'
+import { HIDDEN_WORDS, homeLoopAdded, homeLoopChangedLine, homeLoopLine, homeLoopListedChange, homeLoopRefused, homeLoopsCounted, homeLoopUnseen, homeLoopUpdated, noHiddenTrip, noLoopWide, NO_MORE_LOOPS_FIT, NOTHING_TO_CHANGE } from './homeLoopSaid'
 
 /** A sentence as a person reads it on a line of its own: with a capital letter first. */
 const capital = (sentence: string): string => sentence[0].toUpperCase() + sentence.slice(1)
@@ -92,5 +94,36 @@ describe('how wide a loop is, as it is said', () => {
     expect(homeLoopUpdated({ ...loop, wide: 0.05 }, undefined, undefined, false, [], true)).toBe('Updated the loop (h1): wide 0.05.')
     expect(homeLoopUpdated(loop, undefined, '#123456', true, [], true)).toBe('Updated the loop (h1): colour #123456, the usual width, both trips shown.')
     expect(homeLoopUpdated({ ...loop, wide: 0.05 }, undefined, '#123456', false)).toBe('Updated the loop (h1): colour #123456.')
+  })
+})
+
+describe('a loop in the check and in the list of what changed', () => {
+  const name = (shape: string): string => `${shape} "${shape.toUpperCase()}"`
+  const loop: HomeLoop = { id: 'h1', home: 'a', end: 'b', color: '#ff8fb1', outLabel: 'retry', hidden: 'back' }
+  const NOTHING: HomeLoopParts = { turned: false, trip: false, colour: false, texts: [], wide: false, hidden: false, other: false }
+
+  it('the check says two shapes that lie on each other in the words a hand reads', () => {
+    const shared = 'two shapes lie on each other'
+    expect(homeLoopUnseen({ id: 'h1', home: '"A" (a)', end: '"B" (b)' })).toContain(shared)
+    expect(homeLoopRefusalSays('onEachOther', 'A', 'B')).toContain(shared)
+  })
+
+  it('the list says a loop that was added or removed with its trip', () => {
+    expect(homeLoopListedChange('added', loop, name)).toBe('added loop h1 from a "A" to b "B" and back')
+    expect(homeLoopListedChange('removed', { ...loop, out: ['c'], back: ['d'] }, name)).toBe('removed loop h1 from a "A" by c "C" to b "B" and back by d "D"')
+  })
+
+  it('the list says what stands of a changed loop in the words of the answer of a change, a turn first and what has no word last', () => {
+    expect(homeLoopChangedLine(loop, { ...NOTHING, turned: true }, name)).toBe('changed loop h1: turned round, now from a "A" to b "B"')
+    expect(homeLoopChangedLine({ ...loop, out: ['c'] }, { ...NOTHING, trip: true }, name)).toBe('changed loop h1: now from a "A" by c "C" to b "B" and back')
+    expect(homeLoopChangedLine(loop, { ...NOTHING, colour: true }, name)).toBe('changed loop h1: colour #ff8fb1')
+    expect(homeLoopChangedLine(loop, { ...NOTHING, texts: ['out', 'back'], hidden: true }, name)).toBe('changed loop h1: text out "retry", no text back, the trip back hidden')
+    expect(homeLoopChangedLine({ ...loop, wide: 0.3 }, { ...NOTHING, wide: true }, name)).toBe('changed loop h1: wide 0.3')
+    expect(homeLoopChangedLine(loop, { ...NOTHING, wide: true, other: true }, name)).toBe('changed loop h1: the usual width, other properties')
+    expect(homeLoopChangedLine(loop, { ...NOTHING, other: true }, name)).toBe('changed loop h1: other properties')
+  })
+
+  it('the list counts many of a sort', () => {
+    expect([homeLoopsCounted('added', 5), homeLoopsCounted('removed', 2000), homeLoopsCounted('changed', 4)]).toEqual(['added 5 loops', 'removed 2000 loops', 'changed 4 loops'])
   })
 })

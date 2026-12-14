@@ -2,10 +2,10 @@ import { describe, expect, it } from 'vitest'
 import { createDocument, createEdge, createNode } from '../model/defaults'
 import { zoneOfNode } from '../model/factory'
 import type { ArchDocument, ID } from '../model/types'
-import { noRoom } from './layoutShapes'
+import { noRoom, tooLong } from './layoutShapes'
 import { applyOps } from './ops'
 import type { OpResult } from './ops'
-import { placesOf, yard } from './testing/yard'
+import { placesOf, wideOverSmall, yard } from './testing/yard'
 
 const EXAMPLE = '{ "op": "layout", "shapes": ["Lint", "Unit tests"] }'
 // Where a person's "Arrange the shapes" sets a selection of a, b and c of the yard.
@@ -158,6 +158,18 @@ describe('layout with shapes: what the drawing does not allow moves nothing or l
     expect([after.nodes.a, after.nodes.b, after.edges.ab]).toEqual([doc.nodes.a, doc.nodes.b, doc.edges.ab])
     expect(warnings).toContain(`ops[0] (layout): ${noRoom(2)}`)
     expect(after.nodes.next.label).toBe('Next')
+  })
+})
+
+describe('layout with shapes: a search for room that ends at its bound of work', () => {
+  it('900 wide shapes over 900 small ones that stay: nothing of the drawing changes, the warning says what to do, the answer says that the shapes were left, and the batch goes on', () => {
+    const { drawing, wide } = wideOverSmall(900)
+    const { doc: after, results, warnings } = applyOps(drawing, [{ op: 'layout', shapes: wide }, { op: 'addShape', id: 'next', label: 'Next' }])
+    expect([results[0].say, results[0].ids]).toEqual(['Left the 900 shapes where they are.', []])
+    expect(warnings[0]).toBe(`ops[0] (layout): ${tooLong(900)}`)
+    expect(after.nodes.next.label).toBe('Next')
+    delete after.nodes.next
+    expect(JSON.stringify([after.nodes, after.edges, after.layers])).toBe(JSON.stringify([drawing.nodes, drawing.edges, drawing.layers]))
   })
 })
 

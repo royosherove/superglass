@@ -235,7 +235,7 @@
   "service": { "glyph": "server", "why": "a deployable unit serving requests continuously" },
   "function": { "glyph": "square-function", "why": "one small function, run on demand" },
   "database": { "glyph": "database", "why": "the classic cylinder of stored records" },
-  "table": { "glyph": "table-of-contents", "why": "rows of records in two columns" },
+  "table": { "glyph": "grid-2x2", "why": "a grid of rows and columns" },
   "cache": { "glyph": "memory-stick", "why": "fast copies held in volatile memory" },
   "queue": { "glyph": "columns-3", "why": "messages lined up in their slots" },
   "storage": { "glyph": "hard-drive", "why": "files and objects kept on disk" },

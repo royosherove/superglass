@@ -43,7 +43,7 @@ const FAMILIES = factoryFamilies()
 const familyOf = (group: string): Family => FAMILIES.find((family) => family.group === group)!
 const AGENTS = familyOf('Agents')
 /** The five groups that hold shapes which something is offered beside. */
-const WITH_GROUPS = ['Agents', 'Workflows', 'Harnesses', 'Models', 'Extensions']
+const WITH_GROUPS = ['Agents', 'Workflows', 'Harnesses', 'Models', 'Extensions', 'Channels']
 
 const render = (node: ReactNode) => act(() => root.render(node))
 /** A group's button as the rail mounts it in a diagram that shows pictures. */

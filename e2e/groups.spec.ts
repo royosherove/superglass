@@ -48,13 +48,15 @@ const boxOf = (shapes: Footprint[]) => {
 
 /**
  * The drawing as a file: the page's own drawing with its shapes replaced by four boxes in a row on one layer, far
- * enough apart that a press lands on one of them. The first three carry the word of one group; the fourth is loose.
+ * enough apart that a press lands on one of them. The first three carry the word of one group; the fourth is loose,
+ * and as wide as the others unless `looseWidth` says how wide.
  */
-async function fileWithAGroup(page: Page) {
+async function fileWithAGroup(page: Page, looseWidth?: number) {
   const own = await page.evaluate(() => JSON.parse(JSON.stringify(window.__app.useDoc.getState().doc)) as Record<string, unknown> & { nodes: Record<string, object> })
   const [box] = Object.values(own.nodes)
-  const shape = (id: string, x: number, word?: string) => [id, { ...box, id, label: id, position: { x, z: 0 }, ...(word ? { groupId: word } : {}) }]
-  const nodes = Object.fromEntries([shape('one', 0, 'u_k3x9q2ab'), shape('two', 300, 'u_k3x9q2ab'), shape('three', 600, 'u_k3x9q2ab'), shape(LOOSE, 1000)])
+  const shape = (id: string, x: number, word?: string, more: object = {}) => [id, { ...box, id, label: id, position: { x, z: 0 }, ...(word ? { groupId: word } : {}), ...more }]
+  const wide = looseWidth ? { size: { ...(box as { size: object }).size, width: looseWidth } } : {}
+  const nodes = Object.fromEntries([shape('one', 0, 'u_k3x9q2ab'), shape('two', 300, 'u_k3x9q2ab'), shape('three', 600, 'u_k3x9q2ab'), shape(LOOSE, 1000, undefined, wide)])
   const { format, version, settings, layers, groundLayerId } = own
   const drawing = { format, version, id: 'd_groups', name: 'Groups', settings, layers, groundLayerId, nodes, edges: {}, views: [] }
   return { name: 'Groups.superglass.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(drawing)) }
@@ -446,37 +448,63 @@ test.describe('What the app says of a group', () => {
     expect(errors).toEqual([])
   })
 
-  test('with a group and a loose shape selected Space evenly rests and says that a group counts as one shape, and Make the same size resizes the group as a whole', async ({ page }) => {
+  test('with a group and a loose shape selected Space evenly rests and says in the menu Arrange and on the bar that a group counts as one shape and how to go on; Make the same size leaves a group that cannot get that small as it is and says so, and resizes one that can as a whole', async ({ page }) => {
     test.slow()
     const errors = await openApp(page, 'sample=tiny&mode=2d')
-    await openByKey(page, await fileWithAGroup(page))
+    // The same shapes twice: in the second file the loose shape is wide enough for the group to fit within it,
+    // at two fifths of its size.
+    const WIDE = 304
+    const [narrow, wide] = [await fileWithAGroup(page), await fileWithAGroup(page, WIDE)]
+    await openByKey(page, narrow)
     const row = (name: RegExp) => page.locator('.k-menu').first().locator(':scope > [role^="menuitem"]').filter({ hasText: name })
+    const openArrange = () => page.getByRole('menubar').getByRole('menuitem', { name: 'Arrange', exact: true }).click()
+    const onTheBar = () => page.getByRole('button', { name: 'Align and space' }).click()
 
-    // A group and one loose shape are two: Space evenly takes three, and says so on the bar over the shapes.
+    // A group and one loose shape are two: Space evenly takes three, and says so with both ways on, on the bar
+    // over the shapes and in the menu Arrange.
     await pressTheGroup(page)
     await addTheLooseShape(page)
-    await page.getByRole('button', { name: 'Align and space' }).click()
-    await expect(row(/^Space evenly left to right/)).toHaveAttribute('aria-disabled', 'true')
-    await expect(row(/^Space evenly left to right/)).toContainText('A group counts as one shape. Select three shapes or more first')
-    await page.keyboard.press('Escape')
+    for (const open of [onTheBar, openArrange]) {
+      await open()
+      await expect(row(/^Space evenly left to right/)).toHaveAttribute('aria-disabled', 'true')
+      await expect(row(/^Space evenly left to right/)).toContainText('A group counts as one shape. Select three shapes or more first, or ungroup')
+      await page.keyboard.press('Escape')
+    }
 
     // The loose shape first, then the group added with Shift: the loose shape is the measure.
-    await clickEmptyGround(page)
-    const loose = await at(page, LOOSE)
-    await page.mouse.click(loose.x, loose.y)
-    await expect.poll(() => selected(page)).toEqual([LOOSE])
-    const one = await at(page, 'one')
-    await page.keyboard.down('Shift')
-    await page.mouse.click(one.x, one.y)
-    await page.keyboard.up('Shift')
-    await expect.poll(async () => (await selected(page)).toSorted()).toEqual(ALL.toSorted())
-    expect((await selected(page))[0]).toBe(LOOSE)
+    const looseThenGroup = async () => {
+      await clickEmptyGround(page)
+      const loose = await at(page, LOOSE)
+      await page.mouse.click(loose.x, loose.y)
+      await expect.poll(() => selected(page)).toEqual([LOOSE])
+      const one = await at(page, 'one')
+      await page.keyboard.down('Shift')
+      await page.mouse.click(one.x, one.y)
+      await page.keyboard.up('Shift')
+      await expect.poll(async () => (await selected(page)).toSorted()).toEqual(ALL.toSorted())
+      expect((await selected(page))[0]).toBe(LOOSE)
+    }
+    const makeTheSameSize = async () => {
+      await openArrange()
+      await row(/^Make the same size/).click()
+    }
 
-    // Make the same size: every shape of the group by one factor about the middle of its box, read from the box
-    // before and after. These boxes reach their least size before the group is as small as the loose shape.
+    // These boxes reach their least size before the group is as small as the loose shape: the group stays as it
+    // is, whole, no step of Undo is added, and a message says so.
+    await looseThenGroup()
+    const [stood, stepsStood] = [await footprints(page), await undoSteps(page)]
+    await makeTheSameSize()
+    await expect(page.getByText('The group stays as it is: its shapes cannot get that small.').first()).toBeVisible()
+    expect(await footprints(page)).toEqual(stood)
+    expect(await undoSteps(page)).toBe(stepsStood)
+
+    // Within the wide loose shape the group fits: every shape of the group by one factor about the middle of its
+    // box, read from the box before and after.
+    await openByKey(page, wide)
+    await expect.poll(async () => (await footprints(page))[3].width).toBe(WIDE)
+    await looseThenGroup()
     const [before, steps] = [await footprints(page), await undoSteps(page)]
-    await page.getByRole('menubar').getByRole('menuitem', { name: 'Arrange', exact: true }).click()
-    await row(/^Make the same size/).click()
+    await makeTheSameSize()
     await expect.poll(() => undoSteps(page)).toBe(steps + 1)
     const after = await footprints(page)
     const [was, now] = [boxOf(before), boxOf(after)]

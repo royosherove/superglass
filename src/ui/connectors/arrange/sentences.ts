@@ -177,9 +177,9 @@ export function inTheWay(staying: number, held: HeldBy = 'lock'): string {
 }
 
 /**
- * A selection has no place to be arranged in: the sentence of the placing itself, which an agent reads too. (A
- * selection of every shape that can move is arranged as everything is, each zone carried with what is in it; it
- * comes here only where a shape that stays stands in the way of that, and the shapes are then arranged as a
- * selection after all.)
+ * A selection has no place to be arranged in, or the search for one ended at its bound of work: the sentences of
+ * the placing itself, which an agent reads too. (A selection of every shape that can move is arranged as
+ * everything is, each zone carried with what is in it; it comes here only where a shape that stays stands in the
+ * way of that, and the shapes are then arranged as a selection after all.)
  */
-export { noRoom } from '../../../api/layoutShapes'
+export { noRoom, tooLong } from '../../../api/layoutShapes'

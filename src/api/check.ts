@@ -1,8 +1,11 @@
+import { layoutHomeLoops } from '../geometry/homeLoopLayout'
+import type { LaidHomeLoop } from '../geometry/homeLoopLayout'
 import { loopPlaces } from '../geometry/loops'
 import { getRoutes, routeEdge, ROUTE_METRICS } from '../geometry/routing'
 import { planLength, runsRound, selfCrossings, turningCorners, turnsBack } from '../geometry/selfCross'
 import { KINDS, nodeLabelPlacement } from '../model/defaults'
 import { allNodes, flattenToRoot } from '../model/diagrams'
+import { homeLoopsOf } from '../model/homeLoop'
 import { footprintBounds, pointInFootprint } from '../model/geometry'
 import type { Rect2 } from '../model/geometry'
 import { CONNECTOR_TEXT_SIZE, connectorTextSize } from '../model/textSize'
@@ -14,6 +17,8 @@ import { fitScale, fontVariant, layoutText, MIN_FIT } from '../scene/nodes/textF
 import { diagramAsked, insideNamed, MAIN_DIAGRAM } from './asked'
 import type { CheckAsked } from './asked'
 import { LONGEST_SHOWN, show, showSome } from './fields'
+import { homeLoopCrowded, homeLoopUnseen } from './homeLoopSaid'
+import type { LoopFound } from './homeLoopSaid'
 import { opened, PICTURE_SIZE, smallNames, smallWords } from './pictureNames'
 
 /**
@@ -21,7 +26,8 @@ import { opened, PICTURE_SIZE, smallNames, smallWords } from './pictureNames'
  * without looking. Shapes on top of each other, a connector that runs through a shape or along another
  * connector (which makes the picture state a relationship that is not in the diagram), a connector that loops
  * over itself, a connector label that lands on a shape, a zone with nothing in it, a label the app cannot fit
- * on its shape.
+ * on its shape; and a loop, the line from one shape out to another and back, that lies over another loop or
+ * that nobody can see.
  *
  * It measures the routes the app itself draws (`geometry/routing.ts`), so what it reports is what the 2D view,
  * the exports and the 3D view show. Pure: nothing is changed.
@@ -44,6 +50,8 @@ export type FindingKind =
   | 'tight-label'
   /** A connector doubles back on itself, crosses or meets itself, or goes round its own end. */
   | 'loop'
+  /** A loop, the line from one shape out to another and back, lies over another loop at a shape that the two share, or nothing of it can be drawn. */
+  | 'crowded-loop'
 
 export interface Finding {
   kind: FindingKind
@@ -51,6 +59,8 @@ export interface Finding {
   message: string
   shapes: ID[]
   connectors: ID[]
+  /** Of a loop that has no room alone: the loops that the sentence names, the one with no room first. */
+  loops?: ID[]
   /** The sub-diagram it is in; absent for the main diagram. */
   diagram?: ID
 }
@@ -331,13 +341,21 @@ function heldWords(edge: EdgeItem): string {
   return sides.join(' and ')
 }
 
-/** The findings of one diagram. `doc` must have that diagram as its open (top-level) content. */
+/** The layers of a diagram that are not shown: the check leaves their shapes out. */
+function hiddenLayers(doc: ArchDocument): Set<ID> {
+  return new Set(doc.layers.filter((layer) => !layer.visible).map((layer) => layer.id))
+}
+
+/** A finding with the diagram it is in, where that is not the main one. */
+const inDiagram = <Found extends Finding>(finding: Found, diagram: ID | undefined): Found => (diagram === undefined ? finding : { ...finding, diagram })
+
+/** The findings of the shapes and the connectors of one diagram. `doc` must have that diagram as its open (top-level) content. */
 function checkOpen(doc: ArchDocument, diagram: ID | undefined): Finding[] {
   const findings: Finding[] = []
   const add = (kind: FindingKind, message: string, shapes: ID[], connectors: ID[] = []): void => {
-    findings.push(diagram === undefined ? { kind, message, shapes, connectors } : { kind, message, shapes, connectors, diagram })
+    findings.push(inDiagram({ kind, message, shapes, connectors }, diagram))
   }
-  const hidden = new Set(doc.layers.filter((layer) => !layer.visible).map((layer) => layer.id))
+  const hidden = hiddenLayers(doc)
   const nodes = Object.values(doc.nodes).filter((node) => !hidden.has(node.layerId))
   const solid = nodes.filter((node) => node.kind !== 'zone' && node.kind !== 'text')
   const zones = nodes.filter((node) => node.kind === 'zone')
@@ -447,9 +465,40 @@ function checkOpen(doc: ArchDocument, diagram: ID | undefined): Finding[] {
 }
 
 /**
+ * The loops of one diagram that have no room, in the order they were made: one that lies over another loop at a
+ * shape that the two share, and one of which nothing can be drawn. Two loops that each have no room beside the
+ * other are one finding, which names both. The loops are laid once, as the stage lays them, among the shapes of
+ * the layers that are shown: when two loops overlap is the layout's rule alone. `doc` must have that diagram as
+ * its open (top-level) content.
+ */
+function loopsWithNoRoom(doc: ArchDocument, diagram: ID | undefined): Finding[] {
+  if (homeLoopsOf(doc).length === 0) return []
+  const hidden = hiddenLayers(doc)
+  const laid = layoutHomeLoops(doc, { shown: new Set(Object.values(doc.nodes).flatMap((node) => (hidden.has(node.layerId) ? [] : [node.id]))) })
+  const shape = (id: ID): string => name(doc.nodes[id])
+  const said = ({ id, home, end }: LaidHomeLoop): LoopFound => ({ id, home: shape(home), end: shape(end) })
+  const findings: Finding[] = []
+  const add = (message: string, shapes: ID[], loops: ID[]): void => {
+    findings.push(inDiagram({ kind: 'crowded-loop', message, shapes, connectors: [], loops }, diagram))
+  }
+  const named = new Set<ID>()
+  for (const loop of laid.values()) {
+    if (loop.unseen) {
+      add(homeLoopUnseen(said(loop)), [loop.home, loop.end], [loop.id])
+      continue
+    }
+    const by = loop.crowdedBy === null ? undefined : laid.get(loop.crowdedBy)
+    if (!loop.crowded || !by || loop.crowdedAt === null || (by.crowdedBy === loop.id && named.has(by.id))) continue
+    named.add(loop.id)
+    add(homeLoopCrowded(said(loop), said(by), shape(loop.crowdedAt)), [loop.crowdedAt], [loop.id, by.id])
+  }
+  return findings
+}
+
+/**
  * The findings of a diagram that is being worked on: `content` is the root of `doc` or one of its sub-diagrams,
  * as it stands (the operations change shapes in place, and routes are remembered per object, so it is measured
- * on a copy).
+ * on a copy). They are of its shapes and its connectors: whoever arranges asks here, and no loop is laid for it.
  */
 export function checkContent(doc: ArchDocument, content: DiagramContent, diagramId: ID | null): Finding[] {
   const view: ArchDocument = {
@@ -466,16 +515,32 @@ export function checkContent(doc: ArchDocument, content: DiagramContent, diagram
   return checkOpen(structuredClone(view), diagramId ?? undefined)
 }
 
+/** What is looked for in one diagram, which is the open (top-level) content of the document that is handed. */
+type Looked = (open: ArchDocument, diagram: ID | undefined) => Finding[]
+
+/** Everything the check finds in one diagram: its shapes and connectors, then its loops. */
+const checkWhole: Looked = (open, diagram) => [...checkOpen(open, diagram), ...loopsWithNoRoom(open, diagram)]
+
+/** What is found in one diagram of a document: the main one (`null`) or a sub-diagram by id. */
+function foundIn(doc: ArchDocument, diagramId: ID | null, look: Looked): Finding[] {
+  const view = opened(doc, diagramId)
+  return view ? look(view, diagramId ?? undefined) : []
+}
+
+/** What is found in a whole document: the main diagram first, then every sub-diagram. */
+function foundInAll(doc: ArchDocument, look: Looked): Finding[] {
+  const flat = flattenToRoot(doc)
+  return [null, ...Object.keys(flat.diagrams ?? {})].flatMap((id) => foundIn(flat, id, look))
+}
+
 /** The findings of one diagram of a document: the main one (`null`) or a sub-diagram by id. */
 export function checkDiagram(doc: ArchDocument, diagramId: ID | null = null): Finding[] {
-  const view = opened(doc, diagramId)
-  return view ? checkOpen(view, diagramId ?? undefined) : []
+  return foundIn(doc, diagramId, checkWhole)
 }
 
 /** The findings of a whole document: the main diagram first, then every sub-diagram. */
 export function checkDocument(doc: ArchDocument): Finding[] {
-  const flat = flattenToRoot(doc)
-  return [...checkDiagram(flat, null), ...Object.keys(flat.diagrams ?? {}).flatMap((id) => checkDiagram(flat, id))]
+  return foundInAll(doc, checkWhole)
 }
 
 const TITLES: Record<FindingKind, [one: string, many: string]> = {
@@ -487,6 +552,7 @@ const TITLES: Record<FindingKind, [one: string, many: string]> = {
   'empty-zone': ['zone is empty', 'zones are empty'],
   'tight-label': ['label does not fit its shape', 'labels do not fit their shapes'],
   loop: ['connector loops over itself', 'connectors loop over themselves'],
+  'crowded-loop': ['loop has no room', 'loops have no room'],
 }
 
 /**
@@ -502,10 +568,11 @@ export function arrangingCures(finding: Finding): boolean {
 /**
  * What `layout` says of the connectors that loop over themselves, which it does not cure; null where none does.
  * They are those of the WHOLE drawing, whichever diagram is arranged (`arranged`: null for the main one): where
- * one stands in another diagram the clause says in which, since the arranged one may have nothing to fix.
+ * one stands in another diagram the clause says in which, since the arranged one may have nothing to fix. It
+ * asks for the connectors alone: no loop is laid for it.
  */
 export function loopsLeft(doc: ArchDocument, arranged: ID | null): string | null {
-  const loops = checkDocument(doc).filter((finding) => !arrangingCures(finding))
+  const loops = foundInAll(doc, checkOpen).filter((finding) => finding.kind === 'loop')
   if (loops.length === 0) return null
   const places = [...new Set(loops.map((finding) => finding.diagram ?? MAIN_DIAGRAM))]
   const elsewhere = places.length === 1 && places[0] === (arranged ?? MAIN_DIAGRAM) ? '' : ` (${places.length === 1 ? `in ${places[0]}` : places.map((place) => `${loops.filter((finding) => (finding.diagram ?? MAIN_DIAGRAM) === place).length} in ${place}`).join(', ')})`

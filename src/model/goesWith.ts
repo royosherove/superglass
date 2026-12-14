@@ -12,7 +12,8 @@ import type { DiagramContent, LinkRole, NodeItem } from './types'
  * "Add what goes with this shape…". The items that are commonly attached to a shape of its kind,
  * such as a memory or a sandbox, are offered next to it where it has none close by, and so is what
  * commonly starts an agent. A gateway is offered what it passes its calls to, an approval gate the inbox
- * where its question waits. Pure: the window draws the offers and makes the shapes (src/ui/suggest).
+ * where its question waits, an inbox the person it hands its work to. Pure: the window draws the offers and
+ * makes the shapes (src/ui/suggest).
  */
 
 /** How the new item is joined: a connector from the shape to it, one from it into the shape, or a zone round the shape and no connector. */
@@ -52,6 +53,11 @@ export interface ItemRow extends RowBase {
   concept: string
   /** What counts as having the item beside the concept itself. */
   countsToo: RunsAs
+  /**
+   * True for a row whose item stands in the line of the work: it is offered only while no connector of the
+   * row's own way and reading touches the shape, so that no offer makes a fork.
+   */
+  alone?: true
 }
 
 /** A row that opens a list of concepts to choose one from. */
@@ -109,6 +115,9 @@ const LLM_GATEWAY: Host = { ...NOTHING_MORE, called: 'An LLM gateway', concepts:
 const TOOL_GATEWAY: Host = { ...NOTHING_MORE, called: 'A Tool gateway', concepts: ['tool-gateway'] }
 const APPROVAL_GATE: Host = { ...NOTHING_MORE, called: 'An Approval gate', concepts: ['approval-gate'] }
 
+/** Where what waits for a person collects. */
+const INBOX: Host = { ...NOTHING_MORE, called: 'An Inbox', concepts: ['inbox'] }
+
 /**
  * "AI agent", every harness, AWS's agents through what each runs as, and a workflow's agent step. "Custom agent"
  * apart: it is drawn with the Extensions, and the model's rules read a connector INTO an extension as a call, so
@@ -155,6 +164,8 @@ export const GOES_WITH: readonly Row[] = [
   item(TOOL_GATEWAY, 'gateway-tools', 'Tools', 'mcp-server', 'out', 'call', true),
   // 1 of 6 approval gates of the examples asks through an inbox. In the menu alone: nobody answers the call until a hand-off leads on from the inbox.
   { ...item(APPROVAL_GATE, 'gate-inbox', 'Inbox', 'inbox', 'out', 'call', false), adds: 'where the question waits' },
+  // 5 of 6 inboxes of the examples are joined to a person; whoever runs as one of the People counts. In the line of the work: one hand-off out of an inbox.
+  { ...item(INBOX, 'inbox-person', 'Person', 'human-in-the-loop', 'out', 'flow', true, { families: ['People'] }), alone: true },
 ]
 
 /** The concept a shape runs like; undefined for a shape that was made from none. */
@@ -203,10 +214,21 @@ export interface Choice {
   has: LedInto | null
 }
 
-/** A row that makes one item, with the shape that counts as the item already and how; null while the shape has none. */
+/** For a row that is `alone`: the shape that a connector of the row's own way and reading joins to the shape in hand already. */
+export interface InItsPlace {
+  shape: NodeItem
+  by: 'inItsPlace'
+  way: Exclude<Way, 'round'>
+  reads: Exclude<LinkRole, 'link'>
+}
+
+/**
+ * A row that makes one item, with why it is not offered: the shape that counts as the item already and how, or
+ * the shape that stands in the item's place; null while the row can be taken.
+ */
 export interface ItemOffer {
   row: ItemRow
-  has: Has | null
+  has: Has | InItsPlace | null
 }
 
 /** A row that opens a list, with each of its choices. */
@@ -224,11 +246,25 @@ export function opensList(offer: Offer): offer is ListOffer {
   return 'choices' in offer
 }
 
+/** The shapes that a connector joins to a shape one way, out of it or into it, and that a run reads as `reads`, in the document's order. */
+function joinedThe(content: DiagramContent, node: NodeItem, way: InItsPlace['way'], reads: LinkRole): NodeItem[] {
+  const end = way === 'in' ? 'target' : 'source'
+  return neighboursOf(content, node.id)
+    .filter((neighbour) => neighbour.end === end && neighbour.says.role === reads)
+    .map((neighbour) => neighbour.other)
+}
+
 /** The shapes that hand work into a shape, in the document's order. */
 function handingIn(content: DiagramContent, node: NodeItem): NodeItem[] {
-  return neighboursOf(content, node.id)
-    .filter((neighbour) => neighbour.end === 'target' && neighbour.says.role === 'flow')
-    .map((neighbour) => neighbour.other)
+  return joinedThe(content, node, 'in', 'flow')
+}
+
+/** For a row that is `alone`: the first shape that stands where its item would; null for every other row and while the place is free. */
+function inItsPlace(content: DiagramContent, node: NodeItem, row: ItemRow): InItsPlace | null {
+  const { way, reads } = row
+  if (!row.alone || way === 'round' || reads === null) return null
+  const [shape] = joinedThe(content, node, way, reads)
+  return shape ? { shape, by: 'inItsPlace', way, reads } : null
 }
 
 /** True for a shape that starts no work and that no connector leads into: work never arrives there. */
@@ -265,10 +301,10 @@ export function goesWithKind(made: Made): readonly Row[] {
 
 /**
  * What goes with a shape: the rows of its kind (`goesWithKind`), each with whether the shape has the item
- * already (./hasAlready.ts).
+ * already (./hasAlready.ts) or, for a row that is `alone`, another shape in the item's place.
  */
 export function offersFor(content: DiagramContent, node: NodeItem): Offer[] {
   return goesWithKind(node).map((row) =>
-    'opens' in row ? listOffer(content, node, row) : { row, has: hasAlready(content, node, (other) => countsFor(row, other)) },
+    'opens' in row ? listOffer(content, node, row) : { row, has: hasAlready(content, node, (other) => countsFor(row, other)) ?? inItsPlace(content, node, row) },
   )
 }

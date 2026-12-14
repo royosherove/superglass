@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cornerHeldSays, GROUP_AT_LEAST, GROUP_COUNTS_AS_ONE, groupedSays, GROUP_HINT, GROUP_TITLE, groupTitle, NO_GROUP_SELECTED, oneOfGroupSays, UNGROUP_HINT, UNGROUP_TITLE, UNGROUP_TO_LINE_UP, ungroupedSays, wholeGroupSays, whyNoGroupSays } from './words'
+import { AS_THE_GROUP_FIRST, cornerHeldSays, GROUP_AT_LEAST, GROUP_COUNTS_AS_ONE, groupAmongTooFew, groupedSays, GROUP_HINT, GROUP_KEEPS_PROPORTIONS, groupsStaySays, GROUP_TITLE, groupTitle, NO_GROUP_SELECTED, oneOfGroupSays, reasonIsOfAGroup, UNGROUP_HINT, UNGROUP_TITLE, UNGROUP_TO_LINE_UP, ungroupedSays, wholeGroupSays, whyNoGroupSays } from './words'
 
 const EVERY_SENTENCE = [
   GROUP_TITLE,
@@ -19,9 +19,15 @@ const EVERY_SENTENCE = [
   groupTitle(3),
   UNGROUP_TO_LINE_UP,
   GROUP_COUNTS_AS_ONE,
+  groupAmongTooFew('Select three shapes or more first'),
   // The word of the key is handed in by the line that says the sentence: here a word that is no key.
   cornerHeldSays(3, 'that key'),
   GROUP_AT_LEAST,
+  groupsStaySays(1, 0),
+  groupsStaySays(0, 2),
+  groupsStaySays(1, 1),
+  AS_THE_GROUP_FIRST,
+  GROUP_KEEPS_PROPORTIONS,
 ]
 
 /** The most shapes that a drawing holds, and so the most that a group does. */
@@ -37,7 +43,7 @@ describe('the words of Group and Ungroup', () => {
   })
 
   it('ends no reason with a full stop, as the reasons of the other commands', () => {
-    for (const reason of [whyNoGroupSays('few', 1), whyNoGroupSays('already', 1), whyNoGroupSays('layers', 2), NO_GROUP_SELECTED, UNGROUP_TO_LINE_UP, GROUP_COUNTS_AS_ONE]) expect(reason).not.toMatch(/\.$/)
+    for (const reason of [whyNoGroupSays('few', 1), whyNoGroupSays('already', 1), whyNoGroupSays('layers', 2), NO_GROUP_SELECTED, UNGROUP_TO_LINE_UP, GROUP_COUNTS_AS_ONE, groupAmongTooFew('Select three shapes or more first')]) expect(reason).not.toMatch(/\.$/)
   })
 
   it('counts the shapes in the two messages', () => {
@@ -66,6 +72,33 @@ describe('the words of Group and Ungroup', () => {
 
   it('keeps every status line of the largest group within 120 letters, with the longest word of a key', () => {
     for (const sentence of [wholeGroupSays(MOST, MOST - 2), oneOfGroupSays(MOST), cornerHeldSays(MOST, 'Option'), GROUP_AT_LEAST]) expect(sentence.length, sentence).toBeLessThanOrEqual(120)
+  })
+
+  it('says that groups stay as they are after Make the same size, by their count and by what their shapes cannot get', () => {
+    expect(groupsStaySays(1, 0)).toBe('The group stays as it is: its shapes cannot get that small.')
+    expect(groupsStaySays(0, 1)).toBe('The group stays as it is: its shapes cannot get that large.')
+    expect(groupsStaySays(2, 0)).toBe('2 groups stay as they are: their shapes cannot get that small.')
+    expect(groupsStaySays(0, 3)).toBe('3 groups stay as they are: their shapes cannot get that large.')
+    expect(groupsStaySays(1, 1)).toBe('2 groups stay as they are: their shapes cannot get that size.')
+    // Every group has two shapes or more: half of the most shapes is the most groups.
+    expect(groupsStaySays(MOST / 4, MOST / 4).length).toBeLessThanOrEqual(120)
+  })
+
+  it('says the second line of Make the same size over a group, short enough for one line of the list of commands', () => {
+    expect(AS_THE_GROUP_FIRST).toBe('As wide and deep as the group selected first')
+    expect(GROUP_KEEPS_PROPORTIONS).toBe('A group keeps its proportions')
+    expect(`${AS_THE_GROUP_FIRST}. ${GROUP_KEEPS_PROPORTIONS}`.length).toBeLessThanOrEqual(80)
+  })
+
+  it('says both ways on where a group is one of too few for Space evenly, in 80 letters at the most', () => {
+    const reason = groupAmongTooFew('Select three shapes or more first')
+    expect(reason).toBe('A group counts as one shape. Select three shapes or more first, or ungroup')
+    expect(reason.length).toBeLessThanOrEqual(80)
+  })
+
+  it('knows a reason of a group from the reason of too few shapes', () => {
+    expect([UNGROUP_TO_LINE_UP, groupAmongTooFew('Select three shapes or more first')].map(reasonIsOfAGroup)).toEqual([true, true])
+    expect(['Select two shapes or more first', 'Select three shapes or more first'].map(reasonIsOfAGroup)).toEqual([false, false])
   })
 
   it('types no key by hand and says no "member"', () => {

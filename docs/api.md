@@ -572,6 +572,7 @@ is never passed over.
 | `empty-zone` | a zone with no shape inside it |
 | `tight-label` | a label the app cannot fit on its shape: it wraps a name at the shape's room and shrinks its letters down to 60 per cent, and the label is still taller than the room, or a word is still broken. The sentence says how much (`… it is 9 lines, 19 px taller than the shape's room`). A label the app fits is not reported |
 | `loop` | a connector loops over itself: it doubles back on itself, crosses itself (two of its legs cut each other, or one ends on or runs along another), or goes round its own end (a side of it is held, or its bend points lead it past one of its own two shapes on both sides, and the line runs round that shape where the app's own way would be shorter: usual after an operation moved a shape). The sentence ends in the operation that was tried and straightens it, such as `{ "op": "updateConnector", "diagram": "g2", "connector": "e3", "fromSide": "auto", "toSide": "auto" }`. A way round that a person laid out corner by corner with bend points, and two connectors that cross each other, are not reported |
+| `crowded-loop` | a loop has no room: a loop is the thing that runs from one shape out to another and back, and this one lies over another loop at a shape that the two share, or cannot be seen because its two shapes lie on each other. The sentence names the loops and the shape to move, and the finding carries `loops`, the ids of the loops it names |
 
 A finding in a sub-diagram carries `"diagram": "g1"`. Hidden layers are left out. An empty `findings` means the
 picture can be trusted to show what the diagram says: the text then reads `Nothing to fix: no shapes overlap, no
@@ -1461,7 +1462,8 @@ on the grid, left to right
 - **A diagram in which [the check](#get-apidiagramsidcheck) finds nothing wrong is left as it is** (`kept: true`,
   with a warning that says so), so an arrangement made by hand is not thrown away by a layout that has nothing
   to fix. A connector that loops over itself is not counted here, nor among what a layout leaves to fix: arranging
-  does not straighten it, and where one stands a warning says so and names the check. (A label is reported only
+  does not straighten it, and where one stands a warning says so and names the check. A `crowded-loop` finding is
+  not counted either. (A label is reported only
   where the app cannot fit it, so a drawing whose only findings were labels the app does fit is left as it is,
   where it was arranged before.) `"force": true` arranges it anyway. A **first draft** is always arranged: a diagram that holds shapes
   the same batch put in the next free spot (no `position`) was never arranged by anyone. A draft built over
