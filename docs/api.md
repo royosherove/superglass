@@ -1168,7 +1168,9 @@ shape changes nothing):
 `home` and `end`: two different shapes, each by id or label. A loop is a thing of its own, not a connector: it
 runs from its home out to its end and back. Optional: `color` (left out: the next colour that no other loop
 at its home has), `outLabel` and `backLabel` (the text on its way out and on its way back, each read as the
-`label` of a connector), `hidden` (`"out"` or `"back"`: the trip that is not drawn) and an `id` of your own. The
+`label` of a connector), `wide` (how wide it is, as half its width over half its length: above 0 and at
+most 1; 1 is a full circle; left out: the usual width), `hidden` (`"out"` or `"back"`: the trip that is not
+drawn) and an `id` of your own. The
 result says the two shapes: `Added a loop from "Coding agent" to "Tests" (h1).` Refused: one shape as both
 `home` and `end`, and a second loop from the same home to the same end (one the other way round is fine).
 
@@ -1193,6 +1195,7 @@ Five shapes in one operation:
 
 `loop` (its id, or `{ "home": …, "end": … }`), then any of `home`, `end` (another shape), `out`, `back`,
 `outLabel`, `backLabel` (the text on its way out and on its way back; `null` or an empty text takes it away),
+`wide` (as in `addLoop`; `null` gives the usual width again),
 `color`, `hidden` (`"out"` or `"back"`: the trip that is not drawn; `"none"` draws both again), and
 `reverse: true`. `out` and `back` are read as in `addLoop`: a list that is sent replaces that
 list, an empty list empties it, and a list that is left out stays. `reverse: true` swaps home with end and

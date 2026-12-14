@@ -139,14 +139,13 @@ describe('what the reader does with a loop that breaks a rule', () => {
     expect(homeLoopsOf(doc).map((loop) => loop.color)).toEqual([FIRST, '#ABC'])
   })
 
-  it('ids are settled as a connector\'s are: a list is read, an unsafe key is ignored, an unknown property is said once', () => {
+  it('ids are settled as a connector\'s are: a list is read, an unsafe key is ignored, a plain property that nobody knows is kept', () => {
     const asList = read([{ home: 'a', end: 'b', color: FIRST, width: 3 }])
     expect(said(asList.warnings)).toEqual([
       'Loops were stored as a list instead of by id; converted.',
       'A loop had no id; named it "h_1".',
-      'Ignored the unknown property "width" on a loop.',
     ])
-    expect(homeLoopsOf(asList.doc)).toEqual([{ id: 'h_1', home: 'a', end: 'b', color: FIRST }])
+    expect(homeLoopsOf(asList.doc)).toEqual([{ id: 'h_1', home: 'a', end: 'b', color: FIRST, width: 3 }])
     const unsafe = read(JSON.parse(`{ "__proto__": { "home": "a", "end": "b", "color": "${FIRST}" } }`))
     expect(said(unsafe.warnings)).toEqual(['Ignored the unsafe key "__proto__" in "loops".'])
     expect('loops' in unsafe.doc).toBe(false)

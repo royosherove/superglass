@@ -87,9 +87,10 @@ type CompleteConnector = CompleteFields<Omit<EdgeItem, 'logic'>> & { logic?: nev
  * leaves out the shapes it passes on its two trips (`out`, `back`): a diagram of the fixture has too few shapes
  * for both. validate.homeLoops.lists.test.ts holds those lists. And it hides no trip (`hidden`), as every loop
  * drawn before a trip could be hidden: validate.homeLoops.hidden.test.ts holds that field. And it says no text
- * (`outLabel`, `backLabel`): validate.homeLoops.labels.test.ts holds those two.
+ * (`outLabel`, `backLabel`): validate.homeLoops.labels.test.ts holds those two. And it says no width (`wide`):
+ * validate.homeLoops.wide.test.ts holds that one.
  */
-type CompleteDiagram<T extends DiagramContent> = CompleteFields<Omit<T, 'loops'>> & { loops?: Record<ID, Required<Omit<HomeLoop, 'out' | 'back' | 'hidden' | 'outLabel' | 'backLabel'>> & { out?: never; back?: never; hidden?: never; outLabel?: never; backLabel?: never }> }
+type CompleteDiagram<T extends DiagramContent> = CompleteFields<Omit<T, 'loops'>> & { loops?: Record<ID, Required<Omit<HomeLoop, 'out' | 'back' | 'wide' | 'hidden' | 'outLabel' | 'backLabel'>> & { out?: never; back?: never; wide?: never; hidden?: never; outLabel?: never; backLabel?: never }> }
 
 /**
  * A layer that leaves nothing out. Its sheet has a number or is outline only, never both (`Layer.outlineOnly`),
@@ -1408,7 +1409,8 @@ export function problems(doc: ArchDocument): string[] {
       const pairs = new Set<string>()
       for (const [key, loop] of Object.entries(d.loops)) {
         const w = `${of}loop ${key}`
-        if (!plain(loop, w, ['id', 'home', 'end', 'color'], ['out', 'back', 'outLabel', 'backLabel', 'hidden'])) continue
+        if (!plain(loop, w, ['id', 'home', 'end', 'color'], ['out', 'back', 'wide', 'outLabel', 'backLabel', 'hidden'], true)) continue
+        check(loop.wide === undefined || (typeof loop.wide === 'number' && loop.wide > 0 && loop.wide <= 1), `${w} is as wide as no loop is`)
         for (const said of [loop.outLabel, loop.backLabel]) check(said === undefined || (typeof said === 'string' && said.trim() !== '' && said.length <= 10_000), `${w} says what is no text`)
         check(loop.hidden === undefined || loop.hidden === 'out' || loop.hidden === 'back', `${w} hides what is no trip`)
         check(loop.id === key && id(key), `${w} id`)

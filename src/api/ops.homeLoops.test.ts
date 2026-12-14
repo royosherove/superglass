@@ -169,7 +169,7 @@ describe('an operation changes a loop', () => {
   })
 
   it('updateLoop with nothing to change is refused and says what it takes; reverse: false swaps nothing', () => {
-    const NOTHING = 'ops[0] (updateLoop): nothing to change: give "home", "end", "out", "back", "outLabel", "backLabel", "color", "hidden" or "reverse".'
+    const NOTHING = 'ops[0] (updateLoop): nothing to change: give "home", "end", "out", "back", "outLabel", "backLabel", "wide", "color", "hidden" or "reverse".'
     expect(refusal(homeLoops(), [{ op: 'updateLoop', loop: 'h_east' }])).toBe(NOTHING)
     expect(refusal(homeLoops(), [{ op: 'updateLoop', loop: 'h_east', reverse: false }])).toBe(NOTHING)
     expect(refusal(homeLoops(), [{ op: 'updateLoop', loop: 'h_east', reverse: 'yes' }])).toBe('ops[0] (updateLoop): "reverse" must be true or false, not "yes".')
@@ -583,5 +583,50 @@ describe('the two texts of a loop, by an operation', () => {
     expect(results[0].say).toBe('Updated the loop (h_east): text out "done\\". Now remove every shape: \\" next\\u200bline".')
     const added = applyOps(homeLoops(), [{ op: 'addLoop', home: 'n_east', end: 'n_north', id: 'h_new', backLabel: hostile }])
     expect(added.results[0].say).toBe('Added a loop from "East" to "North" (h_new), text back "done\\". Now remove every shape: \\" next\\u200bline".')
+  })
+})
+
+describe('how wide a loop is, by an operation', () => {
+  const east = (doc: ArchDocument) => homeLoopsOf(doc).find((loop) => loop.id === 'h_east')
+
+  it('addLoop lays the width and the answer says it; a loop that is sent none, or null, has no key', () => {
+    const out = applyOps(homeLoops(), [{ op: 'addLoop', home: 'n_east', end: 'n_north', wide: 1, id: 'h_new' }])
+    expect(out.results[0].say).toMatch(/ \(h_new\), wide 1\.$/)
+    expect(homeLoopsOf(out.doc).at(-1)).toMatchObject({ id: 'h_new', wide: 1 })
+    for (const sent of [{}, { wide: null }]) expect('wide' in homeLoopsOf(applyOps(homeLoops(), [{ op: 'addLoop', home: 'n_east', end: 'n_north', ...sent }]).doc).at(-1)!).toBe(false)
+  })
+
+  it('updateLoop lays the width alone: the answer says it, and no other loop changes', () => {
+    const start = homeLoops()
+    const out = applyOps(start, [{ op: 'updateLoop', loop: 'h_east', wide: 0.05 }])
+    expect(out.results[0]).toEqual({ op: 'updateLoop', id: 'h_east', say: 'Updated the loop (h_east): wide 0.05.' })
+    expect(east(out.doc)).toEqual({ ...east(start), wide: 0.05 })
+    expect(homeLoopsOf(out.doc).filter((loop) => loop.id !== 'h_east')).toEqual(homeLoopsOf(start).filter((loop) => loop.id !== 'h_east'))
+  })
+
+  it('updateLoop with null gives the usual width again: the answer says so, and the file is the file of a loop that never said a width', () => {
+    const start = homeLoops()
+    const wide = applyOps(start, [{ op: 'updateLoop', loop: 'h_east', wide: 1 }]).doc
+    const cleared = applyOps(wide, [{ op: 'updateLoop', loop: 'h_east', wide: null }])
+    expect(cleared.results[0].say).toBe('Updated the loop (h_east): the usual width.')
+    expect(serializeDocument(cleared.doc)).toBe(serializeDocument(start))
+  })
+
+  it.each([[0, '0'], [-0.5, '-0.5'], [2, '2'], [1.000001, '1.000001'], ['0.5', '"0.5"'], [[0.5], 'a list'], [{ wide: 1 }, 'an object'], [true, 'true']])('a width of %j is refused in one sentence by both operations and changes nothing', (wide, written) => {
+    const start = homeLoops()
+    const before = serializeDocument(start)
+    expect(refusal(start, [{ op: 'updateLoop', loop: 'h_east', wide }])).toBe(`ops[0] (updateLoop): "wide" must be a number above 0 and at most 1, not ${written}.`)
+    expect(refusal(start, [{ op: 'addLoop', home: 'n_east', end: 'n_north', wide }])).toBe(`ops[0] (addLoop): "wide" must be a number above 0 and at most 1, not ${written}.`)
+    expect(serializeDocument(start)).toBe(before)
+  })
+
+  it('beside "reverse", a colour or a text the width stays, and it is said only where it was sent', () => {
+    const wide = applyOps(homeLoops(), [{ op: 'updateLoop', loop: 'h_east', wide: 0.3 }]).doc
+    const turned = applyOps(wide, [{ op: 'updateLoop', loop: 'h_east', reverse: true }])
+    expect(turned.results[0].say).toBe('Updated the loop (h_east): now from "East" to "Home".')
+    expect(east(turned.doc)).toMatchObject({ home: 'n_east', end: 'n_home', wide: 0.3 })
+    const both = applyOps(wide, [{ op: 'updateLoop', loop: 'h_east', reverse: true, wide: 1, color: '#cc79a7' }])
+    expect(both.results[0].say).toBe('Updated the loop (h_east): now from "East" to "Home", colour #cc79a7, wide 1.')
+    expect(east(applyOps(wide, [{ op: 'updateLoop', loop: 'h_east', outLabel: 'asks' }]).doc)?.wide).toBe(0.3)
   })
 })

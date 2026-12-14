@@ -385,6 +385,8 @@ export interface HomeLoop {
   out?: ID[]
   /** The shapes it passes on its trip from its end back to its home, in the order it meets them. Left out when there is none. */
   back?: ID[]
+  /** How wide it is: half its width over half its length, above 0 and at most 1, which is a full circle. Left out: the usual width for its length. Asked through `homeLoopWide`. */
+  wide?: number
   /** What the loop says on its way out, drawn on that trip. Left out where it says nothing: never an empty text. Asked through `homeLoopLabel`. */
   outLabel?: string
   /** What the loop says on its way back. Left out where it says nothing. */
@@ -393,8 +395,8 @@ export interface HomeLoop {
   hidden?: 'out' | 'back'
 }
 
-/** What can be changed of a loop that is there. `hidden: 'none'` draws both trips again. A text that is null, empty or blanks alone takes the text of that trip away. */
-export type HomeLoopPatch = Partial<Pick<HomeLoop, 'home' | 'end' | 'color'>> & { hidden?: NonNullable<HomeLoop['hidden']> | 'none'; outLabel?: string | null; backLabel?: string | null }
+/** What can be changed of a loop that is there. `hidden: 'none'` draws both trips again. A text that is null, empty or blanks alone takes the text of that trip away. A width that is null gives the usual width again. */
+export type HomeLoopPatch = Partial<Pick<HomeLoop, 'home' | 'end' | 'color'>> & { hidden?: NonNullable<HomeLoop['hidden']> | 'none'; outLabel?: string | null; backLabel?: string | null; wide?: number | null }
 
 /** The content of one diagram: its layers, shapes, connectors, loops and saved views. */
 export interface DiagramContent {

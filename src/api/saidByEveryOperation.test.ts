@@ -133,8 +133,8 @@ const EXAMPLES: Record<OpName, Sent[]> = {
   connect: [{ from: 'b', to: 'a', phase: 'Scale' }, { id: 'ba', from: 'b', to: 'a', label: 'back', factory: {}, flow: {}, style: {}, waypoints: [{ x: 1, z: 1 }] }],
   updateConnector: [{ connector: 'ab', until: 'Scale' }, { connector: 'ab', label: 'on', factory: {}, flow: {}, style: {}, waypoints: [{ x: 1, z: 1 }] }],
   removeConnector: [{ connector: 'ab' }],
-  addLoop: [{ id: 'hba', home: 'b', end: 'a', color: '#cc79a7', outLabel: 'out', backLabel: 'back' }, { id: 'hbga', home: 'b', end: 'a', out: ['g'], back: [] }],
-  updateLoop: [{ loop: 'hab', color: '#cc79a7', outLabel: 'on', backLabel: null }, { loop: { home: 'a', end: 'b' }, reverse: true }, { loop: 'hab', out: [], back: ['g'] }],
+  addLoop: [{ id: 'hba', home: 'b', end: 'a', color: '#cc79a7', outLabel: 'out', backLabel: 'back', wide: 1 }, { id: 'hbga', home: 'b', end: 'a', out: ['g'], back: [] }],
+  updateLoop: [{ loop: 'hab', color: '#cc79a7', outLabel: 'on', backLabel: null, wide: 0.5 }, { loop: { home: 'a', end: 'b' }, reverse: true }, { loop: 'hab', out: [], back: ['g'] }],
   removeLoop: [{ loop: 'hab' }, { loop: { home: 'a', end: 'b' } }],
   setSettings: [{ showGrid: true, sim: {} }],
   rename: [{ name: 'Renamed' }, { name: 'Inside again', diagram: 'Inside C' }],
@@ -449,7 +449,7 @@ const NAMES: readonly string[] = [
 ]
 
 /** How many fields the walk finds: a field that an operation looked at, a text that an example sends, or the names of a map inside an example. */
-const FIELDS = 838
+const FIELDS = 840
 
 /**
  * The sentences that the walk finds breaking the rule, each told by words of its own: where it is written, the

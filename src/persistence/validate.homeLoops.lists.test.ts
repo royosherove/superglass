@@ -165,13 +165,12 @@ describe('the shapes a loop passes, in a file', () => {
     expect(lists(doc)).toEqual({ out: [nine?.id], back: undefined })
   })
 
-  it('a loop that is removed says nothing of its lists, and a loop keeps no property that the reader does not know', () => {
+  it('a loop that is removed says nothing of its lists, and a loop keeps a plain property that the reader does not know', () => {
     const { doc, warnings } = read({ out: ['p1'], width: 3 }, { loops: { h0: { home: 'a', end: 'a', color: FIRST, out: 7, back: ['gone'] }, h1: { home: 'a', end: 'b', color: FIRST, out: ['p1'], width: 3 } } })
     expect(said(warnings)).toEqual([
       'Loop "h0" was removed: its home and its end are the same shape; a connector from a shape to itself belongs under "edges".',
-      'Ignored the unknown property "width" on a loop.',
     ])
-    expect(homeLoopsOf(doc)).toEqual([{ id: 'h1', home: 'a', end: 'b', color: FIRST, out: ['p1'] }])
+    expect(homeLoopsOf(doc)).toEqual([{ id: 'h1', home: 'a', end: 'b', color: FIRST, out: ['p1'], width: 3 }])
   })
 
   it('a diagram inside a shape keeps its own lists, and its sentences say which diagram', () => {

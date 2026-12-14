@@ -183,7 +183,12 @@ describe('hostile loops in a file', () => {
       if (diagram.loops !== undefined) expect(Object.getPrototypeOf(diagram.loops)).toBe(Object.prototype)
       for (const kept of Object.values(diagram.loops ?? {})) {
         expect(Object.getPrototypeOf(kept)).toBe(Object.prototype)
-        expect(Object.keys(kept).filter((key) => key !== 'out' && key !== 'back').sort()).toEqual(['color', 'end', 'home', 'id'])
+        expect(['id', 'home', 'end', 'color'].filter((key) => !Object.hasOwn(kept, key))).toEqual([])
+        // Whatever else it holds is a property that this build does not know, kept as written: a plain name with true or false, a number or a text.
+        for (const [key, value] of Object.entries(kept).filter(([key]) => !['id', 'home', 'end', 'color', 'out', 'back'].includes(key))) {
+          expect(key).toMatch(/^[A-Za-z][A-Za-z0-9]*$/)
+          expect(['boolean', 'number', 'string']).toContain(typeof value)
+        }
         expect(kept.color).toMatch(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i)
         expect([kept.home, kept.end].every((id) => Object.hasOwn(diagram.nodes, id))).toBe(true)
         // The shapes it passes: lists that are lists and never empty; six shapes at the most, each once, each a

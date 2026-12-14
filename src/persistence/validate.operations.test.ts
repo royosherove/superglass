@@ -93,8 +93,8 @@ const EXAMPLES: Record<OpName, Sent[]> = {
   connect: [{ from: 'b', to: 'a', phase: 'Scale' }, { id: 'ba', from: 'b', to: 'a', label: 'back', factory: {}, flow: {}, style: {}, waypoints: [{ x: 1, z: 1 }] }],
   updateConnector: [{ connector: 'ab', until: 'Scale' }, { connector: 'ab', label: 'on', factory: {}, flow: {}, style: {}, waypoints: [{ x: 1, z: 1 }] }],
   removeConnector: [{ connector: 'ab' }],
-  addLoop: [{ id: 'hba', home: 'b', end: 'a', color: '#cc79a7', outLabel: 'out', backLabel: 'back' }, { id: 'hbga', home: 'b', end: 'a', out: ['g'], back: [] }],
-  updateLoop: [{ loop: 'hab', color: '#cc79a7', outLabel: 'on', backLabel: null }, { loop: { home: 'a', end: 'b' }, reverse: true }, { loop: 'hab', out: [], back: ['g'] }],
+  addLoop: [{ id: 'hba', home: 'b', end: 'a', color: '#cc79a7', outLabel: 'out', backLabel: 'back', wide: 1 }, { id: 'hbga', home: 'b', end: 'a', out: ['g'], back: [] }],
+  updateLoop: [{ loop: 'hab', color: '#cc79a7', outLabel: 'on', backLabel: null, wide: 0.5 }, { loop: { home: 'a', end: 'b' }, reverse: true }, { loop: 'hab', out: [], back: ['g'] }],
   removeLoop: [{ loop: 'hab' }, { loop: { home: 'a', end: 'b' } }],
   setSettings: [{ showGrid: true, sim: {} }],
   rename: [{ name: 'Renamed' }],
@@ -230,7 +230,7 @@ const KEPT: readonly string[] = [
  * The walk's figures. A field is a place where the marked text was laid: a field that an operation looked at, a
  * text that an example sends, or the names of a map inside an example; the place in a list is left out.
  */
-const FIGURES = { found: 837, refused: 768, nothingKept: 6, kept: KEPT.length }
+const FIGURES = { found: 839, refused: 770, nothingKept: 6, kept: KEPT.length }
 
 const peeked = vi.spyOn(Fields.prototype, 'peek')
 const asked = vi.spyOn(Fields.prototype, 'wrote')

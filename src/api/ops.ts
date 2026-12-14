@@ -54,7 +54,7 @@ import { layCopies, shiftOnto, storeysLacking } from '../model/copy'
 import { applyUnwrap, planUnwrap, unwrapRefusal, wayOutFor } from '../model/unwrap'
 import { EXPLAIN_TITLES, explainItems, explanationOf, sameWords, withoutUnshown } from '../model/explanation'
 import { group, groupWordByShape, groupWordsOf, settleGroups, ungroup, whyNoGroup } from '../model/group'
-import { countHomeLoops, createHomeLoop, dropHomeLoops, homeLoopsOf, patchedHomeLoop, putHomeLoop, whyNoHomeLoop, whyNoMember, withMember, withoutLostHomeLoops, withoutMember } from '../model/homeLoop'
+import { countHomeLoops, createHomeLoop, dropHomeLoops, homeLoopsOf, isHomeLoopWide, patchedHomeLoop, putHomeLoop, whyNoHomeLoop, whyNoMember, withMember, withoutLostHomeLoops, withoutMember } from '../model/homeLoop'
 import type { HomeLoopCounts, HomeLoopTrip, LeftMember } from '../model/homeLoop'
 import { insideShape, liveDiagrams } from '../model/insideEnds'
 import { reversedInPlace } from '../model/reverse'
@@ -124,7 +124,7 @@ import { removeDecisionNamed, setDecision as setDecisionBy } from './decisions'
 import type { DecisionDoor } from './decisions'
 import { explanationField, heldByHandAlone } from './explanationField'
 import { didYouMean, distance, Fields, insideCurlyMarks, isRecord, isUsableId, LONGEST_SHOWN, MOST_IDS_SHOWN, OpError, show, showLines, showWhole } from './fields'
-import { HIDDEN_WORDS, homeLoopAdded, homeLoopListed, homeLoopPassesNoMore, homeLoopPassRefused, homeLoopRefused, homeLoopRemoved, homeLoopUpdated, moreLeftHomeLoops, MOST_LEFT_SAID, noHomeLoopBetween, noHomeLoopCalled, noHiddenTrip, noHomeLoopRef, noPassedList, NO_MORE_LOOPS_FIT, NOTHING_TO_CHANGE, REVERSE_BESIDE_AN_END, stillPassed, tooManyPassed } from './homeLoopSaid'
+import { HIDDEN_WORDS, homeLoopAdded, homeLoopListed, homeLoopPassesNoMore, homeLoopPassRefused, homeLoopRefused, homeLoopRemoved, homeLoopUpdated, moreLeftHomeLoops, MOST_LEFT_SAID, noHomeLoopBetween, noLoopWide, noHomeLoopCalled, noHiddenTrip, noHomeLoopRef, noPassedList, NO_MORE_LOOPS_FIT, NOTHING_TO_CHANGE, REVERSE_BESIDE_AN_END, stillPassed, tooManyPassed } from './homeLoopSaid'
 import type { LoopShapesSaid, NoPassed, ShapeSaid } from './homeLoopSaid'
 import { behindSays, readBy, sayAsRead } from './connectorRead'
 import type { ConnectorNoted } from './connectorRead'
@@ -512,6 +512,8 @@ export interface AddHomeLoopOp extends Targeted {
   /** What the loop says on its way out and on its way back, each read as the label of a connector. Left out or empty: nothing. */
   outLabel?: string
   backLabel?: string
+  /** How wide the loop is, as half its width over half its length: above 0 and at most 1, which is a full circle. Left out: the usual width. */
+  wide?: number
   /** The trip that is not drawn. Left out or "none": both are drawn. */
   hidden?: HomeLoopPatch['hidden']
   id?: string
@@ -530,6 +532,8 @@ export interface UpdateHomeLoopOp extends Targeted {
   /** What the loop says on its way out and on its way back from now on; null or an empty text takes that text away. Beside `reverse`: laid on the swapped loop. */
   outLabel?: string | null
   backLabel?: string | null
+  /** How wide the loop is from now on, as in `addLoop`; null gives the usual width again. Beside `reverse` it stays. */
+  wide?: number | null
   /** The trip that is not drawn from now on; "none" draws both again. Beside `reverse`: the trip as the swapped loop has it. */
   hidden?: HomeLoopPatch['hidden']
   /** Swaps home with end and `out` with `back`. Not together with any of the four. */
@@ -3408,6 +3412,12 @@ function loopLabelsSent(f: Fields, clears: boolean): Pick<HomeLoopPatch, 'outLab
   return sent
 }
 
+/** The width that an operation sent for a loop, as the model's one rule has it: undefined where it sent none. */
+function wideSent(c: Context, f: Fields): number | undefined {
+  const sent = f.peek('wide')
+  return sent === undefined || isHomeLoopWide(sent) ? sent : c.fail(noLoopWide(show(sent)))
+}
+
 /**
  * The loop `bare`, which passes no shape between its two ends, with the shapes of the two lists on its two trips,
  * each list in its order. Too many are refused by their count, before one of them is looked up. Then each entry
@@ -3445,10 +3455,11 @@ const addLoop: Handler = (c, f, scope) => {
   const color = f.color('color', { names: LINE_COLORS })
   const hidden = hiddenSent(c, f)
   const said = loopLabelsSent(f, false)
+  const wide = wideSent(c, f)
   const id = idFor(c, f, 'h')
   f.finish()
   // The model decides, and answers no loop without a reason: it is asked why only then.
-  const bare = createHomeLoop(scope.content, { id, home: home.id, end: end.id, color, hidden, ...said }, c.doc, c.loopCounts)
+  const bare = createHomeLoop(scope.content, { id, home: home.id, end: end.id, color, hidden, wide, ...said }, c.doc, c.loopCounts)
   if (!bare) return c.fail(homeLoopRefused(whyNoHomeLoop(scope.content, home.id, end.id, undefined, c.doc, c.loopCounts), loopShapes(home, end)))
   const loop = homeLoopThrough(c, scope, bare, lists)
   putHomeLoop(scope.content, loop, c.loopCounts)
@@ -3466,10 +3477,11 @@ const updateLoop: Handler = (c, f, scope) => {
   const hidden = hiddenSent(c, f)
   const said = loopLabelsSent(f, true)
   const texts = TRIPS.filter((trip) => said[LOOP_LABEL_FIELDS[trip]] !== undefined)
+  const wide = f.isNull('wide') ? null : wideSent(c, f)
   f.finish()
   const moves = newHome !== undefined || newEnd !== undefined || sent.out !== undefined || sent.back !== undefined
   if (reverse && moves) c.fail(REVERSE_BESIDE_AN_END)
-  if (!reverse && !moves && color === undefined && hidden === undefined && texts.length === 0) c.fail(NOTHING_TO_CHANGE)
+  if (!reverse && !moves && color === undefined && hidden === undefined && texts.length === 0 && wide === undefined) c.fail(NOTHING_TO_CHANGE)
   const { nodes } = scope.content
   const home = reverse ? nodes[was.end] : newHome === undefined ? nodes[was.home] : resolveShape(c, scope, newHome, 'home')
   const end = reverse ? nodes[was.home] : newEnd === undefined ? nodes[was.end] : resolveShape(c, scope, newEnd, 'end')
@@ -3478,7 +3490,7 @@ const updateLoop: Handler = (c, f, scope) => {
     if (was[trip]?.includes(home.id)) c.fail(stillPassed('home', nameShape(home), trip))
     if (was[trip]?.includes(end.id)) c.fail(stillPassed('end', nameShape(end), trip))
   }
-  const moved = patchedHomeLoop(scope.content, was.id, { home: home.id, end: end.id, ...(color === undefined ? {} : { color }), ...(hidden === undefined ? {} : { hidden }), ...said })
+  const moved = patchedHomeLoop(scope.content, was.id, { home: home.id, end: end.id, ...(color === undefined ? {} : { color }), ...(hidden === undefined ? {} : { hidden }), ...(wide === undefined ? {} : { wide }), ...said })
   if (!moved) return c.fail(homeLoopRefused(whyNoHomeLoop(scope.content, home.id, end.id, was.id), loopShapes(home, end)))
   // The model leaves out in silence a shape that became the new home or end. Here every shape is laid again and
   // judged, so that it is refused by name. A loop that is turned round keeps its ring: its lists change places, as the model has it.
@@ -3487,7 +3499,7 @@ const updateLoop: Handler = (c, f, scope) => {
   const bare = [...(moved.out ?? []), ...(moved.back ?? [])].reduce((loop, shape) => withoutMember(loop, shape), moved)
   const loop = homeLoopThrough(c, scope, bare, { out: sent.out ?? kept.out, back: sent.back ?? kept.back })
   putHomeLoop(scope.content, loop)
-  return { op: 'updateLoop', id: loop.id, say: homeLoopUpdated(loop, reverse || moves ? saidIn(scope) : undefined, color, hidden !== undefined, texts) }
+  return { op: 'updateLoop', id: loop.id, say: homeLoopUpdated(loop, reverse || moves ? saidIn(scope) : undefined, color, hidden !== undefined, texts, wide !== undefined) }
 }
 
 /** What a batch says of a shape that it took out of the shapes that a loop passes, where the loop stays: the shape by the name it has, or had before the batch. */

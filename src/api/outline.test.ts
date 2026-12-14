@@ -387,6 +387,12 @@ describe('a loop in the outline', () => {
     expect(line({ backLabel: 'two\nlines', hidden: 'out' })).toBe('loop to n2 "Orders" and back (h1), text back "two lines", the trip out hidden')
   })
 
+  it('says after the loop how wide it is, after the texts and before the hidden trip', () => {
+    const line = (says: object) => under(describeDocument(applyOps(sample(), [{ op: 'addLoop', home: 'API gateway', end: 'Orders', ...says }]).doc), 'n1').at(-1)
+    expect(line({ wide: 1 })).toBe('loop to n2 "Orders" and back (h1), wide 1')
+    expect(line({ wide: 0.05, outLabel: 'asks', hidden: 'out' })).toBe('loop to n2 "Orders" and back (h1), text out "asks", wide 0.05, the trip out hidden')
+  })
+
   it('a shape that a loop passes has no line for it, as its end has none', () => {
     const { doc } = applyOps(sample(), [{ op: 'addShape', label: 'Lint', layer: 'Services' }, { op: 'addLoop', home: 'API gateway', end: 'Orders', out: ['Lint'] }])
     expect(under(describeDocument(doc), 'n5')).toEqual([])

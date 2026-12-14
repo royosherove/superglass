@@ -55,7 +55,7 @@ import { pictureAllowance, readExplanation } from './explanationRead'
 import { DEFAULT_FACTORY_DOC, WORK_KINDS } from './factory'
 import { isMark, marksPattern, markWritten } from './formatMarks'
 import { dropLooseWords } from './group'
-import { HOME_LOOP_TRIPS, homeLoopsOf, tallyHomeLoops, trueHomeLoop } from './homeLoop'
+import { HOME_LOOP_TRIPS, HOME_LOOP_WIDE, homeLoopsOf, isHomeLoopWide, tallyHomeLoops, trueHomeLoop } from './homeLoop'
 import type { HomeLoopTrip, LostMember, NoHomeLoop } from './homeLoop'
 import { newId } from './ids'
 import { keepSheet } from './layerSheet'
@@ -616,7 +616,7 @@ const KEPT_NAME = new RegExp(`^[A-Za-z][A-Za-z0-9]{0,${LIMITS.keptName - 1}}$`)
 
 /**
  * What stays of a property that this build does not know, where one is kept at all (the style of a shape, the
- * style of a connector, a connector, a layer and the settings of a drawing, in every diagram): its value as
+ * style of a connector, a connector, a loop, a layer and the settings of a drawing, in every diagram): its value as
  * written, or undefined when it is left out. A newer build may write a look that this one cannot draw, and a drawing that passes through this one must not lose it. Kept are a plain name
  * that no object already has, with true or false, a finite number, or a short text of one line that a sentence
  * could carry as it is. A text is never shortened or cleaned into being kept: half a value is a wrong value. The
@@ -1873,11 +1873,20 @@ function withTrips(r: Reader, nodes: Record<ID, NodeItem>, loop: HomeLoop, out: 
 }
 
 /**
+ * How wide a loop is, as a file says it. A number above the most is limited to it. What is not above the least is
+ * no width: it is left out, and the loop is drawn as one that says none, never as a thin loop that nobody wrote.
+ */
+const loopWide: Coerce<number> = (value) => {
+  const read = number(Number.NEGATIVE_INFINITY, HOME_LOOP_WIDE.most)(value)
+  return read.ok && !isHomeLoopWide(read.value) ? { ok: false, note: `was ${read.value}, not above ${HOME_LOOP_WIDE.above}` } : read
+}
+
+/**
  * The loops of one diagram, held to the rules of a loop (model/homeLoop.ts) against the shapes that were read and
  * the loops kept before it: one that breaks a rule is removed with one sentence. A colour that is none takes the
  * next free one at its home. Of the shapes that a loop passes between its home and its end, one that it may not
  * pass is left out with one sentence, and the loop is kept. Each loop is read once: the tally answers for the
- * loops kept so far.
+ * loops kept so far. A loop keeps a property that this build does not know (`keptAsWritten`).
  */
 function buildHomeLoops(report: Report, value: unknown, nodes: Record<ID, NodeItem>, resolveNode: Resolve): Record<ID, HomeLoop> {
   const loops: Record<ID, HomeLoop> = {}
@@ -1899,14 +1908,15 @@ function buildHomeLoops(report: Report, value: unknown, nodes: Record<ID, NodeIt
     // What the loop says on each trip, read as the text of a connector; a text of blanks alone is no text.
     const outLabel = r.optional('outLabel', text(LIMITS.label, 'label'))
     const backLabel = r.optional('backLabel', text(LIMITS.label, 'label'))
-    const written: HomeLoop = { id: item.id, home, end, color: shade, ...(outLabel?.trim() ? { outLabel } : {}), ...(backLabel?.trim() ? { backLabel } : {}), ...(hidden === undefined ? {} : { hidden }) }
+    const wide = r.optional('wide', loopWide)
+    const written: HomeLoop = { id: item.id, home, end, color: shade, ...(wide === undefined ? {} : { wide }), ...(outLabel?.trim() ? { outLabel } : {}), ...(backLabel?.trim() ? { backLabel } : {}), ...(hidden === undefined ? {} : { hidden }) }
     const out = tripOf(r, 'out', resolveNode)
     const back = tripOf(r, 'back', resolveNode)
     // A loop that says no list is kept as it was read: nothing more is made for it.
     const loop = out === undefined && back === undefined ? written : withTrips(r, nodes, written, out, back)
     loops[item.id] = loop
     kept.add(loop)
-    r.finish()
+    r.finish(loop)
   }
   return loops
 }
@@ -4061,7 +4071,7 @@ const NODE_STYLE_KEYS = keysOf<NodeStyle>()(['fill', 'stroke', 'strokeWidth', 't
 const NODE_SIM_KEYS = keysOf<NodeSim>()(['role', 'rate', 'delay', 'routing'])
 const WORK_MARK_KEYS = keysOf<WorkMark>()(['color', 'glyph', 'form'])
 const EDGE_KEYS = keysOf<EdgeItem>()(['id', 'source', 'target', 'routing', 'label', 'labelAlong', 'logic', 'style', 'flow', 'factory', 'waypoints', 'explainedBy', 'phase', 'until'])
-const HOME_LOOP_KEYS = keysOf<HomeLoop>()(['id', 'home', 'end', 'color', 'out', 'back', 'outLabel', 'backLabel', 'hidden'])
+const HOME_LOOP_KEYS = keysOf<HomeLoop>()(['id', 'home', 'end', 'color', 'out', 'back', 'wide', 'outLabel', 'backLabel', 'hidden'])
 const EDGE_END_KEYS = keysOf<EdgeEnd>()(['nodeId', 'side', 'offset', 'inside', 'insideAt'])
 const INSIDE_PLACE_KEYS = keysOf<InsidePlace>()(['side', 'offset'])
 const EDGE_STYLE_KEYS = keysOf<EdgeStyle>()(['color', 'width', 'dash', 'arrowStart', 'arrowEnd', 'opacity', 'fontSize'])
@@ -4278,7 +4288,7 @@ function orderContent(out: DiagramContent): void {
   // Written only where a loop exists, and only the loops whose two shapes are there, each with only the shapes it
   // may pass: a drawing without loops is the file it always was, and nothing is handed to the reader to remove.
   const loops = isRecord(out.nodes) && isRecord(out.loops) ? homeLoopsOf(out) : []
-  if (loops.length > 0) out.loops = Object.fromEntries(loops.map((loop) => [loop.id, ordered(loop, HOME_LOOP_KEYS)]))
+  if (loops.length > 0) out.loops = Object.fromEntries(loops.map((loop) => [loop.id, orderedKeeping(loop, HOME_LOOP_KEYS)]))
   else delete out.loops
 }
 

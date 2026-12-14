@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- A drawing's file can say how wide a loop is: `wide` on a loop, from just above 0 for a thin loop to 1 for a full
+  circle. Agents set it with `wide` in `addLoop` and `updateLoop`.
 - Arrange the shapes in the app now puts each shape straight over the shape it connects to on the next layer, also
   when the shapes of that layer are connected to each other, where that leaves no more to fix by hand. It is the
   arrangement that `layout` gives an agent, for a whole drawing and for the shapes you select.

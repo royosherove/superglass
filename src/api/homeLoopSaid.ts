@@ -1,4 +1,4 @@
-import { HOME_LOOP_COLORS, HOME_LOOP_TRIPS, hiddenHomeLoopTrip, homeLoopLabel } from '../model/homeLoop'
+import { HOME_LOOP_COLORS, HOME_LOOP_TRIPS, HOME_LOOP_WIDE, hiddenHomeLoopTrip, homeLoopLabel, homeLoopWide } from '../model/homeLoop'
 import type { HomeLoopTrip, LostMember, NoHomeLoop, NoMember } from '../model/homeLoop'
 import type { HomeLoop, ID } from '../model/types'
 import { LIMITS } from '../model/validate'
@@ -116,7 +116,10 @@ export const noPassedList = (trip: HomeLoopTrip, written: string): string => `"$
 
 export const REVERSE_BESIDE_AN_END = '"reverse" cannot be said together with "home", "end", "out" or "back": it swaps home with end and out with back.'
 
-export const NOTHING_TO_CHANGE = 'nothing to change: give "home", "end", "out", "back", "outLabel", "backLabel", "color", "hidden" or "reverse".'
+export const NOTHING_TO_CHANGE = 'nothing to change: give "home", "end", "out", "back", "outLabel", "backLabel", "wide", "color", "hidden" or "reverse".'
+
+/** What was sent as `wide` is no width of a loop: `written` is what was sent, as a sentence shows it. */
+export const noLoopWide = (written: string): string => `"wide" must be a number above ${HOME_LOOP_WIDE.above} and at most ${HOME_LOOP_WIDE.most}, not ${written}.`
 
 /** What `hidden` takes: a trip of the loop, or the word that shows both again. */
 export const HIDDEN_WORDS = [...HOME_LOOP_TRIPS, 'none'] as const
@@ -169,9 +172,15 @@ function labelSaid(loop: HomeLoop, trip: HomeLoopTrip, say: TextSaid): string | 
   return label === undefined ? undefined : `text ${trip} ${say(label)}`
 }
 
-/** What stands after a loop: the text of each trip that says one, then the trip that it hides; nothing where it has none of them. */
+/** How wide a loop asks to be, as an answer and the outline both word it; none where it asks for no width. */
+function wideSaid(loop: HomeLoop): string | undefined {
+  const wide = homeLoopWide(loop)
+  return wide === undefined ? undefined : `wide ${wide}`
+}
+
+/** What stands after a loop: the text of each trip that says one, then how wide it asks to be, then the trip that it hides; nothing where it has none of them. */
 function afterLoop(loop: HomeLoop, say: TextSaid): string {
-  return [...HOME_LOOP_TRIPS.map((trip) => labelSaid(loop, trip, say)), hiddenSaid(loop)].flatMap((said) => (said === undefined ? [] : [`, ${said}`])).join('')
+  return [...HOME_LOOP_TRIPS.map((trip) => labelSaid(loop, trip, say)), wideSaid(loop), hiddenSaid(loop)].flatMap((said) => (said === undefined ? [] : [`, ${said}`])).join('')
 }
 
 /** A loop as the outline lists it under its home, with its texts whole and the trip that it hides; `name` is how the outline names a shape. */
@@ -188,13 +197,16 @@ export const homeLoopAdded = (loop: HomeLoop, name: ShapeSaid): string => `Added
 /**
  * What stands after a change: the loop from its home on where the operation named a shape, sent a list or swapped
  * (`name` says its shapes), the colour where it gave one, the text of each trip for which it sent one (`texts`:
- * the text that stands there, or that none does), and which trip is hidden where it said so (`hidden`).
+ * the text that stands there, or that none does), how wide it asks to be where the operation sent a width
+ * (`wide`: the width that stands, or that it has the usual one again), and which trip is hidden where it said so
+ * (`hidden`).
  */
-export function homeLoopUpdated(loop: HomeLoop, name: ShapeSaid | undefined, color: string | undefined, hidden: boolean, texts: readonly HomeLoopTrip[] = []): string {
+export function homeLoopUpdated(loop: HomeLoop, name: ShapeSaid | undefined, color: string | undefined, hidden: boolean, texts: readonly HomeLoopTrip[] = [], wide = false): string {
   const now = [
     ...(name ? [`now ${fromHome(loop, name)}`] : []),
     ...(color === undefined ? [] : [`colour ${color}`]),
     ...texts.map((trip) => labelSaid(loop, trip, quoted) ?? `no text ${trip}`),
+    ...(wide ? [wideSaid(loop) ?? 'the usual width'] : []),
     ...(hidden ? [hiddenSaid(loop) ?? 'both trips shown'] : []),
   ]
   return `Updated the loop (${loop.id}): ${now.join(', ')}.`

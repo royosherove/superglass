@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { homeLoopRefusalSays } from '../ui/chrome/hints'
-import { HIDDEN_WORDS, homeLoopAdded, homeLoopLine, homeLoopRefused, homeLoopUpdated, noHiddenTrip, NO_MORE_LOOPS_FIT, NOTHING_TO_CHANGE } from './homeLoopSaid'
+import { HIDDEN_WORDS, homeLoopAdded, homeLoopLine, homeLoopRefused, homeLoopUpdated, noHiddenTrip, noLoopWide, NO_MORE_LOOPS_FIT, NOTHING_TO_CHANGE } from './homeLoopSaid'
 
 /** A sentence as a person reads it on a line of its own: with a capital letter first. */
 const capital = (sentence: string): string => sentence[0].toUpperCase() + sentence.slice(1)
@@ -68,5 +68,29 @@ describe('the two texts of a loop, as they are said', () => {
     expect(homeLoopAdded({ ...loop, outLabel: LONG }, name)).toBe(`Added a loop from A to B (h1), text out "${LONG.slice(0, 48)}…".`)
     expect(homeLoopUpdated({ ...loop, outLabel: 'asks', backLabel: 'answers' }, undefined, undefined, false, ['back'])).toBe('Updated the loop (h1): text back "answers".')
     expect(homeLoopUpdated({ ...loop, outLabel: 'asks' }, undefined, '#123456', true, ['out', 'back'])).toBe('Updated the loop (h1): colour #123456, text out "asks", no text back, both trips shown.')
+  })
+})
+
+describe('how wide a loop is, as it is said', () => {
+  const loop = { id: 'h1', home: 'a', end: 'b', color: '#41e0ff' }
+  const name = (shape: string) => shape.toUpperCase()
+
+  it('the sentence of nothing to change names the field, and a refusal says the bounds and what was sent', () => {
+    expect(NOTHING_TO_CHANGE).toContain('"backLabel", "wide", "color"')
+    expect(noLoopWide('2')).toBe('"wide" must be a number above 0 and at most 1, not 2.')
+  })
+
+  it('the outline and the answer of a new loop say the width after the texts and before the hidden trip, and nothing for a loop that says none', () => {
+    expect(homeLoopLine({ ...loop, wide: 0.05, outLabel: 'asks', hidden: 'back' }, name)).toBe('loop to B and back (h1), text out "asks", wide 0.05, the trip back hidden')
+    expect(homeLoopAdded({ ...loop, wide: 1 }, name)).toBe('Added a loop from A to B (h1), wide 1.')
+    expect(homeLoopLine(loop, name)).toBe('loop to B and back (h1)')
+    // What memory holds in its place and is no width is not said.
+    expect(homeLoopLine({ ...loop, wide: 2 }, name)).toBe('loop to B and back (h1)')
+  })
+
+  it('the answer of a change says the width that stands, or that the loop has the usual width again, only where one was sent', () => {
+    expect(homeLoopUpdated({ ...loop, wide: 0.05 }, undefined, undefined, false, [], true)).toBe('Updated the loop (h1): wide 0.05.')
+    expect(homeLoopUpdated(loop, undefined, '#123456', true, [], true)).toBe('Updated the loop (h1): colour #123456, the usual width, both trips shown.')
+    expect(homeLoopUpdated({ ...loop, wide: 0.05 }, undefined, '#123456', false)).toBe('Updated the loop (h1): colour #123456.')
   })
 })

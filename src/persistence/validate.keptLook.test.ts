@@ -5,17 +5,18 @@ import type { Raw } from './testing/documents'
 
 /**
  * A look property that this build does not know, as a newer one may write it: `parseDocument` keeps a short plain
- * one on the style of a shape, on the style of a connector, on a connector, on a layer and in the settings, and
+ * one on the style of a shape, on the style of a connector, on a connector, on a loop, on a layer and in the settings, and
  * `serializeDocument` writes it back as it was.
  */
 
 type Path = (string | number)[]
 
-/** The five objects that keep such a property, each with the words a warning names it by. */
+/** The six objects that keep such a property, each with the words a warning names it by. */
 const KEEPERS: { noun: string; path: Path }[] = [
   { noun: 'the style of a shape', path: ['nodes', 'n_a', 'style'] },
   { noun: 'the style of a connector', path: ['edges', 'e_ab', 'style'] },
   { noun: 'a connector', path: ['edges', 'e_ab'] },
+  { noun: 'a loop', path: ['loops', 'h_ab'] },
   { noun: 'a layer', path: ['layers', 0] },
   { noun: 'the settings', path: ['settings'] },
 ]
@@ -184,7 +185,7 @@ describe('a property nobody knows', () => {
 })
 
 describe('the reader names what it kept', () => {
-  /** The full fixture with kept properties on all five objects of the main diagram and on four objects inside a shape. */
+  /** The full fixture with kept properties on all six objects of the main diagram and on four objects inside a shape. */
   function keeping(): Raw {
     const input = full()
     for (const { path } of KEEPERS) Object.assign(at(input, ...path), { glow: 0.4, animate: 'march' })
@@ -199,7 +200,7 @@ describe('the reader names what it kept', () => {
     return input
   }
 
-  it('each name once, in the order of the names, from all five objects and from inside a shape', () => {
+  it('each name once, in the order of the names, from all six objects and from inside a shape', () => {
     const read = parseDocument(keeping())
     expect(read.kept).toEqual(['Zoom', 'animate', 'frosted', 'glow', 'haze', 'labelSize'])
     // Naming them is no repair and no warning.

@@ -1,6 +1,6 @@
 import { rotateLocal, unrotateLocal } from '../model/geometry'
 import { zoneOfNode } from '../model/factory'
-import { homeLoopsOf, patchedHomeLoop, putHomeLoop, ringOf, whyNoHomeLoop } from '../model/homeLoop'
+import { homeLoopWide, homeLoopsOf, patchedHomeLoop, putHomeLoop, ringOf, whyNoHomeLoop } from '../model/homeLoop'
 import type { ArchDocument, DiagramContent, HomeLoop, ID, NodeItem, Vec2 } from '../model/types'
 import { LIMITS } from '../model/validate'
 import { intoName, nameOnStage } from '../scene/nodes/labelLayout'
@@ -29,7 +29,7 @@ import { nodeFootprint, outlineExit, pointInOutline } from './outline'
 export const HOME_LOOP_RULES = {
   /** Half a loop's width over half its length, where nothing is in its way. */
   aspect: 0.58,
-  /** No loop is wider than this (half its width), however long it is. */
+  /** No loop is wider than this (half its width), however long it is, but one that says how wide it is (`homeLoopWide`). */
   maxHalfWidth: 300,
   /** No loop is thinner than this (half its width): its two arrowheads still stand apart. */
   minHalfWidth: 12,
@@ -411,6 +411,15 @@ function pairOf(home: NodeItem, end: NodeItem): Pair {
 /** True where the loop between these two shapes goes round the two, or is on its way from there to the ring between them. */
 export const goesRoundItsPair = (home: NodeItem, end: NodeItem): boolean => pairOf(home, end).round
 
+/**
+ * The frame of a loop between this pair that asks for a width: the frame of the pair itself where it asks for none,
+ * so that such a loop is laid as it always was. A width that it asks for stands in the place of the usual one, never
+ * under the least, and every rule of its neighbours runs on. A ring round its pair is as wide as the two outlines say.
+ */
+function frameAsked(pair: Pair, frame: Frame, wide: number | undefined): Frame {
+  return wide === undefined || pair.round ? frame : { ...frame, natural: Math.max(HOME_LOOP_RULES.minHalfWidth, wide * frame.rx) }
+}
+
 /** A loop on its way through one layout. */
 interface Sized {
   id: ID
@@ -558,10 +567,10 @@ const besideSaid = (loop: Sized): (string | null)[] => [...loop.beside, loop.spa
 
 const sameList = <T>(a: readonly T[], b: readonly T[]) => a.length === b.length && a.every((one, at) => one === b[at])
 
-/** The entry of a loop among its neighbours: the very entry it had, where it lies as it lay. */
+/** The entry of a loop among its neighbours: the very entry it had, where it lies as it lay and asks for the width it asked for. */
 function entryOf(loop: Sized): LaidHomeLoop {
   const { pair, id } = loop
-  const kept = pair.kept?.id === id ? pair.kept : null
+  const kept = pair.kept?.id === id && pair.kept.entry.natural === loop.frame.natural ? pair.kept : null
   const beside = besideSaid(loop)
   // The longer loops it lies inside from the nearest in length outward: the first that leaves it no room is the one it lies over.
   loop.inside.sort((a, b) => longerFirst(b, a))
@@ -620,19 +629,19 @@ function draftPair(content: Pick<DiagramContent, 'nodes'>, draft: HomeLoopDraft,
  */
 export function layoutHomeLoops(content: Pick<DiagramContent, 'nodes' | 'loops'>, opts: { shown?: ReadonlySet<ID>; draft?: HomeLoopDraft } = {}): ReadonlyMap<ID, LaidHomeLoop> {
   const { shown, draft } = opts
-  const asked: ({ id: ID; pair: Pair } & Pick<Sized, 'out' | 'back'>)[] = []
+  const asked: ({ id: ID; pair: Pair; wide: number | undefined } & Pick<Sized, 'out' | 'back'>)[] = []
   for (const loop of homeLoopsOf(content).slice(0, MOST_LOOPS)) {
-    if (!shown || (shown.has(loop.home) && shown.has(loop.end))) asked.push({ id: loop.id, pair: pairOf(content.nodes[loop.home], content.nodes[loop.end]), ...passedBy(content, loop, shown) })
+    if (!shown || (shown.has(loop.home) && shown.has(loop.end))) asked.push({ id: loop.id, pair: pairOf(content.nodes[loop.home], content.nodes[loop.end]), wide: homeLoopWide(loop), ...passedBy(content, loop, shown) })
   }
   const drafted = draft && draftPair(content, draft, shown)
-  if (drafted) asked.push({ id: HOME_LOOP_DRAFT, pair: drafted, out: NONE_PASSED, back: NONE_PASSED })
+  if (drafted) asked.push({ id: HOME_LOOP_DRAFT, pair: drafted, wide: undefined, out: NONE_PASSED, back: NONE_PASSED })
 
   const sized: Sized[] = []
   const atShape = new Map<Body, Sized[]>()
   const rings = new Map<Body, Sized[]>()
-  asked.forEach(({ id, pair, out, back }, order) => {
+  asked.forEach(({ id, pair, wide, out, back }, order) => {
     if (!pair.frame) return
-    const loop: Sized = { id, order, pair, out, back, frame: pair.frame, beside: [null, null], inside: [], spare: null, laid: null }
+    const loop: Sized = { id, order, pair, out, back, frame: frameAsked(pair, pair.frame, wide), beside: [null, null], inside: [], spare: null, laid: null }
     sized.push(loop)
     // A ring round its pair meets no loop to a third shape: it cannot be thinner than the two outlines, and it takes no room from a loop that leaves them. A second ring round the same pair would be the same ring: it lies over the first.
     if (pair.round) {

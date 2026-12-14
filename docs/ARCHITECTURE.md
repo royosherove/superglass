@@ -56,7 +56,7 @@ those of the diagram that is open on the stage. A shape, a connector and the doc
 
 - **A file** is the whole document as JSON. `parseDocument` of `src/model/validate.ts` reads what comes from
   outside: it repairs what it can and refuses what is no document. From this version on it keeps a property that
-  it does not know on the style of a shape or of a connector, on a connector, on a layer and in the settings: a
+  it does not know on the style of a shape or of a connector, on a connector, on a loop, on a layer and in the settings: a
   short text of one line, free of marks that no person sees, a number or true or false, under a name of letters
   and digits that begins with a letter (`LIMITS` has the bounds). What comes back is the value:
   `serializeDocument` writes it as it writes every value, after the properties that it knows and in the order of
@@ -1138,6 +1138,15 @@ layers could not be edited close up; `src/scene/layerDive.test.ts` holds these r
   pointer, and a double click opens the field for that trip. A drawn text is a place of its trip too, wherever
   it stands: `homeLoopTextAt` of `textAt.ts` answers a press on its plate with its loop and its trip, and the
   plate is an object of the scene that keeps such a press from a shape behind the text.
+- **A loop can say how wide it is: `wide`, half its width over half its length, above 0 and at most 1, which is
+  a full circle, read through `homeLoopWide` of `model/homeLoop.ts`.** `layoutHomeLoops` of
+  `geometry/homeLoopLayout.ts` takes that width in the place of the usual one (`frameAsked`), never under
+  `minHalfWidth`, and sizes the loop among its neighbours by the same rules, so it only gets thinner where one
+  is in its way. A loop that says no width is laid from the frame of its pair itself, and a ring round its pair
+  reads none. `withMembers` of `model/homeLoop.ts` carries the width, and a property that this build does not
+  know, to every loop that is made from a loop. An operation sets it with `wide` in `addLoop` and `updateLoop`,
+  and the answer and the outline say it (`api/homeLoopSaid.ts`). Tests: `model/homeLoop.wide.test.ts`,
+  `geometry/homeLoopLayout.wide.test.ts` and `persistence/validate.homeLoops.wide.test.ts`.
 - **A loop can pass more shapes than its two, and one place bends its line to them: `ringPoint` of
   `geometry/homeLoopLayout.ts`.** The loop is sized among its neighbours as the same ellipse. Its laid entry then
   keeps how wide the ring is at each angle (`bend`): each half goes through the middle of every shape that its
