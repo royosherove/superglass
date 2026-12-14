@@ -1,12 +1,13 @@
 // @vitest-environment jsdom
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import { thereIn } from '../model/phases'
-import { FIXTURE_PHASES, phasesFixture } from '../model/phasesFixture'
+import { shapeAsOf, thereIn } from '../model/phases'
+import { FIXTURE_PHASES, FIXTURE_TURNED, phasesFixture, phasesFixtureTurned } from '../model/phasesFixture'
 import type { EdgeItem, ID, NodeItem } from '../model/types'
 import { useDoc } from '../store/docStore'
+import { lookOf as look, readAgain, READ_AS_WRITTEN } from '../testing/readAgain'
 import { startShell } from '../store/shellChoice'
 import { asWhereNoFolderCame, folderHasCome } from '../ui/chrome/leanStands'
-import { clearClipboard, copySelection, cutSelection, duplicateSelection, pasteText } from './clipboard'
+import { clearClipboard, copySelection, cutSelection, duplicateSelection, pasteFromMenu, pasteText } from './clipboard'
 import { registerAllCommands } from './defs'
 import { doc, edge, node, resetApp, select, toasts, ui } from './defs/testkit'
 import { parseFragment } from './fragment'
@@ -317,5 +318,78 @@ describe('Cut while a later phase is in hand, in the simple UI', () => {
     select(['n_ticket'])
     cutSelection()
     expect(ui().toasts.map(({ message, tone }) => [message, tone])).toEqual([[`“Ticket” is gone from “Pilot”. It stays in earlier phases. ${shortcutLabel('edit.undo')} puts it back.`, 'success']])
+  })
+})
+
+describe('a copy of a shape that is another shape from a later phase on', () => {
+  const REVIEW = FIXTURE_TURNED.shape
+  /** The ways a person copies the selection: each leaves the copy selected. */
+  const ROADS: Array<[road: string, copy: () => unknown]> = [
+    ['Duplicate', () => duplicateSelection()],
+    ['Paste of the text on the clipboard', () => pasteText(copySelection()!)],
+    // Nothing reached the system clipboard here: the menu lays the copy that the app kept.
+    ['Paste from the menu of the copy the app kept', async () => (copySelection(), await pasteFromMenu())],
+  ]
+
+  beforeEach(() => {
+    resetApp(phasesFixtureTurned())
+    clearClipboard()
+  })
+  afterEach(() => takeInHand(null))
+
+  /** The drawing written and read again by the app says no repair and is the same text. */
+  const expectNoRepair = (): void => expect(readAgain(doc())).toMatchObject(READ_AS_WRITTEN)
+
+  it.each(ROADS)('%s with that phase in hand makes the shape that is drawn there, which comes in with the phase and says no change; one Undo takes it away', async (_road, copy) => {
+    takeInHand(PILOT)
+    const original = structuredClone(node(REVIEW))
+    const drawn = look(shapeAsOf(doc(), node(REVIEW), PILOT))
+    select([REVIEW])
+    await copy()
+    const [made1] = made()
+    expect(look(made1)).toEqual(drawn)
+    expect([made1.concept, made1.phase, made1.later]).toEqual(['database', PILOT, undefined])
+    expect(node(REVIEW)).toEqual(original)
+    expectNoRepair()
+    useDoc.getState().undo()
+    expect(Object.keys(doc().nodes)).not.toContain(made1.id)
+  })
+
+  it.each(ROADS)('%s with no phase in hand, and with the first, makes a shape that says the changes of its original and is drawn as it in every phase', async (_road, copy) => {
+    for (const inHand of [null, TODAY]) {
+      takeInHand(inHand)
+      select([REVIEW])
+      await copy()
+      const [made1] = made()
+      expect([made1.phase, made1.later]).toEqual([undefined, FIXTURE_TURNED.later])
+      for (const phase of [TODAY, PILOT, SCALE]) expect(look(shapeAsOf(doc(), made1, phase))).toEqual(look(shapeAsOf(doc(), node(REVIEW), phase)))
+      expectNoRepair()
+    }
+  })
+
+  it('reads of a pasted text what a file may say and no more: twelve changes at the most, each a phase by a text with a shape that a shape can change into; a zone keeps none', () => {
+    select([REVIEW, 'n_build'])
+    const text = JSON.parse(copySelection()!) as { nodes: Array<Record<string, unknown>> }
+    const laterOf = (later: unknown, kind?: string): unknown => {
+      const nodes = text.nodes.map((written) => ({ ...written, later, ...(kind ? { kind, concept: undefined } : {}) }))
+      return parseFragment(JSON.stringify({ ...text, nodes }))?.nodes[0].later
+    }
+    expect(laterOf(FIXTURE_TURNED.later)).toEqual(FIXTURE_TURNED.later)
+    expect(laterOf('database')).toBeUndefined()
+    expect(laterOf({ length: 3 })).toBeUndefined()
+    expect(laterOf([null, 7, 'x', [], { from: 7, kind: 'box' }, { from: PILOT }, { from: PILOT, kind: 'zone' }, { from: PILOT, kind: 'box', concept: 'database' }, { from: PILOT, concept: 'no-such-shape' }])).toBeUndefined()
+    expect(laterOf(Array.from({ length: 500 }, (_, at) => ({ from: `p_${at}`, kind: 'box' })))).toHaveLength(12)
+    expect(laterOf(FIXTURE_TURNED.later, 'zone')).toBeUndefined()
+  })
+
+  it('pasted into a drawing that has not the phase of a change, the copy says no such change', () => {
+    select([REVIEW])
+    const text = copySelection()!
+    resetApp(phasesFixture())
+    useDoc.getState().apply((d) => {
+      d.phases = [{ id: 'p_now', name: 'Now' }, { id: 'p_then', name: 'Then' }]
+    })
+    expect(pasteText(text)).toBe(true)
+    expect(made().map((copy) => [copy.label, copy.later])).toEqual([['Review', undefined]])
   })
 })

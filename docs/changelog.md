@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- A shape that is another shape from a later phase on stays that through a copy and through a change of the
+  phases. Copy it while that phase is shown (Duplicate, Paste, a drag with Alt held, or Option on a Mac) and the
+  copy is the shape you see; change "Comes in with", move a phase or remove one and every phase that stays is
+  drawn as it was, and where removing a phase takes a change of shape with it the question says so before you
+  press.
 - Align and Space evenly now move a selected group as one: select a group together with other shapes and the
   group keeps its arrangement. Make the same size makes a group larger or smaller as a whole.
 - A drawing's file can say how wide a loop is: `wide` on a loop, from just above 0 for a thin loop to 1 for a full

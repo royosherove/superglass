@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { createDocument } from '../model/defaults'
 import { footprintBounds, rectsIntersect } from '../model/geometry'
 import { homeLoopsOf } from '../model/homeLoop'
+import { shapeAsOf } from '../model/phases'
 import type { ArchDocument, NodeItem } from '../model/types'
 import { LIMITS } from '../model/validate'
 import { OpError } from './fields'
@@ -135,6 +136,17 @@ describe('copyShapes within one diagram', () => {
     const { doc, results } = applyOps(given, [{ op: 'copyShapes', shapes: ['a', 'b'] }])
     expect(given.nodes.b.phase).toBeDefined()
     expect(results[0].ids?.map((id) => doc.nodes[id].phase)).toEqual([given.nodes.a.phase, given.nodes.b.phase])
+  })
+
+  it('a copy of a shape that is another shape from a later phase on says the same changes and is drawn as its original in every phase', () => {
+    const given = applyOps(start(), [{ op: 'setPhase', name: 'Now' }, { op: 'setPhase', name: 'Later' }]).doc
+    const later = given.phases![1].id
+    given.nodes.b.later = [{ from: later, kind: 'cylinder' }]
+    const { doc, results } = applyOps(given, [{ op: 'copyShapes', shapes: ['b'] }])
+    const copy = doc.nodes[results[0].ids![0]]
+    expect(copy.later).toEqual(given.nodes.b.later)
+    for (const phase of given.phases!) expect(shapeAsOf(doc, copy, phase.id).kind).toBe(shapeAsOf(doc, doc.nodes.b, phase.id).kind)
+    expect(shapeAsOf(doc, copy, later).kind).toBe('cylinder')
   })
 
   it('no answer names a copy that a later operation of the same batch took away again', () => {

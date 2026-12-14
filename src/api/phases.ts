@@ -141,12 +141,15 @@ const DELETED_NAMED = 12
 /** "1 shape or connector", "3 shapes and connectors": the model counts the two together. */
 const things = (count: number): string => (count === 1 ? '1 shape or connector' : `${count} shapes and connectors`)
 
-/** A deleted shape or connector as an answer names it: its id, its name as a sentence says one, and its diagram where that is not the main one. */
-const deletedSaid = (item: PhaseNewsItem): string => `${item.id} ${quoted(item.name)}${item.diagram === null ? '' : ` in ${item.diagram}`}`
+/** A shape or connector as an answer names it: its id, its name as a sentence says one, and its diagram where that is not the main one. */
+const itemSaid = (item: PhaseNewsItem): string => `${item.id} ${quoted(item.name)}${item.diagram === null ? '' : ` in ${item.diagram}`}`
+
+/** The first of a list that an answer names one by one, and how many it leaves unnamed. */
+const firstSaid = (items: readonly PhaseNewsItem[]): { named: string; more: number } => ({ named: items.slice(0, DELETED_NAMED).map(itemSaid).join(', '), more: Math.max(0, items.length - DELETED_NAMED) })
 
 /**
  * What came of a removal, of the plan's own counts: what now comes in with or is gone from which phase, how
- * many changed numbers were lost, and what was deleted, by name. The page asks before (its question says what
+ * many changed numbers were lost, which changes of shape went, and what was deleted, by name. The page asks before (its question says what
  * will happen, by the names of the phase's news) and counts after; an answer here is read by whoever sees no
  * page, so it says each phase by its id and names what went.
  */
@@ -166,11 +169,16 @@ function removalSaid(removed: Phase, plan: PhaseRemoval, around: { before?: Phas
   moved(plan.leaveSooner, false, around.before)
   if (plan.noLongerLeave > 0) says.push(`${things(plan.noLongerLeave)} ${plan.noLongerLeave === 1 ? 'is' : 'are'} gone from no phase any more.`)
   if (plan.changesGone > 0) says.push(`${plan.changesGone} changed ${plan.changesGone === 1 ? 'number of it was' : 'numbers of it were'} lost.`)
+  const { changes, shapes } = plan.shapeChangesGone
+  if (changes > 0) {
+    const { named, more } = firstSaid(shapes)
+    says.push(`${changes} ${changes === 1 ? 'change of shape' : 'changes of shape'} went with it: ${named}${more > 0 ? ` and ${more} more` : ''}.`)
+  }
   const deleted = [...plan.deleted.shapes, ...plan.deleted.connectors]
   if (deleted.length === 0) says.push('Nothing was deleted.')
   else {
-    const more = deleted.length - DELETED_NAMED
-    says.push(`Deleted with it, being in no other phase: ${deleted.slice(0, DELETED_NAMED).map(deletedSaid).join(', ')}${more > 0 ? ` and ${more} more (every id is in "removedShapes" and "removedConnectors")` : ''}.`)
+    const { named, more } = firstSaid(deleted)
+    says.push(`Deleted with it, being in no other phase: ${named}${more > 0 ? ` and ${more} more (every id is in "removedShapes" and "removedConnectors")` : ''}.`)
   }
   return says.join(' ')
 }

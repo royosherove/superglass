@@ -2,7 +2,7 @@ import { keepExplanations } from './explanation'
 import { rectCenter, snap } from './geometry'
 import type { Rect2 } from './geometry'
 import { groupCopies } from './group'
-import { copyMarks } from './phases'
+import { copyMarks, copyShape } from './phases'
 import type { ArchDocument, DiagramContent, DocSettings, EdgeItem, Explanation, ID, NodeItem, Vec2 } from './types'
 
 /**
@@ -76,7 +76,7 @@ export function layCopies(doc: ArchDocument, into: DiagramContent, fragment: Fra
   const copies: NodeItem[] = []
   for (const source of fragment.nodes) {
     const copy: NodeItem = JSON.parse(JSON.stringify(source))
-    copyMarks(doc, copy, place.inHand)
+    copyShape(doc, copy, place.inHand)
     copy.id = place.id('n')
     if (place.layerId) copy.layerId = place.layerId
     else if (!into.layers.some((l) => l.id === copy.layerId)) copy.layerId = place.fallbackLayerId

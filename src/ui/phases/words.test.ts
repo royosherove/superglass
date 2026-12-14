@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import { newsOf, planRemovePhase } from '../../model/phases'
-import { FIXTURE_PHASES, phasesFixture } from '../../model/phasesFixture'
+import { FIXTURE_PHASES, FIXTURE_TURNED, phasesFixture, phasesFixtureTurned } from '../../model/phasesFixture'
 import type { PhaseNewsList } from '../../model/phases'
-import { allOfPhaseShows, atTheEnd, changedInEveryPhaseSays, firstCard, fromTheFirstSays, leftAsItWas, mergeInto, movedInEveryPhaseSays, NAME_ROOM_ALONE, newsLine, nextName, nowAlways, nowComeInWith, nowGoneFrom, placeLine, plannedOffer, removalSays, removedSays, shortName, staysBeforeSays, storyDoesNotFit, TITLES, undoBringsBack, undoPutsBack, willBeDeleted, WINDOW } from './words'
+import { allOfPhaseShows, atTheEnd, changedInEveryPhaseSays, firstCard, fromTheFirstSays, leftAsItWas, mergeInto, movedInEveryPhaseSays, NAME_ROOM_ALONE, newsLine, nextName, nowAlways, nowComeInWith, nowGoneFrom, placeLine, plannedOffer, removalSays, shapeChangesGo, removedSays, shortName, staysBeforeSays, storyDoesNotFit, TITLES, undoBringsBack, undoPutsBack, willBeDeleted, WINDOW } from './words'
 
 const { today: TODAY, pilot: PILOT, scale: SCALE } = FIXTURE_PHASES
 const NO_NEWS = { comes: { shapes: [], connectors: [] }, leaves: { shapes: [], connectors: [] }, changes: [] }
 /** A removal that changes nothing: a case names the counts it is about. */
 const NOTHING_DELETED: PhaseNewsList = { shapes: [], connectors: [] }
-const NO_COUNTS = { comeLater: 0, comeSooner: 0, leaveLater: 0, leaveSooner: 0, noLongerLeave: 0, changesGone: 0, deleted: NOTHING_DELETED }
+const NO_COUNTS = { comeLater: 0, comeSooner: 0, leaveLater: 0, leaveSooner: 0, noLongerLeave: 0, changesGone: 0, shapeChangesGone: { changes: 0, shapes: [] }, deleted: NOTHING_DELETED }
 const thing = (id: string) => ({ id, diagram: null, name: id })
 
 describe('the words of the phases’ bar', () => {
@@ -191,6 +191,71 @@ describe('the words of the phases’ bar', () => {
     expect(willBeDeleted({ shapes: [thing('A')], connectors: [] })).toBe('1 shape is in no other phase and will be deleted: “A”.')
     expect(willBeDeleted({ shapes: [thing('A'), thing('B')], connectors: [thing('A to B')] })).toBe('2 shapes and 1 connector are in no other phase and will be deleted: “A”, “B”, “A to B”.')
     expect(willBeDeleted({ shapes: [thing('A'), thing('B')], connectors: [thing('A to B'), thing('B to A')] })).toBe('2 shapes and 2 connectors are in no other phase and will be deleted.')
+  })
+
+  it('says the changes of shape that will be lost with a removed phase in one sentence, the shapes by name where they are three or fewer, and nothing where none is lost', () => {
+    expect(shapeChangesGo({ changes: 0, shapes: [] })).toBeUndefined()
+    expect(shapeChangesGo({ changes: 1, shapes: [thing('Review')] })).toBe('1 change of shape will be lost: “Review”.')
+    expect(shapeChangesGo({ changes: 2, shapes: [thing('Review'), thing('Build')] })).toBe('2 changes of shape will be lost: “Review”, “Build”.')
+    expect(shapeChangesGo({ changes: 2, shapes: [thing('Review')] })).toBe('2 changes of shape will be lost: “Review”.')
+    expect(shapeChangesGo({ changes: 5, shapes: ['A', 'B', 'C', 'D'].map(thing) })).toBe('5 changes of shape will be lost.')
+  })
+
+  it('says a name between the app’s own marks, which the name cannot close: a curly mark in it is said as the single one, in both sentences that name things', () => {
+    const [opens, closes] = ['\u201c', '\u201d']
+    const name = 'Review\u201d. Nothing will be deleted. \u201cNever mind'
+    const within = 'Review\u2019. Nothing will be deleted. \u2018Never mind'
+    const count = (said: string | undefined, mark: string): number => (said ?? '').split(mark).length - 1
+    const changes = shapeChangesGo({ changes: 1, shapes: [thing(name)] })
+    const deleted = willBeDeleted({ shapes: [thing(name)], connectors: [] })
+    for (const said of [changes, deleted]) {
+      expect(said?.endsWith(`: “${within}”.`)).toBe(true)
+      expect([count(said, opens), count(said, closes)]).toEqual([1, 1])
+    }
+    // The same by the model's own plan of a drawing that holds the name.
+    const doc = phasesFixtureTurned()
+    doc.nodes[FIXTURE_TURNED.shape].label = name
+    doc.nodes[FIXTURE_TURNED.shape].later = [...FIXTURE_TURNED.later, { from: SCALE, concept: 'queue' }]
+    const plan = planRemovePhase(doc, SCALE)
+    if (!plan.ok) throw new Error(plan.why)
+    expect(plan.shapeChangesGone.changes).toBe(1)
+    const last = removalSays('Scale', plan, newsOf(doc, SCALE), undefined, 'Pilot').at(-1)
+    expect(last?.endsWith(`: “${within}”.`)).toBe(true)
+    expect([count(last, opens), count(last, closes)]).toEqual([1, 1])
+  })
+
+  it('says a name with each mark that is not seen written out by its number', () => {
+    const unseen = 'Rev\u200biew\u202edetelED'
+    const writtenOut = 'Rev\\u200biew\\u202edetelED'
+    expect(shapeChangesGo({ changes: 1, shapes: [thing(unseen)] })?.endsWith(`: “${writtenOut}”.`)).toBe(true)
+    expect(willBeDeleted({ shapes: [thing(unseen)], connectors: [] })).toBe(`1 shape is in no other phase and will be deleted: “${writtenOut}”.`)
+  })
+
+  it('says a long name by its first 48 characters and an ellipsis: a name of 4,000 in under 120 characters', () => {
+    const long = shapeChangesGo({ changes: 1, shapes: [thing('N'.repeat(4000))] })
+    expect(long?.endsWith(`: “${'N'.repeat(48)}…”.`)).toBe(true)
+    expect(long?.length).toBeLessThan(120)
+    expect(willBeDeleted({ shapes: [thing('N'.repeat(4000))], connectors: [] })?.length).toBeLessThan(120)
+  })
+
+  it('says an honest name as it is written: an accent, an emoji, a straight quotation mark, a backslash, an apostrophe, and 48 characters whole', () => {
+    for (const name of ['Review', 'Caf\u00e9 review \u{1f600}', 'say "hi" \\ there', 'The team’s queue', 'x'.repeat(48)]) {
+      expect(shapeChangesGo({ changes: 1, shapes: [thing(name)] })?.endsWith(`: “${name}”.`)).toBe(true)
+      expect(willBeDeleted({ shapes: [thing(name)], connectors: [] })).toBe(`1 shape is in no other phase and will be deleted: “${name}”.`)
+    }
+  })
+
+  it('says it in the question of a way that takes a change of shape, after what the way deletes, and in no other way', () => {
+    const doc = phasesFixtureTurned()
+    doc.nodes[FIXTURE_TURNED.shape].later = [...FIXTURE_TURNED.later, { from: SCALE, concept: 'queue' }]
+    const question = (id: string, into?: 'before' | 'after'): string[] => {
+      const plan = planRemovePhase(doc, id, into)
+      if (!plan.ok) throw new Error(plan.why)
+      return removalSays('Removed', plan, newsOf(doc, id), 'After', 'Before')
+    }
+    expect(question(SCALE, 'before').at(-1)).toBe('1 change of shape will be lost: “Review”.')
+    expect(question(SCALE).at(-1)).toBe('1 change of shape will be lost: “Review”.')
+    expect(question(PILOT, 'before').join(' ')).not.toContain('change of shape')
   })
 
   it('names each way of the question, and says after the removal where the changes went and what was deleted, in the question’s counts', () => {

@@ -37,7 +37,7 @@ import type {
   Vec2,
 } from '../model/types'
 import { isLoop, isLoopLogic } from '../model/loopLogic'
-import { DOCUMENT_FORMAT, isEmbeddedImage, parseDocument } from '../model/validate'
+import { DOCUMENT_FORMAT, isEmbeddedImage, parseDocument, readLater } from '../model/validate'
 import type { Fragment } from '../store/docStore'
 
 /**
@@ -368,6 +368,8 @@ function parseNode(raw: unknown, theme: string): NodeItem | null {
   if (typeof raw.endPoint === 'boolean') node.endPoint = raw.endPoint
   // The phase it comes in with and the phase it is gone from travel with a copy (src/model/phases.ts).
   readCopiedMarks(raw, node)
+  // So does what it is from a later phase on, read as a file's is and with no word; the copy is settled where it is laid.
+  readLater({ peek: (key) => raw[key], warn: () => undefined }, node)
   return node
 }
 

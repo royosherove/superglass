@@ -20,13 +20,16 @@ const LAYERS = ['Data', 'Services', 'Experience'] as const
 type LayerName = (typeof LAYERS)[number]
 
 interface Stands {
-  /** Where the middle of the layer's name tab is on the page, from the top, in px. */
+  /** Where the middle of the layer's sheet is on the page, from the top, in px. */
   page: number
   /** How high the layer's sheet stands on the stage, in units of the drawing. */
   stage: number
 }
 
-/** Where each layer stands, by its name: its name tab on the page and its sheet on the stage. */
+/**
+ * Where each layer stands, by its name: the middle of its sheet as the stage has drawn it, on the page and on
+ * the stage. A layer's name is no measure of it: it faces the camera and keeps its size on the screen.
+ */
 const standing = (page: Page) =>
   page.evaluate(() => {
     const { bridge, useDoc } = window.__app
@@ -36,17 +39,17 @@ const standing = (page: Page) =>
     const found: Record<string, { page: number; stage: number }> = {}
     // oxlint-disable-next-line typescript/no-explicit-any
     scene.traverse((o: any) => {
-      if (o.name !== 'sheet-tab') return
-      for (let up = o; up; up = up.parent) if (!up.visible) return
-      o.updateWorldMatrix(true, false)
-      const middle = o.position.clone().set(o.userData.width / 2, o.userData.height / 2, 0).applyMatrix4(o.matrixWorld)
+      const fill = o.name === 'layer-sheet' && o.getObjectByName('sheet-fill')
+      if (!fill) return
+      for (let up = fill; up; up = up.parent) if (!up.visible) return
+      const middle = fill.getWorldPosition(fill.position.clone())
       const stage = middle.y
       found[names[o.userData.layerId]] = { page: box.top + ((1 - middle.project(camera).y) / 2) * box.height, stage }
     })
     return found
   }) as Promise<Record<LayerName, Stands>>
 
-/** How far each layer stands over where it stood: on the stage, and up the page. Null until every tab is drawn. */
+/** How far each layer stands over where it stood: on the stage, and up the page. Null until every sheet is drawn. */
 async function risen(page: Page, from: Record<LayerName, Stands>): Promise<Record<LayerName, Stands> | null> {
   const now = await standing(page)
   if (LAYERS.some((name) => now[name] === undefined)) return null
@@ -76,9 +79,9 @@ async function takeInHand(page: Page, name: LayerName): Promise<void> {
   expect((await state(page)).active).toBe(name)
 }
 
-/** The three name tabs, once the stage has drawn them and the view rests. */
-async function tabsAtRest(page: Page): Promise<Record<LayerName, Stands>> {
-  await expect.poll(async () => Object.keys(await standing(page)).sort(), { message: 'the three name tabs are on the stage' }).toEqual([...LAYERS].sort())
+/** Where the three layers stand, once the stage has drawn their sheets and the view rests. */
+async function sheetsAtRest(page: Page): Promise<Record<LayerName, Stands>> {
+  await expect.poll(async () => Object.keys(await standing(page)).sort(), { message: 'the three sheets are on the stage' }).toEqual([...LAYERS].sort())
   await viewAtRest(page)
   return standing(page)
 }
@@ -87,7 +90,7 @@ for (const { name, query, platform, says } of INTERFACES) {
   test(`the key raises the active layer and the layers above it by one step and lets them down again; nothing beneath moves, nothing is undone or saved, and the state is said while it holds (${name})`, async ({ page }) => {
     await tellPlatform(page, platform)
     const errors = await openApp(page, query)
-    const start = await tabsAtRest(page)
+    const start = await sheetsAtRest(page)
     await takeInHand(page, 'Services')
     const before = await state(page)
     const said = page.locator(says)
@@ -98,12 +101,12 @@ for (const { name, query, platform, says } of INTERFACES) {
     const once = await onceRisen(page, start, before.spread)
     expect(once.Experience.stage, 'the layer above rides by the same distance').toBeCloseTo(once.Services.stage, 2)
     expect(once.Data.stage, 'the layer beneath stays').toBeCloseTo(0, 2)
-    expect(Math.abs(once.Data.page), 'the lowest tab stands where it stood on the page').toBeLessThanOrEqual(2)
-    expect(once.Services.page, 'the tab of the layer in hand is higher on the page').toBeGreaterThan(20)
-    expect(once.Experience.page, 'the tab above it is higher on the page').toBeGreaterThan(20)
+    expect(Math.abs(once.Data.page), 'the lowest sheet stands where it stood on the page').toBeLessThanOrEqual(2)
+    expect(once.Services.page, 'the sheet of the layer in hand is higher on the page').toBeGreaterThan(20)
+    expect(once.Experience.page, 'the sheet above it is higher on the page').toBeGreaterThan(20)
     await expect(said).toHaveText(`Services raised ${before.spread}`)
 
-    // Let down: every tab where it stood, and nothing says raised.
+    // Let down: every sheet where it stood, and nothing says raised.
     await pressChord(page, LET_DOWN, platform)
     const down = await onceRisen(page, start, 0)
     for (const layer of LAYERS) expect(Math.abs(down[layer].page), `${layer} is back on the page`).toBeLessThanOrEqual(2)
@@ -128,7 +131,7 @@ for (const { name, query, platform, says } of INTERFACES) {
     expect([raised.undo, raised.unsaved, raised.drawing]).toEqual([before.undo, before.unsaved, before.drawing])
     await page.reload()
     await page.waitForFunction(() => !!window.__app?.bridge?.root)
-    const reloaded = await tabsAtRest(page)
+    const reloaded = await sheetsAtRest(page)
     for (const layer of LAYERS) {
       expect(reloaded[layer].stage, `${layer} after a reload`).toBeCloseTo(start[layer].stage, 2)
       expect(Math.abs(reloaded[layer].page - start[layer].page), `${layer} on the page after a reload`).toBeLessThanOrEqual(2)
@@ -140,7 +143,7 @@ for (const { name, query, platform, says } of INTERFACES) {
 
 test('the list of commands shows "Raise layer" grey with why on the bottom layer and in the flat view, and the key moves nothing there', async ({ page }) => {
   const errors = await openApp(page, EXAMPLE)
-  const start = await tabsAtRest(page)
+  const start = await sheetsAtRest(page)
   const row = page.locator('.palette__row[data-command="layer.raise"]')
   /** Types the command's name into the list of commands, reads its row and closes the list. */
   const listed = async (sentence: string) => {
@@ -204,7 +207,7 @@ for (const { name, query, platform, says } of INTERFACES) {
   test(`while a layer is raised and none is hidden one button at the top right of the stage says so; a press puts every layer back, the button is gone and nothing is undone or saved (${name})`, async ({ page }) => {
     await tellPlatform(page, platform)
     const errors = await openApp(page, query)
-    const start = await tabsAtRest(page)
+    const start = await sheetsAtRest(page)
     const block = page.locator('.layers-hidden')
     const button = block.getByRole('button')
     const said = page.locator(says)
@@ -276,7 +279,7 @@ for (const { name, query, platform, says } of INTERFACES) {
 
 test(`${PUT_ALL_BACK} in the list of commands lets every raised layer down and brings back a layer hidden here; it is grey with why while there is neither`, async ({ page }) => {
   const errors = await openApp(page, EXAMPLE)
-  const start = await tabsAtRest(page)
+  const start = await sheetsAtRest(page)
   const row = page.locator('.palette__row[data-command="layer.putAllBack"]')
   const block = page.locator('.layers-hidden')
   /** Types the command's name into the list of commands and waits for its row. */

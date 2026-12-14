@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { createDocument } from '../model/defaults'
 import { phasesOf } from '../model/phases'
-import { FIXTURE_PHASES, phasesFixture } from '../model/phasesFixture'
+import { FIXTURE_PHASES, FIXTURE_TURNED, phasesFixture, phasesFixtureTurned } from '../model/phasesFixture'
 import type { ArchDocument } from '../model/types'
 import { LIMITS } from '../model/validate'
 import { quickestOf } from '../testing/time'
@@ -234,6 +234,19 @@ describe('removePhase', () => {
     expect(results[0]).toMatchObject({ op: 'removePhase', id: PILOT })
     expect(results[0].say).toMatch(/^Removed the phase p_pilot “Pilot”\. \d+ shapes and connectors that came in with it come in with p_scale “Scale” now\. \d+ shapes? (or|and) connectors? that (was|were) gone from it (is|are) gone from p_scale “Scale” now\. .*Nothing was deleted\.$/)
     expect(results[0].removedShapes).toBeUndefined()
+  })
+
+  it('says the changes of shape that went with the phase, each shape by its id and name, and nothing of them where none went', () => {
+    const start = phasesFixtureTurned()
+    start.nodes[FIXTURE_TURNED.shape].later = [...FIXTURE_TURNED.later, { from: SCALE, concept: 'queue' }]
+    const last = applied(start, [{ op: 'removePhase', phase: SCALE }])
+    expect(last.results[0].say).toContain(' 1 change of shape went with it: n_review "Review". Nothing was deleted.')
+    expect(last.doc.nodes.n_review.later).toEqual(FIXTURE_TURNED.later)
+    expect(Object.keys(last.results[0]).sort()).toEqual(['id', 'op', 'say'])
+    const merged = applied(phasesFixtureTurned(), [{ op: 'removePhase', phase: PILOT, into: 'before' }])
+    expect(merged.results[0].say).not.toContain('change of shape')
+    expect(merged.doc.nodes.n_review.concept).toBe('database')
+    expect(merged.doc.nodes.n_review.later).toBeUndefined()
   })
 
   it('of the last phase: what came in with it comes in with the one before', () => {

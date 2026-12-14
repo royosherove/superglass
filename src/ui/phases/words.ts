@@ -1,5 +1,7 @@
+import { oneLine, saidBare } from '../../api/labelSaid'
 import { phaseBrings, thingsSaid } from '../../api/roadmapText'
 import { lettersOf } from '../../model/letters'
+import { insideCurlyMarks } from '../../model/line'
 import type { PhaseNews, PhaseNewsList, PhaseRemoval } from '../../model/phases'
 
 /**
@@ -367,8 +369,25 @@ const NAMED_AT_MOST = 3
 export function willBeDeleted(deleted: PhaseNewsList): string | undefined {
   const count = listCount(deleted)
   if (count === 0) return undefined
-  const names = count > NAMED_AT_MOST ? '' : `: ${[...deleted.shapes, ...deleted.connectors].map((thing) => `“${thing.name}”`).join(', ')}`
-  return `${thingsSaid(deleted.shapes.length, deleted.connectors.length)} ${count === 1 ? 'is' : 'are'} in no other phase and will be deleted${names}.`
+  return `${thingsSaid(deleted.shapes.length, deleted.connectors.length)} ${count === 1 ? 'is' : 'are'} in no other phase and will be deleted${byName([...deleted.shapes, ...deleted.connectors])}.`
+}
+
+/**
+ * The end of a sentence that names things one by one: ": “A”, “B”" where they are few, nothing where they are more.
+ * Each name is said on one line, by its first 48 characters where it is longer, with a mark that is not seen
+ * written out by its number, between curly marks that it cannot close: a curly mark in it is said as the single one.
+ */
+function byName(things: PhaseNewsList['shapes']): string {
+  return things.length > NAMED_AT_MOST ? '' : `: ${things.map((thing) => `“${insideCurlyMarks(saidBare(oneLine(thing.name)))}”`).join(', ')}`
+}
+
+/**
+ * The changes of shape that are lost with a removed phase, said before the press: counted, with the shapes they
+ * are of by name where those are few. "1 change of shape will be lost: “Review”." Nothing where none is lost.
+ */
+export function shapeChangesGo({ changes, shapes }: PhaseRemoval['shapeChangesGone']): string | undefined {
+  if (changes === 0) return undefined
+  return `${changes} ${changes === 1 ? 'change' : 'changes'} of shape will be lost${byName(shapes)}.`
 }
 
 /** What is gone from no phase any more: gone from the removed LAST phase, or only in the removed one (it would be in no phase). */
@@ -399,6 +418,8 @@ export function removalSays(name: string, plan: PhaseRemoval, news: PhaseNews, a
   const deleted = willBeDeleted(plan.deleted)
   if (deleted) says.push(deleted)
   if (plan.changesGone > 0) says.push(`${plan.changesGone} changed ${plan.changesGone === 1 ? 'number' : 'numbers'} of “${name}” will be lost.`)
+  const shapeChanges = shapeChangesGo(plan.shapeChangesGone)
+  if (shapeChanges) says.push(shapeChanges)
   if (says.length === 0) says.push(`Nothing comes in with “${name}” and nothing is gone from it.`)
   return says
 }

@@ -57,7 +57,8 @@ changes a number, or a shape is another shape from a later phase on.
 - **Draw it in its phase.** Where the window stands, what you draw while a phase is in hand comes in with that
   phase: a shape, a connector, a block and a copy (Duplicate, Paste, a drag with Alt held, or Option on a Mac). With
   "All phases at once", and in Bottleneck and Movie, what you draw is there from the first phase; a copy
-  keeps what its original says.
+  keeps what its original says. A copy of a shape that is another shape from the phase in hand on is the shape
+  you see.
 - **Choose for what is selected.** While shapes or connectors are selected, the window shows two fields, "Comes in
   with" and "Gone from" ("it stays": gone from no phase), in place of what the phase brings, its number, "Roadmap"
   and "Present". One choice is one step of Undo for the whole selection, and "Gone from" takes a later phase than
@@ -93,7 +94,9 @@ double press on a name renames it.
   'Merge into "Scale"' (the phase after) or "Keep it"; Enter takes the first way. Merged into the phase before,
   that phase is drawn as the removed one was; every other phase is drawn as it was. What is then in no phase at
   all is deleted, and the question says so before you press: '1 connector is in no other phase and will be
-  deleted: "Build to Review".' One Undo brings back the phase and everything that was deleted with it.
+  deleted: "Build to Review".' Where a change of shape will be lost with the phase, the question says that too:
+  '1 change of shape will be lost: "Review".' One Undo brings back the phase and everything that was deleted with
+  it.
 
 ## The roadmap
 

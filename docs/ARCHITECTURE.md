@@ -3813,7 +3813,10 @@ version does not move.
 - What is drawn while a phase is in hand comes in with that phase, and so does a copy, duplicated or pasted
   (`copyMarks`): it keeps a "gone from" that is still later. With no phase in hand a copy keeps what its original
   says; one pasted into another drawing loses a phase that drawing has not. A Paste after a Cut is a copy like
-  every other. A shape made to
+  every other. A copy of a shape is then settled (`copyShape`): a change of shape from the phase it now comes
+  in with, or an earlier one, is laid into the copy, which keeps the later ones, so it is the shape drawn there.
+  `layPhases` settles every such shape the same way after a mark, a move and a removal, and a removal's plan
+  counts the changes of shape that go (`shapeChangesGone`). A shape made to
   hold other shapes, and a zone that "Put in…" draws round shapes, comes in with the earliest of them. What comes
   out of an unwrapped shape comes in with the later of its own phase and that shape's, and is gone from the
   earlier of the two: it is there in the phases it was there in, and in no other.

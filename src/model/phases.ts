@@ -441,9 +441,9 @@ export function earliestOf(doc: ArchDocument, ids: readonly ID[]): ID | undefine
  * What comes out of the shape that held it says from then on what the two said together, so that it is there in
  * the phases it was there in and in no other: it comes in with the LATER of its own phase and the holder's and
  * is gone from the EARLIER of the two `until`s. One that was there in no phase keeps no `until`: nothing is
- * hidden for ever.
+ * hidden for ever. A shape that changes shape is then settled against its new two fields (`settleShape`).
  */
-export function boundByHolder(doc: Pick<ArchDocument, 'phases'>, holder: Phased, came: ReadonlyArray<Phased | undefined>): void {
+export function boundByHolder(doc: ArchDocument, holder: Phased, came: ReadonlyArray<NodeItem | EdgeItem | undefined>): void {
   const phases = phasesOf(doc)
   const ranks = ranksOf(phases)
   for (const item of phases.length > 0 ? came : []) {
@@ -451,6 +451,7 @@ export function boundByHolder(doc: Pick<ArchDocument, 'phases'>, holder: Phased,
     const comes = Math.max(comesAt(item, ranks), comesAt(holder, ranks))
     const goes = Math.min(goesAt(item, ranks), goesAt(holder, ranks))
     setMarks(item, comes > 0 ? phases[comes].id : undefined, goes > comes && goes < phases.length ? phases[goes].id : undefined)
+    if ('later' in item) settleShape(shapeThemeOf(doc), item, ranks)
   }
 }
 
@@ -612,42 +613,122 @@ const LATER_REPAIRS = {
   same: ['it changes into the shape that it already is; removed that change', (n) => `it changes ${n} times into the shape that it already is; removed those changes`],
 } as const satisfies Record<string, LaterRepair>
 
+/** A shape's changes of shape, held against its own two fields and the phases that are there. */
+interface LaterSorted {
+  /** Those from the phase the shape comes in with or an earlier one, in the order of the phases. */
+  early: LaterShape[]
+  /** Those from a phase after the one the shape comes in with and before the one it is gone from, the first as written for a phase, in the order of the phases. */
+  standing: LaterShape[]
+  /** How many are from a phase that is not there, from a phase the shape is gone by, and not the first of their phase. */
+  fell: { none: number; gone: number; twice: number }
+}
+
 /**
- * Holds a shape's changes of shape against the phases that are there, once its own two fields stand: a change
- * stays that is from a phase after the one the shape comes in with and before the one it is gone from, the first
- * as written for a phase, and that makes the shape something it is not already just before. What stays is in the
- * order of the phases; a list that is left empty goes. Each kind of repair is said once, with its count.
+ * WHERE A CHANGE OF SHAPE STANDS, said once for the reader of a file (`settleLater`) and for a shape in memory
+ * (`settleShape`): its phase is there, is after the phase the shape comes in with and before the phase it is
+ * gone from, and it is the first as written for that phase.
  */
-function settleLater(node: NodeItem, ranks: ReadonlyMap<ID, number>, say: (why: string) => void): void {
-  if (node.later === undefined) return
-  const fell: Record<keyof typeof LATER_REPAIRS, number> = { none: 0, early: 0, gone: 0, twice: 0, same: 0 }
-  const came = comesAt(node, ranks)
-  const goes = goesAt(node, ranks)
+function sortLater(later: readonly LaterShape[], shape: Phased, ranks: ReadonlyMap<ID, number>): LaterSorted {
+  const [came, goes] = [comesAt(shape, ranks), goesAt(shape, ranks)]
+  const fell = { none: 0, gone: 0, twice: 0 }
+  const early: Array<[rank: number, change: LaterShape]> = []
   const standing = new Map<number, LaterShape>()
-  for (const change of node.later) {
+  for (const change of later) {
     const rank = ranks.get(change.from)
     if (rank === undefined) fell.none++
-    else if (rank <= came) fell.early++
+    else if (rank <= came) early.push([rank, change])
     else if (rank >= goes) fell.gone++
     else if (standing.has(rank)) fell.twice++
     else standing.set(rank, change)
   }
+  const inOrder = (held: Iterable<[rank: number, change: LaterShape]>): LaterShape[] => [...held].sort(([a], [b]) => a - b).map(([, change]) => change)
+  return { early: inOrder(early), standing: inOrder(standing), fell }
+}
+
+/** Of changes in the order of the phases, those that make the shape something it is not already just before, and how many do not. */
+function thatChange(shape: Pick<NodeItem, 'concept' | 'kind'>, changes: readonly LaterShape[]): { kept: LaterShape[]; same: number } {
   const kept: LaterShape[] = []
-  let before: Pick<NodeItem, 'concept' | 'kind'> = node
-  for (const rank of [...standing.keys()].sort((a, b) => a - b)) {
-    const change = standing.get(rank) as LaterShape
-    if (isAlready(before, change)) {
-      fell.same++
-      continue
-    }
+  let before = shape
+  for (const change of changes) {
+    if (isAlready(before, change)) continue
     kept.push(change)
     before = 'concept' in change ? { concept: change.concept, kind: before.kind } : { kind: change.kind }
   }
+  return { kept, same: changes.length - kept.length }
+}
+
+/** Writes the changes of shape that stay: a list that is left empty goes, and a list that says what it said is left as it is. */
+function writeLater(shape: NodeItem, kept: LaterShape[]): void {
+  if (kept.length === 0) delete shape.later
+  else if (kept.length !== shape.later?.length || kept.some((change, at) => change !== shape.later?.[at])) shape.later = kept
+}
+
+/**
+ * Holds a shape's changes of shape against the phases that are there, once its own two fields stand: a change
+ * stays that stands (`sortLater`) and that makes the shape something it is not already just before. What stays
+ * is in the order of the phases; a list that is left empty goes. Each kind of repair is said once, with its count.
+ */
+function settleLater(node: NodeItem, ranks: ReadonlyMap<ID, number>, say: (why: string) => void): void {
+  if (node.later === undefined) return
+  const { early, standing, fell } = sortLater(node.later, node, ranks)
+  const { kept, same } = thatChange(node, standing)
+  const counts: Record<keyof typeof LATER_REPAIRS, number> = { ...fell, early: early.length, same }
   for (const [repair, [one, several]] of Object.entries(LATER_REPAIRS) as Array<[keyof typeof LATER_REPAIRS, LaterRepair]>) {
-    if (fell[repair] > 0) say(fell[repair] === 1 ? one : several(fell[repair]))
+    if (counts[repair] > 0) say(counts[repair] === 1 ? one : several(counts[repair]))
   }
-  if (kept.length > 0) node.later = kept
-  else delete node.later
+  writeLater(node, kept)
+}
+
+/** Makes a shape in place what `as` is: every field of it, and none that `as` has not. */
+function takeOn(shape: NodeItem, as: NodeItem): void {
+  const [mine, theirs] = [shape as unknown as Raw, as as unknown as Raw]
+  for (const key of Object.keys(mine)) if (!Object.hasOwn(theirs, key)) delete mine[key]
+  Object.assign(mine, theirs)
+}
+
+/**
+ * THE ONE SETTLER of a shape in memory, asked whenever its two fields or the list of phases are written. It
+ * holds the shape's changes of shape to what a file is held to (`sortLater`, `thatChange`), and where a file's
+ * reader drops a change that comes too early, it lays it: a change from the phase the shape now comes in with,
+ * or from an earlier one, is laid into the shape itself, in the order of the phases, each from the one before,
+ * as `shapeAsOf` lays it. So the shape is from its start what was drawn there. A change from a phase that is not
+ * there or that the shape is gone by goes. Answers how many changes went and are not in the shape either.
+ */
+function settleShape(theme: string, shape: NodeItem, ranks: ReadonlyMap<ID, number>): number {
+  if (shape.later === undefined) return 0
+  const { early, standing, fell } = sortLater(shape.later, shape, ranks)
+  const made = laid(theme, shape, early)
+  if (made !== shape) takeOn(shape, made)
+  const { kept, same } = thatChange(shape, standing)
+  writeLater(shape, kept)
+  return fell.none + fell.gone + fell.twice + same
+}
+
+/** A phase that is removed, the phase that what named it then names, and which of the two stands where a shape changes from both. */
+export interface LaterFollows {
+  removed: ID
+  heir: ID
+  removedStands: boolean
+}
+
+/** A shape's changes of shape once a removed phase's change names the heir, as what came in with that phase does. */
+function followed(later: LaterShape[], { removed, heir, removedStands }: LaterFollows): LaterShape[] {
+  if (!later.some((change) => change.from === removed)) return later
+  const loser = later.some((change) => change.from === heir) ? (removedStands ? heir : removed) : undefined
+  return later.filter((change) => change.from !== loser).map((change) => (change.from === removed ? { ...change, from: heir } : change))
+}
+
+/** Every shape of every diagram that changes shape, settled against the phases as the document has them now. */
+function settleShapes(doc: ArchDocument, follows: LaterFollows | undefined): void {
+  const [theme, ranks] = [shapeThemeOf(doc), ranksOf(phasesOf(doc))]
+  for (const content of diagramsById(doc).values()) {
+    for (const shape of Object.values(content.nodes)) {
+      if (shape.later === undefined) continue
+      const later = follows ? followed(shape.later, follows) : shape.later
+      if (later !== shape.later) shape.later = later
+      settleShape(theme, shape, ranks)
+    }
+  }
 }
 
 /** True for a change that says when it holds: a phase's change holds for the whole run. */
@@ -720,6 +801,17 @@ export function copyMarks(doc: Pick<ArchDocument, 'phases'>, item: Phased, inHan
 }
 
 /**
+ * What a copy of a shape is where it is laid: its two fields are a copy's (`copyMarks`), and it is then the
+ * shape that is drawn as of the phase it comes in with (`settleShape`). So a copy made with a later phase in
+ * hand is what its original is as of that phase and keeps the changes of the phases after it; with the first
+ * phase in hand, or none, it keeps what its original says. A change from a phase this drawing has not goes.
+ */
+export function copyShape(doc: ArchDocument, copy: NodeItem, inHand: ID | null): void {
+  copyMarks(doc, copy, inHand)
+  settleShape(shapeThemeOf(doc), copy, ranksOf(phasesOf(doc)))
+}
+
+/**
  * Of these connectors of the open diagram, those that a copy made now takes along: with a phase of this drawing
  * in hand the ones drawn as of it, so that a person who sees no line between two shapes gets none between their
  * copies; with none in hand every one of them.
@@ -773,9 +865,7 @@ interface Place {
 }
 
 /** A shape or a connector that a plan looks at. */
-interface Found extends Place {
-  item: Phased
-}
+type Found = (Place & { kind: 'shape'; item: NodeItem }) | (Place & { kind: 'connector'; item: EdgeItem })
 
 /** The two fields of one shape or connector as a plan will have them (absent: no field). */
 export interface MarkWrite extends Place {
@@ -787,6 +877,8 @@ export interface MarkWrite extends Place {
 export interface PhasePlan {
   phases: Phase[]
   marks: MarkWrite[]
+  /** Of a removal: where the changes of shape from the removed phase go. Absent: none follows, and one from a phase that is not there any more goes. */
+  follows?: LaterFollows
 }
 
 /** A phase to make or to change. */
@@ -904,16 +996,38 @@ export interface PhaseRemoval {
   noLongerLeave: number
   /** The changes of the removed phase that no phase keeps (the last phase's, where no way is given; those past the limit of the phase that takes them). */
   changesGone: number
+  /** The changes of shape that no phase keeps, in every diagram, and the shapes they are of, each once. A shape that the way deletes is not among them. */
+  shapeChangesGone: { changes: number; shapes: PhaseNewsItem[] }
   /** What a way deletes, in every diagram: the shapes and connectors that are then in no phase at all. Where no way is given, nothing. */
   deleted: PhaseNewsList
 }
 
-const NO_REMOVAL: Omit<PhaseRemoval, 'deleted'> = { comeLater: 0, comeSooner: 0, leaveLater: 0, leaveSooner: 0, noLongerLeave: 0, changesGone: 0 }
+const NO_REMOVAL: Omit<PhaseRemoval, 'deleted' | 'shapeChangesGone'> = { comeLater: 0, comeSooner: 0, leaveLater: 0, leaveSooner: 0, noLongerLeave: 0, changesGone: 0 }
 
 /** Where the changes of a removed phase go: into the phase before it, or into the phase after it. */
 export type MergeInto = 'before' | 'after'
 
 export type RemovalPlanned = ({ ok: true } & PhasePlan & PhaseRemoval) | Refused
+
+/**
+ * Counts the changes of shape that a removal takes, before anything is done: each shape is settled on a copy
+ * with the two fields and the phases that the plan gives it, as `layPhases` then settles the shape itself.
+ */
+function shapeChangesCounted(doc: ArchDocument, rest: readonly Phase[], follows: LaterFollows | undefined): { gone: PhaseRemoval['shapeChangesGone']; count: (here: Found, phase: ID | undefined, until: ID | undefined) => void } {
+  const [theme, ranks] = [shapeThemeOf(doc), ranksOf(rest)]
+  const gone: PhaseRemoval['shapeChangesGone'] = { changes: 0, shapes: [] }
+  const count = (here: Found, phase: ID | undefined, until: ID | undefined): void => {
+    if (here.kind !== 'shape' || here.item.later === undefined) return
+    const later = follows ? followed(here.item.later, follows) : here.item.later
+    const copy: NodeItem = { ...here.item, later }
+    setMarks(copy, phase, until)
+    const went = here.item.later.length - later.length + settleShape(theme, copy, ranks)
+    if (went === 0) return
+    gone.changes += went
+    gone.shapes.push({ id: here.id, diagram: here.diagram, name: shapeName(here.item) })
+  }
+  return { gone, count }
+}
 
 /** One shape or connector among all the diagrams, as a set holds it. */
 function placeKey({ diagram, id }: { diagram: ID | null; id: ID }): string {
@@ -971,6 +1085,8 @@ function mergedInto(doc: ArchDocument, phases: readonly Phase[], at: number, int
   if (open) return refused(`“${open.name}” is in no other phase and would be deleted, and its diagram is open. Go back out of it first.`)
   const goes = { shape: new Set(deleted.shapes.map(placeKey)), connector: new Set(deleted.connectors.map(placeKey)) }
   const marks: MarkWrite[] = []
+  const follows: LaterFollows = { removed: removed.id, heir: heir.id, removedStands: before }
+  const shapeChanges = shapeChangesCounted(doc, rest, follows)
   for (const here of everyItem(doc)) {
     if (goes[here.kind].has(placeKey(here))) continue
     const { phase, until } = here.item
@@ -978,9 +1094,11 @@ function mergedInto(doc: ArchDocument, phases: readonly Phase[], at: number, int
     if (until === removed.id) counts[before ? 'leaveSooner' : 'leaveLater']++
     const comes = phase === removed.id ? heir.id : phase
     // The first phase is never written.
-    marks.push(...writeOf(here, comes === rest[0].id ? undefined : comes, until === removed.id ? heir.id : until))
+    const [comesWith, goneFrom] = [comes === rest[0].id ? undefined : comes, until === removed.id ? heir.id : until]
+    marks.push(...writeOf(here, comesWith, goneFrom))
+    shapeChanges.count(here, comesWith, goneFrom)
   }
-  return { ok: true, phases: rest, marks, ...counts, deleted }
+  return { ok: true, phases: rest, marks, follows, ...counts, shapeChangesGone: shapeChanges.gone, deleted }
 }
 
 /**
@@ -1010,6 +1128,9 @@ export function planRemovePhase(doc: ArchDocument, id: ID, into?: MergeInto): Re
   }
   const ranks = ranksOf(rest)
   const marks: MarkWrite[] = []
+  // A change of shape goes where what came in with the phase goes; that of the last phase goes, as its changed numbers do.
+  const follows: LaterFollows | undefined = heir && !last ? { removed: id, heir: heir.id, removedStands: false } : undefined
+  const shapeChanges = shapeChangesCounted(doc, rest, follows)
   for (const here of everyItem(doc)) {
     let { phase, until } = here.item
     if (phase === id) {
@@ -1028,8 +1149,9 @@ export function planRemovePhase(doc: ArchDocument, id: ID, into?: MergeInto): Re
       if (goes !== undefined) counts.noLongerLeave++
     }
     marks.push(...writeOf(here, phase, until))
+    shapeChanges.count(here, phase, until)
   }
-  return { ok: true, phases: rest, marks, ...counts, deleted: { shapes: [], connectors: [] } }
+  return { ok: true, phases: rest, marks, ...(follows ? { follows } : {}), ...counts, shapeChangesGone: shapeChanges.gone, deleted: { shapes: [], connectors: [] } }
 }
 
 export type MarksPlanned = ({ ok: true; changed: number } & PhasePlan) | Refused
@@ -1086,8 +1208,9 @@ export function planSetPhaseOf(doc: ArchDocument, items: { nodes: readonly ID[];
 
 /**
  * Lays a plan into a document that may be written in (the store's draft, an operation's): the list (none: no
- * field) and each mark that changes, in whichever diagram it is. The one writer of `phases` and of the two
- * fields after a file is read.
+ * field) and each mark that changes, in whichever diagram it is; then every shape that changes shape is settled
+ * against them (`settleShape`), so that it is drawn in every phase it is still in as it was. The one writer of
+ * `phases` and of the two fields after a file is read.
  */
 export function layPhases(draft: ArchDocument, plan: PhasePlan): void {
   if (JSON.stringify(phasesOf(draft)) !== JSON.stringify(plan.phases)) {
@@ -1100,6 +1223,7 @@ export function layPhases(draft: ArchDocument, plan: PhasePlan): void {
     const items: Record<ID, Phased> | undefined = mark.kind === 'shape' ? content?.nodes : content?.edges
     if (items && Object.hasOwn(items, mark.id)) setMarks(items[mark.id], mark.phase, mark.until)
   }
+  settleShapes(draft, plan.follows)
 }
 
 /**

@@ -68,13 +68,12 @@ async function hide(page: Page, names: string[]): Promise<string[]> {
 /** Takes a reading of these shapes at every drawing of the stage from now on, as the stage has drawn it. */
 const watch = (page: Page, ids: string[]) =>
   page.evaluate(
-    async ([ids, geometry]) => {
-      const { nodeBaseY } = await import(/* @vite-ignore */ geometry)
-      const { bridge, layerMotion, useDoc, useUI } = window.__app
-      const doc = useDoc.getState().doc
-      const rests = ids.map((id) => nodeBaseY(doc, doc.nodes[id]) as number)
+    (ids) => {
+      const { bridge, layerMotion, useUI } = window.__app
       const seen: Reading[] = []
       const { scene } = bridge.root
+      // The stage is at rest now: each shape stands at its place, a shape of a hidden layer too, unseen.
+      const rests = ids.map((id) => scene.getObjectByName(`node:${id}`).position.y as number)
       const drawn = scene.onAfterRender
       scene.onAfterRender = (...told: unknown[]) => {
         drawn.apply(scene, told)
@@ -89,7 +88,7 @@ const watch = (page: Page, ids: string[]) =>
       }
       ;(window as Watching).layerGlideSeen = seen
     },
-    [ids, '/src/model/geometry.ts'] as const,
+    ids,
   )
 const watched = (page: Page) => page.evaluate(() => (window as Watching).layerGlideSeen ?? [])
 
