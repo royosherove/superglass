@@ -8,6 +8,7 @@
  * What the panel makes of it is in `src/ui/agent`.
  */
 import { STYLE_ADDRESS } from '../api/agentStyle'
+import { fileNamesRead } from '../api/chatFiles'
 import { picturesRead } from '../api/chatPictures.mjs'
 import type { PictureCard } from '../api/chatPictures.mjs'
 import { UNSEEN } from '../api/factoryText'
@@ -192,6 +193,8 @@ export interface AgentTurnRecord {
   effort?: string | null
   /** The cards of the pictures the message came with, where it had some: each one's kind and size. */
   pictures?: PictureCard[]
+  /** The names of the files the message went with, where it had some: names alone, never where a file lies. */
+  fileNames?: string[]
 }
 
 /** A picture of a message as the server gives it back: its place in the message from 1, and its bytes, or null for one the server has no more. */
@@ -597,6 +600,7 @@ function parseTurn(value: unknown): AgentTurnRecord | null {
   // A turn without the word "done" in it is finished when the server says how it ended.
   const done = value.done === true || (value.done === undefined && (typeof value.ok === 'boolean' || stopped))
   const pictures = picturesRead(value.pictures)
+  const fileNames = fileNamesRead(value.fileNames)
   return {
     turn,
     message: typeof value.message === 'string' ? value.message : '',
@@ -610,6 +614,7 @@ function parseTurn(value: unknown): AgentTurnRecord | null {
     ...(text(value.modelName) ?? text(value.model) ? { model: text(value.modelName) ?? text(value.model) } : {}),
     ...(text(value.effortName) ?? text(value.effort) ? { effort: text(value.effortName) ?? text(value.effort) } : {}),
     ...(pictures.length > 0 ? { pictures } : {}),
+    ...(fileNames.length > 0 ? { fileNames } : {}),
   }
 }
 

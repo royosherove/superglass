@@ -8,6 +8,7 @@ import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { EXPORT_FORMATS, notExportedAs } from '../server/render'
+import { answerOr, NO_ANSWER } from '../server/testing/slowRunner'
 import { Backend } from './backend'
 import { createMcpServer, EXPORT_NOT_AS_INSTRUCTIONS, EXPORT_NOT_THROUGH_A_LINK, EXPORT_NOT_THROUGH_A_LINK_AT_EXPORTS, EXPORT_NOT_THROUGH_A_LINK_AT_ITS_FILE, EXPORT_NOT_UNDER_A_DOT, EXPORT_ONLY_TO_A_PLAIN_FILE, refuseThroughALink } from './server'
 
@@ -29,8 +30,8 @@ async function exported(asked: Record<string, unknown>): Promise<{ isError: bool
 }
 
 /**
- * The answer of an export where a pipe stands at the name of its file, or the word that none came within two
- * seconds. Whoever waits to write at the pipe is let go: a reader comes without waiting itself, takes what is
+ * The answer of an export where a pipe stands at the name of its file, or the word that none came in time.
+ * Whoever waits to write at the pipe is let go: a reader comes without waiting itself, takes what is
  * written to its end, and leaves once the answer has come.
  */
 async function exportedAtAPipe(asked: Record<string, unknown>, pipe: string): Promise<{ isError: boolean; text: string } | string> {
@@ -38,7 +39,7 @@ async function exportedAtAPipe(asked: Record<string, unknown>, pipe: string): Pr
   const answer = exported(asked).finally(() => {
     come = true
   })
-  const first = await Promise.race([answer, new Promise<string>((resolve) => setTimeout(() => resolve('no answer within two seconds'), 2000))])
+  const first = await answerOr(answer, NO_ANSWER)
   const reader = await open(pipe, constants.O_RDONLY | constants.O_NONBLOCK)
   const room = Buffer.alloc(65_536)
   for (let tries = 0; tries < 1500; tries++) {

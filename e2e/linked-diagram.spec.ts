@@ -3,9 +3,10 @@ import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { expect, test } from '@playwright/test'
 import type { APIRequestContext, Locator, Page } from '@playwright/test'
-import { isHealthName } from '../src/api/wire.mjs'
-import { lastNodeIds, nodeCount, openApp, stageCentre } from './helpers.ts'
+import { headersSaying, isHealthName } from '../src/api/wire.mjs'
+import { lastNodeIds, nodeCount, openApp, shapeOnPage, stageCentre } from './helpers.ts'
 import { openOptionsOfPressed } from './optionsOfPressed.ts'
+import { openUnder, shapeMenu } from './shape-menu.ts'
 
 /**
  * A "Diagram" shape links to another diagram of the workspace: it is found after "/", linked in its options by
@@ -13,9 +14,10 @@ import { openOptionsOfPressed } from './optionsOfPressed.ts'
  * in a tab. A typed path that leaves the workspace's folder is refused where it is typed.
  *
  * A link may also be a web address that begins with https://: the shape then says the address's host, and going
- * inside asks before anything is downloaded. Once a download is kept, going inside opens the copy at once and
- * asks nobody. A kept copy is checked for changes by a command of the list: the changed diagram opens in a new
- * tab only when a person takes it, and the copy before it comes back by a command too. NO CASE HERE REACHES THE WEB: the case itself answers the route that would have the server
+ * inside asks before anything is downloaded. Once a download is kept, going inside opens the copy at once, with
+ * no question. A kept copy is checked for changes by a command of the list, and by the app itself behind the
+ * opened copy where the person said yes to that with the download, once a day at the most: the changed diagram
+ * opens in a new tab only when a person takes it, and the copy before it comes back by a command too. NO CASE HERE REACHES THE WEB: the case itself answers the route that would have the server
  * download (`page.route`), so the server behind the page is never asked to.
  *
  * THESE CASES NEED THE APP'S OWN SERVER BEHIND THE PAGE, with a workspace it may write in: each makes its two
@@ -46,7 +48,8 @@ async function serverIsBehind(request: APIRequestContext): Promise<boolean> {
 }
 
 async function make(request: APIRequestContext, name: string, ops: unknown[] = []): Promise<Made> {
-  const made = await request.post('/api/diagrams', { data: { name, ops } })
+  // Made as a tab of the app makes one: an open app adds a tab for a diagram that anyone else made, also on the pages of the cases beside this one.
+  const made = await request.post('/api/diagrams', { headers: headersSaying({ client: 'browser' }), data: { name, ops } })
   expect(made.status(), `the workspace makes "${name}"`).toBe(201)
   return { id: ((await made.json()) as { id: string }).id, name }
 }
@@ -102,6 +105,17 @@ async function pressedAtOnce(page: Page, id: string): Promise<boolean> {
 
 /** The three commands about the copy that the workspace keeps of a linked diagram: the check, the update, the step back. */
 const COPY_COMMANDS = ['diagram.checkLinked', 'diagram.updateLinked', 'diagram.previousLinked'] as const
+
+/** Where this browser keeps for which linked diagrams the app checks by itself, and when it last asked. */
+const KEPT_CHECKS = 'superglass.linked.checks.v1'
+
+/** A day goes by for the checks that the app makes by itself: every moment that the browser keeps for them is laid 24 hours back. */
+const aDayGoesBy = (page: Page): Promise<void> =>
+  page.evaluate((key) => {
+    const kept = JSON.parse(localStorage.getItem(key) ?? '{}') as Record<string, Record<string, number>>
+    for (const ofFolder of Object.values(kept)) for (const address of Object.keys(ofFolder)) ofFolder[address] -= 24 * 60 * 60 * 1000
+    localStorage.setItem(key, JSON.stringify(kept))
+  }, KEPT_CHECKS)
 
 /** The title of a command, as the list of commands shows it. */
 const titleOf = (page: Page, id: string): Promise<string> =>
@@ -495,6 +509,151 @@ for (const { where, shell } of INTERFACES) {
       expect(errors).toEqual([])
     } finally {
       for (const each of [home, payments, changed]) await request.delete(`/api/diagrams/${each.id}`).catch(() => null)
+    }
+  })
+
+  test(`${where}: a kept copy that the person said yes to is checked by itself when they go inside a day later, once; a change is said and not taken; the row of the shape's menu takes the yes back; nothing is asked when the drawing is loaded again`, async ({ page, request }, testInfo) => {
+    test.skip(!(await serverIsBehind(request)), 'The app’s own server is not behind this page: the diagrams of this case are made in its workspace.')
+    const tag = `${Date.now().toString(36)}${Math.floor(Math.random() * 1e6).toString(36)}`
+    const home = await make(request, `Home ${tag}`, [{ op: 'addShape', concept: CONCEPT, label: 'Elsewhere' }])
+    const payments = await make(request, `Payments ${tag}`, [{ op: 'addShape', concept: 'service', label: 'Ledger' }])
+    const linked = `https://diagrams.example/team/${tag}.superglass.json`
+    try {
+      // The case answers the route itself, as the server does: `open` answers the kept copy or `no-copy`, a
+      // `fetch` downloads and keeps, and a `check` answers what the host is said to have.
+      const document = ((await (await request.get(`/api/diagrams/${payments.id}`)).json()) as { document: unknown }).document
+      const card = { name: payments.name, host: 'diagrams.example', fetched: new Date().toISOString(), bytes: 2048, fetchedHere: true, changed: false, previous: false }
+      let isKept = false
+      let hostHas: 'same' | 'changed' = 'same'
+      const sent: string[] = []
+      const answered: string[] = []
+      await page.route('**/api/linked', async (route) => {
+        const asked = route.request().postDataJSON() as { address: string; do: 'open' | 'fetch' | 'check' }
+        sent.push(asked.do)
+        const copy = { address: asked.address, host: 'diagrams.example', card, document }
+        let answer: { status: number; body: unknown } = { status: 200, body: copy }
+        if (asked.do === 'check') answer = { status: 200, body: { address: asked.address, host: 'diagrams.example', found: hostHas, card: { ...card, changed: hostHas === 'changed' } } }
+        else if (asked.do === 'fetch') answer = { status: 201, body: copy }
+        else if (!isKept) answer = { status: 404, body: { error: '…', code: 'no-copy' } }
+        isKept ||= asked.do === 'fetch'
+        await route.fulfill({ status: answer.status, contentType: 'application/json', body: JSON.stringify(answer.body) })
+        answered.push(asked.do)
+      })
+      /** What the app says just now, but for the line of the copy that stands. */
+      const saidBesideTheCopy = async (): Promise<string[]> => {
+        const lines = await page.evaluate(() => (window.__app.useUI.getState().toasts as Array<{ message: string }>).map((toast) => toast.message))
+        return lines.filter((line) => !line.startsWith('Kept in this workspace, '))
+      }
+      const errors = await openApp(page, `doc=${home.id}&mode=2d${shell}`)
+      await expect.poll(() => onStage(page)).toBe(home.name)
+      const id = await linkTheShape(page, linked)
+      /** The names of the fields that the drawing holds for the shape. */
+      const shapeAsDrawn = (): Promise<string[]> => page.evaluate((nodeId) => Object.keys(window.__app.useDoc.getState().doc.nodes[nodeId] as object).sort(), id)
+      const asLinked = await shapeAsDrawn()
+      const [update, itself] = await Promise.all(['diagram.updateLinked', 'diagram.itselfLinked'].map((command) => titleOf(page, command)))
+      const keptLine = page.getByText(/^Kept in this workspace, your download of /)
+      const changedLine = page.getByText(`Changed online. “${update}”, in the list of commands or in the shape's menu, opens it in a new tab.`)
+      /** From the first drawing, the person goes inside the shape by the keyboard: the kept copy stands in its tab. */
+      const insideAgain = async (): Promise<void> => {
+        await page.locator(TAB).first().click()
+        await expect.poll(() => onStage(page)).toBe(home.name)
+        sent.length = 0
+        answered.length = 0
+        await select(page, id)
+        await page.keyboard.press('ControlOrMeta+Enter')
+        await expect.poll(() => onStage(page)).toBe(payments.name)
+        // The simple interface has one status line: where a check found a change, its line stands in the place of the copy's.
+        await expect(keptLine.or(changedLine).first()).toBeVisible()
+      }
+      /** The row of the shape's own menu that switches the check, one level down under "More", opened by the pointer. */
+      const rowOfTheShape = async (): Promise<Locator> => {
+        const at = await shapeOnPage(page, id)
+        await page.mouse.click(at.x, at.y, { button: 'right' })
+        await expect(shapeMenu(page)).toBeVisible()
+        return (await openUnder(page, 'More')).getByRole('menuitemcheckbox', { name: 'Check diagrams.example when I go inside' })
+      }
+
+      // THE QUESTION SAYS IT BEFORE THE YES: under what a yes does now, what going inside does from then on and
+      // what switches that off.
+      await askByKey(page, id)
+      await question(page).locator('[data-takes-presses="true"]').waitFor()
+      await expect(question(page).locator('[data-linked-does] + [data-linked-later]')).toHaveText(
+        `After that, when you go inside a shape that links to this address, it asks this host whether the diagram has changed, once a day at the most. A changed diagram is downloaded and kept beside your copy, which stays as it is until you update it. To switch that off, choose “${itself}” in the list of commands or in the shape's menu.`,
+      )
+      const asking = testInfo.outputPath('the-question-says-the-check.png')
+      await page.screenshot({ path: asking })
+      await testInfo.attach('the question says what going inside does after the download', { path: asking, contentType: 'image/png' })
+
+      // "Download": the copy stands in its tab, and no host is asked again that day, however often the person goes inside.
+      await question(page).getByRole('button', { name: 'Download' }).click()
+      await expect.poll(() => onStage(page)).toBe(payments.name)
+      await expect(page.locator(TAB)).toHaveCount(2)
+      expect(sent).toEqual(['open', 'fetch'])
+      await insideAgain()
+      expect(sent).toEqual(['open'])
+
+      // A DAY LATER the copy opens at once and, behind it, the host is asked once. Nothing changed: the app says no line of a check.
+      await aDayGoesBy(page)
+      await insideAgain()
+      await expect.poll(() => answered).toEqual(['open', 'check'])
+      // The answer has been read by the next frames: nothing was said of it.
+      await page.evaluate(() => new Promise((frame) => requestAnimationFrame(() => requestAnimationFrame(frame))))
+      expect(await saidBesideTheCopy()).toEqual([])
+      expect(sent).toEqual(['open', 'check'])
+      await insideAgain()
+      expect(sent).toEqual(['open'])
+
+      // The host has another diagram, and a day goes by: the change is said and not taken. The tabs are as they were, and the update can be chosen.
+      hostHas = 'changed'
+      await aDayGoesBy(page)
+      await insideAgain()
+      await expect(changedLine.first()).toBeVisible()
+      expect(sent).toEqual(['open', 'check'])
+      await expect(page.locator(TAB)).toHaveCount(2)
+      await expect.poll(() => onStage(page)).toBe(payments.name)
+      expect(await canRun(page, 'diagram.updateLinked')).toBe(true)
+
+      // THE DRAWING LOADED AGAIN, a day later, and the shape selected: nothing is sent. The link is in the workspace's file by then.
+      await page.locator(TAB).first().click()
+      await expect.poll(() => onStage(page)).toBe(home.name)
+      await expect.poll(async () => ((await (await request.get(`/api/diagrams/${home.id}`)).json()) as { document: { nodes: Record<string, { linkedDiagram?: string }> } }).document.nodes[id]?.linkedDiagram).toBe(linked)
+      await aDayGoesBy(page)
+      sent.length = 0
+      await page.reload()
+      await page.waitForFunction(() => !!window.__app?.bridge?.root)
+      await expect.poll(() => onStage(page)).toBe(home.name)
+      await select(page, id)
+
+      // THE ROW OF THE SHAPE'S MENU is ticked while the yes stands. A press takes the yes back, and the app says so in one line.
+      const ticked = await rowOfTheShape()
+      await expect(ticked).toHaveAttribute('aria-checked', 'true')
+      const menu = testInfo.outputPath('the-row-of-the-menu.png')
+      await page.screenshot({ path: menu })
+      await testInfo.attach('the row of the shape’s menu, ticked', { path: menu, contentType: 'image/png' })
+      expect(sent).toEqual([])
+      await ticked.click()
+      await expect(page.getByText('Going inside a shape that links to this address no longer asks diagrams.example. Your copy stays as it is.').first()).toBeVisible()
+      await expect(await rowOfTheShape()).toHaveAttribute('aria-checked', 'false')
+      await page.keyboard.press('Escape')
+      await page.keyboard.press('Escape')
+      expect(sent).toEqual([])
+
+      // From then on going inside asks no host, however old the copy is.
+      await select(page, id)
+      await page.keyboard.press('ControlOrMeta+Enter')
+      await expect.poll(() => onStage(page)).toBe(payments.name)
+      await expect(keptLine.first()).toBeVisible()
+      expect(sent).toEqual(['open'])
+
+      // What the browser kept of the download is as a download leaves it, and the drawing has no new field.
+      const yes = await page.evaluate(() => JSON.parse(localStorage.getItem('superglass.linked.yes.v1') ?? '{}') as Record<string, Record<string, number>>)
+      expect(Object.values(yes).map((ofFolder) => ofFolder[linked])).toContain(Date.parse(card.fetched))
+      await page.locator(TAB).first().click()
+      await expect.poll(() => onStage(page)).toBe(home.name)
+      expect(await shapeAsDrawn()).toEqual(asLinked)
+      expect(errors).toEqual([])
+    } finally {
+      for (const each of [home, payments]) await request.delete(`/api/diagrams/${each.id}`).catch(() => null)
     }
   })
 }

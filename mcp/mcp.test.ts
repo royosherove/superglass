@@ -11,6 +11,7 @@ import { ALREADY_OPEN } from '../cli/openOnce'
 import { OPS } from '../cli/vocabulary'
 import { startServer } from '../server'
 import { follow } from '../server/testing/follow'
+import { SLOW_RUNNER } from '../server/testing/slowRunner'
 import { catalogue, OP_NAMES } from '../src/api'
 import { EXTENSION_TOOLS } from '../src/api/extensions'
 import { variableNames } from '../src/api/variables.mjs'
@@ -732,7 +733,7 @@ describe('reading, exporting and opening', () => {
       asked.mockRestore()
       tab.close()
     }
-    await vi.waitFor(async () => expect((await app.view('agent-flow')).tabs).toBe(0))
+    await vi.waitFor(async () => expect((await app.view('agent-flow')).tabs).toBe(0), SLOW_RUNNER)
     expect((await call('open_in_browser', { id: 'agent-flow' })).text).toBe(`${address}\nOpened in the browser.`)
     expect(launched.slice(before)).toEqual([address])
   })

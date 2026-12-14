@@ -156,6 +156,16 @@ describe('superglass draw-from', () => {
     expect(await readdir(dir)).toEqual([])
   })
 
+  it('never prints a file that is named as a Terraform state under another spelling, with the flag too: a blank or a dot at its end, one more ending', async () => {
+    const dir = await folder('state-spelled')
+    for (const name of ['prod.tfstate ', 'prod.tfstate.', 'prod.tfstate.bak']) {
+      const ran = await arch3d(['draw-from', DEPLOY, '--name', name, '--send-anyway'], { cwd: dir })
+      expect([name, ran.code, ran.out]).toEqual([name, EXIT.refused, ''])
+      expect(ran.err).toContain('--send-anyway does not print it either.')
+    }
+    expect(await readdir(dir)).toEqual([])
+  })
+
   it('refuses a folder and a device at the path, and reads nothing of them', async () => {
     const dir = await folder('not-a-file')
     const onFolder = await arch3d(['draw-from', '.'], { cwd: dir })

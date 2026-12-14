@@ -12,9 +12,11 @@ import { landNext } from '../docTabs/openTabs'
 import { bringToFront } from '../docTabs/swap'
 import { freshPage, keyOf, open, tabNames } from '../docTabs/testkit'
 import { isChecking } from './asking'
-import { checkByPress, takePrevious, takeUpdate } from './check'
+import { checkBehind, checkByPress, takePrevious, takeUpdate } from './check'
+import { DAY_MS } from './checkDue'
 import { goKept } from './kept'
 import { copyInFront, inPlace, useMetCopies } from './opened'
+import { setYes } from './standingYes'
 import { COPY_COMMANDS } from './words'
 
 vi.mock('../../samples', async () => (await import('../../persistence/testing/app')).fakeSamplesModule())
@@ -65,6 +67,7 @@ beforeEach(() => {
   vi.mocked(mayAskServer).mockReturnValue(true)
   useMetCopies.setState({ met: {} })
   localStorage.removeItem('superglass.linked.yes.v1')
+  localStorage.removeItem('superglass.linked.checks.v1')
   cameFrom = useDoc.getState().doc.name
 })
 
@@ -426,5 +429,98 @@ describe('taking the changed diagram', () => {
     expect(toasts.messages()).toEqual([`No earlier copy of this diagram is kept: one is kept each time you choose “${COPY_COMMANDS.update}”.`])
     expect(toasts.all[0].tone).toBe('info')
     expect(met()).toMatchObject({ changed: true, previous: false })
+  })
+})
+
+describe('a check that the app makes by itself, where the person said yes to it a day ago', () => {
+  /** The moment that the browser keeps for the address: when the yes was given or a check was last sent. */
+  const moment = (): unknown => (JSON.parse(localStorage.getItem('superglass.linked.checks.v1') ?? '{}') as Record<string, Record<string, unknown>>)['/home/me/diagrams']?.[ASKED.address]
+
+  beforeEach(async () => {
+    await setYes(ASKED.address, true, NOW.getTime() - DAY_MS)
+  })
+
+  it('sends one request that says "check", says nothing where the host has the same, and notes what the card says', async () => {
+    fetched.mockResolvedValue(checked('same', { ...CARD, previous: true }))
+    await checkBehind(ASKED)
+    expect(words()).toEqual(['check'])
+    expect(toasts.messages()).toEqual([])
+    expect(met()?.previous).toBe(true)
+    expect(isChecking(ASKED.address)).toBe(false)
+  })
+
+  it('says a change as a check that a person chose says it, notes that the changed diagram waits, and opens nothing', async () => {
+    fetched.mockResolvedValue(checked('changed', { ...CARD, changed: true }))
+    await checkBehind(ASKED)
+    expect(toasts.messages()).toEqual([`Changed online. ${TAKE_IT}`])
+    expect(met()?.changed).toBe(true)
+    expect(tabNames()).toEqual([`${cameFrom}*`])
+    expect(words()).toEqual(['check'])
+  })
+
+  it('says that the changed diagram is not kept any more where it found a change and none waits', async () => {
+    fetched.mockResolvedValue(checked('changed', CARD))
+    await checkBehind(ASKED)
+    expect(toasts.messages()).toEqual(['Changed online, but the changed diagram is not kept here any more. Check again in a minute.'])
+  })
+
+  it.each(['not-reached', 'busy', 'too-many', 'no-copy', 'failed'])('says nothing where the server answers "%s", and that was the day’s check all the same', async (code) => {
+    fetched.mockResolvedValue(refused(502, code))
+    await checkBehind(ASKED)
+    await checkBehind(ASKED)
+    expect(words()).toEqual(['check'])
+    expect(toasts.messages()).toEqual([])
+    expect(moment()).toBe(NOW.getTime())
+  })
+
+  it('sends one where it is asked for three times at once: the two others find the first asking', async () => {
+    fetched.mockResolvedValue(checked('same'))
+    await Promise.all([checkBehind(ASKED), checkBehind(ASKED), checkBehind(ASKED)])
+    expect(words()).toEqual(['check'])
+    expect(moment()).toBe(NOW.getTime())
+  })
+
+  it('sends one where the moment that is kept lies more than a day ahead of the clock, and keeps the moment of that check in its place', async () => {
+    await setYes(ASKED.address, true, NOW.getTime() + 365 * DAY_MS)
+    fetched.mockResolvedValue(checked('same'))
+    await checkBehind(ASKED)
+    await checkBehind(ASKED)
+    expect(words()).toEqual(['check'])
+    expect(moment()).toBe(NOW.getTime())
+  })
+
+  it('sends nothing inside a day of the yes, and nothing once the yes is taken back', async () => {
+    await setYes(ASKED.address, true, NOW.getTime() - DAY_MS + 60 * 1000)
+    await checkBehind(ASKED)
+    await setYes(ASKED.address, false, NOW.getTime())
+    await checkBehind(ASKED)
+    expect(fetched).not.toHaveBeenCalled()
+    expect(toasts.messages()).toEqual([])
+  })
+
+  it('is stopped by the press of the check while it asks, and the app says that it stopped', async () => {
+    fetched.mockImplementationOnce((_url, init) => new Promise((_resolve, reject) => init.signal!.addEventListener('abort', () => reject(new DOMException('The request was ended.', 'AbortError')))))
+    const asking = checkBehind(ASKED)
+    await vi.waitFor(() => expect(isChecking(ASKED.address)).toBe(true))
+    await checkByPress(ASKED)
+    await asking
+    expect(fetched).toHaveBeenCalledTimes(1)
+    expect(toasts.messages()).toEqual(['Stopped. Nothing was changed.'])
+    expect(isChecking(ASKED.address)).toBe(false)
+  })
+
+  it('takes a check that the person chose for the day’s: none is sent by itself for a day after it', async () => {
+    fetched.mockResolvedValue(checked('same'))
+    await checkByPress(ASKED)
+    expect(moment()).toBe(NOW.getTime())
+    await checkBehind(ASKED)
+    expect(words()).toEqual(['check'])
+  })
+
+  it('keeps no moment of a check that a person chose where they gave no yes', async () => {
+    await setYes(ASKED.address, false, NOW.getTime())
+    fetched.mockResolvedValue(checked('same'))
+    await checkByPress(ASKED)
+    expect(moment()).toBeUndefined()
   })
 })

@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { SLOW_RUNNER } from '../testing/slowRunner'
 import { createFolderDialog, dialogPrograms, dialogRefusal, LAST_OUTPUT_WITHIN_MS, OPEN_AT_MOST_MS, runDialogProgram } from './folderDialog'
 import { KILL_AFTER_MS } from './process'
 import { standInRunner } from './folderDialogStandIn'
@@ -143,7 +144,7 @@ describe('a request for the dialog', () => {
     const { dialog, starts, lines } = dialogOn('linux', SCREEN)
     const opening = dialog.open()
     starts[0].finish({ code: null, notStarted: 'ENOENT' })
-    await vi.waitFor(() => expect(starts).toHaveLength(2))
+    await vi.waitFor(() => expect(starts).toHaveLength(2), SLOW_RUNNER)
     starts[1].finish({ output: '/work/shop\n' })
     expect(await opening).toEqual({ dialog: 'chosen', folder: '/work/shop' })
     expect(starts.map((start) => start.program)).toEqual(['zenity', 'kdialog'])
@@ -155,7 +156,7 @@ describe('a request for the dialog', () => {
     const { dialog, starts, lines } = dialogOn('linux', SCREEN)
     const opening = dialog.open()
     starts[0].finish({ code: null, notStarted: 'ENOENT' })
-    await vi.waitFor(() => expect(starts).toHaveLength(2))
+    await vi.waitFor(() => expect(starts).toHaveLength(2), SLOW_RUNNER)
     starts[1].finish({ code: null, notStarted: 'ENOENT' })
     expect(await opening).toEqual({ dialog: 'none' })
     expect(lines).toEqual(['Folder dialog: zenity could not be started (ENOENT); kdialog could not be started (ENOENT): there is no folder dialog this server can open.'])

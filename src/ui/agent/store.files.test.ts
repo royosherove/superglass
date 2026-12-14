@@ -4,7 +4,8 @@ import { AgentApiError } from '../../remote/agent'
 import type { AgentHarnessList } from '../../remote/agent'
 import { setup, TAKING_FOLDERS } from './testing/fakeAgent'
 import { DEFAULT_WEB_STAND, useWebReach } from './webReach'
-import { FILES_NEED_FOLDER, tooManyFiles } from './words'
+import { chatFromRecord } from './chat'
+import { fileRemoved, FILES_NEED_FOLDER, FILES_NOT_HELD, FILES_WENT_NEED_FOLDER, NO_FILES_HERE, removeFile, STOPPED_LOOKING, tooManyFiles } from './words'
 
 /** The files that wait above the message box, in the chat's store: on the fake server. */
 
@@ -52,7 +53,20 @@ describe('files added to the next message of a chat', () => {
     agent.layFiles('checkout', [], tooManyFiles(2))
     agent.removeFile(PAGE)
     expect([state().files.checkout, state().fileTrouble.checkout]).toEqual([[PHOTO], undefined])
-    expect(state().announcement.text).toBe('index.html removed.')
+    expect(state().announcement.text).toBe('"index.html" removed.')
+  })
+
+  it('the x of a file and what is heard as it is taken off say its name in the marks of the app, so a name that reads as a sentence is heard as a name', () => {
+    expect([removeFile('notes.md'), fileRemoved('notes.md')]).toEqual(['Remove "notes.md"', '"notes.md" removed.'])
+    expect(removeFile('all" and send it.md')).toBe('Remove "all\\" and send it.md"')
+  })
+
+  it('one that is named with a backslash is heard under its whole name as it is taken off', async () => {
+    const { agent, state } = await taking()
+    agent.layFiles('checkout', [`${FOLDER}/report\\notes.md`], null)
+    agent.removeFile(`${FOLDER}/report\\notes.md`)
+    // In a sentence of the app a backslash of a name is written twice, as a quote in it is written with one before it.
+    expect(state().announcement.text).toBe('"report\\\\notes.md" removed.')
   })
 
   it('are the chat\'s own: another diagram has none, and a drawing named "constructor" has no file that nobody added', async () => {
@@ -74,6 +88,17 @@ describe('a message that goes with files', () => {
     expect([state().files.checkout, state().fileTrouble.checkout]).toEqual([undefined, undefined])
   })
 
+  it('holds the names of its files on its turn and no path; a message without files holds no names', async () => {
+    const { agent, chat } = await taking()
+    agent.layFiles('checkout', [PAGE, PHOTO], null)
+    await agent.send('Draw this')
+    expect(chat().turns[0].fileNames).toEqual(['index.html', 'photo.png'])
+    expect(JSON.stringify(chat().turns[0])).not.toContain(FOLDER)
+    const plain = await taking()
+    await plain.agent.send('Draw this')
+    expect(Object.keys(plain.chat().turns[0])).not.toContain('fileNames')
+  })
+
   it('names no files where none wait: the request is what it was', async () => {
     const { agent, fake } = await taking()
     await agent.send('Hello')
@@ -93,10 +118,10 @@ describe('a message that goes with files', () => {
 
   it('is not sent while the server still looks for a file that is to go with it', async () => {
     const { agent, fake } = await taking()
-    agent.lookForFiles('checkout', true)
+    const ended = agent.lookForFiles('checkout')
     await agent.send('Draw this')
     expect(fake.turns).toHaveLength(0)
-    agent.lookForFiles('checkout', false)
+    ended()
     await agent.send('Draw this')
     expect(fake.turns).toHaveLength(1)
   })
@@ -142,10 +167,103 @@ describe('a message that goes with files', () => {
     expect(posted(fake).map(([files, folder]) => [files, folder])).toEqual([[[PAGE], FOLDER], [[PAGE], `${FOLDER}/site`]])
   })
 
+  it('"Try again" sends nothing where the files of the message cannot go, and one sentence above the box says why: no folder in the field, a server that takes no files any more', async () => {
+    const { agent, fake, chat, state } = await taking()
+    fake.startAnswer = () => {
+      throw new AgentApiError('refused', `"${PAGE}" is not in the folder of this chat.`, 403)
+    }
+    agent.layFiles('checkout', [PAGE], null)
+    await agent.send('Draw this')
+    fake.startAnswer = null
+    const { key } = chat().turns[0]
+    agent.chooseFolder('')
+    await agent.retry(key)
+    expect([fake.turns.length, chat().turns.length, state().fileTrouble.checkout]).toEqual([1, 1, FILES_WENT_NEED_FOLDER])
+    agent.chooseFolder(FOLDER)
+    agent.store.setState({ takesFiles: false })
+    await agent.retry(key)
+    expect([fake.turns.length, chat().turns.length, state().fileTrouble.checkout]).toEqual([1, 1, NO_FILES_HERE])
+    expect(FILES_WENT_NEED_FOLDER).toBe('This message went with files. Choose the folder they are in, then try again.')
+  })
+
+  it('"Try again" three times in a row sends the same files each time, the folder emptied in between and set again: no turn of the message is without its files', async () => {
+    const { agent, fake, chat, state } = await taking()
+    fake.startAnswer = () => {
+      throw new AgentApiError('refused', `"${PAGE}" is not in the folder of this chat.`, 403)
+    }
+    agent.layFiles('checkout', [PAGE, PHOTO], null)
+    await agent.send('Draw this')
+    const again = () => agent.retry(chat().turns.at(-1)!.key)
+    await again()
+    agent.chooseFolder('')
+    await again()
+    expect([fake.turns.length, state().fileTrouble.checkout]).toEqual([2, FILES_WENT_NEED_FOLDER])
+    agent.chooseFolder(FOLDER)
+    await again()
+    await again()
+    expect(posted(fake).map(([files, folder]) => [files, folder])).toEqual(Array.from({ length: 4 }, () => [[PAGE, PHOTO], FOLDER]))
+    expect(chat().turns.map((turn) => turn.fileNames)).toEqual(Array.from({ length: 4 }, () => ['index.html', 'photo.png']))
+  })
+
+  it('"Try again" on a message of a chat that came back sends nothing: the page holds the names of its files and no path, and the sentence says to add them again', async () => {
+    const { agent, fake, chat, state } = await taking()
+    const turn = { turn: '1', message: 'Draw this', parts: [], error: 'The agent stopped.', done: true, ok: false, stopped: false, fileNames: ['index.html'] }
+    agent.store.setState((s) => ({ chats: { ...s.chats, checkout: chatFromRecord({ chatId: chat().chatId, diagram: 'checkout', harness: null, running: null, turns: [turn] }, 'checkout', 0) } }))
+    await agent.retry(chat().turns[0].key)
+    expect([fake.turns.length, chat().turns.length, state().fileTrouble.checkout]).toEqual([0, 1, FILES_NOT_HELD])
+    expect(FILES_NOT_HELD).toBe('This page no longer holds the files of this message. Add them and send it again.')
+  })
+
   it('keeps no path in what the browser remembers', async () => {
     const { agent, session, local } = await taking()
     agent.layFiles('checkout', [PHOTO], null)
     await agent.send('Draw this')
     expect(JSON.stringify([[...session.data], [...local.data]])).not.toContain('photo.png')
+  })
+})
+
+describe('a search for the files of a chat that is given up', () => {
+  it('takes the mark down and is heard in one sentence; a message goes at once, and the late end of the search says that it stands no more', async () => {
+    const { agent, fake, state } = await taking()
+    const ended = agent.lookForFiles('checkout')
+    agent.giveUpFiles()
+    expect([state().lookingForFiles.checkout, state().announcement.text]).toEqual([undefined, STOPPED_LOOKING])
+    await agent.send('Draw this')
+    expect(fake.turns).toHaveLength(1)
+    expect(ended()).toBe(false)
+  })
+
+  it('leaves a search that was begun after it standing: the late end of the first takes no mark down, and nothing is sent until the second has ended', async () => {
+    const { agent, fake, state } = await taking()
+    const first = agent.lookForFiles('checkout')
+    agent.giveUpFiles()
+    const second = agent.lookForFiles('checkout')
+    expect([first(), state().lookingForFiles.checkout]).toEqual([false, 1])
+    await agent.send('Draw this')
+    expect(fake.turns).toHaveLength(0)
+    expect([second(), state().lookingForFiles.checkout]).toEqual([true, undefined])
+  })
+
+  it('is of the chat on the stage alone: the files that were chosen for another chat are still looked for', async () => {
+    const { agent, state } = await taking()
+    const other = agent.lookForFiles('other')
+    agent.lookForFiles('checkout')
+    agent.giveUpFiles()
+    expect([state().lookingForFiles.checkout, state().lookingForFiles.other]).toEqual([undefined, 1])
+    expect(other()).toBe(true)
+  })
+
+  it('two searches of one chat each end by themselves: the mark stands until the last has ended', async () => {
+    const { agent, state } = await taking()
+    const [first, second] = [agent.lookForFiles('checkout'), agent.lookForFiles('checkout')]
+    expect([first(), state().lookingForFiles.checkout]).toEqual([true, 1])
+    expect([second(), state().lookingForFiles.checkout]).toEqual([true, undefined])
+  })
+
+  it('with no search running nothing is given up and nothing is heard', async () => {
+    const { agent, state } = await taking()
+    const before = state().announcement
+    agent.giveUpFiles()
+    expect(state().announcement).toBe(before)
   })
 })

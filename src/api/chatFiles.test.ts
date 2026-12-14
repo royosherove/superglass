@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { FILES_A_MESSAGE, fileName, fileNamesRead } from './chatFiles'
+import { FILES_A_MESSAGE, fileName, fileNameOfPath, fileNamesRead } from './chatFiles'
 
 /** A mark that turns the direction of text and a break of the line, each by its number. */
 const TURNS_TEXT = String.fromCharCode(0x202e)
@@ -30,6 +30,26 @@ describe('the files of a message, as a chat names them', () => {
 
   it('a path that ends at a folder has no name', () => {
     expect(fileName('/code/shop/')).toBe('')
+  })
+})
+
+describe('the name of a file on the page, from its whole path', () => {
+  it('under a folder of a Mac or of Linux a backslash is a letter of a name: the name is what stands after the last slash', () => {
+    expect(fileNameOfPath('/Users/you/code/shop/notes.md')).toBe('notes.md')
+    expect(fileNameOfPath('/Users/you/code/shop/.env\\notes.md')).toBe('.env\\notes.md')
+    expect(fileNameOfPath('~/code/shop/docs/report\\id_rsa')).toBe('report\\id_rsa')
+  })
+
+  it('under a Windows folder either mark parts the path', () => {
+    expect(fileNameOfPath('C:\\Users\\you\\shop/docs\\page.html')).toBe('page.html')
+    expect(fileNameOfPath('C:/shop/sub\\notes.md')).toBe('notes.md')
+    expect(fileNameOfPath('\\\\host\\share\\shop/notes.md')).toBe('notes.md')
+  })
+
+  it('is one line with no unseen mark, cut to what a file system takes; a path that ends at a folder has no name', () => {
+    expect(fileNameOfPath(`/code/a${TURNS_TEXT}b\n${LINE_BREAK}c.md`)).toBe('abc.md')
+    expect(fileNameOfPath(`/code/${'n'.repeat(400)}`)).toBe('n'.repeat(255))
+    expect(fileNameOfPath('/code/shop/')).toBe('')
   })
 })
 

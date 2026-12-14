@@ -8,7 +8,8 @@ import { HANDED_MOST } from './bounds'
  * words (`SMTP_PASS`, `STRIPE_KEY`), a password joined to a command's option (`-pSECRET`), a key of a provider
  * whose shape it does not know. It answers the line and what the thing looks like, NEVER the value.
  *
- * The name and the text are a stranger's. Both are cut to a bound before a pattern is asked of them, and no
+ * The name and the text are a stranger's. Both are cut to a bound before a pattern is asked of them (of a name
+ * its first and its last units: `spellings`), and no
  * pattern of this file can be made to read a long line again from each of its letters: every count in one is
  * bound, or its one open repeat ends the pattern (it gives no letter back), or the repeat holds no letter that
  * can begin the pattern. What is not a pattern is a walk that reads each letter of a line a fixed few times.
@@ -24,17 +25,38 @@ export interface Seems {
 
 type Found = Pick<Seems, 'line' | 'looks'>
 
-/** A name in the table of files has 120 characters at the most, each of two units at the most: no more of a name is read. */
+/** A name in the table of files has 120 characters at the most, each of two units at the most: no more is read of a name's start, and no more of its end. */
 const NAME_MOST = 2 * FILE_LIMITS.name
 
+/** The marks of no width that a name may carry, the two joiners among them: a name is asked without them. */
+const UNSEEN_IN_NAME: ReadonlySet<string> = new Set(['\u200B', '\u200C', '\u200D', '\u2060', '\uFEFF'])
+
+/** A stretch of a name as the table is asked it: without a mark of no width, without blanks in front, without blanks and dots at its end. A walk, no pattern. */
+function asAsked(stretch: string): string {
+  const seen = Array.from(stretch).filter((unit) => !UNSEEN_IN_NAME.has(unit))
+  let end = seen.length
+  while (end > 0 && (seen[end - 1] === '.' || seen[end - 1].trim() === '')) end -= 1
+  return seen.slice(0, end).join('').trimStart()
+}
+
+/**
+ * What the table is asked of a name: its first units, and where it is longer its last units too, so that an
+ * ending is seen whatever the length. A name that a file system takes is read whole between the two.
+ */
+function spellings(name: string): string[] {
+  return name.length > NAME_MOST ? [asAsked(name.slice(0, NAME_MOST)), asAsked(name.slice(-NAME_MOST))] : [asAsked(name)]
+}
+
 const STATE = 'a Terraform state, which holds every secret of what it built'
-const STATE_NAME = /\.tfstate(\.backup)?$/i
+/** One more ending after a name's own: `key.pem.txt`, `server.key.bak`. */
+const ONE_MORE = '(\\.[^.]{1,8})?$'
+const STATE_NAME = new RegExp(`\\.tfstate(\\.backup)?${ONE_MORE}`, 'i')
 
 const NAMES: readonly { name: RegExp; looks: string }[] = [
   { name: STATE_NAME, looks: STATE },
-  { name: /\.tfvars(\.json)?$/i, looks: 'a file of Terraform variables' },
+  { name: new RegExp(`\\.tfvars(\\.json)?${ONE_MORE}`, 'i'), looks: 'a file of Terraform variables' },
   { name: /(^|[.\-_])env($|\.)/i, looks: 'a file of settings for a program' },
-  { name: /\.(pem|key|p12|pfx)$/i, looks: 'a key file' },
+  { name: new RegExp(`\\.(pem|key|p12|pfx)${ONE_MORE}`, 'i'), looks: 'a key file' },
   { name: /^id_(rsa|dsa|ecdsa|ed25519)/i, looks: 'a private key' },
   { name: /credentials/i, looks: 'a file of credentials' },
   { name: /^\.npmrc$/i, looks: 'a file that holds the token of a package registry' },
@@ -183,20 +205,20 @@ const isStateLine = (line: string): boolean => line.trimStart().startsWith('"ter
 /**
  * What in `text` seems a secret, by the first line that holds one; else that it is a Terraform state by its
  * form; else what the name says; else null. No more of the text is read than an agent is handed, and no more of
- * the name than a name may be. `valueUnderName`: whether a plain value under a secret's name on a line above
- * counts; a caller whose files list the names of secrets above other values asks without it.
+ * the name than its first and its last units. `valueUnderName`: whether a plain value under a secret's name on a
+ * line above counts; a caller whose files list the names of secrets above other values asks without it.
  */
 export function seemsSecret(name: string, text: string, valueUnderName = true): Seems | null {
   const lines = text.slice(0, HANDED_MOST).split('\n')
-  const called = name.slice(0, NAME_MOST)
+  const called = spellings(name)
   const state = lines.findIndex(isStateLine)
   const byForm = state < 0 ? null : { line: state + 1, looks: STATE }
   const byName = (): Found | null => {
-    const known = NAMES.find((one) => one.name.test(called))
+    const known = NAMES.find((one) => called.some((spelling) => one.name.test(spelling)))
     return known ? { line: null, looks: known.looks } : null
   }
   const found = firstInText(lines, valueUnderName) ?? byForm ?? byName()
   if (found === null) return null
   const keyFile = found.line === 1 && found.looks === PRIVATE_KEY
-  return { ...found, mayBeSent: !(keyFile || byForm !== null || STATE_NAME.test(called)) }
+  return { ...found, mayBeSent: !(keyFile || byForm !== null || called.some((spelling) => STATE_NAME.test(spelling))) }
 }

@@ -11,6 +11,7 @@ import { ACTIVITY_FOLD, activitySummary, answerCopyText, elapsedWords, endWords,
 import type { ActivityLine, Chat, ChatTurn } from './chat'
 import { copyText, isCopyKey, textIsSelected } from './copy'
 import { RichText } from './RichText'
+import { SaidFiles } from './SaidFiles'
 import { SaidPictures } from './SaidPictures'
 import { PutBackStyle } from './StyleBack'
 import type { StyleTurn } from './StyleBack'
@@ -231,6 +232,7 @@ const Turn = memo(function Turn({ chatId, turn, last, stop, copied, onStop, onCo
         >
           <span className="agent__sr">You asked: </span>
           <SaidPictures chatId={chatId} turn={turn} stop={stop === 'asked'} />
+          <SaidFiles names={turn.fileNames} />
           {/* The bubble itself, border and padding: a drag with the mouse that starts anywhere on it starts in the message, never in the words for a screen reader. */}
           <div className="agent__said-text">{turn.message}</div>
         </div>

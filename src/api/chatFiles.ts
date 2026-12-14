@@ -18,8 +18,21 @@ const LINE_BREAK = /[\u2028\u2029]/g
  * system, with no unseen mark and no break of the line, cut to a length. Its blanks are its own.
  */
 export function fileName(written: string): string {
-  const last = written.split(/[/\\]/).at(-1) ?? ''
-  return Array.from(last.replace(UNSEEN, '').replace(LINE_BREAK, '')).slice(0, MOST_FILE_NAME).join('')
+  return cleaned(written.split(/[/\\]/).at(-1) ?? '')
+}
+
+/** A name with no unseen mark and no break of the line, cut to a length. */
+function cleaned(name: string): string {
+  return Array.from(name.replace(UNSEEN, '').replace(LINE_BREAK, '')).slice(0, MOST_FILE_NAME).join('')
+}
+
+/**
+ * The name of a file as the page shows and says it, from its whole path. A path that begins with a slash or with
+ * "~" lies on a Mac or on Linux, where a backslash is a letter of a name: the name is what stands after the last
+ * slash. Any other path (a drive's letter, a share) is a Windows one, parted by either mark.
+ */
+export function fileNameOfPath(path: string): string {
+  return /^[/~]/.test(path) ? cleaned(path.slice(path.lastIndexOf('/') + 1)) : fileName(path)
 }
 
 /**

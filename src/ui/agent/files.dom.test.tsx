@@ -2,8 +2,11 @@
 import { act } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { agent } from './agent'
-import { box, composer, eachCaseOnAPageOfItsOwn, hint, host, posted, press, pressReturn, showComposer, type } from './testing/picturesPage'
-import { FILES_WAIT, LOOKING_FOR_FILES, notInFolder, removeFile } from './words'
+import { beginTurn, emptyChat } from './chat'
+import type { Chat, TurnPicture } from './chat'
+import { Conversation } from './Conversation'
+import { box, composer, eachCaseOnAPageOfItsOwn, hint, host, JPEG, posted, press, pressReturn, root, showComposer, type } from './testing/picturesPage'
+import { ESC_STOPS_LOOKING, FILES_WAIT, LOOKING_FOR_FILES, notInFolder, removeFile, STOP_LOOKING } from './words'
 
 /** The files that wait above the message box (./FilesAbove.tsx), in the page: the chips, their x, the one sentence, and Enter. */
 
@@ -21,6 +24,13 @@ const chips = () => [...host.querySelectorAll<HTMLElement>('[data-agent-file]')]
 const names = () => chips().map((chip) => chip.querySelector('.agent__file-name')?.textContent)
 const xs = () => chips().map((chip) => chip.querySelector<HTMLButtonElement>('button')!)
 const said = () => host.querySelector('.agent__files-said .k-status__text')?.textContent ?? null
+const lookingLine = () => host.querySelector<HTMLElement>('.agent__files-looking')
+/** Esc pressed in the message box: the key as it went. */
+function pressEsc(): KeyboardEvent {
+  const esc = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+  act(() => void box().dispatchEvent(esc))
+  return esc
+}
 /** A chat on a server that takes files, its folder chosen, with these files waiting. */
 function waiting(paths: string[], sentence: string | null = null): void {
   act(() => {
@@ -59,6 +69,12 @@ describe('the files that wait above the message box', () => {
     expect(strip()?.querySelector('img')).toBeNull()
   })
 
+  it('a file that is named with a backslash shows its whole name under a folder of a Mac or of Linux', () => {
+    showComposer()
+    waiting([`${FOLDER}/.env\\notes.md`])
+    expect(names()).toEqual(['.env\\notes.md'])
+  })
+
   it('the x takes its chip off and gives the keyboard to the message box', async () => {
     showComposer()
     waiting([PAGE, PHOTO])
@@ -89,11 +105,44 @@ describe('the files that wait above the message box', () => {
   it('nothing is sent while the server looks for the files, and the line says so', async () => {
     showComposer()
     waiting([PAGE])
-    act(() => agent.lookForFiles('checkout', true))
+    act(() => void agent.lookForFiles('checkout'))
     type('Draw this page')
-    expect(hint()).toBe(LOOKING_FOR_FILES)
+    expect(lookingLine()?.querySelector('.k-status__text')?.textContent).toBe(LOOKING_FOR_FILES)
+    expect(hint()).toBe(ESC_STOPS_LOOKING)
     await pressReturn()
     expect(posted).not.toHaveBeenCalled()
+  })
+
+  it('the waiting line stands above the chips with an x; the x gives the search up, the keyboard is in the box and Enter sends', async () => {
+    showComposer()
+    waiting([PAGE])
+    act(() => void agent.lookForFiles('checkout'))
+    expect([...strip()!.children].map((child) => child.className.split(' ').at(-1))).toEqual(['agent__files-looking', 'agent__files-wait'])
+    const x = lookingLine()!.querySelector('button')!
+    expect(x.getAttribute('aria-label')).toBe(STOP_LOOKING)
+    await press(x)
+    expect([lookingLine(), names(), document.activeElement === box()]).toEqual([null, ['index.html'], true])
+    type('Draw this page')
+    await pressReturn()
+    expect(posted).toHaveBeenCalledTimes(1)
+  })
+
+  it('Esc in the message box gives the search up and the keyboard stays there; with no search Esc leaves the box, as before', () => {
+    showComposer()
+    act(() => void agent.lookForFiles('checkout'))
+    box().focus()
+    expect([pressEsc().defaultPrevented, strip(), document.activeElement === box()]).toEqual([true, null, true])
+    pressEsc()
+    expect(document.activeElement === box()).toBe(false)
+  })
+
+  it('while the agent works Esc is the agent\'s: the search goes on, and its x gives it up', async () => {
+    showComposer(true)
+    act(() => void agent.lookForFiles('checkout'))
+    box().focus()
+    expect([pressEsc().defaultPrevented, lookingLine() === null]).toEqual([true, false])
+    await press(lookingLine()!.querySelector('button')!)
+    expect(strip()).toBeNull()
   })
 
   it('Enter with words sends the message with the paths and the folder, and no chip stands', async () => {
@@ -104,5 +153,39 @@ describe('the files that wait above the message box', () => {
     expect(posted).toHaveBeenCalledTimes(1)
     expect(posted.mock.calls[0][1]).toMatchObject({ message: 'Draw what these show', folder: FOLDER, files: [PAGE, PHOTO] })
     expect(strip()).toBeNull()
+  })
+})
+
+describe('the files of a message in the conversation', () => {
+  const showConversation = (chat: Chat) => act(() => root.render(<Conversation chat={chat} />))
+  const children = () => [...(host.querySelector('.agent__said')?.children ?? [])].map((child) => child.className)
+  const plates = () => [...host.querySelectorAll<HTMLElement>('.agent__said-file')]
+  const heard = () => host.querySelector('.agent__said-files .agent__sr')?.textContent
+  const sent = (names: string[], pictures: TurnPicture[] = []): Chat => beginTurn(emptyChat('c1', 'checkout'), 'Draw these', 500, 'Claude Code', null, null, pictures, [], names)
+
+  it('stand as their names above its words: text alone, no button, no tip and no stop of Tab, and a screen reader hears them in one phrase', () => {
+    showConversation(sent(['index.html', 'photo.png']))
+    expect(children()).toEqual(['agent__sr', 'agent__said-files', 'agent__said-text'])
+    expect(plates().map((plate) => [plate.tagName, plate.textContent, plate.getAttribute('aria-hidden')])).toEqual([['SPAN', 'index.html', 'true'], ['SPAN', 'photo.png', 'true']])
+    expect(host.querySelectorAll('.agent__said-files :is(button, a, [tabindex], [title])')).toHaveLength(0)
+    expect(heard()).toBe('With the files "index.html", "photo.png": ')
+  })
+
+  it('stand under the pictures of the message, and one file is said as one', () => {
+    showConversation(sent(['notes.md'], [{ type: 'image/jpeg', bytes: 10, data: JPEG }]))
+    expect(children()).toEqual(['agent__sr', 'agent__said-pictures', 'agent__said-files', 'agent__said-text'])
+    expect(heard()).toBe('With the file "notes.md": ')
+  })
+
+  it('are eight at the most, and a name is shown as text, whatever it holds', () => {
+    showConversation(sent(['<img src="x">.md', ...Array.from({ length: 9 }, (_, n) => `file-${n}.md`)]))
+    expect(plates()).toHaveLength(8)
+    expect(plates()[0].textContent).toBe('<img src="x">.md')
+    expect(host.querySelector('.agent__said-files img')).toBeNull()
+  })
+
+  it('a message with no file holds the two children it held', () => {
+    showConversation(sent([]))
+    expect(children()).toEqual(['agent__sr', 'agent__said-text'])
   })
 })

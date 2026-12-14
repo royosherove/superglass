@@ -134,6 +134,7 @@ function Question({ asked, namedByHost }: { asked: LinkAddress; namedByHost: boo
         </p>
         {hasLookAlikeLetters(asked.host) && <p>{QUESTION.lookAlike}</p>}
         {stage.at === 'asking' && <p data-linked-does>{QUESTION.does}</p>}
+        {stage.at === 'asking' && <p data-linked-later>{QUESTION.later}</p>}
         {stage.at === 'downloading' && <p role="status">{QUESTION.downloading}</p>}
         {stage.at === 'answered' && (
           <p role="alert" data-linked-says>

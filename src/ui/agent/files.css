@@ -1,6 +1,7 @@
 /*
  * The files that go with the next message: a row of chips above the message box (./FilesAbove.tsx). A chip is
  * the file's name and its x. Every size is said in the tokens' steps, so a chip grows with the text alone.
+ * The files a message went with wear the same plate above its words, without an x (./SaidFiles.tsx).
  */
 
 .agent__files {
@@ -33,15 +34,11 @@
  * A chip: a plate with a hairline, never wider than the row. A long name is cut at its end and whole in the tip.
  * It is as high as a picture that waits, so one row of chips takes exactly the room the conversation gives up.
  */
-.agent__file {
+.agent__file,
+.agent__said-file {
   box-sizing: border-box;
-  min-height: var(--agent-waiting-side);
-  display: flex;
-  align-items: center;
-  gap: var(--sp-1);
   max-width: 100%;
   min-width: 0;
-  padding-left: var(--sp-2);
   border: 1px solid var(--line);
   border-radius: var(--radius-sm);
   background: var(--bg-raised);
@@ -49,11 +46,40 @@
   font-size: var(--fs-sm);
 }
 
-.agent__file-name {
+.agent__file {
+  min-height: var(--agent-waiting-side);
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  padding-left: var(--sp-2);
+}
+
+.agent__file-name,
+.agent__said-file {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* The files of a sent message: their plates at the message's side of the conversation, above its words. */
+.agent__said-files {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--sp-1);
+  min-width: 0;
+  margin-bottom: var(--sp-1);
+}
+
+.agent__said-file {
+  padding: 0 var(--sp-2);
+}
+
+/* Under a row of names that is wider than the words, the bubble keeps the width of its words, at the message's side. */
+.agent__said:has(> .agent__said-files) > .agent__said-text {
+  width: fit-content;
+  margin-inline-start: auto;
 }
 
 .agent__file > .k-iconbtn {

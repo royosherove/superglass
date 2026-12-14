@@ -45,6 +45,8 @@ export interface ChatTurn {
   message: string
   /** The pictures the message came with, in order, where it had some. */
   pictures?: TurnPicture[]
+  /** The names of the files the message went with, where it had some: names alone, never where a file lies. */
+  fileNames?: readonly string[]
   /**
    * The stretches of the message that the app wrote into the message box: named again when the message is asked
    * again. Only a turn this page sent holds them: of one that came back from the server nobody knows them any more.
@@ -176,12 +178,13 @@ export function workingTurn(chat: Chat | null | undefined): ChatTurn | undefined
  * with the message, each with its bytes; the turns before it let the bytes of theirs go, so that a chat holds one
  * message's pictures however long it is. `suggested`: the stretches of the message that the app wrote.
  */
-export function beginTurn(chat: Chat, message: string, now: number, harness: string | null = null, model: string | null = null, effort: string | null = null, pictures: readonly TurnPicture[] = [], suggested: readonly string[] = []): Chat {
+export function beginTurn(chat: Chat, message: string, now: number, harness: string | null = null, model: string | null = null, effort: string | null = null, pictures: readonly TurnPicture[] = [], suggested: readonly string[] = [], fileNames: readonly string[] = []): Chat {
   const turn: ChatTurn = {
     key: nextKey(),
     id: null,
     message,
     ...(pictures.length > 0 ? { pictures: pictures.map(({ type, bytes, data }) => ({ type, bytes, ...(data === undefined ? {} : { data }) })) } : {}),
+    ...(fileNames.length > 0 ? { fileNames } : {}),
     suggested,
     items: [],
     status: 'sending',
@@ -418,6 +421,7 @@ export function chatFromRecord(record: AgentChatRecord, diagram: string, now: nu
       id: entry.turn,
       message: entry.message,
       ...(entry.pictures ? { pictures: entry.pictures } : {}),
+      ...(entry.fileNames ? { fileNames: entry.fileNames } : {}),
       items,
       status,
       // A stopped turn carries a reason when it was not the person who stopped it (the server was shut down).

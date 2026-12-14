@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import { request } from 'node:http'
 import { Duplex } from 'node:stream'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { SLOW_RUNNER } from '../../server/testing/slowRunner'
 import { NPM_PACKAGE } from '../../src/name.mjs'
 import { AT_MOST_MS, MOST_BYTES, REGISTRY, askLatest, boundOf, dialOptions, latestPath } from './ask'
 import type { AskParts, Dial, Latest, Why } from './ask'
@@ -159,7 +160,7 @@ describe('askLatest: whole within its bound of time', () => {
     registry.answerWith(silent)
     const caller = new AbortController()
     const asked = ask({ gone: caller.signal })
-    await vi.waitFor(() => expect(registry.got).toHaveLength(1))
+    await vi.waitFor(() => expect(registry.got).toHaveLength(1), SLOW_RUNNER)
     caller.abort()
     expect(await asked).toEqual(unknown('called-off'))
     await registry.allClosed()

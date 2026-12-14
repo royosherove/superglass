@@ -1384,9 +1384,12 @@ the rest, Esc folds it back into the shape, and several shapes can share one dia
   to an address that a request names (`server/outside.ts`: https, a host with a name that leads to a public
   address, no redirect followed, 10 MB at the most). The answer is the diagram as the validator read it, and
   the server keeps a copy of it in the workspace's folder `.linked` (`server/linkedCopies.ts`), which going
-  inside again opens with nobody asked. That copy is checked for changes, updated and stepped back by three
-  commands (`diagram.checkLinked`, `diagram.updateLinked`, `diagram.previousLinked`), which alone open the
-  doors of `src/ui/linked/check.ts`; a change is offered and never taken by itself.
+  inside again opens with no question. That copy is checked for changes, updated and stepped back by three
+  commands (`diagram.checkLinked`, `diagram.updateLinked`, `diagram.previousLinked`), which alone open three
+  doors of `src/ui/linked/check.ts`. Its fourth door, `checkBehind`, is opened by going inside alone
+  (`src/ui/linked/kept.ts`), behind the opened copy: the host is asked only where this browser keeps the
+  person's yes for the address (`src/ui/linked/standingYes.ts`; a download gives that yes and
+  `diagram.itselfLinked` switches it) and a day has gone by (`src/ui/linked/checkDue.ts`). A change is offered and never taken by itself.
 
 ### 4.11 Automation: API, CLI, MCP server, agent skill
 
@@ -2141,7 +2144,8 @@ stage ◀── the diagram's own event stream: document changes (they animate i
   works in"). `agent.addFiles` opens the browser's file chooser (`pickFiles`). `addFilesToMessage` asks the server
   once where the chosen files lie under the chat's folder (`filePlaces`: by name, size and date) and lays each
   place, joined to that folder, above the message box (the store's `files`, by the chat's key). `post` names them
-  in the turn's `files`. The page reads no byte of a chosen file and keeps no path in the browser's memory.
+  in the turn's `files`. A sent message shows the names of its files and never a path (`ChatTurn.fileNames`,
+  `SaidFiles.tsx`). The page reads no byte of a chosen file and keeps no path in the browser's memory.
 
 ### 4.17 Show only
 

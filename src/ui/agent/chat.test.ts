@@ -469,3 +469,18 @@ describe('the pictures of a message, in the chat', () => {
     expect(conversationText(chat)).toBe('You: [2 pictures] Build this architecture\n\nYou: [1 picture] And this one')
   })
 })
+
+describe('the files of a message, on its turn', () => {
+  it('a turn holds the names of the files that its message went with; a message with none has no such key', () => {
+    const sent = beginTurn(emptyChat('c1', 'checkout'), 'Draw these', 500, 'Claude Code', null, null, [], [], ['index.html', 'photo.png'])
+    expect(sent.turns[0].fileNames).toEqual(['index.html', 'photo.png'])
+    expect(Object.keys(beginTurn(emptyChat('c1', 'checkout'), 'Draw these', 500).turns[0])).not.toContain('fileNames')
+  })
+
+  it('a chat that comes back holds the names that its record says; a turn of it with none has no such key', () => {
+    const turn = { parts: [], error: null, done: true, ok: true, stopped: false }
+    const back = chatFromRecord({ chatId: 'c1', diagram: 'checkout', harness: null, running: null, turns: [{ ...turn, turn: '1', message: 'x', fileNames: ['notes.md'] }, { ...turn, turn: '2', message: 'y' }] }, 'checkout', 900)
+    expect(back.turns[0].fileNames).toEqual(['notes.md'])
+    expect(Object.keys(back.turns[1])).not.toContain('fileNames')
+  })
+})

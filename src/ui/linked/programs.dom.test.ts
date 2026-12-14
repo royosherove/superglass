@@ -12,23 +12,30 @@ import { useDoc } from '../../store/docStore'
 import { openLinkOf } from '../docTabs/linked'
 import { freshPage, settled, tabNames } from '../docTabs/testkit'
 import { useLinkedQuestion } from './ask'
+import { checkIsDue, DAY_MS } from './checkDue'
+import { setYes } from './standingYes'
 
 vi.mock('../../samples', async () => (await import('../../persistence/testing/app')).fakeSamplesModule())
+vi.mock('../../remote/workspaceFolder', () => ({ workspaceFolder: vi.fn(async () => '/home/me/diagrams') }))
 
 /**
  * THE ROADS A PROGRAM DRIVES. A Diagram shape that links to an address of the web is asked about at a person's
  * own press alone (./goInside.ts). Everything else that goes into diagrams calls `openDiagramOf` or stands on
  * it: a view action of a program (the MCP tool sends that one), showing a diagram by its id, the way to a
  * diagram that a film, a run and a reload walk. On each of them such a shape opens nothing, asks nothing and
- * sends nothing.
+ * sends nothing, also where the person said yes to checks of its address and a check is due.
  */
+
+const ADDRESS = 'https://diagrams.example/team/payments.superglass.json'
 
 const asked = vi.fn()
 const fetched = vi.fn()
 let toasts: ReturnType<typeof recordToasts>
 
-beforeEach(() => {
+beforeEach(async () => {
   freshPage()
+  // The person said yes to checks of the address two days ago: a press to go inside would send one now.
+  await setYes(ADDRESS, true, Date.now() - 2 * DAY_MS)
   toasts = recordToasts()
   asked.mockClear()
   fetched.mockClear()
@@ -37,7 +44,7 @@ beforeEach(() => {
   linksAreFollowedBy(openLinkOf)
   addressesAreAskedBy(asked)
   const doc = createDocument('Home')
-  doc.nodes.sheet = { ...createNode({ layerId: doc.layers[0].id, id: 'sheet', concept: LINKED_DIAGRAM_CONCEPT }), linkedDiagram: 'https://diagrams.example/team/payments.superglass.json' }
+  doc.nodes.sheet = { ...createNode({ layerId: doc.layers[0].id, id: 'sheet', concept: LINKED_DIAGRAM_CONCEPT }), linkedDiagram: ADDRESS }
   useDoc.getState().setDocument(doc)
 })
 
@@ -59,6 +66,10 @@ async function nothingHappened(tabsBefore: string[]): Promise<void> {
 }
 
 describe('a Diagram shape that links to an address of the web, on the roads a program drives', () => {
+  it('has a check of its address due at every row here: the yes stands and its day has gone by', async () => {
+    expect(await checkIsDue(ADDRESS, Date.now())).toBe(true)
+    expect(fetched).not.toHaveBeenCalled()
+  })
   it('going into it, as whoever makes a diagram inside a shape does: nothing', async () => {
     const before = tabNames()
     expect(await openDiagramOf('sheet')).toBe(false)

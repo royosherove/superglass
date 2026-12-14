@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { startServer } from '../../server'
+import { answerOr, SLOW_RUNNER } from '../../server/testing/slowRunner'
 import { variableNames, variableWritten } from '../../src/api/variables.mjs'
 import { NPM_PACKAGE, TECH } from '../../src/name.mjs'
 import { EXIT } from '../errors'
@@ -95,7 +96,7 @@ describe('the look for a newer release of a server that serve starts', () => {
     expect('ask' in check).toBe(true)
     const server = await startServer({ dir: path.join(root, 'asks'), port: 0, watch: false, appDir: path.join(root, 'no-app'), agents: false, updateCheck: { ...check, ...minuteOver() } })
     try {
-      await vi.waitFor(async () => expect(await (await fetch(`${server.url}/api/update`)).json()).toMatchObject({ check: 'on', state: 'newer', latest: '9999.0.0', line: `npm install -g ${NPM_PACKAGE}@9999.0.0` }))
+      await vi.waitFor(async () => expect(await (await fetch(`${server.url}/api/update`)).json()).toMatchObject({ check: 'on', state: 'newer', latest: '9999.0.0', line: `npm install -g ${NPM_PACKAGE}@9999.0.0` }), SLOW_RUNNER)
       expect(registry.got).toHaveLength(1)
       await checkForNewer({ io: { env: {}, err: () => undefined, registry: whom }, json: true, copy: { version: packageVersion(), installed: 'global', root } })
       expect(registry.got[0]).toEqual(registry.got[1])
@@ -112,7 +113,7 @@ describe('the look for a newer release of a server that serve starts', () => {
     // The host is a value of the row: its server listens on 127.0.0.1.
     const server = await startServer({ dir: path.join(root, 'here'), port: 0, watch: false, appDir: path.join(root, 'no-app'), agents: false, updateCheck: { ...check, ...minuteOver() } })
     try {
-      await vi.waitFor(async () => expect(await (await fetch(`${server.url}/api/update`)).json()).toMatchObject({ check: 'on', state: 'newer', latest: '9999.0.0' }))
+      await vi.waitFor(async () => expect(await (await fetch(`${server.url}/api/update`)).json()).toMatchObject({ check: 'on', state: 'newer', latest: '9999.0.0' }), SLOW_RUNNER)
       expect(registry.got).toHaveLength(1)
     } finally {
       await server.close()
@@ -220,7 +221,7 @@ describe('a server in the foreground', () => {
     const { served, up } = serving()
     await up
     process.emit('SIGHUP', 'SIGHUP')
-    const ended = await Promise.race([served, new Promise((resolve) => setTimeout(() => resolve('still serving after three seconds'), 3000))])
+    const ended = await answerOr(served, 'still serving')
     // A server that did not hear it is ended the way it does hear, so that nothing of this case is left running.
     process.emit('SIGINT', 'SIGINT')
     await served

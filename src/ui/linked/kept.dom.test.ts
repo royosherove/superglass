@@ -6,12 +6,15 @@ import { diagram, recordToasts } from '../../persistence/testing/app'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { mayAskServer } from '../agent/agent'
+import { MAX_TABS } from '../../docTabs/tabs'
 import { landNext } from '../docTabs/openTabs'
 import { bringToFront } from '../docTabs/swap'
 import { freshPage, keyOf, open, tabNames } from '../docTabs/testkit'
 import { useLinkedQuestion } from './ask'
+import { DAY_MS } from './checkDue'
 import { goKept } from './kept'
 import { useMetCopies } from './opened'
+import { setYes } from './standingYes'
 import { ANSWER_IS_NO_DIAGRAM } from './words'
 
 vi.mock('../../samples', async () => (await import('../../persistence/testing/app')).fakeSamplesModule())
@@ -53,6 +56,7 @@ beforeEach(() => {
   vi.mocked(mayAskServer).mockReturnValue(true)
   useMetCopies.setState({ met: {} })
   localStorage.removeItem('superglass.linked.yes.v1')
+  localStorage.removeItem('superglass.linked.checks.v1')
   cameFrom = useDoc.getState().doc.name
 })
 
@@ -228,5 +232,80 @@ describe('what else may come of asking for the kept copy', () => {
     await first
     expect(tabNames()).toEqual([cameFrom, 'Payments*'])
     expect(toasts.messages()).toHaveLength(1)
+  })
+})
+
+describe('going inside a Diagram shape whose kept copy the person said yes to checking', () => {
+  const MINUTE = 60 * 1000
+  /** The words that were said to the route, in their order. */
+  const words = (): string[] => fetched.mock.calls.map(([, init]) => (JSON.parse(init.body as string) as { do: string }).do)
+  /** Lets what the press put off behind the opened copy happen. */
+  const behind = (): Promise<void> => new Promise((done) => setTimeout(done, 0))
+
+  /** The person said yes at 14:30, and the server answers the kept copy to "open" and "no change" to "check". */
+  beforeEach(async () => {
+    await setYes(ASKED.address, true, NOW.getTime())
+    fetched.mockImplementation(async (_url, init) => {
+      const asksTheHost = (JSON.parse(init.body as string) as { do: string }).do === 'check'
+      return asksTheHost ? answered(200, { address: ASKED.address, host: ASKED.host, card: CARD, found: 'same' }) : kept('Payments')
+    })
+  })
+
+  it('asks no host a minute short of a day after the yes: the press sends "open" alone', async () => {
+    vi.setSystemTime(NOW.getTime() + DAY_MS - MINUTE)
+    await goKept(ASKED)
+    await behind()
+    expect(words()).toEqual(['open'])
+  })
+
+  it('sends one "check" behind the copy that opened, a day after the yes, and says nothing of it where nothing changed', async () => {
+    vi.setSystemTime(NOW.getTime() + DAY_MS)
+    await goKept(ASKED)
+    await behind()
+    expect(words()).toEqual(['open', 'check'])
+    expect(tabNames()).toEqual([cameFrom, 'Payments*'])
+    expect(toasts.messages()).toHaveLength(1)
+    expect(toasts.messages()[0]).toMatch(/^Kept in this workspace, /)
+  })
+
+  it('sends no second one that day, however often the person goes inside', async () => {
+    vi.setSystemTime(NOW.getTime() + DAY_MS)
+    for (let press = 0; press < 3; press++) {
+      await goKept(ASKED)
+      await behind()
+    }
+    expect(words()).toEqual(['open', 'check', 'open', 'open'])
+  })
+
+  it('does not check a copy that did not open under a hand that began to type while the server answered', async () => {
+    vi.setSystemTime(NOW.getTime() + DAY_MS)
+    fetched.mockImplementationOnce(async () => {
+      useUI.setState({ editing: { type: 'node', id: 'any' } })
+      return kept('Payments')
+    })
+    await goKept(ASKED)
+    await behind()
+    expect(words()).toEqual(['open'])
+  })
+
+  it('does not check a copy for which no tab can be made', async () => {
+    vi.setSystemTime(NOW.getTime() + DAY_MS)
+    for (let n = tabNames().length + 1; n <= MAX_TABS; n++) {
+      landNext('tab')
+      open(diagram(`Diagram ${n}`))
+    }
+    await goKept(ASKED)
+    await behind()
+    expect(words()).toEqual(['open'])
+  })
+
+  it('asks no host where the browser remembers the download of the copy from before and no yes to checks', async () => {
+    await setYes(ASKED.address, false, NOW.getTime())
+    localStorage.setItem('superglass.linked.yes.v1', JSON.stringify({ '/home/me/diagrams': { [ASKED.address]: Date.parse(CARD.fetched) } }))
+    vi.setSystemTime(NOW.getTime() + 400 * DAY_MS)
+    await goKept(ASKED)
+    await behind()
+    expect(words()).toEqual(['open'])
+    expect(useMetCopies.getState().met[ASKED.address]?.own).toBe(true)
   })
 })

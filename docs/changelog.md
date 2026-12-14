@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- In the Agent tab a message you sent shows the names of the files it went with. While the app looks for the
+  files you added, press Esc or the x beside the line to stop.
+- A Diagram shape that links to a web address now checks for changes by itself: when you go inside it,
+  Superglass asks the host whether the diagram has changed, once a day at the most, and tells you if it has.
+  A changed diagram is kept beside your copy until you update it. The question before the download says
+  so. To switch it on or off for an address, choose Check the linked diagram when I go inside in the
+  shape's menu or in the list of commands: press Ctrl+K (Cmd+K on a Mac) and type its name.
 - A drawing made with `superglass new --from-open-factory <folder>` keeps the files of the folder.
   `superglass export <diagram> --what open-factory --dry-run` lists them. A folder in which a file looks like it
   holds a secret is not drawn: the answer names the file and the line.

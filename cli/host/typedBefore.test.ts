@@ -5,6 +5,7 @@ import { PassThrough } from 'node:stream'
 import { setTimeout as wait } from 'node:timers/promises'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import type { RunningServer } from '../../server'
+import { answerOr } from '../../server/testing/slowRunner'
 import { TECH } from '../../src/name.mjs'
 import { ANSWER_SOONEST_MS } from '../ask'
 import { settingsFile } from './saidNo'
@@ -58,8 +59,8 @@ async function person(): Promise<string> {
   return own
 }
 
-/** The question stands and its answer is waited for: the terminal was turned back twice. A row never waits longer than two seconds for that. */
-const asked = (terminal: ReturnType<typeof terminalHolding>): Promise<unknown> => Promise.race([terminal.turnedBack(2), wait(2000)])
+/** The question stands and its answer is waited for: the terminal was turned back twice. A row waits for that no longer than a test waits for another process. */
+const asked = (terminal: ReturnType<typeof terminalHolding>): Promise<unknown> => answerOr(terminal.turnedBack(2), undefined)
 
 const start = (own: string): ReturnType<typeof arch3d> => arch3d(own, ['start', '--dir', dir], { env: { SUPERGLASS_PORT: String(server.port) }, terminal: true })
 const declined = async (own: string): Promise<unknown> => JSON.parse(await readFile(settingsFile(homeOf(own)), 'utf8'))

@@ -111,7 +111,9 @@ describe('a browser that has never run the app (2.11)', () => {
     // The example stands there while the workspace diagram is fetched.
     expect(page.where()).toMatchObject({ name: 'Agent platform 2027', mode: '2d' })
     await vi.waitFor(() => expect(page.where().name).toBe('A workspace diagram'), { timeout: 20_000, interval: 20 })
-    expect(asked.slice(0, 2)).toEqual(['GET /api/health', 'GET /api/diagrams/checker'])
+    // The page asks its server who it is before anything else (more than one part of the app asks; each is the quiet question), then for the diagram.
+    expect(asked[0]).toBe('GET /api/health')
+    expect(asked.find((request) => request !== 'GET /api/health')).toBe('GET /api/diagrams/checker')
     expect(page.where()).toMatchObject({ mode: '2d', app: 'factory', view: 'build' })
     expect(page.modes).toEqual(['2d'])
   })

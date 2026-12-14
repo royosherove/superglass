@@ -21,6 +21,7 @@ import { moveToLayer } from '../../ui/inspector/edits'
 import { isChecking } from '../../ui/linked/asking'
 import { inPlace, useMetCopies } from '../../ui/linked/opened'
 import { pressedFor } from '../../ui/linked/rowPress'
+import { yesStands } from '../../ui/linked/standingYes'
 import { COPY_ROWS } from '../../ui/linked/words'
 import { WORK_MARK } from '../../ui/workMark/ids'
 import { breakpointRows, clearAllRows } from '../../ui/breakpoints/menuRows'
@@ -117,20 +118,22 @@ const SIMILAR: ReadonlyArray<{ by: SimilarBy; label: string }> = [
 
 /**
  * The entries about the copy that the workspace keeps of the diagram a Diagram shape links to by a web address:
- * whether it has changed online, and, where the page knows of them, the changed diagram and the copy before the
- * last update. Each runs its command, which nothing but a person's press runs.
+ * whether it has changed online, whether the app checks that by itself when the person goes inside the shape
+ * (ticked while it does), and, where the page knows of them, the changed diagram and the copy before the last
+ * update. Each runs its command, which nothing but a person's press runs.
  */
 function copyRows(node: NodeItem, at: Point): MenuItem[] {
   const asked = addressLinkedBy(node)
   if (!asked) return []
   const met = useMetCopies.getState().met[asked.address]
   // A row names the host of the address it was worded for, and hands that address to its command at the press.
-  const row = (id: string, label: string): MenuItem => {
-    const made = command(id, label, at)
+  const row = (id: string, label: string, extra?: Partial<MenuActionItem>): MenuItem => {
+    const made = command(id, label, at, extra)
     return { ...made, onSelect: (click) => pressedFor(asked.address, () => made.onSelect?.(click)) }
   }
   return [
     row('diagram.checkLinked', isChecking(asked.address) ? COPY_ROWS.stop(asked.host) : COPY_ROWS.check(asked.host)),
+    row('diagram.itselfLinked', COPY_ROWS.itself(asked.host), { checked: yesStands(asked.address) }),
     ...(met?.changed ? [row('diagram.updateLinked', COPY_ROWS.update(asked.host))] : []),
     ...(met?.previous ? [row('diagram.previousLinked', COPY_ROWS.previous(asked.host, inPlace(met)))] : []),
   ]

@@ -200,7 +200,8 @@ diagrams) and the drawings you have not saved to the workspace. A copy of a link
 is such a drawing. The storage also keeps which linked diagrams you had downloaded yourself, by workspace
 folder and address, so that the app can say of a kept copy whether it is your own download: the folder's
 path and each address whole, with its query, as plain text, for the 200 addresses of a folder and the 20
-folders that were written last.
+folders that were written last. In the same way and within the same bound it keeps for which linked
+diagrams the app checks for changes by itself, and when it last asked, by workspace folder and address.
 
 **Your agent's own folder.** The agent program keeps its own record of each chat (Claude Code: under
 `~/.claude/projects/`). Superglass does not write it, and deleting a chat in the app does not remove it.
@@ -327,7 +328,13 @@ folder is yours alone.
   date of change): a host can tell by that that the same copy asks again. It sends them only of a copy
   that this running server downloaded itself. Of a copy that came with the workspace, or that an earlier
   run of the server kept, it tells the host nothing: it downloads the whole file and holds it against the
-  copy. An address whose check was answered is not asked again within the minute while the copy is the one
+  copy. After your yes to a download, or once you switch it on for a kept copy with the command below,
+  the page also has the server ask that address in the same way when you yourself go inside a shape that
+  links to it, once in 24 hours at the most. The host learns by it that the diagram
+  is being opened, when, and from which network address, and, of a copy that this running server
+  downloaded itself, what the host said of its version. Nothing is asked when a diagram is opened, drawn
+  or changed, by a clock or by a program. “Check the linked diagram when I go inside”, in the list of
+  commands or in the shape's menu, switches it on and off for an address. An address whose check was answered is not asked again within the minute while the copy is the one
   that was checked (a check whose asker went away, or that failed by the server's own trouble, may go out
   again sooner), and never more than 6 requests a minute and 60 an hour leave the server for linked diagrams.
   A file that has changed is kept beside the copy and offered: the copy is yours

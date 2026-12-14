@@ -484,9 +484,11 @@ sees the diagram and no files.
   message…", or press Ctrl+K (Cmd+K on a Mac), type "add files" and press Enter. The browser's file chooser opens:
   choose up to 8 files that are in the folder of the field Folder, or in a folder inside it. The server looks for
   each file in that folder by its name, size and date, and each file it finds stands above the message box as a
-  chip: the file's name and an x that takes it off. Rest the pointer on a chip to see where the file is. Type what
-  the agent should do with the files and press Enter: the message goes with the paths of the files, the chips are
-  gone, and the agent is told where each file is and reads it itself. The page reads a file's name, size and date,
+  chip: the file's name and an x that takes it off. Rest the pointer on a chip to see where the file is. While the
+  server looks, a line above the message box says so: press its x, or Esc in the message box, to stop looking.
+  Type what the agent should do with the files and press Enter: the message goes with the paths of the files, the
+  chips are gone, and the agent is told where each file is and reads it itself. In the conversation the message
+  shows the names of the files it went with, above its words. The page reads a file's name, size and date,
   and nothing of what the file holds. A file that is not added says why in one sentence above the box: "… is not in
   the folder of this chat. Choose the folder it is in, then add it again."; "… was not found in what the server
   could search of the folder."; "A message takes 8 files: 1 more was not added."; and, for a file whose name reads
@@ -2062,7 +2064,10 @@ that are not served from this machine. On top of that:
   names and goes 8 folders deep; set the field Folder to a folder nearer the file. **"A message takes 8 files…"**:
   send these, then add the others to your next message. **"This server cannot look for files: it is older than this
   page…"**: stop the server and start it again. **"These files need a folder…"** at Enter: the field Folder was
-  emptied while files waited; choose the folder again, or take the files off.
+  emptied while files waited; choose the folder again, or take the files off. **"This message went with files.
+  Choose the folder they are in, then try again."** after "Try again" or "Ask again": the field Folder is empty;
+  choose the folder, then press the button again. **"This page no longer holds the files of this message…"**: the
+  page was loaded again after the message was sent; add the files and send the message again.
 - **"The Superglass tools for the agent have not been built"**: run `npm run build`, then start the server again.
 - **"The agent was stopped: it took longer than …"**: ask for less in one message, or raise `limits.turnSeconds`
   in `agent.json`.

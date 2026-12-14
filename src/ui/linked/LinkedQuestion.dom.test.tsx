@@ -107,6 +107,7 @@ beforeEach(() => {
   vi.useFakeTimers()
   vi.setSystemTime(NOW)
   localStorage.removeItem('superglass.linked.yes.v1')
+  localStorage.removeItem('superglass.linked.checks.v1')
   sent = []
   answer = undefined
   waiting = []
@@ -142,6 +143,18 @@ describe('the question before a linked diagram is downloaded', () => {
     ask()
     expect(dialog()!.querySelector('.k-dialog__title')!.textContent).toBe('Download a linked diagram?')
     expect(part('does')!.textContent).toBe(QUESTION.does)
+  })
+
+  it('says under that, before the yes, what going inside a shape that links to this address does from then on and what switches it off', () => {
+    ask()
+    expect(part('later')!.textContent).toBe(QUESTION.later)
+    expect(part('later')!.textContent).toContain('A changed diagram is downloaded and kept beside your copy, which stays as it is until you update it.')
+    expect(part('does')!.compareDocumentPosition(part('later')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it('says the same of an address that a host named', () => {
+    act(() => askAbout(ASKED, true))
+    expect(part('later')!.textContent).toBe(QUESTION.later)
   })
 
   it('shows the host alone on a line of its own, whole to its last label however long it is, and the whole address', () => {
@@ -320,7 +333,18 @@ describe('a diagram that came', () => {
     press(yes()!)
     await settle()
     expect(localStorage.getItem('superglass.linked.yes.v1')).toBeNull()
+    expect(localStorage.getItem('superglass.linked.checks.v1')).toBeNull()
     expect(toasts.messages()).toEqual([line])
+  })
+
+  it('gives the yes to checks of that address with the download, from that moment: the question said so', async () => {
+    answer = () => answered(201, served('Payments', 'linked.d_trusted1'))
+    ask()
+    wait()
+    press(yes()!)
+    await settle()
+    expect(JSON.parse(localStorage.getItem('superglass.linked.checks.v1')!)).toEqual({ '/home/me/diagrams': { [ASKED.address]: Date.now() } })
+    expect(sent.map(({ init }) => (JSON.parse(init.body as string) as { do: string }).do)).toEqual(['fetch'])
   })
 
   it('starts out with nothing to save: the workspace keeps it', async () => {

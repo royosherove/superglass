@@ -8,6 +8,7 @@ import { checkByPress, takePrevious, takeUpdate } from '../../ui/linked/check'
 import { idForCopy, useMetCopies } from '../../ui/linked/opened'
 import type { MetCopy } from '../../ui/linked/opened'
 import { pressedFor } from '../../ui/linked/rowPress'
+import { setYes } from '../../ui/linked/standingYes'
 import { COPY_COMMANDS } from '../../ui/linked/words'
 import { commandHint, commandUnavailable } from '../meta'
 import { paletteRows } from '../palette/model'
@@ -20,17 +21,21 @@ vi.mock('../../export', async () => (await import('./standIns')).exportStandIn()
 vi.mock('../../persistence', async () => (await import('./standIns')).persistenceStandIn())
 vi.mock('../../scene/interaction', async () => (await import('./standIns')).interactionStandIn())
 vi.mock('../../ui/linked/check', () => ({ checkByPress: vi.fn(async () => undefined), takeUpdate: vi.fn(async () => undefined), takePrevious: vi.fn(async () => undefined) }))
+vi.mock('../../remote/workspaceFolder', () => ({ workspaceFolder: vi.fn(async () => '/home/me/diagrams') }))
 
 /**
- * The three commands about the copy that the workspace keeps of a linked diagram: checking its address for
- * changes, taking the changed diagram, and going back to the copy before it. They speak of the address that the
- * selected Diagram shape links to, or of the kept copy that stands in front.
+ * The four commands about the copy that the workspace keeps of a linked diagram: checking its address for
+ * changes, taking the changed diagram, going back to the copy before it, and switching whether the app checks
+ * by itself when the person goes inside. They speak of the address that the selected Diagram shape links to, or
+ * of the kept copy that stands in front.
  */
 
 const ASKED = { address: 'https://diagrams.example/team/payments.superglass.json', host: 'diagrams.example' }
 const CHECK = 'diagram.checkLinked'
 const UPDATE = 'diagram.updateLinked'
 const PREVIOUS = 'diagram.previousLinked'
+const ITSELF = 'diagram.itselfLinked'
+const CHECKS_KEPT = 'superglass.linked.checks.v1'
 const MET: MetCopy = { name: 'Payments', fetched: 1_780_000_000_000, own: true, here: false, changed: false, previous: false }
 
 const enabled = (id: string): boolean => isEnabled(getCommand(id)!)
@@ -51,12 +56,13 @@ beforeAll(() => registerAllCommands())
 beforeEach(() => {
   resetApp()
   useMetCopies.setState({ met: {} })
+  localStorage.removeItem(CHECKS_KEPT)
   for (const door of [checkByPress, takeUpdate, takePrevious]) vi.mocked(door).mockClear()
 })
 
 describe('the commands about the kept copy of a linked diagram', () => {
   it('are titled as the app’s sentences name them', () => {
-    expect([CHECK, UPDATE, PREVIOUS].map((id) => getCommand(id)!.title)).toEqual([COPY_COMMANDS.check, COPY_COMMANDS.update, COPY_COMMANDS.previous])
+    expect([CHECK, UPDATE, PREVIOUS, ITSELF].map((id) => getCommand(id)!.title)).toEqual([COPY_COMMANDS.check, COPY_COMMANDS.update, COPY_COMMANDS.previous, COPY_COMMANDS.itself])
   })
 
   it('checks for the selected Diagram shape whose link is a web address, with that address, and says whom it asks', () => {
@@ -80,16 +86,44 @@ describe('the commands about the kept copy of a linked diagram', () => {
     ['a Diagram shape whose address is not taken', 'https://localhost/d.json'],
   ])('does nothing for %s, and says what it waits for', (_what, link) => {
     selectDiagramShape(link)
-    for (const id of [CHECK, UPDATE, PREVIOUS]) {
+    for (const id of [CHECK, UPDATE, PREVIOUS, ITSELF]) {
       expect(enabled(id)).toBe(false)
       expect(commandUnavailable(id)).toBe('Select a Diagram shape with a web address first')
       runCommand(id)
     }
     for (const door of [checkByPress, takeUpdate, takePrevious]) expect(door).not.toHaveBeenCalled()
+    expect(localStorage.getItem(CHECKS_KEPT)).toBeNull()
   })
 
   it('does nothing with no shape selected and no kept copy in front', () => {
-    for (const id of [CHECK, UPDATE, PREVIOUS]) expect(enabled(id)).toBe(false)
+    for (const id of [CHECK, UPDATE, PREVIOUS, ITSELF]) expect(enabled(id)).toBe(false)
+  })
+
+  it('switches whether the app checks by itself for the selected Diagram shape, is ticked while it does, and says the state and the host after its title', async () => {
+    selectDiagramShape(ASKED.address)
+    const ticked = (): boolean | undefined => getCommand(ITSELF)!.checked?.()
+    expect([enabled(ITSELF), ticked(), commandHint(ITSELF)]).toEqual([true, false, 'Off for this address: going inside asks diagrams.example nothing'])
+    runCommand(ITSELF)
+    await vi.waitFor(() => expect(ticked()).toBe(true))
+    expect(commandHint(ITSELF)).toBe('On for this address: going inside asks diagrams.example, once a day at the most, and keeps a changed diagram beside your copy')
+    runCommand(ITSELF)
+    await vi.waitFor(() => expect(ticked()).toBe(false))
+    for (const door of [checkByPress, takeUpdate, takePrevious]) expect(door).not.toHaveBeenCalled()
+  })
+
+  it('is ticked by what the browser keeps for that address alone, and says what it switches where nothing is selected', async () => {
+    await setYes('https://other.example/d.superglass.json', true, 1)
+    selectDiagramShape(ASKED.address)
+    expect(getCommand(ITSELF)!.checked?.()).toBe(false)
+    select([])
+    expect(commandHint(ITSELF)).toBe('Whether going inside asks the host for changes')
+  })
+
+  it('switches nothing at the press of a menu row that was worded for another address', async () => {
+    selectDiagramShape(ASKED.address)
+    pressedFor('https://other.example/d.superglass.json', () => runCommand(ITSELF))
+    await Promise.resolve()
+    expect(localStorage.getItem(CHECKS_KEPT)).toBeNull()
   })
 
   it('takes the changed diagram only where the page knows that one waits, and says what to do first where it knows of none', () => {

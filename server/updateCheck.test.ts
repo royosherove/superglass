@@ -15,6 +15,7 @@ import type { Registry } from '../cli/update/registryStandIn'
 import { NPM_PACKAGE } from '../src/name.mjs'
 import { startServer } from './app'
 import type { RunningServer } from './app'
+import { SLOW_RUNNER } from './testing/slowRunner'
 import { standInServer } from './testing/standInServer'
 import { newerRelease } from './updateCheck'
 import type { Asked, UpdateCheck } from './updateCheck'
@@ -421,7 +422,7 @@ describe('GET /api/update', () => {
     const server = await serving({ ask: (gone) => askLatest({ address: registry.address, dial: registry.dial, gone }), registry: `127.0.0.1:${registry.port}`, installed, now, wait })
     expect(registry.got).toHaveLength(0)
     minute()
-    await vi.waitFor(async () => expect(await said(server)).toMatchObject({ state: 'newer' }))
+    await vi.waitFor(async () => expect(await said(server)).toMatchObject({ state: 'newer' }), SLOW_RUNNER)
     return server
   }
 

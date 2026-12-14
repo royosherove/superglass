@@ -15,6 +15,7 @@ import { goInsideByPress } from '../../ui/linked/goInside'
 import { goKept } from '../../ui/linked/kept'
 import { copyInFront, inPlace, useMetCopies } from '../../ui/linked/opened'
 import { pressIsFor } from '../../ui/linked/rowPress'
+import { switchYes, yesStands } from '../../ui/linked/standingYes'
 import type { MetCopy } from '../../ui/linked/opened'
 import { COPY_COMMANDS, previousHint } from '../../ui/linked/words'
 import { NAME_ROOM_ALONE, shortName } from '../../ui/phases/words'
@@ -70,6 +71,12 @@ async function open(): Promise<void> {
  */
 function copyAddress(): LinkAddress | undefined {
   return addressLinkedBy(onlySelectedNode() ?? undefined) ?? copyInFront()
+}
+
+/** Whether the app checks that address by itself when the person goes inside its shape: they said yes to it in this browser. */
+function checksItself(): boolean {
+  const asked = copyAddress()
+  return asked !== undefined && yesStands(asked.address)
 }
 
 /** What the page has met of the copy that the workspace keeps of that address. */
@@ -341,6 +348,24 @@ export function diagramCommands(): CommandDef[] {
       meta: {
         hint: () => previousHint(inPlace(copyMet())),
         unavailable: () => (copyAddress() ? 'No copy from before an update is known of it' : NEEDS_ADDRESS),
+      },
+    },
+    {
+      // The yes to checks that the app makes by itself is this browser's to keep: switching it asks no host.
+      id: 'diagram.itselfLinked',
+      title: COPY_COMMANDS.itself,
+      group: 'View',
+      run: aboutCopy(switchYes),
+      enabled: () => copyAddress() !== undefined,
+      checked: checksItself,
+      meta: {
+        hint: () => {
+          const host = copyAddress()?.host
+          if (host === undefined) return 'Whether going inside asks the host for changes'
+          if (!checksItself()) return `Off for this address: going inside asks ${host} nothing`
+          return `On for this address: going inside asks ${host}, once a day at the most, and keeps a changed diagram beside your copy`
+        },
+        unavailable: NEEDS_ADDRESS,
       },
     },
     ...SIMILAR.map(similarCommand),

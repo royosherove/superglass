@@ -78,6 +78,7 @@ const WAYS: AgentWayTable['ways'] = {
   'diagram.checkLinked': { person: 'sends' },
   'diagram.updateLinked': { person: 'sends' },
   'diagram.previousLinked': { person: 'sends' },
+  'diagram.itselfLinked': { person: 'hand' },
   'diagram.applySimilar.type': { op: 'linkSubDiagram' },
   'diagram.applySimilar.shape': { op: 'linkSubDiagram' },
   'diagram.applySimilar.text': { op: 'linkSubDiagram' },

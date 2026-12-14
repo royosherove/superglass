@@ -3,8 +3,8 @@ import { closeSync, constants, openSync } from 'node:fs'
 import { appendFile, link, lstat, mkdir, mkdtemp, readdir, readFile, readlink, rename, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { setTimeout as wait } from 'node:timers/promises'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { answerOr } from '../server/testing/slowRunner'
 import { variableWritten } from '../src/api/variables.mjs'
 import { NPM_PACKAGE, TECH } from '../src/name.mjs'
 import { EXIT } from './errors'
@@ -354,8 +354,8 @@ function someoneWaitedAt(pipe: string): boolean {
   }
 }
 
-/** What is answered, or `hangs` where no answer has come within two seconds. */
-const within = <T>(answer: Promise<T>): Promise<T | 'hangs'> => Promise.race([answer, wait(2000).then(() => 'hangs' as const)])
+/** What is answered, or `hangs` where no answer has come in time. */
+const within = <T>(answer: Promise<T>): Promise<T | 'hangs'> => answerOr(answer, 'hangs')
 
 describe('the look opens nothing but a plain file of at most 1 MiB', () => {
   const source = skillDir()

@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { FILES_A_MESSAGE } from '../../api/chatFiles'
 import { AgentApiError } from '../../remote/agent'
 import type { AgentHarnessList, FilePlace, FilePlacesAnswer, FileToFind } from '../../remote/agent'
@@ -87,6 +87,23 @@ describe('files chosen for the next message', () => {
     await part.add()
     expect([part.state().files.checkout, part.state().fileTrouble.checkout]).toEqual([undefined, notInSearched(['a.md'])])
     expect(found(FOLDER, [{ name: 'a.md', size: 1, modified: 1 }, { name: 'b.md', size: 1, modified: 1 }], [NOT_SEARCHED, NOT_THERE], 3).said).toBe(notInFolder(['b.md']))
+  })
+
+  it('a place that names another file, a folder, a dot or nothing gets no chip: the file is said as not found in what the server could search', async () => {
+    const asked = ['a.md', 'b.md', 'c.md', 'd.md', 'e.md'].map((name) => chosen(name))
+    const lying = await asking(asked, { search: 'done', files: [at('deep/.env'), at('docs/'), at('.'), at('sub/d.md'), at('e.md/')] })
+    await lying.add()
+    expect([lying.state().files.checkout, lying.state().fileTrouble.checkout]).toEqual([[`${FOLDER}/sub/d.md`], notInSearched(['a.md', 'b.md', 'c.md', 'e.md'])])
+  })
+
+  it('a place is the chosen file where its last name is the same letters in the other form, and where a backslash is a letter of the name', async () => {
+    // "é" as one sign (U+00E9) and as a letter with its accent (U+0065 U+0301).
+    const [one, two] = [String.fromCharCode(0xe9), String.fromCharCode(0x65, 0x301)]
+    const spelled = await asking([chosen(`caf${one}.md`), chosen('report\\notes.md')], { search: 'done', files: [at(`menu/caf${two}.md`), at('docs/report\\notes.md')] })
+    await spelled.add()
+    expect([spelled.state().files.checkout, spelled.state().fileTrouble.checkout]).toEqual([[`${FOLDER}/menu/caf${two}.md`, `${FOLDER}/docs/report\\notes.md`], undefined])
+    expect(found('C:\\code\\shop', [{ name: 'notes.md', size: 1, modified: 1 }], [at('docs\\notes.md')], 0).paths).toEqual(['C:\\code\\shop/docs\\notes.md'])
+    expect(found(FOLDER, [{ name: 'notes.md', size: 1, modified: 1 }], [at('report\\notes.md')], 0)).toEqual({ paths: [], said: notInSearched(['notes.md']) })
   })
 
   it('a message takes eight: no more are asked for than it has room for, and what is over says so', async () => {
@@ -177,5 +194,41 @@ describe('where no chooser opens', () => {
     const { add, seen, state } = await asking([])
     await add()
     expect([seen.chooser, seen.searches, seen.said, state().fileTrouble.checkout]).toEqual([1, [], [], undefined])
+  })
+})
+
+describe('a search that is given up before the server answers', () => {
+  /** An asking whose search answers when the case lets it. */
+  async function held(files: File[]) {
+    const world = await asking(files)
+    const answers: Array<(answer: FilePlacesAnswer) => void> = []
+    world.parts.find = () => new Promise((resolve) => void answers.push(resolve))
+    const looking = () => vi.waitFor(() => expect(world.state().lookingForFiles.checkout).toBe(1))
+    return { ...world, answers, looking }
+  }
+
+  it('lays no chip and no sentence when its answer comes, and leaves the keyboard where it is', async () => {
+    const { add, agent, answers, looking, seen, state } = await held([chosen('a.md'), chosen('b.md')])
+    const adding = add()
+    await looking()
+    agent.giveUpFiles()
+    answers[0]({ search: 'done', files: [at('a.md'), NOT_THERE] })
+    await adding
+    expect([state().files.checkout, state().fileTrouble.checkout, state().lookingForFiles.checkout, seen.toBox]).toEqual([undefined, undefined, undefined, 0])
+  })
+
+  it('given up, files added again, the first answer comes: the mark of the second search stands, and its files are laid when it answers', async () => {
+    const { add, agent, answers, looking, state } = await held([chosen('a.md')])
+    const first = add()
+    await looking()
+    agent.giveUpFiles()
+    const second = add()
+    await looking()
+    answers[0]({ search: 'done', files: [at('old/a.md')] })
+    await first
+    expect([state().files.checkout, state().lookingForFiles.checkout]).toEqual([undefined, 1])
+    answers[1]({ search: 'done', files: [at('a.md')] })
+    await second
+    expect([state().files.checkout, state().lookingForFiles.checkout]).toEqual([[`${FOLDER}/a.md`], undefined])
   })
 })

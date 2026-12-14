@@ -11,7 +11,7 @@ import { PicturesAbove } from './PicturesAbove'
 import { ViewSuggestions } from './States'
 import { TUTORIAL_CHAT } from './store'
 import { TutorialAsks } from './TutorialChat'
-import { LOOKING_FOR_FILES, NO_PICTURES_HERE, readingPictures, sayWhatToDo, sayWhatToDoWithFiles, takeOffToSend } from './words'
+import { ESC_STOPS_LOOKING, NO_PICTURES_HERE, readingPictures, sayWhatToDo, sayWhatToDoWithFiles, takeOffToSend } from './words'
 import { heardOnAButton } from './wordsIntoBox'
 import { FaultLine, HeardLine, MicButton } from '../voice/MicButton'
 import { useTalking } from '../voice/useTalking'
@@ -28,7 +28,8 @@ export interface ComposerProps {
 
 /**
  * The message box at the foot of the chat. Enter sends and Shift+Enter makes a new line; the box grows with
- * the text. While the agent works the button is Stop, and Esc in the box stops it too. Under the box, in the AI
+ * the text. While the agent works the button is Stop, and Esc in the box stops it too; while the server looks for
+ * files that were added and no agent works, Esc in the box gives that search up. Under the box, in the AI
  * factory interface, is what the open view offers to ask (12.4); not while the agent works. A chat about a
  * tutorial offers its own three things to ask there, in both interfaces, and says under the box that Esc goes
  * back to the drawing: a task's key that is typed into the box does no task. Beside Send, in a chat about a
@@ -50,7 +51,7 @@ export function Composer({ diagram, tutorial = false, working, blocked }: Compos
   const waiting = useAgent((s) => s.pictures[diagram]?.length ?? 0)
   const reading = useAgent((s) => s.readingPictures[diagram] ?? 0)
   const files = useAgent((s) => s.files[diagram]?.length ?? 0)
-  const looking = useAgent((s) => s.lookingForFiles[diagram] === true)
+  const looking = useAgent((s) => s.lookingForFiles[diagram] !== undefined)
   // Pictures that wait for a server that takes none any more (an older one was started behind this page): the
   // message would be refused, so it is not sent, and neither Send nor the voice says of it that it went.
   const notTaken = useAgent((s) => !s.takesPictures) && waiting > 0
@@ -78,7 +79,8 @@ export function Composer({ diagram, tutorial = false, working, blocked }: Compos
   if (working) hint = tutorial ? 'The agent is working. Esc stops it.' : 'The agent is working; the diagram stays yours to edit. Esc stops it.'
   else if (blocked) hint = blocked
   else if (reading > 0) hint = readingPictures(reading)
-  else if (looking) hint = LOOKING_FOR_FILES
+  // The waiting line above the box says that the server looks (./FilesAbove.tsx): this line says the key that stops it.
+  else if (looking) hint = ESC_STOPS_LOOKING
   else if (refusing) hint = saidAbove ? takeOffToSend(waiting) : refusal
   else if (files > 0 && draft.trim() === '') hint = sayWhatToDoWithFiles(files, waiting)
   else if (waiting > 0 && draft.trim() === '') hint = sayWhatToDo(waiting)
@@ -135,11 +137,12 @@ export function Composer({ diagram, tutorial = false, working, blocked }: Compos
             e.stopPropagation()
             return
           }
-          // Esc stops a working agent; with nothing to stop the kit lets it leave the box for the stage.
-          if (working) {
+          // Esc stops a working agent, else it gives up a search for files; with neither the kit lets it leave the box for the stage.
+          if (working || looking) {
             e.preventDefault()
             e.stopPropagation()
-            stop()
+            if (working) stop()
+            else agent.giveUpFiles()
           }
         }}
       />

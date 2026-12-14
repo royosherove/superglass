@@ -2,26 +2,32 @@ import { untoast } from '../../commands/context'
 import type { LinkAddress } from '../../model/linkAddress'
 import { notify } from '../../persistence/notify'
 import { askLinked, askLinkedCheck } from '../../remote/linked'
-import type { LinkedFinding, LinkedWhy } from '../../remote/linked'
+import type { LinkedChecked, LinkedFinding, LinkedWhy } from '../../remote/linked'
 import { mayAskServer } from '../agent/agent'
 import { whyNoTab } from '../docTabs/linked'
 import { handIsBusy } from '../docTabs/swap'
 import { checkBegins, checkEnds, isChecking, stopChecking } from './asking'
+import { checkIsDue } from './checkDue'
 import { isOwnDownload } from './downloaded'
 import { showCopy } from './onStage'
 import { metCopy, noteCopy, noteGone, noteMovedOut, secondCopyHasTab, useMetCopies, whichCopy } from './opened'
 import type { WhichCopy } from './opened'
+import { checkWasSent } from './standingYes'
 import { CHANGED_UNOPENED, CHECK_SAYS, findingSays, notChangedSays, notCheckedSays, previousSays, refusalSays, updatedSays } from './words'
 
 /**
- * A PERSON'S OWN PRESS ABOUT THE COPY THAT THE WORKSPACE KEEPS OF A LINKED DIAGRAM: whether the diagram has
- * changed at its address, taking the changed one, and going back to the copy before it.
+ * THE COPY THAT THE WORKSPACE KEEPS OF A LINKED DIAGRAM: whether the diagram has changed at its address, taking
+ * the changed one, and going back to the copy before it.
  *
  * Only the check reaches a host: the server asks the address once, with what the host said of the copy's
  * version, and never downloads a change over the copy. A changed diagram waits beside the copy until the person
  * takes it, and it then opens in a tab of its own beside the old one. Each of the three is sent from here and
- * nowhere else, and each is run by its command alone (src/commands/defs/diagrams.ts), which a row of the
- * shape's own menu runs too. Nothing here runs when a diagram is opened, drawn or changed.
+ * nowhere else, and each is run by its command (src/commands/defs/diagrams.ts), which a row of the shape's own
+ * menu runs too.
+ *
+ * The check has one more door, `checkBehind`: the app makes it by itself behind a kept copy that a person's own
+ * press just opened (./kept.ts), where the person said yes to that for the address, once a day at the most
+ * (./checkDue.ts). Nothing here runs when a diagram is opened, drawn or changed, by a clock or by a program.
  */
 
 /** Whether the app's server may be asked at all; where not, the app says so and nothing is sent. */
@@ -31,10 +37,13 @@ function serverMayBeAsked(): boolean {
   return false
 }
 
-/** Notes what a check found of the copy, and says it. */
-async function found(asked: LinkAddress, finding: LinkedFinding): Promise<void> {
+/**
+ * Notes what a check found of the copy, and says it. Of a check that nobody asked for, only a change is said.
+ */
+async function found(asked: LinkAddress, finding: LinkedFinding, unasked = false): Promise<void> {
   const name = useMetCopies.getState().met[asked.address]?.name ?? finding.card.name
   noteCopy(asked.address, metCopy(name, finding.card, await isOwnDownload(asked.address, finding.card)))
+  if (unasked && finding.found === 'same') return
   // The card says whether a changed diagram waits to be taken, and that alone is offered. Where a check found a
   // change and none waits, because another hand took the file away since, the app says that and never "no change".
   if (finding.found === 'changed' && !finding.card.changed) notify(CHECK_SAYS.notKept)
@@ -42,8 +51,20 @@ async function found(asked: LinkAddress, finding: LinkedFinding): Promise<void> 
 }
 
 /**
+ * Sends one check of the address, which asks from now until it is answered or stopped. Whoever chose it, it is
+ * the day's check of an address that the app checks by itself.
+ */
+async function sendCheck(asked: LinkAddress): Promise<LinkedChecked | null> {
+  const stop = checkBegins(asked.address)
+  void checkWasSent(asked.address, Date.now())
+  const answer = await askLinkedCheck(asked.address, stop.signal)
+  checkEnds(asked.address)
+  return answer
+}
+
+/**
  * Asks the host whether the diagram at the address has changed since its copy was kept, and says what came of
- * it. While it asks, the same press stops it. Never rejects.
+ * it. While a check of the address asks, the same press stops it. Never rejects.
  */
 export async function checkByPress(asked: LinkAddress): Promise<void> {
   if (isChecking(asked.address)) {
@@ -51,16 +72,29 @@ export async function checkByPress(asked: LinkAddress): Promise<void> {
     return
   }
   if (!serverMayBeAsked()) return
-  const stop = checkBegins(asked.address)
   const asking = CHECK_SAYS.asking(asked.host)
   notify(asking)
-  const answer = await askLinkedCheck(asked.address, stop.signal)
-  checkEnds(asked.address)
+  const answer = await sendCheck(asked)
   // The asking is over, so what was said of it goes: what came of it is said in its place.
   untoast(asking)
   if (answer === null) notify(CHECK_SAYS.stopped)
   else if ('found' in answer) await found(asked, answer)
   else notify(notCheckedSays(answer, useMetCopies.getState().met[asked.address], Date.now()), 'error')
+}
+
+/**
+ * The check that the app makes by itself, behind a kept copy that a person's own press just opened. It is sent
+ * only where a check of the address is due (./checkDue.ts). A change is said as a check by a press says it;
+ * of every other answer nothing is said, because nobody asked. A person who stops it is told so. It opens
+ * nothing and takes nothing. Where it is asked for several times at once, one check is sent. Never rejects.
+ */
+export async function checkBehind(asked: LinkAddress): Promise<void> {
+  if (!(await checkIsDue(asked.address, Date.now()))) return
+  // Others may have waited for the same answer: the first of them sends, and from then on the address is asking.
+  if (isChecking(asked.address)) return
+  const answer = await sendCheck(asked)
+  if (answer === null) notify(CHECK_SAYS.stopped)
+  else if ('found' in answer) await found(asked, answer, true)
 }
 
 /**

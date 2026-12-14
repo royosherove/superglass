@@ -3,6 +3,7 @@ import { chmod, mkdir, mkdtemp, realpath, rm, stat, symlink, writeFile } from 'n
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import { answerOr, NO_ANSWER } from '../testing/slowRunner'
 import { fileFolder, folderOnDisk } from './folder'
 import type { PathAsk } from './folder'
 import type { FolderIs } from './folderRule'
@@ -161,7 +162,7 @@ describe('one file and the folder it lies in', () => {
   it.skipIf(windows)('is refused where a pipe stands at the path, and the pipe is not waited for', async () => {
     const pipe = path.join(outside, 'a-pipe')
     execFileSync('mkfifo', [pipe])
-    const answered = await Promise.race([fileFolder(pipe, ask()), new Promise((resolve) => setTimeout(() => resolve('no answer within two seconds'), 2000))])
+    const answered = await answerOr(fileFolder(pipe, ask()), NO_ANSWER)
     expect(answered).toEqual({ status: 422, code: 'file-not-found', error: `"${brief80(pipe)}" is not an ordinary file. Choose another file.` })
   })
 

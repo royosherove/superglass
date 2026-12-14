@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { registerCommands, unregisterCommands } from '../../commands/registry'
 import type { Command } from '../../commands/registry'
 import { LINKED_DIAGRAM_CONCEPT } from '../../model/linkedDiagram'
@@ -9,8 +9,11 @@ import { checkBegins, checkEnds } from '../../ui/linked/asking'
 import { useMetCopies } from '../../ui/linked/opened'
 import type { MetCopy } from '../../ui/linked/opened'
 import { pressIsFor } from '../../ui/linked/rowPress'
+import { yesStands } from '../../ui/linked/standingYes'
 import { buildContextMenu } from './contextMenu'
 import { MORE } from './shapeMenuWords'
+
+vi.mock('../../ui/linked/standingYes', () => ({ yesStands: vi.fn(() => false) }))
 
 /**
  * The rows of a Diagram shape's own menu about the copy that the workspace keeps of the diagram it links to by a
@@ -19,7 +22,9 @@ import { MORE } from './shapeMenuWords'
 
 const ADDRESS = 'https://diagrams.example/team/payments.superglass.json'
 const AT = { x: 400, y: 300 }
-const IDS = ['diagram.open', 'diagram.checkLinked', 'diagram.updateLinked', 'diagram.previousLinked']
+const IDS = ['diagram.open', 'diagram.checkLinked', 'diagram.itselfLinked', 'diagram.updateLinked', 'diagram.previousLinked']
+/** The row that switches whether the app checks by itself when the person goes inside. */
+const ITSELF = 'Check diagrams.example when I go inside'
 const MET: MetCopy = { name: 'Payments', fetched: 1_780_000_000_000, own: true, here: false, changed: false, previous: false }
 const ABOUT_THE_COPY = /diagrams\.example/
 
@@ -49,6 +54,7 @@ beforeEach(() => {
   id = useDoc.getState().addNode({ layerId: useDoc.getState().doc.layers[0].id, label: 'Elsewhere' })
   useUI.setState({ appMode: 'basic', selection: { nodeIds: [id], edgeIds: [] }, editing: null, tool: 'select', placing: null })
   useMetCopies.setState({ met: {} })
+  vi.mocked(yesStands).mockReturnValue(false)
   registerCommands(IDS.map(fake))
 })
 
@@ -58,8 +64,8 @@ describe('the rows about the kept copy of a linked diagram', () => {
   it('offer "Check <host> for changes" to a Diagram shape whose link is a web address, one level down under "More", and the row that opens it at the first level', () => {
     link(ADDRESS)
     expect(firstLevel().map((row) => row.label)).toContain('Open the linked diagram')
-    expect(underMore().map((row) => row.label).filter((label) => ABOUT_THE_COPY.test(label))).toEqual(['Check diagrams.example for changes'])
-    expect(aboutTheCopy()).toEqual(['Check diagrams.example for changes'])
+    expect(underMore().map((row) => row.label).filter((label) => ABOUT_THE_COPY.test(label))).toEqual(['Check diagrams.example for changes', ITSELF])
+    expect(aboutTheCopy()).toEqual(['Check diagrams.example for changes', ITSELF])
   })
 
   it('run the command of the list, which a person’s press alone runs', () => {
@@ -71,19 +77,32 @@ describe('the rows about the kept copy of a linked diagram', () => {
   it('say "Stop asking <host>" while a check of that address asks', () => {
     link(ADDRESS)
     checkBegins(ADDRESS)
-    expect(aboutTheCopy()).toEqual(['Stop asking diagrams.example'])
+    expect(aboutTheCopy()).toEqual(['Stop asking diagrams.example', ITSELF])
     checkEnds(ADDRESS)
-    expect(aboutTheCopy()).toEqual(['Check diagrams.example for changes'])
+    expect(aboutTheCopy()).toEqual(['Check diagrams.example for changes', ITSELF])
   })
 
   it('offer the changed diagram and the copy before the last update only where the page knows of them', () => {
     link(ADDRESS)
     useMetCopies.setState({ met: { [ADDRESS]: { ...MET, changed: true } } })
-    expect(aboutTheCopy()).toEqual(['Check diagrams.example for changes', 'Update from diagrams.example'])
+    expect(aboutTheCopy()).toEqual(['Check diagrams.example for changes', ITSELF, 'Update from diagrams.example'])
     useMetCopies.setState({ met: { [ADDRESS]: { ...MET, previous: true } } })
-    expect(aboutTheCopy()).toEqual(['Check diagrams.example for changes', 'Use the other kept copy from diagrams.example'])
+    expect(aboutTheCopy()).toEqual(['Check diagrams.example for changes', ITSELF, 'Use the other kept copy from diagrams.example'])
     menu().find((row) => row.label === 'Use the other kept copy from diagrams.example')!.onSelect?.()
     expect(ran).toEqual(['diagram.previousLinked'])
+  })
+
+  it('tick "Check <host> when I go inside" while the person’s yes stands for that address, and run its command with the address', () => {
+    link(ADDRESS)
+    const row = (): MenuActionItem => menu().find((one) => one.label === ITSELF)!
+    expect(row().checked).toBe(false)
+    vi.mocked(yesStands).mockImplementation((address) => address === ADDRESS)
+    expect(row().checked).toBe(true)
+    const allowed: boolean[] = []
+    unregisterCommands(['diagram.itselfLinked'])
+    registerCommands([{ ...fake('diagram.itselfLinked'), run: () => void allowed.push(pressIsFor(ADDRESS), pressIsFor('https://other.example/d.superglass.json')) }])
+    row().onSelect?.()
+    expect(allowed).toEqual([true, false])
   })
 
   it('hand the address they were worded for to their command, for that one press', () => {
@@ -100,9 +119,9 @@ describe('the rows about the kept copy of a linked diagram', () => {
   it('name the copy that the way back would bring where the page’s own step says which of the two stands in place', () => {
     link(ADDRESS)
     useMetCopies.setState({ met: { [ADDRESS]: { ...MET, previous: true, other: MET.fetched - 60_000 } } })
-    expect(aboutTheCopy()).toEqual(['Check diagrams.example for changes', 'Use the previous copy from diagrams.example'])
+    expect(aboutTheCopy()).toEqual(['Check diagrams.example for changes', ITSELF, 'Use the previous copy from diagrams.example'])
     useMetCopies.setState({ met: { [ADDRESS]: { ...MET, previous: true, other: MET.fetched + 60_000 } } })
-    expect(aboutTheCopy()).toEqual(['Check diagrams.example for changes', 'Use the updated copy from diagrams.example again'])
+    expect(aboutTheCopy()).toEqual(['Check diagrams.example for changes', ITSELF, 'Use the updated copy from diagrams.example again'])
   })
 
   it.each<[string, () => void]>([

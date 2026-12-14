@@ -229,9 +229,46 @@ describe('the work of the rule for a secret, counted in the units of text its pa
     expect(unitsAsked(() => seemsSecret('', text))).toBe(8 * N)
   })
 
-  it('reads 240 units of a name at the most, by eight patterns: an ending past them is not seen', () => {
+  it('reads the first 240 and the last 240 units of a name at the most, by eight patterns: what stands between them is not seen', () => {
     const long = 'x'.repeat(100_000)
-    expect(unitsAsked(() => seemsSecret(long, ''))).toBe(8 * 2 * FILE_LIMITS.name)
-    expect(seemsSecret(`${long}.tfstate`, '')).toBeNull()
+    expect(unitsAsked(() => seemsSecret(long, ''))).toBe(8 * 2 * (2 * FILE_LIMITS.name))
+    expect(unitsAsked(() => seemsSecret(`${' '.repeat(100_000)}${'.'.repeat(100_000)}`, ''))).toBe(0)
+    expect(seemsSecret(`${long}.tfstate`, '')).toEqual({ line: null, looks: STATE, mayBeSent: false })
+    expect(seemsSecret(`${long}.tfstate${long}`, '')).toBeNull()
+  })
+})
+
+describe('a name of the table under another spelling', () => {
+  /** A mark that nobody sees, by its number. */
+  const mark = (number: number): string => String.fromCharCode(number)
+  const ENDINGS = ['.pem', '.env', '.tfstate']
+  const LONG = [241, 255].flatMap((units) => ENDINGS.map((ending) => `${'x'.repeat(units - ending.length)}${ending}`))
+
+  it.each([
+    ['a blank at its end', '.env '],
+    ['a blank at its end', 'server.pem '],
+    ['a dot at its end', 'server.pem.'],
+    ['a dot at its end', 'server.key.'],
+    ['a blank in front', ' id_rsa'],
+    ['a joiner (U+200C) inside', `id_${mark(0x200c)}rsa`],
+    ['a joiner (U+200D) at its end', `.env${mark(0x200d)}`],
+    ['a mark of no width (U+200B) and a dot at its end', `deploy.pem${mark(0x200b)}.`],
+    ['one more ending', 'key.pem.txt'],
+    ['one more ending', 'server.key.bak'],
+    ['one more ending', 'prod.tfvars.old'],
+    ['one more ending', 'store.p12.bak'],
+    ...LONG.map((name): [string, string] => [`${name.length} units`, name]),
+  ])('is stopped by its name with %s: %j', (_, name) => {
+    expect(seemsSecret(name, '')).toMatchObject({ line: null })
+  })
+
+  it('offers no way on for a Terraform state by its name, under each of these spellings', () => {
+    const states = ['prod.tfstate ', 'prod.tfstate.', ' prod.tfstate', `prod.tfstate${mark(0x200d)}`, 'prod.tfstate.bak', 'terraform.tfstate.backup.old', `${'x'.repeat(247)}.tfstate`]
+    expect(states.map((name) => seemsSecret(name, ''))).toEqual(states.map(() => ({ line: null, looks: STATE, mayBeSent: false })))
+  })
+
+  it('lets a name through that only holds an ending of the table: a second ending after the one more, a longer word, a harmless neighbour', () => {
+    const passing = ['key.pem.txt.md', 'keynote.pemx', 'server.key.backup-of-may', 'notes.md', 'index.html', 'report.pdf ']
+    expect(passing.map((name) => seemsSecret(name, ''))).toEqual(passing.map(() => null))
   })
 })

@@ -1,6 +1,7 @@
 /**
  * The checks for changes that are asking a host now, by the address they ask about. A check is begun by a
- * person's press and may take as long as the host takes to answer: the same press again stops it.
+ * person's press, or by the app behind a kept copy that a person's press opened, and may take as long as the
+ * host takes to answer: the press of the check stops it.
  */
 const asking = new Map<string, AbortController>()
 

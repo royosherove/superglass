@@ -27,6 +27,8 @@ import { FILE_LIMITS } from './files/limits'
 import { FACTORY_LIMITS, LIMITS } from './model/validate'
 import { sizeWords } from './files/words'
 import { FACTORY_DRAWING_LIMITS, FACTORY_FOLDER_LIMITS } from './openFactory'
+import { DAY_MS as LINKED_CHECK_EVERY_MS } from './ui/linked/checkDue'
+import { COPY_COMMANDS } from './ui/linked/words'
 import { YAML_LIMITS } from './yaml'
 
 const HEADING = '\n## Pictures and drawings from other people\n'
@@ -292,6 +294,19 @@ describe('what SECURITY.md says of the requests that a program can have the serv
     const part = (partUnder('\n## Who can reach it\n') ?? '').replace(/\s+/g, ' ')
     expect(part).toContain('download the zip file of any public repository on GitHub and say what installing a pack from it would do')
     expect(part).toContain(`one at a time, ${minute.most} times a minute and ${hour.most} an hour at the most, counted apart from the diagrams. Within the same limits it can then have the server install packs from that repository into \`packs/\` of the workspace, and replace a pack of the same name, which is moved to \`packs/.removed/\` and not deleted.`)
+  })
+
+  it('says what gives the yes to the checks of a linked diagram that the app makes by itself, how often it checks, what its host learns by it, when nothing is asked and which command switches it', () => {
+    const part = (partUnder('\n## What it calls outside your computer\n') ?? '').replace(/\s+/g, ' ')
+    expect(part).toContain(`After your yes to a download, or once you switch it on for a kept copy with the command below, the page also has the server ask that address in the same way when you yourself go inside a shape that links to it, once in ${LINKED_CHECK_EVERY_MS / 3_600_000} hours at the most.`)
+    expect(part).toContain('The host learns by it that the diagram is being opened, when, and from which network address, and, of a copy that this running server downloaded itself, what the host said of its version.')
+    expect(part).toContain('Nothing is asked when a diagram is opened, drawn or changed, by a clock or by a program.')
+    expect(part).toContain(`“${COPY_COMMANDS.itself}”, in the list of commands or in the shape's menu, switches it on and off for an address.`)
+  })
+
+  it('says of the browser that it keeps for which linked diagrams the app checks by itself, and when it last asked', () => {
+    const said = pageAt('../SECURITY.md').replace(/\s+/g, ' ')
+    expect(said).toContain('In the same way and within the same bound it keeps for which linked diagrams the app checks for changes by itself, and when it last asked, by workspace folder and address.')
   })
 
   it('says of the requests for linked diagrams alone how many leave the server', () => {

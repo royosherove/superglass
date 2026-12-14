@@ -14,6 +14,7 @@ import { TECH } from '../src/name.mjs'
 import { startServer } from './app'
 import type { RunningServer } from './app'
 import { openExtensionShelf } from './extensions'
+import { SLOW_RUNNER } from './testing/slowRunner'
 
 /**
  * The workspace's shelf of extensions, end to end: a server on a free port against a throwaway workspace, driven
@@ -674,9 +675,9 @@ describe('a taker that is registered in the server\'s process', () => {
     forgetTaking()
     registerTaker('view', () => ({ giveBack: () => {} }))
     await call('PUT', '/api/extensions/x-costs?accept=1', view(), 'cli')
-    await vi.waitFor(() => expect(takenIds()).toEqual(['x-costs']))
+    await vi.waitFor(() => expect(takenIds()).toEqual(['x-costs']), SLOW_RUNNER)
     await call('POST', '/api/extensions/x-costs/state', { on: false })
-    await vi.waitFor(() => expect(takenIds()).toEqual([]))
+    await vi.waitFor(() => expect(takenIds()).toEqual([]), SLOW_RUNNER)
     forgetTaking()
   })
 })

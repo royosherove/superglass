@@ -130,11 +130,23 @@ describe('who may open the question', () => {
     expect(sourcesOf('src').filter((file) => readFileSync(file, 'utf8').includes('/api/linked'))).toEqual(['src/remote/linked.ts'])
   })
 
-  it('has a check for changes, an update and the way back sent by one file, whose three doors the commands alone open', () => {
+  it('has a check for changes, an update and the way back sent by one file, whose three doors the commands alone open, and a fourth that going inside alone opens', () => {
     expect(importersOf('askLinkedCheck', 'src/remote/linked.ts')).toEqual(['src/ui/linked/check.ts'])
     for (const door of ['checkByPress', 'takeUpdate', 'takePrevious']) expect(importersOf(door, 'src/ui/linked/check.ts')).toEqual(['src/commands/defs/diagrams.ts'])
+    // The check that the app makes by itself begins behind a kept copy that a person's press opened, and only where one is due.
+    expect(importersOf('checkBehind', 'src/ui/linked/check.ts')).toEqual(['src/ui/linked/kept.ts'])
+    expect(importersOf('checkIsDue', 'src/ui/linked/checkDue.ts')).toEqual(['src/ui/linked/check.ts'])
     // A row of the shape's own menu runs the command: the menu itself names none of the three doors.
     expect(importsOf('src/scene/overlay/contextMenu.ts').filter((line) => line.from.includes('ui/linked/check'))).toEqual([])
+  })
+
+  it('has the yes to checks that the app makes by itself given by a download that the person said yes to, and switched by the press of one command', () => {
+    expect(importersOf('switchYes', 'src/ui/linked/standingYes.ts')).toEqual(['src/commands/defs/diagrams.ts'])
+    expect(importersOf('setYes', 'src/ui/linked/standingYes.ts')).toEqual(['src/ui/linked/download.ts'])
+  })
+
+  it('keeps the yes in a file that the menu of a shape can read: it names no module of the chat and none that asks a host', () => {
+    expect(importsOf('src/ui/linked/standingYes.ts').map((line) => line.from).filter((from) => /agent|remote\/linked|\/check|\/asking/.test(from))).toEqual([])
   })
 
   it('holds every way of importing: a star, a module passed on whole and a lazy import are read as taking each name', () => {

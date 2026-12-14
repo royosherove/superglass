@@ -516,6 +516,21 @@ describe('the pictures of a message, as the server says them', () => {
     expect(Object.keys(record.turns[2])).not.toContain('pictures')
   })
 
+  it('the names of a turn\'s files are read as the text of a stranger: the last part of a path, texts alone, eight at the most; a turn with none has no such key', () => {
+    const many = Array.from({ length: 1000 }, (_, n) => `file-${n}.md`)
+    const turns = [
+      { turn: 1, message: 'a', done: true, ok: true, fileNames: ['/Users/you/code/shop/notes.md', '<b>bold.md', 7, 'C:\\shop\\page.html'] },
+      { turn: 2, message: 'b', done: true, ok: true, fileNames: many },
+      { turn: 3, message: 'c', done: true, ok: true },
+      { turn: 4, message: 'd', done: true, ok: true, fileNames: 'notes.md' },
+    ]
+    const record = parseChatRecord('c1', { turns })
+    expect(record.turns[0].fileNames).toEqual(['notes.md', '<b>bold.md', 'page.html'])
+    expect(record.turns[1].fileNames).toEqual(many.slice(0, 8))
+    expect(Object.keys(record.turns[2])).not.toContain('fileNames')
+    expect(Object.keys(record.turns[3])).not.toContain('fileNames')
+  })
+
   it('asks the address for a message\'s pictures and answers the bytes of each, or that it is gone; null where the server has none to give', async () => {
     const server = fakeServer({
       'GET /api/agent/chats/c1/pictures?turn=3': () => ({ status: 200, body: { chatId: 'c1', turn: 3, count: 2, pictures: [{ n: 1, type: 'image/png', bytes: 3, data: 'AQID' }, { n: 2, type: 'image/jpeg', bytes: 9, gone: true }] } }),

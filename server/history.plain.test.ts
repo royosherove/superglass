@@ -9,6 +9,7 @@ import { arch3d } from '../cli/host/testing'
 import { createDocument } from '../src/model/defaults'
 import { serializeDocument } from '../src/model/validate'
 import { TECH } from '../src/name.mjs'
+import { answerOr, NO_ANSWER } from './testing/slowRunner'
 import { DIAGRAM_FILE_BYTES, Workspace } from './workspace'
 
 /**
@@ -21,7 +22,6 @@ const ADD_AGENTS = [{ op: 'addLayer', name: 'Agents' }]
 /** A name that sorts after every state that is kept today. */
 const NEWER = '999999999999999-0000.json'
 const THEIRS = 'A text of somebody else, with the word marigold in it.\n'
-const NO_ANSWER = 'no answer within two seconds'
 
 let root: string
 let dir: string
@@ -51,13 +51,13 @@ async function standing(at: string): Promise<string> {
   return found.isSymbolicLink() ? 'a link' : found.isFIFO() ? 'a pipe' : found.isDirectory() ? 'a folder' : `a file of ${found.size} bytes`
 }
 
-/** An answer, or the word that none came within two seconds. Whoever still waits at a pipe is let go by a writer that comes and leaves. */
+/** An answer, or the word that none came in time. Whoever still waits at a pipe is let go by a writer that comes and leaves. */
 async function within<T>(answer: Promise<T>, at: string): Promise<T | string> {
   const settled = answer.then(
     (value) => value,
     (error: unknown) => `refused: ${(error as Error).message}`,
   )
-  const first = await Promise.race([settled, new Promise<string>((resolve) => setTimeout(() => resolve(NO_ANSWER), 2000))])
+  const first = await answerOr(settled, NO_ANSWER)
   if ((await standing(at).catch(() => 'nothing')) === 'a pipe') {
     await open(at, constants.O_WRONLY | constants.O_NONBLOCK).then(
       (writer) => writer.close(),

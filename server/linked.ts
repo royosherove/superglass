@@ -11,7 +11,7 @@ import { pressRefusal } from './ownPage'
 
 /**
  * `POST /api/linked`: a linked diagram, downloaded from the web by the server once, kept in the workspace, and
- * checked for changes when a person asks.
+ * checked for changes when the app's page asks: at a person's press, or behind a kept copy that a person opened.
  *
  * The request is `{ "address": "<an https address>", "do": "<word>" }` and no other field, 8 KB at the most. The
  * address is one that `readLinkAddress` keeps, written as it keeps it (src/model/linkAddress.ts). The words:

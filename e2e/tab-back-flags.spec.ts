@@ -54,6 +54,8 @@ async function workspaceOf(page: Page, holds: Drawing): Promise<{ file: () => Dr
       if (path === `${DOORS}/ui`) return route.fulfill({ json: {} })
       // How an agent connects is no part of this case: the plug's question is answered with nothing, quietly.
       if (path === '/api/connect') return route.fulfill({ status: 204, body: '' })
+      // Whether a newer version is out is no part of this case: that question is answered with nothing, quietly.
+      if (path === '/api/update') return route.fulfill({ status: 204, body: '' })
       // The stream ends with each answer, and the tab asks again.
       if (path === `${DOORS}/events`) return route.fulfill({ contentType: 'text/event-stream', body: `retry: 300\n\nevent: hello\ndata: ${JSON.stringify({ revision: file.revision })}\n\n` })
       if (path !== DOORS) {

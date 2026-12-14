@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { startServer } from '../app'
 import type { RunningServer } from '../app'
+import { SLOW_RUNNER } from '../testing/slowRunner'
 import { MOST_PLACES_BODY } from './find'
 import { homeFolders, startFolder } from './folder'
 
@@ -147,7 +148,7 @@ describe('POST /api/agent/file-places from the app\'s own page', () => {
       const answer = await ask({})
       expect(answer.status).toBe(409)
       return answer
-    })
+    }, SLOW_RUNNER)
     expect(second.body).toEqual({ error: 'Another search for files is running. Ask again when it has ended.', code: 'file-places-busy' })
     expect(searches()).toEqual([])
     first.finish()

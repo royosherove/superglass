@@ -291,18 +291,26 @@ export const FOLDER_FIRST = 'First choose the folder your files are in: type or 
 
 /** The name of the list of files above the message box. */
 export const FILES_WAIT = 'Files to go with your next message'
-/** The x of a waiting file. */
-export const removeFile = (name: string): string => `Remove ${name}`
+/** The x of a waiting file: its name stands in the marks of the app, as in every sentence about a file. */
+export const removeFile = (name: string): string => `Remove ${fileNamed(name)}`
 /** What a screen reader is told of a waiting file after its name: where it lies. */
 export const fileLiesAt = (path: string): string => `at ${path}`
+/** What a screen reader hears of the files of a sent message, before its words: each name in the marks of the app. */
+export const wentWithFiles = (names: readonly string[]): string => `With the ${names.length === 1 ? 'file' : 'files'} ${names.map(fileNamed).join(', ')}: `
 /** Under the box while files wait and the box holds no word: files alone are no message. */
 export const sayWhatToDoWithFiles = (files: number, pictures: number): string =>
   pictures > 0 ? 'Say what to do with the files and pictures.' : `Say what to do with the ${files === 1 ? 'file' : 'files'}.`
-/** Under the box while the server looks for the chosen files. */
+/** Above the box while the server looks for the chosen files: the waiting line. */
 export const LOOKING_FOR_FILES = 'Looking for the files in the folder…'
+/** The x of the waiting line: it gives the search up. */
+export const STOP_LOOKING = 'Stop looking for the files'
+/** Under the box meanwhile: the key that does what the x does. */
+export const ESC_STOPS_LOOKING = 'Esc stops looking for the files.'
+/** What a screen reader hears as a search is given up. */
+export const STOPPED_LOOKING = 'Stopped looking for the files.'
 /** What a screen reader hears as files come and go: heard, not seen. */
 export const filesAdded = (count: number): string => `${count === 1 ? '1 file' : `${count} files`} added to your next message.`
-export const fileRemoved = (name: string): string => `${name} removed.`
+export const fileRemoved = (name: string): string => `${fileNamed(name)} removed.`
 
 /** The first of some files by its name, and how many more there are. */
 const firstAndMore = (names: readonly string[]): string => (names.length === 1 ? fileNamed(names[0]) : `${fileNamed(names[0])} and ${names.length - 1} more`)
@@ -325,6 +333,10 @@ export const tooManyFiles = (left: number): string => `A message takes ${FILES_A
 /** Above the box: a server from before the search, and a search that got no answer. */
 export const NO_FILE_SEARCH = 'This server cannot look for files: it is older than this page. Stop the server and start it again.'
 export const FILES_NOT_LOOKED_FOR = 'The server did not answer about the files. Add them again.'
+/** Above the box at "Try again" or "Ask again" under a message that went with files: the field holds no folder for them. */
+export const FILES_WENT_NEED_FOLDER = 'This message went with files. Choose the folder they are in, then try again.'
+/** Above the box at such a press in a chat that came back after the page was loaded again: its messages show the names of their files, and the page holds no path. */
+export const FILES_NOT_HELD = 'This page no longer holds the files of this message. Add them and send it again.'
 /** Above the box at Enter: the files wait for a folder that the field no longer holds. */
 export const FILES_NEED_FOLDER = 'These files need a folder. Choose the folder they are in, or take them off (the x on each).'
 

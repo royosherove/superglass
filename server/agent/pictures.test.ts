@@ -20,6 +20,7 @@ import { INSTRUCTIONS } from '../../mcp/server'
 import { STYLE_TOOL } from '../../src/api/agentStyle'
 import { startServer } from '../app'
 import type { RunningServer } from '../app'
+import { answerOr, NO_ANSWER } from '../testing/slowRunner'
 import { answeredWithoutLooking, describeFailure, describeToolCall, lookedAtPictures } from './activity'
 import { readUi, turnPrompt } from './context'
 import { builtinHarnesses, CHAT_TOOLS, DENIED_TOOLS, parseConfig } from './harnesses'
@@ -778,7 +779,7 @@ describe('a working copy is given back only as the copy its card says', () => {
   onModes('a pipe at its name is not waited for: the address answers at once', async () => {
     await rm(file, { force: true })
     execFileSync('mkfifo', [file])
-    const answered = await Promise.race([asked(), new Promise((resolve) => setTimeout(() => resolve('no answer within two seconds'), 2000))])
+    const answered = await answerOr(asked(), NO_ANSWER)
     // Whoever still waits at the pipe is let go by a writer that comes and leaves: where nobody waits, none can come.
     await open(file, constants.O_WRONLY | constants.O_NONBLOCK).then(
       (writer) => writer.close(),

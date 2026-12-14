@@ -1175,9 +1175,9 @@ export const STANDS_BEHIND: readonly StandsBehind[] = [
     why: 'The two commands of the switch between the advanced UI and the simple one, UI-v2: each can run only while the other interface is in use. "Advanced" is the name of the way back, "Classic" the name it had, and "Simple" the name of the way there. Greyed, the way back took the first row of "classic" from the shape theme "Classic shapes", and Enter did nothing where it laid the theme; in the simple UI the greyed way there took "simple" from "Use the Basic interface". Greyed, each stands after what was found before it came and says why it waits; where it can run it stands where its name puts it.',
   },
   {
-    commands: ['diagram.checkLinked', 'diagram.updateLinked', 'diagram.previousLinked'],
+    commands: ['diagram.checkLinked', 'diagram.updateLinked', 'diagram.previousLinked', 'diagram.itselfLinked'],
     words: ['linked'],
-    why: 'The three commands about the copy that the workspace keeps of a linked diagram say everyday words in their titles ("check", "changes", "update", "use", "previous", "copy"). Read with them, "link" led with the three, greyed, where the connector’s tool and its rows led, and "changes" led with the check where the rows of a scenario’s changes and of the flags led. They stand behind until "linked", their own word, is typed whole: every sentence of the app that names one of them names it by its whole title, and a Diagram shape’s own menu has them as rows.',
+    why: 'The four commands about the copy that the workspace keeps of a linked diagram say everyday words in their titles ("check", "changes", "update", "use", "previous", "copy", "when", "go", "inside"). Read with them, "link" led with them, greyed, where the connector’s tool and its rows led, "changes" led with the check where the rows of a scenario’s changes and of the flags led, and "inside" would list the switch among the commands that go inside a shape. They stand behind until "linked", their own word, is typed whole: every sentence of the app that names one of them names it by its whole title, and a Diagram shape’s own menu has them as rows.',
   },
   {
     commands: ['loop.while', 'loop.recursive', 'loop.none'],

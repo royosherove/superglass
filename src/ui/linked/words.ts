@@ -10,6 +10,17 @@ import type { MetCopy, WhichCopy } from './opened'
  * of a kept copy, and the one sentence for each thing that can come of asking the server.
  */
 
+/**
+ * The titles of the commands about the copy that the workspace keeps of a linked diagram, as the list of commands
+ * shows them and as the app's sentences name them.
+ */
+export const COPY_COMMANDS = {
+  check: 'Check the linked diagram for changes',
+  update: 'Update the linked diagram',
+  previous: 'Use the previous copy of the linked diagram',
+  itself: 'Check the linked diagram when I go inside',
+} as const
+
 export const QUESTION = {
   title: 'Download a linked diagram?',
   host: 'This shape links to a diagram on the web, at this host:',
@@ -17,6 +28,7 @@ export const QUESTION = {
   address: 'The whole address:',
   lookAlike: "This host's name has letters that can look like others. It is shown as the computer reads it.",
   does: `${NAME.possessive} server on this computer asks this host for the file now, keeps a copy in this workspace and opens the copy in a new tab.`,
+  later: `After that, when you go inside a shape that links to this address, it asks this host whether the diagram has changed, once a day at the most. A changed diagram is downloaded and kept beside your copy, which stays as it is until you update it. To switch that off, choose “${COPY_COMMANDS.itself}” in the list of commands or in the shape's menu.`,
   no: 'Not now',
   yes: 'Download',
   downloading: 'Downloading…',
@@ -94,16 +106,6 @@ function hostSaid(status: number): string {
   return `The host answered ${status} and sent no diagram.`
 }
 
-/**
- * The titles of the commands about the copy that the workspace keeps of a linked diagram, as the list of commands
- * shows them and as the app's sentences name them.
- */
-export const COPY_COMMANDS = {
-  check: 'Check the linked diagram for changes',
-  update: 'Update the linked diagram',
-  previous: 'Use the previous copy of the linked diagram',
-} as const
-
 const CANNOT_WRITE = 'The server could not write into the folder of linked diagrams in this workspace'
 
 const SAYS: Record<Exclude<LinkedWhy, 'refused-address' | 'host-said'>, string> = {
@@ -150,10 +152,11 @@ export function previousHint(inPlace: WhichCopy | undefined): string {
   return BROUGHT[inPlace ?? 'either'].hint
 }
 
-/** The same three as rows of a Diagram shape's own menu, where they name the host. */
+/** The same as rows of a Diagram shape's own menu, where they name the host. */
 export const COPY_ROWS = {
   check: (host: string): string => `Check ${host} for changes`,
   stop: (host: string): string => `Stop asking ${host}`,
+  itself: (host: string): string => `Check ${host} when I go inside`,
   update: (host: string): string => `Update from ${host}`,
   previous: (host: string, inPlace: WhichCopy | undefined): string => BROUGHT[inPlace ?? 'either'].row(host),
 } as const
@@ -163,6 +166,15 @@ export const CHECK_SAYS = {
   asking: (host: string): string => `Asking ${host} whether the diagram has changed… Choose “${COPY_COMMANDS.check}” again to stop.`,
   stopped: 'Stopped. Nothing was changed.',
   notKept: 'Changed online, but the changed diagram is not kept here any more. Check again in a minute.',
+} as const
+
+/**
+ * What the app says once a person switched on or off that it checks a linked diagram by itself. The yes is for
+ * the address, so the lines speak of every shape that links to it.
+ */
+export const ITSELF_SAYS = {
+  on: (host: string): string => `Going inside a shape that links to this address now asks ${host} whether the diagram has changed, once a day at the most, and keeps a changed diagram beside your copy.`,
+  off: (host: string): string => `Going inside a shape that links to this address no longer asks ${host}. Your copy stays as it is.`,
 } as const
 
 /** How the app begins what the server found out less than a minute ago and answers again, with nobody asked now. */

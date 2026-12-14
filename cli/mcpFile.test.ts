@@ -3,8 +3,8 @@ import { closeSync, constants, openSync } from 'node:fs'
 import { chmod, link, lstat, mkdir, mkdtemp, readdir, readFile, rename, rm, stat, symlink, utimes, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { setTimeout as wait } from 'node:timers/promises'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import { answerOr } from '../server/testing/slowRunner'
 import { entryForms, mcpEntry } from '../src/api/connect'
 import type { McpFileAgent } from '../src/api/connect'
 import { NAME, TECH } from '../src/name.mjs'
@@ -474,7 +474,7 @@ describe('an addition to the file of Codex CLI', () => {
       await rename(file, `${file}.aside`)
       await lay(file)
     }
-    const did = await Promise.race([addMcpEntry('codex', home, {}, ENTRY, shown).catch((error: Error) => error.message), wait(2000).then(() => 'waits')])
+    const did = await answerOr(addMcpEntry('codex', home, {}, ENTRY, shown).catch((error: Error) => error.message), 'waits')
     // An opening that waits at the pipe is let go: a reader comes and leaves.
     if (did === 'waits') closeSync(openSync(file, constants.O_RDONLY | constants.O_NONBLOCK))
     expect(did).toBe('changed')

@@ -5,6 +5,7 @@ import type { LinkedRefusal } from '../../remote/linked'
 import { whyNoTab } from '../docTabs/linked'
 import { noteOwnDownload } from './downloaded'
 import { showCopy } from './onStage'
+import { setYes } from './standingYes'
 import { QUESTION, refusalSays } from './words'
 
 /**
@@ -41,8 +42,12 @@ export async function downloadCopy(asked: LinkAddress, signal: AbortSignal): Pro
   if (answer === null) return null
   if (!('document' in answer)) return refused(answer, asked)
   // The yes made a download only where the server downloaded for this very request and knows the copy as its
-  // own. A copy that it found in its folder was asked of no host: no yes is remembered for that one.
-  if (answer.downloaded && answer.card.fetchedHere) await noteOwnDownload(asked.address, answer.card)
+  // own. A copy that it found in its folder was asked of no host: no yes is remembered for that one. The
+  // question said that the app checks this address by itself from now on: that yes stands with the download.
+  if (answer.downloaded && answer.card.fetchedHere) {
+    await noteOwnDownload(asked.address, answer.card)
+    await setYes(asked.address, true, Date.now())
+  }
   const shown = await showCopy(asked, answer)
   if ('says' in shown) return shown
   // The copy is kept whether or not it opened: a hand that grew busy meanwhile is told where its download went.

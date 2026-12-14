@@ -12,37 +12,50 @@ import { browserKey, savedFields, saveJson } from '../../store/browserMemory'
  * said yes to. This memory words a sentence and does nothing else: it opens nothing and sends nothing.
  *
  * It holds a folder's path and each address whole, so it has a bound: the newest addresses of a folder and the
- * folders that were written last. What is older goes at the next download.
+ * folders that were written last. What is older goes at the next download. Whatever else the browser keeps by
+ * workspace folder and address is kept through the same two functions, inside the same bound.
  */
 
 const KEY = browserKey('linked.yes.v1')
 
-/** How many addresses of one workspace folder are remembered, and of how many folders. */
+/** How many addresses of one workspace folder are remembered under one key, and of how many folders. */
 const MOST_ADDRESSES = 200
 const MOST_FOLDERS = 20
 
-/** `fields` with `key` written last, as the newest, and no more than the `most` newest of them. */
-function withNewest(fields: Record<string, unknown>, key: string, value: unknown, most: number): Record<string, unknown> {
-  const others = Object.entries(fields).filter(([name]) => name !== key)
-  return Object.fromEntries([...others, [key, value]].slice(-most))
+/** `fields` but `key`, in their order. */
+function without(fields: Record<string, unknown>, key: string): Record<string, unknown> {
+  return Object.fromEntries(Object.entries(fields).filter(([name]) => name !== key))
 }
 
-/** Of one workspace folder, by address: when the copy that the person said yes to was downloaded, as its card says. */
-function remembered(folder: string): Record<string, unknown> {
-  const ofFolder = savedFields(KEY)?.[folder]
+/** `fields` with `key` written last, as the newest, and no more than the `most` newest of them. */
+function withNewest(fields: Record<string, unknown>, key: string, value: unknown, most: number): Record<string, unknown> {
+  return Object.fromEntries([...Object.entries(without(fields, key)), [key, value]].slice(-most))
+}
+
+/** What the browser keeps under `key` of one workspace folder, by address. */
+export function remembered(key: string, folder: string): Record<string, unknown> {
+  const ofFolder = savedFields(key)?.[folder]
   return typeof ofFolder === 'object' && ofFolder !== null ? (ofFolder as Record<string, unknown>) : {}
 }
 
-/** Remembers that the person just had this copy of the address downloaded by their own yes. */
+/**
+ * Keeps `value` under `key` for an address of a workspace folder, as the newest of that folder, or forgets the
+ * address where the value is `undefined`. The folder is then the one written last.
+ */
+export function rememberFor(key: string, folder: string, address: string, value: number | undefined): void {
+  const kept = remembered(key, folder)
+  const addresses = value === undefined ? without(kept, address) : withNewest(kept, address, value, MOST_ADDRESSES)
+  saveJson(key, withNewest(savedFields(key) ?? {}, folder, addresses, MOST_FOLDERS))
+}
+
+/** Remembers that the person just had this copy of the address downloaded by their own yes: when it was downloaded, as its card says. */
 export async function noteOwnDownload(address: string, card: LinkedCard): Promise<void> {
   const folder = await workspaceFolder()
-  if (folder === null) return
-  const addresses = withNewest(remembered(folder), address, card.fetched, MOST_ADDRESSES)
-  saveJson(KEY, withNewest(savedFields(KEY) ?? {}, folder, addresses, MOST_FOLDERS))
+  if (folder !== null) rememberFor(KEY, folder, address, card.fetched)
 }
 
 /** Whether a kept copy is the person's own download: this browser remembers the yes to this very copy, by when it was downloaded. */
 export async function isOwnDownload(address: string, card: LinkedCard): Promise<boolean> {
   const folder = await workspaceFolder()
-  return folder !== null && remembered(folder)[address] === card.fetched
+  return folder !== null && remembered(KEY, folder)[address] === card.fetched
 }

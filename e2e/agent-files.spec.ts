@@ -22,6 +22,8 @@ const FIELD = 'Folder the agent works in'
 const BOX = '[data-agent-message]'
 const CHIP = '[data-agent-file]'
 const SAID_ABOVE = '.agent__files-said .k-status__text'
+const SAID_FILE = '.agent__said-file'
+const LOOKING = '.agent__files-looking'
 const SWITCH = 'button.chrome-status__shell'
 const SHELLS = ['classic', 'simple'] as const
 /** How many files a message takes (src/api/chatFiles.ts, whose module a browser file cannot load). */
@@ -42,13 +44,17 @@ interface StandIn {
   places: Record<string, string>
   /** Every search that was asked for: the names, in the order asked. */
   searches: string[][]
+  /** The sentence with which the next turns are refused; null: a turn is taken. */
+  refuses: string | null
+  /** What a search waits for before it answers; null: it answers at once. */
+  held: Promise<void> | null
 }
 
 /** Stands in for a Superglass server on every address under /api: a workspace that takes the diagram, the agent's chat, and the search for files. */
 async function standInServer(page: Page): Promise<StandIn> {
   const diagrams = new Map<string, { document: unknown; revision: number }>()
-  const chats = new Map<string, { chatId: string; diagram: string; turns: { turn: number; message: string }[] }>()
-  const server: StandIn = { posted: [], places: {}, searches: [] }
+  const chats = new Map<string, { chatId: string; diagram: string; turns: { turn: number; message: string; fileNames?: string[] }[] }>()
+  const server: StandIn = { posted: [], places: {}, searches: [], refuses: null, held: null }
   const answerTo = (message: string): string => `The stand-in answers “${message}”.`
 
   const diagramAsked = (route: Route, id: string, rest: string): Promise<void> | void => {
@@ -71,8 +77,10 @@ async function standInServer(page: Page): Promise<StandIn> {
     if (rest === '/turns' && method === 'POST') {
       const { message, diagram, folder, files, web } = route.request().postDataJSON() as Posted & { diagram: string }
       server.posted.push({ message, ...(folder === undefined ? {} : { folder }), ...(files === undefined ? {} : { files }), ...(web === undefined ? {} : { web }) })
+      if (server.refuses !== null) return route.fulfill({ status: 403, json: { error: server.refuses } })
       const kept = chat ?? { chatId, diagram, turns: [] }
-      kept.turns.push({ turn: kept.turns.length + 1, message })
+      // The record names the files of a message and never where they lie, as the server's does.
+      kept.turns.push({ turn: kept.turns.length + 1, message, ...(files === undefined ? {} : { fileNames: files.map((path) => path.split('/').at(-1)!) }) })
       chats.set(chatId, kept)
       return route.fulfill({ status: 202, json: { chatId, turn: kept.turns.length } })
     }
@@ -86,13 +94,13 @@ async function standInServer(page: Page): Promise<StandIn> {
     }
     if (rest === '/turn' && method === 'DELETE') return route.fulfill({ json: { chatId, turn: null, stopped: false } })
     if (rest !== '' || method !== 'GET' || !chat) return route.fulfill({ status: 404, json: { error: 'The server knows no such chat.' } })
-    const turns = chat.turns.map(({ turn, message }) => ({ turn, message, items: [{ type: 'text', text: answerTo(message) }], done: true, ok: true, harness: AGENT.id, harnessName: AGENT.name }))
+    const turns = chat.turns.map(({ turn, message, fileNames }) => ({ turn, message, ...(fileNames === undefined ? {} : { fileNames }), items: [{ type: 'text', text: answerTo(message) }], done: true, ok: true, harness: AGENT.id, harnessName: AGENT.name }))
     return route.fulfill({ json: { chatId, diagram: chat.diagram, harness: AGENT.id, running: null, turns, remembers: AGENT.id } })
   }
 
   await page.route(
     (url) => url.pathname.startsWith('/api/'),
-    (route) => {
+    async (route) => {
       const { pathname } = new URL(route.request().url())
       const method = route.request().method()
       if (pathname === '/api/health') return route.fulfill({ json: { ok: true, name: 'arch3d', api: 1 } })
@@ -101,6 +109,7 @@ async function standInServer(page: Page): Promise<StandIn> {
       if (pathname === '/api/agent/file-places' && method === 'POST') {
         const { files } = route.request().postDataJSON() as { files: { name: string }[] }
         server.searches.push(files.map((file) => file.name))
+        if (server.held !== null) await server.held
         return route.fulfill({ json: { files: files.map(({ name }) => (name in server.places ? { place: server.places[name] } : { place: null, look: 'whole' })) } })
       }
       if (pathname === '/api/diagrams' && method === 'POST') {
@@ -198,7 +207,7 @@ for (const shell of SHELLS) {
     // The chips stand before the box: back through them to the x of the first.
     await page.keyboard.press('Shift+Tab')
     await page.keyboard.press('Shift+Tab')
-    await expect(page.getByRole('button', { name: 'Remove index.html' })).toBeFocused()
+    await expect(page.getByRole('button', { name: 'Remove "index.html"' })).toBeFocused()
     await page.keyboard.press('Enter')
     await expect(chipNames(page)).toHaveText(['notes.md'])
     await expect(messageBox(page)).toBeFocused()
@@ -210,6 +219,137 @@ for (const shell of SHELLS) {
     expect(errors).toEqual([])
   })
 }
+
+/** The page loaded again, with the chat in front: it comes back from the record of the server. The simple interface opens the chat by its own button. */
+async function loadAgain(page: Page, shell: (typeof SHELLS)[number] = 'classic'): Promise<void> {
+  await page.reload()
+  await page.waitForFunction(() => !!window.__app?.bridge?.root, null, { timeout: 75_000 })
+  await (shell === 'simple' ? page.getByRole('button', { name: 'Agent chat' }) : sideTab(page, 'Agent')).click()
+  await expect(messageBox(page)).toBeVisible()
+}
+
+for (const shell of SHELLS) {
+  test(`in the ${shell} interface, by keys alone: a message that is sent with two files shows their names above its words and no path, and shows them again after the page is loaded again`, async ({ page }) => {
+    const { server, errors } = await openChat(page, shell)
+    server.places = { 'index.html': 'site/index.html', 'notes.md': 'notes.md' }
+    await choose(page, () => addFilesByKeys(page), ['index.html', 'notes.md'])
+    await expect(chipNames(page)).toHaveText(['index.html', 'notes.md'])
+    await page.keyboard.type('Draw what these show')
+    await page.keyboard.press('Enter')
+
+    const message = page.locator('.agent__said').first()
+    const shown = async (): Promise<void> => {
+      await expect(message.locator(SAID_FILE)).toHaveText(['index.html', 'notes.md'])
+      await expect(message.locator('.agent__said-text')).toHaveText('Draw what these show')
+      await expect(message).not.toContainText('code/shop')
+      // Text alone: nothing of the names is a button or a stop of Tab.
+      await expect(message.locator('.agent__said-files :is(button, a, [tabindex])')).toHaveCount(0)
+      const [names, words] = [(await message.locator('.agent__said-files').boundingBox())!, (await message.locator('.agent__said-text').boundingBox())!]
+      expect(names.y + names.height).toBeLessThanOrEqual(words.y)
+    }
+    await shown()
+    await expect.poll(() => server.posted.map(({ files }) => files)).toEqual([[`${FOLDER}/site/index.html`, `${FOLDER}/notes.md`]])
+    await expect(page.locator(CHIP)).toHaveCount(0)
+
+    // A message with no file shows no names.
+    await expect(page.locator('.agent__answer').first()).toContainText('The stand-in answers')
+    await messageBox(page).focus()
+    await page.keyboard.type('And now a cache')
+    await page.keyboard.press('Enter')
+    await expect(page.locator('.agent__said')).toHaveCount(2)
+    await expect(page.locator('.agent__said').nth(1).locator('.agent__said-files')).toHaveCount(0)
+
+    await loadAgain(page, shell)
+    await shown()
+    await expect(page.locator('.agent__said').nth(1).locator('.agent__said-files')).toHaveCount(0)
+    expect(errors).toEqual([])
+  })
+}
+
+test('"Try again" under a message that went with a file and was refused: with the field Folder emptied nothing is sent and a sentence above the box says why; with the folder typed again the message goes with the same file', async ({ page }) => {
+  const { server, errors } = await openChat(page)
+  server.places = { 'notes.md': 'docs/notes.md' }
+  server.refuses = 'The stand-in takes no message now.'
+  await choose(page, () => addFilesByTheMenu(page), ['notes.md'])
+  await messageBox(page).click()
+  await page.keyboard.type('Draw these notes')
+  await page.keyboard.press('Enter')
+  const again = page.getByRole('button', { name: 'Try again' })
+  await expect(again).toBeVisible()
+  await expect(page.locator(`.agent__said ${SAID_FILE}`)).toHaveText(['notes.md'])
+  server.refuses = null
+
+  await field(page).click()
+  await page.keyboard.press('ControlOrMeta+A')
+  await page.keyboard.press('Backspace')
+  await page.keyboard.press('Enter')
+  // Pressed with a key: the button stands at the foot of a conversation that scrolls.
+  await again.focus()
+  await page.keyboard.press('Enter')
+  await expect(page.locator(SAID_ABOVE)).toHaveText('This message went with files. Choose the folder they are in, then try again.')
+  // Nothing goes: a bound, then the count.
+  await page.waitForTimeout(5000)
+  expect(server.posted).toHaveLength(1)
+  await expect(page.locator('.agent__said')).toHaveCount(1)
+
+  await setFolder(page, FOLDER)
+  await again.focus()
+  await page.keyboard.press('Enter')
+  await expect.poll(() => server.posted.length).toBe(2)
+  expect(server.posted[1]).toEqual({ message: 'Draw these notes', folder: FOLDER, files: [`${FOLDER}/docs/notes.md`], web: 'links' })
+  await expect(page.locator(`.agent__said ${SAID_FILE}`)).toHaveText(['notes.md', 'notes.md'])
+  expect(errors).toEqual([])
+})
+
+test('while the server looks for a file a waiting line with an x stands above the box and Enter sends nothing; the x, and Esc in the box, stop the search, and its late answer adds nothing', async ({ page }) => {
+  const { server, errors } = await openChat(page)
+  server.places = { 'notes.md': 'notes.md' }
+  const line = page.locator(LOOKING)
+  const hint = page.locator('#agent-composer-hint')
+  /** A search that the server holds back until the case lets it go. */
+  const heldSearch = async (): Promise<() => void> => {
+    let letGo: () => void = () => undefined
+    server.held = new Promise<void>((resolve) => (letGo = resolve))
+    await choose(page, () => addFilesByTheMenu(page), ['notes.md'])
+    await expect(line).toContainText('Looking for the files in the folder…')
+    await expect(hint).toHaveText('Esc stops looking for the files.')
+    return letGo
+  }
+  /** After a search was stopped: no line, the keyboard in the box, and Enter sends the words with no file. */
+  const stoppedAndSent = async (sent: number): Promise<void> => {
+    await expect(line).toHaveCount(0)
+    await expect(messageBox(page)).toBeFocused()
+    await page.keyboard.press('Enter')
+    await expect.poll(() => server.posted.map(({ message, files }) => [message, files])).toEqual(Array.from({ length: sent }, () => ['Draw this', undefined]))
+  }
+
+  const first = await heldSearch()
+  await messageBox(page).click()
+  await page.keyboard.type('Draw this')
+  await page.keyboard.press('Enter')
+  // Nothing goes while the server looks: a bound, then the count.
+  await page.waitForTimeout(5000)
+  expect(server.posted).toEqual([])
+  await page.getByRole('button', { name: 'Stop looking for the files' }).click()
+  await stoppedAndSent(1)
+  await expect(page.locator('.agent__answer').first()).toContainText('The stand-in answers')
+
+  const second = await heldSearch()
+  await messageBox(page).click()
+  await page.keyboard.type('Draw this')
+  await page.keyboard.press('Escape')
+  await stoppedAndSent(2)
+
+  // The answers that were held come late: no chip and no sentence.
+  first()
+  second()
+  server.held = null
+  await page.waitForTimeout(5000)
+  await expect(page.locator(CHIP)).toHaveCount(0)
+  await expect(page.locator(SAID_ABOVE)).toHaveCount(0)
+  expect(server.searches).toEqual([['notes.md'], ['notes.md']])
+  expect(errors).toEqual([])
+})
 
 test('by the pointer: the row of the chat menu opens the chooser; a file that is not in the folder gets no chip and one sentence, which "Put away" takes off', async ({ page }) => {
   const { server, errors } = await openChat(page)
@@ -270,8 +410,8 @@ test('nine files: eight chips and a sentence, and the same file again is no nint
   await expect(messageBox(page)).toBeInViewport({ ratio: 1 })
   await expect(page.locator('[data-agent-send]')).toBeInViewport({ ratio: 1 })
   // The last chip is reached by the keyboard: its x comes into sight as it takes it.
-  await page.getByRole('button', { name: 'Remove file-8.md' }).focus()
-  await expect(page.getByRole('button', { name: 'Remove file-8.md' })).toBeInViewport({ ratio: 1 })
+  await page.getByRole('button', { name: 'Remove "file-8.md"' }).focus()
+  await expect(page.getByRole('button', { name: 'Remove "file-8.md"' })).toBeInViewport({ ratio: 1 })
   expect(errors).toEqual([])
 })
 
@@ -302,6 +442,38 @@ for (const { step } of [TEXT_STEPS[0], TEXT_STEPS.at(-1)!]) {
   })
 }
 
+for (const { step } of [TEXT_STEPS[0], TEXT_STEPS.at(-1)!]) {
+  test(`eight names of 200 letters in a sent message at a text size of ${step}%, the side panel at its narrowest: each is cut inside the message, nothing scrolls sideways, and the words stand under the names`, async ({ page }) => {
+    const { server, errors } = await openChat(page)
+    const long = Array.from({ length: FILES_A_MESSAGE }, (_, n) => `${String(n).repeat(196)}.txt`)
+    server.places = Object.fromEntries(long.map((name) => [name, name]))
+    await page.evaluate((step) => window.localStorage.setItem('superglass.textSize', JSON.stringify({ step })), step)
+    await loadAgain(page)
+    await page.evaluate(() => document.fonts.ready)
+    await expect(field(page)).toHaveValue(FOLDER)
+    const panel = (await page.locator('[data-agent-panel]').boundingBox())!
+    expect(panel.width).toBeLessThanOrEqual(296)
+    const sideways = await scrollingSideways(page)
+
+    await choose(page, () => addFilesByTheMenu(page), long)
+    await expect(page.locator(CHIP)).toHaveCount(FILES_A_MESSAGE)
+    await messageBox(page).click()
+    await page.keyboard.type('Draw what these show')
+    await page.keyboard.press('Enter')
+    const message = page.locator('.agent__said').first()
+    await expect(message.locator(SAID_FILE)).toHaveText(long)
+    expect(await scrollingSideways(page)).toEqual(sideways)
+    const plates = await message.locator(SAID_FILE).evaluateAll((all) => all.map((one) => one.getBoundingClientRect()).map(({ x, y, width, height }) => ({ x, y, width, height })))
+    const words = (await message.locator('.agent__said-text').boundingBox())!
+    for (const plate of plates) {
+      expect(plate.x).toBeGreaterThanOrEqual(panel.x)
+      expect(plate.x + plate.width).toBeLessThanOrEqual(panel.x + panel.width)
+      expect(plate.y + plate.height).toBeLessThanOrEqual(words.y)
+    }
+    expect(errors).toEqual([])
+  })
+}
+
 test('a file whose name reads as a file of settings for a program gets no chip: one sentence says why, and the server is not asked about it', async ({ page }) => {
   const { server, errors } = await openChat(page)
   server.places = { 'prod.env': 'prod.env' }
@@ -322,7 +494,7 @@ test('with the whole web chosen and a file waiting, the line under the row Web s
 
   await choose(page, () => addFilesByTheMenu(page), ['notes.md'])
   await expect(cost).toHaveText(`${WEB_WITH_FILES} ${WEB_IN_A_FOLDER.links}`)
-  await page.getByRole('button', { name: 'Remove notes.md' }).click()
+  await page.getByRole('button', { name: 'Remove "notes.md"' }).click()
   await expect(cost).toHaveText(WEB_IN_A_FOLDER.web)
 
   await choose(page, () => addFilesByTheMenu(page), ['notes.md'])

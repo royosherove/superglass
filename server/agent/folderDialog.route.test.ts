@@ -5,6 +5,7 @@ import path from 'node:path'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { startServer } from '../app'
 import type { RunningServer } from '../app'
+import { SLOW_RUNNER } from '../testing/slowRunner'
 import type { Started } from './folderDialogStandIn'
 
 /**
@@ -75,7 +76,7 @@ function send(method: string, headers: Record<string, string>): Sent {
 
 /** What the app's own page sends: the page was served from the very address the request goes to. */
 const ownPage = (): Record<string, string> => ({ Host: new URL(base).host, Origin: base, 'Sec-Fetch-Site': 'same-origin' })
-const started = (count: number): Promise<void> => vi.waitFor(() => expect(standIn.starts).toHaveLength(count))
+const started = (count: number): Promise<void> => vi.waitFor(() => expect(standIn.starts).toHaveLength(count), SLOW_RUNNER)
 
 describe('POST /api/agent/folder-dialog from the app\'s own page', () => {
   it('runs the system\'s program with its fixed arguments and answers the folder that was chosen', async () => {
@@ -110,7 +111,7 @@ describe('POST /api/agent/folder-dialog from the app\'s own page', () => {
     answered.catch(() => undefined)
     await started(1)
     leave()
-    await vi.waitFor(() => expect(standIn.starts[0].endedByServer).toBe(true))
+    await vi.waitFor(() => expect(standIn.starts[0].endedByServer).toBe(true), SLOW_RUNNER)
   })
 })
 

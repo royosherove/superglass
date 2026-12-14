@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { LINK_ADDRESS_SAYS } from '../../model/linkAddress'
 import type { LinkAddressRule } from '../../model/linkAddress'
 import type { LinkedRefusal } from '../../remote/linked'
-import { CHECK_SAYS, COPY_COMMANDS, COPY_ROWS, copyLine, findingSays, hasLookAlikeLetters, keptLine, notChangedSays, notCheckedSays, previousHint, previousSays, QUESTION, refusalSays, updatedSays } from './words'
+import { CHECK_SAYS, COPY_COMMANDS, COPY_ROWS, copyLine, ITSELF_SAYS, findingSays, hasLookAlikeLetters, keptLine, notChangedSays, notCheckedSays, previousHint, previousSays, QUESTION, refusalSays, updatedSays } from './words'
 
 describe('the words of the question', () => {
   it('has a title of fixed words, with no host in it', () => {
@@ -11,6 +11,13 @@ describe('the words of the question', () => {
 
   it('says what a yes does: the host is asked now and a copy is kept, and no word of a later check', () => {
     expect(QUESTION.does).toBe("Superglass's server on this computer asks this host for the file now, keeps a copy in this workspace and opens the copy in a new tab.")
+  })
+
+  it('says before the yes that going inside a shape that links to this address then asks the host once a day at the most, that a changed diagram is downloaded and kept beside the copy, and names the command that switches it off', () => {
+    expect(QUESTION.later).toBe(
+      "After that, when you go inside a shape that links to this address, it asks this host whether the diagram has changed, once a day at the most. A changed diagram is downloaded and kept beside your copy, which stays as it is until you update it. To switch that off, choose “Check the linked diagram when I go inside” in the list of commands or in the shape's menu.",
+    )
+    expect(QUESTION.later).toContain(`“${COPY_COMMANDS.itself}”`)
   })
 
   it('says of an address that a host named that the host names it, not the shape', () => {
@@ -109,8 +116,13 @@ describe('the app’s line for a kept copy on the stage', () => {
 })
 
 describe('the words of a check for changes', () => {
-  it('names its three commands, and the same three as rows that name the host', () => {
-    expect(COPY_COMMANDS).toEqual({ check: 'Check the linked diagram for changes', update: 'Update the linked diagram', previous: 'Use the previous copy of the linked diagram' })
+  it('names its three commands and the switch of the check that the app makes by itself, and the three as rows that name the host', () => {
+    expect(COPY_COMMANDS).toEqual({
+      check: 'Check the linked diagram for changes',
+      update: 'Update the linked diagram',
+      previous: 'Use the previous copy of the linked diagram',
+      itself: 'Check the linked diagram when I go inside',
+    })
     expect([COPY_ROWS.check('example.com'), COPY_ROWS.stop('example.com'), COPY_ROWS.update('example.com'), COPY_ROWS.previous('example.com', 'updated')]).toEqual([
       'Check example.com for changes',
       'Stop asking example.com',
@@ -229,5 +241,17 @@ describe('why no diagram came, in a person’s words', () => {
 
   it('never blames the person for the server’s own limits', () => {
     for (const why of ['busy', 'too-many'] as const) expect(refusalSays({ why })).not.toMatch(/\byou\b/i)
+  })
+})
+
+describe('the words of the check that the app makes by itself', () => {
+  it('title its switch by what a person does, and name the host on the row of the shape’s menu', () => {
+    expect(COPY_COMMANDS.itself).toBe('Check the linked diagram when I go inside')
+    expect(COPY_ROWS.itself('diagrams.example')).toBe('Check diagrams.example when I go inside')
+  })
+
+  it('say in one line what was switched, for every shape that links to the address, and begin neither line with the name of a host', () => {
+    expect(ITSELF_SAYS.on('diagrams.example')).toBe('Going inside a shape that links to this address now asks diagrams.example whether the diagram has changed, once a day at the most, and keeps a changed diagram beside your copy.')
+    expect(ITSELF_SAYS.off('diagrams.example')).toBe('Going inside a shape that links to this address no longer asks diagrams.example. Your copy stays as it is.')
   })
 })

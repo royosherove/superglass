@@ -1,4 +1,4 @@
-import { FILES_A_MESSAGE } from '../../api/chatFiles'
+import { FILES_A_MESSAGE, fileNameOfPath } from '../../api/chatFiles'
 import { pickFiles } from '../../commands/images'
 import { seemsSecret } from '../../fromFile/secrets'
 import { AgentApiError, agentApi } from '../../remote/agent'
@@ -16,7 +16,8 @@ import { FILES_NOT_LOOKED_FOR, FOLDER_FIRST, NO_CHAT_FOR_FILES, NO_FILE_SEARCH, 
  * that is found waits above the message box as a path; the agent reads it itself. Of a chosen file this page
  * reads its name, its size and the time of its last change, and never a byte of what it holds. A file whose NAME
  * reads as one that holds a secret (a key file, a file of settings for a program) is not added, and not looked
- * for. Nothing here throws.
+ * for. A search can be given up before the server answers (the x of the waiting line, Esc in the message box):
+ * its answer then lays nothing. Nothing here throws.
  */
 
 /** The parts of the asking that a test replaces. */
@@ -27,7 +28,7 @@ export interface FilesAsking {
   find: (folder: string, files: readonly FileToFind[], harness?: string) => Promise<FilePlacesAnswer>
   /** The chat's store as it stands. */
   state: () => AgentState
-  /** The store's own doings: which chat is on the stage, the files it lays there, the search it marks. */
+  /** The store's own doings: which chat is on the stage, the files it lays there, the search it counts. */
   chat: Pick<Agent, 'chatKey' | 'layFiles' | 'lookForFiles'>
   /** The app says a sentence. */
   say: (words: string) => void
@@ -72,12 +73,19 @@ export function pathIn(folder: string, place: string): string {
   return folder.endsWith('/') ? `${folder}${place}` : `${folder}/${place}`
 }
 
+/** Whether a place that the server answered is the file that was asked there: its last name is the asked name, both spelled as the server's search compares them. */
+function isTheFile(folder: string, place: string, asked: FileToFind | undefined): boolean {
+  return asked !== undefined && fileNameOfPath(pathIn(folder, place)).normalize('NFC') === asked.name.normalize('NFC')
+}
+
 /**
  * What a search came to: the paths of the files that were found, in the order chosen, and the one sentence that
  * is due. A file that is not in the folder is said before one that the server could not look for everywhere,
- * and that before what found no room (`over`).
+ * and that before what found no room (`over`). A place that is not the file that was asked there (another file,
+ * a folder, a dot) is no place: its file counts as one that was not found where the server looked.
  */
-export function found(folder: string, asked: readonly FileToFind[], places: readonly FilePlace[], over: number): { paths: string[]; said: string | null } {
+export function found(folder: string, asked: readonly FileToFind[], answered: readonly FilePlace[], over: number): { paths: string[]; said: string | null } {
+  const places = answered.map((one, at): FilePlace => (one.place === null || isTheFile(folder, one.place, asked[at]) ? one : { place: null, whole: false }))
   const paths = places.flatMap((one) => (one.place === null ? [] : [pathIn(folder, one.place)]))
   const names = (whole: boolean): string[] => asked.filter((_, at) => places[at]?.place === null && places[at].whole === whole).map((file) => file.name)
   const [missing, unsearched] = [names(true), names(false)]
@@ -113,7 +121,7 @@ export async function addFilesToMessage({ choose, find, state, chat, say, goToFi
     chat.layFiles(key, [], secret ?? tooManyFiles(over))
     return toBox()
   }
-  chat.lookForFiles(key, true)
+  const ended = chat.lookForFiles(key)
   let outcome: { paths: string[]; said: string | null }
   try {
     const answer = await find(folder, asked, harness)
@@ -124,7 +132,8 @@ export async function addFilesToMessage({ choose, find, state, chat, say, goToFi
     // A refusal is the server's own sentence, to the letter.
     outcome = { paths: [], said: error instanceof AgentApiError ? error.message : FILES_NOT_LOOKED_FOR }
   }
-  chat.lookForFiles(key, false)
+  // A search that was given up meanwhile lays nothing and moves nothing: the keyboard is where the person has it.
+  if (!ended()) return
   chat.layFiles(key, outcome.paths, outcome.said)
   toBox()
 }

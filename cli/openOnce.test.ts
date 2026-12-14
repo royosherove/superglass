@@ -7,6 +7,7 @@ import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import type { RunningServer } from '../server'
 import { follow } from '../server/testing/follow'
+import { SLOW_RUNNER } from '../server/testing/slowRunner'
 import { ArchClient } from './client'
 import { EXIT } from './errors'
 import { arch3d, testServer } from './host/testing'
@@ -36,9 +37,6 @@ function recorder(): { open: (url: string) => boolean; handed: string[] } {
   const handed: string[] = []
   return { handed, open: (url) => handed.push(url) > 0 }
 }
-
-// A tab that closes and the opener's stand-in are other processes: on a shared runner they answer later than the second a wait has by itself.
-const SLOW_RUNNER = { timeout: 20_000, interval: 50 }
 
 const address = (id: string): string => client.urlOf(id)
 const tabsOf = async (id: string): Promise<number> => (await client.view(id)).tabs
