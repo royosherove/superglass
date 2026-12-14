@@ -6,6 +6,8 @@ import { FIXTURE_PHASES, FIXTURE_TURNED, phasesFixtureTurned } from '../../model
 import type { ID } from '../../model/types'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
+import { expectNameSaidSafely } from '../../testing/namesSaid'
+import { shortName } from '../../ui/phases/words'
 import { IDLE, useHandleState } from './handleStore'
 import { anotherShapeSays } from './laterShape'
 import { startHeight, startResize } from './nodeDrags'
@@ -54,6 +56,14 @@ describe('the sentence of a handle that resizes nothing', () => {
     expect(anotherShapeSays({ name: 'A very long name of a phase '.repeat(20) }).length).toBeLessThanOrEqual(120)
     expect(anotherShapeSays({ name: 'A name of a phase that is forty letters.' }).length).toBe(120)
     expect(anotherShapeSays({ name: 'So ” on' })).toContain('“So ’ on”')
+  })
+
+  it('says the phase on one line with a mark that is not seen written out by its number, and is 120 letters at the most for a name of such marks alone', () => {
+    expectNameSaidSafely((name) => anotherShapeSays({ name }), { cut: (name) => shortName(name, 32) })
+    expect(anotherShapeSays({ name: String.fromCharCode(0x200b).repeat(32) }).length).toBeLessThanOrEqual(120)
+    const mixed = anotherShapeSays({ name: `A phase of thirty letters and ${String.fromCharCode(0x202e).repeat(3)}` })
+    expect(mixed.length).toBeLessThanOrEqual(120)
+    expect(mixed).not.toMatch(/\\u[0-9a-f]{0,3}(…|”)/)
   })
 })
 

@@ -11,6 +11,7 @@ import { useSim } from '../../sim/simStore'
 import { browserKey } from '../../store/browserMemory'
 import { useDoc } from '../../store/docStore'
 import { memoryStorage } from '../../store/testkit'
+import { expectNameSaidSafely } from '../../testing/namesSaid'
 import { useUI, withView } from '../../store/uiStore'
 import type { AppMode, FactoryView } from '../../store/uiStore'
 import { honourStartViews } from '../../ui/canvas/startView'
@@ -20,7 +21,7 @@ import { PHASE_KEY } from '../../ui/phases/remembered'
 import { putWindowAway, showWindow, usePhasesWindow } from '../../ui/phases/windowKept'
 import { loadSample, SAMPLES } from '../index'
 import type { SampleInfo } from '../index'
-import { openBlank, openSample, showOpeningView, takeDownOpenedMessages } from './open'
+import { openBlank, openedOnFirstPhase, openSample, showOpeningView, takeDownOpenedMessages } from './open'
 
 const doc = () => useDoc.getState().doc
 const toasts = () => useUI.getState().toasts
@@ -790,5 +791,13 @@ describe('an example that has phases', () => {
     useUI.setState({ appMode: 'factory', ...withView('phases') })
     openSample('tiny')
     expect(where()).toEqual(IN_PHASES)
+  })
+})
+
+describe('the name of the first phase in the message of an example that opens on it', () => {
+  it('is said on one line between one pair of marks that it cannot close, a mark that is not seen by its number, in each form of the message', () => {
+    for (const from of [null, { appMode: 'factory', factoryView: 'build' }, { appMode: 'basic', factoryView: 'build' }] as const) {
+      expectNameSaidSafely((name) => openedOnFirstPhase('Ticket to pull request', name, 3, from))
+    }
   })
 })

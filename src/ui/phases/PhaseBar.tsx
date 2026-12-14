@@ -419,7 +419,7 @@ function RemovalQuestion({ phases }: { phases: readonly Phase[] }) {
   const { doc } = useDoc.getState()
   const { id, name } = phases[at]
   const news = newsOf(doc, id)
-  const says = (plan: RemovalPlanned) => (plan.ok ? words.removalSays(name, plan, news, phases[at + 1]?.name, phases[at - 1]?.name) : [plan.why]).map((sentence) => <p key={sentence}>{sentence}</p>)
+  const says = (plan: RemovalPlanned) => (plan.ok ? words.removalSays(name, plan, news, phases[at + 1]?.name, phases[at - 1]?.name) : [words.refusalSays(plan.why)]).map((sentence) => <p key={sentence}>{sentence}</p>)
   const ways = mergeWays(phases, at).map((way) => ({ ...way, plan: planRemovePhase(doc, id, way.into) }))
   return (
     <Dialog

@@ -6,6 +6,7 @@ import { notMeantToRun } from '../../model/notMeantToRun'
 import { docAsOf, phasesOf, ranksOf } from '../../model/phases'
 import type { ArchDocument, ID } from '../../model/types'
 import { show } from '../fields'
+import { quoted } from '../labelSaid'
 import { markOf, markText, NAMES_WRITTEN } from './mark'
 import { docsFiles } from './pages/docs'
 import type { Made } from './pages/made'
@@ -115,5 +116,5 @@ export function phaseAsked(document: ArchDocument, word: string): { phase: ID } 
   const asked = word.trim().toLowerCase()
   const found = phases.find((phase) => phase.id === word) ?? phases.find((phase) => phase.name.toLowerCase() === asked)
   if (found) return { phase: found.id }
-  return { refused: phases.length === 0 ? `${show(word)} is no phase: this drawing has no phases.` : `${show(word)} is no phase of this drawing. Its phases are ${listWords(phases.map((phase) => `"${phase.name}"`))}.` }
+  return { refused: phases.length === 0 ? `${show(word)} is no phase: this drawing has no phases.` : `${show(word)} is no phase of this drawing. Its phases are ${listWords(phases.map((phase) => quoted(phase.name)))}.` }
 }

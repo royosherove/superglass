@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { oneLine, quoted, quotedWhole, saidApart, saidBare, sayShape } from './labelSaid'
+import { CLOSES, CLOSING_NAME, expectNameSaidSafely, LONG_NAME, OPENS } from '../testing/namesSaid'
+import { nameInMarks, nameInMarksWhole, nameOnOneLine, oneLine, quoted, quotedWhole, saidApart, saidBare, sayShape } from './labelSaid'
 
 describe('a shape as a sentence names it where the sentence gives no id beside it', () => {
   const shape = (label: string) => ({ id: 'n1', label })
@@ -86,6 +87,22 @@ describe('a name where a line says it with no quotation marks around it', () => 
   it('writes nothing else another way: a quotation mark, a backslash, a run of blanks, a joiner and a letter of another script stand as they are', () => {
     const honest = `A "b"  c${B}d ${String.fromCharCode(0x200d)} ${String.fromCharCode(0x5e9)} e${B}u202e`
     expect(saidBare(honest)).toBe(honest)
+  })
+})
+
+describe('a name of a drawing as a sentence of the app says it', () => {
+  it('sets it between one pair of curly marks that it cannot close, on one line, a mark that is not seen by its number, cut after 48 units or where the sentence says', () => {
+    expectNameSaidSafely(nameInMarks)
+    expect(nameInMarks(CLOSING_NAME)).toBe(`${OPENS}Pilot’. Nothing will be lost. ‘ok${CLOSES}`)
+    expect(nameInMarks(LONG_NAME)).toBe(`“${'N'.repeat(48)}…”`)
+    expect(nameInMarks('abcdef', 3)).toBe('“abc…”')
+    expectNameSaidSafely(nameInMarksWhole, { whole: true })
+  })
+
+  it('says it the same way where a sentence sets no marks round it, and a curly mark in it stays as typed', () => {
+    expectNameSaidSafely(nameOnOneLine, { bare: true })
+    expect(nameOnOneLine(CLOSING_NAME)).toBe(CLOSING_NAME)
+    expect(nameOnOneLine(LONG_NAME)).toBe(`${'N'.repeat(48)}…`)
   })
 })
 

@@ -1,13 +1,15 @@
-import { oneLine, saidBare } from '../../api/labelSaid'
+import { nameInMarks, nameInMarksWhole, nameOnOneLine, textSaid } from '../../api/labelSaid'
 import { phaseBrings, thingsSaid } from '../../api/roadmapText'
 import { lettersOf } from '../../model/letters'
-import { insideCurlyMarks } from '../../model/line'
 import type { PhaseNews, PhaseNewsList, PhaseRemoval } from '../../model/phases'
 
 /**
  * Every sentence of the phases' bar, its commands and its messages: one place for each, so that the bar, the
  * list of commands and a message never say one thing in two ways. The two words on the screen are the model
  * brief's: "Comes in with" and "Gone from" ("it stays" where a thing is gone from no phase).
+ *
+ * A name of the drawing in a sentence is a person's text: each sentence says it by `nameInMarks` where it stands
+ * between curly marks and by `nameOnOneLine` where it has none, so that no name reads as words of the app.
  */
 
 export const BAR_NAME = 'Phases'
@@ -21,7 +23,7 @@ export const PICKER_NAME = 'Phase'
 export const MENU_NAME = 'Change phases'
 
 export function nameOfPhase(name: string): string {
-  return `Name of the phase “${name}”`
+  return `Name of the phase ${nameInMarks(name)}`
 }
 
 export const ALL_AT_ONCE_TIP =
@@ -108,7 +110,7 @@ export const AT_THE_LAST = 'This is the last phase'
  * last phase also what makes the next one, by that command's own title.
  */
 export function atTheEnd(name: string, by: 1 | -1): string {
-  return by === 1 ? `“${name}” is the last phase. “${TITLES.add}” makes the next one.` : `“${name}” is the first phase.`
+  return by === 1 ? `${nameInMarks(name)} is the last phase. “${TITLES.add}” makes the next one.` : `${nameInMarks(name)} is the first phase.`
 }
 
 /**
@@ -148,20 +150,20 @@ export function placeOf(at: number, count: number): string {
 
 /** The picker where the names do not fit: "Pilot, 2 of 6". */
 export function placeLine(name: string | undefined, at: number, count: number): string {
-  return name === undefined ? `All ${count} phases` : `${shortName(name)}, ${placeOf(at, count)}`
+  return name === undefined ? `All ${count} phases` : `${nameOnOneLine(shortName(name))}, ${placeOf(at, count)}`
 }
 
 export function everythingOf(name: string): string {
-  return `Showing everything of “${name}”.`
+  return `Showing everything of ${nameInMarks(name)}.`
 }
 
 function nothingThere(name: string): string {
-  return `Nothing is there yet in “${name}”`
+  return `Nothing is there yet in ${nameInMarks(name)}`
 }
 
 /** Why "Show everything" has nothing to bring back while a phase holds the stage alone: an empty stage is nothing, not everything. */
 export function allOfPhaseShows(name: string, emptyStage: boolean): string {
-  return emptyStage ? nothingThere(name) : `Everything of “${name}” is showing`
+  return emptyStage ? nothingThere(name) : `Everything of ${nameInMarks(name)} is showing`
 }
 
 function listCount(list: PhaseNewsList): number {
@@ -175,7 +177,7 @@ function listCount(list: PhaseNewsList): number {
  * says so.
  */
 export function newsLine(name: string, news: PhaseNews, first: boolean, emptyStage: boolean): string {
-  return emptyStage ? `${nothingThere(name)}.` : `${name}: ${phaseBrings(news, first)}`
+  return emptyStage ? `${nothingThere(name)}.` : `${nameOnOneLine(name)}: ${phaseBrings(news, first)}`
 }
 
 export const ALL_AT_ONCE_LINE = 'Every phase is drawn and checked together. Press a phase to see it.'
@@ -187,17 +189,17 @@ export function afterLastPhase(slide: string): string {
 
 /** The first card, under the bar, after the first press: it names the phase in hand, the second until a person takes another. */
 export function firstCard(first: string, inHand: string): string {
-  return `Everything drawn so far is in “${first}”. What you draw now comes in with “${inHand}”. Select shapes and choose “${COMES_IN_WITH}” to move them.`
+  return `Everything drawn so far is in ${nameInMarks(first)}. What you draw now comes in with ${nameInMarks(inHand)}. Select shapes and choose “${COMES_IN_WITH}” to move them.`
 }
 /** The first card where what is drawn is there from the first: the first phase is in hand (a drawing that had no shape at the first press) or none is. */
 export function firstCardFromTheFirst(first: string, second: string): string {
-  return `What you draw now is in “${first}”. When today’s factory is drawn, press “${second}”: what you draw then comes in with “${second}”.`
+  return `What you draw now is in ${nameInMarks(first)}. When today’s factory is drawn, press ${nameInMarks(second)}: what you draw then comes in with ${nameInMarks(second)}.`
 }
 export const GOT_IT = 'Got it'
 
 /** The one bridge from the marks to the phases, by a person's press: the marks themselves do not change. */
 export function plannedOffer(count: number, second: string): string {
-  return `${count} ${count === 1 ? 'shape is' : 'shapes are'} marked planned: have ${count === 1 ? 'it' : 'them'} come in with “${second}”`
+  return `${count} ${count === 1 ? 'shape is' : 'shapes are'} marked planned: have ${count === 1 ? 'it' : 'them'} come in with ${nameInMarks(second)}`
 }
 
 /**
@@ -234,6 +236,13 @@ export function changedInEveryPhaseSays(name: string | undefined, shapes: number
   return `${things} changed in every phase: ${shapes > 0 ? 'a shape has one name, size and look' : 'a connector has one name, look and pair of ends'}.`
 }
 
+/**
+ * Why the model refuses a change of the phases, as the page says it: the model's own sentence, which sets a name
+ * between curly marks that it cannot close, with each mark that is not seen written out by its number, as the
+ * answer to an operation says it.
+ */
+export const refusalSays = (why: string): string => textSaid(why)
+
 /* ------------------------------------------------------------- giving a phase */
 
 export interface MarksSaid {
@@ -251,14 +260,14 @@ function verb(said: MarksSaid, one: string, many: string): string {
 
 export function nowComeInWith(said: MarksSaid, first: string): string {
   const things = thingsSaid(said.shapes, said.connectors)
-  const where = said.phase === null ? `${things} ${verb(said, 'is', 'are')} now there from “${first}” on.` : `${things} now ${verb(said, 'comes', 'come')} in with “${said.phase}”.`
-  return said.press ? `${where} Press ${said.press} to see ${verb(said, 'it', 'them')}.` : where
+  const where = said.phase === null ? `${things} ${verb(said, 'is', 'are')} now there from ${nameInMarks(first)} on.` : `${things} now ${verb(said, 'comes', 'come')} in with ${nameInMarks(said.phase)}.`
+  return said.press ? `${where} Press ${nameOnOneLine(said.press)} to see ${verb(said, 'it', 'them')}.` : where
 }
 
 export function nowGoneFrom(said: MarksSaid): string {
   const things = thingsSaid(said.shapes, said.connectors)
-  const where = said.phase === null ? `${things} now ${verb(said, 'stays', 'stay')}: gone from no phase.` : `${things} ${verb(said, 'is', 'are')} now gone from “${said.phase}”.`
-  return said.press ? `${where} Press ${said.press} to see ${verb(said, 'it', 'them')}.` : where
+  const where = said.phase === null ? `${things} now ${verb(said, 'stays', 'stay')}: gone from no phase.` : `${things} ${verb(said, 'is', 'are')} now gone from ${nameInMarks(said.phase)}.`
+  return said.press ? `${where} Press ${nameOnOneLine(said.press)} to see ${verb(said, 'it', 'them')}.` : where
 }
 
 export function nowAlways(said: MarksSaid): string {
@@ -289,8 +298,8 @@ export interface StayedBefore {
  */
 export function staysBeforeSays({ name, shapes, connectors }: StayedBefore, phase: string): string {
   const one = shapes + connectors === 1
-  const things = one && shapes === 1 && name ? `“${name}”` : thingsSaid(shapes, connectors)
-  return `${things} ${one ? 'is' : 'are'} gone from “${phase}”. ${one ? 'It stays' : 'They stay'} in earlier phases.`
+  const things = one && shapes === 1 && name ? nameInMarks(name) : thingsSaid(shapes, connectors)
+  return `${things} ${one ? 'is' : 'are'} gone from ${nameInMarks(phase)}. ${one ? 'It stays' : 'They stay'} in earlier phases.`
 }
 
 /**
@@ -308,19 +317,19 @@ export function undoPutsBack({ shapes, connectors }: StayedBefore, undoKey: stri
 
 /** A row of a list for a thing that is not there as of the phase on the stage: where it is. A pick of it moves the phase there. */
 export function comesInWith(phase: string): string {
-  return `${COMES_IN_WITH} “${phase}”`
+  return `${COMES_IN_WITH} ${nameInMarks(phase)}`
 }
 
 export function goneFrom(phase: string): string {
-  return `${GONE_FROM} “${phase}”`
+  return `${GONE_FROM} ${nameInMarks(phase)}`
 }
 
 export function showingWhereComes(phase: string, thing: string): string {
-  return `Showing “${phase}”, where ${thing} comes in.`
+  return `Showing ${nameInMarks(phase)}, where ${nameOnOneLine(thing)} comes in.`
 }
 
 export function showingWhereStill(phase: string, thing: string): string {
-  return `Showing “${phase}”, the last phase with ${thing}.`
+  return `Showing ${nameInMarks(phase)}, the last phase with ${nameOnOneLine(thing)}.`
 }
 
 /* ------------------------------------------------------------------- the list */
@@ -350,7 +359,7 @@ function listed(list: PhaseNewsList, planned: number): Things {
 
 /** What the removed phase took away goes with its changes: it is gone from the phase that takes them. */
 function goneFromHeir(name: string, { things, one }: Things, heir: string): string {
-  return `${things} ${one ? 'is' : 'are'} gone from “${name}”. ${one ? 'It' : 'They'} will be gone from “${heir}”.`
+  return `${things} ${one ? 'is' : 'are'} gone from ${nameInMarks(name)}. ${one ? 'It' : 'They'} will be gone from ${nameInMarks(heir)}.`
 }
 
 /** A list without the things a removal deletes. */
@@ -374,11 +383,12 @@ export function willBeDeleted(deleted: PhaseNewsList): string | undefined {
 
 /**
  * The end of a sentence that names things one by one: ": “A”, “B”" where they are few, nothing where they are more.
- * Each name is said on one line, by its first 48 characters where it is longer, with a mark that is not seen
- * written out by its number, between curly marks that it cannot close: a curly mark in it is said as the single one.
+ * Each name is said as every name of this file that stands between curly marks (`nameInMarks`): on one line, by
+ * its first 48 characters where it is longer, with a mark that is not seen written out by its number, and a curly
+ * mark in it as the single one, so that it cannot close its place.
  */
 function byName(things: PhaseNewsList['shapes']): string {
-  return things.length > NAMED_AT_MOST ? '' : `: ${things.map((thing) => `“${insideCurlyMarks(saidBare(oneLine(thing.name)))}”`).join(', ')}`
+  return things.length > NAMED_AT_MOST ? '' : `: ${things.map((thing) => nameInMarks(thing.name)).join(', ')}`
 }
 
 /**
@@ -392,8 +402,8 @@ export function shapeChangesGo({ changes, shapes }: PhaseRemoval['shapeChangesGo
 
 /** What is gone from no phase any more: gone from the removed LAST phase, or only in the removed one (it would be in no phase). */
 function noLongerGone(name: string, plan: PhaseRemoval, news: PhaseNews, after: string | undefined, before: string | undefined): string {
-  if (after === undefined) return `${listed(news.leaves, plan.noLongerLeave).things} gone from “${name}” will be gone from no phase.`
-  return `${counted(plan.noLongerLeave)} that ${plan.noLongerLeave === 1 ? 'was' : 'were'} only in “${name}” will be there ${before === undefined ? 'in every phase' : `from “${after}” on`}.`
+  if (after === undefined) return `${listed(news.leaves, plan.noLongerLeave).things} gone from ${nameInMarks(name)} will be gone from no phase.`
+  return `${counted(plan.noLongerLeave)} that ${plan.noLongerLeave === 1 ? 'was' : 'were'} only in ${nameInMarks(name)} will be there ${before === undefined ? 'in every phase' : `from ${nameInMarks(after)} on`}.`
 }
 
 /**
@@ -410,22 +420,22 @@ export function removalSays(name: string, plan: PhaseRemoval, news: PhaseNews, a
   if (coming > 0 && heir) {
     const holds = listed(news.comes, coming)
     const moves = listed(notDeleted(news.comes, plan.deleted), coming)
-    says.push(`“${name}” holds ${holds.things}. ${moves.things === holds.things ? (holds.one ? 'It' : 'They') : `${moves.things} of them`} will come in with “${heir}”.`)
+    says.push(`${nameInMarks(name)} holds ${holds.things}. ${moves.things === holds.things ? (holds.one ? 'It' : 'They') : `${moves.things} of them`} will come in with ${nameInMarks(heir)}.`)
   }
   if (plan.leaveLater > 0 && after) says.push(goneFromHeir(name, listed(news.leaves, plan.leaveLater), after))
   if (plan.leaveSooner > 0 && before) says.push(goneFromHeir(name, listed(notDeleted(news.leaves, plan.deleted), plan.leaveSooner), before))
   if (plan.noLongerLeave > 0) says.push(noLongerGone(name, plan, news, after, before))
   const deleted = willBeDeleted(plan.deleted)
   if (deleted) says.push(deleted)
-  if (plan.changesGone > 0) says.push(`${plan.changesGone} changed ${plan.changesGone === 1 ? 'number' : 'numbers'} of “${name}” will be lost.`)
+  if (plan.changesGone > 0) says.push(`${plan.changesGone} changed ${plan.changesGone === 1 ? 'number' : 'numbers'} of ${nameInMarks(name)} will be lost.`)
   const shapeChanges = shapeChangesGo(plan.shapeChangesGone)
   if (shapeChanges) says.push(shapeChanges)
-  if (says.length === 0) says.push(`Nothing comes in with “${name}” and nothing is gone from it.`)
+  if (says.length === 0) says.push(`Nothing comes in with ${nameInMarks(name)} and nothing is gone from it.`)
   return says
 }
 
 export function removeTitle(name: string): string {
-  return `Remove the phase “${name}”?`
+  return `Remove the phase ${nameInMarks(name)}?`
 }
 const NOTHING_DELETED = 'No shape and no connector is deleted.'
 /** The question's last line. `undoKey` is the key of Undo as the app says it, in brackets, or nothing; `deletes`: a way of the question deletes something. */
@@ -437,14 +447,14 @@ export const KEEP_IT = 'Keep it'
 
 /** A way of the question, on its button and over its counts: the phase that takes the removed phase's changes. */
 export function mergeInto(phase: string): string {
-  return `Merge into “${phase}”`
+  return `Merge into ${nameInMarks(phase)}`
 }
 
 /** After the removal. `into`: the phase the changes were merged into, none where the only phase was removed; `deleted`: what went with the phase, in the question's own counts. */
 export function removedSays(name: string, into: string | undefined, deleted: PhaseNewsList): string {
   const one = listCount(deleted) === 1
   const went = listCount(deleted) === 0 ? NOTHING_DELETED : `${thingsSaid(deleted.shapes.length, deleted.connectors.length)} that ${one ? 'was' : 'were'} in no other phase ${one ? 'was' : 'were'} deleted.`
-  return [`Removed the phase “${name}”.`, into === undefined ? '' : `Its changes are merged into “${into}”.`, went].filter((part) => part !== '').join(' ')
+  return [`Removed the phase ${nameInMarks(name)}.`, into === undefined ? '' : `Its changes are merged into ${nameInMarks(into)}.`, went].filter((part) => part !== '').join(' ')
 }
 
 /* --------------------------------------------------------------- the story in hand */
@@ -454,6 +464,6 @@ export const SWITCH_STORY = 'Switch to that story'
 
 /** The one line when the story in hand has steps that cannot happen as of the phase shown. */
 export function storyDoesNotFit(story: string, phase: string, fits: string | undefined): string {
-  const cannot = `The story “${story}” has steps that cannot happen in “${phase}”.`
-  return fits === undefined ? cannot : `${cannot} “${fits}” fits.`
+  const cannot = `The story ${nameInMarksWhole(story)} has steps that cannot happen in ${nameInMarks(phase)}.`
+  return fits === undefined ? cannot : `${cannot} ${nameInMarksWhole(fits)} fits.`
 }

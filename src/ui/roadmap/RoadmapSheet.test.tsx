@@ -7,11 +7,13 @@ import { roadmapHtml, roadmapMarkdown } from '../../api/roadmapText'
 import { markNotMeantToRun } from '../../model/notMeantToRun'
 import { FIXTURE_PHASES, phasesFixture } from '../../model/phasesFixture'
 import type { ArchDocument } from '../../model/types'
+import { expectNameSaidSafely } from '../../testing/namesSaid'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
 import { keyboardServed, usePhaseBar } from '../phases/store'
 import { readNumbersNow, roadmapStanding } from './numbers'
 import { RoadmapSheet } from './RoadmapSheet'
+import { showOnStage } from './words'
 
 /** The sheet "Roadmap" on the real stores, with the drawing in three phases. */
 
@@ -158,5 +160,11 @@ describe('the sheet “Roadmap”', () => {
     expect(Object.keys(written[0])).toEqual(['text/plain', 'text/html'])
     expect(await written[0]['text/plain'].text()).toBe(roadmapMarkdown(roadmapStanding()!))
     expect(await written[0]['text/html'].text()).toBe(roadmapHtml(roadmapStanding()!))
+  })
+})
+
+describe('the button that shows the phase in hand on the stage', () => {
+  it('says the phase on one line between one pair of marks that the name cannot close, a mark that is not seen by its number', () => {
+    expectNameSaidSafely(showOnStage)
   })
 })

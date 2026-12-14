@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { expectNameSaidSafely } from '../../testing/namesSaid'
 import { fullScreenStarted, presentingKeys, presentingLine, presentTip } from './words'
 
 describe('the sentences that say how to leave a mode', () => {
@@ -56,5 +57,13 @@ describe('the sentences that say how to leave a mode', () => {
     expect(phases(1, 'Working out…')).toBe('Presenting “Ticket to pull request”, phase 1 of 3: “Today”. Working out…')
     expect(phases(3)).toBe('Presenting “Ticket to pull request”, phase 3 of 3, the last: “Scale”. Home goes back to the start.')
     expect(presentingKeys('phase')).toBe('Presenting. Right click or → for the next phase, ← to go back, Esc ends.')
+  })
+})
+
+describe('a name of the drawing in the line while presenting', () => {
+  it('says the phase on the stage and a saved view on one line between one pair of marks that the name cannot close: a phase by its first 48 characters, a saved view whole', () => {
+    const slide = (word: 'phase' | 'view') => (name: string) => presentingLine('Layered system', { word, at: 2, count: 3, name, empty: false }, 'Save this view', 'Home')
+    expectNameSaidSafely(slide('phase'))
+    expectNameSaidSafely(slide('view'), { whole: true })
   })
 })

@@ -15,7 +15,7 @@ import { firstPhasesStayHere, inViewOfPhases, phaseHoldsIn, VIEW_OF_PHASES } fro
 import { askRemoval, freshSettled, keyboardOnBar, MARK_ROW, nameFresh, rename, showFirstCard } from './store'
 import type { Mark } from './store'
 import { placeWindow, showWindow, usePhasesWindow } from './windowKept'
-import { AS_IT_WAS, atTheEnd, FIRST_NAMES, leftAsItWas, nextName, nowAlways, nowComeInWith, nowGoneFrom, removedSays } from './words'
+import { AS_IT_WAS, atTheEnd, FIRST_NAMES, leftAsItWas, nextName, nowAlways, nowComeInWith, nowGoneFrom, refusalSays, removedSays } from './words'
 import type { MarksSaid } from './words'
 
 /**
@@ -33,7 +33,7 @@ export function phaseInHand(): Phase | undefined {
 function setPhases(inputs: PhaseInput[]): ID[] | undefined {
   const planned = useDoc.getState().setPhases(inputs)
   if (planned.ok) return planned.ids
-  toast(planned.why, 'error')
+  toast(refusalSays(planned.why), 'error')
   return undefined
 }
 
@@ -199,7 +199,7 @@ export function removePhase(id: ID, into?: MergeInto): void {
   askRemoval(null)
   const removed = useDoc.getState().removePhase(id, into)
   if (removed.ok && heir) showPhase(heir.id)
-  toast(removed.ok ? removedSays(phases[at]?.name ?? '', heir?.name, removed.deleted) : removed.why, removed.ok ? 'info' : 'error')
+  toast(removed.ok ? removedSays(phases[at]?.name ?? '', heir?.name, removed.deleted) : refusalSays(removed.why), removed.ok ? 'info' : 'error')
 }
 
 /** The question before the phase in hand is removed, or the model's sentence when it cannot be. */
@@ -208,7 +208,7 @@ export function askRemoveInHand(): void {
   if (!phase) return
   const plan = planRemovePhase(currentDoc(), phase.id)
   if (plan.ok) askRemoval(phase.id)
-  else toast(plan.why, 'error')
+  else toast(refusalSays(plan.why), 'error')
 }
 
 export function hasSelection(): boolean {
@@ -250,7 +250,7 @@ function setMarks(items: Items, marks: Marks, say: (said: MarksSaid) => string, 
   const { take, refuse } = whole.ok ? { take: items, refuse: { nodes: [], edges: [] } } : sortedByPlan(items, marks)
   const result = whole.ok || take.nodes.length + take.edges.length === 0 ? whole : setPhaseOf(take, marks)
   if (!result.ok) {
-    toast(result.why, 'error')
+    toast(refusalSays(result.why), 'error')
     return
   }
   const left = whole.ok ? '' : ` ${leftAsItWas(refuse.nodes.length, refuse.edges.length)}`

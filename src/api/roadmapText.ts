@@ -4,7 +4,7 @@ import { isNoMoment } from '../model/phases'
 import type { PhaseNews, PhaseNewsList } from '../model/phases'
 import type { ArchDocument, ID, Phase } from '../model/types'
 import { insideCurlyMarks } from './fields'
-import { saidBare } from './labelSaid'
+import { nameInMarks, nameInMarksWhole, saidBare } from './labelSaid'
 import type { PhaseRan, Roadmap, RoadmapPlan, RoadmapRow } from './roadmap'
 
 /**
@@ -64,7 +64,6 @@ export const ROADMAP_NUMBERS: ReadonlyArray<{ id: RoadmapNumber; name: string }>
   { id: 'costEach', name: 'Cost each' },
 ]
 
-const quoted = (name: string): string => `“${name}”`
 const plural = (count: number, one: string): string => `${count} ${one}${count === 1 ? '' : 's'}`
 
 /** A list of what comes or leaves, by name: the shapes, then the connectors. */
@@ -179,13 +178,13 @@ export function noNumbersSaid(row: RoadmapRow): string {
 const SHORT_WHY: Record<NonNullable<RoadmapRow['why']>, (phase: string) => string> = {
   refused: () => 'No number: the scenario asked is not there.',
   picture: () => 'No number: this drawing is marked as a picture.',
-  nothingStarts: (phase) => `No number: nothing can start in ${quoted(phase)}.`,
-  nothingDone: (phase) => `No number: nothing was done in ${quoted(phase)}.`,
+  nothingStarts: (phase) => `No number: nothing can start in ${nameInMarks(phase)}.`,
+  nothingDone: (phase) => `No number: nothing was done in ${nameInMarks(phase)}.`,
 }
 
 /** What the numbers are from: "from “A day of tickets”, simulated". Nothing for a picture: nothing of it is simulated. */
 function fromSaid(of: Pick<RoadmapPlan, 'scenario' | 'picture'>): string | undefined {
-  return of.scenario && !of.picture ? `from ${quoted(of.scenario.name)}, simulated` : undefined
+  return of.scenario && !of.picture ? `from ${nameInMarksWhole(of.scenario.name)}, simulated` : undefined
 }
 
 /**
@@ -209,7 +208,7 @@ export function phaseFactSaid(roadmap: Roadmap | null, phaseId: ID, which: Roadm
   if (row.why !== null) return { say: SHORT_WHY[row.why](row.phase.name), from }
   const name = ROADMAP_NUMBERS.find((one) => one.id === which)?.name ?? ''
   const said = numberSaid(row, which)
-  return { say: said ? `${name} ${withWas(said)}` : `No number: ${name.toLowerCase()} cannot be said of ${quoted(row.phase.name)}.`, from }
+  return { say: said ? `${name} ${withWas(said)}` : `No number: ${name.toLowerCase()} cannot be said of ${nameInMarks(row.phase.name)}.`, from }
 }
 
 /** The line of numbers of a phase that has numbers, as it leaves the app: every number with what it was, then "Simulated.". */
@@ -226,7 +225,7 @@ export function roadmapHead(roadmap: Roadmap): string {
   const start = `Roadmap of ${roadmap.name}: ${plural(roadmap.rows.length, 'phase')}.`
   if (roadmap.picture) return `${start} ${PICTURE_SAID}`
   if (!roadmap.scenario) return `${start} ${roadmap.refused ?? ''}`.trim()
-  return `${start} Numbers from ${quoted(roadmap.scenario.name)}, simulated.`
+  return `${start} Numbers from ${nameInMarksWhole(roadmap.scenario.name)}, simulated.`
 }
 
 /** The table as plain cells, a row a phase: what the Markdown and the table a mail takes are both written from. */
@@ -253,7 +252,7 @@ export const NOT_FITTING_HEAD = 'Where it does not fit'
  */
 export function problemsSaid(roadmap: Roadmap, row: RoadmapRow): string[] {
   const scenario = roadmap.scenario
-  return row.ran && scenario && row.problems.length > 0 ? [`${quoted(scenario.name)} does not fit ${quoted(row.phase.name)} in ${plural(row.problems.length, 'place')}.`] : []
+  return row.ran && scenario && row.problems.length > 0 ? [`${nameInMarksWhole(scenario.name)} does not fit ${nameInMarks(row.phase.name)} in ${plural(row.problems.length, 'place')}.`] : []
 }
 
 /** A phase's three lists by name, a line each: "New: Reviewer agent, Build to Reviewer agent"; "Changed: nothing". */

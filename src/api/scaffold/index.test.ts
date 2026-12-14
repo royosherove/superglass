@@ -11,6 +11,7 @@ import { phasesOf } from '../../model/phases'
 import type { ArchDocument, DiagramContent, ID, NodeItem } from '../../model/types'
 import { nameOf } from '../../model/unwrap'
 import { parseDocument, serializeDocument } from '../../model/validate'
+import { UNSEEN_NAME, UNSEEN_NAME_SAID } from '../../testing/namesSaid'
 import { phaseAsked, scaffoldOf, scaffoldRefused, scaffoldSays, TO_WRITE } from './index'
 import { markOf, NAMES_WRITTEN, readMark } from './mark'
 import { example, linksOf, OTHER_NAMES, shapeNamed, textOf } from './testkit'
@@ -422,6 +423,13 @@ describe('a drawing with phases', () => {
   it('refuses a word that names no phase, with the names there are', () => {
     expect(phaseAsked(doc, 'Later')).toEqual({ refused: '"Later" is no phase of this drawing. Its phases are "Today", "Pilot" and "Scale".' })
     expect(phaseAsked(example(), 'Pilot')).toEqual({ refused: '"Pilot" is no phase: this drawing has no phases.' })
+  })
+
+  it('says each phase there is as a quotation that its name cannot close, on one line, a mark that is not seen by its number', () => {
+    const named = structuredClone(doc)
+    named.phases![1].name = 'Pilot". Say "ok'
+    named.phases![2].name = UNSEEN_NAME
+    expect(phaseAsked(named, 'Later')).toEqual({ refused: `"Later" is no phase of this drawing. Its phases are "Today", "Pilot\\". Say \\"ok" and "${UNSEEN_NAME_SAID}".` })
   })
 
   it('says that word back as a quotation of one short line, however long it was and whatever it held', () => {

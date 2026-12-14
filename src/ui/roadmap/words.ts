@@ -1,3 +1,4 @@
+import { nameInMarks } from '../../api/labelSaid'
 import { NO_PHASES_YET } from '../../api/roadmapText'
 
 /**
@@ -23,7 +24,7 @@ export const KEYS_LINE = { walk: 'choose a phase', show: 'shows it on the stage'
 
 /** The button that shows the phase in hand: "Show “Pilot” on the stage". */
 export function showOnStage(phase: string): string {
-  return `Show “${phase}” on the stage`
+  return `Show ${nameInMarks(phase)} on the stage`
 }
 
 /** The head of the table that closes a walk through the phases before a room. */

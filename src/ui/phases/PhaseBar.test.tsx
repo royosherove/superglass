@@ -13,6 +13,7 @@ import { phasesOf } from '../../model/phases'
 import { FIXTURE_INSIDE, FIXTURE_PHASES, phasesFixture } from '../../model/phasesFixture'
 import { useDoc } from '../../store/docStore'
 import { useUI } from '../../store/uiStore'
+import { UNSEEN_NAME, UNSEEN_NAME_SAID } from '../../testing/namesSaid'
 import { USUAL } from '../settings/textSizeChoice'
 import { phaseFactChanged, registerBarPart, registerPhaseFact, registerWindowSeat } from './barParts'
 import { PhaseRows } from './marks'
@@ -384,6 +385,15 @@ describe('what the bar does', () => {
     expect(usePhaseBar.getState().renaming).toBe(PILOT)
     expect(phasesOf(doc())[1].name).toBe('Pilot')
     expect(ui().toasts.at(-1)?.tone).toBe('error')
+  })
+
+  it('says why in the model’s own sentence, with a mark that is not seen written out by its number', () => {
+    act(() => void useDoc.getState().setPhases([{ id: TODAY, name: UNSEEN_NAME }]))
+    act(() => rename(PILOT))
+    typeName(UNSEEN_NAME)
+    key(nameField(), 'Enter')
+    expect(phasesOf(doc())[1].name).toBe('Pilot')
+    expect(ui().toasts.at(-1)?.message).toBe(`There is a phase “${UNSEEN_NAME_SAID}” already: no two phases have the same name.`)
   })
 
   it('shows "Comes in with" and "Gone from" while something is selected, with what the selection has in common', () => {

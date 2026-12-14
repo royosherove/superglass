@@ -1,3 +1,4 @@
+import { nameOnOneLine } from '../../api/labelSaid'
 import type { InsertPlan } from '../../model/block'
 import { phasesOf } from '../../model/phases'
 import type { ArchDocument, ID } from '../../model/types'
@@ -33,7 +34,7 @@ function stays(plan: InsertPlan, doc: ArchDocument): string[] {
   if (!plan.kept || !phase) return []
   const told = plan.kept.stories.map((id) => story(doc, id))
   const stories = told.length > 0 ? `, and ${told.join(', ')} ${told.length === 1 ? 'is' : 'are'} told as before` : ''
-  return [`Before ${phase.name} the work still goes from ${shape(doc, plan.from)} straight to ${shape(doc, plan.to)}${stories}.`]
+  return [`Before ${nameOnOneLine(phase.name)} the work still goes from ${shape(doc, plan.from)} straight to ${shape(doc, plan.to)}${stories}.`]
 }
 
 /** What becomes of the block's steps, one sentence for each story that is told them or is not. */

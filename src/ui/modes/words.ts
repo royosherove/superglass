@@ -1,3 +1,4 @@
+import { nameInMarks, nameInMarksWhole } from '../../api/labelSaid'
 import type { Slides } from '../../commands/slides'
 import { PLAY_KEY } from '../../factory/words/playKey'
 
@@ -98,7 +99,7 @@ export function presentingLine(what: string, slides: SlidesSaid, saveView: strin
   const { word, count, at, name, fact, inside, empty } = slides
   const counted = at >= 1 && count >= at
   const last = counted && at === count
-  const place = counted ? `, ${word} ${at} of ${count}${last ? ', the last' : ''}${name ? `: “${name}”` : ''}` : ''
+  const place = counted ? `, ${word} ${at} of ${count}${last ? ', the last' : ''}${name ? `: ${word === 'phase' ? nameInMarks(name) : nameInMarksWhole(name)}` : ''}` : ''
   const where = inside ? `, inside “${inside}”` : ''
   const toTheStart = last && count > 1 && firstKey !== '' ? ` ${firstKey} goes back to the start.` : ''
   const howOneIsMade = word === 'view' ? noViewYet(saveView) : NO_STEP_YET

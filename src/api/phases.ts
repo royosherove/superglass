@@ -4,7 +4,7 @@ import type { ArchDocument, ID, Phase } from '../model/types'
 import { LIMITS } from '../model/validate'
 import { didYouMean, insideCurlyMarks, LONGEST_SHOWN, show, showBare } from './fields'
 import type { Fail, Fields } from './fields'
-import { oneLine, quoted, saidBare, textSaid } from './labelSaid'
+import { nameInMarksWhole, oneLine, quoted, saidBare, textSaid } from './labelSaid'
 
 /**
  * The operations on a drawing's phases (src/model/phases.ts): "setPhase" makes a phase or renames, moves and
@@ -46,7 +46,7 @@ export const ADD_A_PHASE = 'To add one, apply the operation setPhase with a "nam
 export const PHASES_BY_SET_PHASE = 'A phase is made, renamed and moved by the operation setPhase, as in { "op": "setPhase", "name": "Pilot" }; a shape or a connector says its own in "phase" and "until".'
 
 /** A phase's name as an answer says it: whole, on one line, between curly marks that it cannot close. */
-const nameSaid = (name: string): string => `“${insideCurlyMarks(saidBare(oneLine(name, Number.POSITIVE_INFINITY)))}”`
+const nameSaid = nameInMarksWhole
 
 /** A phase as an answer names it: its id, then its name. */
 const named = (phase: Phase): string => `${saidBare(oneLine(phase.id, Number.POSITIVE_INFINITY))} ${nameSaid(phase.name)}`

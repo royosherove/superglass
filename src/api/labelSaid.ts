@@ -1,7 +1,7 @@
 import type { FactoryGraph, Station } from '../factory/engine'
 import { insideShape } from '../model/insideEnds'
 import type { ArchDocument, DiagramContent, EdgeEnd, NodeItem } from '../model/types'
-import { showLines, showWhole } from './fields'
+import { insideCurlyMarks, showLines, showWhole } from './fields'
 
 /** The most of a label that a sentence says back, in UTF-16 units. */
 const IN_A_SENTENCE = 48
@@ -40,6 +40,22 @@ export const quotedWhole = (name: string): string => quoted(name, Number.POSITIV
  * Only quotation marks would keep such a name from reading on as words of the text: these lines have none.
  */
 export const saidBare = (name: string): string => showLines(name)
+
+/**
+ * A name of a drawing where a sentence of the app says it with no quotation marks round it: on one line, cut
+ * after `most` units (48 where none is given), each mark that is not seen written out by its number.
+ */
+export const nameOnOneLine = (name: string, most = IN_A_SENTENCE): string => saidBare(oneLine(name, most))
+
+/**
+ * A name of a drawing between the curly marks of the app, the marks with it: as `nameOnOneLine` says it, and a
+ * curly mark in it is said as the single one, so that the name cannot close the place and nothing after it
+ * reads as words of the app.
+ */
+export const nameInMarks = (name: string, most = IN_A_SENTENCE): string => `“${insideCurlyMarks(nameOnOneLine(name, most))}”`
+
+/** A name between those marks with no cut, where whoever reads the sentence may copy the name or hand it back: an answer's phase, a story, a saved view. */
+export const nameInMarksWhole = (name: string): string => nameInMarks(name, Number.POSITIVE_INFINITY)
 
 /**
  * A description of a factory, of a scenario or of a run as it leaves its door: whatever one of its sentences

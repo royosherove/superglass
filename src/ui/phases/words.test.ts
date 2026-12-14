@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { newsOf, planRemovePhase } from '../../model/phases'
+import { newsOf, noSuchPhase, planRemovePhase } from '../../model/phases'
 import { FIXTURE_PHASES, FIXTURE_TURNED, phasesFixture, phasesFixtureTurned } from '../../model/phasesFixture'
 import type { PhaseNewsList } from '../../model/phases'
-import { allOfPhaseShows, atTheEnd, changedInEveryPhaseSays, firstCard, fromTheFirstSays, leftAsItWas, mergeInto, movedInEveryPhaseSays, NAME_ROOM_ALONE, newsLine, nextName, nowAlways, nowComeInWith, nowGoneFrom, placeLine, plannedOffer, removalSays, shapeChangesGo, removedSays, shortName, staysBeforeSays, storyDoesNotFit, TITLES, undoBringsBack, undoPutsBack, willBeDeleted, WINDOW } from './words'
+import { expectNameSaidSafely, UNSEEN_NAME, UNSEEN_NAME_SAID } from '../../testing/namesSaid'
+import { allOfPhaseShows, atTheEnd, changedInEveryPhaseSays, comesInWith, everythingOf, firstCard, firstCardFromTheFirst, fromTheFirstSays, goneFrom, nameOfPhase, showingWhereComes, showingWhereStill, leftAsItWas, mergeInto, movedInEveryPhaseSays, NAME_ROOM_ALONE, newsLine, nextName, nowAlways, nowComeInWith, nowGoneFrom, placeLine, plannedOffer, refusalSays, removalSays, removeTitle, shapeChangesGo, removedSays, shortName, staysBeforeSays, storyDoesNotFit, TITLES, undoBringsBack, undoPutsBack, willBeDeleted, WINDOW } from './words'
 
 const { today: TODAY, pilot: PILOT, scale: SCALE } = FIXTURE_PHASES
 const NO_NEWS = { comes: { shapes: [], connectors: [] }, leaves: { shapes: [], connectors: [] }, changes: [] }
@@ -325,5 +326,85 @@ describe('what Delete says of the things it leaves in the phases before', () => 
     expect(staysBeforeSays({ name: 'Ticket', shapes: 2, connectors: 1 }, 'Pilot')).toBe('2 shapes and 1 connector are gone from “Pilot”. They stay in earlier phases.')
     expect(undoPutsBack({ shapes: 1, connectors: 0 }, '⌘Z')).toBe('⌘Z puts it back.')
     expect(undoPutsBack({ shapes: 1, connectors: 2 }, undefined)).toBe('Undo puts them back.')
+  })
+})
+
+describe('the name of a phase in the question before it is removed and in the message after', () => {
+  const comes: PhaseNewsList = { shapes: [thing('a')], connectors: [] }
+  const question = (name: string, after: string | undefined, before: string | undefined, counts: Partial<typeof NO_COUNTS>): string =>
+    removalSays(name, { ...NO_COUNTS, ...counts }, { ...NO_NEWS, comes }, after, before).join(' ')
+
+  it('is said on one line between one pair of marks that it cannot close, a mark that is not seen by its number, a long name by its first 48 characters, an honest name to the letter', () => {
+    expectNameSaidSafely(removeTitle)
+    expectNameSaidSafely(mergeInto)
+    expectNameSaidSafely((name) => removedSays(name, 'Today', NOTHING_DELETED))
+    expectNameSaidSafely((name) => removedSays('Scale', name, NOTHING_DELETED))
+  })
+
+  it('is said so in every sentence of the question, the phase and the phases before and after it alike', () => {
+    const middle = { comeLater: 5, leaveLater: 1, noLongerLeave: 2, changesGone: 1 }
+    const last = { comeSooner: 1, leaveSooner: 1, noLongerLeave: 1 }
+    expectNameSaidSafely((name) => question(name, 'Scale', 'Today', middle), { times: 4 })
+    expectNameSaidSafely((name) => question('Removed', name, 'Today', middle), { times: 3 })
+    expectNameSaidSafely((name) => question(name, undefined, 'Today', last), { times: 3 })
+    expectNameSaidSafely((name) => question('Removed', undefined, name, last), { times: 2 })
+    expectNameSaidSafely((name) => question(name, 'Scale', undefined, { noLongerLeave: 1 }))
+    expectNameSaidSafely((name) => question(name, 'Scale', 'Today', {}))
+  })
+})
+
+describe('the name of a phase in the other sentences of the window, its commands and its messages', () => {
+  const one = { shapes: 1, connectors: 0 }
+
+  it('is said on one line between one pair of marks that it cannot close, a mark that is not seen by its number, a long name by its first 48 characters, an honest name to the letter', () => {
+    const sentences: Array<(name: string) => string> = [
+      nameOfPhase,
+      (name) => atTheEnd(name, 1),
+      (name) => atTheEnd(name, -1),
+      everythingOf,
+      (name) => allOfPhaseShows(name, true),
+      (name) => allOfPhaseShows(name, false),
+      (name) => newsLine(name, NO_NEWS, false, true),
+      (name) => firstCard(name, 'Next'),
+      (name) => firstCard('Today', name),
+      (name) => firstCardFromTheFirst(name, 'Next'),
+      (name) => plannedOffer(2, name),
+      (name) => nowComeInWith({ ...one, phase: null }, name),
+      (name) => nowComeInWith({ ...one, phase: name }, 'Today'),
+      (name) => nowGoneFrom({ ...one, phase: name }),
+      (name) => staysBeforeSays({ ...one, name: 'Ticket' }, name),
+      comesInWith,
+      goneFrom,
+      (name) => showingWhereComes(name, 'Ticket'),
+      (name) => showingWhereStill(name, 'Ticket'),
+      (name) => storyDoesNotFit('A story', name, undefined),
+    ]
+    for (const sentence of sentences) expectNameSaidSafely(sentence)
+    expectNameSaidSafely((name) => firstCardFromTheFirst('Today', name), { times: 2 })
+  })
+
+  it('says another name of the drawing in such a sentence the same way: a shape by its first 48 characters, a story whole', () => {
+    expectNameSaidSafely((name) => staysBeforeSays({ ...one, name }, 'Scale'))
+    expectNameSaidSafely((name) => showingWhereComes('Scale', name), { bare: true })
+    expectNameSaidSafely((name) => showingWhereStill('Scale', name), { bare: true })
+    expectNameSaidSafely((name) => storyDoesNotFit(name, 'Scale', undefined), { whole: true })
+    expectNameSaidSafely((name) => storyDoesNotFit('A story', 'Scale', name), { whole: true })
+  })
+
+  it('is said on one line, a mark that is not seen by its number, where a sentence sets no marks round it', () => {
+    expectNameSaidSafely((name) => placeLine(name, 1, 6), { bare: true, cut: shortName })
+    expectNameSaidSafely((name) => newsLine(name, newsOf(phasesFixture(), PILOT), false, false), { bare: true })
+    expectNameSaidSafely((name) => nowComeInWith({ ...one, phase: 'Scale', press: name }, 'Today'), { bare: true })
+    expectNameSaidSafely((name) => nowGoneFrom({ ...one, phase: 'Scale', press: name }), { bare: true })
+  })
+})
+
+describe('why the model refuses a change of the phases, as the page says it', () => {
+  it('is the model’s own sentence with each mark that is not seen written out by its number, and to the letter where it holds none', () => {
+    const doc = phasesFixture()
+    doc.phases![1].name = UNSEEN_NAME
+    expect(refusalSays(noSuchPhase(doc, 'Later'))).toBe(`No phase “Later”. The phases are “Today”, “${UNSEEN_NAME_SAID}”, “Scale”.`)
+    const honest = noSuchPhase(phasesFixture(), 'Café "x" \\ y')
+    expect(refusalSays(honest)).toBe(honest)
   })
 })

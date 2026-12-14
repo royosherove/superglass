@@ -1,3 +1,4 @@
+import { nameInMarks } from '../../api/labelSaid'
 import { shortcutLabel } from '../../commands/registry'
 import { phasesOf } from '../../model/phases'
 import type { ArchDocument, Phase } from '../../model/types'
@@ -172,8 +173,8 @@ const AI_FACTORY = 'AI factory'
  * The form with the interface is the longest and the one a person of the simple UI meets first, coming from
  * Basic. It is worded short, so that it stands whole in the two lines that UI has for a message.
  */
-function openedOnFirstPhase(name: string, first: string, count: number, from: Place | null): string {
-  const opened = `Opened ${name} on “${first}”, phase 1 of ${count}`
+export function openedOnFirstPhase(name: string, first: string, count: number, from: Place | null): string {
+  const opened = `Opened ${name} on ${nameInMarks(first)}, phase 1 of ${count}`
   const arrows = 'The arrows beside the phase names show the next.'
   const view = `view “${viewName(VIEW_OF_PHASES)}”`
   if (!from) return `${opened}. ${arrows}`

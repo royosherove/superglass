@@ -6,8 +6,9 @@ import { markNotMeantToRun } from '../model/notMeantToRun'
 import { FIXTURE_PHASES, phasesFixture } from '../model/phasesFixture'
 import { scenariosOf } from '../model/factory'
 import { newsOf } from '../model/phases'
+import { expectNameSaidSafely } from '../testing/namesSaid'
 import { planRoadmap, readRoadmap } from './roadmap'
-import { newsCounted, newsSaid, noNumbersSaid, numberSaid, phaseBrings, phaseFactSaid, ROADMAP_NUMBERS, roadmapHead, roadmapHtml, roadmapMarkdown, thingsSaid, workingOutSaid } from './roadmapText'
+import { newsCounted, newsSaid, noNumbersSaid, numberSaid, phaseBrings, phaseFactSaid, problemsSaid, ROADMAP_NUMBERS, roadmapHead, roadmapHtml, roadmapMarkdown, thingsSaid, workingOutSaid } from './roadmapText'
 
 const { today: TODAY, pilot: PILOT, scale: SCALE } = FIXTURE_PHASES
 const roadmap = readRoadmap(phasesFixture())
@@ -235,5 +236,26 @@ describe('the roadmap as it leaves the app', () => {
     const plain = readRoadmap(createDocument('Plain'))
     expect(roadmapMarkdown(plain)).toBe('# Plain: roadmap\n\nThis drawing has no phases yet.\n')
     expect(roadmapHtml(plain)).toBe('<h1>Plain: roadmap</h1>\n<p>This drawing has no phases yet.</p>')
+  })
+})
+
+describe('a name of the drawing in the facts of a phase', () => {
+  const roadmap = readRoadmap(phasesFixture())
+  const empty = phasesFixture()
+  for (const node of Object.values(empty.nodes)) node.phase ??= PILOT
+  const nothingStarts = readRoadmap(empty)
+  const withPhase = (of: typeof roadmap, name: string): typeof roadmap => ({ ...of, rows: of.rows.map((row) => (row.phase.id === TODAY ? { ...row, phase: { ...row.phase, name } } : row)) })
+  const withScenario = (name: string): typeof roadmap => ({ ...roadmap, scenario: { ...roadmap.scenario!, name } })
+  const problem = { ...roadmap.rows[0], problems: ['One place'] } as (typeof roadmap.rows)[number]
+
+  it('says a phase on one line between one pair of marks that it cannot close, by its first 48 characters, a mark that is not seen by its number', () => {
+    expectNameSaidSafely((name) => phaseFactSaid(withPhase(nothingStarts, name), TODAY, 'leadTime')?.say ?? '')
+    expectNameSaidSafely((name) => problemsSaid(roadmap, { ...problem, phase: { ...problem.phase, name } }).join(' '))
+  })
+
+  it('says a scenario the same way and whole, so that the head of the roadmap loses no letter', () => {
+    expectNameSaidSafely((name) => roadmapHead(withScenario(name)), { whole: true })
+    expectNameSaidSafely((name) => phaseFactSaid(withScenario(name), SCALE, 'leadTime')?.from ?? '', { whole: true })
+    expectNameSaidSafely((name) => problemsSaid(withScenario(name), problem).join(' '), { whole: true })
   })
 })
