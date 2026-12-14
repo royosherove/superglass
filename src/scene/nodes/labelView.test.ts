@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { Euler, Quaternion } from 'three'
-import { isLowView, isTurned, LOW_VIEW_ENTER, LOW_VIEW_LEAVE, textFacing, viewOf } from './labelView'
+import { followLabelView, isLowView, isTurned, LOW_VIEW_ENTER, LOW_VIEW_LEAVE, lowView, textFacing, viewOf } from './labelView'
 
 /** A camera orbiting the origin: `azimuth` degrees round from the south, looking down by `elevation` degrees. */
 function orbit(azimuth: number, elevation: number) {
@@ -81,5 +81,21 @@ describe('flat text turning to stay the right way up', () => {
     const quarter = -Math.PI / 2
     expect(facingFrom(-90, quarter)).toBeCloseTo(1, 6)
     expect(isTurned(facingFrom(90, quarter), false)).toBe(true)
+  })
+})
+
+describe('the low view as a frame callback reads it', () => {
+  it('is low once the followed camera looks down by less than 20 degrees or from below, and not again until it looks down by more than 26', () => {
+    const seenFrom = (elevation: number): boolean => {
+      followLabelView(orbit(30, elevation))
+      return lowView()
+    }
+    expect(seenFrom(35)).toBe(false)
+    expect(seenFrom(21)).toBe(false)
+    expect(seenFrom(19)).toBe(true)
+    expect(seenFrom(25)).toBe(true)
+    expect(seenFrom(-20)).toBe(true)
+    expect(seenFrom(27)).toBe(false)
+    expect(seenFrom(21)).toBe(false)
   })
 })

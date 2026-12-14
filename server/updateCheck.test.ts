@@ -375,19 +375,34 @@ describe('what the server keeps of an answer', () => {
   })
 
   it('writes nothing in the home and nothing in the workspace for a question, answered or not', async () => {
-    const { ask, says, answers } = asker('never')
-    const { now, on, minute, wait, waits } = hands()
-    const server = await serving({ ask, registry: HOST, installed: 'global', now, wait })
-    const before = [await listed(homedir()), await listed(server.workspace.dir)]
-    minute()
-    answers({ state: 'known', version: NEWER })
-    await settled()
-    expect(await said(server)).toMatchObject({ state: 'newer' })
-    says({ state: 'unknown' })
-    on(DAY_MS)
-    waits[1].wake()
-    await settled()
-    expect([await listed(homedir()), await listed(server.workspace.dir)]).toEqual(before)
+    // A home of the row's own, with one file in it: the real one may be large, and other rows write there meanwhile.
+    const home = await mkdtemp(path.join(root, 'home-'))
+    await writeFile(path.join(home, 'kept.txt'), 'kept')
+    const real = { HOME: process.env.HOME, USERPROFILE: process.env.USERPROFILE }
+    process.env.HOME = home
+    process.env.USERPROFILE = home
+    try {
+      expect(homedir()).toBe(home)
+      const { ask, says, answers } = asker('never')
+      const { now, on, minute, wait, waits } = hands()
+      const server = await serving({ ask, registry: HOST, installed: 'global', now, wait })
+      const before = [await listed(home), await listed(server.workspace.dir)]
+      expect(before[0]).toHaveLength(1)
+      minute()
+      answers({ state: 'known', version: NEWER })
+      await settled()
+      expect(await said(server)).toMatchObject({ state: 'newer' })
+      says({ state: 'unknown' })
+      on(DAY_MS)
+      waits[1].wake()
+      await settled()
+      expect([await listed(home), await listed(server.workspace.dir)]).toEqual(before)
+    } finally {
+      for (const [name, value] of Object.entries(real)) {
+        if (value === undefined) delete process.env[name]
+        else process.env[name] = value
+      }
+    }
   })
 })
 

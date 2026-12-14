@@ -9,7 +9,7 @@ import { layoutHomeLoops, ringPoint } from './homeLoopLayout'
 import type { LaidHomeLoop } from './homeLoopLayout'
 import { risenAt, risenPieces, risingWayBack, writeRisen } from './homeLoopRise'
 import type { RisingWayBack } from './homeLoopRise'
-import { drawingOf } from './testing/homeLoops'
+import { drawingOf, passing } from './testing/homeLoops'
 import type { Placed } from './testing/homeLoops'
 
 /** The way back of a loop between the flat view and the 3D view: figures from drawings made of numbers. */
@@ -159,6 +159,77 @@ describe('the way back of a loop through the switch between the views', () => {
         closeTo(runs, { x: (ahead.x - behind.x) / far, y: (ahead.y - behind.y) / far, z: (ahead.z - behind.z) / far }, 4)
         expect(Math.hypot(runs.x, runs.y, runs.z)).toBeCloseTo(1, 9)
       }
+    }
+  })
+
+  it('the way the turning line of a loop of two runs is to the number what it was: at five angles of its way back and at two moments of the switch', () => {
+    const { outside, rising } = pairOf({ x: 500, z: 300, height: 90 })
+    const [at, runs] = [0, 0].map((): Vec3 => ({ x: 0, y: 0, z: 0 }))
+    const said: number[] = []
+    for (const flat of [0.75, 0.3]) {
+      pointsAt(rising, flat)
+      for (const share of [0.05, 0.25, 0.5, 0.7, 0.95]) said.push(risenAt(rising, outside.from + share * (outside.to - outside.from), at, runs), runs.x, runs.y, runs.z)
+    }
+    expect(said).toMatchInlineSnapshot(`
+      [
+        166.53746701832054,
+        -0.8382146375540159,
+        0.3101229589257624,
+        0.4485754916815222,
+        221.65811505808858,
+        -0.9809968078138154,
+        0.15194636565204012,
+        -0.12065473477755057,
+        256.71131381195096,
+        -0.8415991013985784,
+        -0.02186450265047308,
+        -0.5396599818857728,
+        229.4007336518404,
+        -0.5942685372427785,
+        -0.1659941142374921,
+        -0.7869503540134147,
+        165.242633708879,
+        0.119758957538834,
+        -0.3804878985225253,
+        -0.9169987738089534,
+        168.21256547810577,
+        -0.5360661449105785,
+        0.8181456654711204,
+        0.2080162454029208,
+        224.65407013125017,
+        -0.8712937250193175,
+        0.4116477808439373,
+        -0.2671953391588705,
+        270.2526329844775,
+        -0.8403757420654355,
+        -0.05815307843604468,
+        -0.5388755251599201,
+        248.31092461316794,
+        -0.6467393570877478,
+        -0.4247510434067448,
+        -0.6334940845174547,
+        193.4126231884794,
+        -0.009140227789795665,
+        -0.8740609773227399,
+        -0.48573023805150073,
+      ]
+    `)
+  })
+
+  it('where the line of a loop is bent to a shape that it passes, the turning line runs the way from a little before to a little after', () => {
+    const shapes = [{ id: 'h', x: 0, z: 0, height: 28 }, { id: 'e', x: 560, z: 0, height: 28 }, { id: 't', x: 280, z: 260, height: 28 }]
+    const { laid, outside, rising } = risingOf(passing(drawingOf(shapes, [['h', 'e']]), 'h>e', 'e', ['t']), 'h>e')
+    expect(laid.bend?.back).toHaveLength(1)
+    pointsAt(rising, 0.7)
+    const [at, runs, behind, ahead, unread] = [0, 0, 0, 0, 0].map((): Vec3 => ({ x: 0, y: 0, z: 0 }))
+    for (const share of [0.1, 0.3, 0.45, 0.6, 0.9]) {
+      const angle = outside.from + share * (outside.to - outside.from)
+      const run = risenAt(rising, angle, at, runs)
+      risenAt(rising, angle - 1e-5, behind, unread)
+      risenAt(rising, angle + 1e-5, ahead, unread)
+      const far = Math.hypot(ahead.x - behind.x, ahead.y - behind.y, ahead.z - behind.z)
+      expect(run, `at ${share} of the way back`).toBeCloseTo(far / 2e-5, 2)
+      closeTo(runs, { x: (ahead.x - behind.x) / far, y: (ahead.y - behind.y) / far, z: (ahead.z - behind.z) / far }, 4)
     }
   })
 })

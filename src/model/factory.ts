@@ -1226,6 +1226,25 @@ export function defaultLinkRole(content: DiagramContent, edge: EdgeItem): LinkRo
   return ruleAt(readingOf(content), edge)
 }
 
+/**
+ * What `defaultLinkRole` answers, with the rule that read it: `itself` (a connector from a shape to itself),
+ * `lent` (rule 2), `flowOff` (rule 3), `noPart` (rule 4), the three cases of rule 5 (`inbox`; `asksStep`, a step
+ * by which an agent asks; `asked`, a person or a channel that an agent asks), `called` (rule 6) and `handsOn`
+ * (rule 7, and rules 5 and 6 where the shape at the end hands work on).
+ */
+export function linkRoleByRule(content: DiagramContent, edge: EdgeItem): { role: LinkRole; rule: 'itself' | 'lent' | 'flowOff' | 'noPart' | 'inbox' | 'asksStep' | 'asked' | 'called' | 'handsOn' } {
+  const view = readingOf(content)
+  const role = ruleAt(view, edge)
+  if (role === 'flow') return { role, rule: 'handsOn' }
+  if (role === 'uses') return { role, rule: 'lent' }
+  if (role === 'link') return { role, rule: edge.source.nodeId === edge.target.nodeId ? 'itself' : edge.flow?.enabled === false ? 'flowOff' : 'noPart' }
+  const from = shapeAt(view, edge.source.nodeId)
+  const to = shapeAt(view, edge.target.nodeId)
+  const end = to && standingOf(to)
+  const byAgent = from !== undefined && baseAt(view, from).by === 'agent'
+  return { role, rule: end?.inbox ? 'inbox' : byAgent && end?.agentAsks ? 'asksStep' : byAgent && end?.asked ? 'asked' : 'called' }
+}
+
 const EDGE_DEFAULTS: Record<LinkRole, EdgeFactory> = frozen({
   flow: DEFAULT_EDGE_FACTORY,
   call: { ...DEFAULT_EDGE_FACTORY, role: 'call' },

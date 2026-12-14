@@ -12,8 +12,10 @@ import { useDiagramTransition } from '../scene/diagramTransition'
 import { unrevealedLayerIds } from '../scene/layerDive'
 import { resetLiveChanges } from '../scene/liveChanges'
 import { CAPTION_GAP, captionBlock } from '../scene/nodes/labelLayout'
+import { isLowView, lowView, viewOf } from '../scene/nodes/labelView'
 import { wordsComingSince } from '../scene/nodes/wordsComing'
 import { nameTabsOnStage } from '../scene/stage/sheets/nameTabs'
+import { roughTabWidth, TAB, tabLabel } from '../scene/stage/sheets/tabSlide'
 import { useDoc } from '../store/docStore'
 import { useUI } from '../store/uiStore'
 
@@ -392,27 +394,56 @@ export function stagePoints(tabsSeenBy?: {
 
   // A sheet's name tab lies outside it, along the edge nearer the camera, and grows as the view backs off so
   // that the name can still be read. A camera that goes round sees it on either edge: both are counted.
+  // Seen from near level or from below it stands on the edge instead and faces the camera (the low view).
   const rect = sheetRect(doc)
-  const reach = TAB_HEIGHT * tabGrowth(tabsSeenBy.camera, tabsSeenBy.stage, rect)
+  const { camera, stage, turning } = tabsSeenBy
+  const view = viewOf(camera)
+  const standing = view !== null && isLowView(view.elevation, lowView())
+  const growth = tabGrowth(camera, stage, rect, standing)
+  const reach = TAB.height * growth
   for (const layer of doc.layers) {
     if (!layer.visible || absent.has(layer.id)) continue
     const y = layerElevation(doc, layer.id)
-    for (const x of [rect.minX, rect.maxX]) {
-      for (const z of [rect.minZ - reach, rect.maxZ + reach]) points.push(new THREE.Vector3(x, y, z))
+    if (standing) points.push(...standingTabPoints(camera, rect, y, roughTabWidth(tabLabel(layer.name)) * growth, reach, turning !== undefined))
+    else {
+      for (const x of [rect.minX, rect.maxX]) {
+        for (const z of [rect.minZ - reach, rect.maxZ + reach]) points.push(new THREE.Vector3(x, y, z))
+      }
     }
   }
   return points
 }
 
-/** Height of a layer's name tab on its sheet, in world units, and how its growth is worked out (scene/stage/sheets/NameTab.tsx). */
-const TAB_HEIGHT = 25
-const TAB_TEXT = { size: 14, pixels: 12, lean: 1.8, most: 8 }
+/**
+ * How far a name tab that stands reaches from its sheet: its foot is on the sheet's edge at the south-west or the
+ * north-east corner and it faces the camera, so it reaches up the screen by its height and along the screen by
+ * its width. A camera that goes round swings it about its foot: then every side of the foot is counted.
+ */
+function standingTabPoints(camera: THREE.Camera, rect: { minX: number; maxX: number; minZ: number; maxZ: number }, y: number, width: number, height: number, turning: boolean): THREE.Vector3[] {
+  const up = new THREE.Vector3(0, height, 0).applyQuaternion(camera.quaternion)
+  const along = new THREE.Vector3(width, 0, 0).applyQuaternion(camera.quaternion)
+  let sides = [along]
+  if (turning) {
+    const round = width + Math.hypot(up.x, up.z)
+    sides = [new THREE.Vector3(round, 0, 0), new THREE.Vector3(-round, 0, 0), new THREE.Vector3(0, 0, round), new THREE.Vector3(0, 0, -round)]
+    up.set(0, up.y, 0)
+  }
+  const points: THREE.Vector3[] = []
+  for (const foot of [new THREE.Vector3(rect.minX, y, rect.maxZ), new THREE.Vector3(rect.maxX, y, rect.minZ)]) {
+    for (const side of sides) points.push(foot.clone().add(up), foot.clone().add(side), foot.clone().add(side).add(up))
+  }
+  return points
+}
 
 const tabCentre = new THREE.Vector3()
 const tabAhead = new THREE.Vector3()
 
-/** The most a name tab grows for this camera: enough for its name to stay readable from where the camera stands. */
-function tabGrowth(camera: THREE.Camera, stage: PixelSize, rect: { minX: number; maxX: number; minZ: number; maxZ: number }): number {
+/**
+ * The most a name tab grows for this camera: enough for its name to stay readable from where the camera stands
+ * (scene/stage/sheets/NameTab.tsx). A tab that lies grows for being seen at a slant as well; one that stands
+ * faces the camera and needs none of that.
+ */
+function tabGrowth(camera: THREE.Camera, stage: PixelSize, rect: { minX: number; maxX: number; minZ: number; maxZ: number }, standing: boolean): number {
   let pixels = (camera as THREE.OrthographicCamera).zoom || 1
   const lens = camera as THREE.PerspectiveCamera
   if (lens.isPerspectiveCamera) {
@@ -420,8 +451,8 @@ function tabGrowth(camera: THREE.Camera, stage: PixelSize, rect: { minX: number;
     const depth = tabCentre.sub(camera.position).dot(camera.getWorldDirection(tabAhead))
     pixels = stage.height / (2 * Math.max(depth, 1e-3) * Math.tan(THREE.MathUtils.degToRad(lens.fov) / 2))
   }
-  const growth = (TAB_TEXT.pixels / (TAB_TEXT.size * Math.max(pixels, 1e-6))) * TAB_TEXT.lean
-  return Math.max(1, Math.min(TAB_TEXT.most, growth))
+  const growth = (TAB.minTextPixels / (TAB.fontSize * Math.max(pixels, 1e-6))) * (standing ? 1 : TAB.maxLean)
+  return Math.max(1, Math.min(TAB.maxGrowth, growth))
 }
 
 /** Size of the stage in CSS pixels, or null before the scene has mounted. */

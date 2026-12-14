@@ -1,5 +1,6 @@
 import { adviseFactory, findingsAtRest, fixesFor, GROUP_WORDS, intendedWords, readDrawing } from '../factory/advice'
 import { callAloneOps } from '../factory/advice/callAlone'
+import { behindSays } from './connectorRead'
 import { markedOpening, saysNumbersUnderName, setsNumberOfLine, whileMarked } from '../factory/picture'
 import { notMeantToRun } from '../model/notMeantToRun'
 import type { FactoryAsked } from './asked'
@@ -242,14 +243,18 @@ function fixesLine(fixes: readonly Fix[]): string {
   return fixes.length > 0 ? `Fixes: ${fixes.map((fix) => quoted(fixName(fix))).join(' · ')}` : ''
 }
 
-/** Under a finding, for an agent: its fixes as operations, where they say them (a call alone's: callAlone.ts). Empty for every other finding. */
-export function fixOps(finding: Pick<Finding, 'at' | 'fixes'>): string {
-  return 'scenario' in finding.at ? callAloneOps(finding.fixes, finding.at.scenario) : ''
+/**
+ * Under a finding, for an agent: its fixes as operations, where they say them (a call alone's: callAlone.ts), or
+ * the connector that a step which cannot happen waits behind (connectorRead.ts). Empty for every other finding.
+ */
+export function fixOps(finding: Pick<Finding, 'at' | 'code' | 'fixes'>, doc: ArchDocument, graph: FactoryGraph): string {
+  if (!('scenario' in finding.at)) return ''
+  return callAloneOps(finding.fixes, finding.at.scenario) || (finding.code === 'stepCannotHappen' ? behindSays(doc, graph, finding.at.scenario, finding.at.step) : '')
 }
 
 /** The lines under a finding: its fixes by name, then the same as operations where they say them. */
-function fixLines(finding: Pick<Finding, 'at' | 'fixes'>): string[] {
-  return [fixesLine(finding.fixes), fixOps(finding)].filter((line) => line !== '')
+function fixLines(finding: Pick<Finding, 'at' | 'code' | 'fixes'>, doc: ArchDocument, graph: FactoryGraph): string[] {
+  return [fixesLine(finding.fixes), fixOps(finding, doc, graph)].filter((line) => line !== '')
 }
 
 /** The order of the three groups of the list (8.5): what will not run, then what is worth fixing, then the ideas. */
@@ -342,7 +347,7 @@ const NOTHING_TO_FIX = 'Nothing to fix.'
  * under a line of their own, as the dock keeps them in a group apart, numbered on: a finding's number is its
  * place in the list (`factoryProblems`).
  */
-function toFixLines(doc: ArchDocument, findings: readonly Finding[]): string[] {
+function toFixLines(doc: ArchDocument, graph: FactoryGraph, findings: readonly Finding[]): string[] {
   const toFix = findings.filter((finding) => finding.level !== 'hint')
   const ideas = findings.filter((finding) => finding.level === 'hint')
   const count = (level: Finding['level']): number => toFix.filter((finding) => finding.level === level).length
@@ -350,7 +355,7 @@ function toFixLines(doc: ArchDocument, findings: readonly Finding[]): string[] {
   const numbered = (list: readonly Finding[], from: number, group: boolean): string[] =>
     list.flatMap((finding, index) => {
       const number = `${from + index + 1}. `
-      return [`  ${number}${group ? `${GROUP_WORDS[finding.level]}: ` : ''}${oneLine(finding.say)} (${finding.code}, ${findingPlace(doc, finding)})`, ...fixLines(finding).map((line) => `  ${' '.repeat(number.length)}${line}`)]
+      return [`  ${number}${group ? `${GROUP_WORDS[finding.level]}: ` : ''}${oneLine(finding.say)} (${finding.code}, ${findingPlace(doc, finding)})`, ...fixLines(finding, doc, graph).map((line) => `  ${' '.repeat(number.length)}${line}`)]
     })
   const lines = toFix.length === 0 ? [NOTHING_TO_FIX] : [`To fix (${counted.join(', ')}):`, ...numbered(toFix, 0, true)]
   if (ideas.length > 0) lines.push('', `${GROUP_WORDS.hint} (${formatCount(ideas.length)}):`, ...numbered(ideas, toFix.length, false))
@@ -521,7 +526,7 @@ function restingFindings(doc: ArchDocument, graph: FactoryGraph): number {
 
 /** The findings' part of the text: what is left to fix and the ideas (the drawing's, and every scenario's of the document or the one asked for), then what was marked as intended. */
 function findingsPart(doc: ArchDocument, graph: FactoryGraph, scenario: Scenario | undefined): string[] {
-  const lines = toFixLines(doc, factoryProblems(doc, graph, scenario ? [scenario] : undefined))
+  const lines = toFixLines(doc, graph, factoryProblems(doc, graph, scenario ? [scenario] : undefined))
   const intended = intendedLines(graph)
   return intended.length > 0 ? [...lines, '', 'Marked as intended', ...intended] : lines
 }
@@ -723,7 +728,7 @@ function toldWhole(doc: ArchDocument, graph: FactoryGraph, scenario: Scenario): 
   const findings = scenarioFindings(doc, graph, scenario)
   if (findings.length > 0) {
     lines.push('  Cannot happen on the drawing as it is:')
-    for (const finding of findings) lines.push(`    - ${oneLine(finding.say)}`, ...fixLines(finding).map((line) => `      ${line}`))
+    for (const finding of findings) lines.push(`    - ${oneLine(finding.say)}`, ...fixLines(finding, doc, graph).map((line) => `      ${line}`))
   }
   return lines
 }

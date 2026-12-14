@@ -2,12 +2,14 @@ import * as THREE from 'three'
 import { afterEach, describe, expect, it } from 'vitest'
 import { createDocument, createEdge, createLayer, createNode } from '../model/defaults'
 import { nodeStandingHeight, sheetRect } from '../model/geometry'
+import { layerElevation } from '../model/layers'
 import type { ArchDocument } from '../model/types'
 import { sameContent } from '../persistence/wholeDocument'
 import { useDiagramTransition } from '../scene/diagramTransition'
 import { CAPTION_GAP, captionBlock } from '../scene/nodes/labelLayout'
 import { wordsComingMark } from '../scene/nodes/wordsComing'
 import { keepLayerNames } from '../scene/stage/sheets/nameTabs'
+import { roughTabWidth, TAB, tabLabel } from '../scene/stage/sheets/tabSlide'
 import { useDoc } from '../store/docStore'
 import { useUI } from '../store/uiStore'
 import {
@@ -576,6 +578,59 @@ describe('stagePoints', () => {
     expect(widest(stagePoints({ camera, stage: narrow, turning: whole }))).toBe(380)
     const wider = containScale(narrow.width / narrow.height, 16 / 9)
     expect(widest(stagePoints({ camera, stage: narrow, turning: wider }))).toBe(rect.maxX)
+  })
+
+  /** The stage's camera `side` degrees round from the south, looking at the stack from so far, down on it by so many degrees (up from under it when negative). */
+  function cameraFrom(side: number, down: number, distance = 5000) {
+    const camera = new THREE.PerspectiveCamera(35, 16 / 9, 1, 100000)
+    const turn = THREE.MathUtils.degToRad(side)
+    const tilt = THREE.MathUtils.degToRad(down)
+    camera.position.set(Math.sin(turn) * Math.cos(tilt), Math.sin(tilt), Math.cos(turn) * Math.cos(tilt)).multiplyScalar(distance).add(new THREE.Vector3(0, 120, 0))
+    camera.lookAt(0, 120, 0)
+    camera.updateMatrixWorld()
+    return camera
+  }
+
+  /** A point on the stage in pixels from its middle, as the camera sees it. */
+  const seen = (point: THREE.Vector3, camera: THREE.Camera) => {
+    const at = point.clone().project(camera)
+    return { x: (at.x * stage.width) / 2, y: (at.y * stage.height) / 2 }
+  }
+
+  it.each([
+    ['level with the stack, from the south', 0, 10],
+    ['level with the stack, from the west', 270, 10],
+    ['from under the stack, from the south', 0, -20],
+    ['from under the stack, from the west', 270, -20],
+  ])('keeps the names of the lowest and the top layer, which stand then, inside the frame of a camera that looks %s', (_, side, down) => {
+    const rect = onStage()
+    const doc = useDoc.getState().doc
+    const camera = cameraFrom(side, down)
+    const framed = stagePoints({ camera, stage }).map((point) => seen(point, camera))
+    const frame = { left: Math.min(...framed.map((p) => p.x)), right: Math.max(...framed.map((p) => p.x)), bottom: Math.min(...framed.map((p) => p.y)), top: Math.max(...framed.map((p) => p.y)) }
+    const up = new THREE.Vector3(0, 1, 0).applyQuaternion(camera.quaternion)
+    const right = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion)
+    for (const layer of [doc.layers[0], doc.layers.at(-1)!]) {
+      // The name stands on the edge of its sheet at the south-west corner and faces the camera, grown until it can be read.
+      const foot = new THREE.Vector3(rect.minX, layerElevation(doc, layer.id), rect.maxZ)
+      const depth = foot.clone().sub(camera.position).dot(camera.getWorldDirection(new THREE.Vector3()))
+      const pixels = stage.height / (2 * depth * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2))
+      const growth = THREE.MathUtils.clamp(TAB.minTextPixels / (TAB.fontSize * pixels), 1, TAB.maxGrowth)
+      const far = seen(foot.clone().addScaledVector(up, TAB.height * growth).addScaledVector(right, roughTabWidth(tabLabel(layer.name)) * growth), camera)
+      expect(far.x, `${layer.name}: the end of its name`).toBeLessThanOrEqual(frame.right + 1e-6)
+      expect(far.x, `${layer.name}: the end of its name`).toBeGreaterThanOrEqual(frame.left - 1e-6)
+      expect(far.y, `${layer.name}: the top of its name`).toBeLessThanOrEqual(frame.top + 1e-6)
+      expect(far.y, `${layer.name}: the top of its name`).toBeGreaterThanOrEqual(frame.bottom - 1e-6)
+    }
+  })
+
+  it('reckons a name that lies, as before, for a camera that looks down on the stack', () => {
+    const rect = onStage()
+    const points = stagePoints({ camera: cameraFrom(0, 35), stage })
+    expect(Math.max(...points.map((point) => point.z))).toBeGreaterThan(rect.maxZ + TAB.height - 1e-6)
+    // Nothing is reckoned above the corner of the top sheet, where its name would stand.
+    const top = layerElevation(useDoc.getState().doc, 'l_upper')
+    expect(points.filter((point) => point.x === rect.minX && point.z === rect.maxZ && point.y > top)).toEqual([])
   })
 })
 

@@ -801,9 +801,10 @@ async function selectedByGoBack(page: Page, link: Link, dx: number, dy: number):
 const besidePrEvent = (page: Page, dx: number, dy: number): Promise<void> => selectedByGoBack(page, FROM_SOURCE_CONTROL, dx, dy)
 
 test('in 3D, a low view: the head of an arrow that moves “PR event” along its sheet lies on the first word of the plate beside it and is taken there: a pull moves the shape and nobody leaves', async ({ page }) => {
-  // Turned down by 82 px, the middle of the pulls at which a head lies on the plate's first word (78 to 88 px): by 76 the
-  // plate stands 6 px higher and by 90 it stands 21 px lower, and at neither does a head reach its first word.
-  await besidePrEvent(page, 0, -82)
+  // Turned down by 116 px: from 108 px on the camera is as far under the sheets as it goes, the plate stands still and a
+  // head lies on its first word. Up to 100 px the plate keeps off the layer's name, which stands in a low view, and no
+  // head reaches its first word.
+  await besidePrEvent(page, 0, -116)
   const plate = (await platesOnPage(page)).find((one) => one.words === 'from Source control')!
   // The plate's first word stands between the ring's square (20 px) and the name: looked at every 3 px.
   let head: { x: number; y: number } | null = null

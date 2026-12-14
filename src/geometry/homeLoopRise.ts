@@ -1,7 +1,7 @@
 import type { Vec2, Vec3 } from '../model/types'
 import { archAngles, archAt, landsTop, leavesTop } from './homeLoopArch'
 import type { ArchHeights, ArchSpan } from './homeLoopArch'
-import { ringPoint } from './homeLoopLayout'
+import { ringPoint, ringRun } from './homeLoopLayout'
 import type { LaidHomeLoop } from './homeLoopLayout'
 
 /**
@@ -16,6 +16,10 @@ import type { LaidHomeLoop } from './homeLoopLayout'
  * lower than both: where the flat half is wider than the arch is high, a point reaches its height early and then
  * only comes in toward the line. An arch that winds round its pair turns about no line: each point rises straight
  * up from where it lies.
+ *
+ * A trip that passes more shapes stands as a chain of hops, each an arch of its own (homeLoopArch.ts, `archHops`):
+ * each hop is such a line by itself and turns about the line between its own two feet, from the stretch of the
+ * flat half between its two shapes.
  *
  * `flat` says how far the switch has come: 1 in the flat view, 0 in the 3D view. The one place for the line
  * between the two views: what draws it and what stands on it read it here.
@@ -52,6 +56,7 @@ const stands: Vec3 = { x: 0, y: 0, z: 0 }
 const archRuns: Vec3 = { x: 0, y: 0, z: 0 }
 const begins: Vec3 = { x: 0, y: 0, z: 0 }
 const ends: Vec3 = { x: 0, y: 0, z: 0 }
+const liesRun: Vec2 = { x: 0, z: 0 }
 
 /**
  * The trip of a laid loop that stands, for a switch, worked out once: its arch stands over `outside` at these heights, its
@@ -160,9 +165,8 @@ export function risenAt(rising: RisingWayBack, angle: number, at: Vec3, runs: Ve
   const archRun = archAt(laid, outside, heights, angle, stands, archRuns)
   const free = placed(rising, lies.x - foot.x, lies.z - foot.z, stands.x - foot.x, stands.y, stands.z - foot.z, topsAt(outside, heights, angle), at)
   // What the ring gains for a unit of the angle, and what the arch does: the line gains the same sum of the two.
-  const liesX = -laid.along.x * laid.rx * Math.sin(angle) + laid.across.x * laid.ry * Math.cos(angle)
-  const liesZ = -laid.along.z * laid.rx * Math.sin(angle) + laid.across.z * laid.ry * Math.cos(angle)
-  turned(rising, liesX, liesZ, archRuns.x * archRun, archRuns.y * archRun, archRuns.z * archRun, topsGain(outside, heights), runs)
+  ringRun(laid, angle, liesRun)
+  turned(rising, liesRun.x, liesRun.z, archRuns.x * archRun, archRuns.y * archRun, archRuns.z * archRun, topsGain(outside, heights), runs)
   // Held at the height of its place on the arch it runs as high as the arch does there; held on the floor it runs level.
   if (at.y !== free) runs.y = at.y === stands.y ? archRuns.y * archRun : 0
   const run = Math.hypot(runs.x, runs.y, runs.z)

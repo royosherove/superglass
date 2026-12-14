@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { layoutHomeLoops } from '../../geometry/homeLoopLayout'
-import { drawingOf } from '../../geometry/testing/homeLoops'
+import type { LoopTrip } from '../../geometry/homeLoopArch'
+import { layoutHomeLoops, ringPoint } from '../../geometry/homeLoopLayout'
+import { drawingOf, HOP_FLATTEST, HOP_STEEPEST, passing, riseOverFeet } from '../../geometry/testing/homeLoops'
 import type { Placed } from '../../geometry/testing/homeLoops'
+import { pointInFootprint } from '../../model/geometry'
 import type { ArchDocument, Vec3 } from '../../model/types'
 import { LIMITS } from '../../model/validate'
 import { quickestOf } from '../../testing/time'
@@ -9,6 +11,7 @@ import { linearColor } from '../flow/packetBuffers'
 import { standAsArch } from './arched'
 import { homeLoopAt } from './homeLoopAt'
 import type { LineOfSight } from './homeLoopAt'
+import { HOME_LOOP_LOOK } from './drawn'
 import { createHomeLoopSheaves, DISTANCE_NUMBERS, HEAD_NUMBERS, HEADS_ROOM, loopsToDraw, PIECE_NUMBERS, placeTravellers, TRAVELLER_NUMBERS, TRAVELLERS_ROOM } from './sheaves'
 import type { HomeLoopSheaves, LoopSheaf } from './sheaves'
 
@@ -279,5 +282,174 @@ describe('the loops through the switch between the views with the way back chose
       return travel(run / 12)
     })
     expect(switchFrame).toBeLessThan(12 * flatFrame)
+  })
+})
+
+describe('the hops of a loop that passes more shapes than its two, through the switch between the views', () => {
+  const TRIPS: LoopTrip[] = ['wayOut', 'wayBack']
+  /** A loop of 1,300 that passes this many shapes on the trip that is handed: they stand in turn far from the line between its two and near it, on the side of that trip. */
+  function hopping(count: number, trip: LoopTrip): ArchDocument {
+    const side = trip === 'wayOut' ? -1 : 1
+    const shapes = Array.from({ length: count }, (_, at) => ({ id: `t${at}`, x: (1300 * (at + 1)) / (count + 1), z: side * (at % 2 === 0 ? 300 : 90) }))
+    const doc = drawingOf([{ id: 'h', x: 0, z: 0 }, { id: 'e', x: 1300, z: 0 }, ...shapes], [['h', 'e']])
+    // The trip back meets them from the end.
+    return passing(doc, 'h>e', trip === 'wayOut' ? 'h' : 'e', (trip === 'wayOut' ? shapes : [...shapes].reverse()).map(({ id }) => id))
+  }
+  /** How many times the line of these pieces breaks off: a piece that does not begin where the piece before it ended. */
+  const breaks = (pieces: [Vec3, Vec3][]): number => pieces.filter(([from], at) => at > 0 && (from.x !== pieces[at - 1][1].x || from.y !== pieces[at - 1][1].y || from.z !== pieces[at - 1][1].z)).length
+  const apart = (one: Vec3, other: Vec3): number => Math.hypot(one.x - other.x, one.y - other.y, one.z - other.z)
+  /**
+   * No point of a hop moves further than this between two moments a hundredth of the switch apart: the furthest
+   * point of the longest hop of these rows goes a quarter turn of about 390, 3.9 a hundredth.
+   */
+  const NO_JUMP = 6
+  /**
+   * About the middle of the switch the first piece of a hop may stand over the outline of the shape that it leaves
+   * by a hair, 0.4 in these rows: the line turns about the straight way between its feet, which leaves an outline
+   * aslant. Never by half the width of the line.
+   */
+  const OVER_OUTLINE = HOME_LOOP_LOOK.width / 2
+
+  it('the keys 2 and 3 turn the hops without a jump: from 1 of the switch to 0 and back in steps of a hundredth no point of a hop moves by more than 6, the first step and the last among them; at 1 the loop is drawn as the flat view draws it and at 0 as the 3D view does, to the number; no piece comes over a shape that it passes by half the width of the line, and none at all at rest; no point is higher than where it stands: for a loop of one, of three and of six such shapes, with either trip as the arch', () => {
+    try {
+      for (const trip of TRIPS) {
+        standAsArch(trip)
+        for (const count of [1, 3, 6]) {
+          const doc = hopping(count, trip)
+          const said = `${count} on the ${trip}`
+          const laid = layoutHomeLoops(doc).get('h>e')!
+          const [drawn, lying] = [taken(doc, true), taken(doc, false)]
+          const standing = piecesOf(drawn, 'h>e')
+          const heads = headsOf(drawn, 'h>e')
+          expect(breaks(standing), said).toBe(count)
+          const passed = Array.from({ length: count }, (_, at) => doc.nodes[`t${at}`])
+          // Where the trip lies in the flat view, under the names too: the line of the layout itself, so a gap at a name is no jump.
+          const floor = Array.from({ length: 4001 }, (_, at): Vec3 => ({ ...ringPoint(laid, Math.PI * ((trip === 'wayOut' ? 1 : 2) + at / 4000)), y: HOME_LOOP_LOOK.lift }))
+          const offFloor = (point: Vec3): number => Math.min(...floor.map((one) => apart(one, point)))
+          let before: [Vec3, Vec3][] | null = null
+          let most = 0
+          let deepest = 0
+          const moments = [...Array.from({ length: 101 }, (_, at) => (100 - at) / 100), ...Array.from({ length: 100 }, (_, at) => (at + 1) / 100)]
+          for (const flat of moments) {
+            drawn.turn(flat)
+            const pieces = piecesOf(drawn, 'h>e')
+            if (flat === 1) {
+              expect(pieces, said).toEqual(piecesOf(lying, 'h>e'))
+              expect(headsOf(drawn, 'h>e')).toEqual(headsOf(lying, 'h>e'))
+              // The step from the last moment before the flat view: every point is that near to where the line lies.
+              if (before) most = Math.max(most, ...before.flat().map(offFloor))
+              before = null
+              continue
+            }
+            if (flat === 0) {
+              expect(pieces, said).toEqual(standing)
+              expect(headsOf(drawn, 'h>e')).toEqual(heads)
+            }
+            expect(breaks(pieces), `${said} at ${flat}`).toBe(count)
+            const was = before
+            pieces.forEach(([from, to], at) => {
+              const middle = { x: (from.x + to.x) / 2, z: (from.z + to.z) / 2 }
+              for (const shape of passed) if (pointInFootprint(shape, middle)) deepest = Math.max(deepest, Math.min(shape.size.width / 2 - Math.abs(middle.x - shape.position.x), shape.size.depth / 2 - Math.abs(middle.z - shape.position.z)))
+              if (flat === 0) expect(passed.some((shape) => pointInFootprint(shape, middle)), `${said}, piece ${at}`).toBe(false)
+              expect(from.y).toBeLessThanOrEqual(Math.max(standing[at][0].y, HOME_LOOP_LOOK.lift) + 1e-3)
+              expect(to.y).toBeLessThanOrEqual(Math.max(standing[at][1].y, HOME_LOOP_LOOK.lift) + 1e-3)
+              most = Math.max(most, was ? Math.max(apart(from, was[at][0]), apart(to, was[at][1])) : Math.max(offFloor(from), offFloor(to)))
+            })
+            // The arrowhead of the trip that rises is on the line that turns, and never over a shape that the loop passes.
+            const [, rises] = headsOf(drawn, 'h>e')
+            if (rises[6] > 0) {
+              const tip = { x: rises[0], y: rises[1], z: rises[2] }
+              expect(offPieces(pieces, tip), `${said} at ${flat}`).toBeLessThan(2)
+              expect(passed.some((shape) => pointInFootprint(shape, tip))).toBe(false)
+            }
+            before = pieces
+          }
+          expect(most, said).toBeLessThan(NO_JUMP)
+          expect(most, said).toBeGreaterThan(1)
+          expect(deepest, said).toBeLessThan(OVER_OUTLINE)
+        }
+      }
+    } finally {
+      standAsArch('wayBack')
+    }
+  })
+
+  it('at rest no hop of these loops is a spike and none lies flat: each rises less than half the way between its two feet and more than three tenths of it: for a loop of one, of three and of six such shapes, with either trip as the arch', () => {
+    try {
+      for (const trip of TRIPS) {
+        standAsArch(trip)
+        for (const count of [1, 3, 6]) {
+          const doc = hopping(count, trip)
+          const laid = layoutHomeLoops(doc).get('h>e')!
+          const hops = sheafOf(taken(doc, true), 'h>e').travelled[0].arch?.hops ?? []
+          expect(hops).toHaveLength(count + 1)
+          for (const [at, hop] of hops.entries()) {
+            expect(riseOverFeet(laid, hop), `${count} on the ${trip}, hop ${at}`).toBeLessThan(HOP_STEEPEST)
+            expect(riseOverFeet(laid, hop), `${count} on the ${trip}, hop ${at}`).toBeGreaterThan(HOP_FLATTEST)
+          }
+        }
+      }
+    } finally {
+      standAsArch('wayBack')
+    }
+  })
+
+  it('a small arrowhead of Play has its tip on the hop that is turning, at half of the switch: on every hop of a loop that passes three shapes, with either trip as the arch', () => {
+    try {
+      for (const trip of TRIPS) {
+        standAsArch(trip)
+        const drawn = taken(hopping(3, trip), true)
+        drawn.turn(0.5)
+        const sheaf = sheafOf(drawn, 'h>e')
+        const pieces = piecesOf(drawn, 'h>e')
+        const starts = pieces.flatMap(([from], at) => (at === 0 || apart(from, pieces[at - 1][1]) > 0 ? [at] : []))
+        const matrices = new Float32Array(TRAVELLERS_ROOM * TRAVELLER_NUMBERS)
+        const seen = new Set<number>()
+        for (let frame = 0; frame < 120; frame++) {
+          placeTravellers(sheaf, () => frame / 120, () => 0, matrices)
+          for (let k = 0; k < TRAVELLERS_ROOM; k++) {
+            const first = k * TRAVELLER_NUMBERS
+            if (matrices[first] === 0 && matrices[first + 4] === 0) continue
+            const place = (frame / 120 + k / TRAVELLERS_ROOM) % 1
+            if (trip === 'wayOut' ? place >= 0.5 : place < 0.5) continue
+            const tip = point(matrices, first + 12)
+            expect(offPieces(pieces, tip)).toBeLessThan(1.5)
+            const nearest = pieces.reduce((best, piece, at) => (offPieces([piece], tip) < offPieces([pieces[best]], tip) ? at : best), 0)
+            seen.add(starts.filter((start) => start <= nearest).length - 1)
+          }
+        }
+        expect([...seen].sort()).toEqual([0, 1, 2, 3])
+      }
+    } finally {
+      standAsArch('wayBack')
+    }
+  })
+
+  it('a frame of the switch and a frame of Play build nothing for a loop of seven hops: the arrays that stood are written, and each hop keeps the line that it turns as', () => {
+    const drawn = taken(hopping(6, 'wayBack'), true)
+    const all = () => [...drawn.sheaves.values()].flatMap((sheaf) => [sheaf.points, sheaf.colours, sheaf.heads, sheaf.headColours, sheaf.travellerColours, sheaf.shadows, sheaf.shadowColours, sheaf.shadowDistances])
+    const arrays = all()
+    const { arch } = sheafOf(drawn, 'h>e').travelled[0]
+    expect(arch?.hops).toHaveLength(7)
+    expect(arch?.hops?.some((hop) => hop.rising)).toBe(false)
+    // The first frame of a switch works out, once, what the loop needs for it.
+    drawn.turn(0.98)
+    const kept = [arch, arch?.hops, ...(arch?.hops ?? []).flatMap((hop) => [hop, hop.rising])]
+    expect(kept.every(Boolean)).toBe(true)
+    const matrices = new Float32Array(TRAVELLERS_ROOM * TRAVELLER_NUMBERS)
+    for (let frame = 1; frame < 30; frame++) {
+      drawn.turn(0.98 - frame / 31)
+      placeTravellers(sheafOf(drawn, 'h>e'), () => frame / 30, () => 0, matrices)
+    }
+    expect(all().every((array, at) => array === arrays[at])).toBe(true)
+    expect(all().every((array) => array.every(Number.isFinite))).toBe(true)
+    const now = sheafOf(drawn, 'h>e').travelled[0].arch
+    ;[now, now?.hops, ...(now?.hops ?? []).flatMap((hop) => [hop, hop.rising])].forEach((one, at) => expect(one).toBe(kept[at]))
+    // At rest the hops are let go of their turning lines, and a frame writes nothing.
+    drawn.turn(0)
+    expect(now?.hops?.some((hop) => hop.rising)).toBe(false)
+    const writes = { ...drawn.writes }
+    drawn.turn(0)
+    expect(drawn.writes).toEqual(writes)
   })
 })

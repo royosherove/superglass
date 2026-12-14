@@ -507,7 +507,9 @@ for no frame itself.
   not, so a tab on a lower layer can be clicked "through" the sheets above it as long as no shape is in front.
   A tab hangs from the near edge of its sheet at the reader's left-hand corner: the south edge at the
   south-west corner as a diagram opens, the north edge at the north-east corner when the stack is seen from the
-  north (it goes round when flat names turn, `scene/nodes/labelView.ts`). The active layer's name is drawn in
+  north (it goes round when flat names turn, `scene/nodes/labelView.ts`). When the camera is near level or
+  below the sheets the tab stands up at that corner, its foot on the edge of its sheet, and faces the camera,
+  in the frame in which the names of shapes are told to stand (`lowView`). The active layer's name is drawn in
   ink; its stronger tab, tint and border say which layer it is. The numbers are `ACTIVE` and `INACTIVE` in
   `scene/stage/sheets/palette.ts`: a wash of 0.24 of the layer's colour on a dark diagram and 0.22 on a light
   one, where every other sheet has 0.07 and 0.06, a border of 4 px with a line of light along it, and a tab
@@ -526,9 +528,10 @@ for no frame itself.
   (`needsSystemFont` in `scene/nodes/labelText.ts`, `<SystemText>` in `scene/nodes/systemText.tsx`), so no text
   of the scene makes a network request for fonts. Every file that hands text to the text renderer asks
   `needsSystemFont` first; `src/scene/textRenderer.test.ts` holds them to it.
-- In the 3D view a name that lies flat turns half round when the camera is on its far side, and every name
-  stands up facing the camera when the camera looks down by less than about 20 degrees or from below, whatever
-  the labels setting says (`scene/nodes/labelView.ts`: `labelHeading`, `isTurned`, `textFacing`, `useLowView`).
+- In the 3D view a name that lies flat turns half round when the camera is on its far side, and every name,
+  of a shape and of a layer, stands up facing the camera when the camera looks down by less than about 20
+  degrees or from below, whatever the labels setting says (`scene/nodes/labelView.ts`: `labelHeading`,
+  `isTurned`, `textFacing`, `useLowView`, and `lowView` for a frame callback).
   The 2D view does neither: there the diagram is exactly what is drawn, and what the flat exports show.
 - Node and edge meshes contain **no interaction logic**. They forward pointer events to
   `interaction` (`src/scene/interaction/index.ts`): `nodePointerDown(e, id)`, `nodePointerEnter(id)`,
@@ -1067,10 +1070,15 @@ layers could not be edited close up; `src/scene/layerDive.test.ts` holds these r
   trip passes (`ringOf` of `model/homeLoop.ts`), wherever that shape stands, and is cut at its outline and at its
   name as at its two ends. `ringPoint` says where the line is at an angle and `ringRun` which way it runs there:
   the 2D view, the dashed line on the floor, Play, a saved picture of the 2D view and a click read those two, so
-  none of them knows how a shape bends a line. In the 3D view the trip that stands is one arch over whatever it
-  passes. Tests: `geometry/homeLoopLayout.test.ts` and `scene/homeLoops/drawn.test.ts` (their rows of a loop that
-  passes more shapes than its two), `src/samples/loopsAsTheyWere.test.ts` (every loop of two shapes on the
-  examples, to the number), and `e2e/home-loop-through.spec.ts`.
+  none of them knows how a shape bends a line. In the 3D view the trip that stands is a chain of hops where it
+  passes shapes: one arch from each shape to the next, from outline to outline and from top to top (`archHops`
+  of `geometry/homeLoopArch.ts`, over the stretches that `stretchesBetween` of the layout finds by the walk that
+  cuts the line on the floor). A hop has the form of the one arch (`archAt`) and heights of its own: it rises by
+  its own length, so more stops make lower hops. The switch between the views turns each hop about the line
+  between its own two feet (`geometry/homeLoopRise.ts`). Tests: `geometry/homeLoopLayout.test.ts`,
+  `geometry/homeLoopArch.test.ts`, `scene/homeLoops/drawn.test.ts` and `scene/homeLoops/sheavesSwitch.test.ts`
+  (their rows of a loop that passes more shapes than its two), `src/samples/loopsAsTheyWere.test.ts` (every loop
+  of two shapes on the examples, to the number), and `e2e/home-loop-through.spec.ts`.
 - **What a layer keeps of its sheet has one writer** (`src/model/layerSheet.ts`, pure). A layer keeps a
   number (`Layer.solid`, above 0: how solid its sheet is), or that it is outline only (`Layer.outlineOnly`: no
   surface, a striped edge and its name tag), or nothing, the see-through sheet every layer starts with.

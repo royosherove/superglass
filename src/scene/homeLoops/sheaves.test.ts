@@ -2,7 +2,7 @@ import { Matrix4, PerspectiveCamera, Vector3 } from 'three'
 import { describe, expect, it } from 'vitest'
 import { archAt, archHeights } from '../../geometry/homeLoopArch'
 import { layoutHomeLoops, ringPoint, shownSpans, wayBackOutside } from '../../geometry/homeLoopLayout'
-import { drawingOf, movedTo, passing } from '../../geometry/testing/homeLoops'
+import { drawingOf, HOP_FLATTEST, HOP_STEEPEST, movedTo, passing, riseOverFeet } from '../../geometry/testing/homeLoops'
 import type { Placed } from '../../geometry/testing/homeLoops'
 import { mix } from '../../model/colors'
 import { createLayer, createNode } from '../../model/defaults'
@@ -1235,13 +1235,15 @@ describe('what travels round the loops of a sheaf while it plays', () => {
 describe('the room of a loop that passes more shapes than its two', () => {
   /** As many shapes as a loop may pass, each with its name under it, standing in turn far north of the line between its two and close to it: the line winds. */
   const passed = Array.from({ length: LIMITS.loopMembers }, (_, at) => ({ id: `t${at}`, x: 200 + 160 * at, z: at % 2 === 0 ? -330 : -60 }))
-  const build = (through: boolean): ArchDocument => {
+  /** On the trip back (`trip`) the shapes stand as far south of the line as they stand north of it on the trip out, and the loop meets them from its end. */
+  const build = (through: boolean, trip: 'wayOut' | 'wayBack' = 'wayOut'): ArchDocument => {
+    const met = trip === 'wayOut' ? passed : passed.map(({ id, x, z }) => ({ id, x, z: -z })).reverse()
     const doc = drawingOf(
-      [{ id: 'a', x: 0, z: -900 }, { id: 'b', x: 500, z: -900 }, { id: 'h', x: 0, z: 0 }, { id: 'e', x: 1300, z: 0 }, { id: 'c', x: 0, z: 900 }, { id: 'd', x: 500, z: 900 }, ...passed],
+      [{ id: 'a', x: 0, z: -900 }, { id: 'b', x: 500, z: -900 }, { id: 'h', x: 0, z: 0 }, { id: 'e', x: 1300, z: 0 }, { id: 'c', x: 0, z: 900 }, { id: 'd', x: 500, z: 900 }, ...met],
       [['a', 'b'], ['h', 'e'], ['c', 'd']],
     )
-    for (const { id, x, z } of passed) doc.nodes[id] = createNode({ id, layerId: doc.layers[0].id, concept: 'ephemeral-agent', x, z, label: 'Coding agent' })
-    return through ? passing(doc, 'h>e', 'h', passed.map(({ id }) => id)) : doc
+    for (const { id, x, z } of met) doc.nodes[id] = createNode({ id, layerId: doc.layers[0].id, concept: 'ephemeral-agent', x, z, label: 'Coding agent' })
+    return through ? passing(doc, 'h>e', trip === 'wayOut' ? 'h' : 'e', met.map(({ id }) => id)) : doc
   }
 
   it('a loop that passes as many shapes as a loop may on one trip, each with its name under it and standing so that the line winds, is written into its own room between two other loops of its sheaf: its line fits, nothing of it is written outside that room, and its two neighbours are to the number what they are beside a loop of two', () => {
@@ -1300,5 +1302,90 @@ describe('the room of a loop that passes more shapes than its two', () => {
 
   it('a loop has room for nine stretches a half and three more for each shape that it may pass, and its shadow for one half and two upright pieces', () => {
     expect([PIECES_ROOM, SHADOW_ROOM]).toEqual([2 * (HOME_LOOP_LOOK.mostPieces - 1 + 9 + 3 * LIMITS.loopMembers), HOME_LOOP_LOOK.mostPieces - 1 + 9 + 3 * LIMITS.loopMembers + 2])
+  })
+
+  it('in the 3D view that loop stands as seven hops, each of twelve pieces or more, in the room of its loop: at rest and at three moments of the switch, with either trip as the arch, every number is finite and its two neighbours are to the number what they are beside a loop of two', () => {
+    try {
+      for (const trip of ['wayOut', 'wayBack'] as const) {
+        standAsArch(trip)
+        for (const flat of [0, 0.8, 0.5, 0.2]) {
+          const [two, seven] = [build(false, trip), build(true, trip)].map((doc) => {
+            const drawn = createHomeLoopSheaves()
+            drawn.take(loopsToDraw(doc, layoutHomeLoops(doc), 1, true))
+            if (flat > 0) drawn.turn(flat)
+            return drawn
+          })
+          const said = `${trip} at ${flat}`
+          const stands = seven.standing.get('h>e') as { firstPiece: number; pieces: number }
+          const sheaf = sheafOf(seven, 'h>e')
+          expect(stands.firstPiece).toBe(PIECES_ROOM)
+          const ends = Array.from({ length: stands.pieces }, (_, piece) => [...sheaf.points.slice((stands.firstPiece + piece) * PIECE_NUMBERS, (stands.firstPiece + piece + 1) * PIECE_NUMBERS)])
+          const starts = ends.flatMap(([x, y, z], at) => (at === 0 || x !== ends[at - 1][3] || y !== ends[at - 1][4] || z !== ends[at - 1][5] ? [at] : []))
+          expect(starts, said).toHaveLength(LIMITS.loopMembers + 1)
+          const lengths = starts.map((start, at) => (starts[at + 1] ?? stands.pieces) - start)
+          expect(Math.min(...lengths), said).toBeGreaterThanOrEqual(HOME_LOOP_LOOK.leastHopPieces)
+          expect(stands.pieces).toBeLessThanOrEqual(HOME_LOOP_LOOK.mostPieces + (LIMITS.loopMembers + 1) * (HOME_LOOP_LOOK.leastHopPieces + 1))
+          expect(stands.pieces).toBeLessThan(PIECES_ROOM)
+          expect([sheaf.points, sheaf.heads, sheaf.shadows, sheaf.shadowDistances].every((numbers) => numbers.every(Number.isFinite)), said).toBe(true)
+          // Every hop stands off the floor between its two feet.
+          for (const [at, start] of starts.entries()) expect(Math.max(...ends.slice(start, start + lengths[at]).map((piece) => piece[4])), said).toBeGreaterThan(HOME_LOOP_LOOK.lift + 5)
+          for (const id of ['a>b', 'c>d']) {
+            expect(roomOf(seven, id), said).toEqual(roomOf(two, id))
+            expect(shadowOf(seven, id)).toEqual(shadowOf(two, id))
+          }
+        }
+      }
+    } finally {
+      standAsArch('wayBack')
+    }
+  })
+
+  it('none of the seven hops of that loop is a spike and none lies flat: each rises less than half the way between its two feet and more than three tenths of it, with either trip as the arch', () => {
+    try {
+      for (const trip of ['wayOut', 'wayBack'] as const) {
+        standAsArch(trip)
+        const doc = build(true, trip)
+        const laid = layoutHomeLoops(doc)
+        const drawn = createHomeLoopSheaves()
+        drawn.take(loopsToDraw(doc, laid, 1, true))
+        const hops = sheafOf(drawn, 'h>e').travelled.find((one) => one.laid === laid.get('h>e'))?.arch?.hops ?? []
+        expect(hops).toHaveLength(LIMITS.loopMembers + 1)
+        for (const [at, hop] of hops.entries()) {
+          expect(riseOverFeet(laid.get('h>e')!, hop), `${trip}, hop ${at}`).toBeLessThan(HOP_STEEPEST)
+          expect(riseOverFeet(laid.get('h>e')!, hop), `${trip}, hop ${at}`).toBeGreaterThan(HOP_FLATTEST)
+        }
+      }
+    } finally {
+      standAsArch('wayBack')
+    }
+  })
+
+  it('a loop that hops is drawn anew when the top of a shape that it passes or the room over its layer is another value, and is not written while every height of it is what it was', () => {
+    try {
+      standAsArch('wayOut')
+      const doc = build(true)
+      const laid = layoutHomeLoops(doc)
+      const drawn = createHomeLoopSheaves()
+      const take = (of: ArchDocument): number => {
+        drawn.take(loopsToDraw(of, laid, 1, true))
+        return drawn.writes.points
+      }
+      expect(take(doc)).toBe(3)
+      expect(take({ ...doc, name: 'Named anew' })).toBe(3)
+      // A passed shape that stands higher: the two hops at it stand on another top. No other loop is written.
+      const before = roomOf(drawn, 'h>e')
+      const taller = { ...doc, nodes: { ...doc.nodes, t2: { ...doc.nodes.t2, size: { ...doc.nodes.t2.size, height: 90 } } } }
+      expect(take(taller)).toBe(4)
+      expect(roomOf(drawn, 'h>e')).not.toEqual(before)
+      expect(take({ ...taller, name: 'Named once more' })).toBe(4)
+      // A layer that is shown above takes room from every hop, as from every arch.
+      const roofed = { ...taller, layers: [...taller.layers, createLayer('Upper', 1, 'l_upper')] }
+      const open = roomOf(drawn, 'h>e')
+      expect(take(roofed)).toBe(7)
+      expect(roomOf(drawn, 'h>e')).not.toEqual(open)
+      expect(take({ ...roofed, name: 'And again' })).toBe(7)
+    } finally {
+      standAsArch('wayBack')
+    }
   })
 })

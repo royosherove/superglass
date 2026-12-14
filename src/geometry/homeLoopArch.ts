@@ -2,7 +2,7 @@ import { nodeBaseY, nodeTopY } from '../model/geometry'
 import { gapAbove, ROOM_AIR } from '../model/layerRoom'
 import { isLayerVisible, layerElevation } from '../model/layers'
 import type { ArchDocument, ID, NodeItem, Vec3 } from '../model/types'
-import { goesRoundItsPair, ringPoint, wayBackOutside, wayOutOutside } from './homeLoopLayout'
+import { goesRoundItsPair, ringPoint, ringRun, stretchesBetween, wayBackOutside, wayOutOutside } from './homeLoopLayout'
 import type { HomeLoopSpan, LaidHomeLoop } from './homeLoopLayout'
 
 /**
@@ -16,7 +16,8 @@ export type LoopTrip = 'wayOut' | 'wayBack'
  * How high a loop stands in the 3D view. One of its trips lies on the floor of its home's layer, as in the flat
  * view. The other is an arch between the tops of its two shapes, in an upright plane through its two feet: where
  * that trip of the flat view leaves the one shape and where it lands on the other. The way back goes from the top
- * of its end to the top of its home, the way out from the top of its home to the top of its end.
+ * of its end to the top of its home, the way out from the top of its home to the top of its end. Where that trip
+ * passes more shapes it is a chain of such arches, one from each shape to the next (`archHops`).
  * The one place for it: whoever needs the height of a loop reads it here.
  */
 export const HOME_LOOP_ARCH = {
@@ -50,26 +51,66 @@ export interface ArchHeights {
   endBase: number
 }
 
+/** What holds the rise of an arch on a layer: the room over the layer, and the height of its plane. */
+export interface Storey {
+  room: number
+  plane: number
+}
+
+/**
+ * What the hops of a loop that passes more shapes than its two stand on and rise by: the tops of the shown shapes
+ * that its trip out passes and of those that its trip back passes, as `bend` of the laid loop lists them; the
+ * layer of its home, on which those shapes stand; and the higher of its two layers, which holds the hop that
+ * touches its end as it holds its one arch.
+ */
+export interface PassedHeights {
+  out: readonly number[]
+  back: readonly number[]
+  home: Storey
+  over: Storey
+}
+
+/** The room over a layer of a diagram and the height of its plane. Over a layer with no shown layer above it the room is `openRoom`. */
+function storeyOf(doc: ArchDocument, id: ID): Storey {
+  const storey = doc.layers.findIndex((layer) => layer.id === id)
+  const roofed = doc.layers.slice(storey + 1).some((layer) => isLayerVisible(doc, layer.id))
+  return { room: roofed ? gapAbove(doc, id) : HOME_LOOP_ARCH.openRoom, plane: layerElevation(doc, id) }
+}
+
+/** The higher of the layers of two shapes: between two layers its room holds the arch, which stands over its plane. */
+function higherLayer(doc: ArchDocument, home: NodeItem, end: NodeItem): ID {
+  const storey = (id: ID) => doc.layers.findIndex((layer) => layer.id === id)
+  return storey(end.layerId) > storey(home.layerId) ? end.layerId : home.layerId
+}
+
 /**
  * The heights of the arch of a laid loop in its diagram. Between shapes on two layers the room and the plane are
  * those of the higher layer, so the arch rises over the higher shape as an arch on one layer rises over its end.
- * Over a layer with no shown layer above it the room is `openRoom`.
  */
 export function archHeights(doc: ArchDocument, laid: Pick<LaidHomeLoop, 'home' | 'end' | 'rx'>): ArchHeights {
   const [home, end] = [doc.nodes[laid.home], doc.nodes[laid.end]]
   const [homeTop, endTop] = [nodeTopY(doc, home), nodeTopY(doc, end)]
-  const storey = (id: ID) => doc.layers.findIndex((layer) => layer.id === id)
-  const over = storey(end.layerId) > storey(home.layerId) ? end.layerId : home.layerId
-  const roofed = doc.layers.slice(storey(over) + 1).some((layer) => isLayerVisible(doc, layer.id))
-  const room = roofed ? gapAbove(doc, over) : HOME_LOOP_ARCH.openRoom
-  return { endTop, homeTop, rise: archRise(2 * laid.rx, room, Math.max(homeTop, endTop) - layerElevation(doc, over)), endBase: nodeBaseY(doc, end) }
+  const { room, plane } = storeyOf(doc, higherLayer(doc, home, end))
+  return { endTop, homeTop, rise: archRise(2 * laid.rx, room, Math.max(homeTop, endTop) - plane), endBase: nodeBaseY(doc, end) }
+}
+
+/** What the hops of a laid loop stand on and rise by in its diagram (`PassedHeights`); nothing of a loop that passes no shown shape. */
+export function passedHeights(doc: ArchDocument, laid: Pick<LaidHomeLoop, 'home' | 'end' | 'bend'>): PassedHeights | undefined {
+  const { bend } = laid
+  if (!bend) return undefined
+  const [home, end] = [doc.nodes[laid.home], doc.nodes[laid.end]]
+  const tops = (shapes: readonly NodeItem[]) => shapes.map((shape) => nodeTopY(doc, doc.nodes[shape.id] ?? shape))
+  const higher = higherLayer(doc, home, end)
+  const over = storeyOf(doc, higher)
+  return { out: tops(bend.out), back: tops(bend.back), home: higher === home.layerId ? over : storeyOf(doc, home.layerId), over }
 }
 
 /**
  * The stretch of its trip that an arch stands over, between the angles at which that trip leaves the one shape
  * and lands on the other: its two feet. `winds` where the loop goes round its pair: such an arch has no plane.
  * `wayOut` where the trip is the way out: the arch then leaves the home and lands on the end. Whatever is handed
- * the stretch follows the trip by it.
+ * the stretch follows the trip by it. A hop of a trip that passes more shapes has such a stretch of its own,
+ * between the two shapes that it joins (`LoopHop`).
  */
 export interface ArchSpan extends HomeLoopSpan {
   winds?: true
@@ -81,6 +122,44 @@ export function archSpan(laid: LaidHomeLoop, home: NodeItem, end: NodeItem, trip
   const out = trip === 'wayOut'
   const outside = out ? wayOutOutside(laid, home, end) : wayBackOutside(laid, home, end)
   return outside && { ...outside, ...(goesRoundItsPair(home, end) && { winds: true as const }), ...(out && { wayOut: true as const }) }
+}
+
+/**
+ * One hop of a loop that passes more shapes than its two: an arch of its own, from the outline of the shape that
+ * it leaves to the outline of the shape that it lands on. Its stretch and its heights are those of an arch, so
+ * `archAt` and `underArchAt` say its form as they say the form of the one arch of a loop of two: `homeTop` is the
+ * top of its shape on the side of the home and `endTop` that of its shape on the side of the end.
+ */
+export interface LoopHop {
+  outside: ArchSpan
+  heights: ArchHeights
+}
+
+/**
+ * The hops of the trip of a laid loop that stands, where that trip passes shapes that are shown: one for each
+ * stretch of the trip between its shapes (`stretchesBetween`), in the order the loop runs. A hop stands from the
+ * top of the shape that it leaves to the top of the shape that it lands on and rises as an arch does (`archRise`)
+ * by its own length, the way between its two feet, where its line leaves the one shape and where it lands on the
+ * other, over the higher of its own two tops: so a short hop stays an arch that is wider than it is high, and
+ * more stops make lower hops. The shapes that a loop passes stand on the layer of its home; the hop that
+ * touches the end is held by the higher of the loop's two layers, as its one arch is. `heights` are those of the
+ * one arch of the loop and `passed` what its hops need beside them (`passedHeights`). None where the trip passes
+ * no shown shape and where the loop winds round its pair: such a trip is one arch.
+ */
+export function archHops(laid: LaidHomeLoop, home: NodeItem, end: NodeItem, heights: ArchHeights, passed: PassedHeights | undefined, trip: LoopTrip): LoopHop[] {
+  const out = trip === 'wayOut'
+  const shapes = out ? laid.bend?.out : laid.bend?.back
+  if (!passed || !shapes || shapes.length === 0 || goesRoundItsPair(home, end)) return []
+  const tops = out ? passed.out : passed.back
+  const topOf = (shape: NodeItem): number => (shape === home ? heights.homeTop : shape === end ? heights.endTop : (tops[shapes.indexOf(shape)] ?? heights.homeTop))
+  return stretchesBetween(laid, home, end, out).map(({ from, to, leaves, lands }) => {
+    const [leaving, landing] = [topOf(leaves), topOf(lands)]
+    const { room, plane } = leaves === end || lands === end ? passed.over : passed.home
+    const [foot, far] = [ringPoint(laid, from), ringPoint(laid, to)]
+    const apart = Math.hypot(far.x - foot.x, far.z - foot.z)
+    const rise = archRise(Number.isFinite(apart) ? apart : 0, room, Math.max(leaving, landing) - plane)
+    return { outside: { from, to, ...(out && { wayOut: true as const }) }, heights: { endTop: out ? landing : leaving, homeTop: out ? leaving : landing, rise, endBase: heights.endBase } }
+  })
 }
 
 /** The top that an arch leaves and the top that it lands on: the way back goes from the end to the home, the way out from the home to the end. */
@@ -104,8 +183,7 @@ export function underArchAt(laid: LaidHomeLoop, { from, to, winds }: ArchSpan, a
     const onRing = ringPoint(laid, angle)
     at.x = onRing.x
     at.z = onRing.z
-    gains.x = -laid.along.x * laid.rx * Math.sin(angle) + laid.across.x * laid.ry * Math.cos(angle)
-    gains.z = -laid.along.z * laid.rx * Math.sin(angle) + laid.across.z * laid.ry * Math.cos(angle)
+    ringRun(laid, angle, gains)
     return
   }
   const [leaves, lands] = [ringPoint(laid, from), ringPoint(laid, to)]
@@ -156,16 +234,21 @@ export function archAngles(outside: HomeLoopSpan, step: number): number[] {
   return angles
 }
 
+/** The points of an arch of a laid loop over this stretch at these heights, cut at even steps of the angle (`archAngles`): the one arch of a trip, or one of its hops. */
+export function pointsOver(laid: LaidHomeLoop, outside: ArchSpan, heights: ArchHeights, step: number): Vec3[] {
+  return archAngles(outside, step).map((angle) => onArch(laid, outside, heights, angle))
+}
+
 /**
- * The points of the arch of a laid loop for the trip that stands, from the outline of the shape that it leaves
- * to the outline of the shape that it lands on: one stretch, over the names too. It is cut where that trip of the
- * flat view is cut: at even steps of the angle from the loop's tip (`step`). Empty where the trip never comes out
- * from under the two shapes.
+ * The points of the one arch of a laid loop for the trip that stands, from the outline of the shape that it
+ * leaves to the outline of the shape that it lands on: one stretch, over the names too, and over whatever that
+ * trip passes (a trip that passes shapes is drawn as its hops instead: `archHops`). It is cut where that trip of
+ * the flat view is cut: at even steps of the angle from the loop's tip (`step`). Empty where the trip never comes
+ * out from under the two shapes.
  */
 export function archPoints(laid: LaidHomeLoop, home: NodeItem, end: NodeItem, heights: ArchHeights, step: number, trip: LoopTrip): Vec3[] {
   const outside = archSpan(laid, home, end, trip)
-  if (!outside) return []
-  return archAngles(outside, step).map((angle) => onArch(laid, outside, heights, angle))
+  return outside ? pointsOver(laid, outside, heights, step) : []
 }
 
 /**

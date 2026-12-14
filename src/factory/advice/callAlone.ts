@@ -27,7 +27,7 @@ export interface CallAlone {
 }
 
 /** The shape a step starts at: the start of its first hop as it is told (the end, for a hop against the arrow). */
-function startOf(graph: FactoryGraph, step: ScenarioStep): Station | undefined {
+export function startOf(graph: FactoryGraph, step: ScenarioStep): Station | undefined {
   const hop = step.hops?.[0]
   const link = hop ? linkOf(graph, hop.diagram ? { edge: hop.edge, diagram: hop.diagram } : { edge: hop.edge }) : undefined
   return link ? graph.stations.get(hop?.back ? link.to : link.from) : undefined
@@ -92,7 +92,7 @@ export function standsThereWords(graph: FactoryGraph, scenario: Scenario, place:
 }
 
 /** The scenario of a draft and where one of its steps stands in it. */
-function stepIn(draft: ArchDocument, scenario: ID, step: ID): { told: Scenario; place: number } | null {
+export function stepIn(draft: ArchDocument, scenario: ID, step: ID): { told: Scenario; place: number } | null {
   const told = draft.factory?.scenarios?.find((one) => one.id === scenario)
   const place = told?.steps?.findIndex((one) => one.id === step) ?? -1
   return told && place >= 0 ? { told, place } : null

@@ -10,7 +10,7 @@ import { useUI } from '../../../store/uiStore'
 import { labelFont } from '../../fonts'
 import { interaction } from '../../interaction'
 import { displayText, needsSystemFont } from '../../nodes/labelText'
-import { isTurned, labelHeading, textFacing } from '../../nodes/labelView'
+import { followLabelView, isTurned, labelHeading, lowView, textFacing } from '../../nodes/labelView'
 import { SystemText } from '../../nodes/systemText'
 import { WordsWhenRead } from '../../nodes/WordsWhenRead'
 import { stageView } from '../viewState'
@@ -63,6 +63,9 @@ const onPlane = new THREE.Vector3()
 const inTab = new THREE.Vector3()
 const projected = new THREE.Vector3()
 const stepped = new THREE.Vector3()
+const sheetTurn = new THREE.Quaternion()
+const acrossPlate = new THREE.Vector3()
+const alongPlate = new THREE.Vector3()
 const viewProjection = new THREE.Matrix4()
 const clip = new THREE.Vector4()
 const edgeFrom: ClipPoint = { x: 0, y: 0, w: 1 }
@@ -70,9 +73,9 @@ const edgeTo: ClipPoint = { x: 0, y: 0, w: 1 }
 const outerFrom: ClipPoint = { x: 0, y: 0, w: 1 }
 const outerTo: ClipPoint = { x: 0, y: 0, w: 1 }
 
-/** A point of a sheet (`x`, `z` on its plane) as the camera's projection leaves it; `viewProjection` is set first. */
-function toClip(x: number, z: number, sheet: THREE.Matrix4 | null, out: ClipPoint): void {
-  clip.set(x, 0, z, 1)
+/** A point of a sheet (`x`, `z` on its plane, `y` above it) as the camera's projection leaves it; `viewProjection` is set first. */
+function toClip(x: number, y: number, z: number, sheet: THREE.Matrix4 | null, out: ClipPoint): void {
+  clip.set(x, y, z, 1)
   if (sheet) clip.applyMatrix4(sheet)
   clip.applyMatrix4(viewProjection)
   out.x = clip.x
@@ -152,6 +155,10 @@ function pixelsAlong(at: THREE.Vector3, dx: number, dy: number, dz: number, came
  * the sheet, to the north edge at the north-east corner, when the names on the shapes turn (the same rule,
  * scene/nodes/labelView.ts).
  *
+ * Seen from near level or from below, a name that lies cannot be read: there the tab stands up at the same corner,
+ * its foot on the edge of its sheet, and faces the camera, for as long as the names of shapes stand (`lowView` of
+ * the same file). The group is the frame of the plate, lying or standing: x along the name, y across it.
+ *
  * When its corner is out of the picture (zoomed in, panned away), the tab slides along its edge to where it
  * shows (tabSlide.ts): the name of a layer is there to read and to click for as long as that edge is in view.
  *
@@ -214,12 +221,24 @@ function Tab({ layerId, label, font, rect, offset, run, fill, hoverFill, textCol
     // resting pointer (the view went flat, a gesture began, its layer went out of sight) lets go by itself.
     if (hovered && !tabResponds(layerId, stageView.flat)) setHovered(false)
     if (!tab.current || visible <= 0) return
-    // The tab's text has its top to the north. The flat view is never turned: it is the diagram as drawn.
-    const far = stageView.flat < 0.5 && isTurned(textFacing(0, labelHeading()), turned.current)
+    // Whoever reads the view follows the camera first: the tab is right in the very frame the camera moved in.
+    followLabelView(camera)
+    // The flat view is never turned and nothing stands in it: it is the diagram as drawn.
+    const spatial = stageView.flat < 0.5
+    // The tab's text has its top to the north.
+    const far = spatial && isTurned(textFacing(0, labelHeading()), turned.current)
     turned.current = far
-    // Half a turn about the vertical, about the middle of the sheet: the corner and the edge opposite, the
-    // plate hanging the other way, and the name the right way up for whoever reads it from there.
-    tab.current.rotation.z = far ? Math.PI : 0
+    const standing = spatial && lowView()
+    if (standing) {
+      // Free toward the camera, as a title that stands is: the camera's own turn, less whatever turn its sheet has.
+      camera.getWorldQuaternion(tab.current.quaternion)
+      if (tab.current.parent) tab.current.quaternion.premultiply(tab.current.parent.getWorldQuaternion(sheetTurn).invert())
+    } else {
+      // Half a turn about the vertical, about the middle of the sheet: the corner and the edge opposite, the
+      // plate hanging the other way, and the name the right way up for whoever reads it from there.
+      tab.current.rotation.set(-Math.PI / 2, 0, far ? Math.PI : 0)
+    }
+    // Standing, the half turn only says which corner the foot is at.
     const side = far ? -1 : 1
     const cornerX = far ? rect.maxX : rect.minX
     const edgeZ = far ? rect.minZ : rect.maxZ
@@ -229,8 +248,8 @@ function Tab({ layerId, label, font, rect, offset, run, fill, hoverFill, textCol
     // Tabs keep a little inside the stage; the edge of a picture is the frame its exporter chose.
     const frame = insetFrame(size.width, size.height, useUI.getState().exporting ? 0 : EDGE_ROOM)
     viewProjection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
-    toClip(cornerX, edgeZ, sheet, edgeFrom)
-    toClip(cornerX + side * length, edgeZ, sheet, edgeTo)
+    toClip(cornerX, 0, edgeZ, sheet, edgeFrom)
+    toClip(cornerX + side * length, 0, edgeZ, sheet, edgeTo)
     // Measured where the edge comes into the picture (at the sheet's corner, as a rule): a point that stays put,
     // unlike the plate, which moves as it grows.
     const shows = spanInside(edgeFrom, edgeTo, frame)
@@ -244,7 +263,7 @@ function Tab({ layerId, label, font, rect, offset, run, fill, hoverFill, textCol
     }
     const facing = MIN_TEXT_PIXELS / (FONT_SIZE * Math.max(pixels, 1e-6))
     // What counts is how tall the text really is on screen: the distance between its baseline and the line
-    // above it, which a flat tab seen at an angle shows foreshortened and sheared.
+    // above it, which a flat tab seen at an angle shows foreshortened and sheared, and a standing one as it is.
     const m = tab.current.matrixWorld.elements
     const scale = Math.max(Math.hypot(m[0], m[1], m[2]), 1e-6)
     const acrossX = pixelStep(corner, m[0] / scale, m[1] / scale, m[2] / scale, camera, size.width, size.height, lineAlong)
@@ -253,10 +272,17 @@ function Tab({ layerId, label, font, rect, offset, run, fill, hoverFill, textCol
     const upright = tall > 1e-6 ? MIN_TEXT_PIXELS / (FONT_SIZE * tall) : Infinity
     const growth = THREE.MathUtils.clamp(Math.min(upright, facing * MAX_LEAN), 1, MAX_GROWTH)
     tab.current.scale.setScalar(growth)
-    // The plate's top edge lies along the sheet's edge, so its origin is a plate's height out from it.
+    // A plate that lies has its top edge along the sheet's edge, so its origin is a plate's height out from it.
+    // One that stands has its foot on the edge, and its top a plate's height up the screen from there.
     const out = edgeZ + side * HEIGHT * growth
-    toClip(cornerX, out, sheet, outerFrom)
-    toClip(cornerX + side * length, out, sheet, outerTo)
+    if (standing) {
+      acrossPlate.set(0, HEIGHT * growth, 0).applyQuaternion(tab.current.quaternion)
+      toClip(cornerX + acrossPlate.x, acrossPlate.y, edgeZ + acrossPlate.z, sheet, outerFrom)
+      toClip(cornerX + side * length + acrossPlate.x, acrossPlate.y, edgeZ + acrossPlate.z, sheet, outerTo)
+    } else {
+      toClip(cornerX, 0, out, sheet, outerFrom)
+      toClip(cornerX + side * length, 0, out, sheet, outerTo)
+    }
     const slide = tabSlide({
       edge: [edgeFrom, edgeTo],
       outer: [outerFrom, outerTo],
@@ -264,7 +290,11 @@ function Tab({ layerId, label, font, rect, offset, run, fill, hoverFill, textCol
       run: Math.max(run, offset + width) * growth,
       frame,
     })
-    tab.current.position.set(cornerX + side * (slide + offset * growth), 0, out)
+    if (standing) {
+      // Tabs of one plane queue along the plate's own line: along the edge they would be one heap seen end-on.
+      alongPlate.set(offset * growth, 0, 0).applyQuaternion(tab.current.quaternion)
+      tab.current.position.set(cornerX + side * slide + alongPlate.x, alongPlate.y, edgeZ + alongPlate.z)
+    } else tab.current.position.set(cornerX + side * (slide + offset * growth), 0, out)
   })
 
   // Tabs that lie close together (the stack seen from above) reach over each other with their forgiving edges:

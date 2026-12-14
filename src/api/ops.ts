@@ -119,6 +119,8 @@ import { explanationField, heldByHandAlone } from './explanationField'
 import { didYouMean, distance, Fields, insideCurlyMarks, isRecord, isUsableId, LONGEST_SHOWN, OpError, show, showLines, showWhole } from './fields'
 import { homeLoopAdded, homeLoopListed, homeLoopRefused, homeLoopRemoved, homeLoopUpdated, noHomeLoopBetween, noHomeLoopCalled, noHomeLoopRef, NO_MORE_LOOPS_FIT, NOTHING_TO_CHANGE, REVERSE_BESIDE_AN_END } from './homeLoopSaid'
 import type { LoopShapesSaid } from './homeLoopSaid'
+import { behindSays, readBy, sayAsRead } from './connectorRead'
+import type { ConnectorNoted } from './connectorRead'
 import { oneLine, quoted, saidApart, sayShape } from './labelSaid'
 import type { Fail, Roads } from './fields'
 import { readConnectorFilter, readShapeFilter } from './filterRead'
@@ -1248,6 +1250,8 @@ interface Context {
   placedForYou: Set<ID>
   /** Scenarios this batch made or changed: checked against the drawing as the batch leaves it. */
   scenariosSet: Set<ID>
+  /** Connectors this batch made, or changed in what decides how a run reads them: what such a one is in a run is said as the batch leaves the drawing (connectorRead.ts). */
+  connectorsNoted: ConnectorNoted[]
   /** What each shape or connector showed when this batch first took its explanation off: words for it later in the batch replace that. */
   unexplained: Map<ID, Explanation>
   /** How many explanations this batch has written so far: no batch writes more than a drawing holds. */
@@ -3127,6 +3131,7 @@ const connect: Handler = (c, f, scope) => {
   const head = told.say ?? `${connectedHead(scope, edge)}.`
   // What the choice laid says what the loop is in a run: the clause about a relation is for a loop of which nothing else is said.
   const say = !isLoop(edge) ? told.say : round === '' ? loopSays(c, scope, edge, head) : `${head} ${round}`
+  if (c.interface === 'factory') c.connectorsNoted.push({ index: c.index, content: scope.content, edge, head })
   return { op: 'connect', id, ...alongWritten(edge, along !== undefined), ...(say === undefined ? {} : { say }) }
 }
 
@@ -3152,6 +3157,7 @@ const updateConnector: Handler = (c, f, scope) => {
   // What the connector is and says before an end moves: only a loop says a logic.
   const wasLoop = isLoop(edge)
   const said = loopLogicOf(edge)
+  const readBefore = readBy(edge)
 
   // Re-attaching an end: it lets go of the side and the place it had on the old shape (unless the op names a
   // side for it), and of bend points drawn for the old route.
@@ -3195,6 +3201,8 @@ const updateConnector: Handler = (c, f, scope) => {
   const told = writeWays(c, scope, edge, ways, reverse === true, false, called).say ?? (called !== undefined || ofARun !== '' ? `${updatedHead(scope, edge, called)}.` : undefined)
   const ofTheLoop = told === undefined || called === undefined ? told : round === '' ? loopSays(c, scope, edge, told) : `${told} ${round}`
   const say = ofTheLoop === undefined ? undefined : `${ofTheLoop}${ofARun === '' ? '' : ` ${ofARun}`}`
+  // A turn says what the connector is now itself: nothing is noted where it did.
+  if (c.interface === 'factory' && ofARun === '' && readBy(edge) !== readBefore) c.connectorsNoted.push({ index: c.index, content: scope.content, edge, head: say ?? `${updatedHead(scope, edge, called)}.` })
   return { op: 'updateConnector', id: edge.id, ...alongWritten(edge, along !== undefined || reverse === true), ...(say === undefined ? {} : { say }) }
 }
 
@@ -5019,7 +5027,7 @@ function scenarioWarnings(doc: ArchDocument, ids: ReadonlySet<ID>): string[] {
   // A call alone that cannot happen is said as the advice says it (its cause), at every door alike; every other problem in the engine's words.
   const said = (scenario: Scenario, problem: ReturnType<typeof checkScenario>[number]): string => {
     const step = problem.code === 'stepCannotHappen' && 'scenario' in problem.at ? problem.at.step : undefined
-    return (step === undefined ? null : callAloneWords(graph, scenario, scenario.steps.findIndex((one) => one.id === step))) ?? problem.say
+    return (step === undefined ? null : callAloneWords(graph, scenario, scenario.steps.findIndex((one) => one.id === step))) ?? [problem.say, behindSays(doc, graph, scenario.id, step)].filter(Boolean).join(' ')
   }
   return scenarios.flatMap((scenario) => checkScenario(graph, scenario).map((problem) => `Scenario ${quoted(scenario.name)}: ${said(scenario, problem)}`))
 }
@@ -5132,6 +5140,7 @@ export function applyOps(doc: ArchDocument, ops: readonly unknown[], opts: Apply
   const results: OpResult[] = []
   const placedForYou = new Set<ID>()
   const scenariosSet = new Set<ID>()
+  const connectorsNoted: ConnectorNoted[] = []
   const unexplained = new Map<ID, Explanation>()
   const written = { explanations: 0 }
   let loopCounts: HomeLoopCounts | undefined
@@ -5150,7 +5159,7 @@ export function applyOps(doc: ArchDocument, ops: readonly unknown[], opts: Apply
     // more than one loop counted as it comes, so a loop alone among other operations asks for none.
     if (name !== 'addLoop') loopCounts = undefined
     else if (opName(ops[index + 1]) === 'addLoop') loopCounts ??= countHomeLoops(work)
-    const c: Context = { doc: work, ids, placedForYou, scenariosSet, unexplained, written, loopCounts, interface: drawsFor, warnings, index, fail, several: fail, warn: (message) => warnings.push(`ops[${index}] (${name}): ${message}`) }
+    const c: Context = { doc: work, ids, placedForYou, scenariosSet, connectorsNoted, unexplained, written, loopCounts, interface: drawsFor, warnings, index, fail, several: fail, warn: (message) => warnings.push(`ops[${index}] (${name}): ${message}`) }
     const f = new Fields(raw as Record<string, unknown>, fail, '', name === 'setScenario' ? SCENARIO_ROADS : ROADS)
     f.peek('op')
     const stood = thingsStanding(work)
@@ -5170,6 +5179,7 @@ export function applyOps(doc: ArchDocument, ops: readonly unknown[], opts: Apply
   }
   // The net for what no operation counted (a diagram that was pruned): no end is left saying a shape that is not there. It says nothing.
   letGoOfWays(work)
+  sayAsRead(work, results, connectorsNoted)
   warnings.push(...scenarioWarnings(work, scenariosSet))
   warnings.push(...scenariosLeftBroken(doc, work, scenariosSet))
   // A loop goes with its shape, as on the page: no shape that a later batch adds under that id wears it.

@@ -350,4 +350,28 @@ describe('a loop that passes a third shape, under a point', () => {
       expect(beyond).toBeGreaterThan(pieces.length)
     }
   })
+
+  it('in the 3D view the solid line of that loop is two hops with one gap, at the shape that the standing trip passes: a sight straight down on the highest point of either hop finds the loop, and one on the middle of the top of that shape finds none: with either trip as the arch', () => {
+    try {
+      for (const trip of ['wayOut', 'wayBack'] as const) {
+        standAsArch(trip)
+        const doc = bent()
+        const drawn = drawnOf(doc, true)
+        const pieces = piecesOf(drawn, 'home>end')
+        const gaps = pieces.flatMap(([from], at) => (at > 0 && (from.x !== pieces[at - 1][1].x || from.y !== pieces[at - 1][1].y || from.z !== pieces[at - 1][1].z) ? [at] : []))
+        expect(gaps).toHaveLength(1)
+        const passed = doc.nodes[trip === 'wayOut' ? 't' : 'v']
+        const [lands, leaves] = [pieces[gaps[0] - 1][1], pieces[gaps[0]][0]]
+        expect(pointInFootprint(passed, { x: (lands.x + leaves.x) / 2, z: (lands.z + leaves.z) / 2 })).toBe(true)
+        for (const hop of [pieces.slice(0, gaps[0]), pieces.slice(gaps[0])]) {
+          const apex = hop.map(([from]) => from).reduce((best, point) => (point.y > best.y ? point : best))
+          expect(apex.y).toBeGreaterThan(60)
+          expect(homeLoopAt(drawn, over(apex.x, apex.z), all)?.id).toBe('home>end')
+        }
+        expect(homeLoopAt(drawn, over(passed.position.x, passed.position.z), all)).toBeNull()
+      }
+    } finally {
+      standAsArch('wayBack')
+    }
+  })
 })

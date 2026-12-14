@@ -28,7 +28,8 @@ import { createTravelClock } from './travelClock'
  * The loops of the open diagram, in both views. In the flat view each is an ellipse from its home to its end on
  * the plane of its home's layer, under the shapes (see geometry/homeLoopLayout.ts for where it lies and drawn.ts
  * for its line). In the 3D view one of its trips lies there too, dashed, and the other stands up as an arch
- * between the tops of its two shapes (geometry/homeLoopArch.ts; arched.ts says which). A loop is drawn while both its shapes are shown,
+ * between the tops of its two shapes, or as a chain of such arches from shape to shape where it passes more
+ * (geometry/homeLoopArch.ts; arched.ts says which). A loop is drawn while both its shapes are shown,
  * and takes no room among the others while it is not.
  *
  * A loop is no object of the scene and takes no pointer: in both views the stage asks which drawn loop lies

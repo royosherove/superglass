@@ -964,7 +964,10 @@ operation's `say` counts them: `1 connector no longer says where it goes in.` So
 `opacity`), `flow` (`enabled`, `speed`, `weight`, `color`, `size`), `waypoints` (bend points, `[{ "x", "z" }]`),
 `explanation` (the words the connector's card shows, as in [`addShape`](#addshape)), `fromInside`, `toInside`
 (below), `phase`, `until` (the phase the connector comes in with and the phase it is gone from, as in
-[`addShape`](#addshape)), `id`. The two shapes may be on different layers. Result: `id`.
+[`addShape`](#addshape)), `id`. The two shapes may be on different layers. Result: `id`. Where the connector
+leads from an agent to a person or a channel and is a call, the result has `say` too, which says so, why, and
+the field that makes it a hand-off (`updateConnector` says the same where it leaves such a connector):
+`Connected "Front desk" to "Owner" (e3). In a run it is a call, not a hand-off: "Front desk" is worked by an agent and "Owner" hands work on to no other shape, so the work stays at "Front desk"; "factory": { "role": "flow" } makes it a hand-off instead.`
 
 **What it looks like follows what it is, in AI factory.** A new connector gets the look and the data flow of
 what the rules read it as ([what a connector is](#run-properties-factory-on-addshape-updateshape-connect-updateconnector-and-updatewhere)):
@@ -1425,8 +1428,8 @@ its weight among the hand-offs that take the same outcome, 0 to 100, so 1 and 3 
 way and three quarters the other), `times` (a call: how many times one visit makes it, up to 1,000), `only` (a
 hand-off: taken only by work of this kind, a kind id; `""` for any) and `parks` (a call: the caller lets go of
 its worker while it waits). Without a `role` a connector is what its ends make it: into a model, a tool or a
-store it is a call, to a computer it is uses, to or from a zone or a note it is a relation, otherwise a
-hand-off.
+store it is a call, and so it is from an agent to a person or a channel that hands the work on to no other
+shape, to a computer it is uses, to or from a zone or a note it is a relation, otherwise a hand-off.
 
 **The standard outcomes** are written by these names in `outcomes` and `on`, and in a finding's `outcome`;
 the texts say them in words. Good: `done`, `passed`, `approved`, `kept`, `allowed`. A warning: `changed` (the
@@ -1574,6 +1577,10 @@ what-if by name ([`whatIf` of a run](#post-apidiagramsidruns)); the drawing stay
   `As operations, each in { "op": "setScenario", "scenario": "s3", … }: "setStep": { "step": 3, "hops": [], "at": "n5" } · "setStep": { "step": 2, "hops": ["e5", "e6"] } then "removeSteps": [3] · "removeSteps": [3]. Joined, the story goes on; the call itself is not drawn.`
 - A step that **could not happen on the drawing is accepted** and comes back among the `warnings`, in words:
   `Scenario "Jump": Step 2 cannot happen: it starts at Reviewer, which the work has not reached at that point of the story. Move the step, or add the step that brings the work there.`
+  Where the work stayed at an agent, behind a connector to a person or a channel that is a call, the warning
+  goes on with that connector and the operation that makes it a hand-off, and the same line stands under the
+  step's finding in `GET …/factory` (`ops`) and in the scenario's text:
+  `e1 ("Front desk" to "Owner") is a call in a run, so the work stays at "Front desk": { "op": "updateConnector", "connector": "e1", "factory": { "role": "flow" } } makes it a hand-off.`
   **A step that is a call and nothing else**, out of the shape the told work stands at, is said with its cause
   where the drawing shows one (the same words in `GET …/factory`, in the scenario's text and here):
   `Scenario "Switch": Step 3 is a call from Wrapped and nothing else, and Wrapped makes no call of its own in a run: it has a diagram inside, and the shapes inside do its work.`

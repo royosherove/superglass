@@ -61,7 +61,8 @@ its usual value.
 
 **What a connector is** (`factory.role`): `flow` a hand-off (the work travels on), `call` a request and its
 answer (the work stays: an agent asking a model or a tool), `uses` (holds a unit of what is at its end: a
-computer), `link` a relation (nothing travels). Left out, it follows from what the connector joins, and
+computer), `link` a relation (nothing travels). Left out, it follows from what the connector joins (where an agent is
+connected to a person or a channel and that is a call, the answer of `connect` says so), and
 `connect` draws it that way (a call thinner, uses dashed with a dot, a relation dotted). Also `on` (the outcome
 that sends work this way: `"failed"`), `share` (a call: the share of visits that make it, 0 to 1; a hand-off:
 its weight among the hand-offs for the same outcome, 0 to 100), `times` (a call: how often a visit makes it),

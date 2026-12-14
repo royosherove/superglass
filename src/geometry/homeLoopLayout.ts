@@ -143,6 +143,12 @@ export interface HomeLoopSpan {
   to: number
 }
 
+/** A stretch of a trip of a loop between two of its shapes: the shape whose outline it leaves and the shape on whose outline it lands. */
+export interface StretchBetween extends HomeLoopSpan {
+  leaves: NodeItem
+  lands: NodeItem
+}
+
 const clamp = (value: number, least: number, most: number) => Math.max(least, Math.min(most, value))
 
 /** What a loop starts or ends at, as the rules ask of it: a shape, or the bare place a draft is drawn out to. */
@@ -840,41 +846,70 @@ function ringIn(ring: Ring, origin: Vec2, turn: (dx: number, dz: number) => Vec2
   return { middle: turn(ring.centre.x - origin.x, ring.centre.z - origin.z), cos: turn(ring.along.x * ring.rx, ring.along.z * ring.rx), sin: turn(ring.across.x * ring.ry, ring.across.z * ring.ry) }
 }
 
+/** A stretch that a walk of a bent half found, with what hides the line before it and after it: the place of a shape in the walk's list, or -1 where the stretch begins or ends in the open at a tip. */
+interface WalkedSpan extends HomeLoopSpan {
+  before: number
+  after: number
+}
+
 /**
- * Of the half of a bent ring that starts at this tip, the stretches that lie under none of these shapes and in the
- * room of no name under them, in the order the loop runs. Nothing is known of how often a bent line goes under a
- * shape: the half is walked in even steps, and each place where its line goes under or comes out is found on the
- * line as it lies, as `leaves` finds it.
+ * Of the half of a bent ring that starts at this tip, the stretches that lie under none of these shapes and, with
+ * `names`, in the room of no name under them, in the order the loop runs. Nothing is known of how often a bent
+ * line goes under a shape: the half is walked in even steps, and each place where its line goes under or comes
+ * out is found on the line as it lies, as `leaves` finds it. The one place that finds where the line of a loop
+ * that passes more shapes than its two goes under a shape and comes out: the line on the floor and the feet of
+ * the hops in the air are cut by it.
  */
-function bentSpans(ring: Ring, shapes: readonly NodeItem[], half: number): HomeLoopSpan[] {
+function walkedSpans(ring: Ring, shapes: readonly NodeItem[], half: number, names: boolean): WalkedSpan[] {
   const bodies = shapes.map(bodyOf)
-  const hidden = (a: number): boolean => {
+  /** Which of the shapes hides the line at an angle: -1 where none does. */
+  const hider = (a: number): number => {
     const point = ringPoint(ring, a)
-    return bodies.some((body) => body.holds(point, 0)) || shapes.some((shape) => inNameRoom(shape, point))
+    const under = bodies.findIndex((body) => body.holds(point, 0))
+    return under >= 0 || !names ? under : shapes.findIndex((shape) => inNameRoom(shape, point))
   }
   const steps = HOME_LOOP_RULES.bendSteps
-  const spans: HomeLoopSpan[] = []
-  let from: number | null = hidden(half) ? null : half
+  const spans: WalkedSpan[] = []
+  let from: number | null = hider(half) < 0 ? half : null
+  let left = -1
   let before = half
   for (let step = 1; step <= steps; step++) {
     const a = half + (Math.PI * step) / steps
-    if (hidden(a) !== (from === null)) {
+    if (hider(a) >= 0 !== (from === null)) {
       let [shows, hides] = from === null ? [a, before] : [before, a]
       for (let halving = 0; halving < OUTLINE_HALVINGS; halving++) {
         const between = (shows + hides) / 2
-        if (hidden(between)) hides = between
+        if (hider(between) >= 0) hides = between
         else shows = between
       }
-      if (from === null) from = shows
-      else {
-        if (from < shows) spans.push({ from, to: shows })
+      if (from === null) {
+        from = shows
+        left = hider(hides)
+      } else {
+        if (from < shows) spans.push({ from, to: shows, before: left, after: hider(hides) })
         from = null
       }
     }
     before = a
   }
-  if (from !== null && from < before) spans.push({ from, to: before })
+  if (from !== null && from < before) spans.push({ from, to: before, before: left, after: -1 })
   return spans
+}
+
+/** The stretches of a bent half that are drawn on the floor: outside these shapes and the rooms of their names (`walkedSpans`). */
+const bentSpans = (ring: Ring, shapes: readonly NodeItem[], half: number): HomeLoopSpan[] => walkedSpans(ring, shapes, half, true).map(({ from, to }) => ({ from, to }))
+
+/**
+ * The stretches of one trip of a laid loop between its shapes, in the order the loop runs: outside its home, its
+ * end and the shown shapes that the trip passes, over the names. Each says the shape whose outline it leaves and
+ * the shape on whose outline it lands. They are found by the walk that cuts the line on the floor, so each begins
+ * and ends where that line is cut at an outline. A stretch that begins or ends in the open at a tip leaves or
+ * lands on the shape of that tip. `wayOut`: the trip out, from the home to the end; else the trip back.
+ */
+export function stretchesBetween(laid: LaidHomeLoop, home: NodeItem, end: NodeItem, wayOut: boolean): StretchBetween[] {
+  const [first, last, passed, half] = wayOut ? [home, end, laid.bend?.out, WAY_OUT] : [end, home, laid.bend?.back, WAY_BACK]
+  const shapes = [first, last, ...(passed ?? NONE_PASSED)]
+  return walkedSpans(laid, shapes, half, false).map(({ from, to, before, after }) => ({ from, to, leaves: shapes[before] ?? first, lands: shapes[after] ?? last }))
 }
 
 /** Whether a point of the plane lies in the room of the name under this shape. */

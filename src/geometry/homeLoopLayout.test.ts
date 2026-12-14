@@ -8,7 +8,7 @@ import { LIMITS } from '../model/validate'
 import { quickestOf } from '../testing/time'
 import { archHeights, archPoints, archSpan } from './homeLoopArch'
 import type { LoopTrip } from './homeLoopArch'
-import { crowdedHomeLoops, HOME_LOOP_DRAFT, HOME_LOOP_RULES, homeLoopByHand, homeLoopCrossings, layoutHomeLoops, ringPoint, ringRun, shownSpans, wayBackOutside, wayOutOutside } from './homeLoopLayout'
+import { crowdedHomeLoops, HOME_LOOP_DRAFT, HOME_LOOP_RULES, homeLoopByHand, homeLoopCrossings, layoutHomeLoops, ringPoint, ringRun, shownSpans, stretchesBetween, wayBackOutside, wayOutOutside } from './homeLoopLayout'
 import type { HomeLoopSpan, LaidHomeLoop } from './homeLoopLayout'
 import { nodeFootprint, outlineExit, pointInOutline } from './outline'
 import { risingWayBack } from './homeLoopRise'
@@ -979,5 +979,52 @@ describe('a loop that passes more shapes than its two', () => {
     layoutHomeLoops(doc)
     expect(quickestOf(moves.length, (run) => void layoutHomeLoops(moves[run]))).toBeLessThan(8)
     expect(layoutHomeLoops(moves[11]).get('h>e0')?.bend?.out[0]).toBe(moves[11].nodes.t)
+  })
+
+  it('the stretches of a trip between its shapes begin and end where the line on the floor is cut at an outline, and each says the shape that it leaves and the shape that it lands on: with each trip', () => {
+    const doc = through([{ id: 't', x: 280, z: -RY - 60 }], [{ id: 'v', x: 250, z: 60 }])
+    const laid = laidTo(doc, 'e')
+    const { h, e } = doc.nodes
+    const floor = shownSpans(laid, h, e)
+    const [out, back] = [stretchesBetween(laid, h, e, true), stretchesBetween(laid, h, e, false)]
+    expect(out.map(({ leaves, lands }) => [leaves.id, lands.id])).toEqual([['h', 't'], ['t', 'e']])
+    expect(back.map(({ leaves, lands }) => [leaves.id, lands.id])).toEqual([['e', 'v'], ['v', 'h']])
+    // No name stands under a box: the stretches between the shapes are those of the floor, to the number.
+    expect(out.map(({ from, to }) => ({ from, to }))).toEqual(floor.wayOut)
+    expect(back.map(({ from, to }) => ({ from, to }))).toEqual(floor.wayBack)
+    for (const { from, to, leaves, lands } of [...out, ...back]) {
+      const beyond = (a: number, way: number) => ringPoint(laid, a + way / Math.hypot(ringRun(laid, a).x, ringRun(laid, a).z))
+      expect([under(leaves, beyond(from, -1)), under(leaves, beyond(from, 1)), under(lands, beyond(to, 1)), under(lands, beyond(to, -1))]).toEqual([true, false, true, false])
+    }
+  })
+
+  it('a stretch between two shapes runs over the name under a shape, where the line on the floor is not drawn', () => {
+    // Two shapes with their names under them, the second almost straight south of the first: the line comes down across the name of the first.
+    const doc = drawingOf([H, E], [['h', 'e']])
+    for (const [id, x, z] of [['t', 270, -330], ['u', 290, -60]] as const) doc.nodes[id] = createNode({ id, layerId: doc.layers[0].id, concept: 'ephemeral-agent', x, z, label: 'Coding agent' })
+    passing(doc, 'h>e', 'h', ['t', 'u'])
+    const laid = laidTo(doc, 'e')
+    const cut = shownSpans(laid, doc.nodes.h, doc.nodes.e).wayOut
+    const between = stretchesBetween(laid, doc.nodes.h, doc.nodes.e, true)
+    expect(between.map(({ leaves, lands }) => [leaves.id, lands.id])).toEqual([['h', 't'], ['t', 'u'], ['u', 'e']])
+    for (const { from, to } of cut) expect(between.some((one) => one.from <= from && to <= one.to)).toBe(true)
+    expect([between[0].from, between[2].to]).toEqual([cut[0].from, cut[cut.length - 1].to])
+    // From the first shape down to the second the floor leaves out the room of the name; the stretch between the two shapes runs through it.
+    const down = between[1]
+    const drawn = cut.filter(({ from, to }) => down.from <= from && to <= down.to)
+    const left = drawn.reduce((most, { from }) => Math.min(most, from), down.to)
+    expect(inRoom(doc.nodes.t, ringPoint(laid, (down.from + left) / 2))).toBe(true)
+    expect(drawn.reduce((sum, { from, to }) => sum + to - from, 0)).toBeLessThan(0.9 * (down.to - down.from))
+  })
+
+  it('a shape that the line does not reach and a shape that is not shown get no landing: the trip is one stretch from its first shape to its last', () => {
+    const far = through([{ id: 't', x: 280, z: -4000 }])
+    expect(stretchesBetween(laidTo(far, 'e'), far.nodes.h, far.nodes.e, true).map(({ leaves, lands }) => [leaves.id, lands.id])).toEqual([['h', 'e']])
+    const doc = through([{ id: 't', x: 280, z: -RY - 60 }], [{ id: 'v', x: 250, z: 60 }])
+    const one = layoutHomeLoops(doc, { shown: new Set(['h', 'e', 'v']) }).get('h>e') as LaidHomeLoop
+    expect(stretchesBetween(one, doc.nodes.h, doc.nodes.e, true).map(({ leaves, lands }) => [leaves.id, lands.id])).toEqual([['h', 'e']])
+    expect(stretchesBetween(one, doc.nodes.h, doc.nodes.e, false)).toHaveLength(2)
+    // A loop of two has one stretch a trip, between its two shapes.
+    expect([true, false].map((wayOut) => stretchesBetween(plain, doc.nodes.h, doc.nodes.e, wayOut).map(({ leaves, lands }) => [leaves.id, lands.id]))).toEqual([[['h', 'e']], [['e', 'h']]])
   })
 })

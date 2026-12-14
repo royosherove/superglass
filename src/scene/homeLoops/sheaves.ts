@@ -1,5 +1,5 @@
-import { archHeights } from '../../geometry/homeLoopArch'
-import type { ArchHeights, LoopTrip } from '../../geometry/homeLoopArch'
+import { archHeights, passedHeights } from '../../geometry/homeLoopArch'
+import type { ArchHeights, LoopTrip, PassedHeights, Storey } from '../../geometry/homeLoopArch'
 import type { HomeLoopSpan, LaidHomeLoop } from '../../geometry/homeLoopLayout'
 import { risenPieces, risingWayBack, writeRisen } from '../../geometry/homeLoopRise'
 import type { RisingWayBack } from '../../geometry/homeLoopRise'
@@ -11,8 +11,8 @@ import type { HeadPlacement } from '../edges/layout'
 import type { EdgeLayers } from '../edges/rules'
 import { linearColor } from '../flow/packetBuffers'
 import { archedTrip } from './arched'
-import { archedHomeLoop, drawnHomeLoop, headAtSwitch, HOME_LOOP_LOOK, HOME_LOOP_TRAVEL, lapSecondsOf, piecesOfHalf, switchHeads, travellerAt } from './drawn'
-import type { ArchedWayBack, DrawnHomeLoop, LeastLength, LoopShadow, SwitchHeads } from './drawn'
+import { archedHomeLoop, drawnHomeLoop, headAtSwitch, HOME_LOOP_LOOK, HOME_LOOP_TRAVEL, hopStep, lapSecondsOf, piecesOfHalf, risingOver, slideAngle, switchHeads, travellerAt } from './drawn'
+import type { ArchedWayBack, DrawnHomeLoop, DrawnHop, LeastLength, LoopShadow, SwitchHeads } from './drawn'
 
 /**
  * Many loops drawn by few meshes, as numbers: this half knows no mesh (HomeLoopSheaf.tsx draws what it packs).
@@ -24,8 +24,8 @@ import type { ArchedWayBack, DrawnHomeLoop, LeastLength, LoopShadow, SwitchHeads
  *
  * Each loop of a sheaf has a room of a fixed size in the arrays, so a loop that lies otherwise is written into
  * its own room and no other loop moves. What is drawn of a loop is worked out again only when its laid entry,
- * one of its two shapes, its colour, the background, the height of its layer or a height of its arch is another
- * object or value.
+ * one of its two shapes, its colour, the background, the height of its layer, a height of its arch or a height
+ * of one of its hops (the top of a shape that it passes, the room over its layer) is another object or value.
  *
  * The loop that is picked wears the editor's mark: the colour of the selection, written over its own room. It is
  * drawn once, by the line and the meshes that draw every loop, where it lay.
@@ -36,17 +36,19 @@ import type { ArchedWayBack, DrawnHomeLoop, LeastLength, LoopShadow, SwitchHeads
  * from the pieces of its loop. While the loops lie flat these arrays have no length.
  *
  * While the view switches between the flat view and the 3D view, the loops are drawn by how far the switch has
- * come (`turn`): the arrays have the form of the 3D view, and a frame writes into the room of each loop its way
- * back as it stands in that moment, its arrowheads where they are on their way, its upright pieces as far as they
- * have grown and the colour of its dashed line on its way from the colour of the loop. What a loop needs for that
- * beside its drawing is worked out once; a frame makes nothing.
+ * come (`turn`): the arrays have the form of the 3D view, and a frame writes into the room of each loop the trip
+ * that stands as it is in that moment (its one arch, or each of its hops where it passes more shapes: every one
+ * turns about the line between its own two feet), its arrowheads where they are on their way, its upright pieces
+ * as far as they have grown and the colour of its dashed line on its way from the colour of the loop. What a loop
+ * needs for that beside its drawing is worked out once; a frame makes nothing.
  */
 
 /**
  * A loop that is drawn: how it lies, its two shapes, its colour on this background, the height of its home's layer
  * and its depth slot. `arch`: the heights of its arch where one of its trips stands up as one; null where it lies flat.
  * `behind`: how much of a lap its travellers are behind those of the first loop of its home (`shareLap`); the
- * first loop of a home has none.
+ * first loop of a home has none. `passed`: what its hops stand on and rise by, where one of its trips stands up
+ * and it passes shapes that are shown; a loop that passes none has no such field.
  */
 export interface LoopToDraw {
   id: ID
@@ -59,6 +61,7 @@ export interface LoopToDraw {
   slot: number
   arch: ArchHeights | null
   behind?: number
+  passed?: PassedHeights
 }
 
 /**
@@ -99,12 +102,18 @@ export function loopsToDraw(doc: ArchDocument, laid: ReadonlyMap<ID, LaidHomeLoo
     if (!ring || ring.unseen) return []
     const home = doc.nodes[loop.home]
     const arch = arched ? archHeights(doc, ring) : null
-    return [{ id: loop.id, laid: ring, home, end: doc.nodes[loop.end], color: loop.color, background, level: levelOf(home.layerId), slot: index % slots, arch }]
+    const passed = arched ? passedHeights(doc, ring) : undefined
+    return [{ id: loop.id, laid: ring, home, end: doc.nodes[loop.end], color: loop.color, background, level: levelOf(home.layerId), slot: index % slots, arch, ...(passed && { passed }) }]
   })
   return shareLap(drawn)
 }
 
 /**
+ * The hops of a trip that stands share the pieces of the room of their loop, from its first piece on: its dashed
+ * line lies in the room of its shadow. A half is cut into `mostPieces` at the most, each hop has one piece more
+ * than its share of them or `leastHopPieces` and one, and a loop passes `LIMITS.loopMembers` shapes at the most:
+ * seven hops are 139 pieces at the most, of 148.
+ *
  * The stretches a half of a loop has room for. The room of a name is a rectangle, which an ellipse enters four
  * times at the most: a half between two shapes is at most nine stretches, its own and one more for each time the
  * name under either shape cuts it. Each shape that a loop may pass between its two is given three more: one where
@@ -437,6 +446,14 @@ export interface HomeLoopMark {
   color: Color
 }
 
+const sameNumbers = (one: readonly number[], other: readonly number[]): boolean => one.length === other.length && one.every((number, at) => number === other[at])
+const sameStorey = (one: Storey, other: Storey): boolean => one.room === other.room && one.plane === other.plane
+
+/** Whether the hops of two loops stand on tops as high and rise under as much room, or neither loop passes a shape. */
+const samePassed = (one: PassedHeights | undefined, other: PassedHeights | undefined): boolean =>
+  one === other ||
+  (one !== undefined && other !== undefined && sameNumbers(one.out, other.out) && sameNumbers(one.back, other.back) && sameStorey(one.home, other.home) && sameStorey(one.over, other.over))
+
 /** Whether two arches stand as high as each other, over ends whose bases stand as high, or neither loop has one. */
 const sameArch = (one: ArchHeights | null, other: ArchHeights | null): boolean =>
   one === other ||
@@ -465,24 +482,59 @@ interface Upright {
   reaches: number
 }
 
+/** A line that turns in a switch: the one arch of a trip or one of its hops (`of`), as the line that it is between the views, with the piece of its loop's room at which that line begins. */
+interface Turning {
+  rising: RisingWayBack
+  from: number
+  of: DrawnHop
+}
+
+/**
+ * The lines of a drawn loop that turn in a switch. The one arch of a trip is the last of its pieces, and of pieces
+ * that did not all fit, the last of its room. The hops of a trip are its pieces from the first on, one hop after
+ * another, each cut as it is drawn: a hop that did not fit whole in the room does not turn, and none after it.
+ */
+function turningOf(laid: LaidHomeLoop, { arch, height, segments }: DrawnHomeLoop): Turning[] {
+  if (!arch) return []
+  const written = Math.min(segments.length / 2, PIECES_ROOM)
+  if (!arch.hops) {
+    const rising = risingWayBack(laid, arch.outside, arch.heights, height, Math.PI / piecesOfHalf(laid))
+    return [{ rising, from: written - risenPieces(rising), of: arch }]
+  }
+  const turning: Turning[] = []
+  let from = 0
+  for (const hop of arch.hops) {
+    const rising = risingWayBack(laid, hop.outside, hop.heights, height, hopStep(laid, hop.outside))
+    if (from + risenPieces(rising) > written) break
+    turning.push({ rising, from, of: hop })
+    from += risenPieces(rising)
+  }
+  return turning
+}
+
+/** Lets the lines that turn go: the trip is drawn and travelled as it stands at rest. */
+function settle(arch: ArchedWayBack | undefined): void {
+  if (!arch) return
+  delete arch.rising
+  if (arch.hops) for (const hop of arch.hops) delete hop.rising
+}
+
 /**
  * What a loop that stands as an arch needs for the switch between the views beside its drawing, worked out once:
- * what the flat view draws of it, the trip that stands as the line that turns (none where it has no arch) with the piece
- * of its room at which that line begins, where its arrowheads go, the upright pieces of its shadow, and the
- * colour of its shadow as the linear numbers a vertex is coloured by.
+ * what the flat view draws of it, the lines of the trip that stands that turn (none where it has no arch), where
+ * its arrowheads go, the upright pieces of its shadow, and the colour of its shadow as the linear numbers a
+ * vertex is coloured by.
  */
 interface Switched {
   lying: DrawnHomeLoop
-  rising: RisingWayBack | null
-  archFrom: number
+  turning: readonly Turning[]
   heads: SwitchHeads
   uprights: Upright[]
   shadow: ArrayLike<number>
 }
 
 function switchedOf({ laid, home, end, color, background, level, drawn, trip }: Kept): Switched {
-  const { arch, height, segments } = drawn
-  const rising = arch ? risingWayBack(laid, arch.outside, arch.heights, height, Math.PI / piecesOfHalf(laid)) : null
+  const { arch, height } = drawn
   const pieces = drawn.shadow?.pieces ?? []
   const uprights: Upright[] = []
   for (let piece = 0; piece < Math.min(pieces.length / 2, SHADOW_ROOM); piece++) {
@@ -493,9 +545,7 @@ function switchedOf({ laid, home, end, color, background, level, drawn, trip }: 
   }
   return {
     lying: drawnHomeLoop(laid, home, end, color, background, level),
-    rising,
-    // The line that turns is the last of its pieces, and of pieces that did not all fit, the last of its room.
-    archFrom: rising ? Math.min(segments.length / 2, PIECES_ROOM) - risenPieces(rising) : 0,
+    turning: turningOf(laid, drawn),
     heads: switchHeads(laid, home, end, arch, trip),
     uprights,
     shadow: linearColor(drawn.shadow?.color ?? drawn.color),
@@ -507,17 +557,21 @@ const sliding: HeadPlacement = { kind: 'arrow', at: { x: 0, y: 0, z: 0 }, direct
 
 /**
  * Writes a loop into its room as it is at `flat` of the switch between the views, strictly between the two: the
- * trip that stands as the line that turns, its two arrowheads on their way, each upright piece of its shadow as far as it
- * has grown from the floor, and over the `shadows` pieces of its shadow the colour between the one its loop wears
- * and the shadow's own. The dashed line on the floor is not moved. Returns the highest point of its line.
+ * trip that stands as the lines that turn (its one arch, or each of its hops), its two arrowheads on their way,
+ * each upright piece of its shadow as far as it has grown from the floor, and over the `shadows` pieces of its
+ * shadow the colour between the one its loop wears and the shadow's own. The dashed line on the floor is not
+ * moved. The arrowhead of the trip that rises is on the line over its angle: where that angle lies under a shape
+ * that the trip passes it is not drawn. Returns the highest point of its line.
  */
-function writeSwitch(sheaf: LoopSheaf, seat: number, { laid, drawn }: Kept, { rising, archFrom, heads, uprights, shadow }: Switched, flat: number, shadows: number): number {
+function writeSwitch(sheaf: LoopSheaf, seat: number, { laid, drawn }: Kept, { turning, heads, uprights, shadow }: Switched, flat: number, shadows: number): number {
   const stood = 1 - flat
   let top = drawn.height
-  if (rising && drawn.arch) {
-    drawn.arch.rising = rising
-    top = Math.max(top, writeRisen(rising, flat, sheaf.points, (seat * PIECES_ROOM + archFrom) * PIECE_NUMBERS))
+  for (const { rising, from, of } of turning) {
+    of.rising = rising
+    top = Math.max(top, writeRisen(rising, flat, sheaf.points, (seat * PIECES_ROOM + from) * PIECE_NUMBERS))
   }
+  const tip = slideAngle(heads.rises, flat)
+  const rising = tip === null ? undefined : risingOver(drawn.arch, tip)
   writeHead(sheaf.heads, seat * HEADS_ROOM * HEAD_NUMBERS, headAtSwitch(laid, heads.lies, flat, drawn.height, sliding) ? sliding : undefined)
   writeHead(sheaf.heads, (seat * HEADS_ROOM + 1) * HEAD_NUMBERS, rising && headAtSwitch(laid, heads.rises, flat, drawn.height, sliding, rising) ? sliding : undefined)
   for (const { piece, end, floor, reaches } of uprights) {
@@ -539,8 +593,8 @@ const topOf = (drawn: DrawnHomeLoop): number => drawn.segments.reduce((most, poi
  * What is drawn of a loop: flat, or with one trip as an arch where it has the heights of one. The trip is the one
  * that the stage is told (`archedTrip`) where none is handed.
  */
-export const drawLoop = ({ laid, home, end, color, background, level, arch }: Omit<LoopToDraw, 'id' | 'slot'>, trip: LoopTrip = archedTrip()): DrawnHomeLoop =>
-  arch ? archedHomeLoop(laid, home, end, color, background, level, arch, trip) : drawnHomeLoop(laid, home, end, color, background, level)
+export const drawLoop = ({ laid, home, end, color, background, level, arch, passed }: Omit<LoopToDraw, 'id' | 'slot'>, trip: LoopTrip = archedTrip()): DrawnHomeLoop =>
+  arch ? archedHomeLoop(laid, home, end, color, background, level, arch, trip, passed) : drawnHomeLoop(laid, home, end, color, background, level)
 
 export function createHomeLoopSheaves(): HomeLoopSheaves {
   const sheaves = new Map<string, LoopSheaf>()
@@ -614,7 +668,7 @@ export function createHomeLoopSheaves(): HomeLoopSheaves {
     for (const loop of loops) {
       const was = kept.get(loop.id)
       const key = JSON.stringify([loop.slot, loop.home.layerId, loop.end.layerId])
-      const lies = was !== undefined && was.laid === loop.laid && was.home === loop.home && was.end === loop.end && was.level === loop.level && sameArch(was.arch, loop.arch) && (loop.arch === null || was.trip === trip)
+      const lies = was !== undefined && was.laid === loop.laid && was.home === loop.home && was.end === loop.end && was.level === loop.level && sameArch(was.arch, loop.arch) && samePassed(was.passed, loop.passed) && (loop.arch === null || was.trip === trip)
       const tinted = was !== undefined && was.color === loop.color && was.background === loop.background
       const stays = was?.sheaf.key === key
       const wears = mark?.id === loop.id ? mark.color : null
@@ -639,7 +693,7 @@ export function createHomeLoopSheaves(): HomeLoopSheaves {
       const before = kept.get(loop.id)
       const switched = before?.drawn === drawn ? before.switched : undefined
       // It is written as it is at rest: a switch that is under way turns it again in its next frame.
-      if (drawn.arch) delete drawn.arch.rising
+      settle(drawn.arch)
       const seat = was ? seatOf(loop.id) : enter(sheaf, loop.id)
       if (places) writes.points++
       if (colours) writes.colours++
@@ -662,7 +716,7 @@ export function createHomeLoopSheaves(): HomeLoopSheaves {
     if (!stands) return
     const travelled = sheaf.travelled[seat]
     if (flat === 0) {
-      if (drawn.arch) delete drawn.arch.rising
+      settle(drawn.arch)
       stand(sheaf, id, seat, { pieces: writePlaces(sheaf, seat, drawn), heads: Math.min(drawn.heads.length, HEADS_ROOM), shadows: writeShadow(sheaf, seat, drawn.shadow) })
       travelled.top = topOf(drawn)
     } else {
@@ -674,9 +728,9 @@ export function createHomeLoopSheaves(): HomeLoopSheaves {
         sheaf.written++
       } else {
         // The camera has arrived in the flat view: the flat drawing, to the number, until the arrays are taken anew.
-        if (switched.rising && drawn.arch) {
-          switched.rising.flat = 1
-          drawn.arch.rising = switched.rising
+        for (const { rising, of } of switched.turning) {
+          rising.flat = 1
+          of.rising = rising
         }
         stand(sheaf, id, seat, { pieces: writePlaces(sheaf, seat, switched.lying), heads: Math.min(switched.lying.heads.length, HEADS_ROOM), shadows: stands.shadows })
         travelled.top = drawn.height

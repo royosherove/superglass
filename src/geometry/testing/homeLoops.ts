@@ -1,7 +1,8 @@
 import { createDocument, createLayer, createNode } from '../../model/defaults'
 import { homeLoopsOf, putHomeLoop, withMember } from '../../model/homeLoop'
 import type { ArchDocument, ShapeKind, Vec2, Vec3 } from '../../model/types'
-import type { LaidHomeLoop } from '../homeLoopLayout'
+import { ringPoint } from '../homeLoopLayout'
+import type { HomeLoopSpan, LaidHomeLoop } from '../homeLoopLayout'
 
 /** Drawings made from numbers, for the tests of where loops lie and of what laying them costs. */
 
@@ -83,3 +84,17 @@ export function leanOf(arch: readonly Vec3[]): number {
   const over = middle.y - (from.y + share * (to.y - from.y))
   return (Math.atan2(beside, over) * 180) / Math.PI
 }
+
+/** How far apart the two feet of an arch or of a hop stand, seen from above: where its line leaves the one shape and where it lands on the other. */
+export function betweenFeet(laid: LaidHomeLoop, { from, to }: HomeLoopSpan): number {
+  const [leaves, lands] = [ringPoint(laid, from), ringPoint(laid, to)]
+  return Math.hypot(lands.x - leaves.x, lands.z - leaves.z)
+}
+
+/** How far a hop rises over the straight line between its two tops, as a share of the way between its two feet: at 1 it is as high as it is wide. */
+export const riseOverFeet = (laid: LaidHomeLoop, hop: { outside: HomeLoopSpan; heights: { rise: number } }): number => hop.heights.rise / betweenFeet(laid, hop.outside)
+
+/** No hop is a spike: it rises less than this share of the way between its two feet. */
+export const HOP_STEEPEST = 0.5
+/** No hop of the rows and of the examples lies flat: it rises more than this share of the way between its two feet. */
+export const HOP_FLATTEST = 0.3

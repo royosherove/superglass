@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- In the 3D view, the arch of a loop that passes through more shapes now comes down on each of them and rises
+  again, so the loop is seen to go through every one. Play runs over each of these arches, and a click on any of
+  them picks the loop.
+- In the 3D view the names of the layers stand up and face you when you look at a drawing from the side or from
+  below, as the names of shapes do.
+- When an agent or a script connects an agent to a person or a channel and Superglass reads the connector as a
+  call, the answer now says so, says why, and names the field that makes it a hand-off. A story step that
+  cannot happen because of such a connector names the connector.
 - Drag a connector from a shape onto a zone to connect the two. Over a shape inside the zone, the connector still
   goes to that shape. The end of a connector can be dragged onto a zone too.
 - For scripts: the list of agents (`GET /api/agent/harnesses`) now says for each agent whether a message that
@@ -39,8 +47,8 @@
 - Typing cloud cdn in the list of commands, in the Library or in a search of the catalogue now leads to Google Cloud
   CDN.
 - A loop can pass through more shapes than the two it runs between. Where a drawing lists such a shape, the 2D
-  view draws the loop through it, and in 3D so does the dashed line on the floor, while the arch crosses over it
-  in one span. Move the shape and the loop follows; Play runs through it without a stop.
+  view draws the loop through it, and in 3D so does the dashed line on the floor. Move the shape and the loop
+  follows; Play runs through it without a stop.
 - Rotate a shape and its connectors stay where they were: each line still arrives from the same side, at the
   same place. Rotate with the round knob at the corner of a selected shape, or with Shift+R and Alt+Shift+R
   (Option+Shift+R on a Mac). A drawing saved before opens with its connectors on the sides where they stood.

@@ -10,7 +10,7 @@ import { invalidate } from '../bridge'
  * - a name that lies flat **turns half round** when the camera is on its far side, so it always reads the
  *   right way up (decided per shape, since shapes can be turned; see `isTurned`);
  * - when the camera is **near level, or below the sheets**, names stand up and face the camera, whatever the
- *   diagram's "labels face the camera" setting says (`useLowView`).
+ *   diagram's "labels face the camera" setting says (`useLowView`, or `lowView` in a frame callback).
  *
  * Both have a little hysteresis, so text does not flutter at the boundary. The flat view never does either:
  * there the diagram is exactly what is drawn, and what the flat exports show.
@@ -73,7 +73,10 @@ let low = false
 let last = { x: 0, y: 0, z: 0, w: 1 }
 const listeners = new Set<() => void>()
 
-/** Follows the camera. The shapes' view calls it once a frame. */
+/**
+ * Follows the camera. Whoever reads the view in a frame callback calls it first: for one pose of the camera only
+ * the first call of a frame does anything, so every reader has this frame's view whichever of them runs first.
+ */
 export function followLabelView(camera: ViewCamera): void {
   const q = camera.quaternion
   if (q.x === last.x && q.y === last.y && q.z === last.z && q.w === last.w) return
@@ -102,7 +105,12 @@ function subscribe(listener: () => void): () => void {
   }
 }
 
-/** True while the camera is near level or below the sheets, where flat names cannot be read. */
+/** Whether the camera is near level or below the sheets, where flat names cannot be read. Read it in a frame callback. */
+export function lowView(): boolean {
+  return low
+}
+
+/** True while the camera is near level or below the sheets: `lowView`, for a component. */
 export function useLowView(): boolean {
-  return useSyncExternalStore(subscribe, () => low)
+  return useSyncExternalStore(subscribe, lowView)
 }

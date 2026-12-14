@@ -1,13 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import { nodeTopY } from '../model/geometry'
+import { nodeTopY, pointInFootprint } from '../model/geometry'
 import { layerElevation } from '../model/layers'
 import { ROOM_AIR } from '../model/layerRoom'
 import type { ArchDocument, Vec3 } from '../model/types'
 import { EXTENT } from '../model/validate'
-import { archAt, archHeights, archMiddle, archPoints, archRise, HOME_LOOP_ARCH } from './homeLoopArch'
+import { archAt, archHeights, archHops, archMiddle, archPoints, archRise, HOME_LOOP_ARCH, passedHeights, pointsOver } from './homeLoopArch'
+import type { LoopTrip } from './homeLoopArch'
 import { goesRoundItsPair, layoutHomeLoops, ringPoint, shownSpans, wayBackOutside } from './homeLoopLayout'
 import type { HomeLoopSpan, LaidHomeLoop } from './homeLoopLayout'
-import { drawingOf, leanOf } from './testing/homeLoops'
+import { betweenFeet, drawingOf, HOP_FLATTEST, HOP_STEEPEST, leanOf, passing, riseOverFeet } from './testing/homeLoops'
 import type { Placed } from './testing/homeLoops'
 
 /** How high the way back of a loop stands in the 3D view: figures from drawings made of numbers. */
@@ -282,5 +283,177 @@ describe('the arch of a loop', () => {
     const doc = eastOf({}, { x: 10 })
     expect(wayBackOutside(laidTo(doc), doc.nodes.h, doc.nodes.e0)).toBeNull()
     expect(archTo(doc)).toEqual([])
+  })
+})
+
+describe('the hops of a loop that passes more shapes than its two', () => {
+  const TRIPS: LoopTrip[] = ['wayOut', 'wayBack']
+  /** Two rounded boxes of 160 by 80, 28 high, that stand 640 apart, with a loop from the first to the second. */
+  const PAIR: Placed[] = [{ id: 'h', x: 0, z: 0, width: 160, depth: 80, kind: 'roundedBox', height: 28 }, { id: 'e', x: 640, z: 0, width: 160, depth: 80, kind: 'roundedBox', height: 28 }]
+  const two = layoutHomeLoops(drawingOf(PAIR, [['h', 'e']])).get('h>e') as LaidHomeLoop
+  /** A shape on the layer above, far from the loop: with it the loop stands under a layer. */
+  const ROOF: Placed = { id: 'roof', x: 5000, z: 5000, layer: 'upper' }
+  /** The place on the ring of that loop at this share of the way from its home to its end, on the trip that is handed. */
+  const onRing = (share: number, trip: LoopTrip) => ringPoint(two, 2 * Math.PI + (trip === 'wayOut' ? -1 : 1) * Math.acos((640 * share - 320) / two.rx))
+  /** The shares as the trip meets them: the trip back runs from the end. */
+  const met = (shares: number[], trip: LoopTrip): number[] => (trip === 'wayOut' ? shares : [...shares].reverse())
+
+  /** The pair with these shapes (100 by 60, 28 high unless told) passed on the trip that is handed, in the order it meets them, and the hops of that trip. */
+  function hopsThrough(trip: LoopTrip, members: Partial<Placed>[], more: Placed[] = [], pair = PAIR) {
+    const passed = members.map((member, at) => ({ id: `m${at}`, x: 0, z: 0, width: 100, depth: 60, height: 28, ...member }))
+    const doc = passing(drawingOf([...pair, ...passed, ...more], [['h', 'e']]), 'h>e', trip === 'wayOut' ? 'h' : 'e', passed.map(({ id }) => id))
+    const laid = layoutHomeLoops(doc).get('h>e') as LaidHomeLoop
+    const heights = archHeights(doc, laid)
+    const passes = passedHeights(doc, laid)
+    return { doc, laid, heights, passes, hops: archHops(laid, doc.nodes.h, doc.nodes.e, heights, passes, trip) }
+  }
+
+  it('a hop is an arch of its own: from the edge of the shape that it leaves to the edge of the shape that it lands on, from the top of the one to the top of the other, upright over the straight line between its own two feet: with each trip', () => {
+    for (const trip of TRIPS) {
+      const { doc, laid, hops } = hopsThrough(trip, [{ ...onRing(0.4, trip), height: 80 }])
+      const order = trip === 'wayOut' ? ['h', 'm0', 'e'] : ['e', 'm0', 'h']
+      expect(hops).toHaveLength(2)
+      hops.forEach(({ outside, heights }, at) => {
+        const [leaves, lands] = [doc.nodes[order[at]], doc.nodes[order[at + 1]]]
+        const points = pointsOver(laid, outside, heights, STEP)
+        expect(points.length).toBeGreaterThan(3)
+        expect(points[0]).toEqual({ ...ringPoint(laid, outside.from), y: nodeTopY(doc, leaves) })
+        const last = points.at(-1) as Vec3
+        expect([last.x, last.z]).toEqual([ringPoint(laid, outside.to).x, ringPoint(laid, outside.to).z])
+        expect(last.y).toBeCloseTo(nodeTopY(doc, lands), 9)
+        // Each foot stands at the outline: a hundredth of a turn before it the line is under the shape, and after it in the open.
+        const inside = (shape: typeof leaves, a: number) => pointInFootprint(shape, ringPoint(laid, a))
+        expect([inside(leaves, outside.from - 0.01), inside(leaves, outside.from + 0.01), inside(lands, outside.to + 0.01), inside(lands, outside.to - 0.01)]).toEqual([true, false, true, false])
+        expect(leanOf(points)).toBeLessThan(0.01)
+        expect(highest(points)).toBeGreaterThan(Math.max(points[0].y, last.y))
+        expect(Boolean(outside.wayOut)).toBe(trip === 'wayOut')
+      })
+    }
+  })
+
+  it('a hop rises by its own length, the way between its two feet, where its line leaves the one shape and where it lands on the other: with one shape half-way two hops of about 89 under a layer and 102 with none above, with three evenly four of about 36 and 28, and of about 38 and 29; no hop rises as high as the one arch of the loop', () => {
+    for (const trip of TRIPS) {
+      const rises = (shares: number[], roofed: boolean) => hopsThrough(trip, met(shares, trip).map((share) => onRing(share, trip)), roofed ? [ROOF] : []).hops.map(({ heights }) => Math.round(heights.rise))
+      expect(rises([0.5], true)).toEqual([89, 89])
+      expect(rises([0.25, 0.5, 0.75], true)).toEqual([36, 28, 28, 36])
+      expect(rises([0.5], false)).toEqual([102, 102])
+      expect(rises([0.25, 0.5, 0.75], false)).toEqual([38, 29, 29, 38])
+      const { laid, heights, hops } = hopsThrough(trip, [onRing(0.5, trip)], [ROOF])
+      const atHome = hops[trip === 'wayOut' ? 0 : 1]
+      expect(atHome.heights.rise).toBe(archRise(betweenFeet(laid, atHome.outside), 240, 28))
+      expect(Math.round(heights.rise)).toBe(144)
+    }
+  })
+
+  it('of two passed shapes at one place the wider leaves a shorter way to its outline and a lower hop: a hop rises by the way between its feet, however far the middles of its two shapes are apart', () => {
+    for (const trip of TRIPS) {
+      const [narrow, wide] = [100, 220].map((width) => hopsThrough(trip, [{ ...onRing(0.5, trip), width }], [ROOF]))
+      expect(wide.doc.nodes.m0.position).toEqual(narrow.doc.nodes.m0.position)
+      for (const at of [0, 1]) {
+        const [far, near] = [narrow, wide].map(({ laid, hops }) => betweenFeet(laid, hops[at].outside))
+        expect([Math.round(far), Math.round(near)]).toEqual([242, 185])
+        expect([narrow, wide].map(({ hops }) => Math.round(hops[at].heights.rise))).toEqual([89, 73])
+        expect(wide.hops[at].heights.rise).toBeCloseTo(archRise(near, 240, 28), 9)
+      }
+    }
+  })
+
+  it('no hop is a spike and none lies flat: every hop of these rows rises less than half the way between its two feet and more than three tenths of it, and its highest point leaves the air that a layer keeps under the room that holds it: with one shape and with three, under a layer and with none above, over a tall shape, with an uneven pair and between two layers, with each trip', () => {
+    for (const trip of TRIPS) {
+      const drawings = [
+        ...[true, false].flatMap((roofed) => [[0.5], [0.25, 0.5, 0.75]].map((shares) => hopsThrough(trip, met(shares, trip).map((share) => onRing(share, trip)), roofed ? [ROOF] : []))),
+        hopsThrough(trip, [{ ...onRing(0.4, trip), height: 80 }]),
+        hopsThrough(trip, [{ ...onRing(0.5, trip), height: 80 }], [ROOF]),
+        hopsThrough(trip, [onRing(trip === 'wayOut' ? 0.3 : 0.7, trip)], [ROOF]),
+        hopsThrough(trip, [onRing(0.5, trip)], [], [PAIR[0], { ...PAIR[1], layer: 'upper' }]),
+      ]
+      const shares: number[] = []
+      for (const [which, { laid, passes, hops }] of drawings.entries()) {
+        expect(hops.length, `drawing ${which}`).toBeGreaterThanOrEqual(2)
+        for (const [at, hop] of hops.entries()) {
+          const share = riseOverFeet(laid, hop)
+          shares.push(share)
+          expect(share, `drawing ${which}, hop ${at}`).toBeLessThan(HOP_STEEPEST)
+          expect(share, `drawing ${which}, hop ${at}`).toBeGreaterThan(HOP_FLATTEST)
+          // The hop that touches an end on the layer above is held by that layer, every other by the layer of the home.
+          const touchesEnd = trip === 'wayOut' ? at === hops.length - 1 : at === 0
+          const { room, plane } = touchesEnd ? passes!.over : passes!.home
+          expect(highest(pointsOver(laid, hop.outside, hop.heights, STEP / 8)), `drawing ${which}, hop ${at}`).toBeLessThanOrEqual(plane + room - ROOM_AIR)
+        }
+      }
+      // The flattest is the long hop of the uneven pair under a layer, the steepest the shortest hop of four with none above.
+      expect([Math.min(...shares), Math.max(...shares)].map((share) => Math.round(share * 100) / 100)).toEqual([0.32, 0.48])
+    }
+  })
+
+  it('over a shape 80 high between two of 28 the first hop climbs and the second is its mirror, and of two hops of one trip the longer is the higher', () => {
+    for (const trip of TRIPS) {
+      const tall = hopsThrough(trip, [{ ...onRing(0.5, trip), height: 80 }], [ROOF])
+      const [first, second] = tall.hops.map(({ outside, heights }) => pointsOver(tall.laid, outside, heights, STEP / 4))
+      expect([first[0].y, first.at(-1)?.y, second[0].y, second.at(-1)?.y].map((y) => Math.round(y ?? 0))).toEqual([28, 80, 80, 28])
+      expect(tall.hops[0].heights.rise).toBeCloseTo(tall.hops[1].heights.rise, 9)
+      expect(first.length).toBe(second.length)
+      first.forEach((point, at) => expect(point.y).toBeCloseTo((second.at(-1 - at) as Vec3).y, 6))
+      // The cap is what the room leaves over the higher top: lower than over two shapes of 28.
+      expect(tall.hops[0].heights.rise).toBeLessThan(hopsThrough(trip, [onRing(0.5, trip)], [ROOF]).hops[0].heights.rise)
+      const uneven = hopsThrough(trip, [onRing(trip === 'wayOut' ? 0.3 : 0.7, trip)], [ROOF])
+      const [short, long] = uneven.hops.map(({ outside, heights }) => ({ rise: heights.rise, top: highest(pointsOver(uneven.laid, outside, heights, STEP / 4)), turn: outside.to - outside.from }))
+      expect(long.turn).toBeGreaterThan(short.turn)
+      expect([long.rise > short.rise, long.top > short.top]).toEqual([true, true])
+    }
+  })
+
+  it('between two layers only the hop that touches the end is held by the higher layer: the others rise under the layer above their home', () => {
+    const pair: Placed[] = [PAIR[0], { ...PAIR[1], layer: 'upper' }]
+    for (const trip of TRIPS) {
+      const { laid, passes, hops } = hopsThrough(trip, [onRing(0.5, trip)], [], pair)
+      expect(hops).toHaveLength(2)
+      const [atHome, atEnd] = trip === 'wayOut' ? hops : [hops[1], hops[0]]
+      expect(passes).toEqual({ out: trip === 'wayOut' ? [28] : [], back: trip === 'wayOut' ? [] : [28], home: { room: 240, plane: 0 }, over: { room: HOME_LOOP_ARCH.openRoom, plane: 240 } })
+      expect([atHome.heights.homeTop, atHome.heights.endTop, atHome.heights.rise]).toEqual([28, 28, archRise(betweenFeet(laid, atHome.outside), 240, 28)])
+      expect([atEnd.heights.homeTop, atEnd.heights.endTop, atEnd.heights.rise]).toEqual([28, 268, archRise(betweenFeet(laid, atEnd.outside), HOME_LOOP_ARCH.openRoom, 28)])
+    }
+  })
+
+  it('every number of every hop is finite: a shape of no height, a height and a lift as large as a file may bring, six shapes at one place, a shape on a tip, a place that is no number', () => {
+    for (const trip of TRIPS) {
+      const cases: Partial<Placed>[][] = [
+        [{ ...onRing(0.5, trip), height: 0 }],
+        [{ ...onRing(0.5, trip), height: EXTENT, lift: EXTENT }],
+        Array.from({ length: 6 }, () => onRing(0.4, trip)),
+        [{ x: 0, z: 0 }],
+        [{ x: 640, z: 0 }],
+        [{ x: Number.NaN, z: 0 }],
+      ]
+      for (const [which, members] of cases.entries()) {
+        const { laid, hops } = hopsThrough(trip, members, [ROOF])
+        expect(hops.length, `case ${which}`).toBeGreaterThan(0)
+        for (const { outside, heights } of hops) {
+          const points = pointsOver(laid, outside, heights, STEP)
+          expect([outside.from, outside.to, heights.endTop, heights.homeTop, heights.rise, heights.endBase, ...points.flatMap(({ x, y, z }) => [x, y, z])].every(Number.isFinite), `case ${which}`).toBe(true)
+          expect(outside.from).toBeLessThan(outside.to)
+          expect(heights.rise).toBeGreaterThanOrEqual(0)
+        }
+      }
+    }
+  })
+
+  it('a trip that passes no shape has no hops, and neither has a loop that winds round its pair: with shapes passed too its one arch is finite', () => {
+    expect(passedHeights(drawingOf(PAIR, [['h', 'e']]), two)).toBeUndefined()
+    for (const trip of TRIPS) {
+      const other: LoopTrip = trip === 'wayOut' ? 'wayBack' : 'wayOut'
+      const { doc, laid, heights, passes } = hopsThrough(other, [onRing(0.5, other)])
+      expect([laid.bend, passes].map(Boolean)).toEqual([true, true])
+      expect(Object.keys(heights)).toEqual(['endTop', 'homeTop', 'rise', 'endBase'])
+      expect(archHops(laid, doc.nodes.h, doc.nodes.e, heights, passes, trip)).toEqual([])
+      // Two shapes of two layers that lie over each other: their loop is a ring round both, and it passes a third.
+      const over: Placed[] = [{ id: 'h', x: 0, z: 0, height: 28 }, { id: 'e', x: 30, z: 20, height: 28, layer: 'upper' }]
+      const round = hopsThrough(trip, [{ x: 150, z: trip === 'wayOut' ? -90 : 90 }], [], over)
+      expect(goesRoundItsPair(round.doc.nodes.h, round.doc.nodes.e)).toBe(true)
+      expect(round.hops).toEqual([])
+      const arch = archPoints(round.laid, round.doc.nodes.h, round.doc.nodes.e, round.heights, STEP, trip)
+      expect(arch.length).toBeGreaterThan(2)
+      expect(arch.flatMap(({ x, y, z }) => [x, y, z]).every(Number.isFinite)).toBe(true)
+    }
   })
 })

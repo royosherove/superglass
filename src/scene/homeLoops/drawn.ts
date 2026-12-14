@@ -1,5 +1,5 @@
-import { archAt, archMiddle, archPoints, archSpan } from '../../geometry/homeLoopArch'
-import type { ArchHeights, ArchSpan, LoopTrip } from '../../geometry/homeLoopArch'
+import { archAt, archHops, archMiddle, archPoints, archSpan, pointsOver } from '../../geometry/homeLoopArch'
+import type { ArchHeights, ArchSpan, LoopHop, LoopTrip, PassedHeights } from '../../geometry/homeLoopArch'
 import { risenAt } from '../../geometry/homeLoopRise'
 import type { RisingWayBack } from '../../geometry/homeLoopRise'
 import { ringPoint, ringRun, shownSpans } from '../../geometry/homeLoopLayout'
@@ -28,6 +28,12 @@ export const HOME_LOOP_LOOK = {
   leastHeadRx: 32,
   /** Where one of its trips stands up as an arch, the line is never thinner on the screen than this many pixels. */
   leastArchPx: 2,
+  /**
+   * A trip that stands and passes more shapes is a chain of hops, each an arch of its own. However short a hop is,
+   * it is cut into at least this many pieces: twelve still read as half an ellipse, and seven such hops fit the
+   * room of a loop.
+   */
+  leastHopPieces: 12,
 } as const
 
 /**
@@ -98,6 +104,9 @@ export function ringLength(laid: Measured): number {
 export function piecesOfHalf(laid: Measured): number {
   return Math.max(HOME_LOOP_LOOK.leastPieces, Math.min(HOME_LOOP_LOOK.mostPieces, Math.round(ringLength(laid) / 2 / HOME_LOOP_LOOK.pieceLength)))
 }
+
+/** The step of the angle at which a hop of a loop is cut: that of its half, or finer where the hop would have fewer pieces than `leastHopPieces`. */
+export const hopStep = (laid: Measured, { from, to }: HomeLoopSpan): number => Math.min(Math.PI / piecesOfHalf(laid), (to - from) / HOME_LOOP_LOOK.leastHopPieces)
 
 /**
  * The seconds that a lap of a loop takes at speed 1, by the length of its line alone (`ringLength`: as it lies
@@ -283,37 +292,55 @@ function standFlat(laid: LaidHomeLoop, shown: readonly HomeLoopSpan[], place: nu
 }
 
 /**
- * Where the trip of a loop that stands is over an angle of its ring, and the way it runs there: on its arch, and
- * while the view switches on the line that is turning between the floor and the arch (`rising`), as it stands in
- * that frame. Returns how far the line runs there for each unit of the angle.
+ * Where an arch of a loop is over an angle of its ring, and the way it runs there: the one arch of a trip or one
+ * of its hops, and while the view switches the line that is turning between the floor and that arch (`rising`),
+ * as it stands in that frame. Returns how far the line runs there for each unit of the angle.
  */
-function archedAt(laid: LaidHomeLoop, { outside, heights, rising }: ArchedWayBack, angle: number, at: Vec3, runs: Vec3): number {
+function archedAt(laid: LaidHomeLoop, { outside, heights, rising }: DrawnHop, angle: number, at: Vec3, runs: Vec3): number {
   return rising ? risenAt(rising, angle, at, runs) : archAt(laid, outside, heights, angle, at, runs)
 }
+
+/** The hop in which an angle of the ring lies; none where the angle lies under a shape that the trip passes. */
+function hopAt(hops: readonly DrawnHop[], a: number): DrawnHop | undefined {
+  for (let at = 0; at < hops.length; at++) if (hops[at].outside.from <= a && a <= hops[at].outside.to) return hops[at]
+  return undefined
+}
+
+/**
+ * The line that the trip of a loop that stands is at a moment of the switch, over an angle of its ring: that of
+ * its one arch, or of the hop in which the angle lies. None at rest, and none under a shape that the trip passes.
+ */
+export const risingOver = (arch: ArchedWayBack | undefined, a: number): RisingWayBack | undefined => (arch?.hops ? hopAt(arch.hops, a)?.rising : arch?.rising)
 
 /**
  * Stands a traveller on a loop with a trip that is an arch, at `place` of its lap: the first half of a lap is the
  * way out, the second the way back. On the trip that stands its tip is on the arch, it points the way the arch
  * runs there and is as round as it is steep; it is drawn on the one stretch of the arch, over the names too.
+ * Where that trip passes more shapes its tip is on the hop in which its angle lies, and it is drawn where that
+ * hop is under the whole of it: it comes down onto the top of a shape at one foot, is not drawn while its angle
+ * lies under that shape, and leaves from the next foot. It rests nowhere.
  * While the view switches that trip is the line that is turning (`archedAt`). On the other trip it lies on the
  * dashed line on the floor at height `y`: beside an upright arch where the flat view takes it (`standFlat`),
  * under an arch that winds where the arch stands, pointing the other way. It is drawn where that line is drawn.
  * False where the line is not there for the whole of it.
  */
 function standByArch(laid: LaidHomeLoop, arch: ArchedWayBack, place: number, y: number, head: HeadPlacement, least?: LeastLength): boolean {
-  const { outside, heights, floor } = arch
+  const { outside, heights, floor, hops } = arch
   const over = outside.wayOut ? place < 0.5 : place >= 0.5
   if (!over && !outside.winds) return standFlat(laid, floor, place, y, head, least)
   // Under an arch that winds it goes against the angle, from where the arch lands to where it leaves; over the arch it goes with it.
   const a = Math.PI * (over ? 1 + 2 * place : 3 - 2 * place)
-  const run = over ? archedAt(laid, arch, a, head.at, head.direction) : archAt(laid, outside, heights, a, head.at, head.direction)
   if (over) {
+    const on = hops ? hopAt(hops, a) : arch
+    if (!on) return false
+    const run = archedAt(laid, on, a, head.at, head.direction)
     head.thickness = headThickness(TRAVELLER.width, Math.abs(head.direction.y))
-    if (a - TRAVELLER.length / run < outside.from || outside.to < a) return false
+    if (a - TRAVELLER.length / run < on.outside.from || on.outside.to < a) return false
     if (!least) return true
-    archedAt(laid, arch, outside.from, lineEnd, runsThere)
+    archedAt(laid, on, on.outside.from, lineEnd, runsThere)
     return grown(head, least, lineEnd)
   }
+  const run = archAt(laid, outside, heights, a, head.at, head.direction)
   const level = Math.hypot(head.direction.x, head.direction.z)
   head.at.y = y
   head.direction.x /= -level
@@ -363,6 +390,11 @@ export interface DrawnHomeLoop {
   arch?: ArchedWayBack
 }
 
+/** A hop of a drawn loop: its stretch and its heights (`LoopHop`) and, while the view switches between the flat view and the 3D view, the line that it is in that frame. At rest it has none. */
+export interface DrawnHop extends LoopHop {
+  rising?: RisingWayBack
+}
+
 /**
  * The trip of a loop that stands up as an arch, the way back or the way out (`outside.wayOut`): its one stretch
  * outside both shapes, the heights of the arch, and the stretches of its dashed line on the floor, as angles of
@@ -376,6 +408,12 @@ export interface ArchedWayBack {
   floor: readonly HomeLoopSpan[]
   /** While the view switches between the flat view and the 3D view: the line that the trip is in that frame. At rest it has none. */
   rising?: RisingWayBack
+  /**
+   * Where the trip passes shapes that are shown: its hops, one arch from each shape to the next, in the order the
+   * loop runs. `outside` then runs from the foot that the first hop leaves to the foot on which the last lands,
+   * and each hop keeps the line that it is while the view switches. A trip that passes none has no such field.
+   */
+  hops?: readonly DrawnHop[]
 }
 
 /** The shadow of a loop: the straight pieces of its one dashed line as pairs of points, and their colour. */
@@ -454,6 +492,9 @@ export function switchHeads(laid: LaidHomeLoop, home: NodeItem, end: NodeItem, a
   }
 }
 
+/** The angle of the ring at which the tip of an arrowhead is at a moment of the switch (`flat`), on its way from where the flat view has it to where the 3D view has it; null where neither view has it. */
+export const slideAngle = ({ lying, standing }: HeadSlide, flat: number): number | null => (lying === null ? standing : standing === null ? lying : flat * lying + (1 - flat) * standing)
+
 /**
  * Stands an arrowhead of a loop for a moment of the switch between the views (`flat`: 1 in the flat view, 0 in
  * the 3D view). Its tip goes along its line from where the flat view has it to where the 3D view has it; one that
@@ -462,8 +503,9 @@ export function switchHeads(laid: LaidHomeLoop, home: NodeItem, end: NodeItem, a
  * the line runs there and is as round as it is steep. It is written into `head`: nothing is made. False where
  * neither view has it.
  */
-export function headAtSwitch(laid: LaidHomeLoop, { lying, standing }: HeadSlide, flat: number, y: number, head: HeadPlacement, rising?: RisingWayBack): boolean {
-  const a = lying === null ? standing : standing === null ? lying : flat * lying + (1 - flat) * standing
+export function headAtSwitch(laid: LaidHomeLoop, slide: HeadSlide, flat: number, y: number, head: HeadPlacement, rising?: RisingWayBack): boolean {
+  const { lying, standing } = slide
+  const a = slideAngle(slide, flat)
   if (a === null) return false
   const share = lying === null ? 1 - flat : standing === null ? flat : 1
   head.length = HEAD.length * share
@@ -507,15 +549,23 @@ function uprightToEnd(home: NodeItem, end: NodeItem, reaches: Vec3 | undefined, 
  * a pair that stand over each other keeps the other trip as the flat view draws it and has the trip that stands
  * as its shadow, under it, with one upright piece from its middle down to the floor; a loop whose arch never
  * comes out from under its shapes has no arch and keeps the other trip.
+ * Where the trip that stands passes shapes that are shown it is a chain of hops (geometry/homeLoopArch.ts,
+ * `archHops`): it comes down on the top of each such shape at the near outline and rises again from the far one,
+ * nothing is drawn across the top of the shape, and the one arrowhead stands where the last hop lands. The trip
+ * that lies is drawn as beside the one arch. `passed`: what the hops stand on and rise by, of a loop that passes
+ * shown shapes (`passedHeights`).
  */
-export function archedHomeLoop(laid: LaidHomeLoop, home: NodeItem, end: NodeItem, color: Color, background: Color, level: number, heights: ArchHeights, trip: LoopTrip = archedTrip()): DrawnHomeLoop {
+export function archedHomeLoop(laid: LaidHomeLoop, home: NodeItem, end: NodeItem, color: Color, background: Color, level: number, heights: ArchHeights, trip: LoopTrip = archedTrip(), passed?: PassedHeights): DrawnHomeLoop {
   const y = level + HOME_LOOP_LOOK.lift
   const spans = shownSpans(laid, home, end)
   const out = trip === 'wayOut'
   const [stands, lies] = out ? [spans.wayOut, spans.wayBack] : [spans.wayBack, spans.wayOut]
-  const arch = archPoints(laid, home, end, heights, Math.PI / piecesOfHalf(laid), trip)
+  const hops = archHops(laid, home, end, heights, passed, trip)
+  const hopping = hops.length > 0
+  // The lines that stand: the one arch of the trip, or each of its hops, from foot to foot.
+  const lines = hopping ? hops.map((hop) => pointsOver(laid, hop.outside, hop.heights, hopStep(laid, hop.outside))) : [archPoints(laid, home, end, heights, Math.PI / piecesOfHalf(laid), trip)]
   const tint = tintOn(color, background)
-  const outside = archSpan(laid, home, end, trip)
+  const outside: ArchSpan | null = hopping ? { from: hops[0].outside.from, to: hops[hops.length - 1].outside.to, ...(out && { wayOut: true as const }) } : archSpan(laid, home, end, trip)
   const upright = outside !== null && !outside.winds
   const lying = spanSegments(laid, lies, y)
   const floor = upright ? lies : outside ? stands : []
@@ -524,8 +574,8 @@ export function archedHomeLoop(laid: LaidHomeLoop, home: NodeItem, end: NodeItem
   // The way out ends at the end of the loop, and the way back begins there.
   const atEnd = out ? lying[0] : lying.at(-1)
   return {
-    segments: [...(upright ? [] : lying), ...arch.slice(1).flatMap((point, at) => [arch[at], point])],
-    heads: [...(upright ? headIntoEnd(laid, floor, y) : ringHeads(laid, out ? { wayOut: [], wayBack: lies } : { wayOut: lies, wayBack: [] }, y)), ...headAtEndOf(laid, arch.slice(-2))],
+    segments: [...(upright ? [] : lying), ...lines.flatMap((line) => line.slice(1).flatMap((point, at) => [line[at], point]))],
+    heads: [...(upright ? headIntoEnd(laid, floor, y) : ringHeads(laid, out ? { wayOut: [], wayBack: lies } : { wayOut: lies, wayBack: [] }, y)), ...headAtEndOf(laid, lines[lines.length - 1].slice(-2))],
     color: tint,
     shown: [...spans.wayOut, ...spans.wayBack],
     height: y,
@@ -533,6 +583,6 @@ export function archedHomeLoop(laid: LaidHomeLoop, home: NodeItem, end: NodeItem
       pieces: [...dashed, ...(middle ? [middle, { x: middle.x, y, z: middle.z }] : []), ...uprightToEnd(home, end, atEnd, heights.endBase)],
       color: mix(tint, background, HOME_LOOP_SHADOW.toBackground),
     },
-    ...(outside && { arch: { outside, heights, floor } }),
+    ...(outside && { arch: { outside, heights, floor, ...(hopping && { hops }) } }),
   }
 }
