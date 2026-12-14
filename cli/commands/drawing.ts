@@ -1,5 +1,5 @@
 import { NAME, TECH } from '../../src/name.mjs'
-import { compact, flag, number, oneOf, point, readOps, size, text } from '../args'
+import { compact, flag, names, number, oneOf, point, readOps, size, text } from '../args'
 import type { Parsed } from '../args'
 import { DIAGRAM_ARGUMENT, GLOBAL_HELP, identity } from '../command'
 import type { Command, Context, Outcome } from '../command'
@@ -464,7 +464,7 @@ const layoutCommand: Command = {
   name: 'layout',
   group: 'Drawing',
   summary: 'tidy the diagram: a flow on the grid, nothing overlapping',
-  usage: `${NAME.command} layout <diagram> [--layer <layer>] [--direction right|down] [options]`,
+  usage: `${NAME.command} layout <diagram> [--layer <layer> | --shapes <a,b,…>] [--direction right|down] [options]`,
   help: `Arranges the shapes as a flow that follows the connectors, on the grid. Every layer gets a band of its own down
 the page, and a shape lines up with what it is connected to on the other layers (a database sits straight below
 the service that uses it; several shapes that feed one shape stand side by side above it). A zone and the shapes
@@ -474,13 +474,16 @@ Afterwards it says, in words, what is still wrong with the picture (a connector 
 on one line, a label on a shape): the layout places shapes, it does not route connectors around them.
 
 A diagram in which the check finds nothing to fix is left as it is, so an arrangement made by hand is not
-thrown away: --force arranges it anyway. Any layout can be taken back with "${NAME.command} undo".
+thrown away: --force arranges it anyway, and --shapes needs no --force. Any layout can be taken back with
+"${NAME.command} undo".
 
 Arguments
 ${DIAGRAM_ARGUMENT}
 
 Options
   --layer <layer>        arrange this layer only, by name or id (default: every layer)
+  --shapes <a,b,…>       arrange these shapes only, among themselves, and move nothing else: two or more ids
+                         or labels, separated by commas (a label that holds a comma: use its id); not with --layer
   --direction <way>      right (default): the flow runs left to right; down: top to bottom
   --rank-gap <n>         space between the steps of the flow (default 120)
   --node-gap <n>         space between neighbours (default 60)
@@ -492,9 +495,11 @@ ${GLOBAL_HELP}
 
 Examples
   ${NAME.command} layout checkout
-  ${NAME.command} layout checkout --layer Services --direction down`,
+  ${NAME.command} layout checkout --layer Services --direction down
+  ${NAME.command} layout checkout --shapes "Orders,Orders DB,Payments"`,
   options: {
     layer: { type: 'string' },
+    shapes: { type: 'string' },
     direction: { type: 'string' },
     'rank-gap': { type: 'string' },
     'node-gap': { type: 'string' },
@@ -508,10 +513,14 @@ Examples
       rank: number(text(args, 'rank-gap'), '--rank-gap', { min: 0 }),
       node: number(text(args, 'node-gap'), '--node-gap', { min: 0 }),
     })
+    const shapes = names(args, 'shapes')
+    // The operation would answer with a list written as an operation: at a terminal the option is what to type.
+    if (shapes !== undefined && shapes.length < 2) throw new UsageError('--shapes takes two or more shapes, by id or label, separated by commas, like --shapes "Lint,Unit tests".', 'layout')
     const op = compact({
       op: 'layout',
       diagram: text(args, 'in'),
       layer: text(args, 'layer'),
+      shapes,
       direction: oneOf(text(args, 'direction'), '--direction', ['right', 'down'] as const),
       spacing: Object.keys(spacing).length > 0 ? spacing : undefined,
       force: flag(args, 'force') ? true : undefined,

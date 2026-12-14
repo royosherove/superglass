@@ -15,11 +15,15 @@ import { ONE_LAYER, SWITCH_TO_3D } from './reasons'
  * above it, and comes down again, never lower than where the drawing puts it. It is a way of looking: the
  * commands lay room under the layer on the stage through the document store, which keeps it out of the drawing,
  * of Undo and of every file. They hold no bound of their own: the model keeps the room between none and its most.
+ *
+ * "Put all layers back" ends every such look at once: it lets every raised layer down and brings back every
+ * layer that is hidden in this window.
  */
 
 export const RAISE_LAYER = 'layer.raise'
 export const LET_LAYER_DOWN = 'layer.letDown'
 export const LET_LAYER_DOWN_TITLE = 'Let layer down'
+export const PUT_ALL_LAYERS_BACK = 'layer.putAllBack'
 
 /** The two fold into one row of the sheet of keys. */
 const FAMILY = { id: 'layer.raised', title: 'Raise the active layer, or let it down' }
@@ -36,6 +40,7 @@ const BOTTOM_STAYS = 'The bottom layer stays where it is. Raise a layer above it
 const SPREAD_FIRST = 'Spread the layers apart first'
 const AS_HIGH_AS_IT_GOES = 'This layer is as high as it goes'
 const NOT_RAISED = 'This layer is not raised'
+const NOTHING_TO_PUT_BACK = 'No layer is raised or hidden here'
 const restsOn = (layer: Layer, beneath: Layer): string => `${named(layer)} rests on ${named(beneath)}. Let that layer down`
 
 function activeLayer(): Layer | undefined {
@@ -90,6 +95,22 @@ function step(direction: 1 | -1): void {
   say(layer)
 }
 
+/** Whether a layer of the drawing on the stage is raised, or hidden in this window. */
+function layersToPutBack(): boolean {
+  const { layers } = currentDoc()
+  const hiddenHere = useUI.getState().asideLayerIds
+  return raisedOf(layers, useDoc.getState().layerGaps()).length > 0 || layers.some((layer) => hiddenHere.includes(layer.id))
+}
+
+/** Every raised layer comes down and every layer hidden here comes back. It says nothing: the stage shows it. */
+function putAllBack(): void {
+  if (said !== null) untoast(said)
+  said = null
+  // The raise goes first: a layer that comes back glides to where the stage has it at that moment.
+  useDoc.getState().lowerAllLayers()
+  useUI.getState().setLayersAside([])
+}
+
 export function layerRaiseCommands(): CommandDef[] {
   return [
     {
@@ -113,6 +134,15 @@ export function layerRaiseCommands(): CommandDef[] {
       run: () => step(-1),
       enabled: () => letDownRefusal() === null,
       meta: { family: FAMILY, hint: 'A step back toward where it stood', unavailable: () => letDownRefusal() ?? undefined },
+    },
+    {
+      id: PUT_ALL_LAYERS_BACK,
+      title: 'Put all layers back',
+      group: 'Layers',
+      keywords: 'raised hidden restore',
+      run: putAllBack,
+      enabled: layersToPutBack,
+      meta: { hint: 'Raised layers go back to their places and layers hidden here show again', unavailable: () => (layersToPutBack() ? undefined : NOTHING_TO_PUT_BACK) },
     },
   ]
 }

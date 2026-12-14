@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { sampleDocument } from '../../commands/defs/testkit'
-import { layersListed } from './stands'
+import { layersListed, raisedToPutBack } from './stands'
 
-/* Whether the list "Layers hidden here" stands, and with which layers: the one answer that the list, the status bar and the chip of the simple UI read. */
+/*
+ * Whether the list "Layers hidden here" stands, and with which layers: the one answer that the list, the status bar
+ * and the chip of the simple UI read. And whether the one button stands in its place, and for which raised layers.
+ */
 
 const { layers } = sampleDocument()
 const ids = layers.map((layer) => layer.id)
@@ -30,5 +33,34 @@ describe('the layers of the list “Layers hidden here”', () => {
     expect(listed(['mid'], { showUI: false })).toEqual([])
     expect(listed(['mid'], { presenting: true })).toEqual([])
     expect(listed(['mid'], { exporting: true })).toEqual([])
+  })
+})
+
+describe('the raised layers that the one button puts back', () => {
+  const IN_3D = { ...SHOWN, viewMode: '3d' as const }
+  const raised = (room: Record<string, number>, asideLayerIds: string[] = [], ui: Partial<typeof IN_3D> | { viewMode: '2d' } = {}) =>
+    raisedToPutBack(layers, room, { ...IN_3D, ...ui, asideLayerIds }).map((layer) => `${layer.name} ${layer.room}`)
+
+  it('are none while no layer is raised: the button does not stand', () => {
+    expect(raised({})).toEqual([])
+    expect(raised({ mid: 0 })).toEqual([])
+  })
+
+  it('are the layers with room of their own under them, bottom to top; a layer that only rides on a raised one is none', () => {
+    expect(raised({ mid: 120 })).toEqual(['Mid 120'])
+    expect(raised({ top: 60, mid: 120 })).toEqual(['Mid 120', 'Top 60'])
+  })
+
+  it('are none while a layer of the drawing is hidden here: the list stands in that place; a hidden layer that the drawing does not hold takes nothing', () => {
+    expect(raised({ mid: 120 }, ['top'])).toEqual([])
+    expect(raised({ mid: 120 }, ['mid'])).toEqual([])
+    expect(raised({ mid: 120 }, ['gone'])).toEqual(['Mid 120'])
+  })
+
+  it('are none in the flat view, with the interface off, while someone presents, and while a picture or a film of the stage is made', () => {
+    expect(raised({ mid: 120 }, [], { viewMode: '2d' })).toEqual([])
+    expect(raised({ mid: 120 }, [], { showUI: false })).toEqual([])
+    expect(raised({ mid: 120 }, [], { presenting: true })).toEqual([])
+    expect(raised({ mid: 120 }, [], { exporting: true })).toEqual([])
   })
 })

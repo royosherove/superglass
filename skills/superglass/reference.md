@@ -80,7 +80,7 @@ on standard error), `--server <url>`, `--dir <folder>` and `--help`.
 | `add-layer <diagram> <name> [--above <layer> \| --below <layer> \| --bottom] [--color]` | add a layer |
 | `add-shape <diagram> --concept <id> \| --kind <kind> [--label] [--layer] [--at x,z] [--size WxD[xH]] [--fill]` | add a shape |
 | `connect <diagram> <from> <to> [--label] [--label-along <0..1>] [--dashed \| --dotted] [--routing] [--color] [--both-ways] [--no-arrows]` | connect two shapes, by id or label |
-| `layout <diagram> [--layer] [--direction right\|down]` | tidy the diagram |
+| `layout <diagram> [--layer] [--shapes a,b] [--direction right\|down]` | tidy the diagram |
 | `apply <diagram> <ops.json\|-> [--if-revision <n>]` | apply any operations, from a file or standard input |
 | `export <diagram> --format <fmt> --out <file> […]` | export; see [Export options](#export-options) |
 | `screenshot <diagram> --out <file.png> [--view 3d\|2d] [--camera <name>]` | a 1600 x 1000 picture to look at |
@@ -119,7 +119,7 @@ A failure prints `{ "error": "…", "exit": 4, "opIndex": 1 }` on standard error
 | `add_shapes` | `id`, `shapes[]` (`concept`, `kind`, `label`, `layer`, `position`, `size`, `style`, …), `layout?`, `diagram?` | the id of each shape |
 | `connect_shapes` | `id`, `connections[]` (`from`, `to`, `label`, `routing`, `style`, …), `layout?`, `diagram?` | the id of each connector |
 | `update_where` | `id`, `shapes?` or `connectors?` (a rule), `set`, `everywhere?`, `dryRun?`, `diagram?` | how many matched, and their ids |
-| `layout_diagram` | `id`, `layer?`, `direction?`, `force?`, `dryRun?`, `diagram?` | how many shapes moved, and what is left to fix |
+| `layout_diagram` | `id`, `layer?`, `shapes?`, `direction?`, `spacing?`, `force?`, `dryRun?`, `diagram?` | how many shapes moved, and what is left to fix |
 | `check_diagram` | `id`, `diagram` (`"main"`, or a sub-diagram's id or name: that one alone) | what is wrong with the picture, in words; it ends with which diagrams it checked (main and each sub-diagram) and what it found in each |
 | `undo_change` | `id` | takes back the last change |
 | `export_diagram` | `id`, `format`, `path?`, `options?` | the path of the file (default: `exports/` in the workspace); small SVG / JSON as text too |
@@ -310,6 +310,7 @@ layer above.
 | Group shapes of one layer, or ungroup them | `superglass apply` | `apply_ops` | `groupShapes`, `ungroupShapes` |
 | Rename a layer | `superglass rename-layer <diagram> <layer> <name>` | `apply_ops` | `updateLayer` |
 | Arrange a tidy diagram anyway | `layout --force` | `layout_diagram` `force` | `layout` `"force": true` |
+| Arrange some shapes alone | `layout --shapes a,b` | `layout_diagram` `shapes` | `layout` `"shapes": ["a", "b"]` |
 | One layer, or a close-up | `screenshot --layer`, `--shapes a,b`, `export --layer` | `screenshot_diagram` `layer`, `shapes` | export options `layer`, `shapes` |
 | Labels facing the camera in a picture | `screenshot --labels billboard` (default) | `labels` | export option `labelMode`; the name under a picture shape still lies (one too small to read is drawn again facing the screen) |
 | Every name lying as the diagram has it, none on a tag | `screenshot --labels flat` (or `document`) | `labels` `"flat"` (or `"document"`) | export option `labelMode`: `flat`, or `document` on a diagram whose labels are flat |

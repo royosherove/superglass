@@ -337,6 +337,8 @@ const TRUE_WHEN: Array<[sentence: RegExp, holds: () => boolean]> = [
   [/^This layer is as high as it goes$/, () => roomUnder(ui().activeLayerId) >= GAP_MAX],
   [/^This layer is not raised$/, () => layersNow().slice(0, activeAt() + 1).every((layer) => roomUnder(layer.id) === 0)],
   [/^“.+” rests on “.+”\. Let that layer down$/, () => roomUnder(ui().activeLayerId) === 0 && layersNow().slice(0, Math.max(0, activeAt())).some((layer) => roomUnder(layer.id) > 0)],
+  // layer.putAllBack: a layer of the drawing that is raised, or hidden in this window.
+  [/^No layer is raised or hidden here$/, () => layersNow().every((layer) => roomUnder(layer.id) === 0 && !ui().asideLayerIds.includes(layer.id))],
   // layer.sheetsSeeThrough: no layer's sheet is solid in any measure (`Layer.solid`).
   [/^Every sheet is see-through already$/, () => doc().layers.every((l) => !((l.solid ?? 0) > 0))],
   [/^No diagram inside a shape is open$/, () => (doc().trail?.length ?? 0) === 0],

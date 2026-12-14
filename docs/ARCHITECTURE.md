@@ -1213,7 +1213,9 @@ layers could not be edited close up; `src/scene/layerDive.test.ts` holds these r
   `src/scene/layerDive.ts`) and the exports that are drawn from the document (`src/export/index.ts`) read the
   drawing as it is (`asDrawn`): a raised layer is no ghost by its raise, and the 3D model shows no raise. While
   a layer has room of its own the status bar and the chip of the simple UI say so (`raisedLabel` of
-  `src/ui/chrome/statusText.ts`). Tests: `src/commands/defs/layerRaise.test.ts`, `e2e/layer-raise.spec.ts`.
+  `src/ui/chrome/statusText.ts`). `layer.putAllBack` ends every such look at once: it lets every raised layer
+  down (`lowerAllLayers`) and then empties the set of layers hidden in this window, so a layer that comes back
+  glides to where the drawing has it. Tests: `src/commands/defs/layerRaise.test.ts`, `e2e/layer-raise.spec.ts`.
 
 ### 4.10 Exploding a shape into its own diagram
 
@@ -2151,7 +2153,10 @@ A person, by a command or through the agent, shows only the shapes they want to 
   read that answer, so while the list stands it alone says which layers are hidden here. A layer that comes
   back glides down from over the top edge of the 3D view, its sheet and its shapes on one course of
   `src/scene/layerMotion/motion.ts`. `follow.ts` in that folder hears the return and begins the course, and
-  when a person brought the layer back it asks the camera for its least move that shows the layer.
+  when a person brought the layer back it asks the camera for its least move that shows the layer. While no
+  layer is hidden here and a layer is raised in the 3D view, one button stands in the list's place
+  (`raisedToPutBack` answers whether, and for which layers): it says what is raised in the words of the status
+  bar, and a press runs `layer.putAllBack`.
 
 ### 4.18 The tool rail: factory families first
 
@@ -4191,7 +4196,8 @@ below active) · `layer.sendUp` Shift+] · `layer.sendDown` Shift+[ (move the se
 no shape in the hand: the three of `edit.text` stand before it) · `layer.colour.next` · `layer.colour.previous` ·
 `layer.duplicate` · `layer.delete` · `layer.spreadMore` Alt+= · `layer.spreadLess` Alt+- ·
 `layer.raise` Alt+Shift+] · `layer.letDown` Alt+Shift+[ (in the 3D view the active layer goes up by one step with
-the layers above it, and comes down again: a way of looking, §4.9) ·
+the layers above it, and comes down again: a way of looking, §4.9) · `layer.putAllBack` (no key: every raised
+layer comes down and every layer hidden in this window comes back) ·
 `layer.mergeDown` Alt+M (the active layer into the one below it, which stays and keeps its name; with nothing
 ticked, and not on the bottom layer or with a locked one) · `layer.cut` Alt+B ("Show this layer and those
 beneath": pins the cut at the active layer, and takes it away when it is already there. With a cut at a layer,

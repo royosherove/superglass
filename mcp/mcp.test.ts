@@ -43,6 +43,23 @@ async function call(name: string, args: Record<string, unknown> = {}): Promise<A
   return { ...result, text: result.content.filter((block) => block.type === 'text').map((block) => block.text).join('\n') }
 }
 
+/** Three shapes that stand scattered and hand work on, and one far from them. */
+const SCATTERED = [
+  { op: 'addShape', kind: 'roundedBox', label: 'A', position: { x: 0, z: 0 } },
+  { op: 'addShape', kind: 'roundedBox', label: 'B', position: { x: -240, z: 300 } },
+  { op: 'addShape', kind: 'roundedBox', label: 'C', position: { x: 300, z: -200 } },
+  { op: 'addShape', kind: 'roundedBox', label: 'Far', position: { x: 600, z: -400 } },
+  { op: 'connect', from: 'A', to: 'B' },
+  { op: 'connect', from: 'B', to: 'C' },
+  { op: 'connect', from: 'C', to: 'Far' },
+]
+
+/** Where each shape of a diagram stands, by its label. */
+async function placesOf(id: string): Promise<Record<string, { x: number; z: number }>> {
+  const nodes: Array<{ label: string; position: { x: number; z: number } }> = Object.values(JSON.parse((await call('get_diagram', { id, format: 'json' })).content[1].text ?? '').nodes)
+  return Object.fromEntries(nodes.map((node) => [node.label, node.position]))
+}
+
 /** A tool as the client sees it listed. */
 async function toolNamed(name: string): Promise<{ description: string; inputSchema: { properties: Record<string, unknown> } }> {
   const { tools } = await client.listTools()
@@ -376,6 +393,61 @@ describe('what a first-time agent user ran into', () => {
     expect(done.text).toContain('starts again from automatic sides (e1)')
     expect(await ends()).toEqual(['auto', 'auto'])
     await call('delete_diagram', { id: 'sided' })
+  })
+
+  it('layout_diagram with shapes arranges those shapes alone and says how many: a dry run moves nothing, and nothing else moves', async () => {
+    await call('create_diagram', { name: 'Scattered', ops: SCATTERED })
+    const before = await placesOf('scattered')
+    const tried = await call('layout_diagram', { id: 'scattered', shapes: ['A', 'n2', 'C'], dryRun: true })
+    expect(tried.text).toMatch(/1\. arranged 3 shapes \(moved \d shapes?/)
+    expect(await placesOf('scattered')).toEqual(before)
+    const done = await call('layout_diagram', { id: 'scattered', shapes: ['A', 'n2', 'C'] })
+    expect(done.text).toMatch(/1\. arranged 3 shapes \(moved \d shapes?/)
+    const after = await placesOf('scattered')
+    expect(after.Far).toEqual(before.Far)
+    expect([after.A, after.B, after.C]).not.toEqual([before.A, before.B, before.C])
+    expect((await call('layout_diagram', { id: 'scattered', shapes: ['A', 'B', 'C'] })).text).toContain('1. arranged 3 shapes (moved 0 shapes)')
+    await call('delete_diagram', { id: 'scattered' })
+  })
+
+  it('layout_diagram hands an empty list of shapes on, and the operation refuses it: it never arranges every layer', async () => {
+    await call('create_diagram', { name: 'Scattered', ops: SCATTERED })
+    const before = await placesOf('scattered')
+    const empty = await call('layout_diagram', { id: 'scattered', shapes: [] })
+    expect(empty.isError).toBe(true)
+    expect(empty.text).toContain('"shapes" must be a list of the shapes to arrange, two or more of them by id or label')
+    const beside = await call('layout_diagram', { id: 'scattered', shapes: ['A', 'B'], layer: 'Layer 1' })
+    expect(beside.text).toContain('"shapes" and "layer" both say what to arrange')
+    for (const noList of ['A', null, { 0: 'A' }]) expect((await call('layout_diagram', { id: 'scattered', shapes: noList })).isError).toBe(true)
+    expect(await placesOf('scattered')).toEqual(before)
+    await call('delete_diagram', { id: 'scattered' })
+  })
+
+  it('layout_diagram takes spacing with shapes, with a layer and with neither: a wider rank gap stands the shapes further apart', async () => {
+    await call('create_diagram', { name: 'Scattered', ops: SCATTERED })
+    const step = async (args: Record<string, unknown>): Promise<number> => {
+      const arranged = await call('layout_diagram', { id: 'scattered', direction: 'down', ...args })
+      expect(arranged.isError).toBeFalsy()
+      const at = await placesOf('scattered')
+      return at.B.z - at.A.z
+    }
+    const near = await step({ shapes: ['A', 'B', 'C'] })
+    expect((await step({ shapes: ['A', 'B', 'C'], spacing: { rank: 300 } })) - near).toBe(300 - 120)
+    const all = await step({ force: true })
+    expect((await step({ force: true, spacing: { rank: 300, node: 80 } })) - all).toBe(300 - 120)
+    expect((await step({ layer: 'Layer 1', force: true, spacing: { rank: 200 } })) - all).toBe(200 - 120)
+    const wrong = await call('layout_diagram', { id: 'scattered', shapes: ['A', 'B'], spacing: { rank: -1 } })
+    expect([wrong.isError, wrong.text.includes('rank')]).toEqual([true, true])
+    expect((await call('layout_diagram', { id: 'scattered', spacing: { rank: 100, row: 4 } })).isError).toBe(true)
+    await call('delete_diagram', { id: 'scattered' })
+  })
+
+  it('layout_diagram says what shapes and spacing are, and that shapes need no force', async () => {
+    const tool = await toolNamed('layout_diagram')
+    const fields = tool.inputSchema.properties as Record<string, { description?: string }>
+    expect(fields.shapes.description).toBe('Arrange only these shapes, among themselves: two or more ids or labels, for example the selection that get_view names. Nothing else moves. Not with "layer".')
+    expect(fields.spacing.description).toBe('The gaps of the arrangement: "rank" between the steps of the flow, "node" between neighbours.')
+    expect(tool.description).toContain('unless "force" is true (with "shapes" no "force" is needed).')
   })
 
   it('add_shapes puts shapes in a zone', async () => {

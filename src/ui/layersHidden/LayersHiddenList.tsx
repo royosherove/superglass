@@ -1,15 +1,20 @@
 import './layersHidden.css'
 import { useId } from 'react'
+import type { CSSProperties } from 'react'
+import { PUT_ALL_LAYERS_BACK } from '../../commands/defs/layerRaise'
+import { runCommand } from '../../commands/registry'
 import type { Layer } from '../../model/types'
 import { bringLayerBack } from '../../remote/viewReach'
 import { CUBE_CORNER } from '../../scene/stage/constants'
 import { cubeShown } from '../../scene/stage/cubeShown'
 import { nameOf } from '../../scene/stage/sheets/layerCut'
 import { useUI } from '../../store/uiStore'
+import { raisedLabel } from '../chrome/statusText'
+import type { Raised } from '../chrome/statusText'
 import { Button, Tooltip } from '../kit'
 import { sideDoorShown, useSidePanelOpen } from '../sidePanel/away'
-import { useLayersListed } from './stands'
-import { bringBackSays, HEADING } from './words'
+import { useLayersListed, useRaisedToPutBack } from './stands'
+import { bringBackSays, HEADING, putBackSays } from './words'
 
 /**
  * Says on the stage which layers are hidden here, and brings each back by itself (docs/ARCHITECTURE.md §4.17).
@@ -17,28 +22,55 @@ import { bringBackSays, HEADING } from './words'
  * them back at once: this list is the way to bring back one. It stands at the top right of the stage only
  * while a layer is hidden here (./stands.ts), and never takes the keyboard by itself: Tab reaches its rows.
  *
+ * While no layer is hidden here and a layer is raised in the 3D view, one button stands in the same place: it
+ * says what is raised and puts every layer back at a press.
+ *
  * `hidden`: the two moments in which nothing over the stage is drawn, as for the bar "Show only": a diagram
  * being swapped for another, and files held over the page.
  */
 export function LayersHiddenList({ hidden = false }: { hidden?: boolean }) {
   const layers = useLayersListed()
-  if (layers.length === 0 || hidden) return null
-  return <Listed layers={layers} />
+  const raised = useRaisedToPutBack()
+  if (hidden) return null
+  if (layers.length > 0) return <Listed layers={layers} />
+  return raised.length > 0 ? <PutBack raised={raised} /> : null
 }
 
 /**
- * The list where it stands: in the corner of the stage itself, or, where something has that corner, under it
+ * Where the block stands: in the corner of the stage itself, or, where something has that corner, under it
  * by the height that the view cube keeps: the cube in the 3D view, and in the flat view the button that shows
- * the side panel. The list gives way to both, never they to it.
+ * the side panel. The block gives way to both, never they to it.
  */
-function Listed({ layers }: { layers: readonly Layer[] }) {
+function usePlace(): CSSProperties | undefined {
   const cube = useUI(cubeShown)
   const panelOpen = useSidePanelOpen()
   const door = useUI((s) => sideDoorShown(s, panelOpen))
+  return cube || door ? { top: CUBE_CORNER.height } : undefined
+}
+
+/**
+ * The one button for the raised layers. Its words are its whole name: what is raised, as the status bar says
+ * it, then what a press does. It runs the command through the registry, so there is one way to put every layer
+ * back.
+ */
+function PutBack({ raised }: { raised: readonly Raised[] }) {
+  return (
+    <div className="layers-hidden" data-testid="layers-hidden" style={usePlace()}>
+      <Button variant="ghost" size="sm" className="layers-hidden__put-back" data-command={PUT_ALL_LAYERS_BACK} onClick={() => runCommand(PUT_ALL_LAYERS_BACK)}>
+        {raisedLabel(raised)}
+        {'. '}
+        <span className="layers-hidden__act">{putBackSays(raised.length)}</span>
+      </Button>
+    </div>
+  )
+}
+
+function Listed({ layers }: { layers: readonly Layer[] }) {
+  const place = usePlace()
   const heading = useId()
 
   return (
-    <div className="layers-hidden" role="group" aria-labelledby={heading} data-testid="layers-hidden" style={cube || door ? { top: CUBE_CORNER.height } : undefined}>
+    <div className="layers-hidden" role="group" aria-labelledby={heading} data-testid="layers-hidden" style={place}>
       <span id={heading} className="layers-hidden__heading">
         {HEADING}
       </span>

@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- Arrange the shapes in the app now puts each shape straight over the shape it connects to on the next layer, also
+  when the shapes of that layer are connected to each other, where that leaves no more to fix by hand. It is the
+  arrangement that `layout` gives an agent, for a whole drawing and for the shapes you select.
+- An agent can arrange just some shapes with the command and the tool it already uses:
+  `superglass layout <diagram> --shapes "Orders,Payments"` and `shapes` in the tool `layout_diagram`. Those shapes
+  are arranged among themselves and nothing else moves. `layout_diagram` also takes `spacing`, the two gaps.
+- While a layer is raised in the 3D view and none is hidden, a button at the top right of the drawing says so,
+  for example 2 layers raised. Put them back. Press it to put every layer back where the drawing has it. Put all
+  layers back is in the list of commands too: press Ctrl+K (Cmd+K on a Mac) and type its name. From there it
+  also brings back the layers that are hidden in your window.
 - In a folder you set for the chat, the agent is now told not to read a large file whole, such as an HTML page
   with fonts or pictures written into it: it is told to search the file for what you ask and to read it in
   parts.

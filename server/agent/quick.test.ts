@@ -182,6 +182,15 @@ describe('the standing instructions order no work that nobody asked for', () => 
     const place = drawing.findIndex((line) => line.startsWith('- When you add to a diagram someone arranged,'))
     expect(drawing[place + 1].startsWith('- Asked to check the picture, run check_diagram and fix what it lists')).toBe(true)
   })
+
+  it('tell how to arrange the selection or one layer and leave the rest: the point of "Drawing well" after the check of the picture', () => {
+    const drawing = part('Drawing well')
+    const check = drawing.findIndex((line) => line.startsWith('- Asked to check the picture,'))
+    const point = drawing[check + 1]
+    expect(point).toBe('- Asked to arrange "these" or one layer, send the operation layout with "shapes" (the ids of the selection, two or more) or with "layer" (its name): only those shapes move and the rest of the diagram stays where it is.')
+    expect(point.length).toBeLessThanOrEqual(300)
+    expect(drawing[check + 2].startsWith('- To change many things by a rule')).toBe(true)
+  })
 })
 
 /** The reference example as a tab in Build sends it, with Reviewer selected. */

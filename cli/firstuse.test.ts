@@ -138,6 +138,103 @@ describe('fixing a diagram step by step, without writing JSON', () => {
     expect(nothing.err).toContain('nothing to undo')
   })
 
+  describe('layout --shapes: only the shapes named are arranged, among themselves', () => {
+    const OPS = [
+      { op: 'addShape', kind: 'roundedBox', label: 'A', position: { x: 0, z: 0 } },
+      { op: 'addShape', kind: 'roundedBox', label: 'B', position: { x: -240, z: 300 } },
+      { op: 'addShape', kind: 'roundedBox', label: 'C', position: { x: 300, z: -200 } },
+      { op: 'addShape', kind: 'roundedBox', label: 'Far', position: { x: 600, z: -400 } },
+      { op: 'addShape', kind: 'roundedBox', label: 'Orders, new', position: { x: 900, z: 300 } },
+      { op: 'connect', from: 'A', to: 'B' },
+      { op: 'connect', from: 'B', to: 'C' },
+      { op: 'connect', from: 'C', to: 'Far' },
+    ]
+    const TYPE_TWO = '--shapes takes two or more shapes, by id or label, separated by commas, like --shapes "Lint,Unit tests".'
+
+    async function scattered(name: string): Promise<string> {
+      const file = path.join(root, `${name}.superglass.json`)
+      expect((await arch3d(['new', name, '--file', file, '--from-ops', '-'], { stdin: JSON.stringify(OPS) })).code).toBe(EXIT.ok)
+      return file
+    }
+
+    /** Where each shape stands, by its label. */
+    async function places(file: string): Promise<Record<string, { x: number; z: number }>> {
+      const nodes: Array<{ label: string; position: { x: number; z: number } }> = Object.values((await arch3d(['show', file, '--json'])).json().document.nodes)
+      return Object.fromEntries(nodes.map((node) => [node.label, node.position]))
+    }
+
+    it('arranges three shapes by id or label and says how many; a dry run moves nothing, nothing else moves, undo puts them back', async () => {
+      const file = await scattered('named')
+      const before = await places(file)
+      const tried = await arch3d(['layout', file, '--shapes', 'A, n2 ,C', '--dry-run'])
+      expect([tried.err, tried.code]).toEqual(['', EXIT.ok])
+      expect(tried.out).toMatch(/^Arranged 3 shapes \(moved \d shapes?.*\)\nDry run: nothing was changed\./)
+      expect(await places(file)).toEqual(before)
+
+      const done = await arch3d(['layout', file, '--shapes', 'A, n2 ,C'])
+      expect(done.out).toMatch(/^Arranged 3 shapes \(moved \d shapes?/)
+      const after = await places(file)
+      expect([after.Far, after['Orders, new']]).toEqual([before.Far, before['Orders, new']])
+      expect([after.A, after.B, after.C]).not.toEqual([before.A, before.B, before.C])
+      expect((await arch3d(['undo', file])).out).toContain('Took back the last change')
+      expect(await places(file)).toEqual(before)
+
+      await arch3d(['layout', file, '--shapes', 'A,B,C'])
+      expect((await arch3d(['layout', file, '--shapes', 'A,B,C'])).out).toMatch(/^Arranged 3 shapes \(moved 0 shapes\)/)
+      expect((await arch3d(['layout', file, '--shapes', 'C,B,A', '--json'])).json().results[0].say).toBe('Arranged 3 shapes.')
+    })
+
+    it('--direction down with --rank-gap stands them one under the other, further apart by what the gap grew', async () => {
+      const file = await scattered('down')
+      await arch3d(['layout', file, '--shapes', 'A,B,C', '--direction', 'down'])
+      const near = await places(file)
+      await arch3d(['layout', file, '--shapes', 'A,B,C', '--direction', 'down', '--rank-gap', '300'])
+      const far = await places(file)
+      expect(new Set([near.A.x, near.B.x, near.C.x, far.A.x, far.B.x, far.C.x]).size).toBe(1)
+      expect(far.B.z - far.A.z - (near.B.z - near.A.z)).toBe(300 - 120)
+    })
+
+    it('a list of fewer than two names is refused before the diagram is asked for, by one sentence that says what to type; nothing is arranged', async () => {
+      const file = await scattered('few')
+      const before = await places(file)
+      for (const typed of [',', '', ' , ,', 'A', 'Nobody at all,']) {
+        const refused = await arch3d(['layout', file, '--shapes', typed])
+        expect([refused.code, refused.out]).toEqual([EXIT.usage, ''])
+        expect(refused.err).toContain(TYPE_TWO)
+        expect(refused.err).not.toContain('Nobody at all')
+      }
+      expect((await arch3d(['layout', path.join(root, 'not-there.superglass.json'), '--shapes', 'A'])).code).toBe(EXIT.usage)
+      expect(await places(file)).toEqual(before)
+    })
+
+    it('what the operation refuses is said without the head of a batch: --shapes beside --layer, a name of no shape, one shape named twice', async () => {
+      const file = await scattered('wrong')
+      const before = await places(file)
+      const refusal = async (...more: string[]): Promise<string> => {
+        const refused = await arch3d(['layout', file, ...more])
+        expect(refused.code).toBe(EXIT.refused)
+        expect(refused.err).not.toContain('ops[0]')
+        return refused.err
+      }
+      expect(await refusal('--shapes', 'A,B', '--layer', 'Layer 1')).toContain(': "shapes" and "layer" both say what to arrange: give one of them')
+      expect(await refusal('--shapes', 'A,Nobody')).toContain(': "shapes[1]" "Nobody" is not the id or the label of a shape in the diagram.')
+      expect(await refusal('--shapes', 'A,n1')).toContain(': "shapes" names one shape, "A" (n1): arranging takes two or more different shapes')
+      // A label that holds a comma is two names to the option: the shape is named by its id.
+      expect(await refusal('--shapes', 'Orders, new,A')).toContain(': "shapes[0]" "Orders" is not the id or the label of a shape in the diagram.')
+      expect(await places(file)).toEqual(before)
+      expect((await arch3d(['layout', file, '--shapes', 'n5,A'])).out).toMatch(/^Arranged 2 shapes \(moved/)
+    })
+
+    it('the help names --shapes in the usage, in one row after --layer and in an example, and says that it needs no --force', async () => {
+      const help = (await arch3d(['layout', '--help'])).out
+      expect(help).toContain('layout <diagram> [--layer <layer> | --shapes <a,b,…>] [--direction right|down] [options]')
+      const rows = help.split('\n')
+      expect(rows[rows.findIndex((row) => row.startsWith('  --layer <layer>')) + 1]).toMatch(/^ {2}--shapes <a,b,…> {7}arrange these shapes only/)
+      expect(help).toContain('--force arranges it anyway, and --shapes needs no --force.')
+      expect(help).toContain('layout checkout --shapes "Orders,Orders DB,Payments"')
+    })
+  })
+
   it('names the connectors whose sides a layout sets back to automatic, in a dry run before anything moves', async () => {
     const sided = path.join(root, 'sided.superglass.json')
     await arch3d(['new', 'Sided', '--file', sided])

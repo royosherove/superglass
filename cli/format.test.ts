@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { applyOps, createFromOps, OP_NAMES } from '../src/api'
 import type { OpResult } from '../src/api'
+import { yard } from '../src/api/testing/yard'
 import { bytes, counts, plural, resultLine, sentence, table, wrapped } from './format'
 
 describe('wording', () => {
@@ -44,6 +45,20 @@ describe('resultLine', () => {
     expect(resultLine({ ...arranged, sidesReset: ['e4', 'e7', 'e9'], sidesResetCount: 3 })).toBe('arranged 2 layers (moved 3 shapes, chose sides for 1 connector, 3 connectors back on automatic sides)')
     expect(resultLine({ ...arranged, rerouted: [], sidesReset: ['e4'], sidesResetCount: 1 })).toBe('arranged 2 layers (moved 3 shapes, 1 connector back on automatic sides)')
     expect(resultLine(arranged)).toBe('arranged 2 layers (moved 3 shapes, chose sides for 1 connector)')
+  })
+
+  it('a layout of named shapes says how many shapes were arranged, then what moved; shapes that were left have no moves to count', () => {
+    const named: OpResult = { op: 'layout', ids: ['n1', 'n2', 'n3'], layers: ['l1'], findings: 0, rerouted: ['e2'], sidesReset: ['e4'], sidesResetCount: 1, say: 'Arranged 3 shapes.' }
+    expect(resultLine(named)).toBe('arranged 3 shapes (moved 3 shapes, chose sides for 1 connector, 1 connector back on automatic sides)')
+    expect(resultLine({ op: 'layout', ids: [], layers: ['l1'], findings: 0, rerouted: [], say: 'Arranged 3 shapes.' })).toBe('arranged 3 shapes (moved 0 shapes)')
+    expect(resultLine({ op: 'layout', ids: [], layers: ['l1', 'l2'], findings: 2, rerouted: [], say: 'Left the 3 shapes where they are.' })).toBe('left the 3 shapes where they are')
+  })
+
+  it('the line of a layout reads the sentence that the operation says: three shapes arranged, two shapes with no room left', () => {
+    const line = (ops: unknown[]): string => resultLine(applyOps(yard(), ops).results[0])
+    expect(line([{ op: 'layout', shapes: ['a', 'b', 'c'] }])).toMatch(/^arranged 3 shapes \(moved 3 shapes, /)
+    expect(line([{ op: 'layout', shapes: ['a', 'lock'] }])).toBe('left the 2 shapes where they are')
+    expect(line([{ op: 'layout', layer: 'upper', force: true }])).toMatch(/^arranged 1 layer \(moved \d shapes?/)
   })
 
   it('has a sentence for what every operation does', () => {

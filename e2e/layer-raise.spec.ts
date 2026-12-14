@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
-import type { Page } from '@playwright/test'
-import { openApp, viewAtRest } from './helpers.ts'
+import type { Locator, Page } from '@playwright/test'
+import { HEADING, PUT_IT_BACK, PUT_THEM_BACK } from '../src/ui/layersHidden/words.ts'
+import { openApp, settled, viewAtRest } from './helpers.ts'
 import { pressChord, tellPlatform } from './keys.ts'
 import type { Platform } from './keys.ts'
 
@@ -169,5 +170,148 @@ test('the list of commands shows "Raise layer" grey with why on the bottom layer
   await listed('Switch to the 3D view first')
   await pressChord(page, RAISE, 'windows')
   expect(await page.evaluate(() => Object.keys(window.__app.useDoc.getState().layerGaps()))).toEqual([])
+  expect(errors).toEqual([])
+})
+
+/** How far down the view cube keeps the top right corner of the stage (`CUBE_CORNER` of src/scene/stage/constants.ts, which a browser file cannot import). */
+const CUBE_CORNER = { height: 120 }
+/** The block at the top right of the stage stands this near the right edge of the stage, at the most. */
+const MARGIN = 16
+const PUT_ALL_BACK = 'Put all layers back'
+
+const boxOf = async (part: Locator) => {
+  const box = (await part.boundingBox())!
+  return { left: box.x, top: box.y, right: box.x + box.width, bottom: box.y + box.height }
+}
+/** The layers with room of their own under them on the stage, by their ids. */
+const raisedIds = (page: Page): Promise<string[]> => page.evaluate(() => Object.keys(window.__app.useDoc.getState().layerGaps()))
+/** Waits until that many layers are raised and the view rests. */
+async function raisedAtRest(page: Page, layers: number): Promise<void> {
+  await expect.poll(async () => (await raisedIds(page)).length).toBe(layers)
+  await viewAtRest(page)
+}
+const hiddenHere = (page: Page): Promise<string[]> => page.evaluate(() => window.__app.remote.currentViewState().hiddenHere)
+const browserKeys = (page: Page) => page.evaluate(() => [...Object.keys(window.localStorage), ...Object.keys(window.sessionStorage)].sort())
+/** The key of a command as the app registers it. */
+const keyOf = (page: Page, id: string) => page.evaluate((command) => (window.__app.allCommands() as Array<{ id: string; keys?: string[] }>).find((one) => one.id === command)!.keys![0], id)
+/** Changes the view by the key of its command, and waits for it. */
+async function toView(page: Page, mode: '2d' | '3d'): Promise<void> {
+  await page.keyboard.press(await keyOf(page, `view.${mode}`))
+  await expect.poll(() => page.evaluate(() => window.__app.useUI.getState().viewMode)).toBe(mode)
+}
+
+for (const { name, query, platform, says } of INTERFACES) {
+  test(`while a layer is raised and none is hidden one button at the top right of the stage says so; a press puts every layer back, the button is gone and nothing is undone or saved (${name})`, async ({ page }) => {
+    await tellPlatform(page, platform)
+    const errors = await openApp(page, query)
+    const start = await tabsAtRest(page)
+    const block = page.locator('.layers-hidden')
+    const button = block.getByRole('button')
+    const said = page.locator(says)
+    await expect(block).toHaveCount(0)
+    await takeInHand(page, 'Services')
+    const before = await state(page)
+
+    // One layer raised: one button and no heading, whole inside the stage, at its right, under the corner of the view cube.
+    await pressChord(page, RAISE, platform)
+    await raisedAtRest(page, 1)
+    await expect(button).toHaveText([`Services raised ${before.spread}. ${PUT_IT_BACK}`])
+    await expect(block.locator('.layers-hidden__heading')).toHaveCount(0)
+    const [stage, box] = [await boxOf(page.locator('.scene-overlay')), await boxOf(block)]
+    expect(box.left, 'whole inside the stage').toBeGreaterThanOrEqual(stage.left)
+    expect(box.bottom, 'whole inside the stage').toBeLessThanOrEqual(stage.bottom)
+    expect(stage.right - box.right, 'at the right of the stage').toBeGreaterThanOrEqual(0)
+    expect(stage.right - box.right, 'at the right of the stage').toBeLessThanOrEqual(MARGIN)
+    expect(box.top - stage.top, 'under the corner of the view cube').toBeGreaterThanOrEqual(CUBE_CORNER.height)
+
+    // A second layer raised: the button says how many.
+    await takeInHand(page, 'Experience')
+    await pressChord(page, RAISE, platform)
+    await raisedAtRest(page, 2)
+    await expect(button).toHaveText([`2 layers raised. ${PUT_THEM_BACK}`])
+    const keys = await browserKeys(page)
+
+    if (platform === 'windows') {
+      // By keys: the chord that moves the keyboard to the next part of the window reaches the bars on the stage,
+      // of which the block is one; Tab reaches the button from there; Enter presses it.
+      const onButton = () => button.evaluate((one) => one === document.activeElement)
+      const next = await keyOf(page, 'focus.next')
+      let presses = 0
+      for (; presses < 12 && !(await page.evaluate(() => document.activeElement?.closest('.app__overlay') != null)); presses++) {
+        await pressChord(page, next, platform)
+        await settled(page)
+      }
+      for (; presses < 60 && !(await onButton()); presses++) await page.keyboard.press('Tab')
+      expect(await onButton(), `the keyboard is on the button after ${presses} presses`).toBe(true)
+      await page.keyboard.press('Enter')
+    } else {
+      await button.click()
+    }
+
+    // Every layer is back where the drawing has it, and nothing says raised.
+    await expect(block).toHaveCount(0)
+    expect(await raisedIds(page)).toEqual([])
+    await expect(said).toHaveCount(0)
+    const back = await onceRisen(page, start, 0)
+    for (const layer of LAYERS) expect(Math.abs(back[layer].page), `${layer} is back on the page`).toBeLessThanOrEqual(2)
+    // After the press by keys the next key is the stage's own.
+    if (platform === 'windows') expect(await page.evaluate(() => document.activeElement === document.body)).toBe(true)
+    const after = await state(page)
+    expect([after.undo, after.unsaved, after.drawing]).toEqual([before.undo, before.unsaved, before.drawing])
+    expect(await browserKeys(page)).toEqual(keys)
+
+    // A raise again: the flat view shows no raise and no button, and the state is still said; the 3D view has the button again.
+    await pressChord(page, RAISE, platform)
+    await raisedAtRest(page, 1)
+    const words = `Experience raised ${before.spread}`
+    await expect(button).toHaveText([`${words}. ${PUT_IT_BACK}`])
+    await toView(page, '2d')
+    await expect(block).toHaveCount(0)
+    await expect(said).toHaveText(words)
+    await toView(page, '3d')
+    await expect(button).toHaveText([`${words}. ${PUT_IT_BACK}`])
+    expect(errors).toEqual([])
+  })
+}
+
+test(`${PUT_ALL_BACK} in the list of commands lets every raised layer down and brings back a layer hidden here; it is grey with why while there is neither`, async ({ page }) => {
+  const errors = await openApp(page, EXAMPLE)
+  const start = await tabsAtRest(page)
+  const row = page.locator('.palette__row[data-command="layer.putAllBack"]')
+  const block = page.locator('.layers-hidden')
+  /** Types the command's name into the list of commands and waits for its row. */
+  const typed = async (greyed: boolean) => {
+    await page.keyboard.press('ControlOrMeta+k')
+    await page.keyboard.type(PUT_ALL_BACK)
+    await expect(row.locator('.palette__title')).toHaveText(PUT_ALL_BACK)
+    if (greyed) await expect(row).toHaveAttribute('aria-disabled', 'true')
+    else await expect(row).not.toHaveAttribute('aria-disabled', 'true')
+  }
+
+  await typed(true)
+  await expect(row).toContainText('No layer is raised or hidden here')
+  await page.keyboard.press('Escape')
+  await expect(row).toHaveCount(0)
+
+  // Services raised by one press, and Experience hidden as an agent hides it: the list of today, with no button for the raise.
+  await takeInHand(page, 'Services')
+  await pressChord(page, RAISE, 'windows')
+  await raisedAtRest(page, 1)
+  const experience = await page.evaluate(() => (window.__app.useDoc.getState().doc.layers as Array<{ id: string; name: string }>).find((l) => l.name === 'Experience')!.id)
+  await page.evaluate((list) => window.__app.remote.applyUiActions(list), [{ type: 'focusLayers', hide: [experience] }])
+  await expect.poll(() => hiddenHere(page)).toEqual([experience])
+  await viewAtRest(page)
+  await expect(page.getByRole('group', { name: HEADING })).toBeVisible()
+  await expect(block.getByRole('button')).toHaveText(['Experience'])
+
+  await typed(false)
+  await page.keyboard.press('Enter')
+  await expect.poll(() => hiddenHere(page)).toEqual([])
+  expect(await raisedIds(page)).toEqual([])
+  // The layer that comes back glides to where the drawing has it, not to where the raise beneath had it.
+  await page.waitForFunction(() => window.__app.layerMotion.active() === false)
+  const back = await onceRisen(page, start, 0)
+  for (const layer of LAYERS) expect(Math.abs(back[layer].stage), `${layer} stands on the stage where it stood`).toBeLessThan(0.01)
+  await expect(block).toHaveCount(0)
   expect(errors).toEqual([])
 })

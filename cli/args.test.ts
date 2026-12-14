@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { compact, flag, joinNegativeValues, keyValues, list, number, oneOf, point, readOps, size, text } from './args'
+import { compact, flag, joinNegativeValues, keyValues, list, names, number, oneOf, point, readOps, size, text } from './args'
 import type { Parsed } from './args'
 import { EXIT, UsageError } from './errors'
 
@@ -33,6 +33,14 @@ describe('reading values', () => {
     expect(flag(args, 'label')).toBeUndefined()
     expect(list(args, 'option')).toEqual(['a=1', 'b=2'])
     expect(list(args, 'label')).toEqual([])
+  })
+
+  it('names: a list typed with commas, the blanks round each name dropped; nothing where the option was not typed', () => {
+    const typed = (shapes: string): Parsed => ({ values: { shapes }, positionals: [] })
+    expect(names(typed('Orders, Orders DB ,n4'), 'shapes')).toEqual(['Orders', 'Orders DB', 'n4'])
+    expect(names(typed('Orders'), 'shapes')).toEqual(['Orders'])
+    expect([names(typed(''), 'shapes'), names(typed(','), 'shapes'), names(typed(' , ,'), 'shapes')]).toEqual([[], [], []])
+    expect([names(args, 'shapes'), names(args, 'dashed')]).toEqual([undefined, undefined])
   })
 
   it('number: checks the range and wholeness', () => {

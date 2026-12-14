@@ -6,10 +6,11 @@ import { GAP_MAX } from '../../model/stageGaps'
 import { bringLayerBack, setLayersAside } from '../../remote/viewReach'
 import { loadSample, SAMPLES } from '../../samples'
 import { useDoc } from '../../store/docStore'
+import { useUI } from '../../store/uiStore'
 import { commandUnavailable } from '../meta'
 import { getCommand, installHotkeys, isEnabled, runCommand } from '../registry'
 import { registerAllCommands } from './index'
-import { LET_LAYER_DOWN, RAISE_LAYER, raiseStep } from './layerRaise'
+import { LET_LAYER_DOWN, PUT_ALL_LAYERS_BACK, RAISE_LAYER, raiseStep } from './layerRaise'
 import { ONE_LAYER, SWITCH_TO_3D } from './reasons'
 import { doc, press, resetApp, sampleDocument, toasts, ui } from './testkit'
 
@@ -299,5 +300,93 @@ describe('what each press says where nothing in sight would', () => {
     runCommand(LET_LAYER_DOWN)
     runCommand(LET_LAYER_DOWN)
     expect(toasts()).toEqual(['Mid is down again'])
+  })
+})
+
+describe('Put all layers back', () => {
+  const NOTHING_AWAY = 'No layer is raised or hidden here'
+  const raiseTwo = () => {
+    store().setLayerGap('mid', 2 * step())
+    store().setLayerGap('top', step())
+  }
+
+  it('is a command of the group Layers with no key, which a held key cannot repeat', () => {
+    const command = getCommand(PUT_ALL_LAYERS_BACK)!
+    expect([command.title, command.group, command.keys ?? [], command.repeat ?? false]).toEqual(['Put all layers back', 'Layers', [], false])
+  })
+
+  it('lets every raised layer down at once: each stands where the drawing has it', () => {
+    const before = heights()
+    raiseTwo()
+    expect(runCommand(PUT_ALL_LAYERS_BACK)).toBe(true)
+    expect([room(), heights()]).toEqual([{}, before])
+  })
+
+  it('brings back every layer that is hidden here as well, in the 3D view and in the flat one', () => {
+    for (const view of ['3d', '2d'] as const) {
+      ui().setViewMode(view)
+      raiseTwo()
+      setLayersAside(['base', 'top'])
+      expect(runCommand(PUT_ALL_LAYERS_BACK), view).toBe(true)
+      expect([room(), ui().asideLayerIds], view).toEqual([{}, []])
+    }
+  })
+
+  it('runs with layers hidden here and none raised, and with layers raised and none hidden', () => {
+    setLayersAside(['top'])
+    expect(runCommand(PUT_ALL_LAYERS_BACK)).toBe(true)
+    expect(ui().asideLayerIds).toEqual([])
+    raiseTwo()
+    expect(runCommand(PUT_ALL_LAYERS_BACK)).toBe(true)
+    expect(room()).toEqual({})
+  })
+
+  it('lets the raise down before a hidden layer comes back, so that the layer glides to where the drawing has it', () => {
+    raiseTwo()
+    setLayersAside(['top'])
+    const roomWhenBack: object[] = []
+    const stop = useUI.subscribe((now, before) => {
+      if (now.asideLayerIds !== before.asideLayerIds) roomWhenBack.push(room())
+    })
+    runCommand(PUT_ALL_LAYERS_BACK)
+    stop()
+    expect(roomWhenBack).toEqual([{}])
+  })
+
+  it('is grey and says why while no layer of the drawing is raised or hidden here, in both views; a hidden layer that the drawing does not hold is none', () => {
+    expect(reason(PUT_ALL_LAYERS_BACK)).toBe(NOTHING_AWAY)
+    expect(runCommand(PUT_ALL_LAYERS_BACK)).toBe(false)
+    ui().setLayersAside(['gone'])
+    expect(reason(PUT_ALL_LAYERS_BACK)).toBe(NOTHING_AWAY)
+    ui().setViewMode('2d')
+    expect(reason(PUT_ALL_LAYERS_BACK)).toBe(NOTHING_AWAY)
+    store().setLayerGap('mid', step())
+    expect(reason(PUT_ALL_LAYERS_BACK)).toBeNull()
+    store().lowerAllLayers()
+    setLayersAside(['mid'])
+    expect(reason(PUT_ALL_LAYERS_BACK)).toBeNull()
+  })
+
+  it.each([false, true])('is a way of looking: no step of Undo or Redo, the drawing as it was to the letter and the unsaved mark as it was (unsaved: %s)', (unsaved) => {
+    store().updateNode('a', { label: 'Renamed' })
+    store().undo()
+    useDoc.setState({ dirty: unsaved })
+    const { past, future } = store()
+    const drawing = JSON.stringify(doc())
+    raiseTwo()
+    setLayersAside(['base'])
+    runCommand(PUT_ALL_LAYERS_BACK)
+    expect(store().past).toBe(past)
+    expect(store().future).toBe(future)
+    expect(store().dirty).toBe(unsaved)
+    expect(JSON.stringify(doc())).toBe(drawing)
+  })
+
+  it('says no message of its own, and takes back the message of a raise that still stands', () => {
+    ui().togglePanel('layers')
+    runCommand(RAISE_LAYER)
+    expect(toasts()).toEqual([`Mid raised ${step()}`])
+    runCommand(PUT_ALL_LAYERS_BACK)
+    expect(toasts()).toEqual([])
   })
 })

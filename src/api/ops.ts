@@ -117,6 +117,7 @@ import type {
   WhatIf,
   WorkKindId,
 } from '../model/types'
+import { arrangedLeaves, leftToFixIn } from './arrangedLeaves'
 import { arrangingCures, checkContent, columnsWidth, loopsLeft, summarizeFindings } from './check'
 import { findConcept } from './conceptNamed'
 import { removeDecisionNamed, setDecision as setDecisionBy } from './decisions'
@@ -135,7 +136,6 @@ import { noRoom, placeShapes } from './layoutShapes'
 import { farEndSaid, isLoop } from './loopSaid'
 import { layPhaseMarks, PHASES_BY_SET_PHASE, readPhaseMarks, removePhase as removePhaseBy, setPhase as setPhaseBy } from './phases'
 import type { PhaseDoor } from './phases'
-import { chooseSides } from './reroute'
 import { layOneAtATime, readOneAtATime, startsAgainOf, startsAgainRefused, startsAgainSaid, withNamesToSay } from './steps'
 import { STARTS_AGAIN_FOR_AGENT, STARTS_AGAIN_MEANS } from './stepWords'
 import type { StepRef } from './steps'
@@ -1134,6 +1134,7 @@ export interface OpResult {
    * and removeLoop: always, the loop by its two shapes (src/api/homeLoopSaid.ts). copyShapes: always, how many shapes
    * and connectors were copied, where to, and the first of their new ids. setPhase and removePhase: always,
    * the phase by its id and its name, and what came of the things that named a removed one (src/api/phases.ts).
+   * layout: only with "shapes": how many shapes were arranged, or that they were left where they are.
    */
   say?: string
 }
@@ -4130,38 +4131,6 @@ function warnOfLoops(c: Context, arranged: ID | null): void {
 /** How many findings, and how many connectors set back to automatic sides, a layout spells out; the rest are counted. */
 const FINDINGS_SHOWN = 8
 
-/**
- * What an arrangement leaves once the connectors of the shapes that moved have their sides again: the
- * connectors that were given sides, what there is still to fix by hand, and the connectors whose sides started
- * again from automatic. The sides are set in `content`.
- */
-export function arrangedLeaves(
-  doc: ArchDocument,
-  content: DiagramContent,
-  diagramId: ID | null,
-  movedIds: readonly ID[],
-): { rerouted: ID[]; findings: ReturnType<typeof checkContent>; reset: ID[] } {
-  // The sides of a connector describe the arrangement it was drawn in, as its bend points do: where a shape
-  // moved they start again from automatic, and the ones whose automatic route crosses a shape or shares a
-  // line with an unrelated connector are given the sides that keep them clear.
-  const moved = new Set(movedIds)
-  const sidedEnds = new Map<ID, EdgeItem['source'][]>()
-  for (const edge of Object.values(content.edges)) {
-    if (!moved.has(edge.source.nodeId) && !moved.has(edge.target.nodeId)) continue
-    const sided = [edge.source, edge.target].filter((end) => isCompass(end.side))
-    if (sided.length > 0) sidedEnds.set(edge.id, sided)
-    // A place along a side goes with the side, as in updateConnector.
-    for (const end of sided) delete end.offset
-    if (edge.source.side !== 'up' && edge.source.side !== 'down') edge.source.side = 'auto'
-    if (edge.target.side !== 'up' && edge.target.side !== 'down') edge.target.side = 'auto'
-  }
-  const rerouted = chooseSides(doc, content, moved)
-  // Nothing in a file says who set a side: every connector of which a side stood and is automatic now is named.
-  const reset = [...sidedEnds].filter(([, ends]) => ends.some((end) => end.side === 'auto')).map(([id]) => id)
-  // What the picture cannot be trusted to show, in words: the layout places shapes, it does not route around them.
-  return { rerouted, findings: checkContent(doc, content, diagramId).filter(arrangingCures), reset }
-}
-
 const LAYOUT_SHAPES_EXAMPLE = '{ "op": "layout", "shapes": ["Lint", "Unit tests"] }'
 
 /**
@@ -4194,8 +4163,9 @@ function shapesToArrange(c: Context, scope: Scope, written: unknown): { shapes: 
  * their places are written. Where the drawing does not allow it nothing moves and a warning says why: the
  * list was well written, and a refusal would take the whole batch with it.
  */
-function arrangeNamed(c: Context, scope: Scope, written: unknown, options: Omit<LayoutOptions, 'layerIds'>, leftToFix: LeftToFix): { outcome: LayoutOutcome; layers: Layer[] } {
+function arrangeNamed(c: Context, scope: Scope, written: unknown, options: Omit<LayoutOptions, 'layerIds'>, leftToFix: LeftToFix): { outcome: LayoutOutcome; layers: Layer[]; say: string } {
   const { shapes, zones } = shapesToArrange(c, scope, written)
+  const left = `Left the ${shapes.length} shapes where they are.`
   if (zones.length > 0) c.warn(`left ${zones.length} ${zones.length === 1 ? 'zone' : 'zones'} of "shapes" out (${listed(zones.map(nameShape))}): arranging shapes moves and resizes no zone.`)
   const onLayers = new Set(shapes.map((node) => node.layerId))
   const layers = scope.content.layers.filter((layer) => onLayers.has(layer.id))
@@ -4204,7 +4174,7 @@ function arrangeNamed(c: Context, scope: Scope, written: unknown, options: Omit<
   const locked = shapes.filter((node) => node.locked).map((node) => node.id)
   if (free.length < 2) {
     c.warn(free.length === 1 ? `moved nothing: only ${nameShape(free[0])} is free to move, and one shape alone is not arranged.` : 'moved nothing: none of the shapes named is free to move.')
-    return { outcome: { moved: [], locked }, layers }
+    return { outcome: { moved: [], locked }, layers, say: left }
   }
   const placed = placeShapes(scope.content, { ...options, shapes: shapes.map((node) => node.id), movable: new Set(free.map((node) => node.id)) }, leftToFix)
   if (placed.noRoom) c.warn(noRoom(placed.noRoom.shapes, placed.noRoom.apart))
@@ -4215,7 +4185,7 @@ function arrangeNamed(c: Context, scope: Scope, written: unknown, options: Omit<
   for (const edge of Object.values(scope.content.edges)) {
     if (edge.waypoints && (among.has(edge.source.nodeId) || among.has(edge.target.nodeId))) delete edge.waypoints
   }
-  return { outcome: { moved, locked }, layers }
+  return { outcome: { moved, locked }, layers, say: placed.noRoom ? left : `Arranged ${shapes.length} shapes.` }
 }
 
 const layout: Handler = (c, f, scope) => {
@@ -4233,7 +4203,7 @@ const layout: Handler = (c, f, scope) => {
   }
   const spaced = { grid: c.doc.settings.gridSize, direction, rankGap, nodeGap }
   // The layout cannot count what it leaves: that takes the document, and the sides the connectors get afterwards.
-  const leftToFix: LeftToFix = (arranged, moved) => arrangedLeaves(c.doc, arranged, scope.diagramId, moved).findings.length
+  const leftToFix = leftToFixIn(c.doc, scope.diagramId)
   const named = written === undefined ? undefined : arrangeNamed(c, scope, written, spaced, leftToFix)
   const layers = named?.layers ?? (reference === undefined || reference === 'all' ? scope.content.layers : [resolveLayer(c, scope, reference, 'layer')])
   const options = { ...spaced, layerIds: layers.map((l) => l.id) }
@@ -4275,7 +4245,7 @@ const layout: Handler = (c, f, scope) => {
     if (findings.length > FINDINGS_SHOWN) c.warn(`and ${findings.length - FINDINGS_SHOWN} more: the check lists them all.`)
   }
   const sidesReset = reset.length > 0 ? { sidesReset: reset.slice(0, FINDINGS_SHOWN), sidesResetCount: reset.length } : {}
-  return { op: 'layout', ids: outcome.moved, layers: layers.map((l) => l.id), findings: findings.length, rerouted, ...sidesReset }
+  return { op: 'layout', ids: outcome.moved, layers: layers.map((l) => l.id), findings: findings.length, rerouted, ...sidesReset, ...(named && { say: named.say }) }
 }
 
 /* --------------------------------------------- scenarios, kinds, office hours */

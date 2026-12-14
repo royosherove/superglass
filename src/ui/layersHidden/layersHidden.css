@@ -1,6 +1,6 @@
-/* The list "Layers hidden here". Top right of the stage: the component moves it down where something has that
-   corner. A floating surface of the interface, as the bar "Show only" (../../scene/overlay/overlay.css):
-   it takes the app's theme, not the diagram's. */
+/* The list "Layers hidden here", and in its place the one button that puts raised layers back. Top right of
+   the stage: the component moves it down where something has that corner. A floating surface of the interface,
+   as the bar "Show only" (../../scene/overlay/overlay.css): it takes the app's theme, not the diagram's. */
 .layers-hidden {
   position: absolute;
   top: var(--sp-3);
@@ -53,5 +53,25 @@
 .layers-hidden__name {
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The one button says its words whole: where they are wider than the block they go on to a second line, after
+   the first sentence where that fits a line, and what a press does stays on one line. */
+.layers-hidden__put-back {
+  height: auto;
+  min-height: var(--control-h-sm);
+  padding-block: var(--sp-1);
+  white-space: normal;
+  text-align: start;
+}
+
+.layers-hidden__put-back .k-btn__label {
+  overflow: visible;
+  white-space: normal;
+}
+
+.layers-hidden__act {
+  display: inline-block;
   white-space: nowrap;
 }

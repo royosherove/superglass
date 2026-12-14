@@ -8,7 +8,7 @@ import { withoutUnseen } from '../../src/api/unseen'
 import { CAPTION_LIMIT } from '../../src/factory/story/captionFit'
 import { fileEndsRead } from '../../src/model/fileEnds'
 import { NAME, TECH } from '../../src/name.mjs'
-import { compact, flag, keyValues, list, number, oneOf, text } from '../args'
+import { compact, flag, keyValues, list, names, number, oneOf, text } from '../args'
 import type { Parsed } from '../args'
 import { ServerError } from '../client'
 import { DIAGRAM_ARGUMENT, GLOBAL_HELP, identity } from '../command'
@@ -391,8 +391,8 @@ Examples
       if (format !== 'png') throw new UsageError(`A picture of a movie's film is a .png file; got ${pathInMarks(String(out))}.`, 'screenshot')
       return exportTo(ctx, args, format, out, { ...options, what: 'movie' }, 'screenshot')
     }
-    const shapes = text(args, 'shapes')
-    if (shapes !== undefined) options.shapes = shapes.split(',').map((name) => name.trim()).filter(Boolean)
+    const shapes = names(args, 'shapes')
+    if (shapes !== undefined) options.shapes = shapes
     // A picture to read: in 3D the labels face the camera unless asked otherwise.
     const labels = oneOf(text(args, 'labels'), '--labels', LABELS_ASKED) ?? 'billboard'
     if (options.mode !== '2d' && options.labelMode === undefined) options.labelMode = labels

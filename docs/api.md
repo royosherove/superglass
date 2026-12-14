@@ -1469,7 +1469,7 @@ on the grid, left to right
   layer connect to its steps. A zone with nothing in it is set past the far end of its layer.
 - The same diagram always gives the same result, and laying out twice changes nothing more.
 
-Result: `ids` (the shapes that moved), `layers`, `findings`, `rerouted`, `sidesReset` with `sidesResetCount`, `kept`.
+Result: `ids` (the shapes that moved), `layers`, `findings`, `rerouted`, `sidesReset` with `sidesResetCount`, `kept`; with `shapes` also `say`: how many shapes were arranged, or that they were left where they are.
 
 ```json
 { "op": "layout" }

@@ -3,8 +3,9 @@ import { describe, expect, it } from 'vitest'
 import { footprintBounds } from '../model/geometry'
 import type { ArchDocument, NodeItem } from '../model/types'
 import { SAMPLES, loadSample } from '../samples'
+import { arrangedLeaves } from './arrangedLeaves'
 import { layoutDiagram } from './layout'
-import { applyOps, arrangedLeaves, createFromOps } from './ops'
+import { applyOps, createFromOps } from './ops'
 import type { Op } from './ops'
 
 const DRAWINGS = ['five-over-five', 'three-layers', 'eight-over-eight', 'tied-people'] as const

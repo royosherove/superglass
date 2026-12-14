@@ -1079,6 +1079,11 @@ export const STANDS_BEHIND: readonly StandsBehind[] = [
     why: 'The four commands that draw icons in one colour and as their pictures were made have titles that say "as", "made", "one", "colour", "whole" and "drawing": they led "as draw", where the comparison of a run and "Colours as drawn" lead, and would lead other typings of a colour and of a drawing. They stand where their names put them once a word of an icon is typed whole.',
   },
   {
+    commands: ['layer.putAllBack'],
+    words: ['layers'],
+    why: 'The command that puts every raised or hidden layer back has a title that begins with "put" and ends with "back", and a second line of everyday words: it led "put b" and "put back", where the command that puts cleared breakpoints back and the one that puts the window back led, stood second for "pu" and "put", and led "hidden". A new command takes no leading row from a typing that led before it came: it stands behind until "layers" is typed whole, and "put all layers back" and "layers back" lead to it.',
+  },
+  {
     commands: ['phase.windowMove', 'phase.windowHome'],
     words: ['move', 'drag', 'carry', 'grip', 'home'],
     alsoWhileItCannotRun: true,

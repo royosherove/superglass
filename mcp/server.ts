@@ -1301,22 +1301,27 @@ export function createMcpServer(backend: Backend, options: McpServerOptions = {}
     {
       title: 'Tidy the layout',
       description:
-        'Arrange a diagram: the shapes become a flow that follows the connectors, on the grid; each layer gets a band of its own down the page, a shape lines up with what it connects to on the other layers, shapes that feed the same shape stand side by side, and a zone stays around its shapes. Call it after adding and connecting shapes (connect first: the layout follows the connectors). The answer lists what is still wrong with the picture, in words (a connector through a shape, connectors on one line, a label on a shape): the layout does not route connectors around shapes, so fix those with apply_ops and look with screenshot_diagram. A diagram with nothing wrong is left as it is, so hand placement is not thrown away, unless "force" is true. Locked shapes never move. undo_change takes a layout back.',
+        'Arrange a diagram: the shapes become a flow that follows the connectors, on the grid; each layer gets a band of its own down the page, a shape lines up with what it connects to on the other layers, shapes that feed the same shape stand side by side, and a zone stays around its shapes. Call it after adding and connecting shapes (connect first: the layout follows the connectors). The answer lists what is still wrong with the picture, in words (a connector through a shape, connectors on one line, a label on a shape): the layout does not route connectors around shapes, so fix those with apply_ops and look with screenshot_diagram. A diagram with nothing wrong is left as it is, so hand placement is not thrown away, unless "force" is true (with "shapes" no "force" is needed). Locked shapes never move. undo_change takes a layout back.',
       inputSchema: z.strictObject({
         id: diagramId,
         layer: z.string().optional().describe('Arrange one layer only: its name or id. Default: every layer.'),
+        shapes: z.array(z.string()).optional().describe('Arrange only these shapes, among themselves: two or more ids or labels, for example the selection that get_view names. Nothing else moves. Not with "layer".'),
         direction: z.enum(['right', 'down']).optional().describe('"right" (default): the flow runs left to right. "down": top to bottom.'),
+        spacing: z.strictObject({ rank: z.number().optional(), node: z.number().optional() }).optional().describe('The gaps of the arrangement: "rank" between the steps of the flow, "node" between neighbours.'),
         force: z.boolean().optional().describe('true: arrange even a diagram in which the check finds nothing to fix (this replaces positions set by hand). Default false.'),
         dryRun: z.boolean().optional().describe('true: say how many shapes would move and what would be left to fix, without changing the diagram. Default false.'),
         diagram: insideOf,
       }),
       annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
     },
-    async ({ id, layer, direction, force, dryRun, diagram }) =>
+    async ({ id, layer, shapes, direction, spacing, force, dryRun, diagram }) =>
       onDiagram(id, async (client, name) => {
         const op: Record<string, unknown> = { op: 'layout' }
         if (layer !== undefined) op.layer = layer
+        // An empty list is handed on as it is: the operation refuses it, where a list left out would arrange every layer.
+        if (shapes !== undefined) op.shapes = shapes
         if (direction !== undefined) op.direction = direction
+        if (spacing !== undefined) op.spacing = spacing
         if (force) op.force = true
         if (diagram !== undefined) op.diagram = diagram
         return say(appliedText(await client.applyOps(name, [op], undefined, dryRun === true)))

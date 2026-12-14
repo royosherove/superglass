@@ -239,3 +239,47 @@ describe('layout with shapes: zones, layers, the diagram inside and the connecto
     expect(after.edges.uu).toEqual(doc.edges.uu)
   })
 })
+
+describe('layout with shapes: the answer says in one sentence how many shapes were arranged, or that they were left', () => {
+  it('arranged: the shapes named, each counted once and zones aside, a locked one among them', () => {
+    expect(arranged(yard(), { shapes: ['a', 'b', 'c'] }).result.say).toBe('Arranged 3 shapes.')
+    expect(arranged(yard(), { shapes: ['C', 'b', 'A', 'a', 'B', 'zone'] }).result.say).toBe('Arranged 3 shapes.')
+    const withLocked = arranged(yard(), { shapes: ['a', 'b', 'c', 'lock'] }).result
+    expect([withLocked.say, withLocked.ids]).toEqual(['Arranged 4 shapes.', ['a', 'b', 'c']])
+  })
+
+  it('arranged also where the shapes stand arranged already and nothing moves', () => {
+    const once = arranged(yard(), { shapes: ['a', 'b', 'c'] }).doc
+    const twice = arranged(once, { shapes: ['a', 'b', 'c'] }).result
+    expect([twice.say, twice.ids]).toEqual(['Arranged 3 shapes.', []])
+  })
+
+  it('left where they are: fewer than two of them free to move, shapes of two zones, a block with no room', () => {
+    const doc = yard()
+    expect(arranged(doc, { shapes: ['a', 'lock'] }).result.say).toBe('Left the 2 shapes where they are.')
+    expect(arranged(doc, { shapes: ['a', 'z1', 'b'] }).result.say).toBe('Left the 3 shapes where they are.')
+    const tight = createDocument('Zone')
+    const layerId = tight.layers[0].id
+    tight.nodes.zone = createNode({ id: 'zone', layerId, kind: 'zone', x: 0, z: 0, label: 'Zone', size: { width: 520, depth: 140 } })
+    tight.nodes.a = createNode({ id: 'a', layerId, x: -120, z: 0, label: 'a' })
+    tight.nodes.b = createNode({ id: 'b', layerId, x: 120, z: 0, label: 'b' })
+    const left = arranged(tight, { shapes: ['a', 'b'], direction: 'down' })
+    expect([left.result.say, left.result.ids]).toEqual(['Left the 2 shapes where they are.', []])
+    expect(left.warnings).toContain(`ops[0] (layout): ${noRoom(2)}`)
+  })
+
+  it('the sentence holds counts alone: no id and no label of a shape, whatever the labels are', () => {
+    const doc = yard()
+    doc.nodes.a.label = 'Left the 9 shapes where they are.'
+    doc.nodes.b.label = '(moved 7 shapes)'
+    expect(arranged(doc, { shapes: ['a', 'b', 'c'] }).result.say).toBe('Arranged 3 shapes.')
+  })
+
+  it('a layout of every layer, of one layer, and one that is left as it is say no sentence', () => {
+    expect(arranged(yard(), { force: true }).result.say).toBeUndefined()
+    expect(arranged(yard(), { layer: 'upper', force: true }).result.say).toBeUndefined()
+    const tidy = arranged(yard(), { shapes: ['a', 'b', 'c'] }).doc
+    const all = arranged(arranged(tidy, { force: true }).doc, {}).result
+    expect(all.say).toBeUndefined()
+  })
+})

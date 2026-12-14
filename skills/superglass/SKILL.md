@@ -139,7 +139,7 @@ A batch is applied as a whole or not at all; a refusal says which operation, whi
   `waypoints: [{x, z}…]`. A connector that runs back along a row: `"fromSide": "n", "toSide": "n"`.
 - **After placing by hand, do not lay out again**: `layout` leaves a diagram alone when the check finds nothing
   wrong with it, but a diagram with one fault left is arranged afresh. `"force": true` arranges regardless;
-  `--dry-run` shows what would happen; `undo` takes it back. `"locked": true` pins single shapes; `layout` with `"layer": "People"` arranges that layer alone and lines it up with the layers that stay.
+  `--dry-run` shows what would happen; `undo` takes it back. `"locked": true` pins single shapes; `layout` with `"layer": "People"` arranges that layer alone and lines it up with the layers that stay. The person says "these": read their selection (`get_view` / `superglass view <diagram>`), then `layout` with `"shapes": ["n4", "n7"]` (`layout_diagram` `shapes`, `superglass layout <diagram> --shapes "n4,n7"`) arranges those among themselves and moves nothing else.
 - 3D pictures: `screenshot` turns labels to face the camera. In the diagram itself that is
   `{ "op": "setSettings", "labelMode": "billboard" }`. A picture shows the whole diagram, fitted and centred: no zoom is needed.
   A view without perspective needs no numbers: `{ "op": "saveView", "name": "Deck", "look": "iso", "projection": "orthographic" }`, the same on every diagram, then `--camera Deck`. The view a drawing opens with: `"start": true` on `saveView`.

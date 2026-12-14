@@ -299,6 +299,7 @@ const OWED: AgentWayTable['owed'] = {
   // Room under a layer on the stage is kept by the page alone: no operation and no action lays it.
   'layer.raise': 'raise',
   'layer.letDown': 'raise',
+  'layer.putAllBack': 'raise',
 }
 
 const FAMILIES: AgentWayTable['families'] = ['insert.concept.', 'insert.concept.x-']

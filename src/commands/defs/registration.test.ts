@@ -493,6 +493,7 @@ const KEYS: Record<string, string[]> = {
   'layer.spreadLess': ['Alt+-'],
   'layer.raise': ['Alt+Shift+]'],
   'layer.letDown': ['Alt+Shift+['],
+  'layer.putAllBack': [],
   'layer.sheetSolid': ['Alt+O'],
   'layer.sheetOutline': [],
   'layer.sheetsSeeThrough': [],

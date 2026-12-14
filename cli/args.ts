@@ -18,6 +18,11 @@ export function text(args: Parsed, name: string): string | undefined {
   return typeof value === 'string' ? value : undefined
 }
 
+/** The names typed after an option, separated by commas, the blanks round each dropped. Undefined where the option was not typed. */
+export function names(args: Parsed, name: string): string[] | undefined {
+  return text(args, name)?.split(',').map((typed) => typed.trim()).filter(Boolean)
+}
+
 export function flag(args: Parsed, name: string): boolean | undefined {
   const value = args.values[name]
   return typeof value === 'boolean' ? value : undefined
